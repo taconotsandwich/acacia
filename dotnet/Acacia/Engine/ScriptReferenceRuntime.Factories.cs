@@ -50,7 +50,7 @@ public static partial class ScriptReferenceRuntime
     private static readonly Dictionary<ulong, FactoryEntry> FactoriesById = new();
     private static readonly Dictionary<string, FactoryEntry> FactoriesByName = new(StringComparer.Ordinal);
     private static readonly HashSet<(ulong TypeId, string CanonicalTypeName)> MissingFactoryWarnings = new();
-    private static Action<string> WarningSink = static message => Debug.LogWarningAlways(message, "ScriptReference");
+    private static Action<string> _warningSink = static message => Debug.LogWarningAlways(message, "ScriptReference");
 
     /// <summary>
     /// Registers the factory for the reference implementation <typeparamref name="TImplementation"/>.

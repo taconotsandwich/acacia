@@ -70,8 +70,8 @@ public static partial class ScriptReferenceRuntime
     private static readonly ConditionalWeakTable<object, ForeignLink> LinksByForeign = new();
     private static readonly ConditionalWeakTable<IAcaciaReferenceObject, ForeignLink> LinksByStorage = new();
     private static readonly List<WeakReference<ForeignLink>> ForeignLinksForSync = new();
-    private static bool s_hasForeignLinks;
-    private static int s_foreignLinkGeneration;
+    private static bool _hasForeignLinks;
+    private static int _foreignLinkGeneration;
 
     /// <summary>
     /// Registers <typeparamref name="TStorage"/>, a class this assembly generated and wove, as
@@ -197,9 +197,9 @@ public static partial class ScriptReferenceRuntime
     /// </summary>
     internal static void SyncAttachedForeignReferences()
     {
-        if (!Volatile.Read(ref s_hasForeignLinks))
+        if (!Volatile.Read(ref _hasForeignLinks))
             return;
-        int generation = Volatile.Read(ref s_foreignLinkGeneration);
+        int generation = Volatile.Read(ref _foreignLinkGeneration);
         var nextLink = 0;
         while (TakeForeignLinkForSync(generation, ref nextLink) is { } link)
         {
@@ -223,8 +223,8 @@ public static partial class ScriptReferenceRuntime
             LinksByForeign.Clear();
             LinksByStorage.Clear();
             ForeignLinksForSync.Clear();
-            Interlocked.Increment(ref s_foreignLinkGeneration);
-            Volatile.Write(ref s_hasForeignLinks, false);
+            Interlocked.Increment(ref _foreignLinkGeneration);
+            Volatile.Write(ref _hasForeignLinks, false);
         }
     }
 
@@ -232,7 +232,7 @@ public static partial class ScriptReferenceRuntime
     {
         lock (ForeignGate)
         {
-            if (generation != s_foreignLinkGeneration)
+            if (generation != _foreignLinkGeneration)
                 return null;
             while (nextLink < ForeignLinksForSync.Count)
             {
@@ -276,6 +276,6 @@ public static partial class ScriptReferenceRuntime
         LinksByForeign.AddOrUpdate(link.Foreign, link);
         LinksByStorage.AddOrUpdate(link.Storage, link);
         ForeignLinksForSync.Add(new WeakReference<ForeignLink>(link));
-        Volatile.Write(ref s_hasForeignLinks, true);
+        Volatile.Write(ref _hasForeignLinks, true);
     }
 }

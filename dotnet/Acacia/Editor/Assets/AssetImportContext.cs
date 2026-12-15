@@ -3,17 +3,17 @@ namespace Acacia.Editor.Assets;
 /// <summary>The source an <see cref="AssetImporter"/> reads and the asset data it writes.</summary>
 public sealed class AssetImportContext
 {
-    private readonly List<AssetImportOutput> outputs = new();
-    private AssetImportOutput? main;
+    private readonly List<AssetImportOutput> _outputs = new();
+    private AssetImportOutput? _main;
 
     internal AssetImportContext(string sourcePath) => SourcePath = sourcePath;
 
     /// <summary>Absolute path of the source file being imported.</summary>
     public string SourcePath { get; }
 
-    internal AssetImportOutput? Main => main;
+    internal AssetImportOutput? Main => _main;
 
-    internal IReadOnlyList<AssetImportOutput> Outputs => outputs;
+    internal IReadOnlyList<AssetImportOutput> Outputs => _outputs;
 
     /// <summary>Sets the imported asset's text. Every import sets its main asset exactly once.</summary>
     public void SetMain(string text)
@@ -47,21 +47,21 @@ public sealed class AssetImportContext
 
     private void SetMain(AssetImportOutput output)
     {
-        if (main is not null)
+        if (_main is not null)
         {
             throw new InvalidOperationException("The import already set its main asset.");
         }
 
-        main = output;
+        _main = output;
     }
 
     private void Add(AssetImportOutput output)
     {
-        if (outputs.Any(existing => existing.Name == output.Name))
+        if (_outputs.Any(existing => existing.Name == output.Name))
         {
             throw new InvalidOperationException($"The import already added sub-asset '{output.Name}'.");
         }
 
-        outputs.Add(output);
+        _outputs.Add(output);
     }
 }

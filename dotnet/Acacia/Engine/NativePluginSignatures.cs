@@ -19,7 +19,7 @@ public static class NativePluginSignatures
     // don't keep it alive.
     private static readonly ConditionalWeakTable<Assembly, Dictionary<string, List<Expected>>> Required = new();
 
-    private static IntPtr hostCheck;
+    private static IntPtr _hostCheck;
 
     private readonly record struct Expected(string Plugin, string Function, string Signature);
 
@@ -57,7 +57,7 @@ public static class NativePluginSignatures
     /// </summary>
     internal static unsafe void BindHost(
         delegate* unmanaged[Cdecl]<byte*, nuint, byte*, nuint, byte*, nuint, int> check
-    ) => hostCheck = (IntPtr)check;
+    ) => _hostCheck = (IntPtr)check;
 
     /// <summary>
     /// Throws unless the plugin behind <paramref name="library"/> exports every
@@ -101,8 +101,8 @@ public static class NativePluginSignatures
 
     private static IntPtr CheckFunction()
     {
-        if (hostCheck != IntPtr.Zero)
-            return hostCheck;
+        if (_hostCheck != IntPtr.Zero)
+            return _hostCheck;
         IntPtr engine = NativeLibraryResolver.EngineLibraryHandle();
         return
             engine != IntPtr.Zero && NativeLibrary.TryGetExport(engine, "acacia_plugin_check_export", out IntPtr export)

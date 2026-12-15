@@ -2,7 +2,7 @@ namespace Acacia.Engine.Timeline;
 
 public static partial class TimelineBlendCoordinator
 {
-    private static ulong s_checkpointGeneration;
+    private static ulong _checkpointGeneration;
 
     internal static CheckpointOwnership CaptureOwnership(IReadOnlyList<TimelinePlayer> players) => new(players);
 
@@ -11,7 +11,7 @@ public static partial class TimelineBlendCoordinator
         private readonly HashSet<TimelinePlayer> _players;
         private readonly Dictionary<BlendKey, Ownership> _saved = new();
         private readonly Dictionary<BlendKey, Action> _values = new();
-        private readonly ulong _generation = s_checkpointGeneration;
+        private readonly ulong _generation = _checkpointGeneration;
 
         internal CheckpointOwnership(IReadOnlyList<TimelinePlayer> players)
         {
@@ -36,7 +36,7 @@ public static partial class TimelineBlendCoordinator
 
         internal void Validate()
         {
-            if (_generation != s_checkpointGeneration)
+            if (_generation != _checkpointGeneration)
                 throw new InvalidOperationException("Timeline play session ended since capture.");
             if (Pending.Count != 0)
                 throw new InvalidOperationException("Flush timeline properties before capture or restore.");

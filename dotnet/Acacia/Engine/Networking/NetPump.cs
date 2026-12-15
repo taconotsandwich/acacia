@@ -12,19 +12,19 @@ namespace Acacia.Engine.Networking;
 
 internal static class NetPump
 {
-    private static readonly HashSet<NetSession> _sessions = new();
-    private static readonly object _lock = new();
+    private static readonly HashSet<NetSession> Sessions = new();
+    private static readonly object Lock = new();
 
     public static void Register(NetSession session)
     {
-        lock (_lock)
-            _sessions.Add(session);
+        lock (Lock)
+            Sessions.Add(session);
     }
 
     public static void Unregister(NetSession session)
     {
-        lock (_lock)
-            _sessions.Remove(session);
+        lock (Lock)
+            Sessions.Remove(session);
     }
 
     /// <summary>
@@ -35,11 +35,11 @@ internal static class NetPump
     internal static void DispatchEngineEvent(in FfiEngineEvent evt, ReadOnlySpan<byte> payload)
     {
         NetSession[] snapshot;
-        lock (_lock)
+        lock (Lock)
         {
-            if (_sessions.Count == 0)
+            if (Sessions.Count == 0)
                 return;
-            snapshot = _sessions.ToArray();
+            snapshot = Sessions.ToArray();
         }
 
         NetLifecycleEvent lifecycleEvent = NetSession.DecodeEngineEvent(in evt, payload);
@@ -61,11 +61,11 @@ internal static class NetPump
     internal static void Tick()
     {
         NetSession[] snapshot;
-        lock (_lock)
+        lock (Lock)
         {
-            if (_sessions.Count == 0)
+            if (Sessions.Count == 0)
                 return;
-            snapshot = _sessions.ToArray();
+            snapshot = Sessions.ToArray();
         }
 
         foreach (var session in snapshot)
@@ -86,26 +86,26 @@ internal static class NetPump
 
     internal static NetSession[] TakeAllForPlayExit()
     {
-        lock (_lock)
+        lock (Lock)
         {
-            NetSession[] live = _sessions.ToArray();
-            _sessions.Clear();
+            NetSession[] live = Sessions.ToArray();
+            Sessions.Clear();
             return live;
         }
     }
 
     internal static NetSession[] SnapshotForPlayExit()
     {
-        lock (_lock)
-            return _sessions.ToArray();
+        lock (Lock)
+            return Sessions.ToArray();
     }
 
     internal static bool IsEmpty
     {
         get
         {
-            lock (_lock)
-                return _sessions.Count == 0;
+            lock (Lock)
+                return Sessions.Count == 0;
         }
     }
 }

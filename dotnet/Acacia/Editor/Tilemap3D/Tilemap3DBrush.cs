@@ -6,52 +6,52 @@ namespace Acacia.Editor;
 public sealed class Tilemap3DBrush
 {
     public static Tilemap3DBrush Current { get; } = new();
-    private int tileId = -1;
-    private CellOrientation orientation;
-    private Tilemap3DPaintMode mode;
-    private CellAxis floorAxis = CellAxis.PositiveY;
-    private int floorLevel;
+    private int _tileId = -1;
+    private CellOrientation _orientation;
+    private Tilemap3DPaintMode _mode;
+    private CellAxis _floorAxis = CellAxis.PositiveY;
+    private int _floorLevel;
     public event Action? Changed;
 
     public int TileId
     {
-        get => tileId;
+        get => _tileId;
         set
         {
             if (value < -1)
                 throw new ArgumentOutOfRangeException(nameof(value));
-            Set(ref tileId, value);
+            Set(ref _tileId, value);
         }
     }
     public CellOrientation Orientation
     {
-        get => orientation;
-        set => Set(ref orientation, value);
+        get => _orientation;
+        set => Set(ref _orientation, value);
     }
     public Tilemap3DPaintMode Mode
     {
-        get => mode;
+        get => _mode;
         set
         {
             if (!EnumGuards.IsDefined(value))
                 throw new ArgumentOutOfRangeException(nameof(value));
-            Set(ref mode, value);
+            Set(ref _mode, value);
         }
     }
     public CellAxis FloorAxis
     {
-        get => floorAxis;
+        get => _floorAxis;
         set
         {
             if (!EnumGuards.IsDefined(value))
                 throw new ArgumentOutOfRangeException(nameof(value));
-            Set(ref floorAxis, value);
+            Set(ref _floorAxis, value);
         }
     }
     public int FloorLevel
     {
-        get => floorLevel;
-        set => Set(ref floorLevel, value);
+        get => _floorLevel;
+        set => Set(ref _floorLevel, value);
     }
 
     [OnCodeInitializing]
@@ -74,16 +74,16 @@ public sealed class Tilemap3DBrush
         if (axis < 0 || axis > byte.MaxValue || !EnumGuards.IsDefined(nextAxis))
             throw new ArgumentOutOfRangeException(nameof(axis));
         bool changed =
-            tileId != tile
-            || orientation != nextOrientation
-            || mode != nextMode
-            || floorAxis != nextAxis
-            || floorLevel != level;
-        tileId = tile;
-        orientation = nextOrientation;
-        mode = nextMode;
-        floorAxis = nextAxis;
-        floorLevel = level;
+            _tileId != tile
+            || _orientation != nextOrientation
+            || _mode != nextMode
+            || _floorAxis != nextAxis
+            || _floorLevel != level;
+        _tileId = tile;
+        _orientation = nextOrientation;
+        _mode = nextMode;
+        _floorAxis = nextAxis;
+        _floorLevel = level;
         if (changed)
             Changed?.Invoke();
     }

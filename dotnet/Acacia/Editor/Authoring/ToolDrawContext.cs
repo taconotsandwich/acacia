@@ -12,17 +12,17 @@ namespace Acacia.Editor.Authoring;
 /// </summary>
 public sealed partial class ToolDrawContext
 {
-    private readonly ArrayBufferWriter<byte> buffer = new();
-    private readonly Utf8JsonWriter writer;
-    private readonly Matrix4x4 viewProjection;
-    private readonly Vector2 viewSize;
+    private readonly ArrayBufferWriter<byte> _buffer = new();
+    private readonly Utf8JsonWriter _writer;
+    private readonly Matrix4x4 _viewProjection;
+    private readonly Vector2 _viewSize;
 
     internal ToolDrawContext(Matrix4x4 viewProjection, Vector2 viewSize)
     {
-        this.viewProjection = viewProjection;
-        this.viewSize = viewSize;
-        writer = new Utf8JsonWriter(buffer);
-        writer.WriteStartArray();
+        _viewProjection = viewProjection;
+        _viewSize = viewSize;
+        _writer = new Utf8JsonWriter(_buffer);
+        _writer.WriteStartArray();
     }
 
     /// <summary>A segment from <paramref name="from"/> to <paramref name="to"/>.</summary>
@@ -80,14 +80,14 @@ public sealed partial class ToolDrawContext
     public float PixelsToWorld(Vector3 at)
     {
         RequireFinite(at);
-        var clip = Vector4.Transform(new Vector4(at, 1f), viewProjection);
-        if (clip.W <= 0f || viewSize.X <= 0f || !Matrix4x4.Invert(viewProjection, out var inverse))
+        var clip = Vector4.Transform(new Vector4(at, 1f), _viewProjection);
+        if (clip.W <= 0f || _viewSize.X <= 0f || !Matrix4x4.Invert(_viewProjection, out var inverse))
         {
             return 0f;
         }
 
         var ndc = new Vector3(clip.X, clip.Y, clip.Z) / clip.W;
-        var beside = Vector4.Transform(new Vector4(ndc + new Vector3(2f / viewSize.X, 0f, 0f), 1f), inverse);
+        var beside = Vector4.Transform(new Vector4(ndc + new Vector3(2f / _viewSize.X, 0f, 0f), 1f), inverse);
         var distance = Vector3.Distance(new Vector3(beside.X, beside.Y, beside.Z) / beside.W, at);
         return float.IsFinite(distance) ? distance : 0f;
     }
@@ -125,9 +125,9 @@ public sealed partial class ToolDrawContext
     /// <summary>The shapes drawn, as the JSON array the native editor reads.</summary>
     internal byte[] ToBytes()
     {
-        writer.WriteEndArray();
-        writer.Dispose();
-        return buffer.WrittenSpan.ToArray();
+        _writer.WriteEndArray();
+        _writer.Dispose();
+        return _buffer.WrittenSpan.ToArray();
     }
 
     private void Screen(string kind, Vector3 at, float pixels, Color color)
@@ -143,40 +143,40 @@ public sealed partial class ToolDrawContext
         RequireFinite(at);
         Begin(kind);
         Write("at", at);
-        writer.WriteNumber("pixels", pixels);
+        _writer.WriteNumber("pixels", pixels);
         Write("color", color);
-        writer.WriteEndObject();
+        _writer.WriteEndObject();
     }
 
     private void Begin(string kind)
     {
-        writer.WriteStartObject();
-        writer.WriteString("kind", kind);
+        _writer.WriteStartObject();
+        _writer.WriteString("kind", kind);
     }
 
     private void End(bool overlay)
     {
-        writer.WriteBoolean("overlay", overlay);
-        writer.WriteEndObject();
+        _writer.WriteBoolean("overlay", overlay);
+        _writer.WriteEndObject();
     }
 
     private void Write(string name, Vector3 value)
     {
-        writer.WriteStartArray(name);
-        writer.WriteNumberValue(value.X);
-        writer.WriteNumberValue(value.Y);
-        writer.WriteNumberValue(value.Z);
-        writer.WriteEndArray();
+        _writer.WriteStartArray(name);
+        _writer.WriteNumberValue(value.X);
+        _writer.WriteNumberValue(value.Y);
+        _writer.WriteNumberValue(value.Z);
+        _writer.WriteEndArray();
     }
 
     private void Write(string name, Color value)
     {
-        writer.WriteStartArray(name);
-        writer.WriteNumberValue(value.R);
-        writer.WriteNumberValue(value.G);
-        writer.WriteNumberValue(value.B);
-        writer.WriteNumberValue(value.A);
-        writer.WriteEndArray();
+        _writer.WriteStartArray(name);
+        _writer.WriteNumberValue(value.R);
+        _writer.WriteNumberValue(value.G);
+        _writer.WriteNumberValue(value.B);
+        _writer.WriteNumberValue(value.A);
+        _writer.WriteEndArray();
     }
 
     private static void RequireFinite(Vector3 value)

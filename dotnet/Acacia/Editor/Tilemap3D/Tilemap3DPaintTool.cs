@@ -23,26 +23,26 @@ public sealed partial class Tilemap3DPaintTool : EditorTool
     internal static event Action? ContentChanged;
     internal Tilemap3DTile[] Tiles { get; private set; } = [];
     private Tilemap3DBrush Brush => Tilemap3DBrush.Current;
-    private NodeRef? node;
-    private AssetId dataId;
-    private TileData3D? data;
-    private Vector3 cellSize;
-    private Vector3 anchor;
-    private Matrix4x4 localToWorld;
-    private Matrix4x4 worldToLocal;
-    private bool invertible;
-    private bool stroking;
-    private bool committing;
-    private Tilemap3DPaintMode strokeMode;
-    private int strokeTile;
-    private CellOrientation strokeOrientation;
-    private readonly HashSet<Vector3Int> stroke = new();
-    private Vector3Int? cursor;
-    private Ray? lastRay;
-    private readonly HashSet<Vector3Int> committedPreview = new();
-    private int previewTile;
-    private CellOrientation previewOrientation;
-    private Tilemap3DPaintMode previewMode;
+    private NodeRef? _node;
+    private AssetId _dataId;
+    private TileData3D? _data;
+    private Vector3 _cellSize;
+    private Vector3 _anchor;
+    private Matrix4x4 _localToWorld;
+    private Matrix4x4 _worldToLocal;
+    private bool _invertible;
+    private bool _stroking;
+    private bool _committing;
+    private Tilemap3DPaintMode _strokeMode;
+    private int _strokeTile;
+    private CellOrientation _strokeOrientation;
+    private readonly HashSet<Vector3Int> _stroke = new();
+    private Vector3Int? _cursor;
+    private Ray? _lastRay;
+    private readonly HashSet<Vector3Int> _committedPreview = new();
+    private int _previewTile;
+    private CellOrientation _previewOrientation;
+    private Tilemap3DPaintMode _previewMode;
 
     public override bool IsAvailable() =>
         Selection.Nodes.Count == 1
@@ -54,7 +54,7 @@ public sealed partial class Tilemap3DPaintTool : EditorTool
 
     protected override void OnActivated()
     {
-        node = Selection.Active;
+        _node = Selection.Active;
         Reload();
         Active = this;
         EditorEvents.SelectionChanged += SelectionChanged;
@@ -76,11 +76,11 @@ public sealed partial class Tilemap3DPaintTool : EditorTool
         EditorEvents.AssetsChanged -= AssetsChanged;
         Brush.Changed -= BrushChanged;
         Active = null;
-        lastRay = null;
-        committedPreview.Clear();
-        committedBoxPreview = null;
+        _lastRay = null;
+        _committedPreview.Clear();
+        _committedBoxPreview = null;
         ReleaseData();
-        node = null;
+        _node = null;
         ContentChanged?.Invoke();
     }
 
@@ -88,22 +88,22 @@ public sealed partial class Tilemap3DPaintTool : EditorTool
 
     private void ReleaseData()
     {
-        data?.Dispose();
-        data = null;
+        _data?.Dispose();
+        _data = null;
         Tiles = [];
     }
 
     private void SelectionChanged(SelectionChangedEvent _)
     {
         Cancel();
-        node = Selection.Active;
+        _node = Selection.Active;
         Reload();
     }
 
     private void WorldChanged(string _)
     {
         Cancel();
-        node = Selection.Active;
+        _node = Selection.Active;
         Reload();
     }
 
@@ -116,45 +116,45 @@ public sealed partial class Tilemap3DPaintTool : EditorTool
     }
 
     private void Retarget() =>
-        cursor = lastRay is { } ray && data is not null && invertible ? Target(ray, Brush.Mode) : null;
+        _cursor = _lastRay is { } ray && _data is not null && _invertible ? Target(ray, Brush.Mode) : null;
 
     private void Reload()
     {
-        if (committing)
+        if (_committing)
             return;
-        committedPreview.Clear();
-        committedBoxPreview = null;
+        _committedPreview.Clear();
+        _committedBoxPreview = null;
         Cancel();
         ReleaseData();
-        if (node is not { } target || !IsAvailable())
+        if (_node is not { } target || !IsAvailable())
             return;
-        dataId = Tilemap3DValues.Get(target, "TileData").AssetValue;
-        data = dataId.IsEmpty ? new TileData3D() : Tilemap3DValues.DecodeSource(EditorAssets.ReadBytes(dataId));
+        _dataId = Tilemap3DValues.Get(target, "TileData").AssetValue;
+        _data = _dataId.IsEmpty ? new TileData3D() : Tilemap3DValues.DecodeSource(EditorAssets.ReadBytes(_dataId));
         Tiles = Tilemap3DValues.Tiles(Tilemap3DValues.Get(target, "Tileset").AssetValue);
-        cellSize = Tilemap3DValues.Vector(target, "CellSize");
-        anchor = Tilemap3DValues.Vector(target, "TileAnchor");
-        localToWorld = Tilemap3DValues.WorldMatrix(target);
-        invertible = Matrix4x4.Invert(localToWorld, out worldToLocal);
+        _cellSize = Tilemap3DValues.Vector(target, "CellSize");
+        _anchor = Tilemap3DValues.Vector(target, "TileAnchor");
+        _localToWorld = Tilemap3DValues.WorldMatrix(target);
+        _invertible = Matrix4x4.Invert(_localToWorld, out _worldToLocal);
         Retarget();
         ContentChanged?.Invoke();
     }
 
     protected override ToolResponse OnPointer(in ToolPointerEvent e)
     {
-        if (data is null || !invertible)
+        if (_data is null || !_invertible)
             return ToolResponse.Ignored;
-        lastRay = e.Ray;
-        var mode = stroking ? strokeMode : EffectiveMode(e.Button);
-        cursor = Target(e.Ray, mode);
+        _lastRay = e.Ray;
+        var mode = _stroking ? _strokeMode : EffectiveMode(e.Button);
+        _cursor = Target(e.Ray, mode);
         if (e.Phase == ToolPointerPhase.Move)
             return ToolResponse.Handled;
         if (e.Phase == ToolPointerPhase.Down)
         {
-            if (e.Button is not (ToolPointerButton.Primary or ToolPointerButton.Secondary) || cursor is null)
+            if (e.Button is not (ToolPointerButton.Primary or ToolPointerButton.Secondary) || _cursor is null)
                 return ToolResponse.Ignored;
             if (mode == Tilemap3DPaintMode.Pick)
             {
-                var value = data.GetTile(cursor.Value);
+                var value = _data.GetTile(_cursor.Value);
                 Brush.TileId = value.TileId;
                 Brush.Orientation = value.Orientation;
                 return ToolResponse.Handled;
@@ -162,22 +162,22 @@ public sealed partial class Tilemap3DPaintTool : EditorTool
             if (!IsErase(mode) && !Tiles.Any(tile => tile.Id == Brush.TileId))
                 return ToolResponse.Handled;
             Cancel();
-            stroking = true;
-            strokeMode = mode;
-            strokeTile = IsErase(mode) ? -1 : Brush.TileId;
-            strokeOrientation = Brush.Orientation;
+            _stroking = true;
+            _strokeMode = mode;
+            _strokeTile = IsErase(mode) ? -1 : Brush.TileId;
+            _strokeOrientation = Brush.Orientation;
             if (IsBox(mode))
-                BeginBox(cursor.Value);
+                BeginBox(_cursor.Value);
             else
-                stroke.Add(cursor.Value);
+                _stroke.Add(_cursor.Value);
             return ToolResponse.Captured;
         }
-        if (!stroking)
+        if (!_stroking)
             return ToolResponse.Handled;
-        if (IsBox(strokeMode))
+        if (IsBox(_strokeMode))
             UpdateBox(e);
-        else if (cursor is { } cell)
-            stroke.Add(cell);
+        else if (_cursor is { } cell)
+            _stroke.Add(cell);
         if (e.Phase == ToolPointerPhase.Up)
             Commit();
         return ToolResponse.Handled;
@@ -190,9 +190,9 @@ public sealed partial class Tilemap3DPaintTool : EditorTool
 
     private Vector3Int? Target(Ray ray, Tilemap3DPaintMode mode)
     {
-        var origin = Vector3.Transform(ray.Origin, worldToLocal);
-        var direction = Vector3.TransformNormal(ray.Direction, worldToLocal);
-        if (data!.Raycast(origin, direction, cellSize, float.PositiveInfinity, out var hit))
+        var origin = Vector3.Transform(ray.Origin, _worldToLocal);
+        var direction = Vector3.TransformNormal(ray.Direction, _worldToLocal);
+        if (_data!.Raycast(origin, direction, _cellSize, float.PositiveInfinity, out var hit))
         {
             bool adjacent = mode is Tilemap3DPaintMode.Paint or Tilemap3DPaintMode.BoxFill;
             long x = (long)hit.Cell.X + (adjacent ? hit.Normal.X : 0);
@@ -221,10 +221,10 @@ public sealed partial class Tilemap3DPaintTool : EditorTool
         float velocity = Component(direction, axis);
         if (MathF.Abs(velocity) < 0.000001f)
             return null;
-        float distance = (level * Component(cellSize, axis) - Component(origin, axis)) / velocity;
+        float distance = (level * Component(_cellSize, axis) - Component(origin, axis)) / velocity;
         if (!float.IsFinite(distance) || distance < 0)
             return null;
-        Vector3 position = (origin + distance * direction) / cellSize;
+        Vector3 position = (origin + distance * direction) / _cellSize;
         if (
             !float.IsFinite(position.X)
             || !float.IsFinite(position.Y)
@@ -267,52 +267,52 @@ public sealed partial class Tilemap3DPaintTool : EditorTool
 
     private void Commit()
     {
-        if (!stroking || (stroke.Count == 0 && box is null) || data is null || node is not { } target)
+        if (!_stroking || (_stroke.Count == 0 && _box is null) || _data is null || _node is not { } target)
         {
             Cancel();
             return;
         }
-        committing = true;
+        _committing = true;
         try
         {
-            using var next = TileData3D.FromBytes(data.ToBytes());
-            if (box is { } bounds)
-                next.BoxFill(bounds, strokeTile, strokeOrientation);
+            using var next = TileData3D.FromBytes(_data.ToBytes());
+            if (_box is { } bounds)
+                next.BoxFill(bounds, _strokeTile, _strokeOrientation);
             else
-                foreach (var cell in stroke)
-                    next.SetTile(cell, strokeTile, strokeOrientation);
+                foreach (var cell in _stroke)
+                    next.SetTile(cell, _strokeTile, _strokeOrientation);
             byte[] bytes = next.ToBytes();
-            if (bytes.AsSpan().SequenceEqual(data.ToBytes()))
+            if (bytes.AsSpan().SequenceEqual(_data.ToBytes()))
                 return;
-            string path = dataId.IsEmpty
+            string path = _dataId.IsEmpty
                 ? Tilemap3DValues.NewDataPath(WorldNodes.GetNode(target).Name)
-                : EditorAssets.GetPath(dataId);
+                : EditorAssets.GetPath(_dataId);
             using var scope = EditorUndo.BeginOperationScope("Paint tiles");
             var written = EditorAssets.WriteBytes(path, Tilemap3DValues.EncodeSource(next), "Paint tiles");
-            if (dataId.IsEmpty)
+            if (_dataId.IsEmpty)
                 Tilemap3DValues.Set(target, "TileData", PropertyValue.Asset(written));
-            dataId = written;
-            data.Dispose();
-            data = TileData3D.FromBytes(bytes);
-            committedPreview.Clear();
-            committedPreview.UnionWith(stroke);
-            committedBoxPreview = box;
-            previewTile = strokeTile;
-            previewOrientation = strokeOrientation;
-            previewMode = strokeMode;
+            _dataId = written;
+            _data.Dispose();
+            _data = TileData3D.FromBytes(bytes);
+            _committedPreview.Clear();
+            _committedPreview.UnionWith(_stroke);
+            _committedBoxPreview = _box;
+            _previewTile = _strokeTile;
+            _previewOrientation = _strokeOrientation;
+            _previewMode = _strokeMode;
         }
         finally
         {
-            committing = false;
+            _committing = false;
             Cancel();
         }
     }
 
     private void Cancel()
     {
-        stroking = false;
-        stroke.Clear();
-        box = null;
+        _stroking = false;
+        _stroke.Clear();
+        _box = null;
     }
 
     protected override ToolResponse OnKey(in ToolKeyEvent e)

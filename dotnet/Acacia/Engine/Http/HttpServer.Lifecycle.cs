@@ -342,8 +342,8 @@ public sealed partial class HttpServer
     internal static bool ResetAllForPlayExit()
     {
         HttpServer[] servers;
-        lock (s_playExitSync)
-            servers = s_playExitServers.ToArray();
+        lock (PlayExitSync)
+            servers = PlayExitServers.ToArray();
 
         bool succeeded = true;
         foreach (HttpServer server in servers)
@@ -363,15 +363,15 @@ public sealed partial class HttpServer
             }
         }
 
-        lock (s_playExitSync)
-            return succeeded && s_playExitServers.Count == 0;
+        lock (PlayExitSync)
+            return succeeded && PlayExitServers.Count == 0;
     }
 
     internal static bool QuiesceAllForPlayExit()
     {
         HttpServer[] servers;
-        lock (s_playExitSync)
-            servers = s_playExitServers.ToArray();
+        lock (PlayExitSync)
+            servers = PlayExitServers.ToArray();
         bool succeeded = true;
         foreach (HttpServer server in servers)
         {
@@ -391,27 +391,27 @@ public sealed partial class HttpServer
     {
         get
         {
-            lock (s_playExitSync)
-                return s_playExitServers.Count == 0;
+            lock (PlayExitSync)
+                return PlayExitServers.Count == 0;
         }
     }
 
     internal static bool IsTrackedForPlayExitForTests(HttpServer server)
     {
-        lock (s_playExitSync)
-            return s_playExitServers.Contains(server);
+        lock (PlayExitSync)
+            return PlayExitServers.Contains(server);
     }
 
     private static void RegisterForPlayExit(HttpServer server)
     {
-        lock (s_playExitSync)
-            s_playExitServers.Add(server);
+        lock (PlayExitSync)
+            PlayExitServers.Add(server);
     }
 
     private static void UnregisterForPlayExit(HttpServer server)
     {
-        lock (s_playExitSync)
-            s_playExitServers.Remove(server);
+        lock (PlayExitSync)
+            PlayExitServers.Remove(server);
     }
 
     private static IReadOnlyList<HttpBackendRoute> CreateBackendRoutes(IReadOnlyList<HttpRouteDefinition> routes)

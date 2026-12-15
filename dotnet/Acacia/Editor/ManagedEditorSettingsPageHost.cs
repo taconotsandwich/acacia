@@ -10,9 +10,9 @@ namespace Acacia.Editor;
 /// </summary>
 internal sealed class ManagedEditorSettingsPageHost
 {
-    private readonly Dictionary<string, Func<SettingsPage>> factories = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, SettingsPage> pages = new(StringComparer.Ordinal);
-    private ShownPage? shown;
+    private readonly Dictionary<string, Func<SettingsPage>> _factories = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, SettingsPage> _pages = new(StringComparer.Ordinal);
+    private ShownPage? _shown;
 
     /// <summary>
     /// The pages of <paramref name="entries"/>; the first one declared under a path is the one shown.
@@ -21,7 +21,7 @@ internal sealed class ManagedEditorSettingsPageHost
     {
         foreach (var entry in entries)
         {
-            factories.TryAdd(entry.Descriptor.Path, entry.Create);
+            _factories.TryAdd(entry.Descriptor.Path, entry.Create);
         }
     }
 
@@ -33,12 +33,12 @@ internal sealed class ManagedEditorSettingsPageHost
     /// </summary>
     internal void Show(string? path)
     {
-        if (shown?.Path == path)
+        if (_shown?.Path == path)
         {
             return;
         }
 
-        if (path is not null && !factories.ContainsKey(path))
+        if (path is not null && !_factories.ContainsKey(path))
         {
             throw new ArgumentException($"No settings page is declared under '{path}'.", nameof(path));
         }
@@ -63,7 +63,7 @@ internal sealed class ManagedEditorSettingsPageHost
 
     /// <summary>The shown page and what its GUI presents, or null when none is shown.</summary>
     internal SettingsPageState? Snapshot() =>
-        shown is { } entry
+        _shown is { } entry
             ? new SettingsPageState(entry.Path, entry.Gui.DocumentPath, entry.Repaints, entry.Instance)
             : null;
 
@@ -75,7 +75,7 @@ internal sealed class ManagedEditorSettingsPageHost
     /// </summary>
     internal void Present(ulong instance, ulong canvas)
     {
-        if (shown is not { } entry || entry.Instance != instance)
+        if (_shown is not { } entry || entry.Instance != instance)
         {
             return;
         }
@@ -84,7 +84,7 @@ internal sealed class ManagedEditorSettingsPageHost
             canvas,
             $"Acacia editor settings page '{entry.Path}'",
             $"Acacia editor settings page '{entry.Path}' presentation failed",
-            () => ReferenceEquals(shown, entry)
+            () => ReferenceEquals(_shown, entry)
         );
     }
 
@@ -93,15 +93,15 @@ internal sealed class ManagedEditorSettingsPageHost
         SettingsPage? page = null;
         try
         {
-            if (!pages.TryGetValue(path, out page))
+            if (!_pages.TryGetValue(path, out page))
             {
-                page = factories[path]() ?? throw new InvalidOperationException("its factory returned null");
-                pages[path] = page;
+                page = _factories[path]() ?? throw new InvalidOperationException("its factory returned null");
+                _pages[path] = page;
             }
 
             var entry = new ShownPage(path, page);
             page.BuildGUI(entry.Gui);
-            shown = entry;
+            _shown = entry;
         }
         catch (Exception error)
         {
@@ -115,12 +115,12 @@ internal sealed class ManagedEditorSettingsPageHost
 
     private void Leave(List<string> failures)
     {
-        if (shown is not { } entry)
+        if (_shown is not { } entry)
         {
             return;
         }
 
-        shown = null;
+        _shown = null;
         Deactivate(entry.Path, entry.Page, failures);
     }
 

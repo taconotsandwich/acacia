@@ -42,44 +42,44 @@ internal static class EditorApi
 
     private sealed class EditorBridgeScope : IDisposable
     {
-        private readonly IEditorBridge? previous;
-        private bool disposed;
+        private readonly IEditorBridge? _previous;
+        private bool _disposed;
 
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN2D
-        private readonly Acacia.Engine.Terrain2D.IShapeOutlineQuery? previousOutline;
+        private readonly Acacia.Engine.Terrain2D.IShapeOutlineQuery? _previousOutline;
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP3D
-        private readonly Func<byte[]?, Acacia.Engine.Tilemap3D.ITileData3D>? previousTileData;
+        private readonly Func<byte[]?, Acacia.Engine.Tilemap3D.ITileData3D>? _previousTileData;
 #endif
 
         internal EditorBridgeScope(IEditorBridge? previous)
         {
-            this.previous = previous;
+            _previous = previous;
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN2D
-            previousOutline = Acacia.Engine.Terrain2D.ShapeOutline.Query.Value;
+            _previousOutline = Acacia.Engine.Terrain2D.ShapeOutline.Query.Value;
             Acacia.Engine.Terrain2D.ShapeOutline.Query.Value = new EditorShapeOutlineQuery();
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP3D
-            previousTileData = Acacia.Engine.Tilemap3D.TileData3D.Query.Value;
+            _previousTileData = Acacia.Engine.Tilemap3D.TileData3D.Query.Value;
             Acacia.Engine.Tilemap3D.TileData3D.Query.Value = source => new EditorTileData3D(source);
 #endif
         }
 
         public void Dispose()
         {
-            if (disposed)
+            if (_disposed)
             {
                 return;
             }
 
-            InstalledBridge.Value = previous;
+            InstalledBridge.Value = _previous;
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN2D
-            Acacia.Engine.Terrain2D.ShapeOutline.Query.Value = previousOutline;
+            Acacia.Engine.Terrain2D.ShapeOutline.Query.Value = _previousOutline;
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP3D
-            Acacia.Engine.Tilemap3D.TileData3D.Query.Value = previousTileData;
+            Acacia.Engine.Tilemap3D.TileData3D.Query.Value = _previousTileData;
 #endif
-            disposed = true;
+            _disposed = true;
         }
     }
 

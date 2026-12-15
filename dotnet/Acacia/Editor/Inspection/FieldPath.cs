@@ -8,11 +8,11 @@ namespace Acacia.Editor.Inspection;
 /// <summary>A field path read off a selector: member names and constant indices.</summary>
 internal sealed class FieldPath
 {
-    private readonly IReadOnlyList<(string? Name, int Index)> segments;
+    private readonly IReadOnlyList<(string? Name, int Index)> _segments;
 
     private FieldPath(IReadOnlyList<(string? Name, int Index)> segments)
     {
-        this.segments = segments;
+        _segments = segments;
         Text = string.Concat(
             segments.Select(
                 (segment, position) =>
@@ -66,7 +66,7 @@ internal sealed class FieldPath
     public JsonNode? Find(JsonObject values)
     {
         JsonNode? current = values;
-        foreach (var segment in segments)
+        foreach (var segment in _segments)
         {
             current = Child(current, segment);
         }
@@ -77,12 +77,12 @@ internal sealed class FieldPath
     public void Replace(JsonObject values, JsonNode? node)
     {
         JsonNode? parent = values;
-        foreach (var segment in segments.Take(segments.Count - 1))
+        foreach (var segment in _segments.Take(_segments.Count - 1))
         {
             parent = Child(parent, segment);
         }
 
-        var (name, index) = segments[^1];
+        var (name, index) = _segments[^1];
         switch (parent)
         {
             case JsonObject container when name is not null && container.ContainsKey(name):

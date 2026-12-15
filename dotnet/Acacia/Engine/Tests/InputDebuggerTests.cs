@@ -5,7 +5,7 @@ namespace Acacia.Engine.Tests;
 public sealed class InputDebuggerTests
 {
     [Fact]
-    public void debugger_lists_handlers_by_execution_order_with_their_owner()
+    public void DebuggerListsHandlersByExecutionOrderWithTheirOwner()
     {
         InputSession.End();
         var calls = new List<string>();

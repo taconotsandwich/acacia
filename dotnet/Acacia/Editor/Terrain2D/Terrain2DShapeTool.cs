@@ -17,30 +17,30 @@ namespace Acacia.Editor;
 public sealed partial class Terrain2DShapeTool : EditorTool
 {
     public static Terrain2DShapeTool? Active { get; private set; }
-    public IReadOnlyList<int> SelectedPoints => Array.AsReadOnly(selected.ToArray());
+    public IReadOnlyList<int> SelectedPoints => Array.AsReadOnly(_selected.ToArray());
     public event Action? SelectionChanged;
 
-    private readonly SortedSet<int> selected = new();
-    private NodeRef? node;
-    private ShapePoint[] points = Array.Empty<ShapePoint>();
-    private Vector2[] outline = Array.Empty<Vector2>();
-    private bool open;
-    private int detail = 16;
-    private Matrix3x2 localToWorld = Matrix3x2.Identity;
-    private Matrix3x2 worldToLocal = Matrix3x2.Identity;
-    private bool invertible;
-    private OperationScope? operation;
-    private ShapePoint[]? before;
-    private ShapePoint[]? dragPoints;
-    private Gesture gesture;
-    private int handle;
-    private bool leftHandle;
-    private Vector2 down;
-    private Vector2 boxStart;
-    private Vector2 boxEnd;
-    private int[] boxSelection = Array.Empty<int>();
-    private ToolPointerEvent pointer;
-    private Vector2? preview;
+    private readonly SortedSet<int> _selected = new();
+    private NodeRef? _node;
+    private ShapePoint[] _points = Array.Empty<ShapePoint>();
+    private Vector2[] _outline = Array.Empty<Vector2>();
+    private bool _open;
+    private int _detail = 16;
+    private Matrix3x2 _localToWorld = Matrix3x2.Identity;
+    private Matrix3x2 _worldToLocal = Matrix3x2.Identity;
+    private bool _invertible;
+    private OperationScope? _operation;
+    private ShapePoint[]? _before;
+    private ShapePoint[]? _dragPoints;
+    private Gesture _gesture;
+    private int _handle;
+    private bool _leftHandle;
+    private Vector2 _down;
+    private Vector2 _boxStart;
+    private Vector2 _boxEnd;
+    private int[] _boxSelection = Array.Empty<int>();
+    private ToolPointerEvent _pointer;
+    private Vector2? _preview;
 
     private enum Gesture
     {
@@ -75,13 +75,13 @@ public sealed partial class Terrain2DShapeTool : EditorTool
         EditorEvents.HierarchyChanged -= Refresh;
         EditorEvents.WorldChanged -= OnWorldChanged;
         Active = null;
-        node = null;
+        _node = null;
         Select(Array.Empty<int>());
     }
 
     private void OnNodeSelection(SelectionChangedEvent _)
     {
-        if (Selection.Active != node || Selection.Nodes.Count != 1)
+        if (Selection.Active != _node || Selection.Nodes.Count != 1)
             LoadSelection();
     }
 
@@ -90,51 +90,51 @@ public sealed partial class Terrain2DShapeTool : EditorTool
     private void LoadSelection()
     {
         EndGesture();
-        node = IsAvailable() ? Selection.Active : null;
+        _node = IsAvailable() ? Selection.Active : null;
         Select(Array.Empty<int>());
         Refresh();
     }
 
     private void Refresh()
     {
-        if (gesture != Gesture.None || node is not { } target)
+        if (_gesture != Gesture.None || _node is not { } target)
             return;
-        points = ShapePointValues.Read(target);
-        open = ShapePointValues.Get(target, "IsOpenEnded").BoolValue;
-        detail = checked((int)ShapePointValues.Get(target, "SplineDetail").IntValue);
+        _points = ShapePointValues.Read(target);
+        _open = ShapePointValues.Get(target, "IsOpenEnded").BoolValue;
+        _detail = checked((int)ShapePointValues.Get(target, "SplineDetail").IntValue);
         var transform = EditorApi.Invoke<NodePose2D>(
             EditorRoutes.WORLD_WORLD_NODES_GET_TRANSFORM2_D,
             EditorApi.Arg("node", target),
             EditorApi.Arg("worldSpace", true)
         );
-        localToWorld =
+        _localToWorld =
             Matrix3x2.CreateScale(transform.Scale)
             * Matrix3x2.CreateRotation(transform.Rotation)
             * Matrix3x2.CreateTranslation(transform.Position);
-        invertible = Matrix3x2.Invert(localToWorld, out worldToLocal);
-        Select(selected.Where(index => index < points.Length).ToArray());
+        _invertible = Matrix3x2.Invert(_localToWorld, out _worldToLocal);
+        Select(_selected.Where(index => index < _points.Length).ToArray());
         RebuildOutline();
     }
 
     private void RebuildOutline()
     {
         var result = new List<Vector2>();
-        ShapeOutline.Compute(points, open, detail, result);
-        outline = result.ToArray();
+        ShapeOutline.Compute(_points, _open, _detail, result);
+        _outline = result.ToArray();
     }
 
     private void Select(IEnumerable<int> indices)
     {
         var next = new SortedSet<int>(indices);
-        if (selected.SetEquals(next))
+        if (_selected.SetEquals(next))
             return;
-        selected.Clear();
-        selected.UnionWith(next);
+        _selected.Clear();
+        _selected.UnionWith(next);
         SelectionChanged?.Invoke();
         EditorApi.Invoke(EditorRoutes.TERRAIN2D_SHAPE_TOOL_SELECTION_CHANGED);
     }
 
-    internal bool CanEditPoint => gesture == Gesture.None;
+    internal bool CanEditPoint => _gesture == Gesture.None;
 
     internal bool TryGetSelectedPoint(out NodeRef target, out int index, out ShapePoint point)
     {
@@ -143,61 +143,61 @@ public sealed partial class Terrain2DShapeTool : EditorTool
         point = default;
         if (
             Active != this
-            || selected.Count != 1
-            || node is not { } current
+            || _selected.Count != 1
+            || _node is not { } current
             || Selection.Active != current
             || !IsAvailable()
         )
             return false;
-        index = selected.Min;
-        if (index < 0 || index >= points.Length)
+        index = _selected.Min;
+        if (index < 0 || index >= _points.Length)
             return false;
         target = current;
-        point = points[index];
+        point = _points[index];
         return true;
     }
 
     public void SetSelectedPoint(int index, ShapePoint point)
     {
-        if (Active != this || node is null || !selected.Contains(index) || index >= points.Length)
+        if (Active != this || _node is null || !_selected.Contains(index) || index >= _points.Length)
             throw new InvalidOperationException("The point must belong to the active tool's selection.");
-        if (gesture != Gesture.None)
+        if (_gesture != Gesture.None)
             throw new InvalidOperationException("Finish the current shape gesture before editing a point.");
         _ = point.ToNative();
         using var scope = EditorUndo.BeginOperationScope("Edit terrain point");
-        var next = points.ToArray();
+        var next = _points.ToArray();
         next[index] = point;
         Write(next);
     }
 
     private void Write(ShapePoint[] next)
     {
-        if (node is not { } target || points.SequenceEqual(next))
+        if (_node is not { } target || _points.SequenceEqual(next))
             return;
         ShapePointValues.Write(target, next);
-        points = next;
+        _points = next;
         RebuildOutline();
     }
 
     private void BeginGesture(Gesture kind)
     {
-        before = points.ToArray();
-        dragPoints = points.ToArray();
-        operation = EditorUndo.BeginOperationScope("Move shape points");
-        gesture = kind;
+        _before = _points.ToArray();
+        _dragPoints = _points.ToArray();
+        _operation = EditorUndo.BeginOperationScope("Move shape points");
+        _gesture = kind;
     }
 
     private void EndGesture()
     {
-        var scope = operation;
-        operation = null;
-        before = null;
-        dragPoints = null;
-        gesture = Gesture.None;
+        var scope = _operation;
+        _operation = null;
+        _before = null;
+        _dragPoints = null;
+        _gesture = Gesture.None;
         scope?.Dispose();
     }
 
-    private Vector2 World(Vector2 local) => Vector2.Transform(local, localToWorld);
+    private Vector2 World(Vector2 local) => Vector2.Transform(local, _localToWorld);
 
     private Vector3 World3(Vector2 local) => new(World(local), 0);
 }

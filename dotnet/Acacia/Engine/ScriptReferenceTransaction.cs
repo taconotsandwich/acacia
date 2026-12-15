@@ -26,7 +26,7 @@ internal static partial class ScriptReferenceTransaction
         internal bool NativeOwns { get; set; }
     }
 
-    private static long s_requestId;
+    private static long _requestId;
 
     internal static ulong Execute(
         ScriptOwnerKey owner,

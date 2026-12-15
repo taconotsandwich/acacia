@@ -3,10 +3,10 @@ namespace Acacia.Engine;
 /// <summary>Provides a typed event system for sending and reading events each frame.</summary>
 public static class Events
 {
-    private static readonly List<Action> _swapActions = new();
-    private static readonly List<Action> _clearActions = new();
-    private static readonly List<WeakReference<AcaciaScript>> _scripts = new();
-    private static readonly object _gate = new();
+    private static readonly List<Action> SwapActions = new();
+    private static readonly List<Action> ClearActions = new();
+    private static readonly List<WeakReference<AcaciaScript>> Scripts = new();
+    private static readonly object Gate = new();
     private static int _registrationGeneration = 1;
 
     /// <summary>
@@ -50,18 +50,18 @@ public static class Events
     internal static void Track(AcaciaScript script)
     {
         ArgumentNullException.ThrowIfNull(script);
-        lock (_gate)
+        lock (Gate)
         {
-            _scripts.Add(new WeakReference<AcaciaScript>(script));
+            Scripts.Add(new WeakReference<AcaciaScript>(script));
         }
     }
 
     internal static void Swap()
     {
         Action[] actions;
-        lock (_gate)
+        lock (Gate)
         {
-            actions = _swapActions.ToArray();
+            actions = SwapActions.ToArray();
         }
 
         foreach (var action in actions)
@@ -74,10 +74,10 @@ public static class Events
             return;
 
         WeakReference<AcaciaScript>[] scripts;
-        lock (_gate)
+        lock (Gate)
         {
-            _scripts.RemoveAll(script => !script.TryGetTarget(out _));
-            scripts = _scripts.ToArray();
+            Scripts.RemoveAll(script => !script.TryGetTarget(out _));
+            scripts = Scripts.ToArray();
         }
 
         foreach (var weakScript in scripts)
@@ -120,12 +120,12 @@ public static class Events
     internal static void Clear()
     {
         Action[] clearActions;
-        lock (_gate)
+        lock (Gate)
         {
-            clearActions = _clearActions.ToArray();
-            _swapActions.Clear();
-            _clearActions.Clear();
-            _scripts.Clear();
+            clearActions = ClearActions.ToArray();
+            SwapActions.Clear();
+            ClearActions.Clear();
+            Scripts.Clear();
             _registrationGeneration++;
         }
         foreach (Action clear in clearActions)
@@ -139,13 +139,13 @@ public static class Events
 
     private static void RegisterType<T>()
     {
-        lock (_gate)
+        lock (Gate)
         {
             if (EventTypeSlot<T>.Generation != _registrationGeneration)
             {
                 EventTypeSlot<T>.Generation = _registrationGeneration;
-                _swapActions.Add(EventBus<T>.SwapAndDispatch);
-                _clearActions.Add(EventBus<T>.Clear);
+                SwapActions.Add(EventBus<T>.SwapAndDispatch);
+                ClearActions.Add(EventBus<T>.Clear);
             }
         }
     }

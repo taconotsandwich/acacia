@@ -7,12 +7,12 @@ namespace Acacia.Editor;
 public static partial class EditorPluginBootstrap
 {
     [ThreadStatic]
-    private static byte[]? startupError;
+    private static byte[]? _startupError;
 
     [UnmanagedCallersOnly(EntryPoint = nameof(ReadStartupError))]
     public static unsafe int ReadStartupError(byte* output, int capacity)
     {
-        var bytes = startupError;
+        var bytes = _startupError;
         if (bytes is null)
             return 0;
         if (output is null && capacity == 0)
@@ -20,19 +20,19 @@ public static partial class EditorPluginBootstrap
         if (output is null || capacity < bytes.Length)
             return -1;
         bytes.CopyTo(new Span<byte>(output, capacity));
-        startupError = null;
+        _startupError = null;
         return bytes.Length;
     }
 
     [ThreadStatic]
-    private static unsafe delegate* unmanaged[Cdecl]<byte*, int, byte*, int, int> startupHostCallback;
+    private static unsafe delegate* unmanaged[Cdecl]<byte*, int, byte*, int, int> _startupHostCallback;
 
     [UnmanagedCallersOnly(EntryPoint = nameof(BindStartupHost))]
     public static unsafe void BindStartupHost(delegate* unmanaged[Cdecl]<byte*, int, byte*, int, int> callback) =>
-        startupHostCallback = callback;
+        _startupHostCallback = callback;
 
     private static unsafe delegate* unmanaged[Cdecl]<byte*, int, byte*, int, int> StartupHostCallback() =>
-        startupHostCallback;
+        _startupHostCallback;
 
     [UnmanagedCallersOnly(EntryPoint = nameof(BindStartupReports))]
     public static unsafe void BindStartupReports(delegate* unmanaged[Cdecl]<int, byte*, int, void> callback) =>
@@ -48,17 +48,17 @@ public static partial class EditorPluginBootstrap
     ) => NativePluginSignatures.BindHost(check);
 
     [ThreadStatic]
-    private static byte[]? windowSnapshot;
+    private static byte[]? _windowSnapshot;
 
     [ThreadStatic]
-    private static byte[]? overlaySnapshot;
+    private static byte[]? _overlaySnapshot;
 
     [ThreadStatic]
-    private static byte[]? settingsPageSnapshot;
+    private static byte[]? _settingsPageSnapshot;
 
     [UnmanagedCallersOnly(EntryPoint = nameof(RetireStartupWindow))]
     public static unsafe int RetireStartupWindow(byte* input, int length) =>
-        InvokeStartupString(input, length, id => startupSession!.Windows.Retire(id));
+        InvokeStartupString(input, length, id => _startupSession!.Windows.Retire(id));
 
     [UnmanagedCallersOnly(EntryPoint = nameof(CompleteStartupWindowClose))]
     public static unsafe int CompleteStartupWindowClose(byte* input, int length) =>
@@ -66,7 +66,7 @@ public static partial class EditorPluginBootstrap
         {
             using var request = JsonDocument.Parse(json);
             var root = request.RootElement;
-            startupSession!.Windows.CompleteClose(
+            _startupSession!.Windows.CompleteClose(
                 root.GetProperty("id").GetString()!,
                 root.GetProperty("instance").GetUInt64(),
                 root.GetProperty("request").GetUInt64(),
@@ -89,7 +89,7 @@ public static partial class EditorPluginBootstrap
     [UnmanagedCallersOnly(EntryPoint = nameof(SetStartupWindowVisibility))]
     public static unsafe int SetStartupWindowVisibility(byte* input, int length) =>
         InvokeStartupString(input, length, json =>
-            startupSession!.Windows.SetVisibility(
+            _startupSession!.Windows.SetVisibility(
                 JsonSerializer.Deserialize<string[]>(json, JsonOptions)
                     ?? throw new ArgumentException("Window visibility must be an array.")
             )
@@ -99,7 +99,7 @@ public static partial class EditorPluginBootstrap
     public static unsafe int FocusStartupWindow(byte* input, int length) => InvokeStartupString(input, length, json =>
         {
             using var request = JsonDocument.Parse(json);
-            startupSession!.Windows.SetFocus(
+            _startupSession!.Windows.SetFocus(
                 request.RootElement.GetProperty("previous").GetString(),
                 request.RootElement.GetProperty("current").GetString()
             );
@@ -110,7 +110,7 @@ public static partial class EditorPluginBootstrap
         ReadStartupSnapshot(
             output,
             capacity,
-            ref windowSnapshot,
+            ref _windowSnapshot,
             session => JsonSerializer.SerializeToUtf8Bytes(session.Windows.Snapshot(), JsonOptions),
             "window"
         );
@@ -125,7 +125,7 @@ public static partial class EditorPluginBootstrap
         ReadStartupSnapshot(
             output,
             capacity,
-            ref overlaySnapshot,
+            ref _overlaySnapshot,
             session => JsonSerializer.SerializeToUtf8Bytes(session.Overlays.Snapshot(), JsonOptions),
             "overlay"
         );
@@ -140,7 +140,7 @@ public static partial class EditorPluginBootstrap
         ReadStartupSnapshot(
             output,
             capacity,
-            ref settingsPageSnapshot,
+            ref _settingsPageSnapshot,
             session => JsonSerializer.SerializeToUtf8Bytes(session.SettingsPages.Snapshot(), JsonOptions),
             "settings page"
         );
@@ -157,11 +157,11 @@ public static partial class EditorPluginBootstrap
         {
             if (output is null && capacity == 0)
             {
-                startupError = null;
+                _startupError = null;
                 byte[]? taken = null;
                 lock (StartupGate)
                 {
-                    var session = startupSession
+                    var session = _startupSession
                         ?? throw new InvalidOperationException("No managed editor startup session is loaded.");
                     session.Invoke(() => taken = take(session));
                 }
@@ -179,14 +179,14 @@ public static partial class EditorPluginBootstrap
         catch (Exception error)
         {
             snapshot = null;
-            startupError = System.Text.Encoding.UTF8.GetBytes(error.ToString());
+            _startupError = System.Text.Encoding.UTF8.GetBytes(error.ToString());
             Console.Error.WriteLine($"Acacia editor {what} snapshot failed: " + error);
             return -2;
         }
     }
 
     [ThreadStatic]
-    private static byte[]? gizmoResult;
+    private static byte[]? _gizmoResult;
 
     /// <summary>
     /// Called with a gizmo batch and no output, runs it with the loaded
@@ -201,29 +201,29 @@ public static partial class EditorPluginBootstrap
         {
             if (request is not null)
             {
-                startupError = null;
-                gizmoResult = null;
+                _startupError = null;
+                _gizmoResult = null;
                 var batch = new ReadOnlySpan<byte>(request, length).ToArray();
                 lock (StartupGate)
                 {
-                    if (startupSession is null)
+                    if (_startupSession is null)
                         throw new InvalidOperationException("No managed editor startup session is loaded.");
-                    gizmoResult = startupSession.DrawGizmos(batch);
+                    _gizmoResult = _startupSession.DrawGizmos(batch);
                 }
-                return gizmoResult.Length;
+                return _gizmoResult.Length;
             }
 
-            if (output is null || gizmoResult is null || capacity < gizmoResult.Length)
+            if (output is null || _gizmoResult is null || capacity < _gizmoResult.Length)
                 return -1;
-            var bytes = gizmoResult;
-            gizmoResult = null;
+            var bytes = _gizmoResult;
+            _gizmoResult = null;
             bytes.CopyTo(new Span<byte>(output, capacity));
             return bytes.Length;
         }
         catch (Exception error)
         {
-            gizmoResult = null;
-            startupError = System.Text.Encoding.UTF8.GetBytes(error.ToString());
+            _gizmoResult = null;
+            _startupError = System.Text.Encoding.UTF8.GetBytes(error.ToString());
             return -2;
         }
     }

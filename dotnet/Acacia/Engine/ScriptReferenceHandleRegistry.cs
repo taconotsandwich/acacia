@@ -55,8 +55,8 @@ internal static partial class ScriptReferenceHandleRegistry
     private static readonly Dictionary<ulong, Entry> Quarantined = new();
 
     [ThreadStatic]
-    private static Action? s_registerFault;
-    private static long s_requestId;
+    private static Action? _registerFault;
+    private static long _requestId;
 
     internal static IAcaciaReferenceObject? Resolve(
         ScriptOwnerCache sourceCache,
@@ -281,7 +281,7 @@ internal static partial class ScriptReferenceHandleRegistry
                     }
                     if (installedCandidate)
                     {
-                        s_registerFault?.Invoke();
+                        _registerFault?.Invoke();
                         lock (Gate)
                         {
                             if (!Entries.TryAdd(owner, new Entry(owner, candidate, candidateHandle, candidateValue)))
@@ -352,7 +352,7 @@ internal static partial class ScriptReferenceHandleRegistry
         RequireExactReference(reference, owner);
         if (HandleValue(handle) != handleValue)
             throw new InvalidOperationException("Committed reference handle value changed before registration.");
-        s_registerFault?.Invoke();
+        _registerFault?.Invoke();
         lock (Gate)
         {
             if (Entries.ContainsKey(owner))
@@ -378,8 +378,8 @@ internal static partial class ScriptReferenceHandleRegistry
     internal static IDisposable PushRegisterFaultForTests(Action fault)
     {
         ArgumentNullException.ThrowIfNull(fault);
-        Action? previous = s_registerFault;
-        s_registerFault = fault;
+        Action? previous = _registerFault;
+        _registerFault = fault;
         return new RegisterFaultScope(previous);
     }
 

@@ -5,7 +5,7 @@ namespace Acacia.Editor.Windows;
 /// <summary>Base class for C# editor windows rendered by the editor declaration UI.</summary>
 public abstract class EditorWindow
 {
-    private TimeSpan updateInterval = TimeSpan.FromMilliseconds(100);
+    private TimeSpan _updateInterval = TimeSpan.FromMilliseconds(100);
 
     public string Title { get; protected set; } = string.Empty;
 
@@ -17,9 +17,9 @@ public abstract class EditorWindow
 
     public TimeSpan UpdateInterval
     {
-        get => updateInterval;
+        get => _updateInterval;
         set =>
-            updateInterval =
+            _updateInterval =
                 value > TimeSpan.Zero
                     ? value
                     : throw new ArgumentOutOfRangeException(nameof(value), "Window update intervals must be positive.");

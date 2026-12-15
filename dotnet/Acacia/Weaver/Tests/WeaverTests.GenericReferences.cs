@@ -9,7 +9,7 @@ namespace Acacia.Weaver.Tests;
 public sealed partial class WeaverTests
 {
     [Fact]
-    public void closed_generic_reference_layouts_dispatch_per_construction()
+    public void ClosedGenericReferenceLayoutsDispatchPerConstruction()
     {
         string manifest = WithCanonicalScriptTypeId(GenericClosedReferenceManifest(), ReferenceScriptType);
         var dll = StageAggregateCompilerFixture(manifest);
@@ -108,7 +108,7 @@ public sealed partial class WeaverTests
     }
 
     [Fact]
-    public void nested_closed_generic_reference_with_constructed_argument_is_woven()
+    public void NestedClosedGenericReferenceWithConstructedArgumentIsWoven()
     {
         string manifest = WithCanonicalScriptTypeId(NestedGenericReferenceManifest(), ReferenceScriptType);
         var dll = StageAggregateCompilerFixture(manifest);
@@ -161,7 +161,7 @@ public sealed partial class WeaverTests
     }
 
     [Fact]
-    public void inherited_reference_state_is_woven_once_and_dispatched_per_concrete_layout()
+    public void InheritedReferenceStateIsWovenOnceAndDispatchedPerConcreteLayout()
     {
         var dll = StageAggregateCompilerFixture(InheritedReferenceManifest());
         Weaver.Run(new WeaveOptions(dll, ReferencePaths));
@@ -309,7 +309,7 @@ public sealed partial class WeaverTests
     }
 
     [Fact]
-    public void reference_shell_weaves_direct_rid_collection_views_and_capture()
+    public void ReferenceShellWeavesDirectRidCollectionViewsAndCapture()
     {
         var dll = StageAggregateCompilerFixture(StatefulReferenceCollectionManifest());
         Weaver.Run(new WeaveOptions(dll, ReferencePaths));
@@ -470,7 +470,7 @@ public sealed partial class WeaverTests
     }
 
     [Fact]
-    public void reference_collection_views_preserve_detached_behavior_and_graph_rids()
+    public void ReferenceCollectionViewsPreserveDetachedBehaviorAndGraphRids()
     {
         var dll = StageAggregateCompilerFixture(StatefulReferenceCollectionManifest());
         Weaver.Run(new WeaveOptions(dll, ReferencePaths));

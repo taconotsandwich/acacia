@@ -21,8 +21,8 @@ public static class NetTypeRegistry
         public int EncodeBufferHint;
     }
 
-    private static readonly ConditionalWeakTable<Type, Entry> _byType = new();
-    private static readonly object _lock = new();
+    private static readonly ConditionalWeakTable<Type, Entry> ByType = new();
+    private static readonly object Lock = new();
 
     /// <summary>
     /// Source-generator entry point. Called from a per-type
@@ -46,11 +46,11 @@ public static class NetTypeRegistry
             DecodeFn = decode,
             EncodeBufferHint = encodeBufferHint,
         };
-        lock (_lock)
+        lock (Lock)
         {
             Type messageType = typeof(T);
-            _byType.Remove(messageType);
-            _byType.Add(messageType, entry);
+            ByType.Remove(messageType);
+            ByType.Add(messageType, entry);
         }
 
         // Native send registration requires an active runtime/world pointer,
@@ -121,6 +121,6 @@ public static class NetTypeRegistry
     private static Entry? GetEntry<T>()
         where T : struct, INetMessage
     {
-        return _byType.TryGetValue(typeof(T), out Entry? entry) ? entry : null;
+        return ByType.TryGetValue(typeof(T), out Entry? entry) ? entry : null;
     }
 }

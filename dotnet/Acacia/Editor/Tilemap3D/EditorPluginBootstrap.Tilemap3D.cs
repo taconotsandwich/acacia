@@ -6,14 +6,14 @@ namespace Acacia.Editor;
 public static partial class EditorPluginBootstrap
 {
     [ThreadStatic]
-    private static byte[]? tilemapBrushResponse;
+    private static byte[]? _tilemapBrushResponse;
 
     [UnmanagedCallersOnly(EntryPoint = nameof(InvokeTilemap3DBrush))]
     public static unsafe int InvokeTilemap3DBrush(byte* request, int length, byte* output, int capacity)
     {
         if (request is not null)
         {
-            tilemapBrushResponse = null;
+            _tilemapBrushResponse = null;
             if (length < 0)
                 return ToolFailed(new ArgumentException("Invalid tilemap brush request length."));
             byte[] bytes = new ReadOnlySpan<byte>(request, length).ToArray();
@@ -35,7 +35,7 @@ public static partial class EditorPluginBootstrap
                 }
                 else if (api != EditorRoutes.TILEMAP3D_BRUSH_GET_STATE)
                     throw new ArgumentException("Unknown tilemap brush operation.");
-                tilemapBrushResponse = JsonSerializer.SerializeToUtf8Bytes(
+                _tilemapBrushResponse = JsonSerializer.SerializeToUtf8Bytes(
                     new
                     {
                         tileId = brush.TileId,
@@ -45,11 +45,11 @@ public static partial class EditorPluginBootstrap
                         floorLevel = brush.FloorLevel,
                     }
                 );
-                return tilemapBrushResponse.Length;
+                return _tilemapBrushResponse.Length;
             });
         }
-        var response = tilemapBrushResponse;
-        tilemapBrushResponse = null;
+        var response = _tilemapBrushResponse;
+        _tilemapBrushResponse = null;
         if (output is null || response is null || capacity < response.Length)
             return ToolFailed(new ArgumentException("Tilemap brush response was read without a request."));
         response.CopyTo(new Span<byte>(output, capacity));

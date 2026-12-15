@@ -274,11 +274,11 @@ public class UICanonicalMessageTests
     public void UIListenerIdIsOpaqueWithPublicValueGetterOnly()
     {
         var type = typeof(UIListenerId);
-        const System.Reflection.BindingFlags PublicInstance =
+        const System.Reflection.BindingFlags publicInstance =
             System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance;
-        Assert.Empty(type.GetConstructors(PublicInstance));
+        Assert.Empty(type.GetConstructors(publicInstance));
 
-        var valueProp = Assert.Single(type.GetProperties(PublicInstance));
+        var valueProp = Assert.Single(type.GetProperties(publicInstance));
         Assert.Equal("Value", valueProp.Name);
         Assert.NotNull(valueProp.GetGetMethod());
         Assert.Null(valueProp.GetSetMethod());

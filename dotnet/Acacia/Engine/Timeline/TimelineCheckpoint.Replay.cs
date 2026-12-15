@@ -20,7 +20,7 @@ public sealed partial class TimelineCheckpoint
         }
         finally
         {
-            t_busy = false;
+            _busy = false;
         }
     }
 }

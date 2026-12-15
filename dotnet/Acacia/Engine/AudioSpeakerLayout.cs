@@ -3,10 +3,10 @@ namespace Acacia.Engine;
 public sealed class AudioSpeakerLayout
 {
     public const int MaxChannels = 64;
-    private readonly AudioSpeaker[] speakers;
+    private readonly AudioSpeaker[] _speakers;
     public int Channels { get; }
-    public bool IsDiscrete => speakers.Length == 0;
-    public ReadOnlySpan<AudioSpeaker> Speakers => speakers;
+    public bool IsDiscrete => _speakers.Length == 0;
+    public ReadOnlySpan<AudioSpeaker> Speakers => _speakers;
 
     public AudioSpeakerLayout(ReadOnlySpan<AudioSpeaker> speakers)
     {
@@ -22,7 +22,7 @@ public sealed class AudioSpeakerLayout
                 throw new ArgumentException("Speaker positions must be unique.", nameof(speakers));
             mask |= bit;
         }
-        this.speakers = speakers.ToArray();
+        _speakers = speakers.ToArray();
         Channels = speakers.Length;
     }
 
@@ -30,7 +30,7 @@ public sealed class AudioSpeakerLayout
     {
         RequireChannels(channels);
         Channels = channels;
-        speakers = [];
+        _speakers = [];
     }
 
     public static AudioSpeakerLayout Discrete(int channels) => new(channels);
@@ -119,9 +119,9 @@ public sealed class AudioSpeakerLayout
     {
         FfiAudioSpeakerLayout value = default;
         value.Channels = (ushort)Channels;
-        value.SpeakerCount = (ushort)speakers.Length;
-        for (int index = 0; index < speakers.Length; index++)
-            value.Speakers[index] = (byte)speakers[index];
+        value.SpeakerCount = (ushort)_speakers.Length;
+        for (int index = 0; index < _speakers.Length; index++)
+            value.Speakers[index] = (byte)_speakers[index];
         return value;
     }
 

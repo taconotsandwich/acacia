@@ -247,7 +247,7 @@ public sealed partial class NetworkingIntegrationTests
         client.StartClient(WebSocketClient(NetworkEndpoint.WebSocket("127.0.0.1", (ushort)port, path)));
 
         bool sent = false;
-        const uint Expected = 0xA11CE;
+        const uint expected = 0xA11CE;
         byte[] payload = new byte[8_193];
         payload[0] = 0xCE;
         payload[1] = 0xA3;
@@ -271,7 +271,7 @@ public sealed partial class NetworkingIntegrationTests
         }
 
         Assert.True(sent);
-        Assert.Equal(new uint[] { Expected }, received);
+        Assert.Equal(new uint[] { expected }, received);
     }
 
     [Fact]

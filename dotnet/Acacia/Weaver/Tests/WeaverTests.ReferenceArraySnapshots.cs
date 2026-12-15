@@ -25,7 +25,7 @@ public sealed partial class WeaverTests
         "WriteAggregateReferenceArrayWhole",
         1
     )]
-    public void reference_array_read_as_a_read_only_list_weaves_to_a_snapshot(
+    public void ReferenceArrayReadAsAReadOnlyListWeavesToASnapshot(
         string manifest,
         string field,
         string helper,

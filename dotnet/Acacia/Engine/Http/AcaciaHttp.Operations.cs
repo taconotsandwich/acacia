@@ -79,17 +79,17 @@ public static partial class AcaciaHttp
         using IDisposable admission = ManagedServiceStartGate.Enter();
         HttpTypeRegistry.WithActiveGameplayOwner(gameplayOwner =>
         {
-            lock (s_configurationGate)
+            lock (ConfigurationGate)
             {
-                HttpClientState baseline = gameplayOwner is not null ? Volatile.Read(ref s_state) : s_hostState;
+                HttpClientState baseline = gameplayOwner is not null ? Volatile.Read(ref _state) : _hostState;
                 var replacement = new HttpClientState(
                     client ?? baseline.Client,
                     options ?? baseline.Options,
                     gameplayOwner is not null ? new WeakReference<AssemblyLoadContext>(gameplayOwner) : null
                 );
                 if (gameplayOwner is null)
-                    s_hostState = replacement;
-                Volatile.Write(ref s_state, replacement);
+                    _hostState = replacement;
+                Volatile.Write(ref _state, replacement);
             }
         });
     }
@@ -97,9 +97,9 @@ public static partial class AcaciaHttp
     private static OutboundOperation BeginOutboundOperation()
     {
         using IDisposable admission = ManagedServiceStartGate.Enter();
-        lock (s_playOperationGate)
+        lock (PlayOperationGate)
         {
-            if (s_playClosing)
+            if (_playClosing)
             {
                 throw new InvalidOperationException(
                     "Outbound HTTP operations are unavailable during managed play shutdown."
@@ -107,24 +107,24 @@ public static partial class AcaciaHttp
             }
             checked
             {
-                s_activeOperations++;
+                _activeOperations++;
             }
-            CancellationToken generationToken = s_playGenerationActive
-                ? s_playLifetime?.Token ?? CancellationToken.None
+            CancellationToken generationToken = _playGenerationActive
+                ? _playLifetime?.Token ?? CancellationToken.None
                 : CancellationToken.None;
-            return new OutboundOperation(generationToken, s_operationEpoch);
+            return new OutboundOperation(generationToken, _operationEpoch);
         }
     }
 
     private static void CompleteOutboundOperation(long operationEpoch)
     {
-        lock (s_playOperationGate)
+        lock (PlayOperationGate)
         {
-            if (operationEpoch != s_operationEpoch)
+            if (operationEpoch != _operationEpoch)
                 return;
-            s_activeOperations--;
-            if (s_activeOperations == 0)
-                Monitor.PulseAll(s_playOperationGate);
+            _activeOperations--;
+            if (_activeOperations == 0)
+                Monitor.PulseAll(PlayOperationGate);
         }
     }
 
@@ -143,13 +143,13 @@ public static partial class AcaciaHttp
 
         internal OutboundPublicationLease? TryBeginPublication()
         {
-            lock (s_playOperationGate)
+            lock (PlayOperationGate)
             {
-                if (_operationEpoch != s_operationEpoch)
+                if (_operationEpoch != AcaciaHttp._operationEpoch)
                     return null;
                 checked
                 {
-                    s_activePublications++;
+                    _activePublications++;
                 }
                 return new OutboundPublicationLease(_operationEpoch);
             }
@@ -174,19 +174,19 @@ public static partial class AcaciaHttp
             _operationEpoch = operationEpoch;
         }
 
-        internal bool IsCurrentEpoch => _operationEpoch == s_operationEpoch;
+        internal bool IsCurrentEpoch => _operationEpoch == AcaciaHttp._operationEpoch;
 
         public void Dispose()
         {
             if (Interlocked.Exchange(ref _released, 1) != 0)
                 return;
-            lock (s_playOperationGate)
+            lock (PlayOperationGate)
             {
-                if (_operationEpoch != s_operationEpoch)
+                if (_operationEpoch != AcaciaHttp._operationEpoch)
                     return;
-                s_activePublications--;
-                if (s_activePublications == 0)
-                    Monitor.PulseAll(s_playOperationGate);
+                _activePublications--;
+                if (_activePublications == 0)
+                    Monitor.PulseAll(PlayOperationGate);
             }
         }
     }

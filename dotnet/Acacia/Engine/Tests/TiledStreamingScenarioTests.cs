@@ -61,8 +61,8 @@ public class TiledStreamingScenarioTests
             //    Max-loaded-tiles is set to 5 (centre + 4 cardinals) so any
             //    extra tile that drifts in is evicted by LRU.
             Vector3 CenterOfTile(int tx, int tz) => new((tx + 0.5f) * TileSize, 0f, (tz + 0.5f) * TileSize);
-            const int MaxLoaded = 5;
-            mesh.SetStreamingPolicy(CenterOfTile(3, 3), TileSize * 0.6f, MaxLoaded);
+            const int maxLoaded = 5;
+            mesh.SetStreamingPolicy(CenterOfTile(3, 3), TileSize * 0.6f, maxLoaded);
 
             // 4. Pump the streaming subsystem until steady state. Bounded
             //    by a generous iteration cap so the test never spins forever.
@@ -91,7 +91,7 @@ public class TiledStreamingScenarioTests
             //    was not in the previous prefetch sphere, so the streaming
             //    pass should now load it (and may evict a tile that has
             //    drifted out of range to stay under MaxLoaded).
-            mesh.SetStreamingPolicy(CenterOfTile(4, 4), TileSize * 0.6f, MaxLoaded);
+            mesh.SetStreamingPolicy(CenterOfTile(4, 4), TileSize * 0.6f, maxLoaded);
             uint loadedAfterMove = 0;
             uint unloadedAfterMove = 0;
             for (int j = 0; j < 30; j++)

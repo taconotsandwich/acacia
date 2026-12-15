@@ -5,7 +5,7 @@ namespace Acacia.Editor.Agentic;
 
 internal sealed partial class AgenticTools
 {
-    private readonly Dictionary<string, Invocation> pending = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, Invocation> _pending = new(StringComparer.Ordinal);
 
     // Each invocation has its own context, so forgetting one leaves what it
     // awaits with nowhere to continue.
@@ -33,7 +33,7 @@ internal sealed partial class AgenticTools
         var id = arguments.GetProperty("id").GetString() ?? throw new JsonException("Missing invocation id");
         if (operation == "agenticStart")
         {
-            if (pending.ContainsKey(id))
+            if (_pending.ContainsKey(id))
                 throw new InvalidOperationException("Invocation already exists");
             var call = arguments.GetProperty("call");
             var name = call.GetProperty("operation").GetString() ?? throw new JsonException("Missing tool name");
@@ -44,14 +44,14 @@ internal sealed partial class AgenticTools
             var context = new SessionContext();
             Task<object>? task = null;
             context.Run(() => task = Invoke(name, args, cancellation.Token));
-            pending.Add(id, new(task!, cancellation, context));
+            _pending.Add(id, new(task!, cancellation, context));
         }
-        if (!pending.TryGetValue(id, out var invocation))
+        if (!_pending.TryGetValue(id, out var invocation))
             throw new InvalidOperationException("Invocation is no longer pending");
         if (operation == "agenticAbandon")
         {
             // The handler may still read its token, so the source stays undisposed.
-            pending.Remove(id);
+            _pending.Remove(id);
             return new
             {
                 status = "complete",
@@ -70,7 +70,7 @@ internal sealed partial class AgenticTools
         invocation.Context.Pump();
         if (!invocation.Task.IsCompleted)
             return new { status = "pending" };
-        pending.Remove(id);
+        _pending.Remove(id);
         invocation.Cancellation.Dispose();
         var outcome = invocation.CancellationError is { } message
             ? new { error = new { code = "cancellation_failed", message } }
@@ -82,27 +82,27 @@ internal sealed partial class AgenticTools
     // session and its load context intact until every task has settled.
     public bool TryStop()
     {
-        if (pending.Count == 0)
+        if (_pending.Count == 0)
             return true;
-        foreach (var invocation in pending.Values.ToArray())
+        foreach (var invocation in _pending.Values.ToArray())
         {
             invocation.Context.Run(invocation.Cancel);
             invocation.Context.Pump();
         }
-        if (pending.Values.Any(invocation => !invocation.Task.IsCompleted))
+        if (_pending.Values.Any(invocation => !invocation.Task.IsCompleted))
             return false;
-        foreach (var invocation in pending.Values)
+        foreach (var invocation in _pending.Values)
             invocation.Cancellation.Dispose();
-        pending.Clear();
+        _pending.Clear();
         return true;
     }
 
     private sealed class SessionContext : SynchronizationContext
     {
-        private readonly int thread = Environment.CurrentManagedThreadId;
-        private readonly ConcurrentQueue<(SendOrPostCallback Callback, object? State)> ready = new();
+        private readonly int _thread = Environment.CurrentManagedThreadId;
+        private readonly ConcurrentQueue<(SendOrPostCallback Callback, object? State)> _ready = new();
 
-        public override void Post(SendOrPostCallback d, object? state) => ready.Enqueue((d, state));
+        public override void Post(SendOrPostCallback d, object? state) => _ready.Enqueue((d, state));
 
         public override void Send(SendOrPostCallback d, object? state) => Run(() => d(state));
 
@@ -110,7 +110,7 @@ internal sealed partial class AgenticTools
 
         public void Run(Action action)
         {
-            if (Environment.CurrentManagedThreadId != thread)
+            if (Environment.CurrentManagedThreadId != _thread)
                 throw new InvalidOperationException("Agentic continuations must run on their owning session thread");
             var previous = Current;
             SetSynchronizationContext(this);
@@ -128,8 +128,8 @@ internal sealed partial class AgenticTools
         {
             // Only drain the work present at the start, with a per-tick bound.
             // A handler that repeatedly yields cannot monopolize the editor.
-            var count = Math.Min(ready.Count, 64);
-            for (var index = 0; index < count && ready.TryDequeue(out var work); index++)
+            var count = Math.Min(_ready.Count, 64);
+            for (var index = 0; index < count && _ready.TryDequeue(out var work); index++)
                 Run(() => work.Callback(work.State));
         }
     }

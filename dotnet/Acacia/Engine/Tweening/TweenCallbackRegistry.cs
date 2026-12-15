@@ -3,8 +3,8 @@ namespace Acacia.Engine.Tweening;
 /// <summary>Owns managed callback registrations until native release.</summary>
 internal static class TweenCallbackRegistry
 {
-    private static readonly Dictionary<ulong, Entry> _callbacks = new();
-    private static readonly Dictionary<TweenId, TweenPlayback> _observed = new();
+    private static readonly Dictionary<ulong, Entry> Callbacks = new();
+    private static readonly Dictionary<TweenId, TweenPlayback> Observed = new();
 
     internal readonly record struct Entry(
         Action? Callback,
@@ -34,7 +34,7 @@ internal static class TweenCallbackRegistry
     {
         if (!TweenNativePlayback.TryRead(id, out _))
             return null;
-        if (_observed.TryGetValue(id, out var existing))
+        if (Observed.TryGetValue(id, out var existing))
             return existing;
         var playback = new TweenPlayback(id);
         ulong observer = RegisterEntry(new(null, playback, id));
@@ -53,11 +53,11 @@ internal static class TweenCallbackRegistry
         }
         catch
         {
-            _callbacks.Remove(observer);
+            Callbacks.Remove(observer);
             throw;
         }
         playback.Attach(lease);
-        _observed.Add(id, playback);
+        Observed.Add(id, playback);
         return playback;
     }
 
@@ -66,7 +66,7 @@ internal static class TweenCallbackRegistry
         if (_next == ulong.MaxValue)
             throw TweenErrors.Create(TweenError.CapacityExceeded, "Tween callback identity exhausted.");
         ulong id = _next++;
-        _callbacks.Add(id, entry);
+        Callbacks.Add(id, entry);
         return id;
     }
 
@@ -75,8 +75,8 @@ internal static class TweenCallbackRegistry
     internal static bool TryGet(ulong id, bool remove, out Entry entry)
     {
         if (!remove)
-            return _callbacks.TryGetValue(id, out entry);
-        if (!_callbacks.Remove(id, out entry))
+            return Callbacks.TryGetValue(id, out entry);
+        if (!Callbacks.Remove(id, out entry))
             return false;
         Forget(entry);
         return true;
@@ -85,31 +85,31 @@ internal static class TweenCallbackRegistry
     private static void Forget(in Entry entry)
     {
         if (entry.Playback is { } playback)
-            _observed.Remove(playback.Id);
+            Observed.Remove(playback.Id);
     }
 
     internal static void SetOwner(ulong id, TweenId owner)
     {
-        if (_callbacks.TryGetValue(id, out var entry))
-            _callbacks[id] = entry with { Owner = owner };
+        if (Callbacks.TryGetValue(id, out var entry))
+            Callbacks[id] = entry with { Owner = owner };
     }
 
     internal static ulong LastIssued => _next - 1;
 
     internal static void SuppressThrough(ulong lastIssued)
     {
-        foreach (ulong id in _callbacks.Keys.Where(id => id <= lastIssued).ToArray())
-            if (_callbacks[id].Output is null || _callbacks[id].Owner.IsValid)
-                _callbacks[id] = _callbacks[id] with { Suppressed = true };
+        foreach (ulong id in Callbacks.Keys.Where(id => id <= lastIssued).ToArray())
+            if (Callbacks[id].Output is null || Callbacks[id].Owner.IsValid)
+                Callbacks[id] = Callbacks[id] with { Suppressed = true };
     }
 
     internal static void ReleaseThrough(ulong lastIssued, ref TweenDispatchState state)
     {
         // A reentrant reset may own records already copied into an outer batch.
         // Remove their registrations now; that batch will subsequently skip them.
-        foreach (ulong id in _callbacks.Keys.Where(id => id <= lastIssued).ToArray())
+        foreach (ulong id in Callbacks.Keys.Where(id => id <= lastIssued).ToArray())
         {
-            if (!_callbacks.Remove(id, out var entry))
+            if (!Callbacks.Remove(id, out var entry))
                 continue;
             Forget(entry);
             if (entry.Playback is { } playback)
@@ -128,15 +128,15 @@ internal static class TweenCallbackRegistry
         }
     }
 
-    internal static int LiveCount => _callbacks.Count;
+    internal static int LiveCount => Callbacks.Count;
 
-    internal static int ObservedCount => _observed.Count;
+    internal static int ObservedCount => Observed.Count;
 
     internal static void ResetForPlayExit()
     {
-        var entries = _callbacks.Values.ToArray();
-        _callbacks.Clear();
-        _observed.Clear();
+        var entries = Callbacks.Values.ToArray();
+        Callbacks.Clear();
+        Observed.Clear();
         List<Exception>? failures = null;
         foreach (var entry in entries)
         {
@@ -155,8 +155,8 @@ internal static class TweenCallbackRegistry
 
     internal static void Clear()
     {
-        _callbacks.Clear();
-        _observed.Clear();
+        Callbacks.Clear();
+        Observed.Clear();
         _next = 1;
     }
 }

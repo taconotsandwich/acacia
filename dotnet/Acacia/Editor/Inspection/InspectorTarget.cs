@@ -18,10 +18,10 @@ namespace Acacia.Editor.Inspection;
 public sealed class InspectorTarget<T>
     where T : AcaciaScript
 {
-    private readonly JsonObject values;
-    private readonly List<ComponentFieldEdit> edits = new();
+    private readonly JsonObject _values;
+    private readonly List<ComponentFieldEdit> _edits = new();
 
-    internal InspectorTarget(JsonObject values) => this.values = values;
+    internal InspectorTarget(JsonObject values) => _values = values;
 
     internal bool ReadOnly { get; set; }
 
@@ -31,7 +31,7 @@ public sealed class InspectorTarget<T>
     public TValue Get<TValue>(Expression<Func<T, TValue>> field)
     {
         var path = FieldPath.Of(field);
-        return InspectorValues.Read<TValue>(path.Find(values), path.Text);
+        return InspectorValues.Read<TValue>(path.Find(_values), path.Text);
     }
 
     /// <summary>
@@ -50,11 +50,11 @@ public sealed class InspectorTarget<T>
 
         var path = FieldPath.Of(field);
         var (node, text) = InspectorValues.Write(value, path.Text);
-        path.Replace(values, node);
-        edits.RemoveAll(edit => edit.Path == path.Text);
-        edits.Add(new ComponentFieldEdit(path.Text, text));
+        path.Replace(_values, node);
+        _edits.RemoveAll(edit => edit.Path == path.Text);
+        _edits.Add(new ComponentFieldEdit(path.Text, text));
     }
 
     internal ComponentEditorReply Reply(ComponentEditorRefusal? refusal, Aabb3D? frameBounds = null) =>
-        new(edits.ToArray(), refusal, frameBounds);
+        new(_edits.ToArray(), refusal, frameBounds);
 }

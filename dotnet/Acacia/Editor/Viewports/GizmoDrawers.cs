@@ -20,10 +20,10 @@ internal static class GizmoDrawers
     };
 
     [ThreadStatic]
-    private static List<GizmoShape>? drawing;
+    private static List<GizmoShape>? _drawing;
 
     internal static void Add(GizmoShape shape) =>
-        (drawing ?? throw new InvalidOperationException("EditorGizmos draws only inside a [DrawGizmo] method.")).Add(
+        (_drawing ?? throw new InvalidOperationException("EditorGizmos draws only inside a [DrawGizmo] method.")).Add(
             shape
         );
 
@@ -54,8 +54,8 @@ internal static class GizmoDrawers
                         ? batch.Targets[index]
                         : throw new InvalidOperationException($"Gizmo batch target {index} does not exist.");
                 var drawn = new List<GizmoShape>();
-                var previous = drawing;
-                drawing = drawn;
+                var previous = _drawing;
+                _drawing = drawn;
                 try
                 {
                     drawer.Draw(target);
@@ -70,7 +70,7 @@ internal static class GizmoDrawers
                 }
                 finally
                 {
-                    drawing = previous;
+                    _drawing = previous;
                 }
             }
         }

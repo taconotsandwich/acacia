@@ -5,43 +5,43 @@ namespace Acacia.Engine.Http;
 
 public static partial class AcaciaHttp
 {
-    private static readonly object s_configurationGate = new();
-    private static readonly HttpClientState s_initialState = new(new HttpClient(), new AcaciaHttpOptions(), null);
-    private static HttpClientState s_hostState = s_initialState;
-    private static HttpClientState s_state = s_initialState;
-    private static readonly object s_playOperationGate = new();
-    private static CancellationTokenSource? s_playLifetime;
-    private static int s_activeOperations;
-    private static int s_activePublications;
-    private static long s_operationEpoch = 0;
-    private static bool s_playGenerationActive;
-    private static bool s_playClosing;
-    private static TimeSpan s_playExitDrainTimeout = TimeSpan.FromSeconds(5);
-    private static Action? s_beforeCompletionPublicationForTests;
+    private static readonly object ConfigurationGate = new();
+    private static readonly HttpClientState InitialState = new(new HttpClient(), new AcaciaHttpOptions(), null);
+    private static HttpClientState _hostState = InitialState;
+    private static HttpClientState _state = InitialState;
+    private static readonly object PlayOperationGate = new();
+    private static CancellationTokenSource? _playLifetime;
+    private static int _activeOperations;
+    private static int _activePublications;
+    private static long _operationEpoch = 0;
+    private static bool _playGenerationActive;
+    private static bool _playClosing;
+    private static TimeSpan _playExitDrainTimeout = TimeSpan.FromSeconds(5);
+    private static Action? _beforeCompletionPublicationForTests;
 
     internal static bool CanBeginPlayGeneration
     {
         get
         {
-            lock (s_playOperationGate)
-                return !s_playGenerationActive && s_activeOperations == 0 && s_activePublications == 0;
+            lock (PlayOperationGate)
+                return !_playGenerationActive && _activeOperations == 0 && _activePublications == 0;
         }
     }
 
     internal static void BeginPlayGeneration()
     {
-        lock (s_playOperationGate)
+        lock (PlayOperationGate)
         {
-            if (s_playGenerationActive || s_activeOperations != 0 || s_activePublications != 0)
+            if (_playGenerationActive || _activeOperations != 0 || _activePublications != 0)
             {
                 throw new InvalidOperationException(
                     "Outbound HTTP operations must be idle before managed play begins."
                 );
             }
-            s_playLifetime?.Dispose();
-            s_playLifetime = new CancellationTokenSource();
-            s_playGenerationActive = true;
-            s_playClosing = false;
+            _playLifetime?.Dispose();
+            _playLifetime = new CancellationTokenSource();
+            _playGenerationActive = true;
+            _playClosing = false;
         }
     }
 
@@ -51,17 +51,17 @@ public static partial class AcaciaHttp
 #if !ACACIA_BROWSER
         TimeSpan drainTimeout;
 #endif
-        lock (s_playOperationGate)
+        lock (PlayOperationGate)
         {
-            s_playClosing = true;
-            lifetime = s_playLifetime;
+            _playClosing = true;
+            lifetime = _playLifetime;
 #if ACACIA_BROWSER
-            s_operationEpoch = unchecked(s_operationEpoch + 1);
-            s_activeOperations = 0;
-            s_activePublications = 0;
-            Monitor.PulseAll(s_playOperationGate);
+            _operationEpoch = unchecked(_operationEpoch + 1);
+            _activeOperations = 0;
+            _activePublications = 0;
+            Monitor.PulseAll(PlayOperationGate);
 #else
-            drainTimeout = s_playExitDrainTimeout;
+            drainTimeout = _playExitDrainTimeout;
 #endif
         }
 
@@ -77,14 +77,14 @@ public static partial class AcaciaHttp
 
 #if !ACACIA_BROWSER
         long deadline = System.Environment.TickCount64 + (long)drainTimeout.TotalMilliseconds;
-        lock (s_playOperationGate)
+        lock (PlayOperationGate)
         {
-            while (s_activeOperations != 0)
+            while (_activeOperations != 0)
             {
                 long remaining = deadline - System.Environment.TickCount64;
                 if (remaining <= 0)
                     return false;
-                Monitor.Wait(s_playOperationGate, TimeSpan.FromMilliseconds(remaining));
+                Monitor.Wait(PlayOperationGate, TimeSpan.FromMilliseconds(remaining));
             }
         }
 #endif
@@ -94,14 +94,14 @@ public static partial class AcaciaHttp
     internal static bool ResetForPlayExit()
     {
         CancellationTokenSource? lifetime;
-        lock (s_playOperationGate)
+        lock (PlayOperationGate)
         {
-            if (s_activeOperations != 0 || s_activePublications != 0)
+            if (_activeOperations != 0 || _activePublications != 0)
                 return false;
-            lifetime = s_playLifetime;
-            s_playLifetime = null;
-            s_playGenerationActive = false;
-            s_playClosing = false;
+            lifetime = _playLifetime;
+            _playLifetime = null;
+            _playGenerationActive = false;
+            _playClosing = false;
         }
         lifetime?.Dispose();
         return true;
@@ -109,16 +109,16 @@ public static partial class AcaciaHttp
 
     internal static Action? BeforeCompletionPublicationForTests
     {
-        get => Volatile.Read(ref s_beforeCompletionPublicationForTests);
-        set => Volatile.Write(ref s_beforeCompletionPublicationForTests, value);
+        get => Volatile.Read(ref _beforeCompletionPublicationForTests);
+        set => Volatile.Write(ref _beforeCompletionPublicationForTests, value);
     }
 
     internal static int ActiveOperationCountForTests
     {
         get
         {
-            lock (s_playOperationGate)
-                return s_activeOperations;
+            lock (PlayOperationGate)
+                return _activeOperations;
         }
     }
 
@@ -126,15 +126,15 @@ public static partial class AcaciaHttp
     {
         get
         {
-            lock (s_playOperationGate)
-                return s_playExitDrainTimeout;
+            lock (PlayOperationGate)
+                return _playExitDrainTimeout;
         }
         set
         {
             if (value <= TimeSpan.Zero)
                 throw new ArgumentOutOfRangeException(nameof(value));
-            lock (s_playOperationGate)
-                s_playExitDrainTimeout = value;
+            lock (PlayOperationGate)
+                _playExitDrainTimeout = value;
         }
     }
 
@@ -143,7 +143,7 @@ public static partial class AcaciaHttp
         get
         {
             using IDisposable admission = ManagedServiceStartGate.Enter();
-            return Volatile.Read(ref s_state).Options;
+            return Volatile.Read(ref _state).Options;
         }
         set
         {
@@ -174,7 +174,7 @@ public static partial class AcaciaHttp
     {
         ArgumentNullException.ThrowIfNull(request);
         return TrackOutboundOperation(operation =>
-            SendBoundedWorkerAsync(request, Volatile.Read(ref s_state), cancellationToken, operation.GenerationToken)
+            SendBoundedWorkerAsync(request, Volatile.Read(ref _state), cancellationToken, operation.GenerationToken)
         );
     }
 

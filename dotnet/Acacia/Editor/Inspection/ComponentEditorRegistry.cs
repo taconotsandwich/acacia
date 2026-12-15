@@ -10,17 +10,17 @@ namespace Acacia.Editor.Inspection;
 /// </summary>
 internal sealed partial class ComponentEditorRegistry
 {
-    private readonly IReadOnlyDictionary<string, Chosen<ComponentEditorEntry>> entries;
-    private readonly IReadOnlyDictionary<string, Chosen<FieldDrawerEntry>> drawers;
-    private readonly Dictionary<string, ComponentEditor> created = new(StringComparer.Ordinal);
+    private readonly IReadOnlyDictionary<string, Chosen<ComponentEditorEntry>> _entries;
+    private readonly IReadOnlyDictionary<string, Chosen<FieldDrawerEntry>> _drawers;
+    private readonly Dictionary<string, ComponentEditor> _created = new(StringComparer.Ordinal);
 
     private ComponentEditorRegistry(
         IReadOnlyDictionary<string, Chosen<ComponentEditorEntry>> entries,
         IReadOnlyDictionary<string, Chosen<FieldDrawerEntry>> drawers
     )
     {
-        this.entries = entries;
-        this.drawers = drawers;
+        _entries = entries;
+        _drawers = drawers;
     }
 
     /// <summary>
@@ -54,7 +54,7 @@ internal sealed partial class ComponentEditorRegistry
     /// between them and the editors of other providers.
     /// </summary>
     public IReadOnlyList<ComponentEditorDeclaration> Declarations =>
-        entries
+        _entries
             .Values.OrderBy(chosen => chosen.Entry.ComponentType, StringComparer.Ordinal)
             .Select(chosen => new ComponentEditorDeclaration(
                 chosen.Entry.ComponentType,
@@ -65,7 +65,7 @@ internal sealed partial class ComponentEditorRegistry
             .ToArray();
 
     public IReadOnlyList<FieldDrawerDeclaration> FieldDrawerDeclarations =>
-        drawers
+        _drawers
             .Values.OrderBy(chosen => chosen.Entry.Attribute, StringComparer.Ordinal)
             .Select(chosen => new FieldDrawerDeclaration(
                 chosen.Entry.Attribute,
@@ -85,22 +85,22 @@ internal sealed partial class ComponentEditorRegistry
 
     private ComponentEditor Editor(string componentType)
     {
-        if (!entries.TryGetValue(componentType, out var entry))
+        if (!_entries.TryGetValue(componentType, out var entry))
         {
             throw new InvalidOperationException($"No component editor edits '{componentType}'.");
         }
 
-        if (!created.TryGetValue(componentType, out var editor))
+        if (!_created.TryGetValue(componentType, out var editor))
         {
             editor = entry.Entry.Create();
-            created.Add(componentType, editor);
+            _created.Add(componentType, editor);
         }
 
         return editor;
     }
 
     private FieldDrawer Drawer(string attribute) =>
-        drawers.TryGetValue(attribute, out var entry)
+        _drawers.TryGetValue(attribute, out var entry)
             ? entry.Entry.Create()
             : throw new InvalidOperationException($"No field drawer draws '{attribute}'.");
 

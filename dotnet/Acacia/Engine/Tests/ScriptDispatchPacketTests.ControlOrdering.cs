@@ -183,7 +183,7 @@ public sealed partial class ScriptDispatchPacketTests
             Assert.Equal((uint)ScriptPacketStatus.Ok, Invoke(valid));
 
             FieldInfo epochField = typeof(ScriptOwnerCache).GetField(
-                "s_storageEpoch",
+                "_storageEpoch",
                 BindingFlags.NonPublic | BindingFlags.Static
             )!;
             Assert.Equal(7UL, Assert.IsType<ulong>(epochField.GetValue(null)));

@@ -11,16 +11,16 @@ namespace Acacia.Editor;
 /// </summary>
 internal sealed class ManagedBuildProcessors
 {
-    private readonly EditorBuildProcessorEntry[] processors;
+    private readonly EditorBuildProcessorEntry[] _processors;
 
     public ManagedBuildProcessors(IEnumerable<EditorBuildProcessorEntry> entries)
     {
-        processors = entries.OrderBy(entry => entry.Order).ToArray();
+        _processors = entries.OrderBy(entry => entry.Order).ToArray();
     }
 
     public static ManagedBuildProcessors Empty { get; } = new(Array.Empty<EditorBuildProcessorEntry>());
 
-    public IReadOnlyList<Type> Types => processors.Select(entry => entry.ProcessorType).ToArray();
+    public IReadOnlyList<Type> Types => _processors.Select(entry => entry.ProcessorType).ToArray();
 
     /// <summary>
     /// Run one stage the native editor sent: <c>preprocess</c> with the build,
@@ -47,7 +47,7 @@ internal sealed class ManagedBuildProcessors
     /// </summary>
     public string? Preprocess(BuildProfile profile)
     {
-        foreach (var entry in processors)
+        foreach (var entry in _processors)
         {
             try
             {
@@ -70,7 +70,7 @@ internal sealed class ManagedBuildProcessors
     public IReadOnlyList<string> Postprocess(BuildReport report)
     {
         var failures = new List<string>();
-        foreach (var entry in processors)
+        foreach (var entry in _processors)
         {
             try
             {

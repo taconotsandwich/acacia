@@ -17,8 +17,8 @@ public static class AssetImportWorkerBootstrap
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
     };
 
-    private static GCHandle resultHandle;
-    private static byte[]? error;
+    private static GCHandle _resultHandle;
+    private static byte[]? _error;
 
     static AssetImportWorkerBootstrap()
     {
@@ -135,7 +135,7 @@ public static class AssetImportWorkerBootstrap
     {
         lock (Gate)
         {
-            var bytes = error;
+            var bytes = _error;
             if (bytes is null)
                 return 0;
             if (output is null && capacity == 0)
@@ -143,7 +143,7 @@ public static class AssetImportWorkerBootstrap
             if (output is null || capacity < bytes.Length)
                 return -1;
             bytes.CopyTo(new Span<byte>(output, capacity));
-            error = null;
+            _error = null;
             return bytes.Length;
         }
     }
@@ -158,21 +158,21 @@ public static class AssetImportWorkerBootstrap
         *resultPtr = null;
         *resultLen = 0;
         FreeResultHandle();
-        error = null;
+        _error = null;
         return true;
     }
 
     private static unsafe int Publish(byte[] bytes, byte** resultPtr, int* resultLen)
     {
-        resultHandle = GCHandle.Alloc(bytes, GCHandleType.Pinned);
-        *resultPtr = (byte*)resultHandle.AddrOfPinnedObject();
+        _resultHandle = GCHandle.Alloc(bytes, GCHandleType.Pinned);
+        *resultPtr = (byte*)_resultHandle.AddrOfPinnedObject();
         *resultLen = bytes.Length;
         return 0;
     }
 
     private static int Fail(Exception exception)
     {
-        error = Encoding.UTF8.GetBytes(exception.ToString());
+        _error = Encoding.UTF8.GetBytes(exception.ToString());
         return -2;
     }
 
@@ -225,9 +225,9 @@ public static class AssetImportWorkerBootstrap
 
     private static void FreeResultHandle()
     {
-        if (resultHandle.IsAllocated)
+        if (_resultHandle.IsAllocated)
         {
-            resultHandle.Free();
+            _resultHandle.Free();
         }
     }
 }

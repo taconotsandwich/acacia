@@ -12,9 +12,9 @@ internal static class AnimationTasks
     // Execution ids are per runner, so two brains on one animator could collide on them. The high
     // bit keeps these apart from owner ids a game picks itself.
     private const ulong OwnerSpace = 1UL << 63;
-    private static long s_lastOwner;
+    private static long _lastOwner;
 
-    internal static PlaybackOwner NewOwner() => new(OwnerSpace | (ulong)Interlocked.Increment(ref s_lastOwner));
+    internal static PlaybackOwner NewOwner() => new(OwnerSpace | (ulong)Interlocked.Increment(ref _lastOwner));
 
     internal static LayerStatus Fail(
         BehaviorTaskContext context,

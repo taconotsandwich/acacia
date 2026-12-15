@@ -10,24 +10,24 @@ public sealed partial class Terrain2DShapeTool
 {
     protected override ToolResponse OnKey(in ToolKeyEvent e)
     {
-        if (!e.Pressed || node is null)
+        if (!e.Pressed || _node is null)
             return ToolResponse.Ignored;
         if (e.Key == Acacia.Engine.Key.Escape)
         {
-            if (before is { } restore)
+            if (_before is { } restore)
                 Write(restore);
             EndGesture();
-            Select(selected.Where(index => index < points.Length).ToArray());
+            Select(_selected.Where(index => index < _points.Length).ToArray());
             return ToolResponse.Handled;
         }
-        if (gesture != Gesture.None)
+        if (_gesture != Gesture.None)
             return ToolResponse.Ignored;
         if (e.Key is Acacia.Engine.Key.Delete or Acacia.Engine.Key.Backspace)
         {
-            if (selected.Count > 0 && points.Length - selected.Count >= (open ? 2 : 3))
+            if (_selected.Count > 0 && _points.Length - _selected.Count >= (_open ? 2 : 3))
             {
                 using var scope = EditorUndo.BeginOperationScope("Delete terrain points");
-                Write(points.Where((_, index) => !selected.Contains(index)).ToArray());
+                Write(_points.Where((_, index) => !_selected.Contains(index)).ToArray());
                 Select(Array.Empty<int>());
             }
             return ToolResponse.Handled;
@@ -43,8 +43,8 @@ public sealed partial class Terrain2DShapeTool
             return ToolResponse.Ignored;
         using (var scope = EditorUndo.BeginOperationScope("Change terrain tangent mode"))
         {
-            var next = points.ToArray();
-            foreach (int index in selected)
+            var next = _points.ToArray();
+            foreach (int index in _selected)
                 next[index] = PointWithMode(index, mode.Value);
             Write(next);
         }
@@ -53,12 +53,14 @@ public sealed partial class Terrain2DShapeTool
 
     internal ShapePoint PointWithMode(int index, ShapeTangentMode mode)
     {
-        var point = points[index];
+        var point = _points[index];
         if (point.Mode == ShapeTangentMode.Linear && mode != ShapeTangentMode.Linear)
         {
-            var previous = points[open ? Math.Max(index - 1, 0) : (index + points.Length - 1) % points.Length].Position;
-            var following = points[
-                open ? Math.Min(index + 1, points.Length - 1) : (index + 1) % points.Length
+            var previous = _points[
+                _open ? Math.Max(index - 1, 0) : (index + _points.Length - 1) % _points.Length
+            ].Position;
+            var following = _points[
+                _open ? Math.Min(index + 1, _points.Length - 1) : (index + 1) % _points.Length
             ].Position;
             var direction = following - previous;
             if (direction.LengthSquared() > 0)
@@ -76,21 +78,21 @@ public sealed partial class Terrain2DShapeTool
 
     protected override void OnDraw(ToolDrawContext draw)
     {
-        if (node is null)
+        if (_node is null)
             return;
         // The editor theme's accent, and its dim text color for points that
         // are not selected.
         var accent = new Color(0x6e / 255f, 0x94 / 255f, 0xcc / 255f, 1f);
         var neutral = new Color(0xa8 / 255f, 0xa5 / 255f, 0xb2 / 255f, 1f);
-        for (int index = 1; index < outline.Length; index++)
-            draw.Line(World3(outline[index - 1]), World3(outline[index]), accent);
-        if (!open && outline.Length > 2)
-            draw.Line(World3(outline[^1]), World3(outline[0]), accent);
-        for (int index = 0; index < points.Length; index++)
+        for (int index = 1; index < _outline.Length; index++)
+            draw.Line(World3(_outline[index - 1]), World3(_outline[index]), accent);
+        if (!_open && _outline.Length > 2)
+            draw.Line(World3(_outline[^1]), World3(_outline[0]), accent);
+        for (int index = 0; index < _points.Length; index++)
         {
-            var point = points[index];
-            draw.ScreenSquare(World3(point.Position), 8, selected.Contains(index) ? accent : neutral);
-            if (!selected.Contains(index) || point.Mode == ShapeTangentMode.Linear)
+            var point = _points[index];
+            draw.ScreenSquare(World3(point.Position), 8, _selected.Contains(index) ? accent : neutral);
+            if (!_selected.Contains(index) || point.Mode == ShapeTangentMode.Linear)
                 continue;
             foreach (var tangent in new[] { point.LeftTangent, point.RightTangent })
             {
@@ -99,14 +101,14 @@ public sealed partial class Terrain2DShapeTool
                 draw.ScreenDisc(at, 6, accent);
             }
         }
-        if (preview is { } insertion)
+        if (_preview is { } insertion)
             draw.ScreenDisc(World3(insertion), 8, accent);
-        if (gesture == Gesture.Box && Matrix4x4.Invert(pointer.ViewProjection, out var inverse))
+        if (_gesture == Gesture.Box && Matrix4x4.Invert(_pointer.ViewProjection, out var inverse))
         {
-            var a = Unproject(boxStart, inverse);
-            var b = Unproject(new Vector2(boxEnd.X, boxStart.Y), inverse);
-            var c = Unproject(boxEnd, inverse);
-            var d = Unproject(new Vector2(boxStart.X, boxEnd.Y), inverse);
+            var a = Unproject(_boxStart, inverse);
+            var b = Unproject(new Vector2(_boxEnd.X, _boxStart.Y), inverse);
+            var c = Unproject(_boxEnd, inverse);
+            var d = Unproject(new Vector2(_boxStart.X, _boxEnd.Y), inverse);
             draw.Line(a, b, accent);
             draw.Line(b, c, accent);
             draw.Line(c, d, accent);
@@ -116,7 +118,7 @@ public sealed partial class Terrain2DShapeTool
 
     private Vector3 Unproject(Vector2 screen, Matrix4x4 inverse)
     {
-        var clip = new Vector4(screen.X * 2 / pointer.ViewSize.X - 1, 1 - screen.Y * 2 / pointer.ViewSize.Y, 0, 1);
+        var clip = new Vector4(screen.X * 2 / _pointer.ViewSize.X - 1, 1 - screen.Y * 2 / _pointer.ViewSize.Y, 0, 1);
         var world = Vector4.Transform(clip, inverse);
         return new Vector3(world.X, world.Y, world.Z) / world.W;
     }

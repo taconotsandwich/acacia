@@ -169,7 +169,7 @@ public sealed partial class HttpFoundationTests
         }
         """;
 
-    private static readonly Lazy<byte[]> s_collectibleFixtureAssembly = new(CompileCollectibleFixture);
+    private static readonly Lazy<byte[]> CollectibleFixtureAssembly = new(CompileCollectibleFixture);
 
     [Fact]
     public void GeneratedJsonContext_IsRegisteredWithoutReflectionFallback()

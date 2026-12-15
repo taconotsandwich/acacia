@@ -8,8 +8,8 @@ public static partial class SaveSystem
     private static readonly ConcurrentDictionary<int, SemaphoreSlim> SlotLocks = new();
     private static readonly ConcurrentDictionary<ulong, NativeSaveOperation> PendingNativeOperations = new();
     private static readonly object AutoSaveGate = new();
-    private static IAutoSaveRunner? s_autoSaveRunner;
-    private static float s_autoSaveElapsed;
+    private static IAutoSaveRunner? _autoSaveRunner;
+    private static float _autoSaveElapsed;
 
     public static void Register<T>()
         where T : class, new()
@@ -264,8 +264,8 @@ public static partial class SaveSystem
 
         lock (AutoSaveGate)
         {
-            s_autoSaveRunner = config is null ? null : new AutoSaveRunner<T>(config);
-            s_autoSaveElapsed = 0f;
+            _autoSaveRunner = config is null ? null : new AutoSaveRunner<T>(config);
+            _autoSaveElapsed = 0f;
         }
     }
 
@@ -276,15 +276,15 @@ public static partial class SaveSystem
         IAutoSaveRunner runner;
         lock (AutoSaveGate)
         {
-            if (s_autoSaveRunner is null)
+            if (_autoSaveRunner is null)
                 return;
 
-            s_autoSaveElapsed += Math.Max(0f, deltaSeconds);
-            if (s_autoSaveElapsed < s_autoSaveRunner.IntervalSeconds)
+            _autoSaveElapsed += Math.Max(0f, deltaSeconds);
+            if (_autoSaveElapsed < _autoSaveRunner.IntervalSeconds)
                 return;
 
-            s_autoSaveElapsed = 0f;
-            runner = s_autoSaveRunner;
+            _autoSaveElapsed = 0f;
+            runner = _autoSaveRunner;
         }
 
         var gate = SlotLock(runner.SlotIndex);
@@ -314,8 +314,8 @@ public static partial class SaveSystem
     {
         lock (AutoSaveGate)
         {
-            s_autoSaveRunner = null;
-            s_autoSaveElapsed = 0f;
+            _autoSaveRunner = null;
+            _autoSaveElapsed = 0f;
         }
 
         foreach ((ulong handle, NativeSaveOperation operation) in PendingNativeOperations.ToArray())

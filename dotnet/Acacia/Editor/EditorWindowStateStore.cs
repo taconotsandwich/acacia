@@ -13,8 +13,8 @@ internal sealed class EditorWindowStateStore
     private const int MaximumBytes = 16 * 1024 * 1024;
     private const int MaximumWindows = 4096;
     private static readonly Encoding StrictUtf8 = RuntimeReferenceGuards.StrictUtf8;
-    private readonly string projectIdentity;
-    private readonly string file;
+    private readonly string _projectIdentity;
+    private readonly string _file;
 
     internal EditorWindowStateStore(EditorWindowStateLocation location)
     {
@@ -22,8 +22,8 @@ internal sealed class EditorWindowStateStore
         ArgumentException.ThrowIfNullOrWhiteSpace(location.File);
         if (!Path.IsPathFullyQualified(location.File))
             throw new ArgumentException("Window state storage requires an absolute path.", nameof(location));
-        projectIdentity = location.ProjectIdentity;
-        file = Path.GetFullPath(location.File);
+        _projectIdentity = location.ProjectIdentity;
+        _file = Path.GetFullPath(location.File);
     }
 
     internal IReadOnlyList<WindowState> Read() =>
@@ -34,7 +34,7 @@ internal sealed class EditorWindowStateStore
         FileStream stream;
         try
         {
-            stream = System.IO.File.OpenRead(file);
+            stream = System.IO.File.OpenRead(_file);
         }
         catch (FileNotFoundException)
         {
@@ -74,7 +74,7 @@ internal sealed class EditorWindowStateStore
     {
         using var stream = new MemoryStream(body, false);
         using var reader = new BinaryReader(stream, StrictUtf8);
-        if (!string.Equals(reader.ReadString(), projectIdentity, StringComparison.Ordinal))
+        if (!string.Equals(reader.ReadString(), _projectIdentity, StringComparison.Ordinal))
             throw new InvalidDataException("Window state belongs to another project.");
         int count = reader.ReadInt32();
         if (count < 0 || count > MaximumWindows)
@@ -126,7 +126,7 @@ internal sealed class EditorWindowStateStore
         using var bodyStream = new MemoryStream();
         using (var writer = new BinaryWriter(bodyStream, StrictUtf8, leaveOpen: true))
         {
-            writer.Write(projectIdentity);
+            writer.Write(_projectIdentity);
             writer.Write(owned.Length);
             var ids = new HashSet<string>(StringComparer.Ordinal);
             foreach (var (provider, state) in owned)
@@ -149,8 +149,8 @@ internal sealed class EditorWindowStateStore
         byte[] body = bodyStream.ToArray();
         if (body.Length > MaximumBytes - 44)
             throw new InvalidDataException("Window state is too large.");
-        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
-        string pending = file + ".pending";
+        Directory.CreateDirectory(Path.GetDirectoryName(_file)!);
+        string pending = _file + ".pending";
         using (var stream = new FileStream(pending, FileMode.Create, FileAccess.Write, FileShare.None))
         {
             using (var writer = new BinaryWriter(stream, StrictUtf8, leaveOpen: true))
@@ -164,7 +164,7 @@ internal sealed class EditorWindowStateStore
             }
             stream.Flush(flushToDisk: true);
         }
-        System.IO.File.Move(pending, file, overwrite: true);
+        System.IO.File.Move(pending, _file, overwrite: true);
     }
 
     private static void ValidateIdentity(string id, string declaration, string type, string provider)

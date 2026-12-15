@@ -259,7 +259,7 @@ public static partial class AcaciaHttp
     )
     {
         ArgumentNullException.ThrowIfNull(requestUri);
-        HttpClientState state = Volatile.Read(ref s_state);
+        HttpClientState state = Volatile.Read(ref _state);
         var request = CreateJsonRequest(method, requestUri, body, requestType, state.Options);
         try
         {
@@ -331,7 +331,7 @@ public static partial class AcaciaHttp
     )
     {
         ArgumentNullException.ThrowIfNull(requestUri);
-        HttpClientState state = Volatile.Read(ref s_state);
+        HttpClientState state = Volatile.Read(ref _state);
         using HttpRequestMessage request = CreateJsonRequest(method, requestUri, body, requestType, state.Options);
         return await SendJsonWorkerAsync(
                 request,

@@ -6,9 +6,9 @@ public static partial class TimelineBlendCoordinator
     private static readonly HashSet<BlendKey> ReportedMismatches = new();
 
     // Unit tests capture value type mismatches here instead of calling the native log.
-    private static Action<string> s_errorSink = LogError;
+    private static Action<string> _errorSink = LogError;
 
-    internal static void SetErrorSinkForTests(Action<string>? errorSink) => s_errorSink = errorSink ?? LogError;
+    internal static void SetErrorSinkForTests(Action<string>? errorSink) => _errorSink = errorSink ?? LogError;
 
     private static void LogError(string message) => Debug.LogError(message, "Timeline");
 
@@ -108,7 +108,7 @@ public static partial class TimelineBlendCoordinator
         if (!ReportedMismatches.Add(key))
             return;
         var entity = new EntityRef(new Entity { Bits = key.EntityBits });
-        s_errorSink(
+        _errorSink(
             $"timeline property '{key.PropertyPath}' on {entity} holds {held} values; "
                 + $"a {posted} post to it was dropped"
         );

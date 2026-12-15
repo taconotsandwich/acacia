@@ -112,7 +112,7 @@ internal static class NativeLibraryResolver
     //
     // The dedicated marker cannot be DCE'd from any host that has the
     // single-line retain, so the probe is now load-bearing and explicit.
-    private static readonly Lazy<bool> _mainProgramHasFfi = new(() =>
+    private static readonly Lazy<bool> MainProgramHasFfiLazy = new(() =>
     {
 #if ACACIA_BROWSER
         return false;
@@ -124,13 +124,13 @@ internal static class NativeLibraryResolver
 #endif
     });
 
-    internal static bool MainProgramHasFfi => _mainProgramHasFfi.Value;
+    internal static bool MainProgramHasFfi => MainProgramHasFfiLazy.Value;
 
-    private static readonly Lazy<bool> _mainProgramHasNativeRegistrationFfi = new(() =>
+    private static readonly Lazy<bool> MainProgramHasNativeRegistrationFfiLazy = new(() =>
     {
         // Desktop / iOS: the FFI (including the native registration surface) is
         // linked into the main program.
-        if (_mainProgramHasFfi.Value)
+        if (MainProgramHasFfiLazy.Value)
         {
             return NativeLibrary.TryGetExport(NativeLibrary.GetMainProgramHandle(), "acacia_data_register_type", out _);
         }
@@ -154,7 +154,7 @@ internal static class NativeLibraryResolver
             && NativeLibrary.TryGetExport(runtime, "acacia_data_register_type", out _);
     });
 
-    internal static bool MainProgramHasNativeRegistrationFfi => _mainProgramHasNativeRegistrationFfi.Value;
+    internal static bool MainProgramHasNativeRegistrationFfi => MainProgramHasNativeRegistrationFfiLazy.Value;
 
     internal static void EnsureInstalled()
     {
@@ -297,7 +297,7 @@ internal static class NativeLibraryResolver
             if (ffiPath is not null)
                 return NativeLibrary.Load(ffiPath);
 
-            if (_mainProgramHasFfi.Value)
+            if (MainProgramHasFfiLazy.Value)
                 return NativeLibrary.GetMainProgramHandle();
 
             // Android: the engine FFI is exported by `libacacia_runtime.so`,

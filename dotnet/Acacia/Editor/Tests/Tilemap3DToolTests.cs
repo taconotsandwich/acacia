@@ -169,10 +169,10 @@ public sealed class Tilemap3DToolTests
 
     private sealed class Fixture : IEditorHost, IDisposable
     {
-        private readonly IDisposable registration;
-        private readonly NativeEditorHostTransport native;
-        private readonly NativeEditorHost host;
-        private readonly IDisposable scope;
+        private readonly IDisposable _registration;
+        private readonly NativeEditorHostTransport _native;
+        private readonly NativeEditorHost _host;
+        private readonly IDisposable _scope;
         internal readonly Tilemap3DPaintTool Tool = new();
         internal NodePose3D Transform = NodePose3D.Identity;
         internal int Activations;
@@ -183,12 +183,12 @@ public sealed class Tilemap3DToolTests
                 OperatingSystem.IsWindows() ? "acacia_editor.dll"
                 : OperatingSystem.IsMacOS() ? "libacacia_editor.dylib"
                 : "libacacia_editor.so";
-            registration = NativeEditorHostTransport.RegisterLibraryPathForTesting(
+            _registration = NativeEditorHostTransport.RegisterLibraryPathForTesting(
                 Path.Combine(AppContext.BaseDirectory, library)
             );
-            native = new NativeEditorHostTransport();
-            host = new NativeEditorHost(native);
-            scope = EditorApi.InstallBridge(new EditorHostBridge(this));
+            _native = new NativeEditorHostTransport();
+            _host = new NativeEditorHost(_native);
+            _scope = EditorApi.InstallBridge(new EditorHostBridge(this));
             var brush = Tilemap3DBrush.Current;
             brush.TileId = 7;
             brush.Orientation = CellOrientation.Identity;
@@ -234,7 +234,7 @@ public sealed class Tilemap3DToolTests
                     Activations++;
                     return EditorHostResponse.Success();
                 default:
-                    return host.Dispatch(request);
+                    return _host.Dispatch(request);
             }
         }
 
@@ -259,9 +259,9 @@ public sealed class Tilemap3DToolTests
         {
             Tool.WillBeDeactivated();
             Tool.Disable();
-            scope.Dispose();
-            native.Dispose();
-            registration.Dispose();
+            _scope.Dispose();
+            _native.Dispose();
+            _registration.Dispose();
         }
     }
 }

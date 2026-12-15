@@ -143,12 +143,12 @@ public static class Options
                 return;
         }
 
-        const int InlineCapacity = 16;
-        ulong* inlineIds = stackalloc ulong[InlineCapacity];
+        const int inlineCapacity = 16;
+        ulong* inlineIds = stackalloc ulong[inlineCapacity];
         uint count = 0;
         StatusCode status = global::Acacia.Engine.NativeMethods.acacia_options_poll_changes(
             (nint)inlineIds,
-            InlineCapacity,
+            inlineCapacity,
             (nint)(&count)
         );
 
@@ -166,7 +166,7 @@ public static class Options
             return;
 
         ulong[] drained;
-        if (count <= InlineCapacity)
+        if (count <= inlineCapacity)
         {
             drained = new ulong[count];
             for (int i = 0; i < drained.Length; i++)

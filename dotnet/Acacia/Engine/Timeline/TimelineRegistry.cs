@@ -37,20 +37,20 @@ public static class TimelineRegistry
     );
 
     private static readonly object Gate = new();
-    private static readonly ConcurrentDictionary<uint, Registration<Func<ITrackBinder>>> _factories = new();
-    private static readonly ConditionalWeakTable<ITrackBinder, object?> _issuedBinders = new();
-    private static readonly ConcurrentDictionary<string, Registration<TrackTypeId>> _typeNames = new(
+    private static readonly ConcurrentDictionary<uint, Registration<Func<ITrackBinder>>> Factories = new();
+    private static readonly ConditionalWeakTable<ITrackBinder, object?> IssuedBinders = new();
+    private static readonly ConcurrentDictionary<string, Registration<TrackTypeId>> TypeNames = new(
         StringComparer.Ordinal
     );
-    private static readonly ConcurrentDictionary<uint, Registration<Func<ITimelineMarkerHandler>>> _markerFactories =
+    private static readonly ConcurrentDictionary<uint, Registration<Func<ITimelineMarkerHandler>>> MarkerFactories =
         new();
-    private static readonly ConcurrentDictionary<string, Registration<MarkerTypeId>> _markerTypeNames = new(
+    private static readonly ConcurrentDictionary<string, Registration<MarkerTypeId>> MarkerTypeNames = new(
         StringComparer.Ordinal
     );
 
     // Property tracks of non-collectible assemblies. Their module initializers run once per
     // process, so leaving play mode restores them the way it restores the built-in binders.
-    private static readonly Dictionary<string, PropertyTrack> _propertyTracks = new(StringComparer.Ordinal);
+    private static readonly Dictionary<string, PropertyTrack> PropertyTracks = new(StringComparer.Ordinal);
 
     /// <summary>
     /// Register a binder factory by <see cref="TrackTypeId"/>. The factory must construct a new
@@ -162,7 +162,7 @@ public static class TimelineRegistry
                 TimelineTomlLoader.ValidatePropertyTrack
             );
             if (!collectible)
-                _propertyTracks[typeName] = track;
+                PropertyTracks[typeName] = track;
         }
     }
 
@@ -173,13 +173,13 @@ public static class TimelineRegistry
     /// </summary>
     public static bool TryCreate(TrackTypeId id, out ITrackBinder? binder)
     {
-        if (id.IsUnbound || !_factories.TryGetValue(id.Value, out var factory))
+        if (id.IsUnbound || !Factories.TryGetValue(id.Value, out var factory))
         {
             binder = null;
             return false;
         }
         var created = factory.Value();
-        if (created is null || !_issuedBinders.TryAdd(created, null))
+        if (created is null || !IssuedBinders.TryAdd(created, null))
             throw new InvalidOperationException(
                 $"binder factory for TrackTypeId {id.Value} must return a new binder instance on every call"
             );
@@ -204,13 +204,13 @@ public static class TimelineRegistry
     }
 
     /// <summary>True when a binder has been registered for the given track type id.</summary>
-    public static bool IsRegistered(TrackTypeId id) => !id.IsUnbound && _factories.ContainsKey(id.Value);
+    public static bool IsRegistered(TrackTypeId id) => !id.IsUnbound && Factories.ContainsKey(id.Value);
 
     /// <summary>Try to resolve a TOML track-type name registered by user code or a plugin.</summary>
     public static bool TryResolveTrackType(string typeName, out TrackTypeId id)
     {
         ArgumentException.ThrowIfNullOrEmpty(typeName);
-        bool found = _typeNames.TryGetValue(typeName, out var registration);
+        bool found = TypeNames.TryGetValue(typeName, out var registration);
         id = registration.Value;
         return found;
     }
@@ -233,7 +233,7 @@ public static class TimelineRegistry
     /// <summary>Try to construct a fresh handler for the given marker type id.</summary>
     public static bool TryCreateMarkerHandler(MarkerTypeId id, out ITimelineMarkerHandler? handler)
     {
-        if (id.IsUnbound || !_markerFactories.TryGetValue(id.Value, out var factory))
+        if (id.IsUnbound || !MarkerFactories.TryGetValue(id.Value, out var factory))
         {
             handler = null;
             return false;
@@ -243,13 +243,13 @@ public static class TimelineRegistry
     }
 
     /// <summary>True when a marker handler has been registered for the given marker type id.</summary>
-    public static bool IsMarkerRegistered(MarkerTypeId id) => !id.IsUnbound && _markerFactories.ContainsKey(id.Value);
+    public static bool IsMarkerRegistered(MarkerTypeId id) => !id.IsUnbound && MarkerFactories.ContainsKey(id.Value);
 
     /// <summary>Try to resolve a TOML marker-type name registered by user code or a plugin.</summary>
     public static bool TryResolveMarkerType(string typeName, out MarkerTypeId id)
     {
         ArgumentException.ThrowIfNullOrEmpty(typeName);
-        bool found = _markerTypeNames.TryGetValue(typeName, out var registration);
+        bool found = MarkerTypeNames.TryGetValue(typeName, out var registration);
         id = registration.Value;
         return found;
     }
@@ -264,10 +264,10 @@ public static class TimelineRegistry
     {
         lock (Gate)
         {
-            _factories.Clear();
-            _typeNames.Clear();
-            _markerFactories.Clear();
-            _markerTypeNames.Clear();
+            Factories.Clear();
+            TypeNames.Clear();
+            MarkerFactories.Clear();
+            MarkerTypeNames.Clear();
             TimelineClipBuilderRegistry.ResetForTests();
         }
     }
@@ -280,13 +280,13 @@ public static class TimelineRegistry
     {
         lock (Gate)
         {
-            RemoveCollectible(_factories);
-            RemoveCollectible(_typeNames);
-            RemoveCollectible(_markerFactories);
-            RemoveCollectible(_markerTypeNames);
+            RemoveCollectible(Factories);
+            RemoveCollectible(TypeNames);
+            RemoveCollectible(MarkerFactories);
+            RemoveCollectible(MarkerTypeNames);
             TimelineClipBuilderRegistry.ResetForPlayExit();
             GeneratedTrackBinders.Register();
-            foreach (PropertyTrack track in _propertyTracks.Values)
+            foreach (PropertyTrack track in PropertyTracks.Values)
                 AddTrack(
                     track.TypeName,
                     track.Id,
@@ -304,7 +304,7 @@ public static class TimelineRegistry
             throw new ArgumentException("Cannot register a binder for the unbound track type id.", nameof(id));
         ArgumentNullException.ThrowIfNull(factory);
         lock (Gate)
-            _factories[id.Value] = new(factory, collectible);
+            Factories[id.Value] = new(factory, collectible);
     }
 
     private static void AddTrack(
@@ -329,7 +329,7 @@ public static class TimelineRegistry
             );
         lock (Gate)
         {
-            string? owner = Enum.GetName((BuiltinTrackTypeId)id.Value) ?? OtherName(_typeNames, id, typeName);
+            string? owner = Enum.GetName((BuiltinTrackTypeId)id.Value) ?? OtherName(TypeNames, id, typeName);
             if (owner is not null)
                 throw new ArgumentException(
                     $"Track type id {id.Value} already belongs to '{owner}' and cannot also be registered as "
@@ -337,7 +337,7 @@ public static class TimelineRegistry
                     nameof(id)
                 );
             AddFactory(id, factory, collectible);
-            _typeNames[typeName] = new(id, collectible);
+            TypeNames[typeName] = new(id, collectible);
             if (build is not null)
                 TimelineClipBuilderRegistry.Register(typeName, build, collectible, validateTrack);
         }
@@ -349,7 +349,7 @@ public static class TimelineRegistry
             throw new ArgumentException("Cannot register a handler for the unbound marker type id.", nameof(id));
         ArgumentNullException.ThrowIfNull(factory);
         lock (Gate)
-            _markerFactories[id.Value] = new(factory, collectible);
+            MarkerFactories[id.Value] = new(factory, collectible);
     }
 
     private static void AddMarker(
@@ -367,7 +367,7 @@ public static class TimelineRegistry
             );
         lock (Gate)
         {
-            string? owner = Enum.GetName((BuiltinMarkerTypeId)id.Value) ?? OtherName(_markerTypeNames, id, typeName);
+            string? owner = Enum.GetName((BuiltinMarkerTypeId)id.Value) ?? OtherName(MarkerTypeNames, id, typeName);
             if (owner is not null)
                 throw new ArgumentException(
                     $"Marker type id {id.Value} already belongs to '{owner}' and cannot also be registered as "
@@ -375,7 +375,7 @@ public static class TimelineRegistry
                     nameof(id)
                 );
             AddMarkerFactory(id, factory, collectible);
-            _markerTypeNames[typeName] = new(id, collectible);
+            MarkerTypeNames[typeName] = new(id, collectible);
         }
     }
 

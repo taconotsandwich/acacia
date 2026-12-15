@@ -11,10 +11,10 @@ namespace Acacia.Editor.Tests;
 public sealed class EditorPluginLiveHostTests
 {
     [ThreadStatic]
-    private static byte[]? response;
+    private static byte[]? _response;
 
     [ThreadStatic]
-    private static List<string>? requests;
+    private static List<string>? _requests;
 
     [Fact]
     public unsafe void A_registered_command_uses_the_live_transport_once_and_unbinds_cleanly()
@@ -22,7 +22,7 @@ public sealed class EditorPluginLiveHostTests
         delegate* unmanaged<delegate* unmanaged[Cdecl]<byte*, int, byte*, int, int>, void> bind =
             &EditorPluginBootstrap.BindStartupHost;
         delegate* unmanaged[Cdecl]<byte*, int, byte*, int, int> dispatch = &Dispatch;
-        requests = new List<string>();
+        _requests = new List<string>();
         using var session = EditorPluginBootstrap.CreateStartupSessionForTesting(Array.Empty<string>());
         bind(dispatch);
         try
@@ -34,16 +34,16 @@ public sealed class EditorPluginLiveHostTests
                 );
                 EditorCommands.Execute("test.live");
             });
-            Assert.Equal(new[] { EditorRoutes.DIAGNOSTICS_EDITOR_CONSOLE_CLEAR }, requests);
+            Assert.Equal(new[] { EditorRoutes.DIAGNOSTICS_EDITOR_CONSOLE_CLEAR }, _requests);
             bind(null);
             session.Invoke(() => Assert.Throws<EditorBridgeUnavailableException>(EditorConsole.Clear));
-            Assert.Single(requests);
+            Assert.Single(_requests);
         }
         finally
         {
             bind(null);
-            requests = null;
-            response = null;
+            _requests = null;
+            _response = null;
         }
     }
 
@@ -60,7 +60,7 @@ public sealed class EditorPluginLiveHostTests
         delegate* unmanaged<delegate* unmanaged[Cdecl]<byte*, int, byte*, int, int>, void> bind =
             &EditorPluginBootstrap.BindStartupHost;
         delegate* unmanaged[Cdecl]<byte*, int, byte*, int, int> dispatch = &Dispatch;
-        requests = new List<string>();
+        _requests = new List<string>();
         using var session = EditorPluginBootstrap.CreateStartupSessionForTesting([
             typeof(EditorPluginLiveHostTests).Assembly.Location,
         ]);
@@ -75,17 +75,17 @@ public sealed class EditorPluginLiveHostTests
                 );
             var result = Run();
             Assert.True(result.TryGetProperty("value", out _));
-            Assert.Equal(new[] { EditorRoutes.DIAGNOSTICS_EDITOR_CONSOLE_CLEAR }, requests);
+            Assert.Equal(new[] { EditorRoutes.DIAGNOSTICS_EDITOR_CONSOLE_CLEAR }, _requests);
             bind(null);
             result = Run();
             Assert.Equal("tool_failed", result.GetProperty("error").GetProperty("code").GetString());
-            Assert.Single(requests);
+            Assert.Single(_requests);
         }
         finally
         {
             bind(null);
-            requests = null;
-            response = null;
+            _requests = null;
+            _response = null;
         }
     }
 
@@ -96,18 +96,18 @@ public sealed class EditorPluginLiveHostTests
         {
             byte[] bytes = new ReadOnlySpan<byte>(input, length).ToArray();
             using var request = JsonDocument.Parse(bytes);
-            requests!.Add(request.RootElement.GetProperty("api").GetString()!);
-            response = Encoding.UTF8.GetBytes(
+            _requests!.Add(request.RootElement.GetProperty("api").GetString()!);
+            _response = Encoding.UTF8.GetBytes(
                 """
                 {"value":null,"error":null,"message":"","refreshHints":[]}
                 """
             );
         }
-        if (response is null)
+        if (_response is null)
             return -1;
-        if (capacity >= response.Length)
-            response.CopyTo(new Span<byte>(output, capacity));
-        return response.Length;
+        if (capacity >= _response.Length)
+            _response.CopyTo(new Span<byte>(output, capacity));
+        return _response.Length;
     }
 
     [Fact]

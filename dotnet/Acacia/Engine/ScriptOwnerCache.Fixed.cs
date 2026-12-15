@@ -12,13 +12,13 @@ internal sealed partial class ScriptOwnerCache
     internal const int FixedFieldPublishRecordWords = 5;
 
     [ThreadStatic]
-    private static FixedBlobWriteLog? t_fixedBlobWriteLog;
+    private static FixedBlobWriteLog? _threadFixedBlobWriteLog;
 
     [ThreadStatic]
-    private static int t_fixedFieldPublishDeferral;
+    private static int _fixedFieldPublishDeferral;
 
     [ThreadStatic]
-    private static byte[]? t_fixedReadScratch;
+    private static byte[]? _fixedReadScratch;
 
     // Set for script owners whose transport keeps fixed fields in native blobs.
     // Those owners read and write fixed fields in place and never FETCH their
@@ -35,7 +35,7 @@ internal sealed partial class ScriptOwnerCache
     /// <see cref="EndFixedFieldPublishDeferral"/>, so a dispatch packet publishes
     /// its writes in one native call instead of one per callback.
     /// </summary>
-    internal static void BeginFixedFieldPublishDeferral() => t_fixedFieldPublishDeferral++;
+    internal static void BeginFixedFieldPublishDeferral() => _fixedFieldPublishDeferral++;
 
     /// <summary>
     /// Ends one deferral scope; the outermost end publishes the held records.
@@ -43,10 +43,10 @@ internal sealed partial class ScriptOwnerCache
     /// </summary>
     internal static void EndFixedFieldPublishDeferral()
     {
-        if (t_fixedFieldPublishDeferral == 0)
+        if (_fixedFieldPublishDeferral == 0)
             throw new InvalidOperationException("No fixed-field publish deferral is open.");
-        if (--t_fixedFieldPublishDeferral == 0)
-            t_fixedBlobWriteLog?.FlushRecords();
+        if (--_fixedFieldPublishDeferral == 0)
+            _threadFixedBlobWriteLog?.FlushRecords();
     }
 
     /// <summary>
@@ -141,17 +141,17 @@ internal sealed partial class ScriptOwnerCache
         {
             RequireActive();
             WriteFixedBlobSlot(fieldId, offset, value);
-            if (t_implicitWriteDepth == 0)
+            if (_implicitWriteDepth == 0)
                 CommitFixedBlobWrites();
             return;
         }
         ScriptOwnerCache cache = EnsureFixed();
         byte[] fixedBytes = cache.RequireCommittedFixedBytes();
         ValidateFixedRange(fixedBytes.Length, offset, value.Length, fieldId);
-        if (t_implicitWriteDepth > 0 && cache.IsUnchangedImplicitWrite(fieldId, offset, value))
+        if (_implicitWriteDepth > 0 && cache.IsUnchangedImplicitWrite(fieldId, offset, value))
             return;
         byte[] encoded = value.ToArray();
-        if (t_implicitWriteDepth > 0)
+        if (_implicitWriteDepth > 0)
         {
             ImplicitBatchForWrite()
                 .Stage(
@@ -210,7 +210,7 @@ internal sealed partial class ScriptOwnerCache
             if (write.FixedOffset >= 0)
                 WriteFixedBlobSlot(write.FieldId, write.FixedOffset, write.Value.Span);
         }
-        if (t_implicitWriteDepth == 0)
+        if (_implicitWriteDepth == 0)
             CommitFixedBlobWrites();
     }
 
@@ -226,9 +226,9 @@ internal sealed partial class ScriptOwnerCache
 
     private static byte[] FixedReadScratch(int width)
     {
-        byte[]? scratch = t_fixedReadScratch;
+        byte[]? scratch = _fixedReadScratch;
         if (scratch is null || scratch.Length < width)
-            t_fixedReadScratch = scratch = new byte[Math.Max(width, 256)];
+            _fixedReadScratch = scratch = new byte[Math.Max(width, 256)];
         return scratch;
     }
 
@@ -334,7 +334,7 @@ internal sealed partial class ScriptOwnerCache
     // commit, so a failed callback can put them back.
     private void LogFixedBlobWrite(uint fieldId, int offset, ReadOnlySpan<byte> previous)
     {
-        FixedBlobWriteLog log = t_fixedBlobWriteLog ??= new FixedBlobWriteLog();
+        FixedBlobWriteLog log = _threadFixedBlobWriteLog ??= new FixedBlobWriteLog();
         List<FixedBlobWrite> writes = _fixedBlobWrites ??= new List<FixedBlobWrite>();
         if (!ReferenceEquals(_fixedBlobWriteLog, log))
         {
@@ -356,7 +356,7 @@ internal sealed partial class ScriptOwnerCache
     /// </summary>
     private static void CommitFixedBlobWrites()
     {
-        FixedBlobWriteLog? log = t_fixedBlobWriteLog;
+        FixedBlobWriteLog? log = _threadFixedBlobWriteLog;
         if (log is null || log.Caches.Count == 0)
             return;
         try
@@ -371,7 +371,7 @@ internal sealed partial class ScriptOwnerCache
         {
             log.Reset();
         }
-        if (t_fixedFieldPublishDeferral == 0)
+        if (_fixedFieldPublishDeferral == 0)
             log.FlushRecords();
     }
 
@@ -381,7 +381,7 @@ internal sealed partial class ScriptOwnerCache
     /// </summary>
     private static void RestoreFixedBlobWrites()
     {
-        FixedBlobWriteLog? log = t_fixedBlobWriteLog;
+        FixedBlobWriteLog? log = _threadFixedBlobWriteLog;
         if (log is null || log.Caches.Count == 0)
             return;
         try

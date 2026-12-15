@@ -12,32 +12,32 @@ internal static partial class InputProviderRuntime
     }
 
     private static readonly List<Entry> Entries = new();
-    private static Entry[] s_snapshot = Array.Empty<Entry>();
-    private static bool s_active,
-        s_polling,
-        s_ending;
-    internal static bool IsActive => s_active;
+    private static Entry[] _snapshot = Array.Empty<Entry>();
+    private static bool _active,
+        _polling,
+        _ending;
+    internal static bool IsActive => _active;
 
     internal static void Register(Type type, Func<InputDeviceProvider> factory)
     {
-        if (s_ending)
+        if (_ending)
             throw new InvalidOperationException("Input providers cannot register during shutdown.");
         if (Entries.Exists(entry => entry.Type == type))
             return;
         var entry = new Entry(type, factory);
         Entries.Add(entry);
-        s_snapshot = Entries.ToArray();
-        if (s_active)
+        _snapshot = Entries.ToArray();
+        if (_active)
             Start(entry);
     }
 
     internal static void BeginGeneration()
     {
         InputProviderRegistration.ApplyLayouts();
-        s_active = true;
-        foreach (var entry in s_snapshot)
+        _active = true;
+        foreach (var entry in _snapshot)
         {
-            if (!s_active)
+            if (!_active)
                 break;
             Start(entry);
         }
@@ -52,10 +52,10 @@ internal static partial class InputProviderRuntime
         {
             var provider = entry.Factory()
                 ?? throw new InvalidOperationException("Input provider factory returned null.");
-            if (!s_active || !Entries.Contains(entry))
+            if (!_active || !Entries.Contains(entry))
                 return;
             var resolution = provider.Resolution;
-            if (!s_active || !Entries.Contains(entry))
+            if (!_active || !Entries.Contains(entry))
                 return;
             var context = new InputProviderContext(resolution);
             entry.Provider = provider;
@@ -75,7 +75,7 @@ internal static partial class InputProviderRuntime
                 {
                     context.Close();
                     Entries.Remove(entry);
-                    s_snapshot = Entries.ToArray();
+                    _snapshot = Entries.ToArray();
                 }
                 throw;
             }
@@ -88,15 +88,15 @@ internal static partial class InputProviderRuntime
 
     internal static void Poll()
     {
-        if (!s_active || s_polling)
+        if (!_active || _polling)
             return;
-        s_polling = true;
+        _polling = true;
         try
         {
-            var snapshot = s_snapshot;
+            var snapshot = _snapshot;
             foreach (var entry in snapshot)
             {
-                if (!s_active)
+                if (!_active)
                     break;
                 if (entry.Provider is not { } provider || entry.Context is not { IsClosed: false } context)
                     continue;
@@ -110,7 +110,7 @@ internal static partial class InputProviderRuntime
             }
             foreach (var entry in snapshot)
             {
-                if (!s_active)
+                if (!_active)
                     break;
                 if (entry.Context is { IsClosed: false } context)
                     context.Flush();
@@ -118,20 +118,20 @@ internal static partial class InputProviderRuntime
         }
         finally
         {
-            s_polling = false;
+            _polling = false;
         }
     }
 
     internal static void End()
     {
-        s_active = false;
+        _active = false;
         InputProviderRegistration.ClearLayouts();
-        if (s_ending)
+        if (_ending)
             return;
-        s_ending = true;
-        var snapshot = s_snapshot;
+        _ending = true;
+        var snapshot = _snapshot;
         Entries.Clear();
-        s_snapshot = Array.Empty<Entry>();
+        _snapshot = Array.Empty<Entry>();
         Exception? failure = null;
         try
         {
@@ -171,7 +171,7 @@ internal static partial class InputProviderRuntime
         }
         finally
         {
-            s_ending = false;
+            _ending = false;
         }
         if (failure != null)
             throw new InvalidOperationException("Input provider shutdown failed.", failure);

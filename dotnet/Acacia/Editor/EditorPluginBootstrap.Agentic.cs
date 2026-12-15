@@ -6,7 +6,7 @@ namespace Acacia.Editor;
 public static partial class EditorPluginBootstrap
 {
     [ThreadStatic]
-    private static GCHandle agenticResult;
+    private static GCHandle _agenticResult;
 
     [UnmanagedCallersOnly(EntryPoint = nameof(InvokeStartupAgentic))]
     public static unsafe int InvokeStartupAgentic(byte* request, int length, byte** output, int* outputLength)
@@ -14,7 +14,7 @@ public static partial class EditorPluginBootstrap
         object? result = null;
         var code = WithStartupSession(request, length, (session, json) => result = session.InvokeAgentic(json));
         if (code == 0)
-            PinJson(ref agenticResult, result, output, outputLength);
+            PinJson(ref _agenticResult, result, output, outputLength);
         return code;
     }
 

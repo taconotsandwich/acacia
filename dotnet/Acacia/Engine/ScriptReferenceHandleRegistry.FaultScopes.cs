@@ -419,8 +419,8 @@ internal static partial class ScriptReferenceHandleRegistry
 
     private static ulong NextRequestId()
     {
-        ulong value = unchecked((ulong)Interlocked.Increment(ref s_requestId));
-        return value == 0 ? unchecked((ulong)Interlocked.Increment(ref s_requestId)) : value;
+        ulong value = unchecked((ulong)Interlocked.Increment(ref _requestId));
+        return value == 0 ? unchecked((ulong)Interlocked.Increment(ref _requestId)) : value;
     }
 
     private sealed class RegisterFaultScope : IDisposable
@@ -434,7 +434,7 @@ internal static partial class ScriptReferenceHandleRegistry
 
         public void Dispose()
         {
-            s_registerFault = _previous;
+            _registerFault = _previous;
             _previous = null;
         }
     }

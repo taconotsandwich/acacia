@@ -5,7 +5,7 @@ namespace Acacia.Engine;
 
 internal sealed class AudioConcurrencyPins : IDisposable
 {
-    private readonly List<PinnedHandle> pins = [];
+    private readonly List<PinnedHandle> _pins = [];
     internal IntPtr Pointer { get; private set; }
 
     internal AudioConcurrencyPins(AudioConcurrencyOptions? options)
@@ -42,15 +42,15 @@ internal sealed class AudioConcurrencyPins : IDisposable
         where T : struct
     {
         PinnedHandle handle = PinnedHandle.Alloc(values, GCHandleType.Pinned);
-        pins.Add(handle);
+        _pins.Add(handle);
         return handle.AddrOfPinnedObject();
     }
 
     public void Dispose()
     {
-        foreach (PinnedHandle handle in pins)
+        foreach (PinnedHandle handle in _pins)
             handle.Free();
-        pins.Clear();
+        _pins.Clear();
         Pointer = IntPtr.Zero;
     }
 }

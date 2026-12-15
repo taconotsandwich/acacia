@@ -23,14 +23,14 @@ public static partial class ScriptRuntime
 
     private sealed class EditorPluginContextScope(bool previous) : IDisposable
     {
-        private bool disposed;
+        private bool _disposed;
 
         public void Dispose()
         {
-            if (disposed)
+            if (_disposed)
                 return;
             EditorPluginContext.Value = previous;
-            disposed = true;
+            _disposed = true;
         }
     }
 

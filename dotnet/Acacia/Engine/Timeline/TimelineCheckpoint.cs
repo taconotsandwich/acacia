@@ -11,7 +11,7 @@ public sealed partial class TimelineCheckpoint
     private readonly TimelineBlendCoordinator.CheckpointOwnership _properties;
 
     [ThreadStatic]
-    private static bool t_busy;
+    private static bool _busy;
 
     private TimelineCheckpoint(
         TimelinePlayer.CheckpointState[] players,
@@ -41,7 +41,7 @@ public sealed partial class TimelineCheckpoint
         }
         finally
         {
-            t_busy = false;
+            _busy = false;
         }
     }
 
@@ -85,7 +85,7 @@ public sealed partial class TimelineCheckpoint
         }
         finally
         {
-            t_busy = false;
+            _busy = false;
         }
     }
 
@@ -109,8 +109,8 @@ public sealed partial class TimelineCheckpoint
     {
         if (!ScriptThread.IsCurrent)
             throw new InvalidOperationException("Timeline checkpoints require the script thread.");
-        if (t_busy)
+        if (_busy)
             throw new InvalidOperationException("Timeline checkpoint operations cannot reenter.");
-        t_busy = true;
+        _busy = true;
     }
 }

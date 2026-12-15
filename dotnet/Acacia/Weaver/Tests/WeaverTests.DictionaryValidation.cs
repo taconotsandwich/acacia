@@ -11,7 +11,7 @@ namespace Acacia.Weaver.Tests;
 public sealed partial class WeaverTests
 {
     [Fact]
-    public void reference_dictionary_supports_aggregate_keys_without_rid_leaves()
+    public void ReferenceDictionarySupportsAggregateKeysWithoutRidLeaves()
     {
         var dll = StageAggregateCompilerFixture(AggregateKeyReferenceDictionaryManifest());
         Weaver.Run(new WeaveOptions(dll, ReferencePaths));
@@ -34,7 +34,7 @@ public sealed partial class WeaverTests
     [Theory]
     [InlineData(false, "cannot use direct reference dictionary key tag 20")]
     [InlineData(true, "cannot contain reference RID leaves in a dictionary key layout")]
-    public void rid_dictionary_keys_remain_schema_rejections(bool nested, string expected)
+    public void RidDictionaryKeysRemainSchemaRejections(bool nested, string expected)
     {
         JsonObject root = JsonNode.Parse(AggregateKeyReferenceDictionaryManifest())!.AsObject();
         JsonObject field = root["types"]![0]!["dynamicFields"]![0]!.AsObject();
@@ -57,7 +57,7 @@ public sealed partial class WeaverTests
     }
 
     [Fact]
-    public void valid_aggregate_leaf_rid_contract_emits_graph_aware_array_accessors()
+    public void ValidAggregateLeafRidContractEmitsGraphAwareArrayAccessors()
     {
         var dll = StageAggregateCompilerFixture(DynamicReferenceManifest(aggregateElement: true));
         Weaver.Run(new WeaveOptions(dll, ReferencePaths));
@@ -108,7 +108,7 @@ public sealed partial class WeaverTests
         "<HolderSet>k__HashSetSetAll",
         "WriteWholeReferenceAggregateHashSet"
     )]
-    public void script_rid_aggregate_collection_roles_use_graph_backend(
+    public void ScriptRidAggregateCollectionRolesUseGraphBackend(
         string fieldName,
         int kind,
         string getterName,
@@ -147,7 +147,7 @@ public sealed partial class WeaverTests
     }
 
     [Fact]
-    public void script_nested_rid_aggregate_collections_share_one_root_batch()
+    public void ScriptNestedRidAggregateCollectionsShareOneRootBatch()
     {
         var dll = StageAggregateCompilerFixture(NestedScriptReferenceAggregateManifest());
         Weaver.Run(new WeaveOptions(dll, ReferencePaths));
@@ -166,7 +166,7 @@ public sealed partial class WeaverTests
     }
 
     [Fact]
-    public void reference_object_rid_aggregate_roles_emit_graph_aware_views_and_capture()
+    public void ReferenceObjectRidAggregateRolesEmitGraphAwareViewsAndCapture()
     {
         var dll = StageAggregateCompilerFixture(StatefulReferenceAggregateRoleManifest());
         Weaver.Run(new WeaveOptions(dll, ReferencePaths));
@@ -285,7 +285,7 @@ public sealed partial class WeaverTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public void dynamic_rid_contract_must_match_compiled_role_type(bool aggregateElement)
+    public void DynamicRidContractMustMatchCompiledRoleType(bool aggregateElement)
     {
         JsonObject root = JsonNode.Parse(DynamicReferenceManifest(aggregateElement))!.AsObject();
         JsonObject contract = aggregateElement
@@ -302,7 +302,7 @@ public sealed partial class WeaverTests
     }
 
     [Fact]
-    public void aggregate_rid_layout_path_must_resolve_before_runtime_gate()
+    public void AggregateRidLayoutPathMustResolveBeforeRuntimeGate()
     {
         JsonObject root = JsonNode.Parse(DynamicReferenceManifest(aggregateElement: true))!.AsObject();
         root["types"]![0]!["dynamicFields"]![0]!["elementLayout"]![0]!["path"] = "Missing";
@@ -318,7 +318,7 @@ public sealed partial class WeaverTests
     [InlineData("fixed")]
     [InlineData("dynamic")]
     [InlineData("layout")]
-    public void non_rid_roles_require_null_reference_contract(string role)
+    public void NonRidRolesRequireNullReferenceContract(string role)
     {
         JsonObject root = JsonNode
             .Parse(WithStrictSchema(role == "layout" ? AggregateCollectionManifest() : AggregateRootManifest()))!
@@ -339,7 +339,7 @@ public sealed partial class WeaverTests
     }
 
     [Fact]
-    public void rid_role_requires_reference_contract_object()
+    public void RidRoleRequiresReferenceContractObject()
     {
         JsonObject root = JsonNode.Parse(WithStrictSchema(AggregateRootManifest()))!.AsObject();
         JsonObject field = root["types"]![0]!["fixedFields"]![0]!.AsObject();
@@ -355,7 +355,7 @@ public sealed partial class WeaverTests
     }
 
     [Fact]
-    public void reference_type_must_be_factory_eligible()
+    public void ReferenceTypeMustBeFactoryEligible()
     {
         JsonObject root = JsonNode.Parse(WithStrictSchema(AggregateRootManifest()))!.AsObject();
         AddReferenceImplementationType(root);
@@ -377,7 +377,7 @@ public sealed partial class WeaverTests
     [InlineData("aggregate_empty", "elementLayout is empty")]
     [InlineData("reference_key", "direct reference dictionary key tag 17")]
     [InlineData("aggregate_scalar", "scalar kind cannot use aggregate value tag 19")]
-    public void parser_rejects_malformed_role_and_path_metadata(string flaw, string expected)
+    public void ParserRejectsMalformedRoleAndPathMetadata(string flaw, string expected)
     {
         string manifest = MalformedManifest(flaw);
         var dll = StageAggregateCompilerFixture(manifest);
@@ -386,7 +386,7 @@ public sealed partial class WeaverTests
     }
 
     [Fact]
-    public void parser_accepts_former_names_on_script_fields()
+    public void ParserAcceptsFormerNamesOnScriptFields()
     {
         JsonObject root = JsonNode.Parse(WithStrictSchema(AggregateRootManifest()))!.AsObject();
         JsonObject type = root["types"]![0]!.AsObject();
@@ -398,7 +398,7 @@ public sealed partial class WeaverTests
     }
 
     [Fact]
-    public void parser_rejects_reserved_canonical_script_field_path()
+    public void ParserRejectsReservedCanonicalScriptFieldPath()
     {
         JsonObject root = JsonNode.Parse(WithStrictSchema(AggregateRootManifest()))!.AsObject();
         JsonObject field = root["types"]![0]!["fixedFields"]![0]!.AsObject();
@@ -412,7 +412,7 @@ public sealed partial class WeaverTests
     }
 
     [Fact]
-    public void rewritten_control_flow_has_only_valid_long_targets()
+    public void RewrittenControlFlowHasOnlyValidLongTargets()
     {
         var dll = StageAggregateCompilerFixture(AggregateRootManifest());
         Weaver.Run(new WeaveOptions(dll, ReferencePaths));

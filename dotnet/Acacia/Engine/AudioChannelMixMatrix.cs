@@ -2,10 +2,10 @@ namespace Acacia.Engine;
 
 public sealed class AudioChannelMixMatrix
 {
-    private readonly float[] gains;
+    private readonly float[] _gains;
     public int InputChannels { get; }
     public int OutputChannels { get; }
-    public ReadOnlySpan<float> Gains => gains;
+    public ReadOnlySpan<float> Gains => _gains;
 
     public AudioChannelMixMatrix(int inputChannels, int outputChannels, ReadOnlySpan<float> gains)
     {
@@ -17,16 +17,16 @@ public sealed class AudioChannelMixMatrix
             RuntimeReferenceGuards.RequireFinite(gain, nameof(gains));
         InputChannels = inputChannels;
         OutputChannels = outputChannels;
-        this.gains = gains.ToArray();
+        _gains = gains.ToArray();
     }
 
     public float this[int output, int input]
     {
-        get => gains[Index(output, input)];
+        get => _gains[Index(output, input)];
         set
         {
             RuntimeReferenceGuards.RequireFinite(value, nameof(value));
-            gains[Index(output, input)] = value;
+            _gains[Index(output, input)] = value;
         }
     }
 
@@ -69,7 +69,7 @@ public sealed class AudioChannelMixMatrix
             throw new ArgumentException("Input and output must contain the same number of complete frames.");
         if (input.Overlaps(output) || Gains.Overlaps(output))
             throw new ArgumentException("Output must not overlap input or matrix gains.", nameof(output));
-        fixed (float* gainsPointer = gains)
+        fixed (float* gainsPointer = _gains)
         fixed (float* inputPointer = input)
         fixed (float* outputPointer = output)
         {
@@ -78,7 +78,7 @@ public sealed class AudioChannelMixMatrix
                 InputChannels = (ushort)InputChannels,
                 OutputChannels = (ushort)OutputChannels,
                 Gains = (IntPtr)gainsPointer,
-                GainCount = (uint)gains.Length,
+                GainCount = (uint)_gains.Length,
             };
             AudioInterop.Check(
                 NativeMethods.acacia_audio_mix_matrix_process(

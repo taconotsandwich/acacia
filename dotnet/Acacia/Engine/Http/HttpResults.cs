@@ -7,7 +7,7 @@ namespace Acacia.Engine.Http;
 
 public static class HttpResults
 {
-    private static readonly IReadOnlyDictionary<string, IReadOnlyList<string>> s_jsonHeaders = Headers(
+    private static readonly IReadOnlyDictionary<string, IReadOnlyList<string>> JsonHeaders = Headers(
         "Content-Type",
         "application/json; charset=utf-8"
     );
@@ -45,7 +45,7 @@ public static class HttpResults
     public static HttpResult Json<T>(T value, JsonTypeInfo<T> typeInfo, int statusCode = 200)
     {
         ArgumentNullException.ThrowIfNull(typeInfo);
-        return new HttpResult(statusCode, HttpTypeRegistry.Serialize(value, typeInfo), s_jsonHeaders);
+        return new HttpResult(statusCode, HttpTypeRegistry.Serialize(value, typeInfo), JsonHeaders);
     }
 
     public static HttpResult BadRequest(string? message = null) => Error(400, message);

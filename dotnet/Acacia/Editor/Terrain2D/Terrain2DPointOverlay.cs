@@ -12,11 +12,11 @@ internal sealed class Terrain2DPointOverlay : EditorOverlay
 {
     private static readonly string[] Fields = ["point-x", "point-y", "point-height", "point-variant"];
     private static readonly string[] Modes = ["point-linear", "point-continuous", "point-broken"];
-    private readonly Dictionary<string, string> drafts = new(StringComparer.Ordinal);
-    private EditorGui? gui;
-    private Target? target;
-    private bool mounted;
-    private ulong firstAction;
+    private readonly Dictionary<string, string> _drafts = new(StringComparer.Ordinal);
+    private EditorGui? _gui;
+    private Target? _target;
+    private bool _mounted;
+    private ulong _firstAction;
 
     private sealed record Target(Terrain2DShapeTool Tool, NodeRef Node, int Index, ShapePoint Point, bool Editable);
 
@@ -25,23 +25,23 @@ internal sealed class Terrain2DPointOverlay : EditorOverlay
         get
         {
             Refresh();
-            return target is not null;
+            return _target is not null;
         }
     }
 
     protected override void CreatePanelContent(EditorGui content)
     {
-        gui = content;
+        _gui = content;
         content.Load("package://acacia-terrain2d/PointOverlay.html");
         content.OnAction("point-overlay", action =>
         {
             if (action.Is(UIEventId.Mount, UIEventPhase.Start))
             {
-                mounted = true;
+                _mounted = true;
                 Refresh(force: true);
             }
             else if (action.Is(UIEventId.Mount))
-                mounted = false;
+                _mounted = false;
         });
         foreach (string field in Fields)
             content.OnAction(field, EditField);
@@ -67,10 +67,10 @@ internal sealed class Terrain2DPointOverlay : EditorOverlay
 
     protected override void OnWillBeDestroyed()
     {
-        gui = null;
-        mounted = false;
-        target = null;
-        drafts.Clear();
+        _gui = null;
+        _mounted = false;
+        _target = null;
+        _drafts.Clear();
     }
 
     private Target? Capture()
@@ -87,18 +87,18 @@ internal sealed class Terrain2DPointOverlay : EditorOverlay
     private void Refresh(bool force = false)
     {
         var next = Capture();
-        if (!force && next == target)
+        if (!force && next == _target)
             return;
-        target = next;
-        drafts.Clear();
-        if (!mounted || gui is null || next is null)
+        _target = next;
+        _drafts.Clear();
+        if (!_mounted || _gui is null || next is null)
             return;
         try
         {
-            var presentation = gui.Presentation;
+            var presentation = _gui.Presentation;
             // Actions already retained belong to the previous point/value, so
             // join the stream at its live end.
-            firstAction = EditorActionReads
+            _firstAction = EditorActionReads
                 .Unread(presentation.ReadActions, null, failure =>
                     EditorReports.Error($"Acacia editor overlay 'acacia.terrain2d.point': {failure}")
                 )
@@ -125,33 +125,33 @@ internal sealed class Terrain2DPointOverlay : EditorOverlay
         {
             // Hiding or closing the viewport can retire its canvas before the
             // next snapshot. Its replacement hydrates from its Mounted action.
-            mounted = false;
+            _mounted = false;
         }
     }
 
     private void SetText(string id, string value)
     {
-        if (gui!.Presentation.TryFindElement(id, out var element))
-            gui.Presentation.TrySetText(element, value);
+        if (_gui!.Presentation.TryFindElement(id, out var element))
+            _gui.Presentation.TrySetText(element, value);
     }
 
     private void SetEnabled(string id, bool enabled)
     {
-        if (gui!.Presentation.TryFindElement(id, out var element))
-            gui.Presentation.TrySetEnabled(element, enabled);
+        if (_gui!.Presentation.TryFindElement(id, out var element))
+            _gui.Presentation.TrySetEnabled(element, enabled);
     }
 
     private Target? CanEdit(UIActionEvent action)
     {
-        var previous = target;
+        var previous = _target;
         Refresh();
         if (
-            !mounted
-            || gui is null
-            || target is not { Editable: true } current
+            !_mounted
+            || _gui is null
+            || _target is not { Editable: true } current
             || previous != current
-            || action.Sequence < firstAction
-            || !gui.Presentation.TryFindElement(action.AuthoredId, out var element)
+            || action.Sequence < _firstAction
+            || !_gui.Presentation.TryFindElement(action.AuthoredId, out var element)
             || element != action.Source
         )
             return null;
@@ -163,13 +163,13 @@ internal sealed class Terrain2DPointOverlay : EditorOverlay
         if (CanEdit(action) is not { } current)
             return;
         if (action.Is(UIEventId.Input) && action.Payload is UIActionPayload.Value { Data: UIValue.Text text })
-            drafts[action.AuthoredId] = text.Value;
+            _drafts[action.AuthoredId] = text.Value;
         else if (action.Is(UIEventId.Submit, UIEventPhase.Cancel))
             Refresh(force: true);
         else if (action.Is(UIEventId.Submit) || action.Is(UIEventId.Focus))
         {
             if (
-                drafts.Remove(action.AuthoredId, out var draft)
+                _drafts.Remove(action.AuthoredId, out var draft)
                 && TryEdit(current.Point, action.AuthoredId, draft, out var point)
             )
                 Apply(current, point);

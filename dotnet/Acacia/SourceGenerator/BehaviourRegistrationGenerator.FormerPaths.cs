@@ -59,11 +59,11 @@ namespace Acacia.SourceGenerator
         /// </summary>
         private sealed class FormerPathClaims
         {
-            private readonly List<string> claimed;
+            private readonly List<string> _claimed;
 
             public FormerPathClaims(IEnumerable<string> currentPaths)
             {
-                claimed = currentPaths.ToList();
+                _claimed = currentPaths.ToList();
             }
 
             public IReadOnlyList<string> Claim(IReadOnlyList<string> formerPaths)
@@ -71,9 +71,9 @@ namespace Acacia.SourceGenerator
                 List<string> kept = new List<string>();
                 foreach (string path in formerPaths)
                 {
-                    if (claimed.Any(other => PathsCollide(path, other)))
+                    if (_claimed.Any(other => PathsCollide(path, other)))
                         continue;
-                    claimed.Add(path);
+                    _claimed.Add(path);
                     kept.Add(path);
                 }
                 return kept;

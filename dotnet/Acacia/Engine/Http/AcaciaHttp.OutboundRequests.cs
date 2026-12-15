@@ -35,7 +35,7 @@ public static partial class AcaciaHttp
     )
     {
         ArgumentNullException.ThrowIfNull(requestUri);
-        HttpClientState state = Volatile.Read(ref s_state);
+        HttpClientState state = Volatile.Read(ref _state);
         using var request = new HttpRequestMessage(method, requestUri);
         return await SendJsonWorkerAsync(
                 request,
@@ -54,7 +54,7 @@ public static partial class AcaciaHttp
                 SendJsonWorkerAsync(
                     request,
                     HttpTypeRegistry.Get<T>(),
-                    Volatile.Read(ref s_state),
+                    Volatile.Read(ref _state),
                     cancellationToken,
                     operation.GenerationToken,
                     requestBodyIsValidated: false
@@ -72,7 +72,7 @@ public static partial class AcaciaHttp
                 SendJsonWorkerAsync(
                     request,
                     responseType,
-                    Volatile.Read(ref s_state),
+                    Volatile.Read(ref _state),
                     cancellationToken,
                     operation.GenerationToken,
                     requestBodyIsValidated: false
@@ -159,12 +159,12 @@ public static partial class AcaciaHttp
     internal static HttpClient SwapClient(HttpClient client)
     {
         ArgumentNullException.ThrowIfNull(client);
-        lock (s_configurationGate)
+        lock (ConfigurationGate)
         {
-            HttpClientState current = Volatile.Read(ref s_state);
-            var replacement = new HttpClientState(client, s_hostState.Options, null);
-            s_hostState = replacement;
-            Volatile.Write(ref s_state, replacement);
+            HttpClientState current = Volatile.Read(ref _state);
+            var replacement = new HttpClientState(client, _hostState.Options, null);
+            _hostState = replacement;
+            Volatile.Write(ref _state, replacement);
             return current.Client;
         }
     }
@@ -172,16 +172,16 @@ public static partial class AcaciaHttp
     internal static void ReleaseGameplayAssembly(AssemblyLoadContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
-        lock (s_configurationGate)
+        lock (ConfigurationGate)
         {
-            HttpClientState current = Volatile.Read(ref s_state);
+            HttpClientState current = Volatile.Read(ref _state);
             if (
                 current.GameplayOwner is not null
                 && current.GameplayOwner.TryGetTarget(out AssemblyLoadContext? owner)
                 && ReferenceEquals(owner, context)
             )
             {
-                Volatile.Write(ref s_state, s_hostState);
+                Volatile.Write(ref _state, _hostState);
             }
         }
     }
@@ -203,7 +203,7 @@ public static partial class AcaciaHttp
     )
     {
         using var request = new HttpRequestMessage(method, requestUri);
-        return await SendBoundedWorkerAsync(request, Volatile.Read(ref s_state), cancellationToken, generationToken)
+        return await SendBoundedWorkerAsync(request, Volatile.Read(ref _state), cancellationToken, generationToken)
             .ConfigureAwait(false);
     }
 
@@ -348,7 +348,7 @@ public static partial class AcaciaHttp
         Exception? publicationFailure = null;
         try
         {
-            Volatile.Read(ref s_beforeCompletionPublicationForTests)?.Invoke();
+            Volatile.Read(ref _beforeCompletionPublicationForTests)?.Invoke();
         }
         catch (Exception exception)
         {
@@ -356,7 +356,7 @@ public static partial class AcaciaHttp
         }
 
         bool published;
-        lock (s_playOperationGate)
+        lock (PlayOperationGate)
         {
             if (!lease.IsCurrentEpoch)
             {

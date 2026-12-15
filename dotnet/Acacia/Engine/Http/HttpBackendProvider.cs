@@ -4,28 +4,28 @@ namespace Acacia.Engine.Http;
 
 internal static class HttpBackendProvider
 {
-    private static readonly object s_sync = new();
-    private static Func<IHttpServerBackend>? s_factory;
-    private static bool s_nativeInstalled;
+    private static readonly object Sync = new();
+    private static Func<IHttpServerBackend>? _factory;
+    private static bool _nativeInstalled;
 
     internal static void InstallNative()
     {
-        lock (s_sync)
+        lock (Sync)
         {
-            if (s_nativeInstalled)
+            if (_nativeInstalled)
                 return;
-            if (s_factory is not null)
+            if (_factory is not null)
                 throw new InvalidOperationException("An HTTP server backend is already installed.");
-            s_factory = static () => new NativeHttpServerBackend();
-            s_nativeInstalled = true;
+            _factory = static () => new NativeHttpServerBackend();
+            _nativeInstalled = true;
         }
     }
 
     internal static IHttpServerBackend Create()
     {
         Func<IHttpServerBackend>? factory;
-        lock (s_sync)
-            factory = s_factory;
+        lock (Sync)
+            factory = _factory;
         return factory is null ? new MissingHttpServerBackend() : factory();
     }
 }

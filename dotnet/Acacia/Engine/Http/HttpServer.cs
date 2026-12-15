@@ -4,8 +4,8 @@ namespace Acacia.Engine.Http;
 
 public sealed partial class HttpServer : IDisposable, IAsyncDisposable
 {
-    private static readonly object s_playExitSync = new();
-    private static readonly HashSet<HttpServer> s_playExitServers = new();
+    private static readonly object PlayExitSync = new();
+    private static readonly HashSet<HttpServer> PlayExitServers = new();
 
     private readonly object _sync = new();
     private readonly SemaphoreSlim _lifecycleGate = new(1, 1);

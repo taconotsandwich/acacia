@@ -12,7 +12,7 @@ namespace Acacia.Engine;
 public abstract partial class AcaciaScript : Component, IEnableableComponent
 {
     [ThreadStatic]
-    private static int s_hashReferenceScopeDepth;
+    private static int _hashReferenceScopeDepth;
     private ulong _scriptTypeId;
     private ulong _attachmentIdentity;
     private ScriptOwnerCache? _ownerCache;
@@ -24,7 +24,7 @@ public abstract partial class AcaciaScript : Component, IEnableableComponent
         ArgumentNullException.ThrowIfNull(action);
         checked
         {
-            s_hashReferenceScopeDepth++;
+            _hashReferenceScopeDepth++;
         }
         try
         {
@@ -32,11 +32,11 @@ public abstract partial class AcaciaScript : Component, IEnableableComponent
         }
         finally
         {
-            s_hashReferenceScopeDepth--;
+            _hashReferenceScopeDepth--;
         }
     }
 
-    internal static bool RequiresResolvedHashReferences => s_hashReferenceScopeDepth != 0;
+    internal static bool RequiresResolvedHashReferences => _hashReferenceScopeDepth != 0;
 
     /// <summary>
     /// Cached xxHash64 of the fully qualified type name. Used to look up

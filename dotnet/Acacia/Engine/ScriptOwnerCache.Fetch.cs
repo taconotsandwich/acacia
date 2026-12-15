@@ -25,7 +25,7 @@ internal sealed partial class ScriptOwnerCache
 
         ScriptOwnerCache cache = this;
         cache.RequireActive();
-        bool implicitScope = t_implicitWriteDepth > 0;
+        bool implicitScope = _implicitWriteDepth > 0;
         uint[] dynamicFieldIdsToFetch = ordered
             .Where(write =>
                 write.FixedOffset < 0 && (!implicitScope || !cache._dynamicFields.ContainsKey(write.FieldId))
@@ -79,7 +79,7 @@ internal sealed partial class ScriptOwnerCache
             }
         }
 
-        if (t_implicitWriteDepth > 0)
+        if (_implicitWriteDepth > 0)
         {
             ImplicitWriteBatch batch = ImplicitBatchForWrite();
             for (int index = 0; index < ordered.Length; index++)
@@ -220,11 +220,11 @@ internal sealed partial class ScriptOwnerCache
 
     internal ScriptOwnerCache PrepareReferenceOperationTarget()
     {
-        if (t_implicitWriteBatch is null && !_evicted)
+        if (_implicitWriteBatch is null && !_evicted)
             return this;
         ScriptOwnerKey owner = Owner;
         ScriptPacketTransport transport = _transport;
-        if (t_implicitWriteBatch is not null)
+        if (_implicitWriteBatch is not null)
             FlushImplicitWriteBatchBoundary();
         return For(owner, transport);
     }

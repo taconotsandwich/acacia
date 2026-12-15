@@ -19,26 +19,26 @@ namespace Acacia.Editor;
 [EditorBrowsable(EditorBrowsableState.Never)]
 public sealed class EditorDeclarationTable
 {
-    private readonly List<EditorHookEntry> hooks = new();
-    private readonly List<EditorCommandEntry> commands = new();
-    private readonly List<MenuItemDescriptor> menuItems = new();
-    private readonly List<EditorMenuValidatorEntry> validators = new();
-    private readonly List<EditorShortcutEntry> shortcuts = new();
-    private readonly List<AssetActionDescriptor> assetActions = new();
-    private readonly List<NodeCreationDescriptor> nodeCreations = new();
-    private readonly List<EditorWindowEntry> windows = new();
-    private readonly HashSet<string> windowUpdates = new(StringComparer.Ordinal);
-    private readonly List<GizmoDrawerEntry> gizmos = new();
-    private readonly List<Action> overlays = new();
-    private readonly List<SettingsPageEntry> settingsPages = new();
-    private readonly List<EditorToolEntry> tools = new();
-    private readonly List<AssetImporterEntry> importers = new();
-    private readonly List<ComponentEditorEntry> componentEditors = new();
-    private readonly List<FieldDrawerEntry> fieldDrawers = new();
-    private readonly List<EditorBuildProcessorEntry> buildProcessors = new();
-    private readonly List<EditorAssetPostprocessorEntry> assetPostprocessors = new();
-    private readonly List<Agentic.AgenticToolEntry> agenticTools = new();
-    internal IReadOnlyList<Agentic.AgenticToolEntry> AgenticTools => agenticTools;
+    private readonly List<EditorHookEntry> _hooks = new();
+    private readonly List<EditorCommandEntry> _commands = new();
+    private readonly List<MenuItemDescriptor> _menuItems = new();
+    private readonly List<EditorMenuValidatorEntry> _validators = new();
+    private readonly List<EditorShortcutEntry> _shortcuts = new();
+    private readonly List<AssetActionDescriptor> _assetActions = new();
+    private readonly List<NodeCreationDescriptor> _nodeCreations = new();
+    private readonly List<EditorWindowEntry> _windows = new();
+    private readonly HashSet<string> _windowUpdates = new(StringComparer.Ordinal);
+    private readonly List<GizmoDrawerEntry> _gizmos = new();
+    private readonly List<Action> _overlays = new();
+    private readonly List<SettingsPageEntry> _settingsPages = new();
+    private readonly List<EditorToolEntry> _tools = new();
+    private readonly List<AssetImporterEntry> _importers = new();
+    private readonly List<ComponentEditorEntry> _componentEditors = new();
+    private readonly List<FieldDrawerEntry> _fieldDrawers = new();
+    private readonly List<EditorBuildProcessorEntry> _buildProcessors = new();
+    private readonly List<EditorAssetPostprocessorEntry> _assetPostprocessors = new();
+    private readonly List<Agentic.AgenticToolEntry> _agenticTools = new();
+    internal IReadOnlyList<Agentic.AgenticToolEntry> AgenticTools => _agenticTools;
 
     public void AgenticTool<TArguments, TResult>(
         string name,
@@ -46,15 +46,15 @@ public sealed class EditorDeclarationTable
         Agentic.AgenticToolKind kind,
         Func<TArguments, CancellationToken, ValueTask<TResult>> invoke,
         bool returnsVoid = false
-    ) => agenticTools.Add(Agentic.AgenticToolEntry.Create(name, description, kind, invoke, returnsVoid));
+    ) => _agenticTools.Add(Agentic.AgenticToolEntry.Create(name, description, kind, invoke, returnsVoid));
 
-    private readonly bool engine;
-    private readonly IReadOnlySet<string>? enginePackages;
+    private readonly bool _engine;
+    private readonly IReadOnlySet<string>? _enginePackages;
 
     private EditorDeclarationTable(bool engine, IReadOnlySet<string>? enginePackages)
     {
-        this.engine = engine;
-        this.enginePackages = enginePackages;
+        _engine = engine;
+        _enginePackages = enginePackages;
     }
 
     /// <summary>
@@ -64,60 +64,61 @@ public sealed class EditorDeclarationTable
     /// A table read without a package set admits every declaration.
     /// </summary>
     public bool Admits(string requirement) =>
-        enginePackages is null || requirement.Split(',').All(clause => clause.Split('|').Any(enginePackages.Contains));
+        _enginePackages is null
+        || requirement.Split(',').All(clause => clause.Split('|').Any(_enginePackages.Contains));
 
-    internal IReadOnlyList<EditorHookEntry> Hooks => hooks;
+    internal IReadOnlyList<EditorHookEntry> Hooks => _hooks;
 
-    internal IReadOnlyList<EditorWindowEntry> Windows => windows;
-    internal IReadOnlySet<string> UpdatingWindows => windowUpdates;
+    internal IReadOnlyList<EditorWindowEntry> Windows => _windows;
+    internal IReadOnlySet<string> UpdatingWindows => _windowUpdates;
 
-    internal IReadOnlyList<GizmoDrawerEntry> Gizmos => gizmos;
+    internal IReadOnlyList<GizmoDrawerEntry> Gizmos => _gizmos;
 
-    internal IReadOnlyList<SettingsPageEntry> SettingsPages => settingsPages;
+    internal IReadOnlyList<SettingsPageEntry> SettingsPages => _settingsPages;
 
-    internal IReadOnlyList<EditorToolEntry> Tools => tools;
+    internal IReadOnlyList<EditorToolEntry> Tools => _tools;
 
-    internal IReadOnlyList<AssetImporterEntry> Importers => importers;
+    internal IReadOnlyList<AssetImporterEntry> Importers => _importers;
 
-    internal IReadOnlyList<ComponentEditorEntry> ComponentEditors => componentEditors;
+    internal IReadOnlyList<ComponentEditorEntry> ComponentEditors => _componentEditors;
 
-    internal IReadOnlyList<FieldDrawerEntry> FieldDrawers => fieldDrawers;
+    internal IReadOnlyList<FieldDrawerEntry> FieldDrawers => _fieldDrawers;
 
-    internal IReadOnlyList<EditorMenuValidatorEntry> Validators => validators;
+    internal IReadOnlyList<EditorMenuValidatorEntry> Validators => _validators;
 
-    internal IReadOnlyList<EditorBuildProcessorEntry> BuildProcessors => buildProcessors;
+    internal IReadOnlyList<EditorBuildProcessorEntry> BuildProcessors => _buildProcessors;
 
-    internal IReadOnlyList<EditorAssetPostprocessorEntry> AssetPostprocessors => assetPostprocessors;
+    internal IReadOnlyList<EditorAssetPostprocessorEntry> AssetPostprocessors => _assetPostprocessors;
 
     /// <summary>The shortcuts limited to a window, registered once the windows are.</summary>
-    internal IEnumerable<EditorShortcutEntry> WindowShortcuts => shortcuts.Where(entry => entry.Context is not null);
+    internal IEnumerable<EditorShortcutEntry> WindowShortcuts => _shortcuts.Where(entry => entry.Context is not null);
 
     public void Hook(EditorHook hook, string typeName, string methodName, int order, Action run) =>
-        hooks.Add(new EditorHookEntry(hook, typeName, methodName, order, run));
+        _hooks.Add(new EditorHookEntry(hook, typeName, methodName, order, run));
 
     public void Command(string id, string displayName, string category, string description, Action run) =>
-        commands.Add(new EditorCommandEntry(new CommandDescriptor(id, displayName, category, description), run));
+        _commands.Add(new EditorCommandEntry(new CommandDescriptor(id, displayName, category, description), run));
 
     public void MenuItem(string path, string commandId, int order) =>
-        menuItems.Add(new MenuItemDescriptor(path, commandId, order));
+        _menuItems.Add(new MenuItemDescriptor(path, commandId, order));
 
     /// <summary>
     /// A <c>[MenuItem(Validate = true)]</c> method: <paramref name="commandId"/> is disabled while it returns false.
     /// </summary>
     public void MenuValidator(string commandId, Func<bool> validate) =>
-        validators.Add(new EditorMenuValidatorEntry(commandId, validate));
+        _validators.Add(new EditorMenuValidatorEntry(commandId, validate));
 
     /// <summary>
     /// A chord bound to <paramref name="commandId"/>, limited to windows of type <paramref name="context"/> when given.
     /// </summary>
     public void Shortcut(string commandId, string shortcut, Type? context) =>
-        shortcuts.Add(new EditorShortcutEntry(commandId, shortcut, context));
+        _shortcuts.Add(new EditorShortcutEntry(commandId, shortcut, context));
 
     /// <summary>
     /// An <c>[MenuItem("Assets/...")]</c>: an action on any asset that runs <paramref name="commandId"/>.
     /// </summary>
     public void AssetAction(string commandId, string menuPath, string displayName, int order) =>
-        assetActions.Add(
+        _assetActions.Add(
             new AssetActionDescriptor(
                 commandId,
                 menuPath,
@@ -133,7 +134,7 @@ public sealed class EditorDeclarationTable
     /// An <c>[MenuItem("Create/...")]</c>: a create-menu entry that runs <paramref name="commandId"/>.
     /// </summary>
     public void NodeCreation(string commandId, string menuPath, string displayName, int order) =>
-        nodeCreations.Add(
+        _nodeCreations.Add(
             new NodeCreationDescriptor(
                 commandId,
                 menuPath,
@@ -156,7 +157,7 @@ public sealed class EditorDeclarationTable
     /// </summary>
     public void Window<TWindow>(Func<TWindow>? create, EditorWindowDescriptor? descriptor = null)
         where TWindow : EditorWindow =>
-        windows.Add(
+        _windows.Add(
             new EditorWindowEntry(
                 typeof(TWindow),
                 create,
@@ -180,7 +181,7 @@ public sealed class EditorDeclarationTable
         );
 
     /// <summary>A window type with a generated, possibly inherited, OnUpdate override.</summary>
-    public void WindowUpdates(string typeName) => windowUpdates.Add(typeName);
+    public void WindowUpdates(string typeName) => _windowUpdates.Add(typeName);
 
     /// <summary>
     /// A <c>[DrawGizmo]</c> method: it draws for the nodes carrying the script
@@ -194,7 +195,7 @@ public sealed class EditorDeclarationTable
         Action<GizmoTarget<T>, GizmoType> draw
     )
         where T : AcaciaScript =>
-        gizmos.Add(new GizmoDrawerEntry(component, typeName, methodName, type, GizmoDrawers.Bind(draw)));
+        _gizmos.Add(new GizmoDrawerEntry(component, typeName, methodName, type, GizmoDrawers.Bind(draw)));
 
     /// <summary>A <c>[DrawGizmo]</c> method the generated code cannot name directly, bound by name.</summary>
     public static Action<GizmoTarget<T>, GizmoType> StaticGizmo<T>(Type type, string methodName)
@@ -210,46 +211,46 @@ public sealed class EditorDeclarationTable
 
     public void Overlay<TOverlay>(string id, string title, bool defaultDisplay, Func<TOverlay> create)
         where TOverlay : EditorOverlay =>
-        overlays.Add(() =>
+        _overlays.Add(() =>
             EditorOverlayRegistry.Register(new EditorOverlayDescriptor(id, title, defaultDisplay), create)
         );
 
     public void SettingsPage<TPage>(string path, SettingsScope scope, string[] keywords, Func<TPage> create)
         where TPage : SettingsPage =>
-        settingsPages.Add(new SettingsPageEntry(new SettingsPageDescriptor(path, scope, keywords), create));
+        _settingsPages.Add(new SettingsPageEntry(new SettingsPageDescriptor(path, scope, keywords), create));
 
     /// <summary>An <see cref="EditorTool"/> subclass declared with <see cref="EditorToolAttribute"/>.</summary>
     public void Tool(EditorToolDescriptor descriptor, Func<EditorTool> create) =>
-        tools.Add(new EditorToolEntry(descriptor with { Engine = engine }, create));
+        _tools.Add(new EditorToolEntry(descriptor with { Engine = _engine }, create));
 
     public void Importer(AssetImporterDescriptor descriptor, Func<AssetImporter> create) =>
-        importers.Add(new AssetImporterEntry(descriptor, create));
+        _importers.Add(new AssetImporterEntry(descriptor, create));
 
     /// <summary>
     /// The <c>ComponentEditor&lt;T&gt;</c> for the component with descriptor key <paramref name="componentType"/>.
     /// </summary>
     public void ComponentEditor(string componentType, string editorType, Func<Inspection.ComponentEditor> create) =>
-        componentEditors.Add(new ComponentEditorEntry(componentType, editorType, create));
+        _componentEditors.Add(new ComponentEditorEntry(componentType, editorType, create));
 
     /// <summary>
     /// The <c>FieldDrawer</c> for the inspector attribute with descriptor key <paramref name="attribute"/>.
     /// </summary>
     public void FieldDrawer(string attribute, string drawerType, Func<Inspection.FieldDrawer> create) =>
-        fieldDrawers.Add(new FieldDrawerEntry(attribute, drawerType, create));
+        _fieldDrawers.Add(new FieldDrawerEntry(attribute, drawerType, create));
 
     /// <summary>
     /// A <see cref="Acacia.Editor.Build.BuildProcessor"/> subclass, its <c>[ExecutionOrder]</c>
     /// and a factory that creates it for each build.
     /// </summary>
     public void BuildProcessor(Type processorType, int order, Func<BuildProcessor> create) =>
-        buildProcessors.Add(new EditorBuildProcessorEntry(processorType, order, create));
+        _buildProcessors.Add(new EditorBuildProcessorEntry(processorType, order, create));
 
     /// <summary>
     /// An <see cref="Acacia.Editor.Assets.AssetPostprocessor"/> subclass, its
     /// <c>[ExecutionOrder]</c> and a factory that creates it for each import.
     /// </summary>
     public void AssetPostprocessor(Type postprocessorType, int order, Func<AssetPostprocessor> create) =>
-        assetPostprocessors.Add(new EditorAssetPostprocessorEntry(postprocessorType, order, create));
+        _assetPostprocessors.Add(new EditorAssetPostprocessorEntry(postprocessorType, order, create));
 
     /// <summary>A static method the generated code cannot name directly, bound by name.</summary>
     public static Action StaticAction(Type type, string methodName) =>
@@ -298,7 +299,7 @@ public sealed class EditorDeclarationTable
     /// </summary>
     internal void Register()
     {
-        foreach (var window in windows.Where(entry => entry.Descriptor is not null))
+        foreach (var window in _windows.Where(entry => entry.Descriptor is not null))
         {
             EditorWindowRegistry.Register(
                 window.WindowType,
@@ -310,39 +311,39 @@ public sealed class EditorDeclarationTable
             );
         }
 
-        foreach (var command in commands)
+        foreach (var command in _commands)
         {
             var run = command.Run;
             EditorCommands.Register(command.Descriptor, _ => run());
         }
 
-        foreach (var item in menuItems)
+        foreach (var item in _menuItems)
         {
             EditorCommands.RegisterMenuItem(item);
         }
 
-        foreach (var tool in tools)
+        foreach (var tool in _tools)
         {
             EditorTools.Register(tool.Descriptor);
         }
 
-        foreach (var register in overlays)
+        foreach (var register in _overlays)
         {
             register();
         }
 
-        foreach (var action in assetActions)
+        foreach (var action in _assetActions)
         {
             var commandId = action.Id;
             AssetActionRegistry.Register(action, _ => EditorCommands.Execute(commandId));
         }
 
-        foreach (var entry in nodeCreations)
+        foreach (var entry in _nodeCreations)
         {
             EditorCreateMenu.Register(entry);
         }
 
-        foreach (var shortcut in shortcuts.Where(entry => entry.Context is null))
+        foreach (var shortcut in _shortcuts.Where(entry => entry.Context is null))
         {
             EditorCommands.RegisterShortcut(new ShortcutBinding(shortcut.CommandId, shortcut.Shortcut));
         }

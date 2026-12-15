@@ -247,7 +247,7 @@ public sealed class ZoneQueryRuntimeTests
             }
 
             using var batch = ZoneOverrideRegistry.BeginRegistration("acacia-rendering3d-query-test");
-            using var _exp = batch.Register<ExposureOverride>();
+            using var exp = batch.Register<ExposureOverride>();
             batch.Commit();
 
             var staleQuery = new ZoneQuery(ZoneRuntime.Query3D(Vector3.Zero, ZoneLayerMask.All));

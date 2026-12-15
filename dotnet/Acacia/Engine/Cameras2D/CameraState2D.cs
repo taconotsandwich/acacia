@@ -59,12 +59,12 @@ public struct CameraState2D
 
     private static float ShortestAngleDelta(float from, float to)
     {
-        const float Tau = MathF.PI * 2f;
-        float delta = (to - from) % Tau;
+        const float tau = MathF.PI * 2f;
+        float delta = (to - from) % tau;
         if (delta > MathF.PI)
-            delta -= Tau;
+            delta -= tau;
         if (delta < -MathF.PI)
-            delta += Tau;
+            delta += tau;
         return delta;
     }
 }

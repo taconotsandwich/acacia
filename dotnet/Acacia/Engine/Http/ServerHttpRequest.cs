@@ -5,7 +5,7 @@ namespace Acacia.Engine.Http;
 
 public sealed class ServerHttpRequest
 {
-    private static readonly IReadOnlyDictionary<string, IReadOnlyList<string>> s_emptyValues = new ReadOnlyDictionary<
+    private static readonly IReadOnlyDictionary<string, IReadOnlyList<string>> EmptyValues = new ReadOnlyDictionary<
         string,
         IReadOnlyList<string>
     >(new Dictionary<string, IReadOnlyList<string>>());
@@ -55,7 +55,7 @@ public sealed class ServerHttpRequest
     )
     {
         if (values.Count == 0)
-            return s_emptyValues;
+            return EmptyValues;
 
         var copy = new Dictionary<string, IReadOnlyList<string>>(values.Count, comparer);
         foreach ((string name, IReadOnlyList<string> entries) in values)
@@ -70,7 +70,7 @@ public sealed class ServerHttpRequest
     private static IReadOnlyDictionary<string, IReadOnlyList<string>> ParseQuery(string queryString)
     {
         if (string.IsNullOrEmpty(queryString) || queryString == "?")
-            return s_emptyValues;
+            return EmptyValues;
 
         string query = queryString[0] == '?' ? queryString[1..] : queryString;
         var values = new Dictionary<string, List<string>>(StringComparer.Ordinal);
@@ -90,7 +90,7 @@ public sealed class ServerHttpRequest
         }
 
         if (values.Count == 0)
-            return s_emptyValues;
+            return EmptyValues;
 
         var result = new Dictionary<string, IReadOnlyList<string>>(values.Count, StringComparer.Ordinal);
         foreach ((string name, List<string> entries) in values)

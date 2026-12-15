@@ -5,7 +5,7 @@ namespace Acacia.Engine;
 
 internal sealed unsafe class AudioPresetScope : IDisposable
 {
-    private readonly List<IntPtr> allocations = new();
+    private readonly List<IntPtr> _allocations = new();
     internal IntPtr Pointer { get; private set; }
 
     internal AudioPresetScope(AudioPreset? preset)
@@ -148,7 +148,7 @@ internal sealed unsafe class AudioPresetScope : IDisposable
             throw new OutOfMemoryException();
         try
         {
-            allocations.Add((IntPtr)pointer);
+            _allocations.Add((IntPtr)pointer);
         }
         catch
         {
@@ -160,9 +160,9 @@ internal sealed unsafe class AudioPresetScope : IDisposable
 
     public void Dispose()
     {
-        foreach (IntPtr allocation in allocations)
+        foreach (IntPtr allocation in _allocations)
             NativeMemory.Free((void*)allocation);
-        allocations.Clear();
+        _allocations.Clear();
         Pointer = IntPtr.Zero;
     }
 }

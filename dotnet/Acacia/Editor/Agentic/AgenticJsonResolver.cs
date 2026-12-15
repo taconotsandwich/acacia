@@ -10,12 +10,12 @@ namespace Acacia.Editor.Agentic;
 // plugin types. Build their contracts with session-owned reflection delegates.
 internal sealed class AgenticJsonResolver : IJsonTypeInfoResolver
 {
-    private readonly DefaultJsonTypeInfoResolver shared = new();
+    private readonly DefaultJsonTypeInfoResolver _shared = new();
 
     public JsonTypeInfo? GetTypeInfo(Type type, JsonSerializerOptions options)
     {
         if (!type.IsCollectible)
-            return shared.GetTypeInfo(type, options);
+            return _shared.GetTypeInfo(type, options);
         var info = JsonTypeInfo.CreateJsonTypeInfo(type, options);
         if (info.Kind == JsonTypeInfoKind.Object)
             return (JsonTypeInfo)

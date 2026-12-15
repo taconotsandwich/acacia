@@ -21,14 +21,14 @@ internal sealed partial class ScriptOwnerCache
         reset = (header.Flags & ScriptPacketFlags.ResetCaches) != 0;
         lock (RegistryGate)
         {
-            if (s_storageEpoch != 0)
+            if (_storageEpoch != 0)
             {
-                if (header.StorageEpoch < s_storageEpoch)
+                if (header.StorageEpoch < _storageEpoch)
                 {
                     EvictAllLocked(resetStorageEpoch: true);
                     throw new ScriptDispatchFatalException("Script packet storage epoch regressed.");
                 }
-                ulong delta = header.StorageEpoch - s_storageEpoch;
+                ulong delta = header.StorageEpoch - _storageEpoch;
                 if (ownMutation && ownMutationChanged && delta == 0)
                 {
                     EvictAllLocked(resetStorageEpoch: true);
@@ -47,14 +47,14 @@ internal sealed partial class ScriptOwnerCache
             }
             if (!reset)
             {
-                s_storageEpoch = header.StorageEpoch;
+                _storageEpoch = header.StorageEpoch;
                 return this;
             }
             foreach (ScriptOwnerCache cache in Registry.Values)
                 cache.MarkEvicted();
             Registry.Clear();
             RegistryByEntity.Clear();
-            s_storageEpoch = header.StorageEpoch;
+            _storageEpoch = header.StorageEpoch;
             var replacement = new ScriptOwnerCache(Owner, _transport);
             Registry.Add(Owner, replacement);
             IndexOwnerLocked(Owner);
@@ -423,9 +423,9 @@ internal sealed partial class ScriptOwnerCache
 
     private static ulong NextRequestId()
     {
-        ulong requestId = unchecked((ulong)Interlocked.Increment(ref s_requestId));
+        ulong requestId = unchecked((ulong)Interlocked.Increment(ref _requestId));
         if (requestId == 0)
-            requestId = unchecked((ulong)Interlocked.Increment(ref s_requestId));
+            requestId = unchecked((ulong)Interlocked.Increment(ref _requestId));
         return requestId;
     }
 

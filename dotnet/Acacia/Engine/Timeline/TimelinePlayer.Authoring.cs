@@ -57,9 +57,9 @@ public partial class TimelinePlayer
         Array.Empty<TimelineValidationDiagnostic>();
 
     // Unit tests capture the errors the player logs here instead of calling the native log.
-    private static Action<string> s_errorSink = LogError;
+    private static Action<string> _errorSink = LogError;
 
-    internal static void SetErrorSinkForTests(Action<string>? errorSink) => s_errorSink = errorSink ?? LogError;
+    internal static void SetErrorSinkForTests(Action<string>? errorSink) => _errorSink = errorSink ?? LogError;
 
     private static void LogError(string message) => Debug.LogError(message, "Timeline");
 
@@ -114,7 +114,7 @@ public partial class TimelinePlayer
             if (diagnostic.Severity != TimelineDiagnosticSeverity.Error)
                 continue;
             hasError = true;
-            s_errorSink($"TimelinePlayer on {Entity}: {diagnostic.Message}");
+            _errorSink($"TimelinePlayer on {Entity}: {diagnostic.Message}");
         }
         return hasError;
     }

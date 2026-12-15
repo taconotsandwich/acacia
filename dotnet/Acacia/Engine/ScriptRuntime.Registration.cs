@@ -7,9 +7,9 @@ namespace Acacia.Engine;
 public static partial class ScriptRuntime
 {
     private static bool _registrationBatchStarted;
-    private static readonly Dictionary<ulong, ManagedScriptFactory> s_factoriesById = new();
-    private static readonly Dictionary<string, ManagedScriptFactory> s_factoriesByName = new(StringComparer.Ordinal);
-    private static readonly Dictionary<Type, ulong> s_typeIdsByManagedType = new();
+    private static readonly Dictionary<ulong, ManagedScriptFactory> FactoriesById = new();
+    private static readonly Dictionary<string, ManagedScriptFactory> FactoriesByName = new(StringComparer.Ordinal);
+    private static readonly Dictionary<Type, ulong> TypeIdsByManagedType = new();
 
     private sealed class ManagedScriptFactory
     {
@@ -143,7 +143,7 @@ public static partial class ScriptRuntime
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         ArgumentNullException.ThrowIfNull(create);
         if (
-            s_factoriesById.TryGetValue(typeId, out var existingById)
+            FactoriesById.TryGetValue(typeId, out var existingById)
             && existingById.LayoutFingerprint != layoutFingerprint
         )
         {
@@ -153,7 +153,7 @@ public static partial class ScriptRuntime
             );
         }
         if (
-            s_factoriesByName.TryGetValue(name, out var existingByName)
+            FactoriesByName.TryGetValue(name, out var existingByName)
             && (existingByName.TypeId != typeId || existingByName.LayoutFingerprint != layoutFingerprint)
         )
         {
@@ -163,8 +163,8 @@ public static partial class ScriptRuntime
         }
 
         var factory = new ManagedScriptFactory(typeId, layoutFingerprint, name, callbackMask, create);
-        s_factoriesById[typeId] = factory;
-        s_factoriesByName[name] = factory;
+        FactoriesById[typeId] = factory;
+        FactoriesByName[name] = factory;
     }
 
     public static void RegisterManagedScriptFactory<T>(
@@ -176,7 +176,7 @@ public static partial class ScriptRuntime
     )
         where T : AcaciaScript
     {
-        s_typeIdsByManagedType[typeof(T)] = typeId;
+        TypeIdsByManagedType[typeof(T)] = typeId;
         Func<AcaciaScript> factory = create;
         RegisterManagedScriptFactory(typeId, layoutFingerprint, name, callbackMask, factory);
     }
@@ -188,7 +188,7 @@ public static partial class ScriptRuntime
         out AcaciaScript? instance
     )
     {
-        if (s_factoriesByName.TryGetValue(name, out var factory))
+        if (FactoriesByName.TryGetValue(name, out var factory))
         {
             typeId = factory.TypeId;
             callbackMask = factory.CallbackMask;
@@ -204,12 +204,12 @@ public static partial class ScriptRuntime
 
     internal static bool TryGetScriptTypeId(AcaciaScript instance, out ulong typeId)
     {
-        if (s_typeIdsByManagedType.TryGetValue(instance.GetType(), out typeId))
+        if (TypeIdsByManagedType.TryGetValue(instance.GetType(), out typeId))
             return true;
 
         if (
             ScriptSerializer.TryGetGeneratedTypeName(instance, out string? typeName)
-            && s_factoriesByName.TryGetValue(typeName!, out var factory)
+            && FactoriesByName.TryGetValue(typeName!, out var factory)
         )
         {
             typeId = factory.TypeId;
@@ -222,15 +222,15 @@ public static partial class ScriptRuntime
 
     internal static bool TryGetRegisteredScriptTypeId<T>(out ulong typeId)
     {
-        return s_typeIdsByManagedType.TryGetValue(typeof(T), out typeId);
+        return TypeIdsByManagedType.TryGetValue(typeof(T), out typeId);
     }
 
     internal static void ClearManagedScriptFactories()
     {
         Zones.ZoneDeclarations.Abort();
-        s_factoriesById.Clear();
-        s_factoriesByName.Clear();
-        s_typeIdsByManagedType.Clear();
+        FactoriesById.Clear();
+        FactoriesByName.Clear();
+        TypeIdsByManagedType.Clear();
         ClearScriptMethods();
         _registrationBatchStarted = false;
     }

@@ -9,7 +9,7 @@ public static partial class PlayModeRuntime
     private const int FfiMetricsSnapshotLimit = 16 * 1024 * 1024;
 
     [ThreadStatic]
-    private static byte[]? s_ffiMetricsSnapshot;
+    private static byte[]? _ffiMetricsSnapshot;
 
     /// <summary>Copies one bounded FFI call metrics snapshot; no script callback runs.</summary>
     [UnmanagedCallersOnly]
@@ -60,7 +60,7 @@ public static partial class PlayModeRuntime
             {
                 if (capacity != 0)
                     throw new ArgumentException("A null destination requires zero capacity.");
-                s_ffiMetricsSnapshot = null;
+                _ffiMetricsSnapshot = null;
                 var buffer = new ArrayBufferWriter<byte>();
                 IReadOnlyList<FfiCallMetric> metrics = FfiCallProfiler.Capture(reset);
                 using (var writer = new Utf8JsonWriter(buffer))
@@ -87,19 +87,19 @@ public static partial class PlayModeRuntime
                 }
                 if (buffer.WrittenCount > FfiMetricsSnapshotLimit)
                     throw new InvalidOperationException("FFI metrics snapshot is too large.");
-                s_ffiMetricsSnapshot = buffer.WrittenSpan.ToArray();
-                return s_ffiMetricsSnapshot.Length;
+                _ffiMetricsSnapshot = buffer.WrittenSpan.ToArray();
+                return _ffiMetricsSnapshot.Length;
             }
-            byte[] snapshot = s_ffiMetricsSnapshot ?? throw new InvalidOperationException("No FFI metrics snapshot.");
+            byte[] snapshot = _ffiMetricsSnapshot ?? throw new InvalidOperationException("No FFI metrics snapshot.");
             if (capacity < snapshot.Length)
                 return snapshot.Length;
             snapshot.AsSpan().CopyTo(new Span<byte>((void*)destination, snapshot.Length));
-            s_ffiMetricsSnapshot = null;
+            _ffiMetricsSnapshot = null;
             return snapshot.Length;
         }
         catch
         {
-            s_ffiMetricsSnapshot = null;
+            _ffiMetricsSnapshot = null;
             return -1;
         }
     }

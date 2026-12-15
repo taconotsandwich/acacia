@@ -707,9 +707,9 @@ public sealed partial class Camera3D : Component3D
         {
             unsafe
             {
-                Entity _v;
-                ThrowIfFailed(NativeMethods.acacia_camera3d_get_main((nint)(&_v)), "failed to get main Camera3D");
-                return new EntityRef(_v);
+                Entity v;
+                ThrowIfFailed(NativeMethods.acacia_camera3d_get_main((nint)(&v)), "failed to get main Camera3D");
+                return new EntityRef(v);
             }
         }
     }
@@ -732,24 +732,24 @@ public sealed partial class Camera3D : Component3D
         EnsureAlive();
         unsafe
         {
-            var _worldPoint = new Vec3
+            var ffiWorldPoint = new Vec3
             {
                 X = worldPoint.X,
                 Y = worldPoint.Y,
                 Z = worldPoint.Z,
             };
-            Vec3 _result;
+            Vec3 result;
             ThrowIfFailed(
                 NativeMethods.acacia_camera3d_world_to_screen(
                     Entity.Inner,
-                    (nint)(&_worldPoint),
+                    (nint)(&ffiWorldPoint),
                     viewportWidth,
                     viewportHeight,
-                    (nint)(&_result)
+                    (nint)(&result)
                 ),
                 "failed to project Camera3D world point"
             );
-            return new System.Numerics.Vector3(_result.X, _result.Y, _result.Z);
+            return new System.Numerics.Vector3(result.X, result.Y, result.Z);
         }
     }
 
@@ -772,24 +772,24 @@ public sealed partial class Camera3D : Component3D
         EnsureAlive();
         unsafe
         {
-            var _screenPoint = new Vec3
+            var ffiScreenPoint = new Vec3
             {
                 X = screenPoint.X,
                 Y = screenPoint.Y,
                 Z = screenPoint.Z,
             };
-            Vec3 _result;
+            Vec3 result;
             ThrowIfFailed(
                 NativeMethods.acacia_camera3d_screen_to_world(
                     Entity.Inner,
-                    (nint)(&_screenPoint),
+                    (nint)(&ffiScreenPoint),
                     viewportWidth,
                     viewportHeight,
-                    (nint)(&_result)
+                    (nint)(&result)
                 ),
                 "failed to unproject Camera3D screen point"
             );
-            return new System.Numerics.Vector3(_result.X, _result.Y, _result.Z);
+            return new System.Numerics.Vector3(result.X, result.Y, result.Z);
         }
     }
 
@@ -806,8 +806,8 @@ public sealed partial class Camera3D : Component3D
         EnsureAlive();
         unsafe
         {
-            Vec3 _origin;
-            Vec3 _direction;
+            Vec3 origin;
+            Vec3 direction;
             ThrowIfFailed(
                 NativeMethods.acacia_camera3d_screen_point_to_ray(
                     Entity.Inner,
@@ -815,14 +815,14 @@ public sealed partial class Camera3D : Component3D
                     screenPoint.Y,
                     viewportWidth,
                     viewportHeight,
-                    (nint)(&_origin),
-                    (nint)(&_direction)
+                    (nint)(&origin),
+                    (nint)(&direction)
                 ),
                 "failed to build Camera3D picking ray"
             );
             return new Ray(
-                new System.Numerics.Vector3(_origin.X, _origin.Y, _origin.Z),
-                new System.Numerics.Vector3(_direction.X, _direction.Y, _direction.Z)
+                new System.Numerics.Vector3(origin.X, origin.Y, origin.Z),
+                new System.Numerics.Vector3(direction.X, direction.Y, direction.Z)
             );
         }
     }

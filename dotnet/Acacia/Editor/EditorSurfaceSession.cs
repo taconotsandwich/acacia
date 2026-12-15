@@ -7,9 +7,9 @@ namespace Acacia.Editor;
 /// </summary>
 internal sealed class EditorSurfaceSession(EditorGui gui)
 {
-    private static long nextInstance;
+    private static long _nextInstance;
 
-    internal ulong Instance { get; } = (ulong)Interlocked.Increment(ref nextInstance);
+    internal ulong Instance { get; } = (ulong)Interlocked.Increment(ref _nextInstance);
     internal EditorGui Gui { get; } = gui;
     internal ulong Canvas { get; private set; }
     internal UIActionCursor? Cursor { get; private set; }

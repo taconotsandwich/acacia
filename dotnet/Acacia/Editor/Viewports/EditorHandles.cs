@@ -32,17 +32,17 @@ public sealed class EditorHandles
     private static readonly Color AccentHoverColor = Srgb(0x9f, 0xb9, 0xdf);
     private static readonly Color ActiveColor = Srgb(0xec, 0xec, 0xf2);
 
-    private ulong? hotId;
-    private byte hotPart;
-    private ulong? activeId;
-    private byte activePart;
-    private Vector3 dragOrigin;
-    private Vector3 dragAxis;
-    private Vector3 dragStartPoint;
-    private float dragStartAngle;
-    private Vector3 dragStartVec;
-    private Quaternion dragStartRot;
-    private float dragScaleRef;
+    private ulong? _hotId;
+    private byte _hotPart;
+    private ulong? _activeId;
+    private byte _activePart;
+    private Vector3 _dragOrigin;
+    private Vector3 _dragAxis;
+    private Vector3 _dragStartPoint;
+    private float _dragStartAngle;
+    private Vector3 _dragStartVec;
+    private Quaternion _dragStartRot;
+    private float _dragScaleRef;
 
     public HandleInteraction PositionHandle(
         ulong id,
@@ -78,29 +78,29 @@ public sealed class EditorHandles
                     if (hit != 0)
                     {
                         var axis = axes[hit - 1];
-                        activeId = id;
-                        activePart = hit;
-                        hotId = id;
-                        hotPart = hit;
-                        dragOrigin = position;
-                        dragAxis = axis;
-                        dragStartPoint = ProjectRayOntoAxis(ev.Ray.Origin, ev.Ray.Direction, position, axis);
-                        dragStartVec = position;
+                        _activeId = id;
+                        _activePart = hit;
+                        _hotId = id;
+                        _hotPart = hit;
+                        _dragOrigin = position;
+                        _dragAxis = axis;
+                        _dragStartPoint = ProjectRayOntoAxis(ev.Ray.Origin, ev.Ray.Direction, position, axis);
+                        _dragStartVec = position;
                         change = HandleChange.Started;
                     }
                     break;
                 }
-                case ToolPointerPhase.Drag when activeId == id:
+                case ToolPointerPhase.Drag when _activeId == id:
                 {
-                    var cur = ProjectRayOntoAxis(ev.Ray.Origin, ev.Ray.Direction, dragOrigin, dragAxis);
-                    var moved = Vector3.Dot(cur - dragStartPoint, dragAxis);
-                    position = dragStartVec + dragAxis * moved;
+                    var cur = ProjectRayOntoAxis(ev.Ray.Origin, ev.Ray.Direction, _dragOrigin, _dragAxis);
+                    var moved = Vector3.Dot(cur - _dragStartPoint, _dragAxis);
+                    position = _dragStartVec + _dragAxis * moved;
                     change = HandleChange.Changed;
                     break;
                 }
-                case ToolPointerPhase.Up when activeId == id:
-                    activeId = null;
-                    activePart = 0;
+                case ToolPointerPhase.Up when _activeId == id:
+                    _activeId = null;
+                    _activePart = 0;
                     change = HandleChange.Ended;
                     break;
             }
@@ -112,8 +112,8 @@ public sealed class EditorHandles
             for (var i = 0; i < 3; i++)
             {
                 var part = (byte)(i + 1);
-                var active = activeId == id && activePart == part;
-                var hot = hotId == id && hotPart == part;
+                var active = _activeId == id && _activePart == part;
+                var hot = _hotId == id && _hotPart == part;
                 var color = PartColor(active, hot, AxisColors[i], AxisHoverColors[i]);
                 var tip = position + axes[i] * scale;
                 draw.Line(position, tip, color);
@@ -121,7 +121,7 @@ public sealed class EditorHandles
             }
         }
 
-        return new HandleInteraction(activeId == id, hotId == id, change);
+        return new HandleInteraction(_activeId == id, _hotId == id, change);
     }
 
     public HandleInteraction RotationHandle(
@@ -160,33 +160,35 @@ public sealed class EditorHandles
                         var axis = axes[hit - 1];
                         if (ProjectRayOntoPlane(ev.Ray.Origin, ev.Ray.Direction, position, axis) is { } pt)
                         {
-                            activeId = id;
-                            activePart = hit;
-                            hotId = id;
-                            hotPart = hit;
-                            dragOrigin = position;
-                            dragAxis = axis;
-                            dragStartAngle = AngleInPlane(pt - position, axis);
-                            dragStartRot = rot;
+                            _activeId = id;
+                            _activePart = hit;
+                            _hotId = id;
+                            _hotPart = hit;
+                            _dragOrigin = position;
+                            _dragAxis = axis;
+                            _dragStartAngle = AngleInPlane(pt - position, axis);
+                            _dragStartRot = rot;
                             change = HandleChange.Started;
                         }
                     }
                     break;
                 }
-                case ToolPointerPhase.Drag when activeId == id:
+                case ToolPointerPhase.Drag when _activeId == id:
                 {
-                    if (ProjectRayOntoPlane(ev.Ray.Origin, ev.Ray.Direction, dragOrigin, dragAxis) is { } pt)
+                    if (ProjectRayOntoPlane(ev.Ray.Origin, ev.Ray.Direction, _dragOrigin, _dragAxis) is { } pt)
                     {
-                        var angle = AngleInPlane(pt - dragOrigin, dragAxis);
-                        var delta = WrapAnglePi(angle - dragStartAngle);
-                        rotation = Quaternion.Normalize(Quaternion.CreateFromAxisAngle(dragAxis, delta) * dragStartRot);
+                        var angle = AngleInPlane(pt - _dragOrigin, _dragAxis);
+                        var delta = WrapAnglePi(angle - _dragStartAngle);
+                        rotation = Quaternion.Normalize(
+                            Quaternion.CreateFromAxisAngle(_dragAxis, delta) * _dragStartRot
+                        );
                         change = HandleChange.Changed;
                     }
                     break;
                 }
-                case ToolPointerPhase.Up when activeId == id:
-                    activeId = null;
-                    activePart = 0;
+                case ToolPointerPhase.Up when _activeId == id:
+                    _activeId = null;
+                    _activePart = 0;
                     change = HandleChange.Ended;
                     break;
             }
@@ -198,14 +200,14 @@ public sealed class EditorHandles
             for (var i = 0; i < 3; i++)
             {
                 var part = (byte)(i + 1);
-                var active = activeId == id && activePart == part;
-                var hot = hotId == id && hotPart == part;
+                var active = _activeId == id && _activePart == part;
+                var hot = _hotId == id && _hotPart == part;
                 var color = PartColor(active, hot, AxisColors[i], AxisHoverColors[i]);
                 DrawDisc(draw, position, axes[i], radius, color);
             }
         }
 
-        return new HandleInteraction(activeId == id, hotId == id, change);
+        return new HandleInteraction(_activeId == id, _hotId == id, change);
     }
 
     public HandleInteraction ScaleHandle(
@@ -243,37 +245,37 @@ public sealed class EditorHandles
                     if (hit != 0)
                     {
                         var axis = axes[hit - 1];
-                        activeId = id;
-                        activePart = hit;
-                        hotId = id;
-                        hotPart = hit;
-                        dragOrigin = position;
-                        dragAxis = axis;
-                        dragStartPoint = ProjectRayOntoAxis(ev.Ray.Origin, ev.Ray.Direction, position, axis);
-                        dragStartVec = scale;
-                        dragScaleRef = MathF.Max(gizmoLen, 1e-3f);
+                        _activeId = id;
+                        _activePart = hit;
+                        _hotId = id;
+                        _hotPart = hit;
+                        _dragOrigin = position;
+                        _dragAxis = axis;
+                        _dragStartPoint = ProjectRayOntoAxis(ev.Ray.Origin, ev.Ray.Direction, position, axis);
+                        _dragStartVec = scale;
+                        _dragScaleRef = MathF.Max(gizmoLen, 1e-3f);
                         change = HandleChange.Started;
                     }
                     break;
                 }
-                case ToolPointerPhase.Drag when activeId == id:
+                case ToolPointerPhase.Drag when _activeId == id:
                 {
-                    var cur = ProjectRayOntoAxis(ev.Ray.Origin, ev.Ray.Direction, dragOrigin, dragAxis);
-                    var moved = Vector3.Dot(cur - dragStartPoint, dragAxis);
-                    var factor = MathF.Max(1f + moved / dragScaleRef, 0.01f);
-                    scale = activePart switch
+                    var cur = ProjectRayOntoAxis(ev.Ray.Origin, ev.Ray.Direction, _dragOrigin, _dragAxis);
+                    var moved = Vector3.Dot(cur - _dragStartPoint, _dragAxis);
+                    var factor = MathF.Max(1f + moved / _dragScaleRef, 0.01f);
+                    scale = _activePart switch
                     {
-                        1 => new Vector3(dragStartVec.X * factor, dragStartVec.Y, dragStartVec.Z),
-                        2 => new Vector3(dragStartVec.X, dragStartVec.Y * factor, dragStartVec.Z),
-                        3 => new Vector3(dragStartVec.X, dragStartVec.Y, dragStartVec.Z * factor),
+                        1 => new Vector3(_dragStartVec.X * factor, _dragStartVec.Y, _dragStartVec.Z),
+                        2 => new Vector3(_dragStartVec.X, _dragStartVec.Y * factor, _dragStartVec.Z),
+                        3 => new Vector3(_dragStartVec.X, _dragStartVec.Y, _dragStartVec.Z * factor),
                         _ => scale,
                     };
                     change = HandleChange.Changed;
                     break;
                 }
-                case ToolPointerPhase.Up when activeId == id:
-                    activeId = null;
-                    activePart = 0;
+                case ToolPointerPhase.Up when _activeId == id:
+                    _activeId = null;
+                    _activePart = 0;
                     change = HandleChange.Ended;
                     break;
             }
@@ -285,8 +287,8 @@ public sealed class EditorHandles
             for (var i = 0; i < 3; i++)
             {
                 var part = (byte)(i + 1);
-                var active = activeId == id && activePart == part;
-                var hot = hotId == id && hotPart == part;
+                var active = _activeId == id && _activePart == part;
+                var hot = _hotId == id && _hotPart == part;
                 var color = PartColor(active, hot, AxisColors[i], AxisHoverColors[i]);
                 var tip = position + axes[i] * gizmoLen;
                 draw.Line(position, tip, color);
@@ -294,7 +296,7 @@ public sealed class EditorHandles
             }
         }
 
-        return new HandleInteraction(activeId == id, hotId == id, change);
+        return new HandleInteraction(_activeId == id, _hotId == id, change);
     }
 
     public HandleInteraction Slider(
@@ -318,24 +320,24 @@ public sealed class EditorHandles
                     UpdateHot(id, hit ? (byte)1 : (byte)0);
                     break;
                 case ToolPointerPhase.Down when ev.Button == ToolPointerButton.Primary && hit:
-                    activeId = id;
-                    hotId = id;
-                    dragOrigin = position;
-                    dragAxis = dir;
-                    dragStartPoint = ProjectRayOntoAxis(ev.Ray.Origin, ev.Ray.Direction, position, dir);
-                    dragStartVec = position;
+                    _activeId = id;
+                    _hotId = id;
+                    _dragOrigin = position;
+                    _dragAxis = dir;
+                    _dragStartPoint = ProjectRayOntoAxis(ev.Ray.Origin, ev.Ray.Direction, position, dir);
+                    _dragStartVec = position;
                     change = HandleChange.Started;
                     break;
-                case ToolPointerPhase.Drag when activeId == id:
+                case ToolPointerPhase.Drag when _activeId == id:
                 {
-                    var cur = ProjectRayOntoAxis(ev.Ray.Origin, ev.Ray.Direction, dragOrigin, dragAxis);
-                    var moved = Vector3.Dot(cur - dragStartPoint, dragAxis);
-                    position = dragStartVec + dragAxis * moved;
+                    var cur = ProjectRayOntoAxis(ev.Ray.Origin, ev.Ray.Direction, _dragOrigin, _dragAxis);
+                    var moved = Vector3.Dot(cur - _dragStartPoint, _dragAxis);
+                    position = _dragStartVec + _dragAxis * moved;
                     change = HandleChange.Changed;
                     break;
                 }
-                case ToolPointerPhase.Up when activeId == id:
-                    activeId = null;
+                case ToolPointerPhase.Up when _activeId == id:
+                    _activeId = null;
                     change = HandleChange.Ended;
                     break;
             }
@@ -343,11 +345,11 @@ public sealed class EditorHandles
 
         if (draw is not null)
         {
-            var color = PartColor(activeId == id, hotId == id, AccentColor, AccentHoverColor);
+            var color = PartColor(_activeId == id, _hotId == id, AccentColor, AccentHoverColor);
             draw.ScreenDisc(position, MathF.Max(sizePx, 6f), color);
         }
 
-        return new HandleInteraction(activeId == id, hotId == id, change);
+        return new HandleInteraction(_activeId == id, _hotId == id, change);
     }
 
     public HandleInteraction RadiusHandle(
@@ -375,22 +377,22 @@ public sealed class EditorHandles
                 case ToolPointerPhase.Down when ev.Button == ToolPointerButton.Primary && hit:
                     if (ProjectRayOntoPlane(ev.Ray.Origin, ev.Ray.Direction, center, n) is not null)
                     {
-                        activeId = id;
-                        hotId = id;
-                        dragOrigin = center;
-                        dragAxis = n;
+                        _activeId = id;
+                        _hotId = id;
+                        _dragOrigin = center;
+                        _dragAxis = n;
                         change = HandleChange.Started;
                     }
                     break;
-                case ToolPointerPhase.Drag when activeId == id:
-                    if (ProjectRayOntoPlane(ev.Ray.Origin, ev.Ray.Direction, dragOrigin, dragAxis) is { } pt)
+                case ToolPointerPhase.Drag when _activeId == id:
+                    if (ProjectRayOntoPlane(ev.Ray.Origin, ev.Ray.Direction, _dragOrigin, _dragAxis) is { } pt)
                     {
-                        radius = MathF.Max(Vector3.Distance(pt, dragOrigin), 0.01f);
+                        radius = MathF.Max(Vector3.Distance(pt, _dragOrigin), 0.01f);
                         change = HandleChange.Changed;
                     }
                     break;
-                case ToolPointerPhase.Up when activeId == id:
-                    activeId = null;
+                case ToolPointerPhase.Up when _activeId == id:
+                    _activeId = null;
                     change = HandleChange.Ended;
                     break;
             }
@@ -398,7 +400,7 @@ public sealed class EditorHandles
 
         if (draw is not null)
         {
-            var color = PartColor(activeId == id, hotId == id, AccentColor, AccentHoverColor);
+            var color = PartColor(_activeId == id, _hotId == id, AccentColor, AccentHoverColor);
             DrawDisc(draw, center, n, radius, color);
             foreach (var grip in grips)
             {
@@ -406,7 +408,7 @@ public sealed class EditorHandles
             }
         }
 
-        return new HandleInteraction(activeId == id, hotId == id, change);
+        return new HandleInteraction(_activeId == id, _hotId == id, change);
     }
 
     public bool Button(
@@ -427,7 +429,7 @@ public sealed class EditorHandles
                     UpdateHot(id, hit ? (byte)1 : (byte)0);
                     break;
                 case ToolPointerPhase.Down when ev.Button == ToolPointerButton.Primary && hit:
-                    hotId = id;
+                    _hotId = id;
                     clicked = true;
                     break;
             }
@@ -435,7 +437,7 @@ public sealed class EditorHandles
 
         if (draw is not null)
         {
-            var color = PartColor(false, hotId == id, AccentColor, AccentHoverColor);
+            var color = PartColor(false, _hotId == id, AccentColor, AccentHoverColor);
             draw.ScreenSquare(position, MathF.Max(sizePx, 4f), color);
         }
 
@@ -446,13 +448,13 @@ public sealed class EditorHandles
     {
         if (part != 0)
         {
-            hotId = id;
-            hotPart = part;
+            _hotId = id;
+            _hotPart = part;
         }
-        else if (hotId == id)
+        else if (_hotId == id)
         {
-            hotId = null;
-            hotPart = 0;
+            _hotId = null;
+            _hotPart = 0;
         }
     }
 
@@ -551,14 +553,14 @@ public sealed class EditorHandles
     {
         byte bestPart = 0;
         var bestDist = threshold;
-        const int Segs = 32;
+        const int segs = 32;
         for (var i = 0; i < axes.Length; i++)
         {
             var (u, v) = OrthonormalPair(axes[i]);
             var prev = WorldToScreen(vp, viewSize, origin + u * radius);
-            for (var s = 1; s <= Segs; s++)
+            for (var s = 1; s <= segs; s++)
             {
-                var ang = MathF.Tau * (s / (float)Segs);
+                var ang = MathF.Tau * (s / (float)segs);
                 var pt = origin + (u * MathF.Cos(ang) + v * MathF.Sin(ang)) * radius;
                 var cur = WorldToScreen(vp, viewSize, pt);
                 if (prev is { } a && cur is { } b)
@@ -629,11 +631,11 @@ public sealed class EditorHandles
     private static void DrawDisc(ToolDrawContext draw, Vector3 center, Vector3 normal, float radius, Color color)
     {
         var (u, v) = OrthonormalPair(normal);
-        const int Segs = 32;
+        const int segs = 32;
         var prev = center + u * radius;
-        for (var i = 1; i <= Segs; i++)
+        for (var i = 1; i <= segs; i++)
         {
-            var ang = MathF.Tau * (i / (float)Segs);
+            var ang = MathF.Tau * (i / (float)segs);
             var next = center + (u * MathF.Cos(ang) + v * MathF.Sin(ang)) * radius;
             draw.Line(prev, next, color);
             prev = next;

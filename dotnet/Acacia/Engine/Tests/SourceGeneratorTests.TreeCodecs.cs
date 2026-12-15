@@ -162,7 +162,7 @@ public partial class SourceGeneratorTests
 
         AssertNoErrors(diagnostics, output);
         string source = Assert.Single(result.GeneratedSources).SourceText.ToString();
-        const string Generic = "global::System.Collections.Generic.";
+        const string generic = "global::System.Collections.Generic.";
         foreach (
             string parameter in new[]
             {
@@ -178,31 +178,31 @@ public partial class SourceGeneratorTests
             Regex.Matches(source, @"private static object WV_\d+\(IReadOnlyList<int> value, TreeWriter w\)").Count
         );
         Assert.DoesNotMatch(@"WV_\d+\(int\[\] value", source);
-        Assert.Matches($@"private static {Regex.Escape(Generic)}List<int> RV_\d+\(object v, TreeReader r\)", source);
+        Assert.Matches($@"private static {Regex.Escape(generic)}List<int> RV_\d+\(object v, TreeReader r\)", source);
         Assert.Matches(@"private static int\[\] RV_\d+\(object v, TreeReader r\)", source);
         Assert.Matches(
-            $@"private static {Regex.Escape(Generic)}HashSet<string> "
+            $@"private static {Regex.Escape(generic)}HashSet<string> "
                 + @"RV_\d+\(object v, IReadOnlySet<string> current, TreeReader r\)",
             source
         );
         Assert.Matches(
-            $@"private static {Regex.Escape(Generic)}Dictionary<string, int> "
+            $@"private static {Regex.Escape(generic)}Dictionary<string, int> "
                 + @"RV_\d+\(object v, IReadOnlyDictionary<string, int> current, TreeReader r\)",
             source
         );
         Assert.Contains(
-            $"var result = current is {Generic}HashSet<string> existing ? new {Generic}HashSet<string>(existing."
-                + $"Comparer) : new {Generic}HashSet<string>();",
+            $"var result = current is {generic}HashSet<string> existing ? new {generic}HashSet<string>(existing."
+                + $"Comparer) : new {generic}HashSet<string>();",
             source,
             StringComparison.Ordinal
         );
         Assert.Contains(
-            $"var result = current is {Generic}Dictionary<string, int> existing ? new {Generic}Dictionary<string, "
-                + $"int>(table.Count, existing.Comparer) : new {Generic}Dictionary<string, int>(table.Count);",
+            $"var result = current is {generic}Dictionary<string, int> existing ? new {generic}Dictionary<string, "
+                + $"int>(table.Count, existing.Comparer) : new {generic}Dictionary<string, int>(table.Count);",
             source,
             StringComparison.Ordinal
         );
-        Assert.DoesNotMatch($@"(WV_\d+\(|RV_\d+\(object v, ){Regex.Escape(Generic)}", source);
+        Assert.DoesNotMatch($@"(WV_\d+\(|RV_\d+\(object v, ){Regex.Escape(generic)}", source);
         Assert.Equal(
             5,
             Regex

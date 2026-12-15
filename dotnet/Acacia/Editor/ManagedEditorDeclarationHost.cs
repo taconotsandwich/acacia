@@ -53,17 +53,17 @@ internal sealed partial class ManagedEditorDeclarationHost
         "light-bulb",
     };
 
-    private readonly Dictionary<string, CommandRegistration> commands = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, MenuItemDescriptor> menuItemsByPath = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, ShortcutBinding> shortcutsByCommand = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, CommandRegistration> _commands = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, MenuItemDescriptor> _menuItemsByPath = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, ShortcutBinding> _shortcutsByCommand = new(StringComparer.Ordinal);
 
     // Keyed by window context and chord: one chord may mean one command
     // anywhere and another inside one window.
-    private readonly Dictionary<(string? Context, string Chord), ShortcutBinding> shortcutsByChord = new();
-    private readonly Dictionary<string, NodeCreationDescriptor> createEntries = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, EditorToolDescriptor> tools = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, AssetActionRegistration> assetActions = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, AssetPreviewProviderRegistration> previewProviders = new(
+    private readonly Dictionary<(string? Context, string Chord), ShortcutBinding> _shortcutsByChord = new();
+    private readonly Dictionary<string, NodeCreationDescriptor> _createEntries = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, EditorToolDescriptor> _tools = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, AssetActionRegistration> _assetActions = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, AssetPreviewProviderRegistration> _previewProviders = new(
         StringComparer.Ordinal
     );
 
@@ -140,12 +140,12 @@ internal sealed partial class ManagedEditorDeclarationHost
         var descriptor = request.RequiredArgument<CommandDescriptor>("descriptor");
         var handler = request.RequiredArgument<Delegate>("handler");
         ValidateCommand(descriptor);
-        if (commands.ContainsKey(descriptor.Id))
+        if (_commands.ContainsKey(descriptor.Id))
         {
             return Duplicate("command", descriptor.Id);
         }
 
-        commands[descriptor.Id] = new CommandRegistration(descriptor, handler);
+        _commands[descriptor.Id] = new CommandRegistration(descriptor, handler);
         return EditorHostResponse.Success();
     }
 
@@ -155,7 +155,7 @@ internal sealed partial class ManagedEditorDeclarationHost
             request.Arguments.TryGetValue("context", out var rawContext) && rawContext is CommandContext typedContext
                 ? typedContext
                 : new CommandContext(RequiredString(request, "commandId"), EmptyArguments.Value);
-        if (!commands.TryGetValue(context.CommandId, out var registration))
+        if (!_commands.TryGetValue(context.CommandId, out var registration))
         {
             return EditorHostResponse.Failure(
                 EditorHostErrorKind.MissingRoute,
@@ -168,7 +168,7 @@ internal sealed partial class ManagedEditorDeclarationHost
     }
 
     private IReadOnlyList<CommandDescriptor> Commands() =>
-        commands
+        _commands
             .Values.Select(registration => registration.Descriptor)
             .OrderBy(descriptor => descriptor.Category, StringComparer.Ordinal)
             .ThenBy(descriptor => descriptor.DisplayName, StringComparer.Ordinal)
@@ -197,7 +197,7 @@ internal sealed partial class ManagedEditorDeclarationHost
     {
         var descriptor = request.RequiredArgument<MenuItemDescriptor>("descriptor");
         ValidateMenuItem(descriptor);
-        if (!commands.ContainsKey(descriptor.CommandId))
+        if (!_commands.ContainsKey(descriptor.CommandId))
         {
             return EditorHostResponse.Failure(
                 EditorHostErrorKind.InvalidArguments,
@@ -205,23 +205,23 @@ internal sealed partial class ManagedEditorDeclarationHost
             );
         }
 
-        if (menuItemsByPath.ContainsKey(descriptor.Path))
+        if (_menuItemsByPath.ContainsKey(descriptor.Path))
         {
             return Duplicate("menu item", descriptor.Path);
         }
 
-        menuItemsByPath[descriptor.Path] = descriptor;
+        _menuItemsByPath[descriptor.Path] = descriptor;
         return EditorHostResponse.Success();
     }
 
     private IReadOnlyList<MenuItemDescriptor> MenuItems() =>
-        menuItemsByPath.Values.OrderBy(item => item.Order).ThenBy(item => item.Path, StringComparer.Ordinal).ToArray();
+        _menuItemsByPath.Values.OrderBy(item => item.Order).ThenBy(item => item.Path, StringComparer.Ordinal).ToArray();
 
     private EditorHostResponse RegisterShortcut(EditorHostRequest request)
     {
         var shortcut = request.RequiredArgument<ShortcutBinding>("shortcut");
         ValidateShortcut(shortcut);
-        if (!commands.ContainsKey(shortcut.CommandId))
+        if (!_commands.ContainsKey(shortcut.CommandId))
         {
             return EditorHostResponse.Failure(
                 EditorHostErrorKind.InvalidArguments,
@@ -229,12 +229,12 @@ internal sealed partial class ManagedEditorDeclarationHost
             );
         }
 
-        if (shortcutsByCommand.ContainsKey(shortcut.CommandId))
+        if (_shortcutsByCommand.ContainsKey(shortcut.CommandId))
         {
             return Duplicate("shortcut command", shortcut.CommandId);
         }
 
-        if (shortcutsByChord.ContainsKey((shortcut.Context, shortcut.Shortcut)))
+        if (_shortcutsByChord.ContainsKey((shortcut.Context, shortcut.Shortcut)))
         {
             return Duplicate(
                 "shortcut",
@@ -242,29 +242,29 @@ internal sealed partial class ManagedEditorDeclarationHost
             );
         }
 
-        shortcutsByCommand[shortcut.CommandId] = shortcut;
-        shortcutsByChord[(shortcut.Context, shortcut.Shortcut)] = shortcut;
+        _shortcutsByCommand[shortcut.CommandId] = shortcut;
+        _shortcutsByChord[(shortcut.Context, shortcut.Shortcut)] = shortcut;
         return EditorHostResponse.Success();
     }
 
     private IReadOnlyList<ShortcutBinding> Shortcuts() =>
-        shortcutsByCommand.Values.OrderBy(shortcut => shortcut.CommandId, StringComparer.Ordinal).ToArray();
+        _shortcutsByCommand.Values.OrderBy(shortcut => shortcut.CommandId, StringComparer.Ordinal).ToArray();
 
     private EditorHostResponse RegisterCreateEntry(EditorHostRequest request)
     {
         var descriptor = request.RequiredArgument<NodeCreationDescriptor>("descriptor");
         ValidateCreateDescriptor(descriptor);
-        if (createEntries.ContainsKey(descriptor.Id))
+        if (_createEntries.ContainsKey(descriptor.Id))
         {
             return Duplicate("node creation entry", descriptor.Id);
         }
 
-        createEntries[descriptor.Id] = descriptor;
+        _createEntries[descriptor.Id] = descriptor;
         return EditorHostResponse.Success();
     }
 
     private IReadOnlyList<NodeCreationDescriptor> CreateEntries() =>
-        createEntries
+        _createEntries
             .Values.OrderBy(entry => entry.Order)
             .ThenBy(entry => entry.MenuPath, StringComparer.Ordinal)
             .ToArray();
@@ -273,36 +273,36 @@ internal sealed partial class ManagedEditorDeclarationHost
     {
         var descriptor = request.RequiredArgument<EditorToolDescriptor>("descriptor");
         ValidateToolDescriptor(descriptor);
-        if (tools.ContainsKey(descriptor.Id))
+        if (_tools.ContainsKey(descriptor.Id))
         {
             return Duplicate("editor tool", descriptor.Id);
         }
 
-        tools[descriptor.Id] = descriptor;
+        _tools[descriptor.Id] = descriptor;
         return EditorHostResponse.Success();
     }
 
     private IReadOnlyList<EditorToolDescriptor> Tools() =>
-        tools.Values.OrderBy(tool => tool.Order).ThenBy(tool => tool.Id, StringComparer.Ordinal).ToArray();
+        _tools.Values.OrderBy(tool => tool.Order).ThenBy(tool => tool.Id, StringComparer.Ordinal).ToArray();
 
     private EditorHostResponse RegisterAssetAction(EditorHostRequest request)
     {
         var descriptor = request.RequiredArgument<AssetActionDescriptor>("descriptor");
         var handler = request.RequiredArgument<Delegate>("handler");
         ValidateAssetActionDescriptor(descriptor);
-        if (assetActions.ContainsKey(descriptor.Id))
+        if (_assetActions.ContainsKey(descriptor.Id))
         {
             return Duplicate("asset action", descriptor.Id);
         }
 
-        assetActions[descriptor.Id] = new AssetActionRegistration(descriptor, handler);
+        _assetActions[descriptor.Id] = new AssetActionRegistration(descriptor, handler);
         return EditorHostResponse.Success();
     }
 
     private EditorHostResponse ExecuteAssetAction(EditorHostRequest request)
     {
         var context = request.RequiredArgument<AssetActionContext>("context");
-        if (!assetActions.TryGetValue(context.ActionId, out var registration))
+        if (!_assetActions.TryGetValue(context.ActionId, out var registration))
         {
             return EditorHostResponse.Failure(
                 EditorHostErrorKind.MissingRoute,
@@ -315,7 +315,7 @@ internal sealed partial class ManagedEditorDeclarationHost
     }
 
     private IReadOnlyList<AssetActionDescriptor> AssetActions() =>
-        assetActions
+        _assetActions
             .Values.Select(registration => registration.Descriptor)
             .OrderBy(action => action.Order)
             .ThenBy(action => action.MenuPath, StringComparer.Ordinal)

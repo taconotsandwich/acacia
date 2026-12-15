@@ -3,14 +3,14 @@ namespace Acacia.Engine;
 internal static class EntityFrameCache
 {
     [ThreadStatic]
-    private static FrameState? t_state;
+    private static FrameState? _state;
 
     internal static void Begin()
     {
-        var state = t_state;
+        var state = _state;
         if (state == null)
         {
-            t_state = new FrameState { Depth = 1 };
+            _state = new FrameState { Depth = 1 };
             return;
         }
 
@@ -19,25 +19,25 @@ internal static class EntityFrameCache
 
     internal static void End()
     {
-        var state = t_state;
+        var state = _state;
         if (state == null)
             return;
 
         state.Depth--;
         if (state.Depth <= 0)
-            t_state = null;
+            _state = null;
     }
 
     internal static void Discard()
     {
-        t_state = null;
+        _state = null;
     }
 
-    internal static void ResetForPlayExit() => t_state = null;
+    internal static void ResetForPlayExit() => _state = null;
 
     internal static bool TryReadAlive(Entity entity, out bool alive)
     {
-        var state = t_state;
+        var state = _state;
         if (state != null && state.Alive.TryGetValue(entity.Bits, out alive))
             return true;
 
@@ -47,10 +47,10 @@ internal static class EntityFrameCache
 
     internal static void StoreAlive(Entity entity, bool alive)
     {
-        t_state?.Alive.TryAdd(entity.Bits, alive);
+        _state?.Alive.TryAdd(entity.Bits, alive);
     }
 
-    internal static int AliveCountForTests => t_state?.Alive.Count ?? 0;
+    internal static int AliveCountForTests => _state?.Alive.Count ?? 0;
 
     private sealed class FrameState
     {

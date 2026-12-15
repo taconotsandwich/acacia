@@ -37,8 +37,8 @@ public sealed partial class NetworkingIntegrationTests : IDisposable
     // this process; used as the gate for any test that crosses the FFI.
     // -----------------------------------------------------------------------
 
-    private static readonly Lazy<NativeFfiProbeResult> _nativeProbe = new(ProbeNativeAvailable);
-    private static bool NativeAvailable => NativeFfiRequirement.Check("networking", () => _nativeProbe.Value);
+    private static readonly Lazy<NativeFfiProbeResult> NativeProbe = new(ProbeNativeAvailable);
+    private static bool NativeAvailable => NativeFfiRequirement.Check("networking", () => NativeProbe.Value);
 
     private static NativeFfiProbeResult ProbeNativeAvailable()
     {

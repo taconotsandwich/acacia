@@ -5,7 +5,7 @@ namespace Acacia.Engine.Http;
 
 public sealed class HttpResult
 {
-    private static readonly IReadOnlyDictionary<string, IReadOnlyList<string>> s_emptyHeaders = new ReadOnlyDictionary<
+    private static readonly IReadOnlyDictionary<string, IReadOnlyList<string>> EmptyHeaders = new ReadOnlyDictionary<
         string,
         IReadOnlyList<string>
     >(new Dictionary<string, IReadOnlyList<string>>());
@@ -68,7 +68,7 @@ public sealed class HttpResult
     )
     {
         if (headers is null || headers.Count == 0)
-            return s_emptyHeaders;
+            return EmptyHeaders;
 
         var copy = new Dictionary<string, IReadOnlyList<string>>(headers.Count, StringComparer.OrdinalIgnoreCase);
         foreach ((string name, IReadOnlyList<string> values) in headers)

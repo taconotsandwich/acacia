@@ -57,7 +57,7 @@ public sealed partial class HttpFoundationTests
 
     private static Assembly LoadCollectibleFixture(HttpFixtureLoadContext context)
     {
-        using var assembly = new MemoryStream(s_collectibleFixtureAssembly.Value, writable: false);
+        using var assembly = new MemoryStream(CollectibleFixtureAssembly.Value, writable: false);
         return context.LoadFromStream(assembly);
     }
 

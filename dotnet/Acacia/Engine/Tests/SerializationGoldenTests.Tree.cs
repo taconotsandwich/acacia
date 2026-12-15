@@ -199,11 +199,11 @@ public partial class SerializationGoldenTests
         // Each element orders by the bytes it would write next, where an object the write is
         // inside of is a $ref: "left" sorts before "right", and inside "right" the written
         // "left" comes before the unwritten dash.
-        const string LinkType = "Acacia.Engine.Tests.TreeLink";
+        const string linkType = "Acacia.Engine.Tests.TreeLink";
         Dictionary<string, object> table = BinaryValueReader.DecodeTable(fixture);
         Dictionary<string, object> right = Table(
             ("$id", 2L),
-            ("$type", LinkType),
+            ("$type", linkType),
             ("label", "right"),
             (
                 "links",
@@ -211,7 +211,7 @@ public partial class SerializationGoldenTests
             )
         );
         Assert.Equal(
-            Items(Table(("$id", 1L), ("$type", LinkType), ("label", "left"), ("links", Items(right))), TreeRef(2)),
+            Items(Table(("$id", 1L), ("$type", linkType), ("label", "left"), ("links", Items(right))), TreeRef(2)),
             table["set"]
         );
         AssertRewritesTo(fixture, Linked(reversed: true));

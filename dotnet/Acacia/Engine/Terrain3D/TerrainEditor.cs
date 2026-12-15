@@ -96,14 +96,14 @@ public static class TerrainEditor
         EnsureEditMode();
         // Smooth uses the default soft falloff (any non-0, non-1
         // value selects smoothstep on the Rust side).
-        const float Smoothstep = 2.0f;
+        const float smoothstep = 2.0f;
         var status = NativeMethods.acacia_terrain3d_editor_smooth(
             terrain.Entity.Inner,
             position.X,
             position.Z,
             radius,
             strength,
-            Smoothstep
+            smoothstep
         );
         ThrowIfFfiFailed(status, nameof(Smooth));
     }

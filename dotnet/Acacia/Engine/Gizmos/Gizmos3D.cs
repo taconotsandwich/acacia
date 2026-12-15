@@ -10,21 +10,21 @@ namespace Acacia.Engine;
 public static class Gizmos3D
 {
     [ThreadStatic]
-    private static GizmoCommandWriter? t_writer;
+    private static GizmoCommandWriter? _writer;
 
-    private static readonly Action s_flushAction = Flush;
-    private static readonly Action s_discardAction = Discard;
+    private static readonly Action FlushAction = Flush;
+    private static readonly Action DiscardAction = Discard;
 
     private static GizmoCommandWriter Writer
     {
         get
         {
-            GizmoCommandWriter? writer = t_writer;
+            GizmoCommandWriter? writer = _writer;
             if (writer is not null)
                 return writer;
             writer = new GizmoCommandWriter(is2D: false);
-            t_writer = writer;
-            ScriptBridge.RegisterFrameFlush(s_flushAction, s_discardAction);
+            _writer = writer;
+            ScriptBridge.RegisterFrameFlush(FlushAction, DiscardAction);
             return writer;
         }
     }
@@ -183,15 +183,15 @@ public static class Gizmos3D
     /// <summary>Clear all buffered, immediate, and timed 3D gizmos.</summary>
     public static void Clear()
     {
-        t_writer?.Clear();
+        _writer?.Clear();
         NativeErrors.ThrowIfFailed(NativeMethods.acacia_gizmos3d_clear(), "Gizmos3D.Clear failed");
     }
 
-    internal static void Flush() => t_writer?.FlushToNative();
+    internal static void Flush() => _writer?.FlushToNative();
 
-    private static void Discard() => t_writer?.Clear();
+    private static void Discard() => _writer?.Clear();
 
-    internal static void ResetForTests() => t_writer?.Clear();
+    internal static void ResetForTests() => _writer?.Clear();
 
     internal static byte[] CaptureAndResetForTests() => Writer.CopyStreamAndReset();
 }

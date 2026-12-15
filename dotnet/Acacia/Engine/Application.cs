@@ -10,14 +10,14 @@ public static class Application
     public static Window MainWindow => Window.Main;
 #endif
 
-    private static int s_quitRequested;
+    private static int _quitRequested;
 
     /// <summary>Whether the engine is currently in play mode.</summary>
     public static bool IsPlaying
     {
         get
         {
-            if (!ManagedServiceStartGate.IsActive || Volatile.Read(ref s_quitRequested) != 0)
+            if (!ManagedServiceStartGate.IsActive || Volatile.Read(ref _quitRequested) != 0)
                 return false;
             try
             {
@@ -30,7 +30,7 @@ public static class Application
         }
     }
 
-    internal static void ResetPlayStateForExit() => Volatile.Write(ref s_quitRequested, 0);
+    internal static void ResetPlayStateForExit() => Volatile.Write(ref _quitRequested, 0);
 
     /// <summary>Whether gameplay update phases run continuously or on demand.</summary>
     public static FrameUpdateMode UpdateMode
@@ -126,7 +126,7 @@ public static class Application
         {
             throw new InvalidOperationException(NativeErrors.Describe("Failed to request application quit", status));
         }
-        Volatile.Write(ref s_quitRequested, 1);
+        Volatile.Write(ref _quitRequested, 1);
     }
 
     /// <summary>Open an external URL using the platform shell.</summary>

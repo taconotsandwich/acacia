@@ -8,7 +8,7 @@ namespace Acacia.Weaver.Tests;
 public sealed partial class WeaverTests
 {
     [Fact]
-    public void real_compiler_aggregate_root_is_ilverify_clean()
+    public void RealCompilerAggregateRootIsIlverifyClean()
     {
         IlVerifyInvocation? ilverify = FindIlVerify();
         if (ilverify is null)
@@ -22,7 +22,7 @@ public sealed partial class WeaverTests
     }
 
     [Fact]
-    public void aggregate_class_local_alias_mutation_is_rejected_loudly()
+    public void AggregateClassLocalAliasMutationIsRejectedLoudly()
     {
         var dll = StageAggregateCompilerFixture(AggregateRootManifest(AggregateAliasMutationScriptFqn));
         var error = Assert.Throws<WeaverException>(() => Weaver.Run(new WeaveOptions(dll, ReferencePaths)));
@@ -31,7 +31,7 @@ public sealed partial class WeaverTests
     }
 
     [Fact]
-    public void aggregate_reference_passed_by_value_is_rejected_loudly()
+    public void AggregateReferencePassedByValueIsRejectedLoudly()
     {
         var dll = StageAggregateCompilerFixture(AggregateRootManifest(AggregateByValueEscapeScriptFqn));
         var error = Assert.Throws<WeaverException>(() => Weaver.Run(new WeaveOptions(dll, ReferencePaths)));
@@ -41,7 +41,7 @@ public sealed partial class WeaverTests
     }
 
     [Fact]
-    public void aggregate_alias_return_calls_are_rejected_loudly()
+    public void AggregateAliasReturnCallsAreRejectedLoudly()
     {
         var dll = StageAggregateCompilerFixture(AggregateRootManifest(AggregateAliasReturnScriptFqn));
         var error = Assert.Throws<WeaverException>(() => Weaver.Run(new WeaveOptions(dll, ReferencePaths)));
@@ -65,7 +65,7 @@ public sealed partial class WeaverTests
     [InlineData("name", "requires name to equal its exact memberPath")]
     [InlineData("value_kind", "compiled type")]
     [InlineData("orphan", "stale or unreachable memberPath")]
-    public void aggregate_manifest_forgery_is_rejected(string flaw, string expected)
+    public void AggregateManifestForgeryIsRejected(string flaw, string expected)
     {
         string manifest = AggregateRootManifest();
         manifest = flaw switch
@@ -96,7 +96,7 @@ public sealed partial class WeaverTests
     }
 
     [Fact]
-    public void aggregate_root_rejects_nonserializable_intermediate_node()
+    public void AggregateRootRejectsNonserializableIntermediateNode()
     {
         var dll = StageAggregateCompilerFixture(AggregateRootManifest());
         using (var assembly = AssemblyDefinition.ReadAssembly(dll, new ReaderParameters { InMemory = true }))
@@ -112,7 +112,7 @@ public sealed partial class WeaverTests
     }
 
     [Fact]
-    public void real_compiler_struct_aggregate_root_is_rewritten_by_value()
+    public void RealCompilerStructAggregateRootIsRewrittenByValue()
     {
         var dll = StageAggregateCompilerFixture(AggregateStructRootManifest());
         Weaver.Run(new WeaveOptions(dll, ReferencePaths));
@@ -141,7 +141,7 @@ public sealed partial class WeaverTests
     }
 
     [Fact]
-    public void aggregate_class_default_uses_private_constructor_and_keeps_nonserialized_state()
+    public void AggregateClassDefaultUsesPrivateConstructorAndKeepsNonserializedState()
     {
         var dll = StageAggregateCompilerFixture(PrivateCtorAggregateRootManifest());
         Weaver.Run(new WeaveOptions(dll, ReferencePaths));
@@ -166,7 +166,7 @@ public sealed partial class WeaverTests
     }
 
     [Fact]
-    public void aggregate_root_reads_same_assembly_serializable_base_fields_privately()
+    public void AggregateRootReadsSameAssemblySerializableBaseFieldsPrivately()
     {
         var dll = StageAggregateCompilerFixture(AggregateInheritedRootManifest());
         Weaver.Run(new WeaveOptions(dll, ReferencePaths));
@@ -183,7 +183,7 @@ public sealed partial class WeaverTests
     }
 
     [Fact]
-    public void struct_private_ctor_and_inherited_aggregate_roots_are_ilverify_clean()
+    public void StructPrivateCtorAndInheritedAggregateRootsAreIlverifyClean()
     {
         IlVerifyInvocation? ilverify = FindIlVerify();
         if (ilverify is null)
@@ -213,7 +213,7 @@ public sealed partial class WeaverTests
     [Theory]
     [InlineData(AggregateBranchMutationScriptFqn, "cannot be woven safely")]
     [InlineData(AggregateRefEscapeScriptFqn, "returned by reference")]
-    public void aggregate_branch_and_ref_escape_are_rejected_loudly(string fullName, string expected)
+    public void AggregateBranchAndRefEscapeAreRejectedLoudly(string fullName, string expected)
     {
         var dll = StageAggregateCompilerFixture(AggregateRootManifest(fullName));
         var error = Assert.Throws<WeaverException>(() => Weaver.Run(new WeaveOptions(dll, ReferencePaths)));
@@ -221,7 +221,7 @@ public sealed partial class WeaverTests
     }
 
     [Fact]
-    public void nested_closed_generic_member_path_is_authoritative()
+    public void NestedClosedGenericMemberPathIsAuthoritative()
     {
         var dll = StageAggregateCompilerFixture(
             AggregateNestedGenericManifest("diagnostic-only<not-the-compiled-nested-type>")
@@ -305,7 +305,7 @@ public sealed partial class WeaverTests
     }
 
     [Fact]
-    public void explicit_struct_constructor_is_used_for_every_decode_shape()
+    public void ExplicitStructConstructorIsUsedForEveryDecodeShape()
     {
         var dll = StageAggregateCompilerFixture(AggregateCtorManifest());
         Weaver.Run(new WeaveOptions(dll, ReferencePaths));
@@ -339,7 +339,7 @@ public sealed partial class WeaverTests
     }
 
     [Fact]
-    public void identical_inherited_aggregate_root_plans_are_woven_once()
+    public void IdenticalInheritedAggregateRootPlansAreWovenOnce()
     {
         var dll = StageAggregateCompilerFixture(AggregateSharedRootManifest(incompatible: false));
         Weaver.Run(new WeaveOptions(dll, ReferencePaths));
@@ -354,7 +354,7 @@ public sealed partial class WeaverTests
     }
 
     [Fact]
-    public void incompatible_inherited_aggregate_root_plans_are_rejected()
+    public void IncompatibleInheritedAggregateRootPlansAreRejected()
     {
         var dll = StageAggregateCompilerFixture(AggregateSharedRootManifest(incompatible: true));
         var error = Assert.Throws<WeaverException>(() => Weaver.Run(new WeaveOptions(dll, ReferencePaths)));
@@ -364,7 +364,7 @@ public sealed partial class WeaverTests
     }
 
     [Fact]
-    public void hidden_aggregate_hierarchy_field_is_rejected_as_ambiguous()
+    public void HiddenAggregateHierarchyFieldIsRejectedAsAmbiguous()
     {
         var dll = StageAggregateCompilerFixture(AggregateHiddenManifest());
         var error = Assert.Throws<WeaverException>(() => Weaver.Run(new WeaveOptions(dll, ReferencePaths)));
@@ -375,7 +375,7 @@ public sealed partial class WeaverTests
     }
 
     [Fact]
-    public void nonserialized_hidden_field_does_not_mask_serialized_base_field()
+    public void NonserializedHiddenFieldDoesNotMaskSerializedBaseField()
     {
         var dll = StageAggregateCompilerFixture(
             AggregateHiddenManifest(
@@ -397,7 +397,7 @@ public sealed partial class WeaverTests
     }
 
     [Fact]
-    public void valid_fixed_rid_contract_weaves_script_accessor_and_reference_shell()
+    public void ValidFixedRidContractWeavesScriptAccessorAndReferenceShell()
     {
         var dll = StageAggregateCompilerFixture(DirectReferenceManifest());
         Weaver.Run(new WeaveOptions(dll, ReferencePaths));
@@ -420,7 +420,7 @@ public sealed partial class WeaverTests
     }
 
     [Fact]
-    public void nested_fixed_rid_uses_one_generalized_aggregate_root_batch()
+    public void NestedFixedRidUsesOneGeneralizedAggregateRootBatch()
     {
         var dll = StageAggregateCompilerFixture(NestedFixedReferenceManifest());
         Weaver.Run(new WeaveOptions(dll, ReferencePaths));
@@ -434,7 +434,7 @@ public sealed partial class WeaverTests
     }
 
     [Fact]
-    public void nested_direct_reference_list_uses_generalized_aggregate_root_batch()
+    public void NestedDirectReferenceListUsesGeneralizedAggregateRootBatch()
     {
         var dll = StageAggregateCompilerFixture(NestedDirectReferenceListManifest());
         Weaver.Run(new WeaveOptions(dll, ReferencePaths));
@@ -448,7 +448,7 @@ public sealed partial class WeaverTests
     }
 
     [Fact]
-    public void reference_shell_moves_fixed_scratch_into_exact_native_accessors()
+    public void ReferenceShellMovesFixedScratchIntoExactNativeAccessors()
     {
         var dll = StageAggregateCompilerFixture(StatefulReferenceManifest());
         Weaver.Run(new WeaveOptions(dll, ReferencePaths));

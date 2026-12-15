@@ -431,8 +431,8 @@ internal static partial class ScriptReferenceTransaction
 
     private static ulong NextRequestId()
     {
-        ulong value = unchecked((ulong)Interlocked.Increment(ref s_requestId));
-        return value == 0 ? unchecked((ulong)Interlocked.Increment(ref s_requestId)) : value;
+        ulong value = unchecked((ulong)Interlocked.Increment(ref _requestId));
+        return value == 0 ? unchecked((ulong)Interlocked.Increment(ref _requestId)) : value;
     }
 
     private sealed record PreparedPlan(

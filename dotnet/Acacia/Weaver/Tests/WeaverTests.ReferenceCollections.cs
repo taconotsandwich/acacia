@@ -9,7 +9,7 @@ namespace Acacia.Weaver.Tests;
 public sealed partial class WeaverTests
 {
     [Fact]
-    public void reference_shell_weaves_all_top_level_non_rid_dynamic_roles()
+    public void ReferenceShellWeavesAllTopLevelNonRidDynamicRoles()
     {
         var dll = StageAggregateCompilerFixture(StatefulReferenceAllDynamicManifest());
         Weaver.Run(new WeaveOptions(dll, ReferencePaths));
@@ -97,7 +97,7 @@ public sealed partial class WeaverTests
     }
 
     [Fact]
-    public void non_rid_reference_dynamics_preserve_detached_values_and_capture_wire_roles()
+    public void NonRidReferenceDynamicsPreserveDetachedValuesAndCaptureWireRoles()
     {
         var dll = StageAggregateCompilerFixture(StatefulReferenceAllDynamicManifest());
         Weaver.Run(new WeaveOptions(dll, ReferencePaths));
@@ -229,7 +229,7 @@ public sealed partial class WeaverTests
     }
 
     [Fact]
-    public void reference_object_nested_aggregate_uses_one_atomic_graph_batch()
+    public void ReferenceObjectNestedAggregateUsesOneAtomicGraphBatch()
     {
         var dll = StageAggregateCompilerFixture(StatefulNestedReferenceAggregateManifest());
         Weaver.Run(new WeaveOptions(dll, ReferencePaths));
@@ -257,7 +257,7 @@ public sealed partial class WeaverTests
     }
 
     [Fact]
-    public void reference_object_nested_aggregate_preserves_detached_graph_and_clear_guards()
+    public void ReferenceObjectNestedAggregatePreservesDetachedGraphAndClearGuards()
     {
         var dll = StageAggregateCompilerFixture(StatefulNestedReferenceAggregateManifest());
         Weaver.Run(new WeaveOptions(dll, ReferencePaths));
@@ -375,7 +375,7 @@ public sealed partial class WeaverTests
     }
 
     [Fact]
-    public void reference_array_rejects_managed_element_addresses_before_weaving()
+    public void ReferenceArrayRejectsManagedElementAddressesBeforeWeaving()
     {
         var dll = StageAggregateCompilerFixture(AddressReferenceArrayManifest());
         WeaverException error = Assert.Throws<WeaverException>(() => Weaver.Run(new WeaveOptions(dll, ReferencePaths)));
@@ -389,7 +389,7 @@ public sealed partial class WeaverTests
     }
 
     [Fact]
-    public void reference_contract_rejects_unassignable_shipped_implementation()
+    public void ReferenceContractRejectsUnassignableShippedImplementation()
     {
         JsonObject root = JsonNode.Parse(WithStrictSchema(AggregateRootManifest()))!.AsObject();
         AddReferenceImplementationType(root, UnrelatedReferenceImplementationType);
@@ -410,7 +410,7 @@ public sealed partial class WeaverTests
     }
 
     [Fact]
-    public void reference_contract_rejects_user_authored_attachment_interface()
+    public void ReferenceContractRejectsUserAuthoredAttachmentInterface()
     {
         JsonObject root = JsonNode.Parse(WithStrictSchema(AggregateRootManifest()))!.AsObject();
         AddReferenceImplementationType(root, ForgedReferenceImplementationType);
@@ -431,7 +431,7 @@ public sealed partial class WeaverTests
     }
 
     [Fact]
-    public void direct_reference_array_uses_atomic_reference_backend()
+    public void DirectReferenceArrayUsesAtomicReferenceBackend()
     {
         var dll = StageAggregateCompilerFixture(DynamicReferenceManifest(false, "Payloads", 1));
         Weaver.Run(new WeaveOptions(dll, ReferencePaths));
@@ -474,7 +474,7 @@ public sealed partial class WeaverTests
         "<PayloadSet>k__HashSetSetAll",
         "WriteWholeSerializedReferenceHashSet"
     )]
-    public void direct_reference_collection_uses_atomic_reference_backend(
+    public void DirectReferenceCollectionUsesAtomicReferenceBackend(
         string fieldName,
         int kind,
         string shimMethodName,

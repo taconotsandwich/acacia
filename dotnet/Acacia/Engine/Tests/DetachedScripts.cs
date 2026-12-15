@@ -5,8 +5,8 @@ namespace Acacia.Engine.Tests;
 
 internal static class DetachedScripts
 {
-    private static long s_nextEntityIndex = 1_000;
-    private static long s_nextAttachmentIdentity = 1_000;
+    private static long _nextEntityIndex = 1_000;
+    private static long _nextAttachmentIdentity = 1_000;
     private static readonly FieldInfo AttachmentIdentity = typeof(AcaciaScript).GetField(
         "_attachmentIdentity",
         BindingFlags.Instance | BindingFlags.NonPublic
@@ -30,9 +30,9 @@ internal static class DetachedScripts
 
         var script = new T();
         ulong ownerEntityBits =
-            entityBits != 0 ? entityBits : checked((ulong)Interlocked.Increment(ref s_nextEntityIndex));
+            entityBits != 0 ? entityBits : checked((ulong)Interlocked.Increment(ref _nextEntityIndex));
         script.Entity = new EntityRef(new Entity { Bits = ownerEntityBits });
-        AttachmentIdentity.SetValue(script, checked((ulong)Interlocked.Increment(ref s_nextAttachmentIdentity)));
+        AttachmentIdentity.SetValue(script, checked((ulong)Interlocked.Increment(ref _nextAttachmentIdentity)));
         var fields = FixedFieldsOf(type);
         ScriptOwnerKey owner = script.PacketOwnerKey;
         var transport = new ScriptPacketTransport(new DetachedScriptExchange(owner, fields));
@@ -80,7 +80,7 @@ internal static class DetachedScripts
         private readonly ScriptOwnerKey _owner;
         private readonly byte[] _fixedBytes;
         private readonly IReadOnlyDictionary<uint, (int Offset, int Width)> _fields;
-        private static long s_storageEpoch = 1_000_000_000;
+        private static long _storageEpoch = 1_000_000_000;
         private ulong _ownerRevision = 1;
         private ulong _fixedRevision = 1;
 
@@ -155,7 +155,7 @@ internal static class DetachedScripts
 
             _ownerRevision++;
             _fixedRevision++;
-            Interlocked.Increment(ref s_storageEpoch);
+            Interlocked.Increment(ref _storageEpoch);
             int resultsOffset = ScriptPacketWire.Align8(
                 ScriptPacketWire.HeaderSize + ScriptPacketWire.OwnerRevisionSize
             );
@@ -229,7 +229,7 @@ internal static class DetachedScripts
                     checked((uint)payloadLength),
                     request.RequestId,
                     0,
-                    unchecked((ulong)Interlocked.Read(ref s_storageEpoch))
+                    unchecked((ulong)Interlocked.Read(ref _storageEpoch))
                 )
             );
             return (uint)ScriptPacketStatus.Ok;

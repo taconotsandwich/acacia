@@ -4,37 +4,37 @@ namespace Acacia.Editor;
 
 internal sealed partial class ManagedEditorWindowHost
 {
-    private bool initializing;
-    private readonly HashSet<string> closedDuringInitialization = new(StringComparer.Ordinal);
-    private readonly List<OpenWindowState> initializationOpenOrder = new();
+    private bool _initializing;
+    private readonly HashSet<string> _closedDuringInitialization = new(StringComparer.Ordinal);
+    private readonly List<OpenWindowState> _initializationOpenOrder = new();
 
     internal void BeginInitialization()
     {
-        initializing = true;
-        closedDuringInitialization.Clear();
-        initializationOpenOrder.Clear();
+        _initializing = true;
+        _closedDuringInitialization.Clear();
+        _initializationOpenOrder.Clear();
     }
 
     private EditorWindow RecordInitializationOpen(EditorWindow window)
     {
-        if (initializing)
+        if (_initializing)
         {
-            var open = openWindows.Values.FirstOrDefault(entry => ReferenceEquals(entry.Window, window));
-            if (open is not null && !initializationOpenOrder.Contains(open))
-                initializationOpenOrder.Add(open);
+            var open = _openWindows.Values.FirstOrDefault(entry => ReferenceEquals(entry.Window, window));
+            if (open is not null && !_initializationOpenOrder.Contains(open))
+                _initializationOpenOrder.Add(open);
         }
         return window;
     }
 
     internal EditorWindow? RestorationTarget(string id, string declarationId, Type type)
     {
-        if (openWindows.TryGetValue(id, out var exact) && exact.Window.GetType() == type)
+        if (_openWindows.TryGetValue(id, out var exact) && exact.Window.GetType() == type)
             return exact.Window;
         if (
-            registrations.TryGetValue(declarationId, out var registration)
+            _registrations.TryGetValue(declarationId, out var registration)
             && registration.Descriptor.Instances == EditorWindowInstances.Single
         )
-            return openWindows
+            return _openWindows
                 .Values.FirstOrDefault(open => open.DeclarationId == declarationId && open.Window.GetType() == type)
                 ?.Window;
         return null;
@@ -42,21 +42,21 @@ internal sealed partial class ManagedEditorWindowHost
 
     internal void StageRestored(string id, string declarationId, EditorWindow? window)
     {
-        if (window is null || openWindows.Values.Any(open => ReferenceEquals(open.Window, window)))
+        if (window is null || _openWindows.Values.Any(open => ReferenceEquals(open.Window, window)))
             return;
-        if (closedDuringInitialization.Contains(id))
+        if (_closedDuringInitialization.Contains(id))
             return;
         if (
-            registrations.TryGetValue(declarationId, out var registration)
+            _registrations.TryGetValue(declarationId, out var registration)
             && !registration.WindowType.IsInstanceOfType(window)
         )
             return;
         if (
             registration?.Descriptor.Instances == EditorWindowInstances.Single
-            && closedDuringInitialization.Contains(declarationId)
+            && _closedDuringInitialization.Contains(declarationId)
         )
             return;
-        if (openWindows.ContainsKey(id))
+        if (_openWindows.ContainsKey(id))
             return;
         Show(id, declarationId, window);
         if (registration is not null)
@@ -67,10 +67,10 @@ internal sealed partial class ManagedEditorWindowHost
     // staged instances when their registration becomes available, before Open.
     private void NormalizeInitialization(ManagedWindowRegistration registration)
     {
-        if (!initializing)
+        if (!_initializing)
             return;
         string id = registration.Descriptor.Id;
-        var matching = openWindows
+        var matching = _openWindows
             .Where(entry => entry.Value.DeclarationId == id)
             .OrderBy(entry => entry.Value.Instance)
             .ToArray();
@@ -82,42 +82,42 @@ internal sealed partial class ManagedEditorWindowHost
                 || (retained && registration.Descriptor.Instances == EditorWindowInstances.Single)
             )
             {
-                openWindows.Remove(instanceId);
+                _openWindows.Remove(instanceId);
                 continue;
             }
             retained = true;
             if (registration.Descriptor.Instances == EditorWindowInstances.Single && instanceId != id)
             {
-                openWindows.Remove(instanceId);
-                openWindows[id] = open;
+                _openWindows.Remove(instanceId);
+                _openWindows[id] = open;
             }
         }
     }
 
     internal void CompleteInitialization()
     {
-        foreach (var registration in registrations.Values)
+        foreach (var registration in _registrations.Values)
             NormalizeInitialization(registration);
         foreach (
-            var id in openWindows
-                .Where(entry => !registrations.ContainsKey(entry.Value.DeclarationId))
+            var id in _openWindows
+                .Where(entry => !_registrations.ContainsKey(entry.Value.DeclarationId))
                 .Select(entry => entry.Key)
                 .ToArray()
         )
-            openWindows.Remove(id);
-        var opening = openWindows
+            _openWindows.Remove(id);
+        var opening = _openWindows
             .OrderBy(entry =>
             {
-                int index = initializationOpenOrder.IndexOf(entry.Value);
+                int index = _initializationOpenOrder.IndexOf(entry.Value);
                 return index < 0 ? int.MaxValue : index;
             })
             .ToArray();
-        initializing = false;
-        closedDuringInitialization.Clear();
-        initializationOpenOrder.Clear();
+        _initializing = false;
+        _closedDuringInitialization.Clear();
+        _initializationOpenOrder.Clear();
         foreach (var (id, open) in opening)
         {
-            if (open.Enabled || !openWindows.TryGetValue(id, out var current) || !ReferenceEquals(open, current))
+            if (open.Enabled || !_openWindows.TryGetValue(id, out var current) || !ReferenceEquals(open, current))
                 continue;
             try
             {

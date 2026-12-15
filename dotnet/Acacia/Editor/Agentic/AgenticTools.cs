@@ -4,18 +4,21 @@ namespace Acacia.Editor.Agentic;
 
 internal sealed partial class AgenticTools
 {
-    private readonly Dictionary<string, AgenticToolEntry> entries;
+    private readonly Dictionary<string, AgenticToolEntry> _entries;
 
     public AgenticTools(IEnumerable<AgenticToolEntry> entries)
     {
-        this.entries = new(StringComparer.Ordinal);
+        _entries = new(StringComparer.Ordinal);
         foreach (var entry in entries)
-            if (!this.entries.TryAdd(entry.Descriptor.Name, entry))
+            if (!_entries.TryAdd(entry.Descriptor.Name, entry))
                 throw new InvalidOperationException($"Multiple agentic tools declare '{entry.Descriptor.Name}'");
     }
 
     public AgenticDescriptor[] List() =>
-        entries.Values.Select(entry => entry.Descriptor).OrderBy(entry => entry.Name, StringComparer.Ordinal).ToArray();
+        _entries
+            .Values.Select(entry => entry.Descriptor)
+            .OrderBy(entry => entry.Name, StringComparer.Ordinal)
+            .ToArray();
 
     public AgenticDeclaration[] Declarations =>
         List().Select(entry => new AgenticDeclaration(entry.Name, entry.Description, entry.Kind)).ToArray();
@@ -24,7 +27,7 @@ internal sealed partial class AgenticTools
     {
         try
         {
-            if (!entries.TryGetValue(operation, out var entry))
+            if (!_entries.TryGetValue(operation, out var entry))
                 throw new AgenticToolException("missing_tool", $"No tool named '{operation}' is loaded");
             return new { value = await entry.Invoke(arguments, cancellation) };
         }

@@ -10,39 +10,39 @@ public sealed partial class Tilemap3DPaintTool
 {
     protected override void OnDraw(ToolDrawContext draw)
     {
-        if (data is null || !invertible)
+        if (_data is null || !_invertible)
             return;
-        bool pending = !stroking && (committedPreview.Count > 0 || committedBoxPreview is not null);
+        bool pending = !_stroking && (_committedPreview.Count > 0 || _committedBoxPreview is not null);
         var mode =
-            stroking ? strokeMode
-            : pending ? previewMode
+            _stroking ? _strokeMode
+            : pending ? _previewMode
             : Brush.Mode;
         // The cursor in the editor theme's danger color at 0.8 opacity when
         // erasing, otherwise in its accent at 0.65; tile ghosts at 0.3.
         var color = IsErase(mode)
             ? new Color(0xff / 255f, 0x63 / 255f, 0x69 / 255f, 0.8f)
             : new Color(0x6e / 255f, 0x94 / 255f, 0xcc / 255f, 0.65f);
-        if (cursor is { } cell)
+        if (_cursor is { } cell)
         {
             DrawFloor(draw, cell);
             DrawBounds(draw, new BoundsInt(cell, Vector3Int.One), color);
         }
         var cells =
-            stroking ? stroke
-            : pending ? committedPreview
-            : cursor is { } atCursor ? new HashSet<Vector3Int> { atCursor }
+            _stroking ? _stroke
+            : pending ? _committedPreview
+            : _cursor is { } atCursor ? new HashSet<Vector3Int> { atCursor }
             : new HashSet<Vector3Int>();
         var tile = Tiles.FirstOrDefault(tile =>
             tile.Id
             == (
-                stroking ? strokeTile
-                : pending ? previewTile
+                _stroking ? _strokeTile
+                : pending ? _previewTile
                 : Brush.TileId
             )
         );
         var bounds =
-            stroking ? box
-            : pending ? committedBoxPreview
+            _stroking ? _box
+            : pending ? _committedBoxPreview
             : null;
         if (bounds is { } area)
         {
@@ -70,12 +70,12 @@ public sealed partial class Tilemap3DPaintTool
                         new AssetRef<MeshAsset>(AssetId.Parse(part.Mesh)),
                         part.Matrix
                             * (
-                                stroking ? strokeOrientation
-                                : pending ? previewOrientation
+                                _stroking ? _strokeOrientation
+                                : pending ? _previewOrientation
                                 : Brush.Orientation
                             ).ToMatrix()
-                            * Matrix4x4.CreateTranslation((Vector(at) + anchor) * cellSize)
-                            * localToWorld,
+                            * Matrix4x4.CreateTranslation((Vector(at) + _anchor) * _cellSize)
+                            * _localToWorld,
                         new Color(color.R, color.G, color.B, 0.3f)
                     );
         }
@@ -124,7 +124,7 @@ public sealed partial class Tilemap3DPaintTool
         }
     }
 
-    private Vector3 World(Vector3 cell) => Vector3.Transform(cell * cellSize, localToWorld);
+    private Vector3 World(Vector3 cell) => Vector3.Transform(cell * _cellSize, _localToWorld);
 
     private static Vector3 Axis(Vector3 value, int axis, float amount) =>
         axis switch

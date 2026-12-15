@@ -22,20 +22,20 @@ internal sealed partial class ManagedEditorDeclarationHost
         var provider = CreateProvider(factory);
         var descriptor = provider.Descriptor;
         ValidatePreviewProviderDescriptor(descriptor);
-        if (previewProviders.ContainsKey(descriptor.Id))
+        if (_previewProviders.ContainsKey(descriptor.Id))
         {
             return Duplicate("asset preview provider", descriptor.Id);
         }
 
-        previewProviders[descriptor.Id] = new AssetPreviewProviderRegistration(providerType, descriptor, provider);
+        _previewProviders[descriptor.Id] = new AssetPreviewProviderRegistration(providerType, descriptor, provider);
         return EditorHostResponse.Success();
     }
 
     internal AssetPreviewProvider? PreviewProvider(string id) =>
-        previewProviders.TryGetValue(id, out var registration) ? registration.Provider : null;
+        _previewProviders.TryGetValue(id, out var registration) ? registration.Provider : null;
 
     private IReadOnlyList<AssetPreviewProviderDescriptor> PreviewProviders() =>
-        previewProviders
+        _previewProviders
             .Values.Select(registration => registration.Descriptor)
             .OrderBy(provider => provider.Order)
             .ThenBy(provider => provider.Id, StringComparer.Ordinal)
@@ -186,9 +186,9 @@ internal sealed partial class ManagedEditorDeclarationHost
 
     private static void ValidateDimensions(EditorTargetDimensions dimensions)
     {
-        const EditorTargetDimensions Valid =
+        const EditorTargetDimensions valid =
             EditorTargetDimensions.General | EditorTargetDimensions.D2 | EditorTargetDimensions.D3;
-        if (dimensions == EditorTargetDimensions.None || (dimensions & ~Valid) != 0)
+        if (dimensions == EditorTargetDimensions.None || (dimensions & ~valid) != 0)
         {
             throw new ArgumentException("Editor target dimensions must contain General, D2, or D3 flags.");
         }

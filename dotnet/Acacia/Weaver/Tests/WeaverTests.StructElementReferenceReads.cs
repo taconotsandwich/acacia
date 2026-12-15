@@ -117,7 +117,7 @@ public sealed partial class WeaverTests
     }
 
     [Fact]
-    public void reference_slot_read_through_aggregate_address_weaves_in_branches()
+    public void ReferenceSlotReadThroughAggregateAddressWeavesInBranches()
     {
         IlVerifyInvocation? ilverify = FindIlVerify();
         var unwoven = StageAggregateCompilerFixture(ReferenceChainManifest());
@@ -160,7 +160,7 @@ public sealed partial class WeaverTests
     }
 
     [Fact]
-    public void reference_slot_read_through_aggregate_address_returns_the_live_referent()
+    public void ReferenceSlotReadThroughAggregateAddressReturnsTheLiveReferent()
     {
         var dll = StageAggregateCompilerFixture(ReferenceChainManifest());
         Weaver.Run(new WeaveOptions(dll, ReferencePaths));

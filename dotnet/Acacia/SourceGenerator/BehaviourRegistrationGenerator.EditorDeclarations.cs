@@ -52,11 +52,11 @@ namespace Acacia.SourceGenerator
         {
             public static readonly EditorDeclarationScan Empty = new EditorDeclarationScan(null);
 
-            private readonly AnalyzerConfigOptionsProvider? options;
+            private readonly AnalyzerConfigOptionsProvider? _options;
 
             public EditorDeclarationScan(AnalyzerConfigOptionsProvider? options)
             {
-                this.options = options;
+                _options = options;
             }
 
             public readonly List<Diagnostic> Diagnostics = new List<Diagnostic>();
@@ -101,13 +101,13 @@ namespace Acacia.SourceGenerator
             public T Owned<T>(T model, ISymbol symbol)
                 where T : EditorDeclarationModel
             {
-                if (options is not null)
+                if (_options is not null)
                 {
                     model.Requires = string.Join(
                         ",",
                         symbol
                             .DeclaringSyntaxReferences.Select(reference =>
-                                options
+                                _options
                                     .GetOptions(reference.SyntaxTree)
                                     .TryGetValue(EnginePackagesMetadata, out string? value)
                                     ? value.Trim()

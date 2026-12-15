@@ -202,22 +202,22 @@ public sealed class EditorEventsTests
     /// </summary>
     private sealed class Heard
     {
-        private readonly List<WeakReference> loads = new();
+        private readonly List<WeakReference> _loads = new();
 
         public List<string> Lines { get; } = new();
 
         public void Hear(string line, AssemblyLoadContext load)
         {
-            var index = loads.FindIndex(known => ReferenceEquals(known.Target, load));
+            var index = _loads.FindIndex(known => ReferenceEquals(known.Target, load));
             if (index < 0)
             {
-                loads.Add(new WeakReference(load));
-                index = loads.Count - 1;
+                _loads.Add(new WeakReference(load));
+                index = _loads.Count - 1;
             }
 
             Lines.Add($"{line} in load {index}");
         }
 
-        public AssemblyLoadContext Load(int index) => (AssemblyLoadContext)loads[index].Target!;
+        public AssemblyLoadContext Load(int index) => (AssemblyLoadContext)_loads[index].Target!;
     }
 }

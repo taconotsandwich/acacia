@@ -23,45 +23,45 @@ public static partial class EditorPluginBootstrap
     /// </summary>
     internal sealed partial class EditorPluginStartupSession : IDisposable
     {
-        private readonly NativeEditorHost host;
-        private readonly EditorWindowStateStore? stateStore;
-        private readonly string? projectIdentity;
-        private readonly bool ignoreSavedState;
-        private EditorHostBridge? bridge;
-        private EditorPluginLoadContext? loadContext;
-        private EditorHookEntry[] hooks = Array.Empty<EditorHookEntry>();
-        private EditorWindowEntry[] windowTypes = Array.Empty<EditorWindowEntry>();
-        private GizmoDrawerEntry[] gizmos = Array.Empty<GizmoDrawerEntry>();
-        private SettingsPageEntry[] settingsPages = Array.Empty<SettingsPageEntry>();
-        private EditorToolEntry[] toolEntries = Array.Empty<EditorToolEntry>();
-        private EditorMenuValidatorEntry[] validators = Array.Empty<EditorMenuValidatorEntry>();
-        private EditorShortcutEntry[] windowShortcuts = Array.Empty<EditorShortcutEntry>();
-        private ManagedBuildProcessors buildProcessors = ManagedBuildProcessors.Empty;
-        private ManagedAssetPostprocessors assetPostprocessors = ManagedAssetPostprocessors.Empty;
-        private Assembly[] assemblies = Array.Empty<Assembly>();
-        private bool started;
+        private readonly NativeEditorHost _host;
+        private readonly EditorWindowStateStore? _stateStore;
+        private readonly string? _projectIdentity;
+        private readonly bool _ignoreSavedState;
+        private EditorHostBridge? _bridge;
+        private EditorPluginLoadContext? _loadContext;
+        private EditorHookEntry[] _hooks = Array.Empty<EditorHookEntry>();
+        private EditorWindowEntry[] _windowTypes = Array.Empty<EditorWindowEntry>();
+        private GizmoDrawerEntry[] _gizmos = Array.Empty<GizmoDrawerEntry>();
+        private SettingsPageEntry[] _settingsPages = Array.Empty<SettingsPageEntry>();
+        private EditorToolEntry[] _toolEntries = Array.Empty<EditorToolEntry>();
+        private EditorMenuValidatorEntry[] _validators = Array.Empty<EditorMenuValidatorEntry>();
+        private EditorShortcutEntry[] _windowShortcuts = Array.Empty<EditorShortcutEntry>();
+        private ManagedBuildProcessors _buildProcessors = ManagedBuildProcessors.Empty;
+        private ManagedAssetPostprocessors _assetPostprocessors = ManagedAssetPostprocessors.Empty;
+        private Assembly[] _assemblies = Array.Empty<Assembly>();
+        private bool _started;
 
         private unsafe EditorPluginStartupSession(EditorPluginPaths paths)
         {
-            stateStore = paths.State is null ? null : new EditorWindowStateStore(paths.State);
-            ignoreSavedState = paths.State?.IgnoreSavedState ?? false;
-            projectIdentity = paths.State?.ProjectIdentity
+            _stateStore = paths.State is null ? null : new EditorWindowStateStore(paths.State);
+            _ignoreSavedState = paths.State?.IgnoreSavedState ?? false;
+            _projectIdentity = paths.State?.ProjectIdentity
                 ?? (paths.Project is null ? null : Path.GetFullPath(paths.Project));
-            host = new NativeEditorHost(new CallbackEditorHostTransport(StartupHostCallback));
-            bridge = new EditorHostBridge(host);
-            loadContext = new EditorPluginLoadContext(paths.All);
+            _host = new NativeEditorHost(new CallbackEditorHostTransport(StartupHostCallback));
+            _bridge = new EditorHostBridge(_host);
+            _loadContext = new EditorPluginLoadContext(paths.All);
         }
 
         public EditorStartupDeclarations Declarations { get; private set; } = null!;
 
-        internal ManagedEditorWindowHost Windows => host.Windows;
+        internal ManagedEditorWindowHost Windows => _host.Windows;
 
         internal bool SharesProjectWith(EditorPluginStartupSession previous) =>
-            (stateStore is null) == (previous.stateStore is null)
-            && string.Equals(projectIdentity, previous.projectIdentity, StringComparison.Ordinal);
+            (_stateStore is null) == (previous._stateStore is null)
+            && string.Equals(_projectIdentity, previous._projectIdentity, StringComparison.Ordinal);
 
         /// <summary>The overlays this session registered and the instances its open viewports hold.</summary>
-        internal ManagedEditorOverlayHost Overlays => host.Overlays;
+        internal ManagedEditorOverlayHost Overlays => _host.Overlays;
 
         /// <summary>The settings pages this session declares and the one Project Settings shows.</summary>
         internal ManagedEditorSettingsPageHost SettingsPages { get; private set; } =
@@ -71,17 +71,17 @@ public static partial class EditorPluginBootstrap
 
         internal ComponentEditorRegistry ComponentEditors { get; private set; } = null!;
 
-        internal ManagedEditorEventHost Events => host.Events;
+        internal ManagedEditorEventHost Events => _host.Events;
 
         /// <summary>
         /// The <see cref="Acacia.Editor.Build.BuildProcessor"/> subclasses of the loaded code, in the order they run.
         /// </summary>
-        internal IReadOnlyList<Type> BuildProcessorTypes => buildProcessors.Types;
+        internal IReadOnlyList<Type> BuildProcessorTypes => _buildProcessors.Types;
 
         /// <summary>
         /// The <see cref="AssetPostprocessor"/> subclasses of the loaded code, in the order they run.
         /// </summary>
-        internal IReadOnlyList<Type> AssetPostprocessorTypes => assetPostprocessors.Types;
+        internal IReadOnlyList<Type> AssetPostprocessorTypes => _assetPostprocessors.Types;
 
         /// <summary>The load context this session unloaded, held weakly, once it has stopped.</summary>
         internal WeakReference? UnloadedContext { get; private set; }
@@ -94,7 +94,7 @@ public static partial class EditorPluginBootstrap
                 session.Invoke(() =>
                 {
                     BuiltinEditorDeclarations.RegisterDefaults();
-                    Func<string, Assembly> load = session.loadContext!.LoadPlugin;
+                    Func<string, Assembly> load = session._loadContext!.LoadPlugin;
                     var sources = new List<(ComponentEditorLevel Level, Assembly Assembly)>
                     {
                         (ComponentEditorLevel.Engine, typeof(EditorDeclarationTable).Assembly),
@@ -110,9 +110,9 @@ public static partial class EditorPluginBootstrap
                     var levels = sources
                         .GroupBy(source => source.Assembly)
                         .ToDictionary(group => group.Key, group => group.Max(source => source.Level));
-                    session.assemblies = ReferenceOrder(levels.Keys.ToArray());
+                    session._assemblies = ReferenceOrder(levels.Keys.ToArray());
                     var assemblies = session
-                        .assemblies.Select(assembly => (Level: levels[assembly], Assembly: assembly))
+                        ._assemblies.Select(assembly => (Level: levels[assembly], Assembly: assembly))
                         .ToArray();
                     var enginePackages = paths.EnginePackages.ToHashSet(StringComparer.Ordinal);
                     var tables = assemblies
@@ -134,23 +134,23 @@ public static partial class EditorPluginBootstrap
                     // Sorted by hook, then [ExecutionOrder]; a stable sort keeps
                     // assembly reference order, then each table's type and
                     // method order, for equal keys.
-                    session.hooks = tables
+                    session._hooks = tables
                         .SelectMany(source => source.Table.Hooks)
                         .OrderBy(hook => hook.Hook)
                         .ThenBy(hook => hook.Order)
                         .ToArray();
-                    session.windowTypes = tables.SelectMany(source => source.Table.Windows).ToArray();
-                    session.gizmos = tables.SelectMany(source => source.Table.Gizmos).ToArray();
-                    session.settingsPages = tables.SelectMany(source => source.Table.SettingsPages).ToArray();
-                    session.SettingsPages = new ManagedEditorSettingsPageHost(session.settingsPages);
-                    session.toolEntries = tables.SelectMany(source => source.Table.Tools).ToArray();
+                    session._windowTypes = tables.SelectMany(source => source.Table.Windows).ToArray();
+                    session._gizmos = tables.SelectMany(source => source.Table.Gizmos).ToArray();
+                    session._settingsPages = tables.SelectMany(source => source.Table.SettingsPages).ToArray();
+                    session.SettingsPages = new ManagedEditorSettingsPageHost(session._settingsPages);
+                    session._toolEntries = tables.SelectMany(source => source.Table.Tools).ToArray();
                     session.Agentic = new Agentic.AgenticTools(tables.SelectMany(source => source.Table.AgenticTools));
-                    session.validators = tables.SelectMany(source => source.Table.Validators).ToArray();
-                    session.windowShortcuts = tables.SelectMany(source => source.Table.WindowShortcuts).ToArray();
-                    session.buildProcessors = new ManagedBuildProcessors(
+                    session._validators = tables.SelectMany(source => source.Table.Validators).ToArray();
+                    session._windowShortcuts = tables.SelectMany(source => source.Table.WindowShortcuts).ToArray();
+                    session._buildProcessors = new ManagedBuildProcessors(
                         tables.SelectMany(source => source.Table.BuildProcessors)
                     );
-                    session.assetPostprocessors = new ManagedAssetPostprocessors(
+                    session._assetPostprocessors = new ManagedAssetPostprocessors(
                         tables.SelectMany(source => source.Table.AssetPostprocessors)
                     );
                     static string Name(Assembly assembly) =>
@@ -160,13 +160,13 @@ public static partial class EditorPluginBootstrap
                         tables.Select(source => (source.Level, Name(source.Assembly), source.Table.FieldDrawers))
                     );
                     session.Declarations = CreateDeclarations(
-                        session.assemblies,
-                        session.hooks,
-                        session.gizmos,
-                        session.settingsPages,
+                        session._assemblies,
+                        session._hooks,
+                        session._gizmos,
+                        session._settingsPages,
                         session.ComponentEditors,
-                        session.buildProcessors.Types,
-                        session.assetPostprocessors.Types,
+                        session._buildProcessors.Types,
+                        session._assetPostprocessors.Types,
                         session.Agentic.Declarations
                     );
                 });
@@ -190,23 +190,23 @@ public static partial class EditorPluginBootstrap
         {
             Invoke(() =>
             {
-                started = true;
-                host.Windows.BeginInitialization();
+                _started = true;
+                _host.Windows.BeginInitialization();
                 RunHooks(EditorHook.CodeLoaded);
                 previous ??= ReadWindowState();
                 var restored = previous
                     .Select(state => (state.Id, state.DeclarationId, Window: Restore(state)))
                     .ToArray();
                 foreach (var (id, declarationId, window) in restored)
-                    host.Windows.StageRestored(id, declarationId, window);
+                    _host.Windows.StageRestored(id, declarationId, window);
                 RunHooks(EditorHook.CodeInitializing);
-                Tools.Enable(toolEntries);
+                Tools.Enable(_toolEntries);
                 RegisterWindowShortcuts();
                 foreach (var (id, declarationId, window) in restored)
                 {
                     try
                     {
-                        host.Windows.Reopen(id, declarationId, window);
+                        _host.Windows.Reopen(id, declarationId, window);
                     }
                     catch (Exception error)
                     {
@@ -214,16 +214,16 @@ public static partial class EditorPluginBootstrap
                     }
                 }
 
-                host.Windows.CompleteInitialization();
+                _host.Windows.CompleteInitialization();
 
                 Declarations = CreateDeclarations(
-                    assemblies,
-                    hooks,
-                    gizmos,
-                    settingsPages,
+                    _assemblies,
+                    _hooks,
+                    _gizmos,
+                    _settingsPages,
                     ComponentEditors,
-                    buildProcessors.Types,
-                    assetPostprocessors.Types,
+                    _buildProcessors.Types,
+                    _assetPostprocessors.Types,
                     Agentic.Declarations
                 );
             });
@@ -233,7 +233,7 @@ public static partial class EditorPluginBootstrap
         public byte[] DrawGizmos(byte[] request)
         {
             byte[] result = Array.Empty<byte>();
-            Invoke(() => result = GizmoDrawers.Draw(gizmos, request));
+            Invoke(() => result = GizmoDrawers.Draw(_gizmos, request));
             return result;
         }
 
@@ -247,15 +247,15 @@ public static partial class EditorPluginBootstrap
         public IReadOnlyList<EditorWindowState> Stop() => Retire(capture: true);
 
         /// <summary>Stop for good, persisting open windows when storage was supplied.</summary>
-        public void Dispose() => Retire(capture: stateStore is not null);
+        public void Dispose() => Retire(capture: _stateStore is not null);
 
         private IReadOnlyList<EditorWindowState> ReadWindowState()
         {
             try
             {
-                return ignoreSavedState
+                return _ignoreSavedState
                     ? Array.Empty<EditorWindowState>()
-                    : stateStore?.Read() ?? Array.Empty<EditorWindowState>();
+                    : _stateStore?.Read() ?? Array.Empty<EditorWindowState>();
             }
             catch (Exception error)
             {
@@ -266,7 +266,7 @@ public static partial class EditorPluginBootstrap
 
         private IReadOnlyList<EditorWindowState> Retire(bool capture)
         {
-            if (bridge is null)
+            if (_bridge is null)
             {
                 return Array.Empty<EditorWindowState>();
             }
@@ -281,14 +281,14 @@ public static partial class EditorPluginBootstrap
             var captured = Array.Empty<EditorWindowState>();
             try
             {
-                if (started)
+                if (_started)
                 {
                     Invoke(() =>
                     {
-                        host.Windows.BeginRetirement();
+                        _host.Windows.BeginRetirement();
                         RunHooks(EditorHook.CodeDeinitializing);
                         Tools.Disable();
-                        var closed = host.Windows.CloseAll();
+                        var closed = _host.Windows.CloseAll();
                         ComponentEditors.Close();
                         if (capture)
                         {
@@ -297,7 +297,7 @@ public static partial class EditorPluginBootstrap
                                 .ToArray();
                             try
                             {
-                                stateStore?.Write(captured);
+                                _stateStore?.Write(captured);
                             }
                             catch (Exception error)
                             {
@@ -305,11 +305,11 @@ public static partial class EditorPluginBootstrap
                             }
                         }
 
-                        foreach (var viewport in host.Overlays.OpenViewports)
+                        foreach (var viewport in _host.Overlays.OpenViewports)
                         {
                             try
                             {
-                                host.Overlays.CloseViewport(viewport);
+                                _host.Overlays.CloseViewport(viewport);
                             }
                             catch (Exception error)
                             {
@@ -334,27 +334,27 @@ public static partial class EditorPluginBootstrap
             {
                 // Before the unload: no handler may run once the code is
                 // going, and none may keep the load context alive.
-                host.Events.Close();
-                bridge?.Retire();
-                bridge = null;
-                hooks = Array.Empty<EditorHookEntry>();
-                windowTypes = Array.Empty<EditorWindowEntry>();
-                gizmos = Array.Empty<GizmoDrawerEntry>();
-                settingsPages = Array.Empty<SettingsPageEntry>();
-                SettingsPages = new ManagedEditorSettingsPageHost(settingsPages);
-                toolEntries = Array.Empty<EditorToolEntry>();
-                validators = Array.Empty<EditorMenuValidatorEntry>();
-                windowShortcuts = Array.Empty<EditorShortcutEntry>();
-                buildProcessors = ManagedBuildProcessors.Empty;
-                assetPostprocessors = ManagedAssetPostprocessors.Empty;
+                _host.Events.Close();
+                _bridge?.Retire();
+                _bridge = null;
+                _hooks = Array.Empty<EditorHookEntry>();
+                _windowTypes = Array.Empty<EditorWindowEntry>();
+                _gizmos = Array.Empty<GizmoDrawerEntry>();
+                _settingsPages = Array.Empty<SettingsPageEntry>();
+                SettingsPages = new ManagedEditorSettingsPageHost(_settingsPages);
+                _toolEntries = Array.Empty<EditorToolEntry>();
+                _validators = Array.Empty<EditorMenuValidatorEntry>();
+                _windowShortcuts = Array.Empty<EditorShortcutEntry>();
+                _buildProcessors = ManagedBuildProcessors.Empty;
+                _assetPostprocessors = ManagedAssetPostprocessors.Empty;
                 Agentic = new(Array.Empty<Agentic.AgenticToolEntry>());
-                assemblies = Array.Empty<Assembly>();
-                if (loadContext is not null)
+                _assemblies = Array.Empty<Assembly>();
+                if (_loadContext is not null)
                 {
-                    TreeSerializer.ReleaseGameplayAssembly(loadContext);
-                    loadContext.Unload();
-                    UnloadedContext = new WeakReference(loadContext);
-                    loadContext = null;
+                    TreeSerializer.ReleaseGameplayAssembly(_loadContext);
+                    _loadContext.Unload();
+                    UnloadedContext = new WeakReference(_loadContext);
+                    _loadContext = null;
                 }
             }
 
@@ -383,7 +383,7 @@ public static partial class EditorPluginBootstrap
             var disabled = new List<string>();
             Invoke(() =>
             {
-                foreach (var validator in validators)
+                foreach (var validator in _validators)
                 {
                     if (disabled.Contains(validator.CommandId))
                     {
@@ -419,7 +419,7 @@ public static partial class EditorPluginBootstrap
         public IReadOnlyList<string> RunBuildProcessors(string stageJson)
         {
             IReadOnlyList<string> failures = Array.Empty<string>();
-            Invoke(() => failures = buildProcessors.Run(stageJson));
+            Invoke(() => failures = _buildProcessors.Run(stageJson));
             return failures;
         }
 
@@ -430,7 +430,7 @@ public static partial class EditorPluginBootstrap
         public IReadOnlyList<string> RunAssetPostprocessors(string changesJson)
         {
             IReadOnlyList<string> failures = Array.Empty<string>();
-            Invoke(() => failures = assetPostprocessors.Run(changesJson));
+            Invoke(() => failures = _assetPostprocessors.Run(changesJson));
             return failures;
         }
 
@@ -459,7 +459,7 @@ public static partial class EditorPluginBootstrap
         private AssetPreviewReply CallAssetPreview(AssetPreviewCall call)
         {
             var arguments = call.Arguments;
-            var provider = host.Declarations.PreviewProvider(arguments.Provider)
+            var provider = _host.Declarations.PreviewProvider(arguments.Provider)
                 ?? throw new InvalidOperationException(
                     $"No asset preview provider '{arguments.Provider}' is registered."
                 );
@@ -490,17 +490,17 @@ public static partial class EditorPluginBootstrap
         /// <summary>Present the canvases the editor mounted: the windows' and the inspector GUIs'.</summary>
         internal void Present(IReadOnlyDictionary<string, ulong> canvases)
         {
-            host.Windows.Present(canvases);
+            _host.Windows.Present(canvases);
             ComponentEditors.Present(canvases);
         }
 
         /// <summary>Run the <see cref="EditorEvents"/> handlers for one event the native editor sent.</summary>
-        public void RaiseEvent(string eventJson) => Invoke(() => host.Events.Raise(eventJson));
+        public void RaiseEvent(string eventJson) => Invoke(() => _host.Events.Raise(eventJson));
 
         internal void Invoke(Action callback)
         {
-            ObjectDisposedException.ThrowIf(bridge is null, this);
-            using var scope = EditorApi.InstallBridge(bridge);
+            ObjectDisposedException.ThrowIf(_bridge is null, this);
+            using var scope = EditorApi.InstallBridge(_bridge);
             using var pluginScope = ScriptRuntime.EnterEditorPluginContext();
             callback();
         }
@@ -509,7 +509,7 @@ public static partial class EditorPluginBootstrap
         // extension cannot keep the others from loading or unloading.
         private void RunHooks(EditorHook hook)
         {
-            foreach (var entry in hooks)
+            foreach (var entry in _hooks)
             {
                 if (entry.Hook != hook)
                 {
@@ -533,9 +533,9 @@ public static partial class EditorPluginBootstrap
         // bound to each window id registered with that type.
         private void RegisterWindowShortcuts()
         {
-            foreach (var shortcut in windowShortcuts)
+            foreach (var shortcut in _windowShortcuts)
             {
-                var ids = host.Windows.WindowIds(shortcut.Context!).ToArray();
+                var ids = _host.Windows.WindowIds(shortcut.Context!).ToArray();
                 if (ids.Length == 0)
                 {
                     EditorReports.Error(
@@ -566,7 +566,7 @@ public static partial class EditorPluginBootstrap
         private EditorWindowState Capture(string id, string declarationId, EditorWindow window)
         {
             var type = window.GetType();
-            var entry = windowTypes.FirstOrDefault(candidate => candidate.WindowType == type);
+            var entry = _windowTypes.FirstOrDefault(candidate => candidate.WindowType == type);
             byte[] payload = Array.Empty<byte>();
             try
             {
@@ -590,7 +590,7 @@ public static partial class EditorPluginBootstrap
         // reopens fresh.
         private EditorWindow? Restore(EditorWindowState state)
         {
-            var entry = windowTypes.FirstOrDefault(candidate =>
+            var entry = _windowTypes.FirstOrDefault(candidate =>
                 string.Equals(WindowTypeKey(candidate.WindowType), state.TypeName, StringComparison.Ordinal)
             );
             if (entry?.Create is null)
@@ -601,7 +601,7 @@ public static partial class EditorPluginBootstrap
             EditorWindow window;
             try
             {
-                window = host.Windows.RestorationTarget(state.Id, state.DeclarationId, entry.WindowType)
+                window = _host.Windows.RestorationTarget(state.Id, state.DeclarationId, entry.WindowType)
                     ?? entry.Create();
             }
             catch (Exception error)

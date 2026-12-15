@@ -32,19 +32,19 @@ public static class ProjectSettings
     private static class ProjectSettingsSlot<T>
         where T : AcaciaDataAsset, new()
     {
-        private static bool s_registered;
-        private static AssetId s_assetId;
+        private static bool _registered;
+        private static AssetId _assetId;
 
         internal static void Register(AssetId assetId)
         {
-            s_registered = true;
-            s_assetId = assetId;
+            _registered = true;
+            _assetId = assetId;
         }
 
         internal static bool TryGetAssetId(out AssetId assetId)
         {
-            assetId = s_assetId;
-            return s_registered;
+            assetId = _assetId;
+            return _registered;
         }
     }
 }

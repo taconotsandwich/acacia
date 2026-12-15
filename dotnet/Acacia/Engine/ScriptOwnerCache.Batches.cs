@@ -171,7 +171,7 @@ internal sealed partial class ScriptOwnerCache
         }
     }
 
-    private static ImplicitWriteBatch ImplicitBatchForWrite() => t_implicitWriteBatch ??= new ImplicitWriteBatch();
+    private static ImplicitWriteBatch ImplicitBatchForWrite() => _implicitWriteBatch ??= new ImplicitWriteBatch();
 
     // An implicit write equal to this cache's reads and to the batch's staged value changes
     // nothing, so it is skipped; it still validates so it throws wherever staging would.
@@ -193,7 +193,7 @@ internal sealed partial class ScriptOwnerCache
         }
         if (!value.SequenceEqual(current))
             return false;
-        ImplicitWriteBatch? batch = t_implicitWriteBatch;
+        ImplicitWriteBatch? batch = _implicitWriteBatch;
         if (batch is null)
         {
             ImplicitWriteBatch.ValidateStageArguments(isFixed, fixedOffset, OwnerRevision, expectedFieldRevision);

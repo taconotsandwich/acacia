@@ -10,17 +10,17 @@ internal sealed partial class NativeEditorHostTransport : IEditorHostTransport, 
 
     private static readonly object ResolverGate = new();
     private static readonly Dictionary<string, string> RegisteredLibraryPaths = new(StringComparer.Ordinal);
-    private static bool resolverInstalled;
+    private static bool _resolverInstalled;
 
-    private ulong host;
-    private bool disposed;
+    private ulong _host;
+    private bool _disposed;
 
     public NativeEditorHostTransport()
     {
         EnsureResolverInstalled();
 
-        host = NativeMethods.acacia_editor_host_create();
-        if (host == 0)
+        _host = NativeMethods.acacia_editor_host_create();
+        if (_host == 0)
         {
             throw new InvalidOperationException("Native editor host creation returned an invalid handle.");
         }
@@ -41,7 +41,7 @@ internal sealed partial class NativeEditorHostTransport : IEditorHostTransport, 
 
     public string Dispatch(string requestJson)
     {
-        ObjectDisposedException.ThrowIf(disposed, this);
+        ObjectDisposedException.ThrowIf(_disposed, this);
 
         var requestBytes = Encoding.UTF8.GetBytes(requestJson);
         var requestHandle = System.Runtime.InteropServices.GCHandle.Alloc(requestBytes, GCHandleType.Pinned);
@@ -49,7 +49,7 @@ internal sealed partial class NativeEditorHostTransport : IEditorHostTransport, 
         try
         {
             response = NativeMethods.acacia_editor_host_dispatch_json(
-                host,
+                _host,
                 requestHandle.AddrOfPinnedObject(),
                 (UIntPtr)requestBytes.Length
             );
@@ -78,21 +78,21 @@ internal sealed partial class NativeEditorHostTransport : IEditorHostTransport, 
 
     public void Dispose()
     {
-        if (disposed)
+        if (_disposed)
         {
             return;
         }
 
-        NativeMethods.acacia_editor_host_destroy(host);
-        host = 0;
-        disposed = true;
+        NativeMethods.acacia_editor_host_destroy(_host);
+        _host = 0;
+        _disposed = true;
     }
 
     private static void EnsureResolverInstalled()
     {
         lock (ResolverGate)
         {
-            if (resolverInstalled)
+            if (_resolverInstalled)
             {
                 return;
             }
@@ -100,7 +100,7 @@ internal sealed partial class NativeEditorHostTransport : IEditorHostTransport, 
             NativeLibrary.SetDllImportResolver(typeof(NativeEditorHostTransport).Assembly, static (libraryName, _, _) =>
                 ResolveLibrary(libraryName)
             );
-            resolverInstalled = true;
+            _resolverInstalled = true;
         }
     }
 
@@ -148,19 +148,19 @@ internal sealed partial class NativeEditorHostTransport : IEditorHostTransport, 
 
     private sealed class RegisteredLibraryPath : IDisposable
     {
-        private readonly string libraryName;
-        private readonly string libraryPath;
-        private bool disposed;
+        private readonly string _libraryName;
+        private readonly string _libraryPath;
+        private bool _disposed;
 
         public RegisteredLibraryPath(string libraryName, string libraryPath)
         {
-            this.libraryName = libraryName;
-            this.libraryPath = libraryPath;
+            _libraryName = libraryName;
+            _libraryPath = libraryPath;
         }
 
         public void Dispose()
         {
-            if (disposed)
+            if (_disposed)
             {
                 return;
             }
@@ -168,15 +168,15 @@ internal sealed partial class NativeEditorHostTransport : IEditorHostTransport, 
             lock (ResolverGate)
             {
                 if (
-                    RegisteredLibraryPaths.TryGetValue(libraryName, out var registeredPath)
-                    && registeredPath == libraryPath
+                    RegisteredLibraryPaths.TryGetValue(_libraryName, out var registeredPath)
+                    && registeredPath == _libraryPath
                 )
                 {
-                    RegisteredLibraryPaths.Remove(libraryName);
+                    RegisteredLibraryPaths.Remove(_libraryName);
                 }
             }
 
-            disposed = true;
+            _disposed = true;
         }
     }
 }

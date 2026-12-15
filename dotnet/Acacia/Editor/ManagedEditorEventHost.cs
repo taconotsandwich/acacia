@@ -23,10 +23,10 @@ internal sealed class ManagedEditorEventHost(Action<EditorEventKind>? observer =
         Converters = { new MemberNameConverter<ConsoleLogLevel>() },
     };
 
-    private readonly List<(EditorEventKind Kind, Delegate Handler)> subscriptions = new();
-    private bool closed;
+    private readonly List<(EditorEventKind Kind, Delegate Handler)> _subscriptions = new();
+    private bool _closed;
 
-    internal int Count => subscriptions.Count;
+    internal int Count => _subscriptions.Count;
 
     public bool TryDispatch(EditorHostRequest request, out EditorHostResponse response)
     {
@@ -56,8 +56,8 @@ internal sealed class ManagedEditorEventHost(Action<EditorEventKind>? observer =
     /// <summary>Drop every subscription and refuse new ones.</summary>
     public void Close()
     {
-        closed = true;
-        subscriptions.Clear();
+        _closed = true;
+        _subscriptions.Clear();
     }
 
     /// <summary>
@@ -67,7 +67,7 @@ internal sealed class ManagedEditorEventHost(Action<EditorEventKind>? observer =
     public void Raise(string eventJson)
     {
         var (kind, argument) = Decode(eventJson);
-        var handlers = subscriptions
+        var handlers = _subscriptions
             .Where(subscription => subscription.Kind == kind)
             .Select(subscription => subscription.Handler)
             .ToArray();
@@ -120,7 +120,7 @@ internal sealed class ManagedEditorEventHost(Action<EditorEventKind>? observer =
     private EditorHostResponse Subscribe(EditorHostRequest request)
     {
         var (kind, handler) = Subscription(request);
-        if (closed)
+        if (_closed)
         {
             throw new InvalidOperationException(
                 "The editor code that subscribed to EditorEvents has unloaded. Subscribe from an [OnCodeInitializing] "
@@ -128,7 +128,7 @@ internal sealed class ManagedEditorEventHost(Action<EditorEventKind>? observer =
             );
         }
 
-        subscriptions.Add((kind, handler));
+        _subscriptions.Add((kind, handler));
         return EditorHostResponse.Success();
     }
 
@@ -136,12 +136,12 @@ internal sealed class ManagedEditorEventHost(Action<EditorEventKind>? observer =
     private EditorHostResponse Unsubscribe(EditorHostRequest request)
     {
         var (kind, handler) = Subscription(request);
-        var index = subscriptions.FindLastIndex(subscription =>
+        var index = _subscriptions.FindLastIndex(subscription =>
             subscription.Kind == kind && subscription.Handler.Equals(handler)
         );
         if (index >= 0)
         {
-            subscriptions.RemoveAt(index);
+            _subscriptions.RemoveAt(index);
         }
 
         return EditorHostResponse.Success();

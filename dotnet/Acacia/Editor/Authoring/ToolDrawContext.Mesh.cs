@@ -47,15 +47,15 @@ public sealed partial class ToolDrawContext
         }
 
         Begin("mesh");
-        writer.WriteString("mesh", mesh.Id.Value.ToString());
-        writer.WriteStartArray("world");
+        _writer.WriteString("mesh", mesh.Id.Value.ToString());
+        _writer.WriteStartArray("world");
         foreach (var element in elements)
         {
-            writer.WriteNumberValue(element);
+            _writer.WriteNumberValue(element);
         }
 
-        writer.WriteEndArray();
+        _writer.WriteEndArray();
         Write("tint", tint);
-        writer.WriteEndObject();
+        _writer.WriteEndObject();
     }
 }

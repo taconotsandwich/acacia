@@ -143,8 +143,8 @@ namespace Acacia.SourceGenerator
                 };
                 if (value == null || !GeneratorTypes.IsExactEngineType(type, type.Name))
                     return null;
-                const string Values = "global::Acacia.Engine.AudioSettingsDataValues.";
-                return Shape.Leaf(code, Values + "Read" + value + "({0})", Values + "Write" + value + "({0})");
+                const string values = "global::Acacia.Engine.AudioSettingsDataValues.";
+                return Shape.Leaf(code, values + "Read" + value + "({0})", values + "Write" + value + "({0})");
             }
 
             /// <summary>

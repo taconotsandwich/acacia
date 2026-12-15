@@ -4,7 +4,7 @@ namespace Acacia.Editor.Inspection;
 
 internal sealed partial class ComponentEditorRegistry
 {
-    private readonly Dictionary<string, ShownSection> shown = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, ShownSection> _shown = new(StringComparer.Ordinal);
 
     /// <summary>
     /// Show the Inspector's sections for component types with an editor and
@@ -32,7 +32,7 @@ internal sealed partial class ComponentEditorRegistry
             listed.TryAdd(section.Id, section);
         }
 
-        var gone = shown
+        var gone = _shown
             .Where(pair => !listed.TryGetValue(pair.Key, out var section) || section != pair.Value.Section)
             .Select(pair => pair.Key)
             .Order(StringComparer.Ordinal)
@@ -45,10 +45,10 @@ internal sealed partial class ComponentEditorRegistry
         var layouts = new List<ComponentEditorGuiLayout>(sections.Count);
         foreach (var section in sections)
         {
-            if (!shown.TryGetValue(section.Id, out var open))
+            if (!_shown.TryGetValue(section.Id, out var open))
             {
                 open = Open(section);
-                shown[section.Id] = open;
+                _shown[section.Id] = open;
             }
 
             layouts.Add(
@@ -78,7 +78,7 @@ internal sealed partial class ComponentEditorRegistry
     {
         foreach (var (id, canvas) in canvases)
         {
-            if (!shown.TryGetValue(id, out var open))
+            if (!_shown.TryGetValue(id, out var open))
             {
                 continue;
             }
@@ -87,7 +87,7 @@ internal sealed partial class ComponentEditorRegistry
                 canvas,
                 $"The inspector GUI of '{id}'",
                 $"The inspector GUI of '{id}' failed to present",
-                () => shown.TryGetValue(id, out var current) && ReferenceEquals(current, open)
+                () => _shown.TryGetValue(id, out var current) && ReferenceEquals(current, open)
             );
         }
     }
@@ -95,7 +95,7 @@ internal sealed partial class ComponentEditorRegistry
     /// <summary>Hide every shown section, in id order, before the editor code unloads.</summary>
     public void Close()
     {
-        foreach (var id in shown.Keys.Order(StringComparer.Ordinal).ToArray())
+        foreach (var id in _shown.Keys.Order(StringComparer.Ordinal).ToArray())
         {
             Hide(id);
         }
@@ -165,7 +165,7 @@ internal sealed partial class ComponentEditorRegistry
 
     private void Hide(string id)
     {
-        if (!shown.Remove(id, out var open) || open.Editor is null)
+        if (!_shown.Remove(id, out var open) || open.Editor is null)
         {
             return;
         }

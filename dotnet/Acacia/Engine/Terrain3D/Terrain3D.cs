@@ -294,12 +294,12 @@ public sealed partial class Terrain3D : Component3D
                 "CollisionResolution must be 0 or a positive power of two."
             );
 
-        const int Min = 8;
-        if (requested < Min)
+        const int min = 8;
+        if (requested < min)
             throw new ArgumentOutOfRangeException(
                 nameof(requested),
                 requested,
-                $"CollisionResolution must be 0 or at least {Min}."
+                $"CollisionResolution must be 0 or at least {min}."
             );
         if ((requested & (requested - 1)) != 0)
             throw new ArgumentException("CollisionResolution must be a power of two.", nameof(requested));

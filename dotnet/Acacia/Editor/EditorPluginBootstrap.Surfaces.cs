@@ -12,7 +12,7 @@ public static partial class EditorPluginBootstrap
 {
     [UnmanagedCallersOnly(EntryPoint = nameof(OpenStartupWindow))]
     public static unsafe int OpenStartupWindow(byte* windowIdPtr, int windowIdLen) =>
-        InvokeStartupString(windowIdPtr, windowIdLen, windowId => startupSession!.Windows.OpenById(windowId));
+        InvokeStartupString(windowIdPtr, windowIdLen, windowId => _startupSession!.Windows.OpenById(windowId));
 
     [UnmanagedCallersOnly(EntryPoint = nameof(CloseStartupWindow))]
     public static unsafe int CloseStartupWindow(byte* windowIdPtr, int windowIdLen) =>
@@ -24,7 +24,7 @@ public static partial class EditorPluginBootstrap
         InvokeStartupString(jsonPtr, jsonLen, json =>
         {
             using var request = JsonDocument.Parse(json);
-            startupSession!.Windows.AssetOpened(
+            _startupSession!.Windows.AssetOpened(
                 request.RootElement.GetProperty("id").GetString()!,
                 request.RootElement.GetProperty("asset").GetString()!,
                 request.RootElement.GetProperty("path").GetString()!
@@ -34,7 +34,7 @@ public static partial class EditorPluginBootstrap
     [UnmanagedCallersOnly(EntryPoint = nameof(PresentStartupWindows))]
     public static unsafe int PresentStartupWindows(byte* jsonPtr, int jsonLen) =>
         InvokeStartupString(jsonPtr, jsonLen, json =>
-            startupSession!.Present(
+            _startupSession!.Present(
                 JsonSerializer.Deserialize<Dictionary<string, ulong>>(json, JsonOptions)
                     ?? throw new ArgumentException("Window canvases must be an object.")
             )
@@ -43,19 +43,19 @@ public static partial class EditorPluginBootstrap
     [UnmanagedCallersOnly(EntryPoint = nameof(OpenStartupViewport))]
     public static unsafe int OpenStartupViewport(byte* viewportIdPtr, int viewportIdLen) =>
         InvokeStartupString(viewportIdPtr, viewportIdLen, viewportId =>
-            startupSession!.Overlays.OpenViewport(viewportId)
+            _startupSession!.Overlays.OpenViewport(viewportId)
         );
 
     [UnmanagedCallersOnly(EntryPoint = nameof(CloseStartupViewport))]
     public static unsafe int CloseStartupViewport(byte* viewportIdPtr, int viewportIdLen) =>
         InvokeStartupString(viewportIdPtr, viewportIdLen, viewportId =>
-            startupSession!.Overlays.CloseViewport(viewportId)
+            _startupSession!.Overlays.CloseViewport(viewportId)
         );
 
     [UnmanagedCallersOnly(EntryPoint = nameof(PresentStartupOverlays))]
     public static unsafe int PresentStartupOverlays(byte* jsonPtr, int jsonLen) =>
         InvokeStartupString(jsonPtr, jsonLen, json =>
-            startupSession!.Overlays.Present(
+            _startupSession!.Overlays.Present(
                 JsonSerializer.Deserialize<Dictionary<string, Dictionary<string, ulong>>>(json, JsonOptions)
                     ?? throw new ArgumentException("Overlay canvases must be an object.")
             )
@@ -65,7 +65,7 @@ public static partial class EditorPluginBootstrap
     [UnmanagedCallersOnly(EntryPoint = nameof(ShowStartupSettingsPage))]
     public static unsafe int ShowStartupSettingsPage(byte* pathPtr, int pathLen) =>
         InvokeStartupString(pathPtr, pathLen, path =>
-            startupSession!.SettingsPages.Show(path.Length == 0 ? null : path)
+            _startupSession!.SettingsPages.Show(path.Length == 0 ? null : path)
         );
 
     /// <summary>
@@ -76,7 +76,7 @@ public static partial class EditorPluginBootstrap
         InvokeStartupString(jsonPtr, jsonLen, json =>
         {
             using var request = JsonDocument.Parse(json);
-            startupSession!.SettingsPages.Present(
+            _startupSession!.SettingsPages.Present(
                 request.RootElement.GetProperty("instance").GetUInt64(),
                 request.RootElement.GetProperty("canvas").GetUInt64()
             );

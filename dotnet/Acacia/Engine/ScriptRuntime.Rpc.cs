@@ -16,11 +16,11 @@ public static partial class ScriptRuntime
     {
         if (networkType == 0)
             throw new ArgumentOutOfRangeException(nameof(networkType));
-        lock (s_rpcMethods)
-            s_rpcMethods.GetValue(typeof(T), static _ => new RpcRegistration()).NetworkType = networkType;
+        lock (RpcMethods)
+            RpcMethods.GetValue(typeof(T), static _ => new RpcRegistration()).NetworkType = networkType;
     }
 
-    private static readonly ConditionalWeakTable<Type, RpcRegistration> s_rpcMethods = new();
+    private static readonly ConditionalWeakTable<Type, RpcRegistration> RpcMethods = new();
 
     public static void RegisterRpcMethods<T>(ReadOnlySpan<ScriptRpcMethod> methods)
         where T : AcaciaScript, IGeneratedScriptMethods
@@ -39,17 +39,17 @@ public static partial class ScriptRuntime
             )
                 throw new ArgumentException("Script RPC metadata is invalid.", nameof(methods));
         }
-        lock (s_rpcMethods)
+        lock (RpcMethods)
         {
-            s_rpcMethods.GetValue(typeof(T), static _ => new RpcRegistration()).Methods = methods.ToArray();
+            RpcMethods.GetValue(typeof(T), static _ => new RpcRegistration()).Methods = methods.ToArray();
         }
     }
 
     private static void RegisterNativeNetworkMetadata(ulong scriptType)
     {
-        foreach ((Type managedType, ulong typeId) in s_typeIdsByManagedType)
+        foreach ((Type managedType, ulong typeId) in TypeIdsByManagedType)
         {
-            if (typeId != scriptType || !s_rpcMethods.TryGetValue(managedType, out RpcRegistration? registration))
+            if (typeId != scriptType || !RpcMethods.TryGetValue(managedType, out RpcRegistration? registration))
                 continue;
             if (registration.NetworkType != 0)
             {

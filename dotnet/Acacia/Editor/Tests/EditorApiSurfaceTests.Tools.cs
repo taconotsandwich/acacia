@@ -210,13 +210,13 @@ public sealed partial class EditorApiSurfaceTests
 
     private sealed class LoggingTool : EditorTool
     {
-        private readonly string name;
-        private readonly List<string> log;
+        private readonly string _name;
+        private readonly List<string> _log;
 
         public LoggingTool(string name, List<string> log)
         {
-            this.name = name;
-            this.log = log;
+            _name = name;
+            _log = log;
         }
 
         public bool Available { get; init; } = true;
@@ -225,15 +225,15 @@ public sealed partial class EditorApiSurfaceTests
 
         public override bool IsAvailable()
         {
-            log.Add(name + ":available");
+            _log.Add(_name + ":available");
             return Available;
         }
 
-        protected override void OnEnable() => log.Add(name + ":enable");
+        protected override void OnEnable() => _log.Add(_name + ":enable");
 
         protected override void OnActivated()
         {
-            log.Add(name + ":activated");
+            _log.Add(_name + ":activated");
             if (ThrowOnActivated)
             {
                 throw new InvalidOperationException("activation failed");
@@ -242,24 +242,24 @@ public sealed partial class EditorApiSurfaceTests
 
         protected override ToolResponse OnPointer(in ToolPointerEvent e)
         {
-            log.Add($"{name}:{e.Phase}:{e.Modifiers}");
+            _log.Add($"{_name}:{e.Phase}:{e.Modifiers}");
             return ToolResponse.Captured;
         }
 
         protected override ToolResponse OnKey(in ToolKeyEvent e)
         {
-            log.Add($"{name}:key:{e.Key}:{e.Pressed}");
+            _log.Add($"{_name}:key:{e.Key}:{e.Pressed}");
             return ToolResponse.Handled;
         }
 
         protected override void OnDraw(ToolDrawContext draw)
         {
-            log.Add(name + ":draw");
+            _log.Add(_name + ":draw");
             draw.Line(Vector3.Zero, new Vector3(1f, 2f, 3f), Color.Red);
         }
 
-        protected override void OnWillBeDeactivated() => log.Add(name + ":deactivated");
+        protected override void OnWillBeDeactivated() => _log.Add(_name + ":deactivated");
 
-        protected override void OnDisable() => log.Add(name + ":disable");
+        protected override void OnDisable() => _log.Add(_name + ":disable");
     }
 }

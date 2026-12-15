@@ -10,18 +10,18 @@ namespace Acacia.Engine.Http;
 
 public static class HttpTypeRegistry
 {
-    private static readonly object s_gate = new();
-    private static readonly HttpTypeRegistrationScope s_permanent = new();
-    private static readonly ConditionalWeakTable<AssemblyLoadContext, HttpTypeRegistrationScope> s_collectibleScopes =
+    private static readonly object Gate = new();
+    private static readonly HttpTypeRegistrationScope Permanent = new();
+    private static readonly ConditionalWeakTable<AssemblyLoadContext, HttpTypeRegistrationScope> CollectibleScopes =
         new();
-    private static WeakReference<AssemblyLoadContext>? s_activeGameplayContext;
-    private static int s_version;
+    private static WeakReference<AssemblyLoadContext>? _activeGameplayContext;
+    private static int _version;
 
     public static void Register(JsonSerializerContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
 
-        lock (s_gate)
+        lock (Gate)
         {
             HttpTypeRegistrationScope? active = TryGetActiveGameplayScope(out AssemblyLoadContext? activeContext);
             AssemblyLoadContext owner = active is not null
@@ -44,7 +44,7 @@ public static class HttpTypeRegistry
     {
         ArgumentNullException.ThrowIfNull(typeInfo);
 
-        lock (s_gate)
+        lock (Gate)
         {
             HttpTypeRegistrationScope? active = TryGetActiveGameplayScope(out AssemblyLoadContext? activeContext);
             AssemblyLoadContext owner = active is not null
@@ -59,7 +59,7 @@ public static class HttpTypeRegistry
 
     public static bool TryGet<T>(out JsonTypeInfo<T>? typeInfo)
     {
-        lock (s_gate)
+        lock (Gate)
         {
             HttpTypeRegistrationScope? active = TryGetActiveGameplayScope(out _);
             HttpTypeRegistrationScope? cache = active;
@@ -68,13 +68,13 @@ public static class HttpTypeRegistry
                 AssemblyLoadContext owner = AssemblyLoadContext.GetLoadContext(typeof(T).Assembly)
                     ?? AssemblyLoadContext.Default;
                 if (!owner.IsCollectible)
-                    cache = s_permanent;
+                    cache = Permanent;
             }
 
             if (
                 cache is not null
                 && cache.Cache.TryGetValue(typeof(T), out HttpTypeCacheEntry cached)
-                && cached.Version == s_version
+                && cached.Version == _version
             )
             {
                 typeInfo = cached.TypeInfo as JsonTypeInfo<T>;
@@ -89,7 +89,7 @@ public static class HttpTypeRegistry
                 );
             }
 
-            cache?.Cache[typeof(T)] = new HttpTypeCacheEntry(s_version, match);
+            cache?.Cache[typeof(T)] = new HttpTypeCacheEntry(_version, match);
             typeInfo = match as JsonTypeInfo<T>;
             return typeInfo is not null;
         }
@@ -115,7 +115,7 @@ public static class HttpTypeRegistry
                 nameof(context)
             );
 
-        lock (s_gate)
+        lock (Gate)
         {
             if (TryGetActiveGameplayScope(out AssemblyLoadContext? active) is not null)
             {
@@ -126,12 +126,12 @@ public static class HttpTypeRegistry
                 );
             }
 
-            HttpTypeRegistrationScope scope = s_collectibleScopes.GetValue(
+            HttpTypeRegistrationScope scope = CollectibleScopes.GetValue(
                 context,
                 static _ => new HttpTypeRegistrationScope()
             );
             scope.Clear();
-            s_activeGameplayContext = new WeakReference<AssemblyLoadContext>(context);
+            _activeGameplayContext = new WeakReference<AssemblyLoadContext>(context);
             AdvanceVersion();
         }
     }
@@ -139,7 +139,7 @@ public static class HttpTypeRegistry
     internal static void EndGameplayScope(AssemblyLoadContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
-        lock (s_gate)
+        lock (Gate)
         {
             HttpTypeRegistrationScope? active = TryGetActiveGameplayScope(out AssemblyLoadContext? activeContext);
             if (active is null || !ReferenceEquals(activeContext, context))
@@ -149,8 +149,8 @@ public static class HttpTypeRegistry
             AcaciaHttp.ReleaseGameplayAssembly(context);
 #endif
             active.Clear();
-            s_collectibleScopes.Remove(context);
-            s_activeGameplayContext = null;
+            CollectibleScopes.Remove(context);
+            _activeGameplayContext = null;
             AdvanceVersion();
         }
     }
@@ -159,7 +159,7 @@ public static class HttpTypeRegistry
     {
         get
         {
-            lock (s_gate)
+            lock (Gate)
             {
                 HttpTypeRegistrationScope? active = TryGetActiveGameplayScope(out _);
                 return active is null ? 0 : active.Contexts.Count + active.Explicit.Count;
@@ -170,7 +170,7 @@ public static class HttpTypeRegistry
     internal static void WithActiveGameplayOwner(Action<AssemblyLoadContext?> operation)
     {
         ArgumentNullException.ThrowIfNull(operation);
-        lock (s_gate)
+        lock (Gate)
         {
             HttpTypeRegistrationScope? active = TryGetActiveGameplayScope(out AssemblyLoadContext? activeContext);
             operation(active is null ? null : activeContext);
@@ -190,7 +190,7 @@ public static class HttpTypeRegistry
     private static HttpTypeRegistrationScope GetRegistrationScope(AssemblyLoadContext owner)
     {
         if (!owner.IsCollectible)
-            return s_permanent;
+            return Permanent;
 
         HttpTypeRegistrationScope? active = TryGetActiveGameplayScope(out AssemblyLoadContext? activeContext);
         if (active is null || !ReferenceEquals(activeContext, owner))
@@ -269,13 +269,13 @@ public static class HttpTypeRegistry
     private static HttpTypeRegistrationScope? TryGetActiveGameplayScope(out AssemblyLoadContext? context)
     {
         context = null;
-        if (s_activeGameplayContext is null || !s_activeGameplayContext.TryGetTarget(out AssemblyLoadContext? active))
+        if (_activeGameplayContext is null || !_activeGameplayContext.TryGetTarget(out AssemblyLoadContext? active))
         {
             return null;
         }
 
         context = active;
-        return s_collectibleScopes.TryGetValue(active, out HttpTypeRegistrationScope? scope) ? scope : null;
+        return CollectibleScopes.TryGetValue(active, out HttpTypeRegistrationScope? scope) ? scope : null;
     }
 
     private static JsonTypeInfo? Find(Type type, HttpTypeRegistrationScope? active)
@@ -284,14 +284,14 @@ public static class HttpTypeRegistry
         {
             return activeExplicit;
         }
-        if (s_permanent.Explicit.TryGetValue(type, out JsonTypeInfo? permanentExplicit))
+        if (Permanent.Explicit.TryGetValue(type, out JsonTypeInfo? permanentExplicit))
             return permanentExplicit;
 
         JsonTypeInfo? match = null;
         if (active is not null)
             match = FindInScope(type, active);
 
-        JsonTypeInfo? permanent = FindInScope(type, s_permanent);
+        JsonTypeInfo? permanent = FindInScope(type, Permanent);
         if (match is not null && permanent is not null && !ReferenceEquals(match, permanent))
             ThrowAmbiguous(type);
         return match ?? permanent;
@@ -324,7 +324,7 @@ public static class HttpTypeRegistry
     {
         checked
         {
-            s_version++;
+            _version++;
         }
     }
 

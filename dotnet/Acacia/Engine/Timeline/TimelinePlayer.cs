@@ -251,11 +251,11 @@ public partial class TimelinePlayer : AcaciaScript, IUpdate, IStart, ILateUpdate
         catch (AggregateException failures)
         {
             foreach (var failure in failures.InnerExceptions)
-                s_errorSink($"TimelinePlayer on {Entity}: {failure}");
+                _errorSink($"TimelinePlayer on {Entity}: {failure}");
         }
         catch (Exception failure) when (failure is not EngineAccessException)
         {
-            s_errorSink($"TimelinePlayer on {Entity}: {failure}");
+            _errorSink($"TimelinePlayer on {Entity}: {failure}");
         }
     }
 

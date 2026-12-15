@@ -15,7 +15,7 @@ namespace Acacia.Engine.Networking;
 internal static class SessionManager
 {
     private static NetSession? _default;
-    private static readonly object _lock = new();
+    private static readonly object Lock = new();
     private static readonly List<NetSession> FailedAdministrativeSessions = new();
 
     public static NetSession Default
@@ -24,7 +24,7 @@ internal static class SessionManager
         {
             if (_default != null)
                 return _default;
-            lock (_lock)
+            lock (Lock)
             {
                 _default ??= NetSession.CreateDefault();
             }
@@ -34,7 +34,7 @@ internal static class SessionManager
 
     internal static bool TryGetExistingDefault([NotNullWhen(true)] out NetSession? session)
     {
-        lock (_lock)
+        lock (Lock)
         {
             session = _default;
             return session is not null;
@@ -44,7 +44,7 @@ internal static class SessionManager
     /// <summary>For tests / teardown: replace the default session.</summary>
     internal static void ResetDefault(NetSession? replacement = null)
     {
-        lock (_lock)
+        lock (Lock)
         {
             var existing = _default;
             existing?.Dispose();
@@ -55,7 +55,7 @@ internal static class SessionManager
     internal static bool ResetForPlayExit()
     {
         NetSession[] retained;
-        lock (_lock)
+        lock (Lock)
         {
             _default = null;
             retained = FailedAdministrativeSessions.ToArray();
@@ -68,7 +68,7 @@ internal static class SessionManager
             if (!session.AbandonForPlayExit())
             {
                 succeeded = false;
-                lock (_lock)
+                lock (Lock)
                     FailedAdministrativeSessions.Add(session);
             }
         }
@@ -78,7 +78,7 @@ internal static class SessionManager
     internal static bool QuiesceManagedBackendsForPlayExit()
     {
         NetSession[] sessions;
-        lock (_lock)
+        lock (Lock)
         {
             IEnumerable<NetSession> tracked = FailedAdministrativeSessions.Concat(NetPump.SnapshotForPlayExit());
             if (_default is not null)
@@ -104,7 +104,7 @@ internal static class SessionManager
     {
         get
         {
-            lock (_lock)
+            lock (Lock)
             {
                 return _default is null && FailedAdministrativeSessions.Count == 0 && NetPump.IsEmpty;
             }

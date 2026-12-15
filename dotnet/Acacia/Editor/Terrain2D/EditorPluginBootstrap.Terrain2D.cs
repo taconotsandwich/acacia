@@ -6,14 +6,14 @@ namespace Acacia.Editor;
 public static partial class EditorPluginBootstrap
 {
     [ThreadStatic]
-    private static byte[]? terrainToolResponse;
+    private static byte[]? _terrainToolResponse;
 
     [UnmanagedCallersOnly(EntryPoint = nameof(InvokeTerrain2DShapeTool))]
     public static unsafe int InvokeTerrain2DShapeTool(byte* request, int length, byte* output, int capacity)
     {
         if (request is not null)
         {
-            terrainToolResponse = null;
+            _terrainToolResponse = null;
             if (length < 0)
                 return ToolFailed(new ArgumentException("Invalid terrain tool request length."));
             var bytes = new ReadOnlySpan<byte>(request, length).ToArray();
@@ -25,7 +25,7 @@ public static partial class EditorPluginBootstrap
                 var active = Terrain2DShapeTool.Active;
                 if (api == EditorRoutes.TERRAIN2D_SHAPE_TOOL_GET_STATE)
                 {
-                    terrainToolResponse = JsonSerializer.SerializeToUtf8Bytes(
+                    _terrainToolResponse = JsonSerializer.SerializeToUtf8Bytes(
                         new
                         {
                             active = active is not null,
@@ -41,15 +41,15 @@ public static partial class EditorPluginBootstrap
                         checked((int)arguments["index"].AsI64()),
                         NativeEditorHostWire.ShapePointValue(arguments["point"])
                     );
-                    terrainToolResponse = "null"u8.ToArray();
+                    _terrainToolResponse = "null"u8.ToArray();
                 }
                 else
                     throw new ArgumentException("Unknown terrain tool operation.");
-                return terrainToolResponse.Length;
+                return _terrainToolResponse.Length;
             });
         }
-        var response = terrainToolResponse;
-        terrainToolResponse = null;
+        var response = _terrainToolResponse;
+        _terrainToolResponse = null;
         if (output is null || response is null || capacity < response.Length)
             return ToolFailed(new ArgumentException("Terrain tool response was read without a request."));
         response.CopyTo(new Span<byte>(output, capacity));

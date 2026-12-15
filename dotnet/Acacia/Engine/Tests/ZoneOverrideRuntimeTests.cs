@@ -201,7 +201,7 @@ public sealed partial class ZoneOverrideRuntimeTests
         {
             using (var batch = ZoneOverrideRegistry.BeginRegistration("acacia-audio-spatial-test"))
             {
-                using var _s = batch.Register<AudioReverbSend>();
+                using var s = batch.Register<AudioReverbSend>();
                 batch.Commit();
             }
 

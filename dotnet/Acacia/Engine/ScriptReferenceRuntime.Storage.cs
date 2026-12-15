@@ -271,7 +271,7 @@ public static partial class ScriptReferenceRuntime
         lock (Gate)
         {
             if (MissingFactoryWarnings.Add((typeId, canonicalTypeName)))
-                warningSink = WarningSink;
+                warningSink = _warningSink;
         }
 
         warningSink?.Invoke(
@@ -303,7 +303,7 @@ public static partial class ScriptReferenceRuntime
     {
         ArgumentNullException.ThrowIfNull(warningSink);
         lock (Gate)
-            WarningSink = warningSink;
+            _warningSink = warningSink;
     }
 
     private static void Reset(bool resetTestSeams)
@@ -315,7 +315,7 @@ public static partial class ScriptReferenceRuntime
             MissingFactoryWarnings.Clear();
             if (resetTestSeams)
             {
-                WarningSink = static message => Debug.LogWarningAlways(message, "ScriptReference");
+                _warningSink = static message => Debug.LogWarningAlways(message, "ScriptReference");
             }
         }
         ResetForeignReferences();

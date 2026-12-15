@@ -376,7 +376,7 @@ public static partial class TimelineBlendCoordinator
     /// <summary>Drop pending posts, owners and reported mismatches without restoring anything.</summary>
     internal static void ResetForPlayExit()
     {
-        s_checkpointGeneration++;
+        _checkpointGeneration++;
         Pending.Clear();
         Owned.Clear();
         ReportedMismatches.Clear();

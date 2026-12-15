@@ -12,7 +12,7 @@ namespace Acacia.Editor;
 public static partial class EditorPluginBootstrap
 {
     [ThreadStatic]
-    private static byte[]? toolDrawing;
+    private static byte[]? _toolDrawing;
 
     /// <summary>
     /// Activate the tool <paramref name="idPtr"/> names, or none for an empty id: 1 when active, 0 when not available.
@@ -90,7 +90,7 @@ public static partial class EditorPluginBootstrap
     {
         if (request is not null)
         {
-            toolDrawing = null;
+            _toolDrawing = null;
             if (length < 0)
             {
                 return ToolFailed(new ArgumentException("Managed editor tool drawing received an invalid view."));
@@ -100,13 +100,13 @@ public static partial class EditorPluginBootstrap
             return InvokeStartupTool(null, 0, (tools, _) =>
             {
                 var (viewProjection, size) = ToolDrawContext.ReadView(view);
-                toolDrawing = tools.Draw(viewProjection, size);
-                return toolDrawing.Length;
+                _toolDrawing = tools.Draw(viewProjection, size);
+                return _toolDrawing.Length;
             });
         }
 
-        var drawing = toolDrawing;
-        toolDrawing = null;
+        var drawing = _toolDrawing;
+        _toolDrawing = null;
         if (output is null || drawing is null || capacity < drawing.Length)
         {
             return ToolFailed(new ArgumentException("Managed editor tool drawing was read without being drawn."));
@@ -123,11 +123,11 @@ public static partial class EditorPluginBootstrap
     {
         try
         {
-            startupError = null;
+            _startupError = null;
             var text = textPtr is null && textLen == 0 ? string.Empty : DecodeString(textPtr, textLen);
             lock (StartupGate)
             {
-                var session = startupSession
+                var session = _startupSession
                     ?? throw new InvalidOperationException("No managed editor startup session is loaded.");
                 var result = 0;
                 session.Invoke(() => result = callback(session.Tools, text));
@@ -142,7 +142,7 @@ public static partial class EditorPluginBootstrap
 
     private static int ToolFailed(Exception error)
     {
-        startupError = Encoding.UTF8.GetBytes(error.ToString());
+        _startupError = Encoding.UTF8.GetBytes(error.ToString());
         Console.Error.WriteLine("Acacia editor tool callback failed: " + error);
         return -2;
     }

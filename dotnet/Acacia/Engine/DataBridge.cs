@@ -12,10 +12,10 @@ namespace Acacia.Engine;
 [EditorBrowsable(EditorBrowsableState.Never)]
 public static class DataBridge
 {
-    private static readonly Dictionary<AssetId, AcaciaDataAsset> _cache = new();
-    private static readonly Dictionary<AssetId, DataAssetSource> _sources = new();
-    private static readonly Dictionary<ulong, DataTypeRegistration> _typesById = new();
-    private static readonly Dictionary<string, DataTypeRegistration> _typesByName = new(StringComparer.Ordinal);
+    private static readonly Dictionary<AssetId, AcaciaDataAsset> Cache = new();
+    private static readonly Dictionary<AssetId, DataAssetSource> Sources = new();
+    private static readonly Dictionary<ulong, DataTypeRegistration> TypesById = new();
+    private static readonly Dictionary<string, DataTypeRegistration> TypesByName = new(StringComparer.Ordinal);
 
     public static void RegisterEngineDataTypes() => DataRegistration.RegisterAll();
 
@@ -37,7 +37,7 @@ public static class DataBridge
         ArgumentNullException.ThrowIfNull(create);
         ArgumentNullException.ThrowIfNull(populate);
 
-        if (_typesByName.TryGetValue(typeName, out var existing) && existing.TypeId != typeId)
+        if (TypesByName.TryGetValue(typeName, out var existing) && existing.TypeId != typeId)
         {
             throw new InvalidOperationException(
                 $"Data types '{existing.DataType.FullName}' and '{dataType.FullName}' are both named "
@@ -52,8 +52,8 @@ public static class DataBridge
             populate,
             GameplayRegistrationOwner.Resolve(create, populate)
         );
-        _typesById[typeId] = registration;
-        _typesByName[typeName] = registration;
+        TypesById[typeId] = registration;
+        TypesByName[typeName] = registration;
     }
 
     /// <summary>
@@ -135,7 +135,7 @@ public static class DataBridge
         if (TryCreateSpecialDataAsset(typeName, fields, out var special))
         {
             special.Id = assetId;
-            _cache[assetId] = special;
+            Cache[assetId] = special;
             RememberSource(assetId, typeId, sourcePayload);
             return 0;
         }
@@ -148,7 +148,7 @@ public static class DataBridge
         registration.Populate(instance, fields);
         instance.Id = assetId;
 
-        _cache[assetId] = instance;
+        Cache[assetId] = instance;
         RememberSource(assetId, typeId, sourcePayload);
         return 0;
     }
@@ -167,8 +167,8 @@ public static class DataBridge
         try
         {
             var assetId = ParseAssetId(ReadStrictUtf8(assetIdPtr, assetIdLen, nameof(assetIdPtr)));
-            _cache.Remove(assetId);
-            _sources.Remove(assetId);
+            Cache.Remove(assetId);
+            Sources.Remove(assetId);
             return 0;
         }
         catch
@@ -184,7 +184,7 @@ public static class DataBridge
     {
         if (assetId.IsEmpty)
             return null;
-        return _cache.TryGetValue(assetId, out var data) ? data : null;
+        return Cache.TryGetValue(assetId, out var data) ? data : null;
     }
 
     internal static T? GetCached<T>(AssetRef<T> asset)
@@ -201,8 +201,8 @@ public static class DataBridge
         RuntimeReferenceGuards.RequireAssetId(assetId, nameof(assetId));
         ArgumentNullException.ThrowIfNull(asset);
         asset.Id = assetId;
-        _cache[assetId] = asset;
-        _sources.Remove(assetId);
+        Cache[assetId] = asset;
+        Sources.Remove(assetId);
     }
 
     /// <summary>
@@ -221,8 +221,8 @@ public static class DataBridge
 
     internal static void ClearCache()
     {
-        _cache.Clear();
-        _sources.Clear();
+        Cache.Clear();
+        Sources.Clear();
     }
 
     internal static void ReleaseGameplayAssembly(AssemblyLoadContext context)
@@ -232,25 +232,25 @@ public static class DataBridge
         TreeSerializer.ReleaseGameplayAssembly(context);
 
         foreach (
-            ulong typeId in _typesById
+            ulong typeId in TypesById
                 .Where(pair => ReferenceEquals(pair.Value.Owner, context))
                 .Select(static pair => pair.Key)
                 .ToArray()
         )
         {
-            _typesById.Remove(typeId);
+            TypesById.Remove(typeId);
         }
         foreach (
-            string typeName in _typesByName
+            string typeName in TypesByName
                 .Where(pair => ReferenceEquals(pair.Value.Owner, context))
                 .Select(static pair => pair.Key)
                 .ToArray()
         )
         {
-            _typesByName.Remove(typeName);
+            TypesByName.Remove(typeName);
         }
         foreach (
-            AssetId assetId in _cache
+            AssetId assetId in Cache
                 .Where(pair =>
                     ReferenceEquals(AssemblyLoadContext.GetLoadContext(pair.Value.GetType().Assembly), context)
                 )
@@ -258,15 +258,15 @@ public static class DataBridge
                 .ToArray()
         )
         {
-            _cache.Remove(assetId);
+            Cache.Remove(assetId);
         }
     }
 
     internal static void RehydrateGameplayAssets()
     {
-        foreach ((AssetId assetId, DataAssetSource source) in _sources.ToArray())
+        foreach ((AssetId assetId, DataAssetSource source) in Sources.ToArray())
         {
-            if (!_cache.ContainsKey(assetId))
+            if (!Cache.ContainsKey(assetId))
                 _ = CacheDataAsset(assetId, source.TypeId, source.Payload);
         }
     }
@@ -274,7 +274,7 @@ public static class DataBridge
     internal static int ReloadCachedDataAsset(AssetId assetId, ReadOnlySpan<byte> payload)
     {
         RuntimeReferenceGuards.RequireAssetId(assetId, nameof(assetId));
-        if (!_cache.TryGetValue(assetId, out var instance))
+        if (!Cache.TryGetValue(assetId, out var instance))
             return Failed(-1, $"Data asset '{assetId}' is not loaded, so it cannot be reloaded.");
 
         var (typeName, fields) = BinaryValueReader.Parse(payload);
@@ -289,7 +289,7 @@ public static class DataBridge
         byte[] sourcePayload
     )
     {
-        ulong typeId = _sources.TryGetValue(assetId, out DataAssetSource source) ? source.TypeId : 0;
+        ulong typeId = Sources.TryGetValue(assetId, out DataAssetSource source) ? source.TypeId : 0;
         if (TryReloadSpecialDataAsset(instance, typeName, fields))
         {
             RememberSource(assetId, typeId, sourcePayload);
@@ -309,7 +309,7 @@ public static class DataBridge
 
     private static void RememberSource(AssetId assetId, ulong typeId, byte[] sourcePayload)
     {
-        _sources[assetId] = new DataAssetSource(typeId, sourcePayload);
+        Sources[assetId] = new DataAssetSource(typeId, sourcePayload);
     }
 
     private static AssetId ParseAssetId(string value) =>
@@ -333,10 +333,10 @@ public static class DataBridge
 
     private static DataTypeRegistration? ResolveRegistration(ulong typeId, string typeName)
     {
-        if (typeId != 0 && _typesById.TryGetValue(typeId, out var byId))
+        if (typeId != 0 && TypesById.TryGetValue(typeId, out var byId))
             return byId;
 
-        return _typesByName.TryGetValue(typeName, out var byName) ? byName : null;
+        return TypesByName.TryGetValue(typeName, out var byName) ? byName : null;
     }
 
     private static bool TryCreateSpecialDataAsset(

@@ -18,30 +18,30 @@ public static partial class ScriptBridge
 
     private readonly record struct FrameFlushHook(Action Flush, Action? Discard);
 
-    private static readonly object s_frameFlushLock = new();
-    private static FrameFlushHook[] s_frameFlushHooks = Array.Empty<FrameFlushHook>();
+    private static readonly object FrameFlushLock = new();
+    private static FrameFlushHook[] _frameFlushHooks = Array.Empty<FrameFlushHook>();
 
     internal static void RegisterFrameFlush(Action flush, Action? discard = null)
     {
         ArgumentNullException.ThrowIfNull(flush);
-        lock (s_frameFlushLock)
+        lock (FrameFlushLock)
         {
-            foreach (FrameFlushHook existing in s_frameFlushHooks)
+            foreach (FrameFlushHook existing in _frameFlushHooks)
             {
                 if (existing.Flush == flush)
                     return;
             }
 
-            var next = new FrameFlushHook[s_frameFlushHooks.Length + 1];
-            Array.Copy(s_frameFlushHooks, next, s_frameFlushHooks.Length);
-            next[s_frameFlushHooks.Length] = new FrameFlushHook(flush, discard);
-            Volatile.Write(ref s_frameFlushHooks, next);
+            var next = new FrameFlushHook[_frameFlushHooks.Length + 1];
+            Array.Copy(_frameFlushHooks, next, _frameFlushHooks.Length);
+            next[_frameFlushHooks.Length] = new FrameFlushHook(flush, discard);
+            Volatile.Write(ref _frameFlushHooks, next);
         }
     }
 
     private static void FlushFrameCallbacks()
     {
-        FrameFlushHook[] hooks = Volatile.Read(ref s_frameFlushHooks);
+        FrameFlushHook[] hooks = Volatile.Read(ref _frameFlushHooks);
         for (int i = 0; i < hooks.Length; i++)
         {
             try
@@ -57,7 +57,7 @@ public static partial class ScriptBridge
 
     private static void DiscardFrameCallbacks()
     {
-        FrameFlushHook[] hooks = Volatile.Read(ref s_frameFlushHooks);
+        FrameFlushHook[] hooks = Volatile.Read(ref _frameFlushHooks);
         for (int i = 0; i < hooks.Length; i++)
         {
             Action? discard = hooks[i].Discard;

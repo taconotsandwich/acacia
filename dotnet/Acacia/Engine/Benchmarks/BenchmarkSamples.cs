@@ -96,8 +96,8 @@ internal static class BenchmarkSamples
     {
         string headPath = Path.Combine(root, "imports", "assets.registry");
         string head = ReadNonempty(headPath, "project import HEAD");
-        const string ImportStoreSchema = "0";
-        const string prefix = "schema = " + ImportStoreSchema + "\ngeneration_sha256 = \"";
+        const string importStoreSchema = "0";
+        const string prefix = "schema = " + importStoreSchema + "\ngeneration_sha256 = \"";
         const string suffix = "\"\n";
         if (!head.StartsWith(prefix, StringComparison.Ordinal) || !head.EndsWith(suffix, StringComparison.Ordinal))
         {
@@ -167,7 +167,7 @@ internal static class BenchmarkSamples
 
     private static void RequireStartupWorldFormat(string world, string path)
     {
-        const string NodeFileFormat = "0";
+        const string nodeFileFormat = "0";
         bool inNodeFile = false;
         foreach (string rawLine in world.Split('\n'))
         {
@@ -182,10 +182,10 @@ internal static class BenchmarkSamples
 
             int equals = line.IndexOf('=');
             string value = equals >= 0 ? line[(equals + 1)..].Trim() : string.Empty;
-            if (string.Equals(value, NodeFileFormat, StringComparison.Ordinal))
+            if (string.Equals(value, nodeFileFormat, StringComparison.Ordinal))
                 return;
             throw new InvalidOperationException(
-                $"Startup world {path} node file: unsupported version {value}; expected {NodeFileFormat}."
+                $"Startup world {path} node file: unsupported version {value}; expected {nodeFileFormat}."
             );
         }
         throw new InvalidOperationException($"Startup world {path} node file: version is missing.");

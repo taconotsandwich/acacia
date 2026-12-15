@@ -8,9 +8,9 @@ namespace Acacia.Editor;
 public static partial class EditorPluginBootstrap
 {
     [ThreadStatic]
-    private static byte[]? componentEditorReply;
+    private static byte[]? _componentEditorReply;
 
-    private static GCHandle componentEditorSectionsHandle;
+    private static GCHandle _componentEditorSectionsHandle;
 
     /// <summary>
     /// Run one <see cref="ComponentEditor{T}"/> hook of the committed session.
@@ -25,18 +25,18 @@ public static partial class EditorPluginBootstrap
     {
         try
         {
-            startupError = null;
+            _startupError = null;
             if (request is not null)
             {
-                componentEditorReply = null;
+                _componentEditorReply = null;
                 var hook = JsonSerializer.Deserialize<ComponentEditorRequest>(
                     DecodeString(request, requestLength),
                     JsonOptions
                 ) ?? throw new ArgumentException("The component editor request was empty.");
-                componentEditorReply = JsonSerializer.SerializeToUtf8Bytes(RunComponentEditor(hook), JsonOptions);
+                _componentEditorReply = JsonSerializer.SerializeToUtf8Bytes(RunComponentEditor(hook), JsonOptions);
             }
 
-            var bytes = componentEditorReply;
+            var bytes = _componentEditorReply;
             if (bytes is null)
             {
                 return -1;
@@ -48,13 +48,13 @@ public static partial class EditorPluginBootstrap
             }
 
             bytes.CopyTo(new Span<byte>(output, capacity));
-            componentEditorReply = null;
+            _componentEditorReply = null;
             return bytes.Length;
         }
         catch (Exception error)
         {
-            componentEditorReply = null;
-            startupError = Encoding.UTF8.GetBytes(error.ToString());
+            _componentEditorReply = null;
+            _startupError = Encoding.UTF8.GetBytes(error.ToString());
             Console.Error.WriteLine("Acacia component editor failed: " + error);
             return -2;
         }
@@ -84,7 +84,7 @@ public static partial class EditorPluginBootstrap
         );
         if (code == 0)
         {
-            PinJson(ref componentEditorSectionsHandle, layouts, resultJsonPtr, resultJsonLen);
+            PinJson(ref _componentEditorSectionsHandle, layouts, resultJsonPtr, resultJsonLen);
         }
 
         return code;
@@ -94,7 +94,7 @@ public static partial class EditorPluginBootstrap
     {
         lock (StartupGate)
         {
-            var session = startupSession
+            var session = _startupSession
                 ?? throw new InvalidOperationException("No managed editor startup session is loaded.");
             ComponentEditorReply? reply = null;
             session.Invoke(() => reply = session.ComponentEditors.Run(request));

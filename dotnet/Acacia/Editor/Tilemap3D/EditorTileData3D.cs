@@ -8,14 +8,14 @@ namespace Acacia.Editor;
 internal sealed class EditorTileData3D : ITileData3D
 {
     private static readonly JsonSerializerOptions Json = new() { PropertyNameCaseInsensitive = true };
-    private string? bytes;
+    private string? _bytes;
 
     internal EditorTileData3D(byte[]? source)
     {
-        bytes = source is null ? null : Convert.ToBase64String(source);
+        _bytes = source is null ? null : Convert.ToBase64String(source);
         try
         {
-            bytes = Query<string>(new { kind = source is null ? "new" : "decode" });
+            _bytes = Query<string>(new { kind = source is null ? "new" : "decode" });
         }
         catch (ArgumentException error) when (source is not null)
         {
@@ -23,7 +23,7 @@ internal sealed class EditorTileData3D : ITileData3D
         }
     }
 
-    public byte[] ToBytes() => Convert.FromBase64String(bytes!);
+    public byte[] ToBytes() => Convert.FromBase64String(_bytes!);
 
     public BoundsInt CellBounds
     {
@@ -97,13 +97,13 @@ internal sealed class EditorTileData3D : ITileData3D
         return result is not null;
     }
 
-    private void Mutate(object operation) => bytes = Query<string>(operation);
+    private void Mutate(object operation) => _bytes = Query<string>(operation);
 
     private T Query<T>(object operation) =>
         JsonSerializer.Deserialize<T>(
             EditorApi.Invoke<string>(
                 EditorRoutes.TILEMAP3D_TILE_DATA_QUERY,
-                EditorApi.Arg("request", JsonSerializer.Serialize(new { bytes, operation }))
+                EditorApi.Arg("request", JsonSerializer.Serialize(new { bytes = _bytes, operation }))
             ),
             Json
         )!;

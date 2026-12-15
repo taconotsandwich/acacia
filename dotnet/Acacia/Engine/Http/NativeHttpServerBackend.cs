@@ -21,8 +21,8 @@ internal sealed partial class NativeHttpServerBackend : IHttpServerBackend
     private const long MaxBytesPerPump = 8L * 1024 * 1024;
     private const long MaxCompletionBytesPerPump = 8L * 1024 * 1024;
 
-    private static readonly object s_activeSync = new();
-    private static NativeHttpServerBackend? s_active;
+    private static readonly object ActiveSync = new();
+    private static NativeHttpServerBackend? _active;
 
     private readonly ConcurrentQueue<NativeHttpCompletion> _completions = new();
     private readonly NativeHttpRequestCancellations _requestCancellations = new();
@@ -231,9 +231,9 @@ internal sealed partial class NativeHttpServerBackend : IHttpServerBackend
 
     private unsafe void ReserveActiveBackend()
     {
-        lock (s_activeSync)
+        lock (ActiveSync)
         {
-            if (s_active is not null)
+            if (_active is not null)
                 throw new InvalidOperationException("Only one native HTTP server can be active in an Acacia world.");
 
             delegate* unmanaged[Cdecl]<uint> callback = &PumpFromNative;
@@ -242,23 +242,23 @@ internal sealed partial class NativeHttpServerBackend : IHttpServerBackend
                 "acacia_http_server_register_pump_callback"
             );
 
-            s_active = this;
+            _active = this;
         }
     }
 
     private void ReleaseActiveBackend()
     {
-        lock (s_activeSync)
+        lock (ActiveSync)
         {
-            if (ReferenceEquals(s_active, this))
-                s_active = null;
+            if (ReferenceEquals(_active, this))
+                _active = null;
         }
     }
 
     [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static uint PumpFromNative()
     {
-        NativeHttpServerBackend? backend = Volatile.Read(ref s_active);
+        NativeHttpServerBackend? backend = Volatile.Read(ref _active);
         if (backend is null)
             return 0;
 

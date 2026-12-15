@@ -6,11 +6,11 @@ namespace Acacia.Editor;
 
 public sealed partial class Tilemap3DPaintTool
 {
-    private BoundsInt? box;
-    private BoundsInt? committedBoxPreview;
-    private Vector3Int boxOrigin;
-    private Vector3Int boxCorner;
-    private int boxPlane;
+    private BoundsInt? _box;
+    private BoundsInt? _committedBoxPreview;
+    private Vector3Int _boxOrigin;
+    private Vector3Int _boxCorner;
+    private int _boxPlane;
 
     private static bool IsBox(Tilemap3DPaintMode mode) =>
         mode is Tilemap3DPaintMode.BoxFill or Tilemap3DPaintMode.BoxErase;
@@ -20,9 +20,9 @@ public sealed partial class Tilemap3DPaintTool
 
     private void BeginBox(Vector3Int cell)
     {
-        boxOrigin = boxCorner = cell;
-        boxPlane = Coordinate(cell, FloorDimension);
-        box = new BoundsInt(cell, Vector3Int.One);
+        _boxOrigin = _boxCorner = cell;
+        _boxPlane = Coordinate(cell, FloorDimension);
+        _box = new BoundsInt(cell, Vector3Int.One);
     }
 
     private void UpdateBox(in ToolPointerEvent pointer)
@@ -32,16 +32,16 @@ public sealed partial class Tilemap3DPaintTool
             next = ExtendBoxAxis(pointer.Ray);
         else
         {
-            var origin = Vector3.Transform(pointer.Ray.Origin, worldToLocal);
-            var direction = Vector3.TransformNormal(pointer.Ray.Direction, worldToLocal);
-            next = Floor(origin, direction, boxPlane);
+            var origin = Vector3.Transform(pointer.Ray.Origin, _worldToLocal);
+            var direction = Vector3.TransformNormal(pointer.Ray.Direction, _worldToLocal);
+            next = Floor(origin, direction, _boxPlane);
             if (next is { } cell)
-                next = WithCoordinate(cell, FloorDimension, Coordinate(boxCorner, FloorDimension));
+                next = WithCoordinate(cell, FloorDimension, Coordinate(_boxCorner, FloorDimension));
         }
         if (next is not { } corner)
             return;
-        var min = Vector3Int.Min(boxOrigin, corner);
-        var max = Vector3Int.Max(boxOrigin, corner);
+        var min = Vector3Int.Min(_boxOrigin, corner);
+        var max = Vector3Int.Max(_boxOrigin, corner);
         long x = (long)max.X - min.X + 1;
         long y = (long)max.Y - min.Y + 1;
         long z = (long)max.Z - min.Z + 1;
@@ -54,16 +54,16 @@ public sealed partial class Tilemap3DPaintTool
             || max.Z == int.MaxValue
         )
             return;
-        box = new BoundsInt(min, new((int)x, (int)y, (int)z));
-        boxCorner = corner;
-        cursor = corner;
+        _box = new BoundsInt(min, new((int)x, (int)y, (int)z));
+        _boxCorner = corner;
+        _cursor = corner;
     }
 
     private Vector3Int? ExtendBoxAxis(Ray ray)
     {
         int axis = FloorDimension;
-        Vector3 origin = World(Vector(boxCorner) + new Vector3(0.5f));
-        Vector3 along = Vector3.TransformNormal(Axis(Vector3.Zero, axis, 1) * cellSize, localToWorld);
+        Vector3 origin = World(Vector(_boxCorner) + new Vector3(0.5f));
+        Vector3 along = Vector3.TransformNormal(Axis(Vector3.Zero, axis, 1) * _cellSize, _localToWorld);
         Vector3 relative = ray.Origin - origin;
         float aa = Vector3.Dot(along, along);
         float dd = Vector3.Dot(ray.Direction, ray.Direction);
@@ -74,7 +74,7 @@ public sealed partial class Tilemap3DPaintTool
         if (!float.IsFinite(denominator) || denominator <= aa * dd * 0.000001f)
             return null;
         float distance = (ad * aw - aa * dw) / denominator;
-        float coordinate = Coordinate(boxCorner, axis) + 0.5f + (aw * dd - ad * dw) / denominator;
+        float coordinate = Coordinate(_boxCorner, axis) + 0.5f + (aw * dd - ad * dw) / denominator;
         if (
             !float.IsFinite(coordinate)
             || !float.IsFinite(distance)
@@ -83,7 +83,7 @@ public sealed partial class Tilemap3DPaintTool
             || coordinate >= int.MaxValue - 1f
         )
             return null;
-        return WithCoordinate(boxCorner, axis, (int)MathF.Floor(coordinate));
+        return WithCoordinate(_boxCorner, axis, (int)MathF.Floor(coordinate));
     }
 
     private static int Coordinate(Vector3Int value, int axis) =>
