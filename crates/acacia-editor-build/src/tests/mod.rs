@@ -49,13 +49,29 @@ fn stylesheets_outside_the_assets_and_bad_package_ids_are_refused() {
     for href in ["../shared.css", "project://assets/ui/editor.css", "/abs.css"] {
         let root = assets(&[("panel.html", &PANEL.replace("panel.css", href))]);
         let error = prepare_assets("fixture-package", root.path(), out.path()).unwrap_err();
-        assert!(error.contains("inside the package's editor assets"), "{href}: {error}");
+        assert!(
+            matches!(
+                &error,
+                PrepareAssetsError::InvalidStylesheetHref { document, href: got }
+                    if document == "panel.html" && got == href
+            ),
+            "{href}: {error}"
+        );
     }
     let missing = assets(&[("panel.html", PANEL)]);
-    assert!(prepare_assets("fixture-package", missing.path(), out.path()).is_err());
+    assert!(matches!(
+        prepare_assets("fixture-package", missing.path(), out.path()),
+        Err(PrepareAssetsError::Io { .. })
+    ));
     let root = assets(&[]);
     for package in ["", "Fixture", "fixture/package"] {
-        assert!(prepare_assets(package, root.path(), out.path()).is_err(), "{package}");
+        assert!(
+            matches!(
+                prepare_assets(package, root.path(), out.path()),
+                Err(PrepareAssetsError::InvalidPackageId { package: ref got }) if got == package
+            ),
+            "{package}"
+        );
     }
 }
 

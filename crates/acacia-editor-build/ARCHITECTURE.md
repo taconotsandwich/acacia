@@ -26,7 +26,7 @@ Package: `acacia-editor`. Zone: tooling.
   `ACACIA_EDITOR_PACKAGE`, which `package_asset!` in `acacia-editor-rs`
   requires.
 - `prepare_assets`: the testable core, from an asset root to an output
-  folder.
+  folder, reporting failures via `PrepareAssetsError`.
 
 ## Invariants and decisions
 
