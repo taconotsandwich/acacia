@@ -15,7 +15,7 @@ pub enum CliError {
 
     #[cfg(feature = "editor")]
     #[error(transparent)]
-    Editor(#[from] acacia_editor_cli::EditorCliError),
+    EditorCli(#[from] acacia_editor_cli::EditorCliError),
 
     #[cfg(feature = "import")]
     #[error(transparent)]
