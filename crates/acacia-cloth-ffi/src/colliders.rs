@@ -21,7 +21,7 @@ pub extern "C" fn acacia_cloth_add_capsule_collider(
     end_z: f32,
     radius: f32,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if !require_finite_vec3("capsule start", start_x, start_y, start_z) {
             return StatusCode::InvalidArgument;
         }
@@ -55,7 +55,7 @@ pub extern "C" fn acacia_cloth_add_sphere_collider(
     z: f32,
     radius: f32,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if !require_finite_vec3("sphere center", x, y, z) {
             return StatusCode::InvalidArgument;
         }
@@ -83,7 +83,7 @@ pub extern "C" fn acacia_cloth_add_sphere_collider(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_cloth_remove_collider(entity: FfiEntity, collider: FfiEntity) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let collider = acacia_core::Entity::from(collider);
         with_cloth_mut(entity, |cloth| {
             cloth.capsule_colliders.retain(|capsule| capsule.entity != collider);
@@ -97,7 +97,7 @@ pub extern "C" fn acacia_cloth_remove_collider(entity: FfiEntity, collider: FfiE
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_cloth_clear_colliders(entity: FfiEntity) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         with_cloth_mut(entity, |cloth| {
             cloth.capsule_colliders.clear();
             cloth.sphere_colliders.clear();

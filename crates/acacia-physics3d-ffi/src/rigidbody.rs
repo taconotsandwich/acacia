@@ -1,5 +1,5 @@
 use crate::ffi_types::FfiRigidbody3D;
-use acacia_scripting_core::abi::{ArgError, In, Out, required};
+use acacia_ffi_abi::{ArgError, In, Out, required};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::{FfiEntity, FfiVec3};
@@ -9,7 +9,7 @@ use acacia_scripting_core::{StatusCode, report};
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_rigidbody3d_get(entity: FfiEntity, out: Out<'_, FfiRigidbody3D>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out.is_null() {
             return report("out", ArgError::Null { len: None });
         }
@@ -54,7 +54,7 @@ pub extern "C" fn acacia_rigidbody3d_get(entity: FfiEntity, out: Out<'_, FfiRigi
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_rigidbody3d_set(entity: FfiEntity, data: In<'_, FfiRigidbody3D>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let data = match required(data) {
             Ok(data) => data,
             Err(err) => return report("data", err),
@@ -123,7 +123,7 @@ pub use motion::{
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_rigidbody3d_get_mass(entity: FfiEntity) -> f32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         with_world(|world| {
             let e = acacia_core::Entity::from(entity);
             if !world.is_alive(e) {
@@ -148,7 +148,7 @@ pub extern "C" fn acacia_rigidbody3d_get_mass(entity: FfiEntity) -> f32 {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_rigidbody3d_get_center_of_mass(entity: FfiEntity, out: Out<'_, FfiVec3>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out.is_null() {
             return report("out", ArgError::Null { len: None });
         }
@@ -194,7 +194,7 @@ pub extern "C" fn acacia_rigidbody3d_get_center_of_mass(entity: FfiEntity, out: 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_rigidbody3d_is_sleeping(entity: FfiEntity) -> u8 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         with_world(|world| {
             let e = acacia_core::Entity::from(entity);
             if !world.is_alive(e) {
@@ -214,7 +214,7 @@ pub extern "C" fn acacia_rigidbody3d_is_sleeping(entity: FfiEntity) -> u8 {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_rigidbody3d_wake_up(entity: FfiEntity) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         match with_world_mut(|world| {
             let e = acacia_core::Entity::from(entity);
             if !world.is_alive(e) {
@@ -249,7 +249,7 @@ pub extern "C" fn acacia_rigidbody3d_wake_up(entity: FfiEntity) -> StatusCode {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_rigidbody3d_sleep(entity: FfiEntity) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         match with_world_mut(|world| {
             let e = acacia_core::Entity::from(entity);
             if !world.is_alive(e) {

@@ -1,11 +1,11 @@
 use acacia_core::Entity;
 use acacia_ecs::World;
+use acacia_ffi_abi::{ArgError, Out, out_slice, write_iter};
 use acacia_physics2d::components::WorldId2D;
 use acacia_physics2d::queries::{
     PhysicsHit2D, PhysicsOverlap2D, PhysicsQueryFilter2D, QueryShape2D, QueryTriggerMode2D,
 };
 use acacia_physics2d::resources::{PhysicsWorld2D, PhysicsWorlds2D};
-use acacia_scripting_core::abi::{ArgError, Out, out_slice, write_iter};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::read_world as with_world;
 use acacia_scripting_core::{FfiBool, FfiEntity, FfiVec2, StatusCode, report};
@@ -90,7 +90,7 @@ pub extern "C" fn acacia_physics2d_raycast(
     query: FfiPhysicsQuery2DFfi,
     out_hit: Out<'_, FfiRaycastHit2DFfi>,
 ) -> FfiBool {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_hit.is_null() {
             report("out_hit", ArgError::Null { len: None });
             return FfiBool::FALSE;
@@ -143,7 +143,7 @@ pub unsafe extern "C" fn acacia_physics2d_raycast_all(
     out_buf: *mut FfiRaycastHit2DFfi,
     buf_len: i32,
 ) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let origin = match require_finite_vec2(Vec2::from(origin), "ray origin") {
             Ok(value) => value,
             Err(_) => return 0,
@@ -197,7 +197,7 @@ pub extern "C" fn acacia_physics2d_circlecast(
     query: FfiPhysicsQuery2DFfi,
     out_hit: Out<'_, FfiRaycastHit2DFfi>,
 ) -> FfiBool {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_hit.is_null() {
             report("out_hit", ArgError::Null { len: None });
             return FfiBool::FALSE;
@@ -254,7 +254,7 @@ pub extern "C" fn acacia_physics2d_boxcast(
     query: FfiPhysicsQuery2DFfi,
     out_hit: Out<'_, FfiRaycastHit2DFfi>,
 ) -> FfiBool {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_hit.is_null() {
             report("out_hit", ArgError::Null { len: None });
             return FfiBool::FALSE;
@@ -321,7 +321,7 @@ pub unsafe extern "C" fn acacia_physics2d_overlap_circle(
     out_buf: *mut FfiEntity,
     buf_len: i32,
 ) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let center = match require_finite_vec2(Vec2::from(center), "circle center") {
             Ok(value) => value,
             Err(_) => return 0,
@@ -375,7 +375,7 @@ pub unsafe extern "C" fn acacia_physics2d_overlap_box(
     out_buf: *mut FfiEntity,
     buf_len: i32,
 ) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let center = match require_finite_vec2(Vec2::from(center), "box center") {
             Ok(value) => value,
             Err(_) => return 0,
@@ -431,7 +431,7 @@ pub unsafe extern "C" fn acacia_physics2d_point_inside(
     out_buf: *mut FfiEntity,
     buf_len: i32,
 ) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let point = match require_finite_vec2(Vec2::from(point), "point") {
             Ok(value) => value,
             Err(_) => return 0,

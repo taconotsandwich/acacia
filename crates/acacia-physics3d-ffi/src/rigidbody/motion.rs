@@ -1,4 +1,4 @@
-use acacia_scripting_core::abi::{ArgError, In, Out, required};
+use acacia_ffi_abi::{ArgError, In, Out, required};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::{FfiEntity, FfiQuat, FfiVec3, StatusCode, report};
@@ -9,7 +9,7 @@ use acacia_scripting_core::ffi::validation::{require_finite_vec3, require_non_ze
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_rigidbody3d_get_linear_velocity(entity: FfiEntity, out: Out<'_, FfiVec3>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out.is_null() {
             return report("out", ArgError::Null { len: None });
         }
@@ -49,7 +49,7 @@ pub extern "C" fn acacia_rigidbody3d_get_linear_velocity(entity: FfiEntity, out:
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_rigidbody3d_set_linear_velocity(entity: FfiEntity, velocity: In<'_, FfiVec3>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let velocity = match required(velocity) {
             Ok(velocity) => velocity,
             Err(err) => return report("velocity", err),
@@ -101,7 +101,7 @@ pub extern "C" fn acacia_rigidbody3d_set_linear_velocity(entity: FfiEntity, velo
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_rigidbody3d_get_angular_velocity(entity: FfiEntity, out: Out<'_, FfiVec3>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out.is_null() {
             return report("out", ArgError::Null { len: None });
         }
@@ -141,7 +141,7 @@ pub extern "C" fn acacia_rigidbody3d_get_angular_velocity(entity: FfiEntity, out
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_rigidbody3d_set_angular_velocity(entity: FfiEntity, velocity: In<'_, FfiVec3>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let velocity = match required(velocity) {
             Ok(velocity) => velocity,
             Err(err) => return report("velocity", err),
@@ -193,7 +193,7 @@ pub extern "C" fn acacia_rigidbody3d_set_angular_velocity(entity: FfiEntity, vel
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_rigidbody3d_move_position(entity: FfiEntity, target: In<'_, FfiVec3>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let target = match required(target) {
             Ok(target) => target,
             Err(err) => return report("target", err),
@@ -249,7 +249,7 @@ pub extern "C" fn acacia_rigidbody3d_move_position(entity: FfiEntity, target: In
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_rigidbody3d_move_rotation(entity: FfiEntity, target: In<'_, FfiQuat>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let target = match required(target) {
             Ok(target) => target,
             Err(err) => return report("target", err),

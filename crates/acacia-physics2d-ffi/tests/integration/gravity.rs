@@ -7,6 +7,7 @@
 
 use acacia_core::{BodyType, Entity};
 use acacia_ecs::World;
+use acacia_ffi_abi::Out;
 use acacia_physics2d::components::WorldId2D;
 use acacia_physics2d::resources::PhysicsWorlds2D;
 use acacia_physics2d::{Collider2D, ColliderProps2D, PhysicsBackend2D, PhysicsConfig2D, Rigidbody2D};
@@ -16,7 +17,6 @@ use acacia_physics2d_ffi::ffi_types::{
 use acacia_physics2d_ffi::gravity::{acacia_physics2d_get_gravity, acacia_physics2d_set_gravity};
 use acacia_physics2d_ffi::queries::{acacia_physics2d_point_inside, acacia_physics2d_raycast};
 use acacia_physics2d_rapier::RapierBackend2D;
-use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::{FfiBool, FfiEntity, FfiVec2, StatusCode};
 use glam::Vec2;

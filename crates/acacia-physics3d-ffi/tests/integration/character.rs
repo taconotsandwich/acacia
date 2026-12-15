@@ -1,4 +1,5 @@
 use acacia_ecs::world::World;
+use acacia_ffi_abi::Out;
 use acacia_physics3d::{CharacterController3D, CharacterMotionBuffer3D};
 use acacia_physics3d_ffi::character::{
     acacia_character_controller3d_get_ground_normal, acacia_character_controller3d_get_is_grounded,
@@ -6,7 +7,6 @@ use acacia_physics3d_ffi::character::{
     acacia_character_controller3d_set_skin_width, acacia_character_controller3d_set_slope_limit,
     acacia_character_controller3d_set_step_height,
 };
-use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::entity::acacia_entity_create;
 use acacia_scripting_core::ffi::world_ptr::enter_world;

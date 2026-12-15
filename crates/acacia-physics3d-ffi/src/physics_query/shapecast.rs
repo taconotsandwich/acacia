@@ -1,6 +1,6 @@
+use acacia_ffi_abi::{ArgError, Out};
 use acacia_physics3d::PhysicsWorld3D;
 use acacia_physics3d::queries::QueryShape3D;
-use acacia_scripting_core::abi::{ArgError, Out};
 use acacia_scripting_core::{FfiBool, FfiQuat, FfiVec3, report};
 use glam::Quat;
 
@@ -28,7 +28,7 @@ pub extern "C" fn acacia_physics3d_spherecast(
     query: FfiPhysicsQueryFfi,
     out_hit: Out<'_, FfiRaycastHitFfi>,
 ) -> FfiBool {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_hit.is_null() {
             report("out_hit", ArgError::Null { len: None });
             return FfiBool::FALSE;
@@ -94,7 +94,7 @@ pub extern "C" fn acacia_physics3d_boxcast(
     query: FfiPhysicsQueryFfi,
     out_hit: Out<'_, FfiRaycastHitFfi>,
 ) -> FfiBool {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_hit.is_null() {
             report("out_hit", ArgError::Null { len: None });
             return FfiBool::FALSE;
@@ -159,7 +159,7 @@ pub extern "C" fn acacia_physics3d_capsulecast(
     query: FfiPhysicsQueryFfi,
     out_hit: Out<'_, FfiRaycastHitFfi>,
 ) -> FfiBool {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_hit.is_null() {
             report("out_hit", ArgError::Null { len: None });
             return FfiBool::FALSE;

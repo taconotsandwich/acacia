@@ -1,7 +1,7 @@
 use std::path::Path;
 
+use acacia_ffi_abi::Out;
 use acacia_physics3d_ffi::DOMAIN_FFI_EXPORTS;
-use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::domain_ffi::unregistered_domain_ffi_exports;
 use acacia_scripting_core::{FfiVec3, StatusCode};
 

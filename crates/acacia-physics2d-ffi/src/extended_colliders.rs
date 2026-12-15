@@ -3,8 +3,8 @@
 //! [`super::colliders`].
 
 use acacia_core::Entity;
+use acacia_ffi_abi::{ArgError, In, Out, out_slice, required, slice, write_iter};
 use acacia_physics2d::components::Collider2D;
-use acacia_scripting_core::abi::{ArgError, In, Out, out_slice, required, slice, write_iter};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::script_commands;
@@ -24,7 +24,7 @@ use super::types::{
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_capsule_collider2d_get(entity: FfiEntity, out: Out<'_, FfiCapsuleCollider2D>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out.is_null() {
             return report("out", ArgError::Null { len: None });
         }
@@ -75,7 +75,7 @@ pub extern "C" fn acacia_capsule_collider2d_get(entity: FfiEntity, out: Out<'_, 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_capsule_collider2d_set(entity: FfiEntity, data: In<'_, FfiCapsuleCollider2D>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let data = match required(data) {
             Ok(data) => data,
             Err(err) => return report("data", err),
@@ -150,7 +150,7 @@ pub unsafe extern "C" fn acacia_polygon_collider_set(
     vertices_ptr: *const f32,
     vertex_count: i32,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: C# passes `vertices_ptr` as `vertex_count` `(x, y)` pairs of f32,
         // which is the layout of `[f32; 2]`.
         let vertices = match unsafe { slice(vertices_ptr.cast::<[f32; 2]>(), vertex_count) } {
@@ -204,7 +204,7 @@ pub unsafe extern "C" fn acacia_polygon_collider_set(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_polygon_collider_get_vertex_count(entity: FfiEntity, out_count: Out<'_, i32>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_count.is_null() {
             return report("out_count", ArgError::Null { len: None });
         }
@@ -267,7 +267,7 @@ pub unsafe extern "C" fn acacia_polygon_collider_get_vertices(
     out_buf: *mut f32,
     max_vertex_count: i32,
 ) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: C# passes `out_buf` as `max_vertex_count` writable `(x, y)` pairs
         // of f32, which is the layout of `[f32; 2]`.
         let out = match unsafe { out_slice(out_buf.cast::<[f32; 2]>(), max_vertex_count) } {
@@ -319,7 +319,7 @@ pub unsafe extern "C" fn acacia_edge_collider_set_points(
     points_ptr: *const f32,
     point_count: i32,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: C# passes `points_ptr` as `point_count` `(x, y)` pairs of f32,
         // which is the layout of `[f32; 2]`.
         let points = match unsafe { slice(points_ptr.cast::<[f32; 2]>(), point_count) } {
@@ -377,7 +377,7 @@ pub unsafe extern "C" fn acacia_edge_collider_set_points(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_edge_collider_get_point_count(entity: FfiEntity, out_count: Out<'_, i32>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_count.is_null() {
             return report("out_count", ArgError::Null { len: None });
         }
@@ -440,7 +440,7 @@ pub unsafe extern "C" fn acacia_edge_collider_get_points(
     out_buf: *mut f32,
     max_point_count: i32,
 ) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: C# passes `out_buf` as `max_point_count` writable `(x, y)` pairs
         // of f32, which is the layout of `[f32; 2]`.
         let out = match unsafe { out_slice(out_buf.cast::<[f32; 2]>(), max_point_count) } {

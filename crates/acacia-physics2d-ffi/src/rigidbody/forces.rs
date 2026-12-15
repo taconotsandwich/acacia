@@ -1,6 +1,6 @@
 use acacia_core::Entity;
+use acacia_ffi_abi::{In, required};
 use acacia_physics2d::resources::ForceBuffer2D;
-use acacia_scripting_core::abi::{In, required};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::{FfiEntity, FfiVec2, StatusCode, report};
@@ -52,7 +52,7 @@ fn defer_force_entry<F: FnOnce(&mut ForceBuffer2D) + Send + Sync + 'static>(enti
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_rigidbody2d_add_force(entity: FfiEntity, force: In<'_, FfiVec2>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let force = match required(force) {
             Ok(force) => force,
             Err(err) => return report("force", err),
@@ -76,7 +76,7 @@ pub extern "C" fn acacia_rigidbody2d_add_force(entity: FfiEntity, force: In<'_, 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_rigidbody2d_add_impulse(entity: FfiEntity, impulse: In<'_, FfiVec2>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let impulse = match required(impulse) {
             Ok(impulse) => impulse,
             Err(err) => return report("impulse", err),
@@ -100,7 +100,7 @@ pub extern "C" fn acacia_rigidbody2d_add_impulse(entity: FfiEntity, impulse: In<
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_rigidbody2d_add_torque(entity: FfiEntity, torque: f32) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let torque = match require_finite(torque, "torque") {
             Ok(value) => value,
             Err(status) => return status,
@@ -119,7 +119,7 @@ pub extern "C" fn acacia_rigidbody2d_add_torque(entity: FfiEntity, torque: f32) 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_rigidbody2d_add_torque_impulse(entity: FfiEntity, impulse: f32) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let impulse = match require_finite(impulse, "torque impulse") {
             Ok(value) => value,
             Err(status) => return status,
@@ -142,7 +142,7 @@ pub extern "C" fn acacia_rigidbody2d_add_force_at_point(
     force: In<'_, FfiVec2>,
     point: In<'_, FfiVec2>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let force = match required(force) {
             Ok(force) => force,
             Err(err) => return report("force", err),
@@ -179,7 +179,7 @@ pub extern "C" fn acacia_rigidbody2d_add_impulse_at_point(
     impulse: In<'_, FfiVec2>,
     point: In<'_, FfiVec2>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let impulse = match required(impulse) {
             Ok(impulse) => impulse,
             Err(err) => return report("impulse", err),
