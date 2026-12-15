@@ -44,7 +44,7 @@ impl UiPresentation {
         match self.command(|writer| {
             Ok(UiPresentationCommandData::ResolveState(UiCommandStateName {
                 command: UiCommandId::new(1),
-                name: push_str(writer, name)?,
+                name: push_str(writer, name).map_err(|error| error.to_string())?,
             }))
         })? {
             Some(UiCommandResultValueData::State(state)) => Ok(state),
@@ -68,7 +68,7 @@ impl UiPresentation {
             Ok(UiPresentationCommandData::TrySetClass(UiCommandTargetClass {
                 command: UiCommandId::new(1),
                 element,
-                class: push_str(writer, class)?,
+                class: push_str(writer, class).map_err(|error| error.to_string())?,
                 enabled: UiBool::new(enabled),
             }))
         })
@@ -85,7 +85,7 @@ impl UiPresentation {
                 command: UiCommandId::new(1),
                 document_instance,
                 binding: acacia_ui_api::UiBindingId::from_name(binding),
-                value: value.write(writer)?,
+                value: value.write(writer).map_err(|error| error.to_string())?,
             }))
         })
     }
@@ -98,7 +98,7 @@ impl UiPresentation {
         self.write(|writer| {
             let updates = updates
                 .iter()
-                .map(|update| update.write(writer))
+                .map(|update| update.write(writer).map_err(|error| error.to_string()))
                 .collect::<Result<Vec<_>, _>>()?;
             Ok(UiPresentationCommandData::ApplyBindings(UiCommandBindingUpdates {
                 command: UiCommandId::new(1),
@@ -116,7 +116,7 @@ impl UiPresentation {
         self.write(|writer| {
             let records = records
                 .iter()
-                .map(|record| record.write(writer))
+                .map(|record| record.write(writer).map_err(|error| error.to_string()))
                 .collect::<Result<Vec<_>, _>>()?;
             Ok(UiPresentationCommandData::ReplaceCollection(
                 UiCommandCollectionRecords {
@@ -138,7 +138,7 @@ impl UiPresentation {
         self.write(|writer| {
             let changes = changes
                 .iter()
-                .map(|change| change.write(writer))
+                .map(|change| change.write(writer).map_err(|error| error.to_string()))
                 .collect::<Result<Vec<_>, _>>()?;
             Ok(UiPresentationCommandData::ApplyCollectionDiff(
                 UiCommandCollectionChanges {

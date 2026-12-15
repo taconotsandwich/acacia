@@ -8,7 +8,10 @@ use acacia_profiler::{
 };
 use serde::{Deserialize, Serialize};
 
-use crate::{InspectionProvider, InspectionProviderFactory, InspectionRecord, register_provider, summary_record};
+use crate::{
+    InspectionProvider, InspectionProviderError, InspectionProviderFactory, InspectionRecord, register_provider,
+    summary_record,
+};
 
 /// Canonical inspection domain name for engine profiler telemetry.
 pub const PROFILER_INSPECTION_DOMAIN: &str = "acacia.profiler";
@@ -72,19 +75,30 @@ pub enum ProfilerInspectionReply {
     },
 }
 
-pub fn encode_query(query: &ProfilerInspectionQuery) -> Result<Vec<u8>, String> {
-    serde_json::to_vec(query).map_err(|error| format!("encode profiler query: {error}"))
+/// Error returned when encoding or decoding profiler inspection messages.
+#[derive(Debug, thiserror::Error)]
+pub enum ProfilerInspectionCodecError {
+    #[error("encode profiler query: {0}")]
+    EncodeQuery(#[source] serde_json::Error),
+    #[error("encode profiler command: {0}")]
+    EncodeCommand(#[source] serde_json::Error),
+    #[error("profiler inspection reply contained no records")]
+    EmptyReply,
+    #[error("decode profiler reply: {0}")]
+    DecodeReply(#[source] serde_json::Error),
 }
 
-pub fn encode_command(command: &ProfilerInspectionCommand) -> Result<Vec<u8>, String> {
-    serde_json::to_vec(command).map_err(|error| format!("encode profiler command: {error}"))
+pub fn encode_query(query: &ProfilerInspectionQuery) -> Result<Vec<u8>, ProfilerInspectionCodecError> {
+    serde_json::to_vec(query).map_err(ProfilerInspectionCodecError::EncodeQuery)
 }
 
-pub fn decode_reply(records: &[InspectionRecord]) -> Result<ProfilerInspectionReply, String> {
-    let record = records
-        .first()
-        .ok_or_else(|| "profiler inspection reply contained no records".to_string())?;
-    serde_json::from_slice(&record.payload).map_err(|error| format!("decode profiler reply: {error}"))
+pub fn encode_command(command: &ProfilerInspectionCommand) -> Result<Vec<u8>, ProfilerInspectionCodecError> {
+    serde_json::to_vec(command).map_err(ProfilerInspectionCodecError::EncodeCommand)
+}
+
+pub fn decode_reply(records: &[InspectionRecord]) -> Result<ProfilerInspectionReply, ProfilerInspectionCodecError> {
+    let record = records.first().ok_or(ProfilerInspectionCodecError::EmptyReply)?;
+    serde_json::from_slice(&record.payload).map_err(ProfilerInspectionCodecError::DecodeReply)
 }
 
 /// Inspection provider exposing `"acacia.profiler"` over the shared inspection transport.
@@ -95,7 +109,7 @@ impl InspectionProvider for ProfilerInspectionProvider {
         PROFILER_INSPECTION_DOMAIN
     }
 
-    fn capture(&self, world: &World, query: &[u8]) -> Result<Vec<InspectionRecord>, String> {
+    fn capture(&self, world: &World, query: &[u8]) -> Result<Vec<InspectionRecord>, InspectionProviderError> {
         let query = if query.is_empty() {
             ProfilerInspectionQuery::Snapshot {
                 selected_frame: None,
@@ -103,15 +117,15 @@ impl InspectionProvider for ProfilerInspectionProvider {
             }
         } else {
             serde_json::from_slice::<ProfilerInspectionQuery>(query)
-                .map_err(|error| format!("invalid profiler query: {error}"))?
+                .map_err(|error| InspectionProviderError::InvalidQuery(format!("profiler query: {error}")))?
         };
         let config = world
             .get_resource::<ProfilerConfigRes>()
             .map(|res| res.0.clone())
             .unwrap_or_default();
-        let state = world
-            .get_resource::<ProfilerStateRes>()
-            .ok_or_else(|| "profiler state is not registered on this world".to_string())?;
+        let state = world.get_resource::<ProfilerStateRes>().ok_or_else(|| {
+            InspectionProviderError::MissingState("profiler state is not registered on this world".to_owned())
+        })?;
         let reply = match query {
             ProfilerInspectionQuery::Snapshot {
                 selected_frame,
@@ -136,14 +150,14 @@ impl InspectionProvider for ProfilerInspectionProvider {
         reply_records(&reply)
     }
 
-    fn command(&self, world: &mut World, command: &[u8]) -> Result<Vec<InspectionRecord>, String> {
+    fn command(&self, world: &mut World, command: &[u8]) -> Result<Vec<InspectionRecord>, InspectionProviderError> {
         let command = serde_json::from_slice::<ProfilerInspectionCommand>(command)
-            .map_err(|error| format!("invalid profiler command: {error}"))?;
+            .map_err(|error| InspectionProviderError::InvalidCommand(format!("profiler command: {error}")))?;
         match command {
             ProfilerInspectionCommand::SetConfig { config: next_config } => {
-                let config = world
-                    .get_resource_mut::<ProfilerConfigRes>()
-                    .ok_or_else(|| "profiler config is not registered on this world".to_string())?;
+                let config = world.get_resource_mut::<ProfilerConfigRes>().ok_or_else(|| {
+                    InspectionProviderError::MissingState("profiler config is not registered on this world".to_owned())
+                })?;
                 let prev_capacity = config.0.ring_buffer_capacity;
                 let next_capacity = next_config.ring_buffer_capacity.max(1);
                 config.0 = next_config;
@@ -153,15 +167,15 @@ impl InspectionProvider for ProfilerInspectionProvider {
                 }
             }
             ProfilerInspectionCommand::SetEnabled { enabled } => {
-                let config = world
-                    .get_resource_mut::<ProfilerConfigRes>()
-                    .ok_or_else(|| "profiler config is not registered on this world".to_string())?;
+                let config = world.get_resource_mut::<ProfilerConfigRes>().ok_or_else(|| {
+                    InspectionProviderError::MissingState("profiler config is not registered on this world".to_owned())
+                })?;
                 config.0.enabled = enabled;
             }
             ProfilerInspectionCommand::Clear => {
-                let state = world
-                    .get_resource_mut::<ProfilerStateRes>()
-                    .ok_or_else(|| "profiler state is not registered on this world".to_string())?;
+                let state = world.get_resource_mut::<ProfilerStateRes>().ok_or_else(|| {
+                    InspectionProviderError::MissingState("profiler state is not registered on this world".to_owned())
+                })?;
                 state.0.clear();
             }
         }
@@ -201,8 +215,9 @@ fn resize_state_capacity(world: &mut World, capacity: usize) {
     state.0 = resized;
 }
 
-fn reply_records(reply: &ProfilerInspectionReply) -> Result<Vec<InspectionRecord>, String> {
-    let payload = serde_json::to_vec(reply).map_err(|error| format!("encode profiler reply: {error}"))?;
+fn reply_records(reply: &ProfilerInspectionReply) -> Result<Vec<InspectionRecord>, InspectionProviderError> {
+    let payload = serde_json::to_vec(reply)
+        .map_err(|error| InspectionProviderError::Failed(format!("encode profiler reply: {error}")))?;
     Ok(vec![summary_record(payload)])
 }
 

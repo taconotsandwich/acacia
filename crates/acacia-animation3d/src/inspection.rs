@@ -7,7 +7,9 @@ use acacia_binary::typed_payload;
 use acacia_core::AssetId;
 use acacia_core::playback::{PlaybackHandle, PlaybackRow};
 use acacia_ecs::World;
-use acacia_inspection::{GraphRevision, InspectionProvider, InspectionRecord, history_record, identity};
+use acacia_inspection::{
+    GraphRevision, InspectionProvider, InspectionProviderError, InspectionRecord, history_record, identity,
+};
 use acacia_value::Value;
 use serde::{Deserialize, Serialize};
 
@@ -44,7 +46,7 @@ impl InspectionProvider for AnimatorInspectionProvider {
         install_animation_inspection(app);
     }
 
-    fn capture(&self, world: &World, _query: &[u8]) -> Result<Vec<InspectionRecord>, String> {
+    fn capture(&self, world: &World, _query: &[u8]) -> Result<Vec<InspectionRecord>, InspectionProviderError> {
         let Some(recorder) = world.get_resource::<AnimationInspectionRecorder>() else {
             return Ok(Vec::new());
         };
@@ -57,11 +59,10 @@ impl InspectionProvider for AnimatorInspectionProvider {
                 });
                 Ok(InspectionRecord {
                     identity: identity(entity, revision),
-                    payload: typed_payload::encode(ANIMATOR_INSPECTION_PAYLOAD, inspection)
-                        .map_err(|error| error.to_string())?,
+                    payload: typed_payload::encode(ANIMATOR_INSPECTION_PAYLOAD, inspection)?,
                 })
             })
-            .collect::<Result<_, String>>()?;
+            .collect::<Result<_, InspectionProviderError>>()?;
         records.push(history_record(recorder.history())?);
         Ok(records)
     }

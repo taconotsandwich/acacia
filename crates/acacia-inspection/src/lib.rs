@@ -20,7 +20,7 @@ pub use protocol::{
     GraphRevision, InspectionIdentity, InspectionRecord, InspectionReply, InspectionRequest, InspectionSnapshot,
     InspectionUnavailable, PlaySessionId,
 };
-pub use provider::{InspectionProvider, history_record, identity, summary_record};
+pub use provider::{InspectionProvider, InspectionProviderError, history_record, identity, summary_record};
 pub use registry::{InspectionProviderFactory, InspectionProviders, InspectionRegistry, register_provider};
 #[cfg(all(feature = "remote", not(target_arch = "wasm32")))]
 pub use remote::{

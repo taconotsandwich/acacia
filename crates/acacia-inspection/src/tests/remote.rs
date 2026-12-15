@@ -9,9 +9,9 @@ use uuid::Uuid;
 
 use crate::remote::wire::{FrameReader, encode_frame, read_frame, write_frame};
 use crate::{
-    ConnectionStatus, InspectToken, InspectionProvider, InspectionRecord, InspectionRegistry, InspectionRequest,
-    InspectionTransport, InspectionUnavailable, MAX_FRAME_BYTES, MAX_HANDSHAKE_FRAME_BYTES, PROTOCOL_VERSION,
-    PlaySessionId, RemoteClientOptions, RemoteEndpoint, RemoteInspectConfig, RemoteInspectionClient,
+    ConnectionStatus, InspectToken, InspectionProvider, InspectionProviderError, InspectionRecord, InspectionRegistry,
+    InspectionRequest, InspectionTransport, InspectionUnavailable, MAX_FRAME_BYTES, MAX_HANDSHAKE_FRAME_BYTES,
+    PROTOCOL_VERSION, PlaySessionId, RemoteClientOptions, RemoteEndpoint, RemoteInspectConfig, RemoteInspectionClient,
     RemoteInspectionServer, RemoteWireError, WireMessage, identity, parse_inspect_arg,
 };
 
@@ -24,7 +24,7 @@ impl InspectionProvider for RemoteFixtureProvider {
         "fixture.remote"
     }
 
-    fn capture(&self, _world: &World, query: &[u8]) -> Result<Vec<InspectionRecord>, String> {
+    fn capture(&self, _world: &World, query: &[u8]) -> Result<Vec<InspectionRecord>, InspectionProviderError> {
         let count = *self.state.lock().unwrap();
         let mut payload = query.to_vec();
         payload.extend_from_slice(&count.to_le_bytes());
@@ -34,7 +34,7 @@ impl InspectionProvider for RemoteFixtureProvider {
         }])
     }
 
-    fn command(&self, _world: &mut World, command: &[u8]) -> Result<Vec<InspectionRecord>, String> {
+    fn command(&self, _world: &mut World, command: &[u8]) -> Result<Vec<InspectionRecord>, InspectionProviderError> {
         let mut count = self.state.lock().unwrap();
         *count += 1;
         Ok(vec![InspectionRecord {

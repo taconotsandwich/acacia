@@ -151,6 +151,34 @@ pub fn prepare_ui_materials(
     state.reported_failures.retain(|key, _| active.contains(key));
 }
 
+/// Error returned when recording a UI shader material pass.
+#[derive(Debug)]
+pub enum UiMaterialPassError {
+    CreatePipeline { label: String, source: GpuError },
+    UploadUniform(GpuError),
+    CreateBindGroup(GpuError),
+}
+
+impl std::fmt::Display for UiMaterialPassError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::CreatePipeline { label, source } => write!(f, "create UI material pipeline '{label}': {source}"),
+            Self::UploadUniform(source) => write!(f, "upload UI material uniform: {source}"),
+            Self::CreateBindGroup(source) => write!(f, "create UI material group(0) bind group: {source}"),
+        }
+    }
+}
+
+impl std::error::Error for UiMaterialPassError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::CreatePipeline { source, .. } | Self::UploadUniform(source) | Self::CreateBindGroup(source) => {
+                Some(source)
+            }
+        }
+    }
+}
+
 /// Records one [`UiEffectPass::Shader`] draw pass onto `ctx`.
 #[allow(clippy::too_many_arguments)]
 pub fn draw_ui_material_pass(
@@ -164,7 +192,7 @@ pub fn draw_ui_material_pass(
     target_format: TextureFormat,
     coverage_view: &TextureView,
     spec: &UiShaderEffect,
-) -> Result<(), String> {
+) -> Result<(), UiMaterialPassError> {
     if plan.content.0 == 0 || plan.content.1 == 0 {
         return Ok(());
     }
@@ -225,7 +253,7 @@ pub fn draw_ui_material_pass(
     let bytes = bytemuck::bytes_of(&uniforms);
     let uniform_buffer = uniform_buf_slot
         .write(gpu, bytes, |buffer, slice| ctx.write_buffer(buffer, 0, slice))
-        .map_err(|error| format!("upload UI material uniform: {error}"))?;
+        .map_err(UiMaterialPassError::UploadUniform)?;
     let group0_bg = gpu
         .create_bind_group(&BindGroupDescriptor {
             label: Some("ui_material_group0_bg"),
@@ -249,7 +277,7 @@ pub fn draw_ui_material_pass(
                 },
             ],
         })
-        .map_err(|error| format!("create UI material group(0) bind group: {error}"))?;
+        .map_err(UiMaterialPassError::CreateBindGroup)?;
     let pass = ctx.pass();
     pass.set_viewport(0.0, 0.0, plan.content.0 as f32, plan.content.1 as f32, 0.0, 1.0);
     pass.set_scissor_rect(0, 0, plan.content.0, plan.content.1);
@@ -613,7 +641,7 @@ impl UiMaterialGpuState {
         _group0_layout: &BindGroupLayout,
         key: &ShaderCacheKey,
         format: TextureFormat,
-    ) -> Result<Vec<RenderPipeline>, String> {
+    ) -> Result<Vec<RenderPipeline>, UiMaterialPassError> {
         let Some(shader) = self.shaders.get_mut(key) else {
             return Ok(Vec::new());
         };
@@ -650,7 +678,7 @@ impl UiMaterialGpuState {
                     multiview_mask: None,
                     cache: None,
                 })
-                .map_err(|error| format!("create UI material pipeline '{label}': {error}"))?;
+                .map_err(|source| UiMaterialPassError::CreatePipeline { label, source })?;
             created.push(pipeline);
         }
         shader.pipelines.insert(format, created.clone());

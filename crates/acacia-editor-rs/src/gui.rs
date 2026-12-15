@@ -130,7 +130,7 @@ impl<T: 'static> EditorGui<T> {
     }
     pub(crate) fn dispatch(&self, window: &mut T, action: UiActionEvent<'_>) -> Result<(), String> {
         self.owner.check()?;
-        let id = action.authored_id()?;
+        let id = action.authored_id().map_err(|error| error.to_string())?;
         let handlers: Vec<_> = self
             .handlers
             .borrow()

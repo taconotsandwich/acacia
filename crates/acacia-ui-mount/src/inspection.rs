@@ -194,32 +194,63 @@ fn initial_style() -> &'static ComputedStyle {
     INITIAL.get_or_init(ComputedStyle::default)
 }
 
+/// Error returned when encoding or decoding a UI inspection query or canvas payload.
+#[derive(Debug)]
+pub enum UiInspectionCodecError {
+    EncodeQuery(acacia_binary::BinaryError),
+    DecodeQuery(acacia_binary::BinaryError),
+    EncodeCanvas(acacia_binary::BinaryError),
+    DecodeCanvas(acacia_binary::BinaryError),
+}
+
+impl std::fmt::Display for UiInspectionCodecError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::EncodeQuery(error) => write!(f, "encode UI inspection query: {error}"),
+            Self::DecodeQuery(error) => write!(f, "decode UI inspection query: {error}"),
+            Self::EncodeCanvas(error) => write!(f, "encode UI inspection canvas: {error}"),
+            Self::DecodeCanvas(error) => write!(f, "decode UI inspection canvas: {error}"),
+        }
+    }
+}
+
+impl std::error::Error for UiInspectionCodecError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::EncodeQuery(error)
+            | Self::DecodeQuery(error)
+            | Self::EncodeCanvas(error)
+            | Self::DecodeCanvas(error) => Some(error),
+        }
+    }
+}
+
 /// Encodes a [`UiInspectionQuery`] into the canonical typed payload wire format.
-pub fn encode_ui_query(query: &UiInspectionQuery) -> Result<Vec<u8>, String> {
+pub fn encode_ui_query(query: &UiInspectionQuery) -> Result<Vec<u8>, UiInspectionCodecError> {
     acacia_binary::typed_payload::encode(UI_INSPECTION_QUERY_PAYLOAD, query)
-        .map_err(|err| format!("encode UI inspection query: {err}"))
+        .map_err(UiInspectionCodecError::EncodeQuery)
 }
 
 /// Decodes a [`UiInspectionQuery`] from `query`, treating an empty slice as
 /// [`UiInspectionQuery::default`].
-pub fn decode_ui_query(query: &[u8]) -> Result<UiInspectionQuery, String> {
+pub fn decode_ui_query(query: &[u8]) -> Result<UiInspectionQuery, UiInspectionCodecError> {
     if query.is_empty() {
         return Ok(UiInspectionQuery::default());
     }
     acacia_binary::typed_payload::decode(UI_INSPECTION_QUERY_PAYLOAD, query)
-        .map_err(|err| format!("decode UI inspection query: {err}"))
+        .map_err(UiInspectionCodecError::DecodeQuery)
 }
 
 /// Encodes a [`UiCanvasInspection`] into the canonical typed payload wire format.
-pub fn encode_ui_canvas(canvas: &UiCanvasInspection) -> Result<Vec<u8>, String> {
+pub fn encode_ui_canvas(canvas: &UiCanvasInspection) -> Result<Vec<u8>, UiInspectionCodecError> {
     acacia_binary::typed_payload::encode(UI_INSPECTION_CANVAS_PAYLOAD, canvas)
-        .map_err(|err| format!("encode UI inspection canvas: {err}"))
+        .map_err(UiInspectionCodecError::EncodeCanvas)
 }
 
 /// Decodes a [`UiCanvasInspection`] from a typed inspection record payload.
-pub fn decode_ui_canvas(payload: &[u8]) -> Result<UiCanvasInspection, String> {
+pub fn decode_ui_canvas(payload: &[u8]) -> Result<UiCanvasInspection, UiInspectionCodecError> {
     acacia_binary::typed_payload::decode(UI_INSPECTION_CANVAS_PAYLOAD, payload)
-        .map_err(|err| format!("decode UI inspection canvas: {err}"))
+        .map_err(UiInspectionCodecError::DecodeCanvas)
 }
 
 /// Captures a structured [`UiCanvasInspection`] snapshot for a single mounted canvas.

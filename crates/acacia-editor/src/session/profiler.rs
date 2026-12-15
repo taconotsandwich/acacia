@@ -157,7 +157,7 @@ impl EditorSession {
         target: ProfilerTarget,
         query: &ProfilerInspectionQuery,
     ) -> Result<ProfilerInspectionReply, String> {
-        let encoded = encode_query(query)?;
+        let encoded = encode_query(query).map_err(|error| error.to_string())?;
         let snapshot = match target {
             ProfilerTarget::EditorViewport => {
                 return Err("EditorViewport profiler runs against the viewport WorldView.".to_owned());
@@ -185,7 +185,7 @@ impl EditorSession {
                 .map_err(|err| inspection_error(target, err))?
             }
         };
-        decode_reply(&snapshot.records)
+        decode_reply(&snapshot.records).map_err(|error| error.to_string())
     }
 
     fn command_profiler_target(
@@ -193,7 +193,7 @@ impl EditorSession {
         target: ProfilerTarget,
         command: &ProfilerInspectionCommand,
     ) -> Result<ProfilerInspectionReply, String> {
-        let encoded = encode_command(command)?;
+        let encoded = encode_command(command).map_err(|error| error.to_string())?;
         let snapshot = match target {
             ProfilerTarget::EditorViewport => {
                 return Err("EditorViewport profiler runs against the viewport WorldView.".to_owned());
@@ -221,7 +221,7 @@ impl EditorSession {
                 .map_err(|err| inspection_error(target, err))?
             }
         };
-        decode_reply(&snapshot.records)
+        decode_reply(&snapshot.records).map_err(|error| error.to_string())
     }
 }
 

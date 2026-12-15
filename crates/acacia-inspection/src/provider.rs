@@ -26,11 +26,29 @@ pub fn summary_record(payload: Vec<u8>) -> InspectionRecord {
     }
 }
 
+/// Error returned by an [`InspectionProvider`] while answering a capture or command request.
+#[derive(Debug, thiserror::Error)]
+pub enum InspectionProviderError {
+    #[error("the {domain} domain takes no commands")]
+    CommandsUnsupported { domain: String },
+    #[error(transparent)]
+    Binary(#[from] acacia_binary::BinaryError),
+    #[error("invalid inspection query: {0}")]
+    InvalidQuery(String),
+    #[error("invalid inspection command: {0}")]
+    InvalidCommand(String),
+    #[error("missing runtime state: {0}")]
+    MissingState(String),
+    #[error("{0}")]
+    Failed(String),
+}
+
 /// Encode a shared [`PlaybackHistory`] summary record under [`Uuid::nil()`].
-pub fn history_record(history: &PlaybackHistory) -> Result<InspectionRecord, String> {
-    Ok(summary_record(
-        typed_payload::encode(PLAYBACK_HISTORY_PAYLOAD, &history.entries()).map_err(|error| error.to_string())?,
-    ))
+pub fn history_record(history: &PlaybackHistory) -> Result<InspectionRecord, acacia_binary::BinaryError> {
+    Ok(summary_record(typed_payload::encode(
+        PLAYBACK_HISTORY_PAYLOAD,
+        &history.entries(),
+    )?))
 }
 
 /// One domain's way of reading and commanding a running world for an inspector.
@@ -49,12 +67,14 @@ pub trait InspectionProvider: Send {
 
     /// Capture what `query` asks of `world`. The query and the payloads of the
     /// records are in the domain's own format, for its reader alone to decode.
-    fn capture(&self, world: &World, query: &[u8]) -> Result<Vec<InspectionRecord>, String>;
+    fn capture(&self, world: &World, query: &[u8]) -> Result<Vec<InspectionRecord>, InspectionProviderError>;
 
     /// Do what `command` asks of `world`, in the domain's own format, and report
     /// what it changed. A domain takes no commands unless it says otherwise.
-    fn command(&self, world: &mut World, command: &[u8]) -> Result<Vec<InspectionRecord>, String> {
+    fn command(&self, world: &mut World, command: &[u8]) -> Result<Vec<InspectionRecord>, InspectionProviderError> {
         let _ = (world, command);
-        Err(format!("the {} domain takes no commands", self.domain()))
+        Err(InspectionProviderError::CommandsUnsupported {
+            domain: self.domain().to_owned(),
+        })
     }
 }

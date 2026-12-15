@@ -212,7 +212,7 @@ impl UiLiveDebuggerModel {
             },
             include_hidden: self.include_hidden,
         };
-        let encoded_query = STANDARD.encode(encode_ui_query(&query)?);
+        let encoded_query = STANDARD.encode(encode_ui_query(&query).map_err(|error| error.to_string())?);
         let inspect_reply = routes(
             PLAY_INSPECT,
             json!({
@@ -254,7 +254,7 @@ impl UiLiveDebuggerModel {
             let bytes = STANDARD
                 .decode(payload_b64)
                 .map_err(|err| format!("decode UI inspection base64 payload: {err}"))?;
-            canvases.push(decode_ui_canvas(&bytes)?);
+            canvases.push(decode_ui_canvas(&bytes).map_err(|error| error.to_string())?);
         }
 
         self.frame = frame;

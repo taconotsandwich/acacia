@@ -39,9 +39,9 @@ impl UiInspecting for EditorSession {
         let Some(session) = self.active_inspection_session() else {
             return Err(InspectionUnavailable::NoSession);
         };
-        let encoded = encode_ui_query(query).map_err(|detail| InspectionUnavailable::ProviderFailed {
+        let encoded = encode_ui_query(query).map_err(|error| InspectionUnavailable::ProviderFailed {
             domain: UI_INSPECTION_DOMAIN.to_owned(),
-            detail,
+            detail: error.to_string(),
         })?;
         let snapshot = self.inspect_active(InspectionRequest {
             session,
@@ -53,9 +53,9 @@ impl UiInspecting for EditorSession {
             .iter()
             .map(|record| decode_ui_canvas(&record.payload))
             .collect::<Result<Vec<_>, _>>()
-            .map_err(|detail| InspectionUnavailable::ProviderFailed {
+            .map_err(|error| InspectionUnavailable::ProviderFailed {
                 domain: UI_INSPECTION_DOMAIN.to_owned(),
-                detail,
+                detail: error.to_string(),
             })?;
         Ok(UiPlayInspectionSnapshot {
             session: snapshot.session,

@@ -365,6 +365,7 @@ fn draw_ui_layer_filter(
                 view,
                 spec,
             )
+            .map_err(|error| error.to_string())
         }
         UiEffectPass::Blur { axis, sigma } => {
             let (Some(filters), Some(gpu_buffers)) =

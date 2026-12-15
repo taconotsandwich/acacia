@@ -25,17 +25,24 @@ impl InspectionProvider for Fixture {
         self.domain
     }
 
-    fn capture(&self, world: &World, query: &[u8]) -> Result<Vec<InspectionRecord>, String> {
+    fn capture(
+        &self,
+        world: &World,
+        query: &[u8],
+    ) -> Result<Vec<InspectionRecord>, acacia_inspection::InspectionProviderError> {
+        use acacia_inspection::InspectionProviderError;
         self.captures.fetch_add(1, Ordering::SeqCst);
         if query == QUERY_REFUSE {
-            return Err("refused".to_owned());
+            return Err(InspectionProviderError::Failed("refused".to_owned()));
         }
-        let entity = world
-            .lookup_by_id(minimal_node().id)
-            .ok_or("the root node must be in the running world")?;
+        let entity = world.lookup_by_id(minimal_node().id).ok_or_else(|| {
+            InspectionProviderError::MissingState("the root node must be in the running world".to_owned())
+        })?;
         Ok(vec![InspectionRecord {
             identity: InspectionIdentity {
-                entity: world.get_entity_id(entity).ok_or("an entity without id")?,
+                entity: world
+                    .get_entity_id(entity)
+                    .ok_or_else(|| InspectionProviderError::MissingState("an entity without id".to_owned()))?,
                 graph_revision: None,
                 execution: None,
                 source_node: None,
@@ -175,14 +182,24 @@ impl InspectionProvider for Registered {
         REGISTERED_DOMAIN
     }
 
-    fn capture(&self, _world: &World, _query: &[u8]) -> Result<Vec<InspectionRecord>, String> {
+    fn capture(
+        &self,
+        _world: &World,
+        _query: &[u8],
+    ) -> Result<Vec<InspectionRecord>, acacia_inspection::InspectionProviderError> {
         Ok(Vec::new())
     }
 
-    fn command(&self, world: &mut World, command: &[u8]) -> Result<Vec<InspectionRecord>, String> {
-        let entity = world
-            .lookup_by_id(minimal_node().id)
-            .ok_or("the root node must be in the running world")?;
+    fn command(
+        &self,
+        world: &mut World,
+        command: &[u8],
+    ) -> Result<Vec<InspectionRecord>, acacia_inspection::InspectionProviderError> {
+        let entity = world.lookup_by_id(minimal_node().id).ok_or_else(|| {
+            acacia_inspection::InspectionProviderError::MissingState(
+                "the root node must be in the running world".to_owned(),
+            )
+        })?;
         world.despawn(entity);
         Ok(vec![InspectionRecord {
             identity: InspectionIdentity {

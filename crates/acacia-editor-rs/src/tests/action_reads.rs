@@ -21,7 +21,7 @@ thread_local! {
 }
 
 fn hear(action: presentation::UiActionEvent<'_>) -> Result<(), String> {
-    let id = action.authored_id()?.to_string();
+    let id = action.authored_id().map_err(|error| error.to_string())?.to_string();
     let refused = id == "refused";
     HEARD.with(|heard| heard.borrow_mut().push(id));
     if refused {

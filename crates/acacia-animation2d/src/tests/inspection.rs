@@ -275,7 +275,7 @@ fn an_animator_leaving_the_world_tears_its_reading_down() {
 #[test]
 fn a_session_not_prepared_for_inspection_has_nothing_to_report() {
     let world = acacia_ecs::World::new();
-    assert_eq!(SpriteInspectionProvider.capture(&world, &[]), Ok(Vec::new()));
+    assert_eq!(SpriteInspectionProvider.capture(&world, &[]).unwrap(), Vec::new());
 }
 
 #[test]

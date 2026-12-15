@@ -113,41 +113,57 @@ impl InspectionProvider for FfiMetricsInspectionProvider {
 
     fn prepare(&self, _app: &mut App) {}
 
-    fn capture(&self, world: &World, query: &[u8]) -> Result<Vec<InspectionRecord>, String> {
+    fn capture(
+        &self,
+        world: &World,
+        query: &[u8],
+    ) -> Result<Vec<InspectionRecord>, acacia_inspection::InspectionProviderError> {
+        use acacia_inspection::InspectionProviderError;
         let reset = if query.is_empty() {
             false
         } else {
             match serde_json::from_slice::<FfiMetricsQuery>(query)
-                .map_err(|error| format!("invalid FFI metrics query: {error}"))?
+                .map_err(|error| InspectionProviderError::InvalidQuery(format!("FFI metrics query: {error}")))?
             {
                 FfiMetricsQuery::CaptureDefault => false,
                 FfiMetricsQuery::Capture { reset } => reset,
             }
         };
         let snapshot = match world.get_resource::<FfiMetricsHooks>() {
-            Some(hooks) => hooks.capture(reset)?,
+            Some(hooks) => hooks.capture(reset).map_err(InspectionProviderError::Failed)?,
             None => FfiMetricsSnapshot::default(),
         };
         encode_snapshot_records(&snapshot)
     }
 
-    fn command(&self, world: &mut World, command: &[u8]) -> Result<Vec<InspectionRecord>, String> {
+    fn command(
+        &self,
+        world: &mut World,
+        command: &[u8],
+    ) -> Result<Vec<InspectionRecord>, acacia_inspection::InspectionProviderError> {
+        use acacia_inspection::InspectionProviderError;
         let command = serde_json::from_slice::<FfiMetricsCommand>(command)
-            .map_err(|error| format!("invalid FFI metrics command: {error}"))?;
-        let hooks = world
-            .get_resource::<FfiMetricsHooks>()
-            .ok_or_else(|| "managed FFI metrics are not active in this runtime".to_string())?;
+            .map_err(|error| InspectionProviderError::InvalidCommand(format!("FFI metrics command: {error}")))?;
+        let hooks = world.get_resource::<FfiMetricsHooks>().ok_or_else(|| {
+            InspectionProviderError::MissingState("managed FFI metrics are not active in this runtime".to_string())
+        })?;
         match command {
-            FfiMetricsCommand::SetEnabled { enabled } => hooks.set_enabled(enabled)?,
-            FfiMetricsCommand::Reset => hooks.reset()?,
+            FfiMetricsCommand::SetEnabled { enabled } => {
+                hooks.set_enabled(enabled).map_err(InspectionProviderError::Failed)?
+            }
+            FfiMetricsCommand::Reset => hooks.reset().map_err(InspectionProviderError::Failed)?,
         }
-        let snapshot = hooks.capture(false)?;
+        let snapshot = hooks.capture(false).map_err(InspectionProviderError::Failed)?;
         encode_snapshot_records(&snapshot)
     }
 }
 
-fn encode_snapshot_records(snapshot: &FfiMetricsSnapshot) -> Result<Vec<InspectionRecord>, String> {
-    let payload = serde_json::to_vec(snapshot).map_err(|error| format!("encode FFI metrics snapshot: {error}"))?;
+fn encode_snapshot_records(
+    snapshot: &FfiMetricsSnapshot,
+) -> Result<Vec<InspectionRecord>, acacia_inspection::InspectionProviderError> {
+    let payload = serde_json::to_vec(snapshot).map_err(|error| {
+        acacia_inspection::InspectionProviderError::Failed(format!("encode FFI metrics snapshot: {error}"))
+    })?;
     Ok(vec![summary_record(payload)])
 }
 

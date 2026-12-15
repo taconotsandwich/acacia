@@ -70,14 +70,19 @@ impl InspectionProvider for UiInspectionProvider {
         app.add_exclusive_system(Phase::LateUpdate, record_ui_inspection_system);
     }
 
-    fn capture(&self, world: &World, query: &[u8]) -> Result<Vec<InspectionRecord>, String> {
+    fn capture(
+        &self,
+        world: &World,
+        query: &[u8],
+    ) -> Result<Vec<InspectionRecord>, acacia_inspection::InspectionProviderError> {
+        use acacia_inspection::InspectionProviderError;
         let Some(recorder) = world.get_resource::<UiInspectionRecorder>() else {
             return Ok(Vec::new());
         };
         let Some(store) = world.get_resource::<UiDocumentStore>() else {
             return Ok(Vec::new());
         };
-        let query = decode_ui_query(query)?;
+        let query = decode_ui_query(query).map_err(|error| InspectionProviderError::InvalidQuery(error.to_string()))?;
         let server = world.get_resource::<AssetServer>();
 
         let mut canvases: Vec<(u8, i16, Uuid, Entity, &acacia_ui_mount::MountedUiInstance)> = store
@@ -111,7 +116,8 @@ impl InspectionProvider for UiInspectionProvider {
                 pressed_node: recorder.pressed_by_canvas.get(&entity).copied(),
             };
             let snapshot = snapshot_mounted_canvas(uuid, instance, &context, &query);
-            let payload = encode_ui_canvas(&snapshot)?;
+            let payload =
+                encode_ui_canvas(&snapshot).map_err(|error| InspectionProviderError::Failed(error.to_string()))?;
             records.push(InspectionRecord {
                 identity: InspectionIdentity {
                     entity: uuid,
