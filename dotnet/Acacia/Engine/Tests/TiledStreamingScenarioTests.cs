@@ -56,7 +56,7 @@ public class TiledStreamingScenarioTests
 
             // 2. Empty TiledNavMesh + filesystem source rooted at the dir.
             using var mesh = new TiledNavMesh(TileSize, 0u);
-            mesh.SetStreamingSource(TileSource.Filesystem(tempDir));
+            mesh.SetStreamingSource(new FilesystemTileSource(tempDir));
             var query = new TiledNavMeshQuery(mesh);
 
             // 3. Place the anchor at the center of the centre tile (3,3).
@@ -158,7 +158,7 @@ public class TiledStreamingScenarioTests
             }
 
             using var mesh = new TiledNavMesh(TileSize, 0u);
-            mesh.SetStreamingSource(TileSource.Filesystem(tempDir));
+            mesh.SetStreamingSource(new FilesystemTileSource(tempDir));
             var query = new TiledNavMeshQuery(mesh);
 
             Vector3 CenterOfTile(int tx, int tz) =>

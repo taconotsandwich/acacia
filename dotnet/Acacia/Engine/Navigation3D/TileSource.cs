@@ -6,32 +6,37 @@ namespace Acacia.Engine.Navigation3D;
 
 /// <summary>
 /// Read-only source of ATIL tile blobs for <see cref="TiledNavMesh.SetStreamingSource"/>.
-/// Mirrors Rust's <c>TileSource</c> with factories for the built-in sources.
+/// Mirrors Rust's <c>TileSource</c>.
 /// </summary>
-public sealed class TileSource
+public abstract class TileSource
 {
-    internal string TileDirectory { get; }
-    internal string? NamePattern { get; }
-
-    private TileSource(string tileDirectory, string? namePattern)
+    private protected TileSource()
     {
-        TileDirectory = tileDirectory;
-        NamePattern = namePattern;
     }
 
-    /// <summary>
-    /// Create a filesystem-backed tile source rooted at <paramref name="tileDirectory"/>.
-    /// Reads <c>tile_{x}_{z}.atil</c> unless <paramref name="namePattern"/> is given.
-    /// </summary>
-    public static TileSource Filesystem(string tileDirectory, string? namePattern = null)
+    internal abstract void Install(ulong tiledHandle);
+}
+
+/// <summary>
+/// Filesystem-backed <see cref="TileSource"/> rooted at a directory of ATIL
+/// files. Reads <c>tile_{x}_{z}.atil</c> unless a custom name pattern is given.
+/// Mirrors Rust's <c>FilesystemTileSource</c>.
+/// </summary>
+public sealed class FilesystemTileSource : TileSource
+{
+    public string TileDirectory { get; }
+    public string? NamePattern { get; }
+
+    public FilesystemTileSource(string tileDirectory, string? namePattern = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(tileDirectory);
         if (namePattern is not null)
             ArgumentException.ThrowIfNullOrWhiteSpace(namePattern);
-        return new TileSource(tileDirectory, namePattern);
+        TileDirectory = tileDirectory;
+        NamePattern = namePattern;
     }
 
-    internal void Install(ulong tiledHandle)
+    internal override void Install(ulong tiledHandle)
     {
         byte[] dirBytes = ToNullTerminatedUtf8(TileDirectory);
         byte[]? patternBytes = NamePattern is null ? null : ToNullTerminatedUtf8(NamePattern);

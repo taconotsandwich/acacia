@@ -249,6 +249,7 @@ public class NavMeshTests
             (typeof(NavMeshTile), "Acacia.Engine.Navigation3D"),
             (typeof(TileCoord), "Acacia.Engine.Navigation3D"),
             (typeof(TileSource), "Acacia.Engine.Navigation3D"),
+            (typeof(FilesystemTileSource), "Acacia.Engine.Navigation3D"),
             (typeof(StreamingTickResult), "Acacia.Engine.Navigation3D"),
             (typeof(TileRetryPolicy), "Acacia.Engine.Navigation3D"),
             (typeof(ObstacleShape3D), "Acacia.Engine.Navigation3D"),

@@ -61,17 +61,11 @@ public sealed class TiledNavMesh : IDisposable
     /// Unload the tile at <paramref name="coord"/>. Returns <c>true</c> if a
     /// loaded tile was removed.
     /// </summary>
-    public bool UnloadTile(TileCoord coord) => UnloadTile(coord.X, coord.Z);
-
-    /// <summary>
-    /// Unload the tile at <paramref name="x"/>,<paramref name="z"/>. Returns
-    /// <c>true</c> if the tile was loaded and is now removed.
-    /// </summary>
-    public bool UnloadTile(int x, int z)
+    public bool UnloadTile(TileCoord coord)
     {
         ThrowIfDisposed();
         return NavigationGuards.ReadBoolByte(
-            NativeMethods.acacia_nav3d_tiled_unload_tile(_handle, x, z),
+            NativeMethods.acacia_nav3d_tiled_unload_tile(_handle, coord.X, coord.Z),
             nameof(UnloadTile));
     }
 

@@ -44,8 +44,8 @@ public class TiledNavMeshTests
         Assert.NotNull(t.GetConstructor(new[] { typeof(float), typeof(uint) }));
         Assert.NotNull(t.GetMethod("LoadTile", new[] { typeof(NavMeshTile) }));
         Assert.NotNull(t.GetMethod("LoadTile", new[] { typeof(TileCoord), typeof(NavMeshTile) }));
-        Assert.NotNull(t.GetMethod("UnloadTile", new[] { typeof(int), typeof(int) }));
         Assert.NotNull(t.GetMethod("UnloadTile", new[] { typeof(TileCoord) }));
+        Assert.Null(t.GetMethod("UnloadTile", new[] { typeof(int), typeof(int) }));
         Assert.NotNull(t.GetMethod("SetStreamingSource", new[] { typeof(TileSource) }));
         Assert.Null(t.GetMethod("LoadTileFromBytes"));
         Assert.Null(t.GetMethod("SetFilesystemSource"));
@@ -69,7 +69,11 @@ public class TiledNavMeshTests
         Assert.Contains(typeof(IDisposable), tile.GetInterfaces());
 
         var source = typeof(TileSource);
-        Assert.NotNull(source.GetMethod("Filesystem", new[] { typeof(string), typeof(string) }));
+        Assert.True(source.IsAbstract);
+        Assert.Null(source.GetMethod("Filesystem"));
+        var fsSource = typeof(FilesystemTileSource);
+        Assert.True(typeof(TileSource).IsAssignableFrom(fsSource));
+        Assert.NotNull(fsSource.GetConstructor(new[] { typeof(string), typeof(string) }));
     }
 
     [Fact]
@@ -123,7 +127,7 @@ public class TiledNavMeshTests
         if (!TiledNavMeshFfiAvailability.TiledIsAvailable) return;
 
         using var mesh = new TiledNavMesh(10f, 0u);
-        Assert.False(mesh.UnloadTile(123, 456));
+        Assert.False(mesh.UnloadTile(new TileCoord(123, 456)));
     }
 
     [Fact]
@@ -224,7 +228,7 @@ public class TiledNavMeshTests
         using var tile = NavMeshTile.FromBytes(TiledNavMeshFfiAvailability.BakeGridTile(0, 0));
         mesh.Dispose();
         Assert.Throws<ObjectDisposedException>(() => mesh.LoadTile(tile));
-        Assert.Throws<ObjectDisposedException>(() => mesh.UnloadTile(0, 0));
+        Assert.Throws<ObjectDisposedException>(() => mesh.UnloadTile(new TileCoord(0, 0)));
         Assert.Throws<ObjectDisposedException>(() => query.TryFindPath(Vector3.Zero, Vector3.One, out _));
         Assert.Throws<ObjectDisposedException>(() => query.FindPath(Vector3.Zero, Vector3.One));
         Assert.Throws<ObjectDisposedException>(() => NavigationWorld3D.RegisterTiledNavMesh(0u, mesh));
@@ -322,8 +326,8 @@ public class TiledNavMeshTests
         if (!TiledNavMeshFfiAvailability.TiledIsAvailable) return;
 
         using var mesh = new TiledNavMesh(10f, 0u);
-        mesh.SetStreamingSource(TileSource.Filesystem(Path.GetTempPath()));
-        mesh.SetStreamingSource(TileSource.Filesystem(Path.GetTempPath(), "custom_{x}_{z}.atil"));
+        mesh.SetStreamingSource(new FilesystemTileSource(Path.GetTempPath()));
+        mesh.SetStreamingSource(new FilesystemTileSource(Path.GetTempPath(), "custom_{x}_{z}.atil"));
     }
 
     [Fact]
@@ -333,10 +337,10 @@ public class TiledNavMeshTests
 
         using var mesh = new TiledNavMesh(10f, 0u);
         Assert.Throws<ArgumentNullException>(() => mesh.SetStreamingSource(null!));
-        Assert.Throws<ArgumentNullException>(() => TileSource.Filesystem(null!));
-        Assert.Throws<ArgumentException>(() => TileSource.Filesystem(""));
-        Assert.Throws<ArgumentException>(() => TileSource.Filesystem("   "));
-        Assert.Throws<ArgumentException>(() => TileSource.Filesystem("/tmp", "   "));
+        Assert.Throws<ArgumentNullException>(() => new FilesystemTileSource(null!));
+        Assert.Throws<ArgumentException>(() => new FilesystemTileSource(""));
+        Assert.Throws<ArgumentException>(() => new FilesystemTileSource("   "));
+        Assert.Throws<ArgumentException>(() => new FilesystemTileSource("/tmp", "   "));
     }
 
     [Fact]
@@ -405,7 +409,7 @@ public class TiledNavMeshTests
         Assert.Throws<ObjectDisposedException>(() =>
             mesh.SetStreamingPolicy(Vector3.Zero, 1f, 1));
         Assert.Throws<ObjectDisposedException>(() =>
-            mesh.SetStreamingSource(TileSource.Filesystem("/tmp")));
+            mesh.SetStreamingSource(new FilesystemTileSource("/tmp")));
         Assert.Throws<ObjectDisposedException>(() => mesh.TickStreaming());
     }
 }
