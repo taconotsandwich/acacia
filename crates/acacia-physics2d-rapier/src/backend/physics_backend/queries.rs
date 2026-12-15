@@ -9,7 +9,7 @@ use super::super::RapierBackend2D;
 pub(super) fn raycast(
     backend: &RapierBackend2D,
     origin: Vec2,
-    dir: Vec2,
+    direction: Vec2,
     max_distance: f32,
     query: PhysicsQueryFilter2D,
 ) -> Option<PhysicsHit2D> {
@@ -17,7 +17,7 @@ pub(super) fn raycast(
     let filter = backend.build_query_filter(query, &membership);
     let pipeline = backend.core.query_pipeline(filter);
     let to_r = acacia_physics_rapier::dim2::vec2_to_rapier;
-    let ray = Ray::new(to_r(origin), to_r(dir));
+    let ray = Ray::new(to_r(origin), to_r(direction));
     let (handle, intersection) = pipeline.cast_ray_and_get_normal(&ray, max_distance, true)?;
     let entity = *backend.core.collider_to_entity.get(&handle)?;
     Some(PhysicsHit2D {
@@ -31,7 +31,7 @@ pub(super) fn raycast(
 pub(super) fn raycast_all(
     backend: &RapierBackend2D,
     origin: Vec2,
-    dir: Vec2,
+    direction: Vec2,
     max_distance: f32,
     query: PhysicsQueryFilter2D,
 ) -> Vec<PhysicsHit2D> {
@@ -39,7 +39,7 @@ pub(super) fn raycast_all(
     let filter = backend.build_query_filter(query, &membership);
     let pipeline = backend.core.query_pipeline(filter);
     let to_r = acacia_physics_rapier::dim2::vec2_to_rapier;
-    let ray = Ray::new(to_r(origin), to_r(dir));
+    let ray = Ray::new(to_r(origin), to_r(direction));
     let mut hits: Vec<PhysicsHit2D> = pipeline
         .intersect_ray(ray, max_distance, true)
         .filter_map(|(handle, _, intersection)| {
@@ -61,7 +61,7 @@ pub(super) fn shape_cast(
     shape: QueryShape2D,
     origin: Vec2,
     angle: f32,
-    dir: Vec2,
+    direction: Vec2,
     max_distance: f32,
     query: PhysicsQueryFilter2D,
 ) -> Option<PhysicsHit2D> {
@@ -73,17 +73,17 @@ pub(super) fn shape_cast(
         max_time_of_impact: max_distance,
         ..Default::default()
     };
-    let dir = acacia_physics_rapier::dim2::vec2_to_rapier(dir);
+    let direction = acacia_physics_rapier::dim2::vec2_to_rapier(direction);
     let (handle, hit) = match shape {
-        QueryShape2D::Circle { radius } => pipeline.cast_shape(&pose, dir, &Ball::new(radius), options)?,
+        QueryShape2D::Circle { radius } => pipeline.cast_shape(&pose, direction, &Ball::new(radius), options)?,
         QueryShape2D::Box { half_extents } => pipeline.cast_shape(
             &pose,
-            dir,
+            direction,
             &Cuboid::new(acacia_physics_rapier::dim2::vec2_to_rapier(half_extents)),
             options,
         )?,
         QueryShape2D::Capsule { half_height, radius } => {
-            pipeline.cast_shape(&pose, dir, &Capsule::new_y(half_height, radius), options)?
+            pipeline.cast_shape(&pose, direction, &Capsule::new_y(half_height, radius), options)?
         }
     };
     let entity = backend.core.collider_to_entity.get(&handle).copied()?;

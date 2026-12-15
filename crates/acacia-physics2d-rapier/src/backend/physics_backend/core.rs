@@ -288,18 +288,24 @@ impl PhysicsBackend2D for RapierBackend2D {
         &self.pending_trigger_events
     }
 
-    fn raycast(&self, origin: Vec2, dir: Vec2, max_distance: f32, query: PhysicsQueryFilter2D) -> Option<PhysicsHit2D> {
-        queries::raycast(self, origin, dir, max_distance, query)
+    fn raycast(
+        &self,
+        origin: Vec2,
+        direction: Vec2,
+        max_distance: f32,
+        query: PhysicsQueryFilter2D,
+    ) -> Option<PhysicsHit2D> {
+        queries::raycast(self, origin, direction, max_distance, query)
     }
 
     fn raycast_all(
         &self,
         origin: Vec2,
-        dir: Vec2,
+        direction: Vec2,
         max_distance: f32,
         query: PhysicsQueryFilter2D,
     ) -> Vec<PhysicsHit2D> {
-        queries::raycast_all(self, origin, dir, max_distance, query)
+        queries::raycast_all(self, origin, direction, max_distance, query)
     }
 
     fn shape_cast(
@@ -307,11 +313,11 @@ impl PhysicsBackend2D for RapierBackend2D {
         shape: QueryShape2D,
         origin: Vec2,
         angle: f32,
-        dir: Vec2,
+        direction: Vec2,
         max_distance: f32,
         query: PhysicsQueryFilter2D,
     ) -> Option<PhysicsHit2D> {
-        queries::shape_cast(self, shape, origin, angle, dir, max_distance, query)
+        queries::shape_cast(self, shape, origin, angle, direction, max_distance, query)
     }
 
     fn depenetration(

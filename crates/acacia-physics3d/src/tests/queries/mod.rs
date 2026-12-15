@@ -14,15 +14,21 @@ fn raycast_hit_construction() {
 #[test]
 fn query_shape_variants() {
     let s = QueryShape3D::Sphere { radius: 1.0 };
+    let s_copy = s;
+    assert_eq!(s, s_copy);
+    assert_ne!(s, QueryShape3D::Sphere { radius: 2.0 });
     assert!(matches!(s, QueryShape3D::Sphere { .. }));
     let b = QueryShape3D::Box {
         half_extents: Vec3::ONE,
     };
+    assert_ne!(s, b);
     assert!(matches!(b, QueryShape3D::Box { .. }));
     let c = QueryShape3D::Capsule {
         half_height: 0.5,
         radius: 0.25,
     };
+    let c_copy = c;
+    assert_eq!(c, c_copy);
     assert!(matches!(c, QueryShape3D::Capsule { .. }));
 }
 

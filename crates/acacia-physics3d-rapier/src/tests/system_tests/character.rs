@@ -316,15 +316,15 @@ fn depenetration_push_scales_with_depth_and_skips_rest() {
 
     // Resting flush (separation within skin): no push.
     let all = PhysicsQueryFilter3D::default();
-    let rest_push = world.depenetration(&qs, Vec3::new(0.0, rest_y + skin, 0.0), Quat::IDENTITY, skin, all);
+    let rest_push = world.depenetration(qs, Vec3::new(0.0, rest_y + skin, 0.0), Quat::IDENTITY, skin, all);
     assert_eq!(rest_push, Vec3::ZERO, "resting contact must not be pushed");
 
     // A real overlap pushes up, and a deeper overlap pushes further.
     let shallow = world
-        .depenetration(&qs, Vec3::new(0.0, rest_y - 0.3, 0.0), Quat::IDENTITY, skin, all)
+        .depenetration(qs, Vec3::new(0.0, rest_y - 0.3, 0.0), Quat::IDENTITY, skin, all)
         .y;
     let deeper = world
-        .depenetration(&qs, Vec3::new(0.0, rest_y - 0.6, 0.0), Quat::IDENTITY, skin, all)
+        .depenetration(qs, Vec3::new(0.0, rest_y - 0.6, 0.0), Quat::IDENTITY, skin, all)
         .y;
     assert!(shallow > 0.0, "overlap should push up, got {shallow}");
     assert!(
@@ -347,7 +347,7 @@ fn downcast_onto_floor_normal_points_up() {
     let start = Vec3::new(0.0, 0.8 + 0.5, 0.0);
     let hit = world
         .shape_cast(
-            &qs,
+            qs,
             start,
             Quat::IDENTITY,
             -Vec3::Y,

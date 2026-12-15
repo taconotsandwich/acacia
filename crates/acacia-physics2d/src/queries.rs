@@ -42,7 +42,7 @@ pub struct PhysicsOverlap2D {
 }
 
 /// Shape used in shapecasts and overlap queries.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub enum QueryShape2D {
     Circle { radius: f32 },
     Box { half_extents: Vec2 },

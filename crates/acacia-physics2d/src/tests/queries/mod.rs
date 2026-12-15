@@ -12,3 +12,28 @@ fn physics_query_default() {
 fn trigger_mode_default_is_use_global() {
     assert_eq!(QueryTriggerMode2D::default(), QueryTriggerMode2D::UseGlobal);
 }
+
+#[test]
+fn query_shape_2d_copy_and_equality() {
+    let circle = QueryShape2D::Circle { radius: 0.5 };
+    let copied = circle;
+    assert_eq!(circle, copied);
+    assert_ne!(circle, QueryShape2D::Circle { radius: 1.0 });
+    assert_ne!(
+        circle,
+        QueryShape2D::Box {
+            half_extents: Vec2::splat(0.5),
+        }
+    );
+    let capsule = QueryShape2D::Capsule {
+        half_height: 0.5,
+        radius: 0.25,
+    };
+    assert_eq!(
+        capsule,
+        QueryShape2D::Capsule {
+            half_height: 0.5,
+            radius: 0.25,
+        }
+    );
+}

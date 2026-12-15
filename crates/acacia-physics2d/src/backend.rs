@@ -147,11 +147,22 @@ pub trait PhysicsBackend2D: Send + Sync {
     fn trigger_events(&self) -> &[TriggerEvent2D];
 
     /// Cast a ray and return the first hit.
-    fn raycast(&self, origin: Vec2, dir: Vec2, max_distance: f32, query: PhysicsQueryFilter2D) -> Option<PhysicsHit2D>;
+    fn raycast(
+        &self,
+        origin: Vec2,
+        direction: Vec2,
+        max_distance: f32,
+        query: PhysicsQueryFilter2D,
+    ) -> Option<PhysicsHit2D>;
 
     /// Cast a ray and return all hits sorted by distance.
-    fn raycast_all(&self, origin: Vec2, dir: Vec2, max_distance: f32, query: PhysicsQueryFilter2D)
-    -> Vec<PhysicsHit2D>;
+    fn raycast_all(
+        &self,
+        origin: Vec2,
+        direction: Vec2,
+        max_distance: f32,
+        query: PhysicsQueryFilter2D,
+    ) -> Vec<PhysicsHit2D>;
 
     /// Cast a shape and return the first hit.
     fn shape_cast(
@@ -159,7 +170,7 @@ pub trait PhysicsBackend2D: Send + Sync {
         shape: QueryShape2D,
         origin: Vec2,
         angle: f32,
-        dir: Vec2,
+        direction: Vec2,
         max_distance: f32,
         query: PhysicsQueryFilter2D,
     ) -> Option<PhysicsHit2D>;

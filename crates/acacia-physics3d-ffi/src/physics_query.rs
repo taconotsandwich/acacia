@@ -1,5 +1,5 @@
 use acacia_ecs::World;
-use acacia_ffi_abi::{ArgError, Out};
+use acacia_ffi_abi::{ArgError, In, Out, required};
 use acacia_physics3d::queries::{PhysicsQueryFilter3D, QueryTriggerMode3D};
 use acacia_physics3d::{PhysicsConfig3D, PhysicsHit3D, PhysicsLayerMask};
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
@@ -85,8 +85,12 @@ pub extern "C" fn acacia_physics3d_get_gravity(out_gravity: Out<'_, FfiVec3>) ->
 /// Set the current physics gravity vector.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_physics3d_set_gravity(gravity: FfiVec3) -> StatusCode {
+pub extern "C" fn acacia_physics3d_set_gravity(gravity: In<'_, FfiVec3>) -> StatusCode {
     acacia_ffi_abi::guard(|| {
+        let gravity = match required(gravity) {
+            Ok(gravity) => *gravity,
+            Err(err) => return report("gravity", err),
+        };
         let gravity = match require_finite_vec3(Vec3::from(gravity), "gravity") {
             Ok(value) => value,
             Err(status) => return status,

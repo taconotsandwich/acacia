@@ -246,21 +246,21 @@ impl PhysicsWorld2D {
     pub fn raycast(
         &self,
         origin: Vec2,
-        dir: Vec2,
+        direction: Vec2,
         max_distance: f32,
         query: PhysicsQueryFilter2D,
     ) -> Option<PhysicsHit2D> {
-        self.backend.raycast(origin, dir, max_distance, query)
+        self.backend.raycast(origin, direction, max_distance, query)
     }
 
     pub fn raycast_all(
         &self,
         origin: Vec2,
-        dir: Vec2,
+        direction: Vec2,
         max_distance: f32,
         query: PhysicsQueryFilter2D,
     ) -> Vec<PhysicsHit2D> {
-        self.backend.raycast_all(origin, dir, max_distance, query)
+        self.backend.raycast_all(origin, direction, max_distance, query)
     }
 
     pub fn shape_cast(
@@ -268,11 +268,12 @@ impl PhysicsWorld2D {
         shape: QueryShape2D,
         origin: Vec2,
         angle: f32,
-        dir: Vec2,
+        direction: Vec2,
         max_distance: f32,
         query: PhysicsQueryFilter2D,
     ) -> Option<PhysicsHit2D> {
-        self.backend.shape_cast(shape, origin, angle, dir, max_distance, query)
+        self.backend
+            .shape_cast(shape, origin, angle, direction, max_distance, query)
     }
 
     /// Cast a circle along a direction and return the first hit.
@@ -280,11 +281,18 @@ impl PhysicsWorld2D {
         &self,
         origin: Vec2,
         radius: f32,
-        dir: Vec2,
+        direction: Vec2,
         max_distance: f32,
         query: PhysicsQueryFilter2D,
     ) -> Option<PhysicsHit2D> {
-        self.shape_cast(QueryShape2D::Circle { radius }, origin, 0.0, dir, max_distance, query)
+        self.shape_cast(
+            QueryShape2D::Circle { radius },
+            origin,
+            0.0,
+            direction,
+            max_distance,
+            query,
+        )
     }
 
     /// Cast a rotated box along a direction and return the first hit.
@@ -294,7 +302,7 @@ impl PhysicsWorld2D {
         center: Vec2,
         half_extents: Vec2,
         angle: f32,
-        dir: Vec2,
+        direction: Vec2,
         max_distance: f32,
         query: PhysicsQueryFilter2D,
     ) -> Option<PhysicsHit2D> {
@@ -302,7 +310,7 @@ impl PhysicsWorld2D {
             QueryShape2D::Box { half_extents },
             center,
             angle,
-            dir,
+            direction,
             max_distance,
             query,
         )

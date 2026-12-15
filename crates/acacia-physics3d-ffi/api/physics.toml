@@ -54,7 +54,7 @@ doc = "Get the current physics gravity vector."
 name = "acacia_physics3d_set_gravity"
 returns = "StatusCode"
 params = [
-    { name = "gravity", type = "Vec3" },
+    { name = "gravity", type = "*const Vec3" },
 ]
 doc = "Set the current physics gravity vector."
 

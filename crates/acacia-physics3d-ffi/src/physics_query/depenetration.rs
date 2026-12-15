@@ -76,7 +76,7 @@ pub extern "C" fn acacia_physics3d_depenetration(
             };
             world
                 .get_resource::<PhysicsWorld3D>()
-                .map(|pw| pw.depenetration(&shape, origin, rotation, skin_width, filter))
+                .map(|pw| pw.depenetration(shape, origin, rotation, skin_width, filter))
         });
 
         match result {

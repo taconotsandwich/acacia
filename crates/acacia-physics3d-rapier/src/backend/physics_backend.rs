@@ -383,7 +383,7 @@ impl PhysicsBackend3D for RapierBackend3D {
     #[allow(clippy::too_many_arguments)]
     fn shape_cast(
         &self,
-        shape: &QueryShape3D,
+        shape: QueryShape3D,
         origin: Vec3,
         rotation: Quat,
         direction: Vec3,
@@ -394,7 +394,7 @@ impl PhysicsBackend3D for RapierBackend3D {
     }
     fn depenetration(
         &self,
-        shape: &QueryShape3D,
+        shape: QueryShape3D,
         origin: Vec3,
         rotation: Quat,
         skin_width: f32,

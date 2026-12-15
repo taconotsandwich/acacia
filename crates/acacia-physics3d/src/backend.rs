@@ -188,7 +188,7 @@ pub trait PhysicsBackend3D: Send + Sync {
     #[allow(clippy::too_many_arguments)]
     fn shape_cast(
         &self,
-        shape: &QueryShape3D,
+        shape: QueryShape3D,
         origin: Vec3,
         rotation: Quat,
         direction: Vec3,
@@ -199,7 +199,7 @@ pub trait PhysicsBackend3D: Send + Sync {
     /// Minimal translation that pushes a shape out of any colliders it overlaps.
     fn depenetration(
         &self,
-        shape: &QueryShape3D,
+        shape: QueryShape3D,
         origin: Vec3,
         rotation: Quat,
         skin_width: f32,

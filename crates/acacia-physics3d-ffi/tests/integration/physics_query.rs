@@ -8,7 +8,8 @@ use acacia_physics3d_ffi::physics_query::{
     acacia_physics3d_boxcast, acacia_physics3d_capsulecast, acacia_physics3d_depenetration,
     acacia_physics3d_get_gravity, acacia_physics3d_overlap_box, acacia_physics3d_overlap_capsule,
     acacia_physics3d_overlap_sphere, acacia_physics3d_point_inside, acacia_physics3d_raycast,
-    acacia_physics3d_raycast_all, acacia_physics3d_shapecast, acacia_physics3d_spherecast,
+    acacia_physics3d_raycast_all, acacia_physics3d_set_gravity, acacia_physics3d_shapecast,
+    acacia_physics3d_spherecast,
 };
 use acacia_physics3d_rapier::RapierBackend3D;
 
@@ -180,6 +181,43 @@ fn get_gravity_reads_configured_gravity() {
         let mut out = FfiVec3 { x: 0.0, y: 0.0, z: 0.0 };
         assert_eq!(acacia_physics3d_get_gravity(Out::from(&mut out)), StatusCode::Ok);
         assert_eq!(Vec3::from(out), Vec3::new(1.0, -9.81, 2.0));
+    })
+    .expect("no world is bound");
+}
+
+#[test]
+fn set_gravity_updates_configured_gravity() {
+    let mut world = World::new();
+    world.insert_resource(PhysicsConfig3D::default());
+    enter_world(&mut world, |_| {
+        let new_gravity = FfiVec3 {
+            x: 0.5,
+            y: -20.0,
+            z: 1.5,
+        };
+        assert_eq!(acacia_physics3d_set_gravity(Some(&new_gravity)), StatusCode::Ok);
+        let mut out = FfiVec3 { x: 0.0, y: 0.0, z: 0.0 };
+        assert_eq!(acacia_physics3d_get_gravity(Out::from(&mut out)), StatusCode::Ok);
+        assert_eq!(Vec3::from(out), Vec3::new(0.5, -20.0, 1.5));
+    })
+    .expect("no world is bound");
+}
+
+#[test]
+fn set_gravity_null_pointer_returns_invalid_argument() {
+    let mut world = World::new();
+    let initial = Vec3::new(0.0, -9.81, 0.0);
+    world.insert_resource(PhysicsConfig3D {
+        gravity: initial,
+        ..PhysicsConfig3D::default()
+    });
+    enter_world(&mut world, |_| {
+        assert_eq!(acacia_physics3d_set_gravity(None), StatusCode::InvalidArgument);
+        let err = peek_last_error();
+        assert!(err.starts_with("gravity:"), "unexpected error message: {err}");
+        let mut out = FfiVec3 { x: 0.0, y: 0.0, z: 0.0 };
+        assert_eq!(acacia_physics3d_get_gravity(Out::from(&mut out)), StatusCode::Ok);
+        assert_eq!(Vec3::from(out), initial);
     })
     .expect("no world is bound");
 }

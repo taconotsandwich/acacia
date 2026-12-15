@@ -50,7 +50,7 @@ impl CharacterWorldQuery<Vec3> for WorldQuery3D<'_> {
         ignore: Option<Entity>,
     ) -> Vec3 {
         self.0.depenetration(
-            &shape_to_query(shape),
+            shape_to_query(shape),
             position,
             Quat::IDENTITY,
             skin_width,
@@ -69,7 +69,7 @@ impl CharacterWorldQuery<Vec3> for WorldQuery3D<'_> {
     ) -> Option<CharacterHit<Vec3>> {
         self.0
             .shape_cast(
-                &shape_to_query(shape),
+                shape_to_query(shape),
                 origin,
                 Quat::IDENTITY,
                 dir,

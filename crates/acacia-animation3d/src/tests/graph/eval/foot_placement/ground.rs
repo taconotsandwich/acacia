@@ -202,7 +202,7 @@ impl PhysicsBackend3D for StepGround {
 
     fn shape_cast(
         &self,
-        _: &QueryShape3D,
+        _: QueryShape3D,
         _: Vec3,
         _: Quat,
         _: Vec3,
@@ -212,7 +212,7 @@ impl PhysicsBackend3D for StepGround {
         unreachable!()
     }
 
-    fn depenetration(&self, _: &QueryShape3D, _: Vec3, _: Quat, _: f32, _: PhysicsQueryFilter3D) -> Vec3 {
+    fn depenetration(&self, _: QueryShape3D, _: Vec3, _: Quat, _: f32, _: PhysicsQueryFilter3D) -> Vec3 {
         unreachable!()
     }
 

@@ -34,7 +34,7 @@ pub struct PhysicsOverlap3D {
     pub entity: Entity,
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub enum QueryShape3D {
     Sphere { radius: f32 },
     Box { half_extents: Vec3 },
