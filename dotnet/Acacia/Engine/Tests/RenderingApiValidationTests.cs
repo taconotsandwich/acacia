@@ -41,11 +41,11 @@ public class RenderingApiValidationTests
     public void Texture_RejectsInvalidEnumsBeforeNativeCall()
     {
         Assert.Throws<ArgumentOutOfRangeException>(
-            () => new RuntimeTexture(16, 16, (RuntimeTexture.TextureFormat)255));
+            () => new RuntimeTexture(16, 16, (RuntimeTextureFormat)255));
 
         var texture = RuntimeTexture.WrapBorrowed(1);
         Assert.Throws<ArgumentOutOfRangeException>(
-            () => texture.SetFilterMode((RuntimeTexture.TextureFilterMode)255));
+            () => texture.SetFilterMode((TextureFilterMode)255));
         Assert.Throws<ArgumentOutOfRangeException>(
             () => texture.SetWrapMode((TextureWrapMode)255));
     }
