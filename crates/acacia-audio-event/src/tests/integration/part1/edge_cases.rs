@@ -42,12 +42,13 @@ fn corrupt_ogg_decode_error() {
     let garbage = b"this is definitely not a valid ogg vorbis file \x00\xff\xfe";
     let result = VorbisDecoder::new(garbage);
 
-    assert!(result.is_err(), "corrupt OGG bytes should return an error");
-
-    if let Err(err) = result {
-        let err_str = err.to_string();
-        assert!(!err_str.is_empty(), "error should have a description");
-    }
+    let Err(err) = result else {
+        panic!("corrupt OGG bytes should return an error");
+    };
+    assert!(
+        matches!(err, acacia_audio_core::AudioError::Decode(ref message) if !message.is_empty()),
+        "corrupt OGG bytes should return a decode error: {err:?}"
+    );
 }
 
 // Test 18: unsupported_format_rejection
@@ -62,12 +63,13 @@ fn unsupported_format_rejection() {
     let fake_ogg = b"OggS\x00\x02\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00";
     let result = WavDecoder::new(fake_ogg);
 
-    assert!(result.is_err(), "WAV decoder should reject non-WAV bytes");
-
-    if let Err(err) = result {
-        let err_str = err.to_string();
-        assert!(!err_str.is_empty(), "error should have a description");
-    }
+    let Err(err) = result else {
+        panic!("WAV decoder should reject non-WAV bytes");
+    };
+    assert!(
+        matches!(err, acacia_audio_core::AudioError::Decode(ref message) if !message.is_empty()),
+        "WAV decoder should reject non-WAV bytes with a decode error: {err:?}"
+    );
 }
 
 // Test 19: bus_id_out_of_range_no_panic

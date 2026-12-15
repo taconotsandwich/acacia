@@ -27,7 +27,15 @@ fn missing_shared_dependency_reports_the_loader_error_without_registering_factor
     let mut audio = AudioState::new(sender, &AudioConfig::default());
     let mut registry = AudioProcessorRegistry::default();
     let error = load(&mut registry, &mut audio, &fixture.path).unwrap_err();
-    assert!(error.to_string().contains("fixture_dependency"), "{error}");
+    assert!(
+        matches!(
+            error,
+            AudioError::Io(ref io)
+                if io.kind() == std::io::ErrorKind::Other
+                    && io.to_string().contains("fixture_dependency")
+        ),
+        "{error:?}"
+    );
     assert_eq!(registry.iter().len(), 0);
     assert_eq!(registry.plugins().len(), 0);
     assert!(fixture.counts().is_empty());

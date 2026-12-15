@@ -137,6 +137,12 @@ fn a_file_cannot_ask_for_an_order_that_does_not_exist() {
             ..Default::default()
         };
         let error = config.validate().unwrap_err();
-        assert!(error.to_string().contains("ambisonic_order"), "{error}");
+        assert!(
+            matches!(
+                error,
+                acacia_app::SettingsError::InvalidValue { ref field, .. } if field == "ambisonic_order"
+            ),
+            "{error:?}"
+        );
     }
 }

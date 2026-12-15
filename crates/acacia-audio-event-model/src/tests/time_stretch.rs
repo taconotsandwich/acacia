@@ -58,7 +58,13 @@ fn command() -> Instrument {
 fn a_leaf_instrument_takes_any_valid_stretch() {
     validate(&single(), options(2.0, TimeStretchQuality::HighQuality)).expect("a leaf picks its quality");
     let error = validate(&single(), options(8.0, TimeStretchQuality::Balanced)).unwrap_err();
-    assert!(error.to_string().contains("tempo"), "{error}");
+    assert!(
+        matches!(
+            error,
+            acacia_audio_core::AudioError::InvalidParameter { name: "tempo", .. }
+        ),
+        "{error:?}"
+    );
 }
 
 #[test]

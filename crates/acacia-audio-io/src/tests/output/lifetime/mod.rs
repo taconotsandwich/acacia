@@ -106,7 +106,11 @@ fn failed_initialization_returns_its_error_and_releases_partial_resources() {
     });
     assert!(matches!(
         result,
-        Err(ThreadOwnerError::Initialize(ref error)) if error.to_string() == "device unavailable"
+        Err(ThreadOwnerError::Initialize(ref error))
+            if matches!(
+                error.downcast_ref::<crate::output::OutputError>(),
+                Some(crate::output::OutputError::Platform(message)) if message == "device unavailable"
+            )
     ));
     assert!(observed.load(Ordering::Acquire));
 }
