@@ -43,6 +43,7 @@ pub(crate) fn supports_windows(package: &str) -> Result<bool, String> {
         | "acacia-editor"
         | "acacia-editor-build"
         | "acacia-editor-cdylib"
+        | "acacia-editor-ffi"
         | "acacia-editor-cli"
         | "acacia-editor-client"
         | "acacia-editor-host"

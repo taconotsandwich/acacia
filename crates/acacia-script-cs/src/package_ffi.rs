@@ -76,7 +76,5 @@ pub fn register() {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_scripting_core::abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_test_package_ffi_register() {
-    acacia_scripting_core::abi::guard(|| {
-        register();
-    })
+    acacia_scripting_core::abi::guard(register);
 }

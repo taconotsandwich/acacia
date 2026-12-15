@@ -137,7 +137,7 @@ internal sealed partial class NativeEditorHostTransport : IEditorHostTransport, 
     private static readonly Dictionary<string, string> RegisteredLibraryPaths = new(StringComparer.Ordinal);
     private static bool resolverInstalled;
 
-    private nint host;
+    private ulong host;
     private bool disposed;
 
     public NativeEditorHostTransport()
@@ -145,9 +145,9 @@ internal sealed partial class NativeEditorHostTransport : IEditorHostTransport, 
         EnsureResolverInstalled();
 
         host = NativeMethods.acacia_editor_host_create();
-        if (host == nint.Zero)
+        if (host == 0)
         {
-            throw new InvalidOperationException("Native editor host creation returned a null pointer.");
+            throw new InvalidOperationException("Native editor host creation returned an invalid handle.");
         }
     }
 
@@ -210,7 +210,7 @@ internal sealed partial class NativeEditorHostTransport : IEditorHostTransport, 
         }
 
         NativeMethods.acacia_editor_host_destroy(host);
-        host = nint.Zero;
+        host = 0;
         disposed = true;
     }
 
@@ -253,22 +253,22 @@ internal sealed partial class NativeEditorHostTransport : IEditorHostTransport, 
     {
         [LibraryImport(EditorLibName)]
         [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-        internal static partial nint acacia_editor_host_create();
+        internal static partial ulong acacia_editor_host_create();
 
         [LibraryImport(EditorLibName)]
         [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-        internal static partial void acacia_editor_host_destroy(nint host);
+        internal static partial uint acacia_editor_host_destroy(ulong host);
 
         [LibraryImport(EditorLibName)]
         [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
         internal static partial NativeBuffer acacia_editor_host_dispatch_json(
-            nint host,
+            ulong host,
             nint requestPtr,
             UIntPtr requestLen);
 
         [LibraryImport(EditorLibName)]
         [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-        internal static partial void acacia_editor_host_free_buffer(ulong id);
+        internal static partial uint acacia_editor_host_free_buffer(ulong id);
     }
 
     private sealed class RegisteredLibraryPath : IDisposable

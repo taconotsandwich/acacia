@@ -49,7 +49,7 @@ fn package_ffi_links_for(specs: &[EnginePackageSpec]) -> String {
          #[cfg_attr(all(windows, target_env = \"msvc\"), acacia_scripting_core::abi::native_export)]\n\
          #[unsafe(no_mangle)]\n\
          pub extern \"C\" fn acacia_test_package_ffi_register() {\n    \
-         register();\n\
+         acacia_scripting_core::abi::guard(register);\n\
          }\n",
     );
     source

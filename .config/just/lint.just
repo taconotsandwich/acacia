@@ -42,7 +42,7 @@ lint *args: (local-ready "jq" "pkgconf" "ffmpeg" "libclang" "nasm")
     if [ "$quick" = true ]; then
         set -- --no-deps
         if [ "$scope" = editor ]; then
-            exec cargo clippy --no-deps -p acacia-editor -p acacia-editor-host -p acacia-editor-runtime -p acacia-editor-mcp --all-targets --locked -- -D warnings
+            exec cargo clippy --no-deps -p acacia-editor -p acacia-editor-ffi -p acacia-editor-host -p acacia-editor-runtime -p acacia-editor-mcp --all-targets --locked -- -D warnings
         fi
     fi
     editor=false
@@ -417,6 +417,7 @@ _lint-editor *args:
         -p acacia-editor \
         -p acacia-editor-build \
         -p acacia-editor-cdylib \
+        -p acacia-editor-ffi \
         -p acacia-editor-cli \
         -p acacia-editor-client \
         -p acacia-editor-host \

@@ -1,7 +1,5 @@
 #[path = "host/dispatch.rs"]
 mod dispatch;
-#[path = "host/ffi.rs"]
-mod ffi;
 #[path = "host/launcher_project_command.rs"]
 mod launcher_project_command;
 pub mod package_routes;
@@ -15,12 +13,6 @@ pub use routes::profiler as profiler_routes;
 #[path = "host/values.rs"]
 mod values;
 
-#[cfg(test)]
-pub use ffi::acacia_editor_host_create;
-pub use ffi::{
-    AcaciaEditorHostBuffer, AcaciaEditorHostHandle, acacia_editor_host_destroy, acacia_editor_host_dispatch_json,
-    acacia_editor_host_free_buffer, create_editor_host,
-};
 pub use launcher_project_command::LauncherProjectCommand;
 pub(crate) use route_args::*;
 pub(crate) use values::*;

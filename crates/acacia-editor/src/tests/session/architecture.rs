@@ -211,21 +211,6 @@ fn session_tree_is_wire_free_and_uniquely_owns_play_state() {
 }
 
 #[test]
-fn ffi_handle_owns_the_explicit_host_session_pair() {
-    let source = include_str!("../../host/ffi.rs");
-    let body = source
-        .split_once("pub struct AcaciaEditorHostHandle {")
-        .unwrap()
-        .1
-        .split_once("\n}\n")
-        .unwrap()
-        .0;
-    let fields: Vec<_> = body.lines().map(str::trim).filter(|line| !line.is_empty()).collect();
-    assert_eq!(fields, ["host: EditorHost,", "session: EditorSession,"]);
-    assert!(source.contains("handle.host.dispatch_json(&mut handle.session, request_json)"));
-}
-
-#[test]
 fn jobs_wire_namespace_is_session_owned() {
     let manifest_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
     let protocol_root = manifest_dir.join("../acacia-editor-protocol/src");
