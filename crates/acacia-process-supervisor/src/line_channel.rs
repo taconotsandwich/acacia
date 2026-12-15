@@ -1,3 +1,5 @@
+use std::ffi::OsString;
+use std::fmt;
 use std::io::{Read, Write};
 #[cfg(unix)]
 use std::net::Shutdown;
@@ -11,7 +13,7 @@ use std::sync::{
 };
 use std::time::{Duration, Instant};
 
-use crate::ProcessContainment;
+use crate::{ProcessContainment, ProcessSpawnError};
 
 mod transport;
 use transport::Transport;
@@ -27,6 +29,188 @@ const EXIT_POLL: Duration = Duration::from_millis(5);
 const CANCEL_POLL: Duration = Duration::from_millis(10);
 pub const MAX_LINE_FRAME_BYTES: usize = 16 * 1024 * 1024;
 
+/// Cleanup status recorded alongside a [`LineChannelError`] that retired the channel.
+#[derive(Clone, Debug)]
+pub enum LineChannelCleanup {
+    Exited(ExitStatus),
+    None,
+    Failed(Vec<String>),
+}
+
+impl LineChannelCleanup {
+    fn write_suffix(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Exited(status) => write!(formatter, "; {}", exit_description(*status)),
+            Self::None => Ok(()),
+            Self::Failed(errors) => write!(formatter, "; cleanup failed: {}", errors.join("; ")),
+        }
+    }
+}
+
+/// Why spawning, communicating over, or closing a [`LineChannel`] failed.
+#[derive(Clone, Debug)]
+pub enum LineChannelError {
+    SocketPair {
+        source: Arc<std::io::Error>,
+    },
+    Spawn {
+        program: OsString,
+        source: Arc<ProcessSpawnError>,
+    },
+    CloneSocketAfterSpawn {
+        source: Arc<std::io::Error>,
+        cleanup: Result<(), String>,
+    },
+    MissingPipes {
+        cleanup: Result<(), String>,
+    },
+    ConfigureSocket {
+        source: Arc<std::io::Error>,
+    },
+    CloneResponseSocket {
+        source: Arc<std::io::Error>,
+    },
+    CloneRequestSocket {
+        source: Arc<std::io::Error>,
+    },
+    TimeoutOverflow,
+    Canceled {
+        cleanup: LineChannelCleanup,
+    },
+    DeadlineExceeded {
+        cleanup: LineChannelCleanup,
+    },
+    TimedOut {
+        timeout: Duration,
+        cleanup: LineChannelCleanup,
+    },
+    SendOneway {
+        source: Arc<std::io::Error>,
+        cleanup: LineChannelCleanup,
+    },
+    SendRequest {
+        source: Arc<std::io::Error>,
+        cleanup: LineChannelCleanup,
+    },
+    Exchange {
+        source: Arc<std::io::Error>,
+        cleanup: LineChannelCleanup,
+    },
+    ClosedWithoutAnswering {
+        cleanup: LineChannelCleanup,
+    },
+    ExitedBeforeAnswering {
+        cleanup: LineChannelCleanup,
+    },
+    StatusQuery {
+        source: Arc<std::io::Error>,
+        cleanup: LineChannelCleanup,
+    },
+    TransportStopped {
+        cleanup: LineChannelCleanup,
+    },
+    CleanupFailed {
+        errors: Vec<String>,
+    },
+    ShutDown,
+    Aborted,
+    Retired {
+        reason: String,
+    },
+}
+
+impl fmt::Display for LineChannelError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::SocketPair { source } => write!(formatter, "process channel socket: {source}"),
+            Self::Spawn { program, source } => write!(formatter, "process {program:?} could not be started: {source}"),
+            Self::CloneSocketAfterSpawn { source, cleanup } => {
+                write!(formatter, "process channel socket: {source}; cleanup: {cleanup:?}")
+            }
+            Self::MissingPipes { cleanup } => {
+                write!(formatter, "process started without both pipes; cleanup: {cleanup:?}")
+            }
+            Self::ConfigureSocket { source } => write!(formatter, "configure process socket: {source}"),
+            Self::CloneResponseSocket { source } => write!(formatter, "clone response socket: {source}"),
+            Self::CloneRequestSocket { source } => write!(formatter, "clone request socket: {source}"),
+            Self::TimeoutOverflow => formatter.write_str("process request timeout cannot be represented"),
+            Self::Canceled { cleanup } => {
+                formatter.write_str("the process request was canceled")?;
+                cleanup.write_suffix(formatter)
+            }
+            Self::DeadlineExceeded { cleanup } => {
+                formatter.write_str("the process exceeded its deadline")?;
+                cleanup.write_suffix(formatter)
+            }
+            Self::TimedOut { timeout, cleanup } => {
+                write!(formatter, "the process did not answer within {} ms", timeout.as_millis())?;
+                cleanup.write_suffix(formatter)
+            }
+            Self::SendOneway { source, cleanup } => {
+                write!(formatter, "sending a one-way message to the child failed: {source}")?;
+                cleanup.write_suffix(formatter)
+            }
+            Self::SendRequest { source, cleanup } => {
+                write!(formatter, "sending a process request to the child failed: {source}")?;
+                cleanup.write_suffix(formatter)
+            }
+            Self::Exchange { source, cleanup } => {
+                write!(formatter, "exchanging a process request with the child failed: {source}")?;
+                cleanup.write_suffix(formatter)
+            }
+            Self::ClosedWithoutAnswering { cleanup } => {
+                formatter.write_str("the process closed its answer stream without answering")?;
+                cleanup.write_suffix(formatter)
+            }
+            Self::ExitedBeforeAnswering { cleanup } => {
+                formatter.write_str("the process exited before answering")?;
+                cleanup.write_suffix(formatter)
+            }
+            Self::StatusQuery { source, cleanup } => {
+                write!(formatter, "querying the process's status failed: {source}")?;
+                cleanup.write_suffix(formatter)
+            }
+            Self::TransportStopped { cleanup } => {
+                formatter.write_str("the process transport stopped without answering")?;
+                cleanup.write_suffix(formatter)
+            }
+            Self::CleanupFailed { errors } => formatter.write_str(&errors.join("; ")),
+            Self::ShutDown => formatter.write_str("the process channel was shut down"),
+            Self::Aborted => formatter.write_str("the process was aborted"),
+            Self::Retired { reason } => formatter.write_str(reason),
+        }
+    }
+}
+
+impl std::error::Error for LineChannelError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::SocketPair { source }
+            | Self::CloneSocketAfterSpawn { source, .. }
+            | Self::ConfigureSocket { source }
+            | Self::CloneResponseSocket { source }
+            | Self::CloneRequestSocket { source }
+            | Self::SendOneway { source, .. }
+            | Self::SendRequest { source, .. }
+            | Self::Exchange { source, .. }
+            | Self::StatusQuery { source, .. } => Some(source.as_ref()),
+            Self::Spawn { source, .. } => Some(source.as_ref()),
+            Self::MissingPipes { .. }
+            | Self::TimeoutOverflow
+            | Self::Canceled { .. }
+            | Self::DeadlineExceeded { .. }
+            | Self::TimedOut { .. }
+            | Self::ClosedWithoutAnswering { .. }
+            | Self::ExitedBeforeAnswering { .. }
+            | Self::TransportStopped { .. }
+            | Self::CleanupFailed { .. }
+            | Self::ShutDown
+            | Self::Aborted
+            | Self::Retired { .. } => None,
+        }
+    }
+}
+
 pub struct LineChannel {
     transport: Transport,
     child: Option<Child>,
@@ -35,8 +219,8 @@ pub struct LineChannel {
     timeout: Duration,
     deadline: Option<Instant>,
     cancellation: Option<Arc<AtomicBool>>,
-    failure: Option<String>,
-    cleanup: Option<Result<Option<ExitStatus>, String>>,
+    failure: Option<LineChannelError>,
+    cleanup: Option<Result<Option<ExitStatus>, Vec<String>>>,
 }
 
 impl LineChannel {
@@ -46,11 +230,13 @@ impl LineChannel {
     /// channel and the child alone: it has no path and no listener, and the
     /// child reads end of input as soon as this side closes or exits.
     #[cfg(unix)]
-    pub fn spawn(command: &mut Command, timeout: Duration) -> Result<Self, String> {
+    pub fn spawn(command: &mut Command, timeout: Duration) -> Result<Self, LineChannelError> {
         crate::trace_env::propagate_trace_env(command);
-        let local = |error: std::io::Error| format!("process channel socket: {error}");
-        let (ours, theirs) = UnixStream::pair().map_err(local)?;
-        let theirs_out = theirs.try_clone().map_err(local)?;
+        let socket_err = |error: std::io::Error| LineChannelError::SocketPair {
+            source: Arc::new(error),
+        };
+        let (ours, theirs) = UnixStream::pair().map_err(socket_err)?;
+        let theirs_out = theirs.try_clone().map_err(socket_err)?;
         command
             .stdin(Stdio::from(std::os::fd::OwnedFd::from(theirs)))
             .stdout(Stdio::from(std::os::fd::OwnedFd::from(theirs_out)));
@@ -58,8 +244,10 @@ impl LineChannel {
         // The command keeps the child's ends until they are replaced, and this
         // side must hold none of them, or it never reads the child's close.
         command.stdin(Stdio::null()).stdout(Stdio::null());
-        let (mut process, containment) =
-            spawned.map_err(|error| format!("process {:?} could not be started: {error}", command.get_program()))?;
+        let (mut process, containment) = spawned.map_err(|error| LineChannelError::Spawn {
+            program: command.get_program().to_os_string(),
+            source: Arc::new(error),
+        })?;
         let ends = ours
             .try_clone()
             .and_then(|answers| ours.try_clone().map(|requests| (answers, requests)));
@@ -67,7 +255,10 @@ impl LineChannel {
             Ok(ends) => ends,
             Err(error) => {
                 let cleanup = abort_spawn(&mut process, &containment);
-                return Err(format!("{}; cleanup: {cleanup:?}", local(error)));
+                return Err(LineChannelError::CloneSocketAfterSpawn {
+                    source: Arc::new(error),
+                    cleanup,
+                });
             }
         };
         let mut channel = Self::new(
@@ -83,14 +274,18 @@ impl LineChannel {
 
     /// Start `command` and speak to it over its standard input and output.
     #[cfg(not(unix))]
-    pub fn spawn(command: &mut Command, timeout: Duration) -> Result<Self, String> {
+    pub fn spawn(command: &mut Command, timeout: Duration) -> Result<Self, LineChannelError> {
         crate::trace_env::propagate_trace_env(command);
         command.stdin(Stdio::piped()).stdout(Stdio::piped());
-        let (mut process, containment) = ProcessContainment::spawn(command)
-            .map_err(|error| format!("process {:?} could not be started: {error}", command.get_program()))?;
+        let (mut process, containment) = ProcessContainment::spawn(command).map_err(|error| {
+            LineChannelError::Spawn {
+                program: command.get_program().to_os_string(),
+                source: Arc::new(error),
+            }
+        })?;
         let (Some(answers), Some(requests)) = (process.stdout.take(), process.stdin.take()) else {
             let cleanup = abort_spawn(&mut process, &containment);
-            return Err(format!("process started without both pipes; cleanup: {cleanup:?}"));
+            return Err(LineChannelError::MissingPipes { cleanup });
         };
         Ok(Self::new(
             Box::new(answers),
@@ -109,14 +304,20 @@ impl LineChannel {
         Self::new(Box::new(answers), Box::new(requests), None, None, timeout)
     }
 
-    pub fn over_socket(socket: TcpStream, timeout: Duration) -> Result<Self, String> {
-        let socket = InterruptibleTcp::new(socket).map_err(|error| format!("configure process socket: {error}"))?;
+    pub fn over_socket(socket: TcpStream, timeout: Duration) -> Result<Self, LineChannelError> {
+        let socket = InterruptibleTcp::new(socket).map_err(|error| LineChannelError::ConfigureSocket {
+            source: Arc::new(error),
+        })?;
         let answers = socket
             .try_clone()
-            .map_err(|error| format!("clone response socket: {error}"))?;
+            .map_err(|error| LineChannelError::CloneResponseSocket {
+                source: Arc::new(error),
+            })?;
         let requests = socket
             .try_clone()
-            .map_err(|error| format!("clone request socket: {error}"))?;
+            .map_err(|error| LineChannelError::CloneRequestSocket {
+                source: Arc::new(error),
+            })?;
         let mut channel = Self::over_transport(answers, requests, timeout);
         channel.socket = Some(Socket::Tcp(socket));
         Ok(channel)
@@ -154,60 +355,75 @@ impl LineChannel {
         self.child.as_ref().map(Child::id)
     }
 
-    pub fn close(&mut self, shutdown: Option<String>) -> Result<Option<ExitStatus>, String> {
+    pub fn close(&mut self, shutdown: Option<String>) -> Result<Option<ExitStatus>, LineChannelError> {
         if let Some(cleanup) = &self.cleanup {
-            return cleanup.clone();
+            return cleanup
+                .clone()
+                .map_err(|errors| LineChannelError::CleanupFailed { errors });
         }
         if self.failure.is_none() {
             if let Some(frame) = shutdown {
                 let _ = self.exchange(frame);
             }
-            self.remember("the process channel was shut down".to_owned());
+            self.remember_error(LineChannelError::ShutDown);
         }
         self.cleanup(true)
+            .map_err(|errors| LineChannelError::CleanupFailed { errors })
     }
 
-    pub fn abort(&mut self) -> Result<(), String> {
-        self.remember("the process was aborted".to_owned());
-        self.cleanup(false).map(|_| ())
+    pub fn abort(&mut self) -> Result<(), LineChannelError> {
+        self.remember_error(LineChannelError::Aborted);
+        self.cleanup(false)
+            .map(|_| ())
+            .map_err(|errors| LineChannelError::CleanupFailed { errors })
     }
 
     pub fn remember(&mut self, reason: String) {
+        self.remember_error(LineChannelError::Retired { reason });
+    }
+
+    fn remember_error(&mut self, error: LineChannelError) {
         if self.failure.is_none() {
-            self.failure = Some(reason);
+            self.failure = Some(error);
         }
     }
 
     // A frame the far end never answers. It returns once the frame is queued;
     // the worker writes it behind every frame queued before it.
-    pub fn send_oneway(&mut self, frame: String) -> Result<(), String> {
+    pub fn send_oneway(&mut self, frame: String) -> Result<(), LineChannelError> {
         if let Some(failure) = &self.failure {
             return Err(failure.clone());
         }
-        self.transport
-            .send(frame, false)
-            .map_err(|error| self.retire(format!("sending a one-way message to the child failed: {error}"), true))
+        self.transport.send(frame, false).map_err(|error| {
+            self.retire_with(true, |cleanup| LineChannelError::SendOneway {
+                source: Arc::new(error),
+                cleanup,
+            })
+        })
     }
 
-    pub fn exchange(&mut self, frame: String) -> Result<(String, bool), String> {
+    pub fn exchange(&mut self, frame: String) -> Result<(String, bool), LineChannelError> {
         if let Some(failure) = &self.failure {
             return Err(failure.clone());
         }
         let request_deadline = Instant::now()
             .checked_add(self.timeout)
-            .ok_or_else(|| "process request timeout cannot be represented".to_owned())?;
+            .ok_or(LineChannelError::TimeoutOverflow)?;
         let deadline = self
             .deadline
             .map_or(request_deadline, |limit| limit.min(request_deadline));
-        if let Some(reason) = self.interrupted(deadline) {
-            return Err(self.retire(reason, false));
+        if let Some(kind) = self.interrupted(deadline) {
+            return Err(self.retire_interrupted(kind));
         }
         if let Err(error) = self.transport.send(frame, true) {
-            return Err(self.retire(format!("sending a process request to the child failed: {error}"), true));
+            return Err(self.retire_with(true, |cleanup| LineChannelError::SendRequest {
+                source: Arc::new(error),
+                cleanup,
+            }));
         }
         loop {
-            if let Some(reason) = self.interrupted(deadline) {
-                return Err(self.retire(reason, false));
+            if let Some(kind) = self.interrupted(deadline) {
+                return Err(self.retire_interrupted(kind));
             }
             let remaining = deadline.saturating_duration_since(Instant::now());
             let wait = if self.cancellation.is_some() || self.child.is_some() {
@@ -217,28 +433,29 @@ impl LineChannel {
             };
             match self.transport.receive(wait) {
                 Ok(Ok(frame)) => {
-                    if let Some(reason) = self.interrupted(deadline) {
-                        return Err(self.retire(reason, false));
+                    if let Some(kind) = self.interrupted(deadline) {
+                        return Err(self.retire_interrupted(kind));
                     }
                     if frame.0.is_empty() {
-                        return Err(self.retire(
-                            "the process closed its answer stream without answering".to_owned(),
-                            true,
-                        ));
+                        return Err(self.retire_with(true, |cleanup| {
+                            LineChannelError::ClosedWithoutAnswering { cleanup }
+                        }));
                     }
                     return Ok(frame);
                 }
                 Ok(Err(error)) => {
-                    return Err(self.retire(
-                        format!("exchanging a process request with the child failed: {error}"),
-                        true,
-                    ));
+                    return Err(self.retire_with(true, |cleanup| LineChannelError::Exchange {
+                        source: Arc::new(error),
+                        cleanup,
+                    }));
                 }
                 Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {
                     if let Some(child) = &mut self.child {
                         match child.try_wait() {
                             Ok(Some(_)) => {
-                                let failure = self.retire("the process exited before answering".to_owned(), true);
+                                let failure = self.retire_with(true, |cleanup| {
+                                    LineChannelError::ExitedBeforeAnswering { cleanup }
+                                });
                                 // Cleanup ends the reader, which first passes on
                                 // what the child wrote just before it exited.
                                 if let Ok(Ok(frame)) = self.transport.receive(Duration::ZERO)
@@ -250,36 +467,62 @@ impl LineChannel {
                             }
                             Ok(None) => {}
                             Err(error) => {
-                                return Err(
-                                    self.retire(format!("querying the process's status failed: {error}"), false)
-                                );
+                                return Err(self.retire_with(false, |cleanup| LineChannelError::StatusQuery {
+                                    source: Arc::new(error),
+                                    cleanup,
+                                }));
                             }
                         }
                     }
                 }
                 Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => {
-                    return Err(self.retire("the process transport stopped without answering".to_owned(), true));
+                    return Err(
+                        self.retire_with(true, |cleanup| LineChannelError::TransportStopped { cleanup }),
+                    );
                 }
             }
         }
     }
 
-    fn interrupted(&self, deadline: Instant) -> Option<String> {
+    fn interrupted(&self, deadline: Instant) -> Option<InterruptKind> {
         if self
             .cancellation
             .as_ref()
             .is_some_and(|canceled| canceled.load(Ordering::Acquire))
         {
-            return Some("the process request was canceled".to_owned());
+            return Some(InterruptKind::Canceled);
         }
         if Instant::now() >= deadline {
             return Some(if self.deadline.is_some_and(|limit| limit <= deadline) {
-                "the process exceeded its deadline".to_owned()
+                InterruptKind::DeadlineExceeded
             } else {
-                format!("the process did not answer within {} ms", self.timeout.as_millis())
+                InterruptKind::TimedOut(self.timeout)
             });
         }
         None
+    }
+
+    fn retire_interrupted(&mut self, kind: InterruptKind) -> LineChannelError {
+        self.retire_with(false, |cleanup| match kind {
+            InterruptKind::Canceled => LineChannelError::Canceled { cleanup },
+            InterruptKind::DeadlineExceeded => LineChannelError::DeadlineExceeded { cleanup },
+            InterruptKind::TimedOut(timeout) => LineChannelError::TimedOut { timeout, cleanup },
+        })
+    }
+
+    fn retire_with(
+        &mut self,
+        allow_exit: bool,
+        build: impl FnOnce(LineChannelCleanup) -> LineChannelError,
+    ) -> LineChannelError {
+        let cleanup = match self.cleanup(allow_exit) {
+            Ok(Some(status)) => LineChannelCleanup::Exited(status),
+            Ok(None) => LineChannelCleanup::None,
+            Err(errors) => LineChannelCleanup::Failed(errors),
+        };
+        let error = build(cleanup);
+        self.remember_error(error.clone());
+        error
     }
 
     pub fn retire(&mut self, reason: String, allow_exit: bool) -> String {
@@ -287,13 +530,13 @@ impl LineChannel {
         let message = match cleanup {
             Ok(Some(status)) => format!("{reason}; {}", exit_description(status)),
             Ok(None) => reason,
-            Err(error) => format!("{reason}; cleanup failed: {error}"),
+            Err(errors) => format!("{reason}; cleanup failed: {}", errors.join("; ")),
         };
         self.remember(message.clone());
         message
     }
 
-    fn cleanup(&mut self, allow_exit: bool) -> Result<Option<ExitStatus>, String> {
+    fn cleanup(&mut self, allow_exit: bool) -> Result<Option<ExitStatus>, Vec<String>> {
         if let Some(cleanup) = &self.cleanup {
             return cleanup.clone();
         }
@@ -358,14 +601,16 @@ impl LineChannel {
         if let Err(error) = self.transport.join_until(cleanup_deadline) {
             errors.push(error);
         }
-        let outcome = if errors.is_empty() {
-            Ok(status)
-        } else {
-            Err(errors.join("; "))
-        };
+        let outcome = if errors.is_empty() { Ok(status) } else { Err(errors) };
         self.cleanup = Some(outcome.clone());
         outcome
     }
+}
+
+enum InterruptKind {
+    Canceled,
+    DeadlineExceeded,
+    TimedOut(Duration),
 }
 
 /// The socket under a channel, shut down when the channel ends so a reader

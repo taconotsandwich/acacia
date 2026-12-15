@@ -33,7 +33,10 @@ impl Channel {
     pub(super) fn call(&mut self, request: Request) -> Result<Response, PlayError> {
         let frame = self.encode(request)?;
         let id = self.next_id - 1;
-        let (line, complete) = self.transport.exchange(frame).map_err(PlayError::backend)?;
+        let (line, complete) = self
+            .transport
+            .exchange(frame)
+            .map_err(|error| PlayError::backend(error.to_string()))?;
         let envelope: ResponseEnvelope = match ipc::decode(&line) {
             Ok(envelope) => envelope,
             Err(error) => {
@@ -63,16 +66,22 @@ impl Channel {
     pub(super) fn send_oneway(&mut self, request: Request) -> Result<(), PlayError> {
         let frame = ipc::encode(&RequestEnvelope::oneway(request))
             .map_err(|error| PlayError::backend(format!("a play request could not be encoded: {error}")))?;
-        self.transport.send_oneway(frame).map_err(PlayError::backend)
+        self.transport
+            .send_oneway(frame)
+            .map_err(|error| PlayError::backend(error.to_string()))
     }
 
     pub(super) fn close(&mut self) -> Result<Option<ExitStatus>, PlayError> {
         let shutdown = self.encode(Request::Shutdown)?;
-        self.transport.close(Some(shutdown)).map_err(PlayError::backend)
+        self.transport
+            .close(Some(shutdown))
+            .map_err(|error| PlayError::backend(error.to_string()))
     }
 
     pub(super) fn abort(&mut self) -> Result<(), PlayError> {
-        self.transport.abort().map_err(PlayError::backend)
+        self.transport
+            .abort()
+            .map_err(|error| PlayError::backend(error.to_string()))
     }
 
     pub(super) fn remember(&mut self, reason: String) {
