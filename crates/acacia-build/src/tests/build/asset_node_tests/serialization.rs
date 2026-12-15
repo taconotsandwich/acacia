@@ -93,12 +93,18 @@ Speed = 4.0
     let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
     let error = step_pack_nodes(&ctx).expect_err("scripted worlds need selected host metadata");
     assert!(
-        error.to_string().contains("no selected script host owns that script"),
-        "unexpected error: {error}"
-    );
-    assert!(
-        error.to_string().contains("Game.Player"),
-        "error should name the offending managed script: {error}"
+        matches!(
+            error,
+            BuildError::Assets(ref inner)
+                if matches!(
+                    inner.as_ref(),
+                    crate::error::AssetBuildError::ResolveScriptFields {
+                        source: acacia_node::NodeError::UnclaimedScriptFields { script, .. },
+                        ..
+                    } if script == "Game.Player"
+                )
+        ),
+        "unexpected error: {error:?}"
     );
 }
 
@@ -310,12 +316,18 @@ Health = 100
         .unwrap();
     let error = step_pack_nodes(&ctx).expect_err("every mixed-language script needs selected metadata");
     assert!(
-        error.to_string().contains("no selected script host owns that script"),
-        "unexpected error: {error}"
-    );
-    assert!(
-        error.to_string().contains("Game.Player"),
-        "error should name the offending managed script: {error}"
+        matches!(
+            error,
+            BuildError::Assets(ref inner)
+                if matches!(
+                    inner.as_ref(),
+                    crate::error::AssetBuildError::ResolveScriptFields {
+                        source: acacia_node::NodeError::UnclaimedScriptFields { script, .. },
+                        ..
+                    } if script == "Game.Player"
+                )
+        ),
+        "unexpected error: {error:?}"
     );
 }
 
@@ -357,10 +369,19 @@ enabled = []
 
     let error = step_pack_nodes(&ctx).expect_err("unsupported field maps must be rejected");
     assert!(
-        error
-            .to_string()
-            .contains(&format!("unsupported field_map version: {UNSUPPORTED_VERSION}")),
-        "unexpected error: {error}"
+        matches!(
+            error,
+            BuildError::Assets(ref inner)
+                if matches!(
+                    inner.as_ref(),
+                    crate::error::AssetBuildError::InvalidCompiledScriptMetadata(io_err)
+                        if io_err.kind() == std::io::ErrorKind::InvalidData
+                            && io_err
+                                .to_string()
+                                .contains(&format!("unsupported field_map version: {UNSUPPORTED_VERSION}"))
+                )
+        ),
+        "unexpected error: {error:?}"
     );
 }
 
@@ -498,9 +519,17 @@ scale = [1.0, 1.0]
     let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
     let error = step_pack_nodes(&ctx).expect_err("conflicting transforms should fail packing");
     assert!(
-        error
-            .to_string()
-            .contains("both [node.transform_3d] and [node.transform_2d]"),
-        "unexpected error: {error}"
+        matches!(
+            error,
+            BuildError::Assets(ref inner)
+                if matches!(
+                    inner.as_ref(),
+                    crate::error::AssetBuildError::ParseNodeFile {
+                        source: acacia_node::NodeError::ConflictingTransforms(_),
+                        ..
+                    }
+                )
+        ),
+        "unexpected error: {error:?}"
     );
 }

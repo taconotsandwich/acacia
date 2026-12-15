@@ -182,24 +182,33 @@ Projection = "Orthogonal"
     let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
     let error = assets::step_pack_nodes_with_catalog(&ctx, &catalog)
         .expect_err("a reference to an unregistered asset id must fail packing");
-    let message = error.to_string();
+    let BuildError::Assets(inner) = error else {
+        panic!("expected Assets error, got: {error:?}");
+    };
+    let crate::error::AssetBuildError::UnresolvedAssetReferences { path, unresolved } = *inner else {
+        panic!("expected UnresolvedAssetReferences, got: {inner:?}");
+    };
 
+    assert!(path.ends_with("main.acacia"), "names the world file: {}", path.display());
     assert!(
-        message.contains(&format!(
-            "asset {DANGLING_ID} referenced by 'Body1.SpriteRenderer.Sprite' is not in the asset registry"
-        )),
-        "names the id, node, component and field: {message}"
+        unresolved.iter().any(|entry| {
+            entry == &format!(
+                "asset {DANGLING_ID} referenced by 'Body1.SpriteRenderer.Sprite' is not in the asset registry"
+            )
+        }),
+        "names the id, node, component and field: {unresolved:?}"
     );
     assert!(
-        message.contains(&format!(
-            "asset {DANGLING_ID} referenced by 'Ground.Tilemap2D.Tileset' is not in the asset registry"
-        )),
-        "reports every unresolved field, not only the first: {message}"
+        unresolved.iter().any(|entry| {
+            entry == &format!(
+                "asset {DANGLING_ID} referenced by 'Ground.Tilemap2D.Tileset' is not in the asset registry"
+            )
+        }),
+        "reports every unresolved field, not only the first: {unresolved:?}"
     );
-    assert!(message.contains("main.acacia"), "names the world file: {message}");
     assert!(
-        !message.contains(&subasset_id.to_string()),
-        "does not report the resolvable sibling field: {message}"
+        !unresolved.iter().any(|entry| entry.contains(&subasset_id.to_string())),
+        "does not report the resolvable sibling field: {unresolved:?}"
     );
     assert!(
         !ctx.build_dir.join("data/worlds/main.bin").exists(),

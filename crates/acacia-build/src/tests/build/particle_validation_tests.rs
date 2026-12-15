@@ -81,10 +81,18 @@ fn packed_worlds_report_their_particle_emitters() {
 fn an_emitter_whose_backend_lacks_a_feature_fails_the_build() {
     let error = validate_particle_emitters(&world_collision_effect(), &emitters(GPU_3D))
         .expect_err("world collision does not run on the GPU backend");
-    let message = error.to_string();
-    assert!(message.contains("torch"), "{message}");
-    assert!(message.contains("sparks.acacia"), "{message}");
-    assert!(message.contains("collision.mode"), "{message}");
+    let BuildError::ContentGroups(inner) = error else {
+        panic!("expected ContentGroups error, got: {error:?}");
+    };
+    let crate::error::ContentGroupBuildError::InvalidParticleSystems { problems } = *inner else {
+        panic!("expected InvalidParticleSystems, got: {inner:?}");
+    };
+    assert!(
+        problems.iter().any(|problem| {
+            problem.contains("torch") && problem.contains("sparks.acacia") && problem.contains("collision.mode")
+        }),
+        "expected torch/sparks.acacia/collision.mode in problems: {problems:?}"
+    );
 }
 
 #[cfg(feature = "acacia-particles3d")]
@@ -101,9 +109,17 @@ fn an_invalid_effect_fails_on_its_own() {
     let error = ParticleEffects::default()
         .insert(AssetId::new(), "assets/effects/bad.acaciadata".to_string(), effect)
         .expect_err("a binding to an undeclared parameter is an error");
-    let message = error.to_string();
-    assert!(message.contains("bad.acaciadata"), "{message}");
-    assert!(message.contains("missing"), "{message}");
+    let BuildError::ContentGroups(inner) = error else {
+        panic!("expected ContentGroups error, got: {error:?}");
+    };
+    let crate::error::ContentGroupBuildError::InvalidParticleEffect { path, errors, .. } = *inner else {
+        panic!("expected InvalidParticleEffect, got: {inner:?}");
+    };
+    assert_eq!(path, "assets/effects/bad.acaciadata");
+    assert!(
+        errors.iter().any(|entry| entry.contains("missing")),
+        "expected missing parameter in errors: {errors:?}"
+    );
 }
 
 #[cfg(feature = "acacia-particles3d")]
@@ -120,7 +136,16 @@ fn a_node_with_a_cpu_and_a_gpu_system_of_one_dimension_fails_the_build() {
     assert_eq!(both.len(), 2);
     let error = validate_particle_emitters(&ParticleEffects::default(), &both)
         .expect_err("a node plays one particle system per dimension");
-    let message = error.to_string();
-    assert!(message.contains("torch"), "{message}");
-    assert!(message.contains("CpuParticleSystem3D"), "{message}");
+    let BuildError::ContentGroups(inner) = error else {
+        panic!("expected ContentGroups error, got: {error:?}");
+    };
+    let crate::error::ContentGroupBuildError::InvalidParticleSystems { problems } = *inner else {
+        panic!("expected InvalidParticleSystems, got: {inner:?}");
+    };
+    assert!(
+        problems
+            .iter()
+            .any(|problem| problem.contains("torch") && problem.contains("CpuParticleSystem3D")),
+        "expected torch/CpuParticleSystem3D in problems: {problems:?}"
+    );
 }

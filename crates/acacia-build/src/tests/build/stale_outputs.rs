@@ -158,18 +158,22 @@ fn an_output_that_fails_again_after_the_retry_fails_the_build_with_both_errors()
     let first_error = decode_effect(&bytes).expect_err("the source itself does not describe an effect");
 
     let error = step_reimport_undecodable_outputs(&ctx, &service)
-        .expect_err("an output that still does not decode fails the build")
-        .to_string();
-
+        .expect_err("an output that still does not decode fails the build");
     assert!(
-        error.contains("the imported output of 'assets/effects/sparks.acaciadata' does not decode"),
-        "{error}"
+        matches!(
+            error,
+            BuildError::Assets(ref inner)
+                if matches!(
+                    inner.as_ref(),
+                    crate::error::AssetBuildError::UndecodableOutputAfterReimport {
+                        path,
+                        source: crate::error::StaleOutputDecodeError::ParticleEffect(_),
+                        first_attempt,
+                    } if path == SPARKS && *first_attempt == first_error
+                )
+        ),
+        "unexpected error: {error:?}"
     );
-    assert!(
-        error.contains("its import cache was cleared and it was imported again from source, which failed too"),
-        "{error}"
-    );
-    assert!(error.contains(&format!("first attempt: {first_error}")), "{error}");
     assert_eq!(published_output(project.path(), &target, SPARKS).0, first);
     service.shutdown().unwrap();
 }

@@ -221,10 +221,18 @@ fn build_std_size_knobs_require_build_std() {
         optimize_for_size: true,
         ..BuildReleaseSection::default()
     };
-    let error = validate_release_build_config_with_probe(&size_optimized, false, |_| Ok(true))
-        .unwrap_err()
-        .to_string();
-    assert!(error.contains("requires `build_std = true`"));
+    let error = validate_release_build_config_with_probe(&size_optimized, false, |_| Ok(true)).unwrap_err();
+    assert!(
+        matches!(
+            error,
+            BuildError::Host(ref inner)
+                if matches!(
+                    inner.as_ref(),
+                    crate::error::HostBuildError::OptimizeForSizeRequiresBuildStd
+                )
+        ),
+        "unexpected error: {error:?}"
+    );
 }
 
 #[test]
@@ -236,9 +244,18 @@ fn web_worklet_requires_build_std() {
     let error = validate_release_build_config_with_probe(&release, true, |_| {
         panic!("invalid worklet settings must fail before probing rustc")
     })
-    .unwrap_err()
-    .to_string();
-    assert_web_worklet_requirements(&error);
+    .unwrap_err();
+    assert!(
+        matches!(
+            error,
+            BuildError::Host(ref inner)
+                if matches!(
+                    inner.as_ref(),
+                    crate::error::HostBuildError::WebWorkletNightlyRequired { probe_error: None }
+                )
+        ),
+        "unexpected error: {error:?}"
+    );
 }
 
 #[test]
@@ -250,9 +267,18 @@ fn web_worklet_requires_an_explicit_nightly_toolchain() {
     let error = validate_release_build_config_with_probe(&missing, true, |_| {
         panic!("a missing worklet toolchain must fail before probing rustc")
     })
-    .unwrap_err()
-    .to_string();
-    assert_web_worklet_requirements(&error);
+    .unwrap_err();
+    assert!(
+        matches!(
+            error,
+            BuildError::Host(ref inner)
+                if matches!(
+                    inner.as_ref(),
+                    crate::error::HostBuildError::WebWorkletNightlyRequired { probe_error: None }
+                )
+        ),
+        "unexpected error: {error:?}"
+    );
 
     let stable = BuildReleaseSection {
         build_std: true,
@@ -263,9 +289,18 @@ fn web_worklet_requires_an_explicit_nightly_toolchain() {
         assert_eq!(toolchain, Some("stable"));
         Ok(false)
     })
-    .unwrap_err()
-    .to_string();
-    assert_web_worklet_requirements(&error);
+    .unwrap_err();
+    assert!(
+        matches!(
+            error,
+            BuildError::Host(ref inner)
+                if matches!(
+                    inner.as_ref(),
+                    crate::error::HostBuildError::WebWorkletNightlyRequired { probe_error: None }
+                )
+        ),
+        "unexpected error: {error:?}"
+    );
 }
 
 #[test]
@@ -282,13 +317,6 @@ fn web_worklet_accepts_an_explicit_nightly_toolchain() {
     .expect("nightly build-std satisfies the worklet requirements");
 }
 
-fn assert_web_worklet_requirements(error: &str) {
-    assert!(error.contains("`audio_web_worklet = true`"));
-    assert!(error.contains("`build_std = true`"));
-    assert!(error.contains("`toolchain = \"nightly\"`"));
-    assert!(error.contains("`[build.release]`"));
-}
-
 #[test]
 fn build_std_rejects_a_toolchain_without_unstable_flag_support() {
     let release = BuildReleaseSection {
@@ -300,12 +328,21 @@ fn build_std_rejects_a_toolchain_without_unstable_flag_support() {
         assert_eq!(toolchain, Some("stable"));
         Ok(false)
     })
-    .unwrap_err()
-    .to_string();
-    assert!(error.contains("accept `-Z` flags"));
-    assert!(error.contains("rustup toolchain install nightly"));
-    assert!(error.contains("rustup component add rust-src --toolchain nightly"));
-    assert!(error.contains("toolchain = \"nightly\""));
+    .unwrap_err();
+    assert!(
+        matches!(
+            error,
+            BuildError::Host(ref inner)
+                if matches!(
+                    inner.as_ref(),
+                    crate::error::HostBuildError::BuildStdRequiresUnstableRustc {
+                        toolchain,
+                        probe_error: None,
+                    } if toolchain.as_deref() == Some("stable")
+                )
+        ),
+        "unexpected error: {error:?}"
+    );
 }
 mod control;
 
@@ -319,11 +356,20 @@ fn no_std_panic_strategy_is_owned_by_the_project_profile() {
     .unwrap();
     acacia_project::cargo_workspace::write_default(project.path(), &[]).unwrap();
     let context = BuildContext::new(project.path(), BuildProfile::Release, TargetPlatform::detect_host()).unwrap();
+    let error = validate_project_panic(&context, BuildHostKind::NoStd, "bare").unwrap_err();
     assert!(
-        validate_project_panic(&context, BuildHostKind::NoStd, "bare")
-            .unwrap_err()
-            .to_string()
-            .contains("[profile.release] of the project's Cargo.toml")
+        matches!(
+            error,
+            BuildError::Host(ref inner)
+                if matches!(
+                    inner.as_ref(),
+                    crate::error::HostBuildError::NoStdPanicMustAbort {
+                        host_profile,
+                        cargo_profile: "release",
+                    } if host_profile == "bare"
+                )
+        ),
+        "unexpected error: {error:?}"
     );
     let mut cargo = acacia_project::cargo_workspace::load(project.path()).unwrap();
     cargo["profile"]["release"]["panic"] = "abort".into();

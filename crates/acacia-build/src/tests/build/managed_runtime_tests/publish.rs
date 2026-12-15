@@ -361,7 +361,18 @@ fn browser_release_staging_fails_when_a_required_runtime_file_is_missing() {
         stage_browser_wasm_release_runtime(publish_dir.path(), output_dir.path(), "GameAssembly")
             .unwrap_err();
 
-    assert!(error.to_string().contains("dotnet.native.js"));
+    assert!(
+        matches!(
+            error,
+            BuildError::Web(ref inner)
+                if matches!(
+                    inner.as_ref(),
+                    crate::error::WebBuildError::MissingBrowserRuntimeAsset { name }
+                        if name == "dotnet.native.js"
+                )
+        ),
+        "unexpected error: {error:?}"
+    );
 }
 
 #[test]

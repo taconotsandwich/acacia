@@ -53,17 +53,21 @@ enabled = []
 
     let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
     let error = step_pack_nodes(&ctx).expect_err("a component from a disabled engine package must fail packing");
-    let message = error.to_string();
-    assert!(message.contains("Camera2D"), "names the component: {message}");
-    assert!(message.contains("MainCamera"), "names the node: {message}");
-    assert!(message.contains("main.acacia"), "names the file: {message}");
+    let BuildError::Assets(inner) = error else {
+        panic!("expected Assets error, got: {error:?}");
+    };
+    let crate::error::AssetBuildError::UnpackableComponents { path, issues } = *inner else {
+        panic!("expected UnpackableComponents, got: {inner:?}");
+    };
+    assert!(path.ends_with("main.acacia"), "names the file: {}", path.display());
     assert!(
-        message.contains("acacia-rendering2d"),
-        "names the package to enable: {message}"
-    );
-    assert!(
-        message.contains("[engine.packages]"),
-        "hints at the acacia.toml fix: {message}"
+        issues.iter().any(|issue| {
+            issue.contains("Camera2D")
+                && issue.contains("MainCamera")
+                && issue.contains("acacia-rendering2d")
+                && issue.contains("[engine.packages]")
+        }),
+        "expected Camera2D/MainCamera/acacia-rendering2d/[engine.packages] in issues: {issues:?}"
     );
 }
 

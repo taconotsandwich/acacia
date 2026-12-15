@@ -89,18 +89,24 @@ enabled = ["acacia-rendering3d"]
 
     let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
     let error = step_pack_nodes(&ctx)
-        .expect_err("a DirectionalLight3D missing casts_shadows must fail packing")
-        .to_string();
-
+        .expect_err("a DirectionalLight3D missing casts_shadows must fail packing");
+    let BuildError::Assets(inner) = error else {
+        panic!("expected Assets error, got: {error:?}");
+    };
+    let crate::error::AssetBuildError::InvalidComponentData { path, issues } = *inner else {
+        panic!("expected InvalidComponentData, got: {inner:?}");
+    };
+    assert!(path.ends_with("main.acacia"), "must name the file: {}", path.display());
     assert!(
-        error.contains(
-            "component deserialization error: \
-             acacia_light3d::components::DirectionalLight3D: missing field `casts_shadows`"
-        ),
-        "must report the runtime deserialization error: {error}"
+        issues.iter().any(|issue| {
+            issue.contains("Directional Light")
+                && issue.contains(
+                    "component deserialization error: \
+                     acacia_light3d::components::DirectionalLight3D: missing field `casts_shadows`",
+                )
+        }),
+        "must report the runtime deserialization error and node: {issues:?}"
     );
-    assert!(error.contains("main.acacia"), "must name the file: {error}");
-    assert!(error.contains("Directional Light"), "must name the node: {error}");
     assert!(
         !ctx.build_dir.join("data/worlds/main.bin").exists(),
         "a world with undecodable component data must not ship"
@@ -161,17 +167,24 @@ enabled = ["acacia-rendering3d"]
 
     let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
     let error = step_pack_nodes(&ctx)
-        .expect_err("canonical component payloads must also run through runtime decoding")
-        .to_string();
+        .expect_err("canonical component payloads must also run through runtime decoding");
+    let BuildError::Assets(inner) = error else {
+        panic!("expected Assets error, got: {error:?}");
+    };
+    let crate::error::AssetBuildError::InvalidComponentData { path, issues } = *inner else {
+        panic!("expected InvalidComponentData, got: {inner:?}");
+    };
+    assert!(path.ends_with("main.acacia"), "must name the file: {}", path.display());
     assert!(
-        error.contains(
-            "component deserialization error: \
-             acacia_light3d::components::DirectionalLight3D: missing field `casts_shadows`"
-        ),
-        "must report the runtime deserialization error: {error}"
+        issues.iter().any(|issue| {
+            issue.contains("Directional Light")
+                && issue.contains(
+                    "component deserialization error: \
+                     acacia_light3d::components::DirectionalLight3D: missing field `casts_shadows`",
+                )
+        }),
+        "must report the runtime deserialization error and node: {issues:?}"
     );
-    assert!(error.contains("main.acacia"), "must name the file: {error}");
-    assert!(error.contains("Directional Light"), "must name the node: {error}");
 }
 
 #[cfg(all(feature = "acacia-core", not(feature = "acacia-rendering3d")))]
@@ -199,13 +212,20 @@ enabled = []
 
     let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
     let error = step_pack_nodes(&ctx)
-        .expect_err("a component from an unlinked package must fail packing")
-        .to_string();
-    assert!(error.contains("DirectionalLight3D"), "must name the component: {error}");
-    assert!(error.contains("Directional Light"), "must name the node: {error}");
-    assert!(error.contains("main.acacia"), "must name the file: {error}");
+        .expect_err("a component from an unlinked package must fail packing");
+    let BuildError::Assets(inner) = error else {
+        panic!("expected Assets error, got: {error:?}");
+    };
+    let crate::error::AssetBuildError::CanonicalizeComponents { path, issues } = *inner else {
+        panic!("expected CanonicalizeComponents, got: {inner:?}");
+    };
+    assert!(path.ends_with("main.acacia"), "must name the file: {}", path.display());
     assert!(
-        error.contains("no runtime descriptor registered"),
-        "must explain the missing descriptor: {error}"
+        issues.iter().any(|issue| {
+            issue.contains("DirectionalLight3D")
+                && issue.contains("Directional Light")
+                && issue.contains("no runtime descriptor registered")
+        }),
+        "must name component, node, and missing descriptor: {issues:?}"
     );
 }

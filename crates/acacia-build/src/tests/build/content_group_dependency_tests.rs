@@ -133,18 +133,21 @@ compression = ""
     write_project_registry(project_dir, &registry_toml);
 
     let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
-    let err = build_and_pack_content_groups(&ctx).unwrap_err().to_string();
+    let err = build_and_pack_content_groups(&ctx).unwrap_err();
     assert!(
-        err.contains(&material_id.to_string()),
-        "error must name the depending asset: {err}"
-    );
-    assert!(
-        err.contains(&missing_id.to_string()),
-        "error must name the missing dependency: {err}"
-    );
-    assert!(
-        err.contains("not packed into any content group"),
-        "error must say the dependency reached no group: {err}"
+        matches!(
+            err,
+            BuildError::ContentGroups(ref inner)
+                if matches!(
+                    inner.as_ref(),
+                    crate::error::ContentGroupBuildError::UnpackedDependency {
+                        asset_id,
+                        dependency,
+                        ..
+                    } if *asset_id == material_id && *dependency == missing_id
+                )
+        ),
+        "expected UnpackedDependency for {material_id} -> {missing_id}, got: {err:?}"
     );
     assert!(
         !ctx.build_dir

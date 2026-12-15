@@ -88,11 +88,10 @@ fn build_context_rejects_bare_without_a_selected_profile() {
     write_context_manifest(dir.path(), "[]");
     let error = BuildContext::new(dir.path(), BuildProfile::Release, TargetPlatform::Bare)
         .err()
-        .expect("bare without a host profile must fail")
-        .to_string();
-    assert_eq!(
-        error,
-        "target 'bare' requires a [build.host.<name>] profile with target = \"<bare triple>\" (for example \"aarch64-unknown-none\"), selected with --host or [build.host] default"
+        .expect("bare without a host profile must fail");
+    assert!(
+        matches!(error, BuildError::BareProfileRequired),
+        "unexpected error: {error:?}"
     );
 }
 
@@ -246,10 +245,16 @@ fn server_build_rejects_non_desktop_targets_before_building() {
     .unwrap_err();
 
     assert!(
-        error
-            .to_string()
-            .contains("web' does not support dedicated server builds"),
-        "unexpected error: {error}"
+        matches!(
+            error,
+            BuildError::Host(ref inner)
+                if matches!(
+                    inner.as_ref(),
+                    crate::error::HostBuildError::ServerBuildUnsupported { target }
+                        if *target == "web"
+                )
+        ),
+        "unexpected error: {error:?}"
     );
 }
 
@@ -311,8 +316,16 @@ fn platform_build_validation_requires_concrete_platform_package() {
         acacia_engine_packages::resolve_engine_packages(["acacia-platform-build"]).unwrap();
     let err = validate_platform_build_package(TargetPlatform::MacOS, &packages).unwrap_err();
     assert!(
-        err.to_string().contains("acacia-platform-macos"),
-        "unexpected error: {err}"
+        matches!(
+            err,
+            BuildError::Host(ref inner)
+                if matches!(
+                    inner.as_ref(),
+                    crate::error::HostBuildError::TargetRequiresEnginePackage { target, package }
+                        if *target == "macos" && *package == "acacia-platform-macos"
+                )
+        ),
+        "unexpected error: {err:?}"
     );
 
     let packages =
@@ -321,8 +334,16 @@ fn platform_build_validation_requires_concrete_platform_package() {
 
     let err = validate_platform_build_package(TargetPlatform::Fedora, &packages).unwrap_err();
     assert!(
-        err.to_string().contains("acacia-platform-fedora"),
-        "unexpected error: {err}"
+        matches!(
+            err,
+            BuildError::Host(ref inner)
+                if matches!(
+                    inner.as_ref(),
+                    crate::error::HostBuildError::TargetRequiresEnginePackage { target, package }
+                        if *target == "fedora" && *package == "acacia-platform-fedora"
+                )
+        ),
+        "unexpected error: {err:?}"
     );
 
     let video_packages = acacia_engine_packages::resolve_engine_packages(["acacia-video"]).unwrap();
@@ -334,13 +355,20 @@ fn platform_build_validation_requires_concrete_platform_package() {
         ImportRole::Client,
     )
     .unwrap_err();
-    assert!(
-        err.to_string().contains("native desktop builds only"),
-        "{err}"
-    );
     // The web refusal names the engine's own limit rather than the host's: the
     // decoder does not compile for wasm32, so no runner can be added to fix it.
-    assert!(err.to_string().contains("wasm32"), "{err}");
+    assert!(
+        matches!(
+            err,
+            BuildError::Host(ref inner)
+                if matches!(
+                    inner.as_ref(),
+                    crate::error::HostBuildError::VideoUnsupportedTarget { target, detail }
+                        if *target == "web" && detail.contains("wasm32")
+                )
+        ),
+        "unexpected error: {err:?}"
+    );
 
     if host != TargetPlatform::MacOS {
         let err = validate_engine_package_target_support(
@@ -350,8 +378,16 @@ fn platform_build_validation_requires_concrete_platform_package() {
         )
         .unwrap_err();
         assert!(
-            err.to_string().contains("no non-native build is proven"),
-            "{err}"
+            matches!(
+                err,
+                BuildError::Host(ref inner)
+                    if matches!(
+                        inner.as_ref(),
+                        crate::error::HostBuildError::VideoUnsupportedTarget { target, detail }
+                            if *target == "macos" && detail.contains("no non-native build is proven")
+                    )
+            ),
+            "unexpected error: {err:?}"
         );
     }
     validate_engine_package_target_support(
@@ -423,8 +459,14 @@ fn server_build_rejects_a_startup_world_outside_the_project() {
         .err()
         .expect("server startup must remain inside the project");
     assert!(
-        error
-            .to_string()
-            .contains("startup_world must stay inside the project")
+        matches!(
+            error,
+            BuildError::Assets(ref inner)
+                if matches!(
+                    inner.as_ref(),
+                    crate::error::AssetBuildError::StartupWorldOutsideProject { .. }
+                )
+        ),
+        "unexpected error: {error:?}"
     );
 }

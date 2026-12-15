@@ -122,9 +122,19 @@ fn missing_web_entry_reports_the_package_contract() {
     std::fs::write(&artifact, wasm_with_exports(&[("memory", 2)])).unwrap();
 
     let error = require_web_entry_export(&artifact).unwrap_err();
+    assert!(
+        matches!(
+            error,
+            BuildError::Web(ref inner)
+                if matches!(
+                    inner.as_ref(),
+                    crate::error::WebBuildError::MissingWebEntryExport { path, export }
+                        if *path == artifact && *export == REQUIRED_WEB_ENTRY_EXPORT
+                )
+        ),
+        "unexpected error: {error:?}"
+    );
     let message = error.to_string();
-
-    assert!(message.contains("does not export `acacia_runtime_run_web`"));
     assert!(message.contains("include `acacia-window`"));
 }
 

@@ -49,6 +49,20 @@ fn disabled_with_sources_is_a_hard_error_naming_both_facts_and_fixes() {
         Path::new("game/assets/scripts/csharp"),
     )
     .expect_err("disabled + present must fail");
+    assert!(
+        matches!(
+            err,
+            BuildError::ManagedBuild(ref inner)
+                if matches!(
+                    inner.as_ref(),
+                    crate::error::ManagedBuildError::ScriptingPackageDisabledWithSources {
+                        package,
+                        dir,
+                    } if *package == "acacia-script-cs" && dir == Path::new("game/assets/scripts/csharp")
+                )
+        ),
+        "unexpected error: {err:?}"
+    );
     let message = err.to_string();
     // Fact 1: the package is off.
     assert!(message.contains("acacia-script-cs"), "{message}");

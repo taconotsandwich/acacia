@@ -77,11 +77,23 @@ targets = ["{token}"]
     let mut progress = BuildProgress::new(&mut output, 2);
     let error = run_native_steps_then_compile_scripts(&mut progress, &ctx)
         .err()
-        .expect("failing native step must fail before C# compile")
-        .to_string();
-    assert!(error.contains("broken"), "{error}");
-    assert!(error.contains(token), "{error}");
-    assert!(error.contains("native-fail"), "{error}");
+        .expect("failing native step must fail before C# compile");
+    assert!(
+        matches!(
+            error,
+            BuildError::NativeBuild(ref inner)
+                if matches!(
+                    inner.as_ref(),
+                    acacia_project::native_build::NativeBuildError::StepNonZeroExit {
+                        step,
+                        target: err_target,
+                        detail,
+                        ..
+                    } if step == "broken" && err_target == token && detail.contains("native-fail")
+                )
+        ),
+        "unexpected error: {error:?}"
+    );
 
     let stage_ids: Vec<String> = progress.into_stages().into_iter().map(|stage| stage.stage).collect();
     assert_eq!(stage_ids, vec!["run_native_build_steps"]);

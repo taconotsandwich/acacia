@@ -208,9 +208,22 @@ fn no_std_features_reject_std_only_packages() {
     let packages = resolve_engine_packages(["acacia-script-cs"]).unwrap();
     let error = no_std_host_cargo_features(&packages, NoStdHostShape::DesktopShell, "handheld").unwrap_err();
 
-    assert_eq!(
-        error.to_string(),
-        "host profile 'handheld' is no-std and cannot link engine package 'acacia-script-cs'; no_std hosts ship nodes, settings and Rust scripts only"
+    assert!(
+        matches!(
+            error,
+            BuildError::Host(ref inner)
+                if matches!(
+                    inner.as_ref(),
+                    crate::error::HostBuildError::NoStdUnsupportedEnginePackage {
+                        host_profile,
+                        package,
+                        enabled_by,
+                    } if host_profile == "handheld"
+                        && package == "acacia-script-cs"
+                        && enabled_by.is_empty()
+                )
+        ),
+        "unexpected error: {error:?}"
     );
 }
 
@@ -219,9 +232,22 @@ fn no_std_features_name_the_root_of_a_transitive_std_only_package() {
     let packages = resolve_engine_packages(["acacia-rendering2d"]).unwrap();
     let error = no_std_host_cargo_features(&packages, NoStdHostShape::DesktopShell, "handheld").unwrap_err();
 
-    assert_eq!(
-        error.to_string(),
-        "host profile 'handheld' is no-std and cannot link engine package 'acacia-rendering' (enabled by 'acacia-rendering2d' in [engine.packages]); no_std hosts ship nodes, settings and Rust scripts only"
+    assert!(
+        matches!(
+            error,
+            BuildError::Host(ref inner)
+                if matches!(
+                    inner.as_ref(),
+                    crate::error::HostBuildError::NoStdUnsupportedEnginePackage {
+                        host_profile,
+                        package,
+                        enabled_by,
+                    } if host_profile == "handheld"
+                        && package == "acacia-rendering"
+                        && enabled_by == &["acacia-rendering2d"]
+                )
+        ),
+        "unexpected error: {error:?}"
     );
 }
 

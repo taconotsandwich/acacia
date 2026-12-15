@@ -99,9 +99,18 @@ fn declaring_the_decoder_off_under_reference_content_is_a_hard_error() {
         let capabilities = pack_world_for_capabilities(dir.path(), &reference_world(), profile);
         let error = node_reference_cargo_feature(Some(false), &capabilities)
             .expect_err("content that needs the decoder must not be silently overridden");
-        let message = error.to_string();
-        assert!(message.contains("main.acacia"), "{message}");
-        assert!(message.contains("node_references = false"), "{message}");
+        assert!(
+            matches!(
+                error,
+                BuildError::Assets(ref inner)
+                    if matches!(
+                        inner.as_ref(),
+                        crate::error::AssetBuildError::NodeReferencesDisabledButPresent { world }
+                            if world.ends_with("main.acacia")
+                    )
+            ),
+            "unexpected error: {error:?}"
+        );
     }
 }
 

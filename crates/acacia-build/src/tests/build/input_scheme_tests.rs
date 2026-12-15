@@ -56,9 +56,23 @@ path = "Keyboard/Space"
         let Err(error) = build_and_pack_content_groups(&context) else {
             panic!("cached input bindings must still name a declared scheme");
         };
-        let message = error.to_string();
-        assert!(message.contains("KeyboardMouse"), "{message}");
-        assert!(message.contains("assets/controls.acaciadata"), "{message}");
+        assert!(
+            matches!(
+                error,
+                BuildError::ContentGroups(ref inner)
+                    if matches!(
+                        inner.as_ref(),
+                        crate::error::ContentGroupBuildError::InputAssetConfig { path, source }
+                            if path == "assets/controls.acaciadata"
+                                && matches!(
+                                    source,
+                                    acacia_input::config::InputConfigError::UndeclaredScheme(scheme)
+                                        if scheme == "KeyboardMouse"
+                                )
+                    )
+            ),
+            "unexpected error: {error:?}"
+        );
         assert_eq!(std::fs::read(output).unwrap(), payload);
     }
 }
@@ -135,6 +149,21 @@ path = "Keyboard/Space"
     let Err(error) = build_and_pack_content_groups(&current) else {
         panic!("stale staged schemes cannot authorize a cached asset");
     };
-    let error = error.to_string();
-    assert!(error.contains("KeyboardMouse"), "{error}");
+    assert!(
+        matches!(
+            error,
+            BuildError::ContentGroups(ref inner)
+                if matches!(
+                    inner.as_ref(),
+                    crate::error::ContentGroupBuildError::InputAssetConfig { path, source }
+                        if path == "assets/controls.acaciadata"
+                            && matches!(
+                                source,
+                                acacia_input::config::InputConfigError::UndeclaredScheme(scheme)
+                                    if scheme == "KeyboardMouse"
+                            )
+                )
+        ),
+        "unexpected error: {error:?}"
+    );
 }

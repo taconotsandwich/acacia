@@ -139,8 +139,20 @@ fields = [{ name = "enabled", overrides = true, value = true }]
 
     let ctx = BuildContext::new(project_root, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
     let err = step_pack_content_groups(&ctx).unwrap_err();
-    assert!(err.to_string().contains("zones/bloom.zoneprofile"), "{err}");
-    assert!(err.to_string().contains("acacia.post.Bloom"), "{err}");
+    assert!(
+        matches!(
+            err,
+            BuildError::Zones(ref inner)
+                if matches!(
+                    inner.as_ref(),
+                    crate::error::ZoneBuildError::DecodeProfile { path, source }
+                        if path == "assets/zones/bloom.zoneprofile"
+                            && source.code == acacia_zone::ZoneErrorCode::UnavailableContent
+                            && source.type_name.as_deref() == Some("acacia.post.Bloom")
+                )
+        ),
+        "unexpected error: {err:?}"
+    );
 }
 
 #[cfg(feature = "acacia-post")]
@@ -319,7 +331,25 @@ fields = [{{ name = "lut", overrides = true, value = "{editor_tex_id}" }}]
         &editor_ref_bytes,
     );
     let err = step_pack_content_groups(&ctx).unwrap_err();
-    assert!(err.to_string().contains("editor-only"), "{err}");
+    assert!(
+        matches!(
+            err,
+            BuildError::Zones(ref inner)
+                if matches!(
+                    inner.as_ref(),
+                    crate::error::ZoneBuildError::UnpackedAssetReference {
+                        path,
+                        type_name,
+                        field,
+                        asset_id,
+                    } if path == "assets/zones/look.zoneprofile"
+                        && type_name == "game.cs.ZoneLook"
+                        && field == "lut"
+                        && *asset_id == editor_tex_id
+                )
+        ),
+        "unexpected error: {err:?}"
+    );
 
     // Wrong asset type fails build.
     let wrong_type_bytes = zone_profile_bytes(&format!(
@@ -339,8 +369,24 @@ fields = [{{ name = "lut", overrides = true, value = "{clip_id}" }}]
         &wrong_type_bytes,
     );
     let err = step_pack_content_groups(&ctx).unwrap_err();
-    assert!(err.to_string().contains("acacia.image.texture"), "{err}");
-    assert!(err.to_string().contains("acacia.audio.clip"), "{err}");
+    assert!(
+        matches!(
+            err,
+            BuildError::Zones(ref inner)
+                if matches!(
+                    inner.as_ref(),
+                    crate::error::ZoneBuildError::AssetTypeMismatch {
+                        expected,
+                        actual,
+                        asset_id,
+                        ..
+                    } if expected == "acacia.image.texture"
+                        && actual == "acacia.audio.clip"
+                        && *asset_id == clip_id
+                )
+        ),
+        "unexpected error: {err:?}"
+    );
 }
 
 #[cfg(feature = "acacia-audio")]
@@ -393,12 +439,36 @@ fields = [
     // Empty audio.bus is rejected at pack time.
     publish_reverb("");
     let err = step_pack_content_groups(&ctx).unwrap_err();
-    assert!(err.to_string().contains("non-empty audio bus"), "{err}");
+    assert!(
+        matches!(
+            err,
+            BuildError::Zones(ref inner)
+                if matches!(
+                    inner.as_ref(),
+                    crate::error::ZoneBuildError::EmptyAudioBusName { type_name, field, .. }
+                        if type_name == "acacia.audio.ReverbSend" && field == "bus"
+                )
+        ),
+        "unexpected error: {err:?}"
+    );
 
     // Without config/audio_mixer.acaciadata only "Master" exists.
     publish_reverb("MissingBus");
     let err = step_pack_content_groups(&ctx).unwrap_err();
-    assert!(err.to_string().contains("unknown audio bus 'MissingBus'"), "{err}");
+    assert!(
+        matches!(
+            err,
+            BuildError::Zones(ref inner)
+                if matches!(
+                    inner.as_ref(),
+                    crate::error::ZoneBuildError::UnknownAudioBus { bus, type_name, field, .. }
+                        if bus == "MissingBus"
+                            && type_name == "acacia.audio.ReverbSend"
+                            && field == "bus"
+                )
+        ),
+        "unexpected error: {err:?}"
+    );
 
     publish_reverb("Master");
     step_pack_content_groups(&ctx).unwrap();
@@ -411,7 +481,20 @@ fields = [
     .unwrap();
     publish_reverb("MissingBus");
     let err = step_pack_content_groups(&ctx).unwrap_err();
-    assert!(err.to_string().contains("unknown audio bus 'MissingBus'"), "{err}");
+    assert!(
+        matches!(
+            err,
+            BuildError::Zones(ref inner)
+                if matches!(
+                    inner.as_ref(),
+                    crate::error::ZoneBuildError::UnknownAudioBus { bus, type_name, field, .. }
+                        if bus == "MissingBus"
+                            && type_name == "acacia.audio.ReverbSend"
+                            && field == "bus"
+                )
+        ),
+        "unexpected error: {err:?}"
+    );
 
     publish_reverb("HallVerb");
     step_pack_content_groups(&ctx).unwrap();
