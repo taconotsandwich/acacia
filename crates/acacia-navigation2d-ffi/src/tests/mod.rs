@@ -5,11 +5,11 @@ use std::time::{Duration, Instant};
 
 use super::*;
 use acacia_ecs::{Transform2D, World};
+use acacia_ffi_abi::{Out, out_value};
 use acacia_navigation_ffi::status::{
     ERROR_INVALID_ARG, ERROR_INVALID_HANDLE, ERROR_NO_WORLD, ERROR_PENDING, FFI_ERROR, FFI_FALSE, FFI_TRUE, TRUNCATED,
 };
 use acacia_navigation2d::{NavMesh2D, NavMeshAgent2D, NavigationWorld2D};
-use acacia_scripting_core::abi::{Out, out_value};
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::access::{read_component, write_component_or_report};
 use acacia_scripting_core::ffi::world_ptr::enter_world;

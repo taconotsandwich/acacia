@@ -4,7 +4,7 @@
 use std::collections::BTreeMap;
 use std::sync::{Mutex, PoisonError};
 
-use acacia_scripting_core::abi::{HandleTable, Out};
+use acacia_ffi_abi::{HandleTable, Out};
 use acacia_scripting_core::error_buffer::set_last_error;
 use glam::Vec3;
 
@@ -71,7 +71,7 @@ const TEST_GRID_TILE_SPAN: usize = 8;
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav3d_tiled_bake_test_grid_tile(x: i32, z: i32, out_len: Out<'_, u32>) -> *mut u8 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let (ptr, len) = bake_test_grid_tile(x, z);
         out_len.write(len);
         ptr
@@ -166,7 +166,7 @@ fn build_test_grid_nav_mesh() -> acacia_navigation3d::nav_mesh::NavMesh3D {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav3d_tiled_free_test_bytes(ptr: *mut u8, len: u32) {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if ptr.is_null() || len == 0 {
             return;
         }
@@ -187,7 +187,7 @@ pub extern "C" fn acacia_nav3d_tiled_free_test_bytes(ptr: *mut u8, len: u32) {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_test_world_install() -> u64 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         use acacia_ecs::world::World;
         use acacia_scripting_core::ffi::world_ptr::install_owned_world;
 
@@ -205,7 +205,7 @@ pub extern "C" fn acacia_test_world_install() -> u64 {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_test_world_register_component(size: u32, alignment: u32) -> u32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         use acacia_core::ComponentTypeId;
         if size == 0 || size > 1024 * 1024 || alignment > 64 {
             return 0;
@@ -232,5 +232,5 @@ pub extern "C" fn acacia_test_world_register_component(size: u32, alignment: u32
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_test_world_uninstall(handle: u64) -> bool {
-    acacia_scripting_core::abi::guard(|| acacia_scripting_core::ffi::world_ptr::uninstall_owned_world(handle))
+    acacia_ffi_abi::guard(|| acacia_scripting_core::ffi::world_ptr::uninstall_owned_world(handle))
 }

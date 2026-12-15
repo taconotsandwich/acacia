@@ -16,7 +16,7 @@ use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::{FfiVec3, StatusCode};
 
 use super::grid_tile_bytes;
-use acacia_scripting_core::abi::Out;
+use acacia_ffi_abi::Out;
 
 const ZERO: FfiVec3 = FfiVec3 { x: 0.0, y: 0.0, z: 0.0 };
 

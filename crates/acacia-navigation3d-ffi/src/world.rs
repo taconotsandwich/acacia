@@ -16,7 +16,7 @@ use acacia_navigation3d::NavigationWorld3D;
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav3d_world_register_tiled(agent_type_id: u32, tiled_handle: u64) -> u8 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if tiled_handle == 0 {
             set_last_error("tiled_handle must not be zero");
             return FFI_ERROR;
@@ -51,7 +51,7 @@ pub extern "C" fn acacia_nav3d_world_register_tiled(agent_type_id: u32, tiled_ha
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav3d_world_unregister_tiled(agent_type_id: u32) -> u8 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         match with_world_mut(|world| match world.get_resource_mut::<NavigationWorld3D>() {
             Some(nav) => ffi_bool(nav.unregister_tiled_nav_mesh(agent_type_id).is_some()),
             None => {

@@ -1,5 +1,5 @@
+use acacia_ffi_abi::SyncHandleTable;
 use acacia_navigation3d::bake::{BakeHandle, NavMeshBuilder3D};
-use acacia_scripting_core::abi::SyncHandleTable;
 
 pub(super) struct AsyncBakeEntry {
     pub(super) agent_type_id: u32,

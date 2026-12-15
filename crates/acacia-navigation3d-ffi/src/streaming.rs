@@ -1,9 +1,9 @@
 use std::ffi::c_char;
 use std::sync::OnceLock;
 
-use acacia_scripting_core::abi::Out;
+use acacia_ffi_abi::Out;
 #[cfg(not(target_arch = "wasm32"))]
-use acacia_scripting_core::abi::c_str;
+use acacia_ffi_abi::c_str;
 use acacia_scripting_core::error_buffer::set_last_error;
 #[cfg(not(target_arch = "wasm32"))]
 use acacia_scripting_core::report;
@@ -53,7 +53,7 @@ pub extern "C" fn acacia_nav3d_tiled_set_streaming_policy(
     radius: f32,
     max_tiles: u32,
 ) -> bool {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         set_streaming_policy_impl(
             handle,
             anchor_x,
@@ -85,7 +85,7 @@ pub extern "C" fn acacia_nav3d_tiled_set_streaming_policy_with_retry(
     backoff_multiplier: f32,
     max_backoff_ms: u32,
 ) -> bool {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if !(backoff_multiplier.is_finite() && backoff_multiplier >= 1.0) {
             set_last_error("backoff_multiplier must be finite and >= 1.0");
             return false;
@@ -141,7 +141,7 @@ pub unsafe extern "C" fn acacia_nav3d_tiled_set_filesystem_source(
     tile_dir: *const c_char,
     name_pattern: *const c_char,
 ) -> bool {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         #[cfg(target_arch = "wasm32")]
         {
             let _ = (handle, tile_dir, name_pattern);
@@ -205,7 +205,7 @@ pub extern "C" fn acacia_nav3d_tiled_tick_streaming(
     out_failed: Out<'_, u32>,
     out_excess_in_range: Out<'_, u32>,
 ) -> bool {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if handle == 0 {
             return false;
         }

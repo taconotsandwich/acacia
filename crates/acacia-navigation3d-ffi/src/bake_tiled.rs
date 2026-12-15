@@ -1,8 +1,8 @@
+use acacia_ffi_abi::SyncHandleTable;
+use acacia_ffi_abi::{Out, copy_truncating, query_out_slice};
 use acacia_navigation_ffi::status::{ERROR_INVALID_ARG, TRUNCATED};
 use acacia_navigation3d::TileCoord;
 use acacia_navigation3d::bake::{NavMeshBakeSettings3D, TiledBakeOutput};
-use acacia_scripting_core::abi::SyncHandleTable;
-use acacia_scripting_core::abi::{Out, copy_truncating, query_out_slice};
 use acacia_scripting_core::report;
 
 // =========================================================================
@@ -74,7 +74,7 @@ pub(crate) fn insert_bake_tiled_output_for_builder(output: TiledBakeOutput) -> u
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav3d_bake_tiled_count(handle: u64) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if handle == 0 {
             return -1;
         }
@@ -97,7 +97,7 @@ pub extern "C" fn acacia_nav3d_bake_tiled_get_tile(
     out_z: Out<'_, i32>,
     out_byte_len: Out<'_, u32>,
 ) -> bool {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if handle == 0 {
             return false;
         }
@@ -132,7 +132,7 @@ pub unsafe extern "C" fn acacia_nav3d_bake_tiled_copy_bytes(
     out_buf: *mut u8,
     buf_cap: u32,
 ) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: C# passes `out_buf` as `buf_cap` writable bytes, or null.
         let out_buf = match unsafe { query_out_slice(out_buf, buf_cap) } {
             Ok(out) => out,
@@ -163,7 +163,7 @@ pub unsafe extern "C" fn acacia_nav3d_bake_tiled_copy_bytes(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav3d_bake_tiled_destroy(handle: u64) -> bool {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if handle == 0 {
             return false;
         }

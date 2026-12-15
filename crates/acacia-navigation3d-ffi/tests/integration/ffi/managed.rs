@@ -2,6 +2,7 @@ use std::time::{Duration, Instant};
 
 use super::{ERROR_INVALID_HANDLE, ERROR_NO_WORLD, FFI_ERROR, FFI_TRUE, TRUNCATED};
 use acacia_ecs::world::World;
+use acacia_ffi_abi::{Out, out_value};
 use acacia_navigation::area::AREA_WALKABLE;
 use acacia_navigation3d::nav_mesh::{NavMesh3D, NavMeshPolygon3D};
 use acacia_navigation3d::{NavBvh, NavigationWorld3D};
@@ -11,7 +12,6 @@ use acacia_navigation3d_ffi::{
     acacia_nav3d_path_handle_is_complete, acacia_nav3d_path_handle_try_take, acacia_nav3d_sample_position,
 };
 use acacia_scripting_core::FfiVec3;
-use acacia_scripting_core::abi::{Out, out_value};
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use glam::Vec3;
 
