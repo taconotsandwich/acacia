@@ -8,7 +8,7 @@ const TILEMAP3D_APP: WorldViewAppStage = WorldViewAppStage(WorldViewStage {
     order: 70,
     apply: |app| {
         // A tileset's meshes load through the asset server. The viewport
-        // hydrates MeshFilter3D meshes itself and registers no mesh loader.
+        // hydrates MeshFilter meshes itself and registers no mesh loader.
         app.add_plugin(acacia_mesh::MeshPlugin);
         app.add_plugin(acacia_tilemap::tilemap3d::TilemapPlugin3D);
         app.add_plugin(acacia_tilemap::tilemap3d::TilemapRenderPlugin3D);

@@ -130,10 +130,10 @@ fn preset_session() -> (EditorSession, usize) {
     let mut manifest = DescriptorManifest::new();
     manifest
         .components
-        .push(descriptor("acacia.render3d.MeshFilter3D", "MeshFilter3D"));
+        .push(descriptor("acacia.render3d.MeshFilter", "MeshFilter"));
     manifest
         .components
-        .push(descriptor("acacia.render3d.MeshRenderer3D", "MeshRenderer3D"));
+        .push(descriptor("acacia.render3d.MeshRenderer", "MeshRenderer"));
 
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
@@ -157,10 +157,10 @@ fn preset_session_with_temp_dir() -> (tempfile::TempDir, EditorSession, usize) {
     let mut manifest = DescriptorManifest::new();
     manifest
         .components
-        .push(descriptor("acacia.render3d.MeshFilter3D", "MeshFilter3D"));
+        .push(descriptor("acacia.render3d.MeshFilter", "MeshFilter"));
     manifest
         .components
-        .push(descriptor("acacia.render3d.MeshRenderer3D", "MeshRenderer3D"));
+        .push(descriptor("acacia.render3d.MeshRenderer", "MeshRenderer"));
 
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");

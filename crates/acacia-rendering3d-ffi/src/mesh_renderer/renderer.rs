@@ -1,5 +1,5 @@
 use super::common::{FfiMeshRenderer, ffi_from_pending_mesh_renderer, validate_mesh_renderer, write_mesh_renderer};
-use acacia_render3d::MeshRenderer3D;
+use acacia_render3d::MeshRenderer;
 use acacia_scripting_core::abi::{In, Out, required};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_overlaid_merged, with_alive_entity, with_alive_entity_mut};
@@ -8,7 +8,7 @@ use acacia_scripting_core::{FfiEntity, StatusCode, report};
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_mesh_renderer_get(entity: FfiEntity, out: Out<'_, FfiMeshRenderer>) -> StatusCode {
-    read_overlaid_merged::<MeshRenderer3D, _, crate::overlays::PendingMeshRenderer>(
+    read_overlaid_merged::<MeshRenderer, _, crate::overlays::PendingMeshRenderer>(
         entity,
         "acacia.mesh_renderer",
         "entity has no MeshRenderer",
@@ -70,7 +70,7 @@ pub extern "C" fn acacia_mesh_renderer_set(entity: FfiEntity, data: In<'_, FfiMe
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_mesh_renderer_set_color(entity: FfiEntity, r: f32, g: f32, b: f32, a: f32) -> StatusCode {
     with_alive_entity_mut(acacia_core::Entity::from(entity), |world, e| {
-        let Some(material) = world.get_component::<MeshRenderer3D>(e).map(|mr| mr.material) else {
+        let Some(material) = world.get_component::<MeshRenderer>(e).map(|mr| mr.material) else {
             set_last_error("entity has no MeshRenderer");
             return Err(StatusCode::ComponentNotFound);
         };

@@ -39,8 +39,8 @@ public sealed partial class UiCanvas
     /// goes, in place of what its document says it draws.
     /// </summary>
     /// <remarks>
-    /// The texture must be <see cref="Texture.TextureFormat.RGBA8Srgb"/>, as
-    /// <see cref="Texture.FromImage"/> makes it by default, and applied while
+    /// The texture must be <see cref="RuntimeTexture.TextureFormat.RGBA8Srgb"/>, as
+    /// <see cref="RuntimeTexture.FromImage"/> makes it by default, and applied while
     /// a GPU is present, so it has a GPU texture. The element is scaled into
     /// its box the way any image is and draws what the texture held at the end
     /// of the frame before, so new pixels applied to it show up. Showing
@@ -53,7 +53,7 @@ public sealed partial class UiCanvas
     /// an applied RGBA8Srgb texture, or something else already shows an image
     /// in the element. The element keeps what it showed.
     /// </exception>
-    public void ShowImage(UiElementId element, Texture texture)
+    public void ShowImage(UiElementId element, RuntimeTexture texture)
     {
         ArgumentNullException.ThrowIfNull(texture);
         ulong handle = texture.Handle;

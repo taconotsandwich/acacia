@@ -4,7 +4,7 @@ use acacia_core::{Entity, MaterialPipelineKind};
 use acacia_ecs::{IncludeInactive, IntoSystem, Resource, System, World};
 use acacia_gpu::GpuDevice;
 use acacia_render::feature::RenderingPath;
-use acacia_render3d::{BillboardRenderer, MaterialId, MeshFilter3D, MeshRenderer3D, StaticInstanceBatches};
+use acacia_render3d::{BillboardRenderer, MaterialId, MeshFilter, MeshRenderer, StaticInstanceBatches};
 use std::time::Duration;
 #[cfg(not(target_arch = "wasm32"))]
 use std::time::Instant;
@@ -32,7 +32,7 @@ pub(crate) struct Usage {
 
 pub(crate) fn usages(world: &World, store: &MaterialStore) -> Vec<Usage> {
     let mut uses = Vec::new();
-    world.query_each::<(Entity, &MeshRenderer3D, Option<&MeshFilter3D>), IncludeInactive, ()>(
+    world.query_each::<(Entity, &MeshRenderer, Option<&MeshFilter>), IncludeInactive, ()>(
         |(_, (_, renderer, filter))| {
             let crossfade = filter.is_some_and(|filter| {
                 let mesh = filter.mesh.get().or_else(|| {

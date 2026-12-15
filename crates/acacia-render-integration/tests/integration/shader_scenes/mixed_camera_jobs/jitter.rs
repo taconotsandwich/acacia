@@ -11,7 +11,7 @@ use acacia_material::{MaterialStore, UnlitMaterial};
 use acacia_mesh::primitives::cube_mesh;
 use acacia_render::RenderPipeline;
 use acacia_render::jitter::{jitter_phase_count, jitter_pixels};
-use acacia_render3d::{Camera3D, MaterialId, MeshFilter3D, MeshRenderer3D, Projection};
+use acacia_render3d::{Camera3D, MaterialId, MeshFilter, MeshRenderer, Projection};
 use acacia_shader_test_support::ResolveFeature;
 use glam::{Quat, Vec2, Vec3};
 
@@ -51,19 +51,19 @@ fn spawn_blue_quad(app: &mut App) {
             ..Default::default()
         },
     );
-    app.world.register_component::<MeshFilter3D>("MeshFilter3D");
-    app.world.register_component::<MeshRenderer3D>("MeshRenderer3D");
+    app.world.register_component::<MeshFilter>("MeshFilter");
+    app.world.register_component::<MeshRenderer>("MeshRenderer");
     let quad = app.world.spawn();
     app.world.add_component(
         quad,
-        MeshFilter3D {
+        MeshFilter {
             mesh: loaded(cube_mesh()),
             lod_meshes: Vec::new(),
         },
     );
     app.world.add_component(
         quad,
-        MeshRenderer3D {
+        MeshRenderer {
             material,
             ..Default::default()
         },

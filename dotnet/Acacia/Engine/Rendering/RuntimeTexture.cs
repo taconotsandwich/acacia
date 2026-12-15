@@ -15,7 +15,7 @@ public enum TextureWrapMode : byte
 /// A runtime texture whose pixels can be read and written from gameplay code.
 /// Wraps a native texture handle via FFI.
 /// </summary>
-public sealed class Texture : IDisposable
+public sealed class RuntimeTexture : IDisposable
 {
     private ulong _handle;
     private bool _disposed;
@@ -46,7 +46,7 @@ public sealed class Texture : IDisposable
     /// <summary>
     /// Create a new runtime texture with the given dimensions and format.
     /// </summary>
-    public Texture(int width, int height, TextureFormat format = TextureFormat.RGBA8)
+    public RuntimeTexture(int width, int height, TextureFormat format = TextureFormat.RGBA8)
     {
         if (width <= 0 || height <= 0)
             throw new ArgumentException("Texture dimensions must be positive.");
@@ -55,10 +55,10 @@ public sealed class Texture : IDisposable
         ulong handle;
         unsafe
         {
-            var status = NativeMethods.acacia_texture2d_create(
+            var status = NativeMethods.acacia_runtime_texture_create(
                 (uint)width, (uint)height, (byte)format, (nint)(&handle));
             if (status != StatusCode.Ok)
-                throw new InvalidOperationException(NativeErrors.Describe("failed to create Texture", status));
+                throw new InvalidOperationException(NativeErrors.Describe("failed to create RuntimeTexture", status));
         }
         _handle = handle;
         _ownsHandle = true;
@@ -88,7 +88,7 @@ public sealed class Texture : IDisposable
     /// The bytes are no ATEX texture and this build has no runtime image
     /// codecs.
     /// </exception>
-    public static Texture FromImage(ReadOnlySpan<byte> data, bool srgb = true)
+    public static RuntimeTexture FromImage(ReadOnlySpan<byte> data, bool srgb = true)
     {
         if (data.IsEmpty)
             throw new ArgumentException("An image needs bytes to decode.", nameof(data));
@@ -99,18 +99,18 @@ public sealed class Texture : IDisposable
         {
             fixed (byte* ptr = data)
             {
-                status = NativeMethods.acacia_texture2d_create_from_image(
+                status = NativeMethods.acacia_runtime_texture_create_from_image(
                     (nint)ptr, data.Length, (byte)(srgb ? 1 : 0), (nint)(&handle));
             }
         }
         if (status == StatusCode.InvalidArgument)
             throw new ArgumentException(
                 NativeErrors.Describe("The bytes hold no image to decode", status), nameof(data));
-        NativeErrors.ThrowIfFailed(status, "Failed to create a Texture from an image");
-        return new Texture(handle, ownsHandle: true);
+        NativeErrors.ThrowIfFailed(status, "Failed to create a RuntimeTexture from an image");
+        return new RuntimeTexture(handle, ownsHandle: true);
     }
 
-    private Texture(ulong handle, bool ownsHandle)
+    private RuntimeTexture(ulong handle, bool ownsHandle)
     {
         _handle = handle;
         _ownsHandle = ownsHandle;
@@ -126,7 +126,7 @@ public sealed class Texture : IDisposable
         }
     }
 
-    internal static Texture WrapBorrowed(ulong handle) => new(handle, ownsHandle: false);
+    internal static RuntimeTexture WrapBorrowed(ulong handle) => new(handle, ownsHandle: false);
 
     /// <summary>Width of the texture in pixels.</summary>
     public int Width
@@ -138,8 +138,8 @@ public sealed class Texture : IDisposable
             unsafe
             {
                 ThrowIfFailed(
-                    NativeMethods.acacia_texture2d_get_width(_handle, (nint)(&w)),
-                    "failed to read Texture width");
+                    NativeMethods.acacia_runtime_texture_get_width(_handle, (nint)(&w)),
+                    "failed to read RuntimeTexture width");
             }
             return (int)w;
         }
@@ -155,8 +155,8 @@ public sealed class Texture : IDisposable
             unsafe
             {
                 ThrowIfFailed(
-                    NativeMethods.acacia_texture2d_get_height(_handle, (nint)(&h)),
-                    "failed to read Texture height");
+                    NativeMethods.acacia_runtime_texture_get_height(_handle, (nint)(&h)),
+                    "failed to read RuntimeTexture height");
             }
             return (int)h;
         }
@@ -167,8 +167,8 @@ public sealed class Texture : IDisposable
     {
         ThrowIfDisposed();
         ThrowIfFailed(
-            NativeMethods.acacia_texture2d_set_pixel(_handle, x, y, color.R, color.G, color.B, color.A),
-            "failed to set Texture pixel");
+            NativeMethods.acacia_runtime_texture_set_pixel(_handle, x, y, color.R, color.G, color.B, color.A),
+            "failed to set RuntimeTexture pixel");
     }
 
     /// <summary>Get a single pixel from the CPU-side buffer.</summary>
@@ -179,9 +179,9 @@ public sealed class Texture : IDisposable
         unsafe
         {
             ThrowIfFailed(
-                NativeMethods.acacia_texture2d_get_pixel(
+                NativeMethods.acacia_runtime_texture_get_pixel(
                     _handle, x, y, (nint)(&r), (nint)(&g), (nint)(&b), (nint)(&a)),
-                "failed to read Texture pixel");
+                "failed to read RuntimeTexture pixel");
         }
         return new Color(r, g, b, a);
     }
@@ -195,8 +195,8 @@ public sealed class Texture : IDisposable
             fixed (byte* ptr = data)
             {
                 ThrowIfFailed(
-                    NativeMethods.acacia_texture2d_set_pixels(_handle, (nint)ptr, data.Length),
-                    "failed to set Texture pixel data");
+                    NativeMethods.acacia_runtime_texture_set_pixels(_handle, (nint)ptr, data.Length),
+                    "failed to set RuntimeTexture pixel data");
             }
         }
     }
@@ -216,8 +216,8 @@ public sealed class Texture : IDisposable
             fixed (byte* ptr = buf)
             {
                 ThrowIfFailed(
-                    NativeMethods.acacia_texture2d_get_pixels(_handle, (nint)ptr, bufLen),
-                    "failed to read Texture pixel data");
+                    NativeMethods.acacia_runtime_texture_get_pixels(_handle, (nint)ptr, bufLen),
+                    "failed to read RuntimeTexture pixel data");
             }
         }
         return buf;
@@ -230,8 +230,8 @@ public sealed class Texture : IDisposable
     {
         ThrowIfDisposed();
         ThrowIfFailed(
-            NativeMethods.acacia_texture2d_apply(_handle, (byte)(updateMipmaps ? 1 : 0)),
-            "failed to apply Texture");
+            NativeMethods.acacia_runtime_texture_apply(_handle, (byte)(updateMipmaps ? 1 : 0)),
+            "failed to apply RuntimeTexture");
     }
 
     /// <summary>Set the texture filtering mode.</summary>
@@ -240,8 +240,8 @@ public sealed class Texture : IDisposable
         ThrowIfDisposed();
         EnumGuards.ThrowIfUndefined(mode, nameof(mode));
         ThrowIfFailed(
-            NativeMethods.acacia_texture2d_set_filter_mode(_handle, (byte)mode),
-            "failed to set Texture filter mode");
+            NativeMethods.acacia_runtime_texture_set_filter_mode(_handle, (byte)mode),
+            "failed to set RuntimeTexture filter mode");
     }
 
     /// <summary>Set the texture wrap mode.</summary>
@@ -250,8 +250,8 @@ public sealed class Texture : IDisposable
         ThrowIfDisposed();
         EnumGuards.ThrowIfUndefined(mode, nameof(mode));
         ThrowIfFailed(
-            NativeMethods.acacia_texture2d_set_wrap_mode(_handle, (byte)mode),
-            "failed to set Texture wrap mode");
+            NativeMethods.acacia_runtime_texture_set_wrap_mode(_handle, (byte)mode),
+            "failed to set RuntimeTexture wrap mode");
     }
 
     /// <summary>Release CPU buffer and GPU texture.</summary>
@@ -260,7 +260,7 @@ public sealed class Texture : IDisposable
         if (!_disposed)
         {
             if (_ownsHandle)
-                NativeMethods.acacia_texture2d_destroy(_handle);
+                NativeMethods.acacia_runtime_texture_destroy(_handle);
             _disposed = true;
         }
     }
@@ -271,7 +271,7 @@ public sealed class Texture : IDisposable
         GC.SuppressFinalize(this);
     }
 
-    ~Texture()
+    ~RuntimeTexture()
     {
         Destroy();
     }
@@ -279,7 +279,7 @@ public sealed class Texture : IDisposable
     private void ThrowIfDisposed()
     {
         if (_disposed)
-            throw new ObjectDisposedException(nameof(Texture));
+            throw new ObjectDisposedException(nameof(RuntimeTexture));
     }
 
     private static void ThrowIfFailed(StatusCode status, string message)

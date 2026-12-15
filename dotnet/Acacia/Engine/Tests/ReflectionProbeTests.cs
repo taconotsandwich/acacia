@@ -11,13 +11,13 @@ public class ReflectionProbeTests
     {
         var channels = Enumerable.Repeat((ushort)0x3c00, 120).ToArray();
         var expected = (ushort[])channels.Clone();
-        var data = new ReflectionProbeData(2, 2, channels);
+        var data = new ReflectionProbeDataAsset(2, 2, channels);
         Assert.Equal(2u, data.FaceSize);
         Assert.Equal(2u, data.MipCount);
         Assert.Equal(expected, data.Rgba16Float);
         var node = Guid.Parse("d30d537a-dc23-42ba-a417-063c6158d05a");
         Assert.Equal(Path.Combine("scenes", $"room.lighting-reflection-{node:D}.acaciadata"),
-            ReflectionProbeData.BakedPath(Path.Combine("scenes", "room.acacia"), node));
+            ReflectionProbeDataAsset.BakedPath(Path.Combine("scenes", "room.acacia"), node));
         channels[0] ^= 255;
         ushort[] returned = data.Rgba16Float;
         returned[0] ^= 255;
@@ -27,11 +27,11 @@ public class ReflectionProbeTests
     [Fact]
     public void CubeDataRejectsInvalidDimensionsAndLengths()
     {
-        Assert.Throws<ArgumentException>(() => new ReflectionProbeData(0, 1, new ushort[24]));
-        Assert.Throws<ArgumentException>(() => new ReflectionProbeData(3, 1, new ushort[24]));
-        Assert.Throws<ArgumentException>(() => new ReflectionProbeData(2, 3, new ushort[120]));
-        Assert.Throws<ArgumentException>(() => new ReflectionProbeData(2, 2, new ushort[24]));
-        Assert.Throws<ArgumentException>(() => new ReflectionProbeData(1u << 31, 1, Array.Empty<ushort>()));
+        Assert.Throws<ArgumentException>(() => new ReflectionProbeDataAsset(0, 1, new ushort[24]));
+        Assert.Throws<ArgumentException>(() => new ReflectionProbeDataAsset(3, 1, new ushort[24]));
+        Assert.Throws<ArgumentException>(() => new ReflectionProbeDataAsset(2, 3, new ushort[120]));
+        Assert.Throws<ArgumentException>(() => new ReflectionProbeDataAsset(2, 2, new ushort[24]));
+        Assert.Throws<ArgumentException>(() => new ReflectionProbeDataAsset(1u << 31, 1, Array.Empty<ushort>()));
     }
 
     [Fact]

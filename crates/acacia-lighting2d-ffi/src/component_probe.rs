@@ -8,8 +8,8 @@ pub(crate) fn exists(
     match kind {
         37 => component_exists!(37, world, entity, acacia_light2d::PointLight2D),
         38 => component_exists!(38, world, entity, acacia_light2d::DirectionalLight2D),
-        39 => component_exists!(39, world, entity, acacia_light2d::AmbientLight2D),
-        40 => component_exists!(40, world, entity, acacia_light2d::ShadowCaster2D),
+        39 => component_exists!(39, world, entity, acacia_light2d::AmbientLight),
+        40 => component_exists!(40, world, entity, acacia_light2d::ShadowCaster),
         _ => None,
     }
 }

@@ -5,16 +5,16 @@ use acacia_core::{Entity, MaterialPipelineKind};
 use acacia_ecs::system::param::{Query, Res, ResMut};
 use acacia_ecs::{Active, RenderLayers, WorldTransform3D};
 use acacia_gpu::{
-    BindGroupStore, BufferStore, FrameUploadBatch, GpuBindGroupId, GpuBufferId, GpuDevice, SamplerCache, Tex2DRegistry,
-    TextureStore,
+    BindGroupStore, BufferStore, FrameUploadBatch, GpuBindGroupId, GpuBufferId, GpuDevice, RuntimeTextureRegistry,
+    SamplerCache, TextureStore,
 };
 use acacia_render::camera::{CameraClearMode, CameraRenderType, CameraViewport, CurrentRenderView};
-use acacia_render3d::components::{BillboardQuadGpuMesh, BillboardRenderer, MeshFilter3D, MeshRenderer3D};
+use acacia_render3d::components::{BillboardQuadGpuMesh, BillboardRenderer, MeshFilter, MeshRenderer};
 use acacia_render3d::gpu_mesh::GpuMesh;
 use acacia_render3d::visibility::{VisibilityBitset3D, bounding_sphere, render_bounding_sphere};
 use acacia_render3d::{
     Camera3D, CameraOverlayStack, ExclusiveCamera3D, InstanceTable, LodCrossfade, LodIndex, MaterialId, MeshGpuStore,
-    MeshVertexOverrideStore, SkinnedMeshGpuStore, SkinnedMeshRenderer3D,
+    MeshVertexOverrideStore, SkinnedMeshGpuStore, SkinnedMeshRenderer,
 };
 use glam::{Mat4, Vec2, Vec3};
 

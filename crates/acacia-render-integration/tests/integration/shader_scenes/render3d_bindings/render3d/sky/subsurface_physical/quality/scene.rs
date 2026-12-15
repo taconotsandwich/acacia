@@ -5,7 +5,7 @@ use acacia_light3d::PointLight3D;
 use acacia_material::{DiffusionProfile, DiffusionProfileTable, PbrMaterial};
 use acacia_render::camera::ExposureMode;
 use acacia_render::{FrameTargetDescriptor, RenderPipeline, RenderTargetSettings, ScreenSize};
-use acacia_render3d::{Camera3D, MeshRenderer3D, Projection};
+use acacia_render3d::{Camera3D, MeshRenderer, Projection};
 use glam::Vec3;
 
 use super::super::Frame;
@@ -46,7 +46,7 @@ impl Scene {
         let meshes: Vec<_> = app
             .world
             .entities()
-            .filter(|&e| app.world.get_component::<MeshRenderer3D>(e).is_some())
+            .filter(|&e| app.world.get_component::<MeshRenderer>(e).is_some())
             .collect();
         assert_eq!(meshes.len(), 1);
         *app.world.get_component_mut::<WorldTransform3D>(meshes[0]).unwrap() = WorldTransform3D {

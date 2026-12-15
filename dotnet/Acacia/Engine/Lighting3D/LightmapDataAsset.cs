@@ -1,29 +1,31 @@
 #nullable enable
 
-using System.Numerics;
-
 namespace Acacia.Engine.Lighting3D;
 
-[AssetCatalogType("acacia.light3d.reflectionprobedata")]
-public sealed class ReflectionProbeData : Asset
+[AssetCatalogType("acacia.light3d.lightmapdata")]
+public sealed class LightmapDataAsset : Asset
 {
+    public const int CoefficientLayers = 4;
+    public const uint MaxSize = 2048;
     private readonly uint[]? _dimensions;
     private readonly ushort[]? _rgba16Float;
     private readonly ulong _handle;
 
-    internal ReflectionProbeData(AssetId id, ulong handle) { Id = id; _handle = handle; }
+    internal LightmapDataAsset(AssetId id, ulong handle) { Id = id; _handle = handle; }
 
-    public ReflectionProbeData(uint faceSize, uint mipCount, ReadOnlySpan<ushort> rgba16Float)
+    public LightmapDataAsset(uint width, uint height, ReadOnlySpan<ushort> rgba16Float)
     {
-        int count = ChannelCount(faceSize, mipCount);
+        int count = ChannelCount(width, height);
         if (rgba16Float.Length != count)
             throw new ArgumentException("Texel length does not match the lighting data dimensions.", nameof(rgba16Float));
-        _dimensions = [faceSize, mipCount];
+        _dimensions = [width, height];
         _rgba16Float = rgba16Float.ToArray();
     }
 
-    public uint FaceSize => Dimensions[0];
-    public uint MipCount => Dimensions[1];
+    public (uint Width, uint Height) Size
+    {
+        get { uint[] d = Dimensions; return (d[0], d[1]); }
+    }
 
     public unsafe ushort[] Rgba16Float
     {
@@ -36,7 +38,7 @@ public sealed class ReflectionProbeData : Asset
             fixed (uint* header = dimensions)
             fixed (ushort* values = channels)
             {
-                if (NativeMethods.acacia_reflection_probe_data_values(_handle, (IntPtr)header, (IntPtr)values, count) != count)
+                if (NativeMethods.acacia_lightmap_data_values(_handle, (IntPtr)header, (IntPtr)values, count) != count)
                     throw new InvalidOperationException("Lighting data value buffer contract was violated.");
             }
             return channels;
@@ -51,7 +53,7 @@ public sealed class ReflectionProbeData : Asset
             var dimensions = new uint[2];
             fixed (uint* header = dimensions)
             {
-                int count = NativeMethods.acacia_reflection_probe_data_values(_handle, (IntPtr)header, IntPtr.Zero, 0);
+                int count = NativeMethods.acacia_lightmap_data_values(_handle, (IntPtr)header, IntPtr.Zero, 0);
                 if (count < 0 || ChannelCount(dimensions[0], dimensions[1]) != count)
                     throw new InvalidOperationException(NativeErrors.Describe("Lighting data is not loaded."));
             }
@@ -62,22 +64,16 @@ public sealed class ReflectionProbeData : Asset
     public static string BakedPath(string scene, Guid node)
     {
         RuntimeReferenceGuards.RequireName(scene, nameof(scene));
-        return Path.ChangeExtension(scene, $"lighting-reflection-{node:D}.acaciadata");
+        return Path.ChangeExtension(scene, $"lighting-lightmap-{node:D}.acaciadata");
     }
 
-    private static int ChannelCount(uint faceSize, uint mipCount)
+    private static int ChannelCount(uint width, uint height)
     {
-        if (!BitOperations.IsPow2(faceSize) || mipCount == 0 || mipCount > BitOperations.Log2(faceSize) + 1)
-            throw new ArgumentException("Invalid reflection cube dimensions or mip count.");
-        long total = 0;
-        for (int mip = 0; mip < mipCount; mip++)
+        foreach (uint count in stackalloc[] { width, height })
         {
-            long edge = faceSize >> mip;
-            long square = edge * edge;
-            if (square > ((int.MaxValue - 16) / 2 - total) / 24)
-                throw new ArgumentException("Reflection cube exceeds the data size limit.");
-            total += square * 24;
+            if (count < 1 || count > MaxSize)
+                throw new ArgumentException("Lightmap dimensions must be between 1 and 2048.");
         }
-        return (int)total;
+        return (int)(width * height) * CoefficientLayers * 4;
     }
 }

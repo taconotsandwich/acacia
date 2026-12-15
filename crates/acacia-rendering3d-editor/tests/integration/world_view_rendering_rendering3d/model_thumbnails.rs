@@ -147,11 +147,8 @@ fn mesh_node(root_id: Uuid, mesh_id: AssetId, material_id: AssetId) -> NodeData 
         acacia_binary::Value::String(material_id.to_string()),
     );
     let mut components = acacia_binary::Table::new();
-    components.insert("MeshFilter3D".to_string(), acacia_binary::Value::Table(mesh_fields));
-    components.insert(
-        "MeshRenderer3D".to_string(),
-        acacia_binary::Value::Table(renderer_fields),
-    );
+    components.insert("MeshFilter".to_string(), acacia_binary::Value::Table(mesh_fields));
+    components.insert("MeshRenderer".to_string(), acacia_binary::Value::Table(renderer_fields));
     NodeData {
         id: Uuid::new_v4(),
         name: "Model".into(),
@@ -267,11 +264,8 @@ fn imported_mesh_subasset(mesh_id: AssetId, material_id: AssetId) -> NodeFile {
         acacia_binary::Value::String(material_id.to_string()),
     );
     let mut components = acacia_binary::Table::new();
-    components.insert("MeshFilter3D".to_string(), acacia_binary::Value::Table(mesh_fields));
-    components.insert(
-        "MeshRenderer3D".to_string(),
-        acacia_binary::Value::Table(renderer_fields),
-    );
+    components.insert("MeshFilter".to_string(), acacia_binary::Value::Table(mesh_fields));
+    components.insert("MeshRenderer".to_string(), acacia_binary::Value::Table(renderer_fields));
     NodeFile {
         header: NodeHeader {
             id: Uuid::new_v4(),

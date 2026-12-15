@@ -1,7 +1,7 @@
 use acacia_app::FrameExecution;
 use acacia_gpu::GpuDevice;
 use acacia_gpu::test_helpers::try_init_gpu;
-use acacia_line::LineRendererData;
+use acacia_line::LineRenderer;
 use glam::Vec3;
 
 use super::{counting_device, frame_writes};
@@ -16,8 +16,8 @@ const STILL_FROM: usize = 4;
 /// A green line two world units wide, upright at `x` and z = 10, where the
 /// camera of a mixed app, at the origin looking along +z, sees it across its
 /// middle row.
-fn upright_line(x: f32) -> LineRendererData {
-    LineRendererData {
+fn upright_line(x: f32) -> LineRenderer {
+    LineRenderer {
         points: vec![Vec3::new(x, -20.0, 10.0), Vec3::new(x, 20.0, 10.0)],
         start_width: 2.0,
         end_width: 2.0,
@@ -67,7 +67,7 @@ fn a_moving_line_draws_where_each_frame_puts_it() {
     // about 16 pixels right of the middle and x = 3 as far left.
     for frame in 0..FRAMES {
         let (x, drawn, clear) = if frame % 2 == 0 { (-3.0, 49, 15) } else { (3.0, 15, 49) };
-        *app.world.get_component_mut::<LineRendererData>(entity).unwrap() = upright_line(x);
+        *app.world.get_component_mut::<LineRenderer>(entity).unwrap() = upright_line(x);
         let pixels = render(&mut app, &target, &gpu);
         let (on, off) = (pixel(&pixels, drawn), pixel(&pixels, clear));
         assert!(

@@ -9,7 +9,7 @@ pub(super) fn apply(world: &mut acacia_ecs::World, cmd: Lighting2dCommand) {
         }
         Lighting2dCommand::SetShadowCaster2D { entity, shape } => {
             if world.is_alive(entity)
-                && let Some(sc) = world.get_component_mut::<acacia_light2d::ShadowCaster2D>(entity)
+                && let Some(sc) = world.get_component_mut::<acacia_light2d::ShadowCaster>(entity)
             {
                 sc.shape = shape;
             }

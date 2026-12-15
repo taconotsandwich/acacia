@@ -9,7 +9,7 @@ use acacia_light3d::{LightingBakeProfile, LightmapData, ProbeVolume, ProbeVolume
 use acacia_loader::AssetServer;
 use acacia_material::{ReflectionBakeRequests, ReflectionBakeTicket};
 use acacia_node::NodeInstanceSource;
-use acacia_render3d::{GlobalIllumination, MeshFilter3D, MeshRenderer3D};
+use acacia_render3d::{GlobalIllumination, MeshFilter, MeshRenderer};
 
 use acacia_editor_host::world_view::WorldView;
 
@@ -76,11 +76,11 @@ pub(crate) fn lighting_status(view: &dyn WorldView, profile: &LightingBakeProfil
         .map(|data| format!("Baked reflection: {} px, {} mips", data.face_size(), data.mip_count()))
         .unwrap_or_else(|| "No ready baked reflection data.".into());
     }
-    let Some(renderer) = world.get_component::<MeshRenderer3D>(entity) else {
+    let Some(renderer) = world.get_component::<MeshRenderer>(entity) else {
         return String::new();
     };
-    let Some(filter) = world.get_component::<MeshFilter3D>(entity) else {
-        return "Lightmap: no MeshFilter3D.".into();
+    let Some(filter) = world.get_component::<MeshFilter>(entity) else {
+        return "Lightmap: no MeshFilter.".into();
     };
     let Some(mesh) = filter.mesh.get() else {
         return "Lightmap: imported mesh is not ready.".into();

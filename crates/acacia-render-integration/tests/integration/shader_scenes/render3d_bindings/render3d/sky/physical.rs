@@ -14,7 +14,7 @@ use acacia_material::{MaterialStore, UnlitMaterial};
 use acacia_mesh::primitives::cube_mesh;
 use acacia_render::camera::ExposureMode;
 use acacia_render::{CameraClearMode, FrameTarget, FrameTargetDescriptor, RenderTargetSettings};
-use acacia_render3d::{Camera3D, ExposureSettings, MaterialId, MeshFilter3D, MeshRenderer3D};
+use acacia_render3d::{Camera3D, ExposureSettings, MaterialId, MeshFilter, MeshRenderer};
 use acacia_shader::{ShaderLibrary, ShaderVariantCache};
 use glam::{Mat4, Quat, Vec2, Vec3};
 
@@ -306,14 +306,14 @@ fn spawn_box(world: &mut World) {
     let entity = world.spawn();
     world.add_component(
         entity,
-        MeshFilter3D {
+        MeshFilter {
             mesh: loaded(cube_mesh()),
             lod_meshes: Vec::new(),
         },
     );
     world.add_component(
         entity,
-        MeshRenderer3D {
+        MeshRenderer {
             material,
             ..Default::default()
         },

@@ -8,7 +8,7 @@ use std::f64::consts::PI;
 
 use acacia_ecs::{Entity, WorldTransform3D};
 use acacia_gpu::GpuDevice;
-use acacia_light3d::{DirectionalLight3D, PointLight3D, SpotLight3D};
+use acacia_light3d::{DirectionalLight3D, PointLight3D, SpotLight};
 use acacia_material::{Anisotropy, PbrMaterial};
 use glam::{DVec3, Quat, Vec3};
 
@@ -87,7 +87,7 @@ impl Bulb {
                 inner,
                 outer,
             } => scene.spawn(
-                SpotLight3D {
+                SpotLight {
                     color,
                     intensity: power,
                     range: RANGE,

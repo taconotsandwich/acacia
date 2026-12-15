@@ -1,6 +1,6 @@
 # acacia-line
 
-3D line and trail renderers: the `LineRenderer3D` and `TrailRenderer3D`
+3D line and trail renderers: the `LineRenderer` and `TrailRenderer`
 components, the ribbon points they share, and the render feature whose
 vertex shader expands those points into depth-tested transparent ribbons.
 
@@ -8,9 +8,9 @@ Package: `acacia-rendering3d`. Zone: runtime.
 
 ## Responsibilities
 
-- Owns `LineRendererData` (authored polyline points, width and colour
+- Owns `LineRenderer` (authored polyline points, width and colour
   gradients, corners, end caps, loop, `LineAlignment`, `TextureMode`) and
-  `TrailRendererData` (points recorded as the entity moves, aged out over
+  `TrailRenderer` (points recorded as the entity moves, aged out over
   `time`).
 - Keeps each component's `LineRibbon`: world positions with width, colour
   and distance along the line, and the params the shader expands them by.
@@ -25,8 +25,8 @@ Package: `acacia-rendering3d`. Zone: runtime.
 |---|---|
 | `types` | `LineAlignment` (view-facing or along local Z) and `TextureMode` |
 | `ribbon` | `LineRibbon`: the points and params a ribbon is drawn from, their GPU layout and vertex count |
-| `line_renderer` | `LineRendererData`, ribbon rebuilds from world points |
-| `trail_renderer` | `TrailRendererData`, `TrailRingBuffer`, sampling, eviction and rebuilds |
+| `line_renderer` | `LineRenderer`, ribbon rebuilds from world points |
+| `trail_renderer` | `TrailRenderer`, `TrailRingBuffer`, sampling, eviction and rebuilds |
 | `draw` | `LineSource`, `LineDrawCommand`, `LineDrawLists`, `line_renderer_collect_draws` |
 | `gpu` | `LineGpuResources` (pipeline, per-ribbon buffers, the view of each output), `LineRenderTarget`, `prepare_line_gpu_resources` |
 | `render_feature`, `plugin` | `LineRenderFeature`; `LinePlugin` |

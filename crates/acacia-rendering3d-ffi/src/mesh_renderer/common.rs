@@ -1,7 +1,7 @@
 use acacia_core::AssetId;
 use acacia_loader::Handle;
 use acacia_mesh::Mesh;
-use acacia_render3d::{MaterialId, MeshFilter3D, MeshRenderer3D};
+use acacia_render3d::{MaterialId, MeshFilter, MeshRenderer};
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::set_last_error;
 
@@ -12,17 +12,17 @@ pub struct FfiMeshFilter {
     pub mesh: [u8; 16],
 }
 
-impl From<MeshFilter3D> for FfiMeshFilter {
-    fn from(filter: MeshFilter3D) -> Self {
+impl From<MeshFilter> for FfiMeshFilter {
+    fn from(filter: MeshFilter) -> Self {
         FfiMeshFilter {
             mesh: *filter.mesh.id().uuid().as_bytes(),
         }
     }
 }
 
-impl From<FfiMeshFilter> for MeshFilter3D {
+impl From<FfiMeshFilter> for MeshFilter {
     fn from(ffi: FfiMeshFilter) -> Self {
-        MeshFilter3D {
+        MeshFilter {
             mesh: Handle::<Mesh>::new(AssetId::from_uuid(uuid::Uuid::from_bytes(ffi.mesh))),
             lod_meshes: Vec::new(),
         }
@@ -30,7 +30,7 @@ impl From<FfiMeshFilter> for MeshFilter3D {
 }
 
 pub(crate) fn write_mesh_filter(world: &mut acacia_ecs::World, entity: acacia_core::Entity, data: &FfiMeshFilter) {
-    world.add_component(entity, MeshFilter3D::from(*data));
+    world.add_component(entity, MeshFilter::from(*data));
 }
 
 /// FFI-safe mesh renderer component.
@@ -45,8 +45,8 @@ pub struct FfiMeshRenderer {
     pub global_illumination: u8,
 }
 
-impl From<MeshRenderer3D> for FfiMeshRenderer {
-    fn from(mr: MeshRenderer3D) -> Self {
+impl From<MeshRenderer> for FfiMeshRenderer {
+    fn from(mr: MeshRenderer) -> Self {
         FfiMeshRenderer {
             material: *mr.material.0.uuid().as_bytes(),
             sort_order: mr.sort_order,
@@ -58,11 +58,11 @@ impl From<MeshRenderer3D> for FfiMeshRenderer {
     }
 }
 
-impl TryFrom<FfiMeshRenderer> for MeshRenderer3D {
+impl TryFrom<FfiMeshRenderer> for MeshRenderer {
     type Error = StatusCode;
     fn try_from(ffi: FfiMeshRenderer) -> Result<Self, Self::Error> {
         validate_mesh_renderer(&ffi)?;
-        Ok(MeshRenderer3D {
+        Ok(MeshRenderer {
             material: MaterialId(AssetId::from_uuid(uuid::Uuid::from_bytes(ffi.material))),
             sort_order: ffi.sort_order,
             sort_layer: ffi.sort_layer,
@@ -80,7 +80,7 @@ impl TryFrom<FfiMeshRenderer> for MeshRenderer3D {
 pub(crate) fn write_mesh_renderer(world: &mut acacia_ecs::World, entity: acacia_core::Entity, data: &FfiMeshRenderer) {
     world.add_component(
         entity,
-        MeshRenderer3D::try_from(*data).expect("mesh renderer writes validate their fields"),
+        MeshRenderer::try_from(*data).expect("mesh renderer writes validate their fields"),
     );
 }
 

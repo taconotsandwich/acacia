@@ -3039,48 +3039,48 @@ internal static partial class NativeMethods
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
     /// <summary>Copy the parent atlas id of a loaded Sprite as a 16-byte UUID.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_render2d_atlas_id")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_sprite_atlas_id")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_render2d_atlas_id_native(ulong handle, IntPtr out_asset_id_ptr);
+    private static partial StatusCode acacia_sprite_atlas_id_native(ulong handle, IntPtr out_asset_id_ptr);
 
-    internal static StatusCode acacia_render2d_atlas_id(ulong handle, IntPtr out_asset_id_ptr)
+    internal static StatusCode acacia_sprite_atlas_id(ulong handle, IntPtr out_asset_id_ptr)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_render2d_atlas_id_native(handle, out_asset_id_ptr);
+            return acacia_sprite_atlas_id_native(handle, out_asset_id_ptr);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_render2d_atlas_id_native(handle, out_asset_id_ptr);
+            return acacia_sprite_atlas_id_native(handle, out_asset_id_ptr);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_render2d_atlas_id", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_sprite_atlas_id", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
     /// <summary>Pixels-per-unit baked into a loaded Sprite.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_render2d_pixels_per_unit")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_sprite_pixels_per_unit")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial float acacia_render2d_pixels_per_unit_native(ulong handle);
+    private static partial float acacia_sprite_pixels_per_unit_native(ulong handle);
 
-    internal static float acacia_render2d_pixels_per_unit(ulong handle)
+    internal static float acacia_sprite_pixels_per_unit(ulong handle)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_render2d_pixels_per_unit_native(handle);
+            return acacia_sprite_pixels_per_unit_native(handle);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_render2d_pixels_per_unit_native(handle);
+            return acacia_sprite_pixels_per_unit_native(handle);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_render2d_pixels_per_unit", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_sprite_pixels_per_unit", __ffiStart);
         }
     }
 
@@ -26924,48 +26924,48 @@ internal static partial class NativeMethods
 
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
     /// <summary>Read the Light component from an entity.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_light_get")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_light3d_get")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_light_get_native(Entity entity, IntPtr @out);
+    private static partial StatusCode acacia_light3d_get_native(Entity entity, IntPtr @out);
 
-    internal static StatusCode acacia_light_get(Entity entity, IntPtr @out)
+    internal static StatusCode acacia_light3d_get(Entity entity, IntPtr @out)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_light_get_native(entity, @out);
+            return acacia_light3d_get_native(entity, @out);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_light_get_native(entity, @out);
+            return acacia_light3d_get_native(entity, @out);
         }
         finally
         {
-            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_light_get", __ffiStart);
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_light3d_get", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
     /// <summary>Write the Light component on an entity.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_light_set")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_light3d_set")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_light_set_native(Entity entity, IntPtr data);
+    private static partial StatusCode acacia_light3d_set_native(Entity entity, IntPtr data);
 
-    internal static StatusCode acacia_light_set(Entity entity, IntPtr data)
+    internal static StatusCode acacia_light3d_set(Entity entity, IntPtr data)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_light_set_native(entity, data);
+            return acacia_light3d_set_native(entity, data);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_light_set_native(entity, data);
+            return acacia_light3d_set_native(entity, data);
         }
         finally
         {
-            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_light_set", __ffiStart);
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_light3d_set", __ffiStart);
         }
     }
 
@@ -27017,70 +27017,70 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_LIGHTING2D
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_shadow_caster2d_get")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_shadow_caster_get")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial nuint acacia_shadow_caster2d_get_native(Entity entity, IntPtr buf, nuint cap);
+    private static partial nuint acacia_shadow_caster_get_native(Entity entity, IntPtr buf, nuint cap);
 
-    internal static nuint acacia_shadow_caster2d_get(Entity entity, IntPtr buf, nuint cap)
+    internal static nuint acacia_shadow_caster_get(Entity entity, IntPtr buf, nuint cap)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_shadow_caster2d_get_native(entity, buf, cap);
+            return acacia_shadow_caster_get_native(entity, buf, cap);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_shadow_caster2d_get_native(entity, buf, cap);
+            return acacia_shadow_caster_get_native(entity, buf, cap);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_shadow_caster2d_get", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_shadow_caster_get", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_LIGHTING2D
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_shadow_caster2d_set")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_shadow_caster_set")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_shadow_caster2d_set_native(Entity entity, IntPtr verts, nuint len);
+    private static partial StatusCode acacia_shadow_caster_set_native(Entity entity, IntPtr verts, nuint len);
 
-    internal static StatusCode acacia_shadow_caster2d_set(Entity entity, IntPtr verts, nuint len)
+    internal static StatusCode acacia_shadow_caster_set(Entity entity, IntPtr verts, nuint len)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_shadow_caster2d_set_native(entity, verts, len);
+            return acacia_shadow_caster_set_native(entity, verts, len);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_shadow_caster2d_set_native(entity, verts, len);
+            return acacia_shadow_caster_set_native(entity, verts, len);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_shadow_caster2d_set", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_shadow_caster_set", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_LIGHTING2D
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_shadow_caster2d_clear")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_shadow_caster_clear")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_shadow_caster2d_clear_native(Entity entity);
+    private static partial StatusCode acacia_shadow_caster_clear_native(Entity entity);
 
-    internal static StatusCode acacia_shadow_caster2d_clear(Entity entity)
+    internal static StatusCode acacia_shadow_caster_clear(Entity entity)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_shadow_caster2d_clear_native(entity);
+            return acacia_shadow_caster_clear_native(entity);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_shadow_caster2d_clear_native(entity);
+            return acacia_shadow_caster_clear_native(entity);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_shadow_caster2d_clear", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_shadow_caster_clear", __ffiStart);
         }
     }
 
@@ -27109,313 +27109,313 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
-    /// <summary>Set the number of points in the LineRenderer3D component.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_line_renderer3d_set_point_count")]
+    /// <summary>Set the number of points in the LineRenderer component.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_line_renderer_set_point_count")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_line_renderer3d_set_point_count_native(Entity entity, int count);
+    private static partial StatusCode acacia_line_renderer_set_point_count_native(Entity entity, int count);
 
-    internal static StatusCode acacia_line_renderer3d_set_point_count(Entity entity, int count)
+    internal static StatusCode acacia_line_renderer_set_point_count(Entity entity, int count)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_line_renderer3d_set_point_count_native(entity, count);
+            return acacia_line_renderer_set_point_count_native(entity, count);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_line_renderer3d_set_point_count_native(entity, count);
+            return acacia_line_renderer_set_point_count_native(entity, count);
         }
         finally
         {
-            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_line_renderer3d_set_point_count", __ffiStart);
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_line_renderer_set_point_count", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
     /// <summary>Set a single point position by index.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_line_renderer3d_set_position")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_line_renderer_set_position")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_line_renderer3d_set_position_native(Entity entity, int index, float x, float y, float z);
+    private static partial StatusCode acacia_line_renderer_set_position_native(Entity entity, int index, float x, float y, float z);
 
-    internal static StatusCode acacia_line_renderer3d_set_position(Entity entity, int index, float x, float y, float z)
+    internal static StatusCode acacia_line_renderer_set_position(Entity entity, int index, float x, float y, float z)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_line_renderer3d_set_position_native(entity, index, x, y, z);
+            return acacia_line_renderer_set_position_native(entity, index, x, y, z);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_line_renderer3d_set_position_native(entity, index, x, y, z);
+            return acacia_line_renderer_set_position_native(entity, index, x, y, z);
         }
         finally
         {
-            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_line_renderer3d_set_position", __ffiStart);
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_line_renderer_set_position", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
     /// <summary>Get a single point position by index.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_line_renderer3d_get_position")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_line_renderer_get_position")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_line_renderer3d_get_position_native(Entity entity, int index, IntPtr out_x, IntPtr out_y, IntPtr out_z);
+    private static partial StatusCode acacia_line_renderer_get_position_native(Entity entity, int index, IntPtr out_x, IntPtr out_y, IntPtr out_z);
 
-    internal static StatusCode acacia_line_renderer3d_get_position(Entity entity, int index, IntPtr out_x, IntPtr out_y, IntPtr out_z)
+    internal static StatusCode acacia_line_renderer_get_position(Entity entity, int index, IntPtr out_x, IntPtr out_y, IntPtr out_z)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_line_renderer3d_get_position_native(entity, index, out_x, out_y, out_z);
+            return acacia_line_renderer_get_position_native(entity, index, out_x, out_y, out_z);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_line_renderer3d_get_position_native(entity, index, out_x, out_y, out_z);
+            return acacia_line_renderer_get_position_native(entity, index, out_x, out_y, out_z);
         }
         finally
         {
-            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_line_renderer3d_get_position", __ffiStart);
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_line_renderer_get_position", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
     /// <summary>Replace all line points from a contiguous float array (3 floats per point).</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_line_renderer3d_set_positions")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_line_renderer_set_positions")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_line_renderer3d_set_positions_native(Entity entity, IntPtr positions, int count);
+    private static partial StatusCode acacia_line_renderer_set_positions_native(Entity entity, IntPtr positions, int count);
 
-    internal static StatusCode acacia_line_renderer3d_set_positions(Entity entity, IntPtr positions, int count)
+    internal static StatusCode acacia_line_renderer_set_positions(Entity entity, IntPtr positions, int count)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_line_renderer3d_set_positions_native(entity, positions, count);
+            return acacia_line_renderer_set_positions_native(entity, positions, count);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_line_renderer3d_set_positions_native(entity, positions, count);
+            return acacia_line_renderer_set_positions_native(entity, positions, count);
         }
         finally
         {
-            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_line_renderer3d_set_positions", __ffiStart);
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_line_renderer_set_positions", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
     /// <summary>Set the line start width.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_line_renderer3d_set_start_width")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_line_renderer_set_start_width")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_line_renderer3d_set_start_width_native(Entity entity, float width);
+    private static partial StatusCode acacia_line_renderer_set_start_width_native(Entity entity, float width);
 
-    internal static StatusCode acacia_line_renderer3d_set_start_width(Entity entity, float width)
+    internal static StatusCode acacia_line_renderer_set_start_width(Entity entity, float width)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_line_renderer3d_set_start_width_native(entity, width);
+            return acacia_line_renderer_set_start_width_native(entity, width);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_line_renderer3d_set_start_width_native(entity, width);
+            return acacia_line_renderer_set_start_width_native(entity, width);
         }
         finally
         {
-            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_line_renderer3d_set_start_width", __ffiStart);
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_line_renderer_set_start_width", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
     /// <summary>Set the line end width.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_line_renderer3d_set_end_width")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_line_renderer_set_end_width")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_line_renderer3d_set_end_width_native(Entity entity, float width);
+    private static partial StatusCode acacia_line_renderer_set_end_width_native(Entity entity, float width);
 
-    internal static StatusCode acacia_line_renderer3d_set_end_width(Entity entity, float width)
+    internal static StatusCode acacia_line_renderer_set_end_width(Entity entity, float width)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_line_renderer3d_set_end_width_native(entity, width);
+            return acacia_line_renderer_set_end_width_native(entity, width);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_line_renderer3d_set_end_width_native(entity, width);
+            return acacia_line_renderer_set_end_width_native(entity, width);
         }
         finally
         {
-            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_line_renderer3d_set_end_width", __ffiStart);
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_line_renderer_set_end_width", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
     /// <summary>Set the start color of the line (RGBA).</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_line_renderer3d_set_start_color")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_line_renderer_set_start_color")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_line_renderer3d_set_start_color_native(Entity entity, float r, float g, float b, float a);
+    private static partial StatusCode acacia_line_renderer_set_start_color_native(Entity entity, float r, float g, float b, float a);
 
-    internal static StatusCode acacia_line_renderer3d_set_start_color(Entity entity, float r, float g, float b, float a)
+    internal static StatusCode acacia_line_renderer_set_start_color(Entity entity, float r, float g, float b, float a)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_line_renderer3d_set_start_color_native(entity, r, g, b, a);
+            return acacia_line_renderer_set_start_color_native(entity, r, g, b, a);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_line_renderer3d_set_start_color_native(entity, r, g, b, a);
+            return acacia_line_renderer_set_start_color_native(entity, r, g, b, a);
         }
         finally
         {
-            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_line_renderer3d_set_start_color", __ffiStart);
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_line_renderer_set_start_color", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
     /// <summary>Set the end color of the line (RGBA).</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_line_renderer3d_set_end_color")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_line_renderer_set_end_color")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_line_renderer3d_set_end_color_native(Entity entity, float r, float g, float b, float a);
+    private static partial StatusCode acacia_line_renderer_set_end_color_native(Entity entity, float r, float g, float b, float a);
 
-    internal static StatusCode acacia_line_renderer3d_set_end_color(Entity entity, float r, float g, float b, float a)
+    internal static StatusCode acacia_line_renderer_set_end_color(Entity entity, float r, float g, float b, float a)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_line_renderer3d_set_end_color_native(entity, r, g, b, a);
+            return acacia_line_renderer_set_end_color_native(entity, r, g, b, a);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_line_renderer3d_set_end_color_native(entity, r, g, b, a);
+            return acacia_line_renderer_set_end_color_native(entity, r, g, b, a);
         }
         finally
         {
-            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_line_renderer3d_set_end_color", __ffiStart);
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_line_renderer_set_end_color", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
     /// <summary>Set the number of corner smoothing subdivisions.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_line_renderer3d_set_corner_vertices")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_line_renderer_set_corner_vertices")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_line_renderer3d_set_corner_vertices_native(Entity entity, int count);
+    private static partial StatusCode acacia_line_renderer_set_corner_vertices_native(Entity entity, int count);
 
-    internal static StatusCode acacia_line_renderer3d_set_corner_vertices(Entity entity, int count)
+    internal static StatusCode acacia_line_renderer_set_corner_vertices(Entity entity, int count)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_line_renderer3d_set_corner_vertices_native(entity, count);
+            return acacia_line_renderer_set_corner_vertices_native(entity, count);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_line_renderer3d_set_corner_vertices_native(entity, count);
+            return acacia_line_renderer_set_corner_vertices_native(entity, count);
         }
         finally
         {
-            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_line_renderer3d_set_corner_vertices", __ffiStart);
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_line_renderer_set_corner_vertices", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
     /// <summary>Set the number of end cap subdivisions.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_line_renderer3d_set_end_cap_vertices")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_line_renderer_set_end_cap_vertices")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_line_renderer3d_set_end_cap_vertices_native(Entity entity, int count);
+    private static partial StatusCode acacia_line_renderer_set_end_cap_vertices_native(Entity entity, int count);
 
-    internal static StatusCode acacia_line_renderer3d_set_end_cap_vertices(Entity entity, int count)
+    internal static StatusCode acacia_line_renderer_set_end_cap_vertices(Entity entity, int count)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_line_renderer3d_set_end_cap_vertices_native(entity, count);
+            return acacia_line_renderer_set_end_cap_vertices_native(entity, count);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_line_renderer3d_set_end_cap_vertices_native(entity, count);
+            return acacia_line_renderer_set_end_cap_vertices_native(entity, count);
         }
         finally
         {
-            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_line_renderer3d_set_end_cap_vertices", __ffiStart);
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_line_renderer_set_end_cap_vertices", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
     /// <summary>Set whether points are in world space (1) or local space (0).</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_line_renderer3d_set_use_world_space")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_line_renderer_set_use_world_space")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_line_renderer3d_set_use_world_space_native(Entity entity, byte value);
+    private static partial StatusCode acacia_line_renderer_set_use_world_space_native(Entity entity, byte value);
 
-    internal static StatusCode acacia_line_renderer3d_set_use_world_space(Entity entity, byte value)
+    internal static StatusCode acacia_line_renderer_set_use_world_space(Entity entity, byte value)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_line_renderer3d_set_use_world_space_native(entity, value);
+            return acacia_line_renderer_set_use_world_space_native(entity, value);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_line_renderer3d_set_use_world_space_native(entity, value);
+            return acacia_line_renderer_set_use_world_space_native(entity, value);
         }
         finally
         {
-            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_line_renderer3d_set_use_world_space", __ffiStart);
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_line_renderer_set_use_world_space", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
     /// <summary>Set the line alignment mode (0 = View, 1 = TransformZ).</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_line_renderer3d_set_alignment")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_line_renderer_set_alignment")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_line_renderer3d_set_alignment_native(Entity entity, int value);
+    private static partial StatusCode acacia_line_renderer_set_alignment_native(Entity entity, int value);
 
-    internal static StatusCode acacia_line_renderer3d_set_alignment(Entity entity, int value)
+    internal static StatusCode acacia_line_renderer_set_alignment(Entity entity, int value)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_line_renderer3d_set_alignment_native(entity, value);
+            return acacia_line_renderer_set_alignment_native(entity, value);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_line_renderer3d_set_alignment_native(entity, value);
+            return acacia_line_renderer_set_alignment_native(entity, value);
         }
         finally
         {
-            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_line_renderer3d_set_alignment", __ffiStart);
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_line_renderer_set_alignment", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
     /// <summary>Set the texture mapping mode (0 = Stretch, 1 = Tile, 2 = DistributePerSegment).</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_line_renderer3d_set_texture_mode")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_line_renderer_set_texture_mode")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_line_renderer3d_set_texture_mode_native(Entity entity, int value);
+    private static partial StatusCode acacia_line_renderer_set_texture_mode_native(Entity entity, int value);
 
-    internal static StatusCode acacia_line_renderer3d_set_texture_mode(Entity entity, int value)
+    internal static StatusCode acacia_line_renderer_set_texture_mode(Entity entity, int value)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_line_renderer3d_set_texture_mode_native(entity, value);
+            return acacia_line_renderer_set_texture_mode_native(entity, value);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_line_renderer3d_set_texture_mode_native(entity, value);
+            return acacia_line_renderer_set_texture_mode_native(entity, value);
         }
         finally
         {
-            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_line_renderer3d_set_texture_mode", __ffiStart);
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_line_renderer_set_texture_mode", __ffiStart);
         }
     }
 
@@ -28724,7 +28724,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
-    /// <summary>Read the MeshRenderer3D component from an entity.</summary>
+    /// <summary>Read the MeshRenderer component from an entity.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_mesh_renderer_get")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_mesh_renderer_get_native(Entity entity, IntPtr @out);
@@ -28748,7 +28748,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
-    /// <summary>Write the MeshRenderer3D component on an entity.</summary>
+    /// <summary>Write the MeshRenderer component on an entity.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_mesh_renderer_set")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_mesh_renderer_set_native(Entity entity, IntPtr data);
@@ -28796,7 +28796,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
-    /// <summary>Set column-major skin matrices on a SkinnedMeshRenderer3D.</summary>
+    /// <summary>Set column-major skin matrices on a SkinnedMeshRenderer.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_skinned_mesh_renderer_set_skin_matrices")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_skinned_mesh_renderer_set_skin_matrices_native(Entity entity, IntPtr matrices, uint matrix_count);
@@ -28820,7 +28820,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
-    /// <summary>Read the skin matrix count from a SkinnedMeshRenderer3D.</summary>
+    /// <summary>Read the skin matrix count from a SkinnedMeshRenderer.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_skinned_mesh_renderer_get_skin_matrix_count")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_skinned_mesh_renderer_get_skin_matrix_count_native(Entity entity, IntPtr out_count);
@@ -28844,7 +28844,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
-    /// <summary>Set per-vertex skin influences on a SkinnedMeshRenderer3D.</summary>
+    /// <summary>Set per-vertex skin influences on a SkinnedMeshRenderer.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_skinned_mesh_renderer_set_skin_influences")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_skinned_mesh_renderer_set_skin_influences_native(Entity entity, IntPtr influences, uint influence_count);
@@ -28868,7 +28868,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
-    /// <summary>Read the skin influence count from a SkinnedMeshRenderer3D.</summary>
+    /// <summary>Read the skin influence count from a SkinnedMeshRenderer.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_skinned_mesh_renderer_get_skin_influence_count")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_skinned_mesh_renderer_get_skin_influence_count_native(Entity entity, IntPtr out_count);
@@ -28892,7 +28892,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
-    /// <summary>Set a named blend shape weight on a SkinnedMeshRenderer3D.</summary>
+    /// <summary>Set a named blend shape weight on a SkinnedMeshRenderer.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_skinned_mesh_renderer_set_blend_shape_weight")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_skinned_mesh_renderer_set_blend_shape_weight_native(Entity entity, IntPtr name_ptr, int name_len, float weight);
@@ -28916,7 +28916,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
-    /// <summary>Read a named blend shape weight from a SkinnedMeshRenderer3D.</summary>
+    /// <summary>Read a named blend shape weight from a SkinnedMeshRenderer.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_skinned_mesh_renderer_get_blend_shape_weight")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_skinned_mesh_renderer_get_blend_shape_weight_native(Entity entity, IntPtr name_ptr, int name_len, IntPtr out_weight);
@@ -28940,7 +28940,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
-    /// <summary>Clear all explicit blend shape weights on a SkinnedMeshRenderer3D.</summary>
+    /// <summary>Clear all explicit blend shape weights on a SkinnedMeshRenderer.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_skinned_mesh_renderer_clear_blend_shape_weights")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_skinned_mesh_renderer_clear_blend_shape_weights_native(Entity entity);
@@ -28964,7 +28964,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
-    /// <summary>Read the blend shape target count from a SkinnedMeshRenderer3D.</summary>
+    /// <summary>Read the blend shape target count from a SkinnedMeshRenderer.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_skinned_mesh_renderer_get_blend_shape_count")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_skinned_mesh_renderer_get_blend_shape_count_native(Entity entity, IntPtr out_count);
@@ -29036,7 +29036,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
-    /// <summary>Set a blend shape weight by target index on a SkinnedMeshRenderer3D.</summary>
+    /// <summary>Set a blend shape weight by target index on a SkinnedMeshRenderer.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_skinned_mesh_renderer_set_blend_shape_weight_index")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_skinned_mesh_renderer_set_blend_shape_weight_index_native(Entity entity, uint index, float weight);
@@ -29060,7 +29060,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
-    /// <summary>Read a blend shape weight by target index from a SkinnedMeshRenderer3D.</summary>
+    /// <summary>Read a blend shape weight by target index from a SkinnedMeshRenderer.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_skinned_mesh_renderer_get_blend_shape_weight_index")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_skinned_mesh_renderer_get_blend_shape_weight_index_native(Entity entity, uint index, IntPtr out_weight);
@@ -29084,7 +29084,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
-    /// <summary>Read the load state of a SkinnedMeshRenderer3D's blend shape asset. Writes the loader HandleState discriminant and returns Ok even while the asset is loading.</summary>
+    /// <summary>Read the load state of a SkinnedMeshRenderer's blend shape asset. Writes the loader HandleState discriminant and returns Ok even while the asset is loading.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_skinned_mesh_renderer_get_blend_shape_state")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_skinned_mesh_renderer_get_blend_shape_state_native(Entity entity, IntPtr out_state);
@@ -29156,7 +29156,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
-    /// <summary>Read the MeshFilter3D component from an entity.</summary>
+    /// <summary>Read the MeshFilter component from an entity.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_mesh_filter_get")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_mesh_filter_get_native(Entity entity, IntPtr @out);
@@ -29180,7 +29180,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
-    /// <summary>Write the MeshFilter3D component on an entity.</summary>
+    /// <summary>Write the MeshFilter component on an entity.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_mesh_filter_set")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_mesh_filter_set_native(Entity entity, IntPtr data);
@@ -37083,376 +37083,376 @@ internal static partial class NativeMethods
 
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
     /// <summary>Replace the Sprite handle on an entity's SpriteRenderer component.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_render2d_sprite_renderer_set_sprite")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_sprite_renderer_set_sprite")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_render2d_sprite_renderer_set_sprite_native(Entity entity, IntPtr asset_id_ptr);
+    private static partial StatusCode acacia_sprite_renderer_set_sprite_native(Entity entity, IntPtr asset_id_ptr);
 
-    internal static StatusCode acacia_render2d_sprite_renderer_set_sprite(Entity entity, IntPtr asset_id_ptr)
+    internal static StatusCode acacia_sprite_renderer_set_sprite(Entity entity, IntPtr asset_id_ptr)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_render2d_sprite_renderer_set_sprite_native(entity, asset_id_ptr);
+            return acacia_sprite_renderer_set_sprite_native(entity, asset_id_ptr);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_render2d_sprite_renderer_set_sprite_native(entity, asset_id_ptr);
+            return acacia_sprite_renderer_set_sprite_native(entity, asset_id_ptr);
         }
         finally
         {
-            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_render2d_sprite_renderer_set_sprite", __ffiStart);
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_sprite_renderer_set_sprite", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
     /// <summary>Read the current Sprite asset id from an entity's SpriteRenderer component.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_render2d_sprite_renderer_get_sprite")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_sprite_renderer_get_sprite")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_render2d_sprite_renderer_get_sprite_native(Entity entity, IntPtr out_asset_id_ptr);
+    private static partial StatusCode acacia_sprite_renderer_get_sprite_native(Entity entity, IntPtr out_asset_id_ptr);
 
-    internal static StatusCode acacia_render2d_sprite_renderer_get_sprite(Entity entity, IntPtr out_asset_id_ptr)
+    internal static StatusCode acacia_sprite_renderer_get_sprite(Entity entity, IntPtr out_asset_id_ptr)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_render2d_sprite_renderer_get_sprite_native(entity, out_asset_id_ptr);
+            return acacia_sprite_renderer_get_sprite_native(entity, out_asset_id_ptr);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_render2d_sprite_renderer_get_sprite_native(entity, out_asset_id_ptr);
+            return acacia_sprite_renderer_get_sprite_native(entity, out_asset_id_ptr);
         }
         finally
         {
-            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_render2d_sprite_renderer_get_sprite", __ffiStart);
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_sprite_renderer_get_sprite", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
     /// <summary>Set the sprite's sRGB tint and alpha multiplier; each channel must be finite in 0..1.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_render2d_sprite_renderer_set_color")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_sprite_renderer_set_color")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_render2d_sprite_renderer_set_color_native(Entity entity, IntPtr color);
+    private static partial StatusCode acacia_sprite_renderer_set_color_native(Entity entity, IntPtr color);
 
-    internal static StatusCode acacia_render2d_sprite_renderer_set_color(Entity entity, IntPtr color)
+    internal static StatusCode acacia_sprite_renderer_set_color(Entity entity, IntPtr color)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_render2d_sprite_renderer_set_color_native(entity, color);
+            return acacia_sprite_renderer_set_color_native(entity, color);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_render2d_sprite_renderer_set_color_native(entity, color);
+            return acacia_sprite_renderer_set_color_native(entity, color);
         }
         finally
         {
-            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_render2d_sprite_renderer_set_color", __ffiStart);
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_sprite_renderer_set_color", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
     /// <summary>Read the sprite's sRGB tint and alpha multiplier.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_render2d_sprite_renderer_get_color")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_sprite_renderer_get_color")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_render2d_sprite_renderer_get_color_native(Entity entity, IntPtr out_color);
+    private static partial StatusCode acacia_sprite_renderer_get_color_native(Entity entity, IntPtr out_color);
 
-    internal static StatusCode acacia_render2d_sprite_renderer_get_color(Entity entity, IntPtr out_color)
+    internal static StatusCode acacia_sprite_renderer_get_color(Entity entity, IntPtr out_color)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_render2d_sprite_renderer_get_color_native(entity, out_color);
+            return acacia_sprite_renderer_get_color_native(entity, out_color);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_render2d_sprite_renderer_get_color_native(entity, out_color);
+            return acacia_sprite_renderer_get_color_native(entity, out_color);
         }
         finally
         {
-            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_render2d_sprite_renderer_get_color", __ffiStart);
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_sprite_renderer_get_color", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
     /// <summary>Set the sprite's sRGB fill colour; alpha is the fill amount and each channel must be finite in 0..1.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_render2d_sprite_renderer_set_fill")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_sprite_renderer_set_fill")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_render2d_sprite_renderer_set_fill_native(Entity entity, IntPtr fill);
+    private static partial StatusCode acacia_sprite_renderer_set_fill_native(Entity entity, IntPtr fill);
 
-    internal static StatusCode acacia_render2d_sprite_renderer_set_fill(Entity entity, IntPtr fill)
+    internal static StatusCode acacia_sprite_renderer_set_fill(Entity entity, IntPtr fill)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_render2d_sprite_renderer_set_fill_native(entity, fill);
+            return acacia_sprite_renderer_set_fill_native(entity, fill);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_render2d_sprite_renderer_set_fill_native(entity, fill);
+            return acacia_sprite_renderer_set_fill_native(entity, fill);
         }
         finally
         {
-            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_render2d_sprite_renderer_set_fill", __ffiStart);
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_sprite_renderer_set_fill", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
     /// <summary>Read the sprite's sRGB fill colour and fill amount.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_render2d_sprite_renderer_get_fill")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_sprite_renderer_get_fill")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_render2d_sprite_renderer_get_fill_native(Entity entity, IntPtr out_fill);
+    private static partial StatusCode acacia_sprite_renderer_get_fill_native(Entity entity, IntPtr out_fill);
 
-    internal static StatusCode acacia_render2d_sprite_renderer_get_fill(Entity entity, IntPtr out_fill)
+    internal static StatusCode acacia_sprite_renderer_get_fill(Entity entity, IntPtr out_fill)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_render2d_sprite_renderer_get_fill_native(entity, out_fill);
+            return acacia_sprite_renderer_get_fill_native(entity, out_fill);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_render2d_sprite_renderer_get_fill_native(entity, out_fill);
+            return acacia_sprite_renderer_get_fill_native(entity, out_fill);
         }
         finally
         {
-            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_render2d_sprite_renderer_get_fill", __ffiStart);
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_sprite_renderer_get_fill", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
     /// <summary>Add a SpriteRenderer at runtime. Duplicate components return AlreadyExists.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_render2d_sprite_renderer_add")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_sprite_renderer_add")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_render2d_sprite_renderer_add_native(Entity entity, IntPtr asset_id_ptr);
+    private static partial StatusCode acacia_sprite_renderer_add_native(Entity entity, IntPtr asset_id_ptr);
 
-    internal static StatusCode acacia_render2d_sprite_renderer_add(Entity entity, IntPtr asset_id_ptr)
+    internal static StatusCode acacia_sprite_renderer_add(Entity entity, IntPtr asset_id_ptr)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_render2d_sprite_renderer_add_native(entity, asset_id_ptr);
+            return acacia_sprite_renderer_add_native(entity, asset_id_ptr);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_render2d_sprite_renderer_add_native(entity, asset_id_ptr);
+            return acacia_sprite_renderer_add_native(entity, asset_id_ptr);
         }
         finally
         {
-            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_render2d_sprite_renderer_add", __ffiStart);
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_sprite_renderer_add", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
     /// <summary>Remove a SpriteRenderer at runtime. Missing components return ComponentNotFound.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_render2d_sprite_renderer_remove")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_sprite_renderer_remove")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_render2d_sprite_renderer_remove_native(Entity entity);
+    private static partial StatusCode acacia_sprite_renderer_remove_native(Entity entity);
 
-    internal static StatusCode acacia_render2d_sprite_renderer_remove(Entity entity)
+    internal static StatusCode acacia_sprite_renderer_remove(Entity entity)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_render2d_sprite_renderer_remove_native(entity);
+            return acacia_sprite_renderer_remove_native(entity);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_render2d_sprite_renderer_remove_native(entity);
+            return acacia_sprite_renderer_remove_native(entity);
         }
         finally
         {
-            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_render2d_sprite_renderer_remove", __ffiStart);
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_sprite_renderer_remove", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_render2d_sprite_renderer_set_flip_x")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_sprite_renderer_set_flip_x")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_render2d_sprite_renderer_set_flip_x_native(Entity entity, byte flip);
+    private static partial StatusCode acacia_sprite_renderer_set_flip_x_native(Entity entity, byte flip);
 
-    internal static StatusCode acacia_render2d_sprite_renderer_set_flip_x(Entity entity, byte flip)
+    internal static StatusCode acacia_sprite_renderer_set_flip_x(Entity entity, byte flip)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_render2d_sprite_renderer_set_flip_x_native(entity, flip);
+            return acacia_sprite_renderer_set_flip_x_native(entity, flip);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_render2d_sprite_renderer_set_flip_x_native(entity, flip);
+            return acacia_sprite_renderer_set_flip_x_native(entity, flip);
         }
         finally
         {
-            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_render2d_sprite_renderer_set_flip_x", __ffiStart);
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_sprite_renderer_set_flip_x", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_render2d_sprite_renderer_get_flip_x")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_sprite_renderer_get_flip_x")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial byte acacia_render2d_sprite_renderer_get_flip_x_native(Entity entity);
+    private static partial byte acacia_sprite_renderer_get_flip_x_native(Entity entity);
 
-    internal static byte acacia_render2d_sprite_renderer_get_flip_x(Entity entity)
+    internal static byte acacia_sprite_renderer_get_flip_x(Entity entity)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_render2d_sprite_renderer_get_flip_x_native(entity);
+            return acacia_sprite_renderer_get_flip_x_native(entity);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_render2d_sprite_renderer_get_flip_x_native(entity);
+            return acacia_sprite_renderer_get_flip_x_native(entity);
         }
         finally
         {
-            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_render2d_sprite_renderer_get_flip_x", __ffiStart);
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_sprite_renderer_get_flip_x", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_render2d_sprite_renderer_set_flip_y")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_sprite_renderer_set_flip_y")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_render2d_sprite_renderer_set_flip_y_native(Entity entity, byte flip);
+    private static partial StatusCode acacia_sprite_renderer_set_flip_y_native(Entity entity, byte flip);
 
-    internal static StatusCode acacia_render2d_sprite_renderer_set_flip_y(Entity entity, byte flip)
+    internal static StatusCode acacia_sprite_renderer_set_flip_y(Entity entity, byte flip)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_render2d_sprite_renderer_set_flip_y_native(entity, flip);
+            return acacia_sprite_renderer_set_flip_y_native(entity, flip);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_render2d_sprite_renderer_set_flip_y_native(entity, flip);
+            return acacia_sprite_renderer_set_flip_y_native(entity, flip);
         }
         finally
         {
-            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_render2d_sprite_renderer_set_flip_y", __ffiStart);
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_sprite_renderer_set_flip_y", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_render2d_sprite_renderer_get_flip_y")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_sprite_renderer_get_flip_y")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial byte acacia_render2d_sprite_renderer_get_flip_y_native(Entity entity);
+    private static partial byte acacia_sprite_renderer_get_flip_y_native(Entity entity);
 
-    internal static byte acacia_render2d_sprite_renderer_get_flip_y(Entity entity)
+    internal static byte acacia_sprite_renderer_get_flip_y(Entity entity)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_render2d_sprite_renderer_get_flip_y_native(entity);
+            return acacia_sprite_renderer_get_flip_y_native(entity);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_render2d_sprite_renderer_get_flip_y_native(entity);
+            return acacia_sprite_renderer_get_flip_y_native(entity);
         }
         finally
         {
-            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_render2d_sprite_renderer_get_flip_y", __ffiStart);
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_sprite_renderer_get_flip_y", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_render2d_sprite_renderer_set_visible")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_sprite_renderer_set_visible")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_render2d_sprite_renderer_set_visible_native(Entity entity, byte visible);
+    private static partial StatusCode acacia_sprite_renderer_set_visible_native(Entity entity, byte visible);
 
-    internal static StatusCode acacia_render2d_sprite_renderer_set_visible(Entity entity, byte visible)
+    internal static StatusCode acacia_sprite_renderer_set_visible(Entity entity, byte visible)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_render2d_sprite_renderer_set_visible_native(entity, visible);
+            return acacia_sprite_renderer_set_visible_native(entity, visible);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_render2d_sprite_renderer_set_visible_native(entity, visible);
+            return acacia_sprite_renderer_set_visible_native(entity, visible);
         }
         finally
         {
-            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_render2d_sprite_renderer_set_visible", __ffiStart);
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_sprite_renderer_set_visible", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_render2d_sprite_renderer_get_visible")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_sprite_renderer_get_visible")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial byte acacia_render2d_sprite_renderer_get_visible_native(Entity entity);
+    private static partial byte acacia_sprite_renderer_get_visible_native(Entity entity);
 
-    internal static byte acacia_render2d_sprite_renderer_get_visible(Entity entity)
+    internal static byte acacia_sprite_renderer_get_visible(Entity entity)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_render2d_sprite_renderer_get_visible_native(entity);
+            return acacia_sprite_renderer_get_visible_native(entity);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_render2d_sprite_renderer_get_visible_native(entity);
+            return acacia_sprite_renderer_get_visible_native(entity);
         }
         finally
         {
-            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_render2d_sprite_renderer_get_visible", __ffiStart);
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_sprite_renderer_get_visible", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_render2d_sprite_renderer_set_sorting_order")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_sprite_renderer_set_sorting_order")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_render2d_sprite_renderer_set_sorting_order_native(Entity entity, int order);
+    private static partial StatusCode acacia_sprite_renderer_set_sorting_order_native(Entity entity, int order);
 
-    internal static StatusCode acacia_render2d_sprite_renderer_set_sorting_order(Entity entity, int order)
+    internal static StatusCode acacia_sprite_renderer_set_sorting_order(Entity entity, int order)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_render2d_sprite_renderer_set_sorting_order_native(entity, order);
+            return acacia_sprite_renderer_set_sorting_order_native(entity, order);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_render2d_sprite_renderer_set_sorting_order_native(entity, order);
+            return acacia_sprite_renderer_set_sorting_order_native(entity, order);
         }
         finally
         {
-            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_render2d_sprite_renderer_set_sorting_order", __ffiStart);
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_sprite_renderer_set_sorting_order", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_render2d_sprite_renderer_get_sorting_order")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_sprite_renderer_get_sorting_order")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial int acacia_render2d_sprite_renderer_get_sorting_order_native(Entity entity);
+    private static partial int acacia_sprite_renderer_get_sorting_order_native(Entity entity);
 
-    internal static int acacia_render2d_sprite_renderer_get_sorting_order(Entity entity)
+    internal static int acacia_sprite_renderer_get_sorting_order(Entity entity)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_render2d_sprite_renderer_get_sorting_order_native(entity);
+            return acacia_sprite_renderer_get_sorting_order_native(entity);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_render2d_sprite_renderer_get_sorting_order_native(entity);
+            return acacia_sprite_renderer_get_sorting_order_native(entity);
         }
         finally
         {
-            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_render2d_sprite_renderer_get_sorting_order", __ffiStart);
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_sprite_renderer_get_sorting_order", __ffiStart);
         }
     }
 
@@ -39025,289 +39025,289 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
-    /// <summary>Create a new runtime Texture with the given dimensions and format.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_texture2d_create")]
+    /// <summary>Create a new RuntimeTexture with the given dimensions and format.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_runtime_texture_create")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_texture2d_create_native(uint width, uint height, byte format, IntPtr out_handle);
+    private static partial StatusCode acacia_runtime_texture_create_native(uint width, uint height, byte format, IntPtr out_handle);
 
-    internal static StatusCode acacia_texture2d_create(uint width, uint height, byte format, IntPtr out_handle)
+    internal static StatusCode acacia_runtime_texture_create(uint width, uint height, byte format, IntPtr out_handle)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_texture2d_create_native(width, height, format, out_handle);
+            return acacia_runtime_texture_create_native(width, height, format, out_handle);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_texture2d_create_native(width, height, format, out_handle);
+            return acacia_runtime_texture_create_native(width, height, format, out_handle);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_texture2d_create", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_runtime_texture_create", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
-    /// <summary>Decode encoded image bytes (PNG, JPEG, BMP, GIF, RGBA8 ATEX, ...) into a new runtime Texture of their size, RGBA8Srgb when srgb is non-zero and RGBA8 otherwise, uploaded to the GPU.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_texture2d_create_from_image")]
+    /// <summary>Decode encoded image bytes (PNG, JPEG, BMP, GIF, RGBA8 ATEX, ...) into a new RuntimeTexture of their size, RGBA8Srgb when srgb is non-zero and RGBA8 otherwise, uploaded to the GPU.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_runtime_texture_create_from_image")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_texture2d_create_from_image_native(IntPtr data, int len, byte srgb, IntPtr out_handle);
+    private static partial StatusCode acacia_runtime_texture_create_from_image_native(IntPtr data, int len, byte srgb, IntPtr out_handle);
 
-    internal static StatusCode acacia_texture2d_create_from_image(IntPtr data, int len, byte srgb, IntPtr out_handle)
+    internal static StatusCode acacia_runtime_texture_create_from_image(IntPtr data, int len, byte srgb, IntPtr out_handle)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_texture2d_create_from_image_native(data, len, srgb, out_handle);
+            return acacia_runtime_texture_create_from_image_native(data, len, srgb, out_handle);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_texture2d_create_from_image_native(data, len, srgb, out_handle);
+            return acacia_runtime_texture_create_from_image_native(data, len, srgb, out_handle);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_texture2d_create_from_image", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_runtime_texture_create_from_image", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
-    /// <summary>Destroy a runtime Texture, freeing its CPU buffer and GPU texture.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_texture2d_destroy")]
+    /// <summary>Destroy a RuntimeTexture, freeing its CPU buffer and GPU texture.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_runtime_texture_destroy")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_texture2d_destroy_native(ulong handle);
+    private static partial StatusCode acacia_runtime_texture_destroy_native(ulong handle);
 
-    internal static StatusCode acacia_texture2d_destroy(ulong handle)
+    internal static StatusCode acacia_runtime_texture_destroy(ulong handle)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_texture2d_destroy_native(handle);
+            return acacia_runtime_texture_destroy_native(handle);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_texture2d_destroy_native(handle);
+            return acacia_runtime_texture_destroy_native(handle);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_texture2d_destroy", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_runtime_texture_destroy", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
-    /// <summary>Set a single pixel in the Texture CPU buffer.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_texture2d_set_pixel")]
+    /// <summary>Set a single pixel in the RuntimeTexture CPU buffer.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_runtime_texture_set_pixel")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_texture2d_set_pixel_native(ulong handle, int x, int y, float r, float g, float b, float a);
+    private static partial StatusCode acacia_runtime_texture_set_pixel_native(ulong handle, int x, int y, float r, float g, float b, float a);
 
-    internal static StatusCode acacia_texture2d_set_pixel(ulong handle, int x, int y, float r, float g, float b, float a)
+    internal static StatusCode acacia_runtime_texture_set_pixel(ulong handle, int x, int y, float r, float g, float b, float a)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_texture2d_set_pixel_native(handle, x, y, r, g, b, a);
+            return acacia_runtime_texture_set_pixel_native(handle, x, y, r, g, b, a);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_texture2d_set_pixel_native(handle, x, y, r, g, b, a);
+            return acacia_runtime_texture_set_pixel_native(handle, x, y, r, g, b, a);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_texture2d_set_pixel", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_runtime_texture_set_pixel", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
-    /// <summary>Get a single pixel from the Texture CPU buffer.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_texture2d_get_pixel")]
+    /// <summary>Get a single pixel from the RuntimeTexture CPU buffer.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_runtime_texture_get_pixel")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_texture2d_get_pixel_native(ulong handle, int x, int y, IntPtr out_r, IntPtr out_g, IntPtr out_b, IntPtr out_a);
+    private static partial StatusCode acacia_runtime_texture_get_pixel_native(ulong handle, int x, int y, IntPtr out_r, IntPtr out_g, IntPtr out_b, IntPtr out_a);
 
-    internal static StatusCode acacia_texture2d_get_pixel(ulong handle, int x, int y, IntPtr out_r, IntPtr out_g, IntPtr out_b, IntPtr out_a)
+    internal static StatusCode acacia_runtime_texture_get_pixel(ulong handle, int x, int y, IntPtr out_r, IntPtr out_g, IntPtr out_b, IntPtr out_a)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_texture2d_get_pixel_native(handle, x, y, out_r, out_g, out_b, out_a);
+            return acacia_runtime_texture_get_pixel_native(handle, x, y, out_r, out_g, out_b, out_a);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_texture2d_get_pixel_native(handle, x, y, out_r, out_g, out_b, out_a);
+            return acacia_runtime_texture_get_pixel_native(handle, x, y, out_r, out_g, out_b, out_a);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_texture2d_get_pixel", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_runtime_texture_get_pixel", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
-    /// <summary>Replace the entire CPU pixel buffer of a Texture.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_texture2d_set_pixels")]
+    /// <summary>Replace the entire CPU pixel buffer of a RuntimeTexture.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_runtime_texture_set_pixels")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_texture2d_set_pixels_native(ulong handle, IntPtr data, int len);
+    private static partial StatusCode acacia_runtime_texture_set_pixels_native(ulong handle, IntPtr data, int len);
 
-    internal static StatusCode acacia_texture2d_set_pixels(ulong handle, IntPtr data, int len)
+    internal static StatusCode acacia_runtime_texture_set_pixels(ulong handle, IntPtr data, int len)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_texture2d_set_pixels_native(handle, data, len);
+            return acacia_runtime_texture_set_pixels_native(handle, data, len);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_texture2d_set_pixels_native(handle, data, len);
+            return acacia_runtime_texture_set_pixels_native(handle, data, len);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_texture2d_set_pixels", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_runtime_texture_set_pixels", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
     /// <summary>Copy the CPU pixel buffer of a Texture into a caller-provided buffer.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_texture2d_get_pixels")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_runtime_texture_get_pixels")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_texture2d_get_pixels_native(ulong handle, IntPtr out_data, int buf_len);
+    private static partial StatusCode acacia_runtime_texture_get_pixels_native(ulong handle, IntPtr out_data, int buf_len);
 
-    internal static StatusCode acacia_texture2d_get_pixels(ulong handle, IntPtr out_data, int buf_len)
+    internal static StatusCode acacia_runtime_texture_get_pixels(ulong handle, IntPtr out_data, int buf_len)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_texture2d_get_pixels_native(handle, out_data, buf_len);
+            return acacia_runtime_texture_get_pixels_native(handle, out_data, buf_len);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_texture2d_get_pixels_native(handle, out_data, buf_len);
+            return acacia_runtime_texture_get_pixels_native(handle, out_data, buf_len);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_texture2d_get_pixels", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_runtime_texture_get_pixels", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
     /// <summary>Upload the CPU buffer to the GPU texture. Currently marks dirty flag.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_texture2d_apply")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_runtime_texture_apply")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_texture2d_apply_native(ulong handle, byte update_mipmaps);
+    private static partial StatusCode acacia_runtime_texture_apply_native(ulong handle, byte update_mipmaps);
 
-    internal static StatusCode acacia_texture2d_apply(ulong handle, byte update_mipmaps)
+    internal static StatusCode acacia_runtime_texture_apply(ulong handle, byte update_mipmaps)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_texture2d_apply_native(handle, update_mipmaps);
+            return acacia_runtime_texture_apply_native(handle, update_mipmaps);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_texture2d_apply_native(handle, update_mipmaps);
+            return acacia_runtime_texture_apply_native(handle, update_mipmaps);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_texture2d_apply", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_runtime_texture_apply", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
-    /// <summary>Get the width of a Texture.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_texture2d_get_width")]
+    /// <summary>Get the width of a RuntimeTexture.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_runtime_texture_get_width")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_texture2d_get_width_native(ulong handle, IntPtr @out);
+    private static partial StatusCode acacia_runtime_texture_get_width_native(ulong handle, IntPtr @out);
 
-    internal static StatusCode acacia_texture2d_get_width(ulong handle, IntPtr @out)
+    internal static StatusCode acacia_runtime_texture_get_width(ulong handle, IntPtr @out)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_texture2d_get_width_native(handle, @out);
+            return acacia_runtime_texture_get_width_native(handle, @out);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_texture2d_get_width_native(handle, @out);
+            return acacia_runtime_texture_get_width_native(handle, @out);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_texture2d_get_width", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_runtime_texture_get_width", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
-    /// <summary>Get the height of a Texture.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_texture2d_get_height")]
+    /// <summary>Get the height of a RuntimeTexture.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_runtime_texture_get_height")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_texture2d_get_height_native(ulong handle, IntPtr @out);
+    private static partial StatusCode acacia_runtime_texture_get_height_native(ulong handle, IntPtr @out);
 
-    internal static StatusCode acacia_texture2d_get_height(ulong handle, IntPtr @out)
+    internal static StatusCode acacia_runtime_texture_get_height(ulong handle, IntPtr @out)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_texture2d_get_height_native(handle, @out);
+            return acacia_runtime_texture_get_height_native(handle, @out);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_texture2d_get_height_native(handle, @out);
+            return acacia_runtime_texture_get_height_native(handle, @out);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_texture2d_get_height", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_runtime_texture_get_height", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
-    /// <summary>Set the filter mode of a Texture.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_texture2d_set_filter_mode")]
+    /// <summary>Set the filter mode of a RuntimeTexture.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_runtime_texture_set_filter_mode")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_texture2d_set_filter_mode_native(ulong handle, byte mode);
+    private static partial StatusCode acacia_runtime_texture_set_filter_mode_native(ulong handle, byte mode);
 
-    internal static StatusCode acacia_texture2d_set_filter_mode(ulong handle, byte mode)
+    internal static StatusCode acacia_runtime_texture_set_filter_mode(ulong handle, byte mode)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_texture2d_set_filter_mode_native(handle, mode);
+            return acacia_runtime_texture_set_filter_mode_native(handle, mode);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_texture2d_set_filter_mode_native(handle, mode);
+            return acacia_runtime_texture_set_filter_mode_native(handle, mode);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_texture2d_set_filter_mode", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_runtime_texture_set_filter_mode", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
-    /// <summary>Set the wrap mode of a Texture.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_texture2d_set_wrap_mode")]
+    /// <summary>Set the wrap mode of a RuntimeTexture.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_runtime_texture_set_wrap_mode")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_texture2d_set_wrap_mode_native(ulong handle, byte mode);
+    private static partial StatusCode acacia_runtime_texture_set_wrap_mode_native(ulong handle, byte mode);
 
-    internal static StatusCode acacia_texture2d_set_wrap_mode(ulong handle, byte mode)
+    internal static StatusCode acacia_runtime_texture_set_wrap_mode(ulong handle, byte mode)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_texture2d_set_wrap_mode_native(handle, mode);
+            return acacia_runtime_texture_set_wrap_mode_native(handle, mode);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_texture2d_set_wrap_mode_native(handle, mode);
+            return acacia_runtime_texture_set_wrap_mode_native(handle, mode);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_texture2d_set_wrap_mode", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_runtime_texture_set_wrap_mode", __ffiStart);
         }
     }
 
@@ -41391,193 +41391,193 @@ internal static partial class NativeMethods
     }
 
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
-    /// <summary>Set the TrailRenderer3D lifetime in seconds.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_trail_renderer3d_set_time")]
+    /// <summary>Set the TrailRenderer lifetime in seconds.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_trail_renderer_set_time")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_trail_renderer3d_set_time_native(Entity entity, float time);
+    private static partial StatusCode acacia_trail_renderer_set_time_native(Entity entity, float time);
 
-    internal static StatusCode acacia_trail_renderer3d_set_time(Entity entity, float time)
+    internal static StatusCode acacia_trail_renderer_set_time(Entity entity, float time)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_trail_renderer3d_set_time_native(entity, time);
+            return acacia_trail_renderer_set_time_native(entity, time);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_trail_renderer3d_set_time_native(entity, time);
+            return acacia_trail_renderer_set_time_native(entity, time);
         }
         finally
         {
-            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_trail_renderer3d_set_time", __ffiStart);
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_trail_renderer_set_time", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
-    /// <summary>Set the minimum distance before a new TrailRenderer3D point is recorded.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_trail_renderer3d_set_min_vertex_distance")]
+    /// <summary>Set the minimum distance before a new TrailRenderer point is recorded.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_trail_renderer_set_min_vertex_distance")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_trail_renderer3d_set_min_vertex_distance_native(Entity entity, float distance);
+    private static partial StatusCode acacia_trail_renderer_set_min_vertex_distance_native(Entity entity, float distance);
 
-    internal static StatusCode acacia_trail_renderer3d_set_min_vertex_distance(Entity entity, float distance)
+    internal static StatusCode acacia_trail_renderer_set_min_vertex_distance(Entity entity, float distance)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_trail_renderer3d_set_min_vertex_distance_native(entity, distance);
+            return acacia_trail_renderer_set_min_vertex_distance_native(entity, distance);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_trail_renderer3d_set_min_vertex_distance_native(entity, distance);
+            return acacia_trail_renderer_set_min_vertex_distance_native(entity, distance);
         }
         finally
         {
-            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_trail_renderer3d_set_min_vertex_distance", __ffiStart);
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_trail_renderer_set_min_vertex_distance", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
-    /// <summary>Set the TrailRenderer3D start width.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_trail_renderer3d_set_start_width")]
+    /// <summary>Set the TrailRenderer start width.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_trail_renderer_set_start_width")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_trail_renderer3d_set_start_width_native(Entity entity, float width);
+    private static partial StatusCode acacia_trail_renderer_set_start_width_native(Entity entity, float width);
 
-    internal static StatusCode acacia_trail_renderer3d_set_start_width(Entity entity, float width)
+    internal static StatusCode acacia_trail_renderer_set_start_width(Entity entity, float width)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_trail_renderer3d_set_start_width_native(entity, width);
+            return acacia_trail_renderer_set_start_width_native(entity, width);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_trail_renderer3d_set_start_width_native(entity, width);
+            return acacia_trail_renderer_set_start_width_native(entity, width);
         }
         finally
         {
-            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_trail_renderer3d_set_start_width", __ffiStart);
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_trail_renderer_set_start_width", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
-    /// <summary>Set the TrailRenderer3D end width.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_trail_renderer3d_set_end_width")]
+    /// <summary>Set the TrailRenderer end width.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_trail_renderer_set_end_width")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_trail_renderer3d_set_end_width_native(Entity entity, float width);
+    private static partial StatusCode acacia_trail_renderer_set_end_width_native(Entity entity, float width);
 
-    internal static StatusCode acacia_trail_renderer3d_set_end_width(Entity entity, float width)
+    internal static StatusCode acacia_trail_renderer_set_end_width(Entity entity, float width)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_trail_renderer3d_set_end_width_native(entity, width);
+            return acacia_trail_renderer_set_end_width_native(entity, width);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_trail_renderer3d_set_end_width_native(entity, width);
+            return acacia_trail_renderer_set_end_width_native(entity, width);
         }
         finally
         {
-            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_trail_renderer3d_set_end_width", __ffiStart);
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_trail_renderer_set_end_width", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
-    /// <summary>Set the start color of the TrailRenderer3D (RGBA).</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_trail_renderer3d_set_start_color")]
+    /// <summary>Set the start color of the TrailRenderer (RGBA).</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_trail_renderer_set_start_color")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_trail_renderer3d_set_start_color_native(Entity entity, float r, float g, float b, float a);
+    private static partial StatusCode acacia_trail_renderer_set_start_color_native(Entity entity, float r, float g, float b, float a);
 
-    internal static StatusCode acacia_trail_renderer3d_set_start_color(Entity entity, float r, float g, float b, float a)
+    internal static StatusCode acacia_trail_renderer_set_start_color(Entity entity, float r, float g, float b, float a)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_trail_renderer3d_set_start_color_native(entity, r, g, b, a);
+            return acacia_trail_renderer_set_start_color_native(entity, r, g, b, a);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_trail_renderer3d_set_start_color_native(entity, r, g, b, a);
+            return acacia_trail_renderer_set_start_color_native(entity, r, g, b, a);
         }
         finally
         {
-            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_trail_renderer3d_set_start_color", __ffiStart);
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_trail_renderer_set_start_color", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
-    /// <summary>Set the end color of the TrailRenderer3D (RGBA).</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_trail_renderer3d_set_end_color")]
+    /// <summary>Set the end color of the TrailRenderer (RGBA).</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_trail_renderer_set_end_color")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_trail_renderer3d_set_end_color_native(Entity entity, float r, float g, float b, float a);
+    private static partial StatusCode acacia_trail_renderer_set_end_color_native(Entity entity, float r, float g, float b, float a);
 
-    internal static StatusCode acacia_trail_renderer3d_set_end_color(Entity entity, float r, float g, float b, float a)
+    internal static StatusCode acacia_trail_renderer_set_end_color(Entity entity, float r, float g, float b, float a)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_trail_renderer3d_set_end_color_native(entity, r, g, b, a);
+            return acacia_trail_renderer_set_end_color_native(entity, r, g, b, a);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_trail_renderer3d_set_end_color_native(entity, r, g, b, a);
+            return acacia_trail_renderer_set_end_color_native(entity, r, g, b, a);
         }
         finally
         {
-            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_trail_renderer3d_set_end_color", __ffiStart);
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_trail_renderer_set_end_color", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
-    /// <summary>Set whether the entity is destroyed when the TrailRenderer3D fully fades.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_trail_renderer3d_set_autodestruct")]
+    /// <summary>Set whether the entity is destroyed when the TrailRenderer fully fades.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_trail_renderer_set_autodestruct")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_trail_renderer3d_set_autodestruct_native(Entity entity, byte value);
+    private static partial StatusCode acacia_trail_renderer_set_autodestruct_native(Entity entity, byte value);
 
-    internal static StatusCode acacia_trail_renderer3d_set_autodestruct(Entity entity, byte value)
+    internal static StatusCode acacia_trail_renderer_set_autodestruct(Entity entity, byte value)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_trail_renderer3d_set_autodestruct_native(entity, value);
+            return acacia_trail_renderer_set_autodestruct_native(entity, value);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_trail_renderer3d_set_autodestruct_native(entity, value);
+            return acacia_trail_renderer_set_autodestruct_native(entity, value);
         }
         finally
         {
-            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_trail_renderer3d_set_autodestruct", __ffiStart);
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_trail_renderer_set_autodestruct", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
-    /// <summary>Set whether the TrailRenderer3D records new points.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_trail_renderer3d_set_emitting")]
+    /// <summary>Set whether the TrailRenderer records new points.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_trail_renderer_set_emitting")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_trail_renderer3d_set_emitting_native(Entity entity, byte value);
+    private static partial StatusCode acacia_trail_renderer_set_emitting_native(Entity entity, byte value);
 
-    internal static StatusCode acacia_trail_renderer3d_set_emitting(Entity entity, byte value)
+    internal static StatusCode acacia_trail_renderer_set_emitting(Entity entity, byte value)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_trail_renderer3d_set_emitting_native(entity, value);
+            return acacia_trail_renderer_set_emitting_native(entity, value);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_trail_renderer3d_set_emitting_native(entity, value);
+            return acacia_trail_renderer_set_emitting_native(entity, value);
         }
         finally
         {
-            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_trail_renderer3d_set_emitting", __ffiStart);
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_trail_renderer_set_emitting", __ffiStart);
         }
     }
 

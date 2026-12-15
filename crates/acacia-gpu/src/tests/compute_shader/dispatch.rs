@@ -106,7 +106,7 @@ fn execute_dispatch_binds_runtime_texture() {
     let mut bind_groups = BindGroupStore::new();
     let mut buffer_store = BufferStore::new();
     let mut texture_store = TextureStore::new();
-    let mut runtime_textures = Tex2DRegistry::new();
+    let mut runtime_textures = RuntimeTextureRegistry::new();
     let sampler_cache = SamplerCache::new();
     let mut pipeline_cache = PipelineCache::new();
     let mut queue = ComputeDispatchQueue::new();
@@ -186,7 +186,7 @@ fn multi_kernel_dispatch_only_requires_used_bindings() {
     let mut bind_groups = BindGroupStore::new();
     let mut buffer_store = BufferStore::new();
     let mut texture_store = TextureStore::new();
-    let mut runtime_textures = Tex2DRegistry::new();
+    let mut runtime_textures = RuntimeTextureRegistry::new();
     let sampler_cache = SamplerCache::new();
     let mut pipeline_cache = PipelineCache::new();
     let mut queue = ComputeDispatchQueue::new();
@@ -261,7 +261,7 @@ fn multi_kernel_binding_filter_follows_helper_calls() {
     let mut bind_groups = BindGroupStore::new();
     let mut buffer_store = BufferStore::new();
     let mut texture_store = TextureStore::new();
-    let mut runtime_textures = Tex2DRegistry::new();
+    let mut runtime_textures = RuntimeTextureRegistry::new();
     let sampler_cache = SamplerCache::new();
     let mut pipeline_cache = PipelineCache::new();
     let mut queue = ComputeDispatchQueue::new();
@@ -336,7 +336,7 @@ fn execute_dispatch_uploads_buffers_and_creates_pipeline() {
     let mut bind_groups = BindGroupStore::new();
     let mut buffer_store = BufferStore::new();
     let mut texture_store = TextureStore::new();
-    let mut runtime_textures = Tex2DRegistry::new();
+    let mut runtime_textures = RuntimeTextureRegistry::new();
     let sampler_cache = SamplerCache::new();
     let mut pipeline_cache = PipelineCache::new();
     let mut queue = ComputeDispatchQueue::new();

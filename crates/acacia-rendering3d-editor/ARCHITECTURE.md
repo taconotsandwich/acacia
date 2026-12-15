@@ -79,7 +79,7 @@ Package: `acacia-rendering3d`. Zone: tooling.
    followed.
 4. World View and offscreen worlds hydrate through `acacia-world-hydrate`,
    handing undecodable outputs back to their reader. Offscreen, an
-   unresolved mesh gets a placeholder cube (dropping `SkinnedMeshRenderer3D`);
+   unresolved mesh gets a placeholder cube (dropping `SkinnedMeshRenderer`);
    a missing builtin material gets an unlit placeholder, leaving authored
    `MaterialInstance` assets for `AuthoredMaterialStore`.
 5. One lighting bake runs at a time. A bake whose saved world stops

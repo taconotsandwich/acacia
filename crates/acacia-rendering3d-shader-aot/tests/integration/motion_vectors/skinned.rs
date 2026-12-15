@@ -1,6 +1,6 @@
 use super::*;
 use acacia_core::SkinInfluence;
-use acacia_render3d::{MorphTargetDeltas, MorphTargetSet, MorphTargetSource, MorphWeight, SkinnedMeshRenderer3D};
+use acacia_render3d::{MorphTargetDeltas, MorphTargetSet, MorphTargetSource, MorphWeight, SkinnedMeshRenderer};
 use glam::Mat4;
 use std::sync::Arc;
 
@@ -29,14 +29,14 @@ impl MorphTargetSource for LiftTarget {
 fn skin_cube(app: &mut App, entity: Entity) {
     let count = app
         .world
-        .get_component::<MeshFilter3D>(entity)
+        .get_component::<MeshFilter>(entity)
         .unwrap()
         .mesh
         .get()
         .unwrap()
         .positions
         .len();
-    let mut skin = SkinnedMeshRenderer3D::default();
+    let mut skin = SkinnedMeshRenderer::default();
     skin.set_skinning(
         vec![Mat4::IDENTITY],
         vec![SkinInfluence::from_arrays([0; 4], [1.0, 0.0, 0.0, 0.0]); count],
@@ -94,7 +94,7 @@ fn skinned_motion_preserves_previous_deformation_for_each_output() {
         let (_, initial) = render_probed(&mut app, &target, &gpu);
         assert_motion(&initial, scale, None);
         {
-            let skin = app.world.get_component_mut::<SkinnedMeshRenderer3D>(moving).unwrap();
+            let skin = app.world.get_component_mut::<SkinnedMeshRenderer>(moving).unwrap();
             let count = skin.influences().len();
             skin.set_skin_matrices(vec![Mat4::from_translation(Vec3::new(0.25, 0.0, 0.0))]);
             let lift = MorphTargetSet::new(Arc::new(LiftTarget {
@@ -125,14 +125,14 @@ fn skinned_motion_preserves_previous_deformation_for_each_output() {
         let (_, hidden) = render_probed(&mut app, &target, &gpu);
         assert_motion(&hidden, scale, None);
         app.world
-            .get_component_mut::<SkinnedMeshRenderer3D>(moving)
+            .get_component_mut::<SkinnedMeshRenderer>(moving)
             .unwrap()
             .set_skin_matrices(vec![Mat4::from_translation(Vec3::new(0.5, 0.0, 0.0))]);
         app.world.set_active(moving, true);
         let (_, reappeared) = render_probed(&mut app, &target, &gpu);
         assert_motion(&reappeared, scale, None);
         app.world
-            .get_component_mut::<SkinnedMeshRenderer3D>(moving)
+            .get_component_mut::<SkinnedMeshRenderer>(moving)
             .unwrap()
             .set_skin_matrices(vec![Mat4::from_translation(Vec3::new(0.75, 0.0, 0.0))]);
         let (_, resumed) = render_probed(&mut app, &target, &gpu);

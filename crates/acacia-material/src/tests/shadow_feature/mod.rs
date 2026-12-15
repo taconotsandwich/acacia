@@ -412,12 +412,12 @@ fn shadow_view_classification_and_cascade_helpers_match_layout() {
 #[test]
 fn caster_lod_resolves_from_instance_table() {
     use acacia_ecs::{RenderLayers, World, WorldTransform3D};
-    use acacia_render3d::components::{BillboardRenderer, MeshRenderer3D};
+    use acacia_render3d::components::{BillboardRenderer, MeshRenderer};
     use acacia_render3d::{InstanceTable, LodCrossfade, LodIndex, install_instance_table, sync_instance_table};
 
     let mut world = World::new();
     world.register_component::<WorldTransform3D>("WorldTransform3D");
-    world.register_component::<MeshRenderer3D>("MeshRenderer3D");
+    world.register_component::<MeshRenderer>("MeshRenderer");
     world.register_component::<BillboardRenderer>("BillboardRenderer");
     world.register_component::<RenderLayers>("RenderLayers");
     world.register_component::<LodIndex>("LodIndex");
@@ -426,7 +426,7 @@ fn caster_lod_resolves_from_instance_table() {
 
     let synced = world.spawn();
     world.add_component(synced, WorldTransform3D::identity());
-    world.add_component(synced, MeshRenderer3D::default());
+    world.add_component(synced, MeshRenderer::default());
     world.add_component(synced, LodIndex(2));
     sync_instance_table(&mut world);
     let unslotted = world.spawn();

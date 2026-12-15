@@ -14,7 +14,7 @@ use acacia_node::{
 use acacia_physics3d::{Collider3D, ColliderProps3D, PhysicsWorld3D, Rigidbody3D};
 use acacia_physics3d_rapier::PhysicsPlugin3D;
 use acacia_render::{RenderGraph, RenderPipeline};
-use acacia_render3d::{Camera3D, MaterialId, MeshFilter3D, MeshRenderer3D, RenderPlugin3D};
+use acacia_render3d::{Camera3D, MaterialId, MeshFilter, MeshRenderer, RenderPlugin3D};
 use uuid::Uuid;
 
 fn install_core_plugins(app: &mut App) {
@@ -35,14 +35,14 @@ fn spawn_vertical_entity(app: &mut App, mesh_id: AssetId, material_id: AssetId) 
     app.world.assign_id(entity);
     app.world.add_component(
         entity,
-        MeshFilter3D {
+        MeshFilter {
             mesh: Handle::<Mesh>::new(mesh_id),
             lod_meshes: Vec::new(),
         },
     );
     app.world.add_component(
         entity,
-        MeshRenderer3D {
+        MeshRenderer {
             material: MaterialId(material_id),
             sort_layer: 1,
             sort_order: 2,
@@ -105,7 +105,7 @@ fn core_plugins_bootstrap_headless_scene_and_run_frame() {
         .expect("default ARP feature graph should validate");
     assert!(app.world.is_alive(renderable));
     assert!(app.world.is_alive(camera));
-    assert!(app.world.get_component::<MeshRenderer3D>(renderable).is_some());
+    assert!(app.world.get_component::<MeshRenderer>(renderable).is_some());
     assert!(app.world.get_component::<Rigidbody3D>(renderable).is_some());
     assert!(app.world.get_component::<AudioSource3D>(renderable).is_some());
     assert!(app.world.get_component::<Camera3D>(camera).is_some());
@@ -149,12 +149,12 @@ fn core_node_round_trip_preserves_render_physics_audio_sources() {
     assert!(loaded_app.world.get_component::<DirectionalLight3D>(loaded).is_some());
     let loaded_filter = loaded_app
         .world
-        .get_component::<MeshFilter3D>(loaded)
+        .get_component::<MeshFilter>(loaded)
         .expect("mesh filter should load");
     assert_eq!(loaded_filter.mesh.id(), mesh_id);
     let loaded_renderer = loaded_app
         .world
-        .get_component::<MeshRenderer3D>(loaded)
+        .get_component::<MeshRenderer>(loaded)
         .expect("mesh renderer should load");
     assert_eq!(loaded_renderer.material.0, material_id);
     assert_eq!(loaded_renderer.sort_layer, 1);
@@ -180,11 +180,11 @@ fn core_node_registry_contains_initial_authoring_components() {
     for component_name in [
         "RenderLayers",
         "Camera3D",
-        "MeshFilter3D",
-        "MeshRenderer3D",
+        "MeshFilter",
+        "MeshRenderer",
         "DirectionalLight3D",
         "PointLight3D",
-        "SpotLight3D",
+        "SpotLight",
         "Collider3D",
         "ColliderProps3D",
         "Rigidbody3D",

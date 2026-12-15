@@ -9,7 +9,7 @@ use acacia_material::{AlphaMode, LitPlugin, MaterialStore, PbrMaterial, PbrPlugi
 use acacia_mesh::Mesh;
 use acacia_render::{FrameTargetDescriptor, ScreenSize, camera::CameraClearMode};
 use acacia_render3d::{
-    Camera3D, InstanceData, InstanceRange, MaterialId, MeshFilter3D, MeshRenderer3D, Projection, RenderPlugin3D,
+    Camera3D, InstanceData, InstanceRange, MaterialId, MeshFilter, MeshRenderer, Projection, RenderPlugin3D,
     StaticInstanceBatch, StaticInstanceBatches, StaticInstanceOwner, visibility::VisibilityBitset3D,
 };
 use acacia_shader::ShaderVariantCache;
@@ -98,14 +98,14 @@ fn spawn_cube(
     let entity = app.world.spawn();
     app.world.add_component(
         entity,
-        MeshFilter3D {
+        MeshFilter {
             mesh: mesh.clone(),
             lod_meshes: Vec::new(),
         },
     );
     app.world.add_component(
         entity,
-        MeshRenderer3D {
+        MeshRenderer {
             material,
             ..Default::default()
         },
@@ -364,14 +364,14 @@ fn probe_capture_gpu_culls_faces_and_layers_against_cpu_reference() {
     let mirror = app.world.spawn();
     app.world.add_component(
         mirror,
-        MeshFilter3D {
+        MeshFilter {
             mesh: cube.clone(),
             lod_meshes: Vec::new(),
         },
     );
     app.world.add_component(
         mirror,
-        MeshRenderer3D {
+        MeshRenderer {
             material: mirror_mat,
             ..Default::default()
         },
@@ -424,14 +424,14 @@ fn probe_capture_gpu_culls_faces_and_layers_against_cpu_reference() {
     let green_panel = app.world.spawn();
     app.world.add_component(
         green_panel,
-        MeshFilter3D {
+        MeshFilter {
             mesh: cube.clone(),
             lod_meshes: Vec::new(),
         },
     );
     app.world.add_component(
         green_panel,
-        MeshRenderer3D {
+        MeshRenderer {
             material: green_emit,
             ..Default::default()
         },
@@ -460,14 +460,14 @@ fn probe_capture_gpu_culls_faces_and_layers_against_cpu_reference() {
     let red_panel = app.world.spawn();
     app.world.add_component(
         red_panel,
-        MeshFilter3D {
+        MeshFilter {
             mesh: cube,
             lod_meshes: Vec::new(),
         },
     );
     app.world.add_component(
         red_panel,
-        MeshRenderer3D {
+        MeshRenderer {
             material: red_emit,
             ..Default::default()
         },
@@ -527,7 +527,7 @@ fn gpu_shadow_cull_matches_cpu_caster_sets_per_view_and_uses_table_lod() {
     use acacia_core::Frustum;
     use acacia_gpu::{BufferPool, BufferStore, PipelineCache, SamplerCache, TexturePool};
     use acacia_light3d::shadow::{LocalShadowKind, SPOT_MULTIVIEW_VIEWS, ShadowConfig, ShadowState};
-    use acacia_light3d::{DirectionalLight3D, PointLight3D, SpotLight3D};
+    use acacia_light3d::{DirectionalLight3D, PointLight3D, SpotLight};
     use acacia_material::shadow_feature::{ShadowDepthPipelineRes, ShadowFeature};
     use acacia_mesh::MeshVertexAttributes;
     use acacia_render::{MultiviewSupport, RenderFeature, RenderGraph};
@@ -599,7 +599,7 @@ fn gpu_shadow_cull_matches_cpu_caster_sets_per_view_and_uses_table_lod() {
     let spot = app.world.spawn();
     app.world.add_component(
         spot,
-        SpotLight3D {
+        SpotLight {
             range: 30.0,
             casts_shadows: true,
             ..Default::default()
@@ -633,12 +633,12 @@ fn gpu_shadow_cull_matches_cpu_caster_sets_per_view_and_uses_table_lod() {
             lods: Vec::new(),
         };
         let filter = if use_lod1 {
-            MeshFilter3D {
+            MeshFilter {
                 mesh: shared_cube.clone(),
                 lod_meshes: vec![shared_cube.clone(), acacia_shader_test_support::loaded(lod1_mesh)],
             }
         } else {
-            MeshFilter3D {
+            MeshFilter {
                 mesh: shared_cube.clone(),
                 lod_meshes: Vec::new(),
             }
@@ -647,7 +647,7 @@ fn gpu_shadow_cull_matches_cpu_caster_sets_per_view_and_uses_table_lod() {
         app.world.add_component(entity, filter);
         app.world.add_component(
             entity,
-            MeshRenderer3D {
+            MeshRenderer {
                 material,
                 casts_shadows: true,
                 ..Default::default()
@@ -721,7 +721,7 @@ fn gpu_shadow_cull_matches_cpu_caster_sets_per_view_and_uses_table_lod() {
         app.world.insert_resource(uploads);
 
         app.world
-            .query_each::<(acacia_core::Entity, &MeshRenderer3D), acacia_ecs::Active, ()>(|(entity, renderer)| {
+            .query_each::<(acacia_core::Entity, &MeshRenderer), acacia_ecs::Active, ()>(|(entity, renderer)| {
                 if !renderer.casts_shadows {
                     return;
                 }

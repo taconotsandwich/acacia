@@ -42,7 +42,7 @@ namespace Acacia.SourceGenerator
 
             IncrementalValueProvider<bool> hasMorphApi = context.CompilationProvider.Select(static (compilation, _) =>
                 compilation.GetTypeByMetadataName("Acacia.Engine.Animation3D.ImportedMorphBinding") is not null
-                && compilation.GetTypeByMetadataName("Acacia.Engine.Rendering3D.SkinnedMeshRenderer3D") is not null);
+                && compilation.GetTypeByMetadataName("Acacia.Engine.Rendering3D.SkinnedMeshRenderer") is not null);
             context.RegisterSourceOutput(
                 descriptors.Collect().Combine(projectNamespace).Combine(hasMorphApi)
                     .Combine(ServerBuild.Provider(context)),
@@ -198,12 +198,12 @@ namespace Acacia.SourceGenerator
                 .Append(BindingSignature(descriptor.Targets)).AppendLine("UL;");
             source.AppendLine();
             source.Append("    private ").Append(descriptor.ClassName)
-                .AppendLine("(SkinnedMeshRenderer3D renderer) : base(renderer, BindingSignature)");
+                .AppendLine("(SkinnedMeshRenderer renderer) : base(renderer, BindingSignature)");
             source.AppendLine("    {");
             source.AppendLine("    }");
             source.AppendLine();
             source.Append("    public static ").Append(descriptor.ClassName)
-                .AppendLine(" Bind(SkinnedMeshRenderer3D renderer) => new(renderer);");
+                .AppendLine(" Bind(SkinnedMeshRenderer renderer) => new(renderer);");
             foreach (Target target in descriptor.Targets)
             {
                 string literal = GeneratorStrings.Quote(target.Name);

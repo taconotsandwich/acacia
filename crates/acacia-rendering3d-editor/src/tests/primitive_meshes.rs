@@ -27,10 +27,10 @@ fn primitive_session() -> (tempfile::TempDir, EditorSession, usize) {
     let mut manifest = DescriptorManifest::new();
     manifest
         .components
-        .push(descriptor("acacia.render3d.MeshFilter3D", "MeshFilter3D"));
+        .push(descriptor("acacia.render3d.MeshFilter", "MeshFilter"));
     manifest
         .components
-        .push(descriptor("acacia.render3d.MeshRenderer3D", "MeshRenderer3D"));
+        .push(descriptor("acacia.render3d.MeshRenderer", "MeshRenderer"));
 
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
@@ -61,7 +61,7 @@ fn create_primitive_mesh_asset_writes_mesh_and_imports() {
 
 #[test]
 fn session_create_primitive_mesh_node_creates_asset_and_referencing_node() {
-    // Finding E9's mesh-primitive track: a bare MeshFilter3D+MeshRenderer3D
+    // Finding E9's mesh-primitive track: a bare MeshFilter+MeshRenderer
     // preset would create a node whose Mesh field defaults to empty (no
     // mechanism seeds an AssetRef field from a just-created asset), so it
     // would render invisible. `create_primitive_mesh_node` composes asset
@@ -82,7 +82,7 @@ fn session_create_primitive_mesh_node_creates_asset_and_referencing_node() {
         .unwrap();
     let filter = node
         .components
-        .get("MeshFilter3D")
+        .get("MeshFilter")
         .and_then(acacia_binary::Value::as_table)
         .expect("mesh filter component table");
     let mesh_asset_id = filter

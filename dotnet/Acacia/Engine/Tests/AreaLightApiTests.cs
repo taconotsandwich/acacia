@@ -12,7 +12,7 @@ public class AreaLightApiTests
         if (!NativeFfiFixture.IsAvailable(
                 "lighting3d.area-range",
                 "acacia_test_world_install", "acacia_test_world_uninstall",
-                "acacia_entity_create", "acacia_light_get",
+                "acacia_entity_create", "acacia_light3d_get",
                 "acacia_error_get_last", "acacia_error_clear"))
             return;
 

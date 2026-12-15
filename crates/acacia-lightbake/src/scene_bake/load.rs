@@ -17,7 +17,7 @@ use acacia_node::{
     NodeComponentRegistry, NodeError, NodeFile, NodeInstanceResolver, NodePlugin, canonicalize_node_components,
     expand_all_instances, load_node_file_into_world_with_sources,
 };
-use acacia_render3d::components::{MeshFilter3D, MeshRenderer3D};
+use acacia_render3d::components::{MeshFilter, MeshRenderer};
 use uuid::Uuid;
 
 use super::SceneBakeError;
@@ -37,8 +37,8 @@ pub(crate) fn bake_app() -> App {
     let mut app = App::new();
     app.add_plugin(NodePlugin);
     app.add_plugin(LightPlugin3D);
-    app.world.register_component::<MeshFilter3D>("MeshFilter3D");
-    app.world.register_component::<MeshRenderer3D>("MeshRenderer3D");
+    app.world.register_component::<MeshFilter>("MeshFilter");
+    app.world.register_component::<MeshRenderer>("MeshRenderer");
     let registry = app.world.resource_mut::<NodeComponentRegistry>();
     acacia_render3d::mesh_filter_serde::register_mesh_filter_descriptor(registry);
     acacia_render3d::mesh_renderer_serde::register_mesh_renderer_descriptor(registry);

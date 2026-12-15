@@ -1,6 +1,6 @@
 use crate::types::FfiLight2D;
 use crate::types::FfiLightType2D;
-use acacia_light2d::{AmbientLight2D, DirectionalLight2D, PointLight2D};
+use acacia_light2d::{AmbientLight, DirectionalLight2D, PointLight2D};
 use acacia_scripting_core::abi::{ArgError, In, Out, required};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{observed_overlay_value, with_alive_entity, with_alive_entity_mut};
@@ -73,7 +73,7 @@ fn read_light2d(world: &acacia_ecs::World, entity: acacia_core::Entity) -> Optio
             direction_y: dl.direction.y,
         });
     }
-    if let Some(al) = world.get_component::<AmbientLight2D>(entity) {
+    if let Some(al) = world.get_component::<AmbientLight>(entity) {
         return Some(FfiLight2D {
             light_type: FfiLightType2D::AMBIENT,
             color_r: al.color.x,
@@ -118,7 +118,7 @@ pub(crate) fn write_light2d(world: &mut acacia_ecs::World, entity: acacia_core::
     } else if data.light_type == FfiLightType2D::AMBIENT {
         world.add_component(
             entity,
-            AmbientLight2D {
+            AmbientLight {
                 color,
                 intensity: data.intensity,
             },

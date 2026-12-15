@@ -6,8 +6,8 @@ use acacia_ecs::{
 use acacia_material::SortKey;
 use glam::Vec3;
 
-use crate::line_renderer::{LineRendererData, active_camera_position};
-use crate::trail_renderer::TrailRendererData;
+use crate::line_renderer::{LineRenderer, active_camera_position};
+use crate::trail_renderer::TrailRenderer;
 
 const LINE_TRANSPARENT_SORT_LAYER: u8 = 128;
 
@@ -24,8 +24,8 @@ pub enum LineSource {
     Trail,
 }
 
-/// A frame-local draw command naming the ribbon of a [`LineRendererData`] or
-/// [`TrailRendererData`] the GPU expands. The points stay in the component,
+/// A frame-local draw command naming the ribbon of a [`LineRenderer`] or
+/// [`TrailRenderer`] the GPU expands. The points stay in the component,
 /// whose ribbon revision tells the GPU copy when to follow.
 #[derive(Debug, Clone, PartialEq)]
 pub struct LineDrawCommand {
@@ -69,8 +69,8 @@ impl LineDrawLists {
 /// Collect the ribbons of lines and trails into frame-local transparent draw
 /// commands, sorted back to front from the main camera.
 pub fn line_renderer_collect_draws(
-    lines: Query<'_, (Entity, &LineRendererData, Option<&WorldTransform3D>), Active>,
-    trails: Query<'_, (Entity, &TrailRendererData), Active>,
+    lines: Query<'_, (Entity, &LineRenderer, Option<&WorldTransform3D>), Active>,
+    trails: Query<'_, (Entity, &TrailRenderer), Active>,
     cameras: Query<'_, (Entity, &acacia_render3d::Camera3D, &WorldTransform3D), Active>,
     exclusive: Option<Res<'_, acacia_render3d::ExclusiveCamera3D>>,
     mut draw_lists: ResMut<'_, LineDrawLists>,

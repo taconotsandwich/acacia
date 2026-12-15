@@ -49,7 +49,7 @@ fn plugin_inserts_only_rendering_resources() {
     let _ = app.world.resource::<ShaderModuleStore>();
     let _ = app.world.resource::<BindGroupStore>();
     let _ = app.world.resource::<PipelineCache>();
-    let _ = app.world.resource::<Tex2DRegistry>();
+    let _ = app.world.resource::<RuntimeTextureRegistry>();
     let _ = app.world.resource::<RenderTextureRegistry>();
     #[cfg(feature = "compute")]
     {

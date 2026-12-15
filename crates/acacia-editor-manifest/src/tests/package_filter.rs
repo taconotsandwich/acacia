@@ -13,7 +13,7 @@ fn package_filtered_manifest_keeps_ui_general_without_dimension_rendering() {
     assert!(component_opt(&manifest, "Camera2D").is_none());
     assert!(component_opt(&manifest, "Camera3D").is_none());
     assert!(component_opt(&manifest, "SpriteRenderer").is_none());
-    assert!(component_opt(&manifest, "MeshRenderer3D").is_none());
+    assert!(component_opt(&manifest, "MeshRenderer").is_none());
 }
 
 #[cfg(all(
@@ -31,7 +31,7 @@ fn package_filtered_manifest_separates_2d_and_3d_rendering() {
     component(&manifest, "UiCanvas");
     assert!(component_opt(&manifest, "Animator2D").is_none());
     assert!(component_opt(&manifest, "Camera3D").is_none());
-    assert!(component_opt(&manifest, "MeshRenderer3D").is_none());
+    assert!(component_opt(&manifest, "MeshRenderer").is_none());
 
     let packages = acacia_engine_packages::resolve_engine_packages(["acacia-animation2d"]).unwrap();
     let manifest = build_builtin_manifest_for_packages(&packages);
@@ -44,7 +44,7 @@ fn package_filtered_manifest_separates_2d_and_3d_rendering() {
     let manifest = build_builtin_manifest_for_packages(&packages);
 
     component(&manifest, "Camera3D");
-    component(&manifest, "MeshRenderer3D");
+    component(&manifest, "MeshRenderer");
     component(&manifest, "UiCanvas");
     assert!(component_opt(&manifest, "Camera2D").is_none());
     assert!(component_opt(&manifest, "SpriteRenderer").is_none());
@@ -107,7 +107,7 @@ fn package_filtered_manifest_requires_explicit_cloth_package() {
     let manifest = build_builtin_manifest_for_packages(&packages);
 
     component(&manifest, "Cloth");
-    component(&manifest, "MeshRenderer3D");
+    component(&manifest, "MeshRenderer");
     component(&manifest, "Rigidbody3D");
 }
 

@@ -3,7 +3,7 @@ use acacia_ecs::{IntoSystem, System, World};
 
 #[test]
 fn component_name_matches_3d_public_api() {
-    assert_eq!(TrailRendererData::name(), "TrailRenderer3D");
+    assert_eq!(TrailRenderer::name(), "TrailRenderer");
 }
 
 #[test]
@@ -133,7 +133,7 @@ fn grow_preserves_order() {
 
 #[test]
 fn trail_update_records_current_position() {
-    let mut trail = TrailRendererData::default();
+    let mut trail = TrailRenderer::default();
     let update = trail.update_points(Vec3::new(1.0, 2.0, 3.0), 0.25);
 
     assert!(update.recorded);
@@ -145,7 +145,7 @@ fn trail_update_records_current_position() {
 
 #[test]
 fn trail_update_respects_emitting_flag() {
-    let mut trail = TrailRendererData {
+    let mut trail = TrailRenderer {
         emitting: false,
         ..Default::default()
     };
@@ -158,7 +158,7 @@ fn trail_update_respects_emitting_flag() {
 
 #[test]
 fn trail_update_evicts_expired_points_and_stores_partial() {
-    let mut trail = TrailRendererData {
+    let mut trail = TrailRenderer {
         time: 1.0,
         emitting: false,
         ..Default::default()
@@ -177,7 +177,7 @@ fn trail_update_evicts_expired_points_and_stores_partial() {
 
 #[test]
 fn trail_update_advances_partial_between_real_evictions() {
-    let mut trail = TrailRendererData {
+    let mut trail = TrailRenderer {
         time: 1.0,
         emitting: false,
         ..Default::default()
@@ -196,7 +196,7 @@ fn trail_update_advances_partial_between_real_evictions() {
 
 #[test]
 fn trail_update_clears_partial_when_boundary_reaches_oldest_point() {
-    let mut trail = TrailRendererData {
+    let mut trail = TrailRenderer {
         time: 1.0,
         emitting: false,
         ..Default::default()
@@ -214,7 +214,7 @@ fn trail_update_clears_partial_when_boundary_reaches_oldest_point() {
 #[test]
 fn system_autodestructs_after_recorded_points_expire() {
     let mut world = World::new();
-    world.register_component::<TrailRendererData>("TrailRenderer3D");
+    world.register_component::<TrailRenderer>("TrailRenderer");
     world.register_component::<WorldTransform3D>("WorldTransform3D");
     world.insert_resource(Time::default());
     std::thread::sleep(std::time::Duration::from_millis(2));
@@ -222,7 +222,7 @@ fn system_autodestructs_after_recorded_points_expire() {
     let initial_time = world.resource::<Time>().total_secs() as f32;
 
     let entity = world.spawn();
-    let mut trail = TrailRendererData {
+    let mut trail = TrailRenderer {
         time: 0.001,
         autodestruct: true,
         emitting: false,
@@ -249,25 +249,25 @@ fn system_autodestructs_after_recorded_points_expire() {
 #[test]
 fn system_skips_disabled_trails() {
     let mut world = World::new();
-    world.register_component::<TrailRendererData>("TrailRenderer3D");
+    world.register_component::<TrailRenderer>("TrailRenderer");
     world.register_component::<WorldTransform3D>("WorldTransform3D");
     world.insert_resource(Time::default());
     let entity = world.spawn();
-    world.add_component(entity, TrailRendererData { ..Default::default() });
+    world.add_component(entity, TrailRenderer { ..Default::default() });
     world.add_component(entity, WorldTransform3D::default());
 
-    world.set_component_enabled::<TrailRendererData>(entity, false);
+    world.set_component_enabled::<TrailRenderer>(entity, false);
     let mut system = trail_renderer_update.into_system();
     system.initialize(&mut world);
     system.run(&mut world);
 
-    let trail = world.get_component::<TrailRendererData>(entity).unwrap();
+    let trail = world.get_component::<TrailRenderer>(entity).unwrap();
     assert!(trail.ring_buffer.is_empty());
 }
 
 #[test]
 fn clear_removes_ring_and_partial_points() {
-    let mut trail = TrailRendererData::default();
+    let mut trail = TrailRenderer::default();
     trail.ring_buffer.record(Vec3::ZERO, 0.0, 0.0);
     trail.partial_point = Some(TrailPoint {
         position: Vec3::X,
@@ -283,10 +283,10 @@ fn clear_removes_ring_and_partial_points() {
 #[test]
 fn system_samples_transform_position() {
     let mut world = World::new();
-    world.register_component::<TrailRendererData>("TrailRenderer3D");
+    world.register_component::<TrailRenderer>("TrailRenderer");
     world.register_component::<WorldTransform3D>("WorldTransform3D");
     let entity = world.spawn();
-    world.add_component(entity, TrailRendererData::default());
+    world.add_component(entity, TrailRenderer::default());
     world.add_component(
         entity,
         WorldTransform3D {
@@ -299,7 +299,7 @@ fn system_samples_transform_position() {
     system.initialize(&mut world);
     system.run(&mut world);
 
-    let trail = world.get_component::<TrailRendererData>(entity).unwrap();
+    let trail = world.get_component::<TrailRenderer>(entity).unwrap();
     let point = trail.ring_buffer.active_points().next().unwrap();
     assert_eq!(point.position, Vec3::new(2.0, 3.0, 4.0));
 }
@@ -307,12 +307,12 @@ fn system_samples_transform_position() {
 #[test]
 fn system_autodestructs_empty_non_emitting_trail() {
     let mut world = World::new();
-    world.register_component::<TrailRendererData>("TrailRenderer3D");
+    world.register_component::<TrailRenderer>("TrailRenderer");
     world.register_component::<WorldTransform3D>("WorldTransform3D");
     let entity = world.spawn();
     world.add_component(
         entity,
-        TrailRendererData {
+        TrailRenderer {
             autodestruct: true,
             emitting: false,
             ..Default::default()
@@ -330,7 +330,7 @@ fn system_autodestructs_empty_non_emitting_trail() {
 
 #[test]
 fn rebuild_ribbon_uses_oldest_to_newest_gradient() {
-    let mut trail = TrailRendererData {
+    let mut trail = TrailRenderer {
         start_width: 2.0,
         end_width: 0.5,
         start_color: acacia_core::Color::RED,
@@ -370,7 +370,7 @@ fn rebuild_ribbon_uses_oldest_to_newest_gradient() {
 
 #[test]
 fn rebuild_ribbon_includes_lifetime_boundary_point() {
-    let mut trail = TrailRendererData {
+    let mut trail = TrailRenderer {
         partial_point: Some(TrailPoint {
             position: Vec3::ZERO,
             timestamp: 0.5,
@@ -388,7 +388,7 @@ fn rebuild_ribbon_includes_lifetime_boundary_point() {
 
 #[test]
 fn rebuild_ribbon_honors_trail_rounding() {
-    let mut trail = TrailRendererData {
+    let mut trail = TrailRenderer {
         corner_vertices: 1,
         end_cap_vertices: 1,
         ..Default::default()
@@ -404,7 +404,7 @@ fn rebuild_ribbon_honors_trail_rounding() {
 
 #[test]
 fn clear_removes_the_ribbon() {
-    let mut trail = TrailRendererData::default();
+    let mut trail = TrailRenderer::default();
     trail.ring_buffer.record(Vec3::ZERO, 0.0, 0.0);
     trail.ring_buffer.record(Vec3::X, 1.0, 0.0);
     trail.rebuild_ribbon(Vec3::Z);
@@ -418,7 +418,7 @@ fn clear_removes_the_ribbon() {
 
 #[test]
 fn rebuild_ribbon_clears_when_points_drop_below_two_and_deduplicates_coincident_points() {
-    let mut trail = TrailRendererData::default();
+    let mut trail = TrailRenderer::default();
     assert!(!trail.rebuild_ribbon(Vec3::Z));
 
     trail.partial_point = Some(TrailPoint {
@@ -438,7 +438,7 @@ fn rebuild_ribbon_clears_when_points_drop_below_two_and_deduplicates_coincident_
 
 #[test]
 fn movement_is_sampled_at_subframe_positions_and_times() {
-    let mut trail = TrailRendererData {
+    let mut trail = TrailRenderer {
         min_vertex_distance: 2.0,
         ..Default::default()
     };
@@ -457,7 +457,7 @@ fn movement_is_sampled_at_subframe_positions_and_times() {
 
 #[test]
 fn subframe_sampling_carries_distance_between_updates() {
-    let mut trail = TrailRendererData {
+    let mut trail = TrailRenderer {
         min_vertex_distance: 1.0,
         ..Default::default()
     };
@@ -477,7 +477,7 @@ fn subframe_sampling_carries_distance_between_updates() {
 
 #[test]
 fn ribbon_uses_current_head_before_next_fixed_sample() {
-    let mut trail = TrailRendererData {
+    let mut trail = TrailRenderer {
         min_vertex_distance: 1.0,
         ..Default::default()
     };
@@ -494,7 +494,7 @@ fn ribbon_uses_current_head_before_next_fixed_sample() {
 
 #[test]
 fn stopped_emission_resets_interpolation_segment() {
-    let mut trail = TrailRendererData {
+    let mut trail = TrailRenderer {
         min_vertex_distance: 1.0,
         ..Default::default()
     };
@@ -513,7 +513,7 @@ fn stopped_emission_resets_interpolation_segment() {
 
 #[test]
 fn sampling_per_update_is_bounded() {
-    let mut trail = TrailRendererData {
+    let mut trail = TrailRenderer {
         min_vertex_distance: 1e-6,
         ..Default::default()
     };
@@ -527,7 +527,7 @@ fn sampling_per_update_is_bounded() {
 
 #[test]
 fn clear_resets_subframe_sampling_state() {
-    let mut trail = TrailRendererData {
+    let mut trail = TrailRenderer {
         min_vertex_distance: 1.0,
         ..Default::default()
     };
@@ -544,10 +544,10 @@ fn clear_resets_subframe_sampling_state() {
 #[test]
 fn deactivation_drops_recorded_points_and_inactive_trails_stop_sampling() {
     let mut world = World::new();
-    world.register_component::<TrailRendererData>("TrailRenderer3D");
+    world.register_component::<TrailRenderer>("TrailRenderer");
     world.register_component::<WorldTransform3D>("WorldTransform3D");
     let entity = world.spawn();
-    world.add_component(entity, TrailRendererData::default());
+    world.add_component(entity, TrailRenderer::default());
     world.add_component(entity, WorldTransform3D::default());
     let mut update = trail_renderer_update.into_system();
     update.initialize(&mut world);
@@ -556,7 +556,7 @@ fn deactivation_drops_recorded_points_and_inactive_trails_stop_sampling() {
     update.run(&mut world);
     assert!(
         !world
-            .get_component::<TrailRendererData>(entity)
+            .get_component::<TrailRenderer>(entity)
             .unwrap()
             .ring_buffer
             .is_empty()
@@ -566,7 +566,7 @@ fn deactivation_drops_recorded_points_and_inactive_trails_stop_sampling() {
     clear.run(&mut world);
     update.run(&mut world);
 
-    let trail = world.get_component::<TrailRendererData>(entity).unwrap();
+    let trail = world.get_component::<TrailRenderer>(entity).unwrap();
     assert!(trail.ring_buffer.is_empty());
     assert!(trail.partial_point.is_none());
 }

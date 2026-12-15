@@ -5,7 +5,7 @@ use acacia_core::{AssetId, MaterialPipelineKind};
 use acacia_ecs::Resource;
 use acacia_gpu::{
     BindGroupStore, BufferStore, GpuBindGroupId, GpuBindGroupLayoutId, GpuBufferId, GpuDevice, GpuRenderPipelineId,
-    GpuSamplerId, GpuTextureId, RuntimeTexture, SamplerCache, Tex2DRegistry, TextureStore,
+    GpuSamplerId, GpuTextureId, RuntimeTexture, RuntimeTextureRegistry, SamplerCache, TextureStore,
 };
 use acacia_image::Texture;
 use acacia_loader::Handle;

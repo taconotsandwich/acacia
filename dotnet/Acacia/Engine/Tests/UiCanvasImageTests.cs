@@ -14,7 +14,7 @@ public class UiCanvasImageTests
             nameof(UiCanvas.ShowImage), [typeof(UiElementId), typeof(RenderTexture)])!;
         Assert.Equal(typeof(void), show.ReturnType);
         var showTexture = typeof(UiCanvas).GetMethod(
-            nameof(UiCanvas.ShowImage), [typeof(UiElementId), typeof(Texture)])!;
+            nameof(UiCanvas.ShowImage), [typeof(UiElementId), typeof(RuntimeTexture)])!;
         Assert.Equal(typeof(void), showTexture.ReturnType);
         var clear = typeof(UiCanvas).GetMethod(nameof(UiCanvas.ClearImage), [typeof(UiElementId)])!;
         Assert.Equal(typeof(void), clear.ReturnType);
@@ -38,11 +38,11 @@ public class UiCanvasImageTests
     public void ShowImage_OfATexture_RejectsNoElementNoTextureAndDeadCanvasesBeforeNativeCall()
     {
         var canvas = new UiCanvas(default);
-        var texture = Texture.WrapBorrowed(1);
+        var texture = RuntimeTexture.WrapBorrowed(1);
 
         Assert.Throws<ArgumentException>(() => canvas.ShowImage(UiElementId.None, texture));
         Assert.Throws<ArgumentNullException>(
-            () => canvas.ShowImage(new UiElementId(1, 1), (Texture)null!));
+            () => canvas.ShowImage(new UiElementId(1, 1), (RuntimeTexture)null!));
         Assert.Throws<InvalidEntityException>(() => canvas.ShowImage(new UiElementId(1, 1), texture));
         texture.Dispose();
         Assert.Throws<ObjectDisposedException>(() => canvas.ShowImage(new UiElementId(1, 1), texture));

@@ -6,7 +6,7 @@ const EXPECTED_KEYS: [&str; 1] = ["Shape"];
 
 fn registry() -> NodeComponentRegistry {
     let mut registry = NodeComponentRegistry::new();
-    register_shadow_caster_2d_descriptor(&mut registry);
+    register_shadow_caster_descriptor(&mut registry);
     registry
 }
 
@@ -27,7 +27,7 @@ fn assert_exact_encoded_keys(value: &Value) {
 
 fn assert_decode_error(value: Value, expected_message: &str) {
     let mut world = World::new();
-    world.register_component::<ShadowCaster2D>(SCHEMA_NAME);
+    world.register_component::<ShadowCaster>(SCHEMA_NAME);
     let registry = registry();
     let entity = world.spawn();
     let descriptor = registry.get_by_name(SCHEMA_NAME).unwrap();
@@ -41,45 +41,45 @@ fn assert_decode_error(value: Value, expected_message: &str) {
         }
         other => panic!("expected component deserialize error, got {other}"),
     }
-    assert!(world.get_component::<ShadowCaster2D>(entity).is_none());
+    assert!(world.get_component::<ShadowCaster>(entity).is_none());
 }
 
 #[test]
 fn descriptor_round_trips_empty_shape() {
     let mut world = World::new();
-    world.register_component::<ShadowCaster2D>("ShadowCaster2D");
+    world.register_component::<ShadowCaster>("ShadowCaster");
     let mut registry = NodeComponentRegistry::new();
-    register_shadow_caster_2d_descriptor(&mut registry);
+    register_shadow_caster_descriptor(&mut registry);
 
     let e = world.spawn();
-    world.add_component(e, ShadowCaster2D::default());
+    world.add_component(e, ShadowCaster::default());
 
     let d = registry.get_by_name(SCHEMA_NAME).unwrap();
     let v = (d.serialize_fn.as_ref().unwrap())(&world, e).unwrap().unwrap();
     let loaded = world.spawn();
     (d.deserialize_fn)(&mut world, loaded, &v).unwrap();
 
-    let c2 = world.get_component::<ShadowCaster2D>(loaded).unwrap();
+    let c2 = world.get_component::<ShadowCaster>(loaded).unwrap();
     assert!(c2.shape.is_empty());
 }
 
 #[test]
 fn descriptor_round_trips_polygon() {
     let mut world = World::new();
-    world.register_component::<ShadowCaster2D>("ShadowCaster2D");
+    world.register_component::<ShadowCaster>("ShadowCaster");
     let mut registry = NodeComponentRegistry::new();
-    register_shadow_caster_2d_descriptor(&mut registry);
+    register_shadow_caster_descriptor(&mut registry);
 
     let shape = vec![Vec2::new(-1.0, -1.0), Vec2::new(1.0, -1.0), Vec2::new(0.0, 1.0)];
     let e = world.spawn();
-    world.add_component(e, ShadowCaster2D { shape: shape.clone() });
+    world.add_component(e, ShadowCaster { shape: shape.clone() });
 
     let d = registry.get_by_name(SCHEMA_NAME).unwrap();
     let v = (d.serialize_fn.as_ref().unwrap())(&world, e).unwrap().unwrap();
     let loaded = world.spawn();
     (d.deserialize_fn)(&mut world, loaded, &v).unwrap();
 
-    let c2 = world.get_component::<ShadowCaster2D>(loaded).unwrap();
+    let c2 = world.get_component::<ShadowCaster>(loaded).unwrap();
     assert_eq!(c2.shape, shape);
 }
 
@@ -90,14 +90,14 @@ fn descriptor_round_trips_the_complete_authored_value() {
         point(Value::Float(0.0), Value::Float(-4.0)),
     ]));
     let mut world = World::new();
-    world.register_component::<ShadowCaster2D>(SCHEMA_NAME);
+    world.register_component::<ShadowCaster>(SCHEMA_NAME);
     let registry = registry();
     let entity = world.spawn();
     let descriptor = registry.get_by_name(SCHEMA_NAME).unwrap();
 
     (descriptor.deserialize_fn)(&mut world, entity, &authored).unwrap();
 
-    let shadow_caster = world.get_component::<ShadowCaster2D>(entity).unwrap();
+    let shadow_caster = world.get_component::<ShadowCaster>(entity).unwrap();
     assert_eq!(shadow_caster.shape, vec![Vec2::new(-1.25, 2.5), Vec2::new(0.0, -4.0)]);
 
     let encoded = (descriptor.serialize_fn.as_ref().unwrap())(&world, entity)
@@ -110,35 +110,35 @@ fn descriptor_round_trips_the_complete_authored_value() {
 #[test]
 fn empty_table_decodes_to_the_exact_authored_default() {
     let mut world = World::new();
-    world.register_component::<ShadowCaster2D>(SCHEMA_NAME);
+    world.register_component::<ShadowCaster>(SCHEMA_NAME);
     let registry = registry();
     let entity = world.spawn();
     let descriptor = registry.get_by_name(SCHEMA_NAME).unwrap();
 
     (descriptor.deserialize_fn)(&mut world, entity, &Value::Table(Table::new())).unwrap();
 
-    let shadow_caster = world.get_component::<ShadowCaster2D>(entity).unwrap();
+    let shadow_caster = world.get_component::<ShadowCaster>(entity).unwrap();
     assert!(shadow_caster.shape.is_empty());
 
     let expected = component_value(Value::Array(Vec::new()));
-    let default_value = ShadowCaster2D::default_component_value();
+    let default_value = ShadowCaster::default_component_value();
     assert_exact_encoded_keys(&default_value);
     assert_eq!(default_value, expected);
-    assert_eq!(ShadowCaster2D::default().encode_component(), expected);
+    assert_eq!(ShadowCaster::default().encode_component(), expected);
 }
 
 #[test]
 fn integer_coordinates_decode_as_floats() {
     let authored = component_value(Value::Array(vec![point(Value::Integer(-2), Value::Integer(3))]));
     let mut world = World::new();
-    world.register_component::<ShadowCaster2D>(SCHEMA_NAME);
+    world.register_component::<ShadowCaster>(SCHEMA_NAME);
     let registry = registry();
     let entity = world.spawn();
     let descriptor = registry.get_by_name(SCHEMA_NAME).unwrap();
 
     (descriptor.deserialize_fn)(&mut world, entity, &authored).unwrap();
 
-    let shadow_caster = world.get_component::<ShadowCaster2D>(entity).unwrap();
+    let shadow_caster = world.get_component::<ShadowCaster>(entity).unwrap();
     assert_eq!(shadow_caster.shape, vec![Vec2::new(-2.0, 3.0)]);
 }
 

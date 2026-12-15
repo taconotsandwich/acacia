@@ -80,14 +80,14 @@ fn element_render_texture_set_without_a_world_is_an_internal_error() {
 /// [`setup`] with an empty runtime texture registry.
 fn runtime_texture_world() -> World {
     let mut world = setup();
-    world.insert_resource(acacia_gpu::Tex2DRegistry::new());
+    world.insert_resource(acacia_gpu::RuntimeTextureRegistry::new());
     world
 }
 
 /// A 4x2 runtime texture of `format`, backed by a stand-in GPU texture when
 /// `uploaded`: nothing here draws, so none has to exist.
 fn runtime_texture(world: &mut World, format: acacia_gpu::RuntimeTextureFormat, uploaded: bool) -> u64 {
-    let registry = world.resource_mut::<acacia_gpu::Tex2DRegistry>();
+    let registry = world.resource_mut::<acacia_gpu::RuntimeTextureRegistry>();
     let handle = registry.create(4, 2, format).expect("a texture with area is created");
     if uploaded {
         registry
@@ -187,7 +187,7 @@ fn an_image_decoded_on_a_gpu_is_shown_at_once() {
         let (status, texture) = acacia_scripting_core::abi::out_value(|out| {
             // SAFETY: `image` is `image.len()` readable bytes.
             unsafe {
-                acacia_rendering_ffi::texture::acacia_texture2d_create_from_image(
+                acacia_rendering_ffi::texture::acacia_runtime_texture_create_from_image(
                     image.as_ptr(),
                     image.len() as i32,
                     1,

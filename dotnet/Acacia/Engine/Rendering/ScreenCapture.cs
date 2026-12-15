@@ -72,17 +72,17 @@ public sealed class ScreenCaptureRequest : IDisposable
     }
 
     /// <summary>
-    /// The captured frame as a new RGBA8 sRGB <see cref="Texture"/>, uploaded
+    /// The captured frame as a new RGBA8 sRGB <see cref="RuntimeTexture"/>, uploaded
     /// to the GPU. The caller owns the texture.
     /// </summary>
-    public Texture ToTexture()
+    public RuntimeTexture ToTexture()
     {
         ThrowIfReleased();
         if (!Done)
             throw new InvalidOperationException("Screen capture is not done yet.");
         var (width, height) = Size();
         byte[] pixels = ReadPixels(width, height);
-        var texture = new Texture((int)width, (int)height, Texture.TextureFormat.RGBA8Srgb);
+        var texture = new RuntimeTexture((int)width, (int)height, RuntimeTexture.TextureFormat.RGBA8Srgb);
         try
         {
             texture.SetPixels(pixels);

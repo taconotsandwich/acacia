@@ -16,7 +16,7 @@ use acacia_gpu::{BufferStore, FrameUploadBatch, GpuDevice};
 use acacia_loader::AssetServer;
 #[cfg(feature = "runtime-render")]
 use acacia_render3d::{
-    MeshFilter3D, MeshVertexOverrideStore, MorphTargetSet, MorphWeight, SkinnedMeshGpuStore, SkinnedMeshRenderer3D,
+    MeshFilter, MeshVertexOverrideStore, MorphTargetSet, MorphWeight, SkinnedMeshGpuStore, SkinnedMeshRenderer,
 };
 use glam::Mat4;
 
@@ -193,15 +193,15 @@ pub(super) type RootMotionApplyItem<'a> = (
 #[cfg(feature = "runtime-render")]
 pub(super) type SocketSourceItem<'a> = (Entity, &'a SkeletonRef, &'a PoseOutput);
 #[cfg(feature = "runtime-render")]
-pub(super) type SkinnedMeshSyncItem<'a> = (Entity, &'a mut SkinRef, &'a SkinningData, &'a mut SkinnedMeshRenderer3D);
+pub(super) type SkinnedMeshSyncItem<'a> = (Entity, &'a mut SkinRef, &'a SkinningData, &'a mut SkinnedMeshRenderer);
 #[cfg(feature = "runtime-render")]
 pub(super) type MorphTargetSyncItem<'a> = (
     Entity,
     &'a mut MorphTargetRef,
     &'a MorphWeights,
     Option<&'a ScriptedMorphWeights>,
-    &'a mut MeshFilter3D,
-    Option<&'a mut SkinnedMeshRenderer3D>,
+    &'a mut MeshFilter,
+    Option<&'a mut SkinnedMeshRenderer>,
 );
 #[cfg(feature = "runtime-render")]
 pub(super) type SocketTransformItem<'a> = (

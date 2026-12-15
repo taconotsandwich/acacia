@@ -49,11 +49,11 @@ fn deferred_camera_enablement_preserves_data_and_node_activity() {
 fn line_and_trail_enable_use_the_common_component_api() {
     crate::register();
     let mut world = World::new();
-    world.register_component::<acacia_line::LineRendererData>("LineRendererData");
-    world.register_component::<acacia_line::TrailRendererData>("TrailRendererData");
+    world.register_component::<acacia_line::LineRenderer>("LineRenderer");
+    world.register_component::<acacia_line::TrailRenderer>("TrailRenderer");
     let entity = world.spawn();
-    world.add_component(entity, acacia_line::LineRendererData::default());
-    world.add_component(entity, acacia_line::TrailRendererData::default());
+    world.add_component(entity, acacia_line::LineRenderer::default());
+    world.add_component(entity, acacia_line::TrailRenderer::default());
     enter_world(&mut world, |scope| {
         for kind in [16, 17] {
             let mut enabled = FfiBool::FALSE;
@@ -67,8 +67,8 @@ fn line_and_trail_enable_use_the_common_component_api() {
             assert!(!bool::from(enabled));
             assert_eq!(acacia_component_exists(entity.into(), kind), StatusCode::Ok);
         }
-        scope.with_mut(|world| assert!(!world.is_component_enabled::<acacia_line::LineRendererData>(entity)));
-        scope.with_mut(|world| assert!(!world.is_component_enabled::<acacia_line::TrailRendererData>(entity)));
+        scope.with_mut(|world| assert!(!world.is_component_enabled::<acacia_line::LineRenderer>(entity)));
+        scope.with_mut(|world| assert!(!world.is_component_enabled::<acacia_line::TrailRenderer>(entity)));
     })
     .expect("no world is bound");
 }

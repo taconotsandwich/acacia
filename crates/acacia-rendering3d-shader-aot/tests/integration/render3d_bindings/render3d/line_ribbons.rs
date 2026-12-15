@@ -14,7 +14,7 @@ use acacia_gpu::api::{
     PipelineLayoutDescriptor, ShaderModuleDescriptor,
 };
 use acacia_gpu_test_support::linked_gpu;
-use acacia_line::{LineAlignment, LineRendererData, TextureMode};
+use acacia_line::{LineAlignment, LineRenderer, TextureMode};
 use acacia_rhi::{
     BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferBindingType, BufferDescriptor, BufferUsages,
     ShaderStages,
@@ -304,7 +304,7 @@ fn ribbon_bytes(positions: &[Vec3], shape: &Shape) -> Vec<u8> {
 /// `acacia-line` API.
 fn component_vertex_count(positions: &[Vec3], shape: &Shape) -> u32 {
     let color = |[r, g, b, a]: [f32; 4]| Color::new(r, g, b, a);
-    let mut line = LineRendererData {
+    let mut line = LineRenderer {
         start_width: shape.start_width,
         end_width: shape.end_width,
         start_color: color(shape.start_color),
@@ -314,14 +314,14 @@ fn component_vertex_count(positions: &[Vec3], shape: &Shape) -> u32 {
         alignment: shape.alignment,
         texture_mode: shape.texture_mode,
         loop_line: shape.closed,
-        ..LineRendererData::default()
+        ..LineRenderer::default()
     };
     line.set_positions(positions);
     line.rebuild_ribbon(None);
     line.ribbon.vertex_count()
 }
 
-/// One line drawn the way a `LineRendererData` would ask for it.
+/// One line drawn the way a `LineRenderer` would ask for it.
 struct Case {
     name: &'static str,
     points: &'static [[f32; 3]],

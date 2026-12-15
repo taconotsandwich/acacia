@@ -96,7 +96,7 @@ fn scene(gpu: &GpuDevice, map: Map, terrain: Extra) -> (App, FrameTarget, acacia
                 app.world.get_component_mut::<WorldTransform3D>(dummy).unwrap().position = Vec3::splat(10000.0);
                 if spot {
                     app.world
-                        .get_component_mut::<acacia_light3d::SpotLight3D>(dummy)
+                        .get_component_mut::<acacia_light3d::SpotLight>(dummy)
                         .unwrap()
                         .intensity = 0.0;
                 } else {
@@ -111,7 +111,7 @@ fn scene(gpu: &GpuDevice, map: Map, terrain: Extra) -> (App, FrameTarget, acacia
             };
             if spot {
                 app.world
-                    .get_component_mut::<acacia_light3d::SpotLight3D>(light)
+                    .get_component_mut::<acacia_light3d::SpotLight>(light)
                     .unwrap()
                     .intensity = 16000.0;
             } else {

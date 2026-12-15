@@ -4,7 +4,7 @@ use glam::Quat;
 #[test]
 fn deformed_bounds_cover_weighted_skinning_morphs_and_negative_scale() {
     let base = Aabb3D::new(Vec3::NEG_ONE, Vec3::ONE);
-    let mut renderer = SkinnedMeshRenderer3D::default();
+    let mut renderer = SkinnedMeshRenderer::default();
     let matrices = vec![
         Mat4::from_scale_rotation_translation(
             Vec3::new(-1.5, 0.7, 2.0),
@@ -59,13 +59,13 @@ fn unused_joints_do_not_inflate_bounds_and_invalid_inputs_are_uncullable() {
 
 #[test]
 fn cpu_visibility_follows_skin_motion_outside_bind_pose() {
-    use crate::{Camera3D, MeshFilter3D, VisibilityBitset3D};
+    use crate::{Camera3D, MeshFilter, VisibilityBitset3D};
     use acacia_ecs::{IntoSystem, System, World, WorldTransform3D};
     let mut world = World::new();
     world.register_component::<Camera3D>("Camera3D");
     world.register_component::<WorldTransform3D>("WorldTransform3D");
-    world.register_component::<MeshFilter3D>("MeshFilter3D");
-    world.register_component::<SkinnedMeshRenderer3D>("SkinnedMeshRenderer3D");
+    world.register_component::<MeshFilter>("MeshFilter");
+    world.register_component::<SkinnedMeshRenderer>("SkinnedMeshRenderer");
     world.insert_resource(VisibilityBitset3D::new());
     let camera = world.spawn();
     world.insert(camera, Camera3D::default());
@@ -83,7 +83,7 @@ fn cpu_visibility_follows_skin_motion_outside_bind_pose() {
     assert!(mesh.set_loaded(triangle_mesh(MeshVertexAttributes::Position)));
     world.insert(
         entity,
-        MeshFilter3D {
+        MeshFilter {
             mesh,
             lod_meshes: Vec::new(),
         },
@@ -96,7 +96,7 @@ fn cpu_visibility_follows_skin_motion_outside_bind_pose() {
     cull.run(&mut world);
     assert!(world.resource::<VisibilityBitset3D>().test(entity.index()));
     world
-        .get_component_mut::<SkinnedMeshRenderer3D>(entity)
+        .get_component_mut::<SkinnedMeshRenderer>(entity)
         .unwrap()
         .clear_skinning();
     cull.run(&mut world);

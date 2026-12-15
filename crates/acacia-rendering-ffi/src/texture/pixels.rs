@@ -1,4 +1,4 @@
-use acacia_gpu::runtime_texture::{RuntimeTexture, Tex2DRegistry};
+use acacia_gpu::runtime_texture::{RuntimeTexture, RuntimeTextureRegistry};
 use acacia_rhi::Handle;
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::abi::{ArgError, Out, copy_truncating, out_slice, slice};
@@ -9,7 +9,7 @@ use acacia_scripting_core::report;
 /// Set a single pixel on a runtime Texture2D (CPU buffer).
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_texture2d_set_pixel(
+pub extern "C" fn acacia_runtime_texture_set_pixel(
     handle: u64,
     x: i32,
     y: i32,
@@ -23,7 +23,7 @@ pub extern "C" fn acacia_texture2d_set_pixel(
         return StatusCode::InvalidArgument;
     }
     match with_world_mut(|world| {
-        let reg = world.resource_mut::<Tex2DRegistry>();
+        let reg = world.resource_mut::<RuntimeTextureRegistry>();
         let h: Handle<RuntimeTexture> = Handle::from_bits(handle).unwrap_or(Handle::PLACEHOLDER);
         if reg.set_pixel(h, x as u32, y as u32, r, g, b, a) {
             StatusCode::Ok
@@ -43,7 +43,7 @@ pub extern "C" fn acacia_texture2d_set_pixel(
 /// Get a single pixel from a runtime Texture2D (CPU buffer).
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_texture2d_get_pixel(
+pub extern "C" fn acacia_runtime_texture_get_pixel(
     handle: u64,
     x: i32,
     y: i32,
@@ -70,7 +70,7 @@ pub extern "C" fn acacia_texture2d_get_pixel(
     }
 
     match with_world(|world| {
-        let reg = world.resource::<Tex2DRegistry>();
+        let reg = world.resource::<RuntimeTextureRegistry>();
         let h: Handle<RuntimeTexture> = Handle::from_bits(handle).unwrap_or(Handle::PLACEHOLDER);
         match reg.get_pixel(h, x as u32, y as u32) {
             Some(px) => {
@@ -101,7 +101,7 @@ pub extern "C" fn acacia_texture2d_get_pixel(
 /// `data` points to `len` readable bytes, or `len` is 0.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_texture2d_set_pixels(handle: u64, data: *const u8, len: i32) -> StatusCode {
+pub unsafe extern "C" fn acacia_runtime_texture_set_pixels(handle: u64, data: *const u8, len: i32) -> StatusCode {
     // SAFETY: C# passes `data` as `len` readable bytes.
     let data = match unsafe { slice(data, len) } {
         Ok(data) => data,
@@ -109,7 +109,7 @@ pub unsafe extern "C" fn acacia_texture2d_set_pixels(handle: u64, data: *const u
     };
 
     match with_world_mut(|world| {
-        let reg = world.resource_mut::<Tex2DRegistry>();
+        let reg = world.resource_mut::<RuntimeTextureRegistry>();
         let h: Handle<RuntimeTexture> = Handle::from_bits(handle).unwrap_or(Handle::PLACEHOLDER);
         if reg.set_pixels(h, data) {
             StatusCode::Ok
@@ -133,7 +133,7 @@ pub unsafe extern "C" fn acacia_texture2d_set_pixels(handle: u64, data: *const u
 /// `out_data` points to `buf_len` writable bytes, or `buf_len` is 0.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_texture2d_get_pixels(handle: u64, out_data: *mut u8, buf_len: i32) -> StatusCode {
+pub unsafe extern "C" fn acacia_runtime_texture_get_pixels(handle: u64, out_data: *mut u8, buf_len: i32) -> StatusCode {
     // SAFETY: C# passes `out_data` as `buf_len` writable bytes.
     let out_data = match unsafe { out_slice(out_data, buf_len) } {
         Ok(out) => out,
@@ -141,7 +141,7 @@ pub unsafe extern "C" fn acacia_texture2d_get_pixels(handle: u64, out_data: *mut
     };
 
     match with_world(|world| {
-        let reg = world.resource::<Tex2DRegistry>();
+        let reg = world.resource::<RuntimeTextureRegistry>();
         let h: Handle<RuntimeTexture> = Handle::from_bits(handle).unwrap_or(Handle::PLACEHOLDER);
         match reg.get_pixels(h) {
             Some(pixels) => {

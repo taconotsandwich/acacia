@@ -33,7 +33,7 @@ fn authoring_registry_resolves_authorable_component_names() {
         #[cfg(feature = "acacia-rendering3d")]
         "Camera3D",
         #[cfg(feature = "acacia-rendering3d")]
-        "MeshRenderer3D",
+        "MeshRenderer",
         #[cfg(feature = "acacia-rendering3d")]
         "RectLight",
         #[cfg(feature = "acacia-rendering3d")]

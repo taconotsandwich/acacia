@@ -1,7 +1,7 @@
 # --- Texture runtime API ---
 
 [[functions]]
-name = "acacia_texture2d_create"
+name = "acacia_runtime_texture_create"
 returns = "StatusCode"
 params = [
     { name = "width", type = "u32" },
@@ -9,10 +9,10 @@ params = [
     { name = "format", type = "u8" },
     { name = "out_handle", type = "*mut u64" },
 ]
-doc = "Create a new runtime Texture with the given dimensions and format."
+doc = "Create a new RuntimeTexture with the given dimensions and format."
 
 [[functions]]
-name = "acacia_texture2d_create_from_image"
+name = "acacia_runtime_texture_create_from_image"
 returns = "StatusCode"
 params = [
     { name = "data", type = "*const u8" },
@@ -20,16 +20,16 @@ params = [
     { name = "srgb", type = "u8" },
     { name = "out_handle", type = "*mut u64" },
 ]
-doc = "Decode encoded image bytes (PNG, JPEG, BMP, GIF, RGBA8 ATEX, ...) into a new runtime Texture of their size, RGBA8Srgb when srgb is non-zero and RGBA8 otherwise, uploaded to the GPU."
+doc = "Decode encoded image bytes (PNG, JPEG, BMP, GIF, RGBA8 ATEX, ...) into a new RuntimeTexture of their size, RGBA8Srgb when srgb is non-zero and RGBA8 otherwise, uploaded to the GPU."
 
 [[functions]]
-name = "acacia_texture2d_destroy"
+name = "acacia_runtime_texture_destroy"
 returns = "StatusCode"
 params = [{ name = "handle", type = "u64" }]
-doc = "Destroy a runtime Texture, freeing its CPU buffer and GPU texture."
+doc = "Destroy a RuntimeTexture, freeing its CPU buffer and GPU texture."
 
 [[functions]]
-name = "acacia_texture2d_set_pixel"
+name = "acacia_runtime_texture_set_pixel"
 returns = "StatusCode"
 params = [
     { name = "handle", type = "u64" },
@@ -40,10 +40,10 @@ params = [
     { name = "b", type = "f32" },
     { name = "a", type = "f32" },
 ]
-doc = "Set a single pixel in the Texture CPU buffer."
+doc = "Set a single pixel in the RuntimeTexture CPU buffer."
 
 [[functions]]
-name = "acacia_texture2d_get_pixel"
+name = "acacia_runtime_texture_get_pixel"
 returns = "StatusCode"
 params = [
     { name = "handle", type = "u64" },
@@ -54,20 +54,20 @@ params = [
     { name = "out_b", type = "*mut f32" },
     { name = "out_a", type = "*mut f32" },
 ]
-doc = "Get a single pixel from the Texture CPU buffer."
+doc = "Get a single pixel from the RuntimeTexture CPU buffer."
 
 [[functions]]
-name = "acacia_texture2d_set_pixels"
+name = "acacia_runtime_texture_set_pixels"
 returns = "StatusCode"
 params = [
     { name = "handle", type = "u64" },
     { name = "data", type = "*const u8" },
     { name = "len", type = "i32" },
 ]
-doc = "Replace the entire CPU pixel buffer of a Texture."
+doc = "Replace the entire CPU pixel buffer of a RuntimeTexture."
 
 [[functions]]
-name = "acacia_texture2d_get_pixels"
+name = "acacia_runtime_texture_get_pixels"
 returns = "StatusCode"
 params = [
     { name = "handle", type = "u64" },
@@ -77,7 +77,7 @@ params = [
 doc = "Copy the CPU pixel buffer of a Texture into a caller-provided buffer."
 
 [[functions]]
-name = "acacia_texture2d_apply"
+name = "acacia_runtime_texture_apply"
 returns = "StatusCode"
 params = [
     { name = "handle", type = "u64" },
@@ -86,40 +86,40 @@ params = [
 doc = "Upload the CPU buffer to the GPU texture. Currently marks dirty flag."
 
 [[functions]]
-name = "acacia_texture2d_get_width"
+name = "acacia_runtime_texture_get_width"
 returns = "StatusCode"
 params = [
     { name = "handle", type = "u64" },
     { name = "out", type = "*mut u32" },
 ]
-doc = "Get the width of a Texture."
+doc = "Get the width of a RuntimeTexture."
 
 [[functions]]
-name = "acacia_texture2d_get_height"
+name = "acacia_runtime_texture_get_height"
 returns = "StatusCode"
 params = [
     { name = "handle", type = "u64" },
     { name = "out", type = "*mut u32" },
 ]
-doc = "Get the height of a Texture."
+doc = "Get the height of a RuntimeTexture."
 
 [[functions]]
-name = "acacia_texture2d_set_filter_mode"
+name = "acacia_runtime_texture_set_filter_mode"
 returns = "StatusCode"
 params = [
     { name = "handle", type = "u64" },
     { name = "mode", type = "u8" },
 ]
-doc = "Set the filter mode of a Texture."
+doc = "Set the filter mode of a RuntimeTexture."
 
 [[functions]]
-name = "acacia_texture2d_set_wrap_mode"
+name = "acacia_runtime_texture_set_wrap_mode"
 returns = "StatusCode"
 params = [
     { name = "handle", type = "u64" },
     { name = "mode", type = "u8" },
 ]
-doc = "Set the wrap mode of a Texture."
+doc = "Set the wrap mode of a RuntimeTexture."
 
 # --- RenderTexture API ---
 

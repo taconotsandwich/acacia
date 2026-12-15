@@ -40,8 +40,8 @@ fn read_f32(bytes: &[u8], offset: usize) -> f32 {
     f32::from_le_bytes(bytes[offset..offset + 4].try_into().unwrap())
 }
 
-fn renderer() -> SkinnedMeshRenderer3D {
-    let mut renderer = SkinnedMeshRenderer3D::default();
+fn renderer() -> SkinnedMeshRenderer {
+    let mut renderer = SkinnedMeshRenderer::default();
     renderer.set_skinning(
         vec![Mat4::from_translation(Vec3::new(2.0, 0.0, 0.0))],
         vec![SkinInfluence::from_arrays([0, 0, 0, 0], [1.0, 0.0, 0.0, 0.0]); 2],
@@ -51,7 +51,7 @@ fn renderer() -> SkinnedMeshRenderer3D {
 
 #[test]
 fn component_name_matches_public_api() {
-    assert_eq!(SkinnedMeshRenderer3D::name(), "SkinnedMeshRenderer3D");
+    assert_eq!(SkinnedMeshRenderer::name(), "SkinnedMeshRenderer");
 }
 
 pub(super) fn triangle_mesh(vertex_format: MeshVertexAttributes) -> Mesh {
@@ -80,8 +80,8 @@ pub(super) fn triangle_mesh(vertex_format: MeshVertexAttributes) -> Mesh {
     }
 }
 
-fn triangle_renderer() -> SkinnedMeshRenderer3D {
-    let mut renderer = SkinnedMeshRenderer3D::default();
+fn triangle_renderer() -> SkinnedMeshRenderer {
+    let mut renderer = SkinnedMeshRenderer::default();
     renderer.set_skinning(
         vec![Mat4::from_translation(Vec3::new(2.0, 0.0, 0.0))],
         vec![SkinInfluence::from_arrays([0, 0, 0, 0], [1.0, 0.0, 0.0, 0.0]); 3],
@@ -197,7 +197,7 @@ fn geometry_revision_ignores_matrices_unused_by_the_mesh() {
 
 #[test]
 fn set_morphs_updates_revision_when_either_targets_or_weights_change() {
-    let mut renderer = SkinnedMeshRenderer3D::default();
+    let mut renderer = SkinnedMeshRenderer::default();
     let targets_a = morph_set(3, vec![(vec![[0.5, 0.0, 0.0]; 3], Vec::new())]);
     let targets_b = morph_set(3, vec![(vec![[0.5, 0.0, 0.0]; 3], Vec::new())]);
     let weights_a = vec![weight(0, 0.5)];

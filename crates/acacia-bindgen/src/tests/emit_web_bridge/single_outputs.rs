@@ -207,7 +207,7 @@ fn full_api_capacity_buffers_cover_their_capacity() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let model = ApiModel::load_workspace(&root).unwrap();
     for (function, parameter, capacity, element_size) in [
-        ("acacia_shadow_caster2d_get", "buf", "cap", 8),
+        ("acacia_shadow_caster_get", "buf", "cap", 8),
         ("acacia_nav_bake_tiled_copy_bytes", "out_buf", "buf_cap", 1),
         ("acacia_terrain3d_sample_splat", "out_weights", "max_weights", 4),
     ] {

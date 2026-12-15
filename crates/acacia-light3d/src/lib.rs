@@ -35,7 +35,7 @@ pub mod units;
 pub use area::{AREA_LIGHT_CUTOFF_LUX, DiscLight, RectLight};
 pub use bake_profile::LightingBakeProfile;
 pub use cloud_shadow::{CLOUD_SHADOW_COOKIE_SLOT, CloudShadowSun, CloudShadowView, GpuCloudShadow};
-pub use components::{AtmosphereLight, DirectionalLight3D, PointLight3D, SpotLight3D};
+pub use components::{AtmosphereLight, DirectionalLight3D, PointLight3D, SpotLight};
 pub use environment_lighting::{AtmosphereTransmittance, ENVIRONMENT_SH_COEFFICIENTS, EnvironmentLighting};
 pub use ibl_filter::{IblFilter, IblFilterTargets};
 pub use ibl_prefilter::{IblPrefilteredEnv, PREFILTER_BASE_SIZE, PREFILTER_MIP_COUNT};
@@ -76,7 +76,7 @@ impl Plugin for LightPlugin3D {
     fn build(&self, app: &mut App) {
         app.world.register_component::<DirectionalLight3D>("DirectionalLight3D");
         app.world.register_component::<PointLight3D>("PointLight3D");
-        app.world.register_component::<SpotLight3D>("SpotLight3D");
+        app.world.register_component::<SpotLight>("SpotLight");
         app.world.register_component::<RectLight>("RectLight");
         app.world.register_component::<DiscLight>("DiscLight");
         app.world.register_component::<ReflectionProbe>("ReflectionProbe");

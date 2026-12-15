@@ -26,9 +26,9 @@ impl acacia_render3d::MorphTargetSource for ShiftTarget {
 fn main_visibility_and_instance_table_use_current_skin_and_morph_bounds() {
     let mut world = World::new();
     world.register_component::<WorldTransform3D>("WorldTransform3D");
-    world.register_component::<MeshFilter3D>("MeshFilter3D");
-    world.register_component::<MeshRenderer3D>("MeshRenderer3D");
-    world.register_component::<SkinnedMeshRenderer3D>("SkinnedMeshRenderer3D");
+    world.register_component::<MeshFilter>("MeshFilter");
+    world.register_component::<MeshRenderer>("MeshRenderer");
+    world.register_component::<SkinnedMeshRenderer>("SkinnedMeshRenderer");
     world.register_component::<Camera3D>("Camera3D");
     world.register_component::<RenderLayers>("RenderLayers");
     world.insert_resource(VisibilityBitset3D::default());
@@ -49,12 +49,12 @@ fn main_visibility_and_instance_table_use_current_skin_and_morph_bounds() {
     );
     world.insert(
         entity,
-        MeshFilter3D {
+        MeshFilter {
             mesh: loaded_mesh_handle(3),
             lod_meshes: Vec::new(),
         },
     );
-    world.insert(entity, MeshRenderer3D::default());
+    world.insert(entity, MeshRenderer::default());
 
     let mut cull_sys = acacia_render3d::frustum_cull_system.into_system();
     cull_sys.initialize(&mut world);
@@ -73,7 +73,7 @@ fn main_visibility_and_instance_table_use_current_skin_and_morph_bounds() {
     assert!(!world.resource::<VisibilityBitset3D>().test(entity.index()));
     assert!((slot_center_x(&world) - 100.0).abs() < 1e-3);
 
-    let mut renderer = SkinnedMeshRenderer3D::default();
+    let mut renderer = SkinnedMeshRenderer::default();
     renderer.set_skinning(
         vec![Mat4::from_translation(Vec3::new(-100.0, 0.0, 0.0))],
         vec![acacia_core::SkinInfluence::from_arrays([0; 4], [1.0, 0.0, 0.0, 0.0])],
@@ -84,7 +84,7 @@ fn main_visibility_and_instance_table_use_current_skin_and_morph_bounds() {
     assert!(slot_center_x(&world) < 60.0);
 
     {
-        let renderer = world.get_component_mut::<SkinnedMeshRenderer3D>(entity).unwrap();
+        let renderer = world.get_component_mut::<SkinnedMeshRenderer>(entity).unwrap();
         renderer.set_skin_matrices(vec![Mat4::IDENTITY]);
         let shift = acacia_render3d::MorphTargetSet::new(std::sync::Arc::new(ShiftTarget));
         renderer.set_morphs(
@@ -96,12 +96,12 @@ fn main_visibility_and_instance_table_use_current_skin_and_morph_bounds() {
     assert!(world.resource::<VisibilityBitset3D>().test(entity.index()));
     assert!(slot_center_x(&world) < 60.0);
 
-    assert!(world.set_component_enabled::<SkinnedMeshRenderer3D>(entity, false));
+    assert!(world.set_component_enabled::<SkinnedMeshRenderer>(entity, false));
     run_step(&mut world);
     assert!(!world.resource::<VisibilityBitset3D>().test(entity.index()));
     assert!((slot_center_x(&world) - 100.0).abs() < 1e-3);
 
-    assert!(world.set_component_enabled::<SkinnedMeshRenderer3D>(entity, true));
+    assert!(world.set_component_enabled::<SkinnedMeshRenderer>(entity, true));
     run_step(&mut world);
     assert!(world.resource::<VisibilityBitset3D>().test(entity.index()));
     assert!(slot_center_x(&world) < 60.0);

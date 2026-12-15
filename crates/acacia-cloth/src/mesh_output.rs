@@ -2,7 +2,7 @@ use acacia_core::Entity;
 use acacia_ecs::system::param::{Query, Res, ResMut};
 use acacia_ecs::{Active, Commands, Component, IncludeInactive};
 use acacia_gpu::{BufferStore, FrameUploadBatch, GpuDevice};
-use acacia_render3d::{MeshFilter3D, MeshVertexOverrideStore, SkinnedMeshGpuStore};
+use acacia_render3d::{MeshFilter, MeshVertexOverrideStore, SkinnedMeshGpuStore};
 use std::collections::HashSet;
 
 use crate::cloth_data::ClothData;
@@ -59,7 +59,7 @@ type ClothMeshOutputSyncQuery<'a> = (Entity, Option<&'a ClothData>, Option<&'a m
 type ClothMeshOutputUploadQuery<'a> = (
     Entity,
     &'a ClothData,
-    Option<&'a MeshFilter3D>,
+    Option<&'a MeshFilter>,
     Option<&'a mut ClothMeshOutput>,
 );
 

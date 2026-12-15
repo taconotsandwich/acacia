@@ -8,14 +8,14 @@ namespace Acacia.Engine.Lighting2D;
 /// Unlike 3D ambient, this is a per-entity component rather than a global
 /// resource, so worlds can have ambient light authored via the node editor
 /// alongside other entities. The renderer accumulates all live
-/// <c>AmbientLight2D</c> components each frame.
+/// <c>AmbientLight</c> components each frame.
 ///
-/// Corresponds to the Rust <c>AmbientLight2D</c> component in
+/// Corresponds to the Rust <c>AmbientLight</c> component in
 /// <c>crates/acacia-light2d/src/components.rs</c>.
 /// </summary>
-public sealed partial class AmbientLight2D : Component2D
+public sealed partial class AmbientLight : Component2D
 {
-    internal AmbientLight2D(EntityRef entity) { Entity = entity; Transform2D = Transform2D.For(entity.Inner); }
+    internal AmbientLight(EntityRef entity) { Entity = entity; Transform2D = Transform2D.For(entity.Inner); }
 
     private unsafe FfiLight2D ReadData()
     {
@@ -61,6 +61,6 @@ public sealed partial class AmbientLight2D : Component2D
     private static void ThrowIfFailed(StatusCode status)
     {
         if (status != StatusCode.Ok)
-            throw new InvalidOperationException(NativeErrors.Describe("Native AmbientLight2D call failed", status));
+            throw new InvalidOperationException(NativeErrors.Describe("Native AmbientLight call failed", status));
     }
 }

@@ -4,15 +4,15 @@ use acacia_ecs::{Active, With, Without, World};
 
 pub(super) type MeshRows = (
     With<WorldTransform3D>,
-    With<MeshFilter3D>,
-    With<MeshRenderer3D>,
-    Without<SkinnedMeshRenderer3D>,
+    With<MeshFilter>,
+    With<MeshRenderer>,
+    Without<SkinnedMeshRenderer>,
 );
 pub(super) type SkinnedMeshRows = (
     With<WorldTransform3D>,
-    With<MeshFilter3D>,
-    With<MeshRenderer3D>,
-    With<SkinnedMeshRenderer3D>,
+    With<MeshFilter>,
+    With<MeshRenderer>,
+    With<SkinnedMeshRenderer>,
 );
 pub(super) type BillboardRows = (With<WorldTransform3D>, With<BillboardRenderer>);
 
@@ -36,7 +36,7 @@ pub(super) fn collect_draw_lists_for_camera(world: &mut acacia_ecs::World, job: 
         || world.get_resource::<FrameUploadBatch>().is_none()
         || world.get_resource::<BindGroupStore>().is_none()
         || world.get_resource::<TextureStore>().is_none()
-        || world.get_resource::<Tex2DRegistry>().is_none()
+        || world.get_resource::<RuntimeTextureRegistry>().is_none()
         || world.get_resource::<SamplerCache>().is_none()
         || world.get_resource::<MeshGpuStore>().is_none()
         || world.get_resource::<MaterialBindGroupStore>().is_none()
@@ -53,7 +53,7 @@ pub(super) fn collect_draw_lists_for_camera(world: &mut acacia_ecs::World, job: 
     let mut uploads = world.remove_resource::<FrameUploadBatch>().unwrap();
     let mut bind_groups = world.remove_resource::<BindGroupStore>().unwrap();
     let mut textures = world.remove_resource::<TextureStore>().unwrap();
-    let mut runtime_textures = world.remove_resource::<Tex2DRegistry>().unwrap();
+    let mut runtime_textures = world.remove_resource::<RuntimeTextureRegistry>().unwrap();
     let mut samplers = world.remove_resource::<SamplerCache>().unwrap();
     let mut mesh_gpu_store = world.remove_resource::<MeshGpuStore>().unwrap();
     let mut table = world.remove_resource::<InstanceTable>().unwrap();
@@ -96,10 +96,10 @@ pub(super) fn collect_draw_lists_for_camera(world: &mut acacia_ecs::World, job: 
             let Some(transform) = world.get_component::<WorldTransform3D>(entity) else {
                 continue;
             };
-            let Some(mesh_filter) = world.get_component::<MeshFilter3D>(entity) else {
+            let Some(mesh_filter) = world.get_component::<MeshFilter>(entity) else {
                 continue;
             };
-            let Some(renderer) = world.get_component::<MeshRenderer3D>(entity) else {
+            let Some(renderer) = world.get_component::<MeshRenderer>(entity) else {
                 continue;
             };
             if let Some(vis) = visibility.as_deref()
@@ -133,13 +133,13 @@ pub(super) fn collect_draw_lists_for_camera(world: &mut acacia_ecs::World, job: 
                 let Some(transform) = world.get_component::<WorldTransform3D>(entity) else {
                     continue;
                 };
-                let Some(mesh_filter) = world.get_component::<MeshFilter3D>(entity) else {
+                let Some(mesh_filter) = world.get_component::<MeshFilter>(entity) else {
                     continue;
                 };
-                let Some(renderer) = world.get_component::<MeshRenderer3D>(entity) else {
+                let Some(renderer) = world.get_component::<MeshRenderer>(entity) else {
                     continue;
                 };
-                let Some(skinned_renderer) = world.get_component::<SkinnedMeshRenderer3D>(entity) else {
+                let Some(skinned_renderer) = world.get_component::<SkinnedMeshRenderer>(entity) else {
                     continue;
                 };
                 if let Some(vis) = visibility.as_deref()

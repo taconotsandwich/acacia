@@ -4,11 +4,11 @@ use std::f32::consts::{FRAC_PI_2, PI};
 use acacia_core::AssetId;
 use acacia_ecs::{Entity, WorldTransform3D};
 use acacia_light3d::{
-    DirectionalLight3D, DiscLight, PointLight3D, ProbeVolume, RectLight, SpotLight3D, luminous_intensity,
+    DirectionalLight3D, DiscLight, PointLight3D, ProbeVolume, RectLight, SpotLight, luminous_intensity,
 };
 use acacia_loader::Handle;
 use acacia_material::{MaterialStore, PbrMaterial};
-use acacia_render3d::components::{MaterialId, MeshFilter3D, MeshRenderer3D};
+use acacia_render3d::components::{MaterialId, MeshFilter, MeshRenderer};
 use glam::{Affine3A, Quat, Vec2};
 
 use super::gather::{VolumeToBake, gather_lights, gather_scene};
@@ -165,14 +165,14 @@ fn emissive_floor(app: &mut acacia_app::App, size: f32, nits: f32) -> Entity {
     let floor = spawn_at(app, Vec3::ZERO, Quat::IDENTITY, size);
     app.world.add_component(
         floor,
-        MeshFilter3D {
+        MeshFilter {
             mesh,
             lod_meshes: Vec::new(),
         },
     );
     app.world.add_component(
         floor,
-        MeshRenderer3D {
+        MeshRenderer {
             material,
             ..Default::default()
         },
@@ -252,7 +252,7 @@ fn lights_gather_in_the_renderers_units() {
     let spot = spawn_at(&mut app, Vec3::Y, down, 1.0);
     app.world.add_component(
         spot,
-        SpotLight3D {
+        SpotLight {
             intensity: 100.0,
             range: 5.0,
             inner_angle: 0.25,
@@ -276,7 +276,7 @@ fn lights_gather_in_the_renderers_units() {
     };
     app.world.add_component(round, disc.clone());
 
-    let spot_light = app.world.get_component::<SpotLight3D>(spot).unwrap().clone();
+    let spot_light = app.world.get_component::<SpotLight>(spot).unwrap().clone();
     let point = app.world.get_component::<PointLight3D>(lamp).unwrap().clone();
     assert_eq!(
         gather_lights(&app.world),
@@ -429,7 +429,7 @@ fn a_renderer_whose_mesh_is_not_imported_stops_the_bake() {
     let floor = emissive_floor(&mut app, 1.0, 1.0);
     app.world.add_component(
         floor,
-        MeshFilter3D {
+        MeshFilter {
             mesh: Handle::new(AssetId::new()),
             lod_meshes: Vec::new(),
         },
@@ -543,7 +543,7 @@ fn an_authored_lightmap_target_without_a_mesh_stops_the_saved_scene_bake() {
         .next()
         .unwrap()
         .to_owned()
-        + r#"[node.components.MeshRenderer3D]
+        + r#"[node.components.MeshRenderer]
 GlobalIllumination = "Lightmap"
 LightmapScale = 1.0
 "#;

@@ -74,14 +74,14 @@ pub fn spawn_red_cube(renderer: &mut ViewportRenderer, size: f32) {
     let cube = renderer.app.world.spawn();
     renderer.app.world.add_component(
         cube,
-        MeshFilter3D {
+        MeshFilter {
             mesh,
             lod_meshes: Vec::new(),
         },
     );
     renderer.app.world.add_component(
         cube,
-        MeshRenderer3D {
+        MeshRenderer {
             material,
             ..Default::default()
         },

@@ -74,7 +74,7 @@ fn a_lit_camera2d_overlay_keeps_the_camera3d_image_behind_it() {
     let light = app.world.spawn();
     app.world.add_component(
         light,
-        acacia_light2d::AmbientLight2D {
+        acacia_light2d::AmbientLight {
             color: Vec3::ONE,
             intensity: 1.0,
         },
@@ -140,7 +140,7 @@ fn a_camera3d_lights_its_world_sprites_with_the_projects_2d_lights() {
                 } else {
                     app.world.add_component(
                         light,
-                        acacia_light2d::AmbientLight2D {
+                        acacia_light2d::AmbientLight {
                             color: Vec3::X,
                             intensity: 1.0,
                         },

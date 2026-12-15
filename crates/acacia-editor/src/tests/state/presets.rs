@@ -1,7 +1,7 @@
 use super::*;
 
 /// Manifest mirroring the shape the preset path depends on: a `Camera3D`
-/// component, plus a `MeshFilter3D` + `MeshRenderer3D` pair where the renderer
+/// component, plus a `MeshFilter` + `MeshRenderer` pair where the renderer
 /// carries an `Enabled` bool defaulting to `true` (harvested from `default_fn`)
 /// so we can assert the descriptor default flows into the preset node.
 fn preset_test_manifest() -> DescriptorManifest {
@@ -18,8 +18,8 @@ fn preset_test_manifest() -> DescriptorManifest {
 
     let camera = descriptor("acacia.test.Camera3D", "Camera3D");
     let camera_2d = descriptor("acacia.test.Camera2D", "Camera2D");
-    let filter = descriptor("acacia.test.MeshFilter3D", "MeshFilter3D");
-    let mut renderer = descriptor("acacia.test.MeshRenderer3D", "MeshRenderer3D");
+    let filter = descriptor("acacia.test.MeshFilter", "MeshFilter");
+    let mut renderer = descriptor("acacia.test.MeshRenderer", "MeshRenderer");
     let mut enabled = acacia_api_desc::field_descriptor!("Enabled", "Enabled", FieldType::Bool);
     enabled.default_value = Some(DescriptorValue::new(true));
     renderer.fields.push(enabled);
@@ -39,17 +39,17 @@ fn create_preset_node_seeds_all_components_with_descriptor_defaults() {
     state.set_component_manifest(preset_test_manifest());
 
     let node_id = state
-        .create_node_with_preset("Mesh", &["MeshFilter3D", "MeshRenderer3D"], NodeDimension::D3)
+        .create_node_with_preset("Mesh", &["MeshFilter", "MeshRenderer"], NodeDimension::D3)
         .unwrap();
 
     let node_file = state.to_node_file().unwrap();
     assert_eq!(node_file.nodes.len(), 1);
     let node = &node_file.nodes[0];
     assert_eq!(node.name, "Mesh".into());
-    assert!(node.components.contains_key("MeshFilter3D"));
+    assert!(node.components.contains_key("MeshFilter"));
     let renderer = node
         .components
-        .get("MeshRenderer3D")
+        .get("MeshRenderer")
         .and_then(acacia_binary::Value::as_table)
         .expect("renderer component table");
     // The default_fn-harvested `Enabled = true` flows into the preset node.
@@ -116,8 +116,8 @@ fn create_preset_node_rejects_unknown_component_without_mutating() {
 #[test]
 fn create_primitive_mesh_node_seeds_the_mesh_field_and_stays_a_single_undo_step() {
     // Finding E9's mesh-primitive track: `component_default_table` always
-    // defaults an AssetRef field to empty, so a bare MeshFilter3D+
-    // MeshRenderer3D preset would create an invisible mesh. The field-seed
+    // defaults an AssetRef field to empty, so a bare MeshFilter+
+    // MeshRenderer preset would create an invisible mesh. The field-seed
     // path must land the given asset id on the filter's `Mesh` field, while
     // still landing as ONE undoable command (create + component-attach +
     // field-seed all in the same step).
@@ -133,14 +133,14 @@ fn create_primitive_mesh_node_seeds_the_mesh_field_and_stays_a_single_undo_step(
     assert_eq!(node.name, "Cube".into());
     let filter = node
         .components
-        .get("MeshFilter3D")
+        .get("MeshFilter")
         .and_then(acacia_binary::Value::as_table)
         .expect("mesh filter component table");
     assert_eq!(
         filter.get("Mesh"),
         Some(&acacia_binary::Value::String("asset-cube-id".to_string()))
     );
-    assert!(node.components.contains_key("MeshRenderer3D"));
+    assert!(node.components.contains_key("MeshRenderer"));
     assert_eq!(state.snapshot().selected_node_id, node_id);
 
     state.undo();
@@ -150,7 +150,7 @@ fn create_primitive_mesh_node_seeds_the_mesh_field_and_stays_a_single_undo_step(
 #[test]
 fn create_mesh_node_for_existing_asset_references_the_asset_and_is_a_single_undo_step() {
     // Drag-to-instantiate fallback (C4): a dropped mesh/model asset with no
-    // `node.acacia` sibling seeds a MeshFilter3D+MeshRenderer3D node pointing at
+    // `node.acacia` sibling seeds a MeshFilter+MeshRenderer node pointing at
     // the EXISTING asset id, as one undoable command. Same node shape as the
     // primitive path, but no asset is authored here (the dropped asset already
     // exists on disk; the state layer only builds the referencing node).
@@ -168,14 +168,14 @@ fn create_mesh_node_for_existing_asset_references_the_asset_and_is_a_single_undo
     assert_eq!(node.name, "Hero".into());
     let filter = node
         .components
-        .get("MeshFilter3D")
+        .get("MeshFilter")
         .and_then(acacia_binary::Value::as_table)
         .expect("mesh filter component table");
     assert_eq!(
         filter.get("Mesh"),
         Some(&acacia_binary::Value::String("imported-hero-mesh".to_string()))
     );
-    assert!(node.components.contains_key("MeshRenderer3D"));
+    assert!(node.components.contains_key("MeshRenderer"));
     assert_eq!(state.snapshot().selected_node_id, node_id);
 
     state.undo();
@@ -202,7 +202,7 @@ fn create_mesh_node_for_existing_asset_at_seeds_the_drop_position() {
     assert_eq!(node.position, [1.5, 2.5, 3.5]);
     let filter = node
         .components
-        .get("MeshFilter3D")
+        .get("MeshFilter")
         .and_then(acacia_binary::Value::as_table)
         .expect("mesh filter component table");
     assert_eq!(

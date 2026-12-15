@@ -74,8 +74,7 @@ fn world_sprites_write_motion_with_their_coverage_and_view_history() {
         look_orthographically(&mut app, camera);
         if lit {
             let light = app.world.spawn();
-            app.world
-                .add_component(light, acacia_light2d::AmbientLight2D::default());
+            app.world.add_component(light, acacia_light2d::AmbientLight::default());
         }
         acacia_render::config::insert_feature_in_canonical_order(
             app.world.resource_mut::<RenderPipeline>(),

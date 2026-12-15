@@ -3,8 +3,8 @@ use acacia_core::{Aabb3D, SkinInfluence};
 use acacia_ecs::Active;
 use acacia_render::FrameTarget;
 use acacia_render3d::{
-    InstanceData, InstanceRange, SkinnedMeshGpuStore, SkinnedMeshRenderer3D, StaticInstanceBatch,
-    StaticInstanceBatches, StaticInstanceOwner,
+    InstanceData, InstanceRange, SkinnedMeshGpuStore, SkinnedMeshRenderer, StaticInstanceBatch, StaticInstanceBatches,
+    StaticInstanceOwner,
 };
 use bytemuck::Zeroable;
 use glam::Mat4;
@@ -19,7 +19,7 @@ fn emitter_entity(scene: &mut LitScene, material: MaterialId) -> Entity {
     let mut entities = Vec::new();
     scene
         .world_mut()
-        .query_each::<(Entity, &MeshRenderer3D), Active, ()>(|(entity, renderer)| {
+        .query_each::<(Entity, &MeshRenderer), Active, ()>(|(entity, renderer)| {
             if renderer.material == material {
                 entities.push(entity);
             }
@@ -27,7 +27,7 @@ fn emitter_entity(scene: &mut LitScene, material: MaterialId) -> Entity {
     assert_eq!(entities.len(), 1);
     scene
         .world_mut()
-        .get_component_mut::<MeshRenderer3D>(entities[0])
+        .get_component_mut::<MeshRenderer>(entities[0])
         .unwrap()
         .casts_shadows = false;
     entities[0]
@@ -72,22 +72,22 @@ fn check_current_geometry(gpu: &GpuDevice, skinned: bool) {
         if skinned {
             let count = scene
                 .world_mut()
-                .get_component::<MeshFilter3D>(entity)
+                .get_component::<MeshFilter>(entity)
                 .unwrap()
                 .mesh
                 .get()
                 .unwrap()
                 .positions
                 .len();
-            let mut skin = SkinnedMeshRenderer3D::default();
+            let mut skin = SkinnedMeshRenderer::default();
             skin.set_skinning(
                 vec![Mat4::IDENTITY],
                 vec![SkinInfluence::from_arrays([0; 4], [1.0, 0.0, 0.0, 0.0]); count],
             );
             scene.world_mut().add_component(entity, skin);
         } else {
-            scene.world_mut().remove_component::<MeshRenderer3D>(entity);
-            assert!(scene.world_mut().get_component::<MeshRenderer3D>(entity).is_none());
+            scene.world_mut().remove_component::<MeshRenderer>(entity);
+            assert!(scene.world_mut().get_component::<MeshRenderer>(entity).is_none());
             static_pose(&mut scene, entity, card, Vec3::Z * 6.0);
         }
         assert!(measured(&mut scene).max_element() < 0.0001);
@@ -108,7 +108,7 @@ fn check_current_geometry(gpu: &GpuDevice, skinned: bool) {
             );
             scene
                 .world_mut()
-                .get_component_mut::<SkinnedMeshRenderer3D>(entity)
+                .get_component_mut::<SkinnedMeshRenderer>(entity)
                 .unwrap()
                 .set_skin_matrices(vec![Mat4::from_translation(Vec3::Y * 8.0)]);
         } else {
@@ -123,7 +123,7 @@ fn check_current_geometry(gpu: &GpuDevice, skinned: bool) {
         if skinned {
             scene
                 .world_mut()
-                .get_component_mut::<SkinnedMeshRenderer3D>(entity)
+                .get_component_mut::<SkinnedMeshRenderer>(entity)
                 .unwrap()
                 .set_skin_matrices(vec![Mat4::IDENTITY]);
         } else {

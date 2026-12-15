@@ -243,7 +243,7 @@ fn every_2d_light_is_marked_with_the_light_icon() {
         [
             "acacia.render2d.PointLight2D",
             "acacia.render2d.DirectionalLight2D",
-            "acacia.render2d.AmbientLight2D",
+            "acacia.render2d.AmbientLight",
         ]
     );
 }
@@ -264,7 +264,7 @@ fn view_with(component: &str, fields: Table) -> (ViewportRenderer, String, [f32;
 
 #[test]
 fn a_loaded_2d_light_shows_an_icon_a_click_selects_until_the_lighting_gizmos_hide() {
-    for component in ["PointLight2D", "DirectionalLight2D", "AmbientLight2D"] {
+    for component in ["PointLight2D", "DirectionalLight2D", "AmbientLight"] {
         let (mut renderer, id, [x, y]) = view_with(component, Table::new());
         assert_eq!(renderer.pick_node_at(x, y), Some(id), "{component}'s icon picks it");
         renderer

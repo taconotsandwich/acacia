@@ -8,7 +8,7 @@ use acacia_material::{
     AdvancedRenderingConfig, AdvancedRenderingPlugin, ContactShadowConfig, MaterialStore, PbrMaterial, ShadingModel,
 };
 use acacia_render::{RenderFeature, RenderGraph, RenderPipeline};
-use acacia_render3d::{Camera3D, MeshRenderer3D, Projection};
+use acacia_render3d::{Camera3D, MeshRenderer, Projection};
 use acacia_rhi::TextureFormat;
 use glam::{Mat4, Quat, Vec3};
 
@@ -123,7 +123,7 @@ fn render(gpu: &GpuDevice, shaders: &Arc<acacia_shader::ShaderLibrary>, row: Row
             let meshes: Vec<_> = app
                 .world
                 .entities()
-                .filter(|&e| app.world.get_component::<MeshRenderer3D>(e).is_some())
+                .filter(|&e| app.world.get_component::<MeshRenderer>(e).is_some())
                 .collect();
             assert_eq!(meshes.len(), 1);
             let transform = app

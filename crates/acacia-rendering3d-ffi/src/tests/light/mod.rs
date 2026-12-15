@@ -15,7 +15,7 @@ fn setup_world() -> World {
     let mut world = World::new();
     world.register_component::<acacia_light3d::DirectionalLight3D>("DirectionalLight3D");
     world.register_component::<acacia_light3d::PointLight3D>("PointLight3D");
-    world.register_component::<acacia_light3d::SpotLight3D>("SpotLight3D");
+    world.register_component::<acacia_light3d::SpotLight>("SpotLight");
     world
 }
 
@@ -44,7 +44,7 @@ fn blank_light() -> FfiLight {
 
 fn get_light(entity: FfiEntity) -> FfiLight {
     let mut light = blank_light();
-    assert_eq!(acacia_light_get(entity, Out::from(&mut light)), StatusCode::Ok);
+    assert_eq!(acacia_light3d_get(entity, Out::from(&mut light)), StatusCode::Ok);
     light
 }
 
@@ -76,7 +76,7 @@ fn directional_light_round_trip() {
             atmosphere_light: crate::ffi_types::FfiAtmosphereLight::NONE,
         };
 
-        let status = acacia_light_set(entity, Some(&light));
+        let status = acacia_light3d_set(entity, Some(&light));
         assert_eq!(status, StatusCode::Ok);
 
         let out = get_light(entity);
@@ -121,7 +121,7 @@ fn point_light_round_trip() {
             atmosphere_light: crate::ffi_types::FfiAtmosphereLight::NONE,
         };
 
-        let status = acacia_light_set(entity, Some(&light));
+        let status = acacia_light3d_set(entity, Some(&light));
         assert_eq!(status, StatusCode::Ok);
 
         let out = get_light(entity);
@@ -163,7 +163,7 @@ fn spot_light_round_trip() {
             atmosphere_light: crate::ffi_types::FfiAtmosphereLight::NONE,
         };
 
-        let status = acacia_light_set(entity, Some(&light));
+        let status = acacia_light3d_set(entity, Some(&light));
         assert_eq!(status, StatusCode::Ok);
 
         let out = get_light(entity);
@@ -207,29 +207,29 @@ fn light_set_rejects_invalid_ffi_values() {
         };
 
         light.light_type = FfiLightType(255);
-        assert_eq!(acacia_light_set(entity, Some(&light)), StatusCode::InvalidArgument);
+        assert_eq!(acacia_light3d_set(entity, Some(&light)), StatusCode::InvalidArgument);
 
         light.light_type = FfiLightType::POINT;
         light.color_r = f32::NAN;
-        assert_eq!(acacia_light_set(entity, Some(&light)), StatusCode::InvalidArgument);
+        assert_eq!(acacia_light3d_set(entity, Some(&light)), StatusCode::InvalidArgument);
 
         light.color_r = 1.0;
         light.intensity = -1.0;
-        assert_eq!(acacia_light_set(entity, Some(&light)), StatusCode::InvalidArgument);
+        assert_eq!(acacia_light3d_set(entity, Some(&light)), StatusCode::InvalidArgument);
 
         light.intensity = 800.0;
         light.range = 0.0;
-        assert_eq!(acacia_light_set(entity, Some(&light)), StatusCode::InvalidArgument);
+        assert_eq!(acacia_light3d_set(entity, Some(&light)), StatusCode::InvalidArgument);
 
         light.light_type = FfiLightType::SPOT;
         light.range = 25.0;
         light.inner_angle = 0.8;
         light.outer_angle = 0.5;
-        assert_eq!(acacia_light_set(entity, Some(&light)), StatusCode::InvalidArgument);
+        assert_eq!(acacia_light3d_set(entity, Some(&light)), StatusCode::InvalidArgument);
 
         light.inner_angle = 0.2;
         light.outer_angle = std::f32::consts::PI + 0.1;
-        assert_eq!(acacia_light_set(entity, Some(&light)), StatusCode::InvalidArgument);
+        assert_eq!(acacia_light3d_set(entity, Some(&light)), StatusCode::InvalidArgument);
 
         light.outer_angle = 0.5;
         for invalid in [
@@ -264,7 +264,7 @@ fn light_set_rejects_invalid_ffi_values() {
                 ..light
             },
         ] {
-            assert_eq!(acacia_light_set(entity, Some(&invalid)), StatusCode::InvalidArgument);
+            assert_eq!(acacia_light3d_set(entity, Some(&invalid)), StatusCode::InvalidArgument);
         }
     })
     .expect("no world is bound");
@@ -276,7 +276,7 @@ fn light_get_no_component() {
     let mut world = setup_world();
     enter_world(&mut world, |_| {
         let entity = acacia_entity_create();
-        let status = acacia_light_get(entity, Out::from(&mut blank_light()));
+        let status = acacia_light3d_get(entity, Out::from(&mut blank_light()));
         assert_eq!(status, StatusCode::ComponentNotFound);
     })
     .expect("no world is bound");
@@ -288,7 +288,7 @@ fn light_get_null_ptr() {
     let mut world = setup_world();
     enter_world(&mut world, |_| {
         let entity = acacia_entity_create();
-        let status = acacia_light_get(entity, Out::null());
+        let status = acacia_light3d_get(entity, Out::null());
         assert_eq!(status, StatusCode::InvalidArgument);
     })
     .expect("no world is bound");
@@ -302,7 +302,7 @@ fn light_get_dead_entity() {
         let entity = acacia_entity_create();
         acacia_scripting_core::ffi::entity::acacia_entity_destroy(entity);
 
-        let status = acacia_light_get(entity, Out::from(&mut blank_light()));
+        let status = acacia_light3d_get(entity, Out::from(&mut blank_light()));
         assert_eq!(status, StatusCode::EntityDead);
     })
     .expect("no world is bound");
@@ -311,7 +311,7 @@ fn light_get_dead_entity() {
 #[test]
 fn light_get_no_world() {
     crate::register();
-    let status = acacia_light_get(FfiEntity(1), Out::from(&mut blank_light()));
+    let status = acacia_light3d_get(FfiEntity(1), Out::from(&mut blank_light()));
     assert_eq!(status, StatusCode::InternalError);
 }
 
@@ -326,8 +326,8 @@ fn reset_dispatch_state() {
     let _ = acacia_scripting_ffi::domain_commands::take_domain_commands();
 }
 
-/// Read-your-writes: in deferred mode, `acacia_light_set` then
-/// `acacia_light_get` returns the freshly written value within the same
+/// Read-your-writes: in deferred mode, `acacia_light3d_set` then
+/// `acacia_light3d_get` returns the freshly written value within the same
 /// overlay scope, while the live world stays untouched.
 #[test]
 fn deferred_light_read_your_writes() {
@@ -387,7 +387,7 @@ fn deferred_light_read_your_writes() {
             luminance: 0.0,
             atmosphere_light: crate::ffi_types::FfiAtmosphereLight::NONE,
         };
-        let status = acacia_light_set(entity, Some(&written));
+        let status = acacia_light3d_set(entity, Some(&written));
         assert_eq!(status, StatusCode::Ok);
 
         let out = get_light(entity);

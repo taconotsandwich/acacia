@@ -17,8 +17,8 @@ use acacia_render::feature::RenderFeature;
 use acacia_render::graph::RenderGraph;
 use acacia_render::{FrameTarget, FrameTargetDescriptor, ScreenSize};
 use acacia_render3d::{
-    BillboardRenderer, Camera3D, DrawIndexedIndirectArgs, InstanceData, InstanceTable, MaterialId, MeshFilter3D,
-    MeshRenderer3D, Projection,
+    BillboardRenderer, Camera3D, DrawIndexedIndirectArgs, InstanceData, InstanceTable, MaterialId, MeshFilter,
+    MeshRenderer, Projection,
 };
 use acacia_rhi::{BufferDescriptor, BufferUsages};
 use acacia_shader::{ShaderLibrary, ShaderVariantCache};
@@ -130,14 +130,14 @@ impl TestScene {
         );
         self.app.world.add_component(
             entity,
-            MeshFilter3D {
+            MeshFilter {
                 mesh,
                 lod_meshes: Vec::new(),
             },
         );
         self.app.world.add_component(
             entity,
-            MeshRenderer3D {
+            MeshRenderer {
                 material,
                 sort_layer: sort.0,
                 sort_order: sort.1,

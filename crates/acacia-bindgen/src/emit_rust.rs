@@ -199,7 +199,7 @@ fn ffi_retention_features(function: &crate::schema::FunctionDesc) -> FfiRetentio
     {
         return FfiRetentionFeatures::All(vec!["acacia-audio".to_string(), "dimension-3d".to_string()]);
     }
-    // Blend-shape entry points on SkinnedMeshRenderer3D, including the typed
+    // Blend-shape entry points on SkinnedMeshRenderer, including the typed
     // morph binding accessors, are only compiled when acacia-scripting-ffi's
     // `mesh_renderer::skinned::blend_shapes` submodule is present, which
     // additionally requires `acacia-animation3d` on top of the
@@ -296,7 +296,7 @@ pub(crate) fn inferred_ffi_package(name: &str) -> Option<&'static str> {
     if name.starts_with("acacia_tilemap2d") {
         return Some("acacia-tilemap");
     }
-    if name.starts_with("acacia_light2d") || name.starts_with("acacia_shadow_caster2d") {
+    if name.starts_with("acacia_light2d") || name.starts_with("acacia_shadow_caster") {
         return Some("acacia-lighting2d");
     }
     if name.starts_with("acacia_terrain3d") {
@@ -396,9 +396,9 @@ pub(crate) fn inferred_ffi_package(name: &str) -> Option<&'static str> {
         return Some("acacia-rendering2d");
     }
     if name.starts_with("acacia_camera3d")
-        || name.starts_with("acacia_light_")
-        || name.starts_with("acacia_line_renderer3d")
-        || name.starts_with("acacia_trail_renderer3d")
+        || name.starts_with("acacia_light3d_")
+        || name.starts_with("acacia_line_renderer")
+        || name.starts_with("acacia_trail_renderer")
         || name.starts_with("acacia_billboard_renderer")
         || name.starts_with("acacia_decal")
         || name.starts_with("acacia_mesh_filter")
@@ -407,10 +407,7 @@ pub(crate) fn inferred_ffi_package(name: &str) -> Option<&'static str> {
     {
         return Some("acacia-rendering3d");
     }
-    if name.starts_with("acacia_render2d")
-        || name.starts_with("acacia_texture_atlas")
-        || name.starts_with("acacia_render2d_sprite_renderer")
-    {
+    if name.starts_with("acacia_sprite_") || name.starts_with("acacia_texture_atlas") {
         return Some("acacia-rendering2d");
     }
     if [
@@ -431,6 +428,7 @@ pub(crate) fn inferred_ffi_package(name: &str) -> Option<&'static str> {
         "acacia_gizmos",
         "acacia_graphics",
         "acacia_render",
+        "acacia_runtime_texture",
         "acacia_shader",
         "acacia_texture",
     ]

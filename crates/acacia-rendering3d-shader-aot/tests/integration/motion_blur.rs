@@ -4,7 +4,7 @@ use acacia_gpu::GpuDevice;
 use acacia_post::{MotionBlurConfig, MotionBlurFeature};
 use acacia_render::config::insert_feature_in_canonical_order;
 use acacia_render::{FrameTarget, RenderPipeline};
-use acacia_render3d::{Camera3D, CameraEffects, MeshFilter3D, MeshRenderer3D};
+use acacia_render3d::{Camera3D, CameraEffects, MeshFilter, MeshRenderer};
 use glam::Vec2;
 
 use crate::motion_vectors::{covering, spawn_cube, unlit_blue};
@@ -21,8 +21,8 @@ impl BlurView {
     fn new(gpu: &GpuDevice, samples: u32, amount: f32) -> Self {
         let (mut app, target, camera) = composed_mixed_app(gpu, false, &[], true, samples);
         look_orthographically(&mut app, camera);
-        app.world.register_component::<MeshFilter3D>("MeshFilter3D");
-        app.world.register_component::<MeshRenderer3D>("MeshRenderer3D");
+        app.world.register_component::<MeshFilter>("MeshFilter");
+        app.world.register_component::<MeshRenderer>("MeshRenderer");
         app.world.get_component_mut::<Camera3D>(camera).unwrap().effects = CameraEffects::MOTION_BLUR;
         let cube = spawn_cube(&mut app, unlit_blue(), Vec2::new(8.0, 24.0));
         spawn_cube(&mut app, unlit_blue(), Vec2::new(44.0, 24.0));

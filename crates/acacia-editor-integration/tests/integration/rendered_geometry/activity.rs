@@ -50,7 +50,7 @@ fn authored_activity_and_layers_control_rendered_geometry() {
         component(&mut world, node, "acacia.core.Disabled");
         cases.push((node, world, false));
     }
-    for (node, kind) in [("Box", "MeshRenderer3D"), ("Camera", "Camera3D")] {
+    for (node, kind) in [("Box", "MeshRenderer"), ("Camera", "Camera3D")] {
         let mut world = baseline.clone();
         acacia_node::set_component_table_enabled(component(&mut world, node, kind), false);
         cases.push((kind, world.clone(), false));

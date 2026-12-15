@@ -14,7 +14,7 @@ public abstract class ImportedMorphBinding
 {
     private readonly ulong _bindingSignature;
 
-    protected ImportedMorphBinding(SkinnedMeshRenderer3D renderer, ulong bindingSignature)
+    protected ImportedMorphBinding(SkinnedMeshRenderer renderer, ulong bindingSignature)
     {
         ArgumentNullException.ThrowIfNull(renderer);
 
@@ -23,7 +23,7 @@ public abstract class ImportedMorphBinding
     }
 
     /// <summary>The renderer whose morph targets this binding drives.</summary>
-    public SkinnedMeshRenderer3D Renderer { get; }
+    public SkinnedMeshRenderer Renderer { get; }
 
     /// <summary>True once the bound renderer's morph target data has finished loading.</summary>
     public bool IsReady => Renderer.IsReady;
@@ -37,13 +37,13 @@ public abstract class ImportedMorphBinding
     /// </summary>
     protected float Get(string name)
     {
-        byte[] bytes = SkinnedMeshRenderer3D.EncodeBlendShapeName(name);
+        byte[] bytes = SkinnedMeshRenderer.EncodeBlendShapeName(name);
         unsafe
         {
             float weight;
             fixed (byte* ptr = bytes)
             {
-                SkinnedMeshRenderer3D.ThrowIfFailed(
+                SkinnedMeshRenderer.ThrowIfFailed(
                     NativeMethods.acacia_skinned_mesh_renderer_get_morph_binding_weight(
                         Renderer.Entity.Inner,
                         _bindingSignature,
@@ -61,12 +61,12 @@ public abstract class ImportedMorphBinding
     /// </summary>
     protected void Set(string name, float value)
     {
-        byte[] bytes = SkinnedMeshRenderer3D.EncodeBlendShapeName(name);
+        byte[] bytes = SkinnedMeshRenderer.EncodeBlendShapeName(name);
         unsafe
         {
             fixed (byte* ptr = bytes)
             {
-                SkinnedMeshRenderer3D.ThrowIfFailed(
+                SkinnedMeshRenderer.ThrowIfFailed(
                     NativeMethods.acacia_skinned_mesh_renderer_set_morph_binding_weight(
                         Renderer.Entity.Inner,
                         _bindingSignature,

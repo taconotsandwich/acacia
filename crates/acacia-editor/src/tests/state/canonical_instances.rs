@@ -31,14 +31,14 @@ fn canonical_component_entry(
     (key.descriptor_id().to_string(), acacia_binary::Value::Table(payload))
 }
 
-/// The MeshFilter3D/MeshRenderer3D descriptors exactly as the render package
+/// The MeshFilter/MeshRenderer descriptors exactly as the render package
 /// registers them (`mesh_filter_serde.rs` / `mesh_renderer_serde.rs`), so the
 /// manifest ids match what `canonical_component_entry` derives from the keys.
 fn render3d_component_manifest() -> DescriptorManifest {
     let mut mesh_filter = acacia_api_desc::component_descriptor!(
-        DescriptorKey::new("acacia.render3d.MeshFilter3D").unwrap(),
-        "MeshFilter3D",
-        "MeshFilter3D",
+        DescriptorKey::new("acacia.render3d.MeshFilter").unwrap(),
+        "MeshFilter",
+        "MeshFilter",
         ComponentCategory::Rendering,
         ComponentClassification::authoring(),
         ComponentDimension::Requires3D,
@@ -50,9 +50,9 @@ fn render3d_component_manifest() -> DescriptorManifest {
     ));
 
     let mut mesh_renderer = acacia_api_desc::component_descriptor!(
-        DescriptorKey::new("acacia.render3d.MeshRenderer3D").unwrap(),
-        "MeshRenderer3D",
-        "MeshRenderer3D",
+        DescriptorKey::new("acacia.render3d.MeshRenderer").unwrap(),
+        "MeshRenderer",
+        "MeshRenderer",
         ComponentCategory::Rendering,
         ComponentClassification::authoring(),
         ComponentDimension::Requires3D,
@@ -88,12 +88,12 @@ fn render3d_component_manifest() -> DescriptorManifest {
 fn canonical_mesh_components(mesh_id: &str, material_id: &str) -> acacia_binary::Table {
     let mut components = acacia_binary::Table::new();
     let (filter_key, filter_payload) = canonical_component_entry(
-        "acacia.render3d.MeshFilter3D",
+        "acacia.render3d.MeshFilter",
         &[("Mesh", acacia_binary::Value::String(mesh_id.to_string()))],
     );
     components.insert(filter_key, filter_payload);
     let (renderer_key, renderer_payload) = canonical_component_entry(
-        "acacia.render3d.MeshRenderer3D",
+        "acacia.render3d.MeshRenderer",
         &[
             ("Material", acacia_binary::Value::String(material_id.to_string())),
             ("SortLayer", acacia_binary::Value::Integer(0)),
@@ -189,7 +189,7 @@ fn imported_fragment_canonical_components_show_field_values_in_inspector() {
             .inspector_fields
             .iter()
             .find(|field| field.field_key == "Mesh")
-            .unwrap_or_else(|| panic!("{name} shows a MeshFilter3D Mesh row"));
+            .unwrap_or_else(|| panic!("{name} shows a MeshFilter Mesh row"));
         assert_eq!(
             mesh_row.value, mesh_id,
             "{name} Mesh shows the fragment's mesh id, not a default"
@@ -199,7 +199,7 @@ fn imported_fragment_canonical_components_show_field_values_in_inspector() {
             .inspector_fields
             .iter()
             .find(|field| field.field_key == "Material")
-            .unwrap_or_else(|| panic!("{name} shows a MeshRenderer3D Material row"));
+            .unwrap_or_else(|| panic!("{name} shows a MeshRenderer Material row"));
         assert_eq!(
             material_row.value, material_id,
             "{name} Material shows the fragment's material id, not a default"
@@ -234,7 +234,7 @@ fn canonical_fragment_override_round_trips_in_canonical_encoding() {
 
     // Writing the baseline value back records no delta (decoded baseline compare).
     state
-        .set_selected_node_component_field("MeshRenderer3D", "Material", KNOB_MATERIAL_ID)
+        .set_selected_node_component_field("MeshRenderer", "Material", KNOB_MATERIAL_ID)
         .unwrap();
     assert!(
         state.nodes[0].overrides.is_none(),
@@ -243,13 +243,13 @@ fn canonical_fragment_override_round_trips_in_canonical_encoding() {
 
     let new_material = "5ca19a6e-1234-4abc-8000-0000deadbeef";
     state
-        .set_selected_node_component_field("MeshRenderer3D", "Material", new_material)
+        .set_selected_node_component_field("MeshRenderer", "Material", new_material)
         .unwrap();
 
     // The recorded delta must use the fragment's canonical encoding
     // (components.<descriptor-id>.fields.<field-id>) so the engine's deep
     // merge lands it inside the canonical payload, not next to it.
-    let renderer_key = DescriptorKey::new("acacia.render3d.MeshRenderer3D").unwrap();
+    let renderer_key = DescriptorKey::new("acacia.render3d.MeshRenderer").unwrap();
     let material_field_id = FieldId::from_component_field(&renderer_key, "Material").to_string();
     let overrides = state.nodes[0].overrides.as_ref().expect("override delta recorded");
     let delta_fields = overrides
@@ -299,7 +299,7 @@ fn canonical_fragment_override_round_trips_in_canonical_encoding() {
     let renderer_descriptor = render3d_component_manifest()
         .components
         .into_iter()
-        .find(|descriptor| descriptor.name == "MeshRenderer3D")
+        .find(|descriptor| descriptor.name == "MeshRenderer")
         .unwrap();
     let decoded = acacia_node::file::decode_component_fields(&renderer_descriptor, &payload.fields)
         .expect("merged field ids stay manifest-mappable");
@@ -311,7 +311,7 @@ fn canonical_fragment_override_round_trips_in_canonical_encoding() {
 
     // Revert removes the canonical delta entirely.
     state
-        .revert_instance_property(&knob_id, "MeshRenderer3D", "Material")
+        .revert_instance_property(&knob_id, "MeshRenderer", "Material")
         .unwrap();
     assert!(state.nodes[0].overrides.is_none(), "revert prunes the canonical delta");
 }

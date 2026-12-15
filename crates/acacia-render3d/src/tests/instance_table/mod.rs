@@ -4,7 +4,7 @@ use bytemuck::Zeroable;
 use glam::{Mat4, Quat, Vec3};
 
 use super::{InstanceTable, install_instance_table, sync_instance_table};
-use crate::components::{BillboardRenderer, MaterialId, MeshRenderer3D};
+use crate::components::{BillboardRenderer, MaterialId, MeshRenderer};
 use crate::instance_buffer::{InstanceData, hash_material_id};
 use crate::lod::{LodCrossfade, LodIndex};
 use crate::static_instances::InstanceRange;
@@ -12,7 +12,7 @@ use crate::static_instances::InstanceRange;
 fn world() -> World {
     let mut world = World::new();
     world.register_component::<WorldTransform3D>("WorldTransform3D");
-    world.register_component::<MeshRenderer3D>("MeshRenderer3D");
+    world.register_component::<MeshRenderer>("MeshRenderer");
     world.register_component::<BillboardRenderer>("BillboardRenderer");
     world.register_component::<RenderLayers>("RenderLayers");
     world.register_component::<LodIndex>("LodIndex");
@@ -35,7 +35,7 @@ fn model(transform: &WorldTransform3D) -> [[f32; 4]; 4] {
 fn spawn_mesh(world: &mut World, transform: WorldTransform3D) -> Entity {
     let entity = world.spawn();
     world.insert(entity, transform);
-    world.insert(entity, MeshRenderer3D::default());
+    world.insert(entity, MeshRenderer::default());
     entity
 }
 
@@ -67,7 +67,7 @@ fn sync_writes_one_record_per_renderable_entity() {
     let mesh = spawn_mesh(&mut world, transform);
     world.insert(mesh, RenderLayers(0b100));
     world.insert(mesh, LodIndex(2));
-    let material = world.get_component::<MeshRenderer3D>(mesh).unwrap().material;
+    let material = world.get_component::<MeshRenderer>(mesh).unwrap().material;
     let unrendered = world.spawn();
     world.insert(unrendered, at(Vec3::ZERO));
 
@@ -175,7 +175,7 @@ fn removing_the_renderer_or_despawning_frees_the_slot() {
     let removed_slot = table(&world).slot_of(removed).unwrap();
     let despawned_slot = table(&world).slot_of(despawned).unwrap();
 
-    assert!(world.remove_component::<MeshRenderer3D>(removed));
+    assert!(world.remove_component::<MeshRenderer>(removed));
     assert!(world.despawn(despawned));
     assert_eq!(frame(&mut world), 2);
     let table_ref = table(&world);
@@ -209,7 +209,7 @@ fn inactive_entities_and_disabled_renderers_hold_no_slot() {
     assert_eq!(table(&world).entity_count(), 2);
 
     world.set_active(deactivated, false);
-    assert!(world.set_component_enabled::<MeshRenderer3D>(disabled, false));
+    assert!(world.set_component_enabled::<MeshRenderer>(disabled, false));
     frame(&mut world);
     assert_eq!(table(&world).slot_of(deactivated), None);
     assert_eq!(table(&world).slot_of(disabled), None);
@@ -217,7 +217,7 @@ fn inactive_entities_and_disabled_renderers_hold_no_slot() {
 
     move_to(&mut world, deactivated, Vec3::splat(4.0));
     world.set_active(deactivated, true);
-    assert!(world.set_component_enabled::<MeshRenderer3D>(disabled, true));
+    assert!(world.set_component_enabled::<MeshRenderer>(disabled, true));
     frame(&mut world);
     let table = table(&world);
     assert_eq!(table.entity_count(), 2);
@@ -350,7 +350,7 @@ fn billboards_sync_base_extents_settle_motion_and_support_teleports() {
             .set_crossfade(switched, 0.35)
             .is_some()
     );
-    world.remove::<MeshRenderer3D>(switched);
+    world.remove::<MeshRenderer>(switched);
     world.insert(
         switched,
         BillboardRenderer {
@@ -367,9 +367,9 @@ fn billboards_sync_base_extents_settle_motion_and_support_teleports() {
     world.remove::<BillboardRenderer>(switched);
     world.insert(
         switched,
-        MeshRenderer3D {
+        MeshRenderer {
             material,
-            ..MeshRenderer3D::default()
+            ..MeshRenderer::default()
         },
     );
     frame(&mut world);
@@ -598,8 +598,8 @@ fn gpu_init_and_upload_planning_compute_growth_offsets_and_counts() {
 
 #[test]
 fn sync_populates_bounding_spheres_for_meshes_skins_and_billboards() {
-    use crate::components::MeshFilter3D;
-    use crate::skinned_mesh::SkinnedMeshRenderer3D;
+    use crate::components::MeshFilter;
+    use crate::skinned_mesh::SkinnedMeshRenderer;
     use acacia_core::{Aabb3D, SkinInfluence};
     use acacia_loader::Handle;
     use acacia_mesh::{Mesh, MeshVertexAttributes};
@@ -624,8 +624,8 @@ fn sync_populates_bounding_spheres_for_meshes_skins_and_billboards() {
     };
 
     let mut world = world();
-    world.register_component::<MeshFilter3D>("MeshFilter3D");
-    world.register_component::<SkinnedMeshRenderer3D>("SkinnedMeshRenderer3D");
+    world.register_component::<MeshFilter>("MeshFilter");
+    world.register_component::<SkinnedMeshRenderer>("SkinnedMeshRenderer");
 
     let base_mesh = mesh_with_bounds(Vec3::splat(-1.0), Vec3::splat(1.0));
     let lod1_mesh = mesh_with_bounds(Vec3::ZERO, Vec3::splat(4.0));
@@ -641,24 +641,24 @@ fn sync_populates_bounding_spheres_for_meshes_skins_and_billboards() {
     );
     world.insert(
         mesh_entity,
-        MeshFilter3D {
+        MeshFilter {
             mesh: base_mesh.clone(),
             lod_meshes: vec![base_mesh.clone(), lod1_mesh],
         },
     );
-    world.insert(mesh_entity, MeshRenderer3D::default());
+    world.insert(mesh_entity, MeshRenderer::default());
 
     let skinned_entity = world.spawn();
     world.insert(skinned_entity, at(Vec3::new(0.0, 5.0, 0.0)));
     world.insert(
         skinned_entity,
-        MeshFilter3D {
+        MeshFilter {
             mesh: base_mesh.clone(),
             lod_meshes: Vec::new(),
         },
     );
-    world.insert(skinned_entity, MeshRenderer3D::default());
-    let mut skin = SkinnedMeshRenderer3D::default();
+    world.insert(skinned_entity, MeshRenderer::default());
+    let mut skin = SkinnedMeshRenderer::default();
     skin.set_skinning(
         vec![Mat4::from_translation(Vec3::new(20.0, 0.0, 0.0))],
         vec![SkinInfluence::from_arrays([0; 4], [1.0, 0.0, 0.0, 0.0])],
@@ -708,8 +708,8 @@ fn sync_populates_bounding_spheres_for_meshes_skins_and_billboards() {
         assert!((mesh_rec.bounds_radius - Vec3::splat(2.0).length() * 2.0).abs() < 1e-5);
     }
 
-    // Disabling SkinnedMeshRenderer3D falls back to the unskinned mesh bounds.
-    assert!(world.set_component_enabled::<SkinnedMeshRenderer3D>(skinned_entity, false));
+    // Disabling SkinnedMeshRenderer falls back to the unskinned mesh bounds.
+    assert!(world.set_component_enabled::<SkinnedMeshRenderer>(skinned_entity, false));
     frame(&mut world);
     {
         let t = table(&world);

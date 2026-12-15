@@ -45,7 +45,7 @@ fn a_software_cursor_is_unsupported() {
 #[cfg(feature = "window")]
 mod window {
     use super::*;
-    use acacia_gpu::runtime_texture::{RuntimeTexture, RuntimeTextureFormat, Tex2DRegistry};
+    use acacia_gpu::runtime_texture::{RuntimeTexture, RuntimeTextureFormat, RuntimeTextureRegistry};
     use acacia_rhi::Handle;
     use acacia_scripting_core::error_buffer::peek_last_error;
     use acacia_window::{CursorIcon, PRIMARY_WINDOW_ID, WindowCommand, WindowCommands, WindowCursorImage};
@@ -58,7 +58,7 @@ mod window {
             custom_images: true,
             ..PointerCapabilities::default()
         });
-        let mut registry = Tex2DRegistry::new();
+        let mut registry = RuntimeTextureRegistry::new();
         let handle = registry.create(width, height, format).expect("a texture with an area");
         let texture = registry.get_mut(handle).expect("just created");
         for (index, byte) in texture.cpu_buffer.iter_mut().enumerate() {
@@ -169,7 +169,7 @@ mod window {
     #[test]
     fn a_handle_that_names_no_texture_is_refused() {
         let (mut world, handle) = world_with_texture(1, 1, RuntimeTextureFormat::RGBA8);
-        world.resource_mut::<Tex2DRegistry>().destroy(handle);
+        world.resource_mut::<RuntimeTextureRegistry>().destroy(handle);
         enter_world(&mut world, |_| {
             assert_eq!(
                 acacia_cursor_set_custom(handle.to_bits(), 0.0, 0.0, 0),

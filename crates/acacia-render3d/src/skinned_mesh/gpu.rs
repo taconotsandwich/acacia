@@ -18,7 +18,7 @@ use super::position_stream::PositionStreamEntry;
 use super::shared::SharedBuffers;
 use super::static_morph::StaticMorphEntry;
 use super::topology::MeshTopology;
-use super::{SkinnedMeshDeformerGpu, SkinnedMeshRenderer3D};
+use super::{SkinnedMeshDeformerGpu, SkinnedMeshRenderer};
 
 #[derive(Clone, Debug)]
 struct SkinnedInputState {
@@ -39,7 +39,7 @@ impl SkinnedInputState {
         params: GpuBufferId,
         params_value: DeformationParams,
         layout: DeformationInputLayout,
-        renderer: &SkinnedMeshRenderer3D,
+        renderer: &SkinnedMeshRenderer,
     ) -> Self {
         Self {
             deformation_inputs,
@@ -207,7 +207,7 @@ impl SkinnedMeshGpuStore {
         &mut self,
         entity: Entity,
         mesh: Arc<Mesh>,
-        renderer: &SkinnedMeshRenderer3D,
+        renderer: &SkinnedMeshRenderer,
         base_vertices: GpuBufferId,
         gpu: &GpuDevice,
         buffers: &mut BufferStore,
@@ -311,7 +311,7 @@ impl SkinnedMeshGpuStore {
         &mut self,
         entity: Entity,
         entry: &mut SkinnedMeshGpuBuffer,
-        renderer: &SkinnedMeshRenderer3D,
+        renderer: &SkinnedMeshRenderer,
         layout: DeformationInputLayout,
         deformer: &SkinnedMeshDeformerGpu,
         gpu: &GpuDevice,
@@ -573,7 +573,7 @@ fn same_targets(entry: Option<&Arc<MorphTargetSet>>, renderer: Option<&Arc<Morph
     }
 }
 
-fn renderer_layout(renderer: &SkinnedMeshRenderer3D, vertex_count: usize) -> DeformationInputLayout {
+fn renderer_layout(renderer: &SkinnedMeshRenderer, vertex_count: usize) -> DeformationInputLayout {
     let skinned = is_skinned(renderer);
     DeformationInputLayout::new(
         if skinned { vertex_count } else { 0 },
@@ -601,7 +601,7 @@ struct EntryInputs {
 
 impl SkinnedMeshGpuBuffer {
     /// Takes `inputs`, packed from `renderer` as it is now.
-    fn set_inputs(&mut self, inputs: EntryInputs, renderer: &SkinnedMeshRenderer3D) {
+    fn set_inputs(&mut self, inputs: EntryInputs, renderer: &SkinnedMeshRenderer) {
         self.input_state = SkinnedInputState::new(
             inputs.deformation_inputs,
             inputs.params,
@@ -617,7 +617,7 @@ impl SkinnedMeshGpuBuffer {
 #[allow(clippy::too_many_arguments)]
 fn create_entry(
     mesh: Arc<Mesh>,
-    renderer: &SkinnedMeshRenderer3D,
+    renderer: &SkinnedMeshRenderer,
     base_vertices: GpuBufferId,
     morph_deltas: Option<GpuBufferId>,
     layout: DeformationInputLayout,
@@ -678,7 +678,7 @@ fn create_entry(
 /// `renderer`'s inputs packed in `layout`, its parameters, and the bind group
 /// over them and `targets`. None, holding no buffer, when binding fails.
 fn create_inputs(
-    renderer: &SkinnedMeshRenderer3D,
+    renderer: &SkinnedMeshRenderer,
     vertex_count: u32,
     layout: DeformationInputLayout,
     targets: EntryTargets,
@@ -737,7 +737,7 @@ fn plan_skinned_update(
     skin_matrices_revision: u64,
     current_params: DeformationParams,
     vertex_count: usize,
-    renderer: &SkinnedMeshRenderer3D,
+    renderer: &SkinnedMeshRenderer,
     layout: DeformationInputLayout,
 ) -> SkinnedUpdatePlan {
     let params = deformation_params(vertex_count, renderer, layout);
@@ -753,7 +753,7 @@ fn plan_skinned_update(
 fn update_skinned_input_state(
     state: &mut SkinnedInputState,
     vertex_count: usize,
-    renderer: &SkinnedMeshRenderer3D,
+    renderer: &SkinnedMeshRenderer,
     buffers: &BufferStore,
     uploads: &mut FrameUploadBatch,
 ) -> Result<(), acacia_gpu::GpuError> {
@@ -807,7 +807,7 @@ fn update_skinned_input_state(
 
 fn deformation_params(
     vertex_count: usize,
-    renderer: &SkinnedMeshRenderer3D,
+    renderer: &SkinnedMeshRenderer,
     layout: DeformationInputLayout,
 ) -> DeformationParams {
     let skinned = if is_skinned(renderer) { FLAG_SKINNED } else { 0 };
@@ -823,7 +823,7 @@ fn deformation_params(
     }
 }
 
-fn pack_deformation_inputs(renderer: &SkinnedMeshRenderer3D, layout: DeformationInputLayout) -> Vec<u32> {
+fn pack_deformation_inputs(renderer: &SkinnedMeshRenderer, layout: DeformationInputLayout) -> Vec<u32> {
     let mut words = vec![0; layout.total_words];
     if is_skinned(renderer) {
         let influences = pack_influences(renderer.influences());

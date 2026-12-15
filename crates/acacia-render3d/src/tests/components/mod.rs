@@ -22,7 +22,7 @@ fn mesh_handle_with_indices(index_count: usize) -> Handle<Mesh> {
 
 #[test]
 fn lod_mesh_selects_indexed_lod_when_in_range() {
-    let filter = MeshFilter3D {
+    let filter = MeshFilter {
         mesh: mesh_handle_with_indices(3),
         lod_meshes: vec![
             mesh_handle_with_indices(30),
@@ -37,7 +37,7 @@ fn lod_mesh_selects_indexed_lod_when_in_range() {
 
 #[test]
 fn lod_mesh_falls_back_to_primary_when_empty() {
-    let filter = MeshFilter3D {
+    let filter = MeshFilter {
         mesh: mesh_handle_with_indices(3),
         lod_meshes: Vec::new(),
     };
@@ -47,7 +47,7 @@ fn lod_mesh_falls_back_to_primary_when_empty() {
 
 #[test]
 fn lod_mesh_falls_back_to_primary_when_out_of_range() {
-    let filter = MeshFilter3D {
+    let filter = MeshFilter {
         mesh: mesh_handle_with_indices(3),
         lod_meshes: vec![mesh_handle_with_indices(30)],
     };
@@ -57,8 +57,8 @@ fn lod_mesh_falls_back_to_primary_when_out_of_range() {
 
 #[test]
 fn component_names_match_3d_public_api() {
-    assert_eq!(MeshFilter3D::name(), "MeshFilter3D");
-    assert_eq!(MeshRenderer3D::name(), "MeshRenderer3D");
+    assert_eq!(MeshFilter::name(), "MeshFilter");
+    assert_eq!(MeshRenderer::name(), "MeshRenderer");
     assert_eq!(BillboardRenderer::name(), "BillboardRenderer");
 }
 

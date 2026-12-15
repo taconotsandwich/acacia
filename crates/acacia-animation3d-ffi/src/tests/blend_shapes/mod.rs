@@ -14,7 +14,7 @@ fn setup_world() -> World {
     world.register_component::<MorphTargetRef>("MorphTargetRef");
     world.register_component::<MorphWeights>("MorphWeights");
     world.register_component::<ScriptedMorphWeights>("ScriptedMorphWeights");
-    world.register_component::<SkinnedMeshRenderer3D>("SkinnedMeshRenderer3D");
+    world.register_component::<SkinnedMeshRenderer>("SkinnedMeshRenderer");
     world
 }
 

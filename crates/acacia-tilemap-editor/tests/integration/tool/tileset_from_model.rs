@@ -3,7 +3,7 @@ use super::*;
 use acacia_core::Entity;
 use acacia_ecs::{World, WorldTransform3D};
 use acacia_editor_host::model_meshes::{ModelMesh, ModelMeshReader};
-use acacia_render3d::{MeshFilter3D, MeshRenderer3D};
+use acacia_render3d::{MeshFilter, MeshRenderer};
 use acacia_tilemap::tilemap3d::{StoredTileCollisionKind3D, StoredTileset3D};
 use glam::{Affine3A, Vec3};
 
@@ -22,10 +22,10 @@ pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
 }
 
 fn read_model_mesh(world: &World, entity: Entity) -> Result<Option<ModelMesh>, &'static str> {
-    let Some(filter) = world.get::<MeshFilter3D>(entity) else {
+    let Some(filter) = world.get::<MeshFilter>(entity) else {
         return Ok(None);
     };
-    let renderer = world.get::<MeshRenderer3D>(entity).ok_or("has no material renderer")?;
+    let renderer = world.get::<MeshRenderer>(entity).ok_or("has no material renderer")?;
     let transform = world.get::<WorldTransform3D>(entity).ok_or("has no 3D transform")?;
     Ok(Some(ModelMesh {
         mesh: filter.mesh.id(),

@@ -10,13 +10,13 @@ public sealed class SpriteRenderer : Renderer2D
     internal SpriteRenderer(EntityRef entity) : base(entity) { }
 
     /// <summary>Add a sprite renderer with white tint, visible, and sorting order zero.</summary>
-    public static unsafe SpriteRenderer Add(EntityRef entity, AssetRef<Sprite> sprite)
+    public static unsafe SpriteRenderer Add(EntityRef entity, AssetRef<SpriteAsset> sprite)
     {
         RuntimeReferenceGuards.RequireAssetId(sprite.Id, nameof(sprite));
         EntityGuards.EnsureAlive(entity.Inner);
         byte* idBytes = stackalloc byte[16];
         UuidConvert.ToBigEndian(sprite.Id.Value, new Span<byte>(idBytes, 16));
-        ThrowIfFailed(NativeMethods.acacia_render2d_sprite_renderer_add(entity.Inner, (nint)idBytes));
+        ThrowIfFailed(NativeMethods.acacia_sprite_renderer_add(entity.Inner, (nint)idBytes));
         return (SpriteRenderer)NativeComponentCache.GetOrCreate(
             entity.Inner, ManagedComponentKind.SpriteRenderer, () => new SpriteRenderer(entity))!;
     }
@@ -25,7 +25,7 @@ public sealed class SpriteRenderer : Renderer2D
     public static void Remove(EntityRef entity)
     {
         EntityGuards.EnsureAlive(entity.Inner);
-        ThrowIfFailed(NativeMethods.acacia_render2d_sprite_renderer_remove(entity.Inner));
+        ThrowIfFailed(NativeMethods.acacia_sprite_renderer_remove(entity.Inner));
         NativeComponentCache.Remove(entity.Inner, ManagedComponentKind.SpriteRenderer);
     }
 
@@ -42,13 +42,13 @@ public sealed class SpriteRenderer : Renderer2D
         get
         {
             Color color;
-            ThrowIfFailed(NativeMethods.acacia_render2d_sprite_renderer_get_color(Entity.Inner, (nint)(&color)));
+            ThrowIfFailed(NativeMethods.acacia_sprite_renderer_get_color(Entity.Inner, (nint)(&color)));
             return color;
         }
         set
         {
             Color color = value;
-            ThrowIfFailed(NativeMethods.acacia_render2d_sprite_renderer_set_color(Entity.Inner, (nint)(&color)));
+            ThrowIfFailed(NativeMethods.acacia_sprite_renderer_set_color(Entity.Inner, (nint)(&color)));
         }
     }
 
@@ -63,21 +63,21 @@ public sealed class SpriteRenderer : Renderer2D
         get
         {
             Color fill;
-            ThrowIfFailed(NativeMethods.acacia_render2d_sprite_renderer_get_fill(Entity.Inner, (nint)(&fill)));
+            ThrowIfFailed(NativeMethods.acacia_sprite_renderer_get_fill(Entity.Inner, (nint)(&fill)));
             return fill;
         }
         set
         {
             Color fill = value;
-            ThrowIfFailed(NativeMethods.acacia_render2d_sprite_renderer_set_fill(Entity.Inner, (nint)(&fill)));
+            ThrowIfFailed(NativeMethods.acacia_sprite_renderer_set_fill(Entity.Inner, (nint)(&fill)));
         }
     }
 
     /// <summary>Horizontal flip.</summary>
     public bool FlipX
     {
-        get => ReadBool(NativeMethods.acacia_render2d_sprite_renderer_get_flip_x(Entity.Inner), nameof(FlipX));
-        set => ThrowIfFailed(NativeMethods.acacia_render2d_sprite_renderer_set_flip_x(
+        get => ReadBool(NativeMethods.acacia_sprite_renderer_get_flip_x(Entity.Inner), nameof(FlipX));
+        set => ThrowIfFailed(NativeMethods.acacia_sprite_renderer_set_flip_x(
             Entity.Inner,
             (byte)(value ? 1 : 0)));
     }
@@ -85,8 +85,8 @@ public sealed class SpriteRenderer : Renderer2D
     /// <summary>Vertical flip.</summary>
     public bool FlipY
     {
-        get => ReadBool(NativeMethods.acacia_render2d_sprite_renderer_get_flip_y(Entity.Inner), nameof(FlipY));
-        set => ThrowIfFailed(NativeMethods.acacia_render2d_sprite_renderer_set_flip_y(
+        get => ReadBool(NativeMethods.acacia_sprite_renderer_get_flip_y(Entity.Inner), nameof(FlipY));
+        set => ThrowIfFailed(NativeMethods.acacia_sprite_renderer_set_flip_y(
             Entity.Inner,
             (byte)(value ? 1 : 0)));
     }
@@ -98,8 +98,8 @@ public sealed class SpriteRenderer : Renderer2D
     /// </remarks>
     public bool Visible
     {
-        get => ReadBool(NativeMethods.acacia_render2d_sprite_renderer_get_visible(Entity.Inner), nameof(Visible));
-        set => ThrowIfFailed(NativeMethods.acacia_render2d_sprite_renderer_set_visible(
+        get => ReadBool(NativeMethods.acacia_sprite_renderer_get_visible(Entity.Inner), nameof(Visible));
+        set => ThrowIfFailed(NativeMethods.acacia_sprite_renderer_set_visible(
             Entity.Inner,
             (byte)(value ? 1 : 0)));
     }
@@ -109,7 +109,7 @@ public sealed class SpriteRenderer : Renderer2D
     {
         get
         {
-            int value = NativeMethods.acacia_render2d_sprite_renderer_get_sorting_order(Entity.Inner);
+            int value = NativeMethods.acacia_sprite_renderer_get_sorting_order(Entity.Inner);
             if (value == int.MinValue)
                 throw new InvalidOperationException(
                     NativeErrors.Describe("Native SpriteRenderer sorting order read failed", StatusCode.InternalError));
@@ -119,13 +119,13 @@ public sealed class SpriteRenderer : Renderer2D
         {
             if (value < short.MinValue || value > short.MaxValue)
                 throw new ArgumentOutOfRangeException(nameof(value), value, "SortingOrder must fit in a signed 16-bit integer.");
-            ThrowIfFailed(NativeMethods.acacia_render2d_sprite_renderer_set_sorting_order(
+            ThrowIfFailed(NativeMethods.acacia_sprite_renderer_set_sorting_order(
                 Entity.Inner,
                 value));
         }
     }
 
-    /// <summary>The displayed <see cref="Sprite"/> asset.</summary>
+    /// <summary>The displayed <see cref="SpriteAsset"/> asset.</summary>
     /// <remarks>
     /// Setting this writes through to the underlying ECS component via FFI.
     /// The new handle is resolved through the world's AssetServer so it
@@ -133,22 +133,23 @@ public sealed class SpriteRenderer : Renderer2D
     /// pre-load the sprite to keep it alive, the renderer will hold the
     /// reference once set.
     /// </remarks>
-    public unsafe AssetRef<Sprite> Sprite
+    public unsafe AssetRef<SpriteAsset> Sprite
     {
         get
         {
             byte* idBytes = stackalloc byte[16];
-            StatusCode status = NativeMethods.acacia_render2d_sprite_renderer_get_sprite(
+            StatusCode status = NativeMethods.acacia_sprite_renderer_get_sprite(
                 Entity.Inner, (IntPtr)idBytes);
             ThrowIfFailed(status);
-            return AssetRef<Sprite>.From(AssetId.From(UuidConvert.FromBigEndian(new ReadOnlySpan<byte>(idBytes, 16))));
+            return AssetRef<SpriteAsset>.From(
+                AssetId.From(UuidConvert.FromBigEndian(new ReadOnlySpan<byte>(idBytes, 16))));
         }
         set
         {
             RuntimeReferenceGuards.RequireAssetId(value.Id, nameof(value));
             byte* idBytes = stackalloc byte[16];
             UuidConvert.ToBigEndian(value.Id.Value, new Span<byte>(idBytes, 16));
-            StatusCode status = NativeMethods.acacia_render2d_sprite_renderer_set_sprite(
+            StatusCode status = NativeMethods.acacia_sprite_renderer_set_sprite(
                 Entity.Inner, (IntPtr)idBytes);
             ThrowIfFailed(status);
         }

@@ -7,7 +7,7 @@ use acacia_core::Entity;
 use acacia_ecs::Resource;
 use acacia_ecs::World;
 use acacia_gpu::{
-    GpuDevice, RenderTexture, RenderTextureFormat, RenderTextureRegistry, RuntimeTextureFormat, Tex2DRegistry,
+    GpuDevice, RenderTexture, RenderTextureFormat, RenderTextureRegistry, RuntimeTextureFormat, RuntimeTextureRegistry,
     TextureStore,
 };
 use acacia_render::feature::RenderFeature;
@@ -298,7 +298,7 @@ fn an_element_shows_the_image_decoded_into_a_texture() {
     let image = acacia_image::decode_image(&bmp([255, 255, 0], [0, 255, 255])).expect("a BMP decodes");
     assert_eq!((image.width, image.height), (4, 2));
     let mut authored = gallery::authored("", "", false, SIZE);
-    let mut registry = Tex2DRegistry::new();
+    let mut registry = RuntimeTextureRegistry::new();
     let mut textures = TextureStore::new();
     let texture = registry
         .create(image.width, image.height, RuntimeTextureFormat::RGBA8Srgb)
@@ -317,7 +317,7 @@ fn an_element_shows_the_image_decoded_into_a_texture() {
         Some(UiElementImage::Texture(texture.to_bits())),
     )
     .unwrap();
-    let (world, feature) = showing::<Tex2DRegistry>(&gpu, &mut authored, |_| {});
+    let (world, feature) = showing::<RuntimeTextureRegistry>(&gpu, &mut authored, |_| {});
     let shown = render_prepared(&gpu, &world, feature.as_ref(), OUTPUT, CanvasMode::Overlay, [SIZE; 2]);
     // The 32px image stretches the image's two rows over [8, 24] and
     // [24, 40] down.

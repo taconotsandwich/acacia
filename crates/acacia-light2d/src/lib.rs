@@ -2,14 +2,14 @@
 //!
 //! The lighting pipeline provides component descriptors, per-frame GPU light
 //! upload, sprite normal-map rendering, viewport-culling for point lights, and
-//! fullscreen shading with distance attenuation and falloff. `ShadowCaster2D`
+//! fullscreen shading with distance attenuation and falloff. `ShadowCaster`
 //! polygons feed a compute-generated 1D shadow map for each shadowed light.
 //!
 //! Components:
 //! - [`PointLight2D`] — point emitter with radius and falloff.
 //! - [`DirectionalLight2D`] — infinite parallel light.
-//! - [`AmbientLight2D`] — constant background light (per-entity component).
-//! - [`ShadowCaster2D`] — closed polygon occluder in local space.
+//! - [`AmbientLight`] — constant background light (per-entity component).
+//! - [`ShadowCaster`] — closed polygon occluder in local space.
 //! - [`LightActive2D`] — marker resource signalling to the sprite renderer that
 //!   the light2d pass is installed so it can enable normal-map MRT.
 //! - [`LightViewport2D`] — per-frame camera viewport data written by the sprite
@@ -30,13 +30,11 @@ pub mod shader_registry;
 pub mod shadow;
 pub mod shadow_pass;
 
-pub use components::{
-    AmbientLight2D, DirectionalLight2D, LightActive2D, LightViewport2D, PointLight2D, ShadowCaster2D,
-};
+pub use components::{AmbientLight, DirectionalLight2D, LightActive2D, LightViewport2D, PointLight2D, ShadowCaster};
 pub use light_buffer::{GpuLight2D, LightBuffer2D, MAX_LIGHTS_2D};
 pub use node_descriptors::{
-    register_ambient_light_2d_descriptor, register_directional_light_2d_descriptor, register_point_light_2d_descriptor,
-    register_shadow_caster_2d_descriptor,
+    register_ambient_light_descriptor, register_directional_light_2d_descriptor, register_point_light_2d_descriptor,
+    register_shadow_caster_descriptor,
 };
 pub use render_feature::LightRenderFeature2D;
 pub use shadow::ShadowPreparedFrame;
@@ -62,15 +60,15 @@ impl Plugin for LightPlugin2D {
         // Component registration.
         app.world.register_component::<PointLight2D>("PointLight2D");
         app.world.register_component::<DirectionalLight2D>("DirectionalLight2D");
-        app.world.register_component::<AmbientLight2D>("AmbientLight2D");
-        app.world.register_component::<ShadowCaster2D>("ShadowCaster2D");
+        app.world.register_component::<AmbientLight>("AmbientLight");
+        app.world.register_component::<ShadowCaster>("ShadowCaster");
 
         // Node-file descriptor registration (no-op when NodeComponentRegistry absent).
         if let Some(registry) = app.world.get_resource_mut::<NodeComponentRegistry>() {
             register_point_light_2d_descriptor(registry);
             register_directional_light_2d_descriptor(registry);
-            register_ambient_light_2d_descriptor(registry);
-            register_shadow_caster_2d_descriptor(registry);
+            register_ambient_light_descriptor(registry);
+            register_shadow_caster_descriptor(registry);
         }
 
         // Marker resource so the sprite render feature can detect lighting is active.

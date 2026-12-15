@@ -3,7 +3,7 @@
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
 namespace Acacia.Engine.Lighting3D;
 
-public partial class SpotLight3D : global::Acacia.Engine.IEnableableComponent
+public partial class SpotLight : global::Acacia.Engine.IEnableableComponent
 {
     public bool Enabled
     {

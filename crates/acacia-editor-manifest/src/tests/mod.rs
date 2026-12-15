@@ -61,10 +61,10 @@ fn builtin_manifest_contains_core_authoring_components() {
 
     for expected in [
         "Camera3D",
-        "MeshRenderer3D",
+        "MeshRenderer",
         "DirectionalLight3D",
         "PointLight3D",
-        "SpotLight3D",
+        "SpotLight",
         "Collider3D",
         "Rigidbody3D",
         "AudioListener3D",
@@ -163,8 +163,8 @@ fn builtin_manifest_contains_2d_components() {
         // 2D lighting (rendering).
         ("PointLight2D", ComponentCategory::Rendering),
         ("DirectionalLight2D", ComponentCategory::Rendering),
-        ("AmbientLight2D", ComponentCategory::Rendering),
-        ("ShadowCaster2D", ComponentCategory::Rendering),
+        ("AmbientLight", ComponentCategory::Rendering),
+        ("ShadowCaster", ComponentCategory::Rendering),
     ];
 
     for (name, category) in expected {
@@ -285,7 +285,7 @@ fn manifest_types_camera_renderer_fields() {
 /// tint and a centered pivot (not all-zero / invisible), and a fresh
 /// `Camera2D` must arrive enabled at unit zoom. This guards that the
 /// `default_fn` harvest threads real defaults through for the 2D family the
-/// same way it does for `MeshRenderer3D`.
+/// same way it does for `MeshRenderer`.
 #[cfg(feature = "editor-package-acacia-rendering2d")]
 #[test]
 fn sprite_and_camera_2d_defaults_are_sane() {
@@ -357,7 +357,7 @@ fn builtin_manifest_carries_component_dimensions() {
         ("CpuParticleSystem2D", ComponentDimension::Requires2D),
         ("GpuParticleSystem2D", ComponentDimension::Requires2D),
         // 3D renderers / physics / lights require a 3D node.
-        ("MeshRenderer3D", ComponentDimension::Requires3D),
+        ("MeshRenderer", ComponentDimension::Requires3D),
         ("Camera3D", ComponentDimension::Requires3D),
         ("DirectionalLight3D", ComponentDimension::Requires3D),
         ("Rigidbody3D", ComponentDimension::Requires3D),
@@ -540,7 +540,7 @@ fn every_resolvable_package_id_is_a_catalog_engine_package() {
 /// `GraphViewer` to `acacia-graph`, and `RenderLayers` to the core package.
 #[test]
 fn spot_check_component_package_attributions() {
-    for light in ["PointLight2D", "DirectionalLight2D", "AmbientLight2D", "ShadowCaster2D"] {
+    for light in ["PointLight2D", "DirectionalLight2D", "AmbientLight", "ShadowCaster"] {
         assert_eq!(
             component_package_id(light),
             "acacia-lighting2d",
@@ -599,7 +599,7 @@ fn field<'a>(component: &'a ComponentDescriptor, name: &str) -> &'a FieldDescrip
 #[test]
 fn mesh_renderer_shadow_default_is_true() {
     let manifest = build_builtin_manifest();
-    let mesh = component(&manifest, "MeshRenderer3D");
+    let mesh = component(&manifest, "MeshRenderer");
     assert_eq!(
         field(mesh, "CastsShadows").default_value,
         Some(DescriptorValue::new(true))
@@ -619,17 +619,17 @@ fn directional_light_intensity_default_is_harvested() {
 
 /// The harvested defaults must round-trip back through the editor's
 /// `descriptor_value_to_toml`: floats stay floats, integers stay integers.
-/// MeshRenderer3D's `SortLayer`/`SortOrder` are integer defaults; asserting
+/// MeshRenderer's `SortLayer`/`SortOrder` are integer defaults; asserting
 /// they harvest as JSON integers guards the int-vs-float conversion.
 #[cfg(feature = "editor-package-acacia-rendering3d")]
 #[test]
 fn integer_defaults_harvest_as_integers() {
     let manifest = build_builtin_manifest();
-    let mesh = component(&manifest, "MeshRenderer3D");
+    let mesh = component(&manifest, "MeshRenderer");
     let value = field(mesh, "SortLayer")
         .default_value
         .as_ref()
-        .expect("MeshRenderer3D.SortLayer has no default_value");
+        .expect("MeshRenderer.SortLayer has no default_value");
     assert_eq!(value, &DescriptorValue::new(0i64));
     assert!(
         value.0.as_i64().is_some(),

@@ -3,7 +3,7 @@ use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_ecs::{Active, World};
 use acacia_gpu::GpuDevice;
 
-use crate::components::{AmbientLight2D, DirectionalLight2D, LightViewport2D, PointLight2D};
+use crate::components::{AmbientLight, DirectionalLight2D, LightViewport2D, PointLight2D};
 use crate::light_buffer::{
     GpuLight2D, LIGHT_2D_TYPE_AMBIENT, LIGHT_2D_TYPE_DIRECTIONAL, LIGHT_2D_TYPE_POINT, LightBuffer2D, MAX_LIGHTS_2D,
 };
@@ -22,7 +22,7 @@ pub fn prepare_lights_2d(world: &mut World, viewport: Option<LightViewport2D>) {
         return;
     };
     let mut lights = Vec::with_capacity(MAX_LIGHTS_2D);
-    world.query_each::<&AmbientLight2D, Active, ()>(|light| {
+    world.query_each::<&AmbientLight, Active, ()>(|light| {
         if lights.len() < MAX_LIGHTS_2D {
             lights.push(GpuLight2D {
                 position_range: [0.0; 4],

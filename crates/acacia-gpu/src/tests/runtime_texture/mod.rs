@@ -2,7 +2,7 @@ use super::*;
 
 #[test]
 fn create_and_get() {
-    let mut reg = Tex2DRegistry::new();
+    let mut reg = RuntimeTextureRegistry::new();
     let h = reg.create(4, 4, RuntimeTextureFormat::RGBA8).unwrap();
     let tex = reg.get(h).unwrap();
     assert_eq!(tex.width, 4);
@@ -12,14 +12,14 @@ fn create_and_get() {
 
 #[test]
 fn create_zero_size_fails() {
-    let mut reg = Tex2DRegistry::new();
+    let mut reg = RuntimeTextureRegistry::new();
     assert!(reg.create(0, 4, RuntimeTextureFormat::RGBA8).is_none());
     assert!(reg.create(4, 0, RuntimeTextureFormat::RGBA8).is_none());
 }
 
 #[test]
 fn destroy_invalidates_handle() {
-    let mut reg = Tex2DRegistry::new();
+    let mut reg = RuntimeTextureRegistry::new();
     let h = reg.create(2, 2, RuntimeTextureFormat::RGBA8).unwrap();
     assert!(reg.destroy(h));
     assert!(reg.get(h).is_none());
@@ -30,7 +30,7 @@ fn cpu_destroy_rejects_gpu_backed_texture() {
     let Some(gpu) = crate::test_helpers::try_init_gpu() else {
         return;
     };
-    let mut reg = Tex2DRegistry::new();
+    let mut reg = RuntimeTextureRegistry::new();
     let mut textures = TextureStore::new();
     let h = reg.create(2, 2, RuntimeTextureFormat::RGBA8).unwrap();
     let gpu_texture = reg.ensure_gpu_texture(h, &gpu, &mut textures).unwrap();
@@ -43,7 +43,7 @@ fn cpu_destroy_rejects_gpu_backed_texture() {
 
 #[test]
 fn stale_handle_after_reuse() {
-    let mut reg = Tex2DRegistry::new();
+    let mut reg = RuntimeTextureRegistry::new();
     let h1 = reg.create(2, 2, RuntimeTextureFormat::RGBA8).unwrap();
     reg.destroy(h1);
     let h2 = reg.create(4, 4, RuntimeTextureFormat::RGBA8).unwrap();
@@ -55,7 +55,7 @@ fn stale_handle_after_reuse() {
 
 #[test]
 fn handle_bits_roundtrip() {
-    let mut reg = Tex2DRegistry::new();
+    let mut reg = RuntimeTextureRegistry::new();
     let h = reg.create(2, 2, RuntimeTextureFormat::RGBA8).unwrap();
     let bits = h.to_bits();
     let h2: Handle<RuntimeTexture> = Handle::from_bits(bits).unwrap();

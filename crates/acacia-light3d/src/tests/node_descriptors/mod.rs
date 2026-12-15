@@ -10,7 +10,7 @@ fn light_descriptors_use_render3d_keys() {
     for key in [
         "acacia.render3d.DirectionalLight3D",
         "acacia.render3d.PointLight3D",
-        "acacia.render3d.SpotLight3D",
+        "acacia.render3d.SpotLight",
     ] {
         let key = desc::DescriptorKey::new(key).unwrap();
         assert!(registry.get_by_descriptor_key(&key).is_some());

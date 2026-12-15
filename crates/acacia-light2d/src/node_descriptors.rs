@@ -11,9 +11,9 @@
 //! for the one-key field group that preserves its array-of-points shape.
 
 pub mod lights;
-pub(crate) mod shadowcaster2d;
+pub(crate) mod shadow_caster;
 
 pub use lights::{
-    register_ambient_light_2d_descriptor, register_directional_light_2d_descriptor, register_point_light_2d_descriptor,
+    register_ambient_light_descriptor, register_directional_light_2d_descriptor, register_point_light_2d_descriptor,
 };
-pub use shadowcaster2d::register_shadow_caster_2d_descriptor;
+pub use shadow_caster::register_shadow_caster_descriptor;

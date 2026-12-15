@@ -14,20 +14,20 @@ fn sync_one_skin(skin: Handle<Skin>, matrices: Vec<Mat4>) -> Vec<Mat4> {
     let mut world = World::new();
     world.register_component::<SkinRef>("SkinRef");
     world.register_component::<SkinningData>("SkinningData");
-    world.register_component::<SkinnedMeshRenderer3D>("SkinnedMeshRenderer3D");
+    world.register_component::<SkinnedMeshRenderer>("SkinnedMeshRenderer");
     world.insert_resource(AssetServer::new());
 
     let entity = world.spawn();
     world.add_component(entity, SkinRef { skin });
     world.add_component(entity, SkinningData { matrices });
-    world.add_component(entity, SkinnedMeshRenderer3D::default());
+    world.add_component(entity, SkinnedMeshRenderer::default());
 
     let mut sync = sync_skinned_mesh_renderers.into_system();
     sync.initialize(&mut world);
     sync.run(&mut world);
 
     let renderer = world
-        .get_component::<SkinnedMeshRenderer3D>(entity)
+        .get_component::<SkinnedMeshRenderer>(entity)
         .unwrap();
     let matrices = renderer.skin_matrices().to_vec();
     drop(renderer);
@@ -66,7 +66,7 @@ fn unchanged_render_skinning_reuses_component_allocations() {
     let mut world = World::new();
     world.register_component::<SkinRef>("SkinRef");
     world.register_component::<SkinningData>("SkinningData");
-    world.register_component::<SkinnedMeshRenderer3D>("SkinnedMeshRenderer3D");
+    world.register_component::<SkinnedMeshRenderer>("SkinnedMeshRenderer");
     world.insert_resource(AssetServer::new());
 
     let entity = world.spawn();
@@ -82,14 +82,14 @@ fn unchanged_render_skinning_reuses_component_allocations() {
             matrices: vec![Mat4::IDENTITY],
         },
     );
-    world.add_component(entity, SkinnedMeshRenderer3D::default());
+    world.add_component(entity, SkinnedMeshRenderer::default());
 
     let mut sync = sync_skinned_mesh_renderers.into_system();
     sync.initialize(&mut world);
     sync.run(&mut world);
     let first = {
         let renderer = world
-            .get_component::<SkinnedMeshRenderer3D>(entity)
+            .get_component::<SkinnedMeshRenderer>(entity)
             .unwrap();
         (
             renderer.skin_matrices().as_ptr(),
@@ -100,7 +100,7 @@ fn unchanged_render_skinning_reuses_component_allocations() {
     sync.run(&mut world);
     let second = {
         let renderer = world
-            .get_component::<SkinnedMeshRenderer3D>(entity)
+            .get_component::<SkinnedMeshRenderer>(entity)
             .unwrap();
         (
             renderer.skin_matrices().as_ptr(),

@@ -12,7 +12,7 @@ use acacia_render::{
     CurrentRenderCamera, FrameTarget, FrameTargetDescriptor, RenderFeature, RenderGraph, RenderPipeline,
     RenderTargetSettings, RenderingPath, ScreenSize,
 };
-use acacia_render3d::{Camera3D, MaterialId, MeshFilter3D, MeshRenderer3D, Projection};
+use acacia_render3d::{Camera3D, MaterialId, MeshFilter, MeshRenderer, Projection};
 use glam::Vec3;
 
 use crate::shader_scenes::mixed_camera_jobs::{Extra, world_space_app};
@@ -121,7 +121,7 @@ impl Scene {
         let meshes: Vec<_> = app
             .world
             .entities()
-            .filter(|&e| app.world.get_component::<MeshRenderer3D>(e).is_some())
+            .filter(|&e| app.world.get_component::<MeshRenderer>(e).is_some())
             .collect();
         assert_eq!(meshes.len(), 1);
         let mesh = meshes[0];
@@ -212,14 +212,14 @@ impl Scene {
         let entity = self.app.world.spawn();
         self.app.world.add_component(
             entity,
-            MeshFilter3D {
+            MeshFilter {
                 mesh: loaded(acacia_mesh::primitives::cube_mesh()),
                 lod_meshes: Vec::new(),
             },
         );
         self.app.world.add_component(
             entity,
-            MeshRenderer3D {
+            MeshRenderer {
                 material: id,
                 ..Default::default()
             },

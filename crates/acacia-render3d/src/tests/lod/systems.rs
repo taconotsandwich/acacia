@@ -4,13 +4,13 @@
 #[cfg(test)]
 fn make_lod_world() -> acacia_ecs::World {
     use crate::camera3d::Camera3D;
-    use crate::components::MeshFilter3D;
+    use crate::components::MeshFilter;
     use crate::visibility::VisibilityBitset3D;
 
     let mut world = acacia_ecs::World::new();
     world.register_component::<Camera3D>("Camera3D");
     world.register_component::<WorldTransform3D>("WorldTransform3D");
-    world.register_component::<MeshFilter3D>("MeshFilter3D");
+    world.register_component::<MeshFilter>("MeshFilter");
     world.register_component::<LodIndex>("LodIndex");
     world.register_component::<LodCrossfade>("LodCrossfade");
     world.insert_resource(VisibilityBitset3D::new());
@@ -136,7 +136,7 @@ fn spawn_visible_lod_entity(
     mesh: acacia_loader::Handle<acacia_mesh::Mesh>,
     lod_count: usize,
 ) -> acacia_core::Entity {
-    use crate::components::MeshFilter3D;
+    use crate::components::MeshFilter;
     use crate::visibility::VisibilityBitset3D;
     use glam::{Quat, Vec3};
 
@@ -152,7 +152,7 @@ fn spawn_visible_lod_entity(
     );
     world.add_component(
         entity,
-        MeshFilter3D {
+        MeshFilter {
             mesh,
             lod_meshes: lods,
         },
@@ -284,7 +284,7 @@ fn lod_select_skips_entities_whose_mesh_is_not_yet_loaded() {
     // real bounds to compute a screen size from. Rather than fall back
     // to a fake radius and risk a one-frame pop, the system should skip
     // the entity entirely (no LodIndex / LodCrossfade written).
-    use crate::components::MeshFilter3D;
+    use crate::components::MeshFilter;
     use crate::visibility::VisibilityBitset3D;
     use acacia_core::AssetId;
     use acacia_loader::Handle;
@@ -311,7 +311,7 @@ fn lod_select_skips_entities_whose_mesh_is_not_yet_loaded() {
     );
     world.add_component(
         entity,
-        MeshFilter3D {
+        MeshFilter {
             mesh: loading_handle,
             lod_meshes: lods,
         },
@@ -338,7 +338,7 @@ fn lod_bridge_populates_lod_meshes_with_deterministic_handles() {
     // by ACM4 decode) must drive the bridge to fill `lod_meshes` with N
     // handles whose ids match the deterministic subasset derivation the
     // importer used.
-    use crate::components::MeshFilter3D;
+    use crate::components::MeshFilter;
     use acacia_core::{Aabb3D, AssetId};
     use acacia_ecs::{IntoSystem, System, World};
     use acacia_loader::Handle;
@@ -363,11 +363,11 @@ fn lod_bridge_populates_lod_meshes_with_deterministic_handles() {
     base_handle.set_loaded(base_mesh);
 
     let mut world = World::new();
-    world.register_component::<MeshFilter3D>("MeshFilter3D");
+    world.register_component::<MeshFilter>("MeshFilter");
     let entity = world.spawn();
     world.add_component(
         entity,
-        MeshFilter3D {
+        MeshFilter {
             mesh: base_handle,
             lod_meshes: Vec::new(),
         },
@@ -379,7 +379,7 @@ fn lod_bridge_populates_lod_meshes_with_deterministic_handles() {
     system.flush_commands(&mut world);
 
     let filter = world
-        .get_component::<MeshFilter3D>(entity)
+        .get_component::<MeshFilter>(entity)
         .expect("MeshFilter present");
     assert_eq!(
         filter.lod_meshes.len(),
@@ -403,7 +403,7 @@ fn lod_bridge_populates_lod_meshes_with_deterministic_handles() {
     system.run(&mut world);
     system.flush_commands(&mut world);
     let after: Vec<AssetId> = world
-        .get_component::<MeshFilter3D>(entity)
+        .get_component::<MeshFilter>(entity)
         .expect("MeshFilter present")
         .lod_meshes
         .iter()
@@ -416,7 +416,7 @@ fn lod_bridge_populates_lod_meshes_with_deterministic_handles() {
 fn lod_bridge_skips_unloaded_or_lodless_base() {
     // The bridge must leave `lod_meshes` empty when the base mesh has not
     // loaded yet, and when a loaded base mesh carries no LOD references.
-    use crate::components::MeshFilter3D;
+    use crate::components::MeshFilter;
     use acacia_core::AssetId;
     use acacia_core::Aabb3D;
     use acacia_ecs::{IntoSystem, System, World};
@@ -424,7 +424,7 @@ fn lod_bridge_skips_unloaded_or_lodless_base() {
     use acacia_mesh::{Mesh, MeshVertexAttributes};
 
     let mut world = World::new();
-    world.register_component::<MeshFilter3D>("MeshFilter3D");
+    world.register_component::<MeshFilter>("MeshFilter");
 
     // Entity A: base handle still loading (no asset attached).
     let loading: Handle<Mesh> = Handle::new(AssetId::new());
@@ -432,7 +432,7 @@ fn lod_bridge_skips_unloaded_or_lodless_base() {
     let entity_loading = world.spawn();
     world.add_component(
         entity_loading,
-        MeshFilter3D {
+        MeshFilter {
             mesh: loading,
             lod_meshes: Vec::new(),
         },
@@ -457,7 +457,7 @@ fn lod_bridge_skips_unloaded_or_lodless_base() {
     let entity_no_lods = world.spawn();
     world.add_component(
         entity_no_lods,
-        MeshFilter3D {
+        MeshFilter {
             mesh: loaded,
             lod_meshes: Vec::new(),
         },
@@ -470,7 +470,7 @@ fn lod_bridge_skips_unloaded_or_lodless_base() {
 
     assert!(
         world
-            .get_component::<MeshFilter3D>(entity_loading)
+            .get_component::<MeshFilter>(entity_loading)
             .unwrap()
             .lod_meshes
             .is_empty(),
@@ -478,7 +478,7 @@ fn lod_bridge_skips_unloaded_or_lodless_base() {
     );
     assert!(
         world
-            .get_component::<MeshFilter3D>(entity_no_lods)
+            .get_component::<MeshFilter>(entity_no_lods)
             .unwrap()
             .lod_meshes
             .is_empty(),

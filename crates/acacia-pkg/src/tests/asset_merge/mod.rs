@@ -180,7 +180,7 @@ fn extract_refs_from_components() {
         acacia_binary::Value::String("meshes/hero.glb".to_string()),
     );
     mesh_renderer.insert("enabled".to_string(), acacia_binary::Value::Boolean(true));
-    components.insert("MeshRenderer3D".to_string(), acacia_binary::Value::Table(mesh_renderer));
+    components.insert("MeshRenderer".to_string(), acacia_binary::Value::Table(mesh_renderer));
 
     let refs = extract_asset_refs_from_node("player", &components);
     assert_eq!(refs.len(), 1);

@@ -8,7 +8,7 @@ use acacia_gpu::GpuDevice;
 use acacia_light3d::{ReflectionProbe, ReflectionProbeMode, ReflectionProbeUpdate};
 use acacia_material::{MaterialStore, PbrMaterial};
 use acacia_mesh::primitives::cube_mesh;
-use acacia_render3d::{MaterialId, MeshFilter3D, MeshRenderer3D};
+use acacia_render3d::{MaterialId, MeshFilter, MeshRenderer};
 use acacia_shader::ShaderLibrary;
 use acacia_shader_test_support::loaded;
 use glam::{Mat3, Quat, Vec3};
@@ -35,7 +35,7 @@ fn check_realtime_capture(gpu: &GpuDevice) {
             },
         );
         let emitter = scene.spawn(
-            MeshRenderer3D {
+            MeshRenderer {
                 material,
                 ..Default::default()
             },
@@ -48,7 +48,7 @@ fn check_realtime_capture(gpu: &GpuDevice) {
         );
         scene.world_mut().add_component(
             emitter,
-            MeshFilter3D {
+            MeshFilter {
                 mesh: loaded(cube_mesh()),
                 lod_meshes: Vec::new(),
             },
@@ -119,7 +119,7 @@ fn emitter(scene: &mut LitScene, position: Vec3, rotation: Quat, scale: Vec3, co
     let material = MaterialId(AssetId::new());
     repaint(scene, material, color);
     let entity = scene.spawn(
-        MeshRenderer3D {
+        MeshRenderer {
             material,
             ..Default::default()
         },
@@ -131,7 +131,7 @@ fn emitter(scene: &mut LitScene, position: Vec3, rotation: Quat, scale: Vec3, co
     );
     scene.world_mut().add_component(
         entity,
-        MeshFilter3D {
+        MeshFilter {
             mesh: loaded(cube_mesh()),
             lod_meshes: Vec::new(),
         },

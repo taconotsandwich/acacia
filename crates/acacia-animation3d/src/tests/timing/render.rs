@@ -30,14 +30,14 @@ fn mesh_on_animator_consumes_interpolated_skinning_and_morphs() {
     );
     app.world.insert(
         entity,
-        MeshFilter3D {
+        MeshFilter {
             mesh: Handle::new(AssetId::NIL),
             lod_meshes: Vec::new(),
         },
     );
-    app.world.insert(entity, SkinnedMeshRenderer3D::default());
+    app.world.insert(entity, SkinnedMeshRenderer::default());
     tick(&mut app, 0.25, FrameExecution::UpdateAndRender);
-    let renderer = app.world.get::<SkinnedMeshRenderer3D>(entity).unwrap();
+    let renderer = app.world.get::<SkinnedMeshRenderer>(entity).unwrap();
     close(renderer.skin_matrices()[0].w_axis.x, 0.15);
     let targets = renderer.morph_targets().expect("morph targets synced");
     let [weight] = renderer.morph_weights() else {

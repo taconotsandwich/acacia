@@ -213,12 +213,12 @@ fn culling_mask_rejects_non_intersecting_layers() {
 }
 
 fn cull_world() -> (acacia_ecs::World, acacia_core::Entity, acacia_core::Entity) {
-    use crate::components::MeshFilter3D;
+    use crate::components::MeshFilter;
 
     let mut world = acacia_ecs::World::new();
     world.register_component::<Camera3D>("Camera3D");
     world.register_component::<WorldTransform3D>("WorldTransform3D");
-    world.register_component::<MeshFilter3D>("MeshFilter3D");
+    world.register_component::<MeshFilter>("MeshFilter");
     world.insert_resource(VisibilityBitset3D::new());
     let camera = world.spawn();
     world.add_component(camera, make_camera());
@@ -234,7 +234,7 @@ fn cull_world() -> (acacia_ecs::World, acacia_core::Entity, acacia_core::Entity)
     );
     world.add_component(
         renderable,
-        MeshFilter3D {
+        MeshFilter {
             mesh: make_unit_mesh_handle(),
             lod_meshes: Vec::new(),
         },

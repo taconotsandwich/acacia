@@ -146,8 +146,8 @@ pub fn build_builtin_manifest() -> Result<DescriptorManifest, acacia_node::NodeE
     app.add_plugin(TilemapPlugin);
     #[cfg(feature = "editor-package-acacia-terrain2d")]
     app.add_plugin(acacia_terrain::terrain2d::TerrainPlugin2D);
-    // 2D lighting (PointLight2D / DirectionalLight2D / AmbientLight2D /
-    // ShadowCaster2D).
+    // 2D lighting (PointLight2D / DirectionalLight2D / AmbientLight /
+    // ShadowCaster).
     #[cfg(feature = "editor-package-acacia-lighting2d")]
     app.add_plugin(LightPlugin2D);
     // UI canvas authoring metadata. `UiPlugin` is headless-safe here: it seeds
@@ -164,7 +164,7 @@ pub fn build_builtin_manifest() -> Result<DescriptorManifest, acacia_node::NodeE
             let mut component = descriptor.component_descriptor.clone();
             component.enableable = app.world.component_is_enableable(descriptor.type_id);
             // The registry's `default_fn` is the authoritative source of a
-            // native component's real defaults (e.g. MeshRenderer3D's
+            // native component's real defaults (e.g. MeshRenderer's
             // `CastsShadows = true`). The cloned `ComponentDescriptor` only carries
             // field *types*, so without this its bool fields would seed as
             // `false`. Harvest the default value table and copy each field's
@@ -208,14 +208,14 @@ pub fn component_package_id(component_name: &str) -> &'static str {
         "Animator2D" => "acacia-animation2d",
 
         "Camera3D"
-        | "MeshFilter3D"
-        | "MeshRenderer3D"
-        | "SkinnedMeshRenderer3D"
+        | "MeshFilter"
+        | "MeshRenderer"
+        | "SkinnedMeshRenderer"
         | "BillboardRenderer"
         | "Decal"
         | "DirectionalLight3D"
         | "PointLight3D"
-        | "SpotLight3D"
+        | "SpotLight"
         | "RectLight"
         | "DiscLight"
         | "ReflectionProbe"
@@ -249,7 +249,7 @@ pub fn component_package_id(component_name: &str) -> &'static str {
 
         "Tilemap3D" | "Tilemap3DHydrationState" | "ChunkColliderState" | "ChunkColliderChild" => "acacia-tilemap3d",
 
-        "PointLight2D" | "DirectionalLight2D" | "AmbientLight2D" | "ShadowCaster2D" => "acacia-lighting2d",
+        "PointLight2D" | "DirectionalLight2D" | "AmbientLight" | "ShadowCaster" => "acacia-lighting2d",
 
         "NavMeshSurface3D" | "NavMeshAgent3D" | "NavMeshObstacle3D" | "NavMeshAreaModifier" | "OffMeshLink" => {
             "acacia-navigation3d"

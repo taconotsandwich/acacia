@@ -7,7 +7,7 @@ Package: `acacia-rendering3d`. Zone: tooling.
 
 ## Responsibilities
 
-- Fills the `MeshFilter3D` and `MeshRenderer3D` references of a world
+- Fills the `MeshFilter` and `MeshRenderer` references of a world
   from import-store artifacts the caller resolves, so a fresh project's
   imported geometry draws before anything is packaged.
 - Reloads and unloads meshes and their LOD subassets when imports change
@@ -29,10 +29,10 @@ None.
 
 ## Flow
 
-1. `hydrate_mesh_assets` decodes each unloaded `MeshFilter3D` mesh with
+1. `hydrate_mesh_assets` decodes each unloaded `MeshFilter` mesh with
    `MeshLoader`, sets the handle loaded and rebuilds `lod_meshes` from the
    LOD subassets, falling back to LOD geometry embedded in the base.
-2. `hydrate_material_assets` reads each `MeshRenderer3D` material missing
+2. `hydrate_material_assets` reads each `MeshRenderer` material missing
    from the `MaterialStore`, matches `PbrMaterial`, `StylizedMaterial`,
    `UnlitMaterial` and untyped scaffolds explicitly into `MaterialStore`,
    leaves `MaterialInstance` for the authored `AssetServer` path, reports
@@ -59,7 +59,7 @@ None.
 
 ## Dependencies
 
-- `acacia-render3d` (`MeshFilter3D`, `MeshRenderer3D`), `acacia-render`
+- `acacia-render3d` (`MeshFilter`, `MeshRenderer`), `acacia-render`
   (`MaterialInstance`), `acacia-mesh`, `acacia-material`, `acacia-image`,
   `acacia-loader` (with `lz4` and `zstd`), `acacia-binary`, `acacia-ecs`,
   `acacia-core`.

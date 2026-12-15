@@ -11,7 +11,7 @@ use acacia_light3d::shadow::{
     compute_point_cube_face_view_proj, compute_shadow_atlas_layout, compute_spot_light_view_proj, shadow_tile_uv_rect,
     shadow_tile_viewport,
 };
-use acacia_light3d::{DirectionalLight3D, DiscLight, PointLight3D, RectLight, SpotLight3D};
+use acacia_light3d::{DirectionalLight3D, DiscLight, PointLight3D, RectLight, SpotLight};
 use acacia_mesh::SurfaceVertex;
 use acacia_render::MultiviewSupport;
 use acacia_render::context::RenderResources;

@@ -33,7 +33,7 @@ params = [
 ]
 
 [[functions]]
-name = "acacia_shadow_caster2d_get"
+name = "acacia_shadow_caster_get"
 returns = "usize"
 params = [
     { name = "entity", type = "Entity" },
@@ -42,7 +42,7 @@ params = [
 ]
 
 [[functions]]
-name = "acacia_shadow_caster2d_set"
+name = "acacia_shadow_caster_set"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -51,6 +51,6 @@ params = [
 ]
 
 [[functions]]
-name = "acacia_shadow_caster2d_clear"
+name = "acacia_shadow_caster_clear"
 returns = "StatusCode"
 params = [{ name = "entity", type = "Entity" }]

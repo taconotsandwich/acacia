@@ -12,7 +12,7 @@ use acacia_material::{
 };
 use acacia_mesh::primitives::cube_mesh;
 use acacia_render::{RenderPipeline, RenderingPath};
-use acacia_render3d::{MaterialId, MeshFilter3D, MeshRenderer3D};
+use acacia_render3d::{MaterialId, MeshFilter, MeshRenderer};
 use acacia_shader::ShaderLibrary;
 use glam::{Quat, Vec3};
 
@@ -51,14 +51,14 @@ fn spawn(app: &mut App, material: MaterialId, position: Vec3, scale: Vec3, angle
     let entity = app.world.spawn();
     app.world.add_component(
         entity,
-        MeshFilter3D {
+        MeshFilter {
             mesh: loaded(cube_mesh()),
             lod_meshes: Vec::new(),
         },
     );
     app.world.add_component(
         entity,
-        MeshRenderer3D {
+        MeshRenderer {
             material,
             ..Default::default()
         },
@@ -77,7 +77,7 @@ fn setup(app: &mut App, row: Row, state: u32) {
     let cubes: Vec<_> = app
         .world
         .entities()
-        .filter(|&entity| app.world.get_component::<MeshRenderer3D>(entity).is_some())
+        .filter(|&entity| app.world.get_component::<MeshRenderer>(entity).is_some())
         .collect();
     assert_eq!(cubes.len(), 1, "reuse SurfaceScene's one cube bootstrap");
     assert!(app.world.despawn(cubes[0]));

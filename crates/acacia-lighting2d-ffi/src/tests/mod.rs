@@ -1,7 +1,7 @@
 use crate::types::FfiLight2D;
 use crate::types::FfiLightType2D;
 use acacia_ecs::world::World;
-use acacia_light2d::{AmbientLight2D, DirectionalLight2D, PointLight2D, ShadowCaster2D};
+use acacia_light2d::{AmbientLight, DirectionalLight2D, PointLight2D, ShadowCaster};
 use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::ffi::entity::acacia_entity_create;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
@@ -17,8 +17,8 @@ fn setup_world() -> World {
     let mut world = World::new();
     world.register_component::<PointLight2D>("PointLight2D");
     world.register_component::<DirectionalLight2D>("DirectionalLight2D");
-    world.register_component::<AmbientLight2D>("AmbientLight2D");
-    world.register_component::<ShadowCaster2D>("ShadowCaster2D");
+    world.register_component::<AmbientLight>("AmbientLight");
+    world.register_component::<ShadowCaster>("ShadowCaster");
     world
 }
 
@@ -105,7 +105,7 @@ fn directional_light2d_round_trip() {
     .expect("no world is bound");
 }
 
-// --- AmbientLight2D ---
+// --- AmbientLight ---
 
 #[test]
 fn ambient_light2d_round_trip() {
@@ -268,7 +268,7 @@ fn light2d_get_no_world() {
     assert_eq!(status, StatusCode::InternalError);
 }
 
-// --- ShadowCaster2D ---
+// --- ShadowCaster ---
 
 #[test]
 fn shadow_caster2d_round_trip() {
@@ -276,7 +276,7 @@ fn shadow_caster2d_round_trip() {
     enter_world(&mut world, |scope| {
         let entity = acacia_entity_create();
         scope.with_mut(|world| {
-            world.add_component(acacia_core::Entity::from(entity), ShadowCaster2D { shape: Vec::new() });
+            world.add_component(acacia_core::Entity::from(entity), ShadowCaster { shape: Vec::new() });
         });
 
         let verts = [
@@ -285,12 +285,12 @@ fn shadow_caster2d_round_trip() {
             FfiVec2 { x: 0.5, y: 1.0 },
         ];
         // SAFETY: `verts` holds `verts.len()` readable vertices.
-        let status = unsafe { acacia_shadow_caster2d_set(entity, verts.as_ptr(), verts.len()) };
+        let status = unsafe { acacia_shadow_caster_set(entity, verts.as_ptr(), verts.len()) };
         assert_eq!(status, StatusCode::Ok);
 
         let mut out = [FfiVec2 { x: 0.0, y: 0.0 }; 8];
         // SAFETY: `out` holds `out.len()` writable vertices.
-        let count = unsafe { acacia_shadow_caster2d_get(entity, out.as_mut_ptr(), out.len()) };
+        let count = unsafe { acacia_shadow_caster_get(entity, out.as_mut_ptr(), out.len()) };
         assert_eq!(count, 3);
         assert_eq!(out[0].x, 0.0);
         assert_eq!(out[1].x, 1.0);
@@ -308,17 +308,17 @@ fn shadow_caster2d_clear() {
         scope.with_mut(|world| {
             world.add_component(
                 acacia_core::Entity::from(entity),
-                ShadowCaster2D {
+                ShadowCaster {
                     shape: vec![Vec2::ZERO, Vec2::ONE],
                 },
             );
         });
 
-        let status = acacia_shadow_caster2d_clear(entity);
+        let status = acacia_shadow_caster_clear(entity);
         assert_eq!(status, StatusCode::Ok);
 
         // SAFETY: a null buffer is a size query; nothing is written.
-        let count = unsafe { acacia_shadow_caster2d_get(entity, std::ptr::null_mut(), 0) };
+        let count = unsafe { acacia_shadow_caster_get(entity, std::ptr::null_mut(), 0) };
         assert_eq!(count, 0);
     })
     .expect("no world is bound");
@@ -332,14 +332,14 @@ fn shadow_caster2d_get_query_only_cap_zero() {
         scope.with_mut(|world| {
             world.add_component(
                 acacia_core::Entity::from(entity),
-                ShadowCaster2D {
+                ShadowCaster {
                     shape: vec![Vec2::ZERO; 5],
                 },
             );
         });
 
         // SAFETY: a null buffer is a size query; nothing is written.
-        let count = unsafe { acacia_shadow_caster2d_get(entity, std::ptr::null_mut(), 0) };
+        let count = unsafe { acacia_shadow_caster_get(entity, std::ptr::null_mut(), 0) };
         assert_eq!(count, 5);
     })
     .expect("no world is bound");

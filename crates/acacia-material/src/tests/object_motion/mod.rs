@@ -85,16 +85,16 @@ fn object_motion_follows_every_pass_that_draws_the_depth() {
 #[test]
 fn object_motion_warmup_selects_needed_pipeline_variants() {
     use acacia_ecs::WorldTransform3D;
-    use acacia_render3d::MeshRenderer3D;
+    use acacia_render3d::MeshRenderer;
 
     let mut world = World::new();
-    world.register_component::<MeshRenderer3D>("MeshRenderer3D");
+    world.register_component::<MeshRenderer>("MeshRenderer");
     world.register_component::<WorldTransform3D>("WorldTransform3D");
     let mut store = crate::MaterialStore::new();
 
     fn add_mat(world: &mut World, store: &mut crate::MaterialStore, material: crate::UnlitMaterial) {
         let entity = world.spawn();
-        let renderer = MeshRenderer3D::default();
+        let renderer = MeshRenderer::default();
         store.insert(renderer.material, material);
         world.add_component(entity, renderer);
         world.add_component(entity, WorldTransform3D::identity());
@@ -147,9 +147,9 @@ fn object_motion_warmup_selects_needed_pipeline_variants() {
     );
 
     // A skinned mesh with a double-sided material enables deformed[1].
-    world.register_component::<acacia_render3d::SkinnedMeshRenderer3D>("SkinnedMeshRenderer3D");
+    world.register_component::<acacia_render3d::SkinnedMeshRenderer>("SkinnedMeshRenderer");
     let skinned = world.spawn();
-    let skinned_renderer = MeshRenderer3D::default();
+    let skinned_renderer = MeshRenderer::default();
     store.insert(
         skinned_renderer.material,
         crate::UnlitMaterial {
@@ -158,7 +158,7 @@ fn object_motion_warmup_selects_needed_pipeline_variants() {
         },
     );
     world.add_component(skinned, skinned_renderer);
-    world.add_component(skinned, acacia_render3d::SkinnedMeshRenderer3D::default());
+    world.add_component(skinned, acacia_render3d::SkinnedMeshRenderer::default());
     assert_eq!(
         warmup::needed_variants(&world, &store),
         warmup::NeededMotionVariants {

@@ -10,7 +10,8 @@ use std::sync::Arc;
 use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_gpu::{
-    GpuTextureId, RenderTextureFormat, RenderTextureRegistry, RuntimeTextureFormat, Tex2DRegistry, TextureStore,
+    GpuTextureId, RenderTextureFormat, RenderTextureRegistry, RuntimeTextureFormat, RuntimeTextureRegistry,
+    TextureStore,
 };
 use acacia_rhi::Handle;
 use acacia_ui_core::{CompiledUiDocument, DomTree};
@@ -50,7 +51,7 @@ impl Harness {
         store.insert(canvas, instance);
         world.insert_resource(store);
         world.insert_resource(RenderTextureRegistry::new());
-        world.insert_resource(Tex2DRegistry::new());
+        world.insert_resource(RuntimeTextureRegistry::new());
         Self { world, canvas, element }
     }
 
@@ -73,7 +74,7 @@ impl Harness {
     /// A 4x2 runtime texture of `format`, backed by a stand-in GPU texture
     /// when `uploaded`: nothing here draws, so none has to exist.
     fn texture(&mut self, format: RuntimeTextureFormat, uploaded: bool) -> u64 {
-        let registry = self.world.resource_mut::<Tex2DRegistry>();
+        let registry = self.world.resource_mut::<RuntimeTextureRegistry>();
         let handle = registry.create(4, 2, format).expect("a texture with area is created");
         if uploaded {
             registry
@@ -87,7 +88,7 @@ impl Harness {
     fn destroy_texture(&mut self, bits: u64) {
         assert!(
             self.world
-                .resource_mut::<Tex2DRegistry>()
+                .resource_mut::<RuntimeTextureRegistry>()
                 .destroy_with_gpu_texture(Handle::from_bits(bits).unwrap(), &mut TextureStore::new())
         );
     }
@@ -323,7 +324,7 @@ fn a_texture_paint_cannot_show_is_refused() {
     ] {
         assert_eq!(harness.set(Some(UiElementImage::Texture(bits))), Err(refusal));
     }
-    harness.world.remove_resource::<Tex2DRegistry>();
+    harness.world.remove_resource::<RuntimeTextureRegistry>();
     assert_eq!(
         harness.set(Some(UiElementImage::Texture(pending))),
         Err(UiElementImageRefusal::UnknownTexture)

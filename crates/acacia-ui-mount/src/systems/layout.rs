@@ -60,7 +60,7 @@ pub fn ui_layout_system(world: &mut World) {
         let image_metrics = resources.borrow::<acacia_ui_paint::UiImageMetrics>();
         let element_images = resources.borrow::<crate::element_image::UiElementImages>();
         let render_targets = resources.borrow::<acacia_gpu::RenderTextureRegistry>();
-        let textures = resources.borrow::<acacia_gpu::Tex2DRegistry>();
+        let textures = resources.borrow::<acacia_gpu::RuntimeTextureRegistry>();
         let mut font_system = resources.borrow_mut::<FontSystem>();
         let mut stream_queue = resources.borrow_mut::<acacia_events::EngineEventQueue>();
         let mut stream = stream_queue.as_deref_mut().map(crate::action_events::UiActionSink::new);

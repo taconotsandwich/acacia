@@ -229,8 +229,8 @@ fn sync_world_selects_memory_intent_skips_missing_or_empty_and_tracks_eviction()
     use acacia_material::SortKey;
 
     let mut world = World::new();
-    world.register_component::<LineRendererData>("LineRenderer3D");
-    world.register_component::<TrailRendererData>("TrailRenderer3D");
+    world.register_component::<LineRenderer>("LineRenderer");
+    world.register_component::<TrailRenderer>("TrailRenderer");
 
     let mut cache: LineRibbonCache<u32> = LineRibbonCache::default();
     cache
@@ -239,23 +239,23 @@ fn sync_world_selects_memory_intent_skips_missing_or_empty_and_tracks_eviction()
     assert_eq!(cache.draw_count(), 0);
 
     let line_entity = world.spawn();
-    let mut line = LineRendererData::default();
+    let mut line = LineRenderer::default();
     line.set_positions(&[Vec3::ZERO, Vec3::X]);
     line.rebuild_ribbon(None);
     world.add_component(line_entity, line);
 
     let trail_entity = world.spawn();
-    let mut trail = TrailRendererData::default();
+    let mut trail = TrailRenderer::default();
     trail.ring_buffer.record(Vec3::ZERO, 0.0, 0.0);
     trail.ring_buffer.record(Vec3::Y, 1.0, 0.0);
     trail.rebuild_ribbon(Vec3::Z);
     world.add_component(trail_entity, trail);
 
     let empty_line = world.spawn();
-    world.add_component(empty_line, LineRendererData::default());
+    world.add_component(empty_line, LineRenderer::default());
 
     let empty_trail = world.spawn();
-    world.add_component(empty_trail, TrailRendererData::default());
+    world.add_component(empty_trail, TrailRenderer::default());
 
     let missing = world.spawn();
 
@@ -316,7 +316,7 @@ fn sync_world_selects_memory_intent_skips_missing_or_empty_and_tracks_eviction()
 
     // Rebuilding the trail uploads only the trail, reusing its slot capacity.
     {
-        let trail = world.get_component_mut::<TrailRendererData>(trail_entity).unwrap();
+        let trail = world.get_component_mut::<TrailRenderer>(trail_entity).unwrap();
         trail.ring_buffer.record(Vec3::Z, 2.0, 0.0);
         trail.rebuild_ribbon(Vec3::Z);
     }

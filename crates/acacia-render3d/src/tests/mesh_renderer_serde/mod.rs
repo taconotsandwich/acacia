@@ -6,7 +6,7 @@ use acacia_node::node_component::equivalence::{descriptor_id_report, value_repor
 
 use crate::components::MaterialId;
 
-/// The `DescriptorId` and every `FieldId` of `MeshRenderer3D`, spelled out.
+/// The `DescriptorId` and every `FieldId` of `MeshRenderer`, spelled out.
 ///
 /// These UUIDs are a cross-process contract: baked node files and the
 /// managed side address this component and its fields by them. They are the
@@ -14,24 +14,24 @@ use crate::components::MaterialId;
 /// it, so any change to the descriptor key, the field names or the field
 /// order that would silently re-seed them fails here instead.
 const DESCRIPTOR_PIN: &str = "\
-key acacia.render3d.MeshRenderer3D
-id 1c7ed362-4649-5048-b456-09cea11f8614
+key acacia.render3d.MeshRenderer
+id a82d1c2b-385c-5f86-9e06-fbc574fb66a1
 field 0 Material
-  id 7a4f3bbe-c82a-50ea-a4ee-0f927cba8cc7
+  id a886e942-73fc-55cc-a807-757b497c4ef1
 field 1 SortLayer
-  id e3658675-0045-5c02-9a6f-459111b3294e
+  id 6e18645c-1945-5ed0-a432-3a4bb6890b13
 field 2 SortOrder
-  id c2891cb3-569e-5638-b52a-b20e75eb686d
+  id 34f9fa0c-7f07-5fc1-9910-ccffafae6556
 field 3 CastsShadows
-  id 128e3298-51e0-5f99-98f0-4f27677b70ea
+  id fb834ea7-7fee-5ef0-8f97-308ec8e4b85a
 field 4 GlobalIllumination
-  id 096f4765-dbd8-53be-add5-a32a5f934942
+  id cf31df4e-a2b6-58a0-b549-fcfbd29bd5d3
 field 5 LightmapScale
-  id a9844c60-d294-5039-82f9-1a5df4b75d62
+  id d2445fe9-006e-554b-9681-99acf4e9411e
 ";
 
-/// The authored table a freshly added `MeshRenderer3D` starts from. It is
-/// not `MeshRenderer3D::default()`: the runtime default mints a fresh material
+/// The authored table a freshly added `MeshRenderer` starts from. It is
+/// not `MeshRenderer::default()`: the runtime default mints a fresh material
 /// id, while the authored default is the nil reference.
 const DEFAULT_VALUE_PIN: &str = "\
 table
@@ -46,7 +46,7 @@ table
 #[test]
 fn mesh_renderer_descriptor_ids_are_unchanged() {
     assert_eq!(
-        descriptor_id_report(&MeshRenderer3D::component_descriptor()),
+        descriptor_id_report(&MeshRenderer::component_descriptor()),
         DESCRIPTOR_PIN
     );
 }
@@ -54,7 +54,7 @@ fn mesh_renderer_descriptor_ids_are_unchanged() {
 #[test]
 fn mesh_renderer_authored_default_is_unchanged() {
     assert_eq!(
-        value_report(&MeshRenderer3D::default_component_value()),
+        value_report(&MeshRenderer::default_component_value()),
         DEFAULT_VALUE_PIN
     );
 }
@@ -62,7 +62,7 @@ fn mesh_renderer_authored_default_is_unchanged() {
 #[test]
 fn mesh_renderer_descriptor_round_trips_runtime_component() {
     let mut world = World::new();
-    world.register_component::<MeshRenderer3D>("MeshRenderer3D");
+    world.register_component::<MeshRenderer>("MeshRenderer");
     let mut registry = NodeComponentRegistry::new();
     register_mesh_renderer_descriptor(&mut registry);
 
@@ -70,7 +70,7 @@ fn mesh_renderer_descriptor_round_trips_runtime_component() {
     let entity = world.spawn();
     world.add_component(
         entity,
-        MeshRenderer3D {
+        MeshRenderer {
             material: MaterialId(material),
             sort_layer: 3,
             sort_order: 42,
@@ -80,15 +80,15 @@ fn mesh_renderer_descriptor_round_trips_runtime_component() {
         },
     );
 
-    let descriptor = registry.get_by_name("MeshRenderer3D").unwrap();
+    let descriptor = registry.get_by_name("MeshRenderer").unwrap();
     let value = (descriptor.serialize_fn.as_ref().unwrap())(&world, entity)
         .unwrap()
-        .expect("MeshRenderer3D is present");
+        .expect("MeshRenderer is present");
 
     let loaded = world.spawn();
     (descriptor.deserialize_fn)(&mut world, loaded, &value).unwrap();
 
-    let renderer = world.get_component::<MeshRenderer3D>(loaded).unwrap();
+    let renderer = world.get_component::<MeshRenderer>(loaded).unwrap();
     assert_eq!(renderer.material.0, material);
     assert_eq!(renderer.sort_layer, 3);
     assert_eq!(renderer.sort_order, 42);
@@ -98,29 +98,29 @@ fn mesh_renderer_descriptor_round_trips_runtime_component() {
 #[test]
 fn mesh_renderer_shadow_flag_rejects_integer() {
     let mut world = World::new();
-    world.register_component::<MeshRenderer3D>("MeshRenderer3D");
+    world.register_component::<MeshRenderer>("MeshRenderer");
     let mut registry = NodeComponentRegistry::new();
     register_mesh_renderer_descriptor(&mut registry);
 
     let entity = world.spawn();
-    let descriptor = registry.get_by_name("MeshRenderer3D").unwrap();
+    let descriptor = registry.get_by_name("MeshRenderer").unwrap();
     let mut table = acacia_binary::Table::new();
     table.insert("CastsShadows".into(), acacia_binary::Value::Integer(1));
 
     let result = (descriptor.deserialize_fn)(&mut world, entity, &acacia_binary::Value::Table(table));
 
     assert!(result.is_err());
-    assert!(world.get_component::<MeshRenderer3D>(entity).is_none());
+    assert!(world.get_component::<MeshRenderer>(entity).is_none());
 }
 
 #[test]
 fn renderer_authored_gi_selection_survives_loading_and_saving() {
     let mut world = World::new();
-    world.register_component::<MeshRenderer3D>("MeshRenderer3D");
+    world.register_component::<MeshRenderer>("MeshRenderer");
     let mut registry = NodeComponentRegistry::new();
     register_mesh_renderer_descriptor(&mut registry);
-    let descriptor = registry.get_by_name("MeshRenderer3D").unwrap();
-    let acacia_binary::Value::Table(mut table) = MeshRenderer3D::default_component_value() else {
+    let descriptor = registry.get_by_name("MeshRenderer").unwrap();
+    let acacia_binary::Value::Table(mut table) = MeshRenderer::default_component_value() else {
         panic!("component table");
     };
     table.insert(

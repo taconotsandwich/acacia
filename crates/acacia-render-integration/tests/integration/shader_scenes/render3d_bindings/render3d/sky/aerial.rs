@@ -4,7 +4,7 @@ use acacia_ecs::WorldTransform3D;
 use acacia_gpu::GpuDevice;
 use acacia_light3d::AtmosphereLight;
 use acacia_render::{CameraClearMode, EnvironmentEffects, RenderPipeline, RenderingPath};
-use acacia_render3d::{Camera3D, MeshRenderer3D, Projection};
+use acacia_render3d::{Camera3D, MeshRenderer, Projection};
 use glam::Vec3;
 
 use super::surface::{SurfaceRenderer, SurfaceScene};
@@ -80,7 +80,7 @@ fn qualify_material(renderer: &mut SurfaceRenderer, transparent: bool, kind: Mat
                             }
                             let mut meshes = Vec::new();
                             app.world
-                                .query_each::<(Entity, &MeshRenderer3D), acacia_ecs::Active, ()>(|(entity, _)| {
+                                .query_each::<(Entity, &MeshRenderer), acacia_ecs::Active, ()>(|(entity, _)| {
                                     meshes.push(entity)
                                 });
                             for entity in meshes {

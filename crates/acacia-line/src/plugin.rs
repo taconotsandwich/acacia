@@ -4,10 +4,10 @@ use acacia_render::RenderOutputPreparers;
 
 use crate::draw::{LineDrawLists, line_renderer_collect_draws};
 use crate::gpu::{LineRenderTarget, prepare_line_gpu_resources, prepare_line_output_view};
-use crate::line_renderer::{LineRendererData, line_renderer_rebuild_meshes};
+use crate::line_renderer::{LineRenderer, line_renderer_rebuild_meshes};
 use crate::render_feature::{LINE_RENDER_FEATURE_ID, ensure_line_render_feature};
 use crate::trail_renderer::{
-    TrailRendererData, trail_renderer_clear_deactivated, trail_renderer_rebuild_meshes, trail_renderer_update,
+    TrailRenderer, trail_renderer_clear_deactivated, trail_renderer_rebuild_meshes, trail_renderer_update,
 };
 
 /// Plugin that registers line and trail components, ribbon preparation, and
@@ -16,8 +16,8 @@ pub struct LinePlugin;
 
 impl Plugin for LinePlugin {
     fn build(&self, app: &mut acacia_app::App) {
-        app.world.register_component::<LineRendererData>("LineRenderer3D");
-        app.world.register_component::<TrailRendererData>("TrailRenderer3D");
+        app.world.register_component::<LineRenderer>("LineRenderer");
+        app.world.register_component::<TrailRenderer>("TrailRenderer");
         app.add_resource(LineDrawLists::new());
         if app.world.get_resource::<LineRenderTarget>().is_none() {
             app.add_resource(LineRenderTarget::default());

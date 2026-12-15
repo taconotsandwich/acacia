@@ -44,7 +44,7 @@ fields = [
 ]
 
 [[functions]]
-name = "acacia_light_get"
+name = "acacia_light3d_get"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -53,7 +53,7 @@ params = [
 doc = "Read the Light component from an entity."
 
 [[functions]]
-name = "acacia_light_set"
+name = "acacia_light3d_set"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },

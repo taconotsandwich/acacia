@@ -3,7 +3,7 @@ use std::path::Path;
 
 use acacia_ecs::{Entity, World};
 use acacia_light3d::{LightingBakeProfile, LightmapData, ProbeVolumeSample};
-use acacia_render3d::{GlobalIllumination, MeshFilter3D, MeshRenderer3D};
+use acacia_render3d::{GlobalIllumination, MeshFilter, MeshRenderer};
 use glam::{Affine3A, Vec3};
 use uuid::Uuid;
 
@@ -19,7 +19,7 @@ pub(super) fn bake(
     control: &BakeControl,
 ) -> Result<Vec<BakedLightmap>, SceneBakeError> {
     control.checkpoint()?;
-    let mut targets = gather::instances::<MeshRenderer3D, _>(world, Clone::clone);
+    let mut targets = gather::instances::<MeshRenderer, _>(world, Clone::clone);
     targets.retain(|(_, renderer)| renderer.global_illumination == GlobalIllumination::Lightmap);
     targets.sort_by_key(|(entity, _)| nodes.get(entity).copied());
     let mut static_scene = scene.clone();
@@ -42,7 +42,7 @@ pub(super) fn bake(
             return Err(error("LightmapScale must be finite and positive"));
         }
         let filter = world
-            .get_component::<MeshFilter3D>(entity)
+            .get_component::<MeshFilter>(entity)
             .ok_or_else(|| error("requires a mesh"))?;
         let mesh = filter.mesh.get().ok_or_else(|| error("requires an imported mesh"))?;
         let transform = gather::global(world, entity);

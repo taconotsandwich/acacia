@@ -10,13 +10,13 @@ fn plugin_rebuilds_dirty_line_ribbon_on_update() {
     app.add_plugin(LinePlugin);
 
     let entity = app.world.spawn();
-    let mut line = LineRendererData::default();
+    let mut line = LineRenderer::default();
     line.set_positions(&[Vec3::ZERO, Vec3::X]);
     app.world.add_component(entity, line);
 
     app.update();
 
-    let line = app.world.get_component::<LineRendererData>(entity).unwrap();
+    let line = app.world.get_component::<LineRenderer>(entity).unwrap();
     assert!(!line.dirty);
     assert_eq!(line.ribbon.vertex_count(), 6);
 }
@@ -27,7 +27,7 @@ fn plugin_collects_line_draw_after_rebuild() {
     app.add_plugin(LinePlugin);
 
     let entity = app.world.spawn();
-    let mut line = LineRendererData::default();
+    let mut line = LineRenderer::default();
     line.set_positions(&[Vec3::ZERO, Vec3::X]);
     app.world.add_component(entity, line);
 
@@ -45,14 +45,14 @@ fn plugin_clears_stale_line_draws_when_ribbon_becomes_empty() {
     app.add_plugin(LinePlugin);
 
     let entity = app.world.spawn();
-    let mut line = LineRendererData::default();
+    let mut line = LineRenderer::default();
     line.set_positions(&[Vec3::ZERO, Vec3::X]);
     app.world.add_component(entity, line);
 
     app.update();
     assert_eq!(app.world.resource::<LineDrawLists>().transparent.len(), 1);
 
-    let line = app.world.get_component_mut::<LineRendererData>(entity).unwrap();
+    let line = app.world.get_component_mut::<LineRenderer>(entity).unwrap();
     line.set_point_count(0);
 
     app.update();
@@ -79,7 +79,7 @@ fn plugin_builds_and_collects_trail_ribbon() {
     app.add_plugin(LinePlugin);
     app.world.register_component::<WorldTransform3D>("WorldTransform3D");
     let entity = app.world.spawn();
-    app.world.add_component(entity, TrailRendererData::default());
+    app.world.add_component(entity, TrailRenderer::default());
     app.world.add_component(entity, WorldTransform3D::default());
 
     app.update();
@@ -89,7 +89,7 @@ fn plugin_builds_and_collects_trail_ribbon() {
         .position = Vec3::X;
     app.update();
 
-    let trail = app.world.get_component::<TrailRendererData>(entity).unwrap();
+    let trail = app.world.get_component::<TrailRenderer>(entity).unwrap();
     assert_eq!(trail.ribbon.vertex_count(), 60);
     let lists = app.world.resource::<LineDrawLists>();
     assert_eq!(lists.transparent.len(), 1);

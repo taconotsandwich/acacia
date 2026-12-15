@@ -16,11 +16,11 @@ fn hydrates_and_reloads_external_lod_subassets() {
     ]));
 
     let mut world = World::new();
-    world.register_component::<MeshFilter3D>("MeshFilter3D");
+    world.register_component::<MeshFilter>("MeshFilter");
     let entity = world.spawn();
     world.add_component(
         entity,
-        MeshFilter3D {
+        MeshFilter {
             mesh: Handle::new(base_id),
             lod_meshes: Vec::new(),
         },
@@ -30,7 +30,7 @@ fn hydrates_and_reloads_external_lod_subassets() {
         hydrate_mesh_assets(&mut world, &Artifacts::new(|id| cache.borrow().get(&id).cloned())),
         1
     );
-    let filter = world.get_component::<MeshFilter3D>(entity).unwrap();
+    let filter = world.get_component::<MeshFilter>(entity).unwrap();
     assert_eq!(filter.lod_meshes.len(), 1);
     assert_eq!(filter.lod_meshes[0].id(), lod_id);
     assert_eq!(
@@ -50,7 +50,7 @@ fn hydrates_and_reloads_external_lod_subassets() {
         1
     );
 
-    let filter = world.get_component::<MeshFilter3D>(entity).unwrap();
+    let filter = world.get_component::<MeshFilter>(entity).unwrap();
     assert_eq!(filter.lod_meshes.len(), 1);
     assert_eq!(
         filter.lod_meshes[0].get().unwrap().vertex_count(),
@@ -62,11 +62,11 @@ fn hydrates_and_reloads_external_lod_subassets() {
 fn a_mesh_that_does_not_decode_is_handed_back_and_stays_unloaded() {
     let mesh_id = AssetId::new();
     let mut world = World::new();
-    world.register_component::<MeshFilter3D>("MeshFilter3D");
+    world.register_component::<MeshFilter>("MeshFilter");
     let entity = world.spawn();
     world.add_component(
         entity,
-        MeshFilter3D {
+        MeshFilter {
             mesh: Handle::new(mesh_id),
             lod_meshes: Vec::new(),
         },
@@ -75,14 +75,7 @@ fn a_mesh_that_does_not_decode_is_handed_back_and_stays_unloaded() {
 
     assert_eq!(hydrate_mesh_assets(&mut world, &artifacts), 0);
     assert_eq!(artifacts.undecodable(), [mesh_id]);
-    assert!(
-        world
-            .get_component::<MeshFilter3D>(entity)
-            .unwrap()
-            .mesh
-            .get()
-            .is_none()
-    );
+    assert!(world.get_component::<MeshFilter>(entity).unwrap().mesh.get().is_none());
 
     let changed = HashSet::from([mesh_id]);
     assert_eq!(rehydrate_mesh_assets(&mut world, &changed, &artifacts), 0);

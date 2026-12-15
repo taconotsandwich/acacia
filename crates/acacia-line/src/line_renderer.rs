@@ -10,8 +10,8 @@ use crate::types::{LineAlignment, TextureMode};
 /// Line renderer component. Renders a camera-facing ribbon from a list of
 /// user-supplied points. Supports width/color gradients and UV texture mapping.
 #[derive(Debug, Clone, Component)]
-#[component(name = "LineRenderer3D", enableable)]
-pub struct LineRendererData {
+#[component(name = "LineRenderer", enableable)]
+pub struct LineRenderer {
     /// Ordered list of polyline points.
     pub points: Vec<Vec3>,
     /// Width at the start of the line.
@@ -40,7 +40,7 @@ pub struct LineRendererData {
     pub ribbon: LineRibbon,
 }
 
-impl Default for LineRendererData {
+impl Default for LineRenderer {
     fn default() -> Self {
         Self {
             points: Vec::new(),
@@ -60,7 +60,7 @@ impl Default for LineRendererData {
     }
 }
 
-impl LineRendererData {
+impl LineRenderer {
     /// Set the number of points, zero-initializing new points or truncating.
     pub fn set_point_count(&mut self, count: usize) {
         self.points.resize(count, Vec3::ZERO);
@@ -144,7 +144,7 @@ fn transform_z_axis(transform: Option<&WorldTransform3D>) -> Vec3 {
 
 /// Rebuild the ribbons of changed lines before rendering.
 pub fn line_renderer_rebuild_meshes(
-    mut lines: acacia_ecs::Query<(&mut LineRendererData, Option<&WorldTransform3D>), Active>,
+    mut lines: acacia_ecs::Query<(&mut LineRenderer, Option<&WorldTransform3D>), Active>,
 ) {
     for (line, transform) in lines.iter_mut() {
         line.rebuild_ribbon(transform);

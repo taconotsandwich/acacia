@@ -10,7 +10,7 @@ use acacia_core::{Aabb3D, Entity};
 use acacia_ecs::{Phase, Schedule, World};
 use acacia_gpu::{BufferStore, FrameUploadBatch, GpuBufferId, GpuDevice};
 use acacia_mesh::{Mesh, MeshVertexAttributes, SURFACE_VERTEX_STRIDE};
-use acacia_render3d::{MeshFilter3D, MeshVertexOverrideStore, SkinnedMeshGpuStore};
+use acacia_render3d::{MeshFilter, MeshVertexOverrideStore, SkinnedMeshGpuStore};
 use glam::Vec3;
 
 use crate::deform_harness::{deformer_store, read_buffer_bytes, read_f32, run_deformation};
@@ -201,7 +201,7 @@ fn cloth_world(gpu: GpuDevice) -> (World, Entity) {
     let mut world = World::new();
     world.register_component::<ClothData>("Cloth");
     world.register_component::<ClothMeshOutput>("ClothMeshOutput");
-    world.register_component::<MeshFilter3D>("MeshFilter3D");
+    world.register_component::<MeshFilter>("MeshFilter");
     world.insert_resource(deformer_store(&gpu));
     world.insert_resource(gpu);
     world.insert_resource(BufferStore::new());
@@ -217,7 +217,7 @@ fn cloth_world(gpu: GpuDevice) -> (World, Entity) {
     );
     world.add_component(
         entity,
-        MeshFilter3D {
+        MeshFilter {
             mesh: acacia_shader_test_support::loaded(test_mesh()),
             lod_meshes: Vec::new(),
         },

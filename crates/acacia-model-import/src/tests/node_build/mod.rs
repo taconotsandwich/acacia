@@ -21,9 +21,9 @@ fn skinned_mesh_import_uses_registered_renderer_key() {
     .expect("skin components");
 
     let mut registry = acacia_node::NodeComponentRegistry::new();
-    registry.register_runtime::<()>("SkinnedMeshRenderer3D");
+    registry.register_runtime::<()>("SkinnedMeshRenderer");
     let descriptor = registry
-        .get_by_name("SkinnedMeshRenderer3D")
+        .get_by_name("SkinnedMeshRenderer")
         .expect("registered skinned mesh renderer");
 
     assert!(components.contains_key(&acacia_node::file::component_storage_key(descriptor.descriptor.id)));
@@ -108,7 +108,7 @@ fn spot_light_imports_less_power_than_point_light_at_same_intensity() {
             inner_angle: 15.0_f32.to_radians(),
             outer_angle,
         },
-        "acacia.render3d.SpotLight3D",
+        "acacia.render3d.SpotLight",
     );
     let point = imported_light_intensity(
         ModelLight::Point {
@@ -169,7 +169,7 @@ fn imported_lights_write_only_fields_their_descriptors_declare() {
                 inner_angle: 15.0_f32.to_radians(),
                 outer_angle: 30.0_f32.to_radians(),
             },
-            "SpotLight3D",
+            "SpotLight",
         ),
     ];
 

@@ -44,7 +44,7 @@ ClearColorA = 1.0
 }
 
 // A camera plus a node instanced from an imported FBX. The instance expands to
-// a node carrying `MeshFilter3D` pointing at the imported mesh's asset id.
+// a node carrying `MeshFilter` pointing at the imported mesh's asset id.
 fn imported_scene() -> String {
     format!(
         r#"[node_file]
@@ -199,7 +199,7 @@ Connections:  {
 // identity, so a correctly skinned frame is pixel-for-pixel the unskinned one.
 // This is the shape real character content takes, and it exercises a route the
 // unskinned wall cannot reach: draw-list collection sends anything carrying
-// `SkinnedMeshRenderer3D` down the skinned path only, and that path drops the
+// `SkinnedMeshRenderer` down the skinned path only, and that path drops the
 // entity outright unless the skin, the skeleton and the mesh all hydrated and
 // agree vertex for vertex.
 const SKINNED_WALL_FBX: &str = r#"; FBX 7.4.0 project file

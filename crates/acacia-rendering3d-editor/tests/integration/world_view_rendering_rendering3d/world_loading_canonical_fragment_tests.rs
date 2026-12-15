@@ -8,8 +8,8 @@ use acacia_node::NodeFile;
 use acacia_node::NodeHeader;
 use acacia_node::NodeSettings;
 use acacia_node::remap_descendant_id;
-use acacia_render3d::components::MeshFilter3D;
-use acacia_render3d::components::MeshRenderer3D;
+use acacia_render3d::components::MeshFilter;
+use acacia_render3d::components::MeshRenderer;
 use acacia_rendering_editor::viewport::ViewportRenderer;
 use acacia_rendering_editor::viewport::test_support::canonical_fragment_tests::CRATE_SOURCE_ID;
 use acacia_rendering_editor::viewport::test_support::canonical_fragment_tests::KNOB_SOURCE_ID;
@@ -135,7 +135,7 @@ fn canonical_fragment_instance_hydrates_every_member_mesh_and_material() {
         let filter = renderer
             .app
             .world
-            .get_component::<MeshFilter3D>(entity)
+            .get_component::<MeshFilter>(entity)
             .unwrap_or_else(|| panic!("{name} carries a MeshFilter"));
         assert_eq!(filter.mesh.id(), mesh_id, "{name} references its own mesh");
         assert_eq!(
@@ -146,7 +146,7 @@ fn canonical_fragment_instance_hydrates_every_member_mesh_and_material() {
         let renderer_component = renderer
             .app
             .world
-            .get_component::<MeshRenderer3D>(entity)
+            .get_component::<MeshRenderer>(entity)
             .unwrap_or_else(|| panic!("{name} carries a MeshRenderer"));
         assert_eq!(
             renderer_component.material.0, material_id,

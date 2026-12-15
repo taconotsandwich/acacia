@@ -2,9 +2,9 @@ using Acacia.Engine.Rendering;
 
 namespace Acacia.Engine.Rendering3D;
 
-public sealed partial class MeshRenderer3D : Renderer3D
+public sealed partial class MeshRenderer : Renderer3D
 {
-    internal MeshRenderer3D(EntityRef entity) : base(entity) { }
+    internal MeshRenderer(EntityRef entity) : base(entity) { }
 
 
     /// <summary>
@@ -78,9 +78,9 @@ public sealed partial class MeshRenderer3D : Renderer3D
     }
 
     /// <summary>Whether this renderer participates in shadow-map passes.</summary>
-    public bool CastShadows
+    public bool CastsShadows
     {
-        get => ReadBoolByte(ReadData().CastsShadows, nameof(CastShadows));
+        get => ReadBoolByte(ReadData().CastsShadows, nameof(CastsShadows));
         set
         {
             FfiMeshRenderer data = ReadData();
@@ -90,12 +90,12 @@ public sealed partial class MeshRenderer3D : Renderer3D
     }
 
     /// <summary>Add or replace the mesh renderer component on an entity.</summary>
-    internal static MeshRenderer3D Add(
+    internal static MeshRenderer Add(
         EntityRef entity,
         AssetRef<MaterialAsset> material,
         byte sortingLayer = 0,
         ushort sortingOrder = 0,
-        bool castShadows = true)
+        bool castsShadows = true)
     {
         RuntimeReferenceGuards.RequireAssetId(material.Id, nameof(material));
 
@@ -104,7 +104,7 @@ public sealed partial class MeshRenderer3D : Renderer3D
             Material = FfiAssetRef.FromGuid(material.Id.Value),
             SortOrder = sortingOrder,
             SortLayer = sortingLayer,
-            CastsShadows = castShadows ? (byte)1 : (byte)0,
+            CastsShadows = castsShadows ? (byte)1 : (byte)0,
             GlobalIllumination = GlobalIllumination.ProbeVolumes,
             LightmapScale = 1.0f,
         };
@@ -113,7 +113,7 @@ public sealed partial class MeshRenderer3D : Renderer3D
         {
             ThrowIfFailed(NativeMethods.acacia_mesh_renderer_set(entity.Inner, (nint)(&data)));
         }
-        return new MeshRenderer3D(entity);
+        return new MeshRenderer(entity);
     }
 
     private unsafe FfiMeshRenderer ReadData()
@@ -131,7 +131,7 @@ public sealed partial class MeshRenderer3D : Renderer3D
     private static void ThrowIfFailed(StatusCode status)
     {
         if (status != StatusCode.Ok)
-            throw new InvalidOperationException(NativeErrors.Describe("Native MeshRenderer3D call failed", status));
+            throw new InvalidOperationException(NativeErrors.Describe("Native MeshRenderer call failed", status));
     }
 
     private static bool ReadBoolByte(byte value, string propertyName) => value switch
@@ -139,6 +139,6 @@ public sealed partial class MeshRenderer3D : Renderer3D
         0 => false,
         1 => true,
         _ => throw new InvalidOperationException(
-            NativeErrors.Describe($"Native MeshRenderer3D {propertyName} read returned invalid bool byte", StatusCode.InternalError)),
+            NativeErrors.Describe($"Native MeshRenderer {propertyName} read returned invalid bool byte", StatusCode.InternalError)),
     };
 }

@@ -17,7 +17,7 @@ fn missing_skin_clears_stale_skinned_renderer_output() {
     let mut world = World::new();
     world.register_component::<SkinRef>("SkinRef");
     world.register_component::<SkinningData>("SkinningData");
-    world.register_component::<SkinnedMeshRenderer3D>("SkinnedMeshRenderer3D");
+    world.register_component::<SkinnedMeshRenderer>("SkinnedMeshRenderer");
     world.insert_resource(AssetServer::new());
 
     let entity = world.spawn();
@@ -33,7 +33,7 @@ fn missing_skin_clears_stale_skinned_renderer_output() {
             matrices: vec![Mat4::IDENTITY],
         },
     );
-    let mut renderer = SkinnedMeshRenderer3D::default();
+    let mut renderer = SkinnedMeshRenderer::default();
     renderer.set_skinning(vec![Mat4::IDENTITY], vec![Default::default()]);
     world.add_component(entity, renderer);
 
@@ -43,7 +43,7 @@ fn missing_skin_clears_stale_skinned_renderer_output() {
 
     let renderer = world
 
-        .get_component::<SkinnedMeshRenderer3D>(entity)
+        .get_component::<SkinnedMeshRenderer>(entity)
 
         .unwrap();
     assert!(renderer.skin_matrices().is_empty());
@@ -55,8 +55,8 @@ fn missing_morph_asset_clears_stale_skinned_morph_output() {
     let mut world = World::new();
     world.register_component::<MorphTargetRef>("MorphTargetRef");
     world.register_component::<MorphWeights>("MorphWeights");
-    world.register_component::<MeshFilter3D>("MeshFilter3D");
-    world.register_component::<SkinnedMeshRenderer3D>("SkinnedMeshRenderer3D");
+    world.register_component::<MeshFilter>("MeshFilter");
+    world.register_component::<SkinnedMeshRenderer>("SkinnedMeshRenderer");
     world.insert_resource(AssetServer::new());
     world.insert_resource(SkinnedMorphSyncCache::default());
 
@@ -75,12 +75,12 @@ fn missing_morph_asset_clears_stale_skinned_morph_output() {
     );
     world.add_component(
         entity,
-        MeshFilter3D {
+        MeshFilter {
             mesh: Handle::new(AssetId::NIL),
             lod_meshes: Vec::new(),
         },
     );
-    let mut renderer = SkinnedMeshRenderer3D::default();
+    let mut renderer = SkinnedMeshRenderer::default();
     renderer.set_morphs(
         Arc::new(MorphTargetSet::new(Arc::new(smile_and_blink_morph_data()))),
         vec![MorphWeight { target: 0, weight: 1.0 }],
@@ -93,7 +93,7 @@ fn missing_morph_asset_clears_stale_skinned_morph_output() {
 
     let renderer = world
 
-        .get_component::<SkinnedMeshRenderer3D>(entity)
+        .get_component::<SkinnedMeshRenderer>(entity)
 
         .unwrap();
     assert!(renderer.morph_targets().is_none());
@@ -105,8 +105,8 @@ fn unchanged_skinned_morph_inputs_reuse_sync_snapshot() {
     let mut world = World::new();
     world.register_component::<MorphTargetRef>("MorphTargetRef");
     world.register_component::<MorphWeights>("MorphWeights");
-    world.register_component::<MeshFilter3D>("MeshFilter3D");
-    world.register_component::<SkinnedMeshRenderer3D>("SkinnedMeshRenderer3D");
+    world.register_component::<MeshFilter>("MeshFilter");
+    world.register_component::<SkinnedMeshRenderer>("SkinnedMeshRenderer");
     world.insert_resource(AssetServer::new());
     world.insert_resource(SkinnedMorphSyncCache::default());
 
@@ -136,12 +136,12 @@ fn unchanged_skinned_morph_inputs_reuse_sync_snapshot() {
     );
     world.add_component(
         entity,
-        MeshFilter3D {
+        MeshFilter {
             mesh: Handle::new(AssetId::NIL),
             lod_meshes: Vec::new(),
         },
     );
-    world.add_component(entity, SkinnedMeshRenderer3D::default());
+    world.add_component(entity, SkinnedMeshRenderer::default());
 
     let mut sync = sync_morph_targets_to_render.into_system();
     sync.initialize(&mut world);
@@ -150,7 +150,7 @@ fn unchanged_skinned_morph_inputs_reuse_sync_snapshot() {
         let cache = world.resource::<SkinnedMorphSyncCache>();
         let state = cache.entries.get(&entity).unwrap();
         let renderer = world
-            .get_component::<SkinnedMeshRenderer3D>(entity)
+            .get_component::<SkinnedMeshRenderer>(entity)
             .unwrap();
         (
             state.weights.as_ptr(),
@@ -165,7 +165,7 @@ fn unchanged_skinned_morph_inputs_reuse_sync_snapshot() {
         let cache = world.resource::<SkinnedMorphSyncCache>();
         let state = cache.entries.get(&entity).unwrap();
         let renderer = world
-            .get_component::<SkinnedMeshRenderer3D>(entity)
+            .get_component::<SkinnedMeshRenderer>(entity)
             .unwrap();
         (
             state.weights.as_ptr(),
@@ -183,8 +183,8 @@ fn morph_sync_world() -> World {
     world.register_component::<MorphTargetRef>("MorphTargetRef");
     world.register_component::<MorphWeights>("MorphWeights");
     world.register_component::<ScriptedMorphWeights>("ScriptedMorphWeights");
-    world.register_component::<MeshFilter3D>("MeshFilter3D");
-    world.register_component::<SkinnedMeshRenderer3D>("SkinnedMeshRenderer3D");
+    world.register_component::<MeshFilter>("MeshFilter");
+    world.register_component::<SkinnedMeshRenderer>("SkinnedMeshRenderer");
     world.insert_resource(AssetServer::new());
     world.insert_resource(SkinnedMorphSyncCache::default());
     world
@@ -223,12 +223,12 @@ fn spawn_skinned_morph_entity(world: &mut World, animated: Vec<(String, f32)>) -
     world.add_component(entity, MorphWeights { weights: animated });
     world.add_component(
         entity,
-        MeshFilter3D {
+        MeshFilter {
             mesh: Handle::new(AssetId::NIL),
             lod_meshes: Vec::new(),
         },
     );
-    world.add_component(entity, SkinnedMeshRenderer3D::default());
+    world.add_component(entity, SkinnedMeshRenderer::default());
     entity
 }
 
@@ -236,7 +236,7 @@ fn spawn_skinned_morph_entity(world: &mut World, animated: Vec<(String, f32)>) -
 /// vertex, accumulated in target order as the deformation kernel does.
 fn weighted_morph_deltas(world: &World, entity: Entity) -> (Vec<[f32; 3]>, Vec<[f32; 3]>) {
     let renderer = world
-        .get_component::<SkinnedMeshRenderer3D>(entity)
+        .get_component::<SkinnedMeshRenderer>(entity)
         .unwrap();
     let targets = renderer.morph_targets().expect("morph targets synced");
     let vertex_count = targets.vertex_count() as usize;
@@ -350,14 +350,14 @@ fn a_scripted_weight_change_alone_republishes_morph_output() {
     sync.initialize(&mut world);
     sync.run(&mut world);
     let published = world
-        .get_component::<SkinnedMeshRenderer3D>(entity)
+        .get_component::<SkinnedMeshRenderer>(entity)
         .unwrap()
         .morph_revision();
 
     sync.run(&mut world);
     assert_eq!(
         world
-            .get_component::<SkinnedMeshRenderer3D>(entity)
+            .get_component::<SkinnedMeshRenderer>(entity)
             .unwrap()
             .morph_revision(),
         published,
@@ -372,7 +372,7 @@ fn a_scripted_weight_change_alone_republishes_morph_output() {
 
     let renderer = world
 
-        .get_component::<SkinnedMeshRenderer3D>(entity)
+        .get_component::<SkinnedMeshRenderer>(entity)
 
         .unwrap();
     assert!(renderer.morph_revision() > published);

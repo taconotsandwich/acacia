@@ -41,12 +41,12 @@ impl DescriptorField for MaterialId {
 /// References a Mesh asset for rendering.
 #[derive(Debug, Clone, acacia_node::NodeComponent)]
 #[node_component(
-    key = "acacia.render3d.MeshFilter3D",
+    key = "acacia.render3d.MeshFilter",
     icon = acacia_node::EditorIcons::CUBE,
     category = Rendering,
     dimension = Requires3D
 )]
-pub struct MeshFilter3D {
+pub struct MeshFilter {
     #[node_component(rename = "Mesh")]
     pub mesh: Handle<Mesh>,
     /// LOD mesh alternatives, ordered highest to lowest detail.
@@ -56,15 +56,15 @@ pub struct MeshFilter3D {
     pub lod_meshes: Vec<Handle<Mesh>>,
 }
 
-impl Component for MeshFilter3D {
+impl Component for MeshFilter {
     const CLONE: ComponentClone<Self> = ComponentClone::copy();
 
     fn name() -> &'static str {
-        "MeshFilter3D"
+        "MeshFilter"
     }
 }
 
-impl MeshFilter3D {
+impl MeshFilter {
     /// Resolve the mesh handle for a selected LOD `level`.
     ///
     /// `level` indexes `lod_meshes` directly, matching the range
@@ -79,13 +79,13 @@ impl MeshFilter3D {
 /// Controls how an entity's mesh is rendered.
 #[derive(Debug, Clone, acacia_node::NodeComponent, Component)]
 #[node_component(
-    key = "acacia.render3d.MeshRenderer3D",
+    key = "acacia.render3d.MeshRenderer",
     icon = acacia_node::EditorIcons::CUBE,
     category = Rendering,
     dimension = Requires3D
 )]
 #[component(enableable)]
-pub struct MeshRenderer3D {
+pub struct MeshRenderer {
     #[node_component(rename = "Material")]
     pub material: MaterialId,
     #[node_component(rename = "SortLayer")]
@@ -100,7 +100,7 @@ pub struct MeshRenderer3D {
     pub lightmap_scale: f32,
 }
 
-impl Default for MeshRenderer3D {
+impl Default for MeshRenderer {
     fn default() -> Self {
         Self {
             material: MaterialId(AssetId::new()),

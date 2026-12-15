@@ -15,7 +15,7 @@ Package: `acacia-rendering3d`. Zone: runtime.
 - Builds the cube, sphere, plane and capsule primitives, and decimates
   LOD levels with meshopt.
 - Uploads nothing to the GPU and registers no components; GPU meshes and
-  `MeshFilter3D` belong to `acacia-render3d`.
+  `MeshFilter` belong to `acacia-render3d`.
 
 ## Layout
 

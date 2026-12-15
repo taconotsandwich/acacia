@@ -5,15 +5,15 @@ namespace Acacia.Engine.Rendering;
 /// <summary>
 /// A packed sprite atlas loaded through the AssetServer. Mirrors
 /// <c>acacia_render2d::sprite_asset::TextureAtlas</c>; provides name-based
-/// lookup of the contained <see cref="Sprite"/> frames.
+/// lookup of the contained <see cref="SpriteAsset"/> frames.
 /// </summary>
 [AssetCatalogType("acacia.render2d.textureatlas")]
-public sealed class TextureAtlas : Asset
+public sealed class TextureAtlasAsset : Asset
 {
     private readonly AssetServerAssetState _state;
     private string[]? _spriteNamesCache;
 
-    internal TextureAtlas(AssetId id, ulong handle)
+    internal TextureAtlasAsset(AssetId id, ulong handle)
     {
         Id = id;
         _state = new AssetServerAssetState(handle);
@@ -69,7 +69,7 @@ public sealed class TextureAtlas : Asset
 
     /// <summary>Return the sprite reference for the entry whose name matches
     /// <paramref name="name"/>; returns <c>null</c> if not present.</summary>
-    public unsafe AssetRef<Sprite>? TryGetByName(string name)
+    public unsafe AssetRef<SpriteAsset>? TryGetByName(string name)
     {
         byte[] nameBytes = RuntimeReferenceGuards.GetUtf8Bytes(name, nameof(name));
         byte* idBytes = stackalloc byte[16];
@@ -84,12 +84,12 @@ public sealed class TextureAtlas : Asset
         if (status != StatusCode.Ok)
             throw new InvalidOperationException(
                 NativeErrors.Describe($"TextureAtlas lookup failed for '{name}'", status));
-        return AssetRef<Sprite>.From(AssetId.From(UuidConvert.FromBigEndian(new ReadOnlySpan<byte>(idBytes, 16))));
+        return AssetRef<SpriteAsset>.From(AssetId.From(UuidConvert.FromBigEndian(new ReadOnlySpan<byte>(idBytes, 16))));
     }
 
     /// <summary>Return the sprite reference for the entry whose name matches
     /// <paramref name="name"/>; throws when not present.</summary>
-    public AssetRef<Sprite> GetByName(string name)
+    public AssetRef<SpriteAsset> GetByName(string name)
     {
         return TryGetByName(name)
             ?? throw new KeyNotFoundException(
@@ -97,7 +97,7 @@ public sealed class TextureAtlas : Asset
     }
 
     /// <summary>Return the sprite reference at the given packed index.</summary>
-    public unsafe AssetRef<Sprite> GetByIndex(int index)
+    public unsafe AssetRef<SpriteAsset> GetByIndex(int index)
     {
         if (index < 0)
             throw new ArgumentOutOfRangeException(nameof(index));
@@ -107,7 +107,7 @@ public sealed class TextureAtlas : Asset
         if (status != StatusCode.Ok)
             throw new InvalidOperationException(
                 NativeErrors.Describe($"TextureAtlas index {index} is invalid", status));
-        return AssetRef<Sprite>.From(AssetId.From(UuidConvert.FromBigEndian(new ReadOnlySpan<byte>(idBytes, 16))));
+        return AssetRef<SpriteAsset>.From(AssetId.From(UuidConvert.FromBigEndian(new ReadOnlySpan<byte>(idBytes, 16))));
     }
 
     private unsafe string[] BuildSpriteNames()

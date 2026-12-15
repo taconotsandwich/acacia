@@ -12,7 +12,7 @@ use acacia_render::camera::CameraClearMode;
 use acacia_render::feature::RenderFeature;
 use acacia_render::{FrameTarget, FrameTargetDescriptor, RenderGraph, RenderPipeline, ScreenSize, hiz_mip_dims};
 use acacia_render3d::{
-    Camera3D, DrawIndexedIndirectArgs, MaterialId, MeshFilter3D, MeshRenderer3D, Projection, RenderPlugin3D,
+    Camera3D, DrawIndexedIndirectArgs, MaterialId, MeshFilter, MeshRenderer, Projection, RenderPlugin3D,
 };
 use acacia_rhi::{
     BufferDataLayout, BufferDescriptor, BufferUsages, Extent3d, Origin3d, TextureAspect, TextureDescriptor,
@@ -417,14 +417,14 @@ pub fn two_phase_hiz_compaction_culls_occluded_and_recovers_disoccluded(gpu: &Gp
         let entity = world.spawn();
         world.add_component(
             entity,
-            MeshFilter3D {
+            MeshFilter {
                 mesh: mesh_handle.clone(),
                 lod_meshes: Vec::new(),
             },
         );
         world.add_component(
             entity,
-            MeshRenderer3D {
+            MeshRenderer {
                 material,
                 casts_shadows: false,
                 ..Default::default()

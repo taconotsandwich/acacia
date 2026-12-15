@@ -10,7 +10,7 @@
 //!
 //! `play` routes the clip handle through the world's [`AssetServer`] so the
 //! sprite clip handle participates in the catalog reference graph, the
-//! same way `acacia_render2d_sprite_renderer_set_sprite`, which acacia-render2d
+//! same way `acacia_sprite_renderer_set_sprite`, which acacia-render2d
 //! owns, resolves a `Sprite`. Unlike the sprite renderer setter, these entry points
 //! **get-or-insert** the `Animator2D` component, so a script can
 //! attach playback to any live entity without authoring the component in the

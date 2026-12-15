@@ -27,7 +27,7 @@ route_group! {
         result: "string AssetId",
         requirements: [crate::routes::RouteRequirement::OpenProject, crate::routes::RouteRequirement::EnginePackage("acacia-rendering3d")],
         refresh: [crate::routes::RefreshTarget::Assets],
-        notes: ["Set MeshFilter3D.Mesh on a node to the returned id to render the primitive."],
+        notes: ["Set MeshFilter.Mesh on a node to the returned id to render the primitive."],
     }
     ASSETS_EDITOR_ASSETS_CREATE_MATERIAL => AssetsEditorAssetsCreateMaterial {
         api: "Acacia.Editor.Assets.EditorAssets.CreateMaterial",
@@ -41,7 +41,7 @@ route_group! {
         result: "string AssetId",
         requirements: [crate::routes::RouteRequirement::OpenProject, crate::routes::RouteRequirement::EnginePackage("acacia-rendering")],
         refresh: [crate::routes::RefreshTarget::Assets],
-        notes: ["Set MeshRenderer3D.Material on a node to the returned id."],
+        notes: ["Set MeshRenderer.Material on a node to the returned id."],
     }
     ASSETS_EDITOR_ASSETS_CREATE_DATA_ASSET => AssetsEditorAssetsCreateDataAsset {
         api: "Acacia.Editor.Assets.EditorAssets.CreateDataAsset",

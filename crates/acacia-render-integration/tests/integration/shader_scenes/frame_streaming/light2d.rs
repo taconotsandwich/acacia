@@ -2,7 +2,7 @@ use acacia_app::{App, FrameExecution};
 use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_gpu::GpuDevice;
 use acacia_gpu::test_helpers::try_init_gpu;
-use acacia_light2d::{PointLight2D, ShadowCaster2D};
+use acacia_light2d::{PointLight2D, ShadowCaster};
 use acacia_render::{CameraClearMode, FrameTarget};
 use acacia_render2d::Camera2D;
 use glam::{Vec2, Vec3};
@@ -62,7 +62,7 @@ fn spawn_wall(app: &mut App) {
     let wall = app.world.spawn();
     app.world.add_component(
         wall,
-        ShadowCaster2D {
+        ShadowCaster {
             shape: vec![
                 Vec2::new(-1.0, -8.0),
                 Vec2::new(1.0, -8.0),

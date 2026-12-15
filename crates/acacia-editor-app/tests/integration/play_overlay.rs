@@ -31,11 +31,11 @@ fn play_snapshot_overlay_preserves_geometry() {
         .find(|node| node.name == "Box".into())
         .expect("box node remains authored");
     assert!(
-        box_node.components.contains_key("MeshFilter3D"),
+        box_node.components.contains_key("MeshFilter"),
         "overlay must preserve the authored mesh component"
     );
     assert!(
-        box_node.components.contains_key("MeshRenderer3D"),
+        box_node.components.contains_key("MeshRenderer"),
         "overlay must preserve the authored renderer component"
     );
 }
@@ -61,7 +61,7 @@ fn play_overlay_applies_live_transform() {
         .expect("box node remains authored");
     assert_eq!(box_node.transform_3d.as_ref().unwrap().position, [1.5, 0.0, 0.0]);
     assert!(
-        box_node.components.contains_key("MeshFilter3D"),
+        box_node.components.contains_key("MeshFilter"),
         "overlaying live transform must not drop authored render components"
     );
 }

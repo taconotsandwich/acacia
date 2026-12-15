@@ -5,7 +5,7 @@ use acacia_gpu::GpuDevice;
 use acacia_light3d::shadow::ShadowState;
 use acacia_light3d::{AtmosphereLight, DirectionalLight3D};
 use acacia_material::{MaterialStore, PbrMaterial, ShadingModel};
-use acacia_render3d::{MaterialId, MeshFilter3D, MeshRenderer3D};
+use acacia_render3d::{MaterialId, MeshFilter, MeshRenderer};
 use glam::Vec3;
 
 use super::case::{self, Case, State};
@@ -30,14 +30,14 @@ pub(super) fn spawn(app: &mut App, material: PbrMaterial, position: Vec3, scale:
     let e = app.world.spawn();
     app.world.add_component(
         e,
-        MeshFilter3D {
+        MeshFilter {
             mesh: loaded(acacia_mesh::primitives::cube_mesh()),
             lod_meshes: Vec::new(),
         },
     );
     app.world.add_component(
         e,
-        MeshRenderer3D {
+        MeshRenderer {
             material: id,
             casts_shadows: casts,
             ..Default::default()

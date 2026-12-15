@@ -2,7 +2,7 @@ using Acacia.Engine.Serialization;
 
 namespace Acacia.Engine.Rendering;
 
-/// <summary>A single sprite frame inside a <see cref="TextureAtlas"/>.</summary>
+/// <summary>A single sprite frame inside a <see cref="TextureAtlasAsset"/>.</summary>
 /// <remarks>
 /// Backed by the runtime <c>acacia_render2d::sprite_asset::Sprite</c> asset.
 /// Only the parent atlas id and the importer-baked pixels-per-unit are
@@ -10,11 +10,11 @@ namespace Acacia.Engine.Rendering;
 /// resolved by the renderer at draw time.
 /// </remarks>
 [AssetCatalogType("acacia.render2d.sprite")]
-public sealed class Sprite : Asset
+public sealed class SpriteAsset : Asset
 {
     private readonly AssetServerAssetState _state;
 
-    internal Sprite(AssetId id, ulong handle)
+    internal SpriteAsset(AssetId id, ulong handle)
     {
         Id = id;
         _state = new AssetServerAssetState(handle);
@@ -22,17 +22,17 @@ public sealed class Sprite : Asset
 
     internal ulong Handle => _state.Handle;
 
-    /// <summary>The parent <see cref="TextureAtlas"/> this sprite frames.</summary>
-    public unsafe AssetRef<TextureAtlas> Atlas
+    /// <summary>The parent <see cref="TextureAtlasAsset"/> this sprite frames.</summary>
+    public unsafe AssetRef<TextureAtlasAsset> Atlas
     {
         get
         {
             byte* idBytes = stackalloc byte[16];
-            StatusCode status = NativeMethods.acacia_render2d_atlas_id(Handle, (IntPtr)idBytes);
+            StatusCode status = NativeMethods.acacia_sprite_atlas_id(Handle, (IntPtr)idBytes);
             if (status != StatusCode.Ok)
                 throw new InvalidOperationException(
                     NativeErrors.Describe("Sprite is not loaded", status));
-            return AssetRef<TextureAtlas>.From(AssetId.From(UuidConvert.FromBigEndian(new ReadOnlySpan<byte>(idBytes, 16))));
+            return AssetRef<TextureAtlasAsset>.From(AssetId.From(UuidConvert.FromBigEndian(new ReadOnlySpan<byte>(idBytes, 16))));
         }
     }
 
@@ -41,7 +41,7 @@ public sealed class Sprite : Asset
     {
         get
         {
-            float value = NativeMethods.acacia_render2d_pixels_per_unit(Handle);
+            float value = NativeMethods.acacia_sprite_pixels_per_unit(Handle);
             if (!float.IsFinite(value) || value <= 0f)
                 throw new InvalidOperationException("Sprite is not loaded.");
             return value;

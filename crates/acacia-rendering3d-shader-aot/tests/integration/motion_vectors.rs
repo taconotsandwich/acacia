@@ -18,7 +18,7 @@ use acacia_material::{LitMaterial, Material, MaterialStore, PbrMaterial, UnlitMa
 use acacia_mesh::primitives::cube_mesh;
 use acacia_render::motion::MOTION;
 use acacia_render::{FrameTarget, RenderFeature, RenderGraph, RenderPipeline};
-use acacia_render3d::{Camera3D, MaterialId, MeshFilter3D, MeshRenderer3D};
+use acacia_render3d::{Camera3D, MaterialId, MeshFilter, MeshRenderer};
 use acacia_rhi::{
     BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferDataLayout, ColorTargetState, Origin3d,
     TextureAspect,
@@ -173,8 +173,8 @@ fn check_motion(gpu: &GpuDevice, sample_count: u32, moved: std::ops::RangeInclus
         composed_mixed_app(gpu, false, &[("motion-vectors-test", TEST_SHADERS)], true, sample_count);
     look_orthographically(&mut app, camera3d);
     install_probe(&mut app, gpu);
-    app.world.register_component::<MeshFilter3D>("MeshFilter3D");
-    app.world.register_component::<MeshRenderer3D>("MeshRenderer3D");
+    app.world.register_component::<MeshFilter>("MeshFilter");
+    app.world.register_component::<MeshRenderer>("MeshRenderer");
     // 16 pixels square; the moving ones end up with their left edges at
     // x 8.75, just left of column 9's centre and right of column 8's.
     let unlit_min = Vec2::new(8.75, 8.25);
@@ -377,14 +377,14 @@ pub(super) fn spawn_cube(app: &mut App, material: impl Material, min: Vec2) -> E
     let cube = app.world.spawn();
     app.world.add_component(
         cube,
-        MeshFilter3D {
+        MeshFilter {
             mesh: loaded(cube_mesh()),
             lod_meshes: Vec::new(),
         },
     );
     app.world.add_component(
         cube,
-        MeshRenderer3D {
+        MeshRenderer {
             material: id,
             ..Default::default()
         },
@@ -455,8 +455,8 @@ fn moving_lit_and_unlit_meshes_write_object_motion() {
     look_orthographically(&mut app, camera3d);
     install_probe(&mut app, &gpu);
     spawn_front_directional_light(&mut app);
-    app.world.register_component::<MeshFilter3D>("MeshFilter3D");
-    app.world.register_component::<MeshRenderer3D>("MeshRenderer3D");
+    app.world.register_component::<MeshFilter>("MeshFilter");
+    app.world.register_component::<MeshRenderer>("MeshRenderer");
 
     let unlit_min = Vec2::new(8.75, 8.25);
     let lit_min = Vec2::new(8.75, 40.25);
@@ -553,8 +553,8 @@ fn gpu_driven_instances_keep_their_own_previous_transforms() {
             .resource_mut::<MotionProbe>()
             .outputs
             .insert(second, second_probe);
-        app.world.register_component::<MeshFilter3D>("MeshFilter3D");
-        app.world.register_component::<MeshRenderer3D>("MeshRenderer3D");
+        app.world.register_component::<MeshFilter>("MeshFilter");
+        app.world.register_component::<MeshRenderer>("MeshRenderer");
         let moving = spawn_cube(&mut app, unlit_blue(), Vec2::new(4.75, 10.25));
         spawn_cube(&mut app, unlit_blue(), Vec2::new(40.0, 40.0));
         let other_moving = spawn_cube(&mut app, unlit_blue(), Vec2::new(76.75, 10.25));

@@ -6,7 +6,7 @@ pub(super) struct CollectionResources<'a> {
     pub uploads: &'a mut FrameUploadBatch,
     pub bind_groups: &'a mut BindGroupStore,
     pub textures: &'a mut TextureStore,
-    pub runtime_textures: &'a mut Tex2DRegistry,
+    pub runtime_textures: &'a mut RuntimeTextureRegistry,
     pub samplers: &'a mut SamplerCache,
     pub mesh_gpu_store: &'a mut MeshGpuStore,
     pub material_bind_groups: &'a mut MaterialBindGroupStore,
@@ -23,8 +23,8 @@ pub(super) struct MeshCollectInput<'a> {
     pub kind_label: &'static str,
     pub entity: Entity,
     pub transform: &'a WorldTransform3D,
-    pub mesh_filter: &'a MeshFilter3D,
-    pub renderer: &'a MeshRenderer3D,
+    pub mesh_filter: &'a MeshFilter,
+    pub renderer: &'a MeshRenderer,
     pub crossfade: bool,
     pub visible: bool,
     pub shadow_casters: Option<&'a mut crate::shadow_feature::ShadowCasters>,
@@ -57,8 +57,8 @@ pub(super) struct DrawMeta {
     pub sort_order: u16,
 }
 
-impl From<&MeshRenderer3D> for DrawMeta {
-    fn from(renderer: &MeshRenderer3D) -> Self {
+impl From<&MeshRenderer> for DrawMeta {
+    fn from(renderer: &MeshRenderer) -> Self {
         Self {
             material_id: renderer.material,
             casts_shadows: renderer.casts_shadows,
@@ -202,7 +202,7 @@ pub(super) fn emit_lod_draws_with_slot(emit: PreparedDrawEmit<'_>, incoming: Opt
 /// still loading, leaves the current level to draw alone.
 fn incoming_lod(
     res: &mut CollectionResources<'_>,
-    mesh_filter: &MeshFilter3D,
+    mesh_filter: &MeshFilter,
     transform: &WorldTransform3D,
     lod: MeshLod,
 ) -> Option<IncomingLod> {
@@ -315,7 +315,7 @@ pub(super) fn collect_skinned_entity(
     table: &InstanceTable,
     skinned_gpu_store: &mut SkinnedMeshGpuStore,
     live_skinned_entities: &mut HashSet<Entity>,
-    skinned_renderer: &SkinnedMeshRenderer3D,
+    skinned_renderer: &SkinnedMeshRenderer,
     input: MeshCollectInput<'_>,
 ) {
     let Some(slot) = table.slot_of(input.entity) else {

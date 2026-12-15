@@ -69,8 +69,8 @@ fn teleport_suppresses_only_the_jump_for_every_camera() {
             .resource_mut::<MotionProbe>()
             .outputs
             .insert(other, other_probe);
-        app.world.register_component::<MeshFilter3D>("MeshFilter3D");
-        app.world.register_component::<MeshRenderer3D>("MeshRenderer3D");
+        app.world.register_component::<MeshFilter>("MeshFilter");
+        app.world.register_component::<MeshRenderer>("MeshRenderer");
         let parent = app.world.spawn();
         app.world.add_component(parent, Transform3D::default());
         let children = [

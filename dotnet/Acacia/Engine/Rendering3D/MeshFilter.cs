@@ -2,10 +2,10 @@ using Acacia.Engine.Rendering;
 
 namespace Acacia.Engine.Rendering3D;
 
-/// <summary>References the mesh rendered by a <see cref="MeshRenderer3D"/>.</summary>
-public sealed partial class MeshFilter3D : Component3D
+/// <summary>References the mesh rendered by a <see cref="MeshRenderer"/>.</summary>
+public sealed partial class MeshFilter : Component3D
 {
-    internal MeshFilter3D(EntityRef entity)
+    internal MeshFilter(EntityRef entity)
     {
         Entity = entity;
         Transform3D = Transform3D.For(entity.Inner);
@@ -24,7 +24,7 @@ public sealed partial class MeshFilter3D : Component3D
     }
 
     /// <summary>Add or replace the mesh filter component on an entity.</summary>
-    internal static MeshFilter3D Add(EntityRef entity, AssetRef<MeshAsset> mesh)
+    internal static MeshFilter Add(EntityRef entity, AssetRef<MeshAsset> mesh)
     {
         var data = new FfiMeshFilter
         {
@@ -35,7 +35,7 @@ public sealed partial class MeshFilter3D : Component3D
         {
             ThrowIfFailed(NativeMethods.acacia_mesh_filter_set(entity.Inner, (nint)(&data)));
         }
-        return new MeshFilter3D(entity);
+        return new MeshFilter(entity);
     }
 
     private unsafe FfiMeshFilter ReadData()
@@ -53,6 +53,6 @@ public sealed partial class MeshFilter3D : Component3D
     private static void ThrowIfFailed(StatusCode status)
     {
         if (status != StatusCode.Ok)
-            throw new InvalidOperationException($"Native MeshFilter3D call failed with status {status}.");
+            throw new InvalidOperationException($"Native MeshFilter call failed with status {status}.");
     }
 }

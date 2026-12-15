@@ -83,7 +83,7 @@ params = [
     { name = "entity", type = "Entity" },
     { name = "out", type = "*mut MeshRenderer" },
 ]
-doc = "Read the MeshRenderer3D component from an entity."
+doc = "Read the MeshRenderer component from an entity."
 
 [[functions]]
 name = "acacia_mesh_renderer_set"
@@ -92,7 +92,7 @@ params = [
     { name = "entity", type = "Entity" },
     { name = "data", type = "*const MeshRenderer" },
 ]
-doc = "Write the MeshRenderer3D component on an entity."
+doc = "Write the MeshRenderer component on an entity."
 
 [[functions]]
 name = "acacia_mesh_renderer_set_color"
@@ -114,7 +114,7 @@ params = [
     { name = "matrices", type = "*const f32" },
     { name = "matrix_count", type = "u32" },
 ]
-doc = "Set column-major skin matrices on a SkinnedMeshRenderer3D."
+doc = "Set column-major skin matrices on a SkinnedMeshRenderer."
 
 [[functions]]
 name = "acacia_skinned_mesh_renderer_get_skin_matrix_count"
@@ -123,7 +123,7 @@ params = [
     { name = "entity", type = "Entity" },
     { name = "out_count", type = "*mut u32" },
 ]
-doc = "Read the skin matrix count from a SkinnedMeshRenderer3D."
+doc = "Read the skin matrix count from a SkinnedMeshRenderer."
 
 [[functions]]
 name = "acacia_skinned_mesh_renderer_set_skin_influences"
@@ -133,7 +133,7 @@ params = [
     { name = "influences", type = "*const SkinInfluence" },
     { name = "influence_count", type = "u32" },
 ]
-doc = "Set per-vertex skin influences on a SkinnedMeshRenderer3D."
+doc = "Set per-vertex skin influences on a SkinnedMeshRenderer."
 
 [[functions]]
 name = "acacia_skinned_mesh_renderer_get_skin_influence_count"
@@ -142,7 +142,7 @@ params = [
     { name = "entity", type = "Entity" },
     { name = "out_count", type = "*mut u32" },
 ]
-doc = "Read the skin influence count from a SkinnedMeshRenderer3D."
+doc = "Read the skin influence count from a SkinnedMeshRenderer."
 
 [[functions]]
 name = "acacia_skinned_mesh_renderer_set_blend_shape_weight"
@@ -153,7 +153,7 @@ params = [
     { name = "name_len", type = "i32" },
     { name = "weight", type = "f32" },
 ]
-doc = "Set a named blend shape weight on a SkinnedMeshRenderer3D."
+doc = "Set a named blend shape weight on a SkinnedMeshRenderer."
 
 [[functions]]
 name = "acacia_skinned_mesh_renderer_get_blend_shape_weight"
@@ -164,7 +164,7 @@ params = [
     { name = "name_len", type = "i32" },
     { name = "out_weight", type = "*mut f32" },
 ]
-doc = "Read a named blend shape weight from a SkinnedMeshRenderer3D."
+doc = "Read a named blend shape weight from a SkinnedMeshRenderer."
 
 [[functions]]
 name = "acacia_skinned_mesh_renderer_clear_blend_shape_weights"
@@ -172,7 +172,7 @@ returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
 ]
-doc = "Clear all explicit blend shape weights on a SkinnedMeshRenderer3D."
+doc = "Clear all explicit blend shape weights on a SkinnedMeshRenderer."
 
 [[functions]]
 name = "acacia_skinned_mesh_renderer_get_blend_shape_count"
@@ -181,7 +181,7 @@ params = [
     { name = "entity", type = "Entity" },
     { name = "out_count", type = "*mut u32" },
 ]
-doc = "Read the blend shape target count from a SkinnedMeshRenderer3D."
+doc = "Read the blend shape target count from a SkinnedMeshRenderer."
 
 [[functions]]
 name = "acacia_skinned_mesh_renderer_get_blend_shape_name"
@@ -213,7 +213,7 @@ params = [
     { name = "index", type = "u32" },
     { name = "weight", type = "f32" },
 ]
-doc = "Set a blend shape weight by target index on a SkinnedMeshRenderer3D."
+doc = "Set a blend shape weight by target index on a SkinnedMeshRenderer."
 
 [[functions]]
 name = "acacia_skinned_mesh_renderer_get_blend_shape_weight_index"
@@ -223,7 +223,7 @@ params = [
     { name = "index", type = "u32" },
     { name = "out_weight", type = "*mut f32" },
 ]
-doc = "Read a blend shape weight by target index from a SkinnedMeshRenderer3D."
+doc = "Read a blend shape weight by target index from a SkinnedMeshRenderer."
 
 [[functions]]
 name = "acacia_skinned_mesh_renderer_get_blend_shape_state"
@@ -232,7 +232,7 @@ params = [
     { name = "entity", type = "Entity" },
     { name = "out_state", type = "*mut u8" },
 ]
-doc = "Read the load state of a SkinnedMeshRenderer3D's blend shape asset. Writes the loader HandleState discriminant and returns Ok even while the asset is loading."
+doc = "Read the load state of a SkinnedMeshRenderer's blend shape asset. Writes the loader HandleState discriminant and returns Ok even while the asset is loading."
 
 [[functions]]
 name = "acacia_skinned_mesh_renderer_set_morph_binding_weight"
@@ -265,7 +265,7 @@ params = [
     { name = "entity", type = "Entity" },
     { name = "out", type = "*mut MeshFilter" },
 ]
-doc = "Read the MeshFilter3D component from an entity."
+doc = "Read the MeshFilter component from an entity."
 
 [[functions]]
 name = "acacia_mesh_filter_set"
@@ -274,7 +274,7 @@ params = [
     { name = "entity", type = "Entity" },
     { name = "data", type = "*const MeshFilter" },
 ]
-doc = "Write the MeshFilter3D component on an entity."
+doc = "Write the MeshFilter component on an entity."
 
 [[functions]]
 name = "acacia_decal_get"

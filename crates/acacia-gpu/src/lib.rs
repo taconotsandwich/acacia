@@ -71,7 +71,7 @@ pub use readback::{
 };
 pub use render_texture::{RenderTexture, RenderTextureFormat, RenderTextureRegistry, RenderTextureTarget};
 pub use runtime_info::GraphicsRuntimeInfo;
-pub use runtime_texture::{RuntimeTexture, RuntimeTextureFormat, Tex2DRegistry, TextureFilterMode};
+pub use runtime_texture::{RuntimeTexture, RuntimeTextureFormat, RuntimeTextureRegistry, TextureFilterMode};
 pub use sampler_cache::SamplerCache;
 pub use selection::{
     BackendRequirements, GraphicsConfig, LinkedBackend, SelectionAttempt, SelectionDiagnostics, SelectionFailure,

@@ -8,7 +8,7 @@ use acacia_light3d::{
 };
 use acacia_loader::{AssetServer, Handle};
 use acacia_node::NodeInstanceSource;
-use acacia_render3d::{GlobalIllumination, MeshRenderer3D};
+use acacia_render3d::{GlobalIllumination, MeshRenderer};
 use glam::{Quat, Vec3};
 
 struct LoadedVolume {
@@ -115,7 +115,7 @@ fn collect(world: &World, server: &AssetServer) -> (Vec<LoadedVolume>, Vec<Loade
         },
     );
     let mut maps = Vec::new();
-    world.query_each::<(Entity, &MeshRenderer3D, &NodeInstanceSource), Active, ()>(|(entity, renderer, source)| {
+    world.query_each::<(Entity, &MeshRenderer, &NodeInstanceSource), Active, ()>(|(entity, renderer, source)| {
         if renderer.global_illumination != GlobalIllumination::Lightmap {
             return;
         }

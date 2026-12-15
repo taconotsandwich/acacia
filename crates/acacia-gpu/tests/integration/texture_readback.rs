@@ -8,7 +8,7 @@
 //! Skips cleanly when no GPU adapter is available (headless CI); runs on Metal.
 
 use acacia_gpu::{
-    GpuError, RuntimeTextureFormat, Tex2DRegistry, TextureStore, read_texture_rgba8, read_texture_rgba8_into,
+    GpuError, RuntimeTextureFormat, RuntimeTextureRegistry, TextureStore, read_texture_rgba8, read_texture_rgba8_into,
     test_helpers::try_init_gpu,
 };
 use acacia_rhi::{
@@ -177,7 +177,7 @@ fn runtime_srgb_texture_allocates_srgb_and_roundtrips() {
     const HEIGHT: u32 = 4;
     const PIXELS: usize = (WIDTH * HEIGHT) as usize;
 
-    let mut registry = Tex2DRegistry::new();
+    let mut registry = RuntimeTextureRegistry::new();
     let mut textures = TextureStore::new();
     let handle = registry
         .create(WIDTH, HEIGHT, RuntimeTextureFormat::RGBA8Srgb)

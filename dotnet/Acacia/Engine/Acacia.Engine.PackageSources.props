@@ -499,7 +499,7 @@
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_COMPUTE;'))))">
     <Compile Include="Rendering/AsyncGPUReadback.cs" />
     <Compile Include="Rendering/ComputeBuffer.cs" />
-    <Compile Include="Rendering/ComputeShader.cs" />
+    <Compile Include="Rendering/ComputeShaderAsset.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_ENVIRONMENT3D;'))))">
     <Compile Include="Environments/Atmosphere.cs" />
@@ -598,15 +598,15 @@
     <Compile Include="InputPose.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_LIGHTING2D;'))))">
-    <Compile Include="Lighting2D/AmbientLight2D.cs" />
-    <Compile Include="Enablement/AmbientLight2D.g.cs" />
+    <Compile Include="Lighting2D/AmbientLight.cs" />
+    <Compile Include="Enablement/AmbientLight.g.cs" />
     <Compile Include="Lighting2D/DirectionalLight2D.cs" />
     <Compile Include="Enablement/DirectionalLight2D.g.cs" />
     <Compile Include="Lighting2D/FfiLight2D.cs" />
     <Compile Include="Lighting2D/PointLight2D.cs" />
     <Compile Include="Enablement/PointLight2D.g.cs" />
-    <Compile Include="Lighting2D/ShadowCaster2D.cs" />
-    <Compile Include="Enablement/ShadowCaster2D.g.cs" />
+    <Compile Include="Lighting2D/ShadowCaster.cs" />
+    <Compile Include="Enablement/ShadowCaster.g.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D;'))))">
     <Compile Include="Navigation2D/NavMeshBuilder2D.cs" />
@@ -791,13 +791,13 @@
     <Compile Include="Enablement/Renderer.g.cs" />
     <Compile Include="Rendering/ScreenCapture.cs" />
     <Compile Include="Rendering/SortLayerSettings.cs" />
-    <Compile Include="Rendering/Texture.cs" />
+    <Compile Include="Rendering/RuntimeTexture.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D;'))))">
     <Compile Include="Cameras2D/Camera2D.cs" />
     <Compile Include="Enablement/Camera2D.g.cs" />
-    <Compile Include="Rendering/Sprite.cs" />
-    <Compile Include="Rendering/TextureAtlas.cs" />
+    <Compile Include="Rendering/SpriteAsset.cs" />
+    <Compile Include="Rendering/TextureAtlasAsset.cs" />
     <Compile Include="Rendering2D/AcaciaRenderPipeline.RendererTypes2D.cs" />
     <Compile Include="Rendering2D/SpriteRenderer.cs" />
   </ItemGroup>
@@ -821,14 +821,14 @@
     <Compile Include="Enablement/DirectionalLight3D.g.cs" />
     <Compile Include="Lighting3D/PointLight3D.cs" />
     <Compile Include="Enablement/PointLight3D.g.cs" />
-    <Compile Include="Lighting3D/SpotLight3D.cs" />
-    <Compile Include="Enablement/SpotLight3D.g.cs" />
+    <Compile Include="Lighting3D/SpotLight.cs" />
+    <Compile Include="Enablement/SpotLight.g.cs" />
     <Compile Include="Lighting3D/ReflectionProbe.cs" />
-    <Compile Include="Lighting3D/ReflectionProbeData.cs" />
+    <Compile Include="Lighting3D/ReflectionProbeDataAsset.cs" />
     <Compile Include="Enablement/ReflectionProbe.g.cs" />
     <Compile Include="Lighting3D/ProbeVolume.cs" />
-    <Compile Include="Lighting3D/ProbeVolumeData.cs" />
-    <Compile Include="Lighting3D/LightmapData.cs" />
+    <Compile Include="Lighting3D/ProbeVolumeDataAsset.cs" />
+    <Compile Include="Lighting3D/LightmapDataAsset.cs" />
     <Compile Include="Lighting3D/LightingBakeProfile.cs" />
     <Compile Include="Enablement/ProbeVolume.g.cs" />
     <Compile Include="Lighting3D/RectLight.cs" />
@@ -859,11 +859,11 @@
     <Compile Include="Rendering3D/BillboardRenderer.cs" />
     <Compile Include="Rendering3D/Decal.cs" />
     <Compile Include="Enablement/Decal.g.cs" />
-    <Compile Include="Rendering3D/LineRenderer3D.cs" />
-    <Compile Include="Rendering3D/MeshFilter3D.cs" />
-    <Compile Include="Rendering3D/MeshRenderer3D.cs" />
-    <Compile Include="Rendering3D/SkinnedMeshRenderer3D.cs" />
-    <Compile Include="Rendering3D/TrailRenderer3D.cs" />
+    <Compile Include="Rendering3D/LineRenderer.cs" />
+    <Compile Include="Rendering3D/MeshFilter.cs" />
+    <Compile Include="Rendering3D/MeshRenderer.cs" />
+    <Compile Include="Rendering3D/SkinnedMeshRenderer.cs" />
+    <Compile Include="Rendering3D/TrailRenderer.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN2D;'))))">
     <Compile Include="Terrain2D/Terrain2D.cs" />

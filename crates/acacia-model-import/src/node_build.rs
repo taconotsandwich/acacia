@@ -203,14 +203,14 @@ fn add_render_components(
     animation_binding: Option<AnimationNodeBinding>,
 ) -> Result<(), AssetRegistryError> {
     let (mesh_component, mesh_payload) = stable_component_payload(
-        "acacia.render3d.MeshFilter3D",
+        "acacia.render3d.MeshFilter",
         &[("Mesh", acacia_binary::Value::String(mesh_id.to_string()))],
     )?;
     components.insert(mesh_component, mesh_payload);
 
     let material_id = material_id.unwrap_or(AssetId::NIL);
     let (renderer_component, renderer_payload) = stable_component_payload(
-        "acacia.render3d.MeshRenderer3D",
+        "acacia.render3d.MeshRenderer",
         &[
             ("Material", acacia_binary::Value::String(material_id.to_string())),
             ("SortLayer", acacia_binary::Value::Integer(0)),
@@ -342,7 +342,7 @@ fn add_light_component(components: &mut acacia_binary::Table, light: &ModelLight
             outer_angle,
         } => {
             let (component, payload) = stable_component_payload(
-                "acacia.render3d.SpotLight3D",
+                "acacia.render3d.SpotLight",
                 &[
                     ("color", vec3_value(*color)),
                     ("intensity", local_light_power(*intensity, outer_angle.cos())?),
@@ -437,7 +437,7 @@ fn add_skin_animation_components(
     components.insert(skin_ref_component, skin_ref_payload);
 
     let (skinned_renderer_component, skinned_renderer_payload) =
-        stable_component_payload("acacia.render3d.SkinnedMeshRenderer3D", &[])?;
+        stable_component_payload("acacia.render3d.SkinnedMeshRenderer", &[])?;
     components.insert(skinned_renderer_component, skinned_renderer_payload);
     Ok(())
 }

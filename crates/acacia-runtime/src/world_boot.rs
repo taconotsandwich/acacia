@@ -103,32 +103,32 @@ const PRESENTATION_COMPONENTS: &[PresentationComponent] = &[
         descriptor_key: "acacia.render2d.DirectionalLight2D",
     },
     PresentationComponent {
-        name: "AmbientLight2D",
-        descriptor_key: "acacia.render2d.AmbientLight2D",
+        name: "AmbientLight",
+        descriptor_key: "acacia.render2d.AmbientLight",
     },
     PresentationComponent {
-        name: "ShadowCaster2D",
-        descriptor_key: "acacia.render2d.ShadowCaster2D",
+        name: "ShadowCaster",
+        descriptor_key: "acacia.render2d.ShadowCaster",
     },
     PresentationComponent {
         name: "Camera3D",
         descriptor_key: "acacia.render3d.Camera3D",
     },
     PresentationComponent {
-        name: "MeshFilter3D",
-        descriptor_key: "acacia.render3d.MeshFilter3D",
+        name: "MeshFilter",
+        descriptor_key: "acacia.render3d.MeshFilter",
     },
     PresentationComponent {
-        name: "MeshRenderer3D",
-        descriptor_key: "acacia.render3d.MeshRenderer3D",
+        name: "MeshRenderer",
+        descriptor_key: "acacia.render3d.MeshRenderer",
     },
     PresentationComponent {
         name: "BillboardRenderer",
         descriptor_key: "acacia.render3d.BillboardRenderer",
     },
     PresentationComponent {
-        name: "SkinnedMeshRenderer3D",
-        descriptor_key: "acacia.render3d.SkinnedMeshRenderer3D",
+        name: "SkinnedMeshRenderer",
+        descriptor_key: "acacia.render3d.SkinnedMeshRenderer",
     },
     PresentationComponent {
         name: "Decal",
@@ -143,16 +143,16 @@ const PRESENTATION_COMPONENTS: &[PresentationComponent] = &[
         descriptor_key: "acacia.render3d.PointLight3D",
     },
     PresentationComponent {
-        name: "SpotLight3D",
-        descriptor_key: "acacia.render3d.SpotLight3D",
+        name: "SpotLight",
+        descriptor_key: "acacia.render3d.SpotLight",
     },
     PresentationComponent {
-        name: "LineRenderer3D",
-        descriptor_key: "acacia.render3d.LineRenderer3D",
+        name: "LineRenderer",
+        descriptor_key: "acacia.render3d.LineRenderer",
     },
     PresentationComponent {
-        name: "TrailRenderer3D",
-        descriptor_key: "acacia.render3d.TrailRenderer3D",
+        name: "TrailRenderer",
+        descriptor_key: "acacia.render3d.TrailRenderer",
     },
     PresentationComponent {
         name: "UiCanvas",

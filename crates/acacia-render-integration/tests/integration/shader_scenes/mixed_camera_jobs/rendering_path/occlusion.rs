@@ -9,7 +9,7 @@ use acacia_gpu::GpuDevice;
 use acacia_material::{AdvancedRenderingConfig, AdvancedRenderingPlugin, MaterialStore};
 use acacia_mesh::primitives::cube_mesh;
 use acacia_post::SsaoConfig;
-use acacia_render3d::{Camera3D, MaterialId, MeshFilter3D, MeshRenderer3D};
+use acacia_render3d::{Camera3D, MaterialId, MeshFilter, MeshRenderer};
 use glam::{Quat, Vec3};
 
 use super::super::{Extra, NO_EXTRA, loaded, pixel, render, world_space_app};
@@ -70,14 +70,14 @@ fn crease_and_open(gpu: &GpuDevice, extra: Extra) -> [[u8; 4]; 2] {
     let cube = app.world.spawn();
     app.world.add_component(
         cube,
-        MeshFilter3D {
+        MeshFilter {
             mesh: loaded(cube_mesh()),
             lod_meshes: Vec::new(),
         },
     );
     app.world.add_component(
         cube,
-        MeshRenderer3D {
+        MeshRenderer {
             material,
             ..Default::default()
         },
@@ -144,7 +144,7 @@ pub(super) fn local_shadow_scene(
     if spot {
         app.world.add_component(
             light,
-            acacia_light3d::SpotLight3D {
+            acacia_light3d::SpotLight {
                 intensity: 4000.0,
                 source_radius,
                 range: 40.0,
@@ -381,14 +381,14 @@ fn local_shadows_consume_current_skinned_deformation_each_frame() {
             let occluder = super::shadow_occluder(&mut app, FACE + Vec3::new(-4.0, 0.0, 4.0), 4.0);
             let count = app
                 .world
-                .get_component::<MeshFilter3D>(occluder)
+                .get_component::<MeshFilter>(occluder)
                 .unwrap()
                 .mesh
                 .get()
                 .unwrap()
                 .positions
                 .len();
-            let mut skin = acacia_render3d::SkinnedMeshRenderer3D::default();
+            let mut skin = acacia_render3d::SkinnedMeshRenderer::default();
             skin.set_skinning(
                 vec![glam::Mat4::IDENTITY],
                 vec![acacia_core::SkinInfluence::from_arrays([0; 4], [1.0, 0.0, 0.0, 0.0]); count],
@@ -396,12 +396,12 @@ fn local_shadows_consume_current_skinned_deformation_each_frame() {
             app.world.add_component(occluder, skin);
             let shadowed = pixel(&render(&mut app, &target, &gpu), super::super::SIZE / 2);
             app.world
-                .get_component_mut::<acacia_render3d::SkinnedMeshRenderer3D>(occluder)
+                .get_component_mut::<acacia_render3d::SkinnedMeshRenderer>(occluder)
                 .unwrap()
                 .set_skin_matrices(vec![glam::Mat4::from_translation(Vec3::Y * 3.0)]);
             let lit = pixel(&render(&mut app, &target, &gpu), super::super::SIZE / 2);
             app.world
-                .get_component_mut::<acacia_render3d::SkinnedMeshRenderer3D>(occluder)
+                .get_component_mut::<acacia_render3d::SkinnedMeshRenderer>(occluder)
                 .unwrap()
                 .set_skin_matrices(vec![glam::Mat4::IDENTITY]);
             let returned = pixel(&render(&mut app, &target, &gpu), super::super::SIZE / 2);

@@ -62,7 +62,7 @@ impl MaterialBindGroupStore {
         material: &dyn Material,
         gpu: &GpuDevice,
         textures: &mut TextureStore,
-        runtime_textures: &mut Tex2DRegistry,
+        runtime_textures: &mut RuntimeTextureRegistry,
         samplers: &mut SamplerCache,
         white_texture: GpuTextureId,
     ) -> MaterialTextureBindings {
@@ -163,7 +163,7 @@ impl MaterialBindGroupStore {
         request: BaseTextureRequest<'_>,
         gpu: &GpuDevice,
         textures: &mut TextureStore,
-        runtime_textures: &mut Tex2DRegistry,
+        runtime_textures: &mut RuntimeTextureRegistry,
         samplers: &mut SamplerCache,
         white_texture: GpuTextureId,
     ) -> ResolvedTextureBinding {
@@ -240,7 +240,7 @@ impl MaterialBindGroupStore {
         texture_source: GpuHandle<RuntimeTexture>,
         gpu: &GpuDevice,
         textures: &mut TextureStore,
-        runtime_textures: &mut Tex2DRegistry,
+        runtime_textures: &mut RuntimeTextureRegistry,
         white_texture: GpuTextureId,
     ) -> (GpuTextureId, bool) {
         let Some(texture) = runtime_textures.ensure_gpu_texture(texture_source, gpu, textures) else {

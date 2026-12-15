@@ -6,7 +6,7 @@
 use super::lifecycle::{apply, destroy};
 use acacia_ecs::World;
 use acacia_gpu::GpuDevice;
-use acacia_gpu::runtime_texture::{RuntimeTexture, RuntimeTextureFormat, Tex2DRegistry};
+use acacia_gpu::runtime_texture::{RuntimeTexture, RuntimeTextureFormat, RuntimeTextureRegistry};
 use acacia_image::{ImageDecodeError, Texture, decode_image};
 use acacia_rhi::Handle;
 use acacia_scripting_core::StatusCode;
@@ -18,7 +18,7 @@ use acacia_scripting_core::report;
 /// Decode `len` bytes of an encoded image (PNG, JPEG, BMP, GIF, an RGBA8
 /// ATEX texture, ...) into a new runtime Texture2D of its size, RGBA8Srgb when
 /// `srgb` is non-zero and RGBA8 otherwise, uploaded to the GPU as
-/// [`acacia_texture2d_apply`](super::acacia_texture2d_apply) would.
+/// [`acacia_runtime_texture_apply`](super::acacia_runtime_texture_apply) would.
 ///
 /// Bytes that decode to no image are an `InvalidArgument`; a build without
 /// runtime image codecs answers `Unsupported` for anything but ATEX.
@@ -28,7 +28,7 @@ use acacia_scripting_core::report;
 /// `data` points to `len` readable bytes, or `len` is 0.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_texture2d_create_from_image(
+pub unsafe extern "C" fn acacia_runtime_texture_create_from_image(
     data: *const u8,
     len: i32,
     srgb: u8,
@@ -91,7 +91,7 @@ fn create(
             return Err(StatusCode::InvalidArgument);
         }
     }
-    let reg = world.resource_mut::<Tex2DRegistry>();
+    let reg = world.resource_mut::<RuntimeTextureRegistry>();
     let Some(handle) = reg.create(image.width, image.height, format) else {
         set_last_error("data: the image has no pixels");
         return Err(StatusCode::InvalidArgument);

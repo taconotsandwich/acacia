@@ -9,7 +9,7 @@ Package: `acacia-rendering3d`. Zone: runtime.
 
 ## Responsibilities
 
-- Owns `Camera3D`, `MeshFilter3D`, `MeshRenderer3D`, `SkinnedMeshRenderer3D`,
+- Owns `Camera3D`, `MeshFilter`, `MeshRenderer`, `SkinnedMeshRenderer`,
   `BillboardRenderer`, `Decal`, `Skybox`, LOD components, and
   `acacia.render3d.*` node descriptors.
 - Picks the camera a frame draws, culls renderers against its frustum,
@@ -37,7 +37,7 @@ Package: `acacia-rendering3d`. Zone: runtime.
 | `instance_table`, `instance_buffer`, `static_instances` | `InstanceTable` (`sync_instance_table`, `upload_instance_table`); `InstanceData` and `InstanceBuffer` (GPU-driven staging); `StaticInstanceBatches` |
 | `gpu_mesh`, `mesh_pool` | `GpuMesh`, `MeshGpuStore`, `MeshVertexOverrideStore`; `MeshPool` persistent vertex/index pool |
 | `gpu_cull`, `indirect` | `GpuCullFeature` (`MultiBatchCull`, `TwoPhaseCull`); `IndirectDrawFeature`, `CulledDraws`, `dispatch_indirect_draws` |
-| `skinned_mesh` | `SkinnedMeshRenderer3D`, `SkinnedMeshDeformFeature`, `SkinnedMeshGpuStore`; `morph` (`MorphTargetSet`), `inputs`, `shared`, `static_morph`, `position_stream`, `topology`, `pipeline` |
+| `skinned_mesh` | `SkinnedMeshRenderer`, `SkinnedMeshDeformFeature`, `SkinnedMeshGpuStore`; `morph` (`MorphTargetSet`), `inputs`, `shared`, `static_morph`, `position_stream`, `topology`, `pipeline` |
 | `environment_passes`, `global_illumination`, `volumetric_medium` | `EnvironmentPasses` the environment hands the sky feature; `GlobalIllumination`; `VolumetricMedium` |
 | `shader_registry` | `VARIANT_SETS`: `gpu_cull`, `skinned_deform` and `skinned_surface_frame` (with `shader-authoring`) |
 
@@ -45,7 +45,7 @@ Package: `acacia-rendering3d`. Zone: runtime.
 
 - `Camera3D`: projection, viewport, target, priority, lens, shutter, ISO,
   exposure and `CameraEffects`.
-- `MeshFilter3D` and `MeshRenderer3D`: mesh handle with LOD meshes;
+- `MeshFilter` and `MeshRenderer`: mesh handle with LOD meshes;
   material, sort layer and order, shadow casting, `GlobalIllumination`.
 - `InstanceTable`: resident `InstanceData` records (per-entity, crossfade,
   static batch), rewriting only changed entities and those settling after
@@ -83,7 +83,7 @@ Package: `acacia-rendering3d`. Zone: runtime.
 2. CPU culling, LOD and draws share `render_bounding_sphere`; deformed
    meshes with non-finite bounds are never culled. The boundary from LOD
    level `L` to `L + 1` is the primary mesh's `lods[L].screen_threshold`
-   times the viewport height (drawn by `MeshFilter3D::lod_mesh(L)`),
+   times the viewport height (drawn by `MeshFilter::lod_mesh(L)`),
    else `LOD0_SCREEN_THRESHOLD` halved by `LOD_CROSSOVER_RATIO` per level,
    with `LodConfig` hysteresis and `LodCrossfade`; no frame target skips it.
 3. The main camera is the highest-priority enabled base camera

@@ -230,7 +230,7 @@ fn unsupported_static_materials_are_skipped_and_can_recover() {
 
 #[test]
 fn static_batches_coexist_with_a_renderer_on_the_same_owner() {
-    use acacia_render3d::{MeshFilter3D, MeshRenderer3D};
+    use acacia_render3d::{MeshFilter, MeshRenderer};
     let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
         return;
     };
@@ -243,18 +243,18 @@ fn static_batches_coexist_with_a_renderer_on_the_same_owner() {
             ..Default::default()
         },
     );
-    scene.app.world.register_component::<MeshFilter3D>("MeshFilter3D");
-    scene.app.world.register_component::<MeshRenderer3D>("MeshRenderer3D");
+    scene.app.world.register_component::<MeshFilter>("MeshFilter");
+    scene.app.world.register_component::<MeshRenderer>("MeshRenderer");
     scene.app.world.add_component(
         scene.owner.entity,
-        MeshFilter3D {
+        MeshFilter {
             mesh: scene.mesh.clone(),
             lod_meshes: Vec::new(),
         },
     );
     scene.app.world.add_component(
         scene.owner.entity,
-        MeshRenderer3D {
+        MeshRenderer {
             material,
             ..Default::default()
         },
@@ -371,7 +371,7 @@ fn transmissive_static_batches_are_skipped() {
 
 #[test]
 fn static_batch_casts_a_shadow() {
-    use acacia_render3d::{MeshFilter3D, MeshRenderer3D};
+    use acacia_render3d::{MeshFilter, MeshRenderer};
     let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
         return;
     };
@@ -403,19 +403,19 @@ fn static_batch_casts_a_shadow() {
         .world
         .resource_mut::<MaterialStore>()
         .insert(floor_material, acacia_material::PbrMaterial::default());
-    scene.app.world.register_component::<MeshFilter3D>("MeshFilter3D");
-    scene.app.world.register_component::<MeshRenderer3D>("MeshRenderer3D");
+    scene.app.world.register_component::<MeshFilter>("MeshFilter");
+    scene.app.world.register_component::<MeshRenderer>("MeshRenderer");
     let floor = scene.app.world.spawn();
     scene.app.world.add_component(
         floor,
-        MeshFilter3D {
+        MeshFilter {
             mesh: scene.mesh.clone(),
             lod_meshes: Vec::new(),
         },
     );
     scene.app.world.add_component(
         floor,
-        MeshRenderer3D {
+        MeshRenderer {
             material: floor_material,
             casts_shadows: false,
             ..Default::default()
@@ -490,14 +490,14 @@ fn static_batch_casts_a_shadow() {
     let ordinary = scene.app.world.spawn();
     scene.app.world.add_component(
         ordinary,
-        MeshFilter3D {
+        MeshFilter {
             mesh: scene.mesh.clone(),
             lod_meshes: Vec::new(),
         },
     );
     scene.app.world.add_component(
         ordinary,
-        MeshRenderer3D {
+        MeshRenderer {
             material: scene.material,
             casts_shadows: true,
             ..Default::default()

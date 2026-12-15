@@ -15,7 +15,7 @@ use acacia_gpu::GpuDevice;
 use acacia_mesh::primitives::sphere_mesh;
 use acacia_render::FrameTargetDescriptor;
 #[cfg(feature = "acacia-cloth")]
-use acacia_render3d::MeshFilter3D;
+use acacia_render3d::MeshFilter;
 use acacia_render3d::MeshVertexOverrideStore;
 use glam::{Quat, Vec3};
 
@@ -167,7 +167,7 @@ pub(crate) fn cloth_scene(gpu: &GpuDevice, side: u32, count: usize) -> App {
 }
 
 #[cfg(feature = "acacia-cloth")]
-fn move_cloth(mut clock: ResMut<'_, Clock>, mut cloths: Query<'_, (&mut ClothData, &MeshFilter3D), Active>) {
+fn move_cloth(mut clock: ResMut<'_, Clock>, mut cloths: Query<'_, (&mut ClothData, &MeshFilter), Active>) {
     clock.0 += 1;
     for (cloth, filter) in cloths.iter_mut() {
         let Some(mesh) = filter.mesh.get() else {

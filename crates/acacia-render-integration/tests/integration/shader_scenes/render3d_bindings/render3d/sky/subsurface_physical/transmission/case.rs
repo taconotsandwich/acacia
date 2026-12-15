@@ -1,11 +1,11 @@
 use acacia_app::App;
 use acacia_ecs::WorldTransform3D;
 use acacia_image::{ImageFormat, Texture};
-use acacia_light3d::{DirectionalLight3D, DiscLight, PointLight3D, RectLight, SpotLight3D};
+use acacia_light3d::{DirectionalLight3D, DiscLight, PointLight3D, RectLight, SpotLight};
 use acacia_material::{DiffusionProfile, MaterialStore, PbrMaterial, SubsurfaceFeature};
 use acacia_render::camera::ExposureMode;
 use acacia_render::{RenderPipeline, RenderingPath};
-use acacia_render3d::{Camera3D, MeshRenderer3D, Projection};
+use acacia_render3d::{Camera3D, MeshRenderer, Projection};
 use glam::{DVec3, Quat, Vec2, Vec3};
 
 use acacia_shader_test_support::loaded;
@@ -152,11 +152,11 @@ pub(super) fn setup(app: &mut App, state: State, case: Case) {
     let meshes: Vec<_> = app
         .world
         .entities()
-        .filter(|&e| app.world.get_component::<MeshRenderer3D>(e).is_some())
+        .filter(|&e| app.world.get_component::<MeshRenderer>(e).is_some())
         .collect();
     assert_eq!(meshes.len(), 1);
     app.world
-        .get_component_mut::<MeshRenderer3D>(meshes[0])
+        .get_component_mut::<MeshRenderer>(meshes[0])
         .unwrap()
         .casts_shadows = false;
     let lights: Vec<_> = app
@@ -211,10 +211,10 @@ pub(super) fn setup(app: &mut App, state: State, case: Case) {
             );
         }
         Light::Spot => {
-            app.world.register_component::<SpotLight3D>("SpotLight3D");
+            app.world.register_component::<SpotLight>("SpotLight");
             app.world.add_component(
                 entity,
-                SpotLight3D {
+                SpotLight {
                     intensity,
                     range: 8.0,
                     inner_angle: 20.0_f32.to_radians(),

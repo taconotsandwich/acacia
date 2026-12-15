@@ -8,18 +8,18 @@ use acacia_loader::AssetServer;
 
 use crate::camera_selection3d::{ExclusiveCamera3D, select_main_camera_3d};
 use crate::camera3d::Camera3D;
-use crate::components::{BillboardRenderer, MeshFilter3D};
+use crate::components::{BillboardRenderer, MeshFilter};
 use crate::instance_buffer::billboard_bounding_radius;
 use crate::visibility::{VisibilityBitset3D, render_bounding_sphere};
 
 /// Resolves authored mesh asset IDs to the live `AssetServer` handles.
 ///
-/// Node files store stable mesh IDs. When a node is loaded, `MeshFilter3D` starts
+/// Node files store stable mesh IDs. When a node is loaded, `MeshFilter` starts
 /// with an unloaded handle containing that ID; this pass replaces it with the
 /// server-owned handle so culling and GPU upload can observe the loaded mesh.
 pub fn sync_referenced_mesh_assets(
     server: Option<acacia_ecs::Res<'_, AssetServer>>,
-    mut mesh_filters: Query<'_, &mut MeshFilter3D, Active>,
+    mut mesh_filters: Query<'_, &mut MeshFilter, Active>,
 ) {
     let Some(server) = server else {
         return;
@@ -54,9 +54,9 @@ type CullRenderableQuery<'w> = Query<
     (
         Entity,
         &'static WorldTransform3D,
-        &'static MeshFilter3D,
+        &'static MeshFilter,
         Option<&'static RenderLayers>,
-        Option<&'static crate::SkinnedMeshRenderer3D>,
+        Option<&'static crate::SkinnedMeshRenderer>,
     ),
     Active,
 >;

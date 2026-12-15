@@ -31,8 +31,8 @@ pub(super) fn needed_variants(world: &World, store: &crate::MaterialStore) -> Ne
         needed.rigid[side] = true;
     }
     world.query_each::<(
-        &acacia_render3d::MeshRenderer3D,
-        &acacia_render3d::SkinnedMeshRenderer3D,
+        &acacia_render3d::MeshRenderer,
+        &acacia_render3d::SkinnedMeshRenderer,
     ), acacia_ecs::IncludeInactive, ()>(|(_, (renderer, _))| {
         let Some(material) = store.material(renderer.material) else {
             return;

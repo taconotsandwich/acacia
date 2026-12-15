@@ -13,12 +13,12 @@ use acacia_gpu::{BindGroupStore, BufferStore, FrameUploadBatch, GpuDevice};
 use glam::{Mat4, Vec2, Vec3};
 
 use super::InstanceTable;
-use crate::components::{BillboardRenderer, MeshFilter3D, MeshRenderer3D};
+use crate::components::{BillboardRenderer, MeshFilter, MeshRenderer};
 use crate::instance_buffer::{
     INSTANCE_FLAG_BILLBOARD, billboard_bounding_radius, billboard_extents, billboard_instance_matrix, hash_material_id,
 };
 use crate::lod::{LodCrossfade, LodIndex};
-use crate::skinned_mesh::SkinnedMeshRenderer3D;
+use crate::skinned_mesh::SkinnedMeshRenderer;
 use crate::static_instances::StaticInstanceBatches;
 use crate::visibility::{bounding_sphere, render_bounding_sphere};
 
@@ -35,9 +35,9 @@ impl Resource for InstanceTableRemovals {}
 fn tracked_components() -> [ComponentTypeId; 8] {
     [
         ComponentTypeId::of::<WorldTransform3D>(),
-        ComponentTypeId::of::<MeshFilter3D>(),
-        ComponentTypeId::of::<MeshRenderer3D>(),
-        ComponentTypeId::of::<SkinnedMeshRenderer3D>(),
+        ComponentTypeId::of::<MeshFilter>(),
+        ComponentTypeId::of::<MeshRenderer>(),
+        ComponentTypeId::of::<SkinnedMeshRenderer>(),
         ComponentTypeId::of::<BillboardRenderer>(),
         ComponentTypeId::of::<RenderLayers>(),
         ComponentTypeId::of::<LodIndex>(),
@@ -82,9 +82,9 @@ pub fn sync_instance_table(world: &mut World) {
         .map(|removals| std::mem::take(&mut removals.entities))
         .unwrap_or_default();
     let read = world.change_read(&table.reader);
-    renderer_flips::<MeshRenderer3D>(world, table.reader, &mut changed);
+    renderer_flips::<MeshRenderer>(world, table.reader, &mut changed);
     renderer_flips::<BillboardRenderer>(world, table.reader, &mut changed);
-    renderer_flips::<SkinnedMeshRenderer3D>(world, table.reader, &mut changed);
+    renderer_flips::<SkinnedMeshRenderer>(world, table.reader, &mut changed);
     for type_id in tracked_components() {
         changed.extend(
             world
@@ -179,11 +179,11 @@ fn entity_bounding_sphere(
     if let Some(size) = billboard_size {
         return (transform.position, billboard_bounding_radius(size, transform.scale));
     }
-    let Some(mesh_filter) = world.get_component::<MeshFilter3D>(entity) else {
+    let Some(mesh_filter) = world.get_component::<MeshFilter>(entity) else {
         return (transform.position, 0.0);
     };
     let skinned = world
-        .query_one::<&SkinnedMeshRenderer3D, Active, ()>(entity)
+        .query_one::<&SkinnedMeshRenderer, Active, ()>(entity)
         .map(|row| row.get().clone());
     if let Some(skinned) = skinned.as_ref() {
         return mesh_filter
@@ -213,7 +213,7 @@ fn refresh(table: &mut InstanceTable, world: &World, entity: Entity) {
     });
     let material = billboard.map(|(material, _)| material).or_else(|| {
         world
-            .query_one::<&MeshRenderer3D, Active, ()>(entity)
+            .query_one::<&MeshRenderer, Active, ()>(entity)
             .map(|row| row.get().material)
     });
     let (Some(transform), Some(material)) = (transform, material) else {

@@ -7,7 +7,7 @@ use std::sync::Arc;
 use acacia_app::{App, FrameExecution, Time};
 use acacia_ecs::{Entity, WorldTransform3D};
 use acacia_gpu::GpuDevice;
-use acacia_line::{LinePlugin, LineRendererData, TrailRendererData};
+use acacia_line::{LinePlugin, LineRenderer, TrailRenderer};
 use acacia_render3d::Camera3D;
 use acacia_shader::{ShaderLibrary, ShaderVariantCache};
 use glam::Vec3;
@@ -44,7 +44,7 @@ impl LineScene {
         app.world.add_component(camera, Camera3D::default());
         app.world.add_component(camera, WorldTransform3D::default());
         for index in 0..lines {
-            let mut line = LineRendererData {
+            let mut line = LineRenderer {
                 start_width: 0.05,
                 end_width: 0.05,
                 ..Default::default()
@@ -56,7 +56,7 @@ impl LineScene {
         }
         let trails = (lines..lines + trails)
             .map(|index| {
-                let mut trail = TrailRendererData {
+                let mut trail = TrailRenderer {
                     start_width: 0.05,
                     end_width: 0.0,
                     ..Default::default()

@@ -13,7 +13,7 @@ use acacia_mesh::primitives::cube_mesh;
 use acacia_post::{DepthOfFieldConfig, DepthOfFieldFeature};
 use acacia_render::config::insert_feature_in_canonical_order;
 use acacia_render::{CameraViewport, FrameTarget, RenderPipeline, RenderTargetSettings};
-use acacia_render3d::{Camera3D, CameraEffects, MaterialId, MeshFilter3D, MeshRenderer3D, Projection};
+use acacia_render3d::{Camera3D, CameraEffects, MaterialId, MeshFilter, MeshRenderer, Projection};
 use glam::{Quat, Vec3};
 
 use super::{Pixel, SIZE, composed_mixed_app, loaded, pixel, render, unlit_blue};
@@ -48,19 +48,19 @@ fn at_z2() -> WorldTransform3D {
 fn spawn_box(app: &mut App, material: UnlitMaterial, position: Vec3, size: Vec3) {
     let id = MaterialId(AssetId::new());
     app.world.resource_mut::<MaterialStore>().insert(id, material);
-    app.world.register_component::<MeshFilter3D>("MeshFilter3D");
-    app.world.register_component::<MeshRenderer3D>("MeshRenderer3D");
+    app.world.register_component::<MeshFilter>("MeshFilter");
+    app.world.register_component::<MeshRenderer>("MeshRenderer");
     let entity = app.world.spawn();
     app.world.add_component(
         entity,
-        MeshFilter3D {
+        MeshFilter {
             mesh: loaded(cube_mesh()),
             lod_meshes: Vec::new(),
         },
     );
     app.world.add_component(
         entity,
-        MeshRenderer3D {
+        MeshRenderer {
             material: id,
             ..Default::default()
         },

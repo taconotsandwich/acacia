@@ -1,5 +1,5 @@
 use acacia_core::Entity;
-use acacia_gpu::{RenderTextureRegistry, Tex2DRegistry};
+use acacia_gpu::{RenderTextureRegistry, RuntimeTextureRegistry};
 use acacia_loader::AssetServer;
 use acacia_rhi::Handle;
 use acacia_ui_core::UiVectorImage;
@@ -82,7 +82,7 @@ pub(crate) fn sync_replaced_intrinsic_sizes(
     image_metrics: Option<&UiImageMetrics>,
     element_images: Option<&UiElementImages>,
     render_targets: Option<&RenderTextureRegistry>,
-    textures: Option<&Tex2DRegistry>,
+    textures: Option<&RuntimeTextureRegistry>,
 ) {
     let fallback_metrics = UiImageMetrics::default();
     let metrics = image_metrics.unwrap_or(&fallback_metrics);
@@ -149,7 +149,7 @@ fn resolve_replaced_size(
     metrics: &UiImageMetrics,
     element_images: Option<&UiElementImages>,
     render_targets: Option<&RenderTextureRegistry>,
-    textures: Option<&Tex2DRegistry>,
+    textures: Option<&RuntimeTextureRegistry>,
 ) -> Option<[f32; 2]> {
     let live = view.live_node(idx)?;
     let node = live.state();
@@ -237,7 +237,7 @@ fn element_image_size(
     element: crate::UiElementId,
     element_images: Option<&UiElementImages>,
     render_targets: Option<&RenderTextureRegistry>,
-    textures: Option<&Tex2DRegistry>,
+    textures: Option<&RuntimeTextureRegistry>,
 ) -> Option<[f32; 2]> {
     match element_images?.image(canvas, element)? {
         UiElementImage::RenderTexture(bits) => {

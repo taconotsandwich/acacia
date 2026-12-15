@@ -10,7 +10,7 @@ use acacia_material::{AlphaMode, LitMaterial, MaterialStore, PbrMaterial, Styliz
 use acacia_mesh::primitives::cube_mesh;
 use acacia_render::camera::ExposureMode;
 use acacia_render::{CameraClearMode, FrameTarget, FrameTargetDescriptor, RenderPipeline, RenderTargetSettings};
-use acacia_render3d::{Camera3D, ExposureSettings, MaterialId, MeshFilter3D, MeshRenderer3D};
+use acacia_render3d::{Camera3D, ExposureSettings, MaterialId, MeshFilter, MeshRenderer};
 use acacia_shader::{ShaderLibrary, ShaderVariantCache};
 use glam::{Quat, Vec3};
 
@@ -247,14 +247,14 @@ impl SurfaceRenderer {
         let cube = app.world.spawn();
         app.world.add_component(
             cube,
-            MeshFilter3D {
+            MeshFilter {
                 mesh: self.mesh.clone(),
                 lod_meshes: Vec::new(),
             },
         );
         app.world.add_component(
             cube,
-            MeshRenderer3D {
+            MeshRenderer {
                 material,
                 ..Default::default()
             },

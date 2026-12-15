@@ -8,7 +8,7 @@ use acacia_material::{DiffusionProfile, PbrMaterial, SubsurfaceFeature};
 use acacia_mesh::primitives::cube_mesh;
 use acacia_node::NodeInstanceSource;
 use acacia_render::{RenderPipeline, RenderingPath};
-use acacia_render3d::{GlobalIllumination, MeshFilter3D, MeshRenderer3D};
+use acacia_render3d::{GlobalIllumination, MeshFilter, MeshRenderer};
 use acacia_shader::ShaderLibrary;
 use glam::Vec3;
 
@@ -45,7 +45,7 @@ fn setup(gpu: &GpuDevice, shaders: &Arc<ShaderLibrary>, samples: u32) -> (LitSce
     let mut mesh = cube_mesh();
     mesh.uv_sets.resize_with(2, Vec::new);
     mesh.uv_sets[1] = mesh.uvs.clone();
-    scene.world_mut().get_component_mut::<MeshFilter3D>(wall).unwrap().mesh = loaded(mesh);
+    scene.world_mut().get_component_mut::<MeshFilter>(wall).unwrap().mesh = loaded(mesh);
     let source_path = "project://assets/lightmap-scattering.acacianode";
     let node = "5ae60aa1-774d-4588-9ffc-b48ae1ac7307".parse().unwrap();
     let key = LightmapData::baked_path(Path::new(source_path), node)
@@ -101,7 +101,7 @@ fn render(
     let wall = scene.wall_entity();
     scene
         .world_mut()
-        .get_component_mut::<MeshRenderer3D>(wall)
+        .get_component_mut::<MeshRenderer>(wall)
         .unwrap()
         .global_illumination = if baked {
         GlobalIllumination::Lightmap

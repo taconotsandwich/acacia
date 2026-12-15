@@ -1,6 +1,6 @@
 use std::mem::MaybeUninit;
 
-use acacia_light2d::ShadowCaster2D;
+use acacia_light2d::ShadowCaster;
 use acacia_scripting_core::abi::{query_out_slice, slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
@@ -22,7 +22,7 @@ fn write_shape(shape: &[Vec2], out: &mut [MaybeUninit<FfiVec2>]) -> usize {
     shape.len().min(out.len())
 }
 
-/// Read the vertices of a `ShadowCaster2D` component into a caller-provided
+/// Read the vertices of a `ShadowCaster` component into a caller-provided
 /// buffer of `FfiVec2`.
 ///
 /// Returns the number of vertices written into `buf`. If `cap` is smaller
@@ -36,7 +36,7 @@ fn write_shape(shape: &[Vec2], out: &mut [MaybeUninit<FfiVec2>]) -> usize {
 /// `buf` is null for a size query, or points to `cap` writable `FfiVec2` slots.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_shadow_caster2d_get(entity: FfiEntity, buf: *mut FfiVec2, cap: usize) -> usize {
+pub unsafe extern "C" fn acacia_shadow_caster_get(entity: FfiEntity, buf: *mut FfiVec2, cap: usize) -> usize {
     // SAFETY: C# passes `buf` as `cap` writable vertices, or null to query the count.
     let out = match unsafe { query_out_slice(buf, cap) } {
         Ok(out) => out,
@@ -52,12 +52,12 @@ pub unsafe extern "C" fn acacia_shadow_caster2d_get(entity: FfiEntity, buf: *mut
             return usize::MAX;
         }
         if acacia_scripting_core::script_commands::is_deferred()
-            && let Some(shape) = crate::overlays::overlay_get_shadow_caster_2d(e)
+            && let Some(shape) = crate::overlays::overlay_get_shadow_caster(e)
         {
             return write_shape(&shape, out);
         }
-        let Some(sc) = world.get_component::<ShadowCaster2D>(e) else {
-            set_last_error("entity has no ShadowCaster2D component");
+        let Some(sc) = world.get_component::<ShadowCaster>(e) else {
+            set_last_error("entity has no ShadowCaster component");
             return usize::MAX;
         };
         write_shape(&sc.shape, out)
@@ -72,9 +72,9 @@ pub unsafe extern "C" fn acacia_shadow_caster2d_get(entity: FfiEntity, buf: *mut
     }
 }
 
-/// Replace the polygon vertices of a `ShadowCaster2D` component.
+/// Replace the polygon vertices of a `ShadowCaster` component.
 ///
-/// If `len == 0` this is equivalent to `acacia_shadow_caster2d_clear`.
+/// If `len == 0` this is equivalent to `acacia_shadow_caster_clear`.
 /// The component must already exist on the entity; this does not add it.
 ///
 /// # Safety
@@ -82,11 +82,7 @@ pub unsafe extern "C" fn acacia_shadow_caster2d_get(entity: FfiEntity, buf: *mut
 /// `verts` points to `len` readable `FfiVec2` values, or `len` is 0.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_shadow_caster2d_set(
-    entity: FfiEntity,
-    verts: *const FfiVec2,
-    len: usize,
-) -> StatusCode {
+pub unsafe extern "C" fn acacia_shadow_caster_set(entity: FfiEntity, verts: *const FfiVec2, len: usize) -> StatusCode {
     // SAFETY: C# passes `verts` as `len` readable vertices.
     let verts = match unsafe { slice(verts, len) } {
         Ok(verts) => verts,
@@ -96,7 +92,7 @@ pub unsafe extern "C" fn acacia_shadow_caster2d_set(
 
     if acacia_scripting_core::script_commands::is_deferred() {
         let e = acacia_core::Entity::from(entity);
-        crate::overlays::overlay_record_shadow_caster_2d(e, new_shape.clone());
+        crate::overlays::overlay_record_shadow_caster(e, new_shape.clone());
         acacia_scripting_ffi::domain_commands::push_domain_command(
             crate::commands::Lighting2dCommand::SetShadowCaster2D {
                 entity: e,
@@ -112,13 +108,13 @@ pub unsafe extern "C" fn acacia_shadow_caster2d_set(
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
         }
-        match world.get_component_mut::<ShadowCaster2D>(e) {
+        match world.get_component_mut::<ShadowCaster>(e) {
             Some(sc) => {
                 sc.shape = new_shape.clone();
                 StatusCode::Ok
             }
             None => {
-                set_last_error("entity has no ShadowCaster2D component");
+                set_last_error("entity has no ShadowCaster component");
                 StatusCode::ComponentNotFound
             }
         }
@@ -131,14 +127,14 @@ pub unsafe extern "C" fn acacia_shadow_caster2d_set(
     }
 }
 
-/// Clear (empty) the polygon of a `ShadowCaster2D` component without removing
+/// Clear (empty) the polygon of a `ShadowCaster` component without removing
 /// the component from the entity. An empty shape disables shadow casting.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_shadow_caster2d_clear(entity: FfiEntity) -> StatusCode {
+pub extern "C" fn acacia_shadow_caster_clear(entity: FfiEntity) -> StatusCode {
     if acacia_scripting_core::script_commands::is_deferred() {
         let e = acacia_core::Entity::from(entity);
-        crate::overlays::overlay_record_shadow_caster_2d(e, Vec::new());
+        crate::overlays::overlay_record_shadow_caster(e, Vec::new());
         acacia_scripting_ffi::domain_commands::push_domain_command(
             crate::commands::Lighting2dCommand::SetShadowCaster2D {
                 entity: e,
@@ -154,13 +150,13 @@ pub extern "C" fn acacia_shadow_caster2d_clear(entity: FfiEntity) -> StatusCode 
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
         }
-        match world.get_component_mut::<ShadowCaster2D>(e) {
+        match world.get_component_mut::<ShadowCaster>(e) {
             Some(sc) => {
                 sc.shape.clear();
                 StatusCode::Ok
             }
             None => {
-                set_last_error("entity has no ShadowCaster2D component");
+                set_last_error("entity has no ShadowCaster component");
                 StatusCode::ComponentNotFound
             }
         }

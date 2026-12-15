@@ -26,14 +26,14 @@ fn target(world: &mut World, mesh: Mesh, scale: f32) -> Entity {
     assert!(handle.set_loaded(mesh));
     world.add_component(
         entity,
-        MeshFilter3D {
+        MeshFilter {
             mesh: handle,
             lod_meshes: Vec::new(),
         },
     );
     world.add_component(
         entity,
-        MeshRenderer3D {
+        MeshRenderer {
             global_illumination: GlobalIllumination::Lightmap,
             lightmap_scale: scale,
             ..Default::default()
@@ -180,7 +180,7 @@ fn analytic_lights_do_not_bake_direct_diffuse_and_disabled_targets_are_skipped()
             .iter()
             .all(|texel| texel[..3] == [0, 0, 0])
     );
-    app.world.set_component_enabled::<MeshRenderer3D>(entity, false);
+    app.world.set_component_enabled::<MeshRenderer>(entity, false);
     assert!(
         bake(
             &app.world,

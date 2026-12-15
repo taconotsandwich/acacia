@@ -138,7 +138,7 @@ fn check_default_restoration(gpu: &GpuDevice, check_indirect: bool) {
         let mut emitters = Vec::new();
         scene
             .world_mut()
-            .query_each::<(Entity, &MeshRenderer3D), Active, ()>(|(entity, renderer)| {
+            .query_each::<(Entity, &MeshRenderer), Active, ()>(|(entity, renderer)| {
                 if renderer.material == material {
                     emitters.push(entity);
                 }
@@ -146,7 +146,7 @@ fn check_default_restoration(gpu: &GpuDevice, check_indirect: bool) {
         assert_eq!(emitters.len(), 1);
         scene
             .world_mut()
-            .get_component_mut::<MeshRenderer3D>(emitters[0])
+            .get_component_mut::<MeshRenderer>(emitters[0])
             .unwrap()
             .casts_shadows = false;
         let entity = probe(&mut scene, ReflectionProbeUpdate::OnDemand, false);

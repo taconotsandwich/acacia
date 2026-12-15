@@ -561,7 +561,7 @@ requirements = [["acacia-compute"]]
 files = [
   "Rendering/AsyncGPUReadback.cs",
   "Rendering/ComputeBuffer.cs",
-  "Rendering/ComputeShader.cs",
+  "Rendering/ComputeShaderAsset.cs",
 ]
 
 [[projects.groups]]
@@ -681,15 +681,15 @@ files = [
 [[projects.groups]]
 requirements = [["acacia-lighting2d"]]
 files = [
-  "Lighting2D/AmbientLight2D.cs",
-  "Enablement/AmbientLight2D.g.cs",
+  "Lighting2D/AmbientLight.cs",
+  "Enablement/AmbientLight.g.cs",
   "Lighting2D/DirectionalLight2D.cs",
   "Enablement/DirectionalLight2D.g.cs",
   "Lighting2D/FfiLight2D.cs",
   "Lighting2D/PointLight2D.cs",
   "Enablement/PointLight2D.g.cs",
-  "Lighting2D/ShadowCaster2D.cs",
-  "Enablement/ShadowCaster2D.g.cs",
+  "Lighting2D/ShadowCaster.cs",
+  "Enablement/ShadowCaster.g.cs",
 ]
 
 [[projects.groups]]
@@ -916,7 +916,7 @@ files = [
   "Enablement/Renderer.g.cs",
   "Rendering/ScreenCapture.cs",
   "Rendering/SortLayerSettings.cs",
-  "Rendering/Texture.cs",
+  "Rendering/RuntimeTexture.cs",
 ]
 
 [[projects.groups]]
@@ -924,8 +924,8 @@ requirements = [["acacia-rendering2d"]]
 files = [
   "Cameras2D/Camera2D.cs",
   "Enablement/Camera2D.g.cs",
-  "Rendering/Sprite.cs",
-  "Rendering/TextureAtlas.cs",
+  "Rendering/SpriteAsset.cs",
+  "Rendering/TextureAtlasAsset.cs",
   "Rendering2D/AcaciaRenderPipeline.RendererTypes2D.cs",
   "Rendering2D/SpriteRenderer.cs",
 ]
@@ -955,14 +955,14 @@ files = [
   "Enablement/DirectionalLight3D.g.cs",
   "Lighting3D/PointLight3D.cs",
   "Enablement/PointLight3D.g.cs",
-  "Lighting3D/SpotLight3D.cs",
-  "Enablement/SpotLight3D.g.cs",
+  "Lighting3D/SpotLight.cs",
+  "Enablement/SpotLight.g.cs",
   "Lighting3D/ReflectionProbe.cs",
-  "Lighting3D/ReflectionProbeData.cs",
+  "Lighting3D/ReflectionProbeDataAsset.cs",
   "Enablement/ReflectionProbe.g.cs",
   "Lighting3D/ProbeVolume.cs",
-  "Lighting3D/ProbeVolumeData.cs",
-  "Lighting3D/LightmapData.cs",
+  "Lighting3D/ProbeVolumeDataAsset.cs",
+  "Lighting3D/LightmapDataAsset.cs",
   "Lighting3D/LightingBakeProfile.cs",
   "Enablement/ProbeVolume.g.cs",
   "Lighting3D/RectLight.cs",
@@ -993,11 +993,11 @@ files = [
   "Rendering3D/BillboardRenderer.cs",
   "Rendering3D/Decal.cs",
   "Enablement/Decal.g.cs",
-  "Rendering3D/LineRenderer3D.cs",
-  "Rendering3D/MeshFilter3D.cs",
-  "Rendering3D/MeshRenderer3D.cs",
-  "Rendering3D/SkinnedMeshRenderer3D.cs",
-  "Rendering3D/TrailRenderer3D.cs",
+  "Rendering3D/LineRenderer.cs",
+  "Rendering3D/MeshFilter.cs",
+  "Rendering3D/MeshRenderer.cs",
+  "Rendering3D/SkinnedMeshRenderer.cs",
+  "Rendering3D/TrailRenderer.cs",
 ]
 
 [[projects.groups]]

@@ -20,10 +20,10 @@ fn scalar(name: &str, end: f32) -> TweenClip {
 fn camera_and_renderer_material_preview_restore_the_same_native_fields() {
     crate::initialize_editor_registry();
     use acacia_material::{MaterialStore, PbrMaterial};
-    use acacia_render3d::{Camera3D, MaterialId, MeshRenderer3D, Projection};
+    use acacia_render3d::{Camera3D, MaterialId, MeshRenderer, Projection};
     let mut world = World::new();
     world.register_component::<Camera3D>("Camera3D");
-    world.register_component::<MeshRenderer3D>("MeshRenderer3D");
+    world.register_component::<MeshRenderer>("MeshRenderer");
     let node = world.spawn();
     let material = MaterialId(acacia_core::AssetId::new());
     let mut store = MaterialStore::new();
@@ -40,7 +40,7 @@ fn camera_and_renderer_material_preview_restore_the_same_native_fields() {
     world.add_component(node, camera);
     world.add_component(
         node,
-        MeshRenderer3D {
+        MeshRenderer {
             material,
             ..Default::default()
         },
@@ -152,7 +152,7 @@ fn camera_and_renderer_material_preview_restore_the_same_native_fields() {
             .roughness,
         0.8
     );
-    world.remove_component::<MeshRenderer3D>(node);
+    world.remove_component::<MeshRenderer>(node);
     assert!(
         resolve_bindings(
             &world,
