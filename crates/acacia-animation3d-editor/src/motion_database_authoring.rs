@@ -48,7 +48,7 @@ pub enum MotionDatabaseAuthoringError {
     #[error(transparent)]
     Io(#[from] std::io::Error),
     #[error("invalid motion database source: {0}")]
-    Source(String),
+    MotionDatabaseSource(String),
     #[error("pose bone {0} does not exist")]
     PoseBoneIndex(usize),
     #[error("trajectory time {0} does not exist")]
@@ -174,7 +174,7 @@ fn remove<T>(items: &mut Vec<T>, index: usize) -> Option<T> {
 }
 
 fn source_error(error: impl std::fmt::Display) -> MotionDatabaseAuthoringError {
-    MotionDatabaseAuthoringError::Source(error.to_string())
+    MotionDatabaseAuthoringError::MotionDatabaseSource(error.to_string())
 }
 
 fn render(source: &MotionDatabaseSource) -> Result<DocumentMut, MotionDatabaseAuthoringError> {

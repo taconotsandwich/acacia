@@ -29,7 +29,7 @@ const LOAD_POLL: Duration = Duration::from_millis(1);
 pub enum AnimationPreviewError {
     Mount(Arc<dyn std::error::Error + Send + Sync>),
     NotImported(AssetId),
-    Failed {
+    AssetLoad {
         asset: AssetId,
         detail: String,
     },
@@ -46,7 +46,7 @@ impl fmt::Display for AnimationPreviewError {
         match self {
             Self::Mount(source) => write!(f, "could not mount the preview's assets: {source}"),
             Self::NotImported(asset) => write!(f, "asset {asset} has not been imported"),
-            Self::Failed { asset, detail } => write!(f, "asset {asset} did not load: {detail}"),
+            Self::AssetLoad { asset, detail } => write!(f, "asset {asset} did not load: {detail}"),
             Self::Undecodable { asset, detail } => write!(f, "asset {asset} does not decode: {detail}"),
         }
     }
@@ -56,7 +56,7 @@ impl std::error::Error for AnimationPreviewError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
             Self::Mount(source) => Some(source.as_ref()),
-            Self::NotImported(_) | Self::Failed { .. } | Self::Undecodable { .. } => None,
+            Self::NotImported(_) | Self::AssetLoad { .. } | Self::Undecodable { .. } => None,
         }
     }
 }
@@ -67,11 +67,11 @@ impl PartialEq for AnimationPreviewError {
             (Self::Mount(left), Self::Mount(right)) => left.to_string() == right.to_string(),
             (Self::NotImported(left), Self::NotImported(right)) => left == right,
             (
-                Self::Failed {
+                Self::AssetLoad {
                     asset: left_asset,
                     detail: left_detail,
                 },
-                Self::Failed {
+                Self::AssetLoad {
                     asset: right_asset,
                     detail: right_detail,
                 },
@@ -136,7 +136,7 @@ impl AnimationPreview {
             entity,
             id,
             graph,
-            revision: compiled.revision().map_err(|error| AnimationPreviewError::Failed {
+            revision: compiled.revision().map_err(|error| AnimationPreviewError::AssetLoad {
                 asset: graph,
                 detail: error.to_string(),
             })?,
@@ -223,7 +223,7 @@ fn load<T: Asset>(server: &AssetServer, asset: AssetId) -> Result<Handle<T>, Ani
                         asset,
                         detail: error.to_string(),
                     },
-                    error => AnimationPreviewError::Failed {
+                    error => AnimationPreviewError::AssetLoad {
                         asset,
                         detail: error.map_or_else(|| "it is missing".to_owned(), |error| error.to_string()),
                     },
@@ -231,7 +231,7 @@ fn load<T: Asset>(server: &AssetServer, asset: AssetId) -> Result<Handle<T>, Ani
             }
             AssetState::NotLoaded | AssetState::Loading => {
                 if Instant::now() >= deadline {
-                    return Err(AnimationPreviewError::Failed {
+                    return Err(AnimationPreviewError::AssetLoad {
                         asset,
                         detail: format!("still loading after {}s", LOAD_DEADLINE.as_secs()),
                     });
@@ -243,7 +243,7 @@ fn load<T: Asset>(server: &AssetServer, asset: AssetId) -> Result<Handle<T>, Ani
 }
 
 fn unavailable(asset: AssetId) -> AnimationPreviewError {
-    AnimationPreviewError::Failed {
+    AnimationPreviewError::AssetLoad {
         asset,
         detail: "it loaded but is not resident".to_owned(),
     }

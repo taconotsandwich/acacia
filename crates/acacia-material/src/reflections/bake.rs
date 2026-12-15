@@ -27,7 +27,7 @@ impl std::error::Error for ReflectionBakeRequestError {}
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ReflectionBakeError {
     Cancelled,
-    Failed(String),
+    Bake(String),
 }
 
 #[derive(Debug)]
@@ -108,7 +108,7 @@ pub(super) fn take_requests(world: &mut World) -> VecDeque<PendingBake> {
 
 pub(super) fn fail_queued(world: &mut World, error: &str) {
     for request in take_requests(world) {
-        request.finish(Err(ReflectionBakeError::Failed(error.to_string())));
+        request.finish(Err(ReflectionBakeError::Bake(error.to_string())));
     }
 }
 

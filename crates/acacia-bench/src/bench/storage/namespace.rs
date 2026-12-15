@@ -201,7 +201,7 @@ pub(super) fn try_reserve(home: &Path) -> Result<Option<FileLock>, String> {
             Ok(Some(lock))
         }
         Err(TryLockError::WouldBlock(_)) => Ok(None),
-        Err(TryLockError::Error(error)) => Err(format!("reserve benchmark namespace {}: {error}", path.display())),
+        Err(TryLockError::Io(error)) => Err(format!("reserve benchmark namespace {}: {error}", path.display())),
     }
 }
 
@@ -229,7 +229,7 @@ fn lock(home: &Path, name: &str, context: Metadata) -> Result<FileLock, String> 
             eprintln!("WAIT benchmark lock {} held by {owner}", path.display());
             FileLock::lock(file).map_err(|error| format!("reserve benchmark storage {}: {error}", path.display()))?
         }
-        Err(TryLockError::Error(error)) => {
+        Err(TryLockError::Io(error)) => {
             return Err(format!("reserve benchmark storage {}: {error}", path.display()));
         }
     };

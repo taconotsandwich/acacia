@@ -40,7 +40,7 @@ const ERROR_PATTERNS: [&str; 7] = [
 
 pub fn run(options: IosSimOptions) -> Result<(), RunnerError> {
     let xcrun =
-        find_executable("xcrun").ok_or_else(|| RunnerError::Failed("could not find `xcrun` on PATH".to_owned()))?;
+        find_executable("xcrun").ok_or_else(|| RunnerError::DeviceRun("could not find `xcrun` on PATH".to_owned()))?;
     let udid = resolve_device_id(
         options.device.as_deref(),
         IOS_DEVICE_ID_ENV,
@@ -93,7 +93,7 @@ fn simctl_list_json(xcrun: &Path, deadline: Instant) -> Result<String, RunnerErr
     cmd.args(["simctl", "list", "devices", "available", "--json"]);
     let output = run_command(&mut cmd, "xcrun simctl list devices", deadline)?;
     if !output.status.success() {
-        return Err(RunnerError::Failed(format!(
+        return Err(RunnerError::DeviceRun(format!(
             "`xcrun simctl list devices` failed ({}): {}",
             output.status,
             String::from_utf8_lossy(&output.stderr).trim()
@@ -106,7 +106,7 @@ fn ensure_booted(session: &mut IosSimSession) -> Result<(), RunnerError> {
     let boot_deadline = Instant::now() + BOOT_TIMEOUT;
     let list_json = simctl_list_json(&session.xcrun, boot_deadline)?;
     let state = simulator_state(&list_json, &session.udid)?.ok_or_else(|| {
-        RunnerError::Failed(format!(
+        RunnerError::DeviceRun(format!(
             "iOS simulator {} not found in `simctl list devices available`",
             session.udid
         ))
@@ -118,7 +118,7 @@ fn ensure_booted(session: &mut IosSimSession) -> Result<(), RunnerError> {
         if !output.status.success() {
             let stderr = String::from_utf8_lossy(&output.stderr);
             if !stderr.contains("Unable to boot device in current state: Booted") {
-                return Err(RunnerError::Failed(format!(
+                return Err(RunnerError::DeviceRun(format!(
                     "`xcrun simctl boot {}` failed ({}): {}",
                     session.udid,
                     output.status,
@@ -132,7 +132,7 @@ fn ensure_booted(session: &mut IosSimSession) -> Result<(), RunnerError> {
         bootstatus.args(["simctl", "bootstatus", &session.udid, "-b"]);
         let status = run_command(&mut bootstatus, "xcrun simctl bootstatus", boot_deadline)?;
         if !status.status.success() {
-            return Err(RunnerError::Failed(format!(
+            return Err(RunnerError::DeviceRun(format!(
                 "`xcrun simctl bootstatus {}` failed ({}): {}",
                 session.udid,
                 status.status,
@@ -160,7 +160,7 @@ fn execute_session(
         .arg(&options.app);
     let install_out = run_command(&mut install, "xcrun simctl install", deadline)?;
     if !install_out.status.success() {
-        return Err(RunnerError::Failed(format!(
+        return Err(RunnerError::DeviceRun(format!(
             "`xcrun simctl install {} {}` failed ({}): {}",
             session.udid,
             options.app.display(),
@@ -171,12 +171,12 @@ fn execute_session(
     session.install_succeeded = true;
 
     let capture_dir =
-        TempDir::new().map_err(|error| RunnerError::Failed(format!("create iOS log capture directory: {error}")))?;
+        TempDir::new().map_err(|error| RunnerError::DeviceRun(format!("create iOS log capture directory: {error}")))?;
     let stdout_path = capture_dir.path().join("stdout.log");
     let stderr_path = capture_dir.path().join("stderr.log");
     fs::write(&stdout_path, b"")
         .and_then(|()| fs::write(&stderr_path, b""))
-        .map_err(|error| RunnerError::Failed(format!("initialize iOS log capture files: {error}")))?;
+        .map_err(|error| RunnerError::DeviceRun(format!("initialize iOS log capture files: {error}")))?;
 
     let launch_stdout = launch_app(
         &session.xcrun,
@@ -199,7 +199,7 @@ fn execute_session(
         );
         last_logs = combined.clone();
         if let Some(failure) = detect_failure(&combined) {
-            return Err(RunnerError::Failed(format!(
+            return Err(RunnerError::DeviceRun(format!(
                 "exported iOS app {} logged a runtime/render failure ({failure}):\n{combined}",
                 options.bundle_id
             )));
@@ -228,7 +228,7 @@ fn execute_session(
             }
             let missing = missing_markers(&last_logs, expected);
             if !missing.is_empty() {
-                return Err(RunnerError::Failed(format!(
+                return Err(RunnerError::DeviceRun(format!(
                     "timed out waiting for iOS Simulator logs ({}) on {}:\n{last_logs}",
                     missing.join(", "),
                     options.bundle_id
@@ -258,7 +258,7 @@ fn launch_app(
         .env("SIMCTL_CHILD_RUST_LOG", "info,acacia_winit::frame=trace");
     let output = run_command(&mut cmd, "xcrun simctl launch", deadline)?;
     if !output.status.success() {
-        return Err(RunnerError::Failed(format!(
+        return Err(RunnerError::DeviceRun(format!(
             "`xcrun simctl launch {udid} {bundle_id}` failed ({}): {}",
             output.status,
             String::from_utf8_lossy(&output.stderr).trim()
@@ -350,7 +350,7 @@ impl IosSimSession {
             match run_command(&mut uninstall, "xcrun simctl uninstall", deadline) {
                 Ok(output) if output.status.success() => {}
                 Ok(output) if self.install_succeeded => {
-                    failure = Some(RunnerError::Failed(format!(
+                    failure = Some(RunnerError::DeviceRun(format!(
                         "`xcrun simctl uninstall {} {}` failed ({}): {}",
                         self.udid,
                         self.bundle_id,

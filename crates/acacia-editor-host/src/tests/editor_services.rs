@@ -200,7 +200,7 @@ impl crate::builds::PlatformBuilder for FailingPlayerBuilder {
         _: &mut dyn FnMut(String),
     ) -> Result<acacia_editor::project::PlatformBuildSummary, acacia_editor::project::PlatformBuildError> {
         self.built.lock().unwrap().push(params.clone());
-        Err(acacia_editor::project::PlatformBuildError::Failed { code: Some(1) })
+        Err(acacia_editor::project::PlatformBuildError::NonZeroExit { code: Some(1) })
     }
 }
 
@@ -311,7 +311,7 @@ fn build_player_route_starts_a_job_with_processors_around_it() {
     assert_eq!(ended.status, EditorJobStatus::Failed);
     assert_eq!(
         ended.message,
-        acacia_editor::project::PlatformBuildError::Failed { code: Some(1) }.to_string(),
+        acacia_editor::project::PlatformBuildError::NonZeroExit { code: Some(1) }.to_string(),
         "whoever follows the job learns why it failed"
     );
     services.shutdown_with_host();

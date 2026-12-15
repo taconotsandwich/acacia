@@ -79,7 +79,7 @@ fn discover_adb_device(adb: &Path) -> Result<String, RunnerError> {
     cmd.arg("devices");
     let output = run_command(&mut cmd, "adb devices", Instant::now() + CLEANUP_TIMEOUT)?;
     if !output.status.success() {
-        return Err(RunnerError::Failed(format!(
+        return Err(RunnerError::DeviceRun(format!(
             "`adb devices` failed ({}): {}",
             output.status,
             String::from_utf8_lossy(&output.stderr).trim()
@@ -112,7 +112,7 @@ fn execute_session(
         last_logcat = logcat.clone();
 
         if let Some(failure) = detect_failure(&logcat, &options.package) {
-            return Err(RunnerError::Failed(format!(
+            return Err(RunnerError::DeviceRun(format!(
                 "exported Android app {} logged a fatal error ({failure}):\n{logcat}",
                 options.package
             )));
@@ -122,20 +122,20 @@ fn execute_session(
             let final_logcat = read_logcat(&session.adb, &session.serial, poll_deadline)?;
             last_logcat = final_logcat.clone();
             if let Some(failure) = detect_failure(&final_logcat, &options.package) {
-                return Err(RunnerError::Failed(format!(
+                return Err(RunnerError::DeviceRun(format!(
                     "exported Android app {} crashed ({failure}):\n{final_logcat}",
                     options.package
                 )));
             }
             let still_missing = missing_markers(&final_logcat, expected);
             if !still_missing.is_empty() {
-                return Err(RunnerError::Failed(format!(
+                return Err(RunnerError::DeviceRun(format!(
                     "exported Android app {} exited before emitting expected logs ({}):\n{final_logcat}",
                     options.package,
                     still_missing.join(", ")
                 )));
             }
-            return Err(RunnerError::Failed(format!(
+            return Err(RunnerError::DeviceRun(format!(
                 "exported Android app {} exited cleanly before liveness could be confirmed:\n{final_logcat}",
                 options.package
             )));
@@ -161,7 +161,7 @@ fn execute_session(
             }
             let missing = missing_markers(&last_logcat, expected);
             if !missing.is_empty() {
-                return Err(RunnerError::Failed(format!(
+                return Err(RunnerError::DeviceRun(format!(
                     "timed out waiting for Android logs ({}) on {}:\n{last_logcat}",
                     missing.join(", "),
                     options.package
@@ -195,7 +195,7 @@ fn clear_logcat(adb: &Path, serial: &str, deadline: Instant) -> Result<(), Runne
     cmd.args(["logcat", "-c"]);
     let output = run_command(&mut cmd, "adb logcat -c", deadline)?;
     if !output.status.success() {
-        return Err(RunnerError::Failed(format!(
+        return Err(RunnerError::DeviceRun(format!(
             "`adb logcat -c` failed ({}): {}",
             output.status,
             String::from_utf8_lossy(&output.stderr).trim()
@@ -211,7 +211,7 @@ fn install_apk(adb: &Path, serial: &str, apk: &Path, deadline: Instant) -> Resul
     if !output.status.success() {
         let stderr = String::from_utf8_lossy(&output.stderr);
         let stdout = String::from_utf8_lossy(&output.stdout);
-        return Err(RunnerError::Failed(format!(
+        return Err(RunnerError::DeviceRun(format!(
             "`adb install -r {}` failed ({}):\n{}\n{}",
             apk.display(),
             output.status,
@@ -241,7 +241,7 @@ fn launch_activity(
         || stderr.contains("Error:")
         || stderr.contains("Error type");
     if failed {
-        return Err(RunnerError::Failed(format!(
+        return Err(RunnerError::DeviceRun(format!(
             "`adb shell am start -W -n {component}` failed ({}):\n{}\n{}",
             output.status,
             stdout.trim(),
@@ -266,7 +266,7 @@ fn read_logcat(adb: &Path, serial: &str, deadline: Instant) -> Result<String, Ru
     ]);
     let output = run_command(&mut cmd, "adb logcat -d", deadline)?;
     if !output.status.success() {
-        return Err(RunnerError::Failed(format!(
+        return Err(RunnerError::DeviceRun(format!(
             "`adb logcat -d` failed ({}): {}",
             output.status,
             String::from_utf8_lossy(&output.stderr).trim()
@@ -318,7 +318,7 @@ impl AndroidSession {
                 let _ = output;
                 Ok(())
             }
-            Ok(output) => Err(RunnerError::Failed(format!(
+            Ok(output) => Err(RunnerError::DeviceRun(format!(
                 "`adb uninstall {}` failed ({}): {}",
                 self.package,
                 output.status,

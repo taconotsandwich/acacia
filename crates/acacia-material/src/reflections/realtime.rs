@@ -37,7 +37,7 @@ impl RuntimeState {
 
     fn fail_bakes(&mut self, error: &str) {
         for (_, bake) in self.bakes.drain() {
-            bake.request.finish(Err(ReflectionBakeError::Failed(error.to_string())));
+            bake.request.finish(Err(ReflectionBakeError::Bake(error.to_string())));
         }
     }
 
@@ -50,7 +50,7 @@ impl RuntimeState {
                     readback: None,
                 });
             } else {
-                request.finish(Err(ReflectionBakeError::Failed(
+                request.finish(Err(ReflectionBakeError::Bake(
                     "A bake of this probe is already active.".into(),
                 )));
             }
@@ -65,7 +65,7 @@ impl RuntimeState {
                 match bake.readback.as_mut().map(Readback::poll) {
                     Some(Poll::Ready(result)) => Some((
                         entity,
-                        result.map_err(|error| ReflectionBakeError::Failed(error.to_string())),
+                        result.map_err(|error| ReflectionBakeError::Bake(error.to_string())),
                     )),
                     _ => None,
                 }
@@ -175,7 +175,7 @@ pub(crate) fn plan_capture(world: &mut World) -> Option<CapturePlan> {
             .remove(&entity)
             .unwrap()
             .request
-            .finish(Err(ReflectionBakeError::Failed(
+            .finish(Err(ReflectionBakeError::Bake(
                 "The requested probe is missing, disabled or invalid.".into(),
             )));
     }
@@ -266,7 +266,7 @@ pub(crate) fn capture(world: &mut World, frame: &mut RenderPipelineFrame<'_>, pl
                 for CaptureJob { entity, faces } in jobs {
                     if let Err(error) = capture_probe(world, frame, &gpu, &mut state, entity, &faces) {
                         if let Some(bake) = state.runtime.bakes.remove(&entity) {
-                            bake.request.finish(Err(ReflectionBakeError::Failed(error.clone())));
+                            bake.request.finish(Err(ReflectionBakeError::Bake(error.clone())));
                         }
                         tracing::warn!("reflection capture failed: {error}");
                     } else if let Some(bake) = state.runtime.bakes.get_mut(&entity) {
@@ -290,7 +290,7 @@ pub(crate) fn capture(world: &mut World, frame: &mut RenderPipelineFrame<'_>, pl
                                         .remove(&entity)
                                         .unwrap()
                                         .request
-                                        .finish(Err(ReflectionBakeError::Failed(error)));
+                                        .finish(Err(ReflectionBakeError::Bake(error)));
                                 }
                             }
                         }

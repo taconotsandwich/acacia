@@ -19,10 +19,10 @@ fn requests_have_distinct_tickets_and_cancellation_does_not_publish_data() {
     ));
     let live = pending.pop_front().unwrap();
     assert!(!live.cancelled());
-    live.finish(Err(ReflectionBakeError::Failed("capture failed".into())));
+    live.finish(Err(ReflectionBakeError::Bake("capture failed".into())));
     assert!(matches!(
         second.events.try_recv().unwrap(),
-        ReflectionBakeEvent::Finished(Err(ReflectionBakeError::Failed(_)))
+        ReflectionBakeEvent::Finished(Err(ReflectionBakeError::Bake(_)))
     ));
     assert!(take_requests(&mut world).is_empty());
 }
@@ -43,7 +43,7 @@ fn dropped_ticket_cancels_and_unavailable_capture_returns_a_terminal_error() {
         .unwrap();
     fail_queued(&mut world, "capture unavailable");
     assert!(
-        matches!(live.events.try_recv().unwrap(), ReflectionBakeEvent::Finished(Err(ReflectionBakeError::Failed(message))) if message == "capture unavailable")
+        matches!(live.events.try_recv().unwrap(), ReflectionBakeEvent::Finished(Err(ReflectionBakeError::Bake(message))) if message == "capture unavailable")
     );
 }
 

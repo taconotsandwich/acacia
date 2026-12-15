@@ -83,7 +83,7 @@ impl RetargetPreviewState {
 
     pub fn scrub(&mut self, time: f32) -> Result<(), RetargetAuthoringError> {
         let player = self.player.as_mut().ok_or_else(|| {
-            RetargetAuthoringError::Source(
+            RetargetAuthoringError::RetargetSource(
                 "Preview dependencies are unavailable; validate the map to reload them.".into(),
             )
         })?;
@@ -126,7 +126,7 @@ impl RetargetMotionPreview {
         clip: AnimationClip,
     ) -> Result<Self, RetargetAuthoringError> {
         if !clip.duration.is_finite() || clip.duration < 0.0 {
-            return Err(RetargetAuthoringError::Source(
+            return Err(RetargetAuthoringError::RetargetSource(
                 "preview clip has an invalid duration".into(),
             ));
         }
@@ -172,7 +172,7 @@ impl RetargetMotionPreview {
                 if matches!(*error, acacia_loader::AssetError::Deserialize(_)) {
                     undecodable(id, &message);
                 }
-                return Err(RetargetAuthoringError::Source(message));
+                return Err(RetargetAuthoringError::RetargetSource(message));
             }
             self._segments.push(segment);
         }
@@ -185,7 +185,7 @@ impl RetargetMotionPreview {
 
     pub fn sample(&mut self, time: f32) -> Result<RetargetPosePreview, RetargetAuthoringError> {
         if !time.is_finite() || time < 0.0 || time > self.duration() {
-            return Err(RetargetAuthoringError::Source(
+            return Err(RetargetAuthoringError::RetargetSource(
                 "preview time must be within the clip duration".into(),
             ));
         }
@@ -226,7 +226,7 @@ pub(crate) fn pose_frame(
     let mut matrices: Vec<Mat4> = Vec::with_capacity(pose.len());
     let mut parents = Vec::with_capacity(pose.len());
     if pose.len() != skeleton.parent_indices.len() {
-        return Err(RetargetAuthoringError::Source(
+        return Err(RetargetAuthoringError::RetargetSource(
             "sampled pose does not match its skeleton".into(),
         ));
     }
@@ -238,11 +238,13 @@ pub(crate) fn pose_frame(
             *usize::try_from(parent)
                 .ok()
                 .and_then(|index| matrices.get(index))
-                .ok_or_else(|| RetargetAuthoringError::Source(format!("invalid preview parent at bone {index}")))?
+                .ok_or_else(|| {
+                    RetargetAuthoringError::RetargetSource(format!("invalid preview parent at bone {index}"))
+                })?
         };
         let matrix = model * transform.to_mat4();
         if !matrix.is_finite() {
-            return Err(RetargetAuthoringError::Source(format!(
+            return Err(RetargetAuthoringError::RetargetSource(format!(
                 "preview bone {index} has a nonfinite transform"
             )));
         }

@@ -31,7 +31,7 @@ fn main() -> ExitCode {
             eprintln!("acacia-target-device-runner: {message}");
             ExitCode::from(2)
         }
-        Err(RunnerError::Failed(message)) => {
+        Err(RunnerError::DeviceRun(message)) => {
             eprintln!("acacia-target-device-runner: {message}");
             ExitCode::from(1)
         }

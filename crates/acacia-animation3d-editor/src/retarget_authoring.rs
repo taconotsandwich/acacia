@@ -55,7 +55,7 @@ pub enum RetargetAuthoringError {
     #[error(transparent)]
     Io(#[from] std::io::Error),
     #[error("invalid retarget source: {0}")]
-    Source(String),
+    RetargetSource(String),
     #[error("retarget row index {0} is out of range")]
     MappingIndex(usize),
     #[error("no retarget map is open")]
@@ -168,7 +168,7 @@ impl RetargetMapDocument {
         let map = document
             .get_mut("map")
             .and_then(Item::as_table_mut)
-            .ok_or_else(|| RetargetAuthoringError::Source("'map' must be a table".into()))?;
+            .ok_or_else(|| RetargetAuthoringError::RetargetSource("'map' must be a table".into()))?;
         match edit {
             RetargetMapEdit::SourceSkeleton(id) => set_value(map, "source_skeleton", id.to_string().into()),
             RetargetMapEdit::TargetSkeleton(id) => set_value(map, "target_skeleton", id.to_string().into()),
@@ -233,7 +233,7 @@ pub fn chain_covers(chain: &RetargetChain, path: &[String]) -> bool {
 }
 
 fn source_error(error: impl std::fmt::Display) -> RetargetAuthoringError {
-    RetargetAuthoringError::Source(error.to_string())
+    RetargetAuthoringError::RetargetSource(error.to_string())
 }
 
 fn set_value(table: &mut Table, key: &str, mut value: Value) {

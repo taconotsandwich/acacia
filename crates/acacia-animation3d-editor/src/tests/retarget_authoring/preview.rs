@@ -101,7 +101,7 @@ fn invalid_scrub_preserves_the_last_valid_frame_but_missing_dependencies_clear_i
     let missing = RetargetPreviewState::new(
         id,
         previous.time,
-        Err(RetargetAuthoringError::Source("missing clip".into())),
+        Err(RetargetAuthoringError::RetargetSource("missing clip".into())),
     );
     assert!(missing.snapshot.pose.is_err());
     assert_eq!(missing.snapshot.time, 0.5);

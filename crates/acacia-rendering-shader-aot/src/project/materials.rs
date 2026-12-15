@@ -281,14 +281,14 @@ fn compile_one_material_shader(
 
     match crate::compile_material_shader_descriptor(&descriptor, source, &shaders_stage.imports) {
         Ok(compiled) => {
-            let compiled_bytes = encode_compiled_material_shader(&compiled).map_err(ShaderLibraryBuildError::Other)?;
+            let compiled_bytes = encode_compiled_material_shader(&compiled).map_err(ShaderLibraryBuildError::Build)?;
             save_material_shader_unit(
                 request.cache_dir,
                 cache_key,
                 compiled.descriptor_digest,
                 &compiled_bytes,
             )
-            .map_err(ShaderLibraryBuildError::Other)?;
+            .map_err(ShaderLibraryBuildError::Build)?;
             stats.material_shader_compiles += 1;
             let dependencies = material_shader_dependencies(&compiled);
             outputs.insert(
@@ -464,9 +464,9 @@ fn compile_one_material_instance(
     match crate::compile_material_instance_descriptor(&descriptor, shader_id, shader) {
         Ok(compiled) => {
             let compiled_bytes =
-                encode_compiled_material_instance(&compiled).map_err(ShaderLibraryBuildError::Other)?;
+                encode_compiled_material_instance(&compiled).map_err(ShaderLibraryBuildError::Build)?;
             save_material_instance_unit(request.cache_dir, cache_key, compiled.value_digest, &compiled_bytes)
-                .map_err(ShaderLibraryBuildError::Other)?;
+                .map_err(ShaderLibraryBuildError::Build)?;
             stats.material_instance_compiles += 1;
             let dependencies = material_instance_dependencies(&compiled);
             outputs.insert(

@@ -84,7 +84,7 @@ impl QuicTransport {
         auth: Arc<dyn AuthHandler>,
         admission_limits: ServerAdmissionLimits,
     ) -> Result<Self, TransportError> {
-        let verifier_pool = process_auth_verifier_pool().map_err(TransportError::Other)?;
+        let verifier_pool = process_auth_verifier_pool().map_err(TransportError::Backend)?;
         Self::listen_with_config_limits_and_verifier(addr, server_cfg, auth, admission_limits, verifier_pool)
     }
 
@@ -101,10 +101,10 @@ impl QuicTransport {
             .worker_threads(1)
             .enable_all()
             .build()
-            .map_err(|e| TransportError::Other(format!("tokio: {e}")))?;
+            .map_err(|e| TransportError::Backend(format!("tokio: {e}")))?;
         let endpoint = {
             let _guard = runtime.enter();
-            Endpoint::server(server_cfg, addr).map_err(|e| TransportError::Other(format!("endpoint: {e}")))?
+            Endpoint::server(server_cfg, addr).map_err(|e| TransportError::Backend(format!("endpoint: {e}")))?
         };
         let (inbound_tx, inbound_rx) = flume::bounded(INBOUND_QUEUE_CAPACITY);
         let inbound_byte_budget = ByteBudget::new(INBOUND_QUEUE_BYTE_BUDGET);
@@ -241,10 +241,10 @@ impl QuicTransport {
             .worker_threads(1)
             .enable_all()
             .build()
-            .map_err(|e| TransportError::Other(format!("tokio: {e}")))?;
+            .map_err(|e| TransportError::Backend(format!("tokio: {e}")))?;
         let mut endpoint = {
             let _guard = runtime.enter();
-            Endpoint::client(bind_addr).map_err(|e| TransportError::Other(format!("endpoint: {e}")))?
+            Endpoint::client(bind_addr).map_err(|e| TransportError::Backend(format!("endpoint: {e}")))?
         };
         endpoint.set_default_client_config(client_cfg);
         let (inbound_tx, inbound_rx) = flume::bounded(INBOUND_QUEUE_CAPACITY);

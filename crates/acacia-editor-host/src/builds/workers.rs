@@ -166,7 +166,7 @@ pub(super) fn spawn_platform_build_thread(
             })
         }));
         drop(imports);
-        let result = result.unwrap_or(Err(project::PlatformBuildError::Failed { code: None }));
+        let result = result.unwrap_or(Err(project::PlatformBuildError::NonZeroExit { code: None }));
         let _ = tx.send(PlatformBuildMessage::Done { job_id, result });
     })
 }

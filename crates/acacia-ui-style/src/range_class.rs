@@ -37,7 +37,7 @@ pub enum RangeClassError {
     Unknown(String),
     /// A rule for the class sets a property a run cannot carry, named as it
     /// was written.
-    Refused { class: String, property: String },
+    UnsupportedProperty { class: String, property: String },
     /// A rule for the class gives a colour, weight or decoration a value that
     /// is only read against an element, as a `var()` is, and a run is not one.
     Deferred { class: String, property: String },
@@ -47,7 +47,7 @@ impl fmt::Display for RangeClassError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Unknown(class) => write!(f, "no rule selects the text range class `.{class}`"),
-            Self::Refused { class, property } => write!(
+            Self::UnsupportedProperty { class, property } => write!(
                 f,
                 "the text range class `.{class}` sets `{property}`; a range takes only \
                  color, font-weight and text-decoration"
@@ -106,7 +106,7 @@ impl RangeClass {
                 });
             }
             _ => {
-                return Err(RangeClassError::Refused {
+                return Err(RangeClassError::UnsupportedProperty {
                     class: class.to_owned(),
                     property: property(),
                 });

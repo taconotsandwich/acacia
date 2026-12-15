@@ -185,7 +185,7 @@ fn outbound_frame_larger_than_wire_limit_is_rejected_without_reservation() {
             Bytes::from(vec![0; MAX_FRAME_BYTES + 1]),
         )
         .expect_err("oversized frame must fail");
-    assert!(matches!(error, TransportError::Other(_)));
+    assert!(matches!(error, TransportError::Backend(_)));
     assert_eq!(byte_budget.reserved_bytes(), 0);
 }
 

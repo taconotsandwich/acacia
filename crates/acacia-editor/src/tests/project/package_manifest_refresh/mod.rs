@@ -98,7 +98,7 @@ pub(super) fn assert_writer_lease_is_held(project: &Path) -> File {
         .expect("open writer lock probe");
     match FileLock::try_lock(probe) {
         Err(TryLockError::WouldBlock(probe)) => probe,
-        Err(TryLockError::Error(error)) => {
+        Err(TryLockError::Io(error)) => {
             panic!("writer lock probe failed: {error}")
         }
         Ok(_) => panic!("writer lock probe unexpectedly acquired the retained lease"),
@@ -111,7 +111,7 @@ fn assert_writer_lease_is_released(probe: File) {
         Err(TryLockError::WouldBlock(_)) => {
             panic!("writer lock remained held after recovery")
         }
-        Err(TryLockError::Error(error)) => {
+        Err(TryLockError::Io(error)) => {
             panic!("writer lock release probe failed: {error}")
         }
     }

@@ -164,7 +164,7 @@ impl MontageEditorSession {
         if self.player.is_some() {
             return Ok(());
         }
-        Err(MontageAuthoringError::Source(
+        Err(MontageAuthoringError::MontageSource(
             self.validation
                 .as_ref()
                 .err()

@@ -220,10 +220,10 @@ pub(super) fn compile_project_shaders(
                     continue;
                 }
                 let combined =
-                    combine_single_backend_packages(&variant_key, &packages).map_err(ShaderLibraryBuildError::Other)?;
+                    combine_single_backend_packages(&variant_key, &packages).map_err(ShaderLibraryBuildError::Build)?;
                 shader_library
                     .insert(variant_key, combined)
-                    .map_err(|error| ShaderLibraryBuildError::Other(error.to_string()))?;
+                    .map_err(|error| ShaderLibraryBuildError::Build(error.to_string()))?;
                 stats.shader_backend_cache_hits += sorted_backends.len();
                 outputs.insert(
                     shader.asset_id,
@@ -283,7 +283,7 @@ pub(super) fn compile_project_shaders(
             } => {
                 shader_library
                     .insert(task.variant_key, package)
-                    .map_err(|error| ShaderLibraryBuildError::Other(error.to_string()))?;
+                    .map_err(|error| ShaderLibraryBuildError::Build(error.to_string()))?;
                 stats.shader_backend_compiles += compiled_backends;
                 stats.shader_backend_cache_hits += cached_backends;
                 outputs.insert(
@@ -547,7 +547,7 @@ fn compile_dirty_shader_task(
                 backend,
                 metal_fingerprint,
             );
-            save_shader_unit(cache_dir, key, &task.variant_key, &unit).map_err(ShaderLibraryBuildError::Other)?;
+            save_shader_unit(cache_dir, key, &task.variant_key, &unit).map_err(ShaderLibraryBuildError::Build)?;
         }
         return Ok(DirtyTaskOutcome::BuildOnly);
     };
@@ -560,7 +560,7 @@ fn compile_dirty_shader_task(
 
     let shader_bytes = asset
         .encode()
-        .map_err(|error| ShaderLibraryBuildError::Other(error.to_string()))?;
+        .map_err(|error| ShaderLibraryBuildError::Build(error.to_string()))?;
 
     let mut all_packages = task.cached_packages.clone();
     let cached_backends = task.cached_packages.len();
@@ -573,9 +573,9 @@ fn compile_dirty_shader_task(
             Err(ShaderLibraryBuildError::Process(error)) => {
                 return Err(ShaderLibraryBuildError::Process(error));
             }
-            Err(ShaderLibraryBuildError::Other(message)) => {
+            Err(ShaderLibraryBuildError::Build(message)) => {
                 if !cfg!(target_os = "macos") && backend == ShaderBackend::Metal {
-                    return Err(ShaderLibraryBuildError::Other(message));
+                    return Err(ShaderLibraryBuildError::Build(message));
                 }
                 return Ok(DirtyTaskOutcome::Failed {
                     message: format!("shader '{}' ({}): {message}", task.virtual_path, backend.name()),
@@ -593,13 +593,13 @@ fn compile_dirty_shader_task(
             shader_bytes: shader_bytes.clone(),
             package: single_package.clone(),
         };
-        save_shader_unit(cache_dir, key, &task.variant_key, &unit).map_err(ShaderLibraryBuildError::Other)?;
+        save_shader_unit(cache_dir, key, &task.variant_key, &unit).map_err(ShaderLibraryBuildError::Build)?;
         all_packages.push((backend, single_package));
         compiled_backends += 1;
     }
 
     let combined =
-        combine_single_backend_packages(&task.variant_key, &all_packages).map_err(ShaderLibraryBuildError::Other)?;
+        combine_single_backend_packages(&task.variant_key, &all_packages).map_err(ShaderLibraryBuildError::Build)?;
     Ok(DirtyTaskOutcome::Ready {
         interface_digest: prepared.interface_digest,
         shader_bytes,
@@ -618,7 +618,7 @@ fn check_compute_allowed(
     if allow_compute {
         return Ok(None);
     }
-    let decoded = Shader::decode(shader_bytes).map_err(|error| ShaderLibraryBuildError::Other(error.to_string()))?;
+    let decoded = Shader::decode(shader_bytes).map_err(|error| ShaderLibraryBuildError::Build(error.to_string()))?;
     if decoded.compute().is_some() {
         Ok(Some(compute_disallowed_message(library_key, virtual_path)))
     } else {
@@ -714,7 +714,7 @@ fn restore_compatible_shader_last_good(
     };
     shader_library
         .insert(variant_key, selected_package)
-        .map_err(|error| ShaderLibraryBuildError::Other(error.to_string()))?;
+        .map_err(|error| ShaderLibraryBuildError::Build(error.to_string()))?;
     active_interface_digests.insert(asset_id, prev.interface_digest);
     Ok(true)
 }

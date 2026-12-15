@@ -52,8 +52,8 @@ pub enum TransportError {
     Backpressure,
     #[error("transport closed")]
     Closed,
-    #[error("other: {0}")]
-    Other(String),
+    #[error("transport backend: {0}")]
+    Backend(String),
 }
 
 /// Events the transport drives upward via `TransportContext`.
@@ -264,7 +264,7 @@ impl ActiveTransport {
     pub(crate) fn connect(&mut self, addr: SocketAddr) -> Result<u64, TransportError> {
         match self {
             #[cfg(any(feature = "quic", feature = "websocket"))]
-            Self::Listeners(_) => Err(TransportError::Other(
+            Self::Listeners(_) => Err(TransportError::Backend(
                 "server listeners cannot initiate connections".into(),
             )),
             #[cfg(feature = "websocket")]
@@ -385,7 +385,7 @@ impl EndpointFactory {
             #[cfg(any(feature = "quic", feature = "websocket"))]
             EndpointChoice::Listeners(listeners) => match mode {
                 EndpointMode::Server => listeners.open().map(ActiveTransport::Listeners),
-                EndpointMode::Client => Err(TransportError::Other("server listeners cannot start a client".into())),
+                EndpointMode::Client => Err(TransportError::Backend("server listeners cannot start a client".into())),
             },
             #[cfg(feature = "websocket")]
             EndpointChoice::WebSocket { config, authenticator } => match mode {
@@ -394,7 +394,7 @@ impl EndpointFactory {
                     config.clone(),
                     authenticator.clone(),
                 )?)),
-                EndpointMode::Client => Err(TransportError::Other(
+                EndpointMode::Client => Err(TransportError::Backend(
                     "WebSocket listeners cannot start as clients".into(),
                 )),
             },
@@ -406,7 +406,7 @@ impl EndpointFactory {
                         .clone()
                         .or_else(|| self.auth.clone())
                         .ok_or_else(|| {
-                            TransportError::Other(
+                            TransportError::Backend(
                                 "QUIC server authenticator required; configure an explicit join-ticket verifier".into(),
                             )
                         })?;
@@ -417,7 +417,7 @@ impl EndpointFactory {
                                 quic::QuicTransport::listen_with_identity_and_auth(addr, identity, authenticator)?
                             }
                             None => {
-                                return Err(TransportError::Other(
+                                return Err(TransportError::Backend(
                                     "QUIC server identity required; configure an authenticated server endpoint".into(),
                                 ));
                             }
@@ -427,7 +427,7 @@ impl EndpointFactory {
                 }
                 EndpointMode::Client => {
                     let credentials = config.client_credentials.clone().ok_or_else(|| {
-                        TransportError::Other(
+                        TransportError::Backend(
                             "QUIC client credentials required; configure an explicit join ticket".into(),
                         )
                     })?;
@@ -452,7 +452,7 @@ impl EndpointFactory {
                                 }
                                 #[cfg(not(any(test, feature = "insecure-skip-verify")))]
                                 {
-                                    return Err(TransportError::Other(
+                                    return Err(TransportError::Backend(
                                         "insecure QUIC verifier is not compiled in".into(),
                                     ));
                                 }
@@ -474,7 +474,7 @@ impl EndpointFactory {
                     None => Ok(ActiveTransport::Loopback(fabric.endpoint(bind))),
                 }
             }
-            EndpointChoice::Unconfigured => Err(TransportError::Other(
+            EndpointChoice::Unconfigured => Err(TransportError::Backend(
                 "no transport configured for this network session".into(),
             )),
         }

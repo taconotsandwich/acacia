@@ -31,7 +31,7 @@ fn a_held_lock_hands_the_file_back_for_a_retry() {
 fn lock_errors_display_contention_and_the_underlying_io_failure() {
     let waiting = TryLockError::WouldBlock(tempfile::tempfile().unwrap());
     assert_eq!(waiting.to_string(), "try_lock failed because the operation would block");
-    let failed = TryLockError::Error(std::io::Error::new(
+    let failed = TryLockError::Io(std::io::Error::new(
         std::io::ErrorKind::PermissionDenied,
         "lock access denied",
     ));

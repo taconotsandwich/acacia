@@ -221,7 +221,7 @@ pub fn compile_project_materials(
     materials::compile_project_material_assets(request, &shaders_stage, &mut outputs, &mut failures, &mut stats)?;
 
     if !request.isolate_failures && !failures.is_empty() {
-        return Err(ShaderLibraryBuildError::Other(format_aggregated_failures(&failures)));
+        return Err(ShaderLibraryBuildError::Build(format_aggregated_failures(&failures)));
     }
 
     Ok(ProjectMaterialCompileOutput {
@@ -236,7 +236,7 @@ fn sorted_unique_backends(backends: &[ShaderBackend]) -> Result<Vec<ShaderBacken
     let mut unique = BTreeSet::new();
     for &backend in backends {
         if !unique.insert(backend) {
-            return Err(ShaderLibraryBuildError::Other(
+            return Err(ShaderLibraryBuildError::Build(
                 "shader backend selection contains duplicates".to_string(),
             ));
         }
@@ -251,13 +251,13 @@ fn validate_unique_inputs(request: &ProjectMaterialCompileRequest<'_>) -> Result
     let mut shader_paths = BTreeSet::new();
     for shader in request.shaders {
         if !asset_ids.insert(shader.asset_id.value()) {
-            return Err(ShaderLibraryBuildError::Other(format!(
+            return Err(ShaderLibraryBuildError::Build(format!(
                 "project shader asset id '{}' is duplicated",
                 shader.asset_id
             )));
         }
         if shader.virtual_path.is_empty() || !shader_paths.insert(shader.virtual_path.as_str()) {
-            return Err(ShaderLibraryBuildError::Other(format!(
+            return Err(ShaderLibraryBuildError::Build(format!(
                 "project shader path '{}' is empty or duplicated",
                 shader.virtual_path
             )));
@@ -265,7 +265,7 @@ fn validate_unique_inputs(request: &ProjectMaterialCompileRequest<'_>) -> Result
     }
     for material in request.material_shaders {
         if !asset_ids.insert(material.asset_id.value()) {
-            return Err(ShaderLibraryBuildError::Other(format!(
+            return Err(ShaderLibraryBuildError::Build(format!(
                 "project material shader asset id '{}' is duplicated",
                 material.asset_id
             )));
@@ -273,7 +273,7 @@ fn validate_unique_inputs(request: &ProjectMaterialCompileRequest<'_>) -> Result
     }
     for instance in request.material_instances {
         if !asset_ids.insert(instance.asset_id.value()) {
-            return Err(ShaderLibraryBuildError::Other(format!(
+            return Err(ShaderLibraryBuildError::Build(format!(
                 "project material instance asset id '{}' is duplicated",
                 instance.asset_id
             )));

@@ -77,7 +77,7 @@ impl Transport for QuicTransport {
 
     fn send(&mut self, conn: Self::ConnectionId, channel: ChannelKind, payload: Bytes) -> Result<(), TransportError> {
         if payload.len() > MAX_FRAME_BYTES {
-            return Err(TransportError::Other(format!(
+            return Err(TransportError::Backend(format!(
                 "QUIC payload {} bytes exceeds MAX_FRAME_BYTES ({MAX_FRAME_BYTES})",
                 payload.len()
             )));
@@ -87,7 +87,7 @@ impl Transport for QuicTransport {
             .get(&conn)
             .ok_or_else(|| TransportError::UnknownConnection(format!("quic conn {conn} not found")))?;
         if !sender.authenticated.load(Ordering::Acquire) {
-            return Err(TransportError::Other(
+            return Err(TransportError::Backend(
                 "connection authentication is still pending".into(),
             ));
         }

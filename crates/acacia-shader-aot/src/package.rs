@@ -31,12 +31,12 @@ pub use metal::metal_toolchain_fingerprint;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ShaderLibraryBuildError {
     Process(acacia_process_supervisor::ProcessRunError),
-    Other(String),
+    Build(String),
 }
 
 impl ShaderLibraryBuildError {
     fn new(reason: impl Into<String>) -> Self {
-        Self::Other(reason.into())
+        Self::Build(reason.into())
     }
 }
 
@@ -44,7 +44,7 @@ impl fmt::Display for ShaderLibraryBuildError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Process(error) => write!(formatter, "shader library build failed: {error}"),
-            Self::Other(reason) => write!(formatter, "shader library build failed: {reason}"),
+            Self::Build(reason) => write!(formatter, "shader library build failed: {reason}"),
         }
     }
 }
@@ -53,7 +53,7 @@ impl std::error::Error for ShaderLibraryBuildError {}
 
 impl From<String> for ShaderLibraryBuildError {
     fn from(reason: String) -> Self {
-        Self::Other(reason)
+        Self::Build(reason)
     }
 }
 

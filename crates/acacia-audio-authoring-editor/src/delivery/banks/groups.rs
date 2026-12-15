@@ -11,7 +11,7 @@ use serde::Deserialize;
 #[derive(Debug)]
 pub enum ContentGroupError {
     ParseManifest(toml::de::Error),
-    Lookup(Box<dyn std::error::Error + Send + Sync>),
+    CatalogLookup(Box<dyn std::error::Error + Send + Sync>),
 }
 
 impl From<toml::de::Error> for ContentGroupError {
@@ -24,7 +24,7 @@ impl fmt::Display for ContentGroupError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::ParseManifest(error) => write!(f, "{error}"),
-            Self::Lookup(error) => write!(f, "{error}"),
+            Self::CatalogLookup(error) => write!(f, "{error}"),
         }
     }
 }
@@ -33,7 +33,7 @@ impl std::error::Error for ContentGroupError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
             Self::ParseManifest(error) => Some(error),
-            Self::Lookup(error) => Some(error.as_ref()),
+            Self::CatalogLookup(error) => Some(error.as_ref()),
         }
     }
 }
@@ -130,7 +130,7 @@ impl GroupClosure {
         let mut seen: BTreeSet<String> = group.roots.iter().cloned().collect();
         let mut queue: VecDeque<(String, Option<String>)> = group.roots.iter().map(|id| (id.clone(), None)).collect();
         while let Some((id, wanted_by)) = queue.pop_front() {
-            let Some(asset) = lookup(&id).map_err(ContentGroupError::Lookup)? else {
+            let Some(asset) = lookup(&id).map_err(ContentGroupError::CatalogLookup)? else {
                 missing.push(MissingAsset { id, wanted_by });
                 continue;
             };

@@ -36,7 +36,7 @@ pub(crate) fn open_montage_source(
         state,
         asset_id,
         "only authored .acaciadata montages are editable",
-        MontageAuthoringError::Source,
+        MontageAuthoringError::MontageSource,
         MontageDocument::parse,
     )
 }
@@ -48,8 +48,13 @@ pub(crate) fn create_montage_asset(
     name: &str,
     clip: AssetId,
 ) -> Result<AssetId, MontageAuthoringError> {
-    let (path, relative_path, imported): (PathBuf, String, AnimationClip) =
-        prepare_animation_draft_creation(state, service.target(), name, clip, MontageAuthoringError::Source)?;
+    let (path, relative_path, imported): (PathBuf, String, AnimationClip) = prepare_animation_draft_creation(
+        state,
+        service.target(),
+        name,
+        clip,
+        MontageAuthoringError::MontageSource,
+    )?;
     let document = MontageDocument::new(MontageDescriptor {
         slot: DEFAULT_SLOT.into(),
         root_motion: false,
@@ -86,7 +91,7 @@ pub(crate) fn read_montage_player(
     for section in &document.descriptor().sections {
         let source = section.clip;
         let bound_to = |error: MontageAuthoringError| {
-            MontageAuthoringError::Source(format!("section {:?}: {error}", section.name))
+            MontageAuthoringError::MontageSource(format!("section {:?}: {error}", section.name))
         };
         let clip: AnimationClip = read_imported(state, &store, target, source.clip_id).map_err(bound_to)?;
         if let ClipTrackStorage::Segmented(index) = &clip.tracks {
@@ -107,7 +112,7 @@ pub(crate) fn read_montage_player(
             None => clip.skeleton_id,
         };
         if *skeleton_id.get_or_insert(target_skeleton) != target_skeleton {
-            return Err(MontageAuthoringError::Source(format!(
+            return Err(MontageAuthoringError::MontageSource(format!(
                 "section {:?} plays on a different skeleton than the sections before it",
                 section.name
             )));
@@ -126,7 +131,7 @@ fn read_imported<T: Asset + serde::de::DeserializeOwned>(
     target: &ImportTarget,
     id: AssetId,
 ) -> Result<T, MontageAuthoringError> {
-    read_imported_asset(state, store, target, id, MontageAuthoringError::Source)
+    read_imported_asset(state, store, target, id, MontageAuthoringError::MontageSource)
 }
 
 fn load<T: Asset>(
@@ -136,7 +141,7 @@ fn load<T: Asset>(
     target: &ImportTarget,
     id: AssetId,
 ) -> Result<(), MontageAuthoringError> {
-    load_imported_asset::<T, _>(state, server, store, target, id, MontageAuthoringError::Source)
+    load_imported_asset::<T, _>(state, server, store, target, id, MontageAuthoringError::MontageSource)
 }
 
 /// Compile a draft against the imported clips and load what it plays, so what
@@ -162,6 +167,6 @@ pub(crate) fn commit_montage_edit(
         },
         "Edit montage",
         MontageAuthoringError::ExternalSourceChange,
-        MontageAuthoringError::Source,
+        MontageAuthoringError::MontageSource,
     )
 }

@@ -100,7 +100,7 @@ fn hydrate(app: &mut App, store: &ProjectImportStore) -> Result<(), SceneBakeErr
     acacia_world_hydrate::hydrate_mesh_assets(&mut app.world, &artifacts);
     acacia_world_hydrate::hydrate_material_assets(&mut app.world, &artifacts, &NoTextures);
     if let Some(error) = artifacts.failure.into_inner() {
-        return Err(SceneBakeError::Load(format!(
+        return Err(SceneBakeError::SceneLoad(format!(
             "failed to read the project's imports: {error}"
         )));
     }
@@ -149,7 +149,7 @@ impl ArtifactReader for NoTextures {
 }
 
 fn load_error(what: &'static str) -> impl Fn(NodeError) -> SceneBakeError {
-    move |error| SceneBakeError::Load(format!("{what} load failed: {error}"))
+    move |error| SceneBakeError::SceneLoad(format!("{what} load failed: {error}"))
 }
 
 /// Resolves node instances against the project's imports, keeping the

@@ -27,12 +27,12 @@ use crate::authoring::EditorAuthoring;
 #[derive(Debug)]
 pub enum WindowDocumentLoadError {
     NoFrontend,
-    Load(Box<dyn std::error::Error + Send + Sync>),
+    DocumentLoad(Box<dyn std::error::Error + Send + Sync>),
 }
 
 impl WindowDocumentLoadError {
     pub fn new(error: impl std::error::Error + Send + Sync + 'static) -> Self {
-        Self::Load(Box::new(error))
+        Self::DocumentLoad(Box::new(error))
     }
 }
 
@@ -40,7 +40,7 @@ impl std::fmt::Display for WindowDocumentLoadError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::NoFrontend => f.write_str("No editor window frontend is installed"),
-            Self::Load(source) => write!(f, "{source}"),
+            Self::DocumentLoad(source) => write!(f, "{source}"),
         }
     }
 }
@@ -49,7 +49,7 @@ impl std::error::Error for WindowDocumentLoadError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
             Self::NoFrontend => None,
-            Self::Load(source) => Some(source.as_ref()),
+            Self::DocumentLoad(source) => Some(source.as_ref()),
         }
     }
 }

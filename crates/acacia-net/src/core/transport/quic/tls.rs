@@ -69,26 +69,26 @@ pub(super) fn make_server_config(identity: &QuicServerIdentity) -> Result<Server
     // the opaque signing key has been constructed.
     let key_bytes = Zeroizing::new(identity.private_key_der().to_vec());
     let key_der = PrivateKeyDer::try_from(key_bytes.as_slice())
-        .map_err(|error| TransportError::Other(format!("private key: {error:?}")))?;
+        .map_err(|error| TransportError::Backend(format!("private key: {error:?}")))?;
     let signing_key = rustls::crypto::ring::sign::any_supported_type(&key_der)
-        .map_err(|error| TransportError::Other(format!("server private key: {error}")))?;
+        .map_err(|error| TransportError::Backend(format!("server private key: {error}")))?;
     drop(key_der);
     drop(key_bytes);
     let certified_key = rustls::sign::CertifiedKey::new(certificates, signing_key);
     certified_key
         .keys_match()
-        .map_err(|error| TransportError::Other(format!("server TLS identity: {error}")))?;
+        .map_err(|error| TransportError::Backend(format!("server TLS identity: {error}")))?;
 
     let provider = Arc::new(rustls::crypto::ring::default_provider());
     let mut rustls_cfg = rustls::ServerConfig::builder_with_provider(provider)
         .with_safe_default_protocol_versions()
-        .map_err(|error| TransportError::Other(format!("rustls: {error}")))?
+        .map_err(|error| TransportError::Backend(format!("rustls: {error}")))?
         .with_no_client_auth()
         .with_cert_resolver(Arc::new(SingleCertificateResolver(Arc::new(certified_key))));
     rustls_cfg.alpn_protocols = vec![QUIC_ALPN.to_vec()];
 
     let quic_crypto = QuicServerConfig::try_from(rustls_cfg)
-        .map_err(|error| TransportError::Other(format!("quic server cfg: {error}")))?;
+        .map_err(|error| TransportError::Backend(format!("quic server cfg: {error}")))?;
     let mut server_cfg = ServerConfig::with_crypto(Arc::new(quic_crypto));
     let mut transport = quinn::TransportConfig::default();
     // Do NOT set max_concurrent_uni_streams(0) (friction-b regression).
@@ -103,14 +103,14 @@ fn root_store_from_der(certificates: &[Vec<u8>]) -> Result<rustls::RootCertStore
     for (index, certificate) in certificates.iter().enumerate() {
         roots
             .add(CertificateDer::from(certificate.clone()))
-            .map_err(|error| TransportError::Other(format!("invalid trust certificate {index}: {error}")))?;
+            .map_err(|error| TransportError::Backend(format!("invalid trust certificate {index}: {error}")))?;
     }
     Ok(roots)
 }
 
 pub(super) fn wrap_client_config(rustls_cfg: rustls::ClientConfig) -> Result<ClientConfig, TransportError> {
     let quic_cfg = QuicClientConfig::try_from(rustls_cfg)
-        .map_err(|error| TransportError::Other(format!("quic client cfg: {error}")))?;
+        .map_err(|error| TransportError::Backend(format!("quic client cfg: {error}")))?;
     let mut client_cfg = ClientConfig::new(Arc::new(quic_cfg));
     let mut transport = quinn::TransportConfig::default();
     transport.max_concurrent_uni_streams(64u32.into());
@@ -133,7 +133,7 @@ pub(super) fn make_client_config() -> Result<ClientConfig, TransportError> {
 
     let rustls_cfg = rustls::ClientConfig::builder_with_provider(Arc::new(rustls::crypto::ring::default_provider()))
         .with_safe_default_protocol_versions()
-        .map_err(|e| TransportError::Other(format!("rustls: {e}")))?
+        .map_err(|e| TransportError::Backend(format!("rustls: {e}")))?
         .with_root_certificates(roots)
         .with_no_client_auth();
 
@@ -151,7 +151,7 @@ pub(super) fn make_rustls_client_config_with_trust(
     let provider = Arc::new(rustls::crypto::ring::default_provider());
     let builder = rustls::ClientConfig::builder_with_provider(provider.clone())
         .with_safe_default_protocol_versions()
-        .map_err(|error| TransportError::Other(format!("rustls: {error}")))?;
+        .map_err(|error| TransportError::Backend(format!("rustls: {error}")))?;
 
     let rustls_cfg = match &trust.roots {
         QuicTrustRoots::WebPki => {
@@ -178,7 +178,7 @@ pub(super) fn make_rustls_client_config_with_trust(
             let roots = root_store_from_der(std::slice::from_ref(certificate))?;
             let verifier = rustls::client::WebPkiServerVerifier::builder_with_provider(Arc::new(roots), provider)
                 .build()
-                .map_err(|error| TransportError::Other(format!("pinned verifier: {error}")))?;
+                .map_err(|error| TransportError::Backend(format!("pinned verifier: {error}")))?;
             tracing::info!(
                 target: "acacia_net",
                 server_name = %trust.server_name,
@@ -208,7 +208,7 @@ pub(super) fn make_client_config_with_trust(trust: &QuicClientTrust) -> Result<C
 pub(super) fn make_client_config_insecure() -> Result<ClientConfig, TransportError> {
     let rustls_cfg = rustls::ClientConfig::builder_with_provider(Arc::new(rustls::crypto::ring::default_provider()))
         .with_safe_default_protocol_versions()
-        .map_err(|e| TransportError::Other(format!("rustls: {e}")))?
+        .map_err(|e| TransportError::Backend(format!("rustls: {e}")))?
         .dangerous()
         .with_custom_certificate_verifier(Arc::new(NoVerify::new()))
         .with_no_client_auth();

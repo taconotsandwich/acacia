@@ -440,7 +440,7 @@ fn claim_lane(caller: &Path, lanes: usize) -> Result<(Option<usize>, FileLock), 
             match FileLock::try_lock(open(Some(lane))?) {
                 Ok(lock) => return Ok((Some(lane), lock)),
                 Err(TryLockError::WouldBlock(_)) => {}
-                Err(TryLockError::Error(error)) => {
+                Err(TryLockError::Io(error)) => {
                     return Err(format!("lock {}: {error}", lock_path(caller, Some(lane)).display()));
                 }
             }
