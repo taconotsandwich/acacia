@@ -55,7 +55,7 @@ pub const MAX_CHANNELS: usize = acacia_audio_core::MAX_AUDIO_CHANNELS;
 
 pub mod parameter;
 pub use parameter::{
-    AudioEffectParameterInfo, AudioEffectParameterKind, AudioEffectParameterValue, MAX_DSP_DATA_BYTES,
+    AudioEffectParameterInfo, AudioEffectParameterShape, AudioEffectParameterValue, MAX_DSP_DATA_BYTES,
     MAX_DSP_PARAMETERS, PreparedAudioEffectParameterValue,
 };
 

@@ -1,6 +1,6 @@
 use super::*;
 use crate::ffi_types::FfiAudioEffectParameterInfo;
-use acacia_audio_effects::{dsp::AudioEffectParameterInfo, dsp::AudioEffectParameterKind};
+use acacia_audio_effects::{dsp::AudioEffectParameterInfo, dsp::AudioEffectParameterShape};
 
 fn parameter<T>(
     id: u64,
@@ -85,7 +85,7 @@ pub unsafe extern "C" fn acacia_audio_processor_get_param_data_default(
             }
         };
         parameter(id, index, |parameter| {
-            let AudioEffectParameterKind::Data { default, .. } = &parameter.kind else {
+            let AudioEffectParameterShape::Data { default, .. } = &parameter.shape else {
                 return Err(AudioError::InvalidParameter {
                     name: "parameter",
                     reason: "processor parameter is not data",

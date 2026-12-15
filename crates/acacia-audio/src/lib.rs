@@ -169,7 +169,7 @@ pub use acacia_audio_effects::cost::CpuCost;
 pub use acacia_audio_effects::dsp::AudioEffect;
 pub use acacia_audio_effects::dsp::AudioEffectKind;
 pub use acacia_audio_effects::dsp::AudioEffectParameterInfo;
-pub use acacia_audio_effects::dsp::AudioEffectParameterKind;
+pub use acacia_audio_effects::dsp::AudioEffectParameterShape;
 pub use acacia_audio_effects::dsp::AudioEffectParameterValue;
 pub use acacia_audio_effects::dsp::DspEffect;
 pub use acacia_audio_effects::dsp::DspSidechain;

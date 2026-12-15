@@ -67,7 +67,7 @@ impl<'a> From<&'a [u8]> for AudioEffectParameterValue<'a> {
 }
 
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
-pub enum AudioEffectParameterKind {
+pub enum AudioEffectParameterShape {
     Float {
         min: f32,
         max: f32,
@@ -90,35 +90,35 @@ pub enum AudioEffectParameterKind {
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct AudioEffectParameterInfo {
     pub name: Cow<'static, str>,
-    pub kind: AudioEffectParameterKind,
+    pub shape: AudioEffectParameterShape,
 }
 
 impl AudioEffectParameterInfo {
     pub const fn new(name: &'static str, min: f32, max: f32, default: f32) -> Self {
         Self {
             name: Cow::Borrowed(name),
-            kind: AudioEffectParameterKind::Float { min, max, default },
+            shape: AudioEffectParameterShape::Float { min, max, default },
         }
     }
 
     pub const fn integer(name: &'static str, min: i32, max: i32, default: i32) -> Self {
         Self {
             name: Cow::Borrowed(name),
-            kind: AudioEffectParameterKind::Integer { min, max, default },
+            shape: AudioEffectParameterShape::Integer { min, max, default },
         }
     }
 
     pub const fn boolean(name: &'static str, default: bool) -> Self {
         Self {
             name: Cow::Borrowed(name),
-            kind: AudioEffectParameterKind::Boolean { default },
+            shape: AudioEffectParameterShape::Boolean { default },
         }
     }
 
     pub const fn data(name: &'static str, max_bytes: usize, default: &'static [u8]) -> Self {
         Self {
             name: Cow::Borrowed(name),
-            kind: AudioEffectParameterKind::Data {
+            shape: AudioEffectParameterShape::Data {
                 max_bytes,
                 default: Cow::Borrowed(default),
             },
@@ -126,18 +126,18 @@ impl AudioEffectParameterInfo {
     }
 
     pub fn float_bounds(&self) -> Option<(f32, f32, f32)> {
-        match self.kind {
-            AudioEffectParameterKind::Float { min, max, default } => Some((min, max, default)),
+        match self.shape {
+            AudioEffectParameterShape::Float { min, max, default } => Some((min, max, default)),
             _ => None,
         }
     }
 
     pub fn default_value(&self) -> AudioEffectParameterValue<'_> {
-        match &self.kind {
-            AudioEffectParameterKind::Float { default, .. } => AudioEffectParameterValue::Float(*default),
-            AudioEffectParameterKind::Integer { default, .. } => AudioEffectParameterValue::Integer(*default),
-            AudioEffectParameterKind::Boolean { default } => AudioEffectParameterValue::Boolean(*default),
-            AudioEffectParameterKind::Data { default, .. } => AudioEffectParameterValue::Data(Cow::Borrowed(default)),
+        match &self.shape {
+            AudioEffectParameterShape::Float { default, .. } => AudioEffectParameterValue::Float(*default),
+            AudioEffectParameterShape::Integer { default, .. } => AudioEffectParameterValue::Integer(*default),
+            AudioEffectParameterShape::Boolean { default } => AudioEffectParameterValue::Boolean(*default),
+            AudioEffectParameterShape::Data { default, .. } => AudioEffectParameterValue::Data(Cow::Borrowed(default)),
         }
     }
 
@@ -145,13 +145,13 @@ impl AudioEffectParameterInfo {
         if self.name.is_empty() || self.name.len() > 256 || self.name.contains('\0') {
             return Err(invalid("parameter name must contain 1..256 bytes without NUL"));
         }
-        let valid = match &self.kind {
-            AudioEffectParameterKind::Float { min, max, default } => {
+        let valid = match &self.shape {
+            AudioEffectParameterShape::Float { min, max, default } => {
                 min.is_finite() && max.is_finite() && default.is_finite() && min <= default && default <= max
             }
-            AudioEffectParameterKind::Integer { min, max, default } => min <= default && default <= max,
-            AudioEffectParameterKind::Boolean { .. } => true,
-            AudioEffectParameterKind::Data { max_bytes, default } => {
+            AudioEffectParameterShape::Integer { min, max, default } => min <= default && default <= max,
+            AudioEffectParameterShape::Boolean { .. } => true,
+            AudioEffectParameterShape::Data { max_bytes, default } => {
                 *max_bytes <= MAX_DSP_DATA_BYTES && default.len() <= *max_bytes
             }
         };
@@ -166,19 +166,19 @@ impl AudioEffectParameterInfo {
     /// the descriptor bounds. Data is borrowed or moved without copying here.
     pub fn clamp<'a>(&self, value: AudioEffectParameterValue<'a>) -> Result<AudioEffectParameterValue<'a>, AudioError> {
         self.validate()?;
-        match (&self.kind, value) {
-            (AudioEffectParameterKind::Float { min, max, .. }, AudioEffectParameterValue::Float(value))
+        match (&self.shape, value) {
+            (AudioEffectParameterShape::Float { min, max, .. }, AudioEffectParameterValue::Float(value))
                 if value.is_finite() =>
             {
                 Ok(AudioEffectParameterValue::Float(value.clamp(*min, *max)))
             }
-            (AudioEffectParameterKind::Integer { min, max, .. }, AudioEffectParameterValue::Integer(value)) => {
+            (AudioEffectParameterShape::Integer { min, max, .. }, AudioEffectParameterValue::Integer(value)) => {
                 Ok(AudioEffectParameterValue::Integer(value.clamp(*min, *max)))
             }
-            (AudioEffectParameterKind::Boolean { .. }, AudioEffectParameterValue::Boolean(value)) => {
+            (AudioEffectParameterShape::Boolean { .. }, AudioEffectParameterValue::Boolean(value)) => {
                 Ok(AudioEffectParameterValue::Boolean(value))
             }
-            (AudioEffectParameterKind::Data { max_bytes, .. }, AudioEffectParameterValue::Data(value))
+            (AudioEffectParameterShape::Data { max_bytes, .. }, AudioEffectParameterValue::Data(value))
                 if value.len() <= *max_bytes =>
             {
                 Ok(AudioEffectParameterValue::Data(value))

@@ -5,7 +5,7 @@ use acacia_benchmark_support::counting_alloc::measure_memory_operations;
 fn effect() -> TypedEffect {
     let mut effect = TypedEffect::new();
     effect.parameters[0].name = Cow::Owned("owned gain name".into());
-    effect.parameters[3].kind = AudioEffectParameterKind::Data {
+    effect.parameters[3].shape = AudioEffectParameterShape::Data {
         max_bytes: 16,
         default: Cow::Owned(vec![2; 16]),
     };

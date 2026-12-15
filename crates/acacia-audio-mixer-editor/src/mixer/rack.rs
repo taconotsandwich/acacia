@@ -5,7 +5,7 @@
 //! and stays as written. Bypass has no key in the file: it acts on the game.
 
 use acacia_audio::{
-    AudioEffect, AudioEffectKind, AudioEffectParameterInfo, AudioEffectParameterKind, AudioEffectParameterValue,
+    AudioEffect, AudioEffectKind, AudioEffectParameterInfo, AudioEffectParameterShape, AudioEffectParameterValue,
 };
 use acacia_audio_mixer::event::automation::MASTER_BUS;
 
@@ -88,44 +88,44 @@ pub(super) fn parameter_value(
 ) -> Result<AudioEffectParameterValue<'static>, String> {
     let name = &param.name;
     let outside = |min: String, max: String| format!("{name} runs from {min} to {max}, and {value} is outside it.");
-    match &param.kind {
-        AudioEffectParameterKind::Float { min, max, .. } => {
+    match &param.shape {
+        AudioEffectParameterShape::Float { min, max, .. } => {
             let number = value as f32;
             if !(*min..=*max).contains(&number) {
                 return Err(outside(min.to_string(), max.to_string()));
             }
             Ok(AudioEffectParameterValue::Float(number))
         }
-        AudioEffectParameterKind::Integer { min, max, .. } => {
+        AudioEffectParameterShape::Integer { min, max, .. } => {
             let number = value as i32;
             if f64::from(number) != value || !(*min..=*max).contains(&number) {
                 return Err(outside(min.to_string(), max.to_string()));
             }
             Ok(AudioEffectParameterValue::Integer(number))
         }
-        AudioEffectParameterKind::Boolean { .. } => {
+        AudioEffectParameterShape::Boolean { .. } => {
             if value == 0.0 || value == 1.0 {
                 Ok(AudioEffectParameterValue::Boolean(value == 1.0))
             } else {
                 Err(format!("{name} is on or off: 1 or 0, not {value}."))
             }
         }
-        AudioEffectParameterKind::Data { .. } => Err(format!("{name} holds data no control here writes.")),
+        AudioEffectParameterShape::Data { .. } => Err(format!("{name} holds data no control here writes.")),
     }
 }
 
 /// One descriptor's control range, for the page.
 pub(super) fn descriptor_text(param: &AudioEffectParameterInfo) -> String {
     let name = &param.name;
-    match &param.kind {
-        AudioEffectParameterKind::Float { min, max, default } => {
+    match &param.shape {
+        AudioEffectParameterShape::Float { min, max, default } => {
             format!("{name}: {min} to {max}, default {default}")
         }
-        AudioEffectParameterKind::Integer { min, max, default } => {
+        AudioEffectParameterShape::Integer { min, max, default } => {
             format!("{name}: whole {min} to {max}, default {default}")
         }
-        AudioEffectParameterKind::Boolean { default } => format!("{name}: 1 or 0, default {default}"),
-        AudioEffectParameterKind::Data { max_bytes, .. } => format!("{name}: data up to {max_bytes} bytes"),
+        AudioEffectParameterShape::Boolean { default } => format!("{name}: 1 or 0, default {default}"),
+        AudioEffectParameterShape::Data { max_bytes, .. } => format!("{name}: data up to {max_bytes} bytes"),
     }
 }
 

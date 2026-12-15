@@ -115,7 +115,9 @@ internal static class ManagedProcessors
             WeakReference rejected = ProcessorFactory.RejectDuplicate(name, counts);
             Collect();
             Expect.False(rejected.IsAlive);
-            Expect.Equal(new AudioEffectParameterInfo.Integer("steps", 1, 4, 1), processor.GetParameterInfo(1));
+            Expect.Equal(
+                new AudioEffectParameterInfo("steps", AudioEffectParameterShape.Integer(1, 4, 1)),
+                processor.GetParameterInfo(1));
             if (cycle % 2 == 0) {
                 byte[] payload = [1];
                 var preset = new AudioPreset {

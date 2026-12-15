@@ -1995,7 +1995,7 @@ struct acacia_tween_advance_diagnostic_ffi {
 };
 
 struct acacia_audio_effect_parameter_info {
-    uint32_t kind;
+    uint32_t shape;
     float float_min;
     float float_max;
     float float_default;

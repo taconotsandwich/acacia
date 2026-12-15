@@ -104,7 +104,7 @@ impl Custom {
         for index in 0..12 {
             params.push(AudioEffectParameterInfo {
                 name: format!("gain{index}").into(),
-                kind: acacia_audio_effects::dsp::AudioEffectParameterKind::Float {
+                shape: acacia_audio_effects::dsp::AudioEffectParameterShape::Float {
                     min: 0.0,
                     max: 2.0,
                     default: 1.0,

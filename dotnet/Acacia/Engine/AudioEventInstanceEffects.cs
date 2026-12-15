@@ -38,13 +38,13 @@ public sealed partial class AudioEventInstance
         string name = AudioInterop.ReadText(Id, (id, buffer, capacity) =>
             NativeMethods.acacia_audio_event_get_effect_param_name(id, (uint)slot, (uint)index, buffer, capacity));
         return AudioEffectParameterInfo.FromNative(name, in info,
-            info.Kind == 3 ? ReadEffectData(slot, index, true) : default);
+            info.Shape == 3 ? ReadEffectData(slot, index, true) : default);
     }
 
     public unsafe AudioEffectParameterValue GetEffectParameter(int slot, int index)
     {
         var info = ReadEffectParameterInfo(slot, index);
-        switch (info.Kind)
+        switch (info.Shape)
         {
             case 0:
                 return AudioEffectParameterValue.Float(RequireFinite(NativeMethods.acacia_audio_event_get_effect_param(Id, (uint)slot, (uint)index)));

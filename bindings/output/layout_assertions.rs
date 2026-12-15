@@ -495,7 +495,7 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiAudioModulatorHandle, kind) == 12);
     assert!(std::mem::offset_of!(FfiAudioModulatorHandle, slot) == 13);
     assert!(std::mem::size_of::<FfiAudioEffectParameterInfo>() == 36);
-    assert!(std::mem::offset_of!(FfiAudioEffectParameterInfo, kind) == 0);
+    assert!(std::mem::offset_of!(FfiAudioEffectParameterInfo, shape) == 0);
     assert!(std::mem::offset_of!(FfiAudioEffectParameterInfo, float_min) == 4);
     assert!(std::mem::offset_of!(FfiAudioEffectParameterInfo, float_max) == 8);
     assert!(std::mem::offset_of!(FfiAudioEffectParameterInfo, float_default) == 12);

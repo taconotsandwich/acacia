@@ -3,7 +3,7 @@
 //! the PCM of a real mixer.
 
 use acacia_audio::{
-    AudioEffect, AudioEffectKind, AudioEffectParameterInfo, AudioEffectParameterKind, AudioEffectParameterValue,
+    AudioEffect, AudioEffectKind, AudioEffectParameterInfo, AudioEffectParameterShape, AudioEffectParameterValue,
     AudioEvent, AudioInspection, AudioProcessorInspection, AudioProcessorsInspection,
 };
 use acacia_audio_mixer::{processor::registry::AudioProcessorId, processor::registry::AudioProcessorKind};
@@ -50,8 +50,8 @@ fn assert_plays(game: &Game, expected: f32) {
 
 /// A value inside `param`, which is not its default.
 fn inside(param: &AudioEffectParameterInfo) -> f64 {
-    match param.kind {
-        AudioEffectParameterKind::Float { min, max, .. } => f64::from(min) + f64::from(max - min) * 0.375,
+    match param.shape {
+        AudioEffectParameterShape::Float { min, max, .. } => f64::from(min) + f64::from(max - min) * 0.375,
         ref other => panic!("{} is {other:?}", param.name),
     }
 }

@@ -74,7 +74,7 @@ fn dynamic_parameter_metadata_remains_owned_after_processor_reclamation() {
                 name: String::from("registered scale"),
                 parameters: vec![AudioEffectParameterInfo {
                     name: String::from("registered gain").into(),
-                    kind: acacia_audio_effects::dsp::AudioEffectParameterKind::Float {
+                    shape: acacia_audio_effects::dsp::AudioEffectParameterShape::Float {
                         min: 0.0,
                         max: 4.0,
                         default: 1.0,

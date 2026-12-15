@@ -173,8 +173,8 @@ fn execute(
             let mut pin = 1;
             for index in 0..effect.params().len() {
                 if matches!(
-                    effect.params()[index].kind,
-                    acacia_audio_effects::AudioEffectParameterKind::Data { .. }
+                    effect.params()[index].shape,
+                    acacia_audio_effects::AudioEffectParameterShape::Data { .. }
                 ) {
                     continue;
                 }

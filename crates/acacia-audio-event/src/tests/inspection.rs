@@ -8,7 +8,7 @@ use acacia_audio_device::{
     AudioBankAsset, AudioMixer, AudioState, source_graph::SourceGraphDefinition, source_graph::SourceGraphNodeKind,
 };
 use acacia_audio_effects::{
-    dsp::AudioEffect, dsp::AudioEffectKind, dsp::AudioEffectParameterKind, dsp::AudioEffectParameterValue,
+    dsp::AudioEffect, dsp::AudioEffectKind, dsp::AudioEffectParameterShape, dsp::AudioEffectParameterValue,
 };
 use acacia_audio_event_model::{AudioEvent, Instrument, StealingMode, Timeline};
 use acacia_audio_mixer::{
@@ -85,8 +85,8 @@ fn inspection_owns_values_preserves_effect_order_and_does_not_send_commands() {
     let parameters = &snapshot.voices[0].effects[0].parameters;
     assert_eq!(parameters[3].value, AudioEffectParameterValue::Data(vec![3, 7].into()));
     assert!(matches!(
-        parameters[3].descriptor.kind,
-        AudioEffectParameterKind::Data { max_bytes: 16, .. }
+        parameters[3].descriptor.shape,
+        AudioEffectParameterShape::Data { max_bytes: 16, .. }
     ));
     audio.set_effect_param(effect, 3, &[9][..]).unwrap();
     audio.banks().unload(bank).unwrap();

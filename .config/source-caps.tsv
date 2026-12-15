@@ -979,7 +979,7 @@ dotnet/Acacia/Engine/AudioDelivery.cs	-	1
 dotnet/Acacia/Engine/AudioDevices.cs	-	8
 dotnet/Acacia/Engine/AudioDiagnostics.cs	-	1
 dotnet/Acacia/Engine/AudioEffect.cs	-	4
-dotnet/Acacia/Engine/AudioEffectParameters.cs	-	6
+dotnet/Acacia/Engine/AudioEffectParameters.cs	-	4
 dotnet/Acacia/Engine/AudioEventDispatcher.cs	-	18
 dotnet/Acacia/Engine/AudioEventInstance.cs	-	46
 dotnet/Acacia/Engine/AudioEventInstanceEffects.cs	-	11
@@ -991,7 +991,7 @@ dotnet/Acacia/Engine/AudioGuards.cs	-	5
 dotnet/Acacia/Engine/AudioInput.cs	-	37
 dotnet/Acacia/Engine/AudioInputTypes.cs	-	7
 dotnet/Acacia/Engine/AudioInspection.cs	-	10
-dotnet/Acacia/Engine/AudioInspectionReader.cs	-	21
+dotnet/Acacia/Engine/AudioInspectionReader.cs	-	18
 dotnet/Acacia/Engine/AudioListeners.cs	-	6
 dotnet/Acacia/Engine/AudioLiveEdit.cs	-	4
 dotnet/Acacia/Engine/AudioMemory.cs	-	5
@@ -1013,7 +1013,7 @@ dotnet/Acacia/Engine/AudioPlugins.cs	-	8
 dotnet/Acacia/Engine/AudioPresetScope.cs	-	4
 dotnet/Acacia/Engine/AudioProcessor.cs	-	10
 dotnet/Acacia/Engine/AudioProcessorCallbacks.cs	-	1
-dotnet/Acacia/Engine/AudioProcessorParameters.cs	-	3
+dotnet/Acacia/Engine/AudioProcessorParameters.cs	-	1
 dotnet/Acacia/Engine/AudioProcessorThunks.cs	-	4
 dotnet/Acacia/Engine/AudioProcessors.cs	-	5
 dotnet/Acacia/Engine/AudioRecording.cs	-	9

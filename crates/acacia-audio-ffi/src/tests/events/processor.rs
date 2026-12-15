@@ -39,7 +39,7 @@ const BLANK_INFO: FfiAudioProcessorInfo = FfiAudioProcessorInfo {
 };
 
 const BLANK_PARAM: FfiAudioEffectParameterInfo = FfiAudioEffectParameterInfo {
-    kind: u32::MAX,
+    shape: u32::MAX,
     float_min: 0.0,
     float_max: 0.0,
     float_default: 0.0,

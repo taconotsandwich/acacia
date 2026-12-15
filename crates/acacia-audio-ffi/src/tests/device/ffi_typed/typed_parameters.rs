@@ -26,7 +26,7 @@ use super::support::kept;
 
 /// What a descriptor output holds before an export writes it.
 const BLANK: FfiAudioEffectParameterInfo = FfiAudioEffectParameterInfo {
-    kind: u32::MAX,
+    shape: u32::MAX,
     float_min: 0.0,
     float_max: 0.0,
     float_default: 0.0,
@@ -81,7 +81,7 @@ fn check(effect: FfiAudioEffectHandle, memory: &acacia_audio_core::AudioMemory) 
             acacia_audio_effect_get_param_info(effect, index as u32, out)
         });
         assert_eq!(status, StatusCode::Ok);
-        assert_eq!(info.kind, index as u32);
+        assert_eq!(info.shape, index as u32);
         match index {
             0 => assert_eq!((info.float_min, info.float_max, info.float_default), (0.0, 4.0, 1.0)),
             1 => assert_eq!((info.int_min, info.int_max, info.int_default), (-4, 4, 1)),

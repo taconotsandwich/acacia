@@ -2,7 +2,7 @@ use super::{EffectHandle, missing_effect, value};
 use crate::conversions::FromFfi;
 use crate::ffi_types::FfiAudioEffectHandle;
 use crate::ffi_types::FfiAudioEffectParameterInfo;
-use acacia_audio_effects::{dsp::AudioEffectParameterKind, dsp::AudioEffectParameterValue};
+use acacia_audio_effects::{dsp::AudioEffectParameterShape, dsp::AudioEffectParameterValue};
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::abi::{self, Out};
 use acacia_scripting_core::error_buffer::report;
@@ -226,7 +226,7 @@ pub fn encode_parameter(
     parameter: &acacia_audio_effects::dsp::AudioEffectParameterInfo,
 ) -> FfiAudioEffectParameterInfo {
     let mut info = FfiAudioEffectParameterInfo {
-        kind: 0,
+        shape: 0,
         float_min: 0.0,
         float_max: 0.0,
         float_default: 0.0,
@@ -236,25 +236,25 @@ pub fn encode_parameter(
         data_max_bytes: 0,
         bool_default: 0,
     };
-    match &parameter.kind {
-        AudioEffectParameterKind::Float { min, max, default } => {
-            info.kind = 0;
+    match &parameter.shape {
+        AudioEffectParameterShape::Float { min, max, default } => {
+            info.shape = 0;
             info.float_min = *min;
             info.float_max = *max;
             info.float_default = *default;
         }
-        AudioEffectParameterKind::Integer { min, max, default } => {
-            info.kind = 1;
+        AudioEffectParameterShape::Integer { min, max, default } => {
+            info.shape = 1;
             info.int_min = *min;
             info.int_max = *max;
             info.int_default = *default;
         }
-        AudioEffectParameterKind::Boolean { default } => {
-            info.kind = 2;
+        AudioEffectParameterShape::Boolean { default } => {
+            info.shape = 2;
             info.bool_default = u8::from(*default);
         }
-        AudioEffectParameterKind::Data { max_bytes, .. } => {
-            info.kind = 3;
+        AudioEffectParameterShape::Data { max_bytes, .. } => {
+            info.shape = 3;
             info.data_max_bytes = *max_bytes as u32;
         }
     }

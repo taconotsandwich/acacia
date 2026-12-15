@@ -75,7 +75,7 @@ fn typed_event_ffi(id: u32) {
         StatusCode::Ok
     );
     // SAFETY: the export returned `Ok`, so it wrote the descriptor.
-    assert_eq!(unsafe { descriptor.assume_init() }.kind, 1);
+    assert_eq!(unsafe { descriptor.assume_init() }.shape, 1);
     assert_eq!(
         acacia_audio_event_get_effect_param_info(id, 0, 1, Out::null()),
         StatusCode::InvalidArgument

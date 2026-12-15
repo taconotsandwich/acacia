@@ -1,6 +1,6 @@
 use super::*;
 use acacia_audio_core::clip::AudioClip;
-use acacia_audio_effects::{dsp::AudioEffectParameterKind, dsp::AudioEffectParameterValue};
+use acacia_audio_effects::{dsp::AudioEffectParameterShape, dsp::AudioEffectParameterValue};
 use acacia_audio_mixer::{command::AudioCommand, state::options::AudioPlayOptions};
 
 use acacia_audio_mixer_control::test_effect::TypedEffect;
@@ -102,7 +102,7 @@ fn malformed_descriptors_and_mismatched_initial_values_fail_before_installation(
         let mut effect = TypedEffect::new();
         match index {
             0 => {
-                effect.parameters[0].kind = AudioEffectParameterKind::Float {
+                effect.parameters[0].shape = AudioEffectParameterShape::Float {
                     min: 4.0,
                     max: 1.0,
                     default: 2.0,

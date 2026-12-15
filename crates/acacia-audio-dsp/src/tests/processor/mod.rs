@@ -136,7 +136,7 @@ fn invalid_registration_keeps_context_and_failed_creation_releases_its_instance(
     // SAFETY: the descriptor and its parameters outlive the call.
     assert!(unsafe { NativeDspFactory::from_descriptor("test", &descriptor, &memory) }.is_err());
     descriptor.parameters = parameters.as_ptr();
-    parameters[1].info.kind = 99;
+    parameters[1].info.shape = 99;
     // SAFETY: the descriptor and its parameters outlive the call.
     assert!(unsafe { NativeDspFactory::from_descriptor("test", &descriptor, &memory) }.is_err());
     assert_eq!(counts.released.load(Ordering::Relaxed), 0);

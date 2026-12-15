@@ -56,7 +56,7 @@ impl<H: ControlHost> SourceGraphNodeKind<H> {
             Self::Effect { channels, .. } => {
                 let mut pins = vec![pin("audio", Audio { channels: *channels }, true)];
                 pins.extend(parameters.iter().enumerate().filter_map(|(index, parameter)| {
-                    parameter_signal(&parameter.kind).map(|signal| pin(format!("param_{index}"), signal, false))
+                    parameter_signal(&parameter.shape).map(|signal| pin(format!("param_{index}"), signal, false))
                 }));
                 pins
             }
@@ -124,11 +124,11 @@ impl<H: ControlHost> SourceGraphNodeKind<H> {
     }
 }
 
-pub(super) fn parameter_signal(kind: &acacia_audio_effects::AudioEffectParameterKind) -> Option<GraphSignal> {
-    match kind {
-        acacia_audio_effects::AudioEffectParameterKind::Float { .. } => Some(GraphSignal::Float),
-        acacia_audio_effects::AudioEffectParameterKind::Integer { .. } => Some(GraphSignal::Integer),
-        acacia_audio_effects::AudioEffectParameterKind::Boolean { .. } => Some(GraphSignal::Boolean),
-        acacia_audio_effects::AudioEffectParameterKind::Data { .. } => None,
+pub(super) fn parameter_signal(shape: &acacia_audio_effects::AudioEffectParameterShape) -> Option<GraphSignal> {
+    match shape {
+        acacia_audio_effects::AudioEffectParameterShape::Float { .. } => Some(GraphSignal::Float),
+        acacia_audio_effects::AudioEffectParameterShape::Integer { .. } => Some(GraphSignal::Integer),
+        acacia_audio_effects::AudioEffectParameterShape::Boolean { .. } => Some(GraphSignal::Boolean),
+        acacia_audio_effects::AudioEffectParameterShape::Data { .. } => None,
     }
 }

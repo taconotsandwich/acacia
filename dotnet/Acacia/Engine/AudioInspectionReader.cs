@@ -126,16 +126,21 @@ internal static class AudioInspectionReader
 
     private static AudioEffectParameterInfo Descriptor(JsonElement descriptor)
     {
-        var kind = descriptor.GetProperty("kind").EnumerateObject().Single();
+        var shape = descriptor.GetProperty("shape").EnumerateObject().Single();
         var name = Text(descriptor, "name");
-        var data = kind.Value;
-        return kind.Name switch {
-            "Float" => new AudioEffectParameterInfo.Float(name, Float(data, "min"), Float(data, "max"), Float(data, "default")),
-            "Integer" => new AudioEffectParameterInfo.Integer(name, data.GetProperty("min").GetInt32(), data.GetProperty("max").GetInt32(), data.GetProperty("default").GetInt32()),
-            "Boolean" => new AudioEffectParameterInfo.Boolean(name, Bool(data, "default")),
-            "Data" => new AudioEffectParameterInfo.Data(name, data.GetProperty("max_bytes").GetInt32(), Bytes(data.GetProperty("default"))),
-            _ => throw new JsonException("Unknown DSP parameter kind."),
+        var data = shape.Value;
+        AudioEffectParameterShape parsed = shape.Name switch {
+            "Float" => AudioEffectParameterShape.Float(Float(data, "min"), Float(data, "max"), Float(data, "default")),
+            "Integer" => AudioEffectParameterShape.Integer(
+                data.GetProperty("min").GetInt32(),
+                data.GetProperty("max").GetInt32(),
+                data.GetProperty("default").GetInt32()),
+            "Boolean" => AudioEffectParameterShape.Boolean(Bool(data, "default")),
+            "Data" => AudioEffectParameterShape.Data(
+                data.GetProperty("max_bytes").GetInt32(), Bytes(data.GetProperty("default"))),
+            _ => throw new JsonException("Unknown DSP parameter shape."),
         };
+        return new(name, parsed);
     }
 
     private static AudioEffectParameterInspection EffectParameter(JsonElement value)

@@ -1,7 +1,7 @@
 use super::invalid;
 use acacia_audio_core::AudioError;
 use acacia_audio_effects::{
-    AudioEffectParameterInfo, AudioEffectParameterKind, AudioEffectParameterValue,
+    AudioEffectParameterInfo, AudioEffectParameterShape, AudioEffectParameterValue,
     dsp::{MAX_DSP_DATA_BYTES, MAX_DSP_PARAMETERS},
 };
 use acacia_audio_plugin_api as sdk;
@@ -38,7 +38,7 @@ pub(super) unsafe fn storage_bytes(descriptor: &sdk::FfiAudioDspDescriptor) -> R
     for parameter in input {
         // SAFETY: the caller keeps each name readable for its length.
         storage += unsafe { bytes(parameter.name, parameter.name_len, 256)? }.len();
-        if parameter.info.kind == 3 {
+        if parameter.info.shape == 3 {
             if parameter.info.data_max_bytes as usize > MAX_DSP_DATA_BYTES {
                 return Err(invalid("invalid processor data capacity"));
             }
@@ -76,18 +76,18 @@ pub(super) unsafe fn descriptors(
             return Err(invalid("duplicate parameter name"));
         }
         let info = &parameter.info;
-        let kind = match info.kind {
-            0 => AudioEffectParameterKind::Float {
+        let shape = match info.shape {
+            0 => AudioEffectParameterShape::Float {
                 min: info.float_min,
                 max: info.float_max,
                 default: info.float_default,
             },
-            1 => AudioEffectParameterKind::Integer {
+            1 => AudioEffectParameterShape::Integer {
                 min: info.int_min,
                 max: info.int_max,
                 default: info.int_default,
             },
-            2 if info.bool_default <= 1 => AudioEffectParameterKind::Boolean {
+            2 if info.bool_default <= 1 => AudioEffectParameterShape::Boolean {
                 default: info.bool_default == 1,
             },
             3 if info.data_max_bytes as usize <= MAX_DSP_DATA_BYTES => {
@@ -99,16 +99,16 @@ pub(super) unsafe fn descriptors(
                         info.data_max_bytes as usize,
                     )?
                 };
-                AudioEffectParameterKind::Data {
+                AudioEffectParameterShape::Data {
                     max_bytes: info.data_max_bytes as usize,
                     default: Cow::Owned(data.to_vec()),
                 }
             }
-            _ => return Err(invalid("invalid processor parameter kind or default")),
+            _ => return Err(invalid("invalid processor parameter shape or default")),
         };
         let parameter = AudioEffectParameterInfo {
             name: Cow::Owned(name.into()),
-            kind,
+            shape,
         };
         parameter.validate()?;
         parameters.push(parameter);
@@ -135,8 +135,8 @@ pub(super) fn value_storage_bytes(parameters: &[AudioEffectParameterInfo]) -> us
     parameters.len() * size_of::<AudioEffectParameterValue<'static>>()
         + parameters
             .iter()
-            .map(|parameter| match parameter.kind {
-                AudioEffectParameterKind::Data { max_bytes, .. } => max_bytes,
+            .map(|parameter| match parameter.shape {
+                AudioEffectParameterShape::Data { max_bytes, .. } => max_bytes,
                 _ => 0,
             })
             .sum::<usize>()
@@ -145,8 +145,8 @@ pub(super) fn value_storage_bytes(parameters: &[AudioEffectParameterInfo]) -> us
 pub(super) fn initial_values(parameters: &[AudioEffectParameterInfo]) -> Vec<AudioEffectParameterValue<'static>> {
     parameters
         .iter()
-        .map(|parameter| match &parameter.kind {
-            AudioEffectParameterKind::Data { max_bytes, default } => {
+        .map(|parameter| match &parameter.shape {
+            AudioEffectParameterShape::Data { max_bytes, default } => {
                 let mut data = Vec::with_capacity(*max_bytes);
                 data.extend_from_slice(default);
                 AudioEffectParameterValue::Data(Cow::Owned(data))

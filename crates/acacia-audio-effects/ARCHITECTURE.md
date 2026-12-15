@@ -32,7 +32,7 @@ Package: `acacia-audio`. Zone: runtime.
 | `dsp::dynamics`, `dsp::multiband`, `dsp::normalize` | `Compressor`, `Gate`, `Limiter`; `MultibandDynamics` with Linkwitz-Riley crossovers, lookahead and an optional fourth band (`src/dsp/multiband/top.rs`); `Normalize` |
 | `dsp::reverb`, `dsp::convolution`, `dsp::impulse_response` | Eight-line feedback delay network `Reverb`; partitioned overlap-save `ConvolutionReverb` and `prepare_impulse_response` (`convolution`) |
 | `dsp::pitch_shift`, `dsp::harmonizer`, `dsp::distortion`, `dsp::bitcrusher` | Spectral `PitchShift`, `Harmonizer`, `Distortion`, `Bitcrusher` |
-| `dsp::parameter` | `AudioEffectParameterInfo`, `AudioEffectParameterKind`, `AudioEffectParameterValue`, `validate_effect`; `src/dsp/parameter/prepared.rs` holds `PreparedAudioEffectParameterValue` |
+| `dsp::parameter` | `AudioEffectParameterInfo`, `AudioEffectParameterShape`, `AudioEffectParameterValue`, `validate_effect`; `src/dsp/parameter/prepared.rs` holds `PreparedAudioEffectParameterValue` |
 | `dsp::config` | `AudioEffect`, its defaults, `for_kind`, `build` and `build_with_ir` |
 | `dsp::snapshot`, `dsp::sidechain`, `dsp::tail`, `dsp::owned` | Processor snapshots over `postcard`; `DspSidechain`; `DspParamRange`; the private `OwnedEffect` wrapper that holds an effect's memory reservation |
 | `time_pitch` | `TimePitchProcessor`, `TimePitchState`, `Segment`, `SourcePosition`; `src/time_pitch/vocoder.rs` is the STFT core |

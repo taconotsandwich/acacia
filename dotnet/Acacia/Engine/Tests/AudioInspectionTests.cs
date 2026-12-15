@@ -50,9 +50,10 @@ public sealed class AudioInspectionTests
         Assert.Equal(1, effect.Parameters[1].Value.IntegerValue);
         Assert.Equal(AudioEffectParameterValueKind.Boolean, effect.Parameters[2].Value.Kind);
         Assert.True(effect.Parameters[2].Value.BooleanValue);
-        var info = Assert.IsType<AudioEffectParameterInfo.Data>(effect.Parameters[3].Descriptor);
-        Assert.Equal(16, info.MaxBytes);
-        Assert.Equal(new byte[] { 1 }, info.Default.ToArray());
+        AudioEffectParameterInfo info = effect.Parameters[3].Descriptor;
+        Assert.Equal(AudioEffectParameterShapeKind.Data, info.Shape.Kind);
+        Assert.Equal(16, info.Shape.MaxBytes);
+        Assert.Equal(new byte[] { 1 }, info.Shape.DataDefault.ToArray());
         Assert.Equal(AudioEffectParameterValueKind.Data, effect.Parameters[3].Value.Kind);
         Assert.Equal(new byte[] { 3, 7 }, effect.Parameters[3].Value.DataValue.ToArray());
         var master = Assert.Single(snapshot.Buses, bus => bus.Id == 0);
@@ -149,10 +150,11 @@ public sealed class AudioInspectionTests
         Assert.Equal(0ul, processor.LiveInstances);
         Assert.Equal(0ul, processor.FaultCount);
         Assert.Equal(4, processor.Parameters.Count);
-        var data = Assert.IsType<AudioEffectParameterInfo.Data>(processor.Parameters[3]);
+        AudioEffectParameterInfo data = processor.Parameters[3];
         Assert.Equal("curve", data.Name);
-        Assert.Equal(8, data.MaxBytes);
-        Assert.Equal(new byte[] { 1 }, data.Default.ToArray());
+        Assert.Equal(AudioEffectParameterShapeKind.Data, data.Shape.Kind);
+        Assert.Equal(8, data.Shape.MaxBytes);
+        Assert.Equal(new byte[] { 1 }, data.Shape.DataDefault.ToArray());
         Assert.Empty(registry.Plugins);
         Assert.Null(Fixture("core").Input);
         Assert.Null(Fixture("core").Processors);
@@ -203,5 +205,58 @@ public sealed class AudioInspectionTests
         Assert.Throws<InvalidOperationException>(() => _ = data.FloatValue);
         Assert.Throws<InvalidOperationException>(() => _ = data.IntegerValue);
         Assert.Throws<InvalidOperationException>(() => _ = data.BooleanValue);
+    }
+
+    [Fact]
+    public void AudioEffectParameterShapeGuardsWrongVariantAccessAndComparesByValue()
+    {
+        var floating = AudioEffectParameterShape.Float(0f, 4f, 1f);
+        Assert.Equal(AudioEffectParameterShapeKind.Float, floating.Kind);
+        Assert.Equal((0f, 4f, 1f), (floating.FloatMin, floating.FloatMax, floating.FloatDefault));
+        Assert.Throws<InvalidOperationException>(() => _ = floating.IntegerMin);
+        Assert.Throws<InvalidOperationException>(() => _ = floating.IntegerMax);
+        Assert.Throws<InvalidOperationException>(() => _ = floating.IntegerDefault);
+        Assert.Throws<InvalidOperationException>(() => _ = floating.BooleanDefault);
+        Assert.Throws<InvalidOperationException>(() => _ = floating.MaxBytes);
+        Assert.Throws<InvalidOperationException>(() => _ = floating.DataDefault);
+
+        var integer = AudioEffectParameterShape.Integer(-4, 4, 1);
+        Assert.Equal(AudioEffectParameterShapeKind.Integer, integer.Kind);
+        Assert.Equal((-4, 4, 1), (integer.IntegerMin, integer.IntegerMax, integer.IntegerDefault));
+        Assert.Throws<InvalidOperationException>(() => _ = integer.FloatMin);
+        Assert.Throws<InvalidOperationException>(() => _ = integer.FloatMax);
+        Assert.Throws<InvalidOperationException>(() => _ = integer.FloatDefault);
+        Assert.Throws<InvalidOperationException>(() => _ = integer.BooleanDefault);
+        Assert.Throws<InvalidOperationException>(() => _ = integer.MaxBytes);
+        Assert.Throws<InvalidOperationException>(() => _ = integer.DataDefault);
+
+        var boolean = AudioEffectParameterShape.Boolean(true);
+        Assert.Equal(AudioEffectParameterShapeKind.Boolean, boolean.Kind);
+        Assert.True(boolean.BooleanDefault);
+        Assert.Throws<InvalidOperationException>(() => _ = boolean.FloatMin);
+        Assert.Throws<InvalidOperationException>(() => _ = boolean.FloatMax);
+        Assert.Throws<InvalidOperationException>(() => _ = boolean.FloatDefault);
+        Assert.Throws<InvalidOperationException>(() => _ = boolean.IntegerMin);
+        Assert.Throws<InvalidOperationException>(() => _ = boolean.IntegerMax);
+        Assert.Throws<InvalidOperationException>(() => _ = boolean.IntegerDefault);
+        Assert.Throws<InvalidOperationException>(() => _ = boolean.MaxBytes);
+        Assert.Throws<InvalidOperationException>(() => _ = boolean.DataDefault);
+
+        var data = AudioEffectParameterShape.Data(16, new byte[] { 1, 2 });
+        Assert.Equal(AudioEffectParameterShapeKind.Data, data.Kind);
+        Assert.Equal(16, data.MaxBytes);
+        Assert.Equal(new byte[] { 1, 2 }, data.DataDefault.ToArray());
+        Assert.Equal(data, AudioEffectParameterShape.Data(16, new byte[] { 1, 2 }));
+        Assert.NotEqual(data, AudioEffectParameterShape.Data(16, new byte[] { 1, 3 }));
+        Assert.Equal(
+            new AudioEffectParameterInfo("curve", data),
+            new AudioEffectParameterInfo("curve", AudioEffectParameterShape.Data(16, new byte[] { 1, 2 })));
+        Assert.Throws<InvalidOperationException>(() => _ = data.FloatMin);
+        Assert.Throws<InvalidOperationException>(() => _ = data.FloatMax);
+        Assert.Throws<InvalidOperationException>(() => _ = data.FloatDefault);
+        Assert.Throws<InvalidOperationException>(() => _ = data.IntegerMin);
+        Assert.Throws<InvalidOperationException>(() => _ = data.IntegerMax);
+        Assert.Throws<InvalidOperationException>(() => _ = data.IntegerDefault);
+        Assert.Throws<InvalidOperationException>(() => _ = data.BooleanDefault);
     }
 }

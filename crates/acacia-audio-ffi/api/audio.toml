@@ -4803,7 +4803,7 @@ rust_owner = "acacia_audio_plugin_api"
 rust_module = "audio"
 csharp_name = "FfiAudioEffectParameterInfo"
 fields = [
-    { name = "kind", type = "u32" },
+    { name = "shape", type = "u32" },
     { name = "float_min", type = "f32" },
     { name = "float_max", type = "f32" },
     { name = "float_default", type = "f32" },

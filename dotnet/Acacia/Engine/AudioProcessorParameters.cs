@@ -19,30 +19,42 @@ internal sealed class AudioProcessorParameters : IDisposable
             for (int index = 0; index < values.Length; index++)
             {
                 var parameter = parameters[index];
-                ArgumentNullException.ThrowIfNull(parameter);
                 byte[] name = AudioProcessors.NameBytes(parameter.Name);
                 var value = new FfiAudioProcessorParameter { Name = Pin(name), NameLen = (uint)name.Length };
-                switch (parameter)
+                AudioEffectParameterShape shape = parameter.Shape;
+                switch (shape.Kind)
                 {
-                    case AudioEffectParameterInfo.Float number:
-                        value.Info = new() { Kind = 0, FloatMin = number.Min, FloatMax = number.Max, FloatDefault = number.Default };
+                    case AudioEffectParameterShapeKind.Float:
+                        value.Info = new()
+                        {
+                            Shape = 0,
+                            FloatMin = shape.FloatMin,
+                            FloatMax = shape.FloatMax,
+                            FloatDefault = shape.FloatDefault,
+                        };
                         break;
-                    case AudioEffectParameterInfo.Integer number:
-                        value.Info = new() { Kind = 1, IntMin = number.Min, IntMax = number.Max, IntDefault = number.Default };
+                    case AudioEffectParameterShapeKind.Integer:
+                        value.Info = new()
+                        {
+                            Shape = 1,
+                            IntMin = shape.IntegerMin,
+                            IntMax = shape.IntegerMax,
+                            IntDefault = shape.IntegerDefault,
+                        };
                         break;
-                    case AudioEffectParameterInfo.Boolean boolean:
-                        value.Info = new() { Kind = 2, BoolDefault = boolean.Default ? (byte)1 : (byte)0 };
+                    case AudioEffectParameterShapeKind.Boolean:
+                        value.Info = new() { Shape = 2, BoolDefault = shape.BooleanDefault ? (byte)1 : (byte)0 };
                         break;
-                    case AudioEffectParameterInfo.Data data:
-                        if (data.MaxBytes is < 0 or > 65_536 || data.Default.Length > data.MaxBytes)
+                    case AudioEffectParameterShapeKind.Data:
+                        if (shape.MaxBytes is < 0 or > 65_536 || shape.DataDefault.Length > shape.MaxBytes)
                             throw new ArgumentOutOfRangeException(nameof(parameters), "Invalid bounded data parameter size.");
-                        value.Info = new() { Kind = 3, DataMaxBytes = (uint)data.MaxBytes };
-                        byte[] bytes = data.Default.ToArray();
+                        value.Info = new() { Shape = 3, DataMaxBytes = (uint)shape.MaxBytes };
+                        byte[] bytes = shape.DataDefault.ToArray();
                         value.DataDefault = Pin(bytes);
                         value.DataDefaultLen = (uint)bytes.Length;
                         break;
                     default:
-                        throw new ArgumentException("Unknown processor parameter type.", nameof(parameters));
+                        throw new ArgumentException("Unknown processor parameter shape.", nameof(parameters));
                 }
                 values[index] = value;
             }

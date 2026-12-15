@@ -4,7 +4,7 @@ use acacia_audio_core::memory::{MemoryReservation, arc_storage_bytes};
 use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory};
 use acacia_audio_effects::dsp::PreparedAudioEffectParameterValue;
 use acacia_audio_effects::dsp::{
-    AudioEffectKind, AudioEffectParameterInfo, AudioEffectParameterKind, AudioEffectParameterValue, DspEffect,
+    AudioEffectKind, AudioEffectParameterInfo, AudioEffectParameterShape, AudioEffectParameterValue, DspEffect,
 };
 use std::borrow::Cow;
 use std::ops::Deref;
@@ -32,8 +32,8 @@ impl EffectParameters {
                     Cow::Owned(name) => name.len(),
                     Cow::Borrowed(_) => 0,
                 };
-                let data = match &param.kind {
-                    AudioEffectParameterKind::Data {
+                let data = match &param.shape {
+                    AudioEffectParameterShape::Data {
                         default: Cow::Owned(bytes),
                         ..
                     } => bytes.len(),

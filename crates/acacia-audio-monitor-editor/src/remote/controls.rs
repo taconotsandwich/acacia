@@ -3,7 +3,7 @@
 //! handle in it is taken from there, so none is ever kept.
 
 use acacia_audio::{
-    AudioEffectParameterKind, AudioEffectParameterValue, AudioEventId, AudioInspection, AudioLiveEdit, BusId,
+    AudioEffectParameterShape, AudioEffectParameterValue, AudioEventId, AudioInspection, AudioLiveEdit, BusId,
     EffectHandle, Fade, HdrConfig, SendTap, VcaId, VoiceId,
 };
 use acacia_audio_mixer::config::db_to_linear;
@@ -41,7 +41,7 @@ enum What {
     Effect {
         handle: EffectHandle,
         index: usize,
-        kind: AudioEffectParameterKind,
+        shape: AudioEffectParameterShape,
     },
     Window(BusId),
     Output(String),
@@ -95,7 +95,7 @@ pub fn controls(mix: &AudioInspection) -> Vec<Control> {
                     What::Effect {
                         handle: effect.handle,
                         index,
-                        kind: parameter.descriptor.kind.clone(),
+                        shape: parameter.descriptor.shape.clone(),
                     },
                 );
             }
@@ -194,14 +194,16 @@ impl Control {
                 level: parsed(value)?,
                 tap: *tap,
             }),
-            What::Effect { handle, index, kind } => Ok(AudioLiveEdit::EffectParameter {
+            What::Effect { handle, index, shape } => Ok(AudioLiveEdit::EffectParameter {
                 effect: *handle,
                 index: *index,
-                value: match kind {
-                    AudioEffectParameterKind::Float { .. } => AudioEffectParameterValue::Float(parsed(value)?),
-                    AudioEffectParameterKind::Integer { .. } => AudioEffectParameterValue::Integer(parsed(value)?),
-                    AudioEffectParameterKind::Boolean { .. } => AudioEffectParameterValue::Boolean(value.trim() == "1"),
-                    AudioEffectParameterKind::Data { .. } => {
+                value: match shape {
+                    AudioEffectParameterShape::Float { .. } => AudioEffectParameterValue::Float(parsed(value)?),
+                    AudioEffectParameterShape::Integer { .. } => AudioEffectParameterValue::Integer(parsed(value)?),
+                    AudioEffectParameterShape::Boolean { .. } => {
+                        AudioEffectParameterValue::Boolean(value.trim() == "1")
+                    }
+                    AudioEffectParameterShape::Data { .. } => {
                         return Err("This holds data no control here plays.".to_owned());
                     }
                 },

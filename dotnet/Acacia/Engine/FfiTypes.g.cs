@@ -874,7 +874,7 @@ internal struct FfiAudioGraphClip
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiAudioEffectParameterInfo
 {
-    public uint Kind;
+    public uint Shape;
     public float FloatMin;
     public float FloatMax;
     public float FloatDefault;

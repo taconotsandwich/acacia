@@ -3,7 +3,7 @@
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiAudioEffectParameterInfo {
-    pub kind: u32,
+    pub shape: u32,
     pub float_min: f32,
     pub float_max: f32,
     pub float_default: f32,

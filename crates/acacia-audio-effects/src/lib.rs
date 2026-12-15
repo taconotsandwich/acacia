@@ -13,7 +13,7 @@ pub use dsp::config::parameters::AudioEffectInternal;
 pub use dsp::parameter::prepared::PreparedAudioEffectParameterValueInternal;
 pub use dsp::sidechain::DspSidechainInternal;
 pub use dsp::{
-    AudioEffect, AudioEffectKind, AudioEffectParameterInfo, AudioEffectParameterKind, AudioEffectParameterValue,
+    AudioEffect, AudioEffectKind, AudioEffectParameterInfo, AudioEffectParameterShape, AudioEffectParameterValue,
     DspEffect, DspSidechain, DspSnapshotError, PreparedAudioEffectParameterValue,
 };
 
