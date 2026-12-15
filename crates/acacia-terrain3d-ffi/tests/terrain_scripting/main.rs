@@ -18,6 +18,7 @@ use acacia_script_cs::test_harness::{
     CoreClrTestHost, attach_script_slot, install_fixture_world, managed_script_type_id, register_script_type,
 };
 use acacia_scripting_build::script_test_assembly::{ScriptTestAssemblyPaths, build_script_test_assembly};
+use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::script_host::CallbackMask;
 use acacia_scripting_core::{FfiEntity, StatusCode};
 use acacia_terrain::{HoleMask, StreamingConfig, Terrain3D, TerrainData, TerrainTile, TerrainTileData, TileState};
@@ -154,8 +155,8 @@ fn spawn_terrain_node(world: &mut World) -> Entity {
 }
 
 /// The height and normal the Rust FFI reports at the probe position.
-fn native_samples(host: &CoreClrTestHost, world: &mut World, terrain: Entity) -> (f32, [f32; 3]) {
-    host.enter_world(world, |_| {
+fn native_samples(world: &mut World, terrain: Entity) -> (f32, [f32; 3]) {
+    enter_world(world, |_| {
         let entity = FfiEntity::from(terrain);
         let mut height = 0.0_f32;
         let mut normal = [0.0_f32; 3];
@@ -250,7 +251,7 @@ fn script_samples_its_nodes_terrain_through_the_native_component() {
         "TerrainProbe must get, sample and read its node's Terrain3D; flags={flags:#07b}, error={message:?}"
     );
 
-    let (height, normal) = native_samples(host, &mut world, terrain);
+    let (height, normal) = native_samples(&mut world, terrain);
     assert!(height > 0.0 && normal[0] < 0.0, "the probe sits on a slope");
     assert_eq!(values[0], height, "SampleHeight must return the Rust height");
     assert_eq!(&values[1..4], &normal, "SampleNormal must return the Rust normal");

@@ -36,21 +36,29 @@ fn managed_script_lookup_resolves_registered_native_rigidbody3d() {
 
     // SAFETY: each export is an `[UnmanagedCallersOnly]` method with this exact
     // signature taking only plain values, and the shared runtime stays loaded.
-    let reset_fn: extern "C" fn() =
-        unsafe { host.get_function_pointer(&assembly_dll, helper_type, "ResetLookupProbe") }
-            .expect("ResetLookupProbe must be resolvable");
+    let reset_fn: extern "C" fn() = unsafe {
+        host.runtime()
+            .get_function_pointer(&assembly_dll, helper_type, "ResetLookupProbe")
+    }
+    .expect("ResetLookupProbe must be resolvable");
     // SAFETY: see above.
-    let get_flags_fn: extern "C" fn() -> i32 =
-        unsafe { host.get_function_pointer(&assembly_dll, helper_type, "GetLookupProbeFlags") }
-            .expect("GetLookupProbeFlags must be resolvable");
+    let get_flags_fn: extern "C" fn() -> i32 = unsafe {
+        host.runtime()
+            .get_function_pointer(&assembly_dll, helper_type, "GetLookupProbeFlags")
+    }
+    .expect("GetLookupProbeFlags must be resolvable");
     // SAFETY: see above.
-    let create_target_fn: extern "C" fn() -> u64 =
-        unsafe { host.get_function_pointer(&assembly_dll, helper_type, "CreateLookupTarget") }
-            .expect("CreateLookupTarget must be resolvable");
+    let create_target_fn: extern "C" fn() -> u64 = unsafe {
+        host.runtime()
+            .get_function_pointer(&assembly_dll, helper_type, "CreateLookupTarget")
+    }
+    .expect("CreateLookupTarget must be resolvable");
     // SAFETY: see above.
-    let create_probe_fn: extern "C" fn() -> u64 =
-        unsafe { host.get_function_pointer(&assembly_dll, helper_type, "CreateLookupProbe") }
-            .expect("CreateLookupProbe must be resolvable");
+    let create_probe_fn: extern "C" fn() -> u64 = unsafe {
+        host.runtime()
+            .get_function_pointer(&assembly_dll, helper_type, "CreateLookupProbe")
+    }
+    .expect("CreateLookupProbe must be resolvable");
 
     let dispatcher = host
         .proxy_dispatcher(&assembly_dll)

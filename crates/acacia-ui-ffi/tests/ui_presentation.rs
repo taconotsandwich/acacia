@@ -13,6 +13,7 @@ use acacia_loader::{
 };
 use acacia_script_cs::test_harness::CoreClrTestHost;
 use acacia_scripting_build::script_test_assembly::{ScriptTestAssemblyPaths, build_script_test_assembly};
+use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_ui::UiPlugin;
 use acacia_ui_api::{
     UiActionModifiers, UiActionPayload, UiActionPayloadData, UiCollectionId, UiElementId, UiEventId, UiEventPhase,
@@ -178,7 +179,7 @@ fn managed_presentation_mutates_compiled_mounts_and_reports_recycled_handles() {
     // SAFETY: `Step` is an `[UnmanagedCallersOnly]` method with exactly this
     // signature and the shared runtime stays loaded.
     let step: unsafe extern "C" fn(u32, u64, u64) -> i32 = unsafe {
-        host.get_function_pointer(
+        host.runtime().get_function_pointer(
             &assembly_dll,
             "ScriptTestAssembly.UiPresentationProbe, ScriptTestAssembly",
             "Step",
@@ -189,7 +190,7 @@ fn managed_presentation_mutates_compiled_mounts_and_reports_recycled_handles() {
     let bits = canvases.map(|entity| ((entity.generation() as u64) << 32) | entity.index() as u64);
     for stage in 0..4 {
         {
-            host.enter_world(&mut app.world, |_| {
+            enter_world(&mut app.world, |_| {
                 assert_eq!(
                     // SAFETY: `step` is `UiPresentationProbe.Step`, resolved above with its exact
                     // native signature from the static shared runtime. All three arguments are
@@ -256,7 +257,7 @@ fn managed_presentation_on_a_thread_without_the_world_reaches_it_through_a_proxy
     // SAFETY: `Step` is an `[UnmanagedCallersOnly]` method with exactly this
     // signature and the shared runtime stays loaded.
     let step: unsafe extern "C" fn(u32, u64, u64) -> i32 = unsafe {
-        host.get_function_pointer(
+        host.runtime().get_function_pointer(
             &assembly_dll,
             "ScriptTestAssembly.UiPresentationProxyProbe, ScriptTestAssembly",
             "Step",

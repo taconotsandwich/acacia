@@ -13,9 +13,8 @@ use acacia_ffi_abi::{IdIn, IdOut, Out};
 use acacia_script_fields::ScriptReferenceFieldRegistry;
 use acacia_script_fields::field_map::FieldMapResource;
 use acacia_script_fields::reference_table::GCHandle;
-use acacia_scripting_core::data_dispatch::DataDispatcher;
 use acacia_scripting_core::dispatch::{ManagedScriptDispatchPacketFn, ScriptDispatcher};
-use acacia_scripting_core::ffi::world_ptr::{WorldScope, enter_world};
+use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::managed_component;
 use acacia_scripting_core::managed_dispatch::{DispatchControlBatch, dispatch_controls};
 use acacia_scripting_core::script_host::{CallbackMask, ScriptTypeId};
@@ -27,7 +26,6 @@ use acacia_scripting_core::{FfiNodeSpawnOptions, ManagedScriptEntry, ManagedScri
 use acacia_script_cs::StatusCode;
 use acacia_script_cs::hosting::abi::ManagedHostKind;
 use acacia_script_cs::hosting::bridge::CoreClrHost;
-use acacia_script_cs::hosting::managed_fn::ManagedFn;
 use acacia_script_cs::hosting::runtime::{CoreClrRuntime, ScriptingError};
 use acacia_script_cs::types::{FfiBool, FfiEntity, FfiScriptTypeId};
 
@@ -81,12 +79,6 @@ impl CoreClrTestHost {
         self.serial.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 
-    /// Resolve the engine's `ScriptDispatcher` and `DataDispatcher` from
-    /// `engine_dll`.
-    pub fn resolve_dispatchers(&self, engine_dll: &Path) -> Result<(ScriptDispatcher, DataDispatcher), ScriptingError> {
-        self.host.resolve_dispatchers(engine_dll)
-    }
-
     /// Resolve `ScriptTestAssembly.TestHelper.ProxyDispatchPacket` as a
     /// [`ScriptDispatcher`].
     pub fn proxy_dispatcher(&self, assembly_dll: &Path) -> Result<ScriptDispatcher, ScriptingError> {
@@ -102,31 +94,6 @@ impl CoreClrTestHost {
         Ok(ScriptDispatcher {
             dispatch_packet: Some(dispatch_packet),
         })
-    }
-
-    /// Resolve an `[UnmanagedCallersOnly]` function pointer from `assembly_dll`.
-    ///
-    /// # Safety
-    ///
-    /// `F` must match the exact native ABI signature of the managed method
-    /// named by `type_name` and `method_name`.
-    pub unsafe fn get_function_pointer<F: ManagedFn>(
-        &self,
-        assembly_dll: &Path,
-        type_name: &str,
-        method_name: &str,
-    ) -> Result<F, ScriptingError> {
-        // SAFETY: caller upholds the exact native ABI signature contract.
-        unsafe {
-            self.host
-                .runtime()
-                .get_function_pointer(assembly_dll, type_name, method_name)
-        }
-    }
-
-    /// Bind `world` as the current thread's script world for the duration of `f`.
-    pub fn enter_world<R>(&self, world: &mut World, f: impl FnOnce(&mut WorldScope) -> R) -> Option<R> {
-        enter_world(world, f)
     }
 }
 

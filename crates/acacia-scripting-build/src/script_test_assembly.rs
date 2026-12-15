@@ -2,6 +2,7 @@
 //! Weaver metadata under the workspace's engine output root lock.
 
 use std::path::{Path, PathBuf};
+use std::process::ExitStatus;
 
 use crate::{DotnetOutputError, DotnetSdkError, WHOLE_ENGINE, ensure_pinned_dotnet_sdk, lock_engine_output_root};
 
@@ -32,10 +33,10 @@ pub enum ScriptTestAssemblyError {
         #[source]
         source: std::io::Error,
     },
-    #[error("dotnet build of {} failed (exit status {status:?})", project.display())]
-    BuildFailed { project: PathBuf, status: Option<i32> },
-    #[error("Weaver metadata extraction into {} failed (exit status {status:?})", output_dir.display())]
-    MetadataFailed { output_dir: PathBuf, status: Option<i32> },
+    #[error("dotnet build of {} failed ({status})", project.display())]
+    BuildNonZeroExit { project: PathBuf, status: ExitStatus },
+    #[error("Weaver metadata extraction into {} failed ({status})", output_dir.display())]
+    MetadataNonZeroExit { output_dir: PathBuf, status: ExitStatus },
     #[error("expected staged ScriptTestAssembly artifact missing at {}", path.display())]
     MissingOutput { path: PathBuf },
 }
@@ -69,9 +70,9 @@ pub fn build_script_test_assembly(workspace_root: &Path) -> Result<ScriptTestAss
             source,
         })?;
     if !status.success() {
-        return Err(ScriptTestAssemblyError::BuildFailed {
+        return Err(ScriptTestAssemblyError::BuildNonZeroExit {
             project: project_dir,
-            status: status.code(),
+            status,
         });
     }
 
@@ -132,9 +133,9 @@ pub fn emit_script_test_metadata(
             source,
         })?;
     if !status.success() {
-        return Err(ScriptTestAssemblyError::MetadataFailed {
+        return Err(ScriptTestAssemblyError::MetadataNonZeroExit {
             output_dir: output,
-            status: status.code(),
+            status,
         });
     }
 
