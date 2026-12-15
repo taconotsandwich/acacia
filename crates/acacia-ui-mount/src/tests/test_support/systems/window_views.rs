@@ -40,7 +40,7 @@ pub fn mount_text_canvas(world: &mut World, window: acacia_window::WindowId) -> 
     let state = build_canvas_state_from_doc(
         &document,
         None,
-        UICanvasBuildConfig {
+        UiCanvasBuildConfig {
             mode: crate::canvas::RenderMode::ScreenSpaceOverlay,
             scale_mode: CanvasScaleMode::ConstantPixelSize,
             target_window: window,

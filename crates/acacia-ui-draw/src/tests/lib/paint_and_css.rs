@@ -39,7 +39,7 @@ fn ui_paint_preserves_image_then_child_text_order() {
     let state = build_canvas_state_from_doc(
         &doc,
         None,
-        UICanvasBuildConfig {
+        UiCanvasBuildConfig {
             mode: acacia_ui_mount::canvas::RenderMode::ScreenSpaceOverlay,
             scale_mode: CanvasScaleMode::ConstantPixelSize,
             target_window: PRIMARY_WINDOW_ID,

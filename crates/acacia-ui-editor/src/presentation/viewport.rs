@@ -184,7 +184,7 @@ fn ui_document_preview_world(
     );
 
     let mut components = acacia_binary::Table::new();
-    components.insert("UICanvas".to_string(), acacia_binary::Value::Table(canvas));
+    components.insert("UiCanvas".to_string(), acacia_binary::Value::Table(canvas));
 
     let mut nodes = Vec::new();
     if let Some(camera_node) = camera_node {

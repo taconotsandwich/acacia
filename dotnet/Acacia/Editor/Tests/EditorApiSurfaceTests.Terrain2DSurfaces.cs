@@ -15,7 +15,7 @@ public sealed partial class EditorApiSurfaceTests
         Assert.Contains(declarations.NodeCreations, creation => creation.Id == "acacia.create.general");
         Assert.Contains(declarations.NodeCreations, creation => creation.Id == "acacia.create.camera2d");
         var uiImage = Assert.Single(declarations.NodeCreations, creation => creation.Id == "acacia.create.ui.image");
-        Assert.Equal("UICanvas", Assert.Single(uiImage.Components).StableId);
+        Assert.Equal("UiCanvas", Assert.Single(uiImage.Components).StableId);
         Assert.DoesNotContain(declarations.NodeCreations, creation =>
             creation.Components.Any(component => component.StableId == "UIElement"));
         var shape = Assert.Single(declarations.Tools, tool => tool.Id == "acacia.terrain2d.shape");

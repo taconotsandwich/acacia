@@ -260,7 +260,7 @@ fn timeline_drags_end_on_context_change_and_document_reload() {
                     .unwrap();
             }
             "reload" => {
-                let handle = app.world.get_component::<UICanvas>(entity).unwrap().document.clone();
+                let handle = app.world.get_component::<UiCanvas>(entity).unwrap().document.clone();
                 assert!(handle.reload_with(edited_document()));
                 app.world
                     .send_event(acacia_loader::AssetEvent::Reloaded { id: handle.id() });

@@ -14,7 +14,7 @@ use acacia_ecs::World;
 use acacia_ui_style::Transform;
 use acacia_window::WindowId;
 
-use crate::canvas::UICanvasMount;
+use crate::canvas::UiCanvasMount;
 use crate::mounted::{MountedUiInstance, UiDocumentStore};
 
 use super::UiFrameContext;
@@ -25,7 +25,7 @@ use super::style::{CanvasMotionBatch, UiMediaPreferences, media_for_canvas, reso
 /// What a mounted canvas knows of its mount.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct CanvasMount {
-    pub target: UICanvasMount,
+    pub target: UiCanvasMount,
     /// Where the element was when its host was last laid out, or `None` while
     /// it is not placed.
     pub placement: Option<MountPlacement>,
@@ -39,7 +39,7 @@ pub struct CanvasMount {
 }
 
 impl CanvasMount {
-    pub fn new(target: UICanvasMount) -> Self {
+    pub fn new(target: UiCanvasMount) -> Self {
         Self {
             target,
             placement: None,
@@ -226,7 +226,7 @@ pub(crate) fn place_with_motion(
 /// recognise, or an element that is not shown.
 fn element_placement(
     host: &MountedUiInstance,
-    target: UICanvasMount,
+    target: UiCanvasMount,
     frame_context: &UiFrameContext,
 ) -> Option<MountPlacement> {
     canvas_size(host, frame_context)?;

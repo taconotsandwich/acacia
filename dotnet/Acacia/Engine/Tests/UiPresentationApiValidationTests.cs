@@ -3,7 +3,7 @@ using Xunit;
 
 namespace Acacia.Engine.Tests;
 
-public class UIPresentationApiValidationTests
+public class UiPresentationApiValidationTests
 {
     [Fact]
     public void ActionIdsUseStableUtf8Fnv1aHashing()

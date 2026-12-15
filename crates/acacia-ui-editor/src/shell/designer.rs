@@ -13,7 +13,7 @@ use acacia_ui_api::UiDocumentInstanceId;
 use acacia_ui_core::CompiledUiDocument;
 use acacia_ui_mount::systems::replace_canvas_state_document;
 use acacia_ui_mount::{
-    CanvasScaleMode, CanvasScreenMatchMode, CascadingStyleSheets, RenderMode, UICanvas, UICanvasMount, UiDocumentStore,
+    CanvasScaleMode, CanvasScreenMatchMode, CascadingStyleSheets, RenderMode, UiCanvas, UiCanvasMount, UiDocumentStore,
 };
 use acacia_ui_style::Stylesheet;
 
@@ -115,7 +115,7 @@ fn sync_designer_canvas(world: &mut World) {
         store
             .get(host)
             .and_then(|doc| doc.element_handle("ui-designer-canvas"))
-            .map(|element| UICanvasMount { host, element })
+            .map(|element| UiCanvasMount { host, element })
     };
     let Some(target) = target else {
         *world.resource_mut::<UiDesignerMount>() = mount;
@@ -190,13 +190,13 @@ fn sync_designer_canvas(world: &mut World) {
         && world.is_alive(canvas)
     {
         if mount.reference_resolution != request.reference_resolution
-            && let Some(ui_canvas) = world.get_component_mut::<UICanvas>(canvas)
+            && let Some(ui_canvas) = world.get_component_mut::<UiCanvas>(canvas)
         {
             ui_canvas.reference_resolution = request.reference_resolution;
             mount.reference_resolution = request.reference_resolution;
             dirty = true;
         }
-        if world.get_component::<UICanvasMount>(canvas).as_deref() != Some(&target) {
+        if world.get_component::<UiCanvasMount>(canvas).as_deref() != Some(&target) {
             acacia_ui_mount::set_canvas_mount(world, canvas, Some(target))
                 .expect("ui-designer-canvas is a valid canvas mount target");
             dirty = true;
@@ -282,7 +282,7 @@ fn present_preview_document(
     assert!(handle.set_loading());
     assert!(handle.set_loaded(document));
     if let Some(canvas) = existing {
-        let component = world.get_component_mut::<UICanvas>(canvas).unwrap();
+        let component = world.get_component_mut::<UiCanvas>(canvas).unwrap();
         let switched = component.document.id() != asset;
         component.document = handle.clone();
         component.reference_resolution = reference_resolution;
@@ -299,7 +299,7 @@ fn present_preview_document(
     let canvas = world.spawn();
     world.add_component(
         canvas,
-        UICanvas {
+        UiCanvas {
             document: handle,
             mode: RenderMode::ScreenSpaceOverlay,
             scale_mode: CanvasScaleMode::ConstantPixelSize,

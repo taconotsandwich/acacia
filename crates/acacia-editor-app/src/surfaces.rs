@@ -7,7 +7,7 @@ use acacia_editor_host::{
     viewport_contract::{AuthoringOverlay, PublishedSurface},
 };
 use acacia_editor_ui::surfaces::{EditorSurfaces, SurfaceKind, SurfaceTarget};
-use acacia_ui_mount::{UICanvas, UiDocumentStore};
+use acacia_ui_mount::{UiCanvas, UiDocumentStore};
 use acacia_ui_paint::{
     UiDynamicFrame, UiDynamicFramePayload, UiDynamicFramePumps, UiDynamicFrameSink, UiDynamicImageSources,
     UiDynamicSourceFormat, UiDynamicSourceId,
@@ -157,7 +157,7 @@ fn tick(world: &mut World) {
     let bindings: Vec<_> = targets
         .into_iter()
         .filter_map(|target| {
-            let canvas = world.get_component::<UICanvas>(target.canvas)?;
+            let canvas = world.get_component::<UiCanvas>(target.canvas)?;
             let window = canvas.target_window;
             let scale = world
                 .get_resource::<Windows>()

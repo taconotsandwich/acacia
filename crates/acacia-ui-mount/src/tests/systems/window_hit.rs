@@ -4,7 +4,7 @@
 //! press lands on the first canvas that reaches something there.
 
 use super::*;
-use crate::canvas::UICanvasMount;
+use crate::canvas::UiCanvasMount;
 use crate::popup::{UiPopupAnchor, UiPopupBehavior};
 use crate::systems::canvas_sync::mark_canvas_layout_dirty;
 use crate::systems::mount::{CanvasMount, MountLayers, routing_order};
@@ -70,7 +70,7 @@ fn mount(world: &mut World, host: acacia_core::Entity, id: &str, markup: &str) -
         .resource_mut::<UiDocumentStore>()
         .get_mut(page)
         .expect("the page is mounted");
-    state.mount = Some(CanvasMount::new(UICanvasMount { host, element }));
+    state.mount = Some(CanvasMount::new(UiCanvasMount { host, element }));
     mark_canvas_layout_dirty(state);
     settle_documents(world);
     page

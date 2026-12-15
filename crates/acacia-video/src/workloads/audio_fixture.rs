@@ -3,7 +3,7 @@ use crate::VideoState;
 #[cfg(all(feature = "audio", feature = "ui"))]
 use acacia_ecs::World;
 #[cfg(all(feature = "audio", feature = "ui"))]
-use acacia_ui_mount::systems::canvas_sync::{UICanvasBuildConfig, build_canvas_state_from_doc};
+use acacia_ui_mount::systems::canvas_sync::{UiCanvasBuildConfig, build_canvas_state_from_doc};
 #[cfg(all(feature = "audio", feature = "ui"))]
 use acacia_ui_mount::{RenderMode, UiDocumentStore};
 
@@ -69,7 +69,7 @@ pub(crate) fn audio_world(markup: &str) -> (acacia_app::App, acacia_core::Entity
     let canvas = build_canvas_state_from_doc(
         &document,
         None,
-        UICanvasBuildConfig {
+        UiCanvasBuildConfig {
             mode: RenderMode::ScreenSpaceOverlay,
             scale_mode: acacia_ui_mount::CanvasScaleMode::ConstantPixelSize,
             target_window: acacia_window::WindowId::PRIMARY,

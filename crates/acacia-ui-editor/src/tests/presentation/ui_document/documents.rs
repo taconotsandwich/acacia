@@ -38,7 +38,7 @@ fn ui_canvas_node_appends_ui_document_rows() {
     );
     let mut host = node("node-1", "Canvas", None, 0);
     host.components
-        .insert("UICanvas".to_string(), acacia_binary::Value::Table(canvas));
+        .insert("UiCanvas".to_string(), acacia_binary::Value::Table(canvas));
 
     let mut state = acacia_editor::state::EditorState::default();
     state.set_project("Test", temp.path().display().to_string(), "Project loaded.");
@@ -53,7 +53,7 @@ fn ui_canvas_node_appends_ui_document_rows() {
 
     let snapshot = state.snapshot();
     let rows = ui_document_inspector_rows(&snapshot, "ui-asset", "button", false)
-        .expect("UICanvas node should resolve its UIDocument asset");
+        .expect("UiCanvas node should resolve its UIDocument asset");
 
     assert_eq!(rows.selected_asset_id, "ui-asset");
     assert_eq!(rows.selected_element_id, "button");

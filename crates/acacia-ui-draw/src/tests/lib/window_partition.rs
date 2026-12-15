@@ -64,7 +64,7 @@ fn mount_canvas(
     let state = build_canvas_state_from_doc(
         &document,
         None,
-        UICanvasBuildConfig {
+        UiCanvasBuildConfig {
             mode,
             scale_mode: CanvasScaleMode::ConstantPixelSize,
             target_window: window,

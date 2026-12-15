@@ -2,7 +2,7 @@ use acacia_ecs::World;
 use acacia_gpu::GpuDevice;
 use acacia_loader::{AssetEvent, Handle};
 use acacia_rhi::TextureFormat;
-use acacia_ui_mount::canvas::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas};
+use acacia_ui_mount::canvas::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UiCanvas};
 use acacia_ui_paint::batch::{BatchKind, UiBatch, UiOverlayDrawList, UiScreenCameraDrawList, UiWorldSpaceDrawList};
 use acacia_ui_paint::clip::{ClipId, ClipShape};
 use acacia_ui_paint::{UiColorMatrix, UiDrawList, UiEffect, UiLayerId, UiRectInstance};
@@ -190,7 +190,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
     assert!(document.set_loaded(compiled));
     let mut world = World::new();
     world.register_event::<AssetEvent>();
-    world.register_component::<UICanvas>("UICanvas");
+    world.register_component::<UiCanvas>("UiCanvas");
     world.insert_resource(WindowState {
         width: SIZE,
         height: SIZE,
@@ -209,7 +209,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
     let entity = world.spawn();
     world.add_component(
         entity,
-        UICanvas {
+        UiCanvas {
             document,
             mode: RenderMode::ScreenSpaceOverlay,
             scale_mode: CanvasScaleMode::ConstantPhysicalSize,

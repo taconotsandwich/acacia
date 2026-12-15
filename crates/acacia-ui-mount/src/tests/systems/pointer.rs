@@ -10,7 +10,7 @@ fn canvas_state_layout_root_follows_dom_root() {
     let state = build_canvas_state_from_doc(
         &document,
         None,
-        UICanvasBuildConfig {
+        UiCanvasBuildConfig {
             mode: crate::canvas::RenderMode::ScreenSpaceOverlay,
             scale_mode: CanvasScaleMode::ConstantPixelSize,
             target_window: PRIMARY_WINDOW_ID,
@@ -93,7 +93,7 @@ fn screen_camera_authoring_pointer_maps_preview_rect_to_target_layout() {
     let state = build_canvas_state_from_doc(
         &document,
         None,
-        UICanvasBuildConfig {
+        UiCanvasBuildConfig {
             mode: crate::canvas::RenderMode::ScreenSpaceCamera,
             scale_mode: CanvasScaleMode::ScaleWithScreenSize,
             target_window: PRIMARY_WINDOW_ID,
@@ -135,7 +135,7 @@ fn screen_camera_runtime_pointer_maps_camera_viewport_to_canvas_layout() {
     let state = build_canvas_state_from_doc(
         &document,
         None,
-        UICanvasBuildConfig {
+        UiCanvasBuildConfig {
             mode: crate::canvas::RenderMode::ScreenSpaceCamera,
             scale_mode: CanvasScaleMode::ScaleWithScreenSize,
             target_window: PRIMARY_WINDOW_ID,

@@ -151,7 +151,7 @@ pub fn build_builtin_manifest() -> Result<DescriptorManifest, acacia_node::NodeE
     #[cfg(feature = "editor-package-acacia-lighting2d")]
     app.add_plugin(LightPlugin2D);
     // UI canvas authoring metadata. `UiPlugin` is headless-safe here: it seeds
-    // UI resources and registers the UICanvas descriptor without requiring a
+    // UI resources and registers the UiCanvas descriptor without requiring a
     // window or GPU device.
     #[cfg(feature = "editor-package-acacia-ui")]
     app.add_plugin(UiPlugin);
@@ -267,7 +267,7 @@ pub fn component_package_id(component_name: &str) -> &'static str {
         "CpuParticleSystem2D" | "GpuParticleSystem2D" => "acacia-particles2d",
         "WaterSurface" | "Buoyancy" => "acacia-water",
 
-        "UICanvas" | "TextRenderer" => "acacia-ui",
+        "UiCanvas" | "TextRenderer" => "acacia-ui",
         "GraphViewer" => "acacia-graph",
         // `RenderLayers`, `Tags`, `Disabled`, `Zone2D`, and `Zone3D` are the
         // authoring components owned by the always-enabled core package

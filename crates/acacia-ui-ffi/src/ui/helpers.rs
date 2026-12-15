@@ -1,7 +1,7 @@
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{FfiEntity, StatusCode};
 
-/// FFI-safe UICanvas data. The `document_id` is a 16-byte UUID (RFC 4122
+/// FFI-safe UiCanvas data. The `document_id` is a 16-byte UUID (RFC 4122
 /// big-endian). `render_mode` encodes: 0 = ScreenSpaceOverlay, 1 =
 /// ScreenSpaceCamera, 2 = WorldSpace. `scale_mode` encodes: 0 =
 /// ConstantPixelSize, 1 = ScaleWithScreenSize, 2 = ConstantPhysicalSize.
@@ -33,7 +33,7 @@ pub struct FfiUiCanvas {
     pub face_camera: u8,
 }
 
-/// FFI-safe UICanvasMount data: the canvas `host` (an entity handle, 0 for a
+/// FFI-safe UiCanvasMount data: the canvas `host` (an entity handle, 0 for a
 /// canvas drawn on its own window) and the element of it, by slot and
 /// generation, whose content box the mounted canvas fills.
 #[repr(C)]
@@ -178,7 +178,7 @@ pub(crate) fn validate_screen_space_camera_target(
     target_camera: Option<acacia_core::Entity>,
 ) -> Result<(), StatusCode> {
     if mode == acacia_ui_mount::RenderMode::ScreenSpaceCamera && target_camera.is_none() {
-        set_last_error("screen-space camera UICanvas requires target_camera");
+        set_last_error("screen-space camera UiCanvas requires target_camera");
         return Err(StatusCode::InvalidArgument);
     }
     Ok(())
@@ -189,7 +189,7 @@ pub(crate) fn validate_world_space_placement(
     world_placement: Option<acacia_core::Entity>,
 ) -> Result<(), StatusCode> {
     if mode == acacia_ui_mount::RenderMode::WorldSpace && world_placement.is_none() {
-        set_last_error("world-space UICanvas requires world_placement");
+        set_last_error("world-space UiCanvas requires world_placement");
         return Err(StatusCode::InvalidArgument);
     }
     Ok(())
@@ -220,8 +220,8 @@ pub(crate) fn require_canvas(world: &acacia_ecs::World, entity: acacia_core::Ent
         set_last_error("entity is not alive");
         return Err(StatusCode::EntityDead);
     }
-    if world.get_component::<acacia_ui_mount::UICanvas>(entity).is_none() {
-        set_last_error("entity has no UICanvas");
+    if world.get_component::<acacia_ui_mount::UiCanvas>(entity).is_none() {
+        set_last_error("entity has no UiCanvas");
         return Err(StatusCode::ComponentNotFound);
     }
     Ok(())

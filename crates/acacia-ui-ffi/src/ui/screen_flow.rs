@@ -81,7 +81,7 @@ fn push_or_replace(args: ScreenPushArgs, out_screen_id: Out<'_, u64>, replace: b
     }
 }
 
-/// Push a `UICanvas` onto its window screen stack, saving underlying focus and seating initial focus.
+/// Push a `UiCanvas` onto its window screen stack, saving underlying focus and seating initial focus.
 ///
 /// # Safety
 /// Non-empty `context_map` and `name` buffers must point to valid UTF-8 bytes of the specified lengths.

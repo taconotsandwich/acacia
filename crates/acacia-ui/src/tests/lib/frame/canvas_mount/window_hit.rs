@@ -66,7 +66,7 @@ fn over_a_back_canvas(world: &mut World, host: acacia_core::Entity) {
     let back = world.spawn();
     world.add_component(
         back,
-        UICanvas {
+        UiCanvas {
             sort_order: -1,
             ..overlay(loaded(BACK_DOC), PRIMARY_WINDOW_ID)
         },

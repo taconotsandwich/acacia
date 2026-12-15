@@ -86,7 +86,7 @@ input { position: absolute; left: 8px; top: 8px; width: 32px; height: 32px; }
         let mounted = acacia_ui_mount::systems::canvas_sync::build_canvas_state_from_doc(
             &document,
             None,
-            acacia_ui_mount::systems::canvas_sync::UICanvasBuildConfig {
+            acacia_ui_mount::systems::canvas_sync::UiCanvasBuildConfig {
                 mode: acacia_ui_mount::RenderMode::ScreenSpaceOverlay,
                 scale_mode: acacia_ui_mount::CanvasScaleMode::ConstantPixelSize,
                 target_window: acacia_window::PRIMARY_WINDOW_ID,

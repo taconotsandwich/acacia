@@ -77,7 +77,7 @@ fn runtime_style_transition_repaints_nested_absolute_panel() {
     let mut state = build_canvas_state_from_doc(
         &doc,
         None,
-        UICanvasBuildConfig {
+        UiCanvasBuildConfig {
             mode: acacia_ui_mount::canvas::RenderMode::ScreenSpaceOverlay,
             scale_mode: CanvasScaleMode::ScaleWithScreenSize,
             target_window: PRIMARY_WINDOW_ID,

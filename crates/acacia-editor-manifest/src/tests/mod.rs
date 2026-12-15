@@ -69,7 +69,7 @@ fn builtin_manifest_contains_core_authoring_components() {
         "Rigidbody3D",
         "AudioListener3D",
         "RenderLayers",
-        "UICanvas",
+        "UiCanvas",
     ] {
         assert!(
             names.contains(&expected),
@@ -185,17 +185,17 @@ fn builtin_manifest_contains_2d_components() {
 #[test]
 fn builtin_manifest_carries_uicanvas_enum_fields() {
     let manifest = build_builtin_manifest();
-    let canvas = component(&manifest, "UICanvas");
+    let canvas = component(&manifest, "UiCanvas");
 
     let enum_variants = |field_name: &str| -> Vec<&str> {
         let field = canvas
             .fields
             .iter()
             .find(|field| field.name == field_name)
-            .unwrap_or_else(|| panic!("UICanvas missing `{field_name}` field"));
+            .unwrap_or_else(|| panic!("UiCanvas missing `{field_name}` field"));
         match &field.ty {
             FieldType::Enum { variants, .. } => variants.iter().map(String::as_str).collect(),
-            ty => panic!("UICanvas `{field_name}` should be enum, got {ty:?}"),
+            ty => panic!("UiCanvas `{field_name}` should be enum, got {ty:?}"),
         }
     };
 
@@ -366,7 +366,7 @@ fn builtin_manifest_carries_component_dimensions() {
         ("NavMeshSurface3D", ComponentDimension::Requires3D),
         ("AudioListener3D", ComponentDimension::Requires3D),
         // Dimension-agnostic components are `Any` and may attach to a general
-        // node. RenderLayers is a bare mask; UICanvas consumes a transform only
+        // node. RenderLayers is a bare mask; UiCanvas consumes a transform only
         // opportunistically.
         ("RenderLayers", ComponentDimension::Any),
     ];

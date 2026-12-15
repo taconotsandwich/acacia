@@ -8,7 +8,7 @@ use acacia_loader::AssetServer;
 use {
     acacia_events::EngineEventQueue,
     acacia_ui_api::{UiActionPayloadData, UiEventId, UiEventPhase},
-    acacia_ui_mount::{UICanvas, UiActionQueueExt, UiDocumentStore},
+    acacia_ui_mount::{UiActionQueueExt, UiCanvas, UiDocumentStore},
 };
 
 use crate::{GraphViewUi, project_graph_view, register_graph_view_descriptor};
@@ -46,7 +46,7 @@ pub fn graph_view_ui_system(world: &mut World) {
     let interactions = collect_interactions(world);
     let mut projections = Vec::new();
 
-    world.query_each_mut::<(Entity, &mut GraphViewer, &mut GraphViewUi, &mut UICanvas), Active, ()>(
+    world.query_each_mut::<(Entity, &mut GraphViewer, &mut GraphViewUi, &mut UiCanvas), Active, ()>(
         |(entity, graph, surface, canvas)| {
             let Some(asset) = graph.asset().get() else {
                 return;

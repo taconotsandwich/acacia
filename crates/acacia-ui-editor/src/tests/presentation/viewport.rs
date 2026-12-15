@@ -21,7 +21,7 @@ fn preview_world_sets_world_placement_only_for_world2d_mode() {
     let overlay_canvas = overlay
         .nodes
         .iter()
-        .find_map(|node| node.components.get("UICanvas").and_then(acacia_binary::Value::as_table))
+        .find_map(|node| node.components.get("UiCanvas").and_then(acacia_binary::Value::as_table))
         .unwrap();
     assert_eq!(
         overlay_canvas.get("WorldPlacement"),
@@ -37,7 +37,7 @@ fn preview_world_sets_world_placement_only_for_world2d_mode() {
     let world2d_canvas = world2d
         .nodes
         .iter()
-        .find_map(|node| node.components.get("UICanvas").and_then(acacia_binary::Value::as_table))
+        .find_map(|node| node.components.get("UiCanvas").and_then(acacia_binary::Value::as_table))
         .unwrap();
     let placement = world2d_canvas
         .get("WorldPlacement")

@@ -4,18 +4,18 @@ using Xunit;
 
 namespace Acacia.Engine.Tests;
 
-public class UICanvasMountTests
+public class UiCanvasMountTests
 {
     [Fact]
     public void Mount_IsAnOptionalHostAndElementThatScriptsReadAndWrite()
     {
-        var property = typeof(UICanvas).GetProperty(nameof(UICanvas.Mount))!;
-        Assert.Equal(typeof(UICanvasMount?), property.PropertyType);
+        var property = typeof(UiCanvas).GetProperty(nameof(UiCanvas.Mount))!;
+        Assert.Equal(typeof(UiCanvasMount?), property.PropertyType);
         Assert.True(property.CanRead);
         Assert.True(property.CanWrite);
 
         var host = new EntityRef(new Entity { Bits = 0x0000000100000002UL });
-        var mount = new UICanvasMount(host, new UiElementId(4, 2));
+        var mount = new UiCanvasMount(host, new UiElementId(4, 2));
         Assert.Equal(host, mount.Host);
         Assert.Equal(new UiElementId(4, 2), mount.Element);
     }
@@ -23,13 +23,13 @@ public class UICanvasMountTests
     [Fact]
     public void Mount_RejectsNoElementAndDeadEntitiesBeforeNativeCall()
     {
-        var canvas = new UICanvas(default);
+        var canvas = new UiCanvas(default);
         var host = new EntityRef(new Entity { Bits = 0x0000000100000002UL });
 
         Assert.Throws<ArgumentException>(
-            () => canvas.Mount = new UICanvasMount(host, UiElementId.None));
+            () => canvas.Mount = new UiCanvasMount(host, UiElementId.None));
         Assert.Throws<InvalidEntityException>(
-            () => canvas.Mount = new UICanvasMount(default, new UiElementId(1, 1)));
+            () => canvas.Mount = new UiCanvasMount(default, new UiElementId(1, 1)));
         Assert.Throws<InvalidEntityException>(() => canvas.Mount = null);
         Assert.Throws<InvalidEntityException>(() => canvas.Mount);
     }
@@ -37,7 +37,7 @@ public class UICanvasMountTests
     [Fact]
     public void Clock_RejectsDeadEntitiesBeforeNativeCall()
     {
-        var dead = new UICanvas(default);
+        var dead = new UiCanvas(default);
         Assert.Throws<InvalidEntityException>(() => dead.Clock);
         Assert.Throws<InvalidEntityException>(() => dead.EffectiveClock);
         Assert.Throws<InvalidEntityException>(() => dead.Clock = "ui");

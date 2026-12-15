@@ -6,7 +6,7 @@ use super::*;
 use acacia_core::AssetId;
 use acacia_loader::Handle;
 use acacia_ui_core::CompiledUiDocument;
-use acacia_ui_mount::canvas::{RenderMode, UICanvas, UICanvasMount};
+use acacia_ui_mount::canvas::{RenderMode, UiCanvas, UiCanvasMount};
 
 /// A host with one bordered, padded panel.
 const HOST_DOC: &str = r#"<html><head><style>
@@ -30,8 +30,8 @@ fn loaded(markup: &str) -> Handle<CompiledUiDocument> {
     handle
 }
 
-fn overlay(markup: &str) -> UICanvas {
-    UICanvas {
+fn overlay(markup: &str) -> UiCanvas {
+    UiCanvas {
         document: loaded(markup),
         mode: RenderMode::ScreenSpaceOverlay,
         scale_mode: CanvasScaleMode::ConstantPixelSize,
@@ -104,8 +104,8 @@ fn batches_filling(world: &World, color: [f32; 4]) -> Vec<usize> {
 #[test]
 fn a_mounted_canvas_is_drawn_only_by_the_host_it_names() {
     let mut world = World::new();
-    world.register_component::<UICanvas>("UICanvas");
-    world.register_component::<UICanvasMount>("UICanvasMount");
+    world.register_component::<UiCanvas>("UiCanvas");
+    world.register_component::<UiCanvasMount>("UiCanvasMount");
     world.insert_resource(acacia_window::Windows::from_primary(window()));
     world.insert_resource(window());
     world.insert_resource(UiFrameContext::default());
@@ -129,7 +129,7 @@ fn a_mounted_canvas_is_drawn_only_by_the_host_it_names() {
     world.add_component(child, overlay(CHILD_DOC));
     world.add_component(
         child,
-        UICanvasMount {
+        UiCanvasMount {
             host: first,
             element: panel,
         },
@@ -151,8 +151,8 @@ fn a_mounted_canvas_is_drawn_only_by_the_host_it_names() {
 #[test]
 fn mounted_canvases_receive_distinct_document_and_popup_layers() {
     let mut world = World::new();
-    world.register_component::<UICanvas>("UICanvas");
-    world.register_component::<UICanvasMount>("UICanvasMount");
+    world.register_component::<UiCanvas>("UiCanvas");
+    world.register_component::<UiCanvasMount>("UiCanvasMount");
     world.insert_resource(acacia_window::Windows::from_primary(window()));
     world.insert_resource(window());
     world.insert_resource(UiFrameContext::default());
@@ -172,7 +172,7 @@ fn mounted_canvases_receive_distinct_document_and_popup_layers() {
         .expect("the host holds the panel");
     let child = world.spawn();
     world.add_component(child, overlay(CHILD_DOC));
-    world.add_component(child, UICanvasMount { host, element: panel });
+    world.add_component(child, UiCanvasMount { host, element: panel });
     frame(&mut world);
 
     let layers = world

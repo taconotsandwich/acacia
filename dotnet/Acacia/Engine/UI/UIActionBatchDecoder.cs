@@ -357,7 +357,7 @@ internal static partial class UiWire
             UiValueKind.Text => new UiValue.Text(ReadText(message, envelope, data.Slice(0, 8))),
             UiValueKind.Color => new UiValue.Color(ReadColor(data)),
             // Asset identifiers cross the boundary as RFC 4122 big-endian bytes,
-            // the same convention UICanvas uses for a document id.
+            // the same convention UiCanvas uses for a document id.
             UiValueKind.AssetId => new UiValue.AssetId(UuidConvert.FromBigEndian(data.Slice(0, 16))),
             UiValueKind.CollectionKey => new UiValue.CollectionKey(
                 ReadCollectionKey(message, envelope, data.Slice(0, CollectionKeyBytes))),

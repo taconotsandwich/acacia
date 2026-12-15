@@ -28,9 +28,9 @@ public class TypeHierarchyTests
     }
 
     [Fact]
-    public void UICanvas_Is_General_Component()
+    public void UiCanvas_Is_General_Component()
     {
-        var canvas = new UICanvas(new EntityRef(new Entity { Bits = 0x0000000100000001UL }));
+        var canvas = new UiCanvas(new EntityRef(new Entity { Bits = 0x0000000100000001UL }));
 
         Assert.IsAssignableFrom<Component>(canvas);
         Assert.IsNotAssignableFrom<IComponent3D>(canvas);

@@ -12,7 +12,7 @@ use acacia_ui_mount::UiActionQueueExt;
 use acacia_window::{PRIMARY_WINDOW_ID, WindowState};
 
 use acacia_ui_core::CompiledUiDocument;
-use acacia_ui_mount::canvas::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas, UICanvasMount};
+use acacia_ui_mount::canvas::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UiCanvas, UiCanvasMount};
 
 mod audio_cues;
 mod commands;
@@ -83,8 +83,8 @@ fn loaded_ui_document(markup: &str) -> Handle<CompiledUiDocument> {
     handle
 }
 
-fn overlay_canvas(document: Handle<CompiledUiDocument>) -> UICanvas {
-    UICanvas {
+fn overlay_canvas(document: Handle<CompiledUiDocument>) -> UiCanvas {
+    UiCanvas {
         document,
         mode: RenderMode::ScreenSpaceOverlay,
         scale_mode: CanvasScaleMode::ConstantPixelSize,
@@ -327,24 +327,24 @@ fn removing_a_canvas_removes_the_mount_that_placed_it() {
             .add_component(canvas, overlay_canvas(loaded_ui_document(ACTION_DOC)));
         canvas
     });
-    let mount = UICanvasMount {
+    let mount = UiCanvasMount {
         host,
         element: acacia_ui_api::UiElementId::new(1, 1),
     };
     app.world.add_component(child, mount);
 
-    assert!(app.world.remove_component::<UICanvas>(child));
+    assert!(app.world.remove_component::<UiCanvas>(child));
     assert!(
-        app.world.get_component::<UICanvasMount>(child).is_none(),
+        app.world.get_component::<UiCanvasMount>(child).is_none(),
         "a mount places a canvas, so it goes with it"
     );
 
     app.world
         .add_component(child, overlay_canvas(loaded_ui_document(ACTION_DOC)));
     app.world.add_component(child, mount);
-    assert!(app.world.remove_component::<UICanvasMount>(child));
+    assert!(app.world.remove_component::<UiCanvasMount>(child));
     assert!(
-        app.world.get_component::<UICanvas>(child).is_some(),
+        app.world.get_component::<UiCanvas>(child).is_some(),
         "a canvas that is no longer mounted is drawn on its own window"
     );
 }

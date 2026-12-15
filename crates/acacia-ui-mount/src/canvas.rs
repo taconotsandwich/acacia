@@ -92,7 +92,7 @@ ui_enum_field!(
     [MatchWidthOrHeight, Expand, Shrink]
 );
 
-/// Preserves `FieldType::AssetRef { asset_type: None }` for `UICanvas.Document`
+/// Preserves `FieldType::AssetRef { asset_type: None }` for `UiCanvas.Document`
 /// so untyped document picker fixtures continue matching schema expectations,
 /// while world-aware deserialization upgrades the id via `AssetServer::load`.
 struct UiDocumentAssetField;
@@ -167,7 +167,7 @@ impl acacia_node::DescriptorFieldGroup for OptionalEntityRefField {
     }
 }
 
-/// Authored codec for [`UICanvas::clock`], treating missing or empty string as
+/// Authored codec for [`UiCanvas::clock`], treating missing or empty string as
 /// `None` (space-based default) while validating explicit clock names.
 struct OptionalClockField;
 
@@ -223,7 +223,7 @@ impl acacia_node::DescriptorFieldGroup for OptionalClockField {
     icon = acacia_node::EditorIcons::RECTANGLE_GROUP
 )]
 #[component(enableable, clone = never)]
-pub struct UICanvas {
+pub struct UiCanvas {
     #[node_component(rename = "Document", group = UiDocumentAssetField)]
     pub document: Handle<CompiledUiDocument>,
     #[node_component(rename = "RenderMode")]
@@ -264,7 +264,7 @@ pub struct UICanvas {
     pub clock: Option<ClockId>,
 }
 
-impl UICanvas {
+impl UiCanvas {
     /// Default clock domain for a canvas render mode (`"real"` in screen
     /// space, `"game"` in world space).
     pub const fn default_clock_for_mode(mode: RenderMode) -> ClockId {
@@ -311,7 +311,7 @@ impl UICanvas {
 /// removes the mount with it.
 #[derive(Component, Debug, Clone, Copy, PartialEq)]
 #[component(clone = never)]
-pub struct UICanvasMount {
+pub struct UiCanvasMount {
     pub host: Entity,
     pub element: UiElementId,
 }
@@ -354,13 +354,13 @@ impl std::error::Error for UiCanvasMountRefusal {}
 pub fn set_canvas_mount(
     world: &mut World,
     canvas: Entity,
-    mount: Option<UICanvasMount>,
+    mount: Option<UiCanvasMount>,
 ) -> Result<(), UiCanvasMountRefusal> {
     if !is_canvas(world, canvas) {
         return Err(UiCanvasMountRefusal::NotACanvas);
     }
     let Some(mount) = mount else {
-        world.remove_component::<UICanvasMount>(canvas);
+        world.remove_component::<UiCanvasMount>(canvas);
         return Ok(());
     };
     if !is_canvas(world, mount.host) {
@@ -381,7 +381,7 @@ pub fn set_canvas_mount(
             break;
         }
         walked.push(outer);
-        current = world.get_component::<UICanvasMount>(outer).map(|outer| outer.host);
+        current = world.get_component::<UiCanvasMount>(outer).map(|outer| outer.host);
     }
     world.insert(canvas, mount);
     Ok(())
@@ -389,14 +389,14 @@ pub fn set_canvas_mount(
 
 /// Whether `entity` is alive and carries a canvas.
 fn is_canvas(world: &World, entity: Entity) -> bool {
-    world.is_alive(entity) && world.get_component::<UICanvas>(entity).is_some()
+    world.is_alive(entity) && world.get_component::<UiCanvas>(entity).is_some()
 }
 
 /// Register the canvas components on `world`, a mount going with the canvas
 /// it places whenever that canvas is removed.
 pub fn register_canvas_components(world: &mut World) {
-    let canvas = world.register_component::<UICanvas>("UICanvas");
-    let mount = world.register_component::<UICanvasMount>("UICanvasMount");
+    let canvas = world.register_component::<UiCanvas>("UiCanvas");
+    let mount = world.register_component::<UiCanvasMount>("UiCanvasMount");
     let placed = world.component_registry().get(mount).is_some_and(|info| {
         info.required_components
             .iter()
@@ -407,6 +407,6 @@ pub fn register_canvas_components(world: &mut World) {
     }
     // No default: a mount alone adds no canvas, it is only removed with one.
     let mut registry = world.component_registry_mut();
-    registry.add_required_by_id(mount, canvas, "UICanvas", None, RemovalPolicy::Cascade);
+    registry.add_required_by_id(mount, canvas, "UiCanvas", None, RemovalPolicy::Cascade);
     registry.rebuild_required_by();
 }

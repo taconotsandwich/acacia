@@ -24,9 +24,9 @@ use acacia_ui_core::{COMPILED_UI_DECLARATIONS, CompiledUiDocument};
 /// reimports every document compiled before it.
 static ALGORITHM_VERSION: LazyLock<String> = LazyLock::new(|| algorithm_version(COMPILED_UI_DECLARATIONS));
 
-pub struct UIDocumentImporter;
+pub struct UiDocumentImporter;
 
-impl Importer for UIDocumentImporter {
+impl Importer for UiDocumentImporter {
     fn metadata(&self) -> ImporterMetadata {
         ImporterMetadata::new(
             "ui-document",

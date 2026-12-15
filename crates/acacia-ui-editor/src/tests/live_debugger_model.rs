@@ -109,8 +109,8 @@ fn enter_headless_ui(
     let deserialize = app
         .world
         .resource::<NodeComponentRegistry>()
-        .get_by_name("UICanvas")
-        .ok_or_else(|| PlayError::backend("missing UICanvas descriptor"))?
+        .get_by_name("UiCanvas")
+        .ok_or_else(|| PlayError::backend("missing UiCanvas descriptor"))?
         .deserialize_fn
         .clone();
     let mut table = acacia_binary::Table::new();
@@ -147,7 +147,7 @@ fn enter_headless_ui(
     let entity = app.world.spawn();
     app.world.assign_id(entity);
     deserialize(&mut app.world, entity, &acacia_binary::Value::Table(table))
-        .map_err(|err| PlayError::backend(format!("headless UICanvas deserialize failed: {err}")))?;
+        .map_err(|err| PlayError::backend(format!("headless UiCanvas deserialize failed: {err}")))?;
     Ok(step)
 }
 
@@ -540,12 +540,12 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
     let mut manifest = acacia_api_manifest::DescriptorManifest::new();
     manifest
         .components
-        .push(<acacia_ui_mount::UICanvas as acacia_node::NodeComponent>::component_descriptor());
+        .push(<acacia_ui_mount::UiCanvas as acacia_node::NodeComponent>::component_descriptor());
     session.set_component_manifest(manifest);
-    assert!(session.attach_component_to_node(&canvas_id, "UICanvas").is_success());
+    assert!(session.attach_component_to_node(&canvas_id, "UiCanvas").is_success());
     assert!(
         session
-            .set_node_component_field(&canvas_id, "UICanvas", "Document", &hud_asset_id)
+            .set_node_component_field(&canvas_id, "UiCanvas", "Document", &hud_asset_id)
             .is_success()
     );
 

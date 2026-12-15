@@ -13,7 +13,7 @@ fn styled_screen_camera_ui_canvas_produces_camera_draw_entries() {
     let entity = app.world.spawn();
     app.world.add_component(
         entity,
-        acacia_ui_mount::UICanvas {
+        acacia_ui_mount::UiCanvas {
             document: Handle::new(document_id),
             mode: acacia_ui_mount::RenderMode::ScreenSpaceCamera,
             scale_mode: acacia_ui_mount::CanvasScaleMode::ScaleWithScreenSize,
@@ -56,7 +56,7 @@ fn styled_screen_camera_ui_canvas_produces_camera_draw_entries() {
         .resource::<acacia_loader::AssetServer>()
         .load_from_bytes::<acacia_ui_core::CompiledUiDocument>(document_id, &markup);
     app.world
-        .get_component_mut::<acacia_ui_mount::UICanvas>(entity)
+        .get_component_mut::<acacia_ui_mount::UiCanvas>(entity)
         .unwrap()
         .document = document;
 

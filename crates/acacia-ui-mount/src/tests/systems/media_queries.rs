@@ -181,7 +181,7 @@ fn each_window_answers_prefers_color_scheme_from_its_own_theme() {
     let (mut world, primary_entity) = input_canvas(markup, 400, 400);
     let second_window = acacia_window::WindowId(7);
     let doc = crate::test_support::document(markup);
-    let mut config = UICanvasBuildConfig::from_state(world.resource::<UiDocumentStore>().get(primary_entity).unwrap());
+    let mut config = UiCanvasBuildConfig::from_state(world.resource::<UiDocumentStore>().get(primary_entity).unwrap());
     config.target_window = second_window;
     let second_state = build_canvas_state_from_doc(&doc, None, config);
     let second_entity = world.spawn();

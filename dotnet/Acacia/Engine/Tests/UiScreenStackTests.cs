@@ -3,13 +3,13 @@ using Xunit;
 
 namespace Acacia.Engine.Tests;
 
-public class UIScreenStackTests
+public class UiScreenStackTests
 {
     [Fact]
     public void ScreenDescriptorUsesModalCancelPopsDefaults()
     {
         var canvas = new EntityRef(new Entity { Bits = 0x0000000100000002UL });
-        var desc = new UIScreenDescriptor(canvas);
+        var desc = new UiScreenDescriptor(canvas);
 
         Assert.Equal(canvas, desc.Canvas);
         Assert.True(desc.Modal);
@@ -23,11 +23,11 @@ public class UIScreenStackTests
     [Fact]
     public void PushAndReplaceRejectDeadEntitiesBeforeNativeCall()
     {
-        Assert.Throws<ArgumentNullException>(() => UIScreenStack.PushScreen(null!));
-        Assert.Throws<ArgumentNullException>(() => UIScreenStack.ReplaceScreen(null!));
+        Assert.Throws<ArgumentNullException>(() => UiScreenStack.PushScreen(null!));
+        Assert.Throws<ArgumentNullException>(() => UiScreenStack.ReplaceScreen(null!));
 
-        var deadDesc = new UIScreenDescriptor(default);
-        Assert.Throws<InvalidEntityException>(() => UIScreenStack.PushScreen(deadDesc));
-        Assert.Throws<InvalidEntityException>(() => UIScreenStack.ReplaceScreen(deadDesc));
+        var deadDesc = new UiScreenDescriptor(default);
+        Assert.Throws<InvalidEntityException>(() => UiScreenStack.PushScreen(deadDesc));
+        Assert.Throws<InvalidEntityException>(() => UiScreenStack.ReplaceScreen(deadDesc));
     }
 }

@@ -74,10 +74,10 @@ fn setup_ui_project(project_dir: &std::path::Path) -> EditorSession {
         session.create_node_with_options(Some("HudCanvas"), NewNodeParent::TopLevel, None, NodeDimension::D2);
     assert!(created.is_success());
     let canvas_id = node_id.unwrap();
-    assert!(session.attach_component_to_node(&canvas_id, "UICanvas").is_success());
+    assert!(session.attach_component_to_node(&canvas_id, "UiCanvas").is_success());
     assert!(
         session
-            .set_node_component_field(&canvas_id, "UICanvas", "Document", &hud_asset_id)
+            .set_node_component_field(&canvas_id, "UiCanvas", "Document", &hud_asset_id)
             .is_success()
     );
     session

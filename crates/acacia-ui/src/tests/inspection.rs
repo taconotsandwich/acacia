@@ -4,7 +4,7 @@ use acacia_input::InputPlugin;
 use acacia_inspection::InspectionRegistry;
 use acacia_loader::Handle;
 use acacia_ui_core::CompiledUiDocument;
-use acacia_ui_mount::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas, UiDocumentStore};
+use acacia_ui_mount::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UiCanvas, UiDocumentStore};
 use acacia_window::{PRIMARY_WINDOW_ID, WindowId, WindowInputFrames, WindowState, Windows};
 use uuid::Uuid;
 
@@ -18,8 +18,8 @@ fn loaded_document(markup: &str) -> Handle<CompiledUiDocument> {
     handle
 }
 
-fn overlay_canvas(document: Handle<CompiledUiDocument>, sort_order: i16, target_window: WindowId) -> UICanvas {
-    UICanvas {
+fn overlay_canvas(document: Handle<CompiledUiDocument>, sort_order: i16, target_window: WindowId) -> UiCanvas {
+    UiCanvas {
         document,
         mode: RenderMode::ScreenSpaceOverlay,
         scale_mode: CanvasScaleMode::ConstantPixelSize,

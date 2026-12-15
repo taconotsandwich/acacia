@@ -8,7 +8,7 @@ Package: `acacia-ui`. Zone: runtime.
 
 ## Responsibilities
 
-- Declares `UICanvas` and `TextRenderer`, mounting each compiled document
+- Declares `UiCanvas` and `TextRenderer`, mounting each compiled document
   as a `MountedUiInstance` in `UiDocumentStore`.
 - Resolves styles against window themes (with CSS Display 3 §2.7
   blockification), settles container queries, lays out boxes through
@@ -20,7 +20,7 @@ Package: `acacia-ui`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `src/canvas.rs`, `src/canvas_state.rs`, `src/text_renderer.rs`, `src/systems/canvas_sync.rs`, `src/systems/mount.rs` | `UICanvas`, `UICanvasMount`, `TextRenderer`, render/scale modes, document/font assets; canvas mounting and host-element mounts |
+| `src/canvas.rs`, `src/canvas_state.rs`, `src/text_renderer.rs`, `src/systems/canvas_sync.rs`, `src/systems/mount.rs` | `UiCanvas`, `UiCanvasMount`, `TextRenderer`, render/scale modes, document/font assets; canvas mounting and host-element mounts |
 | `src/mounted.rs`, `src/mounted/` | `MountedUiInstance`, `MountedNode`, `MountedDom`, `LiveNode`, `MountedPaint`, `PooledCopy`, liveness bitset, `PartStyles`, collections, selection; `title` hint popover (`tooltip.rs`), default `<summary>` (`default_summary.rs`) and the nodes of an input's picker popup (`picker.rs`) |
 | `src/presentation.rs`, `src/presentation/` | typed control, class, state, binding and collection presentation functions; the custom command an invocation stands for, its id hashing the command with its `--`; an input's value as a number (`value_number.rs`, HTML `valueAsNumber`, absent where HTML reads NaN) |
 | `src/systems/layout/table_boxes.rs`, `src/systems/layout/tables.rs`, `src/systems/layout/anonymous_tables.rs` | HTML tables: each table part's `TableBox` (with `colspan`, `rowspan` and `span`) marked on its layout node for CSS 2.1 table layout, an anonymous table around table parts no table holds (§17.2.1), and every cell repainted when a collapsed border it may paint changes; collection-backed tables keep their own column projection |
@@ -41,7 +41,7 @@ Package: `acacia-ui`. Zone: runtime.
   flags, layout, control, text and binding state, inline custom-property
   copies, hover chain, commit baselines, last click, selection anchors, and
   cancelable events' `HeldDefault`s, keyed by pending event ID.
-- `UiDocumentStore`, `UICanvas` / `UICanvasMount` (`UiCanvasMountRefusal`), `UiPackageRegistry`, `UiPopupLayer`, `UiScreenStack`, `UiSemanticTree`.
+- `UiDocumentStore`, `UiCanvas` / `UiCanvasMount` (`UiCanvasMountRefusal`), `UiPackageRegistry`, `UiPopupLayer`, `UiScreenStack`, `UiSemanticTree`.
 
 ## Flow
 

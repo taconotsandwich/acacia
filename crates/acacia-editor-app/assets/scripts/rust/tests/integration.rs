@@ -34,7 +34,7 @@ use acacia_editor_host::{
     project_init::empty_editor,
     session_thread::{SessionHandle, SessionThread},
 };
-use acacia_ui_mount::{UICanvas, UiDocumentStore};
+use acacia_ui_mount::{UiCanvas, UiDocumentStore};
 use acacia_window::{PRIMARY_WINDOW_ID, WindowState, Windows};
 
 #[path = "../../../../src/tests/editor_driver.rs"]

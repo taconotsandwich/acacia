@@ -24,7 +24,7 @@ fn open_list(world: &mut World, host: acacia_core::Entity) -> (acacia_core::Enti
     let panel = element(world, host, "panel");
     let child = world.spawn();
     world.add_component(child, overlay(loaded(OPENER_DOC), OTHER_WINDOW));
-    world.add_component(child, UICanvasMount { host, element: panel });
+    world.add_component(child, UiCanvasMount { host, element: panel });
     settle(world);
     let opener = node_index(world, child, "#opener");
     let list = node_index(world, child, "#list");

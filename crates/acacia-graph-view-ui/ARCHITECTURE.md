@@ -1,7 +1,7 @@
 # acacia-graph-view-ui
 
 Shows a baked `GraphView` in a game: projects the asset and its view
-state into a fixed Acacia UI template on a `UICanvas`, and turns hover,
+state into a fixed Acacia UI template on a `UiCanvas`, and turns hover,
 click and scroll on it into view-state changes. `acacia` re-exports it as
 `acacia::graph`.
 
@@ -27,7 +27,7 @@ Package: `acacia-graph`. Zone: runtime.
 
 ## Key types
 
-- `GraphViewUi`: binds its entity's `UICanvas` to the embedded template
+- `GraphViewUi`: binds its entity's `UiCanvas` to the embedded template
   and maps mounted element handles back to `GraphViewElementId`s.
 - `GraphViewUiProjection`: one frame of content (title, domain, records
   with bound fields and state classes), applied through the

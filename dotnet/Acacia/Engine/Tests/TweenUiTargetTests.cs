@@ -23,7 +23,7 @@ public sealed class TweenUiTargetTests
         try
         {
             var entity = new EntityRef(NativeMethods.acacia_entity_create());
-            var ui = UICanvas.Add(
+            var ui = UiCanvas.Add(
                 entity,
                 Guid.NewGuid(),
                 RenderMode.ScreenSpaceOverlay,

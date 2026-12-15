@@ -17,7 +17,7 @@ pub fn restore(previous: &mut MountedUiInstance, snapshot: Snapshot) -> Result<(
     let mut state = crate::systems::build_canvas_state_from_doc(
         &document,
         snapshot.document_key.as_deref(),
-        crate::systems::UICanvasBuildConfig::from_state(previous),
+        crate::systems::UiCanvasBuildConfig::from_state(previous),
     );
     state.adopt_identity_of(previous);
     state.physical_size_scale = previous.physical_size_scale;

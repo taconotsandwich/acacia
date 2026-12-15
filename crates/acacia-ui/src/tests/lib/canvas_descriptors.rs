@@ -16,7 +16,7 @@ fn ui_canvas_descriptor_rejects_screen_space_camera_without_target_camera() {
         .world
         .remove_resource::<NodeComponentRegistry>()
         .unwrap();
-    let descriptor = registry.get_by_name("UICanvas").unwrap();
+    let descriptor = registry.get_by_name("UiCanvas").unwrap();
     let entity = app.world.spawn();
     let mut value = descriptor.default_fn.as_ref().unwrap()().unwrap();
     let table = value.as_table_mut().unwrap();
@@ -51,7 +51,7 @@ fn ui_canvas_descriptor_accepts_screen_space_camera_with_registered_camera_targe
         .world
         .remove_resource::<NodeComponentRegistry>()
         .unwrap();
-    let descriptor = registry.get_by_name("UICanvas").unwrap();
+    let descriptor = registry.get_by_name("UiCanvas").unwrap();
     let entity = app.world.spawn();
     let mut value = descriptor.default_fn.as_ref().unwrap()().unwrap();
     let table = value.as_table_mut().unwrap();
@@ -65,7 +65,7 @@ fn ui_canvas_descriptor_accepts_screen_space_camera_with_registered_camera_targe
     );
 
     (descriptor.deserialize_fn)(&mut app.world, entity, &value).unwrap();
-    let canvas = app.world.get_component::<UICanvas>(entity).unwrap();
+    let canvas = app.world.get_component::<UiCanvas>(entity).unwrap();
     assert_eq!(canvas.mode, RenderMode::ScreenSpaceCamera);
     assert_eq!(canvas.target_camera, Some(camera));
 }
@@ -80,7 +80,7 @@ fn ui_canvas_descriptor_rejects_world_space_without_world_placement() {
         .world
         .remove_resource::<NodeComponentRegistry>()
         .unwrap();
-    let descriptor = registry.get_by_name("UICanvas").unwrap();
+    let descriptor = registry.get_by_name("UiCanvas").unwrap();
     let entity = app.world.spawn();
     let mut value = descriptor.default_fn.as_ref().unwrap()().unwrap();
     let table = value.as_table_mut().unwrap();
@@ -114,7 +114,7 @@ fn decode_world_space_canvas_with_placement(
         .world
         .remove_resource::<NodeComponentRegistry>()
         .unwrap();
-    let descriptor = registry.get_by_name("UICanvas").unwrap();
+    let descriptor = registry.get_by_name("UiCanvas").unwrap();
     let entity = app.world.spawn();
     let mut value = descriptor.default_fn.as_ref().unwrap()().unwrap();
     let table = value.as_table_mut().unwrap();
@@ -136,7 +136,7 @@ fn ui_canvas_descriptor_accepts_world_space_with_node2d_placement() {
     let (app, entity, placement, result) =
         decode_world_space_canvas_with_placement(Some(NodeDimension::D2));
     result.unwrap();
-    let canvas = app.world.get_component::<UICanvas>(entity).unwrap();
+    let canvas = app.world.get_component::<UiCanvas>(entity).unwrap();
     assert_eq!(canvas.mode, RenderMode::WorldSpace);
     assert_eq!(canvas.world_placement, Some(placement));
 }
@@ -146,7 +146,7 @@ fn ui_canvas_descriptor_accepts_world_space_with_node3d_placement() {
     let (app, entity, placement, result) =
         decode_world_space_canvas_with_placement(Some(NodeDimension::D3));
     result.unwrap();
-    let canvas = app.world.get_component::<UICanvas>(entity).unwrap();
+    let canvas = app.world.get_component::<UiCanvas>(entity).unwrap();
     assert_eq!(canvas.mode, RenderMode::WorldSpace);
     assert_eq!(canvas.world_placement, Some(placement));
 }
@@ -160,12 +160,12 @@ fn ui_canvas_descriptor_rejects_world_space_with_general_node_placement() {
         matches!(
             &err,
             acacia_node::NodeError::ComponentDeserialize { component, message }
-                if component == "UICanvas"
+                if component == "UiCanvas"
                     && message.contains("WorldPlacement must reference a 2D or 3D node")
         ),
         "unexpected error: {err}"
     );
-    assert!(app.world.get_component::<UICanvas>(entity).is_none());
+    assert!(app.world.get_component::<UiCanvas>(entity).is_none());
 }
 
 #[test]
@@ -176,12 +176,12 @@ fn ui_canvas_descriptor_rejects_world_space_with_non_node_placement() {
         matches!(
             &err,
             acacia_node::NodeError::ComponentDeserialize { component, message }
-                if component == "UICanvas"
+                if component == "UiCanvas"
                     && message.contains("WorldPlacement must reference a 2D or 3D node")
         ),
         "unexpected error: {err}"
     );
-    assert!(app.world.get_component::<UICanvas>(entity).is_none());
+    assert!(app.world.get_component::<UiCanvas>(entity).is_none());
 }
 
 #[cfg(feature = "dimension-2d")]
@@ -196,7 +196,7 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
     app.world.assign_id(entity);
     let placement = app.world.spawn();
     app.world.assign_id(placement);
-    // UICanvas is `ComponentDimension::Any` and attaches to a general node, which
+    // UiCanvas is `ComponentDimension::Any` and attaches to a general node, which
     // carries no transform component of any kind. World-space placement is an
     // explicit reference to a separate dimensional node.
     app.world.add_component(entity, NodeDimension::General);
@@ -207,7 +207,7 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
     );
     app.world.add_component(
         entity,
-        UICanvas {
+        UiCanvas {
             document: Handle::<CompiledUiDocument>::new(document),
             mode: RenderMode::WorldSpace,
             scale_mode: CanvasScaleMode::ScaleWithScreenSize,
@@ -258,14 +258,14 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
         .find_map(|&entity| {
             loaded_app
                 .world
-                .get_component::<UICanvas>(entity)
+                .get_component::<UiCanvas>(entity)
                 .map(|canvas| (entity, canvas))
         })
         .expect("ui canvas should load");
     assert_eq!(canvas.document.id(), document);
     assert!(
         canvas.document.get().is_some(),
-        "serialized UICanvas document handle should use the AssetServer handle"
+        "serialized UiCanvas document handle should use the AssetServer handle"
     );
     assert_eq!(canvas.mode, RenderMode::WorldSpace);
     assert_eq!(canvas.scale_mode, CanvasScaleMode::ScaleWithScreenSize);
@@ -306,7 +306,7 @@ fn canvas_clock_defaults_by_space_and_round_trips_override() {
         .world
         .remove_resource::<NodeComponentRegistry>()
         .unwrap();
-    let descriptor = registry.get_by_name("UICanvas").unwrap();
+    let descriptor = registry.get_by_name("UiCanvas").unwrap();
 
     // Missing Clock key defaults to None -> "real" in screen space.
     let overlay_e = app.world.spawn();
@@ -314,7 +314,7 @@ fn canvas_clock_defaults_by_space_and_round_trips_override() {
     value.as_table_mut().unwrap().remove("Clock");
     (descriptor.deserialize_fn)(&mut app.world, overlay_e, &value).unwrap();
     {
-        let overlay = app.world.get_component::<UICanvas>(overlay_e).unwrap();
+        let overlay = app.world.get_component::<UiCanvas>(overlay_e).unwrap();
         assert_eq!(overlay.clock, None);
         assert_eq!(overlay.effective_clock(), acacia_core::ClockId::REAL);
     }
@@ -328,7 +328,7 @@ fn canvas_clock_defaults_by_space_and_round_trips_override() {
         .insert("Clock".to_string(), acacia_binary::Value::String("ui".to_string()));
     (descriptor.deserialize_fn)(&mut app.world, custom_e, &custom_value).unwrap();
     {
-        let custom = app.world.get_component::<UICanvas>(custom_e).unwrap();
+        let custom = app.world.get_component::<UiCanvas>(custom_e).unwrap();
         let ui_clock = acacia_core::ClockId::new("ui").unwrap();
         assert_eq!(custom.clock, Some(ui_clock));
         assert_eq!(custom.effective_clock(), ui_clock);

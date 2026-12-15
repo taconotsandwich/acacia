@@ -16,7 +16,7 @@ use {
     acacia_ui_api::UiElementId,
     acacia_ui_core::{CompiledUiDocument, CompiledUiDocumentLoader},
     acacia_ui_mount::{
-        CanvasScaleMode, CanvasScreenMatchMode, MountedUiInstance, RenderMode, UICanvas, UiActionRecord,
+        CanvasScaleMode, CanvasScreenMatchMode, MountedUiInstance, RenderMode, UiActionRecord, UiCanvas,
         UiDocumentStore,
     },
 };
@@ -210,8 +210,8 @@ impl Fixture {
     }
 }
 
-fn canvas(document: Handle<CompiledUiDocument>, target_window: WindowId) -> UICanvas {
-    UICanvas {
+fn canvas(document: Handle<CompiledUiDocument>, target_window: WindowId) -> UiCanvas {
+    UiCanvas {
         document,
         target_window,
         mode: RenderMode::ScreenSpaceOverlay,

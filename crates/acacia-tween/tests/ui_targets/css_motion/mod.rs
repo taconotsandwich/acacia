@@ -14,7 +14,7 @@ use acacia_ui::UiPlugin;
 use acacia_ui_api::{UiActionId, UiElementId, UiEventId, UiEventPhase, UiPropertyId};
 use acacia_ui_core::CompiledUiDocument;
 use acacia_ui_mount::{
-    CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas, UiActionQueueExt, UiDocumentStore,
+    CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UiActionQueueExt, UiCanvas, UiDocumentStore,
     systems::UiMediaPreferences,
 };
 use acacia_ui_style::LengthPercentageAuto as Auto;
@@ -52,7 +52,7 @@ impl UiAppHarness {
         let state = acacia_ui_mount::systems::canvas_sync::build_canvas_state_from_shared(
             Arc::new(doc),
             None,
-            acacia_ui_mount::systems::canvas_sync::UICanvasBuildConfig {
+            acacia_ui_mount::systems::canvas_sync::UiCanvasBuildConfig {
                 mode: RenderMode::ScreenSpaceOverlay,
                 scale_mode: CanvasScaleMode::ConstantPixelSize,
                 target_window: PRIMARY_WINDOW_ID,
@@ -73,7 +73,7 @@ impl UiAppHarness {
         let canvas = app.world.spawn();
         app.world.add_component(
             canvas,
-            UICanvas {
+            UiCanvas {
                 document: Handle::new(AssetId::new()),
                 mode: RenderMode::ScreenSpaceOverlay,
                 scale_mode: CanvasScaleMode::ConstantPixelSize,

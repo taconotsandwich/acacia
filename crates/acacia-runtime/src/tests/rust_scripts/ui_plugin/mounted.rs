@@ -8,7 +8,7 @@ use acacia_window::{PRIMARY_WINDOW_ID, WindowCommands, WindowId, WindowState, Wi
 use {
     acacia_ui::UiPlugin,
     acacia_ui_core::CompiledUiDocumentLoader,
-    acacia_ui_mount::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas, UiSelectionKey},
+    acacia_ui_mount::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UiCanvas, UiSelectionKey},
 };
 
 const MARKUP: &str = r#"<html><head><style>
@@ -38,7 +38,7 @@ fn canvas(app: &mut App, target_window: WindowId) -> Entity {
     let entity = app.world.spawn();
     app.world.add_component(
         entity,
-        UICanvas {
+        UiCanvas {
             document: handle,
             mode: RenderMode::ScreenSpaceOverlay,
             scale_mode: CanvasScaleMode::ConstantPixelSize,

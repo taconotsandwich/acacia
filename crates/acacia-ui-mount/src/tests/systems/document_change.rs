@@ -10,7 +10,7 @@ use acacia_window::PRIMARY_WINDOW_ID;
 
 use super::canvas;
 use crate::action_events::UiActionQueueExt;
-use crate::canvas::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas};
+use crate::canvas::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UiCanvas};
 use crate::systems::ui_canvas_sync_system;
 use crate::{UiDocumentStore, UiHandleRefusal};
 
@@ -19,8 +19,8 @@ const FIRST_PAGE: &str = r#"<html><body><p id="first-marker">first</p><input id=
 
 const SECOND_PAGE: &str = r#"<html><body><p id="second-marker">second</p><input id="query"></body></html>"#;
 
-fn page_canvas(document: AssetId) -> UICanvas {
-    UICanvas {
+fn page_canvas(document: AssetId) -> UiCanvas {
+    UiCanvas {
         document: Handle::new(document),
         mode: RenderMode::ScreenSpaceOverlay,
         scale_mode: CanvasScaleMode::ConstantPixelSize,
@@ -62,7 +62,7 @@ fn browser() -> (World, acacia_core::Entity, AssetId, AssetId) {
 /// Point the canvas at `document` through a handle of its own, as a script
 /// setting the canvas's document does.
 fn point_at(world: &mut World, entity: acacia_core::Entity, document: AssetId) {
-    world.get_component_mut::<UICanvas>(entity).unwrap().document = Handle::new(document);
+    world.get_component_mut::<UiCanvas>(entity).unwrap().document = Handle::new(document);
 }
 
 /// Run the sync pass in a frame of its own, and return the mount actions it

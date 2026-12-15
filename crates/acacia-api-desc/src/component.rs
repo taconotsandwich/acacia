@@ -32,7 +32,7 @@ pub enum ComponentCategory {
 /// its modes is `Requires2D`/`Requires3D` and may only attach to a node of that
 /// dimension; `Any` components function without a transform and may attach to a
 /// general node (they may still consume a transform opportunistically when one is
-/// present, e.g. `UICanvas` world-space mode).
+/// present, e.g. `UiCanvas` world-space mode).
 ///
 /// The model is dimension-open: a future kind (e.g. 4D) is one new variant.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -387,7 +387,7 @@ pub const DEFAULT_COMPONENT_DESCRIPTOR_KEYS: &[(&str, &str)] = &[
     ("AudioListener3D", "acacia.audio.AudioListener3D"),
     ("AudioSource2D", "acacia.audio.AudioSource2D"),
     ("AudioListener2D", "acacia.audio.AudioListener2D"),
-    ("UICanvas", "acacia.ui.Canvas"),
+    ("UiCanvas", "acacia.ui.Canvas"),
     ("NavMeshAgent3D", "acacia.navigation3d.NavMeshAgent3D"),
     ("NavMeshSurface3D", "acacia.navigation3d.NavMeshSurface3D"),
     ("NavMeshObstacle3D", "acacia.navigation3d.NavMeshObstacle3D"),

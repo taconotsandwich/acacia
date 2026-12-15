@@ -11,7 +11,7 @@ use {
     acacia_ui_mount::{TextRenderer, UiDocumentStore},
 };
 use {
-    acacia_ui_draw::ui_paint_system, acacia_ui_mount::systems::canvas_sync::UICanvasBuildConfig,
+    acacia_ui_draw::ui_paint_system, acacia_ui_mount::systems::canvas_sync::UiCanvasBuildConfig,
     acacia_ui_mount::systems::canvas_sync::build_canvas_state_from_doc,
     acacia_ui_mount::systems::layout::ui_layout_system, acacia_ui_mount::systems::style::ui_style_resolution_system,
     acacia_ui_mount::systems::text::ui_text_shaping_system, acacia_ui_mount::systems::ui_frame_context_system,
@@ -74,7 +74,7 @@ div {{ position: absolute; left: 8px; top: 8px; width: 48px; height: 48px; {effe
             let state = build_canvas_state_from_doc(
                 &compiled,
                 None,
-                UICanvasBuildConfig {
+                UiCanvasBuildConfig {
                     mode: RenderMode::WorldSpace,
                     scale_mode: CanvasScaleMode::ConstantPixelSize,
                     target_window: PRIMARY_WINDOW_ID,
@@ -205,7 +205,7 @@ div {{ width: 100%; height: 100%; background-color: {color}; }}
                         let state = build_canvas_state_from_doc(
                             doc,
                             None,
-                            UICanvasBuildConfig {
+                            UiCanvasBuildConfig {
                                 mode: RenderMode::WorldSpace,
                                 scale_mode: CanvasScaleMode::ConstantPixelSize,
                                 target_window: PRIMARY_WINDOW_ID,
