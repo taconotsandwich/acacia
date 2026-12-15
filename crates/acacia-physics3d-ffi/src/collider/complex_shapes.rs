@@ -6,9 +6,9 @@ use acacia_scripting_core::script_commands;
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
 
 use super::helpers::defer_collider_kind;
-use super::types::{COLLIDER_TYPE_HEIGHTFIELD, COLLIDER_TYPE_TRIMESH};
+use super::types::{COLLIDER_TYPE_HEIGHTFIELD, COLLIDER_TYPE_MESH};
 
-/// Replace the entity's `Collider3D` with `Collider3D::TriMesh`.
+/// Replace the entity's `Collider3D` with `Collider3D::Mesh`.
 ///
 /// # Safety
 ///
@@ -17,7 +17,7 @@ use super::types::{COLLIDER_TYPE_HEIGHTFIELD, COLLIDER_TYPE_TRIMESH};
 /// values (3 indices per triangle).
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_trimesh_collider_set(
+pub unsafe extern "C" fn acacia_mesh_collider_set(
     entity: FfiEntity,
     vertices_ptr: *const f32,
     vertex_count: i32,
@@ -55,10 +55,10 @@ pub unsafe extern "C" fn acacia_trimesh_collider_set(
                 set_last_error("entity is not alive");
                 return StatusCode::EntityDead;
             }
-            defer_collider_kind(e, COLLIDER_TYPE_TRIMESH);
+            defer_collider_kind(e, COLLIDER_TYPE_MESH);
             script_commands::push_world_command(move |world| {
                 if world.is_alive(e) {
-                    world.add_component(e, Collider3D::TriMesh { vertices, indices });
+                    world.add_component(e, Collider3D::Mesh { vertices, indices });
                 }
             });
             StatusCode::Ok
@@ -77,7 +77,7 @@ pub unsafe extern "C" fn acacia_trimesh_collider_set(
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
         }
-        let collider = Collider3D::TriMesh { vertices, indices };
+        let collider = Collider3D::Mesh { vertices, indices };
         world.add_component(e, collider);
         StatusCode::Ok
     }) {

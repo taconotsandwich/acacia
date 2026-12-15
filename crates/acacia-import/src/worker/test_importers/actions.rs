@@ -220,7 +220,7 @@ pub(crate) fn settings_probe_schema() -> acacia_asset::ImporterSettingsSchema {
                 acacia_asset::ImporterSettingType::Choice {
                     values: vec!["fast".to_owned(), "quality".to_owned()],
                 },
-                acacia_asset::ImporterSettingValue::String("quality".to_owned()),
+                acacia_binary::Value::String("quality".to_owned()),
             )
             .expect("valid mode field"),
         ),
@@ -231,7 +231,7 @@ pub(crate) fn settings_probe_schema() -> acacia_asset::ImporterSettingsSchema {
                     minimum: Some(0),
                     maximum: Some(100),
                 },
-                acacia_asset::ImporterSettingValue::Integer(75),
+                acacia_binary::Value::Integer(75),
             )
             .expect("valid quality field"),
         ),
@@ -242,9 +242,9 @@ pub(crate) fn settings_probe_schema() -> acacia_asset::ImporterSettingsSchema {
                     value: Box::new(acacia_asset::ImporterSettingType::Map {
                         value: Box::new(acacia_asset::ImporterSettingType::String),
                     }),
-                    default: acacia_asset::ImporterSettingValue::Table(std::collections::BTreeMap::new()),
+                    default: acacia_binary::Value::Table(std::collections::BTreeMap::new()),
                 },
-                acacia_asset::ImporterSettingValue::Table(std::collections::BTreeMap::new()),
+                acacia_binary::Value::Table(std::collections::BTreeMap::new()),
             )
             .expect("valid aliases field"),
         ),

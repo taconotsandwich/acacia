@@ -2,11 +2,11 @@ use acacia_ecs::world::World;
 
 use acacia_physics3d::{Collider3D, ColliderProps3D};
 use acacia_physics3d_ffi::collider::{
-    COLLIDER_TYPE_BOX, COLLIDER_TYPE_HEIGHTFIELD, COLLIDER_TYPE_SPHERE, COLLIDER_TYPE_TRIMESH,
-    acacia_box_collider3d_get, acacia_box_collider3d_set, acacia_capsule_collider3d_get, acacia_capsule_collider3d_set,
+    COLLIDER_TYPE_BOX, COLLIDER_TYPE_HEIGHTFIELD, COLLIDER_TYPE_MESH, COLLIDER_TYPE_SPHERE, acacia_box_collider3d_get,
+    acacia_box_collider3d_set, acacia_capsule_collider3d_get, acacia_capsule_collider3d_set,
     acacia_collider_props3d_get, acacia_collider_props3d_set, acacia_collider3d_get_type, acacia_cone_collider_get,
     acacia_cone_collider_set, acacia_cylinder_collider_get, acacia_cylinder_collider_set,
-    acacia_heightfield_collider_set, acacia_sphere_collider_set, acacia_trimesh_collider_set,
+    acacia_heightfield_collider_set, acacia_mesh_collider_set, acacia_sphere_collider_set,
 };
 use acacia_physics3d_ffi::ffi_types::{
     FfiBoxCollider, FfiCapsuleCollider, FfiColliderProps, FfiConeCollider, FfiCylinderCollider, FfiSphereCollider,
@@ -292,12 +292,12 @@ fn trimesh_collider_set_stores_component() {
 
         // SAFETY: `vertices` holds 3 vertices of three floats and `indices` one
         // triangle of three indices.
-        let status = unsafe { acacia_trimesh_collider_set(entity, vertices.as_ptr(), 3, indices.as_ptr(), 1) };
+        let status = unsafe { acacia_mesh_collider_set(entity, vertices.as_ptr(), 3, indices.as_ptr(), 1) };
         assert_eq!(status, StatusCode::Ok);
 
         assert_eq!(
             written(u8::MAX, |out| acacia_collider3d_get_type(entity, out)),
-            Ok(COLLIDER_TYPE_TRIMESH)
+            Ok(COLLIDER_TYPE_MESH)
         );
     })
     .expect("no world is bound");
@@ -309,7 +309,7 @@ fn trimesh_collider_set_empty_mesh_returns_invalid_argument() {
     enter_world(&mut world, |_| {
         let entity = acacia_entity_create();
         // SAFETY: both counts are zero, so neither pointer is read.
-        let status = unsafe { acacia_trimesh_collider_set(entity, std::ptr::null(), 0, std::ptr::null(), 0) };
+        let status = unsafe { acacia_mesh_collider_set(entity, std::ptr::null(), 0, std::ptr::null(), 0) };
         assert_eq!(status, StatusCode::InvalidArgument);
         assert_eq!(peek_last_error(), "trimesh needs at least one vertex and one triangle");
     })
@@ -365,7 +365,7 @@ fn trimesh_collider_set_null_vertices_returns_invalid_argument() {
         let indices: [u32; 3] = [0, 1, 2];
         // SAFETY: `vertices_ptr` is null, which the export refuses before
         // reading; `indices` holds one triangle.
-        let status = unsafe { acacia_trimesh_collider_set(entity, std::ptr::null(), 3, indices.as_ptr(), 1) };
+        let status = unsafe { acacia_mesh_collider_set(entity, std::ptr::null(), 3, indices.as_ptr(), 1) };
         assert_eq!(status, StatusCode::InvalidArgument);
         assert_eq!(peek_last_error(), "vertices_ptr: null pointer with length 3");
     })

@@ -126,9 +126,9 @@ fn model_import_settings_are_complete_and_include_texture_keys() {
     assert_eq!(settings.get("generate_node"), schema.defaults().get("generate_node"));
     assert!(matches!(
         settings.get("textures"),
-        Some(ImporterSettingValue::Table(values))
+        Some(acacia_binary::Value::Table(values))
             if values.get("textures/albedo.png")
-                == Some(&ImporterSettingValue::String(
+                == Some(&acacia_binary::Value::String(
                     "project://assets/imported/Hero/textures/albedo.png".to_string()
                 ))
     ));

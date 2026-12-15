@@ -371,7 +371,7 @@ fn force_via_buffer_moves_body() {
 
     app.world
         .resource_mut::<ForceBuffer2D>()
-        .add(e, Vec2::new(1000.0, 0.0), ForceMode::Force);
+        .add_force(e, Vec2::new(1000.0, 0.0));
     for _ in 0..5 {
         app.update();
     }
@@ -396,7 +396,7 @@ fn impulse_via_buffer_moves_body() {
 
     app.world
         .resource_mut::<ForceBuffer2D>()
-        .add(e, Vec2::new(10.0, 0.0), ForceMode::Impulse);
+        .add_impulse(e, Vec2::new(10.0, 0.0));
     app.update();
     assert!(body_pos(&app, e).x > 0.0);
 }

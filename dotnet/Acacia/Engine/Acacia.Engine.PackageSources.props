@@ -750,7 +750,7 @@
     <Compile Include="MeshCollider.cs" />
     <Compile Include="Physics3D.cs" />
     <Compile Include="PhysicsHit3D.cs" />
-    <Compile Include="PhysicsQuery3D.cs" />
+    <Compile Include="PhysicsQueryFilter3D.cs" />
     <Compile Include="PhysicsSettings3D.cs" />
     <Compile Include="PrismaticJoint3D.cs" />
     <Compile Include="RevoluteJoint3D.cs" />

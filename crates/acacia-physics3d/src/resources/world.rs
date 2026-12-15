@@ -163,8 +163,8 @@ impl PhysicsWorld3D {
     }
 
     /// Mass of a body.
-    pub fn get_mass(&self, entity: Entity) -> Option<f32> {
-        self.backend.get_mass(entity)
+    pub fn mass(&self, entity: Entity) -> Option<f32> {
+        self.backend.mass(entity)
     }
 
     /// Whether the body is sleeping.
@@ -259,37 +259,26 @@ impl PhysicsWorld3D {
         drained
     }
 
-    /// Cast a ray and return the first hit.
-    pub fn raycast(&self, origin: Vec3, direction: Vec3, max_distance: f32, layer_mask: u32) -> Option<PhysicsHit3D> {
-        self.backend.raycast(origin, direction, max_distance, layer_mask)
-    }
-
-    /// Cast a ray with a full query filter and return the first hit.
-    pub fn raycast_query(
+    /// Cast a ray with a query filter and return the first hit.
+    pub fn raycast(
         &self,
         origin: Vec3,
         direction: Vec3,
         max_distance: f32,
         query: PhysicsQueryFilter3D,
     ) -> Option<PhysicsHit3D> {
-        self.backend.raycast_query(origin, direction, max_distance, query)
+        self.backend.raycast(origin, direction, max_distance, query)
     }
 
-    /// Cast a ray and return all hits, sorted by distance.
-    pub fn raycast_all(&self, origin: Vec3, direction: Vec3, max_distance: f32, layer_mask: u32) -> Vec<PhysicsHit3D> {
-        self.backend.raycast_all(origin, direction, max_distance, layer_mask)
-    }
-
-    /// Cast a ray with a full query filter and return all hits, sorted by
-    /// distance.
-    pub fn raycast_all_query(
+    /// Cast a ray with a query filter and return all hits, sorted by distance.
+    pub fn raycast_all(
         &self,
         origin: Vec3,
         direction: Vec3,
         max_distance: f32,
         query: PhysicsQueryFilter3D,
     ) -> Vec<PhysicsHit3D> {
-        self.backend.raycast_all_query(origin, direction, max_distance, query)
+        self.backend.raycast_all(origin, direction, max_distance, query)
     }
 
     /// Cast a shape and return the first hit.
@@ -335,34 +324,24 @@ impl PhysicsWorld3D {
             .depenetration(shape, origin, rotation, skin_width, layer_mask)
     }
 
-    /// Find all colliders overlapping a sphere.
-    pub fn overlap_sphere(&self, center: Vec3, radius: f32, layer_mask: u32) -> Vec<OverlapHit3D> {
-        self.backend.overlap_sphere(center, radius, layer_mask)
+    /// Find all colliders overlapping a sphere, with a query filter.
+    pub fn overlap_sphere(&self, center: Vec3, radius: f32, query: PhysicsQueryFilter3D) -> Vec<OverlapHit3D> {
+        self.backend.overlap_sphere(center, radius, query)
     }
 
-    /// Find all colliders overlapping a sphere, with a full query filter.
-    pub fn overlap_sphere_query(&self, center: Vec3, radius: f32, query: PhysicsQueryFilter3D) -> Vec<OverlapHit3D> {
-        self.backend.overlap_sphere_query(center, radius, query)
-    }
-
-    /// Find all colliders overlapping a box.
-    pub fn overlap_box(&self, center: Vec3, half_extents: Vec3, rotation: Quat, layer_mask: u32) -> Vec<OverlapHit3D> {
-        self.backend.overlap_box(center, half_extents, rotation, layer_mask)
-    }
-
-    /// Find all colliders overlapping a box, with a full query filter.
-    pub fn overlap_box_query(
+    /// Find all colliders overlapping a box, with a query filter.
+    pub fn overlap_box(
         &self,
         center: Vec3,
         half_extents: Vec3,
         rotation: Quat,
         query: PhysicsQueryFilter3D,
     ) -> Vec<OverlapHit3D> {
-        self.backend.overlap_box_query(center, half_extents, rotation, query)
+        self.backend.overlap_box(center, half_extents, rotation, query)
     }
 
-    /// Find all colliders overlapping a capsule, with a full query filter.
-    pub fn overlap_capsule_query(
+    /// Find all colliders overlapping a capsule, with a query filter.
+    pub fn overlap_capsule(
         &self,
         center: Vec3,
         half_height: f32,
@@ -371,7 +350,7 @@ impl PhysicsWorld3D {
         query: PhysicsQueryFilter3D,
     ) -> Vec<OverlapHit3D> {
         self.backend
-            .overlap_capsule_query(center, half_height, radius, rotation, query)
+            .overlap_capsule(center, half_height, radius, rotation, query)
     }
 
     /// Find all colliders containing a point.

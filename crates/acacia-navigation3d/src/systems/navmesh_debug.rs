@@ -26,7 +26,7 @@ pub fn nav_debug_draw_navmesh_3d(
         NavDebugFlags::WALKABLE_POLYGONS
             | NavDebugFlags::POLYGON_EDGES
             | NavDebugFlags::OFF_MESH_LINKS
-            | NavDebugFlags::NAVMESH_WIREFRAME,
+            | NavDebugFlags::NAV_MESH_WIREFRAME,
     ) {
         for agent_type_id in nav_world.loaded_agent_types() {
             let query = match nav_world.get_query(agent_type_id) {
@@ -44,7 +44,7 @@ pub fn nav_debug_draw_navmesh_3d(
                     let color = polygon_fill_color(&config, polygon.area, flags);
                     fan_triangulate(&active, color, &mut buffer.triangles);
                 }
-                if flags.contains(NavDebugFlags::POLYGON_EDGES) || flags.contains(NavDebugFlags::NAVMESH_WIREFRAME) {
+                if flags.contains(NavDebugFlags::POLYGON_EDGES) || flags.contains(NavDebugFlags::NAV_MESH_WIREFRAME) {
                     for window in active
                         .iter()
                         .copied()

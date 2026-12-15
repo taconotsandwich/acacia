@@ -8,7 +8,7 @@ use acacia_editor::{
     state::{InspectorField, TimelinePanelView, TimelineSampleValue},
 };
 use acacia_timeline_editor::{
-    project::{TimelineClipContext, TimelineClipTable, TimelineTrackDescriptor, register_timeline_track},
+    project::{TimelineClipContext, TimelineTrackDescriptor, register_timeline_track},
     session::TimelineEditing,
 };
 use std::{
@@ -21,7 +21,7 @@ const TRACK_TYPE: &str = "TestWindowCue";
 /// Each local time and cue the track was asked to sample.
 static SAMPLED: Mutex<Vec<(f32, String)>> = Mutex::new(Vec::new());
 
-fn cue(clip: &TimelineClipTable) -> String {
+fn cue(clip: &acacia_binary::Table) -> String {
     clip.get("cue")
         .and_then(|cue| cue.as_str())
         .unwrap_or_default()
@@ -49,7 +49,7 @@ impl TimelineTrackDescriptor for CueTrack {
         Ok(())
     }
 
-    fn clip_fields(&self, clip: &TimelineClipTable) -> Vec<InspectorField> {
+    fn clip_fields(&self, clip: &acacia_binary::Table) -> Vec<InspectorField> {
         let mut row = InspectorField::new("", "Cue", cue(clip));
         row.editable = true;
         row.field_key = "cue".to_string();
@@ -57,7 +57,7 @@ impl TimelineTrackDescriptor for CueTrack {
         vec![row]
     }
 
-    fn sample_clip(&self, clip: &TimelineClipTable, local_time: f32) -> Option<String> {
+    fn sample_clip(&self, clip: &acacia_binary::Table, local_time: f32) -> Option<String> {
         SAMPLED.lock().unwrap().push((local_time, cue(clip)));
         Some(cue(clip))
     }

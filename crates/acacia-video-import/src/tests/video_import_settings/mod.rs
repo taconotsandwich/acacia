@@ -1,5 +1,3 @@
-use acacia_asset::ImporterSettingValue;
-
 use super::*;
 
 use acacia_video::{VideoAudioCodec, VideoAudioMetadata, VideoCodec, VideoContainer};
@@ -9,12 +7,12 @@ use crate::video_limits::{VideoLimit, VideoLimits};
 
 /// The schema's defaults with one key replaced, which is how a project authors
 /// a single setting.
-fn settings_with(key: &str, value: ImporterSettingValue) -> ImporterSettings {
+fn settings_with(key: &str, value: acacia_binary::Value) -> ImporterSettings {
     settings_with_many(&[(key, value)])
 }
 
-fn settings_with_many(values_to_replace: &[(&str, ImporterSettingValue)]) -> ImporterSettings {
-    let mut values: Vec<(String, ImporterSettingValue)> = video_import_settings_schema()
+fn settings_with_many(values_to_replace: &[(&str, acacia_binary::Value)]) -> ImporterSettings {
+    let mut values: Vec<(String, acacia_binary::Value)> = video_import_settings_schema()
         .defaults()
         .values()
         .iter()
@@ -44,11 +42,11 @@ fn the_schema_defaults_are_the_typed_defaults() {
 #[test]
 fn reencoding_settings_round_trip_through_the_schema() {
     let settings = settings_with_many(&[
-        ("mode", ImporterSettingValue::String("transcode".to_string())),
-        ("max_import_seconds", ImporterSettingValue::Float(300.0)),
-        ("keep_audio", ImporterSettingValue::Boolean(false)),
-        ("max_output_width", ImporterSettingValue::Integer(1280)),
-        ("max_output_height", ImporterSettingValue::Integer(720)),
+        ("mode", acacia_binary::Value::String("transcode".to_string())),
+        ("max_import_seconds", acacia_binary::Value::Float(300.0)),
+        ("keep_audio", acacia_binary::Value::Boolean(false)),
+        ("max_output_width", acacia_binary::Value::Integer(1280)),
+        ("max_output_height", acacia_binary::Value::Integer(720)),
     ]);
     let decoded = decode_video_settings(&settings).expect("authored settings validate and decode");
 
@@ -67,7 +65,7 @@ fn reencoding_settings_round_trip_through_the_schema() {
 
 #[test]
 fn a_negative_import_budget_is_refused_by_name() {
-    let settings = settings_with("max_import_seconds", ImporterSettingValue::Float(-0.001));
+    let settings = settings_with("max_import_seconds", acacia_binary::Value::Float(-0.001));
     let error = decode_video_settings(&settings)
         .expect_err("an import budget cannot be negative")
         .to_string();
@@ -81,7 +79,7 @@ fn a_negative_import_budget_is_refused_by_name() {
 #[test]
 fn output_ceilings_refuse_a_dimension_the_profile_cannot_write() {
     for key in ["max_output_width", "max_output_height"] {
-        let settings = settings_with(key, ImporterSettingValue::Integer(1));
+        let settings = settings_with(key, acacia_binary::Value::Integer(1));
         let error = decode_video_settings(&settings)
             .expect_err("4:2:0 output dimensions cannot be one pixel")
             .to_string();
@@ -150,7 +148,7 @@ fn raising_a_dimension_leaves_the_area_limit_standing() {
 
 #[test]
 fn a_value_outside_the_schema_is_refused_by_name() {
-    let settings = settings_with("validation", ImporterSettingValue::String("some".to_string()));
+    let settings = settings_with("validation", acacia_binary::Value::String("some".to_string()));
     let error = decode_video_settings(&settings)
         .expect_err("there are two validation strictnesses")
         .to_string();
@@ -159,7 +157,7 @@ fn a_value_outside_the_schema_is_refused_by_name() {
 
 #[test]
 fn an_unknown_setting_is_refused_rather_than_ignored() {
-    let settings = settings_with("poster_frame_time", ImporterSettingValue::Float(1.0));
+    let settings = settings_with("poster_frame_time", acacia_binary::Value::Float(1.0));
     assert!(
         decode_video_settings(&settings).is_err(),
         "a setting the importer does not have is a project asking for something it will not get"

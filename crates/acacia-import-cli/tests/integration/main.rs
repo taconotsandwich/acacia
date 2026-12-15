@@ -80,12 +80,10 @@ fn assert_texture_setting(
         .expect("persisted model settings are complete");
     let textures = settings
         .get("textures")
-        .and_then(acacia_asset::ImporterSettingValue::as_table)
+        .and_then(acacia_binary::Value::as_table)
         .expect("model settings contain a textures map");
     assert_eq!(
-        textures
-            .get(reference)
-            .and_then(acacia_asset::ImporterSettingValue::as_str),
+        textures.get(reference).and_then(acacia_binary::Value::as_str),
         Some(project_key)
     );
 }
@@ -121,7 +119,7 @@ fn import_model(
 #[cfg(feature = "import-worker-fixtures")]
 fn configure_model_scale(project: &Path, staged_path: &Path, registry_path: &str, scale: f64) {
     let mut values = model_settings(project, registry_path).values().clone();
-    values.insert("scale".to_string(), acacia_asset::ImporterSettingValue::Float(scale));
+    values.insert("scale".to_string(), acacia_binary::Value::Float(scale));
     let settings = acacia_asset::ImporterSettings::new(values).expect("updated model settings");
     let import_service = fixture_import_service(project);
     let mut transaction = import_service.begin().expect("begin import transaction");
@@ -268,9 +266,7 @@ fn rerun_preserves_non_texture_registry_settings() {
     import_model(project.path(), &glb).expect("rerun import");
     let settings = model_settings(project.path(), registry_path);
     assert_eq!(
-        settings
-            .get("scale")
-            .and_then(acacia_asset::ImporterSettingValue::as_float),
+        settings.get("scale").and_then(acacia_binary::Value::as_float),
         Some(2.5)
     );
 }

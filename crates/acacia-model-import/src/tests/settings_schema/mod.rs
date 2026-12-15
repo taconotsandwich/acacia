@@ -25,15 +25,15 @@ fn lightmap_uv_generation_is_opt_in_and_padding_is_in_texels() {
             crate::LightmapUvImportSettings::default()
         );
         let mut values = defaults.values().clone();
-        values.insert("generate_lightmap_uvs".into(), ImporterSettingValue::Boolean(true));
-        values.insert("lightmap_uv_padding".into(), ImporterSettingValue::Integer(6));
-        values.insert("lightmap_uv_resolution".into(), ImporterSettingValue::Integer(128));
+        values.insert("generate_lightmap_uvs".into(), acacia_binary::Value::Boolean(true));
+        values.insert("lightmap_uv_padding".into(), acacia_binary::Value::Integer(6));
+        values.insert("lightmap_uv_resolution".into(), acacia_binary::Value::Integer(128));
         let decoded =
             decode_model_import_settings(&ImporterSettings::new(values.clone()).unwrap(), capabilities).unwrap();
         assert!(decoded.lightmap_uvs.generate_lightmap_uvs);
         assert_eq!(decoded.lightmap_uvs.padding_texels, 6);
         assert_eq!(decoded.lightmap_uvs.resolution, 128);
-        values.insert("lightmap_uv_padding".into(), ImporterSettingValue::Integer(64));
+        values.insert("lightmap_uv_padding".into(), acacia_binary::Value::Integer(64));
         let error = decode_model_import_settings(&ImporterSettings::new(values).unwrap(), capabilities).unwrap_err();
         assert!(error.to_string().contains("$.lightmap_uv_padding"));
     }
@@ -52,19 +52,19 @@ fn model_defaults_are_complete_and_share_one_schema() {
     );
     assert_eq!(
         defaults.get("material_pipeline"),
-        Some(&ImporterSettingValue::String("pbr".to_string()))
+        Some(&acacia_binary::Value::String("pbr".to_string()))
     );
     assert_eq!(
         defaults.get("animation_loop"),
-        Some(&ImporterSettingValue::Boolean(false))
+        Some(&acacia_binary::Value::Boolean(false))
     );
     assert!(matches!(
         defaults.get("materials"),
-        Some(ImporterSettingValue::Table(materials)) if materials.is_empty()
+        Some(acacia_binary::Value::Table(materials)) if materials.is_empty()
     ));
     assert!(matches!(
         defaults.get("lod"),
-        Some(ImporterSettingValue::Table(lod))
+        Some(acacia_binary::Value::Table(lod))
             if lod.get("target_ratios") == Some(&floats(&[0.5, 0.25]))
     ));
 }
@@ -85,7 +85,7 @@ fn absent_morph_binding_overrides_materialize_for_every_model_format() {
         let materialized = schema.materialize_optional_defaults(&stored).unwrap();
         assert!(matches!(
             materialized.get("morph_bindings"),
-            Some(ImporterSettingValue::Table(bindings)) if bindings.is_empty()
+            Some(acacia_binary::Value::Table(bindings)) if bindings.is_empty()
         ));
         assert!(
             decode_model_import_settings(&materialized, capabilities)
@@ -103,7 +103,7 @@ fn explicit_morph_binding_overrides_survive_materialization() {
     let mut values = schema.defaults().values().clone();
     values.insert(
         "morph_bindings".to_string(),
-        table([("Face", ImporterSettingValue::String("CharacterFaceMorphs".to_string()))]),
+        table([("Face", acacia_binary::Value::String("CharacterFaceMorphs".to_string()))]),
     );
     let stored = ImporterSettings::new(values).unwrap();
 
@@ -120,20 +120,20 @@ fn explicit_morph_binding_overrides_survive_materialization() {
 fn decoder_consumes_selected_catalog_settings() {
     let capabilities = ModelImportCapabilities::full();
     let mut values = model_import_settings_schema(capabilities).defaults().values().clone();
-    values.insert("scale".to_string(), ImporterSettingValue::Float(2.5));
+    values.insert("scale".to_string(), acacia_binary::Value::Float(2.5));
     values.insert(
         "material_pipeline".to_string(),
-        ImporterSettingValue::String("unlit".to_string()),
+        acacia_binary::Value::String("unlit".to_string()),
     );
     values.insert(
         "cubic_spline".to_string(),
-        ImporterSettingValue::String("keyframes".to_string()),
+        acacia_binary::Value::String("keyframes".to_string()),
     );
     values.insert(
         "textures".to_string(),
         table([(
             "albedo.png",
-            ImporterSettingValue::String("project://textures/albedo.png".to_string()),
+            acacia_binary::Value::String("project://textures/albedo.png".to_string()),
         )]),
     );
     let settings = ImporterSettings::new(values).unwrap();
@@ -159,40 +159,40 @@ fn decoder_accepts_absent_optional_material_references() {
             "Body",
             table([
                 ("base_color", floats(&[1.0, 0.5, 0.25, 1.0])),
-                ("alpha_mode", ImporterSettingValue::String("opaque".to_string())),
-                ("metallic", ImporterSettingValue::Float(0.25)),
-                ("roughness", ImporterSettingValue::Float(0.5)),
+                ("alpha_mode", acacia_binary::Value::String("opaque".to_string())),
+                ("metallic", acacia_binary::Value::Float(0.25)),
+                ("roughness", acacia_binary::Value::Float(0.5)),
                 ("emissive_color", floats(&[0.0, 0.0, 0.0])),
-                ("emissive_strength", ImporterSettingValue::Float(0.0)),
+                ("emissive_strength", acacia_binary::Value::Float(0.0)),
                 ("tiling", floats(&[1.0, 1.0])),
                 ("offset", floats(&[0.0, 0.0])),
-                ("albedo_texture", ImporterSettingValue::String("   ".to_string())),
+                ("albedo_texture", acacia_binary::Value::String("   ".to_string())),
                 (
                     "normal_texture",
-                    ImporterSettingValue::String("  project://textures/body-normal.png  ".to_string()),
+                    acacia_binary::Value::String("  project://textures/body-normal.png  ".to_string()),
                 ),
-                ("shade_texture", ImporterSettingValue::String(String::new())),
-                ("shade_mask_texture", ImporterSettingValue::String(String::new())),
-                ("matcap_texture", ImporterSettingValue::String(String::new())),
-                ("matcap_mask_texture", ImporterSettingValue::String(String::new())),
+                ("shade_texture", acacia_binary::Value::String(String::new())),
+                ("shade_mask_texture", acacia_binary::Value::String(String::new())),
+                ("matcap_texture", acacia_binary::Value::String(String::new())),
+                ("matcap_mask_texture", acacia_binary::Value::String(String::new())),
                 (
                     "metallic_roughness_texture",
-                    ImporterSettingValue::String(String::new()),
+                    acacia_binary::Value::String(String::new()),
                 ),
-                ("occlusion_texture", ImporterSettingValue::String(String::new())),
-                ("emissive_texture", ImporterSettingValue::String(String::new())),
-                ("alpha_texture", ImporterSettingValue::String(String::new())),
+                ("occlusion_texture", acacia_binary::Value::String(String::new())),
+                ("emissive_texture", acacia_binary::Value::String(String::new())),
+                ("alpha_texture", acacia_binary::Value::String(String::new())),
                 ("shade_color", floats(&[0.0, 0.0, 0.0, 1.0])),
                 ("rim_color", floats(&[1.0, 1.0, 1.0, 1.0])),
                 ("outline_color", floats(&[0.0, 0.0, 0.0, 1.0])),
-                ("shadow_strength", ImporterSettingValue::Float(0.0)),
-                ("shadow_threshold", ImporterSettingValue::Float(0.5)),
-                ("shadow_softness", ImporterSettingValue::Float(0.1)),
-                ("matcap_strength", ImporterSettingValue::Float(0.0)),
-                ("rim_strength", ImporterSettingValue::Float(0.0)),
-                ("rim_width", ImporterSettingValue::Float(1.0)),
-                ("outline_width", ImporterSettingValue::Float(0.0)),
-                ("double_sided", ImporterSettingValue::Boolean(false)),
+                ("shadow_strength", acacia_binary::Value::Float(0.0)),
+                ("shadow_threshold", acacia_binary::Value::Float(0.5)),
+                ("shadow_softness", acacia_binary::Value::Float(0.1)),
+                ("matcap_strength", acacia_binary::Value::Float(0.0)),
+                ("rim_strength", acacia_binary::Value::Float(0.0)),
+                ("rim_width", acacia_binary::Value::Float(1.0)),
+                ("outline_width", acacia_binary::Value::Float(0.0)),
+                ("double_sided", acacia_binary::Value::Boolean(false)),
             ]),
         )]),
     );
@@ -215,11 +215,11 @@ fn decoder_rejects_texture_keys_with_the_same_canonical_form() {
         table([
             (
                 "textures\\body.png",
-                ImporterSettingValue::String("project://textures/a.png".to_string()),
+                acacia_binary::Value::String("project://textures/a.png".to_string()),
             ),
             (
                 "textures/body.png",
-                ImporterSettingValue::String("project://textures/b.png".to_string()),
+                acacia_binary::Value::String("project://textures/b.png".to_string()),
             ),
         ]),
     );
@@ -238,7 +238,7 @@ fn unsupported_animation_settings_are_rejected_without_force_disabling() {
     assert!(!decoded.import_morphs);
 
     let mut values = schema.defaults().values().clone();
-    values.insert("import_animations".to_string(), ImporterSettingValue::Boolean(true));
+    values.insert("import_animations".to_string(), acacia_binary::Value::Boolean(true));
     let error = decode_model_import_settings(&ImporterSettings::new(values).unwrap(), capabilities).unwrap_err();
     assert!(error.to_string().contains("does not support animation"));
 }
@@ -251,9 +251,9 @@ fn lod_cardinality_is_a_semantic_error() {
     values.insert(
         "lod".to_string(),
         table([
-            ("enabled", ImporterSettingValue::Boolean(true)),
+            ("enabled", acacia_binary::Value::Boolean(true)),
             ("target_ratios", floats(&[0.25, 0.5])),
-            ("target_error", ImporterSettingValue::Float(0.02)),
+            ("target_error", acacia_binary::Value::Float(0.02)),
             ("screen_thresholds", floats(&[0.4])),
         ]),
     );

@@ -98,7 +98,7 @@ fn tile(id: u32, mesh: AssetId, material: AssetId, transform: Affine3A) -> TileD
         collision: TileCollision3D::None,
         navigation: TileNavigationSource::None,
         navigation_area: None,
-        cast_shadows: true,
+        casts_shadows: true,
         properties: HashMap::new(),
     }
 }

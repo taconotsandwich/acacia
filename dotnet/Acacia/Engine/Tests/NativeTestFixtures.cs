@@ -26,17 +26,17 @@ internal static partial class NativeTestFixtures
     /// Bake a 10x10 walkable grid tile at the requested tile coordinate and
     /// return a pointer to ATIL-encoded bytes (length in <c>out_len</c>).
     /// The caller must free the buffer with
-    /// <see cref="acacia_tiled_nav_free_test_bytes"/>. Returns
+    /// <see cref="acacia_nav3d_tiled_free_test_bytes"/>. Returns
     /// <see cref="IntPtr.Zero"/> on failure.
     /// </summary>
     [LibraryImport("acacia_ffi")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial IntPtr acacia_tiled_nav_bake_test_grid_tile(int x, int z, IntPtr out_len);
+    internal static partial IntPtr acacia_nav3d_tiled_bake_test_grid_tile(int x, int z, IntPtr out_len);
 
-    /// <summary>Free a buffer returned by <see cref="acacia_tiled_nav_bake_test_grid_tile"/>.</summary>
+    /// <summary>Free a buffer returned by <see cref="acacia_nav3d_tiled_bake_test_grid_tile"/>.</summary>
     [LibraryImport("acacia_ffi")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial void acacia_tiled_nav_free_test_bytes(IntPtr ptr, uint len);
+    internal static partial void acacia_nav3d_tiled_free_test_bytes(IntPtr ptr, uint len);
 
     /// <summary>
     /// Install a transient <c>World</c> with a default <c>NavigationWorld</c>

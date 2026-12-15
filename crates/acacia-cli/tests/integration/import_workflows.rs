@@ -5,7 +5,7 @@ use std::{
     process::{Command, Output},
 };
 
-use acacia_asset::{ImportTarget, ImporterSettingValue, ProjectImportStore, hash_file};
+use acacia_asset::{ImportTarget, ProjectImportStore, hash_file};
 use acacia_core::{Aabb3D, AssetId};
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use serde::Deserialize;
@@ -464,9 +464,9 @@ fn validate_scene_projection(
     let texture_setting = model_entry
         .importer()
         .and_then(|importer| importer.settings().get("textures"))
-        .and_then(ImporterSettingValue::as_table)
+        .and_then(acacia_binary::Value::as_table)
         .and_then(|textures| textures.get("textures/reviewed-red.png"))
-        .and_then(ImporterSettingValue::as_str);
+        .and_then(acacia_binary::Value::as_str);
     assert_eq!(texture_setting, Some(TEXTURE_KEY));
 
     let mut actual_outputs: Vec<_> = model_record

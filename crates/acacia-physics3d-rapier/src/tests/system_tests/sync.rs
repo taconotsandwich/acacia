@@ -360,17 +360,29 @@ fn sync_entity_updates_changed_collider_collision_groups() {
 
     backend.sync_entity(entity, &rb, &transform, Some(&collider), Some(&props_a), &config);
     backend.step(&config);
-    assert!(backend.raycast(Vec3::ZERO, Vec3::Z, 10.0, 1).is_some());
-    assert!(backend.raycast(Vec3::ZERO, Vec3::Z, 10.0, 2).is_none());
+    assert!(
+        backend
+            .raycast(Vec3::ZERO, Vec3::Z, 10.0, PhysicsQueryFilter3D::from_layer_mask(1))
+            .is_some()
+    );
+    assert!(
+        backend
+            .raycast(Vec3::ZERO, Vec3::Z, 10.0, PhysicsQueryFilter3D::from_layer_mask(2))
+            .is_none()
+    );
 
     backend.sync_entity(entity, &rb, &transform, Some(&collider), Some(&props_b), &config);
     backend.step(&config);
     assert!(
-        backend.raycast(Vec3::ZERO, Vec3::Z, 10.0, 2).is_some(),
+        backend
+            .raycast(Vec3::ZERO, Vec3::Z, 10.0, PhysicsQueryFilter3D::from_layer_mask(2))
+            .is_some(),
         "updated collision groups should match new layer mask"
     );
     assert!(
-        backend.raycast(Vec3::ZERO, Vec3::Z, 10.0, 1).is_none(),
+        backend
+            .raycast(Vec3::ZERO, Vec3::Z, 10.0, PhysicsQueryFilter3D::from_layer_mask(1))
+            .is_none(),
         "old collision group bit should no longer match"
     );
 }
@@ -400,7 +412,12 @@ fn heightfield_collider_builds_and_receives_raycast() {
     backend.step(&config);
 
     let hit = backend
-        .raycast(Vec3::new(0.0, 2.0, 0.0), Vec3::NEG_Y, 5.0, u32::MAX)
+        .raycast(
+            Vec3::new(0.0, 2.0, 0.0),
+            Vec3::NEG_Y,
+            5.0,
+            PhysicsQueryFilter3D::default(),
+        )
         .expect("heightfield collider should be raycastable");
     assert_eq!(hit.entity, entity);
 }
@@ -417,7 +434,7 @@ fn sync_child_collider_keeps_static_trimesh_un_decomposed() {
     };
     backend.sync_entity(parent, &rb, &make_transform(Vec3::ZERO), None, None, &config);
 
-    let trimesh = EcsCollider::TriMesh {
+    let trimesh = EcsCollider::Mesh {
         vertices: vec![
             Vec3::new(-1.0, -1.0, 5.0),
             Vec3::new(1.0, -1.0, 5.0),
@@ -442,7 +459,7 @@ fn sync_child_collider_keeps_static_trimesh_un_decomposed() {
         "static parent child TriMesh must stay a TriMesh rather than convex decomposition"
     );
 
-    let backface_filtered = backend.raycast_query(
+    let backface_filtered = backend.raycast(
         Vec3::ZERO,
         Vec3::Z,
         10.0,
@@ -496,12 +513,22 @@ fn sync_child_collider_reparents_and_updates_in_place() {
     backend.step(&config);
 
     let hit_b = backend
-        .raycast(Vec3::new(10.0, 2.0, 0.0), Vec3::NEG_Y, 4.0, u32::MAX)
+        .raycast(
+            Vec3::new(10.0, 2.0, 0.0),
+            Vec3::NEG_Y,
+            4.0,
+            PhysicsQueryFilter3D::default(),
+        )
         .expect("reparented child collider should hit under parent_b");
     assert_eq!(hit_b.entity, child);
     assert!(
         backend
-            .raycast(Vec3::new(0.0, 2.0, 0.0), Vec3::NEG_Y, 4.0, u32::MAX)
+            .raycast(
+                Vec3::new(0.0, 2.0, 0.0),
+                Vec3::NEG_Y,
+                4.0,
+                PhysicsQueryFilter3D::default()
+            )
             .is_none(),
         "reparented child collider must no longer hit under parent_a"
     );

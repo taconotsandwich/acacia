@@ -223,11 +223,11 @@ public class TiledNavMeshTests
         Assert.Throws<ObjectDisposedException>(() => mesh.UnloadTile(0, 0));
         Assert.Throws<ObjectDisposedException>(() => mesh.TryFindPath(Vector3.Zero, Vector3.One, out _));
         Assert.Throws<ObjectDisposedException>(() => mesh.FindPath(Vector3.Zero, Vector3.One));
-        Assert.Throws<ObjectDisposedException>(() => NavigationWorld3D.RegisterTiledNavmesh(0u, mesh));
+        Assert.Throws<ObjectDisposedException>(() => NavigationWorld3D.RegisterTiledNavMesh(0u, mesh));
     }
 
     [Fact]
-    public void RegisterTiledNavmesh_RoundTrip()
+    public void RegisterTiledNavMesh_RoundTrip()
     {
         if (!TiledNavMeshFfiAvailability.TiledIsAvailable) return;
 
@@ -241,13 +241,13 @@ public class TiledNavMeshTests
         try
         {
         using var mesh = new TiledNavMesh(10f, 0u);
-            bool registered = NavigationWorld3D.RegisterTiledNavmesh(7u, mesh);
+            bool registered = NavigationWorld3D.RegisterTiledNavMesh(7u, mesh);
             Assert.True(registered, "register must succeed with a NavigationWorld pinned");
 
-            bool unregistered = NavigationWorld3D.UnregisterTiledNavmesh(7u);
+            bool unregistered = NavigationWorld3D.UnregisterTiledNavMesh(7u);
             Assert.True(unregistered, "unregister must remove the entry installed above");
 
-            bool unregisteredAgain = NavigationWorld3D.UnregisterTiledNavmesh(7u);
+            bool unregisteredAgain = NavigationWorld3D.UnregisterTiledNavMesh(7u);
             Assert.False(
                 unregisteredAgain,
                 "second unregister must return false (entry already removed)");
@@ -263,8 +263,8 @@ public class TiledNavMeshTests
     public void TiledNavMesh_Exposes_AgentRegistration_API()
     {
         var world = typeof(NavigationWorld3D);
-        Assert.NotNull(world.GetMethod("RegisterTiledNavmesh", new[] { typeof(uint), typeof(TiledNavMesh) }));
-        Assert.NotNull(world.GetMethod("UnregisterTiledNavmesh", new[] { typeof(uint) }));
+        Assert.NotNull(world.GetMethod("RegisterTiledNavMesh", new[] { typeof(uint), typeof(TiledNavMesh) }));
+        Assert.NotNull(world.GetMethod("UnregisterTiledNavMesh", new[] { typeof(uint) }));
     }
 
     // ---------------------------------------------------------------------
@@ -439,8 +439,8 @@ internal static class TiledNavMeshFfiAvailability
         "acacia_nav3d_tiled_set_streaming_policy_with_retry",
         "acacia_nav3d_tiled_set_filesystem_source",
         "acacia_nav3d_tiled_tick_streaming",
-        "acacia_tiled_nav_bake_test_grid_tile",
-        "acacia_tiled_nav_free_test_bytes",
+        "acacia_nav3d_tiled_bake_test_grid_tile",
+        "acacia_nav3d_tiled_free_test_bytes",
         "acacia_error_get_last",
         "acacia_error_clear");
 
@@ -469,7 +469,7 @@ internal static class TiledNavMeshFfiAvailability
     /// <summary>
     /// Produce ATIL-encoded bytes for a 10x10 walkable grid tile at the given
     /// tile coordinate. Backed by the Rust-side
-    /// <c>acacia_tiled_nav_bake_test_grid_tile</c> helper. Only callable when
+    /// <c>acacia_nav3d_tiled_bake_test_grid_tile</c> helper. Only callable when
     /// <see cref="TiledIsAvailable"/> is true.
     /// </summary>
     public static byte[] BakeGridTile(int tileX, int tileZ)
@@ -478,17 +478,17 @@ internal static class TiledNavMeshFfiAvailability
         try
         {
             Marshal.WriteInt32(lenStorage, 0);
-            IntPtr ptr = NativeTestFixtures.acacia_tiled_nav_bake_test_grid_tile(
+            IntPtr ptr = NativeTestFixtures.acacia_nav3d_tiled_bake_test_grid_tile(
                 tileX,
                 tileZ,
                 lenStorage);
             uint length = (uint)Marshal.ReadInt32(lenStorage);
             if (ptr == IntPtr.Zero || length == 0)
                 throw new InvalidOperationException(
-                    $"acacia_tiled_nav_bake_test_grid_tile failed at ({tileX},{tileZ})");
+                    $"acacia_nav3d_tiled_bake_test_grid_tile failed at ({tileX},{tileZ})");
             var buffer = new byte[length];
             Marshal.Copy(ptr, buffer, 0, (int)length);
-            NativeTestFixtures.acacia_tiled_nav_free_test_bytes(ptr, length);
+            NativeTestFixtures.acacia_nav3d_tiled_free_test_bytes(ptr, length);
             return buffer;
         }
         finally

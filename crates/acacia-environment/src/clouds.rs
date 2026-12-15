@@ -29,7 +29,7 @@ pub struct VolumetricClouds {
     /// Optional weather texture asset, with coverage and type in RG.
     pub weather_map: AssetId,
     /// Whether this layer attenuates the sun's light on the scene.
-    pub cast_shadows: bool,
+    pub casts_shadows: bool,
 }
 
 impl Default for VolumetricClouds {
@@ -43,7 +43,7 @@ impl Default for VolumetricClouds {
             scattering_albedo: 0.9,
             wind: Vec2::ZERO,
             weather_map: AssetId::NIL,
-            cast_shadows: true,
+            casts_shadows: true,
         }
     }
 }
@@ -107,7 +107,7 @@ struct CloudFields {
     scattering_albedo: f32,
     wind: Vec2,
     weather_map: AssetId,
-    cast_shadows: bool,
+    casts_shadows: bool,
 }
 
 impl Default for CloudFields {
@@ -122,7 +122,7 @@ impl Default for CloudFields {
             scattering_albedo: clouds.scattering_albedo,
             wind: clouds.wind,
             weather_map: clouds.weather_map,
-            cast_shadows: clouds.cast_shadows,
+            casts_shadows: clouds.casts_shadows,
         }
     }
 }
@@ -140,7 +140,7 @@ impl TryFrom<CloudFields> for VolumetricClouds {
             scattering_albedo: fields.scattering_albedo,
             wind: fields.wind,
             weather_map: fields.weather_map,
-            cast_shadows: fields.cast_shadows,
+            casts_shadows: fields.casts_shadows,
         };
         clouds.validate()?;
         Ok(clouds)

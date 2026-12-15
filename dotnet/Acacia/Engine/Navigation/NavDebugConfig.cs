@@ -22,7 +22,7 @@ public enum NavDebugFlags : uint
     ObstacleCarve = 1 << 7,
     PreferredVsActual = 1 << 8,
     NextWaypoint = 1 << 9,
-    NavmeshWireframe = 1 << 10,
+    NavMeshWireframe = 1 << 10,
     All = uint.MaxValue,
 }
 

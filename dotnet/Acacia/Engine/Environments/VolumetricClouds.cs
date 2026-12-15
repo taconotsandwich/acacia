@@ -69,10 +69,10 @@ public sealed partial class VolumetricClouds : Component3D
         set { var data = ReadData(); data.WeatherMap = FfiAssetRef.FromGuid(value.Id.Value); WriteData(data); }
     }
 
-    public bool CastShadows
+    public bool CastsShadows
     {
-        get => ReadData().CastShadows != 0;
-        set { var data = ReadData(); data.CastShadows = value ? 1u : 0u; WriteData(data); }
+        get => ReadData().CastsShadows != 0;
+        set { var data = ReadData(); data.CastsShadows = value ? 1u : 0u; WriteData(data); }
     }
 
     private static void ThrowIfFailed(StatusCode status)

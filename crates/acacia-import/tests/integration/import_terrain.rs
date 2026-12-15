@@ -2,7 +2,7 @@ use std::collections::BTreeSet;
 use std::fs;
 use std::path::Path;
 
-use acacia_asset::{AssetKey, ImportTarget, ImporterSettingValue, ImporterSettings, ProjectImportStore};
+use acacia_asset::{AssetKey, ImportTarget, ImporterSettings, ProjectImportStore};
 
 use acacia_import::{ArtifactChangeKind, ImportOutcome, ProjectImportService};
 
@@ -23,51 +23,51 @@ fn image_settings(
     let mut root = defaults.values().clone();
     root.insert(
         "asset_kind".to_string(),
-        ImporterSettingValue::String("terrain".to_string()),
+        acacia_binary::Value::String("terrain".to_string()),
     );
     let terrain = root
         .get_mut("terrain")
-        .and_then(ImporterSettingValue::as_table_mut)
+        .and_then(acacia_binary::Value::as_table_mut)
         .expect("terrain settings table");
-    terrain.insert("resolution".to_string(), ImporterSettingValue::Integer(5));
-    terrain.insert("tile_world_size".to_string(), ImporterSettingValue::Float(4.0));
+    terrain.insert("resolution".to_string(), acacia_binary::Value::Integer(5));
+    terrain.insert("tile_world_size".to_string(), acacia_binary::Value::Float(4.0));
     terrain.insert(
         "height_range".to_string(),
-        ImporterSettingValue::Array(vec![
-            ImporterSettingValue::Float(-10.0),
-            ImporterSettingValue::Float(90.0),
+        acacia_binary::Value::Array(vec![
+            acacia_binary::Value::Float(-10.0),
+            acacia_binary::Value::Float(90.0),
         ]),
     );
     terrain.insert(
         "format".to_string(),
-        ImporterSettingValue::String("r32_float".to_string()),
+        acacia_binary::Value::String("r32_float".to_string()),
     );
     terrain.insert(
         "r32_height_range".to_string(),
-        ImporterSettingValue::Array(vec![
-            ImporterSettingValue::Float(-10.0),
-            ImporterSettingValue::Float(90.0),
+        acacia_binary::Value::Array(vec![
+            acacia_binary::Value::Float(-10.0),
+            acacia_binary::Value::Float(90.0),
         ]),
     );
     terrain.insert(
         "tile_coordinates".to_string(),
-        ImporterSettingValue::Array(vec![ImporterSettingValue::Integer(2), ImporterSettingValue::Integer(3)]),
+        acacia_binary::Value::Array(vec![acacia_binary::Value::Integer(2), acacia_binary::Value::Integer(3)]),
     );
     terrain.insert(
         "splatmaps".to_string(),
-        ImporterSettingValue::Array(
+        acacia_binary::Value::Array(
             splatmaps
                 .iter()
-                .map(|path| ImporterSettingValue::String((*path).to_string()))
+                .map(|path| acacia_binary::Value::String((*path).to_string()))
                 .collect(),
         ),
     );
-    terrain.insert("holes".to_string(), ImporterSettingValue::String(holes.to_string()));
+    terrain.insert("holes".to_string(), acacia_binary::Value::String(holes.to_string()));
     terrain.insert(
         "detail_density".to_string(),
-        ImporterSettingValue::String(detail_density.to_string()),
+        acacia_binary::Value::String(detail_density.to_string()),
     );
-    terrain.insert("split".to_string(), ImporterSettingValue::Integer(split));
+    terrain.insert("split".to_string(), acacia_binary::Value::Integer(split));
     ImporterSettings::new(root).expect("valid terrain image settings")
 }
 
@@ -223,9 +223,9 @@ fn editing_terrain_settings_marks_the_asset_stale_and_reimports_it() {
     let mut changed_values = image_settings(&import_service, 1, &[], "", "").values().clone();
     let changed_terrain = changed_values
         .get_mut("terrain")
-        .and_then(ImporterSettingValue::as_table_mut)
+        .and_then(acacia_binary::Value::as_table_mut)
         .expect("changed terrain settings table");
-    changed_terrain.insert("tile_world_size".to_string(), ImporterSettingValue::Float(8.0));
+    changed_terrain.insert("tile_world_size".to_string(), acacia_binary::Value::Float(8.0));
     let changed_settings = ImporterSettings::new(changed_values).expect("valid changed terrain settings");
     let configured_id = import_service
         .configure_importer_settings(&source, changed_settings)

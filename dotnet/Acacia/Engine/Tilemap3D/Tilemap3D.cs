@@ -80,15 +80,15 @@ public sealed partial class Tilemap3D : Component3D
     }
 
     /// <summary>Whether the tiles cast shadows, combined with each tile's own setting.</summary>
-    public unsafe bool CastShadows
+    public unsafe bool CastsShadows
     {
         get
         {
             byte cast;
-            ThrowIfFailed(NativeMethods.acacia_tilemap3d_get_cast_shadows(Entity.Inner, (IntPtr)(&cast)));
+            ThrowIfFailed(NativeMethods.acacia_tilemap3d_get_casts_shadows(Entity.Inner, (IntPtr)(&cast)));
             return cast != 0;
         }
-        set => ThrowIfFailed(NativeMethods.acacia_tilemap3d_set_cast_shadows(Entity.Inner, value ? (byte)1 : (byte)0));
+        set => ThrowIfFailed(NativeMethods.acacia_tilemap3d_set_casts_shadows(Entity.Inner, value ? (byte)1 : (byte)0));
     }
 
     /// <summary>The cells the tilemap stores tiles for.</summary>

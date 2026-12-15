@@ -373,7 +373,7 @@ pub(crate) fn inferred_ffi_package(name: &str) -> Option<&'static str> {
         || name.starts_with("acacia_physics_debug")
         || name.starts_with("acacia_rigidbody3d")
         || name.starts_with("acacia_sphere_collider")
-        || name.starts_with("acacia_trimesh_collider")
+        || name.starts_with("acacia_mesh_collider")
     {
         return Some("acacia-physics3d");
     }

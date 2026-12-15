@@ -134,11 +134,11 @@ fn query_3d(world: &acacia_physics3d::PhysicsWorld3D, ray: &GeometryRay, listene
     // without losing a wall behind it. Physics owns these temporary hit buffers.
     if listener.is_some() {
         world
-            .raycast_all_query(ray.listener, direction, distance, filter)
+            .raycast_all(ray.listener, direction, distance, filter)
             .iter()
             .any(|hit| Some(hit.entity) != listener)
     } else {
-        world.raycast_query(ray.listener, direction, distance, filter).is_some()
+        world.raycast(ray.listener, direction, distance, filter).is_some()
     }
 }
 
@@ -148,7 +148,7 @@ fn crossed_3d(world: &acacia_physics3d::PhysicsWorld3D, ray: &GeometryRay) -> Ve
         return Vec::new();
     };
     world
-        .raycast_all_query(ray.listener, direction, distance, filter)
+        .raycast_all(ray.listener, direction, distance, filter)
         .iter()
         .map(|hit| hit.entity)
         .collect()

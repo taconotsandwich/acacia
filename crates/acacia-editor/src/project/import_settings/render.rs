@@ -1,4 +1,4 @@
-use acacia_asset::{ImporterSettingType, ImporterSettingValue, ImporterSettings, ImporterSettingsSchema};
+use acacia_asset::{ImporterSettingType, ImporterSettings, ImporterSettingsSchema};
 
 use crate::state::InspectorField;
 
@@ -34,7 +34,7 @@ fn render_setting(
     label_path: &[&str],
     pointer: &str,
     setting_type: &ImporterSettingType,
-    value: &ImporterSettingValue,
+    value: &acacia_binary::Value,
 ) -> Result<(), String> {
     if let ImporterSettingType::Optional {
         value: setting_type, ..
@@ -43,7 +43,7 @@ fn render_setting(
         return render_setting(rows, label_path, pointer, setting_type, value);
     }
     if let ImporterSettingType::Object { fields } = setting_type {
-        let ImporterSettingValue::Table(values) = value else {
+        let acacia_binary::Value::Table(values) = value else {
             return Err(format!("importer setting '{pointer}' does not match its object schema"));
         };
         for (key, nested_type) in fields {

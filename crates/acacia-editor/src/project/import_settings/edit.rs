@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use acacia_asset::{AssetRegistryError, ImporterSettingValue, ImporterSettings};
+use acacia_asset::{AssetRegistryError, ImporterSettings};
 use acacia_import::{ImportOptions, ProjectImportService};
 
 use crate::state::EditorState;
@@ -114,7 +114,7 @@ pub(in crate::project) fn set_project_importer_setting_journaled(
 fn replace_setting(
     current: &ImporterSettings,
     segments: &[String],
-    replacement: ImporterSettingValue,
+    replacement: acacia_binary::Value,
     setting_pointer: &str,
 ) -> Result<ImporterSettings, EditorProjectError> {
     let mut values = current.values().clone();
@@ -131,9 +131,9 @@ fn replace_setting(
 }
 
 fn replace_setting_value(
-    values: &mut BTreeMap<String, ImporterSettingValue>,
+    values: &mut BTreeMap<String, acacia_binary::Value>,
     segments: &[String],
-    replacement: ImporterSettingValue,
+    replacement: acacia_binary::Value,
 ) -> Result<(), String> {
     let (segment, rest) = segments
         .split_first()

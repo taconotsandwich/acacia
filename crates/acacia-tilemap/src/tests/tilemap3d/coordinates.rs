@@ -9,7 +9,7 @@ fn new_tilemap3d_has_unit_cells_centred_tiles_and_shadows() {
     let tilemap = Tilemap3D::new();
     assert_eq!(tilemap.cell_size(), Vec3::ONE);
     assert_eq!(tilemap.tile_anchor(), Vec3::splat(0.5));
-    assert!(tilemap.cast_shadows());
+    assert!(tilemap.casts_shadows());
     assert_eq!(tilemap.cell_bounds(), BoundsInt::default());
     assert_eq!(tilemap.used_cell_count(), 0);
 }
@@ -103,13 +103,13 @@ fn settings_refuse_bad_values_and_restamp_every_chunk() {
 
     let revision = tilemap.revision();
     tilemap.set_cell_size(Vec3::ONE).unwrap();
-    tilemap.set_cast_shadows(true);
+    tilemap.set_casts_shadows(true);
     assert_eq!(tilemap.revision(), revision, "unchanged settings change nothing");
 
     let changes: [fn(&mut Tilemap3D); 3] = [
         |t| t.set_cell_size(Vec3::splat(2.0)).unwrap(),
         |t| t.set_tile_anchor(Vec3::ZERO).unwrap(),
-        |t| t.set_cast_shadows(false),
+        |t| t.set_casts_shadows(false),
     ];
     for change in changes {
         let before = tilemap.revision();

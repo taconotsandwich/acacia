@@ -9,8 +9,7 @@ use acacia_editor::state::{
 
 use super::defaults::timeline_scene_nodes;
 use super::descriptor::{
-    TimelineClipTable, TimelineTrackDescriptor, timeline_clip_field_key, timeline_track_descriptor,
-    timeline_track_types,
+    TimelineTrackDescriptor, timeline_clip_field_key, timeline_track_descriptor, timeline_track_types,
 };
 use super::fields::{
     TimelineChoices, TimelineSceneNodes, clip_field_views, clip_key_views, marker_views, slot_views, track_field_views,
@@ -68,7 +67,7 @@ fn retired_track_diagnostic(asset_label: &str, table: &acacia_binary::Table) -> 
 /// edit finds its way back to this clip. A locked track's rows only read.
 fn timeline_clip_payload(
     descriptor: &dyn TimelineTrackDescriptor,
-    clip: &TimelineClipTable,
+    clip: &acacia_binary::Table,
     track_id: &str,
     clip_id: &str,
     locked: bool,

@@ -2389,7 +2389,7 @@ struct acacia_ffi_volumetric_clouds {
     float scattering_albedo;
     acacia_vec2 wind;
     acacia_asset_ref_t weather_map;
-    uint32_t cast_shadows;
+    uint32_t casts_shadows;
 };
 
 struct acacia_nav_mesh_hit2_d_ffi {
@@ -3864,7 +3864,7 @@ acacia_status_code acacia_cylinder_collider_get(acacia_entity entity, acacia_cyl
 acacia_status_code acacia_cylinder_collider_set(acacia_entity entity, const acacia_cylinder_collider* data);
 acacia_status_code acacia_cone_collider_get(acacia_entity entity, acacia_cone_collider* out);
 acacia_status_code acacia_cone_collider_set(acacia_entity entity, const acacia_cone_collider* data);
-acacia_status_code acacia_trimesh_collider_set(acacia_entity entity, const float* vertices_ptr, int32_t vertex_count, const uint32_t* indices_ptr, int32_t triangle_count);
+acacia_status_code acacia_mesh_collider_set(acacia_entity entity, const float* vertices_ptr, int32_t vertex_count, const uint32_t* indices_ptr, int32_t triangle_count);
 acacia_status_code acacia_heightfield_collider_set(acacia_entity entity, const float* heights_ptr, int32_t rows, int32_t cols, float scale_x, float scale_y, float scale_z);
 acacia_status_code acacia_collider2d_get_type(acacia_entity entity, uint8_t* out);
 acacia_status_code acacia_collider_props2d_get(acacia_entity entity, acacia_collider_props2_d* out);
@@ -4504,7 +4504,7 @@ acacia_status_code acacia_rigidbody3d_wake_up(acacia_entity entity);
 acacia_status_code acacia_rigidbody3d_sleep(acacia_entity entity);
 acacia_status_code acacia_rigidbody2d_get(acacia_entity entity, acacia_rigidbody2_d* out);
 acacia_status_code acacia_rigidbody2d_set(acacia_entity entity, const acacia_rigidbody2_d* data);
-acacia_status_code acacia_rigidbody2d_add_force(acacia_entity entity, const acacia_vec2* force, uint8_t mode);
+acacia_status_code acacia_rigidbody2d_add_force(acacia_entity entity, const acacia_vec2* force);
 acacia_status_code acacia_rigidbody2d_add_impulse(acacia_entity entity, const acacia_vec2* impulse);
 acacia_status_code acacia_rigidbody2d_add_torque(acacia_entity entity, float torque);
 acacia_status_code acacia_rigidbody2d_add_torque_impulse(acacia_entity entity, float impulse);
@@ -4685,8 +4685,8 @@ acacia_status_code acacia_tilemap3d_get_cell_size(acacia_entity entity, acacia_v
 acacia_status_code acacia_tilemap3d_set_cell_size(acacia_entity entity, acacia_vec3 cell_size);
 acacia_status_code acacia_tilemap3d_get_tile_anchor(acacia_entity entity, acacia_vec3* out_tile_anchor);
 acacia_status_code acacia_tilemap3d_set_tile_anchor(acacia_entity entity, acacia_vec3 tile_anchor);
-acacia_status_code acacia_tilemap3d_get_cast_shadows(acacia_entity entity, uint8_t* out_cast_shadows);
-acacia_status_code acacia_tilemap3d_set_cast_shadows(acacia_entity entity, uint8_t cast_shadows);
+acacia_status_code acacia_tilemap3d_get_casts_shadows(acacia_entity entity, uint8_t* out_casts_shadows);
+acacia_status_code acacia_tilemap3d_set_casts_shadows(acacia_entity entity, uint8_t casts_shadows);
 acacia_status_code acacia_tilemap3d_cell_has_collision(acacia_entity entity, int32_t x, int32_t y, int32_t z, uint8_t* out_has_collision);
 acacia_status_code acacia_tilemap3d_tile_has_collision(acacia_entity entity, int32_t tile_id, uint8_t* out_has_collision);
 acacia_status_code acacia_tilemap3d_tile_property_bool(acacia_entity entity, int32_t tile_id, const uint8_t* key_ptr, int32_t key_len, uint8_t* out_value, uint8_t* out_found);

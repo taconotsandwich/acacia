@@ -35,8 +35,7 @@ use collider::{
     acacia_box_collider3d_get, acacia_box_collider3d_set, acacia_capsule_collider3d_get, acacia_capsule_collider3d_set,
     acacia_collider_props3d_get, acacia_collider_props3d_set, acacia_collider3d_get_type, acacia_cone_collider_get,
     acacia_cone_collider_set, acacia_cylinder_collider_get, acacia_cylinder_collider_set,
-    acacia_heightfield_collider_set, acacia_sphere_collider_get, acacia_sphere_collider_set,
-    acacia_trimesh_collider_set,
+    acacia_heightfield_collider_set, acacia_mesh_collider_set, acacia_sphere_collider_get, acacia_sphere_collider_set,
 };
 use joints::{acacia_joint3d_get, acacia_joint3d_remove, acacia_joint3d_set};
 use physics_debug::{acacia_physics_debug_set_enabled, acacia_physics_debug_set_flags};
@@ -114,7 +113,7 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_rigidbody3d_wake_up,
         acacia_sphere_collider_get,
         acacia_sphere_collider_set,
-        acacia_trimesh_collider_set,
+        acacia_mesh_collider_set,
     ],
 }
 

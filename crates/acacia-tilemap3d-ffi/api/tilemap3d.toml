@@ -154,20 +154,20 @@ params = [
 doc = "Set the tile anchor, a finite fraction of a cell. Defers during script dispatch."
 
 [[functions]]
-name = "acacia_tilemap3d_get_cast_shadows"
+name = "acacia_tilemap3d_get_casts_shadows"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
-    { name = "out_cast_shadows", type = "*mut u8" },
+    { name = "out_casts_shadows", type = "*mut u8" },
 ]
 doc = "Read whether the tiles cast shadows: 1 or 0. During deferred dispatch the calling script's pending write is visible."
 
 [[functions]]
-name = "acacia_tilemap3d_set_cast_shadows"
+name = "acacia_tilemap3d_set_casts_shadows"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
-    { name = "cast_shadows", type = "u8" },
+    { name = "casts_shadows", type = "u8" },
 ]
 doc = "Set whether the tiles cast shadows; nonzero is true. Defers during script dispatch."
 

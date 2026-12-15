@@ -1,4 +1,4 @@
-//! Tilemap3D collision: one `Collider3D::TriMesh` child entity per chunk.
+//! Tilemap3D collision: one `Collider3D::Mesh` child entity per chunk.
 //!
 //! Generation is opt-in like Tilemap2D's: it runs only for tilemaps whose
 //! entity carries a `Rigidbody3D`, and each chunk child resolves onto that

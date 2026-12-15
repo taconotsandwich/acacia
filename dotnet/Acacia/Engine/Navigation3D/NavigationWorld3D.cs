@@ -55,7 +55,7 @@ public static class NavigationWorld3D
     /// <paramref name="agentTypeId"/>. Returns <c>null</c> when no navmesh is
     /// loaded for that agent type.
     /// </summary>
-    public static NavMeshStats? NavmeshStats(int agentTypeId)
+    public static NavMeshStats? NavMeshStats(int agentTypeId)
     {
         unsafe
         {
@@ -63,7 +63,7 @@ public static class NavigationWorld3D
             byte ok = NativeMethods.acacia_nav_debug_get_stats(
                 (uint)agentTypeId,
                 (IntPtr)(&stats));
-            if (!NavigationGuards.ReadBoolByte(ok, nameof(NavmeshStats)))
+            if (!NavigationGuards.ReadBoolByte(ok, nameof(NavMeshStats)))
                 return null;
             return new NavMeshStats(
                 stats.EstimatedBytes,
@@ -80,23 +80,23 @@ public static class NavigationWorld3D
     /// for <paramref name="agentTypeId"/>. Tile loads and unloads become
     /// visible to ECS agents on the next system tick.
     /// </summary>
-    public static bool RegisterTiledNavmesh(uint agentTypeId, TiledNavMesh mesh)
+    public static bool RegisterTiledNavMesh(uint agentTypeId, TiledNavMesh mesh)
     {
         ArgumentNullException.ThrowIfNull(mesh);
         return NavigationGuards.ReadBoolByte(
             NativeMethods.acacia_nav3d_world_register_tiled(agentTypeId, mesh.Handle),
-            nameof(RegisterTiledNavmesh));
+            nameof(RegisterTiledNavMesh));
     }
 
     /// <summary>
     /// Unregister the tiled navmesh for <paramref name="agentTypeId"/>. Returns
     /// <c>true</c> when an entry was removed.
     /// </summary>
-    public static bool UnregisterTiledNavmesh(uint agentTypeId)
+    public static bool UnregisterTiledNavMesh(uint agentTypeId)
     {
         return NavigationGuards.ReadBoolByte(
             NativeMethods.acacia_nav3d_world_unregister_tiled(agentTypeId),
-            nameof(UnregisterTiledNavmesh));
+            nameof(UnregisterTiledNavMesh));
     }
 
     /// <summary>

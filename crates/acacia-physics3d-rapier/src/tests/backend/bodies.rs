@@ -270,7 +270,12 @@
 
         step_world(&mut world, 1);
 
-        let hit = world.raycast(Vec3::ZERO, Vec3::Z, 100.0, Group::GROUP_1.bits());
+        let hit = world.raycast(
+            Vec3::ZERO,
+            Vec3::Z,
+            100.0,
+            acacia_physics3d::queries::PhysicsQueryFilter3D::from_layer_mask(Group::GROUP_1.bits()),
+        );
         assert!(
             hit.is_none(),
             "layer mask should block hit against GROUP_2 collider"
@@ -292,7 +297,12 @@
 
         step_world(&mut world, 1);
 
-        let hit = world.raycast(Vec3::ZERO, Vec3::Z, 100.0, Group::GROUP_1.bits());
+        let hit = world.raycast(
+            Vec3::ZERO,
+            Vec3::Z,
+            100.0,
+            acacia_physics3d::queries::PhysicsQueryFilter3D::from_layer_mask(Group::GROUP_1.bits()),
+        );
         assert!(hit.is_some(), "GROUP_1 mask should match GROUP_1 collider");
         assert_eq!(hit.unwrap().entity, entity);
     }

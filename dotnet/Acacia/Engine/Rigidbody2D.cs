@@ -173,19 +173,7 @@ public sealed partial class Rigidbody2D : Component2D
         unsafe
         {
             var f = new Vec2 { X = force.X, Y = force.Y };
-            NativeMethods.acacia_rigidbody2d_add_force(Entity.Inner, (nint)(&f), (byte)ForceMode.Force);
-        }
-    }
-
-    /// <summary>Queue a force using the specified mode.</summary>
-    public void AddForce(Vector2 force, ForceMode mode)
-    {
-        force = PhysicsGuards.RequireFinite(force, nameof(force));
-        mode = PhysicsGuards.RequireForceMode(mode, nameof(mode));
-        unsafe
-        {
-            var f = new Vec2 { X = force.X, Y = force.Y };
-            NativeMethods.acacia_rigidbody2d_add_force(Entity.Inner, (nint)(&f), (byte)mode);
+            NativeMethods.acacia_rigidbody2d_add_force(Entity.Inner, (nint)(&f));
         }
     }
 
@@ -236,14 +224,4 @@ public sealed partial class Rigidbody2D : Component2D
 
     /// <summary>Wake up a sleeping body so it participates in physics again.</summary>
     public void WakeUp() => NativeMethods.acacia_rigidbody2d_wake_up(Entity.Inner);
-}
-
-/// <summary>
-/// 2D force application mode. <see cref="Force"/> is integrated over the next
-/// step; <see cref="Impulse"/> is applied instantly.
-/// </summary>
-public enum ForceMode : byte
-{
-    Force = 0,
-    Impulse = 1,
 }

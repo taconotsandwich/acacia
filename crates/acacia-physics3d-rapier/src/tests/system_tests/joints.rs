@@ -102,7 +102,7 @@ fn get_mass_returns_value_for_body_with_collider() {
     let entity = Entity::new(1, 1);
     let handle = world.insert_body(entity, RigidBodyBuilder::dynamic().build());
     world.insert_collider(entity, ColliderBuilder::ball(1.0).density(1.0).build(), handle);
-    let mass = world.get_mass(entity).unwrap();
+    let mass = world.mass(entity).unwrap();
     assert!(mass > 0.0, "mass should be positive, got {mass}");
 }
 
@@ -538,7 +538,7 @@ fn generic_joint_sync_locks_requested_axes_and_constrains_motion() {
 #[test]
 fn get_mass_reflects_non_unit_mass_and_missing_entity() {
     let mut world = RapierBackend3D::new();
-    assert_eq!(world.get_mass(Entity::new(99, 1)), None);
+    assert_eq!(world.mass(Entity::new(99, 1)), None);
 
     let entity = Entity::new(1, 1);
     let rb = Rigidbody3D {
@@ -558,7 +558,7 @@ fn get_mass_reflects_non_unit_mass_and_missing_entity() {
         None,
         &PhysicsConfig3D::default(),
     );
-    let mass = world.get_mass(entity).expect("synced body should report mass");
+    let mass = world.mass(entity).expect("synced body should report mass");
     assert!((mass - 5.0).abs() < 1e-4, "expected mass 5.0, got {mass}");
 }
 

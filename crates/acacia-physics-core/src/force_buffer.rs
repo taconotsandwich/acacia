@@ -2,16 +2,6 @@
 
 use acacia_core::Entity;
 use acacia_ecs::Resource;
-use serde::{Deserialize, Serialize};
-
-/// Force application mode used by [`ForceBuffer::add`].
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum ForceMode {
-    #[default]
-    Force,
-    Impulse,
-}
 
 /// Queued force/impulse/torque entry parameterized by linear vector `V` and torque `T`.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -52,13 +42,6 @@ impl<V, T> Default for ForceBuffer<V, T> {
 impl<V, T> ForceBuffer<V, T> {
     pub fn new() -> Self {
         Self::default()
-    }
-
-    pub fn add(&mut self, entity: Entity, force: V, mode: ForceMode) {
-        match mode {
-            ForceMode::Force => self.add_force(entity, force),
-            ForceMode::Impulse => self.add_impulse(entity, force),
-        }
     }
 
     pub fn add_force(&mut self, entity: Entity, force: V) {

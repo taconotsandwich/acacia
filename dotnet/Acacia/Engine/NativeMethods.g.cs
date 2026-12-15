@@ -20935,24 +20935,24 @@ internal static partial class NativeMethods
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
     /// <summary>Set a triangle mesh collider from raw vertex and index data.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_trimesh_collider_set")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_mesh_collider_set")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_trimesh_collider_set_native(Entity entity, IntPtr vertices_ptr, int vertex_count, IntPtr indices_ptr, int triangle_count);
+    private static partial StatusCode acacia_mesh_collider_set_native(Entity entity, IntPtr vertices_ptr, int vertex_count, IntPtr indices_ptr, int triangle_count);
 
-    internal static StatusCode acacia_trimesh_collider_set(Entity entity, IntPtr vertices_ptr, int vertex_count, IntPtr indices_ptr, int triangle_count)
+    internal static StatusCode acacia_mesh_collider_set(Entity entity, IntPtr vertices_ptr, int vertex_count, IntPtr indices_ptr, int triangle_count)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_trimesh_collider_set_native(entity, vertices_ptr, vertex_count, indices_ptr, triangle_count);
+            return acacia_mesh_collider_set_native(entity, vertices_ptr, vertex_count, indices_ptr, triangle_count);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_trimesh_collider_set_native(entity, vertices_ptr, vertex_count, indices_ptr, triangle_count);
+            return acacia_mesh_collider_set_native(entity, vertices_ptr, vertex_count, indices_ptr, triangle_count);
         }
         finally
         {
-            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_trimesh_collider_set", __ffiStart);
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_mesh_collider_set", __ffiStart);
         }
     }
 
@@ -35749,21 +35749,21 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
-    /// <summary>Push a force or impulse into the 2D force buffer. `mode` is 0 for ForceMode::Force, 1 for ForceMode::Impulse.</summary>
+    /// <summary>Push a continuous force into the 2D force buffer.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_rigidbody2d_add_force")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_rigidbody2d_add_force_native(Entity entity, IntPtr force, byte mode);
+    private static partial StatusCode acacia_rigidbody2d_add_force_native(Entity entity, IntPtr force);
 
-    internal static StatusCode acacia_rigidbody2d_add_force(Entity entity, IntPtr force, byte mode)
+    internal static StatusCode acacia_rigidbody2d_add_force(Entity entity, IntPtr force)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_rigidbody2d_add_force_native(entity, force, mode);
+            return acacia_rigidbody2d_add_force_native(entity, force);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_rigidbody2d_add_force_native(entity, force, mode);
+            return acacia_rigidbody2d_add_force_native(entity, force);
         }
         finally
         {
@@ -35773,7 +35773,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
-    /// <summary>Apply an instant impulse to the rigidbody (shorthand for add_force with mode = Impulse).</summary>
+    /// <summary>Push an instant impulse into the 2D force buffer.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_rigidbody2d_add_impulse")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_rigidbody2d_add_impulse_native(Entity entity, IntPtr impulse);
@@ -40047,48 +40047,48 @@ internal static partial class NativeMethods
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP3D
     /// <summary>Read whether the tiles cast shadows: 1 or 0. During deferred dispatch the calling script's pending write is visible.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap3d_get_cast_shadows")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap3d_get_casts_shadows")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_tilemap3d_get_cast_shadows_native(Entity entity, IntPtr out_cast_shadows);
+    private static partial StatusCode acacia_tilemap3d_get_casts_shadows_native(Entity entity, IntPtr out_casts_shadows);
 
-    internal static StatusCode acacia_tilemap3d_get_cast_shadows(Entity entity, IntPtr out_cast_shadows)
+    internal static StatusCode acacia_tilemap3d_get_casts_shadows(Entity entity, IntPtr out_casts_shadows)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_tilemap3d_get_cast_shadows_native(entity, out_cast_shadows);
+            return acacia_tilemap3d_get_casts_shadows_native(entity, out_casts_shadows);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_tilemap3d_get_cast_shadows_native(entity, out_cast_shadows);
+            return acacia_tilemap3d_get_casts_shadows_native(entity, out_casts_shadows);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap3d_get_cast_shadows", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap3d_get_casts_shadows", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP3D
     /// <summary>Set whether the tiles cast shadows; nonzero is true. Defers during script dispatch.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap3d_set_cast_shadows")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap3d_set_casts_shadows")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_tilemap3d_set_cast_shadows_native(Entity entity, byte cast_shadows);
+    private static partial StatusCode acacia_tilemap3d_set_casts_shadows_native(Entity entity, byte casts_shadows);
 
-    internal static StatusCode acacia_tilemap3d_set_cast_shadows(Entity entity, byte cast_shadows)
+    internal static StatusCode acacia_tilemap3d_set_casts_shadows(Entity entity, byte casts_shadows)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_tilemap3d_set_cast_shadows_native(entity, cast_shadows);
+            return acacia_tilemap3d_set_casts_shadows_native(entity, casts_shadows);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_tilemap3d_set_cast_shadows_native(entity, cast_shadows);
+            return acacia_tilemap3d_set_casts_shadows_native(entity, casts_shadows);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap3d_set_cast_shadows", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap3d_set_casts_shadows", __ffiStart);
         }
     }
 

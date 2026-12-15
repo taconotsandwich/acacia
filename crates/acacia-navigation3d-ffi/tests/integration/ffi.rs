@@ -34,11 +34,11 @@ const FFI_TRUE: u8 = 1;
 const FFI_ERROR: u8 = 255;
 
 const TEST_FIXTURE_EXPORTS: [&str; 5] = [
+    "acacia_nav3d_tiled_bake_test_grid_tile",
+    "acacia_nav3d_tiled_free_test_bytes",
     "acacia_test_world_install",
     "acacia_test_world_register_component",
     "acacia_test_world_uninstall",
-    "acacia_tiled_nav_bake_test_grid_tile",
-    "acacia_tiled_nav_free_test_bytes",
 ];
 
 #[test]

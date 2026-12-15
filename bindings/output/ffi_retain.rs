@@ -2291,6 +2291,8 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_mesh_asset_index_count();
         #[cfg(feature = "acacia-rendering3d")]
         fn acacia_mesh_asset_vertex_count();
+        #[cfg(feature = "acacia-physics3d")]
+        fn acacia_mesh_collider_set();
         #[cfg(feature = "acacia-rendering3d")]
         fn acacia_mesh_create_from_data();
         #[cfg(feature = "acacia-rendering3d")]
@@ -3247,7 +3249,7 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-tilemap3d")]
         fn acacia_tilemap3d_compress_bounds();
         #[cfg(feature = "acacia-tilemap3d")]
-        fn acacia_tilemap3d_get_cast_shadows();
+        fn acacia_tilemap3d_get_casts_shadows();
         #[cfg(feature = "acacia-tilemap3d")]
         fn acacia_tilemap3d_get_cell_bounds();
         #[cfg(feature = "acacia-tilemap3d")]
@@ -3269,7 +3271,7 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-tilemap3d")]
         fn acacia_tilemap3d_resize_bounds();
         #[cfg(feature = "acacia-tilemap3d")]
-        fn acacia_tilemap3d_set_cast_shadows();
+        fn acacia_tilemap3d_set_casts_shadows();
         #[cfg(feature = "acacia-tilemap3d")]
         fn acacia_tilemap3d_set_cell_size();
         #[cfg(feature = "acacia-tilemap3d")]
@@ -3414,8 +3416,6 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_transform3d_set_position_batch();
         #[cfg(feature = "dimension-3d")]
         fn acacia_transform3d_teleport();
-        #[cfg(feature = "acacia-physics3d")]
-        fn acacia_trimesh_collider_set();
         #[cfg(feature = "acacia-tweening")]
         fn acacia_tween_active_count();
         #[cfg(feature = "acacia-tweening")]
@@ -6059,6 +6059,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_mesh_asset_index_count as *const () as usize);
     #[cfg(feature = "acacia-rendering3d")]
     black_box(acacia_mesh_asset_vertex_count as *const () as usize);
+    #[cfg(feature = "acacia-physics3d")]
+    black_box(acacia_mesh_collider_set as *const () as usize);
     #[cfg(feature = "acacia-rendering3d")]
     black_box(acacia_mesh_create_from_data as *const () as usize);
     #[cfg(feature = "acacia-rendering3d")]
@@ -7015,7 +7017,7 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-tilemap3d")]
     black_box(acacia_tilemap3d_compress_bounds as *const () as usize);
     #[cfg(feature = "acacia-tilemap3d")]
-    black_box(acacia_tilemap3d_get_cast_shadows as *const () as usize);
+    black_box(acacia_tilemap3d_get_casts_shadows as *const () as usize);
     #[cfg(feature = "acacia-tilemap3d")]
     black_box(acacia_tilemap3d_get_cell_bounds as *const () as usize);
     #[cfg(feature = "acacia-tilemap3d")]
@@ -7037,7 +7039,7 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-tilemap3d")]
     black_box(acacia_tilemap3d_resize_bounds as *const () as usize);
     #[cfg(feature = "acacia-tilemap3d")]
-    black_box(acacia_tilemap3d_set_cast_shadows as *const () as usize);
+    black_box(acacia_tilemap3d_set_casts_shadows as *const () as usize);
     #[cfg(feature = "acacia-tilemap3d")]
     black_box(acacia_tilemap3d_set_cell_size as *const () as usize);
     #[cfg(feature = "acacia-tilemap3d")]
@@ -7182,8 +7184,6 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_transform3d_set_position_batch as *const () as usize);
     #[cfg(feature = "dimension-3d")]
     black_box(acacia_transform3d_teleport as *const () as usize);
-    #[cfg(feature = "acacia-physics3d")]
-    black_box(acacia_trimesh_collider_set as *const () as usize);
     #[cfg(feature = "acacia-tweening")]
     black_box(acacia_tween_active_count as *const () as usize);
     #[cfg(feature = "acacia-tweening")]

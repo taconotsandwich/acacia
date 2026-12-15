@@ -4,5 +4,5 @@ pub const COLLIDER_TYPE_CAPSULE: u8 = 2;
 pub const COLLIDER_TYPE_CYLINDER: u8 = 3;
 pub const COLLIDER_TYPE_CONE: u8 = 4;
 pub const COLLIDER_TYPE_CONVEX_HULL: u8 = 5;
-pub const COLLIDER_TYPE_TRIMESH: u8 = 6;
+pub const COLLIDER_TYPE_MESH: u8 = 6;
 pub const COLLIDER_TYPE_HEIGHTFIELD: u8 = 7;

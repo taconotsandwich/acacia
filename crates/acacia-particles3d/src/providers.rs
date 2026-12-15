@@ -14,7 +14,7 @@ impl CollisionProvider for PhysicsCollisionProvider3D<'_> {
         if max_distance <= 1.0e-6 || !max_distance.is_finite() {
             return None;
         }
-        let hit = self.world.raycast_query(
+        let hit = self.world.raycast(
             prev,
             delta,
             max_distance,

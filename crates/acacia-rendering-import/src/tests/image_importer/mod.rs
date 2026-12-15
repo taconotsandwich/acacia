@@ -1,5 +1,5 @@
 use super::*;
-use acacia_asset::{ImporterSettingValue, ImporterSettings};
+use acacia_asset::ImporterSettings;
 use acacia_core::AssetId;
 use acacia_loader::{AssetLoader, LoadContext};
 use image::RgbaImage;
@@ -18,20 +18,20 @@ fn settings(asset_kind: &str, max_size: i64, compression: &str, generate_mips: b
     let mut root = defaults.values().clone();
     root.insert(
         "asset_kind".to_string(),
-        ImporterSettingValue::String(asset_kind.to_string()),
+        acacia_binary::Value::String(asset_kind.to_string()),
     );
     let texture = root
         .get_mut("texture")
-        .and_then(ImporterSettingValue::as_table_mut)
+        .and_then(acacia_binary::Value::as_table_mut)
         .expect("texture settings table");
-    texture.insert("max_size".to_string(), ImporterSettingValue::Integer(max_size));
+    texture.insert("max_size".to_string(), acacia_binary::Value::Integer(max_size));
     texture.insert(
         "compression".to_string(),
-        ImporterSettingValue::String(compression.to_string()),
+        acacia_binary::Value::String(compression.to_string()),
     );
     texture.insert(
         "generate_mips".to_string(),
-        ImporterSettingValue::Boolean(generate_mips),
+        acacia_binary::Value::Boolean(generate_mips),
     );
     ImporterSettings::new(root).expect("valid image settings")
 }

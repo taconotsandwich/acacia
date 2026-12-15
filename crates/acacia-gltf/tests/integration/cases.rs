@@ -80,7 +80,7 @@ fn animated_scene_root_retains_nondefault_import_scale() {
         .defaults()
         .values()
         .clone();
-    values.insert("scale".to_string(), acacia_asset::ImporterSettingValue::Float(2.5));
+    values.insert("scale".to_string(), acacia_binary::Value::Float(2.5));
     let settings = acacia_asset::ImporterSettings::new(values).unwrap();
 
     let imported = import_path_with_settings(&path, settings).unwrap();
@@ -298,7 +298,7 @@ mod mesh_feature {
 
     #[test]
     fn per_asset_lightmap_setting_generates_uvs_through_the_gltf_importer() {
-        use acacia_asset::{ImporterSettingValue, ImporterSettings};
+        use acacia_asset::ImporterSettings;
 
         let source = tempfile::tempdir().unwrap();
         let path = source.path().join("triangle.glb");
@@ -310,8 +310,8 @@ mod mesh_feature {
                 .defaults()
                 .values()
                 .clone();
-        values.insert("generate_lightmap_uvs".into(), ImporterSettingValue::Boolean(true));
-        values.insert("lightmap_uv_resolution".into(), ImporterSettingValue::Integer(128));
+        values.insert("generate_lightmap_uvs".into(), acacia_binary::Value::Boolean(true));
+        values.insert("lightmap_uv_resolution".into(), acacia_binary::Value::Integer(128));
         let settings = ImporterSettings::new(values).unwrap();
         let first = import_path_with_settings(&path, settings.clone()).unwrap();
         let second = import_path_with_settings(&path, settings).unwrap();

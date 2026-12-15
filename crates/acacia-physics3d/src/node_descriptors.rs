@@ -27,7 +27,7 @@ pub fn register_collider_descriptor(registry: &mut NodeComponentRegistry) {
                         "Cylinder".to_string(),
                         "Cone".to_string(),
                         "ConvexHull".to_string(),
-                        "TriMesh".to_string(),
+                        "Mesh".to_string(),
                         "Heightfield".to_string(),
                     ]),
                 ),

@@ -30,9 +30,9 @@ fn stored_custom_settings_reach_analysis_and_execution_with_defaults() {
     let custom = acacia_asset::ImporterSettings::new([
         (
             "mode",
-            acacia_asset::ImporterSettingValue::String("fast".to_owned()),
+            acacia_binary::Value::String("fast".to_owned()),
         ),
-        ("quality", acacia_asset::ImporterSettingValue::Integer(25)),
+        ("quality", acacia_binary::Value::Integer(25)),
     ])
     .unwrap();
     let materialized = settings_probe_schema()
@@ -73,9 +73,9 @@ fn stored_optional_defaults_upgrade_only_through_a_committed_transaction() {
     let legacy = acacia_asset::ImporterSettings::new([
         (
             "mode",
-            acacia_asset::ImporterSettingValue::String("fast".to_owned()),
+            acacia_binary::Value::String("fast".to_owned()),
         ),
-        ("quality", acacia_asset::ImporterSettingValue::Integer(25)),
+        ("quality", acacia_binary::Value::Integer(25)),
     ])
     .expect("legacy settings");
     let mut seed = acacia_asset::ProjectImportStore::begin_write(&project_dir)
@@ -122,7 +122,7 @@ quality = 25
             .settings();
         assert_eq!(
             materialized.get("aliases"),
-            Some(&acacia_asset::ImporterSettingValue::Table(
+            Some(&acacia_binary::Value::Table(
                 std::collections::BTreeMap::new()
             ))
         );
@@ -162,7 +162,7 @@ quality = 25
     assert_eq!(committed_settings.get("quality"), legacy.get("quality"));
     assert_eq!(
         committed_settings.get("aliases"),
-        Some(&acacia_asset::ImporterSettingValue::Table(
+        Some(&acacia_binary::Value::Table(
             std::collections::BTreeMap::new()
         ))
     );

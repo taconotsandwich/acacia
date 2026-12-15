@@ -18,11 +18,11 @@ const TONE_VORBIS: &[u8] = include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/
 
 fn settings(load_type: &str, streaming_threshold_seconds: f64) -> ImporterSettings {
     ImporterSettings::new([
-        ("ambisonic_format", ImporterSettingValue::String("auto".into())),
-        ("load_type", ImporterSettingValue::String(load_type.to_string())),
+        ("ambisonic_format", acacia_binary::Value::String("auto".into())),
+        ("load_type", acacia_binary::Value::String(load_type.to_string())),
         (
             "streaming_threshold_seconds",
-            ImporterSettingValue::Float(streaming_threshold_seconds),
+            acacia_binary::Value::Float(streaming_threshold_seconds),
         ),
     ])
     .expect("valid audio settings")
@@ -117,11 +117,11 @@ fn catalog_defaults_select_duration_based_loading() {
     schema.validate(&defaults).unwrap();
     assert_eq!(
         defaults.get("load_type"),
-        Some(&ImporterSettingValue::String("auto".to_string()))
+        Some(&acacia_binary::Value::String("auto".to_string()))
     );
     assert_eq!(
         defaults.get("streaming_threshold_seconds"),
-        Some(&ImporterSettingValue::Float(DEFAULT_STREAMING_THRESHOLD_SECONDS))
+        Some(&acacia_binary::Value::Float(DEFAULT_STREAMING_THRESHOLD_SECONDS))
     );
 }
 

@@ -49,7 +49,7 @@ bitflags! {
         /// Highlight the next waypoint each agent is steering toward.
         const NEXT_WAYPOINT        = 1 << 9;
         /// Draw the navmesh as a wireframe (debug-only, very busy).
-        const NAVMESH_WIREFRAME    = 1 << 10;
+        const NAV_MESH_WIREFRAME   = 1 << 10;
     }
 }
 

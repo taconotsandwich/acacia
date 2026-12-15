@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use acacia_asset::{AssetRegistryError, ImporterSettingValue, ImporterSettings};
+use acacia_asset::{AssetRegistryError, ImporterSettings};
 use acacia_core::{MaterialPipelineKind, TextureColorSpace};
 
 use crate::{
@@ -56,7 +56,7 @@ pub fn canonical_model_texture_reference(reference: &str) -> String {
 }
 
 fn decode_texture_overrides(
-    values: &BTreeMap<String, ImporterSettingValue>,
+    values: &BTreeMap<String, acacia_binary::Value>,
 ) -> Result<BTreeMap<String, String>, AssetRegistryError> {
     let mut decoded = BTreeMap::new();
     let mut origins = BTreeMap::<String, String>::new();
@@ -93,7 +93,7 @@ fn decode_texture_overrides(
 /// be non-empty; the class name is held to the C# identifier rules at emit
 /// time, where a derived name is checked the same way.
 fn decode_morph_binding_overrides(
-    values: &BTreeMap<String, ImporterSettingValue>,
+    values: &BTreeMap<String, acacia_binary::Value>,
 ) -> Result<BTreeMap<String, String>, AssetRegistryError> {
     let mut decoded = BTreeMap::new();
     for (source_node_name, value) in values {
@@ -122,7 +122,7 @@ fn decode_morph_binding_overrides(
 }
 
 fn decode_material_overrides(
-    values: &BTreeMap<String, ImporterSettingValue>,
+    values: &BTreeMap<String, acacia_binary::Value>,
 ) -> Result<BTreeMap<String, MaterialSettingsFile>, AssetRegistryError> {
     values
         .iter()
@@ -137,7 +137,7 @@ fn decode_material_overrides(
 
 fn decode_material_settings(
     name: &str,
-    values: &BTreeMap<String, ImporterSettingValue>,
+    values: &BTreeMap<String, acacia_binary::Value>,
 ) -> Result<MaterialSettingsFile, AssetRegistryError> {
     let path = format!("$.materials.{name}");
     let alpha_mode = read_string(values, "alpha_mode")?.trim().to_owned();
@@ -177,7 +177,7 @@ fn decode_material_settings(
     })
 }
 
-fn decode_lod(values: &BTreeMap<String, ImporterSettingValue>) -> Result<LodSettings, AssetRegistryError> {
+fn decode_lod(values: &BTreeMap<String, acacia_binary::Value>) -> Result<LodSettings, AssetRegistryError> {
     Ok(LodSettings {
         enabled: read_boolean(values, "enabled")?,
         target_ratios: read_float_array(values, "target_ratios")?,
@@ -370,7 +370,7 @@ fn validate_alpha_mode(path: &str, value: &str) -> Result<(), AssetRegistryError
 }
 
 fn read_optional_reference(
-    values: &BTreeMap<String, ImporterSettingValue>,
+    values: &BTreeMap<String, acacia_binary::Value>,
     key: &str,
 ) -> Result<Option<String>, AssetRegistryError> {
     let Some(value) = values.get(key) else {
@@ -383,25 +383,25 @@ fn read_optional_reference(
     Ok((!value.is_empty()).then(|| value.to_owned()))
 }
 
-fn read_boolean(values: &BTreeMap<String, ImporterSettingValue>, key: &str) -> Result<bool, AssetRegistryError> {
+fn read_boolean(values: &BTreeMap<String, acacia_binary::Value>, key: &str) -> Result<bool, AssetRegistryError> {
     values
         .get(key)
-        .and_then(ImporterSettingValue::as_bool)
+        .and_then(acacia_binary::Value::as_bool)
         .ok_or_else(|| invalid_setting(&format!("$.{key}"), "expected boolean"))
 }
 
-fn read_u32(values: &BTreeMap<String, ImporterSettingValue>, key: &str) -> Result<u32, AssetRegistryError> {
+fn read_u32(values: &BTreeMap<String, acacia_binary::Value>, key: &str) -> Result<u32, AssetRegistryError> {
     values
         .get(key)
-        .and_then(ImporterSettingValue::as_integer)
+        .and_then(acacia_binary::Value::as_integer)
         .and_then(|value| u32::try_from(value).ok())
         .ok_or_else(|| invalid_setting(&format!("$.{key}"), "expected nonnegative integer"))
 }
 
-fn read_float(values: &BTreeMap<String, ImporterSettingValue>, key: &str) -> Result<f32, AssetRegistryError> {
+fn read_float(values: &BTreeMap<String, acacia_binary::Value>, key: &str) -> Result<f32, AssetRegistryError> {
     values
         .get(key)
-        .and_then(ImporterSettingValue::as_float)
+        .and_then(acacia_binary::Value::as_float)
         .and_then(|value| {
             let value = value as f32;
             value.is_finite().then_some(value)
@@ -410,32 +410,32 @@ fn read_float(values: &BTreeMap<String, ImporterSettingValue>, key: &str) -> Res
 }
 
 fn read_string<'a>(
-    values: &'a BTreeMap<String, ImporterSettingValue>,
+    values: &'a BTreeMap<String, acacia_binary::Value>,
     key: &str,
 ) -> Result<&'a str, AssetRegistryError> {
     values
         .get(key)
-        .and_then(ImporterSettingValue::as_str)
+        .and_then(acacia_binary::Value::as_str)
         .ok_or_else(|| invalid_setting(&format!("$.{key}"), "expected string"))
 }
 
 fn read_table<'a>(
-    values: &'a BTreeMap<String, ImporterSettingValue>,
+    values: &'a BTreeMap<String, acacia_binary::Value>,
     key: &str,
-) -> Result<&'a BTreeMap<String, ImporterSettingValue>, AssetRegistryError> {
+) -> Result<&'a BTreeMap<String, acacia_binary::Value>, AssetRegistryError> {
     values
         .get(key)
-        .and_then(ImporterSettingValue::as_table)
+        .and_then(acacia_binary::Value::as_table)
         .ok_or_else(|| invalid_setting(&format!("$.{key}"), "expected object"))
 }
 
 fn read_float_array(
-    values: &BTreeMap<String, ImporterSettingValue>,
+    values: &BTreeMap<String, acacia_binary::Value>,
     key: &str,
 ) -> Result<Vec<f32>, AssetRegistryError> {
     values
         .get(key)
-        .and_then(ImporterSettingValue::as_array)
+        .and_then(acacia_binary::Value::as_array)
         .ok_or_else(|| invalid_setting(&format!("$.{key}"), "expected float array"))?
         .iter()
         .map(|value| {
@@ -451,7 +451,7 @@ fn read_float_array(
 }
 
 fn color_array(
-    values: &BTreeMap<String, ImporterSettingValue>,
+    values: &BTreeMap<String, acacia_binary::Value>,
     key: &str,
     parent_path: &str,
 ) -> Result<acacia_core::Color, AssetRegistryError> {
@@ -460,7 +460,7 @@ fn color_array(
 }
 
 fn fixed_float_array<const N: usize>(
-    values: &BTreeMap<String, ImporterSettingValue>,
+    values: &BTreeMap<String, acacia_binary::Value>,
     key: &str,
     parent_path: &str,
 ) -> Result<[f32; N], AssetRegistryError> {

@@ -187,7 +187,7 @@ params = [
 doc = "Write cone collider shape data."
 
 [[functions]]
-name = "acacia_trimesh_collider_set"
+name = "acacia_mesh_collider_set"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },

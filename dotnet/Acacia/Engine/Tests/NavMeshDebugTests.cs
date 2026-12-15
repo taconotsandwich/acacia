@@ -33,7 +33,7 @@ public class NavMeshDebugTests
         Assert.Equal(1u << 1, (uint)NavDebugFlags.PolygonEdges);
         Assert.Equal(1u << 3, (uint)NavDebugFlags.OffMeshLinks);
         Assert.Equal(1u << 4, (uint)NavDebugFlags.AgentPaths);
-        Assert.Equal(1u << 10, (uint)NavDebugFlags.NavmeshWireframe);
+        Assert.Equal(1u << 10, (uint)NavDebugFlags.NavMeshWireframe);
     }
 
     [Fact]
@@ -83,7 +83,7 @@ public class NavMeshDebugTests
         Assert.NotNull(config.GetProperty("OverlayAlpha"));
         var world = typeof(NavigationWorld3D);
         Assert.NotNull(world.GetProperty("LoadedAgentTypes"));
-        Assert.NotNull(world.GetMethod("NavmeshStats", new[] { typeof(int) }));
+        Assert.NotNull(world.GetMethod("NavMeshStats", new[] { typeof(int) }));
     }
 
     // NOTE: tests that invoke the native runtime live in the Rust

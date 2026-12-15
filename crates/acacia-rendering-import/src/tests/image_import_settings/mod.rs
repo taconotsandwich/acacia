@@ -9,18 +9,18 @@ fn image_defaults_select_plain_texture_and_cover_every_kind() {
     assert_eq!(defaults.get("asset_kind"), Some(&string("texture")));
     assert!(matches!(
         defaults.get("texture"),
-        Some(ImporterSettingValue::Table(texture))
+        Some(acacia_binary::Value::Table(texture))
             if texture.get("compression") == Some(&string("auto"))
     ));
     assert!(matches!(
         defaults.get("sprite"),
-        Some(ImporterSettingValue::Table(sprite))
+        Some(acacia_binary::Value::Table(sprite))
             if sprite.get("mode") == Some(&string("single"))
     ));
     assert!(matches!(
         defaults.get("terrain"),
-        Some(ImporterSettingValue::Table(terrain))
-            if terrain.get("resolution") == Some(&ImporterSettingValue::Integer(513))
+        Some(acacia_binary::Value::Table(terrain))
+            if terrain.get("resolution") == Some(&acacia_binary::Value::Integer(513))
     ));
 }
 
@@ -30,17 +30,17 @@ fn sprite_integer_boundaries_decode_as_complete_settings() {
     let mut root = defaults.values().clone();
     let sprite = root
         .get_mut("sprite")
-        .and_then(ImporterSettingValue::as_table_mut)
+        .and_then(acacia_binary::Value::as_table_mut)
         .expect("sprite settings table");
     sprite.insert("mode".to_string(), string("manual"));
     let grid = sprite
         .get_mut("grid")
-        .and_then(ImporterSettingValue::as_table_mut)
+        .and_then(acacia_binary::Value::as_table_mut)
         .expect("grid settings table");
     grid.insert("cell_size".to_string(), integers(&[i64::from(MAX_SPRITE_DIMENSION), 1]));
     grid.insert(
         "padding".to_string(),
-        ImporterSettingValue::Integer(i64::from(MAX_SPRITE_DIMENSION)),
+        acacia_binary::Value::Integer(i64::from(MAX_SPRITE_DIMENSION)),
     );
     grid.insert(
         "offset".to_string(),
@@ -48,15 +48,15 @@ fn sprite_integer_boundaries_decode_as_complete_settings() {
     );
     let polygon = sprite
         .get_mut("polygon")
-        .and_then(ImporterSettingValue::as_table_mut)
+        .and_then(acacia_binary::Value::as_table_mut)
         .expect("polygon settings table");
     polygon.insert(
         "sides".to_string(),
-        ImporterSettingValue::Integer(i64::from(MAX_POLYGON_VERTICES)),
+        acacia_binary::Value::Integer(i64::from(MAX_POLYGON_VERTICES)),
     );
     sprite.insert(
         "frames".to_string(),
-        ImporterSettingValue::Array(vec![table([
+        acacia_binary::Value::Array(vec![table([
             ("id", string("edge")),
             ("name", string("edge")),
             (
@@ -70,8 +70,8 @@ fn sprite_integer_boundaries_decode_as_complete_settings() {
             ),
             ("pivot", floats(&[0.5, 0.5])),
             ("border", floats(&[0.0, 0.0, 0.0, 0.0])),
-            ("outline", ImporterSettingValue::Array(Vec::new())),
-            ("physics", ImporterSettingValue::Array(Vec::new())),
+            ("outline", acacia_binary::Value::Array(Vec::new())),
+            ("physics", acacia_binary::Value::Array(Vec::new())),
         ])]),
     );
 

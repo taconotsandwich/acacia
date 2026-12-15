@@ -69,7 +69,12 @@ fn raycast_through_app() {
     }
 
     let pw = app.world.resource::<PhysicsWorld3D>();
-    let hit = pw.raycast(Vec3::ZERO, Vec3::Z, 100.0, u32::MAX);
+    let hit = pw.raycast(
+        Vec3::ZERO,
+        Vec3::Z,
+        100.0,
+        acacia_physics3d::queries::PhysicsQueryFilter3D::default(),
+    );
 
     assert!(hit.is_some(), "raycast along +Z should hit the static box at z=10");
     let hit = hit.unwrap();

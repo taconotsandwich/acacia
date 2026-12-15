@@ -9,10 +9,6 @@ use super::document::{
 };
 use super::schema::{BUILTIN_TRACK_TYPES, is_retired_track_type, track_schema};
 
-/// A clip as the document holds it, as a descriptor reads it. Writes go through
-/// `toml_edit` instead, so that an edit keeps the rest of the source as authored.
-pub use acacia_binary::Table as TimelineClipTable;
-
 /// What a kind of track adds to the timeline. The document, the ruler,
 /// selection, move and trim gestures, markers and history hold for any track, so
 /// a descriptor supplies only what a clip of its track carries.
@@ -29,14 +25,14 @@ pub trait TimelineTrackDescriptor: Send + Sync {
     /// and the inspector lists every row under the clip; a row's `field_key` is
     /// the `field` an edit of it hands [`Self::edit_clip`]. By default a track
     /// shows no payload, and its clips show their id and timing like any other.
-    fn clip_fields(&self, _clip: &TimelineClipTable) -> Vec<InspectorField> {
+    fn clip_fields(&self, _clip: &acacia_binary::Table) -> Vec<InspectorField> {
         Vec::new()
     }
     /// What a clip plays `local_time` seconds in, for a scrub over it. By default
     /// a track does not preview: the playhead moves over its clips and nothing
     /// samples. A sampled value reaches the caller as
     /// [`acacia_editor::state::TimelineSampleValue::Track`], and it moves no transform.
-    fn sample_clip(&self, _clip: &TimelineClipTable, _local_time: f32) -> Option<String> {
+    fn sample_clip(&self, _clip: &acacia_binary::Table, _local_time: f32) -> Option<String> {
         None
     }
 }

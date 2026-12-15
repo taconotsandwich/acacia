@@ -1,14 +1,14 @@
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use acacia_asset::{ImportExecuteRequest, ImporterSettingValue, ImporterSettings};
+use acacia_asset::{ImportExecuteRequest, ImporterSettings};
 use acacia_core::AssetId;
 
 pub(crate) const DEFAULT_MAX_IMPORT_SECONDS: f64 = 1200.0;
 
 pub fn timeout(settings: &ImporterSettings) -> Option<Duration> {
     let seconds = match settings.get("max_import_seconds") {
-        Some(ImporterSettingValue::Float(seconds)) => *seconds,
+        Some(acacia_binary::Value::Float(seconds)) => *seconds,
         None => DEFAULT_MAX_IMPORT_SECONDS,
         _ => return None,
     };

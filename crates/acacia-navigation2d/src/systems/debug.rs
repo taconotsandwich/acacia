@@ -28,7 +28,7 @@ pub fn nav_debug_draw_navmesh_2d(
 
     let flags = config.flags;
     let fill = flags.contains(NavDebugFlags::WALKABLE_POLYGONS);
-    let edges = flags.intersects(NavDebugFlags::POLYGON_EDGES | NavDebugFlags::NAVMESH_WIREFRAME);
+    let edges = flags.intersects(NavDebugFlags::POLYGON_EDGES | NavDebugFlags::NAV_MESH_WIREFRAME);
     if !fill && !edges {
         return;
     }

@@ -44,11 +44,11 @@ fn authored(settings: &VideoImportSettings) -> acacia_asset::ImporterSettings {
     acacia_asset::ImporterSettings::new([
         (
             "settings_version",
-            acacia_asset::ImporterSettingValue::Integer(settings.settings_version),
+            acacia_binary::Value::Integer(settings.settings_version),
         ),
         (
             "mode",
-            acacia_asset::ImporterSettingValue::String(
+            acacia_binary::Value::String(
                 match settings.mode {
                     VideoImportMode::Auto => "auto",
                     VideoImportMode::Preserve => "preserve",
@@ -59,7 +59,7 @@ fn authored(settings: &VideoImportSettings) -> acacia_asset::ImporterSettings {
         ),
         (
             "validation",
-            acacia_asset::ImporterSettingValue::String(
+            acacia_binary::Value::String(
                 match settings.validation {
                     VideoValidation::Full => "full",
                     VideoValidation::Header => "header",
@@ -69,35 +69,26 @@ fn authored(settings: &VideoImportSettings) -> acacia_asset::ImporterSettings {
         ),
         (
             "max_import_seconds",
-            acacia_asset::ImporterSettingValue::Float(settings.max_import_seconds),
+            acacia_binary::Value::Float(settings.max_import_seconds),
         ),
         (
             "reject_unsupported_profile",
-            acacia_asset::ImporterSettingValue::Boolean(settings.reject_unsupported_profile),
+            acacia_binary::Value::Boolean(settings.reject_unsupported_profile),
         ),
-        (
-            "keep_audio",
-            acacia_asset::ImporterSettingValue::Boolean(settings.keep_audio),
-        ),
-        (
-            "max_width",
-            acacia_asset::ImporterSettingValue::Integer(settings.max_width),
-        ),
-        (
-            "max_height",
-            acacia_asset::ImporterSettingValue::Integer(settings.max_height),
-        ),
+        ("keep_audio", acacia_binary::Value::Boolean(settings.keep_audio)),
+        ("max_width", acacia_binary::Value::Integer(settings.max_width)),
+        ("max_height", acacia_binary::Value::Integer(settings.max_height)),
         (
             "max_duration_seconds",
-            acacia_asset::ImporterSettingValue::Float(settings.max_duration_seconds),
+            acacia_binary::Value::Float(settings.max_duration_seconds),
         ),
         (
             "max_output_width",
-            acacia_asset::ImporterSettingValue::Integer(settings.max_output_width),
+            acacia_binary::Value::Integer(settings.max_output_width),
         ),
         (
             "max_output_height",
-            acacia_asset::ImporterSettingValue::Integer(settings.max_output_height),
+            acacia_binary::Value::Integer(settings.max_output_height),
         ),
     ])
     .expect("authored settings build")

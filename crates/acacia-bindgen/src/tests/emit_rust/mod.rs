@@ -658,7 +658,7 @@ fn inferred_ffi_package_matches_each_disjunction_prefix() {
 }
 
 #[test]
-fn inferred_ffi_package_matches_sphere_and_trimesh_colliders() {
+fn inferred_ffi_package_matches_sphere_and_mesh_colliders() {
     assert_eq!(
         inferred_ffi_package("acacia_sphere_collider_get"),
         Some("acacia-physics3d")
@@ -668,7 +668,7 @@ fn inferred_ffi_package_matches_sphere_and_trimesh_colliders() {
         Some("acacia-physics3d")
     );
     assert_eq!(
-        inferred_ffi_package("acacia_trimesh_collider_set"),
+        inferred_ffi_package("acacia_mesh_collider_set"),
         Some("acacia-physics3d")
     );
 }

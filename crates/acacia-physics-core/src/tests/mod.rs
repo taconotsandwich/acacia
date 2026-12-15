@@ -239,8 +239,8 @@ fn collision_flags_bits_and_force_mode_add() {
 
     let mut fb = ForceBuffer::<Vec2, f32>::new();
     let e = Entity::new(5, 1);
-    fb.add(e, Vec2::X, ForceMode::Force);
-    fb.add(e, Vec2::Y, ForceMode::Impulse);
+    fb.add_force(e, Vec2::X);
+    fb.add_impulse(e, Vec2::Y);
     let entries = fb.drain();
     assert_eq!(entries.len(), 2);
     assert!(matches!(entries[0], ForceEntry::Force { .. }));

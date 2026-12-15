@@ -115,7 +115,7 @@ pub(super) fn build_rapier_collider_inner(
             let rapier_points: Vec<Vector> = points.iter().map(|p| vec3_to_rapier(*p)).collect();
             ColliderBuilder::convex_hull(&rapier_points).unwrap_or_else(|| ColliderBuilder::ball(0.5))
         }
-        EcsCollider::TriMesh { vertices, indices } => {
+        EcsCollider::Mesh { vertices, indices } => {
             let rapier_verts: Vec<Vector> = vertices.iter().map(|v| vec3_to_rapier(*v)).collect();
             if force_convex_decomposition {
                 ColliderBuilder::convex_decomposition(&rapier_verts, indices)

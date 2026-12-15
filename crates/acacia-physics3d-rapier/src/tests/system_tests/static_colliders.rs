@@ -1,6 +1,7 @@
 use acacia_app::App;
 use acacia_core::BodyType;
 use acacia_ecs::{Transform3D, WorldTransform3D};
+use acacia_physics3d::queries::PhysicsQueryFilter3D;
 use acacia_physics3d::{Collider3D, PhysicsWorld3D, Rigidbody3D};
 use glam::{Quat, Vec3};
 
@@ -41,7 +42,12 @@ fn bare_static_box_remains_raycastable_across_cleanup_ticks() {
     let first_hit = app
         .world
         .resource::<PhysicsWorld3D>()
-        .raycast(Vec3::new(2.5, 1.0, 0.0), Vec3::NEG_Y, 2.0, u32::MAX)
+        .raycast(
+            Vec3::new(2.5, 1.0, 0.0),
+            Vec3::NEG_Y,
+            2.0,
+            PhysicsQueryFilter3D::default(),
+        )
         .expect("bare static floor should be raycastable after one fixed tick");
     assert_eq!(first_hit.entity, floor);
     assert!(
@@ -67,7 +73,12 @@ fn bare_static_box_remains_raycastable_across_cleanup_ticks() {
     let persistent_hit = app
         .world
         .resource::<PhysicsWorld3D>()
-        .raycast(Vec3::new(2.5, 1.0, 0.0), Vec3::NEG_Y, 2.0, u32::MAX)
+        .raycast(
+            Vec3::new(2.5, 1.0, 0.0),
+            Vec3::NEG_Y,
+            2.0,
+            PhysicsQueryFilter3D::default(),
+        )
         .expect("cleanup must not reap the bare collider body");
     assert_eq!(persistent_hit.entity, floor);
     assert!(persistent_hit.point.y.abs() < 1e-4);
@@ -139,7 +150,12 @@ fn grandchild_collider_attaches_at_its_body_relative_world_position() {
     let correct_position_hit = app
         .world
         .resource::<PhysicsWorld3D>()
-        .raycast(Vec3::new(15.0, 2.0, 0.0), Vec3::NEG_Y, 4.0, u32::MAX)
+        .raycast(
+            Vec3::new(15.0, 2.0, 0.0),
+            Vec3::NEG_Y,
+            4.0,
+            PhysicsQueryFilter3D::default(),
+        )
         .expect("grandchild collider should be placed at its world position");
     assert_eq!(correct_position_hit.entity, grandchild);
     assert!(
@@ -148,10 +164,12 @@ fn grandchild_collider_attaches_at_its_body_relative_world_position() {
         correct_position_hit.point.y
     );
 
-    let immediate_local_position_hit =
-        app.world
-            .resource::<PhysicsWorld3D>()
-            .raycast(Vec3::new(13.0, 2.0, 0.0), Vec3::NEG_Y, 4.0, u32::MAX);
+    let immediate_local_position_hit = app.world.resource::<PhysicsWorld3D>().raycast(
+        Vec3::new(13.0, 2.0, 0.0),
+        Vec3::NEG_Y,
+        4.0,
+        PhysicsQueryFilter3D::default(),
+    );
     assert!(
         immediate_local_position_hit.is_none(),
         "grandchild local position must not be treated as root-body-relative"
@@ -163,7 +181,12 @@ fn grandchild_collider_attaches_at_its_body_relative_world_position() {
     let rebuilt_hit = app
         .world
         .resource::<PhysicsWorld3D>()
-        .raycast(Vec3::new(15.0, 2.0, 0.0), Vec3::NEG_Y, 4.0, u32::MAX)
+        .raycast(
+            Vec3::new(15.0, 2.0, 0.0),
+            Vec3::NEG_Y,
+            4.0,
+            PhysicsQueryFilter3D::default(),
+        )
         .expect("rebuilt grandchild collider should retain its body-relative position");
     assert_eq!(rebuilt_hit.entity, grandchild);
     assert!(
@@ -187,7 +210,12 @@ fn moved_bare_static_collider_updates_its_fixed_body_pose() {
     let old_position_hit = app
         .world
         .resource::<PhysicsWorld3D>()
-        .raycast(Vec3::new(0.0, 2.0, 0.0), Vec3::NEG_Y, 4.0, u32::MAX)
+        .raycast(
+            Vec3::new(0.0, 2.0, 0.0),
+            Vec3::NEG_Y,
+            4.0,
+            PhysicsQueryFilter3D::default(),
+        )
         .expect("bare collider should initially be raycastable");
     assert_eq!(old_position_hit.entity, collider);
 
@@ -205,7 +233,12 @@ fn moved_bare_static_collider_updates_its_fixed_body_pose() {
     let new_position_hit = app
         .world
         .resource::<PhysicsWorld3D>()
-        .raycast(Vec3::new(3.0, 2.0, 0.0), Vec3::NEG_Y, 4.0, u32::MAX)
+        .raycast(
+            Vec3::new(3.0, 2.0, 0.0),
+            Vec3::NEG_Y,
+            4.0,
+            PhysicsQueryFilter3D::default(),
+        )
         .expect("moved bare collider should be raycastable at its new position");
     assert_eq!(new_position_hit.entity, collider);
     assert!(
@@ -214,10 +247,12 @@ fn moved_bare_static_collider_updates_its_fixed_body_pose() {
         new_position_hit.point.y
     );
 
-    let stale_position_hit =
-        app.world
-            .resource::<PhysicsWorld3D>()
-            .raycast(Vec3::new(0.0, 2.0, 0.0), Vec3::NEG_Y, 4.0, u32::MAX);
+    let stale_position_hit = app.world.resource::<PhysicsWorld3D>().raycast(
+        Vec3::new(0.0, 2.0, 0.0),
+        Vec3::NEG_Y,
+        4.0,
+        PhysicsQueryFilter3D::default(),
+    );
     assert!(
         stale_position_hit.is_none(),
         "moved bare collider should no longer be raycastable at its old position"

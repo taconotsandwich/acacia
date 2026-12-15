@@ -23,9 +23,6 @@ pub const COLLIDER_2D_TYPE_CAPSULE: u8 = 2;
 pub const COLLIDER_2D_TYPE_POLYGON: u8 = 3;
 pub const COLLIDER_2D_TYPE_EDGE: u8 = 4;
 
-pub const FORCE_MODE_2D_FORCE: u8 = 0;
-pub const FORCE_MODE_2D_IMPULSE: u8 = 1;
-
 pub const INTERPOLATION_2D_NONE: u8 = 0;
 pub const INTERPOLATION_2D_INTERPOLATE: u8 = 1;
 

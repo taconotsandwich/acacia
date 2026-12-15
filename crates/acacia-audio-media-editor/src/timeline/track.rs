@@ -2,7 +2,7 @@
 //! `TimelineAudioClip`, as the timeline edits and shows them.
 
 use acacia_editor::state::InspectorField;
-use acacia_timeline_editor::project::{TimelineClipContext, TimelineClipTable, TimelineTrackDescriptor};
+use acacia_timeline_editor::project::{TimelineClipContext, TimelineTrackDescriptor};
 
 use super::scrub;
 
@@ -37,7 +37,7 @@ impl TimelineTrackDescriptor for AudioTrack {
     }
 
     /// The first row labels the lane, so it names the sound rather than its id.
-    fn clip_fields(&self, clip: &TimelineClipTable) -> Vec<InspectorField> {
+    fn clip_fields(&self, clip: &acacia_binary::Table) -> Vec<InspectorField> {
         let sound = sound_of(clip);
         let plays = match sound {
             "" => "No sound".to_owned(),
@@ -64,14 +64,14 @@ impl TimelineTrackDescriptor for AudioTrack {
     }
 
     /// A clip with no sound has nothing to sample.
-    fn sample_clip(&self, clip: &TimelineClipTable, local_time: f32) -> Option<String> {
+    fn sample_clip(&self, clip: &acacia_binary::Table, local_time: f32) -> Option<String> {
         let sound = Some(sound_of(clip)).filter(|sound| !sound.is_empty())?;
         scrub::hear(sound, local_time);
         Some(format!("{sound}@{local_time:.3}"))
     }
 }
 
-fn sound_of(clip: &TimelineClipTable) -> &str {
+fn sound_of(clip: &acacia_binary::Table) -> &str {
     clip.get(SOUND).and_then(|sound| sound.as_str()).unwrap_or_default()
 }
 

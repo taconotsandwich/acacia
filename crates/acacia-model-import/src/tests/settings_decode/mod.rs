@@ -1,7 +1,5 @@
 use std::collections::BTreeMap;
 
-use acacia_asset::ImporterSettingValue;
-
 use super::*;
 
 #[test]
@@ -29,11 +27,11 @@ fn validate_alpha_mode_accepts_blend_and_rejects_unknown_modes() {
 fn color_array_decodes_four_rgba_components() {
     let values = BTreeMap::from([(
         "base_color".to_string(),
-        ImporterSettingValue::Array(vec![
-            ImporterSettingValue::Float(0.25),
-            ImporterSettingValue::Float(0.5),
-            ImporterSettingValue::Float(0.75),
-            ImporterSettingValue::Float(1.0),
+        acacia_binary::Value::Array(vec![
+            acacia_binary::Value::Float(0.25),
+            acacia_binary::Value::Float(0.5),
+            acacia_binary::Value::Float(0.75),
+            acacia_binary::Value::Float(1.0),
         ]),
     )]);
     let color = color_array(&values, "base_color", "$.materials.Body").expect("valid RGBA array");

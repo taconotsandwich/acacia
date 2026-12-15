@@ -80,7 +80,7 @@ fields = [
     { name = "scattering_albedo", type = "f32" },
     { name = "wind", type = "Vec2" },
     { name = "weather_map", type = "AssetRef<Texture>" },
-    { name = "cast_shadows", type = "u32" },
+    { name = "casts_shadows", type = "u32" },
 ]
 doc = "Cloud layer: metre altitudes and thickness, per-metre extinction, X/Z wind in metres per second, RG weather, zero/one shadow flag."
 

@@ -81,7 +81,7 @@ pub extern "C" fn acacia_nav_debug_get_stats(agent_type_id: u32, out_stats: Out<
         report("out_stats", ArgError::Null { len: None });
         return 0;
     }
-    let stats = match read_resource_optional::<NavigationWorld3D, _>(|nav| nav.navmesh_stats(agent_type_id)) {
+    let stats = match read_resource_optional::<NavigationWorld3D, _>(|nav| nav.nav_mesh_stats(agent_type_id)) {
         Some(Some(Some(stats))) => stats,
         Some(Some(None)) | Some(None) => return 0,
         None => {

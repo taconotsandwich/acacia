@@ -51,7 +51,7 @@ pub(crate) fn exists(
             acacia_physics3d::Collider3D,
             matches!(
                 world.get_component::<acacia_physics3d::Collider3D>(entity).as_deref(),
-                Some(acacia_physics3d::Collider3D::ConvexHull { .. } | acacia_physics3d::Collider3D::TriMesh { .. })
+                Some(acacia_physics3d::Collider3D::ConvexHull { .. } | acacia_physics3d::Collider3D::Mesh { .. })
             )
         ),
         9 => component_exists!(

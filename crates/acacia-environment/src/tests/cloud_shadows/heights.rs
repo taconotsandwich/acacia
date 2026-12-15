@@ -9,7 +9,7 @@ use glam::{Mat4, Quat, Vec2};
 
 fn qualify(gpu: &GpuDevice) {
     let (mut app, camera, cloud, mut component) = fixture(gpu);
-    component.cast_shadows = true;
+    component.casts_shadows = true;
     component.extinction = 0.001;
     app.world.insert(cloud, component);
     acacia_zone::Zones::install(&mut app.world);

@@ -60,7 +60,7 @@ public class Tilemap3DApiTests
         {
             (nameof(TilemapComponent.CellSize), typeof(Vector3)),
             (nameof(TilemapComponent.TileAnchor), typeof(Vector3)),
-            (nameof(TilemapComponent.CastShadows), typeof(bool)),
+            (nameof(TilemapComponent.CastsShadows), typeof(bool)),
         })
         {
             PropertyInfo property = typeof(TilemapComponent).GetProperty(name)!;

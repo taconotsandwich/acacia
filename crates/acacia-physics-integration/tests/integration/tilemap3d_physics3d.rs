@@ -60,7 +60,7 @@ fn floor_tileset() -> Handle<Tileset3D> {
             })),
             navigation: TileNavigationSource::Collision,
             navigation_area: None,
-            cast_shadows: true,
+            casts_shadows: true,
             properties: HashMap::new(),
         }])
         .unwrap(),

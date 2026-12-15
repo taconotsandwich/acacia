@@ -114,7 +114,7 @@ pub trait PhysicsBackend3D: Send + Sync {
     fn set_angular_velocity(&mut self, entity: Entity, angular_velocity: Vec3);
 
     /// Mass of a body.
-    fn get_mass(&self, entity: Entity) -> Option<f32>;
+    fn mass(&self, entity: Entity) -> Option<f32>;
 
     /// Whether the body is sleeping.
     fn is_sleeping(&self, entity: Entity) -> Option<bool>;
@@ -166,11 +166,8 @@ pub trait PhysicsBackend3D: Send + Sync {
     /// Pending trigger events without draining them.
     fn trigger_events(&self) -> &[TriggerEvent3D];
 
-    /// Cast a ray and return the first hit.
-    fn raycast(&self, origin: Vec3, direction: Vec3, max_distance: f32, layer_mask: u32) -> Option<PhysicsHit3D>;
-
-    /// Cast a ray with a full query filter and return the first hit.
-    fn raycast_query(
+    /// Cast a ray with a query filter and return the first hit.
+    fn raycast(
         &self,
         origin: Vec3,
         direction: Vec3,
@@ -178,12 +175,8 @@ pub trait PhysicsBackend3D: Send + Sync {
         query: PhysicsQueryFilter3D,
     ) -> Option<PhysicsHit3D>;
 
-    /// Cast a ray and return all hits sorted by distance.
-    fn raycast_all(&self, origin: Vec3, direction: Vec3, max_distance: f32, layer_mask: u32) -> Vec<PhysicsHit3D>;
-
-    /// Cast a ray with a full query filter and return all hits sorted by
-    /// distance.
-    fn raycast_all_query(
+    /// Cast a ray with a query filter and return all hits sorted by distance.
+    fn raycast_all(
         &self,
         origin: Vec3,
         direction: Vec3,
@@ -224,17 +217,11 @@ pub trait PhysicsBackend3D: Send + Sync {
         layer_mask: u32,
     ) -> Vec3;
 
-    /// All colliders overlapping a sphere.
-    fn overlap_sphere(&self, center: Vec3, radius: f32, layer_mask: u32) -> Vec<OverlapHit3D>;
+    /// All colliders overlapping a sphere, with a query filter.
+    fn overlap_sphere(&self, center: Vec3, radius: f32, query: PhysicsQueryFilter3D) -> Vec<OverlapHit3D>;
 
-    /// All colliders overlapping a sphere, with a full query filter.
-    fn overlap_sphere_query(&self, center: Vec3, radius: f32, query: PhysicsQueryFilter3D) -> Vec<OverlapHit3D>;
-
-    /// All colliders overlapping a box.
-    fn overlap_box(&self, center: Vec3, half_extents: Vec3, rotation: Quat, layer_mask: u32) -> Vec<OverlapHit3D>;
-
-    /// All colliders overlapping a box, with a full query filter.
-    fn overlap_box_query(
+    /// All colliders overlapping a box, with a query filter.
+    fn overlap_box(
         &self,
         center: Vec3,
         half_extents: Vec3,
@@ -242,8 +229,8 @@ pub trait PhysicsBackend3D: Send + Sync {
         query: PhysicsQueryFilter3D,
     ) -> Vec<OverlapHit3D>;
 
-    /// All colliders overlapping a capsule, with a full query filter.
-    fn overlap_capsule_query(
+    /// All colliders overlapping a capsule, with a query filter.
+    fn overlap_capsule(
         &self,
         center: Vec3,
         half_height: f32,

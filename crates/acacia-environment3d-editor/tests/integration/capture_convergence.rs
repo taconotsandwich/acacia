@@ -32,7 +32,7 @@ fn moving_cloud_capture_finishes_history_while_interactive_animation_stays_live(
             extinction: 0.001,
             scattering_albedo: 0.0,
             wind: glam::Vec2::new(2.0, 0.0),
-            cast_shadows: false,
+            casts_shadows: false,
             ..Default::default()
         },
     );

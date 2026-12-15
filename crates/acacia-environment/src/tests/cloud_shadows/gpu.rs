@@ -60,7 +60,7 @@ fn reference(position: Vec3, direction: Vec3) -> f32 {
 
 fn qualify(gpu: &GpuDevice) {
     let (mut app, camera, cloud, mut component) = fixture(gpu);
-    component.cast_shadows = true;
+    component.casts_shadows = true;
     component.extinction = 0.001;
     app.world.insert(cloud, component);
     app.world.insert_resource(FrameRenderViews(vec![receiver(camera)]));
@@ -215,7 +215,7 @@ fn portable_cache_matches_eight_sample_transport_at_inside_partial_horizontal_an
 
 fn qualify_moving(gpu: &GpuDevice) {
     let (mut app, camera, cloud, mut component) = fixture(gpu);
-    component.cast_shadows = true;
+    component.casts_shadows = true;
     component.extinction = 0.001;
     app.world.insert(cloud, component);
     let sun = app.world.spawn();
@@ -252,7 +252,7 @@ fn qualify_moving(gpu: &GpuDevice) {
     app.world
         .get_component_mut::<crate::VolumetricClouds>(cloud)
         .unwrap()
-        .cast_shadows = false;
+        .casts_shadows = false;
     prepare_frame(&mut app.world).unwrap();
     prepare_view(&mut app.world);
     assert!(app.world.get_resource::<CloudShadowView>().is_none());

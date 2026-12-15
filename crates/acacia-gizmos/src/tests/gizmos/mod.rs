@@ -413,3 +413,83 @@ fn grid_3d_places_both_endpoints_on_grid_plane() {
         }
     }
 }
+
+#[test]
+fn gizmo_asset_3d_matches_immediate_gizmos_3d_for_all_added_members() {
+    fn assert_matches_immediate(
+        draw_asset: impl FnOnce(&mut GizmoAsset3D),
+        draw_immediate: impl FnOnce(&mut Gizmos3D),
+    ) -> GizmoPrimitiveBatch {
+        let mut asset = GizmoAsset3D::new();
+        draw_asset(&mut asset);
+        let mut immediate = Gizmos3D::new();
+        draw_immediate(&mut immediate);
+        let mut expected = GizmoPrimitiveBatch::default();
+        immediate.collect_into(&GizmoConfigStore::new(), &mut expected);
+        assert_eq!(asset.batch, expected);
+        asset.batch
+    }
+
+    let pose = NodePose3D::new(
+        Vec3::new(1.0, 2.0, 3.0),
+        Quat::from_rotation_y(0.5),
+        Vec3::new(1.5, 2.0, 0.5),
+    );
+    let box_batch = assert_matches_immediate(
+        |a| a.box_filled(pose, Vec3::new(2.0, 3.0, 4.0), Color::RED),
+        |g| g.box_filled(pose, Vec3::new(2.0, 3.0, 4.0), Color::RED),
+    );
+    assert_eq!(box_batch.triangles.len(), 12);
+
+    let sphere_batch = assert_matches_immediate(
+        |a| a.sphere_filled(Vec3::new(1.0, -2.0, 3.0), 1.5, Color::BLUE),
+        |g| g.sphere_filled(Vec3::new(1.0, -2.0, 3.0), 1.5, Color::BLUE),
+    );
+    assert!(!sphere_batch.triangles.is_empty());
+
+    let circle_batch = assert_matches_immediate(
+        |a| a.circle(Vec3::new(0.0, 1.0, 0.0), Vec3::Y, 2.0, Color::GREEN),
+        |g| g.circle(Vec3::new(0.0, 1.0, 0.0), Vec3::Y, 2.0, Color::GREEN),
+    );
+    assert!(!circle_batch.segments.is_empty());
+    assert!(circle_batch.triangles.is_empty());
+
+    let circle_filled_batch = assert_matches_immediate(
+        |a| a.circle_filled(Vec3::new(0.0, 1.0, 0.0), Vec3::Y, 2.0, Color::YELLOW),
+        |g| g.circle_filled(Vec3::new(0.0, 1.0, 0.0), Vec3::Y, 2.0, Color::YELLOW),
+    );
+    assert!(!circle_filled_batch.triangles.is_empty());
+
+    let arrow_batch = assert_matches_immediate(
+        |a| a.arrow(Vec3::ZERO, Vec3::new(0.0, 3.0, 0.0), 0.5, Color::CYAN),
+        |g| g.arrow(Vec3::ZERO, Vec3::new(0.0, 3.0, 0.0), 0.5, Color::CYAN),
+    );
+    assert!(!arrow_batch.segments.is_empty());
+
+    let cross_batch = assert_matches_immediate(
+        |a| a.cross(Vec3::new(1.0, 2.0, 3.0), 2.0, Color::MAGENTA),
+        |g| g.cross(Vec3::new(1.0, 2.0, 3.0), 2.0, Color::MAGENTA),
+    );
+    assert_eq!(cross_batch.segments.len(), 3);
+
+    let marker_batch = assert_matches_immediate(
+        |a| a.marker(Vec3::new(2.0, 3.0, 4.0), 10.0, GizmoMarkerShape::Diamond, Color::RED),
+        |g| g.marker(Vec3::new(2.0, 3.0, 4.0), 10.0, GizmoMarkerShape::Diamond, Color::RED),
+    );
+    assert_eq!(marker_batch.markers.len(), 1);
+
+    let icon_id = AssetId::from_stable_name("test://gizmo-asset-icon");
+    let icon_batch = assert_matches_immediate(
+        |a| a.icon(Vec3::new(0.0, 4.0, 0.0), icon_id, 24.0, Color::WHITE),
+        |g| g.icon(Vec3::new(0.0, 4.0, 0.0), icon_id, 24.0, Color::WHITE),
+    );
+    assert_eq!(icon_batch.icons.len(), 1);
+
+    let label_batch = assert_matches_immediate(
+        |a| a.label(Vec3::new(0.0, 5.0, 0.0), "retained-label", Color::WHITE),
+        |g| g.label(Vec3::new(0.0, 5.0, 0.0), "retained-label", Color::WHITE),
+    );
+    assert_eq!(label_batch.labels.len(), 1);
+    assert_eq!(label_batch.labels[0].text, "retained-label");
+    assert_eq!(label_batch.labels[0].font_size_px, 12.0);
+}

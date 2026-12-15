@@ -7,7 +7,7 @@ fn descriptor_round_trips() {
     let mut world = World::new();
     world.register_component::<Tilemap2D>("Tilemap2D");
     let mut registry = NodeComponentRegistry::new();
-    register_tilemap_descriptor(&mut registry);
+    register_tilemap_2d_descriptor(&mut registry);
 
     let tileset_id = AssetId::new();
     let tile_data_id = AssetId::new();
@@ -49,7 +49,7 @@ fn projection_round_trips_orthogonal_and_isometric() {
         let mut world = World::new();
         world.register_component::<Tilemap2D>("Tilemap2D");
         let mut registry = NodeComponentRegistry::new();
-        register_tilemap_descriptor(&mut registry);
+        register_tilemap_2d_descriptor(&mut registry);
 
         let e = world.spawn();
         let m = Tilemap2D::empty(
@@ -89,7 +89,7 @@ fn projection_is_required() {
     let mut world = World::new();
     world.register_component::<Tilemap2D>("Tilemap2D");
     let mut registry = NodeComponentRegistry::new();
-    register_tilemap_descriptor(&mut registry);
+    register_tilemap_2d_descriptor(&mut registry);
 
     // The sole schema requires an explicit projection.
     let mut t = acacia_binary::Table::new();
@@ -114,7 +114,7 @@ fn projection_rejects_unknown_variant() {
     let mut world = World::new();
     world.register_component::<Tilemap2D>("Tilemap2D");
     let mut registry = NodeComponentRegistry::new();
-    register_tilemap_descriptor(&mut registry);
+    register_tilemap_2d_descriptor(&mut registry);
 
     let mut t = acacia_binary::Table::new();
     t.insert(
@@ -139,7 +139,7 @@ fn deserialize_with_missing_optional_fields_defaults_to_zero() {
     let mut world = World::new();
     world.register_component::<Tilemap2D>("Tilemap2D");
     let mut registry = NodeComponentRegistry::new();
-    register_tilemap_descriptor(&mut registry);
+    register_tilemap_2d_descriptor(&mut registry);
 
     let mut t = acacia_binary::Table::new();
     t.insert(
@@ -170,7 +170,7 @@ fn deserialize_rejects_non_table_value() {
     let mut world = World::new();
     world.register_component::<Tilemap2D>("Tilemap2D");
     let mut registry = NodeComponentRegistry::new();
-    register_tilemap_descriptor(&mut registry);
+    register_tilemap_2d_descriptor(&mut registry);
 
     let d = registry.get_by_name(SCHEMA_NAME).unwrap();
     let e = world.spawn();
@@ -188,7 +188,7 @@ fn deserialize_from_canonical_toml_text() {
     let mut world = World::new();
     world.register_component::<Tilemap2D>("Tilemap2D");
     let mut registry = NodeComponentRegistry::new();
-    register_tilemap_descriptor(&mut registry);
+    register_tilemap_2d_descriptor(&mut registry);
 
     let tileset_id = AssetId::new();
     let tile_data_id = AssetId::new();

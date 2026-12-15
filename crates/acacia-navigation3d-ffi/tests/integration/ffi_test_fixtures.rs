@@ -3,9 +3,9 @@
 
 use acacia_navigation3d::NavigationWorld3D;
 use acacia_navigation3d_ffi::{
-    acacia_nav3d_tiled_create, acacia_nav3d_tiled_destroy, acacia_nav3d_tiled_find_path,
-    acacia_nav3d_tiled_load_tile_from_bytes, acacia_test_world_install, acacia_test_world_uninstall,
-    acacia_tiled_nav_bake_test_grid_tile, acacia_tiled_nav_free_test_bytes,
+    acacia_nav3d_tiled_bake_test_grid_tile, acacia_nav3d_tiled_create, acacia_nav3d_tiled_destroy,
+    acacia_nav3d_tiled_find_path, acacia_nav3d_tiled_free_test_bytes, acacia_nav3d_tiled_load_tile_from_bytes,
+    acacia_test_world_install, acacia_test_world_uninstall,
 };
 use acacia_scripting_core::FfiVec3;
 use acacia_scripting_core::abi::{Out, out_value};
@@ -13,7 +13,7 @@ use acacia_scripting_core::ffi::access::read_world;
 
 /// Bakes the test grid tile at `(x, z)` and returns its pointer and length.
 fn bake(x: i32, z: i32) -> (*mut u8, u32) {
-    out_value(|out| acacia_tiled_nav_bake_test_grid_tile(x, z, out))
+    out_value(|out| acacia_nav3d_tiled_bake_test_grid_tile(x, z, out))
 }
 
 /// Round-trip the test bake helper: it must return a non-empty buffer
@@ -32,14 +32,14 @@ fn bake_test_grid_tile_loads_into_tiled_nav() {
 
     acacia_nav3d_tiled_destroy(h);
     // SAFETY: `ptr` and `len` came from the bake helper and are freed once.
-    unsafe { acacia_tiled_nav_free_test_bytes(ptr, len) };
+    unsafe { acacia_nav3d_tiled_free_test_bytes(ptr, len) };
 }
 
 #[test]
 fn bake_test_grid_tile_refuses_out_of_range_coords() {
     assert_eq!(bake(-1, 0), (std::ptr::null_mut(), 0));
     assert_eq!(bake(0, 8), (std::ptr::null_mut(), 0));
-    assert!(acacia_tiled_nav_bake_test_grid_tile(8, 0, Out::null()).is_null());
+    assert!(acacia_nav3d_tiled_bake_test_grid_tile(8, 0, Out::null()).is_null());
 }
 
 /// Two adjacent tiles produced by the bake helper must support a path
@@ -86,8 +86,8 @@ fn bake_test_grid_tile_supports_cross_tile_path() {
     // SAFETY: each pointer and length came from the bake helper and is freed
     // once.
     unsafe {
-        acacia_tiled_nav_free_test_bytes(p0, len0);
-        acacia_tiled_nav_free_test_bytes(p1, len1);
+        acacia_nav3d_tiled_free_test_bytes(p0, len0);
+        acacia_nav3d_tiled_free_test_bytes(p1, len1);
     }
 }
 
@@ -95,8 +95,8 @@ fn bake_test_grid_tile_supports_cross_tile_path() {
 fn free_test_bytes_handles_null_and_zero_safely() {
     // SAFETY: a null pointer is ignored whatever the length.
     unsafe {
-        acacia_tiled_nav_free_test_bytes(std::ptr::null_mut(), 0);
-        acacia_tiled_nav_free_test_bytes(std::ptr::null_mut(), 42);
+        acacia_nav3d_tiled_free_test_bytes(std::ptr::null_mut(), 0);
+        acacia_nav3d_tiled_free_test_bytes(std::ptr::null_mut(), 42);
     }
 }
 

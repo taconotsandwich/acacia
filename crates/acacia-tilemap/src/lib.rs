@@ -25,7 +25,7 @@
 //! - GPU pipeline: [`TilemapRenderResources`] cache, bind group layouts,
 //!   per-draw info-uniform upload, a resident cell grid per tilemap written
 //!   in full or by dirty row, `draw` emission
-//! - Greedy collision merge: [`generate_tilemap_colliders_system`] turns
+//! - Greedy collision merge: [`generate_tilemap_2d_colliders_system`] turns
 //!   `TileCollision2D::Full` runs into merged `Collider2D::Box` children and
 //!   per-tile `TileCollision2D::Shape` into `Collider2D::Polygon` children.
 //!   Opt-in via a `Rigidbody2D` on the tilemap entity.
@@ -95,7 +95,7 @@ pub mod tileset;
 pub mod visible_range;
 
 #[cfg(feature = "physics-2d")]
-pub use collision::{TilemapColliderChild, TilemapColliderState, generate_tilemap_colliders_system};
+pub use collision::{TilemapColliderChild, TilemapColliderState, generate_tilemap_2d_colliders_system};
 #[cfg(feature = "render")]
 pub use frame_prep::{
     CollectedTilemap, TilemapInfo, TilemapPreparedFrame, TilemapUploadKeys, prepare_tilemap,
@@ -104,7 +104,7 @@ pub use frame_prep::{
 #[cfg(feature = "render")]
 pub use gpu_frame::{TilemapGpuPreparedFrame, upload_tilemap_gpu_frame_system};
 #[cfg(feature = "tilemap2d")]
-pub use hydration::hydrate_tilemap_tiles_system;
+pub use hydration::hydrate_tilemap_2d_tiles_system;
 #[cfg(feature = "tilemap2d")]
 pub use loader::Tileset2DLoader;
 #[cfg(feature = "navigation-2d")]
@@ -142,7 +142,7 @@ pub use tilemap_animation_loader::{
 #[cfg(feature = "tilemap2d")]
 pub use tilemap_animation_serde::register_tilemap_animator_descriptor;
 #[cfg(feature = "tilemap2d")]
-pub use tilemap_serde::register_tilemap_descriptor;
+pub use tilemap_serde::register_tilemap_2d_descriptor;
 #[cfg(feature = "tilemap2d")]
 pub use tileset::{
     StoredTileCollision, StoredTileDef2D, StoredTileNavigation, StoredTileset2D, TileAnimationFrame, TileCollision2D,

@@ -236,6 +236,7 @@ acacia-physics = [
 
 [dependencies]
 acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
+acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
 acacia-core = { path = "../acacia-core" }
 # Each model format's parser comes with its import package.
 acacia-fbx = { path = "../acacia-fbx", features = ["mesh"], optional = true }

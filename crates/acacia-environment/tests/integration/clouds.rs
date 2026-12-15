@@ -11,7 +11,7 @@ fn authored() -> VolumetricClouds {
         scattering_albedo: 0.95,
         wind: glam::Vec2::new(-4.0, 3.0),
         weather_map: AssetId::from_stable_name("test://clouds/weather"),
-        cast_shadows: false,
+        casts_shadows: false,
     }
 }
 

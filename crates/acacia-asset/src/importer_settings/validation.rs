@@ -3,8 +3,8 @@ use alloc::collections::{BTreeMap, BTreeSet};
 use acacia_binary::{Table, Value};
 
 use super::{
-    INITIAL_SETTINGS_VERSION, ImporterSettingField, ImporterSettingType, ImporterSettingValue, ImporterSettings,
-    ImporterSettingsError, SETTINGS_VERSION_FIELD,
+    INITIAL_SETTINGS_VERSION, ImporterSettingField, ImporterSettingType, ImporterSettings, ImporterSettingsError,
+    SETTINGS_VERSION_FIELD,
 };
 
 pub(super) fn collect_schema_fields<I, K>(
@@ -81,10 +81,7 @@ pub(super) fn validate_initial_version(settings: &ImporterSettings) -> Result<()
     Ok(())
 }
 
-pub(super) fn canonicalize_value(
-    value: ImporterSettingValue,
-    path: &str,
-) -> Result<ImporterSettingValue, ImporterSettingsError> {
+pub(super) fn canonicalize_value(value: Value, path: &str) -> Result<Value, ImporterSettingsError> {
     match value {
         Value::Float(value) if !value.is_finite() => {
             Err(ImporterSettingsError::NonFiniteFloat { path: path.to_owned() })
@@ -183,7 +180,7 @@ pub(super) fn validate_type_schema(
 }
 
 pub(super) fn validate_value(
-    value: &ImporterSettingValue,
+    value: &Value,
     setting_type: &ImporterSettingType,
     path: &str,
 ) -> Result<(), ImporterSettingsError> {
@@ -239,10 +236,10 @@ pub(super) fn validate_value(
 }
 
 pub(super) fn materialize_value(
-    value: &ImporterSettingValue,
+    value: &Value,
     setting_type: &ImporterSettingType,
     path: &str,
-) -> Result<ImporterSettingValue, ImporterSettingsError> {
+) -> Result<Value, ImporterSettingsError> {
     match (value, setting_type) {
         (Value::Array(values), ImporterSettingType::Array { element }) => values
             .iter()
@@ -277,7 +274,7 @@ pub(super) fn materialize_value(
 }
 
 fn materialize_object(
-    values: &BTreeMap<String, ImporterSettingValue>,
+    values: &BTreeMap<String, Value>,
     fields: &BTreeMap<String, ImporterSettingType>,
     path: &str,
 ) -> Result<Table, ImporterSettingsError> {
@@ -309,7 +306,7 @@ fn materialize_object(
 }
 
 fn validate_object(
-    values: &BTreeMap<String, ImporterSettingValue>,
+    values: &BTreeMap<String, Value>,
     fields: &BTreeMap<String, ImporterSettingType>,
     path: &str,
 ) -> Result<(), ImporterSettingsError> {
@@ -373,7 +370,7 @@ fn setting_type_name(setting_type: &ImporterSettingType) -> &'static str {
     }
 }
 
-pub(super) fn value_type_name(value: &ImporterSettingValue) -> &'static str {
+pub(super) fn value_type_name(value: &Value) -> &'static str {
     match value {
         Value::String(_) => "a string",
         Value::Integer(_) => "an integer",

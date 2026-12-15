@@ -1,6 +1,5 @@
 use alloc::collections::BTreeMap;
 
-pub use acacia_binary::Value as ImporterSettingValue;
 use acacia_binary::{Table, Value};
 
 use self::validation::{
@@ -29,7 +28,7 @@ impl ImporterSettings {
 
     pub fn new<I, K>(values: I) -> Result<Self, ImporterSettingsError>
     where
-        I: IntoIterator<Item = (K, ImporterSettingValue)>,
+        I: IntoIterator<Item = (K, Value)>,
         K: Into<String>,
     {
         let mut canonical = Table::new();
@@ -48,12 +47,12 @@ impl ImporterSettings {
     }
 
     #[must_use]
-    pub fn values(&self) -> &BTreeMap<String, ImporterSettingValue> {
+    pub fn values(&self) -> &BTreeMap<String, Value> {
         &self.values
     }
 
     #[must_use]
-    pub fn get(&self, key: &str) -> Option<&ImporterSettingValue> {
+    pub fn get(&self, key: &str) -> Option<&Value> {
         self.values.get(key)
     }
 
@@ -108,7 +107,7 @@ pub enum ImporterSettingType {
     },
     Optional {
         value: Box<ImporterSettingType>,
-        default: ImporterSettingValue,
+        default: Value,
     },
 }
 
@@ -122,7 +121,7 @@ impl ImporterSettingType {
     }
 
     #[must_use]
-    pub fn optional_default(&self) -> Option<&ImporterSettingValue> {
+    pub fn optional_default(&self) -> Option<&Value> {
         match self {
             Self::Optional { default, .. } => Some(default),
             _ => None,
@@ -141,14 +140,11 @@ impl ImporterSettingType {
 #[derive(Clone, Debug, PartialEq)]
 pub struct ImporterSettingField {
     setting_type: ImporterSettingType,
-    default: ImporterSettingValue,
+    default: Value,
 }
 
 impl ImporterSettingField {
-    pub fn new(
-        setting_type: ImporterSettingType,
-        default: ImporterSettingValue,
-    ) -> Result<Self, ImporterSettingsError> {
+    pub fn new(setting_type: ImporterSettingType, default: Value) -> Result<Self, ImporterSettingsError> {
         validate_type_schema(&setting_type, "$")?;
         let default = canonicalize_value(default, "$")?;
         validate_value(&default, &setting_type, "$")?;
@@ -160,7 +156,7 @@ impl ImporterSettingField {
     pub fn boolean(default: bool) -> Self {
         Self {
             setting_type: ImporterSettingType::Boolean,
-            default: ImporterSettingValue::Boolean(default),
+            default: Value::Boolean(default),
         }
     }
 
@@ -181,24 +177,18 @@ impl ImporterSettingField {
     pub fn integer(default: i64, minimum: Option<i64>, maximum: Option<i64>) -> Result<Self, ImporterSettingsError> {
         Self::new(
             ImporterSettingType::Integer { minimum, maximum },
-            ImporterSettingValue::Integer(default),
+            Value::Integer(default),
         )
     }
 
     /// Builds a float importer setting field with optional bounds.
     pub fn float(default: f64, minimum: Option<f64>, maximum: Option<f64>) -> Result<Self, ImporterSettingsError> {
-        Self::new(
-            ImporterSettingType::Float { minimum, maximum },
-            ImporterSettingValue::Float(default),
-        )
+        Self::new(ImporterSettingType::Float { minimum, maximum }, Value::Float(default))
     }
 
     /// Builds a choice importer setting field from static option labels.
     pub fn choice(default: impl Into<String>, values: &[&str]) -> Result<Self, ImporterSettingsError> {
-        Self::new(
-            ImporterSettingType::choice(values),
-            ImporterSettingValue::String(default.into()),
-        )
+        Self::new(ImporterSettingType::choice(values), Value::String(default.into()))
     }
 
     #[must_use]
@@ -207,7 +197,7 @@ impl ImporterSettingField {
     }
 
     #[must_use]
-    pub fn default_value(&self) -> &ImporterSettingValue {
+    pub fn default_value(&self) -> &Value {
         &self.default
     }
 }

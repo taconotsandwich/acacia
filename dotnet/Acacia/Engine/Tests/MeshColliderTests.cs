@@ -98,7 +98,7 @@ public class MeshColliderTests
         // APIs hit in unit tests. Either way the call is wired, never a silent success.
         if (!NativeFfiFixture.IsAvailable(
                 "physics.trimesh-collider",
-                "acacia_trimesh_collider_set",
+                "acacia_mesh_collider_set",
                 "acacia_error_get_last",
                 "acacia_error_clear"))
             return; // Fresh checkout without a built runtime: nothing to probe.

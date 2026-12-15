@@ -3,7 +3,7 @@
 
 use super::*;
 use crate::project::{
-    BUILTIN_TRACK_TYPES, TimelineClipContext, TimelineClipTable, TimelineTrackDescriptor, register_timeline_track,
+    BUILTIN_TRACK_TYPES, TimelineClipContext, TimelineTrackDescriptor, register_timeline_track,
     timeline_edit_clip_payload, timeline_inspector_fields, timeline_track_types,
 };
 use crate::session::{TimelineEditing, TimelineGestures, TimelineKeys, TimelineScrub};
@@ -71,7 +71,7 @@ impl TimelineTrackDescriptor for PreviewTrack {
         Ok(())
     }
 
-    fn clip_fields(&self, clip: &TimelineClipTable) -> Vec<InspectorField> {
+    fn clip_fields(&self, clip: &acacia_binary::Table) -> Vec<InspectorField> {
         let cue = clip
             .get("cue")
             .and_then(acacia_binary::Value::as_str)
@@ -83,7 +83,7 @@ impl TimelineTrackDescriptor for PreviewTrack {
         vec![row]
     }
 
-    fn sample_clip(&self, clip: &TimelineClipTable, _local_time: f32) -> Option<String> {
+    fn sample_clip(&self, clip: &acacia_binary::Table, _local_time: f32) -> Option<String> {
         clip.get("cue")
             .and_then(acacia_binary::Value::as_str)
             .map(str::to_string)

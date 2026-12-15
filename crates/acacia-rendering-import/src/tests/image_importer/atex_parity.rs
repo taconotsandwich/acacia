@@ -50,11 +50,11 @@ fn standalone_atex(png: &[u8], target: &ImportTarget, space: TextureColorSpace) 
     let mut root = importer.settings_schema().defaults().values().clone();
     let texture = root
         .get_mut("texture")
-        .and_then(acacia_asset::ImporterSettingValue::as_table_mut)
+        .and_then(acacia_binary::Value::as_table_mut)
         .expect("texture settings table");
     texture.insert(
         "max_size".to_string(),
-        acacia_asset::ImporterSettingValue::Integer(i64::from(target.max_texture_size())),
+        acacia_binary::Value::Integer(i64::from(target.max_texture_size())),
     );
     let compression = match target_texture_format(target) {
         TextureFormatOverride::Original => "none",
@@ -64,11 +64,11 @@ fn standalone_atex(png: &[u8], target: &ImportTarget, space: TextureColorSpace) 
     };
     texture.insert(
         "compression".to_string(),
-        acacia_asset::ImporterSettingValue::String(compression.to_string()),
+        acacia_binary::Value::String(compression.to_string()),
     );
     texture.insert(
         "color_space".to_string(),
-        acacia_asset::ImporterSettingValue::String(
+        acacia_binary::Value::String(
             match space {
                 TextureColorSpace::Srgb => "srgb",
                 TextureColorSpace::Linear => "linear",

@@ -1,6 +1,6 @@
 use super::*;
 
-fn field(setting_type: ImporterSettingType, default: ImporterSettingValue) -> ImporterSettingField {
+fn field(setting_type: ImporterSettingType, default: Value) -> ImporterSettingField {
     ImporterSettingField::new(setting_type, default).expect("valid field")
 }
 

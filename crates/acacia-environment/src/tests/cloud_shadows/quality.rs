@@ -158,7 +158,7 @@ pub(super) fn qualify(gpu: &GpuDevice) {
     component.extinction = 0.001;
     component.scattering_albedo = 0.0;
     component.wind = glam::Vec2::ZERO;
-    component.cast_shadows = true;
+    component.casts_shadows = true;
     app.world.insert(cloud, component);
     // Regenerate the actual procedural pair through the existing upload owner,
     // replacing the controlled constant-noise fixture's retained pair.

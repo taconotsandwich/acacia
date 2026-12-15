@@ -82,7 +82,7 @@ impl PhysicsBackend3D for RapierBackend3D {
             if let Some(collider_shape) = collider {
                 let is_heightfield = matches!(collider_shape, EcsCollider::Heightfield { .. });
                 let is_trimesh_on_dynamic =
-                    matches!(collider_shape, EcsCollider::TriMesh { .. }) && rb.body_type != BodyType::Static;
+                    matches!(collider_shape, EcsCollider::Mesh { .. }) && rb.body_type != BodyType::Static;
 
                 if is_heightfield && rb.body_type != BodyType::Static {
                     tracing::error!("Heightfield colliders require a Static body (entity {:?})", entity);
@@ -116,7 +116,7 @@ impl PhysicsBackend3D for RapierBackend3D {
 
         let is_body_fixed = self.core.rigid_body_set.get(body_handle).is_some_and(|b| b.is_fixed());
         let is_heightfield = matches!(collider, EcsCollider::Heightfield { .. });
-        let is_trimesh_on_dynamic = matches!(collider, EcsCollider::TriMesh { .. }) && !is_body_fixed;
+        let is_trimesh_on_dynamic = matches!(collider, EcsCollider::Mesh { .. }) && !is_body_fixed;
 
         if enforce_heightfield_static && is_heightfield && !is_body_fixed {
             tracing::error!("Heightfield colliders require a Static body (entity {:?})", entity);
@@ -144,7 +144,7 @@ impl PhysicsBackend3D for RapierBackend3D {
 
         let is_body_fixed = self.core.rigid_body_set.get(body_handle).is_some_and(|b| b.is_fixed());
         let is_heightfield = matches!(collider, EcsCollider::Heightfield { .. });
-        let is_trimesh_on_dynamic = matches!(collider, EcsCollider::TriMesh { .. }) && !is_body_fixed;
+        let is_trimesh_on_dynamic = matches!(collider, EcsCollider::Mesh { .. }) && !is_body_fixed;
 
         if is_heightfield && !is_body_fixed {
             tracing::error!(
@@ -255,7 +255,7 @@ impl PhysicsBackend3D for RapierBackend3D {
             body.set_angvel(vec3_to_rapier(angular_velocity), true);
         }
     }
-    fn get_mass(&self, entity: Entity) -> Option<f32> {
+    fn mass(&self, entity: Entity) -> Option<f32> {
         self.core.get_mass(entity)
     }
     fn is_sleeping(&self, entity: Entity) -> Option<bool> {
@@ -362,29 +362,23 @@ impl PhysicsBackend3D for RapierBackend3D {
         RapierBackend3D::trigger_events(self)
     }
 
-    fn raycast(&self, origin: Vec3, direction: Vec3, max_distance: f32, layer_mask: u32) -> Option<PhysicsHit3D> {
-        self.raycast(origin, direction, max_distance, layer_mask)
-    }
-    fn raycast_query(
+    fn raycast(
         &self,
         origin: Vec3,
         direction: Vec3,
         max_distance: f32,
         query: PhysicsQueryFilter3D,
     ) -> Option<PhysicsHit3D> {
-        self.raycast_query(origin, direction, max_distance, query)
+        self.raycast(origin, direction, max_distance, query)
     }
-    fn raycast_all(&self, origin: Vec3, direction: Vec3, max_distance: f32, layer_mask: u32) -> Vec<PhysicsHit3D> {
-        self.raycast_all(origin, direction, max_distance, layer_mask)
-    }
-    fn raycast_all_query(
+    fn raycast_all(
         &self,
         origin: Vec3,
         direction: Vec3,
         max_distance: f32,
         query: PhysicsQueryFilter3D,
     ) -> Vec<PhysicsHit3D> {
-        self.raycast_all_query(origin, direction, max_distance, query)
+        self.raycast_all(origin, direction, max_distance, query)
     }
     fn shapecast(
         &self,
@@ -418,25 +412,19 @@ impl PhysicsBackend3D for RapierBackend3D {
     ) -> Vec3 {
         self.depenetration(shape, origin, rotation, skin_width, layer_mask)
     }
-    fn overlap_sphere(&self, center: Vec3, radius: f32, layer_mask: u32) -> Vec<OverlapHit3D> {
-        self.overlap_sphere(center, radius, layer_mask)
+    fn overlap_sphere(&self, center: Vec3, radius: f32, query: PhysicsQueryFilter3D) -> Vec<OverlapHit3D> {
+        self.overlap_sphere(center, radius, query)
     }
-    fn overlap_sphere_query(&self, center: Vec3, radius: f32, query: PhysicsQueryFilter3D) -> Vec<OverlapHit3D> {
-        self.overlap_sphere_query(center, radius, query)
-    }
-    fn overlap_box(&self, center: Vec3, half_extents: Vec3, rotation: Quat, layer_mask: u32) -> Vec<OverlapHit3D> {
-        self.overlap_box(center, half_extents, rotation, layer_mask)
-    }
-    fn overlap_box_query(
+    fn overlap_box(
         &self,
         center: Vec3,
         half_extents: Vec3,
         rotation: Quat,
         query: PhysicsQueryFilter3D,
     ) -> Vec<OverlapHit3D> {
-        self.overlap_box_query(center, half_extents, rotation, query)
+        self.overlap_box(center, half_extents, rotation, query)
     }
-    fn overlap_capsule_query(
+    fn overlap_capsule(
         &self,
         center: Vec3,
         half_height: f32,
@@ -444,7 +432,7 @@ impl PhysicsBackend3D for RapierBackend3D {
         rotation: Quat,
         query: PhysicsQueryFilter3D,
     ) -> Vec<OverlapHit3D> {
-        self.overlap_capsule_query(center, half_height, radius, rotation, query)
+        self.overlap_capsule(center, half_height, radius, rotation, query)
     }
     fn point_inside(&self, point: Vec3, layer_mask: u32) -> Vec<OverlapHit3D> {
         self.point_inside(point, layer_mask)

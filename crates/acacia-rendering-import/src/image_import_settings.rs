@@ -1,8 +1,7 @@
 use std::collections::BTreeMap;
 
 use acacia_asset::{
-    AssetRegistryError, ImporterSettingField, ImporterSettingType, ImporterSettingValue, ImporterSettings,
-    ImporterSettingsSchema,
+    AssetRegistryError, ImporterSettingField, ImporterSettingType, ImporterSettings, ImporterSettingsSchema,
 };
 use acacia_core::TextureColorSpace;
 use acacia_import_support::sprite_settings::{SpriteMode, SpriteSettings, TextureSettings};
@@ -149,12 +148,12 @@ pub(crate) fn image_import_settings_schema() -> ImporterSettingsSchema {
                 table([
                     ("filter", string("nearest")),
                     ("wrap", string("clamp")),
-                    ("generate_mips", ImporterSettingValue::Boolean(true)),
-                    ("max_size", ImporterSettingValue::Integer(4_096)),
+                    ("generate_mips", acacia_binary::Value::Boolean(true)),
+                    ("max_size", acacia_binary::Value::Integer(4_096)),
                     ("compression", string("auto")),
                     ("color_space", string("srgb")),
-                    ("premultiply", ImporterSettingValue::Boolean(true)),
-                    ("normal_map", ImporterSettingValue::Boolean(false)),
+                    ("premultiply", acacia_binary::Value::Boolean(true)),
+                    ("normal_map", acacia_binary::Value::Boolean(false)),
                     ("sibling_normal", string("")),
                 ]),
             ),
@@ -175,17 +174,17 @@ pub(crate) fn image_import_settings_schema() -> ImporterSettingsSchema {
                     fields: terrain_fields(),
                 },
                 table([
-                    ("resolution", ImporterSettingValue::Integer(513)),
-                    ("tile_world_size", ImporterSettingValue::Float(256.0)),
+                    ("resolution", acacia_binary::Value::Integer(513)),
+                    ("tile_world_size", acacia_binary::Value::Float(256.0)),
                     ("height_range", floats(&[0.0, 1.0])),
                     ("format", string("r16unorm")),
                     ("r32_height_range", floats(&[0.0, 1.0])),
                     ("tile_coordinates", integers(&[0, 0])),
                     ("splatmaps", strings(&[])),
                     ("holes", string("")),
-                    ("hole_threshold", ImporterSettingValue::Integer(127)),
+                    ("hole_threshold", acacia_binary::Value::Integer(127)),
                     ("detail_density", string("")),
-                    ("split", ImporterSettingValue::Integer(1)),
+                    ("split", acacia_binary::Value::Integer(1)),
                 ]),
             ),
         ),
@@ -296,9 +295,9 @@ fn sprite_fields() -> BTreeMap<String, ImporterSettingType> {
     ])
 }
 
-fn sprite_defaults() -> ImporterSettingValue {
+fn sprite_defaults() -> acacia_binary::Value {
     table([
-        ("pixels_per_unit", ImporterSettingValue::Float(100.0)),
+        ("pixels_per_unit", acacia_binary::Value::Float(100.0)),
         ("pivot", floats(&[0.5, 0.5])),
         ("border", floats(&[0.0, 0.0, 0.0, 0.0])),
         ("mode", string("single")),
@@ -306,7 +305,7 @@ fn sprite_defaults() -> ImporterSettingValue {
             "grid",
             table([
                 ("cell_size", integers(&[1, 1])),
-                ("padding", ImporterSettingValue::Integer(0)),
+                ("padding", acacia_binary::Value::Integer(0)),
                 ("offset", integers(&[0, 0])),
                 ("name_prefix", string("sprite")),
             ]),
@@ -314,18 +313,18 @@ fn sprite_defaults() -> ImporterSettingValue {
         (
             "polygon",
             table([
-                ("sides", ImporterSettingValue::Integer(8)),
-                ("outline", ImporterSettingValue::Array(Vec::new())),
+                ("sides", acacia_binary::Value::Integer(8)),
+                ("outline", acacia_binary::Value::Array(Vec::new())),
             ]),
         ),
         (
             "automatic",
             table([
-                ("min_alpha", ImporterSettingValue::Integer(1)),
-                ("trim", ImporterSettingValue::Boolean(true)),
+                ("min_alpha", acacia_binary::Value::Integer(1)),
+                ("trim", acacia_binary::Value::Boolean(true)),
             ]),
         ),
-        ("frames", ImporterSettingValue::Array(Vec::new())),
+        ("frames", acacia_binary::Value::Array(Vec::new())),
     ])
 }
 
@@ -387,7 +386,7 @@ fn terrain_fields() -> BTreeMap<String, ImporterSettingType> {
     ])
 }
 
-fn field(setting_type: ImporterSettingType, default: ImporterSettingValue) -> ImporterSettingField {
+fn field(setting_type: ImporterSettingType, default: acacia_binary::Value) -> ImporterSettingField {
     ImporterSettingField::new(setting_type, default).expect("built-in image importer setting must be valid")
 }
 
@@ -432,24 +431,24 @@ fn polygons() -> ImporterSettingType {
     }
 }
 
-fn string(value: &str) -> ImporterSettingValue {
-    ImporterSettingValue::String(value.to_string())
+fn string(value: &str) -> acacia_binary::Value {
+    acacia_binary::Value::String(value.to_string())
 }
 
-fn strings(values: &[&str]) -> ImporterSettingValue {
-    ImporterSettingValue::Array(values.iter().map(|value| string(value)).collect())
+fn strings(values: &[&str]) -> acacia_binary::Value {
+    acacia_binary::Value::Array(values.iter().map(|value| string(value)).collect())
 }
 
-fn floats(values: &[f64]) -> ImporterSettingValue {
-    ImporterSettingValue::Array(values.iter().copied().map(ImporterSettingValue::Float).collect())
+fn floats(values: &[f64]) -> acacia_binary::Value {
+    acacia_binary::Value::Array(values.iter().copied().map(acacia_binary::Value::Float).collect())
 }
 
-fn integers(values: &[i64]) -> ImporterSettingValue {
-    ImporterSettingValue::Array(values.iter().copied().map(ImporterSettingValue::Integer).collect())
+fn integers(values: &[i64]) -> acacia_binary::Value {
+    acacia_binary::Value::Array(values.iter().copied().map(acacia_binary::Value::Integer).collect())
 }
 
-fn table<const N: usize>(entries: [(&str, ImporterSettingValue); N]) -> ImporterSettingValue {
-    ImporterSettingValue::Table(
+fn table<const N: usize>(entries: [(&str, acacia_binary::Value); N]) -> acacia_binary::Value {
+    acacia_binary::Value::Table(
         entries
             .into_iter()
             .map(|(key, value)| (key.to_string(), value))

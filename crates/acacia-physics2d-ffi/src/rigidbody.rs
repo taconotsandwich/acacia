@@ -7,21 +7,9 @@
 //! `acacia_rigidbody3d_*` surface exactly.
 
 use acacia_core::Entity;
-use acacia_physics_core::ForceMode;
 use acacia_physics2d::resources::{PhysicsWorld2D, PhysicsWorlds2D};
 use acacia_physics2d::{Rigidbody2D, WorldId2D};
 use acacia_scripting_core::StatusCode;
-use acacia_scripting_core::ffi::validation::invalid_arg;
-
-use super::types::{FORCE_MODE_2D_FORCE, FORCE_MODE_2D_IMPULSE};
-
-pub(super) fn force_mode_from_ffi(mode: u8) -> Result<ForceMode, StatusCode> {
-    match mode {
-        FORCE_MODE_2D_FORCE => Ok(ForceMode::Force),
-        FORCE_MODE_2D_IMPULSE => Ok(ForceMode::Impulse),
-        _ => invalid_arg("invalid ForceMode"),
-    }
-}
 
 /// Resolve the `WorldId2D` the entity's body lives in, reading the *live*
 /// `Rigidbody2D` component (mirrors the immediate path's `entity_world_id` and

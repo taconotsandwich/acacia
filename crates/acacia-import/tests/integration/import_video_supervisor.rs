@@ -144,12 +144,9 @@ fn request(project: &Path, source: &Path, transcode: bool, seconds: f64) -> Impo
     let mut settings = video_import_settings_schema().defaults().values().clone();
     settings.insert(
         "mode".into(),
-        acacia_asset::ImporterSettingValue::String(if transcode { "transcode" } else { "preserve" }.into()),
+        acacia_binary::Value::String(if transcode { "transcode" } else { "preserve" }.into()),
     );
-    settings.insert(
-        "max_import_seconds".into(),
-        acacia_asset::ImporterSettingValue::Float(seconds),
-    );
+    settings.insert("max_import_seconds".into(), acacia_binary::Value::Float(seconds));
     let settings = ImporterSettings::new(settings).unwrap();
     let metadata = acacia_video_import::VideoImporter.metadata();
     let primary = ImportPrimaryInput::new(

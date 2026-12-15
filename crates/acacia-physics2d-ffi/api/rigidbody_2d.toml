@@ -53,9 +53,8 @@ returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
     { name = "force", type = "*const Vec2" },
-    { name = "mode", type = "u8" },
 ]
-doc = "Push a force or impulse into the 2D force buffer. `mode` is 0 for ForceMode::Force, 1 for ForceMode::Impulse."
+doc = "Push a continuous force into the 2D force buffer."
 
 [[functions]]
 name = "acacia_rigidbody2d_add_impulse"
@@ -64,7 +63,7 @@ params = [
     { name = "entity", type = "Entity" },
     { name = "impulse", type = "*const Vec2" },
 ]
-doc = "Apply an instant impulse to the rigidbody (shorthand for add_force with mode = Impulse)."
+doc = "Push an instant impulse into the 2D force buffer."
 
 [[functions]]
 name = "acacia_rigidbody2d_add_torque"

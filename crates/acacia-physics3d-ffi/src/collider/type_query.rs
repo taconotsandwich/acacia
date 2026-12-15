@@ -7,7 +7,7 @@ use acacia_scripting_core::{FfiEntity, StatusCode, report};
 use super::helpers::pending_collider_kind;
 use super::types::{
     COLLIDER_TYPE_BOX, COLLIDER_TYPE_CAPSULE, COLLIDER_TYPE_CONE, COLLIDER_TYPE_CONVEX_HULL, COLLIDER_TYPE_CYLINDER,
-    COLLIDER_TYPE_HEIGHTFIELD, COLLIDER_TYPE_SPHERE, COLLIDER_TYPE_TRIMESH,
+    COLLIDER_TYPE_HEIGHTFIELD, COLLIDER_TYPE_MESH, COLLIDER_TYPE_SPHERE,
 };
 
 /// Write the discriminant of the entity's `Collider3D` enum variant to `out`.
@@ -37,7 +37,7 @@ pub extern "C" fn acacia_collider3d_get_type(entity: FfiEntity, out: Out<'_, u8>
                     Collider3D::Cylinder { .. } => COLLIDER_TYPE_CYLINDER,
                     Collider3D::Cone { .. } => COLLIDER_TYPE_CONE,
                     Collider3D::ConvexHull { .. } => COLLIDER_TYPE_CONVEX_HULL,
-                    Collider3D::TriMesh { .. } => COLLIDER_TYPE_TRIMESH,
+                    Collider3D::Mesh { .. } => COLLIDER_TYPE_MESH,
                     Collider3D::Heightfield { .. } => COLLIDER_TYPE_HEIGHTFIELD,
                 };
                 out.write(disc);

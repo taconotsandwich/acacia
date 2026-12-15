@@ -129,7 +129,7 @@ fn assert_parts(tools: &TileTools, stored: &StoredTileset3D, collision: StoredTi
             tile.collision_mesh.is_none(),
             "mesh collision must retain the part transform"
         );
-        assert!(tile.cast_shadows);
+        assert!(tile.casts_shadows);
         assert_eq!(tile.parts.len(), 1);
         let part = &tile.parts[0];
         let (mesh_path, material_path) = match tile.name.as_str() {
