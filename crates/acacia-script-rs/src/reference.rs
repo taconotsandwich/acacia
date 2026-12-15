@@ -51,7 +51,7 @@ impl NodeRef {
     }
 
     /// The authored target UUID (nil when [unset](NodeRef::is_unset)).
-    pub fn uuid(&self) -> Uuid {
+    pub fn value(&self) -> Uuid {
         self.id
     }
 

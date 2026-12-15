@@ -53,7 +53,7 @@ pub fn start(
 ) -> Result<TestProgress, String> {
     let aliases: BTreeMap<_, _> = aliases
         .iter()
-        .map(|(name, reference)| (name, reference.uuid().to_string()))
+        .map(|(name, reference)| (name, reference.value().to_string()))
         .collect();
     let response = dispatch(
         backend,

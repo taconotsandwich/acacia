@@ -41,7 +41,7 @@ impl ScriptCtx<'_> {
         if node_ref.is_unset() {
             return None;
         }
-        self.world_access().lookup_by_id(node_ref.uuid())
+        self.world_access().lookup_by_id(node_ref.value())
     }
 
     /// The parent of `node`, or `None` if it is a root (or dead).

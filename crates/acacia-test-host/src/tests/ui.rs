@@ -110,7 +110,7 @@ fn semantic_click_uses_production_window_routing_and_reports_real_state() {
 #[test]
 fn semantic_click_refuses_disabled_hidden_and_stale_elements() {
     let (mut world, aliases) = fixture(1.0);
-    let canvas = world.lookup_by_id(aliases["Hud"].uuid()).unwrap();
+    let canvas = world.lookup_by_id(aliases["Hud"].value()).unwrap();
     {
         let store = world.resource_mut::<UiDocumentStore>();
         let document = store.get_mut(canvas).unwrap();

@@ -186,7 +186,7 @@ impl Update for Trail {
         let targets = self
             .targets
             .iter()
-            .map(|target| target.uuid().to_string())
+            .map(|target| target.value().to_string())
             .collect::<Vec<_>>()
             .join(",");
         let summary = format!("{:?}|{:?}|{targets}", self.weights, self.tags);

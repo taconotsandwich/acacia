@@ -74,7 +74,7 @@ fn prepare_alias(world: &mut acacia_ecs::World, id: &str) -> acacia_ecs::Entity 
     clear().unwrap();
     let reference = NodeRef::from_uuid("be5cce24-6b79-4d8f-bec1-f453273e56af".parse().unwrap());
     let subject = world.spawn();
-    world.assign_specific_id(subject, reference.uuid());
+    world.assign_specific_id(subject, reference.value());
     world.add_component(subject, Name("initial".into()));
     begin(
         id,
