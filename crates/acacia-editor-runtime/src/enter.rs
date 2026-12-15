@@ -280,7 +280,8 @@ impl RuntimePlayBackend {
             {
                 // Metadata is registered before readiness; callbacks run only
                 // after the ready world and its presentation are prepared.
-                acacia_runtime::NativeScriptHost::attach_authored(&mut app).map_err(PlayError::backend)?;
+                acacia_runtime::NativeScriptHost::attach_authored(&mut app)
+                    .map_err(|error| PlayError::backend(error.to_string()))?;
                 acacia_runtime::install_pending_script_attach_pass(&mut app);
             }
             for name in loaded_native_plugins {

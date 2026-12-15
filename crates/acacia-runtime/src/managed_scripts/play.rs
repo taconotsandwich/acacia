@@ -12,6 +12,36 @@ mod reload;
 mod session;
 mod shutdown;
 
+/// Error tearing down, aborting, or reloading a managed C# play session.
+#[derive(Debug, thiserror::Error)]
+pub enum ManagedPlayError {
+    #[error("poisoned managed play teardown cannot run during active dispatch")]
+    PoisonedTeardownDuringActiveDispatch,
+    #[error("poisoned managed play session cannot reload; tear it down first")]
+    PoisonedReload,
+    #[error("no CoreCLR managed play runtime is loaded")]
+    MissingCoreClrRuntime,
+    #[error("{0}")]
+    InvalidPlayOwner(String),
+    #[cfg(not(target_arch = "wasm32"))]
+    #[error("failed to resolve script reload callbacks: {0}")]
+    ResolveReloadCallbacks(#[source] acacia_script_cs::hosting::runtime::ScriptingError),
+    #[error("managed reload mode returned invalid value {raw_mode}")]
+    InvalidReloadMode { raw_mode: i32 },
+    #[error("{0}")]
+    BeginShutdown(String),
+    #[error("{0}")]
+    ShutdownSequence(String),
+    #[error("{0}")]
+    ReloadStage(String),
+    #[error("{error}; managed reload rollback failed: {rollback}")]
+    ReloadRollbackFailed {
+        error: String,
+        #[source]
+        rollback: Box<ManagedPlayError>,
+    },
+}
+
 #[cfg(not(target_arch = "wasm32"))]
 pub use reload::{ManagedPlayScriptReloadReport, reload_managed_play};
 pub use shutdown::teardown_managed_play;
@@ -181,7 +211,9 @@ fn cleanup_loaded_managed_play_setup(
     retry_snapshot: &ManagedScriptRetrySnapshot,
 ) -> Result<(), String> {
     acacia_scripting_core::dispatch::block_managed_play_service_starts();
-    let cleanup = teardown_managed_play(world).map(|_| ());
+    let cleanup = teardown_managed_play(world)
+        .map(|_| ())
+        .map_err(|error| error.to_string());
     retry_snapshot.restore(world);
     cleanup
 }
@@ -193,7 +225,7 @@ pub fn managed_play_is_loaded(world: &acacia_ecs::World) -> bool {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-pub fn abort_managed_play(world: &mut acacia_ecs::World) -> Result<bool, String> {
+pub fn abort_managed_play(world: &mut acacia_ecs::World) -> Result<bool, ManagedPlayError> {
     if world.get_resource::<ManagedPlaySessionOwner>().is_none() {
         return Ok(false);
     }

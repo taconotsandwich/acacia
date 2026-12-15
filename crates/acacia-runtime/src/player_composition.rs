@@ -28,6 +28,20 @@ pub enum PlayerGraphics {
     },
 }
 
+/// Error assembling plugins or applying baked camera renderers through [`PlayerComposition`].
+#[derive(Debug, thiserror::Error)]
+pub enum PlayerCompositionError {
+    #[cfg(not(target_arch = "wasm32"))]
+    #[error("{0}")]
+    Startup(#[source] StartupFailure),
+    #[cfg(feature = "acacia-rendering")]
+    #[error("baked renderer pipeline payload is malformed: {0}")]
+    MalformedBakedRenderer(#[source] acacia_render::RenderConfigError),
+    #[cfg(feature = "acacia-rendering")]
+    #[error("{0}")]
+    ApplyRenderer(#[from] acacia_render::RenderConfigError),
+}
+
 /// The player's plugin assembly for a project that is not packed: the plugins
 /// a packed player of the same project adds, in the same order, and the camera
 /// renderers its build would bake.
@@ -51,10 +65,10 @@ impl PlayerComposition {
 
     /// Add the player's plugins to `app`, which already carries the default
     /// plugins, drawing with `graphics`.
-    pub fn add_plugins(&self, app: &mut App, graphics: PlayerGraphics) -> Result<(), String> {
+    pub fn add_plugins(&self, app: &mut App, graphics: PlayerGraphics) -> Result<(), PlayerCompositionError> {
         crate::plugins::add_platform_plugins_for_config(app, &self.config, graphics);
         match app.world.get_resource::<StartupFailure>() {
-            Some(failure) => Err(failure.summary()),
+            Some(failure) => Err(PlayerCompositionError::Startup(failure.clone())),
             None => Ok(()),
         }
     }
@@ -63,7 +77,7 @@ impl PlayerComposition {
     /// built, as a packed player does once its settings are in and before its
     /// startup world loads.
     #[cfg(feature = "acacia-rendering")]
-    pub fn apply_renderers(&self, app: &mut App) -> Result<(), String> {
+    pub fn apply_renderers(&self, app: &mut App) -> Result<(), PlayerCompositionError> {
         crate::world_boot::apply_project_renderer_merge(&mut app.world, &self.config)
     }
 
@@ -71,7 +85,7 @@ impl PlayerComposition {
     /// built, as a packed player does once its settings are in and before its
     /// startup world loads.
     #[cfg(not(feature = "acacia-rendering"))]
-    pub fn apply_renderers(&self, _app: &mut App) -> Result<(), String> {
+    pub fn apply_renderers(&self, _app: &mut App) -> Result<(), PlayerCompositionError> {
         Ok(())
     }
 }

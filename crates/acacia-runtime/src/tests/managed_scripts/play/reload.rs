@@ -8,12 +8,11 @@ use {
     acacia_scripting_core::{ManagedScriptEntry, ManagedScriptStore, ScriptTypeMap},
 };
 
-use crate::managed_scripts::play::ManagedPlaySessionOwner;
-use crate::managed_scripts::play::ManagedScriptRetrySnapshot;
 use crate::managed_scripts::play::reload::{
     ManagedReloadIntent, collect_managed_reload_intents, detach_managed_scripts_for_reload,
     install_reload_pending_fields, rollback_failed_managed_reload_preserving_retry, stage_managed_scripts_for_reload,
 };
+use crate::managed_scripts::play::{ManagedPlayError, ManagedPlaySessionOwner, ManagedScriptRetrySnapshot};
 
 use super::{SCOPE_REPLACEMENT, entity_bits, install_test_dispatch, replace_before_dispatch_scope};
 use acacia_ecs::IncludeInactive;
@@ -373,7 +372,8 @@ fn rollback_failed_managed_reload_preserves_error_and_restores_retry_fields() {
         &retry_snapshot,
     );
 
-    assert_eq!(message, "reload prepare failed with code 7");
+    assert!(matches!(message, ManagedPlayError::ReloadStage(_)));
+    assert_eq!(message.to_string(), "reload prepare failed with code 7");
     assert!(world.get_resource::<ManagedPlaySessionOwner>().is_none());
     assert_eq!(
         world
@@ -388,8 +388,9 @@ fn rollback_failed_managed_reload_preserves_error_and_restores_retry_fields() {
         "reload serialize failed with code 9",
         &retry_snapshot,
     );
+    assert!(matches!(failed_message, ManagedPlayError::ReloadRollbackFailed { .. }));
     assert_eq!(
-        failed_message,
+        failed_message.to_string(),
         "reload serialize failed with code 9; managed reload rollback failed: world does not own a managed play session"
     );
 }

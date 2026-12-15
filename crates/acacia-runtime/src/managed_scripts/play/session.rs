@@ -62,7 +62,9 @@ pub(crate) fn register_packaged_managed_play_shutdown(app: &mut App) {
         if world.get_resource::<ManagedPlaySessionOwner>().is_none() {
             return Ok(());
         }
-        super::teardown_managed_play(world).map(|_| ())
+        super::teardown_managed_play(world)
+            .map(|_| ())
+            .map_err(|error| error.to_string())
     });
 }
 

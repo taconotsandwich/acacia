@@ -46,23 +46,25 @@ impl ManagedReloadIntent {
     }
 }
 
-pub fn reload_managed_play(app: &mut App) -> Result<ManagedPlayScriptReloadReport, String> {
+pub fn reload_managed_play(app: &mut App) -> Result<ManagedPlayScriptReloadReport, super::ManagedPlayError> {
     use acacia_script_cs::hosting::reload::ReloadCallbacks;
 
     let world = &mut app.world;
     if acacia_scripting_core::managed_dispatch::is_managed_dispatch_poisoned(world) {
-        return Err("poisoned managed play session cannot reload; tear it down first".to_string());
+        return Err(super::ManagedPlayError::PoisonedReload);
     }
     let (callbacks, mode, patch_requested_without_deltas, engine_dll) = {
         let runtime = world
             .get_resource::<ManagedCoreClrRuntimeResource>()
-            .ok_or_else(|| "no CoreCLR managed play runtime is loaded".to_string())?;
-        runtime.validate_play_owner("reload managed play")?;
+            .ok_or(super::ManagedPlayError::MissingCoreClrRuntime)?;
+        runtime
+            .validate_play_owner("reload managed play")
+            .map_err(super::ManagedPlayError::InvalidPlayOwner)?;
         let callbacks = ReloadCallbacks::resolve(runtime.host.runtime(), &runtime.engine_dll)
-            .map_err(|error| format!("failed to resolve script reload callbacks: {error}"))?;
+            .map_err(super::ManagedPlayError::ResolveReloadCallbacks)?;
         let raw_mode = (callbacks.get_reload_mode)();
         let Some(reload_mode) = ScriptReloadMode::from_i32(raw_mode) else {
-            return Err(format!("managed reload mode returned invalid value {raw_mode}"));
+            return Err(super::ManagedPlayError::InvalidReloadMode { raw_mode });
         };
         let mode = ScriptReloadMode::Full;
         (
@@ -73,14 +75,15 @@ pub fn reload_managed_play(app: &mut App) -> Result<ManagedPlayScriptReloadRepor
         )
     };
 
-    let reload_intents = collect_managed_reload_intents(world)?;
-    preflight_live_managed_scripts(world, reload_intents.iter().map(ManagedReloadIntent::topology), true)?;
+    let reload_intents = collect_managed_reload_intents(world).map_err(super::ManagedPlayError::ReloadStage)?;
+    preflight_live_managed_scripts(world, reload_intents.iter().map(ManagedReloadIntent::topology), true)
+        .map_err(super::ManagedPlayError::ReloadStage)?;
     let mut retry_snapshot = ManagedScriptRetrySnapshot::capture(world);
     for intent in &reload_intents {
         retry_snapshot.stage_existing_native(intent.entity, intent.script_type_name.clone(), intent.enabled);
     }
 
-    begin_managed_play_shutdown(world)?;
+    begin_managed_play_shutdown(world).map_err(super::ManagedPlayError::BeginShutdown)?;
     if let Err(error) = stop_native_play_services(world) {
         return Err(rollback_failed_managed_reload_preserving_retry(
             world,
@@ -121,8 +124,9 @@ pub fn reload_managed_play(app: &mut App) -> Result<ManagedPlayScriptReloadRepor
     let detached_scripts = finish_terminal_reload_stage(
         terminal_stage,
         || clear_serialized_reload_snapshot(&callbacks),
-        || cleanup_failed_managed_reload(world, &retry_snapshot),
-    )?;
+        || cleanup_failed_managed_reload(world, &retry_snapshot).map_err(|error| error.to_string()),
+    )
+    .map_err(super::ManagedPlayError::ReloadStage)?;
 
     let post_reload = catch_unwind(AssertUnwindSafe(|| -> Result<ManagedPlayScriptReloadReport, String> {
         stop_native_play_services(world)?;
@@ -224,7 +228,7 @@ fn fail_managed_reload(
     callbacks: &acacia_script_cs::hosting::reload::ReloadCallbacks,
     retry_snapshot: &ManagedScriptRetrySnapshot,
     error: impl std::fmt::Display,
-) -> String {
+) -> super::ManagedPlayError {
     clear_serialized_reload_snapshot(callbacks);
     rollback_failed_managed_reload_preserving_retry(world, error, retry_snapshot)
 }
@@ -233,17 +237,20 @@ pub(super) fn rollback_failed_managed_reload_preserving_retry(
     world: &mut acacia_ecs::World,
     error: impl std::fmt::Display,
     retry_snapshot: &ManagedScriptRetrySnapshot,
-) -> String {
+) -> super::ManagedPlayError {
     match cleanup_failed_managed_reload(world, retry_snapshot) {
-        Ok(()) => error.to_string(),
-        Err(cleanup_error) => format!("{error}; managed reload rollback failed: {cleanup_error}"),
+        Ok(()) => super::ManagedPlayError::ReloadStage(error.to_string()),
+        Err(cleanup_error) => super::ManagedPlayError::ReloadRollbackFailed {
+            error: error.to_string(),
+            rollback: Box::new(cleanup_error),
+        },
     }
 }
 
 fn cleanup_failed_managed_reload(
     world: &mut acacia_ecs::World,
     retry_snapshot: &ManagedScriptRetrySnapshot,
-) -> Result<(), String> {
+) -> Result<(), super::ManagedPlayError> {
     acacia_scripting_core::dispatch::block_managed_play_service_starts();
     let cleanup = teardown_managed_play(world).map(|_| ());
     retry_snapshot.restore(world);

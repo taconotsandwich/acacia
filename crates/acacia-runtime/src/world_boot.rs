@@ -259,7 +259,7 @@ fn server_node_load_policy() -> acacia_node::NodeLoadPolicy {
 pub(crate) fn apply_project_renderer_merge(
     world: &mut acacia_ecs::World,
     config: &RuntimeConfig,
-) -> Result<(), String> {
+) -> Result<(), crate::player_composition::PlayerCompositionError> {
     let draws_2d = config.is_2d_only();
     let default = if draws_2d {
         config.renderers.default_camera2d
@@ -283,8 +283,7 @@ pub(crate) fn apply_project_renderer_merge(
         {
             continue;
         }
-        let dropped = acacia_render::config::compose_camera_renderer(world, renderer.id, kind, &pipeline)
-            .map_err(|error| error.to_string())?;
+        let dropped = acacia_render::config::compose_camera_renderer(world, renderer.id, kind, &pipeline)?;
         log_dropped_features(&dropped);
     }
     for (kind, renderer) in [
@@ -321,9 +320,7 @@ pub(crate) fn apply_project_renderer_merge(
         return Ok(());
     };
     let pipeline = decode_baked_renderer(payload)?;
-    log_dropped_features(
-        &acacia_render::config::apply_authored_pipeline(world, &pipeline).map_err(|error| error.to_string())?,
-    );
+    log_dropped_features(&acacia_render::config::apply_authored_pipeline(world, &pipeline)?);
     #[cfg(feature = "acacia-rendering2d")]
     acacia_render2d::apply_sort_settings(world, &pipeline);
     tracing::info!("applied build-compiled project renderer (additive startup merge)");
@@ -338,9 +335,11 @@ fn log_dropped_features(dropped: &[String]) {
 }
 
 #[cfg(feature = "acacia-rendering")]
-fn decode_baked_renderer(payload: &[u8]) -> Result<acacia_render::PipelineConfig, String> {
+fn decode_baked_renderer(
+    payload: &[u8],
+) -> Result<acacia_render::PipelineConfig, crate::player_composition::PlayerCompositionError> {
     acacia_render::PipelineConfig::from_binary(payload)
-        .map_err(|error| format!("baked renderer pipeline payload is malformed: {error}"))
+        .map_err(crate::player_composition::PlayerCompositionError::MalformedBakedRenderer)
 }
 
 #[cfg(all(test, feature = "server"))]

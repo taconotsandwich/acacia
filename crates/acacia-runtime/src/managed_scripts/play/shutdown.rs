@@ -7,17 +7,17 @@ use super::session::{
     validate_managed_play_owner,
 };
 
-pub fn teardown_managed_play(world: &mut acacia_ecs::World) -> Result<usize, String> {
-    validate_managed_play_owner(world, "tear down managed play")?;
+pub fn teardown_managed_play(world: &mut acacia_ecs::World) -> Result<usize, super::ManagedPlayError> {
+    validate_managed_play_owner(world, "tear down managed play").map_err(super::ManagedPlayError::InvalidPlayOwner)?;
     if acacia_scripting_core::managed_dispatch::is_managed_dispatch_poisoned(world)
         && world
             .get_resource::<acacia_scripting_core::managed_dispatch::ActiveManagedDispatchSerial>()
             .is_some()
     {
-        return Err("poisoned managed play teardown cannot run during active dispatch".to_string());
+        return Err(super::ManagedPlayError::PoisonedTeardownDuringActiveDispatch);
     }
-    begin_managed_play_shutdown(world)?;
-    if acacia_scripting_core::managed_dispatch::is_managed_dispatch_poisoned(world) {
+    begin_managed_play_shutdown(world).map_err(super::ManagedPlayError::BeginShutdown)?;
+    let outcome = if acacia_scripting_core::managed_dispatch::is_managed_dispatch_poisoned(world) {
         teardown_poisoned_managed_play(world)
     } else {
         run_managed_play_shutdown_sequence(
@@ -40,7 +40,8 @@ pub fn teardown_managed_play(world: &mut acacia_ecs::World) -> Result<usize, Str
                 complete: Box::new(complete_managed_play_shutdown),
             },
         )
-    }
+    };
+    outcome.map_err(super::ManagedPlayError::ShutdownSequence)
 }
 
 type ManagedPlayShutdownStep<'a, C> = Box<dyn FnOnce(&mut C) -> Result<(), String> + 'a>;

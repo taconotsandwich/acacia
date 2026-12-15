@@ -145,7 +145,8 @@ pub(crate) fn debug_state(session: &PlaySession) -> Result<PlayInputState, PlayE
     let state = debugger::state(&input);
     #[cfg(feature = "input-maps")]
     let state = {
-        let handlers = acacia_runtime::managed_input_handlers(session.world()).map_err(PlayError::backend)?;
+        let handlers = acacia_runtime::managed_input_handlers(session.world())
+            .map_err(|error| PlayError::backend(error.to_string()))?;
         debugger::with_actions(state, &input, &handlers)
     };
     let keyboard_down = sorted_control_names(input.raw_state.keyboard.down_this_frame.iter(), &input.interner);

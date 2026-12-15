@@ -117,7 +117,8 @@ fn install_editor(app: &mut App, startup: startup::EditorStartup) -> Result<(), 
     acacia_input_editor::play_key_labels::install(app);
     chrome::install(app);
     app.add_resource(acacia_editor_ui::authoring::EditorAuthoring::default());
-    NativeScriptHost::expose_resource::<acacia_editor_ui::authoring::EditorAuthoring>(app)?;
+    NativeScriptHost::expose_resource::<acacia_editor_ui::authoring::EditorAuthoring>(app)
+        .map_err(|error| error.to_string())?;
     app.add_resource(acacia_editor_ui::surfaces::EditorSurfaces::default());
     app.add_resource(acacia_editor_ui::thumbnails::EditorThumbnails::default());
     app.add_resource(acacia_editor_ui::workflow::EditorWorkflow::default());
@@ -127,6 +128,10 @@ fn install_editor(app: &mut App, startup: startup::EditorStartup) -> Result<(), 
     native_dialogs::install(app);
     surfaces::install(app, sources);
     asset_images::install(app);
+    expose_editor_resources(app).map_err(|error| error.to_string())
+}
+
+fn expose_editor_resources(app: &mut App) -> Result<(), acacia_runtime::NativeScriptHostError> {
     NativeScriptHost::expose_resource::<acacia_editor_ui::thumbnails::EditorThumbnails>(app)?;
     NativeScriptHost::expose_resource::<acacia_editor_ui::dock::EditorDock>(app)?;
     NativeScriptHost::expose_resource::<SessionHandle>(app)?;

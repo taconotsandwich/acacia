@@ -76,7 +76,7 @@ mod wiring {
     /// exposes the data registry, and, when scripts exist, mints ECS blob
     /// columns and installs the lifecycle systems plus teardown observer. A
     /// no-op when the graph declares neither kind, or when already wired.
-    pub(crate) fn wire_native_rust_scripts(app: &mut App) -> Result<(), String> {
+    pub(crate) fn wire_native_rust_scripts(app: &mut App) -> Result<(), super::NativeScriptHostError> {
         // Install-once: a second call is a no-op.
         if app.world.get_resource::<NativeDataRegistryHandle>().is_some() {
             return Ok(());
@@ -92,7 +92,7 @@ mod wiring {
         let mut registry = NativeScriptRegistry::new();
         let mut data_registry = NativeDataRegistry::new();
         register_linked_native(&mut registry, &mut data_registry, Some(&foreign))
-            .map_err(|err| format!("invalid native Rust-script registration: {err}"))?;
+            .map_err(super::NativeScriptHostError::Registration)?;
 
         // Boot's one statement about what the record slices actually carried
         // into this binary, before the empty graph returns. A release host
@@ -122,16 +122,16 @@ mod wiring {
         "acacia-audio-spatial",
     ];
 
-    fn register_linked_zone_schemas(app: &mut App) -> Result<(), String> {
+    fn register_linked_zone_schemas(app: &mut App) -> Result<(), super::NativeScriptHostError> {
         let schemas = acacia_scripting_core::zone_schema_records::collect_zone_schemas()
-            .map_err(|err| format!("invalid native Rust zone override schema: {err}"))?;
+            .map_err(|err| super::NativeScriptHostError::ZoneSchemaCollect(err.to_string()))?;
         register_zone_declarations(app, schemas)
     }
 
     pub(super) fn register_zone_declarations(
         app: &mut App,
         schemas: Vec<acacia_scripting_core::zone_schema_records::ZoneSchemaDeclaration>,
-    ) -> Result<(), String> {
+    ) -> Result<(), super::NativeScriptHostError> {
         #[cfg(not(any(feature = "dimension-2d", feature = "dimension-3d")))]
         let _ = (&*app, schemas);
         #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
@@ -147,7 +147,7 @@ mod wiring {
             let registry = app.world.resource::<acacia_zone::ZoneOverrideRegistry>().clone();
             registry
                 .register_schema_records("native:rust", &user_schemas)
-                .map_err(|err| format!("invalid native Rust zone override registration: {err}"))?;
+                .map_err(super::NativeScriptHostError::ZoneSchemaRegister)?;
         }
         Ok(())
     }
@@ -188,7 +188,7 @@ mod wiring {
         app: &mut App,
         mut registry: NativeScriptRegistry,
         data_registry: NativeDataRegistry,
-    ) -> Result<(), String> {
+    ) -> Result<(), super::NativeScriptHostError> {
         acacia_node::plugin::SceneAssetReferences::register(&mut app.world, crate::scene_assets::collect);
         let data_handle = Arc::new(data_registry);
 
@@ -211,7 +211,7 @@ mod wiring {
 
         let native_reference_fields = registry
             .script_reference_fields()
-            .map_err(|error| format!("native Rust-script reference metadata is invalid: {error}"))?;
+            .map_err(|error| super::NativeScriptHostError::ReferenceMetadata(error.to_string()))?;
         let mut reference_fields = app
             .world
             .get_resource::<ScriptReferenceFieldRegistry>()
@@ -219,11 +219,11 @@ mod wiring {
             .unwrap_or_default();
         reference_fields
             .merge(&native_reference_fields)
-            .map_err(|error| format!("native Rust-script reference metadata is invalid: {error}"))?;
+            .map_err(super::NativeScriptHostError::ReferenceRegistry)?;
 
         // Mint one dynamic ECS blob column per script type (host issues the ids).
         register_script_components(&mut app.world, &mut registry)
-            .map_err(|err| format!("failed to register native Rust-script components: {err}"))?;
+            .map_err(super::NativeScriptHostError::ComponentRegistration)?;
 
         // Install the script-facing resource allowlist. Its accessors are
         // instantiated *here*, in the host binary, which is what lets a script in a
@@ -250,8 +250,7 @@ mod wiring {
         // script type resolves). A bad declaration is a hard boot error naming the
         // script, the list, and the offending name. Exclusive scripts (no
         // declared access) are left untouched - the runner runs them alone.
-        resolve_script_access(&app.world, &mut registry)
-            .map_err(|err| format!("failed to resolve native Rust-script declared access: {err}"))?;
+        resolve_script_access(&app.world, &mut registry).map_err(super::NativeScriptHostError::AccessResolution)?;
         app.world.insert_resource(reference_fields);
 
         // Install the script clock before any script node: a script reads frame
@@ -280,7 +279,7 @@ mod wiring {
         #[cfg(feature = "acacia-networking")]
         app.world.insert_resource(
             acacia_net::replication::script::NativeScriptReplication::new(handle.clone())
-                .map_err(|error| error.to_string())?,
+                .map_err(|error| super::NativeScriptHostError::Replication(error.to_string()))?,
         );
         install_native_script_teardown_observer(&mut app.world, handle.clone());
         install_native_script_activity_observer(&mut app.world, handle.clone());
@@ -355,11 +354,13 @@ mod wiring {
     /// Runs before the managed boot attach so the native single-owner attach
     /// claims its names first. A no-op when nothing was wired. Any attach failure
     /// is a hard boot error naming the failed scripts.
-    pub(crate) fn run_native_boot_attach(app: &mut App) -> Result<(), String> {
+    pub(crate) fn run_native_boot_attach(app: &mut App) -> Result<(), super::NativeScriptHostError> {
         route_pending_native_scripts(&mut app.world)
     }
 
-    pub(crate) fn route_pending_native_scripts(world: &mut acacia_ecs::World) -> Result<(), String> {
+    pub(crate) fn route_pending_native_scripts(
+        world: &mut acacia_ecs::World,
+    ) -> Result<(), super::NativeScriptHostError> {
         let handle = match world.get_resource::<NativeScriptRegistryHandle>() {
             Some(handle) => handle.0.clone(),
             None => return Ok(()), // nothing wired
@@ -372,10 +373,10 @@ mod wiring {
                 .map(|failure| format!("{} on entity {:?}: {:?}", failure.script, failure.entity, failure.error))
                 .collect::<Vec<_>>()
                 .join("; ");
-            return Err(format!(
-                "failed to attach {} authored native Rust script(s): {details}",
-                report.failed()
-            ));
+            return Err(super::NativeScriptHostError::AttachFailed {
+                count: report.failed(),
+                details,
+            });
         }
         Ok(())
     }
@@ -608,6 +609,35 @@ pub(crate) use wiring::{
     run_native_boot_attach, wire_native_rust_scripts,
 };
 
+/// Error exposing resources, wiring, or attaching native Rust scripts.
+#[derive(Debug, thiserror::Error)]
+pub enum NativeScriptHostError {
+    #[error("script resources must be exposed before native scripts are wired")]
+    ResourcesAlreadyWired,
+    #[error("script resource '{name}' already exposes a different host type")]
+    ResourceTypeConflict { name: &'static str },
+    #[error("invalid native Rust-script registration: {0}")]
+    Registration(#[source] acacia_script_rs::RegistryError),
+    #[error("invalid native Rust zone override schema: {0}")]
+    ZoneSchemaCollect(String),
+    #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+    #[error("invalid native Rust zone override registration: {0}")]
+    ZoneSchemaRegister(#[source] acacia_zone::ZoneError),
+    #[error("native Rust-script reference metadata is invalid: {0}")]
+    ReferenceMetadata(String),
+    #[error("native Rust-script reference metadata is invalid: {0}")]
+    ReferenceRegistry(#[source] acacia_script_fields::ScriptReferenceRegistryError),
+    #[error("failed to register native Rust-script components: {0}")]
+    ComponentRegistration(#[source] acacia_script_rs::ScriptStorageError),
+    #[error("failed to resolve native Rust-script declared access: {0}")]
+    AccessResolution(#[source] acacia_script_rs::AccessResolveError),
+    #[cfg(feature = "acacia-networking")]
+    #[error("{0}")]
+    Replication(String),
+    #[error("failed to attach {count} authored native Rust script(s): {details}")]
+    AttachFailed { count: usize, details: String },
+}
+
 pub struct NativeScriptHost;
 
 struct ApplicationScriptResources(acacia_script_rs::ResourceAccessRegistry);
@@ -617,9 +647,9 @@ impl NativeScriptHost {
     /// Expose an application service to scripts in this app. Call before
     /// `wire`, normally from a linked application plugin. Inserting the service
     /// value remains the application's responsibility.
-    pub fn expose_resource<R: acacia_ecs::Resource>(app: &mut acacia_app::App) -> Result<(), String> {
+    pub fn expose_resource<R: acacia_ecs::Resource>(app: &mut acacia_app::App) -> Result<(), NativeScriptHostError> {
         if Self::data_registry(app).is_some() {
-            return Err("script resources must be exposed before native scripts are wired".to_owned());
+            return Err(NativeScriptHostError::ResourcesAlreadyWired);
         }
         if app.world.get_resource::<ApplicationScriptResources>().is_none() {
             app.add_resource(ApplicationScriptResources(wiring::build_resource_access_registry()));
@@ -628,9 +658,7 @@ impl NativeScriptHost {
         let name = acacia_script_rs::resource_name::<R>();
         if let Some(existing) = resources.resolve(name) {
             if existing.type_id() != std::any::TypeId::of::<R>() {
-                return Err(format!(
-                    "script resource '{name}' already exposes a different host type"
-                ));
+                return Err(NativeScriptHostError::ResourceTypeConflict { name });
             }
             return Ok(());
         }
@@ -641,16 +669,16 @@ impl NativeScriptHost {
     /// Expose `UiInputPort` to scripts in tool applications that route native
     /// Edit menu commands to focused text inputs.
     #[cfg(feature = "acacia-ui")]
-    pub fn expose_ui_input_port(app: &mut acacia_app::App) -> Result<(), String> {
+    pub fn expose_ui_input_port(app: &mut acacia_app::App) -> Result<(), NativeScriptHostError> {
         Self::expose_resource::<acacia_ui_api::input_port::UiInputPort>(app)
     }
 
     /// Wire this binary's linked-in Rust scripts and data types into `app`.
-    pub fn wire(app: &mut acacia_app::App) -> Result<(), String> {
+    pub fn wire(app: &mut acacia_app::App) -> Result<(), NativeScriptHostError> {
         wire_native_rust_scripts(app)
     }
 
-    pub fn attach_authored(app: &mut acacia_app::App) -> Result<(), String> {
+    pub fn attach_authored(app: &mut acacia_app::App) -> Result<(), NativeScriptHostError> {
         run_native_boot_attach(app)
     }
 

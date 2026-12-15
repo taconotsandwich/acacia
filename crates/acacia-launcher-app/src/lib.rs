@@ -111,6 +111,10 @@ fn install(app: &mut App, boot: &AppBootInfo) -> Result<(), String> {
     }
     open_window(app.world.resource_mut::<WindowCommands>());
     native_dialogs::install(app);
+    expose_launcher_resources(app).map_err(|error| error.to_string())
+}
+
+fn expose_launcher_resources(app: &mut App) -> Result<(), acacia_runtime::NativeScriptHostError> {
     NativeScriptHost::expose_resource::<WindowInputFrames>(app)?;
     NativeScriptHost::expose_resource::<WindowCommands>(app)?;
     NativeScriptHost::expose_resource::<WindowMenus>(app)?;

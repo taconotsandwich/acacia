@@ -29,7 +29,9 @@ pub fn graphics_config(project_root: &Path, adapter: PlayAdapter) -> Result<acac
     match adapter {
         PlayAdapter::Project => {}
         PlayAdapter::Editor => {
-            if let Some(backend) = acacia_runtime::graphics_backend_override().map_err(PlayError::backend)? {
+            if let Some(backend) =
+                acacia_runtime::graphics_backend_override().map_err(|error| PlayError::backend(error.to_string()))?
+            {
                 config.backend = backend;
             }
         }

@@ -211,7 +211,7 @@ impl WebWorker {
                 selected.options = options.clone();
                 descriptor = Some(selected);
                 aliases = runtime_host::fixtures::aliases(&app.world);
-                acacia_runtime::apply_controlled_clock(app, clock)?;
+                acacia_runtime::apply_controlled_clock(app, clock).map_err(|error| error.to_string())?;
                 Ok(())
             },
         )

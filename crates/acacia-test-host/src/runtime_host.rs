@@ -60,7 +60,7 @@ impl ApplicationHost {
             ));
         }
         acacia_runtime::apply_controlled_clock(app, clock)
-            .map_err(|error| TestFailure::new(acacia_test::FailureKind::Setup, error))?;
+            .map_err(|error| TestFailure::new(acacia_test::FailureKind::Setup, error.to_string()))?;
         if presentation == TestPresentation::Offscreen {
             #[cfg(feature = "rendering")]
             {
@@ -154,6 +154,7 @@ impl Host for ApplicationHost {
         {
             let app = self.app.as_mut().ok_or("application test is not active")?;
             acacia_runtime::dispatch_managed_test(&mut app.world, &request.to_string())
+                .map_err(|error| error.to_string())
         }
         #[cfg(not(feature = "managed"))]
         {

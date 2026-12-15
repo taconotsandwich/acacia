@@ -6,11 +6,11 @@ mod coreclr;
 #[cfg(all(not(target_arch = "wasm32"), feature = "scripting"))]
 mod input_handlers;
 #[cfg(all(not(target_arch = "wasm32"), feature = "scripting"))]
-pub use input_handlers::{InputHandlerInfo, managed_input_handlers};
+pub use input_handlers::{InputHandlerInfo, ManagedInputHandlersError, managed_input_handlers};
 #[cfg(all(feature = "scripting", feature = "project-tests"))]
 mod testing;
 #[cfg(all(feature = "scripting", feature = "project-tests"))]
-pub use testing::{dispatch_managed_test, managed_test_host_loaded};
+pub use testing::{ManagedTestDispatchError, dispatch_managed_test, managed_test_host_loaded};
 #[cfg(not(target_arch = "wasm32"))]
 mod native_plugins;
 #[cfg(all(not(target_arch = "wasm32"), feature = "scripting"))]
@@ -35,7 +35,7 @@ mod retry;
 #[path = "tests/managed_scripts/test_support/mod.rs"]
 pub(crate) mod test_support;
 #[cfg(feature = "scripting")]
-pub use play::teardown_managed_play;
+pub use play::{ManagedPlayError, teardown_managed_play};
 #[cfg(all(not(target_arch = "wasm32"), feature = "scripting"))]
 pub use play::{
     ManagedPlayScriptReloadReport, abort_managed_play, managed_play_is_loaded, reload_managed_play, setup_managed_play,

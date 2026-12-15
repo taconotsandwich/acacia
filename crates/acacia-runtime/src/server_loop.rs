@@ -18,7 +18,7 @@ pub(crate) struct ServerLoopReport {
 }
 
 #[derive(Debug, thiserror::Error)]
-pub(crate) enum ServerLoopError {
+pub enum ServerLoopError {
     #[error("dedicated-server startup failed: {0}")]
     Startup(String),
     #[error("fixed timestep must be finite and greater than zero, got {fixed_delta_secs}")]
@@ -96,10 +96,10 @@ impl ServerAppOwner {
 
 impl Drop for ServerAppOwner {
     fn drop(&mut self) {
-        if let Some(mut app) = self.0.take() {
-            if let Err(error) = app.shutdown() {
-                tracing::error!("dedicated-server shutdown failed during drop: {error}");
-            }
+        if let Some(mut app) = self.0.take()
+            && let Err(error) = app.shutdown()
+        {
+            tracing::error!("dedicated-server shutdown failed during drop: {error}");
         }
     }
 }

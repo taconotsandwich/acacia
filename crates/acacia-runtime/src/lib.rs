@@ -31,7 +31,7 @@ mod ffi_exports;
 #[cfg(all(feature = "acacia-rendering", not(feature = "server")))]
 mod graphics;
 #[cfg(all(feature = "acacia-rendering", not(feature = "server")))]
-pub use graphics::graphics_backend_override;
+pub use graphics::{GraphicsBackendOverrideError, graphics_backend_override};
 #[cfg(feature = "remote-inspection")]
 mod inspect_remote;
 #[cfg(all(feature = "remote-inspection", not(target_arch = "wasm32")))]
@@ -90,7 +90,7 @@ pub use persistence::{register_script_persistence_seam, script_persistence_seam}
 mod player_composition;
 #[cfg(not(target_arch = "wasm32"))]
 pub use player_composition::PlayerComposition;
-pub use player_composition::{PlayerGraphics, PlayerOutput};
+pub use player_composition::{PlayerCompositionError, PlayerGraphics, PlayerOutput};
 mod plugins;
 pub use boot::AppBootInfo;
 #[cfg(all(not(target_arch = "wasm32"), feature = "project-tests"))]
@@ -153,8 +153,8 @@ pub(crate) use error::RuntimeError;
 pub use ffi_exports::retain_managed_pinvoke_exports;
 pub use logging::init_logging;
 #[cfg(all(feature = "scripting", feature = "project-tests"))]
-pub use managed_scripts::{dispatch_managed_test, managed_test_host_loaded};
-pub use project_time::{apply_controlled_clock, configure_fixed_timestep};
+pub use managed_scripts::{ManagedTestDispatchError, dispatch_managed_test, managed_test_host_loaded};
+pub use project_time::{FixedTimestepConfigError, apply_controlled_clock, configure_fixed_timestep};
 
 #[derive(Clone, Debug, Default, Eq, PartialEq, thiserror::Error)]
 #[error("{}", .errors.join("; "))]
@@ -231,8 +231,8 @@ impl From<AppPreparationError> for HeadlessRunError {
 
 #[cfg(all(not(target_arch = "wasm32"), feature = "scripting"))]
 pub use managed_scripts::{
-    InputHandlerInfo, ManagedPlayScriptReloadReport, abort_managed_play, managed_input_handlers,
-    managed_play_is_loaded, reload_managed_play, setup_managed_play, teardown_managed_play,
+    InputHandlerInfo, ManagedInputHandlersError, ManagedPlayError, ManagedPlayScriptReloadReport, abort_managed_play,
+    managed_input_handlers, managed_play_is_loaded, reload_managed_play, setup_managed_play, teardown_managed_play,
 };
 #[cfg(any(
     all(not(target_arch = "wasm32"), feature = "scripting-rs"),
@@ -267,7 +267,7 @@ pub use pending_script_diagnostics::install_pending_script_attach_pass;
 ))]
 pub(crate) use pending_script_diagnostics::{PendingScriptRoutingError, absorb_unroutable_scripts};
 #[cfg(all(not(target_arch = "wasm32"), feature = "scripting-rs"))]
-pub use rust_scripts::NativeScriptHost;
+pub use rust_scripts::{NativeScriptHost, NativeScriptHostError};
 #[cfg(all(
     target_arch = "wasm32",
     feature = "acacia-rendering",
@@ -297,7 +297,8 @@ fn route_pending_scripts(world: &mut acacia_ecs::World) -> Result<(), PendingScr
     // boot (the blob column is not registered yet) or a payload the script's own
     // deserializer rejected. Both stay fatal.
     #[cfg(all(not(target_arch = "wasm32"), feature = "scripting-rs"))]
-    rust_scripts::route_pending_native_scripts(world).map_err(PendingScriptRoutingError::Fatal)?;
+    rust_scripts::route_pending_native_scripts(world)
+        .map_err(|error| PendingScriptRoutingError::Fatal(error.to_string()))?;
 
     #[cfg(all(
         feature = "scripting",
@@ -409,10 +410,40 @@ pub fn run_headless_once(boot: AppBoot<'_>) -> Result<i32, HeadlessRunError> {
 }
 
 #[cfg(all(not(target_arch = "wasm32"), feature = "server"))]
-pub fn run_server(boot: AppBoot<'_>) -> Result<i32, String> {
+pub use server_loop::ServerLoopError;
+
+#[cfg(all(not(target_arch = "wasm32"), feature = "server"))]
+#[derive(Debug, thiserror::Error)]
+pub enum ServerRunError {
+    #[error("startup failed: {0}")]
+    Startup(#[source] StartupFailure),
+    #[error("startup failed: {startup}; shutdown also failed: {shutdown}")]
+    StartupAndShutdown {
+        #[source]
+        startup: StartupFailure,
+        shutdown: ShutdownFailure,
+    },
+    #[error("{0}")]
+    Loop(#[from] ServerLoopError),
+}
+
+#[cfg(all(not(target_arch = "wasm32"), feature = "server"))]
+impl From<AppPreparationError> for ServerRunError {
+    fn from(error: AppPreparationError) -> Self {
+        match error {
+            AppPreparationError::Startup(startup) => Self::Startup(startup),
+            AppPreparationError::StartupAndShutdown { startup, shutdown } => {
+                Self::StartupAndShutdown { startup, shutdown }
+            }
+        }
+    }
+}
+
+#[cfg(all(not(target_arch = "wasm32"), feature = "server"))]
+pub fn run_server(boot: AppBoot<'_>) -> Result<i32, ServerRunError> {
     init_logging();
-    let report =
-        server_loop::run(build_app(boot).map_err(|error| error.to_string())?).map_err(|error| error.to_string())?;
+    let app = build_app(boot).map_err(ServerRunError::from)?;
+    let report = server_loop::run(app)?;
     tracing::info!(
         ticks = report.ticks,
         dropped_ticks = report.dropped_ticks,

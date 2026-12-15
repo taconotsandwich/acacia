@@ -31,15 +31,18 @@ fn absent_renderer_payload_is_a_noop() {
 fn malformed_renderer_payload_is_an_error() {
     // A corrupt baked payload must abort boot rather than silently dropping the
     // authored renderer. `0xFF` is not a valid binary value tag, so decoding
-    // fails before the pipeline is ever applied. The merge returns the portable
-    // String error type (`RuntimeError::Startup` is absent on wasm).
+    // fails before the pipeline is ever applied.
     let config = config_with_default_3d_renderer(vec![0xFF, 0x00, 0x13, 0x37]);
     let mut world = acacia_ecs::World::new();
 
     let error =
         apply_project_renderer_merge(&mut world, &config).expect_err("a malformed renderer payload must fail boot");
     assert!(
-        error.contains("malformed"),
+        matches!(error, PlayerCompositionError::MalformedBakedRenderer(_)),
+        "the error must report a malformed payload, got {error}"
+    );
+    assert!(
+        error.to_string().contains("malformed"),
         "the error must name the malformed payload, got {error}"
     );
 }
@@ -62,7 +65,14 @@ fn present_payload_without_constructor_registry_is_an_error() {
     let error = apply_project_renderer_merge(&mut world, &config)
         .expect_err("a build without the constructor registry must fail the merge");
     assert!(
-        error.contains("RenderFeatureConstructorRegistry"),
+        matches!(
+            error,
+            PlayerCompositionError::ApplyRenderer(acacia_render::RenderConfigError::MissingConstructorRegistry)
+        ),
+        "the error must report the missing registry, got {error}"
+    );
+    assert!(
+        error.to_string().contains("RenderFeatureConstructorRegistry"),
         "the error must name the missing registry, got {error}"
     );
 }

@@ -119,7 +119,7 @@ pub(crate) fn boot_project(
         return;
     }
     if let Err(err) = configure_fixed_timestep(app, &config.engine_packages) {
-        StartupFailure::record(app, err);
+        StartupFailure::record(app, err.to_string());
         return;
     }
     if let Err(err) = validate_color_space(app, &config) {
@@ -197,7 +197,7 @@ pub(crate) fn boot_project(
     // promises for renderer-less runs.
     #[cfg(feature = "acacia-rendering")]
     if let Err(error) = apply_project_renderer_merge(&mut app.world, &config) {
-        StartupFailure::record(app, error);
+        StartupFailure::record(app, error.to_string());
         return;
     }
     if let Err(err) = load_startup_node(app, data_dir, &config) {

@@ -20,7 +20,7 @@ static BOOT_SERVICE: crate::application::ApplicationPlugin = crate::application:
     install: |app, info| {
         assert!(info.data_dir.is_absolute());
         app.add_resource(BootService(0));
-        crate::NativeScriptHost::expose_resource::<BootService>(app)
+        crate::NativeScriptHost::expose_resource::<BootService>(app).map_err(|error| error.to_string())
     },
 };
 

@@ -151,7 +151,7 @@ pub(super) fn player(project: &Path, frame: u32) -> Vec<u8> {
         acacia_runtime::AppBoot::at(&data)
             .graphics(acacia_runtime::PlayerGraphics::Device { device: gpu, shaders })
             .prepare(|app, _| {
-                acacia_runtime::apply_controlled_clock(app, CLOCK)?;
+                acacia_runtime::apply_controlled_clock(app, CLOCK).map_err(|error| error.to_string())?;
                 // A project with the window package sizes its window too.
                 if let Some(window) = app.world.get_resource_mut::<acacia_window::WindowState>() {
                     window.width = WIDTH;
