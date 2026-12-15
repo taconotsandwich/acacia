@@ -2,6 +2,7 @@
 name = "acacia-editor-shaders"
 version = "0.1.0"
 edition = "2024"
+license = "MPL-2.0"
 publish = false
 
 # The shader library the editor's renderers draw with: the World View's

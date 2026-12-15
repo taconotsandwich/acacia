@@ -2,6 +2,7 @@
 name = "acacia-navigation-core-editor"
 version = "0.1.0"
 edition = "2024"
+license = "MPL-2.0"
 publish = false
 
 # The editor parts the acacia-navigation2d and acacia-navigation3d packages

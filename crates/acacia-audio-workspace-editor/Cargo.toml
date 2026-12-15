@@ -2,6 +2,7 @@
 name = "acacia-audio-workspace-editor"
 version = "0.1.0"
 edition = "2024"
+license = "MPL-2.0"
 publish = false
 
 # The acacia-audio package's editor: its windows and the documents they show,

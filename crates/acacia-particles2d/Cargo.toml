@@ -2,6 +2,7 @@
 name = "acacia-particles2d"
 version = "0.1.0"
 edition = "2024"
+license = "MIT"
 publish = false
 
 # define_particle_system! (acacia-vfx) derives serde::Serialize and

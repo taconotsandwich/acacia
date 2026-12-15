@@ -2,6 +2,7 @@
 name = "acacia-tween"
 version = "0.1.0"
 edition = "2024"
+license = "MIT"
 publish = false
 
 # The material and UI target tests path-include fixtures from

@@ -2,6 +2,7 @@
 name = "acacia-ui-authoring"
 version = "0.1.0"
 edition = "2024"
+license = "MPL-2.0"
 publish = false
 
 # Package crates register their authoring fragments through `UiAuthoringRegistry`
