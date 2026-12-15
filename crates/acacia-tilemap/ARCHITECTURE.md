@@ -120,7 +120,7 @@ Package: `acacia-tilemap`, `acacia-tilemap3d`. Zone: runtime.
   weakly by physics and navigation packages (`physics-2d` off by default).
 - `authoring` (editor manifest, `acacia-runtime` `editor-host`,
   `acacia-tilemap2d-import`), `tilemap3d-authoring` (`acacia-tilemap3d-editor`,
-  `acacia-tilemap3d-import`), `shader-authoring` (`acacia-tilemap-shader-aot`).
+  `acacia-tilemap3d-import`), `shader-authoring` (`acacia-tilemap2d-shader-aot`).
 
 ## Testing
 
@@ -146,4 +146,4 @@ Package: `acacia-tilemap`, `acacia-tilemap3d`. Zone: runtime.
 - `register_tilemap_2d_descriptor`, `register_tilemap_animator_descriptor`,
   `tilemap3d::register_tilemap_3d_descriptor` (`acacia-build`).
 - `TILEMAP_SHADER_VARIANTS`, `TILEMAP_DISPLAY_SHADER_VARIANTS`,
-  `TILEMAP_LIT_SHADER_VARIANTS` (`acacia-tilemap-shader-aot`).
+  `TILEMAP_LIT_SHADER_VARIANTS` (`acacia-tilemap2d-shader-aot`).

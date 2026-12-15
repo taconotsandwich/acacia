@@ -95,7 +95,7 @@ gpu-light2d-plugin:
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
 gpu-tilemap3d:
-    cargo test -p acacia-tilemap-shader-aot --no-default-features --features acacia-tilemap3d --test integration --locked -- tilemap3d_frame::
+    cargo test -p acacia-tilemap2d-shader-aot --no-default-features --features acacia-tilemap3d --test integration --locked -- tilemap3d_frame::
 
 # Water Stockham FFT cascades
 [private, group("gpu")]

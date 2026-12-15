@@ -1,6 +1,6 @@
 pub(crate) const GPU_PROBE_TEST_SOURCE_INVENTORY: &[&str] = &[
     "crates/acacia-rendering-shader-aot/tests/integration/msaa_depth/nearest_sample.rs",
-    "crates/acacia-tilemap-shader-aot/tests/integration/tilemap3d_frame.rs",
+    "crates/acacia-tilemap2d-shader-aot/tests/integration/tilemap3d_frame.rs",
     "crates/acacia-runtime/src/tests/render_2d.rs",
     "crates/acacia-post-shader-aot/tests/integration/output_sizing.rs",
     "crates/acacia-rendering-shader-aot/tests/integration/graph_volumes.rs",
@@ -313,7 +313,7 @@ pub(crate) const GPU_PROBE_TEST_SOURCE_INVENTORY: &[&str] = &[
 #[rustfmt::skip]
 pub(crate) const GPU_SOURCE_BINDINGS: &[(&str, &[&str])] = &[
     ("crates/acacia-rendering-shader-aot/tests/integration/msaa_depth/nearest_sample.rs", &["gpu.msaa-depth"]),
-    ("crates/acacia-tilemap-shader-aot/tests/integration/tilemap3d_frame.rs", &["gpu.tilemap3d"]),
+    ("crates/acacia-tilemap2d-shader-aot/tests/integration/tilemap3d_frame.rs", &["gpu.tilemap3d"]),
     ("crates/acacia-runtime/src/tests/render_2d.rs", &["gpu.runtime-camera2d-jobs"]),
     ("crates/acacia-post-shader-aot/tests/integration/output_sizing.rs", &["gpu.output-sizing"]),
     ("crates/acacia-rendering-shader-aot/tests/integration/graph_volumes.rs", &["gpu.graph-volumes"]),

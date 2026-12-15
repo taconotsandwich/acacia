@@ -15,7 +15,7 @@ pub(crate) fn registry() -> ShaderRegistry {
     }
     #[cfg(feature = "acacia-tilemap")]
     {
-        acacia_tilemap_shader_aot::register(&mut registry);
+        acacia_tilemap2d_shader_aot::register(&mut registry);
     }
     #[cfg(feature = "acacia-lighting2d")]
     {

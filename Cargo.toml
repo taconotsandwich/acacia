@@ -37,7 +37,7 @@ members = [
     "crates/acacia-rendering2d-shader-aot",
     "crates/acacia-rendering3d-shader-aot",
     "crates/acacia-light2d-shader-aot",
-    "crates/acacia-tilemap-shader-aot",
+    "crates/acacia-tilemap2d-shader-aot",
     "crates/acacia-post-shader-aot",
     "crates/acacia-ui-shader-aot",
     "crates/acacia-vfx-shader-aot",

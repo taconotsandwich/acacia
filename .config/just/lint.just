@@ -254,7 +254,7 @@ _lint-runtime *args:
         -p acacia-test-host \
         -p acacia-test-runner \
         -p acacia-tilemap \
-        -p acacia-tilemap-shader-aot \
+        -p acacia-tilemap2d-shader-aot \
         -p acacia-tilemap2d-ffi \
         -p acacia-tilemap2d-import \
         -p acacia-tilemap3d-ffi \
@@ -383,7 +383,7 @@ _lint-runtime *args:
         --features acacia-tilemap/render \
         --features acacia-tilemap/shader-authoring \
         --features acacia-tilemap/tilemap3d \
-        --features acacia-tilemap-shader-aot/acacia-tilemap3d \
+        --features acacia-tilemap2d-shader-aot/acacia-tilemap3d \
         --features acacia-tween/camera-2d \
         --features acacia-tween/camera-3d \
         --features acacia-tween/dimension-3d \

@@ -122,7 +122,7 @@ pub(crate) fn supports_windows(package: &str) -> Result<bool, CargoHackMatrixErr
         | "acacia-tilemap2d-editor"
         | "acacia-timeline-editor"
         | "acacia-tweening-editor"
-        | "acacia-tilemap-shader-aot"
+        | "acacia-tilemap2d-shader-aot"
         | "acacia-ufbx"
         | "acacia-ui-editor"
         | "acacia-ui-authoring"

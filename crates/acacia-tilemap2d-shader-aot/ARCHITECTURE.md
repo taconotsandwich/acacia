@@ -1,4 +1,4 @@
-# acacia-tilemap-shader-aot
+# acacia-tilemap2d-shader-aot
 
 The 2D tilemap package's shader groups for player and editor bakes, over
 `acacia-tilemap`'s tilemap shader sets.
@@ -51,7 +51,7 @@ Package: `acacia-tilemap`. Zone: tooling.
 - `tests/integration/tilemap3d_frame.rs` draws a 3D tilemap floor on the
   GPU: one unlit draw per chunk and tile part, cells turned by their
   orientation, and a cleared cell leaving its pixels empty.
-- Steps: `breadth.acacia-tilemap-shader-aot`, `gpu.tilemap3d`.
+- Steps: `breadth.acacia-tilemap2d-shader-aot`, `gpu.tilemap3d`.
 
 ## Entry points
 

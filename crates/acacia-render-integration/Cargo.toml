@@ -126,7 +126,7 @@ acacia-lighting2d = [
 acacia-tilemap = [
     "acacia-rendering2d",
     "dep:acacia-tilemap",
-    "dep:acacia-tilemap-shader-aot",
+    "dep:acacia-tilemap2d-shader-aot",
     "acacia-tilemap/render",
     "acacia-tilemap/tilemap2d",
     "acacia-tilemap/authoring",
@@ -214,7 +214,7 @@ acacia-terrain = { path = "../acacia-terrain", optional = true }
 acacia-terrain2d-shader-aot = { path = "../acacia-terrain2d-shader-aot", optional = true }
 acacia-terrain3d-shader-aot = { path = "../acacia-terrain3d-shader-aot", optional = true }
 acacia-tilemap = { path = "../acacia-tilemap", default-features = false, optional = true }
-acacia-tilemap-shader-aot = { path = "../acacia-tilemap-shader-aot", optional = true }
+acacia-tilemap2d-shader-aot = { path = "../acacia-tilemap2d-shader-aot", optional = true }
 acacia-ui = { path = "../acacia-ui", default-features = false, optional = true }
 acacia-ui-compiler = { path = "../acacia-ui-compiler", features = ["authoring"], optional = true }
 acacia-ui-core = { path = "../acacia-ui-core", default-features = false, features = ["authoring"], optional = true }

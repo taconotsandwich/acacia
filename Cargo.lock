@@ -1437,7 +1437,7 @@ dependencies = [
  "acacia-terrain2d-shader-aot",
  "acacia-terrain3d-shader-aot",
  "acacia-tilemap",
- "acacia-tilemap-shader-aot",
+ "acacia-tilemap2d-shader-aot",
  "acacia-ui",
  "acacia-ui-compiler",
  "acacia-ui-core",
@@ -2504,7 +2504,7 @@ dependencies = [
  "acacia-shader-groups",
  "acacia-terrain2d-shader-aot",
  "acacia-terrain3d-shader-aot",
- "acacia-tilemap-shader-aot",
+ "acacia-tilemap2d-shader-aot",
  "acacia-ui-shader-aot",
  "acacia-vfx-shader-aot",
  "acacia-water-shader-aot",
@@ -4485,7 +4485,7 @@ dependencies = [
  "acacia-terrain2d-shader-aot",
  "acacia-terrain3d-shader-aot",
  "acacia-tilemap",
- "acacia-tilemap-shader-aot",
+ "acacia-tilemap2d-shader-aot",
  "acacia-ui",
  "acacia-ui-compiler",
  "acacia-ui-core",
@@ -5734,34 +5734,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "acacia-tilemap-shader-aot"
-version = "0.1.0"
-dependencies = [
- "acacia-app",
- "acacia-core",
- "acacia-ecs",
- "acacia-gpu",
- "acacia-gpu-test-support",
- "acacia-light3d",
- "acacia-loader",
- "acacia-material",
- "acacia-mesh",
- "acacia-post",
- "acacia-render",
- "acacia-render3d",
- "acacia-rendering-shader-aot",
- "acacia-rendering2d-shader-aot",
- "acacia-rhi",
- "acacia-shader",
- "acacia-shader-aot",
- "acacia-shader-groups",
- "acacia-shader-test-support",
- "acacia-tilemap",
- "glam 0.34.2",
- "pollster 1.0.1",
-]
-
-[[package]]
 name = "acacia-tilemap2d-editor"
 version = "0.1.0"
 dependencies = [
@@ -5822,6 +5794,34 @@ dependencies = [
  "tracing",
  "uuid",
  "zstd",
+]
+
+[[package]]
+name = "acacia-tilemap2d-shader-aot"
+version = "0.1.0"
+dependencies = [
+ "acacia-app",
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-gpu",
+ "acacia-gpu-test-support",
+ "acacia-light3d",
+ "acacia-loader",
+ "acacia-material",
+ "acacia-mesh",
+ "acacia-post",
+ "acacia-render",
+ "acacia-render3d",
+ "acacia-rendering-shader-aot",
+ "acacia-rendering2d-shader-aot",
+ "acacia-rhi",
+ "acacia-shader",
+ "acacia-shader-aot",
+ "acacia-shader-groups",
+ "acacia-shader-test-support",
+ "acacia-tilemap",
+ "glam 0.34.2",
+ "pollster 1.0.1",
 ]
 
 [[package]]

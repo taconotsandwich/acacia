@@ -11,7 +11,7 @@ pub(super) fn register(registry: &mut ShaderRegistry) {
     #[cfg(feature = "acacia-lighting2d")]
     acacia_light2d_shader_aot::register(registry);
     #[cfg(feature = "acacia-tilemap")]
-    acacia_tilemap_shader_aot::register(registry);
+    acacia_tilemap2d_shader_aot::register(registry);
     #[cfg(feature = "acacia-post")]
     acacia_post_shader_aot::register(registry);
     #[cfg(feature = "acacia-rendering3d")]
