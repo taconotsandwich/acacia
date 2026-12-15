@@ -124,8 +124,8 @@ impl Update for SaveProbe {
                                     json!({
                                         "slot_index": entry.slot_index,
                                         "schema_version": entry.schema_version,
-                                        "timestamp_unix_seconds": entry.timestamp_unix_seconds,
-                                        "metadata": entry.metadata,
+                                        "timestamp_unix_seconds": entry.timestamp,
+                                        "metadata": entry.custom_metadata,
                                     })
                                 })
                                 .collect::<Vec<_>>(),

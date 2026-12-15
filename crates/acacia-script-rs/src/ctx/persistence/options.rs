@@ -9,7 +9,7 @@ use acacia_ecs::World;
 
 use crate::tree::{self, LoadMode, Table, TreeObject, VERSION_KEY};
 
-use super::{PersistenceSeam, StoreError, require_name};
+use super::{PersistenceError, PersistenceSeam, require_name};
 
 /// The options documents of the world's persistence store, from
 /// [`ScriptCtx::options`](crate::ScriptCtx::options).
@@ -32,7 +32,7 @@ impl<'a> OptionsStore<'a> {
 
     /// The stored options of `T`, read Strict. When none are stored,
     /// `T::default()`, saved first, as the managed `Options.Get` does.
-    pub fn get<T: TreeObject>(&self) -> Result<T, StoreError> {
+    pub fn get<T: TreeObject>(&self) -> Result<T, PersistenceError> {
         let mut bytes = Vec::new();
         if self.seam.read_options(self.world, T::TYPE_ID, &mut bytes)? {
             return Ok(tree::read(&bytes, LoadMode::Strict)?);
@@ -42,13 +42,13 @@ impl<'a> OptionsStore<'a> {
 
     /// Save `options` as the options of `T`. Writing runs the type's
     /// before-save hook, hence `&mut`.
-    pub fn save<T: TreeObject>(&self, options: &mut T) -> Result<(), StoreError> {
+    pub fn save<T: TreeObject>(&self, options: &mut T) -> Result<(), PersistenceError> {
         let bytes = tree::write(options)?;
-        Ok(self.seam.write_options(self.world, T::TYPE_ID, &bytes)?)
+        self.seam.write_options(self.world, T::TYPE_ID, &bytes)
     }
 
     /// Save `T::default()` as the options of `T` and hand it back.
-    pub fn reset<T: TreeObject>(&self) -> Result<T, StoreError> {
+    pub fn reset<T: TreeObject>(&self) -> Result<T, PersistenceError> {
         let mut defaults = T::default();
         self.save(&mut defaults)?;
         Ok(defaults)
@@ -59,12 +59,12 @@ impl<'a> OptionsStore<'a> {
     ///
     /// `field` is the stored key, as the managed `Options.Reset(fieldName)`
     /// takes it.
-    pub fn reset_field<T: TreeObject>(&self, options: &mut T, field: &str) -> Result<(), StoreError> {
+    pub fn reset_field<T: TreeObject>(&self, options: &mut T, field: &str) -> Result<(), PersistenceError> {
         require_name(field, "An options field name")?;
         let mut defaults = tree::write_table(&mut T::default())?;
         let value = defaults
             .remove(field)
-            .ok_or_else(|| StoreError::InvalidArgument(format!("{} stores no field '{field}'.", T::NAME)))?;
+            .ok_or_else(|| PersistenceError::InvalidArgument(format!("{} stores no field '{field}'.", T::NAME)))?;
         let mut one = Table::new();
         one.insert(field.to_string(), value);
         // The current version, so an upgrade does not take the one field for an

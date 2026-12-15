@@ -2636,8 +2636,6 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-persistence")]
         fn acacia_options_load();
         #[cfg(feature = "acacia-persistence")]
-        fn acacia_options_reset();
-        #[cfg(feature = "acacia-persistence")]
         fn acacia_options_save();
         #[cfg(feature = "acacia-particles2d")]
         fn acacia_particle_system2d_clear();
@@ -2924,9 +2922,9 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-persistence")]
         fn acacia_save_async_take();
         #[cfg(feature = "acacia-persistence")]
-        fn acacia_save_delete();
+        fn acacia_save_delete_slot();
         #[cfg(feature = "acacia-persistence")]
-        fn acacia_save_delete_async();
+        fn acacia_save_delete_slot_async();
         #[cfg(feature = "acacia-persistence")]
         fn acacia_save_exists();
         #[cfg(feature = "acacia-persistence")]
@@ -6432,8 +6430,6 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-persistence")]
     black_box(acacia_options_load as *const () as usize);
     #[cfg(feature = "acacia-persistence")]
-    black_box(acacia_options_reset as *const () as usize);
-    #[cfg(feature = "acacia-persistence")]
     black_box(acacia_options_save as *const () as usize);
     #[cfg(feature = "acacia-particles2d")]
     black_box(acacia_particle_system2d_clear as *const () as usize);
@@ -6720,9 +6716,9 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-persistence")]
     black_box(acacia_save_async_take as *const () as usize);
     #[cfg(feature = "acacia-persistence")]
-    black_box(acacia_save_delete as *const () as usize);
+    black_box(acacia_save_delete_slot as *const () as usize);
     #[cfg(feature = "acacia-persistence")]
-    black_box(acacia_save_delete_async as *const () as usize);
+    black_box(acacia_save_delete_slot_async as *const () as usize);
     #[cfg(feature = "acacia-persistence")]
     black_box(acacia_save_exists as *const () as usize);
     #[cfg(feature = "acacia-persistence")]

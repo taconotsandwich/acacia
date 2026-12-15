@@ -43,7 +43,7 @@ Package: `acacia-core`. Zone: runtime.
 | `dependency_graph` | `DependencyGraph` over dense indices, with a stable topological order |
 | `hash`, `random` | `const fn` FNV-1a (32 and 64 bit, streaming `Fnv1a64`) and SplitMix64 with 24-bit unit floats |
 | `graphics`, `physics`, `graph`, `cursor`, `compression` | Shared enums: backend and device preferences, `ShaderBackend`, texture and gizmo modes; `BodyType`, `CombineMode`, `PhysicsEventPhase`; graph ports and `DiagnosticSeverity`; `CursorLockMode`; `PackCompression` |
-| `persistence` | `SaveDocument` and `SaveSlotInfo`, a save as storage keeps it |
+| `persistence` | `PersistenceError`, `SaveDocument`, and `SaveSlotInfo`, shared across storage and scripting |
 | `playback` | `PlaybackTable` and its handle, owner, result and status types; `src/playback/inspection.rs` holds `PlaybackRow` and `PlaybackHistory` |
 
 ## Key types

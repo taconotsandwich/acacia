@@ -2,7 +2,9 @@ use std::collections::BTreeMap;
 
 use acacia_binary::binary_io::{checked_u32_len, read_bytes, read_i64, read_u32, read_u64, write_i64, write_u32};
 
-use super::{PersistenceError, PersistenceManager, clock::now_unix_seconds, expect_end, expect_magic, invalid};
+use super::{
+    PersistenceError, SaveSystem, clock::now_unix_seconds, expect_end, expect_magic, from_binary_error, invalid,
+};
 
 const OPTIONS_KEY: &str = "options.bin";
 const MAGIC: &[u8; 4] = b"ACOP";
@@ -20,8 +22,8 @@ pub struct OptionsEntry {
     pub data: Vec<u8>,
 }
 
-pub(super) fn write_options(manager: &PersistenceManager, type_id: u64, data: Vec<u8>) -> Result<(), PersistenceError> {
-    let mut document = load_options_document(manager)?;
+pub(super) fn write_options(system: &SaveSystem, type_id: u64, data: Vec<u8>) -> Result<(), PersistenceError> {
+    let mut document = load_options_document(system)?;
     document.types.insert(
         type_id,
         OptionsEntry {
@@ -29,34 +31,34 @@ pub(super) fn write_options(manager: &PersistenceManager, type_id: u64, data: Ve
             data,
         },
     );
-    write_options_document(manager, &document)
+    write_options_document(system, &document)
 }
 
-pub(super) fn read_options(manager: &PersistenceManager, type_id: u64) -> Result<Option<Vec<u8>>, PersistenceError> {
-    let document = load_options_document(manager)?;
+pub(super) fn read_options(system: &SaveSystem, type_id: u64) -> Result<Option<Vec<u8>>, PersistenceError> {
+    let document = load_options_document(system)?;
     Ok(document.types.get(&type_id).map(|entry| entry.data.clone()))
 }
 
-pub(super) fn reset_options(manager: &PersistenceManager, type_id: u64) -> Result<(), PersistenceError> {
-    let mut document = load_options_document(manager)?;
+pub(super) fn reset_options(system: &SaveSystem, type_id: u64) -> Result<(), PersistenceError> {
+    let mut document = load_options_document(system)?;
     document.types.remove(&type_id);
     if document.types.is_empty() {
-        manager.backend().delete(OPTIONS_KEY)
+        system.backend().delete(OPTIONS_KEY)
     } else {
-        write_options_document(manager, &document)
+        write_options_document(system, &document)
     }
 }
 
-fn load_options_document(manager: &PersistenceManager) -> Result<OptionsDocument, PersistenceError> {
-    let Some(bytes) = manager.backend().read(OPTIONS_KEY)? else {
+fn load_options_document(system: &SaveSystem) -> Result<OptionsDocument, PersistenceError> {
+    let Some(bytes) = system.backend().read(OPTIONS_KEY)? else {
         return Ok(OptionsDocument::default());
     };
     decode_document(&bytes)
 }
 
-fn write_options_document(manager: &PersistenceManager, document: &OptionsDocument) -> Result<(), PersistenceError> {
+fn write_options_document(system: &SaveSystem, document: &OptionsDocument) -> Result<(), PersistenceError> {
     let encoded = encode_document(document)?;
-    manager.backend().write(OPTIONS_KEY, &encoded)
+    system.backend().write(OPTIONS_KEY, &encoded)
 }
 
 fn encode_document(document: &OptionsDocument) -> Result<Vec<u8>, PersistenceError> {
@@ -65,12 +67,15 @@ fn encode_document(document: &OptionsDocument) -> Result<Vec<u8>, PersistenceErr
     write_u32(&mut output, FORMAT);
     write_u32(
         &mut output,
-        checked_u32_len(document.types.len(), "options type count")?,
+        checked_u32_len(document.types.len(), "options type count").map_err(from_binary_error)?,
     );
     for (type_id, entry) in &document.types {
         output.extend_from_slice(&type_id.to_le_bytes());
         write_i64(&mut output, entry.timestamp_unix_seconds);
-        write_u32(&mut output, checked_u32_len(entry.data.len(), "options payload")?);
+        write_u32(
+            &mut output,
+            checked_u32_len(entry.data.len(), "options payload").map_err(from_binary_error)?,
+        );
         output.extend_from_slice(&entry.data);
     }
     Ok(output)
@@ -79,20 +84,22 @@ fn encode_document(document: &OptionsDocument) -> Result<Vec<u8>, PersistenceErr
 fn decode_document(input: &[u8]) -> Result<OptionsDocument, PersistenceError> {
     let mut pos = 0;
     expect_magic(input, &mut pos, MAGIC)?;
-    let format = read_u32(input, &mut pos)?;
+    let format = read_u32(input, &mut pos).map_err(from_binary_error)?;
     if format != FORMAT {
         return Err(invalid(format!(
             "options file: unsupported version {format}; expected {FORMAT}"
         )));
     }
 
-    let count = read_u32(input, &mut pos)?;
+    let count = read_u32(input, &mut pos).map_err(from_binary_error)?;
     let mut types = BTreeMap::new();
     for _ in 0..count {
-        let type_id = read_u64(input, &mut pos)?;
-        let timestamp_unix_seconds = read_i64(input, &mut pos)?;
-        let data_len = read_u32(input, &mut pos)? as usize;
-        let data = read_bytes(input, &mut pos, data_len)?.to_vec();
+        let type_id = read_u64(input, &mut pos).map_err(from_binary_error)?;
+        let timestamp_unix_seconds = read_i64(input, &mut pos).map_err(from_binary_error)?;
+        let data_len = read_u32(input, &mut pos).map_err(from_binary_error)? as usize;
+        let data = read_bytes(input, &mut pos, data_len)
+            .map_err(from_binary_error)?
+            .to_vec();
         if types
             .insert(
                 type_id,

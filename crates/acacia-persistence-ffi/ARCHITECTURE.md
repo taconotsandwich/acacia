@@ -7,8 +7,8 @@ Package: `acacia-persistence`. Zone: runtime.
 ## Responsibilities
 
 - Exports save slot write, read, list, delete and exists, their async
-  forms, and options load, save and reset. Holds no storage logic.
-- Never creates a manager: without the `PersistenceManager` resource the
+  forms, and options load and save. Holds no storage logic.
+- Never creates a store: without the `SaveSystem` resource the
   runtime installs, a call reports `MissingRequiredComponent`.
 
 ## Layout
@@ -17,8 +17,8 @@ Package: `acacia-persistence`. Zone: runtime.
 |---|---|
 | `slots` | The blocking save slot exports |
 | `async_ops` | The async save exports: work on `rayon`, results in an `AsyncOpTable` keyed by handle |
-| `options` | `acacia_options_load`, `acacia_options_save`, `acacia_options_reset` |
-| crate root (`src/lib.rs`) | Manager lookup and cache, error mapping, output buffers, the export table, `register` |
+| `options` | `acacia_options_load`, `acacia_options_save` |
+| crate root (`src/lib.rs`) | `SaveSystem` lookup and cache, error mapping, output buffers, the export table, `register` |
 
 ## Key types
 
@@ -28,8 +28,8 @@ Package: `acacia-persistence`. Zone: runtime.
 
 1. Every `#[unsafe(no_mangle)]` export is in the `domain_ffi_exports!`
    table in `src/lib.rs`.
-2. An async call clones the world's manager and caches the clone, so a
-   call outside world dispatch reaches the last manager seen. A failed
+2. An async call clones the world's `SaveSystem` and caches the clone, so a
+   call outside world dispatch reaches the last store seen. A failed
    start returns handle 0, with the error in the last-error buffer.
 3. Output buffers always get the length and get the bytes only when they
    all fit. `acacia_save_async_take` keeps a result its buffer is too
@@ -38,7 +38,7 @@ Package: `acacia-persistence`. Zone: runtime.
    error to `InvalidArgument`; an empty slot or options type is
    `ComponentNotFound`. Slot lists cross as JSON `SaveSlotInfo` records.
 5. `register` installs `reset_administrative_state`, which drops every
-   async operation and the cached manager, as an administrative reset hook.
+   async operation and the cached `SaveSystem`, as an administrative reset hook.
 
 ## Dependencies
 

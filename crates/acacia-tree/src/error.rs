@@ -94,6 +94,15 @@ impl fmt::Display for TreeError {
 
 impl core::error::Error for TreeError {}
 
+impl From<TreeError> for acacia_core::PersistenceError {
+    fn from(error: TreeError) -> Self {
+        Self::Serialization {
+            path: (!error.path.is_empty()).then_some(error.path),
+            message: error.detail,
+        }
+    }
+}
+
 #[cfg(test)]
 #[path = "tests/error.rs"]
 mod tests;

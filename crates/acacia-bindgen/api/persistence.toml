@@ -20,14 +20,6 @@ params = [
 doc = "Persist options for a generated options type."
 
 [[functions]]
-name = "acacia_options_reset"
-returns = "StatusCode"
-params = [
-    { name = "type_id", type = "u64" },
-]
-doc = "Remove persisted options for a generated options type."
-
-[[functions]]
 name = "acacia_save_write"
 returns = "StatusCode"
 params = [
@@ -63,7 +55,7 @@ params = [
 doc = "List occupied save slots as UTF-8 JSON."
 
 [[functions]]
-name = "acacia_save_delete"
+name = "acacia_save_delete_slot"
 returns = "StatusCode"
 params = [
     { name = "slot_index", type = "u32" },
@@ -107,7 +99,7 @@ params = []
 doc = "Start an asynchronous save slot listing and return an operation handle."
 
 [[functions]]
-name = "acacia_save_delete_async"
+name = "acacia_save_delete_slot_async"
 returns = "u64"
 params = [
     { name = "slot_index", type = "u32" },

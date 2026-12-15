@@ -48,18 +48,18 @@ fn play_setup_configures_global_editor_persistence() {
         .join("editor/play-user-data");
 
     let app = set_up(project.path(), Some(&user_paths)).unwrap();
-    let manager = app
+    let saves = app
         .world
-        .get_resource::<acacia_storage::PersistenceManager>()
+        .get_resource::<acacia_storage::SaveSystem>()
         .expect("play mode must install explicit persistence");
-    assert_eq!(manager.max_save_slots(), 10);
+    assert_eq!(saves.max_save_slots(), 10);
 
     let data = acacia_binary::binary_value::encode_table(&acacia_binary::Table::from([(
         "score".to_string(),
         acacia_binary::Value::Integer(9),
     )]))
     .unwrap();
-    manager.write_save(0, data, Default::default()).unwrap();
+    saves.write_raw(0, data, Default::default()).unwrap();
 
     assert!(expected_save.exists());
     assert!(
@@ -96,7 +96,7 @@ fn play_setup_without_persistence_package_does_not_install_persistence() {
     let app = set_up(project.path(), None).unwrap();
 
     assert!(
-        app.world.get_resource::<acacia_storage::PersistenceManager>().is_none(),
+        app.world.get_resource::<acacia_storage::SaveSystem>().is_none(),
         "play mode must not install persistence unless the project enables the persistence package"
     );
 }
@@ -115,11 +115,11 @@ fn play_setup_uses_player_save_slot_limit() {
 
     let app = set_up(project.path(), Some(&user_paths)).unwrap();
 
-    let manager = app
+    let saves = app
         .world
-        .get_resource::<acacia_storage::PersistenceManager>()
+        .get_resource::<acacia_storage::SaveSystem>()
         .expect("play mode must install explicit persistence");
-    assert_eq!(manager.max_save_slots(), 2);
+    assert_eq!(saves.max_save_slots(), 2);
 }
 
 #[test]
@@ -127,8 +127,8 @@ fn play_setup_protects_saves_as_the_player_does() {
     use acacia_binary::binary_value::{decode_table, encode_table};
     use acacia_binary::{Table, Value};
     use acacia_storage::{
-        FilesystemBackend, PersistenceEncryption, PersistenceIntegrity, PersistenceManager, PersistenceProtection,
-        ProtectedBackend,
+        FilesystemBackend, PersistenceEncryption, PersistenceIntegrity, PersistenceProtection, ProtectedBackend,
+        SaveSystem,
     };
 
     // Cargo sets CARGO_PKG_NAME for every test process, so its value is the
@@ -149,9 +149,9 @@ fn play_setup_protects_saves_as_the_player_does() {
         set_up(project.path(), Some(&user_paths)).expect("Play must accept the save protection the player applies");
     let data = encode_table(&Table::from([("score".to_string(), Value::Integer(9))])).unwrap();
     app.world
-        .get_resource::<PersistenceManager>()
+        .get_resource::<SaveSystem>()
         .expect("play mode must install explicit persistence")
-        .write_save(0, data, Default::default())
+        .write_raw(0, data, Default::default())
         .unwrap();
 
     let protection = PersistenceProtection::from_env(
@@ -160,17 +160,17 @@ fn play_setup_protects_saves_as_the_player_does() {
         Some(KEY_ENV),
     )
     .unwrap();
-    let protected = PersistenceManager::new(
+    let protected = SaveSystem::new(
         ProtectedBackend::new(FilesystemBackend::new(&save_root), protection),
         10,
     );
     let save = protected
-        .read_save(0)
+        .read_raw(0)
         .unwrap()
         .expect("the save Play wrote must open with the player's protection");
     assert_eq!(decode_table(&save.data).unwrap().get("score"), Some(&Value::Integer(9)));
     assert!(
-        PersistenceManager::filesystem(&save_root, 10).read_save(0).is_err(),
+        SaveSystem::filesystem(&save_root, 10).read_raw(0).is_err(),
         "Play must not write the save unprotected"
     );
 }

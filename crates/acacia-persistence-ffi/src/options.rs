@@ -3,7 +3,7 @@ use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::{StatusCode, report};
 
-use super::{ensure_manager, map_error, write_output};
+use super::{ensure_save_system, map_error, write_output};
 
 /// # Safety
 ///
@@ -23,11 +23,11 @@ pub unsafe extern "C" fn acacia_options_load(
         Err(err) => return report("out_buf", err),
     };
     with_world_mut(|world| {
-        let manager = match ensure_manager(world) {
-            Ok(manager) => manager,
+        let saves = match ensure_save_system(world) {
+            Ok(saves) => saves,
             Err(status) => return status,
         };
-        let data = match manager.read_options(type_id) {
+        let data = match saves.read_options(type_id) {
             Ok(Some(data)) => data,
             Ok(None) => {
                 set_last_error("options type is not persisted");
@@ -55,30 +55,11 @@ pub unsafe extern "C" fn acacia_options_save(type_id: u64, data: *const u8, data
         Err(err) => return report("data", err),
     };
     with_world_mut(|world| {
-        let manager = match ensure_manager(world) {
-            Ok(manager) => manager,
+        let saves = match ensure_save_system(world) {
+            Ok(saves) => saves,
             Err(status) => return status,
         };
-        match manager.write_options(type_id, data.to_vec()) {
-            Ok(()) => StatusCode::Ok,
-            Err(error) => map_error(error),
-        }
-    })
-    .unwrap_or_else(|| {
-        set_last_error("no world pointer set");
-        StatusCode::InternalError
-    })
-}
-
-#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
-#[unsafe(no_mangle)]
-pub extern "C" fn acacia_options_reset(type_id: u64) -> StatusCode {
-    with_world_mut(|world| {
-        let manager = match ensure_manager(world) {
-            Ok(manager) => manager,
-            Err(status) => return status,
-        };
-        match manager.reset_options(type_id) {
+        match saves.write_options(type_id, data.to_vec()) {
             Ok(()) => StatusCode::Ok,
             Err(error) => map_error(error),
         }

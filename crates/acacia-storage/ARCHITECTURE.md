@@ -1,6 +1,6 @@
 # acacia-storage
 
-A game's save slots and options on disk: `PersistenceManager` over a
+A game's save slots and options on disk: `SaveSystem` over a
 key-value `PersistenceBackend`, the save and options document formats,
 and the optional encryption and integrity layer.
 
@@ -22,7 +22,7 @@ Package: `acacia-persistence`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| crate root (`src/lib.rs`) | `PersistenceBackend`, `PersistenceManager` and its constructors, `PersistenceError`, key validation, shared magic and end checks |
+| crate root (`src/lib.rs`) | `PersistenceBackend`, `SaveSystem` and its constructors, re-exported `PersistenceError`, key validation, shared magic and end checks |
 | `saves` | `SAVE_SCHEMA`, the save document codec, slot listing; `SaveDocument` and `SaveSlotInfo` come from `acacia-core` |
 | `options` | `OptionsDocument` and `OptionsEntry`: one document holding every options type by its `u64` type id |
 | `backend_fs` | `FilesystemBackend`: one file per key under a root; `for_app` picks the platform data directory |
@@ -33,7 +33,7 @@ Package: `acacia-persistence`. Zone: runtime.
 
 ## Key types
 
-- `PersistenceManager`: an `Arc` over one backend plus the slot limit;
+- `SaveSystem`: an `Arc` over one backend plus the slot limit;
   cheap to clone and a `Resource`. Every slot call checks the index
   against `max_save_slots` before touching the backend.
 - `PersistenceBackend`: `read`, `write`, `delete` and `list_keys` over
@@ -62,12 +62,12 @@ Package: `acacia-persistence`. Zone: runtime.
    configured. A frame whose flags ask for a protection the reader is not
    configured with is refused, as is any bad tag. Protection with an
    empty secret is refused.
-6. `list_save_slots` ignores keys that do not parse as slots or lie past
+6. `list_slots` ignores keys that do not parse as slots or lie past
    the slot limit, and returns slots by index.
 
 ## Dependencies
 
-- `acacia-core` (`SaveDocument`, `SaveSlotInfo`, `Resource`),
+- `acacia-core` (`PersistenceError`, `SaveDocument`, `SaveSlotInfo`, `Resource`),
   `acacia-binary` (`binary_io`), `acacia-paths` (`durable_fs`).
   External: `aes-gcm`, `hmac`, `sha2`, `uuid` (nonces), `dirs`; `web-sys`,
   `js-sys` and `base64` on wasm32.
@@ -90,5 +90,5 @@ Package: `acacia-persistence`. Zone: runtime.
 
 ## Entry points
 
-- `PersistenceManager::new`, `filesystem`, `desktop`,
+- `SaveSystem::new`, `filesystem`, `desktop`,
   `desktop_with_protection` and, on wasm32, `browser`.

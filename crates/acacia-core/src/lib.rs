@@ -64,7 +64,7 @@ pub use graphics::{
 };
 pub use hash::{Fnv1a64, fnv1a32, fnv1a64};
 pub use node_pose::{NodePose2D, NodePose3D};
-pub use persistence::{SaveDocument, SaveSlotInfo};
+pub use persistence::{PersistenceError, SaveDocument, SaveSlotInfo};
 pub use physics::{BodyType, CombineMode, PhysicsEventPhase};
 pub use rect::Rect;
 pub use rect_int::RectInt;

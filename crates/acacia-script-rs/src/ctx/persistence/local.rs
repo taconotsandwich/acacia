@@ -1,5 +1,5 @@
 //! The persistence seam's local arm: every entry reaches the
-//! `acacia_storage::PersistenceManager` the world holds, the store the managed
+//! `acacia_storage::SaveSystem` the world holds, the store the managed
 //! `SaveSystem` and options write through.
 
 use acacia_core::__private::sync::Mutex;
@@ -7,7 +7,7 @@ use acacia_core::{SaveDocument, SaveSlotInfo};
 use alloc::collections::BTreeMap;
 
 use acacia_ecs::World;
-use acacia_storage::{PersistenceError as StoreFailure, PersistenceManager};
+use acacia_storage::SaveSystem;
 
 use super::{PersistenceError, PersistenceSeam};
 
@@ -19,27 +19,14 @@ static STORE: Mutex<()> = Mutex::new(());
 /// Run `operation` against the world's store, one script operation at a time.
 fn with_store<R>(
     world: &World,
-    operation: impl FnOnce(&PersistenceManager) -> Result<R, StoreFailure>,
+    operation: impl FnOnce(&SaveSystem) -> Result<R, PersistenceError>,
 ) -> Result<R, PersistenceError> {
-    let manager = world
-        .get_resource::<PersistenceManager>()
-        .map(|manager| (*manager).clone())
+    let saves = world
+        .get_resource::<SaveSystem>()
+        .map(|saves| (*saves).clone())
         .ok_or(PersistenceError::NotConfigured)?;
     let _turn = STORE.lock();
-    operation(&manager).map_err(flatten)
-}
-
-fn flatten(failure: StoreFailure) -> PersistenceError {
-    match failure {
-        StoreFailure::InvalidSlot {
-            slot_index,
-            max_save_slots,
-        } => PersistenceError::InvalidSlot {
-            slot: slot_index,
-            max_slots: max_save_slots,
-        },
-        other => PersistenceError::Storage(other.to_string()),
-    }
+    operation(&saves)
 }
 
 fn write_save(
@@ -48,11 +35,11 @@ fn write_save(
     data: &[u8],
     metadata: &BTreeMap<String, String>,
 ) -> Result<(), PersistenceError> {
-    with_store(world, |store| store.write_save(slot, data.to_vec(), metadata.clone())).map(drop)
+    with_store(world, |store| store.write_raw(slot, data.to_vec(), metadata.clone())).map(drop)
 }
 
 fn read_save(world: &World, slot: u32, out: &mut SaveDocument) -> Result<bool, PersistenceError> {
-    let Some(document) = with_store(world, |store| store.read_save(slot))? else {
+    let Some(document) = with_store(world, |store| store.read_raw(slot))? else {
         return Ok(false);
     };
     *out = document;
@@ -60,7 +47,7 @@ fn read_save(world: &World, slot: u32, out: &mut SaveDocument) -> Result<bool, P
 }
 
 fn list_saves(world: &World, out: &mut Vec<SaveSlotInfo>) -> Result<(), PersistenceError> {
-    *out = with_store(world, PersistenceManager::list_save_slots)?;
+    *out = with_store(world, SaveSystem::list_slots)?;
     Ok(())
 }
 
@@ -74,7 +61,7 @@ fn read_options(world: &World, type_id: u64, out: &mut Vec<u8>) -> Result<bool, 
 
 impl PersistenceSeam {
     /// The seam for the image that links the store: every entry reaches the
-    /// `PersistenceManager` resource of the world it is handed, and a world
+    /// `SaveSystem` resource of the world it is handed, and a world
     /// without one answers [`PersistenceError::NotConfigured`].
     ///
     /// The host builds its seams here, so the pointers it hands a plugin reach
@@ -83,8 +70,8 @@ impl PersistenceSeam {
         Self {
             write_save,
             read_save,
-            save_exists: |world, slot| with_store(world, |store| store.save_exists(slot)),
-            delete_save: |world, slot| with_store(world, |store| store.delete_save(slot)),
+            save_exists: |world, slot| with_store(world, |store| store.exists(slot)),
+            delete_save: |world, slot| with_store(world, |store| store.delete_slot(slot)),
             list_saves,
             write_options: |world, type_id, data| {
                 with_store(world, |store| store.write_options(type_id, data.to_vec()))

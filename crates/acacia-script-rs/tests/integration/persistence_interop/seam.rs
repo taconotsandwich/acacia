@@ -1,4 +1,4 @@
-//! `PersistenceSeam::local` against a real `PersistenceManager`: the entries reach the
+//! `PersistenceSeam::local` against a real `SaveSystem`: the entries reach the
 //! store the world holds, keep its files, and report its failures.
 
 use std::collections::BTreeMap;
@@ -28,7 +28,7 @@ fn a_save_goes_through_the_world_store_and_back() {
     let mut read = SaveDocument::default();
     assert_eq!(seam.read_save(&store.world, 1, &mut read), Ok(true));
     assert_eq!((read.data.as_slice(), &read.metadata), (&b"tree"[..], &pairs));
-    let document = store.manager().read_save(1).expect("reads").expect("a save");
+    let document = store.save_system().read_raw(1).expect("reads").expect("a save");
     assert_eq!(document.timestamp_unix_seconds, read.timestamp_unix_seconds);
 
     let mut slots = Vec::new();
@@ -62,7 +62,10 @@ fn options_are_kept_per_type_id() {
     seam.reset_options(&store.world, 1).expect("resets");
     assert_eq!(seam.read_options(&store.world, 1, &mut read), Ok(false));
     assert_eq!(read, b"one", "a missing document leaves the buffer alone");
-    assert_eq!(store.manager().read_options(2).expect("reads"), Some(b"two".to_vec()));
+    assert_eq!(
+        store.save_system().read_options(2).expect("reads"),
+        Some(b"two".to_vec())
+    );
 }
 
 #[test]
@@ -82,7 +85,10 @@ fn a_slot_outside_the_store_range_is_an_invalid_slot() {
     let store = Store::new(4);
     assert_eq!(
         PersistenceSeam::local().write_save(&store.world, 4, b"tree", &BTreeMap::new()),
-        Err(PersistenceError::InvalidSlot { slot: 4, max_slots: 4 })
+        Err(PersistenceError::InvalidSlot {
+            slot_index: 4,
+            max_save_slots: 4,
+        })
     );
 }
 
@@ -92,8 +98,8 @@ fn a_store_failure_carries_the_store_message() {
     store.place("saves/slot_0.bin", b"junk");
     assert_eq!(
         PersistenceSeam::local().read_save(&store.world, 0, &mut SaveDocument::default()),
-        Err(PersistenceError::Storage(String::from(
-            "invalid persistence data: persistence document has invalid magic"
+        Err(PersistenceError::InvalidData(String::from(
+            "persistence document has invalid magic"
         )))
     );
 }

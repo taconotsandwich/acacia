@@ -74,7 +74,7 @@ use violation::INSTANTIATE_GUIDANCE;
 pub use assets::{AssetError, AssetHandle, AssetSeam, DataError, NodeAsset, SpawnOptions, SpawnPlacement};
 pub use commands::CommandSeam;
 pub use events::EventStream;
-pub use persistence::{OptionsStore, PersistenceError, PersistenceSeam, SaveMetadata, Saves, StoreError};
+pub use persistence::{OptionsStore, PersistenceError, PersistenceSeam, SaveMetadata, Saves};
 pub use resolve::{ComponentIds, EventIds, ResourceIds, ScriptSeams};
 
 /// Context passed by reference into every lifecycle callback.

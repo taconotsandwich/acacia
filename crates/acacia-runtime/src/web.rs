@@ -167,7 +167,7 @@ async fn build_web_app(
             #[cfg(feature = "project-tests")]
             test_boot.as_ref().map(|boot| boot.options.user_root.as_path()),
         )
-        .map_err(RuntimeError::Web)?;
+        .map_err(|err| RuntimeError::Web(format!("failed to configure persistence: {err}")))?;
         mount_asset_data_web(app, catalog, provider);
         let settings_report = acacia_app::settings::load_scoped_settings_tables(&mut app.world, settings);
         if !settings_report.is_success() {

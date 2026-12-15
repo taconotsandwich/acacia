@@ -10,7 +10,7 @@ use acacia_ecs::World;
 
 use crate::tree::{self, LoadMode, TreeObject};
 
-use super::{PersistenceSeam, StoreError, require_name};
+use super::{PersistenceError, PersistenceSeam, require_name};
 
 /// What a save records beside its value tree, as the managed `SaveMetadata`
 /// does: free pairs, plus the play time and thumbnail a slot listing reads back.
@@ -29,7 +29,7 @@ pub struct SaveMetadata {
 impl SaveMetadata {
     /// The pairs the store keeps, checked the way the managed metadata checks
     /// them.
-    fn pairs(&self) -> Result<BTreeMap<String, String>, StoreError> {
+    fn pairs(&self) -> Result<BTreeMap<String, String>, PersistenceError> {
         let mut pairs = BTreeMap::new();
         for (key, value) in &self.custom {
             require_name(key, "A save metadata key")?;
@@ -37,7 +37,7 @@ impl SaveMetadata {
         }
         if let Some(playtime) = self.playtime_seconds {
             if !playtime.is_finite() || playtime < 0.0 {
-                return Err(StoreError::InvalidArgument(String::from(
+                return Err(PersistenceError::InvalidArgument(String::from(
                     "The save play time must be finite and not negative.",
                 )));
             }
@@ -69,10 +69,15 @@ impl<'a> Saves<'a> {
 
     /// Write `data` into `slot` with `metadata`. Writing runs the type's
     /// before-save hook, hence `&mut`.
-    pub fn write<T: TreeObject>(&self, slot: u32, data: &mut T, metadata: &SaveMetadata) -> Result<(), StoreError> {
+    pub fn write<T: TreeObject>(
+        &self,
+        slot: u32,
+        data: &mut T,
+        metadata: &SaveMetadata,
+    ) -> Result<(), PersistenceError> {
         let bytes = tree::write(data)?;
         let pairs = metadata.pairs()?;
-        Ok(self.seam.write_save(self.world, slot, &bytes, &pairs)?)
+        self.seam.write_save(self.world, slot, &bytes, &pairs)
     }
 
     /// The save in `slot`, or `None` when the slot is empty.
@@ -80,7 +85,7 @@ impl<'a> Saves<'a> {
     /// The read is Strict, as the managed `SaveSystem.Read`'s: a stored key the
     /// type no longer has, a value of the wrong type or an unknown enum name
     /// fails with its path, and a missing key keeps the default.
-    pub fn read<T: TreeObject>(&self, slot: u32) -> Result<Option<T>, StoreError> {
+    pub fn read<T: TreeObject>(&self, slot: u32) -> Result<Option<T>, PersistenceError> {
         let mut stored = SaveDocument::default();
         if !self.seam.read_save(self.world, slot, &mut stored)? {
             return Ok(None);
@@ -89,22 +94,22 @@ impl<'a> Saves<'a> {
     }
 
     /// The save in `slot`, or `T::default()` when the slot is empty.
-    pub fn read_or_default<T: TreeObject>(&self, slot: u32) -> Result<T, StoreError> {
+    pub fn read_or_default<T: TreeObject>(&self, slot: u32) -> Result<T, PersistenceError> {
         Ok(self.read(slot)?.unwrap_or_default())
     }
 
     /// Whether `slot` holds a save.
-    pub fn exists(&self, slot: u32) -> Result<bool, StoreError> {
-        Ok(self.seam.save_exists(self.world, slot)?)
+    pub fn exists(&self, slot: u32) -> Result<bool, PersistenceError> {
+        self.seam.save_exists(self.world, slot)
     }
 
     /// Delete the save in `slot`.
-    pub fn delete(&self, slot: u32) -> Result<(), StoreError> {
-        Ok(self.seam.delete_save(self.world, slot)?)
+    pub fn delete(&self, slot: u32) -> Result<(), PersistenceError> {
+        self.seam.delete_save(self.world, slot)
     }
 
     /// Every occupied slot, in slot order.
-    pub fn list(&self) -> Result<Vec<SaveSlotInfo>, StoreError> {
+    pub fn list(&self) -> Result<Vec<SaveSlotInfo>, PersistenceError> {
         let mut slots = Vec::new();
         self.seam.list_saves(self.world, &mut slots)?;
         Ok(slots)

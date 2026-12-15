@@ -3,6 +3,7 @@ use std::path::Path;
 use std::path::PathBuf;
 
 use acacia_app::App;
+use acacia_storage::PersistenceError;
 
 use crate::RuntimeConfig;
 
@@ -10,7 +11,7 @@ pub(crate) fn configure_persistence(
     app: &mut App,
     config: &RuntimeConfig,
     #[cfg(feature = "project-tests")] user_root: Option<&Path>,
-) -> Result<(), String> {
+) -> Result<(), PersistenceError> {
     #[cfg(not(feature = "project-tests"))]
     let user_root: Option<&Path> = None;
     install_persistence(app, config, user_root)
@@ -48,13 +49,13 @@ impl PlayerPersistence {
 
     /// Where the save data is kept: in `user_root` when the host names one,
     /// otherwise in the platform's data directory under the project's name.
-    pub fn root(&self, user_root: Option<&Path>) -> Result<PathBuf, String> {
+    pub fn root(&self, user_root: Option<&Path>) -> Result<PathBuf, PersistenceError> {
         save_root(&self.config, user_root)
     }
 
     /// Install the save data in `app`, as the player does before its world
     /// loads.
-    pub fn configure(&self, app: &mut App, user_root: Option<&Path>) -> Result<(), String> {
+    pub fn configure(&self, app: &mut App, user_root: Option<&Path>) -> Result<(), PersistenceError> {
         install_persistence(app, &self.config, user_root)
     }
 }
@@ -68,55 +69,50 @@ fn app_name(config: &RuntimeConfig) -> &str {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-fn save_root(config: &RuntimeConfig, user_root: Option<&Path>) -> Result<PathBuf, String> {
+fn save_root(config: &RuntimeConfig, user_root: Option<&Path>) -> Result<PathBuf, PersistenceError> {
     match user_root {
         Some(root) => Ok(root.to_owned()),
-        None => acacia_storage::FilesystemBackend::for_app(app_name(config))
-            .map(|backend| backend.root().to_owned())
-            .map_err(|error| format!("failed to configure persistence backend: {error}")),
+        None => acacia_storage::FilesystemBackend::for_app(app_name(config)).map(|backend| backend.root().to_owned()),
     }
 }
 
-fn install_persistence(app: &mut App, config: &RuntimeConfig, user_root: Option<&Path>) -> Result<(), String> {
+fn install_persistence(
+    app: &mut App,
+    config: &RuntimeConfig,
+    user_root: Option<&Path>,
+) -> Result<(), PersistenceError> {
     #[cfg(target_arch = "wasm32")]
     {
         let user_namespace = user_root.map(|root| root.to_string_lossy());
         let namespace = user_namespace.as_deref().unwrap_or(app_name(config));
-        let protection = config
+        let encryption = config
             .persistence_encryption
-            .parse::<acacia_storage::PersistenceEncryption>()
-            .and_then(|encryption| {
-                config
-                    .persistence_integrity
-                    .parse::<acacia_storage::PersistenceIntegrity>()
-                    .map(|integrity| (encryption, integrity))
-            });
-        return match protection {
-            Ok((acacia_storage::PersistenceEncryption::None, acacia_storage::PersistenceIntegrity::None)) => {
-                app.world.insert_resource(acacia_storage::PersistenceManager::browser(
-                    namespace,
-                    config.max_save_slots,
-                ));
-                Ok(())
-            }
-            Ok(_) => Err("browser persistence protection is not supported".to_string()),
-            Err(err) => Err(format!("failed to configure browser persistence: {err}")),
-        };
+            .parse::<acacia_storage::PersistenceEncryption>()?;
+        let integrity = config
+            .persistence_integrity
+            .parse::<acacia_storage::PersistenceIntegrity>()?;
+        if encryption != acacia_storage::PersistenceEncryption::None
+            || integrity != acacia_storage::PersistenceIntegrity::None
+        {
+            return Err(PersistenceError::ProtectionUnsupported);
+        }
+        app.world
+            .insert_resource(acacia_storage::SaveSystem::browser(namespace, config.max_save_slots));
+        Ok(())
     }
 
     #[cfg(not(target_arch = "wasm32"))]
     {
-        let protection = persistence_protection_from_config(config)
-            .map_err(|error| format!("failed to configure persistence protection: {error}"))?;
+        let protection = persistence_protection_from_config(config)?;
         let backend = acacia_storage::FilesystemBackend::new(save_root(config, user_root)?);
-        let manager = match protection {
-            Some(protection) => acacia_storage::PersistenceManager::new(
+        let save_system = match protection {
+            Some(protection) => acacia_storage::SaveSystem::new(
                 acacia_storage::ProtectedBackend::new(backend, protection),
                 config.max_save_slots,
             ),
-            None => acacia_storage::PersistenceManager::new(backend, config.max_save_slots),
+            None => acacia_storage::SaveSystem::new(backend, config.max_save_slots),
         };
-        app.world.insert_resource(manager);
+        app.world.insert_resource(save_system);
         Ok(())
     }
 }

@@ -227,7 +227,7 @@ public static partial class SaveSystem
 
     private static NativeSaveOperation StartDeleteNativeOperation(int slotIndex)
     {
-        ulong handle = global::Acacia.Engine.NativeMethods.acacia_save_delete_async((uint)slotIndex);
+        ulong handle = global::Acacia.Engine.NativeMethods.acacia_save_delete_slot_async((uint)slotIndex);
         return TrackNativeOperation(handle, "Failed to start async save slot deletion");
     }
 

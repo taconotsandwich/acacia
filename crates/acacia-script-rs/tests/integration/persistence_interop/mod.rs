@@ -1,5 +1,5 @@
 //! Rust scripts on the store the managed `SaveSystem` and options write: the local
-//! persistence seam over a real `PersistenceManager`, read against the slot and
+//! persistence seam over a real `SaveSystem`, read against the slot and
 //! options files the C# suite and `acacia-storage` author under
 //! `testdata/serialization/`.
 
@@ -7,7 +7,7 @@ mod scripts;
 mod seam;
 
 use acacia_ecs::World;
-use acacia_storage::PersistenceManager;
+use acacia_storage::SaveSystem;
 use tempfile::TempDir;
 
 /// A world holding a filesystem store with `max_slots` save slots, and the
@@ -21,13 +21,13 @@ impl Store {
     pub fn new(max_slots: u32) -> Self {
         let dir = tempfile::tempdir().expect("temporary store directory");
         let mut world = World::new();
-        world.insert_resource(PersistenceManager::filesystem(dir.path(), max_slots));
+        world.insert_resource(SaveSystem::filesystem(dir.path(), max_slots));
         Self { dir, world }
     }
 
     /// The store the world holds, for checking what a seam call left in it.
-    pub fn manager(&self) -> PersistenceManager {
-        (*self.world.resource::<PersistenceManager>()).clone()
+    pub fn save_system(&self) -> SaveSystem {
+        (*self.world.resource::<SaveSystem>()).clone()
     }
 
     /// Put `bytes` at the store key `key`, as another writer of the same store would.

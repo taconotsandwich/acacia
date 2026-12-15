@@ -16,6 +16,7 @@ use std::sync::Arc;
 
 use std::path::{Component, Path, PathBuf};
 
+pub use acacia_core::PersistenceError;
 pub use backend_console::{ConsolePersistenceProvider, ConsoleSdkBackend};
 pub use backend_fs::FilesystemBackend;
 #[cfg(target_arch = "wasm32")]
@@ -24,21 +25,6 @@ pub use backend_protected::{PersistenceEncryption, PersistenceIntegrity, Persist
 pub use options::{OptionsDocument, OptionsEntry};
 pub use saves::SAVE_SCHEMA;
 
-#[derive(Debug, thiserror::Error)]
-pub enum PersistenceError {
-    #[error("I/O error: {0}")]
-    Io(#[from] std::io::Error),
-    #[error("invalid persistence key: {0}")]
-    InvalidKey(String),
-    #[error("slot index {slot_index} is outside configured range 0..{max_save_slots}")]
-    InvalidSlot { slot_index: u32, max_save_slots: u32 },
-    #[error("save schema: unsupported version {actual}; expected {expected}")]
-    UnsupportedSchema { expected: u32, actual: u32 },
-    #[error("invalid persistence data: {0}")]
-    InvalidData(String),
-}
-
-/// Every `acacia-binary` encode or decode failure is invalid persistence data.
 pub(crate) fn validate_key(key: &str) -> Result<(), PersistenceError> {
     if key.is_empty() {
         return Err(PersistenceError::InvalidKey(key.to_string()));
@@ -70,10 +56,9 @@ pub(crate) fn sanitize_app_name(app_name: &str) -> String {
     if out.is_empty() { "acacia".to_string() } else { out }
 }
 
-impl From<BinaryError> for PersistenceError {
-    fn from(error: BinaryError) -> Self {
-        Self::InvalidData(error.to_string())
-    }
+/// Every `acacia-binary` encode or decode failure is invalid persistence data.
+pub(crate) fn from_binary_error(error: BinaryError) -> PersistenceError {
+    PersistenceError::InvalidData(error.to_string())
 }
 
 pub(crate) fn invalid(message: impl Into<String>) -> PersistenceError {
@@ -82,7 +67,7 @@ pub(crate) fn invalid(message: impl Into<String>) -> PersistenceError {
 
 /// Read a document's four-byte magic and reject any other tag.
 pub(crate) fn expect_magic(input: &[u8], pos: &mut usize, magic: &[u8; 4]) -> Result<(), PersistenceError> {
-    if read_bytes(input, pos, magic.len())? == magic {
+    if read_bytes(input, pos, magic.len()).map_err(from_binary_error)? == magic {
         Ok(())
     } else {
         Err(invalid("persistence document has invalid magic"))
@@ -105,12 +90,12 @@ pub trait PersistenceBackend: Send + Sync {
     fn list_keys(&self, prefix: &str) -> Result<Vec<String>, PersistenceError>;
 }
 
-pub struct PersistenceManager {
+pub struct SaveSystem {
     backend: Arc<dyn PersistenceBackend>,
     max_save_slots: u32,
 }
 
-impl Clone for PersistenceManager {
+impl Clone for SaveSystem {
     fn clone(&self) -> Self {
         Self {
             backend: self.backend.clone(),
@@ -119,9 +104,9 @@ impl Clone for PersistenceManager {
     }
 }
 
-impl Resource for PersistenceManager {}
+impl Resource for SaveSystem {}
 
-impl PersistenceManager {
+impl SaveSystem {
     pub fn new(backend: impl PersistenceBackend + 'static, max_save_slots: u32) -> Self {
         Self {
             backend: Arc::new(backend),
@@ -168,7 +153,7 @@ impl PersistenceManager {
         Ok(format!("saves/slot_{slot_index}.bin"))
     }
 
-    pub fn write_save(
+    pub fn write_raw(
         &self,
         slot_index: u32,
         data: Vec<u8>,
@@ -177,21 +162,21 @@ impl PersistenceManager {
         saves::write_save(self, slot_index, data, metadata)
     }
 
-    pub fn read_save(&self, slot_index: u32) -> Result<Option<SaveDocument>, PersistenceError> {
+    pub fn read_raw(&self, slot_index: u32) -> Result<Option<SaveDocument>, PersistenceError> {
         saves::read_save(self, slot_index)
     }
 
-    pub fn save_exists(&self, slot_index: u32) -> Result<bool, PersistenceError> {
+    pub fn exists(&self, slot_index: u32) -> Result<bool, PersistenceError> {
         let key = self.save_slot_key(slot_index)?;
         self.backend.read(&key).map(|data| data.is_some())
     }
 
-    pub fn delete_save(&self, slot_index: u32) -> Result<(), PersistenceError> {
+    pub fn delete_slot(&self, slot_index: u32) -> Result<(), PersistenceError> {
         let key = self.save_slot_key(slot_index)?;
         self.backend.delete(&key)
     }
 
-    pub fn list_save_slots(&self) -> Result<Vec<SaveSlotInfo>, PersistenceError> {
+    pub fn list_slots(&self) -> Result<Vec<SaveSlotInfo>, PersistenceError> {
         saves::list_save_slots(self)
     }
 

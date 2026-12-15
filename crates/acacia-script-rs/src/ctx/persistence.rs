@@ -20,13 +20,12 @@ use alloc::collections::BTreeMap;
 use alloc::format;
 use alloc::string::String;
 use alloc::vec::Vec;
-use core::fmt;
 
+pub use acacia_core::PersistenceError;
 use acacia_core::{SaveDocument, SaveSlotInfo};
 use acacia_ecs::World;
 
 use super::ScriptCtx;
-use crate::tree::TreeError;
 
 #[cfg(feature = "persistence")]
 mod local;
@@ -36,85 +35,11 @@ mod saves;
 pub use options::OptionsStore;
 pub use saves::{SaveMetadata, Saves};
 
-/// Why a persistence operation could not be carried out.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum PersistenceError {
-    /// No host installed a persistence seam, so this build cannot reach a
-    /// store.
-    Unavailable,
-    /// The world holds no persistence store.
-    NotConfigured,
-    /// The slot index lies outside the store's configured range.
-    InvalidSlot {
-        /// The slot index asked for.
-        slot: u32,
-        /// The number of slots the store keeps.
-        max_slots: u32,
-    },
-    /// The store refused the operation: an I/O failure, an unsupported save
-    /// schema or a document it cannot read.
-    Storage(String),
-}
-
-impl fmt::Display for PersistenceError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Unavailable => f.write_str("this build reaches no persistence store"),
-            Self::NotConfigured => f.write_str("the world holds no persistence store"),
-            Self::InvalidSlot { slot, max_slots } => {
-                write!(f, "save slot {slot} is outside the store's {max_slots} slots")
-            }
-            Self::Storage(message) => f.write_str(message),
-        }
-    }
-}
-
-impl core::error::Error for PersistenceError {}
-
-/// Why a [`Saves`] or [`OptionsStore`] call failed.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum StoreError {
-    /// The store could not be reached, or refused the operation.
-    Persistence(PersistenceError),
-    /// The value does not write as a tree, or the stored tree does not read
-    /// as the type. The path and reason are the ones the managed
-    /// `TreeValueException` gives for the same tree.
-    Tree(TreeError),
-    /// An argument the managed API rejects as well: a blank metadata key,
-    /// thumbnail path or field name, a play time that is negative or not
-    /// finite, or a field the type does not store.
-    InvalidArgument(String),
-}
-
-impl From<PersistenceError> for StoreError {
-    fn from(error: PersistenceError) -> Self {
-        Self::Persistence(error)
-    }
-}
-
-impl From<TreeError> for StoreError {
-    fn from(error: TreeError) -> Self {
-        Self::Tree(error)
-    }
-}
-
-impl fmt::Display for StoreError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Persistence(error) => write!(f, "{error}"),
-            Self::Tree(error) => write!(f, "{error}"),
-            Self::InvalidArgument(message) => f.write_str(message),
-        }
-    }
-}
-
-impl core::error::Error for StoreError {}
-
 /// Fails unless `value` holds something other than white space, as the managed
 /// `RequireName` guard does.
-fn require_name(value: &str, what: &str) -> Result<(), StoreError> {
+fn require_name(value: &str, what: &str) -> Result<(), PersistenceError> {
     if value.trim().is_empty() {
-        return Err(StoreError::InvalidArgument(format!("{what} must not be empty.")));
+        return Err(PersistenceError::InvalidArgument(format!("{what} must not be empty.")));
     }
     Ok(())
 }
