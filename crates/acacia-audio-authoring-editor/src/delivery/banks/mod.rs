@@ -15,8 +15,8 @@ use acacia_editor_rs::{
 
 use acacia_audio_session_editor::document::{action_text, host};
 use acacia_audio_session_editor::live::LiveLink;
-use groups::{CatalogAsset, DeliveryPlan, content_groups};
-use residency::{Residency, memory_line, residency_lines};
+use groups::{CatalogAsset, ContentGroupError, DeliveryPlan, content_groups};
+use residency::{BankResidencyError, Residency, memory_line, residency_lines};
 
 acacia_editor_rs::package_asset!("delivery/banks.html");
 
@@ -73,16 +73,40 @@ impl EditorWindow for AudioBanksWindow {
         })?;
         button(gui, "banks-load", Self::load)?;
         button(gui, "banks-pin", |window| {
-            window.residency.set_pinned(&window.group, true)
+            window
+                .residency
+                .set_pinned(&window.group, true)
+                .map_err(|error| error.to_string())
         })?;
         button(gui, "banks-unpin", |window| {
-            window.residency.set_pinned(&window.group, false)
+            window
+                .residency
+                .set_pinned(&window.group, false)
+                .map_err(|error| error.to_string())
         })?;
-        button(gui, "banks-retain", |window| window.residency.retain(&window.group))?;
-        button(gui, "banks-release", |window| window.residency.release(&window.group))?;
-        button(gui, "banks-unload", |window| window.residency.unload(&window.group))?;
+        button(gui, "banks-retain", |window| {
+            window
+                .residency
+                .retain(&window.group)
+                .map_err(|error| error.to_string())
+        })?;
+        button(gui, "banks-release", |window| {
+            window
+                .residency
+                .release(&window.group)
+                .map_err(|error| error.to_string())
+        })?;
+        button(gui, "banks-unload", |window| {
+            window
+                .residency
+                .unload(&window.group)
+                .map_err(|error| error.to_string())
+        })?;
         button(gui, "banks-set-limit", |window| {
-            window.residency.set_limit(window.parsed_bytes()?)
+            window
+                .residency
+                .set_limit(window.parsed_bytes()?)
+                .map_err(|error| error.to_string())
         })?;
         button(gui, "banks-trim", |window| {
             window.residency.trim(window.parsed_bytes()?);
@@ -132,9 +156,11 @@ impl AudioBanksWindow {
             .plan
             .group(&self.group)
             .ok_or_else(|| format!("The project declares no content group '{}'.", self.group))?;
-        self.residency.load(closure, |asset| {
-            host::read_bytes(&asset.id).map_err(|error| error.to_string())
-        })
+        self.residency
+            .load(closure, |asset| {
+                host::read_bytes(&asset.id).map_err(BankResidencyError::from)
+            })
+            .map_err(|error| error.to_string())
     }
 
     fn parsed_bytes(&self) -> Result<u64, String> {
@@ -220,7 +246,11 @@ fn read_plan() -> Result<DeliveryPlan, String> {
     let manifest = std::fs::read_to_string(root.join("acacia.toml")).map_err(|error| error.to_string())?;
     let catalog = context.invoke(api::ASSETS_EDITOR_ASSETS_SEARCH, json!({}))?;
     let assets = catalog["assets"].as_array().map_or(&[][..], Vec::as_slice);
-    DeliveryPlan::resolve(content_groups(&manifest)?, |id| catalog_asset(&context, assets, id))
+    let groups = content_groups(&manifest).map_err(|error| error.to_string())?;
+    DeliveryPlan::resolve(groups, |id| {
+        catalog_asset(&context, assets, id).map_err(ContentGroupError::Lookup)
+    })
+    .map_err(|error| error.to_string())
 }
 
 /// The asset `id` of the catalog `assets`, with what the last import found it

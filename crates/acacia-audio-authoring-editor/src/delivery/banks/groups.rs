@@ -3,8 +3,34 @@
 //! labels, and a bank is what a group loads.
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use std::fmt;
 
 use serde::Deserialize;
+
+/// Failure when parsing content groups from `acacia.toml` or resolving their catalog closure.
+#[derive(Debug)]
+pub enum ContentGroupError {
+    ParseManifest(toml::de::Error),
+    Lookup(String),
+}
+
+impl fmt::Display for ContentGroupError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::ParseManifest(error) => write!(f, "{error}"),
+            Self::Lookup(message) => write!(f, "{message}"),
+        }
+    }
+}
+
+impl std::error::Error for ContentGroupError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::ParseManifest(error) => Some(error),
+            Self::Lookup(_) => None,
+        }
+    }
+}
 
 #[derive(Default, Deserialize)]
 struct Manifest {
@@ -38,8 +64,8 @@ pub struct ContentGroup {
 }
 
 /// The groups the manifest text declares, by name.
-pub fn content_groups(manifest: &str) -> Result<Vec<ContentGroup>, String> {
-    let manifest: Manifest = toml::from_str(manifest).map_err(|error| error.to_string())?;
+pub fn content_groups(manifest: &str) -> Result<Vec<ContentGroup>, ContentGroupError> {
+    let manifest: Manifest = toml::from_str(manifest).map_err(ContentGroupError::ParseManifest)?;
     let labels = manifest.assets.labels;
     Ok(manifest
         .assets
@@ -91,8 +117,8 @@ pub struct GroupClosure {
 impl GroupClosure {
     fn resolve(
         group: ContentGroup,
-        lookup: &mut impl FnMut(&str) -> Result<Option<CatalogAsset>, String>,
-    ) -> Result<Self, String> {
+        lookup: &mut impl FnMut(&str) -> Result<Option<CatalogAsset>, ContentGroupError>,
+    ) -> Result<Self, ContentGroupError> {
         let mut assets = Vec::new();
         let mut missing = Vec::new();
         let mut seen: BTreeSet<String> = group.roots.iter().cloned().collect();
@@ -122,8 +148,8 @@ pub struct DeliveryPlan {
 impl DeliveryPlan {
     pub fn resolve(
         groups: Vec<ContentGroup>,
-        mut lookup: impl FnMut(&str) -> Result<Option<CatalogAsset>, String>,
-    ) -> Result<Self, String> {
+        mut lookup: impl FnMut(&str) -> Result<Option<CatalogAsset>, ContentGroupError>,
+    ) -> Result<Self, ContentGroupError> {
         let groups = groups
             .into_iter()
             .map(|group| GroupClosure::resolve(group, &mut lookup))

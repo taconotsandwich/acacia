@@ -16,9 +16,30 @@ pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
     output::register_audio_panel(registry);
 }
 
+use std::fmt;
+
 use acacia_editor_rs::{EditorGui, EditorWindow, WindowHandle, editor_window};
 
-use acacia_audio_session_editor::document::DocumentDeck;
+use acacia_audio_session_editor::document::{Diagnostic, DocumentDeck};
+
+/// Failure when validating a newly generated delivery document template.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum DeliveryTemplateError {
+    Validation(Diagnostic),
+    AssetReference(Diagnostic),
+    Target(String),
+}
+
+impl fmt::Display for DeliveryTemplateError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Validation(diagnostic) | Self::AssetReference(diagnostic) => write!(f, "{}", diagnostic.message),
+            Self::Target(message) => write!(f, "{message}"),
+        }
+    }
+}
+
+impl std::error::Error for DeliveryTemplateError {}
 
 acacia_editor_rs::package_asset!("delivery/delivery.html");
 
@@ -57,10 +78,11 @@ impl EditorWindow for AudioDeliveryWindow {
             Ok(conversion::conversion_template(window.new_name.trim()))
         })?;
         create_button(gui, "delivery-new-language", "New Language Document", |window| {
-            language::language_template(window.new_reference.trim())
+            language::language_template(window.new_reference.trim()).map_err(|error| error.to_string())
         })?;
         create_button(gui, "delivery-new-dialogue", "New Dialogue Event", |window| {
             dialogue::dialogue_template(window.new_name.trim(), window.new_reference.trim())
+                .map_err(|error| error.to_string())
         })
     }
 

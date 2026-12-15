@@ -8,6 +8,7 @@ use acacia_editor_rs::ui::presentation::UiActionEvent;
 use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
 use serde::Deserialize;
 
+use super::DeliveryTemplateError;
 use acacia_audio_session_editor::document::{
     AudioPanel, Diagnostic, DocumentError, PanelError, PanelHost, action_text, asset_reference_diagnostics, host,
     parse_valid,
@@ -45,11 +46,15 @@ fn check_language(text: &str) -> Vec<Diagnostic> {
 
 /// The text of a new document that means `reference` in every language, or why
 /// it could not import.
-pub fn language_template(reference: &str) -> Result<String, String> {
+pub fn language_template(reference: &str) -> Result<String, DeliveryTemplateError> {
     let reference = toml::Value::String(reference.to_owned());
     let text = format!("type = \"{LANGUAGE_DATA_TYPE}\"\nreference = {reference}\n");
-    match check_language(&text).into_iter().next() {
-        Some(diagnostic) => Err(diagnostic.message),
+    let document = parse_valid(&text, AudioLanguageVariants::validate).map_err(DeliveryTemplateError::Validation)?;
+    match asset_reference_diagnostics(document.asset_references())
+        .into_iter()
+        .next()
+    {
+        Some(diagnostic) => Err(DeliveryTemplateError::AssetReference(diagnostic)),
         None => Ok(text),
     }
 }

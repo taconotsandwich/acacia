@@ -1,5 +1,8 @@
 //! The snapshot document's panel and its checks.
 
+use std::fmt;
+use std::num::ParseFloatError;
+
 use acacia_audio::SnapshotData;
 use acacia_editor_rs::ui::presentation::UiActionEvent;
 
@@ -55,18 +58,48 @@ pub fn format_bus_volumes(volumes: &[(String, f32)]) -> String {
         .join(", ")
 }
 
-pub fn parse_bus_volumes(text: &str) -> Result<Vec<(String, f32)>, String> {
+/// Failure when parsing a `bus=volume` list for a snapshot document.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum BusVolumeParseError {
+    MissingSeparator { entry: String },
+    InvalidVolume { entry: String, source: ParseFloatError },
+}
+
+impl fmt::Display for BusVolumeParseError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::MissingSeparator { entry } => write!(f, "'{entry}' is not bus=volume."),
+            Self::InvalidVolume { entry, .. } => write!(f, "'{entry}' does not give a volume in dB."),
+        }
+    }
+}
+
+impl std::error::Error for BusVolumeParseError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::InvalidVolume { source, .. } => Some(source),
+            Self::MissingSeparator { .. } => None,
+        }
+    }
+}
+
+pub fn parse_bus_volumes(text: &str) -> Result<Vec<(String, f32)>, BusVolumeParseError> {
     text.split(',')
         .map(str::trim)
         .filter(|entry| !entry.is_empty())
         .map(|entry| {
             let (bus, volume) = entry
                 .split_once('=')
-                .ok_or_else(|| format!("'{entry}' is not bus=volume."))?;
+                .ok_or_else(|| BusVolumeParseError::MissingSeparator {
+                    entry: entry.to_owned(),
+                })?;
             let volume = volume
                 .trim()
                 .parse::<f32>()
-                .map_err(|_| format!("'{entry}' does not give a volume in dB."))?;
+                .map_err(|source| BusVolumeParseError::InvalidVolume {
+                    entry: entry.to_owned(),
+                    source,
+                })?;
             Ok((bus.trim().to_string(), volume))
         })
         .collect()
@@ -128,7 +161,7 @@ fn parse_edit(id: &str, text: &str) -> Result<Option<SnapshotEdit>, String> {
             Box::new(move |snapshot| snapshot.fade_out_seconds = fade)
         }
         BUS_VOLUMES => {
-            let volumes = parse_bus_volumes(text)?;
+            let volumes = parse_bus_volumes(text).map_err(|error| error.to_string())?;
             Box::new(move |snapshot| snapshot.bus_volumes = volumes)
         }
         _ => return Ok(None),

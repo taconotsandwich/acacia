@@ -8,6 +8,7 @@ use acacia_audio_event_model::{dialogue::DIALOGUE_WILDCARD, dialogue::DialogueEn
 use acacia_editor_rs::ui::presentation::UiActionEvent;
 use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
 
+use super::DeliveryTemplateError;
 use crate::event::target_problem;
 use acacia_audio_session_editor::audio_panel;
 use acacia_audio_session_editor::catalog::EVENT_DATA_TYPE;
@@ -50,16 +51,16 @@ audio_panel! {
 /// has lines, or why it could not import. The engine starts a line as an event
 /// and stops on anything else when that line comes up, which a game should not
 /// be the first to find out.
-pub fn dialogue_template(name: &str, fallback: &str) -> Result<String, String> {
+pub fn dialogue_template(name: &str, fallback: &str) -> Result<String, DeliveryTemplateError> {
     let name = toml::Value::String(name.to_owned());
     let fallback = toml::Value::String(fallback.to_owned());
     let text = format!(
         "type = \"{EVENT_DATA_TYPE}\"\nname = {name}\nbus = \"Master\"\npriority = 128\nmax_instances = 4\nstealing = \"oldest\"\n\n[[parameters]]\nname = \"speaker\"\n\n[parameters.kind]\ntype = \"labeled\"\nlabels = [\"anyone\"]\ndefault = 0\n\n[instrument]\ntype = \"dialogue\"\narguments = [\"speaker\"]\nentries = []\nfallback = {fallback}\n"
     );
-    let event = parse_valid(&text, AudioEvent::validate).map_err(|diagnostic| diagnostic.message)?;
-    match asset_reference_diagnostics(event.asset_references()).first() {
-        Some(diagnostic) => Err(diagnostic.message.clone()),
-        None => target_problem(&event).map_or(Ok(text), Err),
+    let event = parse_valid(&text, AudioEvent::validate).map_err(DeliveryTemplateError::Validation)?;
+    match asset_reference_diagnostics(event.asset_references()).into_iter().next() {
+        Some(diagnostic) => Err(DeliveryTemplateError::AssetReference(diagnostic)),
+        None => target_problem(&event).map_or(Ok(text), |reason| Err(DeliveryTemplateError::Target(reason))),
     }
 }
 
