@@ -25,7 +25,8 @@ fn listed(mutants: &[(&str, &str)]) -> Vec<u8> {
 fn entries_skip_comments_and_keep_their_four_fields() {
     let text = format!(
         "# header\n\nalpha\t{LESS}\tequivalent\tno caller can observe the order\n\
-         beta\t{LESS}\tdevice\tonly the GPU tests reach it\n\
+         beta\t{LESS}\tgpu\tonly the GPU tests reach it\n\
+         delta\t{LESS}\taudio-device\tonly an audio output device reaches it\n\
          gamma\t{LESS}\tproduction\tthe clock cannot be injected\n"
     );
     let entries = parse(&text).unwrap();
@@ -41,8 +42,21 @@ fn entries_skip_comments_and_keep_their_four_fields() {
     let categories: Vec<_> = entries.iter().map(|entry| entry.category).collect();
     assert_eq!(
         categories,
-        [Category::Equivalent, Category::Device, Category::Production]
+        [
+            Category::Equivalent,
+            Category::Gpu,
+            Category::AudioDevice,
+            Category::Production,
+        ]
     );
+}
+
+#[test]
+fn workspace_ledger_parses_without_legacy_device_category() {
+    let root = acacia_dev_support::workspace_root().unwrap();
+    let entries = load(&root).unwrap();
+    assert!(entries.iter().any(|entry| entry.category == Category::Gpu));
+    assert!(entries.iter().any(|entry| entry.category == Category::AudioDevice));
 }
 
 #[test]
@@ -79,7 +93,11 @@ fn malformed_entries_name_their_line_and_fault() {
         ),
         (
             format!("alpha\t{LESS}\tslow\twhy\n"),
-            "line 1: unknown category `slow`; it is one of equivalent, production, device",
+            "line 1: unknown category `slow`; it is one of equivalent, production, gpu, audio-device",
+        ),
+        (
+            format!("alpha\t{LESS}\tdevice\twhy\n"),
+            "line 1: unknown category `device`; it is one of equivalent, production, gpu, audio-device",
         ),
         (
             format!("alpha\t{LESS}\tEquivalent\twhy\n"),
@@ -90,7 +108,7 @@ fn malformed_entries_name_their_line_and_fault() {
             "line 2: entries are sorted",
         ),
         (
-            format!("alpha\t{LESS}\tequivalent\twhy\nalpha\t{LESS}\tdevice\tagain\n"),
+            format!("alpha\t{LESS}\tequivalent\twhy\nalpha\t{LESS}\tgpu\tagain\n"),
             "line 2: entries are sorted",
         ),
     ] {
@@ -209,11 +227,14 @@ fn a_missed_entry_is_scored_out_and_one_the_tests_catch_is_named() {
     let other = "src/lib.rs:11:9: replace size with 1";
     let entries = [
         Entry {
-            category: Category::Device,
+            category: Category::AudioDevice,
             ..entry("alpha", LESS)
         },
         entry("alpha", caught),
-        entry("alpha", hung),
+        Entry {
+            category: Category::Production,
+            ..entry("alpha", hung)
+        },
         entry("alpha", broken),
     ];
     let mut outcomes = MutationOutcomes {
@@ -238,7 +259,7 @@ fn a_missed_entry_is_scored_out_and_one_the_tests_catch_is_named() {
         ..MutationOutcomes::default()
     };
     let refs: Vec<_> = entries.iter().collect();
-    let told_apart = score_out(&mut outcomes, &refs).unwrap();
+    let told_apart = score_out(&mut outcomes, &refs, false).unwrap();
     assert_eq!(
         told_apart,
         [
@@ -246,10 +267,108 @@ fn a_missed_entry_is_scored_out_and_one_the_tests_catch_is_named() {
             format!("  alpha\t{hung} (timed out)")
         ]
     );
-    assert_eq!(outcomes.uncounted, [(LESS.to_string(), Category::Device)]);
+    assert_eq!(outcomes.uncounted, [(LESS.to_string(), Category::AudioDevice)]);
     assert_eq!(
         (outcomes.missed, outcomes.caught, outcomes.timeout, outcomes.unviable),
         (1, 2, 1, 1)
+    );
+}
+
+#[test]
+fn gpu_entries_are_uncounted_without_a_gpu_and_judged_normally_when_gpu_tests_run() {
+    let gpu_missed = "src/lib.rs:2:7: replace < with <= in gpu_missed";
+    let gpu_caught = "src/lib.rs:3:7: replace < with <= in gpu_caught";
+    let gpu_hung = "src/lib.rs:4:7: replace < with <= in gpu_hung";
+    let audio_missed = "src/lib.rs:5:7: replace < with <= in audio_missed";
+    let audio_caught = "src/lib.rs:6:7: replace < with <= in audio_caught";
+    let equiv_caught = "src/lib.rs:7:7: replace < with <= in equiv_caught";
+    let prod_caught = "src/lib.rs:8:7: replace < with <= in prod_caught";
+    let entries = [
+        Entry {
+            category: Category::Gpu,
+            ..entry("alpha", gpu_missed)
+        },
+        Entry {
+            category: Category::Gpu,
+            ..entry("alpha", gpu_caught)
+        },
+        Entry {
+            category: Category::Gpu,
+            ..entry("alpha", gpu_hung)
+        },
+        Entry {
+            category: Category::AudioDevice,
+            ..entry("alpha", audio_missed)
+        },
+        Entry {
+            category: Category::AudioDevice,
+            ..entry("alpha", audio_caught)
+        },
+        Entry {
+            category: Category::Equivalent,
+            ..entry("alpha", equiv_caught)
+        },
+        Entry {
+            category: Category::Production,
+            ..entry("alpha", prod_caught)
+        },
+    ];
+    let refs: Vec<_> = entries.iter().collect();
+    let make_outcomes = || MutationOutcomes {
+        total_mutants: 7,
+        missed: 2,
+        caught: 4,
+        timeout: 1,
+        unviable: 0,
+        outcomes: vec![
+            tested("alpha", gpu_missed, "MissedMutant"),
+            tested("alpha", gpu_caught, "CaughtMutant"),
+            tested("alpha", gpu_hung, "Timeout"),
+            tested("alpha", audio_missed, "MissedMutant"),
+            tested("alpha", audio_caught, "CaughtMutant"),
+            tested("alpha", equiv_caught, "CaughtMutant"),
+            tested("alpha", prod_caught, "CaughtMutant"),
+        ],
+        ..MutationOutcomes::default()
+    };
+
+    // Without a GPU: gpu and audio-device misses are both uncounted; catching
+    // any ledgered mutant (including gpu) reports it as stale.
+    let mut without_gpu = make_outcomes();
+    let stale = score_out(&mut without_gpu, &refs, false).unwrap();
+    assert_eq!(without_gpu.missed, 0);
+    assert_eq!(
+        without_gpu.uncounted,
+        [
+            (gpu_missed.to_string(), Category::Gpu),
+            (audio_missed.to_string(), Category::AudioDevice),
+        ]
+    );
+    assert_eq!(
+        stale,
+        [
+            format!("  alpha\t{gpu_caught} (caught)"),
+            format!("  alpha\t{gpu_hung} (timed out)"),
+            format!("  alpha\t{audio_caught} (caught)"),
+            format!("  alpha\t{equiv_caught} (caught)"),
+            format!("  alpha\t{prod_caught} (caught)"),
+        ]
+    );
+
+    // With GPU tests running: gpu entries are judged normally (caught and
+    // timed out are fine, missed counts as missed); audio-device, equivalent
+    // and production keep their existing semantics.
+    let mut with_gpu = make_outcomes();
+    let stale = score_out(&mut with_gpu, &refs, true).unwrap();
+    assert_eq!(with_gpu.missed, 1);
+    assert_eq!(with_gpu.uncounted, [(audio_missed.to_string(), Category::AudioDevice)]);
+    assert_eq!(
+        stale,
+        [
+            format!("  alpha\t{audio_caught} (caught)"),
+            format!("  alpha\t{equiv_caught} (caught)"),
+            format!("  alpha\t{prod_caught} (caught)"),
+        ]
     );
 }
 
@@ -261,6 +380,6 @@ fn a_report_that_counts_fewer_misses_than_it_lists_is_refused() {
         outcomes: vec![tested("alpha", LESS, "MissedMutant")],
         ..MutationOutcomes::default()
     };
-    let error = score_out(&mut outcomes, &[&entries[0]]).unwrap_err();
+    let error = score_out(&mut outcomes, &[&entries[0]], false).unwrap_err();
     assert!(error.contains("lists more missed mutants than it counts"), "{error}");
 }

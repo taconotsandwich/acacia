@@ -12,7 +12,7 @@ fn reported_run(outcomes: &str, status: u8) -> (tempfile::TempDir, Output) {
 #[test]
 fn a_run_fails_on_a_missed_mutant_but_not_on_a_timed_out_one() {
     // cargo-mutants exits 3 when a mutant timed out, missed ones or not.
-    let (_root, output) = reported_run(&report([3, 0, 1, 0], &[]), 3);
+    let (root, output) = reported_run(&report([3, 0, 1, 0], &[]), 3);
     let stdout = String::from_utf8_lossy(&output.stdout);
     assert!(
         output.status.success(),
@@ -22,10 +22,21 @@ fn a_run_fails_on_a_missed_mutant_but_not_on_a_timed_out_one() {
     assert!(
         stdout.contains(
             "==> Mutation outcomes: 3 caught, 0 missed, 1 timeout, 0 unviable, 0 not compiled, 0 uncounted (0 \
-             equivalent, 0 production, 0 device), score 100.00%"
+             equivalent, 0 production, 0 gpu, 0 audio-device), score 100.00%; engine profile core (derived, 1 \
+             package); gpu tests off (no usable GPU); "
         ),
         "{stdout}"
     );
+    let run_report: serde_json::Value = serde_json::from_str(
+        &fs::read_to_string(
+            root.path()
+                .join("target/mutants/mutation-diff-fixture/mutants.out/report.json"),
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(run_report["gpu_tests"], false);
+    assert!(run_report["gpu_adapter"].is_null());
 
     for status in [2, 3] {
         let (_root, output) = reported_run(
@@ -119,7 +130,7 @@ fn a_missed_mutant_whose_function_the_run_never_compiles_is_not_counted() {
     assert!(
         stdout.contains(
             "==> Mutation outcomes: 1 caught, 0 missed, 0 timeout, 0 unviable, 1 not compiled, 0 uncounted (0 \
-             equivalent, 0 production, 0 device), score 100.00%"
+             equivalent, 0 production, 0 gpu, 0 audio-device), score 100.00%"
         ),
         "{stdout}"
     );

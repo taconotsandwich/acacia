@@ -22,7 +22,7 @@ Package: none. Zone: dev.
 | `external_texture` | Refuses wgpu external texture names in code (comments and strings stripped); `UNRELATED_CRATES` exempts `acacia-ufbx` |
 | `toolchain`, `src/toolchain/environment.rs` | Versions of rustc, .NET, cargo tools, just, sccache, mdbook, Kani, Miri, node and Chrome for Testing against their pins; `environment` checks only the needs it is given and prints JSON failures |
 | `cargo_hack` | `feature_check`: pinned cargo-hack, a `SourceSnapshot`, the lockfile guard in `src/cargo_hack/lockfile.rs` |
-| `mutants` | `cargo mutants` scopes `diff`, `package`, `render`, `sweep`; `src/mutants/profile.rs` resolves the run's one engine profile, given or derived from what the scope mutates (the diff's paths, the package's files, `render`'s two files, every file for `sweep`); `src/mutants/gate.rs` asks `just plan` with that profile which breadth steps, or for a named-step package which own test steps, run here, plus unprobed fixture-free `nextest` feature steps; `src/mutants/features.rs` turns on the features those steps turn on from `command`, `list` or `group`; `src/mutants/host_files.rs` excludes sources this host does not compile and refuses compiled production sources cargo-mutants never lists; `src/mutants/unlisted.rs` reads `.config/mutants-unlisted.tsv`, the sources the user lets stay unlisted, and judges both ways; `src/mutants/ledger.rs` reads `.config/mutants-uncounted.tsv` and scores out its mutants; `src/mutants/samples.rs` reads the shard `.config/mutants-samples.tsv` holds a package on; `src/mutants/outcomes.rs` reads and counts cargo-mutants' report and judges a run by it; `src/mutants/probe.rs` checks whether the run's build compiles each missed mutant's function; `src/mutants/memory.rs` caps the memory of each test process on Linux, and `src/mutants/runner.rs` runs it in a cgroup of its scope that it kills when the test or its run ends; `src/mutants/scratch.rs` pairs a run's snapshot with its build directory and links the held baseline's build folders into the copy and the worker its producers stage beside its test executables into the build's; `src/mutants/locks.rs` takes a shared flock on `<folder>.lock` of each build folder of a baseline's plan before it starts and holds them until the package ends, so run-steps' remover frees the folders only then, killed run included; each package takes its own baseline and copy |
+| `mutants` | `cargo mutants` scopes `diff`, `package`, `render`, `sweep`; `src/mutants/profile.rs` resolves the run's one engine profile, given or derived from what the scope mutates (the diff's paths, the package's files, `render`'s two files, every file for `sweep`); `src/mutants/gpu.rs` runs `just probe::gpu-adapter-any` once per run to decide GPU availability and capture the adapter line; `src/mutants/gate.rs` asks `just plan` with that profile which breadth steps, or for a named-step package which own test steps, run here, plus planned single-package `gpu`-tier test steps on a GPU host and unprobed fixture-free `nextest` feature steps; `src/mutants/features.rs` turns on the features those steps turn on from `command`, `list` or `group`; `src/mutants/host_files.rs` excludes sources this host does not compile and refuses compiled production sources cargo-mutants never lists; `src/mutants/unlisted.rs` reads `.config/mutants-unlisted.tsv`, the sources the user lets stay unlisted, and judges both ways; `src/mutants/ledger.rs` reads `.config/mutants-uncounted.tsv` and scores out its active mutants; `src/mutants/samples.rs` reads the shard `.config/mutants-samples.tsv` holds a package on; `src/mutants/outcomes.rs` reads and counts cargo-mutants' report, writes `report.json` with host GPU metadata and judges a run by it; `src/mutants/probe.rs` checks whether the run's build compiles each missed mutant's function; `src/mutants/memory.rs` caps the memory of each test process on Linux, and `src/mutants/runner.rs` runs it in a cgroup of its scope that it kills when the test or its run ends; `src/mutants/scratch.rs` pairs a run's snapshot with its build directory and links the held baseline's build folders into the copy and the worker its producers stage beside its test executables into the build's; `src/mutants/locks.rs` takes a shared flock on `<folder>.lock` of each build folder of a baseline's plan before it starts and holds them until the package ends, so run-steps' remover frees the folders only then, killed run included; each package takes its own baseline and copy |
 | `nostd_host_probe` | Builds the CLI, scaffolds and builds the template, stages artifacts and writes `receipt.txt` |
 | `profile_run` | Runs a recipe script while `src/profile_run/sampler.rs` samples the host; writes `samples.tsv`, `steps.tsv`, `summary.txt` and `summary.json` |
 
@@ -33,9 +33,9 @@ Package: none. Zone: dev.
 - `Scratch`: a mutation run's disposable `SourceSnapshot`, its build
   directory `target/mutants/build` and links to the held baseline's folders.
 - `Gate`: each package's host-tier steps from `just plan` (breadth, else
-  its own libtest steps), admitting packages, running baselines and timing
-  out, all scoped to one `EngineProfile` (selector, label, source, enabled
-  packages), which `describe` names on the outcomes line.
+  own libtest steps, plus planned single-package `gpu`-tier libtest steps
+  when `GpuStatus::Available`), baselines and timeout, scoped to one
+  `EngineProfile` and `GpuStatus` (named on the outcomes line and `report.json`).
 - `ToolchainPins`: pins from `rust-toolchain.toml`, `global.json` and
   `.config/nextest.toml`; the rest come from `PINS`.
 
@@ -45,12 +45,12 @@ Package: none. Zone: dev.
    (`ACACIA_CHECK_JOBS`), refresh the copy from `git ls-files`, prepare
    vendored native sources, capture the engine identity, refuse package paths
    outside the copy, run cargo-hack, and require a subset lockfile.
-2. `mutants <scope>`: resolve the engine profile, plan host-tier steps and
-   probe the memory cap; `package` and `diff` run each package's steps and
-   producers as its held baseline before taking the snapshot lock (`render`,
-   `sweep` use cargo-mutants'); run `cargo mutants --in-place` in a copy
-   linking the held folders with their environment, features and timeout;
-   refuse the run if no scope starts after it (unstarted tests read caught).
+2. `mutants <scope>`: resolve the engine profile, probe
+   `probe::gpu-adapter-any`, plan host-tier steps and probe the memory cap;
+   `package`/`diff` run each package's steps and producers as its held
+   baseline before taking the snapshot lock (`render`/`sweep` use
+   cargo-mutants'); run `cargo mutants --in-place` in a copy with the held
+   folders, environment, features and timeout; refuse if scopes stop working.
 3. `profile-run`: spawn the script, sample processes, memory, disk and GPU
    every `ACACIA_PROFILE_INTERVAL` seconds into a run folder in the target
    directory, and exit with the script's status.
@@ -82,21 +82,22 @@ Package: none. Zone: dev.
    scope passes only if tests catch or time out every counted mutant; the
    report decides, not cargo-mutants' exit status.
 9. Only user-approved `.config/mutants-uncounted.tsv` entries (exact name,
-   `equivalent`/`production`/`device`, why) leave the score. Entries run:
-   missed is uncounted, caught/timeout fails as stale; malformed, unknown
-   package or absent entries fail upfront. No `#[mutants::skip]`.
+   `equivalent`/`production`/`gpu`/`audio-device`, why) leave the score.
+   Missed is uncounted and caught/timeout fails as stale, except `gpu`
+   entries on a GPU host, which judge normally; malformed, unknown package
+   or absent entries fail upfront. No `#[mutants::skip]`.
 10. Each run moves `mutants.out` aside: cargo-mutants omits empty reports.
     Empty diffs pass; empty packages or sweeps fail. All-unviable mutants
     pass in `diff` (its gated baseline built and passed) and fail as inert
     in `package` or `sweep`.
 11. Packages use breadth steps or, having none, libtest steps with group
-    `<package>[...]` (bare, own target dir, or `CARGO_INCREMENTAL=0`),
-    unioned with unprobed fixture-free single-package `nextest` steps
-    (features from `command`, `list` or `group` as `--no-default-features`
-    `<package>/<feature>`). `diff`/`sweep` run per package. `--baseline skip`
-    applies only when one baseline step built the exact feature set; else
-    cargo-mutants runs its own baseline under the verifier `--timeout` and
-    names the feature set on failure.
+    `<package>[...]` (bare, own target dir, or `CARGO_INCREMENTAL=0`), plus
+    single-package `gpu`-tier libtest steps when `GpuStatus::Available`
+    (narrowing `ACACIA_GPU_TEST_ADAPTER` from `any` to a required stricter
+    policy), unioned with unprobed fixture-free single-package `nextest`
+    steps. `diff`/`sweep` run per package; `--baseline skip` applies only
+    when one baseline step built the exact feature set, else cargo-mutants
+    runs its own baseline under `--timeout` and names the features on failure.
 12. Host exclusions compare canonical identities (including `cargo mutants
     --list --json` paths) and drop original spellings so `#[path]` `..`
     aliases cannot hide files. Compiled production sources (lib, bin,
@@ -114,10 +115,9 @@ Package: none. Zone: dev.
     compiles it. Positions must parse as function headers; missing spans
     stay counted and print; other errors or undecidable probes fail.
 15. A mutation run resolves one engine profile before its gate plans and
-    gives every `just plan` and `just check` the same `--engine-profile`,
-    so the gate, each baseline and each mutant's features see one package
-    set. A step that profile leaves out is neither a baseline step nor a
-    feature source: no mutant is judged by a step that did not run.
+    passes that `--engine-profile` to every `just plan` and `just check`. A
+    step the profile leaves out is neither a baseline step nor a feature
+    source: no mutant is judged by a step that did not run.
 
 ## Dependencies
 
@@ -147,4 +147,4 @@ Package: none. Zone: dev.
 ## Entry points
 
 - Binary `acacia-dev-check`: `just check complexity|toolchain|external-texture`,
-  `just prove mutants` (`mutants-runner`), and Just recipes' `--profile` (`profile-run`).
+  `just prove mutants` (`mutants-runner`), and `--profile` (`profile-run`).

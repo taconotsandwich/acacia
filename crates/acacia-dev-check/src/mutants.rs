@@ -13,6 +13,7 @@ use acacia_dev_support::{
 
 mod features;
 mod gate;
+mod gpu;
 mod host_files;
 mod ledger;
 mod locks;
@@ -306,8 +307,10 @@ fn run_render(root: &Path, options: &MutationOptions, ledger: &[ledger::Entry]) 
     let scratch = Scratch::prepare(root, &std::env::temp_dir())?;
     let mut command = cargo_subcommand_command("mutants");
     configure_mutants(&mut command, &scratch, &output)?;
+    let render_packages = ["acacia-render".to_string()];
+    command.envs(gate.gpu_environment(&render_packages)?);
     let metadata = host_files::metadata(&command)?;
-    let render = host_files::named_packages(&metadata, &["acacia-render".to_string()])?;
+    let render = host_files::named_packages(&metadata, &render_packages)?;
     let status = command
         .args(["--package", "acacia-render"])
         .args(RENDER_FILES.iter().flat_map(|file| ["--file", *file]))
@@ -330,7 +333,14 @@ fn run_render(root: &Path, options: &MutationOptions, ledger: &[ledger::Entry]) 
         features: &[],
     };
     let (outcomes, missed_path) = outcomes::read_outcomes(&output)?;
-    outcomes::judge(outcomes, &missed_path, &uncounted, &build, &gate.profile().describe())
+    outcomes::judge(
+        outcomes,
+        &missed_path,
+        &uncounted,
+        &build,
+        &gate.profile().describe(),
+        gate.gpu(),
+    )
 }
 
 fn scoped_packages(root: &Path, gate: &gate::Gate, changed: Option<&[PathBuf]>) -> Result<Vec<String>, String> {
@@ -536,7 +546,10 @@ fn run_scope(scratch: &Scratch, gate: &gate::Gate, run: ScopeRun<'_>) -> Result<
                 scratch.link_staged(&baseline.targets)?,
             ))
         }
-        None => None,
+        None => {
+            command.envs(gate.gpu_environment(run.selected)?);
+            None
+        }
     };
     let metadata = host_files::metadata(&command)?;
     let packages = host_files::named_packages(&metadata, run.package_names)?;
@@ -630,6 +643,7 @@ fn run_scope(scratch: &Scratch, gate: &gate::Gate, run: ScopeRun<'_>) -> Result<
         run.uncounted,
         &build,
         &gate.profile().describe(),
+        gate.gpu(),
     )
     .map(|()| true)
 }

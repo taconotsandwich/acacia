@@ -5,9 +5,10 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 use super::{
+    gpu::GpuStatus,
     ledger::{self, Category},
     probe::{self, Missed},
 };
@@ -79,24 +80,54 @@ pub(super) fn read_outcomes(output: &Path) -> Result<(MutationOutcomes, PathBuf)
     Ok((outcomes, report.join("missed.txt")))
 }
 
-/// The outcomes line: the counts, the score and the engine profile the run's
-/// steps were scoped to, as `EngineProfile::describe` names it.
-pub(super) fn summary_line(outcomes: &MutationOutcomes, missed_path: &Path, profile: &str) -> Result<String, String> {
+#[derive(Serialize)]
+struct RunReport<'a> {
+    caught: u64,
+    missed: u64,
+    timeout: u64,
+    unviable: u64,
+    not_compiled: usize,
+    uncounted: UncountedCounts,
+    score: f64,
+    engine_profile: &'a str,
+    gpu_tests: bool,
+    gpu_adapter: Option<&'a str>,
+    summary: &'a str,
+}
+
+#[derive(Serialize)]
+struct UncountedCounts {
+    total: usize,
+    equivalent: usize,
+    production: usize,
+    gpu: usize,
+    audio_device: usize,
+}
+
+fn uncounted_count(outcomes: &MutationOutcomes, category: Category) -> usize {
+    outcomes
+        .uncounted
+        .iter()
+        .filter(|(_, uncounted)| *uncounted == category)
+        .count()
+}
+
+/// The outcomes line: the counts, the score, the engine profile the run's
+/// steps were scoped to, and whether GPU tests ran (and on which adapter).
+pub(super) fn summary_line(
+    outcomes: &MutationOutcomes,
+    missed_path: &Path,
+    profile: &str,
+    gpu: &GpuStatus,
+) -> Result<String, String> {
     let score = score(outcomes)?;
     let categories: Vec<_> = Category::ALL
         .iter()
-        .map(|category| {
-            let count = outcomes
-                .uncounted
-                .iter()
-                .filter(|(_, uncounted)| uncounted == category)
-                .count();
-            format!("{count} {category}")
-        })
+        .map(|category| format!("{} {category}", uncounted_count(outcomes, *category)))
         .collect();
     Ok(format!(
         "==> Mutation outcomes: {} caught, {} missed, {} timeout, {} unviable, {} not compiled, {} uncounted \
-         ({}), score {score:.2}%; engine profile {profile}; {}",
+         ({}), score {score:.2}%; engine profile {profile}; {}; {}",
         outcomes.caught,
         outcomes.missed,
         outcomes.timeout,
@@ -104,22 +135,56 @@ pub(super) fn summary_line(outcomes: &MutationOutcomes, missed_path: &Path, prof
         outcomes.not_compiled.len(),
         outcomes.uncounted.len(),
         categories.join(", "),
+        gpu.describe(),
         missed_path.display()
     ))
 }
 
+fn write_report(
+    outcomes: &MutationOutcomes,
+    missed_path: &Path,
+    profile: &str,
+    gpu: &GpuStatus,
+    summary: &str,
+) -> Result<(), String> {
+    let report = RunReport {
+        caught: outcomes.caught,
+        missed: outcomes.missed,
+        timeout: outcomes.timeout,
+        unviable: outcomes.unviable,
+        not_compiled: outcomes.not_compiled.len(),
+        uncounted: UncountedCounts {
+            total: outcomes.uncounted.len(),
+            equivalent: uncounted_count(outcomes, Category::Equivalent),
+            production: uncounted_count(outcomes, Category::Production),
+            gpu: uncounted_count(outcomes, Category::Gpu),
+            audio_device: uncounted_count(outcomes, Category::AudioDevice),
+        },
+        score: score(outcomes)?,
+        engine_profile: profile,
+        gpu_tests: gpu.has_gpu(),
+        gpu_adapter: gpu.adapter(),
+        summary,
+    };
+    let report_path = missed_path.with_file_name("report.json");
+    let body = serde_json::to_string_pretty(&report)
+        .map_err(|error| format!("serialize {}: {error}", report_path.display()))?;
+    fs::write(&report_path, format!("{body}\n")).map_err(|error| format!("write {}: {error}", report_path.display()))
+}
+
 /// Leaves the ledgered mutants, and the missed ones `build` never compiles,
 /// out of the run's report and prints its outcomes. The run passes only
-/// when its tests caught every counted mutant and none of the ledgered
-/// ones.
+/// when its tests caught every counted mutant and none of the active
+/// ledgered ones.
 pub(super) fn judge(
     mut outcomes: MutationOutcomes,
     missed_path: &Path,
     uncounted: &[&ledger::Entry],
     build: &probe::Build<'_>,
     profile: &str,
+    gpu: &GpuStatus,
 ) -> Result<(), String> {
-    let told_apart = ledger::score_out(&mut outcomes, uncounted)?;
+    let told_apart = ledger::score_out(&mut outcomes, uncounted, gpu.has_gpu())?;
     let missed = counted_misses(&outcomes);
     if !missed.is_empty() {
         let not_compiled = probe::not_compiled(build, &missed)?;
@@ -137,7 +202,9 @@ pub(super) fn judge(
             println!("==> Uncounted, {} ({}): {}", entry.category, entry.reason, entry.mutant);
         }
     }
-    println!("{}", summary_line(&outcomes, missed_path, profile)?);
+    let summary = summary_line(&outcomes, missed_path, profile, gpu)?;
+    write_report(&outcomes, missed_path, profile, gpu, &summary)?;
+    println!("{summary}");
     if !told_apart.is_empty() {
         return Err(format!(
             "tests caught mutants {} leaves uncounted; each entry is wrong or stale:\n{}",

@@ -594,3 +594,124 @@ fn union_features_drop_baseline_skip_keep_timeout_and_stop_on_red_unmutated_run(
     );
     assert!(args.windows(2).any(|window| window == ["--timeout", "120"]), "{args:?}");
 }
+
+#[test]
+fn gpu_host_runs_gpu_tier_steps_with_their_features_env_and_fixtures() {
+    let setup = || {
+        let root = repository();
+        fs::write(
+            root.path().join("Cargo.toml"),
+            concat!(
+                "[package]\n",
+                "name = 'mutation-diff-fixture'\n",
+                "version = '0.1.0'\n",
+                "edition = '2021'\n",
+                "[lib]\n",
+                "path = 'source file.rs'\n",
+                "[features]\n",
+                "default = []\n",
+                "gpu-only = []\n",
+                "[workspace]\n",
+            ),
+        )
+        .unwrap();
+        fs::write(
+            root.path().join("source file.rs"),
+            "#[cfg(feature = \"gpu-only\")] pub mod gpu_mod;\nfn original() {}\n",
+        )
+        .unwrap();
+        fs::write(root.path().join("gpu_mod.rs"), "pub fn run() -> bool { true }\n").unwrap();
+        git(root.path(), &["add", "."]);
+        let folder = root
+            .path()
+            .canonicalize()
+            .unwrap()
+            .join("target/acacia-dev/baseline-fixtures");
+        fs::create_dir_all(&folder).unwrap();
+        fs::write(folder.join("artifact"), "gpu fixture").unwrap();
+        let plan = format!(
+            concat!(
+                r#"{{"steps":[{{"id":"breadth.mutation-diff-fixture","tiers":["any"],"kind":"libtest","#,
+                r#""group":"mutation-diff-fixture[default]","env":{{}},"#,
+                r#""command":["cargo","test","-p","mutation-diff-fixture"]}},"#,
+                r#"{{"id":"gpu.fixture-pass","tiers":["gpu","host"],"kind":"libtest","#,
+                r#""group":"mutation-diff-fixture[default,gpu-only]","probe":["gpu-adapter-any"],"#,
+                r#""env":{{"ACACIA_REQUIRE_GPU":"1","ACACIA_GPU_TEST_ADAPTER":"any","LP_NUM_THREADS":"0","#,
+                r#""MUTATION_FIXTURE":"from gpu step"}},"folders":["{0}"],"#,
+                r#""list":["cargo","test","--package","mutation-diff-fixture","--features","gpu-only","--no-run"]}}"#,
+                r#"],"left_out":[]}}"#,
+            ),
+            folder.display()
+        );
+        (root, plan)
+    };
+
+    // Without a GPU: only the breadth step runs; GPU features, env and fixtures stay out.
+    let (root, plan) = setup();
+    let output = fake_cargo_run_with_plan(root.path(), &["package", "mutation-diff-fixture"], &plan, 0);
+    assert_failed_with("without gpu", &output, "cargo mutants failed");
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(stdout.contains("==> GPU tests: off (no usable GPU)\n"), "{stdout}");
+    let baseline = fs::read_to_string(root.path().join("check-args")).unwrap();
+    assert!(
+        baseline.contains("--step\nbreadth.mutation-diff-fixture\n"),
+        "{baseline}"
+    );
+    assert!(!baseline.contains("gpu.fixture-pass"), "{baseline}");
+    let args = fs::read_to_string(root.path().join("mutants-args")).unwrap();
+    assert!(!args.contains("gpu-only"), "{args}");
+    assert!(args.contains("--exclude\ngpu_mod.rs\n"), "{args}");
+    assert_eq!(
+        fs::read_to_string(root.path().join("gpu-env")).unwrap(),
+        "unset|unset|unset"
+    );
+    assert_eq!(fs::read_to_string(root.path().join("fixture-env")).unwrap(), "unset");
+
+    // With a GPU: the gpu-tier step joins the baseline, features, env and fixtures.
+    let (root, plan) = setup();
+    let mut command = fake_tools_command(root.path(), &["package", "mutation-diff-fixture"], &plan, 0, true);
+    command.env(
+        "MUTATION_GPU_ADAPTER",
+        "'AMD Radeon RX 9070 XT (RADV GFX1201)' on Vulkan, driver 109060100, class Discrete",
+    );
+    let output = command.output().unwrap();
+    assert_failed_with("with gpu", &output, "cargo mutants failed");
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(
+        stdout.contains(
+            "==> GPU tests: on ('AMD Radeon RX 9070 XT (RADV GFX1201)' on Vulkan, driver 109060100, class Discrete)\n"
+        ),
+        "{stdout}"
+    );
+    let baseline = fs::read_to_string(root.path().join("check-args")).unwrap();
+    assert!(
+        baseline.contains("--step\nbreadth.mutation-diff-fixture\n--step\ngpu.fixture-pass\n"),
+        "{baseline}"
+    );
+    let args = fs::read_to_string(root.path().join("mutants-args")).unwrap();
+    assert!(
+        args.contains("--features\nmutation-diff-fixture/default,mutation-diff-fixture/gpu-only\n"),
+        "{args}"
+    );
+    assert!(!args.contains("--exclude\ngpu_mod.rs\n"), "{args}");
+    assert_eq!(fs::read_to_string(root.path().join("gpu-env")).unwrap(), "1|any|0");
+    assert_eq!(
+        fs::read_to_string(root.path().join("fixture-env")).unwrap(),
+        "from gpu step"
+    );
+    assert_eq!(
+        fs::read_to_string(root.path().join("fixture-content")).unwrap(),
+        "gpu fixture"
+    );
+
+    // A broken GPU probe (exit 1, not 77) stops the run before baseline or mutants.
+    let (root, plan) = setup();
+    let mut command = fake_tools_command(root.path(), &["package", "mutation-diff-fixture"], &plan, 0, true);
+    command.env("MUTATION_GPU_PROBE_STATUS", "1");
+    command.env("MUTATION_GPU_PROBE_STDERR", "vulkan loader failed");
+    let output = command.output().unwrap();
+    assert_failed_with("broken gpu probe", &output, "probe::gpu-adapter-any failed");
+    assert!(String::from_utf8_lossy(&output.stderr).contains("vulkan loader failed"));
+    assert!(!root.path().join("check-args").exists());
+    assert!(!root.path().join("mutants-args").exists());
+}

@@ -10,6 +10,7 @@ use serde::Deserialize;
 use acacia_dev_support::process_helpers::exit_status_label;
 
 use super::features::{self, StepFeatures, group_features, parse_group, step_features};
+use super::gpu::{self, GpuStatus};
 use super::profile::EngineProfile;
 
 #[derive(Debug, Deserialize)]
@@ -21,6 +22,8 @@ struct Plan {
 #[derive(Clone, Debug, Default, Deserialize)]
 struct PlanStep {
     id: String,
+    #[serde(default)]
+    tiers: Vec<String>,
     #[serde(default)]
     env: BTreeMap<String, String>,
     /// The step's cargo command; none for a step that runs a recipe.
@@ -39,6 +42,9 @@ struct PlanStep {
     /// Probes required to run the step on this host.
     #[serde(default)]
     probe: Vec<String>,
+    /// Whether an unavailable capability leaves the run passing.
+    #[serde(default)]
+    optional: bool,
     /// Producer step IDs this step depends on.
     #[serde(default)]
     after: Vec<String>,
@@ -51,6 +57,8 @@ struct PlanStep {
 #[derive(Debug, Deserialize)]
 struct LeftOutStep {
     id: String,
+    #[serde(default)]
+    tiers: Vec<String>,
     #[serde(default)]
     missing_hosts: Vec<String>,
     #[serde(default)]
@@ -151,15 +159,18 @@ pub(super) enum PackageGate {
 
 /// The steps that test packages on this host: a package's breadth steps,
 /// or, for a package with none here or elsewhere, every single-package
-/// libtest step of it. Each maps its id to the package it tests. A step the
-/// plan leaves out, for another host or by the engine profile, never runs in
-/// a baseline and turns on no feature of a mutation build, so no mutant is
-/// judged by it.
+/// libtest step of it. On a host where `probe::gpu-adapter-any` finds a usable
+/// GPU, each package also includes its planned single-package `gpu`-tier test
+/// steps. Each maps its id to the package it tests. A step the plan leaves
+/// out, for another host or by the engine profile, never runs in a baseline
+/// and turns on no feature of a mutation build, so no mutant is judged by it.
 pub(super) struct Gate {
     host_tiers: Vec<String>,
     cross_tiers: Vec<String>,
     /// The one profile every plan and check of the run is scoped to.
     profile: EngineProfile,
+    /// Whether this host has a usable GPU for GPU tests, and on which adapter.
+    gpu: GpuStatus,
     steps: BTreeMap<String, (String, PlanStep)>,
     /// Unprobed, fixture-free single-package `nextest` steps outside `steps`,
     /// keyed by the package they test, so their features also compile during
@@ -176,13 +187,22 @@ impl Gate {
         cross_tiers: &str,
         profile: EngineProfile,
     ) -> Result<Self, String> {
+        let gpu = gpu::probe(root)?;
+        println!("{}", gpu.announce());
         let host_tiers = tiers(host_tiers);
         let cross_tiers = tiers(cross_tiers);
         let plan = run_plan(plan_command(root, &host_tiers, &cross_tiers, &profile, &[]))?;
-        Ok(Self::from_plan(plan, host_tiers, cross_tiers, profile))
+        Ok(Self::from_plan(plan, host_tiers, cross_tiers, profile, gpu))
     }
 
-    fn from_plan(plan: Plan, host_tiers: Vec<String>, cross_tiers: Vec<String>, profile: EngineProfile) -> Self {
+    fn from_plan(
+        plan: Plan,
+        host_tiers: Vec<String>,
+        cross_tiers: Vec<String>,
+        profile: EngineProfile,
+        gpu: GpuStatus,
+    ) -> Self {
+        let include_gpu = gpu.has_gpu();
         let breadth: BTreeSet<String> = plan
             .steps
             .iter()
@@ -191,16 +211,16 @@ impl Gate {
             .filter_map(breadth_package)
             .map(str::to_owned)
             .collect();
-        let tested = |id: &str, kind: Option<&str>, group: Option<&str>| match breadth_package(id) {
+        let tested = |id: &str, tiers: &[String], kind: Option<&str>, group: Option<&str>| match breadth_package(id) {
             Some(package) => Some(package.to_owned()),
             None => single_package(kind, group)
-                .filter(|package| !breadth.contains(*package))
+                .filter(|package| !breadth.contains(*package) || (include_gpu && is_gpu_tier(tiers)))
                 .map(str::to_owned),
         };
         let mut steps = BTreeMap::new();
         let mut extra_feature_steps: BTreeMap<String, Vec<PlanStep>> = BTreeMap::new();
         for step in plan.steps {
-            if let Some(package) = tested(&step.id, step.kind.as_deref(), step.group.as_deref()) {
+            if let Some(package) = tested(&step.id, &step.tiers, step.kind.as_deref(), step.group.as_deref()) {
                 steps.insert(step.id.clone(), (package, step));
             } else if let Some(package) = extra_feature_package(&step) {
                 extra_feature_steps.entry(package.to_owned()).or_default().push(step);
@@ -212,7 +232,7 @@ impl Gate {
             .left_out
             .iter()
             .filter_map(|step| {
-                let package = tested(&step.id, step.kind.as_deref(), step.group.as_deref())?;
+                let package = tested(&step.id, &step.tiers, step.kind.as_deref(), step.group.as_deref())?;
                 let why = LeftOut::of(step, &left_out_by_id);
                 Some((step.id.clone(), (package, why)))
             })
@@ -221,6 +241,7 @@ impl Gate {
             host_tiers,
             cross_tiers,
             profile,
+            gpu,
             steps,
             extra_feature_steps,
             left_out,
@@ -232,6 +253,40 @@ impl Gate {
         &self.profile
     }
 
+    /// Whether GPU tests run on this host, and on which adapter.
+    pub(super) fn gpu(&self) -> &GpuStatus {
+        &self.gpu
+    }
+
+    /// The GPU runtime variables (`ACACIA_REQUIRE_GPU`,
+    /// `ACACIA_GPU_TEST_ADAPTER`, `LP_NUM_THREADS`) of `packages`' selected
+    /// `gpu`-tier steps, for runs that take no gated baseline.
+    pub(super) fn gpu_environment(&self, packages: &[String]) -> Result<BTreeMap<String, String>, String> {
+        if !self.gpu.has_gpu() {
+            return Ok(BTreeMap::new());
+        }
+        let selected: Vec<PlanStep> = self
+            .steps
+            .values()
+            .filter(|(tested, step)| packages.contains(tested) && is_gpu_tier(&step.tiers))
+            .map(|(_, step)| {
+                let env = step
+                    .env
+                    .iter()
+                    .filter(|(key, _)| {
+                        matches!(
+                            key.as_str(),
+                            "ACACIA_REQUIRE_GPU" | "ACACIA_GPU_TEST_ADAPTER" | "LP_NUM_THREADS"
+                        )
+                    })
+                    .map(|(key, value)| (key.clone(), value.clone()))
+                    .collect();
+                PlanStep { env, ..step.clone() }
+            })
+            .collect();
+        merge_environment(&selected)
+    }
+
     pub(super) fn package(&self, name: &str) -> PackageGate {
         let ids: Vec<String> = self
             .steps
@@ -239,8 +294,8 @@ impl Gate {
             .filter(|(_, (package, _))| package == name)
             .map(|(id, _)| id.clone())
             .collect();
-        if let Some(first) = ids.first() {
-            return if breadth_package(first).is_some() {
+        if !ids.is_empty() {
+            return if ids.iter().any(|id| breadth_package(id).is_some()) {
                 PackageGate::In
             } else {
                 PackageGate::Named(ids)
@@ -543,25 +598,63 @@ fn parse_plan(json: &[u8]) -> Result<Plan, String> {
 }
 
 fn merge_environment(steps: &[PlanStep]) -> Result<BTreeMap<String, String>, String> {
-    let mut merged: BTreeMap<String, (String, String)> = BTreeMap::new();
+    let mut merged: BTreeMap<String, (String, String, bool)> = BTreeMap::new();
     for step in steps {
         for (key, value) in &step.env {
             if key == "CARGO_TARGET_DIR" {
                 continue;
             }
-            if let Some((first_step, first_value)) = merged.get(key) {
+            if let Some((first_step, first_value, first_optional)) = merged.get_mut(key) {
                 if first_value != value {
-                    return Err(format!(
-                        "environment variable {key} differs between {first_step} and {}",
-                        step.id
-                    ));
+                    match resolve_adapter_policy(key, first_value, *first_optional, value, step.optional) {
+                        Some(true) => {
+                            *first_step = step.id.clone();
+                            *first_value = value.clone();
+                            *first_optional = step.optional;
+                        }
+                        Some(false) => {}
+                        None => {
+                            return Err(format!(
+                                "environment variable {key} differs between {first_step} and {}",
+                                step.id
+                            ));
+                        }
+                    }
+                } else {
+                    *first_optional &= step.optional;
                 }
             } else {
-                merged.insert(key.clone(), (step.id.clone(), value.clone()));
+                merged.insert(key.clone(), (step.id.clone(), value.clone(), step.optional));
             }
         }
     }
-    Ok(merged.into_iter().map(|(key, (_, value))| (key, value)).collect())
+    Ok(merged.into_iter().map(|(key, (_, value, _))| (key, value)).collect())
+}
+
+/// Combines `ACACIA_GPU_TEST_ADAPTER` policies when one step accepts `"any"`
+/// and another requires `"hardware"` or `"software"`: returns `Some(true)` to
+/// take the second step's value, `Some(false)` to keep the first's, and `None`
+/// for incompatible policies or any other variable.
+fn resolve_adapter_policy(
+    key: &str,
+    first_value: &str,
+    first_optional: bool,
+    second_value: &str,
+    second_optional: bool,
+) -> Option<bool> {
+    if key != "ACACIA_GPU_TEST_ADAPTER" {
+        return None;
+    }
+    let is_strict = |value: &str| matches!(value, "hardware" | "software");
+    match (first_value, second_value) {
+        ("any", strict) if is_strict(strict) => Some(!second_optional),
+        (strict, "any") if is_strict(strict) => Some(first_optional),
+        _ => None,
+    }
+}
+
+fn is_gpu_tier(tiers: &[String]) -> bool {
+    tiers.iter().any(|tier| tier == "gpu")
 }
 
 fn tiers(tiers: &str) -> Vec<String> {

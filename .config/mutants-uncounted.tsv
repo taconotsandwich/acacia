@@ -10,15 +10,17 @@
 #   production  a test can catch it only after a production change: a clock
 #               it cannot inject, an editor host, a guard no dependency
 #               reaches, or a known bug
-#   device      only tests that need a GPU or an audio device reach it
+#   gpu         only GPU tests reach it; uncounted without a GPU, judged
+#               normally when the run includes GPU tests
+#   audio-device  only tests that need an audio device reach it
 acacia-asset	crates/acacia-asset/src/project_import_store/transaction.rs:372:31: replace match guard error.kind() == std::io::ErrorKind::AlreadyExists with true in ProjectImportWrite::publish_object	production	needs a filesystem error other than AlreadyExists at publish
 acacia-asset	crates/acacia-asset/src/registry.rs:289:81: replace != with == in AssetRegistry::register_entry	production	dead guard: validate_path_for_key and the by_path match run first
 acacia-audio-analysis	crates/acacia-audio-analysis/src/spectrum.rs:122:80: replace / with * in SpectrumOptions::validate	equivalent	no output can differ
 acacia-audio-codec	crates/acacia-audio-codec/src/stream/vorbis.rs:67:50: replace > with == in <impl AudioDecoder for VorbisDecoder>::decode	production	dead guard: lewton caps a block at 4096 frames per channel
 acacia-audio-event	crates/acacia-audio-event/src/plugin/process.rs:344:65: delete ! in refresh_output_route	production	acacia-audio-mixer's stream_route returns None under cpal 0.18.2, so the function never gets past current_route()?
-acacia-audio-io	crates/acacia-audio-io/src/output/device/build.rs:49:32: replace > with == in build_stream	device	runs only inside a live cpal output stream callback, timed by a stopwatch it cannot inject
+acacia-audio-io	crates/acacia-audio-io/src/output/device/build.rs:49:32: replace > with == in build_stream	audio-device	runs only inside a live cpal output stream callback, timed by a stopwatch it cannot inject
 acacia-audio-midi-io	crates/acacia-audio-midi-io/src/backend/native.rs:130:9: replace <impl Drop for NativeOutput>::drop with ()	equivalent	midir's own Drop runs the same close_internal(); listed twice (module declared under two cfgs)
-acacia-audio-mixer	crates/acacia-audio-mixer/src/backend.rs:12:5: replace stream_creation_timeout -> Option<std::time::Duration> with None	device	Some only for a cpal PulseAudio device, which needs a live PulseAudio or PipeWire server
+acacia-audio-mixer	crates/acacia-audio-mixer/src/backend.rs:12:5: replace stream_creation_timeout -> Option<std::time::Duration> with None	audio-device	Some only for a cpal PulseAudio device, which needs a live PulseAudio or PipeWire server
 acacia-audio-monitor-editor	crates/acacia-audio-monitor-editor/src/live/views/analysis/show.rs:112:31: replace > with >= in graph_path	equivalent	at +-0.0 the -inf dB clamps to the same y
 acacia-audio-monitor-editor	crates/acacia-audio-monitor-editor/src/live/views/recording/replay.rs:239:65: replace >= with < in replay	production	50 ms progress cadence on a real clock
 acacia-audio-session-editor	crates/acacia-audio-session-editor/src/live/link.rs:133:68: replace < with <= in LiveLink::update	production	differs only at exactly 100 ms; Instant::now() is read inside update
@@ -32,7 +34,7 @@ acacia-editor-play	crates/acacia-editor-play/src/backend.rs:71:9: replace PlayMo
 acacia-editor-protocol	crates/acacia-editor-protocol/src/viewport.rs:85:29: replace | with ^ in ToolModifiers::bits	equivalent	disjoint bits
 acacia-editor-rs	crates/acacia-editor-rs/src/session.rs:171:13: delete match arm "graphValidate" in EditorPluginSession::call	equivalent	inside a #[cfg(feature = "graph")] arm the gate's build drops; the per-function probe cannot see a statement-level cfg
 acacia-environment	crates/acacia-environment/src/atmosphere_luts/gpu.rs:243:31: replace | with ^ in uniform_buffer	equivalent	BufferUsages flags are disjoint bits, so | and ^ build the same mask
-acacia-environment	crates/acacia-environment/src/environment_capture.rs:198:64: replace - with / in EnvironmentCapture::prepare	device	past the early return only a GpuDevice prepares the capture
+acacia-environment	crates/acacia-environment/src/environment_capture.rs:198:64: replace - with / in EnvironmentCapture::prepare	gpu	past the early return only a GpuDevice prepares the capture
 acacia-environment	crates/acacia-environment/src/environment_capture/sh.rs:83:59: replace | with ^ in ShProjection::target	equivalent	BufferUsages flags are disjoint bits, so | and ^ build the same mask
 acacia-events	crates/acacia-events/src/queue.rs:303:24: replace < with == in EngineEventQueue::begin_frame	equivalent	cursors at or below oldest compare alike
 acacia-events	crates/acacia-events/src/queue.rs:521:50: replace < with <= in EngineEventQueue::read_batch_into	equivalent	a tie re-stores the same value
@@ -40,7 +42,7 @@ acacia-ffi-abi	crates/acacia-ffi-abi/src/handle.rs:101:33: replace | with ^ in p
 acacia-gpu	crates/acacia-gpu/src/readback.rs:68:36: replace | with ^ in TextureCopy::submit	equivalent	disjoint usage bits
 acacia-gpu	crates/acacia-gpu/src/runtime_texture.rs:431:49: replace | with ^ in f16_from_bytes	equivalent	the sign, exponent and mantissa fields of a normal f16 land on disjoint bits
 acacia-gpu	crates/acacia-gpu/src/texture_store.rs:63:81: replace | with ^ in TextureStore::insert_texture	equivalent	TEXTURE_BINDING, STORAGE_BINDING and RENDER_ATTACHMENT are disjoint single-bit flags
-acacia-gpu-test-support	crates/acacia-gpu-test-support/src/lib.rs:176:5: replace report_gpu_facts with ()	device	prints the GPU evidence line to stderr; reaching it needs a real GpuDevice
+acacia-gpu-test-support	crates/acacia-gpu-test-support/src/lib.rs:176:5: replace report_gpu_facts with ()	gpu	prints the GPU evidence line to stderr; reaching it needs a real GpuDevice
 acacia-import-core	crates/acacia-import-core/src/typed_data.rs:52:9: replace TypedDataImporter::references -> Result<Vec<FieldReference>, AssetRegistryError> with Ok(vec![])	equivalent	the default body already returns Ok(Vec::new())
 acacia-inspection	crates/acacia-inspection/src/provider.rs:47:9: replace InspectionProvider::prepare with ()	equivalent	the default body is `let _ = app;`
 acacia-light3d	crates/acacia-light3d/src/ibl_prefilter.rs:38:81: replace | with ^ in IblPrefilteredEnv::new_empty	equivalent	TextureUsages flags are disjoint bits, so | and ^ build the same mask
@@ -51,50 +53,50 @@ acacia-navigation3d	crates/acacia-navigation3d/src/pathfind/hierarchical/abstrac
 acacia-navigation3d	crates/acacia-navigation3d/src/systems/agent.rs:170:42: replace - with / in update_nav_mesh_agents_3d	production	known bug: auto-braking never takes effect at the default stopping distance
 acacia-physics2d-rapier	crates/acacia-physics2d-rapier/src/backend/builders.rs:241:33: replace < with <= in segments_intersect	production	dead guard: with d1 * d2 < 0 a zero d3 or d4 puts p1 or p2 strictly inside q1-q2, which the on_segment checks below return as true; only f64 rounding could part them
 acacia-physics3d-rapier	crates/acacia-physics3d-rapier/src/backend/builders.rs:59:5: replace body_matches -> bool with false	equivalent	when the body already matches, every Rapier setter sync_entity calls writes the same values and wakes nothing
-acacia-post	crates/acacia-post/src/atmosphere_apply.rs:55:26: replace && with || in warm_atmosphere_apply	device	past the early return only a GpuDevice warms the pipelines
-acacia-post	crates/acacia-post/src/dof/gpu.rs:144:5: replace depth_view -> Option<TextureView> with None	device	reads the textures of a live render pass
+acacia-post	crates/acacia-post/src/atmosphere_apply.rs:55:26: replace && with || in warm_atmosphere_apply	gpu	past the early return only a GpuDevice warms the pipelines
+acacia-post	crates/acacia-post/src/dof/gpu.rs:144:5: replace depth_view -> Option<TextureView> with None	gpu	reads the textures of a live render pass
 acacia-post	crates/acacia-post/src/exposure.rs:230:27: replace > with >= in exposure_is_adapting	equivalent	at target == ev100 only the speed changes, and the distance test is false either way
-acacia-post	crates/acacia-post/src/exposure.rs:53:62: replace * with +	device	HISTOGRAM_BYTES sizes only GPU buffers and their copies
-acacia-post	crates/acacia-post/src/exposure/meter.rs:90:38: replace < with <= in LuminanceMeter::reserve	device	reserve takes a GpuDevice and its slots hold GPU buffers
-acacia-post	crates/acacia-post/src/fullscreen.rs:386:13: delete match arm TextureFormat::Rgba8Unorm in FullscreenPipelineRes::composite_pipeline_for	device	its pipelines are built only on a GpuDevice
-acacia-post	crates/acacia-post/src/motion_blur/gpu.rs:128:17: delete field label from struct SamplerDescriptor expression in bind_group	device	the debug label of a GPU sampler
-acacia-post	crates/acacia-post/src/ssr/build.rs:100:51: replace == with != in SsrFeature::build_passes	device	inside the ssr_hiz compute pass closure, which runs only on a GpuDevice
-acacia-post	crates/acacia-post/src/ssr/build.rs:103:80: replace - with + in SsrFeature::build_passes	device	inside the ssr_hiz compute pass closure, which runs only on a GpuDevice
-acacia-post	crates/acacia-post/src/ssr/build.rs:103:80: replace - with / in SsrFeature::build_passes	device	inside the ssr_hiz compute pass closure, which runs only on a GpuDevice
-acacia-post	crates/acacia-post/src/ssr/build.rs:106:46: replace == with != in SsrFeature::build_passes	device	inside the ssr_hiz compute pass closure, which runs only on a GpuDevice
-acacia-post	crates/acacia-post/src/ssr/build.rs:109:75: replace - with + in SsrFeature::build_passes	device	inside the ssr_hiz compute pass closure, which runs only on a GpuDevice
-acacia-post	crates/acacia-post/src/ssr/build.rs:109:75: replace - with / in SsrFeature::build_passes	device	inside the ssr_hiz compute pass closure, which runs only on a GpuDevice
-acacia-post	crates/acacia-post/src/ssr/build.rs:145:30: replace == with != in SsrFeature::build_passes	device	inside the ssr_hiz compute pass closure, which runs only on a GpuDevice
-acacia-post	crates/acacia-post/src/ssr/build.rs:147:37: replace == with != in SsrFeature::build_passes	device	inside the ssr_hiz compute pass closure, which runs only on a GpuDevice
-acacia-post	crates/acacia-post/src/ssr/build.rs:163:61: delete ! in SsrFeature::build_passes	device	trace_state is read only inside the ssr compute pass closure on a GpuDevice
-acacia-post	crates/acacia-post/src/ssr/build.rs:177:44: delete ! in SsrFeature::build_passes	device	inside the ssr compute pass closure, which runs only on a GpuDevice
-acacia-post	crates/acacia-post/src/ssr/build.rs:382:48: delete ! in SsrFeature::build_passes	device	inside the ssr_temporal compute pass closure, which runs only on a GpuDevice
-acacia-post	crates/acacia-post/src/ssr/build.rs:382:82: replace | with & in SsrFeature::build_passes	device	inside the ssr_temporal compute pass closure, which runs only on a GpuDevice
+acacia-post	crates/acacia-post/src/exposure.rs:53:62: replace * with +	gpu	HISTOGRAM_BYTES sizes only GPU buffers and their copies
+acacia-post	crates/acacia-post/src/exposure/meter.rs:90:38: replace < with <= in LuminanceMeter::reserve	gpu	reserve takes a GpuDevice and its slots hold GPU buffers
+acacia-post	crates/acacia-post/src/fullscreen.rs:386:13: delete match arm TextureFormat::Rgba8Unorm in FullscreenPipelineRes::composite_pipeline_for	gpu	its pipelines are built only on a GpuDevice
+acacia-post	crates/acacia-post/src/motion_blur/gpu.rs:128:17: delete field label from struct SamplerDescriptor expression in bind_group	gpu	the debug label of a GPU sampler
+acacia-post	crates/acacia-post/src/ssr/build.rs:100:51: replace == with != in SsrFeature::build_passes	gpu	inside the ssr_hiz compute pass closure, which runs only on a GpuDevice
+acacia-post	crates/acacia-post/src/ssr/build.rs:103:80: replace - with + in SsrFeature::build_passes	gpu	inside the ssr_hiz compute pass closure, which runs only on a GpuDevice
+acacia-post	crates/acacia-post/src/ssr/build.rs:103:80: replace - with / in SsrFeature::build_passes	gpu	inside the ssr_hiz compute pass closure, which runs only on a GpuDevice
+acacia-post	crates/acacia-post/src/ssr/build.rs:106:46: replace == with != in SsrFeature::build_passes	gpu	inside the ssr_hiz compute pass closure, which runs only on a GpuDevice
+acacia-post	crates/acacia-post/src/ssr/build.rs:109:75: replace - with + in SsrFeature::build_passes	gpu	inside the ssr_hiz compute pass closure, which runs only on a GpuDevice
+acacia-post	crates/acacia-post/src/ssr/build.rs:109:75: replace - with / in SsrFeature::build_passes	gpu	inside the ssr_hiz compute pass closure, which runs only on a GpuDevice
+acacia-post	crates/acacia-post/src/ssr/build.rs:145:30: replace == with != in SsrFeature::build_passes	gpu	inside the ssr_hiz compute pass closure, which runs only on a GpuDevice
+acacia-post	crates/acacia-post/src/ssr/build.rs:147:37: replace == with != in SsrFeature::build_passes	gpu	inside the ssr_hiz compute pass closure, which runs only on a GpuDevice
+acacia-post	crates/acacia-post/src/ssr/build.rs:163:61: delete ! in SsrFeature::build_passes	gpu	trace_state is read only inside the ssr compute pass closure on a GpuDevice
+acacia-post	crates/acacia-post/src/ssr/build.rs:177:44: delete ! in SsrFeature::build_passes	gpu	inside the ssr compute pass closure, which runs only on a GpuDevice
+acacia-post	crates/acacia-post/src/ssr/build.rs:382:48: delete ! in SsrFeature::build_passes	gpu	inside the ssr_temporal compute pass closure, which runs only on a GpuDevice
+acacia-post	crates/acacia-post/src/ssr/build.rs:382:82: replace | with & in SsrFeature::build_passes	gpu	inside the ssr_temporal compute pass closure, which runs only on a GpuDevice
 acacia-post	crates/acacia-post/src/ssr/build.rs:382:82: replace | with ^ in SsrFeature::build_passes	equivalent	HIZ_ENCODED and TRACE_ENCODED are disjoint single-bit masks, so | and ^ build the same mask
-acacia-post	crates/acacia-post/src/ssr/build.rs:45:81: replace / with % in SsrFeature::build_passes	device	exposure_ratio is encoded only into GPU uniform structs inside the ssr and ssr_temporal compute closures
-acacia-post	crates/acacia-post/src/ssr/build.rs:45:81: replace / with * in SsrFeature::build_passes	device	exposure_ratio is encoded only into GPU uniform structs inside the ssr and ssr_temporal compute closures
-acacia-post	crates/acacia-post/src/ssr/build.rs:46:100: replace > with < in SsrFeature::build_passes	device	history_valid is encoded only into SsrParamsGpu inside the ssr compute closure
-acacia-post	crates/acacia-post/src/ssr/build.rs:46:100: replace > with == in SsrFeature::build_passes	device	history_valid is encoded only into SsrParamsGpu inside the ssr compute closure
-acacia-post	crates/acacia-post/src/ssr/build.rs:46:100: replace > with >= in SsrFeature::build_passes	device	history_valid is encoded only into SsrParamsGpu inside the ssr compute closure
-acacia-post	crates/acacia-post/src/ssr/build.rs:46:52: replace && with || in SsrFeature::build_passes	device	history_valid is encoded only into SsrParamsGpu inside the ssr compute closure
-acacia-post	crates/acacia-post/src/ssr/build.rs:46:82: replace && with || in SsrFeature::build_passes	device	history_valid is encoded only into SsrParamsGpu inside the ssr compute closure
+acacia-post	crates/acacia-post/src/ssr/build.rs:45:81: replace / with % in SsrFeature::build_passes	gpu	exposure_ratio is encoded only into GPU uniform structs inside the ssr and ssr_temporal compute closures
+acacia-post	crates/acacia-post/src/ssr/build.rs:45:81: replace / with * in SsrFeature::build_passes	gpu	exposure_ratio is encoded only into GPU uniform structs inside the ssr and ssr_temporal compute closures
+acacia-post	crates/acacia-post/src/ssr/build.rs:46:100: replace > with < in SsrFeature::build_passes	gpu	history_valid is encoded only into SsrParamsGpu inside the ssr compute closure
+acacia-post	crates/acacia-post/src/ssr/build.rs:46:100: replace > with == in SsrFeature::build_passes	gpu	history_valid is encoded only into SsrParamsGpu inside the ssr compute closure
+acacia-post	crates/acacia-post/src/ssr/build.rs:46:100: replace > with >= in SsrFeature::build_passes	gpu	history_valid is encoded only into SsrParamsGpu inside the ssr compute closure
+acacia-post	crates/acacia-post/src/ssr/build.rs:46:52: replace && with || in SsrFeature::build_passes	gpu	history_valid is encoded only into SsrParamsGpu inside the ssr compute closure
+acacia-post	crates/acacia-post/src/ssr/build.rs:46:82: replace && with || in SsrFeature::build_passes	gpu	history_valid is encoded only into SsrParamsGpu inside the ssr compute closure
 acacia-post	crates/acacia-post/src/ssr/build.rs:49:29: replace | with ^ in SsrFeature::build_passes	equivalent	HIZ_ENCODED and TRACE_ENCODED are disjoint single-bit masks, so | and ^ build the same mask
 acacia-post	crates/acacia-post/src/ssr/build.rs:49:45: replace | with ^ in SsrFeature::build_passes	equivalent	HIZ_ENCODED | TRACE_ENCODED and HISTORY_ENCODED are disjoint single-bit masks, so | and ^ build the same mask
 acacia-post	crates/acacia-post/src/ssr/build.rs:49:63: replace | with ^ in SsrFeature::build_passes	equivalent	HIZ_ENCODED | TRACE_ENCODED | HISTORY_ENCODED and RESOLVE_ENCODED share no bit, so | and ^ build the same mask
-acacia-post	crates/acacia-post/src/ssr/build.rs:65:63: delete ! in SsrFeature::build_passes	device	inside the ssr_hiz compute pass closure, which runs only on a GpuDevice
-acacia-post	crates/acacia-post/src/ssr/build.rs:68:31: replace == with != in SsrFeature::build_passes	device	inside the ssr_hiz compute pass closure, which runs only on a GpuDevice
-acacia-post	crates/acacia-post/src/temporal.rs:174:17: replace | with & in create_persistent_texture	device	the usages go only to gpu.create_texture
-acacia-post	crates/acacia-post/src/volumetric/build.rs:246:21: replace && with || in VolumetricFeature::build_passes	device	inside the volumetric_scatter compute pass closure, which runs only on a GpuDevice
-acacia-post	crates/acacia-post/src/volumetric/build.rs:247:25: replace || with && in VolumetricFeature::build_passes	device	inside the volumetric_scatter compute pass closure, which runs only on a GpuDevice
-acacia-post	crates/acacia-post/src/volumetric/build.rs:248:25: replace || with && in VolumetricFeature::build_passes	device	inside the volumetric_scatter compute pass closure, which runs only on a GpuDevice
-acacia-post	crates/acacia-post/src/volumetric/build.rs:249:25: replace || with && in VolumetricFeature::build_passes	device	inside the volumetric_scatter compute pass closure, which runs only on a GpuDevice
-acacia-post	crates/acacia-post/src/volumetric/warmup.rs:14:9: replace VolumetricFeature::warm_pipelines -> Result<(), String> with Ok(())	device	past the early return only a GpuDevice warms the pipelines
-acacia-post	crates/acacia-post/src/volumetric/warmup.rs:16:13: replace || with && in VolumetricFeature::warm_pipelines	device	past the early return only a GpuDevice warms the pipelines
-acacia-post	crates/acacia-post/src/volumetric/warmup.rs:16:52: replace == with != in VolumetricFeature::warm_pipelines	device	past the early return only a GpuDevice warms the pipelines
-acacia-post	crates/acacia-post/src/volumetric/warmup.rs:17:13: replace || with && in VolumetricFeature::warm_pipelines	device	past the early return only a GpuDevice warms the pipelines
-acacia-post	crates/acacia-post/src/volumetric/warmup.rs:18:17: delete ! in VolumetricFeature::warm_pipelines	device	past the early return only a GpuDevice warms the pipelines
-acacia-post	crates/acacia-post/src/volumetric/warmup.rs:22:13: replace || with && in VolumetricFeature::warm_pipelines	device	past the early return only a GpuDevice warms the pipelines
-acacia-post	crates/acacia-post/src/volumetric/warmup.rs:79:75: replace == with != in VolumetricFeature::warm_pipelines	device	past the early return only a GpuDevice warms the pipelines
+acacia-post	crates/acacia-post/src/ssr/build.rs:65:63: delete ! in SsrFeature::build_passes	gpu	inside the ssr_hiz compute pass closure, which runs only on a GpuDevice
+acacia-post	crates/acacia-post/src/ssr/build.rs:68:31: replace == with != in SsrFeature::build_passes	gpu	inside the ssr_hiz compute pass closure, which runs only on a GpuDevice
+acacia-post	crates/acacia-post/src/temporal.rs:174:17: replace | with & in create_persistent_texture	gpu	the usages go only to gpu.create_texture
+acacia-post	crates/acacia-post/src/volumetric/build.rs:246:21: replace && with || in VolumetricFeature::build_passes	gpu	inside the volumetric_scatter compute pass closure, which runs only on a GpuDevice
+acacia-post	crates/acacia-post/src/volumetric/build.rs:247:25: replace || with && in VolumetricFeature::build_passes	gpu	inside the volumetric_scatter compute pass closure, which runs only on a GpuDevice
+acacia-post	crates/acacia-post/src/volumetric/build.rs:248:25: replace || with && in VolumetricFeature::build_passes	gpu	inside the volumetric_scatter compute pass closure, which runs only on a GpuDevice
+acacia-post	crates/acacia-post/src/volumetric/build.rs:249:25: replace || with && in VolumetricFeature::build_passes	gpu	inside the volumetric_scatter compute pass closure, which runs only on a GpuDevice
+acacia-post	crates/acacia-post/src/volumetric/warmup.rs:14:9: replace VolumetricFeature::warm_pipelines -> Result<(), String> with Ok(())	gpu	past the early return only a GpuDevice warms the pipelines
+acacia-post	crates/acacia-post/src/volumetric/warmup.rs:16:13: replace || with && in VolumetricFeature::warm_pipelines	gpu	past the early return only a GpuDevice warms the pipelines
+acacia-post	crates/acacia-post/src/volumetric/warmup.rs:16:52: replace == with != in VolumetricFeature::warm_pipelines	gpu	past the early return only a GpuDevice warms the pipelines
+acacia-post	crates/acacia-post/src/volumetric/warmup.rs:17:13: replace || with && in VolumetricFeature::warm_pipelines	gpu	past the early return only a GpuDevice warms the pipelines
+acacia-post	crates/acacia-post/src/volumetric/warmup.rs:18:17: delete ! in VolumetricFeature::warm_pipelines	gpu	past the early return only a GpuDevice warms the pipelines
+acacia-post	crates/acacia-post/src/volumetric/warmup.rs:22:13: replace || with && in VolumetricFeature::warm_pipelines	gpu	past the early return only a GpuDevice warms the pipelines
+acacia-post	crates/acacia-post/src/volumetric/warmup.rs:79:75: replace == with != in VolumetricFeature::warm_pipelines	gpu	past the early return only a GpuDevice warms the pipelines
 acacia-process-supervisor	crates/acacia-process-supervisor/src/command.rs:180:38: replace match guard Instant::now() < grace && interrupted(deadline, should_cancel).is_none() with false in run_captured	production	Distinguishing the descendant exit grace requires controlling its exit within the uninjectable wall-clock deadline after the root exits.
 acacia-process-supervisor	crates/acacia-process-supervisor/src/lib.rs:313:48: replace && with || in abort_prepared_child	production	After successful root reap, distinguishing the skipped containment check requires a prepared group surviving termination; concrete OS calls expose no failure-injection seam.
 acacia-process-supervisor	crates/acacia-process-supervisor/src/lib.rs:355:26: replace match guard Instant::now() < deadline with true in bounded_reap	production	Reaching the abort deadline requires a child that remains alive after termination; neither the concrete child nor Instant::now can be injected.
@@ -103,27 +105,27 @@ acacia-process-supervisor	crates/acacia-process-supervisor/src/lib.rs:383:41: re
 acacia-process-supervisor	crates/acacia-process-supervisor/src/lib.rs:401:41: replace < with > in bounded_prepared_empty	production	Distinguishing the wait requires a prepared group still populated after termination and root reap; its OS state and clock have no injection seam.
 acacia-process-supervisor	crates/acacia-process-supervisor/src/line_channel.rs:346:49: replace < with == in LineChannel::cleanup	production	Distinguishing the cleanup wait requires containment to remain populated after termination and reap, then empty within an uninjectable deadline.
 acacia-render	crates/acacia-render/src/config/merge.rs:185:34: replace + with * in canonical_replacement_index_in_context	equivalent	canonical_insert_index_in_context skips unranked ids, so starting the slice on the unranked boundary shifts the inner index by one and the sum is the same
-acacia-render	crates/acacia-render/src/depth_resolve/packed.rs:125:9: replace PackedResolveGpu::record -> Result<(), GpuError> with Ok(())	device	records GPU commands
-acacia-render2d	crates/acacia-render2d/src/gpu_cull.rs:555:84: replace * with + in SpriteGpuCuller::ensure_buffers	device	sizes the GPU culler buffers; reached only with a GpuDevice
-acacia-render2d	crates/acacia-render2d/src/gpu_cull.rs:644:44: replace % with + in SpriteGpuCuller::ensure_params_bg0	device	builds the GPU culler parameter bind group; reached only with a GpuDevice
-acacia-render2d	crates/acacia-render2d/src/gpu_table/sync.rs:177:40: replace += with -= in SpriteGpuTable::upload	device	writes the sprite table GPU buffers; reached only with a GpuDevice
-acacia-render2d	crates/acacia-render2d/src/render_feature/motion.rs:172:5: replace draw -> Result<(), ShaderError> with Ok(())	device	records into a live RenderPass; render2d tests build no GPU device
-acacia-render2d	crates/acacia-render2d/src/render_feature/sprite_batch.rs:236:21: replace < with > in submit_table_fallback	device	runs only inside a GPU render pass with SpriteRenderResources
+acacia-render	crates/acacia-render/src/depth_resolve/packed.rs:125:9: replace PackedResolveGpu::record -> Result<(), GpuError> with Ok(())	gpu	records GPU commands
+acacia-render2d	crates/acacia-render2d/src/gpu_cull.rs:555:84: replace * with + in SpriteGpuCuller::ensure_buffers	gpu	sizes the GPU culler buffers; reached only with a GpuDevice
+acacia-render2d	crates/acacia-render2d/src/gpu_cull.rs:644:44: replace % with + in SpriteGpuCuller::ensure_params_bg0	gpu	builds the GPU culler parameter bind group; reached only with a GpuDevice
+acacia-render2d	crates/acacia-render2d/src/gpu_table/sync.rs:177:40: replace += with -= in SpriteGpuTable::upload	gpu	writes the sprite table GPU buffers; reached only with a GpuDevice
+acacia-render2d	crates/acacia-render2d/src/render_feature/motion.rs:172:5: replace draw -> Result<(), ShaderError> with Ok(())	gpu	records into a live RenderPass; render2d tests build no GPU device
+acacia-render2d	crates/acacia-render2d/src/render_feature/sprite_batch.rs:236:21: replace < with > in submit_table_fallback	gpu	runs only inside a GPU render pass with SpriteRenderResources
 acacia-render2d	crates/acacia-render2d/src/render_resources.rs:194:13: delete field mipmap_filter from struct acacia_rhi::SamplerDescriptor expression in SpriteRenderResources::build_inner	equivalent	SamplerDescriptor::default() also sets mipmap_filter Nearest
-acacia-render2d	crates/acacia-render2d/src/render_resources.rs:350:9: replace SpriteRenderResources::matches -> bool with false	device	SpriteRenderResources is built only from a GpuDevice
-acacia-render2d	crates/acacia-render2d/src/render_resources/pipelines.rs:319:9: replace SpritePipelines::sprite_bindless -> Option<&acacia_gpu::api::RenderPipeline> with None	device	SpritePipelines holds pipelines only a GPU device builds
-acacia-render3d	crates/acacia-render3d/src/indirect.rs:119:9: replace <impl IndirectDispatcher for RenderPassDispatcher<'_, '_>>::draw_indexed_indirect with ()	device	records a GPU draw
-acacia-render3d	crates/acacia-render3d/src/skinned_mesh/feature.rs:49:9: replace <impl RenderFeature for SkinnedMeshDeformFeature>::build with ()	device	needs SkinnedMeshDeformerGpu, built from the baked deform shaders on a GpuDevice
-acacia-render3d	crates/acacia-render3d/src/skinned_mesh/gpu.rs:467:9: replace SkinnedMeshGpuStore::get_current -> Option<GpuBufferId> with None	device	GPU skinning buffers
-acacia-render3d	crates/acacia-render3d/src/skinned_mesh/static_morph.rs:356:5: replace build_static_entry -> Option<StaticMorphEntry> with None	device	takes a GpuDevice and the deformer pipelines built from baked shaders
-acacia-rendering-ffi	crates/acacia-rendering-ffi/src/graphics.rs:236:5: replace encode_snapshot -> Result<Vec<u8>, serde_json::Error> with Ok(vec![1])	device	encodes GraphicsRuntimeInfo, which acacia-gpu builds only from a live GpuDevice
+acacia-render2d	crates/acacia-render2d/src/render_resources.rs:350:9: replace SpriteRenderResources::matches -> bool with false	gpu	SpriteRenderResources is built only from a GpuDevice
+acacia-render2d	crates/acacia-render2d/src/render_resources/pipelines.rs:319:9: replace SpritePipelines::sprite_bindless -> Option<&acacia_gpu::api::RenderPipeline> with None	gpu	SpritePipelines holds pipelines only a GPU device builds
+acacia-render3d	crates/acacia-render3d/src/indirect.rs:119:9: replace <impl IndirectDispatcher for RenderPassDispatcher<'_, '_>>::draw_indexed_indirect with ()	gpu	records a GPU draw
+acacia-render3d	crates/acacia-render3d/src/skinned_mesh/feature.rs:49:9: replace <impl RenderFeature for SkinnedMeshDeformFeature>::build with ()	gpu	needs SkinnedMeshDeformerGpu, built from the baked deform shaders on a GpuDevice
+acacia-render3d	crates/acacia-render3d/src/skinned_mesh/gpu.rs:467:9: replace SkinnedMeshGpuStore::get_current -> Option<GpuBufferId> with None	gpu	GPU skinning buffers
+acacia-render3d	crates/acacia-render3d/src/skinned_mesh/static_morph.rs:356:5: replace build_static_entry -> Option<StaticMorphEntry> with None	gpu	takes a GpuDevice and the deformer pipelines built from baked shaders
+acacia-rendering-ffi	crates/acacia-rendering-ffi/src/graphics.rs:236:5: replace encode_snapshot -> Result<Vec<u8>, serde_json::Error> with Ok(vec![1])	gpu	encodes GraphicsRuntimeInfo, which acacia-gpu builds only from a live GpuDevice
 acacia-rendering-ffi	crates/acacia-rendering-ffi/src/texture/graphics.rs:240:23: replace | with ^ in f32_to_f16_le_bytes	equivalent	the left operand holds bits 15 and 14-10, the right only bit 9: disjoint bits
-acacia-rendering-ffi	crates/acacia-rendering-ffi/src/texture/image.rs:86:30: replace || with && in create	device	the texture size limit check runs only with a GpuDevice in the world
-acacia-rendering3d-ffi	crates/acacia-rendering3d-ffi/src/render_pipeline.rs:64:5: replace rebuild_material_pipeline_resources with ()	device	past the early return only a GpuDevice rebuilds the material pipelines
+acacia-rendering-ffi	crates/acacia-rendering-ffi/src/texture/image.rs:86:30: replace || with && in create	gpu	the texture size limit check runs only with a GpuDevice in the world
+acacia-rendering3d-ffi	crates/acacia-rendering3d-ffi/src/render_pipeline.rs:64:5: replace rebuild_material_pipeline_resources with ()	gpu	past the early return only a GpuDevice rebuilds the material pipelines
 acacia-rhi-ash	crates/acacia-rhi-ash/src/vulkan/adapter.rs:238:9: replace | with ^ in project_adapter_info	equivalent	GraphicsFeatures flags are disjoint bits, so | and ^ build the same mask
 acacia-rhi-ash	crates/acacia-rhi-ash/src/vulkan/adapter.rs:239:9: replace | with ^ in project_adapter_info	equivalent	GraphicsFeatures flags are disjoint bits, so | and ^ build the same mask
 acacia-rhi-ash	crates/acacia-rhi-ash/src/vulkan/barriers/mapping.rs:149:64: replace | with ^ in texture_mapping	equivalent	vk::AccessFlags flags are disjoint bits, so | and ^ build the same mask
-acacia-rhi-wgpu	crates/acacia-rhi-wgpu/src/surface.rs:118:16: delete ! in WgpuDevice::configure_surface_impl	device	needs a display-backed surface that reports its capabilities; the noop backend reports none
+acacia-rhi-wgpu	crates/acacia-rhi-wgpu/src/surface.rs:118:16: delete ! in WgpuDevice::configure_surface_impl	gpu	needs a display-backed surface that reports its capabilities; the noop backend reports none
 acacia-script-fields	crates/acacia-script-fields/src/replication_policy.rs:24:63: replace | with ^ in ReplicationPolicy::wire_bits	equivalent	the left operand holds bits 0-1, the right is 0 or 4: disjoint bits
 acacia-script-rs	crates/acacia-script-rs/src/behavior/install.rs:59:47: replace + with - in install_behavior_systems	equivalent	Keys belong to separate per-phase executors; for phase values p in 0..=2, both 3+p and 3-p differ from the preparation key p, so installation and replacement are unchanged.
 acacia-scripting-ffi	crates/acacia-scripting-ffi/src/ffi/script/packet/decode.rs:102:19: replace > with >= in ResponseEncoder::append_bytes	equivalent	differs only when offset equals the length, where resize(offset, 0) changes nothing
@@ -132,82 +134,82 @@ acacia-scripting-ffi	crates/acacia-scripting-ffi/src/lifecycle_graph/schedule.rs
 acacia-scripting-ffi	crates/acacia-scripting-ffi/src/script_spawn/placement.rs:131:34: replace * with + in root_placement	equivalent	inside a #[cfg(feature = "dimension-2d")] arm the gate's build drops; the per-function probe cannot see a statement-level cfg
 acacia-scripting-ffi	crates/acacia-scripting-ffi/src/script_spawn/placement.rs:164:16: delete ! in root_placement	equivalent	inside a #[cfg(feature = "dimension-3d")] arm the gate's build drops; the per-function probe cannot see a statement-level cfg
 acacia-shader-aot	crates/acacia-shader-aot/src/emit/backends.rs:231:13: replace | with ^ in emit_spirv	equivalent	The writer flags contain distinct bits, so combining them with OR or XOR produces the same SPIR-V options and output.
-acacia-terrain	crates/acacia-terrain/src/gpu_storage.rs:321:53: replace * with / in TerrainGpuStorage::rebuild_slot_map	device	the size goes only to gpu.create_buffer
-acacia-terrain	crates/acacia-terrain/src/layer_upload.rs:241:41: replace * with + in apply_plan	device	bytes_per_row goes only to gpu.write_texture
-acacia-terrain	crates/acacia-terrain/src/render/features.rs:158:14: replace == with != in draw_terrain_shadow_view	device	guards the viewport and draws of a live render pass
-acacia-terrain	crates/acacia-terrain/src/upload.rs:305:5: replace upload_tile_heightmap_mip -> Result<(), UploadError> with Ok(())	device	takes &GpuDevice and &TerrainGpuTextures, which only a GpuDevice allocates; terrain tests build none
-acacia-terrain	crates/acacia-terrain/src/upload.rs:407:47: replace * with + in upload_tile_heightmap_rect	device	bytes_per_row goes only to gpu.write_texture
-acacia-terrain	crates/acacia-terrain/src/upload/textures.rs:19:5: replace upload_tile_normal_map -> Result<(), UploadError> with Ok(())	device	takes &GpuDevice and &TerrainGpuTextures, which only a GpuDevice allocates; terrain tests build none
-acacia-terrain	crates/acacia-terrain/src/upload/textures.rs:46:37: replace * with + in upload_tile_normal_map	device	bytes_per_row goes only to gpu.write_texture
-acacia-terrain	crates/acacia-terrain/src/upload/textures.rs:46:37: replace * with / in upload_tile_normal_map	device	bytes_per_row goes only to gpu.write_texture
-acacia-terrain	crates/acacia-terrain/src/upload_system.rs:149:5: replace schedule_upload with ()	device	returns early at !storage.is_allocated(); allocating storage needs TerrainGpuTextures from a GpuDevice
-acacia-tilemap	crates/acacia-tilemap/src/render_resources.rs:258:23: replace match guard is_pipeline_not_ready(&error) with true in prepare_tilemap_render_resources_system	device	past the early returns only a GpuDevice reaches a pipeline error, and the mutant only stops logging it
+acacia-terrain	crates/acacia-terrain/src/gpu_storage.rs:321:53: replace * with / in TerrainGpuStorage::rebuild_slot_map	gpu	the size goes only to gpu.create_buffer
+acacia-terrain	crates/acacia-terrain/src/layer_upload.rs:241:41: replace * with + in apply_plan	gpu	bytes_per_row goes only to gpu.write_texture
+acacia-terrain	crates/acacia-terrain/src/render/features.rs:158:14: replace == with != in draw_terrain_shadow_view	gpu	guards the viewport and draws of a live render pass
+acacia-terrain	crates/acacia-terrain/src/upload.rs:305:5: replace upload_tile_heightmap_mip -> Result<(), UploadError> with Ok(())	gpu	takes &GpuDevice and &TerrainGpuTextures, which only a GpuDevice allocates; terrain tests build none
+acacia-terrain	crates/acacia-terrain/src/upload.rs:407:47: replace * with + in upload_tile_heightmap_rect	gpu	bytes_per_row goes only to gpu.write_texture
+acacia-terrain	crates/acacia-terrain/src/upload/textures.rs:19:5: replace upload_tile_normal_map -> Result<(), UploadError> with Ok(())	gpu	takes &GpuDevice and &TerrainGpuTextures, which only a GpuDevice allocates; terrain tests build none
+acacia-terrain	crates/acacia-terrain/src/upload/textures.rs:46:37: replace * with + in upload_tile_normal_map	gpu	bytes_per_row goes only to gpu.write_texture
+acacia-terrain	crates/acacia-terrain/src/upload/textures.rs:46:37: replace * with / in upload_tile_normal_map	gpu	bytes_per_row goes only to gpu.write_texture
+acacia-terrain	crates/acacia-terrain/src/upload_system.rs:149:5: replace schedule_upload with ()	gpu	returns early at !storage.is_allocated(); allocating storage needs TerrainGpuTextures from a GpuDevice
+acacia-tilemap	crates/acacia-tilemap/src/render_resources.rs:258:23: replace match guard is_pipeline_not_ready(&error) with true in prepare_tilemap_render_resources_system	gpu	past the early returns only a GpuDevice reaches a pipeline error, and the mutant only stops logging it
 acacia-ui-api	crates/acacia-ui-api/src/abi.rs:202:26: replace > with >= in abi_max	equivalent	equal values give the same max
 acacia-ui-compiler	crates/acacia-ui-compiler/src/source/sink.rs:160:9: replace <impl TreeSink for SourceSink>::create_pi -> usize with 0	equivalent	html5ever parses an HTML processing instruction as a bogus comment and never calls create_pi, which TreeSink requires
 acacia-ui-compiler	crates/acacia-ui-compiler/src/source/sink.rs:284:16: replace > with >= in close_ranges	equivalent	no output can differ
 acacia-ui-draw	crates/acacia-ui-draw/src/geometry.rs:324:38: replace * with / in shadow_extras_for_replay	production	reachable only through the cb_width == 0 fallback, a known bug (geometry.rs:615-619)
 acacia-ui-mount	crates/acacia-ui-mount/src/systems/inline_layout/lines.rs:568:74: replace + with * in justify_inline_line	equivalent	no output can differ
-acacia-ui-paint	crates/acacia-ui-paint/src/feature/render.rs:377:5: replace render_target_size -> Option<(u32, u32)> with None	device	needs a GPU device (its device tests run in gpu.ui-view-slots / gpu.ui-layer-graph)
-acacia-ui-paint	crates/acacia-ui-paint/src/feature/world.rs:140:39: replace && with || in draw_world_ui_entry	device	needs a GPU device
-acacia-ui-paint	crates/acacia-ui-paint/src/gpu_buffers/frame.rs:148:16: delete ! in UIFrameBuffers::idle	device	needs a GPU device
-acacia-ui-paint	crates/acacia-ui-paint/src/gpu_buffers/path.rs:44:51: replace || with && in UIPathGpuBuffer::upload	device	needs a GPU device
-acacia-ui-paint	crates/acacia-ui-paint/src/material/gpu.rs:572:41: replace == with != in UIMaterialGpuState::resolve_textures	device	needs a GPU device
+acacia-ui-paint	crates/acacia-ui-paint/src/feature/render.rs:377:5: replace render_target_size -> Option<(u32, u32)> with None	gpu	needs a GPU device (its device tests run in gpu.ui-view-slots / gpu.ui-layer-graph)
+acacia-ui-paint	crates/acacia-ui-paint/src/feature/world.rs:140:39: replace && with || in draw_world_ui_entry	gpu	needs a GPU device
+acacia-ui-paint	crates/acacia-ui-paint/src/gpu_buffers/frame.rs:148:16: delete ! in UIFrameBuffers::idle	gpu	needs a GPU device
+acacia-ui-paint	crates/acacia-ui-paint/src/gpu_buffers/path.rs:44:51: replace || with && in UIPathGpuBuffer::upload	gpu	needs a GPU device
+acacia-ui-paint	crates/acacia-ui-paint/src/material/gpu.rs:572:41: replace == with != in UIMaterialGpuState::resolve_textures	gpu	needs a GPU device
 acacia-ui-style	crates/acacia-ui-style/src/parser/color.rs:662:29: replace < with <= in hsl_to_rgb	equivalent	only h == 60 takes the other branch, where x equals c exactly, so both return (c, c, 0)
 acacia-ui-text	crates/acacia-ui-text/src/line_break.rs:124:19: replace > with >= in allow_cluster_breaks	equivalent	no output can differ
-acacia-vfx	crates/acacia-vfx/src/render/draw_ring.rs:54:9: replace DrawUniformRing::write -> Result<(), GpuError> with Ok(())	device	DrawUniformRing::new and write take &GpuDevice and &BindGroupLayout
-acacia-vfx	crates/acacia-vfx/src/render/feature.rs:251:5: replace prepare_vfx_output with ()	device	private fn registered only in RenderOutputPreparers; drive_render_pipeline returns early without a GpuDevice
-acacia-vfx	crates/acacia-vfx/src/render/gpu_draw.rs:334:5: replace draw_gpu_pool with ()	device	executes inside a render pass taking &mut RenderPass, VfxRenderResources, and GpuParticleState
-acacia-vfx	crates/acacia-vfx/src/render/prepare.rs:44:5: replace prepare_vfx_view_uniform_system with ()	device	returns early whenever GpuDevice or VfxRenderResources is absent
-acacia-vfx	crates/acacia-vfx/src/render/prepare.rs:85:5: replace prepare_vfx_instances_system with ()	device	returns early whenever GpuDevice or VfxRenderResources is absent
-acacia-vfx	crates/acacia-vfx/src/render/resources.rs:162:101: replace == with != in VfxRenderResources::matches	device	VfxRenderResources is constructible only via VfxRenderResources::new(&GpuDevice, ...)
-acacia-vfx	crates/acacia-vfx/src/render/resources.rs:162:27: replace == with != in VfxRenderResources::matches	device	VfxRenderResources is constructible only via VfxRenderResources::new(&GpuDevice, ...)
-acacia-vfx	crates/acacia-vfx/src/render/resources.rs:162:43: replace && with || in VfxRenderResources::matches	device	VfxRenderResources is constructible only via VfxRenderResources::new(&GpuDevice, ...)
-acacia-vfx	crates/acacia-vfx/src/render/resources.rs:162:64: replace == with != in VfxRenderResources::matches	device	VfxRenderResources is constructible only via VfxRenderResources::new(&GpuDevice, ...)
-acacia-vfx	crates/acacia-vfx/src/render/resources.rs:162:80: replace && with || in VfxRenderResources::matches	device	VfxRenderResources is constructible only via VfxRenderResources::new(&GpuDevice, ...)
-acacia-vfx	crates/acacia-vfx/src/render/resources.rs:162:9: replace VfxRenderResources::matches -> bool with false	device	VfxRenderResources is constructible only via VfxRenderResources::new(&GpuDevice, ...)
-acacia-vfx	crates/acacia-vfx/src/render/resources.rs:162:9: replace VfxRenderResources::matches -> bool with true	device	VfxRenderResources is constructible only via VfxRenderResources::new(&GpuDevice, ...)
-acacia-vfx	crates/acacia-vfx/src/render/textures.rs:121:5: replace resolve_texture_image -> Option<Arc<Texture>> with None	device	private helper called only from prepare_vfx_particle_textures_system past its GpuDevice and VfxRenderResources early returns
-acacia-vfx	crates/acacia-vfx/src/render/textures.rs:149:5: replace prepare_vfx_particle_textures_system with ()	device	returns early whenever GpuDevice, TextureStore, or VfxRenderResources is absent
-acacia-vfx	crates/acacia-vfx/src/render_gpu/collision.rs:62:5: replace depth_collision_step -> Option<GpuCollisionStep> with None	device	takes &GpuEmitterSlot wrapping GpuDevice buffers and is called only from prepare_slot(&GpuDevice, ...)
-acacia-vfx	crates/acacia-vfx/src/render_gpu/collision.rs:62:5: replace depth_collision_step -> Option<GpuCollisionStep> with Some(Default::default())	device	takes &GpuEmitterSlot wrapping GpuDevice buffers and is called only from prepare_slot(&GpuDevice, ...)
-acacia-vfx	crates/acacia-vfx/src/render_gpu/collision.rs:86:5: replace update_collision -> Result<(), GpuError> with Ok(())	device	takes &GpuDevice and &mut GpuEmitterSlot
-acacia-vfx	crates/acacia-vfx/src/render_gpu/compute.rs:199:29: replace || with && in prepare_gpu_particles_system	device	past the GpuDevice and take_gpu_state early returns; runs only when a live GpuDevice is present
-acacia-vfx	crates/acacia-vfx/src/render_gpu/compute.rs:199:32: delete ! in prepare_gpu_particles_system	device	past the GpuDevice and take_gpu_state early returns; runs only when a live GpuDevice is present
-acacia-vfx	crates/acacia-vfx/src/render_gpu/compute.rs:199:60: replace || with && in prepare_gpu_particles_system	device	past the GpuDevice and take_gpu_state early returns; runs only when a live GpuDevice is present
-acacia-vfx	crates/acacia-vfx/src/render_gpu/compute.rs:199:63: delete ! in prepare_gpu_particles_system	device	past the GpuDevice and take_gpu_state early returns; runs only when a live GpuDevice is present
-acacia-vfx	crates/acacia-vfx/src/render_gpu/compute.rs:199:82: replace || with && in prepare_gpu_particles_system	device	past the GpuDevice and take_gpu_state early returns; runs only when a live GpuDevice is present
-acacia-vfx	crates/acacia-vfx/src/render_gpu/compute.rs:199:85: delete ! in prepare_gpu_particles_system	device	past the GpuDevice and take_gpu_state early returns; runs only when a live GpuDevice is present
-acacia-vfx	crates/acacia-vfx/src/render_gpu/compute.rs:413:42: replace == with != in sync_children	device	takes &GpuDevice and &mut GpuEmitterSlot
-acacia-vfx	crates/acacia-vfx/src/render_gpu/compute.rs:413:5: replace sync_children -> Result<(), GpuError> with Ok(())	device	takes &GpuDevice and &mut GpuEmitterSlot
-acacia-vfx	crates/acacia-vfx/src/render_gpu/compute.rs:461:5: replace refresh_child -> Result<bool, GpuError> with Ok(false)	device	takes &GpuDevice and &mut ChildSlot
-acacia-vfx	crates/acacia-vfx/src/render_gpu/compute.rs:461:5: replace refresh_child -> Result<bool, GpuError> with Ok(true)	device	takes &GpuDevice and &mut ChildSlot
-acacia-vfx	crates/acacia-vfx/src/render_gpu/encode.rs:154:5: replace bind_slots -> Result<(), GpuError> with Ok(())	device	takes &GpuDevice and &mut GpuParticleState
-acacia-vfx	crates/acacia-vfx/src/render_gpu/encode.rs:241:5: replace encode_slot with ()	device	takes &mut ComputePass and encodes GPU compute dispatches
-acacia-vfx	crates/acacia-vfx/src/render_gpu/encode.rs:42:5: replace run_frames with ()	device	takes &GpuDevice and &mut GpuParticleState
-acacia-vfx	crates/acacia-vfx/src/render_gpu/encode.rs:43:75: delete ! in run_frames	device	takes &GpuDevice and &mut GpuParticleState
-acacia-vfx	crates/acacia-vfx/src/render_gpu/inspect.rs:46:5: replace read_gpu_pool -> Option<Vec<crate::Particle<C::Vec>>> with None	device	without a GpuDevice the early return at world.get_resource::<GpuDevice>()? already yields None
-acacia-vfx	crates/acacia-vfx/src/render_gpu/output_sort.rs:36:5: replace sort_output -> Result<(), GpuError> with Ok(())	device	takes &GpuDevice and &mut GpuParticleState
-acacia-vfx	crates/acacia-vfx/src/render_gpu/output_sort.rs:43:13: replace || with && in sort_output	device	takes &GpuDevice and &mut GpuParticleState
-acacia-vfx	crates/acacia-vfx/src/render_gpu/output_sort.rs:43:40: replace != with == in sort_output	device	takes &GpuDevice and &mut GpuParticleState
-acacia-vfx	crates/acacia-vfx/src/render_gpu/output_sort.rs:44:13: replace || with && in sort_output	device	takes &GpuDevice and &mut GpuParticleState
-acacia-vfx	crates/acacia-vfx/src/render_gpu/output_sort.rs:44:16: delete ! in sort_output	device	takes &GpuDevice and &mut GpuParticleState
-acacia-vfx	crates/acacia-vfx/src/render_gpu/readback.rs:168:5: replace submit_with_readback -> Result<(), GpuError> with Ok(())	device	takes &GpuDevice, CommandEncoder, and &mut GpuParticleState
-acacia-vfx	crates/acacia-vfx/src/render_gpu/readback.rs:187:5: replace copy_alive_counts -> Result<Option<(acacia_gpu::api::Buffer, u64, Vec<ReadbackEntry>)>, GpuError> with Ok(None)	device	takes &GpuDevice, &mut CommandEncoder, and &GpuParticleState
-acacia-vfx	crates/acacia-vfx/src/render_gpu/readback.rs:190:84: replace > with < in copy_alive_counts	device	takes &GpuDevice, &mut CommandEncoder, and &GpuParticleState
-acacia-vfx	crates/acacia-vfx/src/render_gpu/readback.rs:190:84: replace > with == in copy_alive_counts	device	takes &GpuDevice, &mut CommandEncoder, and &GpuParticleState
-acacia-vfx	crates/acacia-vfx/src/render_gpu/readback.rs:190:84: replace > with >= in copy_alive_counts	device	takes &GpuDevice, &mut CommandEncoder, and &GpuParticleState
-acacia-vfx	crates/acacia-vfx/src/render_gpu/readback.rs:76:9: replace ReadbackWorker::spawn -> Option<Self> with None	device	private helper called only from submit_with_readback(&GpuDevice, ...)
-acacia-vfx	crates/acacia-vfx/src/render_gpu/resize.rs:113:9: replace GrowCopy::encode with ()	device	takes &mut CommandEncoder and &GpuEmitterSlot wrapping GPU ParticlePool buffers
-acacia-vfx	crates/acacia-vfx/src/render_gpu/resize.rs:116:85: replace - with + in GrowCopy::encode	device	takes &mut CommandEncoder and &GpuEmitterSlot wrapping GPU ParticlePool buffers
-acacia-vfx	crates/acacia-vfx/src/render_gpu/resize.rs:116:85: replace - with / in GrowCopy::encode	device	takes &mut CommandEncoder and &GpuEmitterSlot wrapping GPU ParticlePool buffers
-acacia-vfx	crates/acacia-vfx/src/render_gpu/schedule.rs:186:5: replace prepare_slot -> Result<Option<SlotScript>, GpuError> with Ok(None)	device	takes &GpuDevice and &mut GpuParticleState
-acacia-vfx	crates/acacia-vfx/src/render_gpu/schedule.rs:270:8: delete ! in prepare_slot	device	takes &GpuDevice and &mut GpuParticleState
-acacia-vfx	crates/acacia-vfx/src/render_gpu/slot.rs:420:9: replace PoolSlot::ensure_bind_groups -> Result<(), GpuError> with Ok(())	device	takes &GpuDevice and builds GPU bind groups on PoolSlot
-acacia-vfx	crates/acacia-vfx/src/render_gpu/slot.rs:423:13: delete field luts from struct BindKey expression in PoolSlot::ensure_bind_groups	device	inside PoolSlot::ensure_bind_groups, which only a GpuDevice reaches, like its listed device entries
-acacia-vfx	crates/acacia-vfx/src/render_gpu/slot.rs:437:77: replace == with != in PoolSlot::ensure_bind_groups	device	takes &GpuDevice and builds GPU bind groups on PoolSlot
-acacia-vfx	crates/acacia-vfx/src/render_gpu/slot.rs:66:9: replace UniformRing::push -> u32 with 0	device	UniformRing wraps a GPU FrameUpload buffer built only by UniformRing::new(&GpuDevice)
-acacia-vfx	crates/acacia-vfx/src/render_gpu/slot.rs:66:9: replace UniformRing::push -> u32 with 1	device	UniformRing wraps a GPU FrameUpload buffer built only by UniformRing::new(&GpuDevice)
-acacia-vfx	crates/acacia-vfx/src/render_gpu/slot.rs:69:45: replace + with * in UniformRing::push	device	UniformRing wraps a GPU FrameUpload buffer built only by UniformRing::new(&GpuDevice)
+acacia-vfx	crates/acacia-vfx/src/render/draw_ring.rs:54:9: replace DrawUniformRing::write -> Result<(), GpuError> with Ok(())	gpu	DrawUniformRing::new and write take &GpuDevice and &BindGroupLayout
+acacia-vfx	crates/acacia-vfx/src/render/feature.rs:251:5: replace prepare_vfx_output with ()	gpu	private fn registered only in RenderOutputPreparers; drive_render_pipeline returns early without a GpuDevice
+acacia-vfx	crates/acacia-vfx/src/render/gpu_draw.rs:334:5: replace draw_gpu_pool with ()	gpu	executes inside a render pass taking &mut RenderPass, VfxRenderResources, and GpuParticleState
+acacia-vfx	crates/acacia-vfx/src/render/prepare.rs:44:5: replace prepare_vfx_view_uniform_system with ()	gpu	returns early whenever GpuDevice or VfxRenderResources is absent
+acacia-vfx	crates/acacia-vfx/src/render/prepare.rs:85:5: replace prepare_vfx_instances_system with ()	gpu	returns early whenever GpuDevice or VfxRenderResources is absent
+acacia-vfx	crates/acacia-vfx/src/render/resources.rs:162:101: replace == with != in VfxRenderResources::matches	gpu	VfxRenderResources is constructible only via VfxRenderResources::new(&GpuDevice, ...)
+acacia-vfx	crates/acacia-vfx/src/render/resources.rs:162:27: replace == with != in VfxRenderResources::matches	gpu	VfxRenderResources is constructible only via VfxRenderResources::new(&GpuDevice, ...)
+acacia-vfx	crates/acacia-vfx/src/render/resources.rs:162:43: replace && with || in VfxRenderResources::matches	gpu	VfxRenderResources is constructible only via VfxRenderResources::new(&GpuDevice, ...)
+acacia-vfx	crates/acacia-vfx/src/render/resources.rs:162:64: replace == with != in VfxRenderResources::matches	gpu	VfxRenderResources is constructible only via VfxRenderResources::new(&GpuDevice, ...)
+acacia-vfx	crates/acacia-vfx/src/render/resources.rs:162:80: replace && with || in VfxRenderResources::matches	gpu	VfxRenderResources is constructible only via VfxRenderResources::new(&GpuDevice, ...)
+acacia-vfx	crates/acacia-vfx/src/render/resources.rs:162:9: replace VfxRenderResources::matches -> bool with false	gpu	VfxRenderResources is constructible only via VfxRenderResources::new(&GpuDevice, ...)
+acacia-vfx	crates/acacia-vfx/src/render/resources.rs:162:9: replace VfxRenderResources::matches -> bool with true	gpu	VfxRenderResources is constructible only via VfxRenderResources::new(&GpuDevice, ...)
+acacia-vfx	crates/acacia-vfx/src/render/textures.rs:121:5: replace resolve_texture_image -> Option<Arc<Texture>> with None	gpu	private helper called only from prepare_vfx_particle_textures_system past its GpuDevice and VfxRenderResources early returns
+acacia-vfx	crates/acacia-vfx/src/render/textures.rs:149:5: replace prepare_vfx_particle_textures_system with ()	gpu	returns early whenever GpuDevice, TextureStore, or VfxRenderResources is absent
+acacia-vfx	crates/acacia-vfx/src/render_gpu/collision.rs:62:5: replace depth_collision_step -> Option<GpuCollisionStep> with None	gpu	takes &GpuEmitterSlot wrapping GpuDevice buffers and is called only from prepare_slot(&GpuDevice, ...)
+acacia-vfx	crates/acacia-vfx/src/render_gpu/collision.rs:62:5: replace depth_collision_step -> Option<GpuCollisionStep> with Some(Default::default())	gpu	takes &GpuEmitterSlot wrapping GpuDevice buffers and is called only from prepare_slot(&GpuDevice, ...)
+acacia-vfx	crates/acacia-vfx/src/render_gpu/collision.rs:86:5: replace update_collision -> Result<(), GpuError> with Ok(())	gpu	takes &GpuDevice and &mut GpuEmitterSlot
+acacia-vfx	crates/acacia-vfx/src/render_gpu/compute.rs:199:29: replace || with && in prepare_gpu_particles_system	gpu	past the GpuDevice and take_gpu_state early returns; runs only when a live GpuDevice is present
+acacia-vfx	crates/acacia-vfx/src/render_gpu/compute.rs:199:32: delete ! in prepare_gpu_particles_system	gpu	past the GpuDevice and take_gpu_state early returns; runs only when a live GpuDevice is present
+acacia-vfx	crates/acacia-vfx/src/render_gpu/compute.rs:199:60: replace || with && in prepare_gpu_particles_system	gpu	past the GpuDevice and take_gpu_state early returns; runs only when a live GpuDevice is present
+acacia-vfx	crates/acacia-vfx/src/render_gpu/compute.rs:199:63: delete ! in prepare_gpu_particles_system	gpu	past the GpuDevice and take_gpu_state early returns; runs only when a live GpuDevice is present
+acacia-vfx	crates/acacia-vfx/src/render_gpu/compute.rs:199:82: replace || with && in prepare_gpu_particles_system	gpu	past the GpuDevice and take_gpu_state early returns; runs only when a live GpuDevice is present
+acacia-vfx	crates/acacia-vfx/src/render_gpu/compute.rs:199:85: delete ! in prepare_gpu_particles_system	gpu	past the GpuDevice and take_gpu_state early returns; runs only when a live GpuDevice is present
+acacia-vfx	crates/acacia-vfx/src/render_gpu/compute.rs:413:42: replace == with != in sync_children	gpu	takes &GpuDevice and &mut GpuEmitterSlot
+acacia-vfx	crates/acacia-vfx/src/render_gpu/compute.rs:413:5: replace sync_children -> Result<(), GpuError> with Ok(())	gpu	takes &GpuDevice and &mut GpuEmitterSlot
+acacia-vfx	crates/acacia-vfx/src/render_gpu/compute.rs:461:5: replace refresh_child -> Result<bool, GpuError> with Ok(false)	gpu	takes &GpuDevice and &mut ChildSlot
+acacia-vfx	crates/acacia-vfx/src/render_gpu/compute.rs:461:5: replace refresh_child -> Result<bool, GpuError> with Ok(true)	gpu	takes &GpuDevice and &mut ChildSlot
+acacia-vfx	crates/acacia-vfx/src/render_gpu/encode.rs:154:5: replace bind_slots -> Result<(), GpuError> with Ok(())	gpu	takes &GpuDevice and &mut GpuParticleState
+acacia-vfx	crates/acacia-vfx/src/render_gpu/encode.rs:241:5: replace encode_slot with ()	gpu	takes &mut ComputePass and encodes GPU compute dispatches
+acacia-vfx	crates/acacia-vfx/src/render_gpu/encode.rs:42:5: replace run_frames with ()	gpu	takes &GpuDevice and &mut GpuParticleState
+acacia-vfx	crates/acacia-vfx/src/render_gpu/encode.rs:43:75: delete ! in run_frames	gpu	takes &GpuDevice and &mut GpuParticleState
+acacia-vfx	crates/acacia-vfx/src/render_gpu/inspect.rs:46:5: replace read_gpu_pool -> Option<Vec<crate::Particle<C::Vec>>> with None	gpu	without a GpuDevice the early return at world.get_resource::<GpuDevice>()? already yields None
+acacia-vfx	crates/acacia-vfx/src/render_gpu/output_sort.rs:36:5: replace sort_output -> Result<(), GpuError> with Ok(())	gpu	takes &GpuDevice and &mut GpuParticleState
+acacia-vfx	crates/acacia-vfx/src/render_gpu/output_sort.rs:43:13: replace || with && in sort_output	gpu	takes &GpuDevice and &mut GpuParticleState
+acacia-vfx	crates/acacia-vfx/src/render_gpu/output_sort.rs:43:40: replace != with == in sort_output	gpu	takes &GpuDevice and &mut GpuParticleState
+acacia-vfx	crates/acacia-vfx/src/render_gpu/output_sort.rs:44:13: replace || with && in sort_output	gpu	takes &GpuDevice and &mut GpuParticleState
+acacia-vfx	crates/acacia-vfx/src/render_gpu/output_sort.rs:44:16: delete ! in sort_output	gpu	takes &GpuDevice and &mut GpuParticleState
+acacia-vfx	crates/acacia-vfx/src/render_gpu/readback.rs:168:5: replace submit_with_readback -> Result<(), GpuError> with Ok(())	gpu	takes &GpuDevice, CommandEncoder, and &mut GpuParticleState
+acacia-vfx	crates/acacia-vfx/src/render_gpu/readback.rs:187:5: replace copy_alive_counts -> Result<Option<(acacia_gpu::api::Buffer, u64, Vec<ReadbackEntry>)>, GpuError> with Ok(None)	gpu	takes &GpuDevice, &mut CommandEncoder, and &GpuParticleState
+acacia-vfx	crates/acacia-vfx/src/render_gpu/readback.rs:190:84: replace > with < in copy_alive_counts	gpu	takes &GpuDevice, &mut CommandEncoder, and &GpuParticleState
+acacia-vfx	crates/acacia-vfx/src/render_gpu/readback.rs:190:84: replace > with == in copy_alive_counts	gpu	takes &GpuDevice, &mut CommandEncoder, and &GpuParticleState
+acacia-vfx	crates/acacia-vfx/src/render_gpu/readback.rs:190:84: replace > with >= in copy_alive_counts	gpu	takes &GpuDevice, &mut CommandEncoder, and &GpuParticleState
+acacia-vfx	crates/acacia-vfx/src/render_gpu/readback.rs:76:9: replace ReadbackWorker::spawn -> Option<Self> with None	gpu	private helper called only from submit_with_readback(&GpuDevice, ...)
+acacia-vfx	crates/acacia-vfx/src/render_gpu/resize.rs:113:9: replace GrowCopy::encode with ()	gpu	takes &mut CommandEncoder and &GpuEmitterSlot wrapping GPU ParticlePool buffers
+acacia-vfx	crates/acacia-vfx/src/render_gpu/resize.rs:116:85: replace - with + in GrowCopy::encode	gpu	takes &mut CommandEncoder and &GpuEmitterSlot wrapping GPU ParticlePool buffers
+acacia-vfx	crates/acacia-vfx/src/render_gpu/resize.rs:116:85: replace - with / in GrowCopy::encode	gpu	takes &mut CommandEncoder and &GpuEmitterSlot wrapping GPU ParticlePool buffers
+acacia-vfx	crates/acacia-vfx/src/render_gpu/schedule.rs:186:5: replace prepare_slot -> Result<Option<SlotScript>, GpuError> with Ok(None)	gpu	takes &GpuDevice and &mut GpuParticleState
+acacia-vfx	crates/acacia-vfx/src/render_gpu/schedule.rs:270:8: delete ! in prepare_slot	gpu	takes &GpuDevice and &mut GpuParticleState
+acacia-vfx	crates/acacia-vfx/src/render_gpu/slot.rs:420:9: replace PoolSlot::ensure_bind_groups -> Result<(), GpuError> with Ok(())	gpu	takes &GpuDevice and builds GPU bind groups on PoolSlot
+acacia-vfx	crates/acacia-vfx/src/render_gpu/slot.rs:423:13: delete field luts from struct BindKey expression in PoolSlot::ensure_bind_groups	gpu	inside PoolSlot::ensure_bind_groups, which only a GpuDevice reaches, like its listed device entries
+acacia-vfx	crates/acacia-vfx/src/render_gpu/slot.rs:437:77: replace == with != in PoolSlot::ensure_bind_groups	gpu	takes &GpuDevice and builds GPU bind groups on PoolSlot
+acacia-vfx	crates/acacia-vfx/src/render_gpu/slot.rs:66:9: replace UniformRing::push -> u32 with 0	gpu	UniformRing wraps a GPU FrameUpload buffer built only by UniformRing::new(&GpuDevice)
+acacia-vfx	crates/acacia-vfx/src/render_gpu/slot.rs:66:9: replace UniformRing::push -> u32 with 1	gpu	UniformRing wraps a GPU FrameUpload buffer built only by UniformRing::new(&GpuDevice)
+acacia-vfx	crates/acacia-vfx/src/render_gpu/slot.rs:69:45: replace + with * in UniformRing::push	gpu	UniformRing wraps a GPU FrameUpload buffer built only by UniformRing::new(&GpuDevice)
 acacia-video	crates/acacia-video/src/decode/container/geometry.rs:109:18: replace < with <= in parse_segment	equivalent	at cursor == segment.end element() returns None, as the loop exit does
 acacia-video-vulkan	crates/acacia-video-vulkan/src/session/commands.rs:189:56: replace != with == in CommandRecorder<'_>::record_decode	equivalent	the setup either is the output picture or another image, so the mutant only adds a same-layout barrier
 acacia-video-vulkan	crates/acacia-video-vulkan/src/session/profile.rs:6:5: replace av1_profile -> vk::VideoDecodeAV1ProfileInfoKHR<'static> with Default::default()	equivalent	AV1 Main is profile 0 and the default already sets profile 0 without film grain

@@ -4,12 +4,13 @@ use super::*;
 
 const PASSING_PLAN: &str = r#"{"steps":[{"id":"breadth.mutation-diff-fixture","env":{}}],"left_out":[]}"#;
 
-/// Each `just` call of a run: its subcommand and the `--engine-profile` it
-/// was given, in the order the run made them.
+/// Each `just plan` and `just check` call of a run: its subcommand and the
+/// `--engine-profile` it was given, in the order the run made them.
 fn just_calls(root: &Path) -> Vec<(String, Option<String>)> {
     fs::read_to_string(root.join("just-calls"))
         .unwrap()
         .lines()
+        .filter(|line| !line.starts_with("probe::"))
         .map(|line| {
             let words: Vec<_> = line.split(' ').collect();
             let profile = words

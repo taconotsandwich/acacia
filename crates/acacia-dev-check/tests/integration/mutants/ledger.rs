@@ -57,7 +57,8 @@ fn a_ledgered_mutant_runs_and_its_miss_is_left_out_of_the_score() {
     assert!(
         stdout.contains(
             "==> Mutation outcomes: 0 caught, 0 missed, 0 timeout, 0 unviable, 0 not compiled, 1 uncounted (1 \
-             equivalent, 0 production, 0 device), score 100.00%"
+             equivalent, 0 production, 0 gpu, 0 audio-device), score 100.00%; engine profile core (derived, 1 \
+             package); gpu tests off (no usable GPU); "
         ),
         "{stdout}"
     );
@@ -176,4 +177,105 @@ fn a_stale_or_malformed_sample_stops_the_run_before_its_baseline() {
         &output,
         ".config/mutants-samples.tsv: line 1: expected a package and a shard count",
     );
+}
+
+#[test]
+fn gpu_and_audio_device_ledger_entries_follow_host_gpu_availability() {
+    let run_case = |category: &str, counts: [u64; 4], summary: &str, status: u8, adapter: Option<&str>| {
+        let root = repository();
+        fs::write(
+            root.path().join("listed.json"),
+            format!(r#"[{{"package":"mutation-diff-fixture","name":"{ORIGINAL}","file":"source file.rs"}}]"#),
+        )
+        .unwrap();
+        fs::write(
+            root.path().join(LEDGER),
+            format!("mutation-diff-fixture\t{ORIGINAL}\t{category}\tneeds hardware\n"),
+        )
+        .unwrap();
+        fs::write(
+            root.path().join("outcomes.json"),
+            report(counts, &[(ORIGINAL, summary)]),
+        )
+        .unwrap();
+        fs::write(root.path().join("exit-status"), status.to_string()).unwrap();
+        let mut command = fake_tools_command(
+            root.path(),
+            &["package", "mutation-diff-fixture"],
+            r#"{"steps":[{"id":"breadth.mutation-diff-fixture","env":{}}],"left_out":[]}"#,
+            0,
+            true,
+        );
+        if let Some(adapter) = adapter {
+            command.env("MUTATION_GPU_ADAPTER", adapter);
+        }
+        command.output().unwrap()
+    };
+
+    let adapter = "'AMD Radeon RX 9070 XT (RADV GFX1201)' on Vulkan, driver 109060100, class Discrete";
+
+    // Without a GPU: missed gpu entry is uncounted; caught gpu entry is stale.
+    let output = run_case("gpu", [0, 1, 0, 0], "MissedMutant", 2, None);
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(
+        output.status.success(),
+        "{stdout}\n{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(
+        stdout.contains(&format!("==> Uncounted, gpu (needs hardware): {ORIGINAL}\n")),
+        "{stdout}"
+    );
+    assert!(
+        stdout.contains("1 uncounted (0 equivalent, 0 production, 1 gpu, 0 audio-device)"),
+        "{stdout}"
+    );
+    assert!(stdout.contains("gpu tests off (no usable GPU)"), "{stdout}");
+
+    let output = run_case("gpu", [1, 0, 0, 0], "CaughtMutant", 0, None);
+    assert_failed_with("caught gpu without gpu", &output, "each entry is wrong or stale");
+
+    // With a GPU: caught gpu entry passes (not stale); missed gpu entry fails as missed.
+    let output = run_case("gpu", [1, 0, 0, 0], "CaughtMutant", 0, Some(adapter));
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(
+        output.status.success(),
+        "{stdout}\n{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(!stdout.contains("==> Uncounted"), "{stdout}");
+    assert!(stdout.contains(&format!("gpu tests on {adapter}")), "{stdout}");
+
+    let output = run_case("gpu", [0, 1, 0, 0], "MissedMutant", 2, Some(adapter));
+    assert_failed_with(
+        "missed gpu with gpu",
+        &output,
+        &format!("no test noticed 1 of the mutants:\n  {ORIGINAL}"),
+    );
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(!stdout.contains("==> Uncounted"), "{stdout}");
+    assert!(
+        stdout.contains("0 uncounted (0 equivalent, 0 production, 0 gpu, 0 audio-device)"),
+        "{stdout}"
+    );
+
+    // audio-device stays uncounted everywhere, even on a GPU host, and caught is stale.
+    let output = run_case("audio-device", [0, 1, 0, 0], "MissedMutant", 2, Some(adapter));
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(
+        output.status.success(),
+        "{stdout}\n{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(
+        stdout.contains(&format!("==> Uncounted, audio-device (needs hardware): {ORIGINAL}\n")),
+        "{stdout}"
+    );
+    assert!(
+        stdout.contains("1 uncounted (0 equivalent, 0 production, 0 gpu, 1 audio-device)"),
+        "{stdout}"
+    );
+
+    let output = run_case("audio-device", [1, 0, 0, 0], "CaughtMutant", 0, Some(adapter));
+    assert_failed_with("caught audio-device with gpu", &output, "each entry is wrong or stale");
 }
