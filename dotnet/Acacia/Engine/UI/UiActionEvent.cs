@@ -448,7 +448,7 @@ public readonly record struct UiListenerId(ulong Value);
 
 public readonly record struct UiListenerOptions(bool Capture = false, bool Passive = false, bool Once = false);
 
-public delegate void UiListener(UiEvent @event);
+public delegate void UiListener(UiEvent uiEvent);
 
 /// <summary>The event delivered to one synchronous listener.</summary>
 public sealed class UiEvent

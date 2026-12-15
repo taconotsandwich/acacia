@@ -11,7 +11,7 @@ impl UiPresentationCommands {
     pub fn add_event_listener(
         &mut self,
         element: UiElementId,
-        event: UiEventId,
+        event_id: UiEventId,
         phase: UiEventPhase,
         options: UiListenerOptions,
         host: UiListenerHostKind,
@@ -23,7 +23,7 @@ impl UiPresentationCommands {
                 command,
                 element,
                 listener: UiListenerId::ZERO,
-                event,
+                event: event_id,
                 phase,
                 host,
                 options,
