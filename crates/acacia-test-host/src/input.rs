@@ -36,7 +36,7 @@ pub enum TestInputError {
         width: u32,
         height: u32,
     },
-    InvalidControl(String),
+    InvalidControl(controls::InputControlValidationError),
     UnknownGamepadButton {
         button: u32,
     },
@@ -63,7 +63,7 @@ impl fmt::Display for TestInputError {
             ),
             Self::WindowSelectorNotOpen { selector } => write!(f, "test window {selector:?} is not open"),
             Self::NonPositiveWindowDimensions { .. } => f.write_str("test window dimensions must be positive"),
-            Self::InvalidControl(message) => f.write_str(message),
+            Self::InvalidControl(error) => error.fmt(f),
             Self::UnknownGamepadButton { button } => write!(f, "unknown gamepad button {button}"),
             Self::UnknownGamepadAxis { axis } => write!(f, "unknown gamepad axis {axis}"),
             Self::NotAnInputCommand => f.write_str("command is not an input operation"),
@@ -71,7 +71,20 @@ impl fmt::Display for TestInputError {
     }
 }
 
-impl std::error::Error for TestInputError {}
+impl std::error::Error for TestInputError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::InvalidControl(error) => Some(error),
+            _ => None,
+        }
+    }
+}
+
+impl From<controls::InputControlValidationError> for TestInputError {
+    fn from(error: controls::InputControlValidationError) -> Self {
+        Self::InvalidControl(error)
+    }
+}
 
 pub fn queue(
     world: &mut acacia_ecs::World,
@@ -115,23 +128,20 @@ fn queue_pending(
         .ok_or(TestInputError::NoInputState)?;
     match command {
         TestCommand::Press { key, .. } | TestCommand::Release { key, .. } => {
-            controls::validate_key(key).map_err(|error| TestInputError::InvalidControl(error.to_string()))?;
+            controls::validate_key(key)?;
             pending.queue_key(key, matches!(command, TestCommand::Press { .. }));
         }
         TestCommand::TypeText { text, .. } => pending.queue_keyboard_text(text),
         TestCommand::MovePointer { x, y, .. } => {
-            controls::validate_pointer(pending, Some(&input), [*x, *y])
-                .map_err(|error| TestInputError::InvalidControl(error.to_string()))?;
+            controls::validate_pointer(pending, Some(&input), [*x, *y])?;
             pending.queue_pointer([*x, *y]);
         }
         TestCommand::PressMouse { button, .. } | TestCommand::ReleaseMouse { button, .. } => {
-            controls::validate_mouse_button(button)
-                .map_err(|error| TestInputError::InvalidControl(error.to_string()))?;
+            controls::validate_mouse_button(button)?;
             pending.queue_mouse_button(button, matches!(command, TestCommand::PressMouse { .. }));
         }
         TestCommand::Scroll { x, y, .. } => {
-            controls::validate_scroll(pending, [*x, *y])
-                .map_err(|error| TestInputError::InvalidControl(error.to_string()))?;
+            controls::validate_scroll(pending, [*x, *y])?;
             pending.queue_scroll([*x, *y]);
         }
         TestCommand::SetGamepadButton {
@@ -139,21 +149,18 @@ fn queue_pending(
             button,
             pressed,
         } => {
-            controls::validate_gamepad_device(*device)
-                .map_err(|error| TestInputError::InvalidControl(error.to_string()))?;
+            controls::validate_gamepad_device(*device)?;
             let name = controls::GAMEPAD_BUTTONS
                 .get(*button as usize)
                 .ok_or(TestInputError::UnknownGamepadButton { button: *button })?;
             pending.queue_gamepad_button(*device, name, *pressed);
         }
         TestCommand::SetGamepadAxis { device, axis, value } => {
-            controls::validate_gamepad_device(*device)
-                .map_err(|error| TestInputError::InvalidControl(error.to_string()))?;
+            controls::validate_gamepad_device(*device)?;
             let name = controls::GAMEPAD_AXES
                 .get(*axis as usize)
                 .ok_or(TestInputError::UnknownGamepadAxis { axis: *axis })?;
-            controls::validate_gamepad_axis(name, *value)
-                .map_err(|error| TestInputError::InvalidControl(error.to_string()))?;
+            controls::validate_gamepad_axis(name, *value)?;
             pending.queue_gamepad_axis(*device, name, *value);
         }
         TestCommand::ReleaseAll => pending.release_all(),

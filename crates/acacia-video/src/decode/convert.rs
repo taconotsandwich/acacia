@@ -17,7 +17,7 @@ use thiserror::Error;
 
 use super::{ColorMatrix, ColorPrimaries, ColorRange, FrameColor, TransferFunction, Yuv420Planes};
 
-#[derive(Debug, Error, PartialEq, Eq)]
+#[derive(Debug, Error)]
 pub enum PlaneError {
     #[error("video frame dimensions {width}x{height} are out of range")]
     Dimensions { width: u32, height: u32 },
@@ -36,7 +36,7 @@ pub enum PlaneError {
     #[error("video frame needs more memory than is available")]
     Allocation,
     #[error("GPU video frame readback failed: {0}")]
-    Readback(String),
+    Readback(#[from] acacia_gpu::GpuError),
 }
 
 /// `R = y_scale * (Y - y_offset) + r_v * (V - 128)`, and likewise for G and B

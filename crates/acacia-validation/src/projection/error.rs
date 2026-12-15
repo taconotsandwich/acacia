@@ -15,10 +15,10 @@ impl ProjectionBindingKind {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug)]
 pub enum ProjectionBuildError {
     Catalog(CatalogValidationError),
-    Serialization(String),
+    Serialization(serde_json::Error),
     InvalidBindingId {
         kind: ProjectionBindingKind,
         id: String,
@@ -72,8 +72,8 @@ impl std::fmt::Display for ProjectionBuildError {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::Catalog(error) => error.fmt(formatter),
-            Self::Serialization(message) => {
-                write!(formatter, "could not fingerprint catalog projection: {message}")
+            Self::Serialization(error) => {
+                write!(formatter, "could not fingerprint catalog projection: {error}")
             }
             Self::InvalidBindingId { kind, id } => {
                 write!(formatter, "invalid {} ID `{id}`", kind.as_str())
@@ -125,7 +125,15 @@ impl std::fmt::Display for ProjectionBuildError {
     }
 }
 
-impl std::error::Error for ProjectionBuildError {}
+impl std::error::Error for ProjectionBuildError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Catalog(error) => Some(error),
+            Self::Serialization(error) => Some(error),
+            _ => None,
+        }
+    }
+}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ProjectionCacheError {

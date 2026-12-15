@@ -371,8 +371,8 @@ impl VideoFrame {
             FramePayload::Yuv420Planar(planes) => Ok(planes.clone()),
             FramePayload::GpuNv12(gpu) => {
                 validate_nv12_dimensions(self.width, self.height)?;
-                let (y, uv) = acacia_gpu::read_exchange_nv12(&gpu.consumer, &gpu.frame)
-                    .map_err(|error| PlaneError::Readback(error.to_string()))?;
+                let (y, uv) =
+                    acacia_gpu::read_exchange_nv12(&gpu.consumer, &gpu.frame).map_err(PlaneError::Readback)?;
                 convert::yuv420_from_nv12_bytes(
                     y,
                     &uv,

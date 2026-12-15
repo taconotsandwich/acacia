@@ -49,14 +49,14 @@ fn verifier_steps_cannot_reference_unknown_evidence() {
     step.evidence_ids = vec![unknown.clone()];
 
     let error = CatalogProjection::build(&catalog(), vec![step], vec![]).unwrap_err();
-    assert_eq!(
+    assert!(matches!(
         error,
         ProjectionBuildError::UnknownEvidence {
             kind: ProjectionBindingKind::VerifierStep,
-            id: STEP_ID.to_owned(),
-            evidence_id: unknown,
-        }
-    );
+            id,
+            evidence_id,
+        } if id == STEP_ID && evidence_id == unknown
+    ));
 }
 
 #[test]
@@ -69,14 +69,14 @@ fn actions_cannot_reference_unknown_evidence() {
     };
 
     let error = CatalogProjection::build(&catalog(), vec![step_binding()], vec![action]).unwrap_err();
-    assert_eq!(
+    assert!(matches!(
         error,
         ProjectionBuildError::UnknownEvidence {
             kind: ProjectionBindingKind::Action,
-            id: "runtime.enter-play".to_owned(),
-            evidence_id: unknown,
-        }
-    );
+            id,
+            evidence_id,
+        } if id == "runtime.enter-play" && evidence_id == unknown
+    ));
 }
 
 #[test]
@@ -113,13 +113,13 @@ fn not_implemented_action_cannot_claim_neighboring_evidence() {
         evidence_ids: vec![evidence_id("evidence.runtime.host")],
     };
     let error = CatalogProjection::build(&catalog(), vec![step_binding()], vec![action]).unwrap_err();
-    assert_eq!(
+    assert!(matches!(
         error,
         ProjectionBuildError::ActionDispositionEvidenceMismatch {
-            action_id: "runtime.not-implemented".to_owned(),
+            action_id,
             disposition: ActionDisposition::NotImplemented,
-        }
-    );
+        } if action_id == "runtime.not-implemented"
+    ));
 }
 
 #[test]
@@ -137,13 +137,13 @@ fn covered_action_cannot_claim_optional_unexecuted_evidence() {
     };
 
     let error = CatalogProjection::build(&catalog, vec![step], vec![action]).unwrap_err();
-    assert_eq!(
+    assert!(matches!(
         error,
         ProjectionBuildError::CoveredActionEvidenceUnbound {
-            action_id: "runtime.enter-play".to_owned(),
-            evidence_id: evidence_id("evidence.runtime.loopback"),
-        }
-    );
+            action_id,
+            evidence_id: unbound,
+        } if action_id == "runtime.enter-play" && unbound == evidence_id("evidence.runtime.loopback")
+    ));
 }
 
 #[test]
@@ -159,13 +159,13 @@ fn duplicate_commands_are_rejected_even_when_they_claim_different_evidence() {
     };
 
     let error = CatalogProjection::build(&catalog(), vec![first, second], vec![]).unwrap_err();
-    assert_eq!(
+    assert!(matches!(
         error,
         ProjectionBuildError::DuplicateCommand {
-            first_step_id: STEP_ID.to_owned(),
-            duplicate_step_id: "full.runtime-contract".to_owned(),
-        }
-    );
+            first_step_id,
+            duplicate_step_id,
+        } if first_step_id == STEP_ID && duplicate_step_id == "full.runtime-contract"
+    ));
 }
 
 #[test]
@@ -311,10 +311,10 @@ fn every_required_catalog_evidence_definition_needs_an_executing_step() {
     };
 
     let error = CatalogProjection::build(&catalog(), vec![step], vec![]).unwrap_err();
-    assert_eq!(
+    assert!(matches!(
         error,
-        ProjectionBuildError::UnboundRequiredEvidence(evidence_id("evidence.runtime.loopback"))
-    );
+        ProjectionBuildError::UnboundRequiredEvidence(id) if id == evidence_id("evidence.runtime.loopback")
+    ));
 }
 
 fn catalog() -> ValidationCatalog {
@@ -439,4 +439,23 @@ fn projection_rejects_short_hex_input_digest_and_formats_binding_kinds() {
     };
     assert_eq!(step_err.to_string(), "invalid verifier step ID `x`");
     assert_eq!(action_err.to_string(), "invalid action ID `x`");
+}
+
+#[test]
+fn projection_serialization_error_exposes_serde_json_source() {
+    struct FailingSerialize;
+
+    impl serde::Serialize for FailingSerialize {
+        fn serialize<S: serde::Serializer>(&self, _serializer: S) -> Result<S::Ok, S::Error> {
+            Err(serde::ser::Error::custom("unserializable projection payload"))
+        }
+    }
+
+    let error = crate::projection::digest_serialized("acacia-validation-test", &FailingSerialize).unwrap_err();
+    assert!(matches!(error, ProjectionBuildError::Serialization(_)));
+    assert!(
+        std::error::Error::source(&error)
+            .and_then(|source| source.downcast_ref::<serde_json::Error>())
+            .is_some()
+    );
 }

@@ -85,14 +85,14 @@ pub const MAX_PRIVATE_KEY_DER_BYTES: usize = 64 * 1024;
 pub const MAX_SERVER_NAME_BYTES: usize = 253;
 
 /// Invalid QUIC TLS identity or trust configuration.
-#[derive(Debug, thiserror::Error, Clone, PartialEq, Eq)]
+#[derive(Debug, thiserror::Error)]
 pub enum QuicConfigError {
     #[error("TLS server name is empty")]
     EmptyServerName,
     #[error("TLS server name exceeds {MAX_SERVER_NAME_BYTES} bytes")]
     ServerNameTooLong,
     #[error("invalid TLS server name: {0}")]
-    InvalidServerName(String),
+    InvalidServerName(#[source] rustls::pki_types::InvalidDnsNameError),
     #[error("server certificate chain is empty")]
     EmptyCertificateChain,
     #[error("server certificate chain exceeds {MAX_CERTIFICATE_CHAIN_LENGTH} certificates")]
@@ -105,12 +105,16 @@ pub enum QuicConfigError {
     EmptyPrivateKey,
     #[error("private key exceeds {MAX_PRIVATE_KEY_DER_BYTES} bytes")]
     PrivateKeyTooLarge,
-    #[error("invalid DER certificate {index}: {reason}")]
-    InvalidCertificate { index: usize, reason: String },
+    #[error("invalid DER certificate {index}: {source}")]
+    InvalidCertificate {
+        index: usize,
+        #[source]
+        source: rustls::Error,
+    },
     #[error("invalid DER private key: {0}")]
     InvalidPrivateKey(String),
     #[error("local development identity generation failed: {0}")]
-    DevelopmentIdentity(String),
+    DevelopmentIdentity(#[source] rcgen::Error),
 }
 
 fn validate_server_name(server_name: impl Into<String>) -> Result<String, QuicConfigError> {
@@ -121,7 +125,7 @@ fn validate_server_name(server_name: impl Into<String>) -> Result<String, QuicCo
     if server_name.len() > MAX_SERVER_NAME_BYTES {
         return Err(QuicConfigError::ServerNameTooLong);
     }
-    ServerName::try_from(server_name.clone()).map_err(|error| QuicConfigError::InvalidServerName(error.to_string()))?;
+    ServerName::try_from(server_name.clone()).map_err(QuicConfigError::InvalidServerName)?;
     Ok(server_name)
 }
 
@@ -142,10 +146,7 @@ fn validate_certificates(certificates: &[Vec<u8>]) -> Result<(), QuicConfigError
         let mut parser = rustls::RootCertStore::empty();
         parser
             .add(CertificateDer::from(certificate.clone()))
-            .map_err(|error| QuicConfigError::InvalidCertificate {
-                index,
-                reason: error.to_string(),
-            })?;
+            .map_err(|source| QuicConfigError::InvalidCertificate { index, source })?;
     }
     Ok(())
 }
@@ -368,7 +369,7 @@ impl QuicLocalDevelopmentIdentity {
     pub fn generate(server_name: impl Into<String>) -> Result<Self, QuicConfigError> {
         let server_name = validate_server_name(server_name)?;
         let certified = rcgen::generate_simple_self_signed(vec![server_name.clone()])
-            .map_err(|error| QuicConfigError::DevelopmentIdentity(error.to_string()))?;
+            .map_err(QuicConfigError::DevelopmentIdentity)?;
         let certificate_der = certified.cert.der().to_vec();
         let private_key_der = certified.signing_key.serialize_der();
         let identity = QuicServerIdentity::from_der(vec![certificate_der.clone()], private_key_der)?;

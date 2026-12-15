@@ -128,37 +128,37 @@ fn the_last_row_needs_its_own_bytes_and_no_padding_behind_them() {
 fn a_short_plane_is_rejected_rather_than_read_past() {
     let mut source = flat(128, NEUTRAL, NEUTRAL, 2, 2);
     source.y.pop();
-    assert_eq!(
+    assert!(matches!(
         yuv420_to_rgba8(&source, 2, 2, FULL_RANGE),
         Err(PlaneError::Truncated {
             plane: "luma",
             len: 3,
             needed: 4,
         })
-    );
+    ));
 }
 
 #[test]
 fn a_stride_narrower_than_the_row_is_rejected() {
     let mut source = flat(128, NEUTRAL, NEUTRAL, 2, 2);
     source.y_stride = 1;
-    assert_eq!(
+    assert!(matches!(
         yuv420_to_rgba8(&source, 2, 2, FULL_RANGE),
         Err(PlaneError::Stride {
             plane: "luma",
             stride: 1,
             needed: 2,
         })
-    );
+    ));
 }
 
 #[test]
 fn zero_dimensions_are_rejected() {
     let source = flat(128, NEUTRAL, NEUTRAL, 2, 2);
-    assert_eq!(
+    assert!(matches!(
         yuv420_to_rgba8(&source, 0, 2, FULL_RANGE),
         Err(PlaneError::Dimensions { width: 0, height: 2 })
-    );
+    ));
 }
 
 #[test]
@@ -452,42 +452,56 @@ fn yuv420_from_nv12_bytes_deinterleaves_and_validates_bounds() {
     assert_eq!(padded.y_stride, 3);
     assert_eq!(padded.uv_stride, 2);
 
-    assert_eq!(
-        crate::decode::validate_nv12_dimensions(0, 2).err(),
-        Some(PlaneError::Dimensions { width: 0, height: 2 })
-    );
-    assert_eq!(
-        crate::decode::validate_nv12_dimensions(2, 0).err(),
-        Some(PlaneError::Dimensions { width: 2, height: 0 })
-    );
+    assert!(matches!(
+        crate::decode::validate_nv12_dimensions(0, 2),
+        Err(PlaneError::Dimensions { width: 0, height: 2 })
+    ));
+    assert!(matches!(
+        crate::decode::validate_nv12_dimensions(2, 0),
+        Err(PlaneError::Dimensions { width: 2, height: 0 })
+    ));
     assert!(crate::decode::validate_nv12_dimensions(2, 2).is_ok());
 
-    assert_eq!(
-        super::yuv420_from_nv12_bytes(vec![], &[], 0, 2, 0, 0).err(),
-        Some(PlaneError::Dimensions { width: 0, height: 2 })
-    );
-    assert_eq!(
-        super::yuv420_from_nv12_bytes(vec![1; 6], &[1, 2], 3, 2, 3, 1).err(),
-        Some(PlaneError::Stride {
+    assert!(matches!(
+        super::yuv420_from_nv12_bytes(vec![], &[], 0, 2, 0, 0),
+        Err(PlaneError::Dimensions { width: 0, height: 2 })
+    ));
+    assert!(matches!(
+        super::yuv420_from_nv12_bytes(vec![1; 6], &[1, 2], 3, 2, 3, 1),
+        Err(PlaneError::Stride {
             plane: "chroma",
             stride: 2,
             needed: 4,
         })
-    );
-    assert_eq!(
-        super::yuv420_from_nv12_bytes(vec![1, 2, 3], &[1, 2, 3, 4], 3, 2, 3, 2).err(),
-        Some(PlaneError::Truncated {
+    ));
+    assert!(matches!(
+        super::yuv420_from_nv12_bytes(vec![1, 2, 3], &[1, 2, 3, 4], 3, 2, 3, 2),
+        Err(PlaneError::Truncated {
             plane: "luma",
             len: 3,
             needed: 6,
         })
-    );
-    assert_eq!(
-        super::yuv420_from_nv12_bytes(vec![1; 10], &[1, 2, 3, 4, 5], 5, 2, 5, 3).err(),
-        Some(PlaneError::Truncated {
+    ));
+    assert!(matches!(
+        super::yuv420_from_nv12_bytes(vec![1; 10], &[1, 2, 3, 4, 5], 5, 2, 5, 3),
+        Err(PlaneError::Truncated {
             plane: "chroma",
             len: 5,
             needed: 6,
         })
+    ));
+}
+
+#[test]
+fn plane_readback_error_exposes_gpu_source() {
+    use std::error::Error;
+
+    let error = PlaneError::from(acacia_gpu::GpuError::Command("readback failed".into()));
+    assert!(matches!(error, PlaneError::Readback(_)));
+    assert!(
+        error
+            .source()
+            .and_then(|source| source.downcast_ref::<acacia_gpu::GpuError>())
+            .is_some()
     );
 }

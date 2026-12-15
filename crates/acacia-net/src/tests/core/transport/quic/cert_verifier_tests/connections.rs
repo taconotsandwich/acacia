@@ -347,16 +347,43 @@ fn default_webpki_client_rejects_self_signed_server() {
 
 #[test]
 fn malformed_tls_configuration_is_rejected_before_start() {
-    assert_eq!(
-        QuicClientTrust::webpki("").unwrap_err(),
-        QuicConfigError::EmptyServerName
-    );
-    assert_eq!(
-        QuicServerIdentity::from_der(Vec::new(), vec![1]).unwrap_err(),
-        QuicConfigError::EmptyCertificateChain
-    );
+    use std::error::Error;
+
     assert!(matches!(
-        QuicClientTrust::pinned_certificate("localhost", vec![1, 2, 3]),
-        Err(QuicConfigError::InvalidCertificate { index: 0, .. })
+        QuicClientTrust::webpki(""),
+        Err(QuicConfigError::EmptyServerName)
     ));
+    assert!(matches!(
+        QuicServerIdentity::from_der(Vec::new(), vec![1]),
+        Err(QuicConfigError::EmptyCertificateChain)
+    ));
+
+    let invalid_name = QuicClientTrust::webpki("bad host!").unwrap_err();
+    assert!(matches!(invalid_name, QuicConfigError::InvalidServerName(_)));
+    assert!(
+        invalid_name
+            .source()
+            .and_then(|source| source.downcast_ref::<rustls::pki_types::InvalidDnsNameError>())
+            .is_some()
+    );
+
+    let invalid_cert = QuicClientTrust::pinned_certificate("localhost", vec![1, 2, 3]).unwrap_err();
+    assert!(matches!(
+        invalid_cert,
+        QuicConfigError::InvalidCertificate { index: 0, .. }
+    ));
+    assert!(
+        invalid_cert
+            .source()
+            .and_then(|source| source.downcast_ref::<rustls::Error>())
+            .is_some()
+    );
+
+    let dev_identity = QuicConfigError::DevelopmentIdentity(rcgen::Error::CouldNotParseCertificate);
+    assert!(
+        dev_identity
+            .source()
+            .and_then(|source| source.downcast_ref::<rcgen::Error>())
+            .is_some()
+    );
 }

@@ -436,9 +436,15 @@ fn a_record_this_editor_cannot_read_is_reported() {
         vec![record(Uuid::new_v4(), b"not a reading".to_vec())],
     )];
 
+    let error = project.session.inspect_animation(source).unwrap_err();
     assert!(matches!(
-        project.session.inspect_animation(source),
-        Err(AnimationInspectionError::Decode { domain, .. })
+        error,
+        AnimationInspectionError::Decode { ref domain, .. }
             if domain == ANIMATION3D_INSPECTION_DOMAIN
     ));
+    assert!(
+        std::error::Error::source(&error)
+            .and_then(|source| source.downcast_ref::<acacia_binary::BinaryError>())
+            .is_some()
+    );
 }

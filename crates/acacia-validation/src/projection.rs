@@ -523,8 +523,8 @@ struct StepFingerprint<'a> {
     inputs: &'a [ProjectionInput],
 }
 
-fn digest_serialized(domain: &str, value: &impl Serialize) -> Result<String, ProjectionBuildError> {
-    let encoded = serde_json::to_vec(value).map_err(|error| ProjectionBuildError::Serialization(error.to_string()))?;
+pub(crate) fn digest_serialized(domain: &str, value: &impl Serialize) -> Result<String, ProjectionBuildError> {
+    let encoded = serde_json::to_vec(value).map_err(ProjectionBuildError::Serialization)?;
     let mut hasher = Sha256::new();
     hasher.update((domain.len() as u64).to_be_bytes());
     hasher.update(domain.as_bytes());

@@ -383,7 +383,7 @@ fn stale_or_authored_bytes_are_refused_rather_than_reparsed() {
     let Err(CompiledUIDocumentError::Decode(reason)) = CompiledUIDocument::from_bytes(DOCUMENT.as_bytes()) else {
         panic!("authored markup is not a compiled document");
     };
-    assert!(!reason.is_empty(), "the refusal says why");
+    assert!(!reason.to_string().is_empty(), "the refusal says why");
 }
 
 #[test]

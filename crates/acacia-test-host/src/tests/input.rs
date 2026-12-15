@@ -138,3 +138,28 @@ fn nonzero_window_input_commands_fail_without_window_package() {
     .unwrap_err();
     assert_eq!(error, TestInputError::NoWindowPackage { window: 1 });
 }
+
+#[test]
+fn invalid_control_error_exposes_input_validation_source() {
+    use std::error::Error;
+
+    let mut world = acacia_ecs::World::new();
+    world.insert_resource(InputResource::new());
+    let mut pending = PendingInput::default();
+    let error = queue(
+        &mut world,
+        &mut pending,
+        &TestCommand::Press {
+            window: 0,
+            key: "Unknown".into(),
+        },
+    )
+    .unwrap_err();
+    assert!(matches!(error, TestInputError::InvalidControl(_)));
+    assert!(
+        error
+            .source()
+            .and_then(|source| source.downcast_ref::<controls::InputControlValidationError>())
+            .is_some()
+    );
+}

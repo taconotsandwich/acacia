@@ -157,7 +157,7 @@ impl CompiledUIDocument {
                 document: &parts,
             },
         )
-        .map_err(|error| CompiledUIDocumentError::Encode(error.to_string()))?
+        .map_err(CompiledUIDocumentError::Encode)?
         .into();
         Ok(Self { parts, bytes })
     }
@@ -175,8 +175,8 @@ impl CompiledUIDocument {
 
     /// The document `bytes` describe, or why they describe none.
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, CompiledUIDocumentError> {
-        let (version, _) = typed_payload::decode_prefix::<u32>(Self::TYPE_NAME, bytes)
-            .map_err(|error| CompiledUIDocumentError::Decode(error.to_string()))?;
+        let (version, _) =
+            typed_payload::decode_prefix::<u32>(Self::TYPE_NAME, bytes).map_err(CompiledUIDocumentError::Decode)?;
         if version != COMPILED_UI_DOCUMENT_SCHEMA_VERSION {
             return Err(CompiledUIDocumentError::UnsupportedSchemaVersion {
                 found: version,
@@ -186,8 +186,7 @@ impl CompiledUIDocument {
         let Payload {
             schema_version: _schema_version,
             document,
-        } = typed_payload::decode(Self::TYPE_NAME, bytes)
-            .map_err(|error| CompiledUIDocumentError::Decode(error.to_string()))?;
+        } = typed_payload::decode(Self::TYPE_NAME, bytes).map_err(CompiledUIDocumentError::Decode)?;
         validate::validate(&document)?;
         Ok(Self {
             parts: document,
