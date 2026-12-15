@@ -41,14 +41,15 @@ Package: `acacia-editor`. Zone: tooling.
 
 - `acacia-editor-ffi`, `acacia-editor-protocol`, `acacia-ffi-abi`; optional
   `acacia-terrain2d-editor` and `acacia-tilemap3d-editor` (with `host`).
-- No Rust dependents; `dotnet/Acacia/Editor/Tests/Acacia.Editor.Tests.csproj`
-  builds it before the managed editor tests.
+- No Rust dependents; `.config/just/managed-editor-ffi` stages it into
+  `target/acacia-dev/managed-editor-ffi` for
+  `dotnet/Acacia/Editor/Tests/Acacia.Editor.Tests.csproj`.
 
 ## Features
 
 - `editor-package-acacia-terrain2d`, `editor-package-acacia-tilemap3d`:
   link the terrain and tilemap package editors and register their
-  routes. The managed test project turns both on.
+  routes. `.config/just/managed-editor-ffi` turns both on.
 - `import-worker-fixtures`: forwards
   `acacia-editor-ffi/import-worker-fixtures` so the managed editor test
   project can run against the fixture import worker.
@@ -57,7 +58,8 @@ Package: `acacia-editor`. Zone: tooling.
 
 - `src/tests/lib/mod.rs` tests `acacia_editor_host_create` and
   `acacia_editor_host_destroy` round-trip and double-destroy rejection.
-- Step: `breadth.acacia-editor-cdylib`.
+- Steps: `breadth.acacia-editor-cdylib`; `fast.managed-editor-ffi` builds
+  and stages the library for `fast.dotnet-editor-tests`.
 
 ## Entry points
 

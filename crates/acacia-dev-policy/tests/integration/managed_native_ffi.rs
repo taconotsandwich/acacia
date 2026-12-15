@@ -104,3 +104,93 @@ printf '{"reason":"build-finished","success":true}\n'
         assert_eq!(staged.join("test_plugin.dll").exists(), plugin);
     }
 }
+
+#[test]
+fn managed_editor_ffi_stages_editor_library_and_clears_build_target() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    let scripts = root.join(".config/just");
+    let bin = root.join("bin");
+    fs::create_dir_all(&scripts).unwrap();
+    fs::create_dir(&bin).unwrap();
+    for name in ["managed-editor-ffi", "require-produced"] {
+        fs::copy(
+            Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../../.config/just")
+                .join(name),
+            scripts.join(name),
+        )
+        .unwrap();
+    }
+    let cargo = bin.join("cargo");
+    fs::write(
+        &cargo,
+        r#"#!/usr/bin/env bash
+set -eu
+if [ -n "${CARGO_BUILD_TARGET+x}" ]; then
+    echo "CARGO_BUILD_TARGET was not cleared: $CARGO_BUILD_TARGET" >&2
+    exit 1
+fi
+features=
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+    --features) features=$2; shift ;;
+    esac
+    shift
+done
+printf '%s\n' "$features" >"$ACACIA_FAKE_FEATURES_LOG"
+artifact=$ACACIA_FAKE_OUTPUT/$ACACIA_FAKE_FILENAME
+mkdir -p "$ACACIA_FAKE_OUTPUT"
+printf 'editor fixture' >"$artifact"
+jq --binary -nc --arg path "$artifact" \
+    '{reason:"compiler-artifact",target:{name:"acacia_editor",kind:["cdylib"]},profile:{test:false},filenames:[$path]}'
+printf '{"reason":"build-finished","success":true}\n'
+"#,
+    )
+    .unwrap();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        for script in [&cargo, &scripts.join("require-produced")] {
+            fs::set_permissions(script, fs::Permissions::from_mode(0o755)).unwrap();
+        }
+    }
+    let path = env::join_paths(std::iter::once(bin).chain(env::split_paths(&env::var_os("PATH").unwrap()))).unwrap();
+    let features_log = root.join("editor-features.txt");
+    let startup = root.join("startup.sh");
+    for (uname, filename) in [
+        ("Linux", "libacacia_editor.so"),
+        ("Darwin", "libacacia_editor.dylib"),
+        ("MINGW64_NT-10.0", "acacia_editor.dll"),
+    ] {
+        fs::write(&startup, format!("uname() {{ printf '{uname}\\n'; }}\n")).unwrap();
+        let _ = fs::remove_file(&features_log);
+        let result = bash_command()
+            .arg(scripts.join("managed-editor-ffi").to_string_lossy().replace('\\', "/"))
+            .env("PATH", &path)
+            .env("CARGO_BUILD_TARGET", "wasm32-unknown-unknown")
+            .env("BASH_ENV", startup.to_string_lossy().replace('\\', "/"))
+            .env("ACACIA_FAKE_FILENAME", filename)
+            .env(
+                "ACACIA_FAKE_OUTPUT",
+                root.join("artifacts").to_string_lossy().replace('\\', "/"),
+            )
+            .env(
+                "ACACIA_FAKE_FEATURES_LOG",
+                features_log.to_string_lossy().replace('\\', "/"),
+            )
+            .output()
+            .unwrap();
+        assert!(
+            result.status.success(),
+            "{uname}: {}",
+            String::from_utf8_lossy(&result.stderr)
+        );
+        assert_eq!(
+            fs::read_to_string(&features_log).unwrap().trim(),
+            "editor-package-acacia-terrain2d,editor-package-acacia-tilemap3d,import-worker-fixtures"
+        );
+        let staged = root.join("target/acacia-dev/managed-editor-ffi").join(filename);
+        assert_eq!(fs::read(staged).unwrap(), b"editor fixture");
+    }
+}

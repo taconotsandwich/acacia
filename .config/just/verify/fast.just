@@ -423,14 +423,22 @@ fast-managed-package-contract:
     rm -f target/acacia-dev/managed-contract/report.json
     cargo run -p acacia-dev-packages --locked -- managed
 
+# managed editor native FFI library
+[private, group("fast")]
+[metadata("id=fast.managed-editor-ffi", "timeout=1800", "host=dev-only-host")]
+fast-managed-editor-ffi:
+    .config/just/managed-editor-ffi
+
 # C# Editor tests
 [private, group("fast")]
-[metadata("id=fast.dotnet-editor-tests", "timeout=900", "host=dev-only-host", "resource=dotnet-output,acacia-cli-bin,acacia-import-worker-bin", "kind=dotnet", "needs=dotnet")]
+[metadata("id=fast.dotnet-editor-tests", "timeout=900", "host=dev-only-host", "resource=dotnet-output", "kind=dotnet", "needs=dotnet")]
 [env("DOTNET_CLI_UI_LANGUAGE", "en-US")]
 [env("MSBUILDDISABLENODEREUSE", "1")]
 [env("UseSharedCompilation", "false")]
 [env("DOTNET_CLI_USE_MSBUILD_SERVER", "0")]
-fast-dotnet-editor-tests:
+[env("AcaciaEditorNativeTargetDir", justfile_directory() / "target/acacia-dev/managed-editor-ffi")]
+[env("AcaciaImportWorkerDir", justfile_directory() / "target/acacia-dev/import-fixture-worker/debug")]
+fast-dotnet-editor-tests: fast-managed-editor-ffi import-fixture-worker
     dotnet test dotnet/Acacia/Editor/Tests/Acacia.Editor.Tests.csproj --nologo -p:VSTestNoBuild=false -p:VSTestTestCaseFilter= --logger 'console;verbosity=detailed'
 
 # pinned dotnet tool restore
