@@ -147,8 +147,7 @@ public class AudioAmbisonicsTests
         Assert.Throws<ArgumentNullException>(() => Audio.PlaySoundfield(null!, first));
         Assert.Throws<InvalidOperationException>(
             () => Audio.PlaySoundfield(new AudioClipAsset(AssetId.Empty, 1), first));
-        Assert.Throws<InvalidOperationException>(
-            () => Audio.PlaySoundfield(new AudioClipAsset(AssetId.New(), 0), first));
+        Assert.Throws<ArgumentException>(() => new AudioClipAsset(AssetId.New(), 0));
         Assert.Throws<ArgumentOutOfRangeException>(() => Audio.PlaySoundfield(clip, default));
         Assert.Throws<ArgumentException>(() => Audio.PlaySoundfield(
             clip, first, new AudioPlayOptions { MixMatrix = new AudioChannelMixMatrix(4, 2, new float[8]) }));

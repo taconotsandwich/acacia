@@ -291,10 +291,11 @@ public class AudioApiTests
             {
                 Playback = new AudioPlayOptions { Placement = AudioPlacement.At2D(Vector2.Zero) },
             }));
-        var source3D = new AudioSource3D(default);
+        var entity = new EntityRef(new Entity { Bits = 1 });
+        var source3D = new AudioSource3D(entity);
         Assert.Throws<ArgumentException>(() =>
             source3D.Play(new AudioPlayOptions { Placement = AudioPlacement.At3D(Vector3.Zero) }));
-        var source2D = new AudioSource2D(default);
+        var source2D = new AudioSource2D(entity);
         Assert.Throws<ArgumentException>(() =>
             source2D.Play(new AudioPlayOptions { Placement = AudioPlacement.At2D(Vector2.Zero) }));
     }
