@@ -262,8 +262,8 @@ pub extern "C" fn acacia_physics2d_circlecast(
 pub extern "C" fn acacia_physics2d_boxcast(
     world_id: u32,
     origin: FfiVec2,
-    angle: f32,
     half_extents: FfiVec2,
+    angle: f32,
     direction: FfiVec2,
     max_dist: f32,
     query: FfiPhysicsQuery2DFfi,
@@ -278,14 +278,14 @@ pub extern "C" fn acacia_physics2d_boxcast(
             Ok(value) => value,
             Err(_) => return FfiBool::FALSE,
         };
-        if !angle.is_finite() {
-            set_last_error("boxcast angle must be finite");
-            return FfiBool::FALSE;
-        }
         let half_extents = match require_positive_vec2(Vec2::from(half_extents), "boxcast half extents") {
             Ok(value) => value,
             Err(_) => return FfiBool::FALSE,
         };
+        if !angle.is_finite() {
+            set_last_error("boxcast angle must be finite");
+            return FfiBool::FALSE;
+        }
         let direction = match require_non_zero_vec2(Vec2::from(direction), "boxcast direction") {
             Ok(value) => value,
             Err(_) => return FfiBool::FALSE,
@@ -302,14 +302,7 @@ pub extern "C" fn acacia_physics2d_boxcast(
                 Ok(value) => value,
                 Err(_) => return None,
             };
-            pw.shape_cast(
-                QueryShape2D::Box { half_extents },
-                origin,
-                angle,
-                direction,
-                max_dist,
-                q,
-            )
+            pw.box_cast(origin, half_extents, angle, direction, max_dist, q)
         });
         if let Some(Some(hit)) = result {
             out_hit.write(hit_to_ffi(hit));

@@ -299,22 +299,22 @@ public static class Physics2D
         out PhysicsHit2D hit,
         float maxDistance = float.PositiveInfinity,
         PhysicsQueryFilter2D query = default) =>
-        BoxCast(DefaultWorldId, center, angle, halfExtents, direction, out hit, maxDistance, query);
+        BoxCast(DefaultWorldId, center, halfExtents, angle, direction, out hit, maxDistance, query);
 
     /// <summary>Cast a (rotated) box along a direction in a specific world.</summary>
     public static unsafe bool BoxCast(
         uint worldId,
         Vector2 center,
-        float angle,
         Vector2 halfExtents,
+        float angle,
         Vector2 direction,
         out PhysicsHit2D hit,
         float maxDistance = float.PositiveInfinity,
         PhysicsQueryFilter2D query = default)
     {
         center = PhysicsGuards.RequireFinite(center, nameof(center));
-        angle = PhysicsGuards.RequireFinite(angle, nameof(angle));
         halfExtents = PhysicsGuards.RequirePositive(halfExtents, nameof(halfExtents));
+        angle = PhysicsGuards.RequireFinite(angle, nameof(angle));
         direction = PhysicsGuards.RequireNonZero(direction, nameof(direction));
         float nativeMaxDistance = NormalizeMaxDistance(maxDistance);
         FfiPhysicsQuery2D nativeQuery = ToFfiQuery(query);
@@ -322,8 +322,8 @@ public static class Physics2D
         byte result = NativeMethods.acacia_physics2d_boxcast(
             worldId,
             ToVec2(center),
-            angle,
             ToVec2(halfExtents),
+            angle,
             ToVec2(direction),
             nativeMaxDistance,
             nativeQuery,

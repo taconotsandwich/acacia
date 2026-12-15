@@ -318,6 +318,41 @@ public class PhysicsApiTests
     }
 
     [Fact]
+    public void Physics2D_BoxCast_Overloads_Order_HalfExtents_Before_Angle()
+    {
+        var overloads = typeof(Physics2D)
+            .GetMethods(BindingFlags.Public | BindingFlags.Static)
+            .Where(method => method.Name == nameof(Physics2D.BoxCast))
+            .ToArray();
+        Assert.Equal(2, overloads.Length);
+
+        AssertPublicStaticMethod(
+            typeof(Physics2D),
+            nameof(Physics2D.BoxCast),
+            typeof(bool),
+            typeof(Vector2),
+            typeof(Vector2),
+            typeof(float),
+            typeof(Vector2),
+            typeof(PhysicsHit2D).MakeByRefType(),
+            typeof(float),
+            typeof(PhysicsQueryFilter2D));
+
+        AssertPublicStaticMethod(
+            typeof(Physics2D),
+            nameof(Physics2D.BoxCast),
+            typeof(bool),
+            typeof(uint),
+            typeof(Vector2),
+            typeof(Vector2),
+            typeof(float),
+            typeof(Vector2),
+            typeof(PhysicsHit2D).MakeByRefType(),
+            typeof(float),
+            typeof(PhysicsQueryFilter2D));
+    }
+
+    [Fact]
     public void Physics2D_Overlap_And_Check_Overloads_Expose_PhysicsQueryFilter2D()
     {
         AssertPublicStaticMethod(
@@ -589,6 +624,10 @@ public class PhysicsApiTests
             () => Physics2D.Raycast(Vector2.Zero, Vector2.UnitX, out PhysicsHit2D _, 1f, new PhysicsQueryFilter2D(TriggerMode: (QueryTriggerMode2D)4)));
         Assert.Throws<ArgumentOutOfRangeException>(
             () => Physics2D.CircleCast(Vector2.Zero, -1f, Vector2.UnitX, out PhysicsHit2D _));
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => Physics2D.BoxCast(Vector2.Zero, new Vector2(-1f, 1f), 0f, Vector2.UnitX, out PhysicsHit2D _));
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => Physics2D.BoxCast(1u, Vector2.Zero, Vector2.One, float.NaN, Vector2.UnitX, out PhysicsHit2D _));
         Assert.Throws<ArgumentOutOfRangeException>(
             () => Physics2D.OverlapBox(Vector2.Zero, new Vector2(1f, float.PositiveInfinity), Span<PhysicsOverlap2D>.Empty));
         Assert.Throws<ArgumentOutOfRangeException>(

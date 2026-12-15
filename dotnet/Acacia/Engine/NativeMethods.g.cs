@@ -35578,18 +35578,18 @@ internal static partial class NativeMethods
     /// <summary>Cast a 2D box along a direction and return the closest hit.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_physics2d_boxcast")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial byte acacia_physics2d_boxcast_native(uint world_id, Vec2 origin, float angle, Vec2 half_extents, Vec2 direction, float max_dist, FfiPhysicsQuery2D query, IntPtr out_hit);
+    private static partial byte acacia_physics2d_boxcast_native(uint world_id, Vec2 origin, Vec2 half_extents, float angle, Vec2 direction, float max_dist, FfiPhysicsQuery2D query, IntPtr out_hit);
 
-    internal static byte acacia_physics2d_boxcast(uint world_id, Vec2 origin, float angle, Vec2 half_extents, Vec2 direction, float max_dist, FfiPhysicsQuery2D query, IntPtr out_hit)
+    internal static byte acacia_physics2d_boxcast(uint world_id, Vec2 origin, Vec2 half_extents, float angle, Vec2 direction, float max_dist, FfiPhysicsQuery2D query, IntPtr out_hit)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_physics2d_boxcast_native(world_id, origin, angle, half_extents, direction, max_dist, query, out_hit);
+            return acacia_physics2d_boxcast_native(world_id, origin, half_extents, angle, direction, max_dist, query, out_hit);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_physics2d_boxcast_native(world_id, origin, angle, half_extents, direction, max_dist, query, out_hit);
+            return acacia_physics2d_boxcast_native(world_id, origin, half_extents, angle, direction, max_dist, query, out_hit);
         }
         finally
         {
