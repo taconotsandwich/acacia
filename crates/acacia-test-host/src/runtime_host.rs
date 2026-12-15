@@ -10,7 +10,7 @@ pub(crate) use native::append_driver;
 #[cfg(feature = "native")]
 pub use native::run_native;
 
-use crate::Host;
+use crate::{Host, HostError};
 use acacia_script_rs::NodeRef;
 use std::collections::BTreeMap;
 
@@ -86,11 +86,9 @@ impl ApplicationHost {
 }
 
 impl Host for ApplicationHost {
-    fn step(&mut self) -> Result<(), String> {
-        let app = self.app.as_mut().ok_or("application test is not active")?;
-        self.clock
-            .ok_or("application test clock is not installed")?
-            .advance(app);
+    fn step(&mut self) -> Result<(), HostError> {
+        let app = self.app.as_mut().ok_or(HostError::NotActive)?;
+        self.clock.ok_or(HostError::ClockNotInstalled)?.advance(app);
         let frame = app.world.resource::<Time>().frame_count();
         crate::evidence::prepare_frame(&mut app.world, frame);
         #[cfg(feature = "input")]
@@ -111,7 +109,7 @@ impl Host for ApplicationHost {
             crate::input::report_frame(&mut app.world, &self.pending);
             self.pending.finish_frame();
         }
-        let outcome = app.update_guarded().map_err(|panic| panic.message);
+        let outcome = app.update_guarded().map_err(|panic| HostError::Step(panic.message));
         #[cfg(feature = "window")]
         crate::windows::apply_commands(&mut app.world);
         crate::evidence::capture_logs(&mut app.world);
@@ -130,11 +128,11 @@ impl Host for ApplicationHost {
             .unwrap_or_default()
     }
 
-    fn shutdown(&mut self) -> Result<(), String> {
+    fn shutdown(&mut self) -> Result<(), HostError> {
         let Some(mut app) = self.app.take() else {
             return Ok(());
         };
-        let result = app.shutdown().map_err(|error| error.to_string());
+        let result = app.shutdown().map_err(HostError::backend);
         crate::evidence::capture_logs(&mut app.world);
         result
     }
@@ -149,17 +147,17 @@ impl Host for ApplicationHost {
         }
     }
 
-    fn dispatch_managed(&mut self, request: serde_json::Value) -> Result<String, String> {
+    fn dispatch_managed(&mut self, request: serde_json::Value) -> Result<String, HostError> {
         #[cfg(feature = "managed")]
         {
-            let app = self.app.as_mut().ok_or("application test is not active")?;
+            let app = self.app.as_mut().ok_or(HostError::NotActive)?;
             acacia_runtime::dispatch_managed_test(&mut app.world, &request.to_string())
-                .map_err(|error| error.to_string())
+                .map_err(|error| HostError::ManagedDispatch(error.to_string()))
         }
         #[cfg(not(feature = "managed"))]
         {
             let _ = request;
-            Err("application has no managed script runtime".into())
+            Err(HostError::NoManagedRuntime)
         }
     }
 
@@ -170,7 +168,8 @@ impl Host for ApplicationHost {
                 .app
                 .as_mut()
                 .ok_or_else(|| TestFailure::assertion("application test is not active"))?;
-            crate::input::queue(&mut app.world, &mut self.pending, command).map_err(TestFailure::assertion)
+            crate::input::queue(&mut app.world, &mut self.pending, command)
+                .map_err(|error| TestFailure::assertion(error.to_string()))
         }
         #[cfg(not(feature = "input"))]
         {

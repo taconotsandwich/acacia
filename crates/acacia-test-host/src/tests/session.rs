@@ -46,7 +46,7 @@ impl Host for Backend {
             "fixture has no input",
         ))
     }
-    fn step(&mut self) -> Result<(), String> {
+    fn step(&mut self) -> Result<(), crate::HostError> {
         self.frame += 1;
         Ok(())
     }
@@ -57,15 +57,15 @@ impl Host for Backend {
         self.shutdowns == 0
     }
     fn capture_logs(&mut self) {}
-    fn shutdown(&mut self) -> Result<(), String> {
+    fn shutdown(&mut self) -> Result<(), crate::HostError> {
         self.shutdowns += 1;
         if self.fail_shutdown {
-            Err("shutdown failed".into())
+            Err(crate::HostError::Shutdown("shutdown failed".into()))
         } else {
             Ok(())
         }
     }
-    fn dispatch_managed(&mut self, request: serde_json::Value) -> Result<String, String> {
+    fn dispatch_managed(&mut self, request: serde_json::Value) -> Result<String, crate::HostError> {
         if request["op"] == "cancel" {
             self.cancel_frame = Some(self.frame);
         }

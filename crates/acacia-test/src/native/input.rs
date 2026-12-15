@@ -72,7 +72,7 @@ impl TestInput {
             duration_frames: duration,
             commands: recording.commands,
         };
-        recording.validate().map_err(failure)?;
+        recording.validate().map_err(|error| failure(error.to_string()))?;
         Ok(recording)
     }
 
@@ -81,7 +81,9 @@ impl TestInput {
     pub fn replay(&mut self, recording: &InputRecording) -> Result<TestStep, TestFailure> {
         self.require_idle()?;
         let clock = self.require_clock()?;
-        recording.validate_clock(clock.0, clock.1).map_err(failure)?;
+        recording
+            .validate_clock(clock.0, clock.1)
+            .map_err(|error| failure(error.to_string()))?;
         self.frame
             .checked_add(recording.duration_frames)
             .ok_or_else(|| failure("replay frame clock overflow"))?;
@@ -106,7 +108,7 @@ impl TestInput {
         let clock = self
             .clock
             .ok_or_else(|| failure("input recording requires a live frame/fixed engine clock"))?;
-        crate::recording::validate_clock(clock.0, clock.1).map_err(failure)?;
+        crate::recording::validate_clock(clock.0, clock.1).map_err(|error| failure(error.to_string()))?;
         Ok(clock)
     }
 
@@ -124,7 +126,10 @@ impl TestInput {
         }
         let clock = self.require_clock()?;
         let replay = self.replay.as_mut().expect("replay checked");
-        replay.recording.validate_clock(clock.0, clock.1).map_err(failure)?;
+        replay
+            .recording
+            .validate_clock(clock.0, clock.1)
+            .map_err(|error| failure(error.to_string()))?;
         if self.frame < replay.last_frame || self.frame > replay.last_frame.saturating_add(1) {
             return Err(failure("input replay requires consecutive engine frames"));
         }

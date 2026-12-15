@@ -8,5 +8,5 @@ pub(super) fn has_scripts(root: &Path) -> bool {
 }
 
 pub(super) fn discover(backend: &mut RuntimePlayBackend) -> Result<Vec<TestDescriptor>, PlayError> {
-    acacia_test_host::discover_managed(backend).map_err(PlayError::backend)
+    acacia_test_host::discover_managed(backend).map_err(|error| PlayError::backend(error.to_string()))
 }

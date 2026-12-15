@@ -45,7 +45,7 @@ impl TestSession {
             &self.evidence.root,
             editor_callback,
         )
-        .map_err(|error| TestFailure::new(FailureKind::Setup, error))?;
+        .map_err(|error| TestFailure::new(FailureKind::Setup, error.to_string()))?;
         self.accept(host, progress).await
     }
 
@@ -86,7 +86,7 @@ impl TestSession {
                             self.fail(failure);
                         }
                     }
-                    Err(error) => self.fail(TestFailure::new(FailureKind::Script, error)),
+                    Err(error) => self.fail(TestFailure::new(FailureKind::Script, error.to_string())),
                 }
                 #[cfg(feature = "native")]
                 for failure in native::drain_gameplay_faults() {
@@ -119,7 +119,7 @@ impl TestSession {
                 TestLanguage::Csharp if host.is_active() => {
                     match managed::cancel(host, self.frames, self.fixed_ticks) {
                         Ok(progress) => self.finish_managed(host, progress).await,
-                        Err(error) => self.fail(TestFailure::new(FailureKind::Teardown, error)),
+                        Err(error) => self.fail(TestFailure::new(FailureKind::Teardown, error.to_string())),
                     }
                 }
                 _ => {}
@@ -129,7 +129,7 @@ impl TestSession {
         // failed managed cleanup may intentionally retain the live world.
         self.collect(host);
         if let Err(error) = host.shutdown() {
-            self.fail(TestFailure::new(FailureKind::Teardown, error));
+            self.fail(TestFailure::new(FailureKind::Teardown, error.to_string()));
         }
         host.capture_logs();
         self.evidence.collect();
@@ -154,7 +154,7 @@ impl TestSession {
             }
             for command in native::drain_commands() {
                 if let Err(error) = self.evidence.accept(command, self.frames, self.fixed_ticks) {
-                    self.fail(TestFailure::new(FailureKind::Teardown, error));
+                    self.fail(TestFailure::new(FailureKind::Teardown, error.to_string()));
                 }
             }
             if let Err(error) = native::clear() {
@@ -212,13 +212,13 @@ impl TestSession {
             let outcome = host.step();
             self.collect(host);
             if let Err(error) = outcome {
-                self.fail(TestFailure::new(FailureKind::Teardown, error));
+                self.fail(TestFailure::new(FailureKind::Teardown, error.to_string()));
                 return;
             }
             progress = match managed::poll(host, self.frames, self.fixed_ticks) {
                 Ok(progress) => progress,
                 Err(error) => {
-                    self.fail(TestFailure::new(FailureKind::Teardown, error));
+                    self.fail(TestFailure::new(FailureKind::Teardown, error.to_string()));
                     return;
                 }
             };
@@ -253,7 +253,9 @@ impl TestSession {
                     logs: Vec::new(),
                 })
             }
-            TestLanguage::Csharp => managed::poll(host, self.frames, self.fixed_ticks),
+            TestLanguage::Csharp => {
+                managed::poll(host, self.frames, self.fixed_ticks).map_err(|error| error.to_string())
+            }
             #[cfg(not(feature = "native"))]
             TestLanguage::Rust => Err("this test host has no native script runtime".into()),
         }
@@ -293,7 +295,7 @@ impl TestSession {
             } else {
                 self.evidence
                     .accept(command, self.frames, self.fixed_ticks)
-                    .map_err(TestFailure::assertion)?;
+                    .map_err(|error| TestFailure::assertion(error.to_string()))?;
             }
         }
         Ok(())
@@ -322,7 +324,7 @@ pub async fn shutdown(host: &mut dyn Host, session: Option<crate::TestSession>) 
         Vec::new()
     };
     if let Err(error) = host.shutdown() {
-        failures.push(TestFailure::new(FailureKind::Teardown, error));
+        failures.push(TestFailure::new(FailureKind::Teardown, error.to_string()));
     }
     #[cfg(feature = "native")]
     {

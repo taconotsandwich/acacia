@@ -301,8 +301,9 @@ fn resolve_packages(root: &Path) -> Result<acacia_engine_packages::ResolvedEngin
 }
 
 fn preflight(root: &Path, options: &TestOptions, linked_packages: &[&str]) -> Result<(), TestFailure> {
-    let setup = |message: String| TestFailure::new(FailureKind::Setup, message);
-    options.validate().map_err(setup)?;
+    options
+        .validate()
+        .map_err(|error| TestFailure::new(FailureKind::Setup, error.to_string()))?;
     if !matches!(options.host, TestHost::App | TestHost::Editor) || options.presentation == TestPresentation::Windowed {
         return Err(TestFailure::new(
             FailureKind::Capability,

@@ -1,4 +1,4 @@
-use super::{PendingInput, TestCommand, queue_pending, window_id};
+use super::{PendingInput, TestCommand, TestInputError, queue_pending, window_id};
 use acacia_ecs::{Resource, World};
 use acacia_input::injection::PendingInputEvent;
 use acacia_window::{
@@ -62,7 +62,11 @@ impl WindowInput {
     }
 }
 
-pub(super) fn queue(world: &mut World, primary: &mut PendingInput, command: &TestCommand) -> Result<(), String> {
+pub(super) fn queue(
+    world: &mut World,
+    primary: &mut PendingInput,
+    command: &TestCommand,
+) -> Result<(), TestInputError> {
     if window_id(command) == 0
         && !matches!(command, TestCommand::Window { .. })
         && world.get_resource::<WindowInputFrames>().is_none()
@@ -82,7 +86,7 @@ fn queue_inner(
     input: &mut WindowInput,
     primary: &mut PendingInput,
     command: &TestCommand,
-) -> Result<(), String> {
+) -> Result<(), TestInputError> {
     if let TestCommand::Window { window, action, .. } = command {
         for event in crate::windows::action(world, window, action)? {
             if matches!(event.kind, WindowEventKind::Focused(false))
@@ -109,12 +113,12 @@ fn queue_inner(
     match world.get_resource::<Windows>() {
         Some(windows) => {
             if windows.get(id).is_none_or(|state| state.close_requested) {
-                return Err(format!("test window {} is not open", id.0));
+                return Err(TestInputError::WindowNotOpen { window: id.0 });
             }
         }
         _ => {
             if !id.is_primary() {
-                return Err(format!("test window {} is not open", id.0));
+                return Err(TestInputError::WindowNotOpen { window: id.0 });
             }
         }
     }

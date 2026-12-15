@@ -136,5 +136,5 @@ fn nonzero_window_input_commands_fail_without_window_package() {
         },
     )
     .unwrap_err();
-    assert!(error.contains("no window package"), "{error}");
+    assert_eq!(error, TestInputError::NoWindowPackage { window: 1 });
 }

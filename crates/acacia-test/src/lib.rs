@@ -10,10 +10,11 @@ mod session;
 mod worker;
 
 pub use descriptor::{
-    SourceLocation, TestDescriptor, TestGpuAdapter, TestHost, TestLanguage, TestOptions, TestPresentation,
+    SourceLocation, TestDescriptor, TestDescriptorError, TestGpuAdapter, TestHost, TestLanguage, TestOptions,
+    TestOptionsError, TestPresentation,
 };
 pub use observation::Observation;
-pub use recording::{InputRecording, RecordedInput};
+pub use recording::{InputRecording, InputRecordingError, RecordedInput};
 pub use result::{FailureKind, TestEvent, TestFailure, TestLog, TestResult, TestStatus};
 
 #[cfg(test)]
@@ -43,7 +44,7 @@ pub use native::{ScriptTest, TestContext, TestStep};
 pub use acacia_test_derive::{acacia_test, after_each, before_each};
 
 mod snapshot;
-pub use snapshot::{SnapshotDifference, SnapshotTolerance, compare_snapshot};
+pub use snapshot::{SnapshotDifference, SnapshotTolerance, SnapshotToleranceError, compare_snapshot};
 
 mod image;
-pub use image::ImageTolerance;
+pub use image::{ImageTolerance, ImageToleranceError};

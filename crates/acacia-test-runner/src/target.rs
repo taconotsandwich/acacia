@@ -1,10 +1,41 @@
 use std::{
+    fmt,
     path::PathBuf,
     time::{Duration, Instant},
 };
 
 use acacia_test::TestHost;
 use serde::{Deserialize, Serialize};
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum ParseTestTargetError {
+    Unknown { value: String },
+}
+
+impl fmt::Display for ParseTestTargetError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Unknown { .. } => f.write_str("test target must be native, web, android, or ios-simulator"),
+        }
+    }
+}
+
+impl std::error::Error for ParseTestTargetError {}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum ParseTestRuntimeError {
+    Unknown { value: String },
+}
+
+impl fmt::Display for ParseTestRuntimeError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Unknown { .. } => f.write_str("managed runtime must be default, coreclr, or nativeaot"),
+        }
+    }
+}
+
+impl std::error::Error for ParseTestRuntimeError {}
 
 #[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "kebab-case")]
@@ -26,14 +57,16 @@ impl TestTarget {
     }
 }
 impl std::str::FromStr for TestTarget {
-    type Err = String;
-    fn from_str(value: &str) -> Result<Self, String> {
+    type Err = ParseTestTargetError;
+    fn from_str(value: &str) -> Result<Self, ParseTestTargetError> {
         match value {
             "native" => Ok(Self::Native),
             "web" => Ok(Self::Web),
             "android" => Ok(Self::Android),
             "ios-simulator" => Ok(Self::IosSimulator),
-            _ => Err("test target must be native, web, android, or ios-simulator".into()),
+            _ => Err(ParseTestTargetError::Unknown {
+                value: value.to_owned(),
+            }),
         }
     }
 }
@@ -56,13 +89,15 @@ impl TestRuntime {
     }
 }
 impl std::str::FromStr for TestRuntime {
-    type Err = String;
-    fn from_str(value: &str) -> Result<Self, String> {
+    type Err = ParseTestRuntimeError;
+    fn from_str(value: &str) -> Result<Self, ParseTestRuntimeError> {
         match value {
             "default" => Ok(Self::Default),
             "coreclr" => Ok(Self::Coreclr),
             "nativeaot" => Ok(Self::Nativeaot),
-            _ => Err("managed runtime must be default, coreclr, or nativeaot".into()),
+            _ => Err(ParseTestRuntimeError::Unknown {
+                value: value.to_owned(),
+            }),
         }
     }
 }

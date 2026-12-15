@@ -20,7 +20,9 @@ impl super::Evidence {
             ));
         }
         if let Some(tolerance) = compare {
-            tolerance.validate().map_err(TestFailure::assertion)?;
+            tolerance
+                .validate()
+                .map_err(|error| TestFailure::assertion(error.to_string()))?;
         }
         let actual = self.root.join("images").join(format!("{name}.actual.png"));
         if self.store.exists(&actual) {

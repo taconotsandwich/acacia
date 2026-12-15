@@ -129,7 +129,7 @@ pub fn parse_nextest_list_json(
             };
             descriptor
                 .validate()
-                .map_err(|error| TestFailure::new(FailureKind::Setup, error))?;
+                .map_err(|error| TestFailure::new(FailureKind::Setup, error.to_string()))?;
             cases.push(CargoTestCase {
                 descriptor,
                 manifest_rel: manifest_rel.clone(),

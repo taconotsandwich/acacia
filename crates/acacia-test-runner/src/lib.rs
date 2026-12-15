@@ -18,7 +18,10 @@ pub use report::{TestRunReport, write_json, write_junit};
 mod request;
 mod target;
 pub use request::{TestRunRequest, TestSuite};
-pub use target::{DEFAULT_BUILD_TIMEOUT, TestBuildRequest, TestImage, TestRuntime, TestTarget};
+pub use target::{
+    DEFAULT_BUILD_TIMEOUT, ParseTestRuntimeError, ParseTestTargetError, TestBuildRequest, TestImage, TestRuntime,
+    TestTarget,
+};
 
 #[cfg(test)]
 #[path = "tests/mod.rs"]

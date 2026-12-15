@@ -25,13 +25,13 @@ Package: `acacia-editor`. Zone: tooling.
 | Module | Responsibility |
 |---|---|
 | `session` | `TestSession`, `shutdown` |
-| `worker` | `serve` and `serve_stdio`: one JSON request line in, one response line out, 16 MiB per request |
-| `managed` | C# tests through `Host::dispatch_managed`: `discover`, `parse_discovery`, `start`, `poll`, `cancel` |
-| `evidence` | `Evidence` and its `EvidenceStore`s (`FileEvidenceStore`, `MemoryEvidenceStore`), log capture, snapshot baselines, image captures, `RemoteEvidence` for browser and device workers |
+| `worker` | `serve`, `serve_stdio` and `WorkerServeError`: one JSON request line in, one response line out, 16 MiB per request |
+| `managed` | C# tests through `Host::dispatch_managed`: `discover`, `parse_discovery`, `start`, `poll`, `cancel`, `ManagedTestError` |
+| `evidence` | `Evidence`, `EvidenceError` and its `EvidenceStore`s (`FileEvidenceStore`, `MemoryEvidenceStore`), log capture, snapshot baselines, image captures, `RemoteEvidence` for browser and device workers |
 | `runtime_host` | `ApplicationHost`, a `Host` over an `App` on a `ControlledClock`; `run_native` for App tests; fixture loading |
-| `player` | `run_packaged_player` (stdio) and `run_packaged_player_tcp` (devices) |
+| `player` | `run_packaged_player` (stdio), `run_packaged_player_tcp` (devices) and `PackagedPlayerError` |
 | `web` | `WebTestWorker`, the wasm-bindgen worker of a Web test player |
-| `input`, `ui`, `rendering`, `windows` | Input injection, UI target resolution, offscreen capture, test windows |
+| `input`, `ui`, `rendering`, `windows` | Input injection (`TestInputError`), UI target resolution, offscreen capture, test windows |
 
 ## Key types
 

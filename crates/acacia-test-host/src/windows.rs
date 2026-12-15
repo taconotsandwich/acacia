@@ -2,6 +2,9 @@ use acacia_ecs::World;
 use acacia_test::{TestWindow, WindowTestAction};
 use acacia_window::*;
 
+#[cfg(feature = "input")]
+use crate::input::TestInputError;
+
 pub(crate) fn ensure(world: &mut World) {
     if world.get_resource::<Windows>().is_none() {
         let primary = world
@@ -47,23 +50,29 @@ pub(crate) fn find(world: &World, selector: &TestWindow) -> Result<Option<Window
     }
 }
 
+#[cfg(feature = "input")]
 pub(crate) fn action(
     world: &mut World,
     selector: &TestWindow,
     action: &WindowTestAction,
-) -> Result<Vec<WindowEvent>, String> {
-    let id = find(world, selector)?;
+) -> Result<Vec<WindowEvent>, TestInputError> {
+    let id = find(world, selector).map_err(|_| TestInputError::AmbiguousWindow {
+        selector: selector.clone(),
+    })?;
     if let WindowTestAction::ExpectOpen { value } = action {
         return if id.is_some() == *value {
             Ok(Vec::new())
         } else {
-            Err(format!(
-                "test window {selector:?}: expected open={value}, actual open={}",
-                id.is_some()
-            ))
+            Err(TestInputError::WindowOpenMismatch {
+                selector: selector.clone(),
+                expected: *value,
+                actual: id.is_some(),
+            })
         };
     }
-    let id = id.ok_or_else(|| format!("test window {selector:?} is not open"))?;
+    let id = id.ok_or_else(|| TestInputError::WindowSelectorNotOpen {
+        selector: selector.clone(),
+    })?;
     ensure(world);
     let mut events = Vec::new();
     match *action {
@@ -87,7 +96,7 @@ pub(crate) fn action(
         }
         WindowTestAction::Resize { width, height } => {
             if width == 0 || height == 0 {
-                return Err("test window dimensions must be positive".into());
+                return Err(TestInputError::NonPositiveWindowDimensions { width, height });
             }
             resize(world, id, width, height);
             events.push(WindowEvent {

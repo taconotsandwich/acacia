@@ -9,7 +9,7 @@ use acacia_test::{
     EvidenceResponse, FailureKind, TestFailure,
 };
 
-use super::{Evidence, EvidenceStore, MemoryEvidenceStore};
+use super::{Evidence, EvidenceError, EvidenceStore, MemoryEvidenceStore};
 
 /// Bounded file transfer for a browser or device worker. All paths are virtual;
 /// the desktop runner copies reviewed baselines in and retained evidence out.
@@ -26,7 +26,7 @@ impl RemoteEvidence {
         Ok(Self { store, uploaded: 0 })
     }
 
-    pub fn evidence(&self, id: &str, update: bool) -> Result<Evidence, String> {
+    pub fn evidence(&self, id: &str, update: bool) -> Result<Evidence, EvidenceError> {
         Evidence::with_store(
             "/artifacts".into(),
             Path::new("/project"),

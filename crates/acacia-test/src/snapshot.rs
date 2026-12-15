@@ -1,5 +1,22 @@
+use std::fmt;
+
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum SnapshotToleranceError {
+    InvalidTolerance { absolute: f64, relative: f64 },
+}
+
+impl fmt::Display for SnapshotToleranceError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::InvalidTolerance { .. } => f.write_str("snapshot tolerances must be finite and nonnegative"),
+        }
+    }
+}
+
+impl std::error::Error for SnapshotToleranceError {}
 
 #[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Serialize)]
 #[serde(default, deny_unknown_fields)]
@@ -9,14 +26,17 @@ pub struct SnapshotTolerance {
 }
 
 impl SnapshotTolerance {
-    pub fn validate(self) -> Result<(), String> {
+    pub fn validate(self) -> Result<(), SnapshotToleranceError> {
         if [self.absolute, self.relative]
             .iter()
             .all(|value| value.is_finite() && *value >= 0.0)
         {
             Ok(())
         } else {
-            Err("snapshot tolerances must be finite and nonnegative".into())
+            Err(SnapshotToleranceError::InvalidTolerance {
+                absolute: self.absolute,
+                relative: self.relative,
+            })
         }
     }
 }
@@ -34,7 +54,7 @@ pub fn compare_snapshot(
     expected: &Value,
     actual: &Value,
     tolerance: SnapshotTolerance,
-) -> Result<Vec<SnapshotDifference>, String> {
+) -> Result<Vec<SnapshotDifference>, SnapshotToleranceError> {
     tolerance.validate()?;
     let mut differences = Vec::new();
     compare(expected, actual, "", tolerance, &mut differences);

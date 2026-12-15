@@ -6,13 +6,26 @@ use std::{
     time::{Duration, Instant},
 };
 
+use super::PackagedPlayerError;
+
+const ACCEPT_TIMEOUT_SECS: u64 = 15;
+
 /// Serve one Player test session on `port`. `data_dir` is the packed project
 /// data the platform resolved, or `None` to discover it beside the executable
 /// with the user `overrides` the entry point read.
-pub fn run_packaged_player_tcp(port: u16, data_dir: Option<PathBuf>, overrides: EnvOverrides) -> Result<(), String> {
+pub fn run_packaged_player_tcp(
+    port: u16,
+    data_dir: Option<PathBuf>,
+    overrides: EnvOverrides,
+) -> Result<(), PackagedPlayerError> {
     let listener = TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, port))
-        .map_err(|error| format!("bind Player test transport: {error}"))?;
-    serve_listener(listener, Instant::now() + Duration::from_secs(15), data_dir, overrides)
+        .map_err(|source| PackagedPlayerError::Bind { port, source })?;
+    serve_listener(
+        listener,
+        Instant::now() + Duration::from_secs(ACCEPT_TIMEOUT_SECS),
+        data_dir,
+        overrides,
+    )
 }
 
 fn serve_listener(
@@ -20,8 +33,10 @@ fn serve_listener(
     deadline: Instant,
     data_dir: Option<PathBuf>,
     overrides: EnvOverrides,
-) -> Result<(), String> {
-    listener.set_nonblocking(true).map_err(|error| error.to_string())?;
+) -> Result<(), PackagedPlayerError> {
+    listener
+        .set_nonblocking(true)
+        .map_err(PackagedPlayerError::ConfigureTransport)?;
     let stream = loop {
         match listener.accept() {
             Ok((stream, _)) => break stream,
@@ -29,26 +44,30 @@ fn serve_listener(
                 std::thread::sleep(Duration::from_millis(10));
             }
             Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
-                return Err("Player test transport did not connect within 15 seconds".into());
+                return Err(PackagedPlayerError::AcceptTimeout {
+                    timeout_secs: ACCEPT_TIMEOUT_SECS,
+                });
             }
-            Err(error) => return Err(format!("accept Player test transport: {error}")),
+            Err(source) => return Err(PackagedPlayerError::Accept(source)),
         }
     };
     drop(listener);
-    stream.set_nonblocking(false).map_err(|error| error.to_string())?;
+    stream
+        .set_nonblocking(false)
+        .map_err(PackagedPlayerError::ConfigureTransport)?;
     stream
         .set_read_timeout(Some(Duration::from_secs(30)))
-        .map_err(|error| error.to_string())?;
+        .map_err(PackagedPlayerError::ConfigureTransport)?;
     stream
         .set_write_timeout(Some(Duration::from_secs(30)))
-        .map_err(|error| error.to_string())?;
-    let reader = stream.try_clone().map_err(|error| error.to_string())?;
+        .map_err(PackagedPlayerError::ConfigureTransport)?;
+    let reader = stream.try_clone().map_err(PackagedPlayerError::ConfigureTransport)?;
     crate::worker::serve(
         BufReader::new(reader),
         stream,
-        &mut super::PlayerWorker::remote(data_dir, overrides).map_err(|error| error.to_string())?,
+        &mut super::PlayerWorker::remote(data_dir, overrides).map_err(PackagedPlayerError::RemoteSetup)?,
     )
-    .map_err(|error| format!("serve Player test transport: {error}"))
+    .map_err(PackagedPlayerError::Serve)
 }
 
 #[cfg(test)]

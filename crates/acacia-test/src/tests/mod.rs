@@ -44,20 +44,50 @@ fn invalid_clock_and_budget_metadata_is_rejected_before_execution() {
     for delta in [0.0, -1.0, f32::NAN, f32::INFINITY, 0.2] {
         let mut test = descriptor();
         test.options.frame_delta_secs = delta;
-        assert!(test.validate().is_err());
+        assert!(matches!(
+            test.validate(),
+            Err(TestDescriptorError::InvalidOptions {
+                source: TestOptionsError::InvalidDelta {
+                    field: "frame_delta_secs",
+                    ..
+                },
+                ..
+            })
+        ));
         test.options.frame_delta_secs = 0.01;
         test.options.fixed_delta_secs = Some(delta);
-        assert!(test.validate().is_err());
+        assert!(matches!(
+            test.validate(),
+            Err(TestDescriptorError::InvalidOptions {
+                source: TestOptionsError::InvalidDelta {
+                    field: "fixed_delta_secs",
+                    ..
+                },
+                ..
+            })
+        ));
     }
     let mut test = descriptor();
     test.options.max_frames = 0;
-    assert!(test.validate().is_err());
+    assert!(matches!(
+        test.validate(),
+        Err(TestDescriptorError::InvalidOptions {
+            source: TestOptionsError::ZeroBudget { max_frames: 0, .. },
+            ..
+        })
+    ));
     test.options = TestOptions::default();
     test.options.timeout_ms = 0;
-    assert!(test.validate().is_err());
+    assert!(matches!(
+        test.validate(),
+        Err(TestDescriptorError::InvalidOptions {
+            source: TestOptionsError::ZeroBudget { timeout_ms: 0, .. },
+            ..
+        })
+    ));
     test.options = TestOptions::default();
     test.id = " ".into();
-    assert!(test.validate().is_err());
+    assert_eq!(test.validate(), Err(TestDescriptorError::EmptyIdentity));
 }
 
 #[test]

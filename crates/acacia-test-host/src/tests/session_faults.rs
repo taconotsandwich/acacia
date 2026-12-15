@@ -57,7 +57,7 @@ impl Host for GameplayHost {
             "fixture has no input",
         ))
     }
-    fn step(&mut self) -> Result<(), String> {
+    fn step(&mut self) -> Result<(), crate::HostError> {
         self.frame += 1;
         run_native_update(&mut self.world, &self.registry);
         Ok(())
@@ -69,12 +69,12 @@ impl Host for GameplayHost {
     fn is_active(&self) -> bool {
         self.active
     }
-    fn shutdown(&mut self) -> Result<(), String> {
+    fn shutdown(&mut self) -> Result<(), crate::HostError> {
         run_native_despawn_teardown(&mut self.world, &self.registry, self.entity);
         self.active = false;
         Ok(())
     }
-    fn dispatch_managed(&mut self, request: serde_json::Value) -> Result<String, String> {
+    fn dispatch_managed(&mut self, request: serde_json::Value) -> Result<String, crate::HostError> {
         Ok(serde_json::json!({"status": if request["op"] == "start" {"running"} else {"passed"}}).to_string())
     }
 }

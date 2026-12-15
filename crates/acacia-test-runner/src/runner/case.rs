@@ -80,7 +80,7 @@ pub(super) fn run_case(
     let operation = (|| {
         descriptor
             .validate()
-            .map_err(|message| TestFailure::new(FailureKind::Setup, message))?;
+            .map_err(|error| TestFailure::new(FailureKind::Setup, error.to_string()))?;
         std::fs::create_dir_all(artifacts).map_err(infrastructure)?;
         let user_data = tempfile::tempdir().map_err(infrastructure)?;
         let timeout = Duration::from_millis(descriptor.options.timeout_ms);

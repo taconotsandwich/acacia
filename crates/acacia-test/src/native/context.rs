@@ -119,7 +119,9 @@ impl TestContext {
         value: T,
         tolerance: crate::SnapshotTolerance,
     ) -> Result<(), TestFailure> {
-        tolerance.validate().map_err(TestFailure::assertion)?;
+        tolerance
+            .validate()
+            .map_err(|error| TestFailure::assertion(error.to_string()))?;
         let value = serde_json::to_value(value).map_err(|error| {
             TestFailure::new(FailureKind::Script, format!("cannot serialize selected state: {error}"))
         })?;
@@ -150,7 +152,9 @@ impl TestContext {
         compare: Option<crate::ImageTolerance>,
     ) -> Result<(), TestFailure> {
         if let Some(tolerance) = compare {
-            tolerance.validate().map_err(TestFailure::assertion)?;
+            tolerance
+                .validate()
+                .map_err(|error| TestFailure::assertion(error.to_string()))?;
         }
         let caller = std::panic::Location::caller();
         self.commands.push(TestCommand::CaptureFrame {
