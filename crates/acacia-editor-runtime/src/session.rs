@@ -2,7 +2,7 @@ use std::any::Any;
 use std::ops::{Deref, DerefMut};
 use std::path::PathBuf;
 
-use acacia_app::{App, ShutdownFailure};
+use acacia_app::{App, ShutdownError};
 use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_editor_play::PlayWorldTracker;
@@ -115,7 +115,7 @@ type ManagedReload = fn(&mut App) -> Result<acacia_runtime::ManagedPlayScriptRel
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(super) enum OwnedAppFinishError {
     ManagedCleanup(String),
-    Shutdown(ShutdownFailure),
+    Shutdown(ShutdownError),
 }
 
 impl std::fmt::Display for OwnedAppFinishError {

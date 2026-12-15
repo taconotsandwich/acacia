@@ -2,7 +2,7 @@ use acacia_app::App;
 #[cfg(all(test, any(feature = "acacia-rendering2d", feature = "acacia-video")))]
 use acacia_app::MinimalPlugins;
 #[cfg(not(target_arch = "wasm32"))]
-use acacia_app::{AppExit, ShutdownFailure};
+use acacia_app::{AppExit, ShutdownError};
 use acacia_ecs::Resource;
 pub use acacia_engine_identity::{EngineBuildIdentity, compiled as engine_identity};
 
@@ -254,7 +254,7 @@ pub enum AppPreparationError {
     StartupAndShutdown {
         #[source]
         startup: StartupError,
-        shutdown: acacia_app::ShutdownFailure,
+        shutdown: acacia_app::ShutdownError,
     },
 }
 
@@ -264,12 +264,12 @@ pub enum HeadlessRunError {
     #[error("startup failed: {0}")]
     Startup(#[source] StartupError),
     #[error("shutdown failed: {0}")]
-    Shutdown(#[source] ShutdownFailure),
+    Shutdown(#[source] ShutdownError),
     #[error("startup failed: {startup}; shutdown also failed: {shutdown}")]
     StartupAndShutdown {
         #[source]
         startup: StartupError,
-        shutdown: ShutdownFailure,
+        shutdown: ShutdownError,
     },
 }
 
@@ -423,7 +423,7 @@ impl HeadlessAppOwner {
         self.0.as_mut().expect("headless app ownership was consumed")
     }
 
-    fn shutdown(mut self) -> Result<(), ShutdownFailure> {
+    fn shutdown(mut self) -> Result<(), ShutdownError> {
         let Some(mut app) = self.0.take() else {
             return Ok(());
         };
@@ -443,7 +443,7 @@ impl Drop for HeadlessAppOwner {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-fn with_headless_shutdown<R>(app: App, operation: impl FnOnce(&mut App) -> R) -> Result<R, ShutdownFailure> {
+fn with_headless_shutdown<R>(app: App, operation: impl FnOnce(&mut App) -> R) -> Result<R, ShutdownError> {
     let mut owner = HeadlessAppOwner::new(app);
     let result = operation(owner.app_mut());
     owner.shutdown()?;
@@ -451,7 +451,7 @@ fn with_headless_shutdown<R>(app: App, operation: impl FnOnce(&mut App) -> R) ->
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-fn run_headless_app_once(app: App) -> Result<i32, ShutdownFailure> {
+fn run_headless_app_once(app: App) -> Result<i32, ShutdownError> {
     let exit = app.world.resource::<AppExit>().clone();
     with_headless_shutdown(app, App::run_once)?;
     Ok(exit.exit_code().unwrap_or(0))
@@ -475,7 +475,7 @@ pub enum ServerRunError {
     StartupAndShutdown {
         #[source]
         startup: StartupError,
-        shutdown: ShutdownFailure,
+        shutdown: ShutdownError,
     },
     #[error("{0}")]
     Loop(#[from] ServerLoopError),
@@ -516,7 +516,7 @@ pub enum NativeRunError {
     StartupAndShutdown {
         #[source]
         startup: StartupError,
-        shutdown: ShutdownFailure,
+        shutdown: ShutdownError,
     },
     #[error("window runtime failed: {0}")]
     Winit(#[source] acacia_winit::WinitError),

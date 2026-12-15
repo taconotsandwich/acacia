@@ -80,3 +80,23 @@ fn boot_applies_project_settings() {
     );
     host.shutdown().expect("host should shut down");
 }
+
+#[test]
+fn host_shutdown_returns_app_shutdown_error_and_run_error_exposes_it_as_source() {
+    use core::error::Error as _;
+
+    let image = empty_image();
+    let mut host = Host::boot(&image, SEED).expect("host should boot");
+    host.app_mut().add_shutdown_hook("failing-hook", |_| Err("boom".into()));
+    let shutdown_error: acacia_app::ShutdownError = host.shutdown().unwrap_err();
+    assert_eq!(shutdown_error.len(), 1);
+
+    let run_error = crate::RunError::from(shutdown_error.clone());
+    assert!(run_error.to_string().contains("host shutdown failed:"));
+    assert_eq!(
+        run_error
+            .source()
+            .and_then(|s| s.downcast_ref::<acacia_app::ShutdownError>()),
+        Some(&shutdown_error)
+    );
+}

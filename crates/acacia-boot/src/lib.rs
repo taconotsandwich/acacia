@@ -26,7 +26,7 @@ mod world;
 pub use acacia_app::AppExit;
 pub use acacia_engine_identity::{EngineBuildIdentity, compiled as engine_identity};
 pub use alloc_arena::ArenaAllocator;
-pub use error::{BootError, RunError, ShutdownError, TickError};
+pub use error::{BootError, RunError, TickError};
 pub use host::{Host, TickStatus, run_headless_once, run_ticks};
 pub use image::{BootContent, ScopedSettingPathError, decode_boot_content, scoped_setting_identity};
 pub use scripts::{

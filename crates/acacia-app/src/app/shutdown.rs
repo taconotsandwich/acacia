@@ -22,7 +22,7 @@ struct ShutdownHooks(Vec<ShutdownHookRecord>);
 
 impl Resource for ShutdownHooks {}
 
-struct ShutdownResult(Result<(), ShutdownFailure>);
+struct ShutdownResult(Result<(), ShutdownError>);
 
 impl Resource for ShutdownResult {}
 
@@ -46,7 +46,7 @@ impl App {
         self
     }
 
-    pub fn shutdown(&mut self) -> Result<(), ShutdownFailure> {
+    pub fn shutdown(&mut self) -> Result<(), ShutdownError> {
         if let Some(result) = self.world.get_resource::<ShutdownResult>() {
             return result.0.clone();
         }
@@ -81,7 +81,7 @@ impl App {
         let result = if failures.is_empty() {
             Ok(())
         } else {
-            Err(ShutdownFailure { failures })
+            Err(ShutdownError { failures })
         };
         self.world.insert_resource(ShutdownResult(result.clone()));
         result
@@ -89,11 +89,11 @@ impl App {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct ShutdownFailure {
+pub struct ShutdownError {
     failures: Vec<ShutdownHookError>,
 }
 
-impl ShutdownFailure {
+impl ShutdownError {
     pub fn failures(&self) -> &[ShutdownHookError] {
         &self.failures
     }
@@ -107,7 +107,7 @@ impl ShutdownFailure {
     }
 }
 
-impl fmt::Display for ShutdownFailure {
+impl fmt::Display for ShutdownError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{} shutdown hook(s) failed", self.failures.len())?;
         for failure in &self.failures {
@@ -117,7 +117,7 @@ impl fmt::Display for ShutdownFailure {
     }
 }
 
-impl core::error::Error for ShutdownFailure {}
+impl core::error::Error for ShutdownError {}
 
 #[derive(Clone, Debug)]
 pub struct ShutdownHookError {

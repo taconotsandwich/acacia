@@ -27,7 +27,7 @@ Package: none. Zone: runtime.
 | `image` | `decode_boot_content` into `BootContent`; `scoped_setting_identity` maps a settings path to its `SettingsScope` (project or player) and key |
 | `scripts` | `wire_scripts`, `route_pending_scripts` and its frame-end pass (`install_pending_script_attach_pass`), `AttachFailures`, the registry handles |
 | `world` | `load_startup_node`: reads a binary node file into the world and records it in `LoadedNodeRegistry` |
-| `error` | `BootError`, `TickError`, `ShutdownError`, `RunError` |
+| `error` | `BootError`, `TickError`, `RunError` |
 | `ffi` (`bare`) | The four `acacia_host_*` exports over one static `Host`; `src/ffi/hooks.rs` calls the firmware's `acacia_host_on_panic` and `acacia_host_log` |
 | `shell_libc` (`desktop`) | `run`: `parse_args`, `locate_content_image`, `seed_from_env_or_clock`; `LibcAllocator`, `panic_abort` |
 | `alloc_arena` | `ArenaAllocator<N>`: `talc` over an inline byte array behind a spin lock |

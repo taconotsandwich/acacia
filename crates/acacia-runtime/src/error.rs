@@ -20,7 +20,7 @@ pub(crate) enum RuntimeError {
     WebBootAndShutdown {
         #[source]
         boot: Box<RuntimeError>,
-        shutdown: acacia_app::ShutdownFailure,
+        shutdown: acacia_app::ShutdownError,
     },
     #[cfg(target_arch = "wasm32")]
     #[error("{0}")]

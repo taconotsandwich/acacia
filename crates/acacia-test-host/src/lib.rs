@@ -35,7 +35,7 @@ pub enum HostError {
     ClockNotInstalled,
     NoManagedRuntime,
     Step(acacia_app::TickPanic),
-    Shutdown(acacia_app::ShutdownFailure),
+    Shutdown(acacia_app::ShutdownError),
     ManagedDispatch(Box<dyn std::error::Error + Send + Sync>),
     Backend(Box<dyn std::error::Error + Send + Sync>),
 }
@@ -82,8 +82,8 @@ impl From<acacia_app::TickPanic> for HostError {
     }
 }
 
-impl From<acacia_app::ShutdownFailure> for HostError {
-    fn from(source: acacia_app::ShutdownFailure) -> Self {
+impl From<acacia_app::ShutdownError> for HostError {
+    fn from(source: acacia_app::ShutdownError) -> Self {
         Self::Shutdown(source)
     }
 }

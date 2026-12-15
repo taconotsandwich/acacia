@@ -1,6 +1,6 @@
 use std::time::{Duration, Instant};
 
-use acacia_app::{App, AppExit, ShutdownFailure, TickPanic, Time};
+use acacia_app::{App, AppExit, ShutdownError, TickPanic, Time};
 use acacia_ecs::FixedTimestep;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -33,12 +33,12 @@ pub enum ServerLoopError {
     #[error("{0}")]
     Tick(#[source] TickPanic),
     #[error("dedicated-server shutdown failed: {0}")]
-    Shutdown(#[source] ShutdownFailure),
+    Shutdown(#[source] ShutdownError),
     #[error("dedicated-server run failed: {run}; shutdown also failed: {shutdown}")]
     RunAndShutdown {
         #[source]
         run: Box<ServerLoopError>,
-        shutdown: ShutdownFailure,
+        shutdown: ShutdownError,
     },
 }
 
@@ -89,7 +89,7 @@ impl ServerAppOwner {
         self.0.as_mut().expect("server app ownership was consumed")
     }
 
-    fn shutdown(mut self) -> Result<(), ShutdownFailure> {
+    fn shutdown(mut self) -> Result<(), ShutdownError> {
         let Some(mut app) = self.0.take() else {
             return Ok(());
         };

@@ -65,26 +65,11 @@ impl fmt::Display for TickError {
 
 impl core::error::Error for TickError {}
 
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct ShutdownError(pub acacia_app::ShutdownFailure);
-
-impl fmt::Display for ShutdownError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "host shutdown failed: {}", self.0)
-    }
-}
-
-impl core::error::Error for ShutdownError {
-    fn source(&self) -> Option<&(dyn core::error::Error + 'static)> {
-        Some(&self.0)
-    }
-}
-
 #[derive(Debug)]
 pub enum RunError {
     Boot(BootError),
     Tick(TickError),
-    Shutdown(ShutdownError),
+    Shutdown(acacia_app::ShutdownError),
 }
 
 impl fmt::Display for RunError {
@@ -92,7 +77,7 @@ impl fmt::Display for RunError {
         match self {
             Self::Boot(error) => error.fmt(f),
             Self::Tick(error) => error.fmt(f),
-            Self::Shutdown(error) => error.fmt(f),
+            Self::Shutdown(error) => write!(f, "host shutdown failed: {error}"),
         }
     }
 }
@@ -119,8 +104,8 @@ impl From<TickError> for RunError {
     }
 }
 
-impl From<ShutdownError> for RunError {
-    fn from(error: ShutdownError) -> Self {
+impl From<acacia_app::ShutdownError> for RunError {
+    fn from(error: acacia_app::ShutdownError) -> Self {
         Self::Shutdown(error)
     }
 }
