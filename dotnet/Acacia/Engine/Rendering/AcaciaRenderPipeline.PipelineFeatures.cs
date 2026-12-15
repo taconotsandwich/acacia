@@ -8,24 +8,6 @@ using Acacia.Engine.Rendering3D;
 
 namespace Acacia.Engine.Rendering;
 
-public sealed class AcaciaUIOverlayFeatureAsset : AcaciaRendererFeatureAsset
-{
-    public override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.UIOverlay;
-    public override string DisplayName => "UI Overlay";
-}
-
-public sealed class AcaciaUIScreenCameraFeatureAsset : AcaciaRendererFeatureAsset
-{
-    public override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.UIScreenCamera;
-    public override string DisplayName => "UI Screen Camera";
-}
-
-public sealed class AcaciaUIWorldSpaceFeatureAsset : AcaciaRendererFeatureAsset
-{
-    public override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.UIWorldSpace;
-    public override string DisplayName => "UI World Space";
-}
-
 /// <summary>Runtime access to the native Acacia render pipeline feature list.</summary>
 public static class AcaciaRenderPipeline
 {

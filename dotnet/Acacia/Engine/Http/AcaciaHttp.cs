@@ -1,51 +1,7 @@
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_HTTP
-using System.Net;
 using System.Text.Json.Serialization.Metadata;
 
 namespace Acacia.Engine.Http;
-
-public enum AcaciaHttpError : byte
-{
-    Timeout,
-    RequestTooLarge,
-    ResponseTooLarge,
-    InvalidJson,
-    NonSuccessStatus,
-}
-
-public sealed class AcaciaHttpException : Exception
-{
-    internal AcaciaHttpException(
-        AcaciaHttpError error,
-        string message,
-        HttpStatusCode? statusCode = null,
-        Exception? innerException = null)
-        : base(message, innerException)
-    {
-        Error = error;
-        StatusCode = statusCode;
-    }
-
-    public AcaciaHttpError Error { get; }
-    public HttpStatusCode? StatusCode { get; }
-}
-
-public sealed record AcaciaHttpOptions
-{
-    public TimeSpan RequestTimeout { get; init; } = TimeSpan.FromSeconds(30);
-    public int MaxRequestBodyBytes { get; init; } = 1024 * 1024;
-    public int MaxResponseBodyBytes { get; init; } = 4 * 1024 * 1024;
-
-    internal void Validate()
-    {
-        if (RequestTimeout <= TimeSpan.Zero || RequestTimeout == Timeout.InfiniteTimeSpan)
-            throw new ArgumentOutOfRangeException(nameof(RequestTimeout));
-        if (MaxRequestBodyBytes is <= 0 or > 256 * 1024 * 1024)
-            throw new ArgumentOutOfRangeException(nameof(MaxRequestBodyBytes));
-        if (MaxResponseBodyBytes is <= 0 or > 256 * 1024 * 1024)
-            throw new ArgumentOutOfRangeException(nameof(MaxResponseBodyBytes));
-    }
-}
 
 public static partial class AcaciaHttp
 {

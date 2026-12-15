@@ -2,8 +2,6 @@ using Acacia.Engine.Serialization;
 
 namespace Acacia.Engine.Persistence;
 
-public delegate void OptionsChangedHandler<T>(T options) where T : class, new();
-
 public static class Options
 {
     private static readonly object RefreshersGate = new();

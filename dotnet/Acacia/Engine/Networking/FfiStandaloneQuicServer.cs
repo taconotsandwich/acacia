@@ -1,0 +1,12 @@
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NETWORKING
+using System.Runtime.InteropServices;
+
+namespace Acacia.Engine;
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiStandaloneQuicServer
+{
+    public ulong Handle;
+    public ulong ValidatorLease;
+}
+#endif

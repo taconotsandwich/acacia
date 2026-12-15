@@ -15,6 +15,3 @@ public readonly record struct AnimationClipSource(
             throw new ArgumentException("An assigned retarget map must not be empty.", parameterName);
     }
 }
-
-[AssetCatalogType("acacia.animation3d.retargetmap")]
-public sealed class RetargetMapAsset : Asset;

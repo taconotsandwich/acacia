@@ -1,28 +1,10 @@
 #nullable enable
 
-using System;
 using System.Numerics;
 using Acacia.Engine.Mathematics;
 using AcaciaPlane = Acacia.Engine.Mathematics.Plane;
 
 namespace Acacia.Engine;
-
-/// <summary>RAII scope guard restoring style or transform state on <see cref="Gizmos3D"/>.</summary>
-public readonly struct GizmoScope3D : IDisposable
-{
-    private readonly GizmoCommandWriter? _writer;
-    private readonly ulong _token;
-    private readonly bool _isStyle;
-
-    internal GizmoScope3D(GizmoCommandWriter writer, ulong token, bool isStyle)
-    {
-        _writer = writer;
-        _token = token;
-        _isStyle = isStyle;
-    }
-
-    public void Dispose() => _writer?.PopScope(_token, _isStyle);
-}
 
 /// <summary>Immediate and timed 3D debug/gameplay gizmo drawing API.</summary>
 public static class Gizmos3D

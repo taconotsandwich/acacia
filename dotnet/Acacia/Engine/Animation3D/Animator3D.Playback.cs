@@ -1,7 +1,6 @@
 #nullable enable
 using System.Numerics;
 using Acacia.Engine.Animation;
-using Acacia.Engine.Mathematics;
 
 namespace Acacia.Engine.Animation3D;
 
@@ -437,12 +436,4 @@ public sealed partial class Animator3D
         if (owner == PlaybackOwner.None)
             throw new ArgumentException("Playback owner is empty.", argumentName);
     }
-}
-
-/// <summary>What looking a parameter up on an animator's graph found.</summary>
-internal enum PoseParameterLookup
-{
-    Found,
-    GraphPending,
-    Unknown,
 }

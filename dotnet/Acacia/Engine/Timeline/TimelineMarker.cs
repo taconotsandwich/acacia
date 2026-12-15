@@ -49,19 +49,3 @@ public sealed class TimelineMarker
     /// <summary>Marker payload. Payload values are strings to keep TOML and API shape deterministic.</summary>
     public IReadOnlyDictionary<string, string> Payload => _payloadView;
 }
-
-/// <summary>Event emitted when a timeline finishes finite playback.</summary>
-public readonly record struct TimelineFinishedEvent(Node? Entity, AssetId Timeline);
-
-/// <summary>Marker event emitted by <see cref="TimelinePlayer"/>.</summary>
-public readonly record struct TimelineMarkerEvent(
-    TimelineMarkerId Id,
-    MarkerTypeId TypeId,
-    TimelineBindingId? BindingId,
-    IReadOnlyDictionary<string, string> Payload);
-
-/// <summary>Optional runtime handler for custom marker types.</summary>
-public interface ITimelineMarkerHandler
-{
-    void OnMarker(TimelineMarkerEvent marker);
-}

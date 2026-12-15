@@ -11,40 +11,6 @@ using System.Collections.ObjectModel;
 
 namespace Acacia.Engine.Networking;
 
-/// <summary>
-/// Immutable snapshot of the native network runtime counters. Counters are
-/// monotonic until the world-owned network session is rebuilt.
-/// </summary>
-public readonly record struct NetStats(
-    ulong ConnectCommands,
-    ulong CancelConnectCommands,
-    ulong DisconnectCommands,
-    ulong SendCommands,
-    ulong BroadcastCommands,
-    ulong CommandBackpressure,
-    ulong CommandByteBackpressure,
-    ulong CommandDisconnected,
-    ulong TransportErrors,
-    ulong ConnectionsOpened,
-    ulong ConnectionsClosed,
-    ulong FramesSent,
-    ulong BytesSent,
-    ulong TransportPayloadsReceived,
-    ulong BytesReceived,
-    ulong FramesReceived,
-    ulong FrameDecodeErrors,
-    ulong PartialFrames,
-    ulong UnknownMessageIds,
-    ulong RawMessagesRouted,
-    ulong RawInboxMessagesDropped,
-    ulong RawInboxBytesDropped,
-    ulong TypedMessagesRouted,
-    ulong TypedInboxMessagesDropped,
-    ulong TypedInboxBytesDropped,
-    ulong TypedDecodeErrors,
-    ulong TapMessagesDropped,
-    ulong TapBytesDropped);
-
 public sealed partial class NetSession {
 
     private NetStats _stats;

@@ -1,0 +1,13 @@
+#nullable enable
+
+namespace Acacia.Engine.Animation3D;
+
+public sealed record AnimationIKTwoBoneNodeDescriptor(
+    AnimationNodeId Id,
+    AnimationNodeId Input,
+    BoneIndex Root,
+    BoneIndex Mid,
+    BoneIndex Tip,
+    AnimationParameterId Target,
+    AnimationParameterId Pole,
+    AnimationParameterId Weight) : AnimationNodeDescriptor(Id, AnimationNodeKind.IKTwoBone);

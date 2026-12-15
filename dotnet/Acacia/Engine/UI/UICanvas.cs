@@ -11,35 +11,6 @@ using Acacia.Engine.Serialization;
 namespace Acacia.Engine.UI;
 
 /// <summary>
-/// Render mode for a UICanvas component. Controls how the canvas is
-/// composited into the final frame.
-/// </summary>
-public enum RenderMode : byte
-{
-    ScreenSpaceOverlay = 0,
-    ScreenSpaceCamera = 1,
-    WorldSpace = 2,
-}
-
-public enum CanvasScaleMode : byte
-{
-    ConstantPixelSize = 0,
-    ScaleWithScreenSize = 1,
-    /// <summary>
-    /// A CSS pixel is 1/96 inch on the monitor the canvas is drawn on; a
-    /// monitor that reports no density keeps one CSS pixel per logical pixel.
-    /// </summary>
-    ConstantPhysicalSize = 2,
-}
-
-public enum CanvasScreenMatchMode : byte
-{
-    MatchWidthOrHeight = 0,
-    Expand = 1,
-    Shrink = 2,
-}
-
-/// <summary>
 /// A UICanvas component attached to an entity. Controls the render mode
 /// and sort order for an in-world or screen-space UI document.
 /// </summary>

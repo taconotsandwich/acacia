@@ -3,22 +3,6 @@ using System.Runtime.Loader;
 
 namespace Acacia.Engine.Serialization;
 
-/// <summary>How a value-tree read treats data that does not fit the C# type.</summary>
-public enum TreeLoadMode
-{
-    /// <summary>An unknown key, a wrong value type, an unknown enum name or an unknown <c>[Reference]</c> type is an error naming its path.</summary>
-    Strict,
-
-    /// <summary>An unknown key is dropped, a field with a bad value keeps its value, and an unknown <c>[Reference]</c> type reads as null.</summary>
-    Lenient,
-}
-
-/// <summary>A generated tree read: fills <paramref name="value"/> from <paramref name="table"/>.</summary>
-public delegate void TreeRead<T>(ref T value, Dictionary<string, object> table, TreeReader reader);
-
-/// <summary>A generated tree write: the table of <paramref name="value"/>'s fields.</summary>
-public delegate Dictionary<string, object> TreeWrite<in T>(T value, TreeWriter writer);
-
 /// <summary>
 /// Writes and reads <c>[Serializable]</c> types and data assets as <c>AVAL</c> value trees,
 /// through the codec the source generator emits for each type. A missing key keeps the

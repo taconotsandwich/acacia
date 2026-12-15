@@ -1,70 +1,8 @@
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_HTTP_SERVER
 using System.Buffers.Binary;
 using System.Collections.ObjectModel;
-using System.Text;
 
 namespace Acacia.Engine.Http;
-
-internal sealed record NativeHttpCompletion(
-    ulong Generation,
-    ulong RequestId,
-    ushort StatusCode,
-    byte[] Body,
-    IReadOnlyList<KeyValuePair<string, string>> Headers)
-{
-    internal static long EstimateBytes(HttpBackendResponse response)
-    {
-        long bytes = response.Body.Length + 12L;
-        foreach ((string name, IReadOnlyList<string> values) in response.Headers)
-        {
-            int nameBytes = Encoding.UTF8.GetByteCount(name);
-            foreach (string value in values)
-            {
-                bytes = checked(bytes + 8 + nameBytes + Encoding.UTF8.GetByteCount(value));
-            }
-        }
-        return bytes;
-    }
-
-    internal long EstimatedBytes
-    {
-        get
-        {
-            long bytes = Body.Length + 12L;
-            foreach (KeyValuePair<string, string> header in Headers)
-            {
-                bytes = checked(
-                    bytes
-                    + 8
-                    + Encoding.UTF8.GetByteCount(header.Key)
-                    + Encoding.UTF8.GetByteCount(header.Value));
-            }
-            return bytes;
-        }
-    }
-
-    internal static NativeHttpCompletion Create(
-        ulong generation,
-        ulong requestId,
-        HttpBackendResponse response)
-    {
-        var headers = new List<KeyValuePair<string, string>>();
-        foreach ((string name, IReadOnlyList<string> values) in response.Headers)
-        {
-            foreach (string value in values)
-                headers.Add(new KeyValuePair<string, string>(name, value));
-        }
-        return new NativeHttpCompletion(
-            generation,
-            requestId,
-            checked((ushort)response.StatusCode),
-            response.Body.ToArray(),
-            headers.AsReadOnly());
-    }
-
-    internal static NativeHttpCompletion Error(ulong generation, ulong requestId, ushort statusCode) =>
-        new(generation, requestId, statusCode, Array.Empty<byte>(), Array.Empty<KeyValuePair<string, string>>());
-}
 
 internal static class HttpNativeWire
 {
@@ -191,48 +129,6 @@ internal static class HttpNativeWire
             offset += value.Length;
         }
         return frame;
-    }
-}
-
-internal ref struct HttpNativeFrameReader
-{
-    private readonly ReadOnlySpan<byte> _frame;
-    private int _offset;
-
-    internal HttpNativeFrameReader(ReadOnlySpan<byte> frame)
-    {
-        _frame = frame;
-        _offset = 0;
-    }
-
-    internal bool IsEmpty => _offset == _frame.Length;
-
-    internal byte ReadByte() => ReadBytes(1)[0];
-
-    internal ushort ReadUInt16() => BinaryPrimitives.ReadUInt16LittleEndian(ReadBytes(2));
-
-    internal uint ReadUInt32() => BinaryPrimitives.ReadUInt32LittleEndian(ReadBytes(4));
-
-    internal ulong ReadUInt64() => BinaryPrimitives.ReadUInt64LittleEndian(ReadBytes(8));
-
-    internal int ReadLength()
-    {
-        uint value = ReadUInt32();
-        if (value > int.MaxValue)
-            throw new InvalidDataException("Native HTTP frame length exceeds managed addressable memory.");
-        return (int)value;
-    }
-
-    internal string ReadUtf8(int length) =>
-        RuntimeReferenceGuards.StrictUtf8.GetString(ReadBytes(length));
-
-    internal ReadOnlySpan<byte> ReadBytes(int length)
-    {
-        if (length < 0 || length > _frame.Length - _offset)
-            throw new InvalidDataException("Native HTTP frame is truncated.");
-        ReadOnlySpan<byte> result = _frame.Slice(_offset, length);
-        _offset += length;
-        return result;
     }
 }
 #endif

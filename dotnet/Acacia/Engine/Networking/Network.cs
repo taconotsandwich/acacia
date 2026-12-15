@@ -1,0 +1,219 @@
+// Public managed networking API. Sugar layer over `SessionManager.Default`
+// (see NetSession.cs); each call routes through the world-owned session.
+//
+// Authoritative spec for the C ABI this binds against:
+//   crates/acacia-net/src/ffi.rs
+//
+// NativeAOT compliance: no reflection, no MakeGenericType, no DynamicMethod.
+// Generic methods like `Send<T>` are allowed because the C# source generator
+// (sibling W4c agent) emits concrete instantiations at user call sites.
+
+namespace Acacia.Engine.Networking;
+
+/// <summary>
+/// User-facing networking API. Lifecycle (<c>StartServer</c>, <c>StartClient</c>,
+/// <c>StartHost</c>, <c>Stop</c>) plus typed message <c>Send</c> /
+/// <c>OnMessage</c> hooks. All operations route through the implicit
+/// <see cref="NetSession"/> exposed by <see cref="SessionManager.Default"/>.
+/// <see cref="NetSession.Create"/> creates independent managed-transport peers;
+/// native QUIC state belongs to an engine world, with isolated native peers in
+/// the explicit <see cref="NetSession.CreateStandalone()"/> harness.
+/// </summary>
+public static partial class Network
+{
+    /// <summary>Start a listening server using an explicit transport.</summary>
+    public static void StartServer(NetworkServerOptions options) => SessionManager.Default.StartServer(options);
+
+    /// <summary>Connect to a server using an explicit transport endpoint.</summary>
+    public static void StartClient(NetworkClientOptions options) => SessionManager.Default.StartClient(options);
+
+    /// <summary>Start as host using an explicit server transport.</summary>
+    public static void StartHost(NetworkServerOptions options) => SessionManager.Default.StartHost(options);
+
+    /// <summary>Stop the active session, disconnecting all peers.</summary>
+    public static void Stop()
+    {
+        if (SessionManager.TryGetExistingDefault(out NetSession? session))
+            session.Stop();
+    }
+
+    /// <summary>True while a listening server is active in the default session.</summary>
+    public static bool IsServer =>
+        SessionManager.TryGetExistingDefault(out NetSession? session) && session.IsServer;
+
+    /// <summary>True while a client is active in the default session.</summary>
+    public static bool IsClient =>
+        SessionManager.TryGetExistingDefault(out NetSession? session) && session.IsClient;
+
+    /// <summary>True while both server and client roles are active (host mode).</summary>
+    public static bool IsHost =>
+        SessionManager.TryGetExistingDefault(out NetSession? session) && session.IsHost;
+
+    /// <summary>Snapshot of currently-known connection ids in the default session.</summary>
+    public static IReadOnlyCollection<ClientId> Connections =>
+        SessionManager.TryGetExistingDefault(out NetSession? session)
+            ? session.Connections
+            : Array.Empty<ClientId>();
+
+    /// <summary>Retrieves the validated join-ticket principal for an accepted client.</summary>
+    public static bool TryGetAuthenticatedIdentity(
+        ClientId client,
+        out JoinTicketIdentity? identity) =>
+        TryGetAuthenticatedIdentityFromExistingSession(client, out identity);
+
+    private static bool TryGetAuthenticatedIdentityFromExistingSession(
+        ClientId client,
+        out JoinTicketIdentity? identity)
+    {
+        if (SessionManager.TryGetExistingDefault(out NetSession? session))
+            return session.TryGetAuthenticatedIdentity(client, out identity);
+        identity = null;
+        return false;
+    }
+
+    /// <summary>Detail carried by the most recently observed transport error.</summary>
+    public static string LastErrorDetail =>
+        SessionManager.TryGetExistingDefault(out NetSession? session)
+            ? session.LastErrorDetail
+            : string.Empty;
+
+    /// <summary>Whether <see cref="LastErrorDetail"/> was truncated by the native ABI.</summary>
+    public static bool LastErrorDetailTruncated =>
+        SessionManager.TryGetExistingDefault(out NetSession? session)
+        && session.LastErrorDetailTruncated;
+
+    /// <summary>Lifecycle events dropped from the engine-facing bounded queue.</summary>
+    public static ulong EngineEventsDropped =>
+        SessionManager.TryGetExistingDefault(out NetSession? session)
+            ? session.EngineEventsDropped
+            : 0;
+
+    /// <summary>Lifecycle events dropped from the managed-facing bounded queue.</summary>
+    public static ulong ManagedEventsDropped =>
+        SessionManager.TryGetExistingDefault(out NetSession? session)
+            ? session.ManagedEventsDropped
+            : 0;
+
+    /// <summary>Latest engine-pump snapshot of the native runtime counters.</summary>
+    public static NetStats Stats =>
+        SessionManager.TryGetExistingDefault(out NetSession? session)
+            ? session.Stats
+            : default;
+
+    /// <summary>Raised once per accepted remote peer.</summary>
+    public static event Action<ClientId> ClientConnected
+    {
+        add
+        {
+            using IDisposable admission = ManagedServiceStartGate.Enter();
+            SessionManager.Default.ClientConnected += value;
+        }
+        remove
+        {
+            if (SessionManager.TryGetExistingDefault(out NetSession? session))
+                session.ClientConnected -= value;
+        }
+    }
+
+    /// <summary>Raised once per peer-loss (graceful or otherwise).</summary>
+    public static event Action<ClientId, DisconnectReason> ClientDisconnected
+    {
+        add
+        {
+            using IDisposable admission = ManagedServiceStartGate.Enter();
+            SessionManager.Default.ClientDisconnected += value;
+        }
+        remove
+        {
+            if (SessionManager.TryGetExistingDefault(out NetSession? session))
+                session.ClientDisconnected -= value;
+        }
+    }
+
+    /// <summary>Raised whenever the transport surface reports an error.</summary>
+    public static event Action<ClientId, NetError> ConnectionError
+    {
+        add
+        {
+            using IDisposable admission = ManagedServiceStartGate.Enter();
+            SessionManager.Default.ConnectionError += value;
+        }
+        remove
+        {
+            if (SessionManager.TryGetExistingDefault(out NetSession? session))
+                session.ConnectionError -= value;
+        }
+    }
+
+    /// <summary>Send a typed message to a target group.</summary>
+    public static void Send<T>(in T message, SendTarget target, ChannelKind channel)
+        where T : struct, INetMessage
+        => SessionManager.Default.Send(in message, target, channel);
+
+    /// <summary>Send a typed message to a target group using the message type's default channel.</summary>
+    public static void Send<T>(in T message, SendTarget target)
+        where T : struct, INetMessage
+        => SessionManager.Default.Send(in message, target);
+
+    /// <summary>Send a typed message to a single connection.</summary>
+    public static void Send<T>(in T message, ClientId targetClient, ChannelKind channel)
+        where T : struct, INetMessage
+        => SessionManager.Default.Send(in message, targetClient, channel);
+
+    /// <summary>Send a typed message to a single connection using the message type's default channel.</summary>
+    public static void Send<T>(in T message, ClientId targetClient)
+        where T : struct, INetMessage
+        => SessionManager.Default.Send(in message, targetClient);
+
+    /// <summary>Broadcast a typed message to every connected peer.</summary>
+    public static void Broadcast<T>(in T message, ChannelKind channel)
+        where T : struct, INetMessage
+        => SessionManager.Default.Broadcast(in message, channel);
+
+    /// <summary>Broadcast a typed message using the message type's default channel.</summary>
+    public static void Broadcast<T>(in T message)
+        where T : struct, INetMessage
+        => SessionManager.Default.Broadcast(in message);
+
+    /// <summary>
+    /// Subscribe a handler for messages of type <typeparamref name="T"/>.
+    /// Returns an <see cref="IDisposable"/> that unregisters the handler.
+    /// </summary>
+    public static IDisposable OnMessage<T>(Action<ClientId, T> handler)
+        where T : struct, INetMessage
+        => SessionManager.Default.OnMessage(handler);
+
+    /// <summary>
+    /// W8.5 fix A8: the connection id the local app's "own client" appears
+    /// under to the runtime. Returns <see cref="ClientId.None"/> on the
+    /// server (the server does not have a peer link to itself) or before
+    /// the first connection completes.
+    /// </summary>
+    /// <remarks>
+    /// <para>Pre-W8.5 the C# side could not answer "is this entity owned by the
+    /// local client?" on clients because the local id was not surfaced
+    /// through the FFI. <see cref="NetworkIdentity.IsOwner"/> now consults
+    /// this value via a cached read.</para>
+    /// <para>W10 fix #10: this property is cached on the active
+    /// <see cref="NetSession"/> and invalidated on Connected/Disconnected
+    /// events and across Start/Stop boundaries, so a hot
+    /// <see cref="NetworkIdentity.IsOwner"/> check no longer crosses the
+    /// FFI on every replicated entity per tick.</para>
+    /// </remarks>
+    public static ClientId LocalClientId =>
+        SessionManager.TryGetExistingDefault(out NetSession? session)
+            ? session.LocalClientId
+            : ClientId.None;
+
+    /// <summary>Send generated raw payload bytes to a single connection.</summary>
+    public static uint SendRaw(ClientId targetClient, ulong typeId, ChannelKind channel, ReadOnlySpan<byte> payload) =>
+        SessionManager.Default.SendRaw(targetClient, typeId, channel, payload);
+
+    /// <summary>Broadcast generated raw payload bytes to every connected peer.</summary>
+    public static uint BroadcastRaw(ulong typeId, ChannelKind channel, ReadOnlySpan<byte> payload) =>
+        SessionManager.Default.BroadcastRaw(typeId, channel, payload);
+
+    /// <summary>Send generated RPC payload bytes through the active session.</summary>
+    public static uint SendRpcRaw(ulong typeId, byte targetKind, ulong targetConn, ReadOnlySpan<byte> payload) =>
+        SessionManager.Default.SendRpcRaw(typeId, targetKind, targetConn, payload);
+}
