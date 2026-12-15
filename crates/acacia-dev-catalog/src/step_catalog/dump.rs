@@ -75,7 +75,7 @@ pub(super) fn read(root: &Path) -> Result<Dump, super::StepCatalogError> {
     let output =
         run_captured_command(&mut command, VERIFIER_HELPER_TIMEOUT).map_err(super::StepCatalogError::JustDumpSpawn)?;
     if !output.status.success() {
-        return Err(super::StepCatalogError::JustDumpFailed {
+        return Err(super::StepCatalogError::JustDumpNonZeroExit {
             status: output.status,
             stderr: String::from_utf8_lossy(&output.stderr).trim().to_owned(),
         });

@@ -58,8 +58,8 @@ pub fn prepare(root: &Path, destination: &Path) -> Result<PathBuf, PlayImageBenc
     fs::write(destination.join("host-build.stdout.jsonl"), &output.stdout)?;
     fs::write(destination.join("host-build.stderr.txt"), &output.stderr)?;
     if !output.status.success() {
-        return Err(PlayImageBenchmarkError::HostBuildFailed {
-            status: output.status.to_string(),
+        return Err(PlayImageBenchmarkError::HostBuildNonZeroExit {
+            status: output.status,
             stderr: String::from_utf8_lossy(&output.stderr).into_owned(),
         });
     }
@@ -144,7 +144,8 @@ pub(super) fn inventory(root: &Path) -> Result<BTreeMap<PathBuf, String>, PlayIm
             .env_remove("GIT_COMMON_DIR")
             .output()?;
         if !output.status.success() {
-            return Err(PlayImageBenchmarkError::GitLsFilesFailed {
+            return Err(PlayImageBenchmarkError::GitLsFilesNonZeroExit {
+                status: output.status,
                 stderr: String::from_utf8_lossy(&output.stderr).into_owned(),
             });
         }

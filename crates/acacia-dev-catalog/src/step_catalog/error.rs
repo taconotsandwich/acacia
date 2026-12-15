@@ -15,7 +15,7 @@ pub enum StepCatalogError {
     Rows(Box<RowsError>),
     StepNeed(StepNeedError),
     JustDumpSpawn(io::Error),
-    JustDumpFailed { status: ExitStatus, stderr: String },
+    JustDumpNonZeroExit { status: ExitStatus, stderr: String },
     ParseJustDump(serde_json::Error),
     ParseFixtureEnv(serde_json::Error),
     InvalidRecipe(RecipeError),
@@ -36,7 +36,7 @@ impl fmt::Display for StepCatalogError {
             Self::Rows(error) => error.fmt(f),
             Self::StepNeed(error) => error.fmt(f),
             Self::JustDumpSpawn(error) => write!(f, "read the just verifier catalog: {error}"),
-            Self::JustDumpFailed { status, stderr } => {
+            Self::JustDumpNonZeroExit { status, stderr } => {
                 write!(
                     f,
                     "read the just verifier catalog: just --dump failed with {status}: {stderr}"
@@ -76,7 +76,7 @@ impl std::error::Error for StepCatalogError {
             Self::ParseJustDump(error) | Self::ParseFixtureEnv(error) => Some(error),
             Self::InvalidRecipe(error) => Some(error),
             Self::SerializeGroup { source, .. } => Some(source),
-            Self::JustDumpFailed { .. }
+            Self::JustDumpNonZeroExit { .. }
             | Self::MultipleGroupsRecipes { .. }
             | Self::DuplicateStepId { .. }
             | Self::UnknownDependency { .. }

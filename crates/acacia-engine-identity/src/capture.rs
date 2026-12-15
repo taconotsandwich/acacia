@@ -1,7 +1,7 @@
 use std::{
     fmt, fs, io,
     path::{Path, PathBuf},
-    process::{Command, Output},
+    process::{Command, ExitStatus, Output},
     string::{FromUtf8Error, String},
     vec::Vec,
 };
@@ -49,7 +49,8 @@ pub enum CaptureError {
         actual: EngineBuildIdentity,
     },
     GitSpawn(io::Error),
-    GitFailed {
+    GitNonZeroExit {
+        status: ExitStatus,
         stderr: String,
     },
     GitOutputUtf8(FromUtf8Error),
@@ -87,7 +88,7 @@ impl fmt::Display for CaptureError {
                 "engine identity changed during compilation: expected {expected}, found {actual}; rebuild with stable engine sources"
             ),
             Self::GitSpawn(source) => write!(formatter, "read engine Git identity: {source}"),
-            Self::GitFailed { stderr } => write!(formatter, "read engine Git identity: {stderr}"),
+            Self::GitNonZeroExit { stderr, .. } => write!(formatter, "read engine Git identity: {stderr}"),
             Self::GitOutputUtf8(source) => write!(formatter, "decode engine Git identity output: {source}"),
         }
     }
@@ -108,7 +109,7 @@ impl std::error::Error for CaptureError {
             Self::NotCheckoutRoot { .. }
             | Self::MissingPackageVersion { .. }
             | Self::IdentityChanged { .. }
-            | Self::GitFailed { .. } => None,
+            | Self::GitNonZeroExit { .. } => None,
         }
     }
 }
@@ -252,7 +253,8 @@ fn git(
         .env("GIT_OPTIONAL_LOCKS", "0");
     let output = run(&mut command).map_err(CaptureError::GitSpawn)?;
     if !output.status.success() {
-        return Err(CaptureError::GitFailed {
+        return Err(CaptureError::GitNonZeroExit {
+            status: output.status,
             stderr: String::from_utf8_lossy(&output.stderr).trim().into(),
         });
     }

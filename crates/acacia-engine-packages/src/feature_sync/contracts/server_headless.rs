@@ -145,8 +145,9 @@ fn resolved_runtime_inventory(root: &Path, features: &[String]) -> Result<Resolv
         .output()
         .map_err(|source| FeatureSyncError::CargoMetadataSpawn { source })?;
     if !output.status.success() {
-        return Err(FeatureSyncError::CargoMetadataFailed {
+        return Err(FeatureSyncError::CargoMetadataNonZeroExit {
             features: features.to_vec(),
+            status: output.status,
             stderr: String::from_utf8_lossy(&output.stderr).trim().to_owned(),
         });
     }

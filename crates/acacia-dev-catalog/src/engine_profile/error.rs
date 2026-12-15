@@ -36,7 +36,7 @@ pub enum EngineProfileError {
         args: String,
         source: io::Error,
     },
-    GitFailed {
+    GitNonZeroExit {
         args: String,
         status: ExitStatus,
         stderr: String,
@@ -67,7 +67,7 @@ impl fmt::Display for EngineProfileError {
                 write!(f, "git ref `{reference}` was not found in {}", root.display())
             }
             Self::GitSpawn { args, source } => write!(f, "git {args}: {source}"),
-            Self::GitFailed { args, status, stderr } => {
+            Self::GitNonZeroExit { args, status, stderr } => {
                 write!(f, "git {args} failed with {status}: {stderr}")
             }
             Self::NonUtf8GitPath(error) => write!(f, "git changed path is not UTF-8: {error}"),
@@ -101,7 +101,7 @@ impl std::error::Error for EngineProfileError {
             | Self::DuplicatePackage { .. }
             | Self::EmptyProfile
             | Self::GitRefNotFound { .. }
-            | Self::GitFailed { .. } => None,
+            | Self::GitNonZeroExit { .. } => None,
         }
     }
 }

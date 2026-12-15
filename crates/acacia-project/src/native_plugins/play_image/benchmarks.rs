@@ -5,7 +5,7 @@ use super::*;
 use std::{
     ffi::OsString,
     io::{BufRead, BufReader},
-    process::Stdio,
+    process::{ExitStatus, Stdio},
 };
 
 use crate::{manifest::ProjectManifest, native_plugins::resolve_native_plugins};
@@ -41,7 +41,7 @@ pub enum PlayImageBenchmarkError {
     #[error("retained benchmark source must live outside the checkout")]
     DestinationInsideCheckout,
     #[error("retained benchmark host build failed: {status}\n{stderr}")]
-    HostBuildFailed { status: String, stderr: String },
+    HostBuildNonZeroExit { status: ExitStatus, stderr: String },
     #[error("building the retained host changed its engine source")]
     BuildChangedSource,
     #[error("source changed while retaining {}", path.display())]
@@ -51,7 +51,7 @@ pub enum PlayImageBenchmarkError {
     #[error("retained benchmark host or engine source changed")]
     RetainedHostChanged,
     #[error("{stderr}")]
-    GitLsFilesFailed { stderr: String },
+    GitLsFilesNonZeroExit { status: ExitStatus, stderr: String },
     #[error("engine source symlink escapes checkout: {}", path.display())]
     SymlinkEscapesCheckout { path: PathBuf },
     #[error("engine source contains a symlink cycle")]

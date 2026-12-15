@@ -395,7 +395,7 @@ fn run_git(root: &Path, args: &[&str]) -> Result<Vec<u8>, EngineProfileError> {
             source,
         })?;
     if !output.status.success() {
-        return Err(EngineProfileError::GitFailed {
+        return Err(EngineProfileError::GitNonZeroExit {
             args: args.join(" "),
             status: output.status,
             stderr: String::from_utf8_lossy(&output.stderr).trim().to_owned(),

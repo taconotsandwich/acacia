@@ -254,3 +254,15 @@ fn source_capture_leaves_the_index_untouched() {
     git(root, &["status"]);
     assert!(fs::read(&index).unwrap() != before, "status kept the index");
 }
+
+#[test]
+fn non_zero_git_exit_reports_status_and_stderr() {
+    let broken = tempfile::tempdir().unwrap();
+    fs::write(broken.path().join(".git"), "gitdir: missing\n").unwrap();
+    let result = capture::from_source(broken.path());
+    let Err(capture::CaptureError::GitNonZeroExit { status, stderr }) = result else {
+        panic!("expected GitNonZeroExit, got {result:?}");
+    };
+    assert!(!status.success());
+    assert!(!stderr.is_empty());
+}

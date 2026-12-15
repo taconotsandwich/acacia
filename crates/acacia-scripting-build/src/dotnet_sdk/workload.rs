@@ -40,8 +40,8 @@ pub(crate) fn ensure_wasm_tools(sdk: &DotnetSdk, control: &DotnetSdkControl) -> 
         &|| control.canceled(),
     )?;
     if !output.status.success() {
-        return Err(DotnetSdkError::WorkloadFailed {
-            status: output.status.to_string(),
+        return Err(DotnetSdkError::WorkloadNonZeroExit {
+            status: output.status,
             detail: format!(
                 "stdout:\n{}\nstderr:\n{}",
                 String::from_utf8_lossy(&output.stdout),
