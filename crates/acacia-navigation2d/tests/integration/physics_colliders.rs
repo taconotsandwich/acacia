@@ -65,7 +65,7 @@ fn collider(app: &mut App, shape: Collider2D, position: Vec2) -> Entity {
 fn contains(app: &App, point: Vec2) -> bool {
     app.world
         .resource::<NavigationWorld2D>()
-        .get_query(0)
+        .query(0)
         .unwrap()
         .navmesh()
         .locate(point)

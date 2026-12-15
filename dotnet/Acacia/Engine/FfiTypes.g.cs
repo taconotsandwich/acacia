@@ -2165,6 +2165,15 @@ internal struct FfiNavMeshHit2D
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
 [StructLayout(LayoutKind.Sequential)]
+internal struct FfiTileCoord
+{
+    public int X;
+    public int Z;
+}
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
+[StructLayout(LayoutKind.Sequential)]
 internal struct FfiNavMeshBakeSettings3D
 {
     public float CellSize;
@@ -2188,7 +2197,7 @@ internal struct FfiNavMeshBakeSettings3D
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
 [StructLayout(LayoutKind.Sequential)]
-internal struct FfiNavMeshStats
+internal struct FfiNavMeshStats3D
 {
     public ulong EstimatedBytes;
     public uint VertexCount;
@@ -2197,6 +2206,18 @@ internal struct FfiNavMeshStats
     public uint Padding;
     public Vec3 BoundsMin;
     public Vec3 BoundsMax;
+}
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiNavMeshStats2D
+{
+    public ulong EstimatedBytes;
+    public uint VertexCount;
+    public uint PolygonCount;
+    public Vec2 BoundsMin;
+    public Vec2 BoundsMax;
 }
 
 #endif

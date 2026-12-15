@@ -39,3 +39,17 @@ fn obstacle_helpers_stage_shapes_and_clear_every_input() {
     assert!(builder.area_modifiers.is_empty());
     assert!(builder.progress.is_some());
 }
+
+#[test]
+fn bake_area_modifier_from_bounds_builds_axis_aligned_box() {
+    let modifier = BakeAreaModifier::from_bounds(Vec3::new(2.0, -1.0, 4.0), Vec3::new(-2.0, 3.0, 10.0), 5);
+    assert_eq!(modifier.area, 5);
+    assert_eq!(
+        modifier.shape,
+        AreaModifierShape::Box {
+            half_extents: Vec3::new(2.0, 2.0, 3.0),
+        }
+    );
+    assert_eq!(modifier.transform_pos, Vec3::new(0.0, 1.0, 7.0));
+    assert_eq!(modifier.transform_rot, Quat::IDENTITY);
+}

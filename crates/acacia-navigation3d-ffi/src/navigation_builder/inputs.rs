@@ -1,15 +1,31 @@
-use acacia_navigation3d::AreaModifierShape;
-use acacia_navigation3d::bake::{BakeAreaModifier, BakeSurface};
+use std::ffi::c_void;
+
+use acacia_navigation::area::MAX_AREAS;
+use acacia_navigation3d::bake::{BakeAreaModifier, BakeObstacle, BakeProgress, BakeSurface};
 use acacia_navigation3d::off_mesh_link::OffMeshLink;
-use acacia_scripting_core::abi::slice;
+use acacia_navigation3d::{AreaModifierShape, ObstacleShape3D};
+use acacia_scripting_core::abi::{slice, utf8};
 use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::{FfiBool, FfiVec3, report};
+use acacia_scripting_core::{FfiBool, FfiQuat, FfiVec3, report};
 use glam::{Quat, Vec3};
 
 use super::registry;
 
+const OBSTACLE_SHAPE_BOX: u8 = 0;
+const OBSTACLE_SHAPE_CYLINDER: u8 = 1;
+const AREA_MODIFIER_SHAPE_BOX: u8 = 0;
+const AREA_MODIFIER_SHAPE_SPHERE: u8 = 1;
+
 fn vec3_from_ffi(v: FfiVec3) -> Vec3 {
     Vec3::new(v.x, v.y, v.z)
+}
+
+fn quat_from_ffi(q: FfiQuat) -> Option<Quat> {
+    let quat = Quat::from_xyzw(q.x, q.y, q.z, q.w);
+    if !quat.is_finite() || quat.length_squared() <= 0.0 {
+        return None;
+    }
+    Some(quat.normalize())
 }
 
 /// Append a triangle surface (vertices + indices) to the builder. `area_id`
@@ -40,6 +56,10 @@ pub unsafe extern "C" fn acacia_nav3d_builder_add_surface(
         }
         if vertex_count == 0 || index_count == 0 {
             set_last_error("add_surface requires non-empty vertices and indices");
+            return false;
+        }
+        if area_id != u8::MAX && usize::from(area_id) >= MAX_AREAS {
+            set_last_error("add_surface area_id must be below 64 or 255");
             return false;
         }
         // SAFETY: C# passes `vertices_ptr` as `vertex_count` readable vertices.
@@ -73,122 +93,269 @@ pub unsafe extern "C" fn acacia_nav3d_builder_add_surface(
     })
 }
 
-/// Append a box obstacle to the builder. `rotation_y` is a rotation around
-/// the world Y axis (radians). Returns `false` on invalid handle.
+/// Append a bake-time obstacle to the builder.
+/// `shape_kind == 0` uses `half_extents` as an oriented box; `shape_kind == 1`
+/// uses `radius` and `height` as a cylinder.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_nav3d_builder_add_obstacle_box(
+pub extern "C" fn acacia_nav3d_builder_add_obstacle(
     handle: u64,
-    center: FfiVec3,
+    shape_kind: u8,
     half_extents: FfiVec3,
-    rotation_y: f32,
-) -> bool {
-    acacia_scripting_core::abi::guard(|| {
-        if handle == 0 {
-            return false;
-        }
-        registry::with_builder_mut(handle, |entry| {
-            entry.add_obstacle_box(vec3_from_ffi(center), vec3_from_ffi(half_extents), rotation_y);
-        })
-        .is_some()
-    })
-}
-
-/// Append a cylinder obstacle to the builder.
-/// The cylinder is vertically oriented and `base` is the world-space origin
-/// of the cylinder's axis -- the carving pipeline interprets this as the
-/// center for cylinders, matching [`ObstacleShape3D::Cylinder`].
-#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
-#[unsafe(no_mangle)]
-pub extern "C" fn acacia_nav3d_builder_add_obstacle_cylinder(
-    handle: u64,
-    base: FfiVec3,
-    height: f32,
     radius: f32,
+    height: f32,
+    position: FfiVec3,
+    rotation: FfiQuat,
 ) -> bool {
     acacia_scripting_core::abi::guard(|| {
         if handle == 0 {
             return false;
         }
-        if !height.is_finite() || height <= 0.0 || !radius.is_finite() || radius <= 0.0 {
-            set_last_error("add_obstacle_cylinder requires positive finite height and radius");
+        let pos = vec3_from_ffi(position);
+        if !pos.is_finite() {
+            set_last_error("add_obstacle position must be finite");
             return false;
         }
+        let Some(rot) = quat_from_ffi(rotation) else {
+            set_last_error("add_obstacle rotation must be a finite non-zero quaternion");
+            return false;
+        };
+        let shape = match shape_kind {
+            OBSTACLE_SHAPE_BOX => {
+                let half = vec3_from_ffi(half_extents);
+                if !half.is_finite() || half.min_element() <= 0.0 {
+                    set_last_error("add_obstacle box half_extents must be positive and finite");
+                    return false;
+                }
+                ObstacleShape3D::Box { half_extents: half }
+            }
+            OBSTACLE_SHAPE_CYLINDER => {
+                if !radius.is_finite() || radius <= 0.0 || !height.is_finite() || height <= 0.0 {
+                    set_last_error("add_obstacle cylinder requires positive finite radius and height");
+                    return false;
+                }
+                ObstacleShape3D::Cylinder { radius, height }
+            }
+            _ => {
+                set_last_error("add_obstacle shape_kind must be 0 (box) or 1 (cylinder)");
+                return false;
+            }
+        };
         registry::with_builder_mut(handle, |entry| {
-            entry.add_obstacle_cylinder(vec3_from_ffi(base), height, radius);
+            entry.add_obstacle(BakeObstacle {
+                shape,
+                transform: (pos, rot),
+            });
         })
         .is_some()
     })
 }
 
-/// Append a box area modifier volume to the builder. `min` and `max` are
-/// the world-space AABB corners of the modifier; the call computes the
-/// equivalent center + half-extents internally so the C# side passes
-/// intuitive bounds without juggling quaternions.
+/// Append a bake-time area modifier volume to the builder.
+/// `shape_kind == 0` uses `half_extents` as an oriented box; `shape_kind == 1`
+/// uses `radius` as a sphere.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_nav3d_builder_add_area_modifier(handle: u64, min: FfiVec3, max: FfiVec3, area_id: u8) -> bool {
+pub extern "C" fn acacia_nav3d_builder_add_area_modifier(
+    handle: u64,
+    area_id: u8,
+    shape_kind: u8,
+    half_extents: FfiVec3,
+    radius: f32,
+    transform_pos: FfiVec3,
+    transform_rot: FfiQuat,
+) -> bool {
     acacia_scripting_core::abi::guard(|| {
         if handle == 0 {
             return false;
         }
-        let mn = vec3_from_ffi(min);
-        let mx = vec3_from_ffi(max);
-        if !(mn.is_finite() && mx.is_finite()) {
-            set_last_error("add_area_modifier bounds must be finite");
+        if usize::from(area_id) >= MAX_AREAS {
+            set_last_error("add_area_modifier area_id must be below 64");
             return false;
         }
-        let center = (mn + mx) * 0.5;
-        let half = (mx - mn).abs() * 0.5;
+        let pos = vec3_from_ffi(transform_pos);
+        if !pos.is_finite() {
+            set_last_error("add_area_modifier transform_pos must be finite");
+            return false;
+        }
+        let Some(rot) = quat_from_ffi(transform_rot) else {
+            set_last_error("add_area_modifier transform_rot must be a finite non-zero quaternion");
+            return false;
+        };
+        let shape = match shape_kind {
+            AREA_MODIFIER_SHAPE_BOX => {
+                let half = vec3_from_ffi(half_extents);
+                if !half.is_finite() || half.min_element() <= 0.0 {
+                    set_last_error("add_area_modifier box half_extents must be positive and finite");
+                    return false;
+                }
+                AreaModifierShape::Box { half_extents: half }
+            }
+            AREA_MODIFIER_SHAPE_SPHERE => {
+                if !radius.is_finite() || radius <= 0.0 {
+                    set_last_error("add_area_modifier sphere radius must be positive and finite");
+                    return false;
+                }
+                AreaModifierShape::Sphere { radius }
+            }
+            _ => {
+                set_last_error("add_area_modifier shape_kind must be 0 (box) or 1 (sphere)");
+                return false;
+            }
+        };
         registry::with_builder_mut(handle, |entry| {
             entry.add_area_modifier(BakeAreaModifier {
                 area: area_id,
-                shape: AreaModifierShape::Box { half_extents: half },
-                transform_pos: center,
-                transform_rot: Quat::IDENTITY,
+                shape,
+                transform_pos: pos,
+                transform_rot: rot,
             });
         })
         .is_some()
     })
 }
 
-/// Append an off-mesh link to the builder. `area_id` is the link's traversal
-/// area (use [`acacia_navigation::area::AREA_JUMP`] = 2 for the default
-/// jump tag). The tag is left blank; callers needing tag metadata should
-/// stamp it via a future tag-aware export.
+/// Append an off-mesh link to the builder.
+///
+/// # Safety
+///
+/// `tag_ptr` points to `tag_len` readable UTF-8 bytes, or `tag_len` is 0.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_nav3d_builder_add_off_mesh_link(
+pub unsafe extern "C" fn acacia_nav3d_builder_add_off_mesh_link(
     handle: u64,
     start: FfiVec3,
     end: FfiVec3,
-    radius: f32,
+    width: f32,
     bidirectional: FfiBool,
     area_id: u8,
+    tag_ptr: *const u8,
+    tag_len: u32,
 ) -> bool {
     acacia_scripting_core::abi::guard(|| {
         if handle == 0 {
             return false;
         }
-        if !radius.is_finite() || radius <= 0.0 {
-            set_last_error("add_off_mesh_link radius must be positive and finite");
+        let start = vec3_from_ffi(start);
+        let end = vec3_from_ffi(end);
+        if !(start.is_finite() && end.is_finite()) {
+            set_last_error("add_off_mesh_link endpoints must be finite");
             return false;
         }
+        if !width.is_finite() || width <= 0.0 {
+            set_last_error("add_off_mesh_link width must be positive and finite");
+            return false;
+        }
+        if usize::from(area_id) >= MAX_AREAS {
+            set_last_error("add_off_mesh_link area_id must be below 64");
+            return false;
+        }
+        let tag = if tag_len == 0 {
+            String::new()
+        } else {
+            // SAFETY: C# passes `tag_ptr` as `tag_len` readable UTF-8 bytes.
+            match unsafe { utf8(tag_ptr, tag_len) } {
+                Ok(s) => s.to_string(),
+                Err(err) => {
+                    report("tag_ptr", err);
+                    return false;
+                }
+            }
+        };
         registry::with_builder_mut(handle, |entry| {
             entry.add_off_mesh_link(OffMeshLink {
-                start: vec3_from_ffi(start),
-                end: vec3_from_ffi(end),
+                start,
+                end,
                 bidirectional: bool::from(bidirectional),
                 area: area_id,
-                // OffMeshLink's `width` is the agent-radius threshold for who can
-                // use the link (per the field doc: "agents wider than this cannot
-                // use it"). The FFI surface names it `radius` to match the C# API
-                // expectations; the units agree (matching the default 0.5m for a
-                // standard humanoid agent).
-                width: radius,
-                tag: String::new(),
+                width,
+                tag,
             });
         })
         .is_some()
+    })
+}
+
+type ProgressInvokeFn = unsafe extern "C" fn(*mut c_void, u8, f32);
+type ProgressReleaseFn = unsafe extern "C" fn(*mut c_void);
+
+struct ManagedProgressCallback {
+    context: *mut c_void,
+    invoke: ProgressInvokeFn,
+    release: ProgressReleaseFn,
+}
+
+// SAFETY: `invoke` and `release` are static C-ABI function pointers and
+// `context` is an owned managed GCHandle pointer freed once in `Drop`.
+unsafe impl Send for ManagedProgressCallback {}
+// SAFETY: `invoke` is invoked from at most one bake stage transition at a time
+// per bake and uses only immutable context pointer state.
+unsafe impl Sync for ManagedProgressCallback {}
+
+impl ManagedProgressCallback {
+    fn call(&self, progress: BakeProgress) {
+        // SAFETY: `self` keeps `context` alive until `Drop` invokes `release`.
+        unsafe { (self.invoke)(self.context, progress.stage as u8, progress.fraction) };
+    }
+}
+
+impl Drop for ManagedProgressCallback {
+    fn drop(&mut self) {
+        // SAFETY: `release` frees `context` exactly once when the final `Arc`
+        // clone of the progress callback drops.
+        unsafe { (self.release)(self.context) };
+    }
+}
+
+/// Install a native-to-managed progress callback on the builder.
+///
+/// On success, native takes ownership of `context` and invokes `release(context)`
+/// exactly once when the callback is replaced or the final builder/async-bake
+/// clone drops. On failure, ownership of `context` remains with the caller.
+///
+/// # Safety
+///
+/// `invoke` and `release` must be valid `extern "C"` function pointers that
+/// never unwind. `context` must stay valid until `release(context)` is called.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn acacia_nav3d_builder_set_progress_callback(
+    handle: u64,
+    invoke: Option<ProgressInvokeFn>,
+    release: Option<ProgressReleaseFn>,
+    context: *mut c_void,
+) -> bool {
+    acacia_scripting_core::abi::guard(|| {
+        if handle == 0 {
+            set_last_error("set_progress_callback requires a valid builder handle");
+            return false;
+        }
+        let (Some(invoke), Some(release)) = (invoke, release) else {
+            set_last_error("set_progress_callback requires non-null invoke and release callbacks");
+            return false;
+        };
+        if context.is_null() {
+            set_last_error("set_progress_callback requires a non-null context");
+            return false;
+        }
+        let mut guard = Some(ManagedProgressCallback {
+            context,
+            invoke,
+            release,
+        });
+        let installed = registry::with_builder_mut(handle, |entry| {
+            let owned = guard.take().expect("guard present once");
+            let builder = std::mem::take(entry).with_progress_callback(Box::new(move |progress: BakeProgress| {
+                owned.call(progress);
+            }));
+            *entry = builder;
+        })
+        .is_some();
+        if !installed {
+            // Keep ownership with the caller on failure: do not run `Drop::drop`.
+            std::mem::forget(guard);
+            set_last_error("nav builder handle not found in registry");
+        }
+        installed
     })
 }

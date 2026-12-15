@@ -23,10 +23,13 @@ pub use lifecycle::{acacia_nav3d_builder_clear, acacia_nav3d_builder_create, aca
 
 mod inputs;
 pub use inputs::{
-    acacia_nav3d_builder_add_area_modifier, acacia_nav3d_builder_add_obstacle_box,
-    acacia_nav3d_builder_add_obstacle_cylinder, acacia_nav3d_builder_add_off_mesh_link,
-    acacia_nav3d_builder_add_surface,
+    acacia_nav3d_builder_add_area_modifier, acacia_nav3d_builder_add_obstacle, acacia_nav3d_builder_add_off_mesh_link,
+    acacia_nav3d_builder_add_surface, acacia_nav3d_builder_set_progress_callback,
 };
 
 mod bake;
-pub use bake::acacia_nav3d_builder_bake_tiled;
+pub use bake::{
+    acacia_nav3d_bake_handle_destroy, acacia_nav3d_bake_handle_is_complete, acacia_nav3d_bake_handle_try_take,
+    acacia_nav3d_builder_bake, acacia_nav3d_builder_bake_async, acacia_nav3d_builder_bake_tiled,
+    acacia_nav3d_builder_rebake_region,
+};

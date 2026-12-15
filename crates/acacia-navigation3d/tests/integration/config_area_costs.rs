@@ -114,7 +114,7 @@ fn config_area_costs_apply_to_loaded_query_after_tick() {
     tick(&mut app);
 
     let nav = app.world.resource::<NavigationWorld3D>();
-    let query = nav.get_query(0).expect("query for type 0 loaded");
+    let query = nav.query(0).expect("query for type 0 loaded");
     let road_cost = query.area_cost(3);
     let mud_cost = query.area_cost(4);
     assert!(
@@ -150,7 +150,7 @@ fn navmesh_loaded_after_config_inherits_costs() {
     // The freshly-loaded query should inherit the configured cost (the
     // `load_navmesh` accessor reads the cached config costs immediately).
     let nav = app.world.resource::<NavigationWorld3D>();
-    let query = nav.get_query(7).expect("query for type 7 loaded");
+    let query = nav.query(7).expect("query for type 7 loaded");
     let water = query.area_cost(5);
     assert!(
         (water - 9.5).abs() < 1e-6,

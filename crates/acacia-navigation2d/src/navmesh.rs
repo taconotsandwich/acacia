@@ -229,6 +229,29 @@ impl NavMesh2D {
             )
         })
     }
+
+    /// Approximate in-memory size of the mesh's primary buffers in bytes.
+    pub(crate) fn estimated_bytes(&self) -> u64 {
+        let vertex_bytes = std::mem::size_of_val(self.vertices.as_slice()) as u64;
+        let polygon_bytes = std::mem::size_of_val(self.polygons.as_slice()) as u64;
+        let centroid_bytes = std::mem::size_of_val(self.centroids.as_slice()) as u64;
+        let component_bytes = std::mem::size_of_val(self.components.as_slice()) as u64;
+        vertex_bytes + polygon_bytes + centroid_bytes + component_bytes
+    }
+}
+
+/// Bake-time statistics for a loaded 2D navmesh. Returned by
+/// [`crate::NavigationWorld2D::nav_mesh_stats`].
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct NavMeshStats2D {
+    pub vertex_count: u32,
+    pub polygon_count: u32,
+    /// Approximate in-memory size of the navmesh in bytes. Sums the backing
+    /// vertex, polygon, centroid and component buffers; does not include `Arc`
+    /// overhead or the point-grid buckets.
+    pub estimated_bytes: u64,
+    pub bounds_min: Vec2,
+    pub bounds_max: Vec2,
 }
 
 /// Whether `points` form a convex polygon with positive area, wound

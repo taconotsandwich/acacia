@@ -1,8 +1,8 @@
 use super::*;
 
 #[test]
-fn nav_mesh_stats_fields_round_trip() {
-    let stats = NavMeshStats {
+fn nav_mesh_stats_3d_fields_round_trip() {
+    let stats = NavMeshStats3D {
         vertex_count: 10,
         polygon_count: 4,
         off_mesh_link_count: 1,

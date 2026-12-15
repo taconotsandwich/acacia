@@ -91,7 +91,7 @@ fn tilemap_generated_colliders_block_the_xy_navmesh_under_their_static_parent() 
     let polygon_bay = transform.affine().transform_point2(Vec2::new(1.8, 0.8));
     {
         let nav = app.world.resource::<NavigationWorld2D>();
-        let mesh = nav.get_query(0).unwrap().navmesh();
+        let mesh = nav.query(0).unwrap().navmesh();
         assert!(mesh.locate(full_center).is_none());
         assert!(mesh.locate(polygon_center).is_none());
         assert!(mesh.locate(polygon_bay).is_some());
@@ -100,7 +100,7 @@ fn tilemap_generated_colliders_block_the_xy_navmesh_under_their_static_parent() 
     app.world.get_component_mut::<Rigidbody2D>(entity).unwrap().body_type = BodyType::Dynamic;
     NavigationWorld2D::bake_scene(&mut app.world, 0).unwrap();
     let nav = app.world.resource::<NavigationWorld2D>();
-    let mesh = nav.get_query(0).unwrap().navmesh();
+    let mesh = nav.query(0).unwrap().navmesh();
     assert!(mesh.locate(full_center).is_some());
     assert!(mesh.locate(polygon_center).is_some());
 }

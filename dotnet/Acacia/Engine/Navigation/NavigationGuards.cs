@@ -29,13 +29,6 @@ internal static class NavigationGuards
     internal static void RequirePositive(float value, string name) =>
         RuntimeReferenceGuards.RequirePositive(value, name);
 
-    internal static uint RequireAgentTypeId(int value, string name)
-    {
-        if (value < 0)
-            throw new ArgumentOutOfRangeException(name, value, "Agent type id must be greater than or equal to zero.");
-        return (uint)value;
-    }
-
     internal static uint RequireAreaIndex(int value, string name)
     {
         if (value < 0 || value >= 64)
@@ -155,6 +148,30 @@ internal static class NavigationGuards
         return tcs.Task;
     }
 
+    internal static unsafe uint ReadUInt32(
+        Func<Entity, IntPtr, byte> query,
+        Entity entity,
+        string name)
+    {
+        uint value = 0;
+        byte ok = query(entity, (IntPtr)(&value));
+        if (!ReadBoolByte(ok, name))
+            throw new InvalidOperationException(NativeErrors.Describe($"{name} read failed"));
+        return value;
+    }
+
+    internal static unsafe ulong ReadUInt64(
+        Func<Entity, IntPtr, byte> query,
+        Entity entity,
+        string name)
+    {
+        ulong value = 0;
+        byte ok = query(entity, (IntPtr)(&value));
+        if (!ReadBoolByte(ok, name))
+            throw new InvalidOperationException(NativeErrors.Describe($"{name} read failed"));
+        return value;
+    }
+
     internal static unsafe Vector2 ReadVec2(
         Func<Entity, IntPtr, byte> query,
         Entity entity,
@@ -184,4 +201,15 @@ internal static class NavigationGuards
         RequireFinite(value, name);
         return value;
     }
+}
+
+/// <summary>
+/// Negative status codes returned by navigation FFI entry points.
+/// Mirrors the constants in <c>crates/acacia-navigation-ffi/src/status.rs</c>.
+/// </summary>
+internal static class NavigationErrorCodes
+{
+    internal const int InvalidArg = -2;
+    internal const int NoWorld = -3;
+    internal const int InvalidHandle = -4;
 }

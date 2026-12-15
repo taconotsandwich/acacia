@@ -25,7 +25,7 @@ Package: `acacia-navigation2d`. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | `bake`, `bake_mesh`, `collect` | `NavMeshBuilder2D`, `NavMeshBakeSettings2D`, `BakeError2D`; building a `NavMesh2D` from convex polygons; gathering a scene's surfaces, sources and obstacles |
-| `navmesh`, `query` | `NavMesh2D` and `NavMeshPolygon2D`; `NavMeshQuery2D`, `NavMeshHit2D`, `NavMeshRaycastResult2D` |
+| `navmesh`, `query` | `NavMesh2D`, `NavMeshPolygon2D` and `NavMeshStats2D`; `NavMeshQuery2D`, `NavMeshHit2D`, `NavMeshRaycastResult2D` |
 | `world` | `NavigationWorld2D` (navmeshes per agent type, carving, async paths through `PathHandle2D`) and `Avoidance2D` |
 | `components`, `source`, `node_descriptors` | The four components and the three descriptor functions |
 | `config` | `NavigationConfig2D`: auto bake, obstacle layers, bake settings |

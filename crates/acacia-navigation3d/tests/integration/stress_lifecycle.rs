@@ -276,17 +276,17 @@ fn shared_arc_navmesh_concurrent_queries_no_deadlock() {
 #[test]
 fn navigation_world_load_unload_load_preserves_invariants() {
     let mut world = NavigationWorld3D::new();
-    assert!(world.get_query(0).is_none());
+    assert!(world.query(0).is_none());
     world.load_navmesh(0, flat_grid_navmesh(5, 5));
     let g1 = world.navmesh_generation(0);
     assert!(g1 > 0);
-    assert!(world.get_query(0).is_some());
+    assert!(world.query(0).is_some());
     world.unload_navmesh(0);
-    assert!(world.get_query(0).is_none());
+    assert!(world.query(0).is_none());
     let g2 = world.navmesh_generation(0);
     assert!(g2 > g1, "unload should bump generation");
     world.load_navmesh(0, flat_grid_navmesh(5, 5));
-    assert!(world.get_query(0).is_some());
+    assert!(world.query(0).is_some());
     let g3 = world.navmesh_generation(0);
     assert!(g3 > g2);
 }
@@ -318,7 +318,7 @@ fn agent_destroyed_mid_path_does_not_leave_dangling_rvo_entry() {
     // Either the rvo entry was reaped or it remains; both are acceptable
     // contracts. We only require no panic and finite velocities.
     let rvo = &app.world.resource::<Avoidance3D>().simulation;
-    let _ = rvo.get_velocity(entity);
+    let _ = rvo.velocity(entity);
 }
 
 #[test]

@@ -1,7 +1,13 @@
-use acacia_navigation3d::bake::NavMeshBuilder3D;
+use acacia_navigation3d::bake::{BakeHandle, NavMeshBuilder3D};
 use acacia_scripting_core::abi::SyncHandleTable;
 
+pub(super) struct AsyncBakeEntry {
+    pub(super) agent_type_id: u32,
+    pub(super) handle: BakeHandle,
+}
+
 static BUILDER_REGISTRY: SyncHandleTable<NavMeshBuilder3D> = SyncHandleTable::new();
+static ASYNC_BAKE_REGISTRY: SyncHandleTable<AsyncBakeEntry> = SyncHandleTable::new();
 
 pub(super) fn insert_new_builder() -> u64 {
     BUILDER_REGISTRY.insert(NavMeshBuilder3D::new()).unwrap_or(0)
@@ -17,4 +23,18 @@ pub(super) fn with_builder_mut<R>(handle: u64, f: impl FnOnce(&mut NavMeshBuilde
 
 pub(super) fn clone_builder(handle: u64) -> Option<NavMeshBuilder3D> {
     BUILDER_REGISTRY.with_mut(handle, |entry| entry.clone())
+}
+
+pub(super) fn insert_async_bake(agent_type_id: u32, handle: BakeHandle) -> u64 {
+    ASYNC_BAKE_REGISTRY
+        .insert(AsyncBakeEntry { agent_type_id, handle })
+        .unwrap_or(0)
+}
+
+pub(super) fn with_async_bake_mut<R>(handle: u64, f: impl FnOnce(&mut AsyncBakeEntry) -> R) -> Option<R> {
+    ASYNC_BAKE_REGISTRY.with_mut(handle, f)
+}
+
+pub(super) fn remove_async_bake(handle: u64) -> Option<AsyncBakeEntry> {
+    ASYNC_BAKE_REGISTRY.remove(handle)
 }

@@ -35,8 +35,8 @@ fn two_agents_on_collision_course_do_not_overlap_at_tau() {
 
     sim.step(0.1);
 
-    let va = sim.get_velocity(a).expect("agent A velocity");
-    let vb = sim.get_velocity(b).expect("agent B velocity");
+    let va = sim.velocity(a).expect("agent A velocity");
+    let vb = sim.velocity(b).expect("agent B velocity");
 
     // Predict positions at time tau using the computed velocities.
     let tau = sim.time_horizon;

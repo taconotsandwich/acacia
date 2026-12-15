@@ -118,6 +118,6 @@ fn bake_all_from_config_loads_navmeshes_into_world() {
             .as_ref()
             .unwrap_or_else(|e| panic!("bake for agent type {id} failed: {e:?}"));
     }
-    assert!(nav.get_query(10).is_some(), "agent type 10 navmesh should be loaded");
-    assert!(nav.get_query(11).is_some(), "agent type 11 navmesh should be loaded");
+    assert!(nav.query(10).is_some(), "agent type 10 navmesh should be loaded");
+    assert!(nav.query(11).is_some(), "agent type 11 navmesh should be loaded");
 }

@@ -37,7 +37,7 @@ pub fn nav_debug_draw_3d(
             | NavDebugFlags::NEXT_WAYPOINT,
     ) {
         for (entity, agent, transform) in agents.iter() {
-            let preferred = match avoidance.simulation.get_preferred_velocity(entity) {
+            let preferred = match avoidance.simulation.preferred_velocity(entity) {
                 Some(velocity) => Vec3::new(velocity.x, 0.0, velocity.y),
                 None => agent.desired_velocity(),
             };

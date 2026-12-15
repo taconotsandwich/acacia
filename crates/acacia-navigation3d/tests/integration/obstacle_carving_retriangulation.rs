@@ -121,7 +121,7 @@ fn retriangulation_produces_polygons_tighter_to_obstacle_boundary() {
     let footprint = box_footprint(5.0, 5.0, 1.0);
     nav.recarve(0, &[ObstacleVolume::unbounded(footprint.clone())]);
 
-    let mesh = nav.get_query(0).expect("carved query").navmesh();
+    let mesh = nav.query(0).expect("carved query").navmesh();
     assert!(
         mesh.polygons().len() >= 4,
         "retriangulation should produce at least 4 slabs around the obstacle, got {}",
@@ -166,7 +166,7 @@ fn retriangulation_with_no_overlap_preserves_original_polygons() {
     let footprint = box_footprint(100.0, 100.0, 1.0);
     nav.recarve(0, &[ObstacleVolume::unbounded(footprint)]);
 
-    let carved = nav.get_query(0).expect("carved query").navmesh();
+    let carved = nav.query(0).expect("carved query").navmesh();
     assert_eq!(
         carved.polygons().len(),
         base_clone.polygons().len(),
@@ -196,7 +196,7 @@ fn retriangulation_with_obstacle_consuming_entire_polygon_removes_it() {
     let footprint = box_footprint(2.0, 2.0, 5.0);
     nav.recarve(0, &[ObstacleVolume::unbounded(footprint)]);
 
-    let carved = nav.get_query(0).expect("carved query").navmesh();
+    let carved = nav.query(0).expect("carved query").navmesh();
     assert!(
         carved.polygons().is_empty(),
         "obstacle larger than the only polygon must produce an empty navmesh, got {} polygons",

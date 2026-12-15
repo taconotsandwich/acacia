@@ -1,13 +1,14 @@
 use super::*;
 
 #[test]
-fn stage_indices_are_zero_through_five() {
-    assert_eq!(BakeStage::Voxelize.index(), 0);
-    assert_eq!(BakeStage::BuildRegions.index(), 1);
-    assert_eq!(BakeStage::TraceContours.index(), 2);
-    assert_eq!(BakeStage::PolygonMesh.index(), 3);
-    assert_eq!(BakeStage::DetailMesh.index(), 4);
-    assert_eq!(BakeStage::Complete.index(), 5);
+fn stage_discriminants_are_zero_through_five() {
+    assert_eq!(BakeStage::Voxelize as u8, 0);
+    assert_eq!(BakeStage::BuildRegions as u8, 1);
+    assert_eq!(BakeStage::TraceContours as u8, 2);
+    assert_eq!(BakeStage::PolygonMesh as u8, 3);
+    assert_eq!(BakeStage::DetailMesh as u8, 4);
+    assert_eq!(BakeStage::Complete as u8, 5);
+    assert_eq!(BakeProgress::STAGE_COUNT, 5);
 }
 
 #[test]

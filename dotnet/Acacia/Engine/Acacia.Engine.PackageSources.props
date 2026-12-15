@@ -609,13 +609,17 @@
     <Compile Include="Enablement/ShadowCaster.g.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D;'))))">
+    <Compile Include="Navigation2D/NavMeshBakeSettings2D.cs" />
     <Compile Include="Navigation2D/NavMeshBuilder2D.cs" />
     <Compile Include="Navigation2D/NavigationWorld2D.cs" />
     <Compile Include="Navigation2D/NavMeshAgent2D.cs" />
     <Compile Include="Enablement/NavMeshAgent2D.g.cs" />
     <Compile Include="Navigation2D/NavMeshHit2D.cs" />
+    <Compile Include="Navigation2D/ObstacleShape2DKind.cs" />
+    <Compile Include="Navigation2D/ObstacleShape2D.cs" />
     <Compile Include="Navigation2D/NavMeshObstacle2D.cs" />
     <Compile Include="Enablement/NavMeshObstacle2D.g.cs" />
+    <Compile Include="Navigation2D/NavMeshStats2D.cs" />
     <Compile Include="Navigation2D/NavMeshSurface2D.cs" />
     <Compile Include="Enablement/NavMeshSurface2D.g.cs" />
     <Compile Include="Navigation2D/NavPath2D.cs" />
@@ -626,19 +630,37 @@
     <Compile Include="Navigation/NavigationGuards.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D;'))))">
-    <Compile Include="Navigation/NavMeshBuilder3D.cs" />
-    <Compile Include="Navigation/NavMeshStats.cs" />
-    <Compile Include="Navigation/TiledNavMesh.cs" />
+    <Compile Include="Navigation3D/AreaModifierShapeKind.cs" />
+    <Compile Include="Navigation3D/AreaModifierShape.cs" />
+    <Compile Include="Navigation3D/BakeAreaModifier.cs" />
+    <Compile Include="Navigation3D/BakeObstacle.cs" />
+    <Compile Include="Navigation3D/BakeStage.cs" />
+    <Compile Include="Navigation3D/BakeProgress.cs" />
+    <Compile Include="Navigation3D/BakeSurface.cs" />
+    <Compile Include="Navigation3D/NavMeshBakeSettings3D.cs" />
+    <Compile Include="Navigation3D/NavMeshBuilder3D.cs" />
+    <Compile Include="Navigation3D/NavMeshStats3D.cs" />
+    <Compile Include="Navigation3D/TileCoord.cs" />
+    <Compile Include="Navigation3D/NavMeshTile.cs" />
+    <Compile Include="Navigation3D/TileSource.cs" />
+    <Compile Include="Navigation3D/FilesystemTileSource.cs" />
+    <Compile Include="Navigation3D/StreamingTickResult.cs" />
+    <Compile Include="Navigation3D/TileRetryPolicy.cs" />
+    <Compile Include="Navigation3D/TiledNavMesh.cs" />
+    <Compile Include="Navigation3D/TiledPoly.cs" />
+    <Compile Include="Navigation3D/TiledNavMeshQuery.cs" />
     <Compile Include="Navigation3D/NavigationWorld3D.cs" />
     <Compile Include="Navigation3D/NavMeshAgent3D.cs" />
     <Compile Include="Enablement/NavMeshAgent3D.g.cs" />
     <Compile Include="Navigation3D/NavMeshHit3D.cs" />
+    <Compile Include="Navigation3D/ObstacleShape3DKind.cs" />
+    <Compile Include="Navigation3D/ObstacleShape3D.cs" />
     <Compile Include="Navigation3D/NavMeshObstacle3D.cs" />
     <Compile Include="Enablement/NavMeshObstacle3D.g.cs" />
     <Compile Include="Navigation3D/NavMeshSurface3D.cs" />
     <Compile Include="Enablement/NavMeshSurface3D.g.cs" />
     <Compile Include="Navigation3D/NavPath3D.cs" />
-    <Compile Include="OffMeshLinkData.cs" />
+    <Compile Include="Navigation3D/OffMeshLink.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_NETWORKING;'))))">
     <Compile Include="Networking/NetworkFfiTypes.cs" />

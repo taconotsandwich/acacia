@@ -107,6 +107,22 @@ pub struct BakeAreaModifier {
     pub transform_rot: Quat,
 }
 
+impl BakeAreaModifier {
+    /// Construct an axis-aligned box area modifier covering `[min, max]`.
+    pub fn from_bounds(min: Vec3, max: Vec3, area_id: u8) -> Self {
+        let lo = min.min(max);
+        let hi = min.max(max);
+        Self {
+            area: area_id,
+            shape: AreaModifierShape::Box {
+                half_extents: (hi - lo) * 0.5,
+            },
+            transform_pos: (lo + hi) * 0.5,
+            transform_rot: Quat::IDENTITY,
+        }
+    }
+}
+
 /// Bake-time parameters controlling voxelization granularity, region size,
 /// and detail mesh accuracy. Defaults follow the Recast reference values.
 #[derive(Clone, Debug, PartialEq)]
@@ -580,6 +596,10 @@ impl NavMeshBuilder3D {
         let (tx, rx) = flume::bounded::<Result<NavMesh3D, BakeError3D>>(1);
         std::thread::spawn(move || {
             let result = builder.bake(&agent, &settings);
+            // Drop the cloned builder (and its progress callback Arc) before
+            // publishing the result so observers that see completion observe
+            // the callback released too.
+            drop(builder);
             let _ = tx.send(result);
         });
         BakeHandle::from_receiver(rx)

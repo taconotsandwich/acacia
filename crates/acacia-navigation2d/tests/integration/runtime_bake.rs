@@ -78,7 +78,7 @@ fn generation(app: &App) -> u32 {
 fn contains(app: &App, point: Vec2, id: u32) -> bool {
     app.world
         .resource::<NavigationWorld2D>()
-        .get_query(id)
+        .query(id)
         .is_some_and(|query| query.navmesh().locate(point).is_some())
 }
 
@@ -152,7 +152,7 @@ fn auto_bake_tracks_sources_transforms_settings_and_removed_agent_types() {
     assert_eq!(nav_world.loaded_agent_types(), vec![0]);
     assert!(
         nav_world
-            .get_query(0)
+            .query(0)
             .unwrap()
             .navmesh()
             .polygons()
@@ -257,7 +257,7 @@ fn static_obstacles_rebake_and_carving_uses_the_baked_radius_and_vertex_cap() {
     for id in [0, 1] {
         assert!(
             nav_world
-                .get_query(id)
+                .query(id)
                 .unwrap()
                 .navmesh()
                 .polygons()
@@ -273,7 +273,7 @@ fn carving_accumulates_small_moves_and_restores_fully_blocked_meshes() {
     surface(&mut app);
     let entity = obstacle(&mut app, Vec2::splat(5.0), Vec2::splat(20.0), true);
     tick(&mut app);
-    assert!(app.world.resource::<NavigationWorld2D>().get_query(0).is_none());
+    assert!(app.world.resource::<NavigationWorld2D>().query(0).is_none());
     assert_eq!(app.world.resource::<NavigationWorld2D>().loaded_agent_types(), vec![0]);
     let initial = generation(&app);
     for x in [5.04, 5.08] {
@@ -340,11 +340,7 @@ fn carving_tracks_rotation_scale_shape_and_toggle_and_preserves_area_costs() {
     tick(&mut app);
     assert!(contains(&app, Vec2::new(5.0, 6.5), 0));
     assert_eq!(
-        app.world
-            .resource::<NavigationWorld2D>()
-            .get_query(0)
-            .unwrap()
-            .area_cost(3),
+        app.world.resource::<NavigationWorld2D>().query(0).unwrap().area_cost(3),
         7.0
     );
 }

@@ -1,14 +1,14 @@
 #nullable enable
 using System.Numerics;
 
-namespace Acacia.Engine.Navigation;
+namespace Acacia.Engine.Navigation3D;
 
 /// <summary>
-/// Bake-time statistics for a loaded navmesh, returned by
-/// <see cref="global::Acacia.Engine.Navigation3D.NavigationWorld3D.NavMeshStats"/>. Used by the editor's Navigation
-/// window to display vertex / polygon counts and a memory estimate.
+/// Bake-time statistics for a loaded 3D navmesh, returned by
+/// <see cref="NavigationWorld3D.NavMeshStats"/>. Used by the editor's
+/// Navigation window to display vertex / polygon counts and a memory estimate.
 /// </summary>
-public readonly struct NavMeshStats
+public readonly struct NavMeshStats3D
 {
     /// <summary>Approximate in-memory size of the navmesh in bytes.</summary>
     public readonly ulong EstimatedBytes;
@@ -28,7 +28,7 @@ public readonly struct NavMeshStats
     /// <summary>Axis-aligned maximum corner of the navmesh's bounds.</summary>
     public readonly Vector3 BoundsMax;
 
-    internal NavMeshStats(
+    internal NavMeshStats3D(
         ulong estimatedBytes,
         uint vertexCount,
         uint polygonCount,

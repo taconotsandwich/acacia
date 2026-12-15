@@ -244,9 +244,8 @@ fn bake_tiled_load_then_pathfind_matches_full_mesh() {
     let output = builder.bake_tiled(32.0, &agent, &settings).expect("tiled bake");
     let tiled = Arc::new(TiledNavMesh::new(output.tile_size, agent.id));
     for bytes in output.tiles.values() {
-        tiled
-            .load_tile_from_bytes(bytes)
-            .expect("tile must load into TiledNavMesh");
+        let tile = read_tile(bytes).expect("tile blob must decode");
+        tiled.load_tile(tile.coord(), tile);
     }
     let tiled_query = TiledNavMeshQuery::new(tiled);
 
@@ -294,9 +293,8 @@ fn bake_tiled_obstacle_at_tile_seam_allows_diagonal_path() {
         .expect("bake_tiled should succeed");
     let tiled = Arc::new(TiledNavMesh::new(output.tile_size, agent.id));
     for bytes in output.tiles.values() {
-        tiled
-            .load_tile_from_bytes(bytes)
-            .expect("tile must load into TiledNavMesh");
+        let tile = read_tile(bytes).expect("tile blob must decode");
+        tiled.load_tile(tile.coord(), tile);
     }
     let query = TiledNavMeshQuery::new(tiled);
 

@@ -282,13 +282,13 @@ proptest! {
     ) {
         let mut world = NavigationWorld3D::new();
         world.load_navmesh(0, flat_grid_navmesh(10, 10));
-        let base_count = world.get_query(0).unwrap().navmesh().polygons().len();
+        let base_count = world.query(0).unwrap().navmesh().polygons().len();
         let volumes = footprints
             .into_iter()
             .map(ObstacleVolume::unbounded)
             .collect::<Vec<_>>();
         world.recarve(0, &volumes);
-        let carved_count = world.get_query(0).unwrap().navmesh().polygons().len();
+        let carved_count = world.query(0).unwrap().navmesh().polygons().len();
         prop_assert!(
             carved_count <= base_count + 64,
             "recarved poly count {carved_count} exceeded base {base_count} + 64 (carve may add some polys via splitting, but not unboundedly)"
@@ -490,7 +490,7 @@ proptest! {
         }
         sim.step(0.016);
         for &e in &entities {
-            let v = sim.get_velocity(e).expect("agent has velocity");
+            let v = sim.velocity(e).expect("agent has velocity");
             prop_assert!(v.x.is_finite(), "vx non-finite: {}", v.x);
             prop_assert!(v.y.is_finite(), "vy non-finite: {}", v.y);
         }

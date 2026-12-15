@@ -34,7 +34,7 @@ pub fn nav_debug_draw_navmesh_2d(
     }
 
     for agent_type_id in nav_world.loaded_agent_types() {
-        let Some(query) = nav_world.get_query(agent_type_id) else {
+        let Some(query) = nav_world.query(agent_type_id) else {
             continue;
         };
         let mesh = query.navmesh();
@@ -78,7 +78,7 @@ pub fn nav_debug_draw_2d(
         for (entity, agent, transform) in agents.iter() {
             let preferred = avoidance
                 .simulation
-                .get_preferred_velocity(entity)
+                .preferred_velocity(entity)
                 .unwrap_or_else(|| agent.desired_velocity());
             push_agent_debug(
                 NavDebugPlane::Xy,

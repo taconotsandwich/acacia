@@ -99,6 +99,13 @@ pub struct FfiNavMeshHit2DFfi {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiTileCoordFfi {
+    pub x: i32,
+    pub z: i32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiNavMeshBakeSettingsFfi {
     pub cell_size: f32,
     pub cell_height: f32,
@@ -120,7 +127,7 @@ pub struct FfiNavMeshBakeSettingsFfi {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct FfiNavMeshStatsFfi {
+pub struct FfiNavMeshStats3DFfi {
     pub estimated_bytes: u64,
     pub vertex_count: u32,
     pub polygon_count: u32,
@@ -128,6 +135,16 @@ pub struct FfiNavMeshStatsFfi {
     pub _padding: u32,
     pub bounds_min: Vec3,
     pub bounds_max: Vec3,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiNavMeshStats2DFfi {
+    pub estimated_bytes: u64,
+    pub vertex_count: u32,
+    pub polygon_count: u32,
+    pub bounds_min: Vec2,
+    pub bounds_max: Vec2,
 }
 
 #[repr(C)]

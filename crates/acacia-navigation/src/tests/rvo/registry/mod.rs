@@ -22,10 +22,10 @@ fn releasing_undriven_agents_leaves_driven_and_foreign_agents() {
 
     registry_a.drive(kept);
     registry_a.release_undriven(&mut rvo);
-    assert!(rvo.get_velocity(kept).is_some());
-    assert!(rvo.get_velocity(dropped).is_none());
+    assert!(rvo.velocity(kept).is_some());
+    assert!(rvo.velocity(dropped).is_none());
     assert!(
-        rvo.get_velocity(foreign).is_some(),
+        rvo.velocity(foreign).is_some(),
         "one registry must not release another registry's agents"
     );
 }

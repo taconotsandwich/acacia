@@ -144,7 +144,7 @@ pub use status::StatusCode;
 pub use types::{
     FfiBodyType, FfiBool, FfiClockState, FfiColor, FfiComponentTypeId, FfiCurveInterpolation, FfiEaseDirection,
     FfiEntity, FfiGCHandle, FfiHandleState, FfiNavMeshBakeSettings2DFfi, FfiNavMeshBakeSettingsFfi, FfiNavMeshHit2DFfi,
-    FfiNavMeshHitFfi, FfiNavMeshStatsFfi, FfiNodeSpawnOptions, FfiOffMeshLinkDataFfi, FfiParticle,
+    FfiNavMeshHitFfi, FfiNavMeshStats3DFfi, FfiNodeSpawnOptions, FfiOffMeshLinkDataFfi, FfiParticle,
     FfiParticleEmitParams, FfiParticleParameterValue, FfiParticleSystem, FfiParticleSystemStatus, FfiPlaybackHandle,
     FfiPlaybackStatus, FfiQuat, FfiScriptTypeId, FfiStepPosition, FfiTransform2D, FfiTransform3D, FfiValueShape,
     FfiVec2, FfiVec3, FfiZone2D, FfiZone3D, FfiZoneBounds2D, FfiZoneBounds3D, FfiZoneContributionHeader,

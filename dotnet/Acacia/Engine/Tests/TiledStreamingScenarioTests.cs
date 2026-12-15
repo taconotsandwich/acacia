@@ -1,5 +1,6 @@
 using System.Numerics;
 using Acacia.Engine.Navigation;
+using Acacia.Engine.Navigation3D;
 
 using Xunit;
 
@@ -55,7 +56,8 @@ public class TiledStreamingScenarioTests
 
             // 2. Empty TiledNavMesh + filesystem source rooted at the dir.
             using var mesh = new TiledNavMesh(TileSize, 0u);
-            mesh.SetFilesystemSource(tempDir);
+            mesh.SetStreamingSource(new FilesystemTileSource(tempDir));
+            var query = new TiledNavMeshQuery(mesh);
 
             // 3. Place the anchor at the center of the centre tile (3,3).
             //    Use a radius that comfortably covers the centre tile plus
@@ -85,7 +87,7 @@ public class TiledStreamingScenarioTests
             //    Path from inside the centre tile to inside the cardinal
             //    neighbour to the east. Both endpoints are guaranteed to sit
             //    inside loaded tiles after the steady-state pump above.
-            bool ok = mesh.TryFindPath(
+            bool ok = query.TryFindPath(
                 CenterOfTile(3, 3),
                 CenterOfTile(4, 3),
                 out NavPath3D path);
@@ -115,7 +117,7 @@ public class TiledStreamingScenarioTests
 
             // 7. The corner tile (4,4) is now centre; pathing through it
             //    confirms the new set is consistent.
-            ok = mesh.TryFindPath(
+            ok = query.TryFindPath(
                 CenterOfTile(4, 4),
                 CenterOfTile(4, 3),
                 out path);
@@ -156,7 +158,8 @@ public class TiledStreamingScenarioTests
             }
 
             using var mesh = new TiledNavMesh(TileSize, 0u);
-            mesh.SetFilesystemSource(tempDir);
+            mesh.SetStreamingSource(new FilesystemTileSource(tempDir));
+            var query = new TiledNavMeshQuery(mesh);
 
             Vector3 CenterOfTile(int tx, int tz) =>
                 new((tx + 0.5f) * TileSize, 0f, (tz + 0.5f) * TileSize);
@@ -173,7 +176,7 @@ public class TiledStreamingScenarioTests
 
             // Pathing must succeed inside the loaded set (here tile (2,2)
             // and its cardinals).
-            bool ok = mesh.TryFindPath(
+            bool ok = query.TryFindPath(
                 CenterOfTile(2, 2),
                 CenterOfTile(3, 2),
                 out _);
@@ -195,7 +198,7 @@ public class TiledStreamingScenarioTests
 
             // Pathing in the new region must succeed and crucially the old
             // start (in the unloaded region) must NOT path-find any more.
-            ok = mesh.TryFindPath(
+            ok = query.TryFindPath(
                 CenterOfTile(4, 4),
                 CenterOfTile(4, 3),
                 out _);
@@ -203,7 +206,7 @@ public class TiledStreamingScenarioTests
 
             // The original start (2,2) is in an unloaded tile; pathing
             // there must fail.
-            ok = mesh.TryFindPath(
+            ok = query.TryFindPath(
                 CenterOfTile(2, 2),
                 CenterOfTile(2, 3),
                 out _);

@@ -1,5 +1,6 @@
 use std::mem::offset_of;
 mod builder;
+mod navigation_debug;
 use std::time::{Duration, Instant};
 
 use super::*;
@@ -285,6 +286,14 @@ fn getter_with_null_out_reports_the_argument() {
     enter_world(&mut world, |_| {
         assert_eq!(acacia_nav_agent2d_get_velocity(entity, Out::null()), FFI_ERROR);
         assert_eq!(peek_last_error(), "out: null pointer");
+        assert_eq!(acacia_nav_agent2d_get_path_generation(entity, Out::null()), FFI_ERROR);
+        assert_eq!(peek_last_error(), "out: null pointer");
+        let mut generation = u32::MAX;
+        assert_eq!(
+            acacia_nav_agent2d_get_path_generation(entity, Out::from(&mut generation)),
+            FFI_TRUE
+        );
+        assert_eq!(generation, 0);
     })
     .expect("world pointer set");
 }

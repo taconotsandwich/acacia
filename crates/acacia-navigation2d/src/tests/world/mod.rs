@@ -25,7 +25,7 @@ fn loads_and_unloads_bump_the_generation() {
 
     world.unload_navmesh(3);
     assert_eq!(world.navmesh_generation(3), 3);
-    assert!(world.get_query(3).is_none());
+    assert!(world.query(3).is_none());
     assert_eq!(world.loaded_agent_types(), vec![1]);
     assert_eq!(world.navmesh_generation(1), 1);
 }
@@ -34,7 +34,7 @@ fn loads_and_unloads_bump_the_generation() {
 fn queries_answer_through_the_agent_type_navmesh() {
     let mut world = NavigationWorld2D::new();
     world.load_navmesh(2, two_squares(2));
-    let query = world.get_query(2).expect("loaded");
+    let query = world.query(2).expect("loaded");
 
     assert_eq!(world.find_path(START, GOAL, 2), query.find_path(START, GOAL));
     assert_eq!(
@@ -99,8 +99,36 @@ fn synced_area_costs_reach_loaded_and_later_navmeshes() {
 
     world.load_navmesh(5, two_squares(5));
     world.load_navmesh(6, two_squares(6));
-    assert_eq!(world.get_query(5).map(|query| query.area_cost(3)), Some(0.0));
-    assert_eq!(world.get_query(6).map(|query| query.area_cost(3)), Some(1.0));
+    assert_eq!(world.query(5).map(|query| query.area_cost(3)), Some(0.0));
+    assert_eq!(world.query(6).map(|query| query.area_cost(3)), Some(1.0));
     assert!(!world.is_reachable(START, GOAL, 5));
     assert!(world.is_reachable(START, GOAL, 6));
+}
+
+#[test]
+fn nav_mesh_stats_report_loaded_and_carved_meshes() {
+    let mut world = NavigationWorld2D::new();
+    assert_eq!(world.nav_mesh_stats(0), None);
+
+    world.load_navmesh(0, two_squares(0));
+    let stats = world.nav_mesh_stats(0).expect("stats for loaded mesh");
+    assert_eq!(stats.vertex_count, 6);
+    assert_eq!(stats.polygon_count, 2);
+    assert!(stats.estimated_bytes > 0);
+    assert_eq!(stats.bounds_min, Vec2::ZERO);
+    assert_eq!(stats.bounds_max, Vec2::new(2.0, 1.0));
+
+    let hole = vec![
+        Vec2::new(0.4, 0.2),
+        Vec2::new(0.6, 0.2),
+        Vec2::new(0.6, 0.8),
+        Vec2::new(0.4, 0.8),
+    ];
+    world.recarve(0, &[hole]);
+    let carved = world.nav_mesh_stats(0).expect("stats for carved mesh");
+    assert!(carved.polygon_count > stats.polygon_count);
+    assert!(carved.estimated_bytes > stats.estimated_bytes);
+
+    world.unload_navmesh(0);
+    assert_eq!(world.nav_mesh_stats(0), None);
 }

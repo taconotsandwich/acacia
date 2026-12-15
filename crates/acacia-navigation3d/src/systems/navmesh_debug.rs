@@ -29,7 +29,7 @@ pub fn nav_debug_draw_navmesh_3d(
             | NavDebugFlags::NAV_MESH_WIREFRAME,
     ) {
         for agent_type_id in nav_world.loaded_agent_types() {
-            let query = match nav_world.get_query(agent_type_id) {
+            let query = match nav_world.query(agent_type_id) {
                 Some(query) => query,
                 None => continue,
             };

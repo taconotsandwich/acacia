@@ -171,7 +171,7 @@ fn rvo_three_agent_rotational_deadlock_resolves_or_documents_failure() {
         }
         sim.step(dt);
         for (i, &e) in entities.iter().enumerate() {
-            let v = sim.get_velocity(e).unwrap_or(Vec2::ZERO);
+            let v = sim.velocity(e).unwrap_or(Vec2::ZERO);
             positions[i] += v * dt;
             sim.set_position(e, positions[i]);
             assert!(
@@ -242,7 +242,7 @@ fn multiple_overlapping_obstacles_carve_correctly() {
             ObstacleVolume::unbounded(c),
         ],
     );
-    let query = world.get_query(0).expect("query");
+    let query = world.query(0).expect("query");
     // Any point strictly inside the union (use 5.5, 0, 4.5 -- inside both a
     // and c) must not be reachable from a clearly-outside point.
     let path = query.find_path(Vec3::new(0.5, 0.0, 0.5), Vec3::new(5.5, 0.0, 4.5));
@@ -262,7 +262,7 @@ fn obstacle_exactly_matching_one_polygon_removes_only_that_polygon() {
     // (1,1) cell's two triangles.
     let mut world = NavigationWorld3D::new();
     world.load_navmesh(0, flat_grid_navmesh(3, 3));
-    let base_poly_count = world.get_query(0).unwrap().navmesh().polygons().len();
+    let base_poly_count = world.query(0).unwrap().navmesh().polygons().len();
     let footprint: Vec<Vec2> = vec![
         Vec2::new(1.0, 1.0),
         Vec2::new(2.0, 1.0),
@@ -270,7 +270,7 @@ fn obstacle_exactly_matching_one_polygon_removes_only_that_polygon() {
         Vec2::new(1.0, 2.0),
     ];
     world.recarve(0, &[ObstacleVolume::unbounded(footprint)]);
-    let carved_poly_count = world.get_query(0).unwrap().navmesh().polygons().len();
+    let carved_poly_count = world.query(0).unwrap().navmesh().polygons().len();
     assert!(
         carved_poly_count <= base_poly_count,
         "carved poly count {} exceeded base {}",
@@ -326,9 +326,9 @@ fn pathfind_with_collinear_portals_does_not_emit_duplicate_waypoints() {
 fn bake_then_immediately_recarve_with_no_obstacles_returns_original() {
     let mut world = NavigationWorld3D::new();
     world.load_navmesh(0, flat_grid_navmesh(5, 5));
-    let original_poly_count = world.get_query(0).unwrap().navmesh().polygons().len();
+    let original_poly_count = world.query(0).unwrap().navmesh().polygons().len();
     world.recarve(0, &[]);
-    let restored_poly_count = world.get_query(0).unwrap().navmesh().polygons().len();
+    let restored_poly_count = world.query(0).unwrap().navmesh().polygons().len();
     assert_eq!(original_poly_count, restored_poly_count);
     assert!(!world.is_carved(0), "empty recarve should drop the carved variant");
 }
@@ -345,7 +345,7 @@ fn recarve_with_no_loaded_navmesh_is_noop() {
     ];
     world.recarve(0, &[ObstacleVolume::unbounded(footprint)]);
     // World still has no navmesh.
-    assert!(world.get_query(0).is_none());
+    assert!(world.query(0).is_none());
 }
 
 #[test]
@@ -372,7 +372,7 @@ fn rvo_isolated_agent_does_not_increment_stuck_counter() {
         // Constant preferred velocity along +x.
         sim.set_preferred_velocity(agent, Vec2::new(2.0, 0.0));
         sim.step(dt);
-        let v = sim.get_velocity(agent).expect("agent velocity");
+        let v = sim.velocity(agent).expect("agent velocity");
         position += v * dt;
         sim.set_position(agent, position);
         assert!(
@@ -423,7 +423,7 @@ fn rvo_blocked_agent_stuck_then_escapes_when_path_clears() {
     for _ in 0..200 {
         sim.set_preferred_velocity(agent, Vec2::new(2.0, 0.0));
         sim.step(dt);
-        let v = sim.get_velocity(agent).expect("agent velocity");
+        let v = sim.velocity(agent).expect("agent velocity");
         position += v * dt;
         sim.set_position(agent, position);
         if sim.is_stuck(agent) {
@@ -445,7 +445,7 @@ fn rvo_blocked_agent_stuck_then_escapes_when_path_clears() {
     for _ in 0..200 {
         sim.set_preferred_velocity(agent, Vec2::new(2.0, 0.0));
         sim.step(dt);
-        let v = sim.get_velocity(agent).expect("agent velocity");
+        let v = sim.velocity(agent).expect("agent velocity");
         position += v * dt;
         sim.set_position(agent, position);
     }

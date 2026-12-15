@@ -162,7 +162,7 @@ pub fn sync_rvo_agent(
 ) {
     if avoidance_enabled {
         registry.drive(entity);
-        if rvo.get_velocity(entity).is_none() {
+        if rvo.velocity(entity).is_none() {
             rvo.add_agent(
                 entity,
                 RvoAgentParams {

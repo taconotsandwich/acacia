@@ -218,7 +218,7 @@ pub extern "C" fn acacia_test_world_register_component(size: u32, alignment: u32
             world
                 .component_registry_mut()
                 .register_by_id(id, layout, None, None, "IntegrationTestData");
-            u32::try_from(id.0).unwrap_or(0)
+            u32::try_from(id.value()).unwrap_or(0)
         })
         .unwrap_or(0)
     })

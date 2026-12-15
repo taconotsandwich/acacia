@@ -167,7 +167,7 @@ impl NavigationWorld3D {
     /// been loaded. When a carved variant exists for the agent type, the
     /// query is backed by the carved mesh; otherwise it is backed by the
     /// base mesh.
-    pub fn get_query(&self, agent_type_id: u32) -> Option<&NavMeshQuery3D> {
+    pub fn query(&self, agent_type_id: u32) -> Option<&NavMeshQuery3D> {
         self.queries.get(&agent_type_id)
     }
 
@@ -184,7 +184,7 @@ impl NavigationWorld3D {
     /// memory footprint. When a carved variant is installed, stats reflect
     /// the carved mesh so the displayed counts match what the runtime
     /// queries against.
-    pub fn nav_mesh_stats(&self, agent_type_id: u32) -> Option<crate::navmesh::NavMeshStats> {
+    pub fn nav_mesh_stats(&self, agent_type_id: u32) -> Option<crate::navmesh::NavMeshStats3D> {
         let query = self.queries.get(&agent_type_id)?;
         let mesh = query.navmesh();
         let vertex_count = mesh.vertices().len() as u32;
@@ -206,7 +206,7 @@ impl NavigationWorld3D {
         let estimated_bytes =
             vertex_bytes + polygon_bytes + area_bytes + detail_vertex_bytes + detail_triangle_bytes + off_mesh_bytes;
         let (bmin, bmax) = mesh.bounds();
-        Some(crate::navmesh::NavMeshStats {
+        Some(crate::navmesh::NavMeshStats3D {
             vertex_count,
             polygon_count,
             off_mesh_link_count,
@@ -307,7 +307,7 @@ impl NavigationWorld3D {
             let query = TiledNavMeshQuery::new(tiled.clone());
             return query.find_path(start, goal);
         }
-        match self.get_query(agent_type_id) {
+        match self.query(agent_type_id) {
             Some(query) => query.find_path(start, goal),
             None => NavPath3D::empty(),
         }
@@ -318,7 +318,7 @@ impl NavigationWorld3D {
     /// `flume::bounded(1)` channel. Returns an immediately-resolved empty
     /// handle when no navmesh is loaded for the requested agent type.
     pub fn find_path_async(&self, start: Vec3, goal: Vec3, agent_type_id: u32) -> PathHandle3D {
-        let query = match self.get_query(agent_type_id) {
+        let query = match self.query(agent_type_id) {
             Some(q) => q,
             None => return PathHandle3D::ready(NavPath3D::empty()),
         };
@@ -334,18 +334,18 @@ impl NavigationWorld3D {
 
     /// Find the nearest point on the navmesh to `pos` for the given agent type.
     pub fn sample_position(&self, pos: Vec3, max_distance: f32, agent_type_id: u32) -> Option<NavMeshHit3D> {
-        self.get_query(agent_type_id)
+        self.query(agent_type_id)
             .and_then(|q| q.sample_position(pos, max_distance))
     }
 
     /// Trace a segment over the navmesh for the given agent type.
     pub fn raycast(&self, start: Vec3, end: Vec3, agent_type_id: u32) -> Option<NavMeshRaycastResult3D> {
-        self.get_query(agent_type_id).map(|query| query.raycast(start, end))
+        self.query(agent_type_id).map(|query| query.raycast(start, end))
     }
 
     /// Whether `goal` is reachable from `start` for the given agent type.
     pub fn is_reachable(&self, start: Vec3, goal: Vec3, agent_type_id: u32) -> bool {
-        match self.get_query(agent_type_id) {
+        match self.query(agent_type_id) {
             Some(query) => query.is_reachable(start, goal),
             None => false,
         }

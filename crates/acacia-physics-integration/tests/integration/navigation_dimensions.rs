@@ -79,7 +79,7 @@ fn in_rvo_2d(app: &App, entity: Entity) -> bool {
     app.world
         .resource::<Avoidance2D>()
         .simulation
-        .get_velocity(entity)
+        .velocity(entity)
         .is_some()
 }
 
@@ -87,7 +87,7 @@ fn in_rvo_3d(app: &App, entity: Entity) -> bool {
     app.world
         .resource::<Avoidance3D>()
         .simulation
-        .get_velocity(entity)
+        .velocity(entity)
         .is_some()
 }
 

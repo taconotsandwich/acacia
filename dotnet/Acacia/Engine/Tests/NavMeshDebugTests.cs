@@ -1,6 +1,7 @@
 using System.Numerics;
 using System.Runtime.InteropServices;
 using Acacia.Engine.Navigation;
+using Acacia.Engine.Navigation2D;
 using Acacia.Engine.Navigation3D;
 
 using Xunit;
@@ -37,9 +38,9 @@ public class NavMeshDebugTests
     }
 
     [Fact]
-    public void NavMeshStats_Constructor_Roundtrip()
+    public void NavMeshStats3D_Constructor_Roundtrip()
     {
-        var stats = new NavMeshStats(
+        var stats = new NavMeshStats3D(
             estimatedBytes: 1024,
             vertexCount: 10,
             polygonCount: 4,
@@ -55,21 +56,48 @@ public class NavMeshDebugTests
     }
 
     [Fact]
-    public void FfiNavMeshStats_Layout_Is_48_Bytes()
+    public void NavMeshStats2D_Constructor_Roundtrip()
     {
-        Assert.Equal(48, Marshal.SizeOf<FfiNavMeshStats>());
+        var stats = new NavMeshStats2D(
+            estimatedBytes: 512,
+            vertexCount: 6,
+            polygonCount: 2,
+            boundsMin: new Vector2(-3, -4),
+            boundsMax: new Vector2(3, 4));
+        Assert.Equal(512ul, stats.EstimatedBytes);
+        Assert.Equal(6u, stats.VertexCount);
+        Assert.Equal(2u, stats.PolygonCount);
+        Assert.Equal(new Vector2(-3, -4), stats.BoundsMin);
+        Assert.Equal(new Vector2(3, 4), stats.BoundsMax);
     }
 
     [Fact]
-    public void FfiNavMeshStats_EstimatedBytes_Offset_Is_0()
+    public void FfiNavMeshStats3D_Layout_Is_48_Bytes()
     {
-        Assert.Equal(0, Marshal.OffsetOf<FfiNavMeshStats>("EstimatedBytes").ToInt32());
+        Assert.Equal(48, Marshal.SizeOf<FfiNavMeshStats3D>());
     }
 
     [Fact]
-    public void FfiNavMeshStats_VertexCount_Offset_Is_8()
+    public void FfiNavMeshStats3D_EstimatedBytes_Offset_Is_0()
     {
-        Assert.Equal(8, Marshal.OffsetOf<FfiNavMeshStats>("VertexCount").ToInt32());
+        Assert.Equal(0, Marshal.OffsetOf<FfiNavMeshStats3D>("EstimatedBytes").ToInt32());
+    }
+
+    [Fact]
+    public void FfiNavMeshStats3D_VertexCount_Offset_Is_8()
+    {
+        Assert.Equal(8, Marshal.OffsetOf<FfiNavMeshStats3D>("VertexCount").ToInt32());
+    }
+
+    [Fact]
+    public void FfiNavMeshStats2D_Layout_Is_32_Bytes()
+    {
+        Assert.Equal(32, Marshal.SizeOf<FfiNavMeshStats2D>());
+        Assert.Equal(0, Marshal.OffsetOf<FfiNavMeshStats2D>("EstimatedBytes").ToInt32());
+        Assert.Equal(8, Marshal.OffsetOf<FfiNavMeshStats2D>("VertexCount").ToInt32());
+        Assert.Equal(12, Marshal.OffsetOf<FfiNavMeshStats2D>("PolygonCount").ToInt32());
+        Assert.Equal(16, Marshal.OffsetOf<FfiNavMeshStats2D>("BoundsMin").ToInt32());
+        Assert.Equal(24, Marshal.OffsetOf<FfiNavMeshStats2D>("BoundsMax").ToInt32());
     }
 
     [Fact]
@@ -81,9 +109,12 @@ public class NavMeshDebugTests
         Assert.NotNull(config.GetProperty("Enabled"));
         Assert.NotNull(config.GetProperty("Flags"));
         Assert.NotNull(config.GetProperty("OverlayAlpha"));
-        var world = typeof(NavigationWorld3D);
-        Assert.NotNull(world.GetProperty("LoadedAgentTypes"));
-        Assert.NotNull(world.GetMethod("NavMeshStats", new[] { typeof(int) }));
+        var world3d = typeof(NavigationWorld3D);
+        Assert.Equal(typeof(uint[]), world3d.GetProperty("LoadedAgentTypes")!.PropertyType);
+        Assert.NotNull(world3d.GetMethod("NavMeshStats", new[] { typeof(uint) }));
+        var world2d = typeof(NavigationWorld2D);
+        Assert.Equal(typeof(uint[]), world2d.GetProperty("LoadedAgentTypes")!.PropertyType);
+        Assert.NotNull(world2d.GetMethod("NavMeshStats", new[] { typeof(uint) }));
     }
 
     // NOTE: tests that invoke the native runtime live in the Rust
