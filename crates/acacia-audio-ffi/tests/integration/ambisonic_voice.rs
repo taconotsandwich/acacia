@@ -427,3 +427,99 @@ fn invalid_buffered_ffi_inputs_preserve_output_storage() {
     assert_eq!(id, [99; 16]);
     assert_eq!(handle, 123);
 }
+
+#[test]
+fn soundfield_playback_and_rotation_cross_the_c_abi() {
+    use acacia_scripting_core::assets::release_asset_handle;
+
+    let (mut world, rx) = audio_world();
+    rx.try_iter().for_each(drop);
+    let asset = Handle::<AudioClip>::new(AssetId::new());
+    asset.set_loading();
+    assert!(asset.set_loaded(AudioClip::buffered(vec![0.0; 128].into(), 48_000, 4, 32, 0.0)));
+    let handle = alloc_asset_handle(UntypedHandle::from_typed(&asset));
+
+    let play_sf = |clip: u64, order: u8, ambisonic: Option<&FfiAudioAmbisonicOptions>, out: Out<'_, u32>| {
+        // SAFETY: null slices carry zero lengths.
+        unsafe {
+            acacia_audio_play_soundfield(
+                clip,
+                order,
+                None,
+                std::ptr::null(),
+                0,
+                None,
+                std::ptr::null(),
+                0,
+                None,
+                None,
+                ambisonic,
+                std::ptr::null(),
+                0,
+                out,
+            )
+        }
+    };
+
+    let mut voice = u32::MAX;
+    enter_world(&mut world, |_| {
+        assert_eq!(play_sf(handle, 1, None, Out::null()), StatusCode::InvalidArgument);
+        assert_eq!(peek_last_error(), "out_voice_id: null pointer");
+
+        // Reject invalid orders, channel mismatch, and conflicting options.
+        assert_eq!(
+            kept(99, |out| play_sf(handle, 0, None, out)),
+            (StatusCode::InvalidArgument, 99)
+        );
+        assert_eq!(
+            kept(99, |out| play_sf(handle, 6, None, out)),
+            (StatusCode::InvalidArgument, 99)
+        );
+        assert_eq!(
+            kept(99, |out| play_sf(handle, 2, None, out)),
+            (StatusCode::InvalidArgument, 99)
+        );
+        let amb = field();
+        assert_eq!(
+            kept(99, |out| play_sf(handle, 1, Some(&amb), out)),
+            (StatusCode::InvalidArgument, 99)
+        );
+
+        assert_eq!(play_sf(handle, 1, None, Out::from(&mut voice)), StatusCode::Ok);
+        let AudioCommand::PlayVoice { start, .. } = rx.recv().unwrap() else {
+            panic!("expected PlayVoice command");
+        };
+        assert!(start.mix_matrix.is_some());
+
+        let turn = glam::Quat::from_rotation_z(std::f32::consts::FRAC_PI_2);
+        assert_eq!(
+            acacia_audio_rotate_soundfield(voice, 1, turn.x, turn.y, turn.z, turn.w),
+            StatusCode::Ok
+        );
+        let AudioCommand::SetVoiceMixMatrix { matrix, .. } = rx.recv().unwrap() else {
+            panic!("expected SetVoiceMixMatrix command");
+        };
+        assert!(matrix.is_some());
+
+        // Reject invalid rotation order, zero quaternion, and unknown voice.
+        assert_eq!(
+            acacia_audio_rotate_soundfield(voice, 0, 0.0, 0.0, 0.0, 1.0),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(
+            acacia_audio_rotate_soundfield(voice, 1, 0.0, 0.0, 0.0, 0.0),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(
+            acacia_audio_rotate_soundfield(u32::MAX, 1, 0.0, 0.0, 0.0, 1.0),
+            StatusCode::InvalidArgument
+        );
+    })
+    .expect("no world is bound");
+    assert!(rx.is_empty());
+    assert_eq!(
+        acacia_audio_rotate_soundfield(voice, 1, 0.0, 0.0, 0.0, 1.0),
+        StatusCode::InternalError
+    );
+    release_asset_handle(handle).unwrap();
+}

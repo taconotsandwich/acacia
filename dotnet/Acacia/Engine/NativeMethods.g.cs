@@ -14506,6 +14506,54 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>Play an ACN/SN3D soundfield clip of order 1 to 5, decoded to the mix layout, and return a voice id.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_play_soundfield")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_play_soundfield_native(ulong asset_handle, byte order, IntPtr options, IntPtr spatializer_ptr, uint spatializer_len, IntPtr preset, IntPtr markers_ptr, uint markers_len, IntPtr concurrency, IntPtr mix_matrix, IntPtr ambisonic, IntPtr curve_ptr, uint curve_len, IntPtr out_voice_id);
+
+    internal static StatusCode acacia_audio_play_soundfield(ulong asset_handle, byte order, IntPtr options, IntPtr spatializer_ptr, uint spatializer_len, IntPtr preset, IntPtr markers_ptr, uint markers_len, IntPtr concurrency, IntPtr mix_matrix, IntPtr ambisonic, IntPtr curve_ptr, uint curve_len, IntPtr out_voice_id)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_play_soundfield_native(asset_handle, order, options, spatializer_ptr, spatializer_len, preset, markers_ptr, markers_len, concurrency, mix_matrix, ambisonic, curve_ptr, curve_len, out_voice_id);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_play_soundfield_native(asset_handle, order, options, spatializer_ptr, spatializer_len, preset, markers_ptr, markers_len, concurrency, mix_matrix, ambisonic, curve_ptr, curve_len, out_voice_id);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_play_soundfield", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
+    /// <summary>Rotate a playing ACN/SN3D soundfield voice of order 1 to 5 by a finite nonzero quaternion in Ambisonics axes.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_rotate_soundfield")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_audio_rotate_soundfield_native(uint voice, byte order, float x, float y, float z, float w);
+
+    internal static StatusCode acacia_audio_rotate_soundfield(uint voice, byte order, float x, float y, float z, float w)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_rotate_soundfield_native(voice, order, x, y, z, w);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_rotate_soundfield_native(voice, order, x, y, z, w);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_rotate_soundfield", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_source3d_add")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_audio_source3d_add_native(Entity entity);

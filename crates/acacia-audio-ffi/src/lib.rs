@@ -246,7 +246,7 @@ pub use device::pcm_stream::{
     acacia_audio_pcm_stream_write,
 };
 pub use device::placement::acacia_audio_voice_set_placement;
-pub use device::playback::acacia_audio_play;
+pub use device::playback::{acacia_audio_play, acacia_audio_play_soundfield, acacia_audio_rotate_soundfield};
 pub use device::preset::{
     acacia_audio_bus_apply_preset, acacia_audio_bus_get_preset_error, acacia_audio_bus_get_preset_load_state,
     acacia_audio_voice_apply_preset, acacia_audio_voice_get_preset_error, acacia_audio_voice_get_preset_load_state,
