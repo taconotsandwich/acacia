@@ -36,8 +36,9 @@ fn managed_script_lookup_resolves_registered_native_rigidbody3d() {
 
     // SAFETY: each export is an `[UnmanagedCallersOnly]` method with this exact
     // signature taking only plain values, and the shared runtime stays loaded.
-    let reset_fn: extern "C" fn() = unsafe { host.get_function_pointer(&assembly_dll, helper_type, "ResetLookupProbe") }
-        .expect("ResetLookupProbe must be resolvable");
+    let reset_fn: extern "C" fn() =
+        unsafe { host.get_function_pointer(&assembly_dll, helper_type, "ResetLookupProbe") }
+            .expect("ResetLookupProbe must be resolvable");
     // SAFETY: see above.
     let get_flags_fn: extern "C" fn() -> i32 =
         unsafe { host.get_function_pointer(&assembly_dll, helper_type, "GetLookupProbeFlags") }
@@ -81,8 +82,24 @@ fn managed_script_lookup_resolves_registered_native_rigidbody3d() {
         .resource_mut::<ScriptTypeMap>()
         .set_execution_order(probe_type, 10);
 
-    attach_script_slot(&mut world, entity, target_type, target_handle, CallbackMask::ALL, false, true);
-    attach_script_slot(&mut world, entity, probe_type, probe_handle, CallbackMask::ALL, false, true);
+    attach_script_slot(
+        &mut world,
+        entity,
+        target_type,
+        target_handle,
+        CallbackMask::ALL,
+        false,
+        true,
+    );
+    attach_script_slot(
+        &mut world,
+        entity,
+        probe_type,
+        probe_handle,
+        CallbackMask::ALL,
+        false,
+        true,
+    );
 
     script_update(&mut world, 0.016);
 

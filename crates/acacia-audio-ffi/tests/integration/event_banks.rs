@@ -1,8 +1,6 @@
 use super::*;
-#[cfg(feature = "test-support")]
 use acacia_audio_ffi::ffi_types::FfiAudioBankInfo;
 
-#[cfg(feature = "test-support")]
 const BLANK_INFO: FfiAudioBankInfo = FfiAudioBankInfo {
     id: 0,
     asset_count: 0,
@@ -11,7 +9,6 @@ const BLANK_INFO: FfiAudioBankInfo = FfiAudioBankInfo {
     unloading: 0,
 };
 
-#[cfg(feature = "test-support")]
 fn info(bank: u64) -> (StatusCode, FfiAudioBankInfo) {
     kept(BLANK_INFO, |out| acacia_audio_bank_get_info(bank, out))
 }
@@ -63,7 +60,6 @@ fn bank_asset_ffi_retains_original_event_identity_and_rejects_the_wrong_type() {
 }
 
 #[test]
-#[cfg(feature = "test-support")]
 fn event_abi_retains_bank_after_caller_release_until_rendered_completion() {
     let (mut world, receiver) = audio_world();
     let events = AudioEvents::new(&world.resource::<AudioState>(), 8, 17).unwrap();

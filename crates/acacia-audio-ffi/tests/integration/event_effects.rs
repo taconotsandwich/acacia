@@ -44,7 +44,6 @@ fn event_effect_ffi_validates_ownership_and_updates_the_initial_voice_preset() {
         scope.with_mut(tick);
         let command = receiver.recv().unwrap();
         assert!(matches!(&command, AudioCommand::PlayVoice { .. }));
-        #[cfg(feature = "test-support")]
         {
             let mut engine = acacia_audio_mixer::mixer::state::MixerEngine::new_from_config(&AudioConfig::default());
             engine.apply_command(command).unwrap();

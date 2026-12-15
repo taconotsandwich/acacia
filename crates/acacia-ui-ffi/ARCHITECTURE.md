@@ -49,7 +49,7 @@ The managed listener host dispatches through the scripting command window.
 - Unit tests in `src/tests/ui/`; `tests/ui_presentation.rs` drives
   CoreCLR presentation and proxy probes via `acacia-script-cs::test_harness`;
   `acacia-ui` integration tests call the exports.
-- Steps: `breadth.acacia-ui-ffi`, `breadth.acacia-ui-ffi.ui-presentation`,
+- Steps: `breadth.acacia-ui-ffi`,
   `fast.bindgen-consistency`, `gpu.ui-scripting-ffi-images`.
 
 ## Entry points

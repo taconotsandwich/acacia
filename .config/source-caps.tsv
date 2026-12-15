@@ -605,13 +605,10 @@ crates/acacia-script-cs/tests/fixtures/ScriptTestAssembly/NetworkActorOrders.cs	
 crates/acacia-script-cs/tests/fixtures/ScriptTestAssembly/UiPresentationProbe.cs	-	14
 crates/acacia-script-cs/tests/fixtures/ScriptTestAssembly/UiPresentationProxyProbe.cs	-	3
 crates/acacia-script-cs/tests/fixtures/ScriptTestAssembly/WovenCollectionReferenceScript.cs	-	1
-crates/acacia-script-cs/tests/fixtures/managed_storage.rs	-	1
-crates/acacia-script-cs/tests/script_lifecycle/aggregates_and_lookup.rs	-	2
+crates/acacia-script-cs/tests/script_lifecycle/aggregates_and_lookup.rs	-	1
 crates/acacia-script-cs/tests/script_lifecycle/basic_lifecycle.rs	-	1
 crates/acacia-script-cs/tests/script_lifecycle/fields_and_collections.rs	-	4
 crates/acacia-script-cs/tests/script_lifecycle/node_activity.rs	-	1
-crates/acacia-script-cs/tests/script_lifecycle/terrain.rs	-	1
-crates/acacia-script-cs/tests/script_lifecycle/terrain_settings.rs	-	1
 crates/acacia-script-fields/src/field_map/container/parse.rs	-	2
 crates/acacia-script-fields/src/field_map/container/validate.rs	-	2
 crates/acacia-script-fields/src/field_map/resource/loading.rs	-	2

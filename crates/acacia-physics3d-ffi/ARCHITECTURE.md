@@ -45,7 +45,6 @@ Package: `acacia-physics3d`. Zone: runtime.
 - `tests/rigidbody_lookup.rs` hosts CoreCLR via `acacia-script-cs::test_harness`
   to verify managed lookup resolves the registered native `Rigidbody3D`.
 - Steps: `breadth.acacia-physics3d-ffi`,
-  `breadth.acacia-physics3d-ffi.rigidbody-lookup`,
   `isolation.physics3d-ffi-build`, `fast.bindgen-consistency`.
 
 ## Entry points
@@ -53,5 +52,4 @@ Package: `acacia-physics3d`. Zone: runtime.
 - The C exports, kept linked by `acacia-runtime` through
   `bindings/output/ffi_retain.rs`.
 - `register` installs the component probe; `acacia-runtime` calls it
-  from `crates/acacia-runtime/src/package_ffi.rs`, and `acacia-script-cs` tests turn
-  on `test-support`.
+  from `crates/acacia-runtime/src/package_ffi.rs`.

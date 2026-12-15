@@ -130,12 +130,11 @@ Package: `acacia-networking`. Zone: runtime.
 
 ## Testing
 
-- `src/tests/` per module; `tests/integration/main.rs` groups `net_core`,
+- `src/tests/` per module; `tests/integration/main.rs` (`net_core`,
   `replication`, `ffi`, `authority`, `rpc`, `prediction`,
-  `interpolation`, `cross_module`, `native_replication` and
-  `schedule_ordering`; `tests/native_script_rpc.rs`;
-  `tests/managed_play_admission.rs`; `tests/clr_replication/` (CoreCLR
-  replication via `acacia-script-cs::test_harness`).
+  `interpolation`, `cross_module`, `native_replication`,
+  `schedule_ordering`); `tests/native_script_rpc.rs`,
+  `tests/managed_play_admission.rs`, `tests/clr_replication/` (CoreCLR).
 - Benches `replication_sparse`, `replication_delta_dense`,
   `authority_validation`; the `smoke` example.
 - Steps: `breadth.acacia-net`, `breadth.acacia-net.dimensions`,

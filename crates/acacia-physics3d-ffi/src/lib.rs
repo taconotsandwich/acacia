@@ -144,8 +144,3 @@ pub mod ffi_types {
 #[cfg(test)]
 #[path = "tests/ffi_types.rs"]
 mod ffi_type_tests;
-
-#[cfg(feature = "test-support")]
-pub mod test_support {
-    pub use acacia_physics3d::Rigidbody3D;
-}

@@ -44,10 +44,6 @@ Package: `acacia-window`. Zone: runtime.
   `acacia-ecs`, `acacia-app`, `acacia-core`. Dependents:
   `acacia-runtime`, and `acacia-input-ffi` with its `window` feature.
 
-## Features
-
-- `test-support`: `test_support` re-exports for `acacia-script-cs`.
-
 ## Testing
 
 - `src/tests/window/`, calling the exports against a test world. Steps:

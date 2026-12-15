@@ -59,7 +59,6 @@ Package: `acacia-input`. Zone: runtime.
 - `window`: the primary window's id for cursors, custom cursor pictures
   from runtime textures, and text input claims through `acacia-window`
   and `acacia-window-ffi`. `acacia-runtime` `acacia-window` turns it on.
-- `test-support`: the `test_support` re-exports for `acacia-script-cs`.
 
 ## Testing
 

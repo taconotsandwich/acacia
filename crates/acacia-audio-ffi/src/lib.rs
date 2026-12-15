@@ -385,12 +385,6 @@ pub mod tween_test_fixtures;
 #[cfg(feature = "test-fixtures")]
 pub use tween_test_fixtures::acacia_test_tween_audio_voice;
 
-#[cfg(feature = "test-support")]
-pub mod test_support {
-    pub use acacia_audio;
-    pub use acacia_audio_mixer;
-}
-
 mod exports;
 pub use exports::{DOMAIN_FFI_EXPORTS, retain_domain_ffi_exports};
 

@@ -47,13 +47,8 @@ fn woven_metadata_dir(_assembly_dll: &Path) -> PathBuf {
     static BIN_OUTPUT: OnceLock<PathBuf> = OnceLock::new();
     BIN_OUTPUT
         .get_or_init(|| {
-            emit_script_test_metadata(
-                &workspace_root(),
-                staged_paths(),
-                "aggregate-lifecycle-field-map",
-                true,
-            )
-            .expect("Weaver metadata extraction must accept the exact woven fixture")
+            emit_script_test_metadata(&workspace_root(), staged_paths(), "aggregate-lifecycle-field-map", true)
+                .expect("Weaver metadata extraction must accept the exact woven fixture")
         })
         .clone()
 }

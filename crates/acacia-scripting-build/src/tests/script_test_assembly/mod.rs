@@ -10,10 +10,7 @@ fn script_test_assembly_paths_sit_under_whole_engine_root() {
         paths.output_dir,
         Path::new("/workspace/target/dotnet/bin/ScriptTestAssembly/Release/net10.0")
     );
-    assert_eq!(
-        paths.assembly_dll,
-        paths.output_dir.join("ScriptTestAssembly.dll")
-    );
+    assert_eq!(paths.assembly_dll, paths.output_dir.join("ScriptTestAssembly.dll"));
     assert_eq!(
         paths.runtime_config,
         paths.output_dir.join("ScriptTestAssembly.runtimeconfig.json")

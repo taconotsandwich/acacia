@@ -132,8 +132,8 @@ Package: `acacia-ui`. Zone: runtime.
   file. Tests that run a whole frame, input and paint included, live in
   `crates/acacia-ui/src/tests/lib/frame/script/`.
 - Steps: `breadth.acacia-ui-script`; `breadth.acacia-ui` runs the frame
-  tests; `breadth.acacia-script-cs.ui-presentation` runs cross-thread
-  presentation through the proxy.
+  tests; `breadth.acacia-ui-ffi` runs cross-thread presentation through
+  the proxy.
 
 ## Entry points
 

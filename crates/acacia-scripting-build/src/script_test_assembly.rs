@@ -3,9 +3,7 @@
 
 use std::path::{Path, PathBuf};
 
-use crate::{
-    DotnetOutputError, DotnetSdkError, WHOLE_ENGINE, ensure_pinned_dotnet_sdk, lock_engine_output_root,
-};
+use crate::{DotnetOutputError, DotnetSdkError, WHOLE_ENGINE, ensure_pinned_dotnet_sdk, lock_engine_output_root};
 
 const FIXTURE_RELATIVE_DIR: &str = "crates/acacia-script-cs/tests/fixtures/ScriptTestAssembly";
 const WEAVER_RELATIVE_PROJECT: &str = "dotnet/Acacia/Weaver/Acacia.Weaver.csproj";

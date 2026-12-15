@@ -85,7 +85,6 @@ fn graph_replacement_ffi_retains_released_programs_and_reports_completion() {
             StatusCode::Ok
         );
         assert_eq!(state, 1);
-        #[cfg(feature = "test-support")]
         {
             let mut mixer = acacia_audio_mixer::mixer::state::MixerEngine::new_from_config(&config);
             while let Ok(command) = rx.try_recv() {

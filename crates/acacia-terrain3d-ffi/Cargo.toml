@@ -7,7 +7,6 @@ publish = false
 
 [features]
 default = []
-test-support = []
 # The `acacia_terrain3d_editor_*` brush exports. acacia-runtime selects this
 # through its `internal-terrain-authoring` feature, which only the editor
 # runtime turns on, so a shipped game build carries the sampling ABI without

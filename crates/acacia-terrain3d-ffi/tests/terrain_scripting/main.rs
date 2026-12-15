@@ -257,6 +257,7 @@ fn script_samples_its_nodes_terrain_through_the_native_component() {
     assert_eq!(
         &values[4..],
         &[1.0, 1.0, 4.0, 0.0, 100.0, RESOLUTION as f32, 0.0],
-        "GridWidth, GridHeight, TileWorldSize, MinHeight, MaxHeight, HeightmapResolution and LayerCount must come from the Rust component"
+        "GridWidth, GridHeight, TileWorldSize, MinHeight, MaxHeight, HeightmapResolution \
+         and LayerCount must come from the Rust component"
     );
 }

@@ -94,7 +94,7 @@ fn managed_shutdown_releases_world_context_and_allows_another_session() {
     for _ in 0..2 {
         let mut app = acacia_app::App::new();
         crate::package_ffi::register();
-    app.add_plugin(acacia_script_cs::ScriptingPlugin);
+        app.add_plugin(acacia_script_cs::ScriptingPlugin);
         app.world.insert_resource(
             acacia_script_fields::field_map::load_named_field_map(scripts_dir.path()).expect("load fixture metadata"),
         );

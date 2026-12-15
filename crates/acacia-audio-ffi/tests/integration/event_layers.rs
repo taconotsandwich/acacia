@@ -79,7 +79,6 @@ volume = 0.25
         assert_eq!(receiver.len(), 1);
         let command = receiver.recv().unwrap();
         assert!(matches!(&command, AudioCommand::PlayGroup(_)));
-        #[cfg(feature = "test-support")]
         {
             let mut engine = acacia_audio_mixer::mixer::state::MixerEngine::new_from_config(&AudioConfig::default());
             engine.apply_command(command).unwrap();
@@ -109,7 +108,6 @@ volume = 0.25
         assert_eq!(acacia_audio_event_get_timeline_position(id), 0.002);
         let transition = receiver.recv().unwrap();
         assert!(matches!(transition, AudioCommand::TransitionGroup(_)));
-        #[cfg(feature = "test-support")]
         {
             let mut engine = acacia_audio_mixer::mixer::state::MixerEngine::new_from_config(&AudioConfig::default());
             engine.apply_command(transition).unwrap();

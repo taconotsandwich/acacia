@@ -92,9 +92,10 @@ pointers with `re_resolve_callbacks`, and restores the state.
 - `acacia-ffi-abi`, `acacia-scripting-core`, `acacia-scripting-ffi`,
   `acacia-script-fields`, `acacia-script-time`, `acacia-app`, `acacia-ecs`,
   `acacia-inspection`; `acacia-dylib` and `libloading` under `dotnet`;
-  optional package FFI crates and `acacia-net` behind test features.
+  `acacia-core` and `xxhash-rust` under `test-harness`.
 - Dependents: `acacia-runtime`, `acacia-editor-host`,
-  `acacia-editor-runtime` and `acacia-import`.
+  `acacia-editor-runtime`, `acacia-import`, and package `-ffi` crates
+  (as a dev-dependency with `test-harness`).
 
 ## Features
 
@@ -103,30 +104,24 @@ pointers with `re_resolve_callbacks`, and restores the state.
   `acacia-core`, `xxhash-rust`, and `pub mod test_harness` for package
   `-ffi` CoreCLR runtime tests.
 - `authoring` and `profiler` forward to `acacia-scripting-ffi`. Dimension
-  features forward to `acacia-scripting-ffi` and optional test FFI crates.
-- `test-support` and optional package test features: what this crate's
-  own tests and benches need.
+  features forward to `acacia-scripting-ffi`.
 
 ## Testing
 
 - `tests/dotnet_hosting.rs` builds `tests/fixtures/TestAssembly` with the
   pinned SDK and hosts it.
-- `tests/script_lifecycle.rs` runs C# scripts from
+- `tests/script_lifecycle.rs` runs core C# scripts from
   `tests/fixtures/ScriptTestAssembly` and
-  `tests/fixtures/ScriptPackageAssembly`; its package modules, such as
-  `network` and `terrain`, need their package feature and `test-support`.
-  The UI probe registers and removes a live listener.
-- `tests/integration/main.rs`: pure Rust `ffi_safety` with a layout snapshot, `nativeaot_hosting`, `parity`; `src/tests/` covers hosting
-  and inspection units; the `audio_processors` bench needs `acacia-audio`.
-- Steps: `breadth.acacia-script-cs` and its `audio-processors`,
-  `nativeaot`, `nativeaot-parity`, `terrain`, `ui-presentation` rows;
-  `coreclr.hot-reload-state`, `coreclr.managed-abi-handshake`, the
-  `behavior.scheduling.script-lifecycle` and three
-  `behavior.native-managed.*` steps, `net.clr-node-spawn`,
-  `net.clr-node-reparent`, `net.clr-node-clone`,
-  `net.clr-asset-replication`, `net.managed-reparent-2d`,
-  `formal.reachability.benchmark-workloads`. Many run one test by exact
-  name, so renaming the test breaks the step.
+  `tests/fixtures/ScriptPackageAssembly`. Package-specific CoreCLR tests
+  live in each owning package crate and link `test_harness`.
+- `tests/integration/main.rs`: pure Rust `ffi_safety` with a layout
+  snapshot, `nativeaot_hosting`, `parity`; `src/tests/` covers hosting,
+  test harness, and inspection units.
+- Steps: `breadth.acacia-script-cs` and its `nativeaot` and
+  `nativeaot-parity` rows; `coreclr.hot-reload-state`,
+  `coreclr.managed-abi-handshake`, `net.clr-node-spawn`,
+  `net.clr-node-reparent`, `net.clr-node-clone`, `net.managed-reparent-2d`.
+  Many run one test by exact name, so renaming the test breaks the step.
 
 ## Entry points
 

@@ -71,5 +71,4 @@ Package: `acacia-behavior`. Zone: runtime.
   `dotnet/Acacia/Engine/Behavior/BehaviorRunner.Native.cs` and kept
   linked by `acacia-runtime` through `bindings/output/ffi_retain.rs`.
 - `register` (detach hook, export table), called from
-  `crates/acacia-runtime/src/package_ffi.rs`; `test_support` with
-  `test-support`, for the `acacia-script-cs` tests.
+  `crates/acacia-runtime/src/package_ffi.rs`.

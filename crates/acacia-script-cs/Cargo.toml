@@ -13,7 +13,6 @@ profiler = ["acacia-scripting-ffi/profiler"]
 acacia-core = []
 dimension-2d = ["acacia-scripting-ffi/dimension-2d"]
 dimension-3d = ["acacia-scripting-ffi/dimension-3d"]
-test-support = []
 
 [dependencies]
 acacia-app = { path = "../acacia-app" }

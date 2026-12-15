@@ -56,8 +56,7 @@ Package: `acacia-terrain3d`. Zone: runtime.
 ## Features
 
 - `authoring`: the brush exports; `acacia-runtime` turns it on through
-  `internal-terrain-authoring`. `test-support`: the `test_support`
-  re-exports of `acacia-terrain` types.
+  `internal-terrain-authoring`.
 
 ## Testing
 
@@ -69,7 +68,7 @@ Package: `acacia-terrain3d`. Zone: runtime.
   settings and streaming-source exports from C# via
   `acacia-script-cs::test_harness` and `ScriptTestAssembly`.
 - Steps: `breadth.acacia-terrain3d-ffi` (with `authoring`),
-  `breadth.acacia-terrain3d-ffi.scripting`, `fast.bindgen-consistency`.
+  `fast.bindgen-consistency`.
 
 ## Entry points
 

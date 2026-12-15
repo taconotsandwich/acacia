@@ -60,14 +60,6 @@ acacia_scripting_core::domain_ffi_exports! {
 #[path = "tests/behavior/mod.rs"]
 mod tests;
 
-#[cfg(feature = "test-support")]
-pub mod test_support {
-    pub use acacia_behavior::{
-        BehaviorClock, BehaviorOutcome, BehaviorRuntimeSet, BehaviorVm, ExecutionPhase, ExitCause, LayerStatus,
-        LeafKind, LeafResult, PausePolicy, VmYield,
-    };
-}
-
 pub mod ffi_types {
     include!("ffi_types_behavior.rs");
 }

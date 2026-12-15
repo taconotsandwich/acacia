@@ -125,26 +125,18 @@ an app that recorded a `StartupFailure` and returns the error.
 
 ## Testing
 
-- Lib tests under `src/tests/` cover the mounted Rust listener host.
-  `src/tests/source_layout.rs` pins the web boot's order and modules. `breadth.acacia-runtime` needs dotnet.
-- By exact name: `gpu.runtime-camera2d-jobs` runs
-  `tests::render_2d::runtime_2d_render_pipeline_draws_every_camera2d`,
-  `net.headless-runtime` `network_package_installs_an_inert_world_session`,
-  `net.native-host-assets` `native_host_loads_assets_through_its_installed_seam`,
-  `fast.runtime-pending-script-diagnostics`
-  `pending_script_diagnostics::tests::` (`scripting-rs`, no `scripting`),
-  `fast.runtime-persistence-tests` (`tests/persistence_interop/` with
-  `acacia-persistence,scripting-rs`),
-  `fast.runtime-plugin-dylib-scripts` `rust_scripts::tests::`.
+- Lib tests under `src/tests/` cover the mounted Rust listener host;
+  `src/tests/source_layout.rs` pins web boot order. `breadth.acacia-runtime`
+  needs dotnet.
+- Named tests: `gpu.runtime-camera2d-jobs`, `net.headless-runtime`,
+  `net.native-host-assets`, `fast.runtime-pending-script-diagnostics`,
+  `fast.runtime-persistence-tests` (`tests/persistence_interop/`),
+  `fast.runtime-plugin-dylib-scripts`.
 - Builds and lints: `fast.runtime-plugin-embedded-host`,
   `fast.editor-runtime-plugin-embedded-host`, `net.headless-native-sdk`,
   `isolation.runtime-featureless-build`, `isolation.runtime-render3d-build`,
-  `isolation.runtime-wasm-featureless-check`,
-  `isolation.runtime-wasm-window-check`, one
-  `isolation.runtime-wasm-<package>-check` per web package (rendering2d,
-  rendering3d, ui, animation2d, animation3d, behavior, physics2d, physics3d,
-  audio, networking: that package and the window host with the runtime
-  features a web dev build enables), `isolation.runtime-wasm-web-build`, `isolation.runtime-wasm-scaffold-build`,
+  `isolation.runtime-wasm-{featureless,window,<package>}-check` (per web
+  package), `isolation.runtime-wasm-{web,scaffold}-build`,
   `isolation.runtime-server-product-check`, `isolation.runtime-android-lint`,
   `isolation.runtime-script-ui-lint`, `isolation.runtime-project-tests-lint`.
 

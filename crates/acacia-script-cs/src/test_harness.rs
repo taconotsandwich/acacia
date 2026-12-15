@@ -242,7 +242,9 @@ pub fn retain_core_ffi_exports() {
     std::hint::black_box(
         acacia_script_cs::ffi::node_asset::acacia_node_asset_load_ref as extern "C" fn(IdIn<'_>) -> u64,
     );
-    std::hint::black_box(acacia_script_cs::ffi::node_asset::acacia_node_asset_unload as extern "C" fn(u64) -> StatusCode);
+    std::hint::black_box(
+        acacia_script_cs::ffi::node_asset::acacia_node_asset_unload as extern "C" fn(u64) -> StatusCode,
+    );
     std::hint::black_box(
         acacia_script_cs::ffi::node_asset::acacia_node_asset_root_dimension
             as extern "C" fn(u64, Out<'_, u8>) -> StatusCode,
@@ -318,7 +320,8 @@ pub fn retain_core_ffi_exports() {
             as extern "C" fn(FfiEntity, FfiScriptTypeId, u64, FfiBool) -> StatusCode,
     );
     std::hint::black_box(
-        acacia_script_cs::ffi::script::acacia_script_field_map_load as unsafe extern "C" fn(*const u8, i32) -> StatusCode,
+        acacia_script_cs::ffi::script::acacia_script_field_map_load
+            as unsafe extern "C" fn(*const u8, i32) -> StatusCode,
     );
     std::hint::black_box(
         acacia_script_cs::ffi::data_asset::acacia_data_register_type

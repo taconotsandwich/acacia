@@ -69,7 +69,8 @@ fn script_reads_and_writes_its_terrains_settings_on_the_native_component() {
     assert_eq!(
         flags,
         READ | WROTE | READ_BACK,
-        "TerrainSettingsProbe must read, write and re-read its node's Terrain3D settings; flags={flags:#05b}, error={message:?}"
+        "TerrainSettingsProbe must read, write and re-read its node's Terrain3D settings; \
+         flags={flags:#05b}, error={message:?}"
     );
     assert_eq!(
         values[..8],

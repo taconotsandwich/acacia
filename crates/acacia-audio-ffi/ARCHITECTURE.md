@@ -40,7 +40,7 @@ Package: `acacia-audio`. Zone: runtime.
 | `ffi_types` | The generated `src/ffi_types_audio.rs` and its parts |
 | `exports` | The per-area export lists, chained into one `domain_ffi_exports` table |
 | `component_probe`, `loaded_asset` | Component existence checks for audio components; the loaded `AudioClipInfo` query |
-| `tween_test_fixtures`, `test_support` | Managed-suite fixtures (`test-fixtures`); facade re-exports for `acacia-script-cs` tests (`test-support`) |
+| `tween_test_fixtures` | Managed-suite fixtures (`test-fixtures`) |
 
 ## Key types
 
@@ -118,9 +118,7 @@ or `invalid`, which set the last error and return the status.
 - `dimension-2d`, `dimension-3d`: the listener and source entry points;
   `physics-2d`, `physics-3d`: event geometry rays, with their dimension.
 - `test-fixtures`: `acacia_test_tween_audio_voice` for the managed
-  suite. `test-support`: re-exports `acacia_audio` and
-  `acacia_audio_mixer`. Both are turned on by the matching
-  `acacia-runtime` features.
+  suite; turned on by the matching `acacia-runtime` feature.
 
 ## Testing
 
@@ -138,9 +136,8 @@ or `invalid`, which set the last error and return the status.
   `examples/managed_audio.rs` host CoreCLR via `acacia-script-cs::test_harness`.
 - Steps: `breadth.acacia-audio-ffi.full`,
   `breadth.acacia-audio-ffi.convolution`,
-  `breadth.acacia-audio-ffi.surface`, `breadth.acacia-audio-ffi.managed-processors`,
-  `quality.audio-parameters`, `isolation.audio-ffi-lint`,
-  `fast.bindgen-consistency`.
+  `breadth.acacia-audio-ffi.surface`, `quality.audio-parameters`,
+  `isolation.audio-ffi-lint`, `fast.bindgen-consistency`.
 
 ## Entry points
 
