@@ -54,7 +54,7 @@ fn qualify(gpu: &GpuDevice) {
                     extinction: 0.1,
                     scattering_albedo: 0.0,
                     wind: glam::Vec2::ZERO,
-                    cast_shadows: false,
+                    casts_shadows: false,
                     ..Default::default()
                 },
                 WorldTransform3D::default(),
@@ -78,7 +78,7 @@ fn qualify(gpu: &GpuDevice) {
                 .world_mut()
                 .get_component_mut::<VolumetricClouds>(cloud)
                 .unwrap()
-                .cast_shadows = true;
+                .casts_shadows = true;
             scene
                 .world_mut()
                 .resource_mut::<RenderPipeline>()
@@ -122,7 +122,7 @@ fn qualify(gpu: &GpuDevice) {
                 .world_mut()
                 .get_component_mut::<VolumetricClouds>(cloud)
                 .unwrap()
-                .cast_shadows = false;
+                .casts_shadows = false;
             unchanged(
                 center(&mut scene),
                 shadowed,

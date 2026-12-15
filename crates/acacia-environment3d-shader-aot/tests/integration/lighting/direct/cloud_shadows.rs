@@ -95,7 +95,7 @@ fn qualify(gpu: &GpuDevice) {
         let field = VolumetricClouds {
             coverage: 1.0,
             extinction: 0.1,
-            cast_shadows: false,
+            casts_shadows: false,
             wind: glam::Vec2::ZERO,
             ..Default::default()
         };
@@ -113,7 +113,7 @@ fn qualify(gpu: &GpuDevice) {
             .world_mut()
             .get_component_mut::<VolumetricClouds>(field)
             .unwrap()
-            .cast_shadows = true;
+            .casts_shadows = true;
         let shadowed = scene.render();
         scene
             .world_mut()
@@ -125,7 +125,7 @@ fn qualify(gpu: &GpuDevice) {
             .world_mut()
             .get_component_mut::<VolumetricClouds>(field)
             .unwrap()
-            .cast_shadows = false;
+            .casts_shadows = false;
         let recovered = scene.render();
         scene
             .world_mut()
@@ -161,7 +161,7 @@ fn qualify(gpu: &GpuDevice) {
                 .world_mut()
                 .get_component_mut::<VolumetricClouds>(field)
                 .unwrap()
-                .cast_shadows = true;
+                .casts_shadows = true;
             let prepared_shadow = scene.render();
             scene
                 .world_mut()
@@ -182,7 +182,7 @@ fn qualify(gpu: &GpuDevice) {
                 .world_mut()
                 .get_component_mut::<VolumetricClouds>(field)
                 .unwrap()
-                .cast_shadows = false;
+                .casts_shadows = false;
             let prepared_recovered = scene.render();
             scene
                 .world_mut()
@@ -216,7 +216,7 @@ fn qualify(gpu: &GpuDevice) {
             .world_mut()
             .get_component_mut::<VolumetricClouds>(field)
             .unwrap()
-            .cast_shadows = true;
+            .casts_shadows = true;
         let shaders = scene
             .world_mut()
             .remove_resource::<acacia_shader::ShaderVariantCache>()

@@ -20,7 +20,7 @@ pub struct FfiVolumetricClouds {
     pub scattering_albedo: f32,
     pub wind: FfiVec2,
     pub weather_map: [u8; 16],
-    pub cast_shadows: u32,
+    pub casts_shadows: u32,
 }
 
 impl From<&VolumetricClouds> for FfiVolumetricClouds {
@@ -37,7 +37,7 @@ impl From<&VolumetricClouds> for FfiVolumetricClouds {
                 y: clouds.wind.y,
             },
             weather_map: asset_bytes(clouds.weather_map),
-            cast_shadows: u32::from(clouds.cast_shadows),
+            casts_shadows: u32::from(clouds.casts_shadows),
         }
     }
 }
@@ -53,7 +53,7 @@ impl From<FfiVolumetricClouds> for VolumetricClouds {
             scattering_albedo: data.scattering_albedo,
             wind: glam::Vec2::new(data.wind.x, data.wind.y),
             weather_map: asset_id(data.weather_map),
-            cast_shadows: data.cast_shadows != 0,
+            casts_shadows: data.casts_shadows != 0,
         }
     }
 }
@@ -73,8 +73,8 @@ pub extern "C" fn acacia_environment_clouds_get(
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_environment_clouds_set(entity: FfiEntity, data: In<'_, FfiVolumetricClouds>) -> StatusCode {
     set_component(entity, data, |data: FfiVolumetricClouds| {
-        if data.cast_shadows > 1 {
-            return Err("VolumetricClouds cast_shadows must be zero or one".to_string());
+        if data.casts_shadows > 1 {
+            return Err("VolumetricClouds casts_shadows must be zero or one".to_string());
         }
         checked(data, VolumetricClouds::validate).map_err(|invalid| invalid.to_string())
     })

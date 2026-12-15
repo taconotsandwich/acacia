@@ -39,7 +39,7 @@ fn tile(id: u32, mesh: AssetId, collision: TileCollision3D) -> TileDef3D {
         collision,
         navigation: TileNavigationSource::Collision,
         navigation_area: None,
-        cast_shadows: true,
+        casts_shadows: true,
         properties: HashMap::new(),
     }
 }

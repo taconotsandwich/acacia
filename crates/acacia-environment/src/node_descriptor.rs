@@ -102,7 +102,7 @@ pub fn register_clouds_descriptor(registry: &mut NodeComponentRegistry) {
         desc::field_descriptor!("scattering_albedo", "Scattering Albedo", desc::FieldType::F32),
         desc::field_descriptor!("wind", "Wind", desc::FieldType::Vec2),
         face("weather_map", "Weather Map"),
-        desc::field_descriptor!("cast_shadows", "Cast Shadows", desc::FieldType::Bool),
+        desc::field_descriptor!("casts_shadows", "Casts Shadows", desc::FieldType::Bool),
     ];
     registry.register_with_default_component_descriptor::<VolumetricClouds>("VolumetricClouds", descriptor);
 }

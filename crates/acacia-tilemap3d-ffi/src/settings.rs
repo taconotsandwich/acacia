@@ -15,7 +15,7 @@ use crate::common::{apply, ffi_vec3, with_tilemap};
 
 const CELL_SIZE: &str = "acacia.tilemap3d.cell_size";
 const TILE_ANCHOR: &str = "acacia.tilemap3d.tile_anchor";
-const CAST_SHADOWS: &str = "acacia.tilemap3d.cast_shadows";
+const CASTS_SHADOWS: &str = "acacia.tilemap3d.casts_shadows";
 
 fn setting_status(result: Result<(), Tilemap3DSettingError>) -> StatusCode {
     match result {
@@ -98,16 +98,16 @@ pub extern "C" fn acacia_tilemap3d_set_tile_anchor(entity: FfiEntity, tile_ancho
 /// Read whether the tiles cast shadows: 1 or 0.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_tilemap3d_get_cast_shadows(entity: FfiEntity, out_cast_shadows: Out<'_, u8>) -> StatusCode {
-    if out_cast_shadows.is_null() {
-        return report("out_cast_shadows", ArgError::Null { len: None });
+pub extern "C" fn acacia_tilemap3d_get_casts_shadows(entity: FfiEntity, out_casts_shadows: Out<'_, u8>) -> StatusCode {
+    if out_casts_shadows.is_null() {
+        return report("out_casts_shadows", ArgError::Null { len: None });
     }
     read_overlaid_field::<Tilemap3D, _, _>(
         entity,
-        CAST_SHADOWS,
+        CASTS_SHADOWS,
         "entity has no Tilemap3D",
-        out_cast_shadows,
-        Tilemap3D::cast_shadows,
+        out_casts_shadows,
+        Tilemap3D::casts_shadows,
         u8::from,
     )
 }
@@ -115,9 +115,9 @@ pub extern "C" fn acacia_tilemap3d_get_cast_shadows(entity: FfiEntity, out_cast_
 /// Set whether the tiles cast shadows: any non-zero value turns them on.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_tilemap3d_set_cast_shadows(entity: FfiEntity, cast_shadows: u8) -> StatusCode {
-    write(entity, CAST_SHADOWS, cast_shadows != 0, |tilemap, cast| {
-        tilemap.set_cast_shadows(cast);
+pub extern "C" fn acacia_tilemap3d_set_casts_shadows(entity: FfiEntity, casts_shadows: u8) -> StatusCode {
+    write(entity, CASTS_SHADOWS, casts_shadows != 0, |tilemap, cast| {
+        tilemap.set_casts_shadows(cast);
         Ok(())
     })
 }

@@ -54,8 +54,8 @@ pub use properties::{
 
 mod settings;
 pub use settings::{
-    acacia_tilemap3d_get_cast_shadows, acacia_tilemap3d_get_cell_size, acacia_tilemap3d_get_tile_anchor,
-    acacia_tilemap3d_set_cast_shadows, acacia_tilemap3d_set_cell_size, acacia_tilemap3d_set_tile_anchor,
+    acacia_tilemap3d_get_casts_shadows, acacia_tilemap3d_get_cell_size, acacia_tilemap3d_get_tile_anchor,
+    acacia_tilemap3d_set_casts_shadows, acacia_tilemap3d_set_cell_size, acacia_tilemap3d_set_tile_anchor,
 };
 
 pub fn register() {
@@ -70,7 +70,7 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_tilemap3d_cell_has_collision,
         acacia_tilemap3d_clear_all_cells,
         acacia_tilemap3d_compress_bounds,
-        acacia_tilemap3d_get_cast_shadows,
+        acacia_tilemap3d_get_casts_shadows,
         acacia_tilemap3d_get_cell_bounds,
         acacia_tilemap3d_get_cell_size,
         acacia_tilemap3d_get_tile,
@@ -81,7 +81,7 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_tilemap3d_local_to_tile,
         acacia_tilemap3d_raycast,
         acacia_tilemap3d_resize_bounds,
-        acacia_tilemap3d_set_cast_shadows,
+        acacia_tilemap3d_set_casts_shadows,
         acacia_tilemap3d_set_cell_size,
         acacia_tilemap3d_set_tile,
         acacia_tilemap3d_set_tile_anchor,

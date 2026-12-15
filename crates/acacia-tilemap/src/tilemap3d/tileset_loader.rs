@@ -93,7 +93,7 @@ fn tile_from_stored(stored: StoredTileDef3D) -> Result<TileDef3D, String> {
         collision,
         navigation: stored.navigation,
         navigation_area: stored.navigation_area,
-        cast_shadows: stored.cast_shadows,
+        casts_shadows: stored.casts_shadows,
         properties: stored.properties,
     })
 }

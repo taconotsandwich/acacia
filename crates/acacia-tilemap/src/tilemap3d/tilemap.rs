@@ -68,7 +68,7 @@ pub struct Tilemap3D {
     cells: TileData3D,
     cell_size: Vec3,
     tile_anchor: Vec3,
-    cast_shadows: bool,
+    casts_shadows: bool,
 }
 
 impl Default for Tilemap3D {
@@ -87,7 +87,7 @@ impl Tilemap3D {
             cells: TileData3D::new(),
             cell_size: Vec3::ONE,
             tile_anchor: Vec3::splat(0.5),
-            cast_shadows: true,
+            casts_shadows: true,
         }
     }
 
@@ -156,13 +156,13 @@ impl Tilemap3D {
         Ok(())
     }
 
-    pub fn cast_shadows(&self) -> bool {
-        self.cast_shadows
+    pub fn casts_shadows(&self) -> bool {
+        self.casts_shadows
     }
 
-    pub fn set_cast_shadows(&mut self, cast_shadows: bool) {
-        if cast_shadows != self.cast_shadows {
-            self.cast_shadows = cast_shadows;
+    pub fn set_casts_shadows(&mut self, casts_shadows: bool) {
+        if casts_shadows != self.casts_shadows {
+            self.casts_shadows = casts_shadows;
             self.cells.touch_all();
         }
     }

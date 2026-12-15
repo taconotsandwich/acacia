@@ -39,7 +39,7 @@ fn tile(id: u32, collision: TileCollision3D, navigation: TileNavigationSource) -
         collision,
         navigation,
         navigation_area: None,
-        cast_shadows: true,
+        casts_shadows: true,
         properties: HashMap::new(),
     }
 }

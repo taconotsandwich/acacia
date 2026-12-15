@@ -77,7 +77,7 @@ fn cookie_sun_identity_follows_the_same_lowest_active_primary_and_cloud_lifecycl
     world.insert(
         cloud,
         crate::VolumetricClouds {
-            cast_shadows: true,
+            casts_shadows: true,
             ..Default::default()
         },
     );
@@ -112,13 +112,13 @@ fn cookie_sun_identity_follows_the_same_lowest_active_primary_and_cloud_lifecycl
     world
         .get_component_mut::<crate::VolumetricClouds>(cloud)
         .unwrap()
-        .cast_shadows = false;
+        .casts_shadows = false;
     prepare_sun(&mut world);
     assert!(world.get_resource::<CloudShadowSun>().is_none());
     world
         .get_component_mut::<crate::VolumetricClouds>(cloud)
         .unwrap()
-        .cast_shadows = true;
+        .casts_shadows = true;
     prepare_sun(&mut world);
     assert_eq!(world.resource::<CloudShadowSun>().entity, first);
     assert!(world.set_component_enabled::<crate::VolumetricClouds>(cloud, false));

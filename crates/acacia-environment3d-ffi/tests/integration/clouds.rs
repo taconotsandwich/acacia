@@ -20,7 +20,7 @@ fn authored() -> VolumetricClouds {
         scattering_albedo: 0.95,
         wind: glam::Vec2::new(-4.0, 3.0),
         weather_map: AssetId::from_stable_name("test://clouds/weather"),
-        cast_shadows: false,
+        casts_shadows: false,
     }
 }
 
@@ -94,12 +94,12 @@ fn clouds_deferred_write_reads_through_and_flushes() {
 #[test]
 fn clouds_ffi_checks_pointers_and_boolean_before_world_access() {
     let mut data = FfiVolumetricClouds::from(&VolumetricClouds::default());
-    data.cast_shadows = 2;
+    data.casts_shadows = 2;
     assert_eq!(
         acacia_environment_clouds_set(FfiEntity(1), Some(&data)),
         StatusCode::InvalidArgument
     );
-    assert_eq!(peek_last_error(), "VolumetricClouds cast_shadows must be zero or one");
+    assert_eq!(peek_last_error(), "VolumetricClouds casts_shadows must be zero or one");
     assert_eq!(
         acacia_environment_clouds_set(FfiEntity(1), None),
         StatusCode::InvalidArgument
@@ -117,5 +117,5 @@ fn clouds_ffi_layout_preserves_weather_wind_and_shadow_fields() {
     assert_eq!(std::mem::size_of::<FfiVolumetricClouds>(), 52);
     assert_eq!(std::mem::offset_of!(FfiVolumetricClouds, wind), 24);
     assert_eq!(std::mem::offset_of!(FfiVolumetricClouds, weather_map), 32);
-    assert_eq!(std::mem::offset_of!(FfiVolumetricClouds, cast_shadows), 48);
+    assert_eq!(std::mem::offset_of!(FfiVolumetricClouds, casts_shadows), 48);
 }

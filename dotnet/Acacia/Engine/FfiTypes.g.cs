@@ -1675,7 +1675,7 @@ internal struct FfiVolumetricClouds
     public float ScatteringAlbedo;
     public Vec2 Wind;
     public FfiAssetRef WeatherMap;
-    public uint CastShadows;
+    public uint CastsShadows;
 }
 
 #endif

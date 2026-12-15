@@ -102,7 +102,7 @@ impl Resource for CloudShadows {}
 /// resolve it differently. Every output still chooses its own effective field.
 pub(crate) fn prepare_sun(world: &mut World) {
     world.remove_resource::<CloudShadowSun>();
-    if !selected_clouds(world).is_some_and(|(_, field)| field.cast_shadows && field.extinction > 0.0) {
+    if !selected_clouds(world).is_some_and(|(_, field)| field.casts_shadows && field.extinction > 0.0) {
         return;
     }
     if let Some((entity, light)) = crate::atmosphere_luts::atmosphere_light_slots(world, 1.0)[0] {
@@ -170,7 +170,7 @@ pub(crate) fn prepare_frame(world: &mut World) -> Result<(), String> {
             let Some(field) = field_for_query(world, CloudQuery::View(view.zones.clone()), 1.0)? else {
                 continue;
             };
-            if !field.cast_shadows {
+            if !field.casts_shadows {
                 continue;
             }
             let key = OpticalKey::new(&field, sun)?;
@@ -319,7 +319,7 @@ fn view(world: &mut World) -> Result<(), ShaderError> {
     let Some(field) = field_for_query(world, CloudQuery::View(query), 1.0)? else {
         return Ok(());
     };
-    if !field.cast_shadows {
+    if !field.casts_shadows {
         return Ok(());
     }
     let key = OpticalKey::new(&field, sun)?;

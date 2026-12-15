@@ -26,7 +26,7 @@ pub(crate) struct CloudField {
     pub key: CloudKey,
     pub noise: Arc<[Texture; 2]>,
     pub weather: TextureView,
-    pub cast_shadows: bool,
+    pub casts_shadows: bool,
 }
 
 /// Scene outputs retain their explicit query, including no query for a retained
@@ -105,7 +105,7 @@ pub(super) fn prepare_field(
         },
         noise,
         weather,
-        cast_shadows: clouds.cast_shadows,
+        casts_shadows: clouds.casts_shadows,
     }))
 }
 

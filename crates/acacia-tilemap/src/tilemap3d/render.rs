@@ -34,7 +34,7 @@ struct Placement {
     world_from_local: Affine3A,
     cell_size: Vec3,
     tile_anchor: Vec3,
-    cast_shadows: bool,
+    casts_shadows: bool,
 }
 
 impl Placement {
@@ -43,7 +43,7 @@ impl Placement {
             && self.world_from_local == other.world_from_local
             && self.cell_size == other.cell_size
             && self.tile_anchor == other.tile_anchor
-            && self.cast_shadows == other.cast_shadows
+            && self.casts_shadows == other.casts_shadows
     }
 }
 
@@ -158,7 +158,7 @@ fn update_tilemap(world: &World, entity: Entity, state: &mut TilemapBatches, cha
         ),
         cell_size: tilemap.cell_size(),
         tile_anchor: tilemap.tile_anchor(),
-        cast_shadows: tilemap.cast_shadows(),
+        casts_shadows: tilemap.casts_shadows(),
     };
     let rebuild_all = !state.placement.as_ref().is_some_and(|built| built.same_as(&placement));
 
@@ -279,7 +279,7 @@ fn build_chunk(
                 count: instances.len() as u32 - first,
             },
             bounds: Aabb3D::new(min, max),
-            casts_shadows: placement.cast_shadows && tile.cast_shadows,
+            casts_shadows: placement.casts_shadows && tile.casts_shadows,
         });
     }
     Some((instances, batches))

@@ -15,7 +15,7 @@
 //! collision_mesh = "<mesh id>"    # optional, for "mesh"
 //! navigation = "collision"        # none | collision | mesh (default collision)
 //! navigation_area = 0             # optional
-//! cast_shadows = true
+//! casts_shadows = true
 //!
 //! [[tiles.parts]]                 # one draw per part
 //! mesh = "<mesh id>"
@@ -95,7 +95,7 @@ pub struct TileDef3D {
     pub navigation: TileNavigationSource,
     /// The navigation area the tile's surface takes, overriding the default.
     pub navigation_area: Option<u8>,
-    pub cast_shadows: bool,
+    pub casts_shadows: bool,
     /// Free-form per-tile values, as on 2D tiles.
     pub properties: HashMap<String, acacia_binary::Value>,
 }
@@ -205,7 +205,7 @@ pub struct StoredTileDef3D {
     #[serde(default)]
     pub navigation_area: Option<u8>,
     #[serde(default = "enabled")]
-    pub cast_shadows: bool,
+    pub casts_shadows: bool,
     #[serde(default)]
     pub parts: Vec<StoredTilePart3D>,
     #[serde(default)]

@@ -70,7 +70,7 @@ fn node_file_tilemap3d_hydrates_cells_from_its_data_asset() {
     let value = component_value(&format!(
         "[node]\nname = \"Level\"\n\n\
          [node.components.Tilemap3D]\n\
-         TileData = \"{data_id}\"\nCellSizeY = 0.5\nCastShadows = false\n"
+         TileData = \"{data_id}\"\nCellSizeY = 0.5\nCastsShadows = false\n"
     ));
     let entity = app.world.spawn();
     (descriptor.deserialize_fn)(&mut app.world, entity, &value).unwrap();
@@ -81,7 +81,7 @@ fn node_file_tilemap3d_hydrates_cells_from_its_data_asset() {
         assert_eq!(tilemap.used_cell_count(), 0, "cells arrive with the asset");
         assert_eq!(tilemap.cell_size(), Vec3::new(1.0, 0.5, 1.0));
         assert_eq!(tilemap.tile_anchor(), Tilemap3D::new().tile_anchor());
-        assert!(!tilemap.cast_shadows());
+        assert!(!tilemap.casts_shadows());
     }
 
     let handle = app
@@ -131,7 +131,7 @@ fn node_file_tilemap3d_hydrates_cells_from_its_data_asset() {
     assert_eq!(copy.tile_data().id(), data_id);
     assert_eq!(copy.cell_size(), tilemap.cell_size());
     assert_eq!(copy.tile_anchor(), tilemap.tile_anchor());
-    assert_eq!(copy.cast_shadows(), tilemap.cast_shadows());
+    assert_eq!(copy.casts_shadows(), tilemap.casts_shadows());
     let default = (descriptor.default_fn.as_ref().unwrap())().unwrap();
     assert!(matches!(default, acacia_binary::Value::Table(ref table) if table.len() == 9));
 }

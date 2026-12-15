@@ -107,7 +107,7 @@ pub(crate) fn from_selected_model(session: &EditorSession, collision: &str) -> R
             collision_mesh: None,
             navigation: TileNavigationSource::Collision,
             navigation_area: None,
-            cast_shadows: mesh.casts_shadows,
+            casts_shadows: mesh.casts_shadows,
             parts: vec![StoredTilePart3D {
                 mesh: mesh.mesh,
                 material: mesh.material,

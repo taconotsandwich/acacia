@@ -10,7 +10,7 @@
 //! TileAnchorX = 0.5
 //! TileAnchorY = 0.5
 //! TileAnchorZ = 0.5
-//! CastShadows = true
+//! CastsShadows = true
 //! ```
 //!
 //! Every key is optional and takes the [`Tilemap3D::new`] value. Vectors are
@@ -48,7 +48,7 @@ pub fn register_tilemap_3d_descriptor(registry: &mut NodeComponentRegistry) {
         let tile_data_id = field(table, "TileData", AssetId::NIL)?;
         let cell_size = vec3_field(table, "CellSize", defaults.cell_size())?;
         let tile_anchor = vec3_field(table, "TileAnchor", defaults.tile_anchor())?;
-        let cast_shadows = field(table, "CastShadows", defaults.cast_shadows())?;
+        let casts_shadows = field(table, "CastsShadows", defaults.casts_shadows())?;
 
         let mut tilemap = defaults;
         tilemap
@@ -57,7 +57,7 @@ pub fn register_tilemap_3d_descriptor(registry: &mut NodeComponentRegistry) {
         tilemap
             .set_tile_anchor(tile_anchor)
             .map_err(|error| field_error(SCHEMA_NAME, "TileAnchor", error.to_string()))?;
-        tilemap.set_cast_shadows(cast_shadows);
+        tilemap.set_casts_shadows(casts_shadows);
         // Start loading through the server when one is wired, so the tileset's
         // meshes and the cells arrive; a bare handle keeps fixtures that fill
         // handles themselves working.
@@ -101,8 +101,8 @@ pub fn register_tilemap_3d_descriptor(registry: &mut NodeComponentRegistry) {
         ));
     }
     cd.fields.push(desc::field_descriptor!(
-        "CastShadows",
-        "Cast Shadows",
+        "CastsShadows",
+        "Casts Shadows",
         desc::FieldType::Bool,
     ));
 
@@ -137,7 +137,7 @@ fn encode(tilemap: &Tilemap3D) -> Table {
             table.insert(format!("{name}{axis}"), component.encode_field());
         }
     }
-    table.insert("CastShadows".into(), tilemap.cast_shadows().encode_field());
+    table.insert("CastsShadows".into(), tilemap.casts_shadows().encode_field());
     table
 }
 
