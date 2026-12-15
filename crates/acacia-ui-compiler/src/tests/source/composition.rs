@@ -365,3 +365,48 @@ fn a_component_href_must_be_a_relative_file_path() {
         assert_eq!(error.line(), 2, "{href:?}");
     }
 }
+
+#[test]
+fn source_document_returns_paths_by_index_and_none_out_of_bounds() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    write(
+        root,
+        "main.html",
+        "<link rel=acacia-component href=controls/card.html><x-card></x-card>",
+    );
+    write(
+        root,
+        "controls/card.html",
+        "<acacia-component name=x-card><div></div></acacia-component>",
+    );
+    let source = load_ui_source(&root.join("main.html")).unwrap();
+    let entry = root.join("main.html").canonicalize().unwrap();
+    let card = root.join("controls/card.html").canonicalize().unwrap();
+    assert_eq!(source.document(0), Some(entry.to_string_lossy().as_ref()));
+    assert_eq!(source.document(1), Some(card.to_string_lossy().as_ref()));
+    assert_eq!(source.document(2), None);
+}
+
+#[test]
+fn imported_component_keeps_root_and_fragment_resource_hrefs_unrebased() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    write(
+        root,
+        "main.html",
+        "<link rel=acacia-component href=controls/card.html><x-card></x-card>",
+    );
+    write(
+        root,
+        "controls/card.html",
+        concat!(
+            "<style>@font-face { font-family: Icons; src: url(\"#local\"); }</style>\n",
+            "<link rel=stylesheet href=/shared/theme.css>\n",
+            "<acacia-component name=x-card><div></div></acacia-component>",
+        ),
+    );
+    let document = compile(root).unwrap();
+    assert_eq!(links(&document), [("/shared/theme.css", 0, 0, 1)]);
+    assert_eq!(document.string(document.font_faces()[0].src), "#local");
+}

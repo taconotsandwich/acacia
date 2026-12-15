@@ -340,3 +340,18 @@ fn a_template_is_declared_once() {
         [UiCompileErrorKind::DuplicateItemTemplate { name: "row".to_owned() }]
     );
 }
+
+#[test]
+fn a_template_root_rejects_a_non_key_item_key() {
+    let invalid = compile(&document(
+        "<template name=\"row\"><div acacia-item-key=\"$item.id\"></div></template>",
+        LIST,
+    ))
+    .expect_err("only $key is a valid item key");
+    assert_eq!(
+        kinds(&invalid),
+        [UiCompileErrorKind::InvalidItemKey {
+            value: "$item.id".to_owned(),
+        }]
+    );
+}

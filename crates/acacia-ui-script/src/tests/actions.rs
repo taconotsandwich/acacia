@@ -143,3 +143,118 @@ fn script_action_event_exposes_dispatch_phase_edited_and_wheel_payload() {
     assert_eq!(events[1].edited(), Some(text_prop));
     assert_eq!(events[1].changed(), None);
 }
+
+#[test]
+fn script_action_event_exposes_subject_and_copied_text_payload() {
+    let (mut world, canvas) = world(CONTROLS);
+    let field = element(&world, canvas, "field");
+    frame(&mut world);
+
+    world.swap_events();
+    world.resource_mut::<EngineEventQueue>().begin_frame();
+    {
+        let mut sink = acacia_ui_mount::action_events::UiActionSink::new(world.resource_mut::<EngineEventQueue>());
+        let text = sink.push_text("updated").expect("arena holds text");
+        let pushed = sink.push(
+            canvas,
+            acacia_ui_mount::UiActionSource {
+                node: 0,
+                element: field,
+                ..Default::default()
+            },
+            WINDOW,
+            acacia_ui_api::UiEventKey::change(UiPropertyId::TEXT),
+            UiActionModifiers::EMPTY,
+            UiActionPayload::new(UiActionPayloadData::Value(acacia_ui_api::UiValue::text(text))),
+        );
+        assert!(pushed);
+    }
+    ui_script_action_publish_system(&mut world);
+
+    let events = published(&world);
+    assert_eq!(events.len(), 1);
+    assert_ne!(UiPropertyId::TEXT.get(), 0);
+    assert_eq!(events[0].subject(), UiPropertyId::TEXT.get());
+    assert_eq!(events[0].text(), Some("updated"));
+}
+
+#[test]
+fn script_action_event_copies_drag_payload_value_into_its_arena() {
+    let (mut world, canvas) = world(CONTROLS);
+    let go = element(&world, canvas, "go");
+    frame(&mut world);
+
+    world.swap_events();
+    world.resource_mut::<EngineEventQueue>().begin_frame();
+    {
+        let mut sink = acacia_ui_mount::action_events::UiActionSink::new(world.resource_mut::<EngineEventQueue>());
+        let dragged = sink.push_text("dragged-item").expect("arena holds drag payload");
+        let pushed = sink.push(
+            canvas,
+            acacia_ui_mount::UiActionSource {
+                node: 0,
+                element: go,
+                authored_id: "dragger".to_owned(),
+                ..Default::default()
+            },
+            WINDOW,
+            UiEventId::Drag.at(UiEventPhase::Start),
+            UiActionModifiers::EMPTY,
+            UiActionPayload::new(UiActionPayloadData::Drag(acacia_ui_api::UiActionDrag {
+                source: go,
+                target: acacia_ui_api::UiOptionElementId::none(),
+                facts: facts(),
+                value: acacia_ui_api::UiValue::text(dragged),
+            })),
+        );
+        assert!(pushed);
+    }
+    ui_script_action_publish_system(&mut world);
+
+    let events = published(&world);
+    assert_eq!(events.len(), 1);
+    assert_eq!(events[0].authored_id(), "dragger");
+    let Some(UiActionPayloadData::Drag(drag)) = events[0].payload() else {
+        panic!("expected drag payload");
+    };
+    let Ok(UiValueData::Text(text)) = drag.value.data() else {
+        panic!("expected text drag value");
+    };
+    assert_eq!(arena_str(events[0].arena(), text), Some("dragged-item"));
+}
+
+#[test]
+fn ui_event_prevent_default_cancels_active_cancelable_dispatch() {
+    use acacia_ui_api::{
+        UiActionEvent as CanonicalAction, UiDispatchOutcome, UiListenerCall, UiListenerId, UiListenerOptions,
+    };
+
+    let (world, canvas) = world(CONTROLS);
+    let go = element(&world, canvas, "go");
+    let action = CanonicalAction::new(
+        1,
+        1,
+        WINDOW,
+        go,
+        UiEventId::Click.at(UiEventPhase::End),
+        UiActionModifiers::EMPTY,
+        UiActionPayload::new(UiActionPayloadData::Pointer(facts())),
+    )
+    .expect("click action builds");
+    let mut outcome = UiDispatchOutcome::default();
+    let call = UiListenerCall {
+        listener: UiListenerId::new(1),
+        options: UiListenerOptions {
+            capture: false.into(),
+            passive: false.into(),
+            once: false.into(),
+        },
+        action,
+        arena: &[],
+    };
+    let mut event = UiEvent::new(&world, call, &mut outcome).expect("listener event constructs");
+    assert!(!event.default_prevented());
+    event.prevent_default();
+    assert!(event.default_prevented());
+    assert!(outcome.default_prevented);
+}

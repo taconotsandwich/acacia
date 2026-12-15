@@ -143,6 +143,7 @@ acacia-terrain	crates/acacia-terrain/src/upload/textures.rs:46:37: replace * wit
 acacia-terrain	crates/acacia-terrain/src/upload_system.rs:149:5: replace schedule_upload with ()	device	returns early at !storage.is_allocated(); allocating storage needs TerrainGpuTextures from a GpuDevice
 acacia-tilemap	crates/acacia-tilemap/src/render_resources.rs:258:23: replace match guard is_pipeline_not_ready(&error) with true in prepare_tilemap_render_resources_system	device	past the early returns only a GpuDevice reaches a pipeline error, and the mutant only stops logging it
 acacia-ui-api	crates/acacia-ui-api/src/abi.rs:202:26: replace > with >= in abi_max	equivalent	equal values give the same max
+acacia-ui-compiler	crates/acacia-ui-compiler/src/source/sink.rs:160:9: replace <impl TreeSink for SourceSink>::create_pi -> usize with 0	equivalent	html5ever parses an HTML processing instruction as a bogus comment and never calls create_pi, which TreeSink requires
 acacia-ui-compiler	crates/acacia-ui-compiler/src/source/sink.rs:284:16: replace > with >= in close_ranges	equivalent	no output can differ
 acacia-ui-draw	crates/acacia-ui-draw/src/geometry.rs:324:38: replace * with / in shadow_extras_for_replay	production	reachable only through the cb_width == 0 fallback, a known bug (geometry.rs:615-619)
 acacia-ui-mount	crates/acacia-ui-mount/src/systems/inline_layout/lines.rs:568:74: replace + with * in justify_inline_line	equivalent	no output can differ

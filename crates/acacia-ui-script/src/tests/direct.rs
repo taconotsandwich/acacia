@@ -234,3 +234,71 @@ fn a_file_input_reads_its_files_as_path_keys_and_takes_only_an_empty_value() {
     assert_eq!(results[2].error.get(), None);
     assert!(files(&world).is_empty(), "the empty string empties it");
 }
+
+#[test]
+fn a_direct_find_all_answer_owns_the_matched_element_list() {
+    let (world, canvas) = world(concat!(
+        r#"<html><body>"#,
+        r#"<label id="first" class="tag">one</label>"#,
+        r#"<label id="second" class="tag">two</label>"#,
+        r#"</body></html>"#,
+    ));
+    let mounted = instance(&world, canvas);
+    let first = element(&world, canvas, "first");
+    let second = element(&world, canvas, "second");
+
+    let run = batch(|writer| {
+        let selector = writer.push_str(".tag").unwrap();
+        vec![UiPresentationCommandData::FindAll(acacia_ui_api::UiCommandFindAll {
+            command: UiCommandId::new(1),
+            document_instance: mounted,
+            selector,
+        })]
+    });
+    let answer = execute_presentation_message(&world, &run).expect("the batch decodes");
+    let message = UiMessage::parse(&answer).expect("the answer is a message");
+    let root: UiDirectResult = message.root().expect("a direct result");
+    let results: Vec<_> = message.list(root.results).expect("results decode");
+    assert_eq!(results[0].error.get(), None);
+    let UiCommandResultValueData::Elements(list) = results[0].value.data().expect("value decodes") else {
+        panic!("find_all answers an element list");
+    };
+    let found: Vec<UiElementId> = message.list(list).expect("elements are in the answer itself");
+    assert_eq!(found, [first, second]);
+}
+
+#[test]
+fn a_text_input_writes_its_value_as_a_string_while_a_non_text_control_refuses_it() {
+    let (world, canvas) = world(concat!(
+        r#"<html><body><input type="text" id="field" value="old">"#,
+        r#"<div id="card"></div></body></html>"#,
+    ));
+    let [field, card] = ["field", "card"].map(|id| element(&world, canvas, id));
+
+    let run = batch(|writer| {
+        let updated = writer.push_str("updated").unwrap();
+        let rejected = writer.push_str("nope").unwrap();
+        let write = |command: u64, element: UiElementId, text| {
+            UiPresentationCommandData::WriteControlProperty(UiCommandTargetValue {
+                command: UiCommandId::new(command),
+                element,
+                property: UiPropertyId::VALUE,
+                value: UiPropertyValue::new(UiPropertyValueData::String(text)),
+            })
+        };
+        vec![write(1, field, updated), write(2, card, rejected)]
+    });
+    let answer = execute_presentation_message(&world, &run).expect("the batch decodes");
+    let message = UiMessage::parse(&answer).expect("the answer is a message");
+    let root: UiDirectResult = message.root().expect("a direct result");
+    let results: Vec<_> = message.list(root.results).expect("results decode");
+    assert_eq!(results[0].error.get(), None);
+    assert_eq!(results[1].error.get(), Some(UiCommandError::WrongValueKind));
+
+    let (read_answer, value) = direct_read(&world, field, UiPropertyId::VALUE);
+    let UiPropertyValueData::String(text) = value else {
+        panic!("a text input's value reads as a string, got {value:?}");
+    };
+    let read_message = UiMessage::parse(&read_answer).expect("the answer is a message");
+    assert_eq!(read_message.string(text), Ok("updated"));
+}
