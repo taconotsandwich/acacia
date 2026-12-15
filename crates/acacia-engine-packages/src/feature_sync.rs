@@ -5,6 +5,7 @@ use std::{
     collections::BTreeSet,
     io,
     path::{Path, PathBuf},
+    process::ExitStatus,
 };
 
 use toml_edit::{Array, DocumentMut, Item, Value as TomlEditValue};
@@ -55,7 +56,11 @@ pub enum FeatureSyncError {
         source: io::Error,
     },
     #[error("resolve managed server Cargo metadata for features [{}]: {stderr}", features.join(","))]
-    CargoMetadataFailed { features: Vec<String>, stderr: String },
+    CargoMetadataNonZeroExit {
+        features: Vec<String>,
+        status: ExitStatus,
+        stderr: String,
+    },
     #[error("parse managed server Cargo metadata: {source}")]
     CargoMetadataParse {
         #[source]
