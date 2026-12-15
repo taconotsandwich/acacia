@@ -18,7 +18,8 @@ fn node_asset_preview_world(
 ) -> Result<ViewportPreviewWorld, String> {
     let source =
         node_asset_source_path(&asset.path).ok_or_else(|| format!("Asset {} is not a Node asset source.", asset.id))?;
-    let (source_file, world) = acacia_editor::authoring_source::read_node_asset(&snapshot.project_path, asset)?;
+    let (source_file, world) = acacia_editor::authoring_source::read_node_asset(&snapshot.project_path, asset)
+        .map_err(|error| error.to_string())?;
     let selected_node_id = selected_node_id.to_string();
     Ok(ViewportPreviewWorld {
         key: ViewportPreviewKey::NodeAsset {

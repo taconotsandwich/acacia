@@ -1,3 +1,5 @@
+use super::GameViewError;
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(tag = "mode", content = "value", rename_all = "kebab-case", deny_unknown_fields)]
 pub enum GameViewScale {
@@ -7,11 +9,11 @@ pub enum GameViewScale {
 }
 
 impl GameViewScale {
-    pub fn validate(self) -> Result<(), String> {
+    pub fn validate(self) -> Result<(), GameViewError> {
         match self {
             Self::Fit => Ok(()),
             Self::Pixels(value) if value.is_finite() && value > 0.0 && value <= 5.0 => Ok(()),
-            _ => Err("Game View scale must be Fit or a positive value up to 5x".into()),
+            _ => Err(GameViewError::InvalidScale),
         }
     }
 }

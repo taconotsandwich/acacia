@@ -10,7 +10,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use acacia_editor::play::FrameDescriptor;
 use acacia_editor::play::frame_handles::{FRAME_SLOT_USAGE, SharedTextureMemory};
 use acacia_editor::play::frame_ring::{FRAME_RING_SLOTS, FrameRing};
-use acacia_editor::session::FrameSlotExporter;
+use acacia_editor::session::{FrameSlotExportError, FrameSlotExporter};
 use acacia_gpu::api::Texture;
 use acacia_gpu::{GpuDevice, GpuError, TextureConsumer, TextureProducer, texture_exchange_over};
 
@@ -42,7 +42,7 @@ impl fmt::Debug for GameViewFrameSlots {
 }
 
 impl FrameSlotExporter for GameViewFrameSlots {
-    fn export(&self, frame: FrameDescriptor) -> Result<Vec<SharedTextureMemory>, String> {
+    fn export(&self, frame: FrameDescriptor) -> Result<Vec<SharedTextureMemory>, FrameSlotExportError> {
         let descriptor =
             crate::frame_slots::slot_descriptor(frame.texture_size(), frame.texture_format(), FRAME_SLOT_USAGE);
         let mut textures = Vec::with_capacity(FRAME_RING_SLOTS);
@@ -51,7 +51,7 @@ impl FrameSlotExporter for GameViewFrameSlots {
             let (texture, memory) = self
                 .gpu
                 .create_shared_texture(&descriptor)
-                .map_err(|error| format!("the editor cannot share a frame texture: {error}"))?;
+                .map_err(|error| FrameSlotExportError::ShareTexture(Box::new(error)))?;
             textures.push(texture);
             memories.push(memory);
         }

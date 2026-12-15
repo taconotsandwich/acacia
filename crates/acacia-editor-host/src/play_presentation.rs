@@ -417,13 +417,21 @@ impl PlayPresentation {
 
     /// Pause through the canonical session command and project the new chrome.
     pub fn pause(&self) -> Result<EditorCommandResult, String> {
-        let result = self.session.borrow_mut().pause_play_mode();
+        let result = self
+            .session
+            .borrow_mut()
+            .pause_play_mode()
+            .map_err(|error| error.to_string());
         self.restore_tab_after_play();
         result
     }
 
     pub fn resume(&self) -> Result<EditorCommandResult, String> {
-        let result = self.session.borrow_mut().resume_play_mode();
+        let result = self
+            .session
+            .borrow_mut()
+            .resume_play_mode()
+            .map_err(|error| error.to_string());
         self.restore_tab_after_play();
         result
     }
@@ -440,7 +448,7 @@ impl PlayPresentation {
             session.step_play_frame(frames.max(1), viewport)
         };
         self.restore_tab_after_play();
-        let (result, frame) = stepped?;
+        let (result, frame) = stepped.map_err(|error| error.to_string())?;
         // What the editor cannot show of the frame, such as a node the game
         // spawned, goes to the console as a tick reports it, and the step
         // still succeeds with the rest shown.

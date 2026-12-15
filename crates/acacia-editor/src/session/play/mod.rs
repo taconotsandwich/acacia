@@ -7,6 +7,7 @@ use crate::play::{PlayModeBackend, PlayRunMode, PlaySessionState, PlayUiCanvasSn
 
 mod commands;
 mod domain;
+mod error;
 mod frames;
 mod game_window;
 mod hierarchy;
@@ -16,6 +17,7 @@ mod live_edits;
 mod running_node;
 mod world;
 
+pub use error::{FrameSlotExportError, PlayKeyError, SessionPlayError};
 pub use frames::FrameSlotExporter;
 pub use input::PlayKeyCheck;
 

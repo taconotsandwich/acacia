@@ -18,11 +18,13 @@ impl super::RenderCoordinator {
     ) -> Result<(Vec<u8>, u32, u32), String> {
         let (capture_width, capture_height) = capture_size(width, height, self.game_view_frame_size(session));
         if session.play_session_state().is_active() {
-            session.set_play_viewport(acacia_editor::play::PlayViewport {
-                width: capture_width,
-                height: capture_height,
-                ..session.play_viewport()
-            })?;
+            session
+                .set_play_viewport(acacia_editor::play::PlayViewport {
+                    width: capture_width,
+                    height: capture_height,
+                    ..session.play_viewport()
+                })
+                .map_err(|error| error.to_string())?;
             if session.play_frames().is_none() {
                 return Err("the play session draws no frames for the Game View to show".into());
             }
@@ -52,7 +54,7 @@ impl super::RenderCoordinator {
             && session.play_status().frame == 0
             && !session.play_frames().is_some_and(at_size)
         {
-            session.step_play_mode(1)?;
+            session.step_play_mode(1).map_err(|error| error.to_string())?;
         }
         let deadline = Instant::now() + PRESENTED_FRAME_TIMEOUT;
         let mut state = self.state_mut();

@@ -210,7 +210,7 @@ fn frame_selection_uses_component_editor_frame_bounds() {
             &mut self,
             hook: ComponentEditorHook<'_>,
             _target: &ComponentEditorTarget<'_>,
-        ) -> Result<ComponentEditorOutcome, String> {
+        ) -> Result<ComponentEditorOutcome, acacia_editor::session::ComponentEditorHookError> {
             let frame_bounds = matches!(hook, ComponentEditorHook::FrameBounds).then_some(self.0);
             Ok(ComponentEditorOutcome {
                 edits: Vec::new(),

@@ -266,7 +266,7 @@ impl BackgroundWorkCoordinator {
             let targets = acacia_editor::project_capabilities::enabled_build_targets_for_project(Path::new(
                 session.project_path(),
             ))
-            .map_err(build_validation)?;
+            .map_err(|error| build_validation(error.to_string()))?;
             if !targets.iter().any(|target| target.token == build.target.token) {
                 return Err(build_validation(format!(
                     "Build target '{}' is not enabled for this project.",
@@ -280,7 +280,7 @@ impl BackgroundWorkCoordinator {
             .target_for_project(Path::new(session.project_path()))
             .map_err(|error| ScriptBuildStart {
                 result: EditorCommandResult::failed(
-                    error,
+                    error.to_string(),
                     "build",
                     EditorCommandErrorKind::Validation,
                     vec![EditorRefreshHint::Project],
@@ -447,7 +447,7 @@ impl BackgroundWorkCoordinator {
             // A running game holds the imports it entered with until it is
             // told the editor published others.
             if let Err(error) = session.refresh_play_imports() {
-                session.push_console_entry(ConsoleEntry::error(error, "play"));
+                session.push_console_entry(ConsoleEntry::error(error.to_string(), "play"));
                 extend_hints(&mut update.refresh_hints, &[EditorRefreshHint::Console]);
             }
             thumbnails.clear_renders();

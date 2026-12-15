@@ -24,6 +24,13 @@ pub(super) struct ExtensionDomain {
     component_manifest_resolver: Option<ManifestResolver>,
 }
 
+/// Failure refreshing the open project's component descriptor manifest.
+#[derive(Debug, thiserror::Error)]
+pub enum ComponentManifestRefreshError {
+    #[error("{0}")]
+    Resolve(#[source] Box<dyn std::error::Error + Send + Sync>),
+}
+
 impl ExtensionDomain {
     pub(super) fn from_manifest(manifest: Option<DescriptorManifest>) -> Self {
         Self {
@@ -54,9 +61,14 @@ impl ExtensionDomain {
         })));
     }
 
-    pub(super) fn resolve_component_manifest(&self, path: &Path) -> Result<Option<DescriptorManifest>, String> {
+    pub(super) fn resolve_component_manifest(
+        &self,
+        path: &Path,
+    ) -> Result<Option<DescriptorManifest>, ComponentManifestRefreshError> {
         match &self.component_manifest_resolver {
-            Some(resolver) => (resolver.0)(path).map(Some).map_err(|error| error.to_string()),
+            Some(resolver) => (resolver.0)(path)
+                .map(Some)
+                .map_err(ComponentManifestRefreshError::Resolve),
             None => Ok(self.component_manifest_fallback.clone()),
         }
     }

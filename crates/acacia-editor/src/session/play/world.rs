@@ -13,7 +13,7 @@ use std::sync::Arc;
 use crate::play::{PlayWorldDiff, PlayWorldMirror, PlayWorldQuery, PlayWorldView};
 use crate::state::Node;
 
-use super::{PlayDomain, PlayFrame};
+use super::{PlayDomain, PlayFrame, SessionPlayError};
 
 /// The editor's copy of the running world.
 #[derive(Debug, Default)]
@@ -92,7 +92,7 @@ impl PlayDomain {
     /// that reads what the editor does not hold yet, and say whether it
     /// changed. A session that advances, its own loop running included, does
     /// this as it steps.
-    pub(super) fn sync_world(&mut self) -> Result<bool, String> {
+    pub(super) fn sync_world(&mut self) -> Result<bool, SessionPlayError> {
         if !matches!(
             self.session_state,
             crate::play::PlaySessionState::Playing | crate::play::PlaySessionState::Paused
@@ -104,25 +104,22 @@ impl PlayDomain {
         self.read_world(query.view)
     }
 
-    pub(super) fn refresh_world(&mut self) -> Result<bool, String> {
+    pub(super) fn refresh_world(&mut self) -> Result<bool, SessionPlayError> {
         self.read_world(self.world.view.unwrap_or_default())
     }
 
-    pub(super) fn read_world(&mut self, view: PlayWorldView) -> Result<bool, String> {
+    pub(super) fn read_world(&mut self, view: PlayWorldView) -> Result<bool, SessionPlayError> {
         if !self.session_state.is_active() {
-            return Err("No active play session.".to_string());
+            return Err(SessionPlayError::NoActiveSession);
         }
         let query = PlayWorldQuery {
             since: self.world.mirror.revision(),
             view,
         };
-        let backend = self
-            .backend
-            .as_mut()
-            .ok_or_else(|| "No play backend is installed.".to_string())?;
+        let backend = self.backend.as_mut().ok_or(SessionPlayError::NoBackend)?;
         let diff = backend
             .snapshot_since(query)
-            .map_err(|error| format!("Play world update failed: {error}"))?;
+            .map_err(|error| SessionPlayError::WorldUpdateFailed(Box::new(error)))?;
         Ok(self.world.accept(query.view, diff))
     }
 
@@ -138,7 +135,8 @@ impl PlayDomain {
         self.read_world(PlayWorldView {
             inspect: Some(inspect),
             ui_canvases: false,
-        })?;
+        })
+        .map_err(|error| error.to_string())?;
         self.inspected_live_node(id)
             .cloned()
             .ok_or_else(|| "the running node no longer exists".to_string())
@@ -156,7 +154,7 @@ impl PlayDomain {
         query: Option<PlayWorldQuery>,
         world: Option<Result<PlayWorldDiff, String>>,
         camera_status: Option<String>,
-    ) -> Result<bool, String> {
+    ) -> Result<bool, SessionPlayError> {
         if camera_status.is_some() {
             self.world.camera_status = camera_status;
         }
@@ -164,7 +162,7 @@ impl PlayDomain {
             (Some(query), Some(Ok(diff))) => Ok(self.world.accept(query.view, diff)),
             (_, Some(Err(error))) => {
                 self.world.stale = true;
-                Err(format!("Play world update failed: {error}"))
+                Err(SessionPlayError::SteppedWorldUpdateFailed(error))
             }
             // A step that did not ask, or a session that did not answer,
             // leaves the world it moved on unread.
@@ -188,9 +186,9 @@ impl PlayDomain {
     /// The whole running world with its UI canvases, read now, for a
     /// surface that draws it outside a tick; and whether the world the
     /// editor holds changed.
-    pub(super) fn fetch_frame(&mut self) -> Result<(PlayFrame, bool), String> {
+    pub(super) fn fetch_frame(&mut self) -> Result<(PlayFrame, bool), SessionPlayError> {
         if !self.session_state.is_active() {
-            return Err("No active play session.".to_string());
+            return Err(SessionPlayError::NoActiveSession);
         }
         let view = PlayWorldView {
             ui_canvases: true,
@@ -200,13 +198,10 @@ impl PlayDomain {
             since: self.world.mirror.revision(),
             view,
         };
-        let backend = self
-            .backend
-            .as_mut()
-            .ok_or_else(|| "No play backend is installed.".to_string())?;
+        let backend = self.backend.as_mut().ok_or(SessionPlayError::NoBackend)?;
         let diff = backend
             .snapshot_since(query)
-            .map_err(|error| format!("Play snapshot failed: {error}"))?;
+            .map_err(|error| SessionPlayError::SnapshotFailed(Box::new(error)))?;
         let changed = self.world.accept(view, diff);
         let frame = self.live_frame().expect("the editor holds the world it just read");
         Ok((frame, changed))

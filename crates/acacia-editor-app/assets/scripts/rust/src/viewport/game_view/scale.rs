@@ -50,7 +50,11 @@ impl ScaleControl {
             ("game-scale-fit", (UiEventId::Command, UiEventPhase::End), _) => {
                 return Some(
                     session
-                        .with_session(|session| session.set_game_view_scale(GameViewScale::Fit))
+                        .with_session(|session| {
+                            session
+                                .set_game_view_scale(GameViewScale::Fit)
+                                .map_err(|error| error.to_string())
+                        })
                         .unwrap_or_else(|| Err("Editor session has stopped".into())),
                 );
             }
@@ -69,7 +73,11 @@ impl ScaleControl {
                 };
                 return Some(
                     session
-                        .with_session(move |session| session.set_game_view_scale(scale))
+                        .with_session(move |session| {
+                            session
+                                .set_game_view_scale(scale)
+                                .map_err(|error| error.to_string())
+                        })
                         .unwrap_or_else(|| Err("Editor session has stopped".into())),
                 );
             }

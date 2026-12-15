@@ -18,20 +18,50 @@ pub fn node_asset_source_path(path: &str) -> Option<String> {
     matches!(ext, "acacia").then(|| source.to_string())
 }
 
-pub fn read_node_asset_nodes(project_path: &str, asset: &AssetEntry) -> Result<Vec<Node>, String> {
+/// Failure reading or parsing a project's authored `.acacia` node asset.
+#[derive(Debug, thiserror::Error)]
+pub enum NodeAssetReadError {
+    #[error("Asset {asset_id} is not a Node asset source.")]
+    NotNodeAsset { asset_id: String },
+    #[error("Node asset source '{source_path}' was not found.")]
+    SourceNotFound { source_path: String },
+    #[error("Failed to read {}: {source}", path.display())]
+    ReadFile {
+        path: PathBuf,
+        #[source]
+        source: std::io::Error,
+    },
+    #[error("Failed to parse {}: {source}", path.display())]
+    ParseFile {
+        path: PathBuf,
+        #[source]
+        source: Box<acacia_node::NodeError>,
+    },
+}
+
+pub fn read_node_asset_nodes(project_path: &str, asset: &AssetEntry) -> Result<Vec<Node>, NodeAssetReadError> {
     let (_, node_file) = read_node_asset(project_path, asset)?;
     Ok(node_file.nodes.into_iter().map(Node::from_node_data).collect())
 }
 
-pub fn read_node_asset(project_path: &str, asset: &AssetEntry) -> Result<(PathBuf, acacia_node::NodeFile), String> {
-    let source =
-        node_asset_source_path(&asset.path).ok_or_else(|| format!("Asset {} is not a Node asset source.", asset.id))?;
-    let source_file = project_source_file(project_path, &source)
-        .ok_or_else(|| format!("Node asset source '{source}' was not found."))?;
-    let content = std::fs::read_to_string(&source_file)
-        .map_err(|err| format!("Failed to read {}: {err}", source_file.display()))?;
-    let node_file = acacia_node::parse_node_file(&content)
-        .map_err(|err| format!("Failed to parse {}: {err}", source_file.display()))?;
+pub fn read_node_asset(
+    project_path: &str,
+    asset: &AssetEntry,
+) -> Result<(PathBuf, acacia_node::NodeFile), NodeAssetReadError> {
+    let source = node_asset_source_path(&asset.path).ok_or_else(|| NodeAssetReadError::NotNodeAsset {
+        asset_id: asset.id.clone(),
+    })?;
+    let source_file = project_source_file(project_path, &source).ok_or_else(|| NodeAssetReadError::SourceNotFound {
+        source_path: source.clone(),
+    })?;
+    let content = std::fs::read_to_string(&source_file).map_err(|source| NodeAssetReadError::ReadFile {
+        path: source_file.clone(),
+        source,
+    })?;
+    let node_file = acacia_node::parse_node_file(&content).map_err(|source| NodeAssetReadError::ParseFile {
+        path: source_file.clone(),
+        source: Box::new(source),
+    })?;
     Ok((source_file, node_file))
 }
 

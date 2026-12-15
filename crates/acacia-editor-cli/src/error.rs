@@ -6,6 +6,12 @@ pub enum EditorCliError {
     #[error(transparent)]
     Io(#[from] std::io::Error),
 
+    #[error(transparent)]
+    Play(#[from] acacia_editor::session::SessionPlayError),
+
+    #[error(transparent)]
+    Replay(#[from] acacia_editor::protocol::SessionReplayError),
+
     #[error("{0}")]
     Other(String),
 }

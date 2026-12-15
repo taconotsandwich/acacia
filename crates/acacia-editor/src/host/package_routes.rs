@@ -47,6 +47,15 @@ pub(super) fn query(
         .and_then(|handler| (handler.query)(snapshot, route, request))
 }
 
+/// Failure running a managed editor tool query through [`LiveRouteServices`].
+#[derive(Debug, thiserror::Error)]
+pub enum ManagedToolQueryError {
+    #[error("{0}")]
+    Failed(String),
+    #[error("{0}")]
+    Source(#[source] Box<dyn std::error::Error + Send + Sync>),
+}
+
 /// What a running editor offers the package routes it answers beyond the
 /// session: background work the host owns. A bare session has none of it,
 /// so there those routes go to their package's session handler.
@@ -56,7 +65,11 @@ pub trait LiveRouteServices {
     fn start_nav_mesh_bake(&self, bake: NavBakeRequest) -> Option<EditorJobId>;
     /// Ask the managed editor tool query `callback` with `request`: what the
     /// tool answered, or why it could not answer.
-    fn managed_tool_query(&self, callback: &str, request: &EditorHostRequest) -> Result<EditorHostValue, String>;
+    fn managed_tool_query(
+        &self,
+        callback: &str,
+        request: &EditorHostRequest,
+    ) -> Result<EditorHostValue, ManagedToolQueryError>;
     /// Render one more viewport frame, for a change the viewport shows.
     fn request_viewport_frame(&self);
     /// Tell the editor code about a change by its event's wire kind. `false`
@@ -80,7 +93,7 @@ impl dyn LiveRouteServices + '_ {
                 }
                 EditorHostResponse::success(Some(value))
             }
-            Err(error) => EditorHostResponse::error(EditorHostErrorKind::State, error),
+            Err(error) => EditorHostResponse::error(EditorHostErrorKind::State, error.to_string()),
         }
     }
 

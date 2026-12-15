@@ -1,4 +1,4 @@
-use super::{GameViewSettings, GameViewSize};
+use super::{GameViewError, GameViewSettings, GameViewSize};
 
 const PRESETS: i32 = 12;
 const MAX_CUSTOM: usize = 64;
@@ -11,13 +11,13 @@ pub struct GameViewCustomSize {
 }
 
 impl GameViewSize {
-    pub fn validate_custom(self) -> Result<(), String> {
+    pub fn validate_custom(self) -> Result<(), GameViewError> {
         let (width, height) = match self {
             Self::Aspect { width, height } | Self::Fixed { width, height } => (width, height),
-            _ => return Err("Choose an aspect ratio or a fixed resolution".into()),
+            _ => return Err(GameViewError::InvalidCustomKind),
         };
         if !(1..=4096).contains(&width) || !(1..=4096).contains(&height) {
-            return Err("Width and height must each be between 1 and 4096".into());
+            return Err(GameViewError::DimensionsOutOfRange);
         }
         Ok(())
     }
@@ -56,17 +56,16 @@ impl GameViewSettings {
         self.custom.get(usize::try_from(index.checked_sub(PRESETS)?).ok()?)
     }
 
-    fn custom_index(&self, index: i32) -> Result<usize, String> {
-        self.custom_entry(index)
-            .ok_or_else(|| "Unknown custom Game View size".to_owned())?;
+    fn custom_index(&self, index: i32) -> Result<usize, GameViewError> {
+        self.custom_entry(index).ok_or(GameViewError::UnknownCustomSize)?;
         Ok((index - PRESETS) as usize)
     }
 
-    pub fn upsert_custom(&mut self, index: Option<i32>, label: &str, size: GameViewSize) -> Result<i32, String> {
+    pub fn upsert_custom(&mut self, index: Option<i32>, label: &str, size: GameViewSize) -> Result<i32, GameViewError> {
         let replace = index.map(|index| self.custom_index(index)).transpose()?;
         let label = label.trim();
         if label.is_empty() || label.chars().count() > 64 || label.chars().any(char::is_control) {
-            return Err("Label must contain 1 to 64 characters without control characters".into());
+            return Err(GameViewError::InvalidLabel);
         }
         size.validate_custom()?;
         if Self::sizes((0, 0)).into_iter().any(|preset| preset.same_value(size))
@@ -76,7 +75,7 @@ impl GameViewSettings {
                 .enumerate()
                 .any(|(at, entry)| Some(at) != replace && entry.size.same_value(size))
         {
-            return Err("A Game View size with this value already exists".into());
+            return Err(GameViewError::DuplicateSize);
         }
         let entry = GameViewCustomSize {
             label: label.to_owned(),
@@ -87,7 +86,7 @@ impl GameViewSettings {
             at
         } else {
             if self.custom.len() >= MAX_CUSTOM {
-                return Err("At most 64 custom Game View sizes can be saved".into());
+                return Err(GameViewError::TooManyCustomSizes);
             }
             self.custom.push(entry);
             self.custom.len() - 1
@@ -95,7 +94,7 @@ impl GameViewSettings {
         Ok(PRESETS + at as i32)
     }
 
-    pub fn remove_custom(&mut self, index: i32) -> Result<(), String> {
+    pub fn remove_custom(&mut self, index: i32) -> Result<(), GameViewError> {
         let at = self.custom_index(index)?;
         self.custom.remove(at);
         if self.profile_index == index {

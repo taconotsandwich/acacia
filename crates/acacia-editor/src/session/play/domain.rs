@@ -8,18 +8,18 @@ use crate::play::{
 };
 
 use super::frames::{FrameSharing, FrameSlotExporter, PlayFrames};
-use super::{PlayDomain, PlayStatus, overlay_live_transforms};
+use super::{PlayDomain, PlayStatus, SessionPlayError, overlay_live_transforms};
 
 impl PlayDomain {
-    pub(super) fn install_backend<B>(&mut self, backend: B) -> Result<(), String>
+    pub(super) fn install_backend<B>(&mut self, backend: B) -> Result<(), SessionPlayError>
     where
         B: PlayModeBackend + Send + 'static,
     {
         if self.session_state.is_active() || self.is_runtime_active() {
-            return Err("Cannot replace the play backend while play mode is active.".to_string());
+            return Err(SessionPlayError::CannotReplaceActiveBackend);
         }
         if backend.is_active() {
-            return Err("Cannot install an already-active play backend.".to_string());
+            return Err(SessionPlayError::AlreadyActiveBackend);
         }
         self.backend = Some(Box::new(backend));
         Ok(())
@@ -33,16 +33,14 @@ impl PlayDomain {
         self.backend.as_ref().is_some_and(|backend| backend.is_active())
     }
 
-    pub(super) fn backend(&self) -> Result<&(dyn PlayModeBackend + Send), String> {
-        self.backend
-            .as_deref()
-            .ok_or_else(|| "No play backend is installed.".to_string())
+    pub(super) fn backend(&self) -> Result<&(dyn PlayModeBackend + Send), SessionPlayError> {
+        self.backend.as_deref().ok_or(SessionPlayError::NoBackend)
     }
 
-    pub(super) fn backend_mut(&mut self) -> Result<&mut (dyn PlayModeBackend + Send + '_), String> {
+    pub(super) fn backend_mut(&mut self) -> Result<&mut (dyn PlayModeBackend + Send + '_), SessionPlayError> {
         match self.backend.as_deref_mut() {
             Some(backend) => Ok(backend),
-            None => Err("No play backend is installed.".to_string()),
+            None => Err(SessionPlayError::NoBackend),
         }
     }
 
@@ -151,26 +149,28 @@ impl PlayDomain {
         Ok(logs)
     }
 
-    pub(super) fn pause(&mut self) -> Result<(), String> {
+    pub(super) fn pause(&mut self) -> Result<(), SessionPlayError> {
         if !self.is_runtime_active() {
-            return Err("No active play session.".to_string());
+            return Err(SessionPlayError::NoActiveSession);
         }
         if !self.session_state.can_toggle_pause() {
-            return Err("Play mode can only be paused while it is playing.".to_string());
+            return Err(SessionPlayError::CannotPause);
         }
         self.session_state = PlaySessionState::Paused;
-        self.sync_loop().map_err(|error| format!("Pause failed: {error}"))
+        self.sync_loop()
+            .map_err(|error| SessionPlayError::PauseFailed(Box::new(error)))
     }
 
-    pub(super) fn resume(&mut self) -> Result<(), String> {
+    pub(super) fn resume(&mut self) -> Result<(), SessionPlayError> {
         if !self.is_runtime_active() {
-            return Err("No active play session.".to_string());
+            return Err(SessionPlayError::NoActiveSession);
         }
         if self.session_state != PlaySessionState::Paused {
-            return Err("Play mode can only resume while it is paused.".to_string());
+            return Err(SessionPlayError::CannotResume);
         }
         self.session_state = PlaySessionState::Playing;
-        self.sync_loop().map_err(|error| format!("Resume failed: {error}"))
+        self.sync_loop()
+            .map_err(|error| SessionPlayError::ResumeFailed(Box::new(error)))
     }
 
     pub(super) fn viewport(&self) -> PlayViewport {
@@ -180,14 +180,14 @@ impl PlayDomain {
     /// Send the Game View's size to the session. A session that draws its
     /// own frames gets a ring of the new size and scale too, and the Game
     /// View keeps showing the ring before until the session presents into it.
-    pub(super) fn set_viewport(&mut self, viewport: PlayViewport) -> Result<(), String> {
+    pub(super) fn set_viewport(&mut self, viewport: PlayViewport) -> Result<(), SessionPlayError> {
         self.backend()?;
         if self.viewport_sent && viewport == self.viewport {
             return Ok(());
         }
         self.viewport = viewport;
         self.send_viewport(viewport)
-            .map_err(|error| format!("Game view update failed: {error}"))?;
+            .map_err(|error| SessionPlayError::ViewportUpdateFailed(Box::new(error)))?;
         self.viewport_sent = true;
         Ok(())
     }
@@ -255,23 +255,22 @@ impl PlayDomain {
     /// The world travels with the step while a panel shows it. The logs come
     /// back even when the session failed, so the console shows what the game
     /// said before it stopped.
-    pub(super) fn step(&mut self, frames: u32) -> (Vec<PlayLog>, Result<(), String>) {
+    pub(super) fn step(&mut self, frames: u32) -> (Vec<PlayLog>, Result<(), SessionPlayError>) {
         if self.backend.is_none() {
-            return (Vec::new(), Err("No play backend is installed.".to_string()));
+            return (Vec::new(), Err(SessionPlayError::NoBackend));
         }
         if !self.session_state.is_active() {
-            return (Vec::new(), Err("No active play session.".to_string()));
+            return (Vec::new(), Err(SessionPlayError::NoActiveSession));
         }
         let resume_state = match self.session_state {
             PlaySessionState::Paused | PlaySessionState::Stepping => PlaySessionState::Paused,
             PlaySessionState::Playing => PlaySessionState::Playing,
             _ => {
-                let error = "Play mode can only step while it is playing or paused.";
-                return (Vec::new(), Err(error.to_string()));
+                return (Vec::new(), Err(SessionPlayError::CannotStep));
             }
         };
         if let Err(error) = self.send_key_labels().and_then(|()| self.sync_loop()) {
-            return (Vec::new(), Err(format!("Play failed: {error}")));
+            return (Vec::new(), Err(SessionPlayError::StepFailed(Box::new(error))));
         }
         self.session_state = PlaySessionState::Stepping;
         let query = self.world_query();
@@ -311,7 +310,7 @@ impl PlayDomain {
         }
         let outcome = self
             .finish_step(outcome, resume_state)
-            .map_err(|error| format!("Play failed: {error}"));
+            .map_err(|error| SessionPlayError::StepFailed(Box::new(error)));
         let world = if outcome.is_ok() {
             self.accept_stepped_world(query, world, camera_status).map(|_| ())
         } else {
@@ -348,9 +347,9 @@ impl PlayDomain {
         Ok(())
     }
 
-    pub(super) fn exit(&mut self) -> Result<&'static str, String> {
+    pub(super) fn exit(&mut self) -> Result<&'static str, SessionPlayError> {
         let Some(backend) = self.backend.as_ref() else {
-            return Err("No play backend is installed.".to_string());
+            return Err(SessionPlayError::NoBackend);
         };
         if !self.session_state.can_stop() && !backend.is_active() {
             return Ok("Play mode is already stopped.");
@@ -373,31 +372,31 @@ impl PlayDomain {
                 } else {
                     PlaySessionState::Failed
                 };
-                Err(format!("Exit play failed: {error}"))
+                Err(SessionPlayError::ExitFailed(Box::new(error)))
             }
         }
     }
 
-    pub(super) fn snapshot(&self) -> Result<acacia_node::NodeFile, String> {
+    pub(super) fn snapshot(&self) -> Result<acacia_node::NodeFile, SessionPlayError> {
         let backend = self.backend()?;
         if !self.session_state.is_active() {
-            return Err("No active play session.".to_string());
+            return Err(SessionPlayError::NoActiveSession);
         }
         backend
             .snapshot()
-            .map_err(|error| format!("Play snapshot failed: {error}"))
+            .map_err(|error| SessionPlayError::SnapshotFailed(Box::new(error)))
     }
 
-    pub(super) fn send_command(&mut self, script: &str, field: &str, value: &str) -> Result<(), String> {
+    pub(super) fn send_command(&mut self, script: &str, field: &str, value: &str) -> Result<(), SessionPlayError> {
         let backend = self.backend_mut()?;
         backend
             .send_command(script, field, value)
-            .map_err(|error| format!("Send command failed: {error}"))?;
+            .map_err(|error| SessionPlayError::SendCommandFailed(Box::new(error)))?;
         self.world_may_change();
         Ok(())
     }
 
-    pub(super) fn require_backend(&self) -> Result<(), String> {
+    pub(super) fn require_backend(&self) -> Result<(), SessionPlayError> {
         self.backend().map(|_| ())
     }
 
@@ -408,7 +407,7 @@ impl PlayDomain {
         width: u32,
         height: u32,
         output: &Path,
-    ) -> Result<RenderedFrame, String> {
+    ) -> Result<RenderedFrame, SessionPlayError> {
         // A session that draws its own frames answers with the frame it drew,
         // so only one the editor draws needs the live transforms.
         if self.is_runtime_active() && self.frames.is_none() {
@@ -424,7 +423,7 @@ impl PlayDomain {
             .render_frame(world, project_root, width, height, output);
         let frame = rendered
             .inspect_err(|error| self.keep_failed_load(error))
-            .map_err(|error| format!("Render failed: {error}"))?;
+            .map_err(|error| SessionPlayError::RenderFailed(Box::new(error)))?;
         self.failed_loads.extend(frame.failed_loads.iter().cloned());
         Ok(frame)
     }
@@ -434,19 +433,18 @@ impl PlayDomain {
         vertices: &[f32],
         indices: &[u32],
         params: &NavBakeParams,
-    ) -> Result<NavBakeReport, String> {
+    ) -> Result<NavBakeReport, SessionPlayError> {
         let backend = self.backend_mut()?;
         backend
             .bake_nav_mesh(vertices, indices, params)
-            .map_err(|error| format!("Navmesh bake failed: {error}"))
+            .map_err(|error| SessionPlayError::NavmeshBakeFailed(Box::new(error)))
     }
 
-    pub(super) fn apply_node(&mut self, node: &acacia_node::NodeData, edit: &LiveNodeEdit) -> Result<(), String> {
+    pub(super) fn apply_node(&mut self, node: &acacia_node::NodeData, edit: &LiveNodeEdit) -> Result<(), PlayError> {
         self.backend
             .as_mut()
             .expect("active backend checked above")
-            .apply_node(node, edit)
-            .map_err(|error| error.to_string())?;
+            .apply_node(node, edit)?;
         self.world_may_change();
         Ok(())
     }
@@ -457,36 +455,33 @@ impl PlayDomain {
             .is_some_and(|backend| backend.is_active() && backend.scripts_loaded())
     }
 
-    pub(super) fn reload_active_scripts(&mut self, project_root: &Path) -> Result<ScriptReloadResult, String> {
-        let backend = self
-            .backend
-            .as_mut()
-            .ok_or_else(|| "no play backend is installed".to_string())?;
+    pub(super) fn reload_active_scripts(&mut self, project_root: &Path) -> Result<ScriptReloadResult, SessionPlayError> {
+        let backend = self.backend.as_mut().ok_or(SessionPlayError::NoBackendForReload)?;
         if !backend.is_active() {
-            return Err("no play session is active".to_string());
+            return Err(SessionPlayError::NoActiveSessionForReload);
         }
         if !backend.scripts_loaded() {
-            return Err("the active play session has no loaded managed scripts".to_string());
+            return Err(SessionPlayError::NoLoadedScripts);
         }
         // A restarted child must receive its input metadata before it can
         // poll its first frame. The reload restores the backend's current mode.
         if self.own_loop == Some(PlayRunMode::Running) {
             backend
                 .set_run_mode(PlayRunMode::Paused)
-                .map_err(|error| error.to_string())?;
+                .map_err(|error| SessionPlayError::Backend(Box::new(error)))?;
             self.own_loop = Some(PlayRunMode::Paused);
         }
         // A reload may restart the session in a new process, which maps the
         // ring by its path, so it gets a ring whose file stays until the
         // reload is done.
         self.present_new_ring(self.viewport)
-            .map_err(|error| error.to_string())?;
+            .map_err(|error| SessionPlayError::Backend(Box::new(error)))?;
         let result = self
             .backend
             .as_mut()
             .expect("backend checked above")
             .reload_scripts(project_root)
-            .map_err(|error| error.to_string());
+            .map_err(|error| SessionPlayError::Backend(Box::new(error)));
         self.unlink_ring();
         // A reload may restart the session, which then holds neither the
         // Game View's size nor a record of the world it sent, and the game
@@ -498,7 +493,7 @@ impl PlayDomain {
         if result.is_ok() {
             self.send_key_labels()
                 .and_then(|()| self.sync_loop())
-                .map_err(|error| error.to_string())?;
+                .map_err(|error| SessionPlayError::Backend(Box::new(error)))?;
         }
         result
     }
@@ -507,18 +502,17 @@ impl PlayDomain {
         std::mem::take(&mut self.failed_loads)
     }
 
-    pub(super) fn refresh_imports(&mut self) -> Result<(), String> {
+    pub(super) fn refresh_imports(&mut self) -> Result<(), SessionPlayError> {
         self.backend_mut()?
             .refresh_imports()
-            .map_err(|error| format!("The running game did not take the new imports: {error}"))
+            .map_err(|error| SessionPlayError::RefreshImportsFailed(Box::new(error)))
     }
 
-    pub(super) fn stop_for_script_reload(&mut self) -> Result<(), String> {
-        let backend = self
-            .backend
-            .as_mut()
-            .ok_or_else(|| "no play backend is installed".to_string())?;
-        backend.exit().map_err(|error| error.to_string())?;
+    pub(super) fn stop_for_script_reload(&mut self) -> Result<(), SessionPlayError> {
+        let backend = self.backend.as_mut().ok_or(SessionPlayError::NoBackendForReload)?;
+        backend
+            .exit()
+            .map_err(|error| SessionPlayError::Backend(Box::new(error)))?;
         self.own_loop = None;
         self.frames = None;
         self.viewport_sent = false;

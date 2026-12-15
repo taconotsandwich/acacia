@@ -117,10 +117,10 @@ fn string_list_or_one(
     }
 }
 
-fn command_result(result: Result<EditorCommandResult, String>) -> EditorHostResponse {
+fn command_result<E: std::fmt::Display>(result: Result<EditorCommandResult, E>) -> EditorHostResponse {
     match result {
         Ok(result) => command_response(result, None),
-        Err(message) => state_error(message),
+        Err(message) => state_error(message.to_string()),
     }
 }
 
@@ -128,6 +128,6 @@ fn invalid(message: impl Into<String>) -> EditorHostResponse {
     EditorHostResponse::error(EditorHostErrorKind::InvalidArguments, message)
 }
 
-fn state_error(message: impl Into<String>) -> EditorHostResponse {
-    EditorHostResponse::error(EditorHostErrorKind::State, message)
+fn state_error(message: impl std::fmt::Display) -> EditorHostResponse {
+    EditorHostResponse::error(EditorHostErrorKind::State, message.to_string())
 }

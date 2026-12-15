@@ -28,6 +28,21 @@ pub enum ProjectReplacementError {
     },
 }
 
+/// Failure reloading the open project's enabled packages and asset registry.
+#[derive(Debug, thiserror::Error)]
+pub enum PackageReloadError {
+    #[error("{0}")]
+    Project(#[source] Box<EditorProjectError>),
+    #[error("{0}")]
+    ImportStore(#[source] Box<acacia_asset::AssetRegistryError>),
+    #[error("{0}")]
+    Prepare(String),
+    #[error("{0}")]
+    Commit(#[source] Box<EditorProjectError>),
+    #[error("{0}")]
+    ImportGeneration(#[source] Box<EditorProjectError>),
+}
+
 impl From<EditorProjectError> for ProjectReplacementError {
     fn from(error: EditorProjectError) -> Self {
         Self::Project(Box::new(error))
@@ -246,7 +261,7 @@ impl EditorSession {
         candidate_state.set_user_paths(self.workspace.state.user_paths().cloned());
         let candidate_manifest = self
             .resolved_component_manifest(&project.project_dir)
-            .map_err(ProjectReplacementError::ComponentManifest)?;
+            .map_err(|error| ProjectReplacementError::ComponentManifest(error.to_string()))?;
         if let Some(manifest) = &candidate_manifest {
             candidate_state.set_component_manifest(manifest.clone());
         }
@@ -282,7 +297,7 @@ impl EditorSession {
         replacement.project
     }
 
-    pub fn refresh_component_manifest(&mut self) -> Result<(), String> {
+    pub fn refresh_component_manifest(&mut self) -> Result<(), super::ComponentManifestRefreshError> {
         let project_path = self.project_path().to_string();
         let manifest = self.resolved_component_manifest(Path::new(&project_path))?;
         if let Some(manifest) = manifest {
@@ -387,7 +402,9 @@ impl EditorSession {
         let asset_registry =
             project::prepare_asset_registry_refresh_with_write(&import_service, &project_path, import_write)
                 .map_err(|err| err.to_string())?;
-        let resolved_component_manifest = self.resolved_component_manifest(&project_path)?;
+        let resolved_component_manifest = self
+            .resolved_component_manifest(&project_path)
+            .map_err(|error| error.to_string())?;
         Ok(PreparedPackageRefresh {
             asset_registry,
             import_service,
@@ -395,22 +412,25 @@ impl EditorSession {
         })
     }
 
-    pub(crate) fn reload_package_refresh_state(&mut self) -> Result<(), String> {
+    pub(crate) fn reload_package_refresh_state(&mut self) -> Result<(), PackageReloadError> {
         let project_path = PathBuf::from(self.project_path());
         if project_path.as_os_str().is_empty() {
-            return Err(EditorProjectError::NoOpenProject.to_string());
+            return Err(PackageReloadError::Project(Box::new(EditorProjectError::NoOpenProject)));
         }
-        let import_write =
-            acacia_asset::ProjectImportStore::begin_write(&project_path).map_err(|error| error.to_string())?;
+        let import_write = acacia_asset::ProjectImportStore::begin_write(&project_path)
+            .map_err(|error| PackageReloadError::ImportStore(Box::new(error)))?;
         let PreparedPackageRefresh {
             asset_registry,
             import_service,
             resolved_component_manifest,
-        } = self.prepare_package_refresh_with_write(import_write)?;
+        } = self
+            .prepare_package_refresh_with_write(import_write)
+            .map_err(PackageReloadError::Prepare)?;
         let assets = asset_registry
             .commit(&import_service)
-            .map_err(|error| error.to_string())?;
-        let generation = project::import_generation(&project_path).map_err(|error| error.to_string())?;
+            .map_err(|error| PackageReloadError::Commit(Box::new(error)))?;
+        let generation = project::import_generation(&project_path)
+            .map_err(|error| PackageReloadError::ImportGeneration(Box::new(error)))?;
         let stranded =
             project::asset_replays_stranded(generation.as_ref(), self.workspace.asset_replays_from().as_ref());
         let rows = self.previewed_asset_rows();

@@ -10,7 +10,10 @@ impl SessionHandle {
             .send(SessionMessage::Submit(Box::new(move |state| {
                 state.with_session(|session| {
                     if let Err(error) = session.set_play_key_labels(labels) {
-                        session.push_console_entry(acacia_editor::state::ConsoleEntry::error(error, "play"));
+                        session.push_console_entry(acacia_editor::state::ConsoleEntry::error(
+                            error.to_string(),
+                            "play",
+                        ));
                     }
                 });
             })))

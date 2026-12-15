@@ -19,7 +19,7 @@ pub fn node_asset_inspector_rows(snapshot: &EditorPanelSnapshot, requested_node_
     let asset = node_asset_target_asset(snapshot)?;
     let nodes = match read_node_asset_nodes(&snapshot.project_path, asset) {
         Ok(nodes) => nodes,
-        Err(message) => return Some(vec![node_asset_detail_row("Error", message.as_str())]),
+        Err(error) => return Some(vec![node_asset_detail_row("Error", &error.to_string())]),
     };
     let selected_id = if nodes.iter().any(|node| node.id == requested_node_id) {
         requested_node_id.to_string()

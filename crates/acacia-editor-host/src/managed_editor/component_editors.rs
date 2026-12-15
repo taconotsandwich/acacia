@@ -27,10 +27,12 @@ impl ComponentEditorHooks for ManagedComponentEditors {
         &mut self,
         hook: ComponentEditorHook<'_>,
         target: &ComponentEditorTarget<'_>,
-    ) -> Result<ComponentEditorOutcome, String> {
-        let request = request_json(hook, target)?;
-        let reply = invoke(&request).map_err(|error| error.to_string())?;
-        parse_reply(&reply)
+    ) -> Result<ComponentEditorOutcome, acacia_editor::session::ComponentEditorHookError> {
+        let request =
+            request_json(hook, target).map_err(acacia_editor::session::ComponentEditorHookError::Failed)?;
+        let reply =
+            invoke(&request).map_err(|error| acacia_editor::session::ComponentEditorHookError::Source(Box::new(error)))?;
+        parse_reply(&reply).map_err(acacia_editor::session::ComponentEditorHookError::Failed)
     }
 }
 

@@ -80,7 +80,7 @@ pub fn play_session(backend: FixtureBackend) -> (tempfile::TempDir, EditorSessio
 impl EditorSession {
     /// Re-read the open project's enabled packages, as the package routes
     /// do once a refresh lands, after a test edits the manifest.
-    pub fn reload_packages(&mut self) -> Result<(), String> {
+    pub fn reload_packages(&mut self) -> Result<(), super::PackageReloadError> {
         self.reload_package_refresh_state()
     }
 

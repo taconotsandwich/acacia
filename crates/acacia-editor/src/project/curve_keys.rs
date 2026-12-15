@@ -51,9 +51,44 @@ pub enum CurveKeyEdit {
     Interpolation(String),
 }
 
+/// Failure editing a keyed curve table.
+#[derive(Clone, Debug, PartialEq, thiserror::Error)]
+pub enum CurveKeyEditError {
+    #[error("A curve here needs at least {minimum} key.")]
+    MinimumKeysRequired { minimum: usize },
+    #[error("'{mode}' is not an interpolation mode.")]
+    UnknownInterpolationMode { mode: String },
+    #[error("A discrete value can only step.")]
+    DiscreteValueMustStep,
+    #[error("The curve has no key {index}.")]
+    MissingKeyIndex { index: usize },
+    #[error("A key time must be between 0 and {limit}.")]
+    TimeOutOfRange { limit: f64 },
+    #[error("A key already sits at {time}.")]
+    DuplicateKeyTime { time: f64 },
+    #[error("Type a value for the first key: the track does not say its type.")]
+    MissingInitialKeyValue,
+    #[error("'{value}' is not a number.")]
+    InvalidNumber { value: String },
+    #[error("'{value}' needs {expected} numbers, not {actual}.")]
+    InvalidVectorLength { value: String, expected: usize, actual: usize },
+    #[error("'{value}' is not a whole number.")]
+    InvalidInteger { value: String },
+    #[error("'{value}' is not true or false.")]
+    InvalidBoolean { value: String },
+    #[error("The curve has a key without a time and a value.")]
+    MalformedKey,
+    #[error("'keyframes' is not a list.")]
+    KeyframesNotAList,
+}
+
 /// Apply `edit` and rewrite the curve's keys in time order. Returns the index
 /// of the key the edit left selected.
-pub fn apply_key_edit(curve: &mut dyn TableLike, rules: &CurveRules, edit: &CurveKeyEdit) -> Result<usize, String> {
+pub fn apply_key_edit(
+    curve: &mut dyn TableLike,
+    rules: &CurveRules,
+    edit: &CurveKeyEdit,
+) -> Result<usize, CurveKeyEditError> {
     let mut keys = read_keys(curve)?;
     let selected = match edit {
         CurveKeyEdit::Add { time, value } => {
@@ -84,7 +119,7 @@ pub fn apply_key_edit(curve: &mut dyn TableLike, rules: &CurveRules, edit: &Curv
         CurveKeyEdit::Remove { index } => {
             check_index(*index, &keys)?;
             if keys.len() <= rules.minimum {
-                return Err(format!("A curve here needs at least {} key.", rules.minimum));
+                return Err(CurveKeyEditError::MinimumKeysRequired { minimum: rules.minimum });
             }
             keys.remove(*index);
             (*index).min(keys.len().saturating_sub(1))
@@ -140,33 +175,38 @@ pub fn key_value_text(value: Option<&acacia_binary::Value>) -> String {
     }
 }
 
-fn set_interpolation(curve: &mut dyn TableLike, mode: &str, keys: &[(f64, Value)]) -> Result<(), String> {
+fn set_interpolation(curve: &mut dyn TableLike, mode: &str, keys: &[(f64, Value)]) -> Result<(), CurveKeyEditError> {
     let mode = mode.trim();
     if mode.is_empty() {
         curve.remove("interpolation");
         return Ok(());
     }
     if !MODES.contains(&mode) {
-        return Err(format!("'{mode}' is not an interpolation mode."));
+        return Err(CurveKeyEditError::UnknownInterpolationMode { mode: mode.to_owned() });
     }
     if mode != "Step" && keys.first().is_some_and(|key| is_discrete(&key.1)) {
-        return Err("A discrete value can only step.".to_owned());
+        return Err(CurveKeyEditError::DiscreteValueMustStep);
     }
     curve.insert("interpolation", toml_edit::value(mode));
     Ok(())
 }
 
-fn check_index(index: usize, keys: &[(f64, Value)]) -> Result<(), String> {
+fn check_index(index: usize, keys: &[(f64, Value)]) -> Result<(), CurveKeyEditError> {
     if index < keys.len() {
         Ok(())
     } else {
-        Err(format!("The curve has no key {index}."))
+        Err(CurveKeyEditError::MissingKeyIndex { index })
     }
 }
 
-fn checked_time(time: f64, rules: &CurveRules, keys: &[(f64, Value)], moving: Option<usize>) -> Result<f64, String> {
+fn checked_time(
+    time: f64,
+    rules: &CurveRules,
+    keys: &[(f64, Value)],
+    moving: Option<usize>,
+) -> Result<f64, CurveKeyEditError> {
     if !time.is_finite() || time < 0.0 || time > rules.limit + SAME_TIME {
-        return Err(format!("A key time must be between 0 and {}.", rules.limit));
+        return Err(CurveKeyEditError::TimeOutOfRange { limit: rules.limit });
     }
     let time = time.min(rules.limit);
     let taken = keys
@@ -174,12 +214,12 @@ fn checked_time(time: f64, rules: &CurveRules, keys: &[(f64, Value)], moving: Op
         .enumerate()
         .any(|(index, key)| Some(index) != moving && (key.0 - time).abs() < SAME_TIME);
     if taken {
-        return Err(format!("A key already sits at {time}."));
+        return Err(CurveKeyEditError::DuplicateKeyTime { time });
     }
     Ok(time)
 }
 
-fn nearest_value(keys: &[(f64, Value)], time: f64, rules: &CurveRules) -> Result<Value, String> {
+fn nearest_value(keys: &[(f64, Value)], time: f64, rules: &CurveRules) -> Result<Value, CurveKeyEditError> {
     let earlier = keys.iter().rev().find(|key| key.0 <= time);
     if let Some(key) = earlier.or(keys.first()) {
         return Ok(key.1.clone());
@@ -187,7 +227,7 @@ fn nearest_value(keys: &[(f64, Value)], time: f64, rules: &CurveRules) -> Result
     match rules.kind {
         Some(CurveValueKind::Float) => Ok(Value::from(0.0)),
         Some(CurveValueKind::Vector(len)) => Ok(vector(&vec![0.0; len])),
-        None => Err("Type a value for the first key: the track does not say its type.".to_owned()),
+        None => Err(CurveKeyEditError::MissingInitialKeyValue),
     }
 }
 
@@ -199,7 +239,7 @@ fn vector(components: &[f64]) -> Value {
     Value::Array(array)
 }
 
-fn parse_components(text: &str) -> Result<Vec<f64>, String> {
+fn parse_components(text: &str) -> Result<Vec<f64>, CurveKeyEditError> {
     let inner = text.trim().trim_start_matches('[').trim_end_matches(']');
     inner
         .split([',', ' '])
@@ -209,36 +249,40 @@ fn parse_components(text: &str) -> Result<Vec<f64>, String> {
                 .parse::<f64>()
                 .ok()
                 .filter(|value| value.is_finite())
-                .ok_or_else(|| format!("'{}' is not a number.", part.trim()))
+                .ok_or_else(|| CurveKeyEditError::InvalidNumber {
+                    value: part.trim().to_owned(),
+                })
         })
         .collect()
 }
 
-fn parse_vector(text: &str, len: usize) -> Result<Value, String> {
+fn parse_vector(text: &str, len: usize) -> Result<Value, CurveKeyEditError> {
     let components = parse_components(text)?;
     if components.len() != len {
-        return Err(format!(
-            "'{}' needs {len} numbers, not {}.",
-            text.trim(),
-            components.len()
-        ));
+        return Err(CurveKeyEditError::InvalidVectorLength {
+            value: text.trim().to_owned(),
+            expected: len,
+            actual: components.len(),
+        });
     }
     Ok(vector(&components))
 }
 
-fn parse_float(text: &str) -> Result<Value, String> {
+fn parse_float(text: &str) -> Result<Value, CurveKeyEditError> {
     let value = text
         .trim()
         .parse::<f64>()
         .ok()
         .filter(|value| value.is_finite())
-        .ok_or_else(|| format!("'{}' is not a number.", text.trim()))?;
+        .ok_or_else(|| CurveKeyEditError::InvalidNumber {
+            value: text.trim().to_owned(),
+        })?;
     Ok(Value::from(value))
 }
 
 /// A value's type comes from the owner's declaration, then from the keys
 /// already there, then from how it reads: `1` is an integer and `1.0` a float.
-fn parse_value(text: &str, rules: &CurveRules, sibling: Option<&Value>) -> Result<Value, String> {
+fn parse_value(text: &str, rules: &CurveRules, sibling: Option<&Value>) -> Result<Value, CurveKeyEditError> {
     match rules.kind {
         Some(CurveValueKind::Float) => return parse_float(text),
         Some(CurveValueKind::Vector(len)) => return parse_vector(text, len),
@@ -251,11 +295,11 @@ fn parse_value(text: &str, rules: &CurveRules, sibling: Option<&Value>) -> Resul
         Some(Value::Integer(_)) => text
             .parse::<i64>()
             .map(Value::from)
-            .map_err(|_| format!("'{text}' is not a whole number.")),
+            .map_err(|_| CurveKeyEditError::InvalidInteger { value: text.to_owned() }),
         Some(Value::Boolean(_)) => text
             .parse::<bool>()
             .map(Value::from)
-            .map_err(|_| format!("'{text}' is not true or false.")),
+            .map_err(|_| CurveKeyEditError::InvalidBoolean { value: text.to_owned() }),
         Some(_) => Ok(Value::from(text)),
         None => Ok(infer_value(text)),
     }
@@ -286,8 +330,7 @@ fn number(value: &Value) -> Option<f64> {
 }
 
 /// The curve's keys in time order, whatever order its document holds them in.
-fn read_keys(curve: &dyn TableLike) -> Result<Vec<(f64, Value)>, String> {
-    let malformed = || "The curve has a key without a time and a value.".to_owned();
+fn read_keys(curve: &dyn TableLike) -> Result<Vec<(f64, Value)>, CurveKeyEditError> {
     let mut keys: Vec<(f64, Value)> = match curve.get("keyframes") {
         None => Vec::new(),
         Some(Item::ArrayOfTables(keys)) => keys
@@ -297,22 +340,25 @@ fn read_keys(curve: &dyn TableLike) -> Result<Vec<(f64, Value)>, String> {
                     .get("time")
                     .and_then(Item::as_value)
                     .and_then(number)
-                    .ok_or_else(malformed)?;
-                let value = key.get("value").and_then(Item::as_value).ok_or_else(malformed)?;
+                    .ok_or(CurveKeyEditError::MalformedKey)?;
+                let value = key
+                    .get("value")
+                    .and_then(Item::as_value)
+                    .ok_or(CurveKeyEditError::MalformedKey)?;
                 Ok((time, value.clone()))
             })
-            .collect::<Result<_, String>>()?,
+            .collect::<Result<_, CurveKeyEditError>>()?,
         Some(item) => item
             .as_array()
-            .ok_or_else(|| "'keyframes' is not a list.".to_owned())?
+            .ok_or(CurveKeyEditError::KeyframesNotAList)?
             .iter()
             .map(|key| {
-                let key = key.as_inline_table().ok_or_else(malformed)?;
-                let time = key.get("time").and_then(number).ok_or_else(malformed)?;
-                let value = key.get("value").ok_or_else(malformed)?;
+                let key = key.as_inline_table().ok_or(CurveKeyEditError::MalformedKey)?;
+                let time = key.get("time").and_then(number).ok_or(CurveKeyEditError::MalformedKey)?;
+                let value = key.get("value").ok_or(CurveKeyEditError::MalformedKey)?;
                 Ok((time, value.clone()))
             })
-            .collect::<Result<_, String>>()?,
+            .collect::<Result<_, CurveKeyEditError>>()?,
     };
     keys.sort_by(|a, b| a.0.total_cmp(&b.0));
     Ok(keys)

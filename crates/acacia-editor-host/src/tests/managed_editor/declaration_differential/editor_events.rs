@@ -12,7 +12,8 @@ pub(super) fn playable_services() -> Result<crate::editor_services::EditorServic
     services
         .session()
         .borrow_mut()
-        .install_play_backend(Backend::default())?;
+        .install_play_backend(Backend::default())
+        .map_err(|error| error.to_string())?;
     std::rc::Rc::try_unwrap(services).map_err(|_| "unexpected fixture service owner".into())
 }
 

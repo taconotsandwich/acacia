@@ -215,7 +215,7 @@ impl crate::session::ComponentEditorHooks for TurretEditor {
         &mut self,
         hook: crate::session::ComponentEditorHook<'_>,
         target: &crate::session::ComponentEditorTarget<'_>,
-    ) -> Result<crate::session::ComponentEditorOutcome, String> {
+    ) -> Result<crate::session::ComponentEditorOutcome, crate::session::ComponentEditorHookError> {
         use crate::session::{ComponentEditorHook, ComponentEditorRefusal, ComponentFieldEdit};
         let count = target
             .values
@@ -331,7 +331,7 @@ impl crate::session::ComponentEditorHooks for LimitedTurretEditor {
         &mut self,
         hook: crate::session::ComponentEditorHook<'_>,
         target: &crate::session::ComponentEditorTarget<'_>,
-    ) -> Result<crate::session::ComponentEditorOutcome, String> {
+    ) -> Result<crate::session::ComponentEditorOutcome, crate::session::ComponentEditorHookError> {
         use crate::session::{ComponentEditorHook, ComponentEditorRefusal, ComponentFieldEdit};
         let field = |name: &str| {
             target

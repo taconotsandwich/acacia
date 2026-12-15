@@ -469,7 +469,7 @@ pub(crate) fn session_lifecycle_hooks() -> Vec<&'static SessionLifecycleHooks> {
     )
 }
 
-pub(crate) fn check_play_key(key: &str) -> Result<(), String> {
+pub(crate) fn check_play_key(key: &str) -> Result<(), crate::session::PlayKeyError> {
     acacia_editor_protocol::editor_registry()
         .entries::<crate::session::PlayKeyCheck>()
         .iter()

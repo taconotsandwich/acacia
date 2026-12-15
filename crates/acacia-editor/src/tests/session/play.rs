@@ -227,13 +227,13 @@ fn new_imports_reach_only_a_running_game() {
     let backend = LoopingBackend::default();
     let calls = Arc::clone(&backend.calls);
     session.install_play_backend(backend).unwrap();
-    assert_eq!(session.refresh_play_imports(), Ok(false));
+    assert!(!session.refresh_play_imports().unwrap());
 
     session.enter_play_mode().unwrap();
     calls.lock().unwrap().clear();
-    assert_eq!(session.refresh_play_imports(), Ok(true));
+    assert!(session.refresh_play_imports().unwrap());
     session.exit_play_mode().unwrap();
-    assert_eq!(session.refresh_play_imports(), Ok(false));
+    assert!(!session.refresh_play_imports().unwrap());
     assert_eq!(*calls.lock().unwrap(), ["refresh_imports", "exit"]);
 
     session
@@ -241,7 +241,7 @@ fn new_imports_reach_only_a_running_game() {
         .unwrap();
     session.enter_play_mode().unwrap();
     let error = session.refresh_play_imports().unwrap_err();
-    assert!(error.contains("does not refresh imported assets"), "{error}");
+    assert!(error.to_string().contains("does not refresh imported assets"), "{error}");
 }
 
 /// What the game failed to decode comes back on its polls and its steps as
@@ -421,7 +421,7 @@ fn play_runs_on_the_backend_loop_and_polls_it_instead_of_stepping() {
         ..PlayProgress::default()
     });
     let error = session.step_play_mode(1).unwrap_err();
-    assert!(error.contains("script panic on frame 8: boom"), "{error}");
+    assert!(error.to_string().contains("script panic on frame 8: boom"), "{error}");
     assert_eq!(session.play_session_state(), PlaySessionState::Failed);
     assert!(
         session
@@ -525,7 +525,10 @@ fn installing_a_backend_cannot_replace_the_running_backend() {
         .install_play_backend(LifecycleBackend::with_enter_error_log())
         .unwrap_err();
 
-    assert!(error.contains("while play mode is active"));
+    assert!(
+        matches!(error, crate::session::SessionPlayError::CannotReplaceActiveBackend),
+        "{error}"
+    );
     assert!(session.play_backend_active());
     assert!(session.play_session_state().is_active());
     session.exit_play_mode().unwrap();

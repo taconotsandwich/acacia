@@ -55,7 +55,11 @@ impl CustomEditor {
             "remove" => {
                 return Some(
                     session
-                        .with_session(move |session| session.remove_game_view_custom(index))
+                        .with_session(move |session| {
+                            session
+                                .remove_game_view_custom(index)
+                                .map_err(|error| error.to_string())
+                        })
                         .unwrap_or_else(|| Err("Editor session has stopped".into())),
                 );
             }
@@ -118,7 +122,11 @@ impl CustomEditor {
                         GameViewSize::Fixed { width, height }
                     };
                     session
-                        .with_session(move |session| session.upsert_game_view_custom(draft.index, &draft.label, size))
+                        .with_session(move |session| {
+                            session
+                                .upsert_game_view_custom(draft.index, &draft.label, size)
+                                .map_err(|error| error.to_string())
+                        })
                         .unwrap_or_else(|| Err("Editor session has stopped".into()))
                 })();
                 match result {

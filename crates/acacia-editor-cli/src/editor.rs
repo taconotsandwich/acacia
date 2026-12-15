@@ -92,9 +92,7 @@ pub fn open_in_process(project: Option<&Path>) -> Result<(EditorHost, EditorSess
     // Drive real headless play mode: load the current world document, step
     // frames, and read state back. The engine runs in the play child, exactly as
     // it does for the windowed editor, so the CLI links no engine of its own.
-    session
-        .install_play_backend(acacia_editor_play::PlayChild::new())
-        .map_err(CliError::Other)?;
+    session.install_play_backend(acacia_editor_play::PlayChild::new())?;
     let host = EditorHost::new();
     if let Some(project) = project {
         let response = host.dispatch(
@@ -130,11 +128,9 @@ impl SessionDriver {
             handle: thread.handle(),
             thread,
         };
-        driver
-            .with_session(|session: &mut EditorSession| {
-                session.install_play_backend(acacia_editor_play::PlayChild::new())
-            })?
-            .map_err(CliError::Other)?;
+        driver.with_session(|session: &mut EditorSession| {
+            session.install_play_backend(acacia_editor_play::PlayChild::new())
+        })??;
         if let Some(project) = project {
             let response = driver.handle.dispatch(
                 EditorHostRequest::new(api::LAUNCHER_LAUNCHER_OPEN_PROJECT)
@@ -217,7 +213,7 @@ fn run_session_action(project: Option<&Path>, log: Option<PathBuf>) -> Result<()
     stopped?;
 
     if let (Some(path), Some(log)) = (log, replay_log) {
-        let encoded = log.to_json_lines().map_err(CliError::Other)?;
+        let encoded = log.to_json_lines()?;
         fs::write(&path, encoded)
             .map_err(|err| CliError::Other(format!("failed to write replay log {}: {err}", path.display())))?;
     }

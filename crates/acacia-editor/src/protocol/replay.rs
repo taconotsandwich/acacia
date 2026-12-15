@@ -27,6 +27,31 @@ enum SessionReplayRecord {
     },
 }
 
+/// Failure serializing, parsing, validating, or replaying a session replay log.
+#[derive(Debug, thiserror::Error)]
+pub enum SessionReplayError {
+    #[error("{0}")]
+    Serialize(#[from] serde_json::Error),
+    #[error("session replay log is empty")]
+    EmptyLog,
+    #[error("invalid session replay header JSON: {0}")]
+    InvalidHeaderJson(#[source] serde_json::Error),
+    #[error("session replay log must start with a header record")]
+    MissingHeader,
+    #[error("invalid session replay entry JSON: {0}")]
+    InvalidEntryJson(#[source] serde_json::Error),
+    #[error("session replay log contains a non-entry record after header")]
+    NonEntryAfterHeader,
+    #[error("session replay log: unsupported version {actual}; expected {expected}")]
+    UnsupportedVersion { actual: u64, expected: u64 },
+    #[error("session replay step {actual} is out of order; expected {expected}")]
+    StepOutOfOrder { actual: u64, expected: u64 },
+    #[error("session replay log has {actual} steps, max is {max}")]
+    TooManySteps { actual: usize, max: usize },
+    #[error("session replay step {step} has {bytes} payload bytes, max is {max}")]
+    PayloadTooLarge { step: u64, bytes: usize, max: usize },
+}
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct SessionReplayEntry {
     pub step: u64,
@@ -56,50 +81,44 @@ impl SessionReplayLog {
         });
     }
 
-    pub fn to_json_lines(&self) -> Result<String, String> {
+    pub fn to_json_lines(&self) -> Result<String, SessionReplayError> {
         self.validate_contract()?;
         let mut lines = Vec::with_capacity(self.entries.len() + 1);
-        lines.push(
-            serde_json::to_string(&SessionReplayRecord::Header {
-                format_version: self.format_version,
-            })
-            .map_err(|err| err.to_string())?,
-        );
+        lines.push(serde_json::to_string(&SessionReplayRecord::Header {
+            format_version: self.format_version,
+        })?);
         for entry in &self.entries {
-            lines.push(
-                serde_json::to_string(&SessionReplayRecord::Entry {
-                    step: entry.step,
-                    request: entry.request.clone(),
-                    response: entry.response.clone(),
-                })
-                .map_err(|err| err.to_string())?,
-            );
+            lines.push(serde_json::to_string(&SessionReplayRecord::Entry {
+                step: entry.step,
+                request: entry.request.clone(),
+                response: entry.response.clone(),
+            })?);
         }
         Ok(lines.join("\n"))
     }
 
-    pub fn from_json_lines(input: &str) -> Result<Self, String> {
+    pub fn from_json_lines(input: &str) -> Result<Self, SessionReplayError> {
         let mut lines = input.lines().filter(|line| !line.trim().is_empty());
         let Some(header_line) = lines.next() else {
-            return Err("session replay log is empty".to_string());
+            return Err(SessionReplayError::EmptyLog);
         };
         let header = serde_json::from_str::<SessionReplayRecord>(header_line)
-            .map_err(|err| format!("invalid session replay header JSON: {err}"))?;
+            .map_err(SessionReplayError::InvalidHeaderJson)?;
         let SessionReplayRecord::Header { format_version } = header else {
-            return Err("session replay log must start with a header record".to_string());
+            return Err(SessionReplayError::MissingHeader);
         };
 
         let mut entries = Vec::new();
         for line in lines {
-            let record = serde_json::from_str::<SessionReplayRecord>(line)
-                .map_err(|err| format!("invalid session replay entry JSON: {err}"))?;
+            let record =
+                serde_json::from_str::<SessionReplayRecord>(line).map_err(SessionReplayError::InvalidEntryJson)?;
             let SessionReplayRecord::Entry {
                 step,
                 request,
                 response,
             } = record
             else {
-                return Err("session replay log contains a non-entry record after header".to_string());
+                return Err(SessionReplayError::NonEntryAfterHeader);
             };
             entries.push(SessionReplayEntry {
                 step,
@@ -116,20 +135,20 @@ impl SessionReplayLog {
         Ok(log)
     }
 
-    fn validate_contract(&self) -> Result<(), String> {
+    fn validate_contract(&self) -> Result<(), SessionReplayError> {
         if self.format_version != SESSION_LOG_FORMAT_VERSION {
-            return Err(format!(
-                "session replay log: unsupported version {}; expected {}",
-                self.format_version, SESSION_LOG_FORMAT_VERSION
-            ));
+            return Err(SessionReplayError::UnsupportedVersion {
+                actual: self.format_version,
+                expected: SESSION_LOG_FORMAT_VERSION,
+            });
         }
         for (expected_step, entry) in self.entries.iter().enumerate() {
             let expected_step = expected_step as u64;
             if entry.step != expected_step {
-                return Err(format!(
-                    "session replay step {} is out of order; expected {}",
-                    entry.step, expected_step
-                ));
+                return Err(SessionReplayError::StepOutOfOrder {
+                    actual: entry.step,
+                    expected: expected_step,
+                });
             }
         }
         Ok(())
@@ -190,24 +209,24 @@ pub fn replay_session_log(
     session: &mut EditorSession,
     log: &SessionReplayLog,
     options: &SessionReplayOptions,
-) -> Result<SessionReplayReport, String> {
+) -> Result<SessionReplayReport, SessionReplayError> {
     log.validate_contract()?;
     if log.entries.len() > options.max_steps {
-        return Err(format!(
-            "session replay log has {} steps, max is {}",
-            log.entries.len(),
-            options.max_steps
-        ));
+        return Err(SessionReplayError::TooManySteps {
+            actual: log.entries.len(),
+            max: options.max_steps,
+        });
     }
 
     let mut mismatches = Vec::new();
     for entry in &log.entries {
         let payload_bytes = entry.request.len() + entry.response.len();
         if payload_bytes > options.max_payload_bytes {
-            return Err(format!(
-                "session replay step {} has {} payload bytes, max is {}",
-                entry.step, payload_bytes, options.max_payload_bytes
-            ));
+            return Err(SessionReplayError::PayloadTooLarge {
+                step: entry.step,
+                bytes: payload_bytes,
+                max: options.max_payload_bytes,
+            });
         }
         let actual = dispatch_session_line(host, session, &entry.request).json;
         if !json_lines_equivalent(&entry.response, &actual) {

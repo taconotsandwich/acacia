@@ -39,24 +39,28 @@ impl ComponentEditorHooks for ExtensionComponentEditors {
         &mut self,
         hook: ComponentEditorHook<'_>,
         target: &ComponentEditorTarget<'_>,
-    ) -> Result<ComponentEditorOutcome, String> {
+    ) -> Result<ComponentEditorOutcome, acacia_editor::session::ComponentEditorHookError> {
+        use acacia_editor::session::ComponentEditorHookError;
         match *self
             .providers
             .get(target.component_type)
-            .ok_or("The component editor has no provider")?
+            .ok_or_else(|| ComponentEditorHookError::Failed("The component editor has no provider".into()))?
         {
             ExtensionProvider::CoreClr => ManagedComponentEditors.run(hook, target),
             provider => {
-                let request = super::component_editors::request_json(hook, target)?;
+                let request =
+                    super::component_editors::request_json(hook, target).map_err(ComponentEditorHookError::Failed)?;
+                let value = serde_json::from_str(&request)
+                    .map_err(|error| ComponentEditorHookError::Source(Box::new(error)))?;
                 let reply = self
                     .rust
                     .get(&provider)
-                    .ok_or("The Rust component editor code is unavailable")?
-                    .call(
-                        "componentHook",
-                        serde_json::from_str(&request).map_err(|error| error.to_string())?,
-                    )?;
-                super::component_editors::parse_reply(&reply.to_string())
+                    .ok_or_else(|| {
+                        ComponentEditorHookError::Failed("The Rust component editor code is unavailable".into())
+                    })?
+                    .call("componentHook", value)
+                    .map_err(ComponentEditorHookError::Failed)?;
+                super::component_editors::parse_reply(&reply.to_string()).map_err(ComponentEditorHookError::Failed)
             }
         }
     }

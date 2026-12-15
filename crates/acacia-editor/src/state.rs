@@ -44,6 +44,7 @@ mod dimensions;
 mod document_state;
 #[path = "state/error.rs"]
 mod error;
+pub use selection::ToolActivationError;
 #[path = "state/extensions.rs"]
 mod extensions;
 #[path = "state/failed_loads.rs"]

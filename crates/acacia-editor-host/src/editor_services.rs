@@ -170,7 +170,9 @@ impl EditorServices {
         let (visible, thumbnails) = inputs.world_views.map(WorldViews::split).unzip();
         {
             let mut session = inputs.session.borrow_mut();
-            session.install_play_backend(PlayChild::new())?;
+            session
+                .install_play_backend(PlayChild::new())
+                .map_err(|error| error.to_string())?;
             // Play presents into textures the Game View samples where the
             // frames land, while the session can use them.
             if let Some(exporter) = visible.as_ref().and_then(|views| views.game_view.frame_slot_exporter()) {

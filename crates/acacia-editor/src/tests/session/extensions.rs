@@ -24,7 +24,7 @@ impl ComponentEditorHooks for TurretEditor {
         &mut self,
         hook: ComponentEditorHook<'_>,
         target: &ComponentEditorTarget<'_>,
-    ) -> Result<ComponentEditorOutcome, String> {
+    ) -> Result<ComponentEditorOutcome, ComponentEditorHookError> {
         assert_eq!(target.component_type, self.key.unwrap_or(TURRET));
         let count = target
             .values
@@ -533,7 +533,7 @@ impl ComponentEditorHooks for MemberEditor {
         &mut self,
         hook: ComponentEditorHook<'_>,
         target: &ComponentEditorTarget<'_>,
-    ) -> Result<ComponentEditorOutcome, String> {
+    ) -> Result<ComponentEditorOutcome, ComponentEditorHookError> {
         assert_eq!(target.component_type, self.key);
         let gain = target.values["settings"]["gain"].as_float().unwrap();
         let mut outcome = ComponentEditorOutcome::default();

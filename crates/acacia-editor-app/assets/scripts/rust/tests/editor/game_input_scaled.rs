@@ -11,7 +11,7 @@ fn scaled(play: &mut Play, display: f64) {
         .get_mut(PRIMARY_WINDOW_ID)
         .unwrap()
         .scale_factor = display;
-    play.session(move |session| {
+    play.session(move |session| -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         if session.presentation().game_view.custom_entry(12).is_none() {
             session.upsert_game_view_custom(
                 None,
@@ -29,7 +29,8 @@ fn scaled(play: &mut Play, display: f64) {
             height: 512,
             scale_factor: display,
             focused: true,
-        })
+        })?;
+        Ok(())
     });
 }
 

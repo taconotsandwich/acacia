@@ -32,8 +32,14 @@ impl LiveRouteServices for Bakes {
         self.running.then(|| EditorJobId::from_u64(7))
     }
 
-    fn managed_tool_query(&self, callback: &str, _request: &EditorHostRequest) -> Result<EditorHostValue, String> {
-        Err(format!("no managed tool answers {callback}"))
+    fn managed_tool_query(
+        &self,
+        callback: &str,
+        _request: &EditorHostRequest,
+    ) -> Result<EditorHostValue, acacia_editor::host::package_routes::ManagedToolQueryError> {
+        Err(acacia_editor::host::package_routes::ManagedToolQueryError::Failed(
+            format!("no managed tool answers {callback}"),
+        ))
     }
 
     fn request_viewport_frame(&self) {}

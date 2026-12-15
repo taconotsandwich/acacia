@@ -46,7 +46,9 @@ pub fn enter_play(
     if !session.play_session_state().can_enter() {
         return session.enter_play_mode().map_err(PlayActionError::from);
     }
-    session.set_play_viewport(viewport).map_err(PlayError::backend)?;
+    session
+        .set_play_viewport(viewport)
+        .map_err(|error| PlayError::backend(error.to_string()))?;
     let result = (|| {
         let command = session.enter_play_mode()?;
         let world = session
@@ -57,7 +59,7 @@ pub fn enter_play(
     })();
     result.map_err(|error| PlayActionError {
         error,
-        cleanup: session.exit_play_mode().err(),
+        cleanup: session.exit_play_mode().err().map(|error| error.to_string()),
     })
 }
 
@@ -68,9 +70,9 @@ pub fn exit_play(
     restore: impl FnOnce(&NodeFile) -> Result<(), String>,
 ) -> Result<EditorCommandResult, String> {
     if !session.play_session_state().can_stop() {
-        return session.exit_play_mode();
+        return session.exit_play_mode().map_err(|error| error.to_string());
     }
-    let command = session.exit_play_mode()?;
+    let command = session.exit_play_mode().map_err(|error| error.to_string())?;
     clear_scrub();
     let world = session
         .to_node_file()

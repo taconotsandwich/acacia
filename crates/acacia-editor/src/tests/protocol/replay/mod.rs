@@ -101,15 +101,17 @@ fn session_replay_rejects_format_mismatches() {
     let header = serde_json::json!({"type": "header", "formatVersion": unsupported});
     let expected =
         format!("session replay log: unsupported version {unsupported}; expected {SESSION_LOG_FORMAT_VERSION}");
-    assert_eq!(
+    assert!(matches!(
         SessionReplayLog::from_json_lines(&header.to_string()).unwrap_err(),
-        expected
-    );
+        SessionReplayError::UnsupportedVersion { actual, expected: SESSION_LOG_FORMAT_VERSION }
+            if actual == unsupported
+    ));
     let host = EditorHost::new();
     let mut session = EditorSession::new();
     assert!(
         replay_session_log(&host, &mut session, &format_log, &SessionReplayOptions::default())
             .unwrap_err()
+            .to_string()
             .contains(&expected)
     );
 }
@@ -117,27 +119,28 @@ fn session_replay_rejects_format_mismatches() {
 #[test]
 fn session_replay_rejects_corrupt_or_truncated_logs() {
     let header = SessionReplayLog::new().to_json_lines().unwrap();
-    assert!(SessionReplayLog::from_json_lines("").unwrap_err().contains("empty"));
-    assert!(
-        SessionReplayLog::from_json_lines(r#"{"type":"entry"}"#)
-            .unwrap_err()
-            .contains("invalid session replay header JSON")
-    );
-    assert!(
-        SessionReplayLog::from_json_lines("not json")
-            .unwrap_err()
-            .contains("invalid session replay header JSON")
-    );
+    assert!(matches!(
+        SessionReplayLog::from_json_lines("").unwrap_err(),
+        SessionReplayError::EmptyLog
+    ));
+    assert!(matches!(
+        SessionReplayLog::from_json_lines(r#"{"type":"entry"}"#).unwrap_err(),
+        SessionReplayError::InvalidHeaderJson(_)
+    ));
+    assert!(matches!(
+        SessionReplayLog::from_json_lines("not json").unwrap_err(),
+        SessionReplayError::InvalidHeaderJson(_)
+    ));
     assert!(
         SessionReplayLog::from_json_lines(&format!("{header}\n{}", r#"{"type":"entry","step":0,"request":"{}"}"#))
             .unwrap_err()
+            .to_string()
             .contains("missing field `response`")
     );
-    assert!(
-        SessionReplayLog::from_json_lines(&format!("{header}\n{}", r#"{"type":"footer"}"#))
-            .unwrap_err()
-            .contains("invalid session replay entry JSON")
-    );
+    assert!(matches!(
+        SessionReplayLog::from_json_lines(&format!("{header}\n{}", r#"{"type":"footer"}"#)).unwrap_err(),
+        SessionReplayError::InvalidEntryJson(_)
+    ));
 }
 
 #[test]
@@ -163,7 +166,10 @@ fn session_replay_rejects_out_of_order_steps() {
     let host = EditorHost::new();
     let mut session = EditorSession::new();
     let error = replay_session_log(&host, &mut session, &log, &SessionReplayOptions::default()).unwrap_err();
-    assert!(error.contains("out of order"));
+    assert!(matches!(
+        error,
+        SessionReplayError::StepOutOfOrder { actual: 9, expected: 1 }
+    ));
 }
 
 #[test]

@@ -50,7 +50,8 @@ pub fn timeline_edit_key(
                 limit: clip_local_length(clip),
                 minimum: 0,
             };
-            selected = apply_key_edit(clip, &rules, edit).map_err(EditorProjectError::InvalidTimelineEdit)?;
+            selected = apply_key_edit(clip, &rules, edit)
+                .map_err(|error| EditorProjectError::InvalidTimelineEdit(error.to_string()))?;
             Ok(())
         },
     )?;

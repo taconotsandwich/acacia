@@ -11,9 +11,10 @@ impl EditorSession {
                 EditorCommandResult::succeeded("Build target selected.", "build", vec![EditorRefreshHint::Project])
             }
             Err(error) => {
-                self.presentation.build.error = error.clone();
+                let message = error.to_string();
+                self.presentation.build.error = message.clone();
                 EditorCommandResult::failed(
-                    error,
+                    message,
                     "build",
                     super::EditorCommandErrorKind::Validation,
                     vec![EditorRefreshHint::Project],
