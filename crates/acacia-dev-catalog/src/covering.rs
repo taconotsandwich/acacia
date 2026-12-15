@@ -36,7 +36,7 @@ pub enum CoveringError {
     WorkspaceRoot(WorkspaceRootError),
     WorkspaceMetadata(WorkspaceMetadataError),
     Catalog(Box<StepCatalogError>),
-    Managed(managed::ManagedProjectError),
+    ManagedProject(managed::ManagedProjectError),
 }
 
 impl fmt::Display for CoveringError {
@@ -58,7 +58,7 @@ impl fmt::Display for CoveringError {
             Self::WorkspaceRoot(error) => error.fmt(f),
             Self::WorkspaceMetadata(error) => error.fmt(f),
             Self::Catalog(error) => error.fmt(f),
-            Self::Managed(error) => error.fmt(f),
+            Self::ManagedProject(error) => error.fmt(f),
         }
     }
 }
@@ -71,7 +71,7 @@ impl std::error::Error for CoveringError {
             Self::WorkspaceRoot(error) => Some(error),
             Self::WorkspaceMetadata(error) => Some(error),
             Self::Catalog(error) => Some(error.as_ref()),
-            Self::Managed(error) => Some(error),
+            Self::ManagedProject(error) => Some(error),
             Self::StepManifestPathWithoutPackage { .. } | Self::MemberOutsideRoot { .. } => None,
         }
     }
@@ -97,7 +97,7 @@ impl From<StepCatalogError> for CoveringError {
 
 impl From<managed::ManagedProjectError> for CoveringError {
     fn from(error: managed::ManagedProjectError) -> Self {
-        Self::Managed(error)
+        Self::ManagedProject(error)
     }
 }
 

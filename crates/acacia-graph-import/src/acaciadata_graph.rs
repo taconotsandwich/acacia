@@ -22,7 +22,7 @@ use acacia_asset::{
 use acacia_core::AssetId;
 use acacia_core::DiagnosticSeverity;
 use acacia_graph::{
-    GraphAssetResolveError, GraphAssetResolver, GraphCompileContext, GraphCompileFailure, GraphCompileOutput,
+    GraphAssetResolveError, GraphAssetResolver, GraphCompileContext, GraphCompileError, GraphCompileOutput,
     GraphCompilerRegistry, GraphDiagnostics, GraphSourceDocument, GraphTargetProfile,
 };
 use acacia_graph_view_build::GRAPH_VIEW_ENCODER_VERSION;
@@ -265,7 +265,7 @@ fn import_graph(
 fn graph_compile_failure(
     source_path: &str,
     domain: &str,
-    failure: GraphCompileFailure,
+    failure: GraphCompileError,
     context_diagnostics: &GraphDiagnostics,
 ) -> AssetRegistryError {
     let mut summaries = Vec::new();

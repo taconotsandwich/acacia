@@ -174,7 +174,7 @@ impl LightingBakeJobs for LightingBakes {
                             Ok(ReflectionBakeEvent::Finished(Err(error))) => {
                                 terminal = Some(Err(match error {
                                     ReflectionBakeError::Cancelled => Failure::Cancelled,
-                                    ReflectionBakeError::Failed(error) => Failure::Failed(error),
+                                    ReflectionBakeError::Bake(error) => Failure::Failed(error),
                                 }));
                                 break;
                             }

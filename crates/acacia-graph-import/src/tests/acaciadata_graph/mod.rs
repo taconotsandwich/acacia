@@ -5,7 +5,7 @@ use std::sync::Arc;
 use acacia_asset::{AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportResult};
 use acacia_core::AssetId;
 use acacia_graph::{
-    GraphAuxiliaryOutput, GraphCompileContext, GraphCompileFailure, GraphCompileOutput, GraphCompiler,
+    GraphAuxiliaryOutput, GraphCompileContext, GraphCompileError, GraphCompileOutput, GraphCompiler,
     GraphCompilerRegistry, GraphDiagnostic, GraphDocument, descriptor,
 };
 use acacia_import_core::source::AcaciaDataSource;
@@ -36,9 +36,9 @@ impl GraphCompiler for FakeCompiler {
         &self,
         _graph: &GraphDocument,
         _context: &mut GraphCompileContext<'_>,
-    ) -> Result<GraphCompileOutput, GraphCompileFailure> {
+    ) -> Result<GraphCompileOutput, GraphCompileError> {
         if self.failure {
-            let mut failure = GraphCompileFailure::new("intentional test failure");
+            let mut failure = GraphCompileError::new("intentional test failure");
             failure.diagnostics.push(GraphDiagnostic::error(
                 "test.failure",
                 "the previous artifact must survive",

@@ -179,7 +179,7 @@ impl RetargetEditorSession {
             .pose
             .as_ref()
             .map(|_| ())
-            .map_err(|error| RetargetAuthoringError::Source(error.clone()));
+            .map_err(|error| RetargetAuthoringError::RetargetSource(error.clone()));
         self.preview = Some(preview);
         self.draft.bump_revision();
         status
@@ -188,7 +188,7 @@ impl RetargetEditorSession {
     pub fn scrub_preview(&mut self, time: f32) -> Result<(), RetargetAuthoringError> {
         self.preview
             .as_mut()
-            .ok_or_else(|| RetargetAuthoringError::Source("Select a source clip first.".into()))?
+            .ok_or_else(|| RetargetAuthoringError::RetargetSource("Select a source clip first.".into()))?
             .scrub(time)
     }
 
@@ -201,7 +201,7 @@ impl RetargetEditorSession {
             *preview = RetargetPreviewState::new(
                 preview.snapshot.clip_id,
                 preview.snapshot.time,
-                Err(RetargetAuthoringError::Source(
+                Err(RetargetAuthoringError::RetargetSource(
                     "The map changed; validate it to refresh the preview.".into(),
                 )),
             );

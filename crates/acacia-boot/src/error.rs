@@ -8,7 +8,7 @@ pub enum BootError {
     Manifest(acacia_loader::AssetError),
     Settings(String),
     Scripts(String),
-    Node(String),
+    Node(acacia_node::NodeError),
     StartupNodeMissing(String),
     SettingMissing(String),
 }
@@ -31,7 +31,16 @@ impl fmt::Display for BootError {
     }
 }
 
-impl core::error::Error for BootError {}
+impl core::error::Error for BootError {
+    fn source(&self) -> Option<&(dyn core::error::Error + 'static)> {
+        match self {
+            Self::Image(error) => Some(error),
+            Self::Manifest(error) => Some(error),
+            Self::Node(error) => Some(error),
+            Self::Settings(_) | Self::Scripts(_) | Self::StartupNodeMissing(_) | Self::SettingMissing(_) => None,
+        }
+    }
+}
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum TickError {
@@ -56,22 +65,11 @@ impl fmt::Display for TickError {
 
 impl core::error::Error for TickError {}
 
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct ShutdownError(pub String);
-
-impl fmt::Display for ShutdownError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "host shutdown failed: {}", self.0)
-    }
-}
-
-impl core::error::Error for ShutdownError {}
-
 #[derive(Debug)]
 pub enum RunError {
     Boot(BootError),
     Tick(TickError),
-    Shutdown(ShutdownError),
+    Shutdown(acacia_app::ShutdownError),
 }
 
 impl fmt::Display for RunError {
@@ -79,12 +77,20 @@ impl fmt::Display for RunError {
         match self {
             Self::Boot(error) => error.fmt(f),
             Self::Tick(error) => error.fmt(f),
-            Self::Shutdown(error) => error.fmt(f),
+            Self::Shutdown(error) => write!(f, "host shutdown failed: {error}"),
         }
     }
 }
 
-impl core::error::Error for RunError {}
+impl core::error::Error for RunError {
+    fn source(&self) -> Option<&(dyn core::error::Error + 'static)> {
+        match self {
+            Self::Boot(error) => Some(error),
+            Self::Tick(error) => Some(error),
+            Self::Shutdown(error) => Some(error),
+        }
+    }
+}
 
 impl From<BootError> for RunError {
     fn from(error: BootError) -> Self {
@@ -98,8 +104,8 @@ impl From<TickError> for RunError {
     }
 }
 
-impl From<ShutdownError> for RunError {
-    fn from(error: ShutdownError) -> Self {
+impl From<acacia_app::ShutdownError> for RunError {
+    fn from(error: acacia_app::ShutdownError) -> Self {
         Self::Shutdown(error)
     }
 }

@@ -152,7 +152,7 @@ impl Host for ApplicationHost {
         {
             let app = self.app.as_mut().ok_or(HostError::NotActive)?;
             acacia_runtime::dispatch_managed_test(&mut app.world, &request.to_string())
-                .map_err(|error| HostError::ManagedDispatch(error.to_string()))
+                .map_err(HostError::managed_dispatch)
         }
         #[cfg(not(feature = "managed"))]
         {

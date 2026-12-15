@@ -60,10 +60,7 @@ fn parse<'a, T>(text: &'a str, manifest: &'static str) -> Result<T, DataManifest
 where
     T: Deserialize<'a>,
 {
-    serde_json::from_str(text).map_err(|error| DataManifestError::Parse {
-        manifest,
-        message: error.to_string(),
-    })
+    serde_json::from_str(text).map_err(|source| DataManifestError::Parse { manifest, source })
 }
 
 fn require_version(manifest: &'static str, found: u32, expected: u32) -> Result<(), DataManifestError> {

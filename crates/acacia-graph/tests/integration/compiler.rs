@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use acacia_core::AssetId;
 use acacia_graph::{
-    GraphAssetResolveError, GraphAssetResolver, GraphCompileContext, GraphCompileFailure, GraphCompileOutput,
+    GraphAssetResolveError, GraphAssetResolver, GraphCompileContext, GraphCompileError, GraphCompileOutput,
     GraphCompiler, GraphCompilerRegistry, GraphCompilerRegistryError, GraphSourceDocument, GraphTargetProfile,
     descriptor,
 };
@@ -36,7 +36,7 @@ impl GraphCompiler for Compiler {
         &self,
         _graph: &acacia_graph::GraphDocument,
         context: &mut GraphCompileContext<'_>,
-    ) -> Result<GraphCompileOutput, GraphCompileFailure> {
+    ) -> Result<GraphCompileOutput, GraphCompileError> {
         let dependency = AssetId::from_stable_name("asset://test/dependency");
         context.resolve_asset(dependency, None).unwrap();
         Ok(GraphCompileOutput::new("CompiledTestGraph", b"compiled".to_vec()))

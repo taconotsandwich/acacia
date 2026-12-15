@@ -7,7 +7,7 @@ fn missing_runtime_data_directory_is_fatal_for_players() {
     let project = load_discovered_project(&mut app, None);
 
     assert!(project.is_none());
-    let failure = app.world.resource::<StartupFailure>();
+    let failure = app.world.resource::<StartupError>();
     assert_eq!(failure.summary(), "runtime data directory not found");
 }
 
@@ -20,7 +20,7 @@ fn missing_runtime_metadata_is_fatal_for_players() {
     let project = load_project_from_data_dir(&mut app, data_dir.path().to_path_buf());
 
     assert!(project.is_none());
-    let failure = app.world.resource::<StartupFailure>();
+    let failure = app.world.resource::<StartupError>();
     assert!(failure.summary().contains("required file"));
     assert!(failure.summary().contains("runtime.bin"));
 }
@@ -40,7 +40,7 @@ fn runtime_config_without_startup_world_remains_valid() {
     let result = load_startup_node(&mut app, data_dir.path(), &RuntimeConfig::default());
 
     assert!(result.is_ok());
-    assert!(app.world.get_resource::<StartupFailure>().is_none());
+    assert!(app.world.get_resource::<StartupError>().is_none());
 }
 
 #[cfg(all(feature = "native-plugin-dylib", not(feature = "native-plugin-embedded")))]
@@ -140,7 +140,7 @@ fn malformed_runtime_metadata_is_fatal_for_players() {
 
     boot_project_from_data_dir(&mut app, data_dir.path());
 
-    let failure = app.world.resource::<StartupFailure>();
+    let failure = app.world.resource::<StartupError>();
     assert!(failure.summary().contains("failed to load runtime metadata"));
 }
 
@@ -164,7 +164,7 @@ fn malformed_project_settings_are_fatal_for_players() {
 
     boot_project_from_data_dir(&mut app, data_dir.path());
 
-    let failure = app.world.resource::<StartupFailure>();
+    let failure = app.world.resource::<StartupError>();
     assert!(failure.summary().contains("failed to load project settings"));
     assert!(failure.summary().contains("unknown.acaciadata"));
 }

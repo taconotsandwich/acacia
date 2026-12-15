@@ -15,8 +15,7 @@ fn startup_failure_preflight_shuts_down_once_and_returns_the_failure() {
         observed_shutdowns.fetch_add(1, Ordering::SeqCst);
         Ok(())
     });
-    app.world
-        .insert_resource(StartupFailure::new("managed bootstrap failed"));
+    app.world.insert_resource(StartupError::new("managed bootstrap failed"));
 
     let failure = match prepare_app_for_execution(app) {
         Ok(_) => panic!("startup failure unexpectedly entered execution"),
@@ -33,8 +32,7 @@ fn startup_failure_preflight_shuts_down_once_and_returns_the_failure() {
 fn startup_failure_preflight_combines_shutdown_failure() {
     let mut app = App::new();
     app.add_shutdown_hook("test-failure", |_| Err("shutdown rejected".into()));
-    app.world
-        .insert_resource(StartupFailure::new("managed bootstrap failed"));
+    app.world.insert_resource(StartupError::new("managed bootstrap failed"));
 
     let error = match prepare_app_for_execution(app) {
         Ok(_) => panic!("startup failure unexpectedly entered execution"),
@@ -146,6 +144,6 @@ fn headless_shutdown_failure_prevents_exit_code_success() {
 
 #[test]
 fn startup_failure_exposes_recorded_errors() {
-    let failure = StartupFailure::new("startup failed");
+    let failure = StartupError::new("startup failed");
     assert_eq!(failure.errors(), ["startup failed".to_string()]);
 }

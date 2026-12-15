@@ -206,7 +206,7 @@ fn an_ended_player_build_reports_how_it_ended() {
     crate::initialize_editor_registry();
     let mut session = EditorSession::new();
     let mut work = BuildService::new();
-    let failed = project::PlatformBuildError::Failed { code: Some(2) };
+    let failed = project::PlatformBuildError::NonZeroExit { code: Some(2) };
     let failure = failed.to_string();
     let endings = [
         (

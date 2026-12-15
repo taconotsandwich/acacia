@@ -75,7 +75,7 @@ pub(super) fn select(
     match FileLock::try_lock(open(&lock)?) {
         Ok(_exclusive) => prune(cache, key),
         Err(TryLockError::WouldBlock(_)) => {}
-        Err(TryLockError::Error(source)) => {
+        Err(TryLockError::Io(source)) => {
             return Err(PlayImageBuildError::LockSharedBuildDir { path: lock, source });
         }
     }

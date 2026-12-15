@@ -152,15 +152,18 @@ fn shard_encoding_is_canonical_ordered_and_round_trips_exactly() {
     assert!(text.find("runtime-play-first-001").unwrap() < text.find("runtime-play-second-002").unwrap());
 
     let pretty = serde_json::to_vec_pretty(&parsed).unwrap();
-    assert_eq!(
-        ValidationDomainShard::parse_canonical(&pretty).unwrap_err(),
-        DomainShardParseError::NonCanonical
-    );
-    let unknown = text.replacen("{\"shard_id\":", "{\"unexpected\":true,\"shard_id\":", 1);
     assert!(matches!(
-        ValidationDomainShard::parse_canonical(unknown.as_bytes()),
-        Err(DomainShardParseError::Json(_))
+        ValidationDomainShard::parse_canonical(&pretty),
+        Err(DomainShardParseError::NonCanonical)
     ));
+    let unknown = text.replacen("{\"shard_id\":", "{\"unexpected\":true,\"shard_id\":", 1);
+    let json_error = ValidationDomainShard::parse_canonical(unknown.as_bytes()).unwrap_err();
+    assert!(matches!(json_error, DomainShardParseError::Json(_)));
+    assert!(
+        std::error::Error::source(&json_error)
+            .and_then(|source| source.downcast_ref::<serde_json::Error>())
+            .is_some()
+    );
 }
 
 #[test]

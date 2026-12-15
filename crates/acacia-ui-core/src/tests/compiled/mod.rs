@@ -575,3 +575,25 @@ fn compiled_ui_document_loader_loads_html_imports() {
     assert_eq!(loaded, document);
     assert_eq!(super::CompiledUIDocumentLoader.extensions(), ["html"]);
 }
+
+#[test]
+fn compiled_ui_document_decode_and_encode_errors_expose_binary_source() {
+    use std::error::Error;
+
+    let decode_error = CompiledUIDocument::from_bytes(b"not a compiled document").unwrap_err();
+    assert!(matches!(decode_error, CompiledUIDocumentError::Decode(_)));
+    assert!(
+        decode_error
+            .source()
+            .and_then(|source| source.downcast_ref::<acacia_binary::BinaryError>())
+            .is_some()
+    );
+
+    let encode_error = CompiledUIDocumentError::Encode(acacia_binary::BinaryError::Serialize("encode failed".into()));
+    assert!(
+        encode_error
+            .source()
+            .and_then(|source| source.downcast_ref::<acacia_binary::BinaryError>())
+            .is_some()
+    );
+}

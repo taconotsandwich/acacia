@@ -83,7 +83,7 @@ pub enum SceneBakeError {
         error: io::Error,
     },
     /// The scene, its instances or the project's imports did not load.
-    Load(String),
+    SceneLoad(String),
     /// A renderer's mesh is not in the project's import store.
     MissingMesh {
         node: String,
@@ -105,7 +105,7 @@ impl fmt::Display for SceneBakeError {
             Self::Cancelled => f.write_str("Lighting bake cancelled."),
             Self::InvalidProfile => f.write_str("the lighting bake profile has invalid samples or lightmap resolution"),
             Self::Read { path, error } => write!(f, "failed to read {}: {error}", path.display()),
-            Self::Load(error) => f.write_str(error),
+            Self::SceneLoad(error) => f.write_str(error),
             Self::MissingMesh { node } => write!(
                 f,
                 "the mesh of node '{node}' is not imported; import the project before baking"

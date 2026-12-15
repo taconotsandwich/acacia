@@ -193,7 +193,7 @@ impl NetDriver {
                     {
                         self.report_error(
                             Some(conn),
-                            TransportError::Other("connection is awaiting authoritative identity assignment".into()),
+                            TransportError::Backend("connection is awaiting authoritative identity assignment".into()),
                         );
                         continue;
                     }
@@ -292,7 +292,7 @@ impl NetDriver {
                             }
                             self.report_error(
                                 Some(eng),
-                                TransportError::Other(format!(
+                                TransportError::Backend(format!(
                                     "authoritative client identity handshake failed: {error}"
                                 )),
                             );

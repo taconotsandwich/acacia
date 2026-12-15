@@ -26,18 +26,18 @@ impl WebSocketServerConfig {
     ) -> Result<Self, TransportError> {
         let private_key = zeroize::Zeroizing::new(private_key);
         let private_key = PrivateKeyDer::try_from(private_key.as_slice())
-            .map_err(|error| TransportError::Other(error.to_owned()))?
+            .map_err(|error| TransportError::Backend(error.to_owned()))?
             .clone_key();
         let provider = Arc::new(rustls::crypto::ring::default_provider());
         let tls = rustls::ServerConfig::builder_with_provider(provider)
             .with_safe_default_protocol_versions()
-            .map_err(|error| TransportError::Other(error.to_string()))?
+            .map_err(|error| TransportError::Backend(error.to_string()))?
             .with_no_client_auth()
             .with_single_cert(
                 certificates.into_iter().map(CertificateDer::from).collect(),
                 private_key,
             )
-            .map_err(|error| TransportError::Other(error.to_string()))?;
+            .map_err(|error| TransportError::Backend(error.to_string()))?;
         Self::new(path.into(), WebSocketSecurity::Tls(Arc::new(tls)))
     }
 
@@ -57,7 +57,7 @@ impl WebSocketServerConfig {
                     || origin.contains(['\r', '\n'])
             })
         {
-            return Err(TransportError::Other("invalid WebSocket origin allowlist".into()));
+            return Err(TransportError::Backend("invalid WebSocket origin allowlist".into()));
         }
         self.origins = origins;
         Ok(self)
@@ -65,7 +65,7 @@ impl WebSocketServerConfig {
 
     fn new(path: String, security: WebSocketSecurity) -> Result<Self, TransportError> {
         if !path.starts_with('/') || path.len() > 2048 || path.contains(['?', '#', '\r', '\n']) {
-            return Err(TransportError::Other("invalid WebSocket listener path".into()));
+            return Err(TransportError::Backend("invalid WebSocket listener path".into()));
         }
         Ok(Self {
             path,

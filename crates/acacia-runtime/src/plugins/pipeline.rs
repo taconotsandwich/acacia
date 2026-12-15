@@ -50,7 +50,7 @@ fn add_gpu_plugin(app: &mut App, config: &RuntimeConfig, graphics: PlayerGraphic
             PlayerGraphics::Device { device, shaders } => crate::graphics::install_device(app, device, shaders),
         };
         if let Err(error) = installed {
-            crate::StartupFailure::record(app, format!("graphics startup failed: {error}"));
+            crate::StartupError::record(app, format!("graphics startup failed: {error}"));
             return false;
         }
         crate::graphics::log_active_backend(&app.world.resource::<acacia_gpu::GpuDevice>());

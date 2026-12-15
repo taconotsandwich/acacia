@@ -22,7 +22,7 @@ struct ShutdownHooks(Vec<ShutdownHookRecord>);
 
 impl Resource for ShutdownHooks {}
 
-struct ShutdownResult(Result<(), ShutdownFailure>);
+struct ShutdownResult(Result<(), ShutdownError>);
 
 impl Resource for ShutdownResult {}
 
@@ -46,7 +46,7 @@ impl App {
         self
     }
 
-    pub fn shutdown(&mut self) -> Result<(), ShutdownFailure> {
+    pub fn shutdown(&mut self) -> Result<(), ShutdownError> {
         if let Some(result) = self.world.get_resource::<ShutdownResult>() {
             return result.0.clone();
         }
@@ -62,14 +62,14 @@ impl App {
                 Ok(Err(error)) => {
                     let message = error.to_string();
                     let source: Arc<dyn CoreError + Send + Sync> = Arc::from(error);
-                    failures.push(ShutdownHookFailure {
+                    failures.push(ShutdownHookError {
                         name: record.name,
                         kind: ShutdownHookFailureKind::Error,
                         message,
                         source: Some(source),
                     });
                 }
-                Err(payload) => failures.push(ShutdownHookFailure {
+                Err(payload) => failures.push(ShutdownHookError {
                     name: record.name,
                     kind: ShutdownHookFailureKind::Panic,
                     message: panic_message(payload),
@@ -81,7 +81,7 @@ impl App {
         let result = if failures.is_empty() {
             Ok(())
         } else {
-            Err(ShutdownFailure { failures })
+            Err(ShutdownError { failures })
         };
         self.world.insert_resource(ShutdownResult(result.clone()));
         result
@@ -89,12 +89,12 @@ impl App {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct ShutdownFailure {
-    failures: Vec<ShutdownHookFailure>,
+pub struct ShutdownError {
+    failures: Vec<ShutdownHookError>,
 }
 
-impl ShutdownFailure {
-    pub fn failures(&self) -> &[ShutdownHookFailure] {
+impl ShutdownError {
+    pub fn failures(&self) -> &[ShutdownHookError] {
         &self.failures
     }
 
@@ -107,7 +107,7 @@ impl ShutdownFailure {
     }
 }
 
-impl fmt::Display for ShutdownFailure {
+impl fmt::Display for ShutdownError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{} shutdown hook(s) failed", self.failures.len())?;
         for failure in &self.failures {
@@ -117,25 +117,25 @@ impl fmt::Display for ShutdownFailure {
     }
 }
 
-impl core::error::Error for ShutdownFailure {}
+impl core::error::Error for ShutdownError {}
 
 #[derive(Clone, Debug)]
-pub struct ShutdownHookFailure {
+pub struct ShutdownHookError {
     name: &'static str,
     kind: ShutdownHookFailureKind,
     message: String,
     source: Option<Arc<dyn CoreError + Send + Sync>>,
 }
 
-impl PartialEq for ShutdownHookFailure {
+impl PartialEq for ShutdownHookError {
     fn eq(&self, other: &Self) -> bool {
         self.name == other.name && self.kind == other.kind && self.message == other.message
     }
 }
 
-impl Eq for ShutdownHookFailure {}
+impl Eq for ShutdownHookError {}
 
-impl ShutdownHookFailure {
+impl ShutdownHookError {
     pub fn name(&self) -> &'static str {
         self.name
     }
@@ -149,7 +149,7 @@ impl ShutdownHookFailure {
     }
 }
 
-impl fmt::Display for ShutdownHookFailure {
+impl fmt::Display for ShutdownHookError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self.kind {
             ShutdownHookFailureKind::Error => {
@@ -162,7 +162,7 @@ impl fmt::Display for ShutdownHookFailure {
     }
 }
 
-impl CoreError for ShutdownHookFailure {
+impl CoreError for ShutdownHookError {
     fn source(&self) -> Option<&(dyn CoreError + 'static)> {
         self.source.as_deref().map(|error| error as &(dyn CoreError + 'static))
     }

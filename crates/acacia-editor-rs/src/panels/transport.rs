@@ -39,7 +39,7 @@ impl Panels {
                                 state["id"] = json!(id);
                             }
                             state["visible"] = json!(panel.invoke(|code| Ok(code.visible())).unwrap_or_else(|error| {
-                                self.failures.borrow_mut().push(error);
+                                self.failures.borrow_mut().push(error.to_string());
                                 false
                             }));
                             state
@@ -121,16 +121,13 @@ impl Panels {
         let failures = crate::gui::read_actions(
             &panel.gui,
             |cursor| {
-                let value = self
-                    .context
-                    .transport(HostRequest::Presentation {
-                        owner: panel.surface.target.clone(),
-                        instance: panel.surface.instance,
-                        canvas,
-                        operation: PresentationOperation::ReadActions { cursor },
-                    })
-                    .map_err(|error| error.to_string())?;
-                serde_json::from_value(value).map_err(|error| error.to_string())
+                let value = self.context.transport(HostRequest::Presentation {
+                    owner: panel.surface.target.clone(),
+                    instance: panel.surface.instance,
+                    canvas,
+                    operation: PresentationOperation::ReadActions { cursor },
+                })?;
+                Ok(serde_json::from_value(value)?)
             },
             || panel.surface.active.get() && panel.gui.canvas.get() == canvas,
             |action| panel.invoke(|code| code.action(action)),

@@ -1,7 +1,7 @@
 use acacia_core::AssetId;
 use acacia_core::{PortCapacity, PortDirection, VariableScope};
 use acacia_graph::{
-    DescriptorRef, EdgeId, GraphAssetResolveError, GraphAssetResolver, GraphCompileContext, GraphCompileFailure,
+    DescriptorRef, EdgeId, GraphAssetResolveError, GraphAssetResolver, GraphCompileContext, GraphCompileError,
     GraphCompileOutput, GraphCompiler, GraphDocument, GraphEdge, GraphElementId, GraphEndpoint, GraphId, GraphNode,
     GraphPort, GraphTargetProfile, GraphValue, GraphVariable, NodeId, PortId, VariableId, descriptor,
 };
@@ -21,7 +21,7 @@ impl GraphAssetResolver for Resolver {
     }
 }
 
-fn compile(graph: &GraphDocument) -> Result<(GraphCompileOutput, acacia_graph::GraphDiagnostics), GraphCompileFailure> {
+fn compile(graph: &GraphDocument) -> Result<(GraphCompileOutput, acacia_graph::GraphDiagnostics), GraphCompileError> {
     let target = GraphTargetProfile::default();
     let mut resolver = Resolver;
     let mut context = GraphCompileContext::new(&target, &mut resolver);
@@ -259,7 +259,7 @@ fn texture_sample_can_feed_pbr_output() {
     assert!(wgsl.contains("struct GBufferOutput"));
 }
 
-fn compile_error(graph: &GraphDocument) -> GraphCompileFailure {
+fn compile_error(graph: &GraphDocument) -> GraphCompileError {
     match compile(graph) {
         Ok(_) => panic!("the graph compiled, but it must be rejected"),
         Err(failure) => failure,

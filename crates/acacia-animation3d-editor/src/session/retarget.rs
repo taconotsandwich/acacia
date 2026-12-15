@@ -279,7 +279,7 @@ impl RetargetEditing for EditorSession {
         let (Some(source), Some(target)) = (snapshot.source_skeleton, snapshot.target_skeleton) else {
             return report_draft_error::<RetargetEditorSession>(
                 self,
-                RetargetAuthoringError::Source(
+                RetargetAuthoringError::RetargetSource(
                     "both imported skeletons must be available before matching paths".into(),
                 ),
             );
@@ -318,7 +318,9 @@ impl RetargetEditing for EditorSession {
         };
         match draft.snapshot().validation {
             Ok(()) => draft_success("retarget", "Retarget map validated.", false),
-            Err(error) => report_draft_error::<RetargetEditorSession>(self, RetargetAuthoringError::Source(error)),
+            Err(error) => {
+                report_draft_error::<RetargetEditorSession>(self, RetargetAuthoringError::RetargetSource(error))
+            }
         }
     }
 

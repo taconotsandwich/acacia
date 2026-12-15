@@ -141,7 +141,7 @@ fn a_view_slot_a_pass_wrote_is_uploaded_again() {
 #[test]
 fn a_texture_frame_is_admitted_only_as_srgb_color_at_its_declared_size() {
     use crate::{UIDynamicFrame, UIDynamicFramePayload, UIDynamicImageSources};
-    use crate::{UIDynamicSourceFormat, UIDynamicTextureFrame, UiDynamicSourceRefusal};
+    use crate::{UIDynamicSourceError, UIDynamicSourceFormat, UIDynamicTextureFrame};
 
     let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
         return;
@@ -195,29 +195,29 @@ fn a_texture_frame_is_admitted_only_as_srgb_color_at_its_declared_size() {
         assert!(
             matches!(
                 admit(texture, format, [4, 2]),
-                Err(UiDynamicSourceRefusal::UnsupportedFormat(found)) if found == format
+                Err(UIDynamicSourceError::UnsupportedFormat(found)) if found == format
             ),
             "{format:?}"
         );
     }
     assert!(matches!(
         admit(texture, acacia_rhi::TextureFormat::Rgba8UnormSrgb, [4, 4]),
-        Err(UiDynamicSourceRefusal::SizeMismatch {
+        Err(UIDynamicSourceError::SizeMismatch {
             declared: [4, 4],
             found: [4, 2],
         })
     ));
     assert!(matches!(
         admit(packed, acacia_rhi::TextureFormat::Rgba8UnormSrgb, [4, 2]),
-        Err(UiDynamicSourceRefusal::FormatMismatch)
+        Err(UIDynamicSourceError::FormatMismatch)
     ));
 }
 
 #[test]
 fn nv12_admission_accepts_two_plane_frames_and_texture_refuses_them() {
     use crate::{
-        UIDynamicFrame, UIDynamicFramePayload, UIDynamicImageSources, UIDynamicNv12Frame, UIDynamicSourceFormat,
-        UIDynamicTextureFrame, UiDynamicSourceRefusal,
+        UIDynamicFrame, UIDynamicFramePayload, UIDynamicImageSources, UIDynamicNv12Frame, UIDynamicSourceError,
+        UIDynamicSourceFormat, UIDynamicTextureFrame,
     };
 
     let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
@@ -262,9 +262,7 @@ fn nv12_admission_accepts_two_plane_frames_and_texture_refuses_them() {
                 }),
             },
         ),
-        Err(UiDynamicSourceRefusal::UnsupportedFormat(
-            acacia_rhi::TextureFormat::Nv12
-        ))
+        Err(UIDynamicSourceError::UnsupportedFormat(acacia_rhi::TextureFormat::Nv12))
     ));
 
     let payload = |sample_transform| {
@@ -301,7 +299,7 @@ fn nv12_admission_accepts_two_plane_frames_and_texture_refuses_them() {
                 payload: payload([1.0, 0.0, 0.0, 1.0, 0.0, 0.0]),
             },
         ),
-        Err(UiDynamicSourceRefusal::SizeMismatch {
+        Err(UIDynamicSourceError::SizeMismatch {
             declared: [8, 2],
             found: [4, 2],
         })
@@ -316,7 +314,7 @@ fn nv12_admission_accepts_two_plane_frames_and_texture_refuses_them() {
                 payload: payload([f32::NAN, 0.0, 0.0, 1.0, 0.0, 0.0]),
             },
         ),
-        Err(UiDynamicSourceRefusal::NonFiniteTransform)
+        Err(UIDynamicSourceError::NonFiniteTransform)
     ));
 
     let (mut rgba_producer, rgba_consumer) = acacia_gpu::texture_exchange(
@@ -348,7 +346,7 @@ fn nv12_admission_accepts_two_plane_frames_and_texture_refuses_them() {
                 }),
             },
         ),
-        Err(UiDynamicSourceRefusal::UnsupportedFormat(
+        Err(UIDynamicSourceError::UnsupportedFormat(
             acacia_rhi::TextureFormat::Rgba8UnormSrgb
         ))
     ));

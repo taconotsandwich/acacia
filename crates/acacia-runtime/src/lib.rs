@@ -2,7 +2,7 @@ use acacia_app::App;
 #[cfg(all(test, any(feature = "acacia-rendering2d", feature = "acacia-video")))]
 use acacia_app::MinimalPlugins;
 #[cfg(not(target_arch = "wasm32"))]
-use acacia_app::{AppExit, ShutdownFailure};
+use acacia_app::{AppExit, ShutdownError};
 use acacia_ecs::Resource;
 pub use acacia_engine_identity::{EngineBuildIdentity, compiled as engine_identity};
 
@@ -164,26 +164,26 @@ pub use managed_scripts::{ManagedTestDispatchError, dispatch_managed_test, manag
 pub use project_time::{FixedTimestepConfigError, apply_controlled_clock, configure_fixed_timestep};
 
 #[derive(Clone, Debug, Default)]
-pub struct StartupFailure {
+pub struct StartupError {
     errors: Vec<String>,
     source: Option<std::sync::Arc<dyn std::error::Error + Send + Sync>>,
 }
 
-impl PartialEq for StartupFailure {
+impl PartialEq for StartupError {
     fn eq(&self, other: &Self) -> bool {
         self.errors == other.errors
     }
 }
 
-impl Eq for StartupFailure {}
+impl Eq for StartupError {}
 
-impl std::fmt::Display for StartupFailure {
+impl std::fmt::Display for StartupError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str(&self.errors.join("; "))
     }
 }
 
-impl std::error::Error for StartupFailure {
+impl std::error::Error for StartupError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         self.source
             .as_deref()
@@ -191,7 +191,7 @@ impl std::error::Error for StartupFailure {
     }
 }
 
-impl StartupFailure {
+impl StartupError {
     pub fn new(error: impl Into<String>) -> Self {
         Self {
             errors: vec![error.into()],
@@ -244,17 +244,17 @@ impl StartupFailure {
     }
 }
 
-impl Resource for StartupFailure {}
+impl Resource for StartupError {}
 
 #[derive(Debug, thiserror::Error)]
 pub enum AppPreparationError {
     #[error("startup failed: {0}")]
-    Startup(#[source] StartupFailure),
+    Startup(#[source] StartupError),
     #[error("startup failed: {startup}; shutdown also failed: {shutdown}")]
     StartupAndShutdown {
         #[source]
-        startup: StartupFailure,
-        shutdown: acacia_app::ShutdownFailure,
+        startup: StartupError,
+        shutdown: acacia_app::ShutdownError,
     },
 }
 
@@ -262,14 +262,14 @@ pub enum AppPreparationError {
 #[derive(Debug, thiserror::Error)]
 pub enum HeadlessRunError {
     #[error("startup failed: {0}")]
-    Startup(#[source] StartupFailure),
+    Startup(#[source] StartupError),
     #[error("shutdown failed: {0}")]
-    Shutdown(#[source] ShutdownFailure),
+    Shutdown(#[source] ShutdownError),
     #[error("startup failed: {startup}; shutdown also failed: {shutdown}")]
     StartupAndShutdown {
         #[source]
-        startup: StartupFailure,
-        shutdown: ShutdownFailure,
+        startup: StartupError,
+        shutdown: ShutdownError,
     },
 }
 
@@ -397,10 +397,7 @@ fn route_pending_scripts(world: &mut acacia_ecs::World) -> Result<(), PendingScr
 
 #[cfg(not(target_arch = "wasm32"))]
 fn prepare_app_for_execution(mut app: App) -> Result<App, AppPreparationError> {
-    let failure = app
-        .world
-        .get_resource::<StartupFailure>()
-        .map(|failure| failure.clone());
+    let failure = app.world.get_resource::<StartupError>().map(|failure| failure.clone());
     if let Some(failure) = failure {
         return match app.shutdown() {
             Ok(()) => Err(AppPreparationError::Startup(failure)),
@@ -426,7 +423,7 @@ impl HeadlessAppOwner {
         self.0.as_mut().expect("headless app ownership was consumed")
     }
 
-    fn shutdown(mut self) -> Result<(), ShutdownFailure> {
+    fn shutdown(mut self) -> Result<(), ShutdownError> {
         let Some(mut app) = self.0.take() else {
             return Ok(());
         };
@@ -446,7 +443,7 @@ impl Drop for HeadlessAppOwner {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-fn with_headless_shutdown<R>(app: App, operation: impl FnOnce(&mut App) -> R) -> Result<R, ShutdownFailure> {
+fn with_headless_shutdown<R>(app: App, operation: impl FnOnce(&mut App) -> R) -> Result<R, ShutdownError> {
     let mut owner = HeadlessAppOwner::new(app);
     let result = operation(owner.app_mut());
     owner.shutdown()?;
@@ -454,7 +451,7 @@ fn with_headless_shutdown<R>(app: App, operation: impl FnOnce(&mut App) -> R) ->
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-fn run_headless_app_once(app: App) -> Result<i32, ShutdownFailure> {
+fn run_headless_app_once(app: App) -> Result<i32, ShutdownError> {
     let exit = app.world.resource::<AppExit>().clone();
     with_headless_shutdown(app, App::run_once)?;
     Ok(exit.exit_code().unwrap_or(0))
@@ -473,12 +470,12 @@ pub use server_loop::ServerLoopError;
 #[derive(Debug, thiserror::Error)]
 pub enum ServerRunError {
     #[error("startup failed: {0}")]
-    Startup(#[source] StartupFailure),
+    Startup(#[source] StartupError),
     #[error("startup failed: {startup}; shutdown also failed: {shutdown}")]
     StartupAndShutdown {
         #[source]
-        startup: StartupFailure,
-        shutdown: ShutdownFailure,
+        startup: StartupError,
+        shutdown: ShutdownError,
     },
     #[error("{0}")]
     Loop(#[from] ServerLoopError),
@@ -514,12 +511,12 @@ pub fn run_server(boot: AppBoot<'_>) -> Result<i32, ServerRunError> {
 #[derive(Debug, thiserror::Error)]
 pub enum NativeRunError {
     #[error("startup failed: {0}")]
-    Startup(#[source] StartupFailure),
+    Startup(#[source] StartupError),
     #[error("startup failed: {startup}; shutdown also failed: {shutdown}")]
     StartupAndShutdown {
         #[source]
-        startup: StartupFailure,
-        shutdown: ShutdownFailure,
+        startup: StartupError,
+        shutdown: ShutdownError,
     },
     #[error("window runtime failed: {0}")]
     Winit(#[source] acacia_winit::WinitError),

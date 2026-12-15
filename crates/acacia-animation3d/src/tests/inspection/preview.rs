@@ -178,7 +178,7 @@ fn a_graph_without_its_skeleton_says_which_asset_is_missing() {
         matches!(
             &refused,
             AnimationPreviewError::NotImported(asset)
-                | AnimationPreviewError::Failed { asset, .. } if *asset == skeleton || *asset == graph
+                | AnimationPreviewError::AssetLoad { asset, .. } if *asset == skeleton || *asset == graph
         ),
         "{refused:?}"
     );

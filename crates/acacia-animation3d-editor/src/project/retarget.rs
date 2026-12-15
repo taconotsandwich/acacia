@@ -30,7 +30,7 @@ pub(crate) fn open_retarget_map_source(
         state,
         asset_id,
         "only authored .acaciadata retarget maps are editable",
-        RetargetAuthoringError::Source,
+        RetargetAuthoringError::RetargetSource,
         RetargetMapDocument::parse,
     )
 }
@@ -41,7 +41,7 @@ fn editable_source_path(project: &Path, source: &str) -> Result<PathBuf, Retarge
         project,
         source,
         "only authored .acaciadata retarget maps are editable",
-        RetargetAuthoringError::Source,
+        RetargetAuthoringError::RetargetSource,
     )
 }
 
@@ -79,8 +79,12 @@ pub(crate) fn read_retarget_preview(
     let mut segments = Vec::new();
     if let ClipTrackStorage::Segmented(index) = &clip.tracks {
         for reference in index.segments() {
-            let bytes =
-                read_imported_bytes::<ClipSegment, _>(&store, target, reference.id, RetargetAuthoringError::Source)?;
+            let bytes = read_imported_bytes::<ClipSegment, _>(
+                &store,
+                target,
+                reference.id,
+                RetargetAuthoringError::RetargetSource,
+            )?;
             segments.push((reference.id, bytes));
         }
     }
@@ -96,7 +100,7 @@ fn read_imported<T: Asset + serde::de::DeserializeOwned>(
     target: &ImportTarget,
     id: AssetId,
 ) -> Result<T, RetargetAuthoringError> {
-    read_imported_asset(state, store, target, id, RetargetAuthoringError::Source)
+    read_imported_asset(state, store, target, id, RetargetAuthoringError::RetargetSource)
 }
 
 pub(crate) fn commit_retarget_map_edit(
@@ -111,10 +115,9 @@ pub(crate) fn commit_retarget_map_edit(
     let (source, target) = read_retarget_skeletons(state, service.target(), candidate)?;
     candidate.validate(&source, &target)?;
     let mut transaction = service.begin().map_err(EditorProjectError::from)?;
-    let before_generation_sha256 = transaction
-        .base_generation_sha256()
-        .cloned()
-        .ok_or_else(|| RetargetAuthoringError::Source("retarget map needs a committed import generation".into()))?;
+    let before_generation_sha256 = transaction.base_generation_sha256().cloned().ok_or_else(|| {
+        RetargetAuthoringError::RetargetSource("retarget map needs a committed import generation".into())
+    })?;
     let entry = transaction
         .registry()
         .lookup(asset_id)

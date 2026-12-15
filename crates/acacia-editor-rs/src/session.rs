@@ -1,4 +1,4 @@
-use std::{cell::Cell, rc::Rc};
+use std::{cell::Cell, fmt, rc::Rc};
 
 use acacia_script_rs::editor::EditorDeclarationKind;
 use serde_json::Value;
@@ -128,9 +128,15 @@ impl EditorPluginSession {
         })
     }
 
-    pub(crate) fn invoke(&self, kind: &str, type_name: &str, method: &str, arguments: &str) -> Result<String, String> {
+    pub(crate) fn invoke(
+        &self,
+        kind: &str,
+        type_name: &str,
+        method: &str,
+        arguments: &str,
+    ) -> Result<String, CallbackInvokeError> {
         if !self.active.get() {
-            return Err("The Rust editor session has unloaded".into());
+            return Err(CallbackInvokeError::SessionUnloaded);
         }
         invoke_callback(self.context.plugins(), kind, type_name, method, arguments)
     }
@@ -249,23 +255,91 @@ fn reported(result: Result<Value, EditorSessionError>) -> Vec<String> {
     }
 }
 
+/// Panic payload text caught at an extension callback boundary.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct CallbackPanic(pub(crate) String);
+
+impl fmt::Display for CallbackPanic {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl std::error::Error for CallbackPanic {}
+
+impl From<CallbackPanic> for EditorSessionError {
+    fn from(panic: CallbackPanic) -> Self {
+        Self::CallbackPanicked(panic.0)
+    }
+}
+
+#[derive(Debug)]
+pub(crate) enum CallbackInvokeError {
+    SessionUnloaded,
+    MissingHandler { kind: String, target: String },
+    DuplicateHandler { kind: String, target: String },
+    Panicked(CallbackPanic),
+    Returned(String),
+}
+
+impl fmt::Display for CallbackInvokeError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::SessionUnloaded => f.write_str("The Rust editor session has unloaded"),
+            Self::MissingHandler { kind, target } => {
+                write!(f, "No executable Rust {kind} handler for '{target}'")
+            }
+            Self::DuplicateHandler { kind, target } => {
+                write!(f, "More than one Rust {kind} handler for '{target}'")
+            }
+            Self::Panicked(panic) => fmt::Display::fmt(panic, f),
+            Self::Returned(message) => f.write_str(message),
+        }
+    }
+}
+
+impl std::error::Error for CallbackInvokeError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Panicked(panic) => Some(panic),
+            Self::SessionUnloaded | Self::MissingHandler { .. } | Self::DuplicateHandler { .. } | Self::Returned(_) => {
+                None
+            }
+        }
+    }
+}
+
+pub(crate) fn invoke_raw_callback(
+    invoke: fn(&str) -> Result<String, String>,
+    arguments: &str,
+) -> Result<String, CallbackInvokeError> {
+    catch_panic(
+        || invoke(arguments).map_err(CallbackInvokeError::Returned),
+        |panic| CallbackInvokeError::Panicked(CallbackPanic(panic)),
+    )
+}
+
 fn invoke_callback(
     plugins: &PluginScope,
     kind: &str,
     type_name: &str,
     method: &str,
     arguments: &str,
-) -> Result<String, String> {
+) -> Result<String, CallbackInvokeError> {
     let mut callbacks = plugins
         .callbacks()
         .filter(|callback| callback.kind == kind && callback.type_name == type_name && callback.method == method);
-    let callback = callbacks
-        .next()
-        .ok_or_else(|| format!("No executable Rust {kind} handler for '{type_name}::{method}'"))?;
+    let callback = callbacks.next().ok_or_else(|| CallbackInvokeError::MissingHandler {
+        kind: kind.to_owned(),
+        target: format!("{type_name}::{method}"),
+    })?;
     if callbacks.next().is_some() {
-        return Err(format!("More than one Rust {kind} handler for '{type_name}::{method}'"));
+        return Err(CallbackInvokeError::DuplicateHandler {
+            kind: kind.to_owned(),
+            target: format!("{type_name}::{method}"),
+        });
     }
-    catch_callback(|| (callback.invoke)(arguments))
+    invoke_raw_callback(callback.invoke, arguments)
 }
 
 pub(crate) fn catch_panic<T, E>(
@@ -282,8 +356,8 @@ pub(crate) fn catch_panic<T, E>(
     })?
 }
 
-pub(crate) fn catch_callback<T>(callback: impl FnOnce() -> Result<T, String>) -> Result<T, String> {
-    catch_panic(callback, std::convert::identity)
+pub(crate) fn catch_callback<T>(callback: impl FnOnce() -> T) -> Result<T, CallbackPanic> {
+    catch_panic(|| Ok(callback()), CallbackPanic)
 }
 
 impl Drop for EditorPluginSession {

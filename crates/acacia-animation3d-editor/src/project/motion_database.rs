@@ -34,7 +34,7 @@ pub(crate) fn open_motion_database_source(
         state,
         asset_id,
         "only authored .acaciadata motion databases are editable",
-        MotionDatabaseAuthoringError::Source,
+        MotionDatabaseAuthoringError::MotionDatabaseSource,
         MotionDatabaseDocument::parse,
     )
 }
@@ -285,6 +285,6 @@ pub(crate) fn commit_motion_database_edit(
         },
         "Edit motion database",
         MotionDatabaseAuthoringError::ExternalSourceChange,
-        MotionDatabaseAuthoringError::Source,
+        MotionDatabaseAuthoringError::MotionDatabaseSource,
     )
 }

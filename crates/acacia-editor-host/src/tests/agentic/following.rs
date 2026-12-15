@@ -57,7 +57,7 @@ impl PlatformBuilder for GatedBuilder {
                         label: "web (dev)".into(),
                     });
                 }
-                Ok(Err(code)) => return Err(PlatformBuildError::Failed { code: Some(code) }),
+                Ok(Err(code)) => return Err(PlatformBuildError::NonZeroExit { code: Some(code) }),
                 Err(_) => {}
             }
         }

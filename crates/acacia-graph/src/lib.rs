@@ -26,7 +26,7 @@ pub use change::{GraphChangeHints, GraphChangeSet, GraphElementChange};
 pub use clipboard::{GRAPH_CLIPBOARD_MIME, GRAPH_CLIPBOARD_VERSION, GraphClipboardError, GraphFragment};
 pub use command::{GraphCommand, GraphCommandError, GraphCommandOutcome};
 pub use compiler::{
-    GraphAssetResolveError, GraphAssetResolver, GraphAuxiliaryOutput, GraphCompileContext, GraphCompileFailure,
+    GraphAssetResolveError, GraphAssetResolver, GraphAuxiliaryOutput, GraphCompileContext, GraphCompileError,
     GraphCompileOutput, GraphCompiler, GraphCompilerRegistry, GraphCompilerRegistryError, GraphTargetProfile,
 };
 pub use descriptor::{

@@ -67,11 +67,11 @@ impl WebSocketTransport {
         authenticator: Arc<dyn AuthHandler>,
     ) -> Result<Self, TransportError> {
         if matches!(config.security, WebSocketSecurity::Loopback) && !addr.ip().is_loopback() {
-            return Err(TransportError::Other(
+            return Err(TransportError::Backend(
                 "unencrypted development WebSocket listeners require a loopback address".into(),
             ));
         }
-        let verifier = process_auth_verifier_pool().map_err(TransportError::Other)?;
+        let verifier = process_auth_verifier_pool().map_err(TransportError::Backend)?;
         let listener = std::net::TcpListener::bind(addr).map_err(io_error)?;
         listener.set_nonblocking(true).map_err(io_error)?;
         let local_addr = listener.local_addr().map_err(io_error)?;
@@ -146,12 +146,14 @@ impl Transport for WebSocketTransport {
 
     fn send(&mut self, conn: u64, channel: ChannelKind, payload: Bytes) -> Result<(), TransportError> {
         if channel != ChannelKind::ReliableOrdered {
-            return Err(TransportError::Other(
+            return Err(TransportError::Backend(
                 "WebSocket requires reliable ordered channels".into(),
             ));
         }
         if payload.len() > MAX_TRANSPORT_FRAME_BYTES {
-            return Err(TransportError::Other("WebSocket frame exceeds transport limit".into()));
+            return Err(TransportError::Backend(
+                "WebSocket frame exceeds transport limit".into(),
+            ));
         }
         let peer = self
             .peers
@@ -179,7 +181,7 @@ impl Transport for WebSocketTransport {
     }
 
     fn connect(&mut self, _addr: SocketAddr) -> Result<u64, TransportError> {
-        Err(TransportError::Other(
+        Err(TransportError::Backend(
             "WebSocket listener cannot initiate a connection".into(),
         ))
     }
@@ -196,7 +198,7 @@ impl Drop for WebSocketTransport {
 }
 
 fn io_error(error: std::io::Error) -> TransportError {
-    TransportError::Other(error.to_string())
+    TransportError::Backend(error.to_string())
 }
 
 #[cfg(test)]

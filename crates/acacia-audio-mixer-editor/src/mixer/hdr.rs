@@ -62,8 +62,7 @@ pub fn plan_set_window(text: &str, bus: &str, window: &HdrConfig) -> Result<Vec<
     let declared;
     let path = if bus == MASTER_BUS {
         config = load_mixer(text)?;
-        let table = acacia_app::decode_authored_settings_table(text.as_bytes())
-            .map_err(|error| MixerPlanError::DecodeSettings(error.to_string()))?;
+        let table = acacia_app::decode_authored_settings_table(text.as_bytes())?;
         if !table.contains_key("master") {
             edits.push(FieldEdit::set("master", "{}"));
         }

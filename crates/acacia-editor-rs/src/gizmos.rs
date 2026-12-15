@@ -3,7 +3,7 @@ use std::fmt;
 
 use acacia_editor_protocol::viewport::{GizmoBatch, GizmoBatchResult, GizmoShape};
 use acacia_script_rs::{
-    __private::{self, AuthoredScriptFields, Table, encode_table},
+    __private::{self, AuthoredFieldError, AuthoredScriptFields, Table, encode_table},
     editor::{EDITOR_GIZMO_CALLBACKS, EditorDeclarationKind, GizmoInput, GizmoType},
 };
 use serde_json::Value;
@@ -354,14 +354,78 @@ impl Drop for DrawScope {
     }
 }
 
-fn collect(draw: impl FnOnce() -> Result<(), String>) -> Result<Vec<GizmoShape>, String> {
+#[derive(Debug)]
+enum GizmoFieldsError {
+    NotTable,
+    InvalidNumber,
+    IntegerOutOfRange,
+    NullValue,
+    Encode(acacia_binary::BinaryError),
+    Parse(AuthoredFieldError),
+}
+
+impl fmt::Display for GizmoFieldsError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::NotTable => f.write_str("Gizmo fields must be an authored table"),
+            Self::InvalidNumber => f.write_str("Invalid authored number"),
+            Self::IntegerOutOfRange => f.write_str("Authored integer is out of range"),
+            Self::NullValue => f.write_str("Null is not an authored script field value"),
+            Self::Encode(error) => fmt::Display::fmt(error, f),
+            Self::Parse(error) => fmt::Display::fmt(error, f),
+        }
+    }
+}
+
+impl std::error::Error for GizmoFieldsError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Encode(error) => Some(error),
+            Self::Parse(error) => Some(error),
+            Self::NotTable | Self::InvalidNumber | Self::IntegerOutOfRange | Self::NullValue => None,
+        }
+    }
+}
+
+#[derive(Debug)]
+enum GizmoCollectError {
+    NotDeclared,
+    MissingCallback,
+    Fields(GizmoFieldsError),
+    CallbackPanicked(String),
+}
+
+impl fmt::Display for GizmoCollectError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::NotDeclared => f.write_str("The gizmo drawer is not declared in this editor image"),
+            Self::MissingCallback => f.write_str("The gizmo drawer has no executable callback"),
+            Self::Fields(error) => fmt::Display::fmt(error, f),
+            Self::CallbackPanicked(panic) => f.write_str(panic),
+        }
+    }
+}
+
+impl std::error::Error for GizmoCollectError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Fields(error) => Some(error),
+            Self::NotDeclared | Self::MissingCallback | Self::CallbackPanicked(_) => None,
+        }
+    }
+}
+
+impl From<GizmoFieldsError> for GizmoCollectError {
+    fn from(error: GizmoFieldsError) -> Self {
+        Self::Fields(error)
+    }
+}
+
+fn collect(draw: impl FnOnce() -> Result<(), GizmoCollectError>) -> Result<Vec<GizmoShape>, GizmoCollectError> {
     let drawing = Box::<RefCell<Vec<GizmoShape>>>::default();
     let previous = DRAWING.with(|slot| slot.replace(&*drawing));
     let scope = DrawScope { previous, drawing };
-    super::session::catch_callback(|| {
-        draw()?;
-        Ok(String::new())
-    })?;
+    super::session::catch_panic(draw, GizmoCollectError::CallbackPanicked)?;
     Ok(scope.drawing.take())
 }
 
@@ -395,7 +459,7 @@ pub(crate) fn draw_batch(
                 .get(index)
                 .ok_or(crate::EditorSessionError::GizmoTargetOutOfRange { index })?;
             let result = collect(|| {
-                let (_, drawer) = declaration.ok_or("The gizmo drawer is not declared in this editor image")?;
+                let (_, drawer) = declaration.ok_or(GizmoCollectError::NotDeclared)?;
                 if if target.selected {
                     !drawer.selected
                 } else {
@@ -403,7 +467,7 @@ pub(crate) fn draw_batch(
                 } {
                     return Ok(());
                 }
-                let callback = callback.ok_or("The gizmo drawer has no executable callback")?;
+                let callback = callback.ok_or(GizmoCollectError::MissingCallback)?;
                 let fields = fields(&target.fields)?;
                 let input = GizmoInput {
                     node: &target.node,
@@ -434,19 +498,19 @@ pub(crate) fn draw_batch(
     serde_json::to_value(GizmoBatchResult { shapes, errors }).map_err(crate::EditorSessionError::EncodeResponse)
 }
 
-fn fields(value: &Value) -> Result<AuthoredScriptFields, String> {
+fn fields(value: &Value) -> Result<AuthoredScriptFields, GizmoFieldsError> {
     let Value::Object(fields) = value else {
-        return Err("Gizmo fields must be an authored table".into());
+        return Err(GizmoFieldsError::NotTable);
     };
     let fields = fields
         .iter()
         .map(|(name, value)| Ok((name.clone(), authored(value)?)))
-        .collect::<Result<Table, String>>()?;
-    let bytes = encode_table(&fields).map_err(|error| error.to_string())?;
-    AuthoredScriptFields::parse(&bytes).map_err(|error| error.to_string())
+        .collect::<Result<Table, GizmoFieldsError>>()?;
+    let bytes = encode_table(&fields).map_err(GizmoFieldsError::Encode)?;
+    AuthoredScriptFields::parse(&bytes).map_err(GizmoFieldsError::Parse)
 }
 
-fn authored(value: &Value) -> Result<__private::Value, String> {
+fn authored(value: &Value) -> Result<__private::Value, GizmoFieldsError> {
     Ok(match value {
         Value::Bool(value) => __private::Value::Boolean(*value),
         Value::String(value) => __private::Value::String(value.clone()),
@@ -454,9 +518,9 @@ fn authored(value: &Value) -> Result<__private::Value, String> {
             if let Some(integer) = value.as_i64() {
                 __private::Value::Integer(integer)
             } else if value.is_f64() {
-                __private::Value::Float(value.as_f64().ok_or("Invalid authored number")?)
+                __private::Value::Float(value.as_f64().ok_or(GizmoFieldsError::InvalidNumber)?)
             } else {
-                return Err("Authored integer is out of range".into());
+                return Err(GizmoFieldsError::IntegerOutOfRange);
             }
         }
         Value::Array(values) => __private::Value::Array(values.iter().map(authored).collect::<Result<_, _>>()?),
@@ -464,8 +528,8 @@ fn authored(value: &Value) -> Result<__private::Value, String> {
             values
                 .iter()
                 .map(|(key, value)| Ok((key.clone(), authored(value)?)))
-                .collect::<Result<_, String>>()?,
+                .collect::<Result<_, GizmoFieldsError>>()?,
         ),
-        Value::Null => return Err("Null is not an authored script field value".into()),
+        Value::Null => return Err(GizmoFieldsError::NullValue),
     })
 }

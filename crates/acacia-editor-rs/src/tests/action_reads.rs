@@ -419,3 +419,66 @@ fn presentation_read_actions_passes_owner_instance_and_returns_batch_bytes() {
     assert!(seen_instances.borrow().iter().any(|(o, _)| o.contains("Inspector")));
     session.shutdown();
 }
+
+#[derive(Debug, PartialEq, Eq)]
+struct AuthorActionError(u32);
+
+impl std::fmt::Display for AuthorActionError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "author action error {}", self.0)
+    }
+}
+
+impl std::error::Error for AuthorActionError {}
+
+#[test]
+fn dispatch_preserves_author_error_and_gui_error_typed() {
+    use crate::{
+        EditorContext, EditorGuiError, EditorSessionError,
+        gui::{GuiOwner, GuiState, Surface},
+        native::GuiTarget,
+        plugins::PluginScope,
+    };
+
+    let context = EditorContext::scoped(
+        Rc::new(|request| match request {
+            HostRequest::ClaimToken => Ok(json!(7)),
+            _ => Ok(Value::Null),
+        }),
+        PluginScope::default(),
+        None,
+    );
+    let bytes = Stream::holding(0, 1, &[(0, "run")]).read(0);
+    let parsed = crate::ui::UIMessage::parse(&bytes).unwrap();
+    let batch = parsed.root::<UIActionBatch>().unwrap();
+    let event = parsed.list(batch.events).unwrap()[0];
+    let action = presentation::UIActionEvent { event, message: parsed };
+
+    context.with(|| {
+        let surface = Surface::new(
+            context.clone(),
+            GuiTarget::Overlay {
+                viewport: "main".into(),
+                id: "dispatch.test".into(),
+            },
+        )
+        .unwrap();
+        let gui: EditorGui<()> = EditorGui::for_owner(GuiOwner::Surface(surface.clone()), Rc::new(GuiState::default()));
+        gui.on_action("run", |_, _, _| Err(Box::new(AuthorActionError(42))))
+            .unwrap();
+
+        let err = gui.dispatch(&mut (), action).unwrap_err();
+        assert!(matches!(
+            err,
+            EditorSessionError::Callback(ref inner)
+                if inner.downcast_ref::<AuthorActionError>() == Some(&AuthorActionError(42))
+        ));
+
+        surface.active.set(false);
+        let retired = gui.dispatch(&mut (), action).unwrap_err();
+        assert!(matches!(
+            retired,
+            EditorSessionError::EditorGui(EditorGuiError::SurfaceRetired)
+        ));
+    });
+}

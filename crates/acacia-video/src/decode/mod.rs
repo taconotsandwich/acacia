@@ -371,8 +371,8 @@ impl VideoFrame {
             FramePayload::Yuv420Planar(planes) => Ok(planes.clone()),
             FramePayload::GpuNv12(gpu) => {
                 validate_nv12_dimensions(self.width, self.height)?;
-                let (y, uv) = acacia_gpu::read_exchange_nv12(&gpu.consumer, &gpu.frame)
-                    .map_err(|error| PlaneError::Readback(error.to_string()))?;
+                let (y, uv) =
+                    acacia_gpu::read_exchange_nv12(&gpu.consumer, &gpu.frame).map_err(PlaneError::Readback)?;
                 convert::yuv420_from_nv12_bytes(
                     y,
                     &uv,
@@ -417,7 +417,7 @@ pub enum VideoError {
     /// decoder, which is why no decode site constructs it: by the time a
     /// backend is asked for anything, the source is already open.
     #[error("video source unavailable: {0}")]
-    Source(String),
+    SourceUnavailable(String),
     /// The engine is already decoding as much video as it will. Raised by
     /// [`budget`], never by a backend: the media is fine and the device can
     /// decode it, there is just no room left to open another one.
@@ -449,7 +449,7 @@ impl VideoError {
             Self::Decode(_) => Category::Decode,
             Self::Unsupported(_) => Category::Unsupported,
             Self::Empty => Category::Empty,
-            Self::Source(_) => Category::Source,
+            Self::SourceUnavailable(_) => Category::Source,
             Self::Capacity(_) => Category::Capacity,
             Self::Interrupted => Category::Decode,
         }

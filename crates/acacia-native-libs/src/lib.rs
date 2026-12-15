@@ -35,7 +35,7 @@ pub enum NativeLibraryError {
     },
     Parse {
         path: PathBuf,
-        reason: String,
+        source: goblin::error::Error,
     },
     UniversalBinary {
         path: PathBuf,
@@ -74,7 +74,7 @@ impl fmt::Display for NativeLibraryError {
                 "{} is {byte_length} bytes, exceeding the {max_byte_length}-byte limit",
                 path.display()
             ),
-            Self::Parse { path, reason } => write!(formatter, "parse {}: {reason}", path.display()),
+            Self::Parse { path, source } => write!(formatter, "parse {}: {source}", path.display()),
             Self::UniversalBinary { path } => {
                 write!(
                     formatter,
@@ -119,6 +119,7 @@ impl std::error::Error for NativeLibraryError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
             Self::Io { source, .. } => Some(source),
+            Self::Parse { source, .. } => Some(source),
             _ => None,
         }
     }
@@ -271,9 +272,9 @@ fn read_binary_dependencies(path: &Path) -> Result<Vec<String>, NativeLibraryErr
     }
     match kind {
         BinaryKind::Elf => {
-            let elf = goblin::elf::Elf::parse(&bytes).map_err(|err| NativeLibraryError::Parse {
+            let elf = goblin::elf::Elf::parse(&bytes).map_err(|source| NativeLibraryError::Parse {
                 path: path.to_path_buf(),
-                reason: err.to_string(),
+                source,
             })?;
             Ok(elf.libraries.into_iter().map(str::to_owned).collect())
         }
@@ -285,9 +286,9 @@ fn read_binary_dependencies(path: &Path) -> Result<Vec<String>, NativeLibraryErr
             Ok(goblin::mach::Mach::Fat(_)) => Err(NativeLibraryError::UniversalBinary {
                 path: path.to_path_buf(),
             }),
-            Err(err) => Err(NativeLibraryError::Parse {
+            Err(source) => Err(NativeLibraryError::Parse {
                 path: path.to_path_buf(),
-                reason: err.to_string(),
+                source,
             }),
         },
     }

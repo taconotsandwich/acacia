@@ -298,7 +298,7 @@ pub fn register_project(
 }
 
 pub fn reveal_project(path: impl AsRef<Path>) -> Result<(), LauncherError> {
-    opener::reveal(path.as_ref()).map_err(|err| LauncherError::RevealFailed(err.to_string()))
+    opener::reveal(path.as_ref()).map_err(LauncherError::RevealFailed)
 }
 
 pub fn package_options_for_selection(

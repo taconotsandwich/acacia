@@ -2,7 +2,7 @@ use acacia_binary::binary_value;
 use acacia_binary::value::{Table, Value};
 use acacia_core::AssetId;
 use acacia_graph::{
-    DescriptorRef, GraphAssetResolveError, GraphAssetResolver, GraphCompileContext, GraphCompileFailure,
+    DescriptorRef, GraphAssetResolveError, GraphAssetResolver, GraphCompileContext, GraphCompileError,
     GraphCompileOutput, GraphCompiler, GraphDiagnostic, GraphDiagnostics, GraphDocument, GraphTargetProfile,
     validate_core,
 };
@@ -48,7 +48,7 @@ impl GraphCompiler for BehaviorGraphCompiler {
         &self,
         graph: &GraphDocument,
         context: &mut GraphCompileContext<'_>,
-    ) -> Result<GraphCompileOutput, GraphCompileFailure> {
+    ) -> Result<GraphCompileOutput, GraphCompileError> {
         if graph.domain != behavior_graph_domain() {
             return Err(failure(GraphDiagnostic::error(
                 "behavior.domain_mismatch",
@@ -69,7 +69,7 @@ impl GraphCompiler for BehaviorGraphCompiler {
         }
         let core_diagnostics = validate_core(graph);
         if core_diagnostics.has_errors() {
-            return Err(GraphCompileFailure {
+            return Err(GraphCompileError {
                 message: "Behavior Graph failed core validation".to_string(),
                 diagnostics: core_diagnostics,
             });
@@ -83,7 +83,7 @@ impl GraphCompiler for BehaviorGraphCompiler {
         let mut raw = match lowered {
             Some(raw) if !diagnostics.has_errors() => raw,
             _ => {
-                return Err(GraphCompileFailure {
+                return Err(GraphCompileError {
                     message: first_message(&diagnostics),
                     diagnostics,
                 });
@@ -146,9 +146,9 @@ fn first_message(diagnostics: &GraphDiagnostics) -> String {
     )
 }
 
-fn failure(diagnostic: GraphDiagnostic) -> GraphCompileFailure {
+fn failure(diagnostic: GraphDiagnostic) -> GraphCompileError {
     let mut diagnostics = GraphDiagnostics::new();
     let message = diagnostic.message.clone();
     diagnostics.push(diagnostic);
-    GraphCompileFailure { message, diagnostics }
+    GraphCompileError { message, diagnostics }
 }

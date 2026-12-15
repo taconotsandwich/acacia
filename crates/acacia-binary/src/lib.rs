@@ -24,7 +24,7 @@ pub mod value;
 pub use value::{Table, Value, ValueError, from_value, to_value};
 
 /// Errors produced while encoding or decoding a binary payload.
-#[derive(Debug, thiserror::Error)]
+#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum BinaryError {
     #[error("{0}")]
     Deserialize(String),

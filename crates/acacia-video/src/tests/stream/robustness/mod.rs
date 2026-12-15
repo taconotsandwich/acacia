@@ -55,7 +55,7 @@ impl VideoSource for BudgetSource {
         self.largest_request.fetch_max(buffer.len(), Ordering::Relaxed);
         let read = self.reads.fetch_add(1, Ordering::Relaxed) + 1;
         if read > MAX_SOURCE_READS {
-            return Err(VideoError::Source(SOURCE_BUDGET_EXHAUSTED.into()));
+            return Err(VideoError::SourceUnavailable(SOURCE_BUDGET_EXHAUSTED.into()));
         }
         let Ok(offset) = usize::try_from(offset) else {
             return Ok(0);
@@ -71,7 +71,7 @@ impl VideoSource for BudgetSource {
             })
             .is_err()
         {
-            return Err(VideoError::Source(SOURCE_BUDGET_EXHAUSTED.into()));
+            return Err(VideoError::SourceUnavailable(SOURCE_BUDGET_EXHAUSTED.into()));
         }
         buffer[..count].copy_from_slice(&available[..count]);
         Ok(count)

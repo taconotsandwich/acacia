@@ -1,13 +1,12 @@
-use alloc::string::ToString;
 use core::time::Duration;
 
-use acacia_app::{App, AppExit, DefaultPlugins, Time};
+use acacia_app::{App, AppExit, DefaultPlugins, ShutdownError, Time};
 use acacia_node::NodePlugin;
 
 use crate::scripts::AttachFailures;
 use crate::{
-    BootError, RunError, ShutdownError, TickError, decode_boot_content, install_pending_script_attach_pass,
-    load_startup_node, route_pending_scripts, wire_scripts,
+    BootError, RunError, TickError, decode_boot_content, install_pending_script_attach_pass, load_startup_node,
+    route_pending_scripts, wire_scripts,
 };
 
 static BOOT_LOCK: spin::Mutex<()> = spin::Mutex::new(());
@@ -87,7 +86,7 @@ impl Host {
     }
 
     pub fn shutdown(mut self) -> Result<(), ShutdownError> {
-        self.app.shutdown().map_err(|error| ShutdownError(error.to_string()))
+        self.app.shutdown()
     }
 }
 

@@ -27,7 +27,7 @@ fn resolve_device_id_prefers_explicit_then_env_then_discovery() {
         || Ok("discovered".to_owned()),
     )
     .unwrap_err();
-    assert!(matches!(empty_env, RunnerError::Failed(msg) if msg.contains("non-empty")));
+    assert!(matches!(empty_env, RunnerError::DeviceRun(msg) if msg.contains("non-empty")));
 
     let discovered = resolve_device_id(None, "ACACIA_TEST_ENV", |_| None, || Ok("discovered".to_owned())).unwrap();
     assert_eq!(discovered, "discovered");

@@ -13,9 +13,9 @@ pub enum CompiledUIDocumentError {
     #[error("compiled ui document: invalid table at node {node}")]
     InvalidTable { node: u32 },
     #[error("compiled ui document: {0}")]
-    Decode(String),
+    Decode(#[source] acacia_binary::BinaryError),
     #[error("compiled ui document: {0}")]
-    Encode(String),
+    Encode(#[source] acacia_binary::BinaryError),
     #[error("compiled ui document: unsupported version {found}; expected {expected}")]
     UnsupportedSchemaVersion { found: u32, expected: u32 },
     #[error("compiled ui document: no nodes")]

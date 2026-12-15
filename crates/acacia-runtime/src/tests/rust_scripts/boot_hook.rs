@@ -5,7 +5,7 @@ use acacia_ecs::Name;
 use acacia_script_fields::PendingScriptFields;
 use acacia_script_rs::{ScriptCtx, Update, script};
 
-use crate::{RuntimeConfig, StartupFailure, TestAppMode, TestAppOptions, project_boot::boot_project};
+use crate::{RuntimeConfig, StartupError, TestAppMode, TestAppOptions, project_boot::boot_project};
 
 #[cfg(feature = "application")]
 struct BootService(usize);
@@ -113,7 +113,7 @@ fn packed_player_hook_runs_after_binary_load_and_before_production_script_attach
         })),
         Some(&options),
     );
-    assert!(app.world.get_resource::<StartupFailure>().is_none());
+    assert!(app.world.get_resource::<StartupError>().is_none());
     #[cfg(feature = "acacia-persistence")]
     assert!(options.user_root.join("saves/slot_0.bin").is_file());
     app.run_once();

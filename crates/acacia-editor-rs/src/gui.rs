@@ -1,5 +1,5 @@
 use crate::{
-    EditorContext, EditorContextError, EditorWindow, WindowHandle,
+    EditorContext, EditorContextError, EditorGuiError, EditorSessionError, EditorWindow, WindowHandle,
     native::{HostRequest, PresentationOperation},
 };
 use acacia_ui_api::{
@@ -21,48 +21,52 @@ pub(crate) use owner::GuiOwner;
 #[doc(hidden)]
 pub use owner::Surface;
 
-/// Why an [`EditorGui`] operation was rejected.
+/// Why reading a GUI action batch from the host failed.
 #[derive(Debug)]
-pub enum EditorGuiError {
+pub(crate) enum ActionReadError {
     EditorContext(EditorContextError),
-    WindowRetired,
-    SurfaceRetired,
-    InvalidDocumentPath,
-    EmptyActionElementId,
-    TooManyRepaintRequests,
+    DecodeResponse(serde_json::Error),
+    AbiDecode(AbiDecodeError),
+    ExpectedActionBatch,
 }
 
-impl fmt::Display for EditorGuiError {
+impl fmt::Display for ActionReadError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::EditorContext(error) => fmt::Display::fmt(error, f),
-            Self::WindowRetired => f.write_str("The Rust editor window has retired"),
-            Self::SurfaceRetired => f.write_str("The editor GUI has retired"),
-            Self::InvalidDocumentPath => f.write_str(
-                "Editor UI documents must use a project-relative path or package://<package>/<path>, separated by '/'",
-            ),
-            Self::EmptyActionElementId => f.write_str("An action element id must not be empty"),
-            Self::TooManyRepaintRequests => f.write_str("Too many repaint requests"),
+            Self::DecodeResponse(error) => fmt::Display::fmt(error, f),
+            Self::AbiDecode(error) => fmt::Display::fmt(error, f),
+            Self::ExpectedActionBatch => f.write_str("Expected an action batch"),
         }
     }
 }
 
-impl std::error::Error for EditorGuiError {
+impl std::error::Error for ActionReadError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
             Self::EditorContext(error) => Some(error),
-            Self::WindowRetired
-            | Self::SurfaceRetired
-            | Self::InvalidDocumentPath
-            | Self::EmptyActionElementId
-            | Self::TooManyRepaintRequests => None,
+            Self::DecodeResponse(error) => Some(error),
+            Self::AbiDecode(error) => Some(error),
+            Self::ExpectedActionBatch => None,
         }
     }
 }
 
-impl From<EditorContextError> for EditorGuiError {
+impl From<EditorContextError> for ActionReadError {
     fn from(error: EditorContextError) -> Self {
         Self::EditorContext(error)
+    }
+}
+
+impl From<serde_json::Error> for ActionReadError {
+    fn from(error: serde_json::Error) -> Self {
+        Self::DecodeResponse(error)
+    }
+}
+
+impl From<AbiDecodeError> for ActionReadError {
+    fn from(error: AbiDecodeError) -> Self {
+        Self::AbiDecode(error)
     }
 }
 
@@ -202,11 +206,9 @@ impl<T: 'static> EditorGui<T> {
             let old = std::mem::take(&mut *handlers.borrow_mut());
             old.into_iter()
                 .filter_map(|handler| {
-                    crate::session::catch_callback(|| {
-                        drop(handler);
-                        Ok(())
-                    })
-                    .err()
+                    crate::session::catch_callback(|| drop(handler))
+                        .err()
+                        .map(|panic| panic.0)
                 })
                 .collect()
         }));
@@ -255,9 +257,9 @@ impl<T: 'static> EditorGui<T> {
     pub fn request_repaint(&self) -> Result<(), EditorGuiError> {
         self.owner.repaint()
     }
-    pub(crate) fn dispatch(&self, window: &mut T, action: UIActionEvent<'_>) -> Result<(), String> {
-        self.owner.check().map_err(|error| error.to_string())?;
-        let id = action.authored_id().map_err(|error| error.to_string())?;
+    pub(crate) fn dispatch(&self, window: &mut T, action: UIActionEvent<'_>) -> Result<(), EditorSessionError> {
+        self.owner.check()?;
+        let id = action.authored_id()?;
         let handlers: Vec<_> = self
             .handlers
             .borrow()
@@ -266,12 +268,12 @@ impl<T: 'static> EditorGui<T> {
             .map(|(_, handler)| handler.clone())
             .collect();
         for handler in handlers {
-            self.owner.check().map_err(|error| error.to_string())?;
-            let result = crate::session::catch_callback(|| handler(window, self, action).map_err(|e| e.to_string()));
-            let dropped = crate::session::catch_callback(|| {
-                drop(handler);
-                Ok(())
-            });
+            self.owner.check()?;
+            let result = crate::session::catch_panic(
+                || handler(window, self, action).map_err(EditorSessionError::Callback),
+                EditorSessionError::CallbackPanicked,
+            );
+            let dropped = crate::session::catch_callback(|| drop(handler)).map_err(EditorSessionError::from);
             result?;
             dropped?;
         }
@@ -399,12 +401,12 @@ impl UIPresentation {
 /// `live` holds. Answers what went wrong, for the reader's owner to report.
 pub(crate) fn read_actions(
     state: &GuiState,
-    read: impl Fn(u64) -> Result<Vec<u8>, String>,
+    read: impl Fn(u64) -> Result<Vec<u8>, ActionReadError>,
     live: impl Fn() -> bool,
-    mut deliver: impl FnMut(UIActionEvent<'_>) -> Result<(), String>,
+    mut deliver: impl FnMut(UIActionEvent<'_>) -> Result<(), EditorSessionError>,
 ) -> Vec<String> {
     let mut failures = Vec::new();
-    let reading: Result<(), String> = (|| {
+    let reading: Result<(), ActionReadError> = (|| {
         let bytes = unread_actions(state, &read, &mut failures)?;
         let (cursor, events) = actions(&bytes)?;
         // The cursor is already past the whole batch, so an action skipped
@@ -414,11 +416,15 @@ pub(crate) fn read_actions(
             if !live() {
                 break;
             }
-            failures.extend(deliver(action).err());
+            if let Err(error) = deliver(action) {
+                failures.push(error.to_string());
+            }
         }
         Ok(())
     })();
-    failures.extend(reading.err());
+    if let Err(error) = reading {
+        failures.push(error.to_string());
+    }
     failures
 }
 
@@ -427,16 +433,16 @@ pub(crate) fn read_actions(
 /// nothing: what the stream retired was never its own, so it joins at the end.
 fn unread_actions(
     state: &GuiState,
-    read: &impl Fn(u64) -> Result<Vec<u8>, String>,
+    read: &impl Fn(u64) -> Result<Vec<u8>, ActionReadError>,
     failures: &mut Vec<String>,
-) -> Result<Vec<u8>, String> {
+) -> Result<Vec<u8>, ActionReadError> {
     let position = state.cursor.get();
     let bytes = read(position.unwrap_or(0))?;
     let (_, batch) = action_batch(&bytes)?;
     let Some(error) = batch.error.get() else {
         return Ok(bytes);
     };
-    match error.data().map_err(|error| error.to_string())? {
+    match error.data()? {
         UIActionReadErrorData::InvalidCursor => failures.push(format!(
             "The action stream never issued cursor {}",
             position.unwrap_or(0)
@@ -454,20 +460,19 @@ fn unread_actions(
     Ok(bytes)
 }
 
-fn action_batch(bytes: &[u8]) -> Result<(UIMessage<'_>, UIActionBatch), String> {
-    let message = UIMessage::parse(bytes).map_err(|error| error.to_string())?;
+fn action_batch(bytes: &[u8]) -> Result<(UIMessage<'_>, UIActionBatch), ActionReadError> {
+    let message = UIMessage::parse(bytes)?;
     if message.header().root_kind != UIMessageRootKind::ActionBatch {
-        return Err("Expected an action batch".into());
+        return Err(ActionReadError::ExpectedActionBatch);
     }
-    let batch = message.root::<UIActionBatch>().map_err(|error| error.to_string())?;
+    let batch = message.root::<UIActionBatch>()?;
     Ok((message, batch))
 }
 
-fn actions(bytes: &[u8]) -> Result<(u64, Vec<UIActionEvent<'_>>), String> {
+fn actions(bytes: &[u8]) -> Result<(u64, Vec<UIActionEvent<'_>>), ActionReadError> {
     let (message, batch) = action_batch(bytes)?;
     let events = message
-        .list(batch.events)
-        .map_err(|error| error.to_string())?
+        .list(batch.events)?
         .into_iter()
         .map(|event| UIActionEvent { event, message })
         .collect();

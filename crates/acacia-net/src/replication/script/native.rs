@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use acacia_core::Resource;
-use acacia_script_fields::field_map::FieldMapResource;
+use acacia_script_fields::field_map::{FieldMapLookupError, FieldMapResource};
 use acacia_script_rs::{
     NativeScriptRegistry,
     replication::{ScriptFieldReplicationError, script_field_metadata},
@@ -11,7 +11,7 @@ use acacia_script_rs::{
 #[derive(Debug)]
 pub enum NativeScriptReplicationError {
     Metadata(ScriptFieldReplicationError),
-    LayoutLookup(String),
+    LayoutLookup(FieldMapLookupError),
     MissingColumn { script: String },
 }
 
@@ -19,7 +19,7 @@ impl std::fmt::Display for NativeScriptReplicationError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::Metadata(source) => write!(f, "{source}"),
-            Self::LayoutLookup(detail) => f.write_str(detail),
+            Self::LayoutLookup(source) => write!(f, "{source}"),
             Self::MissingColumn { script } => write!(f, "native script {script} has no registered column"),
         }
     }
@@ -29,7 +29,8 @@ impl std::error::Error for NativeScriptReplicationError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
             Self::Metadata(source) => Some(source),
-            Self::LayoutLookup(_) | Self::MissingColumn { .. } => None,
+            Self::LayoutLookup(source) => Some(source),
+            Self::MissingColumn { .. } => None,
         }
     }
 }
@@ -52,7 +53,7 @@ impl NativeScriptReplication {
         for entry in registry.iter() {
             field_map
                 .script_packet_layout_id(entry.type_id().value())
-                .map_err(|error| NativeScriptReplicationError::LayoutLookup(error.to_string()))?;
+                .map_err(NativeScriptReplicationError::LayoutLookup)?;
             if entry.component_type_id().is_none() {
                 return Err(NativeScriptReplicationError::MissingColumn {
                     script: entry.name().as_str().to_string(),

@@ -5,7 +5,7 @@ impl QuicTransport {
     pub fn local_addr(&self) -> Result<SocketAddr, TransportError> {
         self.endpoint
             .local_addr()
-            .map_err(|e| TransportError::Other(format!("local_addr: {e}")))
+            .map_err(|e| TransportError::Backend(format!("local_addr: {e}")))
     }
 
     pub(crate) fn take_client_data(&mut self, conn: QuicConnId) -> Option<ClientData> {
@@ -67,7 +67,7 @@ impl QuicTransport {
     /// Initiate an outbound connection. Returns the local `QuicConnId`.
     pub(super) fn do_connect(&mut self, peer: SocketAddr) -> Result<QuicConnId, TransportError> {
         let credentials = self.client_credentials.clone().ok_or_else(|| {
-            TransportError::Other("QUIC client credentials required; configure an explicit join ticket".into())
+            TransportError::Backend("QUIC client credentials required; configure an explicit join ticket".into())
         })?;
         let conn_id = next_conn_id();
         let endpoint = self.endpoint.clone();

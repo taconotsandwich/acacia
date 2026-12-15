@@ -13,7 +13,7 @@ pub(super) fn validate(source: &dyn VideoSource, interrupt: &InterruptFlag) -> R
     let mut magic = [0; 4];
     let count = source
         .read_at(0, &mut magic)
-        .map_err(|error| VideoError::Source(format!("read container header: {error}")))?;
+        .map_err(|error| VideoError::SourceUnavailable(format!("read container header: {error}")))?;
     if count != magic.len() || u32::from_be_bytes(magic) != EBML as u32 {
         return Ok(());
     }
@@ -117,7 +117,7 @@ fn read_element(
     let mut bytes = [0; MAX_ELEMENT_HEADER_BYTES];
     let count = source
         .read_at(offset, &mut bytes[..wanted])
-        .map_err(|error| VideoError::Source(format!("read WebM header at byte {offset}: {error}")))?;
+        .map_err(|error| VideoError::SourceUnavailable(format!("read WebM header at byte {offset}: {error}")))?;
     if count > wanted {
         return Err(malformed(format!(
             "WebM source returned {count} bytes into a {wanted}-byte header buffer"

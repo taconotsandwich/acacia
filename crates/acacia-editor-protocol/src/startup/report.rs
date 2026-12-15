@@ -204,7 +204,7 @@ fn take_lock(path: &Path) -> io::Result<FileLock> {
     let file = match FileLock::try_lock(open()?) {
         Ok(lock) => return Ok(lock),
         Err(TryLockError::WouldBlock(file)) => file,
-        Err(TryLockError::Error(error)) => return Err(error),
+        Err(TryLockError::Io(error)) => return Err(error),
     };
     match FileLock::try_lock_shared(file) {
         Ok(probe) => drop(probe),
@@ -214,7 +214,7 @@ fn take_lock(path: &Path) -> io::Result<FileLock> {
                 "another editor holds the startup lock of this project",
             ));
         }
-        Err(TryLockError::Error(error)) => return Err(error),
+        Err(TryLockError::Io(error)) => return Err(error),
     }
     FileLock::lock(open()?)
 }

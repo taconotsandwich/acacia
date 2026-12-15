@@ -19,10 +19,10 @@ fn requests_have_distinct_tickets_and_cancellation_does_not_publish_data() {
     ));
     let live = pending.pop_front().unwrap();
     assert!(!live.cancelled());
-    live.finish(Err(ReflectionBakeError::Failed("capture failed".into())));
+    live.finish(Err(ReflectionBakeError::Bake("capture failed".into())));
     assert!(matches!(
         second.events.try_recv().unwrap(),
-        ReflectionBakeEvent::Finished(Err(ReflectionBakeError::Failed(_)))
+        ReflectionBakeEvent::Finished(Err(ReflectionBakeError::Bake(_)))
     ));
     assert!(take_requests(&mut world).is_empty());
 }
@@ -43,8 +43,18 @@ fn dropped_ticket_cancels_and_unavailable_capture_returns_a_terminal_error() {
         .unwrap();
     fail_queued(&mut world, "capture unavailable");
     assert!(
-        matches!(live.events.try_recv().unwrap(), ReflectionBakeEvent::Finished(Err(ReflectionBakeError::Failed(message))) if message == "capture unavailable")
+        matches!(live.events.try_recv().unwrap(), ReflectionBakeEvent::Finished(Err(ReflectionBakeError::Bake(message))) if message == "capture unavailable")
     );
+}
+
+#[test]
+fn request_returns_ids_exhausted_when_counter_overflows() {
+    let mut requests = ReflectionBakeRequests {
+        next_id: u64::MAX,
+        pending: VecDeque::new(),
+    };
+    let error = requests.request(Entity::new(1, 1)).err();
+    assert_eq!(error, Some(ReflectionBakeRequestError::RequestIdsExhausted));
 }
 
 struct PendingReadback(std::rc::Rc<std::cell::Cell<bool>>);

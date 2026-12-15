@@ -87,8 +87,12 @@ pub enum AnimationInspectionError {
     NodeNotAuthored { node: u32 },
     #[error("{0}")]
     Unavailable(InspectionUnavailable),
-    #[error("{domain} answered with a record this editor cannot read: {detail}")]
-    Decode { domain: String, detail: String },
+    #[error("{domain} answered with a record this editor cannot read: {source}")]
+    Decode {
+        domain: String,
+        #[source]
+        source: acacia_binary::BinaryError,
+    },
     #[error("{0}")]
     Graph(String),
     #[error("{0}")]
@@ -136,9 +140,9 @@ fn decode_payload<T: DeserializeOwned>(
     payload_type: &str,
     bytes: &[u8],
 ) -> Result<T, AnimationInspectionError> {
-    typed_payload::decode(payload_type, bytes).map_err(|error| AnimationInspectionError::Decode {
+    typed_payload::decode(payload_type, bytes).map_err(|source| AnimationInspectionError::Decode {
         domain: domain.to_owned(),
-        detail: error.to_string(),
+        source,
     })
 }
 

@@ -6,34 +6,22 @@ impl Windows {
         if !self.current(entry) || entry.pending_close.borrow().is_some() {
             return;
         }
-        let result: Result<(), String> = (|| {
-            if !entry
-                .handle
-                .properties()
-                .map_err(|error| error.to_string())?
-                .has_unsaved_changes
-            {
+        let result: Result<(), CloseRequestError> = (|| {
+            if !entry.handle.properties()?.has_unsaved_changes {
                 self.close_open(entry, true);
                 return Ok(());
             }
-            let message = self
-                .with_code(entry, |code| Ok(code.close_message()))
-                .map_err(|error| error.to_string())?;
+            let message = self.with_code(entry, |code| Ok(code.close_message()))?;
             if !self.current(entry) {
                 return Ok(());
             }
-            let title = entry
-                .handle
-                .properties()
-                .map_err(|error| error.to_string())?
-                .title
-                .clone();
+            let title = entry.handle.properties()?.title.clone();
             let title = if title.trim().is_empty() {
                 self.registrations.borrow()[&entry.declaration].descriptor.title.clone()
             } else {
                 title
             };
-            let request = self.token().map_err(|error| error.to_string())?;
+            let request = self.token()?;
             *entry.pending_close.borrow_mut() = Some(
                 json!({"id": entry.handle.id(), "instance": entry.handle.instance(), "request": request, "title": title, "message": if message.trim().is_empty() { "Save your changes before closing?" } else { &message } }),
             );
@@ -189,5 +177,41 @@ impl Windows {
             }
         }
         std::mem::take(&mut *self.failures.borrow_mut())
+    }
+}
+
+#[derive(Debug)]
+enum CloseRequestError {
+    Window(EditorWindowError),
+    Session(EditorSessionError),
+}
+
+impl fmt::Display for CloseRequestError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Window(error) => fmt::Display::fmt(error, f),
+            Self::Session(error) => fmt::Display::fmt(error, f),
+        }
+    }
+}
+
+impl std::error::Error for CloseRequestError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Window(error) => Some(error),
+            Self::Session(error) => Some(error),
+        }
+    }
+}
+
+impl From<EditorWindowError> for CloseRequestError {
+    fn from(error: EditorWindowError) -> Self {
+        Self::Window(error)
+    }
+}
+
+impl From<EditorSessionError> for CloseRequestError {
+    fn from(error: EditorSessionError) -> Self {
+        Self::Session(error)
     }
 }

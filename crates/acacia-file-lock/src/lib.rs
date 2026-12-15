@@ -19,7 +19,7 @@ pub struct FileLock {
 #[derive(Debug)]
 pub enum TryLockError {
     WouldBlock(File),
-    Error(io::Error),
+    Io(io::Error),
 }
 
 impl FileLock {
@@ -59,7 +59,7 @@ impl FileLock {
         match locked {
             Ok(()) => Ok(Self { file }),
             Err(fs::TryLockError::WouldBlock) => Err(TryLockError::WouldBlock(file)),
-            Err(fs::TryLockError::Error(error)) => Err(TryLockError::Error(error)),
+            Err(fs::TryLockError::Error(error)) => Err(TryLockError::Io(error)),
         }
     }
 }
@@ -74,12 +74,19 @@ impl fmt::Display for TryLockError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::WouldBlock(_) => formatter.write_str("try_lock failed because the operation would block"),
-            Self::Error(error) => error.fmt(formatter),
+            Self::Io(error) => error.fmt(formatter),
         }
     }
 }
 
-impl error::Error for TryLockError {}
+impl error::Error for TryLockError {
+    fn source(&self) -> Option<&(dyn error::Error + 'static)> {
+        match self {
+            Self::WouldBlock(_) => None,
+            Self::Io(error) => Some(error),
+        }
+    }
+}
 
 #[cfg(test)]
 #[path = "tests/lib.rs"]

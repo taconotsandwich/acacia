@@ -58,19 +58,14 @@ pub trait TileSource: Send + Sync + 'static {
 }
 
 /// Failure modes for [`TileSource::load_tile_bytes`].
-///
-/// `Io` and `Decode` carry [`String`] payloads rather than concrete error
-/// types so the trait surface stays free of crate-specific dependencies
-/// (e.g. `std::io::Error` for filesystem sources, network errors for
-/// remote sources) -- callers stringify on the way in.
-#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[derive(Debug, thiserror::Error)]
 pub enum TileSourceError {
     /// The requested tile has no backing data in this source.
     #[error("tile not found")]
     NotFound,
     /// The underlying I/O subsystem failed.
     #[error("tile I/O error: {0}")]
-    Io(String),
+    Io(#[from] std::io::Error),
     /// The bytes were read but did not decode as a valid ATIL blob.
     #[error("tile decode error: {0}")]
     Decode(String),
@@ -145,7 +140,7 @@ impl TileSource for FilesystemTileSource {
             match tokio::fs::read(&path).await {
                 Ok(bytes) => Ok(bytes),
                 Err(err) if err.kind() == std::io::ErrorKind::NotFound => Err(TileSourceError::NotFound),
-                Err(err) => Err(TileSourceError::Io(err.to_string())),
+                Err(err) => Err(TileSourceError::Io(err)),
             }
         })
     }

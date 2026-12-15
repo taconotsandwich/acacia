@@ -48,7 +48,7 @@ pub enum PlatformBuildError {
     /// The build was cancelled via the shared cancel handle.
     Cancelled,
     /// The CLI exited non-zero.
-    Failed {
+    NonZeroExit {
         code: Option<i32>,
     },
 }
@@ -61,10 +61,10 @@ impl std::fmt::Display for PlatformBuildError {
             Self::Spawn(detail) => write!(f, "Could not launch the acacia CLI: {detail}"),
             Self::InvalidOptions(detail) => write!(f, "{detail}"),
             Self::Cancelled => write!(f, "Build cancelled."),
-            Self::Failed { code: Some(code) } => {
+            Self::NonZeroExit { code: Some(code) } => {
                 write!(f, "Build failed (acacia exited with code {code}).")
             }
-            Self::Failed { code: None } => write!(f, "Build failed."),
+            Self::NonZeroExit { code: None } => write!(f, "Build failed."),
         }
     }
 }
@@ -162,7 +162,7 @@ pub fn run_platform_build_blocking(
 
     let status = run_streaming_command(command, cancel, on_line)?;
     if !status.success() {
-        return Err(PlatformBuildError::Failed { code: status.code() });
+        return Err(PlatformBuildError::NonZeroExit { code: status.code() });
     }
     let verb = if params.run { "ran" } else { "built" };
     Ok(PlatformBuildSummary {

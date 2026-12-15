@@ -107,12 +107,12 @@ impl GraphCompileOutput {
 
 #[derive(Debug, thiserror::Error)]
 #[error("graph compilation failed: {message}")]
-pub struct GraphCompileFailure {
+pub struct GraphCompileError {
     pub message: String,
     pub diagnostics: GraphDiagnostics,
 }
 
-impl GraphCompileFailure {
+impl GraphCompileError {
     pub fn new(message: impl Into<String>) -> Self {
         Self {
             message: message.into(),
@@ -129,7 +129,7 @@ pub trait GraphCompiler: Send + Sync {
         &self,
         graph: &GraphDocument,
         context: &mut GraphCompileContext<'_>,
-    ) -> Result<GraphCompileOutput, GraphCompileFailure>;
+    ) -> Result<GraphCompileOutput, GraphCompileError>;
 }
 
 #[derive(Debug, thiserror::Error)]

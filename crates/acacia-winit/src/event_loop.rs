@@ -36,7 +36,7 @@ use std::{cell::Cell, rc::Rc};
 
 #[cfg(any(not(target_os = "ios"), test))]
 use acacia_app::AppExit;
-use acacia_app::{App, FrameExecution, FrameWork, ShutdownFailure};
+use acacia_app::{App, FrameExecution, FrameWork, ShutdownError};
 use acacia_core::Rect;
 use acacia_gpu::surface::Surface;
 #[cfg(not(target_arch = "wasm32"))]
@@ -65,12 +65,12 @@ pub enum WinitError {
     #[error("event loop failed: {0}")]
     EventLoop(#[from] winit::error::EventLoopError),
     #[error("application shutdown failed: {0}")]
-    Shutdown(#[from] ShutdownFailure),
+    Shutdown(#[from] ShutdownError),
     #[error("event loop failed: {event_loop}; application shutdown also failed: {shutdown}")]
     EventLoopAndShutdown {
         #[source]
         event_loop: winit::error::EventLoopError,
-        shutdown: ShutdownFailure,
+        shutdown: ShutdownError,
     },
     #[error("failed to create window: {0}")]
     OsError(#[from] winit::error::OsError),
@@ -149,7 +149,7 @@ fn requested_exit_code(app: &App) -> Option<i32> {
 
 struct AppOwner {
     app: Option<App>,
-    shutdown_failure: Option<ShutdownFailure>,
+    shutdown_failure: Option<ShutdownError>,
     shutdown_failure_observed: bool,
 }
 
@@ -170,7 +170,7 @@ impl AppOwner {
         self.shutdown_failure = app.shutdown().err();
     }
 
-    fn observe_shutdown_failure(&mut self) -> Option<ShutdownFailure> {
+    fn observe_shutdown_failure(&mut self) -> Option<ShutdownError> {
         self.shutdown();
         let failure = self.shutdown_failure.clone();
         self.shutdown_failure_observed |= failure.is_some();

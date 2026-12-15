@@ -2,7 +2,7 @@
 use acacia_app::App;
 
 #[cfg(not(target_arch = "wasm32"))]
-use crate::{RuntimeConfig, StartupFailure};
+use crate::{RuntimeConfig, StartupError};
 
 /// Where a player's frames go: to the window it opens, or only to the frame
 /// targets its host renders into and reads back, presented on a screen the
@@ -33,7 +33,7 @@ pub enum PlayerGraphics {
 pub enum PlayerCompositionError {
     #[cfg(not(target_arch = "wasm32"))]
     #[error("{0}")]
-    Startup(#[source] StartupFailure),
+    Startup(#[source] StartupError),
     #[cfg(feature = "acacia-rendering")]
     #[error("baked renderer pipeline payload is malformed: {0}")]
     MalformedBakedRenderer(#[source] acacia_render::RenderConfigError),
@@ -67,7 +67,7 @@ impl PlayerComposition {
     /// plugins, drawing with `graphics`.
     pub fn add_plugins(&self, app: &mut App, graphics: PlayerGraphics) -> Result<(), PlayerCompositionError> {
         crate::plugins::add_platform_plugins_for_config(app, &self.config, graphics);
-        match app.world.get_resource::<StartupFailure>() {
+        match app.world.get_resource::<StartupError>() {
             Some(failure) => Err(PlayerCompositionError::Startup(failure.clone())),
             None => Ok(()),
         }

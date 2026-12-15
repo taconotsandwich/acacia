@@ -114,7 +114,7 @@ impl MontagePlayer {
         skeleton_id: AssetId,
         skeleton: Skeleton,
     ) -> Result<Self, MontageAuthoringError> {
-        let source_error = |error: String| MontageAuthoringError::Source(error);
+        let source_error = |error: String| MontageAuthoringError::MontageSource(error);
         let montage_id = AssetId::new();
         let bytes =
             acacia_animation3d::asset_codec::encode(&montage).map_err(|error| source_error(error.to_string()))?;

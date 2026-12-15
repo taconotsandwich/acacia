@@ -1,7 +1,7 @@
 use crate::{
-    EditorContext, EditorContextError, EditorGui,
+    EditorContext, EditorContextError, EditorGui, EditorSessionError,
     gui::{GuiOwner, GuiState, Surface},
-    session::catch_callback,
+    session::{catch_callback, catch_panic},
 };
 use acacia_script_rs::editor::EditorDeclaration;
 use acacia_ui_api::presentation::UIActionEvent;
@@ -122,11 +122,11 @@ pub trait SettingsPage: Sized + 'static {
 
 #[doc(hidden)]
 pub trait PanelInstance {
-    fn created(&mut self, viewport: &str) -> Result<(), String>;
-    fn gui(&mut self, surface: Rc<Surface>, state: Rc<GuiState>) -> Result<(), String>;
+    fn created(&mut self, viewport: &str) -> Result<(), EditorSessionError>;
+    fn gui(&mut self, surface: Rc<Surface>, state: Rc<GuiState>) -> Result<(), EditorSessionError>;
     fn visible(&self) -> bool;
-    fn leave(&mut self) -> Result<(), String>;
-    fn action(&mut self, action: UIActionEvent<'_>) -> Result<(), String>;
+    fn leave(&mut self) -> Result<(), EditorSessionError>;
+    fn action(&mut self, action: UIActionEvent<'_>) -> Result<(), EditorSessionError>;
     fn clear(&mut self);
 }
 
@@ -140,24 +140,26 @@ struct Page<T: SettingsPage> {
 }
 
 impl<T: EditorOverlay> PanelInstance for Overlay<T> {
-    fn created(&mut self, viewport: &str) -> Result<(), String> {
-        self.value.on_created(viewport).map_err(|error| error.to_string())
+    fn created(&mut self, viewport: &str) -> Result<(), EditorSessionError> {
+        self.value.on_created(viewport).map_err(EditorSessionError::Callback)
     }
-    fn gui(&mut self, surface: Rc<Surface>, state: Rc<GuiState>) -> Result<(), String> {
+    fn gui(&mut self, surface: Rc<Surface>, state: Rc<GuiState>) -> Result<(), EditorSessionError> {
         let gui = EditorGui::for_owner(GuiOwner::Surface(surface), state);
         self.gui = Some(gui.clone());
-        self.value.create_panel_content(&gui).map_err(|error| error.to_string())
+        self.value
+            .create_panel_content(&gui)
+            .map_err(EditorSessionError::Callback)
     }
     fn visible(&self) -> bool {
         self.value.visible()
     }
-    fn leave(&mut self) -> Result<(), String> {
-        self.value.on_will_be_destroyed().map_err(|error| error.to_string())
+    fn leave(&mut self) -> Result<(), EditorSessionError> {
+        self.value.on_will_be_destroyed().map_err(EditorSessionError::Callback)
     }
-    fn action(&mut self, action: UIActionEvent<'_>) -> Result<(), String> {
+    fn action(&mut self, action: UIActionEvent<'_>) -> Result<(), EditorSessionError> {
         self.gui
             .as_ref()
-            .ok_or("The overlay has no GUI")?
+            .ok_or(EditorSessionError::PanelNoGui { kind: "overlay" })?
             .dispatch(&mut self.value, action)
     }
     fn clear(&mut self) {
@@ -165,24 +167,24 @@ impl<T: EditorOverlay> PanelInstance for Overlay<T> {
     }
 }
 impl<T: SettingsPage> PanelInstance for Page<T> {
-    fn created(&mut self, _: &str) -> Result<(), String> {
+    fn created(&mut self, _: &str) -> Result<(), EditorSessionError> {
         Ok(())
     }
-    fn gui(&mut self, surface: Rc<Surface>, state: Rc<GuiState>) -> Result<(), String> {
+    fn gui(&mut self, surface: Rc<Surface>, state: Rc<GuiState>) -> Result<(), EditorSessionError> {
         let gui = EditorGui::for_owner(GuiOwner::Surface(surface), state);
         self.gui = Some(gui.clone());
-        self.value.create_gui(&gui).map_err(|error| error.to_string())
+        self.value.create_gui(&gui).map_err(EditorSessionError::Callback)
     }
     fn visible(&self) -> bool {
         true
     }
-    fn leave(&mut self) -> Result<(), String> {
-        self.value.on_deactivate().map_err(|error| error.to_string())
+    fn leave(&mut self) -> Result<(), EditorSessionError> {
+        self.value.on_deactivate().map_err(EditorSessionError::Callback)
     }
-    fn action(&mut self, action: UIActionEvent<'_>) -> Result<(), String> {
+    fn action(&mut self, action: UIActionEvent<'_>) -> Result<(), EditorSessionError> {
         self.gui
             .as_ref()
-            .ok_or("The settings page has no GUI")?
+            .ok_or(EditorSessionError::PanelNoGui { kind: "settings page" })?
             .dispatch(&mut self.value, action)
     }
     fn clear(&mut self) {
@@ -229,6 +231,51 @@ impl EditorOverlayRegistry {
     }
 }
 
+#[derive(Debug)]
+pub(super) struct PanelOpenError {
+    primary: EditorSessionError,
+    cleanup: Vec<String>,
+}
+
+impl fmt::Display for PanelOpenError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}", self.primary)?;
+        for failure in &self.cleanup {
+            write!(f, "\n{failure}")?;
+        }
+        Ok(())
+    }
+}
+
+impl std::error::Error for PanelOpenError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        Some(&self.primary)
+    }
+}
+
+impl From<EditorSessionError> for PanelOpenError {
+    fn from(primary: EditorSessionError) -> Self {
+        Self {
+            primary,
+            cleanup: Vec::new(),
+        }
+    }
+}
+
+impl From<crate::session::CallbackPanic> for PanelOpenError {
+    fn from(panic: crate::session::CallbackPanic) -> Self {
+        Self::from(EditorSessionError::from(panic))
+    }
+}
+
+fn panel_target_id(target: &crate::native::GuiTarget) -> String {
+    match target {
+        crate::native::GuiTarget::Window { id } | crate::native::GuiTarget::Overlay { id, .. } => id.clone(),
+        crate::native::GuiTarget::SettingsPage { path } => path.clone(),
+        crate::native::GuiTarget::Inspector { section } => section.clone(),
+    }
+}
+
 pub(super) type Code = Rc<RefCell<Box<dyn PanelInstance>>>;
 pub(super) struct LivePanel {
     surface: Rc<Surface>,
@@ -236,35 +283,40 @@ pub(super) struct LivePanel {
     code: Code,
 }
 impl LivePanel {
-    fn new(context: EditorContext, target: crate::native::GuiTarget, code: Code) -> Result<Rc<Self>, String> {
+    fn new(context: EditorContext, target: crate::native::GuiTarget, code: Code) -> Result<Rc<Self>, PanelOpenError> {
         let panel = Rc::new(Self {
             surface: Surface::new(context, target)?,
             gui: Rc::default(),
             code,
         });
         let result = panel.invoke(|code| code.gui(panel.surface.clone(), panel.gui.clone()));
-        if let Err(error) = result {
+        if let Err(primary) = result {
             let mut cleanup = panel.retire();
-            cleanup.extend(
-                catch_callback(|| {
-                    drop(panel);
-                    Ok(())
-                })
-                .err(),
-            );
-            return Err(std::iter::once(error).chain(cleanup).collect::<Vec<_>>().join("\n"));
+            cleanup.extend(catch_callback(|| drop(panel)).err().map(|panic| panic.0));
+            return Err(PanelOpenError { primary, cleanup });
         }
         Ok(panel)
     }
-    fn invoke<R>(&self, callback: impl FnOnce(&mut dyn PanelInstance) -> Result<R, String>) -> Result<R, String> {
+    fn invoke<R>(
+        &self,
+        callback: impl FnOnce(&mut dyn PanelInstance) -> Result<R, EditorSessionError>,
+    ) -> Result<R, EditorSessionError> {
         let mut code = self
             .code
             .try_borrow_mut()
-            .map_err(|_| "This editor panel callback is already running")?;
-        catch_callback(|| callback(code.as_mut()))
+            .map_err(|_| EditorSessionError::CallbackReentered {
+                kind: "editor panel",
+                id: panel_target_id(&self.surface.target),
+            })?;
+        catch_panic(|| callback(code.as_mut()), EditorSessionError::CallbackPanicked)
     }
     fn retire(&self) -> Vec<String> {
-        let mut errors: Vec<_> = self.invoke(|code| code.leave()).err().into_iter().collect();
+        let mut errors: Vec<_> = self
+            .invoke(|code| code.leave())
+            .err()
+            .map(|error| error.to_string())
+            .into_iter()
+            .collect();
         self.surface.active.set(false);
         errors.extend(self.gui.clear());
         errors.extend(
@@ -272,7 +324,8 @@ impl LivePanel {
                 code.clear();
                 Ok(())
             })
-            .err(),
+            .err()
+            .map(|error| error.to_string()),
         );
         errors
     }

@@ -13,7 +13,8 @@ use thiserror::Error;
 
 use super::schema::{ZoneSchemaCatalog, ZoneSchemaOrigin};
 use super::values::{
-    format_field_display, parse_and_validate_field_value, validate_field_value, zone_field_value_to_toml_edit,
+    ZoneFieldValueError, format_field_display, parse_and_validate_field_value, validate_field_value,
+    zone_field_value_to_toml_edit,
 };
 
 /// Errors produced when inspecting or editing a `ZoneProfile` `.acaciadata` document.
@@ -30,7 +31,7 @@ pub enum ZoneProfileError {
     #[error("unknown field '{field}' on zone override '{type_name}'")]
     UnknownField { type_name: String, field: String },
     #[error("{0}")]
-    Validation(String),
+    Validation(#[from] ZoneFieldValueError),
     #[error(transparent)]
     Zone(#[from] ZoneError),
 }
@@ -160,8 +161,7 @@ impl ZoneProfileDocument {
             let mut inline = toml_edit::InlineTable::new();
             inline.insert("name", toml_edit::Value::from(field.name.as_str()));
             inline.insert("overrides", toml_edit::Value::from(false));
-            let val = zone_field_value_to_toml_edit(&field.default_value)
-                .map_err(|error| ZoneProfileError::Validation(error.to_string()))?;
+            let val = zone_field_value_to_toml_edit(&field.default_value)?;
             inline.insert("value", val);
             fields_array.push_formatted(toml_edit::Value::InlineTable(inline));
         }
@@ -226,8 +226,7 @@ impl ZoneProfileDocument {
         if current_field.overrides == overrides {
             return Ok(false);
         }
-        let val = zone_field_value_to_toml_edit(&current_field.value)
-            .map_err(|error| ZoneProfileError::Validation(error.to_string()))?;
+        let val = zone_field_value_to_toml_edit(&current_field.value)?;
         let mut next_doc = self.doc.clone();
         upsert_block_field(&mut next_doc, type_name, &field_schema.name, overrides, val)?;
         self.commit_next_doc(next_doc, catalog)?;
@@ -244,10 +243,8 @@ impl ZoneProfileDocument {
         project_dir: Option<&Path>,
     ) -> Result<bool, ZoneProfileError> {
         let field_schema = require_known_field(catalog, type_name, field_name)?;
-        let parsed = parse_and_validate_field_value(field_schema, raw_value, project_dir)
-            .map_err(|error| ZoneProfileError::Validation(error.to_string()))?;
-        validate_field_value(field_schema, &parsed, project_dir)
-            .map_err(|error| ZoneProfileError::Validation(error.to_string()))?;
+        let parsed = parse_and_validate_field_value(field_schema, raw_value, project_dir)?;
+        validate_field_value(field_schema, &parsed, project_dir)?;
 
         let current_block = self
             .blocks
@@ -269,8 +266,7 @@ impl ZoneProfileDocument {
             return Ok(false);
         }
 
-        let val =
-            zone_field_value_to_toml_edit(&parsed).map_err(|error| ZoneProfileError::Validation(error.to_string()))?;
+        let val = zone_field_value_to_toml_edit(&parsed)?;
         let mut next_doc = self.doc.clone();
         upsert_block_field(&mut next_doc, type_name, field_name, current_overrides, val)?;
         self.commit_next_doc(next_doc, catalog)?;

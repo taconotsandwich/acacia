@@ -361,6 +361,14 @@ fn native_library_error_display_and_source() {
     assert!(io_err.to_string().contains("/tmp/missing.so"));
     assert!(io_err.to_string().contains("missing file"));
 
+    let parse_err = NativeLibraryError::Parse {
+        path: PathBuf::from("/tmp/bad.so"),
+        source: goblin::error::Error::Malformed("truncated".to_owned()),
+    };
+    assert!(parse_err.source().is_some());
+    assert!(parse_err.to_string().contains("/tmp/bad.so"));
+    assert!(parse_err.to_string().contains("truncated"));
+
     let cases: Vec<(NativeLibraryError, &[&str])> = vec![
         (
             NativeLibraryError::TooLarge {
@@ -369,13 +377,6 @@ fn native_library_error_display_and_source() {
                 max_byte_length: 50,
             },
             &["/tmp/big.so", "100", "50"],
-        ),
-        (
-            NativeLibraryError::Parse {
-                path: PathBuf::from("/tmp/bad.so"),
-                reason: "truncated".to_owned(),
-            },
-            &["/tmp/bad.so", "truncated"],
         ),
         (
             NativeLibraryError::UniversalBinary {

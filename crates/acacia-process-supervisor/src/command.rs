@@ -63,7 +63,7 @@ fn wait_for_lock(
                 file = waiting;
                 thread::sleep(POLL_INTERVAL);
             }
-            Err(TryLockError::Error(error)) => {
+            Err(TryLockError::Io(error)) => {
                 return Err(failure(
                     ProcessRunErrorKind::Wait,
                     &format!("{description}: {error}"),

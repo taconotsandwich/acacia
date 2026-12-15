@@ -46,9 +46,9 @@ impl Asset for UIVectorImage {
 #[derive(Debug, thiserror::Error)]
 pub enum UIVectorImageError {
     #[error("vector image encode failed: {0}")]
-    Encode(String),
+    Encode(#[source] acacia_binary::BinaryError),
     #[error("vector image decode failed: {0}")]
-    Decode(String),
+    Decode(#[source] acacia_binary::BinaryError),
     #[error("vector image schema {found} is not the supported schema {expected}")]
     UnsupportedSchemaVersion { found: u32, expected: u32 },
     #[error("vector image is invalid: {0}")]
@@ -77,13 +77,13 @@ impl UIVectorImage {
             schema_version: UI_VECTOR_IMAGE_SCHEMA_VERSION,
             image: self,
         };
-        typed_payload::encode(Self::TYPE_NAME, &payload).map_err(|error| UIVectorImageError::Encode(error.to_string()))
+        typed_payload::encode(Self::TYPE_NAME, &payload).map_err(UIVectorImageError::Encode)
     }
 
     /// The image `bytes` describe, or why they describe none.
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, UIVectorImageError> {
-        let (version, _) = typed_payload::decode_prefix::<u32>(Self::TYPE_NAME, bytes)
-            .map_err(|error| UIVectorImageError::Decode(error.to_string()))?;
+        let (version, _) =
+            typed_payload::decode_prefix::<u32>(Self::TYPE_NAME, bytes).map_err(UIVectorImageError::Decode)?;
         if version != UI_VECTOR_IMAGE_SCHEMA_VERSION {
             return Err(UIVectorImageError::UnsupportedSchemaVersion {
                 found: version,
@@ -93,8 +93,7 @@ impl UIVectorImage {
         let Payload {
             schema_version: _schema_version,
             image,
-        } = typed_payload::decode(Self::TYPE_NAME, bytes)
-            .map_err(|error| UIVectorImageError::Decode(error.to_string()))?;
+        } = typed_payload::decode(Self::TYPE_NAME, bytes).map_err(UIVectorImageError::Decode)?;
         image.validate()?;
         Ok(image)
     }

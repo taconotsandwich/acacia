@@ -9,7 +9,7 @@ use acacia_binary::binary_value;
 use acacia_binary::value::Value;
 use acacia_core::AssetId;
 use acacia_graph::{
-    DescriptorRef, EdgeId, GraphAssetResolveError, GraphAssetResolver, GraphCompileContext, GraphCompileFailure,
+    DescriptorRef, EdgeId, GraphAssetResolveError, GraphAssetResolver, GraphCompileContext, GraphCompileError,
     GraphCompileOutput, GraphCompiler, GraphDiagnostic, GraphDocument, GraphEdge, GraphElementId, GraphEndpoint,
     GraphId, GraphNode, GraphSchema, GraphSchemaProvider, GraphTargetProfile, GraphValue, NodeId,
 };
@@ -213,7 +213,7 @@ impl GraphAssetResolver for KnownAssets {
 fn compile_with(
     document: &GraphDocument,
     assets: &[AssetId],
-) -> (Result<GraphCompileOutput, GraphCompileFailure>, Vec<AssetId>) {
+) -> (Result<GraphCompileOutput, GraphCompileError>, Vec<AssetId>) {
     let target = GraphTargetProfile::default();
     let mut resolver = KnownAssets(assets.to_vec());
     let mut context = GraphCompileContext::new(&target, &mut resolver);

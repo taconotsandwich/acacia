@@ -1,7 +1,7 @@
 use acacia_script_rs::editor::EditorDeclarationKind;
 use serde_json::{Value, json};
 
-use super::{EditorPluginSession, catch_callback, invoke_callback};
+use super::{EditorPluginSession, invoke_callback, invoke_raw_callback};
 use crate::{EditorSessionError, plugins::PluginScope};
 
 impl EditorPluginSession {
@@ -23,13 +23,13 @@ impl EditorPluginSession {
             if disabled.contains(&validator.method) {
                 continue;
             }
-            match catch_callback(|| (validator.invoke)("")) {
+            match invoke_raw_callback(validator.invoke, "") {
                 Ok(value) if value == "true" => {}
                 Ok(value) if value == "false" => disabled.push(validator.method),
                 result => {
                     let error = result
                         .err()
-                        .unwrap_or_else(|| "Expected a boolean validator result".into());
+                        .map_or_else(|| "Expected a boolean validator result".to_owned(), |e| e.to_string());
                     failures.push(format!(
                         "Rust editor menu validator for '{}' failed: {error}",
                         validator.method
@@ -69,10 +69,10 @@ pub(super) fn execute(plugins: &PluginScope, context: &Value) -> Result<Value, E
     } else {
         context.clone()
     };
-    invoke_callback(plugins, "command", "", id, &arguments.to_string()).map_err(|detail| {
+    invoke_callback(plugins, "command", "", id, &arguments.to_string()).map_err(|error| {
         EditorSessionError::CommandCallback {
             id: id.to_owned(),
-            detail,
+            detail: error.to_string(),
         }
     })?;
     Ok(Value::Null)

@@ -74,14 +74,17 @@ impl Tools {
                 ));
                 continue;
             }
-            let created = catch_callback(|| {
-                let mut tool = (factory.create)();
-                tool.on_enable().map_err(|error| error.to_string())?;
-                Ok(Entry {
-                    id: factory.id,
-                    tool: Rc::new(RefCell::new(tool)),
-                })
-            });
+            let created = catch_panic(
+                || {
+                    let mut tool = (factory.create)();
+                    tool.on_enable().map_err(EditorSessionError::Callback)?;
+                    Ok(Entry {
+                        id: factory.id,
+                        tool: Rc::new(RefCell::new(tool)),
+                    })
+                },
+                EditorSessionError::CallbackPanicked,
+            );
             match created {
                 Ok(entry) if self.0.borrow().enabled => self.0.borrow_mut().entries.push(entry),
                 Ok(entry) => {
@@ -221,10 +224,7 @@ impl Tools {
             if let Err(error) = call(&entry, |tool| tool.on_disable()) {
                 failures.push(format!("Editor tool '{}' failed to disable: {error}", entry.id));
             }
-            if let Err(error) = catch_callback(|| {
-                drop(entry);
-                Ok(())
-            }) {
+            if let Err(error) = catch_callback(|| drop(entry)) {
                 failures.push(format!("Dropping an editor tool failed: {error}"));
             }
         }

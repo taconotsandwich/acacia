@@ -7,7 +7,7 @@ use acacia_core::AssetId;
 use acacia_core::{PortCapacity, PortDirection};
 use acacia_graph::{
     DescriptorRef, EdgeId, GraphAssetResolveError, GraphAssetResolver, GraphAssetValue, GraphCompileContext,
-    GraphCompileFailure, GraphCompileOutput, GraphCompiler, GraphDiagnostics, GraphDocument, GraphEdge, GraphElementId,
+    GraphCompileError, GraphCompileOutput, GraphCompiler, GraphDiagnostics, GraphDocument, GraphEdge, GraphElementId,
     GraphEndpoint, GraphId, GraphMapValue, GraphPort, GraphSchema, GraphSchemaProvider, GraphTargetProfile,
     GraphValue as Authored, NodeKindDescriptor, PortId, descriptor,
 };
@@ -201,7 +201,7 @@ impl GraphAssetResolver for Accept {
     }
 }
 
-fn compile(graph: &GraphDocument) -> Result<GraphCompileOutput, GraphCompileFailure> {
+fn compile(graph: &GraphDocument) -> Result<GraphCompileOutput, GraphCompileError> {
     let target = GraphTargetProfile::default();
     let mut resolver = Accept;
     let mut context = GraphCompileContext::new(&target, &mut resolver);
@@ -456,7 +456,7 @@ fn clip_id() -> AssetId {
     AssetId::from_stable_name("asset://test/tone")
 }
 
-fn diagnostics_of(result: Result<GraphCompileOutput, GraphCompileFailure>) -> GraphDiagnostics {
+fn diagnostics_of(result: Result<GraphCompileOutput, GraphCompileError>) -> GraphDiagnostics {
     match result {
         Ok(_) => panic!("the graph compiled"),
         Err(failure) => failure.diagnostics,

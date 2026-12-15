@@ -1,7 +1,7 @@
 use super::*;
 use crate::dynamic_source::{
-    UIDynamicFrame, UIDynamicFramePayload, UIDynamicImageSources, UIDynamicSourceFormat, UIDynamicTextureFrame,
-    UiDynamicSourceRefusal,
+    UIDynamicFrame, UIDynamicFramePayload, UIDynamicImageSources, UIDynamicSourceError, UIDynamicSourceFormat,
+    UIDynamicTextureFrame,
 };
 
 impl UIGpuBuffers {
@@ -26,12 +26,12 @@ impl UIGpuBuffers {
         sources: &UIDynamicImageSources,
         id: UIDynamicSourceId,
         frame: UIDynamicFrame<'_>,
-    ) -> Result<(), UiDynamicSourceRefusal> {
+    ) -> Result<(), UIDynamicSourceError> {
         let format = sources.admit(id, &frame)?;
         if let UIDynamicFramePayload::Yuv420Planar(planes) = frame.payload {
             return self
                 .submit_planar_frame(gpu, pipeline_res, id, &frame, planes)
-                .map_err(UiDynamicSourceRefusal::Gpu);
+                .map_err(UIDynamicSourceError::Gpu);
         }
         if let UIDynamicFramePayload::Nv12(nv12) = frame.payload {
             return self.submit_nv12_frame(gpu, pipeline_res, id, frame.revision, nv12);
@@ -69,7 +69,7 @@ impl UIGpuBuffers {
         if needs_texture {
             let entry = self
                 .create_dynamic_entry(gpu, pipeline_res, format, frame.width, frame.height)
-                .map_err(UiDynamicSourceRefusal::Gpu)?;
+                .map_err(UIDynamicSourceError::Gpu)?;
             self.sources.insert(key.clone(), entry);
         }
 
@@ -96,7 +96,7 @@ impl UIGpuBuffers {
                 depth_or_array_layers: 1,
             },
         )
-        .map_err(UiDynamicSourceRefusal::Gpu)?;
+        .map_err(UIDynamicSourceError::Gpu)?;
         entry.revision = Some(frame.revision);
         Ok(())
     }
@@ -110,10 +110,10 @@ impl UIGpuBuffers {
         id: UIDynamicSourceId,
         revision: u64,
         texture: UIDynamicTextureFrame<'_>,
-    ) -> Result<(), UiDynamicSourceRefusal> {
+    ) -> Result<(), UIDynamicSourceError> {
         let frame = texture.frame;
         if frame.device != gpu.id() {
-            return Err(UiDynamicSourceRefusal::ForeignDevice);
+            return Err(UIDynamicSourceError::ForeignDevice);
         }
         let key = UIImageSource::Dynamic(id);
         if self.sources.get(&key).is_some_and(|entry| {
@@ -122,10 +122,10 @@ impl UIGpuBuffers {
             return Ok(());
         }
         let Some(view) = frame.view.whole() else {
-            return Err(UiDynamicSourceRefusal::UnsupportedFormat(frame.format));
+            return Err(UIDynamicSourceError::UnsupportedFormat(frame.format));
         };
         let bind_groups = super::images::image_source_bind_groups(gpu, pipeline_res, view, "ui_texture_source_bg")
-            .map_err(UiDynamicSourceRefusal::Gpu)?;
+            .map_err(UIDynamicSourceError::Gpu)?;
         self.sources.insert(
             key,
             ImageTextureEntry {

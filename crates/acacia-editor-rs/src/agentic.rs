@@ -98,22 +98,19 @@ impl Invocations {
     fn poll(&self, id: &str) -> Result<AgenticInvocation, EditorSessionError> {
         let mut invocation = self.take(id)?;
         let polled =
-            crate::session::catch_callback(|| Ok(invocation.as_mut().poll(&mut Context::from_waker(Waker::noop()))))
-                .unwrap_or_else(|error| Poll::Ready(Err(AgenticError::new("tool_panicked", error))));
+            crate::session::catch_callback(|| invocation.as_mut().poll(&mut Context::from_waker(Waker::noop())))
+                .unwrap_or_else(|panic| Poll::Ready(Err(AgenticError::new("tool_panicked", panic.0))));
         Ok(match polled {
             Poll::Pending => {
                 self.0.borrow_mut().insert(id.into(), invocation);
                 AgenticInvocation::Pending
             }
             Poll::Ready(result) => {
-                let dropped = crate::session::catch_callback(|| {
-                    drop(invocation);
-                    Ok(())
-                });
+                let dropped = crate::session::catch_callback(|| drop(invocation));
                 AgenticInvocation::Complete {
                     outcome: AgenticOutcome::from(
                         dropped
-                            .map_err(|error| AgenticError::new("tool_panicked", error))
+                            .map_err(|panic| AgenticError::new("tool_panicked", panic.0))
                             .and(result),
                     ),
                 }
@@ -124,14 +121,11 @@ impl Invocations {
     // Dropping a future stops it, so a Rust tool cannot ignore cancellation.
     fn stop(&self, id: &str, reason: AgenticError) -> Result<AgenticInvocation, EditorSessionError> {
         let invocation = self.take(id)?;
-        let result = crate::session::catch_callback(|| {
-            drop(invocation);
-            Ok(())
-        });
+        let result = crate::session::catch_callback(|| drop(invocation));
         Ok(AgenticInvocation::Complete {
             outcome: AgenticOutcome::from(Err(match result {
                 Ok(()) => reason,
-                Err(error) => AgenticError::new("tool_panicked", error),
+                Err(panic) => AgenticError::new("tool_panicked", panic.0),
             })),
         })
     }
@@ -141,11 +135,9 @@ impl Invocations {
         pending
             .into_values()
             .filter_map(|invocation| {
-                crate::session::catch_callback(|| {
-                    drop(invocation);
-                    Ok(())
-                })
-                .err()
+                crate::session::catch_callback(|| drop(invocation))
+                    .err()
+                    .map(|panic| panic.0)
             })
             .collect()
     }

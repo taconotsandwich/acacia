@@ -150,7 +150,7 @@ fn ordinary_compiler_failure_keeps_both_diagnostic_streams() {
         &|| false,
     )
     .unwrap_err();
-    assert!(matches!(&error, ShaderLibraryBuildError::Other(_)));
+    assert!(matches!(&error, ShaderLibraryBuildError::Build(_)));
     let message = error.to_string();
     assert!(message.contains("compiler-note"));
     assert!(message.contains("invalid-shader"));

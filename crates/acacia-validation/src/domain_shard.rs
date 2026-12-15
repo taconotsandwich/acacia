@@ -309,8 +309,7 @@ impl ValidationDomainShard {
     }
 
     pub fn parse_canonical(bytes: &[u8]) -> Result<Self, DomainShardParseError> {
-        let shard =
-            serde_json::from_slice::<Self>(bytes).map_err(|error| DomainShardParseError::Json(error.to_string()))?;
+        let shard = serde_json::from_slice::<Self>(bytes).map_err(DomainShardParseError::Json)?;
         let canonical = shard.canonical_bytes().map_err(DomainShardParseError::Validation)?;
         if canonical != bytes {
             return Err(DomainShardParseError::NonCanonical);
@@ -371,9 +370,9 @@ impl fmt::Display for DomainShardValidationError {
 
 impl std::error::Error for DomainShardValidationError {}
 
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Debug)]
 pub enum DomainShardParseError {
-    Json(String),
+    Json(serde_json::Error),
     Validation(DomainShardValidationError),
     NonCanonical,
 }
@@ -388,7 +387,15 @@ impl fmt::Display for DomainShardParseError {
     }
 }
 
-impl std::error::Error for DomainShardParseError {}
+impl std::error::Error for DomainShardParseError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Json(error) => Some(error),
+            Self::Validation(error) => Some(error),
+            Self::NonCanonical => None,
+        }
+    }
+}
 
 #[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub enum DomainShardMergeIssue {

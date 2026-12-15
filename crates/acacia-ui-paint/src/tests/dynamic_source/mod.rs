@@ -70,7 +70,7 @@ fn iter_reports_every_registered_source() {
 
 #[test]
 fn a_refusal_says_which_counts_disagreed() {
-    let refusal = UiDynamicSourceRefusal::PixelCountMismatch {
+    let refusal = UIDynamicSourceError::PixelCountMismatch {
         expected: 48,
         found: 12,
     };
@@ -97,7 +97,7 @@ fn an_unregistered_source_is_refused() {
     let sources = UIDynamicImageSources::new();
     assert!(matches!(
         sources.admit(id(1, 0, 1), &frame(1, 1, &[0; 4])),
-        Err(UiDynamicSourceRefusal::Unregistered)
+        Err(UIDynamicSourceError::Unregistered)
     ));
 }
 
@@ -107,11 +107,11 @@ fn a_zero_sized_frame_is_refused() {
     sources.register(id(1, 0, 1), UIDynamicSourceFormat::Rgba8);
     assert!(matches!(
         sources.admit(id(1, 0, 1), &frame(0, 4, &[])),
-        Err(UiDynamicSourceRefusal::ZeroSized)
+        Err(UIDynamicSourceError::ZeroSized)
     ));
     assert!(matches!(
         sources.admit(id(1, 0, 1), &frame(4, 0, &[])),
-        Err(UiDynamicSourceRefusal::ZeroSized)
+        Err(UIDynamicSourceError::ZeroSized)
     ));
 }
 
@@ -121,7 +121,7 @@ fn a_frame_whose_pixels_do_not_match_its_size_is_refused() {
     sources.register(id(1, 0, 1), UIDynamicSourceFormat::Rgba8);
     assert!(matches!(
         sources.admit(id(1, 0, 1), &frame(2, 2, &[0; 12])),
-        Err(UiDynamicSourceRefusal::PixelCountMismatch {
+        Err(UIDynamicSourceError::PixelCountMismatch {
             expected: 16,
             found: 12,
         })
@@ -178,28 +178,28 @@ fn planar_admission_checks_odd_dimensions_strides_and_transforms() {
     planes.v = &[128; 4];
     assert!(matches!(
         sources.admit(source, &offered(planes)),
-        Err(UiDynamicSourceRefusal::InvalidPlane { plane: "V" })
+        Err(UIDynamicSourceError::InvalidPlane { plane: "V" })
     ));
     planes.v = &[128; 5];
     planes.y_stride = 2;
     assert!(matches!(
         sources.admit(source, &offered(planes)),
-        Err(UiDynamicSourceRefusal::InvalidPlane { plane: "Y" })
+        Err(UIDynamicSourceError::InvalidPlane { plane: "Y" })
     ));
     planes.y_stride = 4;
     planes.sample_transform[0] = f32::NAN;
     assert!(matches!(
         sources.admit(source, &offered(planes)),
-        Err(UiDynamicSourceRefusal::NonFiniteTransform)
+        Err(UIDynamicSourceError::NonFiniteTransform)
     ));
     assert!(matches!(
         sources.admit(source, &frame(3, 3, &[0; 36])),
-        Err(UiDynamicSourceRefusal::FormatMismatch)
+        Err(UIDynamicSourceError::FormatMismatch)
     ));
     sources.unregister(source);
     assert!(matches!(
         sources.admit(source, &offered(planes)),
-        Err(UiDynamicSourceRefusal::Unregistered)
+        Err(UIDynamicSourceError::Unregistered)
     ));
 }
 
@@ -210,9 +210,9 @@ fn a_texture_source_holds_no_bytes_and_refuses_packed_pixels() {
     sources.register(id(1, 0, 1), UIDynamicSourceFormat::Texture);
     assert!(matches!(
         sources.admit(id(1, 0, 1), &frame(2, 2, &[0; 16])),
-        Err(UiDynamicSourceRefusal::FormatMismatch)
+        Err(UIDynamicSourceError::FormatMismatch)
     ));
-    let text = UiDynamicSourceRefusal::SizeMismatch {
+    let text = UIDynamicSourceError::SizeMismatch {
         declared: [4, 2],
         found: [8, 6],
     }
@@ -227,7 +227,7 @@ fn an_nv12_source_holds_no_bytes_and_refuses_packed_pixels() {
     sources.register(id(1, 0, 1), UIDynamicSourceFormat::Nv12);
     assert!(matches!(
         sources.admit(id(1, 0, 1), &frame(2, 2, &[0; 16])),
-        Err(UiDynamicSourceRefusal::FormatMismatch)
+        Err(UIDynamicSourceError::FormatMismatch)
     ));
 }
 
@@ -264,7 +264,7 @@ fn nv12_metadata_admission_checks_format_plane_count_size_and_transforms() {
             &transfer,
             &sample
         ),
-        Err(UiDynamicSourceRefusal::UnsupportedFormat(TextureFormat::Rgba8Unorm))
+        Err(UIDynamicSourceError::UnsupportedFormat(TextureFormat::Rgba8Unorm))
     ));
     assert!(matches!(
         admit_nv12_metadata(
@@ -277,7 +277,7 @@ fn nv12_metadata_admission_checks_format_plane_count_size_and_transforms() {
             &transfer,
             &sample
         ),
-        Err(UiDynamicSourceRefusal::UnsupportedFormat(TextureFormat::Nv12))
+        Err(UIDynamicSourceError::UnsupportedFormat(TextureFormat::Nv12))
     ));
     assert!(matches!(
         admit_nv12_metadata(
@@ -290,7 +290,7 @@ fn nv12_metadata_admission_checks_format_plane_count_size_and_transforms() {
             &transfer,
             &sample
         ),
-        Err(UiDynamicSourceRefusal::SizeMismatch {
+        Err(UIDynamicSourceError::SizeMismatch {
             declared: [4, 2],
             found: [8, 2]
         })
@@ -308,6 +308,6 @@ fn nv12_metadata_admission_checks_format_plane_count_size_and_transforms() {
             &transfer,
             &non_finite
         ),
-        Err(UiDynamicSourceRefusal::NonFiniteTransform)
+        Err(UIDynamicSourceError::NonFiniteTransform)
     ));
 }

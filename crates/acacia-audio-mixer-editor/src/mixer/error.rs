@@ -4,7 +4,7 @@
 use std::fmt;
 use std::num::{ParseFloatError, ParseIntError};
 
-use acacia_app::SettingsError;
+use acacia_app::{SettingsDecodeError, SettingsError};
 use acacia_audio::{AudioError, VoiceId};
 use acacia_bindgen::audio_bus_gen::AudioBusGenError;
 
@@ -86,7 +86,7 @@ pub enum MixerPlanError {
     Json(serde_json::Error),
     Audio(AudioError),
     Output(OutputHostError),
-    DecodeSettings(String),
+    DecodeSettings(SettingsDecodeError),
     NoBusesDeclared,
     NoMasterDeclared {
         action: &'static str,
@@ -273,6 +273,12 @@ impl From<OutputHostError> for MixerPlanError {
     }
 }
 
+impl From<SettingsDecodeError> for MixerPlanError {
+    fn from(error: SettingsDecodeError) -> Self {
+        Self::DecodeSettings(error)
+    }
+}
+
 impl fmt::Display for MixerPlanError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
@@ -283,7 +289,7 @@ impl fmt::Display for MixerPlanError {
             Self::Json(error) => write!(f, "{error}"),
             Self::Audio(error) => write!(f, "{error}"),
             Self::Output(error) => write!(f, "{error}"),
-            Self::DecodeSettings(message) => write!(f, "{message}"),
+            Self::DecodeSettings(error) => write!(f, "{error}"),
             Self::NoBusesDeclared => write!(
                 f,
                 "{MIXER_SETTINGS_PATH} declares no [[buses]]. Declare one there to edit the mixer."
@@ -395,6 +401,7 @@ impl std::error::Error for MixerPlanError {
             Self::Json(error) => Some(error),
             Self::Audio(error) => Some(error),
             Self::Output(error) => Some(error),
+            Self::DecodeSettings(error) => Some(error),
             Self::EffectInitFailed { source, .. } => Some(source),
             Self::InvalidBindingIndex { source, .. } => Some(source),
             _ => None,

@@ -77,7 +77,7 @@ fn oracle_app() -> App {
     let mut app = App::new();
     app.add_plugins(MinimalPlugins);
     crate::plugins::add_platform_plugins_for_config(&mut app, &config, crate::PlayerGraphics::default());
-    if let Some(failure) = app.world.get_resource::<StartupFailure>() {
+    if let Some(failure) = app.world.get_resource::<StartupError>() {
         panic!("oracle app failed to start: {}", failure.summary());
     }
     app

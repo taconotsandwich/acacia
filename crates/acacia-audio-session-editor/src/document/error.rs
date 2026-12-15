@@ -1,6 +1,6 @@
 use std::fmt;
 
-use acacia_app::SettingsError;
+use acacia_app::{SettingsDecodeError, SettingsError};
 use acacia_bindgen::audio_bus_gen::AudioBusGenError;
 use acacia_editor_rs::{EditorContextError, EditorGuiError, EditorWindowError, UIPresentationError};
 
@@ -45,7 +45,7 @@ pub enum DocumentError {
         data_type: String,
     },
     BusConfig(AudioBusGenError),
-    SettingsTable(String),
+    SettingsTable(SettingsDecodeError),
     Settings(SettingsError),
 }
 
@@ -103,6 +103,12 @@ impl From<AudioBusGenError> for DocumentError {
     }
 }
 
+impl From<SettingsDecodeError> for DocumentError {
+    fn from(error: SettingsDecodeError) -> Self {
+        Self::SettingsTable(error)
+    }
+}
+
 impl From<SettingsError> for DocumentError {
     fn from(error: SettingsError) -> Self {
         Self::Settings(error)
@@ -116,9 +122,8 @@ impl fmt::Display for DocumentError {
             Self::EditorGui(error) => write!(f, "{error}"),
             Self::UIPresentation(error) => write!(f, "{error}"),
             Self::EditorWindow(error) => write!(f, "{error}"),
-            Self::MissingGui(message) | Self::SettingsTable(message) => {
-                write!(f, "{message}")
-            }
+            Self::MissingGui(message) => write!(f, "{message}"),
+            Self::SettingsTable(error) => write!(f, "{error}"),
             Self::UnexpectedReply { route, expected, reply } => {
                 write!(f, "Route '{route}' did not answer with {expected}: {reply}")
             }
@@ -164,6 +169,7 @@ impl std::error::Error for DocumentError {
             Self::InvalidUtf8(error) => Some(error),
             Self::Io { source, .. } => Some(source),
             Self::BusConfig(error) => Some(error),
+            Self::SettingsTable(error) => Some(error),
             Self::Settings(error) => Some(error),
             _ => None,
         }

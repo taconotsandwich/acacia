@@ -170,7 +170,7 @@ impl fmt::Display for PlaybackError {
 pub enum VideoPresentationError {
     #[cfg(feature = "ui")]
     #[error("the GPU refused a video frame: {0}")]
-    UploadRefused(#[from] acacia_ui_paint::UiDynamicSourceRefusal),
+    UploadRefused(#[from] acacia_ui_paint::UIDynamicSourceError),
     #[error("the GPU refused a video frame")]
     FrameRefused,
 }

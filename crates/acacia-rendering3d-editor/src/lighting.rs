@@ -41,7 +41,7 @@ pub(crate) fn request_reflection_bakes(
             requests
                 .request(entity)
                 .map(|ticket| (id, ticket))
-                .map_err(LightingBakeError::ReflectionRequest)
+                .map_err(LightingBakeError::reflection_request)
         })
         .collect()
 }

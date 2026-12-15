@@ -113,7 +113,7 @@ impl LoopbackTransport {
     fn do_connect(&mut self, peer: SocketAddr) -> Result<LoopbackConnId, TransportError> {
         let mut inner = self.fabric.0.lock().unwrap_or_else(|e| e.into_inner());
         if !inner.inboxes.contains_key(&peer) {
-            return Err(TransportError::Other(format!("no loopback endpoint at {peer}")));
+            return Err(TransportError::Backend(format!("no loopback endpoint at {peer}")));
         }
 
         let local_id = {

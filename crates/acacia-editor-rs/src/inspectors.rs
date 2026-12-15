@@ -188,14 +188,14 @@ impl FieldHandle {
 
 #[doc(hidden)]
 pub trait InspectorGuiInstance {
-    fn create(&mut self) -> Result<(), String>;
-    fn action(&mut self, action: UIActionEvent<'_>) -> Result<(), String>;
+    fn create(&mut self) -> Result<(), crate::EditorSessionError>;
+    fn action(&mut self, action: UIActionEvent<'_>) -> Result<(), crate::EditorSessionError>;
 }
 
 #[doc(hidden)]
 pub trait ComponentInstance {
-    fn enable(&self) -> Result<(), String>;
-    fn disable(&self) -> Result<(), String>;
+    fn enable(&self) -> Result<(), crate::EditorSessionError>;
+    fn disable(&self) -> Result<(), crate::EditorSessionError>;
     fn run(&self, request: &Value) -> Result<Value, crate::EditorSessionError>;
     fn gui(
         self: Rc<Self>,
@@ -206,11 +206,11 @@ pub trait ComponentInstance {
     ) -> Box<dyn InspectorGuiInstance>;
 }
 impl<T: ComponentEditor> ComponentInstance for T {
-    fn enable(&self) -> Result<(), String> {
-        self.on_enable().map_err(|error| error.to_string())
+    fn enable(&self) -> Result<(), crate::EditorSessionError> {
+        self.on_enable().map_err(crate::EditorSessionError::Callback)
     }
-    fn disable(&self) -> Result<(), String> {
-        self.on_disable().map_err(|error| error.to_string())
+    fn disable(&self) -> Result<(), crate::EditorSessionError> {
+        self.on_disable().map_err(crate::EditorSessionError::Callback)
     }
     fn run(&self, request: &Value) -> Result<Value, crate::EditorSessionError> {
         let mut target = InspectorTarget::new(request["values"].clone())
@@ -279,12 +279,12 @@ struct Drawer<T: FieldDrawer> {
     field: FieldHandle,
 }
 impl<T: FieldDrawer> InspectorGuiInstance for Drawer<T> {
-    fn create(&mut self) -> Result<(), String> {
+    fn create(&mut self) -> Result<(), crate::EditorSessionError> {
         self.value
             .create_field_gui(&self.gui, &self.field)
-            .map_err(|error| error.to_string())
+            .map_err(crate::EditorSessionError::Callback)
     }
-    fn action(&mut self, action: UIActionEvent<'_>) -> Result<(), String> {
+    fn action(&mut self, action: UIActionEvent<'_>) -> Result<(), crate::EditorSessionError> {
         self.gui.dispatch(&mut self.value, action)
     }
 }
@@ -328,12 +328,12 @@ pub static EDITOR_INSPECTOR_FACTORIES: [InspectorFactory] = [..];
 pub(crate) fn apply_multi_edit_declarations(
     document: &mut acacia_script_manifest::editor::ManagedEditorDeclarations,
     admits: impl Fn(&'static str) -> bool,
-) -> Result<(), String> {
+) -> Result<(), crate::session::CallbackPanic> {
     for factory in EDITOR_INSPECTOR_FACTORIES
         .iter()
         .filter(|factory| admits(factory.declaration.plugin))
     {
-        let supports = crate::session::catch_callback(|| Ok((factory.supports_multi_edit)()))?;
+        let supports = crate::session::catch_callback(factory.supports_multi_edit)?;
         match factory.declaration.kind {
             acacia_script_rs::editor::EditorDeclarationKind::ComponentEditor(component) => {
                 for entry in &mut document.component_editors {

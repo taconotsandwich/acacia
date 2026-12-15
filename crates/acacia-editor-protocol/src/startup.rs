@@ -124,7 +124,7 @@ impl StartupFiles {
         match FileLock::try_lock_shared(file) {
             Ok(_) => Ok(false),
             Err(TryLockError::WouldBlock(_)) => Ok(true),
-            Err(TryLockError::Error(error)) => Err(error),
+            Err(TryLockError::Io(error)) => Err(error),
         }
     }
 

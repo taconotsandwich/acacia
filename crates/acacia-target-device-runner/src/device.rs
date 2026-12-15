@@ -23,13 +23,13 @@ pub enum TargetKind {
 #[derive(Debug, Eq, PartialEq)]
 pub enum RunnerError {
     Usage(String),
-    Failed(String),
+    DeviceRun(String),
 }
 
 impl From<RunnerError> for String {
     fn from(error: RunnerError) -> Self {
         match error {
-            RunnerError::Usage(message) | RunnerError::Failed(message) => message,
+            RunnerError::Usage(message) | RunnerError::DeviceRun(message) => message,
         }
     }
 }
@@ -46,9 +46,9 @@ pub fn resolve_device_id(
     if let Some(raw) = read_env(env_name) {
         let value = raw
             .into_string()
-            .map_err(|_| RunnerError::Failed(format!("{env_name} must be valid UTF-8")))?;
+            .map_err(|_| RunnerError::DeviceRun(format!("{env_name} must be valid UTF-8")))?;
         if value.trim().is_empty() || value.chars().any(char::is_control) {
-            return Err(RunnerError::Failed(format!(
+            return Err(RunnerError::DeviceRun(format!(
                 "{env_name} must name a non-empty device identifier"
             )));
         }
@@ -73,8 +73,9 @@ pub fn acquire_device_lease(
         .iter()
         .map(|byte| format!("{byte:02x}"))
         .collect::<String>();
-    fs::create_dir_all(&root)
-        .map_err(|error| RunnerError::Failed(format!("create device lease directory {}: {error}", root.display())))?;
+    fs::create_dir_all(&root).map_err(|error| {
+        RunnerError::DeviceRun(format!("create device lease directory {}: {error}", root.display()))
+    })?;
     let path = root.join(format!("{platform}-{device_key}.lock"));
     let file = OpenOptions::new()
         .read(true)
@@ -82,19 +83,19 @@ pub fn acquire_device_lease(
         .create(true)
         .truncate(false)
         .open(&path)
-        .map_err(|error| RunnerError::Failed(format!("open device lease {}: {error}", path.display())))?;
+        .map_err(|error| RunnerError::DeviceRun(format!("open device lease {}: {error}", path.display())))?;
     acacia_process_supervisor::lock_file(
         file,
         &format!("reserve {platform} device {device} for {app_id}"),
         Some(deadline),
         &|| false,
     )
-    .map_err(|error| RunnerError::Failed(error.to_string()))
+    .map_err(|error| RunnerError::DeviceRun(error.to_string()))
 }
 
 pub fn run_command(command: &mut Command, description: &str, deadline: Instant) -> Result<Output, RunnerError> {
     acacia_process_supervisor::run_captured(command, description, Some(deadline), &|| false)
-        .map_err(|error| RunnerError::Failed(error.to_string()))
+        .map_err(|error| RunnerError::DeviceRun(error.to_string()))
 }
 
 pub fn wait_until<T>(
@@ -108,7 +109,7 @@ pub fn wait_until<T>(
         }
         let now = Instant::now();
         if now >= deadline {
-            return Err(RunnerError::Failed("timed out waiting for target device".to_owned()));
+            return Err(RunnerError::DeviceRun("timed out waiting for target device".to_owned()));
         }
         thread::sleep(poll_interval.min(deadline - now));
     }
@@ -132,10 +133,10 @@ pub fn write_log_file(path: &Path, contents: &str) -> Result<(), RunnerError> {
         && !parent.as_os_str().is_empty()
     {
         fs::create_dir_all(parent)
-            .map_err(|error| RunnerError::Failed(format!("create log directory {}: {error}", parent.display())))?;
+            .map_err(|error| RunnerError::DeviceRun(format!("create log directory {}: {error}", parent.display())))?;
     }
     fs::write(path, contents)
-        .map_err(|error| RunnerError::Failed(format!("write log output {}: {error}", path.display())))
+        .map_err(|error| RunnerError::DeviceRun(format!("write log output {}: {error}", path.display())))
 }
 
 pub fn find_executable(name: &str) -> Option<PathBuf> {
@@ -165,7 +166,7 @@ pub fn find_adb() -> Result<PathBuf, RunnerError> {
             }
         }
     }
-    Err(RunnerError::Failed(
+    Err(RunnerError::DeviceRun(
         "could not find `adb` on PATH or under ANDROID_HOME/ANDROID_SDK_ROOT".to_owned(),
     ))
 }
@@ -186,10 +187,10 @@ pub fn parse_single_adb_device(output: &str) -> Result<String, RunnerError> {
         .collect();
     match devices.as_slice() {
         [single] => Ok((*single).to_owned()),
-        [] => Err(RunnerError::Failed(
+        [] => Err(RunnerError::DeviceRun(
             "no online Android devices reported by `adb devices`".to_owned(),
         )),
-        many => Err(RunnerError::Failed(format!(
+        many => Err(RunnerError::DeviceRun(format!(
             "multiple online Android devices ({}); pass --device or set ACACIA_ACCEPTANCE_ANDROID_DEVICE_ID",
             many.join(", ")
         ))),
@@ -198,9 +199,9 @@ pub fn parse_single_adb_device(output: &str) -> Result<String, RunnerError> {
 
 pub fn simulator_state(json_text: &str, target_udid: &str) -> Result<Option<String>, RunnerError> {
     let root: Value = serde_json::from_str(json_text)
-        .map_err(|error| RunnerError::Failed(format!("parse `simctl list` JSON: {error}")))?;
+        .map_err(|error| RunnerError::DeviceRun(format!("parse `simctl list` JSON: {error}")))?;
     let Some(runtimes) = root.get("devices").and_then(Value::as_object) else {
-        return Err(RunnerError::Failed(
+        return Err(RunnerError::DeviceRun(
             "`simctl list` JSON missing `devices` object".to_owned(),
         ));
     };
@@ -214,7 +215,7 @@ pub fn simulator_state(json_text: &str, target_udid: &str) -> Result<Option<Stri
                 continue;
             }
             if device.get("isAvailable").and_then(Value::as_bool) == Some(false) {
-                return Err(RunnerError::Failed(format!(
+                return Err(RunnerError::DeviceRun(format!(
                     "iOS simulator {target_udid} is unavailable"
                 )));
             }
@@ -227,9 +228,9 @@ pub fn simulator_state(json_text: &str, target_udid: &str) -> Result<Option<Stri
 
 pub fn parse_single_booted_simulator(json_text: &str) -> Result<String, RunnerError> {
     let root: Value = serde_json::from_str(json_text)
-        .map_err(|error| RunnerError::Failed(format!("parse `simctl list` JSON: {error}")))?;
+        .map_err(|error| RunnerError::DeviceRun(format!("parse `simctl list` JSON: {error}")))?;
     let Some(runtimes) = root.get("devices").and_then(Value::as_object) else {
-        return Err(RunnerError::Failed(
+        return Err(RunnerError::DeviceRun(
             "`simctl list` JSON missing `devices` object".to_owned(),
         ));
     };
@@ -252,10 +253,10 @@ pub fn parse_single_booted_simulator(json_text: &str) -> Result<String, RunnerEr
     }
     match booted.as_slice() {
         [single] => Ok(single.clone()),
-        [] => Err(RunnerError::Failed(
+        [] => Err(RunnerError::DeviceRun(
             "no booted iOS simulator found; boot one or pass --device / ACACIA_ACCEPTANCE_IOS_DEVICE_ID".to_owned(),
         )),
-        many => Err(RunnerError::Failed(format!(
+        many => Err(RunnerError::DeviceRun(format!(
             "multiple booted iOS simulators ({}); pass --device or set ACACIA_ACCEPTANCE_IOS_DEVICE_ID",
             many.join(", ")
         ))),

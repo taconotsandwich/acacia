@@ -2,16 +2,12 @@
 //! reads each domain's schema when the session starts, and asks its provider
 //! about the connections and documents that data cannot settle.
 
-use acacia_graph::{ConnectionEnd, GraphDiagnostics, GraphDocument, GraphSchemaProvider, PortId};
+use acacia_graph::{ConnectionEnd, GraphDiagnostics, GraphDocument, GraphRegistryError, GraphSchemaProvider, PortId};
 use serde::Deserialize;
 use serde_json::{Value, json};
-use std::path::PathBuf;
+use std::{fmt, path::PathBuf};
 
-use crate::{
-    EditorSessionError,
-    plugins::PluginScope,
-    session::{catch_callback, catch_panic},
-};
+use crate::{EditorSessionError, plugins::PluginScope, session::catch_panic};
 
 #[doc(hidden)]
 pub struct GraphSchemaFactory {
@@ -25,19 +21,51 @@ pub struct GraphSchemaFactory {
 #[doc(hidden)]
 pub static EDITOR_GRAPH_SCHEMAS: [GraphSchemaFactory] = [..];
 
+#[derive(Debug)]
+enum SchemaReadError {
+    DomainMismatch(String),
+    Invalid(GraphRegistryError),
+    Encode(serde_json::Error),
+    CallbackPanicked(String),
+}
+
+impl fmt::Display for SchemaReadError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::DomainMismatch(domain) => write!(f, "it describes the domain '{domain}'"),
+            Self::Invalid(error) => fmt::Display::fmt(error, f),
+            Self::Encode(error) => fmt::Display::fmt(error, f),
+            Self::CallbackPanicked(panic) => f.write_str(panic),
+        }
+    }
+}
+
+impl std::error::Error for SchemaReadError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Invalid(error) => Some(error),
+            Self::Encode(error) => Some(error),
+            Self::DomainMismatch(_) | Self::CallbackPanicked(_) => None,
+        }
+    }
+}
+
 /// The schema of every admitted domain, and why any other could not be read.
 pub(crate) fn schemas(plugins: &PluginScope) -> Value {
     let mut schemas = Vec::new();
     let mut failures = Vec::new();
     for factory in factories(plugins) {
-        let schema = catch_callback(|| {
-            let schema = (factory.create)().schema();
-            if schema.domain.key.as_str() != factory.domain {
-                return Err(format!("it describes the domain '{}'", schema.domain.key));
-            }
-            schema.validate().map_err(|error| error.to_string())?;
-            serde_json::to_value(schema).map_err(|error| error.to_string())
-        });
+        let schema = catch_panic(
+            || {
+                let schema = (factory.create)().schema();
+                if schema.domain.key.as_str() != factory.domain {
+                    return Err(SchemaReadError::DomainMismatch(schema.domain.key.to_string()));
+                }
+                schema.validate().map_err(SchemaReadError::Invalid)?;
+                serde_json::to_value(schema).map_err(SchemaReadError::Encode)
+            },
+            SchemaReadError::CallbackPanicked,
+        );
         match schema {
             Ok(schema) => schemas.push(schema),
             Err(error) => failures.push(format!(

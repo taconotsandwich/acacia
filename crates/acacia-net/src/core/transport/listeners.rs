@@ -35,7 +35,7 @@ pub struct ServerListeners {
 impl ServerListeners {
     pub fn new(listeners: Vec<ServerListener>, authenticator: Arc<dyn AuthHandler>) -> Result<Self, TransportError> {
         if listeners.is_empty() || listeners.len() > MAX_SERVER_LISTENERS {
-            return Err(TransportError::Other("a server requires 1 to 8 listeners".into()));
+            return Err(TransportError::Backend("a server requires 1 to 8 listeners".into()));
         }
         Ok(Self {
             listeners,

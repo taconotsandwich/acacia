@@ -18,7 +18,7 @@ const FRAME: [u8; 32] = [
 
 struct Exchanged {
     consumer: acacia_gpu::TextureConsumer,
-    refusals: Mutex<Vec<UiDynamicSourceRefusal>>,
+    refusals: Mutex<Vec<UIDynamicSourceError>>,
 }
 impl acacia_ecs::Resource for Exchanged {}
 
@@ -241,7 +241,7 @@ fn a_texture_from_another_device_is_refused() {
     let exchanged = world.resource::<Exchanged>();
     let refusals = exchanged.refusals.lock().unwrap();
     assert!(
-        matches!(refusals[..], [UiDynamicSourceRefusal::ForeignDevice]),
+        matches!(refusals[..], [UIDynamicSourceError::ForeignDevice]),
         "{:?}",
         refusals.iter().map(ToString::to_string).collect::<Vec<_>>()
     );
@@ -304,7 +304,7 @@ fn an_nv12_exchange_source_matches_the_planar_yuv_reference() {
     struct PinnedNv12 {
         frame: acacia_gpu::ExchangeFrame,
         consumer: acacia_gpu::TextureConsumer,
-        refusals: Mutex<Vec<UiDynamicSourceRefusal>>,
+        refusals: Mutex<Vec<UIDynamicSourceError>>,
     }
     impl acacia_ecs::Resource for PinnedNv12 {}
 

@@ -11,7 +11,9 @@ use glam::Mat4;
 
 mod atlas;
 mod bake;
-pub use bake::{ReflectionBakeError, ReflectionBakeEvent, ReflectionBakeRequests, ReflectionBakeTicket};
+pub use bake::{
+    ReflectionBakeError, ReflectionBakeEvent, ReflectionBakeRequestError, ReflectionBakeRequests, ReflectionBakeTicket,
+};
 mod copy;
 mod prepare;
 pub(crate) mod realtime;

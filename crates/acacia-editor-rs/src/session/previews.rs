@@ -131,12 +131,9 @@ impl Previews {
         std::mem::take(&mut *self.0.borrow_mut())
             .into_iter()
             .filter_map(|(id, provider)| {
-                catch_callback(|| {
-                    drop(provider);
-                    Ok(())
-                })
-                .err()
-                .map(|error| format!("Asset preview provider '{id}' failed to stop: {error}"))
+                catch_callback(|| drop(provider))
+                    .err()
+                    .map(|error| format!("Asset preview provider '{id}' failed to stop: {error}"))
             })
             .collect()
     }

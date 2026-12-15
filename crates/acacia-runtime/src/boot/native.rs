@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use acacia_app::App;
 
 use super::AppBootInfo;
-use crate::{AppPreparationError, EnvOverrides, PlayerGraphics, StartupFailure, prepare_app_for_execution};
+use crate::{AppPreparationError, EnvOverrides, PlayerGraphics, StartupError, prepare_app_for_execution};
 
 pub(crate) type AppBootHook<'a> =
     Box<dyn FnOnce(&mut App, &AppBootInfo) -> Result<(), Box<dyn std::error::Error + Send + Sync>> + 'a>;
@@ -86,12 +86,12 @@ fn assemble_app(boot: AppBoot<'_>, #[cfg(feature = "project-tests")] options: Op
     crate::retain_managed_pinvoke_exports();
     let mut app = App::new();
     if boot.data_dir.as_ref().is_some_and(|path| !path.is_absolute()) {
-        StartupFailure::record(&mut app, "application data directory must be absolute");
+        StartupError::record(&mut app, "application data directory must be absolute");
         return app;
     }
     #[cfg(feature = "project-tests")]
     if options.is_some_and(|options| !options.user_root.is_absolute()) {
-        StartupFailure::record(&mut app, "Player test user directory must be absolute");
+        StartupError::record(&mut app, "Player test user directory must be absolute");
         return app;
     }
     #[cfg(not(feature = "server"))]
@@ -111,7 +111,7 @@ fn assemble_app(boot: AppBoot<'_>, #[cfg(feature = "project-tests")] options: Op
         };
         // Resolve packages before creating the GPU and render pipelines.
         crate::plugins::add_platform_plugins_for_config(&mut app, &config, boot.graphics);
-        if app.world.get_resource::<StartupFailure>().is_some() {
+        if app.world.get_resource::<StartupError>().is_some() {
             return app;
         }
         crate::project_boot::boot_project(
@@ -123,7 +123,7 @@ fn assemble_app(boot: AppBoot<'_>, #[cfg(feature = "project-tests")] options: Op
             options,
         );
         #[cfg(feature = "remote-inspection")]
-        if app.world.get_resource::<StartupFailure>().is_none() {
+        if app.world.get_resource::<StartupError>().is_none() {
             crate::inspect_remote::install_from_boot(&mut app, &boot.overrides);
         }
     }

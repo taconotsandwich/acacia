@@ -295,7 +295,7 @@ fn lifecycle_pump(world: &World, sink: &mut UIDynamicFrameSink<'_>) {
                     payload: acacia_ui_paint::UIDynamicFramePayload::Rgba8(&oversized)
                 }
             ),
-            Err(UiDynamicSourceRefusal::Gpu(_))
+            Err(UIDynamicSourceError::Gpu(_))
         ));
         assert_eq!(sink.uploaded_revision(source), Some(1));
         sink.submit(

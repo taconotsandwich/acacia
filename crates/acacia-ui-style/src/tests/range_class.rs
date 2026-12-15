@@ -74,18 +74,18 @@ fn a_class_no_bare_rule_selects_is_unknown() {
 fn a_class_that_sets_anything_else_is_refused() {
     assert_eq!(
         resolve(".kw { color: #ff0000; padding: 2px; }", "kw"),
-        Err(RangeClassError::Refused {
+        Err(RangeClassError::UnsupportedProperty {
             class: "kw".to_owned(),
             property: "padding".to_owned(),
         })
     );
     assert!(matches!(
         resolve(".kw { font-size: 20px; }", "kw"),
-        Err(RangeClassError::Refused { .. })
+        Err(RangeClassError::UnsupportedProperty { .. })
     ));
     assert!(matches!(
         resolve(".kw { --accent: red; }", "kw"),
-        Err(RangeClassError::Refused { .. })
+        Err(RangeClassError::UnsupportedProperty { .. })
     ));
 }
 
@@ -94,7 +94,7 @@ fn each_refusal_names_the_class_and_the_property_it_stopped_at() {
     let unknown = RangeClassError::Unknown("kw".to_owned()).to_string();
     assert!(unknown.contains("`.kw`"), "{unknown}");
 
-    let refused = RangeClassError::Refused {
+    let refused = RangeClassError::UnsupportedProperty {
         class: "kw".to_owned(),
         property: "padding".to_owned(),
     }

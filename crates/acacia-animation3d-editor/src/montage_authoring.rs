@@ -68,7 +68,7 @@ pub enum MontageAuthoringError {
     #[error(transparent)]
     Io(#[from] std::io::Error),
     #[error("invalid montage source: {0}")]
-    Source(String),
+    MontageSource(String),
     #[error("montage section {0} does not exist")]
     SectionIndex(usize),
     #[error("montage event {0} does not exist")]
@@ -221,7 +221,7 @@ fn relink(sections: &mut [MontageSectionDescriptor], from: &str, to: Option<&str
 }
 
 fn source_error(error: impl std::fmt::Display) -> MontageAuthoringError {
-    MontageAuthoringError::Source(error.to_string())
+    MontageAuthoringError::MontageSource(error.to_string())
 }
 
 fn render(source: &MontageSource) -> Result<DocumentMut, MontageAuthoringError> {

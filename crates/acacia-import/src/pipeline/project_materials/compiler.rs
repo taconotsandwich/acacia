@@ -243,7 +243,7 @@ pub(super) fn run_stage2(
             )
             .with_process(process)
         }
-        ShaderLibraryBuildError::Other(message) => project_failure(
+        ShaderLibraryBuildError::Build(message) => project_failure(
             &pipeline.project_root,
             &pipeline.target,
             ImportFailurePhase::Publication,

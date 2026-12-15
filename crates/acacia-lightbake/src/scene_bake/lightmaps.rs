@@ -37,7 +37,7 @@ pub(super) fn bake(
         let Some(&node) = nodes.get(&entity) else {
             continue;
         };
-        let error = |reason: &str| SceneBakeError::Load(format!("lightmap node {node}: {reason}"));
+        let error = |reason: &str| SceneBakeError::SceneLoad(format!("lightmap node {node}: {reason}"));
         if !renderer.lightmap_scale.is_finite() || renderer.lightmap_scale <= 0.0 {
             return Err(error("LightmapScale must be finite and positive"));
         }

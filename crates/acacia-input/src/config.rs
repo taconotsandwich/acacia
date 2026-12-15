@@ -121,7 +121,7 @@ pub enum InputConfigError {
     #[error("unknown accessibility mode: {0}")]
     UnknownAccessibilityMode(String),
     #[error("processor parse error: {0}")]
-    ProcessorError(String),
+    ProcessorError(#[from] crate::processor::ProcessorParseError),
     #[error("interaction parse error: {0}")]
     InteractionError(#[from] crate::interaction::InteractionParseError),
     #[error("binding has none of path, usage and composite")]
@@ -246,7 +246,7 @@ fn parse_composite(name: &str, parts: Option<&TomlCompositeParts>) -> Result<Com
 fn parse_processors(strings: &[String]) -> Result<Vec<Processor>, InputConfigError> {
     strings
         .iter()
-        .map(|s| Processor::parse(s).map_err(|e| InputConfigError::ProcessorError(e.to_string())))
+        .map(|s| Processor::parse(s).map_err(InputConfigError::from))
         .collect()
 }
 

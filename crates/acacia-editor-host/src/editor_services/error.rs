@@ -14,16 +14,16 @@ pub enum EditorServicesInitError {
 #[derive(Debug, thiserror::Error)]
 pub enum ExtensionServiceError {
     #[error(transparent)]
-    Load(#[from] ManagedEditorLoadError),
+    ManagedEditorLoad(#[from] ManagedEditorLoadError),
 
     #[error(transparent)]
-    Lookup(#[from] ExtensionLookupError),
+    ExtensionLookup(#[from] ExtensionLookupError),
 
     #[error(transparent)]
-    Managed(#[from] ManagedEditorInvokeError),
+    ManagedEditorInvoke(#[from] ManagedEditorInvokeError),
 
     #[error(transparent)]
-    Rust(#[from] RustEditorCallError),
+    RustEditorCall(#[from] RustEditorCallError),
 
     #[error(transparent)]
     Json(#[from] serde_json::Error),
