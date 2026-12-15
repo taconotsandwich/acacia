@@ -6,9 +6,31 @@ use crate::stream::{GizmoBatchTransform, GizmoPrimitiveBatch, GroupedBatches};
 use crate::style::{GizmoCap, GizmoDepthMode, GizmoGroup, GizmoLineStyle, GizmoStyle};
 
 #[derive(Clone, Copy, Debug)]
-pub(crate) enum ScopeKind {
+pub enum ScopeKind {
     Style,
     Matrix,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub enum AssetScopeRestore {
+    Style(GizmoStyle),
+    Matrix(Mat4),
+}
+
+pub trait GizmoScopeTarget2D {
+    type Restore: Copy;
+
+    fn push_style_scope(&mut self, style: GizmoStyle) -> Self::Restore;
+    fn push_matrix_scope(&mut self, matrix: Mat4) -> Self::Restore;
+    fn restore_scope(&mut self, restore: Self::Restore);
+}
+
+pub trait GizmoScopeTarget3D {
+    type Restore: Copy;
+
+    fn push_style_scope(&mut self, style: GizmoStyle) -> Self::Restore;
+    fn push_matrix_scope(&mut self, matrix: Mat4) -> Self::Restore;
+    fn restore_scope(&mut self, restore: Self::Restore);
 }
 
 /// Shared internal state backing [`crate::Gizmos2D`] and [`crate::Gizmos3D`].
@@ -187,48 +209,60 @@ impl GizmoRecorder {
 }
 
 macro_rules! define_gizmo_scope {
-    ($scope:ident, $target:ident, $doc:expr) => {
+    ($scope:ident, $default_target:ident, $trait:ident, $doc:expr) => {
         #[doc = $doc]
-        pub struct $scope<'a> {
-            inner: &'a mut $target,
-            kind: crate::recorder::ScopeKind,
+        pub struct $scope<'a, T: crate::recorder::$trait = $default_target> {
+            inner: &'a mut T,
+            restore: T::Restore,
         }
 
-        impl<'a> $scope<'a> {
-            pub(crate) fn style(inner: &'a mut $target, style: GizmoStyle) -> Self {
-                inner.recorder.push_style(style);
-                Self {
-                    inner,
-                    kind: crate::recorder::ScopeKind::Style,
-                }
+        impl<'a, T: crate::recorder::$trait> $scope<'a, T> {
+            pub(crate) fn style(inner: &'a mut T, style: GizmoStyle) -> Self {
+                let restore = inner.push_style_scope(style);
+                Self { inner, restore }
             }
 
-            pub(crate) fn matrix(inner: &'a mut $target, matrix: glam::Mat4) -> Self {
-                inner.recorder.push_matrix(matrix);
-                Self {
-                    inner,
-                    kind: crate::recorder::ScopeKind::Matrix,
-                }
+            pub(crate) fn matrix(inner: &'a mut T, matrix: glam::Mat4) -> Self {
+                let restore = inner.push_matrix_scope(matrix);
+                Self { inner, restore }
             }
         }
 
-        impl core::ops::Deref for $scope<'_> {
-            type Target = $target;
+        impl<T: crate::recorder::$trait> core::ops::Deref for $scope<'_, T> {
+            type Target = T;
 
             fn deref(&self) -> &Self::Target {
                 self.inner
             }
         }
 
-        impl core::ops::DerefMut for $scope<'_> {
+        impl<T: crate::recorder::$trait> core::ops::DerefMut for $scope<'_, T> {
             fn deref_mut(&mut self) -> &mut Self::Target {
                 self.inner
             }
         }
 
-        impl Drop for $scope<'_> {
+        impl<T: crate::recorder::$trait> Drop for $scope<'_, T> {
             fn drop(&mut self) {
-                self.inner.recorder.pop_scope(self.kind);
+                self.inner.restore_scope(self.restore);
+            }
+        }
+
+        impl crate::recorder::$trait for $default_target {
+            type Restore = crate::recorder::ScopeKind;
+
+            fn push_style_scope(&mut self, style: GizmoStyle) -> Self::Restore {
+                self.recorder.push_style(style);
+                crate::recorder::ScopeKind::Style
+            }
+
+            fn push_matrix_scope(&mut self, matrix: glam::Mat4) -> Self::Restore {
+                self.recorder.push_matrix(matrix);
+                crate::recorder::ScopeKind::Matrix
+            }
+
+            fn restore_scope(&mut self, restore: Self::Restore) {
+                self.recorder.pop_scope(restore);
             }
         }
     };

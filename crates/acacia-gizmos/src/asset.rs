@@ -1,13 +1,13 @@
-use core::ops::{Deref, DerefMut};
-
 use acacia_core::{AssetId, Color, NodePose3D};
 use acacia_ecs::Component;
 use glam::{Affine2, Mat4, Vec2, Vec3};
 use serde::{Deserialize, Serialize};
 
 use crate::gizmos2d::draw_2d_primitive;
-use crate::gizmos3d::draw_3d_primitive;
-use crate::recorder::{style_with_color, style_with_line_width};
+use crate::gizmos3d::{GizmoScope3D, draw_3d_primitive};
+use crate::recorder::{
+    AssetScopeRestore, GizmoScopeTarget2D, GizmoScopeTarget3D, style_with_color, style_with_line_width,
+};
 use crate::stream::GizmoPrimitiveBatch;
 use crate::style::{GizmoGroup, GizmoMarkerShape, GizmoStyle};
 use crate::tessellate::{self, TessellateTarget};
@@ -16,65 +16,46 @@ fn identity_mat4() -> Mat4 {
     Mat4::IDENTITY
 }
 
-enum AssetScopeRestore {
-    Style(GizmoStyle),
-    Matrix(Mat4),
-}
-
-/// RAII scope guard restoring [`GizmoStyle`] or transform state on [`GizmoAsset3D`] when dropped.
-pub struct GizmoAssetScope3D<'a> {
-    asset: &'a mut GizmoAsset3D,
-    restore: AssetScopeRestore,
-}
-
-impl<'a> GizmoAssetScope3D<'a> {
-    fn style(asset: &'a mut GizmoAsset3D, style: GizmoStyle) -> Self {
-        let previous = asset.style;
-        asset.style = style;
-        Self {
-            asset,
-            restore: AssetScopeRestore::Style(previous),
-        }
-    }
-
-    fn matrix(asset: &'a mut GizmoAsset3D, matrix: Mat4) -> Self {
-        let previous = asset.matrix;
-        asset.matrix = previous * matrix;
-        Self {
-            asset,
-            restore: AssetScopeRestore::Matrix(previous),
-        }
-    }
-}
-
-impl Deref for GizmoAssetScope3D<'_> {
-    type Target = GizmoAsset3D;
-
-    fn deref(&self) -> &Self::Target {
-        self.asset
-    }
-}
-
-impl DerefMut for GizmoAssetScope3D<'_> {
-    fn deref_mut(&mut self) -> &mut Self::Target {
-        self.asset
-    }
-}
-
-impl Drop for GizmoAssetScope3D<'_> {
-    fn drop(&mut self) {
-        match self.restore {
-            AssetScopeRestore::Style(previous) => self.asset.style = previous,
-            AssetScopeRestore::Matrix(previous) => self.asset.matrix = previous,
-        }
-    }
-}
-
 /// Retained, pre-tessellated 2D gizmo geometry that can be attached or stamped cleanly.
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct GizmoAsset2D {
     pub batch: GizmoPrimitiveBatch,
     pub style: GizmoStyle,
+    #[serde(skip, default = "identity_mat4")]
+    matrix: Mat4,
+}
+
+impl Default for GizmoAsset2D {
+    fn default() -> Self {
+        Self {
+            batch: GizmoPrimitiveBatch::default(),
+            style: GizmoStyle::default(),
+            matrix: Mat4::IDENTITY,
+        }
+    }
+}
+
+impl GizmoScopeTarget2D for GizmoAsset2D {
+    type Restore = AssetScopeRestore;
+
+    fn push_style_scope(&mut self, style: GizmoStyle) -> Self::Restore {
+        let previous = self.style;
+        self.style = style;
+        AssetScopeRestore::Style(previous)
+    }
+
+    fn push_matrix_scope(&mut self, matrix: Mat4) -> Self::Restore {
+        let previous = self.matrix;
+        self.matrix = previous * matrix;
+        AssetScopeRestore::Matrix(previous)
+    }
+
+    fn restore_scope(&mut self, restore: Self::Restore) {
+        match restore {
+            AssetScopeRestore::Style(previous) => self.style = previous,
+            AssetScopeRestore::Matrix(previous) => self.matrix = previous,
+        }
+    }
 }
 
 impl GizmoAsset2D {
@@ -104,7 +85,7 @@ impl GizmoAsset2D {
         TessellateTarget {
             batch: &mut self.batch,
             style: self.style,
-            matrix: Mat4::IDENTITY,
+            matrix: self.matrix,
             is_2d: true,
         }
     }
@@ -147,6 +128,29 @@ impl Default for GizmoAsset3D {
     }
 }
 
+impl GizmoScopeTarget3D for GizmoAsset3D {
+    type Restore = AssetScopeRestore;
+
+    fn push_style_scope(&mut self, style: GizmoStyle) -> Self::Restore {
+        let previous = self.style;
+        self.style = style;
+        AssetScopeRestore::Style(previous)
+    }
+
+    fn push_matrix_scope(&mut self, matrix: Mat4) -> Self::Restore {
+        let previous = self.matrix;
+        self.matrix = previous * matrix;
+        AssetScopeRestore::Matrix(previous)
+    }
+
+    fn restore_scope(&mut self, restore: Self::Restore) {
+        match restore {
+            AssetScopeRestore::Style(previous) => self.style = previous,
+            AssetScopeRestore::Matrix(previous) => self.matrix = previous,
+        }
+    }
+}
+
 impl GizmoAsset3D {
     /// Create an empty retained 3D gizmo asset with default styling.
     #[must_use]
@@ -160,25 +164,25 @@ impl GizmoAsset3D {
     }
 
     /// Push `style` onto this asset and restore the previous style when the guard drops.
-    pub fn with_style(&mut self, style: GizmoStyle) -> GizmoAssetScope3D<'_> {
-        GizmoAssetScope3D::style(self, style)
+    pub fn with_style(&mut self, style: GizmoStyle) -> GizmoScope3D<'_, Self> {
+        GizmoScope3D::style(self, style)
     }
 
     /// Push a style override with `color` tint (`Color::WHITE` leaves explicit colors unchanged).
-    pub fn with_color(&mut self, color: Color) -> GizmoAssetScope3D<'_> {
+    pub fn with_color(&mut self, color: Color) -> GizmoScope3D<'_, Self> {
         let style = style_with_color(self.style, color);
-        GizmoAssetScope3D::style(self, style)
+        GizmoScope3D::style(self, style)
     }
 
     /// Push a style override with stroke width in logical pixels.
-    pub fn with_line_width(&mut self, line_width_px: f32) -> GizmoAssetScope3D<'_> {
+    pub fn with_line_width(&mut self, line_width_px: f32) -> GizmoScope3D<'_, Self> {
         let style = style_with_line_width(self.style, line_width_px);
-        GizmoAssetScope3D::style(self, style)
+        GizmoScope3D::style(self, style)
     }
 
     /// Push `pose` onto this asset's transform stack and restore it when the guard drops.
-    pub fn with_pose(&mut self, pose: NodePose3D) -> GizmoAssetScope3D<'_> {
-        GizmoAssetScope3D::matrix(self, pose.to_mat4())
+    pub fn with_pose(&mut self, pose: NodePose3D) -> GizmoScope3D<'_, Self> {
+        GizmoScope3D::matrix(self, pose.to_mat4())
     }
 
     /// Clear all recorded primitives.

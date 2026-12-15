@@ -17,7 +17,8 @@ use crate::tessellate::{self, TessellateTarget};
 define_gizmo_scope!(
     GizmoScope2D,
     Gizmos2D,
-    "RAII scope guard restoring [`GizmoStyle`] or matrix state on [`Gizmos2D`] when dropped."
+    GizmoScopeTarget2D,
+    "RAII scope guard restoring [`GizmoStyle`] or matrix state on a 2D gizmo target when dropped."
 );
 
 /// World resource for immediate and timed 2D debug/editor gizmo drawing.
@@ -53,71 +54,71 @@ impl Gizmos2D {
     }
 
     /// Push `style` onto the stack and restore the previous style when the guard drops.
-    pub fn with_style(&mut self, style: GizmoStyle) -> GizmoScope2D<'_> {
+    pub fn with_style(&mut self, style: GizmoStyle) -> GizmoScope2D<'_, Self> {
         GizmoScope2D::style(self, style)
     }
 
     /// Push a style override with `color` tint (`Color::WHITE` leaves explicit colors unchanged).
-    pub fn with_color(&mut self, color: Color) -> GizmoScope2D<'_> {
+    pub fn with_color(&mut self, color: Color) -> GizmoScope2D<'_, Self> {
         let style = style_with_color(self.recorder.current_style(), color);
         GizmoScope2D::style(self, style)
     }
 
     /// Push a style override with stroke width in logical pixels.
-    pub fn with_line_width(&mut self, line_width_px: f32) -> GizmoScope2D<'_> {
+    pub fn with_line_width(&mut self, line_width_px: f32) -> GizmoScope2D<'_, Self> {
         let style = style_with_line_width(self.recorder.current_style(), line_width_px);
         GizmoScope2D::style(self, style)
     }
 
     /// Push a depth testing override.
-    pub fn with_depth_mode(&mut self, depth_mode: GizmoDepthMode) -> GizmoScope2D<'_> {
+    pub fn with_depth_mode(&mut self, depth_mode: GizmoDepthMode) -> GizmoScope2D<'_, Self> {
         let style = style_with_depth_mode(self.recorder.current_style(), depth_mode);
         GizmoScope2D::style(self, style)
     }
 
     /// Push a line dash pattern override.
-    pub fn with_line_style(&mut self, line_style: GizmoLineStyle) -> GizmoScope2D<'_> {
+    pub fn with_line_style(&mut self, line_style: GizmoLineStyle) -> GizmoScope2D<'_, Self> {
         let style = style_with_line_style(self.recorder.current_style(), line_style);
         GizmoScope2D::style(self, style)
     }
 
     /// Push an endpoint cap override.
-    pub fn with_cap(&mut self, cap: GizmoCap) -> GizmoScope2D<'_> {
+    pub fn with_cap(&mut self, cap: GizmoCap) -> GizmoScope2D<'_, Self> {
         let style = style_with_cap(self.recorder.current_style(), cap);
         GizmoScope2D::style(self, style)
     }
 
     /// Push a dash cycle period override in logical pixels.
-    pub fn with_dash_period(&mut self, dash_period_px: f32) -> GizmoScope2D<'_> {
+    pub fn with_dash_period(&mut self, dash_period_px: f32) -> GizmoScope2D<'_, Self> {
         let style = style_with_dash_period(self.recorder.current_style(), dash_period_px);
         GizmoScope2D::style(self, style)
     }
 
     /// Push a retention duration in seconds (`0` = current frame only).
-    pub fn with_duration(&mut self, duration_secs: f32) -> GizmoScope2D<'_> {
+    pub fn with_duration(&mut self, duration_secs: f32) -> GizmoScope2D<'_, Self> {
         let style = style_with_duration(self.recorder.current_style(), duration_secs);
         GizmoScope2D::style(self, style)
     }
 
     /// Push a logical visibility group override.
-    pub fn with_group(&mut self, group: GizmoGroup) -> GizmoScope2D<'_> {
+    pub fn with_group(&mut self, group: GizmoGroup) -> GizmoScope2D<'_, Self> {
         let style = style_with_group(self.recorder.current_style(), group);
         GizmoScope2D::style(self, style)
     }
 
     /// Push a camera culling layer mask override.
-    pub fn with_layer_mask(&mut self, layer_mask: u32) -> GizmoScope2D<'_> {
+    pub fn with_layer_mask(&mut self, layer_mask: u32) -> GizmoScope2D<'_, Self> {
         let style = self.recorder.current_style().with_layer_mask(layer_mask);
         GizmoScope2D::style(self, style)
     }
 
     /// Push `pose` onto the transform stack and restore it when the guard drops.
-    pub fn with_pose(&mut self, pose: NodePose2D) -> GizmoScope2D<'_> {
+    pub fn with_pose(&mut self, pose: NodePose2D) -> GizmoScope2D<'_, Self> {
         GizmoScope2D::matrix(self, affine2_to_mat4(pose.to_affine()))
     }
 
     /// Push an affine transform matrix onto the transform stack.
-    pub fn with_matrix(&mut self, matrix: Affine2) -> GizmoScope2D<'_> {
+    pub fn with_matrix(&mut self, matrix: Affine2) -> GizmoScope2D<'_, Self> {
         GizmoScope2D::matrix(self, affine2_to_mat4(matrix))
     }
 
