@@ -135,10 +135,3 @@ public sealed class NavMeshBuilder2D : IDisposable
             throw new InvalidOperationException(NativeErrors.Describe($"NavMeshBuilder2D.{operation} failed"));
     }
 }
-
-public struct NavMeshBakeSettings2D
-{
-    public byte MaxVertsPerPoly;
-    public static NavMeshBakeSettings2D Default => new() { MaxVertsPerPoly = 6 };
-    internal readonly FfiNavMeshBakeSettings2D ToNative() => new() { MaxVertsPerPoly = MaxVertsPerPoly };
-}
