@@ -3,6 +3,8 @@
 pub mod asset_codec;
 pub mod math;
 
+pub mod script;
+
 #[cfg(all(test, feature = "runtime"))]
 #[path = "tests/assets.rs"]
 mod test_assets;
