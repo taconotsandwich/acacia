@@ -32,7 +32,10 @@ keep the two languages, and the C ABI under them, saying the same thing.
    `reset_field`, `Animator3D.Set(AnimationFloat, value)` is `set_float`,
    and `Physics2D.Raycast` into a span of hits is `raycast_all`. An overload
    that only fills in a default (the default world, an optional argument) is
-   the same member as the one it calls and has no twin of its own.
+   the same member as the one it calls and has no twin of its own. An overload
+   that only unpacks a struct into another overload's arguments (`Plane` into
+   point and normal, `Ray` into origin and direction) is also the same member
+   and has no twin.
 
 ## 2D and 3D suffixes
 
