@@ -1,50 +1,19 @@
-#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use super::mutate;
-#[cfg(not(any(feature = "dimension-2d", feature = "dimension-3d")))]
-use crate::value;
-#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+use crate::ffi_types::FfiAudioPlacement;
 use acacia_audio_core::AudioEventId;
-#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-use acacia_audio_mixer::state::options::AudioPlacement;
-use acacia_scripting_core::{FfiEntity, StatusCode};
-
-#[cfg(feature = "dimension-3d")]
-#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
-#[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_event_set_position3d(id: u32, position: acacia_scripting_core::FfiVec3) -> StatusCode {
-    mutate(|events| {
-        events.set_placement(
-            AudioEventId(id),
-            AudioPlacement::At3D(glam::Vec3::new(position.x, position.y, position.z)),
-        )
-    })
-}
-
-#[cfg(feature = "dimension-2d")]
-#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
-#[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_event_set_position2d(id: u32, position: acacia_scripting_core::FfiVec2) -> StatusCode {
-    mutate(|events| {
-        events.set_placement(
-            AudioEventId(id),
-            AudioPlacement::At2D(glam::Vec2::new(position.x, position.y)),
-        )
-    })
-}
+use acacia_scripting_core::StatusCode;
+use acacia_scripting_core::abi::{self, In};
+use acacia_scripting_core::error_buffer::report;
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_event_attach(id: u32, entity: FfiEntity, dimension: u8) -> StatusCode {
-    #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-    {
-        match crate::device::placement::attached(entity, dimension) {
-            Ok(placement) => mutate(|events| events.set_placement(AudioEventId(id), placement)),
-            Err(status) => status,
-        }
-    }
-    #[cfg(not(any(feature = "dimension-2d", feature = "dimension-3d")))]
-    {
-        let _ = (id, entity, dimension);
-        value::invalid("spatial audio is not enabled")
+pub extern "C" fn acacia_audio_event_set_placement(id: u32, placement: In<'_, FfiAudioPlacement>) -> StatusCode {
+    let placement = match abi::required(placement) {
+        Ok(placement) => *placement,
+        Err(err) => return report("placement", err),
+    };
+    match crate::device::placement::resolve(placement) {
+        Ok(placement) => mutate(|events| events.set_placement(AudioEventId(id), placement)),
+        Err(status) => status,
     }
 }

@@ -47,11 +47,7 @@ pub use parameters::{
     acacia_audio_event_get_parameter, acacia_audio_event_set_parameter, acacia_audio_event_set_parameter_label,
     acacia_audio_get_global_parameter, acacia_audio_set_global_parameter,
 };
-pub use placement::acacia_audio_event_attach;
-#[cfg(feature = "dimension-2d")]
-pub use placement::acacia_audio_event_set_position2d;
-#[cfg(feature = "dimension-3d")]
-pub use placement::acacia_audio_event_set_position3d;
+pub use placement::acacia_audio_event_set_placement;
 pub use routing::{acacia_audio_event_get_send, acacia_audio_event_remove_send, acacia_audio_event_set_send};
 pub use time_stretch::{
     acacia_audio_event_get_time_stretch, acacia_audio_event_set_tempo, acacia_audio_event_set_time_stretch,

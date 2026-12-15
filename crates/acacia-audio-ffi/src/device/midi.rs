@@ -70,8 +70,6 @@ pub use file::acacia_audio_midi_file_timeline_info;
 pub use file::acacia_audio_midi_file_track_info;
 pub use sampler::acacia_audio_midi_monitor_read;
 pub use sampler::acacia_audio_play_midi;
-pub use sampler::acacia_audio_play_midi_at;
-pub use sampler::acacia_audio_play_midi_attached;
 pub use sampler::acacia_audio_voice_clear_midi_messages;
 pub use sampler::acacia_audio_voice_get_midi_sampler;
 pub use sampler::acacia_audio_voice_midi_monitor_create;

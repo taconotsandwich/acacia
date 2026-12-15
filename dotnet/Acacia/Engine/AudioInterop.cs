@@ -289,6 +289,10 @@ internal sealed class AudioSourceCore(EntityRef entityRef, AudioSourceVtable vta
     internal AudioVoice Play(in AudioPlayOptions options)
     {
         AudioGuards.RequirePlayOptions(options, nameof(options));
+        if (options.Placement.HasValue)
+            throw new ArgumentException(
+                "Audio source owns voice placement; omit Placement from play options.",
+                nameof(options));
         unsafe
         {
             using var scope = new AudioPlayScope(options);

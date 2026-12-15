@@ -16,6 +16,31 @@ use acacia_audio_mixer::event::parameter::ParameterFlags;
 use acacia_audio_mixer::state::options::AudioPlacement;
 use std::sync::Arc;
 
+#[derive(Debug, Clone, PartialEq)]
+pub struct AudioEventPlayOptions {
+    pub listeners: Option<acacia_audio_spatial::ListenerSelection>,
+    pub volume: Option<f32>,
+    pub playback_rate: Option<f32>,
+    pub time_stretch: Option<acacia_audio_voice::voice::time_stretch::TimeStretchOptions>,
+    pub concurrency_owner: u64,
+    pub quantize: Quantization,
+    pub placement: Option<AudioPlacement>,
+}
+
+impl Default for AudioEventPlayOptions {
+    fn default() -> Self {
+        Self {
+            listeners: None,
+            volume: None,
+            playback_rate: None,
+            time_stretch: None,
+            concurrency_owner: 0,
+            quantize: Quantization::Immediate,
+            placement: None,
+        }
+    }
+}
+
 pub struct AudioEvents {
     pub(super) processors: acacia_audio_device::processor::AudioProcessors,
     pub(super) memory: acacia_audio_core::AudioMemory,
@@ -116,6 +141,40 @@ impl AudioEvents {
             .get_mut(&id)
             .filter(|instance| !instance.released)
             .ok_or_else(|| invalid("unknown or released event"))
+    }
+
+    pub fn play_event(
+        &mut self,
+        definition: Arc<AudioEventDefinition>,
+        options: &AudioEventPlayOptions,
+    ) -> Result<AudioEventId, AudioError> {
+        let id = self.create(definition)?;
+        let apply = (|| {
+            if let Some(listeners) = options.listeners {
+                self.set_listeners(id, Some(listeners))?;
+            }
+            if let Some(volume) = options.volume {
+                self.set_volume(id, volume)?;
+            }
+            if let Some(playback_rate) = options.playback_rate {
+                self.set_playback_rate(id, playback_rate)?;
+            }
+            if options.concurrency_owner != 0 {
+                self.set_concurrency_owner(id, options.concurrency_owner)?;
+            }
+            if let Some(time_stretch) = options.time_stretch {
+                self.set_time_stretch(id, time_stretch)?;
+            }
+            if let Some(placement) = options.placement {
+                self.set_placement(id, placement)?;
+            }
+            self.start(id, options.quantize)
+        })();
+        if let Err(error) = apply {
+            let _ = self.release(id);
+            return Err(error);
+        }
+        Ok(id)
     }
 
     pub fn start(&mut self, id: AudioEventId, quantization: Quantization) -> Result<(), AudioError> {

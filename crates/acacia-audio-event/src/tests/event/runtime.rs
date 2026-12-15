@@ -608,3 +608,40 @@ mod nested_storage;
 
 #[path = "runtime/voice_storage.rs"]
 mod voice_storage;
+
+#[test]
+#[cfg(feature = "dimension-3d")]
+fn play_event_applies_options_and_placement_and_cleans_up_on_error() {
+    let mut h = Harness::new(32);
+    h.clip("tone", 4);
+    let event = Arc::new(definition(Instrument::Single { clip: "tone".into() }));
+    let id = h
+        .events
+        .play_event(
+            Arc::clone(&event),
+            &crate::AudioEventPlayOptions {
+                volume: Some(0.5),
+                playback_rate: Some(1.25),
+                placement: Some(AudioPlacement::At3D(glam::Vec3::new(1.0, 2.0, 3.0))),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    let instance = h.events.instance(id).unwrap();
+    assert_eq!(instance.state(), EventState::Playing);
+    assert_eq!(instance.volume(), 0.5);
+    assert_eq!(instance.playback_rate(), 1.25);
+    assert_eq!(
+        instance.placement,
+        Some(AudioPlacement::At3D(glam::Vec3::new(1.0, 2.0, 3.0)))
+    );
+
+    let err = h.events.play_event(
+        event,
+        &crate::AudioEventPlayOptions {
+            placement: Some(AudioPlacement::At3D(glam::Vec3::NAN)),
+            ..Default::default()
+        },
+    );
+    assert!(err.is_err());
+}

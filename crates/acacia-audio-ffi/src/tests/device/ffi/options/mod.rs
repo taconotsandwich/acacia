@@ -64,7 +64,7 @@ fn source_listener_defaults_can_be_overridden_with_an_explicit_empty_mask() {
 
 #[test]
 fn playback_options_end_with_time_stretch_in_the_c_layout() {
-    assert_eq!(std::mem::size_of::<FfiAudioPlayOptions>(), 112);
+    assert_eq!(std::mem::size_of::<FfiAudioPlayOptions>(), 136);
     assert_eq!(std::mem::offset_of!(FfiAudioPlayOptions, loop_start), 80);
     assert_eq!(std::mem::offset_of!(FfiAudioPlayOptions, tempo), 96);
 }

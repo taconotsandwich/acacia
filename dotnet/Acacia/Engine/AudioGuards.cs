@@ -1,5 +1,7 @@
 #nullable enable
 
+using System.Numerics;
+
 namespace Acacia.Engine;
 
 internal static class AudioGuards
@@ -77,8 +79,30 @@ internal static class AudioGuards
         return attenuation;
     }
 
+    internal static void RequirePlacement(AudioPlacement placement, string name)
+    {
+        if (placement.Kind is < AudioPlacement.KindAt2D or > AudioPlacement.KindAttached3D)
+        {
+            throw new ArgumentException(
+                "Audio placement must be created via At2D, At3D, Attached2D, or Attached3D.",
+                name);
+        }
+        if (placement.Kind == AudioPlacement.KindAt2D)
+        {
+            RuntimeReferenceGuards.RequireFiniteComponents(
+                new Vector2(placement.Position.X, placement.Position.Y),
+                name);
+        }
+        else if (placement.Kind == AudioPlacement.KindAt3D)
+        {
+            RuntimeReferenceGuards.RequireFiniteComponents(placement.Position, name);
+        }
+    }
+
     internal static void RequirePlayOptions(in AudioPlayOptions options, string name)
     {
+        if (options.Placement is { } placement)
+            RequirePlacement(placement, $"{name}.{nameof(AudioPlayOptions.Placement)}");
         options.Listeners?.Validate();
         options.Concurrency?.CopyNames();
         options.TimeStretch?.Validate();

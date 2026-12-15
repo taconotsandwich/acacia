@@ -62,56 +62,6 @@ params = [
 ]
 
 [[functions]]
-name = "acacia_audio_play_midi_at"
-ffi_group = "Audio"
-returns = "StatusCode"
-params = [
-    { name = "bank", type = "u64" },
-    { name = "timeline", type = "u64" },
-    { name = "sampler", type = "*const MidiSamplerOptions", web_single_value = true },
-    { name = "options", type = "*const AudioPlayOptions", web_single_value = true },
-    { name = "spatializer_ptr", type = "*const u8" },
-    { name = "spatializer_len", type = "u32" },
-    { name = "preset", type = "*const AudioPreset", web_single_value = true },
-    { name = "markers_ptr", type = "*const f32" },
-    { name = "markers_len", type = "u32" },
-    { name = "concurrency", type = "*const AudioConcurrencyOptions", web_single_value = true },
-    { name = "mix_matrix", type = "*const AudioMixMatrix", web_single_value = true },
-    { name = "ambisonic", type = "*const AudioAmbisonicOptions", web_single_value = true },
-    { name = "curve_ptr", type = "*const AudioAttenuationPoint" },
-    { name = "curve_len", type = "u32" },
-    { name = "dimension", type = "u8" },
-    { name = "x", type = "f32" },
-    { name = "y", type = "f32" },
-    { name = "z", type = "f32" },
-    { name = "out", type = "*mut u32" },
-]
-
-[[functions]]
-name = "acacia_audio_play_midi_attached"
-ffi_group = "Audio"
-returns = "StatusCode"
-params = [
-    { name = "bank", type = "u64" },
-    { name = "timeline", type = "u64" },
-    { name = "sampler", type = "*const MidiSamplerOptions", web_single_value = true },
-    { name = "options", type = "*const AudioPlayOptions", web_single_value = true },
-    { name = "spatializer_ptr", type = "*const u8" },
-    { name = "spatializer_len", type = "u32" },
-    { name = "preset", type = "*const AudioPreset", web_single_value = true },
-    { name = "markers_ptr", type = "*const f32" },
-    { name = "markers_len", type = "u32" },
-    { name = "concurrency", type = "*const AudioConcurrencyOptions", web_single_value = true },
-    { name = "mix_matrix", type = "*const AudioMixMatrix", web_single_value = true },
-    { name = "ambisonic", type = "*const AudioAmbisonicOptions", web_single_value = true },
-    { name = "curve_ptr", type = "*const AudioAttenuationPoint" },
-    { name = "curve_len", type = "u32" },
-    { name = "entity", type = "Entity" },
-    { name = "dimension", type = "u8" },
-    { name = "out", type = "*mut u32" },
-]
-
-[[functions]]
 name = "acacia_audio_voice_get_midi_sampler"
 ffi_group = "Audio"
 returns = "StatusCode"

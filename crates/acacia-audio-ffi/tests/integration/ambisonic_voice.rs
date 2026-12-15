@@ -178,19 +178,28 @@ fn ambisonic_source_ffi_composes_entity_rotation_with_live_voice_offsets() {
                 scope.with_mut(|world| {
                     world.get_component_mut::<WorldTransform3D>(entity).unwrap().rotation = rotation * rotation;
                 });
-                assert_eq!(acacia_audio_voice_attach(voice, entity.into(), 3), StatusCode::Ok);
-                render([1.0, 0.0]);
+                let attached_3d = acacia_audio_ffi::ffi_types::FfiAudioPlacement {
+                    entity: entity.into(),
+                    kind: acacia_audio_ffi::device::placement::PLACEMENT_ATTACHED_3D,
+                    ..Default::default()
+                };
                 assert_eq!(
-                    acacia_audio_voice_set_position3d(voice, FfiVec3 { x: 0.0, y: 0.0, z: 0.0 }),
+                    acacia_audio_voice_set_placement(voice, Some(&attached_3d)),
                     StatusCode::Ok
                 );
+                render([1.0, 0.0]);
+                let origin = acacia_audio_ffi::ffi_types::FfiAudioPlacement {
+                    kind: acacia_audio_ffi::device::placement::PLACEMENT_AT_3D,
+                    ..Default::default()
+                };
+                assert_eq!(acacia_audio_voice_set_placement(voice, Some(&origin)), StatusCode::Ok);
                 render([0.0, 1.0]);
                 scope.with_mut(|world| {
                     assert!(world.resource::<AudioState>().tracked_audio_sources.is_empty());
                     world.get_component_mut::<WorldTransform3D>(entity).unwrap().position = Vec3::NAN;
                 });
                 assert_eq!(
-                    acacia_audio_voice_attach(voice, entity.into(), 3),
+                    acacia_audio_voice_set_placement(voice, Some(&attached_3d)),
                     StatusCode::InvalidArgument
                 );
                 assert!(rx.is_empty());

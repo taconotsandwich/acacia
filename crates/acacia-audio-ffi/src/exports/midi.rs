@@ -28,8 +28,6 @@ macro_rules! with_midi_exports {
                 acacia_audio_midi_file_playback_peek,
                 acacia_audio_midi_file_playback_read,
                 acacia_audio_play_midi,
-                acacia_audio_play_midi_at,
-                acacia_audio_play_midi_attached,
                 acacia_audio_voice_get_midi_sampler,
                 acacia_audio_voice_midi_monitor_create,
                 acacia_audio_midi_monitor_read,

@@ -177,5 +177,5 @@ fn listener_ffi_layout_matches_managed_and_web_consumers() {
     assert_eq!(offset_of!(FfiAudioListener, enabled), 56);
     assert_eq!(offset_of!(FfiAudioPlayOptions, listener_mask), 105);
     assert_eq!(offset_of!(FfiAudioPlayOptions, listener_blend), 106);
-    assert_eq!(size_of::<FfiAudioPlayOptions>(), 112);
+    assert_eq!(size_of::<FfiAudioPlayOptions>(), 136);
 }

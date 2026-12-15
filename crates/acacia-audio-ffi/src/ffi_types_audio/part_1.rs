@@ -153,6 +153,18 @@ pub struct FfiAudioAttenuationPoint {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiAudioPlacement {
+    pub entity: FfiEntity,
+    pub x: f32,
+    pub y: f32,
+    pub z: f32,
+    pub kind: u8,
+    pub reserved0: u8,
+    pub reserved1: u16,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiAudioCommandCaptureOptions {
     pub max_checkpoint_bytes: u32,
     pub max_input_bytes: u32,

@@ -387,3 +387,104 @@ fn attached_2d_voice_follows_transform_only_entity_across_frames() {
     assert!(state.source_pose_internal(key).is_none());
     assert!(!state.tracked_audio_sources.contains_key(&key));
 }
+
+#[test]
+fn spawn_2d_and_spawn_3d_handle_placement_and_reject_playback_placement() {
+    use acacia_audio_mixer::components::AudioSource2D;
+    use acacia_audio_mixer::state::options::{AudioPlacement, AudioPlayOptions};
+
+    let (mut app, rx) = setup_app();
+    app.world.register_component::<AudioSource2D>("AudioSource2D");
+    app.world
+        .register_component::<acacia_ecs::WorldTransform2D>("WorldTransform2D");
+    app.world.register_component::<acacia_ecs::Transform2D>("Transform2D");
+    app.world.register_component::<acacia_ecs::Transform3D>("Transform3D");
+    app.add_plugin(acacia_node::NodePlugin);
+
+    let clip = acacia_audio_core::AudioClip::buffered(vec![0.25; 480].into(), 48_000, 1, 480, 0.01);
+    let handle = acacia_loader::Handle::<acacia_audio_core::AudioClip>::new(acacia_core::AssetId::new());
+    handle.set_loading();
+    assert!(handle.set_loaded(clip));
+
+    // Reject placement inside playback options.
+    let bad = AudioSpawnOptions {
+        playback: AudioPlayOptions {
+            placement: Some(AudioPlacement::At3D(glam::Vec3::X)),
+            ..Default::default()
+        },
+        ..Default::default()
+    };
+    assert!(spawn_3d(&mut app.world, handle.clone(), &bad).is_err());
+    assert!(spawn_2d(&mut app.world, handle.clone(), &bad).is_err());
+
+    // Reject dimension mismatch.
+    assert!(
+        spawn_3d(
+            &mut app.world,
+            handle.clone(),
+            &AudioSpawnOptions {
+                placement: Some(AudioPlacement::At2D(glam::Vec2::X)),
+                ..Default::default()
+            }
+        )
+        .is_err()
+    );
+    assert!(
+        spawn_2d(
+            &mut app.world,
+            handle.clone(),
+            &AudioSpawnOptions {
+                placement: Some(AudioPlacement::At3D(glam::Vec3::X)),
+                ..Default::default()
+            }
+        )
+        .is_err()
+    );
+
+    // Spawn 3D at position and verify transform + spatial PlayVoice.
+    let e3 = spawn_3d(
+        &mut app.world,
+        handle.clone(),
+        &AudioSpawnOptions {
+            placement: Some(AudioPlacement::At3D(glam::Vec3::new(3.0, 4.0, 5.0))),
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(
+        app.world
+            .get_component::<acacia_ecs::WorldTransform3D>(e3)
+            .unwrap()
+            .position,
+        glam::Vec3::new(3.0, 4.0, 5.0)
+    );
+    let AudioCommand::PlayVoice { start, .. } = rx.try_recv().unwrap() else {
+        panic!("expected PlayVoice from spawn_3d");
+    };
+    assert_eq!(start.spatial.unwrap().position, glam::Vec3::new(3.0, 4.0, 5.0));
+
+    // Spawn 2D attached to existing entity.
+    let host = app.world.spawn();
+    app.world.add_component(
+        host,
+        acacia_ecs::WorldTransform2D {
+            position: glam::Vec2::new(-2.0, 7.0),
+            ..Default::default()
+        },
+    );
+    let e2 = spawn_2d(
+        &mut app.world,
+        handle,
+        &AudioSpawnOptions {
+            placement: Some(AudioPlacement::Attached2D(host)),
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(e2, host);
+    assert!(app.world.get_component::<AudioSource2D>(host).is_some());
+    let AudioCommand::PlayVoice { start, .. } = rx.try_recv().unwrap() else {
+        panic!("expected PlayVoice from spawn_2d");
+    };
+    assert_eq!(start.spatial.unwrap().position, glam::Vec3::new(-2.0, 7.0, 0.0));
+}

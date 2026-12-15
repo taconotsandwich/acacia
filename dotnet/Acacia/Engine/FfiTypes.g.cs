@@ -904,6 +904,18 @@ internal struct FfiAudioAttenuationPoint
 }
 
 [StructLayout(LayoutKind.Sequential)]
+internal struct FfiAudioPlacement
+{
+    public Entity Entity;
+    public float X;
+    public float Y;
+    public float Z;
+    public byte Kind;
+    public byte Reserved0;
+    public ushort Reserved1;
+}
+
+[StructLayout(LayoutKind.Sequential)]
 internal struct FfiAudioCommandCaptureOptions
 {
     public uint MaxCheckpointBytes;

@@ -4,8 +4,6 @@ use super::status_from_audio_error;
 use crate::ffi_types::{
     FfiAudioAmbisonicOptions, FfiAudioAttenuationPoint, FfiAudioConcurrencyOptions, FfiAudioMixMatrix, FfiAudioPreset,
 };
-#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-use crate::value;
 use acacia_audio_core::{AudioError, AudioMemory, ChannelMixMatrix, ConcurrencyOptions};
 use acacia_audio_mixer::state::options::AudioPlacement;
 use acacia_scripting_core::StatusCode;
@@ -75,6 +73,12 @@ impl<'a> Playback<'a> {
 }
 
 impl PreparedPlayback<'_> {
+    /// Resolve any placement declared inside `options`, validating entity liveness and
+    /// transform dimension before the audio state lock is taken.
+    pub(super) fn resolve_placement(&self) -> Result<Option<AudioPlacement>, StatusCode> {
+        super::placement::resolve_optional(self.options)
+    }
+
     /// Resolve prepared inputs into mixer play options, optionally assigning `placement`.
     pub(super) fn into_options(
         self,
@@ -96,23 +100,5 @@ impl PreparedPlayback<'_> {
         )?;
         options.placement = placement;
         Ok(options)
-    }
-}
-
-#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-pub(super) fn resolve_placement_at(
-    dimension: u8,
-    x: f32,
-    y: f32,
-    z: f32,
-    error_reason: &'static str,
-) -> Result<AudioPlacement, StatusCode> {
-    let _ = (x, y, z);
-    match dimension {
-        #[cfg(feature = "dimension-2d")]
-        2 => Ok(AudioPlacement::At2D(glam::Vec2::new(x, y))),
-        #[cfg(feature = "dimension-3d")]
-        3 => Ok(AudioPlacement::At3D(glam::Vec3::new(x, y, z))),
-        _ => Err(value::invalid(error_reason)),
     }
 }

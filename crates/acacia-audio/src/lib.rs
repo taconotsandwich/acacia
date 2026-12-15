@@ -183,6 +183,7 @@ pub use acacia_audio_event::AudioBuiltinParameterInspection;
 pub use acacia_audio_event::AudioBusBindingInspection;
 pub use acacia_audio_event::AudioEventInspection;
 pub use acacia_audio_event::AudioEventParameterInspection;
+pub use acacia_audio_event::AudioEventPlayOptions;
 pub use acacia_audio_event::AudioEvents;
 pub use acacia_audio_event::AudioEventsInspection;
 pub use acacia_audio_event::AudioInspection;
@@ -201,6 +202,7 @@ pub use acacia_audio_event::AudioPlugin;
 pub use acacia_audio_event::AudioPluginInspection;
 pub use acacia_audio_event::AudioProcessorInspection;
 pub use acacia_audio_event::AudioProcessorsInspection;
+pub use acacia_audio_event::AudioSpawnOptions;
 pub use acacia_audio_event::AudioStateGroupInspection;
 pub use acacia_audio_event::BusAnalysisInspection;
 pub use acacia_audio_event::DEFAULT_AUDIO_OWNER_BUDGET;
@@ -238,6 +240,10 @@ pub use acacia_audio_event::decode_audio_inspection_record;
 pub use acacia_audio_event::encode_audio_edit;
 pub use acacia_audio_event::encode_scoped_audio_edit;
 pub use acacia_audio_event::is_stale_audio_runtime_error;
+#[cfg(feature = "dimension-2d")]
+pub use acacia_audio_event::spawn_2d;
+#[cfg(feature = "dimension-3d")]
+pub use acacia_audio_event::spawn_3d;
 pub use acacia_audio_event_model::AudioEventDefinition;
 pub use acacia_audio_event_model::EventCommand;
 pub use acacia_audio_event_model::EventLayer;

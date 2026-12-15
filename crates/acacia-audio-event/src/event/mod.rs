@@ -37,7 +37,7 @@ mod update;
 mod voice_options;
 pub use instance::{EventInstance, EventState};
 
-pub use runtime::AudioEvents;
+pub use runtime::{AudioEventPlayOptions, AudioEvents};
 
 pub use music::TriggerStatus;
 

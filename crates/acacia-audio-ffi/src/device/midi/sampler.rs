@@ -9,53 +9,14 @@ use crate::ffi_types::{
 };
 use acacia_audio_core::VoiceId;
 use acacia_audio_device::AudioState;
-use acacia_audio_mixer::state::options::AudioPlacement;
-use acacia_scripting_core::FfiEntity;
 use acacia_scripting_core::abi::In;
 use acacia_scripting_core::ffi::access::read_resource;
 use types::{resolve_sampler_options, sampler_options_info, sampler_status_info};
 
 pub mod types;
 
-/// # Safety
-///
-/// The contract of [`acacia_audio_play_midi`].
-unsafe fn play(
-    bank: u64,
-    timeline: u64,
-    sampler: In<'_, FfiMidiSamplerOptions>,
-    playback: Playback<'_>,
-    placement: Option<AudioPlacement>,
-    out: Out<'_, u32>,
-) -> StatusCode {
-    let prepared = (|| {
-        let sampler = abi::required(sampler).map_err(|err| report("sampler", err))?;
-        let sampler = resolve_sampler_options(*sampler)?;
-        let out = value::output(out)?;
-        let bank = bank::bank(bank)?;
-        let timeline = (timeline != 0)
-            .then(|| file::timeline(timeline, |value| Ok(value.clone())))
-            .transpose()?;
-        let memory = read_resource::<AudioState, _>(AudioState::memory)?;
-        // SAFETY: the caller passes `playback` as this function's contract states.
-        let options = unsafe { playback.prepare() }?
-            .into_options(placement, &memory)
-            .map_err(status_from_audio_error)?;
-        Ok::<_, StatusCode>((sampler, out, bank, timeline, options))
-    })();
-    let (sampler, out, bank, timeline, options) = match prepared {
-        Ok(prepared) => prepared,
-        Err(status) => return status,
-    };
-    with_audio_state_mut(|audio| {
-        let voice = audio.play_midi(&bank, timeline.as_ref(), sampler, &options)?;
-        out.write(voice.0);
-        Ok(())
-    })
-}
-
-/// Start a sample-bank voice and return its voice id. Timeline zero selects
-/// live MIDI input without a file; `bank` must be a live bank handle.
+/// Start a sample-bank voice with optional spatial placement in `options` and return its voice id.
+/// Timeline zero selects live MIDI input without a file; `bank` must be a live bank handle.
 ///
 /// # Safety
 ///
@@ -102,166 +63,32 @@ pub unsafe extern "C" fn acacia_audio_play_midi(
         curve_ptr,
         curve_len,
     };
-    // SAFETY: this export's contract is the contract of `play`.
-    unsafe { play(bank, timeline, sampler, playback, None, out) }
-}
-
-/// Start a spatial sample-bank voice at a world position in dimension 2 or 3.
-///
-/// # Safety
-///
-/// The contract of [`acacia_audio_play_midi`].
-#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
-#[unsafe(no_mangle)]
-#[allow(clippy::too_many_arguments)]
-pub unsafe extern "C" fn acacia_audio_play_midi_at(
-    bank: u64,
-    timeline: u64,
-    sampler: In<'_, FfiMidiSamplerOptions>,
-    options: In<'_, FfiAudioPlayOptions>,
-    spatializer_ptr: *const u8,
-    spatializer_len: u32,
-    preset: In<'_, FfiAudioPreset>,
-    markers_ptr: *const f32,
-    markers_len: u32,
-    concurrency: In<'_, FfiAudioConcurrencyOptions>,
-    mix_matrix: In<'_, FfiAudioMixMatrix>,
-    ambisonic: In<'_, FfiAudioAmbisonicOptions>,
-    curve_ptr: *const FfiAudioAttenuationPoint,
-    curve_len: u32,
-    dimension: u8,
-    x: f32,
-    y: f32,
-    z: f32,
-    out: Out<'_, u32>,
-) -> StatusCode {
-    #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-    {
-        let placement = match crate::device::playback_common::resolve_placement_at(
-            dimension,
-            x,
-            y,
-            z,
-            "MIDI spatial dimension is unavailable",
-        ) {
-            Ok(placement) => placement,
-            Err(status) => return status,
-        };
-        let playback = Playback {
-            options,
-            spatializer_ptr,
-            spatializer_len,
-            preset,
-            markers_ptr,
-            markers_len,
-            concurrency,
-            mix_matrix,
-            ambisonic,
-            curve_ptr,
-            curve_len,
-        };
-        // SAFETY: this export's contract is the contract of `play`.
-        unsafe { play(bank, timeline, sampler, playback, Some(placement), out) }
-    }
-    #[cfg(not(any(feature = "dimension-2d", feature = "dimension-3d")))]
-    {
-        let _ = (
-            bank,
-            timeline,
-            sampler,
-            options,
-            spatializer_ptr,
-            spatializer_len,
-            preset,
-            markers_ptr,
-            markers_len,
-            concurrency,
-            mix_matrix,
-            ambisonic,
-            curve_ptr,
-            curve_len,
-            dimension,
-            x,
-            y,
-            z,
-            out,
-        );
-        value::invalid("spatial audio is unavailable")
-    }
-}
-
-/// Start a sample-bank voice attached to an entity with a transform.
-///
-/// # Safety
-///
-/// The contract of [`acacia_audio_play_midi`].
-#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
-#[unsafe(no_mangle)]
-#[allow(clippy::too_many_arguments)]
-pub unsafe extern "C" fn acacia_audio_play_midi_attached(
-    bank: u64,
-    timeline: u64,
-    sampler: In<'_, FfiMidiSamplerOptions>,
-    options: In<'_, FfiAudioPlayOptions>,
-    spatializer_ptr: *const u8,
-    spatializer_len: u32,
-    preset: In<'_, FfiAudioPreset>,
-    markers_ptr: *const f32,
-    markers_len: u32,
-    concurrency: In<'_, FfiAudioConcurrencyOptions>,
-    mix_matrix: In<'_, FfiAudioMixMatrix>,
-    ambisonic: In<'_, FfiAudioAmbisonicOptions>,
-    curve_ptr: *const FfiAudioAttenuationPoint,
-    curve_len: u32,
-    entity: FfiEntity,
-    dimension: u8,
-    out: Out<'_, u32>,
-) -> StatusCode {
-    #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-    {
-        let placement = match crate::device::placement::attached(entity, dimension) {
-            Ok(placement) => placement,
-            Err(status) => return status,
-        };
-        let playback = Playback {
-            options,
-            spatializer_ptr,
-            spatializer_len,
-            preset,
-            markers_ptr,
-            markers_len,
-            concurrency,
-            mix_matrix,
-            ambisonic,
-            curve_ptr,
-            curve_len,
-        };
-        // SAFETY: this export's contract is the contract of `play`.
-        unsafe { play(bank, timeline, sampler, playback, Some(placement), out) }
-    }
-    #[cfg(not(any(feature = "dimension-2d", feature = "dimension-3d")))]
-    {
-        let _ = (
-            bank,
-            timeline,
-            sampler,
-            options,
-            spatializer_ptr,
-            spatializer_len,
-            preset,
-            markers_ptr,
-            markers_len,
-            concurrency,
-            mix_matrix,
-            ambisonic,
-            curve_ptr,
-            curve_len,
-            entity,
-            dimension,
-            out,
-        );
-        value::invalid("spatial audio is unavailable")
-    }
+    let prepared = (|| {
+        let sampler = abi::required(sampler).map_err(|err| report("sampler", err))?;
+        let sampler = resolve_sampler_options(*sampler)?;
+        let out = value::output(out)?;
+        let bank = bank::bank(bank)?;
+        let timeline = (timeline != 0)
+            .then(|| file::timeline(timeline, |value| Ok(value.clone())))
+            .transpose()?;
+        // SAFETY: the caller passes `playback` as this function's contract states.
+        let prepared = unsafe { playback.prepare() }?;
+        let placement = prepared.resolve_placement()?;
+        let memory = read_resource::<AudioState, _>(AudioState::memory)?;
+        let options = prepared
+            .into_options(placement, &memory)
+            .map_err(status_from_audio_error)?;
+        Ok::<_, StatusCode>((sampler, out, bank, timeline, options))
+    })();
+    let (sampler, out, bank, timeline, options) = match prepared {
+        Ok(prepared) => prepared,
+        Err(status) => return status,
+    };
+    with_audio_state_mut(|audio| {
+        let voice = audio.play_midi(&bank, timeline.as_ref(), sampler, &options)?;
+        out.write(voice.0);
+        Ok(())
+    })
 }
 
 /// Write a MIDI voice's accepted sampler configuration to `out`.

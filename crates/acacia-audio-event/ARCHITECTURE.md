@@ -34,9 +34,9 @@ Package: `acacia-audio`. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | `plugin` | `AudioPlugin`, `refresh_audio_mixer_state`, `stop_active_audio_voices`; `process` (the process-lifetime runtime), `output`, `output_mode`, `recovery`, `runtime` |
-| `plugin::mix`, `plugin::mixer_settings`, `plugin::sync`, `plugin::source_start` | Mix and settings systems; bus bindings; component sync; source starts |
+| `plugin::mix`, `plugin::mixer_settings`, `plugin::sync`, `plugin::source_start`, `plugin::spawn` | Mix and settings systems; bus bindings; component sync; source starts; `AudioSpawnOptions`, `spawn_2d` and `spawn_3d` |
 | `plugin::spatial`, `plugin::spatial_systems`, `plugin::listener_sync`, `plugin::reflect`, `plugin::geometry` | Rooms, reverb zones and surfaces; source spatial updates; listeners; reflection settings; physics rays (`physics-2d`, `physics-3d`) |
-| `event::runtime`, `event::instance`, `event::tick`, `event::update` | `AudioEvents`; `EventInstance`, `EventState`; per-instrument ticks; the update |
+| `event::runtime`, `event::instance`, `event::tick`, `event::update` | `AudioEvents`, `AudioEventPlayOptions`; `EventInstance`, `EventState`; per-instrument ticks; the update |
 | `event::parameters`, `event::globals`, `event::layers` | `GameSyncs`, owners, state groups, bus bindings and meters; global parameters; layer control |
 | `event::music`, `event::transition_runtime`, `event::nested`, `event::reference`, `event::residency` | Music cursors, jumps and switches; transitions; child events; cycle refusal; bank retention |
 | `event::snapshot_runtime`, `event::concurrency_runtime`, `event::ducking`, `event::routing`, `event::listeners` | Snapshot events; owners and concurrency; ducking; routes; listener selection |

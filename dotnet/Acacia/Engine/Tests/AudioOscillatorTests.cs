@@ -22,8 +22,8 @@ public class AudioOscillatorTests
         }
         Assert.Throws<ArgumentException>(() => Audio.PlayOscillator(options: new AudioPlayOptions { Loop = true }));
         Assert.Throws<ArgumentException>(() => Audio.PlayOscillator(options: new AudioPlayOptions { StartTime = 1 }));
-        Assert.Throws<ArgumentOutOfRangeException>(() => Audio.PlayOscillatorAt2D(new(), new Vector2(float.NaN, 0)));
-        Assert.Throws<ArgumentOutOfRangeException>(() => Audio.PlayOscillatorAt3D(new(), new Vector3(0, 0, float.PositiveInfinity)));
+        Assert.Throws<ArgumentException>(
+            () => Audio.PlayOscillator(options: new AudioPlayOptions { Placement = default(AudioPlacement) }));
         foreach (double phase in new[] { -0.1, 1, double.NaN, double.PositiveInfinity, double.NegativeInfinity })
             Assert.Throws<ArgumentOutOfRangeException>(() => voice.ResetOscillatorPhase(phase));
     }
@@ -32,8 +32,10 @@ public class AudioOscillatorTests
     public void LiveOscillatorsRequireAnAudioWorld()
     {
         Assert.Throws<InvalidOperationException>(() => Audio.PlayOscillator());
-        Assert.Throws<InvalidOperationException>(() => Audio.PlayOscillatorAt2D(new(), Vector2.Zero));
-        Assert.Throws<InvalidOperationException>(() => Audio.PlayOscillatorAt3D(new(), Vector3.Zero));
+        Assert.Throws<InvalidOperationException>(
+            () => Audio.PlayOscillator(new(), new AudioPlayOptions { Placement = AudioPlacement.At2D(Vector2.Zero) }));
+        Assert.Throws<InvalidOperationException>(
+            () => Audio.PlayOscillator(new(), new AudioPlayOptions { Placement = AudioPlacement.At3D(Vector3.Zero) }));
         var voice = new AudioVoice(42);
         Assert.Throws<InvalidOperationException>(() => voice.Oscillator);
         Assert.Throws<InvalidOperationException>(() => voice.Oscillator = new AudioOscillatorOptions());

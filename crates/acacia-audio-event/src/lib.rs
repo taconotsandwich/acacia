@@ -60,15 +60,19 @@ pub mod codec_seek_workload;
 
 pub use event::AudioBusBindingInspection;
 pub use event::AudioStateGroupInspection;
-pub use event::{AudioEvents, EventInstance, EventState};
+pub use event::{AudioEventPlayOptions, AudioEvents, EventInstance, EventState};
 
 pub use event::{AudioOwnerId, AudioOwnerInspection, AudioOwnerParameterInspection, DEFAULT_AUDIO_OWNER_BUDGET};
 
 #[cfg(test)]
 use acacia_audio_mixer::mixer::state::MixerEngine;
 
+#[cfg(feature = "dimension-2d")]
+pub use plugin::spawn_2d;
+#[cfg(feature = "dimension-3d")]
+pub use plugin::spawn_3d;
 pub use plugin::{
-    AudioPlugin, refresh_audio_mixer_state, stop_active_audio_voices, switch_audio_output_device,
+    AudioPlugin, AudioSpawnOptions, refresh_audio_mixer_state, stop_active_audio_voices, switch_audio_output_device,
     switch_audio_output_mode,
 };
 

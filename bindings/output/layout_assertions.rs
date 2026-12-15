@@ -514,7 +514,15 @@ const _: () = {
     assert!(std::mem::size_of::<FfiAudioAttenuationPoint>() == 8);
     assert!(std::mem::offset_of!(FfiAudioAttenuationPoint, distance) == 0);
     assert!(std::mem::offset_of!(FfiAudioAttenuationPoint, gain) == 4);
-    assert!(std::mem::size_of::<FfiAudioPlayOptions>() == 112);
+    assert!(std::mem::size_of::<FfiAudioPlacement>() == 24);
+    assert!(std::mem::offset_of!(FfiAudioPlacement, entity) == 0);
+    assert!(std::mem::offset_of!(FfiAudioPlacement, x) == 8);
+    assert!(std::mem::offset_of!(FfiAudioPlacement, y) == 12);
+    assert!(std::mem::offset_of!(FfiAudioPlacement, z) == 16);
+    assert!(std::mem::offset_of!(FfiAudioPlacement, kind) == 20);
+    assert!(std::mem::offset_of!(FfiAudioPlacement, reserved0) == 21);
+    assert!(std::mem::offset_of!(FfiAudioPlacement, reserved1) == 22);
+    assert!(std::mem::size_of::<FfiAudioPlayOptions>() == 136);
     assert!(std::mem::offset_of!(FfiAudioPlayOptions, flags) == 0);
     assert!(std::mem::offset_of!(FfiAudioPlayOptions, bus_id) == 4);
     assert!(std::mem::offset_of!(FfiAudioPlayOptions, volume) == 8);
@@ -544,6 +552,7 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiAudioPlayOptions, time_stretch_quality) == 104);
     assert!(std::mem::offset_of!(FfiAudioPlayOptions, listener_mask) == 105);
     assert!(std::mem::offset_of!(FfiAudioPlayOptions, listener_blend) == 106);
+    assert!(std::mem::offset_of!(FfiAudioPlayOptions, placement) == 112);
     assert!(std::mem::size_of::<FfiAudioCommandCaptureOptions>() == 20);
     assert!(std::mem::offset_of!(FfiAudioCommandCaptureOptions, max_checkpoint_bytes) == 0);
     assert!(std::mem::offset_of!(FfiAudioCommandCaptureOptions, max_input_bytes) == 4);

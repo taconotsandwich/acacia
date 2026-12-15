@@ -197,14 +197,15 @@ internal static class ManagedProcessors
             Collect();
             Expect.True(root.IsAlive);
             Expect.Equal(new AudioProcessorStatus(AudioProcessorKind.Spatializer, 0, 0, 0), processor.Status);
-            voice = Audio.PlayAt3D(clip.Asset, new Vector3(0, 0, 1), new AudioPlayOptions {
+            voice = Audio.Play(clip.Asset, new AudioPlayOptions {
                 Loop = true, Spatializer = new AudioSpatializer(name),
                 Attenuation = new AudioAttenuation { MinDistance = 10, MaxDistance = 100 },
+                Placement = AudioPlacement.At3D(new Vector3(0, 0, 1)),
             });
             RenderSignal(0.2f, -0.1f);
-            voice.Value.SetPosition3D(new Vector3(0, 0, -1));
+            voice.Value.SetPlacement(AudioPlacement.At3D(new Vector3(0, 0, -1)));
             RenderSignal(0.3f, -0.1f);
-            voice.Value.SetPosition3D(new Vector3(1, 0, 0));
+            voice.Value.SetPlacement(AudioPlacement.At3D(new Vector3(1, 0, 0)));
             RenderSignal(0.25f, -0.1f);
             Expect.Equal((ulong)Audio.MaxListeners, processor.Status.LiveInstances);
             Expect.Equal(0ul, processor.Status.FaultCount);

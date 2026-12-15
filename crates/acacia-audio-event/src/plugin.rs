@@ -70,9 +70,15 @@ pub mod output;
 mod output_mode;
 mod reflect;
 mod spatial;
+pub mod spawn;
 mod sync;
 pub(crate) use mixer_settings::apply_event_settings;
 pub use output_mode::switch_audio_output_mode;
+pub use spawn::AudioSpawnOptions;
+#[cfg(feature = "dimension-2d")]
+pub use spawn::spawn_2d;
+#[cfg(feature = "dimension-3d")]
+pub use spawn::spawn_3d;
 mod process;
 #[cfg(not(target_arch = "wasm32"))]
 mod recovery;

@@ -15,7 +15,6 @@ use super::status_from_audio_error;
 use crate::value;
 use acacia_audio_core::VoiceId;
 use acacia_audio_device::AudioState;
-use acacia_audio_mixer::state::options::AudioPlacement;
 use acacia_audio_voice::{voice::granular::GrainEnvelope, voice::granular::GranularOptions};
 /// The grain configuration a script passed as `arg`, refused when null or
 /// out of range.
@@ -56,45 +55,7 @@ pub(crate) fn resolve(
     Ok(resolved)
 }
 
-/// # Safety
-///
-/// The slice and nested array contracts documented on [`acacia_audio_play_granular`].
-unsafe fn play(
-    handle: u64,
-    granular: In<'_, FfiAudioGranularOptions>,
-    playback: Playback<'_>,
-    placement: Option<AudioPlacement>,
-    out: Out<'_, u32>,
-) -> StatusCode {
-    let granular = match resolve("granular", granular) {
-        Ok(options) => options,
-        Err(status) => return status,
-    };
-    if out.is_null() {
-        return report("out", ArgError::Null { len: None });
-    }
-    let clip = match super::clip::resolve_audio_clip_handle(handle) {
-        Ok(clip) => clip,
-        Err(error) => return error,
-    };
-    // SAFETY: caller upholds the pointer contracts for `playback`.
-    let prepared = match unsafe { playback.prepare() } {
-        Ok(prepared) => prepared,
-        Err(status) => return status,
-    };
-    let mut prepared = Some(prepared);
-    super::voice::with_audio_state_mut(|audio| {
-        let options = prepared
-            .take()
-            .expect("playback prepared once")
-            .into_options(placement, &audio.memory())?;
-        let voice = audio.play_granular(&clip, granular, &options)?;
-        out.write(voice.0);
-        Ok(())
-    })
-}
-
-/// Start a granular voice over a buffered clip and return its voice id.
+/// Start a granular voice over a buffered clip with optional spatial placement and return its voice id.
 ///
 /// # Safety
 ///
@@ -127,6 +88,17 @@ pub unsafe extern "C" fn acacia_audio_play_granular(
     curve_len: u32,
     out: Out<'_, u32>,
 ) -> StatusCode {
+    let granular = match resolve("granular", granular) {
+        Ok(options) => options,
+        Err(status) => return status,
+    };
+    if out.is_null() {
+        return report("out", ArgError::Null { len: None });
+    }
+    let clip = match super::clip::resolve_audio_clip_handle(handle) {
+        Ok(clip) => clip,
+        Err(error) => return error,
+    };
     let playback = Playback {
         options,
         spatializer_ptr,
@@ -140,162 +112,25 @@ pub unsafe extern "C" fn acacia_audio_play_granular(
         curve_ptr,
         curve_len,
     };
-    // SAFETY: this export's contract is the contract of `play`.
-    unsafe { play(handle, granular, playback, None, out) }
-}
-
-/// Start a spatial granular voice at a world position in dimension 2 or 3.
-///
-/// # Safety
-///
-/// The contract of [`acacia_audio_play_granular`].
-#[unsafe(no_mangle)]
-#[allow(clippy::too_many_arguments)]
-#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
-pub unsafe extern "C" fn acacia_audio_play_granular_at(
-    handle: u64,
-    granular: In<'_, FfiAudioGranularOptions>,
-    options: In<'_, FfiAudioPlayOptions>,
-    spatializer_ptr: *const u8,
-    spatializer_len: u32,
-    preset: In<'_, FfiAudioPreset>,
-    markers_ptr: *const f32,
-    markers_len: u32,
-    concurrency: In<'_, FfiAudioConcurrencyOptions>,
-    mix_matrix: In<'_, FfiAudioMixMatrix>,
-    ambisonic: In<'_, FfiAudioAmbisonicOptions>,
-    curve_ptr: *const FfiAudioAttenuationPoint,
-    curve_len: u32,
-    dimension: u8,
-    x: f32,
-    y: f32,
-    z: f32,
-    out: Out<'_, u32>,
-) -> StatusCode {
-    #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-    {
-        let placement = match super::playback_common::resolve_placement_at(
-            dimension,
-            x,
-            y,
-            z,
-            "granular spatial dimension is unavailable",
-        ) {
-            Ok(placement) => placement,
-            Err(status) => return status,
-        };
-        let playback = Playback {
-            options,
-            spatializer_ptr,
-            spatializer_len,
-            preset,
-            markers_ptr,
-            markers_len,
-            concurrency,
-            mix_matrix,
-            ambisonic,
-            curve_ptr,
-            curve_len,
-        };
-        // SAFETY: this export's contract is the contract of `play`.
-        unsafe { play(handle, granular, playback, Some(placement), out) }
-    }
-    #[cfg(not(any(feature = "dimension-2d", feature = "dimension-3d")))]
-    {
-        let _ = (
-            handle,
-            granular,
-            options,
-            spatializer_ptr,
-            spatializer_len,
-            preset,
-            markers_ptr,
-            markers_len,
-            concurrency,
-            mix_matrix,
-            ambisonic,
-            curve_ptr,
-            curve_len,
-            dimension,
-            x,
-            y,
-            z,
-            out,
-        );
-        value::invalid("spatial audio is unavailable")
-    }
-}
-
-/// Start a granular voice attached to an entity with a transform.
-///
-/// # Safety
-///
-/// The contract of [`acacia_audio_play_granular`].
-#[unsafe(no_mangle)]
-#[allow(clippy::too_many_arguments)]
-#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
-pub unsafe extern "C" fn acacia_audio_play_granular_attached(
-    handle: u64,
-    granular: In<'_, FfiAudioGranularOptions>,
-    options: In<'_, FfiAudioPlayOptions>,
-    spatializer_ptr: *const u8,
-    spatializer_len: u32,
-    preset: In<'_, FfiAudioPreset>,
-    markers_ptr: *const f32,
-    markers_len: u32,
-    concurrency: In<'_, FfiAudioConcurrencyOptions>,
-    mix_matrix: In<'_, FfiAudioMixMatrix>,
-    ambisonic: In<'_, FfiAudioAmbisonicOptions>,
-    curve_ptr: *const FfiAudioAttenuationPoint,
-    curve_len: u32,
-    entity: acacia_scripting_core::FfiEntity,
-    dimension: u8,
-    out: Out<'_, u32>,
-) -> StatusCode {
-    #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-    {
-        let placement = match super::placement::attached(entity, dimension) {
-            Ok(placement) => placement,
-            Err(status) => return status,
-        };
-        let playback = Playback {
-            options,
-            spatializer_ptr,
-            spatializer_len,
-            preset,
-            markers_ptr,
-            markers_len,
-            concurrency,
-            mix_matrix,
-            ambisonic,
-            curve_ptr,
-            curve_len,
-        };
-        // SAFETY: this export's contract is the contract of `play`.
-        unsafe { play(handle, granular, playback, Some(placement), out) }
-    }
-    #[cfg(not(any(feature = "dimension-2d", feature = "dimension-3d")))]
-    {
-        let _ = (
-            handle,
-            granular,
-            options,
-            spatializer_ptr,
-            spatializer_len,
-            preset,
-            markers_ptr,
-            markers_len,
-            concurrency,
-            mix_matrix,
-            ambisonic,
-            curve_ptr,
-            curve_len,
-            entity,
-            dimension,
-            out,
-        );
-        value::invalid("spatial audio is unavailable")
-    }
+    // SAFETY: caller upholds the pointer contracts for `playback`.
+    let prepared = match unsafe { playback.prepare() } {
+        Ok(prepared) => prepared,
+        Err(status) => return status,
+    };
+    let placement = match prepared.resolve_placement() {
+        Ok(placement) => placement,
+        Err(status) => return status,
+    };
+    let mut prepared = Some(prepared);
+    super::voice::with_audio_state_mut(|audio| {
+        let options = prepared
+            .take()
+            .expect("playback prepared once")
+            .into_options(placement, &audio.memory())?;
+        let voice = audio.play_granular(&clip, granular, &options)?;
+        out.write(voice.0);
+        Ok(())
+    })
 }
 
 /// Replace a granular voice's configuration; future grains use it.

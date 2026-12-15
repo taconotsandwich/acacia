@@ -169,10 +169,11 @@ public sealed class ManagedOfflineAudio
                 float[] Render(AudioAttenuation attenuation) {
                     var options = new AudioPlayOptions {
                         Loop = true, Spatializer = AudioSpatializer.Panning, Attenuation = attenuation,
+                        Placement = spatial3D
+                            ? AudioPlacement.At3D(new System.Numerics.Vector3(0f, 0f, 6f))
+                            : AudioPlacement.At2D(new System.Numerics.Vector2(0f, 6f)),
                     };
-                    AudioVoice spatial = spatial3D
-                        ? Audio.PlayAt3D(sample.Asset, new System.Numerics.Vector3(0f, 0f, 6f), options)
-                        : Audio.PlayAt2D(sample.Asset, new System.Numerics.Vector2(0f, 6f), options);
+                    AudioVoice spatial = Audio.Play(sample.Asset, options);
                     try {
                         if (attenuation.Curve is AudioAttenuationPoint[] caller)
                             Array.Fill(caller, new AudioAttenuationPoint(float.NaN, float.NaN));

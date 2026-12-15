@@ -5,14 +5,14 @@ use std::sync::Arc;
 
 use acacia_audio::AudioCodec;
 use acacia_audio::{AudioClip, AudioClipData, AudioClipLoadType, AudioCommand, AudioState};
-use acacia_audio_ffi::{acacia_audio_play, acacia_audio_play_at, acacia_audio_play_at_2d};
+use acacia_audio_ffi::{FfiAudioPlayOptions, acacia_audio_play};
 use acacia_core::AssetId;
 use acacia_loader::handle::{Handle, UntypedHandle};
+use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::assets::alloc_asset_handle;
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
-use acacia_scripting_core::{FfiVec2, FfiVec3, StatusCode};
 use glam::Vec3;
 
 use super::support::{audio_world, audio_world_with_queue_capacity, make_audio_handle, play, written};
@@ -229,14 +229,23 @@ fn play_at_sends_spatial_command() {
     let (mut world, rx) = audio_world();
     enter_world(&mut world, |_| {
         let handle = make_audio_handle();
-        let pos = FfiVec3 { x: 1.0, y: 2.0, z: 3.0 };
+        let options = FfiAudioPlayOptions {
+            flags: 1 << 18,
+            placement: acacia_audio_ffi::ffi_types::FfiAudioPlacement {
+                x: 1.0,
+                y: 2.0,
+                z: 3.0,
+                kind: acacia_audio_ffi::device::placement::PLACEMENT_AT_3D,
+                ..Default::default()
+            },
+            ..Default::default()
+        };
         let status = written(|out| {
             // SAFETY: the spatializer name, the markers and the curve are null with zero lengths.
             unsafe {
-                acacia_audio_play_at(
+                acacia_audio_play(
                     handle,
-                    pos,
-                    None,
+                    Some(&options),
                     std::ptr::null(),
                     0,
                     None,
@@ -269,14 +278,22 @@ fn play_at_2d_sends_spatial_command_on_xy_plane() {
     let (mut world, rx) = audio_world();
     enter_world(&mut world, |_| {
         let handle = make_audio_handle();
-        let pos = FfiVec2 { x: -4.0, y: 5.5 };
+        let options = FfiAudioPlayOptions {
+            flags: 1 << 18,
+            placement: acacia_audio_ffi::ffi_types::FfiAudioPlacement {
+                x: -4.0,
+                y: 5.5,
+                kind: acacia_audio_ffi::device::placement::PLACEMENT_AT_2D,
+                ..Default::default()
+            },
+            ..Default::default()
+        };
         let status = written(|out| {
             // SAFETY: the spatializer name, the markers and the curve are null with zero lengths.
             unsafe {
-                acacia_audio_play_at_2d(
+                acacia_audio_play(
                     handle,
-                    pos,
-                    None,
+                    Some(&options),
                     std::ptr::null(),
                     0,
                     None,

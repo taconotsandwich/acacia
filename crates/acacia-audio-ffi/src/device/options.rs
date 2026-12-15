@@ -26,6 +26,7 @@ const PLAY_OPT_IGNORE_CLIP_MARKERS: u32 = 1 << 13;
 const PLAY_OPT_LOOP_REGION: u32 = 1 << 14;
 const PLAY_OPT_TIME_STRETCH: u32 = 1 << 15;
 const PLAY_OPT_LISTENERS: u32 = 1 << 17;
+pub(crate) const PLAY_OPT_PLACEMENT: u32 = 1 << 18;
 
 /// Most marker positions one play call may pass.
 const MAX_MARKER_POSITIONS: u32 = 4096;
@@ -62,6 +63,7 @@ pub struct FfiAudioPlayOptions {
     pub time_stretch_quality: u8,
     pub listener_mask: u8,
     pub listener_blend: u8,
+    pub placement: crate::ffi_types::FfiAudioPlacement,
 }
 
 /// Reads the marker positions a play call passed beside its options.

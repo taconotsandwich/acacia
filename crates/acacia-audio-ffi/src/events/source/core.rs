@@ -157,6 +157,10 @@ pub(super) fn audio_source_play<D: AudioSourceFfiDomain>(
     if out_voice_id.is_null() {
         return report("out_voice_id", ArgError::Null { len: None });
     }
+    if options.is_some_and(|ffi| ffi.flags & crate::device::options::PLAY_OPT_PLACEMENT != 0) {
+        set_last_error("audio source owns voice placement; omit placement from play options");
+        return StatusCode::InvalidArgument;
+    }
 
     match with_world_mut(|world| {
         let e = acacia_core::Entity::from(entity);
