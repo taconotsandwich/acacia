@@ -74,13 +74,13 @@ namespace Acacia.SourceGenerator
             var properties = new List<Property>();
             if (root.TryGetValue("properties", out object? propertiesValue))
             {
-                if (!(propertiesValue is List<object> propertyTables))
+                if (propertiesValue is not List<object> propertyTables)
                 {
                     return new ParseResult(path, null, "'properties' must be a list of [[properties]] tables");
                 }
                 foreach (object item in propertyTables)
                 {
-                    if (!(item is TomlTable table))
+                    if (item is not TomlTable table)
                     {
                         return new ParseResult(
                             path,

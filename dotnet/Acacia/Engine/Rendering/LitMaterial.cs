@@ -50,6 +50,6 @@ public sealed class LitMaterial : Material
                 return shininess;
             }
         }
-        set { ThrowIfFailed(NativeMethods.acacia_material_set_shininess(IdLo, IdHi, value)); }
+        set => ThrowIfFailed(NativeMethods.acacia_material_set_shininess(IdLo, IdHi, value));
     }
 }

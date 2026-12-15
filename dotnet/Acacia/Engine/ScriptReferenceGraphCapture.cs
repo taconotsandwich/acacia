@@ -55,19 +55,15 @@ internal sealed class ScriptReferenceGraphCapture
         }
 
         ReferenceAttachment attachment = reference.AcaciaReferenceAttachment;
-        switch (attachment.State)
+        return attachment.State switch
         {
-            case ReferenceAttachmentState.Detached:
-                return CaptureDetached(reference);
-            case ReferenceAttachmentState.Attached:
-                return EncodeAttached(attachment);
-            case ReferenceAttachmentState.Collected:
-                throw new InvalidOperationException(
-                    $"Collected RID {attachment.ReferenceId} cannot be assigned to another serialized reference field."
-                );
-            default:
-                throw new InvalidOperationException($"Unknown reference attachment state {attachment.State}.");
-        }
+            ReferenceAttachmentState.Detached => CaptureDetached(reference),
+            ReferenceAttachmentState.Attached => EncodeAttached(attachment),
+            ReferenceAttachmentState.Collected => throw new InvalidOperationException(
+                $"Collected RID {attachment.ReferenceId} cannot be assigned to another serialized reference field."
+            ),
+            _ => throw new InvalidOperationException($"Unknown reference attachment state {attachment.State}."),
+        };
     }
 
     internal ulong ExternalTableOwnerId

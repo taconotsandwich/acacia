@@ -273,7 +273,7 @@ namespace Acacia.SourceGenerator
             /// <summary>An engine or framework type the runtime writes and reads with its own wire form.</summary>
             private static NetFieldKind? ClassifyEngineType(ITypeSymbol type)
             {
-                if (!(type is INamedTypeSymbol named))
+                if (type is not INamedTypeSymbol named)
                     return null;
                 if (GeneratorTypes.IsExactEngineType(named, "EntityRef"))
                     return NetFieldKind.EntityRef;
@@ -306,7 +306,7 @@ namespace Acacia.SourceGenerator
                 string name = type.CanonicalName();
                 if (_enums.TryGetValue(name, out NetEnumCodec? known))
                     return new NetWireType(NetFieldKind.Enum, code, enumCodec: known);
-                if (!(type is INamedTypeSymbol named) || !IsWireUnderlyingType(named.EnumUnderlyingType))
+                if (type is not INamedTypeSymbol named || !IsWireUnderlyingType(named.EnumUnderlyingType))
                 {
                     reason = $"'{name}' has an unsupported underlying type";
                     return null;
@@ -332,23 +332,19 @@ namespace Acacia.SourceGenerator
                 return new NetWireType(NetFieldKind.Enum, code, enumCodec: codec);
             }
 
-            private static bool IsWireUnderlyingType(INamedTypeSymbol? underlying)
-            {
-                switch (underlying?.SpecialType)
+            private static bool IsWireUnderlyingType(INamedTypeSymbol? underlying) =>
+                underlying?.SpecialType switch
                 {
-                    case SpecialType.System_Byte:
-                    case SpecialType.System_SByte:
-                    case SpecialType.System_UInt16:
-                    case SpecialType.System_Int16:
-                    case SpecialType.System_UInt32:
-                    case SpecialType.System_Int32:
-                    case SpecialType.System_UInt64:
-                    case SpecialType.System_Int64:
-                        return true;
-                    default:
-                        return false;
-                }
-            }
+                    SpecialType.System_Byte
+                    or SpecialType.System_SByte
+                    or SpecialType.System_UInt16
+                    or SpecialType.System_Int16
+                    or SpecialType.System_UInt32
+                    or SpecialType.System_Int32
+                    or SpecialType.System_UInt64
+                    or SpecialType.System_Int64 => true,
+                    _ => false,
+                };
 
             /// <summary>The member's value as the wire's u32 discriminant, when it fits one.</summary>
             private static bool TryWireValue(object? constant, out uint value)
@@ -500,7 +496,7 @@ namespace Acacia.SourceGenerator
             {
                 if (type is IArrayTypeSymbol array)
                     return GenericDepth(array.ElementType);
-                if (!(type is INamedTypeSymbol named) || named.TypeArguments.Length == 0)
+                if (type is not INamedTypeSymbol named || named.TypeArguments.Length == 0)
                     return 0;
                 return 1 + named.TypeArguments.Max(GenericDepth);
             }

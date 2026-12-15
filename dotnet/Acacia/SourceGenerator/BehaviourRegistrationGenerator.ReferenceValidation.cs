@@ -269,17 +269,12 @@ namespace Acacia.SourceGenerator
             return fields;
         }
 
-        private static bool IsInheritedFieldAccessible(IFieldSymbol field)
-        {
-            switch (field.DeclaredAccessibility)
+        private static bool IsInheritedFieldAccessible(IFieldSymbol field) =>
+            field.DeclaredAccessibility switch
             {
-                case Accessibility.Protected:
-                case Accessibility.ProtectedOrInternal:
-                    return true;
-                default:
-                    return false;
-            }
-        }
+                Accessibility.Protected or Accessibility.ProtectedOrInternal => true,
+                _ => false,
+            };
 
         /// <summary>
         /// Known property attribute names mapped to their kind string and constructor parameter names.
@@ -488,27 +483,20 @@ namespace Acacia.SourceGenerator
                 return "null";
             }
 
-            switch (constant.Value)
+            return constant.Value switch
             {
-                case float f:
-                    return float.IsNaN(f) || float.IsInfinity(f)
-                        ? "null"
-                        : FloatJson(f.ToString("R", CultureInfo.InvariantCulture));
-                case double d:
-                    return double.IsNaN(d) || double.IsInfinity(d)
-                        ? "null"
-                        : FloatJson(d.ToString("R", CultureInfo.InvariantCulture));
-                case bool b:
-                    return b ? "true" : "false";
-                case string s:
-                    return GeneratorStrings.JsonString(s);
-                case char c:
-                    return GeneratorStrings.JsonString(c.ToString());
-                case IFormattable number:
-                    return number.ToString(null, CultureInfo.InvariantCulture);
-                default:
-                    return null;
-            }
+                float f => float.IsNaN(f) || float.IsInfinity(f)
+                    ? "null"
+                    : FloatJson(f.ToString("R", CultureInfo.InvariantCulture)),
+                double d => double.IsNaN(d) || double.IsInfinity(d)
+                    ? "null"
+                    : FloatJson(d.ToString("R", CultureInfo.InvariantCulture)),
+                bool b => b ? "true" : "false",
+                string s => GeneratorStrings.JsonString(s),
+                char c => GeneratorStrings.JsonString(c.ToString()),
+                IFormattable number => number.ToString(null, CultureInfo.InvariantCulture),
+                _ => null,
+            };
         }
 
         private static string FloatJson(string roundTrip)

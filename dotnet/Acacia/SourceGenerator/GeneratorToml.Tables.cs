@@ -63,7 +63,7 @@ namespace Acacia.SourceGenerator
                         {
                             if (!parent.TryGetValue(key, out object? existing))
                                 parent.Add(key, existing = new List<object>());
-                            if (!(existing is List<object> entries))
+                            if (existing is not List<object> entries)
                                 throw Error($"'{key}' is not an array of tables");
                             section = new TomlTable();
                             entries.Add(section);

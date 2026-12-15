@@ -9,3 +9,39 @@ generated_code = true
 [*.cs]
 # Unused usings
 dotnet_diagnostic.IDE0005.severity = error
+
+# Code style (>= 98% conforming across dotnet/)
+csharp_style_expression_bodied_operators = when_on_single_line:error
+dotnet_diagnostic.IDE0023.severity = error
+dotnet_diagnostic.IDE0024.severity = error
+csharp_style_expression_bodied_properties = true:error
+dotnet_diagnostic.IDE0025.severity = error
+csharp_style_expression_bodied_indexers = true:error
+dotnet_diagnostic.IDE0026.severity = error
+csharp_style_expression_bodied_accessors = true:error
+dotnet_diagnostic.IDE0027.severity = error
+csharp_style_expression_bodied_lambdas = true:error
+dotnet_diagnostic.IDE0053.severity = error
+csharp_style_expression_bodied_local_functions = when_on_single_line:error
+dotnet_diagnostic.IDE0061.severity = error
+
+dotnet_style_qualification_for_field = false:error
+dotnet_style_qualification_for_property = false:error
+dotnet_style_qualification_for_method = false:error
+dotnet_style_qualification_for_event = false:error
+
+dotnet_style_predefined_type_for_locals_parameters_members = true:error
+dotnet_style_predefined_type_for_member_access = true:error
+
+csharp_style_pattern_matching_over_as_with_null_check = true:error
+dotnet_diagnostic.IDE0019.severity = error
+dotnet_diagnostic.IDE0260.severity = error
+csharp_style_pattern_matching_over_is_with_cast_check = true:error
+dotnet_diagnostic.IDE0020.severity = error
+dotnet_diagnostic.IDE0038.severity = error
+csharp_style_prefer_switch_expression = true:error
+dotnet_diagnostic.IDE0066.severity = error
+csharp_style_prefer_not_pattern = true:error
+dotnet_diagnostic.IDE0083.severity = error
+csharp_style_prefer_extended_property_pattern = true:error
+dotnet_diagnostic.IDE0170.severity = error

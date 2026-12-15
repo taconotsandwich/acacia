@@ -149,112 +149,74 @@ namespace Acacia.SourceGenerator
         }
 
         /// <summary>A built-in value type's wire type, or null for a custom value type.</summary>
-        private static string? ActionWire(string valueType)
-        {
-            switch (valueType)
+        private static string? ActionWire(string valueType) =>
+            valueType switch
             {
-                case "Button":
-                    return "button";
-                case "Axis":
-                    return "f32";
-                case "Vector2":
-                    return "vector2";
-                case "Vector3":
-                    return "vector3";
-                case "Quaternion":
-                    return "quaternion";
-                case "Pose":
-                    return "pose";
-                default:
-                    return null;
-            }
-        }
+                "Button" => "button",
+                "Axis" => "f32",
+                "Vector2" => "vector2",
+                "Vector3" => "vector3",
+                "Quaternion" => "quaternion",
+                "Pose" => "pose",
+                _ => null,
+            };
 
         /// <summary>
         /// A custom value type field's wire type; FixedStepBlocker rejects fields a frame cannot hold.
         /// </summary>
-        private static string FieldWire(string fieldType)
-        {
-            switch (NormalizeFieldType(fieldType))
+        private static string FieldWire(string fieldType) =>
+            NormalizeFieldType(fieldType) switch
             {
-                case "bool":
-                    return "bool";
-                case "int":
-                    return "i32";
-                case "Vector2":
-                    return "vector2";
-                case "Vector3":
-                    return "vector3";
-                case "Quaternion":
-                    return "quaternion";
-                case "InputPose":
-                    return "pose";
-                default:
-                    return "f32";
-            }
-        }
+                "bool" => "bool",
+                "int" => "i32",
+                "Vector2" => "vector2",
+                "Vector3" => "vector3",
+                "Quaternion" => "quaternion",
+                "InputPose" => "pose",
+                _ => "f32",
+            };
 
-        private static IEnumerable<string> WriteWire(string wire, string value)
-        {
-            switch (wire)
+        private static IEnumerable<string> WriteWire(string wire, string value) =>
+            wire switch
             {
-                case "bool":
-                    return new[] { $"__writer.WriteBool({value});" };
-                case "i32":
-                    return new[] { $"__writer.WriteI32({value});" };
-                case "button":
-                    return new[]
-                    {
-                        $"__writer.WriteBool({value}.IsPressed);",
-                        $"__writer.WriteI32({value}.PressCount);",
-                        $"__writer.WriteBool({value}.WasReleased);",
-                    };
-                case "vector2":
-                    return WriteComponents(value, "X", "Y");
-                case "vector3":
-                    return WriteComponents(value, "X", "Y", "Z");
-                case "quaternion":
-                    return WriteComponents(value, "X", "Y", "Z", "W");
-                case "pose":
-                    return WriteWire("vector3", value + ".Position")
-                        .Concat(WriteWire("quaternion", value + ".Rotation"));
-                default:
-                    return new[] { $"__writer.WriteF32({value});" };
-            }
-        }
+                "bool" => new[] { $"__writer.WriteBool({value});" },
+                "i32" => new[] { $"__writer.WriteI32({value});" },
+                "button" => new[]
+                {
+                    $"__writer.WriteBool({value}.IsPressed);",
+                    $"__writer.WriteI32({value}.PressCount);",
+                    $"__writer.WriteBool({value}.WasReleased);",
+                },
+                "vector2" => WriteComponents(value, "X", "Y"),
+                "vector3" => WriteComponents(value, "X", "Y", "Z"),
+                "quaternion" => WriteComponents(value, "X", "Y", "Z", "W"),
+                "pose" => WriteWire("vector3", value + ".Position")
+                    .Concat(WriteWire("quaternion", value + ".Rotation")),
+                _ => new[] { $"__writer.WriteF32({value});" },
+            };
 
         private static IEnumerable<string> WriteComponents(string value, params string[] components)
         {
             return components.Select(c => $"__writer.WriteF32({value}.{c});");
         }
 
-        private static string ReadWire(string wire)
-        {
-            switch (wire)
+        private static string ReadWire(string wire) =>
+            wire switch
             {
-                case "bool":
-                    return "__reader.ReadBool()";
-                case "i32":
-                    return "__reader.ReadI32()";
-                case "button":
-                    return "new global::Acacia.Engine.InputButtonState(__reader.ReadBool(), __reader.ReadI32(), "
-                        + "__reader.ReadBool())";
-                case "vector2":
-                    return "new global::System.Numerics.Vector2(" + ReadComponents(2) + ")";
-                case "vector3":
-                    return "new global::System.Numerics.Vector3(" + ReadComponents(3) + ")";
-                case "quaternion":
-                    return "new global::System.Numerics.Quaternion(" + ReadComponents(4) + ")";
-                case "pose":
-                    return "new global::Acacia.Engine.InputPose("
-                        + ReadWire("vector3")
-                        + ", "
-                        + ReadWire("quaternion")
-                        + ")";
-                default:
-                    return "__reader.ReadF32()";
-            }
-        }
+                "bool" => "__reader.ReadBool()",
+                "i32" => "__reader.ReadI32()",
+                "button" => "new global::Acacia.Engine.InputButtonState(__reader.ReadBool(), __reader.ReadI32(), "
+                    + "__reader.ReadBool())",
+                "vector2" => "new global::System.Numerics.Vector2(" + ReadComponents(2) + ")",
+                "vector3" => "new global::System.Numerics.Vector3(" + ReadComponents(3) + ")",
+                "quaternion" => "new global::System.Numerics.Quaternion(" + ReadComponents(4) + ")",
+                "pose" => "new global::Acacia.Engine.InputPose("
+                    + ReadWire("vector3")
+                    + ", "
+                    + ReadWire("quaternion")
+                    + ")",
+                _ => "__reader.ReadF32()",
+            };
 
         private static string ReadComponents(int count)
         {

@@ -198,9 +198,8 @@ public sealed partial class NetworkingIntegrationTests
 
         await socket.Aborted.WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
         await Assert.ThrowsAsync<WebSocketException>(async () =>
-        {
-            _ = await receive.WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
-        });
+            _ = await receive.WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken)
+        );
         await WaitForAsync(() => backend.ConnectionsSnapshot().Count == 0);
         await WaitForAsync(() => backend.PendingOutboundSendCount == 0);
 

@@ -117,7 +117,7 @@ public sealed partial class ImportFacadePass : IWeaverPass
                 scripts.Add(type);
             }
         }
-        scripts.Sort((a, b) => System.String.CompareOrdinal(a.FullName, b.FullName));
+        scripts.Sort((a, b) => string.CompareOrdinal(a.FullName, b.FullName));
         return scripts;
     }
 

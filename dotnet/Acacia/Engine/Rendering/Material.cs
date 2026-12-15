@@ -40,7 +40,7 @@ public abstract class Material
                 return new Color(r, g, b, a);
             }
         }
-        set { ThrowIfFailed(NativeMethods.acacia_material_set_color(IdLo, IdHi, value.R, value.G, value.B, value.A)); }
+        set => ThrowIfFailed(NativeMethods.acacia_material_set_color(IdLo, IdHi, value.R, value.G, value.B, value.A));
     }
 
     /// <summary>The shared texture asset sampled by Unlit and Lit materials.</summary>
@@ -80,7 +80,7 @@ public abstract class Material
                 return handle == 0 ? null : RuntimeTexture.WrapBorrowed(handle);
             }
         }
-        set { ThrowIfFailed(NativeMethods.acacia_material_set_base_runtime_texture(IdLo, IdHi, value?.Handle ?? 0)); }
+        set => ThrowIfFailed(NativeMethods.acacia_material_set_base_runtime_texture(IdLo, IdHi, value?.Handle ?? 0));
     }
 
     /// <summary>The alpha blending mode of this material.</summary>
@@ -143,7 +143,7 @@ public abstract class Material
                 return new Vector2(x, y);
             }
         }
-        set { ThrowIfFailed(NativeMethods.acacia_material_set_tiling(IdLo, IdHi, value.X, value.Y)); }
+        set => ThrowIfFailed(NativeMethods.acacia_material_set_tiling(IdLo, IdHi, value.X, value.Y));
     }
 
     /// <summary>UV offset applied to material texture coordinates.</summary>
@@ -159,7 +159,7 @@ public abstract class Material
                 return new Vector2(x, y);
             }
         }
-        set { ThrowIfFailed(NativeMethods.acacia_material_set_offset(IdLo, IdHi, value.X, value.Y)); }
+        set => ThrowIfFailed(NativeMethods.acacia_material_set_offset(IdLo, IdHi, value.X, value.Y));
     }
 
     /// <summary>Remove this material from the MaterialStore.</summary>

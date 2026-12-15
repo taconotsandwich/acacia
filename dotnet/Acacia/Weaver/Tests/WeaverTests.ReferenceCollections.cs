@@ -88,7 +88,7 @@ public sealed partial class WeaverTests
         );
         Assert.Contains(constructor.Body.Instructions, instruction =>
             instruction.OpCode == OpCodes.Stfld
-            && (instruction.Operand as FieldReference)?.Name == "<Title>k__AcaciaReferenceScratch"
+            && instruction.Operand is FieldReference { Name: "<Title>k__AcaciaReferenceScratch" }
         );
 
         MethodDefinition clear = reference.Methods.Single(method => method.Name == "ClearAcaciaReferenceScratch");

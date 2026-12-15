@@ -98,9 +98,11 @@ namespace Acacia.SourceGenerator
 
         private static INamedTypeSymbol? GetInputProvider(GeneratorSyntaxContext context)
         {
-            var type =
-                context.SemanticModel.GetDeclaredSymbol((ClassDeclarationSyntax)context.Node) as INamedTypeSymbol;
-            if (type == null || type.IsAbstract)
+            if (
+                context.SemanticModel.GetDeclaredSymbol((ClassDeclarationSyntax)context.Node)
+                    is not INamedTypeSymbol type
+                || type.IsAbstract
+            )
                 return null;
             for (var parent = type.BaseType; parent != null; parent = parent.BaseType)
                 if (parent.ToDisplayString() == "Acacia.Engine.InputDeviceProvider")

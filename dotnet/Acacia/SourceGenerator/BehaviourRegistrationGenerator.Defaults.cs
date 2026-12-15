@@ -15,8 +15,7 @@ namespace Acacia.SourceGenerator
             foreach (SyntaxReference syntaxReference in field.DeclaringSyntaxReferences)
             {
                 SyntaxNode syntax = syntaxReference.GetSyntax();
-                VariableDeclaratorSyntax? declarator = syntax as VariableDeclaratorSyntax;
-                if (declarator == null)
+                if (syntax is not VariableDeclaratorSyntax declarator)
                 {
                     declarator = syntax
                         .DescendantNodesAndSelf()
@@ -345,8 +344,7 @@ namespace Acacia.SourceGenerator
             foreach (SyntaxReference syntaxReference in field.DeclaringSyntaxReferences)
             {
                 SyntaxNode syntax = syntaxReference.GetSyntax();
-                VariableDeclaratorSyntax? declarator = syntax as VariableDeclaratorSyntax;
-                if (declarator == null)
+                if (syntax is not VariableDeclaratorSyntax declarator)
                 {
                     declarator = syntax
                         .DescendantNodesAndSelf()
@@ -400,20 +398,16 @@ namespace Acacia.SourceGenerator
             }
 
             string fullTypeName = type.ClrName();
-            switch (fullTypeName)
+            return fullTypeName switch
             {
-                case "System.Numerics.Vector2":
-                    return "[0.0,0.0]";
-                case "System.Numerics.Vector3":
-                    return "[0.0,0.0,0.0]";
-                case "System.Numerics.Vector4":
-                case "System.Numerics.Quaternion":
-                case "Acacia.Engine.Mathematics.Color":
-                case "Acacia.Engine.Mathematics.Color32":
-                    return "[0.0,0.0,0.0,0.0]";
-                default:
-                    return "null";
-            }
+                "System.Numerics.Vector2" => "[0.0,0.0]",
+                "System.Numerics.Vector3" => "[0.0,0.0,0.0]",
+                "System.Numerics.Vector4"
+                or "System.Numerics.Quaternion"
+                or "Acacia.Engine.Mathematics.Color"
+                or "Acacia.Engine.Mathematics.Color32" => "[0.0,0.0,0.0,0.0]",
+                _ => "null",
+            };
         }
 
         /// <summary>

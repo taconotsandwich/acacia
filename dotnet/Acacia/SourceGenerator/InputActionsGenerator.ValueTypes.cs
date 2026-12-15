@@ -184,126 +184,72 @@ namespace Acacia.SourceGenerator
             }
         }
 
-        private static string ValueTypeToManagedType(string valueType)
-        {
-            switch (valueType)
+        private static string ValueTypeToManagedType(string valueType) =>
+            valueType switch
             {
-                case "Button":
-                    return "bool";
-                case "Axis":
-                    return "float";
-                case "Vector2":
-                    return "Vector2";
-                case "Vector3":
-                    return "Vector3";
-                case "Quaternion":
-                    return "Quaternion";
-                case "Pose":
-                    return "InputPose";
-                case "None":
-                case "PassThrough":
-                case "InputValue":
-                    return "InputValue";
-                default:
-                    return SanitizeIdentifier(valueType);
-            }
-        }
+                "Button" => "bool",
+                "Axis" => "float",
+                "Vector2" => "Vector2",
+                "Vector3" => "Vector3",
+                "Quaternion" => "Quaternion",
+                "Pose" => "InputPose",
+                "None" or "PassThrough" or "InputValue" => "InputValue",
+                _ => SanitizeIdentifier(valueType),
+            };
 
-        private static string ValueTypeToDescriptor(string valueType)
-        {
-            switch (valueType)
+        private static string ValueTypeToDescriptor(string valueType) =>
+            valueType switch
             {
-                case "Button":
-                    return "InputTypes.Button";
-                case "Axis":
-                    return "InputTypes.Axis";
-                case "Vector2":
-                    return "InputTypes.Vector2";
-                case "Vector3":
-                    return "InputTypes.Vector3";
-                case "Quaternion":
-                    return "InputTypes.Quaternion";
-                case "Pose":
-                    return "InputTypes.Pose";
-                case "None":
-                case "PassThrough":
-                case "InputValue":
-                    return "InputTypes.Value";
-                default:
-                    return "ValueTypes." + SanitizeIdentifier(valueType);
-            }
-        }
+                "Button" => "InputTypes.Button",
+                "Axis" => "InputTypes.Axis",
+                "Vector2" => "InputTypes.Vector2",
+                "Vector3" => "InputTypes.Vector3",
+                "Quaternion" => "InputTypes.Quaternion",
+                "Pose" => "InputTypes.Pose",
+                "None" or "PassThrough" or "InputValue" => "InputTypes.Value",
+                _ => "ValueTypes." + SanitizeIdentifier(valueType),
+            };
 
-        private static bool IsBuiltInValueType(string valueType)
-        {
-            switch (valueType)
+        private static bool IsBuiltInValueType(string valueType) =>
+            valueType switch
             {
-                case "None":
-                case "Button":
-                case "Axis":
-                case "Vector2":
-                case "Vector3":
-                case "Quaternion":
-                case "Pose":
-                case "PassThrough":
-                case "InputValue":
-                    return true;
-                default:
-                    return false;
-            }
-        }
+                "None"
+                or "Button"
+                or "Axis"
+                or "Vector2"
+                or "Vector3"
+                or "Quaternion"
+                or "Pose"
+                or "PassThrough"
+                or "InputValue" => true,
+                _ => false,
+            };
 
-        private static string FieldTypeToManagedType(string fieldType)
-        {
-            switch (NormalizeFieldType(fieldType))
+        private static string FieldTypeToManagedType(string fieldType) =>
+            NormalizeFieldType(fieldType) switch
             {
-                case "bool":
-                    return "bool";
-                case "float":
-                    return "float";
-                case "int":
-                    return "int";
-                case "Vector2":
-                    return "Vector2";
-                case "Vector3":
-                    return "Vector3";
-                case "Quaternion":
-                    return "Quaternion";
-                case "InputPose":
-                    return "InputPose";
-                default:
-                    return "InputValue";
-            }
-        }
+                "bool" => "bool",
+                "float" => "float",
+                "int" => "int",
+                "Vector2" => "Vector2",
+                "Vector3" => "Vector3",
+                "Quaternion" => "Quaternion",
+                "InputPose" => "InputPose",
+                _ => "InputValue",
+            };
 
-        private static string NormalizeFieldType(string fieldType)
-        {
-            switch (fieldType)
+        private static string NormalizeFieldType(string fieldType) =>
+            fieldType switch
             {
-                case "Button":
-                case "bool":
-                case "Boolean":
-                    return "bool";
-                case "Axis":
-                case "float":
-                case "Single":
-                    return "float";
-                case "int":
-                case "Int32":
-                    return "int";
-                case "Vector2":
-                    return "Vector2";
-                case "Vector3":
-                    return "Vector3";
-                case "Quaternion":
-                    return "Quaternion";
-                case "Pose":
-                case "InputPose":
-                    return "InputPose";
-                default:
-                    return "InputValue";
-            }
-        }
+                "Button" or "bool" or "Boolean" => "bool",
+                "Axis" or "float" or "Single" => "float",
+                "int" or "Int32" => "int",
+                "Vector2" => "Vector2",
+                "Vector3" => "Vector3",
+                "Quaternion" => "Quaternion",
+                "Pose" or "InputPose" => "InputPose",
+                _ => "InputValue",
+            };
 
         private static int CustomValueSize(InputValueTypeInfo valueType)
         {
@@ -315,28 +261,18 @@ namespace Acacia.SourceGenerator
             return size;
         }
 
-        private static int FieldSize(string fieldType)
-        {
-            switch (NormalizeFieldType(fieldType))
+        private static int FieldSize(string fieldType) =>
+            NormalizeFieldType(fieldType) switch
             {
-                case "bool":
-                    return 1;
-                case "float":
-                    return 4;
-                case "int":
-                    return 4;
-                case "Vector2":
-                    return 8;
-                case "Vector3":
-                    return 12;
-                case "Quaternion":
-                    return 16;
-                case "InputPose":
-                    return 28;
-                default:
-                    return 0;
-            }
-        }
+                "bool" => 1,
+                "float" => 4,
+                "int" => 4,
+                "Vector2" => 8,
+                "Vector3" => 12,
+                "Quaternion" => 16,
+                "InputPose" => 28,
+                _ => 0,
+            };
 
         private static string TypeIdLiteral(string name)
         {

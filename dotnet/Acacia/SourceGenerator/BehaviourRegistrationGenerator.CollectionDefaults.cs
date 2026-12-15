@@ -288,46 +288,36 @@ namespace Acacia.SourceGenerator
             return IsNativeBackedDynamicField(field);
         }
 
-        private static bool IsSerializerReferenceCategory(string? category)
-        {
-            switch (category)
+        private static bool IsSerializerReferenceCategory(string? category) =>
+            category switch
             {
-                case "nodeRef":
-                case "componentRef":
-                case "assetRefBare":
-                    return true;
-                default:
-                    return false;
-            }
-        }
+                "nodeRef" or "componentRef" or "assetRefBare" => true,
+                _ => false,
+            };
 
-        private static bool IsSupportedDynamicScalarCategory(string? category)
-        {
-            switch (category)
+        private static bool IsSupportedDynamicScalarCategory(string? category) =>
+            category switch
             {
-                case "int":
-                case "float":
-                case "double":
-                case "bool":
-                case "long":
-                case "byte":
-                case "sbyte":
-                case "char":
-                case "short":
-                case "ushort":
-                case "uint":
-                case "ulong":
-                case "string":
-                case "enum":
-                case "Vector2":
-                case "Vector3":
-                case "Vector4":
-                case "Quaternion":
-                    return true;
-                default:
-                    return false;
-            }
-        }
+                "int"
+                or "float"
+                or "double"
+                or "bool"
+                or "long"
+                or "byte"
+                or "sbyte"
+                or "char"
+                or "short"
+                or "ushort"
+                or "uint"
+                or "ulong"
+                or "string"
+                or "enum"
+                or "Vector2"
+                or "Vector3"
+                or "Vector4"
+                or "Quaternion" => true,
+                _ => false,
+            };
 
         private readonly struct EcsFixedFieldManifest
         {

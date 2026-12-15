@@ -414,19 +414,12 @@ namespace Acacia.SourceGenerator
         /// element (a woven reference element): <c>assetRef</c>, <c>nodeRef</c>,
         /// <c>componentRef</c>.
         /// </summary>
-        private static bool IsRefElementCategory(string? category)
-        {
-            switch (category)
+        private static bool IsRefElementCategory(string? category) =>
+            category switch
             {
-                case "assetRef":
-                case "nodeRef":
-                case "componentRef":
-                case "reference":
-                    return true;
-                default:
-                    return false;
-            }
-        }
+                "assetRef" or "nodeRef" or "componentRef" or "reference" => true,
+                _ => false,
+            };
 
         private static string? GetEnumUnderlyingTypeForSymbol(ITypeSymbol typeSymbol)
         {

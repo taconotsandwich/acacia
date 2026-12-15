@@ -107,8 +107,7 @@ namespace Acacia.SourceGenerator
                 foreach (SyntaxReference syntaxReference in field.DeclaringSyntaxReferences)
                 {
                     SyntaxNode syntax = syntaxReference.GetSyntax();
-                    VariableDeclaratorSyntax? declarator = syntax as VariableDeclaratorSyntax;
-                    if (declarator == null)
+                    if (syntax is not VariableDeclaratorSyntax declarator)
                     {
                         declarator = syntax
                             .DescendantNodesAndSelf()

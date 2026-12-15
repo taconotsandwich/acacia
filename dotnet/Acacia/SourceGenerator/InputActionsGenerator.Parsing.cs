@@ -160,7 +160,7 @@ namespace Acacia.SourceGenerator
                     Paths.Add(name + "/" + RequiredString(control, "name"));
                     foreach (object usage in control.Array("usages"))
                     {
-                        if (!(usage is string role))
+                        if (usage is not string role)
                             throw new FormatException("usage must be a string");
                         Usages.Add(role);
                     }
@@ -239,31 +239,21 @@ namespace Acacia.SourceGenerator
                 throw new FormatException($"unknown control usage '{usage}'");
             if (composite != null)
             {
-                string[] parts;
-                switch (composite)
+                string[] parts = composite switch
                 {
-                    case "Directions":
-                        parts = new[] { "up", "down", "left", "right" };
-                        break;
-                    case "TwoKey":
-                        parts = new[] { "negative", "positive" };
-                        break;
-                    case "OneModifier":
-                        parts = new[] { "modifier", "binding" };
-                        break;
-                    case "TwoModifier":
-                        parts = new[] { "modifier1", "modifier2", "binding" };
-                        break;
-                    default:
-                        throw new FormatException($"unknown composite '{composite}'");
-                }
+                    "Directions" => new[] { "up", "down", "left", "right" },
+                    "TwoKey" => new[] { "negative", "positive" },
+                    "OneModifier" => new[] { "modifier", "binding" },
+                    "TwoModifier" => new[] { "modifier1", "modifier2", "binding" },
+                    _ => throw new FormatException($"unknown composite '{composite}'"),
+                };
                 TomlTable declared = binding.Table("parts");
                 foreach (string part in parts)
                     ValidatePath(RequiredString(declared, part), catalog);
             }
             foreach (object processor in binding.Array("processors"))
             {
-                if (!(processor is string name))
+                if (processor is not string name)
                     throw new FormatException("processor must be a string");
                 ValidateOperation(name, true);
             }

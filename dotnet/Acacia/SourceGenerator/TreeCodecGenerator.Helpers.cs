@@ -88,21 +88,14 @@ namespace Acacia.SourceGenerator
             }
 
             /// <summary>The type the helpers of <paramref name="shape"/> take its value as.</summary>
-            private static string ParameterCode(Shape shape)
-            {
-                switch (shape.Kind)
+            private static string ParameterCode(Shape shape) =>
+                shape.Kind switch
                 {
-                    case ShapeKind.Array:
-                    case ShapeKind.List:
-                        return "IReadOnlyList<" + shape.Element!.Code + ">";
-                    case ShapeKind.Set:
-                        return "IReadOnlySet<" + shape.Element!.Code + ">";
-                    case ShapeKind.Dictionary:
-                        return "IReadOnlyDictionary<" + shape.KeyCode + ", " + shape.Element!.Code + ">";
-                    default:
-                        return shape.Code;
-                }
-            }
+                    ShapeKind.Array or ShapeKind.List => "IReadOnlyList<" + shape.Element!.Code + ">",
+                    ShapeKind.Set => "IReadOnlySet<" + shape.Element!.Code + ">",
+                    ShapeKind.Dictionary => "IReadOnlyDictionary<" + shape.KeyCode + ", " + shape.Element!.Code + ">",
+                    _ => shape.Code,
+                };
 
             /// <summary>An array or list is always read into a new one, so its reader takes no current value.</summary>
             private static bool ReadsCurrent(Shape shape) =>
@@ -411,43 +404,32 @@ namespace Acacia.SourceGenerator
                 _sb.Append("            return ").Append(Read(inner, "v", current)).AppendLine(";");
             }
 
-            private static string WriteKey(Shape shape, string key)
-            {
-                switch (shape.Keys)
+            private static string WriteKey(Shape shape, string key) =>
+                shape.Keys switch
                 {
-                    case KeyKind.Enum:
-                        return "TreeWriter.EnumKeyOf(" + key + ")";
-                    case KeyKind.Integer:
-                        return "TreeWriter.KeyOf((long)" + key + ")";
-                    default:
-                        return "TreeWriter.KeyOf(" + key + ")";
-                }
-            }
+                    KeyKind.Enum => "TreeWriter.EnumKeyOf(" + key + ")",
+                    KeyKind.Integer => "TreeWriter.KeyOf((long)" + key + ")",
+                    _ => "TreeWriter.KeyOf(" + key + ")",
+                };
 
-            private string ReadKey(Shape shape, string key)
-            {
-                switch (shape.Keys)
+            private string ReadKey(Shape shape, string key) =>
+                shape.Keys switch
                 {
-                    case KeyKind.String:
-                        return "TreeReader.StringKey(" + key + ")";
-                    case KeyKind.Enum:
-                        return shape.KeyFormerMembers.Length == 0
-                            ? "TreeReader.EnumKey<" + shape.KeyCode + ">(" + key + ")"
-                            : "TreeReader.EnumKey<"
-                                + shape.KeyCode
-                                + ">("
-                                + key
-                                + ", "
-                                + FormerMembers(shape.KeyCode, shape.KeyFormerMembers)
-                                + ")";
-                    case KeyKind.UInt64:
-                        return "TreeReader.UInt64Key(" + key + ")";
-                    default:
-                        return shape.KeyCode == "long"
-                            ? "TreeReader.IntegerKey(" + key + ")"
-                            : "checked((" + shape.KeyCode + ")TreeReader.IntegerKey(" + key + "))";
-                }
-            }
+                    KeyKind.String => "TreeReader.StringKey(" + key + ")",
+                    KeyKind.Enum => shape.KeyFormerMembers.Length == 0
+                        ? "TreeReader.EnumKey<" + shape.KeyCode + ">(" + key + ")"
+                        : "TreeReader.EnumKey<"
+                            + shape.KeyCode
+                            + ">("
+                            + key
+                            + ", "
+                            + FormerMembers(shape.KeyCode, shape.KeyFormerMembers)
+                            + ")",
+                    KeyKind.UInt64 => "TreeReader.UInt64Key(" + key + ")",
+                    _ => shape.KeyCode == "long"
+                        ? "TreeReader.IntegerKey(" + key + ")"
+                        : "checked((" + shape.KeyCode + ")TreeReader.IntegerKey(" + key + "))",
+                };
 
             private void AppendWriteElement(string statement, string segment)
             {

@@ -118,7 +118,7 @@ namespace Acacia.SourceGenerator
 
             if (root.TryGetValue(BusTable, out object? busObj))
             {
-                if (!(busObj is List<object> busEntries))
+                if (busObj is not List<object> busEntries)
                 {
                     return new ParseResult(path, ImmutableArray<Bus>.Empty, InlineArrayError(BusTable));
                 }
@@ -129,7 +129,7 @@ namespace Acacia.SourceGenerator
                 busesDeclared = true;
                 foreach (object item in busEntries)
                 {
-                    if (!(item is TomlTable table))
+                    if (item is not TomlTable table)
                     {
                         return new ParseResult(
                             path,
@@ -152,7 +152,7 @@ namespace Acacia.SourceGenerator
 
             if (root.TryGetValue(RetiredBusTable, out object? retiredObj))
             {
-                if (!(retiredObj is List<object> retiredEntries))
+                if (retiredObj is not List<object> retiredEntries)
                 {
                     return new ParseResult(path, ImmutableArray<Bus>.Empty, InlineArrayError(RetiredBusTable));
                 }

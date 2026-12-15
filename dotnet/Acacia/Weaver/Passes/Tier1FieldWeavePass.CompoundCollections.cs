@@ -278,49 +278,29 @@ public sealed partial class Tier1FieldWeavePass
     }
 
     /// <summary>The slot type a non-call consumer stores the list into, or null.</summary>
-    private static TypeReference? SinkTargetType(MethodDefinition method, Instruction instruction)
-    {
-        switch (instruction.OpCode.Code)
+    private static TypeReference? SinkTargetType(MethodDefinition method, Instruction instruction) =>
+        instruction.OpCode.Code switch
         {
-            case Code.Stloc_0:
-            case Code.Stloc_1:
-            case Code.Stloc_2:
-            case Code.Stloc_3:
-            case Code.Stloc_S:
-            case Code.Stloc:
-                return StoreLocal(method, instruction)?.VariableType;
-            case Code.Starg_S:
-            case Code.Starg:
-                return (instruction.Operand as ParameterReference)?.ParameterType;
-            case Code.Stfld:
-            case Code.Stsfld:
-                return (instruction.Operand as FieldReference)?.FieldType;
-            case Code.Ret:
-                return method.ReturnType.MetadataType == MetadataType.Void ? null : method.ReturnType;
-            default:
-                return null;
-        }
-    }
+            Code.Stloc_0 or Code.Stloc_1 or Code.Stloc_2 or Code.Stloc_3 or Code.Stloc_S or Code.Stloc => StoreLocal(
+                method,
+                instruction
+            )?.VariableType,
+            Code.Starg_S or Code.Starg => (instruction.Operand as ParameterReference)?.ParameterType,
+            Code.Stfld or Code.Stsfld => (instruction.Operand as FieldReference)?.FieldType,
+            Code.Ret => method.ReturnType.MetadataType == MetadataType.Void ? null : method.ReturnType,
+            _ => null,
+        };
 
-    private static VariableDefinition? StoreLocal(MethodDefinition method, Instruction instruction)
-    {
-        switch (instruction.OpCode.Code)
+    private static VariableDefinition? StoreLocal(MethodDefinition method, Instruction instruction) =>
+        instruction.OpCode.Code switch
         {
-            case Code.Stloc_0:
-                return VariableAt(method, 0);
-            case Code.Stloc_1:
-                return VariableAt(method, 1);
-            case Code.Stloc_2:
-                return VariableAt(method, 2);
-            case Code.Stloc_3:
-                return VariableAt(method, 3);
-            case Code.Stloc_S:
-            case Code.Stloc:
-                return instruction.Operand as VariableDefinition;
-            default:
-                return null;
-        }
-    }
+            Code.Stloc_0 => VariableAt(method, 0),
+            Code.Stloc_1 => VariableAt(method, 1),
+            Code.Stloc_2 => VariableAt(method, 2),
+            Code.Stloc_3 => VariableAt(method, 3),
+            Code.Stloc_S or Code.Stloc => instruction.Operand as VariableDefinition,
+            _ => null,
+        };
 
     private static VariableDefinition? VariableAt(MethodDefinition method, int index) =>
         index < method.Body.Variables.Count ? method.Body.Variables[index] : null;

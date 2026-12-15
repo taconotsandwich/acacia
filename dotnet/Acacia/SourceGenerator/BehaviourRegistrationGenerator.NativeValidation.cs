@@ -10,99 +10,93 @@ namespace Acacia.SourceGenerator
 {
     public partial class BehaviourRegistrationGenerator
     {
-        private static EcsFixedFieldManifest GetEcsFixedFieldManifest(string typeName)
-        {
-            switch (typeName)
+        private static EcsFixedFieldManifest GetEcsFixedFieldManifest(string typeName) =>
+            typeName switch
             {
-                case "float":
-                    return new EcsFixedFieldManifest("f32", 4, 4, ScriptFieldTagContract.F32);
-                case "int":
-                    return new EcsFixedFieldManifest("i32", 4, 4, ScriptFieldTagContract.I32);
-                case "bool":
-                    return new EcsFixedFieldManifest("u8", 1, 1, ScriptFieldTagContract.Bool);
-                case "double":
-                    return new EcsFixedFieldManifest("f64", 8, 8, ScriptFieldTagContract.F64);
-                case "long":
-                    return new EcsFixedFieldManifest("i64", 8, 8, ScriptFieldTagContract.I64);
-                case "short":
-                    return new EcsFixedFieldManifest("i16", 2, 2, ScriptFieldTagContract.I16);
-                case "uint":
-                    return new EcsFixedFieldManifest("u32", 4, 4, ScriptFieldTagContract.U32);
-                case "ulong":
-                    return new EcsFixedFieldManifest("u64", 8, 8, ScriptFieldTagContract.U64);
-                case "byte":
-                    return new EcsFixedFieldManifest("u8", 1, 1, ScriptFieldTagContract.U8);
-                case "sbyte":
-                    return new EcsFixedFieldManifest("i8", 1, 1, ScriptFieldTagContract.I8);
-                case "ushort":
-                    return new EcsFixedFieldManifest("u16", 2, 2, ScriptFieldTagContract.U16);
-                case "char":
-                    return new EcsFixedFieldManifest("u16", 2, 2, ScriptFieldTagContract.Char);
-                case "System.Numerics.Vector2":
-                    return new EcsFixedFieldManifest("[f32; 2]", 8, 4, ScriptFieldTagContract.Vector2);
-                case "System.Numerics.Vector3":
-                    return new EcsFixedFieldManifest("[f32; 3]", 12, 4, ScriptFieldTagContract.Vector3);
-                case "System.Numerics.Vector4":
-                    return new EcsFixedFieldManifest("[f32; 4]", 16, 4, ScriptFieldTagContract.Vector4);
-                case "System.Numerics.Quaternion":
-                    return new EcsFixedFieldManifest("[f32; 4]", 16, 4, ScriptFieldTagContract.Quaternion);
-                case "assetRef":
-                    return new EcsFixedFieldManifest("[u8; 16]", 16, 1, ScriptFieldTagContract.AssetRef);
+                "float" => new EcsFixedFieldManifest("f32", 4, 4, ScriptFieldTagContract.F32),
+                "int" => new EcsFixedFieldManifest("i32", 4, 4, ScriptFieldTagContract.I32),
+                "bool" => new EcsFixedFieldManifest("u8", 1, 1, ScriptFieldTagContract.Bool),
+                "double" => new EcsFixedFieldManifest("f64", 8, 8, ScriptFieldTagContract.F64),
+                "long" => new EcsFixedFieldManifest("i64", 8, 8, ScriptFieldTagContract.I64),
+                "short" => new EcsFixedFieldManifest("i16", 2, 2, ScriptFieldTagContract.I16),
+                "uint" => new EcsFixedFieldManifest("u32", 4, 4, ScriptFieldTagContract.U32),
+                "ulong" => new EcsFixedFieldManifest("u64", 8, 8, ScriptFieldTagContract.U64),
+                "byte" => new EcsFixedFieldManifest("u8", 1, 1, ScriptFieldTagContract.U8),
+                "sbyte" => new EcsFixedFieldManifest("i8", 1, 1, ScriptFieldTagContract.I8),
+                "ushort" => new EcsFixedFieldManifest("u16", 2, 2, ScriptFieldTagContract.U16),
+                "char" => new EcsFixedFieldManifest("u16", 2, 2, ScriptFieldTagContract.Char),
+                "System.Numerics.Vector2" => new EcsFixedFieldManifest(
+                    "[f32; 2]",
+                    8,
+                    4,
+                    ScriptFieldTagContract.Vector2
+                ),
+                "System.Numerics.Vector3" => new EcsFixedFieldManifest(
+                    "[f32; 3]",
+                    12,
+                    4,
+                    ScriptFieldTagContract.Vector3
+                ),
+                "System.Numerics.Vector4" => new EcsFixedFieldManifest(
+                    "[f32; 4]",
+                    16,
+                    4,
+                    ScriptFieldTagContract.Vector4
+                ),
+                "System.Numerics.Quaternion" => new EcsFixedFieldManifest(
+                    "[f32; 4]",
+                    16,
+                    4,
+                    ScriptFieldTagContract.Quaternion
+                ),
+                "assetRef" => new EcsFixedFieldManifest("[u8; 16]", 16, 1, ScriptFieldTagContract.AssetRef),
                 // Node/component world references: a 16-byte NodeId UUID (tag 18).
                 // The native side remaps this UUID when instantiating a node asset.
-                case "nodeRef":
-                case "componentRef":
-                    return new EcsFixedFieldManifest("[u8; 16]", 16, 1, ScriptFieldTagContract.WorldRef);
-                case "reference":
-                    return new EcsFixedFieldManifest("u64", 8, 8, ScriptFieldTagContract.ReferenceRid);
-                default:
-                    throw new InvalidOperationException("Unsupported ECS fixed field type: " + typeName);
-            }
-        }
+                "nodeRef" or "componentRef" => new EcsFixedFieldManifest(
+                    "[u8; 16]",
+                    16,
+                    1,
+                    ScriptFieldTagContract.WorldRef
+                ),
+                "reference" => new EcsFixedFieldManifest("u64", 8, 8, ScriptFieldTagContract.ReferenceRid),
+                _ => throw new InvalidOperationException("Unsupported ECS fixed field type: " + typeName),
+            };
 
-        private static EcsDynamicFieldManifest GetEcsDynamicFieldManifest(SerializableFieldInfo field)
-        {
-            switch (field.Category)
+        private static EcsDynamicFieldManifest GetEcsDynamicFieldManifest(SerializableFieldInfo field) =>
+            field.Category switch
             {
-                case "string":
-                    return new EcsDynamicFieldManifest(
-                        ScriptFieldTagContract.DynamicScalarKind,
-                        0,
-                        0,
-                        DynamicTagForCategory(field.Category, field.EnumUnderlyingType)
-                    );
-                case "array":
-                    return new EcsDynamicFieldManifest(
-                        ScriptFieldTagContract.DynamicArrayKind,
-                        DynamicElementTag(field.ElementCategory, field.ElementEnumUnderlyingType),
-                        0,
-                        0
-                    );
-                case "list":
-                    return new EcsDynamicFieldManifest(
-                        ScriptFieldTagContract.DynamicListKind,
-                        DynamicElementTag(field.ElementCategory, field.ElementEnumUnderlyingType),
-                        0,
-                        0
-                    );
-                case "dictionary":
-                    return new EcsDynamicFieldManifest(
-                        ScriptFieldTagContract.DynamicDictionaryKind,
-                        0,
-                        DynamicTagForCategory(field.KeyCategory, field.KeyEnumUnderlyingType),
-                        DynamicElementTag(field.ValueCategory, field.ValueEnumUnderlyingType)
-                    );
-                case "hashSet":
-                    return new EcsDynamicFieldManifest(
-                        ScriptFieldTagContract.DynamicSetKind,
-                        DynamicElementTag(field.ElementCategory, field.ElementEnumUnderlyingType),
-                        0,
-                        0
-                    );
-                default:
-                    throw new InvalidOperationException("Unsupported ECS dynamic field category: " + field.Category);
-            }
-        }
+                "string" => new EcsDynamicFieldManifest(
+                    ScriptFieldTagContract.DynamicScalarKind,
+                    0,
+                    0,
+                    DynamicTagForCategory(field.Category, field.EnumUnderlyingType)
+                ),
+                "array" => new EcsDynamicFieldManifest(
+                    ScriptFieldTagContract.DynamicArrayKind,
+                    DynamicElementTag(field.ElementCategory, field.ElementEnumUnderlyingType),
+                    0,
+                    0
+                ),
+                "list" => new EcsDynamicFieldManifest(
+                    ScriptFieldTagContract.DynamicListKind,
+                    DynamicElementTag(field.ElementCategory, field.ElementEnumUnderlyingType),
+                    0,
+                    0
+                ),
+                "dictionary" => new EcsDynamicFieldManifest(
+                    ScriptFieldTagContract.DynamicDictionaryKind,
+                    0,
+                    DynamicTagForCategory(field.KeyCategory, field.KeyEnumUnderlyingType),
+                    DynamicElementTag(field.ValueCategory, field.ValueEnumUnderlyingType)
+                ),
+                "hashSet" => new EcsDynamicFieldManifest(
+                    ScriptFieldTagContract.DynamicSetKind,
+                    DynamicElementTag(field.ElementCategory, field.ElementEnumUnderlyingType),
+                    0,
+                    0
+                ),
+                _ => throw new InvalidOperationException("Unsupported ECS dynamic field category: " + field.Category),
+            };
 
         /// <summary>
         /// The dynamic element tag for an array/list element category. Reference
@@ -111,106 +105,63 @@ namespace Acacia.SourceGenerator
         /// Kept distinct from <see cref="DynamicTagForCategory"/> so that dictionary
         /// key/value tags (which forbid references) never resolve to a ref tag.
         /// </summary>
-        private static byte DynamicElementTag(string? category, string? enumUnderlyingType)
-        {
-            switch (category)
+        private static byte DynamicElementTag(string? category, string? enumUnderlyingType) =>
+            category switch
             {
-                case "assetRef":
-                    return ScriptFieldTagContract.AssetRef;
-                case "nodeRef":
-                case "componentRef":
-                    return ScriptFieldTagContract.WorldRef;
-                case "serializable":
-                    return ScriptFieldTagContract.Aggregate;
-                case "reference":
-                    return ScriptFieldTagContract.ReferenceRid;
-                default:
-                    return DynamicTagForCategory(category, enumUnderlyingType);
-            }
-        }
+                "assetRef" => ScriptFieldTagContract.AssetRef,
+                "nodeRef" or "componentRef" => ScriptFieldTagContract.WorldRef,
+                "serializable" => ScriptFieldTagContract.Aggregate,
+                "reference" => ScriptFieldTagContract.ReferenceRid,
+                _ => DynamicTagForCategory(category, enumUnderlyingType),
+            };
 
         private static byte DynamicTagForCategory(string? category, string? enumUnderlyingType)
         {
             if (category == "enum")
                 return DynamicTagForClrType(enumUnderlyingType);
 
-            switch (category)
+            return category switch
             {
-                case "float":
-                    return ScriptFieldTagContract.F32;
-                case "int":
-                    return ScriptFieldTagContract.I32;
-                case "bool":
-                    return ScriptFieldTagContract.Bool;
-                case "double":
-                    return ScriptFieldTagContract.F64;
-                case "long":
-                    return ScriptFieldTagContract.I64;
-                case "short":
-                    return ScriptFieldTagContract.I16;
-                case "uint":
-                    return ScriptFieldTagContract.U32;
-                case "ulong":
-                    return ScriptFieldTagContract.U64;
-                case "Vector2":
-                    return ScriptFieldTagContract.Vector2;
-                case "Vector3":
-                    return ScriptFieldTagContract.Vector3;
-                case "Vector4":
-                    return ScriptFieldTagContract.Vector4;
-                case "Quaternion":
-                    return ScriptFieldTagContract.Quaternion;
-                case "byte":
-                    return ScriptFieldTagContract.U8;
-                case "string":
-                    return ScriptFieldTagContract.String;
-                case "sbyte":
-                    return ScriptFieldTagContract.I8;
-                case "ushort":
-                    return ScriptFieldTagContract.U16;
-                case "char":
-                    return ScriptFieldTagContract.Char;
-                case "serializable":
-                    return ScriptFieldTagContract.Aggregate;
-                case "reference":
-                    return ScriptFieldTagContract.ReferenceRid;
-                default:
-                    throw new InvalidOperationException("Unsupported ECS dynamic scalar category: " + category);
-            }
+                "float" => ScriptFieldTagContract.F32,
+                "int" => ScriptFieldTagContract.I32,
+                "bool" => ScriptFieldTagContract.Bool,
+                "double" => ScriptFieldTagContract.F64,
+                "long" => ScriptFieldTagContract.I64,
+                "short" => ScriptFieldTagContract.I16,
+                "uint" => ScriptFieldTagContract.U32,
+                "ulong" => ScriptFieldTagContract.U64,
+                "Vector2" => ScriptFieldTagContract.Vector2,
+                "Vector3" => ScriptFieldTagContract.Vector3,
+                "Vector4" => ScriptFieldTagContract.Vector4,
+                "Quaternion" => ScriptFieldTagContract.Quaternion,
+                "byte" => ScriptFieldTagContract.U8,
+                "string" => ScriptFieldTagContract.String,
+                "sbyte" => ScriptFieldTagContract.I8,
+                "ushort" => ScriptFieldTagContract.U16,
+                "char" => ScriptFieldTagContract.Char,
+                "serializable" => ScriptFieldTagContract.Aggregate,
+                "reference" => ScriptFieldTagContract.ReferenceRid,
+                _ => throw new InvalidOperationException("Unsupported ECS dynamic scalar category: " + category),
+            };
         }
 
-        private static byte DynamicTagForClrType(string? clrType)
-        {
-            switch (clrType)
+        private static byte DynamicTagForClrType(string? clrType) =>
+            clrType switch
             {
-                case "System.Single":
-                    return ScriptFieldTagContract.F32;
-                case "System.Int32":
-                    return ScriptFieldTagContract.I32;
-                case "System.Boolean":
-                    return ScriptFieldTagContract.Bool;
-                case "System.Double":
-                    return ScriptFieldTagContract.F64;
-                case "System.Int64":
-                    return ScriptFieldTagContract.I64;
-                case "System.Int16":
-                    return ScriptFieldTagContract.I16;
-                case "System.UInt32":
-                    return ScriptFieldTagContract.U32;
-                case "System.UInt64":
-                    return ScriptFieldTagContract.U64;
-                case "System.Byte":
-                    return ScriptFieldTagContract.U8;
-                case "System.SByte":
-                    return ScriptFieldTagContract.I8;
-                case "System.UInt16":
-                    return ScriptFieldTagContract.U16;
-                case "System.Char":
-                    return ScriptFieldTagContract.Char;
-                default:
-                    throw new InvalidOperationException("Unsupported ECS dynamic scalar CLR type: " + clrType);
-            }
-        }
+                "System.Single" => ScriptFieldTagContract.F32,
+                "System.Int32" => ScriptFieldTagContract.I32,
+                "System.Boolean" => ScriptFieldTagContract.Bool,
+                "System.Double" => ScriptFieldTagContract.F64,
+                "System.Int64" => ScriptFieldTagContract.I64,
+                "System.Int16" => ScriptFieldTagContract.I16,
+                "System.UInt32" => ScriptFieldTagContract.U32,
+                "System.UInt64" => ScriptFieldTagContract.U64,
+                "System.Byte" => ScriptFieldTagContract.U8,
+                "System.SByte" => ScriptFieldTagContract.I8,
+                "System.UInt16" => ScriptFieldTagContract.U16,
+                "System.Char" => ScriptFieldTagContract.Char,
+                _ => throw new InvalidOperationException("Unsupported ECS dynamic scalar CLR type: " + clrType),
+            };
 
         /// <summary>
         /// Check for serialized fields that cannot be represented by the ECS data layer.
@@ -466,8 +417,7 @@ namespace Acacia.SourceGenerator
             foreach (SyntaxReference syntaxReference in field.DeclaringSyntaxReferences)
             {
                 SyntaxNode syntax = syntaxReference.GetSyntax();
-                VariableDeclaratorSyntax? declarator = syntax as VariableDeclaratorSyntax;
-                if (declarator == null)
+                if (syntax is not VariableDeclaratorSyntax declarator)
                 {
                     declarator = syntax
                         .DescendantNodesAndSelf()

@@ -148,10 +148,11 @@ public sealed partial class ScriptImplicitWriteBatchTests : IDisposable
     {
         Assert.False(ScriptOwnerCache.ImplicitWriteBatchAllocatedForTests);
 
-        Assert.Null(ScriptBridge.GuardForDispatchPacket("no-write", 1, static () =>
-            {
-                Assert.False(ScriptOwnerCache.ImplicitWriteBatchAllocatedForTests);
-            }));
+        Assert.Null(
+            ScriptBridge.GuardForDispatchPacket("no-write", 1, static () =>
+                Assert.False(ScriptOwnerCache.ImplicitWriteBatchAllocatedForTests)
+            )
+        );
 
         Assert.False(ScriptOwnerCache.ImplicitWriteBatchAllocatedForTests);
     }

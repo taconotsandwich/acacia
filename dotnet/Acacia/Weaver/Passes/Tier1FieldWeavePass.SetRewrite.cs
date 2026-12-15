@@ -436,62 +436,44 @@ public sealed partial class Tier1FieldWeavePass
     private static (int Pops, int Pushes) StackDelta(Instruction instruction) =>
         (PopCount(instruction), PushCount(instruction));
 
-    private static int PopCount(Instruction instruction)
-    {
-        switch (instruction.OpCode.StackBehaviourPop)
+    private static int PopCount(Instruction instruction) =>
+        instruction.OpCode.StackBehaviourPop switch
         {
-            case StackBehaviour.Pop0:
-                return 0;
-            case StackBehaviour.Pop1:
-            case StackBehaviour.Popi:
-            case StackBehaviour.Popref:
-                return 1;
-            case StackBehaviour.Pop1_pop1:
-            case StackBehaviour.Popi_pop1:
-            case StackBehaviour.Popi_popi:
-            case StackBehaviour.Popi_popi8:
-            case StackBehaviour.Popi_popr4:
-            case StackBehaviour.Popi_popr8:
-            case StackBehaviour.Popref_pop1:
-            case StackBehaviour.Popref_popi:
-                return 2;
-            case StackBehaviour.Popi_popi_popi:
-            case StackBehaviour.Popref_popi_popi:
-            case StackBehaviour.Popref_popi_popi8:
-            case StackBehaviour.Popref_popi_popr4:
-            case StackBehaviour.Popref_popi_popr8:
-            case StackBehaviour.Popref_popi_popref:
-                return 3;
-            case StackBehaviour.PopAll:
-                return PopAllSentinel;
-            case StackBehaviour.Varpop:
-                return VarPop(instruction);
-            default:
-                return 0;
-        }
-    }
+            StackBehaviour.Pop0 => 0,
+            StackBehaviour.Pop1 or StackBehaviour.Popi or StackBehaviour.Popref => 1,
+            StackBehaviour.Pop1_pop1
+            or StackBehaviour.Popi_pop1
+            or StackBehaviour.Popi_popi
+            or StackBehaviour.Popi_popi8
+            or StackBehaviour.Popi_popr4
+            or StackBehaviour.Popi_popr8
+            or StackBehaviour.Popref_pop1
+            or StackBehaviour.Popref_popi => 2,
+            StackBehaviour.Popi_popi_popi
+            or StackBehaviour.Popref_popi_popi
+            or StackBehaviour.Popref_popi_popi8
+            or StackBehaviour.Popref_popi_popr4
+            or StackBehaviour.Popref_popi_popr8
+            or StackBehaviour.Popref_popi_popref => 3,
+            StackBehaviour.PopAll => PopAllSentinel,
+            StackBehaviour.Varpop => VarPop(instruction),
+            _ => 0,
+        };
 
-    private static int PushCount(Instruction instruction)
-    {
-        switch (instruction.OpCode.StackBehaviourPush)
+    private static int PushCount(Instruction instruction) =>
+        instruction.OpCode.StackBehaviourPush switch
         {
-            case StackBehaviour.Push0:
-                return 0;
-            case StackBehaviour.Push1:
-            case StackBehaviour.Pushi:
-            case StackBehaviour.Pushi8:
-            case StackBehaviour.Pushr4:
-            case StackBehaviour.Pushr8:
-            case StackBehaviour.Pushref:
-                return 1;
-            case StackBehaviour.Push1_push1:
-                return 2;
-            case StackBehaviour.Varpush:
-                return VarPush(instruction);
-            default:
-                return 0;
-        }
-    }
+            StackBehaviour.Push0 => 0,
+            StackBehaviour.Push1
+            or StackBehaviour.Pushi
+            or StackBehaviour.Pushi8
+            or StackBehaviour.Pushr4
+            or StackBehaviour.Pushr8
+            or StackBehaviour.Pushref => 1,
+            StackBehaviour.Push1_push1 => 2,
+            StackBehaviour.Varpush => VarPush(instruction),
+            _ => 0,
+        };
 
     private static int VarPop(Instruction instruction)
     {

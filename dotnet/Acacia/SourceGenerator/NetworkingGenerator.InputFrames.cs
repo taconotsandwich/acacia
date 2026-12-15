@@ -156,9 +156,10 @@ namespace Acacia.SourceGenerator
         {
             if (syntax == null || !withFrames.ContainsSyntaxTree(syntax.SyntaxTree))
                 return null;
-            ITypeSymbol? type =
-                withFrames.GetSemanticModel(syntax.SyntaxTree).GetSymbolInfo(syntax).Symbol as ITypeSymbol;
-            if (type == null || type.TypeKind == TypeKind.Error)
+            if (
+                withFrames.GetSemanticModel(syntax.SyntaxTree).GetSymbolInfo(syntax).Symbol is not ITypeSymbol type
+                || type.TypeKind == TypeKind.Error
+            )
                 return null;
             return byName.TryGetValue(type.CanonicalName(), out InputFrameType? frame) ? frame : null;
         }

@@ -379,11 +379,10 @@ namespace Acacia.SourceGenerator
                 .Where(static v => v != null);
 
             context.RegisterSourceOutput(unsupportedScriptProvider, static (spc, violation) =>
-            {
                 spc.ReportDiagnostic(
                     Diagnostic.Create(UnsupportedScriptShapeRule, violation!.Location, violation.ClassName)
-                );
-            });
+                )
+            );
 
             IncrementalValuesProvider<ConstructorFieldWriteViolation?> constructorWriteProvider = context
                 .SyntaxProvider.CreateSyntaxProvider(

@@ -35,22 +35,13 @@ public readonly struct MouseDevice
     }
 
     /// <summary>The current cursor position in screen coordinates.</summary>
-    public Vector2 Position
-    {
-        get => ReadVector(NativeMethods.acacia_input_mouse_position, nameof(Position));
-    }
+    public Vector2 Position => ReadVector(NativeMethods.acacia_input_mouse_position, nameof(Position));
 
     /// <summary>The cursor movement delta since the last frame.</summary>
-    public Vector2 Delta
-    {
-        get => ReadVector(NativeMethods.acacia_input_mouse_delta, nameof(Delta));
-    }
+    public Vector2 Delta => ReadVector(NativeMethods.acacia_input_mouse_delta, nameof(Delta));
 
     /// <summary>The scroll wheel delta since the last frame.</summary>
-    public Vector2 ScrollDelta
-    {
-        get => ReadVector(NativeMethods.acacia_input_mouse_scroll_delta, nameof(ScrollDelta));
-    }
+    public Vector2 ScrollDelta => ReadVector(NativeMethods.acacia_input_mouse_scroll_delta, nameof(ScrollDelta));
 
     public bool IsLocked => ReadNativeBool(NativeMethods.acacia_input_mouse_locked(), nameof(IsLocked));
 

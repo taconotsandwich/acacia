@@ -48,7 +48,7 @@ namespace Acacia.SourceGenerator
         {
             // The framework's own types only: a project type of the same name is a plain struct.
             if (
-                !(type is INamedTypeSymbol named)
+                type is not INamedTypeSymbol named
                 || !GeneratorTypes.IsCoreLibraryType(named, "System.Numerics", named.Name)
             )
                 return null;
@@ -63,37 +63,23 @@ namespace Acacia.SourceGenerator
             };
         }
 
-        private static NetFieldKind? ClassifySimple(ITypeSymbol type)
-        {
-            switch (type.SpecialType)
+        private static NetFieldKind? ClassifySimple(ITypeSymbol type) =>
+            type.SpecialType switch
             {
-                case SpecialType.System_Byte:
-                    return NetFieldKind.U8;
-                case SpecialType.System_SByte:
-                    return NetFieldKind.I8;
-                case SpecialType.System_UInt16:
-                    return NetFieldKind.U16;
-                case SpecialType.System_Int16:
-                    return NetFieldKind.I16;
-                case SpecialType.System_UInt32:
-                    return NetFieldKind.U32;
-                case SpecialType.System_Int32:
-                    return NetFieldKind.I32;
-                case SpecialType.System_UInt64:
-                    return NetFieldKind.U64;
-                case SpecialType.System_Int64:
-                    return NetFieldKind.I64;
-                case SpecialType.System_Single:
-                    return NetFieldKind.F32;
-                case SpecialType.System_Double:
-                    return NetFieldKind.F64;
-                case SpecialType.System_Boolean:
-                    return NetFieldKind.Bool;
-                case SpecialType.System_String:
-                    return NetFieldKind.String;
-            }
-            return null;
-        }
+                SpecialType.System_Byte => NetFieldKind.U8,
+                SpecialType.System_SByte => NetFieldKind.I8,
+                SpecialType.System_UInt16 => NetFieldKind.U16,
+                SpecialType.System_Int16 => NetFieldKind.I16,
+                SpecialType.System_UInt32 => NetFieldKind.U32,
+                SpecialType.System_Int32 => NetFieldKind.I32,
+                SpecialType.System_UInt64 => NetFieldKind.U64,
+                SpecialType.System_Int64 => NetFieldKind.I64,
+                SpecialType.System_Single => NetFieldKind.F32,
+                SpecialType.System_Double => NetFieldKind.F64,
+                SpecialType.System_Boolean => NetFieldKind.Bool,
+                SpecialType.System_String => NetFieldKind.String,
+                _ => null,
+            };
 
         // -----------------------------------------------------------------
         // RPC method / side-restricted class discovery

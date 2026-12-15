@@ -119,26 +119,17 @@ namespace Acacia.SourceGenerator
         }
 
         /// <summary>The C# modifier for <paramref name="accessibility"/> with a trailing space, or empty.</summary>
-        internal static string AccessibilityKeyword(Accessibility accessibility)
-        {
-            switch (accessibility)
+        internal static string AccessibilityKeyword(Accessibility accessibility) =>
+            accessibility switch
             {
-                case Accessibility.Public:
-                    return "public ";
-                case Accessibility.Internal:
-                    return "internal ";
-                case Accessibility.Private:
-                    return "private ";
-                case Accessibility.Protected:
-                    return "protected ";
-                case Accessibility.ProtectedOrInternal:
-                    return "protected internal ";
-                case Accessibility.ProtectedAndInternal:
-                    return "private protected ";
-                default:
-                    return string.Empty;
-            }
-        }
+                Accessibility.Public => "public ",
+                Accessibility.Internal => "internal ",
+                Accessibility.Private => "private ",
+                Accessibility.Protected => "protected ",
+                Accessibility.ProtectedOrInternal => "protected internal ",
+                Accessibility.ProtectedAndInternal => "private protected ",
+                _ => string.Empty,
+            };
 
         internal static bool IsIdentifier(string value) =>
             value.Length > 0

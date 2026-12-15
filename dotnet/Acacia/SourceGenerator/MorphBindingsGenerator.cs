@@ -79,7 +79,7 @@ namespace Acacia.SourceGenerator
             var targets = new List<Target>();
             if (root.TryGetValue("targets", out object? targetsValue))
             {
-                if (!(targetsValue is List<object> targetTables))
+                if (targetsValue is not List<object> targetTables)
                 {
                     return new ParseResult(path, null, "'targets' must be a list of [[targets]] tables");
                 }

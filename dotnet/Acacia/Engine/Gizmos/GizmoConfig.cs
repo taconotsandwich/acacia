@@ -19,13 +19,11 @@ public static class GizmoConfig
                 return RuntimeReferenceGuards.ReadBoolByte(value, nameof(Enabled));
             }
         }
-        set
-        {
+        set =>
             NativeErrors.ThrowIfFailed(
                 NativeMethods.acacia_gizmos_set_enabled(value ? (byte)1 : (byte)0),
                 "GizmoConfig.Enabled set failed"
             );
-        }
     }
 
     public static void SetGroupEnabled(GizmoGroup group, bool enabled)

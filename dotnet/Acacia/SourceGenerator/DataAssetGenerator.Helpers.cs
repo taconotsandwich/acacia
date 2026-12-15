@@ -11,55 +11,36 @@ namespace Acacia.SourceGenerator
     public partial class DataAssetGenerator
     {
         /// <summary>The four array element types the manifest tags (long/int/float/string).</summary>
-        private static string? ElementTypeTagJson(ITypeSymbol elementType)
-        {
-            switch (elementType.SpecialType)
+        private static string? ElementTypeTagJson(ITypeSymbol elementType) =>
+            elementType.SpecialType switch
             {
-                case SpecialType.System_Int64:
-                case SpecialType.System_Int32:
-                case SpecialType.System_Single:
-                case SpecialType.System_String:
-                    return FieldTypeJson.ForScalar(ScalarCategory(elementType));
-                default:
-                    return null;
-            }
-        }
+                SpecialType.System_Int64
+                or SpecialType.System_Int32
+                or SpecialType.System_Single
+                or SpecialType.System_String => FieldTypeJson.ForScalar(ScalarCategory(elementType)),
+                _ => null,
+            };
 
         /// <summary>
         /// The serialization category (<c>int</c>, <c>float</c>, <c>Vector3</c>, ...) of a
         /// scalar data field type, or null. Vectors match by simple name.
         /// </summary>
-        private static string? ScalarCategory(ITypeSymbol type)
-        {
-            switch (type.SpecialType)
+        private static string? ScalarCategory(ITypeSymbol type) =>
+            type.SpecialType switch
             {
-                case SpecialType.System_Int32:
-                    return "int";
-                case SpecialType.System_Single:
-                    return "float";
-                case SpecialType.System_Double:
-                    return "double";
-                case SpecialType.System_Boolean:
-                    return "bool";
-                case SpecialType.System_Int64:
-                    return "long";
-                case SpecialType.System_Byte:
-                    return "byte";
-                case SpecialType.System_String:
-                    return "string";
-            }
-
-            switch (type.Name)
-            {
-                case "Vector2":
-                case "Vector3":
-                case "Vector4":
-                case "Quaternion":
-                    return type.Name;
-                default:
-                    return null;
-            }
-        }
+                SpecialType.System_Int32 => "int",
+                SpecialType.System_Single => "float",
+                SpecialType.System_Double => "double",
+                SpecialType.System_Boolean => "bool",
+                SpecialType.System_Int64 => "long",
+                SpecialType.System_Byte => "byte",
+                SpecialType.System_String => "string",
+                _ => type.Name switch
+                {
+                    "Vector2" or "Vector3" or "Vector4" or "Quaternion" => type.Name,
+                    _ => null,
+                },
+            };
 
         /// <summary>
         /// The fields the manifest describes: <see cref="GeneratorFields"/> over the type and its

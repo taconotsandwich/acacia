@@ -168,20 +168,14 @@ namespace Acacia.SourceGenerator
                     KeyFormerMembers = keyFormerMembers,
                 };
 
-            private static string KindPrefix(ShapeKind kind)
-            {
-                switch (kind)
+            private static string KindPrefix(ShapeKind kind) =>
+                kind switch
                 {
-                    case ShapeKind.Array:
-                        return "a:";
-                    case ShapeKind.List:
-                        return "l:";
-                    case ShapeKind.Set:
-                        return "s:";
-                    default:
-                        return "n:";
-                }
-            }
+                    ShapeKind.Array => "a:",
+                    ShapeKind.List => "l:",
+                    ShapeKind.Set => "s:",
+                    _ => "n:",
+                };
         }
 
         /// <summary>A class or struct with a codec of its own: its fields in key order.</summary>

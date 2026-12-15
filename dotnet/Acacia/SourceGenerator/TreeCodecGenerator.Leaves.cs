@@ -81,25 +81,20 @@ namespace Acacia.SourceGenerator
             /// How a dictionary key or a set element of <paramref name="type"/> is spelled, or null when it cannot be
             /// one.
             /// </summary>
-            public static KeyKind? KeyKindOf(ITypeSymbol type)
-            {
-                switch (type.SpecialType)
+            public static KeyKind? KeyKindOf(ITypeSymbol type) =>
+                type.SpecialType switch
                 {
-                    case SpecialType.System_String:
-                        return KeyKind.String;
-                    case SpecialType.System_SByte:
-                    case SpecialType.System_Byte:
-                    case SpecialType.System_Int16:
-                    case SpecialType.System_UInt16:
-                    case SpecialType.System_Int32:
-                    case SpecialType.System_UInt32:
-                    case SpecialType.System_Int64:
-                        return KeyKind.Integer;
-                    case SpecialType.System_UInt64:
-                        return KeyKind.UInt64;
-                }
-                return type.TypeKind == TypeKind.Enum ? KeyKind.Enum : (KeyKind?)null;
-            }
+                    SpecialType.System_String => KeyKind.String,
+                    SpecialType.System_SByte
+                    or SpecialType.System_Byte
+                    or SpecialType.System_Int16
+                    or SpecialType.System_UInt16
+                    or SpecialType.System_Int32
+                    or SpecialType.System_UInt32
+                    or SpecialType.System_Int64 => KeyKind.Integer,
+                    SpecialType.System_UInt64 => KeyKind.UInt64,
+                    _ => type.TypeKind == TypeKind.Enum ? KeyKind.Enum : (KeyKind?)null,
+                };
 
             /// <summary>
             /// The old names <c>[FormerlyNamed]</c> gives the members of the enum

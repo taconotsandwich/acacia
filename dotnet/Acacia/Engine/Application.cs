@@ -96,34 +96,24 @@ public static class Application
     /// This reports the desktop payload location, which may not exist when no payload has been staged. Browser players
     /// return an empty string.
     /// </remarks>
-    public static string NativeLibraryDirectory
-    {
-        get
-        {
+    public static string NativeLibraryDirectory =>
 #if ACACIA_BROWSER
-            return string.Empty;
+        string.Empty;
 #else
-            return ReadNativeDirectory(NativeMethods.acacia_application_native_library_directory);
+        ReadNativeDirectory(NativeMethods.acacia_application_native_library_directory);
 #endif
-        }
-    }
 
     /// <summary>The native resource payload directory for the current player or editor-play session.</summary>
     /// <remarks>
     /// This reports the desktop payload location, which may not exist when no payload has been staged. Browser players
     /// return an empty string.
     /// </remarks>
-    public static string NativeResourceDirectory
-    {
-        get
-        {
+    public static string NativeResourceDirectory =>
 #if ACACIA_BROWSER
-            return string.Empty;
+        string.Empty;
 #else
-            return ReadNativeDirectory(NativeMethods.acacia_application_native_resource_directory);
+        ReadNativeDirectory(NativeMethods.acacia_application_native_resource_directory);
 #endif
-        }
-    }
 
     /// <summary>Request the application to quit.</summary>
     public static void Quit(int exitCode = 0)

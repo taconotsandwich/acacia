@@ -276,9 +276,6 @@ public sealed class ZoneQueryRuntimeTests
 
         Assert.Throws<InvalidOperationException>(() => _ = CurrentRenderZones.Current);
 
-        ZoneOverrideRuntimeTests.WithTestWorld(() =>
-        {
-            Assert.Null(CurrentRenderZones.Current);
-        });
+        ZoneOverrideRuntimeTests.WithTestWorld(() => Assert.Null(CurrentRenderZones.Current));
     }
 }

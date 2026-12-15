@@ -162,49 +162,17 @@ namespace Acacia.SourceGenerator
             return sb.ToString();
         }
 
-        private static string GetDefaultValueJson(SerializableFieldInfo field)
-        {
-            switch (field.Category)
+        private static string GetDefaultValueJson(SerializableFieldInfo field) =>
+            field.Category switch
             {
-                case "float":
-                case "double":
-                    return "0.0";
-                case "int":
-                case "long":
-                case "short":
-                case "ushort":
-                case "uint":
-                case "ulong":
-                case "byte":
-                case "sbyte":
-                    return "0";
-                case "bool":
-                    return "false";
-                case "string":
-                case "array":
-                case "list":
-                case "dictionary":
-                case "data":
-                case "assetRefBare":
-                case "nodeRef":
-                case "componentRef":
-                case "serializable":
-                    return "null";
-                case "char":
-                    return "0";
-                case "Vector2":
-                    return "[0.0,0.0]";
-                case "Vector3":
-                    return "[0.0,0.0,0.0]";
-                case "Vector4":
-                case "Color":
-                case "Color32":
-                case "Quaternion":
-                    return "[0.0,0.0,0.0,0.0]";
-                default:
-                    return "null";
-            }
-        }
+                "float" or "double" => "0.0",
+                "int" or "long" or "short" or "ushort" or "uint" or "ulong" or "byte" or "sbyte" or "char" => "0",
+                "bool" => "false",
+                "Vector2" => "[0.0,0.0]",
+                "Vector3" => "[0.0,0.0,0.0]",
+                "Vector4" or "Color" or "Color32" or "Quaternion" => "[0.0,0.0,0.0,0.0]",
+                _ => "null",
+            };
 
         private static void AppendDescriptorAttributesJson(StringBuilder sb, List<FieldAttributeData> attributes)
         {

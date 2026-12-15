@@ -36,9 +36,8 @@ namespace Acacia.SourceGenerator
                 .Where(static v => v != null);
 
             context.RegisterSourceOutput(violationProvider, static (spc, violation) =>
-            {
-                spc.ReportDiagnostic(Diagnostic.Create(SelectorTypeRule, violation!.Location, violation.Message));
-            });
+                spc.ReportDiagnostic(Diagnostic.Create(SelectorTypeRule, violation!.Location, violation.Message))
+            );
         }
 
         private static TweenBindingViolation? InspectInvocation(GeneratorSyntaxContext ctx)
@@ -101,8 +100,7 @@ namespace Acacia.SourceGenerator
                 return null;
 
             ISymbol? fieldSymbol = ctx.SemanticModel.GetSymbolInfo(fieldAccess).Symbol;
-            IFieldSymbol? field = fieldSymbol as IFieldSymbol;
-            if (field == null)
+            if (fieldSymbol is not IFieldSymbol field)
                 return null;
 
             string ownerTypeName =
