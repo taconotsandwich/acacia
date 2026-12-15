@@ -12,7 +12,7 @@ use acacia_render3d::{StaticInstanceBatches, StaticInstanceOwner};
 use glam::{Affine3A, IVec3, Vec3};
 
 use crate::tilemap3d::{
-    CellOrientation, TileCell3D, TileCollision3D, TileDef3D, TileNavigationSource, TilePart3D, Tilemap3D,
+    CellOrientation, TileCell3D, TileCollision3D, TileDef3D, TileNavigationSource3D, TilePart3D, Tilemap3D,
     Tilemap3DRenderCache, Tileset3D, build_tilemap_3d_batches_system,
 };
 
@@ -60,7 +60,7 @@ fn tile(id: u32, mesh: AssetId, material: AssetId) -> TileDef3D {
             transform: Affine3A::IDENTITY,
         }],
         collision: TileCollision3D::Box(None),
-        navigation: TileNavigationSource::Collision,
+        navigation: TileNavigationSource3D::Collision,
         navigation_area: None,
         casts_shadows: true,
         properties: HashMap::new(),

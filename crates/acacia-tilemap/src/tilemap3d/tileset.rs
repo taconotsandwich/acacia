@@ -71,7 +71,7 @@ pub enum TileCollision3D {
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
 #[cfg_attr(any(feature = "authoring", feature = "tilemap3d-authoring", test), derive(Serialize))]
 #[serde(rename_all = "snake_case")]
-pub enum TileNavigationSource {
+pub enum TileNavigationSource3D {
     /// The tile adds no navigation surface.
     None,
     /// The tile's collision shape.
@@ -92,7 +92,7 @@ pub struct TileDef3D {
     /// At least one part.
     pub parts: Vec<TilePart3D>,
     pub collision: TileCollision3D,
-    pub navigation: TileNavigationSource,
+    pub navigation: TileNavigationSource3D,
     /// The navigation area the tile's surface takes, overriding the default.
     pub navigation_area: Option<u8>,
     pub casts_shadows: bool,
@@ -201,7 +201,7 @@ pub struct StoredTileDef3D {
     #[serde(default)]
     pub collision_mesh: Option<AssetId>,
     #[serde(default)]
-    pub navigation: TileNavigationSource,
+    pub navigation: TileNavigationSource3D,
     #[serde(default)]
     pub navigation_area: Option<u8>,
     #[serde(default = "enabled")]

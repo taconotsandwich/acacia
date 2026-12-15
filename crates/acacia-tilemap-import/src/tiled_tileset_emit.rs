@@ -9,7 +9,7 @@ use acacia_import_support::compression::{AtexBakeOptions, bake_atex_texture};
 use acacia_import_support::sprite_emit::{StoredSpriteCommon, emit_sprite_outputs_with_prefix, encode_stored};
 use acacia_import_support::sprite_slicing::SpriteEmission;
 use acacia_tilemap::tileset::{
-    StoredTileCollision, StoredTileDef2D, StoredTileNavigation, StoredTileset2D, TileAnimationFrame,
+    StoredTileCollision2D, StoredTileDef2D, StoredTileNavigation2D, StoredTileset2D, TileAnimationFrame,
 };
 use glam::Vec2;
 
@@ -278,7 +278,7 @@ fn build_stored_tileset(tileset: &TiledTileset, atlas_id: AssetId) -> StoredTile
     }
 }
 
-fn stored_navigation(tile: &TileDef) -> Option<StoredTileNavigation> {
+fn stored_navigation(tile: &TileDef) -> Option<StoredTileNavigation2D> {
     let polygons: Vec<Vec<[f32; 2]>> = tile
         .collision
         .iter()
@@ -315,7 +315,7 @@ fn stored_navigation(tile: &TileDef) -> Option<StoredTileNavigation> {
             )
         })
         .collect();
-    (!polygons.is_empty()).then_some(StoredTileNavigation::Polygons { polygons, area: 0 })
+    (!polygons.is_empty()).then_some(StoredTileNavigation2D::Polygons { polygons, area: 0 })
 }
 
 fn stored_collision(
@@ -323,7 +323,7 @@ fn stored_collision(
     object: &crate::tiled_map::TiledObject,
     tile_width: u32,
     tile_height: u32,
-) -> Option<StoredTileCollision> {
+) -> Option<StoredTileCollision2D> {
     match &object.shape {
         ObjectShape::Rectangle => {
             let is_full = object.x.abs() < 0.5
@@ -331,18 +331,18 @@ fn stored_collision(
                 && (object.width - tile_width as f64).abs() < 0.5
                 && (object.height - tile_height as f64).abs() < 0.5;
             if is_full {
-                Some(StoredTileCollision::Full)
+                Some(StoredTileCollision2D::Full)
             } else {
                 let x0 = object.x as f32;
                 let y0 = object.y as f32;
                 let x1 = (object.x + object.width) as f32;
                 let y1 = (object.y + object.height) as f32;
-                Some(StoredTileCollision::Shape {
+                Some(StoredTileCollision2D::Shape {
                     points: vec![[x0, y0], [x1, y0], [x1, y1], [x0, y1]],
                 })
             }
         }
-        ObjectShape::Polygon { points } | ObjectShape::Polyline { points } => Some(StoredTileCollision::Shape {
+        ObjectShape::Polygon { points } | ObjectShape::Polyline { points } => Some(StoredTileCollision2D::Shape {
             points: points
                 .iter()
                 .map(|[x, y]| [(object.x + x) as f32, (object.y + y) as f32])

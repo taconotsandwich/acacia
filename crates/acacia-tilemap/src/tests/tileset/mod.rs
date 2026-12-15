@@ -2,44 +2,44 @@ use super::*;
 
 #[test]
 fn tile_collision_full_toml_round_trip() {
-    let c = StoredTileCollision::Full;
+    let c = StoredTileCollision2D::Full;
     let toml_text = toml::to_string(&c).expect("serialize");
-    let parsed: StoredTileCollision = toml::from_str(&toml_text).expect("deserialize");
+    let parsed: StoredTileCollision2D = toml::from_str(&toml_text).expect("deserialize");
     assert_eq!(parsed, c);
 }
 
 #[test]
 fn tile_collision_shape_toml_round_trip() {
-    let c = StoredTileCollision::Shape {
+    let c = StoredTileCollision2D::Shape {
         points: vec![[0.0, 0.0], [16.0, 0.0], [16.0, 16.0], [0.0, 16.0]],
     };
     let toml_text = toml::to_string(&c).expect("serialize");
-    let parsed: StoredTileCollision = toml::from_str(&toml_text).expect("deserialize");
+    let parsed: StoredTileCollision2D = toml::from_str(&toml_text).expect("deserialize");
     assert_eq!(parsed, c);
 }
 
 #[test]
 fn navigation_roundtrips_full_polygons_and_area_ids() {
     for navigation in [
-        StoredTileNavigation::Full { area: 0 },
-        StoredTileNavigation::Full { area: 5 },
-        StoredTileNavigation::Polygons {
+        StoredTileNavigation2D::Full { area: 0 },
+        StoredTileNavigation2D::Full { area: 5 },
+        StoredTileNavigation2D::Polygons {
             polygons: vec![vec![[0.0, 0.0], [16.0, 0.0], [0.0, 16.0]]],
             area: 3,
         },
     ] {
         let text = toml::to_string(&navigation).unwrap();
-        assert_eq!(toml::from_str::<StoredTileNavigation>(&text).unwrap(), navigation);
+        assert_eq!(toml::from_str::<StoredTileNavigation2D>(&text).unwrap(), navigation);
     }
     assert_eq!(
-        toml::from_str::<StoredTileNavigation>("kind = 'full'").unwrap(),
-        StoredTileNavigation::Full { area: 0 }
+        toml::from_str::<StoredTileNavigation2D>("kind = 'full'").unwrap(),
+        StoredTileNavigation2D::Full { area: 0 }
     );
     let absent: StoredTileDef2D =
         toml::from_str("sprite_rect = { min = [0.0, 0.0], max = [16.0, 16.0] }\nproperties = {}\n").unwrap();
     assert!(absent.navigation.is_none());
     assert!(!toml::to_string(&absent).unwrap().contains("navigation"));
-    assert!(toml::from_str::<StoredTileNavigation>("kind = 'full'\nunexpected = true").is_err());
+    assert!(toml::from_str::<StoredTileNavigation2D>("kind = 'full'\nunexpected = true").is_err());
 }
 
 #[test]
@@ -70,7 +70,7 @@ fn stored_tileset_toml_round_trip_with_mixed_collision_kinds() {
             StoredTileDef2D {
                 sprite_rect: Aabb2D::new(Vec2::ZERO, Vec2::splat(16.0)),
                 anchor: None,
-                collision: Some(StoredTileCollision::Full),
+                collision: Some(StoredTileCollision2D::Full),
                 navigation: None,
                 properties: HashMap::new(),
                 animation: Vec::new(),
@@ -78,7 +78,7 @@ fn stored_tileset_toml_round_trip_with_mixed_collision_kinds() {
             StoredTileDef2D {
                 sprite_rect: Aabb2D::new(Vec2::new(16.0, 0.0), Vec2::new(32.0, 16.0)),
                 anchor: Some([96.0, 235.0]),
-                collision: Some(StoredTileCollision::Shape {
+                collision: Some(StoredTileCollision2D::Shape {
                     points: vec![[0.0, 0.0], [16.0, 0.0], [8.0, 16.0]],
                 }),
                 navigation: None,
@@ -105,9 +105,9 @@ fn stored_tileset_toml_round_trip_with_mixed_collision_kinds() {
     assert_eq!(parsed.atlas, stored.atlas);
     assert_eq!(parsed.tile_size, [16, 16]);
     assert_eq!(parsed.tiles.len(), 3);
-    assert!(matches!(parsed.tiles[0].collision, Some(StoredTileCollision::Full)));
+    assert!(matches!(parsed.tiles[0].collision, Some(StoredTileCollision2D::Full)));
     match &parsed.tiles[1].collision {
-        Some(StoredTileCollision::Shape { points }) => {
+        Some(StoredTileCollision2D::Shape { points }) => {
             assert_eq!(points.len(), 3);
             assert_eq!(points[2], [8.0, 16.0]);
         }

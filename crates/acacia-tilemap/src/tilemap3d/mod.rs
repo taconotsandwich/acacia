@@ -60,7 +60,7 @@ pub use tile_data::{TileData3DDecodeError, TileData3DLoader};
 pub use tilemap::{Tilemap3D, Tilemap3DSettingError};
 pub use tileset::{
     StoredTileBox3D, StoredTileCollisionKind3D, StoredTileDef3D, StoredTilePart3D, StoredTileset3D, TileBox3D,
-    TileCollision3D, TileDef3D, TileNavigationSource, TilePart3D, Tileset3D, loaded_tileset,
+    TileCollision3D, TileDef3D, TileNavigationSource3D, TilePart3D, Tileset3D, loaded_tileset,
 };
 pub use tileset_loader::Tileset3DLoader;
 

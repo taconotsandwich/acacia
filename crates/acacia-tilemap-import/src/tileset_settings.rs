@@ -7,7 +7,7 @@
 //! does not (transitively) depend on `acacia-import`. Adding the path dependency
 //! in `Cargo.toml` creates no cycle. Because there is no cycle risk,
 //! [`crate::tileset_slicing::to_stored_tileset`] uses `acacia_tilemap::StoredTileset2D`,
-//! `StoredTileDef2D`, and `StoredTileCollision` directly rather than duplicating
+//! `StoredTileDef2D`, and `StoredTileCollision2D` directly rather than duplicating
 //! those shapes here. The atlas `AssetId` is a caller-supplied parameter; the
 //! importer resolves the packed atlas handle and fills it in.
 //!
@@ -26,7 +26,7 @@ use std::collections::BTreeMap;
 use std::collections::HashMap;
 
 use acacia_render2d::DEFAULT_PIXELS_PER_UNIT;
-use acacia_tilemap::tileset::{StoredTileCollision, StoredTileNavigation};
+use acacia_tilemap::tileset::{StoredTileCollision2D, StoredTileNavigation2D};
 use serde::Deserialize;
 use thiserror::Error;
 
@@ -71,7 +71,7 @@ pub enum TilesetSettingsError {
 // ---------------------------------------------------------------------------
 
 // ---------------------------------------------------------------------------
-// Collision settings (TOML-serialisable mirror of StoredTileCollision)
+// Collision settings (TOML-serialisable mirror of StoredTileCollision2D)
 // ---------------------------------------------------------------------------
 
 /// Per-tile collision setting expressed in the sidecar.
@@ -117,11 +117,11 @@ pub enum SimpleCollision {
 impl TileCollisionSettings {
     /// Convert to the stored representation. Returns `None` for explicit `None`
     /// collision, which `StoredTileDef2D` stores as `collision: None`.
-    pub fn to_stored(&self) -> Option<StoredTileCollision> {
+    pub fn to_stored(&self) -> Option<StoredTileCollision2D> {
         match self {
-            TileCollisionSettings::Simple(SimpleCollision::Full) => Some(StoredTileCollision::Full),
+            TileCollisionSettings::Simple(SimpleCollision::Full) => Some(StoredTileCollision2D::Full),
             TileCollisionSettings::Simple(SimpleCollision::None) => None,
-            TileCollisionSettings::Shape { vertices } => Some(StoredTileCollision::Shape {
+            TileCollisionSettings::Shape { vertices } => Some(StoredTileCollision2D::Shape {
                 points: vertices.clone(),
             }),
         }
@@ -147,11 +147,11 @@ pub enum TileNavigationKeyword {
 }
 
 impl TileNavigationSettings {
-    pub fn to_stored(&self) -> Option<StoredTileNavigation> {
+    pub fn to_stored(&self) -> Option<StoredTileNavigation2D> {
         match self {
-            Self::Keyword(TileNavigationKeyword::Full) => Some(StoredTileNavigation::Full { area: 0 }),
+            Self::Keyword(TileNavigationKeyword::Full) => Some(StoredTileNavigation2D::Full { area: 0 }),
             Self::Keyword(TileNavigationKeyword::None) => None,
-            Self::Polygons { polygons, area } => Some(StoredTileNavigation::Polygons {
+            Self::Polygons { polygons, area } => Some(StoredTileNavigation2D::Polygons {
                 polygons: polygons.clone(),
                 area: *area,
             }),

@@ -1,5 +1,5 @@
 use super::*;
-use acacia_tilemap::tileset::{TileCollision2D, TileNavigation, TileNavigationShape};
+use acacia_tilemap::tileset::{TileCollision2D, TileNavigation2D, TileNavigationShape2D};
 
 fn import_navigation(descriptor: &str, metadata: Option<(&str, &str)>) -> acacia_tilemap::Tileset2D {
     let dir = make_temp_dir();
@@ -59,9 +59,9 @@ fn tiled_json_navigation_objects_keep_collision_and_apply_offsets_and_rotation()
     assert_eq!(runtime.tiles[0].collision, Some(TileCollision2D::Full));
     assert_eq!(
         runtime.tiles[0].navigation,
-        Some(TileNavigation {
+        Some(TileNavigation2D {
             area: 0,
-            shape: TileNavigationShape::Polygons(vec![
+            shape: TileNavigationShape2D::Polygons(vec![
                 vec![Vec2::new(8.0, 1.0), Vec2::new(8.0, 5.0), Vec2::new(4.0, 1.0)],
                 vec![
                     Vec2::new(1.0, 2.0),
@@ -75,9 +75,9 @@ fn tiled_json_navigation_objects_keep_collision_and_apply_offsets_and_rotation()
     assert!(runtime.tiles[1].collision.is_none());
     assert_eq!(
         runtime.tiles[1].navigation,
-        Some(TileNavigation {
+        Some(TileNavigation2D {
             area: 0,
-            shape: TileNavigationShape::Polygons(vec![vec![
+            shape: TileNavigationShape2D::Polygons(vec![vec![
                 Vec2::ZERO,
                 Vec2::new(16.0, 0.0),
                 Vec2::splat(16.0),
@@ -106,9 +106,9 @@ fn tiled_xml_navigation_class_is_separate_from_collision() {
     assert_eq!(runtime.tiles[0].collision, Some(TileCollision2D::Full));
     assert_eq!(
         runtime.tiles[0].navigation,
-        Some(TileNavigation {
+        Some(TileNavigation2D {
             area: 0,
-            shape: TileNavigationShape::Polygons(vec![vec![
+            shape: TileNavigationShape2D::Polygons(vec![vec![
                 Vec2::new(2.0, 3.0),
                 Vec2::new(10.0, 3.0),
                 Vec2::new(2.0, 11.0)
@@ -149,17 +149,17 @@ rect = [48, 0, 16, 16]
         assert_eq!(runtime.tiles[0].collision, Some(TileCollision2D::Full));
         assert_eq!(
             runtime.tiles[0].navigation,
-            Some(TileNavigation {
+            Some(TileNavigation2D {
                 area: 0,
-                shape: TileNavigationShape::Full
+                shape: TileNavigationShape2D::Full
             })
         );
         assert!(runtime.tiles[1].collision.is_none());
         assert_eq!(
             runtime.tiles[1].navigation,
-            Some(TileNavigation {
+            Some(TileNavigation2D {
                 area: 2,
-                shape: TileNavigationShape::Polygons(vec![vec![
+                shape: TileNavigationShape2D::Polygons(vec![vec![
                     Vec2::new(1.0, 2.0),
                     Vec2::new(9.0, 2.0),
                     Vec2::new(1.0, 10.0)

@@ -9,7 +9,7 @@ use acacia_navigation::config::NavigationConfig;
 use acacia_navigation2d::{NavMeshSource, NavigationPlugin2D, NavigationWorld2D};
 use acacia_render2d::{PixelsPerUnit, TextureAtlas};
 use acacia_tilemap::{
-    TileCell2D, TileCollision2D, TileData2D, TileDef2D, TileNavigation, TileNavigationShape, Tilemap2D,
+    TileCell2D, TileCollision2D, TileData2D, TileDef2D, TileNavigation2D, TileNavigationShape2D, Tilemap2D,
     TilemapPlugin2D, Tileset2D,
 };
 use glam::{IVec2, UVec2, Vec2};
@@ -38,9 +38,9 @@ fn tile_navigation_sources_auto_bake_and_tile_edits_update_the_world_mesh() {
         ..Default::default()
     }];
     let mut floor = TileDef2D::from_rect(Aabb2D::new(Vec2::ZERO, Vec2::splat(16.0)));
-    floor.navigation = Some(TileNavigation {
+    floor.navigation = Some(TileNavigation2D {
         area: 3,
-        shape: TileNavigationShape::Full,
+        shape: TileNavigationShape2D::Full,
     });
     let mut wall = floor.clone();
     wall.collision = Some(TileCollision2D::Full);

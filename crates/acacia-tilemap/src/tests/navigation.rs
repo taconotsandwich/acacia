@@ -7,7 +7,7 @@ use glam::{IVec2, UVec2, Vec2};
 
 use super::{register_components, tilemap_navigation_sources_system};
 use crate::{
-    Projection, TileCell2D, TileCollision2D, TileData2D, TileDef2D, TileNavigation, TileNavigationShape, Tilemap2D,
+    Projection, TileCell2D, TileCollision2D, TileData2D, TileDef2D, TileNavigation2D, TileNavigationShape2D, Tilemap2D,
     Tileset2D,
 };
 
@@ -21,9 +21,9 @@ fn world() -> World {
 
 fn full(area: u8) -> TileDef2D {
     let mut def = TileDef2D::from_rect(Aabb2D::new(Vec2::ZERO, Vec2::splat(16.0)));
-    def.navigation = Some(TileNavigation {
+    def.navigation = Some(TileNavigation2D {
         area,
-        shape: TileNavigationShape::Full,
+        shape: TileNavigationShape2D::Full,
     });
     def
 }
@@ -109,7 +109,7 @@ fn custom_navigation_and_collision_use_cell_flips_and_pixel_coordinates() {
     let mut world = world();
     let points = vec![Vec2::ZERO, Vec2::new(16.0, 0.0), Vec2::new(0.0, 8.0)];
     let mut def = full(7);
-    def.navigation.as_mut().unwrap().shape = TileNavigationShape::Polygons(vec![points.clone()]);
+    def.navigation.as_mut().unwrap().shape = TileNavigationShape2D::Polygons(vec![points.clone()]);
     def.collision = Some(TileCollision2D::Shape(points));
     let entity = spawn(
         &mut world,

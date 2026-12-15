@@ -10,7 +10,7 @@ use acacia_editor::session::EditorSession;
 use acacia_editor_protocol::EditorHostValue;
 use acacia_node::{NodeComponentRegistry, NodeError};
 use acacia_tilemap::tilemap3d::{
-    StoredTileCollisionKind3D, StoredTileDef3D, StoredTilePart3D, StoredTileset3D, TileNavigationSource, Tileset3D,
+    StoredTileCollisionKind3D, StoredTileDef3D, StoredTilePart3D, StoredTileset3D, TileNavigationSource3D, Tileset3D,
 };
 
 pub(crate) fn from_selected_model(session: &EditorSession, collision: &str) -> Result<EditorHostValue, String> {
@@ -105,7 +105,7 @@ pub(crate) fn from_selected_model(session: &EditorSession, collision: &str) -> R
             collision,
             collision_box: None,
             collision_mesh: None,
-            navigation: TileNavigationSource::Collision,
+            navigation: TileNavigationSource3D::Collision,
             navigation_area: None,
             casts_shadows: mesh.casts_shadows,
             parts: vec![StoredTilePart3D {
