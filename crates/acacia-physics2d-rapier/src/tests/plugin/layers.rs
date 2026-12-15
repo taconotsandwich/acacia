@@ -112,7 +112,7 @@ fn zero_membership_never_contacts() {
 }
 // Silence unused-import warnings for the trait-imported-for-tests pattern.
 #[allow(dead_code)]
-fn _ext_compile_check(app: &mut App, _: PhysicsHit2D, _: OverlapHit2D) {
+fn _ext_compile_check(app: &mut App, _: PhysicsHit2D, _: PhysicsOverlap2D) {
     let _ = app.physics_2d_raycast(
         WorldId2D(0),
         Vec2::ZERO,

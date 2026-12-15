@@ -1,4 +1,4 @@
-use acacia_physics3d::{OverlapHit3D, PhysicsWorld3D};
+use acacia_physics3d::{PhysicsOverlap3D, PhysicsWorld3D};
 use acacia_scripting_core::abi::{out_slice, write_iter};
 use acacia_scripting_core::{FfiEntity, FfiQuat, FfiVec3, report};
 use core::mem::MaybeUninit;
@@ -13,7 +13,7 @@ use crate::ffi_types::FfiPhysicsQueryFfi;
 use super::{capsule_pose, physics_query_filter, validate_query};
 
 /// Writes as many overlapped entities as fit into `out`.
-fn fill_entities(out: &mut [MaybeUninit<FfiEntity>], hits: Vec<OverlapHit3D>) -> i32 {
+fn fill_entities(out: &mut [MaybeUninit<FfiEntity>], hits: Vec<PhysicsOverlap3D>) -> i32 {
     write_iter(out, hits.into_iter().map(|hit| FfiEntity::from(hit.entity))) as i32
 }
 

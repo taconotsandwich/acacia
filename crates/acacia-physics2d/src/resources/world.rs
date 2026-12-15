@@ -24,7 +24,7 @@ use hashbrown::HashMap;
 use crate::backend::PhysicsBackend2D;
 use crate::components::{Collider2D, ColliderProps2D, Joint2D, Rigidbody2D, WorldId2D};
 use crate::events::{CollisionEvent2D, JointBrokenEvent2D, TriggerEvent2D};
-use crate::queries::{OverlapHit2D, PhysicsHit2D, PhysicsQueryFilter2D, QueryShape2D};
+use crate::queries::{PhysicsOverlap2D, PhysicsHit2D, PhysicsQueryFilter2D, QueryShape2D};
 use crate::resources::force_buffer::ForceEntry2D;
 
 /// Factory that mints a fresh backend for a newly-created world, seeded with the
@@ -288,7 +288,7 @@ impl PhysicsWorld2D {
         self.backend.depenetration(shape, origin, angle, skin_width, query)
     }
 
-    pub fn overlap_circle(&self, center: Vec2, radius: f32, query: PhysicsQueryFilter2D) -> Vec<OverlapHit2D> {
+    pub fn overlap_circle(&self, center: Vec2, radius: f32, query: PhysicsQueryFilter2D) -> Vec<PhysicsOverlap2D> {
         self.backend.overlap_circle(center, radius, query)
     }
 
@@ -298,11 +298,11 @@ impl PhysicsWorld2D {
         half_extents: Vec2,
         angle: f32,
         query: PhysicsQueryFilter2D,
-    ) -> Vec<OverlapHit2D> {
+    ) -> Vec<PhysicsOverlap2D> {
         self.backend.overlap_box(center, half_extents, angle, query)
     }
 
-    pub fn point_inside(&self, point: Vec2, query: PhysicsQueryFilter2D) -> Vec<OverlapHit2D> {
+    pub fn point_inside(&self, point: Vec2, query: PhysicsQueryFilter2D) -> Vec<PhysicsOverlap2D> {
         self.backend.point_inside(point, query)
     }
 

@@ -1,5 +1,5 @@
 use acacia_physics_rapier::dim3::{RapierCore, isometry_to_rapier, vec3_from_rapier, vec3_to_rapier};
-use acacia_physics3d::queries::{OverlapHit3D, PhysicsHit3D, PhysicsQueryFilter3D, QueryShape3D, QueryTriggerMode3D};
+use acacia_physics3d::queries::{PhysicsOverlap3D, PhysicsHit3D, PhysicsQueryFilter3D, QueryShape3D, QueryTriggerMode3D};
 use glam::{Quat, Vec3};
 use rapier3d::prelude::*;
 
@@ -18,7 +18,7 @@ impl RapierBackend3D {
         let exclude_sensors = matches!(query.trigger_mode, QueryTriggerMode3D::Ignore);
         let exclude_solids = matches!(query.trigger_mode, QueryTriggerMode3D::Only);
         self.core
-            .build_query_filter(membership, query.ignore_entity, exclude_sensors, exclude_solids)
+            .build_query_filter(membership, query.ignore, exclude_sensors, exclude_solids)
     }
 
     fn includes_ray_hit(
@@ -68,7 +68,7 @@ impl RapierBackend3D {
             return Vec::new();
         }
         let dir_normalized = direction / dir_length;
-        let membership = Self::query_membership_predicate(query.layer_mask);
+        let membership = Self::query_membership_predicate(query.layers.unwrap_or(u32::MAX));
         let filter = self.make_query_filter(query, &membership);
         let query_pipeline = self.core.query_pipeline(filter);
         let ray = Ray::new(vec3_to_rapier(origin), vec3_to_rapier(dir_normalized));
@@ -115,7 +115,7 @@ impl RapierBackend3D {
             return None;
         }
         let dir_normalized = direction / dir_length;
-        let membership = Self::query_membership_predicate(query.layer_mask);
+        let membership = Self::query_membership_predicate(query.layers.unwrap_or(u32::MAX));
         let filter = self.make_query_filter(query, &membership);
         let query_pipeline = self.core.query_pipeline(filter);
         let rapier_shape = Self::query_shape_to_rapier(shape);
@@ -150,7 +150,7 @@ impl RapierBackend3D {
         skin_width: f32,
         query: PhysicsQueryFilter3D,
     ) -> Vec3 {
-        let membership = Self::query_membership_predicate(query.layer_mask);
+        let membership = Self::query_membership_predicate(query.layers.unwrap_or(u32::MAX));
         let filter = self.make_query_filter(query, &membership);
         let rapier_shape = Self::query_shape_to_rapier(shape);
         let shape_pos = isometry_to_rapier(origin, rotation);
@@ -158,8 +158,8 @@ impl RapierBackend3D {
             .depenetrate_bvh(&rapier_shape, &shape_pos, origin, skin_width, filter)
     }
 
-    fn overlap_shape_with(&self, shape_pos: Pose, shape: &dyn Shape, query: PhysicsQueryFilter3D) -> Vec<OverlapHit3D> {
-        let membership = Self::query_membership_predicate(query.layer_mask);
+    fn overlap_shape_with(&self, shape_pos: Pose, shape: &dyn Shape, query: PhysicsQueryFilter3D) -> Vec<PhysicsOverlap3D> {
+        let membership = Self::query_membership_predicate(query.layers.unwrap_or(u32::MAX));
         let filter = self.make_query_filter(query, &membership);
         let query_pipeline = self.core.query_pipeline(filter);
         query_pipeline
@@ -169,12 +169,12 @@ impl RapierBackend3D {
                     .collider_to_entity
                     .get(&handle)
                     .copied()
-                    .map(|entity| OverlapHit3D { entity })
+                    .map(|entity| PhysicsOverlap3D { entity })
             })
             .collect()
     }
 
-    pub fn overlap_sphere(&self, center: Vec3, radius: f32, query: PhysicsQueryFilter3D) -> Vec<OverlapHit3D> {
+    pub fn overlap_sphere(&self, center: Vec3, radius: f32, query: PhysicsQueryFilter3D) -> Vec<PhysicsOverlap3D> {
         self.overlap_shape_with(
             Pose::translation(center.x, center.y, center.z),
             &Ball::new(radius),
@@ -188,7 +188,7 @@ impl RapierBackend3D {
         half_extents: Vec3,
         rotation: Quat,
         query: PhysicsQueryFilter3D,
-    ) -> Vec<OverlapHit3D> {
+    ) -> Vec<PhysicsOverlap3D> {
         self.overlap_shape_with(
             isometry_to_rapier(center, rotation),
             &Cuboid::new(vec3_to_rapier(half_extents)),
@@ -203,7 +203,7 @@ impl RapierBackend3D {
         radius: f32,
         rotation: Quat,
         query: PhysicsQueryFilter3D,
-    ) -> Vec<OverlapHit3D> {
+    ) -> Vec<PhysicsOverlap3D> {
         self.overlap_shape_with(
             isometry_to_rapier(center, rotation),
             &Capsule::new_y(half_height, radius),
@@ -211,8 +211,8 @@ impl RapierBackend3D {
         )
     }
 
-    pub fn point_inside(&self, point: Vec3, query: PhysicsQueryFilter3D) -> Vec<OverlapHit3D> {
-        let membership = Self::query_membership_predicate(query.layer_mask);
+    pub fn point_inside(&self, point: Vec3, query: PhysicsQueryFilter3D) -> Vec<PhysicsOverlap3D> {
+        let membership = Self::query_membership_predicate(query.layers.unwrap_or(u32::MAX));
         let filter = self.make_query_filter(query, &membership);
         let query_pipeline = self.core.query_pipeline(filter);
         query_pipeline
@@ -222,7 +222,7 @@ impl RapierBackend3D {
                     .collider_to_entity
                     .get(&handle)
                     .copied()
-                    .map(|entity| OverlapHit3D { entity })
+                    .map(|entity| PhysicsOverlap3D { entity })
             })
             .collect()
     }

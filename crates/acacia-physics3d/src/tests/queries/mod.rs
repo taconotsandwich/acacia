@@ -27,6 +27,21 @@ fn query_shape_variants() {
 }
 
 #[test]
+fn filter_defaults_to_all_layers_and_global_triggers() {
+    let filter = PhysicsQueryFilter3D::default();
+    assert_eq!(filter.layers, None);
+    assert_eq!(filter.trigger_mode, QueryTriggerMode3D::UseGlobal);
+    assert!(!filter.hit_backfaces);
+    assert_eq!(filter.ignore, None);
+
+    let masked = PhysicsQueryFilter3D::from_layer_mask(0b1010);
+    assert_eq!(masked.layers, Some(0b1010));
+    assert_eq!(masked.trigger_mode, QueryTriggerMode3D::UseGlobal);
+    assert!(!masked.hit_backfaces);
+    assert_eq!(masked.ignore, None);
+}
+
+#[test]
 fn filter_resolves_global_trigger_mode() {
     let filter = PhysicsQueryFilter3D::default();
     assert_eq!(

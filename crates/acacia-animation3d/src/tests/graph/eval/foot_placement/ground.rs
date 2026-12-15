@@ -4,7 +4,7 @@ use acacia_core::Entity;
 use acacia_ecs::WorldTransform3D;
 use acacia_physics3d::queries::PhysicsQueryFilter3D;
 use acacia_physics3d::{
-    Collider3D, ColliderProps3D, CollisionEvent3D, ForceEntry3D, Joint3D, OverlapHit3D, PhysicsBackend3D,
+    Collider3D, ColliderProps3D, CollisionEvent3D, ForceEntry3D, Joint3D, PhysicsOverlap3D, PhysicsBackend3D,
     PhysicsConfig3D, PhysicsHit3D, QueryShape3D, Rigidbody3D, TriggerEvent3D,
 };
 use glam::{Quat, Vec3};
@@ -216,19 +216,19 @@ impl PhysicsBackend3D for StepGround {
         unreachable!()
     }
 
-    fn overlap_sphere(&self, _: Vec3, _: f32, _: PhysicsQueryFilter3D) -> Vec<OverlapHit3D> {
+    fn overlap_sphere(&self, _: Vec3, _: f32, _: PhysicsQueryFilter3D) -> Vec<PhysicsOverlap3D> {
         unreachable!()
     }
 
-    fn overlap_box(&self, _: Vec3, _: Vec3, _: Quat, _: PhysicsQueryFilter3D) -> Vec<OverlapHit3D> {
+    fn overlap_box(&self, _: Vec3, _: Vec3, _: Quat, _: PhysicsQueryFilter3D) -> Vec<PhysicsOverlap3D> {
         unreachable!()
     }
 
-    fn overlap_capsule(&self, _: Vec3, _: f32, _: f32, _: Quat, _: PhysicsQueryFilter3D) -> Vec<OverlapHit3D> {
+    fn overlap_capsule(&self, _: Vec3, _: f32, _: f32, _: Quat, _: PhysicsQueryFilter3D) -> Vec<PhysicsOverlap3D> {
         unreachable!()
     }
 
-    fn point_inside(&self, _: Vec3, _: PhysicsQueryFilter3D) -> Vec<OverlapHit3D> {
+    fn point_inside(&self, _: Vec3, _: PhysicsQueryFilter3D) -> Vec<PhysicsOverlap3D> {
         unreachable!()
     }
 }

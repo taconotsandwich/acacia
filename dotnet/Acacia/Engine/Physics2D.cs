@@ -52,11 +52,11 @@ public enum QueryTriggerMode2D : byte
 /// Filter for 2D physics queries.
 /// </summary>
 /// <param name="Layers">Layers the query can hit. <c>null</c> means all layers.</param>
-/// <param name="Triggers">Controls whether trigger colliders are included.</param>
+/// <param name="TriggerMode">Controls whether trigger colliders are included.</param>
 /// <param name="Ignore">A node to exclude from the query.</param>
 public readonly record struct PhysicsQueryFilter2D(
     PhysicsLayerMask? Layers = null,
-    QueryTriggerMode2D Triggers = QueryTriggerMode2D.UseGlobal,
+    QueryTriggerMode2D TriggerMode = QueryTriggerMode2D.UseGlobal,
     Node? Ignore = null)
 {
     internal uint LayerMaskValue => Layers?.Value ?? uint.MaxValue;
@@ -589,7 +589,7 @@ public static class Physics2D
 
     private static FfiPhysicsQuery2D ToFfiQuery(PhysicsQueryFilter2D query)
     {
-        QueryTriggerMode2D triggerMode = PhysicsGuards.RequireQueryTriggerMode2D(query.Triggers, nameof(query.Triggers));
+        QueryTriggerMode2D triggerMode = PhysicsGuards.RequireQueryTriggerMode2D(query.TriggerMode, nameof(query.TriggerMode));
         return new FfiPhysicsQuery2D
         {
             LayerMask = query.LayerMaskValue,

@@ -196,7 +196,7 @@
                 Vec3::Z,
                 100.0,
                 PhysicsQueryFilter3D {
-                    ignore_entity: Some(near_entity),
+                    ignore: Some(near_entity),
                     ..PhysicsQueryFilter3D::default()
                 },
             )
@@ -390,7 +390,7 @@
             Vec3::ZERO,
             1.0,
             PhysicsQueryFilter3D {
-                ignore_entity: Some(ignored),
+                ignore: Some(ignored),
                 ..PhysicsQueryFilter3D::default()
             },
         );
@@ -531,7 +531,7 @@
         let filtered = world.point_inside(
             Vec3::ZERO,
             PhysicsQueryFilter3D {
-                ignore_entity: Some(solid_entity),
+                ignore: Some(solid_entity),
                 ..PhysicsQueryFilter3D::default()
             },
         );
@@ -572,7 +572,7 @@
             Quat::IDENTITY,
             0.01,
             PhysicsQueryFilter3D {
-                ignore_entity: Some(sensor_entity),
+                ignore: Some(sensor_entity),
                 ..PhysicsQueryFilter3D::default()
             },
         );

@@ -414,7 +414,7 @@ public static class Physics3D
 
     private static FfiPhysicsQuery ToFfiQuery(PhysicsQueryFilter3D query)
     {
-        QueryTriggerMode3D triggerMode = PhysicsGuards.RequireQueryTriggerMode3D(query.Triggers, nameof(query.Triggers));
+        QueryTriggerMode3D triggerMode = PhysicsGuards.RequireQueryTriggerMode3D(query.TriggerMode, nameof(query.TriggerMode));
         return new FfiPhysicsQuery
         {
             LayerMask = query.LayerMaskValue,

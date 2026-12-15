@@ -14,7 +14,7 @@ public class PhysicsApiTests
 
         Assert.Null(query.Layers);
         Assert.Equal(uint.MaxValue, query.LayerMaskValue);
-        Assert.Equal(QueryTriggerMode3D.UseGlobal, query.Triggers);
+        Assert.Equal(QueryTriggerMode3D.UseGlobal, query.TriggerMode);
         Assert.False(query.HitBackfaces);
         Assert.Null(query.Ignore);
     }
@@ -28,7 +28,7 @@ public class PhysicsApiTests
             HitBackfaces: true);
 
         Assert.Equal(0x0000_0004u, query.LayerMaskValue);
-        Assert.Equal(QueryTriggerMode3D.Only, query.Triggers);
+        Assert.Equal(QueryTriggerMode3D.Only, query.TriggerMode);
         Assert.True(query.HitBackfaces);
     }
 
@@ -39,7 +39,7 @@ public class PhysicsApiTests
 
         Assert.Null(query.Layers);
         Assert.Equal(uint.MaxValue, query.LayerMaskValue);
-        Assert.Equal(QueryTriggerMode2D.UseGlobal, query.Triggers);
+        Assert.Equal(QueryTriggerMode2D.UseGlobal, query.TriggerMode);
         Assert.Null(query.Ignore);
     }
 
@@ -51,7 +51,7 @@ public class PhysicsApiTests
             QueryTriggerMode2D.Ignore);
 
         Assert.Equal(0x0000_0008u, query.LayerMaskValue);
-        Assert.Equal(QueryTriggerMode2D.Ignore, query.Triggers);
+        Assert.Equal(QueryTriggerMode2D.Ignore, query.TriggerMode);
     }
 
     [Fact]
@@ -385,7 +385,7 @@ public class PhysicsApiTests
         Assert.Throws<ArgumentOutOfRangeException>(
             () => Physics3D.Raycast(Vector3.Zero, Vector3.UnitX, out PhysicsHit3D _, -1f));
         Assert.Throws<ArgumentOutOfRangeException>(
-            () => Physics3D.Raycast(Vector3.Zero, Vector3.UnitX, out PhysicsHit3D _, 1f, new PhysicsQueryFilter3D(Triggers: (QueryTriggerMode3D)255)));
+            () => Physics3D.Raycast(Vector3.Zero, Vector3.UnitX, out PhysicsHit3D _, 1f, new PhysicsQueryFilter3D(TriggerMode: (QueryTriggerMode3D)255)));
         Assert.Throws<ArgumentOutOfRangeException>(
             () => Physics3D.SphereCast(Vector3.Zero, 0f, Vector3.UnitX, out PhysicsHit3D _));
         Assert.Throws<ArgumentOutOfRangeException>(
@@ -404,9 +404,9 @@ public class PhysicsApiTests
         Assert.Throws<ArgumentOutOfRangeException>(
             () => Physics2D.Raycast(Vector2.Zero, Vector2.UnitX, out PhysicsHit2D _, float.NaN));
         Assert.Throws<ArgumentOutOfRangeException>(
-            () => Physics2D.Raycast(Vector2.Zero, Vector2.UnitX, out PhysicsHit2D _, 1f, new PhysicsQueryFilter2D(Triggers: (QueryTriggerMode2D)255)));
+            () => Physics2D.Raycast(Vector2.Zero, Vector2.UnitX, out PhysicsHit2D _, 1f, new PhysicsQueryFilter2D(TriggerMode: (QueryTriggerMode2D)255)));
         Assert.Throws<ArgumentOutOfRangeException>(
-            () => Physics2D.Raycast(Vector2.Zero, Vector2.UnitX, out PhysicsHit2D _, 1f, new PhysicsQueryFilter2D(Triggers: (QueryTriggerMode2D)3)));
+            () => Physics2D.Raycast(Vector2.Zero, Vector2.UnitX, out PhysicsHit2D _, 1f, new PhysicsQueryFilter2D(TriggerMode: (QueryTriggerMode2D)3)));
         Assert.Throws<ArgumentOutOfRangeException>(
             () => Physics2D.CircleCast(Vector2.Zero, -1f, Vector2.UnitX, out PhysicsHit2D _));
         Assert.Throws<ArgumentOutOfRangeException>(

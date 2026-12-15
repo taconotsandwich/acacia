@@ -11,7 +11,7 @@ use glam::{Quat, Vec3};
 use crate::backend::PhysicsBackend3D;
 use crate::components::{Collider3D, ColliderProps3D, Joint3D, Rigidbody3D};
 use crate::events::{CollisionEvent3D, JointBrokenEvent3D, TriggerEvent3D};
-use crate::queries::{OverlapHit3D, PhysicsHit3D, PhysicsQueryFilter3D, QueryShape3D};
+use crate::queries::{PhysicsOverlap3D, PhysicsHit3D, PhysicsQueryFilter3D, QueryShape3D};
 use crate::resources::config::PhysicsConfig3D;
 use crate::resources::force_buffer::ForceEntry3D;
 
@@ -310,7 +310,7 @@ impl PhysicsWorld3D {
     }
 
     /// Find all colliders overlapping a sphere, with a query filter.
-    pub fn overlap_sphere(&self, center: Vec3, radius: f32, query: PhysicsQueryFilter3D) -> Vec<OverlapHit3D> {
+    pub fn overlap_sphere(&self, center: Vec3, radius: f32, query: PhysicsQueryFilter3D) -> Vec<PhysicsOverlap3D> {
         self.backend.overlap_sphere(center, radius, query)
     }
 
@@ -321,7 +321,7 @@ impl PhysicsWorld3D {
         half_extents: Vec3,
         rotation: Quat,
         query: PhysicsQueryFilter3D,
-    ) -> Vec<OverlapHit3D> {
+    ) -> Vec<PhysicsOverlap3D> {
         self.backend.overlap_box(center, half_extents, rotation, query)
     }
 
@@ -333,13 +333,13 @@ impl PhysicsWorld3D {
         radius: f32,
         rotation: Quat,
         query: PhysicsQueryFilter3D,
-    ) -> Vec<OverlapHit3D> {
+    ) -> Vec<PhysicsOverlap3D> {
         self.backend
             .overlap_capsule(center, half_height, radius, rotation, query)
     }
 
     /// Find all colliders containing a point, with a query filter.
-    pub fn point_inside(&self, point: Vec3, query: PhysicsQueryFilter3D) -> Vec<OverlapHit3D> {
+    pub fn point_inside(&self, point: Vec3, query: PhysicsQueryFilter3D) -> Vec<PhysicsOverlap3D> {
         self.backend.point_inside(point, query)
     }
 

@@ -19,10 +19,10 @@ impl CollisionProvider for PhysicsCollisionProvider3D<'_> {
             delta,
             max_distance,
             PhysicsQueryFilter3D {
-                layer_mask: layers,
+                layers: Some(layers),
                 trigger_mode: QueryTriggerMode3D::Collide,
                 hit_backfaces: false,
-                ignore_entity: None,
+                ignore: None,
             },
         )?;
         Some(CollisionHit::new(hit.point, hit.normal, Some(hit.entity)))
