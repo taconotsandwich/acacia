@@ -284,25 +284,25 @@ files = [
 [[projects.groups]]
 requirements = [["acacia-animation2d", "acacia-animation3d"], ["acacia-behavior"]]
 files = [
-  "Animation/Tasks/AnimationTaskBlackboard.cs",
-  "Animation/Tasks/AnimationTaskTypes.cs",
-  "Animation/Tasks/PlaybackTasks.cs",
-  "Animation/Tasks/TaskPlayback.cs",
+  "Animation/AnimationTaskBlackboard.cs",
+  "Animation/AnimationTaskTypes.cs",
+  "Animation/PlaybackTasks.cs",
+  "Animation/TaskPlayback.cs",
 ]
 
 [[projects.groups]]
 requirements = [["acacia-animation2d"], ["acacia-behavior"]]
 files = [
-  "Animation2D/Tasks/SpriteTasks.cs",
+  "Animation2D/SpriteTasks.cs",
 ]
 
 [[projects.groups]]
 requirements = [["acacia-animation3d"], ["acacia-behavior"]]
 files = [
-  "Animation3D/Tasks/PoseObserveTasks.cs",
-  "Animation3D/Tasks/PoseParameterTasks.cs",
-  "Animation3D/Tasks/PosePlaybackTasks.cs",
-  "Animation3D/Tasks/PoseTaskChoices.cs",
+  "Animation3D/PoseObserveTasks.cs",
+  "Animation3D/PoseParameterTasks.cs",
+  "Animation3D/PosePlaybackTasks.cs",
+  "Animation3D/PoseTaskChoices.cs",
 ]
 
 [[projects.groups]]
@@ -1395,7 +1395,7 @@ files = [
   "CollectionsFfiAvailability.cs",
   "CollisionFilterTests.cs",
   "ColorTests.cs",
-  "DataAssetReferenceTypes.cs",
+  "Abilities/DataAssetReferenceTypes.cs",
   "DebugProfilerApiValidationTests.cs",
   "DetachedScriptHarness.cs",
   "EaseEvaluatorTests.cs",
@@ -1408,7 +1408,7 @@ files = [
   "ManagedServiceStartGateTests.cs",
   "ManagedSha256Tests.cs",
   "MarshalHelperTests.cs",
-  "MasterSaveTypes.cs",
+  "Saves/MasterSaveTypes.cs",
   "NativeFfiFixture.cs",
   "NativeFfiRequirement.cs",
   "NativeFfiRequirementTests.cs",
@@ -1929,7 +1929,7 @@ files = [
   "SourceGeneratorTests.ReplicatedNetSerializable.cs",
   "SourceGeneratorTests.ScriptRpc.cs",
   "SourceGeneratorTests.cs",
-  "Support/ManagedWebSocketCloseWorkload.cs",
+  "ManagedWebSocketCloseWorkload.cs",
 ]
 
 [[projects.groups]]

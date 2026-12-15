@@ -18,7 +18,7 @@
     <Compile Include="CollectionsFfiAvailability.cs" />
     <Compile Include="CollisionFilterTests.cs" />
     <Compile Include="ColorTests.cs" />
-    <Compile Include="DataAssetReferenceTypes.cs" />
+    <Compile Include="Abilities/DataAssetReferenceTypes.cs" />
     <Compile Include="DebugProfilerApiValidationTests.cs" />
     <Compile Include="DetachedScriptHarness.cs" />
     <Compile Include="EaseEvaluatorTests.cs" />
@@ -31,7 +31,7 @@
     <Compile Include="ManagedServiceStartGateTests.cs" />
     <Compile Include="ManagedSha256Tests.cs" />
     <Compile Include="MarshalHelperTests.cs" />
-    <Compile Include="MasterSaveTypes.cs" />
+    <Compile Include="Saves/MasterSaveTypes.cs" />
     <Compile Include="NativeFfiFixture.cs" />
     <Compile Include="NativeFfiRequirement.cs" />
     <Compile Include="NativeFfiRequirementTests.cs" />
@@ -441,7 +441,7 @@
     <Compile Include="SourceGeneratorTests.ReplicatedNetSerializable.cs" />
     <Compile Include="SourceGeneratorTests.ScriptRpc.cs" />
     <Compile Include="SourceGeneratorTests.cs" />
-    <Compile Include="Support/ManagedWebSocketCloseWorkload.cs" />
+    <Compile Include="ManagedWebSocketCloseWorkload.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D;'))))">
     <Compile Include="ParticleApiValidationTests.cs" />

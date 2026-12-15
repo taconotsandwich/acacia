@@ -909,10 +909,10 @@ dotnet/Acacia/Engine/AcaciaScript.DynamicArrays.cs	-	1
 dotnet/Acacia/Engine/AcaciaScript.HashSetFields.cs	-	4
 dotnet/Acacia/Engine/AcaciaScript.ReferenceArrays.cs	-	3
 dotnet/Acacia/Engine/AcaciaScript.cs	-	4
-dotnet/Acacia/Engine/Animation/Tasks/AnimationTaskBlackboard.cs	-	1
-dotnet/Acacia/Engine/Animation/Tasks/PlaybackTasks.cs	-	4
-dotnet/Acacia/Engine/Animation/Tasks/TaskPlayback.cs	-	1
-dotnet/Acacia/Engine/Animation2D/Tasks/SpriteTasks.cs	-	3
+dotnet/Acacia/Engine/Animation/AnimationTaskBlackboard.cs	-	1
+dotnet/Acacia/Engine/Animation/PlaybackTasks.cs	-	4
+dotnet/Acacia/Engine/Animation/TaskPlayback.cs	-	1
+dotnet/Acacia/Engine/Animation2D/SpriteTasks.cs	-	3
 dotnet/Acacia/Engine/Animation3D/AnimationGraph.Runtime.cs	-	7
 dotnet/Acacia/Engine/Animation3D/AnimationGraph.cs	-	2
 dotnet/Acacia/Engine/Animation3D/AnimationPlayback.cs	-	1
@@ -922,8 +922,8 @@ dotnet/Acacia/Engine/Animation3D/Animator3D.Playback.cs	-	6
 dotnet/Acacia/Engine/Animation3D/Animator3D.Ragdoll.cs	-	3
 dotnet/Acacia/Engine/Animation3D/Animator3D.cs	-	3
 dotnet/Acacia/Engine/Animation3D/AnimatorDiagnosticsSnapshot.cs	-	1
-dotnet/Acacia/Engine/Animation3D/Tasks/PoseParameterTasks.cs	-	3
-dotnet/Acacia/Engine/Animation3D/Tasks/PosePlaybackTasks.cs	-	15
+dotnet/Acacia/Engine/Animation3D/PoseParameterTasks.cs	-	3
+dotnet/Acacia/Engine/Animation3D/PosePlaybackTasks.cs	-	15
 dotnet/Acacia/Engine/Application.cs	-	2
 dotnet/Acacia/Engine/Assets.Catalog.cs	-	1
 dotnet/Acacia/Engine/Assets.cs	-	20
