@@ -1,16 +1,16 @@
 //! Cross-platform host telemetry, process-tree sampling, GPU probing, and child CPU accounting.
 
-use std::process::ExitStatus;
-#[cfg(target_os = "linux")]
-use std::{collections::HashMap, path::PathBuf, time::Instant};
 use std::{
-    path::Path,
-    process::Command,
+    fmt, io,
+    path::{Path, PathBuf},
+    process::{Command, ExitStatus},
     sync::{
         Arc,
         atomic::{AtomicBool, AtomicU32},
     },
 };
+#[cfg(target_os = "linux")]
+use std::{collections::HashMap, time::Instant};
 
 pub mod parsers;
 
@@ -18,6 +18,68 @@ pub mod parsers;
 mod unix;
 #[cfg(windows)]
 mod windows;
+
+#[derive(Debug)]
+pub enum HostTelemetryError {
+    InstallSignalHandler { label: &'static str, source: io::Error },
+    SpawnCommand { source: io::Error },
+    WaitChild { pid: Option<u32>, source: io::Error },
+    ReadPath { path: &'static str, source: io::Error },
+    RunCommand { command: String, source: io::Error },
+    CommandFailed { command: String, status: ExitStatus },
+    ParseOutput { target: String },
+    ParseInt {
+        target: &'static str,
+        source: std::num::ParseIntError,
+    },
+    UnsupportedPlatform { operation: &'static str },
+    EncodePath { path: PathBuf, source: std::ffi::NulError },
+    StatFs {
+        api: &'static str,
+        path: PathBuf,
+        source: io::Error,
+    },
+    SystemCall { api: &'static str, source: io::Error },
+}
+
+impl fmt::Display for HostTelemetryError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::InstallSignalHandler { label, source } => write!(f, "{label}: {source}"),
+            Self::SpawnCommand { source } => write!(f, "spawn profiled command: {source}"),
+            Self::WaitChild { pid: Some(pid), source } => write!(f, "wait for child {pid}: {source}"),
+            Self::WaitChild { pid: None, source } => write!(f, "wait for profiled command: {source}"),
+            Self::ReadPath { path, source } => write!(f, "read {path}: {source}"),
+            Self::RunCommand { command, source } => write!(f, "run {command}: {source}"),
+            Self::CommandFailed { command, status } => write!(f, "{command} failed with {status}"),
+            Self::ParseOutput { target } => write!(f, "parse {target}"),
+            Self::ParseInt { target, source } => write!(f, "parse {target}: {source}"),
+            Self::UnsupportedPlatform { operation } => {
+                write!(f, "{operation} is unsupported on this Unix platform")
+            }
+            Self::EncodePath { path, source } => write!(f, "encode disk path {}: {source}", path.display()),
+            Self::StatFs { api, path, source } => write!(f, "{api} {}: {source}", path.display()),
+            Self::SystemCall { api, source } => write!(f, "{api}: {source}"),
+        }
+    }
+}
+
+impl std::error::Error for HostTelemetryError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::InstallSignalHandler { source, .. }
+            | Self::SpawnCommand { source }
+            | Self::WaitChild { source, .. }
+            | Self::ReadPath { source, .. }
+            | Self::RunCommand { source, .. }
+            | Self::StatFs { source, .. }
+            | Self::SystemCall { source, .. } => Some(source),
+            Self::ParseInt { source, .. } => Some(source),
+            Self::EncodePath { source, .. } => Some(source),
+            Self::CommandFailed { .. } | Self::ParseOutput { .. } | Self::UnsupportedPlatform { .. } => None,
+        }
+    }
+}
 
 /// Sampled state for a single live OS process.
 #[derive(Clone, Debug, PartialEq)]
@@ -84,12 +146,12 @@ pub fn exe_basename(command: &str) -> String {
 }
 
 /// Samples every visible process on the host.
-pub fn sample_processes() -> Result<Vec<ProcessSample>, String> {
+pub fn sample_processes() -> Result<Vec<ProcessSample>, HostTelemetryError> {
     sample_processes_with_profile_dir(None)
 }
 
 /// Samples every visible process on the host, passing `ACACIA_PROFILE` to helper probes on macOS.
-pub fn sample_processes_with_profile_dir(profile_dir: Option<&Path>) -> Result<Vec<ProcessSample>, String> {
+pub fn sample_processes_with_profile_dir(profile_dir: Option<&Path>) -> Result<Vec<ProcessSample>, HostTelemetryError> {
     #[cfg(unix)]
     {
         unix::sample_processes(profile_dir)
@@ -102,7 +164,7 @@ pub fn sample_processes_with_profile_dir(profile_dir: Option<&Path>) -> Result<V
 }
 
 /// Reads total and in-use host physical memory in KiB.
-pub fn host_memory() -> Result<HostMemory, String> {
+pub fn host_memory() -> Result<HostMemory, HostTelemetryError> {
     #[cfg(unix)]
     {
         unix::host_memory()
@@ -126,7 +188,7 @@ pub fn host_load_average_1m() -> Option<f64> {
 }
 
 /// Reads used space in KiB on the filesystem containing `path`.
-pub fn disk_used_kib(path: &Path) -> Result<u64, String> {
+pub fn disk_used_kib(path: &Path) -> Result<u64, HostTelemetryError> {
     #[cfg(unix)]
     {
         unix::disk_used_kib(path)
@@ -167,7 +229,7 @@ pub(crate) fn sample_nvidia_smi() -> Option<GpuUsage> {
 }
 
 /// Collects a full host telemetry snapshot for a profiling tick.
-pub fn sample_host(disk_path: &Path, gpu_state: &mut GpuSamplerState) -> Result<HostSnapshot, String> {
+pub fn sample_host(disk_path: &Path, gpu_state: &mut GpuSamplerState) -> Result<HostSnapshot, HostTelemetryError> {
     Ok(HostSnapshot {
         memory: host_memory()?,
         disk_used_kib: disk_used_kib(disk_path)?,
@@ -177,7 +239,7 @@ pub fn sample_host(disk_path: &Path, gpu_state: &mut GpuSamplerState) -> Result<
 }
 
 /// Installs an interrupt flag for SIGINT (Ctrl-C on Windows) without altering SIGTERM.
-pub fn install_sigint_flag(flag: Arc<AtomicBool>) -> Result<(), String> {
+pub fn install_sigint_flag(flag: Arc<AtomicBool>) -> Result<(), HostTelemetryError> {
     #[cfg(unix)]
     {
         unix::install_sigint_flag(flag)
@@ -194,7 +256,7 @@ pub fn spawn_and_wait_with_cpu_seconds(
     command: &mut Command,
     child_pid_out: &AtomicU32,
     interrupted: &AtomicBool,
-) -> Result<ChildWaitResult, String> {
+) -> Result<ChildWaitResult, HostTelemetryError> {
     #[cfg(unix)]
     {
         unix::spawn_and_wait_with_cpu_seconds(command, child_pid_out, interrupted)

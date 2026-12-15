@@ -42,7 +42,8 @@ pub(super) struct BenchOptions {
 impl BenchOptions {
     pub(super) fn parse(action: &str, args: Vec<String>) -> Result<Self, String> {
         let clap_args = acacia_dev_support::prepare_clap_args(&args, BENCH_VALUE_OPTIONS);
-        let parsed = acacia_dev_support::parse_clap::<BenchArgs>(&format!("bench {action}"), &clap_args)?;
+        let parsed = acacia_dev_support::parse_clap::<BenchArgs>(&format!("bench {action}"), &clap_args)
+            .map_err(|error| error.to_string())?;
         if !parsed.help {
             if action != "run" && (parsed.repeat.is_some() || parsed.quiet) {
                 return Err(format!("bench {action} does not use run options"));

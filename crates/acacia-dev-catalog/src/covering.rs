@@ -225,8 +225,8 @@ pub fn covering(
 pub fn print(paths: &str) -> Result<(), String> {
     let paths = serde_json::from_str::<Vec<String>>(paths)
         .map_err(|error| format!("covering takes a JSON array of paths: {error}"))?;
-    let root = acacia_dev_support::workspace_root()?;
-    let metadata = acacia_dev_support::workspace_metadata(&root)?;
+    let root = acacia_dev_support::workspace_root().map_err(|error| error.to_string())?;
+    let metadata = acacia_dev_support::workspace_metadata(&root).map_err(|error| error.to_string())?;
     let members = members(&root, &metadata)?;
     let covering = covering(
         &catalog_steps(&root)?,

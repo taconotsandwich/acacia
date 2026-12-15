@@ -42,7 +42,8 @@ pub fn projects(root: &Path, members: &[(PathBuf, String)]) -> Result<Vec<Projec
         "git returned a non-UTF-8 C# project path",
         |command| command.output(),
         |path| owner(members, Path::new(&path)).is_none().then_some(path),
-    )?;
+    )
+    .map_err(|error| error.to_string())?;
     parse_projects(root, &files.into_iter().collect::<Vec<_>>())
 }
 

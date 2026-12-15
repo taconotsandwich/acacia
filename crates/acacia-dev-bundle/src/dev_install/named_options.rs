@@ -148,7 +148,8 @@ impl BundleListOptions {
 impl BundleInstallOptions {
     pub(super) fn parse(args: Vec<String>) -> Result<Self, String> {
         let clap_args = prepare_clap_args(&args, INSTALL_VALUE_OPTIONS);
-        let parsed = parse_clap::<BundleInstallArgs>("bundle dev install", &clap_args)?;
+        let parsed =
+            parse_clap::<BundleInstallArgs>("bundle dev install", &clap_args).map_err(|error| error.to_string())?;
         let mut positional = parsed.positional.into_iter();
         let id = positional.next().map(|value| BundleId::parse(&value)).transpose()?;
         let selector = positional.next();
@@ -226,7 +227,7 @@ pub(super) fn print_bundle_uninstall_help() {
 
 fn parse_management_args(args: Vec<String>, command: &str) -> Result<ManagementArgs, String> {
     let clap_args = prepare_clap_args(&args, MANAGEMENT_VALUE_OPTIONS);
-    parse_clap(&format!("bundle dev {command}"), &clap_args)
+    parse_clap(&format!("bundle dev {command}"), &clap_args).map_err(|error| error.to_string())
 }
 
 fn forwarded_build_args(args: &[String]) -> Vec<String> {

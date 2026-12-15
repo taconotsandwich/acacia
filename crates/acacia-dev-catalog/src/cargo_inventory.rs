@@ -84,7 +84,7 @@ impl CargoInventory {
     }
 
     fn load_workspace(root: &Path) -> Result<Self, String> {
-        let metadata = workspace_metadata(root)?;
+        let metadata = workspace_metadata(root).map_err(|error| error.to_string())?;
         let workspace_packages = metadata
             .packages
             .iter()
@@ -117,7 +117,7 @@ impl CargoInventory {
 
     #[cfg(test)]
     pub fn workspace_source_cfg_roots(root: &Path) -> Result<Vec<(String, String, Option<FeaturePredicate>)>, String> {
-        let metadata = workspace_metadata(root)?;
+        let metadata = workspace_metadata(root).map_err(|error| error.to_string())?;
         let mut roots = Vec::new();
         for package in metadata
             .packages
@@ -139,7 +139,7 @@ impl CargoInventory {
     /// The workspace's member packages, as Cargo metadata describes them.
     #[cfg(test)]
     pub fn workspace_members(root: &Path) -> Result<Vec<Package>, String> {
-        let metadata = workspace_metadata(root)?;
+        let metadata = workspace_metadata(root).map_err(|error| error.to_string())?;
         let members = metadata.workspace_members;
         Ok(metadata
             .packages

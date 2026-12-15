@@ -21,7 +21,7 @@ pub(crate) fn materialize(args: Vec<String>) -> Result<(), String> {
     if !args.is_empty() {
         return Err("formal-materialize accepts no paths; its two target artifacts are fixed".to_owned());
     }
-    let root = workspace_root()?;
+    let root = workspace_root().map_err(|error| error.to_string())?;
     materialize_at_root(&root)
 }
 
@@ -29,7 +29,7 @@ fn materialize_at_root(root: &Path) -> Result<(), String> {
     let (catalog, inventory) = encode_live_artifacts(root)?;
     persist_artifacts(root, catalog.as_bytes(), inventory.as_bytes())?;
     for artifact in [FORMAL_CATALOG_ARTIFACT, FORMAL_INVENTORY_ARTIFACT] {
-        require_produced(root, artifact, ArtifactKind::File)?;
+        require_produced(root, artifact, ArtifactKind::File).map_err(|error| error.to_string())?;
     }
     Ok(())
 }
@@ -84,8 +84,8 @@ fn clear_artifact(path: &Path) -> Result<(), String> {
 }
 
 fn artifact_paths(root: &Path) -> Result<(PathBuf, PathBuf), String> {
-    let catalog = resolve_workspace_path(root, FORMAL_CATALOG_ARTIFACT)?;
-    let inventory = resolve_workspace_path(root, FORMAL_INVENTORY_ARTIFACT)?;
+    let catalog = resolve_workspace_path(root, FORMAL_CATALOG_ARTIFACT).map_err(|error| error.to_string())?;
+    let inventory = resolve_workspace_path(root, FORMAL_INVENTORY_ARTIFACT).map_err(|error| error.to_string())?;
     if catalog
         .to_string_lossy()
         .eq_ignore_ascii_case(&inventory.to_string_lossy())

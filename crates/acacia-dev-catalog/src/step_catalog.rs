@@ -285,8 +285,10 @@ fn parse_steps(
             let inventory = inventory.as_ref().expect("the inventory was just loaded");
             for row in family.rows(root, inventory)? {
                 let mut step = row_step(&row);
-                step.needs
-                    .extend(acacia_dev_support::step_needs::parse(attributes.metadata.get("needs"))?);
+                step.needs.extend(
+                    acacia_dev_support::step_needs::parse(attributes.metadata.get("needs"))
+                        .map_err(|error| error.to_string())?,
+                );
                 step.needs.sort();
                 step.needs.dedup();
                 steps.push(step);
@@ -476,7 +478,7 @@ fn rows_family(
     if let Some(key) = attributes.metadata.keys().find(|key| *key != "rows" && *key != "needs") {
         return Err(format!("{what}: a rows recipe has only `rows` metadata, not `{key}`"));
     }
-    acacia_dev_support::step_needs::parse(attributes.metadata.get("needs"))?;
+    acacia_dev_support::step_needs::parse(attributes.metadata.get("needs")).map_err(|error| error.to_string())?;
     let family = rows::family(family).ok_or_else(|| format!("{what}: `{family}` is not a rows family"))?;
     let expected = format!("@cargo run --quiet -p acacia-dev-catalog --locked -- {}", family.name);
     if recipe.lines(&what)? != [expected.as_str()] {

@@ -24,7 +24,7 @@ const INSPECT_USAGE: &str =
     "just inspect [all|sample-core|sample-2d-minimal|sample-3d-minimal|sample-rust-minimal|sample-nostd-minimal]";
 
 pub(super) fn inspect(args: Vec<String>, software_adapter_policy: SoftwareAdapterPolicy) -> Result<(), String> {
-    let options = acacia_dev_support::SelectionOptions::parse("inspect", &args)?;
+    let options = acacia_dev_support::SelectionOptions::parse("inspect", &args).map_err(|error| error.to_string())?;
     if options.help {
         print_inspect_help();
         return Ok(());
@@ -32,7 +32,7 @@ pub(super) fn inspect(args: Vec<String>, software_adapter_policy: SoftwareAdapte
     let presets = bundled_template_presets().map_err(|err| err.to_string())?;
     let ids = select_ids(&options.selection, &presets)?;
     let executable = std::env::current_exe().map_err(|err| err.to_string())?;
-    let root = acacia_dev_support::workspace_root()?;
+    let root = acacia_dev_support::workspace_root().map_err(|error| error.to_string())?;
     let play_child = acacia_dev_fixtures::fixtures::PLAY_CHILD.build(&root)?;
     let import_fixture_worker = acacia_dev_fixtures::fixtures::IMPORT_WORKER.build(&root)?;
     let mut failures = Vec::new();

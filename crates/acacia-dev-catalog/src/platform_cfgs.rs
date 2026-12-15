@@ -31,7 +31,7 @@ const TARGET_ONLY_CFGS: &[(&str, &str)] = &[
 /// Each workspace package whose own sources test a platform cfg, with the
 /// first such cfg and the file that holds it, given the workspace module tree.
 pub fn platform_cfgs(root: &Path, tree: &ModuleTree) -> Result<BTreeMap<String, String>, String> {
-    let metadata = acacia_dev_support::workspace_metadata(root)?;
+    let metadata = acacia_dev_support::workspace_metadata(root).map_err(|error| error.to_string())?;
     let mut packages = BTreeMap::new();
     for package in metadata
         .packages

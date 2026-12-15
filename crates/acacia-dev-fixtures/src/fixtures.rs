@@ -268,10 +268,10 @@ pub fn stage_fixture(args: Vec<String>) -> Result<(), String> {
         let names = FIXTURES.map(|fixture| fixture.name).join("|");
         format!("{FIXTURE_COMMAND} requires one of <{names}>; received {args:?}")
     })?;
-    let root = acacia_dev_support::workspace_root()?;
+    let root = acacia_dev_support::workspace_root().map_err(|error| error.to_string())?;
     let executable = fixture.build(&root)?;
     publish_executable(fixture.executable.label, &executable, &root.join(fixture.published))?;
-    require_produced(&root, fixture.published, ArtifactKind::Executable)
+    require_produced(&root, fixture.published, ArtifactKind::Executable).map_err(|error| error.to_string())
 }
 
 #[cfg(test)]

@@ -36,8 +36,9 @@ pub(crate) fn feature_check(args: Vec<String>) -> Result<(), String> {
         return Err("usage: acacia-dev-check feature-check cargo hack <args>...".to_owned());
     }
     let lanes =
-        acacia_dev_support::positive_env_usize("ACACIA_CHECK_JOBS", env::var_os("ACACIA_CHECK_JOBS").as_deref(), 1)?;
-    let root = acacia_dev_support::workspace_root()?;
+        acacia_dev_support::positive_env_usize("ACACIA_CHECK_JOBS", env::var_os("ACACIA_CHECK_JOBS").as_deref(), 1)
+            .map_err(|error| error.to_string())?;
+    let root = acacia_dev_support::workspace_root().map_err(|error| error.to_string())?;
     let run = |command: &mut Command| command.output();
     require_version(&root, run)?;
     let snapshot = SourceSnapshot::prepare(&root, &env::temp_dir(), lanes, run)?;

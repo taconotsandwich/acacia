@@ -162,7 +162,7 @@ pub(super) fn docs(args: Vec<String>) -> Result<(), String> {
     }
     // Checked first: the inventories below take minutes on a clean checkout.
     check_mdbook(&PINS.mdbook, &mdbook_version())?;
-    let root = acacia_dev_support::workspace_root()?;
+    let root = acacia_dev_support::workspace_root().map_err(|error| error.to_string())?;
     let work = cargo_target_dir(&root).join("acacia-dev/docs");
     let mut entries = csharp::entries(&root, &work)?;
     entries.extend(rust::entries(&root, &work)?);

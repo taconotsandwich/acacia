@@ -11,7 +11,7 @@ use std::{
     },
 };
 
-use super::{ChildWaitResult, GpuSamplerState, GpuUsage, HostMemory, ProcessSample, parsers};
+use super::{ChildWaitResult, GpuSamplerState, GpuUsage, HostMemory, HostTelemetryError, ProcessSample, parsers};
 
 static SIGINT_FLAG: OnceLock<Arc<AtomicBool>> = OnceLock::new();
 static SIGINT_INSTALL: Once = Once::new();
@@ -23,7 +23,7 @@ extern "C" fn handle_sigint(_signal: libc::c_int) {
     }
 }
 
-pub(super) fn install_sigint_flag(flag: Arc<AtomicBool>) -> Result<(), String> {
+pub(super) fn install_sigint_flag(flag: Arc<AtomicBool>) -> Result<(), HostTelemetryError> {
     let _ = SIGINT_FLAG.set(flag);
     SIGINT_INSTALL.call_once(|| {
         // SAFETY: `sigaction` is zero-initialized POD, `sigemptyset` initializes `sa_mask` on the
@@ -43,10 +43,10 @@ pub(super) fn install_sigint_flag(flag: Arc<AtomicBool>) -> Result<(), String> {
     if error == 0 {
         Ok(())
     } else {
-        Err(format!(
-            "install SIGINT handler: {}",
-            std::io::Error::from_raw_os_error(error as i32)
-        ))
+        Err(HostTelemetryError::InstallSignalHandler {
+            label: "install SIGINT handler",
+            source: std::io::Error::from_raw_os_error(error as i32),
+        })
     }
 }
 
@@ -54,12 +54,12 @@ pub(super) fn spawn_and_wait_with_cpu_seconds(
     command: &mut Command,
     child_pid_out: &AtomicU32,
     _interrupted: &AtomicBool,
-) -> Result<ChildWaitResult, String> {
+) -> Result<ChildWaitResult, HostTelemetryError> {
     use std::os::unix::process::ExitStatusExt;
 
     let child = command
         .spawn()
-        .map_err(|error| format!("spawn profiled command: {error}"))?;
+        .map_err(|source| HostTelemetryError::SpawnCommand { source })?;
     let raw_pid = child.id();
     child_pid_out.store(raw_pid, Ordering::Release);
     let pid = raw_pid as libc::pid_t;
@@ -75,7 +75,10 @@ pub(super) fn spawn_and_wait_with_cpu_seconds(
             if err.kind() == std::io::ErrorKind::Interrupted {
                 continue;
             }
-            return Err(format!("wait for child {raw_pid}: {err}"));
+            return Err(HostTelemetryError::WaitChild {
+                pid: Some(raw_pid),
+                source: err,
+            });
         }
         break;
     }
@@ -92,12 +95,12 @@ fn timeval_seconds(tv: libc::timeval) -> f64 {
 }
 
 #[cfg(target_os = "linux")]
-pub(super) fn sample_processes(_profile_dir: Option<&Path>) -> Result<Vec<ProcessSample>, String> {
+pub(super) fn sample_processes(_profile_dir: Option<&Path>) -> Result<Vec<ProcessSample>, HostTelemetryError> {
     // SAFETY: `sysconf` with `_SC_CLK_TCK` / `_SC_PAGESIZE` reads immutable kernel constants.
     let (ticks_raw, page_raw) = unsafe { (libc::sysconf(libc::_SC_CLK_TCK), libc::sysconf(libc::_SC_PAGESIZE)) };
     let ticks_per_sec = if ticks_raw > 0 { ticks_raw as f64 } else { 100.0 };
     let page_size = if page_raw > 0 { page_raw as u64 } else { 4096 };
-    let entries = fs::read_dir("/proc").map_err(|error| format!("read /proc: {error}"))?;
+    let entries = fs::read_dir("/proc").map_err(|source| HostTelemetryError::ReadPath { path: "/proc", source })?;
     let mut samples = Vec::new();
     for entry in entries.flatten() {
         let Some(pid) = entry.file_name().to_str().and_then(|s| s.parse::<u32>().ok()) else {
@@ -132,51 +135,82 @@ pub(super) fn sample_processes(_profile_dir: Option<&Path>) -> Result<Vec<Proces
 }
 
 #[cfg(target_os = "macos")]
-pub(super) fn sample_processes(profile_dir: Option<&Path>) -> Result<Vec<ProcessSample>, String> {
+pub(super) fn sample_processes(profile_dir: Option<&Path>) -> Result<Vec<ProcessSample>, HostTelemetryError> {
     let mut command = Command::new("ps");
     command.args(["-A", "-ww", "-o", "pid=,ppid=,rss=,time=,command="]);
     if let Some(dir) = profile_dir {
         command.env("ACACIA_PROFILE", dir);
     }
-    let output = command.output().map_err(|error| format!("run ps: {error}"))?;
+    let output = command.output().map_err(|source| HostTelemetryError::RunCommand {
+        command: "ps".to_owned(),
+        source,
+    })?;
     if !output.status.success() {
-        return Err(format!("ps failed with {}", output.status));
+        return Err(HostTelemetryError::CommandFailed {
+            command: "ps".to_owned(),
+            status: output.status,
+        });
     }
     Ok(parsers::parse_ps_output(&String::from_utf8_lossy(&output.stdout)))
 }
 
 #[cfg(not(any(target_os = "linux", target_os = "macos")))]
-pub(super) fn sample_processes(_profile_dir: Option<&Path>) -> Result<Vec<ProcessSample>, String> {
-    Err("process sampling is unsupported on this Unix platform".to_string())
+pub(super) fn sample_processes(_profile_dir: Option<&Path>) -> Result<Vec<ProcessSample>, HostTelemetryError> {
+    Err(HostTelemetryError::UnsupportedPlatform {
+        operation: "process sampling",
+    })
 }
 
 #[cfg(target_os = "linux")]
-pub(super) fn host_memory() -> Result<HostMemory, String> {
-    let content = fs::read_to_string("/proc/meminfo").map_err(|error| format!("read /proc/meminfo: {error}"))?;
-    parsers::parse_proc_meminfo(&content).ok_or_else(|| "parse /proc/meminfo".to_string())
+pub(super) fn host_memory() -> Result<HostMemory, HostTelemetryError> {
+    let content = fs::read_to_string("/proc/meminfo").map_err(|source| HostTelemetryError::ReadPath {
+        path: "/proc/meminfo",
+        source,
+    })?;
+    parsers::parse_proc_meminfo(&content).ok_or_else(|| HostTelemetryError::ParseOutput {
+        target: "/proc/meminfo".to_owned(),
+    })
 }
 
 #[cfg(target_os = "macos")]
-pub(super) fn host_memory() -> Result<HostMemory, String> {
+pub(super) fn host_memory() -> Result<HostMemory, HostTelemetryError> {
     let total_out = Command::new("sysctl")
         .args(["-n", "hw.memsize"])
         .output()
-        .map_err(|error| format!("run sysctl hw.memsize: {error}"))?;
+        .map_err(|source| HostTelemetryError::RunCommand {
+            command: "sysctl hw.memsize".to_owned(),
+            source,
+        })?;
     if !total_out.status.success() {
-        return Err(format!("sysctl hw.memsize failed with {}", total_out.status));
+        return Err(HostTelemetryError::CommandFailed {
+            command: "sysctl hw.memsize".to_owned(),
+            status: total_out.status,
+        });
     }
     let total_bytes = String::from_utf8_lossy(&total_out.stdout)
         .trim()
         .parse::<u64>()
-        .map_err(|error| format!("parse hw.memsize: {error}"))?;
+        .map_err(|source| HostTelemetryError::ParseInt {
+            target: "hw.memsize",
+            source,
+        })?;
     let vm_out = Command::new("vm_stat")
         .output()
-        .map_err(|error| format!("run vm_stat: {error}"))?;
+        .map_err(|source| HostTelemetryError::RunCommand {
+            command: "vm_stat".to_owned(),
+            source,
+        })?;
     if !vm_out.status.success() {
-        return Err(format!("vm_stat failed with {}", vm_out.status));
+        return Err(HostTelemetryError::CommandFailed {
+            command: "vm_stat".to_owned(),
+            status: vm_out.status,
+        });
     }
-    let used_kib = parsers::parse_vm_stat(&String::from_utf8_lossy(&vm_out.stdout))
-        .ok_or_else(|| "parse vm_stat output".to_string())?;
+    let used_kib = parsers::parse_vm_stat(&String::from_utf8_lossy(&vm_out.stdout)).ok_or_else(|| {
+        HostTelemetryError::ParseOutput {
+            target: "vm_stat output".to_owned(),
+        }
+    })?;
     Ok(HostMemory {
         total_kib: total_bytes / 1024,
         used_kib,
@@ -184,8 +218,10 @@ pub(super) fn host_memory() -> Result<HostMemory, String> {
 }
 
 #[cfg(not(any(target_os = "linux", target_os = "macos")))]
-pub(super) fn host_memory() -> Result<HostMemory, String> {
-    Err("host memory sampling is unsupported on this Unix platform".to_string())
+pub(super) fn host_memory() -> Result<HostMemory, HostTelemetryError> {
+    Err(HostTelemetryError::UnsupportedPlatform {
+        operation: "host memory sampling",
+    })
 }
 
 #[cfg(target_os = "linux")]
@@ -210,22 +246,24 @@ pub(super) fn host_load_average_1m() -> Option<f64> {
 }
 
 #[cfg(target_os = "linux")]
-pub(super) fn disk_used_kib(path: &Path) -> Result<u64, String> {
+pub(super) fn disk_used_kib(path: &Path) -> Result<u64, HostTelemetryError> {
     use std::ffi::CString;
     use std::os::unix::ffi::OsStrExt;
     let probe = existing_ancestor(path);
-    let c_path = CString::new(probe.as_os_str().as_bytes())
-        .map_err(|error| format!("encode disk path {}: {error}", probe.display()))?;
+    let c_path = CString::new(probe.as_os_str().as_bytes()).map_err(|source| HostTelemetryError::EncodePath {
+        path: probe.clone(),
+        source,
+    })?;
     // SAFETY: `statvfs` is a plain C POD struct initialized to zero.
     let mut stat: libc::statvfs = unsafe { std::mem::zeroed() };
     // SAFETY: `c_path` is a valid NUL-terminated path and `stat` is writable stack memory.
     let rc = unsafe { libc::statvfs(c_path.as_ptr(), &mut stat) };
     if rc != 0 {
-        return Err(format!(
-            "statvfs {}: {}",
-            probe.display(),
-            std::io::Error::last_os_error()
-        ));
+        return Err(HostTelemetryError::StatFs {
+            api: "statvfs",
+            path: probe,
+            source: std::io::Error::last_os_error(),
+        });
     }
     let frsize = if stat.f_frsize > 0 {
         stat.f_frsize as u128
@@ -237,18 +275,25 @@ pub(super) fn disk_used_kib(path: &Path) -> Result<u64, String> {
 }
 
 #[cfg(not(target_os = "linux"))]
-pub(super) fn disk_used_kib(path: &Path) -> Result<u64, String> {
+pub(super) fn disk_used_kib(path: &Path) -> Result<u64, HostTelemetryError> {
     let probe = existing_ancestor(path);
     let output = Command::new("df")
         .arg("-Pk")
         .arg(&probe)
         .output()
-        .map_err(|error| format!("run df -Pk {}: {error}", probe.display()))?;
+        .map_err(|source| HostTelemetryError::RunCommand {
+            command: format!("df -Pk {}", probe.display()),
+            source,
+        })?;
     if !output.status.success() {
-        return Err(format!("df -Pk {} failed with {}", probe.display(), output.status));
+        return Err(HostTelemetryError::CommandFailed {
+            command: format!("df -Pk {}", probe.display()),
+            status: output.status,
+        });
     }
-    parsers::parse_df_pk(&String::from_utf8_lossy(&output.stdout))
-        .ok_or_else(|| format!("parse df -Pk output for {}", probe.display()))
+    parsers::parse_df_pk(&String::from_utf8_lossy(&output.stdout)).ok_or_else(|| HostTelemetryError::ParseOutput {
+        target: format!("df -Pk output for {}", probe.display()),
+    })
 }
 
 fn existing_ancestor(path: &Path) -> PathBuf {

@@ -25,7 +25,7 @@ fn main() -> ExitCode {
 
 fn benchmark_features(packages: &[String]) -> Result<BTreeSet<String>, String> {
     use cargo_metadata::TargetKind;
-    let root = acacia_dev_support::workspace_root()?;
+    let root = acacia_dev_support::workspace_root().map_err(|error| error.to_string())?;
     let registry = BenchmarkRegistry::load(&root)?;
     let mut features = BTreeSet::new();
     for target in registry.targets.values() {

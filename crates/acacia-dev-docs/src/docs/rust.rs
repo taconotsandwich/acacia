@@ -32,7 +32,7 @@ const SCRIPT_CRATE: &str = "acacia-script-rs";
 pub(super) const SCRIPT_LIB: &str = "acacia_script_rs";
 
 pub(super) fn entries(root: &Path, work: &Path) -> Result<Vec<Entry>, String> {
-    let metadata = workspace_metadata(root)?;
+    let metadata = workspace_metadata(root).map_err(|error| error.to_string())?;
     let crates = documented_crates(&metadata)?;
     // Its own target folder, so these flags do not invalidate the main build.
     let target = work.join("rustdoc");

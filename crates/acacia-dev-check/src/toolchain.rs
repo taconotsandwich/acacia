@@ -159,7 +159,7 @@ pub(crate) fn check(args: Vec<String>) -> Result<(), String> {
     if !args.is_empty() {
         return Err("usage: just check toolchain".to_string());
     }
-    let root = acacia_dev_support::workspace_root()?;
+    let root = acacia_dev_support::workspace_root().map_err(|error| error.to_string())?;
     let pins = ToolchainPins::load(&root)?;
     let rustc = std::env::var_os("RUSTC").unwrap_or_else(|| OsString::from("rustc"));
     let mut checks = vec![
@@ -194,6 +194,7 @@ pub(crate) fn check(args: Vec<String>) -> Result<(), String> {
     checks.push(check_kani(
         &PINS.kani_verifier,
         acacia_dev_support::kani_setup::require_setup(&root, &PINS.kani_verifier)
+            .map_err(|error| error.to_string())
             .and_then(|()| probe(&root, cargo_version("kani"))),
     ));
     let miri = PINS.miri_toolchain.as_str();
@@ -339,7 +340,7 @@ fn check_cargo_executable(tool: &str, pin: &str, output: Result<String, String>)
 
 fn check_kani(pin: &str, output: Result<String, String>) -> Result<String, String> {
     let output = output.map_err(|error| format!("cargo-kani {pin}: {error}"))?;
-    acacia_dev_support::kani_setup::validate_version(&output, pin)?;
+    acacia_dev_support::kani_setup::validate_version(&output, pin).map_err(|error| error.to_string())?;
     Ok(format!("cargo-kani {pin}"))
 }
 

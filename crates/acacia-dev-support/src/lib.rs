@@ -2,7 +2,7 @@
 //! running helpers, reading tool pins, and the shape of a Just task's binary.
 
 use std::{
-    env,
+    env, fmt, io,
     path::PathBuf,
     process::{Command, ExitCode},
 };
@@ -21,13 +21,80 @@ pub mod test_support;
 pub mod workspace_artifacts;
 mod workspace_metadata;
 
-pub use arguments::{parse_clap, prepare_clap_args};
-pub use environment::{drop_cargo_run_environment, positive_env_usize};
-pub use workspace_metadata::workspace_metadata;
+pub use arguments::{ParseArgsError, parse_clap, prepare_clap_args};
+pub use environment::{EnvVarError, drop_cargo_run_environment, positive_env_usize};
+pub use workspace_metadata::{WorkspaceMetadataError, workspace_metadata};
+
+#[derive(Debug)]
+pub enum SimpleTaskError<E> {
+    Args(ParseArgsError),
+    Run(E),
+}
+
+impl<E: fmt::Display> fmt::Display for SimpleTaskError<E> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Args(source) => fmt::Display::fmt(source, f),
+            Self::Run(source) => fmt::Display::fmt(source, f),
+        }
+    }
+}
+
+impl<E: std::error::Error + 'static> std::error::Error for SimpleTaskError<E> {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Args(source) => Some(source),
+            Self::Run(source) => Some(source),
+        }
+    }
+}
+
+#[derive(Debug)]
+pub enum WorkspaceRootError {
+    CurrentDir { source: io::Error },
+    ReadManifest { path: PathBuf, source: io::Error },
+    NotFound,
+}
+
+impl fmt::Display for WorkspaceRootError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::CurrentDir { source } => fmt::Display::fmt(source, f),
+            Self::ReadManifest { path, source } => write!(f, "read {}: {source}", path.display()),
+            Self::NotFound => f.write_str("could not find workspace Cargo.toml"),
+        }
+    }
+}
+
+impl std::error::Error for WorkspaceRootError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::CurrentDir { source } | Self::ReadManifest { source, .. } => Some(source),
+            Self::NotFound => None,
+        }
+    }
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum ToolRequirementError {
+    PathUnset,
+    Missing { tool: String },
+}
+
+impl fmt::Display for ToolRequirementError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::PathUnset => f.write_str("PATH is not set"),
+            Self::Missing { tool } => write!(f, "{tool} is required"),
+        }
+    }
+}
+
+impl std::error::Error for ToolRequirementError {}
 
 /// A task binary's exit status, with a failure reported the one way every task
 /// does.
-pub fn task_exit(result: Result<(), String>) -> ExitCode {
+pub fn task_exit<E: fmt::Display>(result: Result<(), E>) -> ExitCode {
     match result {
         Ok(()) => ExitCode::SUCCESS,
         Err(message) => {
@@ -59,19 +126,19 @@ struct HelpOptions {
 }
 
 /// A task with no options of its own: prints its help, or runs.
-pub fn simple_task(
+pub fn simple_task<E>(
     command: &str,
     description: &str,
     args: Vec<String>,
-    run: impl FnOnce() -> Result<(), String>,
-) -> Result<(), String> {
+    run: impl FnOnce() -> Result<(), E>,
+) -> Result<(), SimpleTaskError<E>> {
     let args = prepare_clap_args(&args, &[]);
-    let options: HelpOptions = parse_clap(command, &args)?;
+    let options: HelpOptions = parse_clap(command, &args).map_err(SimpleTaskError::Args)?;
     if options.help {
         println!("Usage: just {command}\n\n{description}\n\n  -h, --help  Show this help");
         Ok(())
     } else {
-        run()
+        run().map_err(SimpleTaskError::Run)
     }
 }
 
@@ -90,39 +157,41 @@ pub struct SelectionOptions {
 }
 
 impl SelectionOptions {
-    pub fn parse(command: &str, args: &[String]) -> Result<Self, String> {
+    pub fn parse(command: &str, args: &[String]) -> Result<Self, ParseArgsError> {
         let clap_args = prepare_clap_args(args, &[]);
         parse_clap(command, &clap_args)
     }
 }
 
-pub fn workspace_root() -> Result<PathBuf, String> {
-    let mut dir = env::current_dir().map_err(|err| err.to_string())?;
+pub fn workspace_root() -> Result<PathBuf, WorkspaceRootError> {
+    let mut dir = env::current_dir().map_err(|source| WorkspaceRootError::CurrentDir { source })?;
     loop {
         let manifest = dir.join("Cargo.toml");
         if manifest.exists() {
-            let text =
-                std::fs::read_to_string(&manifest).map_err(|err| format!("read {}: {err}", manifest.display()))?;
+            let text = std::fs::read_to_string(&manifest).map_err(|source| WorkspaceRootError::ReadManifest {
+                path: manifest,
+                source,
+            })?;
             if text.contains("[workspace]") {
                 return Ok(dir);
             }
         }
         if !dir.pop() {
-            return Err("could not find workspace Cargo.toml".to_string());
+            return Err(WorkspaceRootError::NotFound);
         }
     }
 }
 
-pub fn require_tool_in_path(tool: &str) -> Result<(), String> {
+pub fn require_tool_in_path(tool: &str) -> Result<(), ToolRequirementError> {
     // `find_executable` reports a missing tool and an unset `PATH` the same
     // way, so the environment is checked first to keep the two messages apart.
     if env::var_os("PATH").is_none() {
-        return Err("PATH is not set".to_string());
+        return Err(ToolRequirementError::PathUnset);
     }
     if acacia_fs::find_executable(tool).is_some() {
         return Ok(());
     }
-    Err(format!("{tool} is required"))
+    Err(ToolRequirementError::Missing { tool: tool.to_owned() })
 }
 
 pub fn cargo_subcommand_command(subcommand: &str) -> Command {

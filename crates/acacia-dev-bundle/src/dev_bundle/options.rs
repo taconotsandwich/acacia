@@ -46,7 +46,7 @@ pub(super) struct BuildBundleOptions {
 impl BuildBundleOptions {
     pub(super) fn parse(args: Vec<String>) -> Result<Self, String> {
         let clap_args = prepare_clap_args(&args, VALUE_OPTIONS);
-        let parsed = parse_clap::<BuildBundleArgs>("bundle build", &clap_args)?;
+        let parsed = parse_clap::<BuildBundleArgs>("bundle build", &clap_args).map_err(|error| error.to_string())?;
         let mut selectors = parsed.selectors.into_iter();
         let selector = selectors.next();
         if let Some(unexpected) = selectors.next() {

@@ -435,7 +435,7 @@ fn fnv1a_64(bytes: &[u8]) -> u64 {
 /// explicit selector or derives the profile from `<covering-json>` (or git
 /// changes against `main` when empty) and prints the JSON plan.
 pub fn print_engine_profile(selector: &str, covering_json: &str) -> Result<(), String> {
-    let root = acacia_dev_support::workspace_root()?;
+    let root = acacia_dev_support::workspace_root().map_err(|error| error.to_string())?;
     let selector = selector.trim();
     let plan = if !selector.is_empty() {
         resolve_given_profile(&root, selector)?
@@ -447,7 +447,7 @@ pub fn print_engine_profile(selector: &str, covering_json: &str) -> Result<(), S
         } else {
             git_changed_paths(&root, "main")?
         };
-        let metadata = acacia_dev_support::workspace_metadata(&root)?;
+        let metadata = acacia_dev_support::workspace_metadata(&root).map_err(|error| error.to_string())?;
         derive_profile_from_paths(&root, &metadata, &paths)?
     };
     let json = serde_json::to_string(&plan).map_err(|error| format!("serialize engine profile: {error}"))?;

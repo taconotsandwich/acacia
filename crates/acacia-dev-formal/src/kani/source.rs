@@ -16,7 +16,8 @@ fn source_identity(root: &Path, pathspecs: &[String]) -> Result<String, String> 
         "Git-visible source path is not UTF-8",
         |command| run_captured_command(command, VERIFIER_HELPER_TIMEOUT),
         Some,
-    )?;
+    )
+    .map_err(|error| error.to_string())?;
 
     let mut hasher = Sha256::new();
     hasher.update(b"acacia-whole-tree-source\0");

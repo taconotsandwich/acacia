@@ -114,7 +114,7 @@ fn cmd_bundle_install(args: Vec<String>, overrides: acacia_build::EnvOverrides) 
         &layout,
         &slot,
         |staged, shape| {
-            let root = acacia_dev_support::workspace_root()?;
+            let root = acacia_dev_support::workspace_root().map_err(|error| error.to_string())?;
             match shape {
                 BundleShape::App => {
                     crate::dev_bundle::finish_native_libs(&root, &Bundle::macos(staged.join("Contents")))?;
@@ -154,7 +154,7 @@ fn cmd_bundle_list(args: Vec<String>) -> Result<(), String> {
         return Ok(());
     }
     let layout = current_layout(options.prefix.as_deref())?;
-    let root = acacia_dev_support::workspace_root()?;
+    let root = acacia_dev_support::workspace_root().map_err(|error| error.to_string())?;
     for entry in inventory::bundle_inventory(&layout, &root)? {
         println!(
             "{} {} {} {}{}",

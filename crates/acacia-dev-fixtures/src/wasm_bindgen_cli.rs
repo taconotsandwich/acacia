@@ -21,7 +21,7 @@ const WASM_BINDGEN_PACKAGE: &str = "wasm-bindgen";
 /// already reports that version.
 pub fn stage_wasm_bindgen(args: Vec<String>) -> Result<(), String> {
     require_no_args("wasm-bindgen", &args)?;
-    let root = acacia_dev_support::workspace_root()?;
+    let root = acacia_dev_support::workspace_root().map_err(|error| error.to_string())?;
     let lock =
         fs::read_to_string(root.join("Cargo.lock")).map_err(|error| format!("read workspace Cargo.lock: {error}"))?;
     let version = locked_wasm_bindgen_version(&lock)?;
@@ -30,7 +30,7 @@ pub fn stage_wasm_bindgen(args: Vec<String>) -> Result<(), String> {
         install_wasm_bindgen(&root, &version)?;
         validate_wasm_bindgen(&executable, &version)?;
     }
-    require_produced(&root, WASM_BINDGEN, ArtifactKind::Executable)
+    require_produced(&root, WASM_BINDGEN, ArtifactKind::Executable).map_err(|error| error.to_string())
 }
 
 fn install_wasm_bindgen(root: &Path, version: &str) -> Result<(), String> {

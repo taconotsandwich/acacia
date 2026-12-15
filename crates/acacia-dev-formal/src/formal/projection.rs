@@ -19,7 +19,7 @@ use super::{
 };
 
 pub(crate) fn live_projection() -> Result<CatalogProjection, String> {
-    let root = acacia_dev_support::workspace_root()?;
+    let root = acacia_dev_support::workspace_root().map_err(|error| error.to_string())?;
     let steps = full_catalog_steps(&root)?;
     build_projection(
         &catalog_from_records(catalog_evidence_records(&steps)?)?,

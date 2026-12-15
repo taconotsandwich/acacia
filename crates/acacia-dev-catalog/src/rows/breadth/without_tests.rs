@@ -40,7 +40,7 @@ pub const ROWS_WITHOUT_TESTS: &[&str] = &[
 /// other listed row is a target row whose tests named steps own, which the
 /// ownership partition checks.
 pub(super) fn validate(root: &Path, rows: &[Row]) -> Result<(), String> {
-    let metadata = acacia_dev_support::workspace_metadata(root)?;
+    let metadata = acacia_dev_support::workspace_metadata(root).map_err(|error| error.to_string())?;
     let libraries = MacroLibraries::from_metadata(&metadata);
     refuse_stale(ROWS_WITHOUT_TESTS, rows, |package, target| {
         first_test(source(&metadata, package, target)?, &libraries)

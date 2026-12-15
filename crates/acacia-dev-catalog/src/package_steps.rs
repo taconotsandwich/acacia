@@ -356,7 +356,7 @@ pub fn check_steps(workspace: &CargoWorkspace, steps: &[CatalogStep]) -> (usize,
 /// breaks the rule, writes them all to [`VIOLATIONS`], and fails if any
 /// does.
 pub fn package_steps() -> Result<(), String> {
-    let root = acacia_dev_support::workspace_root()?;
+    let root = acacia_dev_support::workspace_root().map_err(|error| error.to_string())?;
     let workspace = CargoWorkspace::read(&root).map_err(|error| error.to_string())?;
     let steps = named_steps(&root)?;
     let recipes = recipe_files(&root)?;

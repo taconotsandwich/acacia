@@ -442,7 +442,7 @@ fn list_command(root: &Path, step: &CatalogStep, args: Vec<String>) -> Vec<Strin
 /// step runner reads. A cargo test step the workspace cannot run as written
 /// fails it, with every such step listed, as no group would hold it.
 pub fn print_build_groups() -> Result<(), String> {
-    let root = acacia_dev_support::workspace_root()?;
+    let root = acacia_dev_support::workspace_root().map_err(|error| error.to_string())?;
     let steps = catalog_steps(&root)?;
     let inventory = CargoInventory::workspace(&root)?;
     let active = steps

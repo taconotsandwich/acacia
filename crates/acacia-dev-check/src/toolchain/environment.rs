@@ -3,8 +3,8 @@ use acacia_dev_support::step_needs::{ENV_NEEDS, validate};
 
 /// JSON keeps probe diagnostics intact while the runner adds selected step ids.
 pub(crate) fn check(needs: Vec<String>) -> Result<(), String> {
-    validate(&needs)?;
-    let root = acacia_dev_support::workspace_root()?;
+    validate(&needs).map_err(|error| error.to_string())?;
+    let root = acacia_dev_support::workspace_root().map_err(|error| error.to_string())?;
     let pins = ToolchainPins::load(&root)?;
     let mut failures = Vec::new();
     for need in ["rustc", "just"].into_iter().chain(needs.iter().map(String::as_str)) {
@@ -48,7 +48,9 @@ fn check_need(root: &Path, pins: &ToolchainPins, need: &str) -> Result<String, S
         "cargo-nextest" => check_tool(need, &pins.nextest, version("nextest")),
         "kani" => check_kani(
             &PINS.kani_verifier,
-            acacia_dev_support::kani_setup::require_setup(root, &PINS.kani_verifier).and_then(|()| version("kani")),
+            acacia_dev_support::kani_setup::require_setup(root, &PINS.kani_verifier)
+                .map_err(|error| error.to_string())
+                .and_then(|()| version("kani")),
         ),
         "miri" => check_miri(
             &PINS.miri_toolchain,

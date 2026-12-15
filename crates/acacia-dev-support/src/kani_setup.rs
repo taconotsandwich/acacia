@@ -1,21 +1,82 @@
 use std::{
-    fs,
+    fmt, fs, io,
     path::{Path, PathBuf},
-    process::Command,
+    process::{Command, ExitStatus},
 };
 
 pub const CBMC_VERSION: &str = "6.11.0";
 
+#[derive(Debug)]
+pub enum KaniSetupError {
+    VersionMismatch { expected_version: String, actual: String },
+    RunCargoInstallList { source: io::Error },
+    CargoInstallListFailed { status: ExitStatus },
+    WrapperVersionMismatch { found: String, pinned: String },
+    WrapperNotInstalled,
+    MissingHomeDir,
+    MissingBundle { path: PathBuf },
+    InterruptedSetup { tarball: PathBuf },
+    MissingToolchain { path: PathBuf },
+}
+
+impl fmt::Display for KaniSetupError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::VersionMismatch {
+                expected_version,
+                actual,
+            } => write!(
+                f,
+                "expected cargo-kani {expected_version} with CBMC {CBMC_VERSION}, found {actual:?}"
+            ),
+            Self::RunCargoInstallList { source } => write!(f, "cargo install --list: {source}"),
+            Self::CargoInstallListFailed { status } => write!(f, "cargo install --list failed: {status}"),
+            Self::WrapperVersionMismatch { found, pinned } => {
+                write!(f, "kani-verifier {found} is installed, {pinned} is pinned")
+            }
+            Self::WrapperNotInstalled => f.write_str("kani-verifier is not installed"),
+            Self::MissingHomeDir => f.write_str("Kani is not set up: no home directory"),
+            Self::MissingBundle { path } => write!(f, "Kani is not set up: {} is missing", path.display()),
+            Self::InterruptedSetup { tarball } => write!(
+                f,
+                "Kani is not set up: {} is left over from an interrupted setup",
+                tarball.display()
+            ),
+            Self::MissingToolchain { path } => write!(
+                f,
+                "Kani is not set up: {} does not lead to Kani's Rust toolchain",
+                path.display()
+            ),
+        }
+    }
+}
+
+impl std::error::Error for KaniSetupError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::RunCargoInstallList { source } => Some(source),
+            Self::VersionMismatch { .. }
+            | Self::CargoInstallListFailed { .. }
+            | Self::WrapperVersionMismatch { .. }
+            | Self::WrapperNotInstalled
+            | Self::MissingHomeDir
+            | Self::MissingBundle { .. }
+            | Self::InterruptedSetup { .. }
+            | Self::MissingToolchain { .. } => None,
+        }
+    }
+}
+
 /// Checks `cargo kani --version` output against the pinned plugin and the CBMC
 /// it ships.
-pub fn validate_version(output: &str, version: &str) -> Result<(), String> {
+pub fn validate_version(output: &str, version: &str) -> Result<(), KaniSetupError> {
     if output.trim() == format!("Kani Rust Verifier {version} (cargo plugin)\nCBMC {CBMC_VERSION}") {
         Ok(())
     } else {
-        Err(format!(
-            "expected cargo-kani {version} with CBMC {CBMC_VERSION}, found {:?}",
-            output.trim()
-        ))
+        Err(KaniSetupError::VersionMismatch {
+            expected_version: version.to_owned(),
+            actual: output.trim().to_owned(),
+        })
     }
 }
 
@@ -28,15 +89,15 @@ pub fn validate_version(output: &str, version: &str) -> Result<(), String> {
 /// missing or such a `.tar.gz`, so on success the recorded wrapper runs Kani
 /// rather than setting it up. A `cargo-kani` that `cargo install` did not
 /// record is not checked.
-pub fn require_setup(root: &Path, version: &str) -> Result<(), String> {
+pub fn require_setup(root: &Path, version: &str) -> Result<(), KaniSetupError> {
     let output = crate::process::run_captured_command(
         &mut cargo(root, &["install", "--list"]),
         crate::process::VERIFIER_HELPER_TIMEOUT,
     )
-    .map_err(|error| format!("cargo install --list: {error}"))?;
+    .map_err(|source| KaniSetupError::RunCargoInstallList { source })?;
     if !output.status.success() {
         eprint!("{}", String::from_utf8_lossy(&output.stderr));
-        return Err(format!("cargo install --list failed: {}", output.status));
+        return Err(KaniSetupError::CargoInstallListFailed { status: output.status });
     }
     check_wrapper(&String::from_utf8_lossy(&output.stdout), version)?;
     check_bundle(&bundle_dir(
@@ -50,26 +111,34 @@ pub fn require_setup(root: &Path, version: &str) -> Result<(), String> {
 /// Finds kani-verifier `version` in `cargo install --list` output: a
 /// `kani-verifier v<version>:` line, with the source before the colon for a git
 /// or path install, followed by its indented binaries.
-fn check_wrapper(installed: &str, version: &str) -> Result<(), String> {
+fn check_wrapper(installed: &str, version: &str) -> Result<(), KaniSetupError> {
     let found = installed
         .lines()
         .find_map(|line| line.strip_prefix("kani-verifier v"))
         .and_then(|rest| rest.split([' ', ':']).next());
     match found {
         Some(found) if found == version => Ok(()),
-        Some(found) => Err(format!("kani-verifier {found} is installed, {version} is pinned")),
-        None => Err("kani-verifier is not installed".to_owned()),
+        Some(found) => Err(KaniSetupError::WrapperVersionMismatch {
+            found: found.to_owned(),
+            pinned: version.to_owned(),
+        }),
+        None => Err(KaniSetupError::WrapperNotInstalled),
     }
 }
 
 /// Where the wrapper keeps its bundle: `$KANI_HOME/kani-<version>`, else
 /// `$HOME/.kani/kani-<version>`. A relative `KANI_HOME` names a directory under
 /// `root`, where the wrapper runs.
-fn bundle_dir(root: &Path, kani_home: Option<String>, home: Option<PathBuf>, version: &str) -> Result<PathBuf, String> {
+fn bundle_dir(
+    root: &Path,
+    kani_home: Option<String>,
+    home: Option<PathBuf>,
+    version: &str,
+) -> Result<PathBuf, KaniSetupError> {
     let base = match (kani_home, home) {
         (Some(kani_home), _) => PathBuf::from(kani_home),
         (None, Some(home)) => home.join(".kani"),
-        (None, None) => return Err("Kani is not set up: no home directory".to_owned()),
+        (None, None) => return Err(KaniSetupError::MissingHomeDir),
     };
     Ok(root.join(base).join(format!("kani-{version}")))
 }
@@ -77,9 +146,11 @@ fn bundle_dir(root: &Path, kani_home: Option<String>, home: Option<PathBuf>, ver
 /// The bundle's `toolchain` links to the rustup nightly Kani compiles with.
 /// The wrapper does not set Kani up again when that nightly is gone, and every
 /// run then fails to start cargo.
-fn check_bundle(bundle: &Path) -> Result<(), String> {
+fn check_bundle(bundle: &Path) -> Result<(), KaniSetupError> {
     if !bundle.exists() {
-        return Err(format!("Kani is not set up: {} is missing", bundle.display()));
+        return Err(KaniSetupError::MissingBundle {
+            path: bundle.to_path_buf(),
+        });
     }
     let tarball = bundle
         .parent()
@@ -89,19 +160,15 @@ fn check_bundle(bundle: &Path) -> Result<(), String> {
         .flatten()
         .find(|entry| entry.file_name().to_str().is_some_and(|name| name.ends_with(".tar.gz")));
     if let Some(tarball) = tarball {
-        return Err(format!(
-            "Kani is not set up: {} is left over from an interrupted setup",
-            tarball.path().display()
-        ));
+        return Err(KaniSetupError::InterruptedSetup {
+            tarball: tarball.path(),
+        });
     }
     let toolchain = bundle.join("toolchain");
     if toolchain.exists() {
         Ok(())
     } else {
-        Err(format!(
-            "Kani is not set up: {} does not lead to Kani's Rust toolchain",
-            toolchain.display()
-        ))
+        Err(KaniSetupError::MissingToolchain { path: toolchain })
     }
 }
 

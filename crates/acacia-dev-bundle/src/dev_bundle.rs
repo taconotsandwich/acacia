@@ -156,7 +156,7 @@ fn build_bundle_with_options(
     overrides: acacia_build::EnvOverrides,
     report_plan: bool,
 ) -> Result<BuildBundleOutput, String> {
-    let root = acacia_dev_support::workspace_root()?;
+    let root = acacia_dev_support::workspace_root().map_err(|error| error.to_string())?;
     let stage_lock = BundleStageLock::acquire(&root)?;
     let profile = if options.release { "release" } else { "debug" };
     let plan = prepare_bundle_plan(&root, profile, &options.selector)?;

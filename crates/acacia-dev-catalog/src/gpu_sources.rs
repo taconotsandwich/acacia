@@ -54,7 +54,7 @@ pub struct SourceTest {
 /// target identities and feature gates as the single-owner guard, given the
 /// workspace module tree.
 pub fn tests(root: &Path, inventory: &CargoInventory, tree: &ModuleTree) -> Result<Vec<SourceTest>, String> {
-    let metadata = acacia_dev_support::workspace_metadata(root)?;
+    let metadata = acacia_dev_support::workspace_metadata(root).map_err(|error| error.to_string())?;
     let sources = GPU_PROBE_TEST_SOURCE_INVENTORY
         .iter()
         .map(Path::new)

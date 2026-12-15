@@ -11,7 +11,8 @@ use acacia_dev_support::workspace_root;
 
 pub(crate) fn engine_package_report(args: Vec<String>) -> Result<(), String> {
     let clap_args = acacia_dev_support::prepare_clap_args(&args, &[]);
-    let options: EnginePackageReportOptions = acacia_dev_support::parse_clap("packages", &clap_args)?;
+    let options: EnginePackageReportOptions =
+        acacia_dev_support::parse_clap("packages", &clap_args).map_err(|error| error.to_string())?;
     if options.help {
         println!("Usage: just packages [options]");
         println!("       just packages sync [--write] [--json]");
@@ -27,7 +28,7 @@ pub(crate) fn engine_package_report(args: Vec<String>) -> Result<(), String> {
         println!("  -h, --help  show this help");
         return Ok(());
     }
-    let root = workspace_root()?;
+    let root = workspace_root().map_err(|error| error.to_string())?;
     let reports = engine_package_contract_report(&root).map_err(|error| error.to_string())?;
     let ok = reports.iter().all(|report| report.mismatches.is_empty());
 
@@ -90,7 +91,7 @@ pub(crate) fn engine_package_sync(args: Vec<String>) -> Result<(), String> {
         return Ok(());
     }
 
-    let root = workspace_root()?;
+    let root = workspace_root().map_err(|error| error.to_string())?;
     let reports = acacia_engine_packages::feature_sync::engine_package_sync_reports(&root, options.write)
         .map_err(|error| error.to_string())?;
     let ok = reports.iter().all(|report| report.mismatches.is_empty());
@@ -165,7 +166,8 @@ pub(crate) struct EnginePackageSyncOptions {
 impl EnginePackageSyncOptions {
     pub(crate) fn parse(args: Vec<String>) -> Result<Self, String> {
         let clap_args = acacia_dev_support::prepare_clap_args(&args, &[]);
-        let mut options = acacia_dev_support::parse_clap::<Self>("packages sync", &clap_args)?;
+        let mut options =
+            acacia_dev_support::parse_clap::<Self>("packages sync", &clap_args).map_err(|error| error.to_string())?;
         options.write &= !options.check;
         Ok(options)
     }
@@ -178,7 +180,7 @@ pub(crate) fn editor_build_plan(args: Vec<String>) -> Result<(), String> {
         return Ok(());
     }
 
-    let root = workspace_root()?;
+    let root = workspace_root().map_err(|error| error.to_string())?;
     let profile_root = editor_build_profile_root(&root);
     let plan = resolve_editor_build_plan(&profile_root, &options.engine_profile).map_err(|error| error.to_string())?;
     let cargo_features = editor_cargo_features_for_packages(&plan.packages);
@@ -322,7 +324,7 @@ pub(crate) struct EditorBuildPlanOptions {
 impl EditorBuildPlanOptions {
     pub(crate) fn parse(args: Vec<String>) -> Result<Self, String> {
         let clap_args = acacia_dev_support::prepare_clap_args(&args, EDITOR_BUILD_PLAN_VALUE_OPTIONS);
-        acacia_dev_support::parse_clap("packages plan", &clap_args)
+        acacia_dev_support::parse_clap("packages plan", &clap_args).map_err(|error| error.to_string())
     }
 }
 

@@ -85,7 +85,7 @@ pub(super) fn resolve(root: &Path, given: Option<&str>, scope: Scope<'_>) -> Res
     let plan = match given {
         Some(selector) => resolve_given_profile(root, selector)?,
         None => {
-            let metadata = acacia_dev_support::workspace_metadata(root)?;
+            let metadata = acacia_dev_support::workspace_metadata(root).map_err(|error| error.to_string())?;
             let paths = match scope {
                 Scope::Diff { base } => git_changed_paths(root, base)?,
                 Scope::Package(package) => package_paths(root, &metadata, package)?,

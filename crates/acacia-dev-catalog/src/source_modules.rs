@@ -74,7 +74,7 @@ pub fn workspace_tree(root: &Path) -> Result<ModuleTree, String> {
 
 // Every workspace member target's crate root, relative to `root`.
 pub fn workspace_roots(root: &Path) -> Result<Vec<PathBuf>, String> {
-    let metadata = acacia_dev_support::workspace_metadata(root)?;
+    let metadata = acacia_dev_support::workspace_metadata(root).map_err(|error| error.to_string())?;
     metadata
         .packages
         .iter()

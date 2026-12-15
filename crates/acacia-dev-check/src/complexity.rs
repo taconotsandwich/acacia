@@ -69,7 +69,7 @@ pub(super) fn complexity(args: Vec<String>) -> Result<(), String> {
     if !args.is_empty() {
         return Err("usage: just check complexity".to_string());
     }
-    let root = acacia_dev_support::workspace_root()?;
+    let root = acacia_dev_support::workspace_root().map_err(|error| error.to_string())?;
     let measurements = workspace_measurements(&root)?;
     let violations = violations(&measurements);
     if violations.is_empty() {
@@ -191,6 +191,7 @@ fn source_files(root: &Path) -> Result<Vec<PathBuf>, String> {
     acacia_dev_support::git_source_files::collect_workspace_files(root, |relative| {
         relative.extension().is_some_and(|extension| extension == "rs") && !is_exempt(relative)
     })
+    .map_err(|error| error.to_string())
 }
 
 fn is_exempt(path: &Path) -> bool {

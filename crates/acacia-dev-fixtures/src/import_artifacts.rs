@@ -60,7 +60,7 @@ const BUILD_LIBTEST_HOST_ARTIFACTS: CargoArtifactSelector<'static> = CargoArtifa
 
 pub fn provision_coreclr_import_fixture(args: Vec<String>) -> Result<(), String> {
     require_staged_source("coreclr-import-fixture", &args)?;
-    let root = acacia_dev_support::workspace_root()?;
+    let root = acacia_dev_support::workspace_root().map_err(|error| error.to_string())?;
     let step_env = step_environment()?;
     let mut directories = BTreeSet::new();
     for &(package, hosts) in CORECLR_LIBTEST_HOSTS {
@@ -75,7 +75,7 @@ pub fn provision_coreclr_import_fixture(args: Vec<String>) -> Result<(), String>
 
 pub fn provision_build_import_fixture(args: Vec<String>) -> Result<(), String> {
     require_staged_source("build-import-fixture", &args)?;
-    let root = acacia_dev_support::workspace_root()?;
+    let root = acacia_dev_support::workspace_root().map_err(|error| error.to_string())?;
     let mut command = locate_build_libtest_hosts(&root, &step_environment()?);
     let directories = libtest_host_directories(&BUILD_LIBTEST_HOST_ARTIFACTS, &mut command)?;
     publish_worker_siblings(BUILD_FIXTURE_LABEL, &root.join(IMPORT_FIXTURE_WORKER), &directories)

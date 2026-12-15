@@ -46,7 +46,7 @@ pub(super) fn execute(action: &str, args: Vec<String>) -> Result<bool, String> {
         print_help();
         return Ok(false);
     }
-    let root = acacia_dev_support::workspace_root()?;
+    let root = acacia_dev_support::workspace_root().map_err(|error| error.to_string())?;
     let registry = registry::load(&root)?;
     if action == "check" {
         for set in registry.public_sets() {

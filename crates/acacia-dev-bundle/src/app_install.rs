@@ -47,7 +47,7 @@ fn parse_prefix(value: &str) -> Result<PathBuf, String> {
 pub(crate) fn install(args: Vec<String>, reinstall: bool, overrides: acacia_build::EnvOverrides) -> Result<(), String> {
     let command = if reinstall { "reinstall" } else { "install" };
     let args = prepare_clap_args(&args, &["--prefix", "--signing-identity"]);
-    let options: InstallOptions = parse_clap(&format!("bundle {command}"), &args)?;
+    let options: InstallOptions = parse_clap(&format!("bundle {command}"), &args).map_err(|error| error.to_string())?;
     if options.help {
         print_install_help(command);
         return Ok(());
@@ -61,7 +61,7 @@ pub(crate) fn install(args: Vec<String>, reinstall: bool, overrides: acacia_buil
     if layout.installed()?.is_none() && reinstall {
         return Err("Acacia is not installed; run just bundle install first".to_string());
     }
-    let root = acacia_dev_support::workspace_root()?;
+    let root = acacia_dev_support::workspace_root().map_err(|error| error.to_string())?;
     let (signing, warning) = platform
         .is_macos()
         .then(|| MacosPackageOptions::for_install(options.signing_identity.as_deref(), &overrides))
@@ -93,7 +93,7 @@ pub(crate) fn install(args: Vec<String>, reinstall: bool, overrides: acacia_buil
 
 pub(crate) fn uninstall(args: Vec<String>) -> Result<(), String> {
     let args = prepare_clap_args(&args, &["--prefix"]);
-    let options: UninstallOptions = parse_clap("bundle uninstall", &args)?;
+    let options: UninstallOptions = parse_clap("bundle uninstall", &args).map_err(|error| error.to_string())?;
     if options.help {
         println!("Usage: just bundle uninstall [--prefix <absolute-path>]");
         println!();

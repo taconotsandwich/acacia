@@ -44,7 +44,8 @@ struct ProbeOptions {
 
 pub(super) fn nostd_host_probe(args: Vec<String>) -> Result<(), String> {
     let clap_args = acacia_dev_support::prepare_clap_args(&args, &["--out"]);
-    let options: ProbeOptions = acacia_dev_support::parse_clap("nostd-host-probe", &clap_args)?;
+    let options: ProbeOptions =
+        acacia_dev_support::parse_clap("nostd-host-probe", &clap_args).map_err(|error| error.to_string())?;
     if options.help {
         print_help();
         return Ok(());
@@ -57,7 +58,7 @@ fn print_help() {
 }
 
 fn run_probe(host: ProbeHost, out: &Path) -> Result<(), String> {
-    let root = workspace_root()?;
+    let root = workspace_root().map_err(|error| error.to_string())?;
     let out = absolute_from(&root, out);
     let project = out.join(PROJECT_DIR);
     let staged = out.join(STAGED_DIR);
@@ -103,9 +104,10 @@ fn run_probe(host: ProbeHost, out: &Path) -> Result<(), String> {
         receipt_text(exe_bytes, staticlib_bytes, &staged_paths),
     )
     .map_err(|error| format!("write {}: {error}", out.join(RECEIPT).display()))?;
-    require_produced(&out, RECEIPT, ArtifactKind::File)?;
+    require_produced(&out, RECEIPT, ArtifactKind::File).map_err(|error| error.to_string())?;
     if host == ProbeHost::Bare {
-        require_produced(&out, &format!("{STAGED_DIR}/libacacia_host.a"), ArtifactKind::File)?;
+        require_produced(&out, &format!("{STAGED_DIR}/libacacia_host.a"), ArtifactKind::File)
+            .map_err(|error| error.to_string())?;
     }
     Ok(())
 }

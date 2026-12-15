@@ -63,7 +63,7 @@ pub(super) fn run(arguments: &[String]) -> Result<ExitCode, String> {
     }
     let commands = match acacia_dev_catalog::engine_profile::active_profile()? {
         Some(profile) if !acacia_dev_catalog::engine_profile::is_full_profile(&profile) => {
-            let root = acacia_dev_support::workspace_root()?;
+            let root = acacia_dev_support::workspace_root().map_err(|error| error.to_string())?;
             let inventory = acacia_dev_catalog::cargo_inventory::CargoInventory::workspace(&root)?;
             acacia_dev_catalog::engine_profile::split_lint_command(&expanded, &inventory, &profile)
         }

@@ -51,7 +51,7 @@ pub(super) fn partition(
         .cloned()
         .collect::<Vec<_>>();
     let mut owned = named_ownership(inventory, &named, &sources)?;
-    let metadata = acacia_dev_support::workspace_metadata(root)?;
+    let metadata = acacia_dev_support::workspace_metadata(root).map_err(|error| error.to_string())?;
     let libraries = MacroLibraries::from_metadata(&metadata);
     let mut result = Vec::new();
     for mut row in rows {

@@ -50,7 +50,8 @@ pub(crate) fn mutants(args: Vec<String>) -> Result<(), String> {
             "--engine-profile",
         ],
     );
-    let options: MutationOptions = acacia_dev_support::parse_clap("mutants", &args)?;
+    let options: MutationOptions =
+        acacia_dev_support::parse_clap("mutants", &args).map_err(|error| error.to_string())?;
     if options.help {
         println!("Usage: just prove mutants [diff|package|render|sweep] [OPTIONS]");
         println!();
@@ -86,7 +87,7 @@ pub(crate) fn mutants(args: Vec<String>) -> Result<(), String> {
     if options.package.is_some() && !matches!(options.scope, MutationScope::Package) {
         return Err("a package name is only valid for mutants package".to_string());
     }
-    let root = workspace_root()?;
+    let root = workspace_root().map_err(|error| error.to_string())?;
     let ledger = ledger::load(&root)?;
     let samples = samples::load(&root)?;
     match options.scope {

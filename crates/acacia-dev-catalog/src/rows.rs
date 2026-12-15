@@ -311,7 +311,7 @@ pub fn rows(args: Vec<String>) -> Result<(), String> {
         return Err(USAGE.to_owned());
     };
     let family = family(name).ok_or_else(|| USAGE.to_owned())?;
-    let root = acacia_dev_support::workspace_root()?;
+    let root = acacia_dev_support::workspace_root().map_err(|error| error.to_string())?;
     let inventory = CargoInventory::workspace(&root)?;
     let profile = if family.name == "breadth" {
         crate::engine_profile::active_profile()?
@@ -341,7 +341,7 @@ fn json_line_for_profile(
         .map(|&(key, value)| (key, value.to_owned()))
         .collect::<BTreeMap<_, _>>();
     for &(key, relative_path) in &row.workspace_env {
-        let path = resolve_workspace_path(root, relative_path)?;
+        let path = resolve_workspace_path(root, relative_path).map_err(|error| error.to_string())?;
         let path = path
             .to_str()
             .ok_or_else(|| format!("{key} path is not UTF-8: {}", path.display()))?;

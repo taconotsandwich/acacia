@@ -22,15 +22,15 @@ Package: none. Zone: dev.
 
 | Module | Responsibility |
 |---|---|
-| `src/lib.rs`, `arguments` | `workspace_root`, `task_exit`, `print_task_help`, `simple_task`, `SelectionOptions`, `require_tool_in_path`; `prepare_clap_args` and `parse_clap` |
-| `environment` | `drop_cargo_run_environment` and `positive_env_usize` |
+| `src/lib.rs`, `arguments` | `workspace_root` (`WorkspaceRootError`), `task_exit`, `print_task_help`, `simple_task` (`SimpleTaskError`), `SelectionOptions`, `require_tool_in_path` (`ToolRequirementError`); `prepare_clap_args`, `parse_clap` (`ParseArgsError`) |
+| `environment` | `drop_cargo_run_environment` and `positive_env_usize` (`EnvVarError`) |
 | `process`, `process_unix`, `process_helpers` | `run_captured_command` and `VERIFIER_HELPER_TIMEOUT`; Unix termination-signal handling; `exit_status_label` |
-| `workspace_metadata`, `cargo_target` | `cargo metadata --no-deps` through a contained helper; `cargo_target_dir`, `current_host_triple`, `CargoTestTarget` |
-| `workspace_artifacts` | `resolve_workspace_path` and `require_produced` for declared step outputs |
-| `git_source_files` | `enumerate` and `collect_workspace_files` over `git ls-files --cached -z` |
-| `dev_tools`, `kani_setup` | `PINS` from `.config/dev-tools.toml`; Kani and CBMC version and setup checks |
-| `step_needs`, `probe_kind` | `TOOL_NEEDS` and `ENV_NEEDS`; the `ProbeKind` list and names |
-| `host_telemetry` | Process-tree, memory, load, disk and GPU sampling per OS; child CPU accounting; text parsers in `src/host_telemetry/parsers.rs` |
+| `workspace_metadata`, `cargo_target` | `cargo metadata --no-deps` through a contained helper (`WorkspaceMetadataError`); `cargo_target_dir`, `current_host_triple`, `CargoTestTarget` |
+| `workspace_artifacts` | `resolve_workspace_path` and `require_produced` (`WorkspaceArtifactError`) for declared step outputs |
+| `git_source_files` | `enumerate` and `collect_workspace_files` (`GitSourceFilesError`) over `git ls-files --cached -z` |
+| `dev_tools`, `kani_setup` | `PINS` from `.config/dev-tools.toml`; Kani and CBMC version and setup checks (`KaniSetupError`) |
+| `step_needs`, `probe_kind` | `TOOL_NEEDS`, `ENV_NEEDS`, `StepNeedError`; the `ProbeKind` list and names |
+| `host_telemetry` | Process-tree, memory, load, disk and GPU sampling per OS (`HostTelemetryError`); child CPU accounting; text parsers in `src/host_telemetry/parsers.rs` |
 | `test_support` | `assert_command_help` for the task binaries' integration tests |
 
 ## Key types
