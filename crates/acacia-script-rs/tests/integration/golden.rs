@@ -2,8 +2,8 @@
 //! shared by the tree interop suite and the persistence interop suite.
 
 use acacia_core::{AssetRef, Resource};
-use acacia_script_rs::serializable;
 use acacia_script_rs::acacia_tree::Shared;
+use acacia_script_rs::serializable;
 use glam::Quat;
 use std::collections::{HashMap, HashSet};
 use uuid::Uuid;

@@ -2,10 +2,10 @@
 //! callbacks: an older tree is upgraded with every key it stored, before `on_after_load`.
 
 use crate::support::authored_fixture;
-use acacia_script_rs::serializable;
 use acacia_script_rs::acacia_tree::{
     self, LoadMode, SerializationCallbacks, StoredFields, Table, TreeObject, Upgradable, Value,
 };
+use acacia_script_rs::serializable;
 
 #[serializable(name = "Tests.Hero", version = 2, formerly_named("Tests.Champion"))]
 #[derive(Debug, Default, PartialEq)]

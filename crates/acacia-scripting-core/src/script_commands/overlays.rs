@@ -64,4 +64,9 @@ thread_local! {
 }
 
 mod generic_and_render;
-pub use generic_and_render::*;
+pub use generic_and_render::{
+    overlay_get_active, overlay_get_bytes, overlay_get_component_enabled, overlay_get_name, overlay_get_parent,
+    overlay_get_value, overlay_read_value, overlay_record_active, overlay_record_bytes,
+    overlay_record_component_enabled, overlay_record_name, overlay_record_parent, overlay_record_value,
+    overlay_update_value,
+};

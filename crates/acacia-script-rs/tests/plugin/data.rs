@@ -216,7 +216,8 @@ fn a_named_data_type_reads_its_payload_with_the_managed_rules() {
     let kept: Sword = acacia_tree::read_data_asset(&Table::new()).unwrap();
     assert_eq!(kept, Sword::default());
 
-    let error = acacia_tree::read_data_asset::<Sword>(&Table::from([("bogus".to_owned(), Value::Integer(1))])).unwrap_err();
+    let error =
+        acacia_tree::read_data_asset::<Sword>(&Table::from([("bogus".to_owned(), Value::Integer(1))])).unwrap_err();
     assert!(error.to_string().contains("bogus"), "{error}");
 }
 

@@ -141,7 +141,16 @@ pub use script_slot::ScriptSlot;
 pub use script_type_map::{NetworkContractError, ScriptRpcRegistrationError, ScriptTypeMap};
 pub use status::StatusCode;
 #[cfg(feature = "managed")]
-pub use types::*;
+pub use types::{
+    FfiBodyType, FfiBool, FfiClockState, FfiColor, FfiComponentTypeId, FfiCurveInterpolation, FfiEaseDirection,
+    FfiEntity, FfiGCHandle, FfiHandleState, FfiNavMeshBakeSettings2DFfi, FfiNavMeshBakeSettingsFfi, FfiNavMeshHit2DFfi,
+    FfiNavMeshHitFfi, FfiNavMeshStatsFfi, FfiNodeSpawnOptions, FfiOffMeshLinkDataFfi, FfiParticle,
+    FfiParticleEmitParams, FfiParticleParameterValue, FfiParticleSystem, FfiParticleSystemStatus, FfiPlaybackHandle,
+    FfiPlaybackStatus, FfiQuat, FfiScriptTypeId, FfiStepPosition, FfiTransform2D, FfiTransform3D, FfiValueShape,
+    FfiVec2, FfiVec3, FfiZone2D, FfiZone3D, FfiZoneBounds2D, FfiZoneBounds3D, FfiZoneContributionHeader,
+    FfiZoneProjection2D, FfiZoneProjection3D, FfiZoneQuery2DInfo, FfiZoneQuery3DInfo, FfiZoneShape2D, FfiZoneShape3D,
+    FfiZoneSnapshotInfo,
+};
 
 #[cfg(all(test, feature = "managed"))]
 #[path = "tests/node_guard.rs"]
