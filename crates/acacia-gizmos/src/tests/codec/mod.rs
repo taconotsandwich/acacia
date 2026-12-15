@@ -56,6 +56,18 @@ fn binary_stream_roundtrip_3d_and_2d() {
     GizmoCommandDecoder::decode_2d(enc2.as_bytes(), &mut g2).expect("valid 2d stream");
     assert!(g2.segment_count() >= 5);
     assert_eq!(g2.triangle_count(), 2);
+
+    let mut enc2_tri = GizmoCommandEncoder::new(true);
+    enc2_tri.triangle_2d(Vec2::ZERO, Vec2::X, Vec2::Y, Color::RED);
+    let mut g2_tri = Gizmos2D::new();
+    GizmoCommandDecoder::decode_2d(enc2_tri.as_bytes(), &mut g2_tri).expect("valid 2d triangle stream");
+    assert_eq!(g2_tri.triangle_count(), 1);
+
+    let mut enc3_tri = GizmoCommandEncoder::new(false);
+    enc3_tri.triangle_3d(Vec3::ZERO, Vec3::X, Vec3::Y, Color::GREEN);
+    let mut g3_tri = Gizmos3D::new();
+    GizmoCommandDecoder::decode_3d(enc3_tri.as_bytes(), &mut g3_tri).expect("valid 3d triangle stream");
+    assert_eq!(g3_tri.triangle_count(), 1);
 }
 
 #[test]

@@ -94,6 +94,9 @@ public static class Gizmos2D
 
     public static bool PopMatrix() => Writer.PopMatrix();
 
+    public static void Triangle(Vector2 a, Vector2 b, Vector2 c, Color color) =>
+        Writer.WriteTriangle2D(a, b, c, color);
+
     public static void Line(Vector2 a, Vector2 b, Color color) => Writer.WriteLine2D(a, b, color);
 
     public static void Ray(Vector2 origin, Vector2 direction, Color color) =>

@@ -279,6 +279,40 @@ public class GizmosApiTests
         }
     }
 
+    [Fact]
+    public void Triangles2DAnd3D_EncodeExpectedOpcodesAndVertices()
+    {
+        Gizmos2D.Clear();
+        Gizmos3D.Clear();
+        try
+        {
+            Gizmos2D.Triangle(new Vector2(1f, 2f), new Vector2(3f, 4f), new Vector2(5f, 6f), Color.Red);
+            byte[] bytes2 = Gizmos2D.CaptureAndResetForTests();
+            AssertHeader(bytes2, expectedIs2D: true);
+            Assert.Equal(0x22, bytes2[8]);
+            Assert.Equal(1f, BinaryPrimitives.ReadSingleLittleEndian(bytes2.AsSpan(9, 4)));
+            Assert.Equal(6f, BinaryPrimitives.ReadSingleLittleEndian(bytes2.AsSpan(29, 4)));
+            Assert.Equal(8 + 1 + 24 + 16, bytes2.Length);
+
+            Gizmos3D.Triangle(
+                new Vector3(1f, 2f, 3f),
+                new Vector3(4f, 5f, 6f),
+                new Vector3(7f, 8f, 9f),
+                Color.Green);
+            byte[] bytes3 = Gizmos3D.CaptureAndResetForTests();
+            AssertHeader(bytes3, expectedIs2D: false);
+            Assert.Equal(0x48, bytes3[8]);
+            Assert.Equal(1f, BinaryPrimitives.ReadSingleLittleEndian(bytes3.AsSpan(9, 4)));
+            Assert.Equal(9f, BinaryPrimitives.ReadSingleLittleEndian(bytes3.AsSpan(41, 4)));
+            Assert.Equal(8 + 1 + 36 + 16, bytes3.Length);
+        }
+        finally
+        {
+            Gizmos2D.Clear();
+            Gizmos3D.Clear();
+        }
+    }
+
     private static void AssertHeader(byte[] bytes, bool expectedIs2D)
     {
         Assert.True(bytes.Length >= 8);

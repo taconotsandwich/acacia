@@ -142,8 +142,10 @@ fn retained_assets_stamp_with_pose_and_cover_primitives() {
 #[test]
 fn asset_style_enabled_flag_pop_underflow_and_line_style_behave_accurately() {
     let mut asset = GizmoAsset2D::new();
-    asset.set_style(GizmoStyle::default().with_line_width(7.0));
-    asset.line(Vec2::ZERO, Vec2::X, Color::WHITE);
+    {
+        let mut s = asset.with_style(GizmoStyle::default().with_line_width(7.0));
+        s.line(Vec2::ZERO, Vec2::X, Color::WHITE);
+    }
     assert_eq!(asset.batch.segments.len(), 1);
     assert_eq!(asset.batch.segments[0].width_px, 7.0);
 

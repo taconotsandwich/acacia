@@ -43,6 +43,7 @@ pub enum GizmoOpcode {
     Grid2D = 0x1F,
     Bezier2D = 0x20,
     Axes2D = 0x21,
+    Triangle2D = 0x22,
 
     Line3D = 0x30,
     Ray3D = 0x31,
@@ -68,6 +69,7 @@ pub enum GizmoOpcode {
     Bezier3D = 0x45,
     WireMesh3D = 0x46,
     Mesh3D = 0x47,
+    Triangle3D = 0x48,
 
     Icon = 0x50,
     Label = 0x51,
@@ -98,6 +100,7 @@ impl GizmoOpcode {
             0x1F => Some(Self::Grid2D),
             0x20 => Some(Self::Bezier2D),
             0x21 => Some(Self::Axes2D),
+            0x22 => Some(Self::Triangle2D),
             0x30 => Some(Self::Line3D),
             0x31 => Some(Self::Ray3D),
             0x32 => Some(Self::Polyline3D),
@@ -122,6 +125,7 @@ impl GizmoOpcode {
             0x45 => Some(Self::Bezier3D),
             0x46 => Some(Self::WireMesh3D),
             0x47 => Some(Self::Mesh3D),
+            0x48 => Some(Self::Triangle3D),
             0x50 => Some(Self::Icon),
             0x51 => Some(Self::Label),
             _ => None,
@@ -250,6 +254,14 @@ impl GizmoCommandEncoder {
         self.push_color(color);
     }
 
+    pub fn triangle_2d(&mut self, a: Vec2, b: Vec2, c: Vec2, color: Color) {
+        self.push_op(GizmoOpcode::Triangle2D);
+        self.push_vec2(a);
+        self.push_vec2(b);
+        self.push_vec2(c);
+        self.push_color(color);
+    }
+
     pub fn circle_2d(&mut self, center: Vec2, radius: f32, filled: bool, color: Color) {
         self.push_op(if filled {
             GizmoOpcode::CircleFilled2D
@@ -287,6 +299,14 @@ impl GizmoCommandEncoder {
         self.push_op(GizmoOpcode::Line3D);
         self.push_vec3(a);
         self.push_vec3(b);
+        self.push_color(color);
+    }
+
+    pub fn triangle_3d(&mut self, a: Vec3, b: Vec3, c: Vec3, color: Color) {
+        self.push_op(GizmoOpcode::Triangle3D);
+        self.push_vec3(a);
+        self.push_vec3(b);
+        self.push_vec3(c);
         self.push_color(color);
     }
 

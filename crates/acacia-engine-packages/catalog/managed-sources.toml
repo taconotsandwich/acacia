@@ -927,6 +927,7 @@ files = [
   "Gizmos/GizmoAsset2D.cs",
   "Gizmos/GizmoAsset3D.cs",
   "Gizmos/GizmoCommandWriter.cs",
+  "Gizmos/GizmoCommandWriter.Validation.cs",
   "Gizmos/GizmoStyle.cs",
   "Gizmos/Gizmos2D.cs",
   "Gizmos/Gizmos3D.cs",

@@ -65,11 +65,6 @@ impl GizmoAsset2D {
         Self::default()
     }
 
-    /// Replace current builder style used for subsequent draws on this asset.
-    pub fn set_style(&mut self, style: GizmoStyle) {
-        self.style = style;
-    }
-
     /// Push `style` onto this asset and restore the previous style when the guard drops.
     pub fn with_style(&mut self, style: GizmoStyle) -> GizmoScope2D<'_, Self> {
         GizmoScope2D::style(self, style)
@@ -250,11 +245,6 @@ impl GizmoAsset3D {
     #[must_use]
     pub fn new() -> Self {
         Self::default()
-    }
-
-    /// Replace current builder style used for subsequent draws on this asset.
-    pub fn set_style(&mut self, style: GizmoStyle) {
-        self.style = style;
     }
 
     /// Push `style` onto this asset and restore the previous style when the guard drops.
