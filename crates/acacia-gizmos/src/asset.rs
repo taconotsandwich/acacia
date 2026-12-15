@@ -3,8 +3,8 @@ use acacia_ecs::Component;
 use glam::{Affine2, Mat4, Vec2, Vec3};
 use serde::{Deserialize, Serialize};
 
-use crate::gizmos2d::{GizmoScope2D, draw_2d_primitive};
-use crate::gizmos3d::{GizmoScope3D, draw_3d_primitive};
+use crate::gizmos2d::{GizmoScope2D, draw2d_primitive};
+use crate::gizmos3d::{GizmoScope3D, draw3d_primitive};
 use crate::recorder::{
     AssetScopeRestore, GizmoScopeTarget2D, GizmoScopeTarget3D, style_with_color, style_with_line_width,
 };
@@ -110,55 +110,55 @@ impl GizmoAsset2D {
     /// Record a 2D line segment into this retained asset.
     pub fn line(&mut self, a: Vec2, b: Vec2, color: Color) {
         let mut ctx = self.target();
-        draw_2d_primitive::polyline(&mut ctx, &[a, b], false, color);
+        draw2d_primitive::polyline(&mut ctx, &[a, b], false, color);
     }
 
     /// Record a 2D ray from `origin` along `dir` into this retained asset.
     pub fn ray(&mut self, origin: Vec2, dir: Vec2, color: Color) {
         let mut ctx = self.target();
-        draw_2d_primitive::polyline(&mut ctx, &[origin, origin + dir], false, color);
+        draw2d_primitive::polyline(&mut ctx, &[origin, origin + dir], false, color);
     }
 
     /// Record a 2D open or closed polyline through `points` into this retained asset.
     pub fn polyline(&mut self, points: &[Vec2], closed: bool, color: Color) {
         let mut ctx = self.target();
-        draw_2d_primitive::polyline(&mut ctx, points, closed, color);
+        draw2d_primitive::polyline(&mut ctx, points, closed, color);
     }
 
     /// Record a 2D wireframe circle into this retained asset.
     pub fn circle(&mut self, center: Vec2, radius: f32, color: Color) {
         let mut ctx = self.target();
-        draw_2d_primitive::circle(&mut ctx, center, radius, false, color);
+        draw2d_primitive::circle(&mut ctx, center, radius, false, color);
     }
 
     /// Record a 2D filled circle into this retained asset.
     pub fn circle_filled(&mut self, center: Vec2, radius: f32, color: Color) {
         let mut ctx = self.target();
-        draw_2d_primitive::circle(&mut ctx, center, radius, true, color);
+        draw2d_primitive::circle(&mut ctx, center, radius, true, color);
     }
 
     /// Record a 2D wireframe rectangle into this retained asset.
     pub fn rect(&mut self, center: Vec2, size: Vec2, angle_rad: f32, color: Color) {
         let mut ctx = self.target();
-        draw_2d_primitive::rect(&mut ctx, center, size, angle_rad, false, color);
+        draw2d_primitive::rect(&mut ctx, center, size, angle_rad, false, color);
     }
 
     /// Record a 2D filled rectangle into this retained asset.
     pub fn rect_filled(&mut self, center: Vec2, size: Vec2, angle_rad: f32, color: Color) {
         let mut ctx = self.target();
-        draw_2d_primitive::rect(&mut ctx, center, size, angle_rad, true, color);
+        draw2d_primitive::rect(&mut ctx, center, size, angle_rad, true, color);
     }
 
     /// Record a closed 2D polygon outline into this retained asset.
     pub fn polygon(&mut self, points: &[Vec2], color: Color) {
         let mut ctx = self.target();
-        draw_2d_primitive::polygon(&mut ctx, points, false, color);
+        draw2d_primitive::polygon(&mut ctx, points, false, color);
     }
 
     /// Record a filled convex/fan 2D polygon into this retained asset.
     pub fn polygon_filled(&mut self, points: &[Vec2], color: Color) {
         let mut ctx = self.target();
-        draw_2d_primitive::polygon(&mut ctx, points, true, color);
+        draw2d_primitive::polygon(&mut ctx, points, true, color);
     }
 
     /// Record a 2D arrow with chevron head from `start` to `end` into this retained asset.
@@ -170,7 +170,7 @@ impl GizmoAsset2D {
     /// Record a 2D cross hair centered at `center` into this retained asset.
     pub fn cross(&mut self, center: Vec2, size: f32, color: Color) {
         let mut ctx = self.target();
-        draw_2d_primitive::cross(&mut ctx, center, size, color);
+        draw2d_primitive::cross(&mut ctx, center, size, color);
     }
 
     /// Record a screen-sized billboarded 2D marker glyph at `position` into this retained asset.
@@ -292,19 +292,19 @@ impl GizmoAsset3D {
     /// Record a 3D line segment into this retained asset.
     pub fn line(&mut self, a: Vec3, b: Vec3, color: Color) {
         let mut ctx = self.target();
-        draw_3d_primitive::polyline(&mut ctx, &[a, b], false, color);
+        draw3d_primitive::polyline(&mut ctx, &[a, b], false, color);
     }
 
     /// Record a 3D ray from `origin` along `dir` into this retained asset.
     pub fn ray(&mut self, origin: Vec3, dir: Vec3, color: Color) {
         let mut ctx = self.target();
-        draw_3d_primitive::polyline(&mut ctx, &[origin, origin + dir], false, color);
+        draw3d_primitive::polyline(&mut ctx, &[origin, origin + dir], false, color);
     }
 
     /// Record a 3D open or closed polyline through `points` into this retained asset.
     pub fn polyline(&mut self, points: &[Vec3], closed: bool, color: Color) {
         let mut ctx = self.target();
-        draw_3d_primitive::polyline(&mut ctx, points, closed, color);
+        draw3d_primitive::polyline(&mut ctx, points, closed, color);
     }
 
     /// Record an oriented wireframe 3D box at `pose` with full `size` into this retained asset.
@@ -334,13 +334,13 @@ impl GizmoAsset3D {
     /// Record a 3D wireframe circle in the plane perpendicular to `normal` into this retained asset.
     pub fn circle(&mut self, center: Vec3, normal: Vec3, radius: f32, color: Color) {
         let mut ctx = self.target();
-        draw_3d_primitive::circle(&mut ctx, center, normal, radius, false, color);
+        draw3d_primitive::circle(&mut ctx, center, normal, radius, false, color);
     }
 
     /// Record a 3D filled disc in the plane perpendicular to `normal` into this retained asset.
     pub fn circle_filled(&mut self, center: Vec3, normal: Vec3, radius: f32, color: Color) {
         let mut ctx = self.target();
-        draw_3d_primitive::circle(&mut ctx, center, normal, radius, true, color);
+        draw3d_primitive::circle(&mut ctx, center, normal, radius, true, color);
     }
 
     /// Record a 3D arrow with pyramidal prongs from `start` to `end` into this retained asset.
@@ -352,7 +352,7 @@ impl GizmoAsset3D {
     /// Record a 3D axis cross hair centered at `center` into this retained asset.
     pub fn cross(&mut self, center: Vec3, size: f32, color: Color) {
         let mut ctx = self.target();
-        draw_3d_primitive::cross(&mut ctx, center, size, color);
+        draw3d_primitive::cross(&mut ctx, center, size, color);
     }
 
     /// Record a screen-sized billboarded 3D marker glyph at `position` into this retained asset.

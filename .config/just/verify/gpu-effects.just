@@ -14,7 +14,7 @@ gpu-particle-parity:
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
 gpu-particle-parity-2d:
-    cargo test -p acacia-vfx-shader-aot --no-default-features --features acacia-particles2d --test integration --locked -- vfx_particles_2d::
+    cargo test -p acacia-vfx-shader-aot --no-default-features --features acacia-particles2d --test integration --locked -- vfx_particles2d::
 
 # Check VFX collisions against scene depth.
 [private, group("gpu")]

@@ -1,5 +1,5 @@
-#[path = "surfaces/editor_2d.rs"]
-mod editor_2d;
+#[path = "surfaces/editor2d.rs"]
+mod editor2d;
 #[path = "surfaces/runtime_camera.rs"]
 mod runtime_camera;
 

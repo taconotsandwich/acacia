@@ -68,7 +68,7 @@ pub mod runtime_ui;
 #[cfg(feature = "environment3d-test-support")]
 pub mod scene_sky;
 #[cfg(feature = "rendering2d-test-support")]
-pub mod scene_view_2d;
+pub mod scene_view2d;
 pub mod scene_view_picking;
 #[cfg(test)]
 mod selection_outline;

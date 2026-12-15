@@ -7,7 +7,7 @@ mod canvas_picking;
 mod display_and_camera;
 mod import_catalog;
 mod pipeline_order;
-mod scene_view_2d;
+mod scene_view2d;
 mod stages;
 mod ui_selection;
 

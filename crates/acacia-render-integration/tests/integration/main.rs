@@ -28,6 +28,6 @@ mod authored_merge;
 #[cfg(all(feature = "acacia-particles2d", feature = "acacia-particles3d"))]
 mod particle_dimensions;
 #[cfg(all(feature = "acacia-rendering2d", feature = "acacia-post"))]
-mod post_2d_chain;
+mod post2d_chain;
 #[cfg(all(feature = "acacia-rendering3d", feature = "acacia-ui"))]
-mod post_3d_chain;
+mod post3d_chain;

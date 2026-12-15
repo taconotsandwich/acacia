@@ -2,9 +2,9 @@ use acacia_core::AssetId;
 use acacia_editor::viewport::ViewportSurfaceKind;
 use acacia_editor_test_support::ui_fixtures::screen_camera_canvas;
 use acacia_rendering_editor::viewport::test_support::canvas_picking::active_runtime_camera2d;
-use acacia_rendering_editor::viewport::test_support::scene_view_2d::capture_scene;
-use acacia_rendering_editor::viewport::test_support::scene_view_2d::no_post_scene;
-use acacia_rendering_editor::viewport::test_support::scene_view_2d::scene_pixel;
+use acacia_rendering_editor::viewport::test_support::scene_view2d::capture_scene;
+use acacia_rendering_editor::viewport::test_support::scene_view2d::no_post_scene;
+use acacia_rendering_editor::viewport::test_support::scene_view2d::scene_pixel;
 
 #[test]
 fn a_no_post_scene_view_draws_camera_ui_from_its_late_kind_pipeline() {

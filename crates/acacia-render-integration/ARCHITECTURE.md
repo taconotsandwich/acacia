@@ -19,8 +19,8 @@ and shader scene integration suites.
 
 - `src/lib.rs`: workspace crate root with `#![forbid(unsafe_code)]`.
 - `tests/integration/main.rs`: integration harness wiring the modules
-  (`authored_merge`, `package_shaders`, `particle_dimensions`, `post_2d_chain`,
-  `post_3d_chain`, `shader_library`, `shader_scenes`, `shader_selection`) and
+  (`authored_merge`, `package_shaders`, `particle_dimensions`, `post2d_chain`,
+  `post3d_chain`, `shader_library`, `shader_scenes`, `shader_selection`) and
   referencing external fixture modules from `acacia-shader-test-support`
   (`capture_outputs`, `lighting`, `uniform_sky`).
 - `tests/integration/authored_merge/`: authored feature merge ordering tests.
@@ -29,7 +29,7 @@ and shader scene integration suites.
   (`just packages sync --write`).
 - `tests/integration/particle_dimensions/`: 2D and 3D particle lifecycle and
   downlevel storage buffer validation tests.
-- `tests/integration/post_2d_chain.rs` and `post_3d_chain.rs`: authored 2D and
+- `tests/integration/post2d_chain.rs` and `post3d_chain.rs`: authored 2D and
   3D post-processing chain tests.
 - `tests/integration/shader_library.rs`: validates the engine Metal shader
   library corpus on macOS (`metal-toolchain`).

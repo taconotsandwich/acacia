@@ -4,16 +4,16 @@ use acacia_rendering_editor::viewport::ViewportRenderer;
 use acacia_rendering_editor::viewport::gpu_ready_or_skip;
 use acacia_rendering_editor::viewport::test_support::first_frame::camera_and_sprite_world;
 use acacia_rendering_editor::viewport::test_support::first_frame::publish_green_sprite;
-use acacia_rendering_editor::viewport::test_support::scene_view_2d::capture_scene;
-use acacia_rendering_editor::viewport::test_support::scene_view_2d::far_camera2d_and_sprite_world;
-use acacia_rendering_editor::viewport::test_support::scene_view_2d::is_green;
-use acacia_rendering_editor::viewport::test_support::scene_view_2d::is_red;
-use acacia_rendering_editor::viewport::test_support::scene_view_2d::no_post_scene;
-use acacia_rendering_editor::viewport::test_support::scene_view_2d::pixels_where;
-use acacia_rendering_editor::viewport::test_support::scene_view_2d::scene_pixel;
-use acacia_rendering_editor::viewport::test_support::scene_view_2d::spawn_red_cube;
-use acacia_rendering_editor::viewport::test_support::scene_view_2d::square_and_background;
-use acacia_rendering_editor::viewport::test_support::scene_view_2d::write_manifest;
+use acacia_rendering_editor::viewport::test_support::scene_view2d::capture_scene;
+use acacia_rendering_editor::viewport::test_support::scene_view2d::far_camera2d_and_sprite_world;
+use acacia_rendering_editor::viewport::test_support::scene_view2d::is_green;
+use acacia_rendering_editor::viewport::test_support::scene_view2d::is_red;
+use acacia_rendering_editor::viewport::test_support::scene_view2d::no_post_scene;
+use acacia_rendering_editor::viewport::test_support::scene_view2d::pixels_where;
+use acacia_rendering_editor::viewport::test_support::scene_view2d::scene_pixel;
+use acacia_rendering_editor::viewport::test_support::scene_view2d::spawn_red_cube;
+use acacia_rendering_editor::viewport::test_support::scene_view2d::square_and_background;
+use acacia_rendering_editor::viewport::test_support::scene_view2d::write_manifest;
 
 /// The 3D view draws the sprites its camera sees in the world, whatever an
 /// authored Camera2D sees.

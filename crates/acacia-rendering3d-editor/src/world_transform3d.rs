@@ -31,7 +31,7 @@ fn compose(chain: &[TransformData3D]) -> TransformData3D {
 }
 
 #[cfg(test)]
-#[path = "tests/world_transform_3d.rs"]
+#[path = "tests/world_transform3d.rs"]
 mod tests;
 
 pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {

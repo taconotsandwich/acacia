@@ -1,4 +1,4 @@
-use acacia_rendering_editor::viewport::test_support::scene_view_2d::square_and_background;
+use acacia_rendering_editor::viewport::test_support::scene_view2d::square_and_background;
 
 /// A 2D-only player with post effects draws its 2D layer into `hdr`, which
 /// its Camera2D's background clears, and tone-maps both. The scene view

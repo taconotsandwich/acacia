@@ -7,4 +7,4 @@ mod vfx_parity_shared;
 #[cfg(feature = "acacia-particles3d")]
 mod vfx_particles;
 #[cfg(feature = "acacia-particles2d")]
-mod vfx_particles_2d;
+mod vfx_particles2d;

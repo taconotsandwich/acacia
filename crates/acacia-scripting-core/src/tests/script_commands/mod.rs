@@ -22,11 +22,11 @@ mod deferred_value_drop;
 #[path = "flush.rs"]
 mod flush;
 #[cfg(feature = "dimension-3d")]
-#[path = "overlay_3d.rs"]
-mod overlay_3d;
+#[path = "overlay3d.rs"]
+mod overlay3d;
 #[cfg(feature = "dimension-2d")]
 #[path = "transform2d.rs"]
 mod transform2d;
 #[cfg(feature = "dimension-3d")]
-#[path = "transform_3d.rs"]
-mod transform_3d;
+#[path = "transform3d.rs"]
+mod transform3d;

@@ -38,7 +38,7 @@ mod streaming;
 mod target_formats;
 mod text_paint;
 mod texture_sources;
-mod transform_3d;
+mod transform3d;
 mod world_entries;
 mod world_text;
 pub use modes::CanvasMode;

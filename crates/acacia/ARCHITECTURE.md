@@ -100,7 +100,7 @@ Package: none. Zone: runtime.
 - `src/tests/profiler.rs`: `stripped_or_blank_calls_do_not_panic`, and
   `profiler_feature_records_metrics` under `profiler`.
 - `tests/integration/main.rs` gates each module on the features it needs:
-  `physics_2d_3d_parallel` runs both physics plugins in one `App`;
+  `physics2d3d_parallel` runs both physics plugins in one `App`;
   `audio_geometry` and `audio_surfaces` need audio and both physics
   packages; `tween_targets` holds
   `subsystem_packages_expose_their_tween_targets`; `rust_facade` (ignored,

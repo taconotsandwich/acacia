@@ -6,4 +6,4 @@ mod phase_gate;
 #[cfg(all(feature = "scripting", feature = "dimension-2d"))]
 mod rust_scripting_boundary;
 #[cfg(feature = "authoring")]
-mod transform_2d_node;
+mod transform2d_node;

@@ -1,10 +1,10 @@
 use acacia_editor::viewport::ViewportSurfaceKind;
 use acacia_rendering_editor::viewport::ViewportRenderer;
-use acacia_rendering_editor::viewport::test_support::scene_view_2d::capture_scene;
-use acacia_rendering_editor::viewport::test_support::scene_view_2d::no_post_scene;
-use acacia_rendering_editor::viewport::test_support::scene_view_2d::scene_pixel;
-use acacia_rendering_editor::viewport::test_support::scene_view_2d::square_and_background;
-use acacia_rendering_editor::viewport::test_support::scene_view_2d::write_manifest;
+use acacia_rendering_editor::viewport::test_support::scene_view2d::capture_scene;
+use acacia_rendering_editor::viewport::test_support::scene_view2d::no_post_scene;
+use acacia_rendering_editor::viewport::test_support::scene_view2d::scene_pixel;
+use acacia_rendering_editor::viewport::test_support::scene_view2d::square_and_background;
+use acacia_rendering_editor::viewport::test_support::scene_view2d::write_manifest;
 
 #[test]
 fn a_2d_only_project_without_post_keeps_its_background_as_its_sprite_colour() {
