@@ -16,7 +16,7 @@ pub mod style;
 mod tessellate;
 pub mod transform_gizmo;
 
-pub use asset::{GizmoAsset2D, GizmoAsset3D, GizmoRenderer2D, GizmoRenderer3D};
+pub use asset::{GizmoAsset2D, GizmoAsset3D, GizmoAssetScope3D, GizmoRenderer2D, GizmoRenderer3D};
 pub use codec::{
     GIZMO_STREAM_MAGIC, GIZMO_STREAM_VERSION, GizmoCodecError, GizmoCommandDecoder, GizmoCommandEncoder, GizmoOpcode,
     MAX_COMMAND_ELEMENTS, MAX_STACK_DEPTH,

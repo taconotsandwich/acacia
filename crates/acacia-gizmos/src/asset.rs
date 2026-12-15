@@ -1,3 +1,5 @@
+use core::ops::{Deref, DerefMut};
+
 use acacia_core::{AssetId, Color, NodePose3D};
 use acacia_ecs::Component;
 use glam::{Affine2, Mat4, Vec2, Vec3};
@@ -5,9 +7,68 @@ use serde::{Deserialize, Serialize};
 
 use crate::gizmos2d::draw_2d_primitive;
 use crate::gizmos3d::draw_3d_primitive;
+use crate::recorder::{style_with_color, style_with_line_width};
 use crate::stream::GizmoPrimitiveBatch;
 use crate::style::{GizmoGroup, GizmoMarkerShape, GizmoStyle};
 use crate::tessellate::{self, TessellateTarget};
+
+fn identity_mat4() -> Mat4 {
+    Mat4::IDENTITY
+}
+
+enum AssetScopeRestore {
+    Style(GizmoStyle),
+    Matrix(Mat4),
+}
+
+/// RAII scope guard restoring [`GizmoStyle`] or transform state on [`GizmoAsset3D`] when dropped.
+pub struct GizmoAssetScope3D<'a> {
+    asset: &'a mut GizmoAsset3D,
+    restore: AssetScopeRestore,
+}
+
+impl<'a> GizmoAssetScope3D<'a> {
+    fn style(asset: &'a mut GizmoAsset3D, style: GizmoStyle) -> Self {
+        let previous = asset.style;
+        asset.style = style;
+        Self {
+            asset,
+            restore: AssetScopeRestore::Style(previous),
+        }
+    }
+
+    fn matrix(asset: &'a mut GizmoAsset3D, matrix: Mat4) -> Self {
+        let previous = asset.matrix;
+        asset.matrix = previous * matrix;
+        Self {
+            asset,
+            restore: AssetScopeRestore::Matrix(previous),
+        }
+    }
+}
+
+impl Deref for GizmoAssetScope3D<'_> {
+    type Target = GizmoAsset3D;
+
+    fn deref(&self) -> &Self::Target {
+        self.asset
+    }
+}
+
+impl DerefMut for GizmoAssetScope3D<'_> {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        self.asset
+    }
+}
+
+impl Drop for GizmoAssetScope3D<'_> {
+    fn drop(&mut self) {
+        match self.restore {
+            AssetScopeRestore::Style(previous) => self.asset.style = previous,
+            AssetScopeRestore::Matrix(previous) => self.asset.matrix = previous,
+        }
+    }
+}
 
 /// Retained, pre-tessellated 2D gizmo geometry that can be attached or stamped cleanly.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -68,10 +129,22 @@ impl GizmoAsset2D {
 }
 
 /// Retained, pre-tessellated 3D gizmo geometry that can be attached or stamped cleanly.
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct GizmoAsset3D {
     pub batch: GizmoPrimitiveBatch,
     pub style: GizmoStyle,
+    #[serde(skip, default = "identity_mat4")]
+    matrix: Mat4,
+}
+
+impl Default for GizmoAsset3D {
+    fn default() -> Self {
+        Self {
+            batch: GizmoPrimitiveBatch::default(),
+            style: GizmoStyle::default(),
+            matrix: Mat4::IDENTITY,
+        }
+    }
 }
 
 impl GizmoAsset3D {
@@ -84,6 +157,28 @@ impl GizmoAsset3D {
     /// Replace current builder style used for subsequent draws on this asset.
     pub fn set_style(&mut self, style: GizmoStyle) {
         self.style = style;
+    }
+
+    /// Push `style` onto this asset and restore the previous style when the guard drops.
+    pub fn with_style(&mut self, style: GizmoStyle) -> GizmoAssetScope3D<'_> {
+        GizmoAssetScope3D::style(self, style)
+    }
+
+    /// Push a style override with `color` tint (`Color::WHITE` leaves explicit colors unchanged).
+    pub fn with_color(&mut self, color: Color) -> GizmoAssetScope3D<'_> {
+        let style = style_with_color(self.style, color);
+        GizmoAssetScope3D::style(self, style)
+    }
+
+    /// Push a style override with stroke width in logical pixels.
+    pub fn with_line_width(&mut self, line_width_px: f32) -> GizmoAssetScope3D<'_> {
+        let style = style_with_line_width(self.style, line_width_px);
+        GizmoAssetScope3D::style(self, style)
+    }
+
+    /// Push `pose` onto this asset's transform stack and restore it when the guard drops.
+    pub fn with_pose(&mut self, pose: NodePose3D) -> GizmoAssetScope3D<'_> {
+        GizmoAssetScope3D::matrix(self, pose.to_mat4())
     }
 
     /// Clear all recorded primitives.
@@ -101,7 +196,7 @@ impl GizmoAsset3D {
         TessellateTarget {
             batch: &mut self.batch,
             style: self.style,
-            matrix: Mat4::IDENTITY,
+            matrix: self.matrix,
             is_2d: false,
         }
     }
@@ -112,10 +207,22 @@ impl GizmoAsset3D {
         draw_3d_primitive::polyline(&mut ctx, &[a, b], false, color);
     }
 
-    /// Record a 3D wireframe box centered at `center` into this retained asset.
-    pub fn wire_box(&mut self, center: Vec3, size: Vec3, color: Color) {
+    /// Record a 3D ray from `origin` along `dir` into this retained asset.
+    pub fn ray(&mut self, origin: Vec3, dir: Vec3, color: Color) {
         let mut ctx = self.target();
-        tessellate::push_box_3d(&mut ctx, center, glam::Quat::IDENTITY, size, false, color);
+        draw_3d_primitive::polyline(&mut ctx, &[origin, origin + dir], false, color);
+    }
+
+    /// Record a 3D open or closed polyline through `points` into this retained asset.
+    pub fn polyline(&mut self, points: &[Vec3], closed: bool, color: Color) {
+        let mut ctx = self.target();
+        draw_3d_primitive::polyline(&mut ctx, points, closed, color);
+    }
+
+    /// Record an oriented wireframe 3D box at `pose` with full `size` into this retained asset.
+    pub fn wire_box(&mut self, pose: NodePose3D, size: Vec3, color: Color) {
+        let mut ctx = self.target();
+        tessellate::push_box_3d(&mut ctx, pose.position, pose.rotation, size * pose.scale, false, color);
     }
 
     /// Record an oriented filled 3D box at `pose` with full `size` into this retained asset.

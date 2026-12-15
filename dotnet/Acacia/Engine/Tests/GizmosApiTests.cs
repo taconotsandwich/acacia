@@ -101,6 +101,14 @@ public class GizmosApiTests
             Gizmos3D.WireBox(pose, new Vector3(1f, 2f, 3f), Color.Red);
             Gizmos3D.Frustum(frustum, Color.Blue);
             Gizmos3D.Plane(new AcaciaPlane(Vector3.UnitY, 3f), 4f, Color.Green);
+            ReadOnlySpan<Vector3> meshVertices = stackalloc Vector3[]
+            {
+                Vector3.Zero,
+                Vector3.UnitX,
+                Vector3.UnitY,
+            };
+            ReadOnlySpan<uint> meshIndices = stackalloc uint[] { 0u, 1u, 2u };
+            Gizmos3D.MeshFilled(meshVertices, meshIndices, Color.White);
 
             byte[] bytes = Gizmos3D.CaptureAndResetForTests();
             AssertHeader(bytes, expectedIs2D: false);
@@ -126,6 +134,13 @@ public class GizmosApiTests
             Assert.Equal(1f, BinaryPrimitives.ReadSingleLittleEndian(bytes.AsSpan(offset + 16, 4)));
             Assert.Equal(4f, BinaryPrimitives.ReadSingleLittleEndian(bytes.AsSpan(offset + 24, 4)));
             offset += 12 + 12 + 4 + 16;
+
+            // 0x47 Mesh3D: vertCount(4) + verts(3 * 12) + idxCount(4) + indices(3 * 4) + color(16)
+            Assert.Equal(0x47, bytes[offset++]);
+            Assert.Equal(3u, BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(offset, 4)));
+            offset += 4 + 3 * 12;
+            Assert.Equal(3u, BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(offset, 4)));
+            offset += 4 + 3 * 4 + 16;
 
             Assert.Equal(bytes.Length, offset);
         }

@@ -28,7 +28,7 @@ Package: `acacia-rendering`. Zone: runtime.
 | `tessellate` | Lines, arcs, shapes, volumes and meshes turned into segments, triangles and markers |
 | `stream` | The GPU records `GizmoSegment`, `GizmoTriangle`, `GizmoMarker`, deferred `GizmoIconDraw` and `GizmoTextLabel`, `GizmoPrimitiveBatch`, `GizmoRenderFrame`, and the packed style flag word (`pack_style_flags` and the `unpack_*` functions) |
 | `style`, `config` | `GizmoStyle`, `GizmoDepthMode`, line style, cap, join, marker shape, `GizmoGroup`; `GizmoConfigStore` and `GizmoGroupConfig` |
-| `asset` | Retained pre-tessellated `GizmoAsset2D` and `GizmoAsset3D` and the components that place them on an entity |
+| `asset` | Retained pre-tessellated `GizmoAsset2D`, `GizmoAsset3D`, `GizmoAssetScope3D`, and the components that place them on an entity |
 | `codec` | `GizmoCommandEncoder`, `GizmoOpcode`, `GizmoCodecError`; `src/codec/decoder.rs` holds `GizmoCommandDecoder` |
 | `transform_gizmo`, `handles`, `math` | `TransformGizmoState`, its draw and hit-test functions and `GizmoCameraView`; `Handles2D`, `Handles3D`, `HandleState`; axis hit tests and mouse-to-axis or plane projection |
 | `plugin` | `GizmosPlugin` and the `COLLECT_GIZMOS_SET` and `ADVANCE_GIZMOS_SET` system sets |
