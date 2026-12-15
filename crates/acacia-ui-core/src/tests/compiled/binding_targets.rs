@@ -192,3 +192,116 @@ fn custom_property_binding_validates_declaration_index_kind_and_uniqueness() {
         CompiledUiDocumentError::InvalidBindingTarget { .. }
     ));
 }
+
+#[test]
+fn binding_inverts_matches_only_negated_boolean_attributes() {
+    use crate::compiled::binding_inverts;
+
+    assert!(binding_inverts("acacia-bind-disabled"));
+    assert!(binding_inverts("acacia-bind-hidden"));
+    assert!(!binding_inverts("acacia-bind-value"));
+    assert!(!binding_inverts("acacia-bind-text"));
+    assert!(!binding_inverts(""));
+}
+
+#[test]
+fn read_only_and_input_mode_require_text_input_surfaces() {
+    use crate::compiled::CompiledBindingSurface;
+    use CompiledBindingKind::{Boolean, Text};
+
+    let surface = |tag, input_type| CompiledBindingSurface {
+        tag,
+        input_type,
+        selection_mode: acacia_ui_api::UiSelectionMode::None,
+    };
+    assert_eq!(
+        surface("textarea", None).kind_of(UiPropertyId::READ_ONLY),
+        Some(Boolean)
+    );
+    assert_eq!(surface("textarea", None).kind_of(UiPropertyId::INPUT_MODE), Some(Text));
+    assert_eq!(surface("input", None).kind_of(UiPropertyId::READ_ONLY), Some(Boolean));
+    assert_eq!(
+        surface("input", Some("email")).kind_of(UiPropertyId::INPUT_MODE),
+        Some(Text)
+    );
+    assert_eq!(
+        surface("input", Some("checkbox")).kind_of(UiPropertyId::READ_ONLY),
+        None
+    );
+    assert_eq!(surface("input", Some("Range")).kind_of(UiPropertyId::INPUT_MODE), None);
+    assert_eq!(surface("div", None).kind_of(UiPropertyId::READ_ONLY), None);
+    assert_eq!(surface("div", None).kind_of(UiPropertyId::INPUT_MODE), None);
+}
+
+#[test]
+fn projected_custom_properties_reject_only_duplicate_declarations_on_an_element() {
+    use crate::compiled::CompiledCollectionField;
+    use acacia_ui_api::UiCollectionFieldId;
+
+    let (mut parts, named) = document_parts(&["rows", "value"]);
+    let CompiledNodeKind::Element(root) = &mut parts.nodes[0].kind else {
+        unreachable!()
+    };
+    root.children.clear();
+    parts.nodes[1].parent = None;
+    let CompiledNodeKind::Element(item) = &mut parts.nodes[1].kind else {
+        unreachable!()
+    };
+    item.inline_style = acacia_ui_style::parse_inline_style("--alpha: 1; --beta: 2");
+    parts.item_templates.push(CompiledItemTemplate {
+        name: named[0],
+        root: LABEL,
+    });
+    let field_id = UiCollectionFieldId::from_name("value");
+    parts.collection_fields.push(CompiledCollectionField {
+        id: field_id,
+        name: named[1],
+        kind: CompiledBindingKind::Number,
+    });
+    parts.item_bindings = vec![
+        CompiledItemBinding {
+            template: 0,
+            element: LABEL,
+            target: CompiledBindingTarget::CustomProperty { declaration: 0 },
+            source: CompiledItemSource::Field(field_id),
+            inverted: false,
+        },
+        CompiledItemBinding {
+            template: 0,
+            element: LABEL,
+            target: CompiledBindingTarget::CustomProperty { declaration: 1 },
+            source: CompiledItemSource::Field(field_id),
+            inverted: false,
+        },
+    ];
+
+    CompiledUiDocument::new(parts.clone()).expect("distinct custom properties in one item element are valid");
+
+    let mut duplicate = parts;
+    duplicate.item_bindings.push(duplicate.item_bindings[0]);
+    assert!(matches!(
+        error(duplicate),
+        CompiledUiDocumentError::InvalidBindingTarget { .. }
+    ));
+}
+
+#[test]
+fn non_text_property_binding_does_not_require_a_text_slot_while_text_does() {
+    let mut enabled_on_body = bound_parts();
+    enabled_on_body.binding_slots[0].kind = CompiledBindingKind::Boolean;
+    enabled_on_body.bindings = vec![CompiledBinding {
+        element: BODY,
+        target: CompiledBindingTarget::Property(UiPropertyId::ENABLED),
+        slot: 0,
+        inverted: false,
+    }];
+    CompiledUiDocument::new(enabled_on_body)
+        .expect("a non-text property binding does not require a text slot on its element");
+
+    let mut text_on_body = bound_parts();
+    text_on_body.bindings[0].element = BODY;
+    assert!(matches!(
+        error(text_on_body),
+        CompiledUiDocumentError::InvalidBindingTarget { .. }
+    ));
+}

@@ -288,3 +288,70 @@ fn sized_and_positioned_gradient_layers_respect_size_position_and_repeat() {
     assert_eq!(painted[2].position, [70.0, 35.0]);
     assert_eq!(painted[2].size, [20.0, 20.0]);
 }
+
+#[test]
+fn a_one_pixel_gradient_tile_repeats_across_its_axis() {
+    let doc = panels_doc(
+        r#"<div style="
+            width: 4px;
+            height: 10px;
+            background-image: linear-gradient(to bottom, rgb(255, 0, 0), rgb(0, 0, 255));
+            background-size: 1px 10px;
+            background-repeat: repeat-x;
+        "></div>"#,
+    );
+    let (mut world, _entity) = input_canvas(&doc, 200, 200);
+    ui_paint_system(&mut world);
+
+    let painted = painted_gradients(&world);
+    let positions: Vec<[f32; 2]> = painted.iter().map(|quad| quad.position).collect();
+    assert_eq!(
+        positions,
+        vec![[0.0, 0.0], [1.0, 0.0], [2.0, 0.0], [3.0, 0.0]],
+        "a 1px repeat-x step tiles across the full 4px width"
+    );
+}
+
+#[test]
+fn an_elliptical_radial_gradient_within_equal_box_tolerance_uses_clip_box() {
+    let doc = panels_doc(
+        r#"<div style="
+            width: 100px;
+            height: 60px;
+            padding-bottom: 0.0005px;
+            background-origin: content-box;
+            background-clip: border-box;
+            background-image: radial-gradient(rgb(255, 0, 0), rgb(0, 0, 255));
+        "></div>"#,
+    );
+    let (mut world, _entity) = input_canvas(&doc, 200, 200);
+    ui_paint_system(&mut world);
+
+    let painted = painted_gradients(&world);
+    assert_eq!(painted.len(), 1);
+    assert_eq!(
+        painted[0].size,
+        [100.0, 60.0],
+        "boxes differing within tolerance paint the exact clip box"
+    );
+}
+
+#[test]
+fn a_diagonal_linear_gradient_extends_to_its_clip_at_any_offset() {
+    let doc = clipped_doc(
+        "border-box",
+        "margin: 30px 0 0 20px; background-image: linear-gradient(135deg, rgb(255, 0, 0), rgb(0, 0, 255));",
+    );
+    let (mut world, _entity) = input_canvas(&doc, 200, 200);
+    ui_paint_system(&mut world);
+
+    let painted = painted_gradients(&world);
+    assert_eq!(painted.len(), 1);
+    let offsets = gradient_stop_offsets(&world, &painted[0]);
+    for expected in [0.125, 0.875] {
+        assert!(
+            offsets.iter().any(|offset| (offset - expected).abs() < 1e-4),
+            "diagonal projection expects a stop at {expected}, got {offsets:?}"
+        );
+    }
+}

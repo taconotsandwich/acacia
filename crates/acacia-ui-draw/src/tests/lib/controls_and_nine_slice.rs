@@ -115,3 +115,40 @@ fn build_nine_slice_propagates_opacity_to_quads() {
         approx(q.color[3], 0.5);
     }
 }
+
+#[test]
+fn border_image_emits_nine_slice_quads_for_positive_width_box() {
+    let doc = r#"<html><head><style>
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
+#box {
+  width: 100px;
+  height: 80px;
+  border-width: 10px;
+  border-style: solid;
+  border-image: url("panel.png") 10 fill / 10px;
+}
+</style></head><body><div id="box"></div></body></html>"#;
+    let (mut world, _entity) = input_canvas(doc, 160, 160);
+    ui_paint_system(&mut world);
+
+    let list = world.resource::<UiDrawList>();
+    let quad_count: u32 = list
+        .batches
+        .iter()
+        .filter(|batch| {
+            batch.kind == BatchKind::Image
+                && batch
+                    .image_source
+                    .as_ref()
+                    .and_then(|source| source.asset_key())
+                    == Some("panel.png")
+        })
+        .map(|batch| batch.instance_count)
+        .sum();
+    assert_eq!(
+        quad_count,
+        9,
+        "positive-width box with border-image must emit nine-slice quads: {:?}",
+        list.batches
+    );
+}

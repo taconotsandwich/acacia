@@ -561,3 +561,17 @@ fn an_instance_that_does_not_nest_inside_an_earlier_one_is_rejected() {
         "a path that could loop is refused before anyone walks it"
     );
 }
+
+#[test]
+fn compiled_ui_document_loader_loads_html_imports() {
+    use acacia_loader::loader::{AssetLoader, LoadContext};
+
+    let document = CompiledUiDocument::new(parts()).expect("the parts describe a document");
+    let bytes = document.to_bytes();
+    let mut ctx = LoadContext::new(acacia_core::AssetId::new());
+    let loaded = super::CompiledUiDocumentLoader
+        .load(&bytes, &mut ctx)
+        .expect("compiled document bytes load");
+    assert_eq!(loaded, document);
+    assert_eq!(super::CompiledUiDocumentLoader.extensions(), ["html"]);
+}
