@@ -13,11 +13,9 @@ Package: `acacia-core`. Zone: runtime.
 - Exports the core C ABI: script registration, attach, fields and packet
   exchange; nodes, node assets, assets, data assets, zones, curves,
   layers, debug logging and profiler scopes and counters.
-- Fires script teardown, clone and activity callbacks from ECS observers.
-- Gives domain `-ffi` crates hook registries and a deferred domain command
-  buffer, so they plug in without this crate depending on them (that
-  would be a cycle: they all depend on this crate).
-- Hosts no .NET runtime; `acacia-script-cs` does.
+- Fires script teardown, clone and activity callbacks from ECS observers;
+  gives domain `-ffi` crates hook registries and a deferred domain command
+  buffer without depending on them (cycle). `acacia-script-cs` hosts .NET.
 
 ## Layout
 
@@ -48,26 +46,22 @@ Package: `acacia-core`. Zone: runtime.
   sequential runners and the activity transitions read it.
 - `ScheduleHooks`, `SystemHooks`, `DetachHook`, `PluginBuildHook`,
   `AdministrativeResetHook` (`AdministrativeResetError`),
-  `data_assets::PrepareHook` (`DataAssetPrepareError`): what a domain `-ffi`
-  crate registers to run around dispatch, reset or data-asset loading.
+  `data_assets::PrepareHook` (`DataAssetPrepareError`): domain `-ffi` hooks.
 - `BinaryTableError`, `DataPreCacheError`, `ScriptPacketStorageError`,
-  `DeferredReferenceCollectionError`: typed error enums for public Rust entry
-  points that preserve underlying causes.
+  `DeferredReferenceCollectionError`: typed public entry-point errors.
 
 ## Flow
 
-`ScriptingPlugin` runs the plugin-build hooks, inserts resources, installs
-the observers, then `install_script_schedule` and
-`reconcile_managed_lifecycle_graph`. Per frame, EarlyUpdate runs
-`script_network_pump` and `script_active_transitions`. Update runs
-`acacia::managed::update::prepare`, the Start nodes for unstarted scripts,
-`acacia::managed::update::start-checkpoint`, the Update nodes, then
-`acacia::managed::update::finish`; FixedUpdate and LateUpdate follow the
-same prepare, nodes, finish shape. A node whose type declares its access
-is a `ManagedDeclaredSystem` that runs on any worker; a `WorldExclusive`
-type runs `run_fallback_stage` with the world. Script writes made through
-the exports defer as script and domain commands; `finish_lifecycle_phase`
-flushes them. `script_application_signals` runs at `Phase::PostRender`.
+`ScriptingPlugin` runs plugin-build hooks, inserts resources, installs
+observers, `install_script_schedule` and `reconcile_managed_lifecycle_graph`.
+EarlyUpdate runs `script_network_pump` and `script_active_transitions`.
+Update runs `acacia::managed::update::prepare`, Start nodes for unstarted
+scripts, `acacia::managed::update::start-checkpoint`, Update nodes, and
+`acacia::managed::update::finish`; FixedUpdate and LateUpdate follow
+prepare, nodes, finish. Declared-access nodes (`ManagedDeclaredSystem`) run
+on workers; `WorldExclusive` types run `run_fallback_stage`. Export writes
+defer as script/domain commands flushed by `finish_lifecycle_phase`.
+`script_application_signals` runs at `Phase::PostRender`.
 
 ## Invariants and decisions
 
@@ -82,11 +76,9 @@ flushes them. `script_application_signals` runs at `Phase::PostRender`.
 4. Reconciling removes the nodes it installed and clears ordering under
    `acacia::managed::` before rebuilding, so `acacia-runtime` can call it
    again after every assembly load or reload.
-5. A panic in a node sets the frame's cancelled flag before unwinding;
-   `abort_lifecycle_dispatch`, registered with `SchedulePanicCleanup`,
-   drops deferred controls, core commands and domain commands, so a
-   failed frame applies none of them. The sequential runners keep the
-   same commit-or-rollback rule through `ScriptDispatchWindow`.
+5. A node panic sets the frame's cancelled flag; `abort_lifecycle_dispatch`
+   (`SchedulePanicCleanup`) drops deferred controls, core and domain
+   commands (sequential runners mirror this via `ScriptDispatchWindow`).
    UI dispatch flushes its command window before the default runs.
 6. `install_script_time` shares one script clock with the native Rust
    script host, so both see one time driver.
@@ -135,10 +127,9 @@ flushes them. `script_application_signals` runs at `Phase::PostRender`.
 - `src/tests/` mirrors the modules; `tests/integration/main.rs` runs
   `production_script_invariants` and `script_spawn`; the
   `dispatch_index` bench drives the sequential runners.
-- Curve exports are checked against `acacia-curve` sampling. The asset
-  tests register the crate's only `TextureInfo` query, because the query
-  registry is global and the first registration wins, and they get a real
-  group error from a catalog entry whose type has no loader.
+- Curve exports compare against `acacia-curve`. Asset tests register the
+  sole global `TextureInfo` query (first wins) and get a group error from
+  a catalog entry with no loader.
 - Steps: `breadth.acacia-scripting-ffi`,
   `animation.scheduling.feedback.after-managed` (runs
   `animation_runs_after_managed_callbacks_across_reconciliation`),

@@ -24,20 +24,17 @@ Package: `acacia-editor`. Zone: tooling.
   `PlatformRequest::ReturnToLauncher` for the app.
 - Runs the command palette, opened with Cmd+K or Ctrl+K: a modal search
   over commands, dock panels, world nodes and assets.
-- Lets inspector scalar labels and vector or color axis badges scrub
-  their value with the pointer, committing one undoable `Draft` on
-  release, uses `<select>` for finite single-choice enum fields, edits
-  shared components and attaches components across multi-node
-  selections, and offers the inspector's More menu (lock, debug, add
-  component).
-- Runs viewport and Game View input, toolbars, overlays and cursors, and
-  publishes the surfaces to render as `EditorSurfaces`.
-- Mounts the documents managed and Rust editor code present: windows in
-  their dock panels, overlays in the viewport and settings pages in the
-  inspector.
-- Sends edits through the `SessionHandle`: route commands, inspector and
-  asset structure edits, selection and Play composition.
-- Hosts the panels package editor crates add (`SHELL_PANELS`) and their
+- Scrubs inspector scalar labels and vector or color axis badges with the
+  pointer (committing one undoable `Draft` on release), uses `<select>` for
+  finite single-choice enums, edits and attaches components across
+  multi-node selections, and offers the inspector's More menu (lock, debug,
+  add component).
+- Runs viewport and Game View input, toolbars, overlays and cursors,
+  publishing surfaces as `EditorSurfaces`, and mounts documents from
+  managed and Rust editor code as dock windows, viewport overlays and
+  inspector settings pages.
+- Sends route, inspector, asset structure, selection and Play commands
+  through `SessionHandle`, and hosts package panels (`SHELL_PANELS`) and
   asset creation items (`ASSET_CREATE_ITEMS`).
 
 ## Layout

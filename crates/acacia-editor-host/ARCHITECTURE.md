@@ -9,25 +9,21 @@ Package: `acacia-editor`. Zone: tooling.
 
 ## Responsibilities
 
-- Prepares a project (`prepare_editor`) and builds services (`EditorServices`
-  from `EditorServiceInputs`), reporting `StartupProgress` steps: Packages,
-  Project, Import and World during open, Extensions and Layout in
-  `initialize_extensions`.
-- Runs the session on its own thread (`SessionThread` / `SessionHandle`),
-  answering queries from snapshots on the caller (`SnapshotQueryRouter`).
-- Serves the live control socket (`control`) and live routes (`live_routes`)
-  for `acacia-editor-mcp` and NDJSON clients.
+- Prepares projects (`prepare_editor`) and builds `EditorServices` from
+  `EditorServiceInputs`, reporting `StartupProgress` (Packages, Project,
+  Import, World on open; Extensions, Layout in `initialize_extensions`).
+- Runs the session thread (`SessionThread` / `SessionHandle`), answering
+  queries from snapshots (`SnapshotQueryRouter`), and serves the live
+  control socket (`control`, `live_routes`) for `acacia-editor-mcp` and
+  NDJSON clients.
 - Coordinates script, player and platform builds (`BuildService`),
-  auto-import (`ImportWatcher`), lighting and navigation bakes and other
-  background work (`BackgroundWorkCoordinator`).
-- Drives Play from the editor side: entry, build gates, presentation in
-  the Game View and per-frame device input forwarded to the play child.
-- Schedules the World View surfaces (`RenderCoordinator`, `WorldView`)
-  and prepares thumbnails and model previews.
-- Loads editor code (`managed_editor`, `RustEditor`): CoreCLR, Rust
-  images and linked package editors (matching SDK plugins and
-  `LinkedPackageEditor` entries), and delivers hooks and `EditorEvent`s.
-- Runs the jobs of the agentic tools on a shared board (`agentic`).
+  auto-import (`ImportWatcher`), lighting/navigation bakes and background
+  jobs (`BackgroundWorkCoordinator`), Play entry, build gates, Game View
+  presentation and per-frame input forwarding, plus World View scheduling
+  (`RenderCoordinator`, `WorldView`), thumbnails and model previews.
+- Loads managed and Rust editor code (`managed_editor`, `RustEditor`,
+  matching SDK plugins, `LinkedPackageEditor`), delivers hooks and
+  `EditorEvent`s, and runs agentic tool jobs on a shared board (`agentic`).
 
 ## Layout
 
@@ -82,41 +78,35 @@ Package: `acacia-editor`. Zone: tooling.
 4. Control connections run side by side, each answered in order;
    connection count and line length are bounded, and a client that
    stops reading never pins shutdown.
-5. World Views are registered only when the composition root links them
-   and the project enables `acacia-rendering`; requests needing one answer
-   accordingly. `EditorServices::headless` initializes views through
-   `initialize_renderers` (project root set before import mount), and
-   offscreen open hands thumbnails to `BackgroundWorkCoordinator` without
-   reflecting open projects twice. No lighting package, no light bake.
+5. World Views register only when linked and `acacia-rendering` is on.
+   `EditorServices::headless` initializes views via `initialize_renderers`
+   (project root set before import mount), and offscreen open hands
+   thumbnails to `BackgroundWorkCoordinator` without reflecting open
+   projects twice. No lighting package, no light bake.
 6. The play child opens no devices, so the editor reads the devices a
    package names and forwards them only while Play runs.
 7. A Rust editor hook keeps a token, not the editor, calls it only on
    the session thread that bound it, and fails once its code unloads.
 8. Both compiled halves of a project, C# and Rust, are checked on every
    Play entry, including a feature-specific image without Rust scripts.
-9. The viewport has one set of colors: extensions read
-   `WorldViewInfo::palette`, the 3D guides take it too, and script gizmo
-   shapes with no color of their own, such as `Axes`, draw from the
-   theme's `ViewportPalette`. 3D guides of a `GizmoKind` draw only while
-   `WorldViewGuidePainter::shows` it.
+9. One viewport palette: extensions (`WorldViewInfo::palette`), 3D guides
+   and uncolored script gizmos (such as `Axes`) use `ViewportPalette`;
+   3D guides draw only while `WorldViewGuidePainter::shows` their `GizmoKind`.
 10. `WorldView::set_selection` mirrors the host's node selection in its
-    order, active node last (`world_view::view_selection`); the 3D guides
-    and extensions (`WorldViewContext::selection`) see the same selection.
-11. A left press goes, in order, to the orientation widget, the selected
-    light's handles (`world_view::light_handles`), the move gizmo an
-    extension places (`gizmo_anchor`, `DragMode::Anchor`), the extensions
-    (`WorldView::extension_pointer`), the gizmo and picking. A widget press
-    (`WorldView::orientation_at`) orbits; a release within `CLICK_SLOP` of
-    an axis disc turns the view down it (`WorldView::align_view`).
-12. A light drag previews in the view; a left release writes the field
-    once through `set_node_component_field`. Drags of an extension's press
-    (`DragMode::Extension`) or placed gizmo (`gizmo_moved`) go to it, and
-    its package's `ViewportGestureProvider` applies its `WorldViewGesture`.
-    Escape puts a light or gizmo back; other buttons do nothing meanwhile.
-13. A left press on empty space, or with the Select tool, picks on
-    release; dragged past `CLICK_SLOP` it shows a marquee and selects
-    `WorldView::nodes_in_rect` through `select_nodes`: Shift adds, Command
-    (Control off macOS) removes. Escape drops the marquee.
+    order, active node last (`world_view::view_selection`); 3D guides and
+    extensions (`WorldViewContext::selection`) see the same selection.
+11. Left press order: orientation widget, selected light handles
+    (`world_view::light_handles`), placed move gizmo (`gizmo_anchor`,
+    `DragMode::Anchor`), extensions (`WorldView::extension_pointer`),
+    gizmo, picking. Widget press (`WorldView::orientation_at`) orbits;
+    release within `CLICK_SLOP` of an axis disc calls `WorldView::align_view`.
+12. Light drags preview and commit once via `set_node_component_field`.
+    Extension (`DragMode::Extension`) and gizmo (`gizmo_moved`) drags go
+    to their `ViewportGestureProvider` (`WorldViewGesture`). Escape
+    reverts a light or gizmo; other buttons do nothing meanwhile.
+13. Left press on empty space or with Select picks on release; past
+    `CLICK_SLOP` it marquees `WorldView::nodes_in_rect` via `select_nodes`
+    (Shift adds, Command/Control removes; Escape drops the marquee).
 14. Extensions read the snapshot's package views (`sync_snapshot`, from
     `sync_authoring_viewport_preview`) and draw in render-buffer pixels;
     `WorldViewProjection::screen_point` places world points in 2D and 3D.
@@ -135,9 +125,9 @@ Package: `acacia-editor`. Zone: tooling.
 ## Features
 
 - The manifest provides input settings and packed node reference decoding.
-- `test-support`: live package editor fixtures.
-- `route-samples`: route fixtures. `benchmarks`: session latency and shutdown.
-- `profiler-tracy`, `profiler-tracy-gpu`, `import-worker-fixtures`.
+- `test-support`: live package editor fixtures; `route-samples`: route
+  fixtures; `benchmarks`: session latency and shutdown; `profiler-tracy`,
+  `profiler-tracy-gpu`, `import-worker-fixtures`.
 
 ## Testing
 

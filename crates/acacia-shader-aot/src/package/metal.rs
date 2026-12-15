@@ -109,7 +109,7 @@ pub enum MetalEmitError {
         binding: u32,
     },
     InlineSamplerUnsupported,
-    ExternalTextureUnsupported,
+    UnsupportedExternalTexture,
     ThreadgroupAllocationOverflow,
     ThreadgroupTotalOverflow,
 }
@@ -134,7 +134,7 @@ impl std::fmt::Display for MetalEmitError {
                 write!(f, "Metal emission omitted @group({group}) @binding({binding})")
             }
             Self::InlineSamplerUnsupported => f.write_str("engine shaders do not use inline Metal samplers"),
-            Self::ExternalTextureUnsupported => f.write_str("engine shaders do not use external Metal textures"),
+            Self::UnsupportedExternalTexture => f.write_str("engine shaders do not use external Metal textures"),
             Self::ThreadgroupAllocationOverflow => f.write_str("Metal threadgroup allocation size overflows u32"),
             Self::ThreadgroupTotalOverflow => f.write_str("Metal threadgroup allocation total overflows u32"),
         }
@@ -152,7 +152,7 @@ impl std::error::Error for MetalEmitError {
             | Self::UnboundSizedArray { .. }
             | Self::OmittedBinding { .. }
             | Self::InlineSamplerUnsupported
-            | Self::ExternalTextureUnsupported
+            | Self::UnsupportedExternalTexture
             | Self::ThreadgroupAllocationOverflow
             | Self::ThreadgroupTotalOverflow => None,
         }
@@ -239,7 +239,7 @@ fn emit_variant_inner(variant: &PreparedVariant) -> Result<(Vec<u8>, MetalBacken
                 None => None,
             };
             if target.external_texture.is_some() {
-                return Err(MetalEmitError::ExternalTextureUnsupported);
+                return Err(MetalEmitError::UnsupportedExternalTexture);
             }
             bindings.push(MetalBindingMap {
                 group: binding.group,

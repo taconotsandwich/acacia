@@ -36,15 +36,14 @@ Package: `acacia-core`. Zone: runtime.
   `prepare` hook after packages, assets and startup world, before scripts).
 - `RuntimeConfig`: the decoded runtime manifest (packages, plugins,
   renderers, graphics, output, persistence).
-- `StartupError`: the resource boot errors collect in;
-  `AppPreparationError`, `HeadlessRunError`, `NativeRunError`,
-  `ServerRunError`, and `ServerLoopError` carry runtime and loop errors,
-  and `GraphicsBackendOverrideError`, `FixedTimestepConfigError`,
+- `StartupError` collects boot errors; `AppPreparationError`,
+  `HeadlessRunError`, `NativeRunError`, `ServerRunError`, `ServerLoopError`,
+  `GraphicsBackendOverrideError`, `FixedTimestepConfigError`,
   `PlayerCompositionError`, `NativeScriptHostError`,
   `ManagedInputHandlersError`, `ManagedTestDispatchError`,
   `ManagedPlayError`, `ManagedPlayOwnerError`, `ManagedPlayShutdownError`,
-  `ManagedScriptDetachError`, and `ManagedPlayReloadError` cover subsystem
-  configuration, composition, and scripting host failures.
+  `ManagedScriptDetachError`, `ManagedPlayReloadError` cover runtime,
+  composition and scripting host failures.
 - `PlayerComposition`: the plugins a packed player of the same project
   adds, in the same order, plus its renderer merge, for an unpacked one.
 - `PlayerGraphics`: `Open` from settings, or a host-opened `Device`.
@@ -130,7 +129,7 @@ an app that recorded a `StartupError` and returns the error.
   needs dotnet.
 - Named tests: `gpu.runtime-camera2d-jobs`, `net.headless-runtime`,
   `net.native-host-assets`, `fast.runtime-pending-script-diagnostics`,
-  `fast.runtime-persistence-tests` (`tests/persistence_interop/`),
+  `fast.runtime-persistence-tests` (`tests/integration/persistence_interop/`),
   `fast.runtime-plugin-dylib-scripts`.
 - Builds and lints: `fast.runtime-plugin-embedded-host`,
   `fast.editor-runtime-plugin-embedded-host`, `net.headless-native-sdk`,
