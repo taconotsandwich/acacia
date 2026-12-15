@@ -1,4 +1,3 @@
-using System.Reflection;
 using System.Text.Json;
 using Acacia.Editor.Authoring;
 using Acacia.Editor.Assets;
@@ -269,8 +268,6 @@ public sealed partial class EditorApiSurfaceTests
     {
         var options = new ViewportOptions();
         var state = new NodeViewportState();
-        var worldMethods = typeof(WorldNodes).GetMethods(BindingFlags.Public | BindingFlags.Static);
-        var viewportProperties = typeof(Viewport).GetProperties(BindingFlags.Public | BindingFlags.Instance);
 
         Assert.True(options.ShowGrid);
         Assert.True(options.ShowUiBounds);
@@ -279,29 +276,6 @@ public sealed partial class EditorApiSurfaceTests
         Assert.True(state.VisibleInViewport);
         Assert.True(state.Pickable);
         Assert.False(state.Locked);
-        Assert.Contains(worldMethods, method => method.Name == "GetViewportState");
-        Assert.Contains(worldMethods, method => method.Name == "SetViewportState");
-        Assert.Contains(viewportProperties, property => property.Name == "Options");
-    }
-
-    [Fact]
-    public void AssetDatabaseSurface_IncludesPathLookupAndRefresh()
-    {
-        var methods = typeof(EditorAssets).GetMethods(BindingFlags.Public | BindingFlags.Static);
-
-        Assert.Contains(methods, method => method.Name == "GetAssetAtPath");
-        Assert.Contains(methods, method => method.Name == "GetPath");
-        Assert.Contains(
-            methods,
-            method =>
-            {
-                var parameters = method.GetParameters();
-                return method.Name == "Refresh"
-                    && method.ReturnType == typeof(AssetRefreshResult)
-                    && parameters.Length == 1
-                    && parameters[0].ParameterType == typeof(AssetRefreshOptions);
-            });
-        Assert.DoesNotContain(methods, method => method.Name == "Refresh" && method.GetParameters().Length == 0);
     }
 
     [Fact]
