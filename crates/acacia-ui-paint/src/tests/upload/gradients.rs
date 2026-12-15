@@ -1,5 +1,5 @@
 use super::*;
-use acacia_ui_api::{UiAngle, UiRadialGradientShape};
+use acacia_ui_api::{UIAngle, UIRadialGradientShape};
 
 use crate::gradient::{GradientColorSpace, GradientGeometry};
 use crate::instance::{
@@ -38,7 +38,7 @@ fn gradient_gpu_structs_match_shader_storage_layouts() {
 #[test]
 fn a_gradient_reaches_the_gpu_with_its_line_and_stop_range() {
     let mut out = Vec::new();
-    let mut inst = draw_instance(GradientGeometry::Linear { angle: UiAngle::ZERO }, 7, 3);
+    let mut inst = draw_instance(GradientGeometry::Linear { angle: UIAngle::ZERO }, 7, 3);
     inst.repeating = true;
     inst.color_space = GradientColorSpace::Oklab;
     gradient_gpu_instances_into(&[inst], &mut out);
@@ -65,7 +65,7 @@ fn a_radial_gradient_is_the_same_instance_read_differently() {
     gradient_gpu_instances_into(
         &[draw_instance(
             GradientGeometry::Radial {
-                shape: UiRadialGradientShape::Circle,
+                shape: UIRadialGradientShape::Circle,
                 center: [0.5, 0.5],
             },
             3,
@@ -86,7 +86,7 @@ fn a_conic_gradient_is_read_around_its_centre() {
     gradient_gpu_instances_into(
         &[draw_instance(
             GradientGeometry::Conic {
-                from: UiAngle::ZERO,
+                from: UIAngle::ZERO,
                 center: [0.25, 0.5],
             },
             2,
@@ -106,7 +106,7 @@ fn a_conic_gradient_is_read_around_its_centre() {
 fn a_frame_without_gradients_clears_the_scratch() {
     let mut out = Vec::new();
     gradient_gpu_instances_into(
-        &[draw_instance(GradientGeometry::Linear { angle: UiAngle::ZERO }, 0, 2)],
+        &[draw_instance(GradientGeometry::Linear { angle: UIAngle::ZERO }, 0, 2)],
         &mut out,
     );
     assert_eq!(out.len(), 1);

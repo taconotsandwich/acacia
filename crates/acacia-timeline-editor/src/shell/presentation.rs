@@ -7,14 +7,14 @@ use acacia_editor_ui::{
     elements::Elements,
     presentation::{flag, number, text},
 };
-use acacia_ui_api::UiDocumentInstanceId;
-use acacia_ui_script::{UICollectionRow, UICollectionRows, UiPresentationCommands};
+use acacia_ui_api::UIDocumentInstanceId;
+use acacia_ui_script::{UICollectionRow, UICollectionRows, UIPresentationCommands};
 
 impl Timeline {
     pub fn publish(
         &mut self,
-        commands: &mut UiPresentationCommands,
-        document: UiDocumentInstanceId,
+        commands: &mut UIPresentationCommands,
+        document: UIDocumentInstanceId,
         generation: u32,
         snapshot: &EditorPanelSnapshot,
         _elements: &Elements,

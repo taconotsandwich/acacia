@@ -3,10 +3,10 @@
 //! A movement is reported only from an element something listens to: the element
 //! itself, an ancestor that asked for the event below any element that stops
 //! propagation up, or a declarative audio cue on the element.
-//! `UiPropertyBackend::publish_motion_events` filters tracks' edge events through
+//! `UIPropertyBackend::publish_motion_events` filters tracks' edge events through
 //! [`wanted_for_node`] so unlistening documents with no cues publish nothing.
 
-use acacia_ui_api::{UiEventId, UiEventPhase};
+use acacia_ui_api::{UIEventId, UIEventPhase};
 
 use crate::dom::DomTree;
 use crate::mounted::{MountedNode, node_audio_cue};
@@ -14,7 +14,7 @@ use crate::mounted::{MountedNode, node_audio_cue};
 /// Whether anything hears `(event_id, phase)` from `node`: a capturing ancestor
 /// above any ancestor that stops capture, the node itself, or a bubbling
 /// ancestor when the event bubbles and nothing between them stops propagation.
-pub fn heard(dom: &DomTree, node: u32, event_id: UiEventId, phase: UiEventPhase) -> bool {
+pub fn heard(dom: &DomTree, node: u32, event_id: UIEventId, phase: UIEventPhase) -> bool {
     if dom.any_capture_events.contains(event_id, phase) || dom.any_capture_stop_events.contains(event_id, phase) {
         let mut ancestors = Vec::new();
         let mut parent = dom.nodes[node as usize].parent;
@@ -63,8 +63,8 @@ pub(crate) fn wanted_for_node(
     dom: &DomTree,
     node: &MountedNode,
     idx: u32,
-    event_id: UiEventId,
-    phase: UiEventPhase,
+    event_id: UIEventId,
+    phase: UIEventPhase,
 ) -> bool {
     heard(dom, idx, event_id, phase) || node_audio_cue(node, event_id, phase).is_some()
 }

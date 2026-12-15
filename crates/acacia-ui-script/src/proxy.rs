@@ -45,14 +45,14 @@ use acacia_events::{ThreadEventProxyReader, set_thread_event_proxy};
 
 use acacia_core::Entity;
 use acacia_ui_api::{
-    AbiDecodeError, UiActionCursor, UiCommandError, UiCommandFindElement, UiCommandResult, UiCommandResultValue,
-    UiCommandResultValueData, UiDocumentInstanceId, UiElementId, UiMessage, UiPresentationCommandData,
-    UiPresentationCommandKind,
+    AbiDecodeError, UIActionCursor, UICommandError, UICommandFindElement, UICommandResult, UICommandResultValue,
+    UICommandResultValueData, UIDocumentInstanceId, UIElementId, UIMessage, UIPresentationCommandData,
+    UIPresentationCommandKind,
 };
 
 pub use forward::{UIPresentationForward, UIPresentationForwarder};
 
-use super::action::UiActionEvent;
+use super::action::UIActionEvent;
 use super::arena::UIMessageArena;
 use super::value::arena_text;
 use acacia_ui_mount::action_events::{UIActionWindow, action_batch, encode_ui_event_for_engine_arena};
@@ -82,9 +82,9 @@ struct PresentedCanvas {
 /// is, and the handle of every element it authors an id for.
 #[derive(Clone, Debug, PartialEq)]
 struct PresentedDocument {
-    instance: UiDocumentInstanceId,
+    instance: UIDocumentInstanceId,
     generation: u32,
-    elements: HashMap<String, UiElementId>,
+    elements: HashMap<String, UIElementId>,
 }
 
 /// Why a proxy did not answer a batch.
@@ -94,7 +94,7 @@ pub enum UIProxyError {
     Decode(AbiDecodeError),
     /// The batch reads the live presentation, which only the thread holding
     /// the canvas's world can answer.
-    NeedsWorld(UiPresentationCommandKind),
+    NeedsWorld(UIPresentationCommandKind),
 }
 
 impl fmt::Display for UIProxyError {
@@ -187,7 +187,7 @@ impl UIPresentationProxy {
     /// Answer one canonical command batch with a `DirectResult` message, the
     /// way executing it against the world would, or say why it cannot.
     pub fn execute(&self, input: &[u8]) -> Result<Vec<u8>, UIProxyError> {
-        let message = UiMessage::parse(input)?;
+        let message = UIMessage::parse(input)?;
         let commands = message.presentation_commands()?;
         let mut proxy = self.0.borrow_mut();
         let mut results = Vec::with_capacity(commands.len());
@@ -203,15 +203,15 @@ impl UIPresentationProxy {
                     Reach::Answered(outcome) => outcome,
                     Reach::Recorded => {
                         writes = true;
-                        Ok(UiCommandResultValue::none())
+                        Ok(UICommandResultValue::none())
                     }
                     Reach::Live => return Err(UIProxyError::NeedsWorld(data.kind())),
                 },
-                Err(_) => Err(UiCommandError::WrongValueKind),
+                Err(_) => Err(UICommandError::WrongValueKind),
             };
             results.push(match outcome {
-                Ok(value) => UiCommandResult::served(id, value),
-                Err(error) => UiCommandResult::refused(id, error),
+                Ok(value) => UICommandResult::served(id, value),
+                Err(error) => UICommandResult::refused(id, error),
             });
         }
         if writes {
@@ -222,7 +222,7 @@ impl UIPresentationProxy {
 
     /// Read the forwarded actions of `canvas` from `cursor` as one
     /// `ActionBatch` message, as the owning world's stream would answer it.
-    pub fn read_actions(&self, cursor: UiActionCursor, canvas: Option<Entity>) -> Result<Vec<u8>, AbiDecodeError> {
+    pub fn read_actions(&self, cursor: UIActionCursor, canvas: Option<Entity>) -> Result<Vec<u8>, AbiDecodeError> {
         self.0.borrow().actions.read(cursor, canvas)
     }
 
@@ -245,8 +245,8 @@ impl UIPresentationProxy {
 
 impl Proxy {
     /// How far this proxy can take `data`.
-    fn answer(&self, arena: &[u8], data: UiPresentationCommandData) -> Reach {
-        use UiPresentationCommandData as Command;
+    fn answer(&self, arena: &[u8], data: UIPresentationCommandData) -> Reach {
+        use UIPresentationCommandData as Command;
         match data {
             Command::TryGetDocumentInstance(args) => Reach::Answered(self.document_instance(args.canvas)),
             Command::TryFindElement(args) => Reach::Answered(self.find_element(args, arena)),
@@ -291,31 +291,31 @@ impl Proxy {
             .as_ref()
     }
 
-    fn document_instance(&self, canvas: u64) -> Result<UiCommandResultValue, UiCommandError> {
+    fn document_instance(&self, canvas: u64) -> Result<UICommandResultValue, UICommandError> {
         let canvas = Entity::new(canvas as u32, (canvas >> 32) as u32);
-        let document = self.document(canvas).ok_or(UiCommandError::UnknownElement)?;
-        Ok(UiCommandResultValue::new(UiCommandResultValueData::DocumentInstance(
+        let document = self.document(canvas).ok_or(UICommandError::UnknownElement)?;
+        Ok(UICommandResultValue::new(UICommandResultValueData::DocumentInstance(
             document.instance,
         )))
     }
 
-    fn find_element(&self, args: UiCommandFindElement, arena: &[u8]) -> Result<UiCommandResultValue, UiCommandError> {
+    fn find_element(&self, args: UICommandFindElement, arena: &[u8]) -> Result<UICommandResultValue, UICommandError> {
         let document = self
             .canvases
             .iter()
             .filter_map(|presented| presented.document.as_ref())
             .find(|document| document.instance == args.document_instance)
-            .ok_or(UiCommandError::UnknownElement)?;
+            .ok_or(UICommandError::UnknownElement)?;
         let id = arena_text(arena, args.authored_id)?;
-        let element = document.elements.get(id).ok_or(UiCommandError::UnknownElement)?;
-        Ok(UiCommandResultValue::new(UiCommandResultValueData::Element(*element)))
+        let element = document.elements.get(id).ok_or(UICommandError::UnknownElement)?;
+        Ok(UICommandResultValue::new(UICommandResultValueData::Element(*element)))
     }
 }
 
 /// How far a proxy can take one command.
 enum Reach {
     /// Answered here, from forwarded facts or from the command alone.
-    Answered(Result<UiCommandResultValue, UiCommandError>),
+    Answered(Result<UICommandResultValue, UICommandError>),
     /// A write: answered as taken and recorded for the owning thread.
     Recorded,
     /// A read of the live presentation, which only the owning world holds.
@@ -327,14 +327,14 @@ enum Reach {
 #[derive(Default)]
 struct ForwardedActions {
     window: UIActionWindow,
-    events: VecDeque<UiActionEvent>,
+    events: VecDeque<UIActionEvent>,
 }
 
 impl ForwardedActions {
     /// Take in one forward: its actions, and the window the owning stream
     /// held when it was made. Whatever that stream no longer serves, this does
     /// not serve either.
-    fn receive(&mut self, window: UIActionWindow, actions: Vec<UiActionEvent>) {
+    fn receive(&mut self, window: UIActionWindow, actions: Vec<UIActionEvent>) {
         self.events.extend(actions);
         self.window.next = self.window.next.max(window.next);
         if window.oldest > self.window.oldest {
@@ -350,7 +350,7 @@ impl ForwardedActions {
         }
     }
 
-    fn read(&self, cursor: UiActionCursor, canvas: Option<Entity>) -> Result<Vec<u8>, AbiDecodeError> {
+    fn read(&self, cursor: UIActionCursor, canvas: Option<Entity>) -> Result<Vec<u8>, AbiDecodeError> {
         action_batch(
             self.window,
             cursor,

@@ -20,8 +20,8 @@ use acacia_graph::{
 };
 use acacia_graph_editor::session::GraphEditing;
 use acacia_rendering_editor::viewport::ViewportRenderer;
-use acacia_ui_api::UiElementId;
-use acacia_ui_script::UiPresentationCommands;
+use acacia_ui_api::UIElementId;
+use acacia_ui_script::UIPresentationCommands;
 use std::{cell::RefCell, rc::Rc};
 
 use super::*;
@@ -143,13 +143,13 @@ impl Panel {
         GraphSourceDocument::parse(&bytes).unwrap().graph().clone()
     }
 
-    fn element(&self, id: &str) -> UiElementId {
+    fn element(&self, id: &str) -> UIElementId {
         let store = self.app.world.resource::<UIDocumentStore>();
         let document = store.get(self.entity).unwrap();
         document.element_handle(id).unwrap_or_else(|| panic!("no element {id}"))
     }
 
-    fn item(&self, view: &str, key: &str, local: &str) -> Option<UiElementId> {
+    fn item(&self, view: &str, key: &str, local: &str) -> Option<UIElementId> {
         let store = self.app.world.resource::<UIDocumentStore>();
         let document = store.get(self.entity).unwrap();
         document.collection_item_handle(
@@ -159,20 +159,20 @@ impl Panel {
         )
     }
 
-    fn row(&self, path: &str, local: &str) -> UiElementId {
+    fn row(&self, path: &str, local: &str) -> UIElementId {
         self.item("ik-rows", path, local)
             .unwrap_or_else(|| panic!("no {local} in row {path}"))
     }
 
-    fn rect(&self, element: UiElementId) -> [f32; 4] {
+    fn rect(&self, element: UIElementId) -> [f32; 4] {
         rect(&self.app, self.entity, element)
     }
 
-    fn center(&self, element: UiElementId) -> [f32; 2] {
+    fn center(&self, element: UIElementId) -> [f32; 2] {
         center(&self.app, self.entity, element)
     }
 
-    fn shown(&self, element: UiElementId) -> bool {
+    fn shown(&self, element: UIElementId) -> bool {
         let store = self.app.world.resource::<UIDocumentStore>();
         let document = store.get(self.entity).unwrap();
         acacia_ui_mount::presentation_element_rect(&self.app.world, document, element)
@@ -183,7 +183,7 @@ impl Panel {
         let panel = self.element("ik-panel");
         self.app
             .world
-            .resource_mut::<UiPresentationCommands>()
+            .resource_mut::<UIPresentationCommands>()
             .set_scroll_offset(panel, [0.0, offset]);
         for _ in 0..8 {
             self.app.update();
@@ -191,7 +191,7 @@ impl Panel {
     }
 
     /// Scroll the panel until the control shows, and say where it is.
-    fn reveal(&mut self, element: UiElementId) -> [f32; 2] {
+    fn reveal(&mut self, element: UIElementId) -> [f32; 2] {
         self.scroll_panel(0.0);
         let panel = self.element("ik-panel");
         let offset = self.rect(element)[1] - self.rect(panel)[1];
@@ -199,7 +199,7 @@ impl Panel {
         self.center(element)
     }
 
-    fn press_element(&mut self, element: UiElementId) {
+    fn press_element(&mut self, element: UIElementId) {
         let point = self.reveal(element);
         click_at(&mut self.app, point);
         pointer_frame(&mut self.app, [0.0, 0.0], false);

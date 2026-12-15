@@ -7,8 +7,8 @@
 pub fn move_focus(
     world: &mut World,
     canvas: acacia_core::Entity,
-    direction: acacia_ui_api::UiFocusDirection,
-) -> Option<acacia_ui_api::UiElementId> {
+    direction: acacia_ui_api::UIFocusDirection,
+) -> Option<acacia_ui_api::UIElementId> {
     let resources = world.resources();
     let mut stream_queue = resources.borrow_mut::<acacia_events::EngineEventQueue>();
     let mut stream = stream_queue.as_deref_mut().map(crate::action_events::UIActionSink::new);
@@ -24,7 +24,7 @@ pub fn move_focus(
 pub fn walk_by_name(
     world: &mut World,
     canvas: acacia_core::Entity,
-    directions: &[acacia_ui_api::UiFocusDirection],
+    directions: &[acacia_ui_api::UIFocusDirection],
 ) -> Vec<Option<u32>> {
     directions
         .iter()

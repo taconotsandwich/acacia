@@ -1,7 +1,7 @@
 //! Filter, shadow, and clip-path animatable encodings and interpolation rules.
 
 use acacia_core::Color;
-use acacia_ui_api::UiFillRule;
+use acacia_ui_api::UIFillRule;
 use acacia_value::Value;
 
 use crate::dimension::Angle;
@@ -537,7 +537,7 @@ fn encode_clip_path(clip: &ClipPath) -> Option<Value> {
         ClipPath::Polygon { rule, points } => {
             let mut items = Vec::with_capacity(2 + points.len() * 2);
             items.push(Value::String("polygon".to_owned()));
-            items.push(Value::Bool(*rule == UiFillRule::EvenOdd));
+            items.push(Value::Bool(*rule == UIFillRule::EvenOdd));
             for [px, py] in points {
                 items.push(px.to_animatable()?);
                 items.push(py.to_animatable()?);
@@ -586,9 +586,9 @@ fn decode_clip_path(value: &Value) -> Option<ClipPath> {
                 return None;
             };
             let rule = if even_odd {
-                UiFillRule::EvenOdd
+                UIFillRule::EvenOdd
             } else {
-                UiFillRule::NonZero
+                UIFillRule::NonZero
             };
             let mut points = Vec::with_capacity((items.len() - 2) / 2);
             let mut idx = 2;

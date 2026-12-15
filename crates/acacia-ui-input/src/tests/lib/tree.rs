@@ -68,20 +68,20 @@ fn tree_pointer_invocation_expands_and_collapses_the_same_record() {
         );
         let bytes = world
             .resource::<acacia_events::EngineEventQueue>()
-            .read_ui_actions(acacia_ui_api::UiActionCursor::new(cursor), Some(entity))
+            .read_ui_actions(acacia_ui_api::UIActionCursor::new(cursor), Some(entity))
             .unwrap();
-        let message = acacia_ui_api::UiMessage::parse(&bytes).unwrap();
-        let batch = message.root::<acacia_ui_api::UiActionBatch>().unwrap();
+        let message = acacia_ui_api::UIMessage::parse(&bytes).unwrap();
+        let batch = message.root::<acacia_ui_api::UIActionBatch>().unwrap();
         let actions = message.list(batch.events).unwrap();
         let action = actions
             .iter()
             .rev()
-            .find(|action| action.changed() == Some(acacia_ui_api::UiPropertyId::VALUE))
+            .find(|action| action.changed() == Some(acacia_ui_api::UIPropertyId::VALUE))
             .unwrap();
         assert_eq!(action.collection_view.get(), state.element_handle("tree"));
         assert_eq!(
             action.collection_key.get(),
-            Some(acacia_ui_api::UiCollectionKey::integer(1))
+            Some(acacia_ui_api::UICollectionKey::integer(1))
         );
         assert_eq!(message.string(action.authored_id).unwrap(), "row");
     }

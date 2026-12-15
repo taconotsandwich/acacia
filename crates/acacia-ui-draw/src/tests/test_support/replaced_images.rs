@@ -21,7 +21,7 @@ pub fn object_fit_and_position_reach_paint_as_the_replaced_placement() {
     ui_paint_system(&mut world);
 
     let layout = object_layout(painted_images(&world)[0].1);
-    assert_eq!(layout.fit, acacia_ui_api::UiObjectFit::Contain);
+    assert_eq!(layout.fit, acacia_ui_api::UIObjectFit::Contain);
     assert_eq!(
         layout.position,
         [
@@ -43,7 +43,7 @@ pub fn an_attached_surface_is_replaced_content_and_outranks_an_authored_src() {
     let photo = node_index(&world, entity, "#photo");
     let attached = acacia_ui_paint::UIDynamicSourceId::new(
         PRIMARY_WINDOW_ID,
-        acacia_ui_api::UiElementId::new(4, 1),
+        acacia_ui_api::UIElementId::new(4, 1),
     );
     world
         .get_resource_mut::<UIDocumentStore>()
@@ -61,7 +61,7 @@ pub fn an_attached_surface_is_replaced_content_and_outranks_an_authored_src() {
     assert_eq!(painted[0].0, acacia_ui_paint::UIImageSource::Dynamic(attached));
     assert_eq!(
         object_layout(painted[0].1).fit,
-        acacia_ui_api::UiObjectFit::Contain
+        acacia_ui_api::UIObjectFit::Contain
     );
 }
 // -----------------------------------------------------------------------

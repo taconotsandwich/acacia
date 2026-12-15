@@ -92,7 +92,7 @@ fn graph_slider_cancels_escape_hide_and_document_reload() {
             "escape" => viewport::keys(&mut app, &[("Escape", true), ("Escape", false)]),
             "hide" => asset_preview::show(&mut app, "graph", "viewport"),
             "reload" => {
-                let handle = app.world.get_component::<UiCanvas>(entity).unwrap().document.clone();
+                let handle = app.world.get_component::<UICanvas>(entity).unwrap().document.clone();
                 assert!(handle.reload_with(edited_document()));
                 app.world
                     .send_event(acacia_loader::AssetEvent::Reloaded { id: handle.id() });
@@ -267,7 +267,7 @@ fn graph_tab_passes_over_checkboxes_and_dropdowns() {
         .collect();
     let focused = |app: &App| {
         app.world
-            .resource::<acacia_ui_script::UiPresentationSnapshot>()
+            .resource::<acacia_ui_script::UIPresentationSnapshot>()
             .documents()
             .iter()
             .find(|document| document.canvas == entity)
@@ -281,7 +281,7 @@ fn graph_tab_passes_over_checkboxes_and_dropdowns() {
         viewport::keys(app, &[("ShiftLeft", true), ("Tab", true)]);
         viewport::keys(app, &[("Tab", false), ("ShiftLeft", false)]);
     };
-    let left_the_property = |landed: Option<acacia_ui_api::UiElementId>| {
+    let left_the_property = |landed: Option<acacia_ui_api::UIElementId>| {
         landed.is_some_and(|element| !channels.contains(&element) && !skipped.contains(&element))
     };
     click_at(&mut app, first);

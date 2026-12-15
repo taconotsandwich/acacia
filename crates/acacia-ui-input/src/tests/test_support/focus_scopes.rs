@@ -31,7 +31,7 @@ pub fn a_modal_scope_takes_focus_to_the_element_it_starts_on() {
         "the scope should start on the element that says it is the default, not on {cancel:?}"
     );
     assert_eq!(
-        addressed(&world, (UiEventId::Focus, UiEventPhase::Start)),
+        addressed(&world, (UIEventId::Focus, UIEventPhase::Start)),
         vec![(canvas, ok)],
         "the scope seating focus should be published like any other focus move"
     );

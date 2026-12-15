@@ -112,7 +112,7 @@ Package: `acacia-tweening`. Zone: runtime.
   writes; turned on by the `acacia` and `acacia-runtime` dimension
   features.
 - `audio`, `camera-2d`, `camera-3d`, `material`: the matching adapters.
-- `ui`: installs the `UiMotionPort` and orders the late advance between
+- `ui`: installs the `UIMotionPort` and orders the late advance between
   `UI_PRE_STYLE_SET` and `UI_STYLE_SET`. Turned on by the matching
   `acacia` and `acacia-runtime` package features and editors.
 - `script-bridge`: managed callbacks and outputs (tracked in a

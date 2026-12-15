@@ -123,7 +123,7 @@ pub(super) fn managed_component_package(component: &ManagedComponentDesc) -> Opt
         | "PrismaticJoint2D"
         | "DistanceJoint"
         | "SpringJoint2D" => Some("acacia-physics2d"),
-        "UiCanvas" | "TextRenderer" => Some("acacia-ui"),
+        "UICanvas" | "TextRenderer" => Some("acacia-ui"),
         "NavMeshAgent3D" | "NavMeshSurface3D" | "NavMeshObstacle3D" => Some("acacia-navigation3d"),
         "NavMeshAgent2D" | "NavMeshSurface2D" | "NavMeshObstacle2D" => Some("acacia-navigation2d"),
         "Transform2D" | "Transform3D" => Some("acacia-core"),
@@ -226,10 +226,10 @@ pub(super) fn csharp_type_package(ty: &crate::schema::TypeDef) -> Option<&str> {
         | "FfiParticleParameterValue" => Some("acacia-particles"),
         "FfiTweenDebugInfo" => Some("acacia-tweening"),
         "FfiTextRenderer" | "FfiRenderMode" | "FfiCanvasScaleMode" => Some("acacia-ui"),
-        "FfiCanvasScreenMatchMode" | "FfiUiCanvas" | "FfiUiCanvasMount" => Some("acacia-ui"),
-        "UiBindingValueKind" | "FfiUiBindingWrite" | "FfiUiBindingValue" => Some("acacia-ui"),
-        "UiCollectionKeyEncoding" | "UiCollectionDiffKind" => Some("acacia-ui"),
-        "FfiUiCollectionKey" | "FfiUiCollectionField" | "FfiUiCollectionChange" => Some("acacia-ui"),
+        "FfiCanvasScreenMatchMode" | "FfiUICanvas" | "FfiUICanvasMount" => Some("acacia-ui"),
+        "UIBindingValueKind" | "FfiUIBindingWrite" | "FfiUIBindingValue" => Some("acacia-ui"),
+        "UICollectionKeyEncoding" | "UICollectionDiffKind" => Some("acacia-ui"),
+        "FfiUICollectionKey" | "FfiUICollectionField" | "FfiUICollectionChange" => Some("acacia-ui"),
         "FfiAtmosphere"
         | "FfiAtmosphereMedium"
         | "FfiMediumSample"

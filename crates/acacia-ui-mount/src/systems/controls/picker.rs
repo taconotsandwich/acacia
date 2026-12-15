@@ -15,8 +15,8 @@
 //! through the box around them, by what it inherits.
 
 use acacia_ui_api::{
-    UiActionModifiers, UiActionPayloadData, UiEventKey, UiLengthPercentage, UiPopupAlignment, UiPopupPlacement,
-    UiPopupReason, UiPopupSide, UiPropertyId, UiValue,
+    UIActionModifiers, UIActionPayloadData, UIEventKey, UILengthPercentage, UIPopupAlignment, UIPopupPlacement,
+    UIPopupReason, UIPopupSide, UIPropertyId, UIValue,
 };
 
 use crate::action_events::{UIActionSink, UIActionSource};
@@ -203,7 +203,7 @@ pub fn open(
     mut stream: Option<&mut UIActionSink<'_>>,
     canvas: acacia_core::Entity,
     input: u32,
-    modifiers: UiActionModifiers,
+    modifiers: UIActionModifiers,
 ) -> bool {
     if !picks_for(state.view(), input) || state.is_disabled(input) || is_open_for(state.view(), input) {
         return false;
@@ -216,7 +216,7 @@ pub fn open(
             stream.as_deref_mut(),
             canvas,
             host,
-            UiPopupReason::Replaced,
+            UIPopupReason::Replaced,
             modifiers,
         );
     }
@@ -268,14 +268,14 @@ pub fn open(
         calendar::picker_opened(state, input);
     }
     state.restyle_picker(host);
-    let mut opening = PopupOpening::authored(state, host, UiPopupReason::Invoke);
+    let mut opening = PopupOpening::authored(state, host, UIPopupReason::Invoke);
     opening.anchor = UIPopupAnchor::Element(input);
     opening.within = Some(input);
     if !state.view().live_node(host).is_some_and(|live| live.state().styled) {
-        opening.placement = UiPopupPlacement {
-            side: UiPopupSide::Bottom,
-            alignment: UiPopupAlignment::Start,
-            offset: UiLengthPercentage::px(2.0),
+        opening.placement = UIPopupPlacement {
+            side: UIPopupSide::Bottom,
+            alignment: UIPopupAlignment::Start,
+            offset: UILengthPercentage::px(2.0),
         };
     }
     crate::systems::popup::open_as(state, stream, canvas, host, opening, modifiers)
@@ -286,8 +286,8 @@ pub fn close(
     state: &mut MountedUIInstance,
     stream: Option<&mut UIActionSink<'_>>,
     canvas: acacia_core::Entity,
-    reason: UiPopupReason,
-    modifiers: UiActionModifiers,
+    reason: UIPopupReason,
+    modifiers: UIActionModifiers,
 ) -> bool {
     let Some(host) = state.input_picker.as_ref().map(InputPicker::host) else {
         return false;
@@ -308,8 +308,8 @@ pub(crate) fn closed(
     canvas: acacia_core::Entity,
     asked: u32,
     closed: &[u32],
-    reason: UiPopupReason,
-    modifiers: UiActionModifiers,
+    reason: UIPopupReason,
+    modifiers: UIActionModifiers,
 ) {
     let Some(picker) = state.input_picker.as_mut() else {
         return;
@@ -320,7 +320,7 @@ pub(crate) fn closed(
     let reason = if asked == picker.host {
         reason
     } else {
-        UiPopupReason::OwnerUnmounted
+        UIPopupReason::OwnerUnmounted
     };
     picker.color.grab = None;
     let Some(input) = picker.owner.take() else {
@@ -331,14 +331,14 @@ pub(crate) fn closed(
     if current == opened || control_kind(state.view(), input) != Some(ControlKind::Color) {
         return;
     }
-    if matches!(reason, UiPopupReason::Cancel | UiPopupReason::Escape) {
+    if matches!(reason, UIPopupReason::Cancel | UIPopupReason::Escape) {
         if write_value(state, input, &opened) {
             push_value_event(
                 stream,
                 state,
                 canvas,
                 input,
-                UiEventKey::input(UiPropertyId::VALUE),
+                UIEventKey::input(UIPropertyId::VALUE),
                 modifiers,
             );
         }
@@ -348,7 +348,7 @@ pub(crate) fn closed(
             state,
             canvas,
             input,
-            UiEventKey::change(UiPropertyId::VALUE),
+            UIEventKey::change(UIPropertyId::VALUE),
             modifiers,
         );
     }
@@ -373,8 +373,8 @@ pub fn push_value_event(
     state: &MountedUIInstance,
     canvas: acacia_core::Entity,
     input: u32,
-    key: UiEventKey,
-    modifiers: UiActionModifiers,
+    key: UIEventKey,
+    modifiers: UIActionModifiers,
 ) {
     let Some(stream) = stream else {
         return;
@@ -391,7 +391,7 @@ pub fn push_value_event(
         state.target_window,
         key,
         modifiers,
-        UiActionPayloadData::Value(UiValue::text(text)),
+        UIActionPayloadData::Value(UIValue::text(text)),
     );
 }
 

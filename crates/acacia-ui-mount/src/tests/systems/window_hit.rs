@@ -13,7 +13,7 @@ use crate::systems::window_hit::{
     UICanvasTarget, UIModalReach, UIWindowHit, UIWindowPointing, canvas_target_at, hit_test_window,
 };
 use crate::test_support::systems::{BELOW, mount_routed_canvas, settle_documents, two_window_input_world};
-use acacia_ui_api::input_port::UiInputPointerFrame;
+use acacia_ui_api::input_port::UIInputPointerFrame;
 
 /// A 200 by 100 window's host: a panel to mount a page at, holding a menu it
 /// can open as a popup; a box drawn over the panel's corner; and a scroller
@@ -105,10 +105,10 @@ fn canvases(world: &World) -> Vec<acacia_core::Entity> {
 /// Where one pointer at `at` on the primary window is on each canvas, its
 /// press bound to `held`.
 fn pointing(world: &World, at: [f32; 2], held: Option<acacia_core::Entity>) -> UIWindowPointing {
-    let pointer = UiInputPointerFrame {
+    let pointer = UIInputPointerFrame {
         position: at,
         away: false,
-        ..UiInputPointerFrame::none_reported()
+        ..UIInputPointerFrame::none_reported()
     };
     let frame_context = crate::systems::ui_frame_context(world);
     let store = world.resource::<UIDocumentStore>();

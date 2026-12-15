@@ -12,7 +12,7 @@ pub fn an_open_popup_is_placed_against_the_anchor_it_was_given() {
     );
     assert_eq!(
         state.popups.entry(menu).map(OpenPopup::side),
-        Some(UiPopupSide::Bottom),
+        Some(UIPopupSide::Bottom),
         "with room below the anchor there is nothing to flip away from"
     );
 

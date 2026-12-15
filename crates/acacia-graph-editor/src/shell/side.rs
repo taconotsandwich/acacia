@@ -13,8 +13,8 @@ use crate::{
 };
 use acacia_editor::{presentation::inspector::asset_reference_label, state::AssetEntry};
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui_api::{UiActionPayloadData, UiElementId, UiEventId, UiEventPhase, UiPointerButton};
-use acacia_ui_script::{UICollectionRow, UiActionEvent, UiPresentationSnapshot};
+use acacia_ui_api::{UIActionPayloadData, UIElementId, UIEventId, UIEventPhase, UIPointerButton};
+use acacia_ui_script::{UIActionEvent, UICollectionRow, UIPresentationSnapshot};
 use acacia_window::{WindowId, WindowInputFrames};
 
 use super::{
@@ -103,7 +103,7 @@ pub(super) fn rows(
 
 #[derive(Clone)]
 struct Drag {
-    source: UiElementId,
+    source: UIElementId,
     window: u64,
     index: usize,
     target: Target,
@@ -118,7 +118,7 @@ pub(super) struct Plane {
 }
 
 impl Plane {
-    pub fn cancel(&mut self, access: &mut Vec<(UiElementId, bool)>) -> bool {
+    pub fn cancel(&mut self, access: &mut Vec<(UIElementId, bool)>) -> bool {
         self.preview = None;
         let Some(drag) = self.drag.take() else {
             return false;
@@ -129,11 +129,11 @@ impl Plane {
 
     pub fn observe(
         &mut self,
-        snapshot: &UiPresentationSnapshot,
+        snapshot: &UIPresentationSnapshot,
         frames: &WindowInputFrames,
         elements: &Elements,
         session: &SessionHandle,
-        access: &mut Vec<(UiElementId, bool)>,
+        access: &mut Vec<(UIElementId, bool)>,
     ) -> bool {
         let bounds = elements
             .get("graph-point-plane")
@@ -221,21 +221,21 @@ fn position_text(plane: &GraphPointPlane, [x, y]: [f32; 2]) -> String {
 impl Graph {
     pub(super) fn handle_plane(
         &mut self,
-        event: &UiActionEvent,
+        event: &UIActionEvent,
         session: &SessionHandle,
     ) -> Option<Result<(), acacia_editor_ui::actions::ShellActionError>> {
         let id = event.authored_id();
         if id != "graph-point-plane" && id != "graph-plane-point" {
             return None;
         }
-        let UiActionPayloadData::Pointer(pointer) = event.payload()? else {
+        let UIActionPayloadData::Pointer(pointer) = event.payload()? else {
             return None;
         };
         let at = [pointer.window_x, pointer.window_y];
         let panel = self.panel.as_ref()?;
         let plane = panel.point_plane.as_ref()?;
         match event.what() {
-            (UiEventId::Press, UiEventPhase::Start) if pointer.button == UiPointerButton::Primary => {
+            (UIEventId::Press, UIEventPhase::Start) if pointer.button == UIPointerButton::Primary => {
                 let target = Target {
                     asset: panel.asset,
                     revision: panel.revision,
@@ -264,12 +264,12 @@ impl Graph {
                         .0
                 }))
             }
-            (UiEventId::Hover, UiEventPhase::Update) => {
+            (UIEventId::Hover, UIEventPhase::Update) => {
                 self.plane.drag.as_ref().filter(|drag| drag.source == event.source())?;
                 self.plane.preview = Some(self.plane.place(at, plane.two_axes));
                 Some(Ok(()))
             }
-            (UiEventId::Press, UiEventPhase::End) => {
+            (UIEventId::Press, UIEventPhase::End) => {
                 let drag = self.plane.drag.as_ref().filter(|drag| drag.source == event.source())?;
                 let (index, target) = (drag.index, drag.target.clone());
                 let moved = self.plane.preview.take();
@@ -299,10 +299,10 @@ impl Graph {
 
     pub(super) fn handle_variable(
         &self,
-        event: &UiActionEvent,
+        event: &UIActionEvent,
         session: &SessionHandle,
     ) -> Option<Result<(), acacia_editor_ui::actions::ShellActionError>> {
-        if event.what() != (UiEventId::Command, UiEventPhase::End) {
+        if event.what() != (UIEventId::Command, UIEventPhase::End) {
             return None;
         }
         match event.authored_id() {

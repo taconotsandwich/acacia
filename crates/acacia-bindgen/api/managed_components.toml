@@ -299,9 +299,9 @@ csharp_type = "Rigidbody3D"
 
 [[managed_components]]
 id = 20
-name = "UiCanvas"
+name = "UICanvas"
 enableable = true
-csharp_type = "global::Acacia.Engine.UI.UiCanvas"
+csharp_type = "global::Acacia.Engine.UI.UICanvas"
 
 [[managed_components]]
 id = 21

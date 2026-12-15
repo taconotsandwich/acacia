@@ -6,7 +6,7 @@ use super::*;
 use acacia_core::AssetId;
 use acacia_loader::Handle;
 use acacia_ui_core::CompiledUIDocument;
-use acacia_ui_mount::canvas::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvasMount, UiCanvas};
+use acacia_ui_mount::canvas::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas, UICanvasMount};
 
 /// A host whose scroller holds `#inner`, the element the canvas is mounted
 /// at, above 200 more pixels of content.
@@ -33,8 +33,8 @@ fn loaded(markup: &str) -> Handle<CompiledUIDocument> {
     handle
 }
 
-fn overlay(document: Handle<CompiledUIDocument>) -> UiCanvas {
-    UiCanvas {
+fn overlay(document: Handle<CompiledUIDocument>) -> UICanvas {
+    UICanvas {
         document,
         mode: RenderMode::ScreenSpaceOverlay,
         scale_mode: CanvasScaleMode::ConstantPixelSize,
@@ -76,7 +76,7 @@ fn settle(world: &mut World) {
 /// mounted at its `#inner`, with everything routing reads.
 fn mounted_world() -> (World, acacia_core::Entity, acacia_core::Entity) {
     let mut world = World::new();
-    world.register_component::<UiCanvas>("UiCanvas");
+    world.register_component::<UICanvas>("UICanvas");
     world.register_component::<UICanvasMount>("UICanvasMount");
     world.insert_resource(acacia_window::Windows::from_primary(window()));
     world.insert_resource(window());

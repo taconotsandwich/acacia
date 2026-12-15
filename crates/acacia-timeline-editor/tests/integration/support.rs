@@ -41,9 +41,9 @@ pub(crate) fn type_field(
         entity,
         source.clone(),
         0,
-        acacia_ui_api::UiEventKey::input(acacia_ui_api::UiPropertyId::TEXT),
-        acacia_ui_api::UiActionModifiers::EMPTY,
-        acacia_ui_api::UiActionPayload::new(acacia_ui_api::UiActionPayloadData::Value(acacia_ui_api::UiValue::text(
+        acacia_ui_api::UIEventKey::input(acacia_ui_api::UIPropertyId::TEXT),
+        acacia_ui_api::UIActionModifiers::EMPTY,
+        acacia_ui_api::UIActionPayload::new(acacia_ui_api::UIActionPayloadData::Value(acacia_ui_api::UIValue::text(
             value
         )))
     ));
@@ -51,7 +51,7 @@ pub(crate) fn type_field(
 }
 
 /// The middle of `element`.
-fn center(app: &App, entity: acacia_core::Entity, element: acacia_ui_api::UiElementId) -> [f32; 2] {
+fn center(app: &App, entity: acacia_core::Entity, element: acacia_ui_api::UIElementId) -> [f32; 2] {
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     let rect = acacia_ui_mount::presentation_element_rect(&app.world, document, element).unwrap();
@@ -87,7 +87,7 @@ pub(crate) mod fields {
         entity: acacia_core::Entity,
         row: &InspectorRow,
         local: &str,
-    ) -> acacia_ui_api::UiElementId {
+    ) -> acacia_ui_api::UIElementId {
         let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
         document
@@ -108,7 +108,7 @@ pub(crate) mod fields {
             .element_handle("inspector-fields")
             .unwrap();
         app.world
-            .resource_mut::<acacia_ui_script::UiPresentationCommands>()
+            .resource_mut::<acacia_ui_script::UIPresentationCommands>()
             .set_scroll_offset(view, [0.0, offset]);
         for _ in 0..8 {
             app.update();
@@ -118,11 +118,11 @@ pub(crate) mod fields {
 
 pub(crate) mod field_focus {
     use super::*;
-    use acacia_ui_api::UiElementId;
+    use acacia_ui_api::UIElementId;
 
-    fn focused(app: &App) -> Option<UiElementId> {
+    fn focused(app: &App) -> Option<UIElementId> {
         app.world
-            .resource::<acacia_ui_script::UiPresentationSnapshot>()
+            .resource::<acacia_ui_script::UIPresentationSnapshot>()
             .documents()[0]
             .focused
             .get()
@@ -166,7 +166,7 @@ pub(crate) mod field_focus {
         entity: acacia_core::Entity,
         key: &str,
         local: &str,
-    ) -> UiElementId {
+    ) -> UIElementId {
         let rows = fields::panel(thread).rows;
         let index = rows.iter().position(|row| row.field_key == key).unwrap();
         fields::scroll(app, entity, index as f32 * 26.0);
@@ -217,7 +217,7 @@ pub(crate) mod notifications {
                 .width
                 .get()
         };
-        acacia_ui_mount::presentation_collection(document, acacia_ui_api::UiCollectionId::from_name("notifications"))
+        acacia_ui_mount::presentation_collection(document, acacia_ui_api::UICollectionId::from_name("notifications"))
             .unwrap()
             .iter()
             .map(|row| {
@@ -273,7 +273,7 @@ pub(crate) mod tooltips {
     pub(crate) fn hint(
         app: &mut App,
         entity: acacia_core::Entity,
-        element: acacia_ui_api::UiElementId,
+        element: acacia_ui_api::UIElementId,
     ) -> Option<String> {
         let point = center(app, entity, element);
         pointer_frame(app, point, false);

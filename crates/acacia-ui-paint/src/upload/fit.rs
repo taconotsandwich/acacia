@@ -16,7 +16,7 @@
 //! shader, and a fitting change costs a draw-list rebuild rather than an
 //! upload.
 
-use acacia_ui_api::UiObjectFit;
+use acacia_ui_api::UIObjectFit;
 
 use crate::instance::{UIBackgroundPositionAxis, UIImageGpuInstance, UIImageLength, UIObjectImageLayout};
 
@@ -58,21 +58,21 @@ impl UIObjectImageLayout {
 /// preserve, so every fit falls back to the quad. That is exactly what the
 /// engine drew before fitting existed, so an image's geometry never jumps
 /// while it waits for pixels; it settles when they arrive.
-pub(super) fn fit_size(fit: UiObjectFit, area: [f32; 2], natural: [f32; 2]) -> [f32; 2] {
-    if fit == UiObjectFit::Fill || !has_proportions(natural) {
+pub(super) fn fit_size(fit: UIObjectFit, area: [f32; 2], natural: [f32; 2]) -> [f32; 2] {
+    if fit == UIObjectFit::Fill || !has_proportions(natural) {
         return area;
     }
     match fit {
-        UiObjectFit::Fill => area,
-        UiObjectFit::None => natural,
-        UiObjectFit::Contain => scaled(natural, contain_scale(area, natural)),
-        UiObjectFit::Cover => {
+        UIObjectFit::Fill => area,
+        UIObjectFit::None => natural,
+        UIObjectFit::Contain => scaled(natural, contain_scale(area, natural)),
+        UIObjectFit::Cover => {
             let scale = (area[0] / natural[0]).max(area[1] / natural[1]);
             scaled(natural, scale)
         }
         // The smaller of `none` and `contain`: shrink as far as fitting asks,
         // never enlarge.
-        UiObjectFit::ScaleDown => scaled(natural, contain_scale(area, natural).min(1.0)),
+        UIObjectFit::ScaleDown => scaled(natural, contain_scale(area, natural).min(1.0)),
     }
 }
 

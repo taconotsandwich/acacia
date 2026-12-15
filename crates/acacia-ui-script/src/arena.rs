@@ -6,12 +6,12 @@
 //! either side agreeing on an address. This is the only place that turns a
 //! Rust value into such an offset and back.
 
-use acacia_ui_api::{AbiType, UiSliceRef, UiStringRef};
+use acacia_ui_api::{AbiType, UISliceRef, UIStringRef};
 
 /// A growable message arena.
 ///
 /// Offsets are indices into [`bytes`](Self::bytes), which is what
-/// `UiStringRef::offset` and `UiSliceRef::offset` mean for every record this
+/// `UIStringRef::offset` and `UISliceRef::offset` mean for every record this
 /// module writes.
 #[derive(Default, Debug, Clone, PartialEq, Eq)]
 pub struct UIMessageArena {
@@ -42,23 +42,23 @@ impl UIMessageArena {
     /// Copy `text` in and answer the reference that names it.
     ///
     /// The empty string is canonically the zero reference, so an empty write
-    /// costs no bytes and reads back as [`UiStringRef::EMPTY`].
-    pub fn push_str(&mut self, text: &str) -> UiStringRef {
+    /// costs no bytes and reads back as [`UIStringRef::EMPTY`].
+    pub fn push_str(&mut self, text: &str) -> UIStringRef {
         if text.is_empty() {
-            return UiStringRef::EMPTY;
+            return UIStringRef::EMPTY;
         }
         let offset = self.bytes.len() as u32;
         self.bytes.extend_from_slice(text.as_bytes());
-        UiStringRef {
+        UIStringRef {
             offset,
             byte_len: text.len() as u32,
         }
     }
 
     /// Encode `items` in and answer the reference that names them.
-    pub fn push_slice<T: AbiType>(&mut self, items: &[T]) -> UiSliceRef<T> {
+    pub fn push_slice<T: AbiType>(&mut self, items: &[T]) -> UISliceRef<T> {
         if items.is_empty() {
-            return UiSliceRef::EMPTY;
+            return UISliceRef::EMPTY;
         }
         let size = T::ABI_SIZE as usize;
         let start = self.bytes.len().next_multiple_of(T::ABI_ALIGN as usize);
@@ -68,13 +68,13 @@ impl UIMessageArena {
             let at = start + index * size;
             item.abi_write(&mut self.bytes[at..at + size]);
         }
-        UiSliceRef::new(offset, items.len() as u32)
+        UISliceRef::new(offset, items.len() as u32)
     }
 }
 
 /// The text `reference` names in `arena`, or `None` when it names bytes the
 /// arena does not hold or bytes that are not UTF-8.
-pub fn arena_str(arena: &[u8], reference: UiStringRef) -> Option<&str> {
+pub fn arena_str(arena: &[u8], reference: UIStringRef) -> Option<&str> {
     if reference.is_empty() {
         return Some("");
     }
@@ -85,7 +85,7 @@ pub fn arena_str(arena: &[u8], reference: UiStringRef) -> Option<&str> {
 
 /// The `count` records `reference` names in `arena`, decoded, or `None` when
 /// the arena does not hold them or one of them is not a valid record.
-pub fn arena_slice<T: AbiType>(arena: &[u8], reference: UiSliceRef<T>) -> Option<Vec<T>> {
+pub fn arena_slice<T: AbiType>(arena: &[u8], reference: UISliceRef<T>) -> Option<Vec<T>> {
     if reference.is_empty() {
         return Some(Vec::new());
     }

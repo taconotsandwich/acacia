@@ -356,7 +356,7 @@ impl Documents {
         self.center_of(canvas, element, id)
     }
 
-    fn center_of(&self, canvas: acacia_core::Entity, element: acacia_ui_api::UiElementId, what: &str) -> [f32; 2] {
+    fn center_of(&self, canvas: acacia_core::Entity, element: acacia_ui_api::UIElementId, what: &str) -> [f32; 2] {
         let store = self.app.world.resource::<UIDocumentStore>();
         let document = store.get(canvas).unwrap();
         let rect = acacia_ui_mount::presentation_element_rect(&self.app.world, document, element).unwrap();
@@ -382,7 +382,7 @@ impl Documents {
 
     /// Scroll the element into view, clear of the scrollbars along the edges
     /// of the page it is on, and let the layout settle.
-    fn reveal(&mut self, canvas: acacia_core::Entity, element: acacia_ui_api::UiElementId) {
+    fn reveal(&mut self, canvas: acacia_core::Entity, element: acacia_ui_api::UIElementId) {
         {
             let store = self.app.world.resource_mut::<UIDocumentStore>();
             let document = store.get_mut(canvas).unwrap();
@@ -391,8 +391,8 @@ impl Documents {
                 None,
                 canvas,
                 element,
-                acacia_ui_api::UiScrollAlignment::Center,
-                acacia_ui_api::UiScrollAlignment::Nearest,
+                acacia_ui_api::UIScrollAlignment::Center,
+                acacia_ui_api::UIScrollAlignment::Nearest,
             )
             .unwrap();
         }
@@ -411,7 +411,7 @@ impl Documents {
         self.center_of(canvas, element, id)
     }
 
-    fn press(&mut self, canvas: acacia_core::Entity, element: acacia_ui_api::UiElementId, what: &str) {
+    fn press(&mut self, canvas: acacia_core::Entity, element: acacia_ui_api::UIElementId, what: &str) {
         self.reveal(canvas, element);
         let center = self.center_of(canvas, element, what);
         pointer_frame(&mut self.app, center, true);

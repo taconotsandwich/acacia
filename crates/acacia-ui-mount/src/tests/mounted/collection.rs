@@ -1,9 +1,9 @@
-use acacia_ui_api::{UiCollectionFieldId, UiCollectionId, UiCommandError};
+use acacia_ui_api::{UICollectionFieldId, UICollectionId, UICommandError};
 use acacia_ui_layout::DirtyFlags;
 use std::sync::Arc;
 
 use crate::{
-    MountedUIInstance, UIBindingValue, UIHandleRefusal, UISelectionKey, UiCollectionChange, UiCollectionRecord,
+    MountedUIInstance, UIBindingValue, UICollectionChange, UICollectionRecord, UIHandleRefusal, UISelectionKey,
     apply_presentation_collection_diff, presentation_collection, replace_presentation_collection,
 };
 
@@ -17,22 +17,22 @@ const MARKUP: &str = r#"<html><head><template name="row">
     <div id="list" aria-multiselectable="true" acacia-items="rows" acacia-item-template="row"></div>
     </body></html>"#;
 
-fn collection() -> UiCollectionId {
-    UiCollectionId::from_name("rows")
+fn collection() -> UICollectionId {
+    UICollectionId::from_name("rows")
 }
 fn key(value: i64) -> UISelectionKey {
     UISelectionKey::Integer(value)
 }
-fn record(value: i64, label: &str) -> UiCollectionRecord {
-    UiCollectionRecord::new(
+fn record(value: i64, label: &str) -> UICollectionRecord {
+    UICollectionRecord::new(
         key(value),
         vec![
             (
-                UiCollectionFieldId::from_name("label"),
+                UICollectionFieldId::from_name("label"),
                 UIBindingValue::text(label.into()),
             ),
             (
-                UiCollectionFieldId::from_name("checked"),
+                UICollectionFieldId::from_name("checked"),
                 UIBindingValue::boolean(false),
             ),
         ],
@@ -41,7 +41,7 @@ fn record(value: i64, label: &str) -> UiCollectionRecord {
 fn mount() -> MountedUIInstance {
     MountedUIInstance::new(Arc::new(crate::test_support::document(MARKUP)), None)
 }
-fn item(state: &MountedUIInstance, value: i64, local_id: &str) -> acacia_ui_api::UiElementId {
+fn item(state: &MountedUIInstance, value: i64, local_id: &str) -> acacia_ui_api::UIElementId {
     state
         .collection_item_handle(state.element_handle("list").unwrap(), &key(value), local_id)
         .unwrap()
@@ -105,7 +105,7 @@ fn collection_reorder_keeps_keyed_handles_focus_selection_and_local_edits() {
     apply_presentation_collection_diff(
         &mut state,
         collection(),
-        &[UiCollectionChange::Move {
+        &[UICollectionChange::Move {
             key: key(1),
             after: Some(key(2)),
         }],
@@ -120,10 +120,10 @@ fn collection_reorder_keeps_keyed_handles_focus_selection_and_local_edits() {
     apply_presentation_collection_diff(
         &mut state,
         collection(),
-        &[UiCollectionChange::Update {
+        &[UICollectionChange::Update {
             key: key(1),
             fields: vec![(
-                UiCollectionFieldId::from_name("label"),
+                UICollectionFieldId::from_name("label"),
                 UIBindingValue::text("server edit".into()),
             )],
         }],
@@ -149,7 +149,7 @@ fn collection_recycling_invalidates_handles_and_resets_all_row_presentation() {
     let node_count = state.nodes.len();
     replace_presentation_collection(&mut state, collection(), vec![]).unwrap();
     assert_eq!(state.resolve(old), Err(UIHandleRefusal::Stale));
-    assert_eq!(state.identify(old_node), acacia_ui_api::UiElementId::NONE);
+    assert_eq!(state.identify(old_node), acacia_ui_api::UIElementId::NONE);
     assert_eq!(state.focused_node, None);
     assert!(!state.view().is_displayed(old_node));
     replace_presentation_collection(&mut state, collection(), vec![record(2, "new")]).unwrap();
@@ -183,7 +183,7 @@ fn invalid_collection_batches_leave_records_topology_and_damage_unchanged() {
     let mut unknown = record(2, "second");
     unknown
         .fields
-        .push((UiCollectionFieldId::from_name("absent"), UIBindingValue::boolean(true)));
+        .push((UICollectionFieldId::from_name("absent"), UIBindingValue::boolean(true)));
     let mut wrong = record(2, "second");
     wrong.fields[0].1 = UIBindingValue::number(f64::NAN);
     for records in [
@@ -204,34 +204,34 @@ fn invalid_collection_batches_leave_records_topology_and_damage_unchanged() {
             &mut state,
             collection(),
             &[
-                UiCollectionChange::Remove { key: key(1) },
-                UiCollectionChange::Move {
+                UICollectionChange::Remove { key: key(1) },
+                UICollectionChange::Move {
                     key: key(1),
                     after: None
                 },
             ]
         ),
-        Err(UiCommandError::TransactionRejected)
+        Err(UICommandError::TransactionRejected)
     );
     assert_eq!(
         apply_presentation_collection_diff(
             &mut state,
             collection(),
-            &[UiCollectionChange::Update {
+            &[UICollectionChange::Update {
                 key: key(1),
                 fields: vec![
                     (
-                        UiCollectionFieldId::from_name("label"),
+                        UICollectionFieldId::from_name("label"),
                         UIBindingValue::text("a".into())
                     ),
                     (
-                        UiCollectionFieldId::from_name("label"),
+                        UICollectionFieldId::from_name("label"),
                         UIBindingValue::text("b".into())
                     )
                 ]
             },]
         ),
-        Err(UiCommandError::TransactionRejected)
+        Err(UICommandError::TransactionRejected)
     );
     assert_eq!(presentation_collection(&state, collection()), Ok(original));
     assert!(state.nodes.iter().all(|node| node.dirty.is_empty()));
@@ -300,8 +300,8 @@ fn releasing_item_with_hovered_tooltip_invoker_or_popup_clears_tooltip_hover() {
     <div id="tip_list" acacia-items="tip_rows" acacia-item-template="tip_row"></div>
     </body></html>"#;
     let mut state = MountedUIInstance::new(Arc::new(crate::test_support::document(html)), None);
-    let inv_collection = UiCollectionId::from_name("inv_rows");
-    let tip_collection = UiCollectionId::from_name("tip_rows");
+    let inv_collection = UICollectionId::from_name("inv_rows");
+    let tip_collection = UICollectionId::from_name("tip_rows");
     let doc_tip = state.find_authored_node("doc_tip").unwrap();
     let doc_btn = state.find_authored_node("doc_btn").unwrap();
     let inv_list = state.element_handle("inv_list").unwrap();
@@ -310,7 +310,7 @@ fn releasing_item_with_hovered_tooltip_invoker_or_popup_clears_tooltip_hover() {
     replace_presentation_collection(
         &mut state,
         inv_collection,
-        vec![UiCollectionRecord::new(key(1), Vec::new())],
+        vec![UICollectionRecord::new(key(1), Vec::new())],
     )
     .unwrap();
     let inv_btn = state
@@ -329,7 +329,7 @@ fn releasing_item_with_hovered_tooltip_invoker_or_popup_clears_tooltip_hover() {
     replace_presentation_collection(
         &mut state,
         tip_collection,
-        vec![UiCollectionRecord::new(key(2), Vec::new())],
+        vec![UICollectionRecord::new(key(2), Vec::new())],
     )
     .unwrap();
     let tip_box = state
@@ -354,13 +354,13 @@ fn collection_focus_step_moves_between_list_view_rows() {
     <acacia-list-view id="rows" acacia-items="rows" acacia-item-template="item"></acacia-list-view>
     </body></html>"#;
     let mut state = MountedUIInstance::new(Arc::new(crate::test_support::document(html)), None);
-    let collection_id = UiCollectionId::from_name("rows");
+    let collection_id = UICollectionId::from_name("rows");
     replace_presentation_collection(
         &mut state,
         collection_id,
         vec![
-            UiCollectionRecord::new(key(1), Vec::new()),
-            UiCollectionRecord::new(key(2), Vec::new()),
+            UICollectionRecord::new(key(1), Vec::new()),
+            UICollectionRecord::new(key(2), Vec::new()),
         ],
     )
     .unwrap();
@@ -373,11 +373,11 @@ fn collection_focus_step_moves_between_list_view_rows() {
         .unwrap();
     state.focused_node = Some(row1);
     assert_eq!(
-        crate::systems::focus::order::collection_focus_step(&mut state, acacia_ui_api::UiFocusDirection::Down),
+        crate::systems::focus::order::collection_focus_step(&mut state, acacia_ui_api::UIFocusDirection::Down),
         Some(Some(row2))
     );
     assert_eq!(
-        crate::systems::focus::order::collection_focus_step(&mut state, acacia_ui_api::UiFocusDirection::Right),
+        crate::systems::focus::order::collection_focus_step(&mut state, acacia_ui_api::UIFocusDirection::Right),
         None
     );
 }

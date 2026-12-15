@@ -12,7 +12,7 @@ use acacia_window::{WindowInputFrames, WindowMenuEntry, WindowMenus};
 const OUTPUT: &str = "33333333-3333-4333-8333-333333333333";
 const INPUT: &str = "55555555-5555-4555-8555-555555555555";
 
-fn element(app: &App, entity: acacia_core::Entity, id: &str) -> acacia_ui_api::UiElementId {
+fn element(app: &App, entity: acacia_core::Entity, id: &str) -> acacia_ui_api::UIElementId {
     let store = app.world.resource::<UIDocumentStore>();
     store.get(entity).unwrap().element_handle(id).unwrap()
 }
@@ -47,9 +47,9 @@ fn zoom(thread: &SessionThread) -> f32 {
         .zoom
 }
 
-fn focused(app: &App, entity: acacia_core::Entity) -> Option<acacia_ui_api::UiElementId> {
+fn focused(app: &App, entity: acacia_core::Entity) -> Option<acacia_ui_api::UIElementId> {
     app.world
-        .resource::<acacia_ui_script::UiPresentationSnapshot>()
+        .resource::<acacia_ui_script::UIPresentationSnapshot>()
         .documents()
         .iter()
         .find(|document| document.canvas == entity)

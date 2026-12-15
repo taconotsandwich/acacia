@@ -12,7 +12,7 @@ use acacia_ui_mount::popup::UIPopupBehavior;
 
 use acacia_ecs::World;
 
-use acacia_ui_api::{UiActionPayloadData, UiEventId, UiEventPhase, UiPropertyId};
+use acacia_ui_api::{UIActionPayloadData, UIEventId, UIEventPhase, UIPropertyId};
 
 use acacia_ui_mount::mounted::UIDocumentStore;
 
@@ -60,7 +60,7 @@ pub mod popup_authored;
 pub mod panels;
 
 /// Runs the full bare-world UI input cycle across `acacia-window`,
-/// `acacia-input`'s `UiInputPort`, and `acacia-ui-input`.
+/// `acacia-input`'s `UIInputPort`, and `acacia-ui-input`.
 pub fn step_ui_input(world: &mut World) {
     acacia_window::sync_window_input_feed(world);
     acacia_input::sync_world_ui_input_port(world);

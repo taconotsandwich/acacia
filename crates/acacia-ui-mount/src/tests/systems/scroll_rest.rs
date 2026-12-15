@@ -30,16 +30,16 @@ fn a_programmatic_scroll_nothing_holds_rests_on_the_frame_it_moved() {
     }
     ui_motion_frame_system(&mut world);
 
-    let scrolls: Vec<(u32, UiEventPhase)> = world
+    let scrolls: Vec<(u32, UIEventPhase)> = world
         .resource::<acacia_events::EngineEventQueue>()
         .current_frame_ui_actions()
         .iter()
-        .filter(|record| record.event.event == UiEventId::Scroll)
+        .filter(|record| record.event.event == UIEventId::Scroll)
         .map(|record| (record.node, record.event.phase))
         .collect();
     assert_eq!(
         scrolls,
-        [(viewport, UiEventPhase::Update), (viewport, UiEventPhase::End)]
+        [(viewport, UIEventPhase::Update), (viewport, UIEventPhase::End)]
     );
 }
 

@@ -5,9 +5,9 @@ use acacia_input::InputResource;
 use acacia_loader::AssetServer;
 use acacia_loader::catalog::TomlCatalog;
 use acacia_loader::loader::{AssetLoader, LoadContext};
-use acacia_ui_api::audio_cue::UiAudioCuePlayer;
+use acacia_ui_api::audio_cue::UIAudioCuePlayer;
 use acacia_ui_core::{CompiledUIDocument, CompiledUIDocumentLoader};
-use acacia_ui_mount::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UiCanvas};
+use acacia_ui_mount::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas};
 use acacia_window::{PRIMARY_WINDOW_ID, WindowInputFrames, WindowState};
 
 use crate::RuntimeConfig;
@@ -94,7 +94,7 @@ fn ui_hover_and_click_cues_play_through_acacia_audio_and_render_pcm_samples() {
     start_audio_output(&mut app, &config);
     add_platform_tail_plugins(&mut app, &config);
 
-    assert!(app.world.resource::<UiAudioCuePlayer>().has_port());
+    assert!(app.world.resource::<UIAudioCuePlayer>().has_port());
 
     let hover_id = AssetId::new();
     let click_id = AssetId::new();
@@ -129,7 +129,7 @@ fn ui_hover_and_click_cues_play_through_acacia_audio_and_render_pcm_samples() {
     let entity = app.world.spawn();
     app.world.add_component(
         entity,
-        UiCanvas {
+        UICanvas {
             document: compile_doc(&markup),
             mode: RenderMode::ScreenSpaceOverlay,
             scale_mode: CanvasScaleMode::ConstantPixelSize,

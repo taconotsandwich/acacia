@@ -41,7 +41,7 @@ pub(crate) fn drive_contacts(world: &mut World, contacts: &[(u64, [f32; 2], bool
     }
 }
 
-pub(crate) fn frame_pan(world: &World, kind: (UiEventId, UiEventPhase)) -> (u32, acacia_ui_api::UiPointerFacts) {
+pub(crate) fn frame_pan(world: &World, kind: (UIEventId, UIEventPhase)) -> (u32, acacia_ui_api::UIPointerFacts) {
     let stream = world.resource::<acacia_events::EngineEventQueue>();
     let actions = stream.current_frame_ui_actions();
     let record = actions
@@ -49,7 +49,7 @@ pub(crate) fn frame_pan(world: &World, kind: (UiEventId, UiEventPhase)) -> (u32,
         .find(|record| record.event.what() == kind)
         .unwrap_or_else(|| panic!("{kind:?} should be published, got {:?}", frame_kinds(world)));
     match record.event.payload.data() {
-        Ok(UiActionPayloadData::Pointer(facts)) => (record.node, facts),
+        Ok(UIActionPayloadData::Pointer(facts)) => (record.node, facts),
         other => panic!("a pan action must carry pointer facts, got {other:?}"),
     }
 }
@@ -60,7 +60,7 @@ pub(crate) fn drag_starts_pan(
     inner_css: &str,
     from: [f32; 2],
     to: [f32; 2],
-) -> Vec<(UiEventId, UiEventPhase)> {
+) -> Vec<(UIEventId, UIEventPhase)> {
     let (mut world, _entity) = gesture_canvas(surface_css, inner_css);
     drive_contacts(&mut world, &[(1, from, true)]);
     route_frame(&mut world);
@@ -78,13 +78,13 @@ pub fn a_pan_is_confined_to_the_axis_the_element_permits() {
     route_frame(&mut world);
     let kinds = frame_kinds(&world);
     assert!(
-        kinds.contains(&(UiEventId::Pan, UiEventPhase::Start)),
+        kinds.contains(&(UIEventId::Pan, UIEventPhase::Start)),
         "travel along the permitted axis starts the pan, got {kinds:?}"
     );
 
     drive_contacts(&mut world, &[(1, [100.0, 100.0], true)]);
     route_frame(&mut world);
-    let (_node, moved) = frame_pan(&world, (UiEventId::Pan, UiEventPhase::Update));
+    let (_node, moved) = frame_pan(&world, (UIEventId::Pan, UIEventPhase::Update));
     assert_eq!(
         [moved.delta_x, moved.delta_y],
         [0.0, 40.0],

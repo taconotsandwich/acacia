@@ -1,4 +1,4 @@
-use acacia_ui_api::input_port::{UiInputComposition, UiInputTextEvent};
+use acacia_ui_api::input_port::{UIInputComposition, UIInputTextEvent};
 use acacia_ui_text::TextComposition;
 
 use super::*;
@@ -14,46 +14,46 @@ use acacia_ui_mount::systems::controls::field_edit::{apply_op, clear_text_compos
 /// answer at once, in the frame focus moved in, so whatever runs after input in
 /// that frame -- a script deciding whether a key belongs to a field -- reads
 /// the focus the press just gave.
-/// Infer semantic [`UiTextInputPurpose`] from HTML `<input>`/`<textarea>` `type` or `inputmode`.
+/// Infer semantic [`UITextInputPurpose`] from HTML `<input>`/`<textarea>` `type` or `inputmode`.
 pub fn element_text_input_purpose(
     view: acacia_ui_mount::mounted::MountedDom<'_>,
     control: u32,
-) -> acacia_ui_api::input_port::UiTextInputPurpose {
-    use acacia_ui_api::input_port::UiTextInputPurpose;
+) -> acacia_ui_api::input_port::UITextInputPurpose {
+    use acacia_ui_api::input_port::UITextInputPurpose;
     if view
         .value(control, "type")
         .is_some_and(|v| v.trim().eq_ignore_ascii_case("password"))
     {
-        return UiTextInputPurpose::Password;
+        return UITextInputPurpose::Password;
     }
     if let Some(mode) = view.value(control, "inputmode").map(|s| s.trim().to_ascii_lowercase()) {
         return match mode.as_str() {
-            "numeric" => UiTextInputPurpose::Number,
-            "decimal" => UiTextInputPurpose::Decimal,
-            "tel" => UiTextInputPurpose::Phone,
-            "email" => UiTextInputPurpose::Email,
-            "url" => UiTextInputPurpose::Url,
-            "search" => UiTextInputPurpose::Search,
-            _ => UiTextInputPurpose::Text,
+            "numeric" => UITextInputPurpose::Number,
+            "decimal" => UITextInputPurpose::Decimal,
+            "tel" => UITextInputPurpose::Phone,
+            "email" => UITextInputPurpose::Email,
+            "url" => UITextInputPurpose::Url,
+            "search" => UITextInputPurpose::Search,
+            _ => UITextInputPurpose::Text,
         };
     }
     if let Some(kind) = view.value(control, "type").map(|s| s.trim().to_ascii_lowercase()) {
         return match kind.as_str() {
-            "number" => UiTextInputPurpose::Number,
-            "email" => UiTextInputPurpose::Email,
-            "url" => UiTextInputPurpose::Url,
-            "search" => UiTextInputPurpose::Search,
-            "tel" => UiTextInputPurpose::Phone,
-            _ => UiTextInputPurpose::Text,
+            "number" => UITextInputPurpose::Number,
+            "email" => UITextInputPurpose::Email,
+            "url" => UITextInputPurpose::Url,
+            "search" => UITextInputPurpose::Search,
+            "tel" => UITextInputPurpose::Phone,
+            _ => UITextInputPurpose::Text,
         };
     }
-    UiTextInputPurpose::Text
+    UITextInputPurpose::Text
 }
 
 pub(super) fn to_window_purpose(
-    purpose: acacia_ui_api::input_port::UiTextInputPurpose,
+    purpose: acacia_ui_api::input_port::UITextInputPurpose,
 ) -> acacia_window::TextInputPurpose {
-    use acacia_ui_api::input_port::UiTextInputPurpose as P;
+    use acacia_ui_api::input_port::UITextInputPurpose as P;
     match purpose {
         P::Text => acacia_window::TextInputPurpose::Text,
         P::Number => acacia_window::TextInputPurpose::Number,
@@ -71,7 +71,7 @@ pub(super) fn sync_window_text_input(
     window: acacia_window::WindowId,
     any_focused_input: bool,
     candidate_area: Option<acacia_core::Rect>,
-    purpose: acacia_ui_api::input_port::UiTextInputPurpose,
+    purpose: acacia_ui_api::input_port::UITextInputPurpose,
 ) {
     let claim = any_focused_input.then_some(acacia_window::TextInputClaim {
         candidate_area,
@@ -152,19 +152,19 @@ pub(super) fn place_caret(
 pub(super) fn apply_text_input_frame(
     state: &mut MountedUIInstance,
     focused: u32,
-    events: &[UiInputTextEvent],
-    composition: &UiInputComposition,
+    events: &[UIInputTextEvent],
+    composition: &UIInputComposition,
     keys: TextEditKeys,
     cancel_composition: bool,
 ) -> Option<String> {
     let before = state.direct_text_content(focused);
     for event in events {
         match event {
-            UiInputTextEvent::Committed(text) | UiInputTextEvent::KeyText(text) => {
+            UIInputTextEvent::Committed(text) | UIInputTextEvent::KeyText(text) => {
                 apply_op(state, focused, TextFieldOp::Commit(text));
             }
-            UiInputTextEvent::CompositionEnded => clear_text_composition(state, focused),
-            UiInputTextEvent::CompositionStarted | UiInputTextEvent::CompositionUpdated { .. } => {}
+            UIInputTextEvent::CompositionEnded => clear_text_composition(state, focused),
+            UIInputTextEvent::CompositionStarted | UIInputTextEvent::CompositionUpdated { .. } => {}
         }
     }
 
@@ -213,7 +213,7 @@ fn apply_edit_keys(state: &mut MountedUIInstance, focused: u32, mut keys: TextEd
 
 /// Hand the platform's composition state to the field, which is the only place
 /// a preedit is kept.
-fn sync_text_composition(state: &mut MountedUIInstance, focused: u32, composition: &UiInputComposition) {
+fn sync_text_composition(state: &mut MountedUIInstance, focused: u32, composition: &UIInputComposition) {
     if !composition.active || composition.preedit.is_empty() {
         clear_text_composition(state, focused);
         return;

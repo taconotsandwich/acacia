@@ -84,7 +84,7 @@ fn screen_stack_push_replace_pop_restores_focus_and_visibility() {
 
 #[test]
 fn input_prompt_sync_updates_runtime_text_and_glyph_asset_across_devices() {
-    use acacia_ui_api::input_port::{UiInputDeviceKind, UiInputPort, UiInputPromptInfo};
+    use acacia_ui_api::input_port::{UIInputDeviceKind, UIInputPort, UIInputPromptInfo};
     use acacia_ui_paint::UIImageSource;
 
     let doc = crate::test_support::document(
@@ -96,7 +96,7 @@ fn input_prompt_sync_updates_runtime_text_and_glyph_asset_across_devices() {
     );
     let mut world = World::new();
     world.insert_resource(UIDocumentStore::new());
-    world.insert_resource(UiInputPort::default());
+    world.insert_resource(UIInputPort::default());
     let canvas_entity = world.spawn();
     world
         .resource_mut::<UIDocumentStore>()
@@ -104,11 +104,11 @@ fn input_prompt_sync_updates_runtime_text_and_glyph_asset_across_devices() {
 
     let xbox_glyph = uuid::Uuid::new_v4();
     let ps_glyph = uuid::Uuid::new_v4();
-    world.resource_mut::<UiInputPort>().set_prompts(
+    world.resource_mut::<UIInputPort>().set_prompts(
         Some("Xbox".to_owned()),
-        UiInputDeviceKind::Gamepad,
+        UIInputDeviceKind::Gamepad,
         vec![
-            UiInputPromptInfo {
+            UIInputPromptInfo {
                 action: "UI/Submit".to_owned(),
                 scheme: None,
                 active_scheme: Some("Xbox".to_owned()),
@@ -116,9 +116,9 @@ fn input_prompt_sync_updates_runtime_text_and_glyph_asset_across_devices() {
                 display_name: "A".to_owned(),
                 control_path: Some("Gamepad/South".to_owned()),
                 glyph_asset_id: Some(*xbox_glyph.as_bytes()),
-                device_kind: UiInputDeviceKind::Gamepad,
+                device_kind: UIInputDeviceKind::Gamepad,
             },
-            UiInputPromptInfo {
+            UIInputPromptInfo {
                 action: "UI/Submit".to_owned(),
                 scheme: Some("PlayStation".to_owned()),
                 active_scheme: Some("PlayStation".to_owned()),
@@ -126,7 +126,7 @@ fn input_prompt_sync_updates_runtime_text_and_glyph_asset_across_devices() {
                 display_name: "Cross".to_owned(),
                 control_path: Some("Gamepad/South".to_owned()),
                 glyph_asset_id: Some(*ps_glyph.as_bytes()),
-                device_kind: UiInputDeviceKind::Gamepad,
+                device_kind: UIInputDeviceKind::Gamepad,
             },
         ],
     );
@@ -153,11 +153,11 @@ fn input_prompt_sync_updates_runtime_text_and_glyph_asset_across_devices() {
     };
 
     // Switch active device to KeyboardMouse -> #active updates live to Enter, while #ps keeps Cross.
-    world.resource_mut::<UiInputPort>().set_prompts(
+    world.resource_mut::<UIInputPort>().set_prompts(
         Some("KeyboardMouse".to_owned()),
-        UiInputDeviceKind::KeyboardMouse,
+        UIInputDeviceKind::KeyboardMouse,
         vec![
-            UiInputPromptInfo {
+            UIInputPromptInfo {
                 action: "UI/Submit".to_owned(),
                 scheme: None,
                 active_scheme: Some("KeyboardMouse".to_owned()),
@@ -165,9 +165,9 @@ fn input_prompt_sync_updates_runtime_text_and_glyph_asset_across_devices() {
                 display_name: "Enter".to_owned(),
                 control_path: Some("Keyboard/Enter".to_owned()),
                 glyph_asset_id: None,
-                device_kind: UiInputDeviceKind::KeyboardMouse,
+                device_kind: UIInputDeviceKind::KeyboardMouse,
             },
-            UiInputPromptInfo {
+            UIInputPromptInfo {
                 action: "UI/Submit".to_owned(),
                 scheme: Some("PlayStation".to_owned()),
                 active_scheme: Some("PlayStation".to_owned()),
@@ -175,7 +175,7 @@ fn input_prompt_sync_updates_runtime_text_and_glyph_asset_across_devices() {
                 display_name: "Cross".to_owned(),
                 control_path: Some("Gamepad/South".to_owned()),
                 glyph_asset_id: Some(*ps_glyph.as_bytes()),
-                device_kind: UiInputDeviceKind::Gamepad,
+                device_kind: UIInputDeviceKind::Gamepad,
             },
         ],
     );

@@ -13,11 +13,11 @@ use acacia_window::{
 };
 use {
     acacia_ui::UIPlugin,
-    acacia_ui_api::UiElementId,
+    acacia_ui_api::UIElementId,
     acacia_ui_core::{CompiledUIDocument, CompiledUIDocumentLoader},
     acacia_ui_mount::{
-        CanvasScaleMode, CanvasScreenMatchMode, MountedUIInstance, RenderMode, UIActionRecord, UIDocumentStore,
-        UiCanvas,
+        CanvasScaleMode, CanvasScreenMatchMode, MountedUIInstance, RenderMode, UIActionRecord, UICanvas,
+        UIDocumentStore,
     },
 };
 
@@ -102,7 +102,7 @@ impl Fixture {
         })
     }
 
-    pub fn handle(&self, name: &str) -> UiElementId {
+    pub fn handle(&self, name: &str) -> UIElementId {
         self.state().element_handle(name).unwrap()
     }
 
@@ -210,8 +210,8 @@ impl Fixture {
     }
 }
 
-fn canvas(document: Handle<CompiledUIDocument>, target_window: WindowId) -> UiCanvas {
-    UiCanvas {
+fn canvas(document: Handle<CompiledUIDocument>, target_window: WindowId) -> UICanvas {
+    UICanvas {
         document,
         target_window,
         mode: RenderMode::ScreenSpaceOverlay,

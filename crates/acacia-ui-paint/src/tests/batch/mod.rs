@@ -1,5 +1,5 @@
 use super::*;
-use acacia_ui_api::UiImageSampler;
+use acacia_ui_api::UIImageSampler;
 
 #[test]
 fn new_draw_list_is_empty() {
@@ -21,7 +21,7 @@ fn clear_resets_draw_list() {
         instance_count: 1,
         clip: ClipId::ROOT,
         image_source: None,
-        image_sampler: UiImageSampler::default(),
+        image_sampler: UIImageSampler::default(),
         transform: None,
         view_slot: 0,
     });
@@ -42,7 +42,7 @@ fn gradient_quad(stop_start: u32, stop_count: u32) -> crate::instance::UIGradien
         corner_radii: [0.0; 4],
         color: [1.0; 4],
         geometry: crate::gradient::GradientGeometry::Linear {
-            angle: acacia_ui_api::UiAngle::ZERO,
+            angle: acacia_ui_api::UIAngle::ZERO,
         },
         stop_start,
         stop_count,
@@ -68,7 +68,7 @@ fn a_gradient_quad_names_its_stops_in_the_draw_list() {
         },
     ];
     let geometry = crate::gradient::GradientGeometry::Linear {
-        angle: acacia_ui_api::UiAngle::ZERO,
+        angle: acacia_ui_api::UIAngle::ZERO,
     };
     let gradient = NormalizedGradient::normalize(geometry, &stops).expect("two stops normalize");
 

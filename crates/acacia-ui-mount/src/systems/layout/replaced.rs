@@ -144,7 +144,7 @@ fn resolve_replaced_size(
     view: MountedDom<'_>,
     idx: u32,
     canvas: Entity,
-    element: crate::UiElementId,
+    element: crate::UIElementId,
     asset_server: Option<&AssetServer>,
     metrics: &UIImageMetrics,
     element_images: Option<&UIElementImages>,
@@ -234,7 +234,7 @@ fn vector_size_by_key(asset_server: Option<&AssetServer>, key: &str) -> Option<[
 
 fn element_image_size(
     canvas: Entity,
-    element: crate::UiElementId,
+    element: crate::UIElementId,
     element_images: Option<&UIElementImages>,
     render_targets: Option<&RenderTextureRegistry>,
     textures: Option<&RuntimeTextureRegistry>,

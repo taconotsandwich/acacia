@@ -1,6 +1,6 @@
 use super::*;
 use crate::instance::{UIImageInstance, UIImagePlacement, UIImageSource, UIRectInstance, UITextInstance};
-use acacia_ui_api::UiImageSampler;
+use acacia_ui_api::UIImageSampler;
 
 #[test]
 fn empty_paint_list_produces_no_batches() {
@@ -62,7 +62,7 @@ fn images_split_batches_by_key() {
             color: [1.0; 4],
         },
         placement: UIImagePlacement::Authored,
-        sampler: UiImageSampler::default(),
+        sampler: UIImageSampler::default(),
     });
     list.images.push(UIImageInstance {
         source: UIImageSource::Asset("ui/b.png".to_string()),
@@ -74,7 +74,7 @@ fn images_split_batches_by_key() {
             color: [1.0; 4],
         },
         placement: UIImagePlacement::Authored,
-        sampler: UiImageSampler::default(),
+        sampler: UIImageSampler::default(),
     });
 
     let painter = UIPainter::new();
@@ -100,9 +100,9 @@ fn images_split_batches_by_key() {
 fn images_split_batches_by_sampler() {
     let mut list = PaintList::new();
     for (x, sampler) in [
-        (0.0, UiImageSampler::Smooth),
-        (8.0, UiImageSampler::Pixelated),
-        (16.0, UiImageSampler::Pixelated),
+        (0.0, UIImageSampler::Smooth),
+        (8.0, UIImageSampler::Pixelated),
+        (16.0, UIImageSampler::Pixelated),
     ] {
         list.images.push(UIImageInstance {
             source: UIImageSource::Asset("ui/a.png".to_string()),
@@ -126,7 +126,7 @@ fn images_split_batches_by_sampler() {
             .iter()
             .map(|batch| (batch.image_sampler, batch.instance_count))
             .collect::<Vec<_>>(),
-        vec![(UiImageSampler::Smooth, 1), (UiImageSampler::Pixelated, 2)],
+        vec![(UIImageSampler::Smooth, 1), (UIImageSampler::Pixelated, 2)],
         "the policy splits the batch, and a run of one policy still coalesces"
     );
     assert!(

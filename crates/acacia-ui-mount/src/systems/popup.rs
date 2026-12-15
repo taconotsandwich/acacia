@@ -17,7 +17,7 @@
 use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_ui_api::{
-    UiActionModifiers, UiActionPayloadData, UiActionPopup, UiEventId, UiEventPhase, UiPopupPlacement, UiPopupReason,
+    UIActionModifiers, UIActionPayloadData, UIActionPopup, UIEventId, UIEventPhase, UIPopupPlacement, UIPopupReason,
 };
 
 use crate::action_events::UIActionSink;
@@ -67,7 +67,7 @@ fn reconcile(state: &mut MountedUIInstance, mut stream: Option<&mut UIActionSink
         let up = state.popups.is_open(node);
         match (authored::is_open(state.view(), node), up) {
             (true, false) => {
-                open(state, stream.as_deref_mut(), canvas, node, UiActionModifiers::default());
+                open(state, stream.as_deref_mut(), canvas, node, UIActionModifiers::default());
             }
             (false, true) => {
                 close(
@@ -75,14 +75,14 @@ fn reconcile(state: &mut MountedUIInstance, mut stream: Option<&mut UIActionSink
                     stream.as_deref_mut(),
                     canvas,
                     node,
-                    UiPopupReason::Programmatic,
-                    UiActionModifiers::default(),
+                    UIPopupReason::Programmatic,
+                    UIActionModifiers::default(),
                 );
             }
             _ => {}
         }
     }
-    crate::systems::controls::panels::flush_toggle_events(state, stream, canvas, UiActionModifiers::default());
+    crate::systems::controls::panels::flush_toggle_events(state, stream, canvas, UIActionModifiers::default());
 }
 
 /// What one open asks for: where the popup goes, what it belongs to, why it is
@@ -99,9 +99,9 @@ pub struct PopupOpening {
     /// The node it was raised from, whose innermost popup owns it.
     pub within: Option<u32>,
     /// Why it is opening.
-    pub reason: UiPopupReason,
+    pub reason: UIPopupReason,
     /// Where it opens relative to its anchor.
-    pub placement: UiPopupPlacement,
+    pub placement: UIPopupPlacement,
     /// What it owns while it is up, and what closes it.
     pub behavior: UIPopupBehavior,
 }
@@ -113,17 +113,17 @@ impl PopupOpening {
     /// itself, which is the only box a popup with no anchor can be placed by.
     /// Collision handling then settles it, so it lands somewhere on screen
     /// rather than nowhere.
-    pub fn authored(state: &MountedUIInstance, node: u32, reason: UiPopupReason) -> Self {
+    pub fn authored(state: &MountedUIInstance, node: u32, reason: UIPopupReason) -> Self {
         Self::with_behavior(state, node, reason, authored::behavior(state.view(), node))
     }
 
     /// What the document says about opening `node` as a modal popup (`open_modal`,
     /// `TryOpenModal`, `command="show-modal"`).
-    pub fn authored_modal(state: &MountedUIInstance, node: u32, reason: UiPopupReason) -> Self {
+    pub fn authored_modal(state: &MountedUIInstance, node: u32, reason: UIPopupReason) -> Self {
         Self::with_behavior(state, node, reason, authored::modal_behavior(state.view(), node))
     }
 
-    fn with_behavior(state: &MountedUIInstance, node: u32, reason: UiPopupReason, behavior: UIPopupBehavior) -> Self {
+    fn with_behavior(state: &MountedUIInstance, node: u32, reason: UIPopupReason, behavior: UIPopupBehavior) -> Self {
         let anchor = authored::anchor(state, node).unwrap_or(UIPopupAnchor::Element(state.root()));
         Self {
             anchor,
@@ -144,9 +144,9 @@ pub fn open(
     stream: Option<&mut UIActionSink<'_>>,
     canvas: Entity,
     node: u32,
-    modifiers: UiActionModifiers,
+    modifiers: UIActionModifiers,
 ) -> bool {
-    let opening = PopupOpening::authored(state, node, UiPopupReason::Programmatic);
+    let opening = PopupOpening::authored(state, node, UIPopupReason::Programmatic);
     open_as(state, stream, canvas, node, opening, modifiers)
 }
 
@@ -158,7 +158,7 @@ pub fn open_as(
     canvas: Entity,
     node: u32,
     opening: PopupOpening,
-    modifiers: UiActionModifiers,
+    modifiers: UIActionModifiers,
 ) -> bool {
     // A menu or a dialog raised over a hint is what the person is reading
     // now: the hint goes, and stays gone until the pointer rests on something
@@ -172,7 +172,7 @@ pub fn open_as(
                 stream.as_deref_mut(),
                 canvas,
                 tooltip,
-                UiPopupReason::Replaced,
+                UIPopupReason::Replaced,
                 modifiers,
             );
         }
@@ -200,9 +200,9 @@ pub fn open_as(
         canvas,
         source,
         state.target_window,
-        UiEventId::Popup.at(UiEventPhase::Start),
+        UIEventId::Popup.at(UIEventPhase::Start),
         modifiers,
-        UiActionPayloadData::Popup(UiActionPopup {
+        UIActionPayloadData::Popup(UIActionPopup {
             popup: element,
             reason: opening.reason,
         }),
@@ -221,7 +221,7 @@ fn hide_other_auto_popovers(
     canvas: Entity,
     node: u32,
     owner: Option<u32>,
-    modifiers: UiActionModifiers,
+    modifiers: UIActionModifiers,
 ) {
     let written_in = state
         .view()
@@ -248,7 +248,7 @@ fn hide_other_auto_popovers(
                 stream.as_deref_mut(),
                 canvas,
                 other,
-                UiPopupReason::Replaced,
+                UIPopupReason::Replaced,
                 modifiers,
             );
         }
@@ -265,8 +265,8 @@ pub fn close(
     mut stream: Option<&mut UIActionSink<'_>>,
     canvas: Entity,
     node: u32,
-    reason: UiPopupReason,
-    modifiers: UiActionModifiers,
+    reason: UIPopupReason,
+    modifiers: UIActionModifiers,
 ) -> bool {
     let window = state.target_window;
     let sources: Vec<(u32, UIActionSource)> = state
@@ -286,7 +286,7 @@ pub fn close(
         let reason = if *popup == node {
             reason
         } else {
-            UiPopupReason::OwnerUnmounted
+            UIPopupReason::OwnerUnmounted
         };
         push_ui_event(
             state,
@@ -294,9 +294,9 @@ pub fn close(
             canvas,
             source.clone(),
             window,
-            UiEventId::Popup.at(UiEventPhase::End),
+            UIEventId::Popup.at(UIEventPhase::End),
             modifiers,
-            UiActionPayloadData::Popup(UiActionPopup {
+            UIActionPayloadData::Popup(UIActionPopup {
                 popup: source.element,
                 reason,
             }),

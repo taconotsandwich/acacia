@@ -9,7 +9,7 @@
 //! values, and an element a package owns -- and then edit the source the way
 //! the editor does and take it again.
 
-use acacia_ui_api::UiAuthoringEntryKind;
+use acacia_ui_api::UIAuthoringEntryKind;
 use acacia_ui_compiler::{CompiledBindingKind, CompiledUIDocument, compile_ui_document};
 
 use acacia_ui_editor::ui_document::html_spans::{InsertPosition, delete_element, insert_element, set_text};
@@ -274,7 +274,7 @@ fn the_bound_values_and_the_package_element_survive_the_trip() {
     assert_eq!(element.element, clip.element);
     let manifest = authoring_manifest().expect("this build selected the UI package");
     let entry = manifest
-        .entry(UiAuthoringEntryKind::Element, "video")
+        .entry(UIAuthoringEntryKind::Element, "video")
         .expect("the selected video package declares <video>");
     assert_eq!(
         element.entry,

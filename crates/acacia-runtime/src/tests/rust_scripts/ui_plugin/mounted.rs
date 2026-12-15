@@ -8,7 +8,7 @@ use acacia_window::{PRIMARY_WINDOW_ID, WindowCommands, WindowId, WindowState, Wi
 use {
     acacia_ui::UIPlugin,
     acacia_ui_core::CompiledUIDocumentLoader,
-    acacia_ui_mount::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UISelectionKey, UiCanvas},
+    acacia_ui_mount::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas, UISelectionKey},
 };
 
 const MARKUP: &str = r#"<html><head><style>
@@ -38,7 +38,7 @@ fn canvas(app: &mut App, target_window: WindowId) -> Entity {
     let entity = app.world.spawn();
     app.world.add_component(
         entity,
-        UiCanvas {
+        UICanvas {
             document: handle,
             mode: RenderMode::ScreenSpaceOverlay,
             scale_mode: CanvasScaleMode::ConstantPixelSize,
@@ -86,7 +86,7 @@ fn a_linked_script_mutates_compiled_mounts_and_rejects_recycled_handles() {
     app.add_resource(WindowCommands::default());
     let canvases = [canvas(&mut app, PRIMARY_WINDOW_ID), canvas(&mut app, secondary)];
     app.run_once();
-    assert_eq!(app.world.resource::<UiPresentationSnapshot>().documents().len(), 2);
+    assert_eq!(app.world.resource::<UIPresentationSnapshot>().documents().len(), 2);
     wire_native_rust_scripts(&mut app).unwrap();
     PendingScriptFields::register(&mut app.world);
     author_on_new(&mut app, "acacia_runtime::MountedDriver");
@@ -107,7 +107,7 @@ fn a_linked_script_mutates_compiled_mounts_and_rejects_recycled_handles() {
                 if changed { "bound in the plugin" } else { "authored" }
             );
             let records =
-                acacia_ui_mount::presentation_collection(state, acacia_ui_api::UiCollectionId::from_name("rows"))
+                acacia_ui_mount::presentation_collection(state, acacia_ui_api::UICollectionId::from_name("rows"))
                     .unwrap();
             assert_eq!(records.len(), usize::from(changed));
             if changed {
@@ -129,7 +129,7 @@ fn a_linked_script_mutates_compiled_mounts_and_rejects_recycled_handles() {
         app.world.despawn(entity);
     }
     app.update();
-    assert!(app.world.resource::<UiPresentationSnapshot>().documents().is_empty());
+    assert!(app.world.resource::<UIPresentationSnapshot>().documents().is_empty());
 }
 
 #[derive(Clone, Default)]
@@ -143,7 +143,7 @@ impl acacia_script_rs::Update for ListenerDriver {
         if self.registered {
             return;
         }
-        let Some((canvas, title)) = ctx.resource::<UiPresentationSnapshot>().and_then(|snapshot| {
+        let Some((canvas, title)) = ctx.resource::<UIPresentationSnapshot>().and_then(|snapshot| {
             let document = snapshot.documents().first()?;
             Some((document.canvas, document.elements.first()?.element))
         }) else {
@@ -155,9 +155,9 @@ impl acacia_script_rs::Update for ListenerDriver {
             presentation
                 .add_event_listener(
                     title,
-                    UiEventId::Click,
-                    UiEventPhase::End,
-                    acacia_ui_api::UiListenerOptions {
+                    UIEventId::Click,
+                    UIEventPhase::End,
+                    acacia_ui_api::UIListenerOptions {
                         capture: false.into(),
                         passive: false.into(),
                         once: true.into(),
@@ -178,7 +178,7 @@ impl ListenerDriver {
     fn write(&mut self, event: &mut acacia_ui_script::UIEvent<'_>, ctx: &mut acacia_script_rs::ScriptCtx<'_>) {
         assert_eq!(event.target(), event.current_target());
         event.prevent_default();
-        ctx.resource_mut::<UiPresentationCommands>()
+        ctx.resource_mut::<UIPresentationCommands>()
             .unwrap()
             .set_text(event.target(), "listener wrote");
     }
@@ -205,7 +205,7 @@ fn a_rust_listener_fault_does_not_stop_the_next_bound_method() {
         .unwrap()
         .element_handle("title")
         .unwrap();
-    app.world.resource_mut::<UiPresentationCommands>().declare_access(title);
+    app.world.resource_mut::<UIPresentationCommands>().declare_access(title);
     ui_script_snapshot_system(&mut app.world);
     wire_native_rust_scripts(&mut app).unwrap();
     PendingScriptFields::register(&mut app.world);
@@ -222,18 +222,18 @@ fn a_rust_listener_fault_does_not_stop_the_next_bound_method() {
             canvas,
             mounted.resolve(title).unwrap(),
             PRIMARY_WINDOW_ID.0,
-            UiEventId::Click.at(UiEventPhase::End),
-            UiActionModifiers::EMPTY,
-            UiActionPayload::new(UiActionPayloadData::Pointer(UiPointerFacts {
-                pointer: UiPointerId::ZERO,
-                pointer_type: UiPointerType::Mouse,
-                button: UiPointerButton::Primary,
-                buttons: UiPointerButtons::EMPTY,
+            UIEventId::Click.at(UIEventPhase::End),
+            UIActionModifiers::EMPTY,
+            UIActionPayload::new(UIActionPayloadData::Pointer(UIPointerFacts {
+                pointer: UIPointerId::ZERO,
+                pointer_type: UIPointerType::Mouse,
+                button: UIPointerButton::Primary,
+                buttons: UIPointerButtons::EMPTY,
                 window_x: 0.0,
                 window_y: 0.0,
                 delta_x: 0.0,
                 delta_y: 0.0,
-                pressure: UiUnitScalar::ZERO,
+                pressure: UIUnitScalar::ZERO,
                 click_count: 1,
             })),
         ));
@@ -250,13 +250,13 @@ fn a_rust_listener_fault_does_not_stop_the_next_bound_method() {
 #[acacia_script_rs::script]
 struct PresentationDriver {
     stage: u32,
-    first_id: Option<acacia_ui_api::UiListenerId>,
+    first_id: Option<acacia_ui_api::UIListenerId>,
 }
 
 impl acacia_script_rs::Update for PresentationDriver {
     fn update(&mut self, ctx: &mut acacia_script_rs::ScriptCtx<'_>) {
         let docs: Vec<_> = ctx
-            .resource::<UiPresentationSnapshot>()
+            .resource::<UIPresentationSnapshot>()
             .map(|snapshot| {
                 snapshot
                     .documents()
@@ -269,7 +269,7 @@ impl acacia_script_rs::Update for PresentationDriver {
             return;
         }
         let [(canvas_a, title_a), (canvas_b, title_b)] = [docs[0], docs[1]];
-        let opts = acacia_ui_api::UiListenerOptions {
+        let opts = acacia_ui_api::UIListenerOptions {
             capture: false.into(),
             passive: false.into(),
             once: false.into(),
@@ -280,25 +280,25 @@ impl acacia_script_rs::Update for PresentationDriver {
                 let wrong_canvas = acacia_script_rs::ui::UIListener::method(ctx, Self::on_click);
                 assert!(
                     ctx.ui_presentation(canvas_a)
-                        .add_event_listener(title_b, UiEventId::Click, UiEventPhase::End, opts, wrong_canvas)
+                        .add_event_listener(title_b, UIEventId::Click, UIEventPhase::End, opts, wrong_canvas)
                         .is_none()
                 );
                 // Invalid (event_id, phase) pair must be rejected without leaking.
                 let bad_pair = acacia_script_rs::ui::UIListener::method(ctx, Self::on_click);
                 assert!(
                     ctx.ui_presentation(canvas_a)
-                        .add_event_listener(title_a, UiEventId::Click, UiEventPhase::Start, opts, bad_pair)
+                        .add_event_listener(title_a, UIEventId::Click, UIEventPhase::Start, opts, bad_pair)
                         .is_none()
                 );
                 let listener_a = acacia_script_rs::ui::UIListener::method(ctx, Self::on_click);
                 let id_a = ctx
                     .ui_presentation(canvas_a)
-                    .add_event_listener(title_a, UiEventId::Click, UiEventPhase::End, opts, listener_a)
+                    .add_event_listener(title_a, UIEventId::Click, UIEventPhase::End, opts, listener_a)
                     .expect("owning canvas registers listener");
                 let listener_b = acacia_script_rs::ui::UIListener::method(ctx, Self::on_click);
                 let id_b = ctx
                     .ui_presentation(canvas_b)
-                    .add_event_listener(title_b, UiEventId::Click, UiEventPhase::End, opts, listener_b)
+                    .add_event_listener(title_b, UIEventId::Click, UIEventPhase::End, opts, listener_b)
                     .expect("second canvas registers listener");
                 assert_ne!(id_a, id_b);
                 // Wrong canvas and wrong element must not remove id_a.
@@ -315,7 +315,7 @@ impl acacia_script_rs::Update for PresentationDriver {
                 let replacement = acacia_script_rs::ui::UIListener::method(ctx, Self::on_click);
                 let id_reused = ctx
                     .ui_presentation(canvas_a)
-                    .add_event_listener(title_a, UiEventId::Click, UiEventPhase::End, opts, replacement)
+                    .add_event_listener(title_a, UIEventId::Click, UIEventPhase::End, opts, replacement)
                     .expect("replacement listener registers");
                 assert_eq!(id_reused.value() as u32, id_a.value() as u32);
                 assert_eq!((id_reused.value() >> 32) as u32, ((id_a.value() >> 32) as u32) + 1);
@@ -330,13 +330,13 @@ impl acacia_script_rs::Update for PresentationDriver {
 impl PresentationDriver {
     fn on_click(&mut self, event: &mut acacia_ui_script::UIEvent<'_>, ctx: &mut acacia_script_rs::ScriptCtx<'_>) {
         event.prevent_default();
-        ctx.resource_mut::<UiPresentationCommands>()
+        ctx.resource_mut::<UIPresentationCommands>()
             .unwrap()
             .set_text(event.target(), "presentation clicked");
     }
 }
 
-fn push_click(app: &mut App, canvas_entity: Entity, element: acacia_ui_api::UiElementId) {
+fn push_click(app: &mut App, canvas_entity: Entity, element: acacia_ui_api::UIElementId) {
     let mut queue = app.world.resources().borrow_mut::<EngineEventQueue>().unwrap();
     let store = app.world.resource::<UIDocumentStore>();
     let mounted = store.get(canvas_entity).unwrap();
@@ -345,18 +345,18 @@ fn push_click(app: &mut App, canvas_entity: Entity, element: acacia_ui_api::UiEl
         canvas_entity,
         mounted.resolve(element).unwrap(),
         PRIMARY_WINDOW_ID.0,
-        UiEventId::Click.at(UiEventPhase::End),
-        UiActionModifiers::EMPTY,
-        UiActionPayload::new(UiActionPayloadData::Pointer(UiPointerFacts {
-            pointer: UiPointerId::ZERO,
-            pointer_type: UiPointerType::Mouse,
-            button: UiPointerButton::Primary,
-            buttons: UiPointerButtons::EMPTY,
+        UIEventId::Click.at(UIEventPhase::End),
+        UIActionModifiers::EMPTY,
+        UIActionPayload::new(UIActionPayloadData::Pointer(UIPointerFacts {
+            pointer: UIPointerId::ZERO,
+            pointer_type: UIPointerType::Mouse,
+            button: UIPointerButton::Primary,
+            buttons: UIPointerButtons::EMPTY,
             window_x: 0.0,
             window_y: 0.0,
             delta_x: 0.0,
             delta_y: 0.0,
-            pressure: UiUnitScalar::ZERO,
+            pressure: UIUnitScalar::ZERO,
             click_count: 1,
         })),
     ));
@@ -385,7 +385,7 @@ fn a_rust_presentation_scopes_listeners_to_its_canvas_and_supports_removal() {
         )
     };
     {
-        let commands = app.world.resource_mut::<UiPresentationCommands>();
+        let commands = app.world.resource_mut::<UIPresentationCommands>();
         commands.declare_access(title_a);
         commands.declare_access(title_b);
     }

@@ -17,7 +17,7 @@
 use std::collections::BTreeMap;
 
 use acacia_curve::{CurveKey, Ease};
-use acacia_ui_api::UiPropertyId;
+use acacia_ui_api::UIPropertyId;
 use acacia_value::Value;
 
 use crate::animation::AnimationTarget;
@@ -221,7 +221,7 @@ fn block_declarations_style(
 /// Multiple declarations for the same longhand at one offset - across duplicate
 /// blocks or through a shorthand - produce one key holding what was last
 /// specified, which is what [`block_declarations_style`] already settled.
-fn is_non_animatable_longhand(id: UiPropertyId) -> bool {
+fn is_non_animatable_longhand(id: UIPropertyId) -> bool {
     registry::descriptor(id)
         .is_some_and(|row| row.name().starts_with("animation-") || row.name().starts_with("transition-"))
 }
@@ -266,10 +266,10 @@ fn filled(mut keys: Vec<CurveKey<Value>>, target: &AnimationTarget, base: &Compu
 
 /// The identifier of `animation-timing-function`, which a keyframe reads
 /// differently from every other longhand it may declare.
-static ANIMATION_TIMING_FUNCTION: std::sync::LazyLock<UiPropertyId> =
+static ANIMATION_TIMING_FUNCTION: std::sync::LazyLock<UIPropertyId> =
     std::sync::LazyLock::new(|| registry::longhand_id("animation-timing-function").expect("a canonical longhand"));
 
-static COLOR: std::sync::LazyLock<UiPropertyId> =
+static COLOR: std::sync::LazyLock<UIPropertyId> =
     std::sync::LazyLock::new(|| registry::longhand_id("color").expect("a canonical longhand"));
 
 #[cfg(test)]

@@ -1,10 +1,10 @@
 use super::{MountedSelection, MountedUIInstance, UISelectionKey};
-use acacia_ui_api::{UiCommandError, UiElementId, UiPropertyId, UiSelectionMode};
+use acacia_ui_api::{UICommandError, UIElementId, UIPropertyId, UISelectionMode};
 
 #[derive(Clone, Debug)]
 pub(crate) struct PendingSelection {
     pub element: u32,
-    pub id: UiElementId,
+    pub id: UIElementId,
     pub selection: MountedSelection,
 }
 
@@ -12,21 +12,21 @@ impl MountedUIInstance {
     pub(crate) fn validate_selection_binding(
         &self,
         element: u32,
-        target: UiPropertyId,
+        target: UIPropertyId,
         value: &crate::UIBindingValue,
-    ) -> Result<(), UiCommandError> {
+    ) -> Result<(), UICommandError> {
         use crate::UIBindingValue as BindingValue;
         use acacia_value::Value;
         let selection = match (target, value) {
-            (UiPropertyId::SELECTED_INDEX, BindingValue::Value(Value::Int(index))) => MountedSelection {
+            (UIPropertyId::SELECTED_INDEX, BindingValue::Value(Value::Int(index))) => MountedSelection {
                 index: Some(*index),
                 keys: Vec::new(),
             },
-            (UiPropertyId::SELECTED_KEY, BindingValue::CollectionKey(key)) => MountedSelection {
+            (UIPropertyId::SELECTED_KEY, BindingValue::CollectionKey(key)) => MountedSelection {
                 index: None,
                 keys: vec![key.clone()],
             },
-            (UiPropertyId::SELECTED_KEYS, BindingValue::CollectionKeys(keys)) => MountedSelection {
+            (UIPropertyId::SELECTED_KEYS, BindingValue::CollectionKeys(keys)) => MountedSelection {
                 index: None,
                 keys: keys.clone(),
             },
@@ -58,7 +58,7 @@ impl MountedUIInstance {
         &self,
         element: u32,
         mut selection: MountedSelection,
-    ) -> Result<MountedSelection, UiCommandError> {
+    ) -> Result<MountedSelection, UICommandError> {
         if crate::systems::controls::select::is_select(self.view(), element) {
             return crate::systems::controls::select::normalize(self.view(), element, selection);
         }
@@ -66,13 +66,13 @@ impl MountedUIInstance {
         let Some(view) = self.keyed_view(element) else {
             return Ok(selection);
         };
-        let mode = UiSelectionMode::for_element(
+        let mode = UISelectionMode::for_element(
             &self.view().node(element).tag,
             self.value_at(element, acacia_ui_api::SELECTION_MODE_ATTRIBUTE),
             self.value_at(element, "multiple"),
         );
-        if mode == UiSelectionMode::None {
-            return Err(UiCommandError::PropertyNotWritable);
+        if mode == UISelectionMode::None {
+            return Err(UICommandError::PropertyNotWritable);
         }
         let keys = self.logical_keys(view);
         let records = self
@@ -81,25 +81,25 @@ impl MountedUIInstance {
         if selection.keys.iter().enumerate().any(|(index, key)| {
             !records.iter().any(|record| &record.key == key) || selection.keys[index + 1..].contains(key)
         }) {
-            return Err(UiCommandError::WrongValueKind);
+            return Err(UICommandError::WrongValueKind);
         }
-        if mode == UiSelectionMode::Multiple {
+        if mode == UISelectionMode::Multiple {
             return if selection.index.is_none() {
                 Ok(selection)
             } else {
-                Err(UiCommandError::WrongValueKind)
+                Err(UICommandError::WrongValueKind)
             };
         }
         if selection.keys.len() > 1 {
-            return Err(UiCommandError::WrongValueKind);
+            return Err(UICommandError::WrongValueKind);
         }
         if selection.keys.is_empty()
             && let Some(index) = selection.index
         {
-            let index = usize::try_from(index).map_err(|_| UiCommandError::WrongValueKind)?;
+            let index = usize::try_from(index).map_err(|_| UICommandError::WrongValueKind)?;
             selection
                 .keys
-                .push(keys.get(index).ok_or(UiCommandError::WrongValueKind)?.clone());
+                .push(keys.get(index).ok_or(UICommandError::WrongValueKind)?.clone());
         }
         selection.index = selection
             .keys

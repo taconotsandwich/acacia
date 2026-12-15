@@ -67,9 +67,9 @@ fn recycled_text_with_identical_final_inputs_keeps_its_shape() {
             "acacia-item-key=\"$key\" acacia-bind-text=\"$item.label\"",
         )
         .replace(".bar { flex-shrink:0; width:1px;", ".bar { flex-shrink:0; width:180px;");
-    let label = acacia_ui_api::UiCollectionFieldId::from_name("label");
+    let label = acacia_ui_api::UICollectionFieldId::from_name("label");
     let record = |value| {
-        UiCollectionRecord::new(
+        UICollectionRecord::new(
             key(value),
             vec![(label, acacia_ui_mount::UIBindingValue::text("same label".into()))],
         )

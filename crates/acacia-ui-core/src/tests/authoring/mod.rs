@@ -4,11 +4,11 @@ use crate::authoring::{
 };
 use crate::compiled::binding_attributes;
 use acacia_ui_api::{
-    SELECTION_MODE_ATTRIBUTE, UI_EVENT_TABLE, UiAuthoringEntryKind, UiAuthoringObligation, UiEventId, UiEventPhase,
-    UiEventSet,
+    SELECTION_MODE_ATTRIBUTE, UI_EVENT_TABLE, UIAuthoringEntryKind, UIAuthoringObligation, UIEventId, UIEventPhase,
+    UIEventSet,
 };
 
-fn names(kind: UiAuthoringEntryKind) -> Vec<String> {
+fn names(kind: UIAuthoringEntryKind) -> Vec<String> {
     core_authoring_fragment()
         .entries()
         .iter()
@@ -19,7 +19,7 @@ fn names(kind: UiAuthoringEntryKind) -> Vec<String> {
 
 #[test]
 fn the_control_elements_the_control_surface_owns_are_authorable() {
-    let elements = names(UiAuthoringEntryKind::Element);
+    let elements = names(UIAuthoringEntryKind::Element);
 
     for control in ["button", "input", "textarea", "progress", "details", "summary"] {
         assert!(elements.iter().any(|name| name == control), "{control}");
@@ -28,7 +28,7 @@ fn the_control_elements_the_control_surface_owns_are_authorable() {
 
 #[test]
 fn every_control_attribute_the_control_surface_reads_is_authorable() {
-    let attributes = names(UiAuthoringEntryKind::Attribute);
+    let attributes = names(UIAuthoringEntryKind::Attribute);
 
     for stated in ["name", "value", "checked", "disabled", "min", "max", "step"] {
         assert!(attributes.iter().any(|name| name == stated), "{stated}");
@@ -41,7 +41,7 @@ fn every_control_attribute_the_control_surface_reads_is_authorable() {
 
 #[test]
 fn the_document_elements_the_compiler_reads_are_authorable() {
-    let elements = names(UiAuthoringEntryKind::Element);
+    let elements = names(UIAuthoringEntryKind::Element);
 
     for structural in [
         "html",
@@ -79,7 +79,7 @@ fn the_document_elements_the_compiler_reads_are_authorable() {
 
 #[test]
 fn every_standard_html_and_aria_attribute_is_authorable() {
-    let attributes = names(UiAuthoringEntryKind::Attribute);
+    let attributes = names(UIAuthoringEntryKind::Attribute);
 
     for stated in [
         "colspan",
@@ -109,7 +109,7 @@ fn every_standard_html_and_aria_attribute_is_authorable() {
 
 #[test]
 fn every_binding_attribute_the_compiler_understands_is_authorable() {
-    let attributes = names(UiAuthoringEntryKind::Attribute);
+    let attributes = names(UIAuthoringEntryKind::Attribute);
 
     for (_, attribute) in binding_attributes() {
         assert!(attributes.iter().any(|name| name == attribute), "{attribute}");
@@ -126,7 +126,7 @@ fn every_binding_attribute_the_compiler_understands_is_authorable() {
 
 #[test]
 fn every_accessibility_attribute_the_semantic_tree_reads_is_authorable() {
-    let attributes = names(UiAuthoringEntryKind::Attribute);
+    let attributes = names(UIAuthoringEntryKind::Attribute);
 
     for stated in [
         "role",
@@ -145,7 +145,7 @@ fn every_accessibility_attribute_the_semantic_tree_reads_is_authorable() {
 
 #[test]
 fn every_focus_attribute_the_focus_model_reads_is_authorable() {
-    let attributes = names(UiAuthoringEntryKind::Attribute);
+    let attributes = names(UIAuthoringEntryKind::Attribute);
 
     for stated in [
         "tabindex",
@@ -172,7 +172,7 @@ fn every_focus_attribute_the_focus_model_reads_is_authorable() {
 
 #[test]
 fn every_attribute_the_popup_manager_reads_is_authorable() {
-    let attributes = names(UiAuthoringEntryKind::Attribute);
+    let attributes = names(UIAuthoringEntryKind::Attribute);
 
     for stated in [
         "popover",
@@ -186,7 +186,7 @@ fn every_attribute_the_popup_manager_reads_is_authorable() {
     ] {
         assert!(attributes.iter().any(|name| name == stated), "{stated}");
     }
-    let elements = names(UiAuthoringEntryKind::Element);
+    let elements = names(UIAuthoringEntryKind::Element);
     assert!(elements.iter().any(|name| name == "menu"));
     assert!(elements.iter().any(|name| name == "dialog"));
     assert!(!elements.iter().any(|name| name == "tooltip"));
@@ -195,7 +195,7 @@ fn every_attribute_the_popup_manager_reads_is_authorable() {
 
 #[test]
 fn the_event_walk_attributes_are_authorable() {
-    let attributes = names(UiAuthoringEntryKind::Attribute);
+    let attributes = names(UIAuthoringEntryKind::Attribute);
 
     for stated in [EVENT_LISTEN_ATTRIBUTE, EVENT_STOP_ATTRIBUTE] {
         assert!(attributes.iter().any(|name| name == stated), "{stated}");
@@ -249,7 +249,7 @@ fn every_published_event_pair_is_named_by_its_web_event() {
         "animationcancel",
         "layout",
     ];
-    let mut covered = UiEventSet::EMPTY;
+    let mut covered = UIEventSet::EMPTY;
     for name in names {
         let set = authored_event(name).unwrap_or_else(|| panic!("missing web event name `{name}`"));
         covered |= set;
@@ -265,31 +265,31 @@ fn every_published_event_pair_is_named_by_its_web_event() {
 
     assert_eq!(
         authored_event("pointerenter"),
-        Some(UiEventSet::of(UiEventId::Hover, UiEventPhase::Start))
+        Some(UIEventSet::of(UIEventId::Hover, UIEventPhase::Start))
     );
     assert_eq!(
         authored_event("dragend"),
         Some(
-            UiEventSet::of(UiEventId::Drag, UiEventPhase::End) | UiEventSet::of(UiEventId::Drag, UiEventPhase::Cancel)
+            UIEventSet::of(UIEventId::Drag, UIEventPhase::End) | UIEventSet::of(UIEventId::Drag, UIEventPhase::Cancel)
         )
     );
     assert_eq!(
         authored_event("drop"),
-        Some(UiEventSet::of(UiEventId::DragOver, UiEventPhase::End))
+        Some(UIEventSet::of(UIEventId::DragOver, UIEventPhase::End))
     );
     assert_eq!(
         authored_event("toggle"),
         Some(
-            UiEventSet::of(UiEventId::Popup, UiEventPhase::Start) | UiEventSet::of(UiEventId::Popup, UiEventPhase::End)
+            UIEventSet::of(UIEventId::Popup, UIEventPhase::Start) | UIEventSet::of(UIEventId::Popup, UIEventPhase::End)
         )
     );
     assert_eq!(
         authored_event("keyup"),
-        Some(UiEventSet::of(UiEventId::Key, UiEventPhase::End) | UiEventSet::of(UiEventId::Key, UiEventPhase::Cancel))
+        Some(UIEventSet::of(UIEventId::Key, UIEventPhase::End) | UIEventSet::of(UIEventId::Key, UIEventPhase::Cancel))
     );
     assert_eq!(
         authored_event("animationiteration"),
-        Some(UiEventSet::of(UiEventId::Animation, UiEventPhase::Update))
+        Some(UIEventSet::of(UIEventId::Animation, UIEventPhase::Update))
     );
 }
 
@@ -343,13 +343,13 @@ fn author_data_is_every_non_empty_data_attribute() {
 
 #[test]
 fn no_element_or_attribute_is_declared_twice() {
-    let mut elements = names(UiAuthoringEntryKind::Element);
+    let mut elements = names(UIAuthoringEntryKind::Element);
     let count = elements.len();
     elements.sort();
     elements.dedup();
     assert_eq!(elements.len(), count);
 
-    let mut attributes = names(UiAuthoringEntryKind::Attribute);
+    let mut attributes = names(UIAuthoringEntryKind::Attribute);
     let count = attributes.len();
     attributes.sort();
     attributes.dedup();
@@ -363,32 +363,32 @@ fn core_entries_are_engine_owned() {
     assert_eq!(fragment.owner().as_str(), CORE_AUTHORING_OWNER);
     assert_eq!(fragment.runtime_extension(), None);
     for entry in fragment.entries() {
-        assert!(matches!(entry.obligation(), UiAuthoringObligation::Core { .. }));
+        assert!(matches!(entry.obligation(), UIAuthoringObligation::Core { .. }));
     }
 }
 
 #[test]
 fn capture_attributes_are_owned_by_the_core_action_scenario() {
-    let attributes = names(UiAuthoringEntryKind::Attribute);
+    let attributes = names(UIAuthoringEntryKind::Attribute);
     assert!(attributes.iter().any(|name| name == "acacia-on-capture"));
     assert!(attributes.iter().any(|name| name == "acacia-on-stop-capture"));
     for (name, id, phase) in [
-        ("focusin", UiEventId::FocusIn, UiEventPhase::End),
-        ("focusout", UiEventId::FocusOut, UiEventPhase::End),
-        ("input", UiEventId::Input, UiEventPhase::End),
-        ("dblclick", UiEventId::DoubleClick, UiEventPhase::End),
-        ("contextmenu", UiEventId::ContextMenu, UiEventPhase::End),
-        ("wheel", UiEventId::Wheel, UiEventPhase::End),
-        ("dragover", UiEventId::DragOver, UiEventPhase::Update),
-        ("pointercancel", UiEventId::Press, UiEventPhase::Cancel),
+        ("focusin", UIEventId::FocusIn, UIEventPhase::End),
+        ("focusout", UIEventId::FocusOut, UIEventPhase::End),
+        ("input", UIEventId::Input, UIEventPhase::End),
+        ("dblclick", UIEventId::DoubleClick, UIEventPhase::End),
+        ("contextmenu", UIEventId::ContextMenu, UIEventPhase::End),
+        ("wheel", UIEventId::Wheel, UIEventPhase::End),
+        ("dragover", UIEventId::DragOver, UIEventPhase::Update),
+        ("pointercancel", UIEventId::Press, UIEventPhase::Cancel),
     ] {
-        assert_eq!(super::authored_event(name), Some(UiEventSet::of(id, phase)), "{name}");
+        assert_eq!(super::authored_event(name), Some(UIEventSet::of(id, phase)), "{name}");
     }
 }
 
 #[test]
 fn audio_cues_are_not_html_attributes() {
-    let attributes = names(UiAuthoringEntryKind::Attribute);
+    let attributes = names(UIAuthoringEntryKind::Attribute);
     assert!(
         !attributes
             .iter()

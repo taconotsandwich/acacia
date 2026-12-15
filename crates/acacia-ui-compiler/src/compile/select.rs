@@ -2,7 +2,7 @@
 //! a select may be written with in front of them.
 
 use super::*;
-use acacia_ui_api::{SELECTION_MODE_ATTRIBUTE, UiSelectionMode};
+use acacia_ui_api::{SELECTION_MODE_ATTRIBUTE, UISelectionMode};
 
 impl DocumentBuilder<'_> {
     /// Compile a select's children: its options and optgroups into the picker,
@@ -24,7 +24,7 @@ impl DocumentBuilder<'_> {
                     .flatten()
             })
         };
-        let mode = UiSelectionMode::for_element("select", value(SELECTION_MODE_ATTRIBUTE), value("multiple"));
+        let mode = UISelectionMode::for_element("select", value(SELECTION_MODE_ATTRIBUTE), value("multiple"));
         let mode_name = self.strings.intern(SELECTION_MODE_ATTRIBUTE);
         let mode_value = self.strings.intern(mode.authored().unwrap_or("none"));
         attributes.attributes.retain(|attribute| attribute.name != mode_name);
@@ -49,10 +49,10 @@ impl DocumentBuilder<'_> {
                         value: popover_value,
                     }],
                     inline_style: Vec::new(),
-                    on_events: acacia_ui_api::UiEventSet::EMPTY,
-                    stop_events: acacia_ui_api::UiEventSet::EMPTY,
-                    capture_events: acacia_ui_api::UiEventSet::EMPTY,
-                    capture_stop_events: acacia_ui_api::UiEventSet::EMPTY,
+                    on_events: acacia_ui_api::UIEventSet::EMPTY,
+                    stop_events: acacia_ui_api::UIEventSet::EMPTY,
+                    capture_events: acacia_ui_api::UIEventSet::EMPTY,
+                    capture_stop_events: acacia_ui_api::UIEventSet::EMPTY,
                     is_select_picker: true,
                     children: Vec::new(),
                 }),

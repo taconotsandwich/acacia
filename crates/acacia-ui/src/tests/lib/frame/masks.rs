@@ -32,8 +32,8 @@ fn writing_the_start_angle_turns_the_filled_sector() {
 /// presentation command batch.
 fn set_quarter_fill_class(world: &World, canvas: acacia_core::Entity, class_name: &str) {
     use acacia_ui_api::{
-        UiBool, UiCommandId, UiCommandTargetClass, UiMessageRootKind, UiMessageWriter, UiPresentationCommand,
-        UiPresentationCommandData, UiPresentationCommands,
+        UIBool, UICommandId, UICommandTargetClass, UIMessageRootKind, UIMessageWriter, UIPresentationCommand,
+        UIPresentationCommandData, UIPresentationCommands,
     };
     let element = world
         .resource::<UIDocumentStore>()
@@ -41,24 +41,24 @@ fn set_quarter_fill_class(world: &World, canvas: acacia_core::Entity, class_name
         .expect("the canvas is mounted")
         .element_handle("outer")
         .expect("the document authors `#outer`");
-    let mut writer = UiMessageWriter::new(UiMessageRootKind::PresentationCommands);
+    let mut writer = UIMessageWriter::new(UIMessageRootKind::PresentationCommands);
     let class = writer.push_str(class_name).expect("the class name fits");
-    let write = UiPresentationCommand::new(UiPresentationCommandData::TrySetClass(UiCommandTargetClass {
-        command: UiCommandId::new(1),
+    let write = UIPresentationCommand::new(UIPresentationCommandData::TrySetClass(UICommandTargetClass {
+        command: UICommandId::new(1),
         element,
         class,
-        enabled: UiBool::from(true),
+        enabled: UIBool::from(true),
     }));
     let commands = writer.push_list(&[write]).expect("the command fits");
     let batch = writer
-        .finish(&UiPresentationCommands {
+        .finish(&UIPresentationCommands {
             producing_frame: 0,
             commands,
         })
         .expect("the batch finishes");
     let answer = crate::execute_presentation_message(world, &batch).expect("the batch decodes");
-    let message = acacia_ui_api::UiMessage::parse(&answer).expect("the answer is a message");
-    let root: acacia_ui_api::UiDirectResult = message.root().expect("a direct result");
+    let message = acacia_ui_api::UIMessage::parse(&answer).expect("the answer is a message");
+    let root: acacia_ui_api::UIDirectResult = message.root().expect("a direct result");
     let result = message.element(root.results, 0).expect("one result");
     assert_eq!(result.error.get(), None, "the class write is taken");
 }

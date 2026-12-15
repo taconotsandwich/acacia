@@ -12,7 +12,7 @@ use user_agent::{
     UA_PICKER_STYLESHEET, UA_STYLESHEET, UA_TOOLTIP_STYLESHEET, ua_stylesheets,
 };
 
-use acacia_ui_api::UiPropertyId;
+use acacia_ui_api::UIPropertyId;
 
 use crate::computed::ComputedStyle;
 use crate::custom::{self, CustomDependencies, CustomProperties};
@@ -33,32 +33,32 @@ enum CascadeOrigin {
 }
 
 /// The longhand `em` measures against, by the name its registry row states.
-static FONT_SIZE: LazyLock<UiPropertyId> =
+static FONT_SIZE: LazyLock<UIPropertyId> =
     LazyLock::new(|| registry::longhand_id("font-size").expect("`font-size` is a longhand"));
 
 /// The longhands that choose the font `ch` and `ex` measure in.
-static FONT_FAMILY: LazyLock<UiPropertyId> =
+static FONT_FAMILY: LazyLock<UIPropertyId> =
     LazyLock::new(|| registry::longhand_id("font-family").expect("`font-family` is a longhand"));
 
-static FONT_WEIGHT: LazyLock<UiPropertyId> =
+static FONT_WEIGHT: LazyLock<UIPropertyId> =
     LazyLock::new(|| registry::longhand_id("font-weight").expect("`font-weight` is a longhand"));
 
-static FONT_STYLE: LazyLock<UiPropertyId> =
+static FONT_STYLE: LazyLock<UIPropertyId> =
     LazyLock::new(|| registry::longhand_id("font-style").expect("`font-style` is a longhand"));
 
 /// The longhand `lh` measures against.
-static LINE_HEIGHT: LazyLock<UiPropertyId> =
+static LINE_HEIGHT: LazyLock<UIPropertyId> =
     LazyLock::new(|| registry::longhand_id("line-height").expect("`line-height` is a longhand"));
 
 /// The `color` longhand resolved before `currentcolor`-referencing declarations.
-static COLOR: LazyLock<UiPropertyId> = LazyLock::new(|| registry::longhand_id("color").expect("`color` is a longhand"));
+static COLOR: LazyLock<UIPropertyId> = LazyLock::new(|| registry::longhand_id("color").expect("`color` is a longhand"));
 
 /// Controls with `appearance: none` strip replaceable UA control chrome.
-static APPEARANCE: LazyLock<UiPropertyId> =
+static APPEARANCE: LazyLock<UIPropertyId> =
     LazyLock::new(|| registry::longhand_id("appearance").expect("`appearance` is a longhand"));
 
 /// Inline direction settles before logical inset declarations compete with `left` and `right`.
-static DIRECTION: LazyLock<UiPropertyId> =
+static DIRECTION: LazyLock<UIPropertyId> =
     LazyLock::new(|| registry::longhand_id("direction").expect("`direction` is a longhand"));
 
 pub struct StyleResolver;
@@ -598,7 +598,7 @@ fn cascade_with_container(
     // root's, which the root element settles for its whole subtree; in the
     // root's own `font-size` and `line-height` they are still the initial
     // ones (CSS Values 4 § 6.1.1).
-    let winner_of = |longhand: UiPropertyId| {
+    let winner_of = |longhand: UIPropertyId| {
         winners
             .iter()
             .copied()

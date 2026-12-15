@@ -4,12 +4,12 @@ use acacia_core::AssetId;
 use acacia_input::{InputPlugin, InputResource};
 use acacia_loader::Handle;
 use acacia_ui_api::input_port::{
-    UiInputDeviceKind, UiInputKeyStep, UiInputPointerStep, UiInputPort, UiInputWindowFrame, UiTextInputPurpose,
+    UIInputDeviceKind, UIInputKeyStep, UIInputPointerStep, UIInputPort, UIInputWindowFrame, UITextInputPurpose,
 };
 use acacia_ui_core::CompiledUIDocument;
 use acacia_ui_mount::screen_flow::{UIKeyboardInsets, UIScreenDescriptor, UIScreenStack};
 use acacia_ui_mount::{
-    CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UIDocumentAssets, UIDocumentStore, UiCanvas,
+    CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas, UIDocumentAssets, UIDocumentStore,
     set_presentation_class, try_presentation_focus,
 };
 use acacia_window::{PRIMARY_WINDOW_ID, TextInputPurpose, WindowState};
@@ -31,8 +31,8 @@ fn gallery_app() -> App {
     });
     app.add_plugin(InputPlugin);
     app.add_plugin(UIPlugin);
-    if !app.world.resources().contains::<UiInputPort>() {
-        app.add_resource(UiInputPort::default());
+    if !app.world.resources().contains::<UIInputPort>() {
+        app.add_resource(UIInputPort::default());
     }
     app
 }
@@ -42,7 +42,7 @@ fn spawn_gallery_canvas(app: &mut App, markup: &str) -> acacia_core::Entity {
     let entity = app.world.spawn();
     app.world.insert(
         entity,
-        UiCanvas {
+        UICanvas {
             document: handle,
             mode: RenderMode::ScreenSpaceOverlay,
             scale_mode: CanvasScaleMode::ConstantPixelSize,
@@ -279,19 +279,19 @@ fn part_two_gallery_screen_flow_and_input_prompt() {
         assert_eq!(modal_st.focused_node, Some(resume));
     }
 
-    // Deliver UI/Cancel through UiInputPort and verify screen stack pop + focus restore onto #play.
-    app.world.resource_mut::<UiInputPort>().frames = vec![UiInputWindowFrame {
+    // Deliver UI/Cancel through UIInputPort and verify screen stack pop + focus restore onto #play.
+    app.world.resource_mut::<UIInputPort>().frames = vec![UIInputWindowFrame {
         window: PRIMARY_WINDOW_ID.0,
         scale_factor: 1.0,
         focus_lost: false,
-        held_modifiers: acacia_ui_api::UiActionModifiers::EMPTY,
-        start: UiInputPointerStep::new(Vec::new()),
-        pointer_steps: vec![UiInputPointerStep::new(Vec::new())],
-        key_steps: vec![UiInputKeyStep {
+        held_modifiers: acacia_ui_api::UIActionModifiers::EMPTY,
+        start: UIInputPointerStep::new(Vec::new()),
+        pointer_steps: vec![UIInputPointerStep::new(Vec::new())],
+        key_steps: vec![UIInputKeyStep {
             cancel: true,
             ..Default::default()
         }],
-        active_device_kind: UiInputDeviceKind::Gamepad,
+        active_device_kind: UIInputDeviceKind::Gamepad,
         active_scheme: Some("PlayStation".to_owned()),
     }];
     acacia_ui_input::ui_input_system(&mut app.world);
@@ -336,19 +336,19 @@ fn part_two_gallery_on_screen_keyboard_and_keyboard_inset_env() {
     .unwrap();
 
     // Focus claim reports Email purpose & gamepad UI/Submit opens modal OSK with env(keyboard-inset-bottom).
-    app.world.resource_mut::<UiInputPort>().frames = vec![UiInputWindowFrame {
+    app.world.resource_mut::<UIInputPort>().frames = vec![UIInputWindowFrame {
         window: PRIMARY_WINDOW_ID.0,
         scale_factor: 1.0,
         focus_lost: false,
-        held_modifiers: acacia_ui_api::UiActionModifiers::EMPTY,
-        start: UiInputPointerStep::new(Vec::new()),
-        pointer_steps: vec![UiInputPointerStep::new(Vec::new())],
-        key_steps: vec![UiInputKeyStep {
+        held_modifiers: acacia_ui_api::UIActionModifiers::EMPTY,
+        start: UIInputPointerStep::new(Vec::new()),
+        pointer_steps: vec![UIInputPointerStep::new(Vec::new())],
+        key_steps: vec![UIInputKeyStep {
             submit: true,
             submit_activate: true,
             ..Default::default()
         }],
-        active_device_kind: UiInputDeviceKind::Gamepad,
+        active_device_kind: UIInputDeviceKind::Gamepad,
         active_scheme: Some("Xbox".to_owned()),
     }];
     acacia_ui_input::ui_input_system(&mut app.world);
@@ -357,8 +357,8 @@ fn part_two_gallery_on_screen_keyboard_and_keyboard_inset_env() {
         TextInputPurpose::Email
     );
     assert_eq!(
-        app.world.resource::<UiInputPort>().reports[0].text_input_purpose,
-        UiTextInputPurpose::Email
+        app.world.resource::<UIInputPort>().reports[0].text_input_purpose,
+        UITextInputPurpose::Email
     );
     assert_eq!(app.world.resource::<UIScreenStack>().depth(PRIMARY_WINDOW_ID), 1);
 

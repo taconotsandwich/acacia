@@ -48,7 +48,7 @@ fn asset_id(thread: &SessionThread) -> String {
     thread.handle().read().snapshot.selected_asset_id.clone()
 }
 
-pub(super) fn center(app: &App, entity: acacia_core::Entity, element: acacia_ui_api::UiElementId) -> [f32; 2] {
+pub(super) fn center(app: &App, entity: acacia_core::Entity, element: acacia_ui_api::UIElementId) -> [f32; 2] {
     let bounds = rect(app, entity, element);
     [bounds[0] + bounds[2] / 2.0, bounds[1] + bounds[3] / 2.0]
 }

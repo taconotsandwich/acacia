@@ -35,7 +35,7 @@ pub struct CanvasMount {
     /// The element that held focus here when a modal scope up on a host took
     /// the window's keys from this canvas, which focus goes back to once
     /// nothing covers it.
-    pub(crate) covered_focus: Option<acacia_ui_api::UiElementId>,
+    pub(crate) covered_focus: Option<acacia_ui_api::UIElementId>,
 }
 
 impl CanvasMount {

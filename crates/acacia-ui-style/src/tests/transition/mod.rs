@@ -6,7 +6,7 @@ use crate::units;
 use super::*;
 
 /// The identifier of one canonical longhand, by CSS name.
-fn longhand(css_name: &str) -> UiPropertyId {
+fn longhand(css_name: &str) -> UIPropertyId {
     longhand_id(css_name).expect("test names a canonical longhand")
 }
 

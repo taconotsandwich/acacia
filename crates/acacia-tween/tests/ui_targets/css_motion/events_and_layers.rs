@@ -31,20 +31,20 @@ fn transition_and_animation_events_reach_engine_event_queue_respecting_listeners
     let outer_node = h.node("#outer");
     let spin_node = h.node("#spin");
     let opacity_subj = opacity_id().get();
-    let fade_subj = UiActionId::from_name("fade").get();
+    let fade_subj = UIActionId::from_name("fade").get();
 
     // 1. Delayed transition emits Start on transitionrun (mount) and End at 1.5s;
     //    stop-propagation blocks #outer from hearing #box.
     h.set_class("#box", "dim", true);
     assert_eq!(
         h.step(0.1),
-        [(box_node, UiEventId::Transition, UiEventPhase::Start, opacity_subj)]
+        [(box_node, UIEventId::Transition, UIEventPhase::Start, opacity_subj)]
     );
     assert_eq!(h.step(0.5), []);
     assert_eq!(h.step(0.5), []);
     assert_eq!(
         h.step(0.6),
-        [(box_node, UiEventId::Transition, UiEventPhase::End, opacity_subj)]
+        [(box_node, UIEventId::Transition, UIEventPhase::End, opacity_subj)]
     );
     assert_eq!(h.step(0.5), []);
 
@@ -52,7 +52,7 @@ fn transition_and_animation_events_reach_engine_event_queue_respecting_listeners
     h.set_class("#box", "faint", true);
     assert_eq!(
         h.step(0.0),
-        [(box_node, UiEventId::Transition, UiEventPhase::Start, opacity_subj)]
+        [(box_node, UIEventId::Transition, UIEventPhase::Start, opacity_subj)]
     );
     assert_eq!(h.step(0.6), []);
     h.set_class("#box", "notr", true);
@@ -60,7 +60,7 @@ fn transition_and_animation_events_reach_engine_event_queue_respecting_listeners
     h.set_class("#box", "dim", false);
     assert_eq!(
         h.step(0.0),
-        [(box_node, UiEventId::Transition, UiEventPhase::Cancel, opacity_subj)]
+        [(box_node, UIEventId::Transition, UIEventPhase::Cancel, opacity_subj)]
     );
 
     // 3. Animation fires Start after its delay (bubbling to #outer);
@@ -72,15 +72,15 @@ fn transition_and_animation_events_reach_engine_event_queue_respecting_listeners
     assert_eq!(
         h.step(0.45),
         [
-            (spin_node, UiEventId::Animation, UiEventPhase::Start, fade_subj),
-            (outer_node, UiEventId::Animation, UiEventPhase::Start, fade_subj),
+            (spin_node, UIEventId::Animation, UIEventPhase::Start, fade_subj),
+            (outer_node, UIEventId::Animation, UIEventPhase::Start, fade_subj),
         ]
     );
     assert_eq!(
         h.step(1.0),
         [
-            (spin_node, UiEventId::Animation, UiEventPhase::End, fade_subj),
-            (outer_node, UiEventId::Animation, UiEventPhase::End, fade_subj),
+            (spin_node, UIEventId::Animation, UIEventPhase::End, fade_subj),
+            (outer_node, UIEventId::Animation, UIEventPhase::End, fade_subj),
         ]
     );
 }
@@ -111,7 +111,7 @@ fn screen_space_ui_keeps_animating_while_world_space_ui_freezes_at_game_scale_ze
         )
     };
 
-    let make_canvas = |doc, mode, placement, clock| UiCanvas {
+    let make_canvas = |doc, mode, placement, clock| UICanvas {
         document: doc,
         mode,
         scale_mode: CanvasScaleMode::ConstantPixelSize,
@@ -236,7 +236,7 @@ fn post_input_checked_transition_paints_start_value_before_advancing() {
     let canvas = app.world.spawn();
     app.world.add_component(
         canvas,
-        UiCanvas {
+        UICanvas {
             document: Handle::new(AssetId::new()),
             mode: RenderMode::ScreenSpaceOverlay,
             scale_mode: CanvasScaleMode::ConstantPixelSize,
@@ -323,29 +323,29 @@ fn delay_interruption_emits_transition_cancel_and_animation_iteration_emits_upda
     let single_node = h.node("#single");
     let neg_node = h.node("#neg");
     let op_subj = opacity_id().get();
-    let pulse_subj = UiActionId::from_name("pulse").get();
+    let pulse_subj = UIActionId::from_name("pulse").get();
 
     // Delayed transition fires Start on mount (transitionrun) and Cancel when interrupted before delay expires.
     h.set_class("#tr", "dim", true);
     assert_eq!(
         h.step(0.0),
-        [(tr_node, UiEventId::Transition, UiEventPhase::Start, op_subj)]
+        [(tr_node, UIEventId::Transition, UIEventPhase::Start, op_subj)]
     );
     assert_eq!(h.step(0.2), []);
     h.set_class("#tr", "dim", false);
     assert_eq!(
         h.step(0.0),
         [
-            (tr_node, UiEventId::Transition, UiEventPhase::Cancel, op_subj),
-            (tr_node, UiEventId::Transition, UiEventPhase::Start, op_subj),
+            (tr_node, UIEventId::Transition, UIEventPhase::Cancel, op_subj),
+            (tr_node, UIEventId::Transition, UIEventPhase::Start, op_subj),
         ]
     );
     h.set_class("#tr", "dim", true);
     assert_eq!(
         h.step(0.0),
         [
-            (tr_node, UiEventId::Transition, UiEventPhase::Cancel, op_subj),
-            (tr_node, UiEventId::Transition, UiEventPhase::Start, op_subj),
+            (tr_node, UIEventId::Transition, UIEventPhase::Cancel, op_subj),
+            (tr_node, UIEventId::Transition, UIEventPhase::Start, op_subj),
         ]
     );
 
@@ -355,40 +355,40 @@ fn delay_interruption_emits_transition_cancel_and_animation_iteration_emits_upda
     h.set_class("#single", "on", true);
     h.set_class("#neg", "on", true);
     let t0 = h.step(0.0);
-    assert!(t0.contains(&(multi_node, UiEventId::Animation, UiEventPhase::Start, pulse_subj)));
-    assert!(t0.contains(&(frac_node, UiEventId::Animation, UiEventPhase::Start, pulse_subj)));
-    assert!(t0.contains(&(single_node, UiEventId::Animation, UiEventPhase::Start, pulse_subj)));
-    assert!(t0.contains(&(neg_node, UiEventId::Animation, UiEventPhase::Start, pulse_subj)));
-    assert!(!t0.iter().any(|ev| ev.2 == UiEventPhase::Update));
+    assert!(t0.contains(&(multi_node, UIEventId::Animation, UIEventPhase::Start, pulse_subj)));
+    assert!(t0.contains(&(frac_node, UIEventId::Animation, UIEventPhase::Start, pulse_subj)));
+    assert!(t0.contains(&(single_node, UIEventId::Animation, UIEventPhase::Start, pulse_subj)));
+    assert!(t0.contains(&(neg_node, UIEventId::Animation, UIEventPhase::Start, pulse_subj)));
+    assert!(!t0.iter().any(|ev| ev.2 == UIEventPhase::Update));
 
     // At t = 1.0: multi & frac complete iteration 0 -> Update; single completes -> End (no Update);
     // neg started at 1.5 so at t = 1.0 local = 2.5 -> iteration 2 Update!
     let t1 = h.step(1.0);
-    assert!(t1.contains(&(multi_node, UiEventId::Animation, UiEventPhase::Update, pulse_subj)));
-    assert!(t1.contains(&(frac_node, UiEventId::Animation, UiEventPhase::Update, pulse_subj)));
-    assert!(t1.contains(&(single_node, UiEventId::Animation, UiEventPhase::End, pulse_subj)));
-    assert!(!t1.contains(&(single_node, UiEventId::Animation, UiEventPhase::Update, pulse_subj)));
-    assert!(t1.contains(&(neg_node, UiEventId::Animation, UiEventPhase::Update, pulse_subj)));
+    assert!(t1.contains(&(multi_node, UIEventId::Animation, UIEventPhase::Update, pulse_subj)));
+    assert!(t1.contains(&(frac_node, UIEventId::Animation, UIEventPhase::Update, pulse_subj)));
+    assert!(t1.contains(&(single_node, UIEventId::Animation, UIEventPhase::End, pulse_subj)));
+    assert!(!t1.contains(&(single_node, UIEventId::Animation, UIEventPhase::Update, pulse_subj)));
+    assert!(t1.contains(&(neg_node, UIEventId::Animation, UIEventPhase::Update, pulse_subj)));
 
     // At t = 1.5: neg reaches 3.0 -> End (no extra Update).
     let t15 = h.step(0.5);
-    assert!(t15.contains(&(neg_node, UiEventId::Animation, UiEventPhase::End, pulse_subj)));
-    assert!(!t15.contains(&(neg_node, UiEventId::Animation, UiEventPhase::Update, pulse_subj)));
+    assert!(t15.contains(&(neg_node, UIEventId::Animation, UIEventPhase::End, pulse_subj)));
+    assert!(!t15.contains(&(neg_node, UIEventId::Animation, UIEventPhase::Update, pulse_subj)));
 
     // At t = 2.0: multi & frac hit iteration 2 -> Update.
     let t2 = h.step(0.5);
-    assert!(t2.contains(&(multi_node, UiEventId::Animation, UiEventPhase::Update, pulse_subj)));
-    assert!(t2.contains(&(frac_node, UiEventId::Animation, UiEventPhase::Update, pulse_subj)));
+    assert!(t2.contains(&(multi_node, UIEventId::Animation, UIEventPhase::Update, pulse_subj)));
+    assert!(t2.contains(&(frac_node, UIEventId::Animation, UIEventPhase::Update, pulse_subj)));
 
     // At t = 2.5: frac ends cleanly with NO Update coinciding with End.
     let t25 = h.step(0.5);
-    assert!(t25.contains(&(frac_node, UiEventId::Animation, UiEventPhase::End, pulse_subj)));
-    assert!(!t25.contains(&(frac_node, UiEventId::Animation, UiEventPhase::Update, pulse_subj)));
+    assert!(t25.contains(&(frac_node, UIEventId::Animation, UIEventPhase::End, pulse_subj)));
+    assert!(!t25.contains(&(frac_node, UIEventId::Animation, UIEventPhase::Update, pulse_subj)));
 
     // At t = 3.0: multi ends cleanly with NO Update coinciding with End.
     let t3 = h.step(0.5);
-    assert!(t3.contains(&(multi_node, UiEventId::Animation, UiEventPhase::End, pulse_subj)));
-    assert!(!t3.contains(&(multi_node, UiEventId::Animation, UiEventPhase::Update, pulse_subj)));
+    assert!(t3.contains(&(multi_node, UIEventId::Animation, UIEventPhase::End, pulse_subj)));
+    assert!(!t3.contains(&(multi_node, UIEventId::Animation, UIEventPhase::Update, pulse_subj)));
 }
 
 #[test]
@@ -436,15 +436,15 @@ fn css_material_transitions_and_keyframes_restore() {
 fn css_transition_and_animation_audio_cues_fire_without_data_on() {
     use std::sync::{Arc, Mutex};
 
-    use acacia_ui_api::audio_cue::{AudioCueSource, UiAudioCuePlayer, UiAudioCuePort, UiAudioCueRequest};
+    use acacia_ui_api::audio_cue::{AudioCueSource, UIAudioCuePlayer, UIAudioCuePort, UIAudioCueRequest};
 
-    type CueCall = (u32, UiEventId, UiEventPhase, AudioCueSource);
+    type CueCall = (u32, UIEventId, UIEventPhase, AudioCueSource);
 
     #[derive(Clone, Default)]
     struct TweenCueProbe(Arc<Mutex<Vec<CueCall>>>);
 
-    impl UiAudioCuePort for TweenCueProbe {
-        fn play(&mut self, _world: &World, request: UiAudioCueRequest<'_>) {
+    impl UIAudioCuePort for TweenCueProbe {
+        fn play(&mut self, _world: &World, request: UIAudioCueRequest<'_>) {
             self.0
                 .lock()
                 .unwrap()
@@ -475,7 +475,7 @@ fn css_transition_and_animation_audio_cues_fire_without_data_on() {
         </style></head><body><div id="box"></div><div id="spin"></div><div id="plain"></div></body></html>"#,
     );
     let probe = TweenCueProbe::default();
-    h.world_mut().resource_mut::<UiAudioCuePlayer>().set_port(probe.clone());
+    h.world_mut().resource_mut::<UIAudioCuePlayer>().set_port(probe.clone());
     h.step(0.0);
     probe.0.lock().unwrap().clear();
 
@@ -496,14 +496,14 @@ fn css_transition_and_animation_audio_cues_fire_without_data_on() {
     );
     assert!(started.iter().any(|c| {
         c.0 == box_node
-            && c.1 == UiEventId::Transition
-            && c.2 == UiEventPhase::Start
+            && c.1 == UIEventId::Transition
+            && c.2 == UIEventPhase::Start
             && c.3 == AudioCueSource::Url("sfx/t_start.wav".into())
     }));
     assert!(started.iter().any(|c| {
         c.0 == spin_node
-            && c.1 == UiEventId::Animation
-            && c.2 == UiEventPhase::Start
+            && c.1 == UIEventId::Animation
+            && c.2 == UIEventPhase::Start
             && c.3 == AudioCueSource::Url("sfx/a_start.wav".into())
     }));
 
@@ -516,14 +516,14 @@ fn css_transition_and_animation_audio_cues_fire_without_data_on() {
     );
     assert!(ended.iter().any(|c| {
         c.0 == box_node
-            && c.1 == UiEventId::Transition
-            && c.2 == UiEventPhase::End
+            && c.1 == UIEventId::Transition
+            && c.2 == UIEventPhase::End
             && c.3 == AudioCueSource::Url("sfx/t_end.wav".into())
     }));
     assert!(ended.iter().any(|c| {
         c.0 == spin_node
-            && c.1 == UiEventId::Animation
-            && c.2 == UiEventPhase::End
+            && c.1 == UIEventId::Animation
+            && c.2 == UIEventPhase::End
             && c.3 == AudioCueSource::Url("sfx/a_end.wav".into())
     }));
     assert!(h.motion_actions().iter().all(|r| r.0 != plain_node));

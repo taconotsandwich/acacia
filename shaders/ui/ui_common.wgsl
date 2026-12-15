@@ -77,7 +77,7 @@ fn sdf_elliptical_rounded_rect(
     return max(d_box, d_ellipse);
 }
 
-struct UiGradientStop {
+struct UIGradientStop {
     color: vec4<f32>,
     offset: f32,
     _pad0: f32,

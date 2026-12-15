@@ -1,6 +1,6 @@
 //! The check every compiled document passes before it exists.
 
-use acacia_ui_api::{UiBindingId, UiCollectionFieldId, UiCollectionId, UiPropertyId};
+use acacia_ui_api::{UIBindingId, UICollectionFieldId, UICollectionId, UIPropertyId};
 
 use crate::compiled::CompiledUIDocumentParts;
 use crate::compiled::binding::{CompiledBindingKind, CompiledBindingSurface, CompiledBindingTarget, binding_attribute};
@@ -310,7 +310,7 @@ impl Checker<'_> {
             self.string(view.name)?;
             self.template(view.template)?;
             let name = self.strings().get(view.name).unwrap_or_default();
-            if view.collection != UiCollectionId::from_name(name) {
+            if view.collection != UICollectionId::from_name(name) {
                 return Err(CompiledUIDocumentError::CollectionNotDerived { name: name.to_owned() });
             }
         }
@@ -322,7 +322,7 @@ impl Checker<'_> {
         for (index, field) in self.parts.collection_fields.iter().enumerate() {
             self.string(field.name)?;
             let name = self.strings().get(field.name).unwrap_or_default();
-            if field.id != UiCollectionFieldId::from_name(name) {
+            if field.id != UICollectionFieldId::from_name(name) {
                 return Err(CompiledUIDocumentError::CollectionFieldNotDerived { name: name.to_owned() });
             }
             if self.parts.collection_fields[..index]
@@ -375,11 +375,11 @@ impl Checker<'_> {
     /// table says what its own names say: a consumer that derives an identity
     /// from a name reaches the slot the compiler recorded, or nothing.
     fn bindings(&self) -> Checked {
-        let mut seen: Vec<UiBindingId> = Vec::with_capacity(self.parts.binding_slots.len());
+        let mut seen: Vec<UIBindingId> = Vec::with_capacity(self.parts.binding_slots.len());
         for slot in &self.parts.binding_slots {
             self.string(slot.name)?;
             let name = self.strings().get(slot.name).unwrap_or_default();
-            if name.is_empty() || slot.id != UiBindingId::from_name(name) {
+            if name.is_empty() || slot.id != UIBindingId::from_name(name) {
                 return Err(CompiledUIDocumentError::BindingSlotNotDerived { name: name.to_owned() });
             }
             if seen.contains(&slot.id) {
@@ -474,7 +474,7 @@ impl Checker<'_> {
                 let surface = CompiledBindingSurface {
                     tag,
                     input_type: attribute("type"),
-                    selection_mode: acacia_ui_api::UiSelectionMode::for_element(
+                    selection_mode: acacia_ui_api::UISelectionMode::for_element(
                         tag,
                         attribute(acacia_ui_api::SELECTION_MODE_ATTRIBUTE),
                         attribute("multiple"),
@@ -483,7 +483,7 @@ impl Checker<'_> {
                 let kind = surface
                     .kind_of(property)
                     .ok_or_else(|| self.invalid_binding(node, target))?;
-                if property == UiPropertyId::TEXT && !self.parts.text_slots.iter().any(|slot| slot.element == node) {
+                if property == UIPropertyId::TEXT && !self.parts.text_slots.iter().any(|slot| slot.element == node) {
                     return Err(self.invalid_binding(node, target));
                 }
                 Ok(kind)

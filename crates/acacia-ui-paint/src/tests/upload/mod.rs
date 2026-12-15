@@ -1,5 +1,5 @@
 use super::*;
-use acacia_ui_api::UiImageSampler;
+use acacia_ui_api::UIImageSampler;
 
 use crate::batch::UIBatch;
 use crate::clip::ClipId;
@@ -38,7 +38,7 @@ fn image_batch(source: &str, instance_start: u32, instance_count: u32) -> UIBatc
         instance_count,
         clip: ClipId::ROOT,
         image_source: Some(UIImageSource::Asset(source.to_string())),
-        image_sampler: UiImageSampler::default(),
+        image_sampler: UIImageSampler::default(),
         transform: None,
         view_slot: 0,
     }
@@ -94,9 +94,9 @@ fn a_dynamic_batch_keeps_the_quad_it_was_painted_with() {
         clip: ClipId::ROOT,
         image_source: Some(UIImageSource::Dynamic(crate::UIDynamicSourceId::new(
             acacia_window::WindowId(1),
-            acacia_ui_api::UiElementId::new(4, 1),
+            acacia_ui_api::UIElementId::new(4, 1),
         ))),
-        image_sampler: UiImageSampler::default(),
+        image_sampler: UIImageSampler::default(),
         transform: None,
         view_slot: 0,
     }];
@@ -135,7 +135,7 @@ fn ui_image_sources_reuses_seen_scratch() {
             instance_count: 1,
             clip: ClipId::ROOT,
             image_source: Some(UIImageSource::Asset("not-image".to_string())),
-            image_sampler: UiImageSampler::default(),
+            image_sampler: UIImageSampler::default(),
             transform: None,
             view_slot: 0,
         },
@@ -176,9 +176,9 @@ fn a_dynamic_source_is_collected_so_its_size_can_be_measured() {
         clip: ClipId::ROOT,
         image_source: Some(UIImageSource::Dynamic(crate::UIDynamicSourceId::new(
             acacia_window::WindowId(1),
-            acacia_ui_api::UiElementId::new(4, 1),
+            acacia_ui_api::UIElementId::new(4, 1),
         ))),
-        image_sampler: UiImageSampler::default(),
+        image_sampler: UIImageSampler::default(),
         transform: None,
         view_slot: 0,
     }];

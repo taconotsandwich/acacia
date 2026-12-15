@@ -10,7 +10,7 @@ fn ranged_state() -> MountedUIInstance {
     )
 }
 
-fn stored_ranges(state: &MountedUIInstance, element: UiElementId) -> Vec<(usize, usize)> {
+fn stored_ranges(state: &MountedUIInstance, element: UIElementId) -> Vec<(usize, usize)> {
     let node = element_of(state, element).unwrap();
     state
         .view()
@@ -85,7 +85,7 @@ fn a_text_range_list_with_anything_wrong_is_refused_whole() {
     for ranges in refused {
         assert_eq!(
             set_presentation_text_ranges(&mut state, field, ranges),
-            Err(UiCommandError::WrongValueKind),
+            Err(UICommandError::WrongValueKind),
             "{ranges:?}"
         );
         assert_eq!(stored_ranges(&state, field), [(0, 1)], "{ranges:?}");
@@ -105,6 +105,6 @@ fn text_ranges_are_not_writable_off_a_text_field() {
     let plain = handle(&state, "plain");
     assert_eq!(
         set_presentation_text_ranges(&mut state, plain, &[(0..1, "kw")]),
-        Err(UiCommandError::PropertyNotWritable)
+        Err(UICommandError::PropertyNotWritable)
     );
 }

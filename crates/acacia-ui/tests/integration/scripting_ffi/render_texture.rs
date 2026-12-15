@@ -13,14 +13,14 @@ fn texture_world() -> (World, u64) {
     (world, texture)
 }
 
-fn show(canvas: acacia_core::Entity, element: acacia_ui_api::UiElementId, texture: u64) -> StatusCode {
+fn show(canvas: acacia_core::Entity, element: acacia_ui_api::UIElementId, texture: u64) -> StatusCode {
     acacia_ui_element_render_texture_set(FfiEntity::from(canvas), element.slot, element.generation, texture)
 }
 
 fn shown(
     world: &World,
     canvas: acacia_core::Entity,
-    element: acacia_ui_api::UiElementId,
+    element: acacia_ui_api::UIElementId,
 ) -> Option<acacia_ui_mount::UIElementImage> {
     world
         .get_resource::<acacia_ui_mount::UIElementImages>()
@@ -51,7 +51,7 @@ fn element_render_texture_set_refuses_what_it_cannot_show() {
     let (mut world, texture) = texture_world();
     enter_world(&mut world, |scope| {
         let (canvas, _, element) = scope.with_mut(mount_test_document);
-        let stale = acacia_ui_api::UiElementId::new(element.slot, element.generation + 1);
+        let stale = acacia_ui_api::UIElementId::new(element.slot, element.generation + 1);
         let plain = scope.with_mut(|world| world.spawn());
         for (target, element, bits, why) in [
             (canvas, element, texture ^ (1 << 40), "a texture nothing registered"),
@@ -72,7 +72,7 @@ fn element_render_texture_set_refuses_what_it_cannot_show() {
 #[test]
 fn element_render_texture_set_without_a_world_is_an_internal_error() {
     assert_eq!(
-        show(acacia_core::Entity::new(1, 1), acacia_ui_api::UiElementId::new(1, 1), 0),
+        show(acacia_core::Entity::new(1, 1), acacia_ui_api::UIElementId::new(1, 1), 0),
         StatusCode::InternalError
     );
 }
@@ -98,7 +98,7 @@ fn runtime_texture(world: &mut World, format: acacia_gpu::RuntimeTextureFormat, 
     handle.value()
 }
 
-fn show_texture(canvas: acacia_core::Entity, element: acacia_ui_api::UiElementId, texture: u64) -> StatusCode {
+fn show_texture(canvas: acacia_core::Entity, element: acacia_ui_api::UIElementId, texture: u64) -> StatusCode {
     acacia_ui_element_texture_set(FfiEntity::from(canvas), element.slot, element.generation, texture)
 }
 
@@ -156,7 +156,7 @@ fn element_texture_set_refuses_what_it_cannot_show() {
 #[test]
 fn element_texture_set_without_a_world_is_an_internal_error() {
     assert_eq!(
-        show_texture(acacia_core::Entity::new(1, 1), acacia_ui_api::UiElementId::new(1, 1), 0),
+        show_texture(acacia_core::Entity::new(1, 1), acacia_ui_api::UIElementId::new(1, 1), 0),
         StatusCode::InternalError
     );
 }

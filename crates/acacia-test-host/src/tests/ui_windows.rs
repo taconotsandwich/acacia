@@ -3,8 +3,8 @@ use acacia_input::injection::PendingInput;
 use acacia_test::{TestWindow, UITestItem, WindowTestAction};
 use acacia_window::{WindowId, Windows};
 use {
-    acacia_ui_api::UiCollectionId,
-    acacia_ui_mount::{UISelectionKey, UiCollectionRecord},
+    acacia_ui_api::UICollectionId,
+    acacia_ui_mount::{UICollectionRecord, UISelectionKey},
 };
 
 fn perform(
@@ -186,9 +186,9 @@ acacia-item-template="row"></acacia-list-view></body></html>"#;
     let fill = |world: &mut World, keys: &[i64]| {
         acacia_ui_mount::replace_presentation_collection(
             world.resource_mut::<UIDocumentStore>().get_mut(canvas).unwrap(),
-            UiCollectionId::from_name("rows"),
+            UICollectionId::from_name("rows"),
             keys.iter()
-                .map(|key| UiCollectionRecord::new(UISelectionKey::Integer(*key), vec![]))
+                .map(|key| UICollectionRecord::new(UISelectionKey::Integer(*key), vec![]))
                 .collect(),
         )
         .unwrap();
@@ -458,12 +458,12 @@ fn a_host_popup_over_a_mounted_page_covers_its_element_and_takes_the_click() {
         let state = store.get_mut(chrome).unwrap();
         let menu = state.dom().query_selector("#menu").unwrap();
         let address = state.dom().query_selector("#address").unwrap();
-        let below = acacia_ui_api::UiPopupPlacement {
-            side: acacia_ui_api::UiPopupSide::Bottom,
-            alignment: acacia_ui_api::UiPopupAlignment::Start,
-            offset: acacia_ui_api::UiLengthPercentage {
+        let below = acacia_ui_api::UIPopupPlacement {
+            side: acacia_ui_api::UIPopupSide::Bottom,
+            alignment: acacia_ui_api::UIPopupAlignment::Start,
+            offset: acacia_ui_api::UILengthPercentage {
                 value: 0.0,
-                unit: acacia_ui_api::UiLengthPercentageUnit::Px,
+                unit: acacia_ui_api::UILengthPercentageUnit::Px,
             },
         };
         assert!(state.open_popup(

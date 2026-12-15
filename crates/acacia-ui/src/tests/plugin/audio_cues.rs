@@ -1,17 +1,17 @@
 use std::sync::{Arc, Mutex};
 
 use super::*;
-use acacia_ui_api::audio_cue::{AudioCueSource, UiAudioCuePlayer, UiAudioCuePort, UiAudioCueRequest};
+use acacia_ui_api::audio_cue::{AudioCueSource, UIAudioCuePlayer, UIAudioCuePort, UIAudioCueRequest};
 
-type RecordedCue = (UiEventId, UiEventPhase, AudioCueSource, f32);
+type RecordedCue = (UIEventId, UIEventPhase, AudioCueSource, f32);
 
 #[derive(Clone, Default)]
 struct PluginCueProbe {
     played: Arc<Mutex<Vec<RecordedCue>>>,
 }
 
-impl UiAudioCuePort for PluginCueProbe {
-    fn play(&mut self, _world: &World, request: UiAudioCueRequest<'_>) {
+impl UIAudioCuePort for PluginCueProbe {
+    fn play(&mut self, _world: &World, request: UIAudioCueRequest<'_>) {
         self.played
             .lock()
             .unwrap()
@@ -50,7 +50,7 @@ fn ui_plugin_plays_mount_hover_press_and_click_cues_through_port() {
     });
     app.add_plugin(InputPlugin);
     let probe = PluginCueProbe::default();
-    app.add_resource(UiAudioCuePlayer::with_port(probe.clone()));
+    app.add_resource(UIAudioCuePlayer::with_port(probe.clone()));
     app.add_plugin(UIPlugin);
 
     let canvas = app.world.spawn();
@@ -60,7 +60,7 @@ fn ui_plugin_plays_mount_hover_press_and_click_cues_through_port() {
     // Frame 1: Mounts document -> Mount::Start plays on LateUpdate.
     app.run_frame(FrameExecution::UpdateOnly);
     let mounted = probe.take();
-    assert!(mounted.is_empty() || mounted.iter().any(|c| c.0 == UiEventId::Mount));
+    assert!(mounted.is_empty() || mounted.iter().any(|c| c.0 == UIEventId::Mount));
 
     // Frame 2: Move + press over button -> :hover + Hover::Start + Press::Start play same frame.
     drive_pointer(&mut app, [10.0, 10.0], &["LeftButton"]);
@@ -68,8 +68,8 @@ fn ui_plugin_plays_mount_hover_press_and_click_cues_through_port() {
     let pressed = probe.take();
     assert!(
         pressed.iter().any(|(ev, ph, src, vol)| {
-            *ev == UiEventId::Hover
-                && *ph == UiEventPhase::Start
+            *ev == UIEventId::Hover
+                && *ph == UIEventPhase::Start
                 && *src == AudioCueSource::Url("sfx/hover.wav".into())
                 && (*vol - 0.2).abs() < 1e-6
         }),
@@ -77,8 +77,8 @@ fn ui_plugin_plays_mount_hover_press_and_click_cues_through_port() {
     );
     assert!(
         pressed.iter().any(|(ev, ph, src, vol)| {
-            *ev == UiEventId::Press
-                && *ph == UiEventPhase::Start
+            *ev == UIEventId::Press
+                && *ph == UIEventPhase::Start
                 && *src == AudioCueSource::Url("sfx/press.wav".into())
                 && (*vol - 0.4).abs() < 1e-6
         }),
@@ -91,8 +91,8 @@ fn ui_plugin_plays_mount_hover_press_and_click_cues_through_port() {
     let released = probe.take();
     assert!(
         released.iter().any(|(ev, ph, src, vol)| {
-            *ev == UiEventId::Click
-                && *ph == UiEventPhase::End
+            *ev == UIEventId::Click
+                && *ph == UIEventPhase::End
                 && *src == AudioCueSource::Url("sfx/click.wav".into())
                 && (*vol - 0.5).abs() < 1e-6
         }),
@@ -112,7 +112,7 @@ fn ui_plugin_runs_cues_as_noop_when_audio_port_is_absent_and_skips_cue_scene_ass
     app.add_plugin(InputPlugin);
     app.add_plugin(UIPlugin);
 
-    assert!(!app.world.resource::<UiAudioCuePlayer>().has_port());
+    assert!(!app.world.resource::<UIAudioCuePlayer>().has_port());
 
     let doc_id = AssetId::new();
     let bytes = acacia_ui_mount::test_support::compiled_bytes(CUE_DOC);
@@ -147,7 +147,7 @@ fn ui_plugin_runs_cues_as_noop_when_audio_port_is_absent_and_skips_cue_scene_ass
 
     // Attach port: scene_assets now collects audio cue assets for preloading.
     app.world
-        .resource_mut::<UiAudioCuePlayer>()
+        .resource_mut::<UIAudioCuePlayer>()
         .set_port(PluginCueProbe::default());
     let refs_with_port = crate::scene_assets::collect(&app.world, &scene, &registry, &[doc_id]);
     assert!(

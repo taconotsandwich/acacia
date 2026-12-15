@@ -2,7 +2,7 @@
 
 use acacia_ui_style::{UIEditorControl, longhands, shorthand_css_names, shorthand_longhands};
 
-use super::{UiPropertyId, ui_style_authoring_field};
+use super::{UIPropertyId, ui_style_authoring_field};
 
 #[test]
 fn every_longhand_is_authorable_as_its_own_registry_row() {
@@ -76,6 +76,6 @@ fn a_label_is_the_registry_name_an_inspector_spells_out() {
 #[test]
 fn a_longhand_field_carries_a_usable_identifier() {
     let width = ui_style_authoring_field("width").expect("a canonical longhand");
-    let id: UiPropertyId = width.id().expect("a longhand has an identifier");
+    let id: UIPropertyId = width.id().expect("a longhand has an identifier");
     assert_eq!(acacia_ui_style::longhand_css_name(id), Some(width.css_name()));
 }

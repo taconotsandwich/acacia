@@ -7,7 +7,7 @@
 // target stores, and every blend is computed over those.
 
 use super::{CanvasMode, assert_pixel, render_in};
-use acacia_ui_api::UiBlendMode;
+use acacia_ui_api::UIBlendMode;
 use acacia_ui_paint::batch::{BatchKind, UIBatch};
 use acacia_ui_paint::{ClipId, UIDrawList, UIEffect, UILayerId, UIRectInstance};
 
@@ -16,24 +16,24 @@ const SOURCE: [u8; 3] = [178, 77, 102];
 
 /// Each mode, with B(backdrop, source) where the two overlap and B(black,
 /// source) where the layer covers only the cleared target.
-const MODES: [(UiBlendMode, [u8; 3], [u8; 3]); 17] = [
-    (UiBlendMode::Normal, [178, 77, 102], [178, 77, 102]),
-    (UiBlendMode::Multiply, [36, 46, 82], [0, 0, 0]),
-    (UiBlendMode::Screen, [193, 184, 224], [178, 77, 102]),
-    (UiBlendMode::Overlay, [71, 113, 194], [0, 0, 0]),
-    (UiBlendMode::Darken, [51, 77, 102], [0, 0, 0]),
-    (UiBlendMode::Lighten, [178, 153, 204], [178, 77, 102]),
-    (UiBlendMode::ColorDodge, [169, 219, 255], [0, 0, 0]),
-    (UiBlendMode::ColorBurn, [0, 0, 128], [0, 0, 0]),
-    (UiBlendMode::HardLight, [132, 92, 163], [101, 0, 0]),
-    (UiBlendMode::SoftLight, [76, 129, 196], [0, 0, 0]),
-    (UiBlendMode::Difference, [127, 76, 102], [178, 77, 102]),
-    (UiBlendMode::Exclusion, [158, 138, 143], [178, 77, 102]),
-    (UiBlendMode::Hue, [231, 78, 116], [0, 0, 0]),
-    (UiBlendMode::Saturation, [77, 145, 178], [0, 0, 0]),
-    (UiBlendMode::Color, [196, 95, 120], [0, 0, 0]),
-    (UiBlendMode::Luminosity, [33, 135, 186], [110, 110, 110]),
-    (UiBlendMode::PlusLighter, [229, 230, 255], [178, 77, 102]),
+const MODES: [(UIBlendMode, [u8; 3], [u8; 3]); 17] = [
+    (UIBlendMode::Normal, [178, 77, 102], [178, 77, 102]),
+    (UIBlendMode::Multiply, [36, 46, 82], [0, 0, 0]),
+    (UIBlendMode::Screen, [193, 184, 224], [178, 77, 102]),
+    (UIBlendMode::Overlay, [71, 113, 194], [0, 0, 0]),
+    (UIBlendMode::Darken, [51, 77, 102], [0, 0, 0]),
+    (UIBlendMode::Lighten, [178, 153, 204], [178, 77, 102]),
+    (UIBlendMode::ColorDodge, [169, 219, 255], [0, 0, 0]),
+    (UIBlendMode::ColorBurn, [0, 0, 128], [0, 0, 0]),
+    (UIBlendMode::HardLight, [132, 92, 163], [101, 0, 0]),
+    (UIBlendMode::SoftLight, [76, 129, 196], [0, 0, 0]),
+    (UIBlendMode::Difference, [127, 76, 102], [178, 77, 102]),
+    (UIBlendMode::Exclusion, [158, 138, 143], [178, 77, 102]),
+    (UIBlendMode::Hue, [231, 78, 116], [0, 0, 0]),
+    (UIBlendMode::Saturation, [77, 145, 178], [0, 0, 0]),
+    (UIBlendMode::Color, [196, 95, 120], [0, 0, 0]),
+    (UIBlendMode::Luminosity, [33, 135, 186], [110, 110, 110]),
+    (UIBlendMode::PlusLighter, [229, 230, 255], [178, 77, 102]),
 ];
 
 fn rect(list: &mut UIDrawList, position: [f32; 2], [r, g, b]: [u8; 3]) {
@@ -54,7 +54,7 @@ fn rect(list: &mut UIDrawList, position: [f32; 2], [r, g, b]: [u8; 3]) {
 
 /// The backdrop, then the layer blended onto it; inside a layer of their own
 /// when `isolated`, so the blend lands in a parent's surface.
-fn blended(mode: UiBlendMode, isolated: bool) -> UIDrawList {
+fn blended(mode: UIBlendMode, isolated: bool) -> UIDrawList {
     let mut list = UIDrawList::new();
     let parent = if isolated {
         list.layers.open(UILayerId::ROOT, 0, 0.0)

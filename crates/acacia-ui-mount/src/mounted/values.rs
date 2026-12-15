@@ -5,7 +5,7 @@
 //! the author wrote, so a reload or a second mount of the same document starts
 //! from the authored baseline again.
 
-use acacia_ui_api::{UiElementId, UiStateId};
+use acacia_ui_api::{UIElementId, UIStateId};
 use acacia_ui_layout::DirtyFlags;
 use acacia_ui_paint::UIDynamicSourceId;
 
@@ -16,7 +16,7 @@ pub(crate) use view::{format_inline_style, node_audio_cue};
 
 /// One record's stable identity, as the instance that selected it holds it.
 ///
-/// The wire spelling of a key is `UiCollectionKey`, whose text points into the
+/// The wire spelling of a key is `UICollectionKey`, whose text points into the
 /// message arena it travelled in. This is the same key owned by the mounted
 /// instance, so a selection outlives the message that set it.
 #[derive(Clone, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
@@ -85,12 +85,12 @@ impl MountedUIInstance {
     }
 
     /// The custom presentation states set on the element at `idx`.
-    pub fn custom_states_at(&self, idx: u32) -> &[UiStateId] {
+    pub fn custom_states_at(&self, idx: u32) -> &[UIStateId] {
         self.view().custom_states(idx)
     }
 
     /// Whether the element at `idx` has one custom presentation state.
-    pub fn custom_state_at(&self, idx: u32, state: UiStateId) -> bool {
+    pub fn custom_state_at(&self, idx: u32, state: UIStateId) -> bool {
         self.view().has_custom_state(idx, state)
     }
 
@@ -137,7 +137,7 @@ impl MountedUIInstance {
     /// class toggle costs: this element restyles, and so does everything that
     /// inherits from it. Nothing else is recomputed, because a state is not a
     /// value, a box or a glyph.
-    pub(super) fn write_custom_state_slot(&mut self, idx: u32, state: UiStateId, enabled: bool) -> bool {
+    pub(super) fn write_custom_state_slot(&mut self, idx: u32, state: UIStateId, enabled: bool) -> bool {
         let states = &mut self.nodes[idx as usize].custom_states;
         let changed = match (states.binary_search(&state), enabled) {
             (Err(slot), true) => {
@@ -528,25 +528,25 @@ impl MountedUIInstance {
     }
 
     /// One value of the element `handle` names.
-    pub fn value(&self, handle: UiElementId, name: &str) -> Result<Option<&str>, UIHandleRefusal> {
+    pub fn value(&self, handle: UIElementId, name: &str) -> Result<Option<&str>, UIHandleRefusal> {
         let element = self.resolve(handle)?;
         Ok(self.view().value(element, name))
     }
 
     /// Write one value onto the element `handle` names.
-    pub fn set_value(&mut self, handle: UiElementId, name: &str, value: &str) -> Result<bool, UIHandleRefusal> {
+    pub fn set_value(&mut self, handle: UIElementId, name: &str, value: &str) -> Result<bool, UIHandleRefusal> {
         let element = self.resolve(handle)?;
         Ok(self.set_value_slot(element, name, value))
     }
 
     /// The text of the element `handle` names.
-    pub fn read_text(&self, handle: UiElementId) -> Result<Option<String>, UIHandleRefusal> {
+    pub fn read_text(&self, handle: UIElementId) -> Result<Option<String>, UIHandleRefusal> {
         let element = self.resolve(handle)?;
         Ok(self.view().direct_text_content(element))
     }
 
     /// Replace the text of the writable text slot `handle` names.
-    pub fn write_text(&mut self, handle: UiElementId, value: &str) -> Result<bool, UIHandleRefusal> {
+    pub fn write_text(&mut self, handle: UIElementId, value: &str) -> Result<bool, UIHandleRefusal> {
         let element = self.resolve(handle)?;
         self.write_text_slot(element, value)
     }
@@ -554,7 +554,7 @@ impl MountedUIInstance {
     /// Add or remove one class on the element `handle` names.
     pub fn write_class(
         &mut self,
-        handle: UiElementId,
+        handle: UIElementId,
         class_name: &str,
         enabled: bool,
     ) -> Result<bool, UIHandleRefusal> {
@@ -567,7 +567,7 @@ impl MountedUIInstance {
     /// This is what the presentation `TryGetState` command reads: the state is
     /// the identifier `acacia_ui_style::intern_custom_state` handed out for a
     /// name, so a caller asks about exactly what `:state()` matches.
-    pub fn custom_state(&self, handle: UiElementId, state: UiStateId) -> Result<bool, UIHandleRefusal> {
+    pub fn custom_state(&self, handle: UIElementId, state: UIStateId) -> Result<bool, UIHandleRefusal> {
         let element = self.resolve(handle)?;
         Ok(self.custom_state_at(element, state))
     }
@@ -578,8 +578,8 @@ impl MountedUIInstance {
     /// This is what the presentation `TrySetState` command writes.
     pub fn write_custom_state(
         &mut self,
-        handle: UiElementId,
-        state: UiStateId,
+        handle: UIElementId,
+        state: UIStateId,
         enabled: bool,
     ) -> Result<bool, UIHandleRefusal> {
         let element = self.resolve(handle)?;

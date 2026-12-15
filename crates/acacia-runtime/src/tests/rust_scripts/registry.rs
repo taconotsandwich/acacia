@@ -241,5 +241,5 @@ fn event_access_registry_resolves_all_registered_domains() {
     #[cfg(feature = "acacia-video")]
     assert!(events.resolve("VideoEvent").is_some());
     #[cfg(feature = "acacia-ui")]
-    assert!(events.resolve("UiActionEvent").is_some());
+    assert!(events.resolve("UIActionEvent").is_some());
 }

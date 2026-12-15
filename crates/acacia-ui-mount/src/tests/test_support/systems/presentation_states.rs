@@ -163,10 +163,10 @@ acacia-tab[aria-selected="true"] { color: #00ff00; }
 </table></body></html>"#;
     let (mut world, entity) = input_canvas(col_doc, 300, 200);
     let rec = |k: i64, name: &str| {
-        crate::UiCollectionRecord::new(
+        crate::UICollectionRecord::new(
             crate::UISelectionKey::Integer(k),
             vec![(
-                acacia_ui_api::UiCollectionFieldId::from_name("name"),
+                acacia_ui_api::UICollectionFieldId::from_name("name"),
                 crate::UIBindingValue::text(name.to_owned()),
             )],
         )
@@ -176,7 +176,7 @@ acacia-tab[aria-selected="true"] { color: #00ff00; }
         let st = store.get_mut(entity).unwrap();
         crate::replace_presentation_collection(
             st,
-            acacia_ui_api::UiCollectionId::from_name("rows"),
+            acacia_ui_api::UICollectionId::from_name("rows"),
             vec![rec(1, "Alpha"), rec(2, "Beta")],
         )
         .unwrap();

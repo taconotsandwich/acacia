@@ -6,11 +6,11 @@
 
 use super::*;
 use acacia_editor::presentation::inspector::InspectorRow;
-use acacia_ui_api::UiElementId;
+use acacia_ui_api::UIElementId;
 
-fn focused(app: &App) -> Option<UiElementId> {
+fn focused(app: &App) -> Option<UIElementId> {
     app.world
-        .resource::<acacia_ui_script::UiPresentationSnapshot>()
+        .resource::<acacia_ui_script::UIPresentationSnapshot>()
         .documents()[0]
         .focused
         .get()
@@ -71,7 +71,7 @@ pub(super) fn click_field(
     entity: acacia_core::Entity,
     key: &str,
     local: &str,
-) -> UiElementId {
+) -> UIElementId {
     let rows = fields::panel(thread).rows;
     let index = rows.iter().position(|row| row.field_key == key).unwrap();
     fields::scroll(app, entity, index as f32 * 26.0);

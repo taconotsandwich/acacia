@@ -1,6 +1,6 @@
 use super::*;
 fn id(window: u64, slot: u64, generation: u32) -> UIDynamicSourceId {
-    UIDynamicSourceId::new(WindowId(window), UiElementId::new(slot, generation))
+    UIDynamicSourceId::new(WindowId(window), UIElementId::new(slot, generation))
 }
 
 #[test]

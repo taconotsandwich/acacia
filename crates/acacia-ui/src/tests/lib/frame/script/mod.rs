@@ -10,8 +10,8 @@
 // -----------------------------------------------------------------------
 
 use acacia_ui_api::{
-    UiBindingId, UiBindingUpdate, UiCollectionKey, UiCommandError, UiCommandId, UiCommandResultValueData, UiElementId,
-    UiFocusDirection, UiLengthPercentage, UiPosition2, UiPropertyValue, UiPropertyValueData, UiValue, UiValueData,
+    UIBindingId, UIBindingUpdate, UICollectionKey, UICommandError, UICommandId, UICommandResultValueData, UIElementId,
+    UIFocusDirection, UILengthPercentage, UIPosition2, UIPropertyValue, UIPropertyValueData, UIValue, UIValueData,
 };
 use acacia_ui_text::{FontSystem, GlyphAtlas};
 use acacia_window::{PRIMARY_WINDOW_ID, WindowState};
@@ -102,11 +102,11 @@ fn bare_world(html: &str, sort_order: i16) -> (World, Entity) {
     world.insert_resource(acacia_events::EngineEventQueue::new());
     world.insert_resource(FontSystem::new());
     world.insert_resource(GlyphAtlas::new());
-    world.insert_resource(UiPresentationCommands::new());
-    world.insert_resource(UiPresentationSnapshot::new());
+    world.insert_resource(UIPresentationCommands::new());
+    world.insert_resource(UIPresentationSnapshot::new());
     world.insert_resource(UIScriptActionCursor::new());
     world.insert_resource(UIScriptCommandResults::default());
-    world.register_event::<UiActionEvent>();
+    world.register_event::<UIActionEvent>();
 
     let entity = world.spawn();
     world.resource_mut::<UIDocumentStore>().insert(entity, state);
@@ -177,12 +177,12 @@ fn frame_with(world: &mut World, script: impl FnOnce(&mut World)) {
 }
 
 /// Write into the command queue the way a script's `Update` writes into it.
-fn queue<T>(world: &mut World, write: impl FnOnce(&mut UiPresentationCommands) -> T) -> T {
-    write(world.resource_mut::<UiPresentationCommands>())
+fn queue<T>(world: &mut World, write: impl FnOnce(&mut UIPresentationCommands) -> T) -> T {
+    write(world.resource_mut::<UIPresentationCommands>())
 }
 
 /// The identity of the element an authored id names on `canvas`.
-fn element(world: &World, canvas: Entity, authored_id: &str) -> UiElementId {
+fn element(world: &World, canvas: Entity, authored_id: &str) -> UIElementId {
     world
         .resource::<UIDocumentStore>()
         .get(canvas)
@@ -192,12 +192,12 @@ fn element(world: &World, canvas: Entity, authored_id: &str) -> UiElementId {
 }
 
 /// The snapshot the last frame published.
-fn snapshot(world: &World) -> acacia_ecs::Borrow<'_, UiPresentationSnapshot> {
-    world.resource::<UiPresentationSnapshot>()
+fn snapshot(world: &World) -> acacia_ecs::Borrow<'_, UIPresentationSnapshot> {
+    world.resource::<UIPresentationSnapshot>()
 }
 
 /// What the frame published for one command.
-fn outcome(world: &World, command: UiCommandId) -> (Option<UiCommandError>, UiCommandResultValueData) {
+fn outcome(world: &World, command: UICommandId) -> (Option<UICommandError>, UICommandResultValueData) {
     let published = snapshot(world);
     let result = published
         .result(command)
@@ -209,18 +209,18 @@ fn outcome(world: &World, command: UiCommandId) -> (Option<UiCommandError>, UiCo
 }
 
 /// The value one served command produced.
-fn served(world: &World, command: UiCommandId) -> UiCommandResultValueData {
+fn served(world: &World, command: UICommandId) -> UICommandResultValueData {
     let (error, value) = outcome(world, command);
     assert_eq!(error, None, "the command was refused");
     value
 }
 
 /// Why one command was refused.
-fn refused(world: &World, command: UiCommandId) -> UiCommandError {
+fn refused(world: &World, command: UICommandId) -> UICommandError {
     let (error, value) = outcome(world, command);
     assert_eq!(
         value,
-        UiCommandResultValueData::None,
+        UICommandResultValueData::None,
         "a refused command carries no value"
     );
     error.expect("the command was served")
@@ -228,20 +228,20 @@ fn refused(world: &World, command: UiCommandId) -> UiCommandError {
 
 /// The decoded runtime value a served command produced. A property read
 /// answers with a property value, which says the same thing as a scalar.
-fn served_value(world: &World, command: UiCommandId) -> UiValueData {
+fn served_value(world: &World, command: UICommandId) -> UIValueData {
     let value = match served(world, command) {
-        UiCommandResultValueData::Value(value) => value,
-        UiCommandResultValueData::Property(value) => value.to_value().expect("the property value is a scalar"),
+        UICommandResultValueData::Value(value) => value,
+        UICommandResultValueData::Property(value) => value.to_value().expect("the property value is a scalar"),
         other => panic!("expected a value, got {other:?}"),
     };
     value.data().expect("a value decodes")
 }
 
 /// The text a served result carries, read out of the snapshot's own arena.
-fn served_text(world: &World, command: UiCommandId) -> String {
+fn served_text(world: &World, command: UICommandId) -> String {
     let published = snapshot(world);
     match served_value(world, command) {
-        UiValueData::Text(text) => arena_str(published.arena(), text)
+        UIValueData::Text(text) => arena_str(published.arena(), text)
             .expect("published text names the snapshot's own arena")
             .to_owned(),
         other => panic!("expected text, got {other:?}"),
@@ -249,11 +249,11 @@ fn served_text(world: &World, command: UiCommandId) -> String {
 }
 
 /// Whether a served boolean result is true.
-fn served_bool(world: &World, command: UiCommandId) -> bool {
+fn served_bool(world: &World, command: UICommandId) -> bool {
     match served(world, command) {
-        UiCommandResultValueData::Boolean(value) => bool::from(value),
-        UiCommandResultValueData::Property(value) => match value.data() {
-            Ok(UiPropertyValueData::Boolean(value)) => bool::from(value),
+        UICommandResultValueData::Boolean(value) => bool::from(value),
+        UICommandResultValueData::Property(value) => match value.data() {
+            Ok(UIPropertyValueData::Boolean(value)) => bool::from(value),
             other => panic!("expected a boolean, got {other:?}"),
         },
         other => panic!("expected a boolean, got {other:?}"),

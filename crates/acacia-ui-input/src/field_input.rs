@@ -1,12 +1,12 @@
 use super::default_action;
 use super::publish::push_number_input;
 use super::*;
-use acacia_ui_api::{UiActionCommand, UiActionPayloadData, UiOptionValue, UiValue};
+use acacia_ui_api::{UIActionCommand, UIActionPayloadData, UIOptionValue, UIValue};
 use acacia_ui_mount::mounted::interaction::DefaultAction;
 use controls::field_variant;
 
 /// Whether an active IME composition on `focused` owns Escape in this step.
-pub(super) fn is_composing_for_escape(state: &MountedUIInstance, focused: u32, keyboard: &UiInputKeyStep) -> bool {
+pub(super) fn is_composing_for_escape(state: &MountedUIInstance, focused: u32, keyboard: &UIInputKeyStep) -> bool {
     if keyboard.composition.active && !keyboard.composition.preedit.is_empty() {
         return true;
     }
@@ -16,11 +16,11 @@ pub(super) fn is_composing_for_escape(state: &MountedUIInstance, focused: u32, k
     let committed_all = keyboard
         .text_events
         .iter()
-        .any(|event| matches!(event, UiInputTextEvent::Committed(_)))
+        .any(|event| matches!(event, UIInputTextEvent::Committed(_)))
         && !keyboard
             .text_events
             .iter()
-            .any(|event| matches!(event, UiInputTextEvent::CompositionEnded));
+            .any(|event| matches!(event, UIInputTextEvent::CompositionEnded));
     !committed_all
 }
 
@@ -28,7 +28,7 @@ pub(super) fn is_composing_for_escape(state: &MountedUIInstance, focused: u32, k
 pub(super) fn keyboard(
     state: &mut MountedUIInstance,
     focused: u32,
-    keyboard: &UiInputKeyStep,
+    keyboard: &UIInputKeyStep,
     allow_escape_cancel: bool,
     mut stream: Option<&mut UIActionSink<'_>>,
     canvas: acacia_core::Entity,
@@ -138,22 +138,22 @@ pub(super) fn keyboard(
                 canvas,
                 UIActionSource::new(state, focused),
                 window,
-                UiEventId::Submit.at(UiEventPhase::Cancel),
+                UIEventId::Submit.at(UIEventPhase::Cancel),
                 modifiers,
-                UiActionPayloadData::Command(UiActionCommand {
+                UIActionPayloadData::Command(UIActionCommand {
                     action: acacia_ui_mount::action_id_for_node(state.dom(), focused)
-                        .unwrap_or(acacia_ui_api::UiActionId::ZERO),
-                    argument: UiOptionValue::none(),
+                        .unwrap_or(acacia_ui_api::UIActionId::ZERO),
+                    argument: UIOptionValue::none(),
                 }),
             );
             escape_consumed = true;
         }
         if keyboard.submit {
             let multiline = field_variant::is_multiline(state.view(), focused);
-            if multiline && keyboard.submit_is_newline && !modifiers.contains(acacia_ui_api::UiActionModifiers::CONTROL)
+            if multiline && keyboard.submit_is_newline && !modifiers.contains(acacia_ui_api::UIActionModifiers::CONTROL)
             {
                 let delivered = keyboard.text_events.iter().any(|event| match event {
-                    UiInputTextEvent::Committed(text) | UiInputTextEvent::KeyText(text) => text.contains(['\r', '\n']),
+                    UIInputTextEvent::Committed(text) | UIInputTextEvent::KeyText(text) => text.contains(['\r', '\n']),
                     _ => false,
                 });
                 if !delivered {
@@ -211,7 +211,7 @@ fn report_text_input(
     stream: Option<&mut UIActionSink<'_>>,
     canvas: acacia_core::Entity,
     window: WindowId,
-    modifiers: acacia_ui_api::UiActionModifiers,
+    modifiers: acacia_ui_api::UIActionModifiers,
     changed: Option<String>,
 ) {
     if let (Some(text), Some(stream)) = (changed, stream) {
@@ -233,7 +233,7 @@ fn report_text_change(
     stream: Option<&mut UIActionSink<'_>>,
     canvas: acacia_core::Entity,
     window: WindowId,
-    modifiers: acacia_ui_api::UiActionModifiers,
+    modifiers: acacia_ui_api::UIActionModifiers,
     changed: Option<String>,
 ) {
     if let (Some(text), Some(stream)) = (changed, stream) {
@@ -257,7 +257,7 @@ fn commit(
     stream: Option<&mut UIActionSink<'_>>,
     canvas: acacia_core::Entity,
     window: WindowId,
-    modifiers: acacia_ui_api::UiActionModifiers,
+    modifiers: acacia_ui_api::UIActionModifiers,
 ) {
     if let Some(commit) = field_edit::commit_focused_field(state, control) {
         focus::push_field_commit(state, stream, canvas, window, modifiers, commit);
@@ -270,7 +270,7 @@ fn submit(
     stream: Option<&mut UIActionSink<'_>>,
     canvas: acacia_core::Entity,
     window: WindowId,
-    modifiers: acacia_ui_api::UiActionModifiers,
+    modifiers: acacia_ui_api::UIActionModifiers,
 ) {
     let Some(stream) = stream else {
         return;
@@ -285,12 +285,12 @@ fn submit(
         canvas,
         UIActionSource::new(state, focused),
         window,
-        UiEventId::Submit.at(UiEventPhase::End),
+        UIEventId::Submit.at(UIEventPhase::End),
         modifiers,
-        UiActionPayloadData::Command(UiActionCommand {
+        UIActionPayloadData::Command(UIActionCommand {
             action: acacia_ui_mount::action_id_for_node(state.dom(), focused)
-                .unwrap_or(acacia_ui_api::UiActionId::ZERO),
-            argument: UiOptionValue::some(UiValue::text(text)),
+                .unwrap_or(acacia_ui_api::UIActionId::ZERO),
+            argument: UIOptionValue::some(UIValue::text(text)),
         }),
     );
 }
@@ -305,7 +305,7 @@ pub(super) fn submit_implicitly(
     stream: Option<&mut UIActionSink<'_>>,
     canvas: acacia_core::Entity,
     window: WindowId,
-    modifiers: acacia_ui_api::UiActionModifiers,
+    modifiers: acacia_ui_api::UIActionModifiers,
 ) {
     match controls::form::implicit_submission(state.view(), focused) {
         Some(controls::form::ImplicitSubmission::Activate(button)) => {
@@ -319,7 +319,7 @@ pub(super) fn submit_implicitly(
                 window,
                 modifiers,
                 form,
-                acacia_ui_api::UiActionId::ZERO,
+                acacia_ui_api::UIActionId::ZERO,
             );
         }
         None => {}
@@ -332,7 +332,7 @@ fn clear(
     mut stream: Option<&mut UIActionSink<'_>>,
     canvas: acacia_core::Entity,
     window: WindowId,
-    modifiers: acacia_ui_api::UiActionModifiers,
+    modifiers: acacia_ui_api::UIActionModifiers,
 ) {
     if controls::text_field_policy(state, control).read_only
         || state.text_field(control).is_some_and(TextFieldState::is_composing)
@@ -366,15 +366,15 @@ fn clear(
 pub(super) fn menu_edit(
     state: &mut MountedUIInstance,
     focused: u32,
-    command: acacia_ui_api::input_port::UiInputTextEditCommand,
+    command: acacia_ui_api::input_port::UIInputTextEditCommand,
     stream: Option<&mut UIActionSink<'_>>,
     target: (acacia_core::Entity, WindowId),
     frames: Option<&mut acacia_window::WindowInputFrames>,
     commands: Option<&mut acacia_window::WindowCommands>,
 ) {
-    use acacia_ui_api::input_port::UiInputTextEditCommand as Command;
+    use acacia_ui_api::input_port::UIInputTextEditCommand as Command;
     let (canvas, window) = target;
-    let modifiers = acacia_ui_api::UiActionModifiers::EMPTY;
+    let modifiers = acacia_ui_api::UIActionModifiers::EMPTY;
     let changed = match command {
         Command::Undo => field_edit::edit(state, focused, TextFieldOp::History(HistoryStep::Back)),
         Command::Redo => field_edit::edit(state, focused, TextFieldOp::History(HistoryStep::Forward)),
@@ -382,7 +382,7 @@ pub(super) fn menu_edit(
             state,
             focused,
             window,
-            Some(UiInputClipboardIntent::Cut),
+            Some(UIInputClipboardIntent::Cut),
             frames,
             commands,
         ),
@@ -390,7 +390,7 @@ pub(super) fn menu_edit(
             state,
             focused,
             window,
-            Some(UiInputClipboardIntent::Copy),
+            Some(UIInputClipboardIntent::Copy),
             frames,
             commands,
         ),
@@ -398,7 +398,7 @@ pub(super) fn menu_edit(
             state,
             focused,
             window,
-            Some(UiInputClipboardIntent::Paste),
+            Some(UIInputClipboardIntent::Paste),
             frames,
             commands,
         ),
@@ -417,7 +417,7 @@ pub(super) fn pointer_clear(
     stream: Option<&mut UIActionSink<'_>>,
     canvas: acacia_core::Entity,
     window: WindowId,
-    modifiers: acacia_ui_api::UiActionModifiers,
+    modifiers: acacia_ui_api::UIActionModifiers,
 ) {
     let Some(control) = nearest_interactive_control(state.view(), target) else {
         return;

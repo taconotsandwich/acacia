@@ -21,7 +21,7 @@ use acacia_ui_compiler::{assemble_authoring_manifest, compile_ui_document};
 use acacia_ui_core::CompiledUIDocument;
 use acacia_ui_mount::{
     CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UIDocumentStore, UIElementImages, UIExtensionAttachments,
-    UIMountedExtensions, UIPackageRefusal, UIPackageRegistry, canvas::UiCanvas, ui_extension_system,
+    UIMountedExtensions, UIPackageRefusal, UIPackageRegistry, canvas::UICanvas, ui_extension_system,
 };
 use acacia_ui_paint::{UIDynamicImageSources, UIDynamicSourceFormat};
 use acacia_vfx::unstable::ui::{VFX_AUTHORING_OWNER, VFX_RUNTIME_EXTENSION, vfx_authoring_fragment};
@@ -29,8 +29,8 @@ use acacia_vfx::{ParticleColor, ParticleEffect, ParticleValue};
 use acacia_window::{PRIMARY_WINDOW_ID, WindowState};
 use glam::Vec4;
 
-fn overlay_canvas(document: acacia_loader::Handle<CompiledUIDocument>) -> UiCanvas {
-    UiCanvas {
+fn overlay_canvas(document: acacia_loader::Handle<CompiledUIDocument>) -> UICanvas {
+    UICanvas {
         document,
         mode: RenderMode::ScreenSpaceOverlay,
         scale_mode: CanvasScaleMode::ConstantPixelSize,

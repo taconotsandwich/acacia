@@ -16,7 +16,7 @@ pub enum EventPayloadKind {
     UIScroll = 3,
     UIPinch = 4,
     UIFocus = 5,
-    UiValue = 6,
+    UIValue = 6,
     UICommand = 7,
     UIDrag = 8,
     UIPopup = 9,
@@ -106,7 +106,7 @@ const fn row(id: EventId, phase: EventPhase, shape: ValueShape, payload: EventPa
 /// through [`crate::EngineEventQueue`].
 ///
 /// The UI block (`0x0500..=0x05FF`) preserves `UI_EVENT_TABLE` verbatim at
-/// `0x0500 + UiEventId`. Reserved ID (`UI_LOAD = 0x0512`)
+/// `0x0500 + UIEventId`. Reserved ID (`UI_LOAD = 0x0512`)
 /// carries no active row until enabled.
 pub const ENGINE_EVENT_TABLE: &[EventTableRow] = {
     use EventId as Id;
@@ -183,7 +183,7 @@ pub const ENGINE_EVENT_TABLE: &[EventTableRow] = {
         row(Id::UI_PINCH, Cancel, S::List, Kind::UIPinch),
         row(Id::UI_FOCUS, Start, S::Id, Kind::UIFocus),
         row(Id::UI_FOCUS, End, S::Id, Kind::UIFocus),
-        row(Id::UI_CHANGE, End, S::List, Kind::UiValue),
+        row(Id::UI_CHANGE, End, S::List, Kind::UIValue),
         row(Id::UI_COMMAND, End, S::List, Kind::UICommand),
         row(Id::UI_SUBMIT, End, S::List, Kind::UICommand),
         row(Id::UI_SUBMIT, Cancel, S::List, Kind::UICommand),
@@ -197,9 +197,9 @@ pub const ENGINE_EVENT_TABLE: &[EventTableRow] = {
         row(Id::UI_DRAG_OVER, Cancel, S::List, Kind::UIDrag),
         row(Id::UI_POPUP, Start, S::List, Kind::UIPopup),
         row(Id::UI_POPUP, End, S::List, Kind::UIPopup),
-        row(Id::UI_KEY, Start, S::List, Kind::UiValue),
-        row(Id::UI_KEY, End, S::List, Kind::UiValue),
-        row(Id::UI_KEY, Cancel, S::List, Kind::UiValue),
+        row(Id::UI_KEY, Start, S::List, Kind::UIValue),
+        row(Id::UI_KEY, End, S::List, Kind::UIValue),
+        row(Id::UI_KEY, Cancel, S::List, Kind::UIValue),
         row(Id::UI_TRANSITION, Start, S::Bool, Kind::None),
         row(Id::UI_TRANSITION, End, S::Bool, Kind::None),
         row(Id::UI_TRANSITION, Cancel, S::Bool, Kind::None),
@@ -208,8 +208,8 @@ pub const ENGINE_EVENT_TABLE: &[EventTableRow] = {
         row(Id::UI_ANIMATION, End, S::Bool, Kind::None),
         row(Id::UI_ANIMATION, Cancel, S::Bool, Kind::None),
         row(Id::UI_LAYOUT, End, S::Bool, Kind::None),
-        row(Id::UI_INPUT, End, S::List, Kind::UiValue),
-        row(Id::UI_INPUT, Cancel, S::List, Kind::UiValue),
+        row(Id::UI_INPUT, End, S::List, Kind::UIValue),
+        row(Id::UI_INPUT, Cancel, S::List, Kind::UIValue),
         row(Id::UI_DOUBLE_CLICK, End, S::List, Kind::UIPointer),
         row(Id::UI_CONTEXT_MENU, End, S::List, Kind::UIPointer),
         row(Id::UI_WHEEL, End, S::List, Kind::UIWheel),

@@ -1,5 +1,5 @@
 /// Report one click on the stream the way the input pass reports one.
-fn push_click(world: &mut World, canvas: Entity, source: UiElementId) {
+fn push_click(world: &mut World, canvas: Entity, source: UIElementId) {
     let pushed = world.resource_mut::<EngineEventQueue>().push_ui_action(
         canvas,
         acacia_ui_mount::UIActionSource {
@@ -8,17 +8,17 @@ fn push_click(world: &mut World, canvas: Entity, source: UiElementId) {
             ..Default::default()
         },
         WINDOW,
-        UiEventId::Click.at(UiEventPhase::End),
-        UiActionModifiers::EMPTY,
-        UiActionPayload::new(UiActionPayloadData::Pointer(facts())),
+        UIEventId::Click.at(UIEventPhase::End),
+        UIActionModifiers::EMPTY,
+        UIActionPayload::new(UIActionPayloadData::Pointer(facts())),
     );
     assert!(pushed, "the stream accepts a well-formed action");
 }
 
 /// The actions a script's `Update` would read this frame.
-fn published(world: &World) -> Vec<UiActionEvent> {
+fn published(world: &World) -> Vec<UIActionEvent> {
     world
-        .read_events::<UiActionEvent>()
+        .read_events::<UIActionEvent>()
         .map(|events| events.to_vec())
         .unwrap_or_default()
 }
@@ -32,12 +32,12 @@ fn the_publish_pass_is_quiet_in_a_world_that_never_registered_the_event() {
     world.insert_resource(EngineEventQueue::new());
     world.insert_resource(UIScriptActionCursor::new());
     world.resource_mut::<EngineEventQueue>().begin_frame();
-    push_click(&mut world, Entity::new(1, 1), UiElementId::NONE);
+    push_click(&mut world, Entity::new(1, 1), UIElementId::NONE);
 
     ui_script_action_publish_system(&mut world);
 
     assert!(
-        world.read_events::<UiActionEvent>().is_none(),
+        world.read_events::<UIActionEvent>().is_none(),
         "an unregistered event is the absence of a consumer, and publishing \
          into one is skipped rather than attempted"
     );
@@ -65,7 +65,7 @@ fn an_action_is_published_once_in_the_frame_that_produced_it() {
     assert_eq!(produced, 3, "the click is reported on the third frame");
     let events = published(&world);
     assert_eq!(events.len(), 1, "the frame's own action is readable in it");
-    assert_eq!(events[0].what(), (UiEventId::Click, UiEventPhase::End));
+    assert_eq!(events[0].what(), (UIEventId::Click, UIEventPhase::End));
     assert_eq!(events[0].source(), go);
     assert_eq!(events[0].canvas, canvas);
     assert_eq!(events[0].window(), WINDOW);
@@ -96,12 +96,12 @@ fn script_action_event_exposes_dispatch_phase_edited_and_wheel_payload() {
 
     world.swap_events();
     world.resource_mut::<EngineEventQueue>().begin_frame();
-    let wheel = acacia_ui_api::UiActionWheel {
+    let wheel = acacia_ui_api::UIActionWheel {
         facts: facts(),
         delta_x: -1.5,
         delta_y: 2.5,
-        delta_mode: acacia_ui_api::UiWheelDeltaMode::Line,
-        reserved: acacia_ui_api::UiReserved32::ZERO,
+        delta_mode: acacia_ui_api::UIWheelDeltaMode::Line,
+        reserved: acacia_ui_api::UIReserved32::ZERO,
     };
     let pushed = world.resource_mut::<EngineEventQueue>().push_ui_action(
         canvas,
@@ -111,12 +111,12 @@ fn script_action_event_exposes_dispatch_phase_edited_and_wheel_payload() {
             ..Default::default()
         },
         WINDOW,
-        UiEventId::Wheel.at(UiEventPhase::End),
-        UiActionModifiers::EMPTY,
-        UiActionPayload::new(UiActionPayloadData::Wheel(wheel)),
+        UIEventId::Wheel.at(UIEventPhase::End),
+        UIActionModifiers::EMPTY,
+        UIActionPayload::new(UIActionPayloadData::Wheel(wheel)),
     );
     assert!(pushed);
-    let text_prop = acacia_ui_api::UiPropertyId::TEXT;
+    let text_prop = acacia_ui_api::UIPropertyId::TEXT;
     let pushed = world.resource_mut::<EngineEventQueue>().push_ui_action(
         canvas,
         acacia_ui_mount::UIActionSource {
@@ -125,21 +125,21 @@ fn script_action_event_exposes_dispatch_phase_edited_and_wheel_payload() {
             ..Default::default()
         },
         WINDOW,
-        acacia_ui_api::UiEventKey::input(text_prop),
-        UiActionModifiers::EMPTY,
-        UiActionPayload::new(UiActionPayloadData::Value(acacia_ui_api::UiValue::none())),
+        acacia_ui_api::UIEventKey::input(text_prop),
+        UIActionModifiers::EMPTY,
+        UIActionPayload::new(UIActionPayloadData::Value(acacia_ui_api::UIValue::none())),
     );
     assert!(pushed);
     ui_script_action_publish_system(&mut world);
 
     let events = published(&world);
     assert_eq!(events.len(), 2);
-    assert_eq!(events[0].what(), (UiEventId::Wheel, UiEventPhase::End));
-    assert_eq!(events[0].dispatch_phase(), acacia_ui_api::UiDispatchPhase::Target);
+    assert_eq!(events[0].what(), (UIEventId::Wheel, UIEventPhase::End));
+    assert_eq!(events[0].dispatch_phase(), acacia_ui_api::UIDispatchPhase::Target);
     assert_eq!(events[0].edited(), None);
-    assert_eq!(events[0].payload(), Some(UiActionPayloadData::Wheel(wheel)));
+    assert_eq!(events[0].payload(), Some(UIActionPayloadData::Wheel(wheel)));
 
-    assert_eq!(events[1].what(), (UiEventId::Input, UiEventPhase::End));
+    assert_eq!(events[1].what(), (UIEventId::Input, UIEventPhase::End));
     assert_eq!(events[1].edited(), Some(text_prop));
     assert_eq!(events[1].changed(), None);
 }
@@ -163,9 +163,9 @@ fn script_action_event_exposes_subject_and_copied_text_payload() {
                 ..Default::default()
             },
             WINDOW,
-            acacia_ui_api::UiEventKey::change(UiPropertyId::TEXT),
-            UiActionModifiers::EMPTY,
-            UiActionPayload::new(UiActionPayloadData::Value(acacia_ui_api::UiValue::text(text))),
+            acacia_ui_api::UIEventKey::change(UIPropertyId::TEXT),
+            UIActionModifiers::EMPTY,
+            UIActionPayload::new(UIActionPayloadData::Value(acacia_ui_api::UIValue::text(text))),
         );
         assert!(pushed);
     }
@@ -173,8 +173,8 @@ fn script_action_event_exposes_subject_and_copied_text_payload() {
 
     let events = published(&world);
     assert_eq!(events.len(), 1);
-    assert_ne!(UiPropertyId::TEXT.value(), 0);
-    assert_eq!(events[0].subject(), UiPropertyId::TEXT.value());
+    assert_ne!(UIPropertyId::TEXT.value(), 0);
+    assert_eq!(events[0].subject(), UIPropertyId::TEXT.value());
     assert_eq!(events[0].text(), Some("updated"));
 }
 
@@ -198,13 +198,13 @@ fn script_action_event_copies_drag_payload_value_into_its_arena() {
                 ..Default::default()
             },
             WINDOW,
-            UiEventId::Drag.at(UiEventPhase::Start),
-            UiActionModifiers::EMPTY,
-            UiActionPayload::new(UiActionPayloadData::Drag(acacia_ui_api::UiActionDrag {
+            UIEventId::Drag.at(UIEventPhase::Start),
+            UIActionModifiers::EMPTY,
+            UIActionPayload::new(UIActionPayloadData::Drag(acacia_ui_api::UIActionDrag {
                 source: go,
-                target: acacia_ui_api::UiOptionElementId::none(),
+                target: acacia_ui_api::UIOptionElementId::none(),
                 facts: facts(),
-                value: acacia_ui_api::UiValue::text(dragged),
+                value: acacia_ui_api::UIValue::text(dragged),
             })),
         );
         assert!(pushed);
@@ -214,10 +214,10 @@ fn script_action_event_copies_drag_payload_value_into_its_arena() {
     let events = published(&world);
     assert_eq!(events.len(), 1);
     assert_eq!(events[0].authored_id(), "dragger");
-    let Some(UiActionPayloadData::Drag(drag)) = events[0].payload() else {
+    let Some(UIActionPayloadData::Drag(drag)) = events[0].payload() else {
         panic!("expected drag payload");
     };
-    let Ok(UiValueData::Text(text)) = drag.value.data() else {
+    let Ok(UIValueData::Text(text)) = drag.value.data() else {
         panic!("expected text drag value");
     };
     assert_eq!(arena_str(events[0].arena(), text), Some("dragged-item"));
@@ -226,7 +226,7 @@ fn script_action_event_copies_drag_payload_value_into_its_arena() {
 #[test]
 fn ui_event_prevent_default_cancels_active_cancelable_dispatch() {
     use acacia_ui_api::{
-        UiActionEvent as CanonicalAction, UiDispatchOutcome, UiListenerCall, UiListenerId, UiListenerOptions,
+        UIActionEvent as CanonicalAction, UIDispatchOutcome, UIListenerCall, UIListenerId, UIListenerOptions,
     };
 
     let (world, canvas) = world(CONTROLS);
@@ -236,15 +236,15 @@ fn ui_event_prevent_default_cancels_active_cancelable_dispatch() {
         1,
         WINDOW,
         go,
-        UiEventId::Click.at(UiEventPhase::End),
-        UiActionModifiers::EMPTY,
-        UiActionPayload::new(UiActionPayloadData::Pointer(facts())),
+        UIEventId::Click.at(UIEventPhase::End),
+        UIActionModifiers::EMPTY,
+        UIActionPayload::new(UIActionPayloadData::Pointer(facts())),
     )
     .expect("click action builds");
-    let mut outcome = UiDispatchOutcome::default();
-    let call = UiListenerCall {
-        listener: UiListenerId::default(),
-        options: UiListenerOptions {
+    let mut outcome = UIDispatchOutcome::default();
+    let call = UIListenerCall {
+        listener: UIListenerId::default(),
+        options: UIListenerOptions {
             capture: false.into(),
             passive: false.into(),
             once: false.into(),

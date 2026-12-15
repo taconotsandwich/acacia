@@ -9,9 +9,9 @@ use acacia_editor::{
     state::EditorPanelSnapshot,
 };
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui_api::{UiDocumentInstanceId, UiElementId, UiEventId, UiEventPhase, UiPropertyId};
+use acacia_ui_api::{UIDocumentInstanceId, UIElementId, UIEventId, UIEventPhase, UIPropertyId};
 use acacia_ui_script::{
-    UICollectionRow, UICollectionRows, UiActionEvent, UiPresentationCommands, UiPresentationSnapshot,
+    UIActionEvent, UICollectionRow, UICollectionRows, UIPresentationCommands, UIPresentationSnapshot,
 };
 
 use crate::{
@@ -69,7 +69,7 @@ fn command(
 pub(super) struct Picker {
     target: Target,
     view: TreeView,
-    pub anchor: Option<UiElementId>,
+    pub anchor: Option<UIElementId>,
     /// The width of the field that opened the picker, measured the frame after
     /// the click; the popup opens once it is known and follows it after.
     pub width: Option<f32>,
@@ -78,7 +78,7 @@ pub(super) struct Picker {
 }
 
 impl Picker {
-    fn new(target: Target, anchor: Option<UiElementId>) -> Self {
+    fn new(target: Target, anchor: Option<UIElementId>) -> Self {
         Self {
             target,
             view: TreeView::default(),
@@ -88,11 +88,11 @@ impl Picker {
         }
     }
 
-    pub fn components(stamp: String, anchor: Option<UiElementId>) -> Self {
+    pub fn components(stamp: String, anchor: Option<UIElementId>) -> Self {
         Self::new(Target::Components(stamp), anchor)
     }
 
-    pub fn field(row: InspectorRow, target_stamp: String, anchor: UiElementId) -> Self {
+    pub fn field(row: InspectorRow, target_stamp: String, anchor: UIElementId) -> Self {
         let target = if matches!(row.editor_kind.as_str(), "asset" | "node") {
             Target::Reference(ReferenceField {
                 kind: row.editor_kind.clone(),
@@ -109,7 +109,7 @@ impl Picker {
         Self::new(target, Some(anchor))
     }
 
-    pub fn reference(field: ReferenceField, anchor: UiElementId) -> Self {
+    pub fn reference(field: ReferenceField, anchor: UIElementId) -> Self {
         Self::new(Target::Reference(field), Some(anchor))
     }
 
@@ -201,7 +201,7 @@ impl Picker {
     /// Reads the width of the field that opened the picker as the snapshot
     /// carries it, the frame after the field is laid out. Returns whether it
     /// changed.
-    pub fn measure(&mut self, snapshot: &UiPresentationSnapshot) -> bool {
+    pub fn measure(&mut self, snapshot: &UIPresentationSnapshot) -> bool {
         if self.components_open() {
             return false;
         }
@@ -238,7 +238,7 @@ impl Picker {
 
     /// Sizes a field popup to the field it opens from and marks that field
     /// open, as Slint's field popups clear the field's hover border.
-    pub fn fit(&mut self, commands: &mut UiPresentationCommands, document: UiDocumentInstanceId) {
+    pub fn fit(&mut self, commands: &mut UIPresentationCommands, document: UIDocumentInstanceId) {
         let (Some(size), Some(anchor)) = (self.popup_size(), self.anchor) else {
             return;
         };
@@ -253,7 +253,7 @@ impl Picker {
     }
 
     /// Fits an open field popup again once its field changed width.
-    pub fn refit(&mut self, commands: &mut UiPresentationCommands, document: UiDocumentInstanceId) {
+    pub fn refit(&mut self, commands: &mut UIPresentationCommands, document: UIDocumentInstanceId) {
         if self.popup_size() != self.fitted {
             self.fit(commands, document);
         }
@@ -363,8 +363,8 @@ impl Picker {
 
 pub(super) fn publish(
     picker: Option<&Picker>,
-    commands: &mut UiPresentationCommands,
-    document: UiDocumentInstanceId,
+    commands: &mut UIPresentationCommands,
+    document: UIDocumentInstanceId,
     snapshot: &EditorPanelSnapshot,
     collections: &mut UICollectionRows,
     icons: &mut IconImages,
@@ -461,22 +461,22 @@ pub(super) fn publish(
 
 pub(super) fn handle(
     picker: &mut Option<Picker>,
-    event: &UiActionEvent,
+    event: &UIActionEvent,
     session: &SessionHandle,
 ) -> Option<Result<(), crate::actions::ShellActionError>> {
     use crate::actions::ShellActionError;
     let current = picker.as_mut()?;
     let id = event.authored_id();
-    if (id == "component-cancel" && event.what() == (UiEventId::Command, UiEventPhase::End))
+    if (id == "component-cancel" && event.what() == (UIEventId::Command, UIEventPhase::End))
         || (matches!(
             id,
             "field-picker-popup" | "field-enum-select" | "component-picker-popup"
-        ) && event.what() == (UiEventId::Popup, UiEventPhase::End))
+        ) && event.what() == (UIEventId::Popup, UIEventPhase::End))
     {
         *picker = None;
         return Some(Ok(()));
     }
-    if id == "field-enum-select" && event.changed() == Some(UiPropertyId::SELECTED_KEYS) {
+    if id == "field-enum-select" && event.changed() == Some(UIPropertyId::SELECTED_KEYS) {
         let chosen = event
             .keys()
             .and_then(|keys| keys.into_iter().next())
@@ -502,13 +502,13 @@ pub(super) fn handle(
         return Some(result);
     }
     if matches!(id, "picker-filter" | "component-filter")
-        && event.what() == (UiEventId::Input, UiEventPhase::End)
-        && event.subject() == UiPropertyId::TEXT.value()
+        && event.what() == (UIEventId::Input, UIEventPhase::End)
+        && event.subject() == UIPropertyId::TEXT.value()
     {
         current.view.filter = event.text()?.to_owned();
         return Some(Ok(()));
     }
-    if !matches!(id, "field-option" | "component-option") || event.what() != (UiEventId::Command, UiEventPhase::End) {
+    if !matches!(id, "field-option" | "component-option") || event.what() != (UIEventId::Command, UIEventPhase::End) {
         return None;
     }
     let key = event.item_text_key()?;

@@ -19,7 +19,7 @@
 
 use std::collections::HashMap;
 
-use acacia_ui_api::{UiActionModifiers, UiPointerButton, UiPointerId};
+use acacia_ui_api::{UIActionModifiers, UIPointerButton, UIPointerId};
 use acacia_ui_controls::StepOp;
 use acacia_window::WindowId;
 
@@ -29,7 +29,7 @@ use acacia_ui_mount::mounted::{MountedUIInstance, UIDocumentStore};
 use super::scroll;
 use super::scroll::wheel::Reach;
 use super::{ControlKind, control_kind};
-use super::{UiInputPointerFrame, UiInputPointerStep, UiPanned};
+use super::{UIInputPointerFrame, UIInputPointerStep, UIPanned};
 use acacia_ui_mount::systems::push_scroll;
 use acacia_ui_mount::systems::window_hit::{UICanvasTarget, UIModalReach, canvas_target_at};
 
@@ -38,7 +38,7 @@ use acacia_ui_mount::systems::window_hit::{UICanvasTarget, UIModalReach, canvas_
 /// its boxes took on its own turn.
 pub(super) type Carried = HashMap<acacia_core::Entity, Vec<(u32, [f32; 2])>>;
 
-pub(super) type Panned = UiPanned;
+pub(super) type Panned = UIPanned;
 
 /// Where the primary pointer's wheel reports go: what they landed on, and
 /// then the element each host holds the canvas at, outwards. `bar` is the
@@ -120,7 +120,7 @@ impl<'a> Scrolling<'a> {
     /// document: it is on one, or it is still holding one after travelling off
     /// it. Such a pointer is over nothing, so it presses nothing, focuses
     /// nothing, clicks nothing and drags nothing.
-    pub(super) fn takes(&self, state: &MountedUIInstance, index: usize, pointer: UiPointerId) -> bool {
+    pub(super) fn takes(&self, state: &MountedUIInstance, index: usize, pointer: UIPointerId) -> bool {
         self.bars[index].is_some() || state.scrollbar_grab.is_some_and(|grab| grab.pointer == pointer)
     }
 
@@ -129,7 +129,7 @@ impl<'a> Scrolling<'a> {
     /// `hosts` holds this canvas at, outwards.
     pub(super) fn aim(
         &self,
-        pointers: &UiInputPointerStep,
+        pointers: &UIInputPointerStep,
         targets: &[Option<u32>],
         positions: &[Option<[f32; 2]>],
         hosts: &[Reach],
@@ -164,8 +164,8 @@ impl<'a> Scrolling<'a> {
         store: &mut UIDocumentStore,
         aim: Option<Aim>,
         carried: &mut Carried,
-        pointers: &UiInputPointerStep,
-        modifiers: UiActionModifiers,
+        pointers: &UIInputPointerStep,
+        modifiers: UIActionModifiers,
         now: f64,
     ) -> bool {
         let (Some(aim), false) = (aim, pointers.wheels.is_empty()) else {
@@ -181,10 +181,10 @@ impl<'a> Scrolling<'a> {
         for wheel in &pointers.wheels {
             let turn = scroll::wheel::WheelTurn {
                 phase: match wheel.phase {
-                    super::UiInputWheelPhase::Started => acacia_window::WindowWheelPhase::Started,
-                    super::UiInputWheelPhase::Moved => acacia_window::WindowWheelPhase::Moved,
-                    super::UiInputWheelPhase::Ended => acacia_window::WindowWheelPhase::Ended,
-                    super::UiInputWheelPhase::Cancelled => acacia_window::WindowWheelPhase::Cancelled,
+                    super::UIInputWheelPhase::Started => acacia_window::WindowWheelPhase::Started,
+                    super::UIInputWheelPhase::Moved => acacia_window::WindowWheelPhase::Moved,
+                    super::UIInputWheelPhase::Ended => acacia_window::WindowWheelPhase::Ended,
+                    super::UIInputWheelPhase::Cancelled => acacia_window::WindowWheelPhase::Cancelled,
                 },
                 travel: wheel.travel,
             };
@@ -215,7 +215,7 @@ impl<'a> Scrolling<'a> {
     pub(super) fn bar(
         &mut self,
         state: &mut MountedUIInstance,
-        pointer: &UiInputPointerFrame,
+        pointer: &UIInputPointerFrame,
         index: usize,
         position: Option<[f32; 2]>,
     ) {
@@ -252,7 +252,7 @@ impl<'a> Scrolling<'a> {
 
     /// The box whose scrollbar `pointer` is holding or hovering, so its owner
     /// keeps `:hover` while the pointer is on its bar.
-    pub(super) fn owner_hover(&self, state: &MountedUIInstance, index: usize, pointer: UiPointerId) -> Option<u32> {
+    pub(super) fn owner_hover(&self, state: &MountedUIInstance, index: usize, pointer: UIPointerId) -> Option<u32> {
         state
             .scrollbar_grab
             .filter(|grab| grab.pointer == pointer)
@@ -274,8 +274,8 @@ impl<'a> Scrolling<'a> {
 
     /// Stop every box holding `over` where the wheel had it gliding, when the
     /// primary button presses there, the way a press stops Slint's Flickable.
-    pub(super) fn press(state: &mut MountedUIInstance, pointer: &UiInputPointerFrame, over: Option<u32>) {
-        if let (Some(UiPointerButton::Primary), Some(over)) = (pointer.down, over) {
+    pub(super) fn press(state: &mut MountedUIInstance, pointer: &UIInputPointerFrame, over: Option<u32>) {
+        if let (Some(UIPointerButton::Primary), Some(over)) = (pointer.down, over) {
             scroll::wheel::stop(state, over);
         }
     }
@@ -335,7 +335,7 @@ impl<'a> Scrolling<'a> {
         mut stream: Option<&mut UIActionSink<'_>>,
         canvas: acacia_core::Entity,
         window: WindowId,
-        modifiers: UiActionModifiers,
+        modifiers: UIActionModifiers,
     ) -> bool {
         let stale = self.moved_host
             || self.moved.len() > self.seen
@@ -355,8 +355,8 @@ impl<'a> Scrolling<'a> {
 /// The wheel as a box reads it. Shift turns a vertical wheel horizontal and a
 /// horizontal one vertical, swapping the axes as Slint's Flickable does,
 /// except on macOS, where the platform reports a shifted wheel already turned.
-pub(super) fn wheel_axes(wheel: [f32; 2], modifiers: UiActionModifiers, macos: bool) -> [f32; 2] {
-    if modifiers.contains(UiActionModifiers::SHIFT) && !macos {
+pub(super) fn wheel_axes(wheel: [f32; 2], modifiers: UIActionModifiers, macos: bool) -> [f32; 2] {
+    if modifiers.contains(UIActionModifiers::SHIFT) && !macos {
         [wheel[1], wheel[0]]
     } else {
         wheel

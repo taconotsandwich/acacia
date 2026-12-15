@@ -37,7 +37,7 @@ use acacia_profiler::{
 use acacia_window::{PRIMARY_WINDOW_ID, WindowEvent, WindowEventKind, WindowInputFrames};
 use std::time::Instant;
 use support::{host_frame, run_until_idle, service_fixture_with};
-use {acacia_ui_api::UiCollectionId, acacia_ui_mount::UIDocumentStore};
+use {acacia_ui_api::UICollectionId, acacia_ui_mount::UIDocumentStore};
 
 /// Frames dropped from the front of a window, which settle the move into it.
 /// The transition keeps them: they are what it measures.
@@ -418,7 +418,7 @@ fn exercise(project: Option<&std::path::Path>, measured: bool) -> Vec<WindowRepo
     {
         let store = session.app.world.resource::<UIDocumentStore>();
         let document = store.get(session.canvas).expect("the editor document is mounted");
-        let rows = acacia_ui_mount::presentation_collection(document, UiCollectionId::from_name("profiler-frames"))
+        let rows = acacia_ui_mount::presentation_collection(document, UICollectionId::from_name("profiler-frames"))
             .expect("the Profiler frame collection exists");
         assert!(!rows.is_empty(), "the Profiler shows the captured frames");
     }

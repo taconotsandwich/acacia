@@ -7,7 +7,7 @@
 //! again once layout has placed what the frame opened.
 
 use acacia_ecs::World;
-use acacia_ui_api::UiActionModifiers;
+use acacia_ui_api::UIActionModifiers;
 use acacia_ui_layout::DirtyFlags;
 use acacia_window::WindowId;
 
@@ -67,7 +67,7 @@ pub fn settle(world: &mut World) {
         frames
             .as_deref()
             .and_then(|frames| frames.get(window))
-            .map_or(UiActionModifiers::EMPTY, |input| action_modifiers(input.modifiers()))
+            .map_or(UIActionModifiers::EMPTY, |input| action_modifiers(input.modifiers()))
     };
     for (&entity, state) in store.iter_mut() {
         let modifiers = modifiers(state.target_window);
@@ -88,7 +88,7 @@ pub(crate) fn settle_state(
     state: &mut MountedUIInstance,
     mut stream: Option<&mut UIActionSink<'_>>,
     canvas: acacia_core::Entity,
-    modifiers: UiActionModifiers,
+    modifiers: UIActionModifiers,
 ) {
     let window = state.target_window;
     let Some(previous) = settle_traps(state) else {
@@ -118,7 +118,7 @@ pub fn drop_unfocusable(
     mut stream: Option<&mut UIActionSink<'_>>,
     canvas: acacia_core::Entity,
     window: WindowId,
-    modifiers: UiActionModifiers,
+    modifiers: UIActionModifiers,
 ) {
     let Some(focused) = state
         .focused_node
@@ -161,7 +161,7 @@ pub fn settle_owners(
         let modifiers = frames
             .as_deref()
             .and_then(|frames| frames.get(*window))
-            .map_or(UiActionModifiers::EMPTY, |input| action_modifiers(input.modifiers()));
+            .map_or(UIActionModifiers::EMPTY, |input| action_modifiers(input.modifiers()));
         let holder = took
             .iter()
             .find(|(other, _)| other == window)
@@ -183,7 +183,7 @@ pub fn settle_window_owner(
     window: WindowId,
     canvases: &[acacia_core::Entity],
     holder: Option<acacia_core::Entity>,
-    modifiers: UiActionModifiers,
+    modifiers: UIActionModifiers,
 ) {
     release_covered(store, stream.as_deref_mut(), canvases, |_| modifiers);
     let keeper = holder.or_else(|| {
@@ -257,7 +257,7 @@ fn release_covered(
     store: &mut UIDocumentStore,
     mut stream: Option<&mut UIActionSink<'_>>,
     canvases: &[acacia_core::Entity],
-    modifiers: impl Fn(WindowId) -> UiActionModifiers,
+    modifiers: impl Fn(WindowId) -> UIActionModifiers,
 ) {
     for &canvas in canvases {
         if !covered(store, canvas) {
@@ -294,7 +294,7 @@ fn restore_uncovered(
     store: &mut UIDocumentStore,
     mut stream: Option<&mut UIActionSink<'_>>,
     canvases: &[acacia_core::Entity],
-    modifiers: impl Fn(WindowId) -> UiActionModifiers,
+    modifiers: impl Fn(WindowId) -> UIActionModifiers,
 ) {
     for &canvas in canvases {
         if covered(store, canvas) {

@@ -20,7 +20,7 @@ git ls-files -z --cached | tr '\0' '\n' | sort -u |
         third_party/* | bindings/output/acacia.h | bindings/output/ffi_retain.rs | \
             bindings/output/ffi_types.rs | bindings/output/layout_assertions.rs | \
             dotnet/Acacia/Engine/FfiTypes.g.cs | \
-            dotnet/Acacia/Engine/NativeMethods.g.cs | dotnet/Acacia/Engine/UI/UiAbi.g.cs)
+            dotnet/Acacia/Engine/NativeMethods.g.cs | dotnet/Acacia/Engine/UI/UIAbi.g.cs)
             continue ;;
         dotnet/Acacia/Engine/ManagedComponentKinds.g.cs)
             continue ;;

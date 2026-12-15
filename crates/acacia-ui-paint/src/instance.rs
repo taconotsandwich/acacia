@@ -1,4 +1,4 @@
-use acacia_ui_api::{UiBackgroundRepeatStyle, UiImageSampler, UiObjectFit};
+use acacia_ui_api::{UIBackgroundRepeatStyle, UIImageSampler, UIObjectFit};
 
 /// A single axis-aligned UI rectangle.
 ///
@@ -223,14 +223,14 @@ pub enum UIBackgroundPositionAxis {
 pub struct UIBackgroundImageLayout {
     pub size: UIBackgroundSize,
     pub position: [UIBackgroundPositionAxis; 2],
-    pub repeat: [UiBackgroundRepeatStyle; 2],
+    pub repeat: [UIBackgroundRepeatStyle; 2],
 }
 
 /// The layout of a replaced element's image: how it is sized, and where the
 /// sized image sits in whatever space is left over.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct UIObjectImageLayout {
-    pub fit: UiObjectFit,
+    pub fit: UIObjectFit,
     pub position: [UIBackgroundPositionAxis; 2],
 }
 
@@ -286,7 +286,7 @@ pub struct UIImageInstance {
     pub placement: UIImagePlacement,
     /// How those pixels are filtered. Part of what a batch is, because the
     /// sampler is bound with the texture.
-    pub sampler: UiImageSampler,
+    pub sampler: UIImageSampler,
 }
 
 #[derive(Clone, Copy, Debug)]

@@ -5,7 +5,7 @@
 //! which collection it repeats and which template it repeats, and the binding
 //! attributes inside the template state where each value comes from. None of
 //! that survives as text -- a name becomes an identity, a field becomes a
-//! [`UiCollectionFieldId`], and the template becomes a subgraph of the same
+//! [`UICollectionFieldId`], and the template becomes a subgraph of the same
 //! node table every other element lives in, reachable only from here.
 //!
 //! The template's nodes are deliberately not children of anything. A mounted
@@ -14,7 +14,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use acacia_ui_api::{UiCollectionFieldId, UiCollectionId};
+use acacia_ui_api::{UICollectionFieldId, UICollectionId};
 
 use crate::compiled::binding::{CompiledBindingKind, CompiledBindingTarget};
 use crate::compiled::node::CompiledNodeId;
@@ -37,7 +37,7 @@ pub struct CompiledItemTemplate {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum CompiledItemSource {
     /// One field of the record, by the identity its name derives.
-    Field(UiCollectionFieldId),
+    Field(UICollectionFieldId),
     /// The record's own key.
     Key,
     /// The record's position among the ones being projected, from zero.
@@ -103,7 +103,7 @@ pub struct CompiledCollectionView {
     /// The element `acacia-items` stands on.
     pub element: CompiledNodeId,
     /// The identity the collection's name derives.
-    pub collection: UiCollectionId,
+    pub collection: UICollectionId,
     /// The authored collection name.
     pub name: CompiledStringId,
     /// Which template each record is projected through.
@@ -150,7 +150,7 @@ impl CompiledListLayout {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CompiledCollectionField {
     /// The identity the field's name derives.
-    pub id: UiCollectionFieldId,
+    pub id: UICollectionFieldId,
     /// The authored field name.
     pub name: CompiledStringId,
     /// The kind every binding that reads it agrees the field carries.

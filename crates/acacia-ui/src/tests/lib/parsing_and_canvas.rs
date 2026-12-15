@@ -11,7 +11,7 @@ use acacia_ui_style::{MediaEnvironment, StyleContext, StyleResolver, parse_style
 use acacia_ui_text::{FontSystem, GlyphAtlas};
 use acacia_window::{PRIMARY_WINDOW_ID, WindowState};
 
-use acacia_ui_mount::canvas::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UiCanvas};
+use acacia_ui_mount::canvas::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas};
 use acacia_ui_mount::canvas_state::UIFontAssets;
 use acacia_ui_mount::geometry_cache::NodeGeometry;
 use acacia_ui_mount::mounted::UIDocumentStore;

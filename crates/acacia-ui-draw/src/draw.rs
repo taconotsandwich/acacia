@@ -9,7 +9,7 @@
 use std::borrow::Cow;
 
 use acacia_core::Rect;
-use acacia_ui_api::UiDrawKind;
+use acacia_ui_api::UIDrawKind;
 use acacia_ui_layout::DirtyFlags;
 use acacia_ui_paint::UITextInstance;
 use acacia_ui_style::ComputedStyle;
@@ -52,7 +52,7 @@ pub(super) fn shape_draw_lists(store: &mut UIDocumentStore, fonts: &mut FontSyst
                     .items
                     .iter()
                     .map(|item| {
-                        (item.kind == UiDrawKind::Text).then(|| {
+                        (item.kind == UIDrawKind::Text).then(|| {
                             let mut shaped = shape(fonts, style, item);
                             shaped.sdf = use_sdf;
                             shaped
@@ -139,7 +139,7 @@ pub(super) fn append_draw_list(
     for (at, item) in list.items.iter().enumerate() {
         let origin = [layout.x + item.bounds[0], layout.y + item.bounds[1]];
         let fill = srgb_rgba(item.fill, opacity);
-        if item.kind == UiDrawKind::Text {
+        if item.kind == UIDrawKind::Text {
             let shaped = list
                 .shapes
                 .as_ref()
@@ -151,7 +151,7 @@ pub(super) fn append_draw_list(
             continue;
         }
         let data = match item.kind {
-            UiDrawKind::Rect => Cow::Owned(format!(
+            UIDrawKind::Rect => Cow::Owned(format!(
                 "M 0 0 H {width} V {height} H 0 Z",
                 width = item.bounds[2],
                 height = item.bounds[3]

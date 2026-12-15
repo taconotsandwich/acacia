@@ -100,7 +100,7 @@ fn structure_selection_drives_the_inspector_and_preview_modes_use_session_state(
             assert_eq!(
                 acacia_ui_mount::presentation_binding(
                     document,
-                    acacia_ui_api::UiBindingId::from_name(&format!("preview-mode-{mode}")),
+                    acacia_ui_api::UIBindingId::from_name(&format!("preview-mode-{mode}")),
                 )
                 .unwrap(),
                 Some(acacia_ui_mount::UIBindingValue::boolean(checked)),

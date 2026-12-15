@@ -2,9 +2,9 @@ use crate::session::{AnimationEditing, AnimationKeys, SpriteFrames, SpritePrevie
 use acacia_editor::state::EditorPanelSnapshot;
 use acacia_editor_host::session_thread::SessionHandle;
 use acacia_editor_ui::shell_field::{ShellFieldDraft, ShellFieldOutcome, ShellFieldSession};
-use acacia_ui_api::{UiDocumentInstanceId, UiEventId, UiEventPhase, UiPropertyId};
+use acacia_ui_api::{UIDocumentInstanceId, UIEventId, UIEventPhase, UIPropertyId};
 use acacia_ui_controls::field::FieldEvent;
-use acacia_ui_script::{UiActionEvent, UiPresentationCommands};
+use acacia_ui_script::{UIActionEvent, UIPresentationCommands};
 
 use acacia_editor_ui::presentation::{flag, text};
 
@@ -105,8 +105,8 @@ impl Editing {
 
     pub(super) fn publish(
         &mut self,
-        commands: &mut UiPresentationCommands,
-        document: UiDocumentInstanceId,
+        commands: &mut UIPresentationCommands,
+        document: UIDocumentInstanceId,
         snapshot: &EditorPanelSnapshot,
     ) {
         if self.fields.draft.as_ref().is_some_and(|draft| {
@@ -138,13 +138,13 @@ impl Editing {
 
     pub(super) fn handle(
         &mut self,
-        event: &UiActionEvent,
+        event: &UIActionEvent,
         session: &SessionHandle,
     ) -> Option<Result<(), acacia_editor_ui::actions::ShellActionError>> {
         let kind = Kind::from_id(event.authored_id())?;
         let field = kind.field(&session.read().snapshot);
-        if event.what() == (UiEventId::Focus, UiEventPhase::Start)
-            || (event.what() == (UiEventId::Input, UiEventPhase::End) && event.subject() == UiPropertyId::TEXT.value())
+        if event.what() == (UIEventId::Focus, UIEventPhase::Start)
+            || (event.what() == (UIEventId::Input, UIEventPhase::End) && event.subject() == UIPropertyId::TEXT.value())
         {
             if !field.editable {
                 return Some(Ok(()));
@@ -160,7 +160,7 @@ impl Editing {
             if draft.source != event.source() {
                 return Some(Ok(()));
             }
-            let next = if event.what() == (UiEventId::Focus, UiEventPhase::Start) {
+            let next = if event.what() == (UIEventId::Focus, UIEventPhase::Start) {
                 FieldEvent::Focus
             } else {
                 draft.value = event.text()?.to_owned();

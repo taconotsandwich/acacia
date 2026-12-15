@@ -12,7 +12,7 @@
 
 use acacia_core::Color;
 use acacia_curve::Ease;
-use acacia_ui_api::{UiBlendMode, UiFillRule, UiImageSampler, UiObjectFit};
+use acacia_ui_api::{UIBlendMode, UIFillRule, UIImageSampler, UIObjectFit};
 
 use super::*;
 use crate::dimension::Angle;
@@ -234,12 +234,12 @@ pub enum CssProperty {
     BackgroundClip(Vec<BackgroundBox>),
     /// `object-fit`: how a replaced element's image is sized inside the box
     /// layout gave it.
-    ObjectFit(UiObjectFit),
+    ObjectFit(UIObjectFit),
     /// `object-position`: where that sized image sits in the box, in the same
     /// two-axis syntax `background-position` uses.
     ObjectPosition(BackgroundPosition),
     /// `image-rendering`: how every image this element paints is filtered.
-    ImageRendering(UiImageSampler),
+    ImageRendering(UIImageSampler),
     BoxShadow(Vec<BoxShadow>),
 
     /// `content`: what a derived box holds, and so whether there is one at
@@ -306,7 +306,7 @@ pub enum CssProperty {
     /// `fill`: the colour that paints the inside of a drawn path.
     Fill(SvgPaint),
     /// `fill-rule`: how a drawn path decides which points it encloses.
-    FillRule(UiFillRule),
+    FillRule(UIFillRule),
     /// `stroke`: the colour that paints the outline of a drawn path.
     Stroke(SvgPaint),
 
@@ -317,7 +317,7 @@ pub enum CssProperty {
 
     /// `mix-blend-mode`: how the box's drawn subtree is laid onto what lies
     /// beneath it.
-    MixBlendMode(UiBlendMode),
+    MixBlendMode(UIBlendMode),
     /// `material`: optional custom UI material asset reference.
     Material(MaterialSource),
     /// `stroke-linecap`: how open endpoints of a stroked path are capped.

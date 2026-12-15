@@ -66,7 +66,7 @@ fn write_project(fixture: &mut Fixture, name: &str, version: &str, packages: &[&
     path
 }
 
-fn check(fixture: &Fixture, index: usize, id: &str) -> acacia_ui_api::UiElementId {
+fn check(fixture: &Fixture, index: usize, id: &str) -> acacia_ui_api::UIElementId {
     fixture.item("checks", &format!("check:{index}"), id)
 }
 

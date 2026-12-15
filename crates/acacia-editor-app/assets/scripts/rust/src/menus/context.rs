@@ -4,9 +4,9 @@
 //! release.
 
 use acacia_ui_api::{
-    UiActionPayloadData, UiDocumentInstanceId, UiEventId, UiEventPhase, UiPointerButton, UiPopupReason,
+    UIActionPayloadData, UIDocumentInstanceId, UIEventId, UIEventPhase, UIPointerButton, UIPopupReason,
 };
-use acacia_ui_script::{UICollectionRows, UiActionEvent, UiPresentationCommands};
+use acacia_ui_script::{UIActionEvent, UICollectionRows, UIPresentationCommands};
 use acacia_window::WindowMenu;
 
 use super::{Level, Menus, model, rows};
@@ -49,17 +49,17 @@ impl Menus {
     /// focus and the keys as Slint's `show_popup` does.
     pub(super) fn raised(
         &mut self,
-        event: &UiActionEvent,
+        event: &UIActionEvent,
         elements: &Elements,
-        commands: &mut UiPresentationCommands,
+        commands: &mut UIPresentationCommands,
     ) -> bool {
-        if event.what() != (UiEventId::Popup, UiEventPhase::Start) {
+        if event.what() != (UIEventId::Popup, UIEventPhase::Start) {
             return false;
         }
-        let Some(UiActionPayloadData::Popup(opened)) = event.payload() else {
+        let Some(UIActionPayloadData::Popup(opened)) = event.payload() else {
             return false;
         };
-        if matches!(opened.reason, UiPopupReason::Hover | UiPopupReason::Focus) {
+        if matches!(opened.reason, UIPopupReason::Hover | UIPopupReason::Focus) {
             return false;
         }
         if self.dismissed_click_away {
@@ -105,24 +105,24 @@ impl Menus {
     /// A primary press and release on an item is the click it runs anyway.
     pub(super) fn released(
         &mut self,
-        event: &UiActionEvent,
+        event: &UIActionEvent,
         elements: &Elements,
-        commands: &mut UiPresentationCommands,
+        commands: &mut UIPresentationCommands,
     ) -> bool {
-        let Some(UiActionPayloadData::Pointer(pointer)) = event.payload() else {
+        let Some(UIActionPayloadData::Pointer(pointer)) = event.payload() else {
             return false;
         };
         let Some((group, index)) = self.hovered else {
             return false;
         };
-        if event.what() != (UiEventId::Press, UiEventPhase::End) {
+        if event.what() != (UIEventId::Press, UIEventPhase::End) {
             return false;
         }
         let Some(level) = self.levels.iter().position(|open| open.group == group) else {
             return false;
         };
         if event.authored_id() == "menu-command" {
-            if pointer.button == UiPointerButton::Primary || self.row_of(event, elements) != Some((level, index)) {
+            if pointer.button == UIPointerButton::Primary || self.row_of(event, elements) != Some((level, index)) {
                 return false;
             }
         } else if self.now - self.levels[level].opened <= RELEASE_AFTER {
@@ -139,8 +139,8 @@ impl Menus {
     /// raised on, with the highlighted row marked.
     pub fn publish_context(
         &mut self,
-        commands: &mut UiPresentationCommands,
-        document: UiDocumentInstanceId,
+        commands: &mut UIPresentationCommands,
+        document: UIDocumentInstanceId,
         menus: Vec<WindowMenu>,
         rows: &mut UICollectionRows,
         elements: &Elements,

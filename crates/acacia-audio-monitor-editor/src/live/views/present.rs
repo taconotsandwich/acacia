@@ -5,7 +5,7 @@ use std::collections::HashMap;
 use std::fmt;
 use std::time::{Duration, Instant};
 
-use acacia_editor_rs::ui::UiDocumentInstanceId;
+use acacia_editor_rs::ui::UIDocumentInstanceId;
 use acacia_editor_rs::{EditorGui, UIPresentationError};
 
 /// Failure when writing live view bindings to an editor window's presentation.
@@ -79,7 +79,7 @@ impl Refresh {
 /// What a document was last told, by binding name.
 #[derive(Default)]
 pub struct Shown {
-    document: Option<UiDocumentInstanceId>,
+    document: Option<UIDocumentInstanceId>,
     values: HashMap<&'static str, String>,
     writes: u64,
 }

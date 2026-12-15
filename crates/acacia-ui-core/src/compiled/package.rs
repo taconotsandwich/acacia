@@ -1,6 +1,6 @@
 //! What a compiled document needs from optional engine packages.
 
-use acacia_ui_api::UiAuthoringEntryId;
+use acacia_ui_api::UIAuthoringEntryId;
 use serde::{Deserialize, Serialize};
 
 use crate::compiled::node::CompiledNodeId;
@@ -28,7 +28,7 @@ pub struct CompiledPackageElement {
     /// The element in the compiled node table.
     pub element: CompiledNodeId,
     /// The authoring entry that declares the element.
-    pub entry: UiAuthoringEntryId,
+    pub entry: UIAuthoringEntryId,
     /// The package requirement that owns it, as an index into the document's
     /// package table.
     pub package: u32,

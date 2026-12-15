@@ -1,19 +1,19 @@
-use super::UiPresentationCommands;
+use super::UIPresentationCommands;
 use acacia_ui_api::{
-    UiCommandId, UiElementId, UiLengthPercentage, UiPosition2, UiPropertyId, UiPropertyValue, UiPropertyValueData,
+    UICommandId, UIElementId, UILengthPercentage, UIPosition2, UIPropertyId, UIPropertyValue, UIPropertyValueData,
 };
 
-impl UiPresentationCommands {
+impl UIPresentationCommands {
     /// Scroll within the container's extent without moving keyboard focus.
-    pub fn set_scroll_offset(&mut self, element: UiElementId, offset: [f32; 2]) -> UiCommandId {
-        let offset = UiPosition2 {
-            x: UiLengthPercentage::px(offset[0]),
-            y: UiLengthPercentage::px(offset[1]),
+    pub fn set_scroll_offset(&mut self, element: UIElementId, offset: [f32; 2]) -> UICommandId {
+        let offset = UIPosition2 {
+            x: UILengthPercentage::px(offset[0]),
+            y: UILengthPercentage::px(offset[1]),
         };
         self.set_control(
             element,
-            UiPropertyId::SCROLL_OFFSET,
-            UiPropertyValue::new(UiPropertyValueData::Position2(offset)),
+            UIPropertyId::SCROLL_OFFSET,
+            UIPropertyValue::new(UIPropertyValueData::Position2(offset)),
         )
     }
 }

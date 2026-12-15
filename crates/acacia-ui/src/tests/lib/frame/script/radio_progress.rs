@@ -12,13 +12,13 @@ fn radio_and_progress_values_match_across_direct_and_binding_commands() {
     let (write, number, chosen, old, lone, another) = queue(&mut world, |commands| {
         commands.set_binding(
             document_instance,
-            UiBindingId::from_name("chosen"),
-            UiValue::boolean(true),
+            UIBindingId::from_name("chosen"),
+            UIValue::boolean(true),
         );
         commands.set_binding(
             document_instance,
-            UiBindingId::from_name("work"),
-            UiValue::number(5.0),
+            UIBindingId::from_name("work"),
+            UIValue::number(5.0),
         );
         (
             commands.set_number(bar, 100.0),
@@ -30,10 +30,10 @@ fn radio_and_progress_values_match_across_direct_and_binding_commands() {
         )
     });
     frame(&mut world);
-    assert_eq!(served(&world, write), UiCommandResultValueData::None);
+    assert_eq!(served(&world, write), UICommandResultValueData::None);
     assert!(served_bool(&world, chosen));
     assert!(!served_bool(&world, old));
     assert!(served_bool(&world, lone));
     assert!(served_bool(&world, another));
-    assert_eq!(served_value(&world, number), UiValueData::Number(10.0));
+    assert_eq!(served_value(&world, number), UIValueData::Number(10.0));
 }

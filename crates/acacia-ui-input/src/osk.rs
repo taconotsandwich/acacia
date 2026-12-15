@@ -2,7 +2,7 @@
 //!
 //! When a non-keyboard controller activates an editable text control and no
 //! platform native touch OSK is active, this opens a modal screen onto
-//! [`UIScreenStack`] with layout/character sets tailored to [`UiTextInputPurpose`],
+//! [`UIScreenStack`] with layout/character sets tailored to [`UITextInputPurpose`],
 //! publishes [`UIKeyboardInsets`] so CSS `env(keyboard-inset-bottom)` responds,
 //! supports `UI/Navigate`, `UI/Submit`, and `UI/Cancel`, and commits edited text
 //! back into the claimed input field while restoring focus on close.
@@ -12,12 +12,12 @@ use std::collections::HashMap;
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::{Resource, World};
 use acacia_loader::Handle;
-use acacia_ui_api::input_port::{UiInputPort, UiTextInputPurpose};
-use acacia_ui_api::{UiActionModifiers, UiElementId};
+use acacia_ui_api::input_port::{UIInputPort, UITextInputPurpose};
+use acacia_ui_api::{UIActionModifiers, UIElementId};
 use acacia_ui_core::CompiledUIDocument;
 use acacia_ui_mount::action_events::{UIActionSink, UIActionSource};
 use acacia_ui_mount::canvas::{
-    CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UiCanvas, register_canvas_components,
+    CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas, register_canvas_components,
 };
 use acacia_ui_mount::canvas_state::UIDocumentAssets;
 use acacia_ui_mount::mounted::UIDocumentStore;
@@ -49,8 +49,8 @@ struct ActiveOskSession {
     canvas: Entity,
     doc_id: AssetId,
     target_canvas: Entity,
-    target_element: UiElementId,
-    purpose: UiTextInputPurpose,
+    target_element: UIElementId,
+    purpose: UITextInputPurpose,
     draft: String,
     shift: bool,
     symbols: bool,
@@ -74,7 +74,7 @@ impl UIOnScreenKeyboard {
         self.sessions.get(&window).map(|s| s.canvas)
     }
 
-    pub fn active_purpose(&self, window: WindowId) -> Option<UiTextInputPurpose> {
+    pub fn active_purpose(&self, window: WindowId) -> Option<UITextInputPurpose> {
         self.sessions.get(&window).map(|s| s.purpose)
     }
 
@@ -84,7 +84,7 @@ impl UIOnScreenKeyboard {
 }
 
 /// Whether the platform backend reported a native touch on-screen keyboard active on `window`.
-pub fn is_native_touch_osk_active(world: &World, window: WindowId, port: &UiInputPort) -> bool {
+pub fn is_native_touch_osk_active(world: &World, window: WindowId, port: &UIInputPort) -> bool {
     if port.native_touch_osk_active() {
         return true;
     }
@@ -104,9 +104,9 @@ pub fn open_for_field(
     world: &mut World,
     window: WindowId,
     target_canvas: Entity,
-    target_element: UiElementId,
+    target_element: UIElementId,
     target_node: u32,
-    purpose: UiTextInputPurpose,
+    purpose: UITextInputPurpose,
 ) {
     if world
         .get_resource::<UIOnScreenKeyboard>()
@@ -145,7 +145,7 @@ pub fn open_for_field(
         world.insert_resource(UIOnScreenKeyboard::default());
     }
 
-    let ui_canvas = UiCanvas {
+    let ui_canvas = UICanvas {
         document: handle,
         mode: RenderMode::ScreenSpaceOverlay,
         scale_mode: CanvasScaleMode::ConstantPixelSize,
@@ -368,7 +368,7 @@ fn commit_draft_to_target(world: &mut World, window: WindowId, session: &ActiveO
             session.target_canvas,
             source.clone(),
             window,
-            UiActionModifiers::EMPTY,
+            UIActionModifiers::EMPTY,
             &final_text,
         );
         push_text_changed(
@@ -377,7 +377,7 @@ fn commit_draft_to_target(world: &mut World, window: WindowId, session: &ActiveO
             session.target_canvas,
             source,
             window,
-            UiActionModifiers::EMPTY,
+            UIActionModifiers::EMPTY,
             &final_text,
         );
     }
@@ -388,12 +388,12 @@ fn commit_draft_to_target(world: &mut World, window: WindowId, session: &ActiveO
         session.target_canvas,
         UIActionSource::new(state, control),
         window,
-        acacia_ui_api::UiEventId::Submit.at(acacia_ui_api::UiEventPhase::End),
-        UiActionModifiers::EMPTY,
-        acacia_ui_api::UiActionPayloadData::Command(acacia_ui_api::UiActionCommand {
+        acacia_ui_api::UIEventId::Submit.at(acacia_ui_api::UIEventPhase::End),
+        UIActionModifiers::EMPTY,
+        acacia_ui_api::UIActionPayloadData::Command(acacia_ui_api::UIActionCommand {
             action: acacia_ui_mount::action_id_for_node(state.dom(), control)
-                .unwrap_or(acacia_ui_api::UiActionId::ZERO),
-            argument: acacia_ui_api::UiOptionValue::none(),
+                .unwrap_or(acacia_ui_api::UIActionId::ZERO),
+            argument: acacia_ui_api::UIOptionValue::none(),
         }),
     );
 }
@@ -401,7 +401,7 @@ fn commit_draft_to_target(world: &mut World, window: WindowId, session: &ActiveO
 fn sync_draft_preview(world: &mut World, window: WindowId) {
     let Some((canvas, preview_text)) = world.get_resource::<UIOnScreenKeyboard>().and_then(|osk| {
         osk.sessions.get(&window).map(|session| {
-            let shown = if session.purpose == UiTextInputPurpose::Password {
+            let shown = if session.purpose == UITextInputPurpose::Password {
                 "*".repeat(session.draft.chars().count())
             } else if session.draft.is_empty() {
                 " ".to_owned()
@@ -485,13 +485,13 @@ fn apply_key_mode_labels(world: &mut World, window: WindowId, shift: bool, symbo
     }
 }
 
-fn template_bytes_for_purpose(purpose: UiTextInputPurpose) -> &'static [u8] {
+fn template_bytes_for_purpose(purpose: UITextInputPurpose) -> &'static [u8] {
     match purpose {
-        UiTextInputPurpose::Number => OSK_NUMBER_BYTES,
-        UiTextInputPurpose::Decimal => OSK_DECIMAL_BYTES,
-        UiTextInputPurpose::Phone => OSK_PHONE_BYTES,
-        UiTextInputPurpose::Email => OSK_EMAIL_BYTES,
-        UiTextInputPurpose::Url => OSK_URL_BYTES,
-        UiTextInputPurpose::Text | UiTextInputPurpose::Password | UiTextInputPurpose::Search => OSK_TEXT_BYTES,
+        UITextInputPurpose::Number => OSK_NUMBER_BYTES,
+        UITextInputPurpose::Decimal => OSK_DECIMAL_BYTES,
+        UITextInputPurpose::Phone => OSK_PHONE_BYTES,
+        UITextInputPurpose::Email => OSK_EMAIL_BYTES,
+        UITextInputPurpose::Url => OSK_URL_BYTES,
+        UITextInputPurpose::Text | UITextInputPurpose::Password | UITextInputPurpose::Search => OSK_TEXT_BYTES,
     }
 }

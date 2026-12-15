@@ -3,7 +3,7 @@
 //! line the panel draws.
 
 use super::*;
-use acacia_ui_api::UiBindingId;
+use acacia_ui_api::UIBindingId;
 use acacia_ui_mount::presentation_binding;
 
 const NAME: &str = "blend-layer-name";
@@ -52,7 +52,7 @@ pub(super) fn line(editor: &Documents) -> String {
     };
     let store = editor.app.world.resource::<UIDocumentStore>();
     let document = store.get(canvas).unwrap();
-    match presentation_binding(document, UiBindingId::from_name("blend-line")) {
+    match presentation_binding(document, UIBindingId::from_name("blend-line")) {
         Ok(Some(value)) => value.as_text().unwrap_or_default().to_owned(),
         _ => String::new(),
     }

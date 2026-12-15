@@ -1,6 +1,6 @@
 use super::*;
-use acacia_ui_api::UiAuthoringEntryKind::{Attribute, PseudoElement};
-use acacia_ui_api::UiBindingId;
+use acacia_ui_api::UIAuthoringEntryKind::{Attribute, PseudoElement};
+use acacia_ui_api::UIBindingId;
 use acacia_ui_mount::UIBindingValue;
 use acacia_ui_mount::systems::controls::{file, picker};
 use acacia_ui_style::LengthPercentage;
@@ -27,11 +27,11 @@ pub(super) const SCENARIOS: &[Scenario] = &[
     },
 ];
 
-const INPUT: (UiEventId, UiEventPhase) = (UiEventId::Input, UiEventPhase::End);
-const CHANGE: (UiEventId, UiEventPhase) = (UiEventId::Change, UiEventPhase::End);
+const INPUT: (UIEventId, UIEventPhase) = (UIEventId::Input, UIEventPhase::End);
+const CHANGE: (UIEventId, UIEventPhase) = (UIEventId::Change, UIEventPhase::End);
 
 /// The `input` and `change` events of the frame just routed, in order.
-fn edits(world: &World) -> Vec<(UiEventId, UiEventPhase)> {
+fn edits(world: &World) -> Vec<(UIEventId, UIEventPhase)> {
     frame_kinds(world)
         .into_iter()
         .filter(|kind| [INPUT, CHANGE].contains(kind))
@@ -159,7 +159,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
         for (name, number) in [("when", 1_715_904_000_000.0), ("count", 2.5)] {
             acacia_ui_mount::set_presentation_binding(
                 state,
-                UiBindingId::from_name(name),
+                UIBindingId::from_name(name),
                 UIBindingValue::number(number),
             )
             .unwrap();

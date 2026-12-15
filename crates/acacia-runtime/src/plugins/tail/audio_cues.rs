@@ -13,15 +13,15 @@ use acacia_audio::{
 use acacia_core::{Asset, AssetId};
 use acacia_ecs::World;
 use acacia_loader::AssetServer;
-use acacia_ui_api::audio_cue::{AudioCueSource, UiAudioCuePlayer, UiAudioCuePort, UiAudioCueRequest};
+use acacia_ui_api::audio_cue::{AudioCueSource, UIAudioCuePlayer, UIAudioCuePort, UIAudioCueRequest};
 
 pub(super) fn install(app: &mut App) {
-    if let Some(player) = app.world.get_resource_mut::<UiAudioCuePlayer>() {
+    if let Some(player) = app.world.get_resource_mut::<UIAudioCuePlayer>() {
         if !player.has_port() {
             player.set_port(RuntimeUIAudioCuePort);
         }
     } else {
-        app.add_resource(UiAudioCuePlayer::with_port(RuntimeUIAudioCuePort));
+        app.add_resource(UIAudioCuePlayer::with_port(RuntimeUIAudioCuePort));
     }
 }
 
@@ -33,8 +33,8 @@ enum ResolvedCueAsset {
     Clip(Arc<AudioClip>),
 }
 
-impl UiAudioCuePort for RuntimeUIAudioCuePort {
-    fn play(&mut self, world: &World, request: UiAudioCueRequest<'_>) {
+impl UIAudioCuePort for RuntimeUIAudioCuePort {
+    fn play(&mut self, world: &World, request: UIAudioCueRequest<'_>) {
         if !request.volume.is_finite() || request.volume <= 0.0 {
             return;
         }

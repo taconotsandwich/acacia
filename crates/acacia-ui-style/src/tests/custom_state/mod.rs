@@ -5,7 +5,7 @@
 //! that identifier, and matching asks the tree for it instead of comparing
 //! strings.
 
-use acacia_ui_api::UiStateId;
+use acacia_ui_api::UIStateId;
 
 use crate::custom_state::{custom_state_id, custom_state_name, intern_custom_state};
 use crate::parser::{CssDropReason, parse_stylesheet, parse_stylesheet_with_diagnostics};
@@ -17,7 +17,7 @@ use crate::selector::{DomAccess, match_selector_text};
 struct StateDom {
     tag: String,
     classes: Vec<String>,
-    states: Vec<UiStateId>,
+    states: Vec<UIStateId>,
 }
 
 impl StateDom {
@@ -62,7 +62,7 @@ impl DomAccess for StateDom {
     fn child_at(&self, _idx: u32, _position: usize) -> Option<u32> {
         None
     }
-    fn has_custom_state(&self, _idx: u32, state: UiStateId) -> bool {
+    fn has_custom_state(&self, _idx: u32, state: UIStateId) -> bool {
         self.states.contains(&state)
     }
 }
@@ -96,9 +96,9 @@ fn a_name_nothing_has_used_has_no_identifier_and_reading_one_does_not_make_it() 
         None,
         "asking twice still does not intern it"
     );
-    assert_eq!(custom_state_name(UiStateId::ZERO), None);
+    assert_eq!(custom_state_name(UIStateId::ZERO), None);
     assert_eq!(
-        custom_state_name(UiStateId::new(u32::MAX)),
+        custom_state_name(UIStateId::new(u32::MAX)),
         None,
         "a number no interning produced names nothing"
     );

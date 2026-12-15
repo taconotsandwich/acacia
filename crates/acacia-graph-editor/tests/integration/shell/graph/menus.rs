@@ -271,7 +271,7 @@ fn graph_double_click_and_space_open_the_palette_and_escape_restores_canvas_focu
     assert!(open(&app));
     assert_eq!(
         app.world
-            .resource::<acacia_ui_script::UiPresentationSnapshot>()
+            .resource::<acacia_ui_script::UIPresentationSnapshot>()
             .documents()
             .iter()
             .find(|doc| doc.canvas == entity)
@@ -366,7 +366,7 @@ fn toasts(app: &App, entity: acacia_core::Entity) -> usize {
     let store = app.world.resource::<UIDocumentStore>();
     acacia_ui_mount::presentation_collection(
         store.get(entity).unwrap(),
-        acacia_ui_api::UiCollectionId::from_name("notifications"),
+        acacia_ui_api::UICollectionId::from_name("notifications"),
     )
     .map_or(0, |rows| rows.len())
 }
@@ -471,7 +471,7 @@ fn graph_enum_menu_edits_the_chosen_value_and_preserves_source_history() {
     let second = item(&app, entity, "graph-enum-popup", "test.mode.b", "graph-enum-option");
     let focused = |app: &App| {
         app.world
-            .resource::<acacia_ui_script::UiPresentationSnapshot>()
+            .resource::<acacia_ui_script::UIPresentationSnapshot>()
             .documents()
             .iter()
             .find(|doc| doc.canvas == entity)

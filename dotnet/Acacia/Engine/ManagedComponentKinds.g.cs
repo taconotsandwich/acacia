@@ -30,7 +30,7 @@ internal enum ManagedComponentKind : uint
     TrailRenderer = 17,
     MeshRenderer = 18,
     Rigidbody3D = 19,
-    UiCanvas = 20,
+    UICanvas = 20,
     FixedJoint3D = 21,
     RevoluteJoint3D = 22,
     PrismaticJoint3D = 23,
@@ -201,7 +201,7 @@ internal static partial class ComponentRegistry
         RegisterNativeKind<Rigidbody3D>(ManagedComponentKind.Rigidbody3D);
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
-        RegisterNativeKind<global::Acacia.Engine.UI.UiCanvas>(ManagedComponentKind.UiCanvas);
+        RegisterNativeKind<global::Acacia.Engine.UI.UICanvas>(ManagedComponentKind.UICanvas);
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
         RegisterNativeKind<FixedJoint3D>(ManagedComponentKind.FixedJoint3D);
@@ -505,7 +505,7 @@ internal static partial class ComponentRegistry
             ManagedComponentKind.Rigidbody3D => new Rigidbody3D(entityRef),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
-            ManagedComponentKind.UiCanvas => new global::Acacia.Engine.UI.UiCanvas(entityRef),
+            ManagedComponentKind.UICanvas => new global::Acacia.Engine.UI.UICanvas(entityRef),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
             ManagedComponentKind.FixedJoint3D => new FixedJoint3D(entityRef),

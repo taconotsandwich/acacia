@@ -1,6 +1,6 @@
 //! Item templates: what one record looks like, and which element repeats it.
 
-use acacia_ui_api::{UiCollectionFieldId, UiCollectionId, UiPropertyId};
+use acacia_ui_api::{UICollectionFieldId, UICollectionId, UIPropertyId};
 use acacia_ui_core::compiled::{CompiledBindingKind, CompiledItemSource, CompiledUIDocument};
 
 use super::{body_children, compile, document, kinds};
@@ -81,7 +81,7 @@ fn a_template_compiles_once_where_the_document_root_does_not_reach_it() {
 
     let view = compiled.collection_views()[0];
     assert_eq!(view.element, body_children(&compiled)[0]);
-    assert_eq!(view.collection, UiCollectionId::from_name("rows"));
+    assert_eq!(view.collection, UICollectionId::from_name("rows"));
     assert_eq!(compiled.string(view.name), "rows");
     assert_eq!(view.template, 0);
     assert!(
@@ -100,7 +100,7 @@ fn a_template_binding_reads_a_field_a_key_or_a_position() {
          </template>";
     let compiled = compile(&document(markup, LIST)).expect("the document compiles");
 
-    let label = UiCollectionFieldId::from_name("label");
+    let label = UICollectionFieldId::from_name("label");
     assert_eq!(
         sources(&compiled),
         [
@@ -119,7 +119,7 @@ fn a_template_binding_reads_a_field_a_key_or_a_position() {
     let root = compiled.item_bindings()[2];
     assert_eq!(
         root.target,
-        acacia_ui_core::CompiledBindingTarget::Property(UiPropertyId::CLASS)
+        acacia_ui_core::CompiledBindingTarget::Property(UIPropertyId::CLASS)
     );
     assert_eq!(root.element, compiled.item_templates()[0].root);
 }

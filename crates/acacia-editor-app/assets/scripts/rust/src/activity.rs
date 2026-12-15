@@ -2,9 +2,9 @@ use acacia_editor::presentation::activity::{debugger_rows, task_rows};
 use acacia_editor::session::EditorJobId;
 use acacia_editor::state::EditorPanelSnapshot;
 use acacia_editor_host::session_thread::{SESSION_THREAD_CLOSED, SessionHandle};
-use acacia_ui_api::{UiActionPayloadData, UiDocumentInstanceId, UiEventId, UiEventPhase, UiPropertyId, UiValueData};
-use acacia_ui_script::{UICollectionRow, UICollectionRows, UiPresentationSnapshot};
-use acacia_ui_script::{UiActionEvent, UiPresentationCommands, arena_str};
+use acacia_ui_api::{UIActionPayloadData, UIDocumentInstanceId, UIEventId, UIEventPhase, UIPropertyId, UIValueData};
+use acacia_ui_script::{UIActionEvent, UIPresentationCommands, arena_str};
+use acacia_ui_script::{UICollectionRow, UICollectionRows, UIPresentationSnapshot};
 
 use crate::elements::Elements;
 use crate::presentation::{flag, text};
@@ -21,7 +21,7 @@ pub struct Activity {
 }
 
 impl Activity {
-    pub fn observe(&mut self, snapshot: &UiPresentationSnapshot, elements: &Elements) -> bool {
+    pub fn observe(&mut self, snapshot: &UIPresentationSnapshot, elements: &Elements) -> bool {
         self.follow.observe(snapshot, elements)
     }
 
@@ -32,7 +32,7 @@ impl Activity {
 
     /// Gives the command field the keyboard as the Log tab comes into view,
     /// as Slint's field takes focus when the tab builds it.
-    pub fn reveal(&mut self, commands: &mut UiPresentationCommands, shown: bool, elements: &Elements) {
+    pub fn reveal(&mut self, commands: &mut UIPresentationCommands, shown: bool, elements: &Elements) {
         if !shown {
             self.shown = false;
         } else if !self.shown
@@ -45,16 +45,16 @@ impl Activity {
 
     pub fn handle(
         &mut self,
-        event: &UiActionEvent,
+        event: &UIActionEvent,
         session: &SessionHandle,
     ) -> Option<Result<(), crate::actions::ShellActionError>> {
         let id = event.authored_id();
         if id == "console-command" {
             match event.what() {
-                (UiEventId::Input, UiEventPhase::End) if event.subject() == UiPropertyId::TEXT.value() => {
+                (UIEventId::Input, UIEventPhase::End) if event.subject() == UIPropertyId::TEXT.value() => {
                     self.command = event.text()?.to_owned();
                 }
-                (UiEventId::Submit, UiEventPhase::End) => {
+                (UIEventId::Submit, UIEventPhase::End) => {
                     let input = std::mem::take(&mut self.command);
                     self.clear_command = true;
                     return Some(
@@ -63,7 +63,7 @@ impl Activity {
                             .ok_or_else(|| crate::actions::ShellActionError::refused(SESSION_THREAD_CLOSED)),
                     );
                 }
-                (UiEventId::Submit, UiEventPhase::Cancel) => {
+                (UIEventId::Submit, UIEventPhase::Cancel) => {
                     self.command.clear();
                     self.clear_command = true;
                 }
@@ -72,13 +72,13 @@ impl Activity {
             return Some(Ok(()));
         }
         if id == "logs" {
-            if event.what() == (UiEventId::Scroll, UiEventPhase::Update) {
+            if event.what() == (UIEventId::Scroll, UIEventPhase::Update) {
                 self.follow.scrolled();
                 return Some(Ok(()));
             }
             if matches!(
                 event.changed(),
-                Some(UiPropertyId::SELECTED_INDEX | UiPropertyId::SELECTED_KEYS)
+                Some(UIPropertyId::SELECTED_INDEX | UIPropertyId::SELECTED_KEYS)
             ) && let Some(keys) = event.keys()
             {
                 let index = keys
@@ -94,9 +94,9 @@ impl Activity {
             }
         }
         if matches!(id, "log-info" | "log-warn" | "log-error" | "log-collapse")
-            && let Some(UiActionPayloadData::Value(value)) = event.payload()
+            && let Some(UIActionPayloadData::Value(value)) = event.payload()
         {
-            let UiValueData::Boolean(value) = value.data().ok()? else {
+            let UIValueData::Boolean(value) = value.data().ok()? else {
                 return None;
             };
             let value = value.get();
@@ -117,7 +117,7 @@ impl Activity {
                     .ok_or_else(|| crate::actions::ShellActionError::refused(SESSION_THREAD_CLOSED)),
             );
         }
-        if event.what() != (UiEventId::Command, UiEventPhase::End) {
+        if event.what() != (UIEventId::Command, UIEventPhase::End) {
             return None;
         }
         match id {
@@ -163,8 +163,8 @@ impl Activity {
 
     pub fn publish(
         &mut self,
-        commands: &mut UiPresentationCommands,
-        document: UiDocumentInstanceId,
+        commands: &mut UIPresentationCommands,
+        document: UIDocumentInstanceId,
         snapshot: &EditorPanelSnapshot,
         collections: &mut UICollectionRows,
         elements: &Elements,

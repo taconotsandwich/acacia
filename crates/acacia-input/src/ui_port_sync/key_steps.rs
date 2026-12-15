@@ -3,13 +3,13 @@
 use acacia_input_core::window_feed::{
     FeedKeyModifiers, FeedKeyPress, FeedKeyTransition, FeedTextEvent, WindowFeedFrame,
 };
-use acacia_ui_api::action::UiEventPhase;
-use acacia_ui_api::input::UiActionModifiers;
+use acacia_ui_api::action::UIEventPhase;
+use acacia_ui_api::input::UIActionModifiers;
 use acacia_ui_api::input_port::{
-    UiInputClipboardIntent, UiInputComposition, UiInputHistoryStep, UiInputKeyPress, UiInputKeyStep,
-    UiInputKeyTransition, UiInputStepOp, UiInputTextEditKeys, UiInputTextEvent,
+    UIInputClipboardIntent, UIInputComposition, UIInputHistoryStep, UIInputKeyPress, UIInputKeyStep,
+    UIInputKeyTransition, UIInputStepOp, UIInputTextEditKeys, UIInputTextEvent,
 };
-use acacia_ui_api::navigation::UiFocusDirection;
+use acacia_ui_api::navigation::UIFocusDirection;
 
 #[cfg(feature = "action-maps")]
 use crate::text_edit_keys::is_non_rebindable_text_edit_key;
@@ -40,38 +40,38 @@ pub(super) struct FrameArbitration<'a> {
     pub(super) default_non_ui_claims_escape: bool,
 }
 
-pub(super) fn modifiers_from_feed(mods: FeedKeyModifiers) -> UiActionModifiers {
-    let mut out = UiActionModifiers::EMPTY;
+pub(super) fn modifiers_from_feed(mods: FeedKeyModifiers) -> UIActionModifiers {
+    let mut out = UIActionModifiers::EMPTY;
     if mods.shift {
-        out = out.with(UiActionModifiers::SHIFT);
+        out = out.with(UIActionModifiers::SHIFT);
     }
     if mods.control {
-        out = out.with(UiActionModifiers::CONTROL);
+        out = out.with(UIActionModifiers::CONTROL);
     }
     if mods.alt {
-        out = out.with(UiActionModifiers::ALT);
+        out = out.with(UIActionModifiers::ALT);
     }
     if mods.meta {
-        out = out.with(UiActionModifiers::META);
+        out = out.with(UIActionModifiers::META);
     }
     out
 }
 
-pub(super) fn text_event_from_feed(event: &FeedTextEvent) -> UiInputTextEvent {
+pub(super) fn text_event_from_feed(event: &FeedTextEvent) -> UIInputTextEvent {
     match event {
-        FeedTextEvent::CompositionStarted => UiInputTextEvent::CompositionStarted,
-        FeedTextEvent::CompositionUpdated { text, selection } => UiInputTextEvent::CompositionUpdated {
+        FeedTextEvent::CompositionStarted => UIInputTextEvent::CompositionStarted,
+        FeedTextEvent::CompositionUpdated { text, selection } => UIInputTextEvent::CompositionUpdated {
             text: text.clone(),
             selection: *selection,
         },
-        FeedTextEvent::Committed(text) => UiInputTextEvent::Committed(text.clone()),
-        FeedTextEvent::KeyText(text) => UiInputTextEvent::KeyText(text.clone()),
-        FeedTextEvent::CompositionEnded => UiInputTextEvent::CompositionEnded,
+        FeedTextEvent::Committed(text) => UIInputTextEvent::Committed(text.clone()),
+        FeedTextEvent::KeyText(text) => UIInputTextEvent::KeyText(text.clone()),
+        FeedTextEvent::CompositionEnded => UIInputTextEvent::CompositionEnded,
     }
 }
 
-pub(super) fn composition_from_feed(comp: &acacia_input_core::window_feed::FeedComposition) -> UiInputComposition {
-    UiInputComposition {
+pub(super) fn composition_from_feed(comp: &acacia_input_core::window_feed::FeedComposition) -> UIInputComposition {
+    UIInputComposition {
         active: comp.active,
         preedit: comp.preedit.clone(),
         selection: comp.selection,
@@ -79,19 +79,19 @@ pub(super) fn composition_from_feed(comp: &acacia_input_core::window_feed::FeedC
 }
 
 #[cfg(feature = "action-maps")]
-pub(super) fn vector2_to_direction(x: f32, y: f32, threshold: f32) -> Option<UiFocusDirection> {
+pub(super) fn vector2_to_direction(x: f32, y: f32, threshold: f32) -> Option<UIFocusDirection> {
     if x.abs() >= y.abs() {
         if x >= threshold {
-            Some(UiFocusDirection::Right)
+            Some(UIFocusDirection::Right)
         } else if x <= -threshold {
-            Some(UiFocusDirection::Left)
+            Some(UIFocusDirection::Left)
         } else {
             None
         }
     } else if y >= threshold {
-        Some(UiFocusDirection::Up)
+        Some(UIFocusDirection::Up)
     } else if y <= -threshold {
-        Some(UiFocusDirection::Down)
+        Some(UIFocusDirection::Down)
     } else {
         None
     }
@@ -126,7 +126,7 @@ pub(super) fn build_key_steps_common(
     win: &WindowFeedFrame,
     macos: bool,
     #[cfg(feature = "action-maps")] ctx: Option<FrameArbitration<'_>>,
-) -> Vec<UiInputKeyStep> {
+) -> Vec<UIInputKeyStep> {
     let text = &win.text_events;
     let marks = &win.text_pointer_sequences;
     let mut steps = Vec::new();
@@ -140,7 +140,7 @@ pub(super) fn build_key_steps_common(
                 press.modifiers,
                 press.pointer_sequence,
                 press.text_before,
-                UiEventPhase::Start,
+                UIEventPhase::Start,
             ),
             OrderedKey::Release(edge) => (
                 None,
@@ -149,9 +149,9 @@ pub(super) fn build_key_steps_common(
                 edge.pointer_sequence,
                 edge.text_before,
                 if edge.focus_lost_cancel {
-                    UiEventPhase::Cancel
+                    UIEventPhase::Cancel
                 } else {
-                    UiEventPhase::End
+                    UIEventPhase::End
                 },
             ),
         };
@@ -186,12 +186,12 @@ pub(super) fn build_key_steps_common(
             ctx,
         );
         #[cfg(feature = "action-maps")]
-        let blocked = phase != UiEventPhase::Cancel
+        let blocked = phase != UIEventPhase::Cancel
             && ctx.is_some_and(|c| c.blocks_all_keyboard || c.blocked_controls.contains(control));
         #[cfg(not(feature = "action-maps"))]
         let blocked = false;
         if !blocked {
-            step.key_event = Some(UiInputKeyTransition {
+            step.key_event = Some(UIInputKeyTransition {
                 key: key.to_owned(),
                 phase,
                 modifiers: modifiers_from_feed(modifiers),
@@ -230,7 +230,7 @@ fn push_text_steps(
     win: &WindowFeedFrame,
     range: std::ops::Range<usize>,
     macos: bool,
-    steps: &mut Vec<UiInputKeyStep>,
+    steps: &mut Vec<UIInputKeyStep>,
     #[cfg(feature = "action-maps")] ctx: Option<FrameArbitration<'_>>,
 ) {
     #[cfg(feature = "action-maps")]
@@ -264,7 +264,7 @@ fn build_single_key_step(
     pointer_sequence: usize,
     macos: bool,
     #[cfg(feature = "action-maps")] ctx: Option<FrameArbitration<'_>>,
-) -> UiInputKeyStep {
+) -> UIInputKeyStep {
     let key = press.map(|(_, k)| k);
     let control_path = press.map(|(p, _)| p.control_path.as_str()).unwrap_or("");
     let primary_mod = if macos { facts.meta } else { facts.control };
@@ -327,10 +327,10 @@ fn build_single_key_step(
         None
     } else {
         match key {
-            Some("ArrowUp") => Some(UiFocusDirection::Up),
-            Some("ArrowDown") => Some(UiFocusDirection::Down),
-            Some("ArrowLeft") => Some(UiFocusDirection::Left),
-            Some("ArrowRight") => Some(UiFocusDirection::Right),
+            Some("ArrowUp") => Some(UIFocusDirection::Up),
+            Some("ArrowDown") => Some(UIFocusDirection::Down),
+            Some("ArrowLeft") => Some(UIFocusDirection::Left),
+            Some("ArrowRight") => Some(UIFocusDirection::Right),
             _ => None,
         }
     };
@@ -339,12 +339,12 @@ fn build_single_key_step(
         None
     } else {
         match key {
-            Some("ArrowUp" | "ArrowRight") => Some(UiInputStepOp::Increment),
-            Some("ArrowDown" | "ArrowLeft") => Some(UiInputStepOp::Decrement),
-            Some("PageUp") => Some(UiInputStepOp::PageIncrement),
-            Some("PageDown") => Some(UiInputStepOp::PageDecrement),
-            Some("Home") => Some(UiInputStepOp::Home),
-            Some("End") => Some(UiInputStepOp::End),
+            Some("ArrowUp" | "ArrowRight") => Some(UIInputStepOp::Increment),
+            Some("ArrowDown" | "ArrowLeft") => Some(UIInputStepOp::Decrement),
+            Some("PageUp") => Some(UIInputStepOp::PageIncrement),
+            Some("PageDown") => Some(UIInputStepOp::PageDecrement),
+            Some("Home") => Some(UIInputStepOp::Home),
+            Some("End") => Some(UIInputStepOp::End),
             _ => None,
         }
     };
@@ -353,7 +353,7 @@ fn build_single_key_step(
     let pressed_keys = if blocked_by_higher_context {
         Vec::new()
     } else {
-        key.map(|k| UiInputKeyPress {
+        key.map(|k| UIInputKeyPress {
             key: k.to_owned(),
             modifiers,
         })
@@ -361,7 +361,7 @@ fn build_single_key_step(
         .collect()
     };
 
-    UiInputKeyStep {
+    UIInputKeyStep {
         pointer_sequence,
         modifiers,
         select_all: accelerated_edit("KeyA"),
@@ -371,11 +371,11 @@ fn build_single_key_step(
             text.iter().map(text_event_from_feed).collect()
         },
         composition: if text_blocked {
-            UiInputComposition::default()
+            UIInputComposition::default()
         } else {
             composition_from_feed(&win.composition)
         },
-        edit_keys: UiInputTextEditKeys {
+        edit_keys: UIInputTextEditKeys {
             backspace: edit_down("Backspace") || edit_down("NumpadBackspace"),
             delete: edit_down("Delete"),
             left: edit_down("ArrowLeft"),
@@ -388,21 +388,21 @@ fn build_single_key_step(
             word,
         },
         clipboard: if accelerated_edit("KeyC") {
-            Some(UiInputClipboardIntent::Copy)
+            Some(UIInputClipboardIntent::Copy)
         } else if accelerated_edit("KeyX") {
-            Some(UiInputClipboardIntent::Cut)
+            Some(UIInputClipboardIntent::Cut)
         } else if accelerated_edit("KeyV") {
-            Some(UiInputClipboardIntent::Paste)
+            Some(UIInputClipboardIntent::Paste)
         } else {
             None
         },
         history: if accelerated_edit("KeyY") {
-            Some(UiInputHistoryStep::Forward)
+            Some(UIInputHistoryStep::Forward)
         } else if accelerated_edit("KeyZ") {
             Some(if facts.shift {
-                UiInputHistoryStep::Forward
+                UIInputHistoryStep::Forward
             } else {
-                UiInputHistoryStep::Back
+                UIInputHistoryStep::Back
             })
         } else {
             None
@@ -443,7 +443,7 @@ fn resolve_keyboard_ui_actions(
     key: Option<&str>,
     control_path: &str,
     facts: FeedKeyModifiers,
-) -> (bool, bool, bool, bool, Option<UiFocusDirection>) {
+) -> (bool, bool, bool, bool, Option<UIFocusDirection>) {
     let Some(key_name) = key else {
         return (false, false, false, false, None);
     };
@@ -479,9 +479,9 @@ fn resolve_keyboard_ui_actions(
 
     let navigation = if key_name == "Tab" {
         Some(if facts.shift {
-            UiFocusDirection::Previous
+            UIFocusDirection::Previous
         } else {
-            UiFocusDirection::Next
+            UIFocusDirection::Next
         })
     } else if ctx.ui_map_active {
         nav_id.and_then(|id| crate::ui_actions::match_ui_navigate_path(ctx.maps, id, ctx.scheme, control_path))
@@ -492,14 +492,14 @@ fn resolve_keyboard_ui_actions(
     (submit, submit_activate, submit_is_newline, cancel, navigation)
 }
 
-fn raw_navigation(key: Option<&str>, shift: bool) -> Option<UiFocusDirection> {
+fn raw_navigation(key: Option<&str>, shift: bool) -> Option<UIFocusDirection> {
     match key {
-        Some("Tab") if shift => Some(UiFocusDirection::Previous),
-        Some("Tab") => Some(UiFocusDirection::Next),
-        Some("ArrowLeft") => Some(UiFocusDirection::Left),
-        Some("ArrowRight") => Some(UiFocusDirection::Right),
-        Some("ArrowUp") => Some(UiFocusDirection::Up),
-        Some("ArrowDown") => Some(UiFocusDirection::Down),
+        Some("Tab") if shift => Some(UIFocusDirection::Previous),
+        Some("Tab") => Some(UIFocusDirection::Next),
+        Some("ArrowLeft") => Some(UIFocusDirection::Left),
+        Some("ArrowRight") => Some(UIFocusDirection::Right),
+        Some("ArrowUp") => Some(UIFocusDirection::Up),
+        Some("ArrowDown") => Some(UIFocusDirection::Down),
         _ => None,
     }
 }
@@ -529,6 +529,6 @@ fn ordered_keys(win: &WindowFeedFrame) -> Vec<OrderedKey<'_>> {
 }
 
 #[cfg(all(test, feature = "action-maps"))]
-pub(super) fn build_key_steps_raw_for_test(win: &WindowFeedFrame, macos: bool) -> Vec<UiInputKeyStep> {
+pub(super) fn build_key_steps_raw_for_test(win: &WindowFeedFrame, macos: bool) -> Vec<UIInputKeyStep> {
     build_key_steps_common(win, macos, None)
 }

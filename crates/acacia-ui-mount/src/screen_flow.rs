@@ -11,13 +11,13 @@ use std::collections::HashMap;
 use acacia_core::Entity;
 use acacia_ecs::{Resource, World};
 use acacia_events::EngineEventQueue;
-use acacia_ui_api::input_port::UiScreenContextClaim;
-use acacia_ui_api::{UiActionModifiers, UiElementId, UiFocusDirection};
+use acacia_ui_api::input_port::UIScreenContextClaim;
+use acacia_ui_api::{UIActionModifiers, UIElementId, UIFocusDirection};
 use acacia_ui_layout::DirtyFlags;
 use acacia_window::{PRIMARY_WINDOW_ID, WindowId};
 
 use crate::action_events::{UIActionSink, UIActionSource};
-use crate::canvas::UiCanvas;
+use crate::canvas::UICanvas;
 use crate::mounted::{MountedUIInstance, UIDocumentStore};
 use crate::systems::focus::order::focus_step;
 use crate::systems::focus::{FocusHandoff, UIFocusModality, hand_focus, is_focusable, may_take, push_focus_change};
@@ -25,7 +25,7 @@ use crate::systems::focus::{FocusHandoff, UIFocusModality, hand_focus, is_focusa
 /// Configuration for pushing or replacing a screen on [`UIScreenStack`].
 #[derive(Clone, Debug)]
 pub struct UIScreenDescriptor {
-    /// Mounted (or pending-mount) `UiCanvas` entity acting as this screen.
+    /// Mounted (or pending-mount) `UICanvas` entity acting as this screen.
     pub canvas: Entity,
     /// Modal screens block input to underlying screens and gameplay contexts.
     pub modal: bool,
@@ -37,7 +37,7 @@ pub struct UIScreenDescriptor {
     pub priority: i32,
     /// Human-readable identifier forwarded to `ContextStack`.
     pub name: Option<String>,
-    /// When `true`, pushing shows `UiCanvas.visible` and popping/replacing hides the leaving canvas.
+    /// When `true`, pushing shows `UICanvas.visible` and popping/replacing hides the leaving canvas.
     pub manage_visibility: bool,
 }
 
@@ -60,7 +60,7 @@ impl UIScreenDescriptor {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct UISavedScreenFocus {
     pub canvas: Entity,
-    pub element: UiElementId,
+    pub element: UIElementId,
 }
 
 /// Active screen stack entry on one window.
@@ -121,10 +121,10 @@ impl UIScreenStack {
     }
 
     /// Context claims ordered bottom-to-top for publishing to `acacia-input`.
-    pub fn claims_for_window(&self, window: WindowId) -> Vec<UiScreenContextClaim> {
+    pub fn claims_for_window(&self, window: WindowId) -> Vec<UIScreenContextClaim> {
         self.stack(window)
             .iter()
-            .map(|entry| UiScreenContextClaim {
+            .map(|entry| UIScreenContextClaim {
                 screen_id: entry.id,
                 priority: entry.priority,
                 name: entry.name.clone(),
@@ -244,7 +244,7 @@ fn resolve_canvas_window(world: &World, canvas: Entity) -> WindowId {
     world
         .get_resource::<UIDocumentStore>()
         .and_then(|store| store.get(canvas).map(|st| st.target_window))
-        .or_else(|| world.get_component::<UiCanvas>(canvas).map(|c| c.target_window))
+        .or_else(|| world.get_component::<UICanvas>(canvas).map(|c| c.target_window))
         .unwrap_or(PRIMARY_WINDOW_ID)
 }
 
@@ -343,13 +343,13 @@ fn clear_canvas_focus(world: &mut World, window: WindowId, canvas: Entity, set_a
     };
     let mut stream_queue = resources.borrow_mut::<EngineEventQueue>();
     let mut stream = stream_queue.as_deref_mut().map(UIActionSink::new);
-    crate::systems::focus::flush_field_commit(state, stream.as_mut(), canvas, window, UiActionModifiers::EMPTY);
+    crate::systems::focus::flush_field_commit(state, stream.as_mut(), canvas, window, UIActionModifiers::EMPTY);
     push_focus_change(
         state,
         stream.as_mut(),
         canvas,
         window,
-        UiActionModifiers::EMPTY,
+        UIActionModifiers::EMPTY,
         previous.map(|node| UIActionSource::new(state, node)),
         None,
     );
@@ -382,13 +382,13 @@ fn restore_saved_focus(world: &mut World, window: WindowId, saved: UISavedScreen
     };
     let mut stream_queue = resources.borrow_mut::<EngineEventQueue>();
     let mut stream = stream_queue.as_deref_mut().map(UIActionSink::new);
-    crate::systems::focus::flush_field_commit(state, stream.as_mut(), saved.canvas, window, UiActionModifiers::EMPTY);
+    crate::systems::focus::flush_field_commit(state, stream.as_mut(), saved.canvas, window, UIActionModifiers::EMPTY);
     push_focus_change(
         state,
         stream.as_mut(),
         saved.canvas,
         window,
-        UiActionModifiers::EMPTY,
+        UIActionModifiers::EMPTY,
         previous.map(|prev| UIActionSource::new(state, prev)),
         Some(UIActionSource::new(state, node)),
     );
@@ -405,7 +405,7 @@ fn find_default_focus(state: &MountedUIInstance) -> Option<u32> {
             return Some(node);
         }
     }
-    focus_step(state, UiFocusDirection::Next).filter(|&n| is_focusable(view, n) && may_take(view, Some(n)))
+    focus_step(state, UIFocusDirection::Next).filter(|&n| is_focusable(view, n) && may_take(view, Some(n)))
 }
 
 fn seat_screen_initial_focus(world: &mut World, window: WindowId, canvas: Entity) -> bool {
@@ -434,13 +434,13 @@ fn seat_screen_initial_focus(world: &mut World, window: WindowId, canvas: Entity
     };
     let mut stream_queue = resources.borrow_mut::<EngineEventQueue>();
     let mut stream = stream_queue.as_deref_mut().map(UIActionSink::new);
-    crate::systems::focus::flush_field_commit(state, stream.as_mut(), canvas, window, UiActionModifiers::EMPTY);
+    crate::systems::focus::flush_field_commit(state, stream.as_mut(), canvas, window, UIActionModifiers::EMPTY);
     push_focus_change(
         state,
         stream.as_mut(),
         canvas,
         window,
-        UiActionModifiers::EMPTY,
+        UIActionModifiers::EMPTY,
         previous.map(|prev| UIActionSource::new(state, prev)),
         Some(UIActionSource::new(state, target)),
     );

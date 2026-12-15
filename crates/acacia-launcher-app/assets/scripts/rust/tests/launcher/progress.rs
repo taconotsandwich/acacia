@@ -49,12 +49,12 @@ fn follow_until(fixture: &mut Fixture, project: &Path, done: impl Fn(&OpeningPro
     fixture.settle();
 }
 
-fn number(fixture: &Fixture, element: acacia_ui_api::UiElementId) -> f64 {
+fn number(fixture: &Fixture, element: acacia_ui_api::UIElementId) -> f64 {
     let store = fixture.app.world.resource::<UIDocumentStore>();
     acacia_ui_mount::presentation_number(store.get(fixture.canvas).unwrap(), element).unwrap()
 }
 
-fn enabled(fixture: &Fixture, element: acacia_ui_api::UiElementId) -> bool {
+fn enabled(fixture: &Fixture, element: acacia_ui_api::UIElementId) -> bool {
     let store = fixture.app.world.resource::<UIDocumentStore>();
     let document = store.get(fixture.canvas).unwrap();
     !document.view().is_disabled(document.resolve(element).unwrap())
@@ -64,11 +64,11 @@ fn text(fixture: &Fixture, id: &str) -> String {
     fixture.label(fixture.element(id))
 }
 
-fn step_row(fixture: &Fixture, index: usize, id: &str) -> acacia_ui_api::UiElementId {
+fn step_row(fixture: &Fixture, index: usize, id: &str) -> acacia_ui_api::UIElementId {
     fixture.item("startup-steps", &format!("step:{index}"), id)
 }
 
-fn segment(fixture: &Fixture, index: usize, id: &str) -> acacia_ui_api::UiElementId {
+fn segment(fixture: &Fixture, index: usize, id: &str) -> acacia_ui_api::UIElementId {
     fixture.item("opening-segments", &format!("segment:{index}"), id)
 }
 

@@ -4,17 +4,17 @@
 //! focus scope: focus stays where it was.
 
 use super::*;
-use acacia_ui_api::UiElementId;
+use acacia_ui_api::UIElementId;
 
-pub(super) fn focused(app: &App) -> Option<UiElementId> {
+pub(super) fn focused(app: &App) -> Option<UIElementId> {
     app.world
-        .resource::<acacia_ui_script::UiPresentationSnapshot>()
+        .resource::<acacia_ui_script::UIPresentationSnapshot>()
         .documents()[0]
         .focused
         .get()
 }
 
-fn item(app: &App, entity: acacia_core::Entity, list: &str, key: &str, local: &str) -> UiElementId {
+fn item(app: &App, entity: acacia_core::Entity, list: &str, key: &str, local: &str) -> UIElementId {
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     document
@@ -28,7 +28,7 @@ fn item(app: &App, entity: acacia_core::Entity, list: &str, key: &str, local: &s
 
 /// Click the hierarchy filter, which takes focus, as a person does before
 /// pressing somewhere else.
-pub(super) fn focus_the_filter(app: &mut App, entity: acacia_core::Entity) -> UiElementId {
+pub(super) fn focus_the_filter(app: &mut App, entity: acacia_core::Entity) -> UIElementId {
     click_at(app, menus::point(app, entity, "hierarchy-filter", None));
     let filter = {
         let store = app.world.resource::<UIDocumentStore>();

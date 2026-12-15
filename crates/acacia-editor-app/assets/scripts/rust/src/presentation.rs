@@ -2,35 +2,35 @@ use acacia_editor::{
     presentation::{play::play_chrome_state, preview::world_viewport_context},
     state::EditorPanelSnapshot,
 };
-use acacia_ui_api::{UiBindingId, UiDocumentInstanceId, UiElementId, UiValue};
-use acacia_ui_script::{UiPresentationCommands, UiPresentationSnapshot};
+use acacia_ui_api::{UIBindingId, UIDocumentInstanceId, UIElementId, UIValue};
+use acacia_ui_script::{UIPresentationCommands, UIPresentationSnapshot};
 use acacia_window::{WindowId, WindowInputFrames};
 
-pub fn text(commands: &mut UiPresentationCommands, document: UiDocumentInstanceId, name: &str, text: &str) {
+pub fn text(commands: &mut UIPresentationCommands, document: UIDocumentInstanceId, name: &str, text: &str) {
     let value = commands.text_value(text);
-    commands.set_binding(document, UiBindingId::from_name(name), value);
+    commands.set_binding(document, UIBindingId::from_name(name), value);
 }
 
-pub fn flag(commands: &mut UiPresentationCommands, document: UiDocumentInstanceId, name: &str, value: bool) {
-    commands.set_binding(document, UiBindingId::from_name(name), UiValue::boolean(value));
+pub fn flag(commands: &mut UIPresentationCommands, document: UIDocumentInstanceId, name: &str, value: bool) {
+    commands.set_binding(document, UIBindingId::from_name(name), UIValue::boolean(value));
 }
 
-pub fn number(commands: &mut UiPresentationCommands, document: UiDocumentInstanceId, name: &str, value: f64) {
-    commands.set_binding(document, UiBindingId::from_name(name), UiValue::number(value));
+pub fn number(commands: &mut UIPresentationCommands, document: UIDocumentInstanceId, name: &str, value: f64) {
+    commands.set_binding(document, UIBindingId::from_name(name), UIValue::number(value));
 }
 
-pub fn rect(commands: &mut UiPresentationCommands, document: UiDocumentInstanceId, prefix: &str, rect: [f32; 4]) {
+pub fn rect(commands: &mut UIPresentationCommands, document: UIDocumentInstanceId, prefix: &str, rect: [f32; 4]) {
     for (suffix, value) in ["x", "y", "w", "h"].into_iter().zip(rect) {
         number(commands, document, &format!("{prefix}-{suffix}"), f64::from(value));
     }
 }
 
-pub fn size(commands: &mut UiPresentationCommands, document: UiDocumentInstanceId, prefix: &str, size: [f32; 2]) {
+pub fn size(commands: &mut UIPresentationCommands, document: UIDocumentInstanceId, prefix: &str, size: [f32; 2]) {
     number(commands, document, &format!("{prefix}-w"), f64::from(size[0]));
     number(commands, document, &format!("{prefix}-h"), f64::from(size[1]));
 }
 
-pub fn publish(commands: &mut UiPresentationCommands, document: UiDocumentInstanceId, snapshot: &EditorPanelSnapshot) {
+pub fn publish(commands: &mut UIPresentationCommands, document: UIDocumentInstanceId, snapshot: &EditorPanelSnapshot) {
     let play = play_chrome_state(snapshot.play_session_state);
     let (label, detail, _, _) = world_viewport_context(snapshot);
     let context = if detail.is_empty() {
@@ -69,13 +69,13 @@ pub fn publish(commands: &mut UiPresentationCommands, document: UiDocumentInstan
         ("status-error-count", error_count.as_str()),
     ] {
         let value = commands.text_value(value);
-        commands.set_binding(document, UiBindingId::from_name(name), value);
+        commands.set_binding(document, UIBindingId::from_name(name), value);
     }
 }
 
 pub fn publish_transport(
-    commands: &mut UiPresentationCommands,
-    document: UiDocumentInstanceId,
+    commands: &mut UIPresentationCommands,
+    document: UIDocumentInstanceId,
     snapshot: &EditorPanelSnapshot,
     workflow: &crate::workflow::EditorWorkflow,
 ) {
@@ -108,7 +108,7 @@ pub fn publish_transport(
 }
 
 /// Whether `element` is absent from `snapshot` or currently hidden.
-pub fn element_hidden(snapshot: &UiPresentationSnapshot, element: UiElementId) -> bool {
+pub fn element_hidden(snapshot: &UIPresentationSnapshot, element: UIElementId) -> bool {
     snapshot.element(element).is_none_or(|element| !element.visible.get())
 }
 

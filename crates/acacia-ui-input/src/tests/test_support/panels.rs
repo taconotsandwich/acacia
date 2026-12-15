@@ -17,7 +17,7 @@ pub fn tabs_seed_one_selection_and_arrows_wrap_while_tab_visits_only_the_chosen_
     assert_eq!(focused(&world, entity), Some(b));
     hold_keys(&mut world, &["ArrowRight"]);
     assert_eq!(focused(&world, entity), Some(a));
-    assert_eq!(addressed_change(&world, UiPropertyId::VALUE), vec![(entity, tabs)]);
+    assert_eq!(addressed_change(&world, UIPropertyId::VALUE), vec![(entity, tabs)]);
     hold_keys(&mut world, &[]);
     settle_documents(&mut world);
     assert_eq!(
@@ -40,7 +40,7 @@ pub fn details_summary_activation_and_boolean_binding_share_open_and_focus() {
     assert_eq!(focused(&world, entity), Some(header));
     hold_keys(&mut world, &["Space"]);
     assert!(controls::panels::expanded(canvas(&world, entity).view(), fold));
-    assert_eq!(addressed_change(&world, UiPropertyId::VALUE), vec![(entity, fold)]);
+    assert_eq!(addressed_change(&world, UIPropertyId::VALUE), vec![(entity, fold)]);
     hold_keys(&mut world, &[]);
     settle_documents(&mut world);
     tab_key(&mut world);
@@ -48,7 +48,7 @@ pub fn details_summary_activation_and_boolean_binding_share_open_and_focus() {
     let state = world.resource_mut::<UIDocumentStore>().get_mut(entity).unwrap();
     set_presentation_binding(
         state,
-        acacia_ui_api::UiBindingId::from_name("expanded"),
+        acacia_ui_api::UIBindingId::from_name("expanded"),
         UIBindingValue::boolean(false),
     )
     .unwrap();

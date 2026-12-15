@@ -4,7 +4,7 @@ use std::collections::HashMap;
 
 use acacia_core::Color;
 use acacia_ecs::World;
-use acacia_ui_api::UiImageSampler;
+use acacia_ui_api::UIImageSampler;
 use acacia_ui_layout::{DirtyFlags, LayoutTree};
 use acacia_ui_paint::{
     BatchKind, ClipId, ClipShape, NineSliceSource, UIBatch, UICanvasDrawEntry, UIColorMatrix, UIDrawList, UIEffect,

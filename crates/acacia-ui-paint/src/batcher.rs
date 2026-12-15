@@ -1,4 +1,4 @@
-use acacia_ui_api::UiImageSampler;
+use acacia_ui_api::UIImageSampler;
 
 use crate::batch::{BatchKind, UIBatch, UIDrawList};
 use crate::instance::UIImageSource;
@@ -23,7 +23,7 @@ pub fn build_draw_list(paint_list: &PaintList, painter: &UIPainter) -> UIDrawLis
             instance_count: paint_list.shadows.len() as u32,
             clip,
             image_source: None,
-            image_sampler: UiImageSampler::default(),
+            image_sampler: UIImageSampler::default(),
             transform: None,
             view_slot: 0,
         });
@@ -37,7 +37,7 @@ pub fn build_draw_list(paint_list: &PaintList, painter: &UIPainter) -> UIDrawLis
             instance_count: paint_list.rects.len() as u32,
             clip,
             image_source: None,
-            image_sampler: UiImageSampler::default(),
+            image_sampler: UIImageSampler::default(),
             transform: None,
             view_slot: 0,
         });
@@ -51,7 +51,7 @@ pub fn build_draw_list(paint_list: &PaintList, painter: &UIPainter) -> UIDrawLis
             instance_count: paint_list.text.len() as u32,
             clip,
             image_source: None,
-            image_sampler: UiImageSampler::default(),
+            image_sampler: UIImageSampler::default(),
             transform: None,
             view_slot: 0,
         });
@@ -61,7 +61,7 @@ pub fn build_draw_list(paint_list: &PaintList, painter: &UIPainter) -> UIDrawLis
     // An image batch is one bind group, and a bind group is a texture *and* a
     // sampler, so a run breaks when either half changes.
     let mut image_start = 0u32;
-    let mut binding: Option<(&UIImageSource, UiImageSampler)> = None;
+    let mut binding: Option<(&UIImageSource, UIImageSampler)> = None;
     for image in &paint_list.images {
         let this = (&image.source, image.sampler);
         match binding {

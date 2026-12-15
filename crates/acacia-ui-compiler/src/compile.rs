@@ -11,7 +11,7 @@ pub(crate) mod template;
 
 pub use elements::is_authoring_identity;
 
-use acacia_ui_api::UiAuthoringManifest;
+use acacia_ui_api::UIAuthoringManifest;
 use acacia_ui_core::compiled::{
     CompiledBinding, CompiledBindingSlot, CompiledCollectionField, CompiledCollectionView, CompiledComponentInstance,
     CompiledFontFace, CompiledInstanceId, CompiledItemBinding, CompiledItemTemplate, CompiledKeyframes,
@@ -36,7 +36,7 @@ use crate::source::{UISourceDocument, UISourceRange, parse_ui_source};
 pub fn compile_ui_document(
     document: &str,
     markup: &str,
-    manifest: &UiAuthoringManifest,
+    manifest: &UIAuthoringManifest,
 ) -> Result<CompiledUIDocument, UICompileErrors> {
     compile_ui_source(document, &parse_ui_source(markup), manifest)
 }
@@ -50,7 +50,7 @@ pub fn compile_ui_document(
 pub fn compile_ui_source(
     document: &str,
     source: &UISourceDocument,
-    manifest: &UiAuthoringManifest,
+    manifest: &UIAuthoringManifest,
 ) -> Result<CompiledUIDocument, UICompileErrors> {
     let mut pending = Vec::new();
     let components = collect_definitions(source, &mut pending);
@@ -97,7 +97,7 @@ pub fn compile_ui_source(
 
 /// The tables one document is compiled into.
 pub(crate) struct DocumentBuilder<'a> {
-    pub(crate) manifest: &'a UiAuthoringManifest,
+    pub(crate) manifest: &'a UIAuthoringManifest,
     pub(crate) document: String,
     pub(crate) strings: CompiledStringsBuilder,
     pub(crate) nodes: Vec<CompiledNode>,
@@ -168,7 +168,7 @@ pub(crate) struct Expansion {
 }
 
 impl<'a> DocumentBuilder<'a> {
-    pub(crate) fn new(document: &str, manifest: &'a UiAuthoringManifest) -> Self {
+    pub(crate) fn new(document: &str, manifest: &'a UIAuthoringManifest) -> Self {
         Self {
             manifest,
             document: document.to_owned(),

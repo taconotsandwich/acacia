@@ -1,8 +1,8 @@
 //! The event's instrument panel: what it plays, and how it reaches the mix.
 
 use acacia_audio::{AudioEvent, Instrument, SelectionMode};
-use acacia_editor_rs::ui::presentation::UiActionEvent;
-use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
+use acacia_editor_rs::ui::presentation::UIActionEvent;
+use acacia_editor_rs::ui::{UIEventId, UIEventPhase};
 
 use acacia_audio_session_editor::audio_panel;
 use acacia_audio_session_editor::document::{
@@ -81,10 +81,10 @@ impl AudioPanel for InstrumentPanel {
         show(host, &event)
     }
 
-    fn action(&mut self, host: &mut PanelHost<'_>, action: UiActionEvent<'_>) -> Result<(), PanelError> {
+    fn action(&mut self, host: &mut PanelHost<'_>, action: UIActionEvent<'_>) -> Result<(), PanelError> {
         let id = action.authored_id()?;
         let text = action_text(&action)?;
-        let clicked = action.event.what() == (UiEventId::Click, UiEventPhase::End);
+        let clicked = action.event.what() == (UIEventId::Click, UIEventPhase::End);
         if text.is_none() && !clicked {
             return Ok(());
         }

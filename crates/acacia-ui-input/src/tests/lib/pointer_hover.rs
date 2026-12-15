@@ -136,7 +136,7 @@ fn a_pointer_leaving_a_window_ends_that_windows_hover_and_no_other() {
     );
     assert!(!holds(&world, on_primary, row, PseudoState::HOVER));
     assert_eq!(
-        addressed(&world, (UiEventId::Hover, UiEventPhase::End)),
+        addressed(&world, (UIEventId::Hover, UIEventPhase::End)),
         vec![
             (on_primary, label),
             (on_primary, row),
@@ -182,7 +182,7 @@ fn a_held_press_keeps_a_native_window_and_the_web_lets_go_of_it() {
             assert_eq!(canvas(&world, on_primary).hovered_node, None);
             assert!(!holds(&world, on_primary, row, PseudoState::ACTIVE));
             assert!(!holds(&world, on_primary, row, PseudoState::HOVER));
-            assert!(!frame_kinds(&world).contains(&(UiEventId::Click, UiEventPhase::End)));
+            assert!(!frame_kinds(&world).contains(&(UIEventId::Click, UIEventPhase::End)));
         } else {
             // A native window keeps a held pointer until it lets go.
             assert_eq!(canvas(&world, on_primary).hovered_node, Some(label));
@@ -415,7 +415,7 @@ html, body { margin: 0; padding: 0; width: 200px; height: 200px; }
     let [html, body, card, a, b, outside] =
         ["html", "body", "#card", "#a", "#b", "#outside"].map(|s| node_index(&world, entity, s));
 
-    let frame_nodes = |world: &World, kind: (UiEventId, UiEventPhase)| -> Vec<u32> {
+    let frame_nodes = |world: &World, kind: (UIEventId, UIEventPhase)| -> Vec<u32> {
         world
             .resource::<acacia_events::EngineEventQueue>()
             .current_frame_ui_actions()
@@ -429,26 +429,26 @@ html, body { margin: 0; padding: 0; width: 200px; height: 200px; }
     world.resource_mut::<acacia_events::EngineEventQueue>().begin_frame();
     pointer_frame(&mut world, [20.0, 20.0], &[]);
     assert_eq!(
-        frame_nodes(&world, (UiEventId::Hover, UiEventPhase::Start)),
+        frame_nodes(&world, (UIEventId::Hover, UIEventPhase::Start)),
         vec![html, body, card, a]
     );
-    assert!(frame_nodes(&world, (UiEventId::Hover, UiEventPhase::End)).is_empty());
+    assert!(frame_nodes(&world, (UIEventId::Hover, UIEventPhase::End)).is_empty());
 
     // Moving from sibling #a to #b inside #card fires only leave(#a) then enter(#b).
     world.resource_mut::<acacia_events::EngineEventQueue>().begin_frame();
     pointer_frame(&mut world, [20.0, 70.0], &[]);
-    assert_eq!(frame_nodes(&world, (UiEventId::Hover, UiEventPhase::End)), vec![a]);
-    assert_eq!(frame_nodes(&world, (UiEventId::Hover, UiEventPhase::Start)), vec![b]);
+    assert_eq!(frame_nodes(&world, (UIEventId::Hover, UIEventPhase::End)), vec![a]);
+    assert_eq!(frame_nodes(&world, (UIEventId::Hover, UIEventPhase::Start)), vec![b]);
 
     // Leaving #card onto #outside fires leave(#b) -> leave(#card), then enter(#outside).
     world.resource_mut::<acacia_events::EngineEventQueue>().begin_frame();
     pointer_frame(&mut world, [20.0, 130.0], &[]);
     assert_eq!(
-        frame_nodes(&world, (UiEventId::Hover, UiEventPhase::End)),
+        frame_nodes(&world, (UIEventId::Hover, UIEventPhase::End)),
         vec![b, card]
     );
     assert_eq!(
-        frame_nodes(&world, (UiEventId::Hover, UiEventPhase::Start)),
+        frame_nodes(&world, (UIEventId::Hover, UIEventPhase::Start)),
         vec![outside]
     );
 }

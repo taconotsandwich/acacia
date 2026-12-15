@@ -92,7 +92,7 @@ Package: `acacia-ui`. Zone: runtime.
    CPU checks first. Single-plane texture sources refuse two-plane views
    with `UnsupportedFormat`, while `UIDynamicSourceFormat::Nv12` shares
    `SampledTexture` (`mark_lent` + `mark_sampled`) via `NV12_YUV` variants.
-6. `UiGradient` in `acacia-ui-api` stays the only gradient description;
+6. `UIGradient` in `acacia-ui-api` stays the only gradient description;
    paint stores only `NormalizedGradient`, with positions resolved.
 7. A change of target formats rebuilds `UIPipelines`, and every bind
    group is rebuilt with the layout it belongs to.

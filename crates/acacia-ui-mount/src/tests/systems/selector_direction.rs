@@ -3,10 +3,10 @@
 //! language, both kept current as attributes and text change.
 
 use acacia_ecs::World;
-use acacia_ui_api::{UiCollectionFieldId, UiCollectionId};
+use acacia_ui_api::{UICollectionFieldId, UICollectionId};
 use acacia_ui_style::{Direction, MediaEnvironment};
 
-use crate::mounted::{MountedUIInstance, UIDocumentStore, UISelectionKey, UiCollectionRecord};
+use crate::mounted::{MountedUIInstance, UICollectionRecord, UIDocumentStore, UISelectionKey};
 use crate::systems::layout::ui_layout_system;
 use crate::systems::popup::ui_popup_state_system;
 use crate::systems::style::{resolve_styles_for_canvas, ui_style_resolution_system};
@@ -272,18 +272,18 @@ fn projected_records_give_a_dir_auto_list_its_direction() {
         "<div id=\"list\" dir=\"auto\" acacia-items=\"items\" acacia-item-template=\"row\"></div>",
         "</body></html>",
     );
-    let label = UiCollectionFieldId::from_name("label");
+    let label = UICollectionFieldId::from_name("label");
     let record = |id: i64, text: &str| {
-        UiCollectionRecord::new(
+        UICollectionRecord::new(
             UISelectionKey::Integer(id),
             vec![(label, UIBindingValue::text(text.to_owned()))],
         )
     };
     let (mut world, entity) = input_canvas(markup, 400, 200);
     let list = node_index(&world, entity, "#list");
-    let project = |world: &mut World, records: Vec<UiCollectionRecord>| {
+    let project = |world: &mut World, records: Vec<UICollectionRecord>| {
         let state = world.resource_mut::<UIDocumentStore>().get_mut(entity).unwrap();
-        replace_presentation_collection(state, UiCollectionId::from_name("items"), records).unwrap();
+        replace_presentation_collection(state, UICollectionId::from_name("items"), records).unwrap();
         ui_frame_context_system(world);
         ui_popup_state_system(world);
         ui_style_resolution_system(world);

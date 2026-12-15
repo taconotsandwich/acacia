@@ -6,7 +6,7 @@
 //! element's box, so replacing one costs a repaint and no relayout.
 
 use acacia_core::Color;
-use acacia_ui_api::{UiCommandError, UiDrawKind, UiElementId, UiFillRule};
+use acacia_ui_api::{UICommandError, UIDrawKind, UIElementId, UIFillRule};
 use acacia_ui_layout::DirtyFlags;
 use acacia_ui_style::LineHeight;
 use acacia_ui_text::ShapedText;
@@ -21,9 +21,9 @@ pub const DRAW_ELEMENT: &str = "canvas";
 #[derive(Clone, Debug, PartialEq)]
 pub struct UIDrawItem {
     /// What the item paints.
-    pub kind: UiDrawKind,
+    pub kind: UIDrawKind,
     /// How a path decides its inside.
-    pub fill_rule: UiFillRule,
+    pub fill_rule: UIFillRule,
     /// Left, top, width and height: a path is offset by the left and top, a
     /// rectangle fills all four, and text starts at the left and top and wraps
     /// at a positive width.
@@ -61,7 +61,7 @@ impl UIDrawItem {
             .all(|value| value.is_finite())
             && self.stroke_width.is_finite()
             && self.stroke_width >= 0.0;
-        finite && (self.kind != UiDrawKind::Text || self.font_size.is_finite() && self.font_size > 0.0)
+        finite && (self.kind != UIDrawKind::Text || self.font_size.is_finite() && self.font_size > 0.0)
     }
 }
 
@@ -97,12 +97,12 @@ pub struct DrawShapes {
 /// draw is refused whole rather than drawn in part.
 pub fn replace_presentation_draw_list(
     state: &mut MountedUIInstance,
-    element: UiElementId,
+    element: UIElementId,
     items: Vec<UIDrawItem>,
-) -> Result<bool, UiCommandError> {
+) -> Result<bool, UICommandError> {
     let node = super::element_of(state, element)?;
     if state.view().node(node).tag != DRAW_ELEMENT || !items.iter().all(UIDrawItem::drawable) {
-        return Err(UiCommandError::WrongValueKind);
+        return Err(UICommandError::WrongValueKind);
     }
     let mut live = state.live_node_mut(node).ok_or(crate::UIHandleRefusal::Stale)?;
     let slot = &mut live.state_mut().draw_list;
@@ -118,8 +118,8 @@ pub fn replace_presentation_draw_list(
 /// What `element` draws, in the order it was handed over.
 pub fn presentation_draw_list(
     state: &MountedUIInstance,
-    element: UiElementId,
-) -> Result<Vec<UIDrawItem>, UiCommandError> {
+    element: UIElementId,
+) -> Result<Vec<UIDrawItem>, UICommandError> {
     let node = super::element_of(state, element)?;
     let view = state.view();
     let live = view.live_node(node).ok_or(crate::UIHandleRefusal::Stale)?;

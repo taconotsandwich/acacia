@@ -10,8 +10,8 @@ fn text_written_into_an_arena_reads_back_through_its_reference() {
 
     assert_eq!(arena_str(arena.bytes(), first), Some("alpha"));
     assert_eq!(arena_str(arena.bytes(), second), Some("beta"));
-    assert_eq!(arena.push_str(""), UiStringRef::EMPTY, "empty text costs no bytes");
-    assert_eq!(arena_str(arena.bytes(), UiStringRef::EMPTY), Some(""));
+    assert_eq!(arena.push_str(""), UIStringRef::EMPTY, "empty text costs no bytes");
+    assert_eq!(arena_str(arena.bytes(), UIStringRef::EMPTY), Some(""));
     assert_eq!(
         arena_str(b"ab", second),
         None,
@@ -21,9 +21,9 @@ fn text_written_into_an_arena_reads_back_through_its_reference() {
 
 #[test]
 fn records_written_into_an_arena_read_back_aligned_and_packed() {
-    let keys = [UiCollectionKey::integer(3), UiCollectionKey::integer(-4)];
-    let size = UiCollectionKey::ABI_SIZE as usize;
-    let align = UiCollectionKey::ABI_ALIGN as usize;
+    let keys = [UICollectionKey::integer(3), UICollectionKey::integer(-4)];
+    let size = UICollectionKey::ABI_SIZE as usize;
+    let align = UICollectionKey::ABI_ALIGN as usize;
 
     let mut arena = UIMessageArena::new();
     let first = arena.push_slice(&keys);

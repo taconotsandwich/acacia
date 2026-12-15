@@ -3,29 +3,29 @@
 
 use super::*;
 use acacia_editor::presentation::inspector::InspectorRow;
-use acacia_ui_api::UiElementId;
+use acacia_ui_api::UIElementId;
 
 fn binding(app: &App, entity: acacia_core::Entity, name: &str) -> Option<acacia_ui_mount::UIBindingValue> {
     acacia_ui_mount::presentation_binding(
         app.world.resource::<UIDocumentStore>().get(entity).unwrap(),
-        acacia_ui_api::UiBindingId::from_name(name),
+        acacia_ui_api::UIBindingId::from_name(name),
     )
     .unwrap()
 }
 
-fn visible(app: &App, entity: acacia_core::Entity, element: UiElementId) -> bool {
+fn visible(app: &App, entity: acacia_core::Entity, element: UIElementId) -> bool {
     let store = app.world.resource::<UIDocumentStore>();
     acacia_ui_mount::presentation_visible(store.get(entity).unwrap(), element).unwrap()
 }
 
-fn named(app: &App, entity: acacia_core::Entity, id: &str) -> UiElementId {
+fn named(app: &App, entity: acacia_core::Entity, id: &str) -> UIElementId {
     let store = app.world.resource::<UIDocumentStore>();
     store.get(entity).unwrap().element_handle(id).unwrap()
 }
 
-fn focused(app: &App) -> Option<UiElementId> {
+fn focused(app: &App) -> Option<UIElementId> {
     app.world
-        .resource::<acacia_ui_script::UiPresentationSnapshot>()
+        .resource::<acacia_ui_script::UIPresentationSnapshot>()
         .documents()[0]
         .focused
         .get()
@@ -95,7 +95,7 @@ pub(super) fn search_picker(app: &mut App, entity: acacia_core::Entity, text: &s
 }
 
 /// The component picker row keyed `key` ("kind\nvalue"), if it is listed.
-fn picker_option(app: &App, entity: acacia_core::Entity, key: &str) -> Option<UiElementId> {
+fn picker_option(app: &App, entity: acacia_core::Entity, key: &str) -> Option<UIElementId> {
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     document.collection_item_handle(
@@ -620,7 +620,7 @@ fn the_inspector_keeps_its_scroll_offset_when_the_target_changes() {
     let view = named(&app, entity, "inspector-fields");
     let offset = |app: &App| {
         app.world
-            .resource::<acacia_ui_script::UiPresentationSnapshot>()
+            .resource::<acacia_ui_script::UIPresentationSnapshot>()
             .element(view)
             .unwrap()
             .scroll_y

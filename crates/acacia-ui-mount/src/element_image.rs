@@ -28,7 +28,7 @@ use acacia_ui_paint::{
     UIDynamicSourceId, UIDynamicTextureFrame,
 };
 
-use crate::UiElementId;
+use crate::UIElementId;
 use crate::mounted::{UIDocumentStore, UIHandleRefusal};
 
 /// The format paint samples a copy in: the color format of a render texture
@@ -111,7 +111,7 @@ struct Shown {
 /// A canvas and the slot and generation of one of its elements.
 type ElementKey = (Entity, u64, u32);
 
-fn element_key(canvas: Entity, element: UiElementId) -> ElementKey {
+fn element_key(canvas: Entity, element: UIElementId) -> ElementKey {
     (canvas, element.slot, element.generation)
 }
 
@@ -141,7 +141,7 @@ impl UIElementImages {
     }
 
     /// The image `element` of `canvas` was handed, while it still shows it.
-    pub fn image(&self, canvas: Entity, element: UiElementId) -> Option<UIElementImage> {
+    pub fn image(&self, canvas: Entity, element: UIElementId) -> Option<UIElementImage> {
         self.shown.get(&element_key(canvas, element)).map(|shown| shown.image)
     }
 }
@@ -157,7 +157,7 @@ impl UIElementImages {
 pub fn set_element_image(
     world: &mut World,
     canvas: Entity,
-    element: UiElementId,
+    element: UIElementId,
     image: Option<UIElementImage>,
 ) -> Result<(), UIElementImageRefusal> {
     if !world.resources().contains::<UIDynamicImageSources>() {
@@ -180,7 +180,7 @@ pub(crate) fn set_element_image_with(
     store: &mut UIDocumentStore,
     sources: &mut UIDynamicImageSources,
     canvas: Entity,
-    element: UiElementId,
+    element: UIElementId,
     image: Option<UIElementImage>,
 ) -> Result<(), UIElementImageRefusal> {
     if let Some(image) = image {
@@ -371,7 +371,7 @@ pub fn ui_element_image_system(world: &mut World) {
         textures: textures.as_deref(),
     };
     images.shown.retain(|&(canvas, slot, generation), shown| {
-        let element = UiElementId::new(slot, generation);
+        let element = UIElementId::new(slot, generation);
         let resolved = store
             .get_mut(canvas)
             .and_then(|instance| instance.resolve(element).ok().map(|node| (instance, node)));

@@ -42,7 +42,7 @@ use acacia_window::{
 use {
     acacia_ui::UIPlugin,
     acacia_ui_core::CompiledUIDocumentLoader,
-    acacia_ui_mount::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UIDocumentStore, UiCanvas},
+    acacia_ui_mount::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas, UIDocumentStore},
 };
 
 struct Fixture {
@@ -114,7 +114,7 @@ impl Fixture {
         let canvas = app.world.spawn();
         app.world.add_component(
             canvas,
-            UiCanvas {
+            UICanvas {
                 document: handle,
                 mode: RenderMode::ScreenSpaceOverlay,
                 scale_mode: CanvasScaleMode::ConstantPixelSize,
@@ -181,7 +181,7 @@ impl Fixture {
         let handle = self
             .app
             .world
-            .get_component::<UiCanvas>(self.canvas)
+            .get_component::<UICanvas>(self.canvas)
             .unwrap()
             .document
             .clone();
@@ -192,7 +192,7 @@ impl Fixture {
         self.settle();
     }
 
-    fn element(&self, id: &str) -> acacia_ui_api::UiElementId {
+    fn element(&self, id: &str) -> acacia_ui_api::UIElementId {
         self.app
             .world
             .resource::<UIDocumentStore>()
@@ -202,7 +202,7 @@ impl Fixture {
             .unwrap()
     }
 
-    fn item(&self, view: &str, key: &str, id: &str) -> acacia_ui_api::UiElementId {
+    fn item(&self, view: &str, key: &str, id: &str) -> acacia_ui_api::UIElementId {
         let store = self.app.world.resource::<UIDocumentStore>();
         let document = store.get(self.canvas).unwrap();
         document
@@ -215,7 +215,7 @@ impl Fixture {
     }
 
     /// The middle of a visible `element`.
-    fn center(&self, element: acacia_ui_api::UiElementId) -> [f32; 2] {
+    fn center(&self, element: acacia_ui_api::UIElementId) -> [f32; 2] {
         let store = self.app.world.resource::<UIDocumentStore>();
         let document = store.get(self.canvas).unwrap();
         let rect = acacia_ui_mount::presentation_element_rect(&self.app.world, document, element).unwrap();
@@ -226,7 +226,7 @@ impl Fixture {
 
     /// The words of the tooltip shown while the pointer rests on the middle
     /// of `element`.
-    fn hint(&mut self, element: acacia_ui_api::UiElementId) -> Option<String> {
+    fn hint(&mut self, element: acacia_ui_api::UIElementId) -> Option<String> {
         let point = self.center(element);
         let frames = self.app.world.resource_mut::<WindowInputFrames>();
         frames.begin_frame();
@@ -243,7 +243,7 @@ impl Fixture {
         Some(words(view, tooltip))
     }
 
-    fn click(&mut self, element: acacia_ui_api::UiElementId) {
+    fn click(&mut self, element: acacia_ui_api::UIElementId) {
         let point = self.center(element);
         self.click_at(point);
     }
@@ -260,7 +260,7 @@ impl Fixture {
         self.settle();
     }
 
-    fn double_click(&mut self, element: acacia_ui_api::UiElementId) {
+    fn double_click(&mut self, element: acacia_ui_api::UIElementId) {
         let point = self.center(element);
         for buttons in [&["LeftButton"][..], &[][..], &["LeftButton"][..], &[][..]] {
             let frames = self.app.world.resource_mut::<WindowInputFrames>();
@@ -272,7 +272,7 @@ impl Fixture {
         self.settle();
     }
 
-    fn secondary(&mut self, element: acacia_ui_api::UiElementId) {
+    fn secondary(&mut self, element: acacia_ui_api::UIElementId) {
         let point = self.center(element);
         for buttons in [&["RightButton"][..], &[][..]] {
             let frames = self.app.world.resource_mut::<WindowInputFrames>();
@@ -331,7 +331,7 @@ impl Fixture {
     }
 
     /// Whether keyboard focus is on `element`.
-    fn focused(&self, element: acacia_ui_api::UiElementId) -> bool {
+    fn focused(&self, element: acacia_ui_api::UIElementId) -> bool {
         let store = self.app.world.resource::<UIDocumentStore>();
         let document = store.get(self.canvas).unwrap();
         document.focused_node.is_some() && document.focused_node == document.resolve(element).ok()
@@ -369,10 +369,10 @@ impl Fixture {
             self.canvas,
             source,
             0,
-            acacia_ui_api::UiEventKey::input(acacia_ui_api::UiPropertyId::TEXT),
-            acacia_ui_api::UiActionModifiers::EMPTY,
-            acacia_ui_api::UiActionPayload::new(acacia_ui_api::UiActionPayloadData::Value(
-                acacia_ui_api::UiValue::text(value)
+            acacia_ui_api::UIEventKey::input(acacia_ui_api::UIPropertyId::TEXT),
+            acacia_ui_api::UIActionModifiers::EMPTY,
+            acacia_ui_api::UIActionPayload::new(acacia_ui_api::UIActionPayloadData::Value(
+                acacia_ui_api::UIValue::text(value)
             ))
         ));
         self.settle();
@@ -388,19 +388,19 @@ impl Fixture {
     }
 
     /// Whether `element` is shown.
-    fn shows(&self, element: acacia_ui_api::UiElementId) -> bool {
+    fn shows(&self, element: acacia_ui_api::UIElementId) -> bool {
         let store = self.app.world.resource::<UIDocumentStore>();
         let document = store.get(self.canvas).unwrap();
         document.view().is_displayed(document.resolve(element).unwrap())
     }
 
     /// The text of the label or field `element`.
-    fn label(&self, element: acacia_ui_api::UiElementId) -> String {
+    fn label(&self, element: acacia_ui_api::UIElementId) -> String {
         let store = self.app.world.resource::<UIDocumentStore>();
         acacia_ui_mount::presentation_text(store.get(self.canvas).unwrap(), element).unwrap()
     }
 
-    fn has_class(&self, element: acacia_ui_api::UiElementId, class: &str) -> bool {
+    fn has_class(&self, element: acacia_ui_api::UIElementId, class: &str) -> bool {
         let store = self.app.world.resource::<UIDocumentStore>();
         let document = store.get(self.canvas).unwrap();
         let node = document.resolve(element).unwrap();
@@ -408,7 +408,7 @@ impl Fixture {
     }
 
     /// Whether `element` is disabled.
-    fn disabled(&self, element: acacia_ui_api::UiElementId) -> bool {
+    fn disabled(&self, element: acacia_ui_api::UIElementId) -> bool {
         let store = self.app.world.resource::<UIDocumentStore>();
         let document = store.get(self.canvas).unwrap();
         document.view().is_disabled(document.resolve(element).unwrap())

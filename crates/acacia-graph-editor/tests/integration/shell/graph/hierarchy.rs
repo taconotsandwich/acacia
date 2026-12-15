@@ -248,7 +248,7 @@ impl HierarchyFixture {
         view.selection.iter().copied().collect()
     }
 
-    fn center(&self, element: acacia_ui_api::UiElementId) -> [f32; 2] {
+    fn center(&self, element: acacia_ui_api::UIElementId) -> [f32; 2] {
         let bounds = rect(&self.app, self.entity, element);
         [bounds[0] + bounds[2] / 2.0, bounds[1] + bounds[3] / 2.0]
     }

@@ -1,4 +1,4 @@
-use acacia_ui_api::{UiCollectionFieldId, UiCollectionId};
+use acacia_ui_api::{UICollectionFieldId, UICollectionId};
 
 use super::*;
 use crate::compiled::collection::CompiledListLayout;
@@ -46,7 +46,7 @@ fn table_parts() -> CompiledUIDocumentParts {
         .item_templates
         .push(CompiledItemTemplate { name: rows, root: ROW });
     let field = |name, text, kind| CompiledCollectionField {
-        id: UiCollectionFieldId::from_name(text),
+        id: UICollectionFieldId::from_name(text),
         name,
         kind,
     };
@@ -56,7 +56,7 @@ fn table_parts() -> CompiledUIDocumentParts {
     ]);
     parts.collection_views.push(CompiledCollectionView {
         element: TABLE,
-        collection: UiCollectionId::from_name("rows"),
+        collection: UICollectionId::from_name("rows"),
         name: rows,
         template: 0,
         overscan: Some(2),
@@ -65,7 +65,7 @@ fn table_parts() -> CompiledUIDocumentParts {
         name,
         header,
         cell,
-        field: UiCollectionFieldId::from_name(text),
+        field: UICollectionFieldId::from_name(text),
         sortable: true,
     };
     parts.tables.push(CompiledTable {
@@ -133,7 +133,7 @@ fn a_column_header_is_a_th_and_its_cell_a_td() {
 #[test]
 fn a_column_reads_a_field_the_document_declares() {
     let mut parts = table_parts();
-    parts.tables[0].columns[0].field = UiCollectionFieldId::from_name("subtitle");
+    parts.tables[0].columns[0].field = UICollectionFieldId::from_name("subtitle");
     assert_eq!(error(parts), invalid_table());
 }
 

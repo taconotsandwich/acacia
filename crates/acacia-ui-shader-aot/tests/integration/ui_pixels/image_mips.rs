@@ -7,7 +7,7 @@
 
 use super::{CanvasMode, SIZE, gallery, pixel, render_configured};
 use acacia_ecs::World;
-use acacia_ui_api::UiObjectFit;
+use acacia_ui_api::UIObjectFit;
 use acacia_ui_mount::{
     UIDocumentStore,
     canvas::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode},
@@ -229,7 +229,7 @@ fn assert_one_span_per_row(pixels: &[u8], rows: std::ops::Range<u32>) {
 fn planar_pump(world: &World, sink: &mut UIDynamicFrameSink<'_>) {
     let centre = UIBackgroundPositionAxis::Offset(UIImageLength::Percent(50.0));
     let fit = UIObjectImageLayout {
-        fit: UiObjectFit::Contain,
+        fit: UIObjectFit::Contain,
         position: [centre, centre],
     }
     .sample_transform([40.0, 40.0], [61.0, 40.0]);

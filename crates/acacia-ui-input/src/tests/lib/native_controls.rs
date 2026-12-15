@@ -44,7 +44,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
             .filter(|record| record.event.sequence >= cursor)
             .all(|record| !matches!(
                 record.event.what(),
-                (UiEventId::Press, UiEventPhase::Start) | (UiEventId::Press, UiEventPhase::End) | (UiEventId::Click, UiEventPhase::End)
+                (UIEventId::Press, UIEventPhase::Start) | (UIEventId::Press, UIEventPhase::End) | (UIEventId::Click, UIEventPhase::End)
             )),
         "a disabled subtree must not dispatch activation pointer actions"
     );
@@ -85,7 +85,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
         .ui_actions()
         .iter()
         .filter(|record| record.event.sequence >= cursor)
-        .filter(|record| record.event.changed() == Some(UiPropertyId::TEXT))
+        .filter(|record| record.event.changed() == Some(UIPropertyId::TEXT))
         .map(|record| record.node)
         .collect::<Vec<_>>();
     assert_eq!(changes, vec![input], "clearing the field is one text change");

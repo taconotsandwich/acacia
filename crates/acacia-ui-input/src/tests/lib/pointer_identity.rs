@@ -44,15 +44,15 @@ fn drive_touch_contact(world: &mut World, slot: u64, position: [f32; 2], pressur
 }
 
 /// The pointer facts one published action carries.
-fn pointer_facts(record: &acacia_ui_mount::action_events::UIActionRecord) -> acacia_ui_api::UiPointerFacts {
+fn pointer_facts(record: &acacia_ui_mount::action_events::UIActionRecord) -> acacia_ui_api::UIPointerFacts {
     match record.event.payload.data() {
-        Ok(UiActionPayloadData::Pointer(facts)) => facts,
+        Ok(UIActionPayloadData::Pointer(facts)) => facts,
         other => panic!("a pointer action must carry pointer facts, got {other:?}"),
     }
 }
 
 /// The node the first action of `kind` targets, and the facts it carries.
-fn action_for(world: &World, kind: (UiEventId, UiEventPhase)) -> (u32, acacia_ui_api::UiPointerFacts) {
+fn action_for(world: &World, kind: (UIEventId, UIEventPhase)) -> (u32, acacia_ui_api::UIPointerFacts) {
     let stream = world.resource::<acacia_events::EngineEventQueue>();
     let actions = stream.ui_actions();
     let record = actions
@@ -70,16 +70,16 @@ fn a_touch_contact_publishes_its_own_identity_kind_and_pressure() {
     drive_touch_contact(&mut world, 3, [8.0, 8.0], 0.5);
     step_ui_input(&mut world);
 
-    let (node, facts) = action_for(&world, (UiEventId::Press, UiEventPhase::Start));
+    let (node, facts) = action_for(&world, (UIEventId::Press, UIEventPhase::Start));
     assert_eq!(node, target, "the contact presses the element it landed on");
     assert_eq!(
         facts.pointer,
-        acacia_ui_api::UiPointerId::new(4),
+        acacia_ui_api::UIPointerId::new(4),
         "window pointer 3 is public pointer 4: identity zero is the ABI's `no pointer`"
     );
     assert_eq!(
         facts.pointer_type,
-        acacia_ui_api::UiPointerType::Touch,
+        acacia_ui_api::UIPointerType::Touch,
         "a touch contact must not be published as the mouse"
     );
     assert_eq!(
@@ -97,14 +97,14 @@ fn the_mouse_cursor_publishes_the_mouse_identity_and_a_full_press() {
     drive_window_pointer(&mut world, [8.0, 8.0], &["LeftButton"]);
     step_ui_input(&mut world);
 
-    let (node, facts) = action_for(&world, (UiEventId::Press, UiEventPhase::Start));
+    let (node, facts) = action_for(&world, (UIEventId::Press, UIEventPhase::Start));
     assert_eq!(node, target);
     assert_eq!(
         facts.pointer,
-        acacia_ui_api::UiPointerId::new(1),
+        acacia_ui_api::UIPointerId::new(1),
         "the cursor is window pointer zero, published as pointer one"
     );
-    assert_eq!(facts.pointer_type, acacia_ui_api::UiPointerType::Mouse);
+    assert_eq!(facts.pointer_type, acacia_ui_api::UIPointerType::Mouse);
     assert_eq!(
         facts.pressure.get(),
         1.0,
@@ -119,7 +119,7 @@ fn a_hovering_mouse_reports_no_pressure() {
     drive_window_pointer(&mut world, [8.0, 8.0], &[]);
     step_ui_input(&mut world);
 
-    let (_node, facts) = action_for(&world, (UiEventId::Hover, UiEventPhase::Start));
+    let (_node, facts) = action_for(&world, (UIEventId::Hover, UIEventPhase::Start));
     assert_eq!(
         facts.pressure.get(),
         0.0,
@@ -141,22 +141,22 @@ fn the_cursor_routes_while_a_contact_is_also_down() {
     }
     step_ui_input(&mut world);
 
-    let (node, facts) = action_for(&world, (UiEventId::Press, UiEventPhase::Start));
+    let (node, facts) = action_for(&world, (UIEventId::Press, UIEventPhase::Start));
     assert_eq!(node, target);
     assert_eq!(
         facts.pointer,
-        acacia_ui_api::UiPointerId::new(1),
+        acacia_ui_api::UIPointerId::new(1),
         "the cursor outranks a contact as the routed pointer"
     );
-    assert_eq!(facts.pointer_type, acacia_ui_api::UiPointerType::Mouse);
+    assert_eq!(facts.pointer_type, acacia_ui_api::UIPointerType::Mouse);
 }
 
 #[test]
 fn a_stationary_touch_or_pen_release_keeps_its_identity_and_activates_once() {
     use acacia_window::{PointerButton, PointerId, PointerKind, WindowEvent, WindowEventKind};
     for (kind, public_kind) in [
-        (PointerKind::Touch, acacia_ui_api::UiPointerType::Touch),
-        (PointerKind::Pen, acacia_ui_api::UiPointerType::Pen),
+        (PointerKind::Touch, acacia_ui_api::UIPointerType::Touch),
+        (PointerKind::Pen, acacia_ui_api::UIPointerType::Pen),
     ] {
         let doc = POINTER_TARGET_DOC.replace(
             "<div id=\"target\"></div>",
@@ -211,18 +211,18 @@ fn a_stationary_touch_or_pen_release_keeps_its_identity_and_activates_once() {
         let frame_actions = stream.current_frame_ui_actions();
         let up = frame_actions
             .iter()
-            .filter(|record| record.event.what() == (UiEventId::Press, UiEventPhase::End))
+            .filter(|record| record.event.what() == (UIEventId::Press, UIEventPhase::End))
             .collect::<Vec<_>>();
         assert_eq!(up.len(), 1);
         assert_eq!(up[0].node, target);
         let facts = pointer_facts(up[0]);
-        assert_eq!(facts.pointer, acacia_ui_api::UiPointerId::new(18));
+        assert_eq!(facts.pointer, acacia_ui_api::UIPointerId::new(18));
         assert_eq!(facts.pointer_type, public_kind);
         assert_eq!(
             stream
                 .current_frame_ui_actions()
                 .iter()
-                .filter(|record| record.event.what() == (UiEventId::Command, UiEventPhase::End))
+                .filter(|record| record.event.what() == (UIEventId::Command, UIEventPhase::End))
                 .count(),
             1
         );
@@ -238,7 +238,7 @@ fn a_stationary_touch_or_pen_release_keeps_its_identity_and_activates_once() {
             .iter()
             .all(|record| !matches!(
                 record.event.what(),
-                (UiEventId::Press, UiEventPhase::End) | (UiEventId::Command, UiEventPhase::End)
+                (UIEventId::Press, UIEventPhase::End) | (UIEventId::Command, UIEventPhase::End)
             )));
     }
 }
@@ -282,11 +282,11 @@ fn click_lands_when_release_hits_a_descendant_of_the_pressed_element() {
         "the pointer let go over the label"
     );
     assert_eq!(
-        addressed(&world, (UiEventId::Click, UiEventPhase::End)),
+        addressed(&world, (UIEventId::Click, UIEventPhase::End)),
         vec![(entity, target)],
         "the release inside the button clicks it"
     );
-    assert_eq!(addressed(&world, (UiEventId::Command, UiEventPhase::End)).len(), 1);
+    assert_eq!(addressed(&world, (UIEventId::Command, UIEventPhase::End)).len(), 1);
 }
 
 /// A mouse let go of over an occluding overlay above the element it pressed
@@ -302,15 +302,15 @@ fn click_is_blocked_by_an_occluding_overlay_unless_pointer_events_none() {
         "the pointer let go over the occluding badge"
     );
     assert_eq!(
-        addressed(&world, (UiEventId::Click, UiEventPhase::End)),
+        addressed(&world, (UIEventId::Click, UIEventPhase::End)),
         Vec::new(),
         "an opaque overlay at the release point prevents a click on the button under it"
     );
-    assert_eq!(addressed(&world, (UiEventId::Command, UiEventPhase::End)), Vec::new());
+    assert_eq!(addressed(&world, (UIEventId::Command, UIEventPhase::End)), Vec::new());
 
     // Let go of past the button's end, the press clicks nothing.
     press_drift_release(&mut world, entity, [10.0, 20.0], [150.0, 20.0]);
-    assert_eq!(addressed(&world, (UiEventId::Click, UiEventPhase::End)), Vec::new());
+    assert_eq!(addressed(&world, (UIEventId::Click, UIEventPhase::End)), Vec::new());
 
     let pass_through_doc = r#"<html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relative; }
@@ -325,10 +325,10 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relativ
         "pointer-events: none lets the release hit the button underneath"
     );
     assert_eq!(
-        addressed(&world, (UiEventId::Click, UiEventPhase::End)),
+        addressed(&world, (UIEventId::Click, UIEventPhase::End)),
         vec![(entity, target)]
     );
-    assert_eq!(addressed(&world, (UiEventId::Command, UiEventPhase::End)).len(), 1);
+    assert_eq!(addressed(&world, (UIEventId::Command, UIEventPhase::End)).len(), 1);
 }
 
 /// A mouse that pressed a child of a control and lets go on its control
@@ -343,11 +343,11 @@ fn click_lands_on_lca_when_release_leaves_the_pressed_part_for_its_control() {
         "the pointer let go over the button beside its label"
     );
     assert_eq!(
-        addressed(&world, (UiEventId::Click, UiEventPhase::End)),
+        addressed(&world, (UIEventId::Click, UIEventPhase::End)),
         vec![(entity, target)],
         "the release inside the button clicks the press/release LCA"
     );
-    assert_eq!(addressed(&world, (UiEventId::Command, UiEventPhase::End)).len(), 1);
+    assert_eq!(addressed(&world, (UIEventId::Command, UIEventPhase::End)).len(), 1);
 }
 
 #[test]
@@ -370,7 +370,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relativ
         Some(right)
     );
     assert_eq!(
-        addressed(&world, (UiEventId::Click, UiEventPhase::End)),
+        addressed(&world, (UIEventId::Click, UIEventPhase::End)),
         vec![(entity, card)],
         "pressing one child and releasing a sibling emits Click on their LCA"
     );
@@ -380,12 +380,12 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relativ
     world.resource_mut::<acacia_events::EngineEventQueue>().begin_frame();
     pointer_frame(&mut world, [20.0, 20.0], &[]);
     assert_eq!(
-        addressed(&world, (UiEventId::Press, UiEventPhase::End)),
+        addressed(&world, (UIEventId::Press, UIEventPhase::End)),
         vec![(entity, left)],
         "secondary release still emits Press::End"
     );
     assert_eq!(
-        addressed(&world, (UiEventId::Click, UiEventPhase::End)),
+        addressed(&world, (UIEventId::Click, UIEventPhase::End)),
         Vec::new(),
         "secondary button release never synthesizes Click::End"
     );
@@ -395,12 +395,12 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relativ
     world.resource_mut::<acacia_events::EngineEventQueue>().begin_frame();
     pointer_frame(&mut world, [20.0, 20.0], &[]);
     assert_eq!(
-        addressed(&world, (UiEventId::Press, UiEventPhase::End)),
+        addressed(&world, (UIEventId::Press, UIEventPhase::End)),
         vec![(entity, left)],
         "auxiliary middle release still emits Press::End"
     );
     assert_eq!(
-        addressed(&world, (UiEventId::Click, UiEventPhase::End)),
+        addressed(&world, (UIEventId::Click, UIEventPhase::End)),
         Vec::new(),
         "auxiliary middle button release never synthesizes Click::End"
     );
@@ -426,23 +426,23 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relativ
             None,
             canvas_entity,
             cover,
-            acacia_ui_api::UiActionModifiers::default(),
+            acacia_ui_api::UIActionModifiers::default(),
         );
     }
     world.resource_mut::<acacia_events::EngineEventQueue>().begin_frame();
     pointer_frame(&mut world, [60.0, 20.0], &[]);
 
     assert_eq!(
-        addressed(&world, (UiEventId::Click, UiEventPhase::End)),
+        addressed(&world, (UIEventId::Click, UIEventPhase::End)),
         Vec::new(),
         "releasing on an open floating popup over the pressed button does not click through it"
     );
-    assert_eq!(addressed(&world, (UiEventId::Command, UiEventPhase::End)), Vec::new());
+    assert_eq!(addressed(&world, (UIEventId::Command, UIEventPhase::End)), Vec::new());
 }
 
 #[test]
 fn mouse_back_and_forward_buttons_reach_ui_actions_and_held_mask() {
-    use acacia_ui_api::{UiPointerButton, UiPointerButtons};
+    use acacia_ui_api::{UIPointerButton, UIPointerButtons};
     use acacia_window::{PointerButton, PointerId, PointerKind, WindowEvent, WindowEventKind};
 
     let ingest = |world: &mut World, kind| {
@@ -455,11 +455,11 @@ fn mouse_back_and_forward_buttons_reach_ui_actions_and_held_mask() {
     };
 
     for (button, expected_button, expected_mask) in [
-        (PointerButton::Back, UiPointerButton::Back, UiPointerButtons::BACK),
+        (PointerButton::Back, UIPointerButton::Back, UIPointerButtons::BACK),
         (
             PointerButton::Forward,
-            UiPointerButton::Forward,
-            UiPointerButtons::FORWARD,
+            UIPointerButton::Forward,
+            UIPointerButtons::FORWARD,
         ),
     ] {
         let (mut world, entity) = input_canvas(POINTER_TARGET_DOC, 200, 200);
@@ -489,7 +489,7 @@ fn mouse_back_and_forward_buttons_reach_ui_actions_and_held_mask() {
         );
         step_ui_input(&mut world);
 
-        let (node, facts) = action_for(&world, (UiEventId::Press, UiEventPhase::Start));
+        let (node, facts) = action_for(&world, (UIEventId::Press, UIEventPhase::Start));
         assert_eq!(node, target);
         assert_eq!(facts.button, expected_button);
         assert!(facts.buttons.contains(expected_mask));
@@ -509,7 +509,7 @@ fn mouse_back_and_forward_buttons_reach_ui_actions_and_held_mask() {
         );
         step_ui_input(&mut world);
 
-        let (release_node, release_facts) = action_for(&world, (UiEventId::Press, UiEventPhase::End));
+        let (release_node, release_facts) = action_for(&world, (UIEventId::Press, UIEventPhase::End));
         assert_eq!(release_node, target);
         assert_eq!(release_facts.button, expected_button);
         assert!(!release_facts.buttons.contains(expected_mask));

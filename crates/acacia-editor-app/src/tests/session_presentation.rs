@@ -8,7 +8,7 @@ use acacia_ui_api as api;
 use acacia_ui_script::{UIPresentationProxy, apply_presentation_messages};
 use {
     acacia_events::EngineEventQueue,
-    acacia_ui_api::{UiElementId, UiEventId, UiEventPhase},
+    acacia_ui_api::{UIElementId, UIEventId, UIEventPhase},
     acacia_ui_mount::{UIActionQueueExt, UIDocumentStore},
 };
 
@@ -120,7 +120,7 @@ fn shell(handle: &SessionHandle) -> (World, Entity) {
     (world, canvas)
 }
 
-fn element(world: &World, canvas: Entity, authored_id: &str) -> UiElementId {
+fn element(world: &World, canvas: Entity, authored_id: &str) -> UIElementId {
     world
         .resource::<UIDocumentStore>()
         .get(canvas)
@@ -128,27 +128,27 @@ fn element(world: &World, canvas: Entity, authored_id: &str) -> UiElementId {
         .expect("the panel authors the id")
 }
 
-fn text(world: &World, canvas: Entity, element: UiElementId) -> String {
+fn text(world: &World, canvas: Entity, element: UIElementId) -> String {
     let store = world.resource::<UIDocumentStore>();
     acacia_ui_mount::presentation_text(store.get(canvas).expect("the canvas mounts"), element)
         .expect("the element has a text run")
 }
 
 /// One command batch setting `element`'s text, as managed code writes one.
-fn set_text(element: UiElementId, text: &str) -> Vec<u8> {
-    let mut writer = api::UiMessageWriter::new(api::UiMessageRootKind::PresentationCommands);
+fn set_text(element: UIElementId, text: &str) -> Vec<u8> {
+    let mut writer = api::UIMessageWriter::new(api::UIMessageRootKind::PresentationCommands);
     let text = writer.push_str(text).unwrap();
-    let command = api::UiPresentationCommand::new(api::UiPresentationCommandData::WriteControlProperty(
-        api::UiCommandTargetValue {
-            command: api::UiCommandId::new(1),
+    let command = api::UIPresentationCommand::new(api::UIPresentationCommandData::WriteControlProperty(
+        api::UICommandTargetValue {
+            command: api::UICommandId::new(1),
             element,
-            property: api::UiPropertyId::TEXT,
-            value: api::UiPropertyValue::new(api::UiPropertyValueData::String(text)),
+            property: api::UIPropertyId::TEXT,
+            value: api::UIPropertyValue::new(api::UIPropertyValueData::String(text)),
         },
     ));
     let commands = writer.push_list(&[command]).unwrap();
     writer
-        .finish(&api::UiPresentationCommands {
+        .finish(&api::UIPresentationCommands {
             producing_frame: 0,
             commands,
         })
@@ -156,7 +156,7 @@ fn set_text(element: UiElementId, text: &str) -> Vec<u8> {
 }
 
 /// Have editor code on the session thread write `text` to `element`.
-fn write(handle: &SessionHandle, element: UiElementId, text: &'static str) {
+fn write(handle: &SessionHandle, element: UIElementId, text: &'static str) {
     let written = handle.with_services(move |_| {
         UIPresentationProxy::bound().map(|proxy| proxy.execute(&set_text(element, text)).is_ok())
     });
@@ -164,17 +164,17 @@ fn write(handle: &SessionHandle, element: UiElementId, text: &'static str) {
 }
 
 /// Report a click on `element`, as the shell's input does.
-fn click(world: &mut World, canvas: Entity, element: UiElementId) {
-    let pointer = acacia_ui_api::UiPointerFacts {
-        pointer: acacia_ui_api::UiPointerId::new(1),
-        pointer_type: acacia_ui_api::UiPointerType::Mouse,
-        button: acacia_ui_api::UiPointerButton::Primary,
-        buttons: acacia_ui_api::UiPointerButtons::EMPTY,
+fn click(world: &mut World, canvas: Entity, element: UIElementId) {
+    let pointer = acacia_ui_api::UIPointerFacts {
+        pointer: acacia_ui_api::UIPointerId::new(1),
+        pointer_type: acacia_ui_api::UIPointerType::Mouse,
+        button: acacia_ui_api::UIPointerButton::Primary,
+        buttons: acacia_ui_api::UIPointerButtons::EMPTY,
         window_x: 1.0,
         window_y: 2.0,
         delta_x: 0.0,
         delta_y: 0.0,
-        pressure: acacia_ui_api::UiUnitScalar::ZERO,
+        pressure: acacia_ui_api::UIUnitScalar::ZERO,
         click_count: 1,
     };
     assert!(world.resource_mut::<EngineEventQueue>().push_ui_action(
@@ -185,9 +185,9 @@ fn click(world: &mut World, canvas: Entity, element: UiElementId) {
             ..Default::default()
         },
         1,
-        UiEventId::Click.at(UiEventPhase::End),
-        acacia_ui_api::UiActionModifiers::EMPTY,
-        acacia_ui_api::UiActionPayload::new(acacia_ui_api::UiActionPayloadData::Pointer(pointer)),
+        UIEventId::Click.at(UIEventPhase::End),
+        acacia_ui_api::UIActionModifiers::EMPTY,
+        acacia_ui_api::UIActionPayload::new(acacia_ui_api::UIActionPayloadData::Pointer(pointer)),
     ));
 }
 
@@ -296,7 +296,7 @@ fn an_action_raised_on_a_presented_canvas_reads_on_the_session_thread_in_the_sam
     // then `Update` forwards it before editor code reads.
     click(&mut shell, canvas, go);
     forward_presentation(&mut shell);
-    let start = acacia_ui_api::UiActionCursor::new(0);
+    let start = acacia_ui_api::UIActionCursor::new(0);
     let read = handle
         .with_services(move |_| UIPresentationProxy::bound()?.read_actions(start, Some(canvas)).ok())
         .flatten()
@@ -307,13 +307,13 @@ fn an_action_raised_on_a_presented_canvas_reads_on_the_session_thread_in_the_sam
         .read_ui_actions(start, Some(canvas))
         .unwrap();
     assert_eq!(read, owner, "it reads what the shell's world answers");
-    let message = acacia_ui_api::UiMessage::parse(&read).unwrap();
-    let batch = message.root::<acacia_ui_api::UiActionBatch>().unwrap();
+    let message = acacia_ui_api::UIMessage::parse(&read).unwrap();
+    let batch = message.root::<acacia_ui_api::UIActionBatch>().unwrap();
     let clicks = message
         .list(batch.events)
         .unwrap()
         .into_iter()
-        .filter(|event| event.what() == (UiEventId::Click, UiEventPhase::End) && event.source == go)
+        .filter(|event| event.what() == (UIEventId::Click, UIEventPhase::End) && event.source == go)
         .count();
     assert_eq!(clicks, 1);
     thread.stop().unwrap();

@@ -1,11 +1,11 @@
-use acacia_ui_api::UiCollectionFieldId;
+use acacia_ui_api::UICollectionFieldId;
 use acacia_ui_core::compiled::CompiledUIDocument;
 
 #[derive(Clone, Debug)]
 pub struct UITableColumn {
     pub header: u32,
     pub cell: u32,
-    pub field: UiCollectionFieldId,
+    pub field: UICollectionFieldId,
     pub sortable: bool,
 }
 

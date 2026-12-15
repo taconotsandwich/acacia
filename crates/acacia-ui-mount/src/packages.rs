@@ -9,7 +9,7 @@
 //! not have is refused whole, never mounted with elements nothing implements.
 
 use acacia_core::Resource;
-use acacia_ui_api::UiAuthoringFragment;
+use acacia_ui_api::UIAuthoringFragment;
 use acacia_ui_core::{CompiledUIDocument, compiled::CompiledPackageRequirement};
 
 /// One engine package a runtime has registered.
@@ -25,7 +25,7 @@ pub struct UIPackageDescriptor {
 
 impl UIPackageDescriptor {
     /// The descriptor a package's authoring fragment describes.
-    pub fn from_fragment(fragment: &UiAuthoringFragment) -> Self {
+    pub fn from_fragment(fragment: &UIAuthoringFragment) -> Self {
         Self {
             owner: fragment.owner().as_str().to_owned(),
             schema_version: fragment.schema_version(),

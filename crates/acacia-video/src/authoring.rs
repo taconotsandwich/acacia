@@ -7,7 +7,7 @@
 //! the package selected does not compile.
 
 use acacia_api_desc::DescriptorKey;
-use acacia_ui_api::{UiAuthoringEntryKind, UiAuthoringFragment};
+use acacia_ui_api::{UIAuthoringEntryKind, UIAuthoringFragment};
 
 /// The owner key every video authoring entry is filed under.
 pub const VIDEO_AUTHORING_OWNER: &str = "acacia-video";
@@ -38,16 +38,16 @@ pub(crate) const VIDEO_ATTRIBUTES: &[&str] = &[
 ///
 /// Panics when a name here is not a valid descriptor key, which would mean an
 /// entry could never be addressed by identity.
-pub fn video_authoring_fragment() -> UiAuthoringFragment {
+pub fn video_authoring_fragment() -> UIAuthoringFragment {
     let owner = DescriptorKey::new(VIDEO_AUTHORING_OWNER).expect("video owner key");
     let extension = DescriptorKey::new(VIDEO_RUNTIME_EXTENSION).expect("video extension key");
-    let mut fragment = UiAuthoringFragment::new(owner, VIDEO_AUTHORING_SCHEMA_VERSION)
+    let mut fragment = UIAuthoringFragment::new(owner, VIDEO_AUTHORING_SCHEMA_VERSION)
         .with_runtime_extension(extension)
-        .package_entry(UiAuthoringEntryKind::Element, "video", VIDEO_SUITE)
+        .package_entry(UIAuthoringEntryKind::Element, "video", VIDEO_SUITE)
         .expect("video is a descriptor name");
     for attribute in VIDEO_ATTRIBUTES {
         fragment = fragment
-            .package_entry(UiAuthoringEntryKind::Attribute, *attribute, VIDEO_SUITE)
+            .package_entry(UIAuthoringEntryKind::Attribute, *attribute, VIDEO_SUITE)
             .expect("video attribute names are descriptor names");
     }
     fragment

@@ -1,48 +1,48 @@
-use crate::{UiCollectionId, UiCollectionKey, UiCommandId, UiDocumentInstanceId, UiElementId, UiStringRef};
+use crate::{UICollectionId, UICollectionKey, UICommandId, UIDocumentInstanceId, UIElementId, UIStringRef};
 crate::abi_record! {
-    pub struct UiCommandCanvas {
-        pub command: UiCommandId,
+    pub struct UICommandCanvas {
+        pub command: UICommandId,
         pub canvas: u64,
     }
 }
 
 crate::abi_record! {
-    pub struct UiCommandFindElement {
-        pub command: UiCommandId,
-        pub document_instance: UiDocumentInstanceId,
-        pub authored_id: UiStringRef,
+    pub struct UICommandFindElement {
+        pub command: UICommandId,
+        pub document_instance: UIDocumentInstanceId,
+        pub authored_id: UIStringRef,
     }
 }
 
 crate::abi_record! {
-    pub struct UiCommandFindItem {
-        pub command: UiCommandId,
-        pub view: UiElementId,
-        pub key: UiCollectionKey,
-        pub authored_id: UiStringRef,
+    pub struct UICommandFindItem {
+        pub command: UICommandId,
+        pub view: UIElementId,
+        pub key: UICollectionKey,
+        pub authored_id: UIStringRef,
     }
 }
 
 crate::abi_record! {
-    pub struct UiCommandCollection {
-        pub command: UiCommandId,
-        pub document_instance: UiDocumentInstanceId,
-        pub collection: UiCollectionId,
+    pub struct UICommandCollection {
+        pub command: UICommandId,
+        pub document_instance: UIDocumentInstanceId,
+        pub collection: UICollectionId,
     }
 }
 
 crate::abi_record! {
-    pub struct UiCommandStateName {
-        pub command: UiCommandId,
-        pub name: UiStringRef,
+    pub struct UICommandStateName {
+        pub command: UICommandId,
+        pub name: UIStringRef,
     }
 }
 
 crate::abi_record! {
     /// Every element of one document that matches a selector list.
-    pub struct UiCommandFindAll {
-        pub command: UiCommandId,
-        pub document_instance: UiDocumentInstanceId,
-        pub selector: UiStringRef,
+    pub struct UICommandFindAll {
+        pub command: UICommandId,
+        pub document_instance: UIDocumentInstanceId,
+        pub selector: UIStringRef,
     }
 }

@@ -10,7 +10,7 @@
 
 use acacia_ui_style::{UIPropertyDescriptor, descriptor, descriptor_by_name, shorthand_css_names, shorthand_longhands};
 
-pub use acacia_ui_style::{UIEditorControl, UiPropertyId};
+pub use acacia_ui_style::{UIEditorControl, UIPropertyId};
 
 /// One property the editor can author, taken from the registry.
 ///
@@ -20,7 +20,7 @@ pub use acacia_ui_style::{UIEditorControl, UiPropertyId};
 /// offered, and both name themselves with the registry's own static name.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct UIStyleAuthoringField {
-    id: Option<UiPropertyId>,
+    id: Option<UIPropertyId>,
     css_name: &'static str,
     control: UIEditorControl,
     keywords: &'static [&'static str],
@@ -28,7 +28,7 @@ pub struct UIStyleAuthoringField {
 
 impl UIStyleAuthoringField {
     /// The stable identifier of this longhand, or `None` for a shorthand.
-    pub fn id(&self) -> Option<UiPropertyId> {
+    pub fn id(&self) -> Option<UIPropertyId> {
         self.id
     }
 

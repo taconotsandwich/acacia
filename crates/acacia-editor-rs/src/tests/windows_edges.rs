@@ -231,7 +231,7 @@ pub(super) fn retired_gui() -> (EditorPluginSession, EditorGui<Retained>) {
 fn old_canvas_presentations_and_retired_gui_handles_cannot_write() {
     use crate::native::{HostRequest, PresentationOperation};
     use crate::ui::{
-        UiActionBatch, UiActionCursor, UiMessageRootKind, UiMessageWriter, UiOptionActionReadError, UiSliceRef,
+        UIActionBatch, UIActionCursor, UIMessageRootKind, UIMessageWriter, UIOptionActionReadError, UISliceRef,
     };
     let calls = Rc::new(Cell::new(0));
     let count = calls.clone();
@@ -242,12 +242,12 @@ fn old_canvas_presentations_and_retired_gui_handles_cannot_write() {
             ..
         } => {
             count.set(count.get() + 1);
-            let bytes = UiMessageWriter::new(UiMessageRootKind::ActionBatch)
-                .finish(&UiActionBatch {
-                    first_cursor: UiActionCursor::new(0),
-                    next_cursor: UiActionCursor::new(0),
-                    error: UiOptionActionReadError::none(),
-                    events: UiSliceRef::EMPTY,
+            let bytes = UIMessageWriter::new(UIMessageRootKind::ActionBatch)
+                .finish(&UIActionBatch {
+                    first_cursor: UIActionCursor::new(0),
+                    next_cursor: UIActionCursor::new(0),
+                    error: UIOptionActionReadError::none(),
+                    events: UISliceRef::EMPTY,
                 })
                 .unwrap();
             Ok(json!(bytes))
@@ -302,7 +302,7 @@ fn presence_retired() {
 fn presentation_is_absent_before_the_canvas_mounts_present_after_and_an_error_once_retired() {
     use crate::native::{HostRequest, PresentationOperation};
     use crate::ui::{
-        UiActionBatch, UiActionCursor, UiMessageRootKind, UiMessageWriter, UiOptionActionReadError, UiSliceRef,
+        UIActionBatch, UIActionCursor, UIMessageRootKind, UIMessageWriter, UIOptionActionReadError, UISliceRef,
     };
     let session = EditorPluginSession::with_transport(|request| match request {
         HostRequest::ClaimToken => Ok(json!(20)),
@@ -310,12 +310,12 @@ fn presentation_is_absent_before_the_canvas_mounts_present_after_and_an_error_on
             operation: PresentationOperation::ReadActions { .. },
             ..
         } => {
-            let bytes = UiMessageWriter::new(UiMessageRootKind::ActionBatch)
-                .finish(&UiActionBatch {
-                    first_cursor: UiActionCursor::new(0),
-                    next_cursor: UiActionCursor::new(0),
-                    error: UiOptionActionReadError::none(),
-                    events: UiSliceRef::EMPTY,
+            let bytes = UIMessageWriter::new(UIMessageRootKind::ActionBatch)
+                .finish(&UIActionBatch {
+                    first_cursor: UIActionCursor::new(0),
+                    next_cursor: UIActionCursor::new(0),
+                    error: UIOptionActionReadError::none(),
+                    events: UISliceRef::EMPTY,
                 })
                 .unwrap();
             Ok(json!(bytes))

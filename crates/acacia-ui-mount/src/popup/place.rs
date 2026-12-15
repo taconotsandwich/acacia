@@ -17,7 +17,7 @@
 //! The answer lands on whole pixels, as layout puts every other box, so a
 //! popup centred against an anchor of odd width draws its edges crisp.
 
-use acacia_ui_api::{UiLengthPercentage, UiLengthPercentageUnit, UiPopupAlignment, UiPopupPlacement, UiPopupSide};
+use acacia_ui_api::{UILengthPercentage, UILengthPercentageUnit, UIPopupAlignment, UIPopupPlacement, UIPopupSide};
 
 /// One popup's settled position.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -28,7 +28,7 @@ pub struct PlacedPopup {
     /// The side the popup actually opened on, which is the preferred side
     /// unless collision handling flipped it. A caller that draws a tail or
     /// reports the placement reads this rather than what was asked for.
-    pub side: UiPopupSide,
+    pub side: UIPopupSide,
     /// How far the box landed from where its side and alignment put it: the
     /// shift into view and the rounding onto whole pixels. A part of the popup
     /// that points at the anchor moves back by this much to keep pointing at
@@ -38,26 +38,26 @@ pub struct PlacedPopup {
 
 /// Whether a side runs along x. `Left` and `Right` open across the box, so
 /// their main axis is the horizontal one and their alignment runs vertically.
-fn main_axis(side: UiPopupSide) -> usize {
+fn main_axis(side: UIPopupSide) -> usize {
     match side {
-        UiPopupSide::Left | UiPopupSide::Right => 0,
-        UiPopupSide::Top | UiPopupSide::Bottom => 1,
+        UIPopupSide::Left | UIPopupSide::Right => 0,
+        UIPopupSide::Top | UIPopupSide::Bottom => 1,
     }
 }
 
 /// The side across the anchor from `side`.
-fn opposite(side: UiPopupSide) -> UiPopupSide {
+fn opposite(side: UIPopupSide) -> UIPopupSide {
     match side {
-        UiPopupSide::Top => UiPopupSide::Bottom,
-        UiPopupSide::Bottom => UiPopupSide::Top,
-        UiPopupSide::Left => UiPopupSide::Right,
-        UiPopupSide::Right => UiPopupSide::Left,
+        UIPopupSide::Top => UIPopupSide::Bottom,
+        UIPopupSide::Bottom => UIPopupSide::Top,
+        UIPopupSide::Left => UIPopupSide::Right,
+        UIPopupSide::Right => UIPopupSide::Left,
     }
 }
 
 /// Whether `side` opens towards the low end of its axis.
-fn leading(side: UiPopupSide) -> bool {
-    matches!(side, UiPopupSide::Top | UiPopupSide::Left)
+fn leading(side: UIPopupSide) -> bool {
+    matches!(side, UIPopupSide::Top | UIPopupSide::Left)
 }
 
 /// The gap between the anchor and the popup, in pixels.
@@ -67,17 +67,17 @@ fn leading(side: UiPopupSide) -> bool {
 /// anchors of different sizes. Only pixels and percentages resolve: the other
 /// units need a font or a viewport, neither of which a placement is measured
 /// against, so a length in one of them is no gap at all.
-fn offset_px(offset: UiLengthPercentage, anchor_extent: f32) -> f32 {
+fn offset_px(offset: UILengthPercentage, anchor_extent: f32) -> f32 {
     let value = match offset.unit {
-        UiLengthPercentageUnit::Px => offset.value,
-        UiLengthPercentageUnit::Percent => offset.value / 100.0 * anchor_extent,
+        UILengthPercentageUnit::Px => offset.value,
+        UILengthPercentageUnit::Percent => offset.value / 100.0 * anchor_extent,
         _ => 0.0,
     };
     if value.is_finite() { value } else { 0.0 }
 }
 
 /// The popup's leading edge along the axis `side` opens on.
-fn main_position(side: UiPopupSide, anchor: [f32; 4], size: [f32; 2], gap: f32) -> f32 {
+fn main_position(side: UIPopupSide, anchor: [f32; 4], size: [f32; 2], gap: f32) -> f32 {
     let axis = main_axis(side);
     let (start, extent) = (anchor[axis], anchor[axis + 2]);
     if leading(side) {
@@ -88,19 +88,19 @@ fn main_position(side: UiPopupSide, anchor: [f32; 4], size: [f32; 2], gap: f32) 
 }
 
 /// The popup's leading edge along the axis it lines up on.
-fn cross_position(side: UiPopupSide, alignment: UiPopupAlignment, anchor: [f32; 4], size: [f32; 2]) -> f32 {
+fn cross_position(side: UIPopupSide, alignment: UIPopupAlignment, anchor: [f32; 4], size: [f32; 2]) -> f32 {
     let axis = 1 - main_axis(side);
     let (start, extent) = (anchor[axis], anchor[axis + 2]);
     match alignment {
-        UiPopupAlignment::Start => start,
-        UiPopupAlignment::Center => start + (extent - size[axis]) / 2.0,
-        UiPopupAlignment::End => start + extent - size[axis],
+        UIPopupAlignment::Start => start,
+        UIPopupAlignment::Center => start + (extent - size[axis]) / 2.0,
+        UIPopupAlignment::End => start + extent - size[axis],
     }
 }
 
 /// Whether the popup opened on `side` lies inside the viewport along the axis
 /// that side opens on.
-fn fits(side: UiPopupSide, anchor: [f32; 4], size: [f32; 2], viewport: [f32; 4], gap: f32) -> bool {
+fn fits(side: UIPopupSide, anchor: [f32; 4], size: [f32; 2], viewport: [f32; 4], gap: f32) -> bool {
     let axis = main_axis(side);
     let start = main_position(side, anchor, size, gap);
     start >= viewport[axis] && start + size[axis] <= viewport[axis] + viewport[axis + 2]
@@ -124,7 +124,7 @@ fn shift(value: f32, extent: f32, low: f32, high: f32) -> f32 {
 /// inside, in the same coordinates: the canvas itself, or for a canvas
 /// mounted in another, the canvas the window draws them in, so a popup is the
 /// window's rather than its element's.
-pub fn place_popup(anchor: [f32; 4], size: [f32; 2], viewport: [f32; 4], placement: UiPopupPlacement) -> PlacedPopup {
+pub fn place_popup(anchor: [f32; 4], size: [f32; 2], viewport: [f32; 4], placement: UIPopupPlacement) -> PlacedPopup {
     place(anchor, size, viewport, placement, true)
 }
 
@@ -135,12 +135,12 @@ pub fn place_popup_on_side(
     anchor: [f32; 4],
     size: [f32; 2],
     viewport: [f32; 4],
-    placement: UiPopupPlacement,
+    placement: UIPopupPlacement,
 ) -> PlacedPopup {
     place(anchor, size, viewport, placement, false)
 }
 
-fn place(anchor: [f32; 4], size: [f32; 2], viewport: [f32; 4], placement: UiPopupPlacement, flip: bool) -> PlacedPopup {
+fn place(anchor: [f32; 4], size: [f32; 2], viewport: [f32; 4], placement: UIPopupPlacement, flip: bool) -> PlacedPopup {
     let preferred = placement.side;
     let gap = offset_px(placement.offset, anchor[main_axis(preferred) + 2]);
     // The flip is a choice between two sides and not a search: the opposite

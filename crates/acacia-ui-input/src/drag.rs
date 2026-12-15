@@ -19,7 +19,7 @@
 //! wherever it is, or is cancelled when the platform cancels its press.
 
 use acacia_ui_api::{
-    UiActionDrag, UiActionPayloadData, UiOptionElementId, UiPointerButton, UiPointerFacts, UiPointerId, UiValue,
+    UIActionDrag, UIActionPayloadData, UIOptionElementId, UIPointerButton, UIPointerFacts, UIPointerId, UIValue,
 };
 
 use super::publish::pointer_facts;
@@ -44,12 +44,12 @@ const DROP_ATTRIBUTE: &str = "acacia-drop";
 struct Report {
     /// Element the action is addressed to.
     addressee: u32,
-    key: UiEventKey,
+    key: UIEventKey,
     /// Element the drag started from.
     source: u32,
     /// Compatible drop target under the pointer, when there is one.
     target: Option<u32>,
-    facts: UiPointerFacts,
+    facts: UIPointerFacts,
 }
 
 /// Advance this canvas's drag, publishing what it does.
@@ -61,8 +61,8 @@ pub(super) fn recognize(
     state: &mut MountedUIInstance,
     mut stream: Option<&mut UIActionSink<'_>>,
     frame: &RoutedFrame<'_>,
-    port: &mut UiInputPort,
-) -> Option<UiPointerId> {
+    port: &mut UIInputPort,
+) -> Option<UIPointerId> {
     if state.drag == DragState::Resting {
         press(state, frame);
     }
@@ -81,7 +81,7 @@ pub(super) fn recognize(
         cancel(state, stream, frame, source, target, facts);
         return None;
     };
-    let moved = pointer_facts(&pointer, UiPointerButton::None, pointer.delta);
+    let moved = pointer_facts(&pointer, UIPointerButton::None, pointer.delta);
     // The source hears the drag move before any target hears it arrive, as
     // the drag-and-drop processing model fires `drag` ahead of the target
     // update. The travel that recognized the drag is the slop, not movement
@@ -93,7 +93,7 @@ pub(super) fn recognize(
             state,
             Report {
                 addressee: source,
-                key: UiEventId::Drag.at(UiEventPhase::Update),
+                key: UIEventId::Drag.at(UIEventPhase::Update),
                 source,
                 target,
                 facts: moved,
@@ -105,7 +105,7 @@ pub(super) fn recognize(
     state.drag = DragState::Dragging {
         source,
         target,
-        facts: pointer_facts(&pointer, UiPointerButton::None, [0.0, 0.0]),
+        facts: pointer_facts(&pointer, UIPointerButton::None, [0.0, 0.0]),
     };
     if !pointer.any_held {
         finish(state, stream, frame, &pointer, source, target);
@@ -121,7 +121,7 @@ pub(super) fn recognize(
             state,
             Report {
                 addressee: current,
-                key: UiEventId::DragOver.at(UiEventPhase::Update),
+                key: UIEventId::DragOver.at(UIEventPhase::Update),
                 source,
                 target: Some(current),
                 facts: moved,
@@ -161,7 +161,7 @@ fn start(
     state: &mut MountedUIInstance,
     stream: Option<&mut UIActionSink<'_>>,
     frame: &RoutedFrame<'_>,
-    port: &mut UiInputPort,
+    port: &mut UIInputPort,
 ) -> bool {
     let DragState::Pressed {
         pointer,
@@ -180,7 +180,7 @@ fn start(
     if travel[0].hypot(travel[1]) <= DRAG_SLOP {
         return false;
     }
-    let facts = pointer_facts(&pointer, UiPointerButton::None, [0.0, 0.0]);
+    let facts = pointer_facts(&pointer, UIPointerButton::None, [0.0, 0.0]);
     state.drag = DragState::Dragging {
         source,
         target: None,
@@ -195,7 +195,7 @@ fn start(
         state,
         Report {
             addressee: source,
-            key: UiEventId::Drag.at(UiEventPhase::Start),
+            key: UIEventId::Drag.at(UIEventPhase::Start),
             source,
             target: None,
             facts,
@@ -214,7 +214,7 @@ fn retarget(
     state: &MountedUIInstance,
     mut stream: Option<&mut UIActionSink<'_>>,
     frame: &RoutedFrame<'_>,
-    pointer: &UiInputPointerFrame,
+    pointer: &UIInputPointerFrame,
     source: u32,
     previous: Option<u32>,
 ) -> Option<u32> {
@@ -225,11 +225,11 @@ fn retarget(
     if next == previous {
         return previous;
     }
-    let facts = pointer_facts(pointer, UiPointerButton::None, [0.0, 0.0]);
-    let enter = next.map(|node| (node, UiEventId::DragOver.at(UiEventPhase::Start)));
+    let facts = pointer_facts(pointer, UIPointerButton::None, [0.0, 0.0]);
+    let enter = next.map(|node| (node, UIEventId::DragOver.at(UIEventPhase::Start)));
     let leave = previous
         .filter(|&node| is_addressable(state, node))
-        .map(|node| (node, UiEventId::DragOver.at(UiEventPhase::Cancel)));
+        .map(|node| (node, UIEventId::DragOver.at(UIEventPhase::Cancel)));
     for (addressee, key) in enter.into_iter().chain(leave) {
         publish(
             stream.as_deref_mut(),
@@ -254,11 +254,11 @@ fn finish(
     state: &mut MountedUIInstance,
     mut stream: Option<&mut UIActionSink<'_>>,
     frame: &RoutedFrame<'_>,
-    pointer: &UiInputPointerFrame,
+    pointer: &UIInputPointerFrame,
     source: u32,
     target: Option<u32>,
 ) {
-    let facts = pointer_facts(pointer, pointer.up.unwrap_or(UiPointerButton::None), [0.0, 0.0]);
+    let facts = pointer_facts(pointer, pointer.up.unwrap_or(UIPointerButton::None), [0.0, 0.0]);
     if let Some(target) = target {
         publish(
             stream.as_deref_mut(),
@@ -266,7 +266,7 @@ fn finish(
             state,
             Report {
                 addressee: target,
-                key: UiEventId::DragOver.at(UiEventPhase::End),
+                key: UIEventId::DragOver.at(UIEventPhase::End),
                 source,
                 target: Some(target),
                 facts,
@@ -279,7 +279,7 @@ fn finish(
         state,
         Report {
             addressee: source,
-            key: UiEventId::Drag.at(UiEventPhase::End),
+            key: UIEventId::Drag.at(UIEventPhase::End),
             source,
             target,
             facts,
@@ -306,11 +306,11 @@ fn cancel(
     frame: &RoutedFrame<'_>,
     source: u32,
     target: Option<u32>,
-    facts: UiPointerFacts,
+    facts: UIPointerFacts,
 ) {
     for (addressee, key, named) in [
-        (target, UiEventId::DragOver.at(UiEventPhase::Cancel), target),
-        (Some(source), UiEventId::Drag.at(UiEventPhase::Cancel), target),
+        (target, UIEventId::DragOver.at(UIEventPhase::Cancel), target),
+        (Some(source), UIEventId::Drag.at(UIEventPhase::Cancel), target),
     ] {
         let Some(addressee) = addressee.filter(|&node| is_addressable(state, node)) else {
             continue;
@@ -338,8 +338,8 @@ fn publish(stream: Option<&mut UIActionSink<'_>>, frame: &RoutedFrame<'_>, state
     };
     let value = dragged_value(stream, state, report.source);
     let target = match report.target {
-        Some(node) => UiOptionElementId::some(state.identify(node)),
-        None => UiOptionElementId::none(),
+        Some(node) => UIOptionElementId::some(state.identify(node)),
+        None => UIOptionElementId::none(),
     };
     push_ui_event(
         state,
@@ -349,7 +349,7 @@ fn publish(stream: Option<&mut UIActionSink<'_>>, frame: &RoutedFrame<'_>, state
         frame.window,
         report.key,
         frame.modifiers,
-        UiActionPayloadData::Drag(UiActionDrag {
+        UIActionPayloadData::Drag(UIActionDrag {
             source: state.identify(report.source),
             target,
             facts: report.facts,
@@ -360,13 +360,13 @@ fn publish(stream: Option<&mut UIActionSink<'_>>, frame: &RoutedFrame<'_>, state
 
 /// What the drag carries: the value its source holds, as text. A source
 /// holding no value carries none rather than something invented for it.
-fn dragged_value(stream: &mut UIActionSink<'_>, state: &MountedUIInstance, source: u32) -> UiValue {
+fn dragged_value(stream: &mut UIActionSink<'_>, state: &MountedUIInstance, source: u32) -> UIValue {
     let Some(text) = state.value_at(source, "value") else {
-        return UiValue::none();
+        return UIValue::none();
     };
     match stream.push_text(text) {
-        Some(text) => UiValue::text(text),
-        None => UiValue::none(),
+        Some(text) => UIValue::text(text),
+        None => UIValue::none(),
     }
 }
 

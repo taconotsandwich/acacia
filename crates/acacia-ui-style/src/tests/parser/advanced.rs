@@ -18,8 +18,8 @@ fn parses_background_image_fitting_properties() {
     assert_eq!(
         *sheet.rules[0].declarations[2].parsed().unwrap(),
         CssProperty::BackgroundRepeat(vec![BackgroundRepeat {
-            x: UiBackgroundRepeatStyle::NoRepeat,
-            y: UiBackgroundRepeatStyle::NoRepeat,
+            x: UIBackgroundRepeatStyle::NoRepeat,
+            y: UIBackgroundRepeatStyle::NoRepeat,
         }])
     );
 }
@@ -145,22 +145,22 @@ fn parses_background_repeat_axis_forms() {
         (
             "repeat-x",
             BackgroundRepeat {
-                x: UiBackgroundRepeatStyle::Repeat,
-                y: UiBackgroundRepeatStyle::NoRepeat,
+                x: UIBackgroundRepeatStyle::Repeat,
+                y: UIBackgroundRepeatStyle::NoRepeat,
             },
         ),
         (
             "repeat-y",
             BackgroundRepeat {
-                x: UiBackgroundRepeatStyle::NoRepeat,
-                y: UiBackgroundRepeatStyle::Repeat,
+                x: UIBackgroundRepeatStyle::NoRepeat,
+                y: UIBackgroundRepeatStyle::Repeat,
             },
         ),
         (
             "space round",
             BackgroundRepeat {
-                x: UiBackgroundRepeatStyle::Space,
-                y: UiBackgroundRepeatStyle::Round,
+                x: UIBackgroundRepeatStyle::Space,
+                y: UIBackgroundRepeatStyle::Round,
             },
         ),
     ] {
@@ -205,16 +205,16 @@ fn parses_comma_separated_background_layer_lists() {
         inline_longhand("background-repeat", "no-repeat, repeat-x, space round"),
         CssProperty::BackgroundRepeat(vec![
             BackgroundRepeat {
-                x: UiBackgroundRepeatStyle::NoRepeat,
-                y: UiBackgroundRepeatStyle::NoRepeat,
+                x: UIBackgroundRepeatStyle::NoRepeat,
+                y: UIBackgroundRepeatStyle::NoRepeat,
             },
             BackgroundRepeat {
-                x: UiBackgroundRepeatStyle::Repeat,
-                y: UiBackgroundRepeatStyle::NoRepeat,
+                x: UIBackgroundRepeatStyle::Repeat,
+                y: UIBackgroundRepeatStyle::NoRepeat,
             },
             BackgroundRepeat {
-                x: UiBackgroundRepeatStyle::Space,
-                y: UiBackgroundRepeatStyle::Round,
+                x: UIBackgroundRepeatStyle::Space,
+                y: UIBackgroundRepeatStyle::Round,
             },
         ])
     );

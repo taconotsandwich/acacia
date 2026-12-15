@@ -1,6 +1,6 @@
 use super::{UIDocumentStore, input_canvas, ui_layout_system, ui_style_resolution_system};
 use crate::{MountedUIInstance, UISelectionKey};
-use acacia_ui_api::UiCommandError;
+use acacia_ui_api::UICommandError;
 
 #[test]
 fn tree_expansion_uses_full_keys_and_one_recycler_per_view() {
@@ -63,7 +63,7 @@ fn tree_rejects_missing_parents_and_cycles_without_mutation() {
     ] {
         assert_eq!(
             crate::replace_presentation_collection(&mut state, collection(), records),
-            Err(UiCommandError::TransactionRejected)
+            Err(UICommandError::TransactionRejected)
         );
         assert_eq!(
             crate::presentation_collection(&state, collection()),
@@ -75,28 +75,28 @@ fn tree_rejects_missing_parents_and_cycles_without_mutation() {
         crate::apply_presentation_collection_diff(
             &mut state,
             collection(),
-            &[crate::UiCollectionChange::Remove { key: key(1) }]
+            &[crate::UICollectionChange::Remove { key: key(1) }]
         ),
-        Err(UiCommandError::TransactionRejected)
+        Err(UICommandError::TransactionRejected)
     );
     assert_eq!(
         crate::apply_presentation_collection_diff(
             &mut state,
             collection(),
-            &[crate::UiCollectionChange::Move {
+            &[crate::UICollectionChange::Move {
                 key: key(2),
                 after: Some(key(4))
             }]
         ),
-        Err(UiCommandError::TransactionRejected)
+        Err(UICommandError::TransactionRejected)
     );
     crate::apply_presentation_collection_diff(
         &mut state,
         collection(),
         &[
-            crate::UiCollectionChange::Remove { key: key(1) },
-            crate::UiCollectionChange::Remove { key: key(2) },
-            crate::UiCollectionChange::Remove { key: key(3) },
+            crate::UICollectionChange::Remove { key: key(1) },
+            crate::UICollectionChange::Remove { key: key(2) },
+            crate::UICollectionChange::Remove { key: key(3) },
         ],
     )
     .unwrap();

@@ -11,7 +11,7 @@
 
 use acacia_api_desc::DescriptorKey;
 use acacia_core::Asset;
-use acacia_ui_api::{UiAuthoringEntryKind, UiAuthoringFragment, UiAuthoringManifest, UiBindingId, UiPropertyId};
+use acacia_ui_api::{UIAuthoringEntryKind, UIAuthoringFragment, UIAuthoringManifest, UIBindingId, UIPropertyId};
 use acacia_ui_core::compiled::{
     COMPILED_UI_DOCUMENT_SCHEMA_VERSION, CompiledBindingKind, CompiledUIDocument, CompiledUIDocumentError,
 };
@@ -62,18 +62,18 @@ const BROKEN: &str = r#"<html>
 </html>
 "#;
 
-fn manifest_with_package() -> UiAuthoringManifest {
+fn manifest_with_package() -> UIAuthoringManifest {
     let owner = DescriptorKey::new(PACKAGE_OWNER).expect("the package key is valid");
     let extension = DescriptorKey::new(PACKAGE_EXTENSION).expect("the extension key is valid");
-    let fragment = UiAuthoringFragment::new(owner, PACKAGE_SCHEMA_VERSION)
+    let fragment = UIAuthoringFragment::new(owner, PACKAGE_SCHEMA_VERSION)
         .with_runtime_extension(extension)
-        .package_entry(UiAuthoringEntryKind::Element, "gizmo", "test_package_ui")
+        .package_entry(UIAuthoringEntryKind::Element, "gizmo", "test_package_ui")
         .expect("gizmo is a descriptor name");
     assemble_authoring_manifest(&[fragment]).expect("one package merges with the engine")
 }
 
 /// The document an import compiles [`DOCUMENT`] into.
-fn compiled(manifest: &UiAuthoringManifest) -> CompiledUIDocument {
+fn compiled(manifest: &UIAuthoringManifest) -> CompiledUIDocument {
     compile_ui_document(DOCUMENT_PATH, DOCUMENT, manifest).expect("the document compiles")
 }
 
@@ -222,11 +222,11 @@ fn the_preview_and_the_package_agree_on_packages_and_bindings() {
         [
             (
                 "status",
-                crate::UIBindingTargetDescription::Property(UiPropertyId::TEXT)
+                crate::UIBindingTargetDescription::Property(UIPropertyId::TEXT)
             ),
             (
                 "health",
-                crate::UIBindingTargetDescription::Property(UiPropertyId::VALUE)
+                crate::UIBindingTargetDescription::Property(UIPropertyId::VALUE)
             ),
         ]
     );
@@ -234,7 +234,7 @@ fn the_preview_and_the_package_agree_on_packages_and_bindings() {
     // A slot is one authored name, one identity, one kind. The preview reads
     // them off the manifest and the compiled document carries them; a mount
     // declares what it was compiled with and derives nothing again.
-    let previewed_slots: Vec<(&str, UiBindingId, CompiledBindingKind)> = description
+    let previewed_slots: Vec<(&str, UIBindingId, CompiledBindingKind)> = description
         .bindings()
         .iter()
         .map(|binding| {
@@ -245,12 +245,12 @@ fn the_preview_and_the_package_agree_on_packages_and_bindings() {
             )
         })
         .collect();
-    let shipped_slots: Vec<(&str, UiBindingId, CompiledBindingKind)> = shipped
+    let shipped_slots: Vec<(&str, UIBindingId, CompiledBindingKind)> = shipped
         .binding_slots()
         .iter()
         .map(|slot| (shipped.string(slot.name), slot.id, slot.kind))
         .collect();
-    let mounted_slots: Vec<(&str, UiBindingId, CompiledBindingKind)> = mounted
+    let mounted_slots: Vec<(&str, UIBindingId, CompiledBindingKind)> = mounted
         .binding_slots()
         .iter()
         .map(|slot| (mounted.string(slot.name), slot.id, slot.kind))
@@ -264,8 +264,8 @@ fn the_preview_and_the_package_agree_on_packages_and_bindings() {
     assert_eq!(
         driven,
         [
-            acacia_ui_core::CompiledBindingTarget::Property(UiPropertyId::TEXT),
-            acacia_ui_core::CompiledBindingTarget::Property(UiPropertyId::VALUE),
+            acacia_ui_core::CompiledBindingTarget::Property(UIPropertyId::TEXT),
+            acacia_ui_core::CompiledBindingTarget::Property(UIPropertyId::VALUE),
         ],
         "the elements the preview said the slots drive are the elements the mount drives"
     );

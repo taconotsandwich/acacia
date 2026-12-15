@@ -1,6 +1,6 @@
-use super::UiPresentationCommands;
+use super::UIPresentationCommands;
 use acacia_ui_api::{
-    UiCollectionFieldId, UiCollectionFieldValue, UiCollectionId, UiDocumentInstanceId, UiOptionCollectionKey, UiValue,
+    UICollectionFieldId, UICollectionFieldValue, UICollectionId, UIDocumentInstanceId, UIOptionCollectionKey, UIValue,
 };
 use std::collections::BTreeMap;
 
@@ -53,8 +53,8 @@ impl UICollectionRows {
 
     pub fn publish(
         &mut self,
-        commands: &mut UiPresentationCommands,
-        document: UiDocumentInstanceId,
+        commands: &mut UIPresentationCommands,
+        document: UIDocumentInstanceId,
         name: &'static str,
         rows: Vec<UICollectionRow>,
     ) -> bool {
@@ -67,25 +67,25 @@ impl UICollectionRows {
                 let fields: Vec<_> = row
                     .fields
                     .iter()
-                    .map(|(name, value)| UiCollectionFieldValue {
-                        field: UiCollectionFieldId::from_name(name),
+                    .map(|(name, value)| UICollectionFieldValue {
+                        field: UICollectionFieldId::from_name(name),
                         value: match value {
                             Value::String(text) => commands.text_value(text),
-                            Value::Bool(value) => UiValue::boolean(*value),
-                            Value::Float(value) => UiValue::number(*value),
-                            _ => UiValue::none(),
+                            Value::Bool(value) => UIValue::boolean(*value),
+                            Value::Float(value) => UIValue::number(*value),
+                            _ => UIValue::none(),
                         },
                     })
                     .collect();
                 let key = commands.text_key(&row.key);
                 let mut record = commands.record(key, &fields);
-                record.parent = row.parent.as_ref().map_or_else(UiOptionCollectionKey::none, |parent| {
-                    UiOptionCollectionKey::some(commands.text_key(parent))
+                record.parent = row.parent.as_ref().map_or_else(UIOptionCollectionKey::none, |parent| {
+                    UIOptionCollectionKey::some(commands.text_key(parent))
                 });
                 record
             })
             .collect();
-        commands.replace_collection(document, UiCollectionId::from_name(name), &records);
+        commands.replace_collection(document, UICollectionId::from_name(name), &records);
         self.0.insert(name, rows);
         true
     }

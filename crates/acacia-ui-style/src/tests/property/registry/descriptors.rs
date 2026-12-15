@@ -42,7 +42,7 @@ fn every_longhand_has_exactly_one_descriptor() {
     assert_eq!(longhands().len(), PINNED.len());
     for (id, name, _) in PINNED {
         let by_name = descriptor_by_name(name).unwrap_or_else(|| panic!("`{name}` has no descriptor"));
-        let by_id = descriptor(UiPropertyId::new(*id)).unwrap_or_else(|| panic!("`{name}`'s id has no descriptor"));
+        let by_id = descriptor(UIPropertyId::new(*id)).unwrap_or_else(|| panic!("`{name}`'s id has no descriptor"));
         assert!(
             std::ptr::eq(by_name, by_id),
             "`{name}` must have one descriptor, not two"

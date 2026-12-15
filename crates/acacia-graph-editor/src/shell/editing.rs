@@ -6,9 +6,9 @@ use acacia_core::AssetId;
 use acacia_editor::session::{EditorCommandResult, EditorSession};
 use acacia_editor_host::session_thread::SessionHandle;
 use acacia_editor_ui::shell_field::{ShellFieldDraft, ShellFieldOutcome, ShellFieldSession};
-use acacia_ui_api::{UiActionPayloadData, UiEventId, UiEventPhase, UiPropertyId, UiValueData};
+use acacia_ui_api::{UIActionPayloadData, UIEventId, UIEventPhase, UIPropertyId, UIValueData};
 use acacia_ui_controls::field::FieldEvent;
-use acacia_ui_script::{UiActionEvent, UiPresentationCommands, UiPresentationSnapshot};
+use acacia_ui_script::{UIActionEvent, UIPresentationCommands, UIPresentationSnapshot};
 
 #[derive(Clone)]
 pub(super) struct Target {
@@ -42,7 +42,7 @@ impl Editing {
         self.fields.cancel_to_bound()
     }
 
-    pub fn observe(&mut self, snapshot: &UiPresentationSnapshot, session: &SessionHandle, hidden: bool) -> bool {
+    pub fn observe(&mut self, snapshot: &UIPresentationSnapshot, session: &SessionHandle, hidden: bool) -> bool {
         let Some(draft) = &self.fields.draft else {
             return false;
         };
@@ -83,13 +83,13 @@ impl Editing {
         *value = draft.value.clone();
     }
 
-    pub fn publish(&mut self, commands: &mut UiPresentationCommands) {
+    pub fn publish(&mut self, commands: &mut UIPresentationCommands) {
         self.fields.publish(commands);
     }
 
     pub fn handle(
         &mut self,
-        event: &UiActionEvent,
+        event: &UIActionEvent,
         session: &SessionHandle,
     ) -> Option<Result<(), acacia_editor_ui::actions::ShellActionError>> {
         let component = match event.authored_id() {
@@ -103,10 +103,10 @@ impl Editing {
         let key = event.item_text_key()?.strip_prefix("property:")?;
         let (owner, property) = key.split_once(':')?;
         let is_text_input =
-            event.what() == (UiEventId::Input, UiEventPhase::End) && event.subject() == UiPropertyId::TEXT.value();
+            event.what() == (UIEventId::Input, UIEventPhase::End) && event.subject() == UIPropertyId::TEXT.value();
         if matches!(
             event.what(),
-            (UiEventId::Focus, UiEventPhase::Start) | (UiEventId::Press, UiEventPhase::Start)
+            (UIEventId::Focus, UIEventPhase::Start) | (UIEventId::Press, UIEventPhase::Start)
         ) || is_text_input
         {
             if !self
@@ -146,11 +146,11 @@ impl Editing {
         {
             return None;
         }
-        if event.changed() == Some(UiPropertyId::VALUE) && event.authored_id() == "graph-property-toggle" {
-            let UiActionPayloadData::Value(value) = event.payload()? else {
+        if event.changed() == Some(UIPropertyId::VALUE) && event.authored_id() == "graph-property-toggle" {
+            let UIActionPayloadData::Value(value) = event.payload()? else {
                 return None;
             };
-            let UiValueData::Boolean(value) = value.data().ok()? else {
+            let UIValueData::Boolean(value) = value.data().ok()? else {
                 return None;
             };
             let mut draft = self.fields.draft.take()?;

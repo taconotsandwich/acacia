@@ -12,7 +12,7 @@ fn script_scroll_offset_clamps_and_keeps_keyboard_focus() {
     frame(&mut world);
     let scroll = queue(&mut world, |commands| commands.set_scroll_offset(viewport, [-10.0, 999.0]));
     frame(&mut world);
-    assert_eq!(served(&world, scroll), UiCommandResultValueData::None);
+    assert_eq!(served(&world, scroll), UICommandResultValueData::None);
     {
         let store = world.resource::<UIDocumentStore>();
         let state = store.get(canvas).unwrap();
@@ -24,24 +24,24 @@ fn script_scroll_offset_clamps_and_keeps_keyboard_focus() {
         assert_eq!(state.focused_node, Some(state.resolve(input).unwrap()));
     }
     let scrolls = world.resource::<acacia_events::EngineEventQueue>().ui_actions().iter()
-        .filter(|record| record.event.what() == (UiEventId::Scroll, UiEventPhase::Update)).count();
+        .filter(|record| record.event.what() == (UIEventId::Scroll, UIEventPhase::Update)).count();
     assert_eq!(scrolls, 1);
     let (again, gone, stale) = queue(&mut world, |commands| (
         commands.set_scroll_offset(viewport, [0.0, 200.0]),
-        commands.set_scroll_offset(UiElementId::NONE, [0.0, 0.0]),
-        commands.set_scroll_offset(UiElementId::new(viewport.slot, viewport.generation + 1), [0.0, 0.0]),
+        commands.set_scroll_offset(UIElementId::NONE, [0.0, 0.0]),
+        commands.set_scroll_offset(UIElementId::new(viewport.slot, viewport.generation + 1), [0.0, 0.0]),
     ));
     frame(&mut world);
-    assert_eq!(served(&world, again), UiCommandResultValueData::None);
-    assert_eq!(refused(&world, gone), UiCommandError::UnknownElement);
-    assert_eq!(refused(&world, stale), UiCommandError::StaleGeneration);
+    assert_eq!(served(&world, again), UICommandResultValueData::None);
+    assert_eq!(refused(&world, gone), UICommandError::UnknownElement);
+    assert_eq!(refused(&world, stale), UICommandError::StaleGeneration);
     assert_eq!(world.resource::<acacia_events::EngineEventQueue>().ui_actions().iter()
-        .filter(|record| record.event.what() == (UiEventId::Scroll, UiEventPhase::Update)).count(), scrolls);
+        .filter(|record| record.event.what() == (UIEventId::Scroll, UIEventPhase::Update)).count(), scrolls);
 }
 
 #[test]
 fn script_scroll_into_view_uses_canonical_scroll_offsets_and_events() {
-    use acacia_ui_api::UiScrollAlignment::{Nearest, Start};
+    use acacia_ui_api::UIScrollAlignment::{Nearest, Start};
     let (mut world, canvas) = world(
         r#"<html><head><style>
         html, body { margin:0; padding:0; width:100%; height:100%; }
@@ -56,7 +56,7 @@ fn script_scroll_into_view_uses_canonical_scroll_offsets_and_events() {
         commands.scroll_into_view(target, Start, Nearest)
     });
     frame(&mut world);
-    assert_eq!(served(&world, scroll), UiCommandResultValueData::None);
+    assert_eq!(served(&world, scroll), UICommandResultValueData::None);
     {
         let store = world.resource::<UIDocumentStore>();
         let state = store.get(canvas).unwrap();
@@ -70,31 +70,31 @@ fn script_scroll_into_view_uses_canonical_scroll_offsets_and_events() {
         .resource::<acacia_events::EngineEventQueue>()
         .ui_actions()
         .iter()
-        .filter(|record| record.event.what() == (UiEventId::Scroll, UiEventPhase::Update))
+        .filter(|record| record.event.what() == (UIEventId::Scroll, UIEventPhase::Update))
         .count();
     assert_eq!(scrolls, 1);
 
     let (again, gone, stale) = queue(&mut world, |commands| {
         (
             commands.scroll_into_view(target, Start, Nearest),
-            commands.scroll_into_view(UiElementId::NONE, Start, Nearest),
+            commands.scroll_into_view(UIElementId::NONE, Start, Nearest),
             commands.scroll_into_view(
-                UiElementId::new(target.slot, target.generation.wrapping_add(1)),
+                UIElementId::new(target.slot, target.generation.wrapping_add(1)),
                 Start,
                 Nearest,
             ),
         )
     });
     frame(&mut world);
-    assert_eq!(served(&world, again), UiCommandResultValueData::None);
-    assert_eq!(refused(&world, gone), UiCommandError::UnknownElement);
-    assert_eq!(refused(&world, stale), UiCommandError::StaleGeneration);
+    assert_eq!(served(&world, again), UICommandResultValueData::None);
+    assert_eq!(refused(&world, gone), UICommandError::UnknownElement);
+    assert_eq!(refused(&world, stale), UICommandError::StaleGeneration);
     assert_eq!(
         world
             .resource::<acacia_events::EngineEventQueue>()
             .ui_actions()
             .iter()
-            .filter(|record| record.event.what() == (UiEventId::Scroll, UiEventPhase::Update))
+            .filter(|record| record.event.what() == (UIEventId::Scroll, UIEventPhase::Update))
             .count(),
         scrolls
     );

@@ -70,7 +70,7 @@ fn ui_preview_mode_message(mode: UIDocumentPreviewMode) -> String {
         UIDocumentPreviewMode::Camera2D => "Screen-space camera preview using a synthetic Camera2D target.".to_string(),
         UIDocumentPreviewMode::World2D => "World-space preview using a synthetic 2D placement node.".to_string(),
         UIDocumentPreviewMode::Document => {
-            "Preview using the matching authored UiCanvas target when available.".to_string()
+            "Preview using the matching authored UICanvas target when available.".to_string()
         }
     }
 }
@@ -113,7 +113,7 @@ pub(crate) fn ui_document_canvas_preview_settings(
     snapshot
         .nodes
         .iter()
-        .filter_map(|node| node.components.get("UiCanvas").and_then(acacia_binary::Value::as_table))
+        .filter_map(|node| node.components.get("UICanvas").and_then(acacia_binary::Value::as_table))
         .find_map(|canvas| {
             (canvas.get("Document").and_then(acacia_binary::Value::as_str) == Some(asset_id))
                 .then(|| ui_document_canvas_preview_settings_from_table(canvas))

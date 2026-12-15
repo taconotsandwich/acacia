@@ -28,7 +28,7 @@ fn canvas_snapshots(world: &World) -> Result<Vec<PlayUICanvasSnapshot>, PlayErro
     for (entity, state) in store.iter() {
         let node_id = world.get_entity_id(*entity).ok_or_else(|| {
             PlayError::backend(format!(
-                "live UiCanvas entity {entity:?} has no node id for Game View mirroring"
+                "live UICanvas entity {entity:?} has no node id for Game View mirroring"
             ))
         })?;
         snapshots.push(PlayUICanvasSnapshot {
@@ -46,7 +46,7 @@ fn hydrate_documents(
     failed_loads: &mut Vec<acacia_asset::FailedLoad>,
 ) -> Result<usize, acacia_asset::AssetRegistryError> {
     let mut pending = HashSet::new();
-    world.for_each_instance::<acacia_ui_mount::UiCanvas>(IncludeInactive, |_entity, canvas| {
+    world.for_each_instance::<acacia_ui_mount::UICanvas>(IncludeInactive, |_entity, canvas| {
         let id = canvas.document.id();
         if id != AssetId::NIL && canvas.document.get().is_none() {
             pending.insert(id);

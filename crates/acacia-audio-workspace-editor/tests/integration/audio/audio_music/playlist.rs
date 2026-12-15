@@ -4,7 +4,7 @@
 use super::stage::Stage;
 use crate::audio_documents::{AUDIO_WINDOW, Documents, EVENT_PATH};
 use crate::{managed_session_turn, pointer_frame, run_until_idle};
-use acacia_ui_api::UiScrollAlignment;
+use acacia_ui_api::UIScrollAlignment;
 use acacia_ui_mount::{UIDocumentStore, UISelectionKey};
 
 const SAVE: &str = "audio-doc-save";
@@ -106,8 +106,8 @@ fn click_row(editor: &mut Documents, key: i64) {
             None,
             canvas,
             row,
-            UiScrollAlignment::Center,
-            UiScrollAlignment::Nearest,
+            UIScrollAlignment::Center,
+            UIScrollAlignment::Nearest,
         )
         .unwrap();
     }

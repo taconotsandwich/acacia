@@ -8,7 +8,7 @@ Package: `acacia-ui`. Zone: runtime.
 
 ## Responsibilities
 
-- Declares `UiCanvas` and `TextRenderer`, mounting each compiled document
+- Declares `UICanvas` and `TextRenderer`, mounting each compiled document
   as a `MountedUIInstance` in `UIDocumentStore`.
 - Resolves styles against window themes (with CSS Display 3 §2.7
   blockification), settles container queries, lays out boxes through
@@ -20,7 +20,7 @@ Package: `acacia-ui`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `src/canvas.rs`, `src/canvas_state.rs`, `src/text_renderer.rs`, `src/systems/canvas_sync.rs`, `src/systems/mount.rs` | `UiCanvas`, `UICanvasMount`, `TextRenderer`, render/scale modes, document/font assets; canvas mounting and host-element mounts |
+| `src/canvas.rs`, `src/canvas_state.rs`, `src/text_renderer.rs`, `src/systems/canvas_sync.rs`, `src/systems/mount.rs` | `UICanvas`, `UICanvasMount`, `TextRenderer`, render/scale modes, document/font assets; canvas mounting and host-element mounts |
 | `src/mounted.rs`, `src/mounted/` | `MountedUIInstance`, `MountedNode`, `MountedDom`, `LiveNode`, `MountedPaint`, `PooledCopy`, liveness bitset, `PartStyles`, collections, selection; `title` hint popover (`tooltip.rs`), default `<summary>` (`default_summary.rs`) and the nodes of an input's picker popup (`picker.rs`) |
 | `src/presentation.rs`, `src/presentation/` | typed control, class, state, binding and collection presentation functions; the custom command an invocation stands for, its id hashing the command with its `--`; an input's value as a number (`value_number.rs`, HTML `valueAsNumber`, absent where HTML reads NaN) |
 | `src/systems/layout/table_boxes.rs`, `src/systems/layout/tables.rs`, `src/systems/layout/anonymous_tables.rs` | HTML tables: each table part's `TableBox` (with `colspan`, `rowspan` and `span`) marked on its layout node for CSS 2.1 table layout, an anonymous table around table parts no table holds (§17.2.1), and every cell repainted when a collapsed border it may paint changes; collection-backed tables keep their own column projection |
@@ -37,14 +37,14 @@ Package: `acacia-ui`. Zone: runtime.
 
 - `UIActionSink`: capture, target and bubble. Code dispatch freezes the
   path, calls hosts without world borrows and queues events they raise.
-  `UIDocumentStore` mints generational `UiListenerId`s from a shared
+  `UIDocumentStore` mints generational `UIListenerId`s from a shared
   `acacia_ffi_abi::HandleTable`, retiring slots on removal, `once`
   dispatch, document replacement and canvas unmount.
 - `MountedUIInstance`: computed styles, `PartStyles` (no taffy nodes), dirty
   flags, layout, control, text and binding state, inline custom-property
   copies, hover chain, commit baselines, last click, selection anchors, and
   cancelable events' `HeldDefault`s, keyed by pending event ID.
-- `UIDocumentStore`, `UiCanvas` / `UICanvasMount` (`UICanvasMountRefusal`), `UIPackageRegistry`, `UIPopupLayer`, `UIScreenStack`, `UISemanticTree`.
+- `UIDocumentStore`, `UICanvas` / `UICanvasMount` (`UICanvasMountRefusal`), `UIPackageRegistry`, `UIPopupLayer`, `UIScreenStack`, `UISemanticTree`.
 
 ## Flow
 
@@ -61,10 +61,10 @@ Package: `acacia-ui`. Zone: runtime.
 1. A `CompiledUIDocument` is shared and immutable; only `MountedUIInstance`
    mutates, so two canvases mounting one document stay independent.
 2. The presentation surface never alters topology (no creating or deleting
-   elements); every refusal comes from the closed `UiCommandError` set.
+   elements); every refusal comes from the closed `UICommandError` set.
 3. Missing packages, schema versions or extensions refuse mount whole
    (`UIPackageRefusal`). A canvas given another document mounts it afresh;
-   `UiElementId` handles issue once per mount, earlier-mount ones refused.
+   `UIElementId` handles issue once per mount, earlier-mount ones refused.
 4. Popups project node indices without copying or reparenting subgraphs.
    Unanchored `<dialog>` keeps CSS top-layer positioning; modal `<dialog>`
    adds a viewport `::backdrop` (`hit_test::on_popup_box` tells them apart).
@@ -77,7 +77,7 @@ Package: `acacia-ui`. Zone: runtime.
 8. Container queries settle by repeated layout passes; rules that never
    settle are reported, not cut off by an iteration cap.
 9. Semantics share paint/hit-test `display` and `visibility` gating. Each
-   `UiElementId` maps to an opaque `WindowAccessibilityNodeId` on
+   `UIElementId` maps to an opaque `WindowAccessibilityNodeId` on
    `UIDocumentStore`, retired with its generation so stale ids never hit.
    An `inert` subtree leaves the tree, as does all outside an open modal
    popup, whose dialog is published modal; a canvas a host modal scope or

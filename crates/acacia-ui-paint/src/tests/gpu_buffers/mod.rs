@@ -146,8 +146,8 @@ fn a_texture_frame_is_admitted_only_as_srgb_color_at_its_declared_size() {
     let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
         return;
     };
-    let texture = UIDynamicSourceId::new(acacia_window::WindowId(1), acacia_ui_api::UiElementId::new(0, 1));
-    let packed = UIDynamicSourceId::new(acacia_window::WindowId(1), acacia_ui_api::UiElementId::new(1, 1));
+    let texture = UIDynamicSourceId::new(acacia_window::WindowId(1), acacia_ui_api::UIElementId::new(0, 1));
+    let packed = UIDynamicSourceId::new(acacia_window::WindowId(1), acacia_ui_api::UIElementId::new(1, 1));
     let mut sources = UIDynamicImageSources::new();
     sources.register(texture, UIDynamicSourceFormat::Texture);
     sources.register(packed, UIDynamicSourceFormat::Rgba8);
@@ -230,8 +230,8 @@ fn nv12_admission_accepts_two_plane_frames_and_texture_refuses_them() {
         return;
     }
 
-    let nv12_source = UIDynamicSourceId::new(acacia_window::WindowId(1), acacia_ui_api::UiElementId::new(2, 1));
-    let texture_source = UIDynamicSourceId::new(acacia_window::WindowId(1), acacia_ui_api::UiElementId::new(3, 1));
+    let nv12_source = UIDynamicSourceId::new(acacia_window::WindowId(1), acacia_ui_api::UIElementId::new(2, 1));
+    let texture_source = UIDynamicSourceId::new(acacia_window::WindowId(1), acacia_ui_api::UIElementId::new(3, 1));
     let mut sources = UIDynamicImageSources::new();
     sources.register(nv12_source, UIDynamicSourceFormat::Nv12);
     sources.register(texture_source, UIDynamicSourceFormat::Texture);

@@ -90,7 +90,7 @@ impl SkeletalClipFixture {
             .unwrap()
     }
 
-    fn element(&self, id: &str) -> acacia_ui_api::UiElementId {
+    fn element(&self, id: &str) -> acacia_ui_api::UIElementId {
         let store = self.app.world.resource::<UIDocumentStore>();
         store.get(self.entity).unwrap().element_handle(id).unwrap()
     }

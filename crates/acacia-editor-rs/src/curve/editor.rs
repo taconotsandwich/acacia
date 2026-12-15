@@ -1,5 +1,5 @@
 use super::{CurveAxis, CurveDomain, CurvePoint, CurveSurface, CurveView};
-use acacia_ui_api::UiDocumentInstanceId;
+use acacia_ui_api::UIDocumentInstanceId;
 use std::fmt::{self, Write as _};
 
 /// Why constructing or editing a [`CurveEditor`] failed.
@@ -100,7 +100,7 @@ pub struct CurveEditor<D: CurveDomain> {
     drag: Option<Drag<D::Interpolation>>,
     pub(super) panning: bool,
     pub(super) presented: Option<super::present::Presented>,
-    pub(super) mounted: Option<UiDocumentInstanceId>,
+    pub(super) mounted: Option<UIDocumentInstanceId>,
 }
 
 impl<D: CurveDomain> CurveEditor<D> {

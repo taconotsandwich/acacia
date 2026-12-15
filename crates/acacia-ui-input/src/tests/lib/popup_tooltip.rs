@@ -122,7 +122,7 @@ fn a_tooltip_takes_no_press() {
     settle(&mut world);
     report_pointer(&mut world, PRIMARY_WINDOW_ID, [40.0, 30.0], &[]);
     assert_eq!(
-        addressed(&world, (UiEventId::Click, UiEventPhase::End)),
+        addressed(&world, (UIEventId::Click, UIEventPhase::End)),
         vec![(canvas, control)]
     );
     settle(&mut world);

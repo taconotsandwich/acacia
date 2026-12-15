@@ -9,10 +9,10 @@ use acacia_editor_ui::surfaces::EditorSurfaces;
 use acacia_loader::Handle;
 use acacia_ui_mount::systems::ui_canvas_sync_system;
 use acacia_ui_mount::{
-    CanvasScaleMode, CanvasScreenMatchMode, MountedUIInstance, RenderMode, UICanvasMount, UIDocumentStore, UiCanvas,
-    UiEventId, UiEventPhase,
+    CanvasScaleMode, CanvasScreenMatchMode, MountedUIInstance, RenderMode, UICanvas, UICanvasMount, UIDocumentStore,
+    UIEventId, UIEventPhase,
 };
-use acacia_ui_script::{UIScriptActionCursor, UiActionEvent, ui_script_action_publish_system};
+use acacia_ui_script::{UIActionEvent, UIScriptActionCursor, ui_script_action_publish_system};
 use acacia_ui_style::Stylesheet;
 
 use super::{UIDesignerMount, sync_designer_canvas};
@@ -91,11 +91,11 @@ const SECOND_CSS: &str = "#second-marker { width: 20px; }";
 const SHELL: &str = r#"<html><body><div id="ui-designer-canvas"></div></body></html>"#;
 
 /// A canvas on the primary window showing `document`.
-fn shell_canvas(document: acacia_ui_core::CompiledUIDocument) -> UiCanvas {
+fn shell_canvas(document: acacia_ui_core::CompiledUIDocument) -> UICanvas {
     let handle = Handle::new(AssetId::new());
     assert!(handle.set_loading());
     assert!(handle.set_loaded(document));
-    UiCanvas {
+    UICanvas {
         document: handle,
         mode: RenderMode::ScreenSpaceOverlay,
         scale_mode: CanvasScaleMode::ConstantPixelSize,
@@ -147,7 +147,7 @@ fn preview() -> (tempfile::TempDir, SessionThread, App) {
         .insert_resource(FrameDemand::new(FrameUpdateMode::OnDemand, FrameRenderMode::OnDemand));
     app.world.insert_resource(UIDocumentStore::new());
     app.world.insert_resource(UIScriptActionCursor::new());
-    app.world.register_event::<UiActionEvent>();
+    app.world.register_event::<UIActionEvent>();
     app.world.insert_resource(thread.handle());
     app.world.insert_resource(UIDesignerMount::default());
     let host = app.world.spawn();
@@ -166,17 +166,17 @@ fn preview() -> (tempfile::TempDir, SessionThread, App) {
 
 /// Run one frame of the designer and the canvas sync, and return the mount
 /// actions the editor reads for the preview canvas, in order.
-fn frame(app: &mut App) -> Vec<UiEventPhase> {
+fn frame(app: &mut App) -> Vec<UIEventPhase> {
     sync_designer_canvas(&mut app.world);
     ui_canvas_sync_system(&mut app.world);
     ui_script_action_publish_system(&mut app.world);
     let canvas = app.world.resource::<UIDesignerMount>().canvas;
     app.world
-        .read_events::<UiActionEvent>()
+        .read_events::<UIActionEvent>()
         .map(|events| {
             events
                 .iter()
-                .filter(|event| Some(event.canvas) == canvas && event.what().0 == UiEventId::Mount)
+                .filter(|event| Some(event.canvas) == canvas && event.what().0 == UIEventId::Mount)
                 .map(|event| event.what().1)
                 .collect()
         })
@@ -187,7 +187,7 @@ fn frame(app: &mut App) -> Vec<UiEventPhase> {
 /// mounted on it and its stylesheet has been given to it.
 fn previewing_first(app: &mut App) -> Entity {
     assert_eq!(frame(app), [], "the shell mounts");
-    assert_eq!(frame(app), [UiEventPhase::Start], "the preview mounts");
+    assert_eq!(frame(app), [UIEventPhase::Start], "the preview mounts");
     assert_eq!(frame(app), [], "the preview's stylesheet is given to it");
     let canvas = app.world.resource::<UIDesignerMount>().canvas.unwrap();
     assert_eq!(linked_sheets(app, canvas), [parsed(FIRST_CSS)]);
@@ -232,7 +232,7 @@ fn previewing_another_document_unmounts_the_old_one_and_mounts_the_new_one() {
         .document_path = "ui/second.html".into();
     assert_eq!(
         frame(&mut app),
-        [UiEventPhase::End, UiEventPhase::Start],
+        [UIEventPhase::End, UIEventPhase::Start],
         "the old document unmounts before the new one mounts"
     );
     assert_eq!(app.world.resource::<UIDesignerMount>().canvas, Some(canvas));

@@ -1,4 +1,4 @@
-use acacia_ui_api::UiImageSampler;
+use acacia_ui_api::UIImageSampler;
 use acacia_ui_paint::{
     UIBackgroundImageLayout, UIBackgroundPositionAxis, UIBackgroundSize, UIBackgroundSizeValue, UIImageLength,
     UIObjectImageLayout, UITextInstance,
@@ -104,7 +104,7 @@ pub fn ui_object_image_layout(style: &ComputedStyle) -> UIObjectImageLayout {
 }
 
 /// The sampler policy an element's images are filtered with.
-pub fn ui_image_sampler(value: UiImageSampler) -> UiImageSampler {
+pub fn ui_image_sampler(value: UIImageSampler) -> UIImageSampler {
     value
 }
 
@@ -125,7 +125,7 @@ impl crate::MountedUIInstance {
     /// unknown-size fallback. Runtime placement overrides remain authoritative.
     pub fn image_position(
         &self,
-        element: acacia_ui_api::UiElementId,
+        element: acacia_ui_api::UIElementId,
         background: bool,
         metrics: Option<&acacia_ui_paint::UIImageMetrics>,
     ) -> Result<[f32; 2], crate::UIHandleRefusal> {

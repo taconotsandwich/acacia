@@ -9,16 +9,16 @@
 // -----------------------------------------------------------------------
 
 use acacia_ui_api::{
-    UiLengthPercentage, UiLengthPercentageUnit, UiPopupAlignment, UiPopupPlacement, UiPopupSide,
+    UILengthPercentage, UILengthPercentageUnit, UIPopupAlignment, UIPopupPlacement, UIPopupSide,
 };
 
 
 /// Below the anchor, against its start edge, hard against it.
-pub const BELOW: UiPopupPlacement = UiPopupPlacement {
-    side: UiPopupSide::Bottom,
-    alignment: UiPopupAlignment::Start,
-    offset: UiLengthPercentage {
+pub const BELOW: UIPopupPlacement = UIPopupPlacement {
+    side: UIPopupSide::Bottom,
+    alignment: UIPopupAlignment::Start,
+    offset: UILengthPercentage {
         value: 0.0,
-        unit: UiLengthPercentageUnit::Px,
+        unit: UILengthPercentageUnit::Px,
     },
 };

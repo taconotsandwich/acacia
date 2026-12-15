@@ -50,7 +50,7 @@ fn unclaimed_keys_keep_the_existing_navigation_and_activation() {
         let mut commanded = Vec::new();
         for held in [&[key][..], &[][..]] {
             hold_keys(&mut world, held);
-            commanded.push(frame_kinds(&world).contains(&(UiEventId::Command, UiEventPhase::End)));
+            commanded.push(frame_kinds(&world).contains(&(UIEventId::Command, UIEventPhase::End)));
         }
         assert_eq!(commanded, [!on_release, on_release], "{key}");
     }
@@ -72,7 +72,7 @@ fn key_claims_leave_authored_shortcuts_unchanged() {
     }
     hold_keys(&mut world, &["ControlLeft", "KeyS"]);
     assert_eq!(
-        addressed(&world, (UiEventId::Command, UiEventPhase::End)),
+        addressed(&world, (UIEventId::Command, UIEventPhase::End)),
         vec![(canvas, node_index(&world, canvas, "#right"))]
     );
     assert_eq!(focused(&world, canvas), Some(target));
@@ -82,7 +82,7 @@ fn key_claims_leave_authored_shortcuts_unchanged() {
 /// the keys named one by one.
 fn reported_claims(world: &mut World) -> (bool, Vec<String>) {
     publish_ui_context_claims(world);
-    let port = world.resource::<UiInputPort>();
+    let port = world.resource::<UIInputPort>();
     let report = port
         .reports
         .iter()

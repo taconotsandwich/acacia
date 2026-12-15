@@ -1,5 +1,5 @@
 use super::*;
-use acacia_ui_api::UiDrawKind;
+use acacia_ui_api::UIDrawKind;
 use acacia_ui_mount::test_support::systems::draw_list::{DOC, LIME, RED, WHITE, item, replace};
 use acacia_ui_mount::{UIDrawItem, presentation_draw_list};
 
@@ -10,10 +10,10 @@ pub fn a_draw_list_paints_its_shapes_in_order_and_its_text_over_them() {
     let items = vec![
         UIDrawItem {
             stroke_width: 2.0,
-            ..item(UiDrawKind::Rect, [5.0, 5.0, 20.0, 20.0], LIME, "")
+            ..item(UIDrawKind::Rect, [5.0, 5.0, 20.0, 20.0], LIME, "")
         },
-        item(UiDrawKind::Path, [40.0, 0.0, 0.0, 0.0], RED, "M 0 0 H 10 V 10 Z"),
-        item(UiDrawKind::Text, [0.0, 60.0, 0.0, 0.0], WHITE, "Hi"),
+        item(UIDrawKind::Path, [40.0, 0.0, 0.0, 0.0], RED, "M 0 0 H 10 V 10 Z"),
+        item(UIDrawKind::Text, [0.0, 60.0, 0.0, 0.0], WHITE, "Hi"),
     ];
     assert_eq!(replace(&mut world, entity, "draw", items), Ok(true));
     ui_paint_system(&mut world);
@@ -46,7 +46,7 @@ pub fn a_draw_list_paints_its_shapes_in_order_and_its_text_over_them() {
 /// element's font changes.
 pub fn draw_list_text_follows_the_element_font() {
     let (mut world, entity) = input_canvas(DOC, 200, 200);
-    let items = vec![item(UiDrawKind::Text, [0.0; 4], WHITE, "Hi")];
+    let items = vec![item(UIDrawKind::Text, [0.0; 4], WHITE, "Hi")];
     assert_eq!(replace(&mut world, entity, "draw", items), Ok(true));
     ui_paint_system(&mut world);
     let weight = |world: &acacia_ecs::World| {
@@ -77,7 +77,7 @@ pub fn draw_list_text_follows_the_element_font() {
 /// holds changes nothing.
 pub fn an_empty_list_clears_what_the_element_drew() {
     let (mut world, entity) = input_canvas(DOC, 200, 200);
-    let items = vec![item(UiDrawKind::Rect, [0.0, 0.0, 10.0, 10.0], LIME, "")];
+    let items = vec![item(UIDrawKind::Rect, [0.0, 0.0, 10.0, 10.0], LIME, "")];
     assert_eq!(replace(&mut world, entity, "draw", items.clone()), Ok(true));
     assert_eq!(replace(&mut world, entity, "draw", items), Ok(false));
     ui_paint_system(&mut world);
@@ -94,7 +94,7 @@ pub fn an_empty_list_clears_what_the_element_drew() {
 /// Text items with a positive bounds width wrap across lines at that width.
 pub fn draw_list_text_wraps_within_positive_bounds_width() {
     let (mut world, entity) = input_canvas(DOC, 200, 200);
-    let items = vec![item(UiDrawKind::Text, [0.0, 0.0, 24.0, 0.0], WHITE, "alpha beta gamma")];
+    let items = vec![item(UIDrawKind::Text, [0.0, 0.0, 24.0, 0.0], WHITE, "alpha beta gamma")];
     assert_eq!(replace(&mut world, entity, "draw", items), Ok(true));
     ui_paint_system(&mut world);
 

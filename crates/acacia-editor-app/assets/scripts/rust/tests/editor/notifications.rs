@@ -25,7 +25,7 @@ pub(super) fn toasts(app: &App, entity: acacia_core::Entity) -> Vec<(String, boo
             .width
             .get()
     };
-    acacia_ui_mount::presentation_collection(document, acacia_ui_api::UiCollectionId::from_name("notifications"))
+    acacia_ui_mount::presentation_collection(document, acacia_ui_api::UICollectionId::from_name("notifications"))
         .unwrap()
         .iter()
         .map(|row| {
@@ -143,7 +143,7 @@ fn notifications_mount_once_and_dismiss_by_their_stable_key() {
         assert!(
             acacia_ui_mount::presentation_collection(
                 document,
-                acacia_ui_api::UiCollectionId::from_name("notifications")
+                acacia_ui_api::UICollectionId::from_name("notifications")
             )
             .unwrap()
             .is_empty()
@@ -254,7 +254,7 @@ fn rejected_edits_show_a_toast_without_resizing_the_workspace() {
         let document = store.get(entity).unwrap();
         let notifications = acacia_ui_mount::presentation_collection(
             document,
-            acacia_ui_api::UiCollectionId::from_name("notifications"),
+            acacia_ui_api::UICollectionId::from_name("notifications"),
         )
         .unwrap();
         assert_eq!(notifications.len(), 1);

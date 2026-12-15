@@ -9,8 +9,8 @@ pub(crate) use structure::restyle_structural_readers;
 use acacia_core::{ClockId, Entity};
 use acacia_ecs::{Resource, World};
 use acacia_loader::AssetServer;
-use acacia_ui_api::UiElementId;
-use acacia_ui_api::motion::{UiKeyframeTrackInput, UiMotionHost, UiMotionPort, UiTransitionCandidate};
+use acacia_ui_api::UIElementId;
+use acacia_ui_api::motion::{UIKeyframeTrackInput, UIMotionHost, UIMotionPort, UITransitionCandidate};
 use acacia_ui_layout::DirtyFlags;
 use acacia_ui_style::{
     ColorScheme, ComputedStyle, Display, HoverKind, MediaEnvironment, OverflowAxes, PointerPrecision, Position,
@@ -184,29 +184,29 @@ pub fn ui_css_restyle_system(world: &mut World) {
 // ---------------------------------------------------------------------------
 
 pub(crate) struct ElementMotionUpdate {
-    pub element: UiElementId,
+    pub element: UIElementId,
     pub check_transitions: bool,
-    pub transitions: Vec<UiTransitionCandidate>,
-    pub animations: Vec<UiKeyframeTrackInput>,
+    pub transitions: Vec<UITransitionCandidate>,
+    pub animations: Vec<UIKeyframeTrackInput>,
 }
 
 pub(crate) struct CanvasMotionBatch {
     pub canvas: Entity,
     pub clock: ClockId,
     pub reduced_motion: bool,
-    pub active_transition_elements: Vec<UiElementId>,
+    pub active_transition_elements: Vec<UIElementId>,
     pub elements: Vec<ElementMotionUpdate>,
 }
 
 pub(crate) fn begin_motion_batches(
     world: &World,
     preferences: UIMediaPreferences,
-) -> (Option<&'static dyn UiMotionHost>, Vec<CanvasMotionBatch>) {
+) -> (Option<&'static dyn UIMotionHost>, Vec<CanvasMotionBatch>) {
     let Some(host) = world
-        .get_resource::<UiMotionPort>()
+        .get_resource::<UIMotionPort>()
         .as_deref()
         .copied()
-        .map(UiMotionPort::host)
+        .map(UIMotionPort::host)
     else {
         return (None, Vec::new());
     };
@@ -229,7 +229,7 @@ pub(crate) fn begin_motion_batches(
 
 pub(crate) fn flush_motion_batches(
     world: &mut World,
-    host: Option<&'static dyn UiMotionHost>,
+    host: Option<&'static dyn UIMotionHost>,
     batches: &[CanvasMotionBatch],
 ) {
     let Some(host) = host else {

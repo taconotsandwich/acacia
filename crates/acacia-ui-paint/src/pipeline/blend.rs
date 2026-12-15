@@ -8,7 +8,7 @@
 
 use acacia_gpu::{GpuDevice, GpuError};
 use acacia_rhi::{BlendComponent, BlendFactor, BlendOperation, BlendState};
-use acacia_ui_api::UiBlendMode;
+use acacia_ui_api::UIBlendMode;
 
 /// One blend's composite, in each kind of pass a layer is composited in.
 pub struct UICompositeFlavours {
@@ -131,25 +131,25 @@ impl UICompositePipelines {
     ///
     /// Every mode the shader blends itself is laid down with OVER, as an
     /// unblended layer is.
-    pub fn for_blend(&self, mode: UiBlendMode) -> &UICompositeFlavours {
+    pub fn for_blend(&self, mode: UIBlendMode) -> &UICompositeFlavours {
         match mode {
-            UiBlendMode::Multiply => &self.multiply,
-            UiBlendMode::Screen => &self.screen,
-            UiBlendMode::PlusLighter => &self.plus_lighter,
-            UiBlendMode::Darken => &self.darken,
-            UiBlendMode::Lighten => &self.lighten,
-            UiBlendMode::Normal
-            | UiBlendMode::Overlay
-            | UiBlendMode::ColorDodge
-            | UiBlendMode::ColorBurn
-            | UiBlendMode::HardLight
-            | UiBlendMode::SoftLight
-            | UiBlendMode::Difference
-            | UiBlendMode::Exclusion
-            | UiBlendMode::Hue
-            | UiBlendMode::Saturation
-            | UiBlendMode::Color
-            | UiBlendMode::Luminosity => &self.over,
+            UIBlendMode::Multiply => &self.multiply,
+            UIBlendMode::Screen => &self.screen,
+            UIBlendMode::PlusLighter => &self.plus_lighter,
+            UIBlendMode::Darken => &self.darken,
+            UIBlendMode::Lighten => &self.lighten,
+            UIBlendMode::Normal
+            | UIBlendMode::Overlay
+            | UIBlendMode::ColorDodge
+            | UIBlendMode::ColorBurn
+            | UIBlendMode::HardLight
+            | UIBlendMode::SoftLight
+            | UIBlendMode::Difference
+            | UIBlendMode::Exclusion
+            | UIBlendMode::Hue
+            | UIBlendMode::Saturation
+            | UIBlendMode::Color
+            | UIBlendMode::Luminosity => &self.over,
         }
     }
 }

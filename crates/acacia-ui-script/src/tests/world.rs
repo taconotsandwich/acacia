@@ -19,11 +19,11 @@ fn world(html: &str) -> (World, Entity) {
     world.insert_resource(acacia_ui_mount::systems::UIFrameContext::default());
     world.insert_resource(UIDocumentStore::new());
     world.insert_resource(EngineEventQueue::new());
-    world.insert_resource(UiPresentationCommands::new());
-    world.insert_resource(UiPresentationSnapshot::new());
+    world.insert_resource(UIPresentationCommands::new());
+    world.insert_resource(UIPresentationSnapshot::new());
     world.insert_resource(UIScriptActionCursor::new());
     world.insert_resource(UIScriptCommandResults::default());
-    world.register_event::<UiActionEvent>();
+    world.register_event::<UIActionEvent>();
     let canvas = add_canvas(&mut world, html, PRIMARY_WINDOW_ID, 0);
     frame(&mut world);
     (world, canvas)
@@ -78,12 +78,12 @@ fn frame(world: &mut World) {
 }
 
 /// Write into the command queue the way a script's `Update` writes into it.
-fn queue<T>(world: &mut World, write: impl FnOnce(&mut UiPresentationCommands) -> T) -> T {
-    write(world.resource_mut::<UiPresentationCommands>())
+fn queue<T>(world: &mut World, write: impl FnOnce(&mut UIPresentationCommands) -> T) -> T {
+    write(world.resource_mut::<UIPresentationCommands>())
 }
 
 /// The identity of the element an authored id names on `canvas`.
-fn element(world: &World, canvas: Entity, authored_id: &str) -> UiElementId {
+fn element(world: &World, canvas: Entity, authored_id: &str) -> UIElementId {
     world
         .resource::<UIDocumentStore>()
         .get(canvas)
@@ -93,7 +93,7 @@ fn element(world: &World, canvas: Entity, authored_id: &str) -> UiElementId {
 }
 
 /// The document instance `canvas` mounts.
-fn instance(world: &World, canvas: Entity) -> UiDocumentInstanceId {
+fn instance(world: &World, canvas: Entity) -> UIDocumentInstanceId {
     world
         .resource::<UIDocumentStore>()
         .get(canvas)
@@ -102,12 +102,12 @@ fn instance(world: &World, canvas: Entity) -> UiDocumentInstanceId {
 }
 
 /// The snapshot the last frame published.
-fn snapshot(world: &World) -> acacia_ecs::Borrow<'_, UiPresentationSnapshot> {
-    world.resource::<UiPresentationSnapshot>()
+fn snapshot(world: &World) -> acacia_ecs::Borrow<'_, UIPresentationSnapshot> {
+    world.resource::<UIPresentationSnapshot>()
 }
 
 /// What the last frame published for one command.
-fn outcome(world: &World, command: UiCommandId) -> Result<UiCommandResultValueData, UiCommandError> {
+fn outcome(world: &World, command: UICommandId) -> Result<UICommandResultValueData, UICommandError> {
     let published = snapshot(world);
     let result = published
         .result(command)
@@ -119,12 +119,12 @@ fn outcome(world: &World, command: UiCommandId) -> Result<UiCommandResultValueDa
 }
 
 /// The value one served command produced.
-fn served(world: &World, command: UiCommandId) -> UiCommandResultValueData {
+fn served(world: &World, command: UICommandId) -> UICommandResultValueData {
     outcome(world, command).unwrap_or_else(|error| panic!("{command:?} was refused: {error:?}"))
 }
 
 /// Why one command was refused.
-fn refused(world: &World, command: UiCommandId) -> UiCommandError {
+fn refused(world: &World, command: UICommandId) -> UICommandError {
     match outcome(world, command) {
         Err(error) => error,
         Ok(value) => panic!("{command:?} was served: {value:?}"),
@@ -132,14 +132,14 @@ fn refused(world: &World, command: UiCommandId) -> UiCommandError {
 }
 
 /// The text a served read carries, out of the snapshot's own arena.
-fn served_text(world: &World, command: UiCommandId) -> String {
+fn served_text(world: &World, command: UICommandId) -> String {
     let text = match served(world, command) {
-        UiCommandResultValueData::Property(value) => match value.data() {
-            Ok(UiPropertyValueData::String(text)) => text,
+        UICommandResultValueData::Property(value) => match value.data() {
+            Ok(UIPropertyValueData::String(text)) => text,
             other => panic!("expected a string, got {other:?}"),
         },
-        UiCommandResultValueData::Value(value) => match value.data() {
-            Ok(UiValueData::Text(text)) => text,
+        UICommandResultValueData::Value(value) => match value.data() {
+            Ok(UIValueData::Text(text)) => text,
             other => panic!("expected text, got {other:?}"),
         },
         other => panic!("expected text, got {other:?}"),

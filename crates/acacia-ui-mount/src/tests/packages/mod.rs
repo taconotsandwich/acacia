@@ -1,11 +1,11 @@
 use acacia_api_desc::DescriptorKey;
-use acacia_ui_api::{UiAuthoringEntryKind, UiAuthoringFragment};
+use acacia_ui_api::{UIAuthoringEntryKind, UIAuthoringFragment};
 use acacia_ui_core::CompiledUIDocument;
 
 use crate::packages::{UIPackageDescriptor, UIPackageRefusal, UIPackageRegistry};
 
-fn fragment(owner: &str, schema_version: u32, extension: Option<&str>) -> UiAuthoringFragment {
-    let mut fragment = UiAuthoringFragment::new(
+fn fragment(owner: &str, schema_version: u32, extension: Option<&str>) -> UIAuthoringFragment {
+    let mut fragment = UIAuthoringFragment::new(
         DescriptorKey::new(owner).expect("owner is a descriptor key"),
         schema_version,
     );
@@ -14,7 +14,7 @@ fn fragment(owner: &str, schema_version: u32, extension: Option<&str>) -> UiAuth
             fragment.with_runtime_extension(DescriptorKey::new(extension).expect("extension is a descriptor key"));
     }
     fragment
-        .package_entry(UiAuthoringEntryKind::Element, "video", "video_ui")
+        .package_entry(UIAuthoringEntryKind::Element, "video", "video_ui")
         .expect("video is a descriptor name")
 }
 
@@ -118,7 +118,7 @@ fn a_package_without_the_documents_extension_is_refused() {
 /// the manifest its build assembled, projected into the document a canvas
 /// mounts. What it needs is what the compiler wrote into it, not a list a test
 /// made up.
-fn required_by_compiled_document(manifest_fragment: &UiAuthoringFragment) -> CompiledUIDocument {
+fn required_by_compiled_document(manifest_fragment: &UIAuthoringFragment) -> CompiledUIDocument {
     let manifest = acacia_ui_compiler::assemble_authoring_manifest(std::slice::from_ref(manifest_fragment))
         .expect("one package merges with the engine");
     acacia_ui_compiler::compile_ui_document(

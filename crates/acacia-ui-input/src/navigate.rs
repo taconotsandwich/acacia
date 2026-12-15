@@ -6,7 +6,7 @@
 //! lands on a text field with its text selected.
 
 use acacia_core::Entity;
-use acacia_ui_api::{UiActionModifiers, UiFocusDirection};
+use acacia_ui_api::{UIActionModifiers, UIFocusDirection};
 
 use acacia_ui_mount::systems::focus::order::{
     collection_focus_step, focus_step, is_sequential, radio_step, window_step,
@@ -38,7 +38,7 @@ pub(super) fn answers_directions(view: MountedDom<'_>, focused: Option<u32>) -> 
 pub(super) struct Navigation {
     /// The canvas whose focus moves.
     pub(super) canvas: Entity,
-    pub(super) step: UiFocusDirection,
+    pub(super) step: UIFocusDirection,
     /// Where on `canvas` Tab lands, read from the window's whole order. An
     /// arrow is answered from the canvas's own layout and names nothing here.
     pub(super) to: Option<u32>,
@@ -54,7 +54,7 @@ pub(super) fn plan(
     store: &UIDocumentStore,
     screens: Option<&acacia_ui_mount::screen_flow::UIScreenStack>,
     canvases: &[Entity],
-    step: Option<UiFocusDirection>,
+    step: Option<UIFocusDirection>,
 ) -> Option<Navigation> {
     let step = step?;
     let canvas = answering_canvas_with_screens(store, screens, canvases)?;
@@ -100,11 +100,11 @@ pub(super) fn apply(
     state: &mut MountedUIInstance,
     mut stream: Option<&mut UIActionSink<'_>>,
     window: WindowId,
-    modifiers: UiActionModifiers,
+    modifiers: UIActionModifiers,
     navigation: Navigation,
 ) -> bool {
     let Navigation { canvas, step, to } = navigation;
-    if matches!(step, UiFocusDirection::Left | UiFocusDirection::Right)
+    if matches!(step, UIFocusDirection::Left | UIFocusDirection::Right)
         && state
             .focused_node
             .is_some_and(|node| control_kind(state.view(), node) == Some(ControlKind::Disclosure))

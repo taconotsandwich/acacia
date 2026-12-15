@@ -2,7 +2,7 @@ use std::collections::HashMap;
 
 use acacia_app::{App, MinimalPlugins};
 use acacia_ecs::Name;
-use acacia_ui_api::UiAuthoringEntryKind;
+use acacia_ui_api::UIAuthoringEntryKind;
 use acacia_ui_mount::{UIMountedExtensions, UIPackageRegistry};
 
 use super::*;
@@ -24,13 +24,13 @@ fn vfx_authoring_fragment_declares_element_and_camera_attribute() {
         fragment
             .entries()
             .iter()
-            .any(|entry| entry.kind() == UiAuthoringEntryKind::Element && entry.name() == "acacia-vfx")
+            .any(|entry| entry.kind() == UIAuthoringEntryKind::Element && entry.name() == "acacia-vfx")
     );
     assert!(
         fragment
             .entries()
             .iter()
-            .any(|entry| entry.kind() == UiAuthoringEntryKind::Attribute && entry.name() == "camera")
+            .any(|entry| entry.kind() == UIAuthoringEntryKind::Attribute && entry.name() == "camera")
     );
 }
 

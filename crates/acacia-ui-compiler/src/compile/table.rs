@@ -1,5 +1,5 @@
 use super::*;
-use acacia_ui_api::UiCollectionFieldId;
+use acacia_ui_api::UICollectionFieldId;
 use acacia_ui_core::compiled::table::{CompiledTable, CompiledTableColumn};
 
 /// The attribute naming the collection field a `<th>` displays.
@@ -121,7 +121,7 @@ impl DocumentBuilder<'_> {
                 explicit_names.push(name.clone());
             }
 
-            let field = UiCollectionFieldId::from_name(&field_name);
+            let field = UICollectionFieldId::from_name(&field_name);
             if !self.item_bindings.iter().any(|binding| {
                 binding.template == template_idx
                     && binding.source == acacia_ui_core::compiled::CompiledItemSource::Field(field)

@@ -82,7 +82,7 @@ impl crate::mounted::MountedUIInstance {
     /// or changing the authored document.
     pub fn image_style(
         &self,
-        element: acacia_ui_api::UiElementId,
+        element: acacia_ui_api::UIElementId,
     ) -> Result<acacia_ui_paint::UIObjectImageLayout, crate::mounted::UIHandleRefusal> {
         let node = self.resolve(element)?;
         Ok(crate::systems::geometry::image_values::ui_object_image_layout(
@@ -94,7 +94,7 @@ impl crate::mounted::MountedUIInstance {
     /// ancestor clips, and target window. An unknown layout remains visible.
     pub fn picture_is_visible(
         &self,
-        element: acacia_ui_api::UiElementId,
+        element: acacia_ui_api::UIElementId,
         windows: Option<&acacia_window::Windows>,
     ) -> Result<bool, crate::mounted::UIHandleRefusal> {
         let node = self.resolve(element)?;

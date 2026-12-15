@@ -1,4 +1,4 @@
-use acacia_ui_api::UiImageSampler;
+use acacia_ui_api::UIImageSampler;
 
 use crate::clip::{ClipId, ClipTree};
 use crate::instance::{
@@ -147,7 +147,7 @@ impl UIPainter {
             placement: UIImagePlacement::Authored,
             // An immediate-mode caller hands paint a quad and its UVs, not a
             // style, so it gets the initial policy.
-            sampler: UiImageSampler::default(),
+            sampler: UIImageSampler::default(),
         });
     }
 

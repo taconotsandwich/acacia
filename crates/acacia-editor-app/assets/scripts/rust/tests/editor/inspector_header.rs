@@ -8,7 +8,7 @@ use acacia_editor_ui::{
     platform::{EditorPlatform, PlatformRequest},
     thumbnails::EditorThumbnails,
 };
-use acacia_ui_api::UiElementId;
+use acacia_ui_api::UIElementId;
 
 const ICON: &str = "assets/icons/health.png";
 pub(super) const HELP: &str = "https://docs.example.com/health";
@@ -65,13 +65,13 @@ pub(super) fn headers(thread: &SessionThread) -> (InspectorRow, InspectorRow) {
     (header(true), header(false))
 }
 
-fn hidden(app: &App, entity: acacia_core::Entity, element: UiElementId) -> bool {
+fn hidden(app: &App, entity: acacia_core::Entity, element: UIElementId) -> bool {
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     document.style(document.resolve(element).unwrap()).visibility == acacia_ui_style::Visibility::Hidden
 }
 
-fn rect(app: &App, entity: acacia_core::Entity, element: UiElementId) -> acacia_ui_api::UiElementRect {
+fn rect(app: &App, entity: acacia_core::Entity, element: UIElementId) -> acacia_ui_api::UIElementRect {
     let store = app.world.resource::<UIDocumentStore>();
     acacia_ui_mount::presentation_element_rect(&app.world, store.get(entity).unwrap(), element).unwrap()
 }
@@ -139,7 +139,7 @@ fn a_section_header_draws_its_components_icon_or_the_default() {
     thread.stop().unwrap();
 }
 
-fn visible(app: &App, entity: acacia_core::Entity, element: UiElementId) -> bool {
+fn visible(app: &App, entity: acacia_core::Entity, element: UIElementId) -> bool {
     let store = app.world.resource::<UIDocumentStore>();
     acacia_ui_mount::presentation_visible(store.get(entity).unwrap(), element).unwrap()
 }
@@ -155,7 +155,7 @@ fn section_headers_stay_inside_the_fields_list() {
         .unwrap()
         .element_handle("inspector-fields")
         .unwrap();
-    let snapshot = app.world.resource::<acacia_ui_script::UiPresentationSnapshot>();
+    let snapshot = app.world.resource::<acacia_ui_script::UIPresentationSnapshot>();
     assert_eq!(
         snapshot.element(fields).unwrap().scroll_extent_x.get(),
         0.0,

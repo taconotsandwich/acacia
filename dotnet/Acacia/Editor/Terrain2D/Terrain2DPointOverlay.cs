@@ -35,12 +35,12 @@ internal sealed class Terrain2DPointOverlay : EditorOverlay
         content.Load("package://acacia-terrain2d/PointOverlay.html");
         content.OnAction("point-overlay", action =>
         {
-            if (action.Is(UiEventId.Mount, UiEventPhase.Start))
+            if (action.Is(UIEventId.Mount, UIEventPhase.Start))
             {
                 mounted = true;
                 Refresh(force: true);
             }
-            else if (action.Is(UiEventId.Mount))
+            else if (action.Is(UIEventId.Mount))
                 mounted = false;
         });
         foreach (string field in Fields)
@@ -50,13 +50,13 @@ internal sealed class Terrain2DPointOverlay : EditorOverlay
             var mode = (ShapeTangentMode)index;
             content.OnAction(Modes[index], action =>
             {
-                if (action.Is(UiEventId.Click) && CanEdit(action) is { } current && current.Point.Mode != mode)
+                if (action.Is(UIEventId.Click) && CanEdit(action) is { } current && current.Point.Mode != mode)
                     Apply(current, current.Tool.PointWithMode(current.Index, mode));
             });
         }
         content.OnAction("point-corner", action =>
         {
-            if (action.Is(UiEventId.Change) && action.Payload is UiActionPayload.Value { Data: UiValue.Boolean value }
+            if (action.Is(UIEventId.Change) && action.Payload is UIActionPayload.Value { Data: UIValue.Boolean value }
                 && CanEdit(action) is { } current)
                 Apply(current, current.Point with { Corner = value.Value });
         });
@@ -135,7 +135,7 @@ internal sealed class Terrain2DPointOverlay : EditorOverlay
             gui.Presentation.TrySetEnabled(element, enabled);
     }
 
-    private Target? CanEdit(UiActionEvent action)
+    private Target? CanEdit(UIActionEvent action)
     {
         var previous = target;
         Refresh();
@@ -146,16 +146,16 @@ internal sealed class Terrain2DPointOverlay : EditorOverlay
         return current;
     }
 
-    private void EditField(UiActionEvent action)
+    private void EditField(UIActionEvent action)
     {
         if (CanEdit(action) is not { } current)
             return;
-        if (action.Is(UiEventId.Input)
-            && action.Payload is UiActionPayload.Value { Data: UiValue.Text text })
+        if (action.Is(UIEventId.Input)
+            && action.Payload is UIActionPayload.Value { Data: UIValue.Text text })
             drafts[action.AuthoredId] = text.Value;
-        else if (action.Is(UiEventId.Submit, UiEventPhase.Cancel))
+        else if (action.Is(UIEventId.Submit, UIEventPhase.Cancel))
             Refresh(force: true);
-        else if (action.Is(UiEventId.Submit) || action.Is(UiEventId.Focus))
+        else if (action.Is(UIEventId.Submit) || action.Is(UIEventId.Focus))
         {
             if (drafts.Remove(action.AuthoredId, out var draft) && TryEdit(current.Point, action.AuthoredId, draft, out var point))
                 Apply(current, point);

@@ -1,8 +1,8 @@
 use std::collections::BTreeMap;
 
 use acacia_editor::state::AssetEntry;
-use acacia_ui_api::UiElementId;
-use acacia_ui_script::{UiPresentationCommands, UiPresentationSnapshot};
+use acacia_ui_api::UIElementId;
+use acacia_ui_script::{UIPresentationCommands, UIPresentationSnapshot};
 
 use crate::{
     collection_elements::CollectionElements,
@@ -24,24 +24,24 @@ pub struct IconImages {
 }
 
 pub struct IconView<'a> {
-    pub view: Option<UiElementId>,
+    pub view: Option<UIElementId>,
     pub image: &'a str,
     pub container: &'a str,
 }
 
 impl IconImages {
-    pub fn poll(&mut self, snapshot: &UiPresentationSnapshot) -> Vec<UiElementId> {
+    pub fn poll(&mut self, snapshot: &UIPresentationSnapshot) -> Vec<UIElementId> {
         self.elements.poll(snapshot)
     }
 
-    pub fn clear(&mut self, commands: &mut UiPresentationCommands) {
+    pub fn clear(&mut self, commands: &mut UIPresentationCommands) {
         self.elements.clear(commands);
         self.assets.clear();
         self.viewport = None;
         self.refresh = false;
     }
 
-    pub fn observe(&mut self, snapshot: &UiPresentationSnapshot, view: Option<UiElementId>) -> bool {
+    pub fn observe(&mut self, snapshot: &UIPresentationSnapshot, view: Option<UIElementId>) -> bool {
         let viewport = view
             .and_then(|view| snapshot.element(view))
             .filter(|record| record.visible.get())
@@ -59,7 +59,7 @@ impl IconImages {
 
     pub fn publish<'a>(
         &mut self,
-        commands: &mut UiPresentationCommands,
+        commands: &mut UIPresentationCommands,
         view: IconView<'_>,
         icons: impl IntoIterator<Item = (&'a str, &'a str)>,
         assets: &[AssetEntry],
@@ -91,8 +91,8 @@ impl IconImages {
     pub fn thumbnails(
         &self,
         canvas: acacia_core::Entity,
-        snapshot: &UiPresentationSnapshot,
-        clip: Option<UiElementId>,
+        snapshot: &UIPresentationSnapshot,
+        clip: Option<UIElementId>,
         project: &str,
     ) -> Vec<ThumbnailTarget> {
         let Some(clip) = thumbnails::clip(snapshot, clip) else {

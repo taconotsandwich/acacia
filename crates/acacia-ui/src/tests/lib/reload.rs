@@ -12,8 +12,8 @@ fn loaded_document_handle(markup: &str) -> Handle<CompiledUIDocument> {
     handle
 }
 
-fn overlay_canvas(handle: Handle<CompiledUIDocument>) -> UiCanvas {
-    UiCanvas {
+fn overlay_canvas(handle: Handle<CompiledUIDocument>) -> UICanvas {
+    UICanvas {
         document: handle,
         mode: RenderMode::ScreenSpaceOverlay,
         scale_mode: CanvasScaleMode::ConstantPixelSize,
@@ -45,7 +45,7 @@ fn world_with_mounted_canvas(
 ) {
     let mut world = acacia_ecs::World::new();
     world.register_event::<AssetEvent>();
-    world.register_component::<UiCanvas>("UiCanvas");
+    world.register_component::<UICanvas>("UICanvas");
     world.insert_resource(UIDocumentStore::new());
 
     let handle = loaded_document_handle(markup);

@@ -21,7 +21,7 @@ struct UIGradientInstance {
 
 @group(0) @binding(0) var<uniform> view: mat4x4<f32>;
 @group(0) @binding(1) var<storage, read> instances: array<UIGradientInstance>;
-@group(1) @binding(0) var<storage, read> gradient_stops: array<UiGradientStop>;
+@group(1) @binding(0) var<storage, read> gradient_stops: array<UIGradientStop>;
 
 struct VertexOutput {
     @builtin(position) clip_position: vec4<f32>,

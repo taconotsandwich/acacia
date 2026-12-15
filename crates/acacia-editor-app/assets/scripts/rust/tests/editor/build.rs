@@ -49,7 +49,7 @@ fn click(app: &mut App, entity: acacia_core::Entity, id: &str) {
     click_at(app, point);
 }
 
-fn rect(app: &App, entity: acacia_core::Entity, id: &str) -> acacia_ui_api::UiElementRect {
+fn rect(app: &App, entity: acacia_core::Entity, id: &str) -> acacia_ui_api::UIElementRect {
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     acacia_ui_mount::presentation_element_rect(&app.world, document, document.element_handle(id).unwrap()).unwrap()

@@ -11,7 +11,7 @@
 //! anchored to a box that is back in its author's flow.
 
 use acacia_core::Entity;
-use acacia_ui_api::{UiActionModifiers, UiCommandError, UiElementId, UiPopupReason};
+use acacia_ui_api::{UIActionModifiers, UICommandError, UIElementId, UIPopupReason};
 
 use super::element_of;
 use crate::MountedUIInstance;
@@ -28,9 +28,9 @@ pub fn try_presentation_open_popup(
     state: &mut MountedUIInstance,
     stream: Option<&mut UIActionSink<'_>>,
     canvas: Entity,
-    element: UiElementId,
-    anchor: Option<UiElementId>,
-) -> Result<bool, UiCommandError> {
+    element: UIElementId,
+    anchor: Option<UIElementId>,
+) -> Result<bool, UICommandError> {
     try_open(state, stream, canvas, element, anchor, false)
 }
 
@@ -39,9 +39,9 @@ pub fn try_presentation_open_modal(
     state: &mut MountedUIInstance,
     stream: Option<&mut UIActionSink<'_>>,
     canvas: Entity,
-    element: UiElementId,
-    anchor: Option<UiElementId>,
-) -> Result<bool, UiCommandError> {
+    element: UIElementId,
+    anchor: Option<UIElementId>,
+) -> Result<bool, UICommandError> {
     try_open(state, stream, canvas, element, anchor, true)
 }
 
@@ -49,16 +49,16 @@ fn try_open(
     state: &mut MountedUIInstance,
     stream: Option<&mut UIActionSink<'_>>,
     canvas: Entity,
-    element: UiElementId,
-    anchor: Option<UiElementId>,
+    element: UIElementId,
+    anchor: Option<UIElementId>,
     modal: bool,
-) -> Result<bool, UiCommandError> {
+) -> Result<bool, UICommandError> {
     let node = element_of(state, element)?;
     let node = crate::systems::controls::select::popup(state.view(), node).unwrap_or(node);
     let mut opening = if modal {
-        PopupOpening::authored_modal(state, node, acacia_ui_api::UiPopupReason::Programmatic)
+        PopupOpening::authored_modal(state, node, acacia_ui_api::UIPopupReason::Programmatic)
     } else {
-        PopupOpening::authored(state, node, acacia_ui_api::UiPopupReason::Programmatic)
+        PopupOpening::authored(state, node, acacia_ui_api::UIPopupReason::Programmatic)
     };
     if let Some(anchor) = anchor {
         let anchor = element_of(state, anchor)?;
@@ -71,7 +71,7 @@ fn try_open(
         canvas,
         node,
         opening,
-        UiActionModifiers::default(),
+        UIActionModifiers::default(),
     ))
 }
 
@@ -84,8 +84,8 @@ pub fn try_presentation_close_popup(
     state: &mut MountedUIInstance,
     stream: Option<&mut UIActionSink<'_>>,
     canvas: Entity,
-    element: UiElementId,
-) -> Result<bool, UiCommandError> {
+    element: UIElementId,
+) -> Result<bool, UICommandError> {
     let node = element_of(state, element)?;
     let node = crate::systems::controls::select::popup(state.view(), node).unwrap_or(node);
     Ok(close(
@@ -93,7 +93,7 @@ pub fn try_presentation_close_popup(
         stream,
         canvas,
         node,
-        UiPopupReason::Programmatic,
-        UiActionModifiers::default(),
+        UIPopupReason::Programmatic,
+        UIActionModifiers::default(),
     ))
 }

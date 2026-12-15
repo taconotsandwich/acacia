@@ -7,7 +7,7 @@
 //! the value, which a range control then holds as its default. A number that
 //! is not finite is refused, as HTML throws on one.
 
-use acacia_ui_api::{UiCommandError, UiElementId};
+use acacia_ui_api::{UICommandError, UIElementId};
 
 use super::element_of;
 use crate::mounted::{MountedDom, MountedUIInstance};
@@ -69,11 +69,11 @@ pub(crate) fn set_value_as_number_at(state: &mut MountedUIInstance, node: u32, n
 /// holds none.
 pub fn presentation_value_as_number(
     state: &MountedUIInstance,
-    element: UiElementId,
-) -> Result<Option<f64>, UiCommandError> {
+    element: UIElementId,
+) -> Result<Option<f64>, UICommandError> {
     let node = element_of(state, element)?;
     if !offers_value_as_number(state.view(), node) {
-        return Err(UiCommandError::WrongValueKind);
+        return Err(UICommandError::WrongValueKind);
     }
     Ok(value_as_number_at(state.view(), node))
 }
@@ -82,15 +82,15 @@ pub fn presentation_value_as_number(
 /// with `None`, reporting whether it changed.
 pub fn set_presentation_value_as_number(
     state: &mut MountedUIInstance,
-    element: UiElementId,
+    element: UIElementId,
     number: Option<f64>,
-) -> Result<bool, UiCommandError> {
+) -> Result<bool, UICommandError> {
     let node = element_of(state, element)?;
     if !offers_value_as_number(state.view(), node) {
-        return Err(UiCommandError::PropertyNotWritable);
+        return Err(UICommandError::PropertyNotWritable);
     }
     if number.is_some_and(|number| !number.is_finite()) {
-        return Err(UiCommandError::WrongValueKind);
+        return Err(UICommandError::WrongValueKind);
     }
     Ok(set_value_as_number_at(state, node, number))
 }

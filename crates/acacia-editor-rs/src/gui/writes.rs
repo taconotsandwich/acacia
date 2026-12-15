@@ -5,98 +5,98 @@
 
 use super::{UIPresentation, UIPresentationError};
 use acacia_ui_api::{
-    UiBool, UiCollectionId, UiCommandBindingUpdates, UiCommandBindingValue, UiCommandCollectionChanges,
-    UiCommandCollectionRecords, UiCommandId, UiCommandResultValueData, UiCommandStateName, UiCommandTargetClass,
-    UiCommandTargetStateFlag, UiCommandTargetValue, UiElementId, UiMessageWriter, UiPresentationCommandData,
-    UiPropertyId, UiPropertyValue, UiPropertyValueData, UiStateId,
-    presentation::{UiBindingWrite, UiCollectionChange, UiCollectionRecord, UiValue, push_str},
+    UIBool, UICollectionId, UICommandBindingUpdates, UICommandBindingValue, UICommandCollectionChanges,
+    UICommandCollectionRecords, UICommandId, UICommandResultValueData, UICommandStateName, UICommandTargetClass,
+    UICommandTargetStateFlag, UICommandTargetValue, UIElementId, UIMessageWriter, UIPresentationCommandData,
+    UIPropertyId, UIPropertyValue, UIPropertyValueData, UIStateId,
+    presentation::{UIBindingWrite, UICollectionChange, UICollectionRecord, UIValue, push_str},
 };
 
 impl UIPresentation {
     fn write(
         &self,
-        build: impl FnOnce(&mut UiMessageWriter) -> Result<UiPresentationCommandData, UIPresentationError>,
+        build: impl FnOnce(&mut UIMessageWriter) -> Result<UIPresentationCommandData, UIPresentationError>,
     ) -> Result<bool, UIPresentationError> {
         self.command(build).map(|value| value.is_some())
     }
 
     fn write_control_property(
         &self,
-        element: UiElementId,
-        property: UiPropertyId,
-        value: UiPropertyValueData,
+        element: UIElementId,
+        property: UIPropertyId,
+        value: UIPropertyValueData,
     ) -> Result<bool, UIPresentationError> {
         self.write(|_| {
-            Ok(UiPresentationCommandData::WriteControlProperty(UiCommandTargetValue {
-                command: UiCommandId::new(1),
+            Ok(UIPresentationCommandData::WriteControlProperty(UICommandTargetValue {
+                command: UICommandId::new(1),
                 element,
                 property,
-                value: UiPropertyValue::new(value),
+                value: UIPropertyValue::new(value),
             }))
         })
     }
 
     /// The identifier of a custom state, interned by name.
-    pub fn resolve_state(&self, name: &str) -> Result<UiStateId, UIPresentationError> {
+    pub fn resolve_state(&self, name: &str) -> Result<UIStateId, UIPresentationError> {
         if name.trim().is_empty() {
             return Err(UIPresentationError::EmptyStateName);
         }
         match self.command(|writer| {
-            Ok(UiPresentationCommandData::ResolveState(UiCommandStateName {
-                command: UiCommandId::new(1),
+            Ok(UIPresentationCommandData::ResolveState(UICommandStateName {
+                command: UICommandId::new(1),
                 name: push_str(writer, name)?,
             }))
         })? {
-            Some(UiCommandResultValueData::State(state)) => Ok(state),
+            Some(UICommandResultValueData::State(state)) => Ok(state),
             _ => Err(UIPresentationError::UnresolvedState),
         }
     }
 
     pub fn set_state(
         &self,
-        element: UiElementId,
-        state: UiStateId,
+        element: UIElementId,
+        state: UIStateId,
         enabled: bool,
     ) -> Result<bool, UIPresentationError> {
         self.write(|_| {
-            Ok(UiPresentationCommandData::TrySetState(UiCommandTargetStateFlag {
-                command: UiCommandId::new(1),
+            Ok(UIPresentationCommandData::TrySetState(UICommandTargetStateFlag {
+                command: UICommandId::new(1),
                 element,
                 state,
-                enabled: UiBool::new(enabled),
+                enabled: UIBool::new(enabled),
             }))
         })
     }
 
-    pub fn set_class(&self, element: UiElementId, class: &str, enabled: bool) -> Result<bool, UIPresentationError> {
+    pub fn set_class(&self, element: UIElementId, class: &str, enabled: bool) -> Result<bool, UIPresentationError> {
         self.write(|writer| {
-            Ok(UiPresentationCommandData::TrySetClass(UiCommandTargetClass {
-                command: UiCommandId::new(1),
+            Ok(UIPresentationCommandData::TrySetClass(UICommandTargetClass {
+                command: UICommandId::new(1),
                 element,
                 class: push_str(writer, class)?,
-                enabled: UiBool::new(enabled),
+                enabled: UIBool::new(enabled),
             }))
         })
     }
 
     /// Write the slot an authored binding name derives.
-    pub fn set_binding(&self, binding: &str, value: impl Into<UiValue>) -> Result<bool, UIPresentationError> {
+    pub fn set_binding(&self, binding: &str, value: impl Into<UIValue>) -> Result<bool, UIPresentationError> {
         let Some(document_instance) = self.document_instance()? else {
             return Ok(false);
         };
         let value = value.into();
         self.write(|writer| {
-            Ok(UiPresentationCommandData::TrySetBinding(UiCommandBindingValue {
-                command: UiCommandId::new(1),
+            Ok(UIPresentationCommandData::TrySetBinding(UICommandBindingValue {
+                command: UICommandId::new(1),
                 document_instance,
-                binding: acacia_ui_api::UiBindingId::from_name(binding),
+                binding: acacia_ui_api::UIBindingId::from_name(binding),
                 value: value.write(writer)?,
             }))
         })
     }
 
     /// Write many binding slots as one transaction.
-    pub fn apply_bindings(&self, updates: &[UiBindingWrite]) -> Result<bool, UIPresentationError> {
+    pub fn apply_bindings(&self, updates: &[UIBindingWrite]) -> Result<bool, UIPresentationError> {
         let Some(document_instance) = self.document_instance()? else {
             return Ok(false);
         };
@@ -105,8 +105,8 @@ impl UIPresentation {
                 .iter()
                 .map(|update| update.write(writer))
                 .collect::<Result<Vec<_>, _>>()?;
-            Ok(UiPresentationCommandData::ApplyBindings(UiCommandBindingUpdates {
-                command: UiCommandId::new(1),
+            Ok(UIPresentationCommandData::ApplyBindings(UICommandBindingUpdates {
+                command: UICommandId::new(1),
                 document_instance,
                 updates: writer.push_list(&updates)?,
             }))
@@ -117,7 +117,7 @@ impl UIPresentation {
     pub fn replace_collection(
         &self,
         collection: &str,
-        records: &[UiCollectionRecord],
+        records: &[UICollectionRecord],
     ) -> Result<bool, UIPresentationError> {
         let Some(document_instance) = self.document_instance()? else {
             return Ok(false);
@@ -127,11 +127,11 @@ impl UIPresentation {
                 .iter()
                 .map(|record| record.write(writer))
                 .collect::<Result<Vec<_>, _>>()?;
-            Ok(UiPresentationCommandData::ReplaceCollection(
-                UiCommandCollectionRecords {
-                    command: UiCommandId::new(1),
+            Ok(UIPresentationCommandData::ReplaceCollection(
+                UICommandCollectionRecords {
+                    command: UICommandId::new(1),
                     document_instance,
-                    collection: UiCollectionId::from_name(collection),
+                    collection: UICollectionId::from_name(collection),
                     records: writer.push_list(&records)?,
                 },
             ))
@@ -143,7 +143,7 @@ impl UIPresentation {
     pub fn apply_collection_diff(
         &self,
         collection: &str,
-        changes: &[UiCollectionChange],
+        changes: &[UICollectionChange],
     ) -> Result<bool, UIPresentationError> {
         let Some(document_instance) = self.document_instance()? else {
             return Ok(false);
@@ -153,45 +153,45 @@ impl UIPresentation {
                 .iter()
                 .map(|change| change.write(writer))
                 .collect::<Result<Vec<_>, _>>()?;
-            Ok(UiPresentationCommandData::ApplyCollectionDiff(
-                UiCommandCollectionChanges {
-                    command: UiCommandId::new(1),
+            Ok(UIPresentationCommandData::ApplyCollectionDiff(
+                UICommandCollectionChanges {
+                    command: UICommandId::new(1),
                     document_instance,
-                    collection: UiCollectionId::from_name(collection),
+                    collection: UICollectionId::from_name(collection),
                     changes: writer.push_list(&changes)?,
                 },
             ))
         })
     }
 
-    pub fn set_number(&self, element: UiElementId, number: f64) -> Result<bool, UIPresentationError> {
+    pub fn set_number(&self, element: UIElementId, number: f64) -> Result<bool, UIPresentationError> {
         if !number.is_finite() {
             return Err(UIPresentationError::NonFiniteNumber);
         }
-        self.write_control_property(element, UiPropertyId::VALUE, UiPropertyValueData::Number(number))
+        self.write_control_property(element, UIPropertyId::VALUE, UIPropertyValueData::Number(number))
     }
 
-    pub fn set_checked(&self, element: UiElementId, checked: bool) -> Result<bool, UIPresentationError> {
+    pub fn set_checked(&self, element: UIElementId, checked: bool) -> Result<bool, UIPresentationError> {
         self.write_control_property(
             element,
-            UiPropertyId::CHECKED,
-            UiPropertyValueData::Boolean(UiBool::new(checked)),
+            UIPropertyId::CHECKED,
+            UIPropertyValueData::Boolean(UIBool::new(checked)),
         )
     }
 
-    pub fn set_enabled(&self, element: UiElementId, enabled: bool) -> Result<bool, UIPresentationError> {
+    pub fn set_enabled(&self, element: UIElementId, enabled: bool) -> Result<bool, UIPresentationError> {
         self.write_control_property(
             element,
-            UiPropertyId::ENABLED,
-            UiPropertyValueData::Boolean(UiBool::new(enabled)),
+            UIPropertyId::ENABLED,
+            UIPropertyValueData::Boolean(UIBool::new(enabled)),
         )
     }
 
-    pub fn set_visible(&self, element: UiElementId, visible: bool) -> Result<bool, UIPresentationError> {
+    pub fn set_visible(&self, element: UIElementId, visible: bool) -> Result<bool, UIPresentationError> {
         self.write_control_property(
             element,
-            UiPropertyId::VISIBLE,
-            UiPropertyValueData::Boolean(UiBool::new(visible)),
+            UIPropertyId::VISIBLE,
+            UIPropertyValueData::Boolean(UIBool::new(visible)),
         )
     }
 }

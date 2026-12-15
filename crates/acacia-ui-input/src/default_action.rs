@@ -1,12 +1,12 @@
 //! Defaults attached to pending events in the current input pass.
 
-use acacia_ui_api::UiElementId;
+use acacia_ui_api::UIElementId;
 use acacia_ui_mount::action_events::dispatch::dispatch_next;
 use acacia_ui_mount::mounted::interaction::{DefaultAction, HeldDefault, PointerActivation, PreActivation};
 
 use super::*;
 
-pub(super) fn hold(state: &mut MountedUIInstance, event: u64, modifiers: UiActionModifiers, action: DefaultAction) {
+pub(super) fn hold(state: &mut MountedUIInstance, event: u64, modifiers: UIActionModifiers, action: DefaultAction) {
     state.held_defaults.push(HeldDefault {
         event,
         modifiers,
@@ -20,7 +20,7 @@ pub(super) fn hold(state: &mut MountedUIInstance, event: u64, modifiers: UiActio
 pub(super) fn hold_activation(
     state: &mut MountedUIInstance,
     event: u64,
-    modifiers: UiActionModifiers,
+    modifiers: UIActionModifiers,
     target: u32,
     pointer: Option<PointerActivation>,
 ) {
@@ -156,7 +156,7 @@ fn run(
 ) {
     let HeldDefault { modifiers, action, .. } = held;
     let window = state.target_window;
-    let resolve = |state: &MountedUIInstance, element: UiElementId| state.resolve(element).ok();
+    let resolve = |state: &MountedUIInstance, element: UIElementId| state.resolve(element).ok();
     match action {
         DefaultAction::Activate {
             pre_activation: Some(pre_activation),
@@ -182,9 +182,9 @@ fn run(
                     canvas,
                     control,
                     window,
-                    UiEventId::Click.at(UiEventPhase::End),
+                    UIEventId::Click.at(UIEventPhase::End),
                     modifiers,
-                    UiActionPayloadData::Pointer(facts),
+                    UIActionPayloadData::Pointer(facts),
                 );
                 if let Some(event) = stream.as_deref().and_then(UIActionSink::pending_default) {
                     hold_activation(state, event, modifiers, target, pointer);

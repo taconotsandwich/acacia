@@ -1,12 +1,12 @@
 use acacia_ui_api::{
-    UiActionPayloadData, UiBindingId, UiDocumentInstanceId, UiElementId, UiEventId, UiEventPhase, UiPointerButton,
-    UiPropertyId, UiValue, UiValueData,
+    UIActionPayloadData, UIBindingId, UIDocumentInstanceId, UIElementId, UIEventId, UIEventPhase, UIPointerButton,
+    UIPropertyId, UIValue, UIValueData,
 };
 use acacia_ui_controls::{
     pointer::{Effect, Event, PointerGesture, Policy},
     value_edit::{ValueContext, ValueEdit, ValueEffect, ValueEvent},
 };
-use acacia_ui_script::{UiActionEvent, UiPresentationCommands, UiPresentationSnapshot};
+use acacia_ui_script::{UIActionEvent, UIPresentationCommands, UIPresentationSnapshot};
 use acacia_window::{PointerButton, WindowId, WindowInputFrames};
 
 use crate::{elements::Elements, presentation};
@@ -16,7 +16,7 @@ pub struct Slider {
     id: &'static str,
     edit: ValueEdit,
     gesture: PointerGesture,
-    capture: Option<(UiElementId, u64)>,
+    capture: Option<(UIElementId, u64)>,
     clicked: bool,
     cancelled: bool,
     draft: String,
@@ -25,7 +25,7 @@ pub struct Slider {
     slider_rect: Option<[f32; 4]>,
     hold_value: bool,
     press_point: [f32; 2],
-    restore: Option<(UiElementId, f32)>,
+    restore: Option<(UIElementId, f32)>,
 }
 
 impl Slider {
@@ -62,7 +62,7 @@ impl Slider {
         Some(self.edit.transition(ValueEvent::Cancel, context))
     }
 
-    pub fn measure(&mut self, snapshot: &UiPresentationSnapshot, element: impl Fn(&str) -> Option<UiElementId>) {
+    pub fn measure(&mut self, snapshot: &UIPresentationSnapshot, element: impl Fn(&str) -> Option<UIElementId>) {
         self.slider_rect = element(self.id)
             .and_then(|element| snapshot.element(element))
             .filter(|element| element.visible.get())
@@ -73,9 +73,9 @@ impl Slider {
     pub fn observe(
         &mut self,
         context: &ValueContext<'_>,
-        snapshot: &UiPresentationSnapshot,
+        snapshot: &UIPresentationSnapshot,
         frames: &WindowInputFrames,
-        element: impl Fn(&str) -> Option<UiElementId>,
+        element: impl Fn(&str) -> Option<UIElementId>,
     ) -> Option<ValueEffect> {
         self.measure(snapshot, &element);
         let (source, window) = self.capture?;
@@ -103,23 +103,23 @@ impl Slider {
         None
     }
 
-    pub fn handle(&mut self, event: &UiActionEvent, context: &ValueContext<'_>) -> Option<ValueEffect> {
+    pub fn handle(&mut self, event: &UIActionEvent, context: &ValueContext<'_>) -> Option<ValueEffect> {
         if event.authored_id() == format!("{}-input", self.id) {
             if !self.edit.editing || self.edit.target != context.target {
                 return None;
             }
             return Some(match event.what() {
-                (UiEventId::Input, UiEventPhase::End) if event.subject() == UiPropertyId::TEXT.value() => {
+                (UIEventId::Input, UIEventPhase::End) if event.subject() == UIPropertyId::TEXT.value() => {
                     self.draft = event.text()?.into();
                     ValueEffect::default()
                 }
-                (UiEventId::Submit, UiEventPhase::End) | (UiEventId::Focus, UiEventPhase::End) => {
-                    if event.what() == (UiEventId::Submit, UiEventPhase::End) {
+                (UIEventId::Submit, UIEventPhase::End) | (UIEventId::Focus, UIEventPhase::End) => {
+                    if event.what() == (UIEventId::Submit, UIEventPhase::End) {
                         self.focus = Some(self.id.into());
                     }
                     self.edit.transition(ValueEvent::Submit(&self.draft), context)
                 }
-                (UiEventId::Submit, UiEventPhase::Cancel) => {
+                (UIEventId::Submit, UIEventPhase::Cancel) => {
                     self.focus = Some(self.id.into());
                     self.edit.transition(ValueEvent::CloseInput, context)
                 }
@@ -131,18 +131,18 @@ impl Slider {
         }
         if matches!(
             event.what(),
-            (UiEventId::Press, UiEventPhase::Cancel) | (UiEventId::Mount, UiEventPhase::End)
+            (UIEventId::Press, UIEventPhase::Cancel) | (UIEventId::Mount, UIEventPhase::End)
         ) {
             return self.cancel(context);
         }
-        if event.what() == (UiEventId::Input, UiEventPhase::End) && event.subject() == UiPropertyId::VALUE.value() {
+        if event.what() == (UIEventId::Input, UIEventPhase::End) && event.subject() == UIPropertyId::VALUE.value() {
             if self.cancelled || self.edit.editing {
                 return Some(ValueEffect::default());
             }
-            let UiActionPayloadData::Value(value) = event.payload()? else {
+            let UIActionPayloadData::Value(value) = event.payload()? else {
                 return None;
             };
-            let UiValueData::Number(value) = value.data().ok()? else {
+            let UIValueData::Number(value) = value.data().ok()? else {
                 return None;
             };
             let value = value as f32;
@@ -159,12 +159,12 @@ impl Slider {
                 }
             });
         }
-        let UiActionPayloadData::Pointer(pointer) = event.payload()? else {
+        let UIActionPayloadData::Pointer(pointer) = event.payload()? else {
             return None;
         };
         let point = [pointer.window_x, pointer.window_y];
         match event.what() {
-            (UiEventId::Press, UiEventPhase::Start) if pointer.button == UiPointerButton::Primary => {
+            (UIEventId::Press, UIEventPhase::Start) if pointer.button == UIPointerButton::Primary => {
                 self.cancelled = false;
                 self.clicked = false;
                 self.capture = Some((event.source(), event.window()));
@@ -181,7 +181,7 @@ impl Slider {
                     .transition(Event::Press, context.target, point, true, Policy::DOCK);
                 Some(self.edit.transition(ValueEvent::Begin(context.value), context))
             }
-            (UiEventId::Hover, UiEventPhase::Update) if self.edit.dragging => {
+            (UIEventId::Hover, UIEventPhase::Update) if self.edit.dragging => {
                 if point != self.press_point {
                     self.hold_value = false;
                 }
@@ -189,7 +189,7 @@ impl Slider {
                     .transition(Event::Move, context.target, point, true, Policy::DOCK);
                 Some(ValueEffect::default())
             }
-            (UiEventId::Press, UiEventPhase::End) if pointer.button == UiPointerButton::Primary => {
+            (UIEventId::Press, UIEventPhase::End) if pointer.button == UIPointerButton::Primary => {
                 self.clicked = self
                     .gesture
                     .transition(Event::Release, context.target, point, true, Policy::DOCK)
@@ -197,7 +197,7 @@ impl Slider {
                 self.cancelled = false;
                 Some(self.edit.transition(ValueEvent::Release, context))
             }
-            (UiEventId::Click, UiEventPhase::End) if self.clicked => {
+            (UIEventId::Click, UIEventPhase::End) if self.clicked => {
                 self.clicked = false;
                 if pointer.click_count >= 2 && pointer.click_count.is_multiple_of(2) {
                     self.draft = acacia_ui_controls::format_display(context.value, 3);
@@ -213,13 +213,13 @@ impl Slider {
 
     pub fn publish(
         &mut self,
-        commands: &mut UiPresentationCommands,
-        document: UiDocumentInstanceId,
+        commands: &mut UIPresentationCommands,
+        document: UIDocumentInstanceId,
         context: &ValueContext<'_>,
         elements: &Elements,
     ) {
         let value = self.value(context);
-        commands.set_binding(document, UiBindingId::from_name(self.id), UiValue::number(value.into()));
+        commands.set_binding(document, UIBindingId::from_name(self.id), UIValue::number(value.into()));
         presentation::flag(commands, document, &format!("{}-editing", self.id), self.edit.editing);
         presentation::flag(commands, document, &format!("{}-sliding", self.id), !self.edit.editing);
         presentation::text(commands, document, &format!("{}-draft", self.id), &self.draft);
@@ -242,7 +242,7 @@ impl Slider {
         &self.draft
     }
 
-    pub fn paint(&mut self, commands: &mut UiPresentationCommands, element: impl Fn(&str) -> Option<UiElementId>) {
+    pub fn paint(&mut self, commands: &mut UIPresentationCommands, element: impl Fn(&str) -> Option<UIElementId>) {
         if let Some((element, value)) = self.restore.take() {
             commands.set_number(element, value.into());
         }

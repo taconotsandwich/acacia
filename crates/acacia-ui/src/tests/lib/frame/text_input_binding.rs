@@ -19,7 +19,7 @@ fn bind_amount(world: &mut World, entity: acacia_core::Entity, text: &str) {
             .resource_mut::<UIDocumentStore>()
             .get_mut(entity)
             .unwrap(),
-        acacia_ui_api::UiBindingId::from_name("amount"),
+        acacia_ui_api::UIBindingId::from_name("amount"),
         acacia_ui_mount::UIBindingValue::text(text.into()),
     )
     .unwrap();

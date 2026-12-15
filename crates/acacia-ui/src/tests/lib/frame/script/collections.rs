@@ -4,7 +4,7 @@ const COLLECTION_MARKUP: &str = r#"<html><head>
 <template name="row"><div id="row" class="row" acacia-item-key="$key"><label id="label" acacia-bind-text="$item.label"></label></div></template>
 </head><body><div id="list" acacia-items="rows" acacia-item-template="row"></div></body></html>"#;
 
-fn collection_instance(world: &World, canvas: Entity) -> acacia_ui_api::UiDocumentInstanceId {
+fn collection_instance(world: &World, canvas: Entity) -> acacia_ui_api::UIDocumentInstanceId {
     world
         .resource::<UIDocumentStore>()
         .get(canvas)
@@ -13,21 +13,21 @@ fn collection_instance(world: &World, canvas: Entity) -> acacia_ui_api::UiDocume
 }
 
 fn wire_record(
-    commands: &mut UiPresentationCommands,
+    commands: &mut UIPresentationCommands,
     key: i64,
     text: &str,
-) -> acacia_ui_api::UiCollectionRecord {
+) -> acacia_ui_api::UICollectionRecord {
     let value = commands.text_value(text);
     commands.record(
-        UiCollectionKey::integer(key),
-        &[acacia_ui_api::UiCollectionFieldValue {
-            field: acacia_ui_api::UiCollectionFieldId::from_name("label"),
+        UICollectionKey::integer(key),
+        &[acacia_ui_api::UICollectionFieldValue {
+            field: acacia_ui_api::UICollectionFieldId::from_name("label"),
             value,
         }],
     )
 }
 
-fn collection_element(world: &World, canvas: Entity, key: i64, local_id: &str) -> UiElementId {
+fn collection_element(world: &World, canvas: Entity, key: i64, local_id: &str) -> UIElementId {
     let store = world.resource::<UIDocumentStore>();
     let state = store.get(canvas).unwrap();
     state
@@ -42,13 +42,13 @@ fn collection_element(world: &World, canvas: Entity, key: i64, local_id: &str) -
 #[test]
 fn script_collection_commands_address_one_mount_and_reject_invalid_batches() {
     use acacia_ui_api::{
-        UiCollectionChange, UiCollectionChangeData, UiCollectionId, UiCollectionMove,
-        UiOptionCollectionKey,
+        UICollectionChange, UICollectionChangeData, UICollectionId, UICollectionMove,
+        UIOptionCollectionKey,
     };
     let (mut world, canvas) = world(COLLECTION_MARKUP);
     let second = add_canvas(&mut world, COLLECTION_MARKUP, 1);
     let instance = collection_instance(&world, canvas);
-    let collection = UiCollectionId::from_name("rows");
+    let collection = UICollectionId::from_name("rows");
     let replace = queue(&mut world, |commands| {
         let record = wire_record(commands, 1, "first");
         commands.replace_collection(instance, collection, &[record])
@@ -71,12 +71,12 @@ fn script_collection_commands_address_one_mount_and_reject_invalid_batches() {
                 instance,
                 collection,
                 &[
-                    UiCollectionChange::new(UiCollectionChangeData::Remove(
-                        UiCollectionKey::integer(1),
+                    UICollectionChange::new(UICollectionChangeData::Remove(
+                        UICollectionKey::integer(1),
                     )),
-                    UiCollectionChange::new(UiCollectionChangeData::Move(UiCollectionMove {
-                        key: UiCollectionKey::integer(1),
-                        after_key: UiOptionCollectionKey::none(),
+                    UICollectionChange::new(UICollectionChangeData::Move(UICollectionMove {
+                        key: UICollectionKey::integer(1),
+                        after_key: UIOptionCollectionKey::none(),
                     })),
                 ],
             ),
@@ -86,7 +86,7 @@ fn script_collection_commands_address_one_mount_and_reject_invalid_batches() {
     assert_eq!(served_text(&world, read), "first");
     assert_eq!(
         refused(&world, rejected),
-        UiCommandError::TransactionRejected
+        UICommandError::TransactionRejected
     );
     assert_eq!(collection_element(&world, canvas, 1, "label"), label);
     let (replace, stale) = queue(&mut world, |commands| {
@@ -98,7 +98,7 @@ fn script_collection_commands_address_one_mount_and_reject_invalid_batches() {
     });
     frame(&mut world);
     served(&world, replace);
-    assert_eq!(refused(&world, stale), UiCommandError::StaleGeneration);
+    assert_eq!(refused(&world, stale), UICommandError::StaleGeneration);
     let new = collection_element(&world, canvas, 2, "label");
     let read = queue(&mut world, |commands| commands.get_text(new));
     frame(&mut world);
@@ -113,12 +113,12 @@ fn script_collection_commands_address_one_mount_and_reject_invalid_batches() {
 #[test]
 fn collection_insertion_above_the_viewport_preserves_the_visible_row() {
     use acacia_ui_api::{
-        UiCollectionChange, UiCollectionChangeData, UiCollectionId, UiCollectionInsert,
-        UiOptionCollectionKey,
+        UICollectionChange, UICollectionChangeData, UICollectionId, UICollectionInsert,
+        UIOptionCollectionKey,
     };
     let (mut world, canvas) = world(COLLECTION_MARKUP);
     let instance = collection_instance(&world, canvas);
-    let collection = UiCollectionId::from_name("rows");
+    let collection = UICollectionId::from_name("rows");
     queue(&mut world, |commands| {
         let records: Vec<_> = (1..=8)
             .map(|key| wire_record(commands, key, &format!("row {key}")))
@@ -143,9 +143,9 @@ fn collection_insertion_above_the_viewport_preserves_the_visible_row() {
         commands.apply_collection_diff(
             instance,
             collection,
-            &[UiCollectionChange::new(UiCollectionChangeData::Insert(
-                UiCollectionInsert {
-                    after_key: UiOptionCollectionKey::none(),
+            &[UICollectionChange::new(UICollectionChangeData::Insert(
+                UICollectionInsert {
+                    after_key: UIOptionCollectionKey::none(),
                     record,
                 },
             ))],
@@ -170,7 +170,7 @@ fn collection_insertion_above_the_viewport_preserves_the_visible_row() {
 
 #[test]
 fn collection_removal_and_replacement_selection_publish_only_the_committed_selection() {
-    use acacia_ui_api::{UiCollectionChange, UiCollectionChangeData, UiCollectionId};
+    use acacia_ui_api::{UICollectionChange, UICollectionChangeData, UICollectionId};
     let markup = COLLECTION_MARKUP
         .replace(
             "<div id=\"list\"",
@@ -179,7 +179,7 @@ fn collection_removal_and_replacement_selection_publish_only_the_committed_selec
         .replace("</div></body>", "</acacia-list-view></body>");
     let (mut world, canvas) = world(&markup);
     let instance = collection_instance(&world, canvas);
-    let collection = UiCollectionId::from_name("rows");
+    let collection = UICollectionId::from_name("rows");
     let list = element(&world, canvas, "list");
     queue(&mut world, |commands| {
         let records = [
@@ -187,7 +187,7 @@ fn collection_removal_and_replacement_selection_publish_only_the_committed_selec
             wire_record(commands, 2, "second"),
         ];
         commands.replace_collection(instance, collection, &records);
-        commands.set_selected_key(list, Some(UiCollectionKey::integer(1)));
+        commands.set_selected_key(list, Some(UICollectionKey::integer(1)));
     });
     frame(&mut world);
     let start = world.resource::<acacia_events::EngineEventQueue>().ui_next_cursor();
@@ -195,11 +195,11 @@ fn collection_removal_and_replacement_selection_publish_only_the_committed_selec
         let remove = commands.apply_collection_diff(
             instance,
             collection,
-            &[UiCollectionChange::new(UiCollectionChangeData::Remove(
-                UiCollectionKey::integer(1),
+            &[UICollectionChange::new(UICollectionChangeData::Remove(
+                UICollectionKey::integer(1),
             ))],
         );
-        let select = commands.set_selected_key(list, Some(UiCollectionKey::integer(2)));
+        let select = commands.set_selected_key(list, Some(UICollectionKey::integer(2)));
         (remove, select)
     });
     frame(&mut world);
@@ -210,22 +210,22 @@ fn collection_removal_and_replacement_selection_publish_only_the_committed_selec
         .ui_actions_with_arena().into_iter()
         .filter(|(record, _)| {
             record.event.sequence >= start
-                && matches!(record.event.changed(), Some(UiPropertyId::SELECTED_INDEX | UiPropertyId::SELECTED_KEYS))
-                && record.event.subject == acacia_ui_api::UiPropertyId::SELECTED_KEYS.value()
+                && matches!(record.event.changed(), Some(UIPropertyId::SELECTED_INDEX | UIPropertyId::SELECTED_KEYS))
+                && record.event.subject == acacia_ui_api::UIPropertyId::SELECTED_KEYS.value()
         })
         .collect::<Vec<_>>();
     assert_eq!(selections.len(), 1);
-    let acacia_ui_api::UiActionPayloadData::Value(value) =
+    let acacia_ui_api::UIActionPayloadData::Value(value) =
         selections[0].0.event.payload.data().unwrap()
     else {
         panic!("selection event");
     };
-    let Ok(acacia_ui_api::UiValueData::CollectionKeys(keys)) = value.data() else {
+    let Ok(acacia_ui_api::UIValueData::CollectionKeys(keys)) = value.data() else {
         panic!("selection keys");
     };
     assert_eq!(
         arena_slice(selections[0].1, keys).unwrap(),
-        vec![UiCollectionKey::integer(2)]
+        vec![UICollectionKey::integer(2)]
     );
 }
 
@@ -234,7 +234,7 @@ fn batched_collection_queries_keep_order_while_topology_settles_once() {
     use acacia_ui_mount::test_support::{take, Work};
     let (mut world, canvas) = world(COLLECTION_MARKUP);
     let instance = collection_instance(&world, canvas);
-    let collection = acacia_ui_api::UiCollectionId::from_name("rows");
+    let collection = acacia_ui_api::UICollectionId::from_name("rows");
     let list = element(&world, canvas, "list");
     queue(&mut world, |commands| {
         let records = [
@@ -255,7 +255,7 @@ fn batched_collection_queries_keep_order_while_topology_settles_once() {
         commands.replace_collection(instance, collection, &records);
         let middle = commands.get_text(kept);
         let intermediate =
-            commands.find_collection_item(list, UiCollectionKey::integer(3), "label");
+            commands.find_collection_item(list, UICollectionKey::integer(3), "label");
         let stale = commands.get_text(retired);
         let records = [
             wire_record(commands, 2, "final"),
@@ -267,8 +267,8 @@ fn batched_collection_queries_keep_order_while_topology_settles_once() {
     frame(&mut world);
     assert_eq!(served_text(&world, middle), "middle");
     assert_eq!(served_text(&world, final_text), "final");
-    assert_eq!(refused(&world, stale), UiCommandError::StaleGeneration);
-    let UiCommandResultValueData::Element(temporary) = served(&world, intermediate) else {
+    assert_eq!(refused(&world, stale), UICommandError::StaleGeneration);
+    let UICommandResultValueData::Element(temporary) = served(&world, intermediate) else {
         panic!("the intermediate lookup sees its earlier write");
     };
     let store = world.resource::<UIDocumentStore>();

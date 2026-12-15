@@ -1,7 +1,7 @@
 use super::*;
 use crate::instance::UIImageSource;
 use crate::layer::UIMaskSource;
-use acacia_ui_api::UiBlendMode;
+use acacia_ui_api::UIBlendMode;
 
 /// The colour a folded transform leaves behind.
 fn apply(transform: &UIColorTransform, color: [f32; 3]) -> [f32; 3] {
@@ -240,11 +240,11 @@ fn a_colour_step_after_a_drop_shadow_is_the_composite() {
 #[test]
 fn a_blend_is_the_composite_and_runs_no_pass() {
     let (passes, composite) = UIEffectPass::ordered(&[
-        UIEffect::Blend(UiBlendMode::Screen),
+        UIEffect::Blend(UIBlendMode::Screen),
         UIEffect::ColorMatrix(UIColorMatrix::opacity(0.5)),
     ]);
     assert!(passes.is_empty());
-    assert_eq!(composite.blend, UiBlendMode::Screen);
+    assert_eq!(composite.blend, UIBlendMode::Screen);
     assert_eq!(composite.alpha, 0.5, "the colour step still folds into it");
 }
 
@@ -254,12 +254,12 @@ fn a_blend_is_the_composite_and_runs_no_pass() {
 #[test]
 fn a_mask_runs_as_a_pass_only_beside_a_blend_that_reads_its_backdrop() {
     let chain = |mode| [mask(UIMaskMode::Alpha), UIEffect::Blend(mode)];
-    let (passes, composite) = UIEffectPass::ordered(&chain(UiBlendMode::Difference));
+    let (passes, composite) = UIEffectPass::ordered(&chain(UIBlendMode::Difference));
     assert!(matches!(&passes[..], [UIEffectPass::Color(step)] if step.mask.is_some()));
     assert!(composite.mask.is_none());
-    assert_eq!(composite.blend, UiBlendMode::Difference);
+    assert_eq!(composite.blend, UIBlendMode::Difference);
 
-    let (passes, composite) = UIEffectPass::ordered(&chain(UiBlendMode::Multiply));
+    let (passes, composite) = UIEffectPass::ordered(&chain(UIBlendMode::Multiply));
     assert!(passes.is_empty());
     assert_eq!(composite.mask_mode(), 1.0);
 }
@@ -268,7 +268,7 @@ fn a_mask_runs_as_a_pass_only_beside_a_blend_that_reads_its_backdrop() {
 /// shader from a copy of the backdrop.
 #[test]
 fn only_the_modes_no_blend_state_expresses_read_the_backdrop() {
-    use UiBlendMode::*;
+    use UIBlendMode::*;
     let fixed = [Normal, Multiply, Screen, Darken, Lighten, PlusLighter];
     let read = [
         Overlay, ColorDodge, ColorBurn, HardLight, SoftLight, Difference, Exclusion, Hue, Saturation, Color, Luminosity,
@@ -281,11 +281,11 @@ fn only_the_modes_no_blend_state_expresses_read_the_backdrop() {
 /// compositing specification, `plus-lighter` last.
 #[test]
 fn a_blend_reaches_the_shader_by_its_place_in_the_specification() {
-    assert_eq!(UiBlendMode::Normal.shader_code(), 0.0);
-    assert_eq!(UiBlendMode::Overlay.shader_code(), 3.0);
-    assert_eq!(UiBlendMode::Darken.shader_code(), 4.0);
-    assert_eq!(UiBlendMode::Luminosity.shader_code(), 15.0);
-    assert_eq!(UiBlendMode::PlusLighter.shader_code(), 16.0);
+    assert_eq!(UIBlendMode::Normal.shader_code(), 0.0);
+    assert_eq!(UIBlendMode::Overlay.shader_code(), 3.0);
+    assert_eq!(UIBlendMode::Darken.shader_code(), 4.0);
+    assert_eq!(UIBlendMode::Luminosity.shader_code(), 15.0);
+    assert_eq!(UIBlendMode::PlusLighter.shader_code(), 16.0);
 }
 
 #[test]
@@ -299,11 +299,11 @@ fn shader_pass_keeps_order_before_filters_and_is_not_folded() {
     let (passes, composite) = UIEffectPass::ordered(&[
         UIEffect::Shader(spec.clone()),
         UIEffect::ColorMatrix(UIColorMatrix::opacity(0.5)),
-        UIEffect::Blend(UiBlendMode::Multiply),
+        UIEffect::Blend(UIBlendMode::Multiply),
     ]);
     assert_eq!(passes, vec![UIEffectPass::Shader(spec)]);
     assert_eq!(composite.alpha, 0.5);
-    assert_eq!(composite.blend, UiBlendMode::Multiply);
+    assert_eq!(composite.blend, UIBlendMode::Multiply);
 }
 
 #[test]

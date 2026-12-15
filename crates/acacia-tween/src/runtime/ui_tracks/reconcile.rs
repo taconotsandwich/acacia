@@ -1,8 +1,8 @@
 use acacia_core::Entity;
 use acacia_ecs::World;
-use acacia_ui_api::UiElementId;
-use acacia_ui_api::action::{UiEventId, UiEventKey, UiEventPhase};
-use acacia_ui_api::motion::{UiKeyframeTrackInput, UiPropertyPort, UiTransitionCandidate};
+use acacia_ui_api::UIElementId;
+use acacia_ui_api::action::{UIEventId, UIEventKey, UIEventPhase};
+use acacia_ui_api::motion::{UIKeyframeTrackInput, UIPropertyPort, UITransitionCandidate};
 
 use super::{UIAnimationTrack, UITrackBank, UITransitionTrack, element_key};
 
@@ -24,11 +24,11 @@ impl UITrackBank {
         world: &mut World,
         canvas: Entity,
         clock: crate::TweenClock,
-        element: UiElementId,
+        element: UIElementId,
         _reduced_motion: bool,
-        candidates: &[UiTransitionCandidate],
+        candidates: &[UITransitionCandidate],
     ) {
-        let Some(backend) = world.get_resource::<UiPropertyPort>().map(|port| port.backend()) else {
+        let Some(backend) = world.get_resource::<UIPropertyPort>().map(|port| port.backend()) else {
             return;
         };
         if !self.canvases.contains_key(&canvas) {
@@ -88,11 +88,11 @@ impl UITrackBank {
                     removed_any = true;
                     if stopped.begun {
                         let phase = if stopped.finished() {
-                            UiEventPhase::End
+                            UIEventPhase::End
                         } else {
-                            UiEventPhase::Cancel
+                            UIEventPhase::Cancel
                         };
-                        events.push((element, UiEventKey::transition(stopped.event_property, phase)));
+                        events.push((element, UIEventKey::transition(stopped.event_property, phase)));
                     }
                 }
                 continue;
@@ -114,11 +114,11 @@ impl UITrackBank {
                     removed_any = true;
                     if stopped.begun {
                         let phase = if stopped.finished() {
-                            UiEventPhase::End
+                            UIEventPhase::End
                         } else {
-                            UiEventPhase::Cancel
+                            UIEventPhase::Cancel
                         };
-                        events.push((element, UiEventKey::transition(stopped.event_property, phase)));
+                        events.push((element, UIEventKey::transition(stopped.event_property, phase)));
                     }
                 }
                 continue;
@@ -127,11 +127,11 @@ impl UITrackBank {
             let (start, reversing_adjusted_start, factor) = if let Some(active) = running {
                 if active.begun {
                     let phase = if active.finished() {
-                        UiEventPhase::End
+                        UIEventPhase::End
                     } else {
-                        UiEventPhase::Cancel
+                        UIEventPhase::Cancel
                     };
-                    events.push((element, UiEventKey::transition(active.event_property, phase)));
+                    events.push((element, UIEventKey::transition(active.event_property, phase)));
                 }
                 let current = active.value_at(active.local_elapsed(), backend);
                 if &active.reversing_adjusted_start == new_val {
@@ -166,11 +166,11 @@ impl UITrackBank {
             removed_any = true;
             if stopped.begun {
                 let phase = if stopped.finished() {
-                    UiEventPhase::End
+                    UIEventPhase::End
                 } else {
-                    UiEventPhase::Cancel
+                    UIEventPhase::Cancel
                 };
-                events.push((element, UiEventKey::transition(stopped.event_property, phase)));
+                events.push((element, UIEventKey::transition(stopped.event_property, phase)));
             }
         }
 
@@ -191,11 +191,11 @@ impl UITrackBank {
         world: &mut World,
         canvas: Entity,
         clock: crate::TweenClock,
-        element: UiElementId,
+        element: UIElementId,
         _reduced_motion: bool,
-        inputs: &[UiKeyframeTrackInput],
+        inputs: &[UIKeyframeTrackInput],
     ) {
-        let Some(backend) = world.get_resource::<UiPropertyPort>().map(|port| port.backend()) else {
+        let Some(backend) = world.get_resource::<UIPropertyPort>().map(|port| port.backend()) else {
             return;
         };
         let el_key = element_key(element);
@@ -259,8 +259,8 @@ impl UITrackBank {
         events.clear();
         for stopped in running.into_iter().flatten() {
             if stopped.underway() {
-                let mut key = UiEventKey::animation(&stopped.name, UiEventPhase::Cancel);
-                key.id = UiEventId::Animation;
+                let mut key = UIEventKey::animation(&stopped.name, UIEventPhase::Cancel);
+                key.id = UIEventId::Animation;
                 events.push((element, key));
             }
         }

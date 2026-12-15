@@ -3,7 +3,7 @@
 
 use crate::audio_documents::{AUDIO_WINDOW, Documents, EVENT_PATH};
 use crate::{managed_session_turn, pointer_frame, run_until_idle};
-use acacia_ui_api::UiBindingId;
+use acacia_ui_api::UIBindingId;
 use acacia_ui_mount::{UIDocumentStore, presentation_binding};
 
 const SAVE: &str = "audio-doc-save";
@@ -34,7 +34,7 @@ fn line(editor: &Documents) -> String {
     };
     let store = editor.app.world.resource::<UIDocumentStore>();
     let document = store.get(canvas).unwrap();
-    match presentation_binding(document, UiBindingId::from_name("markers-line")) {
+    match presentation_binding(document, UIBindingId::from_name("markers-line")) {
         Ok(Some(value)) => value.as_text().unwrap_or_default().to_owned(),
         _ => String::new(),
     }

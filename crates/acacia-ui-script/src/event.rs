@@ -1,23 +1,23 @@
 use acacia_ecs::World;
-use acacia_ui_api::{UiDispatchOutcome, UiDispatchPhase, UiElementId, UiListenerCall};
+use acacia_ui_api::{UIDispatchOutcome, UIDispatchPhase, UIElementId, UIListenerCall};
 use acacia_ui_mount::{UIDocumentStore, action_events::UIActionRecord, presentation::element_owner};
 
-use crate::UiActionEvent;
+use crate::UIActionEvent;
 
 /// The event visible to one synchronous listener.
 pub struct UIEvent<'a> {
-    action: UiActionEvent,
+    action: UIActionEvent,
     passive: bool,
-    outcome: &'a mut UiDispatchOutcome,
+    outcome: &'a mut UIDispatchOutcome,
 }
 
 impl<'a> UIEvent<'a> {
     /// Construct an event for a delivery from the mounted dispatcher.
-    pub fn new(world: &World, call: UiListenerCall<'_>, outcome: &'a mut UiDispatchOutcome) -> Option<Self> {
+    pub fn new(world: &World, call: UIListenerCall<'_>, outcome: &'a mut UIDispatchOutcome) -> Option<Self> {
         let store = world.get_resource::<UIDocumentStore>()?;
         let canvas = element_owner(&store, call.action.source).ok()?;
         Some(Self {
-            action: UiActionEvent::copied(
+            action: UIActionEvent::copied(
                 &UIActionRecord {
                     canvas,
                     node: 0,
@@ -31,19 +31,19 @@ impl<'a> UIEvent<'a> {
     }
 
     /// The decoded action for this listener.
-    pub fn action(&self) -> &UiActionEvent {
+    pub fn action(&self) -> &UIActionEvent {
         &self.action
     }
 
-    pub fn dispatch_phase(&self) -> UiDispatchPhase {
+    pub fn dispatch_phase(&self) -> UIDispatchPhase {
         self.action.dispatch_phase()
     }
 
-    pub fn target(&self) -> UiElementId {
+    pub fn target(&self) -> UIElementId {
         self.action.action.origin
     }
 
-    pub fn current_target(&self) -> UiElementId {
+    pub fn current_target(&self) -> UIElementId {
         self.action.source()
     }
 

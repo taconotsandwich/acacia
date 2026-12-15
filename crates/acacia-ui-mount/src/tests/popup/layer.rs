@@ -27,8 +27,8 @@ fn node(state: &MountedUIInstance, authored_id: &str) -> u32 {
 }
 
 /// Below the anchor, against its start edge.
-fn below() -> UiPopupPlacement {
-    placement(UiPopupSide::Bottom, UiPopupAlignment::Start)
+fn below() -> UIPopupPlacement {
+    placement(UIPopupSide::Bottom, UIPopupAlignment::Start)
 }
 
 #[test]
@@ -47,7 +47,7 @@ fn opening_a_popup_records_it_and_says_that_it_did() {
     assert_eq!(state.popups.len(), 1);
     assert_eq!(
         state.popups.entry(menu).map(OpenPopup::side),
-        Some(UiPopupSide::Bottom),
+        Some(UIPopupSide::Bottom),
         "the side it opened on is the one it asked for until a pass says otherwise"
     );
     assert_eq!(
@@ -88,7 +88,7 @@ fn opening_an_open_popup_again_restates_it_without_reordering_the_layer() {
         state.open_popup(
             menu,
             UIPopupAnchor::Point([10.0, 10.0]),
-            placement(UiPopupSide::Left, UiPopupAlignment::End),
+            placement(UIPopupSide::Left, UIPopupAlignment::End),
             plain(),
         ),
         "and one asked for somewhere else has changed"

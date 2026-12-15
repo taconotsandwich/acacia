@@ -1,5 +1,5 @@
 use super::*;
-use acacia_ui_api::{UiAngle, UiRadialGradientShape};
+use acacia_ui_api::{UIAngle, UIRadialGradientShape};
 
 #[test]
 fn repeating_gradient_preserves_stop_bounds_and_wraps_periodically() {
@@ -42,7 +42,7 @@ fn color_spaces_produce_distinct_midpoints() {
 fn analytic_gradient_evaluation_matches_conic_and_radial_geometry() {
     let conic = NormalizedGradient::normalize(
         GradientGeometry::Conic {
-            from: UiAngle::ZERO,
+            from: UIAngle::ZERO,
             center: [0.5, 0.5],
         },
         &[stop(RED, 0.25), stop(BLUE, 0.25)],
@@ -53,7 +53,7 @@ fn analytic_gradient_evaluation_matches_conic_and_radial_geometry() {
 
     let circle = NormalizedGradient::normalize(
         GradientGeometry::Radial {
-            shape: UiRadialGradientShape::Circle,
+            shape: UIRadialGradientShape::Circle,
             center: [0.5, 0.5],
         },
         &[stop(RED, 0.5), stop(BLUE, 0.5)],

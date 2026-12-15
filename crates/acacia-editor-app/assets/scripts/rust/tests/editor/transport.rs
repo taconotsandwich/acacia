@@ -249,7 +249,7 @@ fn a_failed_play_action_is_reported_in_the_console() {
     let store = app.world.resource::<UIDocumentStore>();
     let toasts = acacia_ui_mount::presentation_collection(
         store.get(entity).unwrap(),
-        acacia_ui_api::UiCollectionId::from_name("notifications"),
+        acacia_ui_api::UICollectionId::from_name("notifications"),
     )
     .unwrap_or_default();
     assert!(toasts.is_empty(), "no toast tells it");

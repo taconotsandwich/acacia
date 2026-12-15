@@ -6,11 +6,11 @@ use acacia_editor::{
 use acacia_editor_host::session_thread::SessionHandle;
 use acacia_editor_theme as theme;
 use acacia_ui_api::{
-    UiActionPayloadData, UiDocumentInstanceId, UiElementId, UiEventId, UiEventPhase, UiPointerButton, UiPropertyId,
+    UIActionPayloadData, UIDocumentInstanceId, UIElementId, UIEventId, UIEventPhase, UIPointerButton, UIPropertyId,
 };
 use acacia_ui_controls::value_edit::{ValueContext, ValueEffect};
 use acacia_ui_script::{
-    UICollectionRow, UICollectionRows, UiActionEvent, UiPresentationCommands, UiPresentationSnapshot,
+    UIActionEvent, UICollectionRow, UICollectionRows, UIPresentationCommands, UIPresentationSnapshot,
 };
 use acacia_window::WindowInputFrames;
 
@@ -21,7 +21,7 @@ const FOLDER_PANE: (f32, f32) = (120.0, 400.0);
 
 #[derive(Clone)]
 pub struct AssetBrowser {
-    document: Option<(UiDocumentInstanceId, u32)>,
+    document: Option<(UIDocumentInstanceId, u32)>,
     items: CollectionElements,
     /// The browser body's left edge, which the folder pane starts at.
     body: f32,
@@ -50,7 +50,7 @@ impl AssetBrowser {
     pub fn thumbnails(
         &self,
         canvas: acacia_core::Entity,
-        snapshot: &UiPresentationSnapshot,
+        snapshot: &UIPresentationSnapshot,
         elements: &Elements,
         project: &str,
     ) -> Vec<crate::thumbnails::ThumbnailTarget> {
@@ -73,13 +73,13 @@ impl AssetBrowser {
             .collect()
     }
 
-    pub fn poll(&mut self, snapshot: &UiPresentationSnapshot) -> Vec<UiElementId> {
+    pub fn poll(&mut self, snapshot: &UIPresentationSnapshot) -> Vec<UIElementId> {
         self.items.poll(snapshot)
     }
 
     pub fn observe(
         &mut self,
-        snapshot: &UiPresentationSnapshot,
+        snapshot: &UIPresentationSnapshot,
         frames: &WindowInputFrames,
         elements: &Elements,
         session: &SessionHandle,
@@ -114,7 +114,7 @@ impl AssetBrowser {
 
     pub fn handle(
         &mut self,
-        event: &UiActionEvent,
+        event: &UIActionEvent,
         session: &SessionHandle,
         elements: &Elements,
         now: f64,
@@ -125,7 +125,7 @@ impl AssetBrowser {
             return Some(Ok(()));
         }
         match (event.authored_id(), event.what(), event.payload()) {
-            ("asset-entry", (UiEventId::Command, UiEventPhase::End), _) => {
+            ("asset-entry", (UIEventId::Command, UIEventPhase::End), _) => {
                 let key = event.item_text_key()?.to_owned();
                 return Some(crate::actions::result(session.command(move |session| {
                     if let Some(folder) = key.strip_prefix("folder:") {
@@ -138,8 +138,8 @@ impl AssetBrowser {
                 })?));
             }
             // One click anywhere on a folder row scopes the browser to it.
-            (_, (UiEventId::Click, UiEventPhase::End), Some(UiActionPayloadData::Pointer(pointer)))
-                if pointer.button == UiPointerButton::Primary
+            (_, (UIEventId::Click, UIEventPhase::End), Some(UIActionPayloadData::Pointer(pointer)))
+                if pointer.button == UIPointerButton::Primary
                     && event
                         .action
                         .collection_view
@@ -153,26 +153,26 @@ impl AssetBrowser {
                     ));
                 }
             }
-            ("asset-filter", (UiEventId::Input, UiEventPhase::End), _)
-                if event.subject() == UiPropertyId::TEXT.value() =>
+            ("asset-filter", (UIEventId::Input, UIEventPhase::End), _)
+                if event.subject() == UIPropertyId::TEXT.value() =>
             {
                 let text = event.text()?.to_owned();
                 session.with_session(move |session| session.presentation_mut().assets.filter = text)?;
             }
             // Escape empties the search and leaves it, as Slint's field does.
-            ("asset-filter", (UiEventId::Submit, UiEventPhase::Cancel), _) => {
+            ("asset-filter", (UIEventId::Submit, UIEventPhase::Cancel), _) => {
                 session.with_session(|session| session.presentation_mut().assets.filter.clear())?;
                 self.clear_focus = Some(event.window());
             }
             // The splitter sets the folder pane's width from the pointer on
             // press and through the drag, as Slint's does.
-            ("asset-splitter", kind, Some(UiActionPayloadData::Pointer(pointer))) => {
+            ("asset-splitter", kind, Some(UIActionPayloadData::Pointer(pointer))) => {
                 match kind {
-                    (UiEventId::Press, UiEventPhase::Start) if pointer.button == UiPointerButton::Primary => {
+                    (UIEventId::Press, UIEventPhase::Start) if pointer.button == UIPointerButton::Primary => {
                         self.splitting = true
                     }
-                    (UiEventId::Hover, UiEventPhase::Update) if self.splitting => {}
-                    (UiEventId::Press, UiEventPhase::End) | (UiEventId::Press, UiEventPhase::Cancel) => {
+                    (UIEventId::Hover, UIEventPhase::Update) if self.splitting => {}
+                    (UIEventId::Press, UIEventPhase::End) | (UIEventId::Press, UIEventPhase::Cancel) => {
                         self.splitting = false;
                         return Some(Ok(()));
                     }
@@ -180,7 +180,7 @@ impl AssetBrowser {
                 }
                 self.folder_width = (pointer.window_x - self.body).clamp(FOLDER_PANE.0, FOLDER_PANE.1);
             }
-            ("asset-splitter", (UiEventId::Press, UiEventPhase::Cancel) | (UiEventId::Mount, UiEventPhase::End), _) => {
+            ("asset-splitter", (UIEventId::Press, UIEventPhase::Cancel) | (UIEventId::Mount, UIEventPhase::End), _) => {
                 self.splitting = false;
             }
             _ => return None,
@@ -190,8 +190,8 @@ impl AssetBrowser {
 
     pub fn publish(
         &mut self,
-        commands: &mut UiPresentationCommands,
-        document: UiDocumentInstanceId,
+        commands: &mut UIPresentationCommands,
+        document: UIDocumentInstanceId,
         generation: u32,
         snapshot: &EditorPanelSnapshot,
         elements: &Elements,

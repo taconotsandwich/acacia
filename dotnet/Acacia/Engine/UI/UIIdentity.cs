@@ -1,15 +1,15 @@
 namespace Acacia.Engine.UI;
-public readonly record struct UiDocumentInstanceId(ulong Value);
-public readonly record struct UiStateId(uint Value);
-public readonly record struct UiBindingId(uint Value)
+public readonly record struct UIDocumentInstanceId(ulong Value);
+public readonly record struct UIStateId(uint Value);
+public readonly record struct UIBindingId(uint Value)
 {
-    public static UiBindingId From(string name) => new(UiActionId.From(name).Value);
+    public static UIBindingId From(string name) => new(UIActionId.From(name).Value);
 }
-public readonly record struct UiCollectionId(uint Value)
+public readonly record struct UICollectionId(uint Value)
 {
-    public static UiCollectionId From(string name) => new(UiActionId.From(name).Value);
+    public static UICollectionId From(string name) => new(UIActionId.From(name).Value);
 }
-public readonly record struct UiCollectionFieldId(uint Value)
+public readonly record struct UICollectionFieldId(uint Value)
 {
-    public static UiCollectionFieldId From(string name) => new(UiActionId.From(name).Value);
+    public static UICollectionFieldId From(string name) => new(UIActionId.From(name).Value);
 }

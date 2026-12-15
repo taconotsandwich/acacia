@@ -80,11 +80,11 @@ fn recycled_collection_rows_issue_fresh_opaque_ids_and_retire_old_ones() {
         "<acacia-list-view id=\"list\" acacia-items=\"items\" acacia-item-template=\"row\"></acacia-list-view>",
         "</body></html>",
     );
-    let collection = acacia_ui_api::UiCollectionId::from_name("items");
-    let label = acacia_ui_api::UiCollectionFieldId::from_name("label");
+    let collection = acacia_ui_api::UICollectionId::from_name("items");
+    let label = acacia_ui_api::UICollectionFieldId::from_name("label");
     let key = |id: i64| crate::mounted::UISelectionKey::Integer(id);
     let make = |id: i64, text: &str| {
-        crate::mounted::UiCollectionRecord::new(key(id), vec![(label, crate::UIBindingValue::text(text.to_owned()))])
+        crate::mounted::UICollectionRecord::new(key(id), vec![(label, crate::UIBindingValue::text(text.to_owned()))])
     };
 
     let (mut world, entity) = accessible_canvas(markup, 300, 200, 1.0);
@@ -359,10 +359,10 @@ fn html_aam_dialog_role_and_modality_follow_popup_state() {
         world.resource_mut::<UIDocumentStore>().get_mut(entity).unwrap().open_popup(
             node,
             UIPopupAnchor::Point([0.0, 0.0]),
-            acacia_ui_api::UiPopupPlacement {
-                side: acacia_ui_api::UiPopupSide::Bottom,
-                alignment: acacia_ui_api::UiPopupAlignment::Start,
-                offset: acacia_ui_api::UiLengthPercentage::ZERO,
+            acacia_ui_api::UIPopupPlacement {
+                side: acacia_ui_api::UIPopupSide::Bottom,
+                alignment: acacia_ui_api::UIPopupAlignment::Start,
+                offset: acacia_ui_api::UILengthPercentage::ZERO,
             },
             behavior,
         );
@@ -396,10 +396,10 @@ fn a_modal_popup_leaves_its_background_out_of_the_tree() {
         world.resource_mut::<UIDocumentStore>().get_mut(entity).unwrap().open_popup(
             node,
             UIPopupAnchor::Point([0.0, 0.0]),
-            acacia_ui_api::UiPopupPlacement {
-                side: acacia_ui_api::UiPopupSide::Bottom,
-                alignment: acacia_ui_api::UiPopupAlignment::Start,
-                offset: acacia_ui_api::UiLengthPercentage::ZERO,
+            acacia_ui_api::UIPopupPlacement {
+                side: acacia_ui_api::UIPopupSide::Bottom,
+                alignment: acacia_ui_api::UIPopupAlignment::Start,
+                offset: acacia_ui_api::UILengthPercentage::ZERO,
             },
             behavior,
         );
@@ -435,10 +435,10 @@ fn a_modal_popup_under_an_inert_ancestor_is_inert_too() {
     world.resource_mut::<UIDocumentStore>().get_mut(entity).unwrap().open_popup(
         dialog,
         UIPopupAnchor::Point([0.0, 0.0]),
-        acacia_ui_api::UiPopupPlacement {
-            side: acacia_ui_api::UiPopupSide::Bottom,
-            alignment: acacia_ui_api::UiPopupAlignment::Start,
-            offset: acacia_ui_api::UiLengthPercentage::ZERO,
+        acacia_ui_api::UIPopupPlacement {
+            side: acacia_ui_api::UIPopupSide::Bottom,
+            alignment: acacia_ui_api::UIPopupAlignment::Start,
+            offset: acacia_ui_api::UILengthPercentage::ZERO,
         },
         UIPopupBehavior::modal(),
     );

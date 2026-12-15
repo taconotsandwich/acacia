@@ -2,7 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
-use acacia_editor_rs::ui::presentation::{UiCollectionField, UiCollectionKey, UiCollectionRecord};
+use acacia_editor_rs::ui::presentation::{UICollectionField, UICollectionKey, UICollectionRecord};
 use acacia_editor_rs::{EditorContext, EditorGui, EditorWindow, WindowHandle, editor_window};
 
 use super::document::ZoneProfileDocument;
@@ -155,29 +155,29 @@ impl ZoneProfileWindow {
         if let Some(element) = presentation.find_element(SUMMARY_ID)? {
             presentation.set_text(element, &model.summary)?;
         }
-        let block_records: Vec<UiCollectionRecord> = model
+        let block_records: Vec<UICollectionRecord> = model
             .block_rows
             .iter()
             .map(|(type_name, detail, known)| {
-                UiCollectionRecord::new(
-                    UiCollectionKey::Text(type_name.clone()),
+                UICollectionRecord::new(
+                    UICollectionKey::Text(type_name.clone()),
                     vec![
-                        UiCollectionField::new("name", type_name.as_str()),
-                        UiCollectionField::new("detail", detail.as_str()),
-                        UiCollectionField::new("status", if *known { "known" } else { "unresolved" }),
+                        UICollectionField::new("name", type_name.as_str()),
+                        UICollectionField::new("detail", detail.as_str()),
+                        UICollectionField::new("status", if *known { "known" } else { "unresolved" }),
                     ],
                 )
             })
             .collect();
         presentation.replace_collection(BLOCKS_COLLECTION, &block_records)?;
-        let diag_records: Vec<UiCollectionRecord> = model
+        let diag_records: Vec<UICollectionRecord> = model
             .diagnostics
             .iter()
             .enumerate()
             .map(|(index, msg)| {
-                UiCollectionRecord::new(
-                    UiCollectionKey::Integer(index as i64),
-                    vec![UiCollectionField::new("message", msg.as_str())],
+                UICollectionRecord::new(
+                    UICollectionKey::Integer(index as i64),
+                    vec![UICollectionField::new("message", msg.as_str())],
                 )
             })
             .collect();

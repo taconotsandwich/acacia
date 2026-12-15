@@ -5,10 +5,10 @@ use std::path::PathBuf;
 
 use acacia_launcher::presentation::{movable_to_trash, removable_from_list};
 use acacia_ui_api::{
-    UiActionId, UiActionPayloadData, UiCommandId, UiCommandResultValueData, UiDocumentInstanceId, UiElementId,
-    UiEventId, UiEventPhase,
+    UIActionId, UIActionPayloadData, UICommandId, UICommandResultValueData, UIDocumentInstanceId, UIElementId,
+    UIEventId, UIEventPhase,
 };
-use acacia_ui_script::{UiActionEvent, UiPresentationCommands, UiPresentationSnapshot};
+use acacia_ui_script::{UIActionEvent, UIPresentationCommands, UIPresentationSnapshot};
 use acacia_window::{WindowContextMenuId, WindowContextMenuResult, WindowMenu, WindowMenuEntry, WindowMenuItem};
 
 use crate::commands;
@@ -18,7 +18,7 @@ use crate::state::LauncherState;
 #[derive(Clone, Copy)]
 enum Change {
     /// Open against the More button.
-    Open(UiElementId),
+    Open(UIElementId),
     Close,
 }
 
@@ -32,9 +32,9 @@ pub(crate) enum PopupRequest {
 #[derive(Clone, Default)]
 pub(crate) struct Menu {
     /// The menu popup, once the document has said which element it is.
-    popup: Option<UiElementId>,
+    popup: Option<UIElementId>,
     /// The question that asks the document for the menu popup.
-    lookup: Option<UiCommandId>,
+    lookup: Option<UICommandId>,
     change: Option<Change>,
     /// True when `#more-actions` initiated the pending popup open.
     button_opened: bool,
@@ -42,14 +42,14 @@ pub(crate) struct Menu {
     /// `Some(false)` on a section header or empty list background.
     context_card_hit: Option<bool>,
     /// Deferred popup open event processed after the frame's input batch.
-    pending_popup: Option<UiActionEvent>,
+    pending_popup: Option<UIActionEvent>,
     /// Active native context menu id and project path while awaiting a pick.
     active_native: Option<(WindowContextMenuId, PathBuf)>,
 }
 
 impl Menu {
     /// Ask a newly mounted document for its menu popup.
-    pub(crate) fn mount(&mut self, commands: &mut UiPresentationCommands, document: UiDocumentInstanceId) {
+    pub(crate) fn mount(&mut self, commands: &mut UIPresentationCommands, document: UIDocumentInstanceId) {
         *self = Self {
             lookup: Some(commands.find_element(document, "project-menu")),
             ..Self::default()
@@ -57,9 +57,9 @@ impl Menu {
     }
 
     /// Take the menu popup from the snapshot that answers for it.
-    pub(crate) fn poll(&mut self, snapshot: &UiPresentationSnapshot) {
+    pub(crate) fn poll(&mut self, snapshot: &UIPresentationSnapshot) {
         if let Some(result) = self.lookup.and_then(|lookup| snapshot.result(lookup)) {
-            if let Ok(UiCommandResultValueData::Element(element)) = result.value.data() {
+            if let Ok(UICommandResultValueData::Element(element)) = result.value.data() {
                 self.popup = Some(element);
             }
             self.lookup = None;
@@ -68,8 +68,8 @@ impl Menu {
 
     /// Follow one UI action: More opens the menu, asking for the context menu
     /// of a project card selects it, and menu commands close it.
-    pub(crate) fn follow(&mut self, event: &UiActionEvent, state: &mut LauncherState) {
-        if event.what() == (UiEventId::ContextMenu, UiEventPhase::End) {
+    pub(crate) fn follow(&mut self, event: &UIActionEvent, state: &mut LauncherState) {
+        if event.what() == (UIEventId::ContextMenu, UIEventPhase::End) {
             self.button_opened = false;
             if let Some(key) = event.item_text_key() {
                 if !key.starts_with("header:") && event.authored_id() != "section-header" {
@@ -85,10 +85,10 @@ impl Menu {
         }
         if event.authored_id() == "project-menu" {
             match event.what() {
-                (UiEventId::Popup, UiEventPhase::Start) => {
+                (UIEventId::Popup, UIEventPhase::Start) => {
                     self.pending_popup = Some(event.clone());
                 }
-                (UiEventId::Popup, UiEventPhase::End)
+                (UIEventId::Popup, UIEventPhase::End)
                     if self
                         .pending_popup
                         .as_ref()
@@ -100,10 +100,10 @@ impl Menu {
             }
             return;
         }
-        let Some(UiActionPayloadData::Command(command)) = event.payload() else {
+        let Some(UIActionPayloadData::Command(command)) = event.payload() else {
             return;
         };
-        let named = |name: &str| command.action == UiActionId::from_name(&format!("--{name}"));
+        let named = |name: &str| command.action == UIActionId::from_name(&format!("--{name}"));
         if named("more-actions") {
             self.change = Some(Change::Open(event.source()));
             self.button_opened = true;
@@ -170,7 +170,7 @@ impl Menu {
 
     /// Open or close the menu as asked, once the document has said which
     /// element it is.
-    pub(crate) fn apply(&mut self, commands: &mut UiPresentationCommands) {
+    pub(crate) fn apply(&mut self, commands: &mut UIPresentationCommands) {
         let Some(popup) = self.popup else {
             return;
         };

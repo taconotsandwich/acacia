@@ -26,7 +26,7 @@
 //! programmatic offset adjustments.
 
 use acacia_core::Entity;
-use acacia_ui_api::UiActionModifiers;
+use acacia_ui_api::UIActionModifiers;
 use acacia_ui_layout::DirtyFlags;
 use acacia_ui_style::OverflowAnchor;
 
@@ -42,8 +42,8 @@ pub struct ScrollAnchor {
     container: u32,
     /// The descendant it is holding still.
     node: u32,
-    container_id: acacia_ui_api::UiElementId,
-    node_id: acacia_ui_api::UiElementId,
+    container_id: acacia_ui_api::UIElementId,
+    node_id: acacia_ui_api::UIElementId,
     /// Where that descendant sat in the box's content when the anchor was
     /// taken.
     position: [f32; 2],
@@ -128,7 +128,7 @@ pub fn restore(
             state,
             node,
             window,
-            UiActionModifiers::EMPTY,
+            UIActionModifiers::EMPTY,
             delta,
         );
     }

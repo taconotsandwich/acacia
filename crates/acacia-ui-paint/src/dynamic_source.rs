@@ -16,7 +16,7 @@ use std::collections::HashMap;
 use std::hash::{Hash, Hasher};
 
 use acacia_ecs::Resource;
-use acacia_ui_api::UiElementId;
+use acacia_ui_api::UIElementId;
 use acacia_window::WindowId;
 
 mod pump;
@@ -32,17 +32,17 @@ pub use pump::{UIDynamicFramePump, UIDynamicFramePumps, UIDynamicFrameSink};
 #[derive(Clone, Copy, Debug)]
 pub struct UIDynamicSourceId {
     pub window: WindowId,
-    pub element: UiElementId,
+    pub element: UIElementId,
 }
 
 impl UIDynamicSourceId {
     /// The source one mounted element owns on `window`.
-    pub fn new(window: WindowId, element: UiElementId) -> Self {
+    pub fn new(window: WindowId, element: UIElementId) -> Self {
         Self { window, element }
     }
 }
 
-// `UiElementId` is an ABI record and carries a reserved field that is always
+// `UIElementId` is an ABI record and carries a reserved field that is always
 // zero, so identity is the two fields that name the occupant.
 impl PartialEq for UIDynamicSourceId {
     fn eq(&self, other: &Self) -> bool {

@@ -1,7 +1,7 @@
 use super::*;
-use acacia_ui_api::UiCollectionId;
+use acacia_ui_api::UICollectionId;
 use acacia_ui_mount::UIActionQueueExt;
-use acacia_ui_mount::{UISelectionKey, UiCollectionRecord};
+use acacia_ui_mount::{UICollectionRecord, UISelectionKey};
 
 #[test]
 fn nested_pointer_commands_identify_the_nearest_authored_owner() {
@@ -34,7 +34,7 @@ html, body { margin: 0; padding: 0; }
     let actions = stream.ui_actions();
     let click = actions
         .iter()
-        .find(|record| record.event.what() == (UiEventId::Click, UiEventPhase::End))
+        .find(|record| record.event.what() == (UIEventId::Click, UIEventPhase::End))
         .unwrap();
     assert_eq!(
         click.event.source, label,
@@ -42,15 +42,15 @@ html, body { margin: 0; padding: 0; }
     );
     let commands = actions
         .iter()
-        .filter(|record| record.event.what() == (UiEventId::Command, UiEventPhase::End))
+        .filter(|record| record.event.what() == (UIEventId::Command, UIEventPhase::End))
         .collect::<Vec<_>>();
     assert_eq!(commands.len(), 1);
     assert_eq!(commands[0].event.source, owner);
     assert_eq!(
         commands[0].event.payload.data().unwrap(),
-        UiActionPayloadData::Command(UiActionCommand {
-            action: UiActionId::from_name("--open"),
-            argument: UiOptionValue::none(),
+        UIActionPayloadData::Command(UIActionCommand {
+            action: UIActionId::from_name("--open"),
+            argument: UIOptionValue::none(),
         })
     );
 }
@@ -76,8 +76,8 @@ span { display: block; width: 100px; height: 40px; }
     let key = UISelectionKey::Text("notes.txt".into());
     acacia_ui_mount::replace_presentation_collection(
         app.world.resource_mut::<UIDocumentStore>().get_mut(canvas).unwrap(),
-        UiCollectionId::from_name("files"),
-        vec![UiCollectionRecord::new(key.clone(), vec![])],
+        UICollectionId::from_name("files"),
+        vec![UICollectionRecord::new(key.clone(), vec![])],
     )
     .unwrap();
     app.run_frame(FrameExecution::UpdateOnly);
@@ -95,13 +95,13 @@ span { display: block; width: 100px; height: 40px; }
     let actions = stream.ui_actions();
     let click = actions
         .iter()
-        .find(|record| record.event.what() == (UiEventId::Click, UiEventPhase::End))
+        .find(|record| record.event.what() == (UIEventId::Click, UIEventPhase::End))
         .unwrap();
     assert_eq!(click.event.source, label);
     let actions2 = stream.ui_actions();
     let command = actions2
         .iter()
-        .find(|record| record.event.what() == (UiEventId::Command, UiEventPhase::End))
+        .find(|record| record.event.what() == (UIEventId::Command, UIEventPhase::End))
         .unwrap();
     assert_eq!(
         command.event.source, item,

@@ -4,7 +4,7 @@
 // of which slots -- is pinned next to the planner.
 
 use super::*;
-use acacia_ui_api::UiBlendMode;
+use acacia_ui_api::UIBlendMode;
 
 /// Every walk over the tree counts on a layer's id sitting above its parent's,
 /// because that is what makes counting down an order in which a child is
@@ -286,7 +286,7 @@ fn effect_ids_are_fixed() {
         color: [0.0, 0.0, 0.0, 1.0],
     };
     assert_eq!(shadow.id(), UIEffectId::DROP_SHADOW);
-    assert_eq!(UIEffect::Blend(UiBlendMode::Multiply).id(), UIEffectId::BLEND);
+    assert_eq!(UIEffect::Blend(UIBlendMode::Multiply).id(), UIEffectId::BLEND);
 }
 
 #[test]

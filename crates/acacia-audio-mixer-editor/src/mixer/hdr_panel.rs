@@ -5,7 +5,7 @@ use acacia_audio_mixer::event::automation::MASTER_BUS;
 use std::rc::Rc;
 
 use acacia_audio::HdrConfig;
-use acacia_editor_rs::ui::presentation::UiActionEvent;
+use acacia_editor_rs::ui::presentation::UIActionEvent;
 
 use acacia_audio_session_editor::audio_panel;
 use acacia_audio_session_editor::document::{
@@ -141,7 +141,7 @@ impl AudioPanel for HdrPanel {
         host.set_text(LIVE, &self.live)
     }
 
-    fn action(&mut self, host: &mut PanelHost<'_>, action: UiActionEvent<'_>) -> Result<(), PanelError> {
+    fn action(&mut self, host: &mut PanelHost<'_>, action: UIActionEvent<'_>) -> Result<(), PanelError> {
         form_action(self, host, action)
     }
 }

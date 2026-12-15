@@ -211,7 +211,7 @@ macro_rules! animation_fn {
 ///     grammar <grammar>,
 ///     initial "<initial value>",
 ///     [inherit yes,] [animate <kind>,] [apply <fn>,] [changed <fn>,] [read <fn>,]
-///     kinds [<UiPropertyValueKind>...], editor <control>, damage <flags>;
+///     kinds [<UIPropertyValueKind>...], editor <control>, damage <flags>;
 /// ```
 ///
 /// The field the row names is what inheritance copies, what interpolation
@@ -268,11 +268,11 @@ macro_rules! properties {
         /// Every canonical longhand, ordered by identifier.
         pub(crate) static DESCRIPTORS: &[UIPropertyDescriptor] = &[
             $(UIPropertyDescriptor {
-                id: ::acacia_ui_api::UiPropertyId::new($id),
+                id: ::acacia_ui_api::UIPropertyId::new($id),
                 name: $css,
                 grammar: $grammar,
                 initial: $initial,
-                kinds: &[$(::acacia_ui_api::UiPropertyValueKind::$kind),*],
+                kinds: &[$(::acacia_ui_api::UIPropertyValueKind::$kind),*],
                 editor: $editor,
                 damage: $crate::property::registry::UIDamage::from_bits_truncate(
                     $($crate::property::registry::UIDamage::$damage.bits())|+
@@ -291,9 +291,9 @@ macro_rules! properties {
             ///
             /// Every parsed declaration is a longhand, so every declaration
             /// has an identifier.
-            pub fn id(&self) -> ::acacia_ui_api::UiPropertyId {
+            pub fn id(&self) -> ::acacia_ui_api::UIPropertyId {
                 match self {
-                    $(Self::$variant { .. } => ::acacia_ui_api::UiPropertyId::new($id),)*
+                    $(Self::$variant { .. } => ::acacia_ui_api::UIPropertyId::new($id),)*
                 }
             }
         }

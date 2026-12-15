@@ -1,7 +1,7 @@
 use acacia_ecs::Resource;
 use std::collections::HashMap;
 
-use acacia_ui_api::UiImageSampler;
+use acacia_ui_api::UIImageSampler;
 
 use crate::clip::{ClipId, ClipTree};
 use crate::instance::{
@@ -56,7 +56,7 @@ pub struct UIBatch {
     /// texture, so two elements sampling one source differently are two
     /// batches; every other batch kind leaves this at its default and ignores
     /// it.
-    pub image_sampler: UiImageSampler,
+    pub image_sampler: UIImageSampler,
     /// What maps this batch's instances out of the space they were built in,
     /// as the sixteen numbers of a 4x4 matrix column by column, or `None` when
     /// the batch draws exactly where it was built.

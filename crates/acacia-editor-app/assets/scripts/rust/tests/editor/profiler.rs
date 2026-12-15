@@ -93,7 +93,7 @@ fn captured_frames_update_without_session_changes_and_keep_selection_identity() 
         &mut app,
         canvas,
         export,
-        acacia_ui_api::UiEventId::Command.at(acacia_ui_api::UiEventPhase::End),
+        acacia_ui_api::UIEventId::Command.at(acacia_ui_api::UIEventPhase::End),
     );
     assert!(matches!(
         app.world.resource::<EditorPlatform>().requests.as_slice(),
@@ -150,7 +150,7 @@ fn item_rect(
     view: &str,
     key: &str,
     local: &str,
-) -> acacia_ui_api::UiElementRect {
+) -> acacia_ui_api::UIElementRect {
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(canvas).unwrap();
     let element = document
@@ -428,7 +428,7 @@ fn toolbar_controls_switch_target_gpu_detail_and_publish_metrics() {
         &mut app,
         canvas,
         play_btn,
-        acacia_ui_api::UiEventId::Command.at(acacia_ui_api::UiEventPhase::End),
+        acacia_ui_api::UIEventId::Command.at(acacia_ui_api::UIEventPhase::End),
     );
     assert_eq!(
         thread.handle().read().snapshot.presentation.profiler.target,
@@ -441,7 +441,7 @@ fn toolbar_controls_switch_target_gpu_detail_and_publish_metrics() {
         &mut app,
         canvas,
         detail_btn,
-        acacia_ui_api::UiEventId::Command.at(acacia_ui_api::UiEventPhase::End),
+        acacia_ui_api::UIEventId::Command.at(acacia_ui_api::UIEventPhase::End),
     );
     assert_eq!(
         thread.handle().read().snapshot.presentation.profiler.detail_level,
@@ -457,10 +457,10 @@ fn toolbar_controls_switch_target_gpu_detail_and_publish_metrics() {
             canvas,
             gpu_toggle,
             0,
-            acacia_ui_api::UiEventKey::change(acacia_ui_api::UiPropertyId::VALUE),
-            acacia_ui_api::UiActionModifiers::EMPTY,
-            acacia_ui_api::UiActionPayload::new(acacia_ui_api::UiActionPayloadData::Value(
-                acacia_ui_api::UiValue::boolean(true),
+            acacia_ui_api::UIEventKey::change(acacia_ui_api::UIPropertyId::VALUE),
+            acacia_ui_api::UIActionModifiers::EMPTY,
+            acacia_ui_api::UIActionPayload::new(acacia_ui_api::UIActionPayloadData::Value(
+                acacia_ui_api::UIValue::boolean(true),
             )),
         ));
     }

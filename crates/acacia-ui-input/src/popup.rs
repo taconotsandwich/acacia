@@ -26,7 +26,7 @@
 //! menu with the very press that chose an item on it.
 
 use acacia_ui_api::{
-    UiActionCommand, UiActionId, UiActionModifiers, UiActionPayloadData, UiOptionValue, UiPointerButton, UiPopupReason,
+    UIActionCommand, UIActionId, UIActionModifiers, UIActionPayloadData, UIOptionValue, UIPointerButton, UIPopupReason,
 };
 
 use acacia_ui_style::Visibility;
@@ -137,7 +137,7 @@ impl PopupStack {
         &self,
         state: &MountedUIInstance,
         canvas: acacia_core::Entity,
-        pointers: &[UiInputPointerFrame],
+        pointers: &[UIInputPointerFrame],
         positions: &[Option<[f32; 2]>],
         targets: &mut [Option<u32>],
     ) {
@@ -150,7 +150,7 @@ impl PopupStack {
         }
         let view = state.view();
         for ((pointer, position), target) in pointers.iter().zip(positions).zip(targets.iter_mut()) {
-            if pointer.down.is_none_or(|button| button == UiPointerButton::None) {
+            if pointer.down.is_none_or(|button| button == UIPointerButton::None) {
                 continue;
             }
             let kept = target.is_some_and(|node| {
@@ -220,12 +220,12 @@ impl PopupStack {
         witness: &mut PressWitness,
         state: &MountedUIInstance,
         canvas: acacia_core::Entity,
-        pointers: &[UiInputPointerFrame],
+        pointers: &[UIInputPointerFrame],
         positions: &[Option<[f32; 2]>],
         targets: &[Option<u32>],
     ) {
         for ((pointer, position), &target) in pointers.iter().zip(positions).zip(targets) {
-            if pointer.down.is_none_or(|button| button == UiPointerButton::None) {
+            if pointer.down.is_none_or(|button| button == UIPointerButton::None) {
                 continue;
             }
             witness.pressed = true;
@@ -266,7 +266,7 @@ pub(super) fn dismiss(
     stream: &mut Option<&mut UIActionSink<'_>>,
     stack: &PopupStack,
     presses: &PressWitness,
-    keyboard: &UiInputKeyStep,
+    keyboard: &UIInputKeyStep,
     takes_keys: bool,
 ) -> bool {
     let escaped = takes_keys && keyboard.cancel;
@@ -287,9 +287,9 @@ pub(super) fn dismiss(
         }
         let reason = if by_escape {
             closed_by_escape = true;
-            UiPopupReason::Escape
+            UIPopupReason::Escape
         } else {
-            UiPopupReason::ClickAway
+            UIPopupReason::ClickAway
         };
         close(store, stream, *frame, keyboard.modifiers, reason);
         if escaped {
@@ -305,8 +305,8 @@ fn close(
     store: &mut UIDocumentStore,
     stream: &mut Option<&mut UIActionSink<'_>>,
     frame: PopupFrame,
-    modifiers: UiActionModifiers,
-    reason: UiPopupReason,
+    modifiers: UIActionModifiers,
+    reason: UIPopupReason,
 ) {
     let Some(state) = store.get_mut(frame.canvas) else {
         return;
@@ -341,7 +341,7 @@ pub(super) fn tooltips(
     mut stream: Option<&mut UIActionSink<'_>>,
     canvas: acacia_core::Entity,
     bound: Option<u32>,
-    modifiers: UiActionModifiers,
+    modifiers: UIActionModifiers,
     now: f64,
 ) {
     let wanted = bound
@@ -380,7 +380,7 @@ pub(super) fn tooltips(
                 stream.as_deref_mut(),
                 canvas,
                 hover.tooltip,
-                UiPopupReason::Cancel,
+                UIPopupReason::Cancel,
                 modifiers,
             );
             state.tooltip_hover = None;
@@ -402,7 +402,7 @@ pub(super) fn tooltips(
     {
         return;
     }
-    let mut opening = PopupOpening::authored(state, tooltip, UiPopupReason::Hover);
+    let mut opening = PopupOpening::authored(state, tooltip, UIPopupReason::Hover);
     if matches!(
         state.view().style(tooltip).position_anchor,
         acacia_ui_style::PositionAnchor::Auto
@@ -490,7 +490,7 @@ pub(super) fn context_menu(
     canvas: acacia_core::Entity,
     target: u32,
     at: Option<[f32; 2]>,
-    modifiers: UiActionModifiers,
+    modifiers: UIActionModifiers,
 ) {
     let Some(menu) = authored::context_menu_target(state, target) else {
         return;
@@ -507,13 +507,13 @@ pub(super) fn context_menu(
             stream.as_deref_mut(),
             canvas,
             node,
-            UiPopupReason::Replaced,
+            UIPopupReason::Replaced,
             modifiers,
         );
     }
     let (anchor, reason) = match at {
-        Some(point) => (UIPopupAnchor::Point(point), UiPopupReason::ContextPointer),
-        None => (UIPopupAnchor::Element(target), UiPopupReason::Invoke),
+        Some(point) => (UIPopupAnchor::Point(point), UIPopupReason::ContextPointer),
+        None => (UIPopupAnchor::Element(target), UIPopupReason::Invoke),
     };
     let mut opening = PopupOpening::authored(state, menu, reason);
     opening.anchor = anchor;
@@ -541,7 +541,7 @@ pub(super) fn invoke_command(
     state: &mut MountedUIInstance,
     mut stream: Option<&mut UIActionSink<'_>>,
     canvas: acacia_core::Entity,
-    modifiers: UiActionModifiers,
+    modifiers: UIActionModifiers,
     target: u32,
 ) -> bool {
     let view = state.view();
@@ -566,7 +566,7 @@ pub(super) fn invoke_command(
     // The target hears `command` before the built-in runs, and a listener
     // that cancels it stops the built-in (HTML §4.10.6, the `command`
     // attribute's activation behaviour).
-    let key = UiEventId::Command.at(UiEventPhase::End);
+    let key = UIEventId::Command.at(UIEventPhase::End);
     push_ui_event(
         state,
         stream.as_deref_mut(),
@@ -575,9 +575,9 @@ pub(super) fn invoke_command(
         state.target_window,
         key,
         modifiers,
-        UiActionPayloadData::Command(UiActionCommand {
-            action: UiActionId::from_name(&command),
-            argument: UiOptionValue::none(),
+        UIActionPayloadData::Command(UIActionCommand {
+            action: UIActionId::from_name(&command),
+            argument: UIOptionValue::none(),
         }),
     );
     if let Some(event) = stream.as_deref().and_then(UIActionSink::pending_default) {
@@ -598,7 +598,7 @@ pub(super) fn run_command(
     state: &mut MountedUIInstance,
     stream: Option<&mut UIActionSink<'_>>,
     canvas: acacia_core::Entity,
-    modifiers: UiActionModifiers,
+    modifiers: UIActionModifiers,
     invoker: u32,
     popup: u32,
     command: &str,
@@ -609,7 +609,7 @@ pub(super) fn run_command(
             true
         }
         "close" => {
-            manager::close(state, stream, canvas, popup, UiPopupReason::Cancel, modifiers);
+            manager::close(state, stream, canvas, popup, UIPopupReason::Cancel, modifiers);
             true
         }
         "request-close" => {
@@ -618,7 +618,7 @@ pub(super) fn run_command(
                 .entry(popup)
                 .is_some_and(|entry| entry.behavior.dismiss_on_escape)
             {
-                manager::close(state, stream, canvas, popup, UiPopupReason::Cancel, modifiers);
+                manager::close(state, stream, canvas, popup, UIPopupReason::Cancel, modifiers);
             }
             true
         }
@@ -627,12 +627,12 @@ pub(super) fn run_command(
             true
         }
         "hide-popover" => {
-            manager::close(state, stream, canvas, popup, UiPopupReason::Cancel, modifiers);
+            manager::close(state, stream, canvas, popup, UIPopupReason::Cancel, modifiers);
             true
         }
         "toggle-popover" => {
             if state.popups.is_open(popup) {
-                manager::close(state, stream, canvas, popup, UiPopupReason::Cancel, modifiers);
+                manager::close(state, stream, canvas, popup, UIPopupReason::Cancel, modifiers);
             } else {
                 open_invoked(state, stream, canvas, invoker, popup, false, modifiers);
             }
@@ -649,12 +649,12 @@ fn open_invoked(
     invoker: u32,
     popup: u32,
     modal: bool,
-    modifiers: UiActionModifiers,
+    modifiers: UIActionModifiers,
 ) {
     let mut opening = if modal {
-        PopupOpening::authored_modal(state, popup, UiPopupReason::Programmatic)
+        PopupOpening::authored_modal(state, popup, UIPopupReason::Programmatic)
     } else {
-        PopupOpening::authored(state, popup, UiPopupReason::Programmatic)
+        PopupOpening::authored(state, popup, UIPopupReason::Programmatic)
     };
     let view = state.view();
     let anchor_to_invoker = matches!(view.style(popup).position_anchor, acacia_ui_style::PositionAnchor::Auto)
@@ -678,7 +678,7 @@ pub(super) fn submit_or_cancel(
     state: &mut MountedUIInstance,
     mut stream: Option<&mut UIActionSink<'_>>,
     canvas: acacia_core::Entity,
-    modifiers: UiActionModifiers,
+    modifiers: UIActionModifiers,
     target: u32,
 ) -> bool {
     let Some(popup) = state.innermost_popup(target) else {
@@ -701,11 +701,11 @@ pub(super) fn submit_or_cancel(
         state.target_window,
         key,
         modifiers,
-        UiActionPayloadData::Command(UiActionCommand {
+        UIActionPayloadData::Command(UIActionCommand {
             // The button may also stand for a named command, which is what a
             // consumer branches on when a dialog has more than one way out.
-            action: super::publish::command_action_at(state.view(), owner).unwrap_or(UiActionId::ZERO),
-            argument: UiOptionValue::none(),
+            action: super::publish::command_action_at(state.view(), owner).unwrap_or(UIActionId::ZERO),
+            argument: UIOptionValue::none(),
         }),
     );
     // A submission a listener may cancel closes the popup once it has not.
@@ -723,24 +723,24 @@ pub(super) fn close_submitted(
     stream: Option<&mut UIActionSink<'_>>,
     canvas: acacia_core::Entity,
     popup: u32,
-    modifiers: UiActionModifiers,
+    modifiers: UIActionModifiers,
 ) {
-    manager::close(state, stream, canvas, popup, UiPopupReason::Submit, modifiers);
+    manager::close(state, stream, canvas, popup, UIPopupReason::Submit, modifiers);
 }
 
 /// What invoking `target` means to the popup it sits in, when it means
 /// anything: the `type` written on it or on something it sits inside, up to the
 /// popup itself.
-fn submission(state: &MountedUIInstance, popup: u32, target: u32) -> Option<(UiEventKey, UiPopupReason)> {
+fn submission(state: &MountedUIInstance, popup: u32, target: u32) -> Option<(UIEventKey, UIPopupReason)> {
     let view = state.view();
     let mut current = Some(target);
     while let Some(node) = current {
         match view.value(node, SUBMISSION_TYPE).map(str::trim) {
             Some("submit") => {
-                return Some((UiEventId::Submit.at(UiEventPhase::End), UiPopupReason::Submit));
+                return Some((UIEventId::Submit.at(UIEventPhase::End), UIPopupReason::Submit));
             }
             Some("cancel") => {
-                return Some((UiEventId::Submit.at(UiEventPhase::Cancel), UiPopupReason::Cancel));
+                return Some((UIEventId::Submit.at(UIEventPhase::Cancel), UIPopupReason::Cancel));
             }
             _ => {}
         }

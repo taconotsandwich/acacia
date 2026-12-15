@@ -1,6 +1,6 @@
 #[test]
 fn screen_stack_routes_cancel_back_navigation_blocks_underlying_canvas_and_restores_focus() {
-    use acacia_ui_api::input_port::{UiInputDeviceKind, UiInputKeyStep, UiInputPointerStep, UiInputWindowFrame};
+    use acacia_ui_api::input_port::{UIInputDeviceKind, UIInputKeyStep, UIInputPointerStep, UIInputWindowFrame};
     use acacia_ui_mount::screen_flow::{UIScreenDescriptor, UIScreenStack};
 
     let base_doc = r#"<html><head><style>
@@ -22,8 +22,8 @@ fn screen_stack_routes_cancel_back_navigation_blocks_underlying_canvas_and_resto
     );
 
     let (mut world, base) = input_canvas(base_doc, 400, 300);
-    if !world.resources().contains::<UiInputPort>() {
-        world.insert_resource(UiInputPort::default());
+    if !world.resources().contains::<UIInputPort>() {
+        world.insert_resource(UIInputPort::default());
     }
     let overlay = world.spawn();
     world
@@ -59,22 +59,22 @@ fn screen_stack_routes_cancel_back_navigation_blocks_underlying_canvas_and_resto
     drive_window_pointer(&mut world, [20.0, 20.0], &["LeftButton"]);
     drive_window_pointer(&mut world, [20.0, 20.0], &[]);
     assert!(
-        !frame_kinds(&world).contains(&(UiEventId::Command, UiEventPhase::End)),
+        !frame_kinds(&world).contains(&(UIEventId::Command, UIEventPhase::End)),
         "covered underlying button must not fire Command"
     );
 
     // Unconsumed UI/Cancel pops the screen back to base and restores #base-b focus!
-    let send_step = |world: &mut World, step: UiInputKeyStep| {
+    let send_step = |world: &mut World, step: UIInputKeyStep| {
         world.resource_mut::<acacia_events::EngineEventQueue>().clear();
-        world.resource_mut::<UiInputPort>().frames = vec![UiInputWindowFrame {
+        world.resource_mut::<UIInputPort>().frames = vec![UIInputWindowFrame {
             window: PRIMARY_WINDOW_ID.0,
             scale_factor: 1.0,
             focus_lost: false,
-            held_modifiers: acacia_ui_api::UiActionModifiers::EMPTY,
-            start: UiInputPointerStep::new(Vec::new()),
-            pointer_steps: vec![UiInputPointerStep::new(Vec::new())],
+            held_modifiers: acacia_ui_api::UIActionModifiers::EMPTY,
+            start: UIInputPointerStep::new(Vec::new()),
+            pointer_steps: vec![UIInputPointerStep::new(Vec::new())],
             key_steps: vec![step],
-            active_device_kind: UiInputDeviceKind::Gamepad,
+            active_device_kind: UIInputDeviceKind::Gamepad,
             active_scheme: Some("Xbox".to_owned()),
         }];
         ui_input_system(world);
@@ -82,7 +82,7 @@ fn screen_stack_routes_cancel_back_navigation_blocks_underlying_canvas_and_resto
 
     send_step(
         &mut world,
-        UiInputKeyStep {
+        UIInputKeyStep {
             cancel: true,
             ..Default::default()
         },
@@ -97,7 +97,7 @@ fn screen_stack_routes_cancel_back_navigation_blocks_underlying_canvas_and_resto
     UIScreenStack::push_screen(&mut world, locked);
     send_step(
         &mut world,
-        UiInputKeyStep {
+        UIInputKeyStep {
             cancel: true,
             ..Default::default()
         },
@@ -107,7 +107,7 @@ fn screen_stack_routes_cancel_back_navigation_blocks_underlying_canvas_and_resto
 
 #[test]
 fn escape_consumes_cancel_only_when_it_clears_a_search_field() {
-    use acacia_ui_api::input_port::{UiInputDeviceKind, UiInputKeyStep, UiInputPointerStep, UiInputWindowFrame};
+    use acacia_ui_api::input_port::{UIInputDeviceKind, UIInputKeyStep, UIInputPointerStep, UIInputWindowFrame};
     use acacia_ui_mount::screen_flow::{UIScreenDescriptor, UIScreenStack};
 
     let base_doc = r#"<html><head><style>
@@ -121,8 +121,8 @@ fn escape_consumes_cancel_only_when_it_clears_a_search_field() {
     );
 
     let (mut world, _base) = input_canvas(base_doc, 400, 300);
-    if !world.resources().contains::<UiInputPort>() {
-        world.insert_resource(UiInputPort::default());
+    if !world.resources().contains::<UIInputPort>() {
+        world.insert_resource(UIInputPort::default());
     }
     let overlay = world.spawn();
     world
@@ -142,18 +142,18 @@ fn escape_consumes_cancel_only_when_it_clears_a_search_field() {
 
     let send_cancel = |world: &mut World| {
         world.resource_mut::<acacia_events::EngineEventQueue>().clear();
-        world.resource_mut::<UiInputPort>().frames = vec![UiInputWindowFrame {
+        world.resource_mut::<UIInputPort>().frames = vec![UIInputWindowFrame {
             window: PRIMARY_WINDOW_ID.0,
             scale_factor: 1.0,
             focus_lost: false,
-            held_modifiers: acacia_ui_api::UiActionModifiers::EMPTY,
-            start: UiInputPointerStep::new(Vec::new()),
-            pointer_steps: vec![UiInputPointerStep::new(Vec::new())],
-            key_steps: vec![UiInputKeyStep {
+            held_modifiers: acacia_ui_api::UIActionModifiers::EMPTY,
+            start: UIInputPointerStep::new(Vec::new()),
+            pointer_steps: vec![UIInputPointerStep::new(Vec::new())],
+            key_steps: vec![UIInputKeyStep {
                 cancel: true,
                 ..Default::default()
             }],
-            active_device_kind: UiInputDeviceKind::KeyboardMouse,
+            active_device_kind: UIInputDeviceKind::KeyboardMouse,
             active_scheme: None,
         }];
         ui_input_system(world);

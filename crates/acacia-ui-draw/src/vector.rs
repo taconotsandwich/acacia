@@ -10,7 +10,7 @@ use std::sync::Arc;
 
 use acacia_core::Rect;
 use acacia_loader::AssetServer;
-use acacia_ui_api::UiFillRule;
+use acacia_ui_api::UIFillRule;
 use acacia_ui_core::UIVectorImage;
 use acacia_ui_paint::UIPathVertex;
 use lyon_tessellation::path::math::{Point, Transform, vector};
@@ -128,9 +128,9 @@ pub(super) fn append_vector_image(
     ];
     for (at, shape) in drawing.shapes.iter().enumerate() {
         let rule = if shape.even_odd {
-            UiFillRule::EvenOdd
+            UIFillRule::EvenOdd
         } else {
-            UiFillRule::NonZero
+            UIFillRule::NonZero
         };
         let color = srgb_rgba(shape.color, opacity);
         match fill_placed(&shape.path, rule, &placement, clip, color) {
@@ -147,7 +147,7 @@ pub(super) fn append_vector_image(
 /// flattened, so curves are as smooth as the pixels they land on.
 fn fill_placed(
     data: &str,
-    rule: UiFillRule,
+    rule: UIFillRule,
     placement: &Transform,
     clip: [f32; 4],
     color: [f32; 4],

@@ -53,7 +53,7 @@ progress { width: 100px; height: 10px; }
         assert!(checked(&world, canvas, "#a"));
         assert!(!checked(&world, canvas, "#c"));
         assert_eq!(
-            addressed_change(&world, UiPropertyId::VALUE),
+            addressed_change(&world, UIPropertyId::VALUE),
             vec![(canvas, first)]
         );
         hold_keys(&mut world, &[]);
@@ -67,7 +67,7 @@ progress { width: 100px; height: 10px; }
             Some(last)
         );
         assert_eq!(
-            addressed_change(&world, UiPropertyId::VALUE),
+            addressed_change(&world, UIPropertyId::VALUE),
             vec![(canvas, last)]
         );
         hold_keys(&mut world, &[]);
@@ -94,7 +94,7 @@ progress { width: 100px; height: 10px; }
         );
         report_pointer(&mut world, PRIMARY_WINDOW_ID, [100.0, 10.0], &[]);
         assert!(checked(&world, canvas, "#c"));
-        assert!(addressed_change(&world, UiPropertyId::VALUE).is_empty());
+        assert!(addressed_change(&world, UIPropertyId::VALUE).is_empty());
         let group = node_index(&world, canvas, "#group");
         world
             .resource_mut::<UIDocumentStore>()

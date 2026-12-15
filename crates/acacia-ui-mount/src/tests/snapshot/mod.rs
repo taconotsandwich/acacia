@@ -1,6 +1,6 @@
 use super::{capture, restore};
 use crate::{
-    MountedUIInstance, UIBindingValue, UISelectionKey, UiCollectionChange, UiCollectionId, UiCollectionRecord,
+    MountedUIInstance, UIBindingValue, UICollectionChange, UICollectionId, UICollectionRecord, UISelectionKey,
 };
 use std::sync::Arc;
 
@@ -19,11 +19,11 @@ fn mount(source: &str) -> MountedUIInstance {
     )
 }
 
-fn record(key: UISelectionKey, text: &str) -> UiCollectionRecord {
-    UiCollectionRecord::new(
+fn record(key: UISelectionKey, text: &str) -> UICollectionRecord {
+    UICollectionRecord::new(
         key,
         vec![(
-            crate::UiCollectionFieldId::from_name("label"),
+            crate::UICollectionFieldId::from_name("label"),
             UIBindingValue::text(text.into()),
         )],
     )
@@ -32,7 +32,7 @@ fn record(key: UISelectionKey, text: &str) -> UiCollectionRecord {
 fn fill(state: &mut MountedUIInstance) {
     crate::replace_presentation_collection(
         state,
-        UiCollectionId::from_name("rows"),
+        UICollectionId::from_name("rows"),
         vec![
             record(UISelectionKey::Integer(0), "integer zero"),
             record(UISelectionKey::Text(String::new()), "empty text"),
@@ -41,7 +41,7 @@ fn fill(state: &mut MountedUIInstance) {
     .unwrap();
 }
 
-fn label(state: &MountedUIInstance, key: &UISelectionKey) -> crate::UiElementId {
+fn label(state: &MountedUIInstance, key: &UISelectionKey) -> crate::UIElementId {
     state
         .collection_item_handle(state.element_handle("list").unwrap(), key, "label")
         .unwrap()
@@ -54,16 +54,16 @@ fn keyed_recycling_restores_full_typed_keys_and_compiled_template_identity() {
     let old = label(&source, &UISelectionKey::Integer(0));
     crate::apply_presentation_collection_diff(
         &mut source,
-        UiCollectionId::from_name("rows"),
-        &[UiCollectionChange::Remove {
+        UICollectionId::from_name("rows"),
+        &[UICollectionChange::Remove {
             key: UISelectionKey::Integer(0),
         }],
     )
     .unwrap();
     crate::apply_presentation_collection_diff(
         &mut source,
-        UiCollectionId::from_name("rows"),
-        &[UiCollectionChange::Insert {
+        UICollectionId::from_name("rows"),
+        &[UICollectionChange::Insert {
             after: Some(UISelectionKey::Text(String::new())),
             record: record(UISelectionKey::Integer(0), "recycled"),
         }],
@@ -115,10 +115,10 @@ fn asset_remount_restores_presentation_focus_popup_and_composition() {
     source.open_popup_owned(
         menu,
         crate::UIPopupAnchor::Element(field),
-        acacia_ui_api::UiPopupPlacement {
-            side: acacia_ui_api::UiPopupSide::Bottom,
-            alignment: acacia_ui_api::UiPopupAlignment::Start,
-            offset: acacia_ui_api::UiLengthPercentage::ZERO,
+        acacia_ui_api::UIPopupPlacement {
+            side: acacia_ui_api::UIPopupSide::Bottom,
+            alignment: acacia_ui_api::UIPopupAlignment::Start,
+            offset: acacia_ui_api::UILengthPercentage::ZERO,
         },
         crate::UIPopupBehavior::menu(),
         None,
@@ -197,7 +197,7 @@ fn tree_expansion_and_typed_parent_keys_restore_before_projected_state() {
     let mut source = mount(markup);
     crate::replace_presentation_collection(
         &mut source,
-        UiCollectionId::from_name("rows"),
+        UICollectionId::from_name("rows"),
         vec![
             record(UISelectionKey::Integer(0), "parent"),
             record(UISelectionKey::Text(String::new()), "child").with_parent(UISelectionKey::Integer(0)),
@@ -223,7 +223,7 @@ fn tree_expansion_and_typed_parent_keys_restore_before_projected_state() {
         source.classes_at(child_node)
     );
     assert_eq!(
-        target.collection_records(UiCollectionId::from_name("rows")).unwrap()[1].parent,
+        target.collection_records(UICollectionId::from_name("rows")).unwrap()[1].parent,
         Some(UISelectionKey::Integer(0))
     );
 }

@@ -5,8 +5,8 @@
 use acacia_audio::{AudioEvent, Instrument, TimeStretchQuality};
 use acacia_audio_effects::CurveShape;
 use acacia_editor_rs::CurveEdit;
-use acacia_editor_rs::ui::presentation::UiActionEvent;
-use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
+use acacia_editor_rs::ui::presentation::UIActionEvent;
+use acacia_editor_rs::ui::{UIEventId, UIEventPhase};
 
 use crate::curve::CurveOutcome;
 use crate::event::instrument_kind;
@@ -201,7 +201,7 @@ impl AudioPanel for TimelinePanel {
         self.show(host)
     }
 
-    fn action(&mut self, host: &mut PanelHost<'_>, action: UiActionEvent<'_>) -> Result<(), PanelError> {
+    fn action(&mut self, host: &mut PanelHost<'_>, action: UIActionEvent<'_>) -> Result<(), PanelError> {
         let id = action.authored_id()?;
         if let Some(text) = action_text(&action)? {
             return match edit_event(host, |event| apply_text(event, id, &text))? {
@@ -215,7 +215,7 @@ impl AudioPanel for TimelinePanel {
             CurveOutcome::Edit(edit) => return self.commit(host, edit),
             CurveOutcome::Unrelated => {}
         }
-        if action.event.what() == (UiEventId::Click, UiEventPhase::End) && quality_of(id).is_some() {
+        if action.event.what() == (UIEventId::Click, UIEventPhase::End) && quality_of(id).is_some() {
             host.document.clear_diagnostics();
             if edit_event(host, |event| apply_click(event, id))?.is_some() {
                 return self.show(host);

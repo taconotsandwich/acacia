@@ -18,9 +18,9 @@ pub fn layout_records(world: &World) -> Vec<u32> {
         .resource::<acacia_events::EngineEventQueue>()
         .current_frame_ui_actions()
         .iter()
-        .filter(|record| record.event.event == UiEventId::Layout)
+        .filter(|record| record.event.event == UIEventId::Layout)
         .map(|record| {
-            assert_eq!(record.event.phase, UiEventPhase::End, "layout publishes its end alone");
+            assert_eq!(record.event.phase, UIEventPhase::End, "layout publishes its end alone");
             record.node
         })
         .collect()

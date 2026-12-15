@@ -53,7 +53,7 @@ fn clip_rect(
     thread: &SessionThread,
     entity: acacia_core::Entity,
     local: &str,
-) -> acacia_ui_api::UiElementRect {
+) -> acacia_ui_api::UIElementRect {
     let snapshot = thread.handle().read().snapshot;
     let clip = &snapshot.timeline_panel.as_ref().unwrap().clips[0];
     let key = format!("{}:{}{}", clip.track_id.len(), clip.track_id, clip.id);
@@ -260,7 +260,7 @@ fn timeline_drags_end_on_context_change_and_document_reload() {
                     .unwrap();
             }
             "reload" => {
-                let handle = app.world.get_component::<UiCanvas>(entity).unwrap().document.clone();
+                let handle = app.world.get_component::<UICanvas>(entity).unwrap().document.clone();
                 assert!(handle.reload_with(edited_document()));
                 app.world
                     .send_event(acacia_loader::AssetEvent::Reloaded { id: handle.id() });
@@ -284,7 +284,7 @@ fn timeline_drags_end_on_context_change_and_document_reload() {
 }
 
 /// The rect of the element written at `selector`.
-fn node_rect(app: &App, entity: acacia_core::Entity, selector: &str) -> acacia_ui_api::UiElementRect {
+fn node_rect(app: &App, entity: acacia_core::Entity, selector: &str) -> acacia_ui_api::UIElementRect {
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     let node = document.dom().query_selector(selector).unwrap();
@@ -299,7 +299,7 @@ fn item_rect(
     view: &str,
     key: &str,
     local: &str,
-) -> acacia_ui_api::UiElementRect {
+) -> acacia_ui_api::UIElementRect {
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     let item = document
@@ -312,7 +312,7 @@ fn item_rect(
     acacia_ui_mount::presentation_element_rect(&app.world, document, item).unwrap()
 }
 
-fn element_rect(app: &App, entity: acacia_core::Entity, id: &str) -> acacia_ui_api::UiElementRect {
+fn element_rect(app: &App, entity: acacia_core::Entity, id: &str) -> acacia_ui_api::UIElementRect {
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     let element = document.element_handle(id).unwrap();
@@ -379,7 +379,7 @@ fn only_a_press_on_another_clip_moves_the_clip_selection() {
 
 /// A panel's top toolbar: sits at the panel's top edge, 28 px tall, with its
 /// title label starting after the 6 px left padding.
-fn panel_toolbar(app: &App, entity: acacia_core::Entity, panel: &str) -> acacia_ui_api::UiElementRect {
+fn panel_toolbar(app: &App, entity: acacia_core::Entity, panel: &str) -> acacia_ui_api::UIElementRect {
     let root = node_rect(app, entity, &format!("#{panel}-panel"));
     let toolbar = node_rect(app, entity, &format!("#{panel}-panel > .{panel}-toolbar"));
     let title = node_rect(app, entity, &format!("#{panel}-panel > .{panel}-toolbar > .fw-semi"));
@@ -462,18 +462,18 @@ fn timeline_commands_do_not_apply_while_bounds_are_zero() {
         let queue = app.world.resource_mut::<acacia_events::EngineEventQueue>();
         queue.begin_frame();
         let mut stream = acacia_ui_mount::UIActionSink::new(queue);
-        let payload = acacia_ui_api::UiActionPayload::new(acacia_ui_api::UiActionPayloadData::Command(
-            acacia_ui_api::UiActionCommand {
-                action: acacia_ui_api::UiActionId::from_name("timeline-add-track"),
-                argument: acacia_ui_api::UiOptionValue::none(),
+        let payload = acacia_ui_api::UIActionPayload::new(acacia_ui_api::UIActionPayloadData::Command(
+            acacia_ui_api::UIActionCommand {
+                action: acacia_ui_api::UIActionId::from_name("timeline-add-track"),
+                argument: acacia_ui_api::UIOptionValue::none(),
             },
         ));
         assert!(stream.push(
             entity,
             add_track,
             0,
-            acacia_ui_api::UiEventId::Command.at(acacia_ui_api::UiEventPhase::End),
-            acacia_ui_api::UiActionModifiers::EMPTY,
+            acacia_ui_api::UIEventId::Command.at(acacia_ui_api::UIEventPhase::End),
+            acacia_ui_api::UIActionModifiers::EMPTY,
             payload,
         ));
     }
@@ -492,7 +492,7 @@ fn clip_rect_at(
     thread: &SessionThread,
     entity: acacia_core::Entity,
     index: usize,
-) -> acacia_ui_api::UiElementRect {
+) -> acacia_ui_api::UIElementRect {
     let snapshot = thread.handle().read().snapshot;
     let clip = &snapshot.timeline_panel.as_ref().unwrap().clips[index];
     let key = format!("{}:{}{}", clip.track_id.len(), clip.track_id, clip.id);

@@ -3,9 +3,9 @@ use acacia_editor::{
     state::EditorPanelSnapshot,
 };
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui_api::{UiDocumentInstanceId, UiEventId, UiEventPhase};
+use acacia_ui_api::{UIDocumentInstanceId, UIEventId, UIEventPhase};
 use acacia_ui_controls::{TreeDropTarget, TreeDropZone};
-use acacia_ui_script::{UICollectionRow, UICollectionRows, UiActionEvent, UiPresentationCommands};
+use acacia_ui_script::{UIActionEvent, UICollectionRow, UICollectionRows, UIPresentationCommands};
 
 use crate::presentation;
 
@@ -82,8 +82,8 @@ pub(crate) fn rows(snapshot: &EditorPanelSnapshot) -> (AssetStructurePanel, Vec<
 /// Publishes the structure rows as Slint paints them. `press` is the row a
 /// pointer press holds and, once it drags, where it would drop.
 pub fn publish(
-    commands: &mut UiPresentationCommands,
-    document: UiDocumentInstanceId,
+    commands: &mut UIPresentationCommands,
+    document: UIDocumentInstanceId,
     snapshot: &EditorPanelSnapshot,
     press: Option<(&str, Option<TreeDropTarget>)>,
     collections: &mut UICollectionRows,
@@ -153,7 +153,7 @@ pub fn publish(
     presentation::text(commands, document, "structure-filter", filter);
 }
 
-pub fn handle(event: &UiActionEvent, session: &SessionHandle) -> Option<Result<(), crate::actions::ShellActionError>> {
+pub fn handle(event: &UIActionEvent, session: &SessionHandle) -> Option<Result<(), crate::actions::ShellActionError>> {
     crate::browser::handle_tree_panel_action(
         event,
         session,
@@ -167,8 +167,8 @@ pub fn handle(event: &UiActionEvent, session: &SessionHandle) -> Option<Result<(
 /// Escape in the filter lets go of the keyboard and keeps the filter, as
 /// Slint's `FlatField` does: it puts back its bound text, which its own
 /// edits set.
-pub fn cancel(event: &UiActionEvent, commands: &mut UiPresentationCommands) -> bool {
-    let cancel = event.what() == (UiEventId::Submit, UiEventPhase::Cancel) && event.authored_id() == "structure-filter";
+pub fn cancel(event: &UIActionEvent, commands: &mut UIPresentationCommands) -> bool {
+    let cancel = event.what() == (UIEventId::Submit, UIEventPhase::Cancel) && event.authored_id() == "structure-filter";
     if cancel {
         commands.clear_focus(event.window());
     }

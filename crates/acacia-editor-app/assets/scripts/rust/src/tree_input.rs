@@ -3,17 +3,17 @@
 //! structure row takes no keys and no Edit command.
 
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui_api::{UiActionId, UiActionPayloadData, UiEventId, UiEventPhase, UiPointerButton};
-use acacia_ui_script::UiActionEvent;
+use acacia_ui_api::{UIActionId, UIActionPayloadData, UIEventId, UIEventPhase, UIPointerButton};
+use acacia_ui_script::UIActionEvent;
 
 /// A click below the hierarchy rows clears the world selection.
 pub fn blank_click(
-    event: &UiActionEvent,
+    event: &UIActionEvent,
     session: &SessionHandle,
 ) -> Option<Result<(), crate::actions::ShellActionError>> {
-    if event.what() != (UiEventId::Click, UiEventPhase::End)
+    if event.what() != (UIEventId::Click, UIEventPhase::End)
         || event.authored_id() != "hierarchy-blank"
-        || !matches!(event.payload(), Some(UiActionPayloadData::Pointer(pointer)) if pointer.button == UiPointerButton::Primary)
+        || !matches!(event.payload(), Some(UIActionPayloadData::Pointer(pointer)) if pointer.button == UIPointerButton::Primary)
     {
         return None;
     }
@@ -26,8 +26,8 @@ pub fn blank_click(
 }
 
 /// Edit > Rename always renames the world node, as in Slint.
-pub fn command(action: UiActionId, session: &SessionHandle) -> Option<Result<(), crate::actions::ShellActionError>> {
-    if action != UiActionId::from_name("--rename") {
+pub fn command(action: UIActionId, session: &SessionHandle) -> Option<Result<(), crate::actions::ShellActionError>> {
+    if action != UIActionId::from_name("--rename") {
         return None;
     }
     let snapshot = session.read().snapshot;

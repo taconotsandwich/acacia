@@ -1,7 +1,7 @@
 use super::*;
 use acacia_editor::dock::controller::{DockTab, DockWindow};
 use acacia_editor_ui::dock::EditorDock;
-use acacia_ui_api::UiElementId;
+use acacia_ui_api::UIElementId;
 use acacia_window::{WindowEvent, WindowEventKind, WindowId, WindowInputFrames};
 use extension_shortcuts::WINDOW;
 
@@ -31,7 +31,7 @@ fn show_window(app: &mut App, thread: &SessionThread) {
     run_until_idle(app);
 }
 
-fn item(app: &App, entity: acacia_core::Entity, collection: &str, key: &str, id: &str) -> UiElementId {
+fn item(app: &App, entity: acacia_core::Entity, collection: &str, key: &str, id: &str) -> UIElementId {
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     document
@@ -43,16 +43,16 @@ fn item(app: &App, entity: acacia_core::Entity, collection: &str, key: &str, id:
         .unwrap()
 }
 
-fn focused(app: &App, entity: acacia_core::Entity) -> Option<UiElementId> {
+fn focused(app: &App, entity: acacia_core::Entity) -> Option<UIElementId> {
     app.world
-        .resource::<acacia_ui_script::UiPresentationSnapshot>()
+        .resource::<acacia_ui_script::UIPresentationSnapshot>()
         .documents()
         .iter()
         .find(|document| document.canvas == entity)
         .and_then(|document| document.focused.get())
 }
 
-fn focus(app: &mut App, entity: acacia_core::Entity, element: UiElementId) {
+fn focus(app: &mut App, entity: acacia_core::Entity, element: UIElementId) {
     {
         let store = app.world.resource_mut::<UIDocumentStore>();
         acacia_ui_mount::try_presentation_focus(store.get_mut(entity).unwrap(), None, entity, element).unwrap();
@@ -156,7 +156,7 @@ fn a_floating_window_uses_native_keyboard_focus_without_a_pointer_press() {
             ..Default::default()
         },
     );
-    app.world.get_component_mut::<UiCanvas>(entity).unwrap().target_window = window;
+    app.world.get_component_mut::<UICanvas>(entity).unwrap().target_window = window;
     {
         let dock = app.world.resource_mut::<EditorDock>();
         let mut frame = dock.frames.remove(&0).unwrap();
@@ -294,7 +294,7 @@ fn mounted_child_control_focus_belongs_to_its_host_window_without_declared_child
     let child = app.world.spawn();
     app.world.add_component(
         child,
-        UiCanvas {
+        UICanvas {
             document,
             mode: acacia_ui_mount::RenderMode::ScreenSpaceOverlay,
             scale_mode: acacia_ui_mount::CanvasScaleMode::ConstantPixelSize,

@@ -1,4 +1,4 @@
-use acacia_ui_api::{UiAuthoringEntryKind, UiAuthoringObligation};
+use acacia_ui_api::{UIAuthoringEntryKind, UIAuthoringObligation};
 
 use super::{VIDEO_AUTHORING_OWNER, VIDEO_RUNTIME_EXTENSION, video_authoring_fragment};
 
@@ -8,13 +8,13 @@ fn the_package_declares_the_video_element_and_its_attributes() {
     let elements: Vec<&str> = fragment
         .entries()
         .iter()
-        .filter(|entry| entry.kind() == UiAuthoringEntryKind::Element)
+        .filter(|entry| entry.kind() == UIAuthoringEntryKind::Element)
         .map(|entry| entry.name())
         .collect();
     let attributes: Vec<&str> = fragment
         .entries()
         .iter()
-        .filter(|entry| entry.kind() == UiAuthoringEntryKind::Attribute)
+        .filter(|entry| entry.kind() == UIAuthoringEntryKind::Attribute)
         .map(|entry| entry.name())
         .collect();
 
@@ -43,7 +43,7 @@ fn every_entry_is_owned_by_the_package_and_needs_its_extension() {
         "a mounted document needs the package's extension registered"
     );
     for entry in fragment.entries() {
-        let UiAuthoringObligation::Package { owner, .. } = entry.obligation() else {
+        let UIAuthoringObligation::Package { owner, .. } = entry.obligation() else {
             panic!("{} is engine-owned, not package-owned", entry.key());
         };
         assert_eq!(owner.as_str(), VIDEO_AUTHORING_OWNER);

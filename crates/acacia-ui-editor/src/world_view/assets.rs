@@ -12,12 +12,12 @@ impl WorldViewExtension for UIDocumentAssets {
     fn preload_assets(&self, world: &World) {
         preload_world_view_assets::<acacia_ui_core::CompiledUIDocument>(
             world,
-            collect_world_view_asset_ids::<acacia_ui_mount::UiCanvas>(world, |canvas| canvas.document.id()),
+            collect_world_view_asset_ids::<acacia_ui_mount::UICanvas>(world, |canvas| canvas.document.id()),
         );
     }
 
     fn asset_status(&self, world: &World) -> WorldViewAssetStatus {
-        single_world_view_asset_status::<acacia_ui_mount::UiCanvas, acacia_ui_core::CompiledUIDocument>(
+        single_world_view_asset_status::<acacia_ui_mount::UICanvas, acacia_ui_core::CompiledUIDocument>(
             world,
             |canvas| canvas.document.id(),
             |status, count| status.ui_documents = count,

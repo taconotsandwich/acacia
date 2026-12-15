@@ -1,7 +1,7 @@
 //! Which attributes an element may carry, and the event sets `acacia-on` and
 //! `acacia-on-stop` compile to.
 
-use acacia_ui_api::{UiEventId, UiEventPhase, UiEventSet};
+use acacia_ui_api::{UIEventId, UIEventPhase, UIEventSet};
 use acacia_ui_core::compiled::{CompiledElement, CompiledUIDocument};
 
 use super::{body_children, compile, document, kinds};
@@ -79,8 +79,8 @@ fn author_data_is_kept_for_the_stylesheet() {
         ] // legacy-rejected-in-test
     );
     assert!(compiled.local_ids().is_empty());
-    assert_eq!(first(&compiled).on_events, UiEventSet::EMPTY);
-    assert_eq!(first(&compiled).stop_events, UiEventSet::EMPTY);
+    assert_eq!(first(&compiled).on_events, UIEventSet::EMPTY);
+    assert_eq!(first(&compiled).stop_events, UIEventSet::EMPTY);
 }
 
 #[test]
@@ -116,11 +116,11 @@ fn acacia_on_compiles_to_the_set_of_events_an_element_hears() {
     let element = first(&compiled);
     assert_eq!(
         element.on_events,
-        UiEventSet::of(UiEventId::Click, UiEventPhase::End)
-            | UiEventSet::of(UiEventId::DragOver, UiEventPhase::End)
-            | UiEventSet::of(UiEventId::Transition, UiEventPhase::Start)
+        UIEventSet::of(UIEventId::Click, UIEventPhase::End)
+            | UIEventSet::of(UIEventId::DragOver, UIEventPhase::End)
+            | UIEventSet::of(UIEventId::Transition, UIEventPhase::Start)
     );
-    assert_eq!(element.stop_events, UiEventSet::EMPTY);
+    assert_eq!(element.stop_events, UIEventSet::EMPTY);
     assert!(
         attribute_names(&compiled).is_empty(),
         "the set is the attribute; nothing reparses it at runtime"
@@ -136,14 +136,14 @@ fn acacia_on_stop_compiles_to_the_set_of_events_that_end_here() {
     .expect("every name is an event");
 
     let element = first(&compiled);
-    assert_eq!(element.on_events, UiEventSet::of(UiEventId::Change, UiEventPhase::End));
+    assert_eq!(element.on_events, UIEventSet::of(UIEventId::Change, UIEventPhase::End));
     assert_eq!(
         element.stop_events,
-        UiEventSet::of(UiEventId::Scroll, UiEventPhase::Update)
-            | UiEventSet::of(UiEventId::Pan, UiEventPhase::Start)
-            | UiEventSet::of(UiEventId::Pan, UiEventPhase::Update)
-            | UiEventSet::of(UiEventId::Pan, UiEventPhase::End)
-            | UiEventSet::of(UiEventId::Pan, UiEventPhase::Cancel)
+        UIEventSet::of(UIEventId::Scroll, UIEventPhase::Update)
+            | UIEventSet::of(UIEventId::Pan, UIEventPhase::Start)
+            | UIEventSet::of(UIEventId::Pan, UIEventPhase::Update)
+            | UIEventSet::of(UIEventId::Pan, UIEventPhase::End)
+            | UIEventSet::of(UIEventId::Pan, UIEventPhase::Cancel)
     );
 }
 
@@ -156,22 +156,22 @@ fn capture_attributes_compile_listener_and_stop_masks() {
     ))
     .expect("capture attributes compile the published web event names");
     let element = first(&compiled);
-    let mut captured = UiEventSet::of(UiEventId::Press, UiEventPhase::Cancel)
-        | UiEventSet::of(UiEventId::DragOver, UiEventPhase::Update);
+    let mut captured = UIEventSet::of(UIEventId::Press, UIEventPhase::Cancel)
+        | UIEventSet::of(UIEventId::DragOver, UIEventPhase::Update);
     for event in [
-        UiEventId::FocusIn,
-        UiEventId::FocusOut,
-        UiEventId::Input,
-        UiEventId::DoubleClick,
-        UiEventId::ContextMenu,
-        UiEventId::Wheel,
+        UIEventId::FocusIn,
+        UIEventId::FocusOut,
+        UIEventId::Input,
+        UIEventId::DoubleClick,
+        UIEventId::ContextMenu,
+        UIEventId::Wheel,
     ] {
-        captured |= UiEventSet::of(event, UiEventPhase::End);
+        captured |= UIEventSet::of(event, UIEventPhase::End);
     }
     assert_eq!(element.capture_events, captured);
     assert_eq!(
         element.capture_stop_events,
-        UiEventSet::of(UiEventId::Focus, UiEventPhase::End)
+        UIEventSet::of(UIEventId::Focus, UIEventPhase::End)
     );
 }
 
@@ -203,7 +203,7 @@ fn an_element_that_names_no_event_carries_empty_sets() {
     let element = first(&compiled);
     assert_eq!(
         (element.on_events, element.stop_events),
-        (UiEventSet::EMPTY, UiEventSet::EMPTY)
+        (UIEventSet::EMPTY, UIEventSet::EMPTY)
     );
 }
 
@@ -240,7 +240,7 @@ fn event_lists_split_on_ascii_whitespace_only() {
         compile(&document("", r#"<div acacia-on="change&#12;scroll"></div>"#)).expect("both names are events");
     assert_eq!(
         first(&compiled).on_events,
-        UiEventSet::of(UiEventId::Change, UiEventPhase::End) | UiEventSet::of(UiEventId::Scroll, UiEventPhase::Update)
+        UIEventSet::of(UIEventId::Change, UIEventPhase::End) | UIEventSet::of(UIEventId::Scroll, UIEventPhase::Update)
     );
 
     let errors = compile(&document("", r#"<div acacia-on="change&nbsp;scroll"></div>"#))
@@ -281,7 +281,7 @@ fn a_component_body_compiles_its_event_sets_at_every_use() {
 
     assert_eq!(
         first(&compiled).on_events,
-        UiEventSet::of(UiEventId::Click, UiEventPhase::End)
+        UIEventSet::of(UIEventId::Click, UIEventPhase::End)
     );
 }
 

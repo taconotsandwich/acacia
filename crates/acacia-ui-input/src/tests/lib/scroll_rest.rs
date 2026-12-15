@@ -79,7 +79,7 @@ fn rests(world: &World) -> Vec<u32> {
         .resource::<acacia_events::EngineEventQueue>()
         .current_frame_ui_actions()
         .iter()
-        .filter(|record| record.event.what() == (UiEventId::Scroll, UiEventPhase::End))
+        .filter(|record| record.event.what() == (UIEventId::Scroll, UIEventPhase::End))
         .map(|record| record.node)
         .collect()
 }

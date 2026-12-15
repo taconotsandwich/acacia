@@ -103,7 +103,7 @@ pub fn register_graph_view_descriptor(registry: &mut NodeComponentRegistry) {
         component_descriptor,
         ComponentTypeId::of::<GraphViewer>(),
         deserialize_fn,
-        vec!["UiCanvas"],
+        vec!["UICanvas"],
     );
     #[cfg(any(feature = "authoring", test))]
     let descriptor = descriptor.with_authoring(serialize_fn, Some(default_fn));

@@ -1,9 +1,9 @@
 use std::collections::BTreeSet;
 
 use acacia_editor::state::EditorPanelSnapshot;
-use acacia_ui_api::{UiActionPayloadData, UiDocumentInstanceId, UiElementId, UiEventId, UiEventPhase, UiPropertyId};
+use acacia_ui_api::{UIActionPayloadData, UIDocumentInstanceId, UIElementId, UIEventId, UIEventPhase, UIPropertyId};
 use acacia_ui_script::{
-    UICollectionRow, UICollectionRows, UiActionEvent, UiPresentationCommands, UiPresentationSnapshot,
+    UIActionEvent, UICollectionRow, UICollectionRows, UIPresentationCommands, UIPresentationSnapshot,
 };
 use acacia_window::{WindowMenu, WindowMenuEntry};
 
@@ -41,7 +41,7 @@ pub enum PaletteEvent {
 #[derive(Clone, Default)]
 pub struct CommandPalette {
     open: bool,
-    dialog: Option<UiElementId>,
+    dialog: Option<UIElementId>,
     query: String,
     selected: usize,
     focus_attempts: u8,
@@ -61,7 +61,7 @@ impl CommandPalette {
         self.dirty || (self.open && self.focus_attempts > 0)
     }
 
-    pub fn observe(&mut self, snapshot: &UiPresentationSnapshot, elements: &Elements) -> bool {
+    pub fn observe(&mut self, snapshot: &UIPresentationSnapshot, elements: &Elements) -> bool {
         if !self.open {
             self.viewport = None;
             return false;
@@ -93,7 +93,7 @@ impl CommandPalette {
         self.catalog = build_catalog(snapshot, menus, dock_frame, authoring);
     }
 
-    pub fn close(&mut self, commands: Option<&mut UiPresentationCommands>) {
+    pub fn close(&mut self, commands: Option<&mut UIPresentationCommands>) {
         if !self.open {
             return;
         }
@@ -113,22 +113,22 @@ impl CommandPalette {
 
     pub fn handle_event(
         &mut self,
-        event: &UiActionEvent,
+        event: &UIActionEvent,
         elements: &Elements,
-        mut commands: Option<&mut UiPresentationCommands>,
+        mut commands: Option<&mut UIPresentationCommands>,
     ) -> Option<PaletteEvent> {
         if !self.open {
             return None;
         }
         let id = event.authored_id();
-        if id == "command-palette-dialog" && event.what() == (UiEventId::Popup, UiEventPhase::End) {
+        if id == "command-palette-dialog" && event.what() == (UIEventId::Popup, UIEventPhase::End) {
             self.dialog = None;
             self.close(commands.as_deref_mut());
             return Some(PaletteEvent::Consumed);
         }
         if id == "command-palette-input"
-            && event.what() == (UiEventId::Input, UiEventPhase::End)
-            && event.subject() == UiPropertyId::TEXT.value()
+            && event.what() == (UIEventId::Input, UIEventPhase::End)
+            && event.subject() == UIPropertyId::TEXT.value()
         {
             if let Some(text) = event.text() {
                 self.query = text.to_owned();
@@ -138,27 +138,27 @@ impl CommandPalette {
             }
             return Some(PaletteEvent::Consumed);
         }
-        if id == "command-palette-input" && event.what() == (UiEventId::Submit, UiEventPhase::End) {
+        if id == "command-palette-input" && event.what() == (UIEventId::Submit, UIEventPhase::End) {
             if let Some(target) = self.take_selected(commands.as_deref_mut()) {
                 return Some(PaletteEvent::Activate(target));
             }
             return Some(PaletteEvent::Consumed);
         }
-        if let Some(UiActionPayloadData::Command(cmd)) = event.payload()
-            && event.what() == (UiEventId::Command, UiEventPhase::End)
+        if let Some(UIActionPayloadData::Command(cmd)) = event.payload()
+            && event.what() == (UIEventId::Command, UIEventPhase::End)
         {
-            if cmd.action == acacia_ui_api::UiActionId::from_name("--command-palette-cancel") {
+            if cmd.action == acacia_ui_api::UIActionId::from_name("--command-palette-cancel") {
                 self.close(commands.as_deref_mut());
                 return Some(PaletteEvent::Consumed);
             }
-            if cmd.action == acacia_ui_api::UiActionId::from_name("--command-palette-select")
+            if cmd.action == acacia_ui_api::UIActionId::from_name("--command-palette-select")
                 && let Some(key) = event.item_text_key()
                 && let Some(target) = self.take_by_key(key, commands.as_deref_mut())
             {
                 return Some(PaletteEvent::Activate(target));
             }
         }
-        if event.what() == (UiEventId::Click, UiEventPhase::End)
+        if event.what() == (UIEventId::Click, UIEventPhase::End)
             && event
                 .action
                 .collection_view
@@ -175,9 +175,9 @@ impl CommandPalette {
     pub fn handle_keys(
         &mut self,
         presses: &[acacia_window::WindowKeyPress],
-        focused: Option<UiElementId>,
+        focused: Option<UIElementId>,
         elements: &Elements,
-        commands: &mut UiPresentationCommands,
+        commands: &mut UIPresentationCommands,
     ) -> Option<PaletteTarget> {
         if !self.open {
             return None;
@@ -199,8 +199,8 @@ impl CommandPalette {
 
     pub fn publish(
         &mut self,
-        commands: &mut UiPresentationCommands,
-        document: UiDocumentInstanceId,
+        commands: &mut UIPresentationCommands,
+        document: UIDocumentInstanceId,
         _window: Option<u64>,
         elements: &Elements,
         collections: &mut UICollectionRows,
@@ -293,13 +293,13 @@ impl CommandPalette {
         }
     }
 
-    fn take_selected(&mut self, commands: Option<&mut UiPresentationCommands>) -> Option<PaletteTarget> {
+    fn take_selected(&mut self, commands: Option<&mut UIPresentationCommands>) -> Option<PaletteTarget> {
         let target = self.filtered().get(self.selected).map(|item| item.target.clone())?;
         self.close(commands);
         Some(target)
     }
 
-    fn take_by_key(&mut self, key: &str, commands: Option<&mut UiPresentationCommands>) -> Option<PaletteTarget> {
+    fn take_by_key(&mut self, key: &str, commands: Option<&mut UIPresentationCommands>) -> Option<PaletteTarget> {
         let target = self
             .catalog
             .iter()

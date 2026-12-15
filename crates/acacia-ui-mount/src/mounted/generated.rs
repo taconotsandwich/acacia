@@ -46,7 +46,7 @@ pub struct GeneratedBox {
 /// and the slot it fills.
 ///
 /// That pair is the whole identity of a derived box, and it is deliberately not
-/// a [`acacia_ui_api::UiElementId`]: a handle names a document node, no
+/// a [`acacia_ui_api::UIElementId`]: a handle names a document node, no
 /// document node is ever a derived box, and neither identity converts into the
 /// other. The store is empty for a document no rule derives a box in, which is
 /// every document until pseudo elements become authorable.

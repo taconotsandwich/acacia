@@ -1,6 +1,6 @@
 #[test]
 fn html_input_attributes_map_to_window_text_input_purpose() {
-    use acacia_ui_api::input_port::UiTextInputPurpose;
+    use acacia_ui_api::input_port::UITextInputPurpose;
     use acacia_window::{TextInputPurpose, WindowCommand, WindowCommands};
 
     let markup = r#"<html><head><style>
@@ -22,17 +22,17 @@ fn html_input_attributes_map_to_window_text_input_purpose() {
 
     let (mut world, entity) = input_canvas(markup, 400, 400);
     let cases = [
-        ("#plain", UiTextInputPurpose::Text, TextInputPurpose::Text),
-        ("#num", UiTextInputPurpose::Number, TextInputPurpose::Number),
-        ("#dec", UiTextInputPurpose::Decimal, TextInputPurpose::Decimal),
-        ("#digits", UiTextInputPurpose::Number, TextInputPurpose::Number),
-        ("#email", UiTextInputPurpose::Email, TextInputPurpose::Email),
-        ("#url", UiTextInputPurpose::Url, TextInputPurpose::Url),
-        ("#pw", UiTextInputPurpose::Password, TextInputPurpose::Password),
-        ("#search", UiTextInputPurpose::Search, TextInputPurpose::Search),
-        ("#tel", UiTextInputPurpose::Phone, TextInputPurpose::Phone),
-        ("#phone_mode", UiTextInputPurpose::Phone, TextInputPurpose::Phone),
-        ("#notes", UiTextInputPurpose::Text, TextInputPurpose::Text),
+        ("#plain", UITextInputPurpose::Text, TextInputPurpose::Text),
+        ("#num", UITextInputPurpose::Number, TextInputPurpose::Number),
+        ("#dec", UITextInputPurpose::Decimal, TextInputPurpose::Decimal),
+        ("#digits", UITextInputPurpose::Number, TextInputPurpose::Number),
+        ("#email", UITextInputPurpose::Email, TextInputPurpose::Email),
+        ("#url", UITextInputPurpose::Url, TextInputPurpose::Url),
+        ("#pw", UITextInputPurpose::Password, TextInputPurpose::Password),
+        ("#search", UITextInputPurpose::Search, TextInputPurpose::Search),
+        ("#tel", UITextInputPurpose::Phone, TextInputPurpose::Phone),
+        ("#phone_mode", UITextInputPurpose::Phone, TextInputPurpose::Phone),
+        ("#notes", UITextInputPurpose::Text, TextInputPurpose::Text),
     ];
 
     for (selector, expected_ui, expected_win) in cases {
@@ -55,7 +55,7 @@ fn html_input_attributes_map_to_window_text_input_purpose() {
             "selector {selector} window purpose"
         );
         assert_eq!(
-            world.resource::<UiInputPort>().reports[0].text_input_purpose,
+            world.resource::<UIInputPort>().reports[0].text_input_purpose,
             expected_ui,
             "selector {selector} report purpose"
         );
@@ -72,9 +72,9 @@ fn html_input_attributes_map_to_window_text_input_purpose() {
 
 #[test]
 fn gamepad_modal_osk_opens_types_updates_env_inset_commits_and_respects_cancel_and_native_osk() {
-    use acacia_ui_api::UiFocusDirection;
+    use acacia_ui_api::UIFocusDirection;
     use acacia_ui_api::input_port::{
-        UiInputDeviceKind, UiInputKeyStep, UiInputPointerStep, UiInputWindowFrame, UiTextInputPurpose,
+        UIInputDeviceKind, UIInputKeyStep, UIInputPointerStep, UIInputWindowFrame, UITextInputPurpose,
     };
     use acacia_ui_mount::screen_flow::{UIKeyboardInsets, UIScreenStack};
 
@@ -97,8 +97,8 @@ fn gamepad_modal_osk_opens_types_updates_env_inset_commits_and_respects_cancel_a
     world.insert_resource(UIScreenStack::default());
     world.insert_resource(UIKeyboardInsets::default());
     world.insert_resource(UIOnScreenKeyboard::default());
-    if !world.resources().contains::<UiInputPort>() {
-        world.insert_resource(UiInputPort::default());
+    if !world.resources().contains::<UIInputPort>() {
+        world.insert_resource(UIInputPort::default());
     }
 
     let hud = node_index(&world, base, "#hud");
@@ -112,59 +112,59 @@ fn gamepad_modal_osk_opens_types_updates_env_inset_commits_and_respects_cancel_a
     )
     .unwrap();
 
-    let send_gamepad_step = |world: &mut World, step: UiInputKeyStep| {
+    let send_gamepad_step = |world: &mut World, step: UIInputKeyStep| {
         world.resource_mut::<acacia_events::EngineEventQueue>().clear();
-        world.resource_mut::<UiInputPort>().frames = vec![UiInputWindowFrame {
+        world.resource_mut::<UIInputPort>().frames = vec![UIInputWindowFrame {
             window: PRIMARY_WINDOW_ID.0,
             scale_factor: 1.0,
             focus_lost: false,
-            held_modifiers: acacia_ui_api::UiActionModifiers::EMPTY,
-            start: UiInputPointerStep::new(Vec::new()),
-            pointer_steps: vec![UiInputPointerStep::new(Vec::new())],
+            held_modifiers: acacia_ui_api::UIActionModifiers::EMPTY,
+            start: UIInputPointerStep::new(Vec::new()),
+            pointer_steps: vec![UIInputPointerStep::new(Vec::new())],
             key_steps: vec![step],
-            active_device_kind: UiInputDeviceKind::Gamepad,
+            active_device_kind: UIInputDeviceKind::Gamepad,
             active_scheme: Some("Xbox".to_owned()),
         }];
         ui_input_system(world);
     };
 
     // 1. Hardware keyboard Enter must NOT open the gamepad fallback OSK.
-    world.resource_mut::<UiInputPort>().frames = vec![UiInputWindowFrame {
+    world.resource_mut::<UIInputPort>().frames = vec![UIInputWindowFrame {
         window: PRIMARY_WINDOW_ID.0,
         scale_factor: 1.0,
         focus_lost: false,
-        held_modifiers: acacia_ui_api::UiActionModifiers::EMPTY,
-        start: UiInputPointerStep::new(Vec::new()),
-        pointer_steps: vec![UiInputPointerStep::new(Vec::new())],
-        key_steps: vec![UiInputKeyStep {
+        held_modifiers: acacia_ui_api::UIActionModifiers::EMPTY,
+        start: UIInputPointerStep::new(Vec::new()),
+        pointer_steps: vec![UIInputPointerStep::new(Vec::new())],
+        key_steps: vec![UIInputKeyStep {
             submit: true,
             submit_activate: true,
             submit_from_keyboard: true,
             ..Default::default()
         }],
-        active_device_kind: UiInputDeviceKind::KeyboardMouse,
+        active_device_kind: UIInputDeviceKind::KeyboardMouse,
         active_scheme: Some("KeyboardMouse".to_owned()),
     }];
     ui_input_system(&mut world);
     assert!(!world.resource::<UIOnScreenKeyboard>().is_open_on(PRIMARY_WINDOW_ID));
 
     // 2. When native touch OSK is active, gamepad submit skips opening modal fallback OSK.
-    world.resource_mut::<UiInputPort>().set_native_touch_osk_active(true);
+    world.resource_mut::<UIInputPort>().set_native_touch_osk_active(true);
     send_gamepad_step(
         &mut world,
-        UiInputKeyStep {
+        UIInputKeyStep {
             submit: true,
             submit_activate: true,
             ..Default::default()
         },
     );
     assert!(!world.resource::<UIOnScreenKeyboard>().is_open_on(PRIMARY_WINDOW_ID));
-    world.resource_mut::<UiInputPort>().set_native_touch_osk_active(false);
+    world.resource_mut::<UIInputPort>().set_native_touch_osk_active(false);
 
     // 3. Gamepad UI/Submit opens modal OSK with Email layout, pushing onto UIScreenStack & updating inset.
     send_gamepad_step(
         &mut world,
-        UiInputKeyStep {
+        UIInputKeyStep {
             submit: true,
             submit_activate: true,
             ..Default::default()
@@ -173,7 +173,7 @@ fn gamepad_modal_osk_opens_types_updates_env_inset_commits_and_respects_cancel_a
     assert!(world.resource::<UIOnScreenKeyboard>().is_open_on(PRIMARY_WINDOW_ID));
     assert_eq!(
         world.resource::<UIOnScreenKeyboard>().active_purpose(PRIMARY_WINDOW_ID),
-        Some(UiTextInputPurpose::Email)
+        Some(UITextInputPurpose::Email)
     );
     assert_eq!(world.resource::<UIScreenStack>().depth(PRIMARY_WINDOW_ID), 1);
     assert_eq!(
@@ -207,14 +207,14 @@ fn gamepad_modal_osk_opens_types_updates_env_inset_commits_and_respects_cancel_a
     // 4. UI/Navigate Right + UI/Submit activates 'w' on the OSK layout.
     send_gamepad_step(
         &mut world,
-        UiInputKeyStep {
-            navigation: Some(UiFocusDirection::Right),
+        UIInputKeyStep {
+            navigation: Some(UIFocusDirection::Right),
             ..Default::default()
         },
     );
     send_gamepad_step(
         &mut world,
-        UiInputKeyStep {
+        UIInputKeyStep {
             submit: true,
             submit_activate: true,
             ..Default::default()
@@ -265,7 +265,7 @@ fn gamepad_modal_osk_opens_types_updates_env_inset_commits_and_respects_cancel_a
     assert!(!world.resource::<UIKeyboardInsets>().0.contains_key(&PRIMARY_WINDOW_ID));
     assert_eq!(self::canvas(&world, base).direct_text_content(email).as_deref(), Some("aw@y"));
     assert_eq!(focused(&world, base), Some(email));
-    assert!(frame_kinds(&world).contains(&(UiEventId::Submit, UiEventPhase::End)));
+    assert!(frame_kinds(&world).contains(&(UIEventId::Submit, UIEventPhase::End)));
 
     ui_frame_context_system(&mut world);
     ui_css_restyle_system(&mut world);
@@ -287,7 +287,7 @@ fn gamepad_modal_osk_opens_types_updates_env_inset_commits_and_respects_cancel_a
     .unwrap();
     send_gamepad_step(
         &mut world,
-        UiInputKeyStep {
+        UIInputKeyStep {
             submit: true,
             submit_activate: true,
             ..Default::default()
@@ -305,7 +305,7 @@ fn gamepad_modal_osk_opens_types_updates_env_inset_commits_and_respects_cancel_a
     );
     send_gamepad_step(
         &mut world,
-        UiInputKeyStep {
+        UIInputKeyStep {
             cancel: true,
             ..Default::default()
         },
@@ -332,7 +332,7 @@ fn gamepad_modal_osk_opens_types_updates_env_inset_commits_and_respects_cancel_a
         .unwrap();
         send_gamepad_step(
             &mut world,
-            UiInputKeyStep {
+            UIInputKeyStep {
                 submit: true,
                 submit_activate: true,
                 ..Default::default()

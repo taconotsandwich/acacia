@@ -64,12 +64,12 @@ fn a_press_on_a_button_or_a_toggle_focuses_it_with_pointer_modality() {
         "a press focuses a focusable button"
     );
     assert_eq!(
-        addressed(&world, (UiEventId::Focus, UiEventPhase::End)),
+        addressed(&world, (UIEventId::Focus, UIEventPhase::End)),
         vec![(entity, field)],
         "the previous field blurs"
     );
     assert_eq!(
-        addressed(&world, (UiEventId::Focus, UiEventPhase::Start)),
+        addressed(&world, (UIEventId::Focus, UIEventPhase::Start)),
         vec![(entity, button)],
         "the button receives Focus::Start"
     );
@@ -83,7 +83,7 @@ fn a_press_on_a_button_or_a_toggle_focuses_it_with_pointer_modality() {
 
     release_at(&mut world, ON_BUTTON);
     assert_eq!(
-        addressed(&world, (UiEventId::Click, UiEventPhase::End)),
+        addressed(&world, (UIEventId::Click, UIEventPhase::End)),
         vec![(entity, button)],
         "the button is still clicked"
     );
@@ -108,10 +108,10 @@ fn a_press_on_what_holds_no_focus_blurs_focus() {
             "a primary press on non-focusable background clears focus"
         );
         assert_eq!(
-            addressed(&world, (UiEventId::Focus, UiEventPhase::End)),
+            addressed(&world, (UIEventId::Focus, UIEventPhase::End)),
             vec![(canvas, field)]
         );
-        assert_eq!(addressed(&world, (UiEventId::Focus, UiEventPhase::Start)), Vec::new());
+        assert_eq!(addressed(&world, (UIEventId::Focus, UIEventPhase::Start)), Vec::new());
         release_at(&mut world, at);
     }
 
@@ -133,7 +133,7 @@ fn a_press_on_a_slider_or_an_element_written_focusable_takes_focus() {
     press_at(&mut world, ON_SLIDER);
     assert_eq!(focused(&world, canvas), Some(slider));
     assert_eq!(
-        addressed(&world, (UiEventId::Focus, UiEventPhase::End)),
+        addressed(&world, (UIEventId::Focus, UIEventPhase::End)),
         vec![(canvas, field)],
         "the field is told it lost focus"
     );
@@ -157,7 +157,7 @@ fn a_press_on_an_element_written_to_take_no_focus_focuses_nothing_it_sits_in() {
 
     press_at(&mut world, ON_QUIET);
     assert_eq!(
-        addressed(&world, (UiEventId::Press, UiEventPhase::Start)),
+        addressed(&world, (UIEventId::Press, UIEventPhase::Start)),
         vec![(canvas, quiet)],
         "the press lands on the element"
     );
@@ -166,7 +166,7 @@ fn a_press_on_an_element_written_to_take_no_focus_focuses_nothing_it_sits_in() {
         Some(field),
         "the element takes the press, so the focusable element it sits in does not take focus"
     );
-    assert_eq!(addressed(&world, (UiEventId::Focus, UiEventPhase::End)), Vec::new());
+    assert_eq!(addressed(&world, (UIEventId::Focus, UIEventPhase::End)), Vec::new());
     release_at(&mut world, ON_QUIET);
 }
 
@@ -187,7 +187,7 @@ fn a_press_on_an_open_menu_focuses_nothing_it_was_written_inside() {
     // Opened below `#plain`, the menu's row sits at 100,20.
     press_at(&mut world, [120.0, 30.0]);
     assert_eq!(
-        addressed(&world, (UiEventId::Press, UiEventPhase::Start)),
+        addressed(&world, (UIEventId::Press, UIEventPhase::Start)),
         vec![(canvas, row)],
         "the press lands on the menu's row"
     );
@@ -275,7 +275,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
         "primary press on empty div blurs another canvas"
     );
     assert_eq!(
-        addressed(&world, (UiEventId::Focus, UiEventPhase::End)),
+        addressed(&world, (UIEventId::Focus, UIEventPhase::End)),
         vec![(back, field)]
     );
     release_at(&mut world, [20.0, 20.0]);
@@ -335,7 +335,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 /// hears nothing.
 #[test]
 fn clicking_a_label_clicks_its_control_before_the_control_changes() {
-    const CLICK: (UiEventId, UiEventPhase) = (UiEventId::Click, UiEventPhase::End);
+    const CLICK: (UIEventId, UIEventPhase) = (UIEventId::Click, UIEventPhase::End);
     let doc = r#"<html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 #for-lbl { position: absolute; left: 0; top: 0; width: 100px; height: 20px; }
@@ -360,7 +360,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
     assert_eq!(addressed(&world, CLICK), [(entity, for_lbl), (entity, chk)]);
     let kinds = frame_kinds(&world);
     let last_click = kinds.iter().rposition(|kind| *kind == CLICK).unwrap();
-    let change = kinds.iter().position(|kind| kind.0 == UiEventId::Change).unwrap();
+    let change = kinds.iter().position(|kind| kind.0 == UIEventId::Change).unwrap();
     assert!(last_click < change, "{kinds:?}");
 
     click_at(&mut world, [50.0, 40.0]);
@@ -500,7 +500,7 @@ html, body { margin: 0; padding: 0; width: 400px; height: 300px; }
             .contains(acacia_ui_style::PseudoState::ACTIVE)
     );
     assert_eq!(
-        addressed(&world, (UiEventId::Click, UiEventPhase::End)),
+        addressed(&world, (UIEventId::Click, UIEventPhase::End)),
         vec![(entity, go_icon), (entity, go)],
         "click targets the child and bubbles to the listening button"
     );
@@ -508,19 +508,19 @@ html, body { margin: 0; padding: 0; width: 400px; height: 300px; }
         .resource::<acacia_events::EngineEventQueue>()
         .current_frame_ui_actions()
         .into_iter()
-        .filter(|r| r.event.what() == (UiEventId::Command, UiEventPhase::End))
+        .filter(|r| r.event.what() == (UIEventId::Command, UIEventPhase::End))
         .map(|r| match r.event.payload.data().unwrap() {
-            acacia_ui_api::UiActionPayloadData::Command(cmd) => (r.node, cmd.action),
+            acacia_ui_api::UIActionPayloadData::Command(cmd) => (r.node, cmd.action),
             other => panic!("expected command payload, got {other:?}"),
         })
         .collect();
-    assert_eq!(commands, vec![(go, acacia_ui_api::UiActionId::from_name("--go"))]);
+    assert_eq!(commands, vec![(go, acacia_ui_api::UIActionId::from_name("--go"))]);
 
     // 2. Pressing one child and releasing on a sibling child inside the same button still activates it.
     press_at(&mut world, [20.0, 15.0]);
     release_at(&mut world, [60.0, 15.0]);
     assert_eq!(
-        addressed(&world, (UiEventId::Command, UiEventPhase::End)),
+        addressed(&world, (UIEventId::Command, UIEventPhase::End)),
         vec![(entity, go)]
     );
 
@@ -529,13 +529,13 @@ html, body { margin: 0; padding: 0; width: 400px; height: 300px; }
     click_at(&mut world, [30.0, 55.0]);
     assert!(canvas(&world, entity).popups.is_open(pop));
     assert_eq!(
-        addressed(&world, (UiEventId::Command, UiEventPhase::End)),
+        addressed(&world, (UIEventId::Command, UIEventPhase::End)),
         vec![(entity, pop)]
     );
 
     // 4. Clicking child of a plain button stops at the button and does not leak to --outer.
     click_at(&mut world, [30.0, 95.0]);
-    assert!(addressed(&world, (UiEventId::Command, UiEventPhase::End)).is_empty());
+    assert!(addressed(&world, (UIEventId::Command, UIEventPhase::End)).is_empty());
 
     // 5. Clicking child of command="--refresh" commandfor="panel" dispatches --refresh on #panel.
     click_at(&mut world, [30.0, 135.0]);
@@ -543,15 +543,15 @@ html, body { margin: 0; padding: 0; width: 400px; height: 300px; }
         .resource::<acacia_events::EngineEventQueue>()
         .current_frame_ui_actions()
         .into_iter()
-        .filter(|r| r.event.what() == (UiEventId::Command, UiEventPhase::End))
+        .filter(|r| r.event.what() == (UIEventId::Command, UIEventPhase::End))
         .map(|r| match r.event.payload.data().unwrap() {
-            acacia_ui_api::UiActionPayloadData::Command(cmd) => (r.node, cmd.action),
+            acacia_ui_api::UIActionPayloadData::Command(cmd) => (r.node, cmd.action),
             other => panic!("expected command payload, got {other:?}"),
         })
         .collect();
     assert_eq!(
         target_cmds,
-        vec![(panel, acacia_ui_api::UiActionId::from_name("--refresh"))]
+        vec![(panel, acacia_ui_api::UIActionId::from_name("--refresh"))]
     );
 
     // 6. Clicking child of a disabled button suppresses :active, Click, and Command.
@@ -566,13 +566,13 @@ html, body { margin: 0; padding: 0; width: 400px; height: 300px; }
             .contains(acacia_ui_style::PseudoState::ACTIVE)
     );
     release_at(&mut world, [150.0, 15.0]);
-    assert!(addressed(&world, (UiEventId::Click, UiEventPhase::End)).is_empty());
-    assert!(addressed(&world, (UiEventId::Command, UiEventPhase::End)).is_empty());
+    assert!(addressed(&world, (UIEventId::Click, UIEventPhase::End)).is_empty());
+    assert!(addressed(&world, (UIEventId::Command, UIEventPhase::End)).is_empty());
 
     // 7. Clicking child of a button inside <summary> runs the button's command without toggling <details>.
     click_at(&mut world, [140.0, 55.0]);
     assert_eq!(
-        addressed(&world, (UiEventId::Command, UiEventPhase::End)),
+        addressed(&world, (UIEventId::Command, UIEventPhase::End)),
         vec![(entity, in_sum)]
     );
     assert!(canvas(&world, entity).view().value(det, "open").is_none());

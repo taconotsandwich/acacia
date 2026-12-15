@@ -1,7 +1,7 @@
 //! Pointer and keyboard interaction over the shared select selection writer.
 
 use super::*;
-use acacia_ui_api::UiSelectionMode;
+use acacia_ui_api::UISelectionMode;
 use acacia_ui_mount::systems::controls::select as control;
 use acacia_ui_mount::systems::popup::{self as manager, PopupOpening};
 
@@ -15,7 +15,7 @@ pub(super) fn invoke(
     state: &mut MountedUIInstance,
     mut stream: Option<&mut UIActionSink<'_>>,
     canvas: acacia_core::Entity,
-    modifiers: acacia_ui_api::UiActionModifiers,
+    modifiers: acacia_ui_api::UIActionModifiers,
     target: u32,
     select_host: Option<&mut SelectMenuHost<'_>>,
 ) -> bool {
@@ -29,7 +29,7 @@ pub(super) fn invoke(
                 stream,
                 canvas,
                 popup,
-                acacia_ui_api::UiPopupReason::Cancel,
+                acacia_ui_api::UIPopupReason::Cancel,
                 modifiers,
             );
         } else {
@@ -44,7 +44,7 @@ pub(super) fn invoke(
         changed(state, stream.as_deref_mut(), canvas, select, modifiers);
     }
     control::set_active(state, select, Some(target));
-    if control::mode(state.view(), select) != UiSelectionMode::Multiple
+    if control::mode(state.view(), select) != UISelectionMode::Multiple
         && let Some(popup) = control::popup(state.view(), select)
     {
         manager::close(
@@ -52,7 +52,7 @@ pub(super) fn invoke(
             stream,
             canvas,
             popup,
-            acacia_ui_api::UiPopupReason::Submit,
+            acacia_ui_api::UIPopupReason::Submit,
             modifiers,
         );
     }
@@ -64,13 +64,13 @@ fn open(
     stream: Option<&mut UIActionSink<'_>>,
     canvas: acacia_core::Entity,
     select: u32,
-    modifiers: acacia_ui_api::UiActionModifiers,
+    modifiers: acacia_ui_api::UIActionModifiers,
     select_host: Option<&mut SelectMenuHost<'_>>,
 ) {
     if let Some(host) = select_host
         && host.menus.native()
         && state.view().style(select).appearance == acacia_ui_style::Appearance::Auto
-        && control::mode(state.view(), select) != UiSelectionMode::Multiple
+        && control::mode(state.view(), select) != UISelectionMode::Multiple
         && !is_within_disabled_control(state.view(), select)
         && open_native(state, select, host)
     {
@@ -79,7 +79,7 @@ fn open(
     let Some(popup) = control::popup(state.view(), select) else {
         return;
     };
-    let mut opening = PopupOpening::authored(state, popup, acacia_ui_api::UiPopupReason::Programmatic);
+    let mut opening = PopupOpening::authored(state, popup, acacia_ui_api::UIPopupReason::Programmatic);
     opening.anchor = acacia_ui_mount::popup::UIPopupAnchor::Element(select);
     opening.within = Some(select);
     manager::open_as(state, stream, canvas, popup, opening, modifiers);
@@ -222,7 +222,7 @@ pub(super) fn poll_native_results(world: &World) {
                     stream.as_mut(),
                     entity,
                     select,
-                    acacia_ui_api::UiActionModifiers::EMPTY,
+                    acacia_ui_api::UIActionModifiers::EMPTY,
                 );
             }
         }
@@ -235,7 +235,7 @@ pub(super) fn keyboard(
     state: &mut MountedUIInstance,
     mut stream: Option<&mut UIActionSink<'_>>,
     canvas: acacia_core::Entity,
-    keyboard: &UiInputKeyStep,
+    keyboard: &UIInputKeyStep,
     now: f64,
     select_host: Option<&mut SelectMenuHost<'_>>,
 ) -> bool {
@@ -254,7 +254,7 @@ pub(super) fn keyboard(
     let up = state.popups.is_open(popup);
     if matches!(
         keyboard.navigation,
-        Some(UiFocusDirection::Next | UiFocusDirection::Previous)
+        Some(UIFocusDirection::Next | UIFocusDirection::Previous)
     ) && up
     {
         manager::close(
@@ -262,7 +262,7 @@ pub(super) fn keyboard(
             stream,
             canvas,
             popup,
-            acacia_ui_api::UiPopupReason::Cancel,
+            acacia_ui_api::UIPopupReason::Cancel,
             keyboard.modifiers,
         );
         return true;
@@ -297,7 +297,7 @@ pub(super) fn keyboard(
     }
     if matches!(
         keyboard.alt_navigation,
-        Some(UiFocusDirection::Up | UiFocusDirection::Down)
+        Some(UIFocusDirection::Up | UIFocusDirection::Down)
     ) {
         if !up {
             open(state, stream, canvas, select, keyboard.modifiers, select_host);
@@ -319,19 +319,19 @@ pub(super) fn keyboard(
     let at = options
         .iter()
         .position(|&option| Some(&control::key(state.view(), option)) == active);
-    let mut next = if keyboard.step == Some(UiInputStepOp::Home) {
+    let mut next = if keyboard.step == Some(UIInputStepOp::Home) {
         Some(0)
-    } else if keyboard.step == Some(UiInputStepOp::End) {
+    } else if keyboard.step == Some(UIInputStepOp::End) {
         Some(options.len() - 1)
-    } else if keyboard.step == Some(UiInputStepOp::PageDecrement)
+    } else if keyboard.step == Some(UIInputStepOp::PageDecrement)
         || matches!(
             keyboard.navigation,
-            Some(UiFocusDirection::Down | UiFocusDirection::Right)
+            Some(UIFocusDirection::Down | UIFocusDirection::Right)
         )
     {
         Some(at.map_or(0, |at| (at + 1).min(options.len() - 1)))
-    } else if keyboard.step == Some(UiInputStepOp::PageIncrement)
-        || matches!(keyboard.navigation, Some(UiFocusDirection::Up | UiFocusDirection::Left))
+    } else if keyboard.step == Some(UIInputStepOp::PageIncrement)
+        || matches!(keyboard.navigation, Some(UIFocusDirection::Up | UIFocusDirection::Left))
     {
         Some(at.map_or(options.len() - 1, |at| at.saturating_sub(1)))
     } else {
@@ -341,13 +341,13 @@ pub(super) fn keyboard(
         .text_events
         .iter()
         .filter_map(|event| match event {
-            UiInputTextEvent::Committed(text) | UiInputTextEvent::KeyText(text) => Some(text.as_str()),
+            UIInputTextEvent::Committed(text) | UIInputTextEvent::KeyText(text) => Some(text.as_str()),
             _ => None,
         })
         .collect();
     if !typed.is_empty()
-        && !keyboard.modifiers.contains(acacia_ui_api::UiActionModifiers::CONTROL)
-        && !keyboard.modifiers.contains(acacia_ui_api::UiActionModifiers::ALT)
+        && !keyboard.modifiers.contains(acacia_ui_api::UIActionModifiers::CONTROL)
+        && !keyboard.modifiers.contains(acacia_ui_api::UIActionModifiers::ALT)
         && let Some(mut node) = state.live_node_mut(select)
     {
         let interaction = node.select_mut();
@@ -371,7 +371,7 @@ pub(super) fn keyboard(
     }
     if let Some(next) = next {
         let option = options[next];
-        if !up && control::mode(state.view(), select) == UiSelectionMode::Multiple {
+        if !up && control::mode(state.view(), select) == UISelectionMode::Multiple {
             open(state, stream.as_deref_mut(), canvas, select, keyboard.modifiers, None);
         }
         control::set_active(state, select, Some(option));
@@ -382,12 +382,12 @@ pub(super) fn keyboard(
                 stream.as_deref_mut(),
                 canvas,
                 handle,
-                acacia_ui_api::UiScrollAlignment::Nearest,
-                acacia_ui_api::UiScrollAlignment::Nearest,
+                acacia_ui_api::UIScrollAlignment::Nearest,
+                acacia_ui_api::UIScrollAlignment::Nearest,
             );
         }
         if !up
-            && control::mode(state.view(), select) == UiSelectionMode::Single
+            && control::mode(state.view(), select) == UISelectionMode::Single
             && control::choose(state, select, option)
         {
             changed(state, stream, canvas, select, keyboard.modifiers);
@@ -401,7 +401,7 @@ fn changed(
     stream: Option<&mut UIActionSink<'_>>,
     canvas: acacia_core::Entity,
     select: u32,
-    modifiers: acacia_ui_api::UiActionModifiers,
+    modifiers: acacia_ui_api::UIActionModifiers,
 ) {
     acacia_ui_mount::systems::selection_actions::publish_select(
         state,

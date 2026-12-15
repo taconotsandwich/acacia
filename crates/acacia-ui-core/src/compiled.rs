@@ -28,7 +28,7 @@ pub use loader::CompiledUIDocumentLoader;
 
 use acacia_binary::typed_payload;
 use acacia_core::{Asset, Resource};
-use acacia_ui_api::{UiAuthoringDigest, UiBindingId};
+use acacia_ui_api::{UIAuthoringDigest, UIBindingId};
 use serde::{Deserialize, Serialize};
 
 pub use binding::{
@@ -113,7 +113,7 @@ pub struct CompiledUIDocumentParts {
     /// Every element an engine package owns.
     pub package_elements: Vec<CompiledPackageElement>,
     /// The authoring manifest this document was compiled against.
-    pub manifest_digest: UiAuthoringDigest,
+    pub manifest_digest: UIAuthoringDigest,
     /// Where each node was authored.
     pub source: CompiledSource,
 }
@@ -334,7 +334,7 @@ impl CompiledUIDocument {
     /// This is how a consumer reaches a binding: it derives the identity from
     /// the name it was written against and finds the slot, so applying a value
     /// reads no authored attribute and parses no string.
-    pub fn binding_slot(&self, id: UiBindingId) -> Option<&CompiledBindingSlot> {
+    pub fn binding_slot(&self, id: UIBindingId) -> Option<&CompiledBindingSlot> {
         self.parts.binding_slots.iter().find(|slot| slot.id == id)
     }
 
@@ -352,7 +352,7 @@ impl CompiledUIDocument {
     ///
     /// A name bound by several elements is one slot: the consumer writes it
     /// once and every element that carries it is driven by that write.
-    pub fn bindings_of(&self, id: UiBindingId) -> impl Iterator<Item = &CompiledBinding> {
+    pub fn bindings_of(&self, id: UIBindingId) -> impl Iterator<Item = &CompiledBinding> {
         let slot = self
             .parts
             .binding_slots
@@ -400,7 +400,7 @@ impl CompiledUIDocument {
     }
 
     /// The authoring manifest this document was compiled against.
-    pub fn manifest_digest(&self) -> UiAuthoringDigest {
+    pub fn manifest_digest(&self) -> UIAuthoringDigest {
         self.parts.manifest_digest
     }
 

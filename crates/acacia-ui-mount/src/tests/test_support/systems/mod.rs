@@ -85,7 +85,7 @@ use crate::systems::style::resolve_styles_for_canvas;
 
 use acacia_ecs::World;
 
-use acacia_ui_api::{UiActionPayloadData, UiEventId, UiEventPhase};
+use acacia_ui_api::{UIActionPayloadData, UIEventId, UIEventPhase};
 
 use crate::mounted::MountedUIInstance;
 

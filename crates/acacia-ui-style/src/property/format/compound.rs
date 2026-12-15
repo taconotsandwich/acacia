@@ -8,7 +8,7 @@ use crate::property::{
     ScrollSnapStrictness, ScrollSnapType, ShapeRadius, Sides, TableLayout, TrackBreadth, TrackComponent, TrackRepeat,
     TrackSize, VerticalAlign, Visibility,
 };
-use acacia_ui_api::{UiBackgroundRepeatStyle, UiFillRule, UiRadialGradientShape};
+use acacia_ui_api::{UIBackgroundRepeatStyle, UIFillRule, UIRadialGradientShape};
 
 use crate::transform::{TransformList, TransformOp};
 
@@ -130,8 +130,8 @@ pub(super) fn fmt_background_image(image: &BackgroundImage) -> String {
                 }
                 GradientGeometry::Radial { shape, center } => {
                     let shape = match shape {
-                        UiRadialGradientShape::Circle => "circle",
-                        UiRadialGradientShape::Ellipse => "ellipse",
+                        UIRadialGradientShape::Circle => "circle",
+                        UIRadialGradientShape::Ellipse => "ellipse",
                     };
                     format!(
                         "{prefix}radial-gradient({shape} at {}{interp}, {stops})",
@@ -335,12 +335,12 @@ pub(super) fn fmt_scroll_snap_align(v: ScrollSnapAlign) -> String {
     }
 }
 
-fn fmt_repeat_style(style: UiBackgroundRepeatStyle) -> &'static str {
+fn fmt_repeat_style(style: UIBackgroundRepeatStyle) -> &'static str {
     match style {
-        UiBackgroundRepeatStyle::Repeat => "repeat",
-        UiBackgroundRepeatStyle::NoRepeat => "no-repeat",
-        UiBackgroundRepeatStyle::Space => "space",
-        UiBackgroundRepeatStyle::Round => "round",
+        UIBackgroundRepeatStyle::Repeat => "repeat",
+        UIBackgroundRepeatStyle::NoRepeat => "no-repeat",
+        UIBackgroundRepeatStyle::Space => "space",
+        UIBackgroundRepeatStyle::Round => "round",
     }
 }
 
@@ -474,8 +474,8 @@ pub(super) fn fmt_clip_path(clip: &ClipPath) -> String {
         ),
         ClipPath::Polygon { rule, points } => {
             let rule_prefix = match rule {
-                UiFillRule::NonZero => "",
-                UiFillRule::EvenOdd => "evenodd, ",
+                UIFillRule::NonZero => "",
+                UIFillRule::EvenOdd => "evenodd, ",
             };
             let pts = points
                 .iter()

@@ -22,7 +22,7 @@ fn attach(thread: &SessionThread, component: &'static str) {
         .unwrap();
 }
 
-fn item(app: &App, entity: acacia_core::Entity, view: &str, key: &str, local: &str) -> acacia_ui_api::UiElementId {
+fn item(app: &App, entity: acacia_core::Entity, view: &str, key: &str, local: &str) -> acacia_ui_api::UIElementId {
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     document
@@ -34,7 +34,7 @@ fn item(app: &App, entity: acacia_core::Entity, view: &str, key: &str, local: &s
         .unwrap()
 }
 
-fn click_element(app: &mut App, entity: acacia_core::Entity, element: acacia_ui_api::UiElementId) {
+fn click_element(app: &mut App, entity: acacia_core::Entity, element: acacia_ui_api::UIElementId) {
     let point = {
         let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
@@ -60,7 +60,7 @@ fn open_field(app: &mut App, thread: &SessionThread, entity: acacia_core::Entity
         .element_handle("inspector-fields")
         .unwrap();
     app.world
-        .resource_mut::<acacia_ui_script::UiPresentationCommands>()
+        .resource_mut::<acacia_ui_script::UIPresentationCommands>()
         .set_scroll_offset(view, [0.0, index as f32 * 26.0]);
     run_until_idle(app);
     let source = item(app, entity, "inspector-fields", &field.key, "field-picker");
@@ -122,21 +122,21 @@ pub(super) fn filter(app: &mut App, entity: acacia_core::Entity, value: &str) {
     type_field(app, entity, &source, value);
 }
 
-fn named(app: &App, entity: acacia_core::Entity, id: &str) -> acacia_ui_api::UiElementId {
+fn named(app: &App, entity: acacia_core::Entity, id: &str) -> acacia_ui_api::UIElementId {
     let store = app.world.resource::<UIDocumentStore>();
     store.get(entity).unwrap().element_handle(id).unwrap()
 }
 
-fn rect(app: &App, entity: acacia_core::Entity, element: acacia_ui_api::UiElementId) -> [f32; 4] {
+fn rect(app: &App, entity: acacia_core::Entity, element: acacia_ui_api::UIElementId) -> [f32; 4] {
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     let rect = acacia_ui_mount::presentation_element_rect(&app.world, document, element).unwrap();
     [rect.x, rect.y, rect.width.get(), rect.height.get()]
 }
 
-fn focused(app: &App) -> Option<acacia_ui_api::UiElementId> {
+fn focused(app: &App) -> Option<acacia_ui_api::UIElementId> {
     app.world
-        .resource::<acacia_ui_script::UiPresentationSnapshot>()
+        .resource::<acacia_ui_script::UIPresentationSnapshot>()
         .documents()[0]
         .focused
         .get()
@@ -186,7 +186,7 @@ fn flags_picker_keeps_open_for_multiple_edits_and_escape_preserves_undo() {
 fn asset_picker_folders_and_filter_assign_a_reference_without_selecting_the_asset() {
     let (_temp, mut app, thread, entity) = asset_preview::project_fixture();
     let asset = thread.handle().read().snapshot.selected_asset_id.clone();
-    attach(&thread, "UiCanvas");
+    attach(&thread, "UICanvas");
     run_until_idle(&mut app);
     let before = thread.handle().read().snapshot;
     let field = open_field(&mut app, &thread, entity, "asset");
@@ -222,7 +222,7 @@ fn asset_picker_folders_and_filter_assign_a_reference_without_selecting_the_asse
 #[test]
 fn enum_picker_keyboard_navigation_commits_only_on_enter_and_clickaway_cancels() {
     let (mut app, thread, entity) = fixture();
-    attach(&thread, "UiCanvas");
+    attach(&thread, "UICanvas");
     run_until_idle(&mut app);
     let before = thread.handle().read().snapshot.nodes.clone();
     let field = open_field(&mut app, &thread, entity, "enum");
@@ -310,7 +310,7 @@ fn document_reload_discards_the_picker_and_restores_inspector_controls() {
     run_until_idle(&mut app);
     open_field(&mut app, &thread, entity, "flags");
     let before = thread.handle().read().snapshot.nodes.clone();
-    let handle = app.world.get_component::<UiCanvas>(entity).unwrap().document.clone();
+    let handle = app.world.get_component::<UICanvas>(entity).unwrap().document.clone();
     assert!(handle.reload_with(edited_document()));
     app.world
         .send_event(acacia_loader::AssetEvent::Reloaded { id: handle.id() });
@@ -330,7 +330,7 @@ fn document_reload_discards_the_picker_and_restores_inspector_controls() {
 #[test]
 fn reference_picker_opens_under_its_field_with_its_search_focused() {
     let (_temp, mut app, thread, entity) = asset_preview::project_fixture();
-    attach(&thread, "UiCanvas");
+    attach(&thread, "UICanvas");
     run_until_idle(&mut app);
     let field = open_field(&mut app, &thread, entity, "asset");
     let (popup, anchor) = popup_and_field(&app, entity, &field);
@@ -354,7 +354,7 @@ fn reference_picker_opens_under_its_field_with_its_search_focused() {
 #[test]
 fn combo_picker_fits_its_choices_without_a_search_field() {
     let (mut app, thread, entity) = fixture();
-    attach(&thread, "UiCanvas");
+    attach(&thread, "UICanvas");
     run_until_idle(&mut app);
     let field = open_field(&mut app, &thread, entity, "enum");
     let (popup, anchor) = popup_and_field(&app, entity, &field);
@@ -376,7 +376,7 @@ fn combo_picker_fits_its_choices_without_a_search_field() {
 #[test]
 fn inspector_field_width_settles_without_further_input() {
     let (mut app, thread, entity) = fixture();
-    attach(&thread, "UiCanvas");
+    attach(&thread, "UICanvas");
     run_until_idle(&mut app);
     let field = open_field(&mut app, &thread, entity, "enum");
     let (_, before) = popup_and_field(&app, entity, &field);
@@ -412,7 +412,7 @@ fn inspector_field_width_settles_without_further_input() {
 fn asset_field_open_button_shows_its_asset_without_opening_the_picker() {
     let (_temp, mut app, thread, entity) = asset_preview::project_fixture();
     let asset = thread.handle().read().snapshot.selected_asset_id.clone();
-    attach(&thread, "UiCanvas");
+    attach(&thread, "UICanvas");
     run_until_idle(&mut app);
     let field = open_field(&mut app, &thread, entity, "asset");
     filter(&mut app, entity, "Panel");

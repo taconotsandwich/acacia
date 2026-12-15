@@ -369,7 +369,7 @@ public sealed class TimelineRuntimeLoadTests : IDisposable
     }
 
     [Fact]
-    public void RetiredUiPropertyTrack_FailsOnBothTomlTextAndBakedPaths()
+    public void RetiredUIPropertyTrack_FailsOnBothTomlTextAndBakedPaths()
     {
         const string toml = """
             type = "TimelineAsset"
@@ -412,7 +412,7 @@ public sealed class TimelineRuntimeLoadTests : IDisposable
     }
 
     [Fact]
-    public void EmptyRetiredUiPropertyTrack_FailsExplicitlyOnBothPaths()
+    public void EmptyRetiredUIPropertyTrack_FailsExplicitlyOnBothPaths()
     {
         const string toml = """
             type = "TimelineAsset"
@@ -441,7 +441,7 @@ public sealed class TimelineRuntimeLoadTests : IDisposable
     }
 
     [Fact]
-    public void RetiredUiPropertyTrackName_IsReservedInTimelineRegistry()
+    public void RetiredUIPropertyTrackName_IsReservedInTimelineRegistry()
     {
         var customId = new TrackTypeId(60_199);
         var error = Assert.Throws<ArgumentException>(() =>

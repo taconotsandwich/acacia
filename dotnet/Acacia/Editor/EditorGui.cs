@@ -8,9 +8,9 @@ namespace Acacia.Editor;
 /// </summary>
 public class EditorGui
 {
-    private readonly Dictionary<string, List<Action<UiActionEvent>>> handlers = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, List<Action<UIActionEvent>>> handlers = new(StringComparer.Ordinal);
     private readonly Action repaint;
-    private UiPresentation? presentation;
+    private UIPresentation? presentation;
 
     internal EditorGui(Action repaint)
     {
@@ -22,11 +22,11 @@ public class EditorGui
 
     /// <summary>The retained presentation of the loaded document on this surface's canvas.</summary>
     /// <exception cref="InvalidOperationException">The surface is not presented yet.</exception>
-    public UiPresentation Presentation =>
+    public UIPresentation Presentation =>
         presentation ?? throw new InvalidOperationException("The editor UI canvas has not been mounted yet.");
 
     /// <summary>Binds the presentation of this surface's canvas once the editor mounts its document.</summary>
-    internal void Present(UiPresentation canvasPresentation) => presentation = canvasPresentation;
+    internal void Present(UIPresentation canvasPresentation) => presentation = canvasPresentation;
 
     /// <summary>Shows the HTML/CSS document at <paramref name="documentPath"/>, relative to the project root or embedded in an engine package.</summary>
     public void Load(string documentPath)
@@ -65,13 +65,13 @@ public class EditorGui
     }
 
     /// <summary>Runs <paramref name="handler"/> for each action of the element whose authored id is <paramref name="elementId"/>.</summary>
-    public void OnAction(string elementId, Action<UiActionEvent> handler)
+    public void OnAction(string elementId, Action<UIActionEvent> handler)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(elementId);
         ArgumentNullException.ThrowIfNull(handler);
         if (!handlers.TryGetValue(elementId, out var list))
         {
-            handlers[elementId] = list = new List<Action<UiActionEvent>>();
+            handlers[elementId] = list = new List<Action<UIActionEvent>>();
         }
 
         list.Add(handler);
@@ -81,7 +81,7 @@ public class EditorGui
     public void RequestRepaint() => repaint();
 
     /// <summary>Runs the handlers of the action's element in registration order; false when it has none.</summary>
-    internal bool Dispatch(UiActionEvent action)
+    internal bool Dispatch(UIActionEvent action)
     {
         if (!handlers.TryGetValue(action.AuthoredId, out var list))
         {
@@ -107,7 +107,7 @@ internal sealed class EditorSurfaceSession(EditorGui gui)
     internal ulong Instance { get; } = (ulong)Interlocked.Increment(ref nextInstance);
     internal EditorGui Gui { get; } = gui;
     internal ulong Canvas { get; private set; }
-    internal UiActionCursor? Cursor { get; private set; }
+    internal UIActionCursor? Cursor { get; private set; }
 
     internal void PresentAndDispatch(
         ulong canvas,
@@ -122,7 +122,7 @@ internal sealed class EditorSurfaceSession(EditorGui gui)
                 Canvas = canvas;
                 Cursor = null;
                 Gui.Present(
-                    new UiPresentation(new Acacia.Engine.EntityRef(new Acacia.Engine.Entity { Bits = canvas })));
+                    new UIPresentation(new Acacia.Engine.EntityRef(new Acacia.Engine.Entity { Bits = canvas })));
             }
 
             var actions = EditorActionReads.Unread(

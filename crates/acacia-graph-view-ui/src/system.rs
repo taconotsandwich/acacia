@@ -7,8 +7,8 @@ use acacia_graph_view::{GraphView, GraphViewElementId, GraphViewPlugin, GraphVie
 use acacia_loader::AssetServer;
 use {
     acacia_events::EngineEventQueue,
-    acacia_ui_api::{UiActionPayloadData, UiEventId, UiEventPhase},
-    acacia_ui_mount::{UIActionQueueExt, UIDocumentStore, UiCanvas},
+    acacia_ui_api::{UIActionPayloadData, UIEventId, UIEventPhase},
+    acacia_ui_mount::{UIActionQueueExt, UICanvas, UIDocumentStore},
 };
 
 use crate::{GraphViewUI, project_graph_view, register_graph_view_descriptor};
@@ -46,7 +46,7 @@ pub fn graph_view_ui_system(world: &mut World) {
     let interactions = collect_interactions(world);
     let mut projections = Vec::new();
 
-    world.query_each_mut::<(Entity, &mut GraphViewer, &mut GraphViewUI, &mut UiCanvas), Active, ()>(
+    world.query_each_mut::<(Entity, &mut GraphViewer, &mut GraphViewUI, &mut UICanvas), Active, ()>(
         |(entity, graph, surface, canvas)| {
             let Some(asset) = graph.asset().get() else {
                 return;
@@ -88,7 +88,7 @@ pub fn graph_view_ui_system(world: &mut World) {
 
 #[derive(Clone, Copy)]
 struct Interaction {
-    kind: (UiEventId, UiEventPhase),
+    kind: (UIEventId, UIEventPhase),
     target: InteractionTarget,
     delta: [f32; 2],
 }
@@ -113,10 +113,10 @@ fn collect_interactions(world: &World) -> HashMap<Entity, Vec<Interaction>> {
         let kind = record.event.what();
         if !matches!(
             kind,
-            (UiEventId::Hover, UiEventPhase::Start)
-                | (UiEventId::Hover, UiEventPhase::End)
-                | (UiEventId::Click, UiEventPhase::End)
-                | (UiEventId::Scroll, UiEventPhase::Update)
+            (UIEventId::Hover, UIEventPhase::Start)
+                | (UIEventId::Hover, UIEventPhase::End)
+                | (UIEventId::Click, UIEventPhase::End)
+                | (UIEventId::Scroll, UIEventPhase::Update)
         ) {
             continue;
         }
@@ -133,7 +133,7 @@ fn collect_interactions(world: &World) -> HashMap<Entity, Vec<Interaction>> {
             continue;
         };
         let delta = match record.event.payload.data() {
-            Ok(UiActionPayloadData::Scroll(scroll)) => [scroll.delta_x, scroll.delta_y],
+            Ok(UIActionPayloadData::Scroll(scroll)) => [scroll.delta_x, scroll.delta_y],
             _ => [0.0, 0.0],
         };
         interactions
@@ -166,20 +166,20 @@ fn interaction_target(
 fn apply_interactions(graph: &mut GraphViewer, asset: &GraphView, events: &[Interaction]) {
     for event in events {
         match (event.kind, event.target) {
-            ((UiEventId::Hover, UiEventPhase::Start), InteractionTarget::Element(element)) => {
+            ((UIEventId::Hover, UIEventPhase::Start), InteractionTarget::Element(element)) => {
                 let _ = graph.state_mut().set_hovered(asset, Some(element));
             }
-            ((UiEventId::Hover, UiEventPhase::End), InteractionTarget::Element(element)) => {
+            ((UIEventId::Hover, UIEventPhase::End), InteractionTarget::Element(element)) => {
                 if graph.state().hovered() == Some(element) {
                     let _ = graph.state_mut().set_hovered(asset, None);
                 }
             }
-            ((UiEventId::Click, UiEventPhase::End), InteractionTarget::Element(element)) => {
+            ((UIEventId::Click, UIEventPhase::End), InteractionTarget::Element(element)) => {
                 let _ = graph
                     .state_mut()
                     .select(asset, element, GraphViewSelectionMode::Replace);
             }
-            ((UiEventId::Scroll, UiEventPhase::Update), _) => {
+            ((UIEventId::Scroll, UIEventPhase::Update), _) => {
                 let current_zoom = graph.state().zoom();
                 let zoom_factor = (-event.delta[1] * 0.001).exp().clamp(0.5, 2.0);
                 let next_zoom = (current_zoom * zoom_factor).clamp(MIN_ZOOM, MAX_ZOOM);

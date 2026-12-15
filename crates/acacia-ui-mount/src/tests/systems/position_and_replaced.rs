@@ -341,13 +341,13 @@ fn replaced_elements_report_intrinsic_sizes_aspect_ratio_and_relayout_on_load() 
 #[test]
 fn video_poster_reports_intrinsic_size_and_updates_layout() {
     use acacia_api_desc::DescriptorKey;
-    use acacia_ui_api::{UiAuthoringEntryKind, UiAuthoringFragment};
+    use acacia_ui_api::{UIAuthoringEntryKind, UIAuthoringFragment};
     use acacia_ui_paint::{ResolvedUIImage, UIImageMetrics, UIImageSource};
 
-    let fragment = UiAuthoringFragment::new(DescriptorKey::new("acacia-video").unwrap(), 1)
-        .package_entry(UiAuthoringEntryKind::Element, "video", "video_ui")
+    let fragment = UIAuthoringFragment::new(DescriptorKey::new("acacia-video").unwrap(), 1)
+        .package_entry(UIAuthoringEntryKind::Element, "video", "video_ui")
         .unwrap()
-        .package_entry(UiAuthoringEntryKind::Attribute, "poster", "video_ui")
+        .package_entry(UIAuthoringEntryKind::Attribute, "poster", "video_ui")
         .unwrap();
     let manifest = acacia_ui_compiler::assemble_authoring_manifest(&[fragment]).unwrap();
     let doc = acacia_ui_compiler::compile_ui_document(

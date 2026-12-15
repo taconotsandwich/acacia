@@ -32,7 +32,7 @@ pub(super) fn source(
     acacia_ui_mount::UIActionSource::new(document, document.resolve(element).unwrap())
 }
 
-pub(super) fn center(app: &App, entity: acacia_core::Entity, element: acacia_ui_api::UiElementId) -> [f32; 2] {
+pub(super) fn center(app: &App, entity: acacia_core::Entity, element: acacia_ui_api::UIElementId) -> [f32; 2] {
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     let rect = acacia_ui_mount::presentation_element_rect(&app.world, document, element).unwrap();
@@ -376,7 +376,7 @@ fn hierarchy_inline_rename_commits_and_cancels_without_changing_node_identity() 
     let input = source(&app, entity, &first, "hierarchy-rename-input");
     assert_eq!(
         app.world
-            .resource::<acacia_ui_script::UiPresentationSnapshot>()
+            .resource::<acacia_ui_script::UIPresentationSnapshot>()
             .documents()[0]
             .focused
             .get(),
@@ -404,7 +404,7 @@ fn hierarchy_inline_rename_commits_and_cancels_without_changing_node_identity() 
         &mut app,
         entity,
         input,
-        acacia_ui_api::UiEventId::Submit.at(acacia_ui_api::UiEventPhase::Cancel),
+        acacia_ui_api::UIEventId::Submit.at(acacia_ui_api::UIEventPhase::Cancel),
     );
     assert_eq!(
         thread

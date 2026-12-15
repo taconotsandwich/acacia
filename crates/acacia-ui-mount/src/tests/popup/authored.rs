@@ -1,9 +1,9 @@
-use acacia_ui_api::UiPopupSide;
+use acacia_ui_api::UIPopupSide;
 
 use crate::inspection::{UICanvasSnapshotContext, UIInspectionQuery, snapshot_mounted_canvas};
 use crate::popup::{UIPopupAnchor, UIPopupTag, authored};
 use crate::test_support::systems::navigation_world;
-use crate::{UiCollectionId, UiCollectionRecord, UISelectionKey, replace_presentation_collection};
+use crate::{UICollectionId, UICollectionRecord, UISelectionKey, replace_presentation_collection};
 
 const AUTHORED_HTML: &str = r##"<html><head><style>
 html, body { margin: 0; padding: 0; width: 400px; height: 400px; }
@@ -156,30 +156,30 @@ fn authored_tags_behaviors_closedby_placements_and_delays_match_web_attributes()
 
     assert_eq!(
         authored::placement(state.view(), pop_hint),
-        UiPopupPlacement {
-            side: UiPopupSide::Top,
-            alignment: UiPopupAlignment::End,
-            offset: UiLengthPercentage {
+        UIPopupPlacement {
+            side: UIPopupSide::Top,
+            alignment: UIPopupAlignment::End,
+            offset: UILengthPercentage {
                 value: 6.0,
-                unit: UiLengthPercentageUnit::Px,
+                unit: UILengthPercentageUnit::Px,
             },
         }
     );
     assert_eq!(
         authored::placement(state.view(), pop_auto),
-        UiPopupPlacement {
-            side: UiPopupSide::Bottom,
-            alignment: UiPopupAlignment::Start,
-            offset: UiLengthPercentage {
+        UIPopupPlacement {
+            side: UIPopupSide::Bottom,
+            alignment: UIPopupAlignment::Start,
+            offset: UILengthPercentage {
                 value: 0.0,
-                unit: UiLengthPercentageUnit::Px,
+                unit: UILengthPercentageUnit::Px,
             },
         }
     );
-    assert!(authored::flips_on_side(state.view(), pop_manual, UiPopupSide::Top));
-    assert!(authored::flips_on_side(state.view(), pop_manual, UiPopupSide::Left));
-    assert!(!authored::flips_on_side(state.view(), pop_empty, UiPopupSide::Bottom));
-    assert!(!authored::flips_on_side(state.view(), pop_empty, UiPopupSide::Right));
+    assert!(authored::flips_on_side(state.view(), pop_manual, UIPopupSide::Top));
+    assert!(authored::flips_on_side(state.view(), pop_manual, UIPopupSide::Left));
+    assert!(!authored::flips_on_side(state.view(), pop_empty, UIPopupSide::Bottom));
+    assert!(!authored::flips_on_side(state.view(), pop_empty, UIPopupSide::Right));
 
     let inv_delay = id("#inv-delay");
     assert!((authored::tooltip_delay(state.view(), inv_delay) - 0.25).abs() < 1e-6);
@@ -229,13 +229,13 @@ fn authored_tags_behaviors_closedby_placements_and_delays_match_web_attributes()
 
     // Collection-scoped anchor-name binds each item's popup to its own item's anchor,
     // while --doc falls back to document scope.
-    let rows_id = UiCollectionId::from_name("rows");
+    let rows_id = UICollectionId::from_name("rows");
     replace_presentation_collection(
         &mut state,
         rows_id,
         vec![
-            UiCollectionRecord::new(UISelectionKey::Integer(1), Vec::new()),
-            UiCollectionRecord::new(UISelectionKey::Integer(2), Vec::new()),
+            UICollectionRecord::new(UISelectionKey::Integer(1), Vec::new()),
+            UICollectionRecord::new(UISelectionKey::Integer(2), Vec::new()),
         ],
     )
     .unwrap();

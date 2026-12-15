@@ -8,8 +8,8 @@ use crate::{
 use acacia_core::Asset;
 use acacia_editor::state::EditorPanelSnapshot;
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui_api::{UiDocumentInstanceId, UiElementId, UiEventId, UiEventPhase};
-use acacia_ui_script::{UICollectionRow, UICollectionRows, UiActionEvent, UiPresentationCommands};
+use acacia_ui_api::{UIDocumentInstanceId, UIElementId, UIEventId, UIEventPhase};
+use acacia_ui_script::{UIActionEvent, UICollectionRow, UICollectionRows, UIPresentationCommands};
 
 use acacia_editor_ui::{
     presentation::{flag, text},
@@ -59,10 +59,10 @@ impl ClipPlayback {
     }
 
     pub(super) fn handle(
-        event: &UiActionEvent,
+        event: &UIActionEvent,
         session: &SessionHandle,
     ) -> Option<Result<(), acacia_editor_ui::actions::ShellActionError>> {
-        if event.what() != (UiEventId::Command, UiEventPhase::End) {
+        if event.what() != (UIEventId::Command, UIEventPhase::End) {
             return None;
         }
         match event.authored_id() {
@@ -118,8 +118,8 @@ impl ReferenceTarget for SelectedClip {
 }
 
 /// The clip picker a press on the panel's clip button asks to open.
-pub(super) fn reference_field(event: &UiActionEvent, session: &SessionHandle) -> Option<(ReferenceField, UiElementId)> {
-    if event.authored_id() != "animation-clip-choice" || event.what() != (UiEventId::Command, UiEventPhase::End) {
+pub(super) fn reference_field(event: &UIActionEvent, session: &SessionHandle) -> Option<(ReferenceField, UIElementId)> {
+    if event.authored_id() != "animation-clip-choice" || event.what() != (UIEventId::Command, UIEventPhase::End) {
         return None;
     }
     let field = ReferenceField {
@@ -141,8 +141,8 @@ fn selected_clip_label(snapshot: &EditorPanelSnapshot) -> &str {
 }
 
 pub(super) fn publish(
-    commands: &mut UiPresentationCommands,
-    document: UiDocumentInstanceId,
+    commands: &mut UIPresentationCommands,
+    document: UIDocumentInstanceId,
     snapshot: &EditorPanelSnapshot,
     collections: &mut UICollectionRows,
 ) {

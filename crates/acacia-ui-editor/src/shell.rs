@@ -11,9 +11,9 @@ use acacia_editor_ui::{
     ui_designer::{UIDesignerBridge, UIDesignerElementBox},
 };
 use acacia_ui_api::{
-    UiActionModifiers, UiActionPayloadData, UiDocumentInstanceId, UiEventId, UiEventPhase, UiPointerButton,
+    UIActionModifiers, UIActionPayloadData, UIDocumentInstanceId, UIEventId, UIEventPhase, UIPointerButton,
 };
-use acacia_ui_script::{UICollectionRows, UiActionEvent, UiPresentationCommands, UiPresentationSnapshot};
+use acacia_ui_script::{UIActionEvent, UICollectionRows, UIPresentationCommands, UIPresentationSnapshot};
 use acacia_window::{PRIMARY_WINDOW_ID, WindowInputFrames, Windows};
 
 use crate::authoring_source::{is_ui_document_asset, ui_document_source_path};
@@ -84,7 +84,7 @@ impl ShellPanel for GameUI {
         &mut self,
         frames: &WindowInputFrames,
         windows: Option<&Windows>,
-        _snapshot: &UiPresentationSnapshot,
+        _snapshot: &UIPresentationSnapshot,
         _session: &SessionHandle,
     ) -> Option<Result<(), ShellActionError>> {
         if !self.controller.is_dragging() {
@@ -113,12 +113,12 @@ impl ShellPanel for GameUI {
 
     fn handle_preview(
         &mut self,
-        event: &UiActionEvent,
+        event: &UIActionEvent,
         _: [f32; 4],
         session: &SessionHandle,
     ) -> Option<Result<(), ShellActionError>> {
-        if event.what() != (UiEventId::Change, UiEventPhase::End)
-            || event.changed() != Some(acacia_ui_api::UiPropertyId::VALUE)
+        if event.what() != (UIEventId::Change, UIEventPhase::End)
+            || event.changed() != Some(acacia_ui_api::UIPropertyId::VALUE)
         {
             return None;
         }
@@ -136,7 +136,7 @@ impl ShellPanel for GameUI {
 
     fn handle_preview_with_surfaces(
         &mut self,
-        event: &UiActionEvent,
+        event: &UIActionEvent,
         bounds: [f32; 4],
         surfaces: &mut EditorSurfaces,
         session: &SessionHandle,
@@ -152,9 +152,9 @@ impl ShellPanel for GameUI {
         // Always let `AssetPreview` observe hover enter/exit so wheel zoom works.
         if matches!(
             event.what(),
-            (UiEventId::Hover, UiEventPhase::Start | UiEventPhase::End)
+            (UIEventId::Hover, UIEventPhase::Start | UIEventPhase::End)
         ) {
-            if event.what() == (UiEventId::Hover, UiEventPhase::End) && !self.controller.is_dragging() {
+            if event.what() == (UIEventId::Hover, UIEventPhase::End) && !self.controller.is_dragging() {
                 self.overlay.hover_id = None;
                 self.overlay.cursor = "default";
                 sync_overlay_to_request(surfaces, &self.overlay);
@@ -164,9 +164,9 @@ impl ShellPanel for GameUI {
 
         if matches!(
             event.what(),
-            (UiEventId::Press, UiEventPhase::Cancel)
-                | (UiEventId::Focus, UiEventPhase::End)
-                | (UiEventId::Mount, UiEventPhase::End)
+            (UIEventId::Press, UIEventPhase::Cancel)
+                | (UIEventId::Focus, UIEventPhase::End)
+                | (UIEventId::Mount, UIEventPhase::End)
         ) {
             if self.controller.cancel() {
                 self.overlay = DesignerOverlay::default();
@@ -176,18 +176,18 @@ impl ShellPanel for GameUI {
             return None;
         }
 
-        let Some(UiActionPayloadData::Pointer(pointer)) = event.payload() else {
+        let Some(UIActionPayloadData::Pointer(pointer)) = event.payload() else {
             return None;
         };
         let window_point = [pointer.window_x, pointer.window_y];
         let modifiers = DesignerModifiers {
-            shift: event.modifiers().contains(UiActionModifiers::SHIFT),
-            alt: event.modifiers().contains(UiActionModifiers::ALT),
+            shift: event.modifiers().contains(UIActionModifiers::SHIFT),
+            alt: event.modifiers().contains(UIActionModifiers::ALT),
         };
         let elements = designer::elements_from_bridge(&surfaces.ui_designer.snapshot.elements);
 
         match event.what() {
-            (UiEventId::Press, UiEventPhase::Start) if pointer.button == UiPointerButton::Primary => {
+            (UIEventId::Press, UIEventPhase::Start) if pointer.button == UIPointerButton::Primary => {
                 match self
                     .controller
                     .press_primary(&elements, &self.selected_id, stage, window_point)
@@ -215,7 +215,7 @@ impl ShellPanel for GameUI {
                     DesignerPressAction::PassThrough => None,
                 }
             }
-            (UiEventId::Hover, UiEventPhase::Update) => {
+            (UIEventId::Hover, UIEventPhase::Update) => {
                 let was_dragging = self.controller.is_dragging();
                 let next_overlay =
                     self.controller
@@ -225,7 +225,7 @@ impl ShellPanel for GameUI {
                 sync_overlay_to_request(surfaces, &self.overlay);
                 (was_dragging || self.controller.is_dragging() || overlay_changed).then_some(Ok(()))
             }
-            (UiEventId::Press, UiEventPhase::End) if pointer.button == UiPointerButton::Primary => {
+            (UIEventId::Press, UIEventPhase::End) if pointer.button == UIPointerButton::Primary => {
                 let committed_rect = self.overlay.live_selection_rect;
                 let commit = self.controller.release_primary(stage, window_point, modifiers);
                 self.overlay.live_selection_rect = None;
@@ -314,8 +314,8 @@ impl ShellPanel for GameUI {
 
     fn publish_preview(
         &mut self,
-        commands: &mut UiPresentationCommands,
-        document: UiDocumentInstanceId,
+        commands: &mut UIPresentationCommands,
+        document: UIDocumentInstanceId,
         visible: bool,
         bounds: [f32; 4],
         scale: f32,
@@ -372,8 +372,8 @@ impl ShellPanel for GameUI {
 
     fn publish(
         &mut self,
-        commands: &mut UiPresentationCommands,
-        document: UiDocumentInstanceId,
+        commands: &mut UIPresentationCommands,
+        document: UIDocumentInstanceId,
         _: u32,
         snapshot: &EditorPanelSnapshot,
         _: &Elements,
@@ -477,8 +477,8 @@ fn sync_overlay_to_request(surfaces: &mut EditorSurfaces, overlay: &DesignerOver
 }
 
 fn publish_stage_geometry(
-    commands: &mut UiPresentationCommands,
-    document: UiDocumentInstanceId,
+    commands: &mut UIPresentationCommands,
+    document: UIDocumentInstanceId,
     stage: StageTransform,
 ) {
     acacia_editor_ui::presentation::rect(
@@ -499,8 +499,8 @@ fn publish_stage_geometry(
 
 #[allow(clippy::too_many_arguments)]
 fn publish_overlays(
-    commands: &mut UiPresentationCommands,
-    document: UiDocumentInstanceId,
+    commands: &mut UIPresentationCommands,
+    document: UIDocumentInstanceId,
     stage: StageTransform,
     bridge_elements: &[UIDesignerElementBox],
     selected_id: &str,
@@ -556,7 +556,7 @@ fn publish_overlays(
     }
 }
 
-fn set_preview_cursor(commands: &mut UiPresentationCommands, document: UiDocumentInstanceId, cursor: &str) {
+fn set_preview_cursor(commands: &mut UIPresentationCommands, document: UIDocumentInstanceId, cursor: &str) {
     let class = if cursor.is_empty() || cursor == "default" {
         String::new()
     } else {

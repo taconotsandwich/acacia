@@ -9,10 +9,10 @@ fn window_id_descriptor_field_round_trips() {
 
     let encoded = WindowId(7).encode_field();
     assert_eq!(
-        WindowId::decode_field("UiCanvas", "TargetWindow", &encoded).unwrap(),
+        WindowId::decode_field("UICanvas", "TargetWindow", &encoded).unwrap(),
         WindowId(7)
     );
-    assert!(WindowId::decode_field("UiCanvas", "TargetWindow", &acacia_binary::Value::Integer(-1)).is_err());
+    assert!(WindowId::decode_field("UICanvas", "TargetWindow", &acacia_binary::Value::Integer(-1)).is_err());
 }
 
 #[test]

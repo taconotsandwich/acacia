@@ -1,5 +1,5 @@
-use acacia_ui_api::{UiDocumentInstanceId, UiElementId};
-use acacia_ui_script::{UiActionEvent, UiPresentationCommands, UiPresentationSnapshot};
+use acacia_ui_api::{UIDocumentInstanceId, UIElementId};
+use acacia_ui_script::{UIActionEvent, UIPresentationCommands, UIPresentationSnapshot};
 
 /// A combo field's option list, which opens under the field as Slint's
 /// combo list does.
@@ -8,12 +8,12 @@ pub struct ComboList {
     /// The field's width while its list is asked open.
     open: Option<f32>,
     /// The list's popup while it is shown.
-    shown: Option<UiElementId>,
+    shown: Option<UIElementId>,
 }
 
 impl ComboList {
     /// Ask the list open under the field `event` pressed.
-    pub fn ask(&mut self, event: &UiActionEvent, snapshot: Option<&UiPresentationSnapshot>) {
+    pub fn ask(&mut self, event: &UIActionEvent, snapshot: Option<&UIPresentationSnapshot>) {
         let width = snapshot
             .and_then(|snapshot| snapshot.element(event.source()))
             .and_then(|record| record.rect.get())
@@ -30,11 +30,11 @@ impl ComboList {
     /// row per option up to 260, or closes it.
     pub fn show(
         &mut self,
-        commands: &mut UiPresentationCommands,
-        document: UiDocumentInstanceId,
+        commands: &mut UIPresentationCommands,
+        document: UIDocumentInstanceId,
         prefix: &str,
-        field: Option<UiElementId>,
-        popup: Option<UiElementId>,
+        field: Option<UIElementId>,
+        popup: Option<UIElementId>,
         count: usize,
     ) {
         let (Some(field), Some(popup)) = (field, popup) else {

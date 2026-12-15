@@ -205,7 +205,7 @@ crate::test_support::popup_authored::authored_dialog_submission_closes_and_resto
         tap_key(&mut world, &[], "Space");
         settle(&mut world);
         assert!(!up(&world, canvas, dialog));
-        assert!(addressed(&world, (UiEventId::Submit, UiEventPhase::Cancel)).contains(&(canvas, dialog)));
+        assert!(addressed(&world, (UIEventId::Submit, UIEventPhase::Cancel)).contains(&(canvas, dialog)));
         assert_eq!(
             world
                 .resource::<UIDocumentStore>()
@@ -372,7 +372,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
         // Re-raising #m1 does not emit Replaced for #m1.
         report_pointer(&mut world, PRIMARY_WINDOW_ID, [10.0, 10.0], &["RightButton"]);
         report_pointer(&mut world, PRIMARY_WINDOW_ID, [10.0, 10.0], &[]);
-        assert!(!closed(&world).contains(&(m1, acacia_ui_api::UiPopupReason::Replaced)));
+        assert!(!closed(&world).contains(&(m1, acacia_ui_api::UIPopupReason::Replaced)));
         settle(&mut world);
         assert!(up(&world, canvas, m1));
 
@@ -380,7 +380,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
         report_pointer(&mut world, PRIMARY_WINDOW_ID, [140.0, 10.0], &[]);
         report_pointer(&mut world, PRIMARY_WINDOW_ID, [140.0, 10.0], &["RightButton"]);
         report_pointer(&mut world, PRIMARY_WINDOW_ID, [140.0, 10.0], &[]);
-        assert!(closed(&world).contains(&(m1, acacia_ui_api::UiPopupReason::Replaced)));
+        assert!(closed(&world).contains(&(m1, acacia_ui_api::UIPopupReason::Replaced)));
         settle(&mut world);
         assert!(up(&world, canvas, m2));
         assert!(!up(&world, canvas, m1));
@@ -422,7 +422,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
     /// the command, before the target opens; a custom one fires only its own.
     #[test]
     fn a_built_in_command_fires_command_at_its_target_before_it_runs() {
-        const COMMAND: (UiEventId, UiEventPhase) = (UiEventId::Command, UiEventPhase::End);
+        const COMMAND: (UIEventId, UIEventPhase) = (UIEventId::Command, UIEventPhase::End);
         let html = r#"<html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 [popover] { width: 50px; height: 20px; margin: 0; padding: 0; }
@@ -449,7 +449,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
                     .iter()
                     .filter(|record| record.event.what() == COMMAND)
                     .map(|record| match record.event.payload.data() {
-                        Ok(UiActionPayloadData::Command(command)) => (record.node, command.action),
+                        Ok(UIActionPayloadData::Command(command)) => (record.node, command.action),
                         other => panic!("command carries its command, got {other:?}"),
                     })
                     .collect()
@@ -461,17 +461,17 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
         };
 
         let (fired, kinds) = commands(&mut world, "#show-pop");
-        assert_eq!(fired, [(pop, acacia_ui_api::UiActionId::from_name("show-popover"))]);
+        assert_eq!(fired, [(pop, acacia_ui_api::UIActionId::from_name("show-popover"))]);
         let command = kinds.iter().position(|kind| *kind == COMMAND).unwrap();
         let opened = kinds
             .iter()
-            .position(|kind| *kind == (UiEventId::Popup, UiEventPhase::Start))
+            .position(|kind| *kind == (UIEventId::Popup, UIEventPhase::Start))
             .unwrap();
         assert!(command < opened, "{kinds:?}");
         assert!(up(&world, canvas, pop));
 
         let (fired, _) = commands(&mut world, "#custom");
-        assert_eq!(fired, [(pop, acacia_ui_api::UiActionId::from_name("--refresh"))]);
+        assert_eq!(fired, [(pop, acacia_ui_api::UIActionId::from_name("--refresh"))]);
         let (fired, _) = commands(&mut world, "#unknown");
         assert!(fired.is_empty(), "an unknown command fires nothing: {fired:?}");
     }
@@ -504,9 +504,9 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
                 let actions = queue.current_frame_ui_actions();
                 actions
                     .iter()
-                    .filter(|record| record.event.what() == (UiEventId::Command, UiEventPhase::End))
+                    .filter(|record| record.event.what() == (UIEventId::Command, UIEventPhase::End))
                     .map(|record| match record.event.payload.data() {
-                        Ok(UiActionPayloadData::Command(command)) => (record.node, command.action),
+                        Ok(UIActionPayloadData::Command(command)) => (record.node, command.action),
                         other => panic!("command carries its command, got {other:?}"),
                     })
                     .collect()
@@ -516,8 +516,8 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
             fired
         };
 
-        let custom = acacia_ui_api::UiActionId::from_name("--toggle-popover");
-        let built_in = acacia_ui_api::UiActionId::from_name("toggle-popover");
+        let custom = acacia_ui_api::UIActionId::from_name("--toggle-popover");
+        let built_in = acacia_ui_api::UIActionId::from_name("toggle-popover");
         assert_ne!(custom, built_in);
         assert_eq!(fire(&mut world, "#custom"), [(pop, custom)]);
         assert!(!up(&world, canvas, pop), "a custom command runs no built-in");
@@ -564,16 +564,16 @@ html, body { margin: 0; padding: 0; width: 200px; height: 100px; }
         // Pressing on the backdrop outside the dialog box targets the dialog and dismisses `closedby="any"`.
         report_pointer(&mut world, PRIMARY_WINDOW_ID, [10.0, 10.0], &["LeftButton"]);
         assert_eq!(
-            addressed(&world, (UiEventId::Press, UiEventPhase::Start)),
+            addressed(&world, (UIEventId::Press, UIEventPhase::Start)),
             vec![(canvas, any_dlg)],
             "backdrop press targets the modal dialog"
         );
-        assert_eq!(closed(&world), vec![(any_dlg, acacia_ui_api::UiPopupReason::ClickAway)]);
+        assert_eq!(closed(&world), vec![(any_dlg, acacia_ui_api::UIPopupReason::ClickAway)]);
         settle(&mut world);
         assert!(!up(&world, canvas, any_dlg));
         report_pointer(&mut world, PRIMARY_WINDOW_ID, [10.0, 10.0], &[]);
         assert!(
-            addressed(&world, (UiEventId::Click, UiEventPhase::End)).is_empty(),
+            addressed(&world, (UIEventId::Click, UIEventPhase::End)).is_empty(),
             "releasing after backdrop dismiss does not click #opener underneath"
         );
 
@@ -594,7 +594,7 @@ html, body { margin: 0; padding: 0; width: 200px; height: 100px; }
         report_pointer(&mut world, PRIMARY_WINDOW_ID, [10.0, 10.0], &[]);
         assert!(up(&world, canvas, req_dlg));
         assert_eq!(
-            addressed(&world, (UiEventId::Click, UiEventPhase::End)),
+            addressed(&world, (UIEventId::Click, UIEventPhase::End)),
             vec![(canvas, req_dlg)]
         );
         let _ = opener;

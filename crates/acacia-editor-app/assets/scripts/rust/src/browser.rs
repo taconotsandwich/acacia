@@ -4,10 +4,10 @@ use acacia_editor::{
 };
 use acacia_editor_host::session_thread::SessionHandle;
 use acacia_ui_api::{
-    UiActionPayloadData, UiDocumentInstanceId, UiEventId, UiEventPhase, UiPointerButton, UiPropertyId,
+    UIActionPayloadData, UIDocumentInstanceId, UIEventId, UIEventPhase, UIPointerButton, UIPropertyId,
 };
 use acacia_ui_controls::{TreeDropTarget, TreeDropZone};
-use acacia_ui_script::{UICollectionRow, UICollectionRows, UiActionEvent, UiPresentationCommands};
+use acacia_ui_script::{UIActionEvent, UICollectionRow, UICollectionRows, UIPresentationCommands};
 
 use crate::{
     component_icons::{self, IconImages, IconView},
@@ -22,8 +22,8 @@ const DEPTHS: i32 = 16;
 /// Publishes the world rows as Slint paints them. `press` is the row a
 /// pointer press holds and, once it drags, where it would drop.
 pub fn publish(
-    commands: &mut UiPresentationCommands,
-    document: UiDocumentInstanceId,
+    commands: &mut UIPresentationCommands,
+    document: UIDocumentInstanceId,
     snapshot: &EditorPanelSnapshot,
     press: Option<(&str, Option<TreeDropTarget>)>,
     collections: &mut UICollectionRows,
@@ -120,7 +120,7 @@ pub(crate) fn row_tooltip(row: &hierarchy::HierarchyRow) -> String {
 }
 
 pub(crate) fn handle_tree_panel_action(
-    event: &UiActionEvent,
+    event: &UIActionEvent,
     session: &SessionHandle,
     filter_id: &str,
     disclosure_id: &str,
@@ -128,19 +128,19 @@ pub(crate) fn handle_tree_panel_action(
     toggle_disclosure: fn(&mut acacia_editor::session::EditorSession, &str),
 ) -> Option<Result<(), crate::actions::ShellActionError>> {
     match (event.authored_id(), event.payload()?) {
-        (id, UiActionPayloadData::Value(_))
+        (id, UIActionPayloadData::Value(_))
             if id == filter_id
-                && event.what() == (UiEventId::Input, UiEventPhase::End)
-                && event.subject() == UiPropertyId::TEXT.value() =>
+                && event.what() == (UIEventId::Input, UIEventPhase::End)
+                && event.subject() == UIPropertyId::TEXT.value() =>
         {
             let text = event.text()?.to_owned();
             session.with_session(move |session| set_filter(session, text))?;
         }
         // The chevron folds its row, as Slint's DisclosureChevron does.
-        (id, UiActionPayloadData::Pointer(pointer))
+        (id, UIActionPayloadData::Pointer(pointer))
             if id == disclosure_id
-                && event.what() == (UiEventId::Click, UiEventPhase::End)
-                && pointer.button == UiPointerButton::Primary =>
+                && event.what() == (UIEventId::Click, UIEventPhase::End)
+                && pointer.button == UIPointerButton::Primary =>
         {
             let key = event.item_text_key()?.to_owned();
             session.with_session(move |session| toggle_disclosure(session, &key))?;
@@ -150,7 +150,7 @@ pub(crate) fn handle_tree_panel_action(
     Some(Ok(()))
 }
 
-pub fn handle(event: &UiActionEvent, session: &SessionHandle) -> Option<Result<(), crate::actions::ShellActionError>> {
+pub fn handle(event: &UIActionEvent, session: &SessionHandle) -> Option<Result<(), crate::actions::ShellActionError>> {
     handle_tree_panel_action(
         event,
         session,

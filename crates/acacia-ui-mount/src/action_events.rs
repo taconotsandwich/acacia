@@ -18,11 +18,11 @@ use acacia_events::{
     u64_to_entity,
 };
 use acacia_ui_api::{
-    AbiDecodeError, AbiType, UI_ABI_MAX_ACTION_COUNT, UiActionBatch, UiActionCommand, UiActionCursor,
-    UiActionCursorOverrun, UiActionDrag, UiActionEvent, UiActionModifiers, UiActionPayload, UiActionPayloadData,
-    UiActionReadError, UiActionReadErrorData, UiCollectionKey, UiDispatchPhase, UiElementId, UiEventKey, UiEventPhase,
-    UiEventSet, UiMessageRootKind, UiMessageWriter, UiOptionActionReadError, UiOptionCollectionKey, UiOptionElementId,
-    UiOptionValue, UiSliceRef, UiStringRef, UiValue, UiValueData,
+    AbiDecodeError, AbiType, UI_ABI_MAX_ACTION_COUNT, UIActionBatch, UIActionCommand, UIActionCursor,
+    UIActionCursorOverrun, UIActionDrag, UIActionEvent, UIActionModifiers, UIActionPayload, UIActionPayloadData,
+    UIActionReadError, UIActionReadErrorData, UICollectionKey, UIDispatchPhase, UIElementId, UIEventKey, UIEventPhase,
+    UIEventSet, UIMessageRootKind, UIMessageWriter, UIOptionActionReadError, UIOptionCollectionKey, UIOptionElementId,
+    UIOptionValue, UISliceRef, UIStringRef, UIValue, UIValueData,
 };
 
 /// How many frames of events the unified queue retains (re-exported for UI tests).
@@ -37,7 +37,7 @@ pub const UI_ACTION_FRAME_ARENA_BYTES: usize = acacia_events::MAX_FRAME_ARENA_BY
 pub struct UIActionRecord {
     pub canvas: Entity,
     pub node: u32,
-    pub event: UiActionEvent,
+    pub event: UIActionEvent,
 }
 
 /// The element one action is addressed to: the node a direct in-process
@@ -45,19 +45,19 @@ pub struct UIActionRecord {
 #[derive(Clone, Debug)]
 pub struct UIActionSource {
     pub node: u32,
-    pub element: UiElementId,
+    pub element: UIElementId,
     pub authored_id: String,
-    pub collection: Option<(UiElementId, crate::UISelectionKey)>,
-    pub stop: UiEventSet,
+    pub collection: Option<(UIElementId, crate::UISelectionKey)>,
+    pub stop: UIEventSet,
     pub listeners: Vec<UIActionListener>,
 }
 
 /// An ancestor on the path between the root and the element an action happened at.
 #[derive(Clone, Debug, Default)]
 pub struct UIActionListener {
-    pub hears: UiEventSet,
-    pub hears_capture: UiEventSet,
-    pub capture_stop: UiEventSet,
+    pub hears: UIEventSet,
+    pub hears_capture: UIEventSet,
+    pub capture_stop: UIEventSet,
     pub source: UIActionSource,
 }
 
@@ -65,17 +65,17 @@ impl Default for UIActionSource {
     fn default() -> Self {
         Self {
             node: 0,
-            element: UiElementId::NONE,
+            element: UIElementId::NONE,
             authored_id: String::new(),
             collection: None,
-            stop: UiEventSet::EMPTY,
+            stop: UIEventSet::EMPTY,
             listeners: Vec::new(),
         }
     }
 }
 
 /// Whether an active code listener hears this event on the mounted path.
-pub fn has_listener(instance: &crate::MountedUIInstance, node: u32, key: UiEventKey) -> bool {
+pub fn has_listener(instance: &crate::MountedUIInstance, node: u32, key: UIEventKey) -> bool {
     instance.needs_code_path(key) && instance.has_code_listener(&UIActionSource::new(instance, node), key, true)
 }
 
@@ -89,7 +89,7 @@ pub struct UIActionWindow {
 }
 
 /// Scoped staging writer over [`EngineEventQueue`] for UI passes that intern
-/// strings/slices before publishing one or more [`UiActionEvent`] records.
+/// strings/slices before publishing one or more [`UIActionEvent`] records.
 /// Holds no persistent queue or retained frames.
 pub struct UIActionSink<'a> {
     queue: &'a mut EngineEventQueue,
@@ -114,30 +114,30 @@ impl<'a> UIActionSink<'a> {
         self.queue
     }
 
-    pub fn push_text(&mut self, text: &str) -> Option<UiStringRef> {
+    pub fn push_text(&mut self, text: &str) -> Option<UIStringRef> {
         if text.is_empty() {
-            return Some(UiStringRef::EMPTY);
+            return Some(UIStringRef::EMPTY);
         }
         let projected = self
             .queue
             .open_arena_len()
             .saturating_add(self.staging.len())
             .saturating_add(text.len())
-            .saturating_add(<UiActionEvent as AbiType>::ABI_SIZE as usize);
+            .saturating_add(<UIActionEvent as AbiType>::ABI_SIZE as usize);
         if projected > UI_ACTION_FRAME_ARENA_BYTES {
             return None;
         }
         let offset = self.staging.len() as u32;
         self.staging.extend_from_slice(text.as_bytes());
-        Some(UiStringRef {
+        Some(UIStringRef {
             offset,
             byte_len: text.len() as u32,
         })
     }
 
-    pub fn push_slice<T: AbiType>(&mut self, values: &[T]) -> Option<UiSliceRef<T>> {
+    pub fn push_slice<T: AbiType>(&mut self, values: &[T]) -> Option<UISliceRef<T>> {
         if values.is_empty() {
-            return Some(UiSliceRef::EMPTY);
+            return Some(UISliceRef::EMPTY);
         }
         let align = T::ABI_ALIGN as usize;
         let start = self.staging.len().div_ceil(align) * align;
@@ -147,7 +147,7 @@ impl<'a> UIActionSink<'a> {
             .queue
             .open_arena_len()
             .saturating_add(end)
-            .saturating_add(<UiActionEvent as AbiType>::ABI_SIZE as usize);
+            .saturating_add(<UIActionEvent as AbiType>::ABI_SIZE as usize);
         if projected > UI_ACTION_FRAME_ARENA_BYTES {
             return None;
         }
@@ -155,7 +155,7 @@ impl<'a> UIActionSink<'a> {
         for (value, bytes) in values.iter().zip(self.staging[start..].chunks_exact_mut(size)) {
             value.abi_write(bytes);
         }
-        Some(UiSliceRef::new(start as u32, values.len() as u32))
+        Some(UISliceRef::new(start as u32, values.len() as u32))
     }
 
     pub fn push(
@@ -163,9 +163,9 @@ impl<'a> UIActionSink<'a> {
         canvas: Entity,
         source: UIActionSource,
         window: u64,
-        key: UiEventKey,
-        modifiers: UiActionModifiers,
-        payload: UiActionPayload,
+        key: UIEventKey,
+        modifiers: UIActionModifiers,
+        payload: UIActionPayload,
     ) -> bool {
         self.pending = None;
         let action = UIAction {
@@ -184,7 +184,7 @@ impl<'a> UIActionSink<'a> {
                     &mut self.scratch_arena,
                     &listener.source,
                     &action,
-                    UiDispatchPhase::Capture,
+                    UIDispatchPhase::Capture,
                     &self.staging,
                 )
             {
@@ -200,7 +200,7 @@ impl<'a> UIActionSink<'a> {
             &mut self.scratch_arena,
             &source,
             &action,
-            UiDispatchPhase::Target,
+            UIDispatchPhase::Target,
             &self.staging,
         ) {
             return false;
@@ -216,7 +216,7 @@ impl<'a> UIActionSink<'a> {
                     &mut self.scratch_arena,
                     &listener.source,
                     &action,
-                    UiDispatchPhase::Bubble,
+                    UIDispatchPhase::Bubble,
                     &self.staging,
                 )
             {
@@ -238,9 +238,9 @@ impl<'a> UIActionSink<'a> {
         canvas: Entity,
         node: u32,
         window: u64,
-        key: UiEventKey,
-        modifiers: UiActionModifiers,
-        payload: UiActionPayload,
+        key: UIEventKey,
+        modifiers: UIActionModifiers,
+        payload: UIActionPayload,
     ) -> bool {
         self.pending = None;
         if instance.needs_code_path(key) || instance.dispatch_queue.dispatching() {
@@ -290,7 +290,7 @@ impl<'a> UIActionSink<'a> {
                         instance,
                         index,
                         &action,
-                        UiDispatchPhase::Capture,
+                        UIDispatchPhase::Capture,
                         &self.staging,
                     )
                 {
@@ -309,7 +309,7 @@ impl<'a> UIActionSink<'a> {
             instance,
             node,
             &action,
-            UiDispatchPhase::Target,
+            UIDispatchPhase::Target,
             &self.staging,
         ) {
             return false;
@@ -329,7 +329,7 @@ impl<'a> UIActionSink<'a> {
                     instance,
                     index,
                     &action,
-                    UiDispatchPhase::Bubble,
+                    UIDispatchPhase::Bubble,
                     &self.staging,
                 )
             {
@@ -350,9 +350,9 @@ impl<'a> UIActionSink<'a> {
         canvas: Entity,
         source: UIActionSource,
         window: u64,
-        key: UiEventKey,
-        modifiers: UiActionModifiers,
-        payload: UiActionPayload,
+        key: UIEventKey,
+        modifiers: UIActionModifiers,
+        payload: UIActionPayload,
     ) -> bool {
         self.pending = None;
         if instance.dispatch_queue.dispatching()
@@ -398,9 +398,9 @@ pub trait UIActionQueueExt {
         canvas: Entity,
         source: UIActionSource,
         window: u64,
-        key: UiEventKey,
-        modifiers: UiActionModifiers,
-        payload: UiActionPayload,
+        key: UIEventKey,
+        modifiers: UIActionModifiers,
+        payload: UIActionPayload,
     ) -> bool;
 
     fn ui_action_window(&self) -> UIActionWindow;
@@ -411,7 +411,7 @@ pub trait UIActionQueueExt {
     fn ui_actions(&self) -> Vec<UIActionRecord>;
     fn ui_actions_with_arena(&self) -> Vec<(UIActionRecord, &[u8])>;
     fn current_frame_ui_actions(&self) -> Vec<UIActionRecord>;
-    fn read_ui_actions(&self, cursor: UiActionCursor, canvas: Option<Entity>) -> Result<Vec<u8>, AbiDecodeError>;
+    fn read_ui_actions(&self, cursor: UIActionCursor, canvas: Option<Entity>) -> Result<Vec<u8>, AbiDecodeError>;
 }
 
 impl UIActionQueueExt for EngineEventQueue {
@@ -420,9 +420,9 @@ impl UIActionQueueExt for EngineEventQueue {
         canvas: Entity,
         source: UIActionSource,
         window: u64,
-        key: UiEventKey,
-        modifiers: UiActionModifiers,
-        payload: UiActionPayload,
+        key: UIEventKey,
+        modifiers: UIActionModifiers,
+        payload: UIActionPayload,
     ) -> bool {
         let mut sink = UIActionSink::new(self);
         sink.push(canvas, source, window, key, modifiers, payload)
@@ -472,7 +472,7 @@ impl UIActionQueueExt for EngineEventQueue {
             .collect()
     }
 
-    fn read_ui_actions(&self, cursor: UiActionCursor, canvas: Option<Entity>) -> Result<Vec<u8>, AbiDecodeError> {
+    fn read_ui_actions(&self, cursor: UIActionCursor, canvas: Option<Entity>) -> Result<Vec<u8>, AbiDecodeError> {
         let decoded = self.ui_actions_with_arena();
         action_batch(
             self.ui_action_window(),
@@ -496,11 +496,11 @@ pub fn decode_ui_engine_record<'a>(record: &FfiEngineEvent, payload: &'a [u8]) -
     if EventBlock::base(EventId(record.event_id)) != EventBlock::UI {
         return None;
     }
-    const EVENT_BYTES: usize = <UiActionEvent as AbiType>::ABI_SIZE as usize;
+    const EVENT_BYTES: usize = <UIActionEvent as AbiType>::ABI_SIZE as usize;
     if payload.len() < EVENT_BYTES {
         return None;
     }
-    let mut event = UiActionEvent::abi_read(&payload[..EVENT_BYTES]).ok()?;
+    let mut event = UIActionEvent::abi_read(&payload[..EVENT_BYTES]).ok()?;
     event.frame = record.frame;
     event.sequence = record.sequence;
     Some((
@@ -518,15 +518,15 @@ pub fn decode_ui_engine_record<'a>(record: &FfiEngineEvent, payload: &'a [u8]) -
 pub fn encode_ui_event_for_engine_arena(
     canvas: Entity,
     node: u32,
-    action: &UiActionEvent,
+    action: &UIActionEvent,
     source_arena: &[u8],
 ) -> Option<(EventDraft, Vec<u8>)> {
     let mut arena = LocalArena::default();
     let authored_str = slice_str(source_arena, action.authored_id).ok()?;
     let authored_id = arena.push_str(authored_str)?;
     let collection_key = match action.collection_key.get() {
-        Some(key) => UiOptionCollectionKey::some(copy_collection_key(key, source_arena, &mut arena)?),
-        None => UiOptionCollectionKey::none(),
+        Some(key) => UIOptionCollectionKey::some(copy_collection_key(key, source_arena, &mut arena)?),
+        None => UIOptionCollectionKey::none(),
     };
     let payload = copy_payload(action.payload, source_arena, &mut arena)?;
 
@@ -541,7 +541,7 @@ pub fn encode_ui_event_for_engine_arena(
         return None;
     }
 
-    const EVENT_BYTES: usize = <UiActionEvent as AbiType>::ABI_SIZE as usize;
+    const EVENT_BYTES: usize = <UIActionEvent as AbiType>::ABI_SIZE as usize;
     let mut out = Vec::with_capacity(EVENT_BYTES + arena.bytes.len());
     out.resize(EVENT_BYTES, 0);
     copied.abi_write(&mut out[..EVENT_BYTES]);
@@ -567,18 +567,18 @@ pub fn encode_ui_event_for_engine_arena(
 struct UIAction {
     canvas: Entity,
     window: u64,
-    key: UiEventKey,
-    modifiers: UiActionModifiers,
-    payload: UiActionPayload,
-    origin: UiElementId,
+    key: UIEventKey,
+    modifiers: UIActionModifiers,
+    payload: UIActionPayload,
+    origin: UIElementId,
 }
 
 #[derive(Clone, Copy)]
 struct BorrowedSource<'a> {
     node: u32,
-    element: UiElementId,
+    element: UIElementId,
     authored_id: &'a str,
-    collection: Option<(UiElementId, &'a crate::UISelectionKey)>,
+    collection: Option<(UIElementId, &'a crate::UISelectionKey)>,
 }
 
 impl<'a> From<&'a UIActionSource> for BorrowedSource<'a> {
@@ -597,7 +597,7 @@ fn deliver_source_to_queue(
     scratch_arena: &mut Vec<u8>,
     source: &UIActionSource,
     action: &UIAction,
-    dispatch_phase: UiDispatchPhase,
+    dispatch_phase: UIDispatchPhase,
     staging: &[u8],
 ) -> bool {
     deliver_borrowed_to_queue(
@@ -616,7 +616,7 @@ fn deliver_node_to_queue(
     instance: &crate::mounted::MountedUIInstance,
     node: u32,
     action: &UIAction,
-    dispatch_phase: UiDispatchPhase,
+    dispatch_phase: UIDispatchPhase,
     staging: &[u8],
 ) -> bool {
     let view = instance.view();
@@ -644,7 +644,7 @@ fn deliver_borrowed_to_queue(
     scratch_arena: &mut Vec<u8>,
     source: BorrowedSource<'_>,
     action: &UIAction,
-    dispatch_phase: UiDispatchPhase,
+    dispatch_phase: UIDispatchPhase,
     staging: &[u8],
 ) -> bool {
     if queue.open_records_len() >= UI_ABI_MAX_ACTION_COUNT as usize {
@@ -663,7 +663,7 @@ fn deliver_borrowed_to_queue(
         return false;
     };
     let result = (|| -> bool {
-        const EVENT_BYTES: usize = <UiActionEvent as AbiType>::ABI_SIZE as usize;
+        const EVENT_BYTES: usize = <UIActionEvent as AbiType>::ABI_SIZE as usize;
         if queue.open_arena_len() + EVENT_BYTES + bytes.len() > UI_ACTION_FRAME_ARENA_BYTES {
             return false;
         }
@@ -707,11 +707,11 @@ fn action_for_source(
     sequence: u64,
     source: BorrowedSource<'_>,
     action: &UIAction,
-    dispatch_phase: UiDispatchPhase,
+    dispatch_phase: UIDispatchPhase,
     staging: &[u8],
     mut bytes: Vec<u8>,
-) -> Option<(UiActionEvent, Vec<u8>)> {
-    let event = UiActionEvent::new(
+) -> Option<(UIActionEvent, Vec<u8>)> {
+    let event = UIActionEvent::new(
         frame,
         sequence,
         action.window,
@@ -726,15 +726,15 @@ fn action_for_source(
     let (collection_view, collection_key) = match source.collection {
         Some((view, key)) => {
             let key = match key {
-                crate::UISelectionKey::Integer(value) => UiCollectionKey::integer(*value),
+                crate::UISelectionKey::Integer(value) => UICollectionKey::integer(*value),
                 crate::UISelectionKey::Text(value) => {
                     let text = arena.push_str(value)?;
-                    UiCollectionKey::text(text)
+                    UICollectionKey::text(text)
                 }
             };
-            (UiOptionElementId::some(view), UiOptionCollectionKey::some(key))
+            (UIOptionElementId::some(view), UIOptionCollectionKey::some(key))
         }
-        None => (UiOptionElementId::none(), UiOptionCollectionKey::none()),
+        None => (UIOptionElementId::none(), UIOptionCollectionKey::none()),
     };
     let payload = copy_payload(action.payload, staging, &mut arena)?;
 
@@ -749,45 +749,45 @@ fn action_for_source(
     Some((event, arena.bytes))
 }
 
-const fn ui_phase_to_engine_phase(phase: UiEventPhase) -> EventPhase {
+const fn ui_phase_to_engine_phase(phase: UIEventPhase) -> EventPhase {
     match phase {
-        UiEventPhase::Start => EventPhase::Start,
-        UiEventPhase::Update => EventPhase::Update,
-        UiEventPhase::End => EventPhase::End,
-        UiEventPhase::Cancel => EventPhase::Cancel,
+        UIEventPhase::Start => EventPhase::Start,
+        UIEventPhase::Update => EventPhase::Update,
+        UIEventPhase::End => EventPhase::End,
+        UIEventPhase::Cancel => EventPhase::Cancel,
     }
 }
 
-fn encodes(event: &UiActionEvent) -> bool {
-    const SIZE: usize = <UiActionEvent as AbiType>::ABI_SIZE as usize;
+fn encodes(event: &UIActionEvent) -> bool {
+    const SIZE: usize = <UIActionEvent as AbiType>::ABI_SIZE as usize;
     let mut bytes = [0u8; SIZE];
     event.abi_write(&mut bytes);
-    UiActionEvent::abi_read(&bytes).is_ok()
+    UIActionEvent::abi_read(&bytes).is_ok()
 }
 
 /// Answer a read of `records` from `cursor` as one `ActionBatch` message.
 pub fn action_batch<'a>(
     window: UIActionWindow,
-    cursor: UiActionCursor,
+    cursor: UIActionCursor,
     canvas: Option<Entity>,
-    records: impl Iterator<Item = (Entity, &'a UiActionEvent, &'a [u8])>,
+    records: impl Iterator<Item = (Entity, &'a UIActionEvent, &'a [u8])>,
 ) -> Result<Vec<u8>, AbiDecodeError> {
-    let next = UiActionCursor::new(window.next);
+    let next = UIActionCursor::new(window.next);
     if cursor.value() > window.next {
-        return error_batch(cursor, next, UiActionReadErrorData::InvalidCursor);
+        return error_batch(cursor, next, UIActionReadErrorData::InvalidCursor);
     }
     if cursor.value() < window.oldest {
         return error_batch(
             cursor,
             next,
-            UiActionReadErrorData::CursorOverrun(UiActionCursorOverrun {
-                oldest_available: UiActionCursor::new(window.oldest),
+            UIActionReadErrorData::CursorOverrun(UIActionCursorOverrun {
+                oldest_available: UIActionCursor::new(window.oldest),
                 oldest_frame: window.oldest_frame,
             }),
         );
     }
 
-    let mut writer = UiMessageWriter::new(UiMessageRootKind::ActionBatch);
+    let mut writer = UIMessageWriter::new(UIMessageRootKind::ActionBatch);
     let mut events = Vec::new();
     for (producer, event, arena) in records {
         if event.sequence < cursor.value() {
@@ -796,119 +796,119 @@ pub fn action_batch<'a>(
         if canvas.is_some_and(|wanted| wanted != producer) {
             continue;
         }
-        events.push(UiActionEvent {
+        events.push(UIActionEvent {
             payload: rewrite_payload(event.payload, arena, &mut writer)?,
             authored_id: rewrite_str(event.authored_id, arena, &mut writer)?,
             collection_key: match event.collection_key.get() {
-                Some(key) => UiOptionCollectionKey::some(rewrite_key(key, arena, &mut writer)?),
-                None => UiOptionCollectionKey::none(),
+                Some(key) => UIOptionCollectionKey::some(rewrite_key(key, arena, &mut writer)?),
+                None => UIOptionCollectionKey::none(),
             },
             ..*event
         });
     }
     let events = writer.push_list(&events)?;
-    writer.finish(&UiActionBatch {
+    writer.finish(&UIActionBatch {
         first_cursor: cursor,
         next_cursor: next,
-        error: UiOptionActionReadError::none(),
+        error: UIOptionActionReadError::none(),
         events,
     })
 }
 
 fn error_batch(
-    first: UiActionCursor,
-    next: UiActionCursor,
-    error: UiActionReadErrorData,
+    first: UIActionCursor,
+    next: UIActionCursor,
+    error: UIActionReadErrorData,
 ) -> Result<Vec<u8>, AbiDecodeError> {
-    UiMessageWriter::new(UiMessageRootKind::ActionBatch).finish(&UiActionBatch {
+    UIMessageWriter::new(UIMessageRootKind::ActionBatch).finish(&UIActionBatch {
         first_cursor: first,
         next_cursor: next,
-        error: UiOptionActionReadError::some(UiActionReadError::new(error)),
-        events: UiSliceRef::EMPTY,
+        error: UIOptionActionReadError::some(UIActionReadError::new(error)),
+        events: UISliceRef::EMPTY,
     })
 }
 
 fn rewrite_payload(
-    payload: UiActionPayload,
+    payload: UIActionPayload,
     arena: &[u8],
-    writer: &mut UiMessageWriter,
-) -> Result<UiActionPayload, AbiDecodeError> {
+    writer: &mut UIMessageWriter,
+) -> Result<UIActionPayload, AbiDecodeError> {
     let data = match payload.data()? {
-        UiActionPayloadData::Value(value) => UiActionPayloadData::Value(rewrite_value(value, arena, writer)?),
-        UiActionPayloadData::Command(command) => UiActionPayloadData::Command(UiActionCommand {
+        UIActionPayloadData::Value(value) => UIActionPayloadData::Value(rewrite_value(value, arena, writer)?),
+        UIActionPayloadData::Command(command) => UIActionPayloadData::Command(UIActionCommand {
             action: command.action,
             argument: rewrite_option_value(command.argument, arena, writer)?,
         }),
-        UiActionPayloadData::Drag(drag) => UiActionPayloadData::Drag(UiActionDrag {
+        UIActionPayloadData::Drag(drag) => UIActionPayloadData::Drag(UIActionDrag {
             value: rewrite_value(drag.value, arena, writer)?,
             ..drag
         }),
-        UiActionPayloadData::None
-        | UiActionPayloadData::Mount(_)
-        | UiActionPayloadData::Pointer(_)
-        | UiActionPayloadData::Scroll(_)
-        | UiActionPayloadData::Pinch(_)
-        | UiActionPayloadData::Focus(_)
-        | UiActionPayloadData::Popup(_)
-        | UiActionPayloadData::Wheel(_) => return Ok(payload),
+        UIActionPayloadData::None
+        | UIActionPayloadData::Mount(_)
+        | UIActionPayloadData::Pointer(_)
+        | UIActionPayloadData::Scroll(_)
+        | UIActionPayloadData::Pinch(_)
+        | UIActionPayloadData::Focus(_)
+        | UIActionPayloadData::Popup(_)
+        | UIActionPayloadData::Wheel(_) => return Ok(payload),
     };
-    Ok(UiActionPayload::new(data))
+    Ok(UIActionPayload::new(data))
 }
 
 pub fn rewrite_str(
-    text: UiStringRef,
+    text: UIStringRef,
     arena: &[u8],
-    writer: &mut UiMessageWriter,
-) -> Result<UiStringRef, AbiDecodeError> {
+    writer: &mut UIMessageWriter,
+) -> Result<UIStringRef, AbiDecodeError> {
     if text.is_empty() {
-        return Ok(UiStringRef::EMPTY);
+        return Ok(UIStringRef::EMPTY);
     }
     let text = slice_str(arena, text)?;
     writer.push_str(text)
 }
 
-pub fn rewrite_value(value: UiValue, arena: &[u8], writer: &mut UiMessageWriter) -> Result<UiValue, AbiDecodeError> {
+pub fn rewrite_value(value: UIValue, arena: &[u8], writer: &mut UIMessageWriter) -> Result<UIValue, AbiDecodeError> {
     Ok(match value.data()? {
-        UiValueData::Text(text) => UiValue::new(UiValueData::Text(rewrite_str(text, arena, writer)?)),
-        UiValueData::CollectionKey(key) => UiValue::new(UiValueData::CollectionKey(rewrite_key(key, arena, writer)?)),
-        UiValueData::CollectionKeys(keys) => {
-            UiValue::new(UiValueData::CollectionKeys(rewrite_keys(keys, arena, writer)?))
+        UIValueData::Text(text) => UIValue::new(UIValueData::Text(rewrite_str(text, arena, writer)?)),
+        UIValueData::CollectionKey(key) => UIValue::new(UIValueData::CollectionKey(rewrite_key(key, arena, writer)?)),
+        UIValueData::CollectionKeys(keys) => {
+            UIValue::new(UIValueData::CollectionKeys(rewrite_keys(keys, arena, writer)?))
         }
         _ => value,
     })
 }
 
 fn rewrite_option_value(
-    value: UiOptionValue,
+    value: UIOptionValue,
     arena: &[u8],
-    writer: &mut UiMessageWriter,
-) -> Result<UiOptionValue, AbiDecodeError> {
+    writer: &mut UIMessageWriter,
+) -> Result<UIOptionValue, AbiDecodeError> {
     match value.get() {
-        Some(value) => Ok(UiOptionValue::some(rewrite_value(value, arena, writer)?)),
-        None => Ok(UiOptionValue::none()),
+        Some(value) => Ok(UIOptionValue::some(rewrite_value(value, arena, writer)?)),
+        None => Ok(UIOptionValue::none()),
     }
 }
 
 pub fn rewrite_key(
-    key: UiCollectionKey,
+    key: UICollectionKey,
     arena: &[u8],
-    writer: &mut UiMessageWriter,
-) -> Result<UiCollectionKey, AbiDecodeError> {
-    Ok(UiCollectionKey {
+    writer: &mut UIMessageWriter,
+) -> Result<UICollectionKey, AbiDecodeError> {
+    Ok(UICollectionKey {
         text: rewrite_str(key.text, arena, writer)?,
         ..key
     })
 }
 
 pub fn rewrite_keys(
-    keys: UiSliceRef<UiCollectionKey>,
+    keys: UISliceRef<UICollectionKey>,
     arena: &[u8],
-    writer: &mut UiMessageWriter,
-) -> Result<UiSliceRef<UiCollectionKey>, AbiDecodeError> {
+    writer: &mut UIMessageWriter,
+) -> Result<UISliceRef<UICollectionKey>, AbiDecodeError> {
     if keys.is_empty() {
-        return Ok(UiSliceRef::EMPTY);
+        return Ok(UISliceRef::EMPTY);
     }
-    let size = <UiCollectionKey as AbiType>::ABI_SIZE;
+    let size = <UICollectionKey as AbiType>::ABI_SIZE;
     let mut copied = Vec::with_capacity(keys.count() as usize);
     for index in 0..keys.count() {
         let offset = keys
@@ -925,7 +925,7 @@ pub fn rewrite_keys(
             })?;
         let bytes = slice_bytes(arena, offset, size, "action selection keys")?;
         copied.push(rewrite_key(
-            <UiCollectionKey as AbiType>::abi_read(bytes)?,
+            <UICollectionKey as AbiType>::abi_read(bytes)?,
             arena,
             writer,
         )?);

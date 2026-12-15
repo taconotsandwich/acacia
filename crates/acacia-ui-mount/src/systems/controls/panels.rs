@@ -1,7 +1,7 @@
 use acacia_core::{Entity, Rect};
 use acacia_ui_api::{
-    UiActionModifiers, UiActionPayloadData, UiActionPopup, UiCommandError, UiEventId, UiEventPhase, UiFocusDirection,
-    UiPopupReason,
+    UIActionModifiers, UIActionPayloadData, UIActionPopup, UICommandError, UIEventId, UIEventPhase, UIFocusDirection,
+    UIPopupReason,
 };
 use acacia_ui_layout::{DirtyFlags, LayoutTree};
 use acacia_ui_style::{Display, GeneratedContent, ListStyleType, PseudoElement, Visibility};
@@ -85,10 +85,10 @@ pub(crate) fn validate_selection(
     view: MountedDom<'_>,
     owner: u32,
     selection: &MountedSelection,
-) -> Result<(), UiCommandError> {
+) -> Result<(), UICommandError> {
     normalize(view, owner, selection.clone())
         .map(|_| ())
-        .ok_or(UiCommandError::WrongValueKind)
+        .ok_or(UICommandError::WrongValueKind)
 }
 
 pub fn initialize(state: &mut MountedUIInstance) {
@@ -266,13 +266,13 @@ pub(crate) fn value_changed(state: &mut MountedUIInstance, owner: u32, name: &st
     }
 }
 
-/// Publish every queued `<details>` `toggle` event (`UiEventId::Popup` `Start`
+/// Publish every queued `<details>` `toggle` event (`UIEventId::Popup` `Start`
 /// when opened, `End` when closed) in the order the state transitions happened.
 pub fn flush_toggle_events(
     state: &mut MountedUIInstance,
     mut stream: Option<&mut UIActionSink<'_>>,
     canvas: Entity,
-    modifiers: UiActionModifiers,
+    modifiers: UIActionModifiers,
 ) {
     if state.pending_details_toggles.is_empty() {
         return;
@@ -284,9 +284,9 @@ pub fn flush_toggle_events(
             continue;
         }
         let phase = if now_open {
-            UiEventPhase::Start
+            UIEventPhase::Start
         } else {
-            UiEventPhase::End
+            UIEventPhase::End
         };
         let source = UIActionSource::new(state, details);
         let popup = source.element;
@@ -296,11 +296,11 @@ pub fn flush_toggle_events(
             canvas,
             source,
             window,
-            UiEventId::Popup.at(phase),
+            UIEventId::Popup.at(phase),
             modifiers,
-            UiActionPayloadData::Popup(UiActionPopup {
+            UIActionPayloadData::Popup(UIActionPopup {
                 popup,
-                reason: UiPopupReason::Programmatic,
+                reason: UIPopupReason::Programmatic,
             }),
         );
     }
@@ -367,12 +367,12 @@ pub(crate) fn tab_stop(view: MountedDom<'_>, node: u32) -> bool {
         == Some(node)
 }
 
-pub fn tab_step(view: MountedDom<'_>, tab: u32, direction: UiFocusDirection) -> Option<u32> {
+pub fn tab_step(view: MountedDom<'_>, tab: u32, direction: UIFocusDirection) -> Option<u32> {
     let owner = tabs_owner(view, tab)?;
     let vertical = view.value(owner, "aria-orientation") == Some("vertical");
     let delta = match (vertical, direction) {
-        (false, UiFocusDirection::Right) | (true, UiFocusDirection::Down) => 1,
-        (false, UiFocusDirection::Left) | (true, UiFocusDirection::Up) => -1,
+        (false, UIFocusDirection::Right) | (true, UIFocusDirection::Down) => 1,
+        (false, UIFocusDirection::Left) | (true, UIFocusDirection::Up) => -1,
         _ => return None,
     };
     let members = tabs(view, owner)

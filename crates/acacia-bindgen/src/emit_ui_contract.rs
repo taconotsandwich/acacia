@@ -1,10 +1,10 @@
 use acacia_ui_api::manifest::{AbiShape, types};
-use acacia_ui_api::{AbiVariantDesc, UiEventRow};
+use acacia_ui_api::{AbiVariantDesc, UIEventRow};
 use std::fmt::Write;
 
 pub fn emit() -> String {
     let mut text = String::from(
-        "// Auto-generated from the canonical acacia-ui-api ABI manifest.\nnamespace Acacia.Engine.UI;\ninternal static class UiAbi\n{\n",
+        "// Auto-generated from the canonical acacia-ui-api ABI manifest.\nnamespace Acacia.Engine.UI;\ninternal static class UIAbi\n{\n",
     );
     writeln!(
         text,
@@ -13,7 +13,7 @@ pub fn emit() -> String {
     )
     .unwrap();
     for entry in types() {
-        if !entry.name.starts_with("Ui") {
+        if !entry.name.starts_with("UI") {
             continue;
         }
         writeln!(text, "    internal static class {}\n    {{\n        internal const int Size = {};\n        internal const int Align = {};", entry.name, entry.size, entry.align).unwrap();
@@ -62,42 +62,42 @@ pub fn emit() -> String {
     emit_event_table(&mut text);
     text.push_str("}\n");
     for (visibility, name, summary) in [
-        ("public", "UiEventId", "What a semantic UI action is about."),
-        ("public", "UiEventPhase", "Which stage of an event an action reports."),
+        ("public", "UIEventId", "What a semantic UI action is about."),
+        ("public", "UIEventPhase", "Which stage of an event an action reports."),
         (
             "public",
-            "UiDispatchPhase",
+            "UIDispatchPhase",
             "Which part of DOM dispatch delivered an action.",
         ),
         (
             "public",
-            "UiWheelDeltaMode",
+            "UIWheelDeltaMode",
             "Unit of the horizontal and vertical wheel deltas.",
         ),
-        ("public", "UiCommandError", "Why the UI refused a command."),
+        ("public", "UICommandError", "Why the UI refused a command."),
         (
             "internal",
-            "UiPropertyValueKind",
-            "Which payload a <see cref=\"UiPropertyValue\"/> carries.",
+            "UIPropertyValueKind",
+            "Which payload a <see cref=\"UIPropertyValue\"/> carries.",
         ),
         (
             "public",
-            "UiLengthPercentageUnit",
+            "UILengthPercentageUnit",
             "The unit a length is expressed in. A unit whose meaning depends on the element it lands on is refused by the write rather than resolved later.",
         ),
         (
             "public",
-            "UiPointerType",
+            "UIPointerType",
             "Which kind of device produced a pointer action.",
         ),
-        ("public", "UiPointerButton", "The one button a pointer action is about."),
-        ("public", "UiCursorIcon", "The shape a window's pointer takes."),
+        ("public", "UIPointerButton", "The one button a pointer action is about."),
+        ("public", "UICursorIcon", "The shape a window's pointer takes."),
     ] {
         emit_enum(&mut text, visibility, name, summary);
     }
     emit_public_mask(
         &mut text,
-        "UiPointerButtons",
+        "UIPointerButtons",
         "Every pointer button held down when an action occurred.",
     );
     emit_event_propagation(&mut text);
@@ -123,14 +123,14 @@ fn emit_event_table(text: &mut String) {
     text.push_str("            default: payload = 0; return false;\n        }\n    }\n");
 }
 
-/// `UiEventIdExtensions`: the twins of `UiEventId::bubbles`,
-/// `UiEventId::composed` and `UiEventId::cancelable`, one case per row of
+/// `UIEventIdExtensions`: the twins of `UIEventId::bubbles`,
+/// `UIEventId::composed` and `UIEventId::cancelable`, one case per row of
 /// the event table that answers true, so a pair the UI does not publish
 /// answers false.
 fn emit_event_propagation(text: &mut String) {
     text.push_str(concat!(
         "\n/// <summary>How a published UI event travels, from the engine's event table.</summary>\n",
-        "public static class UiEventIdExtensions\n{\n",
+        "public static class UIEventIdExtensions\n{\n",
     ));
     emit_event_flag(text, "Bubbles", "bubbles", |row| row.bubbles);
     text.push('\n');
@@ -140,9 +140,9 @@ fn emit_event_propagation(text: &mut String) {
     text.push_str("}\n");
 }
 
-/// One `UiEventId` extension method, `method`, saying whether the published
+/// One `UIEventId` extension method, `method`, saying whether the published
 /// event at a phase `does`: true for the event table rows `answers` picks.
-fn emit_event_flag(text: &mut String, method: &str, does: &str, answers: fn(&UiEventRow) -> bool) {
+fn emit_event_flag(text: &mut String, method: &str, does: &str, answers: fn(&UIEventRow) -> bool) {
     let name = |variants: &[AbiVariantDesc], value: u32| {
         variants
             .iter()
@@ -150,7 +150,7 @@ fn emit_event_flag(text: &mut String, method: &str, does: &str, answers: fn(&UiE
             .map(|variant| variant.name)
             .unwrap_or_else(|| panic!("the manifest names value {value}"))
     };
-    let (ids, phases) = (enum_variants("UiEventId"), enum_variants("UiEventPhase"));
+    let (ids, phases) = (enum_variants("UIEventId"), enum_variants("UIEventPhase"));
     writeln!(
         text,
         "    /// <summary>Whether the published event at <paramref name=\"phase\"/> {does}.</summary>"
@@ -158,13 +158,13 @@ fn emit_event_flag(text: &mut String, method: &str, does: &str, answers: fn(&UiE
     .unwrap();
     writeln!(
         text,
-        "    public static bool {method}(this UiEventId id, UiEventPhase phase) => (id, phase) switch\n    {{"
+        "    public static bool {method}(this UIEventId id, UIEventPhase phase) => (id, phase) switch\n    {{"
     )
     .unwrap();
     for row in acacia_ui_api::UI_EVENT_TABLE.iter().filter(|row| answers(row)) {
         writeln!(
             text,
-            "        (UiEventId.{}, UiEventPhase.{}) => true,",
+            "        (UIEventId.{}, UIEventPhase.{}) => true,",
             name(ids, row.id.to_u32()),
             name(phases, row.phase.to_u32())
         )

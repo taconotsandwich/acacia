@@ -1,7 +1,7 @@
 //! What a color input holds (HTML §4.10.5.1.14), the swatch its face shows,
 //! and the popup it picks a colour in.
 
-use acacia_ui_api::{UiActionModifiers, UiPopupReason};
+use acacia_ui_api::{UIActionModifiers, UIPopupReason};
 
 use crate::UIDocumentStore;
 use crate::mounted::MountedUIInstance;
@@ -183,7 +183,7 @@ fn the_face_shows_the_colour_as_its_swatch() {
 fn the_picker_is_one_internal_popup_styled_as_its_inputs_picker_box() {
     let (mut world, canvas) = input_canvas(PAGE, 400, 400);
     let [plain, alpha, last] = ["#plain", "#alpha", "#last"].map(|id| node_index(&world, canvas, id));
-    let modifiers = UiActionModifiers::default();
+    let modifiers = UIActionModifiers::default();
     {
         let state = state(&mut world, canvas);
         assert!(picker::open(state, None, canvas, plain, modifiers));
@@ -202,7 +202,7 @@ fn the_picker_is_one_internal_popup_styled_as_its_inputs_picker_box() {
     assert_eq!(view.parent(host), Some(state.root()));
     assert_ne!(
         state.identify(host),
-        acacia_ui_api::UiElementId::NONE,
+        acacia_ui_api::UIElementId::NONE,
         "the popup is named while its input is"
     );
     let style = view.style(host);
@@ -238,7 +238,7 @@ fn the_picker_is_one_internal_popup_styled_as_its_inputs_picker_box() {
     assert!(!view.is_visible(section[5]), "no alpha strip without `alpha`");
     assert_eq!(view.text(section[7]), Some("#ff0000"));
 
-    let modifiers = UiActionModifiers::default();
+    let modifiers = UIActionModifiers::default();
     assert!(
         picker::open(state, None, canvas, alpha, modifiers),
         "one popup moves to the next input"
@@ -246,7 +246,7 @@ fn the_picker_is_one_internal_popup_styled_as_its_inputs_picker_box() {
     assert_eq!(picker::open_owner(state), Some(alpha));
     assert_eq!(state.input_picker.as_ref().unwrap().host(), host);
     assert!(state.view().is_visible(section[5]), "`alpha` shows the alpha strip");
-    assert!(picker::close(state, None, canvas, UiPopupReason::Invoke, modifiers));
+    assert!(picker::close(state, None, canvas, UIPopupReason::Invoke, modifiers));
     assert_eq!(picker::open_owner(state), None);
 }
 
@@ -254,7 +254,7 @@ fn the_picker_is_one_internal_popup_styled_as_its_inputs_picker_box() {
 fn dragging_and_stepping_in_the_picker_edit_the_value_and_a_cancel_puts_it_back() {
     let (mut world, canvas) = input_canvas(PAGE, 400, 400);
     let plain = node_index(&world, canvas, "#plain");
-    let modifiers = UiActionModifiers::default();
+    let modifiers = UIActionModifiers::default();
     assert!(picker::open(state(&mut world, canvas), None, canvas, plain, modifiers));
     settle_documents(&mut world);
     crate::systems::popup::ui_popup_placement_system(&mut world);
@@ -296,7 +296,7 @@ fn dragging_and_stepping_in_the_picker_edit_the_value_and_a_cancel_puts_it_back(
     assert!(color::nudge(state, ColorNudge::Hue(120.0)));
     assert_eq!(picker::value(state.view(), plain), "#8080ff");
 
-    assert!(picker::close(state, None, canvas, UiPopupReason::Escape, modifiers));
+    assert!(picker::close(state, None, canvas, UIPopupReason::Escape, modifiers));
     assert_eq!(
         picker::value(state.view(), plain),
         "#ff0000",
@@ -309,7 +309,7 @@ fn dragging_and_stepping_in_the_picker_edit_the_value_and_a_cancel_puts_it_back(
 
     assert!(picker::open(state, None, canvas, plain, modifiers));
     assert!(color::nudge(state, ColorNudge::Saturation(-1.0)));
-    assert!(picker::close(state, None, canvas, UiPopupReason::ClickAway, modifiers));
+    assert!(picker::close(state, None, canvas, UIPopupReason::ClickAway, modifiers));
     assert_eq!(
         picker::value(state.view(), plain),
         "#ffffff",

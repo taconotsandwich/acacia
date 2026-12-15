@@ -3,7 +3,7 @@ use std::sync::Mutex;
 
 use acacia_ecs::Resource;
 use acacia_image::Texture;
-use acacia_ui_api::UiImageSampler;
+use acacia_ui_api::UIImageSampler;
 
 use crate::clip::{ClipTree, UIClipMaskUniform};
 use crate::dynamic_source::UIDynamicSourceId;
@@ -124,7 +124,7 @@ fn upload_if_changed(
 /// zero.
 ///
 /// There is one bind group per sampler policy over the *same* texture and view,
-/// indexed by [`UiImageSampler::index`]. Two elements that sample one image
+/// indexed by [`UIImageSampler::index`]. Two elements that sample one image
 /// differently therefore share its single upload; nothing about the pixels, the
 /// residency or a dynamic source's revision depends on how they are filtered.
 pub struct ImageTextureEntry {

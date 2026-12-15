@@ -41,9 +41,9 @@ pub(crate) fn type_field(
         entity,
         source.clone(),
         0,
-        acacia_ui_api::UiEventKey::input(acacia_ui_api::UiPropertyId::TEXT),
-        acacia_ui_api::UiActionModifiers::EMPTY,
-        acacia_ui_api::UiActionPayload::new(acacia_ui_api::UiActionPayloadData::Value(acacia_ui_api::UiValue::text(
+        acacia_ui_api::UIEventKey::input(acacia_ui_api::UIPropertyId::TEXT),
+        acacia_ui_api::UIActionModifiers::EMPTY,
+        acacia_ui_api::UIActionPayload::new(acacia_ui_api::UIActionPayloadData::Value(acacia_ui_api::UIValue::text(
             value
         )))
     ));
@@ -52,11 +52,11 @@ pub(crate) fn type_field(
 
 pub(crate) mod activity {
     use super::*;
-    use acacia_ui_api::UiCollectionId;
+    use acacia_ui_api::UICollectionId;
 
-    pub(crate) fn rows(app: &App, canvas: acacia_core::Entity, name: &str) -> Vec<acacia_ui_mount::UiCollectionRecord> {
+    pub(crate) fn rows(app: &App, canvas: acacia_core::Entity, name: &str) -> Vec<acacia_ui_mount::UICollectionRecord> {
         let store = app.world.resource::<UIDocumentStore>();
-        acacia_ui_mount::presentation_collection(store.get(canvas).unwrap(), UiCollectionId::from_name(name)).unwrap()
+        acacia_ui_mount::presentation_collection(store.get(canvas).unwrap(), UICollectionId::from_name(name)).unwrap()
     }
 }
 
@@ -74,7 +74,7 @@ pub(crate) mod asset_preview {
 
 pub(crate) mod menu_items {
     use super::*;
-    use acacia_ui_api::UiCollectionFieldId;
+    use acacia_ui_api::UICollectionFieldId;
 
     /// The text a row of `group` shows in `field`.
     pub(crate) fn row_text(app: &App, entity: acacia_core::Entity, group: &str, key: &str, field: &str) -> String {
@@ -83,7 +83,7 @@ pub(crate) mod menu_items {
             .iter()
             .find(|row| row.key == acacia_ui_mount::UISelectionKey::Text(key.into()))
             .unwrap_or_else(|| panic!("{group} has no row {key}"));
-        match row.field(UiCollectionFieldId::from_name(field)) {
+        match row.field(UICollectionFieldId::from_name(field)) {
             Some(value) if value.as_text().is_some() => value.as_text().unwrap().to_owned(),
             other => panic!("{group} row {key} field {field}: {other:?}"),
         }

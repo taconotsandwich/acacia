@@ -7,7 +7,7 @@ fn project_target(
     thread: &SessionThread,
     entity: acacia_core::Entity,
     key: &str,
-) -> acacia_ui_api::UiElementId {
+) -> acacia_ui_api::UIElementId {
     let image = item(app, entity, "component-options", key, "component-option-icon-image");
     let container = item(app, entity, "component-options", key, "component-option-icon");
     let snapshot = thread.handle().read().snapshot;
@@ -39,7 +39,7 @@ fn scroll(app: &mut App, entity: acacia_core::Entity, offset: f32) {
         .element_handle("component-options")
         .unwrap();
     app.world
-        .resource_mut::<acacia_ui_script::UiPresentationCommands>()
+        .resource_mut::<acacia_ui_script::UIPresentationCommands>()
         .set_scroll_offset(view, [0.0, offset]);
     for _ in 0..8 {
         app.update();

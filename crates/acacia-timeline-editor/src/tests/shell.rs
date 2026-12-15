@@ -2,18 +2,18 @@ use super::*;
 use acacia_editor::state::{EditorState, TimelineClipView, TimelineTrackView};
 use acacia_editor_ui::elements::Elements;
 use acacia_ui_api::{
-    AbiType, UiCollectionFieldId, UiCollectionFieldValue, UiCollectionId, UiCollectionRecord, UiDocumentInstanceId,
-    UiPresentationCommandData, UiValueData,
+    AbiType, UICollectionFieldId, UICollectionFieldValue, UICollectionId, UICollectionRecord, UIDocumentInstanceId,
+    UIPresentationCommandData, UIValueData,
 };
-use acacia_ui_script::{UICollectionRows, UiPresentationCommands};
+use acacia_ui_script::{UICollectionRows, UIPresentationCommands};
 
 #[test]
 fn publish_clamps_extreme_negative_clip_start_to_finite_pixels() {
     let mut timeline = Timeline::default();
-    let mut commands = UiPresentationCommands::default();
+    let mut commands = UIPresentationCommands::default();
     let mut collections = UICollectionRows::default();
     let elements = Elements::default();
-    let document = UiDocumentInstanceId::new(1);
+    let document = UIDocumentInstanceId::new(1);
 
     let mut snapshot = EditorState::default().snapshot();
     snapshot.timeline_panel = Some(TimelinePanelView {
@@ -55,12 +55,12 @@ fn publish_clamps_extreme_negative_clip_start_to_finite_pixels() {
 
     timeline.publish(&mut commands, document, 1, &snapshot, &elements, &mut collections);
 
-    let clips_collection = UiCollectionId::from_name("timeline-clips");
+    let clips_collection = UICollectionId::from_name("timeline-clips");
     let records_ref = commands
         .commands()
         .iter()
         .find_map(|command| match command.data().ok()? {
-            UiPresentationCommandData::ReplaceCollection(args) if args.collection == clips_collection => {
+            UIPresentationCommandData::ReplaceCollection(args) if args.collection == clips_collection => {
                 Some(args.records)
             }
             _ => None,
@@ -69,21 +69,21 @@ fn publish_clamps_extreme_negative_clip_start_to_finite_pixels() {
 
     let arena = commands.arena();
     let record_start = records_ref.offset() as usize;
-    let record_size = <UiCollectionRecord as AbiType>::ABI_SIZE as usize;
-    let record = UiCollectionRecord::abi_read(&arena[record_start..record_start + record_size]).unwrap();
+    let record_size = <UICollectionRecord as AbiType>::ABI_SIZE as usize;
+    let record = UICollectionRecord::abi_read(&arena[record_start..record_start + record_size]).unwrap();
 
     let field_start = record.fields.offset() as usize;
-    let field_size = <UiCollectionFieldValue as AbiType>::ABI_SIZE as usize;
-    let left_id = UiCollectionFieldId::from_name("left");
+    let field_size = <UICollectionFieldValue as AbiType>::ABI_SIZE as usize;
+    let left_id = UICollectionFieldId::from_name("left");
     let left_field = (0..record.fields.count() as usize)
         .map(|i| {
-            UiCollectionFieldValue::abi_read(&arena[field_start + i * field_size..field_start + (i + 1) * field_size])
+            UICollectionFieldValue::abi_read(&arena[field_start + i * field_size..field_start + (i + 1) * field_size])
                 .unwrap()
         })
         .find(|field| field.field == left_id)
         .expect("left field on published clip");
 
-    let UiValueData::Number(left) = left_field.value.data().unwrap() else {
+    let UIValueData::Number(left) = left_field.value.data().unwrap() else {
         panic!("expected numeric left value");
     };
     let expected = f64::from(GUTTER + (-f64::from(f32::MAX) / 4.0) as f32);

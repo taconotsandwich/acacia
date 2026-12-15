@@ -196,7 +196,7 @@ fn inline_structure_rename_edits_html_id_and_escape_discards_the_draft() {
     let input = row_source(&app, entity, &target, "structure-rename-input");
     let focused = app
         .world
-        .resource::<acacia_ui_script::UiPresentationSnapshot>()
+        .resource::<acacia_ui_script::UIPresentationSnapshot>()
         .documents()[0]
         .focused
         .get();
@@ -215,7 +215,7 @@ fn inline_structure_rename_edits_html_id_and_escape_discards_the_draft() {
         &mut app,
         entity,
         input,
-        acacia_ui_api::UiEventId::Submit.at(acacia_ui_api::UiEventPhase::Cancel),
+        acacia_ui_api::UIEventId::Submit.at(acacia_ui_api::UIEventPhase::Cancel),
     );
     assert_eq!(std::fs::read_to_string(&source_file).unwrap(), after);
     thread.handle().command(|session| session.undo()).unwrap();
@@ -234,7 +234,7 @@ fn escape_in_the_structure_filter_keeps_the_filter_and_drops_focus() {
     asset_preview::show(&mut app, "world-hierarchy", "asset-structure");
     let focused = |app: &App| {
         app.world
-            .resource::<acacia_ui_script::UiPresentationSnapshot>()
+            .resource::<acacia_ui_script::UIPresentationSnapshot>()
             .documents()[0]
             .focused
             .get()
@@ -245,7 +245,7 @@ fn escape_in_the_structure_filter_keeps_the_filter_and_drops_focus() {
         let field = document.element_handle("structure-filter").unwrap();
         let rows = acacia_ui_mount::presentation_collection(
             document,
-            acacia_ui_api::UiCollectionId::from_name("structure-rows"),
+            acacia_ui_api::UICollectionId::from_name("structure-rows"),
         )
         .map_or(0, |rows| rows.len());
         (acacia_ui_mount::presentation_text(document, field).unwrap(), rows)

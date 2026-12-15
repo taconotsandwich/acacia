@@ -39,14 +39,14 @@ fn listed(fixture: &Fixture, key: &str) -> bool {
         .is_some()
 }
 
-fn classes(fixture: &Fixture, element: acacia_ui_api::UiElementId) -> Vec<String> {
+fn classes(fixture: &Fixture, element: acacia_ui_api::UIElementId) -> Vec<String> {
     let store = fixture.app.world.resource::<UIDocumentStore>();
     let document = store.get(fixture.canvas).unwrap();
     let node = document.resolve(element).unwrap();
     document.view().classes(node).to_vec()
 }
 
-fn visible(fixture: &Fixture, element: acacia_ui_api::UiElementId) -> bool {
+fn visible(fixture: &Fixture, element: acacia_ui_api::UIElementId) -> bool {
     let store = fixture.app.world.resource::<UIDocumentStore>();
     let document = store.get(fixture.canvas).unwrap();
     document.is_visible_at(document.resolve(element).unwrap())

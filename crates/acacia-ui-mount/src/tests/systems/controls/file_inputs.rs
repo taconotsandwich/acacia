@@ -4,7 +4,7 @@
 
 use std::path::PathBuf;
 
-use acacia_ui_api::UiCommandError;
+use acacia_ui_api::UICommandError;
 
 use crate::UIDocumentStore;
 use crate::mounted::MountedUIInstance;
@@ -102,7 +102,7 @@ fn a_file_input_holds_what_was_chosen_and_reads_its_value_as_html_does() {
 
     assert_eq!(
         file::set_value(state, many, "C:\\fakepath\\z.txt"),
-        Err(UiCommandError::WrongValueKind)
+        Err(UICommandError::WrongValueKind)
     );
     assert_eq!(
         file::files(state.view(), many).len(),

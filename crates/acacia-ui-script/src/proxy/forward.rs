@@ -4,7 +4,7 @@ use acacia_core::Entity;
 use acacia_ecs::{Resource, World};
 
 use super::{PresentedCanvas, PresentedDocument};
-use crate::action::UiActionEvent;
+use crate::action::UIActionEvent;
 use acacia_events::EngineEventQueue;
 use acacia_ui_mount::UIDocumentStore;
 use acacia_ui_mount::action_events::{UIActionQueueExt, UIActionWindow};
@@ -17,16 +17,16 @@ use acacia_ui_mount::action_events::{UIActionQueueExt, UIActionWindow};
 pub struct UIPresentationForward {
     canvases: Option<Vec<PresentedCanvas>>,
     window: UIActionWindow,
-    actions: Vec<UiActionEvent>,
+    actions: Vec<UIActionEvent>,
 }
 
 impl UIPresentationForward {
     /// The actions this delivery carries, oldest first.
-    pub fn actions(&self) -> &[UiActionEvent] {
+    pub fn actions(&self) -> &[UIActionEvent] {
         &self.actions
     }
 
-    pub(super) fn into_parts(self) -> (Option<Vec<PresentedCanvas>>, UIActionWindow, Vec<UiActionEvent>) {
+    pub(super) fn into_parts(self) -> (Option<Vec<PresentedCanvas>>, UIActionWindow, Vec<UIActionEvent>) {
         (self.canvases, self.window, self.actions)
     }
 }
@@ -120,7 +120,7 @@ impl UIPresentationForwarder {
 
     /// The presented canvases' actions since the last delivery, each owning
     /// its bytes, and the window `stream` holds now.
-    fn actions(&mut self, queue: &EngineEventQueue) -> (UIActionWindow, Vec<UiActionEvent>) {
+    fn actions(&mut self, queue: &EngineEventQueue) -> (UIActionWindow, Vec<UIActionEvent>) {
         let window = queue.ui_action_window();
         let from = match self.cursor {
             Some(cursor) if cursor < window.oldest => {
@@ -139,7 +139,7 @@ impl UIPresentationForwarder {
             .ui_actions_with_arena()
             .into_iter()
             .filter(|(record, _)| record.event.sequence >= from && self.presented.contains(&record.canvas))
-            .map(|(record, arena)| UiActionEvent::copied(&record, arena))
+            .map(|(record, arena)| UIActionEvent::copied(&record, arena))
             .collect();
         (window, actions)
     }

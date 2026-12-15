@@ -116,7 +116,7 @@ fn a_press_away_from_a_menu_closes_it_and_says_why() {
     );
     assert_eq!(
         closed(&world),
-        vec![(menu, acacia_ui_api::UiPopupReason::ClickAway)],
+        vec![(menu, acacia_ui_api::UIPopupReason::ClickAway)],
         "and the close says it was pressed away from"
     );
 }
@@ -158,7 +158,7 @@ fn a_press_away_from_a_menu_closes_it_and_passes_through() {
         "a press away from a non-modal light-dismiss menu closes it"
     );
     assert_eq!(
-        addressed(&world, (UiEventId::Press, UiEventPhase::Start)),
+        addressed(&world, (UIEventId::Press, UIEventPhase::Start)),
         vec![(canvas, opener)],
         "the outside press passes through to the underlying control"
     );
@@ -169,7 +169,7 @@ fn a_press_away_from_a_menu_closes_it_and_passes_through() {
     );
     release_at(&mut world, AT_OPENER);
     assert_eq!(
-        addressed(&world, (UiEventId::Click, UiEventPhase::End)),
+        addressed(&world, (UIEventId::Click, UIEventPhase::End)),
         vec![(canvas, opener)],
         "and releasing on the underlying button clicks it"
     );
@@ -223,7 +223,7 @@ fn a_press_on_what_opened_a_menu_reaches_it_and_keeps_the_menu() {
         "pressing what a menu was opened from is no press away from it"
     );
     assert_eq!(
-        addressed(&world, (UiEventId::Press, UiEventPhase::Start)),
+        addressed(&world, (UIEventId::Press, UIEventPhase::Start)),
         vec![(canvas, field)],
         "and what it was opened from still hears the press"
     );
@@ -246,7 +246,7 @@ fn a_press_away_from_a_modal_dialog_reaches_nothing_and_closes_nothing() {
         "a dialog is answered rather than pressed away from"
     );
     assert_eq!(
-        addressed(&world, (UiEventId::Press, UiEventPhase::Start)),
+        addressed(&world, (UIEventId::Press, UIEventPhase::Start)),
         Vec::new(),
         "and the press it swallowed reached nothing behind it"
     );
@@ -270,7 +270,7 @@ fn a_press_inside_a_modal_popup_still_reaches_it() {
 
     press_at(&mut world, AT_DIALOG);
     assert_eq!(
-        addressed(&world, (UiEventId::Press, UiEventPhase::Start)),
+        addressed(&world, (UIEventId::Press, UIEventPhase::Start)),
         vec![(canvas, node_index(&world, canvas, "#item"))],
         "what a modal owns it owns entirely, presses included"
     );
@@ -369,11 +369,11 @@ fn escape_with_focused_field_in_open_dialog_closes_dialog_without_cancelling_fie
     assert!(!up(&world, entity, dialog), "Escape closes the open dialog");
     assert_eq!(
         closed(&world),
-        vec![(dialog, acacia_ui_api::UiPopupReason::Escape)],
+        vec![(dialog, acacia_ui_api::UIPopupReason::Escape)],
         "the dialog reports Escape dismissal"
     );
     assert!(
-        addressed(&world, (UiEventId::Submit, UiEventPhase::Cancel)).is_empty(),
+        addressed(&world, (UIEventId::Submit, UIEventPhase::Cancel)).is_empty(),
         "Escape routed to the dialog must not also cancel the field"
     );
     assert!(
@@ -409,7 +409,7 @@ fn escape_during_ime_composition_only_ends_composition_and_keeps_dialog_open() {
     );
     assert!(up(&world, entity, dialog), "Escape during composition keeps the dialog open");
     assert!(
-        addressed(&world, (UiEventId::Submit, UiEventPhase::Cancel)).is_empty(),
+        addressed(&world, (UIEventId::Submit, UIEventPhase::Cancel)).is_empty(),
         "Escape during composition must not also cancel the field"
     );
     assert!(
@@ -423,7 +423,7 @@ fn escape_during_ime_composition_only_ends_composition_and_keeps_dialog_open() {
         !up(&world, entity, dialog),
         "a second Escape after composition ended closes the dialog"
     );
-    assert_eq!(closed(&world), vec![(dialog, acacia_ui_api::UiPopupReason::Escape)]);
+    assert_eq!(closed(&world), vec![(dialog, acacia_ui_api::UIPopupReason::Escape)]);
 }
 
 #[test]
@@ -435,7 +435,7 @@ fn escape_with_no_dialog_cancels_focused_field_edit() {
 
     hold_keys(&mut world, &["Escape"]);
     assert_eq!(
-        addressed(&world, (UiEventId::Submit, UiEventPhase::Cancel)),
+        addressed(&world, (UIEventId::Submit, UIEventPhase::Cancel)),
         vec![(entity, outside)],
         "with no open dialog Escape cancels the focused field edit"
     );

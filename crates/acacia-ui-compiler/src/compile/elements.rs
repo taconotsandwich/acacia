@@ -1,6 +1,6 @@
 //! Compiling authored elements: identity, attributes, slots, and bindings.
 
-use acacia_ui_api::{UiAuthoringEntry, UiAuthoringEntryKind, UiAuthoringObligation, UiEventSet};
+use acacia_ui_api::{UIAuthoringEntry, UIAuthoringEntryKind, UIAuthoringObligation, UIEventSet};
 use acacia_ui_core::authoring::{
     BIND_STYLE_ATTRIBUTE, EVENT_CAPTURE_ATTRIBUTE, EVENT_CAPTURE_STOP_ATTRIBUTE, EVENT_LISTEN_ATTRIBUTE,
     EVENT_STOP_ATTRIBUTE, authored_event, is_author_data_attribute,
@@ -125,10 +125,10 @@ impl DocumentBuilder<'_> {
                     local_id: None,
                     attributes: Vec::new(),
                     inline_style: Vec::new(),
-                    on_events: UiEventSet::EMPTY,
-                    stop_events: UiEventSet::EMPTY,
-                    capture_events: UiEventSet::EMPTY,
-                    capture_stop_events: UiEventSet::EMPTY,
+                    on_events: UIEventSet::EMPTY,
+                    stop_events: UIEventSet::EMPTY,
+                    capture_events: UIEventSet::EMPTY,
+                    capture_stop_events: UIEventSet::EMPTY,
                     is_select_picker: false,
                     children: Vec::new(),
                 }),
@@ -172,8 +172,8 @@ impl DocumentBuilder<'_> {
     }
 
     /// The manifest entry that declares `<tag>`, or an error naming it.
-    fn declared_element(&mut self, tag: &str, range: UISourceRange) -> Option<UiAuthoringEntry> {
-        let entry = self.manifest.entry(UiAuthoringEntryKind::Element, tag).cloned();
+    fn declared_element(&mut self, tag: &str, range: UISourceRange) -> Option<UIAuthoringEntry> {
+        let entry = self.manifest.entry(UIAuthoringEntryKind::Element, tag).cloned();
         if entry.is_none() {
             self.error(range, UICompileErrorKind::UnknownElement { tag: tag.to_owned() });
         }
@@ -181,8 +181,8 @@ impl DocumentBuilder<'_> {
     }
 
     /// Record what an element owned by a package needs from the runtime.
-    fn record_package_element(&mut self, entry: &UiAuthoringEntry, element: CompiledNodeId) {
-        let UiAuthoringObligation::Package { owner, .. } = entry.obligation() else {
+    fn record_package_element(&mut self, entry: &UIAuthoringEntry, element: CompiledNodeId) {
+        let UIAuthoringObligation::Package { owner, .. } = entry.obligation() else {
             return;
         };
         let Some(package) = self.manifest.package(owner) else {
@@ -245,7 +245,7 @@ impl DocumentBuilder<'_> {
                 EVENT_CAPTURE_STOP_ATTRIBUTE => compiled.capture_stop_events = self.compile_events(name, value, range),
                 BIND_STYLE_ATTRIBUTE => {}
                 _ if bound_property(name).is_some() => {}
-                _ if self.manifest.entry(UiAuthoringEntryKind::Attribute, name).is_none()
+                _ if self.manifest.entry(UIAuthoringEntryKind::Attribute, name).is_none()
                     && !is_author_data_attribute(name) =>
                 {
                     self.error(range, UICompileErrorKind::UnknownAttribute { name: name.to_owned() });
@@ -266,8 +266,8 @@ impl DocumentBuilder<'_> {
     /// published event spells is refused rather than dropped, because an
     /// ancestor that asked for it would wait for a record that never comes; so
     /// is an empty list, which says nothing.
-    fn compile_events(&mut self, attribute: &str, value: &str, range: UISourceRange) -> UiEventSet {
-        let mut events = UiEventSet::EMPTY;
+    fn compile_events(&mut self, attribute: &str, value: &str, range: UISourceRange) -> UIEventSet {
+        let mut events = UIEventSet::EMPTY;
         for name in value.split_ascii_whitespace() {
             match authored_event(name) {
                 Some(set) => events |= set,
@@ -378,10 +378,10 @@ struct CompiledAttributes {
     local_id: Option<CompiledStringId>,
     attributes: Vec<CompiledAttribute>,
     inline_style: Vec<acacia_ui_style::Declaration>,
-    on_events: UiEventSet,
-    stop_events: UiEventSet,
-    capture_events: UiEventSet,
-    capture_stop_events: UiEventSet,
+    on_events: UIEventSet,
+    stop_events: UIEventSet,
+    capture_events: UIEventSet,
+    capture_stop_events: UIEventSet,
 }
 
 /// The writable text slot `children` form, or `None` when replacing the

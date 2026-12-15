@@ -29,7 +29,7 @@ fn an_update_with_no_clip_says_how_to_open_one() {
 
 #[test]
 fn clicking_play_with_no_preview_worker_shows_why_in_audition_message() {
-    use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
+    use acacia_editor_rs::ui::{UIEventId, UIEventPhase};
 
     let editor = Editor::new(|route, _| match route {
         acacia_editor_protocol::routes::api::EDITOR_APPLICATION_PLAY_MODE_STATE => Ok(json!("Edit")),
@@ -41,17 +41,17 @@ fn clicking_play_with_no_preview_worker_shows_why_in_audition_message() {
     editor.call("windowVisibility", json!([WINDOW]));
     editor.call("windowUpdate", json!(0.0));
 
-    editor.act(WINDOW, &[(UiEventId::Click.at(UiEventPhase::End), "audition-play")]);
+    editor.act(WINDOW, &[(UIEventId::Click.at(UIEventPhase::End), "audition-play")]);
     editor.call("windowUpdate", json!(1.0e9));
 
     assert_eq!(editor.bound("audition-clip").as_deref(), Some(NO_CLIP));
     assert_eq!(editor.bound("audition-message").as_deref(), Some(NO_CLIP));
 
-    editor.act(WINDOW, &[(UiEventId::Click.at(UiEventPhase::End), "audition-stop")]);
+    editor.act(WINDOW, &[(UIEventId::Click.at(UIEventPhase::End), "audition-stop")]);
     editor.call("windowUpdate", json!(2.0e9));
     assert_eq!(editor.bound("audition-message").as_deref(), Some(""));
 
-    editor.act(WINDOW, &[(UiEventId::Click.at(UiEventPhase::End), "audition-loop")]);
+    editor.act(WINDOW, &[(UIEventId::Click.at(UIEventPhase::End), "audition-loop")]);
     editor.call("windowUpdate", json!(3.0e9));
     assert_eq!(editor.bound("audition-message").as_deref(), Some(NO_CLIP));
 }
@@ -59,7 +59,7 @@ fn clicking_play_with_no_preview_worker_shows_why_in_audition_message() {
 #[test]
 fn clicking_play_with_released_preview_shows_worker_message_even_without_clip() {
     use acacia_audio_session_editor::output::{PreviewOutput, set_preview_output};
-    use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
+    use acacia_editor_rs::ui::{UIEventId, UIEventPhase};
     use acacia_editor_rs::{AssetPreviewAsset, AssetPreviewProvider, AssetPreviewRequest, AssetPreviewState};
 
     use crate::preview::AudioPreview;
@@ -103,7 +103,7 @@ fn clicking_play_with_released_preview_shows_worker_message_even_without_clip() 
     editor.call("windowVisibility", json!([WINDOW]));
     editor.call("windowUpdate", json!(0.0));
 
-    editor.act(WINDOW, &[(UiEventId::Click.at(UiEventPhase::End), "audition-play")]);
+    editor.act(WINDOW, &[(UIEventId::Click.at(UIEventPhase::End), "audition-play")]);
     let mut now = 1000.0;
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
     while editor.bound("audition-message").as_deref() != Some(NO_CLIP) {

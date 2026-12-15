@@ -224,7 +224,7 @@ fn a_floating_panel_window_shows_no_menu_bar_but_keeps_its_menus() {
             ..Default::default()
         },
     );
-    app.world.get_component_mut::<UiCanvas>(entity).unwrap().target_window = window;
+    app.world.get_component_mut::<UICanvas>(entity).unwrap().target_window = window;
     let mut frame = app.world.resource_mut::<EditorDock>().frames.remove(&0).unwrap();
     frame.owner = DockWindow::Floating("inspector".into());
     frame

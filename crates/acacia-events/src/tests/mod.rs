@@ -46,7 +46,7 @@ fn ui_block_preserves_ids_zero_through_eighteen_and_reserved_entries() {
 
     for phase in [EventPhase::Start, EventPhase::End, EventPhase::Cancel] {
         let row = lookup_event_row(EventId::UI_KEY, phase).expect("UI_KEY phase should be published");
-        assert_eq!(row.payload, crate::EventPayloadKind::UiValue);
+        assert_eq!(row.payload, crate::EventPayloadKind::UIValue);
     }
     assert_eq!(lookup_event_row(EventId::UI_KEY, EventPhase::Update), None);
 
@@ -66,7 +66,7 @@ fn ui_edits_and_wheels_are_discrete_while_dragover_coalesces() {
     use EventId as Id;
     use EventPhase::{End, Update};
     let entries = [
-        (Id::UI_INPUT, Kind::UiValue),
+        (Id::UI_INPUT, Kind::UIValue),
         (Id::UI_DOUBLE_CLICK, Kind::UIPointer),
         (Id::UI_CONTEXT_MENU, Kind::UIPointer),
         (Id::UI_WHEEL, Kind::UIWheel),

@@ -3,7 +3,7 @@
 //! richer panel, and a way out when a document no longer decodes.
 
 use acacia_audio::{AudioConversionProfile, AudioStateGroup, AudioSurfaceMaterial};
-use acacia_editor_rs::ui::presentation::UiActionEvent;
+use acacia_editor_rs::ui::presentation::UIActionEvent;
 
 use super::check::{Diagnostic, DocumentCheck, asset_reference_diagnostics, parse_valid};
 use super::panel::{AudioPanel, PanelError, PanelHost, PanelRegistration, action_text};
@@ -19,7 +19,7 @@ impl AudioPanel for SourcePanel {
         host.set_text(SOURCE, host.document.text())
     }
 
-    fn action(&mut self, host: &mut PanelHost<'_>, action: UiActionEvent<'_>) -> Result<(), PanelError> {
+    fn action(&mut self, host: &mut PanelHost<'_>, action: UIActionEvent<'_>) -> Result<(), PanelError> {
         if let Some(text) = action_text(&action)? {
             host.document.set_text(text);
         }

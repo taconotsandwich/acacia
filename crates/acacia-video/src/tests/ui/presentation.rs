@@ -23,7 +23,7 @@ fn legacy_video_attributes_are_rejected() {
 /// programmatic overrides persist across reloads whose CSS has not changed.
 #[test]
 fn css_fit_and_position_reach_a_surface_and_survive_unchanged_reload() {
-    use acacia_ui_api::UiObjectFit;
+    use acacia_ui_api::UIObjectFit;
     use acacia_ui_paint::{UIBackgroundPositionAxis, UIImageLength};
     let markup = concat!(
         "<style>video { object-fit: cover; object-position: left 0px top 0px; }</style>",
@@ -39,7 +39,7 @@ fn css_fit_and_position_reach_a_surface_and_survive_unchanged_reload() {
         canvas.image_style(canvas.element_handle("intro").unwrap()).unwrap()
     };
     let layout = world.resource::<VideoState>().presentation(&id).image_layout(style);
-    assert_eq!(layout.fit, UiObjectFit::Cover);
+    assert_eq!(layout.fit, UIObjectFit::Cover);
     assert_eq!(
         layout.position,
         [
@@ -67,7 +67,7 @@ fn css_fit_and_position_reach_a_surface_and_survive_unchanged_reload() {
             .presentation(&id)
             .image_layout(style)
             .fit,
-        UiObjectFit::None
+        UIObjectFit::None
     );
 }
 
@@ -75,7 +75,7 @@ fn css_fit_and_position_reach_a_surface_and_survive_unchanged_reload() {
 /// CSS defaults.
 #[test]
 fn css_fit_reverts_when_rule_is_removed() {
-    use acacia_ui_api::UiObjectFit;
+    use acacia_ui_api::UIObjectFit;
     let markup = "<style>video { object-fit: cover; }</style><div><video id=\"intro\"/></div>";
     let (mut world, entity) = world_with_video(markup);
     acacia_ui_mount::ui_extension_system(&mut world);
@@ -98,7 +98,7 @@ fn css_fit_reverts_when_rule_is_removed() {
             .presentation(&id)
             .image_layout(style)
             .fit,
-        UiObjectFit::None
+        UIObjectFit::None
     );
 
     reload_document(&mut world, entity, "<div><video id=\"intro\"/></div>");
@@ -114,7 +114,7 @@ fn css_fit_reverts_when_rule_is_removed() {
             .presentation(&id)
             .image_layout(style)
             .fit,
-        UiObjectFit::Fill,
+        UIObjectFit::Fill,
         "a removed CSS rule returns to the default"
     );
 }
@@ -354,7 +354,7 @@ fn the_element_keeps_the_background_its_author_wrote() {
 
 #[test]
 fn css_fitting_reaches_video_and_explicit_controls_override_one_field() {
-    use acacia_ui_api::UiObjectFit;
+    use acacia_ui_api::UIObjectFit;
     use acacia_ui_paint::{UIBackgroundPositionAxis, UIImageLength};
     let (mut world, entity) = world_with_video(
         "<style>video { object-fit: scale-down; object-position: right 12px bottom 8px; }</style><video id=\"clip\"/>"
@@ -368,7 +368,7 @@ fn css_fitting_reaches_video_and_explicit_controls_override_one_field() {
             .image_style(canvas.element_handle("clip").unwrap())
             .unwrap()
     };
-    assert_eq!(style.fit, UiObjectFit::ScaleDown);
+    assert_eq!(style.fit, UIObjectFit::ScaleDown);
     assert_eq!(
         style.position,
         [
@@ -380,7 +380,7 @@ fn css_fitting_reaches_video_and_explicit_controls_override_one_field() {
     assert_eq!(state.presentation(&id).image_layout(style), style);
     state.surface(id.token()).unwrap().set_fit(VideoFit::Cover);
     let layout = state.presentation(&id).image_layout(style);
-    assert_eq!(layout.fit, UiObjectFit::Cover);
+    assert_eq!(layout.fit, UIObjectFit::Cover);
     assert_eq!(layout.position, style.position);
     state.surface(id.token()).unwrap().set_alignment(0.0, 0.5);
     let layout = state.presentation(&id).image_layout(style);

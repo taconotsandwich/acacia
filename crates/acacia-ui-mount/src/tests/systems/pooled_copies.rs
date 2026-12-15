@@ -3,8 +3,8 @@ use std::sync::{Arc, Mutex};
 use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_loader::AssetServer;
-use acacia_ui_api::motion::{UiKeyframeTrackInput, UiMotionHost, UiMotionPort, UiTransitionCandidate};
-use acacia_ui_api::{UiCollectionFieldId, UiCollectionId, UiElementId};
+use acacia_ui_api::motion::{UIKeyframeTrackInput, UIMotionHost, UIMotionPort, UITransitionCandidate};
+use acacia_ui_api::{UICollectionFieldId, UICollectionId, UIElementId};
 use acacia_ui_style::LengthPercentageAuto;
 use tracing::field::{Field, Visit};
 use tracing::subscriber::set_default;
@@ -13,7 +13,7 @@ use tracing_subscriber::Layer;
 use tracing_subscriber::layer::{Context, SubscriberExt};
 
 use crate::css_loader::CascadingStyleSheets;
-use crate::mounted::{MountedUIInstance, UIDocumentStore, UIHandleRefusal, UISelectionKey, UiCollectionRecord};
+use crate::mounted::{MountedUIInstance, UICollectionRecord, UIDocumentStore, UIHandleRefusal, UISelectionKey};
 use crate::systems::UIFontAssets;
 use crate::systems::layout::ui_layout_system;
 use crate::systems::popup::ui_popup_state_system;
@@ -74,8 +74,8 @@ fn capture_css_warnings<R>(run: impl FnOnce() -> R) -> (R, Vec<String>) {
     (result, warnings)
 }
 
-fn collection() -> UiCollectionId {
-    UiCollectionId::from_name("items")
+fn collection() -> UICollectionId {
+    UICollectionId::from_name("items")
 }
 
 fn key(id: i64) -> UISelectionKey {
@@ -126,9 +126,9 @@ fn themed_collection_shrink_stay_grow_isolates_parked_slots_and_applies_new_them
         "<div id=\"list\" acacia-items=\"items\" acacia-item-template=\"row\"></div>",
         "</body></html>",
     );
-    let label = UiCollectionFieldId::from_name("label");
+    let label = UICollectionFieldId::from_name("label");
     let make =
-        |id: i64, text: &str| UiCollectionRecord::new(key(id), vec![(label, UIBindingValue::text(text.to_owned()))]);
+        |id: i64, text: &str| UICollectionRecord::new(key(id), vec![(label, UIBindingValue::text(text.to_owned()))]);
 
     let (mut world, entity) = input_canvas(markup, 400, 300);
     replace_presentation_collection(
@@ -144,7 +144,7 @@ fn themed_collection_shrink_stay_grow_isolates_parked_slots_and_applies_new_them
     );
 
     let list_id = canvas(&world, entity).element_handle("list").unwrap();
-    let old_handles: Vec<UiElementId> = (1..=4)
+    let old_handles: Vec<UIElementId> = (1..=4)
         .map(|id| {
             canvas(&world, entity)
                 .collection_item_handle(list_id, &key(id), "row")
@@ -182,7 +182,7 @@ fn themed_collection_shrink_stay_grow_isolates_parked_slots_and_applies_new_them
         let state = canvas(&world, entity);
         for (&slot, &old_id) in parked.iter().zip(&old_handles[1..]) {
             assert!(state.view().live_node(slot).is_none(), "parked slot {slot} is not live");
-            assert_eq!(state.identify(slot), UiElementId::NONE);
+            assert_eq!(state.identify(slot), UIElementId::NONE);
             assert_eq!(state.resolve(old_id), Err(UIHandleRefusal::Stale));
             assert!(!state.shaped_text.contains_key(&slot));
             assert!(!state.shaped_text_keys.contains_key(&slot));
@@ -277,9 +277,9 @@ fn parked_slots_are_isolated_from_resize_popups_tooltips_fonts_and_stylesheet_re
         "<div id=\"list\" acacia-items=\"items\" acacia-item-template=\"row\"></div>",
         "</body></html>",
     );
-    let label = UiCollectionFieldId::from_name("label");
+    let label = UICollectionFieldId::from_name("label");
     let make =
-        |id: i64, text: &str| UiCollectionRecord::new(key(id), vec![(label, UIBindingValue::text(text.to_owned()))]);
+        |id: i64, text: &str| UICollectionRecord::new(key(id), vec![(label, UIBindingValue::text(text.to_owned()))]);
 
     let (mut world, entity) = input_canvas(markup, 400, 300);
     replace_presentation_collection(
@@ -324,7 +324,7 @@ fn parked_slots_are_isolated_from_resize_popups_tooltips_fonts_and_stylesheet_re
             state.view().live_node(hint2).is_none(),
             "tooltip hint of parked row is parked"
         );
-        assert_eq!(state.identify(hint2), UiElementId::NONE);
+        assert_eq!(state.identify(hint2), UIElementId::NONE);
         assert!(state.tooltip_node(row2).is_none());
         assert!(
             state
@@ -396,9 +396,9 @@ fn direct_rebind_within_reconcile_advances_identity_and_keeps_matching_shapes() 
         "<div id=\"list\" acacia-items=\"items\" acacia-item-template=\"row\"></div>",
         "</body></html>",
     );
-    let label = UiCollectionFieldId::from_name("label");
+    let label = UICollectionFieldId::from_name("label");
     let make =
-        |id: i64, text: &str| UiCollectionRecord::new(key(id), vec![(label, UIBindingValue::text(text.to_owned()))]);
+        |id: i64, text: &str| UICollectionRecord::new(key(id), vec![(label, UIBindingValue::text(text.to_owned()))]);
 
     let (mut world, entity) = input_canvas(markup, 400, 200);
     replace_presentation_collection(
@@ -465,7 +465,7 @@ fn generation_high_water_mark_survives_pool_drop_on_document_reload() {
     );
     let mut state = MountedUIInstance::new(Arc::new(crate::test_support::document(markup)), None);
     let list_id = state.element_handle("list").unwrap();
-    let rec = |id: i64| UiCollectionRecord::new(key(id), vec![]);
+    let rec = |id: i64| UICollectionRecord::new(key(id), vec![]);
 
     let mut seen_handles = Vec::new();
     let mut highest_gen = state.generation();
@@ -506,7 +506,7 @@ fn scaffold_rebuild_skips_parked_slots_and_reuse_rebuilds_cleanly() {
         "</style><template name=\"row\"><div id=\"row\" class=\"row\" acacia-item-key=\"$key\"></div></template>",
         "</head><body><div id=\"list\" acacia-items=\"items\" acacia-item-template=\"row\"></div></body></html>",
     );
-    let rec = |id: i64| UiCollectionRecord::new(key(id), vec![]);
+    let rec = |id: i64| UICollectionRecord::new(key(id), vec![]);
     let (mut world, entity) = input_canvas(markup, 300, 200);
     replace_presentation_collection(state_mut(&mut world, entity), collection(), vec![rec(1), rec(2)]).unwrap();
     settle(&mut world);
@@ -548,8 +548,8 @@ fn scaffold_rebuild_skips_parked_slots_and_reuse_rebuilds_cleanly() {
 fn reused_and_rebound_rows_suppress_transitions_and_start_keyframes_fresh() {
     #[derive(Default)]
     struct Recorded {
-        transitions: Vec<UiElementId>,
-        animations: Vec<(UiElementId, String)>,
+        transitions: Vec<UIElementId>,
+        animations: Vec<(UIElementId, String)>,
     }
 
     struct RecordingHost(&'static Mutex<Recorded>);
@@ -559,8 +559,8 @@ fn reused_and_rebound_rows_suppress_transitions_and_start_keyframes_fresh() {
     });
     static HOST: RecordingHost = RecordingHost(&RECORDED);
 
-    impl UiMotionHost for RecordingHost {
-        fn collect_canvas_transition_elements(&self, _world: &World, _canvas: Entity, out: &mut Vec<UiElementId>) {
+    impl UIMotionHost for RecordingHost {
+        fn collect_canvas_transition_elements(&self, _world: &World, _canvas: Entity, out: &mut Vec<UIElementId>) {
             out.clear();
         }
         fn reconcile_element_transitions(
@@ -568,9 +568,9 @@ fn reused_and_rebound_rows_suppress_transitions_and_start_keyframes_fresh() {
             _world: &mut World,
             _canvas: Entity,
             _clock: acacia_core::ClockId,
-            element: UiElementId,
+            element: UIElementId,
             _reduced_motion: bool,
-            candidates: &[UiTransitionCandidate],
+            candidates: &[UITransitionCandidate],
         ) {
             if !candidates.is_empty() {
                 self.0.lock().unwrap().transitions.push(element);
@@ -581,9 +581,9 @@ fn reused_and_rebound_rows_suppress_transitions_and_start_keyframes_fresh() {
             _world: &mut World,
             _canvas: Entity,
             _clock: acacia_core::ClockId,
-            element: UiElementId,
+            element: UIElementId,
             _reduced_motion: bool,
-            inputs: &[UiKeyframeTrackInput],
+            inputs: &[UIKeyframeTrackInput],
         ) {
             for input in inputs {
                 self.0.lock().unwrap().animations.push((element, input.name.clone()));
@@ -594,12 +594,12 @@ fn reused_and_rebound_rows_suppress_transitions_and_start_keyframes_fresh() {
             _world: &mut World,
             _canvas: Entity,
             _clock: acacia_core::ClockId,
-            _elements: &[UiElementId],
+            _elements: &[UIElementId],
         ) {
         }
         fn sync_canvas_clock(&self, _world: &mut World, _canvas: Entity, _clock: acacia_core::ClockId) {}
         fn clear_canvas(&self, _world: &mut World, _canvas: Entity) {}
-        fn prune_element(&self, _world: &mut World, _canvas: Entity, _element: UiElementId) {}
+        fn prune_element(&self, _world: &mut World, _canvas: Entity, _element: UIElementId) {}
         fn has_moving_tracks(&self, _world: &World, _canvas: Entity) -> bool {
             false
         }
@@ -618,14 +618,14 @@ fn reused_and_rebound_rows_suppress_transitions_and_start_keyframes_fresh() {
         "<div id=\"list\" acacia-items=\"items\" acacia-item-template=\"row\"></div>",
         "</body></html>",
     );
-    let cls = UiCollectionFieldId::from_name("cls");
+    let cls = UICollectionFieldId::from_name("cls");
     let make = |id: i64, classes: &str| {
-        UiCollectionRecord::new(key(id), vec![(cls, UIBindingValue::text(classes.to_owned()))])
+        UICollectionRecord::new(key(id), vec![(cls, UIBindingValue::text(classes.to_owned()))])
     };
 
     *RECORDED.lock().unwrap() = Recorded::default();
     let (mut world, entity) = input_canvas(markup, 300, 200);
-    world.insert_resource(UiMotionPort::new(&HOST));
+    world.insert_resource(UIMotionPort::new(&HOST));
 
     // Mount row 1 with opacity 0.25.
     replace_presentation_collection(state_mut(&mut world, entity), collection(), vec![make(1, "dim")]).unwrap();
@@ -637,7 +637,7 @@ fn reused_and_rebound_rows_suppress_transitions_and_start_keyframes_fresh() {
     let slot = canvas(&world, entity).resolve(row1_id).unwrap();
 
     // Direct rebind row 1 -> row 2 (opacity 1 + anim): must NOT admit a transition from row 1,
-    // and @keyframes starts fresh under row 2's new UiElementId.
+    // and @keyframes starts fresh under row 2's new UIElementId.
     *RECORDED.lock().unwrap() = Recorded::default();
     replace_presentation_collection(state_mut(&mut world, entity), collection(), vec![make(2, "anim")]).unwrap();
     settle(&mut world);
@@ -706,7 +706,7 @@ fn slot_order_child_order_and_css_order_stay_independent() {
         "</style><template name=\"row\"><div id=\"row\" class=\"row\" acacia-item-key=\"$key\"></div></template>",
         "</head><body><div id=\"list\" acacia-items=\"items\" acacia-item-template=\"row\"></div></body></html>",
     );
-    let rec = |id: i64| UiCollectionRecord::new(key(id), vec![]);
+    let rec = |id: i64| UICollectionRecord::new(key(id), vec![]);
     let (mut world, entity) = input_canvas(markup, 400, 100);
     replace_presentation_collection(
         state_mut(&mut world, entity),

@@ -3,9 +3,9 @@
 //! Enter, a button on Enter as it goes down or on Space as it comes back up.
 
 use super::*;
-use acacia_ui_api::UiPointerButton;
+use acacia_ui_api::UIPointerButton;
 
-const CLICK: (UiEventId, UiEventPhase) = (UiEventId::Click, UiEventPhase::End);
+const CLICK: (UIEventId, UIEventPhase) = (UIEventId::Click, UIEventPhase::End);
 
 const PAGE: &str = r#"<html><head><style>
 html, body { margin: 0; width: 200px; height: 200px; }
@@ -24,7 +24,7 @@ fn focus(world: &mut World, canvas: acacia_core::Entity, selector: &str) -> u32 
     node
 }
 
-fn click_facts(world: &World) -> acacia_ui_api::UiPointerFacts {
+fn click_facts(world: &World) -> acacia_ui_api::UIPointerFacts {
     let queue = world.resource::<acacia_events::EngineEventQueue>();
     let actions = queue.current_frame_ui_actions();
     let record = actions
@@ -32,7 +32,7 @@ fn click_facts(world: &World) -> acacia_ui_api::UiPointerFacts {
         .find(|record| record.event.what() == CLICK)
         .unwrap_or_else(|| panic!("click expected, got {:?}", frame_kinds(world)));
     match record.event.payload.data() {
-        Ok(UiActionPayloadData::Pointer(facts)) => facts,
+        Ok(UIActionPayloadData::Pointer(facts)) => facts,
         other => panic!("click carries pointer facts, got {other:?}"),
     }
 }
@@ -65,7 +65,7 @@ fn enter_clicks_a_focused_link_and_space_does_not() {
     let facts = click_facts(&world);
     assert_eq!(
         (facts.pointer, facts.button, facts.click_count),
-        (acacia_ui_api::UiPointerId::ZERO, UiPointerButton::None, 0)
+        (acacia_ui_api::UIPointerId::ZERO, UIPointerButton::None, 0)
     );
     assert_eq!([facts.window_x, facts.window_y], [0.0, 0.0]);
     hold_keys(&mut world, &[]);
@@ -114,7 +114,7 @@ fn space_on_a_checkbox_clicks_it_before_it_changes() {
     assert!(self::canvas(&world, canvas).is_checked(check));
     let kinds = frame_kinds(&world);
     let click = kinds.iter().position(|kind| *kind == CLICK).unwrap();
-    let change = kinds.iter().position(|kind| kind.0 == UiEventId::Change).unwrap();
+    let change = kinds.iter().position(|kind| kind.0 == UIEventId::Change).unwrap();
     assert!(click < change, "{kinds:?}");
 }
 
@@ -147,7 +147,7 @@ html, body { margin: 0; width: 200px; height: 200px; }
     let cmd = focus(&mut world, canvas, "#cmd");
     hold_keys(&mut world, &["Enter"]);
     assert_eq!(
-        addressed(&world, (UiEventId::Command, UiEventPhase::End)),
+        addressed(&world, (UIEventId::Command, UIEventPhase::End)),
         [(canvas, cmd)]
     );
     assert!(

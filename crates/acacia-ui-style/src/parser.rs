@@ -1,5 +1,5 @@
 use acacia_core::Color;
-use acacia_ui_api::{UiBackgroundRepeatStyle, UiFillRule, UiRadialGradientShape, UiStateId};
+use acacia_ui_api::{UIBackgroundRepeatStyle, UIFillRule, UIRadialGradientShape, UIStateId};
 use cssparser::{
     AtRuleParser, BasicParseErrorKind, CowRcStr, DeclarationParser, ParseError, ParseErrorKind, Parser,
     QualifiedRuleParser, RuleBodyItemParser, SourceLocation, StyleSheetParser, Token,
@@ -153,7 +153,7 @@ impl StyleRule {
             .all(|condition| condition.matches(containers, element))
     }
 
-    pub fn custom_states(&self) -> Vec<UiStateId> {
+    pub fn custom_states(&self) -> Vec<UIStateId> {
         let mut states = Vec::new();
         for selector in &self.selectors {
             selector.collect_custom_states(&mut states);

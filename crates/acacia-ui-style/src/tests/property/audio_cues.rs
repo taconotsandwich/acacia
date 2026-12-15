@@ -1,6 +1,6 @@
 use acacia_core::AssetId;
 use acacia_ui_api::audio_cue::AudioCueSource;
-use acacia_ui_api::{UiEventId, UiEventPhase};
+use acacia_ui_api::{UIEventId, UIEventPhase};
 
 use super::*;
 use crate::media::MediaEnvironment;
@@ -140,14 +140,14 @@ fn hover_selector_resolves_cues_and_volume_inherits_from_parent() {
     let idle_style = StyleResolver::resolve(&idle_dom, 0, Some(&panel_style), &sheets, ctx);
     let (click_src, click_vol) = idle_style
         .audio_cues
-        .effective_cue(UiEventId::Click, UiEventPhase::End)
+        .effective_cue(UIEventId::Click, UIEventPhase::End)
         .unwrap();
     assert_eq!(click_src, &AudioCueSource::Url("click.wav".to_owned()));
     assert!((click_vol - 0.25).abs() < 1e-6);
     assert!(
         idle_style
             .audio_cues
-            .get(UiEventId::Hover, UiEventPhase::Start)
+            .get(UIEventId::Hover, UIEventPhase::Start)
             .is_none()
     );
 
@@ -158,14 +158,14 @@ fn hover_selector_resolves_cues_and_volume_inherits_from_parent() {
     let hover_style = StyleResolver::resolve(&hover_dom, 0, Some(&panel_style), &sheets, ctx);
     let (hover_src, hover_vol) = hover_style
         .audio_cues
-        .effective_cue(UiEventId::Hover, UiEventPhase::Start)
+        .effective_cue(UIEventId::Hover, UIEventPhase::Start)
         .unwrap();
     assert_eq!(hover_src, &AudioCueSource::Url("hover.wav".to_owned()));
     assert!((hover_vol - 0.4).abs() < 1e-6);
     assert!(
         hover_style
             .audio_cues
-            .get(UiEventId::Click, UiEventPhase::End)
+            .get(UIEventId::Click, UIEventPhase::End)
             .is_none()
     );
 }
@@ -227,10 +227,10 @@ fn effective_cue_ignores_negative_or_non_finite_inherited_volume() {
     cues.set_slot(AudioCueSlot::Click, AudioCue::url("click.wav").with_volume(0.6));
 
     cues.volume = -0.5;
-    let (_, negative_vol) = cues.effective_cue(UiEventId::Click, UiEventPhase::End).unwrap();
+    let (_, negative_vol) = cues.effective_cue(UIEventId::Click, UIEventPhase::End).unwrap();
     assert!((negative_vol - 0.6).abs() < 1e-6, "negative volume: {negative_vol}");
 
     cues.volume = f32::INFINITY;
-    let (_, infinite_vol) = cues.effective_cue(UiEventId::Click, UiEventPhase::End).unwrap();
+    let (_, infinite_vol) = cues.effective_cue(UIEventId::Click, UIEventPhase::End).unwrap();
     assert!((infinite_vol - 0.6).abs() < 1e-6, "infinite volume: {infinite_vol}");
 }

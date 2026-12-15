@@ -9,9 +9,9 @@ fn set_level(app: &mut App, canvas: acacia_core::Entity, id: &str, shown: bool) 
         canvas,
         toggle,
         0,
-        UiEventKey::change(UiPropertyId::VALUE),
-        acacia_ui_api::UiActionModifiers::EMPTY,
-        UiActionPayload::new(UiActionPayloadData::Value(UiValue::boolean(shown)))
+        UIEventKey::change(UIPropertyId::VALUE),
+        acacia_ui_api::UIActionModifiers::EMPTY,
+        UIActionPayload::new(UIActionPayloadData::Value(UIValue::boolean(shown)))
     ));
     run_until_idle(app);
     run_until_idle(app);

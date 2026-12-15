@@ -2,10 +2,10 @@ use std::sync::{Arc, Mutex};
 
 use acacia_ecs::World;
 use acacia_events::EngineEventQueue;
-use acacia_ui_api::audio_cue::{AudioCueSource, UiAudioCuePlayer, UiAudioCuePort, UiAudioCueRequest};
+use acacia_ui_api::audio_cue::{AudioCueSource, UIAudioCuePlayer, UIAudioCuePort, UIAudioCueRequest};
 use acacia_ui_api::{
-    UiActionModifiers, UiActionPayloadData, UiEventId, UiEventPhase, UiPointerButton, UiPointerButtons, UiPointerFacts,
-    UiPointerId, UiPointerType, UiUnitScalar,
+    UIActionModifiers, UIActionPayloadData, UIEventId, UIEventPhase, UIPointerButton, UIPointerButtons, UIPointerFacts,
+    UIPointerId, UIPointerType, UIUnitScalar,
 };
 use acacia_ui_style::PseudoState;
 use acacia_window::PRIMARY_WINDOW_ID;
@@ -15,15 +15,15 @@ use crate::action_events::UIActionSource;
 use crate::audio_cue::ui_audio_cue_system;
 use crate::systems::push_ui_event;
 
-type RecordedCue = (u32, UiEventId, UiEventPhase, AudioCueSource, f32);
+type RecordedCue = (u32, UIEventId, UIEventPhase, AudioCueSource, f32);
 
 #[derive(Clone, Default)]
 struct CueProbe {
     calls: Arc<Mutex<Vec<RecordedCue>>>,
 }
 
-impl UiAudioCuePort for CueProbe {
-    fn play(&mut self, _world: &World, request: UiAudioCueRequest<'_>) {
+impl UIAudioCuePort for CueProbe {
+    fn play(&mut self, _world: &World, request: UIAudioCueRequest<'_>) {
         self.calls.lock().unwrap().push((
             request.node,
             request.event,
@@ -40,7 +40,7 @@ impl CueProbe {
     }
 }
 
-fn push_event(world: &mut World, entity: acacia_core::Entity, node: u32, event: UiEventId, phase: UiEventPhase) {
+fn push_event(world: &mut World, entity: acacia_core::Entity, node: u32, event: UIEventId, phase: UIEventPhase) {
     let store = world.resource::<UIDocumentStore>();
     let state = store.get(entity).unwrap();
     let source = UIActionSource::new(state, node);
@@ -53,17 +53,17 @@ fn push_event(world: &mut World, entity: acacia_core::Entity, node: u32, event: 
         source,
         PRIMARY_WINDOW_ID,
         event.at(phase),
-        UiActionModifiers::EMPTY,
-        UiActionPayloadData::Pointer(UiPointerFacts {
-            pointer: UiPointerId::new(1),
-            pointer_type: UiPointerType::Mouse,
-            button: UiPointerButton::Primary,
-            buttons: UiPointerButtons::EMPTY,
+        UIActionModifiers::EMPTY,
+        UIActionPayloadData::Pointer(UIPointerFacts {
+            pointer: UIPointerId::new(1),
+            pointer_type: UIPointerType::Mouse,
+            button: UIPointerButton::Primary,
+            buttons: UIPointerButtons::EMPTY,
             window_x: 0.0,
             window_y: 0.0,
             delta_x: 0.0,
             delta_y: 0.0,
-            pressure: UiUnitScalar::ZERO,
+            pressure: UIUnitScalar::ZERO,
             click_count: 1,
         }),
     );
@@ -98,7 +98,7 @@ fn dispatches_css_hover_click_and_inherited_volume_through_port() {
     let muted = node_index(&world, entity, "#muted");
 
     let probe = CueProbe::default();
-    world.insert_resource(UiAudioCuePlayer::with_port(probe.clone()));
+    world.insert_resource(UIAudioCuePlayer::with_port(probe.clone()));
 
     // Frame 1: Mount event had no matching cue, and cursor advances past Mount::Start.
     ui_audio_cue_system(&mut world);
@@ -114,22 +114,22 @@ fn dispatches_css_hover_click_and_inherited_volume_through_port() {
         node.mark_dirty(acacia_ui_layout::DirtyFlags::STYLE_DIRTY);
     }
     ui_style_resolution_system(&mut world);
-    push_event(&mut world, entity, btn, UiEventId::Hover, UiEventPhase::Start);
-    push_event(&mut world, entity, span, UiEventId::Click, UiEventPhase::End);
-    push_event(&mut world, entity, muted, UiEventId::Click, UiEventPhase::End);
+    push_event(&mut world, entity, btn, UIEventId::Hover, UIEventPhase::Start);
+    push_event(&mut world, entity, span, UIEventId::Click, UIEventPhase::End);
+    push_event(&mut world, entity, muted, UIEventId::Click, UIEventPhase::End);
     ui_audio_cue_system(&mut world);
 
     let calls = probe.take();
     assert_eq!(calls.len(), 2, "muted zero-volume cue must not dispatch");
     assert_eq!(calls[0].0, btn);
-    assert_eq!(calls[0].1, UiEventId::Hover);
-    assert_eq!(calls[0].2, UiEventPhase::Start);
+    assert_eq!(calls[0].1, UIEventId::Hover);
+    assert_eq!(calls[0].2, UIEventPhase::Start);
     assert_eq!(calls[0].3, AudioCueSource::Url("sfx/hover.wav".into()));
     assert!((calls[0].4 - 0.4).abs() < 1e-6);
 
     assert_eq!(calls[1].0, btn);
-    assert_eq!(calls[1].1, UiEventId::Click);
-    assert_eq!(calls[1].2, UiEventPhase::End);
+    assert_eq!(calls[1].1, UIEventId::Click);
+    assert_eq!(calls[1].2, UIEventPhase::End);
     assert_eq!(calls[1].3, AudioCueSource::Url("sfx/click.wav".into()));
     assert!((calls[1].4 - 0.2).abs() < 1e-6);
 
@@ -150,22 +150,22 @@ fn inline_style_cues_and_no_port_noop() {
     let btn = node_index(&world, entity, "#btn");
 
     // No port attached: graceful no-op while advancing cursor.
-    world.insert_resource(UiAudioCuePlayer::new());
+    world.insert_resource(UIAudioCuePlayer::new());
     world.resource_mut::<EngineEventQueue>().begin_frame();
-    push_event(&mut world, entity, btn, UiEventId::Click, UiEventPhase::End);
+    push_event(&mut world, entity, btn, UIEventId::Click, UIEventPhase::End);
     let expected_next = world.resource::<EngineEventQueue>().next_cursor();
     ui_audio_cue_system(&mut world);
-    assert_eq!(world.resource::<UiAudioCuePlayer>().cursor(), expected_next);
+    assert_eq!(world.resource::<UIAudioCuePlayer>().cursor(), expected_next);
 
     // Attach port on next frame: old event is NOT replayed, new event plays once (listener copy ignored).
     let probe = CueProbe::default();
-    world.resource_mut::<UiAudioCuePlayer>().set_port(probe.clone());
+    world.resource_mut::<UIAudioCuePlayer>().set_port(probe.clone());
     ui_audio_cue_system(&mut world);
     assert!(probe.take().is_empty());
 
     world.resource_mut::<EngineEventQueue>().begin_frame();
-    push_event(&mut world, entity, btn, UiEventId::Hover, UiEventPhase::Start);
-    push_event(&mut world, entity, btn, UiEventId::Click, UiEventPhase::End);
+    push_event(&mut world, entity, btn, UIEventId::Hover, UIEventPhase::Start);
+    push_event(&mut world, entity, btn, UIEventId::Click, UIEventPhase::End);
     ui_audio_cue_system(&mut world);
 
     let calls = probe.take();
@@ -174,21 +174,21 @@ fn inline_style_cues_and_no_port_noop() {
         calls[0],
         (
             btn,
-            UiEventId::Hover,
-            UiEventPhase::Start,
+            UIEventId::Hover,
+            UIEventPhase::Start,
             AudioCueSource::Url("sfx/h.wav".into()),
             0.5
         )
     );
-    assert_eq!(calls[1].1, UiEventId::Click);
+    assert_eq!(calls[1].1, UIEventId::Click);
     assert!((calls[1].4 - 0.3).abs() < 1e-6);
 }
 
 #[test]
 fn transition_and_animation_cues_fire_without_data_on() {
     use crate::action_events::UIActionQueueExt;
-    use acacia_ui_api::UiEventKey;
-    use acacia_ui_api::motion::{UiPropertyBackend, UiPropertyPort};
+    use acacia_ui_api::UIEventKey;
+    use acacia_ui_api::motion::{UIPropertyBackend, UIPropertyPort};
 
     let html = r#"<html><head><style>
         #box {
@@ -215,7 +215,7 @@ fn transition_and_animation_cues_fire_without_data_on() {
     let (mut world, entity) = input_canvas(html, 200, 200);
     crate::motion::ensure_property_port(&mut world);
     let probe = CueProbe::default();
-    world.insert_resource(UiAudioCuePlayer::with_port(probe.clone()));
+    world.insert_resource(UIAudioCuePlayer::with_port(probe.clone()));
 
     let boxed = node_index(&world, entity, "#box");
     let spin = node_index(&world, entity, "#spin");
@@ -241,15 +241,15 @@ fn transition_and_animation_cues_fire_without_data_on() {
 
     world.resource_mut::<EngineEventQueue>().begin_frame();
     ui_style_resolution_system(&mut world);
-    let backend: &'static dyn UiPropertyBackend = world.resource::<UiPropertyPort>().backend();
+    let backend: &'static dyn UIPropertyBackend = world.resource::<UIPropertyPort>().backend();
     backend.publish_motion_events(
         &mut world,
         entity,
         &[
-            (box_el, UiEventKey::transition(opacity_id, UiEventPhase::Start)),
-            (spin_el, UiEventKey::animation("fade", UiEventPhase::Start)),
-            (plain_el, UiEventKey::transition(opacity_id, UiEventPhase::Start)),
-            (plain_el, UiEventKey::animation("fade", UiEventPhase::Start)),
+            (box_el, UIEventKey::transition(opacity_id, UIEventPhase::Start)),
+            (spin_el, UIEventKey::animation("fade", UIEventPhase::Start)),
+            (plain_el, UIEventKey::transition(opacity_id, UIEventPhase::Start)),
+            (plain_el, UIEventKey::animation("fade", UIEventPhase::Start)),
         ],
     );
     assert!(
@@ -266,12 +266,12 @@ fn transition_and_animation_cues_fire_without_data_on() {
     assert!(
         started
             .iter()
-            .any(|c| c.0 == boxed && c.1 == UiEventId::Transition && c.2 == UiEventPhase::Start)
+            .any(|c| c.0 == boxed && c.1 == UIEventId::Transition && c.2 == UIEventPhase::Start)
     );
     assert!(
         started
             .iter()
-            .any(|c| c.0 == spin && c.1 == UiEventId::Animation && c.2 == UiEventPhase::Start)
+            .any(|c| c.0 == spin && c.1 == UIEventId::Animation && c.2 == UIEventPhase::Start)
     );
 
     world.resource_mut::<EngineEventQueue>().begin_frame();
@@ -279,9 +279,9 @@ fn transition_and_animation_cues_fire_without_data_on() {
         &mut world,
         entity,
         &[
-            (box_el, UiEventKey::transition(opacity_id, UiEventPhase::End)),
-            (spin_el, UiEventKey::animation("fade", UiEventPhase::End)),
-            (attr_el, UiEventKey::animation("fade", UiEventPhase::Cancel)),
+            (box_el, UIEventKey::transition(opacity_id, UIEventPhase::End)),
+            (spin_el, UIEventKey::animation("fade", UIEventPhase::End)),
+            (attr_el, UIEventKey::animation("fade", UIEventPhase::Cancel)),
         ],
     );
     ui_audio_cue_system(&mut world);
@@ -290,17 +290,17 @@ fn transition_and_animation_cues_fire_without_data_on() {
     assert!(
         ended
             .iter()
-            .any(|c| c.0 == boxed && c.1 == UiEventId::Transition && c.2 == UiEventPhase::End)
+            .any(|c| c.0 == boxed && c.1 == UIEventId::Transition && c.2 == UIEventPhase::End)
     );
     assert!(
         ended
             .iter()
-            .any(|c| c.0 == spin && c.1 == UiEventId::Animation && c.2 == UiEventPhase::End)
+            .any(|c| c.0 == spin && c.1 == UIEventId::Animation && c.2 == UIEventPhase::End)
     );
     assert!(ended.iter().any(|c| {
         c.0 == attr
-            && c.1 == UiEventId::Animation
-            && c.2 == UiEventPhase::Cancel
+            && c.1 == UIEventId::Animation
+            && c.2 == UIEventPhase::Cancel
             && c.3 == AudioCueSource::Url("sfx/a_cancel.wav".into())
     }));
 }

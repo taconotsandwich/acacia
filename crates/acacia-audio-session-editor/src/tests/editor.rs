@@ -14,11 +14,11 @@ use acacia_audio_session_editor::document::{AudioPanel, DocumentSession, PanelHo
 use acacia_editor_rs::native::{HostRequest, PresentationOperation};
 use acacia_editor_rs::ui::presentation;
 use acacia_editor_rs::ui::{
-    UiActionBatch, UiActionCursor, UiActionEvent, UiActionModifiers, UiActionPayload, UiActionPayloadData, UiBindingId,
-    UiCommandResult, UiCommandResultValue, UiCommandResultValueData, UiDirectResult, UiDocumentInstanceId, UiElementId,
-    UiEventId, UiEventKey, UiEventPhase, UiMessage, UiMessageRootKind, UiMessageWriter, UiOptionActionReadError,
-    UiPointerButton, UiPointerButtons, UiPointerFacts, UiPointerId, UiPointerType, UiPresentationCommandData,
-    UiPropertyId, UiPropertyValueData, UiUnitScalar, UiValue, UiValueData,
+    UIActionBatch, UIActionCursor, UIActionEvent, UIActionModifiers, UIActionPayload, UIActionPayloadData, UIBindingId,
+    UICommandResult, UICommandResultValue, UICommandResultValueData, UIDirectResult, UIDocumentInstanceId, UIElementId,
+    UIEventId, UIEventKey, UIEventPhase, UIMessage, UIMessageRootKind, UIMessageWriter, UIOptionActionReadError,
+    UIPointerButton, UIPointerButtons, UIPointerFacts, UIPointerId, UIPointerType, UIPresentationCommandData,
+    UIPropertyId, UIPropertyValueData, UIUnitScalar, UIValue, UIValueData,
 };
 use acacia_editor_rs::{EditorGui, EditorWindow, LinkedEditorSession, LinkedEditors, Value, editor_window, json};
 use acacia_script_rs::editor::menu_item;
@@ -54,11 +54,11 @@ impl EditorWindow for PanelWindow {
 }
 
 /// One action on an element of a window's document.
-type Played = (UiEventKey, &'static str);
+type Played = (UIEventKey, &'static str);
 
 #[derive(Clone)]
 enum QueuedAction {
-    Pointer(UiEventKey, &'static str),
+    Pointer(UIEventKey, &'static str),
     Text(&'static str, String),
 }
 
@@ -73,9 +73,9 @@ struct Shown {
     instance: u64,
     elements: Vec<String>,
     texts: BTreeMap<String, String>,
-    bindings: Vec<(UiBindingId, String)>,
+    bindings: Vec<(UIBindingId, String)>,
     refused: Option<String>,
-    refused_binding: Option<UiBindingId>,
+    refused_binding: Option<UIBindingId>,
 }
 
 impl Default for Shown {
@@ -98,16 +98,16 @@ impl Shown {
         if !self.presenting {
             return Err("This editor has no UI to present on".into());
         }
-        let parsed = UiMessage::parse(message).unwrap();
+        let parsed = UIMessage::parse(message).unwrap();
         let commands = parsed.presentation_commands().unwrap();
         let id = commands[0].command().unwrap();
         let value = match commands[0].data().unwrap() {
-            UiPresentationCommandData::TryGetDocumentInstance(_) => UiCommandResultValue::new(
-                UiCommandResultValueData::DocumentInstance(UiDocumentInstanceId::new(self.instance)),
+            UIPresentationCommandData::TryGetDocumentInstance(_) => UICommandResultValue::new(
+                UICommandResultValueData::DocumentInstance(UIDocumentInstanceId::new(self.instance)),
             ),
-            UiPresentationCommandData::TryFindElement(find) => {
+            UIPresentationCommandData::TryFindElement(find) => {
                 if !self.ready {
-                    UiCommandResultValue::none()
+                    UICommandResultValue::none()
                 } else {
                     let authored = parsed.string(find.authored_id).unwrap().to_owned();
                     let index = match self.elements.iter().position(|known| *known == authored) {
@@ -118,11 +118,11 @@ impl Shown {
                         }
                     };
                     let slot = u64::try_from(index).unwrap() + 1;
-                    UiCommandResultValue::new(UiCommandResultValueData::Element(UiElementId::new(slot, 1)))
+                    UICommandResultValue::new(UICommandResultValueData::Element(UIElementId::new(slot, 1)))
                 }
             }
-            UiPresentationCommandData::WriteControlProperty(set) if set.property == UiPropertyId::TEXT => {
-                let UiPropertyValueData::String(text) = set.value.data().unwrap() else {
+            UIPresentationCommandData::WriteControlProperty(set) if set.property == UIPropertyId::TEXT => {
+                let UIPropertyValueData::String(text) = set.value.data().unwrap() else {
                     panic!("text set as {:?}", set.value);
                 };
                 let index = usize::try_from(set.element.slot).unwrap() - 1;
@@ -131,23 +131,23 @@ impl Shown {
                 }
                 let text = parsed.string(text).unwrap().to_owned();
                 self.texts.insert(self.elements[index].clone(), text);
-                UiCommandResultValue::none()
+                UICommandResultValue::none()
             }
-            UiPresentationCommandData::TrySetBinding(set) => {
+            UIPresentationCommandData::TrySetBinding(set) => {
                 if self.refused_binding == Some(set.binding) {
                     return Err("The presentation cannot write binding".into());
                 }
-                if let Ok(UiValueData::Text(text)) = set.value.data() {
+                if let Ok(UIValueData::Text(text)) = set.value.data() {
                     let text = parsed.string(text).unwrap().to_owned();
                     self.bindings.push((set.binding, text));
                 }
-                UiCommandResultValue::none()
+                UICommandResultValue::none()
             }
-            _ => UiCommandResultValue::none(),
+            _ => UICommandResultValue::none(),
         };
-        let mut writer = UiMessageWriter::new(UiMessageRootKind::DirectResult);
-        let results = writer.push_list(&[UiCommandResult::served(id, value)]).unwrap();
-        Ok(writer.finish(&UiDirectResult { results }).unwrap())
+        let mut writer = UIMessageWriter::new(UIMessageRootKind::DirectResult);
+        let results = writer.push_list(&[UICommandResult::served(id, value)]).unwrap();
+        Ok(writer.finish(&UIDirectResult { results }).unwrap())
     }
 }
 
@@ -273,7 +273,7 @@ impl Editor {
 
     /// Refuse to write binding `name` from now on, or with `None`, refuse none.
     pub(crate) fn refuse_binding(&self, name: Option<&str>) {
-        self.shown.borrow_mut().refused_binding = name.map(UiBindingId::from_name);
+        self.shown.borrow_mut().refused_binding = name.map(UIBindingId::from_name);
     }
 
     /// Control whether `TryFindElement` finds elements or reports not mounted yet.
@@ -288,7 +288,7 @@ impl Editor {
 
     /// The text the presentation last wrote to the binding `name`.
     pub(crate) fn bound(&self, name: &str) -> Option<String> {
-        let binding = UiBindingId::from_name(name);
+        let binding = UIBindingId::from_name(name);
         self.shown
             .borrow()
             .bindings
@@ -330,7 +330,7 @@ impl Editor {
     pub(crate) fn click(&self, window: &str, target: &'static str) {
         self.actions
             .borrow_mut()
-            .push(QueuedAction::Pointer(UiEventId::Click.at(UiEventPhase::End), target));
+            .push(QueuedAction::Pointer(UIEventId::Click.at(UIEventPhase::End), target));
         self.call("windowPresent", json!({ window: 1 }));
     }
 
@@ -395,27 +395,27 @@ pub(crate) struct Action(Vec<u8>);
 impl Action {
     /// The text of the element `id` changed to `text`.
     pub(crate) fn typed(id: &str, text: &str) -> Self {
-        let mut writer = UiMessageWriter::new(UiMessageRootKind::ActionBatch);
+        let mut writer = UIMessageWriter::new(UIMessageRootKind::ActionBatch);
         let text = writer.push_str(text).unwrap();
-        let payload = UiActionPayload::new(UiActionPayloadData::Value(UiValue::text(text)));
-        let event = action_event(&mut writer, 0, UiEventKey::input(UiPropertyId::TEXT), id, payload);
+        let payload = UIActionPayload::new(UIActionPayloadData::Value(UIValue::text(text)));
+        let event = action_event(&mut writer, 0, UIEventKey::input(UIPropertyId::TEXT), id, payload);
         Self::of(writer, event)
     }
 
     /// The element `id` was clicked.
     pub(crate) fn clicked(id: &str) -> Self {
-        let mut writer = UiMessageWriter::new(UiMessageRootKind::ActionBatch);
-        let event = pointer(&mut writer, 0, UiEventId::Click.at(UiEventPhase::End), id);
+        let mut writer = UIMessageWriter::new(UIMessageRootKind::ActionBatch);
+        let event = pointer(&mut writer, 0, UIEventId::Click.at(UIEventPhase::End), id);
         Self::of(writer, event)
     }
 
-    fn of(mut writer: UiMessageWriter, event: UiActionEvent) -> Self {
+    fn of(mut writer: UIMessageWriter, event: UIActionEvent) -> Self {
         let events = writer.push_list(&[event]).unwrap();
         let bytes = writer
-            .finish(&UiActionBatch {
-                first_cursor: UiActionCursor::new(0),
-                next_cursor: UiActionCursor::new(1),
-                error: UiOptionActionReadError::none(),
+            .finish(&UIActionBatch {
+                first_cursor: UIActionCursor::new(0),
+                next_cursor: UIActionCursor::new(1),
+                error: UIOptionActionReadError::none(),
                 events,
             })
             .unwrap();
@@ -423,28 +423,28 @@ impl Action {
     }
 
     /// The action as a panel receives it.
-    pub(crate) fn event(&self) -> presentation::UiActionEvent<'_> {
-        let message = UiMessage::parse(&self.0).unwrap();
-        let batch = message.root::<UiActionBatch>().unwrap();
+    pub(crate) fn event(&self) -> presentation::UIActionEvent<'_> {
+        let message = UIMessage::parse(&self.0).unwrap();
+        let batch = message.root::<UIActionBatch>().unwrap();
         let event = message.list(batch.events).unwrap().remove(0);
-        presentation::UiActionEvent { event, message }
+        presentation::UIActionEvent { event, message }
     }
 }
 
 /// The actions from `cursor` on, as the editor's action stream answers a read.
 fn read_actions(actions: &[QueuedAction], cursor: u64) -> Vec<u8> {
-    let mut writer = UiMessageWriter::new(UiMessageRootKind::ActionBatch);
+    let mut writer = UIMessageWriter::new(UIMessageRootKind::ActionBatch);
     let events: Vec<_> = (cursor..)
         .zip(actions.iter().skip(usize::try_from(cursor).unwrap()))
         .map(|(sequence, entry)| match entry {
             QueuedAction::Pointer(event, id) => pointer(&mut writer, sequence, *event, id),
             QueuedAction::Text(id, text) => {
                 let text = writer.push_str(text).unwrap();
-                let payload = UiActionPayload::new(UiActionPayloadData::Value(UiValue::text(text)));
+                let payload = UIActionPayload::new(UIActionPayloadData::Value(UIValue::text(text)));
                 action_event(
                     &mut writer,
                     sequence,
-                    UiEventKey::input(UiPropertyId::TEXT),
+                    UIEventKey::input(UIPropertyId::TEXT),
                     id,
                     payload,
                 )
@@ -453,47 +453,47 @@ fn read_actions(actions: &[QueuedAction], cursor: u64) -> Vec<u8> {
         .collect();
     let events = writer.push_list(&events).unwrap();
     writer
-        .finish(&UiActionBatch {
-            first_cursor: UiActionCursor::new(cursor),
-            next_cursor: UiActionCursor::new(actions.len() as u64),
-            error: UiOptionActionReadError::none(),
+        .finish(&UIActionBatch {
+            first_cursor: UIActionCursor::new(cursor),
+            next_cursor: UIActionCursor::new(actions.len() as u64),
+            error: UIOptionActionReadError::none(),
             events,
         })
         .unwrap()
 }
 
 /// A primary mouse button's `event` on the element `id`.
-fn pointer(writer: &mut UiMessageWriter, sequence: u64, event: UiEventKey, id: &str) -> UiActionEvent {
-    let facts = UiPointerFacts {
-        pointer: UiPointerId::new(1),
-        pointer_type: UiPointerType::Mouse,
-        button: UiPointerButton::Primary,
-        buttons: UiPointerButtons::PRIMARY,
+fn pointer(writer: &mut UIMessageWriter, sequence: u64, event: UIEventKey, id: &str) -> UIActionEvent {
+    let facts = UIPointerFacts {
+        pointer: UIPointerId::new(1),
+        pointer_type: UIPointerType::Mouse,
+        button: UIPointerButton::Primary,
+        buttons: UIPointerButtons::PRIMARY,
         window_x: 0.0,
         window_y: 0.0,
         delta_x: 0.0,
         delta_y: 0.0,
-        pressure: UiUnitScalar::ONE,
+        pressure: UIUnitScalar::ONE,
         click_count: 1,
     };
-    let payload = UiActionPayload::new(UiActionPayloadData::Pointer(facts));
+    let payload = UIActionPayload::new(UIActionPayloadData::Pointer(facts));
     action_event(writer, sequence, event, id, payload)
 }
 
 fn action_event(
-    writer: &mut UiMessageWriter,
+    writer: &mut UIMessageWriter,
     sequence: u64,
-    event: UiEventKey,
+    event: UIEventKey,
     id: &str,
-    payload: UiActionPayload,
-) -> UiActionEvent {
-    let mut action = UiActionEvent::new(
+    payload: UIActionPayload,
+) -> UIActionEvent {
+    let mut action = UIActionEvent::new(
         1,
         sequence,
         1,
-        UiElementId::new(1, 1),
+        UIElementId::new(1, 1),
         event,
-        UiActionModifiers::EMPTY,
+        UIActionModifiers::EMPTY,
         payload,
     )
     .unwrap();

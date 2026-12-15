@@ -8,11 +8,11 @@
 //! A keyword is filed once for the whole engine rather than once per property
 //! that accepts it: the spelling is what carries the identity, and a property
 //! says which spellings it takes by publishing its own keyword list. That is
-//! what makes [`acacia_ui_api::UiKeywordId::from_spelling`] answer the same
+//! what makes [`acacia_ui_api::UIKeywordId::from_spelling`] answer the same
 //! number as the entry a manifest files the keyword under.
 
 use acacia_api_desc::DescriptorKey;
-use acacia_ui_api::{UiAuthoringEntryKind, UiAuthoringFragment, UiKeywordId};
+use acacia_ui_api::{UIAuthoringEntryKind, UIAuthoringFragment, UIKeywordId};
 
 use crate::property::registry::{longhands, shorthand_css_names};
 
@@ -96,37 +96,37 @@ const PSEUDO_ELEMENTS: &[&str] = &[
 ///
 /// Panics when a registry row or selector name is not a valid descriptor key,
 /// which would mean an entry could never be addressed by identity.
-pub fn style_authoring_fragment() -> UiAuthoringFragment {
+pub fn style_authoring_fragment() -> UIAuthoringFragment {
     let owner = DescriptorKey::new(STYLE_AUTHORING_OWNER).expect("style owner key");
-    let mut fragment = UiAuthoringFragment::new(owner, STYLE_AUTHORING_SCHEMA_VERSION);
+    let mut fragment = UIAuthoringFragment::new(owner, STYLE_AUTHORING_SCHEMA_VERSION);
     for descriptor in longhands() {
         fragment = fragment
-            .core_entry(UiAuthoringEntryKind::Property, descriptor.name(), CASCADE_SCENARIO)
+            .core_entry(UIAuthoringEntryKind::Property, descriptor.name(), CASCADE_SCENARIO)
             .expect("longhand names are descriptor keys");
     }
     for name in shorthand_css_names() {
         fragment = fragment
-            .core_entry(UiAuthoringEntryKind::Shorthand, name, CASCADE_SCENARIO)
+            .core_entry(UIAuthoringEntryKind::Shorthand, name, CASCADE_SCENARIO)
             .expect("shorthand names are descriptor keys");
     }
     for spelling in keyword_spellings() {
         fragment = fragment
-            .core_entry(UiAuthoringEntryKind::Keyword, spelling, CASCADE_SCENARIO)
+            .core_entry(UIAuthoringEntryKind::Keyword, spelling, CASCADE_SCENARIO)
             .expect("keyword spellings are descriptor keys");
     }
     for name in SELECTORS {
         fragment = fragment
-            .core_entry(UiAuthoringEntryKind::Selector, *name, SELECTOR_SCENARIO)
+            .core_entry(UIAuthoringEntryKind::Selector, *name, SELECTOR_SCENARIO)
             .expect("selector names are descriptor keys");
     }
     for name in PSEUDO_CLASSES {
         fragment = fragment
-            .core_entry(UiAuthoringEntryKind::PseudoClass, *name, SELECTOR_SCENARIO)
+            .core_entry(UIAuthoringEntryKind::PseudoClass, *name, SELECTOR_SCENARIO)
             .expect("pseudo-class names are descriptor keys");
     }
     for name in PSEUDO_ELEMENTS {
         fragment = fragment
-            .core_entry(UiAuthoringEntryKind::PseudoElement, *name, SELECTOR_SCENARIO)
+            .core_entry(UIAuthoringEntryKind::PseudoElement, *name, SELECTOR_SCENARIO)
             .expect("pseudo-element names are descriptor keys");
     }
     fragment
@@ -152,8 +152,8 @@ pub fn keyword_spellings() -> Vec<&'static str> {
 /// A keyword is one entry in the manifest and one number everywhere, so this
 /// is the same identity [`style_authoring_fragment`] files it under and the
 /// one a generated language surface publishes.
-pub fn keyword_identity(spelling: &str) -> UiKeywordId {
-    UiKeywordId::from_spelling(spelling)
+pub fn keyword_identity(spelling: &str) -> UIKeywordId {
+    UIKeywordId::from_spelling(spelling)
 }
 
 #[cfg(test)]

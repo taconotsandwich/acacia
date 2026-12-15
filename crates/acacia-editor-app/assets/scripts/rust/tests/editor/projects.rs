@@ -137,8 +137,8 @@ fn project_confirm_submits_one_draft_and_locks_the_form_until_completion() {
     thread.stop().unwrap();
 }
 
-fn row_text(row: &acacia_ui_mount::UiCollectionRecord, field: &str) -> String {
-    row.field(acacia_ui_api::UiCollectionFieldId::from_name(field))
+fn row_text(row: &acacia_ui_mount::UICollectionRecord, field: &str) -> String {
+    row.field(acacia_ui_api::UICollectionFieldId::from_name(field))
         .and_then(acacia_ui_mount::UIBindingValue::as_text)
         .unwrap_or_default()
         .to_string()
@@ -244,7 +244,7 @@ fn template_cards_and_the_footer_keep_the_design_spacing() {
         18.0,
         "14 px row gap and 4 px footer padding"
     );
-    let middle = |rect: acacia_ui_api::UiElementRect| rect.y + rect.height.get() / 2.0;
+    let middle = |rect: acacia_ui_api::UIElementRect| rect.y + rect.height.get() / 2.0;
     assert_eq!(middle(target), middle(confirm), "the path is level with the buttons");
     app.shutdown().unwrap();
     thread.stop().unwrap();

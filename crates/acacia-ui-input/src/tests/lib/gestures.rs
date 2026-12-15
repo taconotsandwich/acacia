@@ -9,16 +9,16 @@
 
 /// The elements this frame completed a click on with a pointer of `pointer`,
 /// in order. A click by touch is a tap; one by mouse is not.
-fn frame_clicks(world: &World, pointer: UiPointerType) -> Vec<u32> {
+fn frame_clicks(world: &World, pointer: UIPointerType) -> Vec<u32> {
     world
         .resource::<acacia_events::EngineEventQueue>()
         .current_frame_ui_actions()
         .iter()
-        .filter(|record| record.event.what() == (UiEventId::Click, UiEventPhase::End))
+        .filter(|record| record.event.what() == (UIEventId::Click, UIEventPhase::End))
         .filter(|record| {
             matches!(
                 record.event.payload.data(),
-                Ok(UiActionPayloadData::Pointer(facts)) if facts.pointer_type == pointer
+                Ok(UIActionPayloadData::Pointer(facts)) if facts.pointer_type == pointer
             )
         })
         .map(|record| record.node)
@@ -26,7 +26,7 @@ fn frame_clicks(world: &World, pointer: UiPointerType) -> Vec<u32> {
 }
 
 /// The node and pinch this frame's first action of `kind` reports.
-fn frame_pinch(world: &World, kind: (UiEventId, UiEventPhase)) -> (u32, acacia_ui_api::UiActionPinch) {
+fn frame_pinch(world: &World, kind: (UIEventId, UIEventPhase)) -> (u32, acacia_ui_api::UIActionPinch) {
     let stream = world.resource::<acacia_events::EngineEventQueue>();
     let actions = stream.current_frame_ui_actions();
     let record = actions
@@ -34,7 +34,7 @@ fn frame_pinch(world: &World, kind: (UiEventId, UiEventPhase)) -> (u32, acacia_u
         .find(|record| record.event.what() == kind)
         .unwrap_or_else(|| panic!("{kind:?} should be published, got {:?}", frame_kinds(world)));
     match record.event.payload.data() {
-        Ok(UiActionPayloadData::Pinch(pinch)) => (record.node, pinch),
+        Ok(UIActionPayloadData::Pinch(pinch)) => (record.node, pinch),
         other => panic!("a pinch action must carry a pinch, got {other:?}"),
     }
 }
@@ -50,12 +50,12 @@ fn a_contact_that_lifts_where_it_landed_taps() {
     route_frame(&mut world);
 
     assert_eq!(
-        frame_clicks(&world, UiPointerType::Touch),
+        frame_clicks(&world, UIPointerType::Touch),
         vec![surface],
         "a contact that lifts where it landed taps the element it landed on"
     );
     assert!(
-        frame_clicks(&world, UiPointerType::Mouse).is_empty(),
+        frame_clicks(&world, UIPointerType::Mouse).is_empty(),
         "a direct pointer taps; only an indirect one clicks"
     );
 }
@@ -70,8 +70,8 @@ fn a_mouse_click_is_never_reported_as_a_tap() {
     route_frame(&mut world);
 
     assert!(
-        !frame_clicks(&world, UiPointerType::Mouse).is_empty()
-            && frame_clicks(&world, UiPointerType::Touch).is_empty(),
+        !frame_clicks(&world, UIPointerType::Mouse).is_empty()
+            && frame_clicks(&world, UIPointerType::Touch).is_empty(),
         "an indirect pointer completes a click, not a tap, got {:?}",
         frame_kinds(&world)
     );
@@ -93,7 +93,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 
     let kinds = frame_kinds(&world);
     assert!(
-        kinds.contains(&(UiEventId::Command, UiEventPhase::End)),
+        kinds.contains(&(UIEventId::Command, UIEventPhase::End)),
         "a tap publishes the authored command a click would, got {kinds:?}"
     );
     assert_eq!(
@@ -120,11 +120,11 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relativ
 
     let kinds = frame_kinds(&world);
     assert!(
-        kinds.contains(&(UiEventId::Command, UiEventPhase::End)),
+        kinds.contains(&(UIEventId::Command, UIEventPhase::End)),
         "a finger that lifts inside the control it pressed taps it, got {kinds:?}"
     );
     assert_eq!(
-        frame_clicks(&world, UiPointerType::Touch),
+        frame_clicks(&world, UIPointerType::Touch),
         vec![label],
         "the tap names the element it landed on"
     );
@@ -145,8 +145,8 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relativ
 
     let kinds = frame_kinds(&world);
     assert!(
-        frame_clicks(&world, UiPointerType::Touch).is_empty()
-            && !kinds.contains(&(UiEventId::Command, UiEventPhase::End)),
+        frame_clicks(&world, UIPointerType::Touch).is_empty()
+            && !kinds.contains(&(UIEventId::Command, UIEventPhase::End)),
         "a finger that lifts off the control it pressed does not tap it, got {kinds:?}"
     );
 }
@@ -161,7 +161,7 @@ fn a_contact_that_travels_pans_and_never_taps() {
     drive_contacts(&mut world, &[(1, [120.0, 60.0], true)]);
     route_frame(&mut world);
 
-    let (node, start) = frame_pan(&world, (UiEventId::Pan, UiEventPhase::Start));
+    let (node, start) = frame_pan(&world, (UIEventId::Pan, UIEventPhase::Start));
     assert_eq!(node, surface, "the pan names the element it started on");
     assert_eq!(
         [start.delta_x, start.delta_y],
@@ -171,7 +171,7 @@ fn a_contact_that_travels_pans_and_never_taps() {
 
     drive_contacts(&mut world, &[(1, [120.0, 100.0], true)]);
     route_frame(&mut world);
-    let (_node, moved) = frame_pan(&world, (UiEventId::Pan, UiEventPhase::Update));
+    let (_node, moved) = frame_pan(&world, (UIEventId::Pan, UIEventPhase::Update));
     assert_eq!(
         [moved.delta_x, moved.delta_y],
         [0.0, 40.0],
@@ -182,11 +182,11 @@ fn a_contact_that_travels_pans_and_never_taps() {
     route_frame(&mut world);
     let kinds = frame_kinds(&world);
     assert!(
-        kinds.contains(&(UiEventId::Pan, UiEventPhase::End)),
+        kinds.contains(&(UIEventId::Pan, UIEventPhase::End)),
         "lifting the contact ends the pan, got {kinds:?}"
     );
     assert!(
-        frame_clicks(&world, UiPointerType::Touch).is_empty(),
+        frame_clicks(&world, UIPointerType::Touch).is_empty(),
         "a contact that panned is spent: its release is not a tap, got {kinds:?}"
     );
 }
@@ -195,7 +195,7 @@ fn a_contact_that_travels_pans_and_never_taps() {
 fn an_element_that_permits_no_gesture_never_pans() {
     let kinds = drag_starts_pan("touch-action: none;", "", [120.0, 20.0], [120.0, 100.0]);
     assert!(
-        !kinds.contains(&(UiEventId::Pan, UiEventPhase::Start)),
+        !kinds.contains(&(UIEventId::Pan, UIEventPhase::Start)),
         "`touch-action: none` refuses the pan, got {kinds:?}"
     );
 }
@@ -212,12 +212,12 @@ fn touch_action_is_the_intersection_up_the_tree() {
     // permits.
     let across = drag_starts_pan("touch-action: pan-x;", "", [40.0, 40.0], [140.0, 40.0]);
     assert!(
-        across.contains(&(UiEventId::Pan, UiEventPhase::Start)),
+        across.contains(&(UIEventId::Pan, UIEventPhase::Start)),
         "the axis the ancestor permits still pans, got {across:?}"
     );
     let down = drag_starts_pan("touch-action: pan-x;", "", [40.0, 40.0], [40.0, 140.0]);
     assert!(
-        !down.contains(&(UiEventId::Pan, UiEventPhase::Start)),
+        !down.contains(&(UIEventId::Pan, UIEventPhase::Start)),
         "a child cannot re-permit the axis its ancestor forbade, got {down:?}"
     );
 }
@@ -240,7 +240,7 @@ fn two_contacts_that_spread_pinch_the_element_holding_both() {
     );
     route_frame(&mut world);
 
-    let (node, start) = frame_pinch(&world, (UiEventId::Pinch, UiEventPhase::Start));
+    let (node, start) = frame_pinch(&world, (UIEventId::Pinch, UIEventPhase::Start));
     assert_eq!(node, surface, "the pinch names the element holding both");
     assert_eq!(
         (start.scale, start.center_x, start.center_y),
@@ -253,7 +253,7 @@ fn two_contacts_that_spread_pinch_the_element_holding_both() {
         &[(1, [10.0, 10.0], true), (2, [150.0, 150.0], true)],
     );
     route_frame(&mut world);
-    let (_node, moved) = frame_pinch(&world, (UiEventId::Pinch, UiEventPhase::Update));
+    let (_node, moved) = frame_pinch(&world, (UIEventId::Pinch, UIEventPhase::Update));
     // The contacts opened 120 apart on each axis and are now 140 apart.
     assert!(
         (moved.scale - 140.0 / 120.0).abs() < 1e-3,
@@ -266,7 +266,7 @@ fn two_contacts_that_spread_pinch_the_element_holding_both() {
         &[(1, [10.0, 10.0], false), (2, [150.0, 150.0], true)],
     );
     route_frame(&mut world);
-    let (_node, ended) = frame_pinch(&world, (UiEventId::Pinch, UiEventPhase::End));
+    let (_node, ended) = frame_pinch(&world, (UIEventId::Pinch, UIEventPhase::End));
     assert_eq!(
         ended.scale, moved.scale,
         "the end reports where the pinch left off"
@@ -282,7 +282,7 @@ fn a_forming_pinch_cancels_the_pan_one_of_its_contacts_started() {
     drive_contacts(&mut world, &[(1, [40.0, 130.0], true)]);
     route_frame(&mut world);
     assert!(
-        frame_kinds(&world).contains(&(UiEventId::Pan, UiEventPhase::Start)),
+        frame_kinds(&world).contains(&(UIEventId::Pan, UIEventPhase::Start)),
         "the first contact pans on its own"
     );
 
@@ -301,10 +301,10 @@ fn a_forming_pinch_cancels_the_pan_one_of_its_contacts_started() {
     let kinds = frame_kinds(&world);
     let cancelled = kinds
         .iter()
-        .position(|kind| *kind == (UiEventId::Pan, UiEventPhase::Cancel));
+        .position(|kind| *kind == (UIEventId::Pan, UIEventPhase::Cancel));
     let pinched = kinds
         .iter()
-        .position(|kind| *kind == (UiEventId::Pinch, UiEventPhase::Start));
+        .position(|kind| *kind == (UIEventId::Pinch, UIEventPhase::Start));
     assert!(
         matches!((cancelled, pinched), (Some(cancelled), Some(pinched)) if cancelled < pinched),
         "the pan is cancelled before the pinch it lost to opens, got {kinds:?}"
@@ -328,7 +328,7 @@ fn an_element_that_forbids_pinching_never_pinches() {
 
     let kinds = frame_kinds(&world);
     assert!(
-        !kinds.contains(&(UiEventId::Pinch, UiEventPhase::Start)),
+        !kinds.contains(&(UIEventId::Pinch, UIEventPhase::Start)),
         "an element that permits only panning is never pinched, got {kinds:?}"
     );
 }
@@ -350,7 +350,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 
     let kinds = frame_kinds(&world);
     assert!(
-        !kinds.contains(&(UiEventId::Pan, UiEventPhase::Start)),
+        !kinds.contains(&(UIEventId::Pan, UIEventPhase::Start)),
         "the UA sheet gives a slider `touch-action: none`, so its drag is not a pan, got {kinds:?}"
     );
     let value: f32 = canvas(&world, entity)

@@ -223,7 +223,7 @@ internal static partial class ScriptDispatchPacket
     }
 
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
-    private static Exception? DispatchUiEvent(ReadOnlySpan<byte> payload, out uint outcome)
+    private static Exception? DispatchUIEvent(ReadOnlySpan<byte> payload, out uint outcome)
     {
         if (payload.Length < 8)
             throw new InvalidDataException("Truncated UI dispatch batch.");
@@ -233,21 +233,21 @@ internal static partial class ScriptDispatchPacket
         if ((outcome & ~7U) != 0 || count == 0 || actionOffset > payload.Length)
             throw new InvalidDataException("Invalid UI dispatch batch.");
         ReadOnlySpan<byte> actionBytes = payload[actionOffset..];
-        if (actionBytes.Length < UI.UiAbi.UiActionEvent.Size)
+        if (actionBytes.Length < UI.UIAbi.UIActionEvent.Size)
             throw new InvalidDataException("Truncated UI dispatch action.");
-        var action = UI.UiWire.ReadEngineUiEvent(actionBytes, ReadUInt64LittleEndian(actionBytes), 0);
+        var action = UI.UIWire.ReadEngineUIEvent(actionBytes, ReadUInt64LittleEndian(actionBytes), 0);
         for (int i = 0; i < count; i++)
         {
             var call = payload[(8 + 16 * i)..];
-            var id = new UI.UiListenerId(ReadUInt64LittleEndian(call));
+            var id = new UI.UIListenerId(ReadUInt64LittleEndian(call));
             uint passive = ReadUInt32LittleEndian(call[8..]);
             uint once = ReadUInt32LittleEndian(call[12..]);
             if (id.Value == 0 || passive > 1 || once > 1)
                 throw new InvalidDataException("Invalid UI listener delivery.");
-            if ((outcome & UI.UiEvent.Immediate) != 0 ||
-                !UI.UiPresentation.TryGetListener(id, once != 0, out var listener) || listener is null)
+            if ((outcome & UI.UIEvent.Immediate) != 0 ||
+                !UI.UIPresentation.TryGetListener(id, once != 0, out var listener) || listener is null)
                 continue;
-            var evt = new UI.UiEvent(action, passive != 0, outcome);
+            var evt = new UI.UIEvent(action, passive != 0, outcome);
             Exception? fatal = InvokeManagedEntry("UI event listener", 0, () => listener(evt));
             outcome = evt.Outcome;
             if (fatal is not null)

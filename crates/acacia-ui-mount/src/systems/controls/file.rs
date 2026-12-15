@@ -12,7 +12,7 @@
 use std::path::{Path, PathBuf};
 
 use acacia_ui_api::{
-    UiActionModifiers, UiActionPayloadData, UiCommandError, UiEventId, UiEventKey, UiEventPhase, UiPropertyId, UiValue,
+    UIActionModifiers, UIActionPayloadData, UICommandError, UIEventId, UIEventKey, UIEventPhase, UIPropertyId, UIValue,
 };
 use acacia_ui_layout::DirtyFlags;
 use acacia_window::{WindowFileDialogId, WindowId};
@@ -147,9 +147,9 @@ pub fn choose(state: &mut MountedUIInstance, input: u32, mut paths: Vec<PathBuf>
 
 /// Write `text` as `input`'s value from a script. Only the empty string
 /// may be written, and it empties the input; HTML throws on anything else.
-pub fn set_value(state: &mut MountedUIInstance, input: u32, text: &str) -> Result<bool, UiCommandError> {
+pub fn set_value(state: &mut MountedUIInstance, input: u32, text: &str) -> Result<bool, UICommandError> {
     if !text.is_empty() {
-        return Err(UiCommandError::WrongValueKind);
+        return Err(UICommandError::WrongValueKind);
     }
     Ok(choose(state, input, Vec::new()))
 }
@@ -183,8 +183,8 @@ pub fn push_value_event(
     state: &MountedUIInstance,
     canvas: acacia_core::Entity,
     input: u32,
-    key: UiEventKey,
-    modifiers: UiActionModifiers,
+    key: UIEventKey,
+    modifiers: UIActionModifiers,
 ) {
     let Some(stream) = stream else {
         return;
@@ -200,7 +200,7 @@ pub fn push_value_event(
         state.target_window,
         key,
         modifiers,
-        UiActionPayloadData::Value(UiValue::text(text)),
+        UIActionPayloadData::Value(UIValue::text(text)),
     );
 }
 
@@ -213,12 +213,12 @@ pub fn push_cancel(
     canvas: acacia_core::Entity,
     input: u32,
 ) {
-    let key = UiEventKey {
-        id: UiEventId::Input,
-        phase: UiEventPhase::Cancel,
-        subject: UiPropertyId::VALUE.value(),
+    let key = UIEventKey {
+        id: UIEventId::Input,
+        phase: UIEventPhase::Cancel,
+        subject: UIPropertyId::VALUE.value(),
     };
-    push_value_event(stream, state, canvas, input, key, UiActionModifiers::EMPTY);
+    push_value_event(stream, state, canvas, input, key, UIActionModifiers::EMPTY);
 }
 
 /// Show `input` holding nothing, when it is a file input: a node that comes

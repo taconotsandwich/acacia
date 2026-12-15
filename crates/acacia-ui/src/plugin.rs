@@ -10,11 +10,11 @@ use acacia_ui_text::{FontSystem, GlyphAtlas};
 use acacia_window::WindowAccessibility;
 
 use acacia_events::EngineEventQueue;
-use acacia_ui_api::audio_cue::UiAudioCuePlayer;
+use acacia_ui_api::audio_cue::UIAudioCuePlayer;
 use acacia_ui_api::input_port::{
     INPUT_EARLY_UI_CONTEXT_SYNC_SET, INPUT_LATE_UI_CONTEXT_SYNC_SET, INPUT_POLL_SET, UI_EARLY_CURSOR_SYNC_SET,
     UI_EARLY_INPUT_SET, UI_LATE_CONTEXT_CLAIMS_SET, UI_LATE_CURSOR_SYNC_SET, UI_POST_CURSOR_SET,
-    UI_WINDOW_INPUT_FEED_SET, UiInputPort,
+    UI_WINDOW_INPUT_FEED_SET, UIInputPort,
 };
 use acacia_ui_api::motion::{TWEEN_LATE_ADVANCE_SET, UI_POST_STYLE_SET, UI_PRE_STYLE_SET, UI_STYLE_SET};
 use acacia_ui_core::CompiledUIDocumentLoader;
@@ -26,7 +26,7 @@ use acacia_ui_mount::extension::{UIExtensionAttachments, UIMountedExtensions, ui
 use acacia_ui_mount::mounted::UIDocumentStore;
 use acacia_ui_mount::screen_flow::{UIKeyboardInsets, UIScreenStack};
 use acacia_ui_script::{
-    UIScriptActionCursor, UIScriptCommandResults, UiPresentationCommands, UiPresentationSnapshot,
+    UIPresentationCommands, UIPresentationSnapshot, UIScriptActionCursor, UIScriptCommandResults,
     ui_script_action_publish_system, ui_script_command_system, ui_script_snapshot_system,
 };
 use {
@@ -97,11 +97,11 @@ fn build_ui_plugin(app: &mut App, overlay_target: &'static str) {
     // in the action stream. They exist whether or not a script host is
     // assembled, so a direct Rust caller reaches the same surface a script
     // does and the two are never two different things.
-    app.add_resource(UiPresentationCommands::new());
-    app.add_resource(UiPresentationSnapshot::new());
+    app.add_resource(UIPresentationCommands::new());
+    app.add_resource(UIPresentationSnapshot::new());
     app.add_resource(UIScriptActionCursor::new());
     app.add_resource(UIScriptCommandResults::default());
-    app.world.register_event::<acacia_ui_script::UiActionEvent>();
+    app.world.register_event::<acacia_ui_script::UIActionEvent>();
     if app.world.get_resource::<UIDocumentAssets>().is_none() {
         app.add_resource(UIDocumentAssets::new());
     }
@@ -119,13 +119,13 @@ fn build_ui_plugin(app: &mut App, overlay_target: &'static str) {
     }
     app.add_resource(UIFrameContext::default());
     // Routing reads the pointers a window reports and exchanges input claims
-    // and cursor requests with `acacia-input` through `UiInputPort` when
+    // and cursor requests with `acacia-input` through `UIInputPort` when
     // `InputPlugin` is installed; a headless or render-only world still owns
     // those ports so systems never panic when `InputPlugin` is absent.
-    if let Some(port) = app.world.get_resource_mut::<UiInputPort>() {
+    if let Some(port) = app.world.get_resource_mut::<UIInputPort>() {
         port.ui_installed = true;
     } else {
-        let mut port = UiInputPort::default();
+        let mut port = UIInputPort::default();
         port.ui_installed = true;
         app.add_resource(port);
     }
@@ -169,8 +169,8 @@ fn build_ui_plugin(app: &mut App, overlay_target: &'static str) {
     // Engine packages register their descriptors here; a canvas refuses to
     // mount a document that needs a package this runtime was not assembled
     // with.
-    if app.world.get_resource::<UiAudioCuePlayer>().is_none() {
-        app.add_resource(UiAudioCuePlayer::new());
+    if app.world.get_resource::<UIAudioCuePlayer>().is_none() {
+        app.add_resource(UIAudioCuePlayer::new());
     }
     if app
         .world

@@ -9,7 +9,7 @@ mod slot;
 mod table;
 
 use acacia_api_desc::DescriptorKey;
-use acacia_ui_api::{UiAuthoringEntryKind, UiAuthoringFragment, UiAuthoringManifest};
+use acacia_ui_api::{UIAuthoringEntryKind, UIAuthoringFragment, UIAuthoringManifest};
 use acacia_ui_core::compiled::{CompiledNodeId, CompiledNodeKind, CompiledUIDocument};
 use acacia_ui_style::{CssDropReason, CssProperty};
 
@@ -21,16 +21,16 @@ use crate::manifest::assemble_authoring_manifest;
 /// project selects.
 const PACKAGE_OWNER: &str = "acacia-test-package";
 
-fn manifest() -> UiAuthoringManifest {
+fn manifest() -> UIAuthoringManifest {
     assemble_authoring_manifest(&[]).expect("the engine's own fragments merge")
 }
 
-fn manifest_with_package() -> UiAuthoringManifest {
+fn manifest_with_package() -> UIAuthoringManifest {
     let owner = DescriptorKey::new(PACKAGE_OWNER).expect("the package key is valid");
     let extension = DescriptorKey::new("acacia-test-package.ui").expect("the extension key is valid");
-    let fragment = UiAuthoringFragment::new(owner, u32::MAX)
+    let fragment = UIAuthoringFragment::new(owner, u32::MAX)
         .with_runtime_extension(extension)
-        .package_entry(UiAuthoringEntryKind::Element, "gizmo", "test_package_ui")
+        .package_entry(UIAuthoringEntryKind::Element, "gizmo", "test_package_ui")
         .expect("gizmo is a descriptor name");
     assemble_authoring_manifest(&[fragment]).expect("one package merges with the engine")
 }

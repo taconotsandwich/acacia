@@ -94,7 +94,7 @@ impl<T: ComponentEditor> InspectorGui<T> {
     }
     pub fn on_action<F>(&self, element: &str, handler: F) -> Result<(), EditorGuiError>
     where
-        F: Fn(&T, &Self, UiActionEvent<'_>) -> Result<(), Box<dyn std::error::Error + Send + Sync>> + 'static,
+        F: Fn(&T, &Self, UIActionEvent<'_>) -> Result<(), Box<dyn std::error::Error + Send + Sync>> + 'static,
     {
         let gui = self.clone();
         self.gui
@@ -112,7 +112,7 @@ impl<T: ComponentEditor> InspectorGuiInstance for ComponentGui<T> {
             .create_inspector_gui(&self.gui)
             .map_err(|error| error.to_string())
     }
-    fn action(&mut self, action: UiActionEvent<'_>) -> Result<(), String> {
+    fn action(&mut self, action: UIActionEvent<'_>) -> Result<(), String> {
         self.gui.gui.dispatch(&mut self.value.clone(), action)
     }
 }

@@ -60,7 +60,7 @@ fn authored_tabs_address_their_panel_and_native_window() {
         &mut app,
         entity,
         source,
-        acacia_ui_api::UiEventId::Command.at(acacia_ui_api::UiEventPhase::End),
+        acacia_ui_api::UIEventId::Command.at(acacia_ui_api::UIEventPhase::End),
     );
     let requests = std::mem::take(&mut app.world.resource_mut::<EditorDock>().requests);
     assert_eq!(requests.len(), 1);
@@ -198,11 +198,11 @@ fn open_panel_window(
     (leaf.x, leaf.y, leaf.w, leaf.h) = (0.0, 0.0, 520.0, 620.0);
     frame.splitters.clear();
     app.world.resource_mut::<EditorDock>().frames.insert(window.0, frame);
-    let document = app.world.get_component::<UiCanvas>(main).unwrap().document.clone();
+    let document = app.world.get_component::<UICanvas>(main).unwrap().document.clone();
     let canvas = app.world.spawn();
     app.world.add_component(
         canvas,
-        UiCanvas {
+        UICanvas {
             document,
             mode: acacia_ui_mount::RenderMode::ScreenSpaceOverlay,
             scale_mode: acacia_ui_mount::CanvasScaleMode::ConstantPixelSize,
@@ -371,7 +371,7 @@ fn a_panel_window_names_its_panel_and_offers_to_dock_it_back() {
     let (window, canvas) = open_panel_window(&mut app, main, "inspector");
     run_until_idle(&mut app);
     run_until_idle(&mut app);
-    let rest = |app: &mut App, element: acacia_ui_api::UiElementId| {
+    let rest = |app: &mut App, element: acacia_ui_api::UIElementId| {
         let point = hierarchy::center(app, canvas, element);
         let frames = app.world.resource_mut::<acacia_window::WindowInputFrames>();
         frames.begin_frame();

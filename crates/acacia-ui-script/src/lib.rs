@@ -11,8 +11,8 @@
 //! and is scheduled against every other script that does.
 //!
 //! The types here deliberately carry the same names as the canonical wire
-//! records they project: `UiPresentationCommands`, `UiPresentationSnapshot` and
-//! `UiActionEvent` are one fact each, and a host registers whichever of the two
+//! records they project: `UIPresentationCommands`, `UIPresentationSnapshot` and
+//! `UIActionEvent` are one fact each, and a host registers whichever of the two
 //! spellings its language surface reads.
 //!
 //! The commands themselves are the closed set the manifest fixes. Nothing here
@@ -43,11 +43,11 @@ mod systems;
 mod tree;
 mod value;
 
-pub use action::{UIScriptActionCursor, UiActionEvent};
+pub use action::{UIActionEvent, UIScriptActionCursor};
 pub use arena::{UIMessageArena, arena_slice, arena_str};
-pub use commands::UiPresentationCommands;
+pub use commands::UIPresentationCommands;
 pub use event::UIEvent;
-pub use snapshot::{UIDocumentSnapshot, UIScriptCommandResults, UiPresentationSnapshot};
+pub use snapshot::{UIDocumentSnapshot, UIPresentationSnapshot, UIScriptCommandResults};
 pub use systems::{ui_script_action_publish_system, ui_script_command_system, ui_script_snapshot_system};
 
 #[cfg(test)]

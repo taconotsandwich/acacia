@@ -3,10 +3,10 @@
 //! clicks, the cancel that ends a press without one, the gesture that asks
 //! for a context menu, and the wheel it turns.
 
-use acacia_ui_api::input_port::UiInputWheel;
+use acacia_ui_api::input_port::UIInputWheel;
 use acacia_ui_api::{
-    UiActionModifiers, UiActionPayloadData, UiActionWheel, UiPointerButton, UiPointerButtons, UiPointerFacts,
-    UiPointerType, UiReserved32,
+    UIActionModifiers, UIActionPayloadData, UIActionWheel, UIPointerButton, UIPointerButtons, UIPointerFacts,
+    UIPointerType, UIReserved32,
 };
 
 use acacia_ui_mount::mounted::interaction::{DefaultAction, PointerActivation};
@@ -18,7 +18,7 @@ use super::*;
 
 /// This canvas's primary pointer: the one the single-pointer route follows.
 pub(super) struct Primary {
-    pub(super) frame: UiInputPointerFrame,
+    pub(super) frame: UIInputPointerFrame,
     /// Where it is on this canvas, while it is on it.
     pub(super) position: Option<[f32; 2]>,
     /// The element it is over.
@@ -48,8 +48,8 @@ fn push_pointer(
     stream: Option<&mut UIActionSink<'_>>,
     routed: &RoutedFrame<'_>,
     node: u32,
-    key: UiEventKey,
-    facts: acacia_ui_api::UiPointerFacts,
+    key: UIEventKey,
+    facts: acacia_ui_api::UIPointerFacts,
 ) {
     acacia_ui_mount::systems::push_node_event(
         stream,
@@ -59,7 +59,7 @@ fn push_pointer(
         routed.window,
         key,
         routed.modifiers,
-        UiActionPayloadData::Pointer(facts),
+        UIActionPayloadData::Pointer(facts),
     );
 }
 
@@ -70,7 +70,7 @@ pub(super) fn cross(
     state: &mut MountedUIInstance,
     mut stream: Option<&mut UIActionSink<'_>>,
     routed: &RoutedFrame<'_>,
-    pointer: &UiInputPointerFrame,
+    pointer: &UIInputPointerFrame,
     hovering: Option<u32>,
 ) {
     let synced = match hovering {
@@ -101,14 +101,14 @@ pub(super) fn cross(
         .zip(&next_chain)
         .take_while(|(a, b)| a == b)
         .count();
-    let facts = pointer_facts(pointer, UiPointerButton::None, [0.0, 0.0]);
-    let leave_key = UiEventId::Hover.at(UiEventPhase::End);
+    let facts = pointer_facts(pointer, UIPointerButton::None, [0.0, 0.0]);
+    let leave_key = UIEventId::Hover.at(UIEventPhase::End);
     for &(node, id) in state.hovered_chain[common..].iter().rev() {
         if state.resolve(id) == Ok(node) {
             push_pointer(state, stream.as_deref_mut(), routed, node, leave_key, facts);
         }
     }
-    let enter_key = UiEventId::Hover.at(UiEventPhase::Start);
+    let enter_key = UIEventId::Hover.at(UIEventPhase::Start);
     for &(node, _) in &next_chain[common..] {
         push_pointer(state, stream.as_deref_mut(), routed, node, enter_key, facts);
     }
@@ -131,8 +131,8 @@ pub(super) fn report(
     if let Some(current) = primary.bound()
         && pointer.delta != [0.0, 0.0]
     {
-        let facts = pointer_facts(pointer, UiPointerButton::None, pointer.delta);
-        let key = UiEventId::Hover.at(UiEventPhase::Update);
+        let facts = pointer_facts(pointer, UIPointerButton::None, pointer.delta);
+        let key = UIEventId::Hover.at(UIEventPhase::Update);
         push_pointer(state, stream.as_deref_mut(), routed, current, key, facts);
     }
     if primary.over_disabled(state.view()) {
@@ -140,7 +140,7 @@ pub(super) fn report(
     }
     if let (Some(button), Some(target)) = (pointer.down, primary.hovered) {
         let facts = pointer_facts(pointer, button, [0.0, 0.0]);
-        let key = UiEventId::Press.at(UiEventPhase::Start);
+        let key = UIEventId::Press.at(UIEventPhase::Start);
         push_pointer(state, stream, routed, target, key, facts);
     }
 }
@@ -196,7 +196,7 @@ pub(super) fn press(
             }
             reduce::PressFocus::Preserve => {}
             reduce::PressFocus::Blur => {
-                if pointer.down == Some(UiPointerButton::Primary) && !covered && focus::may_take(state.view(), None) {
+                if pointer.down == Some(UIPointerButton::Primary) && !covered && focus::may_take(state.view(), None) {
                     focused = true;
                     if let Some(Some(previous)) = focus::seat_focus(state, None, focus::UIFocusModality::Pointer) {
                         focus::flush_field_commit(
@@ -221,7 +221,7 @@ pub(super) fn press(
         }
     }
 
-    if pointer.down == Some(UiPointerButton::Primary)
+    if pointer.down == Some(UIPointerButton::Primary)
         && let (Some(target), Some(position)) = (primary.hovered, primary.position)
     {
         field_input::pointer_clear(
@@ -301,10 +301,10 @@ pub(super) fn hold(
     // Native slider drag: after a press on (or within) a slider, the press and each
     // move while the primary button is held track the pointer across the rail, emitting
     // live `input` events; `change` fires on release if the final value differs.
-    let press = pointer.down == Some(UiPointerButton::Primary);
+    let press = pointer.down == Some(UIPointerButton::Primary);
     let moved = pointer.delta != [0.0, 0.0];
     if (press || moved)
-        && pointer.buttons.contains(UiPointerButtons::PRIMARY)
+        && pointer.buttons.contains(UIPointerButtons::PRIMARY)
         && let (Some(slider), Some(ControlKind::Slider), Some(position)) = (control, kind, primary.position)
     {
         if press {
@@ -368,7 +368,7 @@ pub(super) fn release(
     // Letting the primary button go ends the slider drag this pointer began,
     // even where the slider can no longer report it, so no later release
     // commits it.
-    let slider_drag = if pointer.up == Some(UiPointerButton::Primary) {
+    let slider_drag = if pointer.up == Some(UIPointerButton::Primary) {
         state
             .slider_drag_commit
             .take_if(|commit| commit.pointer == pointer.pointer)
@@ -382,7 +382,7 @@ pub(super) fn release(
         return None;
     }
     let facts = pointer_facts(pointer, button, [0.0, 0.0]);
-    let key = UiEventId::Press.at(UiEventPhase::End);
+    let key = UIEventId::Press.at(UIEventPhase::End);
     push_pointer(state, stream.as_deref_mut(), routed, target, key, facts);
     if let Some(commit) = slider_drag {
         let current = controls::control_value(state.view(), commit.control);
@@ -398,8 +398,8 @@ pub(super) fn release(
             );
         }
     }
-    if button != UiPointerButton::Primary
-        || !matches!(pointer.pointer_type, UiPointerType::Mouse | UiPointerType::Ray)
+    if button != UIPointerButton::Primary
+        || !matches!(pointer.pointer_type, UIPointerType::Mouse | UIPointerType::Ray)
         || clickless
     {
         return None;
@@ -408,7 +408,7 @@ pub(super) fn release(
         .position
         .filter(|_| primary.hovered.is_some())
         .and_then(|point| release_click_target(state, target, point))?;
-    let key = UiEventId::Click.at(UiEventPhase::End);
+    let key = UIEventId::Click.at(UIEventPhase::End);
     push_pointer(state, stream.as_deref_mut(), routed, click_target, key, facts);
     let click = stream.as_deref().and_then(UIActionSink::pending_default);
     let activation = PointerActivation {
@@ -469,7 +469,7 @@ pub(super) fn double_click(
     stream: Option<&mut UIActionSink<'_>>,
     routed: &RoutedFrame<'_>,
     target: u32,
-    facts: UiPointerFacts,
+    facts: UIPointerFacts,
 ) {
     let previous = state.last_click.and_then(|element| state.resolve(element).ok());
     state.last_click = Some(state.identify(target));
@@ -480,7 +480,7 @@ pub(super) fn double_click(
     else {
         return;
     };
-    let key = UiEventId::DoubleClick.at(UiEventPhase::End);
+    let key = UIEventId::DoubleClick.at(UIEventPhase::End);
     push_pointer(state, stream, routed, node, key, facts);
 }
 
@@ -488,13 +488,13 @@ pub(super) fn double_click(
 /// on every platform: the secondary button, and on macOS the primary button
 /// pressed with Control alone held.
 pub(super) fn menu_button(
-    pointer: &UiInputPointerFrame,
-    modifiers: UiActionModifiers,
+    pointer: &UIInputPointerFrame,
+    modifiers: UIActionModifiers,
     macos: bool,
-) -> Option<UiPointerButton> {
+) -> Option<UIPointerButton> {
     match pointer.down? {
-        UiPointerButton::Secondary => Some(UiPointerButton::Secondary),
-        UiPointerButton::Primary if macos && modifiers == UiActionModifiers::CONTROL => Some(UiPointerButton::Primary),
+        UIPointerButton::Secondary => Some(UIPointerButton::Secondary),
+        UIPointerButton::Primary if macos && modifiers == UIActionModifiers::CONTROL => Some(UIPointerButton::Primary),
         _ => None,
     }
 }
@@ -506,7 +506,7 @@ pub(super) fn context_menu(
     mut stream: Option<&mut UIActionSink<'_>>,
     routed: &RoutedFrame<'_>,
     primary: &Primary,
-    button: UiPointerButton,
+    button: UIPointerButton,
     witness: &mut popup::PressWitness,
 ) {
     if primary.over_disabled(state.view()) {
@@ -516,7 +516,7 @@ pub(super) fn context_menu(
         return;
     };
     let facts = pointer_facts(&primary.frame, button, [0.0, 0.0]);
-    let key = UiEventId::ContextMenu.at(UiEventPhase::End);
+    let key = UIEventId::ContextMenu.at(UIEventPhase::End);
     push_pointer(state, stream.as_deref_mut(), routed, target, key, facts);
     popup::context_menu(
         state,
@@ -540,23 +540,23 @@ pub(super) fn wheel(
     mut stream: Option<&mut UIActionSink<'_>>,
     canvas: acacia_core::Entity,
     window: WindowId,
-    modifiers: UiActionModifiers,
+    modifiers: UIActionModifiers,
     target: u32,
-    pointer: &UiInputPointerFrame,
-    wheels: &[UiInputWheel],
+    pointer: &UIInputPointerFrame,
+    wheels: &[UIInputWheel],
 ) {
-    let facts = pointer_facts(pointer, UiPointerButton::None, [0.0, 0.0]);
+    let facts = pointer_facts(pointer, UIPointerButton::None, [0.0, 0.0]);
     for wheel in wheels {
         let [x, y] = scrolling::wheel_axes(wheel.raw_delta, modifiers, cfg!(target_os = "macos"));
         if x == 0.0 && y == 0.0 {
             continue;
         }
-        let payload = UiActionWheel {
+        let payload = UIActionWheel {
             facts,
             delta_x: -x,
             delta_y: -y,
             delta_mode: wheel.delta_mode,
-            reserved: UiReserved32::ZERO,
+            reserved: UIReserved32::ZERO,
         };
         acacia_ui_mount::systems::push_node_event(
             stream.as_deref_mut(),
@@ -564,9 +564,9 @@ pub(super) fn wheel(
             canvas,
             target,
             window,
-            UiEventId::Wheel.at(UiEventPhase::End),
+            UIEventId::Wheel.at(UIEventPhase::End),
             modifiers,
-            UiActionPayloadData::Wheel(payload),
+            UIActionPayloadData::Wheel(payload),
         );
     }
 }
@@ -578,8 +578,8 @@ pub(super) fn cancel(
     state: &mut MountedUIInstance,
     stream: Option<&mut UIActionSink<'_>>,
     routed: &RoutedFrame<'_>,
-    pointer: &UiInputPointerFrame,
-    button: UiPointerButton,
+    pointer: &UIInputPointerFrame,
+    button: UIPointerButton,
     pressed: Option<u32>,
 ) {
     if state
@@ -598,7 +598,7 @@ pub(super) fn cancel(
         stream,
         routed,
         target,
-        UiEventId::Press.at(UiEventPhase::Cancel),
+        UIEventId::Press.at(UIEventPhase::Cancel),
         facts,
     );
 }

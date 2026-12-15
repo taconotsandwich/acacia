@@ -86,7 +86,7 @@ fn a_press_outside_a_modal_scope_moves_focus_nowhere() {
         "a press outside the scope should not take focus out of it, nor blur it"
     );
     assert_eq!(
-        addressed(&world, (UiEventId::Focus, UiEventPhase::End)),
+        addressed(&world, (UIEventId::Focus, UIEventPhase::End)),
         Vec::new(),
         "nothing lost focus, so nothing should have been told it did"
     );
@@ -278,7 +278,7 @@ fn a_press_takes_the_window_focus_off_the_canvas_behind() {
         "the window has one focus, so the canvas behind should have let go of it"
     );
     assert_eq!(
-        addressed(&world, (UiEventId::Focus, UiEventPhase::End)),
+        addressed(&world, (UIEventId::Focus, UIEventPhase::End)),
         vec![(underneath, under_page)],
         "the canvas that let go should be told it did"
     );
@@ -326,7 +326,7 @@ fn a_window_settles_its_one_focus_even_when_no_pointer_reported_anything() {
         "the window has one focus, so the canvas behind should have let go of it"
     );
     assert_eq!(
-        addressed(&world, (UiEventId::Focus, UiEventPhase::End)),
+        addressed(&world, (UIEventId::Focus, UIEventPhase::End)),
         vec![(underneath, under_page)],
         "the canvas that let go should be told it did"
     );

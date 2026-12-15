@@ -178,7 +178,7 @@ fn settings_page_appears_under_its_path_and_search_matches_keywords() {
         &mut app,
         entity,
         search,
-        acacia_ui_api::UiEventId::Submit.at(acacia_ui_api::UiEventPhase::Cancel),
+        acacia_ui_api::UIEventId::Submit.at(acacia_ui_api::UIEventPhase::Cancel),
     );
     assert_eq!(section_titles(&thread), titles);
     assert_eq!(shown_page(&thread).as_deref(), Some("Preferences/Grid"));
@@ -363,7 +363,7 @@ fn drain(marker: &std::path::Path) -> String {
 }
 
 /// Whether the shell shows the settings page area, and where its content is.
-fn page_area(app: &App, entity: acacia_core::Entity) -> (bool, acacia_ui_api::UiElementRect) {
+fn page_area(app: &App, entity: acacia_core::Entity) -> (bool, acacia_ui_api::UIElementRect) {
     let store = app.world.resource::<UIDocumentStore>();
     let shell = store.get(entity).unwrap();
     let area = shell.element_handle("settings-page").unwrap();

@@ -116,9 +116,9 @@ impl AbiType for [u8; 16] {
 /// A wire boolean: a `u32` that is exactly zero or one.
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct UiBool(u32);
+pub struct UIBool(u32);
 
-impl UiBool {
+impl UIBool {
     pub const FALSE: Self = Self(0);
     pub const TRUE: Self = Self(1);
 
@@ -135,19 +135,19 @@ impl UiBool {
     }
 }
 
-impl From<bool> for UiBool {
+impl From<bool> for UIBool {
     fn from(value: bool) -> Self {
         Self::new(value)
     }
 }
 
-impl From<UiBool> for bool {
-    fn from(value: UiBool) -> Self {
+impl From<UIBool> for bool {
+    fn from(value: UIBool) -> Self {
         value.get()
     }
 }
 
-impl AbiType for UiBool {
+impl AbiType for UIBool {
     const ABI_NAME: &'static str = "u32";
     const ABI_SIZE: u32 = 4;
     const ABI_ALIGN: u32 = 4;
@@ -161,7 +161,7 @@ impl AbiType for UiBool {
         let value = u32::abi_read(input)?;
         if value > 1 {
             return Err(AbiDecodeError::NotBoolean {
-                record: "UiBool",
+                record: "UIBool",
                 field: "value",
                 value,
             });
@@ -173,13 +173,13 @@ impl AbiType for UiBool {
 /// A reserved `u32` that must always be zero.
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct UiReserved32(u32);
+pub struct UIReserved32(u32);
 
-impl UiReserved32 {
+impl UIReserved32 {
     pub const ZERO: Self = Self(0);
 }
 
-impl AbiType for UiReserved32 {
+impl AbiType for UIReserved32 {
     const ABI_NAME: &'static str = "u32";
     const ABI_SIZE: u32 = 4;
     const ABI_ALIGN: u32 = 4;
@@ -193,7 +193,7 @@ impl AbiType for UiReserved32 {
         let value = u32::abi_read(input)?;
         if value != 0 {
             return Err(AbiDecodeError::ReservedNotZero {
-                record: "UiReserved32",
+                record: "UIReserved32",
                 field: "reserved",
             });
         }
@@ -204,9 +204,9 @@ impl AbiType for UiReserved32 {
 /// A finite, non-negative `f32`: sizes, extents, and durations on the wire.
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, PartialOrd)]
-pub struct UiExtent(f32);
+pub struct UIExtent(f32);
 
-impl UiExtent {
+impl UIExtent {
     pub const ZERO: Self = Self(0.0);
 
     pub fn new(value: f32) -> Option<Self> {
@@ -218,7 +218,7 @@ impl UiExtent {
     }
 }
 
-impl AbiType for UiExtent {
+impl AbiType for UIExtent {
     const ABI_NAME: &'static str = "f32";
     const ABI_SIZE: u32 = 4;
     const ABI_ALIGN: u32 = 4;
@@ -231,7 +231,7 @@ impl AbiType for UiExtent {
     fn abi_read(input: &[u8]) -> Result<Self, AbiDecodeError> {
         let value = f32::abi_read(input)?;
         Self::new(value).ok_or(AbiDecodeError::OutOfRange {
-            record: "UiExtent",
+            record: "UIExtent",
             field: "value",
         })
     }
@@ -240,9 +240,9 @@ impl AbiType for UiExtent {
 /// A finite `f32` inside the closed interval `[0, 1]`.
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, PartialOrd)]
-pub struct UiUnitScalar(f32);
+pub struct UIUnitScalar(f32);
 
-impl UiUnitScalar {
+impl UIUnitScalar {
     pub const ZERO: Self = Self(0.0);
     pub const ONE: Self = Self(1.0);
 
@@ -255,7 +255,7 @@ impl UiUnitScalar {
     }
 }
 
-impl AbiType for UiUnitScalar {
+impl AbiType for UIUnitScalar {
     const ABI_NAME: &'static str = "f32";
     const ABI_SIZE: u32 = 4;
     const ABI_ALIGN: u32 = 4;
@@ -268,7 +268,7 @@ impl AbiType for UiUnitScalar {
     fn abi_read(input: &[u8]) -> Result<Self, AbiDecodeError> {
         let value = f32::abi_read(input)?;
         Self::new(value).ok_or(AbiDecodeError::OutOfRange {
-            record: "UiUnitScalar",
+            record: "UIUnitScalar",
             field: "value",
         })
     }
@@ -277,9 +277,9 @@ impl AbiType for UiUnitScalar {
 /// A wire boolean stored in one byte: exactly zero or one.
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct UiBool8(u8);
+pub struct UIBool8(u8);
 
-impl UiBool8 {
+impl UIBool8 {
     pub const FALSE: Self = Self(0);
     pub const TRUE: Self = Self(1);
 
@@ -292,19 +292,19 @@ impl UiBool8 {
     }
 }
 
-impl From<bool> for UiBool8 {
+impl From<bool> for UIBool8 {
     fn from(value: bool) -> Self {
         Self::new(value)
     }
 }
 
-impl From<UiBool8> for bool {
-    fn from(value: UiBool8) -> Self {
+impl From<UIBool8> for bool {
+    fn from(value: UIBool8) -> Self {
         value.get()
     }
 }
 
-impl AbiType for UiBool8 {
+impl AbiType for UIBool8 {
     const ABI_NAME: &'static str = "u8";
     const ABI_SIZE: u32 = 1;
     const ABI_ALIGN: u32 = 1;
@@ -318,7 +318,7 @@ impl AbiType for UiBool8 {
         let value = u8::abi_read(input)?;
         if value > 1 {
             return Err(AbiDecodeError::NotBoolean {
-                record: "UiBool8",
+                record: "UIBool8",
                 field: "value",
                 value: u32::from(value),
             });

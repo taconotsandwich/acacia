@@ -9,7 +9,7 @@ impl EditorShell {
     ) {
         let canvas = cx.entity();
         let targets: Vec<_> =
-            cx.resource::<UiPresentationSnapshot>()
+            cx.resource::<UIPresentationSnapshot>()
                 .map(|snapshot| {
                     SurfaceKind::ALL
                         .into_iter()
@@ -51,7 +51,7 @@ impl EditorShell {
             surfaces.targets.extend(targets);
         }
         let targets = cx
-            .resource::<UiPresentationSnapshot>()
+            .resource::<UIPresentationSnapshot>()
             .map(|snapshot| {
                 let project = session.read().snapshot.project_path.clone();
                 let mut targets = self.assets.thumbnails(canvas, &snapshot, &self.elements, &project);

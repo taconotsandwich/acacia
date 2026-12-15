@@ -14,9 +14,9 @@ use uuid::Uuid;
 /// process-local ordinal.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(transparent)]
-pub struct UiAuthoringEntryId(Uuid);
+pub struct UIAuthoringEntryId(Uuid);
 
-impl UiAuthoringEntryId {
+impl UIAuthoringEntryId {
     /// The identity of `key`.
     pub fn from_key(key: &DescriptorKey) -> Self {
         Self(key.descriptor_id().value())
@@ -28,7 +28,7 @@ impl UiAuthoringEntryId {
     }
 }
 
-impl fmt::Display for UiAuthoringEntryId {
+impl fmt::Display for UIAuthoringEntryId {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         fmt::Display::fmt(&self.0, f)
     }
@@ -39,7 +39,7 @@ impl fmt::Display for UiAuthoringEntryId {
 /// The kind is part of an entry's key, so an element and an attribute may
 /// share a name without sharing an identity.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub enum UiAuthoringEntryKind {
+pub enum UIAuthoringEntryKind {
     /// An authored element tag.
     Element,
     /// An authored attribute name.
@@ -58,7 +58,7 @@ pub enum UiAuthoringEntryKind {
     PseudoElement,
 }
 
-impl UiAuthoringEntryKind {
+impl UIAuthoringEntryKind {
     /// The kind's segment in an entry key.
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -74,7 +74,7 @@ impl UiAuthoringEntryKind {
     }
 }
 
-impl fmt::Display for UiAuthoringEntryKind {
+impl fmt::Display for UIAuthoringEntryKind {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(self.as_str())
     }
@@ -82,7 +82,7 @@ impl fmt::Display for UiAuthoringEntryKind {
 
 /// Who owes an entry its coverage, and where that coverage lives.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum UiAuthoringObligation {
+pub enum UIAuthoringObligation {
     /// The engine owns this surface; `scenario` names the executable scenario
     /// that must cover it end to end.
     Core { scenario: String },
@@ -91,7 +91,7 @@ pub enum UiAuthoringObligation {
     Package { owner: DescriptorKey, suite: String },
 }
 
-impl UiAuthoringObligation {
+impl UIAuthoringObligation {
     /// The coverage owner's name, for diagnostics.
     pub fn coverage(&self) -> &str {
         match self {
@@ -103,27 +103,27 @@ impl UiAuthoringObligation {
 
 /// One authored surface: its identity, what it is, and who covers it.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct UiAuthoringEntry {
+pub struct UIAuthoringEntry {
     key: DescriptorKey,
-    id: UiAuthoringEntryId,
-    kind: UiAuthoringEntryKind,
+    id: UIAuthoringEntryId,
+    kind: UIAuthoringEntryKind,
     name: String,
-    obligation: UiAuthoringObligation,
+    obligation: UIAuthoringObligation,
 }
 
-impl UiAuthoringEntry {
+impl UIAuthoringEntry {
     /// Describe one surface owned by `owner`.
     ///
     /// The key is `owner.kind.name`; the identity follows from it.
     pub fn new(
         owner: &DescriptorKey,
-        kind: UiAuthoringEntryKind,
+        kind: UIAuthoringEntryKind,
         name: impl Into<String>,
-        obligation: UiAuthoringObligation,
+        obligation: UIAuthoringObligation,
     ) -> Result<Self, acacia_api_desc::DescriptorError> {
         let name = name.into();
         let key = DescriptorKey::new(format!("{}.{}.{name}", owner.as_str(), kind.as_str()))?;
-        let id = UiAuthoringEntryId::from_key(&key);
+        let id = UIAuthoringEntryId::from_key(&key);
         Ok(Self {
             key,
             id,
@@ -139,12 +139,12 @@ impl UiAuthoringEntry {
     }
 
     /// This entry's stable identity.
-    pub fn id(&self) -> UiAuthoringEntryId {
+    pub fn id(&self) -> UIAuthoringEntryId {
         self.id
     }
 
     /// Which surface this entry describes.
-    pub fn kind(&self) -> UiAuthoringEntryKind {
+    pub fn kind(&self) -> UIAuthoringEntryKind {
         self.kind
     }
 
@@ -154,7 +154,7 @@ impl UiAuthoringEntry {
     }
 
     /// Who owes this entry its coverage.
-    pub fn obligation(&self) -> &UiAuthoringObligation {
+    pub fn obligation(&self) -> &UIAuthoringObligation {
         &self.obligation
     }
 }

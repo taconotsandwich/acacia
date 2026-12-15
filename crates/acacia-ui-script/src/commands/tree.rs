@@ -1,22 +1,22 @@
-use super::UiPresentationCommands;
+use super::UIPresentationCommands;
 use acacia_ui_api::{
-    UiCollectionKey, UiCommandId, UiCommandTreeKey, UiCommandTreeKeyFlag, UiElementId, UiPresentationCommandData,
+    UICollectionKey, UICommandId, UICommandTreeKey, UICommandTreeKeyFlag, UIElementId, UIPresentationCommandData,
 };
 
-impl UiPresentationCommands {
-    pub fn try_get_tree_expanded(&mut self, element: UiElementId, key: UiCollectionKey) -> UiCommandId {
+impl UIPresentationCommands {
+    pub fn try_get_tree_expanded(&mut self, element: UIElementId, key: UICollectionKey) -> UICommandId {
         let command = self.claim();
         self.push(
             command,
-            UiPresentationCommandData::TryGetTreeExpanded(UiCommandTreeKey { command, element, key }),
+            UIPresentationCommandData::TryGetTreeExpanded(UICommandTreeKey { command, element, key }),
         )
     }
 
-    pub fn try_set_tree_expanded(&mut self, element: UiElementId, key: UiCollectionKey, expanded: bool) -> UiCommandId {
+    pub fn try_set_tree_expanded(&mut self, element: UIElementId, key: UICollectionKey, expanded: bool) -> UICommandId {
         let command = self.claim();
         self.push(
             command,
-            UiPresentationCommandData::TrySetTreeExpanded(UiCommandTreeKeyFlag {
+            UIPresentationCommandData::TrySetTreeExpanded(UICommandTreeKeyFlag {
                 command,
                 element,
                 key,

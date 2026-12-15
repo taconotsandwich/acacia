@@ -5,7 +5,7 @@ use std::fmt;
 use acacia_core::Color;
 use acacia_curve::{Ease, StepPosition};
 use acacia_ui_api::audio_cue::AudioCueSource;
-use acacia_ui_api::{UiBlendMode, UiFillRule, UiImageSampler, UiObjectFit};
+use acacia_ui_api::{UIBlendMode, UIFillRule, UIImageSampler, UIObjectFit};
 
 use crate::property::registry::descriptor;
 
@@ -230,8 +230,8 @@ fn fmt_visual_and_transform_property(property: &CssProperty) -> Option<String> {
         CssProperty::MaskOrigin(value) => compound::fmt_background_box(*value).to_string(),
         CssProperty::MaskClip(value) => compound::fmt_mask_clip(*value).to_string(),
         CssProperty::ObjectFit(value) => fmt_object_fit(*value).to_string(),
-        CssProperty::ImageRendering(UiImageSampler::Smooth) => "auto".to_string(),
-        CssProperty::ImageRendering(UiImageSampler::Pixelated) => "pixelated".to_string(),
+        CssProperty::ImageRendering(UIImageSampler::Smooth) => "auto".to_string(),
+        CssProperty::ImageRendering(UIImageSampler::Pixelated) => "pixelated".to_string(),
         CssProperty::BoxShadow(shadows) => compound::fmt_box_shadows(shadows),
         CssProperty::Content(GeneratedContent::None) => "none".to_string(),
         CssProperty::Content(GeneratedContent::Normal) => "normal".to_string(),
@@ -274,8 +274,8 @@ fn fmt_visual_and_transform_property(property: &CssProperty) -> Option<String> {
         CssProperty::MaskMode(MaskMode::MatchSource) => "match-source".to_string(),
         CssProperty::MaskMode(MaskMode::Alpha) => "alpha".to_string(),
         CssProperty::MaskMode(MaskMode::Luminance) => "luminance".to_string(),
-        CssProperty::FillRule(UiFillRule::NonZero) => "nonzero".to_string(),
-        CssProperty::FillRule(UiFillRule::EvenOdd) => "evenodd".to_string(),
+        CssProperty::FillRule(UIFillRule::NonZero) => "nonzero".to_string(),
+        CssProperty::FillRule(UIFillRule::EvenOdd) => "evenodd".to_string(),
         CssProperty::Filter(list) | CssProperty::BackdropFilter(list) => compound::fmt_filters(list),
         CssProperty::MixBlendMode(mode) => fmt_blend_mode(*mode).to_string(),
         CssProperty::Material(MaterialSource::None) => "none".to_string(),
@@ -548,13 +548,13 @@ fn fmt_text_rendering(rendering: TextRendering) -> &'static str {
     }
 }
 
-fn fmt_object_fit(fit: UiObjectFit) -> &'static str {
+fn fmt_object_fit(fit: UIObjectFit) -> &'static str {
     match fit {
-        UiObjectFit::Fill => "fill",
-        UiObjectFit::Contain => "contain",
-        UiObjectFit::Cover => "cover",
-        UiObjectFit::None => "none",
-        UiObjectFit::ScaleDown => "scale-down",
+        UIObjectFit::Fill => "fill",
+        UIObjectFit::Contain => "contain",
+        UIObjectFit::Cover => "cover",
+        UIObjectFit::None => "none",
+        UIObjectFit::ScaleDown => "scale-down",
     }
 }
 
@@ -575,25 +575,25 @@ fn fmt_outline_style(style: OutlineStyle) -> &'static str {
     }
 }
 
-fn fmt_blend_mode(mode: UiBlendMode) -> &'static str {
+fn fmt_blend_mode(mode: UIBlendMode) -> &'static str {
     match mode {
-        UiBlendMode::Normal => "normal",
-        UiBlendMode::Multiply => "multiply",
-        UiBlendMode::Screen => "screen",
-        UiBlendMode::Overlay => "overlay",
-        UiBlendMode::Darken => "darken",
-        UiBlendMode::Lighten => "lighten",
-        UiBlendMode::ColorDodge => "color-dodge",
-        UiBlendMode::ColorBurn => "color-burn",
-        UiBlendMode::HardLight => "hard-light",
-        UiBlendMode::SoftLight => "soft-light",
-        UiBlendMode::Difference => "difference",
-        UiBlendMode::Exclusion => "exclusion",
-        UiBlendMode::Hue => "hue",
-        UiBlendMode::Saturation => "saturation",
-        UiBlendMode::Color => "color",
-        UiBlendMode::Luminosity => "luminosity",
-        UiBlendMode::PlusLighter => "plus-lighter",
+        UIBlendMode::Normal => "normal",
+        UIBlendMode::Multiply => "multiply",
+        UIBlendMode::Screen => "screen",
+        UIBlendMode::Overlay => "overlay",
+        UIBlendMode::Darken => "darken",
+        UIBlendMode::Lighten => "lighten",
+        UIBlendMode::ColorDodge => "color-dodge",
+        UIBlendMode::ColorBurn => "color-burn",
+        UIBlendMode::HardLight => "hard-light",
+        UIBlendMode::SoftLight => "soft-light",
+        UIBlendMode::Difference => "difference",
+        UIBlendMode::Exclusion => "exclusion",
+        UIBlendMode::Hue => "hue",
+        UIBlendMode::Saturation => "saturation",
+        UIBlendMode::Color => "color",
+        UIBlendMode::Luminosity => "luminosity",
+        UIBlendMode::PlusLighter => "plus-lighter",
     }
 }
 
@@ -832,7 +832,7 @@ pub(super) fn fmt_timing_function(tf: Ease) -> String {
     }
 }
 
-fn fmt_transition_longhands(ids: &[acacia_ui_api::UiPropertyId]) -> String {
+fn fmt_transition_longhands(ids: &[acacia_ui_api::UIPropertyId]) -> String {
     if ids.len() == 1
         && let Some(desc) = descriptor(ids[0])
     {

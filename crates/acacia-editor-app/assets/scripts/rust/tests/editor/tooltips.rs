@@ -38,14 +38,14 @@ fn text(view: acacia_ui_mount::MountedDom<'_>, node: u32) -> String {
 }
 
 /// The words shown while the pointer rests on the middle of `element`.
-pub(super) fn hint(app: &mut App, entity: acacia_core::Entity, element: acacia_ui_api::UiElementId) -> Option<String> {
+pub(super) fn hint(app: &mut App, entity: acacia_core::Entity, element: acacia_ui_api::UIElementId) -> Option<String> {
     let point = hierarchy::center(app, entity, element);
     rest(app, point);
     shown(app, entity).map(|(words, _)| words)
 }
 
 /// The element `local` of the item `key` of the collection `view`.
-fn item(app: &App, entity: acacia_core::Entity, view: &str, key: &str, local: &str) -> acacia_ui_api::UiElementId {
+fn item(app: &App, entity: acacia_core::Entity, view: &str, key: &str, local: &str) -> acacia_ui_api::UIElementId {
     let store = app.world.resource::<UIDocumentStore>();
     let document = store.get(entity).unwrap();
     document
@@ -57,7 +57,7 @@ fn item(app: &App, entity: acacia_core::Entity, view: &str, key: &str, local: &s
         .unwrap()
 }
 
-fn element(app: &App, entity: acacia_core::Entity, id: &str) -> acacia_ui_api::UiElementId {
+fn element(app: &App, entity: acacia_core::Entity, id: &str) -> acacia_ui_api::UIElementId {
     let store = app.world.resource::<UIDocumentStore>();
     store.get(entity).unwrap().element_handle(id).unwrap()
 }
@@ -193,9 +193,9 @@ fn splitters_offer_to_resize_on_their_own_side() {
                 .map(acacia_ui_mount::OpenPopup::side)
         };
         let expected = if vertical {
-            acacia_ui_api::UiPopupSide::Right
+            acacia_ui_api::UIPopupSide::Right
         } else {
-            acacia_ui_api::UiPopupSide::Bottom
+            acacia_ui_api::UIPopupSide::Bottom
         };
         assert_eq!(side, Some(expected), "vertical={vertical}");
     }

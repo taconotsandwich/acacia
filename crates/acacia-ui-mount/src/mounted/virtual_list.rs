@@ -1,5 +1,5 @@
 use super::project::ProjectionGeometry;
-use super::{UISelectionKey, UiCollectionRecord};
+use super::{UICollectionRecord, UISelectionKey};
 use acacia_ui_core::compiled::collection::CompiledListLayout;
 
 /// Extents belong to record keys; mounted copies are only the visible window.
@@ -63,8 +63,8 @@ impl VirtualRows {
     /// within the rows and the list's block-end inset after them.
     pub fn sync(
         &mut self,
-        records: &[UiCollectionRecord],
-        source: &[UiCollectionRecord],
+        records: &[UICollectionRecord],
+        source: &[UICollectionRecord],
         layout: CompiledListLayout,
         offset: f32,
         geometry: ProjectionGeometry,

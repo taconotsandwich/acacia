@@ -18,7 +18,7 @@ use acacia_ui_core::{CompiledUIDocument, DomTree};
 use acacia_ui_paint::{UIDynamicImageSources, UIDynamicSourceId, UIImageSource};
 
 use super::{UIElementImage, UIElementImageRefusal, UIElementImages, set_element_image, ui_element_image_system};
-use crate::UiElementId;
+use crate::UIElementId;
 use crate::mounted::{MountedUIInstance, UIDocumentStore, UIHandleRefusal};
 
 /// The node of the one element the document holds.
@@ -38,7 +38,7 @@ fn built() -> Arc<CompiledUIDocument> {
 struct Harness {
     world: World,
     canvas: Entity,
-    element: UiElementId,
+    element: UIElementId,
 }
 
 impl Harness {
@@ -178,7 +178,7 @@ fn refusals_leave_the_element_as_it_was() {
     assert_eq!(harness.drawn(), None);
 
     let target = harness.target(RenderTextureFormat::Default);
-    let stale = UiElementId::new(harness.element.slot, harness.element.generation + 1);
+    let stale = UIElementId::new(harness.element.slot, harness.element.generation + 1);
     assert_eq!(
         set_element_image(
             &mut harness.world,

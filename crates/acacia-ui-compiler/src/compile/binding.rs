@@ -1,6 +1,6 @@
 //! Compiling binding attributes into the named slots a consumer writes.
 
-use acacia_ui_api::{SELECTION_MODE_ATTRIBUTE, UiBindingId, UiPropertyId, UiSelectionMode};
+use acacia_ui_api::{SELECTION_MODE_ATTRIBUTE, UIBindingId, UIPropertyId, UISelectionMode};
 use acacia_ui_core::authoring::BIND_STYLE_ATTRIBUTE;
 use acacia_ui_core::compiled::{
     CompiledBinding, CompiledBindingKind, CompiledBindingSlot, CompiledBindingSurface, CompiledBindingTarget,
@@ -41,9 +41,9 @@ impl DocumentBuilder<'_> {
         let surface = CompiledBindingSurface {
             input_type: input_type.as_deref(),
             tag: &element.tag,
-            selection_mode: UiSelectionMode::for_element(&element.tag, declared_mode.as_deref(), multiple.as_deref()),
+            selection_mode: UISelectionMode::for_element(&element.tag, declared_mode.as_deref(), multiple.as_deref()),
         };
-        let mut declared: Vec<UiPropertyId> = Vec::new();
+        let mut declared: Vec<UIPropertyId> = Vec::new();
         for (name, value) in &element.attributes {
             let Some(target) = bound_property(name) else {
                 continue;
@@ -83,7 +83,7 @@ impl DocumentBuilder<'_> {
                 );
                 continue;
             }
-            if target == UiPropertyId::TEXT && !has_text_slot {
+            if target == UIPropertyId::TEXT && !has_text_slot {
                 self.error(
                     range,
                     UICompileErrorKind::TextSlotRequired {
@@ -501,7 +501,7 @@ impl DocumentBuilder<'_> {
     /// the name carries. Two names that derive one identity would merge into
     /// a slot neither author wrote, so the document is rejected instead.
     fn binding_slot(&mut self, name: &str, kind: CompiledBindingKind, range: UISourceRange) -> Option<u32> {
-        let id = UiBindingId::from_name(name);
+        let id = UIBindingId::from_name(name);
         let interned = self.strings.intern(name);
         let known = self
             .binding_slots
@@ -559,7 +559,7 @@ pub(crate) fn is_style_binding_slot_name(source: &str) -> bool {
 }
 
 /// Why `attribute` binds nothing on this element.
-fn unbindable(target: UiPropertyId, attribute: &str, tag: &str) -> UICompileErrorKind {
+fn unbindable(target: UIPropertyId, attribute: &str, tag: &str) -> UICompileErrorKind {
     match binding_selection_mode(target).authored() {
         Some(mode) => UICompileErrorKind::SelectionModeRequired {
             attribute: attribute.to_owned(),

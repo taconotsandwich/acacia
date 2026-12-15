@@ -12,10 +12,10 @@ const PRESENTED: &str = concat!(
 );
 
 /// The values a `DirectResult` message answers, or the error of each refusal.
-fn answers(bytes: &[u8]) -> Vec<Result<UiCommandResultValueData, UiCommandError>> {
-    let message = acacia_ui_api::UiMessage::parse(bytes).unwrap();
+fn answers(bytes: &[u8]) -> Vec<Result<UICommandResultValueData, UICommandError>> {
+    let message = acacia_ui_api::UIMessage::parse(bytes).unwrap();
     let root = message
-        .root::<acacia_ui_api::UiDirectResult>()
+        .root::<acacia_ui_api::UIDirectResult>()
         .expect("a direct result");
     message
         .list(root.results)
@@ -39,31 +39,31 @@ fn presenting(world: &World, canvas: Entity) -> (UIPresentationForwarder, UIPres
 
 /// The handle the proxy answers for `authored_id` on `canvas`, found the way
 /// a managed caller finds one: the document instance, then the element.
-fn proxied_element(proxy: &UIPresentationProxy, canvas: Entity, authored_id: &str) -> UiElementId {
+fn proxied_element(proxy: &UIPresentationProxy, canvas: Entity, authored_id: &str) -> UIElementId {
     let bits = (u64::from(canvas.generation()) << 32) | u64::from(canvas.index());
     let instance = batch(|_| {
-        vec![acacia_ui_api::UiPresentationCommandData::TryGetDocumentInstance(
-            acacia_ui_api::UiCommandCanvas {
-                command: UiCommandId::new(1),
+        vec![acacia_ui_api::UIPresentationCommandData::TryGetDocumentInstance(
+            acacia_ui_api::UICommandCanvas {
+                command: UICommandId::new(1),
                 canvas: bits,
             },
         )]
     });
-    let Ok(UiCommandResultValueData::DocumentInstance(instance)) =
+    let Ok(UICommandResultValueData::DocumentInstance(instance)) =
         answers(&proxy.execute(&instance).unwrap())[0]
     else {
         panic!("the proxy knows the canvas's document");
     };
     let lookup = batch(|writer| {
-        vec![acacia_ui_api::UiPresentationCommandData::TryFindElement(
-            acacia_ui_api::UiCommandFindElement {
-                command: UiCommandId::new(2),
+        vec![acacia_ui_api::UIPresentationCommandData::TryFindElement(
+            acacia_ui_api::UICommandFindElement {
+                command: UICommandId::new(2),
                 document_instance: instance,
                 authored_id: writer.push_str(authored_id).unwrap(),
             },
         )]
     });
-    let Ok(UiCommandResultValueData::Element(element)) =
+    let Ok(UICommandResultValueData::Element(element)) =
         answers(&proxy.execute(&lookup).unwrap())[0]
     else {
         panic!("the proxy knows the element");
@@ -72,11 +72,11 @@ fn proxied_element(proxy: &UIPresentationProxy, canvas: Entity, authored_id: &st
 }
 
 /// The command reading `element`'s text.
-fn read_text(command: u64, element: UiElementId) -> acacia_ui_api::UiPresentationCommandData {
-    acacia_ui_api::UiPresentationCommandData::ReadControlProperty(acacia_ui_api::UiCommandTargetProperty {
-        command: UiCommandId::new(command),
+fn read_text(command: u64, element: UIElementId) -> acacia_ui_api::UIPresentationCommandData {
+    acacia_ui_api::UIPresentationCommandData::ReadControlProperty(acacia_ui_api::UICommandTargetProperty {
+        command: UICommandId::new(command),
         element,
-        property: acacia_ui_api::UiPropertyId::TEXT,
+        property: acacia_ui_api::UIPropertyId::TEXT,
     })
 }
 
@@ -92,7 +92,7 @@ fn a_write_recorded_by_a_proxy_changes_the_world_once_applied() {
     );
 
     let answer = proxy.execute(&set_text(note, "new")).unwrap();
-    assert_eq!(answers(&answer), vec![Ok(UiCommandResultValueData::None)]);
+    assert_eq!(answers(&answer), vec![Ok(UICommandResultValueData::None)]);
     let recorded = proxy.take_recorded();
     assert_eq!(recorded.len(), 1);
     assert!(proxy.take_recorded().is_empty(), "a batch is handed over once");
@@ -125,7 +125,7 @@ fn a_batch_reading_the_live_presentation_is_refused_whole() {
     assert_eq!(
         proxy.execute(&read),
         Err(UIProxyError::NeedsWorld(
-            acacia_ui_api::UiPresentationCommandKind::ReadControlProperty
+            acacia_ui_api::UIPresentationCommandKind::ReadControlProperty
         ))
     );
     assert!(
@@ -165,7 +165,7 @@ fn forwarded_actions_read_on_a_proxy_as_they_read_on_the_owning_world() {
     let forward = forwarder.forward(&world).expect("new actions");
     assert_eq!(forward.actions().len(), 2, "only presented canvases forward");
     proxy.receive(forward);
-    let start = acacia_ui_api::UiActionCursor::new(0);
+    let start = acacia_ui_api::UIActionCursor::new(0);
     let owner = world
         .resource::<acacia_events::EngineEventQueue>()
         .read_ui_actions(start, Some(canvas))
@@ -196,11 +196,11 @@ fn forwarded_actions_read_on_a_proxy_as_they_read_on_the_owning_world() {
 fn read_forwarded(
     proxy: &UIPresentationProxy,
     canvas: Entity,
-    cursor: &mut acacia_ui_api::UiActionCursor,
+    cursor: &mut acacia_ui_api::UIActionCursor,
 ) -> usize {
     let bytes = proxy.read_actions(*cursor, Some(canvas)).unwrap();
-    let message = acacia_ui_api::UiMessage::parse(&bytes).unwrap();
-    let batch = message.root::<acacia_ui_api::UiActionBatch>().unwrap();
+    let message = acacia_ui_api::UIMessage::parse(&bytes).unwrap();
+    let batch = message.root::<acacia_ui_api::UIActionBatch>().unwrap();
     assert!(
         batch.error.get().is_none(),
         "a reader that read every frame has not overrun"
@@ -214,7 +214,7 @@ fn an_action_after_a_quiet_stretch_reaches_the_reader_that_kept_up() {
     let (mut world, canvas) = world(PRESENTED);
     let other = add_canvas(&mut world, PRESENTED, 1);
     let (mut forwarder, proxy) = presenting(&world, canvas);
-    let mut cursor = acacia_ui_api::UiActionCursor::new(0);
+    let mut cursor = acacia_ui_api::UIActionCursor::new(0);
     read_forwarded(&proxy, canvas, &mut cursor);
 
     // A canvas the proxy does not present moves the stream on, and the frames

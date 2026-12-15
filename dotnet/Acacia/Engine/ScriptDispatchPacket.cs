@@ -323,7 +323,7 @@ internal static partial class ScriptDispatchPacket
                     cursor + checked((int)control.EntryCount) * entrySize));
                 if (control.Kind == ScriptDispatchControlKind.InvokeMethod)
                     cursor = ValidateMethodArguments(packet, control, cursor);
-                else if (control.Kind == ScriptDispatchControlKind.DispatchUiEvent)
+                else if (control.Kind == ScriptDispatchControlKind.DispatchUIEvent)
                 {
                     if (controlCount != 1)
                         throw new InvalidDataException("A UI event must be the only dispatch control.");
@@ -353,7 +353,7 @@ internal static partial class ScriptDispatchPacket
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
         if (!uiPayload.IsEmpty)
         {
-            Exception? fatal = DispatchUiEvent(uiPayload, out uint outcome);
+            Exception? fatal = DispatchUIEvent(uiPayload, out uint outcome);
             uiOutcome = outcome;
             return fatal;
         }
@@ -390,7 +390,7 @@ internal static partial class ScriptDispatchPacket
 
     private static int DispatchControlEntrySize(ScriptDispatchControlKind kind) => kind switch
     {
-        ScriptDispatchControlKind.DispatchUiEvent => 8,
+        ScriptDispatchControlKind.DispatchUIEvent => 8,
         ScriptDispatchControlKind.InvokeMethod => ScriptPacketWire.DispatchMethodEntrySize,
         ScriptDispatchControlKind.BindAttachment => ScriptPacketWire.DispatchAttachmentEntrySize,
         ScriptDispatchControlKind.Awake or

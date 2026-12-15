@@ -2,30 +2,30 @@ use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 
 use acacia_script_rs::{ScriptCtx, Update, script};
 use acacia_ui_api::{
-    UiBindingId, UiCollectionFieldId, UiCollectionFieldValue, UiCollectionId, UiCollectionKey, UiCommandError,
-    UiCommandId, UiCommandResultValueData, UiDocumentInstanceId, UiElementId, UiValueData,
+    UIBindingId, UICollectionFieldId, UICollectionFieldValue, UICollectionId, UICollectionKey, UICommandError,
+    UICommandId, UICommandResultValueData, UIDocumentInstanceId, UIElementId, UIValueData,
 };
-use acacia_ui_script::{UiPresentationCommands, UiPresentationSnapshot, arena_str};
+use acacia_ui_script::{UIPresentationCommands, UIPresentationSnapshot, arena_str};
 
 static STAGE: AtomicU32 = AtomicU32::new(0);
 static INSTANCE: AtomicU64 = AtomicU64::new(0);
 
-#[script(access(resource_read(UiPresentationSnapshot), resource_write(UiPresentationCommands)))]
+#[script(access(resource_read(UIPresentationSnapshot), resource_write(UIPresentationCommands)))]
 #[derive(Default, Clone)]
 struct MountedDriver {
     stage: u32,
-    instance: Option<UiDocumentInstanceId>,
-    pending: Vec<UiCommandId>,
-    title: Option<UiElementId>,
-    view: Option<UiElementId>,
-    input: Option<UiElementId>,
-    old_item: Option<UiElementId>,
-    new_item: Option<UiElementId>,
+    instance: Option<UIDocumentInstanceId>,
+    pending: Vec<UICommandId>,
+    title: Option<UIElementId>,
+    view: Option<UIElementId>,
+    input: Option<UIElementId>,
+    old_item: Option<UIElementId>,
+    new_item: Option<UIElementId>,
 }
 
-fn element(value: UiCommandResultValueData) -> UiElementId {
+fn element(value: UICommandResultValueData) -> UIElementId {
     match value {
-        UiCommandResultValueData::Element(value) => value,
+        UICommandResultValueData::Element(value) => value,
         other => panic!("expected an element result, got {other:?}"),
     }
 }
@@ -35,7 +35,7 @@ impl Update for MountedDriver {
         if self.stage == 6 {
             return;
         }
-        let snapshot = cx.resource::<UiPresentationSnapshot>().unwrap();
+        let snapshot = cx.resource::<UIPresentationSnapshot>().unwrap();
         let answers: Vec<_> = self
             .pending
             .iter()
@@ -45,7 +45,7 @@ impl Update for MountedDriver {
             })
             .collect();
         for (index, (error, _)) in answers.iter().enumerate() {
-            let expected = (self.stage == 4 && index == 1).then_some(UiCommandError::StaleGeneration);
+            let expected = (self.stage == 4 && index == 1).then_some(UICommandError::StaleGeneration);
             assert_eq!(*error, expected, "stage {} command {index}", self.stage);
         }
         match self.stage {
@@ -63,7 +63,7 @@ impl Update for MountedDriver {
             }
             2 => {
                 let title = snapshot.element(self.title.unwrap()).unwrap();
-                let UiValueData::Text(text) = title.value.data().unwrap() else {
+                let UIValueData::Text(text) = title.value.data().unwrap() else {
                     panic!("bound title publishes text");
                 };
                 assert_eq!(arena_str(snapshot.arena(), text), Some("bound in the plugin"));
@@ -80,7 +80,7 @@ impl Update for MountedDriver {
                 let old = self.old_item.unwrap();
                 assert!(snapshot.element(old).is_none());
                 let record = snapshot.element(self.new_item.unwrap()).unwrap();
-                let UiValueData::Text(text) = record.value.data().unwrap() else {
+                let UIValueData::Text(text) = record.value.data().unwrap() else {
                     panic!("replacement item publishes text");
                 };
                 assert_eq!(arena_str(snapshot.arena(), text), Some("written after recycling"));
@@ -91,7 +91,7 @@ impl Update for MountedDriver {
             _ => unreachable!(),
         }
         drop(snapshot);
-        let mut commands = cx.resource_mut::<UiPresentationCommands>().unwrap();
+        let mut commands = cx.resource_mut::<UIPresentationCommands>().unwrap();
         let instance = self.instance.unwrap();
         self.pending.clear();
         match self.stage {
@@ -106,28 +106,28 @@ impl Update for MountedDriver {
                 }
                 let value = commands.text_value("bound in the plugin");
                 self.pending
-                    .push(commands.set_binding(instance, UiBindingId::from_name("caption"), value));
+                    .push(commands.set_binding(instance, UIBindingId::from_name("caption"), value));
                 let records: Vec<_> = [0, 1]
                     .into_iter()
                     .map(|key| {
                         let value = commands.text_value("original row");
                         commands.record(
-                            UiCollectionKey::integer(key),
-                            &[UiCollectionFieldValue {
-                                field: UiCollectionFieldId::from_name("label"),
+                            UICollectionKey::integer(key),
+                            &[UICollectionFieldValue {
+                                field: UICollectionFieldId::from_name("label"),
                                 value,
                             }],
                         )
                     })
                     .collect();
                 self.pending
-                    .push(commands.replace_collection(instance, UiCollectionId::from_name("rows"), &records));
+                    .push(commands.replace_collection(instance, UICollectionId::from_name("rows"), &records));
                 self.pending.push(commands.focus(self.input.unwrap()));
             }
             2 => {
                 self.pending.push(commands.find_collection_item(
                     self.view.unwrap(),
-                    UiCollectionKey::integer(0),
+                    UICollectionKey::integer(0),
                     "label",
                 ));
             }
@@ -136,18 +136,18 @@ impl Update for MountedDriver {
                 commands.declare_access(old);
                 let value = commands.text_value("replacement row");
                 let record = commands.record(
-                    UiCollectionKey::integer(2),
-                    &[UiCollectionFieldValue {
-                        field: UiCollectionFieldId::from_name("label"),
+                    UICollectionKey::integer(2),
+                    &[UICollectionFieldValue {
+                        field: UICollectionFieldId::from_name("label"),
                         value,
                     }],
                 );
                 self.pending
-                    .push(commands.replace_collection(instance, UiCollectionId::from_name("rows"), &[record]));
+                    .push(commands.replace_collection(instance, UICollectionId::from_name("rows"), &[record]));
                 self.pending.push(commands.set_text(old, "must be refused"));
                 self.pending.push(commands.find_collection_item(
                     self.view.unwrap(),
-                    UiCollectionKey::integer(2),
+                    UICollectionKey::integer(2),
                     "label",
                 ));
             }

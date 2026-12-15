@@ -7,7 +7,7 @@
 //! stored twice, and nothing here writes.
 
 use super::tree::parents as tree_parents;
-use acacia_ui_api::UiElementId;
+use acacia_ui_api::UIElementId;
 use acacia_ui_controls::ProgressDisplay;
 use acacia_ui_style::{Display, Visibility};
 
@@ -87,7 +87,7 @@ fn visit(instance: &MountedUIInstance, index: u32, parent: Option<usize>, out: &
 }
 
 /// One included element.
-fn node_for(instance: &MountedUIInstance, index: u32, parent: Option<UiElementId>) -> UISemanticNode {
+fn node_for(instance: &MountedUIInstance, index: u32, parent: Option<UIElementId>) -> UISemanticNode {
     let view = instance.view();
     let role = role_of(instance, index);
     let state = state_of(instance, index, role);

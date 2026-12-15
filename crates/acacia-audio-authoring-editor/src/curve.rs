@@ -4,8 +4,8 @@
 
 use acacia_audio::{AudioEvent, BuiltinParameter, ParameterKind};
 use acacia_audio_effects::CurveShape;
-use acacia_editor_rs::ui::presentation::UiActionEvent;
-use acacia_editor_rs::ui::{UiActionPayloadData, UiEventId, UiEventPhase, UiPointerButton};
+use acacia_editor_rs::ui::presentation::UIActionEvent;
+use acacia_editor_rs::ui::{UIActionPayloadData, UIEventId, UIEventPhase, UIPointerButton};
 use acacia_editor_rs::{
     CurveAxis, CurveDomain, CurveEdit, CurveEditor, CurveEditorError, CurvePoint, CurvePresentError, CurveSurface,
     UIPresentation,
@@ -155,7 +155,7 @@ impl<D: PanelCurveDomain> PanelCurve<D> {
     }
 
     /// Answer the action of the element `id`, as the window-bound control would.
-    pub(crate) fn action(&mut self, id: &str, action: &UiActionEvent<'_>) -> Result<CurveOutcome, CurveEditorError> {
+    pub(crate) fn action(&mut self, id: &str, action: &UIActionEvent<'_>) -> Result<CurveOutcome, CurveEditorError> {
         let (Some(part), Some(editor)) = (
             id.strip_prefix(D::ID).and_then(|id| id.strip_prefix('-')),
             self.editor.as_mut(),
@@ -164,11 +164,11 @@ impl<D: PanelCurveDomain> PanelCurve<D> {
         };
         let what = action.event.what();
         let outcome = match part {
-            "cancel" if what == (UiEventId::Command, UiEventPhase::End) && editor.cancel() => CurveOutcome::Redraw,
-            "delete" if what == (UiEventId::Command, UiEventPhase::End) => editor
+            "cancel" if what == (UIEventId::Command, UIEventPhase::End) && editor.cancel() => CurveOutcome::Redraw,
+            "delete" if what == (UIEventId::Command, UIEventPhase::End) => editor
                 .delete_selected()
                 .map_or(CurveOutcome::Unrelated, CurveOutcome::Edit),
-            "zoom-in" | "zoom-out" if what == (UiEventId::Click, UiEventPhase::End) => {
+            "zoom-in" | "zoom-out" if what == (UIEventId::Click, UIEventPhase::End) => {
                 editor.zoom(if part == "zoom-in" { ZOOM_STEP } else { 1.0 / ZOOM_STEP })?;
                 CurveOutcome::Redraw
             }
@@ -193,13 +193,13 @@ fn pooled(part: &str, pool: &str) -> Option<usize> {
 
 fn gesture<D: PanelCurveDomain>(
     editor: &mut CurveEditor<D>,
-    action: &UiActionEvent<'_>,
+    action: &UIActionEvent<'_>,
     press: impl FnOnce(&mut CurveEditor<D>, [f32; 2]) -> bool,
 ) -> CurveOutcome {
     let what = action.event.what();
     if matches!(
         what,
-        (UiEventId::Press, UiEventPhase::Cancel) | (UiEventId::Mount, UiEventPhase::End)
+        (UIEventId::Press, UIEventPhase::Cancel) | (UIEventId::Mount, UIEventPhase::End)
     ) {
         return if editor.cancel() {
             CurveOutcome::Redraw
@@ -207,16 +207,16 @@ fn gesture<D: PanelCurveDomain>(
             CurveOutcome::Unrelated
         };
     }
-    let Ok(UiActionPayloadData::Pointer(pointer)) = action.event.payload.data() else {
+    let Ok(UIActionPayloadData::Pointer(pointer)) = action.event.payload.data() else {
         return CurveOutcome::Unrelated;
     };
     let at = [pointer.window_x, pointer.window_y];
     match what {
-        (UiEventId::Press, UiEventPhase::Start) if pointer.button == UiPointerButton::Primary && press(editor, at) => {
+        (UIEventId::Press, UIEventPhase::Start) if pointer.button == UIPointerButton::Primary && press(editor, at) => {
             CurveOutcome::Redraw
         }
-        (UiEventId::Hover, UiEventPhase::Update) if editor.is_dragging() && editor.drag_to(at) => CurveOutcome::Redraw,
-        (UiEventId::Press, UiEventPhase::End) if pointer.button == UiPointerButton::Primary && editor.is_dragging() => {
+        (UIEventId::Hover, UIEventPhase::Update) if editor.is_dragging() && editor.drag_to(at) => CurveOutcome::Redraw,
+        (UIEventId::Press, UIEventPhase::End) if pointer.button == UIPointerButton::Primary && editor.is_dragging() => {
             editor.drag_to(at);
             editor.release().map_or(CurveOutcome::Redraw, CurveOutcome::Edit)
         }
@@ -228,15 +228,15 @@ fn gesture<D: PanelCurveDomain>(
 fn pan<D: PanelCurveDomain>(
     editor: &mut CurveEditor<D>,
     panning: &mut bool,
-    action: &UiActionEvent<'_>,
+    action: &UIActionEvent<'_>,
 ) -> CurveOutcome {
     match action.event.what() {
-        (UiEventId::Press, UiEventPhase::Start) => *panning = true,
-        (UiEventId::Press, UiEventPhase::End | UiEventPhase::Cancel) | (UiEventId::Mount, UiEventPhase::End) => {
+        (UIEventId::Press, UIEventPhase::Start) => *panning = true,
+        (UIEventId::Press, UIEventPhase::End | UIEventPhase::Cancel) | (UIEventId::Mount, UIEventPhase::End) => {
             *panning = false;
         }
-        (UiEventId::Hover, UiEventPhase::Update) if *panning => {
-            if let Ok(UiActionPayloadData::Pointer(pointer)) = action.event.payload.data() {
+        (UIEventId::Hover, UIEventPhase::Update) if *panning => {
+            if let Ok(UIActionPayloadData::Pointer(pointer)) = action.event.payload.data() {
                 editor.pan([pointer.delta_x, pointer.delta_y]);
                 return CurveOutcome::Redraw;
             }

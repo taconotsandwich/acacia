@@ -4,13 +4,13 @@ use acacia_graph_editor::session::GraphEditing;
 use acacia_graph_editor::snapshot::GraphSnapshot;
 use acacia_window::{WindowEvent, WindowEventKind, WindowInputFrames, WindowTextEvent};
 
-fn rect(app: &App, entity: acacia_core::Entity, element: acacia_ui_api::UiElementId) -> [f32; 4] {
+fn rect(app: &App, entity: acacia_core::Entity, element: acacia_ui_api::UIElementId) -> [f32; 4] {
     let store = app.world.resource::<UIDocumentStore>();
     let rect = acacia_ui_mount::presentation_element_rect(&app.world, store.get(entity).unwrap(), element).unwrap();
     [rect.x, rect.y, rect.width.get(), rect.height.get()]
 }
 
-fn property(app: &App, entity: acacia_core::Entity) -> acacia_ui_api::UiElementId {
+fn property(app: &App, entity: acacia_core::Entity) -> acacia_ui_api::UIElementId {
     item(
         app,
         entity,
@@ -498,7 +498,7 @@ fn graph_alignment_guides_scale_pixel_nudge_by_zoom() {
         "expected alignment guide while aligned with sibling"
     );
     let path = guides[0]
-        .field(acacia_ui_api::UiCollectionFieldId::from_name("path"))
+        .field(acacia_ui_api::UICollectionFieldId::from_name("path"))
         .unwrap()
         .as_text()
         .unwrap()

@@ -1,4 +1,4 @@
-use acacia_ui_api::{UiBackgroundRepeatStyle, UiObjectFit};
+use acacia_ui_api::{UIBackgroundRepeatStyle, UIObjectFit};
 
 use super::fit::{fit_size, has_proportions, place_axis, resolve_image_length};
 use crate::instance::{UIBackgroundImageLayout, UIBackgroundSize, UIBackgroundSizeValue, UIImageGpuInstance};
@@ -67,19 +67,19 @@ fn background_tile_size(layout: UIBackgroundImageLayout, natural_size: [f32; 2],
     ];
     let (mut tile_size, automatic) = resolve_background_size(layout.size, area, natural);
 
-    if layout.repeat[0] == UiBackgroundRepeatStyle::Round && tile_size[0] > 0.0 {
+    if layout.repeat[0] == UIBackgroundRepeatStyle::Round && tile_size[0] > 0.0 {
         let old_width = tile_size[0];
         let tile_count = (area[0] / old_width).round().max(1.0);
         tile_size[0] = area[0] / tile_count;
-        if automatic[1] && layout.repeat[1] != UiBackgroundRepeatStyle::Round && old_width > 0.0 {
+        if automatic[1] && layout.repeat[1] != UIBackgroundRepeatStyle::Round && old_width > 0.0 {
             tile_size[1] *= tile_size[0] / old_width;
         }
     }
-    if layout.repeat[1] == UiBackgroundRepeatStyle::Round && tile_size[1] > 0.0 {
+    if layout.repeat[1] == UIBackgroundRepeatStyle::Round && tile_size[1] > 0.0 {
         let old_height = tile_size[1];
         let tile_count = (area[1] / old_height).round().max(1.0);
         tile_size[1] = area[1] / tile_count;
-        if automatic[0] && layout.repeat[0] != UiBackgroundRepeatStyle::Round && old_height > 0.0 {
+        if automatic[0] && layout.repeat[0] != UIBackgroundRepeatStyle::Round && old_height > 0.0 {
             tile_size[0] *= tile_size[1] / old_height;
         }
     }
@@ -98,9 +98,9 @@ fn resolve_background_size(size: UIBackgroundSize, area: [f32; 2], natural: [f32
                 return (area, [true, true]);
             }
             let fit = if size == UIBackgroundSize::Cover {
-                UiObjectFit::Cover
+                UIObjectFit::Cover
             } else {
-                UiObjectFit::Contain
+                UIObjectFit::Contain
             };
             (fit_size(fit, area, natural), [false, false])
         }
@@ -129,7 +129,7 @@ fn resolve_background_size_value(value: UIBackgroundSizeValue, basis: f32) -> Op
 }
 
 fn resolve_background_repeat_axis(
-    repeat: UiBackgroundRepeatStyle,
+    repeat: UIBackgroundRepeatStyle,
     area: f32,
     tile: f32,
     position: f32,
@@ -138,10 +138,10 @@ fn resolve_background_repeat_axis(
         return (position, 0.0, false);
     }
     match repeat {
-        UiBackgroundRepeatStyle::NoRepeat => (position, 0.0, false),
-        UiBackgroundRepeatStyle::Repeat => (position, 0.0, true),
-        UiBackgroundRepeatStyle::Round => (0.0, 0.0, true),
-        UiBackgroundRepeatStyle::Space => {
+        UIBackgroundRepeatStyle::NoRepeat => (position, 0.0, false),
+        UIBackgroundRepeatStyle::Repeat => (position, 0.0, true),
+        UIBackgroundRepeatStyle::Round => (0.0, 0.0, true),
+        UIBackgroundRepeatStyle::Space => {
             let count = (area / tile).floor();
             if count >= 2.0 {
                 let spacing = (area - count * tile) / (count - 1.0);

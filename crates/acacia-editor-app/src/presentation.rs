@@ -50,7 +50,7 @@ impl PresentationEndpoint for EditorPresentation {
         canvas: Entity,
     ) -> Result<Vec<u8>, acacia_editor_host::presentation::PresentationError> {
         self.0
-            .read_actions(acacia_ui_api::UiActionCursor::new(cursor), Some(canvas))
+            .read_actions(acacia_ui_api::UIActionCursor::new(cursor), Some(canvas))
             .map_err(acacia_editor_host::presentation::PresentationError::endpoint)
     }
 }

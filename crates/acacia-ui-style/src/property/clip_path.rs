@@ -1,4 +1,4 @@
-use acacia_ui_api::UiFillRule;
+use acacia_ui_api::UIFillRule;
 use serde::{Deserialize, Serialize};
 
 use super::{BackgroundPosition, Corners, LengthPercentage, Sides};
@@ -42,7 +42,7 @@ pub enum ClipPath {
         at: BackgroundPosition,
     },
     Polygon {
-        rule: UiFillRule,
+        rule: UIFillRule,
         points: Vec<[LengthPercentage; 2]>,
     },
 }

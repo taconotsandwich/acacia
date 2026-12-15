@@ -25,7 +25,7 @@ pub mod transform;
 pub mod transition;
 pub mod units;
 
-pub use acacia_ui_api::{UiPropertyId, UiStateId};
+pub use acacia_ui_api::{UIPropertyId, UIStateId};
 pub use animation::{AnimationTarget, Composited, Sample, Segment, interpolate};
 pub use authoring::{
     STYLE_AUTHORING_OWNER, STYLE_AUTHORING_SCHEMA_VERSION, keyword_identity, keyword_spellings,

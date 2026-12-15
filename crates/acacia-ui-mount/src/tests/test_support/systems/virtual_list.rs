@@ -1,6 +1,6 @@
 use super::{UIDocumentStore, input_canvas, ui_layout_system, ui_style_resolution_system};
-use crate::{MountedUIInstance, UISelectionKey, UiCollectionRecord};
-use acacia_ui_api::UiCollectionId;
+use crate::{MountedUIInstance, UICollectionRecord, UISelectionKey};
+use acacia_ui_api::UICollectionId;
 
 pub fn key(index: i64) -> UISelectionKey {
     UISelectionKey::Integer(index)
@@ -23,9 +23,9 @@ pub fn markup(row_css: &str, attrs: &str) -> String {
 pub fn fill(state: &mut MountedUIInstance) {
     crate::replace_presentation_collection(
         state,
-        UiCollectionId::from_name("rows"),
+        UICollectionId::from_name("rows"),
         (0..1000)
-            .map(|index| UiCollectionRecord::new(key(index), vec![]))
+            .map(|index| UICollectionRecord::new(key(index), vec![]))
             .collect(),
     )
     .unwrap();

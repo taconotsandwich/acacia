@@ -28,8 +28,8 @@ use std::collections::HashMap;
 
 use acacia_core::Entity;
 use acacia_ecs::World;
-use acacia_ui_api::UiPointerId;
-use acacia_ui_api::input_port::UiInputPointerFrame;
+use acacia_ui_api::UIPointerId;
+use acacia_ui_api::input_port::UIInputPointerFrame;
 use acacia_window::WindowId;
 
 use super::focus;
@@ -78,10 +78,10 @@ pub fn hit_test_window(
         return None;
     }
     let canvases = window_canvases(store, window)?;
-    let pointer = UiInputPointerFrame {
+    let pointer = UIInputPointerFrame {
         position: window_position,
         away: false,
-        ..UiInputPointerFrame::none_reported()
+        ..UIInputPointerFrame::none_reported()
     };
     let pointing = UIWindowPointing::read(world, &ui_frame_context(world), store, &canvases, &[pointer], |_| None);
     let modal = UIModalReach::read(store, &canvases);
@@ -207,8 +207,8 @@ impl UIWindowPointing {
         frame_context: &UIFrameContext,
         store: &UIDocumentStore,
         canvases: &[Entity],
-        pointers: &[UiInputPointerFrame],
-        held: impl Fn(UiPointerId) -> Option<Entity>,
+        pointers: &[UIInputPointerFrame],
+        held: impl Fn(UIPointerId) -> Option<Entity>,
     ) -> Self {
         let mut positions = world_space_positions(world, frame_context, store, pointers, canvases);
         let mut reading = Reading {
@@ -284,7 +284,7 @@ fn world_space_positions(
     world: &World,
     frame_context: &UIFrameContext,
     store: &UIDocumentStore,
-    pointers: &[UiInputPointerFrame],
+    pointers: &[UIInputPointerFrame],
     canvases: &[Entity],
 ) -> HashMap<Entity, Vec<Option<[f32; 2]>>> {
     let mut positions = HashMap::new();
@@ -317,7 +317,7 @@ fn world_space_positions(
 fn screen_positions(
     state: &MountedUIInstance,
     frame_context: &UIFrameContext,
-    pointers: &[UiInputPointerFrame],
+    pointers: &[UIInputPointerFrame],
 ) -> Vec<Option<[f32; 2]>> {
     let viewport = screen_camera_viewport_for_state(state, &frame_context.camera_viewports);
     pointers
@@ -368,8 +368,8 @@ enum Rank {
 /// What reading one window's mounted canvases has found so far.
 struct Reading<'a> {
     store: &'a UIDocumentStore,
-    held: &'a dyn Fn(UiPointerId) -> Option<Entity>,
-    pointers: &'a [UiInputPointerFrame],
+    held: &'a dyn Fn(UIPointerId) -> Option<Entity>,
+    pointers: &'a [UIInputPointerFrame],
     /// Which pointers reached each canvas, before any was taken from it.
     reached: HashMap<Entity, Vec<bool>>,
     /// The canvas the window holds at the end of each canvas's chain of hosts.
@@ -516,7 +516,7 @@ impl Reading<'_> {
 /// Whether `canvas` holds the pointer `frame` reports, given the canvas its
 /// press is bound to: an element of it took the press, or one of its
 /// scrollbars is being dragged by it.
-fn holds(held: Option<Entity>, frame: &UiInputPointerFrame, canvas: Entity, state: &MountedUIInstance) -> bool {
+fn holds(held: Option<Entity>, frame: &UIInputPointerFrame, canvas: Entity, state: &MountedUIInstance) -> bool {
     held == Some(canvas) || state.scrollbar_grab.is_some_and(|grab| grab.pointer == frame.pointer)
 }
 

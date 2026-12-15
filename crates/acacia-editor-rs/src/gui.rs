@@ -3,11 +3,11 @@ use crate::{
     native::{HostRequest, PresentationOperation},
 };
 use acacia_ui_api::{
-    AbiDecodeError, UiActionBatch, UiActionCursor, UiActionReadErrorData, UiCommandCanvas, UiCommandError,
-    UiCommandFindElement, UiCommandId, UiCommandResultValueData, UiCommandTargetValue, UiDirectResult, UiElementId,
-    UiMessage, UiMessageRootKind, UiMessageWriter, UiPresentationCommand, UiPresentationCommandData, UiPropertyId,
-    UiPropertyValue, UiPropertyValueData,
-    presentation::{UiActionEvent, UiPresentationEncodeError},
+    AbiDecodeError, UIActionBatch, UIActionCursor, UIActionReadErrorData, UICommandCanvas, UICommandError,
+    UICommandFindElement, UICommandId, UICommandResultValueData, UICommandTargetValue, UIDirectResult, UIElementId,
+    UIMessage, UIMessageRootKind, UIMessageWriter, UIPresentationCommand, UIPresentationCommandData, UIPropertyId,
+    UIPropertyValue, UIPropertyValueData,
+    presentation::{UIActionEvent, UIPresentationEncodeError},
 };
 use std::{
     cell::{Cell, RefCell},
@@ -73,7 +73,7 @@ pub enum UIPresentationError {
     Remounted,
     EditorContext(EditorContextError),
     AbiDecode(AbiDecodeError),
-    Encode(UiPresentationEncodeError),
+    Encode(UIPresentationEncodeError),
     DecodeResponse(serde_json::Error),
     MissingCommandResult,
     InvalidDocumentInstanceResult,
@@ -142,8 +142,8 @@ impl From<AbiDecodeError> for UIPresentationError {
     }
 }
 
-impl From<UiPresentationEncodeError> for UIPresentationError {
-    fn from(error: UiPresentationEncodeError) -> Self {
+impl From<UIPresentationEncodeError> for UIPresentationError {
+    fn from(error: UIPresentationEncodeError) -> Self {
         Self::Encode(error)
     }
 }
@@ -168,7 +168,7 @@ impl GuiState {
 }
 
 type ActionHandler<T> =
-    Rc<dyn Fn(&mut T, &EditorGui<T>, UiActionEvent<'_>) -> Result<(), Box<dyn std::error::Error + Send + Sync>>>;
+    Rc<dyn Fn(&mut T, &EditorGui<T>, UIActionEvent<'_>) -> Result<(), Box<dyn std::error::Error + Send + Sync>>>;
 type Handlers<T> = Rc<RefCell<Vec<(String, ActionHandler<T>)>>>;
 
 pub struct EditorGui<T: 'static> {
@@ -242,7 +242,7 @@ impl<T: 'static> EditorGui<T> {
     }
     pub fn on_action<F>(&self, element: &str, handler: F) -> Result<(), EditorGuiError>
     where
-        F: Fn(&mut T, &EditorGui<T>, UiActionEvent<'_>) -> Result<(), Box<dyn std::error::Error + Send + Sync>>
+        F: Fn(&mut T, &EditorGui<T>, UIActionEvent<'_>) -> Result<(), Box<dyn std::error::Error + Send + Sync>>
             + 'static,
     {
         self.owner.check()?;
@@ -255,7 +255,7 @@ impl<T: 'static> EditorGui<T> {
     pub fn request_repaint(&self) -> Result<(), EditorGuiError> {
         self.owner.repaint()
     }
-    pub(crate) fn dispatch(&self, window: &mut T, action: UiActionEvent<'_>) -> Result<(), String> {
+    pub(crate) fn dispatch(&self, window: &mut T, action: UIActionEvent<'_>) -> Result<(), String> {
         self.owner.check().map_err(|error| error.to_string())?;
         let id = action.authored_id().map_err(|error| error.to_string())?;
         let handlers: Vec<_> = self
@@ -284,7 +284,7 @@ pub struct UIPresentation {
     owner: GuiOwner,
     state: Rc<GuiState>,
     canvas: u64,
-    last_error: Rc<Cell<Option<UiCommandError>>>,
+    last_error: Rc<Cell<Option<UICommandError>>>,
 }
 
 impl<T: EditorWindow> EditorGui<T> {
@@ -309,36 +309,36 @@ impl UIPresentation {
             operation,
         })?)
     }
-    pub fn last_command_error(&self) -> Option<UiCommandError> {
+    pub fn last_command_error(&self) -> Option<UICommandError> {
         self.last_error.get()
     }
     /// Execute the canonical UI command surface. The existing proxy answers
     /// forwarded lookups, records writes, and refuses live reads whole.
     pub fn execute(&self, message: &[u8]) -> Result<Vec<u8>, UIPresentationError> {
-        UiMessage::parse(message).and_then(|message| message.presentation_commands())?;
+        UIMessage::parse(message).and_then(|message| message.presentation_commands())?;
         serde_json::from_value(self.reach(PresentationOperation::Execute {
             message: message.to_vec(),
         })?)
         .map_err(UIPresentationError::DecodeResponse)
     }
-    pub fn read_actions(&self, cursor: UiActionCursor) -> Result<Vec<u8>, UIPresentationError> {
+    pub fn read_actions(&self, cursor: UIActionCursor) -> Result<Vec<u8>, UIPresentationError> {
         serde_json::from_value(self.reach(PresentationOperation::ReadActions { cursor: cursor.value() })?)
             .map_err(UIPresentationError::DecodeResponse)
     }
     fn command(
         &self,
-        build: impl FnOnce(&mut UiMessageWriter) -> Result<UiPresentationCommandData, UIPresentationError>,
-    ) -> Result<Option<UiCommandResultValueData>, UIPresentationError> {
-        let mut writer = UiMessageWriter::new(UiMessageRootKind::PresentationCommands);
-        let command = UiPresentationCommand::new(build(&mut writer)?);
+        build: impl FnOnce(&mut UIMessageWriter) -> Result<UIPresentationCommandData, UIPresentationError>,
+    ) -> Result<Option<UICommandResultValueData>, UIPresentationError> {
+        let mut writer = UIMessageWriter::new(UIMessageRootKind::PresentationCommands);
+        let command = UIPresentationCommand::new(build(&mut writer)?);
         let commands = writer.push_list(&[command])?;
-        let bytes = writer.finish(&acacia_ui_api::UiPresentationCommands {
+        let bytes = writer.finish(&acacia_ui_api::UIPresentationCommands {
             producing_frame: 0,
             commands,
         })?;
         let result = self.execute(&bytes)?;
-        let message = UiMessage::parse(&result)?;
-        let root = message.root::<UiDirectResult>()?;
+        let message = UIMessage::parse(&result)?;
+        let root = message.root::<UIDirectResult>()?;
         let results = message.list(root.results)?;
         let result = results.first().ok_or(UIPresentationError::MissingCommandResult)?;
         self.last_error.set(result.error.get());
@@ -347,14 +347,14 @@ impl UIPresentation {
         }
         Ok(Some(result.value.data()?))
     }
-    pub fn document_instance(&self) -> Result<Option<acacia_ui_api::UiDocumentInstanceId>, UIPresentationError> {
+    pub fn document_instance(&self) -> Result<Option<acacia_ui_api::UIDocumentInstanceId>, UIPresentationError> {
         match self.command(|_| {
-            Ok(UiPresentationCommandData::TryGetDocumentInstance(UiCommandCanvas {
-                command: UiCommandId::new(1),
+            Ok(UIPresentationCommandData::TryGetDocumentInstance(UICommandCanvas {
+                command: UICommandId::new(1),
                 canvas: self.canvas,
             }))
         })? {
-            Some(UiCommandResultValueData::DocumentInstance(instance)) => Ok(Some(instance)),
+            Some(UICommandResultValueData::DocumentInstance(instance)) => Ok(Some(instance)),
             None => Ok(None),
             _ => Err(UIPresentationError::InvalidDocumentInstanceResult),
         }
@@ -362,7 +362,7 @@ impl UIPresentation {
     pub fn is_mounted(&self) -> Result<bool, UIPresentationError> {
         Ok(self.document_instance()?.is_some())
     }
-    pub fn find_element(&self, id: &str) -> Result<Option<UiElementId>, UIPresentationError> {
+    pub fn find_element(&self, id: &str) -> Result<Option<UIElementId>, UIPresentationError> {
         if id.trim().is_empty() {
             return Err(UIPresentationError::EmptyElementId);
         }
@@ -370,25 +370,25 @@ impl UIPresentation {
             return Ok(None);
         };
         match self.command(|writer| {
-            Ok(UiPresentationCommandData::TryFindElement(UiCommandFindElement {
-                command: UiCommandId::new(1),
+            Ok(UIPresentationCommandData::TryFindElement(UICommandFindElement {
+                command: UICommandId::new(1),
                 document_instance,
                 authored_id: writer.push_str(id)?,
             }))
         })? {
-            Some(UiCommandResultValueData::Element(element)) => Ok(Some(element)),
+            Some(UICommandResultValueData::Element(element)) => Ok(Some(element)),
             None => Ok(None),
             _ => Err(UIPresentationError::InvalidElementResult),
         }
     }
-    pub fn set_text(&self, element: UiElementId, text: &str) -> Result<bool, UIPresentationError> {
+    pub fn set_text(&self, element: UIElementId, text: &str) -> Result<bool, UIPresentationError> {
         self.command(|writer| {
             let text = writer.push_str(text)?;
-            Ok(UiPresentationCommandData::WriteControlProperty(UiCommandTargetValue {
-                command: UiCommandId::new(1),
+            Ok(UIPresentationCommandData::WriteControlProperty(UICommandTargetValue {
+                command: UICommandId::new(1),
                 element,
-                property: UiPropertyId::TEXT,
-                value: UiPropertyValue::new(UiPropertyValueData::String(text)),
+                property: UIPropertyId::TEXT,
+                value: UIPropertyValue::new(UIPropertyValueData::String(text)),
             }))
         })
         .map(|value| value.is_some())
@@ -401,7 +401,7 @@ pub(crate) fn read_actions(
     state: &GuiState,
     read: impl Fn(u64) -> Result<Vec<u8>, String>,
     live: impl Fn() -> bool,
-    mut deliver: impl FnMut(UiActionEvent<'_>) -> Result<(), String>,
+    mut deliver: impl FnMut(UIActionEvent<'_>) -> Result<(), String>,
 ) -> Vec<String> {
     let mut failures = Vec::new();
     let reading: Result<(), String> = (|| {
@@ -437,11 +437,11 @@ fn unread_actions(
         return Ok(bytes);
     };
     match error.data().map_err(|error| error.to_string())? {
-        UiActionReadErrorData::InvalidCursor => failures.push(format!(
+        UIActionReadErrorData::InvalidCursor => failures.push(format!(
             "The action stream never issued cursor {}",
             position.unwrap_or(0)
         )),
-        UiActionReadErrorData::CursorOverrun(overrun) => {
+        UIActionReadErrorData::CursorOverrun(overrun) => {
             if let Some(position) = position {
                 let oldest = overrun.oldest_available.value();
                 failures.push(format!(
@@ -454,22 +454,22 @@ fn unread_actions(
     Ok(bytes)
 }
 
-fn action_batch(bytes: &[u8]) -> Result<(UiMessage<'_>, UiActionBatch), String> {
-    let message = UiMessage::parse(bytes).map_err(|error| error.to_string())?;
-    if message.header().root_kind != UiMessageRootKind::ActionBatch {
+fn action_batch(bytes: &[u8]) -> Result<(UIMessage<'_>, UIActionBatch), String> {
+    let message = UIMessage::parse(bytes).map_err(|error| error.to_string())?;
+    if message.header().root_kind != UIMessageRootKind::ActionBatch {
         return Err("Expected an action batch".into());
     }
-    let batch = message.root::<UiActionBatch>().map_err(|error| error.to_string())?;
+    let batch = message.root::<UIActionBatch>().map_err(|error| error.to_string())?;
     Ok((message, batch))
 }
 
-fn actions(bytes: &[u8]) -> Result<(u64, Vec<UiActionEvent<'_>>), String> {
+fn actions(bytes: &[u8]) -> Result<(u64, Vec<UIActionEvent<'_>>), String> {
     let (message, batch) = action_batch(bytes)?;
     let events = message
         .list(batch.events)
         .map_err(|error| error.to_string())?
         .into_iter()
-        .map(|event| UiActionEvent { event, message })
+        .map(|event| UIActionEvent { event, message })
         .collect();
     Ok((batch.next_cursor.value(), events))
 }

@@ -6,7 +6,7 @@ use std::sync::Arc;
 use acacia_curve::{Ease, ValueCurve};
 use acacia_value::Value;
 
-use crate::ids::{UiElementId, UiPropertyId};
+use crate::ids::{UIElementId, UIPropertyId};
 
 /// Schedule set label for UI systems running before late-update tween/track advancement.
 pub const UI_PRE_STYLE_SET: &str = "ui_pre_style";
@@ -23,23 +23,23 @@ pub const TWEEN_LATE_ADVANCE_SET: &str = "acacia_tween_advance";
 /// `CssTransition` overrides `CssAnimation`.
 #[repr(u8)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub enum UiPropertyWriteLayer {
+pub enum UIPropertyWriteLayer {
     CssAnimation = 0,
     CssTransition = 1,
 }
 
 /// Target UI property driven by CSS transitions or CSS `@keyframes`.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub enum UiAnimTarget {
+pub enum UIAnimTarget {
     /// Canonical UI style longhand.
-    Longhand(UiPropertyId),
+    Longhand(UIPropertyId),
     /// Custom UI shader material parameter (`material-<name>`).
     MaterialProperty(String),
 }
 
-impl UiAnimTarget {
+impl UIAnimTarget {
     /// Canonical longhand identifier when this target drives a CSS longhand.
-    pub const fn longhand(&self) -> Option<UiPropertyId> {
+    pub const fn longhand(&self) -> Option<UIPropertyId> {
         match self {
             Self::Longhand(id) => Some(*id),
             Self::MaterialProperty(_) => None,
@@ -55,20 +55,20 @@ impl UiAnimTarget {
     }
 }
 
-impl From<UiPropertyId> for UiAnimTarget {
-    fn from(id: UiPropertyId) -> Self {
+impl From<UIPropertyId> for UIAnimTarget {
+    fn from(id: UIPropertyId) -> Self {
         Self::Longhand(id)
     }
 }
 
 /// CSS `animation-iteration-count` runtime form carried across the motion port.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub enum UiIterationCount {
+pub enum UIIterationCount {
     Finite(f32),
     Infinite,
 }
 
-impl UiIterationCount {
+impl UIIterationCount {
     /// Numeric iteration count, or `f32::INFINITY` when infinite.
     pub const fn count(self) -> f32 {
         match self {
@@ -80,14 +80,14 @@ impl UiIterationCount {
 
 /// CSS `animation-direction` runtime form carried across the motion port.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum UiPlaybackDirection {
+pub enum UIPlaybackDirection {
     Normal,
     Reverse,
     Alternate,
     AlternateReverse,
 }
 
-impl UiPlaybackDirection {
+impl UIPlaybackDirection {
     /// Whether `iteration` (0-based) plays backwards.
     pub fn reverses(self, iteration: f32) -> bool {
         let odd = (iteration.max(0.0) as u64) % 2 == 1;
@@ -102,14 +102,14 @@ impl UiPlaybackDirection {
 
 /// CSS `animation-fill-mode` runtime form carried across the motion port.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum UiFillMode {
+pub enum UIFillMode {
     None,
     Forwards,
     Backwards,
     Both,
 }
 
-impl UiFillMode {
+impl UIFillMode {
     /// Whether the animation applies before its active duration begins.
     pub const fn fills_before(self) -> bool {
         matches!(self, Self::Backwards | Self::Both)
@@ -123,39 +123,39 @@ impl UiFillMode {
 
 /// CSS `animation-play-state` runtime form carried across the motion port.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum UiPlayState {
+pub enum UIPlayState {
     Running,
     Paused,
 }
 
 /// Compiled curve and cascaded baseline for one UI target inside a `@keyframes` track.
 #[derive(Clone, Debug, PartialEq)]
-pub struct UiPropertyTrackCurve {
-    pub target: UiAnimTarget,
+pub struct UIPropertyTrackCurve {
+    pub target: UIAnimTarget,
     pub curve: ValueCurve,
     pub baseline: Option<Value>,
 }
 
 /// Compiled CSS `@keyframes` entry handed from style resolution to the animation runtime.
 #[derive(Clone, Debug, PartialEq)]
-pub struct UiKeyframeTrackInput {
+pub struct UIKeyframeTrackInput {
     pub name: String,
-    pub tracks: Arc<[UiPropertyTrackCurve]>,
+    pub tracks: Arc<[UIPropertyTrackCurve]>,
     pub duration_secs: f32,
     pub delay_secs: f32,
-    pub iteration_count: UiIterationCount,
-    pub direction: UiPlaybackDirection,
-    pub fill: UiFillMode,
-    pub play_state: UiPlayState,
+    pub iteration_count: UIIterationCount,
+    pub direction: UIPlaybackDirection,
+    pub fill: UIFillMode,
+    pub play_state: UIPlayState,
     pub timing: Ease,
 }
 
 /// One CSS `transition-*` property candidate reported by style resolution.
 #[derive(Clone, Debug, PartialEq)]
-pub struct UiTransitionCandidate {
-    pub target: UiAnimTarget,
-    /// Property ID carried on transition lifecycle events (`UiEventKey::transition`).
-    pub event_property: UiPropertyId,
+pub struct UITransitionCandidate {
+    pub target: UIAnimTarget,
+    /// Property ID carried on transition lifecycle events (`UIEventKey::transition`).
+    pub event_property: UIPropertyId,
     pub old_value: Option<Value>,
     pub new_value: Option<Value>,
     pub duration_secs: f32,
@@ -165,11 +165,11 @@ pub struct UiTransitionCandidate {
 
 /// One UI property write produced by a CSS animation or CSS transition pass.
 #[derive(Clone, Debug, PartialEq)]
-pub struct UiCssPropertyWrite {
-    pub element: UiElementId,
-    pub target: UiAnimTarget,
+pub struct UICssPropertyWrite {
+    pub element: UIElementId,
+    pub target: UIAnimTarget,
     /// Cascade layer producing this write (`CssAnimation` vs `CssTransition`).
-    pub layer: UiPropertyWriteLayer,
+    pub layer: UIPropertyWriteLayer,
     /// `Some(value)` writes the property; `None` restores the cascaded style
     /// or clears an absent custom material parameter.
     pub value: Option<Value>,
@@ -182,19 +182,19 @@ pub struct UiCssPropertyWrite {
 #[cfg(feature = "ecs")]
 mod ecs_ports {
     use super::*;
-    use crate::action::UiEventKey;
+    use crate::action::UIEventKey;
     use acacia_core::{ClockId, Entity};
     use acacia_ecs::{Resource, World};
 
     /// Backend implemented by the UI mount system to apply CSS motion writes and
     /// emit motion lifecycle events without exposing UI internals to the tween runtime.
-    pub trait UiPropertyBackend: Send + Sync + 'static {
-        fn is_element_alive(&self, world: &World, canvas: Entity, element: UiElementId) -> bool;
+    pub trait UIPropertyBackend: Send + Sync + 'static {
+        fn is_element_alive(&self, world: &World, canvas: Entity, element: UIElementId) -> bool;
 
         fn canvas_effective_clock(&self, world: &World, canvas: Entity) -> Option<ClockId>;
 
         /// Interpolate two animated values according to `target`'s CSS rules.
-        fn interpolate_target(&self, target: &UiAnimTarget, from: &Value, to: &Value, progress: f32) -> Value {
+        fn interpolate_target(&self, target: &UIAnimTarget, from: &Value, to: &Value, progress: f32) -> Value {
             let _ = target;
             acacia_value::interpolate(from, to, progress)
         }
@@ -203,44 +203,44 @@ mod ecs_ports {
             &self,
             world: &mut World,
             canvas: Entity,
-            writes: &[UiCssPropertyWrite],
-            finalize_composited_nodes: &[UiElementId],
+            writes: &[UICssPropertyWrite],
+            finalize_composited_nodes: &[UIElementId],
         );
 
-        fn publish_motion_events(&self, world: &mut World, canvas: Entity, events: &[(UiElementId, UiEventKey)]);
+        fn publish_motion_events(&self, world: &mut World, canvas: Entity, events: &[(UIElementId, UIEventKey)]);
     }
 
     /// World resource registering the active UI property backend.
     #[derive(Clone, Copy)]
-    pub struct UiPropertyPort {
-        backend: &'static dyn UiPropertyBackend,
+    pub struct UIPropertyPort {
+        backend: &'static dyn UIPropertyBackend,
     }
 
-    impl UiPropertyPort {
-        pub const fn new(backend: &'static dyn UiPropertyBackend) -> Self {
+    impl UIPropertyPort {
+        pub const fn new(backend: &'static dyn UIPropertyBackend) -> Self {
             Self { backend }
         }
 
-        pub fn backend(self) -> &'static dyn UiPropertyBackend {
+        pub fn backend(self) -> &'static dyn UIPropertyBackend {
             self.backend
         }
     }
 
-    impl Resource for UiPropertyPort {}
+    impl Resource for UIPropertyPort {}
 
     /// Host implemented by the animation/tween runtime to reconcile and drive UI CSS
     /// transitions and `@keyframes` tracks.
-    pub trait UiMotionHost: Send + Sync + 'static {
-        fn collect_canvas_transition_elements(&self, world: &World, canvas: Entity, out: &mut Vec<UiElementId>);
+    pub trait UIMotionHost: Send + Sync + 'static {
+        fn collect_canvas_transition_elements(&self, world: &World, canvas: Entity, out: &mut Vec<UIElementId>);
 
         fn reconcile_element_transitions(
             &self,
             world: &mut World,
             canvas: Entity,
             clock: ClockId,
-            element: UiElementId,
+            element: UIElementId,
             reduced_motion: bool,
-            candidates: &[UiTransitionCandidate],
+            candidates: &[UITransitionCandidate],
         );
 
         #[allow(clippy::too_many_arguments)]
@@ -249,43 +249,43 @@ mod ecs_ports {
             world: &mut World,
             canvas: Entity,
             clock: ClockId,
-            element: UiElementId,
+            element: UIElementId,
             reduced_motion: bool,
-            inputs: &[UiKeyframeTrackInput],
+            inputs: &[UIKeyframeTrackInput],
         );
 
-        fn flush_restyled_elements(&self, world: &mut World, canvas: Entity, clock: ClockId, elements: &[UiElementId]);
+        fn flush_restyled_elements(&self, world: &mut World, canvas: Entity, clock: ClockId, elements: &[UIElementId]);
 
         fn sync_canvas_clock(&self, world: &mut World, canvas: Entity, clock: ClockId);
 
         fn clear_canvas(&self, world: &mut World, canvas: Entity);
 
-        fn prune_element(&self, world: &mut World, canvas: Entity, element: UiElementId);
+        fn prune_element(&self, world: &mut World, canvas: Entity, element: UIElementId);
 
         fn has_moving_tracks(&self, world: &World, canvas: Entity) -> bool;
     }
 
     /// World resource registering the active UI motion/track host.
     #[derive(Clone, Copy)]
-    pub struct UiMotionPort {
-        host: &'static dyn UiMotionHost,
+    pub struct UIMotionPort {
+        host: &'static dyn UIMotionHost,
     }
 
-    impl UiMotionPort {
-        pub const fn new(host: &'static dyn UiMotionHost) -> Self {
+    impl UIMotionPort {
+        pub const fn new(host: &'static dyn UIMotionHost) -> Self {
             Self { host }
         }
 
-        pub fn host(self) -> &'static dyn UiMotionHost {
+        pub fn host(self) -> &'static dyn UIMotionHost {
             self.host
         }
     }
 
-    impl Resource for UiMotionPort {}
+    impl Resource for UIMotionPort {}
 }
 
 #[cfg(feature = "ecs")]
-pub use ecs_ports::{UiMotionHost, UiMotionPort, UiPropertyBackend, UiPropertyPort};
+pub use ecs_ports::{UIMotionHost, UIMotionPort, UIPropertyBackend, UIPropertyPort};
 
 #[cfg(test)]
 #[path = "tests/motion/mod.rs"]

@@ -21,7 +21,7 @@ fn selected_key(app: &App, entity: acacia_core::Entity) -> Option<String> {
     activity::rows(app, entity, "command-palette-results")
         .into_iter()
         .find(|row| {
-            row.field(acacia_ui_api::UiCollectionFieldId::from_name("palette-state"))
+            row.field(acacia_ui_api::UICollectionFieldId::from_name("palette-state"))
                 .and_then(acacia_ui_mount::UIBindingValue::as_text)
                 == Some("selected")
         })
@@ -272,7 +272,7 @@ fn command_palette_panel_row_icon_keeps_width_gap_and_full_label() {
         .expect("Game View panel row is published");
     assert_eq!(
         panel_row
-            .field(acacia_ui_api::UiCollectionFieldId::from_name("palette-icon"))
+            .field(acacia_ui_api::UICollectionFieldId::from_name("palette-icon"))
             .and_then(acacia_ui_mount::UIBindingValue::as_text),
         Some("palette-icon-panel")
     );

@@ -25,7 +25,7 @@ use base64::{Engine as _, engine::general_purpose::STANDARD as BASE64};
 use serde_json::{Value, json};
 use std::{cell::RefCell, rc::Rc};
 use {
-    acacia_ui_api::UiElementRect,
+    acacia_ui_api::UIElementRect,
     acacia_ui_mount::{UIDocumentStore, UISelectionKey},
 };
 
@@ -186,7 +186,7 @@ fn brush(thread: &SessionThread) -> Value {
     serde_json::to_value(response.value.unwrap()).unwrap()
 }
 
-fn row(app: &App, tile: i64) -> Option<UiElementRect> {
+fn row(app: &App, tile: i64) -> Option<UIElementRect> {
     let store = app.world.resource::<UIDocumentStore>();
     let (_, document) = store
         .iter()
@@ -197,10 +197,10 @@ fn row(app: &App, tile: i64) -> Option<UiElementRect> {
     Some(acacia_ui_mount::presentation_element_rect(&app.world, document, button).unwrap())
 }
 
-fn center(rect: UiElementRect) -> [f32; 2] {
+fn center(rect: UIElementRect) -> [f32; 2] {
     [rect.x + rect.width.get() / 2.0, rect.y + rect.height.get() / 2.0]
 }
-fn inside(inner: UiElementRect, outer: UiElementRect) -> bool {
+fn inside(inner: UIElementRect, outer: UIElementRect) -> bool {
     inner.width.get() > 0.0
         && inner.height.get() > 0.0
         && inner.x >= outer.x - 0.1
@@ -402,7 +402,7 @@ fn carry_declarations(app: &mut App, thread: &SessionThread) {
     run_until_idle(app);
 }
 
-fn panel_for(app: &App, entity: acacia_core::Entity, overlay: &str) -> (bool, UiElementRect) {
+fn panel_for(app: &App, entity: acacia_core::Entity, overlay: &str) -> (bool, UIElementRect) {
     let store = app.world.resource::<UIDocumentStore>();
     let shell = store.get(entity).unwrap();
     let view = shell.element_handle("viewport-overlays").unwrap();
@@ -419,7 +419,7 @@ fn panel_for(app: &App, entity: acacia_core::Entity, overlay: &str) -> (bool, Ui
     )
 }
 
-fn content_rect(app: &App, root: &str, element: &str) -> (acacia_core::Entity, UiElementRect) {
+fn content_rect(app: &App, root: &str, element: &str) -> (acacia_core::Entity, UIElementRect) {
     let store = app.world.resource::<UIDocumentStore>();
     let (canvas, document) = store
         .iter()

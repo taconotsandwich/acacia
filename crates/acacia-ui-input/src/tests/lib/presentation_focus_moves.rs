@@ -4,7 +4,7 @@
 
 #[test]
 fn a_named_direction_lands_where_the_arrow_key_lands() {
-    use acacia_ui_api::UiFocusDirection::{Down, Left, Right, Up};
+    use acacia_ui_api::UIFocusDirection::{Down, Left, Right, Up};
 
     let (mut typed, canvas) = navigation_world(GRID_PAGE);
     click_at(&mut typed, AT_B);
@@ -42,14 +42,14 @@ fn a_named_direction_takes_the_direction_the_author_wrote() {
     let d = node_index(&world, canvas, "#d");
 
     click_at(&mut world, AT_B);
-    move_focus(&mut world, canvas, acacia_ui_api::UiFocusDirection::Left);
+    move_focus(&mut world, canvas, acacia_ui_api::UIFocusDirection::Left);
     assert_eq!(
         focused(&world, canvas),
         Some(a),
         "the walk should start at a"
     );
 
-    move_focus(&mut world, canvas, acacia_ui_api::UiFocusDirection::Right);
+    move_focus(&mut world, canvas, acacia_ui_api::UIFocusDirection::Right);
     assert_eq!(
         focused(&world, canvas),
         Some(d),
@@ -72,7 +72,7 @@ fn a_named_move_reaches_past_a_field_the_arrow_key_belongs_to() {
         "an arrow in a field moves the caret, so the key should leave focus alone"
     );
 
-    move_focus(&mut world, canvas, acacia_ui_api::UiFocusDirection::Right);
+    move_focus(&mut world, canvas, acacia_ui_api::UIFocusDirection::Right);
     assert_eq!(
         focused(&world, canvas),
         Some(level),
@@ -95,7 +95,7 @@ fn a_named_move_publishes_the_pair_and_records_that_no_key_made_it() {
     );
 
     world.resource_mut::<acacia_events::EngineEventQueue>().begin_frame();
-    let landed = move_focus(&mut world, canvas, acacia_ui_api::UiFocusDirection::Next);
+    let landed = move_focus(&mut world, canvas, acacia_ui_api::UIFocusDirection::Next);
     assert_eq!(focused(&world, canvas), Some(three));
     assert_eq!(
         landed,
@@ -110,16 +110,16 @@ fn a_named_move_publishes_the_pair_and_records_that_no_key_made_it() {
     );
     assert_eq!(
         focus_kinds(&world),
-        vec![(UiEventId::Focus, UiEventPhase::End), (UiEventId::Focus, UiEventPhase::Start)],
+        vec![(UIEventId::Focus, UIEventPhase::End), (UIEventId::Focus, UIEventPhase::Start)],
         "the move should be published as the pair it is"
     );
     assert_eq!(
-        addressed(&world, (UiEventId::Focus, UiEventPhase::Start)),
+        addressed(&world, (UIEventId::Focus, UIEventPhase::Start)),
         vec![(canvas, three)],
         "the focus should name the element the command reached"
     );
     assert_eq!(
-        addressed(&world, (UiEventId::Focus, UiEventPhase::End)),
+        addressed(&world, (UIEventId::Focus, UIEventPhase::End)),
         vec![(canvas, one)],
         "the blur should name the element the command left"
     );
@@ -130,7 +130,7 @@ fn canvas_state_identity(
     world: &World,
     canvas: acacia_core::Entity,
     node: u32,
-) -> acacia_ui_api::UiElementId {
+) -> acacia_ui_api::UIElementId {
     world
         .resource::<UIDocumentStore>()
         .get(canvas)

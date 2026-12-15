@@ -28,24 +28,24 @@ pub const UI_POST_CURSOR_SET: &str = "ui_post_cursor";
 #[cfg(feature = "ecs")]
 use acacia_ecs::Resource;
 
-use crate::abi::UiUnitScalar;
-use crate::action::{UiActionPinch, UiEventPhase};
-use crate::ids::UiPointerId;
+use crate::abi::UIUnitScalar;
+use crate::action::{UIActionPinch, UIEventPhase};
+use crate::ids::UIPointerId;
 use crate::input::{
-    UiActionModifiers, UiCursorIcon, UiPointerButton, UiPointerButtons, UiPointerFacts, UiPointerType, UiWheelDeltaMode,
+    UIActionModifiers, UICursorIcon, UIPointerButton, UIPointerButtons, UIPointerFacts, UIPointerType, UIWheelDeltaMode,
 };
-use crate::navigation::UiFocusDirection;
+use crate::navigation::UIFocusDirection;
 
 /// Three-dimensional pointer ray in world space (for world-space / XR canvases).
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct UiInputRay {
+pub struct UIInputRay {
     pub origin: [f32; 3],
     pub direction: [f32; 3],
 }
 
 /// Wheel gesture phase projected into UI scrolling terms.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum UiInputWheelPhase {
+pub enum UIInputWheelPhase {
     Started,
     Moved,
     Ended,
@@ -54,43 +54,43 @@ pub enum UiInputWheelPhase {
 
 /// One wheel report: how far it scrolls, and what the platform reported.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct UiInputWheel {
-    pub phase: UiInputWheelPhase,
+pub struct UIInputWheel {
+    pub phase: UIInputWheelPhase,
     /// Logical window pixels the report scrolls; a positive value moves the
     /// content under the pointer right and down.
     pub travel: [f32; 2],
     /// The report counted in `delta_mode` units, with the sign of `travel`.
     pub raw_delta: [f32; 2],
-    pub delta_mode: UiWheelDeltaMode,
+    pub delta_mode: UIWheelDeltaMode,
 }
 
 /// One pointer's facts for a single routed input step, in logical window units.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct UiInputPointerFrame {
-    pub pointer: UiPointerId,
-    pub pointer_type: UiPointerType,
-    pub pressure: UiUnitScalar,
+pub struct UIInputPointerFrame {
+    pub pointer: UIPointerId,
+    pub pointer_type: UIPointerType,
+    pub pressure: UIUnitScalar,
     pub position: [f32; 2],
     pub delta: [f32; 2],
-    pub ray: Option<UiInputRay>,
+    pub ray: Option<UIInputRay>,
     pub any_held: bool,
-    pub down: Option<UiPointerButton>,
-    pub up: Option<UiPointerButton>,
+    pub down: Option<UIPointerButton>,
+    pub up: Option<UIPointerButton>,
     /// The button whose press ended this step without the pointer letting
     /// go: the platform cancelled it. Never set together with `up`.
-    pub cancel: Option<UiPointerButton>,
-    pub buttons: UiPointerButtons,
+    pub cancel: Option<UIPointerButton>,
+    pub buttons: UIPointerButtons,
     pub click_count: u32,
     pub away: bool,
 }
 
-impl UiInputPointerFrame {
+impl UIInputPointerFrame {
     /// An idle reported-nothing pointer for windows without pointer activity.
     pub fn none_reported() -> Self {
         Self {
-            pointer: UiPointerId::new(1),
-            pointer_type: UiPointerType::Mouse,
-            pressure: UiUnitScalar::ZERO,
+            pointer: UIPointerId::new(1),
+            pointer_type: UIPointerType::Mouse,
+            pressure: UIUnitScalar::ZERO,
             position: [0.0, 0.0],
             delta: [0.0, 0.0],
             ray: None,
@@ -98,14 +98,14 @@ impl UiInputPointerFrame {
             down: None,
             up: None,
             cancel: None,
-            buttons: UiPointerButtons::EMPTY,
+            buttons: UIPointerButtons::EMPTY,
             click_count: 1,
             away: true,
         }
     }
 
-    pub fn facts(self, button: UiPointerButton, delta: [f32; 2]) -> UiPointerFacts {
-        UiPointerFacts {
+    pub fn facts(self, button: UIPointerButton, delta: [f32; 2]) -> UIPointerFacts {
+        UIPointerFacts {
             pointer: self.pointer,
             pointer_type: self.pointer_type,
             button,
@@ -122,17 +122,17 @@ impl UiInputPointerFrame {
 
 /// One step's pointer snapshot across all pointers on a window.
 #[derive(Clone, Debug, PartialEq)]
-pub struct UiInputPointerStep {
-    pub all: Vec<UiInputPointerFrame>,
+pub struct UIInputPointerStep {
+    pub all: Vec<UIInputPointerFrame>,
     pub primary: usize,
-    pub wheels: Vec<UiInputWheel>,
+    pub wheels: Vec<UIInputWheel>,
     pub edge: Option<usize>,
 }
 
-impl UiInputPointerStep {
-    pub fn new(mut all: Vec<UiInputPointerFrame>) -> Self {
+impl UIInputPointerStep {
+    pub fn new(mut all: Vec<UIInputPointerFrame>) -> Self {
         let primary = primary_pointer(&all).unwrap_or_else(|| {
-            all.push(UiInputPointerFrame::none_reported());
+            all.push(UIInputPointerFrame::none_reported());
             all.len() - 1
         });
         Self {
@@ -143,7 +143,7 @@ impl UiInputPointerStep {
         }
     }
 
-    pub fn primary_frame(&self) -> UiInputPointerFrame {
+    pub fn primary_frame(&self) -> UIInputPointerFrame {
         self.all[self.primary]
     }
 
@@ -152,7 +152,7 @@ impl UiInputPointerStep {
             all: self
                 .all
                 .iter()
-                .map(|frame| UiInputPointerFrame {
+                .map(|frame| UIInputPointerFrame {
                     delta: [0.0; 2],
                     down: None,
                     up: None,
@@ -167,10 +167,10 @@ impl UiInputPointerStep {
     }
 }
 
-fn primary_pointer(pointers: &[UiInputPointerFrame]) -> Option<usize> {
+fn primary_pointer(pointers: &[UIInputPointerFrame]) -> Option<usize> {
     let mut live: Option<usize> = None;
     for (index, pointer) in pointers.iter().enumerate() {
-        if pointer.pointer_type == UiPointerType::Mouse {
+        if pointer.pointer_type == UIPointerType::Mouse {
             return Some(index);
         }
         let active = pointer.any_held
@@ -187,7 +187,7 @@ fn primary_pointer(pointers: &[UiInputPointerFrame]) -> Option<usize> {
 
 /// Semantic stepping action resolved by `acacia-input`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum UiInputStepOp {
+pub enum UIInputStepOp {
     Increment,
     Decrement,
     PageIncrement,
@@ -198,14 +198,14 @@ pub enum UiInputStepOp {
 
 /// Undo/redo action resolved by `acacia-input`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum UiInputHistoryStep {
+pub enum UIInputHistoryStep {
     Back,
     Forward,
 }
 
 /// Clipboard intent resolved by `acacia-input`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum UiInputClipboardIntent {
+pub enum UIInputClipboardIntent {
     Copy,
     Cut,
     Paste,
@@ -213,7 +213,7 @@ pub enum UiInputClipboardIntent {
 
 /// Editing key commands kept non-rebindable while a text-input claim is active.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct UiInputTextEditKeys {
+pub struct UIInputTextEditKeys {
     pub backspace: bool,
     pub delete: bool,
     pub left: bool,
@@ -226,7 +226,7 @@ pub struct UiInputTextEditKeys {
     pub word: bool,
 }
 
-impl UiInputTextEditKeys {
+impl UIInputTextEditKeys {
     pub fn any(self) -> bool {
         self.backspace || self.delete || self.left || self.right || self.up || self.down || self.home || self.end
     }
@@ -234,7 +234,7 @@ impl UiInputTextEditKeys {
 
 /// Committed text or IME composition event forwarded through the port.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum UiInputTextEvent {
+pub enum UIInputTextEvent {
     CompositionStarted,
     CompositionUpdated {
         text: String,
@@ -248,7 +248,7 @@ pub enum UiInputTextEvent {
 
 /// Retained IME composition state for one window.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct UiInputComposition {
+pub struct UIInputComposition {
     pub active: bool,
     pub preedit: String,
     pub selection: Option<(usize, usize)>,
@@ -257,23 +257,23 @@ pub struct UiInputComposition {
 /// A raw key press paired with modifiers for matching authored
 /// `aria-keyshortcuts`.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct UiInputKeyPress {
+pub struct UIInputKeyPress {
     pub key: String,
-    pub modifiers: UiActionModifiers,
+    pub modifiers: UIActionModifiers,
 }
 
-/// One key transition emitted as a semantic `UiEventId::Key` action.
+/// One key transition emitted as a semantic `UIEventId::Key` action.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct UiInputKeyTransition {
+pub struct UIInputKeyTransition {
     pub key: String,
-    pub phase: UiEventPhase,
-    pub modifiers: UiActionModifiers,
+    pub phase: UIEventPhase,
+    pub modifiers: UIActionModifiers,
 }
 
 /// Semantic purpose of a claimed text input field, mirrored from `acacia-window`.
 #[repr(u8)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-pub enum UiTextInputPurpose {
+pub enum UITextInputPurpose {
     #[default]
     Text = 0,
     Number = 1,
@@ -288,7 +288,7 @@ pub enum UiTextInputPurpose {
 /// High-level category of the active UI-driving input device.
 #[repr(u8)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-pub enum UiInputDeviceKind {
+pub enum UIInputDeviceKind {
     #[default]
     KeyboardMouse = 0,
     Gamepad = 1,
@@ -298,7 +298,7 @@ pub enum UiInputDeviceKind {
 
 /// Screen flow entry published to the input crate to maintain `ContextStack` entries.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct UiScreenContextClaim {
+pub struct UIScreenContextClaim {
     pub screen_id: u64,
     pub priority: i32,
     pub name: String,
@@ -308,12 +308,12 @@ pub struct UiScreenContextClaim {
 
 /// Resolved binding display label and glyph asset for an authored `<kbd acacia-input-action>` element.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct UiInputPromptInfo {
+pub struct UIInputPromptInfo {
     pub action: String,
     pub scheme: Option<String>,
     pub active_scheme: Option<String>,
     pub device_id: Option<u32>,
-    pub device_kind: UiInputDeviceKind,
+    pub device_kind: UIInputDeviceKind,
     pub control_path: Option<String>,
     pub display_name: String,
     pub glyph_asset_id: Option<[u8; 16]>,
@@ -321,18 +321,18 @@ pub struct UiInputPromptInfo {
 
 /// One keyboard/action step filled by `acacia-input` for a window.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub struct UiInputKeyStep {
+pub struct UIInputKeyStep {
     pub pointer_sequence: usize,
-    pub modifiers: UiActionModifiers,
+    pub modifiers: UIActionModifiers,
     pub select_all: bool,
-    pub text_events: Vec<UiInputTextEvent>,
-    pub composition: UiInputComposition,
-    pub edit_keys: UiInputTextEditKeys,
-    pub clipboard: Option<UiInputClipboardIntent>,
-    pub history: Option<UiInputHistoryStep>,
-    pub step: Option<UiInputStepOp>,
-    pub navigation: Option<UiFocusDirection>,
-    pub alt_navigation: Option<UiFocusDirection>,
+    pub text_events: Vec<UIInputTextEvent>,
+    pub composition: UIInputComposition,
+    pub edit_keys: UIInputTextEditKeys,
+    pub clipboard: Option<UIInputClipboardIntent>,
+    pub history: Option<UIInputHistoryStep>,
+    pub step: Option<UIInputStepOp>,
+    pub navigation: Option<UIFocusDirection>,
+    pub alt_navigation: Option<UIFocusDirection>,
     /// Semantic `UI/Submit` (Enter, Gamepad South, or rebound Submit).
     pub submit: bool,
     /// Control activation (`Enter`, `Space`, or `UI/Submit`) when not typing text.
@@ -342,9 +342,9 @@ pub struct UiInputKeyStep {
     /// Semantic `UI/Cancel` (Escape, Gamepad East, or rebound Cancel).
     pub cancel: bool,
     /// Keys pressed this step for matching authored `aria-keyshortcuts`.
-    pub pressed_keys: Vec<UiInputKeyPress>,
+    pub pressed_keys: Vec<UIInputKeyPress>,
     /// The key transition to dispatch before this step's defaults.
-    pub key_event: Option<UiInputKeyTransition>,
+    pub key_event: Option<UIInputKeyTransition>,
     pub submit_from_keyboard: bool,
     /// The `ContextMenu` key or `Shift+F10` asked for the focused element's
     /// context menu.
@@ -353,28 +353,28 @@ pub struct UiInputKeyStep {
 
 /// Complete per-window input snapshot built by `acacia-input` for UI routing.
 #[derive(Clone, Debug, PartialEq)]
-pub struct UiInputWindowFrame {
+pub struct UIInputWindowFrame {
     pub window: u64,
     pub scale_factor: f32,
     pub focus_lost: bool,
-    pub held_modifiers: UiActionModifiers,
-    pub start: UiInputPointerStep,
-    pub pointer_steps: Vec<UiInputPointerStep>,
-    pub key_steps: Vec<UiInputKeyStep>,
-    pub active_device_kind: UiInputDeviceKind,
+    pub held_modifiers: UIActionModifiers,
+    pub start: UIInputPointerStep,
+    pub pointer_steps: Vec<UIInputPointerStep>,
+    pub key_steps: Vec<UIInputKeyStep>,
+    pub active_device_kind: UIInputDeviceKind,
     pub active_scheme: Option<String>,
 }
 
 /// Per-contact input handed from UI hit-testing into `acacia-input`'s shared
 /// gesture recognizer.
 #[derive(Clone, Copy, Debug)]
-pub struct UiGestureContactInput {
-    pub pointer: UiPointerId,
-    pub pointer_type: UiPointerType,
+pub struct UIGestureContactInput {
+    pub pointer: UIPointerId,
+    pub pointer_type: UIPointerType,
     pub node: u32,
     pub position: [f32; 2],
-    pub buttons: UiPointerButtons,
-    pub pressure: UiUnitScalar,
+    pub buttons: UIPointerButtons,
+    pub pressure: UIUnitScalar,
     pub click_count: u32,
     pub down: bool,
     pub held: bool,
@@ -387,7 +387,7 @@ pub struct UiGestureContactInput {
 
 /// Tree callbacks UI answers for `acacia-input`'s shared gesture recognizer
 /// without leaking DOM internals into `acacia-input`.
-pub trait UiGestureEnv {
+pub trait UIGestureEnv {
     fn accepts_input(&self, node: u32) -> bool;
     fn common_ancestor(&self, a: u32, b: u32) -> u32;
     fn release_lands(&self, node: u32, position: [f32; 2]) -> bool;
@@ -395,29 +395,29 @@ pub trait UiGestureEnv {
 
 /// Gesture event emitted by `acacia-input`'s gesture recognizer through the port.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub enum UiGestureEvent {
+pub enum UIGestureEvent {
     Pinch {
-        phase: UiEventPhase,
+        phase: UIEventPhase,
         node: u32,
         /// The two contacts pinching.
-        pointers: [UiPointerId; 2],
-        pinch: UiActionPinch,
+        pointers: [UIPointerId; 2],
+        pinch: UIActionPinch,
     },
     Pan {
-        phase: UiEventPhase,
+        phase: UIEventPhase,
         node: u32,
-        facts: UiPointerFacts,
+        facts: UIPointerFacts,
     },
     Tap {
         node: u32,
         disclosure: bool,
-        facts: UiPointerFacts,
+        facts: UIPointerFacts,
     },
 }
 
 /// Pan scroll feed back into UI scroll boxes.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub enum UiPanned {
+pub enum UIPanned {
     #[default]
     Nothing,
     Moved(u32, [f32; 2]),
@@ -427,23 +427,23 @@ pub enum UiPanned {
 
 /// Recognized gestures and pan scroll outcome for one frame of one canvas.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub struct UiGestureOutput {
-    pub events: Vec<UiGestureEvent>,
-    pub panned: UiPanned,
+pub struct UIGestureOutput {
+    pub events: Vec<UIGestureEvent>,
+    pub panned: UIPanned,
 }
 
 /// Backend interface filled by `acacia-input` to execute shared pan/pinch/tap
 /// gesture recognition for UI canvases.
-pub trait UiGesturePort: Send + Sync {
+pub trait UIGesturePort: Send + Sync {
     fn recognize(
         &mut self,
         canvas_key: u64,
-        pointers: &[UiInputPointerFrame],
-        contacts: &[UiGestureContactInput],
-        env: &dyn UiGestureEnv,
-    ) -> UiGestureOutput;
+        pointers: &[UIInputPointerFrame],
+        contacts: &[UIGestureContactInput],
+        env: &dyn UIGestureEnv,
+    ) -> UIGestureOutput;
 
-    fn release_to_drag(&mut self, canvas_key: u64, pointer: UiPointerId);
+    fn release_to_drag(&mut self, canvas_key: u64, pointer: UIPointerId);
     fn forget_nodes(&mut self, canvas_key: u64, nodes: &[u32]);
     fn clear_canvas(&mut self, canvas_key: u64);
 }
@@ -451,38 +451,38 @@ pub trait UiGesturePort: Send + Sync {
 #[derive(Default)]
 struct NoopGesturePort;
 
-impl UiGesturePort for NoopGesturePort {
+impl UIGesturePort for NoopGesturePort {
     fn recognize(
         &mut self,
         _canvas_key: u64,
-        _pointers: &[UiInputPointerFrame],
-        _contacts: &[UiGestureContactInput],
-        _env: &dyn UiGestureEnv,
-    ) -> UiGestureOutput {
-        UiGestureOutput::default()
+        _pointers: &[UIInputPointerFrame],
+        _contacts: &[UIGestureContactInput],
+        _env: &dyn UIGestureEnv,
+    ) -> UIGestureOutput {
+        UIGestureOutput::default()
     }
 
-    fn release_to_drag(&mut self, _canvas_key: u64, _pointer: UiPointerId) {}
+    fn release_to_drag(&mut self, _canvas_key: u64, _pointer: UIPointerId) {}
     fn forget_nodes(&mut self, _canvas_key: u64, _nodes: &[u32]) {}
     fn clear_canvas(&mut self, _canvas_key: u64) {}
 }
 
 /// Cursor appearance request submitted by UI onto its input context.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum UiCursorRequest {
-    Icon(UiCursorIcon),
+pub enum UICursorRequest {
+    Icon(UICursorIcon),
     Image {
         rgba: Arc<[u8]>,
         width: u16,
         height: u16,
         hotspot: [u16; 2],
-        fallback: UiCursorIcon,
+        fallback: UICursorIcon,
     },
 }
 
 /// Per-window UI context claim and cursor request returned to `acacia-input`.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct UiWindowReport {
+pub struct UIWindowReport {
     pub window: u64,
     pub focused: bool,
     pub modal_active: bool,
@@ -490,14 +490,14 @@ pub struct UiWindowReport {
     pub claims_all_keys: bool,
     pub claimed_keys: Vec<String>,
     pub owns_pointer: bool,
-    pub cursor_request: Option<UiCursorRequest>,
-    pub text_input_purpose: UiTextInputPurpose,
-    pub screens: Vec<UiScreenContextClaim>,
+    pub cursor_request: Option<UICursorRequest>,
+    pub text_input_purpose: UITextInputPurpose,
+    pub screens: Vec<UIScreenContextClaim>,
 }
 
 /// A text editing command addressed to a window's focused text field.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum UiInputTextEditCommand {
+pub enum UIInputTextEditCommand {
     Undo,
     Redo,
     Cut,
@@ -507,21 +507,21 @@ pub enum UiInputTextEditCommand {
 }
 
 /// The shared ECS resource mediating `acacia-input` and `acacia-ui-input`.
-pub struct UiInputPort {
-    pub frames: Vec<UiInputWindowFrame>,
-    pub reports: Vec<UiWindowReport>,
+pub struct UIInputPort {
+    pub frames: Vec<UIInputWindowFrame>,
+    pub reports: Vec<UIWindowReport>,
     pub pending_forget_nodes: Vec<(u64, Vec<u32>)>,
-    pub pending_text_edits: Vec<(u64, UiInputTextEditCommand)>,
+    pub pending_text_edits: Vec<(u64, UIInputTextEditCommand)>,
     pub backend_installed: bool,
     pub ui_installed: bool,
-    gesture_port: Box<dyn UiGesturePort>,
-    pub prompts: Vec<UiInputPromptInfo>,
+    gesture_port: Box<dyn UIGesturePort>,
+    pub prompts: Vec<UIInputPromptInfo>,
     pub active_scheme: Option<String>,
-    pub active_device_kind: UiInputDeviceKind,
+    pub active_device_kind: UIInputDeviceKind,
     pub native_touch_osk_active: bool,
 }
 
-impl Default for UiInputPort {
+impl Default for UIInputPort {
     fn default() -> Self {
         Self {
             frames: Vec::new(),
@@ -533,45 +533,45 @@ impl Default for UiInputPort {
             gesture_port: Box::new(NoopGesturePort),
             prompts: Vec::new(),
             active_scheme: None,
-            active_device_kind: UiInputDeviceKind::KeyboardMouse,
+            active_device_kind: UIInputDeviceKind::KeyboardMouse,
             native_touch_osk_active: false,
         }
     }
 }
 
 #[cfg(feature = "ecs")]
-impl Resource for UiInputPort {}
+impl Resource for UIInputPort {}
 
-impl UiInputPort {
+impl UIInputPort {
     pub fn new() -> Self {
         Self::default()
     }
 
-    pub fn set_gesture_port(&mut self, port: Box<dyn UiGesturePort>) {
+    pub fn set_gesture_port(&mut self, port: Box<dyn UIGesturePort>) {
         self.backend_installed = true;
         self.gesture_port = port;
     }
 
-    pub fn window_frame(&self, window: u64) -> Option<&UiInputWindowFrame> {
+    pub fn window_frame(&self, window: u64) -> Option<&UIInputWindowFrame> {
         self.frames.iter().find(|frame| frame.window == window)
     }
 
-    pub fn submit_reports(&mut self, reports: Vec<UiWindowReport>) {
+    pub fn submit_reports(&mut self, reports: Vec<UIWindowReport>) {
         self.reports = reports;
     }
 
     pub fn recognize_gestures(
         &mut self,
         canvas_key: u64,
-        pointers: &[UiInputPointerFrame],
-        contacts: &[UiGestureContactInput],
-        env: &dyn UiGestureEnv,
-    ) -> UiGestureOutput {
+        pointers: &[UIInputPointerFrame],
+        contacts: &[UIGestureContactInput],
+        env: &dyn UIGestureEnv,
+    ) -> UIGestureOutput {
         self.flush_forgotten_nodes();
         self.gesture_port.recognize(canvas_key, pointers, contacts, env)
     }
 
-    pub fn release_to_drag(&mut self, canvas_key: u64, pointer: UiPointerId) {
+    pub fn release_to_drag(&mut self, canvas_key: u64, pointer: UIPointerId) {
         self.gesture_port.release_to_drag(canvas_key, pointer);
     }
 
@@ -592,13 +592,13 @@ impl UiInputPort {
     }
 }
 
-impl UiInputPort {
+impl UIInputPort {
     /// Publish resolved control prompt entries and active scheme/device category for `<kbd acacia-input-action>`.
     pub fn set_prompts(
         &mut self,
         active_scheme: Option<String>,
-        active_device_kind: UiInputDeviceKind,
-        prompts: Vec<UiInputPromptInfo>,
+        active_device_kind: UIInputDeviceKind,
+        prompts: Vec<UIInputPromptInfo>,
     ) {
         self.active_scheme = active_scheme;
         self.active_device_kind = active_device_kind;
@@ -606,7 +606,7 @@ impl UiInputPort {
     }
 
     /// Resolve prompt display name and glyph metadata for `action` (and optional explicit `scheme`).
-    pub fn resolve_prompt(&self, action: &str, scheme: Option<&str>) -> Option<&UiInputPromptInfo> {
+    pub fn resolve_prompt(&self, action: &str, scheme: Option<&str>) -> Option<&UIInputPromptInfo> {
         let requested = scheme.map(str::trim).filter(|s| !s.is_empty());
         if let Some(target_scheme) = requested {
             return self
@@ -637,7 +637,7 @@ impl UiInputPort {
         self.native_touch_osk_active
     }
 
-    pub fn active_device_kind(&self) -> UiInputDeviceKind {
+    pub fn active_device_kind(&self) -> UIInputDeviceKind {
         self.active_device_kind
     }
 
@@ -645,7 +645,7 @@ impl UiInputPort {
         self.active_scheme.as_deref()
     }
 
-    pub fn prompts(&self) -> &[UiInputPromptInfo] {
+    pub fn prompts(&self) -> &[UIInputPromptInfo] {
         &self.prompts
     }
 }

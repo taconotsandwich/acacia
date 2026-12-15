@@ -1,5 +1,5 @@
 use super::*;
-use acacia_ui_api::UiFillRule;
+use acacia_ui_api::UIFillRule;
 use lyon_tessellation::path::math::point;
 
 fn square(left: f32, top: f32, right: f32, bottom: f32) -> Vec<Point> {
@@ -54,7 +54,7 @@ fn a_shape_is_filled_where_its_placement_puts_it_and_cut_to_the_box() {
     let color = [0.0, 0.0, 1.0, 1.0];
     let whole = fill_placed(
         "M 1 1 L 4 1 L 4 2 L 1 2 Z",
-        UiFillRule::NonZero,
+        UIFillRule::NonZero,
         &placement,
         [0.0, 0.0, 100.0, 100.0],
         color,
@@ -65,7 +65,7 @@ fn a_shape_is_filled_where_its_placement_puts_it_and_cut_to_the_box() {
 
     let cut = fill_placed(
         "M 1 1 L 4 1 L 4 2 L 1 2 Z",
-        UiFillRule::NonZero,
+        UIFillRule::NonZero,
         &placement,
         [0.0, 0.0, 15.0, 100.0],
         color,
@@ -79,7 +79,7 @@ fn an_even_odd_hole_survives_the_cut() {
     let ring = "M 0 0 L 10 0 L 10 10 L 0 10 Z M 3 3 L 7 3 L 7 7 L 3 7 Z";
     let filled = fill_placed(
         ring,
-        UiFillRule::EvenOdd,
+        UIFillRule::EvenOdd,
         &Transform::identity(),
         [0.0, 0.0, 5.0, 10.0],
         [1.0; 4],

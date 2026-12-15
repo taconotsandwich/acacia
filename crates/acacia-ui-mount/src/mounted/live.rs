@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 use std::marker::PhantomData;
 
-use acacia_ui_api::{UiElementId, UiStateId};
+use acacia_ui_api::{UIElementId, UIStateId};
 use acacia_ui_layout::{DirtyFlags, LayoutTree};
 use acacia_ui_paint::UIDynamicSourceId;
 use acacia_ui_style::{ComputedStyle, PseudoElement, PseudoState};
@@ -215,7 +215,7 @@ impl<'a> LiveNode<'a, &'a mut MountedUIInstance> {
     }
 
     /// Set or clear one custom presentation state on this element, reporting whether it changed.
-    pub fn write_custom_state(&mut self, state: UiStateId, enabled: bool) -> bool {
+    pub fn write_custom_state(&mut self, state: UIStateId, enabled: bool) -> bool {
         self.access.write_custom_state_slot(self.index, state, enabled)
     }
 
@@ -417,7 +417,7 @@ impl MountedUIInstance {
     /// Resolve `id` to an exclusive live-node capability, or explain why it cannot.
     pub fn resolve_live_node_mut(
         &mut self,
-        id: UiElementId,
+        id: UIElementId,
     ) -> Result<LiveNode<'_, &mut MountedUIInstance>, UIHandleRefusal> {
         let index = self.resolve(id)?;
         self.live_node_mut(index).ok_or(UIHandleRefusal::Stale)

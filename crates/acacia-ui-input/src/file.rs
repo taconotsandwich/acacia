@@ -3,7 +3,7 @@
 //! the input holds.
 
 use acacia_ecs::World;
-use acacia_ui_api::{UiActionModifiers, UiEventKey, UiPropertyId};
+use acacia_ui_api::{UIActionModifiers, UIEventKey, UIPropertyId};
 use acacia_ui_mount::action_events::UIActionSink;
 use acacia_ui_mount::mounted::UIDocumentStore;
 use acacia_ui_mount::systems::controls::file::{self, FileDialog};
@@ -65,10 +65,10 @@ pub(super) fn serve_dialogs(world: &World) {
                 let chosen = answer.result.ok().flatten();
                 if chosen.is_some_and(|paths| file::choose(state, input, paths)) {
                     for key in [
-                        UiEventKey::input(UiPropertyId::VALUE),
-                        UiEventKey::change(UiPropertyId::VALUE),
+                        UIEventKey::input(UIPropertyId::VALUE),
+                        UIEventKey::change(UIPropertyId::VALUE),
                     ] {
-                        file::push_value_event(stream.as_mut(), state, entity, input, key, UiActionModifiers::EMPTY);
+                        file::push_value_event(stream.as_mut(), state, entity, input, key, UIActionModifiers::EMPTY);
                     }
                 } else {
                     file::push_cancel(stream.as_mut(), state, entity, input);

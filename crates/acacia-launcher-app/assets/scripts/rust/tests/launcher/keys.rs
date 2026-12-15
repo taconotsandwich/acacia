@@ -34,7 +34,7 @@ fn listed() -> (Fixture, [String; 3]) {
     (fixture, keys)
 }
 
-fn row(fixture: &Fixture, key: &str) -> acacia_ui_api::UiElementId {
+fn row(fixture: &Fixture, key: &str) -> acacia_ui_api::UIElementId {
     fixture.item("projects", key, "project-row")
 }
 
@@ -47,7 +47,7 @@ fn selection(fixture: &Fixture) -> Option<String> {
 }
 
 /// Whether focus is on `container` or inside it.
-fn focus_within(fixture: &Fixture, container: acacia_ui_api::UiElementId) -> bool {
+fn focus_within(fixture: &Fixture, container: acacia_ui_api::UIElementId) -> bool {
     let store = fixture.app.world.resource::<UIDocumentStore>();
     let document = store.get(fixture.canvas).unwrap();
     let container = document.resolve(container).unwrap();

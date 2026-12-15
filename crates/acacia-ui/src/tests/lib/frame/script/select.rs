@@ -12,7 +12,7 @@ fn script_select_writes_and_reads_the_same_canonical_option_record() {
     });
     frame(&mut world);
     served(&world, write);
-    let UiValueData::CollectionKey(key) = served_value(&world, read) else {
+    let UIValueData::CollectionKey(key) = served_value(&world, read) else {
         panic!("selected key result")
     };
     let published = snapshot(&world);
@@ -22,7 +22,7 @@ fn script_select_writes_and_reads_the_same_canonical_option_record() {
         commands.set_selected_index(pick, Some(10))
     });
     frame(&mut world);
-    assert_eq!(refused(&world, rejected), UiCommandError::WrongValueKind);
+    assert_eq!(refused(&world, rejected), UICommandError::WrongValueKind);
     let opened = queue(&mut world, |commands| commands.open_popup(pick, None));
     frame(&mut world);
     served(&world, opened);
@@ -36,11 +36,11 @@ fn script_select_writes_and_reads_the_same_canonical_option_record() {
 
 #[test]
 fn collection_options_preserve_key_selection_and_handles_through_script_reorder() {
-    use acacia_ui_api::UiCollectionId;
+    use acacia_ui_api::UICollectionId;
     let html = r#"<html><head><template name="choice"><option id="option" acacia-item-key="$key" acacia-bind-text="$item.label"></option></template></head><body><select id="pick" acacia-items="choices" acacia-item-template="choice"></select></body></html>"#;
     let (mut world, canvas) = world(html);
     let instance = collection_instance(&world, canvas);
-    let collection = UiCollectionId::from_name("choices");
+    let collection = UICollectionId::from_name("choices");
     let pick = element(&world, canvas, "pick");
     let replace = queue(&mut world, |commands| {
         let records = [
@@ -52,7 +52,7 @@ fn collection_options_preserve_key_selection_and_handles_through_script_reorder(
     frame(&mut world);
     served(&world, replace);
     let selected = queue(&mut world, |commands| {
-        commands.set_selected_key(pick, Some(UiCollectionKey::integer(2)))
+        commands.set_selected_key(pick, Some(UICollectionKey::integer(2)))
     });
     frame(&mut world);
     served(&world, selected);
@@ -118,7 +118,7 @@ fn collection_options_preserve_key_selection_and_handles_through_script_reorder(
 
 #[test]
 fn live_select_updates_selectedcontent_on_add_relabel_reorder_and_removal() {
-    use acacia_ui_api::UiCollectionId;
+    use acacia_ui_api::UICollectionId;
     let html = concat!(
         r#"<html><head><template name="choice">"#,
         r#"<option id="option" acacia-item-key="$key" acacia-bind-text="$item.label"></option>"#,
@@ -128,7 +128,7 @@ fn live_select_updates_selectedcontent_on_add_relabel_reorder_and_removal() {
     );
     let (mut world, canvas) = world(html);
     let instance = collection_instance(&world, canvas);
-    let collection = UiCollectionId::from_name("choices");
+    let collection = UICollectionId::from_name("choices");
     let pick = element(&world, canvas, "pick");
     let shown = element(&world, canvas, "shown");
 
@@ -205,7 +205,7 @@ fn live_select_updates_selectedcontent_on_add_relabel_reorder_and_removal() {
 
 #[test]
 fn select_reads_live_optgroup_options_and_respects_disabled_optgroup() {
-    use acacia_ui_api::UiCollectionId;
+    use acacia_ui_api::UICollectionId;
     let html = concat!(
         r#"<html><head><template name="choice">"#,
         r#"<option id="option" acacia-item-key="$key" acacia-bind-text="$item.label"></option>"#,
@@ -216,7 +216,7 @@ fn select_reads_live_optgroup_options_and_respects_disabled_optgroup() {
     );
     let (mut world, canvas) = world(html);
     let instance = collection_instance(&world, canvas);
-    let collection = UiCollectionId::from_name("choices");
+    let collection = UICollectionId::from_name("choices");
     let pick = element(&world, canvas, "pick");
     {
         let store = world.resource::<UIDocumentStore>();
@@ -263,7 +263,7 @@ fn select_reads_live_optgroup_options_and_respects_disabled_optgroup() {
 
 #[test]
 fn multiple_select_drops_removed_keys_without_fallback_and_direct_relabel_syncs_selectedcontent() {
-    use acacia_ui_api::UiCollectionId;
+    use acacia_ui_api::UICollectionId;
     let html = concat!(
         r#"<html><head><template name="choice">"#,
         r#"<option id="option" acacia-item-key="$key" acacia-bind-text="$item.label"></option>"#,
@@ -275,7 +275,7 @@ fn multiple_select_drops_removed_keys_without_fallback_and_direct_relabel_syncs_
     );
     let (mut world, canvas) = world(html);
     let instance = collection_instance(&world, canvas);
-    let collection = UiCollectionId::from_name("choices");
+    let collection = UICollectionId::from_name("choices");
     let multi = element(&world, canvas, "multi");
     let mshown = element(&world, canvas, "mshown");
     let sopt = element(&world, canvas, "sopt");
@@ -291,7 +291,7 @@ fn multiple_select_drops_removed_keys_without_fallback_and_direct_relabel_syncs_
     frame(&mut world);
     served(&world, populated);
     let selected = queue(&mut world, |commands| {
-        commands.set_selected_keys(multi, &[UiCollectionKey::integer(1), UiCollectionKey::integer(2)])
+        commands.set_selected_keys(multi, &[UICollectionKey::integer(1), UICollectionKey::integer(2)])
     });
     frame(&mut world);
     served(&world, selected);
@@ -347,7 +347,7 @@ fn option_without_authored_value_keeps_its_key_when_bound_display_text_changes()
     let document_instance = collection_instance(&world, canvas);
     let written = queue(&mut world, |commands| {
         let value = commands.text_value("renamed");
-        commands.set_binding(document_instance, UiBindingId::from_name("label"), value)
+        commands.set_binding(document_instance, UIBindingId::from_name("label"), value)
     });
     frame(&mut world);
     served(&world, written);

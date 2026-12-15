@@ -3,8 +3,8 @@
 
 use acacia_audio::AudioEvent;
 use acacia_audio_mixer::event::virtual_behavior::VirtualBehavior;
-use acacia_editor_rs::ui::presentation::UiActionEvent;
-use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
+use acacia_editor_rs::ui::presentation::UIActionEvent;
+use acacia_editor_rs::ui::{UIEventId, UIEventPhase};
 
 use acacia_audio_session_editor::audio_panel;
 use acacia_audio_session_editor::document::{AudioPanel, Diagnostic, PanelError, PanelHost, action_text};
@@ -114,11 +114,11 @@ impl AudioPanel for VirtualPanel {
         show(host, &event)
     }
 
-    fn action(&mut self, host: &mut PanelHost<'_>, action: UiActionEvent<'_>) -> Result<(), PanelError> {
+    fn action(&mut self, host: &mut PanelHost<'_>, action: UIActionEvent<'_>) -> Result<(), PanelError> {
         let id = action.authored_id()?;
         if let Some(text) = action_text(&action)? {
             edit_event(host, |event| apply_threshold(event, &text))?;
-        } else if action.event.what() == (UiEventId::Click, UiEventPhase::End)
+        } else if action.event.what() == (UIEventId::Click, UIEventPhase::End)
             && let Some(event) = edit_event(host, |event| apply_click(event, id))?
         {
             show(host, &event)?;

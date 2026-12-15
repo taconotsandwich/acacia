@@ -7,9 +7,9 @@
 use super::*;
 use acacia_core::AssetId;
 use acacia_loader::Handle;
-use acacia_ui_api::UiElementId;
+use acacia_ui_api::UIElementId;
 use acacia_ui_core::CompiledUIDocument;
-use acacia_ui_mount::canvas::{RenderMode, UICanvasMount, UiCanvas};
+use acacia_ui_mount::canvas::{RenderMode, UICanvas, UICanvasMount};
 
 /// A host with one bordered, padded panel sized as a fraction of the window
 /// and holding a menu it can open as a popup, a box drawn over part of the
@@ -46,8 +46,8 @@ fn loaded(markup: &str) -> Handle<CompiledUIDocument> {
     handle
 }
 
-fn overlay(document: Handle<CompiledUIDocument>, window: acacia_window::WindowId) -> UiCanvas {
-    UiCanvas {
+fn overlay(document: Handle<CompiledUIDocument>, window: acacia_window::WindowId) -> UICanvas {
+    UICanvas {
         document,
         mode: RenderMode::ScreenSpaceOverlay,
         scale_mode: CanvasScaleMode::ConstantPixelSize,
@@ -86,7 +86,7 @@ fn host_world() -> (World, acacia_core::Entity) {
 /// mounted and laid out.
 fn host_world_of(markup: &str) -> (World, acacia_core::Entity) {
     let mut world = World::new();
-    world.register_component::<UiCanvas>("UiCanvas");
+    world.register_component::<UICanvas>("UICanvas");
     world.register_component::<UICanvasMount>("UICanvasMount");
     world.insert_resource(acacia_window::Windows::from_primary(window(800, 600)));
     world.insert_resource(window(800, 600));
@@ -112,7 +112,7 @@ fn frame(world: &mut World) {
     ui_paint_system(world);
 }
 
-fn element(world: &World, canvas: acacia_core::Entity, id: &str) -> UiElementId {
+fn element(world: &World, canvas: acacia_core::Entity, id: &str) -> UIElementId {
     world
         .resource::<UIDocumentStore>()
         .get(canvas)
@@ -122,7 +122,7 @@ fn element(world: &World, canvas: acacia_core::Entity, id: &str) -> UiElementId 
 
 /// Mount a canvas of [`CHILD_DOC`] at `element` of `host`, and run the frame
 /// that places it.
-fn mount_child(world: &mut World, host: acacia_core::Entity, element: UiElementId) -> acacia_core::Entity {
+fn mount_child(world: &mut World, host: acacia_core::Entity, element: UIElementId) -> acacia_core::Entity {
     let child = world.spawn();
     world.add_component(child, overlay(loaded(CHILD_DOC), OTHER_WINDOW));
     world.add_component(child, UICanvasMount { host, element });
@@ -234,7 +234,7 @@ fn a_canvas_mounted_at_an_element_that_is_not_shown_is_laid_out_in_nothing() {
     assert_eq!(layout_size(&world, child), None);
     assert_eq!(window_rect_of(&world, child, "#fill"), None);
 
-    let stale = mount_child(&mut world, host, UiElementId::NONE);
+    let stale = mount_child(&mut world, host, UIElementId::NONE);
     assert_eq!(layout_size(&world, stale), None);
 }
 

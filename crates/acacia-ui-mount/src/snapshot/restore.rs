@@ -312,13 +312,13 @@ fn restore_popups(state: &mut MountedUIInstance, popups: &[Popup]) -> Result<(),
         if !popup.offset.is_finite() {
             return Err(invalid("invalid popup placement"));
         }
-        let placement = acacia_ui_api::UiPopupPlacement {
-            side: acacia_ui_api::UiPopupSide::from_u32(popup.side).ok_or_else(|| invalid("invalid popup side"))?,
-            alignment: acacia_ui_api::UiPopupAlignment::from_u32(popup.alignment)
+        let placement = acacia_ui_api::UIPopupPlacement {
+            side: acacia_ui_api::UIPopupSide::from_u32(popup.side).ok_or_else(|| invalid("invalid popup side"))?,
+            alignment: acacia_ui_api::UIPopupAlignment::from_u32(popup.alignment)
                 .ok_or_else(|| invalid("invalid popup alignment"))?,
-            offset: acacia_ui_api::UiLengthPercentage {
+            offset: acacia_ui_api::UILengthPercentage {
                 value: popup.offset,
-                unit: acacia_ui_api::UiLengthPercentageUnit::from_u32(popup.offset_unit)
+                unit: acacia_ui_api::UILengthPercentageUnit::from_u32(popup.offset_unit)
                     .ok_or_else(|| invalid("invalid popup offset unit"))?,
             },
         };

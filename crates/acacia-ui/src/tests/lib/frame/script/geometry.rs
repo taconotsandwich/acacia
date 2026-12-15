@@ -59,7 +59,7 @@ fn focus_is_taken_cleared_and_moved_through_the_queue() {
         commands.focus(field)
     });
     frame(&mut world);
-    assert_eq!(served(&world, taken), UiCommandResultValueData::None);
+    assert_eq!(served(&world, taken), UICommandResultValueData::None);
     assert_eq!(
         snapshot(&world).documents()[0].focused.get(),
         Some(field),
@@ -71,13 +71,13 @@ fn focus_is_taken_cleared_and_moved_through_the_queue() {
     assert_eq!(snapshot(&world).documents()[0].focused.get(), None);
 
     let moved = queue(&mut world, |commands| {
-        commands.move_focus(WINDOW, UiFocusDirection::Next)
+        commands.move_focus(WINDOW, UIFocusDirection::Next)
     });
     frame(&mut world);
     assert!(
         matches!(
             served(&world, moved),
-            UiCommandResultValueData::Element(_) | UiCommandResultValueData::None
+            UICommandResultValueData::Element(_) | UICommandResultValueData::None
         ),
         "moving focus answers with where it landed, or with nothing when the \
          window had nowhere to put it"
@@ -94,7 +94,7 @@ fn focusing_an_element_that_cannot_hold_focus_is_refused() {
 
     assert_eq!(
         refused(&world, refusal),
-        UiCommandError::PropertyNotWritable,
+        UICommandError::PropertyNotWritable,
         "a label is not somewhere keyboard focus can sit, and asking is \
          refused rather than quietly ignored"
     );
@@ -107,7 +107,7 @@ fn a_window_command_naming_no_mounted_window_is_refused() {
     let refusal = queue(&mut world, |commands| commands.clear_focus(WINDOW + 9));
     frame(&mut world);
 
-    assert_eq!(refused(&world, refusal), UiCommandError::UnknownElement);
+    assert_eq!(refused(&world, refusal), UICommandError::UnknownElement);
 }
 
 #[test]
@@ -118,7 +118,7 @@ fn an_element_rect_is_the_box_this_frame_laid_out() {
     let placed = queue(&mut world, |commands| commands.get_element_rect(far));
     frame(&mut world);
 
-    let UiPropertyValueData::Rect(rect) = served_property(&world, placed) else {
+    let UIPropertyValueData::Rect(rect) = served_property(&world, placed) else {
         panic!("a rect query answers with a rect");
     };
     assert_eq!(rect.window, WINDOW);
@@ -146,7 +146,7 @@ fn a_hit_test_answers_for_the_window_and_names_what_is_under_the_point() {
     assert_eq!(hit_element(&world, on_near), Some(near));
     assert_eq!(hit_element(&world, on_far), Some(far));
 
-    let UiCommandResultValueData::HitTest(empty) = served(&world, off_canvas) else {
+    let UICommandResultValueData::HitTest(empty) = served(&world, off_canvas) else {
         panic!("a hit test answers with a hit test result");
     };
     assert_eq!(empty.element.get(), None);
@@ -197,7 +197,7 @@ fn geometry_read_on_the_frame_a_document_mounts_answers_with_that_frames_layout(
     });
     frame(&mut world);
 
-    let UiPropertyValueData::Rect(rect) = served_property(&world, placed) else {
+    let UIPropertyValueData::Rect(rect) = served_property(&world, placed) else {
         panic!("a rect query answers with a rect");
     };
     assert_eq!(
@@ -205,7 +205,7 @@ fn geometry_read_on_the_frame_a_document_mounts_answers_with_that_frames_layout(
         [16.0, 16.0, 16.0, 16.0]
     );
     assert_eq!(hit_element(&world, hit), Some(near));
-    let order: Vec<UiCommandId> = snapshot(&world)
+    let order: Vec<UICommandId> = snapshot(&world)
         .command_results()
         .iter()
         .map(|result| result.command)
@@ -218,9 +218,9 @@ fn geometry_read_on_the_frame_a_document_mounts_answers_with_that_frames_layout(
 }
 
 /// The element a served hit test names, if it named one.
-fn hit_element(world: &World, command: UiCommandId) -> Option<UiElementId> {
+fn hit_element(world: &World, command: UICommandId) -> Option<UIElementId> {
     match served(world, command) {
-        UiCommandResultValueData::HitTest(hit) => hit.element.get(),
+        UICommandResultValueData::HitTest(hit) => hit.element.get(),
         other => panic!("expected a hit test result, got {other:?}"),
     }
 }

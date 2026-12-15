@@ -1,5 +1,5 @@
 use super::{UIDocumentStore, input_canvas, ui_layout_system, ui_style_resolution_system};
-use acacia_ui_api::UiCollectionId;
+use acacia_ui_api::UICollectionId;
 use acacia_ui_mount::UIActionQueueExt;
 use acacia_ui_mount::test_support::systems::table::{MARKUP, fill, key, record};
 use acacia_ui_mount::{MountedUIInstance, UISelectionKey};
@@ -50,7 +50,7 @@ pub fn table_pointer_and_keyboard_sort_preserve_keys_and_source_records() {
         Ok(Some(0))
     );
     assert_eq!(
-        acacia_ui_mount::presentation_collection(state, UiCollectionId::from_name("rows")),
+        acacia_ui_mount::presentation_collection(state, UICollectionId::from_name("rows")),
         Ok(source)
     );
     let queue = world.resource::<acacia_events::EngineEventQueue>();
@@ -58,7 +58,7 @@ pub fn table_pointer_and_keyboard_sort_preserve_keys_and_source_records() {
         queue
             .ui_actions_with_arena()
             .into_iter()
-            .any(|(record, _)| record.event.changed() == Some(acacia_ui_api::UiPropertyId::VALUE))
+            .any(|(record, _)| record.event.changed() == Some(acacia_ui_api::UIPropertyId::VALUE))
     );
 }
 

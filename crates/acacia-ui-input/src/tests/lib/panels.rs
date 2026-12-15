@@ -71,7 +71,7 @@ crate::test_support::panels::tabs_seed_one_selection_and_arrows_wrap_while_tab_v
         .is_err());
         assert!(set_presentation_binding(
             state,
-            acacia_ui_api::UiBindingId::from_name("chosen"),
+            acacia_ui_api::UIBindingId::from_name("chosen"),
             UIBindingValue::CollectionKey(UISelectionKey::Text("a".into()))
         )
         .unwrap());
@@ -141,10 +141,10 @@ summary, p { height: 15px; }
                 .expect("default summary exists")
         };
 
-        let toggles = |world: &acacia_ecs::World| -> Vec<(u32, UiEventPhase)> {
+        let toggles = |world: &acacia_ecs::World| -> Vec<(u32, UIEventPhase)> {
             acacia_ui_mount::UIActionQueueExt::ui_actions(&*world.resource::<acacia_events::EngineEventQueue>())
                 .into_iter()
-                .filter(|action| action.event.event == UiEventId::Popup)
+                .filter(|action| action.event.event == UIEventId::Popup)
                 .map(|action| (action.node, action.event.phase))
                 .collect()
         };
@@ -158,7 +158,7 @@ summary, p { height: 15px; }
         click(&mut world, entity, "#sb");
         assert!(!controls::panels::expanded(canvas(&world, entity).view(), a));
         assert!(controls::panels::expanded(canvas(&world, entity).view(), b));
-        assert_eq!(toggles(&world), vec![(a, UiEventPhase::End), (b, UiEventPhase::Start)]);
+        assert_eq!(toggles(&world), vec![(a, UIEventPhase::End), (b, UIEventPhase::Start)]);
 
         // Clicking the default `<summary>` opens C and fires `toggle` Start on C.
         settle_documents(&mut world);
@@ -172,9 +172,9 @@ summary, p { height: 15px; }
         assert_eq!(
             toggles(&world),
             vec![
-                (a, UiEventPhase::End),
-                (b, UiEventPhase::Start),
-                (c, UiEventPhase::Start),
+                (a, UIEventPhase::End),
+                (b, UIEventPhase::Start),
+                (c, UIEventPhase::Start),
             ]
         );
     }

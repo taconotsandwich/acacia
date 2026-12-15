@@ -5,8 +5,8 @@ use std::cell::Cell;
 use std::collections::BTreeSet;
 use std::rc::Rc;
 
-use acacia_editor_rs::ui::presentation::{UiActionEvent, UiCollectionField, UiCollectionRecord};
-use acacia_editor_rs::ui::{UiActionPayloadData, UiEventId, UiEventPhase, UiPropertyId, UiValueData};
+use acacia_editor_rs::ui::presentation::{UIActionEvent, UICollectionField, UICollectionRecord};
+use acacia_editor_rs::ui::{UIActionPayloadData, UIEventId, UIEventPhase, UIPropertyId, UIValueData};
 
 use acacia_editor_rs::{EditorContext, EditorEventKind, EditorGui, EditorWindow, EditorWindows};
 use acacia_editor_rs::{UIPresentation, WindowHandle};
@@ -91,7 +91,7 @@ impl DocumentDeck {
         run: HubButtonAction<T>,
     ) -> Result<(), DocumentError> {
         gui.on_action(id, move |window, gui, action| {
-            if action.event.what() != (UiEventId::Click, UiEventPhase::End) {
+            if action.event.what() != (UIEventId::Click, UIEventPhase::End) {
                 return Ok(());
             }
             let message = run(window, gui)
@@ -163,7 +163,7 @@ impl DocumentDeck {
         self.home = home;
         for id in [SAVE, RELOAD, UNDO, REDO, CLOSE] {
             gui.on_action(id, move |window, gui, action| {
-                if action.event.what() == (UiEventId::Click, UiEventPhase::End) {
+                if action.event.what() == (UIEventId::Click, UIEventPhase::End) {
                     deck(window).chrome(gui, id)?;
                 }
                 Ok(())
@@ -171,9 +171,9 @@ impl DocumentDeck {
         }
         gui.on_action(PANELS, move |window, gui, action| {
             // A selection reports its position as one change and its keys as another.
-            if action.event.changed() == Some(UiPropertyId::SELECTED_INDEX)
-                && let Ok(UiActionPayloadData::Value(value)) = action.event.payload.data()
-                && let Ok(UiValueData::Integer(index)) = value.data()
+            if action.event.changed() == Some(UIPropertyId::SELECTED_INDEX)
+                && let Ok(UIActionPayloadData::Value(value)) = action.event.payload.data()
+                && let Ok(UIValueData::Integer(index)) = value.data()
             {
                 deck(window).choose_panel(gui, index)?;
             }
@@ -491,7 +491,7 @@ impl DocumentDeck {
     fn panel_action<T: EditorWindow>(
         &mut self,
         gui: &EditorGui<T>,
-        action: UiActionEvent<'_>,
+        action: UIActionEvent<'_>,
     ) -> Result<(), DocumentError> {
         // A document mounts between callbacks, and its controls can answer before
         // the next update: presenting after an action would take back what it set.
@@ -530,7 +530,7 @@ fn list_panels(presentation: &UIPresentation, data_type: &str, mounted: &Mounted
     let records: Vec<_> = panels
         .iter()
         .enumerate()
-        .map(|(index, panel)| UiCollectionRecord::new(index as i64, vec![UiCollectionField::new("title", panel.title)]))
+        .map(|(index, panel)| UICollectionRecord::new(index as i64, vec![UICollectionField::new("title", panel.title)]))
         .collect();
     presentation.replace_collection(PANELS, &records)?;
     let current = panels

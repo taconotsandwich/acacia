@@ -210,12 +210,12 @@ fn invalidation_restyles_inherited_disabled_readonly_min_max_and_preserves_defau
 #[test]
 fn open_popover_open_and_modal_restyle_on_state_and_popup_transitions() {
     use crate::{UIPopupAnchor, UIPopupBehavior};
-    use acacia_ui_api::{UiLengthPercentage, UiPopupAlignment, UiPopupPlacement, UiPopupSide};
+    use acacia_ui_api::{UILengthPercentage, UIPopupAlignment, UIPopupPlacement, UIPopupSide};
 
-    let placement = UiPopupPlacement {
-        side: UiPopupSide::Bottom,
-        alignment: UiPopupAlignment::Start,
-        offset: UiLengthPercentage::ZERO,
+    let placement = UIPopupPlacement {
+        side: UIPopupSide::Bottom,
+        alignment: UIPopupAlignment::Start,
+        offset: UILengthPercentage::ZERO,
     };
 
     let mut state = resolved(
@@ -286,7 +286,7 @@ fn open_popover_open_and_modal_restyle_on_state_and_popup_transitions() {
 #[test]
 fn picker_rules_restyle_the_picker_when_its_select_or_the_picker_changes() {
     use crate::{UIPopupAnchor, UIPopupBehavior};
-    use acacia_ui_api::{UiLengthPercentage, UiPopupAlignment, UiPopupPlacement, UiPopupSide};
+    use acacia_ui_api::{UILengthPercentage, UIPopupAlignment, UIPopupPlacement, UIPopupSide};
     use acacia_ui_style::ZIndex;
 
     let mut state = resolved(
@@ -305,10 +305,10 @@ fn picker_rules_restyle_the_picker_when_its_select_or_the_picker_changes() {
     resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
     assert_eq!(state.style(picker).opacity, 0.5);
 
-    let placement = UiPopupPlacement {
-        side: UiPopupSide::Bottom,
-        alignment: UiPopupAlignment::Start,
-        offset: UiLengthPercentage::ZERO,
+    let placement = UIPopupPlacement {
+        side: UIPopupSide::Bottom,
+        alignment: UIPopupAlignment::Start,
+        offset: UILengthPercentage::ZERO,
     };
     state.open_popup_owned(
         picker,

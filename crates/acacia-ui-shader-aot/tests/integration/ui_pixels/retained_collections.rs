@@ -8,10 +8,10 @@ use acacia_ui_paint::{UIDrawList, UIOverlayDrawList, UIScreenCameraDrawList, UIW
 use acacia_ui_text::{FontSystem, GlyphAtlas};
 use acacia_window::{PRIMARY_WINDOW_ID, WindowState};
 use {
-    acacia_ui_api::{UiCollectionFieldId, UiCollectionId},
+    acacia_ui_api::{UICollectionFieldId, UICollectionId},
     acacia_ui_mount::{
-        CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UIBindingValue, UIDocumentStore, UISelectionKey,
-        UiCollectionRecord, replace_presentation_collection,
+        CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UIBindingValue, UICollectionRecord, UIDocumentStore,
+        UISelectionKey, replace_presentation_collection,
     },
 };
 use {
@@ -55,11 +55,11 @@ html, body {{ margin: 0; padding: 0; width: 100%; height: 100%; }}
         )
     }
 
-    fn initial(&self) -> Vec<UiCollectionRecord> {
+    fn initial(&self) -> Vec<UICollectionRecord> {
         (0..if self.virtual_list { 20 } else { 3 }).map(record).collect()
     }
 
-    fn final_records(&self) -> Vec<UiCollectionRecord> {
+    fn final_records(&self) -> Vec<UICollectionRecord> {
         let mut records = if self.virtual_list {
             (3..23).map(record).collect::<Vec<_>>()
         } else {
@@ -127,13 +127,13 @@ impl Fixture {
         fixture
     }
 
-    fn replace(&mut self, records: Vec<UiCollectionRecord>) {
+    fn replace(&mut self, records: Vec<UICollectionRecord>) {
         let state = self
             .world
             .resource_mut::<UIDocumentStore>()
             .get_mut(self.entity)
             .unwrap();
-        replace_presentation_collection(state, UiCollectionId::from_name("rows"), records).unwrap();
+        replace_presentation_collection(state, UICollectionId::from_name("rows"), records).unwrap();
     }
 
     fn settle(&mut self) {
@@ -190,11 +190,11 @@ impl Fixture {
     }
 }
 
-fn record(value: i64) -> UiCollectionRecord {
-    UiCollectionRecord::new(
+fn record(value: i64) -> UICollectionRecord {
+    UICollectionRecord::new(
         UISelectionKey::Integer(value),
         vec![(
-            UiCollectionFieldId::from_name("label"),
+            UICollectionFieldId::from_name("label"),
             UIBindingValue::text(format!("Row {value}")),
         )],
     )

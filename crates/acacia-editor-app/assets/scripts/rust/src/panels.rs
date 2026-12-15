@@ -6,8 +6,8 @@
 
 use acacia_editor::{dock::controller::DockWindow, state::EditorPanelSnapshot};
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui_api::{UiActionId, UiDocumentInstanceId, UiElementId};
-use acacia_ui_script::{UICollectionRows, UiActionEvent, UiPresentationCommands, UiPresentationSnapshot};
+use acacia_ui_api::{UIActionId, UIDocumentInstanceId, UIElementId};
+use acacia_ui_script::{UIActionEvent, UICollectionRows, UIPresentationCommands, UIPresentationSnapshot};
 use acacia_window::{WindowInputFrames, WindowMenu, Windows};
 
 use crate::{
@@ -24,7 +24,7 @@ pub trait ShellPanel: Send + Sync {
     fn dock_panel(&self) -> &'static str;
 
     /// The elements it found in this snapshot, which the document grants it.
-    fn poll(&mut self, _snapshot: &UiPresentationSnapshot) -> Vec<UiElementId> {
+    fn poll(&mut self, _snapshot: &UIPresentationSnapshot) -> Vec<UIElementId> {
         Vec::new()
     }
 
@@ -32,7 +32,7 @@ pub trait ShellPanel: Send + Sync {
     /// with what failed to report.
     fn observe(
         &mut self,
-        _snapshot: &UiPresentationSnapshot,
+        _snapshot: &UIPresentationSnapshot,
         _frames: &WindowInputFrames,
         _elements: &Elements,
         _visible: bool,
@@ -43,7 +43,7 @@ pub trait ShellPanel: Send + Sync {
     }
 
     /// Sees each action before a modal takes it; true when that changed it.
-    fn observe_event(&mut self, _event: &UiActionEvent) -> bool {
+    fn observe_event(&mut self, _event: &UIActionEvent) -> bool {
         false
     }
 
@@ -56,18 +56,18 @@ pub trait ShellPanel: Send + Sync {
     /// The reference field `event` opens, and the element its popup anchors to.
     fn reference_field(
         &self,
-        _event: &UiActionEvent,
+        _event: &UIActionEvent,
         _session: &SessionHandle,
-    ) -> Option<(ReferenceField, UiElementId)> {
+    ) -> Option<(ReferenceField, UIElementId)> {
         None
     }
 
     /// Takes `event` ahead of the shell's asset, menu and command handling.
     fn handle_early(
         &mut self,
-        _event: &UiActionEvent,
+        _event: &UIActionEvent,
         _owner: Option<&DockWindow>,
-        _snapshot: &UiPresentationSnapshot,
+        _snapshot: &UIPresentationSnapshot,
         _elements: &Elements,
         _session: &SessionHandle,
         _now: f64,
@@ -78,7 +78,7 @@ pub trait ShellPanel: Send + Sync {
     /// Takes `event` ahead of the asset preview, whose surface is `bounds`.
     fn handle_preview(
         &mut self,
-        _event: &UiActionEvent,
+        _event: &UIActionEvent,
         _bounds: [f32; 4],
         _session: &SessionHandle,
     ) -> Option<Result<(), ShellActionError>> {
@@ -89,7 +89,7 @@ pub trait ShellPanel: Send + Sync {
     /// surfaces (such as the embedded visual UI designer bridge).
     fn handle_preview_with_surfaces(
         &mut self,
-        event: &UiActionEvent,
+        event: &UIActionEvent,
         bounds: [f32; 4],
         _surfaces: &mut crate::surfaces::EditorSurfaces,
         session: &SessionHandle,
@@ -116,8 +116,8 @@ pub trait ShellPanel: Send + Sync {
     #[allow(clippy::too_many_arguments)]
     fn publish_preview(
         &mut self,
-        _commands: &mut UiPresentationCommands,
-        _document: UiDocumentInstanceId,
+        _commands: &mut UIPresentationCommands,
+        _document: UIDocumentInstanceId,
         _visible: bool,
         _bounds: [f32; 4],
         _scale: f32,
@@ -129,7 +129,7 @@ pub trait ShellPanel: Send + Sync {
     }
 
     /// Takes `event` once the shell's own panels have passed on it.
-    fn handle(&mut self, _event: &UiActionEvent, _session: &SessionHandle) -> Option<Result<(), ShellActionError>> {
+    fn handle(&mut self, _event: &UIActionEvent, _session: &SessionHandle) -> Option<Result<(), ShellActionError>> {
         None
     }
 
@@ -138,14 +138,14 @@ pub trait ShellPanel: Send + Sync {
         &mut self,
         _frames: &WindowInputFrames,
         _windows: Option<&Windows>,
-        _snapshot: &UiPresentationSnapshot,
+        _snapshot: &UIPresentationSnapshot,
         _session: &SessionHandle,
     ) -> Option<Result<(), ShellActionError>> {
         None
     }
 
     /// Runs a menu action the shell's own commands do not.
-    fn command(&mut self, _action: UiActionId, _session: &SessionHandle) -> Option<Result<(), ShellActionError>> {
+    fn command(&mut self, _action: UIActionId, _session: &SessionHandle) -> Option<Result<(), ShellActionError>> {
         None
     }
 
@@ -191,8 +191,8 @@ pub trait ShellPanel: Send + Sync {
     /// Writes its presentation.
     fn publish(
         &mut self,
-        _commands: &mut UiPresentationCommands,
-        _document: UiDocumentInstanceId,
+        _commands: &mut UIPresentationCommands,
+        _document: UIDocumentInstanceId,
         _generation: u32,
         _snapshot: &EditorPanelSnapshot,
         _elements: &Elements,
@@ -204,7 +204,7 @@ pub trait ShellPanel: Send + Sync {
     fn thumbnails(
         &self,
         _canvas: acacia_core::Entity,
-        _snapshot: &UiPresentationSnapshot,
+        _snapshot: &UIPresentationSnapshot,
         _session: &SessionHandle,
         _elements: &Elements,
     ) -> Vec<ThumbnailTarget> {

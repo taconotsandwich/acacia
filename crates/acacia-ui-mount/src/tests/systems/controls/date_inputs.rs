@@ -2,7 +2,7 @@
 //! segments their faces show and edit, the picker they pick in, and their
 //! value as a number.
 
-use acacia_ui_api::{UiActionModifiers, UiCommandError, UiPopupReason};
+use acacia_ui_api::{UIActionModifiers, UICommandError, UIPopupReason};
 
 use crate::UIDocumentStore;
 use crate::mounted::MountedUIInstance;
@@ -253,7 +253,7 @@ fn the_keyboard_edits_one_segment_at_a_time() {
 fn the_calendar_shows_the_month_of_the_value_and_what_the_input_allows() {
     let (mut world, canvas) = input_canvas(PAGE, 600, 600);
     let date = node_index(&world, canvas, "#date");
-    let modifiers = UiActionModifiers::default();
+    let modifiers = UIActionModifiers::default();
     assert!(picker::open(state(&mut world, canvas), None, canvas, date, modifiers));
     settle_documents(&mut world);
     let state = state(&mut world, canvas);
@@ -322,7 +322,7 @@ fn the_calendar_shows_the_month_of_the_value_and_what_the_input_allows() {
         None,
         "April 26 is before min, so nothing is picked"
     );
-    assert!(picker::close(state, None, canvas, UiPopupReason::Escape, modifiers));
+    assert!(picker::close(state, None, canvas, UIPopupReason::Escape, modifiers));
     assert_eq!(
         picker::value(state.view(), date),
         "2024-06-26",
@@ -334,7 +334,7 @@ fn the_calendar_shows_the_month_of_the_value_and_what_the_input_allows() {
 fn the_month_week_and_time_pickers_pick_their_parts() {
     let (mut world, canvas) = input_canvas(PAGE, 600, 600);
     let [month, week, time, local] = ["#month", "#week", "#time", "#local"].map(|id| node_index(&world, canvas, id));
-    let modifiers = UiActionModifiers::default();
+    let modifiers = UIActionModifiers::default();
     let state = state(&mut world, canvas);
 
     assert!(picker::open(state, None, canvas, month, modifiers));
@@ -459,7 +459,7 @@ fn value_as_number_reads_and_writes_the_number_an_input_holds() {
     assert_eq!(presentation_value_as_number(state, range), Ok(Some(20.0)));
     assert_eq!(
         presentation_value_as_number(state, text),
-        Err(UiCommandError::WrongValueKind)
+        Err(UICommandError::WrongValueKind)
     );
 
     let node = element_of(state, date).unwrap();
@@ -476,11 +476,11 @@ fn value_as_number_reads_and_writes_the_number_an_input_holds() {
     assert_eq!(picker::value(state.view(), node), "");
     assert_eq!(
         set_presentation_value_as_number(state, date, Some(f64::INFINITY)),
-        Err(UiCommandError::WrongValueKind)
+        Err(UICommandError::WrongValueKind)
     );
     assert_eq!(
         set_presentation_value_as_number(state, date, Some(f64::NAN)),
-        Err(UiCommandError::WrongValueKind)
+        Err(UICommandError::WrongValueKind)
     );
     assert_eq!(set_presentation_value_as_number(state, number, Some(7.0)), Ok(true));
     assert_eq!(presentation_value_as_number(state, number), Ok(Some(7.0)));
@@ -494,7 +494,7 @@ fn value_as_number_reads_and_writes_the_number_an_input_holds() {
     );
     assert_eq!(
         set_presentation_value_as_number(state, text, Some(1.0)),
-        Err(UiCommandError::PropertyNotWritable)
+        Err(UICommandError::PropertyNotWritable)
     );
 }
 
@@ -570,7 +570,7 @@ fn clock_picker_enables_hours_inside_min_max_range() {
     let (mut world, canvas) = input_canvas(html, 300, 300);
     let bounded = node_index(&world, canvas, "#bounded");
     let state = state(&mut world, canvas);
-    let modifiers = UiActionModifiers::default();
+    let modifiers = UIActionModifiers::default();
     assert!(picker::open(state, None, canvas, bounded, modifiers));
     let clock = state
         .input_picker
@@ -594,7 +594,7 @@ fn clock_picker_enables_minutes_inside_min_max_range_of_the_held_hour() {
     let (mut world, canvas) = input_canvas(html, 300, 300);
     let bounded = node_index(&world, canvas, "#bounded");
     let state = state(&mut world, canvas);
-    let modifiers = UiActionModifiers::default();
+    let modifiers = UIActionModifiers::default();
     assert!(picker::open(state, None, canvas, bounded, modifiers));
     let clock = state
         .input_picker

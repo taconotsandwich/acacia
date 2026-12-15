@@ -18,7 +18,7 @@ pub fn escape_closes_the_topmost_popup_that_asked_for_it() {
     hold_keys(&mut world, &["Escape"]);
     assert_eq!(
         closed(&world),
-        vec![(menu, acacia_ui_api::UiPopupReason::Escape)],
+        vec![(menu, acacia_ui_api::UIPopupReason::Escape)],
         "one press of Escape closes the one popup on top"
     );
     assert!(up(&world, canvas, dialog), "and no more than that");
@@ -27,7 +27,7 @@ pub fn escape_closes_the_topmost_popup_that_asked_for_it() {
     hold_keys(&mut world, &["Escape"]);
     assert_eq!(
         closed(&world),
-        vec![(dialog, acacia_ui_api::UiPopupReason::Escape)],
+        vec![(dialog, acacia_ui_api::UIPopupReason::Escape)],
         "the next press closes what is now on top"
     );
 }
@@ -86,14 +86,14 @@ pub(crate) fn up(world: &World, canvas: acacia_core::Entity, node: u32) -> bool 
 }
 
 /// Every popup this frame said had closed, and why.
-pub(crate) fn closed(world: &World) -> Vec<(u32, acacia_ui_api::UiPopupReason)> {
+pub(crate) fn closed(world: &World) -> Vec<(u32, acacia_ui_api::UIPopupReason)> {
     world
         .resource::<acacia_events::EngineEventQueue>()
         .current_frame_ui_actions()
         .iter()
-        .filter(|record| record.event.what() == (UiEventId::Popup, UiEventPhase::End))
+        .filter(|record| record.event.what() == (UIEventId::Popup, UIEventPhase::End))
         .map(|record| {
-            let acacia_ui_api::UiActionPayloadData::Popup(closed) = record
+            let acacia_ui_api::UIActionPayloadData::Popup(closed) = record
                 .event
                 .payload
                 .data()

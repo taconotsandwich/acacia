@@ -1,5 +1,5 @@
 use super::*;
-use acacia_ui_api::UiAuthoringEntryKind::{Attribute, Element, PseudoClass, PseudoElement, Selector};
+use acacia_ui_api::UIAuthoringEntryKind::{Attribute, Element, PseudoClass, PseudoElement, Selector};
 
 pub(super) const SCENARIOS: &[Scenario] = &[
     Scenario {
@@ -237,12 +237,12 @@ fn states() {
     let pop = node_index(&pop_world, pop_entity, "#pop");
     let dlg = node_index(&pop_world, pop_entity, "#dlg");
     {
-        use acacia_ui_api::{UiLengthPercentage, UiPopupAlignment, UiPopupPlacement, UiPopupSide};
+        use acacia_ui_api::{UILengthPercentage, UIPopupAlignment, UIPopupPlacement, UIPopupSide};
         use acacia_ui_mount::{UIPopupAnchor, UIPopupBehavior};
-        let placement = UiPopupPlacement {
-            side: UiPopupSide::Bottom,
-            alignment: UiPopupAlignment::Start,
-            offset: UiLengthPercentage::ZERO,
+        let placement = UIPopupPlacement {
+            side: UIPopupSide::Bottom,
+            alignment: UIPopupAlignment::Start,
+            offset: UILengthPercentage::ZERO,
         };
         let store = pop_world.resource_mut::<UIDocumentStore>();
         let state = store.get_mut(pop_entity).unwrap();

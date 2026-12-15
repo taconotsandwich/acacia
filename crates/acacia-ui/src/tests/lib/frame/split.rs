@@ -135,14 +135,14 @@ button {width:40px;height:20px;}
             .unwrap();
         set_presentation_binding(
             state,
-            acacia_ui_api::UiBindingId::from_name("expanded"),
+            acacia_ui_api::UIBindingId::from_name("expanded"),
             UIBindingValue::boolean(false),
         )
         .unwrap();
         assert_eq!(state.focused_node, Some(owner));
         set_presentation_binding(
             state,
-            acacia_ui_api::UiBindingId::from_name("ratio"),
+            acacia_ui_api::UIBindingId::from_name("ratio"),
             UIBindingValue::number(0.5),
         )
         .unwrap();
@@ -219,7 +219,7 @@ button {width:40px;height:20px;}
             .unwrap();
         set_presentation_binding(
             state,
-            acacia_ui_api::UiBindingId::from_name("ratio"),
+            acacia_ui_api::UIBindingId::from_name("ratio"),
             UIBindingValue::number(f64::MAX),
         )
         .unwrap();
@@ -235,18 +235,18 @@ button {width:40px;height:20px;}
             .resource_mut::<UIDocumentStore>()
             .get_mut(entity)
             .unwrap();
-        let collection = acacia_ui_api::UiCollectionId::from_name("rows");
+        let collection = acacia_ui_api::UICollectionId::from_name("rows");
         let key = acacia_ui_mount::UISelectionKey::Integer(1);
         let record = |expanded| {
-            acacia_ui_mount::UiCollectionRecord::new(
+            acacia_ui_mount::UICollectionRecord::new(
                 key.clone(),
                 vec![
                     (
-                        acacia_ui_api::UiCollectionFieldId::from_name("ratio"),
+                        acacia_ui_api::UICollectionFieldId::from_name("ratio"),
                         UIBindingValue::number(0.75),
                     ),
                     (
-                        acacia_ui_api::UiCollectionFieldId::from_name("expanded"),
+                        acacia_ui_api::UICollectionFieldId::from_name("expanded"),
                         UIBindingValue::boolean(expanded),
                     ),
                 ],

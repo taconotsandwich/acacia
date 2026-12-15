@@ -5,22 +5,22 @@ use std::rc::Rc;
 use acacia_editor_protocol::routes::api::EDITOR_APPLICATION_PLAY_INSPECTION_SESSION;
 use acacia_editor_rs::native::{HostRequest, PresentationOperation};
 use acacia_editor_rs::ui::{
-    UiActionBatch, UiActionCursor, UiActionEvent, UiBindingId, UiCollectionId, UiCommandResult, UiCommandResultValue,
-    UiCommandResultValueData, UiDirectResult, UiDocumentInstanceId, UiMessage, UiMessageRootKind, UiMessageWriter,
-    UiOptionActionReadError, UiPresentationCommandData, UiValueData,
+    UIActionBatch, UIActionCursor, UIActionEvent, UIBindingId, UICollectionId, UICommandResult, UICommandResultValue,
+    UICommandResultValueData, UIDirectResult, UIDocumentInstanceId, UIMessage, UIMessageRootKind, UIMessageWriter,
+    UIOptionActionReadError, UIPresentationCommandData, UIValueData,
 };
 use acacia_editor_rs::{DeclaredEditorWindow, LinkedEditorSession, LinkedEditors, json};
 
 use super::UILiveDebuggerWindow;
 
 fn empty_actions(cursor: u64) -> Vec<u8> {
-    let mut writer = UiMessageWriter::new(UiMessageRootKind::ActionBatch);
-    let events = writer.push_list::<UiActionEvent>(&[]).unwrap();
+    let mut writer = UIMessageWriter::new(UIMessageRootKind::ActionBatch);
+    let events = writer.push_list::<UIActionEvent>(&[]).unwrap();
     writer
-        .finish(&UiActionBatch {
-            first_cursor: UiActionCursor::new(cursor),
-            next_cursor: UiActionCursor::new(cursor),
-            error: UiOptionActionReadError::none(),
+        .finish(&UIActionBatch {
+            first_cursor: UIActionCursor::new(cursor),
+            next_cursor: UIActionCursor::new(cursor),
+            error: UIOptionActionReadError::none(),
             events,
         })
         .unwrap()
@@ -28,8 +28,8 @@ fn empty_actions(cursor: u64) -> Vec<u8> {
 
 #[test]
 fn window_update_paints_bindings_and_collections() {
-    let bindings = Rc::new(RefCell::new(BTreeMap::<UiBindingId, String>::new()));
-    let collections = Rc::new(RefCell::new(Vec::<UiCollectionId>::new()));
+    let bindings = Rc::new(RefCell::new(BTreeMap::<UIBindingId, String>::new()));
+    let collections = Rc::new(RefCell::new(Vec::<UICollectionId>::new()));
     let tokens = Cell::new(1_u64 << 62);
     let bindings_ref = Rc::clone(&bindings);
     let collections_ref = Rc::clone(&collections);
@@ -48,32 +48,32 @@ fn window_update_paints_bindings_and_collections() {
             operation: PresentationOperation::Execute { message },
             ..
         } => {
-            let parsed = UiMessage::parse(&message).unwrap();
+            let parsed = UIMessage::parse(&message).unwrap();
             let commands = parsed.presentation_commands().unwrap();
             let id = commands[0].command().unwrap();
             let value = match commands[0].data().unwrap() {
-                UiPresentationCommandData::TryGetDocumentInstance(_) => {
-                    UiCommandResultValue::new(UiCommandResultValueData::DocumentInstance(UiDocumentInstanceId::new(1)))
+                UIPresentationCommandData::TryGetDocumentInstance(_) => {
+                    UICommandResultValue::new(UICommandResultValueData::DocumentInstance(UIDocumentInstanceId::new(1)))
                 }
-                UiPresentationCommandData::ApplyBindings(batch) => {
+                UIPresentationCommandData::ApplyBindings(batch) => {
                     for update in parsed.list(batch.updates).unwrap() {
-                        if let Ok(UiValueData::Text(text)) = update.value.data() {
+                        if let Ok(UIValueData::Text(text)) = update.value.data() {
                             bindings_ref
                                 .borrow_mut()
                                 .insert(update.binding, parsed.string(text).unwrap().to_owned());
                         }
                     }
-                    UiCommandResultValue::none()
+                    UICommandResultValue::none()
                 }
-                UiPresentationCommandData::ReplaceCollection(replace) => {
+                UIPresentationCommandData::ReplaceCollection(replace) => {
                     collections_ref.borrow_mut().push(replace.collection);
-                    UiCommandResultValue::none()
+                    UICommandResultValue::none()
                 }
-                _ => UiCommandResultValue::none(),
+                _ => UICommandResultValue::none(),
             };
-            let mut writer = UiMessageWriter::new(UiMessageRootKind::DirectResult);
-            let results = writer.push_list(&[UiCommandResult::served(id, value)]).unwrap();
-            Ok(json!(writer.finish(&UiDirectResult { results }).unwrap()))
+            let mut writer = UIMessageWriter::new(UIMessageRootKind::DirectResult);
+            let results = writer.push_list(&[UICommandResult::served(id, value)]).unwrap();
+            Ok(json!(writer.finish(&UIDirectResult { results }).unwrap()))
         }
         HostRequest::PluginFunction { .. } => Err("no plugin function".into()),
     });
@@ -95,22 +95,22 @@ fn window_update_paints_bindings_and_collections() {
     assert_eq!(
         bindings
             .borrow()
-            .get(&UiBindingId::from_name("ui_debug_status"))
+            .get(&UIBindingId::from_name("ui_debug_status"))
             .map(String::as_str),
         Some("Not playing — enter Play mode to inspect live UI")
     );
     assert_eq!(
         bindings
             .borrow()
-            .get(&UiBindingId::from_name("ui_debug_canvas_label"))
+            .get(&UIBindingId::from_name("ui_debug_canvas_label"))
             .map(String::as_str),
         Some("Canvas: none")
     );
     assert_eq!(
         collections.borrow().as_slice(),
         &[
-            UiCollectionId::from_name("ui-debug-elements"),
-            UiCollectionId::from_name("ui-debug-styles"),
+            UICollectionId::from_name("ui-debug-elements"),
+            UICollectionId::from_name("ui-debug-styles"),
         ]
     );
 }

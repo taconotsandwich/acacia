@@ -1,21 +1,21 @@
 use acacia_core::{ClockId, Entity};
 use acacia_ecs::World;
-use acacia_ui_api::action::UiEventKey;
-use acacia_ui_api::motion::{UiAnimTarget, UiCssPropertyWrite, UiPropertyBackend, UiPropertyWriteLayer};
-use acacia_ui_api::{UiActionModifiers, UiActionPayloadData, UiElementId};
+use acacia_ui_api::action::UIEventKey;
+use acacia_ui_api::motion::{UIAnimTarget, UICssPropertyWrite, UIPropertyBackend, UIPropertyWriteLayer};
+use acacia_ui_api::{UIActionModifiers, UIActionPayloadData, UIElementId};
 use acacia_ui_layout::DirtyFlags;
 use acacia_ui_style::{UIDamage, descriptor};
 use acacia_value::Value;
 
 use super::targets::{apply_property_damage, is_author_important, restore_cascaded_longhand};
 use crate::action_events::{UIActionSink, UIActionSource};
-use crate::canvas::UiCanvas;
+use crate::canvas::UICanvas;
 use crate::mounted::UIDocumentStore;
 
 pub struct MountUIPropertyBackend;
 
-impl UiPropertyBackend for MountUIPropertyBackend {
-    fn is_element_alive(&self, world: &World, canvas: Entity, element: UiElementId) -> bool {
+impl UIPropertyBackend for MountUIPropertyBackend {
+    fn is_element_alive(&self, world: &World, canvas: Entity, element: UIElementId) -> bool {
         if !world.is_alive(canvas) {
             return false;
         }
@@ -26,17 +26,17 @@ impl UiPropertyBackend for MountUIPropertyBackend {
     }
 
     fn canvas_effective_clock(&self, world: &World, canvas: Entity) -> Option<ClockId> {
-        if let Some(comp) = world.get_component::<UiCanvas>(canvas) {
+        if let Some(comp) = world.get_component::<UICanvas>(canvas) {
             return Some(comp.effective_clock());
         }
         let store = world.get_resource::<UIDocumentStore>()?;
         store.get(canvas).map(|state| state.clock)
     }
 
-    fn interpolate_target(&self, target: &UiAnimTarget, from: &Value, to: &Value, progress: f32) -> Value {
+    fn interpolate_target(&self, target: &UIAnimTarget, from: &Value, to: &Value, progress: f32) -> Value {
         let style_target = match target {
-            UiAnimTarget::Longhand(id) => acacia_ui_style::AnimationTarget::Longhand(*id),
-            UiAnimTarget::MaterialProperty(name) => acacia_ui_style::AnimationTarget::MaterialProperty(name.clone()),
+            UIAnimTarget::Longhand(id) => acacia_ui_style::AnimationTarget::Longhand(*id),
+            UIAnimTarget::MaterialProperty(name) => acacia_ui_style::AnimationTarget::MaterialProperty(name.clone()),
         };
         acacia_ui_style::interpolate(&style_target, from, to, progress)
     }
@@ -45,8 +45,8 @@ impl UiPropertyBackend for MountUIPropertyBackend {
         &self,
         world: &mut World,
         canvas: Entity,
-        writes: &[UiCssPropertyWrite],
-        finalize_composited_nodes: &[UiElementId],
+        writes: &[UICssPropertyWrite],
+        finalize_composited_nodes: &[UIElementId],
     ) {
         let Some(store) = world.get_resource_mut::<UIDocumentStore>() else {
             return;
@@ -62,9 +62,9 @@ impl UiPropertyBackend for MountUIPropertyBackend {
             if state.view().live_node(node_idx).is_none() {
                 continue;
             }
-            if write.layer == UiPropertyWriteLayer::CssAnimation && is_author_important(state, node_idx, &write.target)
+            if write.layer == UIPropertyWriteLayer::CssAnimation && is_author_important(state, node_idx, &write.target)
             {
-                if let UiAnimTarget::Longhand(property) = write.target
+                if let UIAnimTarget::Longhand(property) = write.target
                     && descriptor(property).is_some_and(|row| row.damage().contains(UIDamage::COMPOSITE))
                     && state.compositor_opacity.remove(&node_idx).is_some()
                     && let Some(mut live) = state.live_node_mut(node_idx)
@@ -74,7 +74,7 @@ impl UiPropertyBackend for MountUIPropertyBackend {
                 continue;
             }
             match &write.target {
-                UiAnimTarget::MaterialProperty(name) => {
+                UIAnimTarget::MaterialProperty(name) => {
                     if let Some(mut live) = state.live_node_mut(node_idx) {
                         match &write.value {
                             Some(value) => {
@@ -92,7 +92,7 @@ impl UiPropertyBackend for MountUIPropertyBackend {
                         }
                     }
                 }
-                UiAnimTarget::Longhand(property) => {
+                UIAnimTarget::Longhand(property) => {
                     let Some(value) = &write.value else {
                         restore_cascaded_longhand(state, node_idx, *property);
                         continue;
@@ -141,7 +141,7 @@ impl UiPropertyBackend for MountUIPropertyBackend {
         }
     }
 
-    fn publish_motion_events(&self, world: &mut World, canvas: Entity, events: &[(UiElementId, UiEventKey)]) {
+    fn publish_motion_events(&self, world: &mut World, canvas: Entity, events: &[(UIElementId, UIEventKey)]) {
         if events.is_empty() {
             return;
         }
@@ -170,8 +170,8 @@ impl UiPropertyBackend for MountUIPropertyBackend {
                     UIActionSource::new(state, node_idx),
                     window,
                     key,
-                    UiActionModifiers::EMPTY,
-                    UiActionPayloadData::None,
+                    UIActionModifiers::EMPTY,
+                    UIActionPayloadData::None,
                 );
             }
         }

@@ -15,7 +15,7 @@
 use std::collections::BTreeMap;
 
 use acacia_core::Entity;
-use acacia_ui_api::{UiElementId, UiPointerButton, UiPointerId};
+use acacia_ui_api::{UIElementId, UIPointerButton, UIPointerId};
 use acacia_window::WindowId;
 
 use super::*;
@@ -28,7 +28,7 @@ use super::*;
 /// the key.
 #[derive(Debug, Default)]
 pub struct UIPointerCapture {
-    held: BTreeMap<(WindowId, UiPointerId), Capture>,
+    held: BTreeMap<(WindowId, UIPointerId), Capture>,
 }
 
 impl acacia_ecs::Resource for UIPointerCapture {}
@@ -40,11 +40,11 @@ pub(super) struct Capture {
     pub(super) canvas: Entity,
     /// The element itself, as a node index into that canvas.
     pub(super) node: u32,
-    element: UiElementId,
+    element: UIElementId,
     disclosure: bool,
     /// The button whose release asks for a context menu, when the press
     /// asked for one.
-    menu: Option<UiPointerButton>,
+    menu: Option<UIPointerButton>,
     /// Where the press went down, in logical window units.
     origin: [f32; 2],
     /// The pointer has since travelled past the drag slop from `origin`, so
@@ -62,7 +62,7 @@ pub(super) struct Press {
     pub(super) disclosure: bool,
     /// The button whose release asks for a context menu, when the press
     /// asked for one.
-    pub(super) menu: Option<UiPointerButton>,
+    pub(super) menu: Option<UIPointerButton>,
 }
 
 impl UIPointerCapture {
@@ -74,7 +74,7 @@ impl UIPointerCapture {
     /// What every pointer bound on `window` is holding: the pointer, the canvas
     /// it pressed on, and the element it is bound to there. A press a gesture
     /// took over holds nothing.
-    pub fn bound_on(&self, window: WindowId) -> impl Iterator<Item = (UiPointerId, Entity, u32)> + '_ {
+    pub fn bound_on(&self, window: WindowId) -> impl Iterator<Item = (UIPointerId, Entity, u32)> + '_ {
         self.held
             .iter()
             .filter(move |((held_on, _), capture)| *held_on == window && !capture.canceled)
@@ -87,10 +87,10 @@ impl UIPointerCapture {
     pub(super) fn take(
         &mut self,
         window: WindowId,
-        frame: &UiInputPointerFrame,
+        frame: &UIInputPointerFrame,
         canvas: Entity,
         node: u32,
-        element: UiElementId,
+        element: UIElementId,
         press: Press,
     ) {
         self.held.insert(
@@ -112,7 +112,7 @@ impl UIPointerCapture {
     /// press that travels past the drag slop from where it went down is a
     /// drag of the pointer, not a request for a context menu, even when it
     /// comes back before it lifts.
-    pub(super) fn travel(&mut self, window: WindowId, pointers: &[UiInputPointerFrame]) {
+    pub(super) fn travel(&mut self, window: WindowId, pointers: &[UIInputPointerFrame]) {
         for frame in pointers {
             if let Some(capture) = self.held.get_mut(&(window, frame.pointer)) {
                 let [x, y] = [
@@ -130,9 +130,9 @@ impl UIPointerCapture {
     pub(super) fn menu_on(
         &self,
         window: WindowId,
-        pointer: UiPointerId,
+        pointer: UIPointerId,
         canvas: Entity,
-    ) -> Option<(UiPointerButton, bool)> {
+    ) -> Option<(UIPointerButton, bool)> {
         let capture = self
             .held
             .get(&(window, pointer))
@@ -143,21 +143,21 @@ impl UIPointerCapture {
     /// Whether the press `pointer` holds on `canvas` asked for a context menu
     /// with the primary button, as a Control-click does on macOS, so that its
     /// release is that request rather than a click.
-    pub(super) fn asks_instead_of_clicking(&self, window: WindowId, pointer: UiPointerId, canvas: Entity) -> bool {
+    pub(super) fn asks_instead_of_clicking(&self, window: WindowId, pointer: UIPointerId, canvas: Entity) -> bool {
         self.menu_on(window, pointer, canvas)
-            .is_some_and(|(button, _)| button == UiPointerButton::Primary)
+            .is_some_and(|(button, _)| button == UIPointerButton::Primary)
     }
 
     /// End the press `pointer` holds on `window` without letting the pointer
     /// go: it stays bound to its canvas until it lifts, and the element it
     /// pressed hears nothing more from it.
-    pub(super) fn cancel(&mut self, window: WindowId, pointer: UiPointerId) {
+    pub(super) fn cancel(&mut self, window: WindowId, pointer: UIPointerId) {
         if let Some(capture) = self.held.get_mut(&(window, pointer)) {
             capture.canceled = true;
         }
     }
 
-    pub(super) fn disclosure_on(&self, window: WindowId, pointer: UiPointerId, canvas: Entity) -> bool {
+    pub(super) fn disclosure_on(&self, window: WindowId, pointer: UIPointerId, canvas: Entity) -> bool {
         self.held
             .get(&(window, pointer))
             .is_some_and(|capture| capture.canvas == canvas && capture.disclosure && !capture.canceled)
@@ -165,7 +165,7 @@ impl UIPointerCapture {
 
     /// The element `pointer` is bound to on `canvas`, where `canvas` is the one
     /// that captured it, while its press lasts.
-    pub(super) fn node_on(&self, window: WindowId, pointer: UiPointerId, canvas: Entity) -> Option<u32> {
+    pub(super) fn node_on(&self, window: WindowId, pointer: UIPointerId, canvas: Entity) -> Option<u32> {
         self.held
             .get(&(window, pointer))
             .filter(|capture| capture.canvas == canvas && !capture.canceled)
@@ -173,20 +173,20 @@ impl UIPointerCapture {
     }
 
     /// The canvas `pointer` on `window` is bound to, if it is bound to one.
-    pub(super) fn canvas_holding(&self, window: WindowId, pointer: UiPointerId) -> Option<Entity> {
+    pub(super) fn canvas_holding(&self, window: WindowId, pointer: UIPointerId) -> Option<Entity> {
         self.held.get(&(window, pointer)).map(|capture| capture.canvas)
     }
 
     /// Whether `pointer` is bound to a canvas other than `canvas`, and so is
     /// not `canvas`'s to route this frame however near it passes.
-    pub(super) fn is_bound_elsewhere(&self, window: WindowId, pointer: UiPointerId, canvas: Entity) -> bool {
+    pub(super) fn is_bound_elsewhere(&self, window: WindowId, pointer: UIPointerId, canvas: Entity) -> bool {
         self.held
             .get(&(window, pointer))
             .is_some_and(|capture| capture.canvas != canvas)
     }
 
     /// Let go of every binding `keep` does not vouch for.
-    pub(super) fn retain(&mut self, mut keep: impl FnMut(WindowId, UiPointerId, Capture) -> bool) {
+    pub(super) fn retain(&mut self, mut keep: impl FnMut(WindowId, UIPointerId, Capture) -> bool) {
         self.held
             .retain(|&(window, pointer), capture| keep(window, pointer, *capture));
     }
@@ -219,7 +219,7 @@ pub(super) fn release_stale(world: &mut World) {
 /// `held` names, for every window routed this frame, the pointers it still
 /// reports holding a button. A window missing from it reported nothing at all,
 /// so nothing on it is being pressed.
-pub(super) fn release_spent(world: &mut World, held: &[(WindowId, &[UiPointerId])]) {
+pub(super) fn release_spent(world: &mut World, held: &[(WindowId, &[UIPointerId])]) {
     let resources = world.resources();
     let Some(store) = resources.borrow::<UIDocumentStore>() else {
         return;

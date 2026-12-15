@@ -2,7 +2,7 @@
 
 use std::ops::Range;
 
-use acacia_ui_api::{UiCommandError, UiElementId};
+use acacia_ui_api::{UICommandError, UIElementId};
 use acacia_ui_layout::DirtyFlags;
 use acacia_ui_style::RangeClass;
 use acacia_ui_text::ClassedRange;
@@ -23,12 +23,12 @@ use crate::systems::controls::is_text_input;
 /// nothing until the ranges are put on again.
 pub fn set_presentation_text_ranges(
     state: &mut MountedUIInstance,
-    element: UiElementId,
+    element: UIElementId,
     ranges: &[(Range<usize>, &str)],
-) -> Result<bool, UiCommandError> {
+) -> Result<bool, UICommandError> {
     let node = element_of(state, element)?;
     if !is_text_input(state.view(), node) {
-        return Err(UiCommandError::PropertyNotWritable);
+        return Err(UICommandError::PropertyNotWritable);
     }
     let value = state.direct_text_content(node).unwrap_or_default();
     let mut reached = 0;
@@ -39,11 +39,11 @@ pub fn set_presentation_text_ranges(
             || !value.is_char_boundary(source.start)
             || !value.is_char_boundary(source.end)
         {
-            return Err(UiCommandError::WrongValueKind);
+            return Err(UICommandError::WrongValueKind);
         }
         let class = RangeClass::resolve(&state.stylesheets, class).map_err(|error| {
             tracing::warn!("text-ranges refused: {error}");
-            UiCommandError::WrongValueKind
+            UICommandError::WrongValueKind
         })?;
         classed.push(ClassedRange {
             source: source.clone(),

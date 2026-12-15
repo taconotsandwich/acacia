@@ -4,25 +4,25 @@ use super::*;
 pub(super) struct RoutedFrame<'a> {
     pub(super) canvas: acacia_core::Entity,
     pub(super) window: WindowId,
-    pub(super) modifiers: UiActionModifiers,
-    pub(super) pointers: &'a [UiInputPointerFrame],
+    pub(super) modifiers: UIActionModifiers,
+    pub(super) pointers: &'a [UIInputPointerFrame],
     pub(super) positions: &'a [Option<[f32; 2]>],
     pub(super) targets: &'a [Option<u32>],
 }
 
 impl<'a> RoutedFrame<'a> {
-    pub(super) fn pointer(&self, pointer: UiPointerId) -> Option<UiInputPointerFrame> {
+    pub(super) fn pointer(&self, pointer: UIPointerId) -> Option<UIInputPointerFrame> {
         self.pointers.iter().find(|frame| frame.pointer == pointer).copied()
     }
 
-    pub(super) fn position(&self, pointer: UiPointerId) -> Option<[f32; 2]> {
+    pub(super) fn position(&self, pointer: UIPointerId) -> Option<[f32; 2]> {
         self.pointers
             .iter()
             .position(|frame| frame.pointer == pointer)
             .and_then(|index| self.positions.get(index).copied().flatten())
     }
 
-    pub(super) fn target(&self, pointer: UiPointerId) -> Option<u32> {
+    pub(super) fn target(&self, pointer: UIPointerId) -> Option<u32> {
         self.pointers
             .iter()
             .position(|frame| frame.pointer == pointer)
@@ -31,29 +31,29 @@ impl<'a> RoutedFrame<'a> {
 }
 
 pub(super) struct InputStep<'a> {
-    pub pointers: &'a UiInputPointerStep,
-    pub keyboard: &'a UiInputKeyStep,
+    pub pointers: &'a UIInputPointerStep,
+    pub keyboard: &'a UIInputKeyStep,
     pub takes_keys: bool,
-    pub active_device_kind: acacia_ui_api::input_port::UiInputDeviceKind,
+    pub active_device_kind: acacia_ui_api::input_port::UIInputDeviceKind,
 }
 
-/// Routes ordered pointer and key steps from [`UiInputWindowFrame`] across
+/// Routes ordered pointer and key steps from [`UIInputWindowFrame`] across
 /// `canvases`.
 pub(super) fn route_window(
     world: &mut World,
     window: WindowId,
     canvases: &[acacia_core::Entity],
-    frame: &UiInputWindowFrame,
+    frame: &UIInputWindowFrame,
 ) -> Option<WindowAnswer> {
     if frame.focus_lost {
         super::cancel::keyboard(world, canvases);
     }
     let first_keys = frame.key_steps.first()?;
-    let rests: Vec<UiInputPointerStep> = std::iter::once(frame.start.clone())
-        .chain(frame.pointer_steps.iter().map(UiInputPointerStep::at_rest))
+    let rests: Vec<UIInputPointerStep> = std::iter::once(frame.start.clone())
+        .chain(frame.pointer_steps.iter().map(UIInputPointerStep::at_rest))
         .collect();
     let mut keys = frame.key_steps.iter().peekable();
-    let mut order: Vec<(&UiInputPointerStep, &UiInputKeyStep, bool)> = Vec::new();
+    let mut order: Vec<(&UIInputPointerStep, &UIInputKeyStep, bool)> = Vec::new();
     for (pointers, before) in frame.pointer_steps.iter().zip(&rests) {
         match pointers.edge {
             Some(edge) => {
@@ -81,7 +81,7 @@ pub(super) fn route_window(
         let mut routed = {
             let context = ui_frame_context(world);
             let time = world.get_resource::<acacia_app::Time>();
-            let mut port = world.resources().borrow_mut::<UiInputPort>()?;
+            let mut port = world.resources().borrow_mut::<UIInputPort>()?;
             super::dispatch::route_step(
                 world,
                 &context,
@@ -114,7 +114,7 @@ pub(super) fn route_window(
     answer
 }
 
-fn finish_step(world: &World, canvases: &[acacia_core::Entity], answer: &WindowAnswer, modifiers: UiActionModifiers) {
+fn finish_step(world: &World, canvases: &[acacia_core::Entity], answer: &WindowAnswer, modifiers: UIActionModifiers) {
     let resources = world.resources();
     let mut stream_queue = resources.borrow_mut::<acacia_events::EngineEventQueue>();
     let mut stream = stream_queue

@@ -14,7 +14,7 @@ use acacia_editor_host::managed_editor::{
 use acacia_editor_ui::authoring::EditorAuthoring;
 use acacia_ui_paint::{BatchKind, UIDrawList, UIOverlayDrawList};
 use acacia_window::{WindowMenuEntry, WindowMenus};
-use {acacia_ui_api::UiElementRect, acacia_ui_mount::UISelectionKey};
+use {acacia_ui_api::UIElementRect, acacia_ui_mount::UISelectionKey};
 
 const STATS: &str = "fixture.stats";
 const STATS_DOCUMENT: &str = "assets/editor/Stats.html";
@@ -117,11 +117,11 @@ fn change(
 }
 
 /// Whether the shell shows the overlay's panel, and where its content box is.
-fn panel(app: &App, entity: acacia_core::Entity) -> (bool, UiElementRect) {
+fn panel(app: &App, entity: acacia_core::Entity) -> (bool, UIElementRect) {
     panel_for(app, entity, STATS)
 }
 
-fn panel_for(app: &App, entity: acacia_core::Entity, overlay: &str) -> (bool, UiElementRect) {
+fn panel_for(app: &App, entity: acacia_core::Entity, overlay: &str) -> (bool, UIElementRect) {
     let store = app.world.resource::<UIDocumentStore>();
     let shell = store.get(entity).unwrap();
     let view = shell.element_handle("viewport-overlays").unwrap();
@@ -148,7 +148,7 @@ fn content_point(app: &App, element: &str) -> (acacia_core::Entity, [f32; 2]) {
     )
 }
 
-fn content_rect(app: &App, root: &str, element: &str) -> (acacia_core::Entity, UiElementRect) {
+fn content_rect(app: &App, root: &str, element: &str) -> (acacia_core::Entity, UIElementRect) {
     let store = app.world.resource::<UIDocumentStore>();
     let (canvas, document) = store
         .iter()

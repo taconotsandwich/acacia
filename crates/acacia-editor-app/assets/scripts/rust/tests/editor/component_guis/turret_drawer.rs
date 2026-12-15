@@ -1,6 +1,6 @@
 use acacia_editor_rs::{
     EditorGui, FieldDrawer, FieldHandle, PropertyValue, custom_field_drawer,
-    ui::{UiEventId, UiEventPhase},
+    ui::{UIEventId, UIEventPhase},
 };
 
 #[derive(Default)]
@@ -19,7 +19,7 @@ impl FieldDrawer for RangeSlider {
         let field = field.clone();
         gui.load("assets/editor/Turret.html")?;
         gui.on_action("turret-fire", move |_, gui, action| {
-            if action.event.what() == (UiEventId::Click, UiEventPhase::End) {
+            if action.event.what() == (UIEventId::Click, UIEventPhase::End) {
                 field.set_value(PropertyValue::int(min.into()))?;
                 if field.get_value()? != PropertyValue::int(min.into()) {
                     return Err("The drawer field value did not change".into());

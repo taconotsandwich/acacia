@@ -95,7 +95,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
         .resource::<acacia_events::EngineEventQueue>()
         .ui_actions()
         .iter()
-        .any(|record| record.event.what() == (UiEventId::Click, UiEventPhase::End) && record.node == b);
+        .any(|record| record.event.what() == (UIEventId::Click, UIEventPhase::End) && record.node == b);
     assert!(
         clicked,
         "a native button click should publish a Click action"

@@ -10,7 +10,7 @@ use std::collections::BTreeMap;
 
 use acacia_core::Entity;
 use acacia_ecs::Resource;
-use acacia_ui_api::UiElementId;
+use acacia_ui_api::UIElementId;
 
 use crate::mounted::UIDocumentStore;
 
@@ -28,7 +28,7 @@ pub struct UIExtensionElement {
     /// The canvas whose mounted document holds this element.
     pub canvas: Entity,
     /// The handle this mount issued for it.
-    pub element: UiElementId,
+    pub element: UIElementId,
     /// Its index in the mounted document's node table.
     pub node: u32,
 }
@@ -40,7 +40,7 @@ pub(super) struct AttachedRow {
 }
 
 struct CanvasAttachments {
-    root: UiElementId,
+    root: UIElementId,
     rows: Vec<AttachedRow>,
 }
 

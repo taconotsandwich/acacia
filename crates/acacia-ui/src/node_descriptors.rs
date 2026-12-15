@@ -8,12 +8,12 @@ use acacia_loader::{AssetServer, Handle};
 use acacia_node::node_component::expect_table;
 use acacia_node::{NodeComponent, NodeComponentDescriptor, NodeComponentRegistry, NodeDimension, NodeError};
 use acacia_ui_core::CompiledUIDocument;
-use acacia_ui_mount::{RenderMode, TextRenderer, UiCanvas};
+use acacia_ui_mount::{RenderMode, TextRenderer, UICanvas};
 use acacia_window::WindowId;
 
 fn ui_canvas_deserialize_error(message: impl Into<String>) -> NodeError {
     NodeError::ComponentDeserialize {
-        component: "UiCanvas".to_string(),
+        component: "UICanvas".to_string(),
         message: message.into(),
     }
 }
@@ -79,7 +79,7 @@ fn validate_positive_vec2(field: &str, value: [f32; 2]) -> Result<(), NodeError>
     )))
 }
 
-fn validate_canvas_fields(world: &acacia_ecs::World, canvas: &UiCanvas) -> Result<(), NodeError> {
+fn validate_canvas_fields(world: &acacia_ecs::World, canvas: &UICanvas) -> Result<(), NodeError> {
     validate_target_window(world, canvas.target_window)?;
     if canvas.mode == RenderMode::ScreenSpaceCamera {
         let Some(target_camera) = canvas.target_camera else {
@@ -134,8 +134,8 @@ fn entity_ref_value(world: &acacia_ecs::World, target: Option<Entity>) -> acacia
 
 fn with_ui_canvas_codecs(mut registration: NodeComponentDescriptor) -> NodeComponentDescriptor {
     registration.deserialize_fn = Arc::new(|world, entity, value| {
-        let table = expect_table(value, "UiCanvas")?;
-        let mut canvas = UiCanvas::decode_component(value)?;
+        let table = expect_table(value, "UICanvas")?;
+        let mut canvas = UICanvas::decode_component(value)?;
         canvas.document = ui_document_handle(world, canvas.document.id());
         canvas.target_camera = optional_entity_ref(world, table, "TargetCamera")?;
         canvas.world_placement = optional_entity_ref(world, table, "WorldPlacement")?;
@@ -147,7 +147,7 @@ fn with_ui_canvas_codecs(mut registration: NodeComponentDescriptor) -> NodeCompo
     #[cfg(any(feature = "authoring", test))]
     if registration.serialize_fn.is_some() {
         registration.serialize_fn = Some(Arc::new(|world, entity| {
-            let Some(canvas) = world.get_component::<UiCanvas>(entity) else {
+            let Some(canvas) = world.get_component::<UICanvas>(entity) else {
                 return Ok(None);
             };
             let mut value = canvas.encode_component();
@@ -178,10 +178,10 @@ fn with_text_renderer_codecs(mut registration: NodeComponentDescriptor) -> NodeC
 /// Registers the derived `"acacia.ui.Canvas"` descriptor with world-aware entity,
 /// window, and asset-loading codecs.
 pub fn register_ui_canvas_descriptor(registry: &mut NodeComponentRegistry) {
-    if registry.get_by_name("UiCanvas").is_some() {
+    if registry.get_by_name("UICanvas").is_some() {
         return;
     }
-    registry.register_custom(with_ui_canvas_codecs(UiCanvas::node_component_registration()));
+    registry.register_custom(with_ui_canvas_codecs(UICanvas::node_component_registration()));
 }
 
 /// Registers the derived `"acacia.ui.TextRenderer"` descriptor with range

@@ -8,7 +8,7 @@
 fn world_with_physical_size_canvas() -> (acacia_ecs::World, acacia_core::Entity) {
     let mut world = acacia_ecs::World::new();
     world.register_event::<AssetEvent>();
-    world.register_component::<UiCanvas>("UiCanvas");
+    world.register_component::<UICanvas>("UICanvas");
     world.insert_resource(UIDocumentStore::new());
     world.insert_resource(WindowState {
         width: 1920,
@@ -22,7 +22,7 @@ fn world_with_physical_size_canvas() -> (acacia_ecs::World, acacia_core::Entity)
     let entity = world.spawn();
     world.add_component(
         entity,
-        UiCanvas {
+        UICanvas {
             scale_mode: CanvasScaleMode::ConstantPhysicalSize,
             ..overlay_canvas(handle)
         },
@@ -95,7 +95,7 @@ fn constant_physical_size_saves_and_loads() {
     app.world.add_component(entity, NodeDimension::General);
     app.world.add_component(
         entity,
-        UiCanvas {
+        UICanvas {
             scale_mode: CanvasScaleMode::ConstantPhysicalSize,
             ..overlay_canvas(Handle::<CompiledUIDocument>::new(document))
         },
@@ -119,7 +119,7 @@ fn constant_physical_size_saves_and_loads() {
         .find_map(|&entity| {
             loaded_app
                 .world
-                .get_component::<UiCanvas>(entity)
+                .get_component::<UICanvas>(entity)
                 .map(|canvas| canvas.scale_mode)
         })
         .expect("ui canvas should load");

@@ -9,7 +9,7 @@
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 
-use acacia_ui_api::{UiAuthoringFragment, UiAuthoringManifest};
+use acacia_ui_api::{UIAuthoringFragment, UIAuthoringManifest};
 use acacia_ui_compiler::source::resolve_ui_source;
 use acacia_ui_compiler::{
     UIDocumentDescription, UISourceDocument, assemble_authoring_manifest, compile_ui_source, describe_ui_source,
@@ -73,7 +73,7 @@ fn resolved_source(path: Option<&Path>, markup: &str) -> Result<UISourceDocument
     }
 }
 
-type CachedManifest = (Vec<UiAuthoringFragment>, Arc<UiAuthoringManifest>);
+type CachedManifest = (Vec<UIAuthoringFragment>, Arc<UIAuthoringManifest>);
 
 /// The manifest this editor build authors against.
 ///
@@ -81,7 +81,7 @@ type CachedManifest = (Vec<UiAuthoringFragment>, Arc<UiAuthoringManifest>);
 /// the editor read the same `acacia-ui-authoring` selection, so the editor
 /// accepts exactly the documents the project's import accepts. Re-assembles if
 /// additional package fragments were registered after an earlier read.
-pub fn authoring_manifest() -> Result<Arc<UiAuthoringManifest>, UIDocumentError> {
+pub fn authoring_manifest() -> Result<Arc<UIAuthoringManifest>, UIDocumentError> {
     static MANIFEST: Mutex<Option<CachedManifest>> = Mutex::new(None);
     let fragments = acacia_ui_authoring::selected_ui_authoring_fragments();
     let mut cache = MANIFEST.lock().unwrap_or_else(|poisoned| poisoned.into_inner());

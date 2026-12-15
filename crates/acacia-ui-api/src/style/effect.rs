@@ -1,13 +1,13 @@
 //! Transform, filter, and timing payloads. Each list preserves authored order.
 
-use crate::abi::{AbiDecodeError, AbiPayload4, UiBool};
-use crate::arena::UiSliceRef;
+use crate::abi::{AbiDecodeError, AbiPayload4, UIBool};
+use crate::arena::UISliceRef;
 
-use super::units::{UiLengthPercentage, UiPosition2};
+use super::units::{UILengthPercentage, UIPosition2};
 
 crate::abi_record! {
     /// Per-axis scale factors.
-    pub struct UiTransformScale {
+    pub struct UITransformScale {
         /// Horizontal factor.
         pub x: f32,
         /// Vertical factor.
@@ -17,7 +17,7 @@ crate::abi_record! {
 
 crate::abi_record! {
     /// Scale factors along all three axes.
-    pub struct UiTransformScale3d {
+    pub struct UITransformScale3d {
         /// Horizontal factor.
         pub x: f32,
         /// Vertical factor.
@@ -29,7 +29,7 @@ crate::abi_record! {
 
 crate::abi_record! {
     /// A turn about an axis through the origin, clockwise looking along it.
-    pub struct UiTransformRotation3d {
+    pub struct UITransformRotation3d {
         /// The axis's horizontal component.
         pub x: f32,
         /// The axis's vertical component.
@@ -43,7 +43,7 @@ crate::abi_record! {
 
 crate::abi_record! {
     /// A 4x4 matrix, column by column, the order CSS's `matrix3d()` writes it.
-    pub struct UiTransformMatrix3d {
+    pub struct UITransformMatrix3d {
         /// The first column: where the x axis goes.
         pub column0: [f32; 4],
         /// The second column: where the y axis goes.
@@ -57,69 +57,69 @@ crate::abi_record! {
 
 crate::abi_union! {
     /// One transform operation.
-    pub struct UiTransformOp {
+    pub struct UITransformOp {
         /// Which transform operation is active.
-        kind: UiTransformOpKind,
+        kind: UITransformOpKind,
         /// Decoded transform operation.
-        data: UiTransformOpData,
+        data: UITransformOpData,
         payload: AbiPayload4<64>,
         variants {
             /// Translation along both axes.
-            Translate = 0 (offset: UiPosition2),
+            Translate = 0 (offset: UIPosition2),
             /// Scale along both axes.
-            Scale = 1 (factors: UiTransformScale),
+            Scale = 1 (factors: UITransformScale),
             /// Rotation in radians.
             Rotate = 2 (radians: f32),
             /// Translation towards the viewer, in pixels.
             TranslateZ = 3 (distance: f32),
             /// Scale along all three axes.
-            Scale3d = 4 (factors: UiTransformScale3d),
+            Scale3d = 4 (factors: UITransformScale3d),
             /// Rotation about an axis.
-            Rotate3d = 5 (rotation: UiTransformRotation3d),
+            Rotate3d = 5 (rotation: UITransformRotation3d),
             /// Perspective of an eye this many pixels in front of the plane.
             Perspective = 6 (distance: f32),
             /// A whole 4x4 matrix.
-            Matrix3d = 7 (matrix: UiTransformMatrix3d),
+            Matrix3d = 7 (matrix: UITransformMatrix3d),
         }
     }
 }
 
 crate::abi_record! {
     /// An ordered list of transform operations, applied left to right.
-    pub struct UiTransformList {
+    pub struct UITransformList {
         /// Operations in the owning message arena.
-        pub operations: UiSliceRef<UiTransformOp>,
+        pub operations: UISliceRef<UITransformOp>,
     }
 }
 
 crate::abi_record! {
     /// One drop shadow filter: a blurred, offset copy of the filtered alpha in
     /// one colour, drawn beneath it.
-    pub struct UiDropShadow {
+    pub struct UIDropShadow {
         /// Horizontal offset.
-        pub offset_x: UiLengthPercentage,
+        pub offset_x: UILengthPercentage,
         /// Vertical offset.
-        pub offset_y: UiLengthPercentage,
+        pub offset_y: UILengthPercentage,
         /// Blur radius, as a box shadow's.
-        pub blur: UiLengthPercentage,
+        pub blur: UILengthPercentage,
         /// RGBA color; unused when `current_color` is one.
         pub color: [f32; 4],
         /// One when the shadow takes the element's own `color`.
-        pub current_color: UiBool,
+        pub current_color: UIBool,
     }
 }
 
 crate::abi_union! {
     /// One filter function.
-    pub struct UiFilterItem {
+    pub struct UIFilterItem {
         /// Which filter function is active.
-        kind: UiFilterItemKind,
+        kind: UIFilterItemKind,
         /// Decoded filter function.
-        data: UiFilterItemData,
+        data: UIFilterItemData,
         payload: AbiPayload4<44>,
         variants {
             /// Gaussian blur with an explicit radius.
-            Blur = 0 (radius: UiLengthPercentage),
+            Blur = 0 (radius: UILengthPercentage),
             /// Brightness multiplier.
             Brightness = 1 (amount: f32),
             /// Contrast multiplier.
@@ -131,7 +131,7 @@ crate::abi_union! {
             /// Saturation multiplier.
             Saturate = 5 (amount: f32),
             /// Drop shadow beneath the filtered content.
-            DropShadow = 6 (shadow: UiDropShadow),
+            DropShadow = 6 (shadow: UIDropShadow),
             /// Sepia tone amount in `[0, 1]`.
             Sepia = 7 (amount: f32),
             /// Color inversion amount in `[0, 1]`.
@@ -144,9 +144,9 @@ crate::abi_union! {
 
 crate::abi_record! {
     /// An ordered list of filter functions, applied in authored order.
-    pub struct UiFilterList {
+    pub struct UIFilterList {
         /// Filter functions in the owning message arena.
-        pub items: UiSliceRef<UiFilterItem>,
+        pub items: UISliceRef<UIFilterItem>,
     }
 }
 
@@ -155,7 +155,7 @@ crate::abi_record! {
 /// The variants are the ones the compositing specification names, in its
 /// order; what each one computes is that specification's.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Hash, serde::Serialize, serde::Deserialize)]
-pub enum UiBlendMode {
+pub enum UIBlendMode {
     /// Lay the subtree over the backdrop, which is what an unblended box does.
     #[default]
     Normal,
@@ -177,7 +177,7 @@ pub enum UiBlendMode {
     PlusLighter,
 }
 
-impl UiBlendMode {
+impl UIBlendMode {
     /// Whether the composite reads a copy of what lies behind the layer.
     ///
     /// Six modes are one blend state each, which the GPU computes against the
@@ -199,7 +199,7 @@ impl UiBlendMode {
 
 crate::abi_record! {
     /// Canonical wire-encoded easing function ([`acacia_curve::EaseWire`]).
-    pub struct UiEase {
+    pub struct UIEase {
         /// Wire discriminant (`EaseWire::tag`).
         pub tag: u32,
         /// First packed parameter word (`EaseWire::a`).
@@ -214,14 +214,14 @@ crate::abi_record! {
     validate(this) {
         if acacia_curve::Ease::from_wire((*this).into()).is_err() {
             return Err(AbiDecodeError::OutOfRange {
-                record: "UiEase",
+                record: "UIEase",
                 field: "tag",
             });
         }
     }
 }
 
-impl From<acacia_curve::Ease> for UiEase {
+impl From<acacia_curve::Ease> for UIEase {
     fn from(ease: acacia_curve::Ease) -> Self {
         let wire = ease.to_wire();
         Self {
@@ -234,8 +234,8 @@ impl From<acacia_curve::Ease> for UiEase {
     }
 }
 
-impl From<UiEase> for acacia_curve::EaseWire {
-    fn from(wire: UiEase) -> Self {
+impl From<UIEase> for acacia_curve::EaseWire {
+    fn from(wire: UIEase) -> Self {
         Self {
             tag: wire.tag,
             a: wire.a,
@@ -246,10 +246,10 @@ impl From<UiEase> for acacia_curve::EaseWire {
     }
 }
 
-impl TryFrom<UiEase> for acacia_curve::Ease {
+impl TryFrom<UIEase> for acacia_curve::Ease {
     type Error = acacia_curve::CurveError;
 
-    fn try_from(wire: UiEase) -> Result<Self, Self::Error> {
+    fn try_from(wire: UIEase) -> Result<Self, Self::Error> {
         Self::from_wire(wire.into())
     }
 }

@@ -2,16 +2,16 @@
 //! shared across Rust UI producers and editor plugins.
 
 use crate::{
-    AbiDecodeError, UiActionEvent as WireActionEvent, UiBindingId, UiBindingUpdate,
-    UiCollectionChange as WireCollectionChange, UiCollectionChangeData, UiCollectionFieldId, UiCollectionFieldValue,
-    UiCollectionInsert, UiCollectionKey as WireCollectionKey, UiCollectionMove,
-    UiCollectionRecord as WireCollectionRecord, UiCollectionUpdate, UiMessage, UiMessageWriter, UiOptionCollectionKey,
-    UiSliceRef, UiStringRef, UiValue as WireValue, UiValueData,
+    AbiDecodeError, UIActionEvent as WireActionEvent, UIBindingId, UIBindingUpdate,
+    UICollectionChange as WireCollectionChange, UICollectionChangeData, UICollectionFieldId, UICollectionFieldValue,
+    UICollectionInsert, UICollectionKey as WireCollectionKey, UICollectionMove,
+    UICollectionRecord as WireCollectionRecord, UICollectionUpdate, UIMessage, UIMessageWriter, UIOptionCollectionKey,
+    UISliceRef, UIStringRef, UIValue as WireValue, UIValueData,
 };
 
-/// Error returned when encoding a high-level UI presentation value into a [`UiMessageWriter`].
+/// Error returned when encoding a high-level UI presentation value into a [`UIMessageWriter`].
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
-pub enum UiPresentationEncodeError {
+pub enum UIPresentationEncodeError {
     #[error("A presentation number must be finite")]
     NonFiniteNumber,
     #[error(transparent)]
@@ -20,12 +20,12 @@ pub enum UiPresentationEncodeError {
 
 /// A semantic UI action and its validated wire arena, borrowed for a callback.
 #[derive(Clone, Copy)]
-pub struct UiActionEvent<'a> {
+pub struct UIActionEvent<'a> {
     pub event: WireActionEvent,
-    pub message: UiMessage<'a>,
+    pub message: UIMessage<'a>,
 }
 
-impl UiActionEvent<'_> {
+impl UIActionEvent<'_> {
     /// Authored element id that emitted the action, decoded from its arena.
     pub fn authored_id(&self) -> Result<&str, AbiDecodeError> {
         self.message.string(self.event.authored_id)
@@ -34,32 +34,32 @@ impl UiActionEvent<'_> {
 
 /// Stable identity of one record of a collection.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum UiCollectionKey {
+pub enum UICollectionKey {
     Integer(i64),
     Text(String),
 }
 
-impl From<i64> for UiCollectionKey {
+impl From<i64> for UICollectionKey {
     fn from(value: i64) -> Self {
         Self::Integer(value)
     }
 }
 
-impl From<&str> for UiCollectionKey {
+impl From<&str> for UICollectionKey {
     fn from(value: &str) -> Self {
         Self::Text(value.into())
     }
 }
 
-impl From<String> for UiCollectionKey {
+impl From<String> for UICollectionKey {
     fn from(value: String) -> Self {
         Self::Text(value)
     }
 }
 
-impl UiCollectionKey {
+impl UICollectionKey {
     /// Encodes this key into `writer`.
-    pub fn write(&self, writer: &mut UiMessageWriter) -> Result<WireCollectionKey, AbiDecodeError> {
+    pub fn write(&self, writer: &mut UIMessageWriter) -> Result<WireCollectionKey, AbiDecodeError> {
         Ok(match self {
             Self::Integer(value) => WireCollectionKey::integer(*value),
             Self::Text(value) => WireCollectionKey::text(push_str(writer, value)?),
@@ -69,18 +69,18 @@ impl UiCollectionKey {
     /// Encodes an optional collection key into `writer`.
     pub fn write_option(
         key: Option<&Self>,
-        writer: &mut UiMessageWriter,
-    ) -> Result<UiOptionCollectionKey, AbiDecodeError> {
+        writer: &mut UIMessageWriter,
+    ) -> Result<UIOptionCollectionKey, AbiDecodeError> {
         Ok(match key {
-            Some(key) => UiOptionCollectionKey::some(key.write(writer)?),
-            None => UiOptionCollectionKey::none(),
+            Some(key) => UIOptionCollectionKey::some(key.write(writer)?),
+            None => UIOptionCollectionKey::none(),
         })
     }
 }
 
 /// A value for a binding slot or a collection record field.
 #[derive(Clone, Debug, PartialEq)]
-pub enum UiValue {
+pub enum UIValue {
     None,
     Boolean(bool),
     Integer(i64),
@@ -88,43 +88,43 @@ pub enum UiValue {
     Text(String),
     Color([f32; 4]),
     Asset([u8; 16]),
-    Key(UiCollectionKey),
-    Keys(Vec<UiCollectionKey>),
+    Key(UICollectionKey),
+    Keys(Vec<UICollectionKey>),
 }
 
-impl From<bool> for UiValue {
+impl From<bool> for UIValue {
     fn from(value: bool) -> Self {
         Self::Boolean(value)
     }
 }
 
-impl From<i64> for UiValue {
+impl From<i64> for UIValue {
     fn from(value: i64) -> Self {
         Self::Integer(value)
     }
 }
 
-impl From<f64> for UiValue {
+impl From<f64> for UIValue {
     fn from(value: f64) -> Self {
         Self::Number(value)
     }
 }
 
-impl From<&str> for UiValue {
+impl From<&str> for UIValue {
     fn from(value: &str) -> Self {
         Self::Text(value.into())
     }
 }
 
-impl From<String> for UiValue {
+impl From<String> for UIValue {
     fn from(value: String) -> Self {
         Self::Text(value)
     }
 }
 
-impl UiValue {
+impl UIValue {
     /// Encodes this value into `writer`.
-    pub fn write(&self, writer: &mut UiMessageWriter) -> Result<WireValue, UiPresentationEncodeError> {
+    pub fn write(&self, writer: &mut UIMessageWriter) -> Result<WireValue, UIPresentationEncodeError> {
         Ok(match self {
             Self::None => WireValue::none(),
             Self::Boolean(value) => WireValue::boolean(*value),
@@ -133,14 +133,14 @@ impl UiValue {
             Self::Text(value) => WireValue::text(push_str(writer, value)?),
             Self::Color(value) => WireValue::color(*value),
             Self::Asset(value) => WireValue::asset(*value),
-            Self::Key(key) => WireValue::new(UiValueData::CollectionKey(key.write(writer)?)),
+            Self::Key(key) => WireValue::new(UIValueData::CollectionKey(key.write(writer)?)),
             Self::Keys(keys) => {
                 let keys = keys
                     .iter()
                     .map(|key| key.write(writer))
                     .collect::<Result<Vec<_>, _>>()?;
                 let keys = writer.push_list(&keys)?;
-                WireValue::new(UiValueData::CollectionKeys(keys))
+                WireValue::new(UIValueData::CollectionKeys(keys))
             }
         })
     }
@@ -148,23 +148,23 @@ impl UiValue {
 
 /// One binding slot write in a presentation batch.
 #[derive(Clone, Debug, PartialEq)]
-pub struct UiBindingWrite {
-    pub binding: UiBindingId,
-    pub value: UiValue,
+pub struct UIBindingWrite {
+    pub binding: UIBindingId,
+    pub value: UIValue,
 }
 
-impl UiBindingWrite {
+impl UIBindingWrite {
     /// A write to the slot an authored binding name derives.
-    pub fn new(binding: &str, value: impl Into<UiValue>) -> Self {
+    pub fn new(binding: &str, value: impl Into<UIValue>) -> Self {
         Self {
-            binding: UiBindingId::from_name(binding),
+            binding: UIBindingId::from_name(binding),
             value: value.into(),
         }
     }
 
     /// Encodes this binding write into `writer`.
-    pub fn write(&self, writer: &mut UiMessageWriter) -> Result<UiBindingUpdate, UiPresentationEncodeError> {
-        Ok(UiBindingUpdate {
+    pub fn write(&self, writer: &mut UIMessageWriter) -> Result<UIBindingUpdate, UIPresentationEncodeError> {
+        Ok(UIBindingUpdate {
             binding: self.binding,
             value: self.value.write(writer)?,
         })
@@ -173,16 +173,16 @@ impl UiBindingWrite {
 
 /// One field of a collection record.
 #[derive(Clone, Debug, PartialEq)]
-pub struct UiCollectionField {
-    pub field: UiCollectionFieldId,
-    pub value: UiValue,
+pub struct UICollectionField {
+    pub field: UICollectionFieldId,
+    pub value: UIValue,
 }
 
-impl UiCollectionField {
+impl UICollectionField {
     /// The field an authored field name derives.
-    pub fn new(field: &str, value: impl Into<UiValue>) -> Self {
+    pub fn new(field: &str, value: impl Into<UIValue>) -> Self {
         Self {
-            field: UiCollectionFieldId::from_name(field),
+            field: UICollectionFieldId::from_name(field),
             value: value.into(),
         }
     }
@@ -191,15 +191,15 @@ impl UiCollectionField {
 /// One record of a collection. `parent` names its parent in a tree-shaped
 /// collection.
 #[derive(Clone, Debug, PartialEq)]
-pub struct UiCollectionRecord {
-    pub key: UiCollectionKey,
-    pub parent: Option<UiCollectionKey>,
-    pub fields: Vec<UiCollectionField>,
+pub struct UICollectionRecord {
+    pub key: UICollectionKey,
+    pub parent: Option<UICollectionKey>,
+    pub fields: Vec<UICollectionField>,
 }
 
-impl UiCollectionRecord {
+impl UICollectionRecord {
     /// Creates a root collection record with `key` and `fields`.
-    pub fn new(key: impl Into<UiCollectionKey>, fields: Vec<UiCollectionField>) -> Self {
+    pub fn new(key: impl Into<UICollectionKey>, fields: Vec<UICollectionField>) -> Self {
         Self {
             key: key.into(),
             parent: None,
@@ -208,10 +208,10 @@ impl UiCollectionRecord {
     }
 
     /// Encodes this record into `writer`.
-    pub fn write(&self, writer: &mut UiMessageWriter) -> Result<WireCollectionRecord, UiPresentationEncodeError> {
+    pub fn write(&self, writer: &mut UIMessageWriter) -> Result<WireCollectionRecord, UIPresentationEncodeError> {
         Ok(WireCollectionRecord {
             key: self.key.write(writer)?,
-            parent: UiCollectionKey::write_option(self.parent.as_ref(), writer)?,
+            parent: UICollectionKey::write_option(self.parent.as_ref(), writer)?,
             fields: write_fields(&self.fields, writer)?,
         })
     }
@@ -220,70 +220,70 @@ impl UiCollectionRecord {
 /// One change of an ordered collection diff. An absent `after` targets the
 /// start of the collection.
 #[derive(Clone, Debug, PartialEq)]
-pub enum UiCollectionChange {
+pub enum UICollectionChange {
     Insert {
-        record: UiCollectionRecord,
-        after: Option<UiCollectionKey>,
+        record: UICollectionRecord,
+        after: Option<UICollectionKey>,
     },
     Update {
-        key: UiCollectionKey,
-        fields: Vec<UiCollectionField>,
+        key: UICollectionKey,
+        fields: Vec<UICollectionField>,
     },
     Move {
-        key: UiCollectionKey,
-        after: Option<UiCollectionKey>,
+        key: UICollectionKey,
+        after: Option<UICollectionKey>,
     },
-    Remove(UiCollectionKey),
+    Remove(UICollectionKey),
     Clear,
 }
 
-impl UiCollectionChange {
+impl UICollectionChange {
     /// Encodes this change into `writer`.
-    pub fn write(&self, writer: &mut UiMessageWriter) -> Result<WireCollectionChange, UiPresentationEncodeError> {
+    pub fn write(&self, writer: &mut UIMessageWriter) -> Result<WireCollectionChange, UIPresentationEncodeError> {
         Ok(WireCollectionChange::new(match self {
-            Self::Insert { record, after } => UiCollectionChangeData::Insert(UiCollectionInsert {
-                after_key: UiCollectionKey::write_option(after.as_ref(), writer)?,
+            Self::Insert { record, after } => UICollectionChangeData::Insert(UICollectionInsert {
+                after_key: UICollectionKey::write_option(after.as_ref(), writer)?,
                 record: record.write(writer)?,
             }),
-            Self::Update { key, fields } => UiCollectionChangeData::Update(UiCollectionUpdate {
+            Self::Update { key, fields } => UICollectionChangeData::Update(UICollectionUpdate {
                 key: key.write(writer)?,
                 fields: write_fields(fields, writer)?,
             }),
-            Self::Move { key, after } => UiCollectionChangeData::Move(UiCollectionMove {
+            Self::Move { key, after } => UICollectionChangeData::Move(UICollectionMove {
                 key: key.write(writer)?,
-                after_key: UiCollectionKey::write_option(after.as_ref(), writer)?,
+                after_key: UICollectionKey::write_option(after.as_ref(), writer)?,
             }),
-            Self::Remove(key) => UiCollectionChangeData::Remove(key.write(writer)?),
-            Self::Clear => UiCollectionChangeData::Clear,
+            Self::Remove(key) => UICollectionChangeData::Remove(key.write(writer)?),
+            Self::Clear => UICollectionChangeData::Clear,
         }))
     }
 }
 
 fn write_fields(
-    fields: &[UiCollectionField],
-    writer: &mut UiMessageWriter,
-) -> Result<UiSliceRef<UiCollectionFieldValue>, UiPresentationEncodeError> {
+    fields: &[UICollectionField],
+    writer: &mut UIMessageWriter,
+) -> Result<UISliceRef<UICollectionFieldValue>, UIPresentationEncodeError> {
     let fields = fields
         .iter()
         .map(|field| {
-            Ok(UiCollectionFieldValue {
+            Ok(UICollectionFieldValue {
                 field: field.field,
                 value: field.value.write(writer)?,
             })
         })
-        .collect::<Result<Vec<_>, UiPresentationEncodeError>>()?;
+        .collect::<Result<Vec<_>, UIPresentationEncodeError>>()?;
     Ok(writer.push_list(&fields)?)
 }
 
 /// Pushes a UTF-8 string into `writer`.
-pub fn push_str(writer: &mut UiMessageWriter, text: &str) -> Result<UiStringRef, AbiDecodeError> {
+pub fn push_str(writer: &mut UIMessageWriter, text: &str) -> Result<UIStringRef, AbiDecodeError> {
     writer.push_str(text)
 }
 
-fn finite(value: f64) -> Result<f64, UiPresentationEncodeError> {
+fn finite(value: f64) -> Result<f64, UIPresentationEncodeError> {
     if value.is_finite() {
         Ok(value)
     } else {
-        Err(UiPresentationEncodeError::NonFiniteNumber)
+        Err(UIPresentationEncodeError::NonFiniteNumber)
     }
 }

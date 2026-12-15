@@ -18,7 +18,7 @@ use acacia_ui_paint::batch::{UIOverlayDrawList, UIScreenCameraDrawList, UIWorldS
 use acacia_ui_paint::{UIDrawList, UIDynamicFramePumps, UIDynamicImageSources};
 use acacia_window::{PRIMARY_WINDOW_ID, WindowState};
 use {
-    acacia_ui_api::UiElementId,
+    acacia_ui_api::UIElementId,
     acacia_ui_mount::{
         UIDocumentStore, UIElementImage, UIElementImages, set_element_image, ui_element_image_pump,
         ui_element_image_system,
@@ -193,7 +193,7 @@ fn draw_into(gpu: &GpuDevice, world: &World, target: Handle<RenderTexture>, top:
 }
 
 /// The gallery's `#image` element, by its canvas and handle.
-fn image_element(authored: &World) -> (Entity, UiElementId) {
+fn image_element(authored: &World) -> (Entity, UIElementId) {
     let store = authored.resource::<UIDocumentStore>();
     let (canvas, state) = store.iter().next().expect("the gallery canvas is mounted");
     (*canvas, state.element_handle("image").unwrap())

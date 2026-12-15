@@ -41,7 +41,7 @@ fn copying_hands_the_selected_text_to_the_window() {
 
 #[test]
 fn pending_text_edits_drive_clipboard_selection_and_history_on_focused_field() {
-    use acacia_ui_api::input_port::{UiInputPort, UiInputTextEditCommand};
+    use acacia_ui_api::input_port::{UIInputPort, UIInputTextEditCommand};
     use acacia_window::{
         PRIMARY_WINDOW_ID, WindowClipboardOutcome, WindowClipboardResult, WindowCommand, WindowCommands, WindowEvent,
         WindowEventKind, WindowInputFrames,
@@ -58,9 +58,9 @@ fn pending_text_edits_drive_clipboard_selection_and_history_on_focused_field() {
     assert_eq!(field_text(&world, entity, input), "hello there");
 
     {
-        let port = world.resource_mut::<UiInputPort>();
+        let port = world.resource_mut::<UIInputPort>();
         port.pending_text_edits
-            .push((PRIMARY_WINDOW_ID.0, UiInputTextEditCommand::Undo));
+            .push((PRIMARY_WINDOW_ID.0, UIInputTextEditCommand::Undo));
     }
     ui_input_system(&mut world);
     // Typing that carries on from where the last character left the caret is
@@ -68,20 +68,20 @@ fn pending_text_edits_drive_clipboard_selection_and_history_on_focused_field() {
     assert_eq!(field_text(&world, entity, input), "");
 
     {
-        let port = world.resource_mut::<UiInputPort>();
+        let port = world.resource_mut::<UIInputPort>();
         port.pending_text_edits
-            .push((PRIMARY_WINDOW_ID.0, UiInputTextEditCommand::Redo));
+            .push((PRIMARY_WINDOW_ID.0, UIInputTextEditCommand::Redo));
     }
     ui_input_system(&mut world);
     assert_eq!(field_text(&world, entity, input), "hello there");
 
     world.resource_mut::<WindowCommands>().queue.clear();
     {
-        let port = world.resource_mut::<UiInputPort>();
+        let port = world.resource_mut::<UIInputPort>();
         port.pending_text_edits
-            .push((PRIMARY_WINDOW_ID.0, UiInputTextEditCommand::SelectAll));
+            .push((PRIMARY_WINDOW_ID.0, UIInputTextEditCommand::SelectAll));
         port.pending_text_edits
-            .push((PRIMARY_WINDOW_ID.0, UiInputTextEditCommand::Copy));
+            .push((PRIMARY_WINDOW_ID.0, UIInputTextEditCommand::Copy));
     }
     ui_input_system(&mut world);
     assert_eq!(canvas(&world, entity).selection().range(), 0..11);
@@ -89,9 +89,9 @@ fn pending_text_edits_drive_clipboard_selection_and_history_on_focused_field() {
 
     world.resource_mut::<WindowCommands>().queue.clear();
     {
-        let port = world.resource_mut::<UiInputPort>();
+        let port = world.resource_mut::<UIInputPort>();
         port.pending_text_edits
-            .push((PRIMARY_WINDOW_ID.0, UiInputTextEditCommand::Cut));
+            .push((PRIMARY_WINDOW_ID.0, UIInputTextEditCommand::Cut));
     }
     ui_input_system(&mut world);
     assert_eq!(clipboard_writes(&world), vec!["hello there".to_owned()]);
@@ -99,9 +99,9 @@ fn pending_text_edits_drive_clipboard_selection_and_history_on_focused_field() {
 
     world.resource_mut::<WindowCommands>().queue.clear();
     {
-        let port = world.resource_mut::<UiInputPort>();
+        let port = world.resource_mut::<UIInputPort>();
         port.pending_text_edits
-            .push((PRIMARY_WINDOW_ID.0, UiInputTextEditCommand::Paste));
+            .push((PRIMARY_WINDOW_ID.0, UIInputTextEditCommand::Paste));
     }
     ui_input_system(&mut world);
     let request = world

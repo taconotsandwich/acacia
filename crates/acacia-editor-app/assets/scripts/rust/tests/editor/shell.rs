@@ -188,7 +188,7 @@ fn document_reload_rebinds_surfaces_and_session_presentation() {
             document.element_handle("world-surface").unwrap(),
         )
     };
-    let handle = app.world.get_component::<UiCanvas>(entity).unwrap().document.clone();
+    let handle = app.world.get_component::<UICanvas>(entity).unwrap().document.clone();
     assert!(handle.reload_with(edited_document()));
     app.world
         .send_event(acacia_loader::AssetEvent::Reloaded { id: handle.id() });
@@ -247,12 +247,12 @@ fn authored_editor_mounts_and_tracks_the_session() {
             ..Default::default()
         },
         0,
-        acacia_ui_api::UiEventId::Command.at(acacia_ui_api::UiEventPhase::End),
-        acacia_ui_api::UiActionModifiers::EMPTY,
-        acacia_ui_api::UiActionPayload::new(acacia_ui_api::UiActionPayloadData::Command(
-            acacia_ui_api::UiActionCommand {
-                action: acacia_ui_api::UiActionId::from_name("--undo"),
-                argument: acacia_ui_api::UiOptionValue::none(),
+        acacia_ui_api::UIEventId::Command.at(acacia_ui_api::UIEventPhase::End),
+        acacia_ui_api::UIActionModifiers::EMPTY,
+        acacia_ui_api::UIActionPayload::new(acacia_ui_api::UIActionPayloadData::Command(
+            acacia_ui_api::UIActionCommand {
+                action: acacia_ui_api::UIActionId::from_name("--undo"),
+                argument: acacia_ui_api::UIOptionValue::none(),
             }
         )),
     ));

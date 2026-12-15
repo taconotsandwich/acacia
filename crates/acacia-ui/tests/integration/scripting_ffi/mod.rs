@@ -13,8 +13,8 @@ use acacia_loader::loader::{AssetLoader, LoadContext};
 use acacia_scripting_core::ffi::events::acacia_events_drain;
 use acacia_scripting_core::ffi::world_ptr::{cross_world, enter_world};
 use acacia_scripting_core::{FfiEntity, StatusCode};
-use acacia_ui_api::{UiEventId, UiEventPhase};
-use acacia_ui_ffi::{FfiUiCanvas, acacia_ui_canvas_add};
+use acacia_ui_api::{UIEventId, UIEventPhase};
+use acacia_ui_ffi::{FfiUICanvas, acacia_ui_canvas_add};
 use acacia_ui_mount::action_events::{UIActionQueueExt, decode_ui_engine_record};
 use std::sync::{Arc, Mutex};
 
@@ -23,14 +23,14 @@ mod render_texture;
 
 fn setup() -> World {
     let mut world = World::new();
-    world.register_component::<acacia_ui_mount::UiCanvas>("UiCanvas");
+    world.register_component::<acacia_ui_mount::UICanvas>("UICanvas");
     world.insert_resource(acacia_ui_mount::UIDocumentStore::new());
     world.insert_resource(EngineEventQueue::new());
     world
 }
 
-fn default_ffi_canvas() -> FfiUiCanvas {
-    FfiUiCanvas {
+fn default_ffi_canvas() -> FfiUICanvas {
+    FfiUICanvas {
         document_id: [0; 16],
         render_mode: 0,
         scale_mode: 0,
@@ -83,7 +83,7 @@ fn canvas_build_config() -> acacia_ui_mount::systems::canvas_sync::UICanvasBuild
     }
 }
 
-fn mount_test_document(world: &mut World) -> (acacia_core::Entity, u32, acacia_ui_api::UiElementId) {
+fn mount_test_document(world: &mut World) -> (acacia_core::Entity, u32, acacia_ui_api::UIElementId) {
     let canvas = world.spawn();
     let mut data = default_ffi_canvas();
     data.document_id = [9; 16];
@@ -130,11 +130,11 @@ fn canvas_add_loads_document_through_asset_server() {
 
         scope.with_mut(|world| {
             let canvas = world
-                .get_component::<acacia_ui_mount::UiCanvas>(canvas_entity)
+                .get_component::<acacia_ui_mount::UICanvas>(canvas_entity)
                 .expect("canvas should be added");
             assert!(
                 canvas.document.get().is_some(),
-                "managed UiCanvas document handles should use the AssetServer handle"
+                "managed UICanvas document handles should use the AssetServer handle"
             );
         });
     })
@@ -142,7 +142,7 @@ fn canvas_add_loads_document_through_asset_server() {
 }
 
 /// Read one canvas's batch through the unified FFI drain and decode its UI action events.
-fn read_decoded_actions(canvas: FfiEntity, mut cursor: u64) -> (Vec<acacia_ui_api::UiActionEvent>, u64) {
+fn read_decoded_actions(canvas: FfiEntity, mut cursor: u64) -> (Vec<acacia_ui_api::UIActionEvent>, u64) {
     let mut out = Vec::new();
     let mut events = vec![FfiEngineEvent::default(); 64];
     let mut arena = vec![0u8; 16 * 1024];
@@ -200,12 +200,12 @@ fn presentation_reads_semantic_actions_without_exposing_dom_handles() {
                     ..Default::default()
                 },
                 0,
-                acacia_ui_api::UiEventId::Command.at(acacia_ui_api::UiEventPhase::End),
-                acacia_ui_api::UiActionModifiers::EMPTY,
-                acacia_ui_api::UiActionPayload::new(acacia_ui_api::UiActionPayloadData::Command(
-                    acacia_ui_api::UiActionCommand {
-                        action: acacia_ui_api::UiActionId::from_name("--play"),
-                        argument: acacia_ui_api::UiOptionValue::none(),
+                acacia_ui_api::UIEventId::Command.at(acacia_ui_api::UIEventPhase::End),
+                acacia_ui_api::UIActionModifiers::EMPTY,
+                acacia_ui_api::UIActionPayload::new(acacia_ui_api::UIActionPayloadData::Command(
+                    acacia_ui_api::UIActionCommand {
+                        action: acacia_ui_api::UIActionId::from_name("--play"),
+                        argument: acacia_ui_api::UIOptionValue::none(),
                     }
                 )),
             ));
@@ -213,15 +213,15 @@ fn presentation_reads_semantic_actions_without_exposing_dom_handles() {
 
         let (events, next) = read_decoded_actions(FfiEntity::from(canvas), 0);
         assert_eq!(events.len(), 1);
-        assert_eq!(events[0].what(), (UiEventId::Command, UiEventPhase::End));
+        assert_eq!(events[0].what(), (UIEventId::Command, UIEventPhase::End));
         assert_eq!(
             events[0].source, source,
             "an action is addressed by element identity, never by a DOM index"
         );
         match events[0].payload.data().expect("the payload decodes") {
-            acacia_ui_api::UiActionPayloadData::Command(command) => assert_eq!(
+            acacia_ui_api::UIActionPayloadData::Command(command) => assert_eq!(
                 command.action,
-                acacia_ui_api::UiActionId::from_name("--play"),
+                acacia_ui_api::UIActionId::from_name("--play"),
                 "the authored action name survives the crossing"
             ),
             other => panic!("a command carries command facts, got {other:?}"),
@@ -250,12 +250,12 @@ fn presentation_action_read_reports_the_length_it_needs_before_writing() {
                     ..Default::default()
                 },
                 0,
-                acacia_ui_api::UiEventId::Command.at(acacia_ui_api::UiEventPhase::End),
-                acacia_ui_api::UiActionModifiers::EMPTY,
-                acacia_ui_api::UiActionPayload::new(acacia_ui_api::UiActionPayloadData::Command(
-                    acacia_ui_api::UiActionCommand {
-                        action: acacia_ui_api::UiActionId::from_name("--play"),
-                        argument: acacia_ui_api::UiOptionValue::none(),
+                acacia_ui_api::UIEventId::Command.at(acacia_ui_api::UIEventPhase::End),
+                acacia_ui_api::UIActionModifiers::EMPTY,
+                acacia_ui_api::UIActionPayload::new(acacia_ui_api::UIActionPayloadData::Command(
+                    acacia_ui_api::UIActionCommand {
+                        action: acacia_ui_api::UIActionId::from_name("--play"),
+                        argument: acacia_ui_api::UIOptionValue::none(),
                     }
                 )),
             ));
@@ -343,7 +343,7 @@ fn presentation_actions_read_sees_this_frame_input_from_update() {
     let (mut app, canvas) = action_app();
 
     // `None` for a frame whose `Update` found no mounted canvas to read.
-    type FrameActions = Option<Vec<(UiEventId, UiEventPhase)>>;
+    type FrameActions = Option<Vec<(UIEventId, UIEventPhase)>>;
     let reads = Arc::new(Mutex::new(Vec::<FrameActions>::new()));
     let cursor = Arc::new(Mutex::new(0u64));
     let sink = Arc::clone(&reads);
@@ -389,13 +389,13 @@ fn presentation_actions_read_sees_this_frame_input_from_update() {
     assert_eq!(
         kinds(&reads[1]),
         vec![
-            (UiEventId::Mount, UiEventPhase::Start),
+            (UIEventId::Mount, UIEventPhase::Start),
             // `pointerenter` on html, body and the action element.
-            (UiEventId::Hover, UiEventPhase::Start),
-            (UiEventId::Hover, UiEventPhase::Start),
-            (UiEventId::Hover, UiEventPhase::Start),
-            (UiEventId::Hover, UiEventPhase::Update),
-            (UiEventId::Press, UiEventPhase::Start),
+            (UIEventId::Hover, UIEventPhase::Start),
+            (UIEventId::Hover, UIEventPhase::Start),
+            (UIEventId::Hover, UIEventPhase::Start),
+            (UIEventId::Hover, UIEventPhase::Update),
+            (UIEventId::Press, UIEventPhase::Start),
         ],
         "the press must reach a managed Update in its own frame, behind the \
          mount the previous frame published after Update"
@@ -403,24 +403,24 @@ fn presentation_actions_read_sees_this_frame_input_from_update() {
     assert_eq!(
         kinds(&reads[2]),
         vec![
-            (UiEventId::Press, UiEventPhase::End),
-            (UiEventId::Click, UiEventPhase::End),
-            (UiEventId::Command, UiEventPhase::End),
+            (UIEventId::Press, UIEventPhase::End),
+            (UIEventId::Click, UIEventPhase::End),
+            (UIEventId::Command, UIEventPhase::End),
         ],
         "the click must reach a managed Update in its own frame, with no \
          actions carried over from the press frame"
     );
-    let play = acacia_ui_api::UiActionId::from_name("--play");
+    let play = acacia_ui_api::UIActionId::from_name("--play");
     drop(reads);
     enter_world(&mut app.world, |_| {
         let (events, _) = read_decoded_actions(FfiEntity::from(canvas), 0);
         assert!(
             events
                 .iter()
-                .filter(|event| event.what() == (UiEventId::Command, UiEventPhase::End))
+                .filter(|event| event.what() == (UIEventId::Command, UIEventPhase::End))
                 .all(|event| matches!(
                     event.payload.data(),
-                    Ok(acacia_ui_api::UiActionPayloadData::Command(command)) if command.action == play
+                    Ok(acacia_ui_api::UIActionPayloadData::Command(command)) if command.action == play
                 )),
             "actions stay addressed by authored name, never by DOM index"
         );

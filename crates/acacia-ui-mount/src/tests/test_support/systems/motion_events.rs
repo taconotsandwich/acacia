@@ -1,11 +1,11 @@
 //! Transition and animation events: listener routing (`heard`) and
-//! `UiPropertyBackend::publish_motion_events` suppression/delivery contracts.
+//! `UIPropertyBackend::publish_motion_events` suppression/delivery contracts.
 
 use super::*;
 use crate::action_events::UIActionQueueExt;
 use acacia_core::Entity;
-use acacia_ui_api::motion::{UiPropertyBackend, UiPropertyPort};
-use acacia_ui_api::{UiActionId, UiEventKey};
+use acacia_ui_api::motion::{UIPropertyBackend, UIPropertyPort};
+use acacia_ui_api::{UIActionId, UIEventKey};
 
 pub const PAGE: &str = r#"<html><head><style>
 html, body { margin: 0; padding: 0; }
@@ -17,7 +17,7 @@ html, body { margin: 0; padding: 0; }
 </div>
 </body></html>"#;
 
-pub type Heard = (u32, UiEventId, UiEventPhase, u32);
+pub type Heard = (u32, UIEventId, UIEventPhase, u32);
 
 pub fn moving(outer: &str, inner: &str) -> (World, Entity, [u32; 3]) {
     let html = PAGE.replace("{outer}", outer).replace("{inner}", inner);
@@ -42,19 +42,19 @@ pub fn opacity() -> u32 {
 }
 
 pub fn fade() -> u32 {
-    UiActionId::from_name("fade").value()
+    UIActionId::from_name("fade").value()
 }
 
-pub fn publish_motion(world: &mut World, entity: Entity, node: u32, key: UiEventKey) -> Vec<Heard> {
+pub fn publish_motion(world: &mut World, entity: Entity, node: u32, key: UIEventKey) -> Vec<Heard> {
     world.resource_mut::<acacia_events::EngineEventQueue>().begin_frame();
     let element = state(world, entity).identify(node);
-    let backend: &'static dyn UiPropertyBackend = world.resource::<UiPropertyPort>().backend();
+    let backend: &'static dyn UIPropertyBackend = world.resource::<UIPropertyPort>().backend();
     backend.publish_motion_events(world, entity, &[(element, key)]);
     world
         .resource::<acacia_events::EngineEventQueue>()
         .current_frame_ui_actions()
         .iter()
-        .filter(|record| matches!(record.event.event, UiEventId::Transition | UiEventId::Animation))
+        .filter(|record| matches!(record.event.event, UIEventId::Transition | UIEventId::Animation))
         .map(|record| {
             (
                 record.node,
@@ -74,16 +74,16 @@ pub fn listener_delivery_and_suppression() {
             &mut world,
             entity,
             boxed,
-            UiEventKey::transition(opacity_id, UiEventPhase::Start),
+            UIEventKey::transition(opacity_id, UIEventPhase::Start),
         ),
-        [(boxed, UiEventId::Transition, UiEventPhase::Start, opacity())]
+        [(boxed, UIEventId::Transition, UIEventPhase::Start, opacity())]
     );
     assert_eq!(
         publish_motion(
             &mut world,
             entity,
             boxed,
-            UiEventKey::transition(opacity_id, UiEventPhase::End),
+            UIEventKey::transition(opacity_id, UIEventPhase::End),
         ),
         [],
         "listening to transitionstart does not receive transitionend"
@@ -93,7 +93,7 @@ pub fn listener_delivery_and_suppression() {
             &mut world,
             entity,
             spin,
-            UiEventKey::animation("fade", UiEventPhase::Start)
+            UIEventKey::animation("fade", UIEventPhase::Start)
         ),
         [],
         "listening to transitionstart does not receive animation events"
@@ -107,7 +107,7 @@ pub fn listener_delivery_and_suppression() {
             &mut world,
             entity,
             boxed,
-            UiEventKey::animation("fade", UiEventPhase::Start)
+            UIEventKey::animation("fade", UIEventPhase::Start)
         ),
         []
     );
@@ -116,24 +116,24 @@ pub fn listener_delivery_and_suppression() {
             &mut world,
             entity,
             outer,
-            UiEventKey::animation("fade", UiEventPhase::Start)
+            UIEventKey::animation("fade", UIEventPhase::Start)
         ),
-        [(outer, UiEventId::Animation, UiEventPhase::Start, fade())]
+        [(outer, UIEventId::Animation, UIEventPhase::Start, fade())]
     );
 }
 
 pub fn an_element_that_names_a_rule_compiles_tracks_through_the_motion_port() {
-    use acacia_ui_api::UiElementId;
+    use acacia_ui_api::UIElementId;
     use acacia_ui_api::motion::{
-        UiAnimTarget, UiCssPropertyWrite, UiKeyframeTrackInput, UiMotionHost, UiMotionPort, UiPropertyPort,
-        UiPropertyWriteLayer, UiTransitionCandidate,
+        UIAnimTarget, UICssPropertyWrite, UIKeyframeTrackInput, UIMotionHost, UIMotionPort, UIPropertyPort,
+        UIPropertyWriteLayer, UITransitionCandidate,
     };
     use std::sync::Mutex;
 
     #[derive(Default)]
     struct Recorded {
-        animations: Vec<Vec<UiKeyframeTrackInput>>,
-        flushed: Vec<Vec<UiElementId>>,
+        animations: Vec<Vec<UIKeyframeTrackInput>>,
+        flushed: Vec<Vec<UIElementId>>,
     }
 
     struct RecordingHost(&'static Mutex<Recorded>);
@@ -143,8 +143,8 @@ pub fn an_element_that_names_a_rule_compiles_tracks_through_the_motion_port() {
     });
     static HOST: RecordingHost = RecordingHost(&RECORDED);
 
-    impl UiMotionHost for RecordingHost {
-        fn collect_canvas_transition_elements(&self, _world: &World, _canvas: Entity, out: &mut Vec<UiElementId>) {
+    impl UIMotionHost for RecordingHost {
+        fn collect_canvas_transition_elements(&self, _world: &World, _canvas: Entity, out: &mut Vec<UIElementId>) {
             out.clear();
         }
         fn reconcile_element_transitions(
@@ -152,9 +152,9 @@ pub fn an_element_that_names_a_rule_compiles_tracks_through_the_motion_port() {
             _world: &mut World,
             _canvas: Entity,
             _clock: acacia_core::ClockId,
-            _element: UiElementId,
+            _element: UIElementId,
             _reduced_motion: bool,
-            _candidates: &[UiTransitionCandidate],
+            _candidates: &[UITransitionCandidate],
         ) {
         }
         fn reconcile_element_animations(
@@ -162,9 +162,9 @@ pub fn an_element_that_names_a_rule_compiles_tracks_through_the_motion_port() {
             _world: &mut World,
             _canvas: Entity,
             _clock: acacia_core::ClockId,
-            _element: UiElementId,
+            _element: UIElementId,
             _reduced_motion: bool,
-            inputs: &[UiKeyframeTrackInput],
+            inputs: &[UIKeyframeTrackInput],
         ) {
             if !inputs.is_empty() {
                 self.0.lock().unwrap().animations.push(inputs.to_vec());
@@ -175,13 +175,13 @@ pub fn an_element_that_names_a_rule_compiles_tracks_through_the_motion_port() {
             _world: &mut World,
             _canvas: Entity,
             _clock: acacia_core::ClockId,
-            elements: &[UiElementId],
+            elements: &[UIElementId],
         ) {
             self.0.lock().unwrap().flushed.push(elements.to_vec());
         }
         fn sync_canvas_clock(&self, _world: &mut World, _canvas: Entity, _clock: acacia_core::ClockId) {}
         fn clear_canvas(&self, _world: &mut World, _canvas: Entity) {}
-        fn prune_element(&self, _world: &mut World, _canvas: Entity, _element: UiElementId) {}
+        fn prune_element(&self, _world: &mut World, _canvas: Entity, _element: UIElementId) {}
         fn has_moving_tracks(&self, _world: &World, _canvas: Entity) -> bool {
             false
         }
@@ -199,7 +199,7 @@ pub fn an_element_that_names_a_rule_compiles_tracks_through_the_motion_port() {
     let mut store = UIDocumentStore::new();
     store.insert(entity, build_test_state(&doc, None));
     world.insert_resource(store);
-    world.insert_resource(UiMotionPort::new(&HOST));
+    world.insert_resource(UIMotionPort::new(&HOST));
     ui_style_resolution_system(&mut world);
 
     let rec = RECORDED.lock().unwrap();
@@ -217,14 +217,14 @@ pub fn an_element_that_names_a_rule_compiles_tracks_through_the_motion_port() {
 
     let box_el = state(&mut world, entity).element_handle("box").unwrap();
     let idx = state(&mut world, entity).resolve(box_el).unwrap();
-    let backend = world.resource::<UiPropertyPort>().backend();
+    let backend = world.resource::<UIPropertyPort>().backend();
     backend.apply_track_writes(
         &mut world,
         entity,
-        &[UiCssPropertyWrite {
+        &[UICssPropertyWrite {
             element: box_el,
-            target: UiAnimTarget::Longhand(acacia_ui_api::UiPropertyId::new(opacity())),
-            layer: UiPropertyWriteLayer::CssAnimation,
+            target: UIAnimTarget::Longhand(acacia_ui_api::UIPropertyId::new(opacity())),
+            layer: UIPropertyWriteLayer::CssAnimation,
             value: Some(acacia_value::Value::Float(0.25)),
             moving: true,
             damage: false,

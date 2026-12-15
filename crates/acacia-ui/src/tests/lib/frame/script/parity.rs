@@ -6,7 +6,7 @@ fn bindings_and_lookup_are_scoped_to_the_requested_document_instance() {
     let (write, lookup) = queue(&mut world, |commands| {
         let value = commands.text_value("only second");
         (
-            commands.set_binding(instance, UiBindingId::from_name("score"), value),
+            commands.set_binding(instance, UIBindingId::from_name("score"), value),
             commands.find_element(instance, "score"),
         )
     });
@@ -14,7 +14,7 @@ fn bindings_and_lookup_are_scoped_to_the_requested_document_instance() {
     served(&world, write);
     assert_eq!(
         served(&world, lookup),
-        UiCommandResultValueData::Element(element(&world, second, "score"))
+        UICommandResultValueData::Element(element(&world, second, "score"))
     );
     let store = world.resource::<UIDocumentStore>();
     assert_eq!(
@@ -92,7 +92,7 @@ fn projected_select_popup_paints_projected_option_backgrounds() {
         let record = wire_record(commands, 7, "visible option");
         commands.replace_collection(
             instance,
-            acacia_ui_api::UiCollectionId::from_name("choices"),
+            acacia_ui_api::UICollectionId::from_name("choices"),
             &[record],
         )
     });

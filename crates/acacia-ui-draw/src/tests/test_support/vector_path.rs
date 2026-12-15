@@ -25,7 +25,7 @@ acacia-bind-d="wire-data" acacia-bind-stroke-width="wire-width"></path></svg></d
         assert!(
             acacia_ui_mount::set_presentation_binding(
                 state,
-                acacia_ui_api::UiBindingId::from_name("wire-data"),
+                acacia_ui_api::UIBindingId::from_name("wire-data"),
                 acacia_ui_mount::UIBindingValue::text("M 10 20 L 70 20".into())
             )
             .is_ok()
@@ -33,7 +33,7 @@ acacia-bind-d="wire-data" acacia-bind-stroke-width="wire-width"></path></svg></d
         assert!(
             acacia_ui_mount::set_presentation_binding(
                 state,
-                acacia_ui_api::UiBindingId::from_name("wire-width"),
+                acacia_ui_api::UIBindingId::from_name("wire-width"),
                 acacia_ui_mount::UIBindingValue::number(4.0)
             )
             .is_ok()
@@ -63,7 +63,7 @@ d="M 0 0 H 60 V 60 H 0 Z" stroke-width="2"></path></svg></body></html>"#;
     let store = world.resource::<UIDocumentStore>();
     let state = store.get(entity).unwrap();
     let ring = state.dom().query_selector("#ring").unwrap();
-    assert_eq!(state.style(ring).fill_rule, acacia_ui_api::UiFillRule::EvenOdd);
+    assert_eq!(state.style(ring).fill_rule, acacia_ui_api::UIFillRule::EvenOdd);
     let list = world.resource::<UIDrawList>();
     let lime = [0.0, 1.0, 0.0, 1.0];
     let red = [1.0, 0.0, 0.0, 1.0];

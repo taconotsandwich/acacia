@@ -15,7 +15,7 @@ mod transform;
 mod values;
 
 use acacia_curve::Ease;
-use acacia_ui_api::UiPropertyId;
+use acacia_ui_api::UIPropertyId;
 use acacia_value::Value;
 
 use crate::computed::ComputedStyle;
@@ -49,14 +49,14 @@ pub trait Animatable: Clone {
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum AnimationTarget {
     /// A canonical UI style longhand.
-    Longhand(UiPropertyId),
+    Longhand(UIPropertyId),
     /// A custom UI material property (`-acacia-material-<name>`).
     MaterialProperty(String),
 }
 
 impl AnimationTarget {
     /// Canonical longhand identifier when this target drives a CSS longhand.
-    pub const fn longhand(&self) -> Option<UiPropertyId> {
+    pub const fn longhand(&self) -> Option<UIPropertyId> {
         match self {
             Self::Longhand(id) => Some(*id),
             Self::MaterialProperty(_) => None,
@@ -71,8 +71,8 @@ impl AnimationTarget {
         }
     }
 
-    /// Property identifier carried on transition lifecycle events (`UiEventKey::transition`).
-    pub fn event_property(&self) -> UiPropertyId {
+    /// Property identifier carried on transition lifecycle events (`UIEventKey::transition`).
+    pub fn event_property(&self) -> UIPropertyId {
         match self {
             Self::Longhand(id) => *id,
             Self::MaterialProperty(_) => *MATERIAL_PROPERTY_ID,
@@ -80,13 +80,13 @@ impl AnimationTarget {
     }
 }
 
-impl From<UiPropertyId> for AnimationTarget {
-    fn from(id: UiPropertyId) -> Self {
+impl From<UIPropertyId> for AnimationTarget {
+    fn from(id: UIPropertyId) -> Self {
         Self::Longhand(id)
     }
 }
 
-static MATERIAL_PROPERTY_ID: std::sync::LazyLock<UiPropertyId> =
+static MATERIAL_PROPERTY_ID: std::sync::LazyLock<UIPropertyId> =
     std::sync::LazyLock::new(|| registry::longhand_id("-acacia-material").expect("a canonical longhand"));
 
 #[derive(Debug, Clone, PartialEq)]

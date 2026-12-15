@@ -79,7 +79,7 @@ internal sealed partial class ManagedEditorWindowHost
             .OrderBy(prompt => prompt.Request).ToArray());
 
     /// <summary>Runs the open window's handlers for <paramref name="action"/>; false when the window is not open.</summary>
-    public bool DispatchAction(string id, UiActionEvent action)
+    public bool DispatchAction(string id, UIActionEvent action)
     {
         if (!openWindows.TryGetValue(id, out var open))
         {

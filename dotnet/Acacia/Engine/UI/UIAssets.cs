@@ -12,9 +12,9 @@ public sealed class CascadingStyleSheetsAsset : Asset;
 
 /// <summary>
 /// An immutable compiled UI document. Carries no managed API: it exists so a field
-/// can be typed <c>AssetRef&lt;CompiledUiDocumentAsset&gt;</c> and the editor's asset
+/// can be typed <c>AssetRef&lt;CompiledUIDocumentAsset&gt;</c> and the editor's asset
 /// picker can filter on the engine type.
 /// </summary>
 [AssetCatalogType("acacia.uicore.compileduidocument")]
-public sealed class CompiledUiDocumentAsset : Asset;
+public sealed class CompiledUIDocumentAsset : Asset;
 #endif

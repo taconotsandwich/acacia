@@ -9,20 +9,20 @@
 
 use std::sync::{Arc, RwLock};
 
-use acacia_ui_api::{UiAuthoringFragment, UiAuthoringManifest, UiAuthoringMergeError};
+use acacia_ui_api::{UIAuthoringFragment, UIAuthoringManifest, UIAuthoringMergeError};
 use acacia_ui_compiler::assemble_authoring_manifest;
 
 /// A package contributor that supplies a UI authoring fragment.
 pub trait UIAuthoringContributor: Send + Sync {
     /// Returns the authoring fragment contributed by this package.
-    fn fragment(&self) -> UiAuthoringFragment;
+    fn fragment(&self) -> UIAuthoringFragment;
 }
 
 impl<F> UIAuthoringContributor for F
 where
-    F: Fn() -> UiAuthoringFragment + Send + Sync,
+    F: Fn() -> UIAuthoringFragment + Send + Sync,
 {
-    fn fragment(&self) -> UiAuthoringFragment {
+    fn fragment(&self) -> UIAuthoringFragment {
         self()
     }
 }
@@ -43,14 +43,14 @@ impl UIAuthoringRegistry {
         self.contributors.push(Arc::new(contributor));
     }
 
-    pub fn register_fragment(&mut self, provider: fn() -> UiAuthoringFragment) {
+    pub fn register_fragment(&mut self, provider: fn() -> UIAuthoringFragment) {
         self.register(provider);
     }
 
     /// Returns every registered fragment sorted deterministically by owner and
     /// schema version, deduplicating identical registrations.
-    pub fn fragments(&self) -> Vec<UiAuthoringFragment> {
-        let mut fragments: Vec<UiAuthoringFragment> = self
+    pub fn fragments(&self) -> Vec<UIAuthoringFragment> {
+        let mut fragments: Vec<UIAuthoringFragment> = self
             .contributors
             .iter()
             .map(|contributor| contributor.fragment())
@@ -66,7 +66,7 @@ impl UIAuthoringRegistry {
     }
 
     /// Merges the registered package fragments with the core UI surface.
-    pub fn manifest(&self) -> Result<UiAuthoringManifest, UiAuthoringMergeError> {
+    pub fn manifest(&self) -> Result<UIAuthoringManifest, UIAuthoringMergeError> {
         assemble_authoring_manifest(&self.fragments())
     }
 }
@@ -82,12 +82,12 @@ pub fn register_ui_authoring_contributor(contributor: impl UIAuthoringContributo
 }
 
 /// Registers a fragment provider function with the process-wide UI authoring registry.
-pub fn register_ui_authoring_fragment(provider: fn() -> UiAuthoringFragment) {
+pub fn register_ui_authoring_fragment(provider: fn() -> UIAuthoringFragment) {
     register_ui_authoring_contributor(provider);
 }
 
 /// Every registered package fragment, sorted deterministically by owner.
-pub fn selected_ui_authoring_fragments() -> Vec<UiAuthoringFragment> {
+pub fn selected_ui_authoring_fragments() -> Vec<UIAuthoringFragment> {
     let contributors = match GLOBAL_REGISTRY.read() {
         Ok(guard) => guard.clone(),
         Err(_) => return Vec::new(),
@@ -97,7 +97,7 @@ pub fn selected_ui_authoring_fragments() -> Vec<UiAuthoringFragment> {
 }
 
 /// The manifest a document imported by this build is compiled against.
-pub fn ui_authoring_manifest() -> Result<UiAuthoringManifest, UiAuthoringMergeError> {
+pub fn ui_authoring_manifest() -> Result<UIAuthoringManifest, UIAuthoringMergeError> {
     assemble_authoring_manifest(&selected_ui_authoring_fragments())
 }
 

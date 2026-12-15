@@ -11,16 +11,16 @@
 
 use acacia_ecs::World;
 use acacia_ui_api::{
-    UiActionCursor, UiActionCursorOverrun, UiCommandResult, UiCommandResultValueData, UiListenerHosts,
-    UiPresentationCommand, UiPresentationCommandData,
+    UIActionCursor, UIActionCursorOverrun, UICommandResult, UICommandResultValueData, UIListenerHosts,
+    UIPresentationCommand, UIPresentationCommandData,
 };
 
-use super::action::{UIScriptActionCursor, UiActionEvent};
+use super::action::{UIActionEvent, UIScriptActionCursor};
 use super::apply::{apply_commands, reads_layout};
 use super::arena::UIMessageArena;
-use super::commands::UiPresentationCommands;
+use super::commands::UIPresentationCommands;
 use super::project::{mount_marks, project};
-use super::snapshot::{UIScriptCommandResults, UiPresentationSnapshot};
+use super::snapshot::{UIPresentationSnapshot, UIScriptCommandResults};
 use acacia_events::EngineEventQueue;
 use acacia_ui_mount::action_events::{UIActionQueueExt, UIActionSink};
 use acacia_ui_mount::mounted::UIDocumentStore;
@@ -36,11 +36,11 @@ use acacia_ui_mount::systems::mount::routing_order;
 /// reader that runs after it.
 pub fn ui_script_action_publish_system(world: &mut World) {
     acacia_ui_mount::systems::selection_actions::flush_world(world);
-    if world.events().read_queue::<UiActionEvent>().is_none() {
+    if world.events().read_queue::<UIActionEvent>().is_none() {
         return;
     }
     let published = collect_actions(world);
-    let mut queue = world.events().send_queue::<UiActionEvent>();
+    let mut queue = world.events().send_queue::<UIActionEvent>();
     for action in published {
         queue.send(action);
     }
@@ -49,7 +49,7 @@ pub fn ui_script_action_publish_system(world: &mut World) {
 
 /// Everything the stream holds from this consumer's cursor onwards, copied out
 /// of the frames that produced it.
-fn collect_actions(world: &World) -> Vec<UiActionEvent> {
+fn collect_actions(world: &World) -> Vec<UIActionEvent> {
     let resources = world.resources();
     let Some(queue) = resources.borrow::<EngineEventQueue>() else {
         return Vec::new();
@@ -61,8 +61,8 @@ fn collect_actions(world: &World) -> Vec<UiActionEvent> {
     let mut from = cursor.cursor().value();
     let mut overrun = None;
     if from < window.oldest {
-        overrun = Some(UiActionCursorOverrun {
-            oldest_available: UiActionCursor::new(window.oldest),
+        overrun = Some(UIActionCursorOverrun {
+            oldest_available: UIActionCursor::new(window.oldest),
             oldest_frame: window.oldest_frame,
         });
         from = window.oldest;
@@ -71,7 +71,7 @@ fn collect_actions(world: &World) -> Vec<UiActionEvent> {
         .ui_actions_with_arena()
         .into_iter()
         .filter(|(record, _)| record.event.sequence >= from)
-        .map(|(record, arena)| UiActionEvent::copied(&record, arena))
+        .map(|(record, arena)| UIActionEvent::copied(&record, arena))
         .collect();
     cursor.read(window.next, overrun);
     published
@@ -114,14 +114,14 @@ pub fn ui_script_command_system(world: &mut World) {
         )
     };
     for (command, result) in now.iter().zip(&applied) {
-        let Ok(UiPresentationCommandData::RemoveEventListener(args)) = command.data() else {
+        let Ok(UIPresentationCommandData::RemoveEventListener(args)) = command.data() else {
             continue;
         };
-        if !matches!(result.value.data(), Ok(UiCommandResultValueData::Boolean(value)) if value.get()) {
+        if !matches!(result.value.data(), Ok(UICommandResultValueData::Boolean(value)) if value.get()) {
             continue;
         }
         if let Some(host) = world
-            .get_resource::<UiListenerHosts>()
+            .get_resource::<UIListenerHosts>()
             .and_then(|hosts| hosts.get(args.host))
         {
             host.remove(world, args.listener);
@@ -144,8 +144,8 @@ pub fn ui_script_command_system(world: &mut World) {
 /// A command whose identity cannot be read is dropped here, as applying it
 /// would drop it, so the count a read carries is its place among the results.
 fn defer_reads(
-    commands: Vec<UiPresentationCommand>,
-) -> (Vec<UiPresentationCommand>, Vec<(usize, UiPresentationCommand)>) {
+    commands: Vec<UIPresentationCommand>,
+) -> (Vec<UIPresentationCommand>, Vec<(usize, UIPresentationCommand)>) {
     let mut now = Vec::with_capacity(commands.len());
     let mut reads = Vec::new();
     for command in commands {
@@ -169,14 +169,14 @@ fn defer_reads(
 /// written after it: they all shape the one layout the frame produces.
 fn answer_reads(
     world: &World,
-    results: Vec<UiCommandResult>,
-    reads: Vec<(usize, UiPresentationCommand)>,
+    results: Vec<UICommandResult>,
+    reads: Vec<(usize, UIPresentationCommand)>,
     arena: &mut UIMessageArena,
-) -> Vec<UiCommandResult> {
+) -> Vec<UICommandResult> {
     if reads.is_empty() {
         return results;
     }
-    let (positions, commands): (Vec<usize>, Vec<UiPresentationCommand>) = reads.into_iter().unzip();
+    let (positions, commands): (Vec<usize>, Vec<UIPresentationCommand>) = reads.into_iter().unzip();
     let order = routing_order(world);
     let answers = {
         let resources = world.resources();
@@ -203,7 +203,7 @@ fn answer_reads(
 fn forward_frame_request(world: &World) {
     let Some(delay) = world
         .resources()
-        .borrow_mut::<UiPresentationCommands>()
+        .borrow_mut::<UIPresentationCommands>()
         .and_then(|mut commands| commands.take_frame_request())
     else {
         return;
@@ -215,8 +215,8 @@ fn forward_frame_request(world: &World) {
 
 /// The frame's queued commands and the arena they name, or `None` when nothing
 /// was queued.
-fn take_commands(world: &World) -> Option<(Vec<UiPresentationCommand>, UIMessageArena)> {
-    let mut queued = world.resources().borrow_mut::<UiPresentationCommands>()?;
+fn take_commands(world: &World) -> Option<(Vec<UIPresentationCommand>, UIMessageArena)> {
+    let mut queued = world.resources().borrow_mut::<UIPresentationCommands>()?;
     if queued.is_empty() {
         return None;
     }
@@ -250,7 +250,7 @@ pub fn ui_script_snapshot_system(world: &mut World) {
     let news = {
         let resources = world.resources();
         let (Some(commands), Some(store)) = (
-            resources.borrow::<UiPresentationCommands>(),
+            resources.borrow::<UIPresentationCommands>(),
             resources.borrow::<UIDocumentStore>(),
         ) else {
             return;
@@ -258,7 +258,7 @@ pub fn ui_script_snapshot_system(world: &mut World) {
         let declared = commands.declared_access();
         let marks = mount_marks(world, &store);
         resources
-            .borrow_mut::<UiPresentationSnapshot>()
+            .borrow_mut::<UIPresentationSnapshot>()
             .is_some_and(|mut snapshot| {
                 if results.is_empty() && snapshot.projected_from(declared, &marks) {
                     snapshot.keep(frame);
@@ -281,7 +281,7 @@ pub fn ui_script_snapshot_system(world: &mut World) {
 /// Whether the stream holds actions the script consumer has not been handed,
 /// which are the ones raised after this frame's actions were published.
 fn has_unread_actions(world: &World) -> bool {
-    if world.events().read_queue::<UiActionEvent>().is_none() {
+    if world.events().read_queue::<UIActionEvent>().is_none() {
         return false;
     }
     let resources = world.resources();

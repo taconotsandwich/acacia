@@ -10,7 +10,7 @@ const SELECTABLE: &str = concat!(
 );
 
 /// The value a field holds, read straight from the mounted document.
-fn field_value(world: &World, canvas: Entity, field: UiElementId) -> String {
+fn field_value(world: &World, canvas: Entity, field: UIElementId) -> String {
     let store = world.resource::<UIDocumentStore>();
     let state = store.get(canvas).unwrap();
     let node = state.resolve(field).unwrap();
@@ -36,18 +36,18 @@ fn a_text_selection_is_written_and_read_back_by_its_identifier() {
     served(&world, written);
     assert_eq!(
         served_property(&world, read),
-        UiPropertyValueData::Range(acacia_ui_api::UiRange {
+        UIPropertyValueData::Range(acacia_ui_api::UIRange {
             start: 5,
             end: 1,
-            class: acacia_ui_api::UiStringRef::EMPTY,
+            class: acacia_ui_api::UIStringRef::EMPTY,
         }),
         "a selection made leftwards reads back ending before it starts"
     );
     assert_eq!(
         refused(&world, off_field),
-        UiCommandError::PropertyNotWritable
+        UICommandError::PropertyNotWritable
     );
-    assert_eq!(refused(&world, past_end), UiCommandError::WrongValueKind);
+    assert_eq!(refused(&world, past_end), UICommandError::WrongValueKind);
 }
 
 #[test]
@@ -70,16 +70,16 @@ fn replacing_the_selection_types_over_it() {
     assert_eq!(field_value(&world, canvas, field), "ly");
     assert_eq!(
         served_property(&world, caret),
-        UiPropertyValueData::Range(acacia_ui_api::UiRange {
+        UIPropertyValueData::Range(acacia_ui_api::UIRange {
             start: 2,
             end: 2,
-            class: acacia_ui_api::UiStringRef::EMPTY,
+            class: acacia_ui_api::UIStringRef::EMPTY,
         }),
         "the caret lands after what was put in"
     );
     assert_eq!(
         refused(&world, off_field),
-        UiCommandError::PropertyNotWritable
+        UICommandError::PropertyNotWritable
     );
 }
 
@@ -91,12 +91,12 @@ fn a_text_selection_naming_a_class_is_refused() {
     let field = element(&world, canvas, "field");
     let write = batch(|writer| {
         let class = writer.push_str("kw").unwrap();
-        vec![acacia_ui_api::UiPresentationCommandData::WriteControlProperty(
-            acacia_ui_api::UiCommandTargetValue {
-                command: UiCommandId::new(1),
+        vec![acacia_ui_api::UIPresentationCommandData::WriteControlProperty(
+            acacia_ui_api::UICommandTargetValue {
+                command: UICommandId::new(1),
                 element: field,
-                property: UiPropertyId::TEXT_SELECTION,
-                value: UiPropertyValue::new(UiPropertyValueData::Range(acacia_ui_api::UiRange {
+                property: UIPropertyId::TEXT_SELECTION,
+                value: UIPropertyValue::new(UIPropertyValueData::Range(acacia_ui_api::UIRange {
                     start: 0,
                     end: 1,
                     class,
@@ -105,10 +105,10 @@ fn a_text_selection_naming_a_class_is_refused() {
         )]
     });
     let answer = crate::execute_presentation_message(&world, &write).expect("the batch decodes");
-    let message = acacia_ui_api::UiMessage::parse(&answer).expect("the answer is a message");
-    let root: acacia_ui_api::UiDirectResult = message.root().expect("a direct result");
+    let message = acacia_ui_api::UIMessage::parse(&answer).expect("the answer is a message");
+    let root: acacia_ui_api::UIDirectResult = message.root().expect("a direct result");
     let result = message.element(root.results, 0).expect("one result");
-    assert_eq!(result.error.get(), Some(UiCommandError::WrongValueKind));
+    assert_eq!(result.error.get(), Some(UICommandError::WrongValueKind));
     let store = world.resource::<UIDocumentStore>();
     let state = store.get(canvas).unwrap();
     let node = state.resolve(field).unwrap();

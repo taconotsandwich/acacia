@@ -3,10 +3,10 @@
 //! of the pair landed in.
 
 use super::*;
-use acacia_ui_api::UiPointerButton;
+use acacia_ui_api::UIPointerButton;
 
-const DOUBLE: (UiEventId, UiEventPhase) = (UiEventId::DoubleClick, UiEventPhase::End);
-const CLICK: (UiEventId, UiEventPhase) = (UiEventId::Click, UiEventPhase::End);
+const DOUBLE: (UIEventId, UIEventPhase) = (UIEventId::DoubleClick, UIEventPhase::End);
+const CLICK: (UIEventId, UIEventPhase) = (UIEventId::Click, UIEventPhase::End);
 
 const DOC: &str = r#"<html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
@@ -41,7 +41,7 @@ fn click(world: &mut World, millis: u64, at: [f32; 2]) {
 }
 
 /// The facts this frame's `dblclick` carried.
-fn double_facts(world: &World) -> acacia_ui_api::UiPointerFacts {
+fn double_facts(world: &World) -> acacia_ui_api::UIPointerFacts {
     let queue = world.resource::<acacia_events::EngineEventQueue>();
     let actions = queue.current_frame_ui_actions();
     let record = actions
@@ -49,7 +49,7 @@ fn double_facts(world: &World) -> acacia_ui_api::UiPointerFacts {
         .find(|record| record.event.what() == DOUBLE)
         .unwrap_or_else(|| panic!("dblclick expected, got {:?}", frame_kinds(world)));
     match record.event.payload.data() {
-        Ok(UiActionPayloadData::Pointer(facts)) => facts,
+        Ok(UIActionPayloadData::Pointer(facts)) => facts,
         other => panic!("dblclick carries pointer facts, got {other:?}"),
     }
 }
@@ -70,7 +70,7 @@ fn every_second_click_of_a_streak_reports_dblclick_after_its_click() {
         let doubled = kinds.iter().position(|kind| *kind == DOUBLE).unwrap();
         assert!(clicked < doubled, "the click comes first: {kinds:?}");
         let facts = double_facts(&world);
-        assert_eq!((facts.button, facts.click_count), (UiPointerButton::Primary, count));
+        assert_eq!((facts.button, facts.click_count), (UIPointerButton::Primary, count));
     }
 
     // Clicks further apart than the platform's interval start over each time.
@@ -110,5 +110,5 @@ fn a_second_tap_reports_dblclick_too() {
         let expected = if doubled { vec![(entity, far)] } else { Vec::new() };
         assert_eq!(addressed(&world, DOUBLE), expected);
     }
-    assert_eq!(double_facts(&world).pointer_type, acacia_ui_api::UiPointerType::Touch);
+    assert_eq!(double_facts(&world).pointer_type, acacia_ui_api::UIPointerType::Touch);
 }

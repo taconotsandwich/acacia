@@ -4,12 +4,12 @@
 
 use crate::native::{HostRequest, PresentationOperation};
 use crate::ui::{
-    UiBindingId, UiCollectionChangeData, UiCollectionFieldId, UiCollectionId, UiCollectionKeyKind, UiCommandError,
-    UiCommandResult, UiCommandResultValue, UiCommandResultValueData, UiDirectResult, UiDocumentInstanceId, UiElementId,
-    UiMessage, UiMessageRootKind, UiMessageWriter, UiPresentationCommandData, UiPropertyId, UiPropertyValueData,
-    UiStateId, UiValueData,
+    UIBindingId, UICollectionChangeData, UICollectionFieldId, UICollectionId, UICollectionKeyKind, UICommandError,
+    UICommandResult, UICommandResultValue, UICommandResultValueData, UIDirectResult, UIDocumentInstanceId, UIElementId,
+    UIMessage, UIMessageRootKind, UIMessageWriter, UIPresentationCommandData, UIPropertyId, UIPropertyValueData,
+    UIStateId, UIValueData,
     presentation::{
-        UiBindingWrite, UiCollectionChange, UiCollectionField, UiCollectionKey, UiCollectionRecord, UiValue,
+        UIBindingWrite, UICollectionChange, UICollectionField, UICollectionKey, UICollectionRecord, UIValue,
     },
 };
 use crate::{EditorGui, EditorPluginSession, EditorWindow, UIPresentation, editor_window, json};
@@ -30,15 +30,15 @@ impl EditorWindow for WriterWindow {
     }
 }
 
-const ELEMENT: UiElementId = UiElementId::new(7, 1);
-const INSTANCE: UiDocumentInstanceId = UiDocumentInstanceId::new(9);
+const ELEMENT: UIElementId = UIElementId::new(7, 1);
+const INSTANCE: UIDocumentInstanceId = UIDocumentInstanceId::new(9);
 
 fn presentation() -> UIPresentation {
     GUI.with(|held| held.borrow().as_ref().unwrap().presentation().unwrap().unwrap())
 }
 
-fn row(key: impl Into<UiCollectionKey>, label: &str) -> UiCollectionRecord {
-    UiCollectionRecord::new(key, vec![UiCollectionField::new("label", label)])
+fn row(key: impl Into<UICollectionKey>, label: &str) -> UICollectionRecord {
+    UICollectionRecord::new(key, vec![UICollectionField::new("label", label)])
 }
 
 #[acacia_script_rs::editor::menu_item("Tests/Presentation Writes")]
@@ -47,31 +47,31 @@ fn writes() {
         let ui = presentation();
         assert!(ui.set_class(ELEMENT, "armed", true)?);
         let state = ui.resolve_state("hot")?;
-        assert_eq!(state, UiStateId::new(5));
+        assert_eq!(state, UIStateId::new(5));
         assert!(ui.set_state(ELEMENT, state, true)?);
         assert!(ui.set_binding("caption", "managed title")?);
         assert!(ui.apply_bindings(&[
-            UiBindingWrite::new("first", 3_i64),
-            UiBindingWrite::new("second", "two"),
+            UIBindingWrite::new("first", 3_i64),
+            UIBindingWrite::new("second", "two"),
         ])?);
         assert!(ui.replace_collection("rows", &[row(4_i64, "four"), row("text", "text")])?);
         assert!(ui.apply_collection_diff(
             "rows",
             &[
-                UiCollectionChange::Insert {
+                UICollectionChange::Insert {
                     record: row("new", "inserted"),
                     after: Some(4_i64.into()),
                 },
-                UiCollectionChange::Update {
+                UICollectionChange::Update {
                     key: "text".into(),
-                    fields: vec![UiCollectionField::new("label", "updated")],
+                    fields: vec![UICollectionField::new("label", "updated")],
                 },
-                UiCollectionChange::Move {
+                UICollectionChange::Move {
                     key: "new".into(),
                     after: None,
                 },
-                UiCollectionChange::Remove(4_i64.into()),
-                UiCollectionChange::Clear,
+                UICollectionChange::Remove(4_i64.into()),
+                UICollectionChange::Clear,
             ],
         )?);
         assert!(ui.set_number(ELEMENT, 0.5)?);
@@ -88,9 +88,9 @@ fn refusals() {
     let outcome = (|| {
         let ui = presentation();
         assert!(!ui.set_text(ELEMENT, "refused")?);
-        assert_eq!(ui.last_command_error(), Some(UiCommandError::UnknownElement));
+        assert_eq!(ui.last_command_error(), Some(UICommandError::UnknownElement));
         assert!(!ui.set_number(ELEMENT, 7.0)?);
-        assert_eq!(ui.last_command_error(), Some(UiCommandError::UnknownElement));
+        assert_eq!(ui.last_command_error(), Some(UICommandError::UnknownElement));
         assert!(ui.resolve_state("hot").is_err());
         Ok(())
     })();
@@ -107,9 +107,9 @@ fn bad_arguments() {
         assert!(
             ui.replace_collection(
                 "rows",
-                &[UiCollectionRecord::new(
+                &[UICollectionRecord::new(
                     1_i64,
-                    vec![UiCollectionField::new("value", f64::INFINITY)],
+                    vec![UICollectionField::new("value", f64::INFINITY)],
                 )],
             )
             .is_err()
@@ -125,9 +125,9 @@ fn unmounted() {
     let outcome = (|| {
         let ui = presentation();
         assert!(!ui.set_binding("caption", true)?);
-        assert!(!ui.apply_bindings(&[UiBindingWrite::new("first", true)])?);
+        assert!(!ui.apply_bindings(&[UIBindingWrite::new("first", true)])?);
         assert!(!ui.replace_collection("rows", &[])?);
-        assert!(!ui.apply_collection_diff("rows", &[UiCollectionChange::Clear])?);
+        assert!(!ui.apply_collection_diff("rows", &[UICollectionChange::Clear])?);
         Ok(())
     })();
     OUTCOME.with(|held| *held.borrow_mut() = Some(outcome));
@@ -144,28 +144,28 @@ pub(super) enum Host {
 }
 
 pub(super) fn answer(host: Host, message: &[u8]) -> Vec<u8> {
-    let parsed = UiMessage::parse(message).unwrap();
+    let parsed = UIMessage::parse(message).unwrap();
     let commands = parsed.presentation_commands().unwrap();
     let id = commands[0].command().unwrap();
     let result = match (host, commands[0].data().unwrap()) {
-        (Host::Unmounted, UiPresentationCommandData::TryGetDocumentInstance(_)) => {
-            UiCommandResult::refused(id, UiCommandError::StaleGeneration)
+        (Host::Unmounted, UIPresentationCommandData::TryGetDocumentInstance(_)) => {
+            UICommandResult::refused(id, UICommandError::StaleGeneration)
         }
-        (_, UiPresentationCommandData::TryGetDocumentInstance(_)) => UiCommandResult::served(
+        (_, UIPresentationCommandData::TryGetDocumentInstance(_)) => UICommandResult::served(
             id,
-            UiCommandResultValue::new(UiCommandResultValueData::DocumentInstance(INSTANCE)),
+            UICommandResultValue::new(UICommandResultValueData::DocumentInstance(INSTANCE)),
         ),
-        (Host::Refuses, _) => UiCommandResult::refused(id, UiCommandError::UnknownElement),
-        (Host::Takes, UiPresentationCommandData::ResolveState(_)) => UiCommandResult::served(
+        (Host::Refuses, _) => UICommandResult::refused(id, UICommandError::UnknownElement),
+        (Host::Takes, UIPresentationCommandData::ResolveState(_)) => UICommandResult::served(
             id,
-            UiCommandResultValue::new(UiCommandResultValueData::State(UiStateId::new(5))),
+            UICommandResultValue::new(UICommandResultValueData::State(UIStateId::new(5))),
         ),
-        (Host::Takes, _) => UiCommandResult::served(id, UiCommandResultValue::none()),
+        (Host::Takes, _) => UICommandResult::served(id, UICommandResultValue::none()),
         (Host::Unmounted, data) => panic!("a write reached an unmounted canvas: {data:?}"),
     };
-    let mut writer = UiMessageWriter::new(UiMessageRootKind::DirectResult);
+    let mut writer = UIMessageWriter::new(UIMessageRootKind::DirectResult);
     let results = writer.push_list(&[result]).unwrap();
-    writer.finish(&UiDirectResult { results }).unwrap()
+    writer.finish(&UIDirectResult { results }).unwrap()
 }
 
 /// Run the menu item in a window on a canvas, returning every command message
@@ -186,12 +186,12 @@ fn sent_by(host: Host, command: &str) -> Vec<Vec<u8>> {
             operation: PresentationOperation::ReadActions { .. },
             ..
         } => {
-            let bytes = UiMessageWriter::new(UiMessageRootKind::ActionBatch)
-                .finish(&crate::ui::UiActionBatch {
-                    first_cursor: crate::ui::UiActionCursor::new(0),
-                    next_cursor: crate::ui::UiActionCursor::new(0),
-                    error: crate::ui::UiOptionActionReadError::none(),
-                    events: crate::ui::UiSliceRef::EMPTY,
+            let bytes = UIMessageWriter::new(UIMessageRootKind::ActionBatch)
+                .finish(&crate::ui::UIActionBatch {
+                    first_cursor: crate::ui::UIActionCursor::new(0),
+                    next_cursor: crate::ui::UIActionCursor::new(0),
+                    error: crate::ui::UIOptionActionReadError::none(),
+                    events: crate::ui::UISliceRef::EMPTY,
                 })
                 .unwrap();
             Ok(json!(bytes))
@@ -214,10 +214,10 @@ fn sent_by(host: Host, command: &str) -> Vec<Vec<u8>> {
     sent.into_iter()
         .filter(|message| {
             !matches!(
-                UiMessage::parse(message).unwrap().presentation_commands().unwrap()[0]
+                UIMessage::parse(message).unwrap().presentation_commands().unwrap()[0]
                     .data()
                     .unwrap(),
-                UiPresentationCommandData::TryGetDocumentInstance(_)
+                UIPresentationCommandData::TryGetDocumentInstance(_)
             )
         })
         .collect()
@@ -226,104 +226,104 @@ fn sent_by(host: Host, command: &str) -> Vec<Vec<u8>> {
 #[test]
 fn writes_put_the_canonical_commands_on_the_wire() {
     let sent = sent_by(Host::Takes, "menu:Tests/Presentation Writes");
-    let messages: Vec<UiMessage<'_>> = sent.iter().map(|message| UiMessage::parse(message).unwrap()).collect();
-    let commands: Vec<UiPresentationCommandData> = messages
+    let messages: Vec<UIMessage<'_>> = sent.iter().map(|message| UIMessage::parse(message).unwrap()).collect();
+    let commands: Vec<UIPresentationCommandData> = messages
         .iter()
         .map(|message| message.presentation_commands().unwrap()[0].data().unwrap())
         .collect();
     assert_eq!(commands.len(), 11);
 
-    let UiPresentationCommandData::TrySetClass(class) = commands[0] else {
+    let UIPresentationCommandData::TrySetClass(class) = commands[0] else {
         panic!("{:?}", commands[0]);
     };
     assert_eq!(messages[0].string(class.class), Ok("armed"));
     assert!(class.enabled.get());
 
-    let UiPresentationCommandData::ResolveState(name) = commands[1] else {
+    let UIPresentationCommandData::ResolveState(name) = commands[1] else {
         panic!("{:?}", commands[1]);
     };
     assert_eq!(messages[1].string(name.name), Ok("hot"));
-    let UiPresentationCommandData::TrySetState(state) = commands[2] else {
+    let UIPresentationCommandData::TrySetState(state) = commands[2] else {
         panic!("{:?}", commands[2]);
     };
-    assert_eq!(state.state, UiStateId::new(5));
+    assert_eq!(state.state, UIStateId::new(5));
     assert!(state.enabled.get());
 
-    let UiPresentationCommandData::TrySetBinding(binding) = commands[3] else {
+    let UIPresentationCommandData::TrySetBinding(binding) = commands[3] else {
         panic!("{:?}", commands[3]);
     };
     assert_eq!(binding.document_instance, INSTANCE);
-    assert_eq!(binding.binding, UiBindingId::from_name("caption"));
-    let UiValueData::Text(title) = binding.value.data().unwrap() else {
+    assert_eq!(binding.binding, UIBindingId::from_name("caption"));
+    let UIValueData::Text(title) = binding.value.data().unwrap() else {
         panic!("{:?}", binding.value);
     };
     assert_eq!(messages[3].string(title), Ok("managed title"));
 
-    let UiPresentationCommandData::ApplyBindings(bindings) = commands[4] else {
+    let UIPresentationCommandData::ApplyBindings(bindings) = commands[4] else {
         panic!("{:?}", commands[4]);
     };
     let updates = messages[4].list(bindings.updates).unwrap();
-    assert_eq!(updates[0].binding, UiBindingId::from_name("first"));
-    assert!(matches!(updates[0].value.data().unwrap(), UiValueData::Integer(3)));
-    let UiValueData::Text(second) = updates[1].value.data().unwrap() else {
+    assert_eq!(updates[0].binding, UIBindingId::from_name("first"));
+    assert!(matches!(updates[0].value.data().unwrap(), UIValueData::Integer(3)));
+    let UIValueData::Text(second) = updates[1].value.data().unwrap() else {
         panic!("{:?}", updates[1].value);
     };
     assert_eq!(messages[4].string(second), Ok("two"));
 
-    let UiPresentationCommandData::ReplaceCollection(replace) = commands[5] else {
+    let UIPresentationCommandData::ReplaceCollection(replace) = commands[5] else {
         panic!("{:?}", commands[5]);
     };
-    assert_eq!(replace.collection, UiCollectionId::from_name("rows"));
+    assert_eq!(replace.collection, UICollectionId::from_name("rows"));
     let records = messages[5].list(replace.records).unwrap();
-    assert_eq!(records[0].key.kind, UiCollectionKeyKind::Integer);
+    assert_eq!(records[0].key.kind, UICollectionKeyKind::Integer);
     assert_eq!(records[0].key.integer, 4);
-    assert_eq!(records[1].key.kind, UiCollectionKeyKind::Text);
+    assert_eq!(records[1].key.kind, UICollectionKeyKind::Text);
     assert_eq!(messages[5].string(records[1].key.text), Ok("text"));
     assert!(!records[0].parent.is_present());
     let fields = messages[5].list(records[0].fields).unwrap();
-    assert_eq!(fields[0].field, UiCollectionFieldId::from_name("label"));
+    assert_eq!(fields[0].field, UICollectionFieldId::from_name("label"));
 
-    let UiPresentationCommandData::ApplyCollectionDiff(diff) = commands[6] else {
+    let UIPresentationCommandData::ApplyCollectionDiff(diff) = commands[6] else {
         panic!("{:?}", commands[6]);
     };
     let changes = messages[6].list(diff.changes).unwrap();
-    let UiCollectionChangeData::Insert(insert) = changes[0].data().unwrap() else {
+    let UICollectionChangeData::Insert(insert) = changes[0].data().unwrap() else {
         panic!("{:?}", changes[0]);
     };
     assert_eq!(insert.after_key.get().unwrap().integer, 4);
     assert_eq!(messages[6].string(insert.record.key.text), Ok("new"));
-    let UiCollectionChangeData::Update(update) = changes[1].data().unwrap() else {
+    let UICollectionChangeData::Update(update) = changes[1].data().unwrap() else {
         panic!("{:?}", changes[1]);
     };
     assert_eq!(messages[6].string(update.key.text), Ok("text"));
     assert_eq!(messages[6].list(update.fields).unwrap().len(), 1);
-    let UiCollectionChangeData::Move(moved) = changes[2].data().unwrap() else {
+    let UICollectionChangeData::Move(moved) = changes[2].data().unwrap() else {
         panic!("{:?}", changes[2]);
     };
     assert!(!moved.after_key.is_present());
-    let UiCollectionChangeData::Remove(removed) = changes[3].data().unwrap() else {
+    let UICollectionChangeData::Remove(removed) = changes[3].data().unwrap() else {
         panic!("{:?}", changes[3]);
     };
     assert_eq!(removed.integer, 4);
-    assert!(matches!(changes[4].data().unwrap(), UiCollectionChangeData::Clear));
+    assert!(matches!(changes[4].data().unwrap(), UICollectionChangeData::Clear));
 
     let typed = |index: usize| {
-        let UiPresentationCommandData::WriteControlProperty(set) = commands[index] else {
+        let UIPresentationCommandData::WriteControlProperty(set) = commands[index] else {
             panic!("{:?}", commands[index]);
         };
         assert_eq!(set.element, ELEMENT);
         (set.property, set.value.data().unwrap())
     };
     let (property, value) = typed(7);
-    assert_eq!(property, UiPropertyId::VALUE);
-    assert!(matches!(value, UiPropertyValueData::Number(number) if number == 0.5));
+    assert_eq!(property, UIPropertyId::VALUE);
+    assert!(matches!(value, UIPropertyValueData::Number(number) if number == 0.5));
     for (index, expected) in [
-        (8, (UiPropertyId::CHECKED, true)),
-        (9, (UiPropertyId::ENABLED, false)),
-        (10, (UiPropertyId::VISIBLE, false)),
+        (8, (UIPropertyId::CHECKED, true)),
+        (9, (UIPropertyId::ENABLED, false)),
+        (10, (UIPropertyId::VISIBLE, false)),
     ] {
         let (property, value) = typed(index);
-        let UiPropertyValueData::Boolean(flag) = value else {
+        let UIPropertyValueData::Boolean(flag) = value else {
             panic!("{value:?}");
         };
         assert_eq!((property, flag.get()), expected);
@@ -347,10 +347,10 @@ fn document_writes_on_an_unmounted_canvas_are_refused() {
 
 #[test]
 fn owned_values_convert_from_their_plain_spellings() {
-    assert_eq!(UiValue::from("text"), UiValue::Text("text".into()));
-    assert_eq!(UiCollectionKey::from(3_i64), UiCollectionKey::Integer(3));
+    assert_eq!(UIValue::from("text"), UIValue::Text("text".into()));
+    assert_eq!(UICollectionKey::from(3_i64), UICollectionKey::Integer(3));
     assert_eq!(
-        UiCollectionKey::from("key".to_string()),
-        UiCollectionKey::Text("key".into())
+        UICollectionKey::from("key".to_string()),
+        UICollectionKey::Text("key".into())
     );
 }

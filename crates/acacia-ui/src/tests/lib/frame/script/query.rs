@@ -13,8 +13,8 @@ const ROWS: &str = concat!(
 
 /// The elements a served `FindAll` answered, read out of the snapshot's own
 /// arena.
-fn served_elements(world: &World, command: UiCommandId) -> Vec<UiElementId> {
-    let UiCommandResultValueData::Elements(list) = served(world, command) else {
+fn served_elements(world: &World, command: UICommandId) -> Vec<UIElementId> {
+    let UICommandResultValueData::Elements(list) = served(world, command) else {
         panic!("expected an element list");
     };
     arena_slice(snapshot(world).arena(), list)
@@ -23,12 +23,12 @@ fn served_elements(world: &World, command: UiCommandId) -> Vec<UiElementId> {
 
 /// One `FindAll` command for `selector`, written into `writer`'s arena.
 fn find_all_command(
-    writer: &mut acacia_ui_api::UiMessageWriter,
-    document_instance: acacia_ui_api::UiDocumentInstanceId,
+    writer: &mut acacia_ui_api::UIMessageWriter,
+    document_instance: acacia_ui_api::UIDocumentInstanceId,
     selector: &str,
-) -> acacia_ui_api::UiPresentationCommandData {
-    acacia_ui_api::UiPresentationCommandData::FindAll(acacia_ui_api::UiCommandFindAll {
-        command: UiCommandId::new(1),
+) -> acacia_ui_api::UIPresentationCommandData {
+    acacia_ui_api::UIPresentationCommandData::FindAll(acacia_ui_api::UICommandFindAll {
+        command: UICommandId::new(1),
         document_instance,
         selector: writer.push_str(selector).unwrap(),
     })
@@ -56,7 +56,7 @@ fn find_all_answers_every_match_in_document_order() {
     );
     assert_eq!(
         served(&world, nothing),
-        UiCommandResultValueData::Elements(acacia_ui_api::UiSliceRef::EMPTY),
+        UICommandResultValueData::Elements(acacia_ui_api::UISliceRef::EMPTY),
         "a selector that matches nothing is served an empty list"
     );
 }
@@ -80,7 +80,7 @@ fn find_all_sees_the_writes_queued_before_it() {
 fn find_all_refuses_a_source_that_is_no_selector_and_a_document_that_is_absent() {
     let (mut world, canvas) = world(ROWS);
     let instance = collection_instance(&world, canvas);
-    let absent = acacia_ui_api::UiDocumentInstanceId::new(u64::MAX);
+    let absent = acacia_ui_api::UIDocumentInstanceId::new(u64::MAX);
     let (broken, foreign) = queue(&mut world, |commands| {
         (
             commands.find_all(instance, "label["),
@@ -88,8 +88,8 @@ fn find_all_refuses_a_source_that_is_no_selector_and_a_document_that_is_absent()
         )
     });
     frame(&mut world);
-    assert_eq!(refused(&world, broken), UiCommandError::WrongValueKind);
-    assert_eq!(refused(&world, foreign), UiCommandError::UnknownElement);
+    assert_eq!(refused(&world, broken), UICommandError::WrongValueKind);
+    assert_eq!(refused(&world, foreign), UICommandError::UnknownElement);
 }
 
 #[test]
@@ -98,10 +98,10 @@ fn a_direct_find_all_answer_owns_the_elements_it_names() {
     let instance = collection_instance(&world, canvas);
     let read = batch(|writer| vec![find_all_command(writer, instance, "label")]);
     let answer = crate::execute_presentation_message(&world, &read).expect("the batch decodes");
-    let message = acacia_ui_api::UiMessage::parse(&answer).expect("the answer is a message");
-    let root: acacia_ui_api::UiDirectResult = message.root().expect("a direct result");
+    let message = acacia_ui_api::UIMessage::parse(&answer).expect("the answer is a message");
+    let root: acacia_ui_api::UIDirectResult = message.root().expect("a direct result");
     let result = message.element(root.results, 0).expect("one result");
-    let UiCommandResultValueData::Elements(list) = result.value.data().expect("a value decodes")
+    let UICommandResultValueData::Elements(list) = result.value.data().expect("a value decodes")
     else {
         panic!("expected an element list");
     };
@@ -124,7 +124,7 @@ fn a_proxy_leaves_find_all_to_the_world() {
     assert_eq!(
         proxy.execute(&read),
         Err(UIProxyError::NeedsWorld(
-            acacia_ui_api::UiPresentationCommandKind::FindAll
+            acacia_ui_api::UIPresentationCommandKind::FindAll
         ))
     );
 }

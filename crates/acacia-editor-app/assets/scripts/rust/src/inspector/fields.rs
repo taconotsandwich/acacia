@@ -9,8 +9,8 @@ use crate::{
 };
 use acacia_editor::presentation::inspector::{FieldFeedback, InspectorPanel, InspectorRow};
 use acacia_editor::state::AssetEntry;
-use acacia_ui_api::{UiDocumentInstanceId, UiElementId};
-use acacia_ui_script::{UICollectionRows, UiPresentationCommands, UiPresentationSnapshot};
+use acacia_ui_api::{UIDocumentInstanceId, UIElementId};
+use acacia_ui_script::{UICollectionRows, UIPresentationCommands, UIPresentationSnapshot};
 
 /// The in-list Add Component button, which the component picker opens over.
 const ADD: &str = "inspector-add";
@@ -29,7 +29,7 @@ pub struct Fields {
 }
 
 impl Fields {
-    pub fn poll(&mut self, snapshot: &UiPresentationSnapshot) -> Vec<UiElementId> {
+    pub fn poll(&mut self, snapshot: &UIPresentationSnapshot) -> Vec<UIElementId> {
         let mut found = self.anchors.poll(snapshot);
         found.extend(self.icons.poll(snapshot));
         found.extend(self.ranges.poll(snapshot));
@@ -37,7 +37,7 @@ impl Fields {
         found
     }
 
-    pub fn clear(&mut self, commands: &mut UiPresentationCommands) {
+    pub fn clear(&mut self, commands: &mut UIPresentationCommands) {
         self.anchors.clear(commands);
         self.icons.clear(commands);
         self.ranges.clear(commands);
@@ -50,7 +50,7 @@ impl Fields {
     pub fn thumbnails(
         &self,
         canvas: acacia_core::Entity,
-        snapshot: &UiPresentationSnapshot,
+        snapshot: &UIPresentationSnapshot,
         elements: &Elements,
         project: &str,
     ) -> Vec<ThumbnailTarget> {
@@ -59,11 +59,11 @@ impl Fields {
     }
 
     /// The Add Component button in the action band, once it is mounted.
-    pub fn add_button(&self) -> Option<UiElementId> {
+    pub fn add_button(&self) -> Option<UIElementId> {
         self.anchors.get(ADD)
     }
 
-    pub fn observe(&mut self, snapshot: &UiPresentationSnapshot, elements: &Elements) -> bool {
+    pub fn observe(&mut self, snapshot: &UIPresentationSnapshot, elements: &Elements) -> bool {
         let viewport = elements
             .get("inspector-fields")
             .and_then(|id| snapshot.element(id))
@@ -79,8 +79,8 @@ impl Fields {
     #[allow(clippy::too_many_arguments)]
     pub fn publish(
         &mut self,
-        commands: &mut UiPresentationCommands,
-        document: UiDocumentInstanceId,
+        commands: &mut UIPresentationCommands,
+        document: UIDocumentInstanceId,
         panel: &InspectorPanel,
         feedback: &FieldFeedback,
         assets: &[AssetEntry],

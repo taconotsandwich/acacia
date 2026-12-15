@@ -54,17 +54,17 @@ fn a_record_carries_the_keys_its_element_has_selected() {
 
     let written = queue(&mut world, |commands| {
         commands.declare_access(tags);
-        let keys = [UiCollectionKey::integer(3), commands.text_key("amber")];
+        let keys = [UICollectionKey::integer(3), commands.text_key("amber")];
         commands.set_selected_keys(tags, &keys)
     });
     frame(&mut world);
 
-    assert_eq!(served(&world, written), UiCommandResultValueData::None);
+    assert_eq!(served(&world, written), UICommandResultValueData::None);
     let published = snapshot(&world);
     let record = published.element(tags).expect("the element is declared");
     let keys = published.selected_keys(record);
     assert_eq!(keys.len(), 2);
-    assert_eq!(keys[0], UiCollectionKey::integer(3));
+    assert_eq!(keys[0], UICollectionKey::integer(3));
     assert_eq!(arena_str(published.arena(), keys[1].text), Some("amber"));
 }
 
@@ -79,7 +79,7 @@ fn a_record_carries_how_far_its_element_has_scrolled() {
     });
     frame(&mut world);
 
-    assert_eq!(served(&world, scrolled), UiCommandResultValueData::None);
+    assert_eq!(served(&world, scrolled), UICommandResultValueData::None);
     let published = snapshot(&world);
     let record = published.element(view).expect("the element is declared");
     assert_eq!([record.scroll_x, record.scroll_y], [0.0, 30.0]);

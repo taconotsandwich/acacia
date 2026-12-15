@@ -1,5 +1,5 @@
 use super::*;
-use acacia_ui_api::UiSelectionMode;
+use acacia_ui_api::UISelectionMode;
 use acacia_ui_mount::MountedSelection;
 
 pub(super) fn projected_row_root(view: MountedDom<'_>, view_element: u32, target: u32) -> Option<u32> {
@@ -18,7 +18,7 @@ pub(super) fn select(
     state: &mut MountedUIInstance,
     stream: Option<&mut UIActionSink<'_>>,
     canvas: acacia_core::Entity,
-    modifiers: acacia_ui_api::UiActionModifiers,
+    modifiers: acacia_ui_api::UIActionModifiers,
     target: u32,
     navigation: bool,
 ) {
@@ -35,12 +35,12 @@ pub(super) fn select(
     if nearest_interactive_control(state.view(), target).is_some_and(|control| control != root) {
         return;
     }
-    let mode = UiSelectionMode::for_element(
+    let mode = UISelectionMode::for_element(
         &state.view().node(element).tag,
         state.value_at(element, acacia_ui_api::SELECTION_MODE_ATTRIBUTE),
         state.value_at(element, "multiple"),
     );
-    if mode == UiSelectionMode::None {
+    if mode == UISelectionMode::None {
         return;
     }
     let key = state
@@ -48,15 +48,15 @@ pub(super) fn select(
         .live_node(root)
         .and_then(|node| node.state().item_key.clone())
         .expect("projected key");
-    let control = modifiers.contains(acacia_ui_api::UiActionModifiers::CONTROL)
-        || modifiers.contains(acacia_ui_api::UiActionModifiers::META);
-    let shift = modifiers.contains(acacia_ui_api::UiActionModifiers::SHIFT);
+    let control = modifiers.contains(acacia_ui_api::UIActionModifiers::CONTROL)
+        || modifiers.contains(acacia_ui_api::UIActionModifiers::META);
+    let shift = modifiers.contains(acacia_ui_api::UIActionModifiers::SHIFT);
     if navigation && control && !shift {
         return;
     }
     let keys = state.logical_keys(view);
     let mut selected = state.selection_at(element).keys.clone();
-    if mode == UiSelectionMode::Single {
+    if mode == UISelectionMode::Single {
         selected = vec![key.clone()];
     } else if shift {
         let anchor = state
@@ -100,7 +100,7 @@ pub(super) fn jump(
     state: &mut MountedUIInstance,
     mut stream: Option<&mut UIActionSink<'_>>,
     canvas: acacia_core::Entity,
-    modifiers: acacia_ui_api::UiActionModifiers,
+    modifiers: acacia_ui_api::UIActionModifiers,
     op: Option<StepOp>,
 ) -> bool {
     let Some(op) = op else {

@@ -8,13 +8,13 @@ Package: `acacia-ui`. Zone: runtime.
 
 ## Responsibilities
 
-- Reads `UiInputWindowFrame`s from `UiInputPort` and routes their ordered pointer and key steps across a window's canvases, mounted canvases included.
+- Reads `UIInputWindowFrame`s from `UIInputPort` and routes their ordered pointer and key steps across a window's canvases, mounted canvases included.
 - Binds each pressed pointer to the element it pressed, and decides what a press, release, drag, wheel or pan means there.
 - Drives native controls, text fields (keys, selection, IME claims,
   clipboard), selects, trees, tables, tabs and split views. A select with
   `appearance: auto` and no `multiple` opens the OS picker through
   `WindowMenus` where menus are native, its authored picker elsewhere.
-- Publishes semantic actions and reports focus, text input, modal state and cursor requests back onto the port as `UiWindowReport`s.
+- Publishes semantic actions and reports focus, text input, modal state and cursor requests back onto the port as `UIWindowReport`s.
 - Holds what a cancelable event goes on to do while a listener may cancel it, and runs it once none did.
 - Carries out platform accessibility requests through the same reducers a pointer and keyboard use.
 - Opens the in-engine on-screen keyboard for controller text entry.
@@ -57,7 +57,7 @@ Package: `acacia-ui`. Zone: runtime.
 
 ## Invariants and decisions
 
-1. Input arrives only through `UiInputPort`; the crate reads no device
+1. Input arrives only through `UIInputPort`; the crate reads no device
    and links `acacia-input` only under `test-support`.
 2. The UI never writes window cursor commands. It claims cursor
    ownership in its report, and `cursor: auto` over anything but a
@@ -70,7 +70,7 @@ Package: `acacia-ui`. Zone: runtime.
    reducers, text selection included, so a client cannot change what an
    ordinary interaction cannot. Node ids and text run positions resolve
    through `acacia-ui-mount`'s opaque table to generation-checked
-   `UiElementId` handles; retired ids, inert nodes and a modal popup's
+   `UIElementId` handles; retired ids, inert nodes and a modal popup's
    background take no request.
 5. The modal rule is read in one place, `src/popup.rs` over the reach
    `systems::window_hit` gives: a menu takes the press that closes it and

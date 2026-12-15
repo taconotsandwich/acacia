@@ -17,7 +17,7 @@ pub(crate) fn collect(
         return Vec::new();
     };
     let collect_audio_cues = world
-        .get_resource::<acacia_ui_api::audio_cue::UiAudioCuePlayer>()
+        .get_resource::<acacia_ui_api::audio_cue::UIAudioCuePlayer>()
         .is_some_and(|player| player.has_port());
     let mut references = Vec::new();
     let mut uses_fonts = scene.nodes.iter().any(|node| {

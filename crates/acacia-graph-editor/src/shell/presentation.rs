@@ -3,8 +3,8 @@ use std::collections::BTreeSet;
 
 use crate::graph_projection::minimap_fit_region;
 use acacia_editor::state::AssetEntry;
-use acacia_ui_api::UiDocumentInstanceId;
-use acacia_ui_script::{UICollectionRow, UICollectionRows, UiPresentationCommands};
+use acacia_ui_api::UIDocumentInstanceId;
+use acacia_ui_script::{UICollectionRow, UICollectionRows, UIPresentationCommands};
 
 use super::{Graph, geometry, regions, rows, side};
 use acacia_editor_ui::{
@@ -51,8 +51,8 @@ pub(super) fn item_style_fields(
 impl Graph {
     pub fn publish(
         &mut self,
-        commands: &mut UiPresentationCommands,
-        document: UiDocumentInstanceId,
+        commands: &mut UIPresentationCommands,
+        document: UIDocumentInstanceId,
         generation: u32,
         assets: &[AssetEntry],
         elements: &Elements,

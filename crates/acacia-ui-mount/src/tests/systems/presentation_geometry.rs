@@ -21,8 +21,8 @@ fn an_identity_this_mount_never_handed_out_is_refused_rather_than_placed() {
     let (world, entity) = input_canvas_scaled(GEOMETRY_DOC, 200, 200, 1.0);
     let state = canvas(&world, entity);
     assert_eq!(
-        crate::presentation_element_rect(&world, &state, acacia_ui_api::UiElementId::NONE),
-        Err(acacia_ui_api::UiCommandError::UnknownElement),
+        crate::presentation_element_rect(&world, &state, acacia_ui_api::UIElementId::NONE),
+        Err(acacia_ui_api::UICommandError::UnknownElement),
         "a box is answered for an element of this mount or not at all"
     );
 }
@@ -62,7 +62,7 @@ input { width: 20px; height: 20px; }
     let second = state.element_handle("second").expect("authored id");
     assert_eq!(
         crate::try_presentation_focus(state, None, entity, first),
-        Err(acacia_ui_api::UiCommandError::PropertyNotWritable),
+        Err(acacia_ui_api::UICommandError::PropertyNotWritable),
         "a hidden element cannot be focused"
     );
     assert_eq!(
@@ -70,7 +70,7 @@ input { width: 20px; height: 20px; }
             state,
             None,
             entity,
-            acacia_ui_api::UiFocusDirection::Next
+            acacia_ui_api::UIFocusDirection::Next
         ),
         Some(second),
         "sequential movement skips what nothing draws"

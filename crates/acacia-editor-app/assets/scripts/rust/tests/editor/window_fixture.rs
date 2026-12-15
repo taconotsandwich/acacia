@@ -8,7 +8,7 @@ use acacia_editor_host::managed_editor::{
     presentation::EditorDeclarationSnapshot,
 };
 use acacia_editor_ui::{authoring::EditorAuthoring, dock::EditorDock};
-use acacia_ui_api::UiElementId;
+use acacia_ui_api::UIElementId;
 
 #[derive(Clone, Copy)]
 pub(super) enum Backend {
@@ -48,11 +48,11 @@ impl WindowEditor {
         read(store.get(self.canvas).unwrap())
     }
 
-    pub fn element(&self, id: &str) -> UiElementId {
+    pub fn element(&self, id: &str) -> UIElementId {
         self.read(|document| document.element_handle(id).unwrap())
     }
 
-    pub fn rect(&self, id: &str) -> acacia_ui_api::UiElementRect {
+    pub fn rect(&self, id: &str) -> acacia_ui_api::UIElementRect {
         let element = self.element(id);
         self.read(|document| acacia_ui_mount::presentation_element_rect(&self.app.world, document, element))
             .unwrap()

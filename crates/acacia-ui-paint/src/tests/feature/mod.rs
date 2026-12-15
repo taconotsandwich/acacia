@@ -308,7 +308,7 @@ fn plain_batch() -> UIBatch {
         instance_count: 1,
         clip: crate::ClipId::ROOT,
         image_source: None,
-        image_sampler: acacia_ui_api::UiImageSampler::default(),
+        image_sampler: acacia_ui_api::UIImageSampler::default(),
         transform: None,
         view_slot: 0,
     }

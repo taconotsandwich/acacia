@@ -1,9 +1,9 @@
 use super::routing::route_window;
 use super::*;
 
-/// Routes every window's frame from [`UiInputPort`] through the canvases
+/// Routes every window's frame from [`UIInputPort`] through the canvases
 /// mounted on it, publishes context & cursor ownership reports back onto
-/// [`UiInputPort`], and runs UI accessibility requests.
+/// [`UIInputPort`], and runs UI accessibility requests.
 pub fn ui_input_system(world: &mut World) {
     acacia_ui_mount::systems::selection_actions::flush_world(world);
     if world.get_resource::<UIPointerCapture>().is_none() {
@@ -20,7 +20,7 @@ pub fn ui_input_system(world: &mut World) {
     select::poll_native_results(world);
     ui_event_dispatch_system(world);
 
-    let mut port = world.remove_resource::<UiInputPort>().unwrap_or_default();
+    let mut port = world.remove_resource::<UIInputPort>().unwrap_or_default();
     if let Some(store) = world.get_resource_mut::<UIDocumentStore>() {
         for (&entity, state) in store.iter_mut() {
             if !state.forgotten_gesture_nodes.is_empty() {
@@ -86,7 +86,7 @@ pub fn ui_input_system(world: &mut World) {
         apply_pending_text_edits(world, &order, &pending_text_edits);
     }
 
-    let still_held: Vec<(WindowId, &[UiPointerId])> = answers
+    let still_held: Vec<(WindowId, &[UIPointerId])> = answers
         .iter()
         .map(|answer| (answer.window, answer.held.as_slice()))
         .collect();
@@ -117,7 +117,7 @@ pub fn ui_input_system(world: &mut World) {
     }
 
     let reports = build_window_reports(world, &order);
-    if let Some(port) = world.get_resource_mut::<UiInputPort>() {
+    if let Some(port) = world.get_resource_mut::<UIInputPort>() {
         port.submit_reports(reports);
     }
 
@@ -128,18 +128,18 @@ pub fn ui_input_system(world: &mut World) {
     ui_event_dispatch_system(world);
 }
 
-/// Refreshes [`UiWindowReport`] context claims (focus, text input, modal state)
+/// Refreshes [`UIWindowReport`] context claims (focus, text input, modal state)
 /// after `Update`/`LateUpdate` layout, popups, or script focus updates, while
 /// preserving each window's settled hover cursor request.
 pub fn publish_ui_context_claims(world: &mut World) {
     let order = acacia_ui_mount::systems::mount::routing_order(world);
     let reports = build_window_reports(world, &order);
-    if let Some(port) = world.get_resource_mut::<UiInputPort>() {
+    if let Some(port) = world.get_resource_mut::<UIInputPort>() {
         port.submit_reports(reports);
     }
 }
 
-fn build_window_reports(world: &World, order: &[(WindowId, Vec<acacia_core::Entity>)]) -> Vec<UiWindowReport> {
+fn build_window_reports(world: &World, order: &[(WindowId, Vec<acacia_core::Entity>)]) -> Vec<UIWindowReport> {
     let Some(store) = world.get_resource::<UIDocumentStore>() else {
         return Vec::new();
     };
@@ -175,7 +175,7 @@ fn build_window_reports(world: &World, order: &[(WindowId, Vec<acacia_core::Enti
                 .unwrap_or_default();
             let (claims_all_keys, claimed_keys) = focused_key_claims(answering);
             let (owns_pointer, cursor_request) = cursors.as_deref().map_or((false, None), |map| map.get(*window));
-            UiWindowReport {
+            UIWindowReport {
                 window: window.0,
                 focused,
                 modal_active,
@@ -210,7 +210,7 @@ impl StoreCanvasesExt for UIDocumentStore {
 fn apply_pending_text_edits(
     world: &World,
     order: &[(WindowId, Vec<acacia_core::Entity>)],
-    edits: &[(u64, acacia_ui_api::input_port::UiInputTextEditCommand)],
+    edits: &[(u64, acacia_ui_api::input_port::UIInputTextEditCommand)],
 ) {
     let resources = world.resources();
     let Some(mut store) = resources.borrow_mut::<UIDocumentStore>() else {
@@ -297,20 +297,20 @@ fn request_tooltip_frame(world: &World, time: Option<&acacia_app::Time>) {
 /// What one window's routing pass leaves for that window to be told.
 pub(super) struct WindowAnswer {
     pub(super) window: WindowId,
-    pub(super) held: Vec<UiPointerId>,
+    pub(super) held: Vec<UIPointerId>,
     pub(super) any_focused_input: bool,
     pub(super) candidate_area: Option<acacia_core::Rect>,
     pub(super) owns_pointer: bool,
-    pub(super) cursor_request: Option<UiCursorRequest>,
+    pub(super) cursor_request: Option<UICursorRequest>,
     pub(super) focus_took: Option<acacia_core::Entity>,
     pub(super) hover_stale: bool,
-    pub(super) text_input_purpose: acacia_ui_api::input_port::UiTextInputPurpose,
+    pub(super) text_input_purpose: acacia_ui_api::input_port::UITextInputPurpose,
     pub(super) cancel_unconsumed: bool,
     pub(super) osk_keys: Vec<String>,
     pub(super) osk_open: Option<(
         acacia_core::Entity,
-        acacia_ui_api::UiElementId,
+        acacia_ui_api::UIElementId,
         u32,
-        acacia_ui_api::input_port::UiTextInputPurpose,
+        acacia_ui_api::input_port::UITextInputPurpose,
     )>,
 }

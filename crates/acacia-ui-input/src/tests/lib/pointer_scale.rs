@@ -4,7 +4,7 @@
 // Window input arrives in physical pixels (winit reports `CursorMoved` as a
 // `PhysicalPosition`, which the input backend stores verbatim in
 // `Mouse/Position`), while every public UI pointer surface -- the
-// `UiPointerFacts` a published action carries, `hit_test_canvas_at`, and the
+// `UIPointerFacts` a published action carries, `hit_test_canvas_at`, and the
 // `hit_test_canvas_from_window` entry point behind the scripting FFI's
 // `HitTestWindow` -- is logical. On a 2x window a physical `[20, 20]` pointer
 // must therefore reach the hit test as logical `[10, 10]`.
@@ -40,10 +40,10 @@ fn retina_window_pointer_routes_physical_input_as_logical_canvas_coordinates() {
 
     let stream = world.resource::<acacia_events::EngineEventQueue>();
     for kind in [
-        (UiEventId::Hover, UiEventPhase::Start),
-        (UiEventId::Press, UiEventPhase::Start),
-        (UiEventId::Press, UiEventPhase::End),
-        (UiEventId::Click, UiEventPhase::End),
+        (UIEventId::Hover, UIEventPhase::Start),
+        (UIEventId::Press, UIEventPhase::Start),
+        (UIEventId::Press, UIEventPhase::End),
+        (UIEventId::Click, UIEventPhase::End),
     ] {
         let actions = stream.ui_actions();
         let record = actions
@@ -102,7 +102,7 @@ fn unscaled_window_pointer_keeps_physical_and_logical_coordinates_aligned() {
     let actions = stream.ui_actions();
     let down = actions
         .iter()
-        .find(|record| record.event.what() == (UiEventId::Press, UiEventPhase::Start))
+        .find(|record| record.event.what() == (UIEventId::Press, UIEventPhase::Start))
         .expect("the pointer press should be published");
     assert_eq!(down.node, far);
     assert_eq!(pointer_window_position(down), [20.0, 20.0]);
@@ -111,7 +111,7 @@ fn unscaled_window_pointer_keeps_physical_and_logical_coordinates_aligned() {
 /// The logical window position one published pointer action reports.
 fn pointer_window_position(record: &acacia_ui_mount::action_events::UIActionRecord) -> [f32; 2] {
     match record.event.payload.data() {
-        Ok(UiActionPayloadData::Pointer(facts)) => [facts.window_x, facts.window_y],
+        Ok(UIActionPayloadData::Pointer(facts)) => [facts.window_x, facts.window_y],
         other => panic!("a pointer action must carry pointer facts, got {other:?}"),
     }
 }

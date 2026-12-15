@@ -10,7 +10,7 @@ use super::*;
 fn an_action_reaches_only_its_own_element_when_no_ancestor_listens() {
     let (mut world, [_, _, inner]) = nested(["", "", ""]);
 
-    let clicks = click(&mut world, UiEventId::Click);
+    let clicks = click(&mut world, UIEventId::Click);
 
     let inner_id = element(&world, inner);
     assert_eq!(clicks, [(inner, inner_id, inner_id)]);
@@ -25,7 +25,7 @@ pub(crate) fn a_listening_ancestor_receives_a_copy_naming_where_it_happened() {
 fn an_ancestor_hears_only_the_events_it_named() {
     let (mut world, [_, _, inner]) = nested([r#"acacia-on="click""#, "", ""]);
 
-    let presses = click(&mut world, UiEventId::Press);
+    let presses = click(&mut world, UIEventId::Press);
 
     let inner_id = element(&world, inner);
     assert_eq!(
@@ -43,7 +43,7 @@ fn listeners_are_reached_nearest_first() {
         "",
     ]);
 
-    let nodes: Vec<_> = click(&mut world, UiEventId::Click)
+    let nodes: Vec<_> = click(&mut world, UIEventId::Click)
         .into_iter()
         .map(|(node, ..)| node)
         .collect();
@@ -60,7 +60,7 @@ pub(crate) fn an_element_an_event_stops_at_hears_it_and_ends_the_way_up() {
 fn an_event_that_stops_where_it_happened_reaches_no_ancestor() {
     let (mut world, [_, _, inner]) = nested([r#"acacia-on="click""#, "", r#"acacia-on-stop="click""#]);
 
-    let nodes: Vec<_> = click(&mut world, UiEventId::Click)
+    let nodes: Vec<_> = click(&mut world, UIEventId::Click)
         .into_iter()
         .map(|(node, ..)| node)
         .collect();
@@ -72,7 +72,7 @@ fn an_event_that_stops_where_it_happened_reaches_no_ancestor() {
 fn an_ancestor_that_only_stops_an_event_receives_no_copy() {
     let (mut world, [_, _, inner]) = nested([r#"acacia-on="click""#, r#"acacia-on-stop="click""#, ""]);
 
-    let nodes: Vec<_> = click(&mut world, UiEventId::Click)
+    let nodes: Vec<_> = click(&mut world, UIEventId::Click)
         .into_iter()
         .map(|(node, ..)| node)
         .collect();
@@ -88,20 +88,20 @@ fn per_phase_listeners_and_stops_match_only_the_named_phase() {
         r#"acacia-on-stop="pointerdown""#,
     ]);
 
-    let _ = click(&mut world, UiEventId::Press);
+    let _ = click(&mut world, UIEventId::Press);
     let stream = world.resource::<acacia_events::EngineEventQueue>();
     let press_phases: Vec<_> = stream
         .current_frame_ui_actions()
         .into_iter()
-        .filter(|record| record.event.event == UiEventId::Press)
+        .filter(|record| record.event.event == UIEventId::Press)
         .map(|record| (record.node, record.event.phase))
         .collect();
     assert_eq!(
         press_phases,
         [
-            (inner, UiEventPhase::Start),
-            (inner, UiEventPhase::End),
-            (outer, UiEventPhase::End),
+            (inner, UIEventPhase::Start),
+            (inner, UIEventPhase::End),
+            (outer, UIEventPhase::End),
         ],
         "pointerdown stops at inner while pointerup still reaches outer"
     );
@@ -122,19 +122,19 @@ fn non_bubbling_pointerenter_and_pointerleave_do_not_bubble_to_acacia_on_ancesto
         .resource::<acacia_events::EngineEventQueue>()
         .current_frame_ui_actions()
         .into_iter()
-        .filter(|rec| rec.event.what() == (UiEventId::Hover, UiEventPhase::Start))
+        .filter(|rec| rec.event.what() == (UIEventId::Hover, UIEventPhase::Start))
         .map(|rec| (rec.node, rec.event.dispatch_phase, rec.event.origin))
         .collect();
     let inner_id = element(&world, inner);
     assert!(
         enters
             .iter()
-            .all(|&(node, phase, _)| !(node == outer && phase == acacia_ui_api::UiDispatchPhase::Bubble)),
+            .all(|&(node, phase, _)| !(node == outer && phase == acacia_ui_api::UIDispatchPhase::Bubble)),
         "pointerenter must not bubble to outer: {enters:?}"
     );
     assert!(
         enters.iter().any(|&(node, phase, origin)| {
-            node == middle && phase == acacia_ui_api::UiDispatchPhase::Capture && origin == inner_id
+            node == middle && phase == acacia_ui_api::UIDispatchPhase::Capture && origin == inner_id
         }),
         "pointerenter is still observable in capture phase: {enters:?}"
     );
@@ -145,14 +145,14 @@ fn non_bubbling_pointerenter_and_pointerleave_do_not_bubble_to_acacia_on_ancesto
     let moves: Vec<_> = stream
         .current_frame_ui_actions()
         .into_iter()
-        .filter(|rec| rec.event.what() == (UiEventId::Hover, UiEventPhase::Update))
+        .filter(|rec| rec.event.what() == (UIEventId::Hover, UIEventPhase::Update))
         .map(|rec| (rec.node, rec.event.dispatch_phase))
         .collect();
     assert_eq!(
         moves,
         [
-            (inner, acacia_ui_api::UiDispatchPhase::Target),
-            (outer, acacia_ui_api::UiDispatchPhase::Bubble),
+            (inner, acacia_ui_api::UIDispatchPhase::Target),
+            (outer, acacia_ui_api::UIDispatchPhase::Bubble),
         ]
     );
 }

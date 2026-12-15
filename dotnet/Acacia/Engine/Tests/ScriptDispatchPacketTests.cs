@@ -119,7 +119,7 @@ public sealed partial class ScriptDispatchPacketTests : IDisposable
     public void Dispose()
     {
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
-        UI.UiPresentation.RemoveNativeListenerForTests = null;
+        UI.UIPresentation.RemoveNativeListenerForTests = null;
 #endif
         ScriptDispatchPacket.OverlayBeginForTests = null;
         ScriptDispatchPacket.OverlayEndForTests = null;
@@ -128,100 +128,100 @@ public sealed partial class ScriptDispatchPacketTests : IDisposable
 
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
     [Fact]
-    public void DispatchUiEventContinuesAfterAnExceptionAndReturnsTheOutcome()
+    public void DispatchUIEventContinuesAfterAnExceptionAndReturnsTheOutcome()
     {
         int received = 0;
-        var faulting = new UI.UiListenerId(1);
-        var next = new UI.UiListenerId(2);
-        UI.UiPresentation.RegisterListenerForTests(
+        var faulting = new UI.UIListenerId(1);
+        var next = new UI.UIListenerId(2);
+        UI.UIPresentation.RegisterListenerForTests(
             faulting, _ => throw new InvalidOperationException("listener fixture"));
-        UI.UiPresentation.RegisterListenerForTests(next, evt =>
+        UI.UIPresentation.RegisterListenerForTests(next, evt =>
         {
             Assert.True(evt.Cancelable);
             Assert.False(evt.DefaultPrevented);
-            Assert.Equal(UI.UiDispatchPhase.Target, evt.DispatchPhase);
+            Assert.Equal(UI.UIDispatchPhase.Target, evt.DispatchPhase);
             evt.PreventDefault();
             evt.StopImmediatePropagation();
             received++;
         });
-        byte[] packet = UiDispatchRequest(faulting, next);
+        byte[] packet = UIDispatchRequest(faulting, next);
         Assert.Equal((uint)ScriptPacketStatus.Ok, Invoke(packet));
         var response = ScriptPacketWire.ReadHeader(packet);
         Assert.Equal(4U, response.PayloadLength);
         Assert.Equal(7U, BinaryPrimitives.ReadUInt32LittleEndian(packet.AsSpan((int)response.PayloadOffset)));
         Assert.Equal(1, received);
-        Assert.False(UI.UiPresentation.TryGetListener(faulting, false, out _));
-        Assert.False(UI.UiPresentation.TryGetListener(next, false, out _));
+        Assert.False(UI.UIPresentation.TryGetListener(faulting, false, out _));
+        Assert.False(UI.UIPresentation.TryGetListener(next, false, out _));
     }
 
     [Fact]
     public void AddEventListenerRejectsNullBeforeContactingTheWorld()
     {
-        var presentation = new UI.UiPresentation(default);
+        var presentation = new UI.UIPresentation(default);
         Assert.Throws<ArgumentNullException>(() => presentation.AddEventListener(
-            default, UI.UiEventId.Click, UI.UiEventPhase.End, default, null!));
+            default, UI.UIEventId.Click, UI.UIEventPhase.End, default, null!));
     }
 
     [Fact]
-    public void PassiveUiEventCannotCancelButCanStopPropagation()
+    public void PassiveUIEventCannotCancelButCanStopPropagation()
     {
-        var action = UI.UiWire.ReadEngineUiEvent(UiDispatchRequest().AsSpan(
-            CanonicalEntryOffset + 16, UI.UiAbi.UiActionEvent.Size), 0, 0);
-        var evt = new UI.UiEvent(action, passive: true, outcome: 0);
+        var action = UI.UIWire.ReadEngineUIEvent(UIDispatchRequest().AsSpan(
+            CanonicalEntryOffset + 16, UI.UIAbi.UIActionEvent.Size), 0, 0);
+        var evt = new UI.UIEvent(action, passive: true, outcome: 0);
         evt.PreventDefault();
         evt.StopPropagation();
         Assert.False(evt.DefaultPrevented);
-        Assert.Equal(UI.UiEvent.Stopped, evt.Outcome);
+        Assert.Equal(UI.UIEvent.Stopped, evt.Outcome);
     }
 
     [Fact]
     public void ReleaseGameplayAssemblyReleasesOnlyTheUnloadingContextsListenersAndNotifiesNative()
     {
-        var unloading = new System.Runtime.Loader.AssemblyLoadContext("UiListenerUnloadA", isCollectible: true);
-        var kept = new System.Runtime.Loader.AssemblyLoadContext("UiListenerUnloadB", isCollectible: true);
-        var released = new List<(UI.UiElementId Element, UI.UiListenerId Listener)>();
-        var idA = new UI.UiListenerId((1UL << 32) | 41UL);
-        var idB = new UI.UiListenerId((1UL << 32) | 42UL);
-        var elementA = new UI.UiElementId(10, 1);
-        var elementB = new UI.UiElementId(20, 1);
+        var unloading = new System.Runtime.Loader.AssemblyLoadContext("UIListenerUnloadA", isCollectible: true);
+        var kept = new System.Runtime.Loader.AssemblyLoadContext("UIListenerUnloadB", isCollectible: true);
+        var released = new List<(UI.UIElementId Element, UI.UIListenerId Listener)>();
+        var idA = new UI.UIListenerId((1UL << 32) | 41UL);
+        var idB = new UI.UIListenerId((1UL << 32) | 42UL);
+        var elementA = new UI.UIElementId(10, 1);
+        var elementB = new UI.UIElementId(20, 1);
         try
         {
-            UI.UiListener callbackA = CompileListenerDelegate(unloading, "ListenerA");
-            UI.UiListener callbackB = CompileListenerDelegate(kept, "ListenerB");
-            UI.UiPresentation.RegisterListenerForTests(idA, callbackA, elementA);
-            UI.UiPresentation.RegisterListenerForTests(idB, callbackB, elementB);
-            UI.UiPresentation.RemoveNativeListenerForTests = (element, listener) =>
+            UI.UIListener callbackA = CompileListenerDelegate(unloading, "ListenerA");
+            UI.UIListener callbackB = CompileListenerDelegate(kept, "ListenerB");
+            UI.UIPresentation.RegisterListenerForTests(idA, callbackA, elementA);
+            UI.UIPresentation.RegisterListenerForTests(idB, callbackB, elementB);
+            UI.UIPresentation.RemoveNativeListenerForTests = (element, listener) =>
                 released.Add((element, listener));
 
-            UI.UiPresentation.ReleaseGameplayAssembly(unloading);
+            UI.UIPresentation.ReleaseGameplayAssembly(unloading);
 
             Assert.Equal(new[] { (elementA, idA) }, released);
-            Assert.False(UI.UiPresentation.TryGetListener(idA, false, out _));
-            Assert.True(UI.UiPresentation.TryGetListener(idB, false, out _));
+            Assert.False(UI.UIPresentation.TryGetListener(idA, false, out _));
+            Assert.True(UI.UIPresentation.TryGetListener(idB, false, out _));
         }
         finally
         {
-            UI.UiPresentation.RemoveNativeListenerForTests = null;
-            UI.UiPresentation.TryGetListener(idA, once: true, out _);
-            UI.UiPresentation.TryGetListener(idB, once: true, out _);
+            UI.UIPresentation.RemoveNativeListenerForTests = null;
+            UI.UIPresentation.TryGetListener(idA, once: true, out _);
+            UI.UIPresentation.TryGetListener(idB, once: true, out _);
             unloading.Unload();
             kept.Unload();
         }
     }
 
-    private static UI.UiListener CompileListenerDelegate(
+    private static UI.UIListener CompileListenerDelegate(
         System.Runtime.Loader.AssemblyLoadContext context, string typeName)
     {
         string source = $"using Acacia.Engine.UI; public static class {typeName} "
-            + "{ public static void OnEvent(UiEvent e) { } }";
+            + "{ public static void OnEvent(UIEvent e) { } }";
         var tree = Microsoft.CodeAnalysis.CSharp.CSharpSyntaxTree.ParseText(source);
         var references = new[]
         {
             Microsoft.CodeAnalysis.MetadataReference.CreateFromFile(typeof(object).Assembly.Location),
-            Microsoft.CodeAnalysis.MetadataReference.CreateFromFile(typeof(UI.UiEvent).Assembly.Location),
+            Microsoft.CodeAnalysis.MetadataReference.CreateFromFile(typeof(UI.UIEvent).Assembly.Location),
         };
         var compilation = Microsoft.CodeAnalysis.CSharp.CSharpCompilation.Create(
-            $"UiListenerTest_{typeName}",
+            $"UIListenerTest_{typeName}",
             [tree],
             references,
             new Microsoft.CodeAnalysis.CSharp.CSharpCompilationOptions(
@@ -232,12 +232,12 @@ public sealed partial class ScriptDispatchPacketTests : IDisposable
         stream.Position = 0;
         var assembly = context.LoadFromStream(stream);
         var method = assembly.GetType(typeName, throwOnError: true)!.GetMethod("OnEvent")!;
-        return method.CreateDelegate<UI.UiListener>();
+        return method.CreateDelegate<UI.UIListener>();
     }
 
-    private static byte[] UiDispatchRequest(params UI.UiListenerId[] listeners)
+    private static byte[] UIDispatchRequest(params UI.UIListenerId[] listeners)
     {
-        int length = 8 + 16 * listeners.Length + UI.UiAbi.UiActionEvent.Size;
+        int length = 8 + 16 * listeners.Length + UI.UIAbi.UIActionEvent.Size;
         int used = CanonicalEntryOffset + 8 + ScriptPacketWire.Align8(length);
         var packet = new byte[Math.Max(Capacity, used)];
         ScriptPacketWire.WriteHeader(packet, new ScriptPacketHeader(
@@ -245,7 +245,7 @@ public sealed partial class ScriptDispatchPacketTests : IDisposable
             (uint)used, 0, 1, ScriptPacketWire.HeaderSize, CanonicalEntryOffset,
             (uint)(used - CanonicalEntryOffset), 1, 0, 1));
         ScriptPacketWire.WriteDispatchControl(packet.AsSpan(ScriptPacketWire.HeaderSize),
-            new ScriptDispatchControlRecord(ScriptDispatchControlKind.DispatchUiEvent, CanonicalEntryOffset, 1, 1, 0));
+            new ScriptDispatchControlRecord(ScriptDispatchControlKind.DispatchUIEvent, CanonicalEntryOffset, 1, 1, 0));
         Span<byte> entry = packet.AsSpan(CanonicalEntryOffset);
         BinaryPrimitives.WriteUInt32LittleEndian(entry, (uint)length);
         BinaryPrimitives.WriteUInt32LittleEndian(entry[12..], (uint)listeners.Length);
@@ -256,12 +256,12 @@ public sealed partial class ScriptDispatchPacketTests : IDisposable
             BinaryPrimitives.WriteUInt32LittleEndian(call[12..], 1);
         }
         Span<byte> action = entry[(16 + 16 * listeners.Length)..];
-        BinaryPrimitives.WriteUInt32LittleEndian(action[UI.UiAbi.UiActionEvent.@event..], (uint)UI.UiEventId.Click);
-        BinaryPrimitives.WriteUInt32LittleEndian(action[UI.UiAbi.UiActionEvent.phase..], (uint)UI.UiEventPhase.End);
-        BinaryPrimitives.WriteUInt32LittleEndian(action[UI.UiAbi.UiActionEvent.dispatch_phase..],
-            (uint)UI.UiDispatchPhase.Target);
-        BinaryPrimitives.WriteUInt32LittleEndian(action[UI.UiAbi.UiActionEvent.payload..],
-            (uint)UI.UiActionPayloadKind.Pointer);
+        BinaryPrimitives.WriteUInt32LittleEndian(action[UI.UIAbi.UIActionEvent.@event..], (uint)UI.UIEventId.Click);
+        BinaryPrimitives.WriteUInt32LittleEndian(action[UI.UIAbi.UIActionEvent.phase..], (uint)UI.UIEventPhase.End);
+        BinaryPrimitives.WriteUInt32LittleEndian(action[UI.UIAbi.UIActionEvent.dispatch_phase..],
+            (uint)UI.UIDispatchPhase.Target);
+        BinaryPrimitives.WriteUInt32LittleEndian(action[UI.UIAbi.UIActionEvent.payload..],
+            (uint)UI.UIActionPayloadKind.Pointer);
         return packet;
     }
 #endif

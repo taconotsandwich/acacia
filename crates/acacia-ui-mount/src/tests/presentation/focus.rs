@@ -18,7 +18,7 @@ fn focus_canvas() -> acacia_core::Entity {
 }
 
 /// The kinds one stream published, in order.
-fn published(queue: &acacia_events::EngineEventQueue) -> Vec<(UiEventId, UiEventPhase)> {
+fn published(queue: &acacia_events::EngineEventQueue) -> Vec<(UIEventId, UIEventPhase)> {
     queue.ui_actions().iter().map(|record| record.event.what()).collect()
 }
 
@@ -44,8 +44,8 @@ fn focus_lands_on_the_control_and_publishes_one_blur_and_one_focus() {
     assert_eq!(
         published(&queue),
         vec![
-            (UiEventId::Focus, UiEventPhase::Start),
-            (UiEventId::FocusIn, UiEventPhase::End),
+            (UIEventId::Focus, UIEventPhase::Start),
+            (UIEventId::FocusIn, UIEventPhase::End),
         ]
     );
 
@@ -63,8 +63,8 @@ fn focus_lands_on_the_control_and_publishes_one_blur_and_one_focus() {
     assert_eq!(
         published(&queue),
         vec![
-            (UiEventId::Focus, UiEventPhase::Start),
-            (UiEventId::FocusIn, UiEventPhase::End),
+            (UIEventId::Focus, UIEventPhase::Start),
+            (UIEventId::FocusIn, UIEventPhase::End),
         ]
     );
 
@@ -81,12 +81,12 @@ fn focus_lands_on_the_control_and_publishes_one_blur_and_one_focus() {
     assert_eq!(
         published(&queue),
         vec![
-            (UiEventId::Focus, UiEventPhase::Start),
-            (UiEventId::FocusIn, UiEventPhase::End),
-            (UiEventId::Focus, UiEventPhase::End),
-            (UiEventId::FocusOut, UiEventPhase::End),
-            (UiEventId::Focus, UiEventPhase::Start),
-            (UiEventId::FocusIn, UiEventPhase::End),
+            (UIEventId::Focus, UIEventPhase::Start),
+            (UIEventId::FocusIn, UIEventPhase::End),
+            (UIEventId::Focus, UIEventPhase::End),
+            (UIEventId::FocusOut, UIEventPhase::End),
+            (UIEventId::Focus, UIEventPhase::Start),
+            (UIEventId::FocusIn, UIEventPhase::End),
         ],
         "moving focus emits blur and focusout where it was before focus and focusin where it went"
     );
@@ -105,7 +105,7 @@ fn an_element_that_holds_no_keyboard_focus_is_refused_and_focus_stays_put() {
     let refused = handle(&state, "off");
     assert_eq!(
         try_presentation_focus(&mut state, None, focus_canvas(), refused),
-        Err(UiCommandError::PropertyNotWritable),
+        Err(UICommandError::PropertyNotWritable),
         "a disabled control holds no keyboard focus"
     );
     assert_eq!(
@@ -124,7 +124,7 @@ fn a_stale_handle_is_refused_before_focus_moves() {
 
     assert_eq!(
         try_presentation_focus(&mut remounted, None, focus_canvas(), stale),
-        Err(UiCommandError::StaleGeneration)
+        Err(UICommandError::StaleGeneration)
     );
     assert_eq!(remounted.focused_node, None);
 }
@@ -148,8 +148,8 @@ fn clearing_focus_publishes_one_blur_and_is_idempotent() {
     assert_eq!(
         published(&queue),
         vec![
-            (UiEventId::Focus, UiEventPhase::End),
-            (UiEventId::FocusOut, UiEventPhase::End),
+            (UIEventId::Focus, UIEventPhase::End),
+            (UIEventId::FocusOut, UIEventPhase::End),
         ]
     );
 
@@ -164,8 +164,8 @@ fn clearing_focus_publishes_one_blur_and_is_idempotent() {
     assert_eq!(
         published(&queue),
         vec![
-            (UiEventId::Focus, UiEventPhase::End),
-            (UiEventId::FocusOut, UiEventPhase::End),
+            (UIEventId::Focus, UIEventPhase::End),
+            (UIEventId::FocusOut, UIEventPhase::End),
         ]
     );
 }
@@ -178,12 +178,12 @@ fn sequential_movement_walks_authored_order_and_wraps() {
 
     // Focus that is nowhere enters at the end the direction comes from.
     assert_eq!(
-        move_presentation_focus(&mut state, None, canvas, UiFocusDirection::Next),
+        move_presentation_focus(&mut state, None, canvas, UIFocusDirection::Next),
         Some(state.identify(order[0]))
     );
     for expected in [order[1], order[2], order[3], order[0]] {
         assert_eq!(
-            move_presentation_focus(&mut state, None, canvas, UiFocusDirection::Next),
+            move_presentation_focus(&mut state, None, canvas, UIFocusDirection::Next),
             Some(state.identify(expected))
         );
         assert_eq!(state.focused_node, Some(expected));
@@ -191,14 +191,14 @@ fn sequential_movement_walks_authored_order_and_wraps() {
 
     for expected in [order[3], order[2], order[1], order[0]] {
         assert_eq!(
-            move_presentation_focus(&mut state, None, canvas, UiFocusDirection::Previous),
+            move_presentation_focus(&mut state, None, canvas, UIFocusDirection::Previous),
             Some(state.identify(expected))
         );
     }
 
     clear_presentation_focus(&mut state, None, canvas);
     assert_eq!(
-        move_presentation_focus(&mut state, None, canvas, UiFocusDirection::Previous),
+        move_presentation_focus(&mut state, None, canvas, UIFocusDirection::Previous),
         Some(state.identify(order[3])),
         "moving backwards from nowhere enters at the end"
     );
@@ -217,7 +217,7 @@ fn sequential_movement_takes_the_place_an_element_named() {
 
     let walked: Vec<Option<u32>> = (0..3)
         .map(|_| {
-            move_presentation_focus(&mut state, None, canvas, UiFocusDirection::Next);
+            move_presentation_focus(&mut state, None, canvas, UIFocusDirection::Next);
             state.focused_node
         })
         .collect();
@@ -245,11 +245,11 @@ fn a_document_with_one_focusable_element_reports_no_move_from_it() {
     let canvas = focus_canvas();
     let only = handle(&state, "only");
     assert_eq!(
-        move_presentation_focus(&mut state, None, canvas, UiFocusDirection::Next),
+        move_presentation_focus(&mut state, None, canvas, UIFocusDirection::Next),
         Some(only)
     );
     assert_eq!(
-        move_presentation_focus(&mut state, None, canvas, UiFocusDirection::Next),
+        move_presentation_focus(&mut state, None, canvas, UIFocusDirection::Next),
         None,
         "wrapping onto the element that already holds focus is not a move"
     );

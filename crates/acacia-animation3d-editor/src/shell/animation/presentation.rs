@@ -3,8 +3,8 @@ use acacia_editor::{
     presentation::animation::animation_keys,
     state::{AnimationPanelView, AnimationPreviewView, EditorPanelSnapshot},
 };
-use acacia_ui_api::UiDocumentInstanceId;
-use acacia_ui_script::{UICollectionRow, UICollectionRows, UiPresentationCommands};
+use acacia_ui_api::UIDocumentInstanceId;
+use acacia_ui_script::{UICollectionRow, UICollectionRows, UIPresentationCommands};
 
 use crate::montage_authoring::MontageEditorSnapshot;
 use crate::motion_database_authoring::MotionDatabaseEditorSnapshot;
@@ -17,8 +17,8 @@ use acacia_editor_ui::{
 impl Animation {
     pub fn publish(
         &mut self,
-        commands: &mut UiPresentationCommands,
-        document: UiDocumentInstanceId,
+        commands: &mut UIPresentationCommands,
+        document: UIDocumentInstanceId,
         generation: u32,
         snapshot: &EditorPanelSnapshot,
         _elements: &Elements,

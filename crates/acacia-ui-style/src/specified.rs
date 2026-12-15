@@ -17,7 +17,7 @@ use std::borrow::Cow;
 use std::fmt;
 use std::sync::LazyLock;
 
-use acacia_ui_api::UiPropertyId;
+use acacia_ui_api::UIPropertyId;
 use serde::{Deserialize, Serialize};
 
 use crate::custom::{self, CustomProperties, SubstitutionError};
@@ -27,16 +27,16 @@ use crate::property::registry;
 use crate::property::{CssProperty, Direction};
 use crate::units;
 
-static LEFT_INSET: LazyLock<UiPropertyId> =
+static LEFT_INSET: LazyLock<UIPropertyId> =
     LazyLock::new(|| registry::longhand_id("left").expect("`left` is a longhand"));
-static RIGHT_INSET: LazyLock<UiPropertyId> =
+static RIGHT_INSET: LazyLock<UIPropertyId> =
     LazyLock::new(|| registry::longhand_id("right").expect("`right` is a longhand"));
 
 /// What a declaration sets.
 #[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum DeclarationTarget {
     /// A canonical longhand, which has a grammar and a computed value.
-    Longhand(UiPropertyId),
+    Longhand(UIPropertyId),
     /// A custom property, which has neither: it holds the token stream a
     /// `var()` puts into a declaration that does.
     Custom(String),
@@ -78,7 +78,7 @@ impl Declaration {
 
     /// The longhand this declaration sets, or `None` when it declares a custom
     /// property.
-    pub fn longhand(&self) -> Option<UiPropertyId> {
+    pub fn longhand(&self) -> Option<UIPropertyId> {
         self.value.longhand()
     }
 
@@ -277,7 +277,7 @@ impl SpecifiedValue {
 
     /// The longhand this value sets, or `None` when it declares a custom
     /// or material property.
-    pub fn longhand(&self) -> Option<UiPropertyId> {
+    pub fn longhand(&self) -> Option<UIPropertyId> {
         match self.target {
             DeclarationTarget::Longhand(property) => Some(property),
             DeclarationTarget::Custom(_) | DeclarationTarget::MaterialProperty(_) => None,

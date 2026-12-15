@@ -1,7 +1,7 @@
 use super::*;
 use acacia_ui_mount::systems::geometry::clip_path::transform_clip_shape;
 
-use acacia_ui_api::UiBlendMode;
+use acacia_ui_api::UIBlendMode;
 
 use acacia_ui_mount::systems::controls::field_scroll;
 use acacia_ui_mount::systems::coordinates::{NodeCoordinates, field_clip_rect, field_text_rect};
@@ -138,8 +138,8 @@ pub(super) fn subtree_effects(
 
 /// How the subtree is laid onto its backdrop, when that is anything but the
 /// plain OVER every box gets unasked: a normal blend isolates nothing.
-fn blend_effect(mode: UiBlendMode) -> Option<UIEffect> {
-    (mode != UiBlendMode::Normal).then_some(UIEffect::Blend(mode))
+fn blend_effect(mode: UIBlendMode) -> Option<UIEffect> {
+    (mode != UIBlendMode::Normal).then_some(UIEffect::Blend(mode))
 }
 
 /// The same operation in paint's own vocabulary, with `current` the colour the

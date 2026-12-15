@@ -12,7 +12,7 @@
 //! disagree about a document.
 
 use acacia_core::Entity;
-use acacia_ui_api::{UiActionModifiers, UiCommandError, UiElementId, UiFocusDirection};
+use acacia_ui_api::{UIActionModifiers, UICommandError, UIElementId, UIFocusDirection};
 
 use super::{element_of, element_owner};
 use crate::action_events::{UIActionSink, UIActionSource};
@@ -22,18 +22,18 @@ use crate::systems::focus::{focus_target, push_focus_change, seat_focus};
 use crate::{MountedUIInstance, UIDocumentStore};
 
 /// Whether `element` contains UI focus, including canvases mounted inside it.
-pub fn presentation_focus_within(store: &UIDocumentStore, element: UiElementId) -> Result<bool, UiCommandError> {
+pub fn presentation_focus_within(store: &UIDocumentStore, element: UIElementId) -> Result<bool, UICommandError> {
     element_owner(store, element)?;
     Ok(focus_paths(store).iter().any(|path| path.contains(element)))
 }
 
 pub struct FocusPath {
-    pub focused: UiElementId,
-    ancestors: Vec<(Entity, UiElementId)>,
+    pub focused: UIElementId,
+    ancestors: Vec<(Entity, UIElementId)>,
 }
 
 impl FocusPath {
-    pub fn contains(&self, element: UiElementId) -> bool {
+    pub fn contains(&self, element: UIElementId) -> bool {
         self.ancestors.iter().any(|(_, ancestor)| *ancestor == element)
     }
 
@@ -95,14 +95,14 @@ pub fn try_presentation_focus(
     state: &mut MountedUIInstance,
     stream: Option<&mut UIActionSink<'_>>,
     canvas: Entity,
-    element: UiElementId,
-) -> Result<bool, UiCommandError> {
+    element: UIElementId,
+) -> Result<bool, UICommandError> {
     let node = element_of(state, element)?;
     crate::systems::style::settle_pending_styles(state);
     // The nearest element that can hold focus at or above the one named, which
     // is the same one a press there would focus, and nothing where there is
     // none: a plain element, a disabled control, one inside a hidden subtree.
-    let target = focus_target(state.view(), node).ok_or(UiCommandError::PropertyNotWritable)?;
+    let target = focus_target(state.view(), node).ok_or(UICommandError::PropertyNotWritable)?;
     Ok(seat(state, stream, canvas, Some(target)))
 }
 
@@ -135,8 +135,8 @@ pub fn move_presentation_focus(
     state: &mut MountedUIInstance,
     stream: Option<&mut UIActionSink<'_>>,
     canvas: Entity,
-    direction: UiFocusDirection,
-) -> Option<UiElementId> {
+    direction: UIFocusDirection,
+) -> Option<UIElementId> {
     crate::systems::style::settle_pending_styles(state);
     let previous = state.focused_node.map(|node| UIActionSource::new(state, node));
     let target = crate::systems::focus::order::collection_focus_step(state, direction)
@@ -153,14 +153,14 @@ pub fn move_presentation_focus(
         stream.as_deref_mut(),
         canvas,
         state.target_window,
-        UiActionModifiers::EMPTY,
+        UIActionModifiers::EMPTY,
     );
     push_focus_change(
         state,
         stream,
         canvas,
         state.target_window,
-        UiActionModifiers::EMPTY,
+        UIActionModifiers::EMPTY,
         previous,
         Some(next),
     );
@@ -178,13 +178,13 @@ fn seat(
         return false;
     };
     let window = state.target_window;
-    crate::systems::focus::flush_field_commit(state, stream.as_deref_mut(), canvas, window, UiActionModifiers::EMPTY);
+    crate::systems::focus::flush_field_commit(state, stream.as_deref_mut(), canvas, window, UIActionModifiers::EMPTY);
     push_focus_change(
         state,
         stream,
         canvas,
         window,
-        UiActionModifiers::EMPTY,
+        UIActionModifiers::EMPTY,
         previous.map(|node| UIActionSource::new(state, node)),
         target.map(|node| UIActionSource::new(state, node)),
     );

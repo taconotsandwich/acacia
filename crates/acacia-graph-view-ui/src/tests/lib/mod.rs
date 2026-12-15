@@ -12,11 +12,11 @@ use acacia_ui_style::LengthPercentageAuto;
 use uuid::Uuid;
 use {
     acacia_ui_api::{
-        UiActionModifiers, UiActionPayload, UiActionPayloadData, UiActionScroll, UiEventId, UiEventPhase,
-        UiPointerButton, UiPointerButtons, UiPointerFacts, UiPointerId, UiPointerType, UiUnitScalar,
+        UIActionModifiers, UIActionPayload, UIActionPayloadData, UIActionScroll, UIEventId, UIEventPhase,
+        UIPointerButton, UIPointerButtons, UIPointerFacts, UIPointerId, UIPointerType, UIUnitScalar,
     },
     acacia_ui_mount::{
-        CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UIActionQueueExt, UIDocumentStore, UiCanvas,
+        CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UIActionQueueExt, UICanvas, UIDocumentStore,
         systems::canvas_sync::ui_canvas_sync_system,
     },
 };
@@ -147,9 +147,9 @@ fn bundle_mounts_visible_dom_and_click_changes_only_transient_selection() {
             ..Default::default()
         },
         0,
-        UiEventId::Click.at(UiEventPhase::End),
-        UiActionModifiers::EMPTY,
-        UiActionPayload::new(UiActionPayloadData::Pointer(pointer_facts())),
+        UIEventId::Click.at(UIEventPhase::End),
+        UIActionModifiers::EMPTY,
+        UIActionPayload::new(UIActionPayloadData::Pointer(pointer_facts())),
     ));
     assert!(stream.push_ui_action(
         entity,
@@ -159,9 +159,9 @@ fn bundle_mounts_visible_dom_and_click_changes_only_transient_selection() {
             ..Default::default()
         },
         0,
-        UiEventId::Scroll.at(UiEventPhase::Update),
-        UiActionModifiers::EMPTY,
-        UiActionPayload::new(UiActionPayloadData::Scroll(UiActionScroll {
+        UIEventId::Scroll.at(UIEventPhase::Update),
+        UIActionModifiers::EMPTY,
+        UIActionPayload::new(UIActionPayloadData::Scroll(UIActionScroll {
             delta_x: 7.0,
             delta_y: -120.0,
         })),
@@ -195,7 +195,7 @@ fn stale_input_cannot_select_a_recycled_graph_record() {
         let state = store.get(entity).unwrap();
         let view = state.element_handle("variables").unwrap();
         let records =
-            acacia_ui_mount::presentation_collection(state, acacia_ui_api::UiCollectionId::from_name("variables"))
+            acacia_ui_mount::presentation_collection(state, acacia_ui_api::UICollectionId::from_name("variables"))
                 .unwrap();
         let handle = state.collection_item_handle(view, &records[0].key, "item").unwrap();
         (state.resolve(handle).unwrap(), handle)
@@ -226,9 +226,9 @@ fn stale_input_cannot_select_a_recycled_graph_record() {
             ..Default::default()
         },
         0,
-        UiEventId::Click.at(UiEventPhase::End),
-        UiActionModifiers::EMPTY,
-        UiActionPayload::new(UiActionPayloadData::Pointer(pointer_facts()))
+        UIEventId::Click.at(UIEventPhase::End),
+        UIActionModifiers::EMPTY,
+        UIActionPayload::new(UIActionPayloadData::Pointer(pointer_facts()))
     ));
     graph_view_ui_system(&mut world);
     assert_eq!(
@@ -251,7 +251,7 @@ fn authored_scene_descriptor_restores_asset_and_surface_without_view_state() {
     register_graph_view_descriptor(&mut registry);
     let descriptor = registry.get_by_name("GraphViewer").unwrap();
     assert_eq!(descriptor.type_id, ComponentTypeId::of::<GraphViewer>());
-    assert_eq!(descriptor.requires, vec!["UiCanvas"]);
+    assert_eq!(descriptor.requires, vec!["UICanvas"]);
 
     let entity = world.spawn();
     let asset_id = AssetId::new();
@@ -277,7 +277,7 @@ fn graph_ui_world() -> World {
     let mut world = World::new();
     world.register_component::<GraphViewer>("GraphViewer");
     world.register_component::<GraphViewUI>("GraphViewUI");
-    world.register_component::<UiCanvas>("UiCanvas");
+    world.register_component::<UICanvas>("UICanvas");
     world.insert_resource(UIDocumentStore::new());
     world.insert_resource(acacia_events::EngineEventQueue::new());
     world
@@ -290,8 +290,8 @@ fn loaded_asset_handle(asset: acacia_graph_view::GraphView) -> Handle<acacia_gra
     handle
 }
 
-fn overlay_canvas() -> UiCanvas {
-    UiCanvas {
+fn overlay_canvas() -> UICanvas {
+    UICanvas {
         document: Handle::new(AssetId::NIL),
         mode: RenderMode::ScreenSpaceOverlay,
         scale_mode: CanvasScaleMode::ConstantPixelSize,
@@ -441,17 +441,17 @@ fn fixture_asset_for_variable(variable_id: u128) -> acacia_graph_view::GraphView
 
 /// A left-button click at the canvas origin, the only pointer facts these
 /// projection tests need.
-fn pointer_facts() -> UiPointerFacts {
-    UiPointerFacts {
-        pointer: UiPointerId::new(1),
-        pointer_type: UiPointerType::Mouse,
-        button: UiPointerButton::Primary,
-        buttons: UiPointerButtons::EMPTY,
+fn pointer_facts() -> UIPointerFacts {
+    UIPointerFacts {
+        pointer: UIPointerId::new(1),
+        pointer_type: UIPointerType::Mouse,
+        button: UIPointerButton::Primary,
+        buttons: UIPointerButtons::EMPTY,
         window_x: 1.0,
         window_y: 1.0,
         delta_x: 0.0,
         delta_y: 0.0,
-        pressure: UiUnitScalar::ZERO,
+        pressure: UIUnitScalar::ZERO,
         click_count: 1,
     }
 }

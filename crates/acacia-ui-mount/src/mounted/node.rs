@@ -1,5 +1,5 @@
 use acacia_core::Color;
-use acacia_ui_api::UiStateId;
+use acacia_ui_api::UIStateId;
 use acacia_ui_layout::DirtyFlags;
 use acacia_ui_paint::UIImageSource;
 use acacia_ui_style::{ComputedStyle, Declaration, Overflow, OverflowAxes, PseudoState};
@@ -59,7 +59,7 @@ pub struct MountedNode {
     /// The custom presentation states set on this node, by the identifiers the
     /// one interned store handed out, in ascending order. A document never
     /// authors one: a state exists because a runtime surface set it.
-    pub custom_states: Vec<UiStateId>,
+    pub custom_states: Vec<UIStateId>,
     /// Copy-on-write inline declarations when a style binding mutates a custom
     /// property on this node; `None` while the authored declarations still hold.
     pub(crate) inline_style: Option<Vec<Declaration>>,

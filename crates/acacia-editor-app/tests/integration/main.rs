@@ -130,7 +130,7 @@ name = "HUD Canvas"
 order = 0
 dimension = "general"
 
-[node.components.UiCanvas]
+[node.components.UICanvas]
 Document = "11111111-1111-4111-8111-111111111111"
 RenderMode = "ScreenSpaceOverlay"
 ScaleMode = "ConstantPixelSize"
@@ -184,7 +184,7 @@ name = "HUD Camera Canvas"
 order = 1
 dimension = "general"
 
-[node.components.UiCanvas]
+[node.components.UICanvas]
 Document = "11111111-1111-4111-8111-111111111111"
 RenderMode = "ScreenSpaceCamera"
 ScaleMode = "ScaleWithScreenSize"
@@ -231,7 +231,7 @@ name = "HUD World Canvas"
 order = 1
 dimension = "general"
 
-[node.components.UiCanvas]
+[node.components.UICanvas]
 Document = "11111111-1111-4111-8111-111111111111"
 RenderMode = "WorldSpace"
 ScaleMode = "ConstantPixelSize"

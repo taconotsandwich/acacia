@@ -22,8 +22,8 @@ fn bound_state() -> MountedUIInstance {
 }
 
 /// The identity of an authored binding name.
-fn binding(name: &str) -> UiBindingId {
-    UiBindingId::from_name(name)
+fn binding(name: &str) -> UIBindingId {
+    UIBindingId::from_name(name)
 }
 
 /// Write one value into the slot `name` names.
@@ -31,7 +31,7 @@ fn write(
     state: &mut MountedUIInstance,
     name: &str,
     value: UIBindingValue,
-) -> Result<bool, UiCommandError> {
+) -> Result<bool, UICommandError> {
     set_presentation_binding(state, binding(name), value)
 }
 
@@ -50,8 +50,8 @@ fn classes(state: &MountedUIInstance, element: u32) -> Vec<&str> {
 }
 
 /// One staged update.
-fn update(name: &str, value: UIBindingValue) -> UiBindingWrite {
-    UiBindingWrite {
+fn update(name: &str, value: UIBindingValue) -> UIBindingWrite {
+    UIBindingWrite {
         binding: binding(name),
         value,
     }
@@ -154,21 +154,21 @@ fn a_write_is_refused_with_the_reason_it_was_refused() {
 
     assert_eq!(
         write(&mut state, "nothing", UIBindingValue::text("x".to_owned())),
-        Err(UiCommandError::UnknownElement),
+        Err(UICommandError::UnknownElement),
         "a name no element bound reaches no slot"
     );
     assert_eq!(
         write(&mut state, "score", UIBindingValue::integer(1)),
-        Err(UiCommandError::WrongValueKind),
+        Err(UICommandError::WrongValueKind),
         "the slot carries text, and nothing converts into it"
     );
     assert_eq!(
         write(&mut state, "level", UIBindingValue::number(f64::NAN)),
-        Err(UiCommandError::WrongValueKind)
+        Err(UICommandError::WrongValueKind)
     );
     assert_eq!(
         write(&mut state, "choice", UIBindingValue::integer(-1)),
-        Err(UiCommandError::WrongValueKind),
+        Err(UICommandError::WrongValueKind),
         "a position before the first record is no position"
     );
     assert_eq!(
@@ -177,7 +177,7 @@ fn a_write_is_refused_with_the_reason_it_was_refused() {
             "score",
             UIBindingValue::Value(acacia_value::Value::Color(acacia_core::Color::WHITE)),
         ),
-        Err(UiCommandError::WrongValueKind),
+        Err(UICommandError::WrongValueKind),
         "a canonical value shape outside binding slots is refused"
     );
     assert_eq!(
@@ -201,7 +201,7 @@ fn a_batch_lands_whole_or_changes_nothing() {
                 update("level", UIBindingValue::number(f64::INFINITY)),
             ],
         ),
-        Err(UiCommandError::TransactionRejected),
+        Err(UICommandError::TransactionRejected),
         "a batch is refused as a whole, whichever update cannot be applied"
     );
 
@@ -333,7 +333,7 @@ fn a_bound_write_to_the_focused_field_is_its_committed_value() {
     fn focus_on(
         state: &mut MountedUIInstance,
         queue: &mut acacia_events::EngineEventQueue,
-        target: UiElementId,
+        target: UIElementId,
     ) {
         let mut sink = crate::action_events::UIActionSink::new(queue);
         assert_eq!(
@@ -344,7 +344,7 @@ fn a_bound_write_to_the_focused_field_is_its_committed_value() {
     fn changes(queue: &acacia_events::EngineEventQueue) -> usize {
         published(queue)
             .into_iter()
-            .filter(|&what| what == (UiEventId::Change, UiEventPhase::End))
+            .filter(|&what| what == (UIEventId::Change, UIEventPhase::End))
             .count()
     }
     let mut state = mounted(concat!(

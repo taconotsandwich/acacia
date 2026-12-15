@@ -19,8 +19,8 @@
 //! put somewhere, so the two are never the same field.
 
 use acacia_ui_api::{
-    UiActionModifiers, UiActionPayloadData, UiEventId, UiEventKey, UiEventPhase, UiOptionElementId, UiPropertyId,
-    UiValue, UiValueData,
+    UIActionModifiers, UIActionPayloadData, UIEventId, UIEventKey, UIEventPhase, UIOptionElementId, UIPropertyId,
+    UIValue, UIValueData,
 };
 use acacia_ui_layout::DirtyFlags;
 use acacia_ui_style::{Display, Visibility};
@@ -350,7 +350,7 @@ pub fn flush_field_commit(
     stream: Option<&mut UIActionSink<'_>>,
     canvas: acacia_core::Entity,
     window: acacia_window::WindowId,
-    modifiers: UiActionModifiers,
+    modifiers: UIActionModifiers,
 ) {
     if let Some(commit) = state.pending_field_commit.take() {
         push_field_commit(state, stream, canvas, window, modifiers, commit);
@@ -363,7 +363,7 @@ pub fn push_field_commit(
     stream: Option<&mut UIActionSink<'_>>,
     canvas: acacia_core::Entity,
     window: acacia_window::WindowId,
-    modifiers: UiActionModifiers,
+    modifiers: UIActionModifiers,
     commit: FieldCommit,
 ) {
     let Some(sink) = stream else {
@@ -379,9 +379,9 @@ pub fn push_field_commit(
             canvas,
             commit.source,
             window,
-            UiEventKey::change(UiPropertyId::VALUE),
+            UIEventKey::change(UIPropertyId::VALUE),
             modifiers,
-            UiActionPayloadData::Value(UiValue::new(UiValueData::Number(f64::from(number)))),
+            UIActionPayloadData::Value(UIValue::new(UIValueData::Number(f64::from(number)))),
         );
     }
 }
@@ -393,7 +393,7 @@ pub fn push_focus_change(
     mut stream: Option<&mut UIActionSink<'_>>,
     canvas: acacia_core::Entity,
     window: acacia_window::WindowId,
-    modifiers: UiActionModifiers,
+    modifiers: UIActionModifiers,
     previous: Option<UIActionSource>,
     next: Option<UIActionSource>,
 ) {
@@ -401,8 +401,8 @@ pub fn push_focus_change(
     // it, so the pair is consistent without asking anything else who that node
     // is.
     let related = |source: Option<&UIActionSource>| match source {
-        Some(source) => UiOptionElementId::some(source.element),
-        None => UiOptionElementId::none(),
+        Some(source) => UIOptionElementId::some(source.element),
+        None => UIOptionElementId::none(),
     };
     let previous_element = related(previous.as_ref());
     let next_element = related(next.as_ref());
@@ -413,9 +413,9 @@ pub fn push_focus_change(
             canvas,
             previous.clone(),
             window,
-            UiEventId::Focus.at(UiEventPhase::End),
+            UIEventId::Focus.at(UIEventPhase::End),
             modifiers,
-            UiActionPayloadData::Focus(next_element),
+            UIActionPayloadData::Focus(next_element),
         );
         push_ui_event(
             state,
@@ -423,9 +423,9 @@ pub fn push_focus_change(
             canvas,
             previous,
             window,
-            UiEventId::FocusOut.at(UiEventPhase::End),
+            UIEventId::FocusOut.at(UIEventPhase::End),
             modifiers,
-            UiActionPayloadData::Focus(next_element),
+            UIActionPayloadData::Focus(next_element),
         );
     }
     if let Some(next) = next {
@@ -435,9 +435,9 @@ pub fn push_focus_change(
             canvas,
             next.clone(),
             window,
-            UiEventId::Focus.at(UiEventPhase::Start),
+            UIEventId::Focus.at(UIEventPhase::Start),
             modifiers,
-            UiActionPayloadData::Focus(previous_element),
+            UIActionPayloadData::Focus(previous_element),
         );
         push_ui_event(
             state,
@@ -445,9 +445,9 @@ pub fn push_focus_change(
             canvas,
             next,
             window,
-            UiEventId::FocusIn.at(UiEventPhase::End),
+            UIEventId::FocusIn.at(UIEventPhase::End),
             modifiers,
-            UiActionPayloadData::Focus(previous_element),
+            UIActionPayloadData::Focus(previous_element),
         );
     }
 }

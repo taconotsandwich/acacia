@@ -1,6 +1,6 @@
 //! Bindings: what an element offers, and the named slot a consumer writes.
 
-use acacia_ui_api::{UiBindingId, UiPropertyId};
+use acacia_ui_api::{UIBindingId, UIPropertyId};
 use acacia_ui_core::compiled::{CompiledBindingKind, CompiledBindingTarget, CompiledUIDocument};
 
 use super::{compile, document, kinds};
@@ -37,7 +37,7 @@ fn a_numeric_field_value_is_a_number_and_multiline_values_are_text() {
 fn a_text_binding_needs_an_unambiguous_slot() {
     let document = body(r#"<label acacia-bind-text="score">0</label>"#).expect("a text slot binding compiles");
     let binding = document.bindings()[0];
-    assert_eq!(binding.target, CompiledBindingTarget::Property(UiPropertyId::TEXT));
+    assert_eq!(binding.target, CompiledBindingTarget::Property(UIPropertyId::TEXT));
     let slot = document.binding_slot_of(&binding).expect("the binding names a slot");
     assert_eq!(document.string(slot.name), "score");
 
@@ -100,7 +100,7 @@ fn a_binding_name_is_one_slot_and_its_identity_is_the_name() {
     ))
     .expect("the document compiles");
 
-    let score = UiBindingId::from_name("score");
+    let score = UIBindingId::from_name("score");
     let slot = document.binding_slot(score).expect("the slot is declared");
     assert_eq!(document.string(slot.name), "score");
     assert_eq!(document.binding_slots().len(), 2);
@@ -114,7 +114,7 @@ fn a_binding_name_is_one_slot_and_its_identity_is_the_name() {
     let labels = &document.element(body_node).unwrap().children;
     assert_eq!(bound, labels[..2]);
     assert!(
-        document.binding_slot(UiBindingId::from_name("absent")).is_none(),
+        document.binding_slot(UIBindingId::from_name("absent")).is_none(),
         "a name the document never bound names no slot"
     );
 }
@@ -128,7 +128,7 @@ fn each_expansion_binds_the_element_it_holds_through_one_slot() {
 
     assert_eq!(document.binding_slots().len(), 1, "one authored name");
     assert_eq!(
-        document.bindings_of(UiBindingId::from_name("score")).count(),
+        document.bindings_of(UIBindingId::from_name("score")).count(),
         2,
         "each expansion binds the label it holds"
     );

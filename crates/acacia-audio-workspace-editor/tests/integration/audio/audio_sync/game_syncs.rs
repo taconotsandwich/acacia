@@ -1,7 +1,7 @@
 //! The Game Syncs window over a project's documents in the running editor.
 
 use super::*;
-use acacia_ui_api::{UiElementId, UiScrollAlignment};
+use acacia_ui_api::{UIElementId, UIScrollAlignment};
 use acacia_ui_mount::{presentation_element_rect, presentation_hit_test_window, try_presentation_scroll_into_view};
 
 const STATE_GROUP_PATH: &str = "assets/audio/combat.acaciadata";
@@ -434,7 +434,7 @@ fn a_long_list_scrolls_and_its_last_row_can_be_reached() {
         let store = editor.app.world.resource::<UIDocumentStore>();
         store.get(canvas).unwrap().element_handle(id).unwrap()
     };
-    let rect = |editor: &Documents, element: UiElementId| {
+    let rect = |editor: &Documents, element: UIElementId| {
         let store = editor.app.world.resource::<UIDocumentStore>();
         presentation_element_rect(&editor.app.world, store.get(canvas).unwrap(), element).unwrap()
     };
@@ -456,8 +456,8 @@ fn a_long_list_scrolls_and_its_last_row_can_be_reached() {
             None,
             canvas,
             list,
-            UiScrollAlignment::End,
-            UiScrollAlignment::Nearest,
+            UIScrollAlignment::End,
+            UIScrollAlignment::Nearest,
         )
         .unwrap()
     };

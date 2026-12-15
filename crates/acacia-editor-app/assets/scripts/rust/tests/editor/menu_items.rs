@@ -1,5 +1,5 @@
 use super::*;
-use acacia_ui_api::UiCollectionFieldId;
+use acacia_ui_api::UICollectionFieldId;
 use acacia_window::{WindowMenu, WindowMenuEntry, WindowMenuItem, WindowMenus, WindowShortcut};
 
 pub(super) fn item(app: &App, id: &str) -> Option<WindowMenuItem> {
@@ -44,7 +44,7 @@ pub(super) fn row_text(app: &App, entity: acacia_core::Entity, group: &str, key:
         .iter()
         .find(|row| row.key == acacia_ui_mount::UISelectionKey::Text(key.into()))
         .unwrap_or_else(|| panic!("{group} has no row {key}"));
-    match row.field(UiCollectionFieldId::from_name(field)) {
+    match row.field(UICollectionFieldId::from_name(field)) {
         Some(value) if value.as_text().is_some() => value.as_text().unwrap().to_owned(),
         other => panic!("{group} row {key} field {field}: {other:?}"),
     }

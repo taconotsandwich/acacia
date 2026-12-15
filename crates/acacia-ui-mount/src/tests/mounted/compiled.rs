@@ -2,7 +2,7 @@ use acacia_binary::typed_payload;
 use acacia_core::{Asset, AssetId};
 use acacia_loader::loader::{AssetLoader, LoadContext};
 use acacia_ui_api::{
-    UiAuthoringDigest, UiBindingId, UiEventId, UiEventPhase, UiEventSet, UiPropertyId, merge_authoring_fragments,
+    UIAuthoringDigest, UIBindingId, UIEventId, UIEventPhase, UIEventSet, UIPropertyId, merge_authoring_fragments,
 };
 use acacia_ui_style::{
     CssProperty, Declaration, MediaEnvironment, Viewport, parse_container_condition, parse_inline_style,
@@ -49,7 +49,7 @@ struct Payload<'a> {
     document: &'a CompiledUIDocumentParts,
 }
 
-fn digest() -> UiAuthoringDigest {
+fn digest() -> UIAuthoringDigest {
     merge_authoring_fragments(&[core_authoring_fragment()])
         .expect("the core fragment merges")
         .digest()
@@ -100,10 +100,10 @@ fn fixture() -> Fixture {
                     local_id: None,
                     attributes: Vec::new(),
                     inline_style: Vec::new(),
-                    on_events: UiEventSet::EMPTY,
-                    stop_events: UiEventSet::EMPTY,
-                    capture_events: UiEventSet::EMPTY,
-                    capture_stop_events: UiEventSet::EMPTY,
+                    on_events: UIEventSet::EMPTY,
+                    stop_events: UIEventSet::EMPTY,
+                    capture_events: UIEventSet::EMPTY,
+                    capture_stop_events: UIEventSet::EMPTY,
                     is_select_picker: false,
                     children: vec![PANEL],
                 }),
@@ -121,10 +121,10 @@ fn fixture() -> Fixture {
                         value: play,
                     }],
                     inline_style: declarations("color: red"),
-                    on_events: UiEventSet::of(UiEventId::Click, UiEventPhase::End),
-                    stop_events: UiEventSet::of(UiEventId::Scroll, UiEventPhase::End),
-                    capture_events: UiEventSet::of(UiEventId::Focus, UiEventPhase::Start),
-                    capture_stop_events: UiEventSet::of(UiEventId::Hover, UiEventPhase::End),
+                    on_events: UIEventSet::of(UIEventId::Click, UIEventPhase::End),
+                    stop_events: UIEventSet::of(UIEventId::Scroll, UIEventPhase::End),
+                    capture_events: UIEventSet::of(UIEventId::Focus, UIEventPhase::Start),
+                    capture_stop_events: UIEventSet::of(UIEventId::Hover, UIEventPhase::End),
                     is_select_picker: false,
                     children: vec![TEXT],
                 }),
@@ -260,15 +260,15 @@ fn the_projected_dom_carries_the_identity_the_compiler_resolved() {
     assert_eq!(panel.attribute("class"), None);
     assert_eq!(panel.attribute("style"), None);
     assert_eq!(panel.attributes.len(), 1);
-    assert_eq!(panel.on_events, UiEventSet::of(UiEventId::Click, UiEventPhase::End));
-    assert_eq!(panel.stop_events, UiEventSet::of(UiEventId::Scroll, UiEventPhase::End));
+    assert_eq!(panel.on_events, UIEventSet::of(UIEventId::Click, UIEventPhase::End));
+    assert_eq!(panel.stop_events, UIEventSet::of(UIEventId::Scroll, UIEventPhase::End));
     assert_eq!(
         panel.capture_events,
-        UiEventSet::of(UiEventId::Focus, UiEventPhase::Start)
+        UIEventSet::of(UIEventId::Focus, UIEventPhase::Start)
     );
     assert_eq!(
         panel.capture_stop_events,
-        UiEventSet::of(UiEventId::Hover, UiEventPhase::End)
+        UIEventSet::of(UIEventId::Hover, UIEventPhase::End)
     );
     assert_eq!(projected.dom.any_on_events, panel.on_events);
     assert_eq!(projected.dom.any_stop_events, panel.stop_events);
@@ -524,35 +524,35 @@ fn the_projection_carries_the_binding_slots_and_what_they_drive() {
     let fixture = fixture();
     let mut parts = fixture.parts;
     parts.binding_slots = vec![CompiledBindingSlot {
-        id: UiBindingId::from_name("tone"),
+        id: UIBindingId::from_name("tone"),
         name: fixture.binding,
         kind: CompiledBindingKind::Text,
     }];
     parts.bindings = vec![CompiledBinding {
         element: PANEL,
-        target: acacia_ui_core::CompiledBindingTarget::Property(UiPropertyId::CLASS),
+        target: acacia_ui_core::CompiledBindingTarget::Property(UIPropertyId::CLASS),
         slot: 0,
         inverted: false,
     }];
     let projected = mount(&document(parts));
 
     let slot = UIBindingSlot {
-        id: UiBindingId::from_name("tone"),
+        id: UIBindingId::from_name("tone"),
         name: "tone".to_owned(),
         kind: CompiledBindingKind::Text,
     };
     assert_eq!(projected.binding_slots, vec![slot.clone()]);
     assert_eq!(
-        projected.binding_slot(UiBindingId::from_name("tone")),
+        projected.binding_slot(UIBindingId::from_name("tone")),
         Some((0, &slot)),
         "a consumer reaches the slot by the name the document was authored with"
     );
-    assert_eq!(projected.binding_slot(UiBindingId::from_name("other")), None);
+    assert_eq!(projected.binding_slot(UIBindingId::from_name("other")), None);
     assert_eq!(
         projected.bindings_of(0).collect::<Vec<_>>(),
         [&UIBinding {
             element: PANEL.value(),
-            target: acacia_ui_core::CompiledBindingTarget::Property(UiPropertyId::CLASS),
+            target: acacia_ui_core::CompiledBindingTarget::Property(UIPropertyId::CLASS),
             slot: 0,
             inverted: false,
         }],
@@ -609,8 +609,8 @@ fn mount(compiled: &CompiledUIDocument) -> MountedUIInstance {
 fn a_binding_table_change_remounts_even_when_nodes_and_rules_are_identical() {
     let fixture = fixture();
     let mut parts = fixture.parts;
-    let old = UiBindingId::from_name("tone");
-    let new = UiBindingId::from_name("acacia-video");
+    let old = UIBindingId::from_name("tone");
+    let new = UIBindingId::from_name("acacia-video");
     parts.binding_slots.push(CompiledBindingSlot {
         id: old,
         name: fixture.binding,
@@ -618,7 +618,7 @@ fn a_binding_table_change_remounts_even_when_nodes_and_rules_are_identical() {
     });
     parts.bindings.push(CompiledBinding {
         element: PANEL,
-        target: acacia_ui_core::CompiledBindingTarget::Property(UiPropertyId::ENABLED),
+        target: acacia_ui_core::CompiledBindingTarget::Property(UIPropertyId::ENABLED),
         slot: 0,
         inverted: false,
     });

@@ -16,7 +16,7 @@ use acacia_rhi::{
 use acacia_shader::ShaderLibrary;
 use acacia_shader_aot::build_shader_library;
 use acacia_shader_groups::ShaderRegistry;
-use acacia_ui_api::UiImageSampler;
+use acacia_ui_api::UIImageSampler;
 use acacia_ui_paint::{
     UIDynamicFrame, UIDynamicFramePayload, UIDynamicFrameSink, UIDynamicImageSources, UIDynamicPlanarFrame,
     UIDynamicSourceFormat, UIDynamicSourceId, UIGpuBuffers, UIImageGpuInstance, UIImageSource, UIPipelineRes,
@@ -53,7 +53,7 @@ pub(crate) fn ui_shader_library(gpu: &GpuDevice) -> Arc<ShaderLibrary> {
 fn surface() -> UIDynamicSourceId {
     UIDynamicSourceId::new(
         acacia_window::WindowId::PRIMARY,
-        acacia_ui_api::UiElementId {
+        acacia_ui_api::UIElementId {
             slot: 1,
             generation: 1,
             reserved: Default::default(),
@@ -266,7 +266,7 @@ impl Presenter {
             pass.set_bind_group(
                 1,
                 self.buffers
-                    .image_bind_group(&UIImageSource::Dynamic(surface()), UiImageSampler::Smooth)
+                    .image_bind_group(&UIImageSource::Dynamic(surface()), UIImageSampler::Smooth)
                     .expect("the surface plane bind group"),
                 &[],
             );

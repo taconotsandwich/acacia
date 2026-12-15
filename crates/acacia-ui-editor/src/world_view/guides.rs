@@ -6,7 +6,7 @@ pub(super) fn draw_canvas_guides(context: &WorldViewContext<'_>, painter: &mut d
     let palette = context.info.palette;
     context
         .world
-        .for_each_instance::<acacia_ui_mount::UiCanvas>(Active, |entity, canvas| {
+        .for_each_instance::<acacia_ui_mount::UICanvas>(Active, |entity, canvas| {
             let color = rgba_u8(palette.guide(context.is_selected(entity)));
             match canvas.mode {
                 acacia_ui_mount::RenderMode::WorldSpace => {
@@ -43,7 +43,7 @@ pub(super) fn draw_canvas_guides(context: &WorldViewContext<'_>, painter: &mut d
 
 pub(super) fn screen_canvas_authoring_rect(
     context: &WorldViewContext<'_>,
-    canvas: &acacia_ui_mount::UiCanvas,
+    canvas: &acacia_ui_mount::UICanvas,
 ) -> Option<[u32; 4]> {
     match canvas.mode {
         acacia_ui_mount::RenderMode::ScreenSpaceOverlay => context

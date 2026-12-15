@@ -26,7 +26,7 @@
 //! command, so the canvas nearest the front that has one answers for the
 //! window.
 
-use acacia_ui_api::UiActionModifiers;
+use acacia_ui_api::UIActionModifiers;
 
 use super::*;
 
@@ -36,7 +36,7 @@ const SHORTCUT: &str = "aria-keyshortcuts";
 /// One authored chord: what must be held with it, and the key it names.
 pub(crate) struct Chord<'a> {
     /// Modifiers the chord names, which must be exactly those held.
-    modifiers: UiActionModifiers,
+    modifiers: UIActionModifiers,
     /// The ARIA key token matched against the device's physical key code.
     key: &'a str,
 }
@@ -52,9 +52,9 @@ pub(super) fn answering_canvas(
     store: &UIDocumentStore,
     screens: Option<&acacia_ui_mount::screen_flow::UIScreenStack>,
     canvases: &[acacia_core::Entity],
-    keyboard: &UiInputKeyStep,
+    keyboard: &UIInputKeyStep,
     suppress_escape: bool,
-) -> Option<(acacia_core::Entity, u32, UiActionModifiers)> {
+) -> Option<(acacia_core::Entity, u32, UIActionModifiers)> {
     canvases.iter().copied().find_map(|entity| {
         let state = store
             .get(entity)
@@ -68,9 +68,9 @@ pub(super) fn answering_canvas(
 /// of the matching chord, when one has it.
 fn commanded(
     state: &MountedUIInstance,
-    keyboard: &UiInputKeyStep,
+    keyboard: &UIInputKeyStep,
     suppress_escape: bool,
-) -> Option<(u32, UiActionModifiers)> {
+) -> Option<(u32, UIActionModifiers)> {
     if keyboard.pressed_keys.is_empty() || answered_by_focus(state, keyboard) {
         return None;
     }
@@ -78,7 +78,7 @@ fn commanded(
     // A modal scope owns the keys for as long as it is up, so a chord outside
     // one is as unreachable as the focus it cannot take.
     let scope = focus::active_trap(view).unwrap_or(view.root());
-    let mut best: Option<((u8, usize), u32, UiActionModifiers)> = None;
+    let mut best: Option<((u8, usize), u32, UIActionModifiers)> = None;
     let mut stack = vec![scope];
     while let Some(node) = stack.pop() {
         stack.extend(view.children(node).iter().rev().copied());
@@ -98,7 +98,7 @@ fn commanded(
 /// The keys reach one place at a time. A field being typed into has them, and
 /// so does a slider being stepped, so what they did there is not also a
 /// command -- which is what lets a bare letter be a shortcut at all.
-fn answered_by_focus(state: &MountedUIInstance, keyboard: &UiInputKeyStep) -> bool {
+fn answered_by_focus(state: &MountedUIInstance, keyboard: &UIInputKeyStep) -> bool {
     let view = state.view();
     let Some(focused) = state.focused_node else {
         return false;
@@ -125,9 +125,9 @@ fn answered_by_focus(state: &MountedUIInstance, keyboard: &UiInputKeyStep) -> bo
 fn matching_modifiers(
     view: MountedDom<'_>,
     node: u32,
-    keyboard: &UiInputKeyStep,
+    keyboard: &UIInputKeyStep,
     suppress_escape: bool,
-) -> Option<UiActionModifiers> {
+) -> Option<UIActionModifiers> {
     let raw = view.value(node, SHORTCUT)?;
     if !there(view, node) {
         return None;
@@ -136,7 +136,7 @@ fn matching_modifiers(
         .filter_map(parse)
         .filter(|chord| {
             !(suppress_escape
-                && chord.modifiers == UiActionModifiers::EMPTY
+                && chord.modifiers == UIActionModifiers::EMPTY
                 && chord.key.eq_ignore_ascii_case("Escape"))
         })
         .find_map(|chord| {
@@ -220,15 +220,15 @@ fn matches_prefixed_char(device_key: &str, prefix: &str, ch: u8) -> bool {
 /// The chord `spec` names, or nothing where it names no chord at all: no key,
 /// two keys, or a word that is neither an ARIA modifier nor a key.
 pub(crate) fn parse(spec: &str) -> Option<Chord<'_>> {
-    let mut modifiers = UiActionModifiers::EMPTY;
+    let mut modifiers = UIActionModifiers::EMPTY;
     let mut key: Option<&str> = None;
     for token in spec.split('+') {
         let token = token.trim();
         match token {
-            "Shift" => modifiers = modifiers.with(UiActionModifiers::SHIFT),
-            "Control" => modifiers = modifiers.with(UiActionModifiers::CONTROL),
-            "Alt" => modifiers = modifiers.with(UiActionModifiers::ALT),
-            "Meta" => modifiers = modifiers.with(UiActionModifiers::META),
+            "Shift" => modifiers = modifiers.with(UIActionModifiers::SHIFT),
+            "Control" => modifiers = modifiers.with(UIActionModifiers::CONTROL),
+            "Alt" => modifiers = modifiers.with(UIActionModifiers::ALT),
+            "Meta" => modifiers = modifiers.with(UIActionModifiers::META),
             "" => return None,
             _ if key.is_some() => return None,
             _ => key = Some(token),

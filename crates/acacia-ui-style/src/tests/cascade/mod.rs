@@ -2,7 +2,7 @@ use super::*;
 use crate::custom::CustomProperties;
 use crate::property::{BorderImageSliceValue, BorderImageWidthValue, Sides};
 use crate::units;
-use acacia_ui_api::UiBackgroundRepeatStyle;
+use acacia_ui_api::UIBackgroundRepeatStyle;
 
 #[test]
 fn browserquest_layout_and_stacking_properties_reach_computed_style() {
@@ -105,8 +105,8 @@ fn background_fitting_longhands_reach_computed_style() {
         y: BackgroundPositionAxis::End(LengthPercentage::Px(8.0)),
     };
     let repeat = BackgroundRepeat {
-        x: UiBackgroundRepeatStyle::NoRepeat,
-        y: UiBackgroundRepeatStyle::Round,
+        x: UIBackgroundRepeatStyle::NoRepeat,
+        y: UIBackgroundRepeatStyle::Round,
     };
 
     registry::apply(&mut style, &CssProperty::BackgroundSize(vec![size]));

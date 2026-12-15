@@ -3,16 +3,16 @@
 
 use acacia_editor::state::EditorPanelSnapshot;
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui_api::{UiDocumentInstanceId, UiEventId, UiEventPhase, UiPropertyId};
-use acacia_ui_script::{UiActionEvent, UiPresentationCommands};
+use acacia_ui_api::{UIDocumentInstanceId, UIEventId, UIEventPhase, UIPropertyId};
+use acacia_ui_script::{UIActionEvent, UIPresentationCommands};
 
 use crate::presentation::{flag, text};
 
 const SEARCH: &str = "settings-search";
 
 pub(super) fn publish(
-    commands: &mut UiPresentationCommands,
-    document: UiDocumentInstanceId,
+    commands: &mut UIPresentationCommands,
+    document: UIDocumentInstanceId,
     snapshot: &EditorPanelSnapshot,
 ) {
     let search = &snapshot.presentation.inspector.settings_search;
@@ -24,7 +24,7 @@ pub(super) fn publish(
 /// The search filters as it is typed; Escape empties it and leaves it, as
 /// the asset search does.
 pub(super) fn handle(
-    event: &UiActionEvent,
+    event: &UIActionEvent,
     session: &SessionHandle,
     clear_focus: &mut Option<u64>,
 ) -> Option<Result<(), crate::actions::ShellActionError>> {
@@ -32,11 +32,11 @@ pub(super) fn handle(
         return None;
     }
     match event.what() {
-        (UiEventId::Input, UiEventPhase::End) if event.subject() == UiPropertyId::TEXT.value() => {
+        (UIEventId::Input, UIEventPhase::End) if event.subject() == UIPropertyId::TEXT.value() => {
             let text = event.text()?.to_owned();
             session.with_session(move |session| session.presentation_mut().inspector.settings_search = text)?;
         }
-        (UiEventId::Submit, UiEventPhase::Cancel) => {
+        (UIEventId::Submit, UIEventPhase::Cancel) => {
             session.with_session(|session| session.presentation_mut().inspector.settings_search.clear())?;
             *clear_focus = Some(event.window());
         }

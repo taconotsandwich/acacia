@@ -661,11 +661,11 @@ fn without_an_authored_id_the_playback_follows_the_index() {
 fn dynamic_source_action_and_backing_transform_handle_nv12_format_and_padding() {
     use crate::ui::bind::upload_extent_and_transform;
     use crate::ui::presentation::{DynamicSourceAction, dynamic_source_action};
-    use acacia_ui_api::UiElementId;
+    use acacia_ui_api::UIElementId;
     use acacia_ui_paint::{UIDynamicSourceFormat, UIDynamicSourceId};
     use acacia_window::WindowId;
 
-    let id = UIDynamicSourceId::new(WindowId(1), UiElementId::new(1, 1));
+    let id = UIDynamicSourceId::new(WindowId(1), UIElementId::new(1, 1));
     assert_eq!(
         dynamic_source_action(None, None, UIDynamicSourceFormat::Nv12),
         DynamicSourceAction::Attach

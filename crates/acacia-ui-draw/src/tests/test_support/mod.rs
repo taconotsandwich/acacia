@@ -2,10 +2,10 @@ use crate::*;
 use acacia_ui_mount::systems::*;
 use acacia_ui_mount::test_support::systems::*;
 
-use acacia_ui_api::UiPopupSide;
+use acacia_ui_api::UIPopupSide;
 use acacia_ui_mount::popup::{OpenPopup, UIPopupAnchor};
 
-use acacia_ui_api::UiBlendMode;
+use acacia_ui_api::UIBlendMode;
 use acacia_ui_paint::UIColorMatrix;
 use acacia_ui_paint::{UIEffect, UIMaskMode};
 

@@ -27,7 +27,7 @@ pub mod authored;
 mod place;
 
 use acacia_core::Rect;
-use acacia_ui_api::{UiPopupPlacement, UiPopupSide};
+use acacia_ui_api::{UIPopupPlacement, UIPopupSide};
 use acacia_ui_layout::DirtyFlags;
 use acacia_ui_style::Display;
 
@@ -119,7 +119,7 @@ pub struct OpenPopup {
     /// What the popup is placed against.
     pub anchor: UIPopupAnchor,
     /// Where it was asked to open.
-    pub placement: UiPopupPlacement,
+    pub placement: UIPopupPlacement,
     /// What it owns while it is up, and what closes it.
     pub behavior: UIPopupBehavior,
     /// The popup this one was opened from, when it was opened from one. A
@@ -131,7 +131,7 @@ pub struct OpenPopup {
     /// only answer available until a frame has measured it.
     origin: Option<[f32; 2]>,
     /// The side the last placement pass settled on.
-    side: UiPopupSide,
+    side: UIPopupSide,
     /// The element inside it that points at the anchor, and how far the last
     /// placement pass moved that element to keep it pointing there.
     arrow: Option<(u32, [f32; 2])>,
@@ -144,7 +144,7 @@ impl OpenPopup {
     }
 
     /// The side it opened on after collision handling.
-    pub fn side(&self) -> UiPopupSide {
+    pub fn side(&self) -> UIPopupSide {
         self.side
     }
 }
@@ -276,7 +276,7 @@ impl MountedUIInstance {
         &mut self,
         node: u32,
         anchor: UIPopupAnchor,
-        placement: UiPopupPlacement,
+        placement: UIPopupPlacement,
         behavior: UIPopupBehavior,
     ) -> bool {
         let owner = self.owner_for(anchor);
@@ -293,7 +293,7 @@ impl MountedUIInstance {
         &mut self,
         node: u32,
         anchor: UIPopupAnchor,
-        placement: UiPopupPlacement,
+        placement: UIPopupPlacement,
         behavior: UIPopupBehavior,
         owner: Option<u32>,
     ) -> bool {

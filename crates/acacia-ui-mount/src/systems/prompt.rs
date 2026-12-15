@@ -1,17 +1,17 @@
 //! Synchronizes `<kbd acacia-input-action>` elements with resolved binding names
-//! and device glyph assets from [`UiInputPort`].
+//! and device glyph assets from [`UIInputPort`].
 
 use acacia_ecs::World;
-use acacia_ui_api::input_port::{UiInputDeviceKind, UiInputPort, UiInputPromptInfo};
+use acacia_ui_api::input_port::{UIInputDeviceKind, UIInputPort, UIInputPromptInfo};
 use acacia_ui_layout::DirtyFlags;
 use acacia_ui_paint::UIImageSource;
 
 use crate::mounted::{MountedUIInstance, UIDocumentStore};
 
-/// Update all mounted `<kbd acacia-input-action>` nodes from the active [`UiInputPort`] snapshot.
+/// Update all mounted `<kbd acacia-input-action>` nodes from the active [`UIInputPort`] snapshot.
 pub fn ui_input_prompt_sync_system(world: &mut World) {
     let resources = world.resources();
-    let Some(port) = resources.borrow::<UiInputPort>() else {
+    let Some(port) = resources.borrow::<UIInputPort>() else {
         return;
     };
     let Some(mut store) = resources.borrow_mut::<UIDocumentStore>() else {
@@ -22,7 +22,7 @@ pub fn ui_input_prompt_sync_system(world: &mut World) {
     }
 }
 
-fn sync_canvas_prompts(state: &mut MountedUIInstance, port: &UiInputPort) {
+fn sync_canvas_prompts(state: &mut MountedUIInstance, port: &UIInputPort) {
     state.for_each_live_node_mut(|mut live| {
         let node_idx = live.index();
         let (action, scheme) = {
@@ -41,7 +41,7 @@ fn sync_canvas_prompts(state: &mut MountedUIInstance, port: &UiInputPort) {
                 .map(str::to_owned);
             (action, scheme)
         };
-        let resolved: Option<&UiInputPromptInfo> = (!action.is_empty())
+        let resolved: Option<&UIInputPromptInfo> = (!action.is_empty())
             .then(|| port.resolve_prompt(&action, scheme.as_deref()))
             .flatten();
 
@@ -85,12 +85,12 @@ fn sync_canvas_prompts(state: &mut MountedUIInstance, port: &UiInputPort) {
     });
 }
 
-fn device_kind_slug(kind: UiInputDeviceKind) -> &'static str {
+fn device_kind_slug(kind: UIInputDeviceKind) -> &'static str {
     match kind {
-        UiInputDeviceKind::KeyboardMouse => "keyboard",
-        UiInputDeviceKind::Gamepad => "gamepad",
-        UiInputDeviceKind::Touch => "touch",
-        UiInputDeviceKind::Other => "other",
+        UIInputDeviceKind::KeyboardMouse => "keyboard",
+        UIInputDeviceKind::Gamepad => "gamepad",
+        UIInputDeviceKind::Touch => "touch",
+        UIInputDeviceKind::Other => "other",
     }
 }
 

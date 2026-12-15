@@ -1,4 +1,4 @@
-use acacia_ui_api::{UiBindingId, UiCollectionFieldId, UiCollectionId};
+use acacia_ui_api::{UIBindingId, UICollectionFieldId, UICollectionId};
 use acacia_ui_core::compiled::{
     CompiledBindingKind, CompiledBindingTarget, CompiledNodeId, CompiledNodeKind, CompiledUIDocument,
     writable_text_slot,
@@ -8,7 +8,7 @@ use acacia_ui_style::keyframes::{KeyframeBlock, KeyframesRule};
 use acacia_ui_style::{FontFaceRule, StyleRule, Stylesheet};
 mod collection;
 mod table;
-pub use collection::{UICollectionView, UIItemBinding, UIItemTemplate, UiCollectionField};
+pub use collection::{UICollectionField, UICollectionView, UIItemBinding, UIItemTemplate};
 pub use table::UITable;
 
 pub(crate) struct MountSeed {
@@ -24,7 +24,7 @@ pub(crate) struct MountSeed {
     pub collection_views: Vec<UICollectionView>,
     pub tables: Vec<UITable>,
     /// Every record field the templates read, in the order first read.
-    pub collection_fields: Vec<UiCollectionField>,
+    pub collection_fields: Vec<UICollectionField>,
 }
 
 /// One element of a mounted document whose text may be replaced.
@@ -49,7 +49,7 @@ pub struct UITextSlot {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct UIBindingSlot {
     /// The identity derived from the slot's name.
-    pub id: UiBindingId,
+    pub id: UIBindingId,
     /// The authored binding name.
     pub name: String,
     /// The kind of value the slot carries.
@@ -128,7 +128,7 @@ impl MountSeed {
             collection_fields: compiled
                 .collection_fields()
                 .iter()
-                .map(|field| UiCollectionField {
+                .map(|field| UICollectionField {
                     id: field.id,
                     name: compiled.string(field.name).to_owned(),
                     kind: field.kind,
@@ -158,7 +158,7 @@ impl super::MountedUIInstance {
     }
 
     /// The binding slot `id` names, and where it stands in the slot table.
-    pub fn binding_slot(&self, id: UiBindingId) -> Option<(u32, &UIBindingSlot)> {
+    pub fn binding_slot(&self, id: UIBindingId) -> Option<(u32, &UIBindingSlot)> {
         self.binding_slots
             .iter()
             .position(|slot| slot.id == id)
@@ -171,17 +171,17 @@ impl super::MountedUIInstance {
     }
 
     /// The record field `id` names, when a template reads one.
-    pub(crate) fn collection_field(&self, id: UiCollectionFieldId) -> Option<&UiCollectionField> {
+    pub(crate) fn collection_field(&self, id: UICollectionFieldId) -> Option<&UICollectionField> {
         self.collection_fields.iter().find(|field| field.id == id)
     }
 
     /// Every element that projects the collection `id`, in document order.
-    pub(crate) fn collection_views_of(&self, id: UiCollectionId) -> impl Iterator<Item = &UICollectionView> {
+    pub(crate) fn collection_views_of(&self, id: UICollectionId) -> impl Iterator<Item = &UICollectionView> {
         self.collection_views.iter().filter(move |view| view.collection == id)
     }
 
     /// Whether this document projects the collection `id` anywhere.
-    pub fn declares_collection(&self, id: UiCollectionId) -> bool {
+    pub fn declares_collection(&self, id: UICollectionId) -> bool {
         self.collection_views_of(id).next().is_some()
     }
 

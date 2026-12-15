@@ -2,10 +2,10 @@ use acacia_core::Rect;
 use std::fmt::Write;
 
 use crate::graph_projection::{MinimapTransform, minimap_transform};
-use acacia_ui_api::UiDocumentInstanceId;
-use acacia_ui_script::{UICollectionRow, UiPresentationCommands};
+use acacia_ui_api::UIDocumentInstanceId;
+use acacia_ui_script::{UICollectionRow, UIPresentationCommands};
 
-pub(super) fn rect(commands: &mut UiPresentationCommands, document: UiDocumentInstanceId, prefix: &str, rect: Rect) {
+pub(super) fn rect(commands: &mut UIPresentationCommands, document: UIDocumentInstanceId, prefix: &str, rect: Rect) {
     acacia_editor_ui::presentation::rect(commands, document, prefix, [rect.x, rect.y, rect.width, rect.height]);
 }
 

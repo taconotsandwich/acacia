@@ -29,9 +29,9 @@ fn two_clicks_in_one_frame_activate_twice_in_arrival_order() {
         .filter(|record| {
             matches!(
                 record.event.what(),
-                (UiEventId::Press, UiEventPhase::Start)
-                    | (UiEventId::Press, UiEventPhase::End)
-                    | (UiEventId::Click, UiEventPhase::End)
+                (UIEventId::Press, UIEventPhase::Start)
+                    | (UIEventId::Press, UIEventPhase::End)
+                    | (UIEventId::Click, UIEventPhase::End)
             )
         })
         .map(|record| (record.node, record.event.what()))
@@ -39,12 +39,12 @@ fn two_clicks_in_one_frame_activate_twice_in_arrival_order() {
     assert_eq!(
         edges,
         [
-            (toggle, (UiEventId::Press, UiEventPhase::Start)),
-            (toggle, (UiEventId::Press, UiEventPhase::End)),
-            (toggle, (UiEventId::Click, UiEventPhase::End)),
-            (toggle, (UiEventId::Press, UiEventPhase::Start)),
-            (toggle, (UiEventId::Press, UiEventPhase::End)),
-            (toggle, (UiEventId::Click, UiEventPhase::End)),
+            (toggle, (UIEventId::Press, UIEventPhase::Start)),
+            (toggle, (UIEventId::Press, UIEventPhase::End)),
+            (toggle, (UIEventId::Click, UIEventPhase::End)),
+            (toggle, (UIEventId::Press, UIEventPhase::Start)),
+            (toggle, (UIEventId::Press, UIEventPhase::End)),
+            (toggle, (UIEventId::Click, UIEventPhase::End)),
         ]
     );
     assert!(held_on(&world, PRIMARY_WINDOW_ID).is_empty());
@@ -62,14 +62,14 @@ fn coalesced_clicks_hit_the_position_of_each_edge_at_window_scale() {
     route_frame(&mut world);
 
     assert_eq!(
-        addressed(&world, (UiEventId::Click, UiEventPhase::End)),
+        addressed(&world, (UIEventId::Click, UIEventPhase::End)),
         vec![(entity, top), (entity, bottom)]
     );
     let stream = world.resource::<acacia_events::EngineEventQueue>();
     let positions: Vec<_> = stream
         .current_frame_ui_actions()
         .iter()
-        .filter(|record| record.event.what() == (UiEventId::Click, UiEventPhase::End))
+        .filter(|record| record.event.what() == (UIEventId::Click, UIEventPhase::End))
         .map(|record| {
             let facts = pointer_facts(record);
             [facts.window_x, facts.window_y]
@@ -90,11 +90,11 @@ fn release_then_press_in_one_frame_transfers_capture() {
     route_frame(&mut world);
 
     assert_eq!(
-        addressed(&world, (UiEventId::Press, UiEventPhase::End)),
+        addressed(&world, (UIEventId::Press, UIEventPhase::End)),
         vec![(entity, top)]
     );
     assert_eq!(
-        addressed(&world, (UiEventId::Press, UiEventPhase::Start)),
+        addressed(&world, (UIEventId::Press, UIEventPhase::Start)),
         vec![(entity, bottom)]
     );
     assert_eq!(held_on(&world, PRIMARY_WINDOW_ID), vec![(entity, bottom)]);
@@ -156,12 +156,12 @@ fn quick_touch_and_pen_taps_keep_identity_and_activate_once() {
         }
         route_frame(&mut world);
         assert_eq!(
-            addressed(&world, (UiEventId::Command, UiEventPhase::End)),
+            addressed(&world, (UIEventId::Command, UIEventPhase::End)),
             vec![(entity, target)]
         );
         assert_eq!(
-            action_for(&world, (UiEventId::Press, UiEventPhase::End)).1.pointer,
-            acacia_ui_api::UiPointerId::new(10)
+            action_for(&world, (UIEventId::Press, UIEventPhase::End)).1.pointer,
+            acacia_ui_api::UIPointerId::new(10)
         );
         assert!(held_on(&world, PRIMARY_WINDOW_ID).is_empty());
     }

@@ -10,7 +10,7 @@ fn popup_commands_open_close_and_refuse_a_foreign_anchor_atomically() {
         commands.open_popup(dialog, Some(foreign))
     });
     frame(&mut world);
-    assert_eq!(refused(&world, rejected), UiCommandError::UnknownElement);
+    assert_eq!(refused(&world, rejected), UICommandError::UnknownElement);
     assert!(world
         .resource::<UIDocumentStore>()
         .get(canvas)
@@ -22,7 +22,7 @@ fn popup_commands_open_close_and_refuse_a_foreign_anchor_atomically() {
         commands.open_popup(dialog, Some(anchor))
     });
     frame(&mut world);
-    assert_eq!(served(&world, opened), UiCommandResultValueData::None);
+    assert_eq!(served(&world, opened), UICommandResultValueData::None);
     assert_eq!(
         world
             .resource::<UIDocumentStore>()
@@ -42,7 +42,7 @@ fn popup_commands_open_close_and_refuse_a_foreign_anchor_atomically() {
 
     let closed = queue(&mut world, |commands| commands.close_popup(dialog));
     frame(&mut world);
-    assert_eq!(served(&world, closed), UiCommandResultValueData::None);
+    assert_eq!(served(&world, closed), UICommandResultValueData::None);
     assert!(world
         .resource::<UIDocumentStore>()
         .get(canvas)

@@ -11,7 +11,7 @@
 //! took its place.
 
 use acacia_core::Entity;
-use acacia_ui_api::{UiActionModifiers, UiElementId};
+use acacia_ui_api::{UIActionModifiers, UIElementId};
 use acacia_ui_text::TextAffinity;
 use acacia_window::{WindowAccessibility, WindowAccessibilityAction, WindowAccessibilityRequest};
 
@@ -100,7 +100,7 @@ fn apply_requests(world: &World, asked: Vec<WindowAccessibilityAction>) {
 
 /// The canvas, element handle and node one request names, or nothing when it
 /// names an element that is no longer published or whose generation has retired.
-fn addressed(store: &UIDocumentStore, action: &WindowAccessibilityAction) -> Option<(Entity, UiElementId, u32)> {
+fn addressed(store: &UIDocumentStore, action: &WindowAccessibilityAction) -> Option<(Entity, UIElementId, u32)> {
     let (entity, id) = acacia_ui_mount::systems::accessibility::resolve_accessibility_node(store, action.target)?;
     let state = store.get(entity)?;
     if state.target_window != action.window {
@@ -128,7 +128,7 @@ fn apply(
         return;
     }
     let window = state.target_window;
-    let modifiers = UiActionModifiers::EMPTY;
+    let modifiers = UIActionModifiers::EMPTY;
     match request {
         WindowAccessibilityRequest::Focus => {
             let target = focus_target(state.view(), node);

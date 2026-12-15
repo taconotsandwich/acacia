@@ -1,6 +1,6 @@
-use super::{MountedUIInstance, UISelectionKey, UiCollectionRecord};
+use super::{MountedUIInstance, UICollectionRecord, UISelectionKey};
 /// Flatten the expanded hierarchy into the order the existing recycler reads.
-pub fn order(records: &[UiCollectionRecord], expanded: &[UISelectionKey]) -> Vec<(usize, u32)> {
+pub fn order(records: &[UICollectionRecord], expanded: &[UISelectionKey]) -> Vec<(usize, u32)> {
     let mut stack: Vec<_> = records
         .iter()
         .enumerate()

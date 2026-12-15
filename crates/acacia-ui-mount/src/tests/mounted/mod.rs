@@ -7,7 +7,7 @@
 
 mod compiled;
 
-use acacia_ui_api::{UiElementId, UiStateId};
+use acacia_ui_api::{UIElementId, UIStateId};
 
 use acacia_ui_layout::DirtyFlags;
 use acacia_ui_style::{
@@ -128,7 +128,7 @@ fn a_handle_from_another_canvas_is_refused_as_foreign() {
     );
     assert_eq!(first.resolve(handle), Ok(panel));
     assert_eq!(
-        first.resolve(UiElementId::NONE),
+        first.resolve(UIElementId::NONE),
         Err(UIHandleRefusal::ForeignInstance),
         "the reserved empty identity names nothing anywhere"
     );
@@ -328,7 +328,7 @@ fn a_state_write_through_a_handle_is_refused_when_the_handle_names_nothing() {
         "a refused write stores nothing"
     );
     assert_eq!(
-        first.custom_state(handle, UiStateId::ZERO),
+        first.custom_state(handle, UIStateId::ZERO),
         Ok(false),
         "the reserved identity names no state anywhere"
     );

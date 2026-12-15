@@ -51,7 +51,7 @@ fn inspector_channel_edit_commits_once_and_rejects_invalid_input() {
         &mut app,
         entity,
         source.clone(),
-        acacia_ui_api::UiEventId::Submit.at(acacia_ui_api::UiEventPhase::Cancel),
+        acacia_ui_api::UIEventId::Submit.at(acacia_ui_api::UIEventPhase::Cancel),
     );
     assert_eq!(thread.handle().read().snapshot.selected_node_position, after);
     assert_eq!(
@@ -83,7 +83,7 @@ fn inspector_channel_edit_commits_once_and_rejects_invalid_input() {
     assert_eq!(
         acacia_ui_mount::presentation_binding(
             app.world.resource::<UIDocumentStore>().get(entity).unwrap(),
-            acacia_ui_api::UiBindingId::from_name("inspector-error"),
+            acacia_ui_api::UIBindingId::from_name("inspector-error"),
         )
         .unwrap(),
         Some(acacia_ui_mount::UIBindingValue::text(String::new())),

@@ -130,12 +130,12 @@ fn property_key(owner: impl std::fmt::Display, property: &str) -> String {
     format!("property:{owner}:{property}")
 }
 
-fn element(app: &App, entity: acacia_core::Entity, id: &str) -> acacia_ui_api::UiElementId {
+fn element(app: &App, entity: acacia_core::Entity, id: &str) -> acacia_ui_api::UIElementId {
     let store = app.world.resource::<UIDocumentStore>();
     store.get(entity).unwrap().element_handle(id).unwrap()
 }
 
-fn text_of(app: &App, entity: acacia_core::Entity, element: acacia_ui_api::UiElementId) -> String {
+fn text_of(app: &App, entity: acacia_core::Entity, element: acacia_ui_api::UIElementId) -> String {
     let store = app.world.resource::<UIDocumentStore>();
     acacia_ui_mount::presentation_text(store.get(entity).unwrap(), element).unwrap()
 }

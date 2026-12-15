@@ -3,7 +3,7 @@ pub(super) fn keyboard(
     state: &mut MountedUIInstance,
     mut stream: Option<&mut UIActionSink<'_>>,
     canvas: acacia_core::Entity,
-    keyboard: &UiInputKeyStep,
+    keyboard: &UIInputKeyStep,
 ) {
     let Some(node) = state
         .focused_node
@@ -61,8 +61,8 @@ pub(super) fn keyboard(
                 return;
             };
             let desired = match keyboard.navigation {
-                Some(acacia_ui_api::UiFocusDirection::Left) => false,
-                Some(acacia_ui_api::UiFocusDirection::Right) => true,
+                Some(acacia_ui_api::UIFocusDirection::Left) => false,
+                Some(acacia_ui_api::UIFocusDirection::Right) => true,
                 _ => return,
             };
             if controls::panels::expanded(state.view(), owner) != desired {

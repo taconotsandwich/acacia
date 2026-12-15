@@ -4,8 +4,8 @@ use crate::{
 };
 use acacia_editor::state::EditorPanelSnapshot;
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui_api::UiDocumentInstanceId;
-use acacia_ui_script::{UICollectionRow, UICollectionRows, UiActionEvent, UiPresentationCommands};
+use acacia_ui_api::UIDocumentInstanceId;
+use acacia_ui_script::{UIActionEvent, UICollectionRow, UICollectionRows, UIPresentationCommands};
 
 use acacia_editor_ui::presentation::{flag, text};
 
@@ -36,8 +36,8 @@ impl MotionDatabasePanel {
 
     pub(super) fn publish(
         &mut self,
-        commands: &mut UiPresentationCommands,
-        document: UiDocumentInstanceId,
+        commands: &mut UIPresentationCommands,
+        document: UIDocumentInstanceId,
         snapshot: &EditorPanelSnapshot,
         collections: &mut UICollectionRows,
     ) {
@@ -101,8 +101,8 @@ impl MotionDatabasePanel {
 
     fn publish_rows(
         &self,
-        commands: &mut UiPresentationCommands,
-        document: UiDocumentInstanceId,
+        commands: &mut UIPresentationCommands,
+        document: UIDocumentInstanceId,
         snapshot: &EditorPanelSnapshot,
         view: &MotionDatabaseEditorSnapshot,
         collections: &mut UICollectionRows,
@@ -169,8 +169,8 @@ impl MotionDatabasePanel {
 
     fn publish_preview(
         &self,
-        commands: &mut UiPresentationCommands,
-        document: UiDocumentInstanceId,
+        commands: &mut UIPresentationCommands,
+        document: UIDocumentInstanceId,
         snapshot: &EditorPanelSnapshot,
         view: &MotionDatabaseEditorSnapshot,
         collections: &mut UICollectionRows,
@@ -232,7 +232,7 @@ impl MotionDatabasePanel {
 
     pub(super) fn handle(
         &mut self,
-        event: &UiActionEvent,
+        event: &UIActionEvent,
         session: &SessionHandle,
     ) -> Option<Result<(), acacia_editor_ui::actions::ShellActionError>> {
         let id = event.authored_id();

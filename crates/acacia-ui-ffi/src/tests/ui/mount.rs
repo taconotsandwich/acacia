@@ -22,7 +22,7 @@ fn canvases(world: &mut World) -> (acacia_core::Entity, acacia_core::Entity) {
 /// What the FFI reports `entity` is mounted at, as host bits, slot and
 /// generation.
 fn mount_of(entity: acacia_core::Entity) -> (StatusCode, (u64, u64, u32)) {
-    let mut out = FfiUiCanvasMount {
+    let mut out = FfiUICanvasMount {
         host: u64::MAX,
         element_slot: u64::MAX,
         element_generation: u32::MAX,
@@ -32,7 +32,7 @@ fn mount_of(entity: acacia_core::Entity) -> (StatusCode, (u64, u64, u32)) {
 }
 
 fn mount_at(entity: acacia_core::Entity, host: u64, slot: u64, generation: u32) -> StatusCode {
-    let data = FfiUiCanvasMount {
+    let data = FfiUICanvasMount {
         host,
         element_slot: slot,
         element_generation: generation,
@@ -60,7 +60,7 @@ fn canvas_mount_set_get_round_trips_and_unmounts_with_host_zero() {
                     .map(|mount| *mount),
                 Some(acacia_ui_mount::UICanvasMount {
                     host,
-                    element: acacia_ui_api::UiElementId::new(3, 2),
+                    element: acacia_ui_api::UIElementId::new(3, 2),
                 })
             );
         });

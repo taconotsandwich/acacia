@@ -12,13 +12,13 @@ fn visibility_binding(world: &mut World, canvas: Entity, visible: bool) {
     queue(world, |commands| {
         commands.set_binding(
             instance,
-            UiBindingId::from_name("shown"),
-            UiValue::boolean(visible),
+            UIBindingId::from_name("shown"),
+            UIValue::boolean(visible),
         )
     });
 }
 
-fn presented_visibility(world: &World, screen: UiElementId, visible: bool) {
+fn presented_visibility(world: &World, screen: UIElementId, visible: bool) {
     let published = snapshot(world);
     let record = published.element(screen).unwrap();
     assert_eq!(bool::from(record.visible), visible);
@@ -113,8 +113,8 @@ fn visibility_binding_reload_hides_until_the_new_source_is_written() {
         queue(&mut world, |commands| {
             commands.set_binding(
                 instance,
-                UiBindingId::from_name(source),
-                UiValue::boolean(true),
+                UIBindingId::from_name(source),
+                UIValue::boolean(true),
             )
         });
         frame(&mut world);

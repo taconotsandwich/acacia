@@ -10,7 +10,7 @@ use std::collections::HashMap;
 use std::ops::Range;
 use std::sync::{Arc, Mutex, PoisonError};
 
-use acacia_ui_api::UiStateId;
+use acacia_ui_api::UIStateId;
 use acacia_ui_style::selector::participates_in_auto_directionality;
 use acacia_ui_style::{CanonicalSelector, Declaration, Direction, DomAccess, PseudoState};
 use acacia_ui_text::direction::first_strong_direction;
@@ -262,7 +262,7 @@ impl DomAccess for MountedDom<'_> {
         crate::systems::controls::select::popup_owner(*self, idx)
     }
 
-    fn has_custom_state(&self, idx: u32, state: UiStateId) -> bool {
+    fn has_custom_state(&self, idx: u32, state: UIStateId) -> bool {
         MountedDom::has_custom_state(*self, idx, state)
     }
 

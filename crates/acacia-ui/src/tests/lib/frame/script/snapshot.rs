@@ -115,21 +115,21 @@ fn a_record_carries_the_control_value_the_element_actually_has() {
     };
     assert_eq!(
         value(switch),
-        UiValueData::Boolean(true.into()),
+        UIValueData::Boolean(true.into()),
         "a toggle's value is whether it is checked"
     );
     assert_eq!(
         value(volume),
-        UiValueData::Number(4.0),
+        UIValueData::Number(4.0),
         "a slider's value is its number"
     );
-    let UiValueData::Text(text) = value(caption) else {
+    let UIValueData::Text(text) = value(caption) else {
         panic!("a label's value is its text");
     };
     assert_eq!(arena_str(published.arena(), text), Some("old"));
     assert_eq!(
         value(group),
-        UiValueData::None,
+        UIValueData::None,
         "an element holding other elements holds no writable run and no \
          control value, which publishes as none rather than as a refusal"
     );
@@ -143,7 +143,7 @@ fn a_record_carries_the_gates_selection_and_custom_states_of_its_element() {
 
     queue(&mut world, |commands| {
         commands.declare_access(tags);
-        let keys = [UiCollectionKey::integer(3), commands.text_key("amber")];
+        let keys = [UICollectionKey::integer(3), commands.text_key("amber")];
         commands.set_selected_keys(tags, &keys);
         commands.set_state(tags, busy, true);
         commands.set_enabled(tags, false)
@@ -184,7 +184,7 @@ fn a_record_carries_the_binding_slots_its_element_reads() {
     queue(&mut world, |commands| {
         commands.declare_access(score);
         let value = commands.text_value("11");
-        commands.set_binding(document_instance, UiBindingId::from_name("score"), value)
+        commands.set_binding(document_instance, UIBindingId::from_name("score"), value)
     });
     frame(&mut world);
 
@@ -192,8 +192,8 @@ fn a_record_carries_the_binding_slots_its_element_reads() {
     let record = published.element(score).expect("the element is declared");
     let bindings = published.bindings(record);
     assert_eq!(bindings.len(), 1, "the label binds one slot");
-    assert_eq!(bindings[0].binding, UiBindingId::from_name("score"));
-    let UiValueData::Text(text) = bindings[0].value.data().expect("the value decodes") else {
+    assert_eq!(bindings[0].binding, UIBindingId::from_name("score"));
+    let UIValueData::Text(text) = bindings[0].value.data().expect("the value decodes") else {
         panic!("the slot holds text");
     };
     assert_eq!(
@@ -361,7 +361,7 @@ fn a_declared_record_element_is_published_under_the_mount_that_projected_it() {
         ];
         commands.replace_collection(
             instance,
-            acacia_ui_api::UiCollectionId::from_name("rows"),
+            acacia_ui_api::UICollectionId::from_name("rows"),
             &records,
         )
     });
@@ -393,7 +393,7 @@ fn a_declared_record_element_is_published_under_the_mount_that_projected_it() {
     };
     assert_eq!(of(canvas), [list, label], "in slot order, ranges in the order taken");
     assert_eq!(of(second), [there]);
-    let UiValueData::Text(text) = published
+    let UIValueData::Text(text) = published
         .element(label)
         .expect("the record's label is declared")
         .value
@@ -518,7 +518,7 @@ fn a_selection_and_a_binding_the_host_wrote_are_republished_without_a_command() 
         assert_eq!(
             acacia_ui_mount::presentation::set_presentation_binding(
                 state,
-                UiBindingId::from_name("score"),
+                UIBindingId::from_name("score"),
                 acacia_ui_mount::presentation::UIBindingValue::text("0".to_owned()),
             ),
             Ok(false),

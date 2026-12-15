@@ -3,8 +3,8 @@ use std::ops::Deref;
 
 use acacia_ecs::{Borrow, Resource, World};
 use acacia_ui_api::{
-    UiActionModifiers, UiActionPayload, UiActionPayloadData, UiActionScroll, UiEventId, UiEventKey, UiEventPhase,
-    UiPropertyId, UiValue,
+    UIActionModifiers, UIActionPayload, UIActionPayloadData, UIActionScroll, UIEventId, UIEventKey, UIEventPhase,
+    UIPropertyId, UIValue,
 };
 use acacia_ui_paint::UIScreenCameraAuthoringPreview;
 use acacia_window::WindowId;
@@ -292,9 +292,9 @@ pub fn push_ui_event(
     canvas: acacia_core::Entity,
     source: UIActionSource,
     window: WindowId,
-    key: UiEventKey,
-    modifiers: UiActionModifiers,
-    payload: UiActionPayloadData,
+    key: UIEventKey,
+    modifiers: UIActionModifiers,
+    payload: UIActionPayloadData,
 ) {
     let Some(stream) = stream else {
         return;
@@ -306,7 +306,7 @@ pub fn push_ui_event(
         window.0,
         key,
         modifiers,
-        UiActionPayload::new(payload),
+        UIActionPayload::new(payload),
     );
 }
 
@@ -319,9 +319,9 @@ pub fn push_node_event(
     canvas: acacia_core::Entity,
     node: u32,
     window: WindowId,
-    key: UiEventKey,
-    modifiers: UiActionModifiers,
-    payload: UiActionPayloadData,
+    key: UIEventKey,
+    modifiers: UIActionModifiers,
+    payload: UIActionPayloadData,
 ) {
     let Some(stream) = stream else {
         return;
@@ -333,7 +333,7 @@ pub fn push_node_event(
         window.0,
         key,
         modifiers,
-        UiActionPayload::new(payload),
+        UIActionPayload::new(payload),
     );
 }
 
@@ -352,7 +352,7 @@ pub fn push_scroll(
     state: &mut MountedUIInstance,
     node: u32,
     window: acacia_window::WindowId,
-    modifiers: UiActionModifiers,
+    modifiers: UIActionModifiers,
     delta: [f32; 2],
 ) {
     push_node_event(
@@ -361,9 +361,9 @@ pub fn push_scroll(
         canvas,
         node,
         window,
-        UiEventId::Scroll.at(UiEventPhase::Update),
+        UIEventId::Scroll.at(UIEventPhase::Update),
         modifiers,
-        UiActionPayloadData::Scroll(UiActionScroll {
+        UIActionPayloadData::Scroll(UIActionScroll {
             delta_x: delta[0],
             delta_y: delta[1],
         }),
@@ -380,7 +380,7 @@ pub fn push_text_input(
     canvas: acacia_core::Entity,
     source: UIActionSource,
     window: acacia_window::WindowId,
-    modifiers: UiActionModifiers,
+    modifiers: UIActionModifiers,
     text: &str,
 ) {
     let Some(text) = stream.push_text(text) else {
@@ -392,9 +392,9 @@ pub fn push_text_input(
         canvas,
         source,
         window,
-        UiEventKey::input(UiPropertyId::TEXT),
+        UIEventKey::input(UIPropertyId::TEXT),
         modifiers,
-        UiActionPayloadData::Value(UiValue::text(text)),
+        UIActionPayloadData::Value(UIValue::text(text)),
     );
 }
 
@@ -407,7 +407,7 @@ pub fn push_text_changed(
     canvas: acacia_core::Entity,
     source: UIActionSource,
     window: acacia_window::WindowId,
-    modifiers: UiActionModifiers,
+    modifiers: UIActionModifiers,
     text: &str,
 ) {
     let Some(text) = stream.push_text(text) else {
@@ -419,20 +419,20 @@ pub fn push_text_changed(
         canvas,
         source,
         window,
-        UiEventKey::change(UiPropertyId::TEXT),
+        UIEventKey::change(UIPropertyId::TEXT),
         modifiers,
-        UiActionPayloadData::Value(UiValue::text(text)),
+        UIActionPayloadData::Value(UIValue::text(text)),
     );
 }
 
 /// The modifier keys a window reported, as an action states them.
-pub fn action_modifiers(facts: acacia_window::WindowKeyModifiers) -> UiActionModifiers {
-    let mut modifiers = UiActionModifiers::EMPTY;
+pub fn action_modifiers(facts: acacia_window::WindowKeyModifiers) -> UIActionModifiers {
+    let mut modifiers = UIActionModifiers::EMPTY;
     for (active, bit) in [
-        (facts.shift, UiActionModifiers::SHIFT),
-        (facts.control, UiActionModifiers::CONTROL),
-        (facts.alt, UiActionModifiers::ALT),
-        (facts.meta, UiActionModifiers::META),
+        (facts.shift, UIActionModifiers::SHIFT),
+        (facts.control, UIActionModifiers::CONTROL),
+        (facts.alt, UIActionModifiers::ALT),
+        (facts.meta, UIActionModifiers::META),
     ] {
         if active {
             modifiers = modifiers.with(bit);

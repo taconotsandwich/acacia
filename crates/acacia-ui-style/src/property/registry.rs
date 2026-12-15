@@ -2,7 +2,7 @@
 //!
 //! Every fact about a longhand is written down exactly once, in one row of
 //! [`table`]: its stable identifier, its CSS name, the grammar that parses its
-//! value, the canonical [`UiPropertyValueKind`]s that value takes, its initial
+//! value, the canonical [`UIPropertyValueKind`]s that value takes, its initial
 //! value, whether it inherits, what it damages, how it interpolates, and which
 //! editor control edits it. A row's existence is also what makes a property
 //! writable at runtime: the presentation surface accepts exactly the longhands
@@ -23,7 +23,7 @@
 //! because the engine stores exactly one computed value for them: `overflow`
 //! and `transition` have no per-axis or per-part longhands.
 
-use acacia_ui_api::{UiKeywordId, UiPropertyAccess, UiPropertyId, UiPropertyValueKind};
+use acacia_ui_api::{UIKeywordId, UIPropertyAccess, UIPropertyId, UIPropertyValueKind};
 use cssparser::Parser;
 
 use crate::computed::ComputedStyle;
@@ -149,11 +149,11 @@ pub struct UIAnimation {
 
 /// Everything the engine knows about one canonical longhand.
 pub struct UIPropertyDescriptor {
-    id: UiPropertyId,
+    id: UIPropertyId,
     name: &'static str,
     grammar: UIGrammar,
     initial: &'static str,
-    kinds: &'static [UiPropertyValueKind],
+    kinds: &'static [UIPropertyValueKind],
     editor: UIEditorControl,
     damage: UIDamage,
     inherit: Option<fn(&mut ComputedStyle, &ComputedStyle)>,
@@ -171,7 +171,7 @@ pub struct UIPropertyDescriptor {
 
 impl UIPropertyDescriptor {
     /// This longhand's stable identifier.
-    pub fn id(&self) -> UiPropertyId {
+    pub fn id(&self) -> UIPropertyId {
         self.id
     }
 
@@ -202,10 +202,10 @@ impl UIPropertyDescriptor {
     }
 
     /// The identifier of `spelling`, when this longhand accepts that keyword.
-    pub fn keyword_id(&self, spelling: &str) -> Option<UiKeywordId> {
+    pub fn keyword_id(&self, spelling: &str) -> Option<UIKeywordId> {
         self.keywords()
             .contains(&spelling)
-            .then(|| UiKeywordId::from_spelling(spelling))
+            .then(|| UIKeywordId::from_spelling(spelling))
     }
 
     /// Whether this longhand accepts `keyword`.
@@ -214,10 +214,10 @@ impl UIPropertyDescriptor {
     /// property that accepts that spelling, so this -- not the identifier
     /// itself -- is what says `flex-start` is a `justify-content` value and
     /// not a `width` one.
-    pub fn accepts_keyword(&self, keyword: UiKeywordId) -> bool {
+    pub fn accepts_keyword(&self, keyword: UIKeywordId) -> bool {
         self.keywords()
             .iter()
-            .any(|spelling| UiKeywordId::from_spelling(spelling) == keyword)
+            .any(|spelling| UIKeywordId::from_spelling(spelling) == keyword)
     }
 
     /// This longhand's initial value, in the syntax its own grammar accepts.
@@ -226,7 +226,7 @@ impl UIPropertyDescriptor {
     }
 
     /// The canonical typed payloads this longhand's value takes.
-    pub fn value_kinds(&self) -> &'static [UiPropertyValueKind] {
+    pub fn value_kinds(&self) -> &'static [UIPropertyValueKind] {
         self.kinds
     }
 
@@ -234,11 +234,11 @@ impl UIPropertyDescriptor {
     ///
     /// Style longhands are authored in CSS and driven through CSS motion when
     /// the row defines an animation reader.
-    pub fn access(&self) -> UiPropertyAccess {
+    pub fn access(&self) -> UIPropertyAccess {
         if self.animation.is_some() {
-            UiPropertyAccess::ANIMATE
+            UIPropertyAccess::ANIMATE
         } else {
-            UiPropertyAccess::NONE
+            UIPropertyAccess::NONE
         }
     }
 
@@ -384,7 +384,7 @@ pub fn longhands() -> &'static [UIPropertyDescriptor] {
 }
 
 /// The descriptor `id` names, or `None` when no longhand carries it.
-pub fn descriptor(id: UiPropertyId) -> Option<&'static UIPropertyDescriptor> {
+pub fn descriptor(id: UIPropertyId) -> Option<&'static UIPropertyDescriptor> {
     table::DESCRIPTORS
         .binary_search_by_key(&id.value(), |descriptor| descriptor.id.value())
         .ok()
@@ -412,18 +412,18 @@ pub fn descriptor_of(declaration: &CssProperty) -> &'static UIPropertyDescriptor
 /// The stable identifier of the canonical longhand named `css_name`.
 ///
 /// Shorthand and unknown names have no identifier.
-pub fn longhand_id(css_name: &str) -> Option<UiPropertyId> {
+pub fn longhand_id(css_name: &str) -> Option<UIPropertyId> {
     descriptor_by_name(css_name).map(UIPropertyDescriptor::id)
 }
 
 /// ASCII case-insensitive lookup of a canonical longhand ID for CSS parsing.
-pub(crate) fn longhand_id_ascii_ci(css_name: &str) -> Option<UiPropertyId> {
+pub(crate) fn longhand_id_ascii_ci(css_name: &str) -> Option<UIPropertyId> {
     descriptor_by_name_ascii_ci(css_name).map(UIPropertyDescriptor::id)
 }
 
 /// The CSS name of the canonical longhand `id` identifies, or `None` when no
 /// longhand carries that identifier.
-pub fn longhand_css_name(id: UiPropertyId) -> Option<&'static str> {
+pub fn longhand_css_name(id: UIPropertyId) -> Option<&'static str> {
     descriptor(id).map(UIPropertyDescriptor::name)
 }
 
@@ -451,7 +451,7 @@ pub fn shorthand_css_names() -> impl Iterator<Item = &'static str> {
 /// The longhands a shorthand writes, in the order the cascade applies them.
 ///
 /// A name that is no shorthand writes nothing.
-pub fn shorthand_longhands(css_name: &str) -> Vec<UiPropertyId> {
+pub fn shorthand_longhands(css_name: &str) -> Vec<UIPropertyId> {
     if css_name == "all" {
         return all_shorthand_longhands();
     }
@@ -463,7 +463,7 @@ pub fn shorthand_longhands(css_name: &str) -> Vec<UiPropertyId> {
 }
 
 /// ASCII case-insensitive shorthand longhand resolution for CSS parsing.
-pub(crate) fn shorthand_longhands_ascii_ci(css_name: &str) -> Vec<UiPropertyId> {
+pub(crate) fn shorthand_longhands_ascii_ci(css_name: &str) -> Vec<UIPropertyId> {
     if css_name.eq_ignore_ascii_case("all") {
         return all_shorthand_longhands();
     }
@@ -474,7 +474,7 @@ pub(crate) fn shorthand_longhands_ascii_ci(css_name: &str) -> Vec<UiPropertyId> 
         .unwrap_or_default()
 }
 
-fn all_shorthand_longhands() -> Vec<UiPropertyId> {
+fn all_shorthand_longhands() -> Vec<UIPropertyId> {
     longhands()
         .iter()
         .filter(|descriptor| !matches!(descriptor.name(), "direction" | "unicode-bidi"))
@@ -482,7 +482,7 @@ fn all_shorthand_longhands() -> Vec<UiPropertyId> {
         .collect()
 }
 
-fn resolve_shorthand_longhands(names: &[&str]) -> Vec<UiPropertyId> {
+fn resolve_shorthand_longhands(names: &[&str]) -> Vec<UIPropertyId> {
     names
         .iter()
         .map(|name| longhand_id(name).expect("a shorthand writes canonical longhands"))

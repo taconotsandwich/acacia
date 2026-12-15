@@ -2,7 +2,7 @@
 //!
 //! An on-demand host draws only when something asks it to. Input, commands
 //! and loads ask for themselves; what the UI moves on its own clock -- a CSS
-//! animation or transition driven by `UiMotionPort`, a box gliding after the
+//! animation or transition driven by `UIMotionPort`, a box gliding after the
 //! wheel, a scrollbar easing to a new look -- asks here, once the frame's passes
 //! have started, ticked and ended everything they will.
 
@@ -11,8 +11,8 @@ use std::time::Duration;
 use acacia_app::{FrameDemand, Time};
 use acacia_core::Entity;
 use acacia_ecs::World;
-use acacia_ui_api::motion::UiMotionPort;
-use acacia_ui_api::{UiActionModifiers, UiActionPayloadData, UiEventId, UiEventPhase};
+use acacia_ui_api::motion::UIMotionPort;
+use acacia_ui_api::{UIActionModifiers, UIActionPayloadData, UIEventId, UIEventPhase};
 use acacia_window::{WindowInputFrame, WindowInputFrames};
 
 use crate::action_events::UIActionSource;
@@ -50,7 +50,7 @@ pub fn ui_motion_frame_system(world: &mut World) {
                         state,
                         node,
                         window,
-                        UiActionModifiers::EMPTY,
+                        UIActionModifiers::EMPTY,
                         delta,
                     );
                 }
@@ -72,9 +72,9 @@ pub fn ui_motion_frame_system(world: &mut World) {
                         canvas,
                         UIActionSource::new(state, node),
                         state.target_window,
-                        UiEventId::Scroll.at(UiEventPhase::End),
-                        UiActionModifiers::EMPTY,
-                        UiActionPayloadData::None,
+                        UIEventId::Scroll.at(UIEventPhase::End),
+                        UIActionModifiers::EMPTY,
+                        UIActionPayloadData::None,
                     );
                 }
             }
@@ -83,10 +83,10 @@ pub fn ui_motion_frame_system(world: &mut World) {
     if !moving
         && !active_clocks.is_empty()
         && let Some(host) = world
-            .get_resource::<UiMotionPort>()
+            .get_resource::<UIMotionPort>()
             .as_deref()
             .copied()
-            .map(UiMotionPort::host)
+            .map(UIMotionPort::host)
     {
         for canvas in active_clocks {
             if host.has_moving_tracks(world, canvas) {

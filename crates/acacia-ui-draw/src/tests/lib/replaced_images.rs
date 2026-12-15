@@ -29,7 +29,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
     ui_paint_system(&mut world);
 
     let layout = object_layout(painted_images(&world)[0].1);
-    assert_eq!(layout.fit, acacia_ui_api::UiObjectFit::Fill);
+    assert_eq!(layout.fit, acacia_ui_api::UIObjectFit::Fill);
 }
 
 /// An element can carry a background and replaced content at once. The
@@ -71,7 +71,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
     );
     assert_eq!(
         object_layout(painted[1].1).fit,
-        acacia_ui_api::UiObjectFit::Cover
+        acacia_ui_api::UIObjectFit::Cover
     );
 }
 

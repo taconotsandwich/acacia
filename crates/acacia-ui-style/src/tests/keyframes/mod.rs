@@ -35,7 +35,7 @@ fn once(name: &str) -> Animation<'_> {
 }
 
 /// The identifier of one canonical longhand, by CSS name.
-fn animated(css_name: &str) -> UiPropertyId {
+fn animated(css_name: &str) -> UIPropertyId {
     registry::longhand_id(css_name).expect("test names a canonical longhand")
 }
 

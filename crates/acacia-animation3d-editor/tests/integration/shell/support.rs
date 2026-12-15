@@ -41,9 +41,9 @@ pub(crate) fn type_field(
         entity,
         source.clone(),
         0,
-        acacia_ui_api::UiEventKey::input(acacia_ui_api::UiPropertyId::TEXT),
-        acacia_ui_api::UiActionModifiers::EMPTY,
-        acacia_ui_api::UiActionPayload::new(acacia_ui_api::UiActionPayloadData::Value(acacia_ui_api::UiValue::text(
+        acacia_ui_api::UIEventKey::input(acacia_ui_api::UIPropertyId::TEXT),
+        acacia_ui_api::UIActionModifiers::EMPTY,
+        acacia_ui_api::UIActionPayload::new(acacia_ui_api::UIActionPayloadData::Value(acacia_ui_api::UIValue::text(
             value
         )))
     ));
@@ -58,12 +58,12 @@ pub(crate) fn submit_field(app: &mut App, entity: acacia_core::Entity, source: a
         entity,
         source,
         0,
-        acacia_ui_api::UiEventId::Submit.at(acacia_ui_api::UiEventPhase::End),
-        acacia_ui_api::UiActionModifiers::EMPTY,
-        acacia_ui_api::UiActionPayload::new(acacia_ui_api::UiActionPayloadData::Command(
-            acacia_ui_api::UiActionCommand {
-                action: acacia_ui_api::UiActionId::from_name("submit"),
-                argument: acacia_ui_api::UiOptionValue::none()
+        acacia_ui_api::UIEventId::Submit.at(acacia_ui_api::UIEventPhase::End),
+        acacia_ui_api::UIActionModifiers::EMPTY,
+        acacia_ui_api::UIActionPayload::new(acacia_ui_api::UIActionPayloadData::Command(
+            acacia_ui_api::UIActionCommand {
+                action: acacia_ui_api::UIActionId::from_name("submit"),
+                argument: acacia_ui_api::UIOptionValue::none()
             }
         ))
     ));
@@ -99,7 +99,7 @@ pub(crate) mod fields {
         entity: acacia_core::Entity,
         row: &InspectorRow,
         local: &str,
-    ) -> acacia_ui_api::UiElementId {
+    ) -> acacia_ui_api::UIElementId {
         let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
         document
@@ -120,7 +120,7 @@ pub(crate) mod fields {
             .element_handle("inspector-fields")
             .unwrap();
         app.world
-            .resource_mut::<acacia_ui_script::UiPresentationCommands>()
+            .resource_mut::<acacia_ui_script::UIPresentationCommands>()
             .set_scroll_offset(view, [0.0, offset]);
         for _ in 0..8 {
             app.update();
@@ -131,7 +131,7 @@ pub(crate) mod fields {
 pub(crate) mod hierarchy {
     use super::*;
 
-    pub(crate) fn center(app: &App, entity: acacia_core::Entity, element: acacia_ui_api::UiElementId) -> [f32; 2] {
+    pub(crate) fn center(app: &App, entity: acacia_core::Entity, element: acacia_ui_api::UIElementId) -> [f32; 2] {
         let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
         let rect = acacia_ui_mount::presentation_element_rect(&app.world, document, element).unwrap();
@@ -185,7 +185,7 @@ pub(crate) mod menus {
 pub(crate) mod pickers {
     use super::*;
 
-    fn item(app: &App, entity: acacia_core::Entity, view: &str, key: &str, local: &str) -> acacia_ui_api::UiElementId {
+    fn item(app: &App, entity: acacia_core::Entity, view: &str, key: &str, local: &str) -> acacia_ui_api::UIElementId {
         let store = app.world.resource::<UIDocumentStore>();
         let document = store.get(entity).unwrap();
         document
@@ -197,7 +197,7 @@ pub(crate) mod pickers {
             .unwrap()
     }
 
-    fn click_element(app: &mut App, entity: acacia_core::Entity, element: acacia_ui_api::UiElementId) {
+    fn click_element(app: &mut App, entity: acacia_core::Entity, element: acacia_ui_api::UIElementId) {
         let point = {
             let store = app.world.resource::<UIDocumentStore>();
             let document = store.get(entity).unwrap();

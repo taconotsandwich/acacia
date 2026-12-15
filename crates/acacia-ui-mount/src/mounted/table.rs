@@ -1,9 +1,9 @@
-use super::{MountedUIInstance, UiCollectionRecord};
+use super::{MountedUIInstance, UICollectionRecord};
 use crate::presentation::UIBindingValue;
-use acacia_ui_api::UiCollectionFieldId;
+use acacia_ui_api::UICollectionFieldId;
 use std::cmp::Ordering;
 
-pub fn order(records: &[UiCollectionRecord], sort: Option<(UiCollectionFieldId, bool)>) -> Vec<(usize, u32)> {
+pub fn order(records: &[UICollectionRecord], sort: Option<(UICollectionFieldId, bool)>) -> Vec<(usize, u32)> {
     let mut indices: Vec<_> = (0..records.len()).map(|index| (index, 0)).collect();
     if let Some((field, ascending)) = sort {
         indices.sort_by(|&(left, _), &(right, _)| {

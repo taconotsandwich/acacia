@@ -76,7 +76,7 @@ impl UIGpuBuffers {
     pub fn image_bind_group(
         &self,
         source: &UIImageSource,
-        sampler: UiImageSampler,
+        sampler: UIImageSampler,
     ) -> Option<&acacia_gpu::api::BindGroup> {
         self.sources
             .get(source)
@@ -108,7 +108,7 @@ impl UIGpuBuffers {
 }
 
 /// One bind group per sampler policy over the same view, in
-/// [`UiImageSampler::index`] order.
+/// [`UIImageSampler::index`] order.
 ///
 /// Both are built up front rather than on demand: a bind group is a descriptor
 /// over a texture that already exists, so the second one costs nothing worth

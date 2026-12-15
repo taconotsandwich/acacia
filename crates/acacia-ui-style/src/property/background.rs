@@ -5,7 +5,7 @@
 //! of the element's boxes it fills. The colour behind them is a plain `Color`
 //! and belongs with the other colour values.
 
-use acacia_ui_api::UiBackgroundRepeatStyle;
+use acacia_ui_api::UIBackgroundRepeatStyle;
 use serde::{Deserialize, Serialize};
 
 use super::LengthPercentage;
@@ -95,15 +95,15 @@ pub enum BackgroundBox {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct BackgroundRepeat {
-    pub x: UiBackgroundRepeatStyle,
-    pub y: UiBackgroundRepeatStyle,
+    pub x: UIBackgroundRepeatStyle,
+    pub y: UIBackgroundRepeatStyle,
 }
 
 impl Default for BackgroundRepeat {
     fn default() -> Self {
         Self {
-            x: UiBackgroundRepeatStyle::Repeat,
-            y: UiBackgroundRepeatStyle::Repeat,
+            x: UIBackgroundRepeatStyle::Repeat,
+            y: UIBackgroundRepeatStyle::Repeat,
         }
     }
 }

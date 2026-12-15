@@ -9,7 +9,7 @@ use crate::transform::{Scale, TransformList, TransformOp, Translate};
 use acacia_core::Color;
 
 /// The identifier of one canonical longhand, by CSS name.
-fn longhand(css_name: &str) -> UiPropertyId {
+fn longhand(css_name: &str) -> UIPropertyId {
     longhand_id(css_name).expect("test names a canonical longhand")
 }
 
@@ -264,7 +264,7 @@ fn a_promoted_property_costs_nothing_until_it_stops() {
 fn a_segment_on_a_property_with_no_descriptor_stops_at_once() {
     let mut style = ComputedStyle::default();
     let unknown = Segment {
-        target: UiPropertyId::new(60_000).into(),
+        target: UIPropertyId::new(60_000).into(),
         start: Value::Float(0.0),
         end: Value::Float(1.0),
         duration_secs: 1.0,
@@ -591,7 +591,7 @@ fn filters_shadows_positions_and_clip_path_interpolate() {
 fn clip_path_polygon_interpolates_matching_points() {
     let mut style = ComputedStyle::default();
     let poly_a = ClipPath::Polygon {
-        rule: acacia_ui_api::UiFillRule::EvenOdd,
+        rule: acacia_ui_api::UIFillRule::EvenOdd,
         points: vec![
             [LengthPercentage::Px(0.0), LengthPercentage::Px(0.0)],
             [LengthPercentage::Percent(100.0), LengthPercentage::Px(0.0)],
@@ -601,7 +601,7 @@ fn clip_path_polygon_interpolates_matching_points() {
     .to_animatable()
     .unwrap();
     let poly_b = ClipPath::Polygon {
-        rule: acacia_ui_api::UiFillRule::EvenOdd,
+        rule: acacia_ui_api::UIFillRule::EvenOdd,
         points: vec![
             [LengthPercentage::Px(20.0), LengthPercentage::Px(40.0)],
             [LengthPercentage::Percent(60.0), LengthPercentage::Px(20.0)],
@@ -614,7 +614,7 @@ fn clip_path_polygon_interpolates_matching_points() {
     assert_eq!(
         style.clip_path,
         ClipPath::Polygon {
-            rule: acacia_ui_api::UiFillRule::EvenOdd,
+            rule: acacia_ui_api::UIFillRule::EvenOdd,
             points: vec![
                 [LengthPercentage::Px(10.0), LengthPercentage::Px(20.0)],
                 [LengthPercentage::Percent(80.0), LengthPercentage::Px(10.0)],

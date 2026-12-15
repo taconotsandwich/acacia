@@ -1,5 +1,5 @@
 use super::*;
-use acacia_ui_api::UiBackgroundRepeatStyle;
+use acacia_ui_api::UIBackgroundRepeatStyle;
 
 use crate::instance::{
     UIBackgroundImageLayout, UIBackgroundPositionAxis, UIBackgroundSize, UIBackgroundSizeValue, UIImageGpuInstance,
@@ -44,7 +44,7 @@ fn centered_no_repeat_layout(size: UIBackgroundSize) -> UIBackgroundImageLayout 
             UIBackgroundPositionAxis::Offset(UIImageLength::Percent(50.0)),
             UIBackgroundPositionAxis::Offset(UIImageLength::Percent(50.0)),
         ],
-        repeat: [UiBackgroundRepeatStyle::NoRepeat, UiBackgroundRepeatStyle::NoRepeat],
+        repeat: [UIBackgroundRepeatStyle::NoRepeat, UIBackgroundRepeatStyle::NoRepeat],
     }
 }
 
@@ -106,7 +106,7 @@ fn background_repeat_modes_resolve_independently_per_axis() {
                 UIBackgroundPositionAxis::Offset(UIImageLength::Percent(50.0)),
                 UIBackgroundPositionAxis::End(UIImageLength::Px(5.0)),
             ],
-            repeat: [UiBackgroundRepeatStyle::Space, UiBackgroundRepeatStyle::NoRepeat],
+            repeat: [UIBackgroundRepeatStyle::Space, UIBackgroundRepeatStyle::NoRepeat],
         },
         [100.0, 100.0],
         [30.0, 40.0],
@@ -130,7 +130,7 @@ fn background_round_resizes_tiles_to_an_integral_axis_count() {
                 UIBackgroundPositionAxis::Offset(UIImageLength::Percent(50.0)),
                 UIBackgroundPositionAxis::Offset(UIImageLength::Percent(50.0)),
             ],
-            repeat: [UiBackgroundRepeatStyle::Round, UiBackgroundRepeatStyle::Repeat],
+            repeat: [UIBackgroundRepeatStyle::Round, UIBackgroundRepeatStyle::Repeat],
         },
         [100.0, 80.0],
         [30.0, 25.0],
@@ -157,7 +157,7 @@ fn background_round_resizes_rows_and_keeps_an_automatic_width_in_proportion() {
                 UIBackgroundPositionAxis::Offset(UIImageLength::Percent(50.0)),
                 UIBackgroundPositionAxis::Offset(UIImageLength::Percent(50.0)),
             ],
-            repeat: [UiBackgroundRepeatStyle::Repeat, UiBackgroundRepeatStyle::Round],
+            repeat: [UIBackgroundRepeatStyle::Repeat, UIBackgroundRepeatStyle::Round],
         },
         [100.0, 80.0],
         [30.0, 25.0],
@@ -191,7 +191,7 @@ fn background_lands_on_whole_pixels_only_on_an_axis_that_does_not_repeat() {
                 UIBackgroundPositionAxis::Offset(UIImageLength::Percent(50.0)),
                 UIBackgroundPositionAxis::Offset(UIImageLength::Percent(50.0)),
             ],
-            repeat: [UiBackgroundRepeatStyle::Repeat, UiBackgroundRepeatStyle::NoRepeat],
+            repeat: [UIBackgroundRepeatStyle::Repeat, UIBackgroundRepeatStyle::NoRepeat],
         },
         [101.0, 101.0],
         [30.0, 40.0],

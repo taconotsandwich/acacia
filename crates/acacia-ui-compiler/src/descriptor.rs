@@ -13,8 +13,8 @@
 //! a compiled document that may not exist.
 
 use acacia_ui_api::{
-    SELECTION_MODE_ATTRIBUTE, UiAuthoringEntryId, UiAuthoringEntryKind, UiAuthoringManifest, UiAuthoringObligation,
-    UiBindingId, UiPropertyId, UiSelectionMode,
+    SELECTION_MODE_ATTRIBUTE, UIAuthoringEntryId, UIAuthoringEntryKind, UIAuthoringManifest, UIAuthoringObligation,
+    UIBindingId, UIPropertyId, UISelectionMode,
 };
 use acacia_ui_core::authoring::BIND_STYLE_ATTRIBUTE;
 use acacia_ui_core::compiled::{
@@ -32,7 +32,7 @@ use crate::source::{LOCAL_ID_ATTRIBUTE, UISourceDocument, UISourceElement, UISou
 ///
 /// The markup is parsed once and compiled from that parse, so the description
 /// and the diagnostics describe the same tree.
-pub fn describe_ui_document(document: &str, markup: &str, manifest: &UiAuthoringManifest) -> UIDocumentDescription {
+pub fn describe_ui_document(document: &str, markup: &str, manifest: &UIAuthoringManifest) -> UIDocumentDescription {
     let source = parse_ui_source(markup);
     describe_ui_source(document, source, manifest)
 }
@@ -41,7 +41,7 @@ pub fn describe_ui_document(document: &str, markup: &str, manifest: &UiAuthoring
 pub fn describe_ui_source(
     document: &str,
     source: UISourceDocument,
-    manifest: &UiAuthoringManifest,
+    manifest: &UIAuthoringManifest,
 ) -> UIDocumentDescription {
     let diagnostics = compile_ui_source(document, &source, manifest)
         .err()
@@ -142,7 +142,7 @@ pub struct UIElementDescription {
     pub role: UIAuthoredElementRole,
     /// The manifest entry declaring it, or `None` when no selected package
     /// declares the tag at all.
-    pub declared: Option<UiAuthoringEntryId>,
+    pub declared: Option<UIAuthoringEntryId>,
     /// The package that owns it, or `None` when the engine itself does.
     pub owner: Option<String>,
     /// The authoring identity it carries, when it carries one.
@@ -175,7 +175,7 @@ impl UIElementDescription {
         CompiledBindingSurface {
             input_type: self.attribute("type").map(|attribute| attribute.value.as_str()),
             tag: &self.tag,
-            selection_mode: UiSelectionMode::for_element(
+            selection_mode: UISelectionMode::for_element(
                 &self.tag,
                 self.attribute(SELECTION_MODE_ATTRIBUTE)
                     .map(|attribute| attribute.value.as_str()),
@@ -190,7 +190,7 @@ impl UIElementDescription {
     /// The engine decides this from the tag and the selection mode, so an
     /// editor that offers exactly these offers nothing the compiler would
     /// reject and hides nothing it would accept.
-    pub fn bindable(&self) -> Vec<(UiPropertyId, CompiledBindingKind)> {
+    pub fn bindable(&self) -> Vec<(UIPropertyId, CompiledBindingKind)> {
         let surface = self.binding_surface();
         binding_attributes()
             .filter_map(|(target, _)| Some((target, surface.kind_of(target)?)))
@@ -209,7 +209,7 @@ pub struct UIAttributeDescription {
     pub role: UIAttributeRole,
     /// The manifest entry declaring it, or `None` when no selected package
     /// declares the name.
-    pub declared: Option<UiAuthoringEntryId>,
+    pub declared: Option<UIAuthoringEntryId>,
 }
 
 /// What an authored attribute is.
@@ -219,7 +219,7 @@ pub enum UIAttributeRole {
     /// element by, and the one attribute an editor never rewrites freely.
     Identity,
     /// A binding attribute, naming the facet it drives.
-    Binding(UiPropertyId),
+    Binding(UIPropertyId),
     /// An `acacia-bind-style` attribute binding inline custom properties.
     StyleBinding,
     /// Anything else an author writes.
@@ -230,7 +230,7 @@ pub enum UIAttributeRole {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum UIBindingTargetDescription {
     /// A typed state or control property.
-    Property(UiPropertyId),
+    Property(UIPropertyId),
     /// A custom property declared in the element's `style` attribute.
     CustomProperty(String),
 }
@@ -284,7 +284,7 @@ pub struct UIBindingDescription {
     /// The name as written, before parameter substitution.
     pub name: String,
     /// The identity that name derives, which is what a writer addresses.
-    pub id: UiBindingId,
+    pub id: UIBindingId,
     /// The attribute that declared it.
     pub attribute: &'static str,
     /// The property or inline custom property it drives.
@@ -314,7 +314,7 @@ pub struct UIPackageDescription {
 /// Describe every element the author wrote.
 fn describe_elements(
     source: &UISourceDocument,
-    manifest: &UiAuthoringManifest,
+    manifest: &UIAuthoringManifest,
     components: &ComponentDefinitions,
 ) -> Vec<UIElementDescription> {
     let mut described = Vec::new();
@@ -334,10 +334,10 @@ fn describe_elements(
         if element.tag.is_empty() {
             continue;
         }
-        let entry = manifest.entry(UiAuthoringEntryKind::Element, &element.tag);
+        let entry = manifest.entry(UIAuthoringEntryKind::Element, &element.tag);
         let owner = entry.and_then(|entry| match entry.obligation() {
-            UiAuthoringObligation::Package { owner, .. } => Some(owner.as_str().to_owned()),
-            UiAuthoringObligation::Core { .. } => None,
+            UIAuthoringObligation::Package { owner, .. } => Some(owner.as_str().to_owned()),
+            UIAuthoringObligation::Core { .. } => None,
         });
         let role = if components.contains(&element.tag) {
             UIAuthoredElementRole::Definition
@@ -362,7 +362,7 @@ fn describe_elements(
 }
 
 /// Describe every attribute one element carries.
-fn describe_attributes(element: &UISourceElement, manifest: &UiAuthoringManifest) -> Vec<UIAttributeDescription> {
+fn describe_attributes(element: &UISourceElement, manifest: &UIAuthoringManifest) -> Vec<UIAttributeDescription> {
     element
         .attributes
         .iter()
@@ -376,7 +376,7 @@ fn describe_attributes(element: &UISourceElement, manifest: &UiAuthoringManifest
                 None => UIAttributeRole::Authored,
             },
             declared: manifest
-                .entry(UiAuthoringEntryKind::Attribute, name)
+                .entry(UIAuthoringEntryKind::Attribute, name)
                 .map(|entry| entry.id()),
         })
         .collect()
@@ -401,7 +401,7 @@ fn describe_bindings(elements: &[UIElementDescription]) -> Vec<UIBindingDescript
                     };
                     described.push(UIBindingDescription {
                         name: slot_name.to_owned(),
-                        id: UiBindingId::from_name(slot_name),
+                        id: UIBindingId::from_name(slot_name),
                         attribute: spelling,
                         target: UIBindingTargetDescription::Property(target),
                         kind,
@@ -438,7 +438,7 @@ fn describe_bindings(elements: &[UIElementDescription]) -> Vec<UIBindingDescript
                         let kind = (matches == 1 && valid_source).then_some(CompiledBindingKind::Number);
                         described.push(UIBindingDescription {
                             name: source.to_owned(),
-                            id: UiBindingId::from_name(source),
+                            id: UIBindingId::from_name(source),
                             attribute: BIND_STYLE_ATTRIBUTE,
                             target: UIBindingTargetDescription::CustomProperty(prop.to_owned()),
                             kind,
@@ -455,7 +455,7 @@ fn describe_bindings(elements: &[UIElementDescription]) -> Vec<UIBindingDescript
 }
 
 /// Describe every package the described elements need.
-fn describe_packages(manifest: &UiAuthoringManifest, elements: &[UIElementDescription]) -> Vec<UIPackageDescription> {
+fn describe_packages(manifest: &UIAuthoringManifest, elements: &[UIElementDescription]) -> Vec<UIPackageDescription> {
     let mut described: Vec<UIPackageDescription> = Vec::new();
     for element in elements {
         let Some(owner) = element.owner.as_deref() else {

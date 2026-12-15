@@ -1,7 +1,7 @@
 use acacia_editor::{presentation::assets::selected_asset, state::EditorPanelSnapshot};
 use acacia_editor_host::{file_selection::FileSelection, session_thread::SessionHandle};
-use acacia_ui_api::{UiEventId, UiEventPhase};
-use acacia_ui_script::UiActionEvent;
+use acacia_ui_api::{UIEventId, UIEventPhase};
+use acacia_ui_script::UIActionEvent;
 use acacia_window::{WindowMenu, WindowMenuEntry as Entry, WindowMenuItem};
 
 use crate::{actions, authoring, elements::Elements, menus, platform::PlatformRequest};
@@ -37,7 +37,7 @@ impl AssetActions {
     /// itself runs as the editor's menus do.
     pub fn handle(
         &mut self,
-        event: &UiActionEvent,
+        event: &UIActionEvent,
         session: &SessionHandle,
         elements: &Elements,
     ) -> Option<Result<(), crate::actions::ShellActionError>> {
@@ -48,7 +48,7 @@ impl AssetActions {
                 .collection_view
                 .get()
                 .is_some_and(|view| Some(view) == elements.get("assets"));
-        if in_browser && event.what() == (UiEventId::ContextMenu, UiEventPhase::End) {
+        if in_browser && event.what() == (UIEventId::ContextMenu, UIEventPhase::End) {
             self.target = None;
             let asset = event
                 .item_text_key()

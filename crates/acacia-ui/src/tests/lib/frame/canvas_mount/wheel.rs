@@ -83,9 +83,9 @@ fn scrolls(world: &World) -> Vec<(acacia_core::Entity, u32, [f32; 2])> {
         .resource::<acacia_events::EngineEventQueue>()
         .current_frame_ui_actions()
         .iter()
-        .filter(|record| record.event.what() == (UiEventId::Scroll, UiEventPhase::Update))
+        .filter(|record| record.event.what() == (UIEventId::Scroll, UIEventPhase::Update))
         .map(|record| match record.event.payload.data() {
-            Ok(UiActionPayloadData::Scroll(scroll)) => (record.canvas, record.node, [scroll.delta_x, scroll.delta_y]),
+            Ok(UIActionPayloadData::Scroll(scroll)) => (record.canvas, record.node, [scroll.delta_x, scroll.delta_y]),
             other => panic!("a scroll action must carry a scroll, got {other:?}"),
         })
         .collect()

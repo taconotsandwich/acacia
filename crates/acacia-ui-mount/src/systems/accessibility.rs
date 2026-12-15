@@ -16,7 +16,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 
 use acacia_core::Entity;
 use acacia_ecs::World;
-use acacia_ui_api::UiElementId;
+use acacia_ui_api::UIElementId;
 use acacia_ui_text::TextAffinity;
 use acacia_window::{
     WindowAccessibility, WindowAccessibilityActions, WindowAccessibilityNode, WindowAccessibilityNodeId,
@@ -39,14 +39,14 @@ const WINDOW_ROOT: WindowAccessibilityNodeId = WindowAccessibilityNodeId(0);
 /// back to a UTF-8 byte offset and affinity on the owning text field.
 #[derive(Debug, Clone)]
 pub(super) struct PublishedTextRun {
-    pub(super) owner: UiElementId,
+    pub(super) owner: UIElementId,
     pub(super) byte_start: usize,
     pub(super) character_lengths: Vec<u8>,
     pub(super) ends_with_newline: bool,
     pub(super) continued_on_next_line: bool,
 }
 
-/// Bidirectional table mapping each published [`UiElementId`] (slot plus its
+/// Bidirectional table mapping each published [`UIElementId`] (slot plus its
 /// own generation) and its derived text runs to opaque
 /// [`WindowAccessibilityNodeId`]s.
 ///
@@ -57,7 +57,7 @@ pub(super) struct PublishedTextRun {
 pub(crate) struct AccessibilityNodeIds {
     next_id: u64,
     to_platform: HashMap<(u64, u32), WindowAccessibilityNodeId>,
-    to_element: HashMap<WindowAccessibilityNodeId, (Entity, UiElementId)>,
+    to_element: HashMap<WindowAccessibilityNodeId, (Entity, UIElementId)>,
     run_to_platform: HashMap<((u64, u32), usize), WindowAccessibilityNodeId>,
     published_runs: HashMap<WindowAccessibilityNodeId, PublishedTextRun>,
 }
@@ -73,7 +73,7 @@ impl AccessibilityNodeIds {
         }
     }
 
-    fn key(element: UiElementId) -> (u64, u32) {
+    fn key(element: UIElementId) -> (u64, u32) {
         (element.slot, element.generation)
     }
 
@@ -83,7 +83,7 @@ impl AccessibilityNodeIds {
         id
     }
 
-    fn id_for(&mut self, entity: Entity, element: UiElementId) -> WindowAccessibilityNodeId {
+    fn id_for(&mut self, entity: Entity, element: UIElementId) -> WindowAccessibilityNodeId {
         let key = Self::key(element);
         if let Some(&id) = self.to_platform.get(&key) {
             return id;
@@ -96,7 +96,7 @@ impl AccessibilityNodeIds {
 
     pub(super) fn register_text_run(
         &mut self,
-        owner: UiElementId,
+        owner: UIElementId,
         run_index: usize,
         run: PublishedTextRun,
     ) -> WindowAccessibilityNodeId {
@@ -113,7 +113,7 @@ impl AccessibilityNodeIds {
         id
     }
 
-    pub(super) fn retire_excess_text_runs(&mut self, owner: UiElementId, kept_count: usize) {
+    pub(super) fn retire_excess_text_runs(&mut self, owner: UIElementId, kept_count: usize) {
         let owner_key = Self::key(owner);
         self.run_to_platform.retain(|&(key, index), id| {
             let keep = key != owner_key || index < kept_count;
@@ -134,17 +134,17 @@ impl AccessibilityNodeIds {
         });
     }
 
-    fn platform_id(&self, element: UiElementId) -> Option<WindowAccessibilityNodeId> {
+    fn platform_id(&self, element: UIElementId) -> Option<WindowAccessibilityNodeId> {
         self.to_platform.get(&Self::key(element)).copied()
     }
 
-    fn resolve(&self, id: WindowAccessibilityNodeId) -> Option<(Entity, UiElementId)> {
+    fn resolve(&self, id: WindowAccessibilityNodeId) -> Option<(Entity, UIElementId)> {
         self.to_element.get(&id).copied()
     }
 
     fn resolve_text_position(
         &self,
-        owner: UiElementId,
+        owner: UIElementId,
         position: WindowAccessibilityTextPosition,
     ) -> Option<(usize, TextAffinity)> {
         let run = self.published_runs.get(&position.node)?;
@@ -223,7 +223,7 @@ impl AccessibilityNodeIds {
 
 /// The opaque platform accessibility node id issued for `element`, if it has
 /// been published and its generation has not retired.
-pub fn accessibility_node_id(store: &UIDocumentStore, element: UiElementId) -> Option<WindowAccessibilityNodeId> {
+pub fn accessibility_node_id(store: &UIDocumentStore, element: UIElementId) -> Option<WindowAccessibilityNodeId> {
     store.accessibility_ids.platform_id(element)
 }
 
@@ -233,7 +233,7 @@ pub fn accessibility_node_id(store: &UIDocumentStore, element: UiElementId) -> O
 pub fn resolve_accessibility_node(
     store: &UIDocumentStore,
     id: WindowAccessibilityNodeId,
-) -> Option<(Entity, UiElementId)> {
+) -> Option<(Entity, UIElementId)> {
     store.accessibility_ids.resolve(id)
 }
 
@@ -242,7 +242,7 @@ pub fn resolve_accessibility_node(
 /// and a line-wrap affinity.
 pub fn resolve_accessibility_text_position(
     store: &UIDocumentStore,
-    owner: UiElementId,
+    owner: UIElementId,
     position: WindowAccessibilityTextPosition,
 ) -> Option<(usize, TextAffinity)> {
     store.accessibility_ids.resolve_text_position(owner, position)

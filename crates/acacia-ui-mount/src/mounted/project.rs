@@ -14,7 +14,7 @@
 use std::sync::Arc;
 
 use crate::mounted::compiled::{UIItemBinding, UIItemTemplate, UITextSlot};
-use acacia_ui_api::{UiCollectionId, UiPropertyId};
+use acacia_ui_api::{UICollectionId, UIPropertyId};
 use acacia_ui_core::compiled::collection::CompiledListLayout;
 use acacia_ui_core::dom::DomNode;
 use acacia_ui_core::{CompiledBindingTarget, CompiledItemSource};
@@ -24,7 +24,7 @@ use acacia_ui_style::{
     MediaEnvironment, PseudoState, QueryContainers, StyleContext, StyleResolver,
 };
 
-use super::collection::{ProjectedItem, UIProjection, UiCollectionRecord};
+use super::collection::{ProjectedItem, UICollectionRecord, UIProjection};
 use super::{MountedDom, MountedNode, MountedUIInstance, UISelectionKey};
 use crate::presentation::UIBindingValue;
 use crate::presentation::binding::drive;
@@ -77,7 +77,7 @@ impl MountedUIInstance {
 
     /// Project what the collection `collection` now holds into every view of
     /// it, reporting whether anything the canvas shows changed.
-    pub(crate) fn project_collection(&mut self, collection: UiCollectionId) -> bool {
+    pub(crate) fn project_collection(&mut self, collection: UICollectionId) -> bool {
         let views = Arc::clone(&self.collection_views);
         let templates = Arc::clone(&self.item_templates);
         let records = views.iter().any(|view| view.collection == collection).then(|| {
@@ -128,7 +128,7 @@ impl MountedUIInstance {
         index: usize,
         element: u32,
         template: &UIItemTemplate,
-        records: &[UiCollectionRecord],
+        records: &[UICollectionRecord],
         geometry: Option<ProjectionGeometry>,
     ) -> (bool, bool) {
         self.remember_collection_focus();
@@ -273,7 +273,7 @@ impl MountedUIInstance {
         template_id: u32,
         projection: &mut UIProjection,
         template: &UIItemTemplate,
-        records: &[UiCollectionRecord],
+        records: &[UICollectionRecord],
     ) {
         let previous = std::mem::take(&mut projection.mounted);
         let mut survivors: Vec<Option<ProjectedItem>> = (0..records.len()).map(|_| None).collect();
@@ -397,7 +397,7 @@ impl MountedUIInstance {
         &mut self,
         view: usize,
         template: &UIItemTemplate,
-        records: &[UiCollectionRecord],
+        records: &[UICollectionRecord],
         indices: &[usize],
     ) -> bool {
         let mut wrote = false;
@@ -873,17 +873,17 @@ impl QueryContainers for TemplateRootContainers<'_> {
 /// facts of the projection rather than of the record, and each is spelled the
 /// way the target it drives reads it -- the compiler already refused every
 /// other pairing.
-fn item_value(binding: &UIItemBinding, record: &UiCollectionRecord, position: usize) -> Option<UIBindingValue> {
+fn item_value(binding: &UIItemBinding, record: &UICollectionRecord, position: usize) -> Option<UIBindingValue> {
     match binding.source {
         CompiledItemSource::Field(field) => record.field(field).cloned(),
         CompiledItemSource::Key => Some(match binding.target {
-            CompiledBindingTarget::Property(UiPropertyId::SELECTED_KEY) => {
+            CompiledBindingTarget::Property(UIPropertyId::SELECTED_KEY) => {
                 UIBindingValue::CollectionKey(record.key.clone())
             }
             _ => UIBindingValue::text(key_text(&record.key)),
         }),
         CompiledItemSource::Index => Some(match binding.target {
-            CompiledBindingTarget::Property(UiPropertyId::SELECTED_INDEX) => UIBindingValue::integer(position as i64),
+            CompiledBindingTarget::Property(UIPropertyId::SELECTED_INDEX) => UIBindingValue::integer(position as i64),
             _ => UIBindingValue::text(position.to_string()),
         }),
     }

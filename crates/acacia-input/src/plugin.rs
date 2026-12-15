@@ -13,7 +13,7 @@ use acacia_ecs::system::param::EventWriter;
 use acacia_ecs::{Event, Phase, Resource, ScheduleNodeKey};
 use acacia_ui_api::input_port::{
     INPUT_EARLY_UI_CONTEXT_SYNC_SET, INPUT_LATE_UI_CONTEXT_SYNC_SET, INPUT_POLL_SET, UI_EARLY_CURSOR_SYNC_SET,
-    UI_EARLY_INPUT_SET, UI_LATE_CONTEXT_CLAIMS_SET, UI_LATE_CURSOR_SYNC_SET, UI_WINDOW_INPUT_FEED_SET, UiInputPort,
+    UI_EARLY_INPUT_SET, UI_LATE_CONTEXT_CLAIMS_SET, UI_LATE_CURSOR_SYNC_SET, UI_WINDOW_INPUT_FEED_SET, UIInputPort,
 };
 
 #[cfg(feature = "action-maps")]
@@ -195,7 +195,7 @@ pub struct InputResource {
     pub(crate) multi_tap: crate::multi_tap::PointerMultiTapTracker,
     pub(crate) ui_port_installed: bool,
     #[cfg(feature = "action-maps")]
-    pub(crate) prev_ui_nav_direction: Option<acacia_ui_api::navigation::UiFocusDirection>,
+    pub(crate) prev_ui_nav_direction: Option<acacia_ui_api::navigation::UIFocusDirection>,
     #[cfg(not(feature = "action-maps"))]
     pub(crate) fallback_cursor_contexts: Vec<crate::ui_port_sync::FallbackCursorEntry>,
     pub(crate) known_cursor_windows: HashSet<u64>,
@@ -412,7 +412,7 @@ pub fn input_poll(
     mut cursor: Option<acacia_ecs::system::param::ResMut<crate::cursor::CursorState>>,
     pointer_caps: Option<acacia_ecs::system::param::Res<crate::pointer::PointerCapabilities>>,
     feed: Option<acacia_ecs::system::param::Res<acacia_input_core::window_feed::WindowFramesFeed>>,
-    mut ui_port: Option<acacia_ecs::system::param::ResMut<acacia_ui_api::input_port::UiInputPort>>,
+    mut ui_port: Option<acacia_ecs::system::param::ResMut<acacia_ui_api::input_port::UIInputPort>>,
     mut engine_events: Option<acacia_ecs::system::param::ResMut<acacia_events::EngineEventQueue>>,
     (mut connected, mut disconnected): (EventWriter<DeviceConnectedEvent>, EventWriter<DeviceDisconnectedEvent>),
     #[cfg(feature = "action-maps")] (mut unpaired_uses, mut rebind_finished, mut action_events, mut scheme_changes): (
@@ -549,8 +549,8 @@ impl Plugin for InputPlugin {
         {
             app.add_resource(acacia_input_core::window_feed::WindowFramesFeed::default());
         }
-        if app.world.get_resource::<UiInputPort>().is_none() {
-            app.add_resource(UiInputPort::default());
+        if app.world.get_resource::<UIInputPort>().is_none() {
+            app.add_resource(UIInputPort::default());
         }
         app.add_event::<DeviceConnectedEvent>();
         app.add_event::<DeviceDisconnectedEvent>();

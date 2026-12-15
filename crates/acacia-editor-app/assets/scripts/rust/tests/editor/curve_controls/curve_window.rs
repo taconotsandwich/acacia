@@ -2,7 +2,7 @@ use acacia_curve::{Curve, CurveInterpolation, CurveKey};
 use acacia_editor_rs::{
     CurveAxis, CurveDomain, CurveEdit, CurveEditor, CurvePoint, CurveSurface, EditorContext,
     EditorGui, EditorWindow, WindowHandle, bind_curve, editor_window, json,
-    ui::{UiEventId, UiEventPhase},
+    ui::{UIEventId, UIEventPhase},
 };
 use std::{path::PathBuf, time::Duration};
 
@@ -148,10 +148,10 @@ fn commit(
 fn interpolation(
     window: &mut CurveWindow,
     gui: &EditorGui<CurveWindow>,
-    what: (UiEventId, UiEventPhase),
+    what: (UIEventId, UIEventPhase),
     mode: CurveInterpolation,
 ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
-    if what != (UiEventId::Click, UiEventPhase::End) {
+    if what != (UIEventId::Click, UIEventPhase::End) {
         return Ok(());
     }
     if let Some(edit) = curve(window).set_interpolation(mode)? {
@@ -214,7 +214,7 @@ impl EditorWindow for CurveWindow {
         })?;
         // The runtime's curve, rebuilt from nothing but the written document.
         gui.on_action("curve-probe", |_, _, action| {
-            if action.event.what() != (UiEventId::Click, UiEventPhase::End) {
+            if action.event.what() != (UIEventId::Click, UIEventPhase::End) {
                 return Ok(());
             }
             let text = std::fs::read_to_string(project_file(DOCUMENT)?)?;

@@ -6,13 +6,13 @@ use std::sync::Arc;
 use acacia_core::{ClockId, Entity};
 use acacia_curve::Ease;
 use acacia_ecs::World;
-use acacia_ui_api::action::{UiEventKey, UiEventPhase};
+use acacia_ui_api::action::{UIEventKey, UIEventPhase};
 use acacia_ui_api::motion::{
-    UiAnimTarget, UiCssPropertyWrite, UiFillMode, UiIterationCount, UiKeyframeTrackInput, UiMotionHost, UiPlayState,
-    UiPlaybackDirection, UiPropertyBackend, UiPropertyPort, UiPropertyTrackCurve, UiPropertyWriteLayer,
-    UiTransitionCandidate,
+    UIAnimTarget, UICssPropertyWrite, UIFillMode, UIIterationCount, UIKeyframeTrackInput, UIMotionHost, UIPlayState,
+    UIPlaybackDirection, UIPropertyBackend, UIPropertyPort, UIPropertyTrackCurve, UIPropertyWriteLayer,
+    UITransitionCandidate,
 };
-use acacia_ui_api::{UiElementId, UiPropertyId};
+use acacia_ui_api::{UIElementId, UIPropertyId};
 use acacia_value::Value;
 
 use crate::{TweenClock, runtime::TweenRuntime};
@@ -20,21 +20,21 @@ use crate::{TweenClock, runtime::TweenRuntime};
 pub(crate) type ElementKey = (u64, u32);
 
 #[inline]
-pub(crate) fn element_key(element: UiElementId) -> ElementKey {
+pub(crate) fn element_key(element: UIElementId) -> ElementKey {
     (element.slot, element.generation)
 }
 
 #[inline]
-pub(crate) fn element_from_key((slot, generation): ElementKey) -> UiElementId {
-    UiElementId::new(slot, generation)
+pub(crate) fn element_from_key((slot, generation): ElementKey) -> UIElementId {
+    UIElementId::new(slot, generation)
 }
 
 pub(crate) static UI_MOTION_HOST: TweenUIMotionHost = TweenUIMotionHost;
 
 pub(crate) struct TweenUIMotionHost;
 
-impl UiMotionHost for TweenUIMotionHost {
-    fn collect_canvas_transition_elements(&self, world: &World, canvas: Entity, out: &mut Vec<UiElementId>) {
+impl UIMotionHost for TweenUIMotionHost {
+    fn collect_canvas_transition_elements(&self, world: &World, canvas: Entity, out: &mut Vec<UIElementId>) {
         out.clear();
         if let Some(runtime) = world.get_resource::<TweenRuntime>()
             && let Some(tracks) = runtime.ui_tracks.canvases.get(&canvas)
@@ -48,9 +48,9 @@ impl UiMotionHost for TweenUIMotionHost {
         world: &mut World,
         canvas: Entity,
         clock: ClockId,
-        element: UiElementId,
+        element: UIElementId,
         reduced_motion: bool,
-        candidates: &[UiTransitionCandidate],
+        candidates: &[UITransitionCandidate],
     ) {
         world.resource_scope::<TweenRuntime, _>(|world, runtime| {
             runtime.ui_tracks.reconcile_transitions(
@@ -69,9 +69,9 @@ impl UiMotionHost for TweenUIMotionHost {
         world: &mut World,
         canvas: Entity,
         clock: ClockId,
-        element: UiElementId,
+        element: UIElementId,
         reduced_motion: bool,
-        inputs: &[UiKeyframeTrackInput],
+        inputs: &[UIKeyframeTrackInput],
     ) {
         world.resource_scope::<TweenRuntime, _>(|world, runtime| {
             runtime.ui_tracks.reconcile_animations(
@@ -85,7 +85,7 @@ impl UiMotionHost for TweenUIMotionHost {
         });
     }
 
-    fn flush_restyled_elements(&self, world: &mut World, canvas: Entity, clock: ClockId, elements: &[UiElementId]) {
+    fn flush_restyled_elements(&self, world: &mut World, canvas: Entity, clock: ClockId, elements: &[UIElementId]) {
         world.resource_scope::<TweenRuntime, _>(|world, runtime| {
             runtime
                 .ui_tracks
@@ -105,7 +105,7 @@ impl UiMotionHost for TweenUIMotionHost {
         }
     }
 
-    fn prune_element(&self, world: &mut World, canvas: Entity, element: UiElementId) {
+    fn prune_element(&self, world: &mut World, canvas: Entity, element: UIElementId) {
         if let Some(runtime) = world.get_resource_mut::<TweenRuntime>() {
             runtime.ui_tracks.prune_element(canvas, element);
         }
@@ -121,13 +121,13 @@ impl UiMotionHost for TweenUIMotionHost {
 #[derive(Debug, Clone)]
 pub(crate) struct UIAnimationTrack {
     pub(crate) name: String,
-    pub(crate) tracks: Arc<[UiPropertyTrackCurve]>,
+    pub(crate) tracks: Arc<[UIPropertyTrackCurve]>,
     pub(crate) duration_secs: f32,
     pub(crate) delay_secs: f32,
-    pub(crate) iteration_count: UiIterationCount,
-    pub(crate) direction: UiPlaybackDirection,
-    pub(crate) fill: UiFillMode,
-    pub(crate) play_state: UiPlayState,
+    pub(crate) iteration_count: UIIterationCount,
+    pub(crate) direction: UIPlaybackDirection,
+    pub(crate) fill: UIFillMode,
+    pub(crate) play_state: UIPlayState,
     pub(crate) timing: Ease,
     pub(crate) elapsed_secs: f32,
     pub(crate) settled: bool,
@@ -172,7 +172,7 @@ impl UIAnimationTrack {
     }
 
     pub(crate) fn moving(&self) -> bool {
-        self.play_state == UiPlayState::Running && self.running_at(self.elapsed_secs)
+        self.play_state == UIPlayState::Running && self.running_at(self.elapsed_secs)
     }
 
     pub(crate) fn underway(&self) -> bool {
@@ -191,7 +191,7 @@ impl UIAnimationTrack {
         }
     }
 
-    fn sample_track(&self, track: &UiPropertyTrackCurve, progress: f32, backend: &dyn UiPropertyBackend) -> Value {
+    fn sample_track(&self, track: &UIPropertyTrackCurve, progress: f32, backend: &dyn UIPropertyBackend) -> Value {
         let keys = track.curve.as_keys().unwrap_or(&[]);
         if keys.is_empty() {
             return Value::from_f32(0.0);
@@ -236,8 +236,8 @@ impl UIAnimationTrack {
 
 #[derive(Debug, Clone)]
 pub(crate) struct UITransitionTrack {
-    pub(crate) target: UiAnimTarget,
-    pub(crate) event_property: UiPropertyId,
+    pub(crate) target: UIAnimTarget,
+    pub(crate) event_property: UIPropertyId,
     pub(crate) start: Value,
     pub(crate) end: Value,
     pub(crate) duration_secs: f32,
@@ -276,7 +276,7 @@ impl UITransitionTrack {
         }
     }
 
-    pub(crate) fn value_at(&self, local_elapsed: f32, backend: &dyn UiPropertyBackend) -> Value {
+    pub(crate) fn value_at(&self, local_elapsed: f32, backend: &dyn UIPropertyBackend) -> Value {
         if local_elapsed < 0.0 {
             return self.start.clone();
         }
@@ -296,13 +296,13 @@ pub(crate) struct CanvasTracks {
     pub(crate) clock: TweenClock,
     pub(crate) animations: HashMap<ElementKey, Vec<UIAnimationTrack>>,
     pub(crate) transitions: HashMap<ElementKey, Vec<UITransitionTrack>>,
-    pub(crate) pending_finalize: Vec<UiElementId>,
-    pub(crate) needs_flush_elements: Vec<UiElementId>,
+    pub(crate) pending_finalize: Vec<UIElementId>,
+    pub(crate) needs_flush_elements: Vec<UIElementId>,
 }
 
 struct ElementPropState {
-    target: UiAnimTarget,
-    layer: UiPropertyWriteLayer,
+    target: UIAnimTarget,
+    layer: UIPropertyWriteLayer,
     value: Option<Value>,
     baseline: Option<Value>,
     moving: bool,
@@ -314,12 +314,12 @@ struct ElementPropState {
 pub(crate) struct UITrackBank {
     pub(crate) canvases: HashMap<Entity, CanvasTracks>,
     canvases_scratch: Vec<Entity>,
-    elements_scratch: Vec<UiElementId>,
-    dead_scratch: Vec<UiElementId>,
+    elements_scratch: Vec<UIElementId>,
+    dead_scratch: Vec<UIElementId>,
     prop_scratch: Vec<ElementPropState>,
-    write_scratch: Vec<UiCssPropertyWrite>,
-    finalize_scratch: Vec<UiElementId>,
-    event_scratch: Vec<(UiElementId, UiEventKey)>,
+    write_scratch: Vec<UICssPropertyWrite>,
+    finalize_scratch: Vec<UIElementId>,
+    event_scratch: Vec<(UIElementId, UIEventKey)>,
 }
 
 impl UITrackBank {
@@ -335,7 +335,7 @@ impl UITrackBank {
         self.canvases.remove(&canvas);
     }
 
-    pub(crate) fn prune_element(&mut self, canvas: Entity, element: UiElementId) {
+    pub(crate) fn prune_element(&mut self, canvas: Entity, element: UIElementId) {
         let Some(tracks) = self.canvases.get_mut(&canvas) else {
             return;
         };
@@ -378,7 +378,7 @@ impl UITrackBank {
         if self.canvases.is_empty() {
             return;
         }
-        let Some(backend) = world.get_resource::<UiPropertyPort>().map(|port| port.backend()) else {
+        let Some(backend) = world.get_resource::<UIPropertyPort>().map(|port| port.backend()) else {
             return;
         };
         self.canvases_scratch.clear();
@@ -401,9 +401,9 @@ impl UITrackBank {
         world: &mut World,
         canvas: Entity,
         clock: TweenClock,
-        elements: &[UiElementId],
+        elements: &[UIElementId],
     ) {
-        let Some(backend) = world.get_resource::<UiPropertyPort>().map(|port| port.backend()) else {
+        let Some(backend) = world.get_resource::<UIPropertyPort>().map(|port| port.backend()) else {
             return;
         };
         let Some(tracks) = self.canvases.get_mut(&canvas) else {
@@ -416,10 +416,10 @@ impl UITrackBank {
     fn step_canvas(
         &mut self,
         world: &mut World,
-        backend: &'static dyn UiPropertyBackend,
+        backend: &'static dyn UIPropertyBackend,
         canvas: Entity,
         delta: f64,
-        only_elements: Option<&[UiElementId]>,
+        only_elements: Option<&[UIElementId]>,
     ) {
         let delta_f32 = delta as f32;
         self.write_scratch.clear();
@@ -506,9 +506,9 @@ impl UITrackBank {
     fn evaluate_element(
         &mut self,
         _world: &World,
-        backend: &dyn UiPropertyBackend,
+        backend: &dyn UIPropertyBackend,
         canvas: Entity,
-        element: UiElementId,
+        element: UIElementId,
         delta: f32,
         restyled: bool,
     ) {
@@ -522,7 +522,7 @@ impl UITrackBank {
         let mut any_anim_stopped = false;
         if let Some(anims) = canvas_tracks.animations.get_mut(&el_key) {
             for anim in anims.iter_mut() {
-                if delta > 0.0 && anim.play_state == UiPlayState::Running {
+                if delta > 0.0 && anim.play_state == UIPlayState::Running {
                     anim.elapsed_secs += delta;
                 }
                 let iter_now = anim.completed_iteration();
@@ -531,12 +531,12 @@ impl UITrackBank {
                     anim.begun = true;
                     anim.last_iteration = iter_now;
                     self.event_scratch
-                        .push((element, UiEventKey::animation(&anim.name, UiEventPhase::Start)));
+                        .push((element, UIEventKey::animation(&anim.name, UIEventPhase::Start)));
                 }
                 if anim.begun && !anim.ended && iter_now > anim.last_iteration {
                     for _ in anim.last_iteration..iter_now {
                         self.event_scratch
-                            .push((element, UiEventKey::animation(&anim.name, UiEventPhase::Update)));
+                            .push((element, UIEventKey::animation(&anim.name, UIEventPhase::Update)));
                     }
                     anim.last_iteration = iter_now;
                 }
@@ -544,7 +544,7 @@ impl UITrackBank {
                 anim.ended |= ends;
                 if ends {
                     self.event_scratch
-                        .push((element, UiEventKey::animation(&anim.name, UiEventPhase::End)));
+                        .push((element, UIEventKey::animation(&anim.name, UIEventPhase::End)));
                 }
                 let moving = anim.moving();
                 let flush = restyled || anim.needs_flush;
@@ -571,7 +571,7 @@ impl UITrackBank {
                             None => {
                                 self.prop_scratch.push(ElementPropState {
                                     target: track.target.clone(),
-                                    layer: UiPropertyWriteLayer::CssAnimation,
+                                    layer: UIPropertyWriteLayer::CssAnimation,
                                     value: None,
                                     baseline: None,
                                     moving: false,
@@ -586,7 +586,7 @@ impl UITrackBank {
                         }
                         if let Some(p) = progress {
                             slot.value = Some(anim.sample_track(track, p, backend));
-                            slot.layer = UiPropertyWriteLayer::CssAnimation;
+                            slot.layer = UIPropertyWriteLayer::CssAnimation;
                             slot.moving |= moving;
                             slot.damage |= anim.costs_this_tick || restyled;
                             slot.restoring_after_write = false;
@@ -620,7 +620,7 @@ impl UITrackBank {
                     None => {
                         self.prop_scratch.push(ElementPropState {
                             target: tr.target.clone(),
-                            layer: UiPropertyWriteLayer::CssTransition,
+                            layer: UIPropertyWriteLayer::CssTransition,
                             value: None,
                             baseline: None,
                             moving: false,
@@ -630,19 +630,19 @@ impl UITrackBank {
                         self.prop_scratch.last_mut().expect("pushed")
                     }
                 };
-                slot.layer = UiPropertyWriteLayer::CssTransition;
+                slot.layer = UIPropertyWriteLayer::CssTransition;
                 slot.value = Some(value);
                 slot.moving = still_running;
                 slot.damage = true;
 
                 if begins {
                     self.event_scratch
-                        .push((element, UiEventKey::transition(tr.event_property, UiEventPhase::Start)));
+                        .push((element, UIEventKey::transition(tr.event_property, UIEventPhase::Start)));
                 }
                 if !still_running {
                     transition_stopped = true;
                     self.event_scratch
-                        .push((element, UiEventKey::transition(tr.event_property, UiEventPhase::End)));
+                        .push((element, UIEventKey::transition(tr.event_property, UIEventPhase::End)));
                 }
                 still_running
             });
@@ -656,7 +656,7 @@ impl UITrackBank {
 
         for state in &self.prop_scratch {
             if let Some(value) = &state.value {
-                self.write_scratch.push(UiCssPropertyWrite {
+                self.write_scratch.push(UICssPropertyWrite {
                     element,
                     target: state.target.clone(),
                     layer: state.layer,
@@ -665,7 +665,7 @@ impl UITrackBank {
                     damage: state.damage,
                 });
             } else if state.baseline.is_some() || state.restoring_after_write {
-                self.write_scratch.push(UiCssPropertyWrite {
+                self.write_scratch.push(UICssPropertyWrite {
                     element,
                     target: state.target.clone(),
                     layer: state.layer,

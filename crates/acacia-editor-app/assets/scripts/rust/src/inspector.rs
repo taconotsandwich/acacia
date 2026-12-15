@@ -5,9 +5,9 @@ use acacia_editor::{
 };
 use acacia_editor_host::session_thread::SessionHandle;
 use acacia_ui_api::{
-    UiActionPayloadData, UiDocumentInstanceId, UiElementId, UiEventId, UiEventPhase, UiPropertyId, UiValueData,
+    UIActionPayloadData, UIDocumentInstanceId, UIElementId, UIEventId, UIEventPhase, UIPropertyId, UIValueData,
 };
-use acacia_ui_script::{UICollectionRows, UiActionEvent, UiPresentationCommands, UiPresentationSnapshot};
+use acacia_ui_script::{UIActionEvent, UICollectionRows, UIPresentationCommands, UIPresentationSnapshot};
 
 use crate::{
     actions,
@@ -32,13 +32,13 @@ pub struct Inspector {
     pub picker_icons: crate::component_icons::IconImages,
     pub menus: menus::Menus,
     panel: Option<InspectorPanel>,
-    draft: Option<(UiElementId, Draft)>,
+    draft: Option<(UIElementId, Draft)>,
     picker: Option<picker::Picker>,
-    picker_popup: Option<UiElementId>,
+    picker_popup: Option<UIElementId>,
     /// The field a field popup opened from, read for its width and marked
     /// open while the popup shows.
-    picker_anchor: Option<UiElementId>,
-    replacements: Vec<(UiElementId, String)>,
+    picker_anchor: Option<UIElementId>,
+    replacements: Vec<(UIElementId, String)>,
     reset_picker: bool,
     clear_focus: Option<u64>,
     /// The target last shown, as `(id, type)`.
@@ -53,14 +53,14 @@ impl Inspector {
     /// Opens the field popup for a reference field another panel shows. The
     /// inspector hosts the one popup, so its modal handling and staleness check
     /// are the ones every reference gets.
-    pub(crate) fn open_reference(&mut self, field: crate::reference_field::ReferenceField, anchor: UiElementId) {
+    pub(crate) fn open_reference(&mut self, field: crate::reference_field::ReferenceField, anchor: UIElementId) {
         self.picker = Some(picker::Picker::reference(field, anchor));
         self.reset_picker = true;
     }
 
-    pub fn take_picker_build(&mut self, event: &UiActionEvent, session: &SessionHandle) -> bool {
+    pub fn take_picker_build(&mut self, event: &UIActionEvent, session: &SessionHandle) -> bool {
         if event.authored_id() == "component-build"
-            && event.what() == (UiEventId::Command, UiEventPhase::End)
+            && event.what() == (UIEventId::Command, UIEventPhase::End)
             && self
                 .picker
                 .as_ref()
@@ -74,7 +74,7 @@ impl Inspector {
     }
 
     /// Reads the viewport and the width of the field a popup opens from.
-    pub fn observe(&mut self, snapshot: &UiPresentationSnapshot, elements: &crate::elements::Elements) -> bool {
+    pub fn observe(&mut self, snapshot: &UIPresentationSnapshot, elements: &crate::elements::Elements) -> bool {
         let measured = self.picker.as_mut().is_some_and(|picker| picker.measure(snapshot));
         let view = self
             .picker
@@ -86,18 +86,18 @@ impl Inspector {
     }
 
     /// The row an event from inside the field list came from.
-    fn row(&self, event: &UiActionEvent) -> Option<&acacia_editor::presentation::inspector::InspectorRow> {
+    fn row(&self, event: &UIActionEvent) -> Option<&acacia_editor::presentation::inspector::InspectorRow> {
         let key = event.item_text_key()?;
         self.panel.as_ref()?.rows.iter().find(|row| row.key == key)
     }
 
     /// Asks the platform to open the page a section header's help button
     /// names, as Unity's book icon opens a component's reference.
-    pub fn open_help(&self, event: &UiActionEvent, platform: &mut crate::platform::EditorPlatform) -> bool {
+    pub fn open_help(&self, event: &UIActionEvent, platform: &mut crate::platform::EditorPlatform) -> bool {
         let Some(row) = self
             .row(event)
             .filter(|row| event.authored_id() == "field-help" && !row.help_url.is_empty())
-            .filter(|_| matches!(event.payload(), Some(UiActionPayloadData::Command(_))))
+            .filter(|_| matches!(event.payload(), Some(UIActionPayloadData::Command(_))))
         else {
             return false;
         };
@@ -118,8 +118,8 @@ impl Inspector {
     #[allow(clippy::too_many_arguments)]
     pub fn publish(
         &mut self,
-        commands: &mut UiPresentationCommands,
-        document: UiDocumentInstanceId,
+        commands: &mut UIPresentationCommands,
+        document: UIDocumentInstanceId,
         snapshot: &EditorPanelSnapshot,
         gui_heights: &std::collections::BTreeMap<String, f32>,
         collections: &mut UICollectionRows,
@@ -348,10 +348,10 @@ impl Inspector {
 
     pub fn handle(
         &mut self,
-        event: &UiActionEvent,
+        event: &UIActionEvent,
         session: &SessionHandle,
         elements: &crate::elements::Elements,
-        commands: &mut UiPresentationCommands,
+        commands: &mut UIPresentationCommands,
     ) -> Option<Result<(), crate::actions::ShellActionError>> {
         if self.picker.is_some() {
             return picker::handle(&mut self.picker, event, session);
@@ -388,8 +388,8 @@ impl Inspector {
         let id = event.authored_id();
         let text_field =
             matches!(id, "inspector-name" | "inspector-labels" | "field-value") || id.starts_with("field-channel-");
-        if event.what() == (UiEventId::Input, UiEventPhase::End)
-            && event.subject() == UiPropertyId::TEXT.value()
+        if event.what() == (UIEventId::Input, UIEventPhase::End)
+            && event.subject() == UIPropertyId::TEXT.value()
             && text_field
         {
             let edit = if id == "inspector-name" {
@@ -421,11 +421,11 @@ impl Inspector {
         }
         if matches!(
             event.what(),
-            (UiEventId::Focus, UiEventPhase::End) | (UiEventId::Submit, UiEventPhase::End)
+            (UIEventId::Focus, UIEventPhase::End) | (UIEventId::Submit, UIEventPhase::End)
         ) && self.draft.as_ref().is_some_and(|(source, _)| *source == event.source())
         {
             return self.finish(
-                if event.what() == (UiEventId::Submit, UiEventPhase::End) {
+                if event.what() == (UIEventId::Submit, UIEventPhase::End) {
                     FieldEvent::Accept
                 } else {
                     FieldEvent::Blur
@@ -435,7 +435,7 @@ impl Inspector {
         }
         // Escape restores an edited value and always leaves the field, as
         // Slint's FlatField cancels and then clears its focus.
-        if event.what() == (UiEventId::Submit, UiEventPhase::Cancel) && text_field {
+        if event.what() == (UIEventId::Submit, UIEventPhase::Cancel) && text_field {
             if let Some((source, mut draft)) = self.draft.take_if(|(source, _)| *source == event.source())
                 && let Some(value) = draft.transition(FieldEvent::Cancel).replacement
             {
@@ -444,8 +444,8 @@ impl Inspector {
             self.clear_focus = Some(event.window());
             return Some(Ok(()));
         }
-        if let Some(UiActionPayloadData::Value(value)) = event.payload() {
-            let Ok(UiValueData::Boolean(value)) = value.data() else {
+        if let Some(UIActionPayloadData::Value(value)) = event.payload() {
+            let Ok(UIValueData::Boolean(value)) = value.data() else {
                 return None;
             };
             let value = value.get();
@@ -485,7 +485,7 @@ impl Inspector {
             };
             return Some(actions::result(result));
         }
-        let Some(UiActionPayloadData::Command(_)) = event.payload() else {
+        let Some(UIActionPayloadData::Command(_)) = event.payload() else {
             return None;
         };
         if id == "inspector-add" {

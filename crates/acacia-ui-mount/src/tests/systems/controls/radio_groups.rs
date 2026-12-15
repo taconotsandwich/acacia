@@ -76,24 +76,24 @@ fn unchecked_radio_group_enters_at_first_or_last_and_exits_from_focused_member()
     let mut state = MountedUIInstance::new(Arc::new(crate::test_support::from_dom(dom, Vec::new())), None);
     state.focused_node = Some(before);
     assert_eq!(
-        crate::systems::focus::order::focus_step(&state, acacia_ui_api::UiFocusDirection::Next),
+        crate::systems::focus::order::focus_step(&state, acacia_ui_api::UIFocusDirection::Next),
         Some(radios[0]),
         "Tab enters unchecked radio group at first member"
     );
     state.focused_node = Some(after);
     assert_eq!(
-        crate::systems::focus::order::focus_step(&state, acacia_ui_api::UiFocusDirection::Previous),
+        crate::systems::focus::order::focus_step(&state, acacia_ui_api::UIFocusDirection::Previous),
         Some(radios[2]),
         "Shift+Tab enters unchecked radio group at last member"
     );
     state.focused_node = Some(radios[1]);
     assert_eq!(
-        crate::systems::focus::order::focus_step(&state, acacia_ui_api::UiFocusDirection::Next),
+        crate::systems::focus::order::focus_step(&state, acacia_ui_api::UIFocusDirection::Next),
         Some(after),
         "Tab exits unchecked radio group from whichever member has focus"
     );
     assert_eq!(
-        crate::systems::focus::order::focus_step(&state, acacia_ui_api::UiFocusDirection::Previous),
+        crate::systems::focus::order::focus_step(&state, acacia_ui_api::UIFocusDirection::Previous),
         Some(before),
         "Shift+Tab exits unchecked radio group cleanly"
     );

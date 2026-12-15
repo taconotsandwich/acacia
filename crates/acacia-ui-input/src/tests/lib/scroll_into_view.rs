@@ -1,6 +1,6 @@
 
 
-use acacia_ui_api::UiScrollAlignment;
+use acacia_ui_api::UIScrollAlignment;
 // -----------------------------------------------------------------------
 // Scroll into view.
 //
@@ -22,8 +22,8 @@ fn nearest_moves_as_little_as_it_takes_and_nothing_when_it_is_already_shown() {
         &mut world,
         entity,
         "near",
-        UiScrollAlignment::Nearest,
-        UiScrollAlignment::Nearest,
+        UIScrollAlignment::Nearest,
+        UIScrollAlignment::Nearest,
     );
     assert!(!moved, "nothing has to move to show what is already shown");
     assert_eq!(offset_of(&world, entity, "#viewport"), [0.0, 0.0]);
@@ -34,8 +34,8 @@ fn nearest_moves_as_little_as_it_takes_and_nothing_when_it_is_already_shown() {
         &mut world,
         entity,
         "far",
-        UiScrollAlignment::Nearest,
-        UiScrollAlignment::Nearest,
+        UIScrollAlignment::Nearest,
+        UIScrollAlignment::Nearest,
     );
     assert!(moved);
     assert_eq!(offset_of(&world, entity, "#viewport"), [0.0, 90.0]);
@@ -47,8 +47,8 @@ fn nearest_moves_as_little_as_it_takes_and_nothing_when_it_is_already_shown() {
         &mut world,
         entity,
         "near",
-        UiScrollAlignment::Nearest,
-        UiScrollAlignment::Nearest,
+        UIScrollAlignment::Nearest,
+        UIScrollAlignment::Nearest,
     );
     assert!(moved);
     assert_eq!(offset_of(&world, entity, "#viewport"), [0.0, 10.0]);

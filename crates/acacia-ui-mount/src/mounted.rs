@@ -17,7 +17,7 @@ pub mod collection;
 pub mod compiled;
 mod damage;
 mod default_summary;
-use compiled::{MountSeed, UIBinding, UIBindingSlot, UICollectionView, UIItemTemplate, UITextSlot, UiCollectionField};
+use compiled::{MountSeed, UIBinding, UIBindingSlot, UICollectionField, UICollectionView, UIItemTemplate, UITextSlot};
 pub mod generated;
 mod identity;
 pub mod interaction;
@@ -47,7 +47,7 @@ use std::sync::Arc;
 use acacia_core::{AssetId, ClockId, Entity, Rect};
 use acacia_ecs::Resource;
 use acacia_loader::Handle;
-use acacia_ui_api::UiPropertyId;
+use acacia_ui_api::UIPropertyId;
 use acacia_ui_layout::{DirtyFlags, LayoutTree, VisualOrder};
 use acacia_ui_paint::PaintList;
 use acacia_ui_style::{ComputedStyle, Stylesheet};
@@ -65,7 +65,7 @@ use crate::systems::{UIFocusModality, UIFocusScopeFrame};
 use acacia_ui_core::CompiledUIDocument;
 use interaction::{DragState, PendingTextSelection, SplitGrab, TypedField};
 
-pub use collection::{UiCollectionChange, UiCollectionRecord};
+pub use collection::{UICollectionChange, UICollectionRecord};
 pub use identity::UIHandleRefusal;
 pub use live::{LiveNode, MountedPaint};
 pub use node::MountedNode;
@@ -171,7 +171,7 @@ pub struct MountedUIInstance {
     pub bound_elements: Vec<UIBinding>,
     pub item_templates: Arc<[UIItemTemplate]>,
     pub collection_views: Arc<[UICollectionView]>,
-    pub collection_fields: Vec<UiCollectionField>,
+    pub collection_fields: Vec<UICollectionField>,
     pub tables: Vec<compiled::UITable>,
     /// The tree this instance mounts: the document's, plus the records it has
     /// projected into it. It starts as a copy of the authored tree and only
@@ -312,7 +312,7 @@ pub struct MountedUIInstance {
     pub hovered_node: Option<u32>,
     /// Root-to-deepest ancestor chain currently hovered, paired with each
     /// element's identity so recycled rows do not emit stale `pointerleave`s.
-    pub hovered_chain: Vec<(u32, acacia_ui_api::UiElementId)>,
+    pub hovered_chain: Vec<(u32, acacia_ui_api::UIElementId)>,
     /// DOM node index of the control that currently holds keyboard focus, or
     /// `None`. Mirrored onto `PseudoState::FOCUS` so `:focus` keeps resolving.
     /// One window's focus is one element, so a canvas taking it takes it from
@@ -358,7 +358,7 @@ pub struct MountedUIInstance {
     pub slider_drag_commit: Option<interaction::SliderDragCommit>,
     /// The element the last click on this canvas landed on, which the next
     /// click of a streak pairs with into a `dblclick`.
-    pub last_click: Option<acacia_ui_api::UiElementId>,
+    pub last_click: Option<acacia_ui_api::UIElementId>,
     /// The button Space went down on. HTML activates a button as Space comes
     /// back up, and only if it is still the button focus is on.
     pub space_activation: Option<u32>,
@@ -534,7 +534,7 @@ impl MountedUIInstance {
         // An unwritten visibility slot must never expose its element, even
         // on the first frame of a new or replacement mount.
         for binding in &instance.bound_elements {
-            if binding.target == acacia_ui_core::CompiledBindingTarget::Property(UiPropertyId::VISIBLE) {
+            if binding.target == acacia_ui_core::CompiledBindingTarget::Property(UIPropertyId::VISIBLE) {
                 instance.nodes[binding.element as usize].visible = false;
             }
         }
@@ -689,8 +689,8 @@ impl UIDocumentStore {
     /// Remove a listener by id, retiring its handle-table slot.
     pub fn remove_event_listener(
         &mut self,
-        registration: acacia_ui_api::UiCommandListenerId,
-    ) -> Result<bool, acacia_ui_api::UiCommandError> {
+        registration: acacia_ui_api::UICommandListenerId,
+    ) -> Result<bool, acacia_ui_api::UICommandError> {
         if let Some(slot) = self.listener_handles.get(registration.listener)
             && slot.element == registration.element
             && slot.host == registration.host
@@ -708,7 +708,7 @@ impl UIDocumentStore {
         let _ = self
             .canvases
             .get(&canvas)
-            .ok_or(acacia_ui_api::UiCommandError::UnknownElement)?;
+            .ok_or(acacia_ui_api::UICommandError::UnknownElement)?;
         Ok(false)
     }
 
@@ -716,9 +716,9 @@ impl UIDocumentStore {
     pub fn owns_listener(
         &self,
         canvas: Entity,
-        element: acacia_ui_api::UiElementId,
-        host: acacia_ui_api::UiListenerHostKind,
-        listener: acacia_ui_api::UiListenerId,
+        element: acacia_ui_api::UIElementId,
+        host: acacia_ui_api::UIListenerHostKind,
+        listener: acacia_ui_api::UIListenerId,
     ) -> bool {
         self.listener_handles
             .get(listener)

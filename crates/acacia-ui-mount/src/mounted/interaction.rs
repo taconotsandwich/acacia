@@ -5,7 +5,7 @@
 //! the tree that holds it is the mounted instance. The state lives here, beside
 //! the instance that stores it; what it means stays with input.
 
-use acacia_ui_api::{UiActionModifiers, UiElementId, UiPointerFacts, UiPointerId};
+use acacia_ui_api::{UIActionModifiers, UIElementId, UIPointerFacts, UIPointerId};
 use acacia_ui_text::TextSelection;
 
 /// What one canvas's drag is doing.
@@ -17,7 +17,7 @@ pub enum DragState {
     /// A pointer is down on a drag source and has not yet travelled far enough
     /// to be carrying it.
     Pressed {
-        pointer: UiPointerId,
+        pointer: UIPointerId,
         /// Element the press landed on, or the nearest drag source above it.
         source: u32,
         /// Where the press landed, in logical window units.
@@ -31,7 +31,7 @@ pub enum DragState {
         target: Option<u32>,
         /// Where the pointer was last seen, holding no movement of its own, so
         /// a drag the window stops reporting still cancels where it left off.
-        facts: UiPointerFacts,
+        facts: UIPointerFacts,
     },
 }
 
@@ -57,15 +57,15 @@ pub(crate) struct TypedField {
 /// the caret went with the text.
 pub(crate) struct PendingTextSelection {
     pub control: u32,
-    pub id: UiElementId,
+    pub id: UIElementId,
     pub before: TextSelection,
     pub edited: bool,
 }
 
 #[derive(Clone, Copy, Debug)]
 pub struct SplitGrab {
-    pub pointer: UiPointerId,
-    pub element: UiElementId,
+    pub pointer: UIPointerId,
+    pub element: UIElementId,
     pub offset: f32,
     pub initial_value: f32,
 }
@@ -94,7 +94,7 @@ pub struct FieldCommit {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct SliderDragCommit {
     pub control: u32,
-    pub pointer: UiPointerId,
+    pub pointer: UIPointerId,
     pub initial_value: f32,
 }
 
@@ -103,7 +103,7 @@ pub struct SliderDragCommit {
 pub struct HeldDefault {
     pub event: u64,
     /// The modifier keys its events carried.
-    pub modifiers: UiActionModifiers,
+    pub modifiers: UIActionModifiers,
     /// What it does when no listener canceled it.
     pub action: DefaultAction,
 }
@@ -113,27 +113,27 @@ pub struct HeldDefault {
 pub enum DefaultAction {
     /// A click's activation behaviour: invoke `target` as the click would.
     Activate {
-        target: UiElementId,
+        target: UIElementId,
         /// The clicking pointer; none for a click keys or assistive
         /// technology made.
         pointer: Option<PointerActivation>,
         /// Facts for a label's pending click at its control.
-        label_click: Option<acacia_ui_api::UiPointerFacts>,
+        label_click: Option<acacia_ui_api::UIPointerFacts>,
         /// The checkedness the click changed as it was dispatched, which a
         /// cancel puts back.
         pre_activation: Option<PreActivation>,
     },
     /// Submit a field's form implicitly (HTML §4.10.21.2), the default of
     /// Enter in the field.
-    ImplicitSubmit { field: UiElementId },
+    ImplicitSubmit { field: UIElementId },
     /// Close the popup a button inside it submitted.
-    SubmitPopup { popup: UiElementId },
+    SubmitPopup { popup: UIElementId },
     /// Reset a form (HTML §4.10.21.4).
-    ResetForm { form: UiElementId },
+    ResetForm { form: UIElementId },
     /// Run a built-in command (HTML §4.10.6) that `invoker` names at `target`.
     RunCommand {
-        invoker: UiElementId,
-        target: UiElementId,
+        invoker: UIElementId,
+        target: UIElementId,
         command: String,
     },
 }
@@ -153,11 +153,11 @@ pub struct PointerActivation {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum PreActivation {
     /// A checkbox the click flipped, and whether it was checked before.
-    Toggle { control: UiElementId, was_checked: bool },
+    Toggle { control: UIElementId, was_checked: bool },
     /// A radio the click checked, and the member of its group that was
     /// checked before, if one was.
     Radio {
-        control: UiElementId,
-        previous: Option<UiElementId>,
+        control: UIElementId,
+        previous: Option<UIElementId>,
     },
 }

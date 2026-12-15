@@ -2,7 +2,7 @@
 
 use crate::audio_documents::{AUDIO_WINDOW, Documents, EVENT_PATH};
 use crate::*;
-use acacia_ui_api::UiBindingId;
+use acacia_ui_api::UIBindingId;
 use acacia_ui_mount::{presentation_binding, presentation_visible};
 
 #[path = "audio_sync/concurrency.rs"]
@@ -153,7 +153,7 @@ impl EventDocument {
             return String::new();
         };
         let store = editor.app.world.resource::<UIDocumentStore>();
-        match presentation_binding(store.get(canvas).unwrap(), UiBindingId::from_name("sync-curve-line")) {
+        match presentation_binding(store.get(canvas).unwrap(), UIBindingId::from_name("sync-curve-line")) {
             Ok(Some(value)) => value.as_text().unwrap_or_default().to_owned(),
             _ => String::new(),
         }

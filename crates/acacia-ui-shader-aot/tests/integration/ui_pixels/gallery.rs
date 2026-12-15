@@ -507,7 +507,7 @@ fn a_script_draw_list_paints_its_shapes_and_text_where_it_placed_them() {
     let mut world = authored(css, r#"<canvas id="draw"></canvas>"#, false, SIZE);
     let shape = |kind, bounds, fill: [f32; 4], data: &str| acacia_ui_mount::UIDrawItem {
         kind,
-        fill_rule: acacia_ui_api::UiFillRule::NonZero,
+        fill_rule: acacia_ui_api::UIFillRule::NonZero,
         bounds,
         fill: acacia_core::Color::new(fill[0], fill[1], fill[2], fill[3]),
         stroke: acacia_core::Color::new(1.0, 0.0, 0.0, 1.0),
@@ -519,19 +519,19 @@ fn a_script_draw_list_paints_its_shapes_and_text_where_it_placed_them() {
         acacia_ui_mount::UIDrawItem {
             stroke_width: 2.0,
             ..shape(
-                acacia_ui_api::UiDrawKind::Rect,
+                acacia_ui_api::UIDrawKind::Rect,
                 [8.0, 8.0, 24.0, 24.0],
                 [0.0, 1.0, 0.0, 1.0],
                 "",
             )
         },
         shape(
-            acacia_ui_api::UiDrawKind::Path,
+            acacia_ui_api::UIDrawKind::Path,
             [40.0, 8.0, 0.0, 0.0],
             [0.0, 0.0, 1.0, 1.0],
             "M 0 0 H 16 V 16 H 0 Z",
         ),
-        shape(acacia_ui_api::UiDrawKind::Text, [8.0, 40.0, 0.0, 0.0], [1.0; 4], "W"),
+        shape(acacia_ui_api::UIDrawKind::Text, [8.0, 40.0, 0.0, 0.0], [1.0; 4], "W"),
     ];
     {
         let store = world.resource_mut::<UIDocumentStore>();

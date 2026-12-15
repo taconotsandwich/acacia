@@ -124,7 +124,7 @@ internal static partial class GameplayAssemblyLoader
         Behavior.BehaviorTaskRegistry.ReleaseGameplayAssembly(context);
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
-        UI.UiPresentation.ReleaseGameplayAssembly(context);
+        UI.UIPresentation.ReleaseGameplayAssembly(context);
 #endif
         DataBridge.ReleaseGameplayAssembly(context);
         ScriptRuntime.ClearManagedScriptFactories();

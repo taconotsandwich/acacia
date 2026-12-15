@@ -101,7 +101,7 @@ fn read_polygon(input: &mut Parser<'_>) -> Result<ClipPath, ()> {
             input.expect_comma().map_err(|_| ())?;
             rule
         }
-        Err(()) => UiFillRule::default(),
+        Err(()) => UIFillRule::default(),
     };
     let mut points = Vec::new();
     loop {
@@ -151,11 +151,11 @@ fn parse_shape_radius<'i>(input: &mut Parser<'i>) -> Result<ShapeRadius, ()> {
     }
 }
 
-fn parse_fill_rule<'i>(input: &mut Parser<'i>) -> Result<UiFillRule, ()> {
+fn parse_fill_rule<'i>(input: &mut Parser<'i>) -> Result<UIFillRule, ()> {
     let ident = input.expect_ident().map_err(|_| ())?.as_ref().to_ascii_lowercase();
     match ident.as_str() {
-        "nonzero" => Ok(UiFillRule::NonZero),
-        "evenodd" => Ok(UiFillRule::EvenOdd),
+        "nonzero" => Ok(UIFillRule::NonZero),
+        "evenodd" => Ok(UIFillRule::EvenOdd),
         _ => Err(()),
     }
 }

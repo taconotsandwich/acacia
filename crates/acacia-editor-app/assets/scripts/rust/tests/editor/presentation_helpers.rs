@@ -4,7 +4,7 @@
 
 use super::window_fixture::{Backend, WindowEditor, WindowPlugin, open_plugin_window};
 use super::*;
-use acacia_ui_api::{UiBindingId, UiCollectionFieldId, UiCollectionId};
+use acacia_ui_api::{UIBindingId, UICollectionFieldId, UICollectionId};
 use acacia_ui_mount::{
     UIBindingValue, UISelectionKey, presentation_binding, presentation_checked, presentation_collection,
     presentation_enabled, presentation_number, presentation_state, presentation_text, presentation_visible,
@@ -30,9 +30,9 @@ fn rust_window_presentation_helpers_change_the_mounted_document() {
 }
 
 fn rows(editor: &WindowEditor) -> Vec<(UISelectionKey, String)> {
-    let label = UiCollectionFieldId::from_name("label");
+    let label = UICollectionFieldId::from_name("label");
     editor
-        .read(|document| presentation_collection(document, UiCollectionId::from_name("rows")))
+        .read(|document| presentation_collection(document, UICollectionId::from_name("rows")))
         .unwrap()
         .into_iter()
         .map(|record| {
@@ -97,7 +97,7 @@ fn presentation_helpers(backend: Backend) {
         Ok("managed title")
     );
     assert_eq!(
-        editor.read(|document| presentation_binding(document, UiBindingId::from_name("caption"))),
+        editor.read(|document| presentation_binding(document, UIBindingId::from_name("caption"))),
         Ok(Some(UIBindingValue::text("managed title".into())))
     );
     assert_eq!(

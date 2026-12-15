@@ -12,7 +12,7 @@
 //! A blend ends the chain: it is how the composite lays the result down rather
 //! than a pass over it.
 
-use acacia_ui_api::UiBlendMode;
+use acacia_ui_api::UIBlendMode;
 
 use crate::instance::{UIBlurAxis, UIImageSource};
 use crate::layer::UIMaskMode;
@@ -208,7 +208,7 @@ pub enum UIEffect {
     /// it is listed.
     /// Runs an authored UI material shader over the layer's coverage surface.
     Shader(UIShaderEffect),
-    Blend(UiBlendMode),
+    Blend(UIBlendMode),
 }
 
 impl UIEffect {
@@ -256,7 +256,7 @@ pub struct UILayerComposite {
     pub color: UIColorTransform,
     pub alpha: f32,
     pub mask: Option<(UIMaskSource, UIMaskMode)>,
-    pub blend: UiBlendMode,
+    pub blend: UIBlendMode,
 }
 
 impl Default for UILayerComposite {
@@ -265,7 +265,7 @@ impl Default for UILayerComposite {
             color: COLOR_IDENTITY,
             alpha: 1.0,
             mask: None,
-            blend: UiBlendMode::Normal,
+            blend: UIBlendMode::Normal,
         }
     }
 }
@@ -316,7 +316,7 @@ impl UIEffectPass {
     /// would be, so a masking step stays a pass of its own beside one.
     pub fn ordered(chain: &[UIEffect]) -> (Vec<Self>, UILayerComposite) {
         let mut passes = Vec::new();
-        let mut blend = UiBlendMode::Normal;
+        let mut blend = UIBlendMode::Normal;
         for effect in chain {
             match effect {
                 UIEffect::Blur(sigma) => blur(&mut passes, *sigma),

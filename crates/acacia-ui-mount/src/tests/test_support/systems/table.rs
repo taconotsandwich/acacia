@@ -1,6 +1,6 @@
 use super::{UIDocumentStore, input_canvas, ui_layout_system, ui_style_resolution_system};
-use crate::{MountedUIInstance, UIBindingValue, UISelectionKey, UISemanticRole, UiCollectionRecord};
-use acacia_ui_api::{UiCollectionFieldId, UiCollectionId};
+use crate::{MountedUIInstance, UIBindingValue, UICollectionRecord, UISelectionKey, UISemanticRole};
+use acacia_ui_api::{UICollectionFieldId, UICollectionId};
 
 pub const MARKUP: &str = r#"<html><head><style>
 html, body { margin: 0; padding: 0; }
@@ -20,23 +20,23 @@ thead { height: 24px; }
 pub fn key(value: i64) -> UISelectionKey {
     UISelectionKey::Integer(value)
 }
-pub fn record(value: i64, label: &str) -> UiCollectionRecord {
-    UiCollectionRecord::new(
+pub fn record(value: i64, label: &str) -> UICollectionRecord {
+    UICollectionRecord::new(
         key(value),
         vec![
             (
-                UiCollectionFieldId::from_name("label"),
+                UICollectionFieldId::from_name("label"),
                 UIBindingValue::text(label.to_owned()),
             ),
             (
-                UiCollectionFieldId::from_name("status"),
+                UICollectionFieldId::from_name("status"),
                 UIBindingValue::text("Ready".to_owned()),
             ),
         ],
     )
 }
-pub fn fill(state: &mut MountedUIInstance, records: Vec<UiCollectionRecord>) {
-    crate::replace_presentation_collection(state, UiCollectionId::from_name("rows"), records).unwrap();
+pub fn fill(state: &mut MountedUIInstance, records: Vec<UICollectionRecord>) {
+    crate::replace_presentation_collection(state, UICollectionId::from_name("rows"), records).unwrap();
 }
 pub fn table_virtual_rows_use_the_header_origin_and_shared_column_widths() {
     let (mut world, entity) = input_canvas(MARKUP, 400, 300);

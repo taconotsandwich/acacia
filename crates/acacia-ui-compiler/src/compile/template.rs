@@ -7,7 +7,7 @@
 //! a component is expanded at compile time into the place it was used, and a
 //! template is copied at run time, once per record.
 
-use acacia_ui_api::{UiCollectionFieldId, UiCollectionId};
+use acacia_ui_api::{UICollectionFieldId, UICollectionId};
 use acacia_ui_core::compiled::{
     CompiledCollectionView, CompiledItemTemplate, CompiledNodeId, CompiledNodeKind, KEY_REFERENCE,
 };
@@ -221,7 +221,7 @@ impl DocumentBuilder<'_> {
             );
             return;
         };
-        let collection = UiCollectionId::from_name(items);
+        let collection = UICollectionId::from_name(items);
         if element.tag == "select" {
             let root_tag = self.item_templates.get(position as usize).and_then(|template| {
                 match &self.nodes[template.root.value() as usize].kind {
@@ -315,8 +315,8 @@ impl DocumentBuilder<'_> {
         name: &str,
         kind: acacia_ui_core::compiled::CompiledBindingKind,
         range: UISourceRange,
-    ) -> Option<UiCollectionFieldId> {
-        let id = UiCollectionFieldId::from_name(name);
+    ) -> Option<UICollectionFieldId> {
+        let id = UICollectionFieldId::from_name(name);
         let interned = self.strings.intern(name);
         let known = self
             .collection_fields

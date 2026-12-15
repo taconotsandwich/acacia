@@ -3,7 +3,7 @@ use acacia_ecs::World;
 use acacia_gpu::GpuDevice;
 use acacia_render::feature::RenderFeature;
 use acacia_rhi::TextureFormat;
-use acacia_ui_api::UiImageSampler;
+use acacia_ui_api::UIImageSampler;
 use acacia_ui_paint::*;
 use std::sync::Mutex;
 
@@ -138,7 +138,7 @@ fn draw(gpu: &GpuDevice, world: &World, feature: &dyn RenderFeature) -> Vec<u8> 
 fn bind_group(world: &World, source: UIDynamicSourceId) -> acacia_gpu::api::BindGroup {
     world
         .resource::<UIGpuBuffers>()
-        .image_bind_group(&UIImageSource::Dynamic(source), UiImageSampler::Pixelated)
+        .image_bind_group(&UIImageSource::Dynamic(source), UIImageSampler::Pixelated)
         .expect("the source is resident")
         .clone()
 }

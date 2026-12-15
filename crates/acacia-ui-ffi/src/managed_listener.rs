@@ -1,21 +1,21 @@
 use acacia_ecs::World;
 use acacia_ui_api::{
-    AbiType, UiDispatchOutcome, UiListenerCall, UiListenerHost, UiListenerHostKind, UiListenerHosts, UiListenerId,
+    AbiType, UIDispatchOutcome, UIListenerCall, UIListenerHost, UIListenerHostKind, UIListenerHosts, UIListenerId,
 };
 
 pub(crate) fn install(world: &mut World) {
-    if world.get_resource::<UiListenerHosts>().is_none() {
-        world.insert_resource(UiListenerHosts::default());
+    if world.get_resource::<UIListenerHosts>().is_none() {
+        world.insert_resource(UIListenerHosts::default());
     }
     world
-        .resource_mut::<UiListenerHosts>()
-        .set(UiListenerHostKind::Managed, ManagedListeners);
+        .resource_mut::<UIListenerHosts>()
+        .set(UIListenerHostKind::Managed, ManagedListeners);
 }
 
 struct ManagedListeners;
 
-impl UiListenerHost for ManagedListeners {
-    fn dispatch(&self, world: &mut World, calls: &[UiListenerCall<'_>], outcome: &mut UiDispatchOutcome) {
+impl UIListenerHost for ManagedListeners {
+    fn dispatch(&self, world: &mut World, calls: &[UIListenerCall<'_>], outcome: &mut UIDispatchOutcome) {
         let Some(first) = calls.first() else { return };
         let word = u32::from(outcome.default_prevented)
             | (u32::from(outcome.propagation_stopped) << 1)
@@ -33,7 +33,7 @@ impl UiListenerHost for ManagedListeners {
             payload.extend_from_slice(&u32::from(call.options.once.get()).to_le_bytes());
         }
         let record = payload.len();
-        payload.resize(record + <acacia_ui_api::UiActionEvent as AbiType>::ABI_SIZE as usize, 0);
+        payload.resize(record + <acacia_ui_api::UIActionEvent as AbiType>::ABI_SIZE as usize, 0);
         first.action.abi_write(&mut payload[record..]);
         payload.extend_from_slice(first.arena);
         if let Some(word) = acacia_scripting_ffi::systems::dispatch_ui_event(world, payload) {
@@ -43,7 +43,7 @@ impl UiListenerHost for ManagedListeners {
         }
     }
 
-    fn remove(&self, _: &mut World, _: UiListenerId) {
+    fn remove(&self, _: &mut World, _: UIListenerId) {
         // Managed once listeners retire before invocation; explicit removal retires after its command succeeds.
     }
 }

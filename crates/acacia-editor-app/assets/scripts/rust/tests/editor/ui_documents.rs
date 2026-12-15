@@ -58,7 +58,7 @@ fn imported_html_without_authoring_ids_can_be_inspected_and_prepared() {
     let view = document.element_handle("inspector-fields").unwrap();
     let records = acacia_ui_mount::presentation_collection(
         document,
-        acacia_ui_api::UiCollectionId::from_name("inspector-fields"),
+        acacia_ui_api::UICollectionId::from_name("inspector-fields"),
     )
     .unwrap();
     assert_eq!(

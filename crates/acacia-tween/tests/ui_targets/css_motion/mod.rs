@@ -11,22 +11,22 @@ use acacia_ecs::World;
 use acacia_loader::Handle;
 use acacia_tween::TweenPlugin;
 use acacia_ui::UIPlugin;
-use acacia_ui_api::{UiActionId, UiElementId, UiEventId, UiEventPhase, UiPropertyId};
+use acacia_ui_api::{UIActionId, UIElementId, UIEventId, UIEventPhase, UIPropertyId};
 use acacia_ui_core::CompiledUIDocument;
 use acacia_ui_mount::{
-    CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UIActionQueueExt, UIDocumentStore, UiCanvas,
+    CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UIActionQueueExt, UICanvas, UIDocumentStore,
     systems::UIMediaPreferences,
 };
 use acacia_ui_style::LengthPercentageAuto as Auto;
 use acacia_window::{PRIMARY_WINDOW_ID, WindowState};
 
-pub(super) fn prop(name: &str) -> UiPropertyId {
+pub(super) fn prop(name: &str) -> UIPropertyId {
     acacia_ui_style::longhand_id(name).expect("canonical UI longhand")
 }
 
 pub(super) const PAINT_DIRTY_BIT: u8 = 0x04;
 
-pub(super) fn opacity_id() -> UiPropertyId {
+pub(super) fn opacity_id() -> UIPropertyId {
     prop("opacity")
 }
 
@@ -73,7 +73,7 @@ impl UIAppHarness {
         let canvas = app.world.spawn();
         app.world.add_component(
             canvas,
-            UiCanvas {
+            UICanvas {
                 document: Handle::new(AssetId::new()),
                 mode: RenderMode::ScreenSpaceOverlay,
                 scale_mode: CanvasScaleMode::ConstantPixelSize,
@@ -111,7 +111,7 @@ impl UIAppHarness {
         state.dom().query_selector(selector).unwrap()
     }
 
-    pub(super) fn element(&self, selector: &str) -> UiElementId {
+    pub(super) fn element(&self, selector: &str) -> UIElementId {
         let store = self.app.world.resource::<UIDocumentStore>();
         let state = store.get(self.canvas).unwrap();
         state.identify(state.dom().query_selector(selector).unwrap())
@@ -129,7 +129,7 @@ impl UIAppHarness {
             .write_class(class, present);
     }
 
-    pub(super) fn step(&mut self, dt_secs: f32) -> Vec<(u32, UiEventId, UiEventPhase, u32)> {
+    pub(super) fn step(&mut self, dt_secs: f32) -> Vec<(u32, UIEventId, UIEventPhase, u32)> {
         self.app
             .world
             .resource_mut::<Time>()
@@ -138,7 +138,7 @@ impl UIAppHarness {
         self.motion_actions()
     }
 
-    pub(super) fn step_update_only(&mut self, dt_secs: f32) -> Vec<(u32, UiEventId, UiEventPhase, u32)> {
+    pub(super) fn step_update_only(&mut self, dt_secs: f32) -> Vec<(u32, UIEventId, UIEventPhase, u32)> {
         self.app
             .world
             .resource_mut::<Time>()
@@ -147,13 +147,13 @@ impl UIAppHarness {
         self.motion_actions()
     }
 
-    pub(super) fn motion_actions(&self) -> Vec<(u32, UiEventId, UiEventPhase, u32)> {
+    pub(super) fn motion_actions(&self) -> Vec<(u32, UIEventId, UIEventPhase, u32)> {
         self.app
             .world
             .resource::<acacia_events::EngineEventQueue>()
             .current_frame_ui_actions()
             .iter()
-            .filter(|record| matches!(record.event.event, UiEventId::Transition | UiEventId::Animation))
+            .filter(|record| matches!(record.event.event, UIEventId::Transition | UIEventId::Animation))
             .map(|record| {
                 (
                     record.node,

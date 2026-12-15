@@ -1,6 +1,6 @@
 use acacia_gpu::GpuDevice;
 use acacia_rhi::TextureFormat;
-use acacia_ui_api::{UiAngle, UiImageSampler, UiRadialGradientShape};
+use acacia_ui_api::{UIAngle, UIImageSampler, UIRadialGradientShape};
 use acacia_ui_paint::{
     BatchKind, ClipId, GradientColorSpace, GradientGeometry, GradientStop, NormalizedGradient, UIBatch,
     UICanvasDrawEntry, UIDrawList, UIEffect, UIGradientDrawInstance, UIGradientMask, UIGradientStopGpu, UILayerId,
@@ -159,7 +159,7 @@ fn render_gradient(gpu: &GpuDevice, gradient: &NormalizedGradient) -> Vec<u8> {
         instance_count: 1,
         clip: ClipId::ROOT,
         image_source: None,
-        image_sampler: UiImageSampler::default(),
+        image_sampler: UIImageSampler::default(),
         transform: None,
         view_slot: 0,
     });
@@ -193,7 +193,7 @@ fn repeating_gradient_wraps_periods_analytically_on_gpu() {
         return;
     };
     let geometry = GradientGeometry::Linear {
-        angle: UiAngle::radians(std::f32::consts::FRAC_PI_2),
+        angle: UIAngle::radians(std::f32::consts::FRAC_PI_2),
     };
     let gradient = NormalizedGradient::normalize_with(
         geometry,
@@ -233,7 +233,7 @@ fn gradient_interpolation_color_spaces_render_distinctly_on_gpu() {
         return;
     };
     let geometry = GradientGeometry::Linear {
-        angle: UiAngle::radians(std::f32::consts::FRAC_PI_2),
+        angle: UIAngle::radians(std::f32::consts::FRAC_PI_2),
     };
     let stops = [
         GradientStop {
@@ -270,7 +270,7 @@ fn analytic_gradient_mask_applies_before_and_with_filter_chain() {
     };
     let mask_grad = NormalizedGradient::normalize(
         GradientGeometry::Radial {
-            shape: UiRadialGradientShape::Circle,
+            shape: UIRadialGradientShape::Circle,
             center: [0.5, 0.5],
         },
         &[
@@ -308,7 +308,7 @@ fn analytic_gradient_mask_applies_before_and_with_filter_chain() {
         instance_count: 1,
         clip: ClipId::ROOT,
         image_source: None,
-        image_sampler: UiImageSampler::default(),
+        image_sampler: UIImageSampler::default(),
         transform: None,
         view_slot: 0,
     });

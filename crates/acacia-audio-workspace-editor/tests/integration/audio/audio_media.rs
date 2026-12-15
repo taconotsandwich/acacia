@@ -1,6 +1,6 @@
 //! Clip audition, input, MIDI and recording in the running editor.
 
-use acacia_ui_api::UiBindingId;
+use acacia_ui_api::UIBindingId;
 use acacia_ui_mount::presentation_binding;
 
 use crate::audio_documents::Documents;
@@ -17,7 +17,7 @@ mod recording;
 
 /// The text bound to `name` in whichever window has it.
 fn bound(editor: &Documents, name: &str) -> String {
-    let id = UiBindingId::from_name(name);
+    let id = UIBindingId::from_name(name);
     editor
         .app
         .world

@@ -8,7 +8,7 @@
 //! reaches it.
 //!
 //! The contract is deliberately narrow. acacia-ui decides *which* elements a
-//! package owns and hands it [`UiElementId`] handles for them, once, at mount;
+//! package owns and hands it [`UIElementId`] handles for them, once, at mount;
 //! the package decides what they *do*. A package never scans the DOM, never
 //! sees a node index it can write through, never synthesizes a CSS declaration,
 //! and never keeps a handle across a remount: the mount that issued a handle is

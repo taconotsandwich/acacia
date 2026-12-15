@@ -9,9 +9,9 @@ use std::ops::Range;
 
 use acacia_ecs::World;
 use acacia_ui_api::{
-    UiBool, UiCollectionKey, UiCommandError, UiCommandResultValue, UiCommandResultValueData, UiElementId,
-    UiLengthPercentage, UiLengthPercentageUnit, UiPropertyAccess, UiPropertyId, UiPropertyValue, UiPropertyValueData,
-    UiRange, UiSliceRef, UiStateProperty, UiStringRef,
+    UIBool, UICollectionKey, UICommandError, UICommandResultValue, UICommandResultValueData, UIElementId,
+    UILengthPercentage, UILengthPercentageUnit, UIPropertyAccess, UIPropertyId, UIPropertyValue, UIPropertyValueData,
+    UIRange, UISliceRef, UIStateProperty, UIStringRef,
 };
 use acacia_value::Value;
 
@@ -39,11 +39,11 @@ use acacia_ui_mount::systems::controls::{ControlKind, control_kind, file, picker
 /// that does not allow the access are different mistakes, so they are different
 /// refusals.
 fn row(
-    property: UiPropertyId,
-    wanted: UiPropertyAccess,
-    refused: UiCommandError,
-) -> Result<&'static UiStateProperty, UiCommandError> {
-    let row = UiStateProperty::find(property).ok_or(UiCommandError::UnknownProperty)?;
+    property: UIPropertyId,
+    wanted: UIPropertyAccess,
+    refused: UICommandError,
+) -> Result<&'static UIStateProperty, UICommandError> {
+    let row = UIStateProperty::find(property).ok_or(UICommandError::UnknownProperty)?;
     row.access.allows(wanted).then_some(row).ok_or(refused)
 }
 
@@ -53,14 +53,14 @@ fn row(
 pub(super) fn get(
     world: &World,
     store: &UIDocumentStore,
-    element: UiElementId,
-    property: UiPropertyId,
+    element: UIElementId,
+    property: UIPropertyId,
     out: &mut UIMessageArena,
-) -> Result<UiCommandResultValue, UiCommandError> {
-    let _ = row(property, UiPropertyAccess::READ, UiCommandError::PropertyNotReadable)?;
-    let value = state_value(world, store, element, property, out)?.map(UiPropertyValue::new);
-    Ok(value.map_or_else(UiCommandResultValue::none, |value| {
-        UiCommandResultValue::new(UiCommandResultValueData::Property(value))
+) -> Result<UICommandResultValue, UICommandError> {
+    let _ = row(property, UIPropertyAccess::READ, UICommandError::PropertyNotReadable)?;
+    let value = state_value(world, store, element, property, out)?.map(UIPropertyValue::new);
+    Ok(value.map_or_else(UICommandResultValue::none, |value| {
+        UICommandResultValue::new(UICommandResultValueData::Property(value))
     }))
 }
 
@@ -68,80 +68,80 @@ pub(super) fn get(
 fn state_value(
     world: &World,
     store: &UIDocumentStore,
-    element: UiElementId,
-    property: UiPropertyId,
+    element: UIElementId,
+    property: UIPropertyId,
     out: &mut UIMessageArena,
-) -> Result<Option<UiPropertyValueData>, UiCommandError> {
-    use UiPropertyValueData as Data;
+) -> Result<Option<UIPropertyValueData>, UICommandError> {
+    use UIPropertyValueData as Data;
     // Focus is held by a window rather than by one mounted instance, so it is
     // the one piece of state answered from the store as a whole.
-    if property == UiPropertyId::FOCUS_WITHIN {
+    if property == UIPropertyId::FOCUS_WITHIN {
         let within = presentation_focus_within(store, element)?;
-        return Ok(Some(Data::Boolean(UiBool::new(within))));
+        return Ok(Some(Data::Boolean(UIBool::new(within))));
     }
     read(store, element, |state| {
         Ok(Some(match property {
-            UiPropertyId::TEXT => Data::String(out.push_str(&presentation_text(state, element)?)),
+            UIPropertyId::TEXT => Data::String(out.push_str(&presentation_text(state, element)?)),
             // A text field's value is the text it holds; every other control
             // that has a value holds a number.
-            UiPropertyId::VALUE if is_text_input(state, element_of(state, element)?) => {
+            UIPropertyId::VALUE if is_text_input(state, element_of(state, element)?) => {
                 Data::String(out.push_str(&presentation_text(state, element)?))
             }
             // An input that picks its value holds it as the string it picked.
-            UiPropertyId::VALUE if picker::picks_for(state.view(), element_of(state, element)?) => {
+            UIPropertyId::VALUE if picker::picks_for(state.view(), element_of(state, element)?) => {
                 Data::String(out.push_str(picker::value(state.view(), element_of(state, element)?)))
             }
             // A file input's value is the name of its first file.
-            UiPropertyId::VALUE if file::is_file(state.view(), element_of(state, element)?) => {
+            UIPropertyId::VALUE if file::is_file(state.view(), element_of(state, element)?) => {
                 Data::String(out.push_str(file::value(state.view(), element_of(state, element)?)))
             }
-            UiPropertyId::VALUE => Data::Number(presentation_number(state, element)?),
-            UiPropertyId::VALUE_AS_NUMBER => match presentation_value_as_number(state, element)? {
+            UIPropertyId::VALUE => Data::Number(presentation_number(state, element)?),
+            UIPropertyId::VALUE_AS_NUMBER => match presentation_value_as_number(state, element)? {
                 Some(number) => Data::Number(number),
                 None => return Ok(None),
             },
-            UiPropertyId::CHECKED => Data::Boolean(UiBool::new(presentation_checked(state, element)?)),
-            UiPropertyId::ENABLED => Data::Boolean(UiBool::new(presentation_enabled(state, element)?)),
-            UiPropertyId::VISIBLE => Data::Boolean(UiBool::new(presentation_visible(state, element)?)),
-            UiPropertyId::SELECTED_INDEX => match presentation_selected_index(state, element)? {
+            UIPropertyId::CHECKED => Data::Boolean(UIBool::new(presentation_checked(state, element)?)),
+            UIPropertyId::ENABLED => Data::Boolean(UIBool::new(presentation_enabled(state, element)?)),
+            UIPropertyId::VISIBLE => Data::Boolean(UIBool::new(presentation_visible(state, element)?)),
+            UIPropertyId::SELECTED_INDEX => match presentation_selected_index(state, element)? {
                 Some(index) => Data::Integer(index),
                 None => return Ok(None),
             },
-            UiPropertyId::SELECTED_KEY => match presentation_selected_key(state, element)? {
+            UIPropertyId::SELECTED_KEY => match presentation_selected_key(state, element)? {
                 Some(key) => Data::CollectionKey(collection_key(&key, out)),
                 None => return Ok(None),
             },
-            UiPropertyId::SELECTED_KEYS => {
-                let keys: Vec<UiCollectionKey> = presentation_selected_keys(state, element)?
+            UIPropertyId::SELECTED_KEYS => {
+                let keys: Vec<UICollectionKey> = presentation_selected_keys(state, element)?
                     .iter()
                     .map(|key| collection_key(key, out))
                     .collect();
                 Data::CollectionKeyList(out.push_slice(&keys))
             }
-            UiPropertyId::FILES => {
+            UIPropertyId::FILES => {
                 let node = element_of(state, element)?;
                 if !file::is_file(state.view(), node) {
-                    return Err(UiCommandError::WrongValueKind);
+                    return Err(UICommandError::WrongValueKind);
                 }
-                let keys: Vec<UiCollectionKey> = file::files(state.view(), node)
+                let keys: Vec<UICollectionKey> = file::files(state.view(), node)
                     .iter()
-                    .map(|path| UiCollectionKey::text(out.push_str(&path.to_string_lossy())))
+                    .map(|path| UICollectionKey::text(out.push_str(&path.to_string_lossy())))
                     .collect();
                 Data::CollectionKeyList(out.push_slice(&keys))
             }
-            UiPropertyId::RECT => Data::Rect(presentation_element_rect(world, state, element)?),
-            UiPropertyId::TEXT_SELECTION => {
+            UIPropertyId::RECT => Data::Rect(presentation_element_rect(world, state, element)?),
+            UIPropertyId::TEXT_SELECTION => {
                 let (anchor, focus) = presentation_text_selection(state, element)?;
-                let offset = |at: usize| u32::try_from(at).map_err(|_| UiCommandError::PropertyNotReadable);
-                Data::Range(UiRange {
+                let offset = |at: usize| u32::try_from(at).map_err(|_| UICommandError::PropertyNotReadable);
+                Data::Range(UIRange {
                     start: offset(anchor)?,
                     end: offset(focus)?,
-                    class: UiStringRef::EMPTY,
+                    class: UIStringRef::EMPTY,
                 })
             }
             // A row that allows reading and is not named above was added to
             // the registry without a reader.
-            _ => return Err(UiCommandError::PropertyNotReadable),
+            _ => return Err(UICommandError::PropertyNotReadable),
         }))
     })
 }
@@ -150,12 +150,12 @@ fn state_value(
 pub(super) fn set(
     store: &mut UIDocumentStore,
     stream: Option<&mut UIActionSink<'_>>,
-    element: UiElementId,
-    property: UiPropertyId,
-    value: &UiPropertyValue,
+    element: UIElementId,
+    property: UIPropertyId,
+    value: &UIPropertyValue,
     arena: &[u8],
-) -> Result<bool, UiCommandError> {
-    let state_row = row(property, UiPropertyAccess::WRITE, UiCommandError::PropertyNotWritable)?;
+) -> Result<bool, UICommandError> {
+    let state_row = row(property, UIPropertyAccess::WRITE, UICommandError::PropertyNotWritable)?;
     set_state(store, stream, element, state_row, value, arena)
 }
 
@@ -163,40 +163,40 @@ pub(super) fn set(
 fn set_state(
     store: &mut UIDocumentStore,
     stream: Option<&mut UIActionSink<'_>>,
-    element: UiElementId,
-    row: &UiStateProperty,
-    value: &UiPropertyValue,
+    element: UIElementId,
+    row: &UIStateProperty,
+    value: &UIPropertyValue,
     arena: &[u8],
-) -> Result<bool, UiCommandError> {
+) -> Result<bool, UICommandError> {
     if !row.kinds.contains(&value.kind()) {
-        return Err(UiCommandError::WrongValueKind);
+        return Err(UICommandError::WrongValueKind);
     }
     let property = row.id;
-    if property == UiPropertyId::SCROLL_OFFSET {
-        let Ok(UiPropertyValueData::Position2(offset)) = value.data() else {
-            return Err(UiCommandError::WrongValueKind);
+    if property == UIPropertyId::SCROLL_OFFSET {
+        let Ok(UIPropertyValueData::Position2(offset)) = value.data() else {
+            return Err(UICommandError::WrongValueKind);
         };
         let offset = [local_pixels(offset.x)?, local_pixels(offset.y)?];
         let canvas = owner(store, element)?;
-        let state = store.get_mut(canvas).ok_or(UiCommandError::UnknownElement)?;
+        let state = store.get_mut(canvas).ok_or(UICommandError::UnknownElement)?;
         return try_presentation_set_scroll_offset(state, stream, canvas, element, offset);
     }
-    if property == UiPropertyId::TEXT_RANGES {
-        let Ok(UiPropertyValueData::RangeList(list)) = value.data() else {
-            return Err(UiCommandError::WrongValueKind);
+    if property == UIPropertyId::TEXT_RANGES {
+        let Ok(UIPropertyValueData::RangeList(list)) = value.data() else {
+            return Err(UICommandError::WrongValueKind);
         };
-        let ranges = text_ranges(arena, list).ok_or(UiCommandError::WrongValueKind)?;
+        let ranges = text_ranges(arena, list).ok_or(UICommandError::WrongValueKind)?;
         return write(store, element, |state| {
             set_presentation_text_ranges(state, element, &ranges)
         });
     }
-    if property == UiPropertyId::TEXT_SELECTION {
+    if property == UIPropertyId::TEXT_SELECTION {
         // A selection is two ends and nothing drawn in a class of its own.
-        let Ok(UiPropertyValueData::Range(range)) = value.data() else {
-            return Err(UiCommandError::WrongValueKind);
+        let Ok(UIPropertyValueData::Range(range)) = value.data() else {
+            return Err(UICommandError::WrongValueKind);
         };
         if range.class.byte_len != 0 {
-            return Err(UiCommandError::WrongValueKind);
+            return Err(UICommandError::WrongValueKind);
         }
         return write(store, element, |state| {
             set_presentation_text_selection(state, element, range.start as usize, range.end as usize)
@@ -204,13 +204,13 @@ fn set_state(
     }
     // Every other piece of state holds what a binding slot can hold, so the
     // value is read once into that shape and refused by the same limits.
-    let value = binding_value(value.to_value().ok_or(UiCommandError::WrongValueKind)?, arena)?;
+    let value = binding_value(value.to_value().ok_or(UICommandError::WrongValueKind)?, arena)?;
     if let Some(refused) = value.unwritable() {
         return Err(refused);
     }
     write(store, element, |state| match (property, &value) {
-        (UiPropertyId::TEXT, UIBindingValue::Value(Value::String(text))) => set_presentation_text(state, element, text),
-        (UiPropertyId::VALUE, UIBindingValue::Value(Value::String(text))) => {
+        (UIPropertyId::TEXT, UIBindingValue::Value(Value::String(text))) => set_presentation_text(state, element, text),
+        (UIPropertyId::VALUE, UIBindingValue::Value(Value::String(text))) => {
             let node = element_of(state, element)?;
             if picker::picks_for(state.view(), node) {
                 return Ok(picker::set_value(state, node, text));
@@ -219,32 +219,32 @@ fn set_state(
                 return file::set_value(state, node, text);
             }
             if !is_text_input(state, node) {
-                return Err(UiCommandError::WrongValueKind);
+                return Err(UICommandError::WrongValueKind);
             }
             set_presentation_text(state, element, text)
         }
-        (UiPropertyId::VALUE, UIBindingValue::Value(Value::Float(number))) => {
+        (UIPropertyId::VALUE, UIBindingValue::Value(Value::Float(number))) => {
             set_presentation_number(state, element, *number)
         }
-        (UiPropertyId::VALUE_AS_NUMBER, UIBindingValue::Value(Value::Float(number))) => {
+        (UIPropertyId::VALUE_AS_NUMBER, UIBindingValue::Value(Value::Float(number))) => {
             set_presentation_value_as_number(state, element, Some(*number))
         }
-        (UiPropertyId::CHECKED, UIBindingValue::Value(Value::Bool(checked))) => {
+        (UIPropertyId::CHECKED, UIBindingValue::Value(Value::Bool(checked))) => {
             set_presentation_checked(state, element, *checked)
         }
-        (UiPropertyId::ENABLED, UIBindingValue::Value(Value::Bool(enabled))) => {
+        (UIPropertyId::ENABLED, UIBindingValue::Value(Value::Bool(enabled))) => {
             set_presentation_enabled(state, element, *enabled)
         }
-        (UiPropertyId::VISIBLE, UIBindingValue::Value(Value::Bool(visible))) => {
+        (UIPropertyId::VISIBLE, UIBindingValue::Value(Value::Bool(visible))) => {
             set_presentation_visible(state, element, *visible)
         }
-        (UiPropertyId::SELECTED_INDEX, UIBindingValue::Value(Value::Int(index))) => {
+        (UIPropertyId::SELECTED_INDEX, UIBindingValue::Value(Value::Int(index))) => {
             set_presentation_selected_index(state, element, Some(*index))
         }
-        (UiPropertyId::SELECTED_KEY, UIBindingValue::CollectionKey(key)) => {
+        (UIPropertyId::SELECTED_KEY, UIBindingValue::CollectionKey(key)) => {
             set_presentation_selected_key(state, element, Some(key.clone()))
         }
-        (UiPropertyId::SELECTED_KEYS, UIBindingValue::CollectionKeys(keys)) => {
+        (UIPropertyId::SELECTED_KEYS, UIBindingValue::CollectionKeys(keys)) => {
             set_presentation_selected_keys(state, element, keys)
         }
         // What is left has no facet command of its own: it is state only a
@@ -267,24 +267,24 @@ fn set_state(
 /// element is looked at.
 pub(super) fn clear(
     store: &mut UIDocumentStore,
-    element: UiElementId,
-    property: UiPropertyId,
-) -> Result<bool, UiCommandError> {
-    let _ = row(property, UiPropertyAccess::CLEAR, UiCommandError::PropertyNotWritable)?;
+    element: UIElementId,
+    property: UIPropertyId,
+) -> Result<bool, UICommandError> {
+    let _ = row(property, UIPropertyAccess::CLEAR, UICommandError::PropertyNotWritable)?;
     write(store, element, |state| match property {
-        UiPropertyId::SELECTED_INDEX => set_presentation_selected_index(state, element, None),
-        UiPropertyId::SELECTED_KEY => set_presentation_selected_key(state, element, None),
-        UiPropertyId::SELECTED_KEYS => set_presentation_selected_keys(state, element, &[]),
-        UiPropertyId::VALUE_AS_NUMBER => set_presentation_value_as_number(state, element, None),
+        UIPropertyId::SELECTED_INDEX => set_presentation_selected_index(state, element, None),
+        UIPropertyId::SELECTED_KEY => set_presentation_selected_key(state, element, None),
+        UIPropertyId::SELECTED_KEYS => set_presentation_selected_keys(state, element, &[]),
+        UIPropertyId::VALUE_AS_NUMBER => set_presentation_value_as_number(state, element, None),
         // A row that allows clearing and is not named above was added to
         // the registry without a way to empty it.
-        _ => Err(UiCommandError::PropertyNotWritable),
+        _ => Err(UICommandError::PropertyNotWritable),
     })
 }
 
 /// The runs a range list names in `arena`, as byte bounds and class names, or
 /// `None` when the arena does not hold them.
-fn text_ranges(arena: &[u8], list: UiSliceRef<UiRange>) -> Option<Vec<(Range<usize>, &str)>> {
+fn text_ranges(arena: &[u8], list: UISliceRef<UIRange>) -> Option<Vec<(Range<usize>, &str)>> {
     arena_slice(arena, list)?
         .into_iter()
         .map(|range| {
@@ -304,9 +304,9 @@ fn is_text_input(state: &acacia_ui_mount::MountedUIInstance, node: u32) -> bool 
 /// Scrolling is measured in the pixels the content is laid out in; a
 /// percentage or a font-relative length would need a reference this command
 /// does not carry.
-fn local_pixels(length: UiLengthPercentage) -> Result<f32, UiCommandError> {
+fn local_pixels(length: UILengthPercentage) -> Result<f32, UICommandError> {
     match length.unit {
-        UiLengthPercentageUnit::Px => Ok(length.value),
-        _ => Err(UiCommandError::WrongValueKind),
+        UILengthPercentageUnit::Px => Ok(length.value),
+        _ => Err(UICommandError::WrongValueKind),
     }
 }

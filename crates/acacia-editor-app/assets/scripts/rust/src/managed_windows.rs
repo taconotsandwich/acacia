@@ -17,7 +17,7 @@ use acacia_ui_script::UIPresentationForwarder;
 use {
     acacia_ui_core::CompiledUIDocument,
     acacia_ui_mount::{
-        CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvasMount, UIDocumentStore, UISelectionKey, UiCanvas,
+        CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas, UICanvasMount, UIDocumentStore, UISelectionKey,
         systems::{notify_retired_listeners, replace_canvas_state_document},
     },
 };
@@ -351,7 +351,7 @@ fn present_document(world: &mut World, canvas: Option<Entity>, asset: AssetId, d
     assert!(handle.set_loading());
     assert!(handle.set_loaded(document));
     if let Some(canvas) = canvas {
-        let component = world.get_component_mut::<UiCanvas>(canvas).unwrap();
+        let component = world.get_component_mut::<UICanvas>(canvas).unwrap();
         let revision = component.document.id() == asset;
         component.document = handle.clone();
         if revision {
@@ -368,7 +368,7 @@ fn present_document(world: &mut World, canvas: Option<Entity>, asset: AssetId, d
     let canvas = world.spawn();
     world.add_component(
         canvas,
-        UiCanvas {
+        UICanvas {
             document: handle,
             mode: RenderMode::ScreenSpaceOverlay,
             scale_mode: CanvasScaleMode::ConstantPixelSize,
@@ -406,7 +406,7 @@ mod tests {
     use acacia_events::EngineEventQueue;
     use acacia_ui_mount::systems::ui_canvas_sync_system;
     use acacia_ui_mount::test_support::document;
-    use acacia_ui_mount::{UIDocumentStore, UiEventId, UiEventPhase};
+    use acacia_ui_mount::{UIDocumentStore, UIEventId, UIEventPhase};
     use acacia_ui_script::UIPresentationForwarder;
 
     use super::present_document;
@@ -428,13 +428,13 @@ mod tests {
         world.insert_resource(UIPresentationForwarder::default());
         let palette = AssetId::new();
         let canvas = present_document(&mut world, None, palette, document(PALETTE));
-        assert_eq!(sync(&mut world, canvas), [UiEventPhase::Start]);
+        assert_eq!(sync(&mut world, canvas), [UIEventPhase::Start]);
         (world, canvas, palette)
     }
 
     /// Run the canvas sync in a frame of its own, and return the mount
     /// actions the forwarder hands the editor code for `canvas`, in order.
-    fn sync(world: &mut World, canvas: Entity) -> Vec<UiEventPhase> {
+    fn sync(world: &mut World, canvas: Entity) -> Vec<UIEventPhase> {
         world.resource_mut::<EngineEventQueue>().begin_frame();
         ui_canvas_sync_system(world);
         let world = &*world;
@@ -448,7 +448,7 @@ mod tests {
                 forward
                     .actions()
                     .iter()
-                    .filter(|action| action.canvas == canvas && action.what().0 == UiEventId::Mount)
+                    .filter(|action| action.canvas == canvas && action.what().0 == UIEventId::Mount)
                     .map(|action| action.what().1)
                     .collect()
             })
@@ -462,7 +462,7 @@ mod tests {
         assert_eq!(shown, canvas, "the window keeps its canvas");
         assert_eq!(
             sync(&mut world, canvas),
-            [UiEventPhase::End, UiEventPhase::Start],
+            [UIEventPhase::End, UIEventPhase::Start],
             "the old document unmounts before the new one mounts"
         );
         let store = world.resource::<UIDocumentStore>();

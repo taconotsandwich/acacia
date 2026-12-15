@@ -8,7 +8,7 @@ Package: `acacia-ui`. Zone: tooling.
 
 ## Responsibilities
 
-- Collects package `UiAuthoringFragment`s without naming or linking any
+- Collects package `UIAuthoringFragment`s without naming or linking any
   package crate, and hands them to `assemble_authoring_manifest` in
   `acacia-ui-compiler`, which adds the engine's own fragments.
 - Holds no merge rules and no entries of its own: validation is
@@ -23,7 +23,7 @@ Package: `acacia-ui`. Zone: tooling.
 ## Key types
 
 - `UIAuthoringContributor`: anything that yields a fragment; every
-  `Fn() -> UiAuthoringFragment` is one.
+  `Fn() -> UIAuthoringFragment` is one.
 - `UIAuthoringRegistry`: a set of contributors. `fragments` sorts them
   by owner, then schema version, and drops adjacent identical copies;
   `manifest` merges them with the engine's own surface.

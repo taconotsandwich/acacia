@@ -2,16 +2,16 @@ use crate::graph_surface::GraphSurfaceState;
 use crate::session::GraphEditing;
 use crate::snapshot::GraphSnapshot;
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui_api::{UiActionId, UiEventId, UiEventPhase};
-use acacia_ui_script::UiActionEvent;
+use acacia_ui_api::{UIActionId, UIEventId, UIEventPhase};
+use acacia_ui_script::UIActionEvent;
 
 use super::Graph;
 
 impl Graph {
-    pub fn observe_event(&mut self, event: &UiActionEvent) -> bool {
+    pub fn observe_event(&mut self, event: &UIActionEvent) -> bool {
         if matches!(
             event.what(),
-            (UiEventId::Focus, UiEventPhase::Start) | (UiEventId::Press, UiEventPhase::Start)
+            (UIEventId::Focus, UIEventPhase::Start) | (UIEventId::Press, UIEventPhase::Start)
         ) && !matches!(
             event.authored_id(),
             "graph-canvas" | "graph-node" | "graph-port" | "graph-minimap"
@@ -68,7 +68,7 @@ impl Graph {
 
     pub fn command(
         &mut self,
-        action: UiActionId,
+        action: UIActionId,
         session: &SessionHandle,
     ) -> Option<Result<(), acacia_editor_ui::actions::ShellActionError>> {
         if !self.edit_context(session) {
@@ -76,7 +76,7 @@ impl Graph {
         }
         let name = ["copy", "paste", "duplicate"]
             .into_iter()
-            .find(|name| action == UiActionId::from_name(&format!("--{name}")))?;
+            .find(|name| action == UIActionId::from_name(&format!("--{name}")))?;
         let center = [self.bounds[2] / 2.0, self.bounds[3] / 2.0];
         session.with_services(move |services| {
             let mut session = services.session().borrow_mut();

@@ -1,6 +1,6 @@
 use super::{ui_layout_system, ui_style_resolution_system};
-use crate::{MountedUIInstance, UISelectionKey, UiCollectionRecord};
-use acacia_ui_api::UiCollectionId;
+use crate::{MountedUIInstance, UICollectionRecord, UISelectionKey};
+use acacia_ui_api::UICollectionId;
 
 pub fn markup(mode: &str) -> String {
     format!(
@@ -16,15 +16,15 @@ button {{ width: 40px; height: 20px; }}
 pub fn key(value: i64) -> UISelectionKey {
     UISelectionKey::Integer(value)
 }
-pub fn collection() -> UiCollectionId {
-    UiCollectionId::from_name("rows")
+pub fn collection() -> UICollectionId {
+    UICollectionId::from_name("rows")
 }
 pub fn fill(state: &mut MountedUIInstance, count: i64) {
     crate::replace_presentation_collection(
         state,
         collection(),
         (0..count)
-            .map(|index| UiCollectionRecord::new(key(index), vec![]))
+            .map(|index| UICollectionRecord::new(key(index), vec![]))
             .collect(),
     )
     .unwrap();
@@ -42,7 +42,7 @@ pub fn focus_key(
     canvas: acacia_core::Entity,
     value: i64,
     local: &str,
-) -> acacia_ui_api::UiElementId {
+) -> acacia_ui_api::UIElementId {
     crate::try_presentation_collection_focus(
         state,
         None,

@@ -1,6 +1,6 @@
 //! Assembling the authoring manifest a build compiles against.
 
-use acacia_ui_api::{UiAuthoringFragment, UiAuthoringManifest, UiAuthoringMergeError, merge_authoring_fragments};
+use acacia_ui_api::{UIAuthoringFragment, UIAuthoringManifest, UIAuthoringMergeError, merge_authoring_fragments};
 use acacia_ui_core::authoring::core_authoring_fragment;
 use acacia_ui_style::style_authoring_fragment;
 
@@ -15,8 +15,8 @@ pub const AUTHORING_MANIFEST_PATH: &str = "authoring/manifest.txt";
 /// assembly in the engine: the compiler, the editor, and the language surfaces
 /// all read the manifest it returns.
 pub fn assemble_authoring_manifest(
-    packages: &[UiAuthoringFragment],
-) -> Result<UiAuthoringManifest, UiAuthoringMergeError> {
+    packages: &[UIAuthoringFragment],
+) -> Result<UIAuthoringManifest, UIAuthoringMergeError> {
     let mut fragments = Vec::with_capacity(packages.len() + 2);
     fragments.push(core_authoring_fragment());
     fragments.push(style_authoring_fragment());

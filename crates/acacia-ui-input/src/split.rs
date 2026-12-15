@@ -1,4 +1,4 @@
-use super::{UiInputKeyStep, UiInputPointerFrame, step_op_from_port};
+use super::{UIInputKeyStep, UIInputPointerFrame, step_op_from_port};
 use acacia_ui_mount::mounted::MountedUIInstance;
 use acacia_ui_mount::mounted::interaction::SplitGrab;
 use acacia_ui_mount::systems::controls::split;
@@ -10,7 +10,7 @@ pub(super) enum SplitPointerEvent {
 
 pub(super) fn pointer(
     state: &mut MountedUIInstance,
-    frame: &UiInputPointerFrame,
+    frame: &UIInputPointerFrame,
     target: Option<u32>,
     point: Option<[f32; 2]>,
 ) -> Option<SplitPointerEvent> {
@@ -36,7 +36,7 @@ pub(super) fn pointer(
         }
     }
     let point = point?;
-    if frame.down == Some(acacia_ui_api::UiPointerButton::Primary) {
+    if frame.down == Some(acacia_ui_api::UIPointerButton::Primary) {
         if let Some(owner) = target.filter(|&node| {
             split::is_split(state.view(), node) && !super::is_within_disabled_control(state.view(), node)
         }) {
@@ -97,7 +97,7 @@ pub(super) fn pointer(
     split::set_value(state, owner, value).map(|value| SplitPointerEvent::Drag(owner, value))
 }
 
-pub(super) fn keyboard(state: &mut MountedUIInstance, keyboard: &UiInputKeyStep) -> Option<(u32, f32)> {
+pub(super) fn keyboard(state: &mut MountedUIInstance, keyboard: &UIInputKeyStep) -> Option<(u32, f32)> {
     let owner = state.focused_node.filter(|&node| {
         split::is_split(state.view(), node) && !super::is_within_disabled_control(state.view(), node)
     })?;
@@ -106,7 +106,7 @@ pub(super) fn keyboard(state: &mut MountedUIInstance, keyboard: &UiInputKeyStep)
     if vertical
         && matches!(
             keyboard.navigation,
-            Some(acacia_ui_api::UiFocusDirection::Left | acacia_ui_api::UiFocusDirection::Right)
+            Some(acacia_ui_api::UIFocusDirection::Left | acacia_ui_api::UIFocusDirection::Right)
         )
     {
         return None;
@@ -114,15 +114,15 @@ pub(super) fn keyboard(state: &mut MountedUIInstance, keyboard: &UiInputKeyStep)
     if !vertical
         && matches!(
             keyboard.navigation,
-            Some(acacia_ui_api::UiFocusDirection::Up | acacia_ui_api::UiFocusDirection::Down)
+            Some(acacia_ui_api::UIFocusDirection::Up | acacia_ui_api::UIFocusDirection::Down)
         )
     {
         return None;
     }
     let op = if vertical {
         match keyboard.navigation {
-            Some(acacia_ui_api::UiFocusDirection::Down) => acacia_ui_controls::StepOp::Increment,
-            Some(acacia_ui_api::UiFocusDirection::Up) => acacia_ui_controls::StepOp::Decrement,
+            Some(acacia_ui_api::UIFocusDirection::Down) => acacia_ui_controls::StepOp::Increment,
+            Some(acacia_ui_api::UIFocusDirection::Up) => acacia_ui_controls::StepOp::Decrement,
             _ => op,
         }
     } else {

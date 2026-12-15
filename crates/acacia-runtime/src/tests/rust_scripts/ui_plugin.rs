@@ -2,14 +2,14 @@ use acacia_app::App;
 use acacia_ecs::{Entity, Phase};
 use acacia_script_fields::PendingScriptFields;
 use acacia_ui_script::{
-    UIScriptActionCursor, UIScriptCommandResults, UiPresentationCommands, UiPresentationSnapshot,
+    UIPresentationCommands, UIPresentationSnapshot, UIScriptActionCursor, UIScriptCommandResults,
     ui_script_action_publish_system, ui_script_command_system, ui_script_snapshot_system,
 };
 use {
     acacia_events::EngineEventQueue,
     acacia_ui_api::{
-        UiActionModifiers, UiActionPayload, UiActionPayloadData, UiCommandError, UiElementId, UiEventId, UiEventPhase,
-        UiPointerButton, UiPointerButtons, UiPointerFacts, UiPointerId, UiPointerType, UiUnitScalar,
+        UIActionModifiers, UIActionPayload, UIActionPayloadData, UICommandError, UIElementId, UIEventId, UIEventPhase,
+        UIPointerButton, UIPointerButtons, UIPointerFacts, UIPointerId, UIPointerType, UIUnitScalar,
     },
     acacia_ui_mount::{UIActionQueueExt, UIDocumentStore},
 };
@@ -48,11 +48,11 @@ fn author_on_new(app: &mut App, script: &str) {
 fn install_presentation_surface(app: &mut App) {
     app.add_resource(UIDocumentStore::new());
     app.add_resource(EngineEventQueue::new());
-    app.add_resource(UiPresentationCommands::new());
-    app.add_resource(UiPresentationSnapshot::new());
+    app.add_resource(UIPresentationCommands::new());
+    app.add_resource(UIPresentationSnapshot::new());
     app.add_resource(UIScriptActionCursor::new());
     app.add_resource(UIScriptCommandResults::default());
-    app.world.register_event::<acacia_ui_script::UiActionEvent>();
+    app.world.register_event::<acacia_ui_script::UIActionEvent>();
     app.add_exclusive_system(Phase::EarlyUpdate, ui_script_action_publish_system);
     app.add_exclusive_system(Phase::LateUpdate, ui_script_command_system);
     app.add_exclusive_system(Phase::LateUpdate, ui_script_snapshot_system);
@@ -69,22 +69,22 @@ fn push_click(app: &mut App) {
         Entity::new(1, 1),
         acacia_ui_mount::UIActionSource {
             node: 0,
-            element: UiElementId::new(4, 1),
+            element: UIElementId::new(4, 1),
             ..Default::default()
         },
         WINDOW,
-        UiEventId::Click.at(UiEventPhase::End),
-        UiActionModifiers::EMPTY,
-        UiActionPayload::new(UiActionPayloadData::Pointer(UiPointerFacts {
-            pointer: UiPointerId::new(1),
-            pointer_type: UiPointerType::Mouse,
-            button: UiPointerButton::Primary,
-            buttons: UiPointerButtons::EMPTY,
+        UIEventId::Click.at(UIEventPhase::End),
+        UIActionModifiers::EMPTY,
+        UIActionPayload::new(UIActionPayloadData::Pointer(UIPointerFacts {
+            pointer: UIPointerId::new(1),
+            pointer_type: UIPointerType::Mouse,
+            button: UIPointerButton::Primary,
+            buttons: UIPointerButtons::EMPTY,
             window_x: 1.0,
             window_y: 2.0,
             delta_x: 0.0,
             delta_y: 0.0,
-            pressure: UiUnitScalar::ZERO,
+            pressure: UIUnitScalar::ZERO,
             click_count: 1,
         })),
     );
@@ -129,7 +129,7 @@ fn a_linked_script_drives_the_presentation_surface() {
     );
     assert_eq!(
         script_fixture::script_ui_plugin_action_event(),
-        UiEventId::Click.to_u32(),
+        UIEventId::Click.to_u32(),
         "the script read an action, but not the one the host pushed"
     );
     assert_eq!(
@@ -184,7 +184,7 @@ fn a_linked_script_drives_the_presentation_surface() {
     );
     assert_eq!(
         script_fixture::script_ui_plugin_result_error(),
-        UiCommandError::UnknownElement.to_u32(),
+        UICommandError::UnknownElement.to_u32(),
         "nothing mounts the addressed element, so the command is refused as unknown"
     );
     assert_eq!(

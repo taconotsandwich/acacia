@@ -6,7 +6,7 @@
 //! own bindings and its own text slots. Translating it here is the same
 //! copying the document itself goes through, done from a second root.
 
-use acacia_ui_api::{UiCollectionFieldId, UiCollectionId};
+use acacia_ui_api::{UICollectionFieldId, UICollectionId};
 
 use acacia_ui_core::compiled::{CompiledBindingKind, CompiledBindingTarget, CompiledItemSource, CompiledUIDocument};
 use acacia_ui_core::dom::{DomNode, DomTree};
@@ -51,7 +51,7 @@ pub struct UICollectionView {
     /// The mounted element the records are projected into.
     pub element: u32,
     /// The identity the collection's name derives.
-    pub collection: UiCollectionId,
+    pub collection: UICollectionId,
     /// The authored collection name.
     pub name: String,
     /// Which of the document's templates each record is projected through.
@@ -62,9 +62,9 @@ pub struct UICollectionView {
 
 /// One record field the document's templates read.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct UiCollectionField {
+pub struct UICollectionField {
     /// The identity the field's name derives.
-    pub id: UiCollectionFieldId,
+    pub id: UICollectionFieldId,
     /// The authored field name.
     pub name: String,
     /// The kind every binding that reads it agrees it carries.

@@ -13,7 +13,7 @@
 //! what it now shows.
 
 use acacia_core::AssetId;
-use acacia_ui_api::{SELECTION_MODE_ATTRIBUTE, UiBindingId, UiCommandError, UiPropertyId, UiSelectionMode};
+use acacia_ui_api::{SELECTION_MODE_ATTRIBUTE, UIBindingId, UICommandError, UIPropertyId, UISelectionMode};
 use acacia_ui_core::compiled::binding_selection_mode;
 use acacia_ui_core::{CompiledBindingKind, CompiledBindingTarget};
 use acacia_value::{Value, ValueShape};
@@ -142,7 +142,7 @@ impl UIBindingValue {
     /// These are the same limits the element surface applies to the facets a
     /// binding drives, stated once so a batch is refused before it starts
     /// rather than in the middle.
-    pub fn unwritable(&self) -> Option<UiCommandError> {
+    pub fn unwritable(&self) -> Option<UICommandError> {
         let refused = match self {
             // A value that is not a number says nothing a slider can hold.
             Self::Value(Value::Float(value)) => !value.is_finite(),
@@ -157,15 +157,15 @@ impl UIBindingValue {
                 .enumerate()
                 .any(|(position, key)| keys[position + 1..].contains(key)),
         };
-        refused.then_some(UiCommandError::WrongValueKind)
+        refused.then_some(UICommandError::WrongValueKind)
     }
 }
 
 /// One value written into one binding slot.
 #[derive(Clone, Debug, PartialEq)]
-pub struct UiBindingWrite {
+pub struct UIBindingWrite {
     /// The slot being written.
-    pub binding: UiBindingId,
+    pub binding: UIBindingId,
     /// The value to write into it.
     pub value: UIBindingValue,
 }
@@ -174,8 +174,8 @@ pub struct UiBindingWrite {
 /// committed into it.
 pub fn presentation_binding(
     state: &MountedUIInstance,
-    binding: UiBindingId,
-) -> Result<Option<UIBindingValue>, UiCommandError> {
+    binding: UIBindingId,
+) -> Result<Option<UIBindingValue>, UICommandError> {
     let (slot, _) = slot_of(state, binding)?;
     Ok(state.bindings[slot as usize].clone())
 }
@@ -187,9 +187,9 @@ pub fn presentation_binding(
 /// is refused as a whole.
 pub fn set_presentation_binding(
     state: &mut MountedUIInstance,
-    binding: UiBindingId,
+    binding: UIBindingId,
     value: UIBindingValue,
-) -> Result<bool, UiCommandError> {
+) -> Result<bool, UICommandError> {
     let slot = validate(state, binding, &value)?;
     Ok(commit(state, slot, value))
 }
@@ -203,11 +203,11 @@ pub fn set_presentation_binding(
 /// last said and each element is damaged once.
 pub fn apply_presentation_bindings(
     state: &mut MountedUIInstance,
-    updates: &[UiBindingWrite],
-) -> Result<bool, UiCommandError> {
+    updates: &[UIBindingWrite],
+) -> Result<bool, UICommandError> {
     let mut staged: Vec<(u32, UIBindingValue)> = Vec::with_capacity(updates.len());
     for update in updates {
-        let slot = validate(state, update.binding, &update.value).map_err(|_| UiCommandError::TransactionRejected)?;
+        let slot = validate(state, update.binding, &update.value).map_err(|_| UICommandError::TransactionRejected)?;
         match staged.iter_mut().find(|(known, _)| *known == slot) {
             Some(entry) => entry.1 = update.value.clone(),
             None => staged.push((slot, update.value.clone())),
@@ -224,11 +224,11 @@ pub fn apply_presentation_bindings(
 }
 
 /// The slot `binding` names, and what it carries.
-fn slot_of(state: &MountedUIInstance, binding: UiBindingId) -> Result<(u32, CompiledBindingKind), UiCommandError> {
+fn slot_of(state: &MountedUIInstance, binding: UIBindingId) -> Result<(u32, CompiledBindingKind), UICommandError> {
     state
         .binding_slot(binding)
         .map(|(index, slot)| (index, slot.kind))
-        .ok_or(UiCommandError::UnknownElement)
+        .ok_or(UICommandError::UnknownElement)
 }
 
 /// Check that `value` may be written into the slot `binding` names right now,
@@ -237,10 +237,10 @@ fn slot_of(state: &MountedUIInstance, binding: UiBindingId) -> Result<(u32, Comp
 /// Every element the slot drives is asked whether it still offers the target,
 /// because an element's mode and kind are mounted state a runtime write can
 /// change. Once this answers, applying the value cannot be refused.
-fn validate(state: &MountedUIInstance, binding: UiBindingId, value: &UIBindingValue) -> Result<u32, UiCommandError> {
+fn validate(state: &MountedUIInstance, binding: UIBindingId, value: &UIBindingValue) -> Result<u32, UICommandError> {
     let (slot, kind) = slot_of(state, binding)?;
     if value.kind() != Some(kind) {
-        return Err(UiCommandError::WrongValueKind);
+        return Err(UICommandError::WrongValueKind);
     }
     if let Some(refusal) = value.unwritable() {
         return Err(refusal);
@@ -256,10 +256,10 @@ fn validate(state: &MountedUIInstance, binding: UiBindingId, value: &UIBindingVa
 
 /// Whether `element` still offers `target`, from the same questions the element
 /// surface asks before writing the facet itself.
-pub fn writable(state: &MountedUIInstance, element: u32, target: CompiledBindingTarget) -> Result<(), UiCommandError> {
+pub fn writable(state: &MountedUIInstance, element: u32, target: CompiledBindingTarget) -> Result<(), UICommandError> {
     let view = state.view();
     let Some(live) = view.live_node(element) else {
-        return Err(UiCommandError::UnknownElement);
+        return Err(UICommandError::UnknownElement);
     };
     let property = match target {
         CompiledBindingTarget::Property(property) => property,
@@ -270,15 +270,15 @@ pub fn writable(state: &MountedUIInstance, element: u32, target: CompiledBinding
                     .inline_style
                     .get(declaration as usize)
                     .is_some_and(|decl| decl.value.custom_property().is_some());
-            return offered.then_some(()).ok_or(UiCommandError::PropertyNotWritable);
+            return offered.then_some(()).ok_or(UICommandError::PropertyNotWritable);
         }
     };
     let control = control_kind(view, element);
     let writes_text = match property {
-        UiPropertyId::TEXT => true,
+        UIPropertyId::TEXT => true,
         // A text input's value is the text it holds, so a bound value writes
         // the same slot a bound text does.
-        UiPropertyId::VALUE => control == Some(ControlKind::TextInput),
+        UIPropertyId::VALUE => control == Some(ControlKind::TextInput),
         _ => false,
     };
     if writes_text {
@@ -287,35 +287,35 @@ pub fn writable(state: &MountedUIInstance, element: u32, target: CompiledBinding
         return state
             .text_slot_of(element)
             .map(|_| ())
-            .ok_or(UiCommandError::TopologyMutation);
+            .ok_or(UICommandError::TopologyMutation);
     }
     let offered = match property {
-        UiPropertyId::TEXT => true,
-        UiPropertyId::VALUE => {
+        UIPropertyId::TEXT => true,
+        UIPropertyId::VALUE => {
             matches!(control, Some(ControlKind::Slider | ControlKind::SplitView))
                 || crate::systems::controls::progress::is_progress(view, element)
                 || crate::systems::controls::picker::picks_for(view, element)
         }
-        UiPropertyId::VALUE_AS_NUMBER => super::value_number::offers_value_as_number(view, element),
-        UiPropertyId::CHECKED => control.is_some_and(ControlKind::is_two_state),
-        UiPropertyId::READ_ONLY | UiPropertyId::INPUT_MODE => control == Some(ControlKind::TextInput),
-        UiPropertyId::EXPANDED => matches!(live.node().tag.as_str(), "details" | "acacia-split-view"),
-        UiPropertyId::IMAGE => live.node().tag == "img",
-        UiPropertyId::PATH_DATA | UiPropertyId::STROKE_WIDTH => live.node().tag == "path",
-        UiPropertyId::VISIBLE | UiPropertyId::ENABLED | UiPropertyId::KEY_CLAIMS | UiPropertyId::CLASS => {
+        UIPropertyId::VALUE_AS_NUMBER => super::value_number::offers_value_as_number(view, element),
+        UIPropertyId::CHECKED => control.is_some_and(ControlKind::is_two_state),
+        UIPropertyId::READ_ONLY | UIPropertyId::INPUT_MODE => control == Some(ControlKind::TextInput),
+        UIPropertyId::EXPANDED => matches!(live.node().tag.as_str(), "details" | "acacia-split-view"),
+        UIPropertyId::IMAGE => live.node().tag == "img",
+        UIPropertyId::PATH_DATA | UIPropertyId::STROKE_WIDTH => live.node().tag == "path",
+        UIPropertyId::VISIBLE | UIPropertyId::ENABLED | UIPropertyId::KEY_CLAIMS | UIPropertyId::CLASS => {
             live.node().is_element()
         }
-        UiPropertyId::SELECTED_INDEX | UiPropertyId::SELECTED_KEY | UiPropertyId::SELECTED_KEYS => {
+        UIPropertyId::SELECTED_INDEX | UIPropertyId::SELECTED_KEY | UIPropertyId::SELECTED_KEYS => {
             selection_mode(state, element) == binding_selection_mode(property)
         }
         _ => false,
     };
-    offered.then_some(()).ok_or(UiCommandError::PropertyNotWritable)
+    offered.then_some(()).ok_or(UICommandError::PropertyNotWritable)
 }
 
 /// How many records the element at `element` may have selected.
-fn selection_mode(state: &MountedUIInstance, element: u32) -> UiSelectionMode {
-    UiSelectionMode::for_element(
+fn selection_mode(state: &MountedUIInstance, element: u32) -> UISelectionMode {
+    UISelectionMode::for_element(
         &state.view().node(element).tag,
         state.value_at(element, SELECTION_MODE_ATTRIBUTE),
         state.value_at(element, "multiple"),
@@ -377,24 +377,24 @@ pub fn drive(
         }
     };
     match (property, value) {
-        (UiPropertyId::KEY_CLAIMS, UIBindingValue::Value(Value::String(keys))) => state
+        (UIPropertyId::KEY_CLAIMS, UIBindingValue::Value(Value::String(keys))) => state
             .live_node_mut(element)
             .is_some_and(|mut live| live.set_value("acacia-key-claims", keys)),
-        (UiPropertyId::PATH_DATA, UIBindingValue::Value(Value::String(data))) => state
+        (UIPropertyId::PATH_DATA, UIBindingValue::Value(Value::String(data))) => state
             .live_node_mut(element)
             .is_some_and(|mut live| live.set_value("d", data)),
-        (UiPropertyId::STROKE_WIDTH, UIBindingValue::Value(Value::Float(width))) => {
+        (UIPropertyId::STROKE_WIDTH, UIBindingValue::Value(Value::Float(width))) => {
             let text = width.to_string();
             state
                 .live_node_mut(element)
                 .is_some_and(|mut live| live.set_value("stroke-width", &text))
         }
-        (UiPropertyId::VALUE, UIBindingValue::Value(Value::String(text)))
+        (UIPropertyId::VALUE, UIBindingValue::Value(Value::String(text)))
             if crate::systems::controls::picker::picks_for(state.view(), element) =>
         {
             crate::systems::controls::picker::set_value(state, element, text)
         }
-        (UiPropertyId::TEXT | UiPropertyId::VALUE, UIBindingValue::Value(Value::String(text))) => {
+        (UIPropertyId::TEXT | UIPropertyId::VALUE, UIBindingValue::Value(Value::String(text))) => {
             // A field someone is typing into keeps what they typed; the text
             // waits for focus to leave it.
             if let Some(typed) = state.typed_field.as_mut().filter(|typed| typed.control == element) {
@@ -412,35 +412,35 @@ pub fn drive(
             sync_committed_baseline(state, element);
             changed
         }
-        (UiPropertyId::EXPANDED, UIBindingValue::Value(Value::Bool(expanded))) => {
+        (UIPropertyId::EXPANDED, UIBindingValue::Value(Value::Bool(expanded))) => {
             crate::systems::controls::panels::set_expanded(state, element, *expanded)
         }
-        (UiPropertyId::VALUE, UIBindingValue::Value(Value::Float(number))) => {
+        (UIPropertyId::VALUE, UIBindingValue::Value(Value::Float(number))) => {
             let value = number.clamp(f64::from(f32::MIN), f64::from(f32::MAX)) as f32;
             let changed = set_control_value(state, element, value).is_some();
             sync_committed_baseline(state, element);
             changed
         }
-        (UiPropertyId::VALUE_AS_NUMBER, UIBindingValue::Value(Value::Float(number))) => {
+        (UIPropertyId::VALUE_AS_NUMBER, UIBindingValue::Value(Value::Float(number))) => {
             super::value_number::set_value_as_number_at(state, element, Some(*number))
         }
-        (UiPropertyId::CHECKED, UIBindingValue::Value(Value::Bool(checked))) => set_checked(state, element, *checked),
-        (UiPropertyId::VISIBLE, UIBindingValue::Value(Value::Bool(visible))) => state
+        (UIPropertyId::CHECKED, UIBindingValue::Value(Value::Bool(checked))) => set_checked(state, element, *checked),
+        (UIPropertyId::VISIBLE, UIBindingValue::Value(Value::Bool(visible))) => state
             .live_node_mut(element)
             .is_some_and(|mut live| live.set_visible(*visible)),
-        (UiPropertyId::ENABLED, UIBindingValue::Value(Value::Bool(enabled))) => {
+        (UIPropertyId::ENABLED, UIBindingValue::Value(Value::Bool(enabled))) => {
             set_enabled_at(state, element, *enabled)
         }
-        (UiPropertyId::READ_ONLY, UIBindingValue::Value(Value::Bool(read_only))) => {
+        (UIPropertyId::READ_ONLY, UIBindingValue::Value(Value::Bool(read_only))) => {
             let text = if *read_only { "true" } else { "false" };
             state
                 .live_node_mut(element)
                 .is_some_and(|mut live| live.set_value("readonly", text))
         }
-        (UiPropertyId::INPUT_MODE, UIBindingValue::Value(Value::String(mode))) => state
+        (UIPropertyId::INPUT_MODE, UIBindingValue::Value(Value::String(mode))) => state
             .live_node_mut(element)
             .is_some_and(|mut live| live.set_value("inputmode", mode)),
-        (UiPropertyId::SELECTED_INDEX, UIBindingValue::Value(Value::Int(index))) => {
+        (UIPropertyId::SELECTED_INDEX, UIBindingValue::Value(Value::Int(index))) => {
             state.live_node_mut(element).is_some_and(|mut live| {
                 live.set_selection(MountedSelection {
                     index: Some(*index),
@@ -448,7 +448,7 @@ pub fn drive(
                 })
             })
         }
-        (UiPropertyId::SELECTED_KEY, UIBindingValue::CollectionKey(key)) => {
+        (UIPropertyId::SELECTED_KEY, UIBindingValue::CollectionKey(key)) => {
             state.live_node_mut(element).is_some_and(|mut live| {
                 live.set_selection(MountedSelection {
                     index: None,
@@ -456,7 +456,7 @@ pub fn drive(
                 })
             })
         }
-        (UiPropertyId::SELECTED_KEYS, UIBindingValue::CollectionKeys(keys)) => {
+        (UIPropertyId::SELECTED_KEYS, UIBindingValue::CollectionKeys(keys)) => {
             state.live_node_mut(element).is_some_and(|mut live| {
                 live.set_selection(MountedSelection {
                     index: None,
@@ -464,13 +464,13 @@ pub fn drive(
                 })
             })
         }
-        (UiPropertyId::IMAGE, UIBindingValue::Value(Value::Asset(asset))) => {
+        (UIPropertyId::IMAGE, UIBindingValue::Value(Value::Asset(asset))) => {
             let text = asset.to_string();
             state
                 .live_node_mut(element)
                 .is_some_and(|mut live| live.set_value(IMAGE_SOURCE_ATTRIBUTE, &text))
         }
-        (UiPropertyId::CLASS, UIBindingValue::Value(Value::String(class_name))) => {
+        (UIPropertyId::CLASS, UIBindingValue::Value(Value::String(class_name))) => {
             set_bound_class(state, element, class_name, previous)
         }
         // Every pairing a slot can hold is named above: the value's kind was

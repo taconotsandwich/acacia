@@ -12,15 +12,15 @@
 //! key and writing the key clears the index, because until an element is given
 //! records there is nothing to translate one into the other with.
 
-use acacia_ui_api::{SELECTION_MODE_ATTRIBUTE, UiCommandError, UiElementId, UiSelectionMode};
+use acacia_ui_api::{SELECTION_MODE_ATTRIBUTE, UICommandError, UIElementId, UISelectionMode};
 
 use super::element_of;
 use crate::MountedUIInstance;
 use crate::mounted::{MountedSelection, UISelectionKey};
 
 /// How many records the element at `node` may have selected.
-fn selection_mode(state: &MountedUIInstance, node: u32) -> UiSelectionMode {
-    UiSelectionMode::for_element(
+fn selection_mode(state: &MountedUIInstance, node: u32) -> UISelectionMode {
+    UISelectionMode::for_element(
         &state.view().node(node).tag,
         state.value_at(node, SELECTION_MODE_ATTRIBUTE),
         state.value_at(node, "multiple"),
@@ -30,10 +30,10 @@ fn selection_mode(state: &MountedUIInstance, node: u32) -> UiSelectionMode {
 /// The node `element` names, when it selects in `mode`.
 fn element_selecting(
     state: &MountedUIInstance,
-    element: UiElementId,
-    mode: UiSelectionMode,
-    refusal: UiCommandError,
-) -> Result<u32, UiCommandError> {
+    element: UIElementId,
+    mode: UISelectionMode,
+    refusal: UICommandError,
+) -> Result<u32, UICommandError> {
     let node = element_of(state, element)?;
     if selection_mode(state, node) != mode {
         return Err(refusal);
@@ -44,28 +44,28 @@ fn element_selecting(
 /// The position of the record a single-selection element has selected.
 pub fn presentation_selected_index(
     state: &MountedUIInstance,
-    element: UiElementId,
-) -> Result<Option<i64>, UiCommandError> {
-    let node = element_selecting(state, element, UiSelectionMode::Single, UiCommandError::WrongValueKind)?;
+    element: UIElementId,
+) -> Result<Option<i64>, UICommandError> {
+    let node = element_selecting(state, element, UISelectionMode::Single, UICommandError::WrongValueKind)?;
     Ok(state.selection_at(node).index)
 }
 
 /// Select the record at `index`, or nothing, reporting whether it changed.
 pub fn set_presentation_selected_index(
     state: &mut MountedUIInstance,
-    element: UiElementId,
+    element: UIElementId,
     index: Option<i64>,
-) -> Result<bool, UiCommandError> {
+) -> Result<bool, UICommandError> {
     let node = element_selecting(
         state,
         element,
-        UiSelectionMode::Single,
-        UiCommandError::PropertyNotWritable,
+        UISelectionMode::Single,
+        UICommandError::PropertyNotWritable,
     )?;
     // A position before the first record is no position at all; nothing is
     // selected by saying so.
     if index.is_some_and(|index| index < 0) {
-        return Err(UiCommandError::WrongValueKind);
+        return Err(UICommandError::WrongValueKind);
     }
     let selection = MountedSelection {
         index,
@@ -79,23 +79,23 @@ pub fn set_presentation_selected_index(
 /// The key of the record a single-selection element has selected.
 pub fn presentation_selected_key(
     state: &MountedUIInstance,
-    element: UiElementId,
-) -> Result<Option<UISelectionKey>, UiCommandError> {
-    let node = element_selecting(state, element, UiSelectionMode::Single, UiCommandError::WrongValueKind)?;
+    element: UIElementId,
+) -> Result<Option<UISelectionKey>, UICommandError> {
+    let node = element_selecting(state, element, UISelectionMode::Single, UICommandError::WrongValueKind)?;
     Ok(state.selection_at(node).keys.first().cloned())
 }
 
 /// Select the record `key` names, or nothing, reporting whether it changed.
 pub fn set_presentation_selected_key(
     state: &mut MountedUIInstance,
-    element: UiElementId,
+    element: UIElementId,
     key: Option<UISelectionKey>,
-) -> Result<bool, UiCommandError> {
+) -> Result<bool, UICommandError> {
     let node = element_selecting(
         state,
         element,
-        UiSelectionMode::Single,
-        UiCommandError::PropertyNotWritable,
+        UISelectionMode::Single,
+        UICommandError::PropertyNotWritable,
     )?;
     let selection = MountedSelection {
         index: None,
@@ -110,13 +110,13 @@ pub fn set_presentation_selected_key(
 /// order they were written.
 pub fn presentation_selected_keys(
     state: &MountedUIInstance,
-    element: UiElementId,
-) -> Result<Vec<UISelectionKey>, UiCommandError> {
+    element: UIElementId,
+) -> Result<Vec<UISelectionKey>, UICommandError> {
     let node = element_selecting(
         state,
         element,
-        UiSelectionMode::Multiple,
-        UiCommandError::WrongValueKind,
+        UISelectionMode::Multiple,
+        UICommandError::WrongValueKind,
     )?;
     Ok(state.selection_at(node).keys.clone())
 }
@@ -124,14 +124,14 @@ pub fn presentation_selected_keys(
 /// Select exactly the records `keys` names, reporting whether it changed.
 pub fn set_presentation_selected_keys(
     state: &mut MountedUIInstance,
-    element: UiElementId,
+    element: UIElementId,
     keys: &[UISelectionKey],
-) -> Result<bool, UiCommandError> {
+) -> Result<bool, UICommandError> {
     let node = element_selecting(
         state,
         element,
-        UiSelectionMode::Multiple,
-        UiCommandError::PropertyNotWritable,
+        UISelectionMode::Multiple,
+        UICommandError::PropertyNotWritable,
     )?;
     // The same key twice says one record is selected twice, which is not a
     // selection anything can hold.
@@ -140,7 +140,7 @@ pub fn set_presentation_selected_keys(
         .enumerate()
         .any(|(position, key)| keys[position + 1..].contains(key))
     {
-        return Err(UiCommandError::WrongValueKind);
+        return Err(UICommandError::WrongValueKind);
     }
     let selection = MountedSelection {
         index: None,

@@ -147,7 +147,7 @@ fn settled_layout_animation_costs_zero_damage_on_subsequent_frames() {
 
 #[test]
 fn keyframes_discrete_flip_author_important_and_reduced_motion_reconcile() {
-    use acacia_ui_api::motion::{UiKeyframeTrackInput, UiMotionPort};
+    use acacia_ui_api::motion::{UIKeyframeTrackInput, UIMotionPort};
 
     let mut h = UIAppHarness::new(
         r#"<html><head><style>
@@ -228,18 +228,18 @@ fn keyframes_discrete_flip_author_important_and_reduced_motion_reconcile() {
     assert_close(h.opacity("#tr"), 0.4);
 
     // `reconcile_element_animations(..., reduced_motion = true, ...)` does NOT forcibly purge tracks.
-    let anim_host = h.world().resource::<UiMotionPort>().host();
+    let anim_host = h.world().resource::<UIMotionPort>().host();
     let box_el = h.element("#box");
     let canvas = h.canvas;
-    let fake_track = UiKeyframeTrackInput {
+    let fake_track = UIKeyframeTrackInput {
         name: "direct".into(),
         tracks: std::sync::Arc::from([]),
         duration_secs: 1.0,
         delay_secs: 0.0,
-        iteration_count: acacia_ui_api::motion::UiIterationCount::Finite(1.0),
-        direction: acacia_ui_api::motion::UiPlaybackDirection::Normal,
-        fill: acacia_ui_api::motion::UiFillMode::None,
-        play_state: acacia_ui_api::motion::UiPlayState::Running,
+        iteration_count: acacia_ui_api::motion::UIIterationCount::Finite(1.0),
+        direction: acacia_ui_api::motion::UIPlaybackDirection::Normal,
+        fill: acacia_ui_api::motion::UIFillMode::None,
+        play_state: acacia_ui_api::motion::UIPlayState::Running,
         timing: acacia_curve::Ease::Linear,
     };
     anim_host.reconcile_element_animations(

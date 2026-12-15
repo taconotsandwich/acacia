@@ -109,7 +109,7 @@ public static partial class TimelineTomlLoader
     {
         string typeName = ReadString(entry, "type");
         if (string.Equals(typeName, "UiProperty", StringComparison.Ordinal))
-            throw new FormatException(FormatRetiredUiPropertyDiagnostic(entry, trackIndex));
+            throw new FormatException(FormatRetiredUIPropertyDiagnostic(entry, trackIndex));
         if (IsBuiltinTrackTypeName(typeName))
             RejectUnknownKeys(entry, BuiltinTrackKeys(typeName));
         else
@@ -336,7 +336,7 @@ public static partial class TimelineTomlLoader
         return new TimelineAnimationOverrideClip(id, startTime, duration, curveClip.Curve, parameterName);
     }
 
-    private static string FormatRetiredUiPropertyDiagnostic(
+    private static string FormatRetiredUIPropertyDiagnostic(
         IReadOnlyDictionary<string, object?> entry,
         int trackIndex)
     {

@@ -10,8 +10,8 @@
 use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_ui_api::{
-    UiBindingReadback, UiBool, UiCollectionKey, UiCustomStateEntry, UiDocumentInstanceId, UiElementId,
-    UiElementSnapshot, UiExtent, UiOptionElementId, UiOptionElementRect, UiOptionI64, UiValue,
+    UIBindingReadback, UIBool, UICollectionKey, UICustomStateEntry, UIDocumentInstanceId, UIElementId,
+    UIElementSnapshot, UIExtent, UIOptionElementId, UIOptionElementRect, UIOptionI64, UIValue,
 };
 use acacia_window::WindowId;
 
@@ -36,7 +36,7 @@ use acacia_ui_mount::systems::{canvas_window_frame, scroll};
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) struct UIMountMark {
     canvas: Entity,
-    instance: UiDocumentInstanceId,
+    instance: UIDocumentInstanceId,
     generation: u32,
     revision: u64,
     focused: Option<u32>,
@@ -72,7 +72,7 @@ pub(super) fn mount_marks(world: &World, store: &UIDocumentStore) -> Vec<UIMount
 pub(super) fn project(
     world: &World,
     store: &UIDocumentStore,
-    declared: &[UiElementId],
+    declared: &[UIElementId],
     out: &mut UIMessageArena,
 ) -> Vec<UIDocumentSnapshot> {
     let focus = focus_paths(store);
@@ -98,7 +98,7 @@ pub(super) fn project(
                 focused: focus
                     .iter()
                     .find(|path| path.contains_canvas(canvas))
-                    .map_or_else(UiOptionElementId::none, |path| UiOptionElementId::some(path.focused)),
+                    .map_or_else(UIOptionElementId::none, |path| UIOptionElementId::some(path.focused)),
                 elements,
             }
         })
@@ -109,22 +109,22 @@ pub(super) fn project(
 fn project_element(
     world: &World,
     state: &MountedUIInstance,
-    element: UiElementId,
+    element: UIElementId,
     node: u32,
     focus: &[FocusPath],
     out: &mut UIMessageArena,
-) -> UiElementSnapshot {
-    let keys: Vec<UiCollectionKey> = presentation_selected_keys(state, element)
+) -> UIElementSnapshot {
+    let keys: Vec<UICollectionKey> = presentation_selected_keys(state, element)
         .unwrap_or_default()
         .iter()
         .map(|key| collection_key(key, out))
         .collect();
-    let states: Vec<UiCustomStateEntry> = state
+    let states: Vec<UICustomStateEntry> = state
         .custom_states_at(node)
         .iter()
-        .map(|&custom| UiCustomStateEntry {
+        .map(|&custom| UICustomStateEntry {
             state: custom,
-            enabled: UiBool::TRUE,
+            enabled: UIBool::TRUE,
         })
         .collect();
     let bindings = element_bindings(state, node, out);
@@ -133,23 +133,23 @@ fn project_element(
         .live_node(node)
         .map_or([0.0, 0.0], |live| live.state().scroll_offset);
     let [extent_x, extent_y] = scroll::area(state.scroll_view(), node).map_or([0.0, 0.0], |area| area.limit());
-    UiElementSnapshot {
+    UIElementSnapshot {
         element,
         mounted_generation: state.generation(),
-        enabled: UiBool::new(presentation_enabled(state, element).unwrap_or(false)),
-        visible: UiBool::new(presentation_visible(state, element).unwrap_or(false)),
-        focus_within: UiBool::new(focus.iter().any(|path| path.contains(element))),
+        enabled: UIBool::new(presentation_enabled(state, element).unwrap_or(false)),
+        visible: UIBool::new(presentation_visible(state, element).unwrap_or(false)),
+        focus_within: UIBool::new(focus.iter().any(|path| path.contains(element))),
         value: element_value(state, element, out),
-        selected_index: UiOptionI64::from(presentation_selected_index(state, element).unwrap_or_default()),
+        selected_index: UIOptionI64::from(presentation_selected_index(state, element).unwrap_or_default()),
         selected_keys: out.push_slice(&keys),
         custom_states: out.push_slice(&states),
         bindings: out.push_slice(&bindings),
         rect: presentation_element_rect(world, state, element)
-            .map_or_else(|_| UiOptionElementRect::none(), UiOptionElementRect::some),
+            .map_or_else(|_| UIOptionElementRect::none(), UIOptionElementRect::some),
         scroll_x: finite(scroll_x),
         scroll_y: finite(scroll_y),
-        scroll_extent_x: UiExtent::new(extent_x).unwrap_or(UiExtent::ZERO),
-        scroll_extent_y: UiExtent::new(extent_y).unwrap_or(UiExtent::ZERO),
+        scroll_extent_x: UIExtent::new(extent_x).unwrap_or(UIExtent::ZERO),
+        scroll_extent_y: UIExtent::new(extent_y).unwrap_or(UIExtent::ZERO),
     }
 }
 
@@ -159,16 +159,16 @@ fn project_element(
 /// is: a toggle's value is whether it is checked, a slider's is its number, and
 /// an element that holds a writable text run has that text. Anything else has
 /// no value, which is a value of its own rather than a refusal.
-fn element_value(state: &MountedUIInstance, element: UiElementId, out: &mut UIMessageArena) -> UiValue {
+fn element_value(state: &MountedUIInstance, element: UIElementId, out: &mut UIMessageArena) -> UIValue {
     if let Ok(checked) = presentation_checked(state, element) {
-        return UiValue::boolean(checked);
+        return UIValue::boolean(checked);
     }
     if let Ok(number) = presentation_number(state, element) {
-        return UiValue::number(number);
+        return UIValue::number(number);
     }
     match presentation_text(state, element) {
-        Ok(text) => UiValue::text(out.push_str(&text)),
-        Err(_) => UiValue::none(),
+        Ok(text) => UIValue::text(out.push_str(&text)),
+        Err(_) => UIValue::none(),
     }
 }
 
@@ -177,7 +177,7 @@ fn element_value(state: &MountedUIInstance, element: UiElementId, out: &mut UIMe
 /// An element bound several times reads several slots; a slot nothing has
 /// committed into publishes nothing, because a slot with no value says only
 /// that the document was never told one.
-fn element_bindings(state: &MountedUIInstance, node: u32, out: &mut UIMessageArena) -> Vec<UiBindingReadback> {
+fn element_bindings(state: &MountedUIInstance, node: u32, out: &mut UIMessageArena) -> Vec<UIBindingReadback> {
     let mut slots: Vec<u32> = state
         .bound_elements
         .iter()
@@ -191,7 +191,7 @@ fn element_bindings(state: &MountedUIInstance, node: u32, out: &mut UIMessageAre
         .filter_map(|slot| {
             let declared = state.binding_slots.get(slot as usize)?;
             let held = presentation_binding(state, declared.id).ok()??;
-            Some(UiBindingReadback {
+            Some(UIBindingReadback {
                 binding: declared.id,
                 value: wire_value(&held, out),
             })

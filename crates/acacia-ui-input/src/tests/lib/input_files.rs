@@ -8,7 +8,7 @@
 use std::path::PathBuf;
 
 use super::*;
-use acacia_ui_api::{UiEventId, UiEventPhase};
+use acacia_ui_api::{UIEventId, UIEventPhase};
 use acacia_ui_mount::systems::controls::file;
 use acacia_window::{PRIMARY_WINDOW_ID, WindowFileDialogError, WindowFileDialogRequest, WindowFileDialogs};
 
@@ -24,9 +24,9 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 </body></html>"##;
 
 const ON_ONE: [f32; 2] = [60.0, 30.0];
-const INPUT: (UiEventId, UiEventPhase) = (UiEventId::Input, UiEventPhase::End);
-const CHANGE: (UiEventId, UiEventPhase) = (UiEventId::Change, UiEventPhase::End);
-const CANCEL: (UiEventId, UiEventPhase) = (UiEventId::Input, UiEventPhase::Cancel);
+const INPUT: (UIEventId, UIEventPhase) = (UIEventId::Input, UIEventPhase::End);
+const CHANGE: (UIEventId, UIEventPhase) = (UIEventId::Change, UIEventPhase::End);
+const CANCEL: (UIEventId, UIEventPhase) = (UIEventId::Input, UIEventPhase::Cancel);
 
 fn page(native: Option<bool>) -> (World, acacia_core::Entity, u32, u32) {
     let (mut world, canvas) = input_canvas(PAGE, 400, 400);
@@ -170,37 +170,37 @@ fn where_no_host_shows_file_dialogs_activating_asks_nothing() {
 #[test]
 fn dialog_answers_dispatch_input_change_and_cancel_in_the_receiving_pass() {
     use acacia_ui_api::{
-        UiCommandId, UiCommandListener, UiDispatchOutcome, UiListenerCall, UiListenerHost, UiListenerHostKind,
-        UiListenerHosts, UiListenerId, UiListenerOptions,
+        UICommandId, UICommandListener, UIDispatchOutcome, UIListenerCall, UIListenerHost, UIListenerHostKind,
+        UIListenerHosts, UIListenerId, UIListenerOptions,
     };
     use std::sync::{Arc, Mutex};
 
-    struct Observe(Arc<Mutex<Vec<(UiEventId, UiEventPhase)>>>);
-    impl UiListenerHost for Observe {
-        fn dispatch(&self, _: &mut World, calls: &[UiListenerCall<'_>], _: &mut UiDispatchOutcome) {
+    struct Observe(Arc<Mutex<Vec<(UIEventId, UIEventPhase)>>>);
+    impl UIListenerHost for Observe {
+        fn dispatch(&self, _: &mut World, calls: &[UIListenerCall<'_>], _: &mut UIDispatchOutcome) {
             self.0
                 .lock()
                 .unwrap()
                 .extend(calls.iter().map(|call| call.action.what()));
         }
-        fn remove(&self, _: &mut World, _: UiListenerId) {}
+        fn remove(&self, _: &mut World, _: UIListenerId) {}
     }
     let (mut world, canvas, one, _) = page(Some(true));
     let seen = Arc::new(Mutex::new(Vec::new()));
-    let mut hosts = UiListenerHosts::default();
-    hosts.set(UiListenerHostKind::Rust, Observe(seen.clone()));
+    let mut hosts = UIListenerHosts::default();
+    hosts.set(UIListenerHostKind::Rust, Observe(seen.clone()));
     world.insert_resource(hosts);
     let state = world.resource_mut::<UIDocumentStore>().get_mut(canvas).unwrap();
     for (id, (event, phase)) in [INPUT, CHANGE, CANCEL].into_iter().enumerate() {
         state
-            .add_event_listener(UiCommandListener {
-                command: UiCommandId::new(id as u64 + 1),
+            .add_event_listener(UICommandListener {
+                command: UICommandId::new(id as u64 + 1),
                 element: state.identify(one),
-                listener: UiListenerId::default(),
+                listener: UIListenerId::default(),
                 event,
                 phase,
-                host: UiListenerHostKind::Rust,
-                options: UiListenerOptions {
+                host: UIListenerHostKind::Rust,
+                options: UIListenerOptions {
                     capture: false.into(),
                     passive: true.into(),
                     once: false.into(),

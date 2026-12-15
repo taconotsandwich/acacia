@@ -10,11 +10,11 @@ fn field_rows(app: &App, entity: acacia_core::Entity) -> Vec<(String, Option<Str
                 other => format!("{other:?}"),
             };
             let slice = row
-                .field(acacia_ui_api::UiCollectionFieldId::from_name("card-slice"))
+                .field(acacia_ui_api::UICollectionFieldId::from_name("card-slice"))
                 .and_then(acacia_ui_mount::UIBindingValue::as_text)
                 .map(str::to_owned);
             let x = row
-                .field(acacia_ui_api::UiCollectionFieldId::from_name("x"))
+                .field(acacia_ui_api::UICollectionFieldId::from_name("x"))
                 .and_then(acacia_ui_mount::UIBindingValue::as_text)
                 .map(str::to_owned);
             (key, slice, x)
@@ -38,9 +38,9 @@ fn popup_open(app: &App, entity: acacia_core::Entity, popup: &str) -> bool {
         .is_open_popup(document.resolve(document.element_handle(popup).unwrap()).unwrap())
 }
 
-fn focused_element(app: &App) -> Option<acacia_ui_api::UiElementId> {
+fn focused_element(app: &App) -> Option<acacia_ui_api::UIElementId> {
     app.world
-        .resource::<acacia_ui_script::UiPresentationSnapshot>()
+        .resource::<acacia_ui_script::UIPresentationSnapshot>()
         .documents()[0]
         .focused
         .get()

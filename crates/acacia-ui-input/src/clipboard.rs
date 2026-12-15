@@ -23,7 +23,7 @@ pub(super) fn apply_clipboard_frame(
     state: &mut MountedUIInstance,
     control: u32,
     window: WindowId,
-    intent: Option<UiInputClipboardIntent>,
+    intent: Option<UIInputClipboardIntent>,
     frames: Option<&mut WindowInputFrames>,
     commands: Option<&mut WindowCommands>,
 ) -> Option<String> {
@@ -44,21 +44,21 @@ pub(super) fn apply_clipboard_frame(
         .and_then(|pasted| exchange(state, control, ClipboardAction::Paste(&pasted)).1);
 
     match intent {
-        Some(UiInputClipboardIntent::Copy) => {
+        Some(UIInputClipboardIntent::Copy) => {
             hand_over(state, control, ClipboardAction::Copy, window, frames, commands);
         }
-        Some(UiInputClipboardIntent::Cut) => {
+        Some(UIInputClipboardIntent::Cut) => {
             if let Some(text) = hand_over(state, control, ClipboardAction::Cut, window, frames, commands) {
                 changed = Some(text);
             }
         }
         // A field that cannot be changed has nothing to ask the platform for,
         // so it never opens a request it would have to throw away.
-        Some(UiInputClipboardIntent::Paste) if !controls::text_field_policy(state, control).read_only => {
+        Some(UIInputClipboardIntent::Paste) if !controls::text_field_policy(state, control).read_only => {
             let request = frames.read_clipboard_text(window, commands);
             state.pending_paste = Some(UIPendingPaste { control, request });
         }
-        Some(UiInputClipboardIntent::Paste) | None => {}
+        Some(UIInputClipboardIntent::Paste) | None => {}
     }
     changed
 }

@@ -1,5 +1,5 @@
 use super::{UIDocumentStore, input_canvas, ui_layout_system, ui_style_resolution_system};
-use crate::{UISelectionKey, UiCollectionId, UiCollectionRecord};
+use crate::{UICollectionId, UICollectionRecord, UISelectionKey};
 
 #[test]
 fn snapshot_restores_measured_offscreen_keys_before_resolving_their_state() {
@@ -11,9 +11,9 @@ fn snapshot_restores_measured_offscreen_keys_before_resolving_their_state() {
             .unwrap();
         crate::replace_presentation_collection(
             state,
-            UiCollectionId::from_name("rows"),
+            UICollectionId::from_name("rows"),
             (0..1000)
-                .map(|key| UiCollectionRecord::new(UISelectionKey::Integer(key), vec![]))
+                .map(|key| UICollectionRecord::new(UISelectionKey::Integer(key), vec![]))
                 .collect(),
         )
         .unwrap();
@@ -100,9 +100,9 @@ fn snapshot_preserves_offscreen_logical_focus_and_range_anchor_across_reorder() 
             .unwrap();
         crate::replace_presentation_collection(
             state,
-            UiCollectionId::from_name("rows"),
+            UICollectionId::from_name("rows"),
             (0..1000)
-                .map(|key| UiCollectionRecord::new(UISelectionKey::Integer(key), vec![]))
+                .map(|key| UICollectionRecord::new(UISelectionKey::Integer(key), vec![]))
                 .collect(),
         )
         .unwrap();
@@ -138,8 +138,8 @@ fn snapshot_preserves_offscreen_logical_focus_and_range_anchor_across_reorder() 
         assert_eq!(state.focused_node, None);
         crate::apply_presentation_collection_diff(
             state,
-            UiCollectionId::from_name("rows"),
-            &[crate::UiCollectionChange::Move {
+            UICollectionId::from_name("rows"),
+            &[crate::UICollectionChange::Move {
                 key: UISelectionKey::Integer(0),
                 after: Some(UISelectionKey::Integer(999)),
             }],

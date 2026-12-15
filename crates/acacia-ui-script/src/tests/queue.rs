@@ -4,15 +4,15 @@
 
 #[test]
 fn every_builder_answers_the_identity_its_queued_command_carries() {
-    let target = UiElementId::new(7, 1);
-    let document = UiDocumentInstanceId::new(5);
-    let rows = UiCollectionId::from_name("rows");
-    let score = UiBindingId::from_name("score");
-    let busy = UiStateId::new(3);
-    let mut commands = UiPresentationCommands::new();
+    let target = UIElementId::new(7, 1);
+    let document = UIDocumentInstanceId::new(5);
+    let rows = UICollectionId::from_name("rows");
+    let score = UIBindingId::from_name("score");
+    let busy = UIStateId::new(3);
+    let mut commands = UIPresentationCommands::new();
     let key = commands.text_key("amber");
     let value = commands.text_value("eleven");
-    let record = commands.record(UiCollectionKey::integer(1), &[]);
+    let record = commands.record(UICollectionKey::integer(1), &[]);
     let q = &mut commands;
     let answered = [
         ("get_text", q.get_text(target)),
@@ -46,18 +46,18 @@ fn every_builder_answers_the_identity_its_queued_command_carries() {
         ("close_popup", q.close_popup(target)),
         ("focus", q.focus(target)),
         ("clear_focus", q.clear_focus(WINDOW)),
-        ("move_focus", q.move_focus(WINDOW, UiFocusDirection::Next)),
+        ("move_focus", q.move_focus(WINDOW, UIFocusDirection::Next)),
         ("get_element_rect", q.get_element_rect(target)),
         (
             "scroll_into_view",
-            q.scroll_into_view(target, UiScrollAlignment::Start, UiScrollAlignment::End),
+            q.scroll_into_view(target, UIScrollAlignment::Start, UIScrollAlignment::End),
         ),
         ("set_scroll_offset", q.set_scroll_offset(target, [0.0, 4.0])),
         ("get_binding", q.get_binding(document, score)),
         ("set_binding", q.set_binding(document, score, value)),
         (
             "apply_bindings",
-            q.apply_bindings(document, &[UiBindingUpdate { binding: score, value }]),
+            q.apply_bindings(document, &[UIBindingUpdate { binding: score, value }]),
         ),
         ("replace_collection", q.replace_collection(document, rows, &[record])),
         (
@@ -65,7 +65,7 @@ fn every_builder_answers_the_identity_its_queued_command_carries() {
             q.apply_collection_diff(
                 document,
                 rows,
-                &[UiCollectionChange::new(UiCollectionChangeData::Clear)],
+                &[UICollectionChange::new(UICollectionChangeData::Clear)],
             ),
         ),
         ("hit_test_window", q.hit_test_window(WINDOW, 1.0, 2.0)),
@@ -78,22 +78,22 @@ fn every_builder_answers_the_identity_its_queued_command_carries() {
         ("find_all", q.find_all(document, ".row")),
         (
             "find_collection_item",
-            q.find_collection_item(target, UiCollectionKey::integer(1), "label"),
+            q.find_collection_item(target, UICollectionKey::integer(1), "label"),
         ),
         ("collection_count", q.collection_count(document, rows)),
         ("resolve_state", q.resolve_state("busy")),
         (
             "try_focus_collection_item",
-            q.try_focus_collection_item(target, UiCollectionKey::integer(1), "label"),
+            q.try_focus_collection_item(target, UICollectionKey::integer(1), "label"),
         ),
         ("replace_draw_list", q.replace_draw_list(target, &[])),
         (
             "try_get_tree_expanded",
-            q.try_get_tree_expanded(target, UiCollectionKey::integer(1)),
+            q.try_get_tree_expanded(target, UICollectionKey::integer(1)),
         ),
         (
             "try_set_tree_expanded",
-            q.try_set_tree_expanded(target, UiCollectionKey::integer(1), true),
+            q.try_set_tree_expanded(target, UICollectionKey::integer(1), true),
         ),
     ];
 
@@ -107,7 +107,7 @@ fn every_builder_answers_the_identity_its_queued_command_carries() {
         );
         assert_eq!(
             *answer,
-            UiCommandId::new(index as u64 + 1),
+            UICommandId::new(index as u64 + 1),
             "{builder} claims the next identity"
         );
     }
@@ -115,24 +115,24 @@ fn every_builder_answers_the_identity_its_queued_command_carries() {
 
 #[test]
 fn the_queue_arena_holds_the_text_its_commands_name() {
-    let mut commands = UiPresentationCommands::new();
+    let mut commands = UIPresentationCommands::new();
     assert!(commands.arena().is_empty());
-    commands.set_text(UiElementId::new(7, 1), "hello");
+    commands.set_text(UIElementId::new(7, 1), "hello");
 
-    let Ok(UiPresentationCommandData::WriteControlProperty(args)) = commands.commands()[0].data() else {
+    let Ok(UIPresentationCommandData::WriteControlProperty(args)) = commands.commands()[0].data() else {
         panic!("a text write is a control property write");
     };
-    let Ok(UiPropertyValueData::String(text)) = args.value.data() else {
+    let Ok(UIPropertyValueData::String(text)) = args.value.data() else {
         panic!("text is written as a string");
     };
-    assert_eq!(args.property, UiPropertyId::TEXT);
+    assert_eq!(args.property, UIPropertyId::TEXT);
     assert_eq!(arena_str(commands.arena(), text), Some("hello"));
 }
 
 #[test]
 fn taking_the_queue_empties_it_and_identities_keep_counting() {
-    let target = UiElementId::new(7, 1);
-    let mut commands = UiPresentationCommands::new();
+    let target = UIElementId::new(7, 1);
+    let mut commands = UIPresentationCommands::new();
     assert!(commands.is_empty(), "a new queue holds nothing");
 
     let first = commands.set_text(target, "queued");
@@ -148,16 +148,16 @@ fn taking_the_queue_empties_it_and_identities_keep_counting() {
     let second = commands.get_text(target);
     assert_eq!(
         second,
-        UiCommandId::new(first.value() + 1),
+        UICommandId::new(first.value() + 1),
         "an identity is never handed out twice"
     );
 }
 
 #[test]
 fn declarations_are_kept_once_each_in_slot_order() {
-    let low = UiElementId::new(2, 1);
-    let high = UiElementId::new(9, 1);
-    let mut commands = UiPresentationCommands::new();
+    let low = UIElementId::new(2, 1);
+    let high = UIElementId::new(9, 1);
+    let mut commands = UIPresentationCommands::new();
 
     assert!(commands.declare_access(high));
     assert!(commands.declare_access(low));
@@ -173,7 +173,7 @@ fn declarations_are_kept_once_each_in_slot_order() {
 
 #[test]
 fn the_earliest_frame_request_is_handed_over_once() {
-    let mut commands = UiPresentationCommands::new();
+    let mut commands = UIPresentationCommands::new();
     assert_eq!(commands.take_frame_request(), None);
 
     commands.request_frame_after(core::time::Duration::from_secs(9));

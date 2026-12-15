@@ -210,7 +210,7 @@ fn parse_radial_geometry<'i>(
 
 fn parse_radial_shape_and_pos<'i>(
     input: &mut Parser<'i>,
-) -> Option<(Option<UiRadialGradientShape>, Option<BackgroundPosition>)> {
+) -> Option<(Option<UIRadialGradientShape>, Option<BackgroundPosition>)> {
     let shape = input.try_parse(parse_radial_shape).ok();
     let center = input
         .try_parse(|input| {
@@ -221,11 +221,11 @@ fn parse_radial_shape_and_pos<'i>(
     (shape.is_some() || center.is_some()).then_some((shape, center))
 }
 
-fn parse_radial_shape<'i>(input: &mut Parser<'i>) -> Result<UiRadialGradientShape, ()> {
+fn parse_radial_shape<'i>(input: &mut Parser<'i>) -> Result<UIRadialGradientShape, ()> {
     let ident = input.expect_ident().map_err(|_| ())?;
     match ident.to_ascii_lowercase().as_str() {
-        "circle" => Ok(UiRadialGradientShape::Circle),
-        "ellipse" => Ok(UiRadialGradientShape::Ellipse),
+        "circle" => Ok(UIRadialGradientShape::Circle),
+        "ellipse" => Ok(UIRadialGradientShape::Ellipse),
         _ => Err(()),
     }
 }

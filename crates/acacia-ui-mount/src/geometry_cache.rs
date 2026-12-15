@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use acacia_ui_api::UiImageSampler;
+use acacia_ui_api::UIImageSampler;
 use acacia_ui_paint::{
     NineSliceSource, UIColorMatrix, UIEffect, UIGradientQuad, UIImageInstance, UIRectBorder, UIRectInstance,
     UIShadowInstance, UITextInstance,
@@ -33,7 +33,7 @@ pub struct NineSliceGeometry {
     pub source: NineSliceSource,
     /// How the source's texels are filtered, cached alongside the quads so a
     /// replayed border image is sampled the way its element asked for.
-    pub sampler: UiImageSampler,
+    pub sampler: UIImageSampler,
     pub quads: [UITextInstance; 9],
 }
 

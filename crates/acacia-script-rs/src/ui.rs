@@ -7,13 +7,13 @@ use core::any::Any;
 use acacia_core::__private::sync::Mutex;
 use acacia_ecs::{ComponentTypeId, Entity, Resource, World};
 use acacia_ui_api::{
-    UiCommandId, UiCommandListener, UiCommandListenerId, UiCommandResultValueData, UiDirectResult, UiDispatchOutcome,
-    UiElementId, UiEventId, UiEventPhase, UiListenerCall, UiListenerHost, UiListenerHostKind, UiListenerHosts,
-    UiListenerId, UiListenerOptions, UiMessage, UiMessageRootKind, UiMessageWriter, UiPresentationCommand,
-    UiPresentationCommandData, UiPresentationCommands as UICommandBatch,
+    UICommandId, UICommandListener, UICommandListenerId, UICommandResultValueData, UIDirectResult, UIDispatchOutcome,
+    UIElementId, UIEventId, UIEventPhase, UIListenerCall, UIListenerHost, UIListenerHostKind, UIListenerHosts,
+    UIListenerId, UIListenerOptions, UIMessage, UIMessageRootKind, UIMessageWriter, UIPresentationCommand,
+    UIPresentationCommandData, UIPresentationCommands as UICommandBatch,
 };
 use acacia_ui_script::{
-    UIEvent, UiPresentationCommands, canvas_owns_element, canvas_owns_listener, execute_presentation_message,
+    UIEvent, UIPresentationCommands, canvas_owns_element, canvas_owns_listener, execute_presentation_message,
     ui_script_command_system,
 };
 
@@ -79,16 +79,16 @@ impl<'a, 'w> UIPresentation<'a, 'w> {
     /// Register `listener` on `element` when `element` belongs to this canvas.
     pub fn add_event_listener(
         &mut self,
-        element: UiElementId,
-        event_id: UiEventId,
-        phase: UiEventPhase,
-        options: UiListenerOptions,
+        element: UIElementId,
+        event_id: UIEventId,
+        phase: UIEventPhase,
+        options: UIListenerOptions,
         listener: UIListener,
-    ) -> Option<UiListenerId> {
+    ) -> Option<UIListenerId> {
         if listener.instance != self.ctx.ui_listener_instance() {
             return None;
         }
-        drop(self.ctx.resource_mut::<UiPresentationCommands>()?);
+        drop(self.ctx.resource_mut::<UIPresentationCommands>()?);
         let table = Arc::clone(&self.ctx.ui_listener_table()?.0);
         let world = self.ctx.ui_world_ref();
         if !canvas_owns_element(world, self.canvas, element) {
@@ -100,8 +100,8 @@ impl<'a, 'w> UIPresentation<'a, 'w> {
     }
 
     /// Remove `listener` from `element` when it was registered through this canvas.
-    pub fn remove_event_listener(&mut self, element: UiElementId, listener: UiListenerId) -> bool {
-        let Some(commands) = self.ctx.resource_mut::<UiPresentationCommands>() else {
+    pub fn remove_event_listener(&mut self, element: UIElementId, listener: UIListenerId) -> bool {
+        let Some(commands) = self.ctx.resource_mut::<UIPresentationCommands>() else {
             return false;
         };
         drop(commands);
@@ -109,7 +109,7 @@ impl<'a, 'w> UIPresentation<'a, 'w> {
             return false;
         };
         let world = self.ctx.ui_world_ref();
-        if !canvas_owns_listener(world, self.canvas, element, UiListenerHostKind::Rust, listener) {
+        if !canvas_owns_listener(world, self.canvas, element, UIListenerHostKind::Rust, listener) {
             return false;
         }
         let removed = execute_remove_listener(world, element, listener);
@@ -122,41 +122,41 @@ impl<'a, 'w> UIPresentation<'a, 'w> {
 
 fn execute_add_listener(
     world: &World,
-    element: UiElementId,
-    event_id: UiEventId,
-    phase: UiEventPhase,
-    options: UiListenerOptions,
-) -> Option<UiListenerId> {
-    let command = UiPresentationCommand::new(UiPresentationCommandData::AddEventListener(UiCommandListener {
-        command: UiCommandId::new(1),
+    element: UIElementId,
+    event_id: UIEventId,
+    phase: UIEventPhase,
+    options: UIListenerOptions,
+) -> Option<UIListenerId> {
+    let command = UIPresentationCommand::new(UIPresentationCommandData::AddEventListener(UICommandListener {
+        command: UICommandId::new(1),
         element,
-        listener: UiListenerId::default(),
+        listener: UIListenerId::default(),
         event: event_id,
         phase,
-        host: UiListenerHostKind::Rust,
+        host: UIListenerHostKind::Rust,
         options,
     }));
     match execute_single_command(world, command)? {
-        UiCommandResultValueData::Listener(id) if id.value() != 0 => Some(id),
+        UICommandResultValueData::Listener(id) if id.value() != 0 => Some(id),
         _ => None,
     }
 }
 
-fn execute_remove_listener(world: &World, element: UiElementId, listener: UiListenerId) -> bool {
-    let command = UiPresentationCommand::new(UiPresentationCommandData::RemoveEventListener(UiCommandListenerId {
-        command: UiCommandId::new(1),
+fn execute_remove_listener(world: &World, element: UIElementId, listener: UIListenerId) -> bool {
+    let command = UIPresentationCommand::new(UIPresentationCommandData::RemoveEventListener(UICommandListenerId {
+        command: UICommandId::new(1),
         element,
         listener,
-        host: UiListenerHostKind::Rust,
+        host: UIListenerHostKind::Rust,
     }));
     matches!(
         execute_single_command(world, command),
-        Some(UiCommandResultValueData::Boolean(value)) if value.get()
+        Some(UICommandResultValueData::Boolean(value)) if value.get()
     )
 }
 
-fn execute_single_command(world: &World, command: UiPresentationCommand) -> Option<UiCommandResultValueData> {
-    let mut writer = UiMessageWriter::new(UiMessageRootKind::PresentationCommands);
+fn execute_single_command(world: &World, command: UIPresentationCommand) -> Option<UICommandResultValueData> {
+    let mut writer = UIMessageWriter::new(UIMessageRootKind::PresentationCommands);
     let commands = writer.push_list(&[command]).ok()?;
     let request = writer
         .finish(&UICommandBatch {
@@ -165,8 +165,8 @@ fn execute_single_command(world: &World, command: UiPresentationCommand) -> Opti
         })
         .ok()?;
     let response = execute_presentation_message(world, &request).ok()?;
-    let message = UiMessage::parse(&response).ok()?;
-    let root: UiDirectResult = message.root().ok()?;
+    let message = UIMessage::parse(&response).ok()?;
+    let root: UIDirectResult = message.root().ok()?;
     let result = message.element(root.results, 0).ok()?;
     if result.error.is_present() {
         return None;
@@ -175,14 +175,14 @@ fn execute_single_command(world: &World, command: UiPresentationCommand) -> Opti
 }
 
 #[derive(Default)]
-pub(crate) struct ListenerTable(Arc<Mutex<BTreeMap<UiListenerId, UIListener>>>);
+pub(crate) struct ListenerTable(Arc<Mutex<BTreeMap<UIListenerId, UIListener>>>);
 
 impl Resource for ListenerTable {}
 
 struct RustListenerHost(Arc<NativeScriptRegistry>);
 
-impl UiListenerHost for RustListenerHost {
-    fn dispatch(&self, world: &mut World, calls: &[UiListenerCall<'_>], outcome: &mut UiDispatchOutcome) {
+impl UIListenerHost for RustListenerHost {
+    fn dispatch(&self, world: &mut World, calls: &[UIListenerCall<'_>], outcome: &mut UIDispatchOutcome) {
         for &call in calls {
             if outcome.immediate_propagation_stopped {
                 break;
@@ -224,7 +224,7 @@ impl UiListenerHost for RustListenerHost {
         }
     }
 
-    fn remove(&self, world: &mut World, listener: UiListenerId) {
+    fn remove(&self, world: &mut World, listener: UIListenerId) {
         if let Some(table) = world.get_resource::<ListenerTable>() {
             table.0.lock().remove(&listener);
         }
@@ -234,11 +234,11 @@ impl UiListenerHost for RustListenerHost {
 /// Register the Rust listener host for the linked script image.
 pub fn install_ui_listener_host(world: &mut World, registry: Arc<NativeScriptRegistry>) {
     world.insert_resource(ListenerTable::default());
-    if world.get_resource::<UiListenerHosts>().is_none() {
-        world.insert_resource(UiListenerHosts::default());
+    if world.get_resource::<UIListenerHosts>().is_none() {
+        world.insert_resource(UIListenerHosts::default());
     }
     world
-        .get_resource_mut::<UiListenerHosts>()
+        .get_resource_mut::<UIListenerHosts>()
         .expect("UI listener hosts")
-        .set(UiListenerHostKind::Rust, RustListenerHost(registry));
+        .set(UIListenerHostKind::Rust, RustListenerHost(registry));
 }

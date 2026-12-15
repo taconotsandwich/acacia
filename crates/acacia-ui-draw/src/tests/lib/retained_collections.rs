@@ -1,8 +1,8 @@
 use super::*;
 use crate::test_support::retained_collections::*;
-use acacia_ui_api::UiCollectionId;
+use acacia_ui_api::UICollectionId;
 use acacia_ui_mount::test_support::{Work, take};
-use {acacia_ui_mount::UiCollectionChange, acacia_ui_mount::UiCollectionRecord};
+use {acacia_ui_mount::UICollectionChange, acacia_ui_mount::UICollectionRecord};
 
 #[path = "retained_collections/cache.rs"]
 mod cache;

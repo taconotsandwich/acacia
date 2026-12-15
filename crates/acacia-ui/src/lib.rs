@@ -7,15 +7,15 @@ mod scene_assets;
 pub use node_descriptors::{register_text_renderer_descriptor, register_ui_canvas_descriptor};
 
 pub use acacia_ui_api::UI_ABI_MAX_MESSAGE_BYTES;
-pub use acacia_ui_api::input_port::{UiInputDeviceKind, UiInputPromptInfo, UiTextInputPurpose};
+pub use acacia_ui_api::input_port::{UIInputDeviceKind, UIInputPromptInfo, UITextInputPurpose};
 pub use acacia_ui_api::{
-    AbiType, UiActionBatch, UiActionCommand, UiActionCursor, UiActionCursorOverrun, UiActionEvent, UiActionId,
-    UiActionModifiers, UiActionMount, UiActionPayload, UiActionPayloadData, UiActionReadError, UiActionReadErrorData,
-    UiActionScroll, UiBindingId, UiCollectionFieldId, UiCollectionId, UiCommandError, UiDrawKind, UiElementId,
-    UiElementRect, UiEventId, UiEventKey, UiEventPhase, UiFillRule, UiFocusDirection, UiHitTestResult, UiMessage,
-    UiOptionElementId, UiOptionValue, UiPointerButton, UiPointerButtons, UiPointerFacts, UiPointerId, UiPointerType,
-    UiPropertyId, UiPropertyValue, UiPropertyValueData, UiPropertyValueKind, UiScrollAlignment, UiSelectionMode,
-    UiStateId, UiUnitScalar, UiValue, UiValueData,
+    AbiType, UIActionBatch, UIActionCommand, UIActionCursor, UIActionCursorOverrun, UIActionEvent, UIActionId,
+    UIActionModifiers, UIActionMount, UIActionPayload, UIActionPayloadData, UIActionReadError, UIActionReadErrorData,
+    UIActionScroll, UIBindingId, UICollectionFieldId, UICollectionId, UICommandError, UIDrawKind, UIElementId,
+    UIElementRect, UIEventId, UIEventKey, UIEventPhase, UIFillRule, UIFocusDirection, UIHitTestResult, UIMessage,
+    UIOptionElementId, UIOptionValue, UIPointerButton, UIPointerButtons, UIPointerFacts, UIPointerId, UIPointerType,
+    UIPropertyId, UIPropertyValue, UIPropertyValueData, UIPropertyValueKind, UIScrollAlignment, UISelectionMode,
+    UIStateId, UIUnitScalar, UIValue, UIValueData,
 };
 pub use acacia_ui_core::{
     CascadingStyleSheets, CompiledBindingKind, CompiledUIDocument, CompiledUIDocumentLoader, CssLoader, DomNode,
@@ -28,7 +28,7 @@ pub use acacia_ui_mount::action_events::{
 };
 pub use acacia_ui_mount::audio_cue::ui_audio_cue_system;
 pub use acacia_ui_mount::canvas::{
-    CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvasMount, UICanvasMountRefusal, UiCanvas,
+    CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas, UICanvasMount, UICanvasMountRefusal,
     register_canvas_components, set_canvas_mount,
 };
 pub use acacia_ui_mount::canvas_state::{UIDebugHighlight, UIDocumentAssets};
@@ -41,15 +41,15 @@ pub use acacia_ui_mount::extension::{
     UIMountedExtension, UIMountedExtensions, ui_extension_system,
 };
 pub use acacia_ui_mount::mounted::{
-    MountedDom, MountedNode, MountedSelection, MountedUIInstance, UIDocumentStore, UIHandleRefusal, UISelectionKey,
-    UiCollectionChange, UiCollectionRecord,
+    MountedDom, MountedNode, MountedSelection, MountedUIInstance, UICollectionChange, UICollectionRecord,
+    UIDocumentStore, UIHandleRefusal, UISelectionKey,
 };
 pub use acacia_ui_mount::packages::{UIPackageDescriptor, UIPackageRefusal, UIPackageRegistry};
 pub use acacia_ui_mount::popup::{
     OpenPopup, PlacedPopup, TooltipHover, UIPopupAnchor, UIPopupBehavior, UIPopupLayer, UIPopupTag, place_popup,
 };
 pub use acacia_ui_mount::presentation::{
-    DRAW_ELEMENT, UIBindingValue, UIDrawItem, UiBindingWrite, action_id_for_node, apply_presentation_bindings,
+    DRAW_ELEMENT, UIBindingValue, UIBindingWrite, UIDrawItem, action_id_for_node, apply_presentation_bindings,
     apply_presentation_collection_diff, clear_presentation_focus, move_presentation_focus, presentation_binding,
     presentation_checked, presentation_collection, presentation_draw_list, presentation_element_rect,
     presentation_enabled, presentation_focus_within, presentation_hit_test_window, presentation_number,

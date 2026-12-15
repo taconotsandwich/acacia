@@ -7,8 +7,8 @@ use acacia_editor::{
     state::EditorPanelSnapshot,
 };
 use acacia_editor_host::{game_view_metrics::panel_point_to_buffer_px, session_thread::SessionHandle};
-use acacia_ui_api::{UiActionPayloadData, UiElementId, UiEventId, UiEventPhase};
-use acacia_ui_script::{UiActionEvent, UiPresentationCommands, UiPresentationSnapshot};
+use acacia_ui_api::{UIActionPayloadData, UIElementId, UIEventId, UIEventPhase};
+use acacia_ui_script::{UIActionEvent, UIPresentationCommands, UIPresentationSnapshot};
 use acacia_window::WindowInputFrames;
 
 use crate::{actions, elements::Elements};
@@ -19,7 +19,7 @@ struct Capture {
     world: Option<String>,
     asset: String,
     path: String,
-    source: UiElementId,
+    source: UIElementId,
     window: u64,
 }
 
@@ -33,7 +33,7 @@ impl Capture {
                 .any(|asset| asset.id == self.asset && asset.path == self.path)
     }
 
-    fn accepts(&self, event: &UiActionEvent, snapshot: &EditorPanelSnapshot) -> bool {
+    fn accepts(&self, event: &UIActionEvent, snapshot: &EditorPanelSnapshot) -> bool {
         match event.authored_id() {
             "hierarchy-row" | "world-input" => self.world.is_some(),
             "field-picker" => field(event, snapshot).is_some(),
@@ -44,7 +44,7 @@ impl Capture {
 
 /// The editable asset field under the drag, as the session shows it now:
 /// Slint's field reads its live row, whose stamp Play changes every tick.
-fn field(event: &UiActionEvent, snapshot: &EditorPanelSnapshot) -> Option<InspectorRow> {
+fn field(event: &UIActionEvent, snapshot: &EditorPanelSnapshot) -> Option<InspectorRow> {
     InspectorPanel::from_snapshot(snapshot, &AssetStructurePanel::from_snapshot(snapshot))
         .rows
         .into_iter()
@@ -54,12 +54,12 @@ fn field(event: &UiActionEvent, snapshot: &EditorPanelSnapshot) -> Option<Inspec
 #[derive(Clone, Default)]
 pub struct AssetDrag {
     capture: Option<Capture>,
-    hover: Option<UiElementId>,
-    styles: Vec<(UiElementId, bool)>,
+    hover: Option<UIElementId>,
+    styles: Vec<(UIElementId, bool)>,
 }
 
 impl AssetDrag {
-    fn hover(&mut self, next: Option<UiElementId>) {
+    fn hover(&mut self, next: Option<UIElementId>) {
         if self.hover == next {
             return;
         }
@@ -80,7 +80,7 @@ impl AssetDrag {
 
     pub fn observe(
         &mut self,
-        snapshot: &UiPresentationSnapshot,
+        snapshot: &UIPresentationSnapshot,
         frames: &WindowInputFrames,
         session: &SessionHandle,
     ) -> bool {
@@ -101,15 +101,15 @@ impl AssetDrag {
 
     pub fn handle(
         &mut self,
-        event: &UiActionEvent,
-        snapshot: &UiPresentationSnapshot,
+        event: &UIActionEvent,
+        snapshot: &UIPresentationSnapshot,
         elements: &Elements,
         session: &SessionHandle,
     ) -> Option<Result<(), crate::actions::ShellActionError>> {
-        let UiActionPayloadData::Drag(drag) = event.payload()? else {
+        let UIActionPayloadData::Drag(drag) = event.payload()? else {
             return None;
         };
-        if event.what() == (UiEventId::Drag, UiEventPhase::Start)
+        if event.what() == (UIEventId::Drag, UIEventPhase::Start)
             && event.action.collection_view.get() == elements.get("assets")
             && event.authored_id() == "asset-entry"
         {
@@ -140,7 +140,7 @@ impl AssetDrag {
         match event.what() {
             // A hierarchy row and an asset field light up under the drag;
             // Slint's viewport takes the drop without a highlight.
-            (UiEventId::DragOver, UiEventPhase::Start) => {
+            (UIEventId::DragOver, UIEventPhase::Start) => {
                 self.hover(
                     (capture.accepts(event, &model) && event.authored_id() != "world-input").then_some(event.source()),
                 );
@@ -148,17 +148,17 @@ impl AssetDrag {
             }
             // The next target hears the drag arrive before this one hears it
             // leave, so leaving darkens only the target still lit.
-            (UiEventId::DragOver, UiEventPhase::Cancel) => {
+            (UIEventId::DragOver, UIEventPhase::Cancel) => {
                 if self.hover == Some(event.source()) {
                     self.hover(None);
                 }
                 Some(Ok(()))
             }
-            (UiEventId::Drag, UiEventPhase::End) | (UiEventId::Drag, UiEventPhase::Cancel) => {
+            (UIEventId::Drag, UIEventPhase::End) | (UIEventId::Drag, UIEventPhase::Cancel) => {
                 self.cancel();
                 Some(Ok(()))
             }
-            (UiEventId::DragOver, UiEventPhase::End) => {
+            (UIEventId::DragOver, UIEventPhase::End) => {
                 let accepted = capture.accepts(event, &model);
                 let capture = self.capture.take().unwrap();
                 self.hover(None);
@@ -172,7 +172,7 @@ impl AssetDrag {
         }
     }
 
-    pub fn publish(&mut self, commands: &mut UiPresentationCommands) {
+    pub fn publish(&mut self, commands: &mut UIPresentationCommands) {
         for (element, enabled) in self.styles.drain(..) {
             commands.set_class(element, "asset-drop-hover", enabled);
         }
@@ -181,9 +181,9 @@ impl AssetDrag {
 
 fn drop_asset(
     capture: Capture,
-    event: &UiActionEvent,
+    event: &UIActionEvent,
     model: &EditorPanelSnapshot,
-    snapshot: &UiPresentationSnapshot,
+    snapshot: &UIPresentationSnapshot,
     session: &SessionHandle,
 ) -> Result<(), crate::actions::ShellActionError> {
     use crate::actions::ShellActionError;
@@ -211,7 +211,7 @@ fn drop_asset(
                 .element(event.source())
                 .and_then(|element| element.rect.get())
                 .ok_or_else(|| ShellActionError::refused("The viewport is unavailable."))?;
-            let Some(UiActionPayloadData::Drag(drag)) = event.payload() else {
+            let Some(UIActionPayloadData::Drag(drag)) = event.payload() else {
                 return Err(ShellActionError::refused("The asset drag is unavailable."));
             };
             let point = [drag.facts.window_x - rect.x, drag.facts.window_y - rect.y];

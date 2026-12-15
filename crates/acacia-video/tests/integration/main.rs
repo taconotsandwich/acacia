@@ -6,7 +6,7 @@
 #[cfg(feature = "ui")]
 mod video_presentation;
 
-use acacia_ui_api::UiAuthoringEntryKind;
+use acacia_ui_api::UIAuthoringEntryKind;
 use acacia_ui_authoring::{register_ui_authoring_fragment, ui_authoring_manifest};
 
 #[test]
@@ -14,7 +14,7 @@ fn selecting_the_video_package_declares_its_element() {
     register_ui_authoring_fragment(acacia_video::video_authoring_fragment);
     let manifest = ui_authoring_manifest().expect("the selected fragments merge");
     let entry = manifest
-        .entry(UiAuthoringEntryKind::Element, "video")
+        .entry(UIAuthoringEntryKind::Element, "video")
         .expect("the video package declares <video>");
 
     assert_eq!(entry.key().as_str(), "acacia-video.element.video");

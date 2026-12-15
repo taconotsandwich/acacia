@@ -188,15 +188,15 @@ html, body { margin: 0; padding: 0; }
     world.resource_mut::<acacia_events::EngineEventQueue>().begin_frame();
     restyle_class(&mut world, entity, "grower", "tall", true);
     assert_eq!(offset_of(&world, entity, "#viewport"), [0.0, 70.0]);
-    let scroll_updates: Vec<(u32, UiEventPhase)> = world
+    let scroll_updates: Vec<(u32, UIEventPhase)> = world
         .resource::<acacia_events::EngineEventQueue>()
         .current_frame_ui_actions()
         .iter()
-        .filter(|record| record.event.event == UiEventId::Scroll)
+        .filter(|record| record.event.event == UIEventId::Scroll)
         .map(|record| (record.node, record.event.phase))
         .collect();
     assert!(
-        scroll_updates.contains(&(viewport, UiEventPhase::Update)),
+        scroll_updates.contains(&(viewport, UIEventPhase::Update)),
         "scroll anchoring adjustment must emit Scroll(Update), got {scroll_updates:?}"
     );
 
@@ -314,14 +314,14 @@ fn smooth_programmatic_scroll_animates_across_motion_frames_and_settles() {
     ui_frame_context_system(&mut world);
     ui_motion_frame_system(&mut world);
     assert_eq!(offset_of(&world, entity, "#viewport"), [0.0, 100.0]);
-    let phases: Vec<UiEventPhase> = world
+    let phases: Vec<UIEventPhase> = world
         .resource::<acacia_events::EngineEventQueue>()
         .current_frame_ui_actions()
         .iter()
-        .filter(|r| r.node == viewport && r.event.event == UiEventId::Scroll)
+        .filter(|r| r.node == viewport && r.event.event == UIEventId::Scroll)
         .map(|r| r.event.phase)
         .collect();
-    assert_eq!(phases, vec![UiEventPhase::Update, UiEventPhase::End]);
+    assert_eq!(phases, vec![UIEventPhase::Update, UIEventPhase::End]);
 }
 
 #[test]
@@ -451,8 +451,8 @@ html, body { margin: 0; padding: 0; }
             None,
             entity,
             target,
-            acacia_ui_api::UiScrollAlignment::Start,
-            acacia_ui_api::UiScrollAlignment::Nearest,
+            acacia_ui_api::UIScrollAlignment::Start,
+            acacia_ui_api::UIScrollAlignment::Nearest,
         );
     }
     // #target y=120, scroll-margin-top=10 -> snap_area.y=110; scroll-padding-top=20 -> offset 90.

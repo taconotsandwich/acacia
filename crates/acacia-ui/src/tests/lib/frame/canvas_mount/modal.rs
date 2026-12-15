@@ -33,7 +33,7 @@ fn menu_world() -> (World, acacia_core::Entity, acacia_core::Entity) {
 }
 
 /// Mount a canvas of `markup` at `element` of `host`.
-fn mount_doc(world: &mut World, host: acacia_core::Entity, element: UiElementId, markup: &str) -> acacia_core::Entity {
+fn mount_doc(world: &mut World, host: acacia_core::Entity, element: UIElementId, markup: &str) -> acacia_core::Entity {
     let child = world.spawn();
     world.add_component(child, overlay(loaded(markup), OTHER_WINDOW));
     world.add_component(child, UICanvasMount { host, element });
@@ -116,14 +116,14 @@ fn a_host_modal_keeps_the_chords_of_a_canvas_mounted_outside_it_from_answering()
     let target = node_index(&world, child, "#target");
     hold_keys(&mut world, &["ControlLeft", "KeyS"]);
     assert_eq!(
-        sent(&world, (UiEventId::Command, UiEventPhase::End)),
+        sent(&world, (UIEventId::Command, UIEventPhase::End)),
         vec![(child, target)]
     );
     hold_keys(&mut world, &[]);
 
     open_host_modal(&mut world, host);
     hold_keys(&mut world, &["ControlLeft", "KeyS"]);
-    assert_eq!(sent(&world, (UiEventId::Command, UiEventPhase::End)), vec![]);
+    assert_eq!(sent(&world, (UIEventId::Command, UIEventPhase::End)), vec![]);
 }
 
 #[test]

@@ -11,7 +11,7 @@ fn a_named_move_takes_the_place_an_element_named_and_skips_what_was_written_out(
     let walked = walk_by_name(
         &mut world,
         canvas,
-        &[acacia_ui_api::UiFocusDirection::Next; 4],
+        &[acacia_ui_api::UIFocusDirection::Next; 4],
     );
     assert_eq!(
         walked,
@@ -40,7 +40,7 @@ fn a_named_move_stays_inside_an_open_dialog() {
     let walked = walk_by_name(
         &mut world,
         canvas,
-        &[acacia_ui_api::UiFocusDirection::Next; 3],
+        &[acacia_ui_api::UIFocusDirection::Next; 3],
     );
     assert_eq!(
         walked,
@@ -65,14 +65,14 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
     let only = node_index(&world, canvas, "#only");
 
     assert!(
-        move_focus(&mut world, canvas, acacia_ui_api::UiFocusDirection::Next).is_some(),
+        move_focus(&mut world, canvas, acacia_ui_api::UIFocusDirection::Next).is_some(),
         "the first move should enter the walk"
     );
     assert_eq!(focused(&world, canvas), Some(only));
 
     world.resource_mut::<acacia_events::EngineEventQueue>().begin_frame();
     assert_eq!(
-        move_focus(&mut world, canvas, acacia_ui_api::UiFocusDirection::Next),
+        move_focus(&mut world, canvas, acacia_ui_api::UIFocusDirection::Next),
         None,
         "wrapping onto the element that already holds focus is not a move"
     );
@@ -102,22 +102,22 @@ div { width: 40px; height: 40px; }
     let c = node_index(&world, canvas, "#c");
     let d = node_index(&world, canvas, "#d");
 
-    assert!(move_focus(&mut world, canvas, acacia_ui_api::UiFocusDirection::Next).is_some());
+    assert!(move_focus(&mut world, canvas, acacia_ui_api::UIFocusDirection::Next).is_some());
     assert_eq!(focused(&world, canvas), Some(a));
 
-    assert!(move_focus(&mut world, canvas, acacia_ui_api::UiFocusDirection::Right).is_some());
+    assert!(move_focus(&mut world, canvas, acacia_ui_api::UIFocusDirection::Right).is_some());
     assert_eq!(focused(&world, canvas), Some(d));
 
-    assert!(move_focus(&mut world, canvas, acacia_ui_api::UiFocusDirection::Left).is_some());
+    assert!(move_focus(&mut world, canvas, acacia_ui_api::UIFocusDirection::Left).is_some());
     assert_eq!(focused(&world, canvas), Some(a));
 
-    assert!(move_focus(&mut world, canvas, acacia_ui_api::UiFocusDirection::Down).is_some());
+    assert!(move_focus(&mut world, canvas, acacia_ui_api::UIFocusDirection::Down).is_some());
     assert_eq!(focused(&world, canvas), Some(c));
 
     // Jump back to #d via sequential moves, then check nav-up: #b.
-    assert!(move_focus(&mut world, canvas, acacia_ui_api::UiFocusDirection::Next).is_some());
+    assert!(move_focus(&mut world, canvas, acacia_ui_api::UIFocusDirection::Next).is_some());
     assert_eq!(focused(&world, canvas), Some(d));
-    assert!(move_focus(&mut world, canvas, acacia_ui_api::UiFocusDirection::Up).is_some());
+    assert!(move_focus(&mut world, canvas, acacia_ui_api::UIFocusDirection::Up).is_some());
     assert_eq!(focused(&world, canvas), Some(b));
 }
 
@@ -167,8 +167,8 @@ fn sortable_header_and_item_key_parent_rules_gate_focusability() {
         let state = store.get_mut(canvas).unwrap();
         crate::replace_presentation_collection(
             state,
-            acacia_ui_api::UiCollectionId::from_name("rows"),
-            vec![crate::UiCollectionRecord::new(
+            acacia_ui_api::UICollectionId::from_name("rows"),
+            vec![crate::UICollectionRecord::new(
                 crate::UISelectionKey::Integer(1),
                 Vec::new(),
             )],
@@ -226,13 +226,13 @@ html, body { margin: 0; padding: 0; position: relative; width: 200px; height: 10
     let left = node_index(&world, canvas, "#left");
     let right = node_index(&world, canvas, "#right");
 
-    assert!(move_focus(&mut world, canvas, acacia_ui_api::UiFocusDirection::Next).is_some());
+    assert!(move_focus(&mut world, canvas, acacia_ui_api::UIFocusDirection::Next).is_some());
     assert_eq!(focused(&world, canvas), Some(left));
-    assert!(move_focus(&mut world, canvas, acacia_ui_api::UiFocusDirection::Left).is_none());
+    assert!(move_focus(&mut world, canvas, acacia_ui_api::UIFocusDirection::Left).is_none());
     assert_eq!(focused(&world, canvas), Some(left));
 
-    assert!(move_focus(&mut world, canvas, acacia_ui_api::UiFocusDirection::Right).is_some());
+    assert!(move_focus(&mut world, canvas, acacia_ui_api::UIFocusDirection::Right).is_some());
     assert_eq!(focused(&world, canvas), Some(right));
-    assert!(move_focus(&mut world, canvas, acacia_ui_api::UiFocusDirection::Left).is_some());
+    assert!(move_focus(&mut world, canvas, acacia_ui_api::UIFocusDirection::Left).is_some());
     assert_eq!(focused(&world, canvas), Some(left));
 }

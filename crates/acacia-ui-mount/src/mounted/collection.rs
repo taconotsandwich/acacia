@@ -7,7 +7,7 @@
 //! so a store that exists is a store that agrees with the tree beside it.
 
 use super::compiled::UICollectionView;
-use acacia_ui_api::{UiCollectionFieldId, UiCollectionId};
+use acacia_ui_api::{UICollectionFieldId, UICollectionId};
 
 use super::{MountedUIInstance, UISelectionKey};
 use crate::presentation::UIBindingValue;
@@ -17,18 +17,18 @@ use crate::presentation::UIBindingValue;
 /// The key is carried beside the fields rather than being one of them, so a
 /// record's identity never depends on a value a caller may rewrite.
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
-pub struct UiCollectionRecord {
+pub struct UICollectionRecord {
     /// What names this record, for as long as it is in the collection.
     pub key: UISelectionKey,
     /// The parent record in a hierarchy; absent records are roots.
     pub parent: Option<UISelectionKey>,
     /// The fields the templates read, by the identity each name derives.
-    pub fields: Vec<(UiCollectionFieldId, UIBindingValue)>,
+    pub fields: Vec<(UICollectionFieldId, UIBindingValue)>,
 }
 
-impl UiCollectionRecord {
+impl UICollectionRecord {
     /// A record with a key and fields.
-    pub fn new(key: UISelectionKey, fields: Vec<(UiCollectionFieldId, UIBindingValue)>) -> Self {
+    pub fn new(key: UISelectionKey, fields: Vec<(UICollectionFieldId, UIBindingValue)>) -> Self {
         Self {
             key,
             parent: None,
@@ -43,7 +43,7 @@ impl UiCollectionRecord {
     }
 
     /// What this record holds for `field`.
-    pub fn field(&self, field: UiCollectionFieldId) -> Option<&UIBindingValue> {
+    pub fn field(&self, field: UICollectionFieldId) -> Option<&UIBindingValue> {
         self.fields
             .iter()
             .find(|(known, _)| *known == field)
@@ -57,13 +57,13 @@ impl UiCollectionRecord {
 /// the collection holds, and only then applied, so a change that names a
 /// record the batch removed earlier is refused rather than half-applied.
 #[derive(Clone, Debug, PartialEq)]
-pub enum UiCollectionChange {
+pub enum UICollectionChange {
     /// Insert a new record after `after`, or at the start when it names none.
     Insert {
         /// The sibling to insert after.
         after: Option<UISelectionKey>,
         /// The record to insert.
-        record: UiCollectionRecord,
+        record: UICollectionRecord,
     },
     /// Replace some fields of an existing record. Fields it does not name keep
     /// what they held.
@@ -71,7 +71,7 @@ pub enum UiCollectionChange {
         /// The record to update.
         key: UISelectionKey,
         /// The field values to write.
-        fields: Vec<(UiCollectionFieldId, UIBindingValue)>,
+        fields: Vec<(UICollectionFieldId, UIBindingValue)>,
     },
     /// Move an existing record after `after`, or to the start.
     Move {
@@ -93,7 +93,7 @@ pub enum UiCollectionChange {
 #[derive(Clone, Debug, Default)]
 pub struct UICollectionState {
     /// The records, in the order they are projected.
-    pub records: Vec<UiCollectionRecord>,
+    pub records: Vec<UICollectionRecord>,
 }
 
 /// An opaque, detached copy of an item template parked in a collection view's pool.
@@ -164,7 +164,7 @@ impl ProjectedItem {
 #[derive(Debug, Default)]
 pub(crate) struct UIProjection {
     pub(crate) expanded: Vec<UISelectionKey>,
-    pub(crate) sort: Option<(acacia_ui_api::UiCollectionFieldId, bool)>,
+    pub(crate) sort: Option<(acacia_ui_api::UICollectionFieldId, bool)>,
     pub(crate) table_width: f32,
     pub(crate) selection_anchor: Option<UISelectionKey>,
     pub(crate) rows: super::virtual_list::VirtualRows,
@@ -202,7 +202,7 @@ impl UIProjection {
 #[derive(Debug, Default)]
 pub struct UICollections {
     /// One entry per collection the document projects, in document order.
-    collections: Vec<(UiCollectionId, UICollectionState)>,
+    collections: Vec<(UICollectionId, UICollectionState)>,
     /// One entry per collection view, parallel to the document's view table.
     projections: Vec<UIProjection>,
 }
@@ -211,7 +211,7 @@ impl UICollections {
     /// The store a mount of `document` starts with: every collection it
     /// projects, holding nothing.
     pub fn of(views: &[UICollectionView]) -> Self {
-        let mut collections: Vec<(UiCollectionId, UICollectionState)> = Vec::new();
+        let mut collections: Vec<(UICollectionId, UICollectionState)> = Vec::new();
         for view in views {
             if !collections.iter().any(|(id, _)| *id == view.collection) {
                 collections.push((view.collection, UICollectionState::default()));
@@ -224,7 +224,7 @@ impl UICollections {
     }
 
     /// What the collection `id` holds, when the document projects it.
-    pub fn get(&self, id: UiCollectionId) -> Option<&UICollectionState> {
+    pub fn get(&self, id: UICollectionId) -> Option<&UICollectionState> {
         self.collections
             .iter()
             .find(|(known, _)| *known == id)
@@ -232,7 +232,7 @@ impl UICollections {
     }
 
     /// What the collection `id` holds, to write.
-    pub fn get_mut(&mut self, id: UiCollectionId) -> Option<&mut UICollectionState> {
+    pub fn get_mut(&mut self, id: UICollectionId) -> Option<&mut UICollectionState> {
         self.collections
             .iter_mut()
             .find(|(known, _)| *known == id)
@@ -253,7 +253,7 @@ impl UICollections {
 impl MountedUIInstance {
     /// What the collection `collection` holds, in projected order, or `None`
     /// when this document projects no such collection.
-    pub fn collection_records(&self, collection: UiCollectionId) -> Option<&[UiCollectionRecord]> {
+    pub fn collection_records(&self, collection: UICollectionId) -> Option<&[UICollectionRecord]> {
         self.collections.get(collection).map(|state| state.records.as_slice())
     }
 
@@ -273,8 +273,8 @@ impl MountedUIInstance {
     /// changed what it held.
     pub(crate) fn write_collection_records(
         &mut self,
-        collection: UiCollectionId,
-        records: Vec<UiCollectionRecord>,
+        collection: UICollectionId,
+        records: Vec<UICollectionRecord>,
     ) -> bool {
         let Some(state) = self.collections.get_mut(collection) else {
             return false;

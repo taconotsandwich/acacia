@@ -13,10 +13,10 @@ use std::path::Path;
 
 use acacia_launcher::presentation::list::ProjectRow;
 use acacia_ui_api::{
-    UiActionId, UiActionPayloadData, UiCommandId, UiCommandResultValueData, UiDocumentInstanceId, UiElementId,
-    UiEventId, UiEventPhase,
+    UIActionId, UIActionPayloadData, UICommandId, UICommandResultValueData, UIDocumentInstanceId, UIElementId,
+    UIEventId, UIEventPhase,
 };
-use acacia_ui_script::{UiActionEvent, UiPresentationCommands, UiPresentationSnapshot};
+use acacia_ui_script::{UIActionEvent, UIPresentationCommands, UIPresentationSnapshot};
 use acacia_window::{WindowKeyModifiers, WindowKeyPress};
 
 use crate::commands;
@@ -25,18 +25,18 @@ use crate::state::{LauncherState, Tab};
 #[derive(Clone, Default)]
 pub(crate) struct Keys {
     /// The project row focus is on, when it is on one.
-    row: Option<UiElementId>,
+    row: Option<UIElementId>,
     /// The filter field, once the document has said which element it is.
-    filter: Option<UiElementId>,
+    filter: Option<UIElementId>,
     /// The question that asks the document for the filter field.
-    lookup: Option<UiCommandId>,
+    lookup: Option<UICommandId>,
     /// Whether `/` asked for the filter field and it has not had focus yet.
     find: bool,
 }
 
 impl Keys {
     /// Ask a newly mounted document for its filter field.
-    pub(crate) fn mount(&mut self, commands: &mut UiPresentationCommands, document: UiDocumentInstanceId) {
+    pub(crate) fn mount(&mut self, commands: &mut UIPresentationCommands, document: UIDocumentInstanceId) {
         *self = Self {
             lookup: Some(commands.find_element(document, "project-filter")),
             ..Self::default()
@@ -44,9 +44,9 @@ impl Keys {
     }
 
     /// Take the filter field from the snapshot that answers for it.
-    pub(crate) fn poll(&mut self, snapshot: &UiPresentationSnapshot) {
+    pub(crate) fn poll(&mut self, snapshot: &UIPresentationSnapshot) {
         if let Some(result) = self.lookup.and_then(|lookup| snapshot.result(lookup)) {
-            if let Ok(UiCommandResultValueData::Element(element)) = result.value.data() {
+            if let Ok(UICommandResultValueData::Element(element)) = result.value.data() {
                 self.filter = Some(element);
             }
             self.lookup = None;
@@ -55,9 +55,9 @@ impl Keys {
 
     /// Follow one UI action: focus that lands on a project row selects it,
     /// and `/` asks for the filter field.
-    pub(crate) fn follow(&mut self, state: &mut LauncherState, event: &UiActionEvent) {
+    pub(crate) fn follow(&mut self, state: &mut LauncherState, event: &UIActionEvent) {
         match event.what() {
-            (UiEventId::Focus, UiEventPhase::Start) => {
+            (UIEventId::Focus, UIEventPhase::Start) => {
                 let key = event.item_text_key().filter(|key| {
                     state
                         .controller
@@ -72,12 +72,12 @@ impl Keys {
                     event.source()
                 });
             }
-            (UiEventId::Focus, UiEventPhase::End) if self.row == Some(event.source()) => {
+            (UIEventId::Focus, UIEventPhase::End) if self.row == Some(event.source()) => {
                 self.row = None;
             }
             _ => {
-                if let Some(UiActionPayloadData::Command(command)) = event.payload()
-                    && command.action == UiActionId::from_name("--focus-filter")
+                if let Some(UIActionPayloadData::Command(command)) = event.payload()
+                    && command.action == UIActionId::from_name("--focus-filter")
                 {
                     self.find = true;
                 }
@@ -92,7 +92,7 @@ impl Keys {
         &mut self,
         state: &mut LauncherState,
         presses: &[WindowKeyPress],
-        focused: Option<UiElementId>,
+        focused: Option<UIElementId>,
     ) {
         let accelerator = WindowKeyModifiers {
             meta: cfg!(target_os = "macos"),
@@ -135,7 +135,7 @@ impl Keys {
 
     /// Focus the filter field when `/` asked for it and the document has said
     /// which element it is.
-    pub(crate) fn focus(&mut self, commands: &mut UiPresentationCommands) {
+    pub(crate) fn focus(&mut self, commands: &mut UIPresentationCommands) {
         if let Some(filter) = self.filter.filter(|_| self.find) {
             commands.focus(filter);
             self.find = false;

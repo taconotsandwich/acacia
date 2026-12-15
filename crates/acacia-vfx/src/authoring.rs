@@ -6,7 +6,7 @@
 //! a VFX camera's render texture target.
 
 use acacia_api_desc::DescriptorKey;
-use acacia_ui_api::{UiAuthoringEntryKind, UiAuthoringFragment};
+use acacia_ui_api::{UIAuthoringEntryKind, UIAuthoringFragment};
 
 /// The owner key every VFX UI authoring entry is filed under.
 pub const VFX_AUTHORING_OWNER: &str = "acacia-vfx";
@@ -28,16 +28,16 @@ pub(crate) const VFX_ATTRIBUTES: &[&str] = &["camera"];
 /// # Panics
 ///
 /// Panics when a name here is not a valid descriptor key.
-pub fn vfx_authoring_fragment() -> UiAuthoringFragment {
+pub fn vfx_authoring_fragment() -> UIAuthoringFragment {
     let owner = DescriptorKey::new(VFX_AUTHORING_OWNER).expect("vfx owner key");
     let extension = DescriptorKey::new(VFX_RUNTIME_EXTENSION).expect("vfx extension key");
-    let mut fragment = UiAuthoringFragment::new(owner, VFX_AUTHORING_SCHEMA_VERSION)
+    let mut fragment = UIAuthoringFragment::new(owner, VFX_AUTHORING_SCHEMA_VERSION)
         .with_runtime_extension(extension)
-        .package_entry(UiAuthoringEntryKind::Element, "acacia-vfx", VFX_SUITE)
+        .package_entry(UIAuthoringEntryKind::Element, "acacia-vfx", VFX_SUITE)
         .expect("acacia-vfx is a descriptor name");
     for attribute in VFX_ATTRIBUTES {
         fragment = fragment
-            .package_entry(UiAuthoringEntryKind::Attribute, *attribute, VFX_SUITE)
+            .package_entry(UIAuthoringEntryKind::Attribute, *attribute, VFX_SUITE)
             .expect("vfx attribute names are descriptor names");
     }
     fragment

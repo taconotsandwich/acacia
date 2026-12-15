@@ -68,7 +68,7 @@ impl EditorShell {
             }
         }
         if let Some(result) = self.command(
-            acacia_ui_api::UiActionId::from_name(&format!("--{action}")),
+            acacia_ui_api::UIActionId::from_name(&format!("--{action}")),
             cx,
             session,
             metrics,
@@ -146,13 +146,13 @@ impl EditorShell {
 
     pub(super) fn command(
         &mut self,
-        action: acacia_ui_api::UiActionId,
+        action: acacia_ui_api::UIActionId,
         cx: &mut ScriptCtx,
         session: &SessionHandle,
         metrics: Option<acacia_editor_host::render_coordinator::tick::EditorSurfaceMetrics>,
     ) -> Option<Result<(), crate::actions::ShellActionError>> {
         let window = cx
-            .resource::<UiPresentationSnapshot>()
+            .resource::<UIPresentationSnapshot>()
             .and_then(|snapshot| {
                 snapshot
                     .element(self.elements.get("dock-area")?)?
@@ -173,7 +173,7 @@ impl EditorShell {
         {
             return Some(Ok(()));
         }
-        if action == acacia_ui_api::UiActionId::from_name("--save") {
+        if action == acacia_ui_api::UIActionId::from_name("--save") {
             // Slint posts every save's outcome as a main window toast
             // (`app/project_actions/world.rs` 58-71). The session's failure
             // already reads "Save failed: ...", so it is not prefixed again.
@@ -191,13 +191,13 @@ impl EditorShell {
             if let Some(mut platform) = cx.resource_mut::<EditorPlatform>() {
                 platform.notifications.push(notification);
             }
-            if let Some(mut commands) = cx.resource_mut::<UiPresentationCommands>() {
+            if let Some(mut commands) = cx.resource_mut::<UIPresentationCommands>() {
                 self.follow_up
                     .request(&mut commands, "the save notification shows on the next frame");
             }
             return Some(Ok(()));
         }
-        if action == acacia_ui_api::UiActionId::from_name("--add-component") {
+        if action == acacia_ui_api::UIActionId::from_name("--add-component") {
             self.inspector.open_components();
             return Some(Ok(()));
         }
@@ -207,7 +207,7 @@ impl EditorShell {
             ("--inspector-open-asset", "asset-open"),
             ("--inspector-reimport-asset", "asset-reimport"),
         ] {
-            if action == acacia_ui_api::UiActionId::from_name(name) {
+            if action == acacia_ui_api::UIActionId::from_name(name) {
                 return Some(asset_actions::execute(key, session).map(|request| {
                     if let (Some(request), Some(mut platform)) = (request, cx.resource_mut::<EditorPlatform>()) {
                         platform.requests.push(request);
@@ -221,11 +221,11 @@ impl EditorShell {
         {
             return Some(Ok(()));
         }
-        if action == acacia_ui_api::UiActionId::from_name("--command-palette") {
+        if action == acacia_ui_api::UIActionId::from_name("--command-palette") {
             self.open_command_palette(cx, session, window);
             return Some(Ok(()));
         }
-        if action == acacia_ui_api::UiActionId::from_name("--open-notifications") {
+        if action == acacia_ui_api::UIActionId::from_name("--open-notifications") {
             self.notifications.clear_unread();
             if let Some(mut dock) = cx.resource_mut::<EditorDock>() {
                 dock.requests.push(dock::DockRequest {
@@ -235,7 +235,7 @@ impl EditorShell {
             }
             return Some(Ok(()));
         }
-        if action == acacia_ui_api::UiActionId::from_name("--open-build") {
+        if action == acacia_ui_api::UIActionId::from_name("--open-build") {
             let snapshot = session.read();
             let capabilities = acacia_editor::project_capabilities::editor_package_capabilities_for_project(
                 std::path::Path::new(&snapshot.snapshot.project_path),

@@ -15,7 +15,7 @@ use acacia_editor_host::session_thread::{SessionHandle, SessionThread};
 use acacia_editor_ui::thumbnails::{EditorThumbnails, ThumbnailTarget};
 use acacia_loader::Handle;
 use acacia_rendering_editor::viewport::ViewportRenderer;
-use acacia_ui_mount::{MountedUIInstance, UIDocumentStore, UiCanvas};
+use acacia_ui_mount::{MountedUIInstance, UICanvas, UIDocumentStore};
 use acacia_ui_paint::UIDynamicImageSources;
 use acacia_window::PRIMARY_WINDOW_ID;
 
@@ -59,11 +59,11 @@ fn tiles_world(handle: SessionHandle) -> (World, Entity) {
     let document = acacia_ui_compiler::compile_ui_document("tests/tiles.html", TILES, &manifest)
         .unwrap_or_else(|errors| panic!("test markup must compile:\n{errors}"));
     let mut world = World::new();
-    world.register_component::<UiCanvas>("UiCanvas");
+    world.register_component::<UICanvas>("UICanvas");
     let canvas = world.spawn();
     world.add_component(
         canvas,
-        UiCanvas {
+        UICanvas {
             document: Handle::new(AssetId::new()),
             mode: acacia_ui_mount::RenderMode::ScreenSpaceOverlay,
             scale_mode: acacia_ui_mount::CanvasScaleMode::ConstantPixelSize,

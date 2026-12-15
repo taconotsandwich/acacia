@@ -5,8 +5,8 @@ use acacia_audio_event_model::{
     child_options::ChildOptions, music_switch::MusicRuleMatch, music_switch::MusicSwitchContainer, switch::SwitchCase,
     switch::SwitchContainer,
 };
-use acacia_editor_rs::ui::presentation::UiActionEvent;
-use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
+use acacia_editor_rs::ui::presentation::UIActionEvent;
+use acacia_editor_rs::ui::{UIEventId, UIEventPhase};
 
 use acacia_audio_session_editor::audio_panel;
 use acacia_audio_session_editor::document::{AudioPanel, Diagnostic, PanelError, PanelHost, action_text};
@@ -286,10 +286,10 @@ impl AudioPanel for SwitchPanel {
         show(host, &event)
     }
 
-    fn action(&mut self, host: &mut PanelHost<'_>, action: UiActionEvent<'_>) -> Result<(), PanelError> {
+    fn action(&mut self, host: &mut PanelHost<'_>, action: UIActionEvent<'_>) -> Result<(), PanelError> {
         let id = action.authored_id()?;
         let text = action_text(&action)?;
-        let clicked = action.event.what() == (UiEventId::Click, UiEventPhase::End);
+        let clicked = action.event.what() == (UIEventId::Click, UIEventPhase::End);
         match (id, &text) {
             (RENAME_FROM, Some(text)) => text.clone_into(&mut self.rename_from),
             (RENAME_TO, Some(text)) => text.clone_into(&mut self.rename_to),

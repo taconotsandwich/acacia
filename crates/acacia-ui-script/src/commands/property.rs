@@ -1,16 +1,16 @@
-use super::UiPresentationCommands;
+use super::UIPresentationCommands;
 use acacia_ui_api::{
-    UiCommandId, UiCommandTargetProperty, UiCommandTargetValue, UiElementId, UiPresentationCommandData, UiPropertyId,
-    UiPropertyValue,
+    UICommandId, UICommandTargetProperty, UICommandTargetValue, UIElementId, UIPresentationCommandData, UIPropertyId,
+    UIPropertyValue,
 };
 
-impl UiPresentationCommands {
+impl UIPresentationCommands {
     /// Read one control property of an element.
-    pub(super) fn get_control(&mut self, element: UiElementId, property: UiPropertyId) -> UiCommandId {
+    pub(super) fn get_control(&mut self, element: UIElementId, property: UIPropertyId) -> UICommandId {
         let command = self.claim();
         self.push(
             command,
-            UiPresentationCommandData::ReadControlProperty(UiCommandTargetProperty {
+            UIPresentationCommandData::ReadControlProperty(UICommandTargetProperty {
                 command,
                 element,
                 property,
@@ -21,14 +21,14 @@ impl UiPresentationCommands {
     /// Write one control property of an element.
     pub(super) fn set_control(
         &mut self,
-        element: UiElementId,
-        property: UiPropertyId,
-        value: UiPropertyValue,
-    ) -> UiCommandId {
+        element: UIElementId,
+        property: UIPropertyId,
+        value: UIPropertyValue,
+    ) -> UICommandId {
         let command = self.claim();
         self.push(
             command,
-            UiPresentationCommandData::WriteControlProperty(UiCommandTargetValue {
+            UIPresentationCommandData::WriteControlProperty(UICommandTargetValue {
                 command,
                 element,
                 property,
@@ -38,11 +38,11 @@ impl UiPresentationCommands {
     }
 
     /// Hand one control property of an element back to what it would be unwritten.
-    pub(super) fn clear_control(&mut self, element: UiElementId, property: UiPropertyId) -> UiCommandId {
+    pub(super) fn clear_control(&mut self, element: UIElementId, property: UIPropertyId) -> UICommandId {
         let command = self.claim();
         self.push(
             command,
-            UiPresentationCommandData::ClearControlProperty(UiCommandTargetProperty {
+            UIPresentationCommandData::ClearControlProperty(UICommandTargetProperty {
                 command,
                 element,
                 property,

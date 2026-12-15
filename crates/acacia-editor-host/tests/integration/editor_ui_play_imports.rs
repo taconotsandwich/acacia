@@ -152,9 +152,9 @@ fn bind_hud(session: &mut EditorSession) {
         session.create_node_with_options(Some("Hud"), NewNodeParent::TopLevel, None, NodeDimension::D2);
     assert!(created.is_success(), "{}", created.message);
     let canvas = canvas.unwrap();
-    let attached = session.attach_component_to_node(&canvas, "UiCanvas");
+    let attached = session.attach_component_to_node(&canvas, "UICanvas");
     assert!(attached.is_success(), "{}", attached.message);
-    let bound = session.set_node_component_field(&canvas, "UiCanvas", "Document", &hud);
+    let bound = session.set_node_component_field(&canvas, "UICanvas", "Document", &hud);
     assert!(bound.is_success(), "{}", bound.message);
 }
 

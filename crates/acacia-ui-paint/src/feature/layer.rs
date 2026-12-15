@@ -410,7 +410,7 @@ fn draw_ui_layer_filter(
             };
             let pass = ctx.pass();
             gpu_buffers.record_composite_at(pass, slot, &uniform);
-            let flavours = pipeline_res.composite.for_blend(acacia_ui_api::UiBlendMode::Normal);
+            let flavours = pipeline_res.composite.for_blend(acacia_ui_api::UIBlendMode::Normal);
             pass.set_pipeline(&flavours.plain);
             pass.set_bind_group(0, &bind_group, &[]);
             pass.draw(0..6, 0..1);

@@ -78,7 +78,7 @@ fn replay_with_opacity_scales_alpha() {
             color: [1.0, 1.0, 1.0, 0.6],
             gradient: acacia_ui_paint::NormalizedGradient::normalize(
                 acacia_ui_paint::GradientGeometry::Linear {
-                    angle: acacia_ui_api::UiAngle::ZERO,
+                    angle: acacia_ui_api::UIAngle::ZERO,
                 },
                 &[
                     acacia_ui_paint::GradientStop {
@@ -103,7 +103,7 @@ fn replay_with_opacity_scales_alpha() {
                 color: [1.0, 1.0, 1.0, 1.0],
             },
             placement: acacia_ui_paint::UIImagePlacement::Authored,
-            sampler: acacia_ui_api::UiImageSampler::default(),
+            sampler: acacia_ui_api::UIImageSampler::default(),
         }],
         nine_slices: Vec::new(),
         control_rects: Vec::new(),

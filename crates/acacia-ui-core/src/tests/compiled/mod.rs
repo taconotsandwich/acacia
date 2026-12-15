@@ -1,6 +1,6 @@
 use acacia_binary::typed_payload;
 use acacia_core::Asset;
-use acacia_ui_api::{UiAuthoringDigest, UiBindingId, UiPropertyId, merge_authoring_fragments};
+use acacia_ui_api::{UIAuthoringDigest, UIBindingId, UIPropertyId, merge_authoring_fragments};
 
 use super::{
     COMPILED_UI_DOCUMENT_SCHEMA_VERSION, CompiledBinding, CompiledBindingKind, CompiledBindingSlot,
@@ -22,7 +22,7 @@ const BODY: CompiledNodeId = CompiledNodeId::new(0);
 const LABEL: CompiledNodeId = CompiledNodeId::new(1);
 const TEXT: CompiledNodeId = CompiledNodeId::new(2);
 
-fn digest() -> UiAuthoringDigest {
+fn digest() -> UIAuthoringDigest {
     merge_authoring_fragments(&[core_authoring_fragment()])
         .expect("the core fragment merges")
         .digest()
@@ -56,13 +56,13 @@ fn document_parts(components: &[&str]) -> (CompiledUIDocumentParts, Vec<Compiled
                 instance: None,
                 kind: CompiledNodeKind::Element(CompiledElement {
                     local_id: Some(name),
-                    capture_events: acacia_ui_api::UiEventSet::of(
-                        acacia_ui_api::UiEventId::Focus,
-                        acacia_ui_api::UiEventPhase::Start,
+                    capture_events: acacia_ui_api::UIEventSet::of(
+                        acacia_ui_api::UIEventId::Focus,
+                        acacia_ui_api::UIEventPhase::Start,
                     ),
-                    capture_stop_events: acacia_ui_api::UiEventSet::of(
-                        acacia_ui_api::UiEventId::Click,
-                        acacia_ui_api::UiEventPhase::End,
+                    capture_stop_events: acacia_ui_api::UIEventSet::of(
+                        acacia_ui_api::UIEventId::Click,
+                        acacia_ui_api::UIEventPhase::End,
                     ),
                     ..element(label, vec![TEXT])
                 }),
@@ -111,10 +111,10 @@ fn element(tag: CompiledStringId, children: Vec<CompiledNodeId>) -> CompiledElem
         local_id: None,
         attributes: Vec::new(),
         inline_style: Vec::new(),
-        on_events: acacia_ui_api::UiEventSet::EMPTY,
-        stop_events: acacia_ui_api::UiEventSet::EMPTY,
-        capture_events: acacia_ui_api::UiEventSet::EMPTY,
-        capture_stop_events: acacia_ui_api::UiEventSet::EMPTY,
+        on_events: acacia_ui_api::UIEventSet::EMPTY,
+        stop_events: acacia_ui_api::UIEventSet::EMPTY,
+        capture_events: acacia_ui_api::UIEventSet::EMPTY,
+        capture_stop_events: acacia_ui_api::UIEventSet::EMPTY,
         is_select_picker: false,
         children,
     }
@@ -312,13 +312,13 @@ fn one_authoring_identity_names_one_element() {
 fn bound_parts() -> CompiledUIDocumentParts {
     let mut parts = parts();
     parts.binding_slots = vec![CompiledBindingSlot {
-        id: UiBindingId::from_name("score"),
+        id: UIBindingId::from_name("score"),
         name: parts.local_ids[0].name,
         kind: CompiledBindingKind::Text,
     }];
     parts.bindings = vec![CompiledBinding {
         element: LABEL,
-        target: CompiledBindingTarget::Property(UiPropertyId::TEXT),
+        target: CompiledBindingTarget::Property(UIPropertyId::TEXT),
         slot: 0,
         inverted: false,
     }];
@@ -328,7 +328,7 @@ fn bound_parts() -> CompiledUIDocumentParts {
 #[test]
 fn a_binding_is_reached_by_the_identity_its_name_derives() {
     let document = CompiledUIDocument::new(bound_parts()).expect("the parts describe a document");
-    let score = UiBindingId::from_name("score");
+    let score = UIBindingId::from_name("score");
 
     let slot = document.binding_slot(score).expect("the slot resolves");
     assert_eq!(document.string(slot.name), "score");
@@ -341,7 +341,7 @@ fn a_binding_is_reached_by_the_identity_its_name_derives() {
         "a binding reaches the slot it draws from"
     );
     assert!(
-        document.binding_slot(UiBindingId::from_name("lives")).is_none(),
+        document.binding_slot(UIBindingId::from_name("lives")).is_none(),
         "a name the document never bound reaches nothing"
     );
 
@@ -352,7 +352,7 @@ fn a_binding_is_reached_by_the_identity_its_name_derives() {
 #[test]
 fn a_binding_slot_says_what_its_own_name_says() {
     let mut parts = bound_parts();
-    parts.binding_slots[0].id = UiBindingId::from_name("lives");
+    parts.binding_slots[0].id = UIBindingId::from_name("lives");
     assert_eq!(
         error(parts),
         CompiledUIDocumentError::BindingSlotNotDerived {

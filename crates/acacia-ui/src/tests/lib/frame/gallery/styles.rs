@@ -4,14 +4,14 @@ use acacia_ui_style::{
     property::registry::{descriptor_by_name, longhands, shorthand_longhands},
 };
 
-pub(super) fn run(executed: &mut BTreeSet<(UiAuthoringEntryKind, String)>) {
+pub(super) fn run(executed: &mut BTreeSet<(UIAuthoringEntryKind, String)>) {
     for (name, value) in samples::PROPERTIES {
         declaration(name, value);
-        executed.insert((UiAuthoringEntryKind::Property, (*name).to_owned()));
+        executed.insert((UIAuthoringEntryKind::Property, (*name).to_owned()));
     }
     for (name, value) in samples::SHORTHANDS {
         declaration(name, value);
-        executed.insert((UiAuthoringEntryKind::Shorthand, (*name).to_owned()));
+        executed.insert((UIAuthoringEntryKind::Shorthand, (*name).to_owned()));
     }
     for keyword in samples::KEYWORDS {
         let properties: Vec<_> = longhands()
@@ -25,7 +25,7 @@ pub(super) fn run(executed: &mut BTreeSet<(UiAuthoringEntryKind, String)>) {
         for row in properties {
             declaration(row.name(), keyword);
         }
-        executed.insert((UiAuthoringEntryKind::Keyword, (*keyword).to_owned()));
+        executed.insert((UIAuthoringEntryKind::Keyword, (*keyword).to_owned()));
     }
     super::super::a_rule_under_a_container_condition_reads_the_box_the_layout_measured();
     super::super::a_rule_under_a_condition_reaches_only_the_surfaces_that_answer_it();

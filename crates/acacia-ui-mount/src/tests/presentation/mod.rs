@@ -3,7 +3,7 @@ use acacia_ui_layout::DirtyFlags;
 use acacia_window::PRIMARY_WINDOW_ID;
 
 use super::*;
-use crate::{UISelectionKey, UiBindingId, UiEventId, UiEventPhase, UiFocusDirection};
+use crate::{UIBindingId, UIEventId, UIEventPhase, UIFocusDirection, UISelectionKey};
 
 /// One document, mounted on a constant-pixel overlay canvas. Every test here
 /// addresses what it mounted by identity, so what the canvas is never varies.
@@ -56,7 +56,7 @@ fn node(state: &MountedUIInstance, authored_id: &str) -> u32 {
 
 /// The identity of the element an authored id names. Every entry point on this
 /// surface is addressed by identity; a name is how a test says which one.
-fn handle(state: &MountedUIInstance, authored_id: &str) -> UiElementId {
+fn handle(state: &MountedUIInstance, authored_id: &str) -> UIElementId {
     state
         .element_handle(authored_id)
         .expect("test document authors this id")
@@ -111,9 +111,9 @@ fn a_handle_from_another_mount_is_refused_before_anything_is_written() {
     let foreign = handle(&other, "panel");
     assert_eq!(
         set_presentation_class(&mut state, foreign, "active", true),
-        Err(UiCommandError::UnknownElement)
+        Err(UICommandError::UnknownElement)
     );
-    assert_eq!(presentation_text(&state, foreign), Err(UiCommandError::UnknownElement));
+    assert_eq!(presentation_text(&state, foreign), Err(UICommandError::UnknownElement));
     assert!(
         state.live_nodes().all(|node| node.state().classes.is_none()),
         "a refused mutation must write nothing"
@@ -122,7 +122,7 @@ fn a_handle_from_another_mount_is_refused_before_anything_is_written() {
     remounted.adopt_identity_of(&other);
     assert_eq!(
         presentation_text(&remounted, foreign),
-        Err(UiCommandError::StaleGeneration)
+        Err(UICommandError::StaleGeneration)
     );
 }
 
@@ -137,11 +137,11 @@ fn a_text_write_to_an_element_with_children_is_refused() {
 
     assert_eq!(
         set_presentation_text(&mut state, panel_handle, "flattened"),
-        Err(UiCommandError::TopologyMutation)
+        Err(UICommandError::TopologyMutation)
     );
     assert_eq!(
         presentation_text(&state, panel_handle),
-        Err(UiCommandError::WrongValueKind),
+        Err(UICommandError::WrongValueKind),
         "an element that holds no text slot has no text to answer with"
     );
 
@@ -206,11 +206,11 @@ fn a_state_read_does_not_intern_the_name_and_an_unknown_element_is_refused() {
     );
     assert_eq!(
         presentation_state(&state, foreign, "expanded"),
-        Err(UiCommandError::UnknownElement)
+        Err(UICommandError::UnknownElement)
     );
     assert_eq!(
         set_presentation_state(&mut state, foreign, "expanded", true),
-        Err(UiCommandError::UnknownElement)
+        Err(UICommandError::UnknownElement)
     );
     assert!(
         state.live_nodes().all(|node| node.state().custom_states.is_empty()),
@@ -224,10 +224,10 @@ fn semantic_actions_resolve_from_descendants() {
     let child = node(&state, "child");
     assert_eq!(
         action_id_for_node(state.dom(), child),
-        Some(UiActionId::from_name("--play"))
+        Some(UIActionId::from_name("--play"))
     );
-    assert_ne!(UiActionId::from_name("play"), UiActionId::from_name("load"));
-    assert!(UiActionId::from_name("").is_zero());
+    assert_ne!(UIActionId::from_name("play"), UIActionId::from_name("load"));
+    assert!(UIActionId::from_name("").is_zero());
 
     let unprefixed = mounted(concat!(
         r#"<html><body><div command="show-modal"><span id="builtin"></span></div>"#,
@@ -287,14 +287,14 @@ fn presentation_open_popup_and_open_modal_distinguish_modal_and_idempotence() {
         Ok(false)
     );
 
-    let missing = acacia_ui_api::UiElementId::new(999, 1);
+    let missing = acacia_ui_api::UIElementId::new(999, 1);
     assert_eq!(
         try_presentation_open_popup(&mut state, None, canvas, missing, None),
-        Err(UiCommandError::UnknownElement)
+        Err(UICommandError::UnknownElement)
     );
     assert_eq!(
         try_presentation_open_modal(&mut state, None, canvas, missing, None),
-        Err(UiCommandError::UnknownElement)
+        Err(UICommandError::UnknownElement)
     );
 }
 

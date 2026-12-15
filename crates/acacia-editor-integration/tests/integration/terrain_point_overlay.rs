@@ -23,7 +23,7 @@ use acacia_rendering_editor::viewport::ViewportRenderer;
 use acacia_terrain::terrain2d::{ShapePoint, Terrain2D};
 use acacia_terrain2d_editor as _;
 use acacia_ui_api::{
-    UiActionModifiers, UiActionPayload, UiActionPayloadData, UiEventId, UiEventKey, UiEventPhase, UiPropertyId, UiValue,
+    UIActionModifiers, UIActionPayload, UIActionPayloadData, UIEventId, UIEventKey, UIEventPhase, UIPropertyId, UIValue,
 };
 use acacia_ui_mount::{UIActionQueueExt, UIActionSink, UIActionSource, UIDocumentStore};
 use acacia_window::PRIMARY_WINDOW_ID;
@@ -62,9 +62,9 @@ fn type_field(app: &mut App, entity: acacia_core::Entity, source: &acacia_ui_mou
         entity,
         source.clone(),
         0,
-        acacia_ui_api::UiEventKey::input(acacia_ui_api::UiPropertyId::TEXT),
-        acacia_ui_api::UiActionModifiers::EMPTY,
-        acacia_ui_api::UiActionPayload::new(acacia_ui_api::UiActionPayloadData::Value(acacia_ui_api::UiValue::text(
+        acacia_ui_api::UIEventKey::input(acacia_ui_api::UIPropertyId::TEXT),
+        acacia_ui_api::UIActionModifiers::EMPTY,
+        acacia_ui_api::UIActionPayload::new(acacia_ui_api::UIActionPayloadData::Value(acacia_ui_api::UIValue::text(
             value
         )))
     ));
@@ -76,7 +76,7 @@ fn submit_field(app: &mut App, entity: acacia_core::Entity, source: acacia_ui_mo
         app,
         entity,
         source,
-        acacia_ui_api::UiEventId::Submit.at(acacia_ui_api::UiEventPhase::End),
+        acacia_ui_api::UIEventId::Submit.at(acacia_ui_api::UIEventPhase::End),
     );
 }
 
@@ -84,7 +84,7 @@ fn finish_field(
     app: &mut App,
     entity: acacia_core::Entity,
     source: acacia_ui_mount::UIActionSource,
-    key: acacia_ui_api::UiEventKey,
+    key: acacia_ui_api::UIEventKey,
 ) {
     let stream = app.world.resource_mut::<acacia_events::EngineEventQueue>();
     stream.begin_frame();
@@ -93,11 +93,11 @@ fn finish_field(
         source,
         0,
         key,
-        acacia_ui_api::UiActionModifiers::EMPTY,
-        acacia_ui_api::UiActionPayload::new(acacia_ui_api::UiActionPayloadData::Command(
-            acacia_ui_api::UiActionCommand {
-                action: acacia_ui_api::UiActionId::from_name("submit"),
-                argument: acacia_ui_api::UiOptionValue::none()
+        acacia_ui_api::UIActionModifiers::EMPTY,
+        acacia_ui_api::UIActionPayload::new(acacia_ui_api::UIActionPayloadData::Command(
+            acacia_ui_api::UIActionCommand {
+                action: acacia_ui_api::UIActionId::from_name("submit"),
+                argument: acacia_ui_api::UIOptionValue::none()
             }
         ))
     ));
@@ -351,9 +351,9 @@ fn point_overlay_edits_height_and_corner_of_the_selected_point() {
         canvas,
         source,
         0,
-        UiEventKey::change(UiPropertyId::VALUE),
-        UiActionModifiers::EMPTY,
-        UiActionPayload::new(UiActionPayloadData::Value(UiValue::boolean(false)))
+        UIEventKey::change(UIPropertyId::VALUE),
+        UIActionModifiers::EMPTY,
+        UIActionPayload::new(UIActionPayloadData::Value(UIValue::boolean(false)))
     ));
     run_until_idle(&mut editor.app);
     assert!(!editor.points()[0].corner);

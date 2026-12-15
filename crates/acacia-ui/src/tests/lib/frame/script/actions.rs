@@ -3,14 +3,14 @@
 // -----------------------------------------------------------------------
 
 use acacia_ui_api::{
-    UiActionModifiers, UiActionPayload, UiActionPayloadData, UiEventId, UiEventKey, UiEventPhase,
-    UiPropertyId,
+    UIActionModifiers, UIActionPayload, UIActionPayloadData, UIEventId, UIEventKey, UIEventPhase,
+    UIPropertyId,
 };
 
 use acacia_ui_mount::action_events::UI_RETAINED_ACTION_FRAMES;
 
 /// Report one action on the stream the way the input pass reports one.
-fn push_click(world: &mut World, canvas: Entity, source: UiElementId) {
+fn push_click(world: &mut World, canvas: Entity, source: UIElementId) {
     let pushed = world.resource_mut::<acacia_events::EngineEventQueue>().push_ui_action(
         canvas,
         acacia_ui_mount::UIActionSource {
@@ -19,15 +19,15 @@ fn push_click(world: &mut World, canvas: Entity, source: UiElementId) {
             ..Default::default()
         },
         WINDOW,
-        UiEventId::Click.at(UiEventPhase::End),
-        UiActionModifiers::EMPTY,
-        UiActionPayload::new(UiActionPayloadData::Pointer(facts())),
+        UIEventId::Click.at(UIEventPhase::End),
+        UIActionModifiers::EMPTY,
+        UIActionPayload::new(UIActionPayloadData::Pointer(facts())),
     );
     assert!(pushed, "the stream accepts a well-formed action");
 }
 
 /// Report one text action carrying `text`.
-fn push_text(world: &mut World, canvas: Entity, source: UiElementId, text: &str) {
+fn push_text(world: &mut World, canvas: Entity, source: UIElementId, text: &str) {
     let queue = world.resource_mut::<acacia_events::EngineEventQueue>();
     let mut sink = acacia_ui_mount::action_events::UIActionSink::new(queue);
     let text = sink
@@ -41,17 +41,17 @@ fn push_text(world: &mut World, canvas: Entity, source: UiElementId, text: &str)
             ..Default::default()
         },
         WINDOW,
-        UiEventKey::change(UiPropertyId::TEXT),
-        UiActionModifiers::EMPTY,
-        UiActionPayload::new(UiActionPayloadData::Value(UiValue::text(text))),
+        UIEventKey::change(UIPropertyId::TEXT),
+        UIActionModifiers::EMPTY,
+        UIActionPayload::new(UIActionPayloadData::Value(UIValue::text(text))),
     );
     assert!(pushed, "the stream accepts a well-formed action");
 }
 
 /// The actions a script's `Update` would read this frame.
-fn published(world: &World) -> Vec<UiActionEvent> {
+fn published(world: &World) -> Vec<UIActionEvent> {
     world
-        .read_events::<UiActionEvent>()
+        .read_events::<UIActionEvent>()
         .map(|events| events.to_vec())
         .unwrap_or_default()
 }
@@ -79,9 +79,9 @@ fn row_context_survives_retirement_of_the_producing_frame() {
             ..Default::default()
         },
         WINDOW,
-        UiEventKey::change(UiPropertyId::TEXT),
-        UiActionModifiers::EMPTY,
-        UiActionPayload::new(UiActionPayloadData::Value(UiValue::text(text)))
+        UIEventKey::change(UIPropertyId::TEXT),
+        UIActionModifiers::EMPTY,
+        UIActionPayload::new(UIActionPayloadData::Value(UIValue::text(text)))
     ));
     ui_script_action_publish_system(&mut world);
     let events = published(&world);
@@ -117,7 +117,7 @@ fn an_action_produced_this_frame_is_readable_in_this_frame() {
 
     let events = published(&world);
     assert_eq!(events.len(), 1, "the frame's own action is readable in it");
-    assert_eq!(events[0].what(), (UiEventId::Click, UiEventPhase::End));
+    assert_eq!(events[0].what(), (UIEventId::Click, UIEventPhase::End));
     assert_eq!(events[0].source(), go);
     assert_eq!(events[0].canvas, canvas);
     assert_eq!(events[0].window(), WINDOW);
@@ -170,7 +170,7 @@ fn several_actions_arrive_in_the_order_the_stream_produced_them() {
     ui_script_action_publish_system(&mut world);
 
     let events = published(&world);
-    let sources: Vec<UiElementId> = events.iter().map(UiActionEvent::source).collect();
+    let sources: Vec<UIElementId> = events.iter().map(UIActionEvent::source).collect();
     assert_eq!(sources, [go, switch]);
     assert!(
         events[0].sequence() < events[1].sequence(),
@@ -203,7 +203,7 @@ fn an_action_carries_its_text_in_an_arena_of_its_own() {
             .resource::<acacia_events::EngineEventQueue>()
             .ui_actions()
             .iter()
-            .any(|record| record.event.edited() == Some(UiPropertyId::TEXT)),
+            .any(|record| record.event.edited() == Some(UIPropertyId::TEXT)),
         "the producing frame has left the retained window"
     );
     assert_eq!(

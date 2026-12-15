@@ -23,7 +23,7 @@ pub fn ui_document_target_asset(snapshot: &EditorPanelSnapshot) -> Option<&Asset
                 .find(|node| node.id == snapshot.inspector_target_id)?;
             let document_id = node
                 .components
-                .get("UiCanvas")
+                .get("UICanvas")
                 .and_then(acacia_binary::Value::as_table)
                 .and_then(|table| table.get("Document"))
                 .and_then(acacia_binary::Value::as_str)

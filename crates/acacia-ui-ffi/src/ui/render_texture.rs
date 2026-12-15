@@ -20,7 +20,7 @@ pub extern "C" fn acacia_ui_element_render_texture_set(
     acacia_ffi_abi::guard(|| {
         set_image(
             canvas_entity,
-            acacia_ui_api::UiElementId::new(element_slot, element_generation),
+            acacia_ui_api::UIElementId::new(element_slot, element_generation),
             (texture != 0).then_some(acacia_ui_mount::UIElementImage::RenderTexture(texture)),
         )
     })
@@ -44,7 +44,7 @@ pub extern "C" fn acacia_ui_element_texture_set(
     acacia_ffi_abi::guard(|| {
         set_image(
             canvas_entity,
-            acacia_ui_api::UiElementId::new(element_slot, element_generation),
+            acacia_ui_api::UIElementId::new(element_slot, element_generation),
             (texture != 0).then_some(acacia_ui_mount::UIElementImage::Texture(texture)),
         )
     })
@@ -52,7 +52,7 @@ pub extern "C" fn acacia_ui_element_texture_set(
 
 fn set_image(
     canvas_entity: FfiEntity,
-    element: acacia_ui_api::UiElementId,
+    element: acacia_ui_api::UIElementId,
     image: Option<acacia_ui_mount::UIElementImage>,
 ) -> StatusCode {
     match with_world_mut(|world| {

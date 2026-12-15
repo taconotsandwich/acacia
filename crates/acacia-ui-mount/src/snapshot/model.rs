@@ -1,8 +1,8 @@
-use acacia_ui_api::{UiCollectionFieldId, UiCollectionId};
+use acacia_ui_api::{UICollectionFieldId, UICollectionId};
 use acacia_ui_core::compiled::CompiledNodeId;
 use serde::{Deserialize, Serialize};
 
-use crate::{MountedSelection, UIBindingValue, UISelectionKey, UiCollectionRecord};
+use crate::{MountedSelection, UIBindingValue, UICollectionRecord, UISelectionKey};
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum Address {
@@ -20,7 +20,7 @@ pub struct Snapshot {
     pub document: Vec<u8>,
     pub document_key: Option<String>,
     pub bindings: Vec<Option<UIBindingValue>>,
-    pub collections: Vec<(UiCollectionId, Vec<UiCollectionRecord>)>,
+    pub collections: Vec<(UICollectionId, Vec<UICollectionRecord>)>,
     pub projections: Vec<Projection>,
     pub nodes: Vec<Node>,
     pub popups: Vec<Popup>,
@@ -39,7 +39,7 @@ pub struct Projection {
     pub view: CompiledNodeId,
     pub expanded: Vec<UISelectionKey>,
     pub selection_anchor: Option<UISelectionKey>,
-    pub sort: Option<(UiCollectionFieldId, bool)>,
+    pub sort: Option<(UICollectionFieldId, bool)>,
     pub heights: Vec<(UISelectionKey, f32)>,
     pub viewport: [f32; 2],
     pub gap: f32,

@@ -31,7 +31,7 @@ pub fn context_click_opens_at_the_pointer_without_dismissing_its_own_menu() {
     report_pointer(&mut world, PRIMARY_WINDOW_ID, [180.0, 90.0], &[]);
     report_pointer(&mut world, PRIMARY_WINDOW_ID, [180.0, 90.0], &["LeftButton"]);
     assert!(!up(&world, canvas, menu));
-    assert_eq!(closed(&world), vec![(menu, acacia_ui_api::UiPopupReason::ClickAway)]);
+    assert_eq!(closed(&world), vec![(menu, acacia_ui_api::UIPopupReason::ClickAway)]);
 }
 
 /// A menu with no room on its side is pushed back inside the window over
@@ -46,10 +46,10 @@ pub fn a_menu_without_room_is_clamped_into_the_window_rather_than_flipped() {
         node_index(&world, canvas, "#menu-flip"),
         node_index(&world, canvas, "#dialog"),
     );
-    let side = |side| acacia_ui_api::UiPopupPlacement {
+    let side = |side| acacia_ui_api::UIPopupPlacement {
         side,
-        alignment: acacia_ui_api::UiPopupAlignment::Start,
-        offset: acacia_ui_api::UiLengthPercentage::px(5.0),
+        alignment: acacia_ui_api::UIPopupAlignment::Start,
+        offset: acacia_ui_api::UILengthPercentage::px(5.0),
     };
     let origin = |world: &mut World, node, point, placement| {
         {
@@ -68,8 +68,8 @@ pub fn a_menu_without_room_is_clamped_into_the_window_rather_than_flipped() {
         store.get(canvas).unwrap().popups.entry(node).unwrap().origin()
     };
     let (bottom, right) = (
-        side(acacia_ui_api::UiPopupSide::Bottom),
-        side(acacia_ui_api::UiPopupSide::Right),
+        side(acacia_ui_api::UIPopupSide::Bottom),
+        side(acacia_ui_api::UIPopupSide::Right),
     );
     assert_eq!(
         origin(&mut world, menu, [190.0, 90.0], bottom),
@@ -132,7 +132,7 @@ pub fn authored_dialog_submission_closes_and_restores_focus() {
     hold_keys(&mut world, &["Enter"]);
     settle(&mut world);
     assert!(!up(&world, canvas, dialog));
-    assert!(addressed(&world, (UiEventId::Submit, UiEventPhase::End)).contains(&(canvas, dialog)));
+    assert!(addressed(&world, (UIEventId::Submit, UIEventPhase::End)).contains(&(canvas, dialog)));
     assert_eq!(
         world.resource::<UIDocumentStore>().get(canvas).unwrap().focused_node,
         Some(opener)

@@ -23,7 +23,7 @@ fn a_title_owns_one_hint_popover_styled_as_its_tooltip_pseudo_element() {
     assert_eq!(authored::anchor(&state, hint), Some(UIPopupAnchor::Element(save)));
     assert_eq!(
         authored::placement(state.view(), hint).side,
-        acacia_ui_api::UiPopupSide::Top
+        acacia_ui_api::UIPopupSide::Top
     );
     let style = state.view().style(hint);
     assert!((style.color.r - 1.0).abs() < 1e-4, "the owner's ::-acacia-tooltip rule");

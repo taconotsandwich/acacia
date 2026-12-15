@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
 use acacia_core::{Entity, Resource};
-use acacia_ui_api::UiElementId;
+use acacia_ui_api::UIElementId;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SurfaceKind {
@@ -33,7 +33,7 @@ impl SurfaceKind {
 #[derive(Clone, Copy)]
 pub struct SurfaceTarget {
     pub canvas: Entity,
-    pub element: UiElementId,
+    pub element: UIElementId,
     pub kind: SurfaceKind,
     pub width: f32,
     pub height: f32,

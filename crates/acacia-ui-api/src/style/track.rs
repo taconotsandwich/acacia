@@ -3,15 +3,15 @@
 
 use crate::abi::{AbiDecodeError, AbiPayload4, abi_is_zeroed};
 
-use super::units::UiLengthPercentage;
+use super::units::UILengthPercentage;
 
 crate::abi_union! {
     /// How many times a `Repeat` track repeats its child range.
-    pub struct UiTrackRepeat {
-        /// Which repetition rule a [`UiTrackRepeat`] carries.
-        kind: UiTrackRepeatKind,
+    pub struct UITrackRepeat {
+        /// Which repetition rule a [`UITrackRepeat`] carries.
+        kind: UITrackRepeatKind,
         /// Decoded repetition rule.
-        data: UiTrackRepeatData,
+        data: UITrackRepeatData,
         payload: AbiPayload4<4>,
         variants {
             /// An explicit, nonzero repetition count.
@@ -24,21 +24,21 @@ crate::abi_union! {
     }
 }
 
-impl UiTrackRepeat {
+impl UITrackRepeat {
     /// The canonical zero repetition, used by every non-`Repeat` track.
     pub fn zeroed() -> Self {
-        Self::new(UiTrackRepeatData::Count(0))
+        Self::new(UITrackRepeatData::Count(0))
     }
 
     /// An explicit repetition count.
     pub fn count(count: u32) -> Self {
-        Self::new(UiTrackRepeatData::Count(count))
+        Self::new(UITrackRepeatData::Count(count))
     }
 }
 
 crate::abi_enum! {
     /// How one grid track is sized.
-    pub enum UiTrackKind {
+    pub enum UITrackKind {
         /// Sized by its content, growing to fill free space.
         Auto = 0,
         /// Sized to the minimum content contribution.
@@ -64,11 +64,11 @@ crate::abi_record! {
     /// `first_child` and `child_count` address the same flat list the track
     /// itself lives in: `MinMax` names exactly two children and `Repeat` names
     /// the range it repeats. Fields the active kind does not use are zero.
-    pub struct UiTrack {
+    pub struct UITrack {
         /// How the track is sized.
-        pub kind: UiTrackKind,
+        pub kind: UITrackKind,
         /// Explicit size, for `Length` and `FitContent`.
-        pub value: UiLengthPercentage,
+        pub value: UILengthPercentage,
         /// Free-space fraction, for `Fraction`.
         pub scalar: f32,
         /// Index of the first child track, for `MinMax` and `Repeat`.
@@ -76,54 +76,54 @@ crate::abi_record! {
         /// Number of child tracks, for `MinMax` and `Repeat`.
         pub child_count: u32,
         /// Repetition rule, for `Repeat`.
-        pub repeat: UiTrackRepeat,
+        pub repeat: UITrackRepeat,
     }
     validate(this) {
-        let uses_value = matches!(this.kind, UiTrackKind::Length | UiTrackKind::FitContent);
-        let uses_scalar = matches!(this.kind, UiTrackKind::Fraction);
-        let uses_children = matches!(this.kind, UiTrackKind::MinMax | UiTrackKind::Repeat);
-        let uses_repeat = matches!(this.kind, UiTrackKind::Repeat);
+        let uses_value = matches!(this.kind, UITrackKind::Length | UITrackKind::FitContent);
+        let uses_scalar = matches!(this.kind, UITrackKind::Fraction);
+        let uses_children = matches!(this.kind, UITrackKind::MinMax | UITrackKind::Repeat);
+        let uses_repeat = matches!(this.kind, UITrackKind::Repeat);
 
         if !uses_value && !abi_is_zeroed(&this.value) {
             return Err(AbiDecodeError::ReservedNotZero {
-                record: "UiTrack",
+                record: "UITrack",
                 field: "value",
             });
         }
         if !uses_scalar && this.scalar != 0.0 {
             return Err(AbiDecodeError::ReservedNotZero {
-                record: "UiTrack",
+                record: "UITrack",
                 field: "scalar",
             });
         }
         if !uses_children && (this.first_child != 0 || this.child_count != 0) {
             return Err(AbiDecodeError::ReservedNotZero {
-                record: "UiTrack",
+                record: "UITrack",
                 field: "first_child",
             });
         }
         if !uses_repeat && !abi_is_zeroed(&this.repeat) {
             return Err(AbiDecodeError::ReservedNotZero {
-                record: "UiTrack",
+                record: "UITrack",
                 field: "repeat",
             });
         }
-        if matches!(this.kind, UiTrackKind::MinMax) && this.child_count != 2 {
+        if matches!(this.kind, UITrackKind::MinMax) && this.child_count != 2 {
             return Err(AbiDecodeError::OutOfRange {
-                record: "UiTrack",
+                record: "UITrack",
                 field: "child_count",
             });
         }
         if uses_repeat {
             if this.child_count == 0 {
                 return Err(AbiDecodeError::OutOfRange {
-                    record: "UiTrack",
+                    record: "UITrack",
                     field: "child_count",
                 });
             }
-            if this.repeat.data()? == UiTrackRepeatData::Count(0) {
+            if this.repeat.data()? == UITrackRepeatData::Count(0) {
                 return Err(AbiDecodeError::OutOfRange {
-                    record: "UiTrack",
+                    record: "UITrack",
                     field: "repeat",
                 });
             }
@@ -131,24 +131,24 @@ crate::abi_record! {
     }
 }
 
-impl UiTrack {
+impl UITrack {
     /// A track with no explicit size, children, or repetition.
-    pub fn simple(kind: UiTrackKind) -> Self {
+    pub fn simple(kind: UITrackKind) -> Self {
         Self {
             kind,
-            value: UiLengthPercentage::ZERO,
+            value: UILengthPercentage::ZERO,
             scalar: 0.0,
             first_child: 0,
             child_count: 0,
-            repeat: UiTrackRepeat::zeroed(),
+            repeat: UITrackRepeat::zeroed(),
         }
     }
 
     /// A track sized by an explicit length or percentage.
-    pub fn length(value: UiLengthPercentage) -> Self {
+    pub fn length(value: UILengthPercentage) -> Self {
         Self {
             value,
-            ..Self::simple(UiTrackKind::Length)
+            ..Self::simple(UITrackKind::Length)
         }
     }
 
@@ -156,7 +156,7 @@ impl UiTrack {
     pub fn fraction(scalar: f32) -> Self {
         Self {
             scalar,
-            ..Self::simple(UiTrackKind::Fraction)
+            ..Self::simple(UITrackKind::Fraction)
         }
     }
 }

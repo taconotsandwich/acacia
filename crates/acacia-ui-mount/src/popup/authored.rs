@@ -13,7 +13,7 @@
 //! about one popup, readable from the document, with no second model of what is
 //! up.
 
-use acacia_ui_api::{UiLengthPercentage, UiLengthPercentageUnit, UiPopupAlignment, UiPopupPlacement, UiPopupSide};
+use acacia_ui_api::{UILengthPercentage, UILengthPercentageUnit, UIPopupAlignment, UIPopupPlacement, UIPopupSide};
 use acacia_ui_style::{InterestDelay, LengthPercentageAuto, PositionAnchor, PositionArea};
 
 use crate::mounted::{MountedDom, MountedUIInstance};
@@ -42,9 +42,9 @@ pub(crate) const OPEN: &str = "open";
 pub(crate) const TITLE: &str = "title";
 
 /// The gap a popup keeps when it does not say: none at all.
-const NO_OFFSET: UiLengthPercentage = UiLengthPercentage {
+const NO_OFFSET: UILengthPercentage = UILengthPercentage {
     value: 0.0,
-    unit: UiLengthPercentageUnit::Px,
+    unit: UILengthPercentageUnit::Px,
 };
 
 /// How long an invoker waits before showing its hint when `interest-delay-start` is `normal`, in seconds.
@@ -65,10 +65,10 @@ pub enum UIPopupTag {
 
 impl UIPopupTag {
     /// Where this kind of popup goes when CSS `position-area` is unset.
-    fn placement(self) -> (UiPopupSide, UiPopupAlignment) {
+    fn placement(self) -> (UIPopupSide, UIPopupAlignment) {
         match self {
-            Self::Tooltip => (UiPopupSide::Top, UiPopupAlignment::Center),
-            Self::Popover | Self::Dialog => (UiPopupSide::Bottom, UiPopupAlignment::Start),
+            Self::Tooltip => (UIPopupSide::Top, UIPopupAlignment::Center),
+            Self::Popover | Self::Dialog => (UIPopupSide::Bottom, UIPopupAlignment::Start),
         }
     }
 }
@@ -133,25 +133,25 @@ fn closed_by(view: MountedDom<'_>, node: u32) -> Option<(bool, bool)> {
 }
 
 /// Where `node` opens, reading CSS `position-area` (with tag fallback) and facing `margin`.
-pub fn placement(view: MountedDom<'_>, node: u32) -> UiPopupPlacement {
+pub fn placement(view: MountedDom<'_>, node: u32) -> UIPopupPlacement {
     let style = view.style(node);
     let (side, alignment) = match style.position_area {
         PositionArea::Area { side, alignment } => (side.into(), alignment.into()),
         PositionArea::None => {
-            tag(view, node).map_or((UiPopupSide::Bottom, UiPopupAlignment::Start), UIPopupTag::placement)
+            tag(view, node).map_or((UIPopupSide::Bottom, UIPopupAlignment::Start), UIPopupTag::placement)
         }
     };
     let facing = match side {
-        UiPopupSide::Top => style.margin.bottom,
-        UiPopupSide::Bottom => style.margin.top,
-        UiPopupSide::Left => style.margin.right,
-        UiPopupSide::Right => style.margin.left,
+        UIPopupSide::Top => style.margin.bottom,
+        UIPopupSide::Bottom => style.margin.top,
+        UIPopupSide::Left => style.margin.right,
+        UIPopupSide::Right => style.margin.left,
     };
     let offset = match facing {
-        LengthPercentageAuto::Px(px) => UiLengthPercentage::px(px),
+        LengthPercentageAuto::Px(px) => UILengthPercentage::px(px),
         _ => NO_OFFSET,
     };
-    UiPopupPlacement {
+    UIPopupPlacement {
         side,
         alignment,
         offset,
@@ -253,11 +253,11 @@ fn find_by_anchor_name(state: &MountedUIInstance, popup: u32, name: &str) -> Opt
 }
 
 /// Whether `node` may flip to the opposite side when `side` lacks room in the viewport.
-pub(crate) fn flips_on_side(view: MountedDom<'_>, node: u32, side: UiPopupSide) -> bool {
+pub(crate) fn flips_on_side(view: MountedDom<'_>, node: u32, side: UIPopupSide) -> bool {
     let fallbacks = view.style(node).position_try_fallbacks;
     match side {
-        UiPopupSide::Top | UiPopupSide::Bottom => fallbacks.flip_block,
-        UiPopupSide::Left | UiPopupSide::Right => fallbacks.flip_inline,
+        UIPopupSide::Top | UIPopupSide::Bottom => fallbacks.flip_block,
+        UIPopupSide::Left | UIPopupSide::Right => fallbacks.flip_inline,
     }
 }
 

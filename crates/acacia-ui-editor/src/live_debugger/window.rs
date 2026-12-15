@@ -6,8 +6,8 @@ use std::time::{Duration, Instant};
 use acacia_editor_rs::{
     EditorContext, EditorGui, EditorWindow, EditorWindows, WindowHandle, editor_window,
     ui::{
-        UiActionPayloadData, UiCollectionKeyKind, UiEventId, UiEventPhase, UiPropertyId, UiValueData,
-        presentation::{UiActionEvent, UiBindingWrite, UiCollectionField, UiCollectionKey, UiCollectionRecord},
+        UIActionPayloadData, UICollectionKeyKind, UIEventId, UIEventPhase, UIPropertyId, UIValueData,
+        presentation::{UIActionEvent, UIBindingWrite, UICollectionField, UICollectionKey, UICollectionRecord},
     },
 };
 
@@ -87,7 +87,7 @@ impl EditorWindow for UILiveDebuggerWindow {
         gui.on_action("ui-debug-element-row", |window, _, action| {
             if is_click(&action)
                 && let Some(key) = action.event.collection_key.get()
-                && key.kind == UiCollectionKeyKind::Integer
+                && key.kind == UICollectionKeyKind::Integer
                 && let Ok(node) = u32::try_from(key.integer)
             {
                 window.model.select_node(Some(node));
@@ -143,21 +143,21 @@ impl UILiveDebuggerWindow {
         }
 
         presentation.apply_bindings(&[
-            UiBindingWrite::new("ui_debug_status", self.model.status()),
-            UiBindingWrite::new("ui_debug_canvas_label", self.model.canvas_label()),
-            UiBindingWrite::new("ui_debug_canvas_info", self.model.canvas_info()),
-            UiBindingWrite::new("ui_debug_include_hidden", self.model.include_hidden()),
-            UiBindingWrite::new("ui_debug_show_initial", self.model.show_initial_styles()),
-            UiBindingWrite::new("ui_debug_style_filter", self.model.style_filter()),
-            UiBindingWrite::new("ui_debug_selected_title", selected.title.as_str()),
-            UiBindingWrite::new("ui_debug_layout_rect", selected.layout_rect.as_str()),
-            UiBindingWrite::new("ui_debug_content_rect", selected.content_rect.as_str()),
-            UiBindingWrite::new("ui_debug_clip_rect", selected.clip_rect.as_str()),
-            UiBindingWrite::new("ui_debug_flags", selected.flags.as_str()),
-            UiBindingWrite::new("ui_debug_text_preview", selected.text_preview.as_str()),
+            UIBindingWrite::new("ui_debug_status", self.model.status()),
+            UIBindingWrite::new("ui_debug_canvas_label", self.model.canvas_label()),
+            UIBindingWrite::new("ui_debug_canvas_info", self.model.canvas_info()),
+            UIBindingWrite::new("ui_debug_include_hidden", self.model.include_hidden()),
+            UIBindingWrite::new("ui_debug_show_initial", self.model.show_initial_styles()),
+            UIBindingWrite::new("ui_debug_style_filter", self.model.style_filter()),
+            UIBindingWrite::new("ui_debug_selected_title", selected.title.as_str()),
+            UIBindingWrite::new("ui_debug_layout_rect", selected.layout_rect.as_str()),
+            UIBindingWrite::new("ui_debug_content_rect", selected.content_rect.as_str()),
+            UIBindingWrite::new("ui_debug_clip_rect", selected.clip_rect.as_str()),
+            UIBindingWrite::new("ui_debug_flags", selected.flags.as_str()),
+            UIBindingWrite::new("ui_debug_text_preview", selected.text_preview.as_str()),
         ])?;
 
-        let element_records: Vec<UiCollectionRecord> = self
+        let element_records: Vec<UICollectionRecord> = self
             .model
             .tree_rows()
             .iter()
@@ -168,30 +168,30 @@ impl UILiveDebuggerWindow {
                     (false, true) => "hidden-node",
                     (false, false) => "",
                 };
-                UiCollectionRecord::new(
-                    UiCollectionKey::Integer(i64::from(row.node_index)),
+                UICollectionRecord::new(
+                    UICollectionKey::Integer(i64::from(row.node_index)),
                     vec![
-                        UiCollectionField::new("label", row.label.as_str()),
-                        UiCollectionField::new("flags", row.flags.as_str()),
-                        UiCollectionField::new("state", state),
+                        UICollectionField::new("label", row.label.as_str()),
+                        UICollectionField::new("flags", row.flags.as_str()),
+                        UICollectionField::new("state", state),
                     ],
                 )
             })
             .collect();
         presentation.replace_collection("ui-debug-elements", &element_records)?;
 
-        let style_records: Vec<UiCollectionRecord> = self
+        let style_records: Vec<UICollectionRecord> = self
             .model
             .style_rows()
             .iter()
             .map(|row| {
                 let kind = if row.non_initial { "non-initial" } else { "initial" };
-                UiCollectionRecord::new(
-                    UiCollectionKey::Text(row.property.clone()),
+                UICollectionRecord::new(
+                    UICollectionKey::Text(row.property.clone()),
                     vec![
-                        UiCollectionField::new("property", row.property.as_str()),
-                        UiCollectionField::new("value", row.value.as_str()),
-                        UiCollectionField::new("kind", kind),
+                        UICollectionField::new("property", row.property.as_str()),
+                        UICollectionField::new("value", row.value.as_str()),
+                        UICollectionField::new("kind", kind),
                     ],
                 )
             })
@@ -204,20 +204,20 @@ impl UILiveDebuggerWindow {
     }
 }
 
-fn is_click(action: &UiActionEvent<'_>) -> bool {
-    action.event.what() == (UiEventId::Click, UiEventPhase::End)
+fn is_click(action: &UIActionEvent<'_>) -> bool {
+    action.event.what() == (UIEventId::Click, UIEventPhase::End)
 }
 
-fn read_action_text(action: &UiActionEvent<'_>) -> Result<Option<String>, Box<dyn std::error::Error + Send + Sync>> {
-    if action.event.what() != (UiEventId::Input, UiEventPhase::End)
-        || action.event.subject != UiPropertyId::TEXT.value()
+fn read_action_text(action: &UIActionEvent<'_>) -> Result<Option<String>, Box<dyn std::error::Error + Send + Sync>> {
+    if action.event.what() != (UIEventId::Input, UIEventPhase::End)
+        || action.event.subject != UIPropertyId::TEXT.value()
     {
         return Ok(None);
     }
-    let Ok(UiActionPayloadData::Value(value)) = action.event.payload.data() else {
+    let Ok(UIActionPayloadData::Value(value)) = action.event.payload.data() else {
         return Ok(None);
     };
-    let Ok(UiValueData::Text(text)) = value.data() else {
+    let Ok(UIValueData::Text(text)) = value.data() else {
         return Ok(None);
     };
     Ok(Some(action.message.string(text)?.to_string()))

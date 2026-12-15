@@ -5,7 +5,7 @@
 // turns down.
 
 use super::*;
-use acacia_ui_api::{UiBlendMode, UiImageSampler};
+use acacia_ui_api::{UIBlendMode, UIImageSampler};
 
 use crate::UIPixelGrid;
 use crate::batch::{BatchKind, UIBatch};
@@ -20,7 +20,7 @@ fn batch(view_slot: u32) -> UIBatch {
         instance_count: 1,
         clip: ClipId::ROOT,
         image_source: None,
-        image_sampler: UiImageSampler::default(),
+        image_sampler: UIImageSampler::default(),
         transform: None,
         view_slot,
     }
@@ -478,19 +478,19 @@ fn a_blend_that_reads_its_backdrop_draws_what_lies_behind_as_well() {
         ui_layer_plans(&list, &[(canvas(0, 4), UIPixelGrid::CANVAS)], 0, 8192).remove(0)
     };
 
-    let overlay = plan(UiBlendMode::Overlay);
+    let overlay = plan(UIBlendMode::Overlay);
     assert!(!overlay.backdrop, "the layer's own surface is still its own");
     assert!(overlay.draws_behind());
-    assert_eq!(overlay.composite.blend, UiBlendMode::Overlay);
+    assert_eq!(overlay.composite.blend, UIBlendMode::Overlay);
     assert_eq!(overlay.uniform_count(), 2, "the composite and the capture");
     assert_eq!(
         overlay.view_count, 4,
         "the views of the paint behind the layer, which the copy draws"
     );
 
-    let multiply = plan(UiBlendMode::Multiply);
+    let multiply = plan(UIBlendMode::Multiply);
     assert!(!multiply.draws_behind());
-    assert_eq!(multiply.composite.blend, UiBlendMode::Multiply);
+    assert_eq!(multiply.composite.blend, UIBlendMode::Multiply);
     assert_eq!(multiply.uniform_count(), 1);
     assert_eq!(multiply.view_count, 1);
 }

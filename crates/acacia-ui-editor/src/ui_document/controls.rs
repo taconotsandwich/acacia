@@ -16,7 +16,7 @@
 //!
 //! [`edit_ui_element_field`]: super::edit_ui_element_field
 
-use acacia_ui_api::{UiAuthoringEntryKind, UiAuthoringManifest, UiAuthoringObligation, UiPropertyId};
+use acacia_ui_api::{UIAuthoringEntryKind, UIAuthoringManifest, UIAuthoringObligation, UIPropertyId};
 use acacia_ui_compiler::{
     CompiledBindingKind, UIAuthoredElementRole, UIComponentDescription, UIDocumentDescription, UISourceDocument,
     authored_element_role, binding_attribute,
@@ -91,7 +91,7 @@ pub enum UIControlSubject {
     Parameter,
     /// A binding, on the facet it drives. The value is the name the binding
     /// reads, not the value that name carries.
-    Binding(UiPropertyId),
+    Binding(UIPropertyId),
 }
 
 /// One value an author edits on one element, and the edit that applies it.
@@ -227,19 +227,19 @@ pub fn ui_element_slots(description: &UIDocumentDescription, element: u32) -> Ve
 /// frame and the compiler's definitions are declared too, but writing one into
 /// a body is not an insertion an author makes.
 pub fn ui_package_element_controls(
-    manifest: &UiAuthoringManifest,
+    manifest: &UIAuthoringManifest,
     registry: &UIElementTemplateRegistry,
 ) -> Vec<UIPackageElementControl> {
     manifest
         .entries()
         .iter()
-        .filter(|entry| entry.kind() == UiAuthoringEntryKind::Element)
+        .filter(|entry| entry.kind() == UIAuthoringEntryKind::Element)
         .filter(|entry| authored_element_role(entry.name()) == UIAuthoredElementRole::Mounted)
         .map(|entry| UIPackageElementControl {
             tag: entry.name().to_owned(),
             owner: match entry.obligation() {
-                UiAuthoringObligation::Package { owner, .. } => Some(owner.as_str().to_owned()),
-                UiAuthoringObligation::Core { .. } => None,
+                UIAuthoringObligation::Package { owner, .. } => Some(owner.as_str().to_owned()),
+                UIAuthoringObligation::Core { .. } => None,
             },
             templated: registry.get(entry.name()).is_some(),
         })

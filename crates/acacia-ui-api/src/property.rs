@@ -5,17 +5,17 @@
 //! blocks and are assigned by the style registry; the identifiers here name
 //! element state, which no stylesheet declares.
 
-use crate::ids::UiPropertyId;
-use crate::style::UiPropertyValueKind;
+use crate::ids::UIPropertyId;
+use crate::style::UIPropertyValueKind;
 
 /// What may be done with one property.
 ///
 /// A property is a row of data, and so is what it allows: a surface asks the
 /// row instead of knowing which properties it may touch.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct UiPropertyAccess(u8);
+pub struct UIPropertyAccess(u8);
 
-impl UiPropertyAccess {
+impl UIPropertyAccess {
     /// Nothing may be done with the property from outside the engine.
     pub const NONE: Self = Self(0);
     /// Its value may be read back.
@@ -44,20 +44,20 @@ impl UiPropertyAccess {
 }
 
 /// One property of element state.
-pub struct UiStateProperty {
+pub struct UIStateProperty {
     /// The property's stable identifier.
-    pub id: UiPropertyId,
+    pub id: UIPropertyId,
     /// The name an author and a generated surface spell the property by.
     pub name: &'static str,
     /// The value kinds the property takes.
-    pub kinds: &'static [UiPropertyValueKind],
+    pub kinds: &'static [UIPropertyValueKind],
     /// What may be done with the property.
-    pub access: UiPropertyAccess,
+    pub access: UIPropertyAccess,
 }
 
-impl UiStateProperty {
+impl UIStateProperty {
     /// The state property `id` names, or `None` when it names none.
-    pub fn find(id: UiPropertyId) -> Option<&'static Self> {
+    pub fn find(id: UIPropertyId) -> Option<&'static Self> {
         STATE_PROPERTIES.iter().find(|row| row.id == id)
     }
 }
@@ -69,17 +69,17 @@ macro_rules! state_properties {
         $constant:ident = $id:literal, $name:literal, [$($kind:ident),+], $($access:ident)|+;
     )*) => {
         /// Element state: identifiers 1000 to 1099.
-        impl UiPropertyId {
+        impl UIPropertyId {
             $($(#[$doc])* pub const $constant: Self = Self::new($id);)*
         }
 
         /// Every element state property, ordered by identifier.
-        pub const STATE_PROPERTIES: &[UiStateProperty] = &[
-            $(UiStateProperty {
-                id: UiPropertyId::$constant,
+        pub const STATE_PROPERTIES: &[UIStateProperty] = &[
+            $(UIStateProperty {
+                id: UIPropertyId::$constant,
                 name: $name,
-                kinds: &[$(UiPropertyValueKind::$kind),+],
-                access: UiPropertyAccess::NONE$(.with(UiPropertyAccess::$access))+,
+                kinds: &[$(UIPropertyValueKind::$kind),+],
+                access: UIPropertyAccess::NONE$(.with(UIPropertyAccess::$access))+,
             },)*
         ];
     };

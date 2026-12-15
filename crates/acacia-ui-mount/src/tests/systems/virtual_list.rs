@@ -1,6 +1,6 @@
 use super::{UIDocumentStore, input_canvas, ui_layout_system, ui_style_resolution_system};
-use crate::UiCollectionRecord;
-use acacia_ui_api::UiCollectionId;
+use crate::UICollectionRecord;
+use acacia_ui_api::UICollectionId;
 
 #[test]
 pub(in crate::systems) fn fixed_virtual_list_bounds_projection_recycles_and_keeps_absolute_indices() {
@@ -26,8 +26,8 @@ fn virtual_list_reorder_keeps_the_visible_key_and_offset_within_it() {
             .unwrap();
         crate::apply_presentation_collection_diff(
             state,
-            UiCollectionId::from_name("rows"),
-            &[crate::UiCollectionChange::Move {
+            UICollectionId::from_name("rows"),
+            &[crate::UICollectionChange::Move {
                 key: key(0),
                 after: Some(key(999)),
             }],
@@ -64,10 +64,10 @@ fn virtual_list_relayouts_extent_changes_outside_the_visible_window() {
         let state = world.resource_mut::<UIDocumentStore>().get_mut(entity).unwrap();
         crate::apply_presentation_collection_diff(
             state,
-            UiCollectionId::from_name("rows"),
-            &[crate::UiCollectionChange::Insert {
+            UICollectionId::from_name("rows"),
+            &[crate::UICollectionChange::Insert {
                 after: Some(key(999)),
-                record: UiCollectionRecord::new(key(1000), vec![]),
+                record: UICollectionRecord::new(key(1000), vec![]),
             }],
         )
         .unwrap();

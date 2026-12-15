@@ -8,7 +8,7 @@ use acacia_ecs::{Phase, Resource, World};
 use acacia_inspection::{InspectionIdentity, InspectionProvider, InspectionRecord};
 use acacia_loader::AssetServer;
 use acacia_ui_input::UIPointerCapture;
-use acacia_ui_mount::{UIDocumentStore, UiCanvas};
+use acacia_ui_mount::{UICanvas, UIDocumentStore};
 use uuid::Uuid;
 
 pub use acacia_ui_mount::inspection::{
@@ -93,7 +93,7 @@ impl InspectionProvider for UIInspectionProvider {
                     return None;
                 }
                 let (sort_layer, sort_order) = world
-                    .get_component::<UiCanvas>(entity)
+                    .get_component::<UICanvas>(entity)
                     .map_or((1, 0), |c| (c.sort_layer, c.sort_order));
                 Some((sort_layer, sort_order, uuid, entity, instance))
             })
@@ -103,7 +103,7 @@ impl InspectionProvider for UIInspectionProvider {
         let mut records = Vec::with_capacity(canvases.len());
         for (sort_layer, sort_order, uuid, entity, instance) in canvases {
             let document_asset_id = world
-                .get_component::<UiCanvas>(entity)
+                .get_component::<UICanvas>(entity)
                 .map(|canvas| canvas.document.id())
                 .filter(|id| *id != AssetId::NIL);
             let document_path =

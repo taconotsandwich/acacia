@@ -1,8 +1,8 @@
 //! What a step's keys do on the canvas the window's keys are going to.
 
 use acacia_ui_api::{
-    UiActionModifiers, UiActionPayloadData, UiPointerButton, UiPointerButtons, UiPointerFacts, UiPointerId,
-    UiPointerType, UiUnitScalar,
+    UIActionModifiers, UIActionPayloadData, UIPointerButton, UIPointerButtons, UIPointerFacts, UIPointerId,
+    UIPointerType, UIUnitScalar,
 };
 
 use super::super::publish::{
@@ -16,14 +16,14 @@ use super::*;
 /// What the window's keys are addressed to this step, decided once for the
 /// whole window before any canvas reads them.
 pub(super) struct Keys<'k> {
-    pub(super) keyboard: &'k UiInputKeyStep,
-    /// The one canvas on this window receiving semantic `UiEventId::Key` events.
+    pub(super) keyboard: &'k UIInputKeyStep,
+    /// The one canvas on this window receiving semantic `UIEventId::Key` events.
     pub(super) key_recipient: Option<acacia_core::Entity>,
     /// The focus step, and the one canvas that answers for it.
     pub(super) navigating: Option<navigate::Navigation>,
     /// The chord's command: the canvas that answers for it, the element it
     /// invokes and the modifiers the command carries.
-    pub(super) commanding: Option<(acacia_core::Entity, u32, UiActionModifiers)>,
+    pub(super) commanding: Option<(acacia_core::Entity, u32, UIActionModifiers)>,
     pub(super) time: Option<&'k acacia_app::Time>,
     pub(super) allow_gamepad_osk: bool,
     pub(super) active_osk_canvas: Option<acacia_core::Entity>,
@@ -42,7 +42,7 @@ pub(super) struct Typed {
     /// Invoked `acacia-osk-key` inside an active modal OSK canvas.
     pub(super) osk_key: Option<String>,
     /// Request to open the modal OSK fallback for a focused text field.
-    pub(super) open_osk: Option<(u32, acacia_ui_api::input_port::UiTextInputPurpose)>,
+    pub(super) open_osk: Option<(u32, acacia_ui_api::input_port::UITextInputPurpose)>,
 }
 
 pub(super) struct PlatformKeyHost<'a> {
@@ -217,16 +217,16 @@ pub(super) fn context_menu(
             )
         })
         .unwrap_or_default();
-    let facts = UiPointerFacts {
-        pointer: UiPointerId::ZERO,
-        pointer_type: UiPointerType::Mouse,
-        button: UiPointerButton::None,
-        buttons: UiPointerButtons::EMPTY,
+    let facts = UIPointerFacts {
+        pointer: UIPointerId::ZERO,
+        pointer_type: UIPointerType::Mouse,
+        button: UIPointerButton::None,
+        buttons: UIPointerButtons::EMPTY,
         window_x,
         window_y,
         delta_x: 0.0,
         delta_y: 0.0,
-        pressure: UiUnitScalar::ZERO,
+        pressure: UIUnitScalar::ZERO,
         click_count: 1,
     };
     acacia_ui_mount::systems::push_node_event(
@@ -235,9 +235,9 @@ pub(super) fn context_menu(
         routed.canvas,
         target,
         routed.window,
-        UiEventId::ContextMenu.at(UiEventPhase::End),
+        UIEventId::ContextMenu.at(UIEventPhase::End),
         routed.modifiers,
-        UiActionPayloadData::Pointer(facts),
+        UIActionPayloadData::Pointer(facts),
     );
     super::super::popup::context_menu(state, stream, witness, routed.canvas, target, None, routed.modifiers);
 }

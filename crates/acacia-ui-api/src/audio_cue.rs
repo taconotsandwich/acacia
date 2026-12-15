@@ -3,7 +3,7 @@
 use acacia_core::{AssetId, Entity};
 use serde::{Deserialize, Serialize};
 
-use crate::{UiEventId, UiEventPhase};
+use crate::{UIEventId, UIEventPhase};
 
 /// Audio asset referenced by a declarative UI audio cue
 /// (`none | url("...") | url("asset:<uuid>")`).
@@ -26,44 +26,44 @@ impl AudioCueSource {
 }
 
 /// One resolved UI audio cue dispatch emitted by `acacia-ui-mount` and handled
-/// by whichever audio backend attaches to [`UiAudioCuePlayer`].
+/// by whichever audio backend attaches to [`UIAudioCuePlayer`].
 #[derive(Clone, Copy, Debug)]
-pub struct UiAudioCueRequest<'a> {
+pub struct UIAudioCueRequest<'a> {
     pub canvas: Entity,
     pub node: u32,
-    pub event: UiEventId,
-    pub phase: UiEventPhase,
+    pub event: UIEventId,
+    pub phase: UIEventPhase,
     pub source: &'a AudioCueSource,
     pub volume: f32,
 }
 
 /// Port interface fulfilled by an audio package or composition root (such as `acacia-audio`).
 #[cfg(feature = "ecs")]
-pub trait UiAudioCuePort: Send + Sync {
+pub trait UIAudioCuePort: Send + Sync {
     /// Play or trigger the resolved cue source with `request.volume`.
-    fn play(&mut self, world: &acacia_ecs::World, request: UiAudioCueRequest<'_>);
+    fn play(&mut self, world: &acacia_ecs::World, request: UIAudioCueRequest<'_>);
 }
 
 /// ECS resource holding the optional audio cue port and incremental stream cursor.
 #[cfg(feature = "ecs")]
 #[derive(Default)]
-pub struct UiAudioCuePlayer {
-    port: Option<Box<dyn UiAudioCuePort>>,
+pub struct UIAudioCuePlayer {
+    port: Option<Box<dyn UIAudioCuePort>>,
     cursor: u64,
 }
 
 #[cfg(feature = "ecs")]
-impl acacia_ecs::Resource for UiAudioCuePlayer {}
+impl acacia_ecs::Resource for UIAudioCuePlayer {}
 
 #[cfg(feature = "ecs")]
-impl UiAudioCuePlayer {
+impl UIAudioCuePlayer {
     /// Creates an empty player whose system is a graceful no-op until a port is attached.
     pub fn new() -> Self {
         Self::default()
     }
 
     /// Creates a player wired with `port`.
-    pub fn with_port(port: impl UiAudioCuePort + 'static) -> Self {
+    pub fn with_port(port: impl UIAudioCuePort + 'static) -> Self {
         Self {
             port: Some(Box::new(port)),
             cursor: 0,
@@ -71,7 +71,7 @@ impl UiAudioCuePlayer {
     }
 
     /// Attaches or replaces the cue playback port.
-    pub fn set_port(&mut self, port: impl UiAudioCuePort + 'static) {
+    pub fn set_port(&mut self, port: impl UIAudioCuePort + 'static) {
         self.port = Some(Box::new(port));
     }
 
@@ -96,7 +96,7 @@ impl UiAudioCuePlayer {
     }
 
     /// Invokes the attached port with `request`, or does nothing when no port is attached.
-    pub fn play(&mut self, world: &acacia_ecs::World, request: UiAudioCueRequest<'_>) {
+    pub fn play(&mut self, world: &acacia_ecs::World, request: UIAudioCueRequest<'_>) {
         if let Some(port) = self.port.as_deref_mut() {
             port.play(world, request);
         }

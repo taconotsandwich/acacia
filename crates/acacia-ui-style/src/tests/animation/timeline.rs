@@ -1,5 +1,5 @@
 use acacia_curve::{CurveKey, Ease, StepPosition};
-use acacia_ui_api::UiPropertyId;
+use acacia_ui_api::UIPropertyId;
 use acacia_value::Value;
 
 use crate::animation::sample;
@@ -10,7 +10,7 @@ use crate::property::registry::UIDamage;
 use super::*;
 
 /// The identifier of one canonical longhand, by CSS name.
-fn animated(css_name: &str) -> UiPropertyId {
+fn animated(css_name: &str) -> UIPropertyId {
     longhand_id(css_name).expect("test names a canonical longhand")
 }
 

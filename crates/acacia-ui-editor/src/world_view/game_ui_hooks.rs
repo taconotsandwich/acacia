@@ -1,7 +1,7 @@
 //! The game-UI hooks the World View calls, over acacia-ui.
 
 use acacia_ecs::{ActivityPolicyKind, World};
-use acacia_ui_mount::{MountedUIInstance, RenderMode, UIDebugHighlight, UIDocumentStore, UiCanvas};
+use acacia_ui_mount::{MountedUIInstance, RenderMode, UICanvas, UIDebugHighlight, UIDocumentStore};
 
 use acacia_editor_host::viewport_contract::{GameUIHooks, WorldSpaceCanvas};
 
@@ -19,7 +19,7 @@ pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
 
 fn world_space_canvases(world: &World, policy: ActivityPolicyKind) -> Vec<WorldSpaceCanvas> {
     let mut canvases = Vec::new();
-    world.for_each_instance::<UiCanvas>(policy, |entity, canvas| {
+    world.for_each_instance::<UICanvas>(policy, |entity, canvas| {
         if canvas.mode == RenderMode::WorldSpace {
             canvases.push(WorldSpaceCanvas {
                 entity,

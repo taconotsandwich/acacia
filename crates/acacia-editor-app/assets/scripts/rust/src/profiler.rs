@@ -6,8 +6,8 @@ use acacia_editor_host::{
     profiler_projection as rows, render_coordinator::tick::ProfilerPanelUpdate, session_thread::SessionHandle,
 };
 use acacia_profiler::{ProfilerDetailLevel, ProfilerTarget};
-use acacia_ui_api::{UiActionPayloadData, UiDocumentInstanceId, UiEventId, UiEventPhase, UiPropertyId, UiValueData};
-use acacia_ui_script::{UiActionEvent, UiPresentationCommands};
+use acacia_ui_api::{UIActionPayloadData, UIDocumentInstanceId, UIEventId, UIEventPhase, UIPropertyId, UIValueData};
+use acacia_ui_script::{UIActionEvent, UIPresentationCommands};
 
 use crate::{
     platform::{EditorPlatform, PlatformRequest},
@@ -40,23 +40,23 @@ impl Profiler {
 
     pub fn handle(
         &mut self,
-        event: &UiActionEvent,
+        event: &UIActionEvent,
         session: &SessionHandle,
         platform: &mut EditorPlatform,
     ) -> Option<Result<(), crate::actions::ShellActionError>> {
         match (event.authored_id(), event.what(), event.payload()) {
-            ("profiler-export", (UiEventId::Command, UiEventPhase::End), _) => {
+            ("profiler-export", (UIEventId::Command, UIEventPhase::End), _) => {
                 if !platform.dialog_open {
                     platform.requests.push(PlatformRequest::ExportTrace);
                 }
             }
-            ("profiler-frame", (UiEventId::Command, UiEventPhase::End), _) => {
+            ("profiler-frame", (UIEventId::Command, UIEventPhase::End), _) => {
                 let frame = event.item_text_key()?.parse::<u64>().ok()?;
                 session.with_services(move |services| services.select_profiler_frame(frame))?;
             }
             (
                 id @ ("profiler-target-viewport" | "profiler-target-play" | "profiler-target-remote"),
-                (UiEventId::Command, UiEventPhase::End),
+                (UIEventId::Command, UIEventPhase::End),
                 _,
             ) => {
                 let target = match id {
@@ -68,7 +68,7 @@ impl Profiler {
             }
             (
                 id @ ("profiler-detail-minimal" | "profiler-detail-standard" | "profiler-detail-detailed"),
-                (UiEventId::Command, UiEventPhase::End),
+                (UIEventId::Command, UIEventPhase::End),
                 _,
             ) => {
                 let level = match id {
@@ -80,10 +80,10 @@ impl Profiler {
             }
             (
                 id @ ("profiler-enabled" | "profiler-live" | "profiler-gpu-toggle"),
-                (UiEventId::Change, UiEventPhase::End),
-                Some(UiActionPayloadData::Value(value)),
-            ) if event.changed() == Some(UiPropertyId::VALUE) => {
-                let UiValueData::Boolean(enabled) = value.data().ok()? else {
+                (UIEventId::Change, UIEventPhase::End),
+                Some(UIActionPayloadData::Value(value)),
+            ) if event.changed() == Some(UIPropertyId::VALUE) => {
+                let UIValueData::Boolean(enabled) = value.data().ok()? else {
                     return None;
                 };
                 let enabled = enabled.get();
@@ -106,8 +106,8 @@ impl Profiler {
 
     pub fn publish(
         &mut self,
-        commands: &mut UiPresentationCommands,
-        document: UiDocumentInstanceId,
+        commands: &mut UIPresentationCommands,
+        document: UIDocumentInstanceId,
         data: &EditorProfiler,
         view: &acacia_editor::presentation::ProfilerView,
         collections: &mut UICollectionRows,

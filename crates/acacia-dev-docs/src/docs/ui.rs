@@ -6,8 +6,8 @@
 //! answer about one: what it does, and which other names it goes with.
 
 use acacia_ui_api::{
-    SELECTION_MODE_ATTRIBUTE, UiAuthoringEntry, UiAuthoringEntryKind as Kind, UiAuthoringManifest,
-    UiAuthoringObligation, UiSelectionMode,
+    SELECTION_MODE_ATTRIBUTE, UIAuthoringEntry, UIAuthoringEntryKind as Kind, UIAuthoringManifest,
+    UIAuthoringObligation, UISelectionMode,
 };
 use acacia_ui_core::authoring::BIND_STYLE_ATTRIBUTE;
 use acacia_ui_core::compiled::{CompiledBindingSurface, binding_attributes, binding_selection_mode, bound_property};
@@ -31,7 +31,7 @@ pub(super) fn entries() -> Result<Vec<Entry>, String> {
     Ok(entries_from(&manifest))
 }
 
-fn entries_from(manifest: &UiAuthoringManifest) -> Vec<Entry> {
+fn entries_from(manifest: &UIAuthoringManifest) -> Vec<Entry> {
     manifest
         .entries()
         .iter()
@@ -52,13 +52,13 @@ const fn language(kind: Kind) -> Option<Language> {
 
 /// Every entry names the coverage that owes it, which also says what part of the
 /// surface it belongs to.
-fn group(entry: &UiAuthoringEntry) -> String {
+fn group(entry: &UIAuthoringEntry) -> String {
     let coverage = entry.obligation().coverage();
     coverage.strip_prefix("ui_").unwrap_or(coverage).replace('_', "-")
 }
 
 /// The kind is in the file name so `<label>` and the `label` attribute stay apart.
-fn page_of(entry: &UiAuthoringEntry) -> Option<String> {
+fn page_of(entry: &UIAuthoringEntry) -> Option<String> {
     let kind = entry.kind();
     Some(format!(
         "api/{}/{}/{kind}.{}.md",
@@ -68,7 +68,7 @@ fn page_of(entry: &UiAuthoringEntry) -> Option<String> {
     ))
 }
 
-fn page_entry(manifest: &UiAuthoringManifest, entry: &UiAuthoringEntry) -> Option<Entry> {
+fn page_entry(manifest: &UIAuthoringManifest, entry: &UIAuthoringEntry) -> Option<Entry> {
     let kind = entry.kind();
     Some(Entry {
         language: language(kind)?,
@@ -129,7 +129,7 @@ struct Body {
     keywords: Vec<String>,
 }
 
-fn content(manifest: &UiAuthoringManifest, entry: &UiAuthoringEntry) -> Content {
+fn content(manifest: &UIAuthoringManifest, entry: &UIAuthoringEntry) -> Content {
     let name = entry.name();
     let mut body = match entry.kind() {
         Kind::Element => element_body(manifest, name),
@@ -170,7 +170,7 @@ fn docs_text(body: &Body) -> String {
 
 /// A link to another name's page. A name with no page shows as code, never as a
 /// dead link.
-fn link(manifest: &UiAuthoringManifest, kind: Kind, name: &str) -> String {
+fn link(manifest: &UIAuthoringManifest, kind: Kind, name: &str) -> String {
     let written = written_form(kind, name);
     match manifest.entry(kind, name).and_then(page_of) {
         Some(page) => format!("[`{written}`]({})", site_link(&page, None)),
@@ -178,8 +178,8 @@ fn link(manifest: &UiAuthoringManifest, kind: Kind, name: &str) -> String {
     }
 }
 
-fn package_facts(manifest: &UiAuthoringManifest, entry: &UiAuthoringEntry) -> Vec<(&'static str, String)> {
-    let UiAuthoringObligation::Package { owner, .. } = entry.obligation() else {
+fn package_facts(manifest: &UIAuthoringManifest, entry: &UIAuthoringEntry) -> Vec<(&'static str, String)> {
+    let UIAuthoringObligation::Package { owner, .. } = entry.obligation() else {
         return Vec::new();
     };
     let mut facts = vec![("Package", format!("`{}`", owner.as_str()))];
@@ -199,7 +199,7 @@ fn bindings_on(tag: &str) -> impl Iterator<Item = &'static str> + '_ {
     let surface = CompiledBindingSurface {
         tag,
         input_type: None,
-        selection_mode: UiSelectionMode::for_element(tag, None, None),
+        selection_mode: UISelectionMode::for_element(tag, None, None),
     };
     binding_attributes()
         .filter(move |(target, _)| mounts && surface.kind_of(*target).is_some())
@@ -207,7 +207,7 @@ fn bindings_on(tag: &str) -> impl Iterator<Item = &'static str> + '_ {
         .chain(mounts.then_some(BIND_STYLE_ATTRIBUTE))
 }
 
-fn element_body(manifest: &UiAuthoringManifest, tag: &str) -> Body {
+fn element_body(manifest: &UIAuthoringManifest, tag: &str) -> Body {
     let role = match authored_element_role(tag) {
         UIAuthoredElementRole::Document => {
             "The document's own frame: read for structure and stylesheets, never mounted."
@@ -225,7 +225,7 @@ fn element_body(manifest: &UiAuthoringManifest, tag: &str) -> Body {
     }
 }
 
-fn attribute_body(manifest: &UiAuthoringManifest, name: &str) -> Body {
+fn attribute_body(manifest: &UIAuthoringManifest, name: &str) -> Body {
     let mut facts = Vec::new();
     if name == BIND_STYLE_ATTRIBUTE {
         facts.push(("Binding", "Yes".to_string()));
@@ -259,7 +259,7 @@ fn attribute_body(manifest: &UiAuthoringManifest, name: &str) -> Body {
     }
 }
 
-fn property_body(manifest: &UiAuthoringManifest, descriptor: &UIPropertyDescriptor) -> Body {
+fn property_body(manifest: &UIAuthoringManifest, descriptor: &UIPropertyDescriptor) -> Body {
     let kinds: Vec<String> = descriptor
         .value_kinds()
         .iter()
@@ -299,7 +299,7 @@ fn longhands_of(shorthand: &str) -> impl Iterator<Item = &'static str> + use<> {
     shorthand_longhands(shorthand).into_iter().filter_map(longhand_css_name)
 }
 
-fn shorthands_setting(manifest: &UiAuthoringManifest, longhand: &str) -> Vec<String> {
+fn shorthands_setting(manifest: &UIAuthoringManifest, longhand: &str) -> Vec<String> {
     manifest
         .entries()
         .iter()
@@ -309,7 +309,7 @@ fn shorthands_setting(manifest: &UiAuthoringManifest, longhand: &str) -> Vec<Str
         .collect()
 }
 
-fn shorthand_body(manifest: &UiAuthoringManifest, name: &str) -> Body {
+fn shorthand_body(manifest: &UIAuthoringManifest, name: &str) -> Body {
     let longhands = longhands_of(name)
         .map(|longhand| link(manifest, Kind::Property, longhand))
         .collect();

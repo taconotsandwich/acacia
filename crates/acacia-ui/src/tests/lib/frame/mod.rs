@@ -8,7 +8,7 @@ use acacia_ui_draw::ui_paint_system;
 
 use acacia_ecs::World;
 
-use acacia_ui_api::{UiActionPayloadData, UiEventId, UiEventPhase, UiPropertyId};
+use acacia_ui_api::{UIActionPayloadData, UIEventId, UIEventPhase, UIPropertyId};
 
 use acacia_ui_mount::UIActionQueueExt;
 
@@ -67,7 +67,7 @@ include!("masks.rs");
 #[test]
 fn world_space_ray_pointer_hits_and_clicks_through_input_port() {
     use acacia_ecs::WorldTransform3D;
-    use acacia_ui_api::UiPointerType;
+    use acacia_ui_api::UIPointerType;
     use acacia_window::{PointerId, WindowInputFrames};
 
     let doc = r#"<html><head><style>
@@ -108,10 +108,10 @@ html, body { margin: 0; padding: 0; width: 200px; height: 100px; }
         .current_frame_ui_actions()
         .into_iter()
         .find_map(|r| match (r.event.what(), r.event.payload.data().ok()?) {
-            ((UiEventId::Click, UiEventPhase::End), UiActionPayloadData::Pointer(facts)) => {
+            ((UIEventId::Click, UIEventPhase::End), UIActionPayloadData::Pointer(facts)) => {
                 Some((r.node, facts.pointer_type))
             }
             _ => None,
         });
-    assert_eq!(clicked, Some((hit, UiPointerType::Ray)));
+    assert_eq!(clicked, Some((hit, UIPointerType::Ray)));
 }

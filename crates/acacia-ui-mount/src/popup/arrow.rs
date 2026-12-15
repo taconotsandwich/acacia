@@ -7,7 +7,7 @@
 //! placed popup's origin, the move is one answer the coordinate pass reads, so
 //! drawing and hit-testing agree about it.
 
-use acacia_ui_api::UiPopupSide;
+use acacia_ui_api::UIPopupSide;
 use acacia_ui_style::LengthPercentage;
 
 use crate::mounted::{MountedDom, MountedUIInstance};
@@ -34,7 +34,7 @@ impl MountedUIInstance {
         let past_top_or_bottom = own.y + own.height <= 0.0 || own.y >= room.height;
         let past_left_or_right = own.x + own.width <= 0.0 || own.x >= room.width;
         let along_x = past_top_or_bottom
-            || (!past_left_or_right && matches!(placed.side, UiPopupSide::Top | UiPopupSide::Bottom));
+            || (!past_left_or_right && matches!(placed.side, UIPopupSide::Top | UIPopupSide::Bottom));
         let (axis, start, extent, limit) = if along_x {
             (0, own.x, own.width, room.width)
         } else {

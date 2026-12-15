@@ -9,7 +9,7 @@ fn package_filtered_manifest_keeps_ui_general_without_dimension_rendering() {
     let packages = acacia_engine_packages::resolve_engine_packages(["acacia-ui"]).unwrap();
     let manifest = build_builtin_manifest_for_packages(&packages);
 
-    component(&manifest, "UiCanvas");
+    component(&manifest, "UICanvas");
     assert!(component_opt(&manifest, "Camera2D").is_none());
     assert!(component_opt(&manifest, "Camera3D").is_none());
     assert!(component_opt(&manifest, "SpriteRenderer").is_none());
@@ -28,7 +28,7 @@ fn package_filtered_manifest_separates_2d_and_3d_rendering() {
 
     component(&manifest, "Camera2D");
     component(&manifest, "SpriteRenderer");
-    component(&manifest, "UiCanvas");
+    component(&manifest, "UICanvas");
     assert!(component_opt(&manifest, "Animator2D").is_none());
     assert!(component_opt(&manifest, "Camera3D").is_none());
     assert!(component_opt(&manifest, "MeshRenderer").is_none());
@@ -45,7 +45,7 @@ fn package_filtered_manifest_separates_2d_and_3d_rendering() {
 
     component(&manifest, "Camera3D");
     component(&manifest, "MeshRenderer");
-    component(&manifest, "UiCanvas");
+    component(&manifest, "UICanvas");
     assert!(component_opt(&manifest, "Camera2D").is_none());
     assert!(component_opt(&manifest, "SpriteRenderer").is_none());
 }

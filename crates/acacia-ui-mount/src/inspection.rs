@@ -105,7 +105,7 @@ impl From<CanvasScaleMode> for UICanvasScaleMode {
     }
 }
 
-/// Wire snapshot of a mounted element's generational [`acacia_ui_api::UiElementId`].
+/// Wire snapshot of a mounted element's generational [`acacia_ui_api::UIElementId`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct UIElementIdSnapshot {
     pub slot: u64,

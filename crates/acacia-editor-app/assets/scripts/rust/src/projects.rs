@@ -1,8 +1,8 @@
 use acacia_editor_host::session_thread::SessionHandle;
 use acacia_ui_api::{
-    UiActionId, UiActionPayloadData, UiDocumentInstanceId, UiElementId, UiEventId, UiEventPhase, UiPropertyId,
+    UIActionId, UIActionPayloadData, UIDocumentInstanceId, UIElementId, UIEventId, UIEventPhase, UIPropertyId,
 };
-use acacia_ui_script::{UICollectionRow, UICollectionRows, UiActionEvent, UiPresentationCommands};
+use acacia_ui_script::{UIActionEvent, UICollectionRow, UICollectionRows, UIPresentationCommands};
 
 use crate::{
     elements::Elements,
@@ -14,7 +14,7 @@ use crate::{
 pub struct Projects {
     previous: Option<(acacia_editor_host::new_project::NewProjectDraft, Option<u64>, bool)>,
     templates: Vec<acacia_editor_host::new_project::NewProjectTemplate>,
-    dialog: Option<UiElementId>,
+    dialog: Option<UIElementId>,
 }
 
 impl Projects {
@@ -35,8 +35,8 @@ impl Projects {
         true
     }
 
-    pub fn command(action: UiActionId, window: u64, platform: &mut EditorPlatform, session: &SessionHandle) -> bool {
-        let is = |name: &str| action == UiActionId::from_name(&format!("--{name}"));
+    pub fn command(action: UIActionId, window: u64, platform: &mut EditorPlatform, session: &SessionHandle) -> bool {
+        let is = |name: &str| action == UIActionId::from_name(&format!("--{name}"));
         if is("new-project") && !platform.dialog_open {
             let snapshot = session.read();
             let path = &snapshot.snapshot.project_path;
@@ -67,20 +67,20 @@ impl Projects {
         true
     }
 
-    pub fn handle(&mut self, event: &UiActionEvent, platform: &mut EditorPlatform) -> bool {
+    pub fn handle(&mut self, event: &UIActionEvent, platform: &mut EditorPlatform) -> bool {
         if platform.project_window != Some(event.window()) || !platform.new_project.open || platform.dialog_open {
             return false;
         }
-        if event.authored_id() == "new-project-dialog" && event.what() == (UiEventId::Popup, UiEventPhase::End) {
+        if event.authored_id() == "new-project-dialog" && event.what() == (UIEventId::Popup, UIEventPhase::End) {
             self.dialog = None;
             platform.new_project.cancel();
             platform.project_window = None;
             return true;
         }
         match event.payload() {
-            Some(UiActionPayloadData::Value(_))
-                if event.what() == (UiEventId::Input, UiEventPhase::End)
-                    && event.subject() == UiPropertyId::TEXT.value() =>
+            Some(UIActionPayloadData::Value(_))
+                if event.what() == (UIEventId::Input, UIEventPhase::End)
+                    && event.subject() == UIPropertyId::TEXT.value() =>
             {
                 let Some(field) = event.authored_id().strip_prefix("new-project-") else {
                     return false;
@@ -92,8 +92,8 @@ impl Projects {
                     platform.new_project.edit(field, text);
                 }
             }
-            Some(UiActionPayloadData::Value(_))
-                if event.changed() == Some(UiPropertyId::VALUE) && event.authored_id() == "project-template-radio" =>
+            Some(UIActionPayloadData::Value(_))
+                if event.changed() == Some(UIPropertyId::VALUE) && event.authored_id() == "project-template-radio" =>
             {
                 if let Some(template) = event.item_text_key() {
                     platform.new_project.edit("template", template);
@@ -106,8 +106,8 @@ impl Projects {
 
     pub fn publish(
         &mut self,
-        commands: &mut UiPresentationCommands,
-        document: UiDocumentInstanceId,
+        commands: &mut UIPresentationCommands,
+        document: UIDocumentInstanceId,
         window: u64,
         elements: &Elements,
         rows: &mut UICollectionRows,

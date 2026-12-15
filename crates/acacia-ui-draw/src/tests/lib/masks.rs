@@ -155,8 +155,8 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relativ
     assert_eq!(
         placement.layout.repeat,
         [
-            acacia_ui_api::UiBackgroundRepeatStyle::NoRepeat,
-            acacia_ui_api::UiBackgroundRepeatStyle::NoRepeat,
+            acacia_ui_api::UIBackgroundRepeatStyle::NoRepeat,
+            acacia_ui_api::UIBackgroundRepeatStyle::NoRepeat,
         ]
     );
     match box_chain {

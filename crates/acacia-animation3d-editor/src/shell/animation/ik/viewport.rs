@@ -2,8 +2,8 @@ use crate::ik_authoring::{IkHandle, IkPanelView};
 use crate::session::IkEditing;
 use acacia_editor_host::{game_view_metrics::panel_point_to_buffer_px, session_thread::SessionHandle};
 use acacia_graph::VariableId;
-use acacia_ui_api::{UiActionPayloadData, UiEventId, UiEventPhase, UiPointerButton};
-use acacia_ui_script::UiActionEvent;
+use acacia_ui_api::{UIActionPayloadData, UIEventId, UIEventPhase, UIPointerButton};
+use acacia_ui_script::UIActionEvent;
 use acacia_window::{WindowId, WindowInputFrames};
 use glam::Vec3;
 
@@ -27,7 +27,7 @@ pub(super) struct Grab {
 impl IkPanel {
     pub(in crate::shell::animation) fn preview_pointer(
         &mut self,
-        event: &UiActionEvent,
+        event: &UIActionEvent,
         bounds: [f32; 4],
         session: &SessionHandle,
     ) -> Option<Result<(), acacia_editor_ui::actions::ShellActionError>> {
@@ -36,23 +36,23 @@ impl IkPanel {
         }
         if matches!(
             event.what(),
-            (UiEventId::Press, UiEventPhase::Cancel)
-                | (UiEventId::Focus, UiEventPhase::End)
-                | (UiEventId::Mount, UiEventPhase::End)
+            (UIEventId::Press, UIEventPhase::Cancel)
+                | (UIEventId::Focus, UIEventPhase::End)
+                | (UIEventId::Mount, UIEventPhase::End)
         ) {
             let grab = self.grab.take()?;
             return restore(grab, session);
         }
-        let Some(UiActionPayloadData::Pointer(pointer)) = event.payload() else {
+        let Some(UIActionPayloadData::Pointer(pointer)) = event.payload() else {
             return None;
         };
         let point = [pointer.window_x, pointer.window_y];
         match event.what() {
-            (UiEventId::Press, UiEventPhase::Start) if pointer.button == UiPointerButton::Primary => {
+            (UIEventId::Press, UIEventPhase::Start) if pointer.button == UIPointerButton::Primary => {
                 self.grab = press(point, bounds, event.window(), session);
                 self.grab.as_ref().map(|_| Ok(()))
             }
-            (UiEventId::Hover, UiEventPhase::Update) => {
+            (UIEventId::Hover, UIEventPhase::Update) => {
                 let grab = self.grab.as_ref()?;
                 let position = plane_point(grab, point, bounds, session)?;
                 let variable = grab.variable;
@@ -60,7 +60,7 @@ impl IkPanel {
                     Ok(session.move_ik_target(variable, Some(position)))
                 })
             }
-            (UiEventId::Press, UiEventPhase::End) if pointer.button == UiPointerButton::Primary => {
+            (UIEventId::Press, UIEventPhase::End) if pointer.button == UIPointerButton::Primary => {
                 self.grab.take().map(|_| Ok(()))
             }
             _ => None,

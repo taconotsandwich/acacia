@@ -34,7 +34,7 @@ use acacia_editor_host::{
     project_init::empty_editor,
     session_thread::{SessionHandle, SessionThread},
 };
-use acacia_ui_mount::{UIDocumentStore, UiCanvas};
+use acacia_ui_mount::{UICanvas, UIDocumentStore};
 use acacia_window::{PRIMARY_WINDOW_ID, WindowState, Windows};
 
 #[path = "../../../../src/tests/editor_driver.rs"]
@@ -109,9 +109,9 @@ fn type_field(app: &mut App, entity: acacia_core::Entity, source: &acacia_ui_mou
         entity,
         source.clone(),
         0,
-        acacia_ui_api::UiEventKey::input(acacia_ui_api::UiPropertyId::TEXT),
-        acacia_ui_api::UiActionModifiers::EMPTY,
-        acacia_ui_api::UiActionPayload::new(acacia_ui_api::UiActionPayloadData::Value(acacia_ui_api::UiValue::text(
+        acacia_ui_api::UIEventKey::input(acacia_ui_api::UIPropertyId::TEXT),
+        acacia_ui_api::UIActionModifiers::EMPTY,
+        acacia_ui_api::UIActionPayload::new(acacia_ui_api::UIActionPayloadData::Value(acacia_ui_api::UIValue::text(
             value
         )))
     ));
@@ -123,7 +123,7 @@ fn submit_field(app: &mut App, entity: acacia_core::Entity, source: acacia_ui_mo
         app,
         entity,
         source,
-        acacia_ui_api::UiEventId::Submit.at(acacia_ui_api::UiEventPhase::End),
+        acacia_ui_api::UIEventId::Submit.at(acacia_ui_api::UIEventPhase::End),
     );
 }
 
@@ -131,7 +131,7 @@ fn finish_field(
     app: &mut App,
     entity: acacia_core::Entity,
     source: acacia_ui_mount::UIActionSource,
-    key: acacia_ui_api::UiEventKey,
+    key: acacia_ui_api::UIEventKey,
 ) {
     use acacia_ui_mount::UIActionQueueExt;
     let stream = app.world.resource_mut::<acacia_events::EngineEventQueue>();
@@ -141,11 +141,11 @@ fn finish_field(
         source,
         0,
         key,
-        acacia_ui_api::UiActionModifiers::EMPTY,
-        acacia_ui_api::UiActionPayload::new(acacia_ui_api::UiActionPayloadData::Command(
-            acacia_ui_api::UiActionCommand {
-                action: acacia_ui_api::UiActionId::from_name("submit"),
-                argument: acacia_ui_api::UiOptionValue::none()
+        acacia_ui_api::UIActionModifiers::EMPTY,
+        acacia_ui_api::UIActionPayload::new(acacia_ui_api::UIActionPayloadData::Command(
+            acacia_ui_api::UIActionCommand {
+                action: acacia_ui_api::UIActionId::from_name("submit"),
+                argument: acacia_ui_api::UIOptionValue::none()
             }
         ))
     ));

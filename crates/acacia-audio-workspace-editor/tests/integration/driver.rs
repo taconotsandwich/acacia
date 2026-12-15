@@ -14,7 +14,7 @@ use acacia_window::{
 use {
     acacia_ui::UIPlugin,
     acacia_ui_core::CompiledUIDocumentLoader,
-    acacia_ui_mount::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UIDocumentStore, UiCanvas},
+    acacia_ui_mount::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas, UIDocumentStore},
 };
 
 const FRAME_CAP: usize = 16;
@@ -36,7 +36,7 @@ pub(crate) fn run_until_idle(app: &mut App) {
     let news = published != published_documents(app)
         || app
             .world
-            .get_resource::<acacia_ui_script::UiPresentationSnapshot>()
+            .get_resource::<acacia_ui_script::UIPresentationSnapshot>()
             .is_some_and(|snapshot| !snapshot.command_results().is_empty());
     let follow_ups = app
         .world
@@ -144,7 +144,7 @@ fn update_window(app: &mut App, id: WindowId, change: impl Fn(&mut WindowState))
 
 fn published_documents(app: &App) -> Option<(Vec<acacia_ui_script::UIDocumentSnapshot>, Vec<u8>)> {
     app.world
-        .get_resource::<acacia_ui_script::UiPresentationSnapshot>()
+        .get_resource::<acacia_ui_script::UIPresentationSnapshot>()
         .map(|snapshot| (snapshot.documents().to_vec(), snapshot.arena().to_vec()))
 }
 
@@ -355,7 +355,7 @@ fn fixture_with_document(
     let entity = app.world.spawn();
     app.world.add_component(
         entity,
-        UiCanvas {
+        UICanvas {
             document,
             mode: RenderMode::ScreenSpaceOverlay,
             scale_mode: CanvasScaleMode::ConstantPixelSize,

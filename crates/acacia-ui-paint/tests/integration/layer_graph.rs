@@ -11,7 +11,7 @@ use acacia_ecs::World;
 use acacia_render::feature::RenderFeature;
 use acacia_render::graph::RenderGraph;
 use acacia_render::{RenderTargetSettings, ScreenSize};
-use acacia_ui_api::{UiBlendMode, UiImageSampler};
+use acacia_ui_api::{UIBlendMode, UIImageSampler};
 use acacia_ui_paint::batch::{BatchKind, UIBatch, UICanvasDrawEntry, UIDrawList, UIOverlayDrawList};
 use acacia_ui_paint::clip::ClipId;
 use acacia_ui_paint::feature::UIOverlayFeature;
@@ -26,7 +26,7 @@ fn batch() -> UIBatch {
         instance_count: 1,
         clip: ClipId::ROOT,
         image_source: None,
-        image_sampler: UiImageSampler::default(),
+        image_sampler: UIImageSampler::default(),
         transform: None,
         view_slot: 0,
     }
@@ -190,7 +190,7 @@ fn a_drop_shadow_blurs_the_layer_and_then_lays_the_shadow_beneath_it() {
 /// computes is only the composite.
 #[test]
 fn only_a_blend_that_reads_its_backdrop_copies_what_lies_behind_the_layer() {
-    let world = filtered_layer_world(vec![UIEffect::Blend(UiBlendMode::Overlay)]);
+    let world = filtered_layer_world(vec![UIEffect::Blend(UIBlendMode::Overlay)]);
     let mut graph = graph_with_target();
     UIOverlayFeature.build(&mut graph, &world);
     assert!(graph.has_resource("ui_layer_ldr_1_backdrop"));
@@ -200,7 +200,7 @@ fn only_a_blend_that_reads_its_backdrop_copies_what_lies_behind_the_layer() {
         "the scene, the copy of what lies behind the layer, the layer, and the overlay"
     );
 
-    let world = filtered_layer_world(vec![UIEffect::Blend(UiBlendMode::Multiply)]);
+    let world = filtered_layer_world(vec![UIEffect::Blend(UIBlendMode::Multiply)]);
     let mut graph = graph_with_target();
     UIOverlayFeature.build(&mut graph, &world);
     assert!(!graph.has_resource("ui_layer_ldr_1_backdrop"));
@@ -256,7 +256,7 @@ fn the_layered_graph_compiles_and_executes_on_a_device() {
         nested_layer_world(),
         filtered_layer_world(vec![UIEffect::Blur(3.0)]),
         filtered_layer_world(vec![UIEffect::Blur(1.0), drop_shadow()]),
-        filtered_layer_world(vec![UIEffect::Blur(1.0), UIEffect::Blend(UiBlendMode::Overlay)]),
+        filtered_layer_world(vec![UIEffect::Blur(1.0), UIEffect::Blend(UIBlendMode::Overlay)]),
     ] {
         execute_layered_graph(&gpu, world);
     }

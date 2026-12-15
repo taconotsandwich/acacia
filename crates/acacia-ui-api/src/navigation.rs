@@ -1,10 +1,10 @@
 //! Focus movement, scrolling, selection, and popup placement vocabulary.
 
-use crate::style::UiLengthPercentage;
+use crate::style::UILengthPercentage;
 
 crate::abi_enum! {
     /// Direction sequential or spatial focus movement travels in.
-    pub enum UiFocusDirection {
+    pub enum UIFocusDirection {
         /// The next element in authored order.
         Next = 0,
         /// The previous element in authored order.
@@ -22,7 +22,7 @@ crate::abi_enum! {
 
 crate::abi_enum! {
     /// Where a scrolled element comes to rest inside its viewport.
-    pub enum UiScrollAlignment {
+    pub enum UIScrollAlignment {
         /// Against the start edge.
         Start = 0,
         /// Centered.
@@ -36,7 +36,7 @@ crate::abi_enum! {
 
 crate::abi_enum! {
     /// How many records a collection control may have selected.
-    pub enum UiSelectionMode {
+    pub enum UISelectionMode {
         /// Selection is not offered.
         None = 0,
         /// At most one record.
@@ -49,7 +49,7 @@ crate::abi_enum! {
 /// The authored attribute an element declares its selection mode with.
 pub const SELECTION_MODE_ATTRIBUTE: &str = "aria-multiselectable";
 
-impl UiSelectionMode {
+impl UISelectionMode {
     /// The selection facet of an authored control or collection view.
     pub fn for_element(tag: &str, mode: Option<&str>, multiple: Option<&str>) -> Self {
         if tag == "acacia-tabs" {
@@ -93,7 +93,7 @@ impl UiSelectionMode {
 
 crate::abi_enum! {
     /// Which side of its anchor a popup opens on.
-    pub enum UiPopupSide {
+    pub enum UIPopupSide {
         /// Above the anchor.
         Top = 0,
         /// Right of the anchor.
@@ -107,7 +107,7 @@ crate::abi_enum! {
 
 crate::abi_enum! {
     /// How a popup lines up along its anchor's cross axis.
-    pub enum UiPopupAlignment {
+    pub enum UIPopupAlignment {
         /// Against the start edge.
         Start = 0,
         /// Centered.
@@ -119,13 +119,13 @@ crate::abi_enum! {
 
 crate::abi_record! {
     /// Where a popup opens relative to its anchor.
-    pub struct UiPopupPlacement {
+    pub struct UIPopupPlacement {
         /// Anchor side the popup opens on.
-        pub side: UiPopupSide,
+        pub side: UIPopupSide,
         /// Cross-axis alignment against the anchor.
-        pub alignment: UiPopupAlignment,
+        pub alignment: UIPopupAlignment,
         /// Extra offset along the anchor side.
-        pub offset: UiLengthPercentage,
+        pub offset: UILengthPercentage,
     }
 }
 
@@ -134,7 +134,7 @@ crate::abi_enum! {
     ///
     /// A popup opens for one of the first five reasons and closes for the
     /// first or one of the last seven.
-    pub enum UiPopupReason {
+    pub enum UIPopupReason {
         /// A presentation command opened or closed it.
         Programmatic = 0,
         /// Its owner was invoked.

@@ -1,9 +1,9 @@
 use crate::graph_projection::GraphPropertyProjection;
 use crate::snapshot::GraphSnapshot;
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui_api::{UiElementId, UiEventId, UiEventPhase};
+use acacia_ui_api::{UIElementId, UIEventId, UIEventPhase};
 use acacia_ui_controls::value_edit::ValueContext;
-use acacia_ui_script::{UICollectionRow, UiActionEvent, UiPresentationCommands, UiPresentationSnapshot};
+use acacia_ui_script::{UIActionEvent, UICollectionRow, UIPresentationCommands, UIPresentationSnapshot};
 use acacia_window::WindowInputFrames;
 
 use super::editing::{Target, commit_value};
@@ -46,7 +46,7 @@ impl Sliders {
 
     pub fn observe(
         &mut self,
-        snapshot: &UiPresentationSnapshot,
+        snapshot: &UIPresentationSnapshot,
         frames: &WindowInputFrames,
         items: &CollectionElements,
         session: &SessionHandle,
@@ -100,9 +100,9 @@ impl Sliders {
 
     pub fn handle(
         &mut self,
-        event: &UiActionEvent,
+        event: &UIActionEvent,
         session: &SessionHandle,
-        snapshot: &UiPresentationSnapshot,
+        snapshot: &UIPresentationSnapshot,
         items: &CollectionElements,
     ) -> Option<Result<(), acacia_editor_ui::actions::ShellActionError>> {
         if !matches!(event.authored_id(), ID | "graph-property-slider-input") {
@@ -118,7 +118,7 @@ impl Sliders {
         if !matches {
             if !matches!(
                 event.what(),
-                (UiEventId::Focus, UiEventPhase::Start) | (UiEventId::Press, UiEventPhase::Start)
+                (UIEventId::Focus, UIEventPhase::Start) | (UIEventId::Press, UIEventPhase::Start)
             ) || event.authored_id() != ID
             {
                 return Some(Ok(()));
@@ -180,8 +180,8 @@ impl Sliders {
             )
     }
 
-    pub fn paint(&mut self, key: &str, commands: &mut UiPresentationCommands, items: &CollectionElements) {
-        let element = |id: &str| -> Option<UiElementId> { items.get(&format!("graph-items/{key}/{id}")) };
+    pub fn paint(&mut self, key: &str, commands: &mut UIPresentationCommands, items: &CollectionElements) {
+        let element = |id: &str| -> Option<UIElementId> { items.get(&format!("graph-items/{key}/{id}")) };
         if let Some(active) = self.active.as_mut().filter(|active| active.key == key) {
             active.slider.paint(commands, element);
         }

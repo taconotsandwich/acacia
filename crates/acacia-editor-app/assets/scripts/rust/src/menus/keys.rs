@@ -1,6 +1,6 @@
 //! The keys of an open menu, as Slint's `PopupMenuImpl` takes them.
 
-use acacia_ui_script::UiPresentationCommands;
+use acacia_ui_script::UIPresentationCommands;
 use acacia_window::WindowKeyPress;
 
 use super::{Menus, Row, lookup, rows::step};
@@ -13,7 +13,7 @@ impl Menus {
         &mut self,
         presses: &[WindowKeyPress],
         elements: &Elements,
-        commands: &mut UiPresentationCommands,
+        commands: &mut UIPresentationCommands,
     ) -> bool {
         let mut changed = false;
         for key in presses {

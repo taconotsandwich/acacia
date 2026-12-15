@@ -71,7 +71,7 @@ fn retired_copy_reactivation_restores_style_and_input_after_an_empty_frame() {
             .resource::<acacia_events::EngineEventQueue>()
             .current_frame_ui_actions()
             .iter()
-            .any(|record| record.node == node && record.event.what() == (UiEventId::Command, UiEventPhase::End))
+            .any(|record| record.node == node && record.event.what() == (UIEventId::Command, UIEventPhase::End))
     );
     assert_eq!(canvas(&world, entity).identify(node), fresh);
 }

@@ -53,14 +53,14 @@ fn a_radial_gradient_defaults_to_an_ellipse_at_the_centre() {
     assert_eq!(
         gradient("radial-gradient(red, blue)").geometry,
         GradientGeometry::Radial {
-            shape: UiRadialGradientShape::Ellipse,
+            shape: UIRadialGradientShape::Ellipse,
             center: BackgroundPosition::CENTER,
         }
     );
     assert_eq!(
         gradient("radial-gradient(circle at 25% 75%, red, blue)").geometry,
         GradientGeometry::Radial {
-            shape: UiRadialGradientShape::Circle,
+            shape: UIRadialGradientShape::Circle,
             center: BackgroundPosition {
                 x: BackgroundPositionAxis::Offset(LengthPercentage::Percent(25.0)),
                 y: BackgroundPositionAxis::Offset(LengthPercentage::Percent(75.0)),
@@ -70,7 +70,7 @@ fn a_radial_gradient_defaults_to_an_ellipse_at_the_centre() {
     assert_eq!(
         gradient("radial-gradient(at left 10px, red, blue)").geometry,
         GradientGeometry::Radial {
-            shape: UiRadialGradientShape::Ellipse,
+            shape: UIRadialGradientShape::Ellipse,
             center: BackgroundPosition {
                 x: BackgroundPositionAxis::Offset(LengthPercentage::Percent(0.0)),
                 y: BackgroundPositionAxis::Offset(LengthPercentage::Px(10.0)),
@@ -277,7 +277,7 @@ fn gradients_parse_color_interpolation_methods_and_format() {
     assert!(matches!(
         grad3.geometry,
         GradientGeometry::Radial {
-            shape: UiRadialGradientShape::Circle,
+            shape: UIRadialGradientShape::Circle,
             ..
         }
     ));

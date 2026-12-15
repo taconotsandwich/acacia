@@ -22,7 +22,7 @@ pub(super) struct DrawListBuilder {
     image_batch_start: u32,
     gradient_batch_start: u32,
     current_image_source: Option<UIImageSource>,
-    current_image_sampler: UiImageSampler,
+    current_image_sampler: UIImageSampler,
     current_transform: Option<[f32; 16]>,
     current_view_slot: u32,
     /// The distinct transforms the canvas being built has asked for, in the
@@ -70,7 +70,7 @@ impl DrawListBuilder {
             image_batch_start: 0,
             gradient_batch_start: 0,
             current_image_source: None,
-            current_image_sampler: UiImageSampler::default(),
+            current_image_sampler: UIImageSampler::default(),
             current_transform: None,
             current_view_slot: 0,
             canvas_transforms: Vec::new(),
@@ -385,7 +385,7 @@ impl DrawListBuilder {
         &mut self,
         key: &str,
         source: NineSliceSource,
-        sampler: UiImageSampler,
+        sampler: UIImageSampler,
         quads: &[UITextInstance],
     ) {
         // Close any active batch; afterwards `image_batch_start` equals the
@@ -429,7 +429,7 @@ impl DrawListBuilder {
     /// source: one uploaded texture is drawn smooth on one element and
     /// pixelated on another, and the two are simply different batches over the
     /// same pixels.
-    pub(super) fn ensure_image_batch(&mut self, source: &UIImageSource, sampler: UiImageSampler) {
+    pub(super) fn ensure_image_batch(&mut self, source: &UIImageSource, sampler: UIImageSampler) {
         if self.current_batch_kind == Some(BatchKind::Image)
             && self.current_image_source.as_ref() == Some(source)
             && self.current_image_sampler == sampler
@@ -447,7 +447,7 @@ impl DrawListBuilder {
             return;
         };
 
-        let sampler = UiImageSampler::default();
+        let sampler = UIImageSampler::default();
         let (instance_start, instance_count, image_source, image_sampler) = match kind {
             BatchKind::Shadow => {
                 let end = self.draw_list.shadow_instances.len() as u32;

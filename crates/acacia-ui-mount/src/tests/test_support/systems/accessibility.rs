@@ -61,7 +61,7 @@ pub fn platform_id(
 }
 
 /// The platform's name for any published element handle.
-pub fn platform_id_for(world: &World, handle: acacia_ui_api::UiElementId) -> WindowAccessibilityNodeId {
+pub fn platform_id_for(world: &World, handle: acacia_ui_api::UIElementId) -> WindowAccessibilityNodeId {
     let store = world.resource::<UIDocumentStore>();
     crate::systems::accessibility::accessibility_node_id(&store, handle)
         .unwrap_or_else(|| panic!("the platform was never told about {handle:?}"))

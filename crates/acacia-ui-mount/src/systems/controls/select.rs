@@ -1,6 +1,6 @@
 //! The canonical selection and live option children of a select.
 
-use acacia_ui_api::{SELECTION_MODE_ATTRIBUTE, UiCommandError, UiSelectionMode};
+use acacia_ui_api::{SELECTION_MODE_ATTRIBUTE, UICommandError, UISelectionMode};
 use acacia_ui_layout::DirtyFlags;
 use acacia_ui_style::{Appearance, GeneratedContent, PseudoElement};
 
@@ -20,8 +20,8 @@ pub fn is_select(view: MountedDom<'_>, node: u32) -> bool {
     view.node(node).tag == "select"
 }
 
-pub fn mode(view: MountedDom<'_>, node: u32) -> UiSelectionMode {
-    UiSelectionMode::for_element(
+pub fn mode(view: MountedDom<'_>, node: u32) -> UISelectionMode {
+    UISelectionMode::for_element(
         &view.node(node).tag,
         view.value(node, SELECTION_MODE_ATTRIBUTE),
         view.value(node, "multiple"),
@@ -183,22 +183,22 @@ pub fn normalize(
     view: MountedDom<'_>,
     select: u32,
     selection: MountedSelection,
-) -> Result<MountedSelection, UiCommandError> {
+) -> Result<MountedSelection, UICommandError> {
     let options = options(view, select);
     let keys: Vec<_> = options.iter().map(|&option| key(view, option)).collect();
     if keys.iter().enumerate().any(|(at, key)| keys[at + 1..].contains(key)) {
-        return Err(UiCommandError::WrongValueKind);
+        return Err(UICommandError::WrongValueKind);
     }
     match mode(view, select) {
-        UiSelectionMode::Single => {
+        UISelectionMode::Single => {
             if selection.keys.len() > 1 {
-                return Err(UiCommandError::WrongValueKind);
+                return Err(UICommandError::WrongValueKind);
             }
             let position = match selection.keys.first() {
                 Some(key) => Some(
                     keys.iter()
                         .position(|known| known == key)
-                        .ok_or(UiCommandError::WrongValueKind)?,
+                        .ok_or(UICommandError::WrongValueKind)?,
                 ),
                 None => selection
                     .index
@@ -206,7 +206,7 @@ pub fn normalize(
                         usize::try_from(index)
                             .ok()
                             .filter(|&index| index < keys.len())
-                            .ok_or(UiCommandError::WrongValueKind)
+                            .ok_or(UICommandError::WrongValueKind)
                     })
                     .transpose()?,
             };
@@ -215,7 +215,7 @@ pub fn normalize(
                 keys: position.map(|at| vec![keys[at].clone()]).unwrap_or_default(),
             })
         }
-        UiSelectionMode::Multiple => {
+        UISelectionMode::Multiple => {
             if selection.index.is_some()
                 || selection
                     .keys
@@ -223,11 +223,11 @@ pub fn normalize(
                     .enumerate()
                     .any(|(at, key)| !keys.contains(key) || selection.keys[at + 1..].contains(key))
             {
-                return Err(UiCommandError::WrongValueKind);
+                return Err(UICommandError::WrongValueKind);
             }
             Ok(selection)
         }
-        UiSelectionMode::None => Err(UiCommandError::PropertyNotWritable),
+        UISelectionMode::None => Err(UICommandError::PropertyNotWritable),
     }
 }
 
@@ -255,7 +255,7 @@ pub(crate) fn initialize_one(state: &mut MountedUIInstance, select: u32) -> bool
             .copied()
             .filter(|&node| view.value(node, "selected").is_some_and(|value| value != "false"))
             .collect();
-        if mode(view, select) == UiSelectionMode::Single {
+        if mode(view, select) == UISelectionMode::Single {
             if selected.is_empty() {
                 selected.extend(options.iter().copied().find(|&node| !is_option_disabled(view, node)));
             } else {
@@ -311,7 +311,7 @@ pub(crate) fn reconcile_options(state: &mut MountedUIInstance, select: u32, had_
             .cloned()
             .collect();
         match mode(view, select) {
-            UiSelectionMode::Single => {
+            UISelectionMode::Single => {
                 if let Some(first) = surviving.into_iter().next() {
                     vec![first]
                 } else if !prev.keys.is_empty() {
@@ -337,8 +337,8 @@ pub(crate) fn reconcile_options(state: &mut MountedUIInstance, select: u32, had_
                     Vec::new()
                 }
             }
-            UiSelectionMode::Multiple => surviving,
-            UiSelectionMode::None => Vec::new(),
+            UISelectionMode::Multiple => surviving,
+            UISelectionMode::None => Vec::new(),
         }
     };
     if let Some(mut live) = state.live_node_mut(select) {
@@ -389,7 +389,7 @@ pub fn choose(state: &mut MountedUIInstance, select: u32, option: u32) -> bool {
     }
     let key = key(state.view(), option);
     let mut selected = state.selection_at(select).keys.clone();
-    if mode(state.view(), select) == UiSelectionMode::Multiple {
+    if mode(state.view(), select) == UISelectionMode::Multiple {
         if let Some(at) = selected.iter().position(|known| known == &key) {
             selected.remove(at);
         } else {

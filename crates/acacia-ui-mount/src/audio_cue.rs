@@ -1,11 +1,11 @@
 //! Resolves declarative UI audio cues against `EngineEventQueue` and dispatches
-//! matching requests across `acacia_ui_api::audio_cue::UiAudioCuePlayer`.
+//! matching requests across `acacia_ui_api::audio_cue::UIAudioCuePlayer`.
 
 use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_events::{EngineEventQueue, EventBlock};
-use acacia_ui_api::audio_cue::{AudioCueSource, UiAudioCuePlayer, UiAudioCueRequest};
-use acacia_ui_api::{UiDispatchPhase, UiEventId, UiEventPhase};
+use acacia_ui_api::audio_cue::{AudioCueSource, UIAudioCuePlayer, UIAudioCueRequest};
+use acacia_ui_api::{UIDispatchPhase, UIEventId, UIEventPhase};
 
 use crate::action_events::decode_ui_action_entry;
 use crate::dom::DomTree;
@@ -14,8 +14,8 @@ use crate::mounted::{MountedDom, UIDocumentStore};
 struct PendingUIAudioCue {
     canvas: Entity,
     node: u32,
-    event: UiEventId,
-    phase: UiEventPhase,
+    event: UIEventId,
+    phase: UIEventPhase,
     source: AudioCueSource,
     volume: f32,
 }
@@ -24,8 +24,8 @@ fn resolve_cue_for_action(
     view: MountedDom<'_>,
     dom: &DomTree,
     node: u32,
-    event_id: UiEventId,
-    phase: UiEventPhase,
+    event_id: UIEventId,
+    phase: UIEventPhase,
 ) -> Option<(u32, AudioCueSource, f32)> {
     if let Some((source, volume)) = view.audio_cue(node, event_id, phase) {
         return Some((node, source, volume));
@@ -50,9 +50,9 @@ fn resolve_cue_for_action(
 }
 
 /// Exclusive ECS system that reads UI events from [`EngineEventQueue`] once per
-/// frame and dispatches any matching declarative audio cues through [`UiAudioCuePlayer`].
+/// frame and dispatches any matching declarative audio cues through [`UIAudioCuePlayer`].
 pub fn ui_audio_cue_system(world: &mut World) {
-    let Some(mut player) = world.remove_resource::<UiAudioCuePlayer>() else {
+    let Some(mut player) = world.remove_resource::<UIAudioCuePlayer>() else {
         return;
     };
 
@@ -72,7 +72,7 @@ pub fn ui_audio_cue_system(world: &mut World) {
                 let Some((record, _)) = decode_ui_action_entry(entry) else {
                     continue;
                 };
-                if record.event.dispatch_phase != UiDispatchPhase::Target {
+                if record.event.dispatch_phase != UIDispatchPhase::Target {
                     continue;
                 }
                 let Some(state) = store.get(record.canvas) else {
@@ -107,7 +107,7 @@ pub fn ui_audio_cue_system(world: &mut World) {
         for cue in &pending {
             player.play(
                 world,
-                UiAudioCueRequest {
+                UIAudioCueRequest {
                     canvas: cue.canvas,
                     node: cue.node,
                     event: cue.event,

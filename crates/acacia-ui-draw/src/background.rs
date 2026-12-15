@@ -10,7 +10,7 @@
 
 use super::*;
 
-use acacia_ui_api::{UiBackgroundRepeatStyle, UiRadialGradientShape};
+use acacia_ui_api::{UIBackgroundRepeatStyle, UIRadialGradientShape};
 use acacia_ui_paint::{NormalizedGradient, UIGradientQuad};
 use acacia_ui_style::{BackgroundPosition, Gradient, GradientGeometry, LinearDirection};
 
@@ -36,7 +36,7 @@ pub(super) fn emit_background_layers(
     layout: &acacia_core::Rect,
     cb_width: f32,
     opacity: f32,
-    sampler: UiImageSampler,
+    sampler: UIImageSampler,
 ) {
     let layer_count = style.background_image.len();
     for layer in (0..layer_count).rev() {
@@ -157,14 +157,14 @@ fn emit_gradient_layer(
     }
 }
 
-fn gradient_repeat_axis(area: f32, tile: f32, repeat: UiBackgroundRepeatStyle) -> (f32, f32) {
+fn gradient_repeat_axis(area: f32, tile: f32, repeat: UIBackgroundRepeatStyle) -> (f32, f32) {
     match repeat {
-        UiBackgroundRepeatStyle::Round if tile > 0.0 => {
+        UIBackgroundRepeatStyle::Round if tile > 0.0 => {
             let count = (area / tile).round().max(1.0);
             let adjusted = area / count;
             (adjusted, adjusted)
         }
-        UiBackgroundRepeatStyle::Space if tile > 0.0 && tile < area => {
+        UIBackgroundRepeatStyle::Space if tile > 0.0 && tile < area => {
             let count = (area / tile).floor();
             if count >= 2.0 {
                 let gap = (area - count * tile) / (count - 1.0);
@@ -183,9 +183,9 @@ fn tile_range(
     step: f32,
     clip_start: f32,
     clip_len: f32,
-    repeat: UiBackgroundRepeatStyle,
+    repeat: UIBackgroundRepeatStyle,
 ) -> (i32, i32) {
-    if repeat == UiBackgroundRepeatStyle::NoRepeat || step < 1.0 || tile <= 0.0 || clip_len <= 0.0 {
+    if repeat == UIBackgroundRepeatStyle::NoRepeat || step < 1.0 || tile <= 0.0 || clip_len <= 0.0 {
         return (0, 0);
     }
     const EPS: f32 = 1e-3;
@@ -303,14 +303,14 @@ fn project_gradient_to_clip(
                 )
             }
             acacia_ui_paint::GradientGeometry::Radial {
-                shape: UiRadialGradientShape::Circle,
+                shape: UIRadialGradientShape::Circle,
                 center,
             } => {
                 let cx = origin.rect.x + center[0] * orig_size[0];
                 let cy = origin.rect.y + center[1] * orig_size[1];
                 let new_center = [(cx - clip.rect.x) / clip_size[0], (cy - clip.rect.y) / clip_size[1]];
                 let clip_geom = acacia_ui_paint::GradientGeometry::Radial {
-                    shape: UiRadialGradientShape::Circle,
+                    shape: UIRadialGradientShape::Circle,
                     center: new_center,
                 };
                 let line_orig = orig_geom.line(orig_size);
@@ -330,7 +330,7 @@ fn project_gradient_to_clip(
                 (clip_geom, stops)
             }
             acacia_ui_paint::GradientGeometry::Radial {
-                shape: UiRadialGradientShape::Ellipse,
+                shape: UIRadialGradientShape::Ellipse,
                 ..
             } => return None,
         };
@@ -405,14 +405,14 @@ fn paint_stops(
 fn paint_geometry(geometry: GradientGeometry, size: [f32; 2]) -> acacia_ui_paint::GradientGeometry {
     match geometry {
         GradientGeometry::Linear { direction } => acacia_ui_paint::GradientGeometry::Linear {
-            angle: acacia_ui_api::UiAngle::radians(linear_angle(direction, size)),
+            angle: acacia_ui_api::UIAngle::radians(linear_angle(direction, size)),
         },
         GradientGeometry::Radial { shape, center } => acacia_ui_paint::GradientGeometry::Radial {
             shape,
             center: [center_fraction(center.x, size[0]), center_fraction(center.y, size[1])],
         },
         GradientGeometry::Conic { from, center } => acacia_ui_paint::GradientGeometry::Conic {
-            from: acacia_ui_api::UiAngle::radians(from.radians()),
+            from: acacia_ui_api::UIAngle::radians(from.radians()),
             center: [center_fraction(center.x, size[0]), center_fraction(center.y, size[1])],
         },
     }

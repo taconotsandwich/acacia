@@ -100,7 +100,7 @@ fn highlighted(app: &App, entity: acacia_core::Entity, group: &str) -> Option<St
     super::activity::rows(app, entity, group)
         .into_iter()
         .find(|row| {
-            row.field(acacia_ui_api::UiCollectionFieldId::from_name("class"))
+            row.field(acacia_ui_api::UICollectionFieldId::from_name("class"))
                 .and_then(acacia_ui_mount::UIBindingValue::as_text)
                 == Some("current")
         })
@@ -232,7 +232,7 @@ fn closing_a_menu_gives_focus_back_and_its_items_keep_working() {
     activity::show(&mut app, "log");
     let input = activity::source(&app, entity, "console-command");
     app.world
-        .resource_mut::<acacia_ui_script::UiPresentationCommands>()
+        .resource_mut::<acacia_ui_script::UIPresentationCommands>()
         .focus(input.element);
     run_until_idle(&mut app);
     assert_eq!(focused(&app, entity), Some(input.node));

@@ -12,7 +12,7 @@
     <Compile Include="TestExecutionTests.cs" />
     <Compile Include="TestRegistrationGeneratorTests.cs" />
     <Compile Include="TestSnapshotTests.cs" />
-    <Compile Include="TestUiTests.cs" />
+    <Compile Include="TestUITests.cs" />
     <Compile Include="TrustedPlatformReferences.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_INPUT;'))))">
