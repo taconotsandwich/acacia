@@ -273,9 +273,11 @@ fn the_signing_check_refuses_an_identity_codesign_cannot_use() {
     };
     let error = check_signing_identity(root, &missing).unwrap_err();
     assert!(
-        error
-            .to_string()
-            .starts_with("signing identity Acacia Signing Check Missing Identity cannot sign"),
+        matches!(
+            error,
+            BundleError::SigningIdentityFailed { ref identity, .. }
+                if identity == "Acacia Signing Check Missing Identity"
+        ),
         "{error}"
     );
     assert!(!probe.exists());

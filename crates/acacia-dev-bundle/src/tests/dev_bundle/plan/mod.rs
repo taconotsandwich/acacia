@@ -101,13 +101,22 @@ fn canonical_package_selector_uses_minimal_transitive_closure() {
 
 #[test]
 fn short_package_selector_is_rejected() {
-    let error = resolve_bundle_selector(&workspace_profile_root(), "ui")
-        .unwrap_err()
-        .to_string();
-
-    assert!(error.contains("unknown build selector 'ui'"));
-    assert!(error.contains("acacia-ui"));
-    assert!(resolve_bundle_selector(&workspace_profile_root(), " acacia-ui").is_err());
+    let error = resolve_bundle_selector(&workspace_profile_root(), "ui").unwrap_err();
+    assert!(
+        matches!(
+            error,
+            BundleError::UnknownSelector {
+                ref selector,
+                ref packages,
+                ..
+            } if selector == "ui" && packages.contains(&"acacia-ui")
+        ),
+        "{error}"
+    );
+    assert!(matches!(
+        resolve_bundle_selector(&workspace_profile_root(), " acacia-ui"),
+        Err(BundleError::BuildProfile(EditorBuildProfileError::InvalidId(ref id))) if id == " acacia-ui"
+    ));
 }
 
 #[test]
@@ -125,15 +134,20 @@ fn required_package_is_a_valid_fallback_without_a_matching_profile() {
 
 #[test]
 fn unknown_selector_lists_profiles_and_packages() {
-    let err = resolve_bundle_selector(&workspace_profile_root(), "not-real")
-        .unwrap_err()
-        .to_string();
-
-    assert!(err.contains("unknown build selector 'not-real'"));
-    assert!(err.contains("profiles:"));
-    assert!(err.contains("full"));
-    assert!(err.contains("packages:"));
-    assert!(err.contains("ui"));
+    let err = resolve_bundle_selector(&workspace_profile_root(), "not-real").unwrap_err();
+    assert!(
+        matches!(
+            err,
+            BundleError::UnknownSelector {
+                ref selector,
+                profiles: Some(ref profiles),
+                ref packages,
+            } if selector == "not-real"
+                && profiles.iter().any(|profile| profile == "full")
+                && packages.contains(&"acacia-ui")
+        ),
+        "{err}"
+    );
 }
 
 #[test]

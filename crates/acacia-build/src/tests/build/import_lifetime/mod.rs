@@ -57,5 +57,6 @@ fn a_regular_build_error_is_retained_alongside_cleanup_failure() {
         panic!("cleanup lost its type")
     };
     assert!(!process.cleanup_complete);
-    assert!(process.to_string().contains("invalid source asset"));
+    let diagnostics = String::from_utf8_lossy(&process.stderr);
+    assert!(diagnostics.contains("invalid source asset"), "{diagnostics}");
 }

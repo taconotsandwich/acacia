@@ -297,7 +297,14 @@ enabled = []
 
     let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
     let err = step_write_runtime_manifest(&ctx).unwrap_err();
-    assert!(err.to_string().contains("unknown persistence encryption"));
+    assert!(
+        matches!(
+            err,
+            BuildError::Persistence(acacia_core::PersistenceError::InvalidData(ref msg))
+                if msg.contains("unknown persistence encryption")
+        ),
+        "unexpected error: {err:?}"
+    );
 }
 
 #[cfg(feature = "acacia-persistence")]
@@ -327,7 +334,17 @@ enabled = []
 
     let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
     let err = step_write_runtime_manifest(&ctx).unwrap_err();
-    assert!(err.to_string().contains("requires secret_key_env"));
+    assert!(
+        matches!(
+            err,
+            BuildError::Host(ref inner)
+                if matches!(
+                    inner.as_ref(),
+                    crate::error::HostBuildError::PersistenceProtectionRequiresSecretKeyEnv
+                )
+        ),
+        "unexpected error: {err:?}"
+    );
 }
 
 #[test]

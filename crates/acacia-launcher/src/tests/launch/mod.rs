@@ -56,11 +56,9 @@ fn a_bundle_without_its_editor_names_where_it_looked() {
 
     let error = resolve_editor_executable_for(&bundle.tool(Tool::Launcher)).unwrap_err();
 
-    assert!(matches!(error, LauncherError::EditorNotFound(_)));
+    let expected = bundle.tool(Tool::Editor).display().to_string();
     assert!(
-        error
-            .to_string()
-            .contains(&bundle.tool(Tool::Editor).display().to_string()),
+        matches!(&error, LauncherError::EditorNotFound(path) if path == &expected),
         "{error}"
     );
 }
@@ -185,8 +183,14 @@ fn launch_plan_rejects_project_unsupported_by_editor_manifest() {
 
     let err = launch_plan_with_editor(&store, project, editor).unwrap_err();
 
-    assert!(matches!(err, LauncherError::UnsupportedEditorPackages { .. }));
-    assert!(err.to_string().contains("acacia-rendering3d"));
+    assert!(
+        matches!(
+            &err,
+            LauncherError::UnsupportedEditorPackages { mode, missing }
+                if mode == "core" && missing.contains("acacia-rendering3d")
+        ),
+        "{err}"
+    );
 }
 
 /// A project, the store and settings to open it with, and a plan that starts

@@ -78,7 +78,20 @@ fn browser_test_staging_rejects_missing_or_ambiguous_relinked_output() {
     let output = directory.path().join("staged");
     std::fs::create_dir(&output).unwrap();
     let error = stage_relinked_browser_native_assets(&context, &output, "Debug").unwrap_err();
-    assert!(error.to_string().contains("found 0"));
+    assert!(
+        matches!(
+            error,
+            BuildError::Web(ref inner)
+                if matches!(
+                    inner.as_ref(),
+                    crate::error::WebBuildError::BrowserWasmRelinkCountMismatch {
+                        configuration,
+                        candidates,
+                    } if configuration == "Debug" && candidates.is_empty()
+                )
+        ),
+        "unexpected error: {error:?}"
+    );
 
     for project in ["OtherEntry", "Game"] {
         write_native_assets(
@@ -87,7 +100,7 @@ fn browser_test_staging_rejects_missing_or_ambiguous_relinked_output() {
         );
     }
     let error = stage_relinked_browser_native_assets(&context, &output, "Debug").unwrap_err();
-    let candidates = ["Game", "OtherEntry"].map(|project| {
+    let expected_candidates = ["Game", "OtherEntry"].map(|project| {
         cache
             .join("player-tests/project-tests/obj")
             .join(project)
@@ -96,13 +109,19 @@ fn browser_test_staging_rejects_missing_or_ambiguous_relinked_output() {
             .canonicalize()
             .unwrap()
     });
-    assert_eq!(
-        error.to_string(),
-        format!(
-            "browser-wasm publish did not produce exactly one relinked dotnet.native.wasm for Debug; found 2:\n  {}\n  {}",
-            candidates[0].display(),
-            candidates[1].display(),
-        )
+    assert!(
+        matches!(
+            error,
+            BuildError::Web(ref inner)
+                if matches!(
+                    inner.as_ref(),
+                    crate::error::WebBuildError::BrowserWasmRelinkCountMismatch {
+                        configuration,
+                        candidates,
+                    } if configuration == "Debug" && candidates.as_slice() == expected_candidates
+                )
+        ),
+        "unexpected error: {error:?}"
     );
     assert!(std::fs::read_dir(output).unwrap().next().is_none());
 }

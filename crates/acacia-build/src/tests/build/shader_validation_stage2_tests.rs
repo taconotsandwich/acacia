@@ -19,10 +19,19 @@ fn build_fails_naming_target_when_stage2_compilation_is_missing() {
     drop(cleared);
 
     let err = step_build_shader_library(&ctx)
-        .expect_err("missing Stage 2 compilation must fail the build")
-        .to_string();
-    assert!(err.contains("Stage 2"), "{err}");
-    assert!(err.contains(&target.cache_key()), "{err}");
+        .expect_err("missing Stage 2 compilation must fail the build");
+    assert!(
+        matches!(
+            err,
+            BuildError::Shaders(ref inner)
+                if matches!(
+                    inner.as_ref(),
+                    crate::error::ShaderBuildError::MissingStage2Compilation { target: err_target }
+                        if *err_target == target.cache_key()
+                )
+        ),
+        "unexpected error: {err:?}"
+    );
     assert_eq!(
         acacia_asset::ProjectImportStore::open(project_dir)
             .unwrap()
@@ -88,12 +97,29 @@ fn build_fails_naming_every_failed_non_editor_only_stage2_output() {
     write.commit().unwrap();
 
     let err = step_build_shader_library(&ctx)
-        .expect_err("failed non-editor-only Stage 2 outputs must fail the build")
-        .to_string();
-    assert!(err.contains("assets/shaders/stylized.wgsl"), "{err}");
-    assert!(err.contains("unexpected token near tint"), "{err}");
-    assert!(err.contains("assets/materials/stylized.acaciadata"), "{err}");
-    assert!(err.contains("property 'tint' missing from uniform struct"), "{err}");
+        .expect_err("failed non-editor-only Stage 2 outputs must fail the build");
+    let BuildError::Shaders(inner) = err else {
+        panic!("expected Shaders error, got: {err:?}");
+    };
+    let crate::error::ShaderBuildError::CompiledOutputsFailed { failures } = *inner else {
+        panic!("expected CompiledOutputsFailed, got: {inner:?}");
+    };
+    assert!(
+        failures.contains(&crate::error::CompiledShaderFailure {
+            path: "assets/shaders/stylized.wgsl".to_owned(),
+            message: "unexpected token near tint".to_owned(),
+            asset_id: ids.shader_id,
+        }),
+        "missing shader failure in {failures:?}"
+    );
+    assert!(
+        failures.contains(&crate::error::CompiledShaderFailure {
+            path: "assets/materials/stylized.acaciadata".to_owned(),
+            message: "property 'tint' missing from uniform struct".to_owned(),
+            asset_id: ids.material_shader_id,
+        }),
+        "missing material failure in {failures:?}"
+    );
 }
 
 #[test]
@@ -214,10 +240,20 @@ fn build_rejects_duplicate_engine_and_project_shader_variant_on_merge() {
     write.commit().unwrap();
 
     let err = step_build_shader_library(&ctx)
-        .expect_err("duplicate engine and project variant key must fail the build")
-        .to_string();
-    assert!(err.contains("duplicate baked shader variant"), "{err}");
-    assert!(err.contains(&colliding_name), "{err}");
+        .expect_err("duplicate engine and project variant key must fail the build");
+    assert!(
+        matches!(
+            err,
+            BuildError::Shaders(ref inner)
+                if matches!(
+                    inner.as_ref(),
+                    crate::error::ShaderBuildError::MergeLibrary(
+                        acacia_shader::ShaderLibraryError::DuplicateVariant { shader, .. }
+                    ) if *shader == colliding_name
+                )
+        ),
+        "unexpected error: {err:?}"
+    );
 }
 
 #[cfg(feature = "acacia-compute")]
@@ -249,9 +285,19 @@ fn build_enforces_acacia_compute_when_reusing_stage2_outputs() {
     .unwrap();
     let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
     let stale_err = step_build_shader_library(&ctx)
-        .expect_err("stale allow_compute stamp must fail the build")
-        .to_string();
-    assert!(stale_err.contains(&target.cache_key()), "{stale_err}");
+        .expect_err("stale allow_compute stamp must fail the build");
+    assert!(
+        matches!(
+            stale_err,
+            BuildError::Shaders(ref inner)
+                if matches!(
+                    inner.as_ref(),
+                    crate::error::ShaderBuildError::MissingStage2Compilation { target: err_target }
+                        if *err_target == target.cache_key()
+                )
+        ),
+        "unexpected error: {stale_err:?}"
+    );
 
     // Even if a manifest carries the `allow_compute = false` stamp alongside a
     // Ready compute Shader asset, Stage 2 reuse still rejects it.
@@ -277,10 +323,19 @@ fn build_enforces_acacia_compute_when_reusing_stage2_outputs() {
     write.commit().unwrap();
 
     let err = step_build_shader_library(&ctx)
-        .expect_err("Stage 2 reuse must still reject compute shaders without acacia-compute")
-        .to_string();
-    assert!(err.contains("acacia-compute"), "{err}");
-    assert!(err.contains(&format!("project://{id}")), "{err}");
+        .expect_err("Stage 2 reuse must still reject compute shaders without acacia-compute");
+    assert!(
+        matches!(
+            err,
+            BuildError::Shaders(ref inner)
+                if matches!(
+                    inner.as_ref(),
+                    crate::error::ShaderBuildError::ComputeRequiresPackage { shader, .. }
+                        if *shader == format!("project://{id}")
+                )
+        ),
+        "unexpected error: {err:?}"
+    );
 }
 
 #[test]
@@ -329,9 +384,19 @@ fn server_build_relies_on_stage2_build_only_outputs_without_writing_store() {
     drop(cleared);
 
     let err = step_build_shader_library(&ctx)
-        .expect_err("server target without Stage 2 outputs must fail the build")
-        .to_string();
-    assert!(err.contains(&target.cache_key()), "{err}");
+        .expect_err("server target without Stage 2 outputs must fail the build");
+    assert!(
+        matches!(
+            err,
+            BuildError::Shaders(ref inner)
+                if matches!(
+                    inner.as_ref(),
+                    crate::error::ShaderBuildError::MissingStage2Compilation { target: err_target }
+                        if *err_target == target.cache_key()
+                )
+        ),
+        "unexpected error: {err:?}"
+    );
     assert_eq!(
         acacia_asset::ProjectImportStore::open(project_dir)
             .unwrap()

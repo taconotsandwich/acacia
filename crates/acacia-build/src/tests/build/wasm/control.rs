@@ -86,9 +86,19 @@ fn web_entry_is_validated_after_bindgen_restores_its_name() {
     )
     .unwrap();
     let error = run_wasm_bindgen(&context, &wasm, directory.path()).unwrap_err();
-    let message = error.to_string();
-    assert!(message.contains("acacia_runtime_bg.wasm"), "{message}");
-    assert!(message.contains("does not export `acacia_runtime_run_web`"));
+    assert!(
+        matches!(
+            error,
+            BuildError::Web(ref inner)
+                if matches!(
+                    inner.as_ref(),
+                    crate::error::WebBuildError::MissingWebEntryExport { path, export }
+                        if path.ends_with("acacia_runtime_bg.wasm")
+                            && *export == REQUIRED_WEB_ENTRY_EXPORT
+                )
+        ),
+        "unexpected error: {error:?}"
+    );
 }
 
 #[test]

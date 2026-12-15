@@ -160,12 +160,20 @@ compression = "none"
 
     let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
     let err = build_and_pack_content_groups(&ctx)
-        .expect_err("a component from a disabled package must fail staging")
-        .to_string();
-
-    assert!(err.contains("Camera2D"), "names the component: {err}");
-    assert!(err.contains("acacia-rendering2d"), "names the package: {err}");
-    assert!(err.contains("assets/worlds/main.acacia"), "names the asset path: {err}");
+        .expect_err("a component from a disabled package must fail staging");
+    let BuildError::ContentGroups(inner) = err else {
+        panic!("expected ContentGroups error, got: {err:?}");
+    };
+    let crate::error::ContentGroupBuildError::UnpackableImportedNode { asset_path, issues } = *inner else {
+        panic!("expected UnpackableImportedNode, got: {inner:?}");
+    };
+    assert_eq!(asset_path, "assets/worlds/main.acacia");
+    assert!(
+        issues
+            .iter()
+            .any(|issue| issue.contains("Camera2D") && issue.contains("acacia-rendering2d")),
+        "expected Camera2D and acacia-rendering2d in issues: {issues:?}"
+    );
 }
 
 /// An already-canonical importer output stages unchanged: its single
@@ -314,19 +322,22 @@ shadow_resolution = 1024
 
     let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
     let err = build_and_pack_content_groups(&ctx)
-        .expect_err("a DirectionalLight3D missing casts_shadows must fail content-group staging")
-        .to_string();
-
+        .expect_err("a DirectionalLight3D missing casts_shadows must fail content-group staging");
+    let BuildError::ContentGroups(inner) = err else {
+        panic!("expected ContentGroups error, got: {err:?}");
+    };
+    let crate::error::ContentGroupBuildError::InvalidImportedNodeComponents { asset_path, issues } = *inner else {
+        panic!("expected InvalidImportedNodeComponents, got: {inner:?}");
+    };
+    assert_eq!(asset_path, "assets/worlds/main.acacia");
     assert!(
-        err.contains(
-            "component deserialization error: \
-             acacia_light3d::components::DirectionalLight3D: missing field `casts_shadows`"
-        ),
-        "must report the runtime deserialization error: {err}"
+        issues.iter().any(|issue| {
+            issue.contains("Directional Light")
+                && issue.contains(
+                    "component deserialization error: \
+                     acacia_light3d::components::DirectionalLight3D: missing field `casts_shadows`",
+                )
+        }),
+        "must report the runtime deserialization error and node: {issues:?}"
     );
-    assert!(
-        err.contains("assets/worlds/main.acacia"),
-        "must name the asset path: {err}"
-    );
-    assert!(err.contains("Directional Light"), "must name the node: {err}");
 }

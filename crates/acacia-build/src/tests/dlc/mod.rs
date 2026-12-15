@@ -335,10 +335,19 @@ fn unsupported_extension_returns_error() {
     let path = dir.path().join("catalog.json");
     std::fs::write(&path, "{}").unwrap();
 
-    let result = validate_dlc(&path, &path);
-    assert!(result.is_err());
-    let msg = result.unwrap_err().to_string();
-    assert!(msg.contains("unsupported catalog format"));
+    let err = validate_dlc(&path, &path).unwrap_err();
+    assert!(
+        matches!(
+            err,
+            crate::error::BuildError::Assets(ref inner)
+                if matches!(
+                    inner.as_ref(),
+                    crate::error::AssetBuildError::UnsupportedCatalogFormat { path: err_path }
+                        if *err_path == path
+                )
+        ),
+        "unexpected error: {err:?}"
+    );
 }
 
 #[test]

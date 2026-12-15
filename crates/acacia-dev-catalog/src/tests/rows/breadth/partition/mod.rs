@@ -36,8 +36,10 @@ fn breadth_packages_are_derived_from_live_packages_and_policy_exceptions() {
     assert_eq!(named, packages(&["acacia-dev-check"]));
 
     let stale = coverage_partition(&inventory(&["acacia-core"]), &["acacia-dev-check"], &[]).unwrap_err();
-    assert!(matches!(stale, RowsError::StaleCoverageClaims { .. }), "{stale}");
-    assert!(stale.to_string().contains("absent from live Cargo metadata"), "{stale}");
+    assert!(
+        matches!(&stale, RowsError::StaleCoverageClaims { stale } if stale == &["acacia-dev-check"]),
+        "{stale}"
+    );
 }
 
 #[test]
@@ -45,11 +47,10 @@ fn overlapping_coverage_claims_fail_closed() {
     let named = packages(&["acacia-dev-check"]);
     let excluded = packages(&["acacia-dev-check"]);
     let error = validate_disjoint(&named, &excluded).unwrap_err();
-    assert!(matches!(error, RowsError::OverlappingCoverageClaims { .. }), "{error}");
-    let message = error.to_string();
-    assert!(message.contains("named-step coverage list"), "{error}");
-    assert!(message.contains("package exclusion ledger"), "{error}");
-    assert!(message.contains("acacia-dev-check"), "{error}");
+    assert!(
+        matches!(&error, RowsError::OverlappingCoverageClaims { shared } if shared == &["acacia-dev-check"]),
+        "{error}"
+    );
 }
 
 #[test]

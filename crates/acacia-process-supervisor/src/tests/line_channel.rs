@@ -167,23 +167,31 @@ fn a_one_way_frame_never_waits_on_the_child() {
 fn unterminated_response_flood_is_bounded_and_retires_the_channel() {
     let mut channel = LineChannel::over_transport(std::io::repeat(b'x'), std::io::sink(), Duration::from_secs(2));
     let failure = channel.exchange("request\n".to_owned()).unwrap_err();
+    let LineChannelError::Exchange {
+        source,
+        cleanup: LineChannelCleanup::None,
+    } = &failure
+    else {
+        panic!("expected Exchange with no cleanup, got {failure:?}");
+    };
+    assert_eq!(source.kind(), std::io::ErrorKind::InvalidData);
+    assert!(
+        source
+            .to_string()
+            .contains("response frame exceeded the 16777216-byte limit"),
+        "{source}"
+    );
+    let retry = channel.exchange("retry\n".to_owned()).unwrap_err();
     assert!(
         matches!(
-            &failure,
+            &retry,
             LineChannelError::Exchange {
+                source: retry_source,
                 cleanup: LineChannelCleanup::None,
-                ..
-            }
+            } if Arc::ptr_eq(retry_source, source)
         ),
-        "{failure:?}"
+        "{retry:?}"
     );
-    let text = failure.to_string();
-    assert!(
-        text.contains("response frame exceeded the 16777216-byte limit"),
-        "{text}"
-    );
-    assert!(!text.contains("cleanup failed"), "{text}");
-    assert_eq!(channel.exchange("retry\n".to_owned()).unwrap_err().to_string(), text);
     assert!(channel.close(None).is_ok());
 }
 

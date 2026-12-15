@@ -59,12 +59,15 @@ fn a_package_row_whose_target_holds_a_test_is_refused_naming_the_test() {
     let error = refuse_stale(&["breadth.acacia-alpha"], &rows, |_, target| {
         Ok(matches!(target, CargoTestTarget::IntegrationTest(_)).then(|| "cases::pins".to_owned()))
     })
-    .unwrap_err()
-    .to_string();
+    .unwrap_err();
     assert!(
-        error.ends_with(
-            "take each off the list:\n  breadth.acacia-alpha: acacia-alpha defines the test `cases::pins` in \
-             integration test `integration`"
+        matches!(
+            &error,
+            RowsError::BreadthPolicy(BreadthPolicyError::StaleRowsWithoutTests(entries))
+                if entries == &[
+                    "breadth.acacia-alpha: acacia-alpha defines the test `cases::pins` \
+                     in integration test `integration`"
+                ]
         ),
         "{error}"
     );
@@ -95,16 +98,16 @@ fn every_stale_entry_is_named_in_one_error() {
         ),
     ];
     let listed = ["breadth.acacia-alpha", "breadth.acacia-gone", "breadth.acacia-beta"];
-    let error = refuse_stale(&listed, &rows, |package, _| Ok(Some(format!("{package}::pins"))))
-        .unwrap_err()
-        .to_string();
-    let entries = error.lines().skip(1).collect::<Vec<_>>();
+    let error = refuse_stale(&listed, &rows, |package, _| Ok(Some(format!("{package}::pins")))).unwrap_err();
+    let RowsError::BreadthPolicy(BreadthPolicyError::StaleRowsWithoutTests(entries)) = error else {
+        panic!("expected StaleRowsWithoutTests, got {error}");
+    };
     assert_eq!(
         entries,
         [
-            "  breadth.acacia-alpha: acacia-alpha defines the test `acacia-alpha::pins` in library",
-            "  breadth.acacia-gone: no breadth row has this id",
-            "  breadth.acacia-beta: acacia-beta defines the test `acacia-beta::pins` in binary `beta`",
+            "breadth.acacia-alpha: acacia-alpha defines the test `acacia-alpha::pins` in library",
+            "breadth.acacia-gone: no breadth row has this id",
+            "breadth.acacia-beta: acacia-beta defines the test `acacia-beta::pins` in binary `beta`",
         ]
     );
 }

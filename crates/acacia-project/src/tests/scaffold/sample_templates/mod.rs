@@ -33,9 +33,13 @@ fn sample_catalog_rejects_an_unsupported_schema() {
     let Err(error) = validate_catalog(PathBuf::new(), file) else {
         panic!("unsupported sample catalog schema accepted");
     };
-    assert_eq!(
-        error.to_string(),
-        format!("sample catalog schema {unsupported} is unsupported; expected {CATALOG_SCHEMA}")
+    assert!(
+        matches!(
+            error,
+            ProjectError::UnsupportedCatalogSchema { actual, expected }
+                if actual == unsupported && expected == CATALOG_SCHEMA
+        ),
+        "{error}"
     );
 }
 
@@ -143,9 +147,13 @@ fn a_sample_with_a_blank_label_description_or_icon_is_rejected() {
         let Err(error) = validate_catalog(root.path().to_path_buf(), file) else {
             panic!("a blank {field} is accepted");
         };
-        assert_eq!(
-            error.to_string(),
-            format!("sample '{}' has an empty {field}", CANONICAL_SAMPLE_IDS[0])
+        assert!(
+            matches!(
+                error,
+                ProjectError::EmptySampleField { ref id, field: err_field }
+                    if id == CANONICAL_SAMPLE_IDS[0] && err_field == field
+            ),
+            "{error}"
         );
     }
 }

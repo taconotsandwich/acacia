@@ -211,9 +211,17 @@ labels = ["level"]
     );
 
     let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
-    let error = build_and_pack_content_groups(&ctx).unwrap_err().to_string();
+    let error = build_and_pack_content_groups(&ctx).unwrap_err();
     assert!(
-        error.contains("core.stored") && error.contains("reserved"),
-        "the message names the group and says why: {error}"
+        matches!(
+            error,
+            BuildError::ContentGroups(ref inner)
+                if matches!(
+                    inner.as_ref(),
+                    crate::error::ContentGroupBuildError::ReservedGroupSuffix { group, suffix }
+                        if group == "core.stored" && *suffix == ".stored"
+                )
+        ),
+        "expected ReservedGroupSuffix for core.stored, got: {error:?}"
     );
 }

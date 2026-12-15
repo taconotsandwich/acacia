@@ -121,12 +121,13 @@ fn selection_changes_require_a_new_image_but_equivalent_edits_keep_it() {
         Err(PlayImageError::InputsChanged)
     ));
     emitter(&build, "exit 9");
+    let error = build.publish(None, &|| false).unwrap_err();
     assert!(
-        build
-            .publish(None, &|| false)
-            .unwrap_err()
-            .to_string()
-            .contains("metadata failed")
+        matches!(
+            error,
+            PlayImageBuildError::MetadataNonZeroExit { status, .. } if status.code() == Some(9)
+        ),
+        "{error}"
     );
     assert_eq!(std::fs::read(&pointer).unwrap(), before);
     emitter(&build, &format!("{}\nexit 0", manifest_emission()));
@@ -153,7 +154,10 @@ fn switch_edits_during_a_build_cannot_publish_the_stale_image() {
     write_project(project.path(), "parallel = false\nasync_loading = false");
     emitter(&build, &format!("{}\nexit 0", manifest_emission()));
     let error = build.publish(None, &|| false).unwrap_err();
-    assert!(error.to_string().contains("inputs changed during the build"));
+    assert!(
+        matches!(error, PlayImageBuildError::InputsChangedDuringBuild),
+        "{error}"
+    );
     assert_eq!(std::fs::read(pointer).unwrap(), before);
     assert!(matches!(
         load_for_play(project.path()),
@@ -445,20 +449,41 @@ fn changed_engine_identity_blocks_compilation_and_publication() {
     let publication = std::fs::read(build.root.join("current.json")).unwrap();
     let second = EngineBuildIdentity::new("0.1.0".into(), "b".repeat(40), false).unwrap();
     capture::write(&stamp, &second).unwrap();
-    assert!(build.command().unwrap_err().to_string().contains("identity changed"));
+    let command_err = build.command().unwrap_err();
     assert!(
-        build
-            .publish(None, &|| false)
-            .unwrap_err()
-            .to_string()
-            .contains("identity changed")
+        matches!(
+            command_err,
+            PlayImageBuildError::Capture(capture::CaptureError::IdentityChanged {
+                ref expected,
+                ref actual,
+            }) if *expected == first && *actual == second
+        ),
+        "{command_err}"
+    );
+    let publish_err = build.publish(None, &|| false).unwrap_err();
+    assert!(
+        matches!(
+            publish_err,
+            PlayImageBuildError::Capture(capture::CaptureError::IdentityChanged {
+                ref expected,
+                ref actual,
+            }) if *expected == first && *actual == second
+        ),
+        "{publish_err}"
     );
     assert_eq!(std::fs::read(build.root.join("current.json")).unwrap(), publication);
+    let load_err = ProjectPlayImage::load(project.path()).unwrap_err();
     assert!(
-        ProjectPlayImage::load(project.path())
-            .unwrap_err()
-            .to_string()
-            .contains("identity changed")
+        matches!(
+            load_err,
+            PlayImageError::EngineSource(EngineSourceError::Capture(
+                capture::CaptureError::IdentityChanged {
+                    ref expected,
+                    ref actual,
+                }
+            )) if *expected == first && *actual == second
+        ),
+        "{load_err}"
     );
     assert!(image.executable.is_file());
 }

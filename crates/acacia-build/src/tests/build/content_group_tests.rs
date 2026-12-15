@@ -386,10 +386,17 @@ fn import_output_index_reports_a_missing_recorded_output() {
     let error = ImportOutputIndex::load(dir.path(), &target)
         .err()
         .expect("a missing recorded output must fail");
-    let message = error.to_string();
     assert!(
-        message.contains("failed immutable object validation"),
-        "error: {message}"
+        matches!(
+            error,
+            BuildError::ContentGroups(ref inner)
+                if matches!(
+                    inner.as_ref(),
+                    crate::error::ContentGroupBuildError::InvalidImportOutputs { target: err_target, .. }
+                        if *err_target == target.cache_key()
+                )
+        ),
+        "unexpected error: {error:?}"
     );
 }
 
@@ -410,9 +417,16 @@ fn import_output_index_rejects_a_tampered_recorded_output() {
         .err()
         .expect("a hash-mismatched output must fail");
     assert!(
-        error
-            .to_string()
-            .contains("failed immutable object validation")
+        matches!(
+            error,
+            BuildError::ContentGroups(ref inner)
+                if matches!(
+                    inner.as_ref(),
+                    crate::error::ContentGroupBuildError::InvalidImportOutputs { target: err_target, .. }
+                        if *err_target == test_target().cache_key()
+                )
+        ),
+        "unexpected error: {error:?}"
     );
 }
 
@@ -422,7 +436,18 @@ fn import_output_index_requires_the_generated_manifest() {
     let error = ImportOutputIndex::load(dir.path(), &test_target())
         .err()
         .expect("a missing manifest must fail");
-    assert!(error.to_string().contains("failed to load import target"));
+    assert!(
+        matches!(
+            error,
+            BuildError::ContentGroups(ref inner)
+                if matches!(
+                    inner.as_ref(),
+                    crate::error::ContentGroupBuildError::MissingImportTarget { target }
+                        if *target == test_target().cache_key()
+                )
+        ),
+        "unexpected error: {error:?}"
+    );
 }
 
 #[test]
@@ -485,8 +510,19 @@ compression = "brotli"
     .unwrap();
 
     let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
-    let err = build_and_pack_content_groups(&ctx).unwrap_err().to_string();
-    assert!(err.contains("invalid compression"), "error: {err}");
+    let err = build_and_pack_content_groups(&ctx).unwrap_err();
+    assert!(
+        matches!(
+            err,
+            BuildError::ContentGroups(ref inner)
+                if matches!(
+                    inner.as_ref(),
+                    crate::error::ContentGroupBuildError::InvalidCompression { group, compression }
+                        if group == "core" && compression == "brotli"
+                )
+        ),
+        "unexpected error: {err:?}"
+    );
 }
 
 #[test]
@@ -520,10 +556,18 @@ compression = "lz4"
     write_import_output(project_dir, &test_target(), id, "labeled.asset", b"data");
 
     let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
-    let err = build_and_pack_content_groups(&ctx).unwrap_err().to_string();
+    let err = build_and_pack_content_groups(&ctx).unwrap_err();
     assert!(
-        err.contains("project import store registry"),
-        "error: {err}"
+        matches!(
+            err,
+            BuildError::ContentGroups(ref inner)
+                if matches!(
+                    inner.as_ref(),
+                    crate::error::ContentGroupBuildError::MissingRegistryEntry { group, asset_id }
+                        if group == "core" && *asset_id == id
+                )
+        ),
+        "unexpected error: {err:?}"
     );
 }
 
@@ -566,8 +610,19 @@ assets = ["assets/**"]
     ctx.package_dirs
         .push(("pixel-fx".to_string(), package_dir.clone()));
 
-    let err = step_merge_package_assets(&ctx).unwrap_err().to_string();
-    assert!(err.contains("assets.registry"), "error: {err}");
+    let err = step_merge_package_assets(&ctx).unwrap_err();
+    assert!(
+        matches!(
+            err,
+            BuildError::Assets(ref inner)
+                if matches!(
+                    inner.as_ref(),
+                    crate::error::AssetBuildError::PackageExportsWithoutRegistry { package }
+                        if package == "pixel-fx"
+                )
+        ),
+        "unexpected error: {err:?}"
+    );
 }
 
 #[cfg(feature = "acacia-ui")]

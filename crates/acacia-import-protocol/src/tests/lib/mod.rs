@@ -432,7 +432,11 @@ fn ready_catalog_provenance_rejects_wrong_engine_package_and_native_artifact() {
                 "other-engine",
                 ImporterImplementation::BuiltIn,
             ),
-            "engine identity",
+            WorkerCatalogProvenanceError::EngineIdentity {
+                importer_id: "image".to_string(),
+                expected: "engine-build-42".to_string(),
+                actual: "other-engine".to_string(),
+            },
         ),
         (
             catalog_entry(
@@ -442,7 +446,10 @@ fn ready_catalog_provenance_rejects_wrong_engine_package_and_native_artifact() {
                 "engine-build-42",
                 ImporterImplementation::BuiltIn,
             ),
-            "engine package",
+            WorkerCatalogProvenanceError::UndeclaredEnginePackage {
+                importer_id: "image".to_string(),
+                package: "render-package".to_string(),
+            },
         ),
         (
             catalog_entry(
@@ -454,12 +461,16 @@ fn ready_catalog_provenance_rejects_wrong_engine_package_and_native_artifact() {
                     library_sha256: Sha256Digest::from_bytes([5; 32]),
                 },
             ),
-            "artifact provenance",
+            WorkerCatalogProvenanceError::UndeclaredNativeArtifact {
+                importer_id: "model".to_string(),
+                package: "model-package".to_string(),
+                library_sha256: Sha256Digest::from_bytes([5; 32]),
+            },
         ),
     ] {
         let ready = WorkerReady::new(ImporterCatalog::new(vec![entry]).unwrap(), "worker-build-42").unwrap();
         let error = ready.validate_catalog_provenance(&initialization).unwrap_err();
-        assert!(error.to_string().contains(expected), "{error}");
+        assert_eq!(error, expected);
     }
 
     assert!(matches!(

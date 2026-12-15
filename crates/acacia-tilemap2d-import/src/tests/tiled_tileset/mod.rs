@@ -132,7 +132,10 @@ fn image_collection_tilesets_are_rejected_clearly() {
 fn malformed_tileset_metadata_reports_the_invalid_field() {
     let tsj_error = from_tsj_str(r#"{"version":"1.10","name":"Bad","tileheight":16,"image":"bad.png"}"#)
         .expect_err("missing TSJ tilewidth should fail");
-    assert!(tsj_error.to_string().contains("tilewidth"));
+    assert!(
+        matches!(&tsj_error, TiledParseError::MissingField(field) if field == "tilewidth"),
+        "{tsj_error}"
+    );
 
     let tsx_error = from_tsx_str(
         r#"<tileset version="1.10" name="Bad" tilewidth="wide" tileheight="16">
@@ -140,19 +143,36 @@ fn malformed_tileset_metadata_reports_the_invalid_field() {
         </tileset>"#,
     )
     .expect_err("invalid TSX tilewidth should fail");
-    assert!(tsx_error.to_string().contains("tilewidth"));
+    assert!(
+        matches!(
+            &tsx_error,
+            TiledParseError::InvalidValue { field, value }
+                if field == "tileset.tilewidth" && value == "wide"
+        ),
+        "{tsx_error}"
+    );
 }
 
 #[test]
 fn standalone_tilesets_require_supported_version() {
     let missing = from_tsj_str(r#"{"name":"Bad","tilewidth":16,"tileheight":16,"image":"bad.png"}"#).unwrap_err();
-    assert!(missing.to_string().contains("tileset.version"));
+    assert!(
+        matches!(&missing, TiledParseError::MissingField(field) if field == "tileset.version"),
+        "{missing}"
+    );
 
     let unsupported = from_tsx_str(
         r#"<tileset version="999.0" name="Bad" tilewidth="16" tileheight="16"><image source="bad.png"/></tileset>"#,
     )
     .unwrap_err();
-    assert!(unsupported.to_string().contains("tileset.version"));
+    assert!(
+        matches!(
+            &unsupported,
+            TiledParseError::InvalidValue { field, value }
+                if field == "tileset.version" && value == "999.0"
+        ),
+        "{unsupported}"
+    );
 }
 
 #[test]

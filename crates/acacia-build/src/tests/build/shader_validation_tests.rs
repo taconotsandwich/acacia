@@ -548,9 +548,17 @@ speed = { mode = "Binding", parameter = "missing" }
 "#,
     )
     .expect_err("a binding to an undeclared parameter fails the build");
-    let message = error.to_string();
-    assert!(message.contains("sparks.acaciadata"), "{message}");
-    assert!(message.contains("missing"), "{message}");
+    let BuildError::ContentGroups(inner) = error else {
+        panic!("expected ContentGroups error, got: {error:?}");
+    };
+    let crate::error::ContentGroupBuildError::InvalidParticleEffect { path, errors, .. } = *inner else {
+        panic!("expected InvalidParticleEffect, got: {inner:?}");
+    };
+    assert_eq!(path, "assets/effects/sparks.acaciadata");
+    assert!(
+        errors.iter().any(|entry| entry.contains("missing")),
+        "expected missing parameter in errors: {errors:?}"
+    );
 }
 
 #[cfg(any(feature = "acacia-particles2d", feature = "acacia-particles3d"))]
@@ -609,15 +617,17 @@ fn pack_fails_on_invalid_particle_effect_import_output() {
 
     let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
     let err = build_and_pack_content_groups(&ctx)
-        .expect_err("unparseable effect must fail the pack step")
-        .to_string();
-
+        .expect_err("unparseable effect must fail the pack step");
     assert!(
-        err.contains("particle effect 'assets/effects/bad.acaciadata'"),
-        "error must name the asset file:\n{err}"
-    );
-    assert!(
-        err.contains("failed to decode imported binary output"),
-        "{err}"
+        matches!(
+            err,
+            BuildError::ContentGroups(ref inner)
+                if matches!(
+                    inner.as_ref(),
+                    crate::error::ContentGroupBuildError::DecodeParticleEffect { path, asset_id, .. }
+                        if path == "assets/effects/bad.acaciadata" && *asset_id == id
+                )
+        ),
+        "unexpected error: {err:?}"
     );
 }

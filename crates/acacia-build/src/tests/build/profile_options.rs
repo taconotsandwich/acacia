@@ -62,11 +62,19 @@ fn required_aot_cannot_be_disabled_and_explains_why() {
             aot: Some(false),
             ..Default::default()
         };
-        let error = managed_mode(target, BuildProfile::Release, &options)
-            .unwrap_err()
-            .to_string();
-        assert!(error.contains("requires AOT"), "{error}");
-        assert!(error.contains(target.package_token()), "{error}");
+        let error = managed_mode(target, BuildProfile::Release, &options).unwrap_err();
+        assert!(
+            matches!(
+                error,
+                BuildError::Host(ref inner)
+                    if matches!(
+                        inner.as_ref(),
+                        crate::error::HostBuildError::TargetRequiresAot { target: err_target }
+                            if *err_target == target.package_token()
+                    )
+            ),
+            "unexpected error: {error:?}"
+        );
     }
 }
 

@@ -134,8 +134,11 @@ id = 1
     .unwrap();
     let error = step_validate_project_audio_buses(&ctx).unwrap_err();
     assert!(
-        error.to_string().contains("Master"),
-        "unexpected validation error: {error}"
+        matches!(
+            error,
+            BuildError::AudioBusConfig(acacia_bindgen::audio_bus_gen::AudioBusGenError::ReservedMasterBusName)
+        ),
+        "unexpected validation error: {error:?}"
     );
 }
 

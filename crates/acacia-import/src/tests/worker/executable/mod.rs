@@ -130,11 +130,14 @@ fn missing_sibling_is_a_hard_error() {
     executable(&host);
 
     let error = resolve_worker_executable_for(&host).unwrap_err();
-    let message = error.to_string();
-
-    assert!(matches!(error, WorkerExecutableError::NotFound(_)));
     let sibling = directory
         .path()
         .join(format!("acacia-import-worker{}", std::env::consts::EXE_SUFFIX));
-    assert!(message.contains(&sibling.display().to_string()), "{message}");
+    assert!(
+        matches!(
+            error,
+            WorkerExecutableError::NotFound(ref searched) if *searched == sibling.display().to_string()
+        ),
+        "{error}"
+    );
 }

@@ -57,12 +57,10 @@ fn packaging_options_require_real_identity_for_notarization() {
     ])
     .unwrap();
 
-    assert!(
-        validate_packaging_options(&options, HostPlatform::MacOs, true, &Default::default())
-            .unwrap_err()
-            .to_string()
-            .contains("non-ad-hoc --signing-identity")
-    );
+    assert!(matches!(
+        validate_packaging_options(&options, HostPlatform::MacOs, true, &Default::default()),
+        Err(BundleError::NotarizeRequiresNonAdHocIdentity)
+    ));
 }
 
 #[test]

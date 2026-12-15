@@ -17,7 +17,10 @@ fn selected(kind: BuildHostKind, heap_bytes: Option<u64>) -> OwnedHostSelection 
 fn bare_requires_a_no_std_profile() {
     let error =
         validate_host_build_config_parts(TargetPlatform::Bare, &OwnedHostSelection::Std, false, false).unwrap_err();
-    assert_eq!(error.to_string(), "bare requires a no-std host profile");
+    assert!(
+        matches!(error, crate::error::BuildError::BareRequiresNoStdProfile),
+        "unexpected error: {error:?}"
+    );
 }
 
 #[test]
@@ -43,9 +46,15 @@ fn no_std_is_limited_to_desktop_and_bare_targets() {
         false,
     )
     .unwrap_err();
-    assert_eq!(
-        error.to_string(),
-        "host profile 'handheld' is no-std and supports the macos, linux and bare targets; 'windows' needs a std host"
+    assert!(
+        matches!(
+            error,
+            crate::error::BuildError::NoStdTargetRequiresStd {
+                ref profile,
+                ref target,
+            } if profile == "handheld" && target == "windows"
+        ),
+        "unexpected error: {error:?}"
     );
 
     validate_host_build_config_parts(
@@ -66,9 +75,9 @@ fn no_std_rejects_server_builds() {
         false,
     )
     .unwrap_err();
-    assert_eq!(
-        error.to_string(),
-        "no_std hosts cannot be servers; use --host std for a dedicated server build"
+    assert!(
+        matches!(error, crate::error::BuildError::NoStdServer),
+        "unexpected error: {error:?}"
     );
 }
 
@@ -81,9 +90,9 @@ fn no_std_rejects_managed_mode_override() {
         true,
     )
     .unwrap_err();
-    assert_eq!(
-        error.to_string(),
-        "--managed-mode is not supported by no_std hosts; use --host std to select a managed runtime"
+    assert!(
+        matches!(error, crate::error::BuildError::NoStdManagedMode),
+        "unexpected error: {error:?}"
     );
 }
 
@@ -96,9 +105,12 @@ fn zero_heap_bytes_is_rejected() {
         false,
     )
     .unwrap_err();
-    assert_eq!(
-        error.to_string(),
-        "[build.host.handheld].heap_bytes must be greater than zero"
+    assert!(
+        matches!(
+            error,
+            crate::error::BuildError::ZeroHostHeap { ref profile } if profile == "handheld"
+        ),
+        "unexpected error: {error:?}"
     );
 }
 

@@ -25,7 +25,18 @@ fn executable_staging_rejects_missing_files_and_directories_on_every_host() {
 fn wasm_runtime_artifact_lookup_prefers_direct_then_shallowest_match() {
     let directory = tempfile::tempdir().unwrap();
     let missing = super::find_runtime_wasm_artifact(directory.path()).unwrap_err();
-    assert!(missing.to_string().contains("wasm runtime artifact not found"));
+    assert!(
+        matches!(
+            missing,
+            crate::error::BuildError::Host(ref inner)
+                if matches!(
+                    inner.as_ref(),
+                    crate::error::HostBuildError::MissingWasmRuntimeArtifact { dir }
+                        if dir == directory.path()
+                )
+        ),
+        "unexpected error: {missing:?}"
+    );
 
     let deep = directory.path().join("a/b/acacia_runtime.wasm");
     let shallow = directory.path().join("c/acacia_runtime.wasm");

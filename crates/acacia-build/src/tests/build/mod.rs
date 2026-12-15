@@ -463,10 +463,19 @@ tint = { color = { r = 0.5, g = 0.5, b = 0.5, a = 1.0 } }
     let cleared_generation = cleared.generation_sha256().cloned();
     drop(cleared);
 
-    let err = step_build_shader_library(&ctx)
-        .expect_err("missing Stage 2 BuildOnly outputs must fail the build")
-        .to_string();
-    assert!(err.contains(&target.cache_key()), "{err}");
+    let err = step_build_shader_library(&ctx).expect_err("missing Stage 2 BuildOnly outputs must fail the build");
+    assert!(
+        matches!(
+            err,
+            BuildError::Shaders(ref inner)
+                if matches!(
+                    inner.as_ref(),
+                    crate::error::ShaderBuildError::MissingStage2Compilation { target: err_target }
+                        if *err_target == target.cache_key()
+                )
+        ),
+        "unexpected error: {err:?}"
+    );
     assert_eq!(
         acacia_asset::ProjectImportStore::open(project_dir)
             .unwrap()

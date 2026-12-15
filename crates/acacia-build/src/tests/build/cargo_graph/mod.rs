@@ -369,28 +369,38 @@ fn dev_host_graph_reloads_staged_plugin_libraries_with_the_watcher() {
     let reload = DylibPluginMode::new(true, BuildProfile::Dev, true);
     validate_plugins(&graph, BuildProfile::Dev, reload).unwrap();
 
-    let widening = "contains forbidden runtime widening: feature 'acacia-app::hot-reload'";
-    for (profile, plugins, expected) in [
+    let expected_forbidden = "feature 'acacia-app::hot-reload'";
+    for (profile, plugins, expected_profile) in [
         (
             BuildProfile::Release,
             DylibPluginMode::new(true, BuildProfile::Release, true),
-            format!("generated host graph for a release build {widening}"),
+            "release",
         ),
         (
             BuildProfile::Dev,
             DylibPluginMode::new(true, BuildProfile::Dev, false),
-            format!("generated host graph for a dev build {widening}"),
+            "dev",
         ),
         (
             BuildProfile::Dev,
             DylibPluginMode::new(false, BuildProfile::Dev, true),
-            format!("generated host graph for a dev build {widening}"),
+            "dev",
         ),
     ] {
-        assert_eq!(
-            validate_plugins(&graph, profile, plugins).unwrap_err().to_string(),
-            expected,
-            "{plugins:?}"
+        let error = validate_plugins(&graph, profile, plugins).unwrap_err();
+        assert!(
+            matches!(
+                error,
+                BuildError::Host(ref inner)
+                    if matches!(
+                        inner.as_ref(),
+                        crate::error::HostBuildError::ForbiddenRuntimeWidening {
+                            profile: err_profile,
+                            forbidden,
+                        } if *err_profile == expected_profile && forbidden == expected_forbidden
+                    )
+            ),
+            "{plugins:?}: {error:?}"
         );
     }
 }
@@ -402,11 +412,20 @@ fn dev_reload_admits_only_the_reload_chain_and_the_watcher_it_needs() {
     outside_chain
         .packages
         .insert("acacia-asset".to_string(), BTreeSet::from(["hot-reload".to_string()]));
-    assert_eq!(
-        validate_plugins(&outside_chain, BuildProfile::Dev, reload)
-            .unwrap_err()
-            .to_string(),
-        "generated host graph for a dev build contains forbidden runtime widening: feature 'acacia-asset::hot-reload'"
+    let error = validate_plugins(&outside_chain, BuildProfile::Dev, reload).unwrap_err();
+    assert!(
+        matches!(
+            error,
+            BuildError::Host(ref inner)
+                if matches!(
+                    inner.as_ref(),
+                    crate::error::HostBuildError::ForbiddenRuntimeWidening {
+                        profile: "dev",
+                        forbidden,
+                    } if forbidden == "feature 'acacia-asset::hot-reload'"
+                )
+        ),
+        "unexpected error: {error:?}"
     );
 
     let mut watcher_only = reload_graph();
@@ -415,19 +434,36 @@ fn dev_reload_admits_only_the_reload_chain_and_the_watcher_it_needs() {
     }
     validate_plugins(&watcher_only, BuildProfile::Dev, reload).unwrap();
     let load = DylibPluginMode::new(true, BuildProfile::Dev, false);
-    assert_eq!(
-        validate_plugins(&watcher_only, BuildProfile::Dev, load)
-            .unwrap_err()
-            .to_string(),
-        "generated host graph for a dev build contains forbidden runtime widening: hot-reload package 'notify'"
+    let error = validate_plugins(&watcher_only, BuildProfile::Dev, load).unwrap_err();
+    assert!(
+        matches!(
+            error,
+            BuildError::Host(ref inner)
+                if matches!(
+                    inner.as_ref(),
+                    crate::error::HostBuildError::ForbiddenRuntimeWidening {
+                        profile: "dev",
+                        forbidden,
+                    } if forbidden == "hot-reload package 'notify'"
+                )
+        ),
+        "unexpected error: {error:?}"
     );
     watcher_only.packages.remove("notify");
-    assert_eq!(
-        validate_plugins(&watcher_only, BuildProfile::Dev, load)
-            .unwrap_err()
-            .to_string(),
-        "generated host graph for a dev build contains forbidden runtime widening: \
-         hot-reload package 'notify-debouncer-full'"
+    let error = validate_plugins(&watcher_only, BuildProfile::Dev, load).unwrap_err();
+    assert!(
+        matches!(
+            error,
+            BuildError::Host(ref inner)
+                if matches!(
+                    inner.as_ref(),
+                    crate::error::HostBuildError::ForbiddenRuntimeWidening {
+                        profile: "dev",
+                        forbidden,
+                    } if forbidden == "hot-reload package 'notify-debouncer-full'"
+                )
+        ),
+        "unexpected error: {error:?}"
     );
 }
 
@@ -454,11 +490,20 @@ fn dev_reload_keeps_the_authoring_editor_and_backend_guards() {
         if !feature.is_empty() {
             features.insert(feature.to_string());
         }
-        assert_eq!(
-            validate_plugins(&graph, BuildProfile::Dev, reload)
-                .unwrap_err()
-                .to_string(),
-            format!("generated host graph for a dev build contains forbidden runtime widening: {finding}")
+        let error = validate_plugins(&graph, BuildProfile::Dev, reload).unwrap_err();
+        assert!(
+            matches!(
+                error,
+                BuildError::Host(ref inner)
+                    if matches!(
+                        inner.as_ref(),
+                        crate::error::HostBuildError::ForbiddenRuntimeWidening {
+                            profile: "dev",
+                            forbidden,
+                        } if forbidden == finding
+                    )
+            ),
+            "unexpected error: {error:?}"
         );
     }
 }
@@ -636,23 +681,30 @@ fn std_graph_rules_are_unchanged() {
     );
     for (profile, name) in [(BuildProfile::Dev, "dev"), (BuildProfile::Release, "release")] {
         let plugins = DylibPluginMode::new(false, profile, true);
-        assert_eq!(
-            validate_host_graph(
-                &existing_widening,
-                &policy(
-                    profile,
-                    TargetPlatform::Linux,
-                    BuildHostKind::Std,
-                    ProjectKind::Runtime,
-                    plugins
-                ),
-            )
-            .unwrap_err()
-            .to_string(),
-            format!(
-                "generated host graph for a {name} build contains forbidden runtime widening: \
-                 feature 'acacia-dylib::loader'"
-            )
+        let error = validate_host_graph(
+            &existing_widening,
+            &policy(
+                profile,
+                TargetPlatform::Linux,
+                BuildHostKind::Std,
+                ProjectKind::Runtime,
+                plugins,
+            ),
+        )
+        .unwrap_err();
+        assert!(
+            matches!(
+                error,
+                BuildError::Host(ref inner)
+                    if matches!(
+                        inner.as_ref(),
+                        crate::error::HostBuildError::ForbiddenRuntimeWidening {
+                            profile: err_profile,
+                            forbidden,
+                        } if *err_profile == name && forbidden == "feature 'acacia-dylib::loader'"
+                    )
+            ),
+            "unexpected error: {error:?}"
         );
     }
 }

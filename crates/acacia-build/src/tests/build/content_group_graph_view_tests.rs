@@ -255,9 +255,19 @@ importer_id = "ui-document"
 
     let error =
         super::content_group_assets::editor_only_graph_view_asset_ids(&registry, &output_index)
-            .unwrap_err()
-            .to_string();
-    assert!(error.contains("no recorded import output"), "{error}");
+            .unwrap_err();
+    assert!(
+        matches!(
+            error,
+            BuildError::ContentGroups(ref inner)
+                if matches!(
+                    inner.as_ref(),
+                    crate::error::ContentGroupBuildError::GraphViewMissingOutput { path, .. }
+                        if path == "assets/ui/view.html"
+                )
+        ),
+        "unexpected error: {error:?}"
+    );
 }
 
 #[test]
@@ -296,9 +306,19 @@ importer_id = "ui-document"
 
     let error =
         super::content_group_assets::editor_only_graph_view_asset_ids(&registry, &output_index)
-            .unwrap_err()
-            .to_string();
-    assert!(error.contains("is not a compiled UI document"), "{error}");
+            .unwrap_err();
+    assert!(
+        matches!(
+            error,
+            BuildError::ContentGroups(ref inner)
+                if matches!(
+                    inner.as_ref(),
+                    crate::error::ContentGroupBuildError::InvalidGraphViewDocument { path, .. }
+                        if path == "assets/ui/view.html"
+                )
+        ),
+        "unexpected error: {error:?}"
+    );
 }
 
 /// A whole authored document whose head carries `head`, the shape a project
@@ -332,9 +352,18 @@ fn incompatible_runtime_ui_payload_is_rejected_before_packing() {
         "acacia.uicore.compileduidocument",
         &bytes[..bytes.len() - 1],
     )
-    .unwrap_err()
-    .to_string();
-    assert!(error.contains("assets/ui/editor.html"), "{error}");
-    assert!(error.contains("acacia-import-worker"), "{error}");
+    .unwrap_err();
+    assert!(
+        matches!(
+            error,
+            BuildError::ContentGroups(ref inner)
+                if matches!(
+                    inner.as_ref(),
+                    crate::error::ContentGroupBuildError::IncompatibleUIDocument { path, .. }
+                        if path == "assets/ui/editor.html"
+                )
+        ),
+        "unexpected error: {error:?}"
+    );
     validate_ui_payload("assets/data.bin", "acacia.loader.binary", b"opaque bytes").unwrap();
 }

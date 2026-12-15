@@ -107,14 +107,21 @@ fn a_built_library_ships_in_dev_and_release_players() {
                 ("release", "native-plugin-dylib")
             }
         };
-        assert_eq!(
-            cargo_graph::validate_generated_host_graph(&ctx, &host_dir.join("Cargo.toml"))
-                .unwrap_err()
-                .to_string(),
-            format!(
-                "generated host graph for a {name} build contains forbidden runtime widening: \
-                 feature 'acacia-app::{widening}'"
-            )
+        let error = cargo_graph::validate_generated_host_graph(&ctx, &host_dir.join("Cargo.toml")).unwrap_err();
+        assert!(
+            matches!(
+                error,
+                BuildError::Host(ref inner)
+                    if matches!(
+                        inner.as_ref(),
+                        crate::error::HostBuildError::ForbiddenRuntimeWidening {
+                            profile: err_profile,
+                            forbidden,
+                        } if *err_profile == name
+                            && *forbidden == format!("feature 'acacia-app::{widening}'")
+                    )
+            ),
+            "unexpected error: {error:?}"
         );
     }
 }
@@ -129,12 +136,22 @@ fn a_player_target_without_a_library_refuses_the_build() {
     );
     let mut ctx = BuildContext::new(dir.path(), BuildProfile::Release, TargetPlatform::detect_host()).unwrap();
 
-    let error = native_plugins::step_build_native_plugins(&mut ctx)
-        .unwrap_err()
-        .to_string();
+    let error = native_plugins::step_build_native_plugins(&mut ctx).unwrap_err();
 
-    assert!(error.contains("'c_plugin'"), "{error}");
-    assert!(error.contains(ctx.rust_target()), "{error}");
+    assert!(
+        matches!(
+            error,
+            BuildError::NativePlugin(ref inner)
+                if matches!(
+                    inner.as_ref(),
+                    acacia_project::native_plugins::NativePluginError::MissingPrebuiltLibrary {
+                        plugin,
+                        target,
+                    } if plugin == "c_plugin" && target == ctx.rust_target()
+                )
+        ),
+        "unexpected error: {error:?}"
+    );
     assert!(ctx.native_plugin_outputs.is_empty());
 }
 
@@ -149,13 +166,22 @@ fn a_player_that_links_its_plugins_refuses_a_built_library() {
     );
     let mut ctx = BuildContext::new(dir.path(), BuildProfile::Dev, TargetPlatform::Ios).unwrap();
 
-    let error = native_plugins::step_build_native_plugins(&mut ctx)
-        .unwrap_err()
-        .to_string();
+    let error = native_plugins::step_build_native_plugins(&mut ctx).unwrap_err();
 
-    assert!(error.contains("'c_plugin'"), "{error}");
-    assert!(error.contains(ctx.rust_target()), "{error}");
-    assert!(error.contains("linked into the player"), "{error}");
+    assert!(
+        matches!(
+            error,
+            BuildError::Host(ref inner)
+                if matches!(
+                    inner.as_ref(),
+                    crate::error::HostBuildError::LinkedTargetRejectsPrebuiltPlugin {
+                        key,
+                        target_triple,
+                    } if key == "c_plugin" && target_triple == ctx.rust_target()
+                )
+        ),
+        "unexpected error: {error:?}"
+    );
 }
 
 #[cfg(any(target_os = "linux", target_os = "macos"))]

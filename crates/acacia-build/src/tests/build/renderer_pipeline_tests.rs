@@ -196,14 +196,21 @@ fn renderer_pipeline_rejects_feature_whose_package_is_absent() {
     );
 
     let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
-    let err = step_write_runtime_manifest(&ctx).unwrap_err().to_string();
+    let err = step_write_runtime_manifest(&ctx).unwrap_err();
     assert!(
-        err.contains("acacia::composite"),
-        "error should name the offending feature: {err}"
-    );
-    assert!(
-        err.contains("acacia-post"),
-        "error should name the missing implementing package: {err}"
+        matches!(
+            err,
+            BuildError::ProjectRenderer(ref inner)
+                if matches!(
+                    inner.as_ref(),
+                    acacia_render::config::ProjectRendererCompileError::MissingRequiredPackage {
+                        feature_id,
+                        required_package,
+                        ..
+                    } if feature_id == "acacia::composite" && *required_package == "acacia-post"
+                )
+        ),
+        "unexpected error: {err:?}"
     );
 }
 
@@ -280,9 +287,19 @@ fn renderer_pipeline_requires_the_exact_import_target() {
     );
 
     let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
-    let error = step_write_runtime_manifest(&ctx).unwrap_err().to_string();
-    assert!(error.contains("has no manifest for target"), "{error}");
-    assert!(error.contains(&test_target().cache_key()), "{error}");
+    let error = step_write_runtime_manifest(&ctx).unwrap_err();
+    assert!(
+        matches!(
+            error,
+            BuildError::ProjectRenderer(ref inner)
+                if matches!(
+                    inner.as_ref(),
+                    acacia_render::config::ProjectRendererCompileError::MissingTargetManifest { target }
+                        if *target == test_target().cache_key()
+                )
+        ),
+        "unexpected error: {error:?}"
+    );
 }
 
 #[cfg(feature = "scripting")]

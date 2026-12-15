@@ -11,13 +11,41 @@ fn needs_are_parsed_and_unknown_or_duplicate_names_are_rejected() {
     let steps = load_recipes(json!({"a": step("dotnet,env:ACACIA_VIDEO_SOAK_MEDIA")})).unwrap();
     assert_eq!(steps[0].needs, owned(&["dotnet", "env:ACACIA_VIDEO_SOAK_MEDIA"]));
     for (value, expected) in [
-        ("unknown", "unknown need"),
-        ("env:UNKNOWN", "unknown need"),
-        ("dotnet,", "unknown need"),
-        ("dotnet,dotnet", "named twice"),
-        ("", "unknown need"),
+        (
+            "unknown",
+            acacia_dev_support::step_needs::StepNeedError::Unknown {
+                need: "unknown".to_owned(),
+            },
+        ),
+        (
+            "env:UNKNOWN",
+            acacia_dev_support::step_needs::StepNeedError::Unknown {
+                need: "env:UNKNOWN".to_owned(),
+            },
+        ),
+        (
+            "dotnet,",
+            acacia_dev_support::step_needs::StepNeedError::Unknown { need: String::new() },
+        ),
+        (
+            "dotnet,dotnet",
+            acacia_dev_support::step_needs::StepNeedError::Duplicate {
+                need: "dotnet".to_owned(),
+            },
+        ),
+        (
+            "",
+            acacia_dev_support::step_needs::StepNeedError::Unknown { need: String::new() },
+        ),
     ] {
-        assert!(load_recipes(json!({"a": step(value)})).unwrap_err().contains(expected));
+        let error = load_recipes(json!({"a": step(value)})).unwrap_err();
+        assert!(
+            matches!(
+                &error,
+                StepCatalogError::InvalidRecipe(RecipeError::StepNeeds { source, .. }) if source == &expected
+            ),
+            "{value}: {error}"
+        );
     }
 }
 

@@ -85,12 +85,39 @@ fn malformed_metadata_and_failed_tools_keep_their_diagnostics() {
         "metadata fixture",
     )
     .unwrap_err();
-    assert!(failure.to_string().contains("cargo metadata returned invalid JSON"));
+    assert!(
+        matches!(
+            failure,
+            BuildError::Host(ref inner)
+                if matches!(
+                    inner.as_ref(),
+                    crate::error::HostBuildError::InvalidCargoMetadataJson { description, .. }
+                        if description == "metadata fixture"
+                )
+        ),
+        "unexpected error: {failure:?}"
+    );
     let failure = run_cargo_metadata(
         &context,
         Command::new("sh").args(["-c", "printf solver-error >&2; exit 13"]),
         "metadata fixture",
     )
     .unwrap_err();
-    assert!(failure.to_string().contains("solver-error"));
+    assert!(
+        matches!(
+            failure,
+            BuildError::Host(ref inner)
+                if matches!(
+                    inner.as_ref(),
+                    crate::error::HostBuildError::CargoMetadataNonZeroExit {
+                        description,
+                        status,
+                        stderr,
+                    } if description == "metadata fixture"
+                        && status.code() == Some(13)
+                        && stderr.contains("solver-error")
+                )
+        ),
+        "unexpected error: {failure:?}"
+    );
 }

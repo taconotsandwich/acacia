@@ -62,7 +62,16 @@ fn mismatched_owner_blocks_removal() {
 
     let error = uninstall_bundle_slot(&layout, &slot.id).unwrap_err();
 
-    assert!(error.to_string().contains("ownership receipt does not match"));
+    assert!(
+        matches!(
+            error,
+            InstallError::UnownedPayload {
+                ref payload,
+                reason: "ownership receipt does not match",
+            } if *payload == slot.payload_dir
+        ),
+        "{error}"
+    );
     assert!(slot.payload_dir.exists());
     assert!(slot.receipt_path.exists());
 }
@@ -121,18 +130,27 @@ fn restore_payload_error_restores_payload_and_reports_ownership_error() {
     fs::rename(&slot.payload_dir, &trash).unwrap();
 
     let error = restore_payload_error(InstallError::ApplicationReceiptMismatch, &trash, &slot).unwrap_err();
-    assert_eq!(
-        error.to_string(),
-        "bundle ownership changed during uninstall: installed application does not match its ownership receipt"
+    assert!(
+        matches!(
+            error,
+            InstallError::OwnershipChangedDuringUninstall {
+                ref source,
+                rollback: None,
+            } if matches!(source.as_ref(), InstallError::ApplicationReceiptMismatch)
+        ),
+        "{error}"
     );
     assert!(slot.payload_dir.exists());
     assert!(!trash.exists());
 
     let rollback_error = restore_payload_error(InstallError::ApplicationReceiptMismatch, &trash, &slot).unwrap_err();
     assert!(
-        rollback_error.to_string().contains(
-            "bundle ownership changed during uninstall: \
-             installed application does not match its ownership receipt; rollback failed:"
+        matches!(
+            rollback_error,
+            InstallError::OwnershipChangedDuringUninstall {
+                ref source,
+                rollback: Some(_),
+            } if matches!(source.as_ref(), InstallError::ApplicationReceiptMismatch)
         ),
         "{rollback_error}"
     );

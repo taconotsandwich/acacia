@@ -1,5 +1,3 @@
-use std::string::ToString;
-
 use super::*;
 
 fn value(command: &Command) -> Option<&OsStr> {
@@ -71,17 +69,29 @@ fn missing_pin_leaves_the_command_unchanged() {
 
 #[test]
 fn invalid_pins_report_the_source_path() {
-    for contents in [
-        "invalid TOML",
-        "[toolchain]\ncomponents = []\n",
-        "[toolchain]\nchannel = ''\n",
-    ] {
+    let parse_temp = tempfile::tempdir().unwrap();
+    let parse_path = parse_temp.path().join("rust-toolchain.toml");
+    fs::write(&parse_path, "invalid TOML").unwrap();
+    let mut command = Command::new("cargo");
+    let error = configure_with_environment(&mut command, parse_temp.path(), false).unwrap_err();
+    assert!(
+        matches!(error, ToolchainError::ParsePin { path, .. } if path == parse_path),
+        "expected ParsePin for {}",
+        parse_path.display()
+    );
+    assert_eq!(value(&command), None);
+
+    for contents in ["[toolchain]\ncomponents = []\n", "[toolchain]\nchannel = ''\n"] {
         let temp = tempfile::tempdir().unwrap();
         let path = temp.path().join("rust-toolchain.toml");
         fs::write(&path, contents).unwrap();
         let mut command = Command::new("cargo");
         let error = configure_with_environment(&mut command, temp.path(), false).unwrap_err();
-        assert!(error.to_string().contains(&path.display().to_string()));
+        assert!(
+            matches!(error, ToolchainError::MissingChannel { path: ref error_path } if error_path == &path),
+            "expected MissingChannel for {}, got {error}",
+            path.display()
+        );
         assert_eq!(value(&command), None);
     }
 }

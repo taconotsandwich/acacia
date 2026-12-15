@@ -13,7 +13,7 @@ use std::{
 #[cfg(unix)]
 use rustix::process::{Pid, Signal, kill_process, setsid};
 
-use super::{ProcessRunErrorKind, run_captured};
+use super::{ProcessRunError, ProcessRunErrorKind, run_captured};
 use crate::capture::{MAX_CAPTURE_BYTES_PER_STREAM, MAX_DISPLAY_BYTES_PER_STREAM, read_bounded_pipe};
 
 const CHILD_MODE: &str = "ACACIA_C11_BOUNDED_CHILD_MODE";
@@ -32,9 +32,11 @@ fn bounded_subprocess_force_kills_and_reaps_timeout() {
     let started = Instant::now();
     let failure = run_child("timeout", Duration::from_millis(200)).expect_err("child should time out");
     assert!(started.elapsed() < Duration::from_secs(5));
-    assert!(failure.contains("timed out at process deadline"));
-    assert!(failure.contains("stdout:"));
-    assert!(failure.contains("stderr:"));
+    assert_eq!(failure.kind, ProcessRunErrorKind::Deadline);
+    assert!(failure.cleanup_complete, "{failure}");
+    let display = failure.to_string();
+    assert!(display.contains("stdout:"), "{display}");
+    assert!(display.contains("stderr:"), "{display}");
 }
 
 #[test]
@@ -43,8 +45,12 @@ fn bounded_subprocess_contains_a_descendant_that_retains_output_handles() {
     let failure = run_child("spawn-descendant", Duration::from_secs(2))
         .expect_err("a surviving descendant must invalidate bounded completion");
     assert!(started.elapsed() < Duration::from_secs(5));
-    assert!(failure.contains("descendant processes remained"));
-    assert!(failure.contains("bounded-child-stdout"));
+    assert_eq!(failure.kind, ProcessRunErrorKind::Descendants);
+    assert!(failure.cleanup_complete, "{failure}");
+    assert!(
+        String::from_utf8_lossy(&failure.stdout).contains("bounded-child-stdout"),
+        "{failure}"
+    );
 }
 
 #[test]
@@ -135,9 +141,11 @@ fn bounded_subprocess_rejects_floods_on_each_output_stream() {
         let failure =
             run_child(mode, Duration::from_secs(5)).expect_err("oversized output must invalidate bounded completion");
         assert!(started.elapsed() < Duration::from_secs(5));
-        assert!(failure.contains(&format!("child {stream} exceeded the 8388608-byte capture limit")));
+        assert_eq!(failure.kind, ProcessRunErrorKind::Capture);
+        let rendered = failure.to_string();
+        assert!(rendered.contains(&format!("child {stream} exceeded the 8388608-byte capture limit")));
         assert!(
-            failure.len() < 2 * MAX_DISPLAY_BYTES_PER_STREAM + 4096,
+            rendered.len() < 2 * MAX_DISPLAY_BYTES_PER_STREAM + 4096,
             "overflow diagnostic must use bounded output previews"
         );
     }
@@ -243,14 +251,13 @@ impl io::Read for CountingFlood {
     }
 }
 
-fn run_child(mode: &str, timeout: Duration) -> Result<std::process::Output, String> {
+fn run_child(mode: &str, timeout: Duration) -> Result<std::process::Output, ProcessRunError> {
     run_captured(
         &mut child_command(mode),
         "bounded child fixture",
         Some(Instant::now() + timeout),
         &|| false,
     )
-    .map_err(|error| error.to_string())
 }
 
 fn child_command(mode: &str) -> Command {

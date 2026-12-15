@@ -165,12 +165,10 @@ fn unowned_and_replaced_applications_are_never_removed() {
     fs::rename(&layout.payload, root.path().join("owned-app")).unwrap();
     fs::create_dir(&layout.payload).unwrap();
     fs::write(layout.payload.join("replacement"), "keep").unwrap();
-    assert!(
-        transaction::uninstall(&layout)
-            .unwrap_err()
-            .to_string()
-            .contains("ownership receipt")
-    );
+    assert!(matches!(
+        transaction::uninstall(&layout),
+        Err(InstallError::ApplicationReceiptMismatch)
+    ));
     assert_eq!(fs::read_to_string(layout.payload.join("replacement")).unwrap(), "keep");
 }
 
@@ -231,14 +229,14 @@ fn a_replaced_application_stays_refused_on_the_same_device() {
     )
     .unwrap();
 
-    for refusal in [
-        transaction::install(&source, &layout, |_| Ok(()))
-            .unwrap_err()
-            .to_string(),
-        transaction::uninstall(&layout).unwrap_err().to_string(),
-    ] {
-        assert!(refusal.contains("ownership receipt"), "{refusal}");
-    }
+    assert!(matches!(
+        transaction::install(&source, &layout, |_| Ok(())),
+        Err(crate::BundleError::Install(err)) if matches!(err.as_ref(), InstallError::ApplicationReceiptMismatch)
+    ));
+    assert!(matches!(
+        transaction::uninstall(&layout),
+        Err(InstallError::ApplicationReceiptMismatch)
+    ));
     assert_eq!(fs::read_to_string(layout.payload.join("replacement")).unwrap(), "keep");
 }
 
@@ -251,16 +249,16 @@ fn dev_destinations_symlinks_and_concurrent_operations_are_rejected() {
         TargetPlatform::MacOS,
     )
     .unwrap();
-    assert!(inside_dev.lock().unwrap_err().to_string().contains("development slot"));
+    assert!(matches!(inside_dev.lock(), Err(InstallError::PathInsideDevSlot { .. })));
     let layout = layout(root.path(), TargetPlatform::Ubuntu);
     let _lock = layout.lock().unwrap();
-    assert!(
-        layout
-            .lock()
-            .unwrap_err()
-            .to_string()
-            .contains("another application operation")
-    );
+    assert!(matches!(
+        layout.lock(),
+        Err(InstallError::AcquireLock {
+            owner: "application operation",
+            ..
+        })
+    ));
     let outside = root.path().join("outside");
     fs::create_dir(&outside).unwrap();
     symlink(&outside, &layout.payload).unwrap();
@@ -278,12 +276,10 @@ fn modified_desktop_entries_are_preserved() {
     let _lock = layout.lock().unwrap();
     transaction::install(&source, &layout, |_| Ok(())).unwrap();
     fs::write(layout.desktop.as_ref().unwrap(), "user customized launcher").unwrap();
-    assert!(
-        transaction::uninstall(&layout)
-            .unwrap_err()
-            .to_string()
-            .contains("modified desktop entry")
-    );
+    assert!(matches!(
+        transaction::uninstall(&layout),
+        Err(InstallError::ModifiedDesktopEntry { path }) if layout.desktop.as_deref() == Some(path.as_path())
+    ));
     assert!(layout.payload.is_dir());
 }
 
@@ -383,7 +379,13 @@ fn metadata_symlinks_fail_regular_file_check() {
         Err(error) => error,
     };
     assert!(
-        error.to_string().contains("application metadata is not a regular file"),
+        matches!(
+            error,
+            InstallError::InvalidPathKind {
+                reason: "application metadata is not a regular file",
+                ref path,
+            } if *path == layout.receipt
+        ),
         "{error}"
     );
 }

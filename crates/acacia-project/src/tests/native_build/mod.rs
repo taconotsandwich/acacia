@@ -160,12 +160,19 @@ fn nonzero_exit_fails_with_step_id_and_target() {
         android_toolchain: None,
     };
 
-    let error = run_native_build_steps(project.path(), &steps, &context, None, &|| false)
-        .unwrap_err()
-        .to_string();
-    assert!(error.contains("bad_step"), "{error}");
-    assert!(error.contains("macos"), "{error}");
-    assert!(error.contains("boom"), "{error}");
+    let error = run_native_build_steps(project.path(), &steps, &context, None, &|| false).unwrap_err();
+    assert!(
+        matches!(
+            error,
+            NativeBuildError::StepNonZeroExit {
+                ref step,
+                ref target,
+                status,
+                ref detail,
+            } if step == "bad_step" && target == "macos" && status.code() == Some(7) && detail.contains("boom")
+        ),
+        "{error}"
+    );
 }
 
 #[cfg(unix)]
@@ -187,12 +194,19 @@ fn missing_output_fails_with_step_id_target_and_output_path() {
         android_toolchain: None,
     };
 
-    let error = run_native_build_steps(project.path(), &steps, &context, None, &|| false)
-        .unwrap_err()
-        .to_string();
-    assert!(error.contains("silent_step"), "{error}");
-    assert!(error.contains("linux"), "{error}");
-    assert!(error.contains("sub/libmissing.so"), "{error}");
+    let error = run_native_build_steps(project.path(), &steps, &context, None, &|| false).unwrap_err();
+    assert!(
+        matches!(
+            error,
+            NativeBuildError::MissingOutput {
+                ref step,
+                ref target,
+                ref output,
+                ..
+            } if step == "silent_step" && target == "linux" && output == "sub/libmissing.so"
+        ),
+        "{error}"
+    );
 }
 
 #[cfg(unix)]

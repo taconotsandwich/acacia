@@ -192,7 +192,15 @@ fn editor_build_plan_rejects_unknown_selection() {
 
     let err = resolve_editor_build_plan(&profile_root, "does-not-exist").unwrap_err();
 
-    assert!(err.to_string().contains("was not found"));
+    assert!(
+        matches!(
+            err,
+            acacia_engine_packages::EditorBuildPlanError::Profile(
+                acacia_engine_packages::EditorBuildProfileError::MissingProfile(ref id)
+            ) if id == "does-not-exist"
+        ),
+        "{err}"
+    );
 }
 
 #[test]

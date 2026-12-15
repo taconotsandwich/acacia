@@ -72,5 +72,17 @@ fn cargo_paths_reject_non_utf8_before_command_construction() {
     use std::os::unix::ffi::OsStrExt;
 
     let path = Path::new(std::ffi::OsStr::from_bytes(b"workspace-\xff/Cargo.toml"));
-    assert!(cargo_path(path).unwrap_err().to_string().contains("not UTF-8"));
+    let error = cargo_path(path).unwrap_err();
+    assert!(
+        matches!(
+            error,
+            BuildError::Host(ref inner)
+                if matches!(
+                    inner.as_ref(),
+                    crate::error::HostBuildError::NonUtf8CargoPath { path: err_path }
+                        if err_path == path
+                )
+        ),
+        "unexpected error: {error:?}"
+    );
 }

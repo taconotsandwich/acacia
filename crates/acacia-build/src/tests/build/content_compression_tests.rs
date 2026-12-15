@@ -95,10 +95,33 @@ fn packed_content_decoders_follow_defaults_and_group_overrides() {
 #[test]
 fn decoder_selection_requires_a_valid_packed_catalog() {
     let (_dir, ctx) = compression_project(BuildProfile::Release, "zstd", "", false);
+    let catalog_path = ctx.build_dir.join("data/catalog.bin");
     let error = content_compression_cargo_features(&ctx).unwrap_err();
-    assert!(error.to_string().contains("read packed content catalog"));
+    assert!(
+        matches!(
+            error,
+            BuildError::ContentGroups(ref inner)
+                if matches!(
+                    inner.as_ref(),
+                    crate::error::ContentGroupBuildError::ReadPackedCatalog { path, .. }
+                        if *path == catalog_path
+                )
+        ),
+        "unexpected error: {error:?}"
+    );
     std::fs::create_dir_all(ctx.build_dir.join("data")).unwrap();
-    std::fs::write(ctx.build_dir.join("data/catalog.bin"), b"truncated").unwrap();
+    std::fs::write(&catalog_path, b"truncated").unwrap();
     let error = content_compression_cargo_features(&ctx).unwrap_err();
-    assert!(error.to_string().contains("decode packed content catalog"));
+    assert!(
+        matches!(
+            error,
+            BuildError::ContentGroups(ref inner)
+                if matches!(
+                    inner.as_ref(),
+                    crate::error::ContentGroupBuildError::DecodePackedCatalog { path, .. }
+                        if *path == catalog_path
+                )
+        ),
+        "unexpected error: {error:?}"
+    );
 }
