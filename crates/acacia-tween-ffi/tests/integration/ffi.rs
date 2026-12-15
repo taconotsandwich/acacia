@@ -34,7 +34,7 @@ fn position(entity: Entity) -> serde_json::Value {
         "target":{"entity":ffi_entity(entity).0,"transform":1},"to":{"vec3":[10,0,0]}}]})
 }
 
-struct Lease(*mut u8);
+struct Lease(u64);
 impl Lease {
     fn play(wire: &serde_json::Value, observer: u64) -> Result<Self, StatusCode> {
         let bytes = serde_json::to_vec(wire).unwrap();
@@ -51,19 +51,19 @@ impl Lease {
     }
     /// Observe a live playback the way the managed bridge does.
     fn observe(id: TweenIdFfi, observer: u64) -> Self {
-        let mut pointer = std::ptr::null_mut();
+        let mut handle = 0_u64;
         assert_eq!(
             acacia_tween_ffi::acacia_tween_playback_observe(
                 id.session,
                 id.index,
                 id.generation,
                 observer,
-                Out::from(&mut pointer),
+                Out::from(&mut handle),
             ),
             StatusCode::Ok
         );
-        assert!(!pointer.is_null());
-        Self(pointer)
+        assert_ne!(handle, 0);
+        Self(handle)
     }
     fn control(&self, operation: u8, value: f64) -> StatusCode {
         let snapshot = self.snapshot();
@@ -77,8 +77,7 @@ impl Lease {
     }
     fn snapshot(&self) -> acacia_tween_ffi::TweenSnapshotFfi {
         let (status, snapshot) = acacia_scripting_core::abi::out_value(|output| {
-            // SAFETY: this wrapper retains its owned lease throughout the read.
-            unsafe { acacia_tween_ffi::acacia_tween_lease_snapshot(self.0, output) }
+            acacia_tween_ffi::acacia_tween_lease_snapshot(self.0, output)
         });
         assert_eq!(status, StatusCode::Ok);
         snapshot
@@ -86,10 +85,7 @@ impl Lease {
 }
 impl Drop for Lease {
     fn drop(&mut self) {
-        // SAFETY: Drop transfers this wrapper's unique ownership exactly once.
-        unsafe {
-            assert_eq!(acacia_tween_ffi::acacia_tween_lease_release(self.0), StatusCode::Ok);
-        }
+        assert_eq!(acacia_tween_ffi::acacia_tween_lease_release(self.0), StatusCode::Ok);
     }
 }
 

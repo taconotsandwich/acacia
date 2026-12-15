@@ -23,14 +23,10 @@ fn first_managed_completion_burst_delivers_markers_and_releases_without_allocati
     let e = world.spawn();
     world.add_component(e, Transform3D::default());
     enter_world(&mut world, |scope| {
-    struct Lease(*mut u8);
+    struct Lease(u64);
     impl Drop for Lease {
         fn drop(&mut self) {
-            assert_eq!(
-                // SAFETY: this wrapper owns the returned lease exclusively until Drop.
-                unsafe { acacia_tween_lease_release(self.0) },
-                StatusCode::Ok
-            );
+            assert_eq!(acacia_tween_lease_release(self.0), StatusCode::Ok);
         }
     }
     let mut leases = Vec::with_capacity(1024);
@@ -44,22 +40,25 @@ fn first_managed_completion_burst_delivers_markers_and_releases_without_allocati
         ]});
         let bytes = serde_json::to_vec(&description).unwrap();
         let mut id = TweenIdFfi::default();
-        let mut lease = core::ptr::null_mut();
-        // SAFETY: complete readable description and aligned writable outputs.
+        let mut lease = 0_u64;
+        // SAFETY: complete readable description and aligned writable output.
         unsafe {
             assert_eq!(
-                acacia_tween_clip_play(bytes.as_ptr(),  bytes.len() as u32, Out::from(&mut id)),
-                StatusCode::Ok
-            );
-            assert_eq!(
-                acacia_tween_playback_observe(
-                    id.session,
-                    id.index,
-                    id.generation,
-                    index * 2 + 1, Out::from(&mut lease)),
+                acacia_tween_clip_play(bytes.as_ptr(), bytes.len() as u32, Out::from(&mut id)),
                 StatusCode::Ok
             );
         }
+        assert_eq!(
+            acacia_tween_playback_observe(
+                id.session,
+                id.index,
+                id.generation,
+                index * 2 + 1,
+                Out::from(&mut lease),
+            ),
+            StatusCode::Ok
+        );
+        assert_ne!(lease, 0);
         leases.push(Lease(lease));
     }
     let mut batch = [FfiEngineEvent::default(); 64];

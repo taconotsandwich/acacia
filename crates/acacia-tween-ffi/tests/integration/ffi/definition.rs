@@ -5,17 +5,18 @@ use acacia_tween_ffi::{
 };
 use core::ptr;
 
-struct Definition(*mut u8);
+struct Definition(u64);
 impl Definition {
     fn fixture() -> Self {
         let bytes = include_bytes!("../../../../acacia-tween/tests/fixtures/clip.json");
-        let mut pointer = ptr::null_mut();
+        let mut handle = 0_u64;
         assert_eq!(
             // SAFETY: complete fixture and aligned writable output live through the call.
-            unsafe { acacia_tween_definition_create(bytes.as_ptr(), bytes.len() as u32, Out::from(&mut pointer),) },
+            unsafe { acacia_tween_definition_create(bytes.as_ptr(), bytes.len() as u32, Out::from(&mut handle)) },
             StatusCode::Ok
         );
-        Self(pointer)
+        assert_ne!(handle, 0);
+        Self(handle)
     }
 
     fn play(&self, bytes: &[u8], observer: u64) -> Result<Lease, StatusCode> {
@@ -33,11 +34,7 @@ impl Definition {
 }
 impl Drop for Definition {
     fn drop(&mut self) {
-        assert_eq!(
-            // SAFETY: transfers exactly this wrapper's owned definition once.
-            unsafe { acacia_tween_definition_release(self.0) },
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_tween_definition_release(self.0), StatusCode::Ok);
     }
 }
 
@@ -154,7 +151,8 @@ fn invalid_and_unused_bindings_transfer_no_callbacks_or_playback() {
 #[test]
 fn prepared_definition_boundaries_reject_null_and_oversized_inputs() {
     let definition = Definition::fixture();
-    let mut output = ptr::null_mut();
+    let mut output = 0_u64;
+    let mut id = TweenIdFfi::default();
     // SAFETY: invalid null/oversized inputs must be rejected before dereference;
     // the valid definition is retained and output is aligned writable storage.
     unsafe {
@@ -166,10 +164,13 @@ fn prepared_definition_boundaries_reject_null_and_oversized_inputs() {
             acacia_tween_definition_create(b"{}".as_ptr(), u32::MAX, Out::from(&mut output)),
             StatusCode::InvalidArgument
         );
-        let mut id = TweenIdFfi::default();
         assert_eq!(
-            acacia_tween_definition_play(ptr::null(), ptr::null(), 0, Out::from(&mut id)),
+            acacia_tween_definition_play(0, ptr::null(), 0, Out::from(&mut id)),
             StatusCode::InvalidArgument
+        );
+        assert_eq!(
+            acacia_tween_definition_play(u64::MAX, ptr::null(), 0, Out::from(&mut id)),
+            StatusCode::InvalidHandle
         );
         assert_eq!(
             acacia_tween_definition_play(definition.0, ptr::null(), 1, Out::from(&mut id)),
@@ -179,7 +180,18 @@ fn prepared_definition_boundaries_reject_null_and_oversized_inputs() {
             acacia_tween_definition_play(definition.0, b"{}".as_ptr(), u32::MAX, Out::from(&mut id)),
             StatusCode::InvalidArgument
         );
-        assert_eq!(acacia_tween_definition_release(ptr::null_mut()), StatusCode::Ok);
     }
-    assert!(output.is_null());
+    assert_eq!(acacia_tween_definition_release(0), StatusCode::InvalidArgument);
+    assert_eq!(acacia_tween_definition_release(u64::MAX), StatusCode::InvalidHandle);
+    let released = definition.0;
+    drop(definition);
+    assert_eq!(acacia_tween_definition_release(released), StatusCode::InvalidHandle);
+    // SAFETY: zero-length bindings slice is valid; stale handle is rejected.
+    unsafe {
+        assert_eq!(
+            acacia_tween_definition_play(released, ptr::null(), 0, Out::from(&mut id)),
+            StatusCode::InvalidHandle
+        );
+    }
+    assert_eq!(output, 0);
 }

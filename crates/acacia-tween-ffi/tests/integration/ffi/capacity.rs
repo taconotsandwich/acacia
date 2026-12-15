@@ -51,32 +51,33 @@ fn managed_handler_reservation_reuses_full_slot_and_stops_after_dispatch() {
         assert_eq!(acacia_tween_init_capacity(Some(&capacity())), StatusCode::Ok);
         let lease = Lease::play(&position(entity), 1).unwrap();
         let mut applied = 99;
-        // SAFETY: lease is retained and the byte output is writable.
-        unsafe {
-            assert_eq!(
-                acacia_tween_lease_observe(core::ptr::null(), 0, Out::from(&mut applied)),
-                StatusCode::InvalidArgument
-            );
-            assert_eq!(
-                acacia_tween_lease_observe(lease.0, 2, Out::from(&mut applied)),
-                StatusCode::InvalidArgument
-            );
-            assert_eq!(
-                acacia_tween_lease_observe(lease.0, 0, Out::from(&mut applied)),
-                StatusCode::Ok
-            );
-            assert_eq!(applied, 1);
-            assert_eq!(
-                acacia_tween_lease_observe(lease.0, 0, Out::from(&mut applied)),
-                StatusCode::Ok
-            );
-            assert_eq!(applied, 1);
-            assert_eq!(
-                acacia_tween_lease_observe(lease.0, 1, Out::from(&mut applied)),
-                StatusCode::PoolFull
-            );
-            assert_eq!(applied, 0);
-        }
+        assert_eq!(
+            acacia_tween_lease_observe(0, 0, Out::from(&mut applied)),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(
+            acacia_tween_lease_observe(u64::MAX, 0, Out::from(&mut applied)),
+            StatusCode::InvalidHandle
+        );
+        assert_eq!(
+            acacia_tween_lease_observe(lease.0, 2, Out::from(&mut applied)),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(
+            acacia_tween_lease_observe(lease.0, 0, Out::from(&mut applied)),
+            StatusCode::Ok
+        );
+        assert_eq!(applied, 1);
+        assert_eq!(
+            acacia_tween_lease_observe(lease.0, 0, Out::from(&mut applied)),
+            StatusCode::Ok
+        );
+        assert_eq!(applied, 1);
+        assert_eq!(
+            acacia_tween_lease_observe(lease.0, 1, Out::from(&mut applied)),
+            StatusCode::PoolFull
+        );
+        assert_eq!(applied, 0);
         assert_eq!(
             scope
                 .with_mut(|world| TweenPlugin::get_statistics(world))
@@ -97,14 +98,11 @@ fn managed_handler_reservation_reuses_full_slot_and_stops_after_dispatch() {
                 .pending_notifications,
             1
         );
-        // SAFETY: the retired lease remains retained; registration must be ignored.
-        unsafe {
-            assert_eq!(
-                acacia_tween_lease_observe(lease.0, 1, Out::from(&mut applied)),
-                StatusCode::Ok
-            );
-            assert_eq!(applied, 0);
-        }
+        assert_eq!(
+            acacia_tween_lease_observe(lease.0, 1, Out::from(&mut applied)),
+            StatusCode::Ok
+        );
+        assert_eq!(applied, 0);
         assert_eq!(drain().len(), 1);
         assert_eq!(
             scope
