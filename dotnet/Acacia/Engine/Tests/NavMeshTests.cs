@@ -107,13 +107,33 @@ public class NavMeshTests
     }
 
     [Fact]
-    public void NavMeshObstacle3D_Defaults()
+    public void NavMeshObstacle2D_And_3D_Defaults_And_Shapes()
     {
-        var obstacle = new NavMeshObstacle3D(new EntityRef());
-        Assert.Equal(ObstacleShape3D.Box, obstacle.Shape);
-        Assert.Equal(Vector3.One, obstacle.Size);
-        Assert.True(obstacle.Carve);
-        Assert.Equal(0.1f, obstacle.CarveMoveThreshold);
+        var obstacle2D = new NavMeshObstacle2D(new EntityRef());
+        Assert.Equal(ObstacleShape2D.Box(new Vector2(0.5f, 0.5f)), obstacle2D.Shape);
+        Assert.Equal(ObstacleShape2DKind.Box, obstacle2D.Shape.Kind);
+        Assert.Equal(new Vector2(0.5f, 0.5f), obstacle2D.Shape.HalfExtents);
+        obstacle2D.Shape = ObstacleShape2D.Circle(1.5f);
+        Assert.Equal(ObstacleShape2DKind.Circle, obstacle2D.Shape.Kind);
+        Assert.Equal(1.5f, obstacle2D.Shape.Radius);
+        Assert.True(obstacle2D.Carve);
+        Assert.Equal(0.1f, obstacle2D.CarveMoveThreshold);
+        Assert.Null(typeof(NavMeshObstacle2D).GetProperty("Size"));
+        Assert.Null(typeof(NavMeshObstacle2D).GetProperty("Radius"));
+
+        var obstacle3D = new NavMeshObstacle3D(new EntityRef());
+        Assert.Equal(ObstacleShape3D.Box(new Vector3(0.5f, 0.5f, 0.5f)), obstacle3D.Shape);
+        Assert.Equal(ObstacleShape3DKind.Box, obstacle3D.Shape.Kind);
+        Assert.Equal(new Vector3(0.5f, 0.5f, 0.5f), obstacle3D.Shape.HalfExtents);
+        obstacle3D.Shape = ObstacleShape3D.Cylinder(1.25f, 3.0f);
+        Assert.Equal(ObstacleShape3DKind.Cylinder, obstacle3D.Shape.Kind);
+        Assert.Equal(1.25f, obstacle3D.Shape.Radius);
+        Assert.Equal(3.0f, obstacle3D.Shape.Height);
+        Assert.True(obstacle3D.Carve);
+        Assert.Equal(0.1f, obstacle3D.CarveMoveThreshold);
+        Assert.Null(typeof(NavMeshObstacle3D).GetProperty("Size"));
+        Assert.Null(typeof(NavMeshObstacle3D).GetProperty("Radius"));
+        Assert.Null(typeof(NavMeshObstacle3D).GetProperty("Height"));
     }
 
     [Fact]
@@ -336,10 +356,19 @@ public class NavMeshTests
         Assert.Throws<ArgumentOutOfRangeException>(() => surface.AreaOverride = -2);
         Assert.Throws<ArgumentOutOfRangeException>(() => surface.AreaOverride = 256);
 
+        var obstacle2D = new NavMeshObstacle2D(new EntityRef());
+        Assert.Throws<ArgumentOutOfRangeException>(() => obstacle2D.Shape = default);
+        Assert.Throws<ArgumentOutOfRangeException>(() => ObstacleShape2D.Box(new Vector2(1f, 0f)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => ObstacleShape2D.Box(new Vector2(float.NaN, 1f)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => ObstacleShape2D.Circle(0f));
+        Assert.Throws<ArgumentOutOfRangeException>(() => obstacle2D.CarveMoveThreshold = -0.1f);
+
         var obstacle = new NavMeshObstacle3D(new EntityRef());
-        Assert.Throws<ArgumentOutOfRangeException>(() => obstacle.Shape = (ObstacleShape3D)255);
-        Assert.Throws<ArgumentOutOfRangeException>(() => obstacle.Size = new Vector3(1f, 0f, 1f));
-        Assert.Throws<ArgumentOutOfRangeException>(() => obstacle.Size = new Vector3(1f, float.NaN, 1f));
+        Assert.Throws<ArgumentOutOfRangeException>(() => obstacle.Shape = default);
+        Assert.Throws<ArgumentOutOfRangeException>(() => ObstacleShape3D.Box(new Vector3(1f, 0f, 1f)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => ObstacleShape3D.Box(new Vector3(1f, float.NaN, 1f)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => ObstacleShape3D.Cylinder(0f, 1f));
+        Assert.Throws<ArgumentOutOfRangeException>(() => ObstacleShape3D.Cylinder(1f, -1f));
         Assert.Throws<ArgumentOutOfRangeException>(() => obstacle.CarveMoveThreshold = -0.1f);
     }
 

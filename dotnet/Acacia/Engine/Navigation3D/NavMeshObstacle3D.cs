@@ -4,15 +4,89 @@ using Acacia.Engine.Navigation;
 
 namespace Acacia.Engine.Navigation3D;
 
-/// <summary>
-/// Shape options for a <see cref="NavMeshObstacle3D"/>.
-/// </summary>
-public enum ObstacleShape3D
+/// <summary>Variant discriminator for <see cref="ObstacleShape3D"/>.</summary>
+public enum ObstacleShape3DKind
 {
-    /// <summary>An axis-aligned box obstacle.</summary>
     Box = 0,
-    /// <summary>A cylinder obstacle (radius derived from Size.X, height from Size.Y).</summary>
     Cylinder = 1,
+}
+
+/// <summary>
+/// Tagged 3D obstacle shape for navigation carving and RVO avoidance.
+/// Mirrors Rust's <c>ObstacleShape3D</c>.
+/// </summary>
+public readonly struct ObstacleShape3D : IEquatable<ObstacleShape3D>
+{
+    public ObstacleShape3DKind Kind { get; }
+
+    /// <summary>Half-extents along (x, y, z) when <see cref="Kind"/> is Box.</summary>
+    public Vector3 HalfExtents { get; }
+
+    /// <summary>Cylinder radius when <see cref="Kind"/> is <see cref="ObstacleShape3DKind.Cylinder"/>.</summary>
+    public float Radius { get; }
+
+    /// <summary>Cylinder height when <see cref="Kind"/> is <see cref="ObstacleShape3DKind.Cylinder"/>.</summary>
+    public float Height { get; }
+
+    /// <summary>Default box shape with half-extents (0.5, 0.5, 0.5), matching Rust's default.</summary>
+    public static ObstacleShape3D Default => Box(new Vector3(0.5f, 0.5f, 0.5f));
+
+    private ObstacleShape3D(ObstacleShape3DKind kind, Vector3 halfExtents, float radius, float height)
+    {
+        Kind = kind;
+        HalfExtents = halfExtents;
+        Radius = radius;
+        Height = height;
+    }
+
+    public static ObstacleShape3D Box(Vector3 halfExtents)
+    {
+        NavigationGuards.RequireFinite(halfExtents, nameof(halfExtents));
+        NavigationGuards.RequirePositive(halfExtents.X, nameof(halfExtents));
+        NavigationGuards.RequirePositive(halfExtents.Y, nameof(halfExtents));
+        NavigationGuards.RequirePositive(halfExtents.Z, nameof(halfExtents));
+        return new ObstacleShape3D(ObstacleShape3DKind.Box, halfExtents, 0f, 0f);
+    }
+
+    public static ObstacleShape3D Cylinder(float radius, float height)
+    {
+        NavigationGuards.RequirePositive(radius, nameof(radius));
+        NavigationGuards.RequirePositive(height, nameof(height));
+        return new ObstacleShape3D(ObstacleShape3DKind.Cylinder, Vector3.Zero, radius, height);
+    }
+
+    internal void Validate(string name)
+    {
+        switch (Kind)
+        {
+            case ObstacleShape3DKind.Box:
+                NavigationGuards.RequireFinite(HalfExtents, name);
+                NavigationGuards.RequirePositive(HalfExtents.X, name);
+                NavigationGuards.RequirePositive(HalfExtents.Y, name);
+                NavigationGuards.RequirePositive(HalfExtents.Z, name);
+                break;
+            case ObstacleShape3DKind.Cylinder:
+                NavigationGuards.RequirePositive(Radius, name);
+                NavigationGuards.RequirePositive(Height, name);
+                break;
+            default:
+                throw new ArgumentOutOfRangeException(name, Kind, "Unsupported 3D obstacle shape.");
+        }
+    }
+
+    public bool Equals(ObstacleShape3D other) =>
+        Kind == other.Kind
+        && HalfExtents.Equals(other.HalfExtents)
+        && Radius.Equals(other.Radius)
+        && Height.Equals(other.Height);
+
+    public override bool Equals(object? obj) => obj is ObstacleShape3D other && Equals(other);
+
+    public override int GetHashCode() => HashCode.Combine(Kind, HalfExtents, Radius, Height);
+
+    public static bool operator ==(ObstacleShape3D left, ObstacleShape3D right) => left.Equals(right);
+
+    public static bool operator !=(ObstacleShape3D left, ObstacleShape3D right) => !left.Equals(right);
 }
 
 /// <summary>
@@ -21,8 +95,7 @@ public enum ObstacleShape3D
 /// </summary>
 public sealed partial class NavMeshObstacle3D : Component3D
 {
-    private ObstacleShape3D _shape = ObstacleShape3D.Box;
-    private Vector3 _size = Vector3.One;
+    private ObstacleShape3D _shape = ObstacleShape3D.Default;
     private float _carveMoveThreshold = 0.1f;
 
     internal NavMeshObstacle3D(EntityRef entity)
@@ -38,26 +111,8 @@ public sealed partial class NavMeshObstacle3D : Component3D
         get => _shape;
         set
         {
-            EnumGuards.ThrowIfUndefined(value, nameof(value));
+            value.Validate(nameof(value));
             _shape = value;
-        }
-    }
-
-    /// <summary>
-    /// World-space size of the obstacle. For <see cref="ObstacleShape3D.Box"/>
-    /// this is full size on each axis. For <see cref="ObstacleShape3D.Cylinder"/>
-    /// the X component is the diameter and the Y component is the height.
-    /// </summary>
-    public Vector3 Size
-    {
-        get => _size;
-        set
-        {
-            NavigationGuards.RequireFinite(value, nameof(value));
-            NavigationGuards.RequirePositive(value.X, nameof(value));
-            NavigationGuards.RequirePositive(value.Y, nameof(value));
-            NavigationGuards.RequirePositive(value.Z, nameof(value));
-            _size = value;
         }
     }
 

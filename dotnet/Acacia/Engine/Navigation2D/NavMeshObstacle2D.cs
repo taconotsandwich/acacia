@@ -4,18 +4,84 @@ using Acacia.Engine.Navigation;
 
 namespace Acacia.Engine.Navigation2D;
 
-/// <summary>Shape options for a <see cref="NavMeshObstacle2D"/>.</summary>
-public enum ObstacleShape2D
+/// <summary>Variant discriminator for <see cref="ObstacleShape2D"/>.</summary>
+public enum ObstacleShape2DKind
 {
     Box = 0,
     Circle = 1,
 }
 
+/// <summary>
+/// Tagged 2D obstacle shape for navigation carving and RVO avoidance.
+/// Mirrors Rust's <c>ObstacleShape2D</c>.
+/// </summary>
+public readonly struct ObstacleShape2D : IEquatable<ObstacleShape2D>
+{
+    public ObstacleShape2DKind Kind { get; }
+
+    /// <summary>Half-extents along (x, y) when <see cref="Kind"/> is <see cref="ObstacleShape2DKind.Box"/>.</summary>
+    public Vector2 HalfExtents { get; }
+
+    /// <summary>Circle radius when <see cref="Kind"/> is <see cref="ObstacleShape2DKind.Circle"/>.</summary>
+    public float Radius { get; }
+
+    /// <summary>Default box shape with half-extents (0.5, 0.5), matching Rust's default.</summary>
+    public static ObstacleShape2D Default => Box(new Vector2(0.5f, 0.5f));
+
+    private ObstacleShape2D(ObstacleShape2DKind kind, Vector2 halfExtents, float radius)
+    {
+        Kind = kind;
+        HalfExtents = halfExtents;
+        Radius = radius;
+    }
+
+    public static ObstacleShape2D Box(Vector2 halfExtents)
+    {
+        NavigationGuards.RequireFinite(halfExtents, nameof(halfExtents));
+        NavigationGuards.RequirePositive(halfExtents.X, nameof(halfExtents));
+        NavigationGuards.RequirePositive(halfExtents.Y, nameof(halfExtents));
+        return new ObstacleShape2D(ObstacleShape2DKind.Box, halfExtents, 0f);
+    }
+
+    public static ObstacleShape2D Circle(float radius)
+    {
+        NavigationGuards.RequirePositive(radius, nameof(radius));
+        return new ObstacleShape2D(ObstacleShape2DKind.Circle, Vector2.Zero, radius);
+    }
+
+    internal void Validate(string name)
+    {
+        switch (Kind)
+        {
+            case ObstacleShape2DKind.Box:
+                NavigationGuards.RequireFinite(HalfExtents, name);
+                NavigationGuards.RequirePositive(HalfExtents.X, name);
+                NavigationGuards.RequirePositive(HalfExtents.Y, name);
+                break;
+            case ObstacleShape2DKind.Circle:
+                NavigationGuards.RequirePositive(Radius, name);
+                break;
+            default:
+                throw new ArgumentOutOfRangeException(name, Kind, "Unsupported 2D obstacle shape.");
+        }
+    }
+
+    public bool Equals(ObstacleShape2D other) =>
+        Kind == other.Kind && HalfExtents.Equals(other.HalfExtents) && Radius.Equals(other.Radius);
+
+    public override bool Equals(object? obj) => obj is ObstacleShape2D other && Equals(other);
+
+    public override int GetHashCode() => HashCode.Combine(Kind, HalfExtents, Radius);
+
+    public static bool operator ==(ObstacleShape2D left, ObstacleShape2D right) => left.Equals(right);
+
+    public static bool operator !=(ObstacleShape2D left, ObstacleShape2D right) => !left.Equals(right);
+}
+
 /// <summary>Dynamic 2D obstacle that carves into the runtime navmesh.</summary>
 public sealed partial class NavMeshObstacle2D : Component2D
 {
-    private ObstacleShape2D _shape = ObstacleShape2D.Box;
-    private Vector2 _size = Vector2.One;
+    private ObstacleShape2D _shape = ObstacleShape2D.Default;
     private float _carveMoveThreshold = 0.1f;
 
     internal NavMeshObstacle2D(EntityRef entity)
@@ -30,20 +96,8 @@ public sealed partial class NavMeshObstacle2D : Component2D
         get => _shape;
         set
         {
-            EnumGuards.ThrowIfUndefined(value, nameof(value));
+            value.Validate(nameof(value));
             _shape = value;
-        }
-    }
-
-    public Vector2 Size
-    {
-        get => _size;
-        set
-        {
-            RuntimeReferenceGuards.RequireFinite(value, nameof(value));
-            NavigationGuards.RequirePositive(value.X, nameof(value));
-            NavigationGuards.RequirePositive(value.Y, nameof(value));
-            _size = value;
         }
     }
 
