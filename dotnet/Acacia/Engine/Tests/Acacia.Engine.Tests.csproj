@@ -102,20 +102,13 @@
     probe finds the runtime library beside the test assembly. This prevents
     stale dylibs elsewhere on the loader path from masking missing exports.
 
-    AcaciaWorkspaceTargetDir names the directory the libraries are read from.
-    The verifier step fast.managed-native-ffi dictates it; without it this
-    project builds the libraries into the workspace target/debug itself.
-    That step also stages the native-plugin fixtures there, and the tests
-    import them from the directory this runtime option names instead of
-    building them.
+    `.config/just/managed-native-ffi` is the single build path for these
+    libraries and for the native-plugin fixtures. AcaciaWorkspaceTargetDir
+    names the directory they are read from, defaulting to
+    target/acacia-dev/managed-native-ffi.
   -->
-  <ItemGroup Condition="'$(AcaciaNativeStagingIsDictated)' == 'true'">
-    <RuntimeHostConfigurationOption Include="Acacia.Engine.Tests.NativePluginDirectory"
-                                    Value="$(AcaciaWorkspaceTargetDir)" />
-  </ItemGroup>
   <PropertyGroup>
-    <AcaciaNativeStagingIsDictated Condition="'$(AcaciaWorkspaceTargetDir)' != ''">true</AcaciaNativeStagingIsDictated>
-    <AcaciaWorkspaceTargetDir Condition="'$(AcaciaWorkspaceTargetDir)' == ''">$(MSBuildThisFileDirectory)../../../../target/debug</AcaciaWorkspaceTargetDir>
+    <AcaciaWorkspaceTargetDir Condition="'$(AcaciaWorkspaceTargetDir)' == ''">$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../../../target/acacia-dev/managed-native-ffi'))</AcaciaWorkspaceTargetDir>
     <AcaciaNetCdylibName Condition="$([MSBuild]::IsOSPlatform('Windows'))">acacia_net.dll</AcaciaNetCdylibName>
     <AcaciaNetCdylibName Condition="$([MSBuild]::IsOSPlatform('OSX'))">libacacia_net.dylib</AcaciaNetCdylibName>
     <AcaciaNetCdylibName Condition="'$(AcaciaNetCdylibName)' == ''">libacacia_net.so</AcaciaNetCdylibName>
@@ -125,59 +118,26 @@
     <AcaciaRuntimeCdylibName Condition="$([MSBuild]::IsOSPlatform('Windows'))">acacia_runtime.dll</AcaciaRuntimeCdylibName>
     <AcaciaRuntimeCdylibName Condition="$([MSBuild]::IsOSPlatform('OSX'))">libacacia_runtime.dylib</AcaciaRuntimeCdylibName>
     <AcaciaRuntimeCdylibName Condition="'$(AcaciaRuntimeCdylibName)' == ''">libacacia_runtime.so</AcaciaRuntimeCdylibName>
-    <AcaciaNativeStagingHint>Run `.config/just/managed-native-ffi`, the verifier step fast.managed-native-ffi, which publishes it into target/acacia-dev/managed-native-ffi.</AcaciaNativeStagingHint>
+    <AcaciaNativeStagingHint>Run `.config/just/managed-native-ffi` first (or the verifier step fast.managed-native-ffi) to stage the native libraries into target/acacia-dev/managed-native-ffi.</AcaciaNativeStagingHint>
     <AcaciaNetCdylib>$(AcaciaWorkspaceTargetDir)/$(AcaciaNetCdylibName)</AcaciaNetCdylib>
     <AcaciaHttpCdylib>$(AcaciaWorkspaceTargetDir)/$(AcaciaHttpCdylibName)</AcaciaHttpCdylib>
     <AcaciaRuntimeCdylib>$(AcaciaWorkspaceTargetDir)/$(AcaciaRuntimeCdylibName)</AcaciaRuntimeCdylib>
   </PropertyGroup>
-  <Target Name="BuildAcaciaNetCdylib" BeforeTargets="StageAcaciaNetCdylib"
-          Condition="'$(AcaciaSkipNativeBuild)' != 'true' AND '$(AcaciaNativeStagingIsDictated)' != 'true'">
-    <Exec Command="cargo build -p acacia-net-cdylib --features acacia-net/script-bridge"
-          WorkingDirectory="$(MSBuildThisFileDirectory)../../../.." />
-  </Target>
-  <Target Name="StageAcaciaNetCdylib" AfterTargets="CopyFilesToOutputDirectory">
-    <Error Condition="!Exists('$(AcaciaNetCdylib)')"
-           Text="Required acacia-net cdylib was not found at $(AcaciaNetCdylib). $(AcaciaNativeStagingHint)" />
-    <Copy SourceFiles="$(AcaciaNetCdylib)"
-          DestinationFolder="$(OutputPath)"
-          SkipUnchangedFiles="true" />
-  </Target>
-  <Target Name="BuildAcaciaHttpCdylib" BeforeTargets="StageAcaciaHttpCdylib"
-          Condition="'$(AcaciaSkipNativeBuild)' != 'true' AND '$(AcaciaNativeStagingIsDictated)' != 'true'">
-    <Exec Command="cargo build -p acacia-http-server-cdylib"
-          WorkingDirectory="$(MSBuildThisFileDirectory)../../../.." />
-  </Target>
-  <Target Name="StageAcaciaHttpCdylib" AfterTargets="CopyFilesToOutputDirectory">
-    <Error Condition="!Exists('$(AcaciaHttpCdylib)')"
-           Text="Required acacia-http-server cdylib was not found at $(AcaciaHttpCdylib). $(AcaciaNativeStagingHint)" />
-    <Copy SourceFiles="$(AcaciaHttpCdylib)"
-          DestinationFolder="$(OutputPath)"
-          SkipUnchangedFiles="true" />
-  </Target>
-  <Target Name="StageAcaciaRuntimeCdylib" AfterTargets="CopyFilesToOutputDirectory">
+  <ItemGroup>
+    <RuntimeHostConfigurationOption Include="Acacia.Engine.Tests.NativePluginDirectory"
+                                    Value="$(AcaciaWorkspaceTargetDir)" />
+  </ItemGroup>
+  <Target Name="CheckStagedNativeLibraries" BeforeTargets="PrepareForBuild">
     <Error Condition="!Exists('$(AcaciaRuntimeCdylib)')"
            Text="Required acacia-runtime cdylib was not found at $(AcaciaRuntimeCdylib). $(AcaciaNativeStagingHint)" />
-    <Copy SourceFiles="$(AcaciaRuntimeCdylib)"
+    <Error Condition="!Exists('$(AcaciaNetCdylib)')"
+           Text="Required acacia-net cdylib was not found at $(AcaciaNetCdylib). $(AcaciaNativeStagingHint)" />
+    <Error Condition="!Exists('$(AcaciaHttpCdylib)')"
+           Text="Required acacia-http-server cdylib was not found at $(AcaciaHttpCdylib). $(AcaciaNativeStagingHint)" />
+  </Target>
+  <Target Name="StageAcaciaNativeCdylibs" AfterTargets="CopyFilesToOutputDirectory">
+    <Copy SourceFiles="$(AcaciaNetCdylib);$(AcaciaHttpCdylib);$(AcaciaRuntimeCdylib)"
           DestinationFolder="$(OutputPath)"
           SkipUnchangedFiles="true" />
-  </Target>
-
-  <!--
-    Build the acacia-runtime cdylib before the test assembly so the FFI test host can find
-    libacacia_runtime at module load. Opt-out via:
-        dotnet test -p:SkipCargoBuildForTests=true
-    when the dylib is already up to date or the developer is iterating on C# only and does
-    not want to pay cargo's incremental-check cost.
-  -->
-  <PropertyGroup>
-    <CargoWorkspaceRoot>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../../../'))</CargoWorkspaceRoot>
-  </PropertyGroup>
-  <Target Name="BuildAcaciaRuntimeCdylib"
-          BeforeTargets="BeforeBuild"
-          Condition="'$(SkipCargoBuildForTests)' != 'true' AND '$(AcaciaNativeStagingIsDictated)' != 'true'">
-    <Message Importance="normal"
-             Text="Building acacia-runtime cdylib for FFI test host (skip with -p:SkipCargoBuildForTests=true)" />
-    <Exec Command="bash .config/just/managed-native-ffi --runtime-only"
-          WorkingDirectory="$(CargoWorkspaceRoot)" />
   </Target>
 </Project>

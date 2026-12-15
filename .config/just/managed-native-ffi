@@ -11,7 +11,7 @@
 set -euo pipefail
 
 if [ "$#" -gt 1 ]; then
-    echo "usage: .config/just/managed-native-ffi [--network|--tween|--tween-adapters|--runtime-only]" >&2
+    echo "usage: .config/just/managed-native-ffi [--network|--tween|--tween-adapters]" >&2
     exit 2
 fi
 profile=full
@@ -20,9 +20,8 @@ case "${1-}" in
 --network) profile=network ;;
 --tween) profile=tween ;;
 --tween-adapters) profile=tween-adapters ;;
---runtime-only) profile=runtime-only ;;
 *)
-    echo "usage: .config/just/managed-native-ffi [--network|--tween|--tween-adapters|--runtime-only]" >&2
+    echo "usage: .config/just/managed-native-ffi [--network|--tween|--tween-adapters]" >&2
     exit 2
     ;;
 esac
@@ -46,13 +45,6 @@ full_runtime_features() {
     done
     printf '%s' "$features"
 }
-
-case "$profile" in
-runtime-only)
-    runtime_features=$(full_runtime_features)
-    exec env -u CARGO_BUILD_TARGET cargo build --locked -p acacia-runtime-cdylib --lib --features "$runtime_features"
-    ;;
-esac
 
 prefix=lib
 case $(uname -s) in
