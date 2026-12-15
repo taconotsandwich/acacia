@@ -1,12 +1,12 @@
-use super::{CliError, Path};
+use super::{BuildError, Path};
 
-pub(super) fn install(path: &Path) -> Result<(), CliError> {
+pub(super) fn install(path: &Path) -> Result<(), BuildError> {
     let source = std::fs::read_to_string(path)?;
     std::fs::write(path, with_thread_cleanup(source)?)?;
     Ok(())
 }
 
-fn with_thread_cleanup(mut source: String) -> Result<String, CliError> {
+fn with_thread_cleanup(mut source: String) -> Result<String, BuildError> {
     // A managed pthread can reuse its JS worker. wasm-bindgen caches one
     // instance per module; destroying TLS alone leaves that freed instance
     // cached. Release its references so the next initSync allocates fresh TLS.

@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use super::CliError;
+use super::BuildError;
 
 pub(super) const RUNTIME_METADATA_ARTIFACTS: [&str; 2] = ["field_map.bin", "behavior_manifest.json"];
 pub(super) const BUILD_METADATA_ARTIFACTS: [&str; 5] = [
@@ -11,7 +11,7 @@ pub(super) const BUILD_METADATA_ARTIFACTS: [&str; 5] = [
     "zone_schema_manifest.json",
 ];
 
-pub(super) fn reset_metadata_assembly_list(path: &Path) -> Result<(), CliError> {
+pub(super) fn reset_metadata_assembly_list(path: &Path) -> Result<(), BuildError> {
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent)?;
     }
@@ -27,7 +27,7 @@ pub(super) fn emit_script_metadata(
     assembly_lists: &[PathBuf],
     rust_output_dir: &Path,
     binary_output_dir: &Path,
-) -> Result<Vec<PathBuf>, CliError> {
+) -> Result<Vec<PathBuf>, BuildError> {
     if !weaver_dll.is_file() {
         return Err(crate::error::ManagedBuildError::WeaverNotFound {
             path: weaver_dll.to_path_buf(),
@@ -75,7 +75,7 @@ pub(super) fn emit_script_metadata(
     Ok(assemblies)
 }
 
-pub(super) fn load_metadata_assemblies(assembly_lists: &[PathBuf]) -> Result<Vec<PathBuf>, CliError> {
+pub(super) fn load_metadata_assemblies(assembly_lists: &[PathBuf]) -> Result<Vec<PathBuf>, BuildError> {
     if assembly_lists.is_empty() {
         return Err(crate::error::ManagedBuildError::MissingMetadataAssemblyList.into());
     }
@@ -119,7 +119,7 @@ pub(super) fn load_metadata_assemblies(assembly_lists: &[PathBuf]) -> Result<Vec
     Ok(assemblies)
 }
 
-fn require_metadata_output(path: &Path) -> Result<(), CliError> {
+fn require_metadata_output(path: &Path) -> Result<(), BuildError> {
     if path.is_file() {
         return Ok(());
     }

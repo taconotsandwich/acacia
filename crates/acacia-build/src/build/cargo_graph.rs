@@ -11,14 +11,14 @@ use cargo_metadata::{Metadata, PackageId, Resolve};
 
 use crate::platform::{BuildProfile, TargetPlatform};
 
-use super::{BuildContext, CliError, runtime::DylibPluginMode};
+use super::{BuildContext, BuildError, runtime::DylibPluginMode};
 
 pub(super) fn plugin_target_directory(
     ctx: &BuildContext,
     plugin: &acacia_project::native_plugins::ResolvedNativePlugin,
     target_triple: &str,
     server: bool,
-) -> Result<Utf8PathBuf, CliError> {
+) -> Result<Utf8PathBuf, BuildError> {
     let crate_dir = cargo_path(&plugin.crate_dir)?;
     let mut command = plugin_metadata_command(
         &super::workspace_root(),
@@ -38,7 +38,7 @@ fn plugin_metadata_command(
     features: &acacia_project::native_plugin_features::NativePluginFeatures,
     target_triple: &str,
     server: bool,
-) -> Result<Command, CliError> {
+) -> Result<Command, BuildError> {
     let manifest_path = crate_dir.join("Cargo.toml");
     let mut command = cargo_metadata_command(engine_root, &manifest_path, target_triple)?;
     command.current_dir(crate_dir);
@@ -51,7 +51,7 @@ fn plugin_target_directory_from_command(
     crate_dir: &Utf8Path,
     package_name: &str,
     command: &mut Command,
-) -> Result<Utf8PathBuf, CliError> {
+) -> Result<Utf8PathBuf, BuildError> {
     let manifest_path = crate_dir.join("Cargo.toml");
     let metadata = run_cargo_metadata(
         ctx,
@@ -87,7 +87,7 @@ impl GeneratedHostPolicy {
     }
 }
 
-pub(super) fn validate_generated_host_graph(ctx: &BuildContext, host_manifest_path: &Path) -> Result<(), CliError> {
+pub(super) fn validate_generated_host_graph(ctx: &BuildContext, host_manifest_path: &Path) -> Result<(), BuildError> {
     let host_manifest_path = cargo_path(host_manifest_path)?;
     let mut command = cargo_metadata_command(&super::workspace_root(), host_manifest_path, ctx.rust_target())?;
     let metadata = run_cargo_metadata(ctx, &mut command, HOST_GRAPH)?;
@@ -99,7 +99,7 @@ pub(super) fn validate_generated_host_graph(ctx: &BuildContext, host_manifest_pa
 
 const HOST_GRAPH: &str = "generated host graph";
 
-fn cargo_path(path: &Path) -> Result<&Utf8Path, CliError> {
+fn cargo_path(path: &Path) -> Result<&Utf8Path, BuildError> {
     Utf8Path::from_path(path).ok_or_else(|| {
         crate::error::HostBuildError::NonUtf8CargoPath {
             path: path.to_path_buf(),
@@ -112,7 +112,7 @@ fn cargo_metadata_command(
     engine_root: &Path,
     manifest_path: &Utf8Path,
     target_triple: &str,
-) -> Result<Command, CliError> {
+) -> Result<Command, BuildError> {
     let mut command = cargo_command(engine_root)?;
     command
         .arg("metadata")
@@ -125,7 +125,7 @@ fn cargo_metadata_command(
     Ok(command)
 }
 
-fn cargo_command(engine_root: &Path) -> Result<Command, CliError> {
+fn cargo_command(engine_root: &Path) -> Result<Command, BuildError> {
     let mut command = Command::new(std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into()));
     acacia_engine_identity::toolchain::configure(&mut command, engine_root)?;
     Ok(command)
@@ -135,7 +135,7 @@ fn host_graph_from_cargo_tree(
     ctx: &BuildContext,
     manifest_path: &Utf8Path,
     target_triple: &str,
-) -> Result<HostGraph, CliError> {
+) -> Result<HostGraph, BuildError> {
     let mut command = tree_command(&super::workspace_root(), manifest_path, target_triple)?;
     let output = ctx.run_command(&mut command, "resolve dependency graph with cargo tree")?;
     if !output.status.success() {
@@ -148,7 +148,7 @@ fn host_graph_from_cargo_tree(
     parse_host_graph(&String::from_utf8_lossy(&output.stdout))
 }
 
-fn run_cargo_metadata(ctx: &BuildContext, command: &mut Command, description: &str) -> Result<Metadata, CliError> {
+fn run_cargo_metadata(ctx: &BuildContext, command: &mut Command, description: &str) -> Result<Metadata, BuildError> {
     let output = ctx.run_command(command, description)?;
     if !output.status.success() {
         return Err(crate::error::HostBuildError::CargoMetadataNonZeroExit {
@@ -167,7 +167,7 @@ fn run_cargo_metadata(ctx: &BuildContext, command: &mut Command, description: &s
     })
 }
 
-fn package_id(metadata: &Metadata, manifest_path: &Utf8Path, package_name: &str) -> Result<PackageId, CliError> {
+fn package_id(metadata: &Metadata, manifest_path: &Utf8Path, package_name: &str) -> Result<PackageId, BuildError> {
     let expected = manifest_path
         .canonicalize()
         .unwrap_or_else(|_| manifest_path.as_std_path().to_path_buf());
@@ -192,7 +192,7 @@ fn package_id(metadata: &Metadata, manifest_path: &Utf8Path, package_name: &str)
         })
 }
 
-fn resolve(metadata: &Metadata) -> Result<&Resolve, CliError> {
+fn resolve(metadata: &Metadata) -> Result<&Resolve, BuildError> {
     metadata
         .resolve
         .as_ref()
@@ -205,7 +205,7 @@ struct HostGraph {
     resolved_packages: BTreeMap<String, BTreeSet<String>>,
 }
 
-fn resolved_packages(metadata: &Metadata) -> Result<BTreeMap<String, BTreeSet<String>>, CliError> {
+fn resolved_packages(metadata: &Metadata) -> Result<BTreeMap<String, BTreeSet<String>>, BuildError> {
     let package_names = metadata
         .packages
         .iter()
@@ -227,7 +227,7 @@ fn resolved_packages(metadata: &Metadata) -> Result<BTreeMap<String, BTreeSet<St
     Ok(packages)
 }
 
-fn parse_host_graph(output: &str) -> Result<HostGraph, CliError> {
+fn parse_host_graph(output: &str) -> Result<HostGraph, BuildError> {
     let mut graph = HostGraph::default();
     for (index, raw_line) in output.lines().enumerate() {
         if raw_line.trim().is_empty() {
@@ -258,7 +258,7 @@ fn parse_host_graph(output: &str) -> Result<HostGraph, CliError> {
     Ok(graph)
 }
 
-fn validate_host_graph(graph: &HostGraph, policy: &GeneratedHostPolicy) -> Result<(), CliError> {
+fn validate_host_graph(graph: &HostGraph, policy: &GeneratedHostPolicy) -> Result<(), BuildError> {
     let GeneratedHostPolicy {
         profile,
         target,
@@ -361,7 +361,7 @@ fn rhi_backend_package(backend: ShaderBackend) -> &'static str {
     }
 }
 
-fn validate_no_std_graph(graph: &HostGraph, target: TargetPlatform) -> Result<(), CliError> {
+fn validate_no_std_graph(graph: &HostGraph, target: TargetPlatform) -> Result<(), BuildError> {
     if graph.resolved_packages.contains_key("acacia-runtime") {
         return no_std_graph_error("package 'acacia-runtime'");
     }
@@ -404,7 +404,7 @@ fn forbidden_host_package(name: &str, reloads_libraries: bool) -> Option<&'stati
     }
 }
 
-fn host_graph_error(profile: BuildProfile, forbidden: &str) -> Result<(), CliError> {
+fn host_graph_error(profile: BuildProfile, forbidden: &str) -> Result<(), BuildError> {
     let profile = match profile {
         BuildProfile::Dev => "dev",
         BuildProfile::Release => "release",
@@ -416,8 +416,8 @@ fn host_graph_error(profile: BuildProfile, forbidden: &str) -> Result<(), CliErr
     .into())
 }
 
-fn no_std_graph_error(finding: &str) -> Result<(), CliError> {
-    Err(CliError::GeneratedNoStdHostGraphStdWidening {
+fn no_std_graph_error(finding: &str) -> Result<(), BuildError> {
+    Err(BuildError::GeneratedNoStdHostGraphStdWidening {
         finding: finding.to_string(),
     })
 }
@@ -426,7 +426,7 @@ fn no_std_graph_error(finding: &str) -> Result<(), CliError> {
 #[path = "../tests/build/cargo_graph/mod.rs"]
 mod tests;
 
-fn tree_command(engine_root: &Path, manifest_path: &Utf8Path, target_triple: &str) -> Result<Command, CliError> {
+fn tree_command(engine_root: &Path, manifest_path: &Utf8Path, target_triple: &str) -> Result<Command, BuildError> {
     let mut command = cargo_command(engine_root)?;
     command
         .arg("tree")

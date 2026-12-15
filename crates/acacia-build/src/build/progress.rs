@@ -3,7 +3,7 @@ use std::time::Instant;
 
 use acacia_editor_protocol::build::BuildStageTiming;
 
-use super::CliError;
+use super::BuildError;
 
 const PLAYER_BUILD_STAGE_COUNT: usize = 16;
 
@@ -123,8 +123,8 @@ impl<W: Write> BuildProgress<W> {
     pub(super) fn run<T>(
         &mut self,
         stage: BuildStage,
-        operation: impl FnOnce() -> Result<T, CliError>,
-    ) -> Result<T, CliError> {
+        operation: impl FnOnce() -> Result<T, BuildError>,
+    ) -> Result<T, BuildError> {
         let index = self.completed + 1;
         let _ = writeln!(
             self.output,

@@ -13,7 +13,7 @@ use super::managed_source_generator::msbuild_absolute_path;
 use super::managed_testing::prepare_test_assemblies;
 use super::web_boot::{web_cache_token_for_files, write_dotnet_boot_config, write_web_managed_config};
 use super::web_bridge::write_web_bridge_artifacts;
-use super::{BuildContext, CliError, workspace_root};
+use super::{BuildContext, BuildError, workspace_root};
 use crate::platform::BuildProfile;
 
 pub(super) fn build_web_csharp_project(
@@ -22,7 +22,7 @@ pub(super) fn build_web_csharp_project(
     csproj: &Path,
     output_dir: &Path,
     metadata_assembly_list: &Path,
-) -> Result<(), CliError> {
+) -> Result<(), BuildError> {
     if output_dir.exists() {
         std::fs::remove_dir_all(output_dir)?;
     }
@@ -135,7 +135,7 @@ pub(super) fn build_web_csharp_project(
     Ok(())
 }
 
-pub(super) fn build_browser_engine_dll(ctx: &BuildContext, configuration: &str) -> Result<PathBuf, CliError> {
+pub(super) fn build_browser_engine_dll(ctx: &BuildContext, configuration: &str) -> Result<PathBuf, BuildError> {
     let workspace = workspace_root();
     let csproj = workspace.join("dotnet/Acacia/Engine/Acacia.Engine.csproj");
     let output_dir = ctx.build_dir.join("engine-browser");

@@ -10,7 +10,7 @@ use acacia_build::cmd_build;
 use acacia_build::{BuildProfile, ImportRole, TargetPlatform};
 
 use super::web_relay::{PrefixedStream, WebInspectRelay};
-use crate::error::RunError as CliError;
+use crate::error::RunError;
 use crate::run::RunInspectConfig;
 
 const MAX_HTTP_HEADER_BYTES: usize = 16 * 1024;
@@ -22,8 +22,8 @@ pub(super) fn run_web(
     port: Option<u16>,
     open_browser: bool,
     inspect: Option<RunInspectConfig>,
-) -> Result<(), CliError> {
-    cmd_build(project_dir, profile, TargetPlatform::Web, ImportRole::Client).map_err(CliError::from)?;
+) -> Result<(), RunError> {
+    cmd_build(project_dir, profile, TargetPlatform::Web, ImportRole::Client).map_err(RunError::from)?;
 
     let bundle_dir = project_dir
         .join("builds")
@@ -31,17 +31,13 @@ pub(super) fn run_web(
         .join(profile.cargo_profile())
         .join("bundle");
     if !bundle_dir.join("index.html").is_file() {
-        return Err(CliError::Other(format!(
-            "expected a Web bundle at {} but index.html was not found",
-            bundle_dir.display()
-        )));
+        return Err(RunError::WebBundleNotFound { dir: bundle_dir });
     }
     let bundle_dir = bundle_dir.canonicalize()?;
-    let listener = TcpListener::bind(("127.0.0.1", port.unwrap_or(0))).map_err(|err| {
-        CliError::Other(format!(
-            "failed to bind the Web development server on port {}: {err}",
-            port.unwrap_or(0)
-        ))
+    let requested_port = port.unwrap_or(0);
+    let listener = TcpListener::bind(("127.0.0.1", requested_port)).map_err(|source| RunError::WebServerBind {
+        port: requested_port,
+        source,
     })?;
     let address = listener.local_addr()?;
 
@@ -74,7 +70,7 @@ fn serve(
     root: &Path,
     smoke: Option<Duration>,
     relay: Option<&Arc<WebInspectRelay>>,
-) -> Result<(), CliError> {
+) -> Result<(), RunError> {
     match smoke {
         Some(duration) => {
             listener.set_nonblocking(true)?;
@@ -106,14 +102,14 @@ fn serve(
     }
 }
 
-fn log_connection_error(result: Result<(), CliError>) {
+fn log_connection_error(result: Result<(), RunError>) {
     if let Err(err) = result {
         eprintln!("Web development server request failed: {err}");
     }
 }
 
 #[cfg(test)]
-fn serve_connection(stream: TcpStream, root: &Path) -> Result<(), CliError> {
+fn serve_connection(stream: TcpStream, root: &Path) -> Result<(), RunError> {
     serve_connection_with_relay(stream, root, None)
 }
 
@@ -121,7 +117,7 @@ fn serve_connection_with_relay(
     mut stream: TcpStream,
     root: &Path,
     relay: Option<&Arc<WebInspectRelay>>,
-) -> Result<(), CliError> {
+) -> Result<(), RunError> {
     stream.set_read_timeout(Some(Duration::from_secs(5)))?;
     stream.set_write_timeout(Some(Duration::from_secs(5)))?;
 
@@ -241,7 +237,7 @@ fn serve_connection_with_relay(
     write_response(&mut stream, 200, "OK", content_type(&path), &body, head_only)
 }
 
-fn read_http_head(stream: &mut TcpStream) -> Result<Option<(Vec<u8>, usize)>, CliError> {
+fn read_http_head(stream: &mut TcpStream) -> Result<Option<(Vec<u8>, usize)>, RunError> {
     let mut raw = Vec::with_capacity(512);
     let mut chunk = [0u8; 1024];
     loop {
@@ -249,7 +245,7 @@ fn read_http_head(stream: &mut TcpStream) -> Result<Option<(Vec<u8>, usize)>, Cl
             return Ok(Some((raw, end)));
         }
         if raw.len() >= MAX_HTTP_HEADER_BYTES {
-            return Err(CliError::Other("HTTP request headers exceeded limit".to_owned()));
+            return Err(RunError::WebHttpHeadersTooLarge);
         }
         match stream.read(&mut chunk) {
             Ok(0) => {
@@ -271,7 +267,7 @@ pub(super) fn find_header_end(buf: &[u8]) -> Option<usize> {
     buf.windows(2).position(|w| w == b"\n\n").map(|pos| pos + 2)
 }
 
-fn write_bad_request(stream: &mut TcpStream) -> Result<(), CliError> {
+fn write_bad_request(stream: &mut TcpStream) -> Result<(), RunError> {
     write_response(
         stream,
         400,
@@ -289,7 +285,7 @@ fn write_response(
     content_type: &str,
     body: &[u8],
     head_only: bool,
-) -> Result<(), CliError> {
+) -> Result<(), RunError> {
     write!(
         stream,
         "HTTP/1.1 {status} {reason}\r\nContent-Type: {content_type}\r\nContent-Length: {}\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nCross-Origin-Opener-Policy: same-origin\r\nCross-Origin-Embedder-Policy: require-corp\r\nCross-Origin-Resource-Policy: same-origin\r\nConnection: close\r\n\r\n",
@@ -390,20 +386,16 @@ fn content_type(path: &Path) -> &'static str {
     }
 }
 
-fn launch_default_browser(url: &str) -> Result<(), CliError> {
+fn launch_default_browser(url: &str) -> Result<(), RunError> {
     let launch = browser_launch_command(std::env::consts::OS, url)?;
     let mut command = Command::new(launch.program);
     command.args(&launch.args);
 
-    let status = command
-        .status()
-        .map_err(|err| CliError::Other(format!("failed to open the default browser: {err}")))?;
+    let status = command.status().map_err(|source| RunError::BrowserSpawn { source })?;
     if status.success() {
         Ok(())
     } else {
-        Err(CliError::Other(format!(
-            "default browser launcher exited with {status}"
-        )))
+        Err(RunError::BrowserNonZeroExit { status })
     }
 }
 
@@ -413,7 +405,7 @@ struct BrowserLaunchCommand {
     args: Vec<String>,
 }
 
-fn browser_launch_command(os: &str, url: &str) -> Result<BrowserLaunchCommand, CliError> {
+fn browser_launch_command(os: &str, url: &str) -> Result<BrowserLaunchCommand, RunError> {
     let launch = match os {
         "macos" => BrowserLaunchCommand {
             program: "open",
@@ -428,9 +420,7 @@ fn browser_launch_command(os: &str, url: &str) -> Result<BrowserLaunchCommand, C
             args: vec![url.to_string()],
         },
         other => {
-            return Err(CliError::Other(format!(
-                "opening the default browser is not supported on host OS `{other}`; rerun with --no-open"
-            )));
+            return Err(RunError::UnsupportedBrowserHostOs { os: other.to_string() });
         }
     };
     Ok(launch)

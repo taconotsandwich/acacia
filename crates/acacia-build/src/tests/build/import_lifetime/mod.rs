@@ -5,14 +5,14 @@ fn canceled() -> ProcessRunError {
     acacia_process_supervisor::check_cancellation("compile scripts", None, &|| true).unwrap_err()
 }
 
-fn failed_cleanup() -> CliError {
+fn failed_cleanup() -> BuildError {
     ProcessRunError::cleanup_failure("stop import workers", "driver retained output pipe").into()
 }
 
 #[test]
 fn successful_importing_cannot_hide_failed_retirement() {
     let result = finish(Ok("prepared data"), Err(failed_cleanup())).unwrap_err();
-    let CliError::Process(process) = result else {
+    let BuildError::Process(process) = result else {
         panic!("cleanup lost its type")
     };
     assert!(!process.cleanup_complete);
@@ -22,7 +22,7 @@ fn successful_importing_cannot_hide_failed_retirement() {
 #[test]
 fn cancellation_after_importing_is_reported_even_when_cleanup_succeeds() {
     let result = finish(Ok("prepared data"), Err(canceled().into())).unwrap_err();
-    let CliError::Process(process) = result else {
+    let BuildError::Process(process) = result else {
         panic!("cancellation lost its type")
     };
     assert_eq!(process.kind, ProcessRunErrorKind::Canceled);
@@ -35,7 +35,7 @@ fn shutdown_preserves_the_primary_cancellation_and_both_output_streams() {
     primary.stdout = b"compiler output".to_vec();
     primary.stderr = b"compiler diagnostic".to_vec();
     let result = finish::<()>(Err(primary.into()), Err(failed_cleanup())).unwrap_err();
-    let CliError::Process(process) = result else {
+    let BuildError::Process(process) = result else {
         panic!("cancellation lost its type")
     };
     assert_eq!(process.kind, ProcessRunErrorKind::Canceled);
@@ -49,11 +49,11 @@ fn shutdown_preserves_the_primary_cancellation_and_both_output_streams() {
 #[test]
 fn a_regular_build_error_is_retained_alongside_cleanup_failure() {
     let result = finish::<()>(
-        Err(CliError::Io(std::io::Error::other("invalid source asset"))),
+        Err(BuildError::Io(std::io::Error::other("invalid source asset"))),
         Err(failed_cleanup()),
     )
     .unwrap_err();
-    let CliError::Process(process) = result else {
+    let BuildError::Process(process) = result else {
         panic!("cleanup lost its type")
     };
     assert!(!process.cleanup_complete);

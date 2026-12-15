@@ -24,7 +24,7 @@ use acacia_node::{NodeComponentRegistry, NodeFile};
 #[cfg(any(feature = "acacia-particles2d", feature = "acacia-particles3d"))]
 use acacia_vfx::{ParticleDimension, ParticleEffect, ValidationTarget};
 
-use super::CliError;
+use super::BuildError;
 
 /// The packed particle effects, by asset id.
 #[derive(Debug, Default)]
@@ -37,7 +37,7 @@ impl ParticleEffects {
     /// Decode one imported particle effect, check it on its own and keep it
     /// for the emitter check. `path` names the asset in diagnostics.
     #[cfg(any(feature = "acacia-particles2d", feature = "acacia-particles3d"))]
-    pub(super) fn decode(&mut self, id: AssetId, path: String, imported: &[u8]) -> Result<(), CliError> {
+    pub(super) fn decode(&mut self, id: AssetId, path: String, imported: &[u8]) -> Result<(), BuildError> {
         let value = acacia_binary::binary_value::decode(imported).map_err(|source| {
             crate::error::ContentGroupBuildError::DecodeParticleBinary {
                 path: path.clone(),
@@ -56,14 +56,14 @@ impl ParticleEffects {
     }
 
     #[cfg(not(any(feature = "acacia-particles2d", feature = "acacia-particles3d")))]
-    pub(super) fn decode(&mut self, id: AssetId, path: String, _imported: &[u8]) -> Result<(), CliError> {
+    pub(super) fn decode(&mut self, id: AssetId, path: String, _imported: &[u8]) -> Result<(), BuildError> {
         Err(crate::error::ContentGroupBuildError::ParticlesPackageNotCompiled { path, asset_id: id }.into())
     }
 
     /// Check one decoded effect on its own and keep it for the emitter
     /// check. `path` names the asset in diagnostics.
     #[cfg(any(feature = "acacia-particles2d", feature = "acacia-particles3d"))]
-    fn insert(&mut self, id: AssetId, path: String, effect: ParticleEffect) -> Result<(), CliError> {
+    fn insert(&mut self, id: AssetId, path: String, effect: ParticleEffect) -> Result<(), BuildError> {
         let errors: Vec<String> = acacia_vfx::validate_effect(&effect)
             .errors()
             .map(ToString::to_string)
@@ -188,7 +188,7 @@ pub(super) fn particle_emitters(
 pub(super) fn validate_particle_emitters(
     _effects: &ParticleEffects,
     _emitters: &[ParticleEmitterUse],
-) -> Result<(), CliError> {
+) -> Result<(), BuildError> {
     Ok(())
 }
 
@@ -200,7 +200,7 @@ pub(super) fn validate_particle_emitters(
 pub(super) fn validate_particle_emitters(
     effects: &ParticleEffects,
     emitters: &[ParticleEmitterUse],
-) -> Result<(), CliError> {
+) -> Result<(), BuildError> {
     let mut problems = Vec::new();
     let mut seen = HashSet::new();
     for emitter in emitters {

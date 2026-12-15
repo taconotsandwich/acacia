@@ -18,7 +18,7 @@ use serde_json::Value;
 
 use acacia_project::manifest::ProjectManifest;
 
-use crate::error::EditorCliError as CliError;
+use crate::error::EditorCliError;
 
 #[derive(Subcommand)]
 pub enum InternalEditorAction {
@@ -57,14 +57,14 @@ pub enum InternalEditorAction {
 /// return empty schemas and package subsystem components (terrain,
 /// navigation, particles) are neither inspectable nor attachable over the agent
 /// JSON-RPC session. The play backend is added by the caller.
-pub(crate) fn component_manifest_for_project(project: Option<&Path>) -> Result<DescriptorManifest, CliError> {
+pub(crate) fn component_manifest_for_project(project: Option<&Path>) -> Result<DescriptorManifest, EditorCliError> {
     if let Some(project) = project {
         let manifest = ProjectManifest::load(project)?;
         let packages = manifest.resolve_engine_packages()?;
         return acacia_editor_manifest::build_builtin_manifest_for_packages(&packages)
-            .map_err(|error| CliError::BuiltinManifest(Box::new(error)));
+            .map_err(|error| EditorCliError::BuiltinManifest(Box::new(error)));
     }
-    acacia_editor_manifest::build_builtin_manifest().map_err(|error| CliError::BuiltinManifest(Box::new(error)))
+    acacia_editor_manifest::build_builtin_manifest().map_err(|error| EditorCliError::BuiltinManifest(Box::new(error)))
 }
 
 fn resolve_component_manifest_for_project(
@@ -89,7 +89,7 @@ pub(crate) fn session_with_manifest(manifest: DescriptorManifest) -> EditorSessi
 /// Build an editor the caller drives directly, install the play backend, and open
 /// `project` when one was named. `session` and `replay` build the same session on
 /// a thread of its own instead, through [`SessionDriver::start`].
-pub fn open_in_process(project: Option<&Path>) -> Result<(EditorHost, EditorSession), CliError> {
+pub fn open_in_process(project: Option<&Path>) -> Result<(EditorHost, EditorSession), EditorCliError> {
     let mut session = session_with_manifest(component_manifest_for_project(project)?);
     // Drive real headless play mode: load the current world document, step
     // frames, and read state back. The engine runs in the play child, exactly as
@@ -122,9 +122,10 @@ impl SessionDriver {
     /// Spawn the session thread, install the play backend, and open `project`
     /// when one was named: the same three steps [`open_in_process`] takes, taken
     /// through the handle.
-    fn start(project: Option<&Path>) -> Result<Self, CliError> {
+    fn start(project: Option<&Path>) -> Result<Self, EditorCliError> {
         let manifest = component_manifest_for_project(project)?;
-        let thread = SessionThread::spawn(move || session_with_manifest(manifest)).map_err(CliError::StartSession)?;
+        let thread =
+            SessionThread::spawn(move || session_with_manifest(manifest)).map_err(EditorCliError::StartSession)?;
         let driver = Self {
             handle: thread.handle(),
             thread,
@@ -145,12 +146,12 @@ impl SessionDriver {
     /// Run one operation against the session, on the session thread.
     ///
     /// A thread that is no longer running is an ordinary CLI error, not a hang.
-    fn with_session<T, F>(&self, job: F) -> Result<T, CliError>
+    fn with_session<T, F>(&self, job: F) -> Result<T, EditorCliError>
     where
         F: FnOnce(&mut EditorSession) -> T + Send + 'static,
         T: Send + 'static,
     {
-        self.handle.with_session(job).ok_or(CliError::SessionThreadClosed)
+        self.handle.with_session(job).ok_or(EditorCliError::SessionThreadClosed)
     }
 
     /// Answer one NDJSON request line.
@@ -171,20 +172,24 @@ impl SessionDriver {
     /// Re-drive `log` against this session and diff, as one operation on the
     /// session thread: the same replay, holding the same session across every
     /// step, that the CLI has always run.
-    fn replay(&self, log: SessionReplayLog, options: SessionReplayOptions) -> Result<SessionReplayReport, CliError> {
+    fn replay(
+        &self,
+        log: SessionReplayLog,
+        options: SessionReplayOptions,
+    ) -> Result<SessionReplayReport, EditorCliError> {
         self.with_session(move |session: &mut EditorSession| {
             replay_session_log(&EditorHost::new(), session, &log, &options)
         })?
-        .map_err(CliError::ReplayExecution)
+        .map_err(EditorCliError::ReplayExecution)
     }
 
     /// Stop the session thread and wait for it to drop the session.
-    fn stop(self) -> Result<(), CliError> {
-        self.thread.stop().map_err(CliError::StopSession)
+    fn stop(self) -> Result<(), EditorCliError> {
+        self.thread.stop().map_err(EditorCliError::StopSession)
     }
 }
 
-pub fn cmd_internal_editor(project: Option<&Path>, action: InternalEditorAction) -> Result<(), CliError> {
+pub fn cmd_internal_editor(project: Option<&Path>, action: InternalEditorAction) -> Result<(), EditorCliError> {
     match action {
         InternalEditorAction::Session { log } => run_session_action(project, log),
         InternalEditorAction::Replay {
@@ -196,7 +201,7 @@ pub fn cmd_internal_editor(project: Option<&Path>, action: InternalEditorAction)
     }
 }
 
-fn run_session_action(project: Option<&Path>, log: Option<PathBuf>) -> Result<(), CliError> {
+fn run_session_action(project: Option<&Path>, log: Option<PathBuf>) -> Result<(), EditorCliError> {
     let driver = SessionDriver::start(project)?;
     let mut replay_log = log.as_ref().map(|_| SessionReplayLog::new());
     let driven = run_session_with_log(
@@ -213,7 +218,7 @@ fn run_session_action(project: Option<&Path>, log: Option<PathBuf>) -> Result<()
 
     if let (Some(path), Some(log)) = (log, replay_log) {
         let encoded = log.to_json_lines()?;
-        fs::write(&path, encoded).map_err(|source| CliError::WriteReplayLog { path, source })?;
+        fs::write(&path, encoded).map_err(|source| EditorCliError::WriteReplayLog { path, source })?;
     }
     Ok(())
 }
@@ -224,12 +229,12 @@ fn run_replay_action(
     no_strict: bool,
     max_steps: Option<usize>,
     max_payload_bytes: Option<usize>,
-) -> Result<(), CliError> {
-    let input = fs::read_to_string(log).map_err(|source| CliError::ReadReplayLog {
+) -> Result<(), EditorCliError> {
+    let input = fs::read_to_string(log).map_err(|source| EditorCliError::ReadReplayLog {
         path: log.to_path_buf(),
         source,
     })?;
-    let replay_log = SessionReplayLog::from_json_lines(&input).map_err(CliError::InvalidReplayLog)?;
+    let replay_log = SessionReplayLog::from_json_lines(&input).map_err(EditorCliError::InvalidReplayLog)?;
     let strict_responses = !no_strict;
     let options = SessionReplayOptions {
         max_steps: max_steps.unwrap_or(DEFAULT_REPLAY_MAX_STEPS),
@@ -246,7 +251,7 @@ fn run_replay_action(
     let failed = strict_responses && !report.mismatches.is_empty();
     print_json(replay_report_to_json(report))?;
     if failed {
-        return Err(CliError::ReplayResponseMismatch);
+        return Err(EditorCliError::ReplayResponseMismatch);
     }
     Ok(())
 }
@@ -256,7 +261,7 @@ fn run_session_with_log(
     input: impl BufRead,
     mut output: impl Write,
     mut log: Option<&mut SessionReplayLog>,
-) -> Result<(), CliError> {
+) -> Result<(), EditorCliError> {
     let mut step = 0_u64;
     for line in input.lines() {
         let line = line?;
@@ -276,9 +281,9 @@ fn run_session_with_log(
     Ok(())
 }
 
-fn fail_if_error(action: &str, response: &EditorHostResponse) -> Result<(), CliError> {
+fn fail_if_error(action: &str, response: &EditorHostResponse) -> Result<(), EditorCliError> {
     if let Some(error) = &response.error {
-        return Err(CliError::EditorActionFailed {
+        return Err(EditorCliError::EditorActionFailed {
             action: action.to_owned(),
             message: error.message.clone(),
         });
@@ -286,8 +291,8 @@ fn fail_if_error(action: &str, response: &EditorHostResponse) -> Result<(), CliE
     Ok(())
 }
 
-fn print_json(value: Value) -> Result<(), CliError> {
-    let output = serde_json::to_string_pretty(&value).map_err(CliError::EncodeOutput)?;
+fn print_json(value: Value) -> Result<(), EditorCliError> {
+    let output = serde_json::to_string_pretty(&value).map_err(EditorCliError::EncodeOutput)?;
     println!("{output}");
     Ok(())
 }
@@ -308,7 +313,7 @@ fn replay_report_to_json(report: SessionReplayReport) -> Value {
 }
 
 #[cfg(test)]
-fn run_session(driver: &SessionDriver, input: impl BufRead, output: impl Write) -> Result<(), CliError> {
+fn run_session(driver: &SessionDriver, input: impl BufRead, output: impl Write) -> Result<(), EditorCliError> {
     run_session_with_log(driver, input, output, None)
 }
 

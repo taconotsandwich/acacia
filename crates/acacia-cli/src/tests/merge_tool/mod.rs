@@ -64,7 +64,7 @@ fn conflict_returns_error_and_writes() {
     std::fs::write(&theirs_path, &theirs).unwrap();
 
     let result = cmd_merge_tool(&base_path, &ours_path, &theirs_path, None);
-    assert!(result.is_err());
+    assert!(matches!(result, Err(CliError::MergeConflict)));
 
     let output = std::fs::read_to_string(&ours_path).unwrap();
     assert!(!output.is_empty());

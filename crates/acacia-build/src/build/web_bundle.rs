@@ -4,7 +4,7 @@ use acacia_app::{PlayerConfig, SettingsProvider, WebCanvasResizePolicy};
 use acacia_fs::{WalkOptions, walk_files};
 use serde::Serialize;
 
-use super::{BuildContext, CliError, runtime_stage::copy_payload_dir, web_boot::web_cache_token_for_files};
+use super::{BuildContext, BuildError, runtime_stage::copy_payload_dir, web_boot::web_cache_token_for_files};
 
 pub const WEB_ASSET_MANIFEST_VERSION: u32 = 0;
 const WEB_ASSET_MANIFEST_FILE: &str = "asset-manifest.json";
@@ -32,7 +32,7 @@ pub(super) fn bundle_web(
     linked_dir: &Path,
     output_dir: &Path,
     app_name: &str,
-) -> Result<(), CliError> {
+) -> Result<(), BuildError> {
     if output_dir.exists() {
         std::fs::remove_dir_all(output_dir)?;
     }
@@ -54,7 +54,7 @@ pub(super) fn bundle_web(
     write_web_asset_manifest(output_dir)
 }
 
-pub(super) fn write_web_asset_manifest(output_dir: &Path) -> Result<(), CliError> {
+pub(super) fn write_web_asset_manifest(output_dir: &Path) -> Result<(), BuildError> {
     let manifest_path = output_dir.join(WEB_ASSET_MANIFEST_FILE);
     let mut files = Vec::new();
     for path in
@@ -123,7 +123,7 @@ pub(super) fn write_web_asset_manifest(output_dir: &Path) -> Result<(), CliError
     })
 }
 
-pub(super) fn copy_web_public_assets(ctx: &BuildContext, output_dir: &Path) -> Result<(), CliError> {
+pub(super) fn copy_web_public_assets(ctx: &BuildContext, output_dir: &Path) -> Result<(), BuildError> {
     copy_payload_dir(&ctx.project_dir.join("web"), output_dir)
 }
 
@@ -133,7 +133,7 @@ pub(super) fn write_web_bundle_files(
     player_config: &PlayerConfig,
     audio_web_worklet: bool,
     project_tests: bool,
-) -> Result<(), CliError> {
+) -> Result<(), BuildError> {
     let title = html_escape(app_name);
     let canvas_id = "acacia-canvas";
     let canvas_id_json =
@@ -369,7 +369,7 @@ async function installManagedScriptsIfPresent(rust) {{
 #[path = "../tests/build/web_testing.rs"]
 mod testing;
 
-fn load_player_config(ctx: &BuildContext) -> Result<PlayerConfig, CliError> {
+fn load_player_config(ctx: &BuildContext) -> Result<PlayerConfig, BuildError> {
     let path = ctx.project_dir.join("settings/player/player.acaciadata");
     if !path.exists() {
         return Ok(PlayerConfig::default());

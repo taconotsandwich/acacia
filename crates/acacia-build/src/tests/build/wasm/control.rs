@@ -110,7 +110,7 @@ fn a_hung_wasm_version_probe_reports_deadline_and_descendant_cleanup() {
     );
     context.process_deadline = Some(Instant::now() + Duration::from_secs(5));
     let error = resolve_wasm_bindgen_cli(&context).unwrap_err();
-    let CliError::Process(error) = error else {
+    let BuildError::Process(error) = error else {
         panic!("lost process failure");
     };
     assert_eq!(error.kind, ProcessRunErrorKind::Deadline);
@@ -127,7 +127,7 @@ fn waiting_for_wasm_installation_obeys_deadline_and_cancellation() {
     let first = lock_wasm_bindgen_install(&context, &root).unwrap();
     context.process_deadline = Some(Instant::now() + Duration::from_millis(40));
     let error = lock_wasm_bindgen_install(&context, &root).unwrap_err();
-    let CliError::Process(error) = error else {
+    let BuildError::Process(error) = error else {
         panic!("lost lock deadline");
     };
     assert_eq!(error.kind, ProcessRunErrorKind::Deadline);
@@ -135,7 +135,7 @@ fn waiting_for_wasm_installation_obeys_deadline_and_cancellation() {
     let canceled = Arc::new(AtomicBool::new(true));
     context.process_cancellation = Some(Arc::clone(&canceled));
     let error = resolve_wasm_bindgen_cli(&context).unwrap_err();
-    let CliError::Process(error) = error else {
+    let BuildError::Process(error) = error else {
         panic!("lost cancellation");
     };
     assert_eq!(error.kind, ProcessRunErrorKind::Canceled);

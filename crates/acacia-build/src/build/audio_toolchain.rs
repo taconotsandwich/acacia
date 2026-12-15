@@ -1,8 +1,8 @@
 use std::process::Command;
 
-use super::{BuildContext, CliError, TargetPlatform};
+use super::{BuildContext, BuildError, TargetPlatform};
 
-pub(super) fn configure(ctx: &BuildContext, command: &mut Command) -> Result<(), CliError> {
+pub(super) fn configure(ctx: &BuildContext, command: &mut Command) -> Result<(), BuildError> {
     if ctx.target == TargetPlatform::Windows
         && ctx.manifest.build.features.audio_asio
         && !ctx.is_server()

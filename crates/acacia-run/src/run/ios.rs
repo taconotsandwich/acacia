@@ -7,7 +7,7 @@ use acacia_build::cmd_build;
 use acacia_build::{BuildProfile, ImportRole, TargetPlatform};
 use acacia_project::manifest::ProjectManifest;
 
-use crate::error::RunError as CliError;
+use crate::error::RunError;
 use crate::run::RunInspectConfig;
 
 pub(super) fn run_ios_simulator(
@@ -15,15 +15,14 @@ pub(super) fn run_ios_simulator(
     profile: BuildProfile,
     smoke: Option<Duration>,
     inspect: Option<&RunInspectConfig>,
-) -> Result<(), CliError> {
+) -> Result<(), RunError> {
     if !cfg!(target_os = "macos") {
-        return Err(CliError::Other(format!(
-            "iOS Simulator run requires macOS, not {}",
-            std::env::consts::OS
-        )));
+        return Err(RunError::IosSimulatorRequiresMacOs {
+            host_os: std::env::consts::OS,
+        });
     }
 
-    cmd_build(project_dir, profile, TargetPlatform::IosSimulator, ImportRole::Client).map_err(CliError::from)?;
+    cmd_build(project_dir, profile, TargetPlatform::IosSimulator, ImportRole::Client).map_err(RunError::from)?;
 
     let manifest = ProjectManifest::load(project_dir)?;
     let app_name = manifest.project.name.clone();
@@ -38,10 +37,7 @@ pub(super) fn run_ios_simulator(
         .join(format!("{app_name}.xcodeproj/project.pbxproj"))
         .exists()
     {
-        return Err(CliError::Other(format!(
-            "expected an iOS Simulator Xcode project at {} but found none",
-            ios_project.display()
-        )));
+        return Err(RunError::IosXcodeProjectNotFound { path: ios_project });
     }
 
     let app = build_ios_simulator_app(&ios_project, &app_name)?;
@@ -59,7 +55,7 @@ pub(super) fn run_ios_simulator(
     Ok(())
 }
 
-pub(super) fn build_ios_simulator_app(ios_project: &Path, app_name: &str) -> Result<PathBuf, CliError> {
+pub(super) fn build_ios_simulator_app(ios_project: &Path, app_name: &str) -> Result<PathBuf, RunError> {
     let xcodebuild = resolve_xcodebuild()?;
     build_ios_simulator_app_with(&xcodebuild, ios_project, app_name)
 }
@@ -68,19 +64,17 @@ pub(super) fn build_ios_simulator_app_with(
     xcodebuild: &Path,
     ios_project: &Path,
     app_name: &str,
-) -> Result<PathBuf, CliError> {
-    let ios_project = ios_project.canonicalize().map_err(|err| {
-        CliError::Other(format!(
-            "failed to resolve iOS Simulator project path {}: {err}",
-            ios_project.display()
-        ))
-    })?;
+) -> Result<PathBuf, RunError> {
+    let ios_project = ios_project
+        .canonicalize()
+        .map_err(|source| RunError::IosProjectResolve {
+            path: ios_project.to_path_buf(),
+            source,
+        })?;
     let build_dir = ios_project.join("build/Debug-iphonesimulator");
-    std::fs::create_dir_all(&build_dir).map_err(|err| {
-        CliError::Other(format!(
-            "failed to create iOS Simulator build dir {}: {err}",
-            build_dir.display()
-        ))
+    std::fs::create_dir_all(&build_dir).map_err(|source| RunError::IosBuildDirCreate {
+        path: build_dir.clone(),
+        source,
     })?;
     let xcodeproj = ios_project.join(format!("{app_name}.xcodeproj"));
     eprintln!("building iOS Simulator app with {}...", xcodebuild.display());
@@ -99,37 +93,28 @@ pub(super) fn build_ios_simulator_app_with(
         .arg(format!("CONFIGURATION_BUILD_DIR={}", build_dir.display()))
         .arg("build")
         .status()
-        .map_err(|err| {
-            CliError::Other(format!(
-                "failed to launch xcodebuild at {}: {err}",
-                xcodebuild.display()
-            ))
+        .map_err(|source| RunError::XcodebuildSpawn {
+            path: xcodebuild.to_path_buf(),
+            source,
         })?;
     if !status.success() {
-        return Err(CliError::Other(format!(
-            "xcodebuild iOS Simulator build failed with status {status}"
-        )));
+        return Err(RunError::XcodebuildNonZeroExit { status });
     }
 
     let app = build_dir.join(format!("{app_name}.app"));
     if app.join("Info.plist").exists() {
         Ok(app)
     } else {
-        Err(CliError::Other(format!(
-            "xcodebuild reported success but no app bundle was found at {}",
-            app.display()
-        )))
+        Err(RunError::IosAppBundleNotFound { path: app })
     }
 }
 
-fn resolve_xcodebuild() -> Result<PathBuf, CliError> {
-    acacia_fs::find_executable("xcodebuild")
-        .ok_or_else(|| CliError::Other("could not find `xcodebuild` on PATH; install Xcode".to_string()))
+fn resolve_xcodebuild() -> Result<PathBuf, RunError> {
+    acacia_fs::find_executable("xcodebuild").ok_or(RunError::XcodebuildNotFound)
 }
 
-fn resolve_xcrun() -> Result<PathBuf, CliError> {
-    acacia_fs::find_executable("xcrun")
-        .ok_or_else(|| CliError::Other("could not find `xcrun` on PATH; install Xcode".to_string()))
+fn resolve_xcrun() -> Result<PathBuf, RunError> {
+    acacia_fs::find_executable("xcrun").ok_or(RunError::XcrunNotFound)
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -139,7 +124,7 @@ pub(super) struct SimctlDevice {
     pub(super) state: String,
 }
 
-fn select_ios_simulator(xcrun: &Path) -> Result<SimctlDevice, CliError> {
+fn select_ios_simulator(xcrun: &Path) -> Result<SimctlDevice, RunError> {
     if let Some(udid) = std::env::var("ACACIA_IOS_SIMULATOR_UDID")
         .ok()
         .filter(|value| !value.trim().is_empty())
@@ -163,26 +148,25 @@ fn select_ios_simulator(xcrun: &Path) -> Result<SimctlDevice, CliError> {
         .find(|device| device.name.contains("iPhone"))
         .cloned()
         .or_else(|| devices.into_iter().next())
-        .ok_or_else(|| {
-            CliError::Other(
-                "no available iOS Simulator devices found; install a Simulator runtime in Xcode".to_string(),
-            )
-        })
+        .ok_or(RunError::NoIosSimulatorAvailable)
 }
 
-pub(super) fn simctl_list_devices(xcrun: &Path, args: &[&str]) -> Result<String, CliError> {
+pub(super) fn simctl_list_devices(xcrun: &Path, args: &[&str]) -> Result<String, RunError> {
     let output = Command::new(xcrun)
         .arg("simctl")
         .arg("list")
         .args(args)
         .output()
-        .map_err(|err| CliError::Other(format!("failed to run `xcrun simctl list`: {err}")))?;
+        .map_err(|source| RunError::XcrunSpawn {
+            command: "`xcrun simctl list`",
+            source,
+        })?;
     if !output.status.success() {
-        return Err(CliError::Other(format!(
-            "`xcrun simctl list {}` failed: {}",
-            args.join(" "),
-            String::from_utf8_lossy(&output.stderr).trim()
-        )));
+        return Err(RunError::XcrunNonZeroExit {
+            command: format!("`xcrun simctl list {}`", args.join(" ")),
+            status: output.status,
+            stderr: Some(String::from_utf8_lossy(&output.stderr).trim().to_string()),
+        });
     }
     Ok(String::from_utf8_lossy(&output.stdout).to_string())
 }
@@ -203,22 +187,25 @@ pub(super) fn parse_simctl_devices(output: &str) -> Vec<SimctlDevice> {
         .collect()
 }
 
-fn boot_ios_simulator(xcrun: &Path, simulator: &SimctlDevice) -> Result<(), CliError> {
+fn boot_ios_simulator(xcrun: &Path, simulator: &SimctlDevice) -> Result<(), RunError> {
     if simulator.state != "Booted" {
         let output = Command::new(xcrun)
             .arg("simctl")
             .arg("boot")
             .arg(&simulator.udid)
             .output()
-            .map_err(|err| CliError::Other(format!("failed to run `xcrun simctl boot`: {err}")))?;
+            .map_err(|source| RunError::XcrunSpawn {
+                command: "`xcrun simctl boot`",
+                source,
+            })?;
         if !output.status.success() {
             let stderr = String::from_utf8_lossy(&output.stderr);
             if !stderr.contains("Unable to boot device in current state: Booted") {
-                return Err(CliError::Other(format!(
-                    "`xcrun simctl boot {}` failed: {}",
-                    simulator.udid,
-                    stderr.trim()
-                )));
+                return Err(RunError::XcrunNonZeroExit {
+                    command: format!("`xcrun simctl boot {}`", simulator.udid),
+                    status: output.status,
+                    stderr: Some(stderr.trim().to_string()),
+                });
             }
         }
     }
@@ -229,17 +216,21 @@ fn boot_ios_simulator(xcrun: &Path, simulator: &SimctlDevice) -> Result<(), CliE
         .arg(&simulator.udid)
         .arg("-b")
         .status()
-        .map_err(|err| CliError::Other(format!("failed to run `xcrun simctl bootstatus`: {err}")))?;
+        .map_err(|source| RunError::XcrunSpawn {
+            command: "`xcrun simctl bootstatus`",
+            source,
+        })?;
     if !status.success() {
-        return Err(CliError::Other(format!(
-            "`xcrun simctl bootstatus {}` failed with {status}",
-            simulator.udid
-        )));
+        return Err(RunError::XcrunNonZeroExit {
+            command: format!("`xcrun simctl bootstatus {}`", simulator.udid),
+            status,
+            stderr: None,
+        });
     }
     Ok(())
 }
 
-pub(super) fn simctl_install(xcrun: &Path, udid: &str, app: &Path) -> Result<(), CliError> {
+pub(super) fn simctl_install(xcrun: &Path, udid: &str, app: &Path) -> Result<(), RunError> {
     eprintln!("installing {} into simulator {udid}...", app.display());
     let status = Command::new(xcrun)
         .arg("simctl")
@@ -247,12 +238,16 @@ pub(super) fn simctl_install(xcrun: &Path, udid: &str, app: &Path) -> Result<(),
         .arg(udid)
         .arg(app)
         .status()
-        .map_err(|err| CliError::Other(format!("failed to run `xcrun simctl install`: {err}")))?;
+        .map_err(|source| RunError::XcrunSpawn {
+            command: "`xcrun simctl install`",
+            source,
+        })?;
     if !status.success() {
-        return Err(CliError::Other(format!(
-            "`xcrun simctl install {udid} {}` failed with {status}",
-            app.display()
-        )));
+        return Err(RunError::XcrunNonZeroExit {
+            command: format!("`xcrun simctl install {udid} {}`", app.display()),
+            status,
+            stderr: None,
+        });
     }
     Ok(())
 }
@@ -262,7 +257,7 @@ pub(super) fn simctl_launch(
     udid: &str,
     bundle_id: &str,
     inspect: Option<&RunInspectConfig>,
-) -> Result<(), CliError> {
+) -> Result<(), RunError> {
     let mut cmd = Command::new(xcrun);
     cmd.arg("simctl").arg("launch").arg(udid).arg(bundle_id);
     if let Some(inspect) = inspect {
@@ -275,15 +270,17 @@ pub(super) fn simctl_launch(
             inspect.token.to_hex(),
         );
     }
-    let output = cmd
-        .output()
-        .map_err(|err| CliError::Other(format!("failed to run `xcrun simctl launch`: {err}")))?;
+    let output = cmd.output().map_err(|source| RunError::XcrunSpawn {
+        command: "`xcrun simctl launch`",
+        source,
+    })?;
     if !output.status.success() {
         let detail = String::from_utf8_lossy(&output.stderr);
-        return Err(CliError::Other(format!(
-            "`xcrun simctl launch {udid} {bundle_id}` failed: {}",
-            detail.trim()
-        )));
+        return Err(RunError::XcrunNonZeroExit {
+            command: format!("`xcrun simctl launch {udid} {bundle_id}`"),
+            status: output.status,
+            stderr: Some(detail.trim().to_string()),
+        });
     }
     let stdout = String::from_utf8_lossy(&output.stdout);
     if !stdout.trim().is_empty() {
@@ -298,7 +295,7 @@ fn ios_simulator_smoke(
     bundle_id: &str,
     app_name: &str,
     duration: Duration,
-) -> Result<(), CliError> {
+) -> Result<(), RunError> {
     eprintln!(
         "smoke: waiting {}s for iOS Simulator app survival...",
         duration.as_secs()
@@ -311,7 +308,10 @@ fn ios_simulator_smoke(
         .arg(udid)
         .arg(bundle_id)
         .output()
-        .map_err(|err| CliError::Other(format!("failed to run `xcrun simctl terminate`: {err}")))?;
+        .map_err(|source| RunError::XcrunSpawn {
+            command: "`xcrun simctl terminate`",
+            source,
+        })?;
     let logs = simctl_log_show(xcrun, udid, app_name).unwrap_or_else(|err| format!("simctl logs unavailable: {err}"));
     eprintln!("iOS Simulator log tail:\n{logs}");
 
@@ -319,15 +319,15 @@ fn ios_simulator_smoke(
         eprintln!("smoke: iOS Simulator app stayed alive for {}s", duration.as_secs());
         Ok(())
     } else {
-        Err(CliError::Other(format!(
-            "iOS Simulator app {bundle_id} was not running after {}s: {}",
-            duration.as_secs(),
-            String::from_utf8_lossy(&terminate.stderr).trim()
-        )))
+        Err(RunError::IosSmokeNotRunning {
+            bundle_id: bundle_id.to_string(),
+            seconds: duration.as_secs(),
+            stderr: String::from_utf8_lossy(&terminate.stderr).trim().to_string(),
+        })
     }
 }
 
-pub(super) fn simctl_log_show(xcrun: &Path, udid: &str, app_name: &str) -> Result<String, CliError> {
+pub(super) fn simctl_log_show(xcrun: &Path, udid: &str, app_name: &str) -> Result<String, RunError> {
     let output = Command::new(xcrun)
         .arg("simctl")
         .arg("spawn")
@@ -341,12 +341,16 @@ pub(super) fn simctl_log_show(xcrun: &Path, udid: &str, app_name: &str) -> Resul
         .arg("--predicate")
         .arg(format!("process == \"{app_name}\""))
         .output()
-        .map_err(|err| CliError::Other(format!("failed to run simulator log show: {err}")))?;
+        .map_err(|source| RunError::XcrunSpawn {
+            command: "simulator log show",
+            source,
+        })?;
     if !output.status.success() {
-        return Err(CliError::Other(format!(
-            "simulator log show failed: {}",
-            String::from_utf8_lossy(&output.stderr).trim()
-        )));
+        return Err(RunError::XcrunNonZeroExit {
+            command: "simulator log show".to_string(),
+            status: output.status,
+            stderr: Some(String::from_utf8_lossy(&output.stderr).trim().to_string()),
+        });
     }
     Ok(String::from_utf8_lossy(&output.stdout).to_string())
 }

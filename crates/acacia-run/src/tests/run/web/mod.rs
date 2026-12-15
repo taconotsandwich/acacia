@@ -99,7 +99,7 @@ fn builds_default_browser_commands_for_desktop_hosts() {
 #[test]
 fn rejects_unknown_browser_launcher_hosts() {
     let err = browser_launch_command("unknown-os", "http://127.0.0.1/").unwrap_err();
-    assert!(err.to_string().contains("--no-open"));
+    assert!(matches!(err, RunError::UnsupportedBrowserHostOs { os } if os == "unknown-os"));
 }
 
 fn request_once(root: &Path, request: &str) -> String {

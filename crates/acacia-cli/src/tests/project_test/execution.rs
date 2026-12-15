@@ -83,7 +83,11 @@ fn interrupted_cli_run_emits_one_terminal_failure_without_losing_cancellation() 
         cancellation.interrupt();
         let mut bytes = Vec::new();
         let failure = run(&runner, &cancellation, run_args(project.path(), format), &mut bytes).unwrap_err();
-        assert!(failure.to_string().contains("compilation canceled"));
+        assert!(matches!(
+            failure,
+            CliError::ProjectTest(ref inner)
+                if inner.kind == FailureKind::Canceled && inner.message.contains("compilation canceled")
+        ));
         assert_eq!(cancellation.interrupt(), None);
         if format == "json" {
             let value: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
@@ -149,7 +153,10 @@ fn interrupted_cli_list_reports_cancellation_without_starting_a_build() {
     let runner = TestRunner::with_builder(|_, _, _| panic!("interrupted listing started a build"));
     let mut bytes = Vec::new();
     let error = list(&runner, Arc::new(AtomicBool::new(true)), args, &mut bytes).unwrap_err();
-    assert!(error.to_string().contains("canceled"));
+    assert!(matches!(
+        error,
+        CliError::ProjectTest(ref inner) if inner.kind == FailureKind::Canceled
+    ));
     let value: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
     let failure: TestFailure = serde_json::from_value(value["error"].clone()).unwrap();
     assert_eq!(failure.kind, FailureKind::Canceled);

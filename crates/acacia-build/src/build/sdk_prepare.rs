@@ -12,7 +12,7 @@ use acacia_scripting_build::{
 
 use super::dotnet_command::build_failure;
 use super::managed::managed_engine_package_defines_for_build;
-use super::{CliError, workspace_root};
+use super::{BuildError, workspace_root};
 
 /// Inputs for `acacia internal prepare-sdk`, invoked on demand by `Acacia.Sdk`
 /// when a caller (such as plain `dotnet build` or an IDE) did not pre-supply
@@ -44,7 +44,7 @@ pub struct SdkPrepareOutput {
 /// Resolve project manifest metadata, ensure the woven `Acacia.Engine.dll`
 /// (and optional `Acacia.Editor.dll` / `Acacia.Testing.dll`) is ready, and
 /// write MSBuild state files into `options.state_dir`.
-pub fn prepare_sdk(options: &SdkPrepareOptions) -> Result<SdkPrepareOutput, CliError> {
+pub fn prepare_sdk(options: &SdkPrepareOptions) -> Result<SdkPrepareOutput, BuildError> {
     let explicit_dir = std::env::var_os("ACACIA_ENGINE_DIR").map(PathBuf::from);
     prepare_sdk_with_engine_dir(options, explicit_dir.as_deref())
 }
@@ -52,7 +52,7 @@ pub fn prepare_sdk(options: &SdkPrepareOptions) -> Result<SdkPrepareOutput, CliE
 pub(super) fn prepare_sdk_with_engine_dir(
     options: &SdkPrepareOptions,
     explicit_engine_dir: Option<&Path>,
-) -> Result<SdkPrepareOutput, CliError> {
+) -> Result<SdkPrepareOutput, BuildError> {
     let project_dir = dunce::canonicalize(&options.project_dir).unwrap_or_else(|_| options.project_dir.clone());
     let has_manifest = !options.standalone && project_dir.join("acacia.toml").is_file();
 
@@ -115,7 +115,7 @@ fn prepare_assemblies(
     options: &SdkPrepareOptions,
     package_defines: &str,
     explicit_engine_dir: Option<&Path>,
-) -> Result<(PathBuf, Option<PathBuf>, Option<PathBuf>), CliError> {
+) -> Result<(PathBuf, Option<PathBuf>, Option<PathBuf>), BuildError> {
     if let Some(dir) = explicit_engine_dir
         && let Some(resolved) = resolve_prebuilt_assemblies(dir, options.editor, options.test_assembly)
     {
@@ -151,7 +151,7 @@ fn resolve_prebuilt_assemblies(
 fn build_workspace_assemblies(
     options: &SdkPrepareOptions,
     package_defines: &str,
-) -> Result<(PathBuf, Option<PathBuf>, Option<PathBuf>), CliError> {
+) -> Result<(PathBuf, Option<PathBuf>, Option<PathBuf>), BuildError> {
     let workspace = workspace_root();
     let engine_project = workspace.join("dotnet/Acacia/Engine/Acacia.Engine.csproj");
     if !engine_project.is_file() {
@@ -247,7 +247,7 @@ fn run_incremental_dotnet_build(
     configuration: &str,
     msbuild_args: &[String],
     extra_args: &[String],
-) -> Result<(), CliError> {
+) -> Result<(), BuildError> {
     let mut command = dotnet.command_in(workspace);
     command
         .arg("build")
@@ -262,7 +262,7 @@ fn run_incremental_dotnet_build(
     Ok(())
 }
 
-fn collect_provider_layouts(project_dir: &Path, manifest: &ProjectManifest) -> Result<Vec<PathBuf>, CliError> {
+fn collect_provider_layouts(project_dir: &Path, manifest: &ProjectManifest) -> Result<Vec<PathBuf>, BuildError> {
     let mut package_dirs = BTreeMap::<String, PathBuf>::new();
     let lockfile_path = project_dir.join("packages.lock");
     if lockfile_path.is_file() {
@@ -314,7 +314,7 @@ fn collect_provider_layouts(project_dir: &Path, manifest: &ProjectManifest) -> R
     Ok(layouts.into_iter().collect())
 }
 
-fn collect_acaciadata_files(dir: &Path, out: &mut BTreeSet<PathBuf>) -> Result<(), CliError> {
+fn collect_acaciadata_files(dir: &Path, out: &mut BTreeSet<PathBuf>) -> Result<(), BuildError> {
     for entry in std::fs::read_dir(dir)? {
         let entry = entry?;
         let path = entry.path();
@@ -335,7 +335,7 @@ fn write_state_files(
     package_defines: &str,
     entry_project: Option<&Path>,
     provider_layouts: &[PathBuf],
-) -> Result<(), CliError> {
+) -> Result<(), BuildError> {
     std::fs::create_dir_all(state_dir)?;
     write_single_line(
         &state_dir.join("engine-assembly.txt"),
@@ -369,7 +369,7 @@ fn write_state_files(
     Ok(())
 }
 
-fn write_single_line(path: &Path, value: &str) -> Result<(), CliError> {
+fn write_single_line(path: &Path, value: &str) -> Result<(), BuildError> {
     let mut bytes = value.as_bytes().to_vec();
     bytes.push(b'\n');
     if std::fs::read(path).ok().as_deref() != Some(bytes.as_slice()) {
@@ -378,7 +378,7 @@ fn write_single_line(path: &Path, value: &str) -> Result<(), CliError> {
     Ok(())
 }
 
-fn write_optional_line(path: &Path, value: Option<std::borrow::Cow<'_, str>>) -> Result<(), CliError> {
+fn write_optional_line(path: &Path, value: Option<std::borrow::Cow<'_, str>>) -> Result<(), BuildError> {
     match value {
         Some(text) if !text.is_empty() => write_single_line(path, &text),
         _ => {

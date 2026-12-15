@@ -9,14 +9,14 @@
 
 use std::path::Path;
 
-use super::CliError;
+use super::BuildError;
 use super::dotnet_output::DotnetOutput;
 use acacia_scripting_build::WHOLE_ENGINE;
 
 /// Report a `dotnet` invocation that started but exited non-zero.
 ///
 /// `label` names the thing that failed to build, e.g. `"Acacia.Engine"`.
-pub(super) fn build_failure(label: &str, output: &std::process::Output) -> CliError {
+pub(super) fn build_failure(label: &str, output: &std::process::Output) -> BuildError {
     crate::error::ManagedBuildError::DotnetCommandNonZeroExit {
         label: label.to_owned(),
         status: output.status,
@@ -27,7 +27,7 @@ pub(super) fn build_failure(label: &str, output: &std::process::Output) -> CliEr
 }
 
 /// Run `dotnet build <csproj> -c <configuration> --nologo -v quiet` and map
-/// both failure modes onto [`CliError`].
+/// both failure modes onto [`BuildError`].
 ///
 /// `invoke_label` names the project when the process cannot be spawned at all
 /// and `failure_label` when it runs and fails; the existing call sites word the
@@ -38,7 +38,7 @@ pub(super) fn build_project(
     configuration: &str,
     invoke_label: &str,
     failure_label: &str,
-) -> Result<(), CliError> {
+) -> Result<(), BuildError> {
     let dotnet = super::dotnet_sdk(ctx)?;
     let dotnet_output = DotnetOutput::acquire(ctx, &WHOLE_ENGINE)?;
     let output = ctx.run_command(

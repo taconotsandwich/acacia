@@ -19,7 +19,7 @@ use crate::error::{AssetBuildError, StaleOutputDecodeError};
 
 use super::import_lifetime::import_store_error;
 use super::shader_validation::is_particle_effect_type_name;
-use super::{BuildContext, CliError};
+use super::{BuildContext, BuildError};
 
 const COMPILED_UI_DOCUMENT: &str = "acacia.uicore.compileduidocument";
 
@@ -33,7 +33,7 @@ struct Undecodable {
 pub(super) fn step_reimport_undecodable_outputs(
     ctx: &BuildContext,
     import_service: &ProjectImportService,
-) -> Result<(), CliError> {
+) -> Result<(), BuildError> {
     let target = ctx.import_target()?;
     for Undecodable {
         path,
@@ -69,7 +69,7 @@ pub(super) fn step_reimport_undecodable_outputs(
 
 /// Every output in the project's import for `target` that a player build
 /// decodes and that does not decode.
-fn undecodable_outputs(project_root: &Path, target: &ImportTarget) -> Result<Vec<Undecodable>, CliError> {
+fn undecodable_outputs(project_root: &Path, target: &ImportTarget) -> Result<Vec<Undecodable>, BuildError> {
     let store = ProjectImportStore::open(project_root).map_err(import_store_error)?;
     let Some(manifest) = store.manifest(target) else {
         return Ok(Vec::new());

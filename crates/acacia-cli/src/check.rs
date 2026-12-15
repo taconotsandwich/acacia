@@ -115,9 +115,7 @@ fn watched_inputs(args: &CheckArgs) -> Result<Vec<Input>, CliError> {
     }
     match args.path.as_deref() {
         None => Ok(project_inputs(&args.project)),
-        Some(path) if path == Path::new("-") => Err(CliError::Other(
-            "--watch needs files to watch, and stdin is not one".to_string(),
-        )),
+        Some(path) if path == Path::new("-") => Err(CliError::WatchRequiresFiles),
         Some(path) if path.is_dir() && is_project_root(path) => Ok(project_inputs(path)),
         Some(path) if path.is_dir() => Ok(vec![Input::Tree(
             std::path::absolute(path).unwrap_or_else(|_| path.into()),
@@ -193,10 +191,7 @@ fn record_file(report: &mut CheckReport, result: Result<Vec<String>, CliError>) 
 
 fn finish(report: CheckReport, json: bool) -> Result<(), CliError> {
     if json {
-        println!(
-            "{}",
-            serde_json::to_string(&report).map_err(|error| CliError::Other(error.to_string()))?
-        );
+        println!("{}", serde_json::to_string(&report)?);
     }
     if report.errors.is_empty() {
         if !json {
@@ -204,6 +199,6 @@ fn finish(report: CheckReport, json: bool) -> Result<(), CliError> {
         }
         Ok(())
     } else {
-        Err(CliError::Other(report.errors.join("\n")))
+        Err(CliError::ValidationIssues { issues: report.errors })
     }
 }

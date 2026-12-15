@@ -33,13 +33,6 @@ priority = 0
     )
 }
 
-fn message(result: Result<(), CliError>) -> String {
-    match result {
-        Err(CliError::Other(message)) => message,
-        other => panic!("expected a CLI error, got {other:?}"),
-    }
-}
-
 #[cfg(feature = "acacia-rendering3d")]
 #[test]
 fn bake_lighting_writes_each_volume_beside_the_scene() {
@@ -68,24 +61,18 @@ fn bake_lighting_reports_bad_profiles_and_missing_scenes() {
     let bad = project.path().join("bad.acaciadata");
     fs::write(&bad, "type = \"Other\"\n").unwrap();
 
-    let missing = message(cmd_bake_lighting(project.path(), &scene, None));
-    assert!(
-        missing.starts_with(&format!("failed to read {}:", scene.display())),
-        "{missing}"
-    );
-    let rejected = message(cmd_bake_lighting(project.path(), &scene, Some(&bad)));
-    assert!(
-        rejected.starts_with(&format!(
-            "{}: a lighting bake profile needs `type = \"LightingBakeProfile\"`",
-            bad.display()
-        )),
-        "{rejected}"
-    );
+    let missing = cmd_bake_lighting(project.path(), &scene, None).unwrap_err();
+    assert!(matches!(missing, CliError::LightingBake(_)));
+    let rejected = cmd_bake_lighting(project.path(), &scene, Some(&bad)).unwrap_err();
+    assert!(matches!(
+        rejected,
+        CliError::LightingProfileParse { path, .. } if path == bad
+    ));
     let absent = project.path().join("absent.acaciadata");
-    let unread = message(cmd_bake_lighting(project.path(), &scene, Some(&absent)));
-    assert!(
-        unread.starts_with(&format!("failed to read {}:", absent.display())),
-        "{unread}"
-    );
+    let unread = cmd_bake_lighting(project.path(), &scene, Some(&absent)).unwrap_err();
+    assert!(matches!(
+        unread,
+        CliError::LightingProfileRead { path, .. } if path == absent
+    ));
     assert_eq!(fs::read_dir(project.path()).unwrap().count(), 1);
 }

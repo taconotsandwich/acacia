@@ -128,11 +128,9 @@ pub(super) struct WebInspectRelay {
 
 impl WebInspectRelay {
     pub(super) fn bind(config: RunInspectConfig) -> Result<Arc<Self>, RunError> {
-        let listener = TcpListener::bind(config.listen_addr).map_err(|err| {
-            RunError::Other(format!(
-                "failed to bind Web inspect relay on {}: {err}",
-                config.listen_addr
-            ))
+        let listener = TcpListener::bind(config.listen_addr).map_err(|source| RunError::WebRelayBind {
+            addr: config.listen_addr,
+            source,
         })?;
         let local_addr = listener.local_addr()?;
         listener.set_nonblocking(true)?;
@@ -147,7 +145,7 @@ impl WebInspectRelay {
         let handle = std::thread::Builder::new()
             .name("acacia-web-inspect-listen".to_owned())
             .spawn(move || accept_client_loop(listener, accept_relay))
-            .map_err(|err| RunError::Other(format!("failed to spawn inspect relay thread: {err}")))?;
+            .map_err(|source| RunError::WebRelayThreadSpawn { source })?;
         relay.push_worker(handle);
         Ok(relay)
     }

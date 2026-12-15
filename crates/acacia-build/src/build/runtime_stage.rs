@@ -6,7 +6,7 @@ use acacia_fs::{WalkOptions, copy_dir_recursive, walk_files};
 use crate::platform::TargetPlatform;
 
 use super::{
-    BuildContext, CliError,
+    BuildContext, BuildError,
     content_image::write_content_image,
     managed_metadata::{BUILD_METADATA_ARTIFACTS, RUNTIME_METADATA_ARTIFACTS},
     no_std_host::NoStdHostShape,
@@ -21,7 +21,7 @@ pub(super) fn step_link(
     runtime_dir: &Path,
     scripts_dir: &Path,
     coreclr_entry_assembly: Option<&str>,
-) -> Result<PathBuf, CliError> {
+) -> Result<PathBuf, BuildError> {
     let _span = tracing::info_span!(
         target: "acacia::build",
         "step_stage_player",
@@ -118,14 +118,14 @@ pub(super) fn step_link(
                     output_dir.join("pkg").display()
                 );
             }
-            TargetPlatform::Bare => return Err(CliError::BareHostUnsupported),
+            TargetPlatform::Bare => return Err(BuildError::BareHostUnsupported),
         }
         Ok(())
     })?;
     Ok(output_dir)
 }
 
-fn stage_bare_host(runtime_dir: &Path, staging_dir: &Path) -> Result<(), CliError> {
+fn stage_bare_host(runtime_dir: &Path, staging_dir: &Path) -> Result<(), BuildError> {
     for artifact in ["libacacia_host.a", "acacia-runtime-linkcheck"] {
         let source = runtime_dir.join(artifact);
         if !source.is_file() {
@@ -145,8 +145,8 @@ fn stage_bare_host(runtime_dir: &Path, staging_dir: &Path) -> Result<(), CliErro
 
 fn replace_linked_dir(
     destination: &Path,
-    populate: impl FnOnce(&Path) -> Result<(), CliError>,
-) -> Result<(), CliError> {
+    populate: impl FnOnce(&Path) -> Result<(), BuildError>,
+) -> Result<(), BuildError> {
     static NEXT_STAGING_ID: AtomicU64 = AtomicU64::new(0);
 
     let parent = destination
@@ -188,7 +188,7 @@ fn replace_linked_dir(
     Ok(())
 }
 
-fn find_runtime_wasm_artifact(runtime_dir: &Path) -> Result<PathBuf, CliError> {
+fn find_runtime_wasm_artifact(runtime_dir: &Path) -> Result<PathBuf, BuildError> {
     let binary_name = "acacia_runtime.wasm";
     let direct = runtime_dir.join(binary_name);
     if direct.is_file() {
@@ -217,7 +217,7 @@ fn find_runtime_wasm_artifact(runtime_dir: &Path) -> Result<PathBuf, CliError> {
     })
 }
 
-pub(super) fn runtime_artifact_name(target: TargetPlatform) -> Result<&'static str, CliError> {
+pub(super) fn runtime_artifact_name(target: TargetPlatform) -> Result<&'static str, BuildError> {
     Ok(match target {
         TargetPlatform::Windows => "acacia-runtime.exe",
         TargetPlatform::Linux
@@ -228,11 +228,11 @@ pub(super) fn runtime_artifact_name(target: TargetPlatform) -> Result<&'static s
         TargetPlatform::Android => "libacacia_runtime.so",
         TargetPlatform::Ios | TargetPlatform::IosSimulator => "libacacia_runtime.a",
         TargetPlatform::Web => "acacia_runtime.wasm",
-        TargetPlatform::Bare => return Err(CliError::BareHostUnsupported),
+        TargetPlatform::Bare => return Err(BuildError::BareHostUnsupported),
     })
 }
 
-fn find_runtime_artifact(target: TargetPlatform, runtime_dir: &Path) -> Result<PathBuf, CliError> {
+fn find_runtime_artifact(target: TargetPlatform, runtime_dir: &Path) -> Result<PathBuf, BuildError> {
     let binary_name = runtime_artifact_name(target)?;
 
     // Fast path: cargo places the top-level binary directly in the artifact
@@ -268,7 +268,7 @@ fn find_runtime_artifact(target: TargetPlatform, runtime_dir: &Path) -> Result<P
     })
 }
 
-pub(super) fn copy_payload_dir(src: &Path, dst: &Path) -> Result<(), CliError> {
+pub(super) fn copy_payload_dir(src: &Path, dst: &Path) -> Result<(), BuildError> {
     if !src.exists() {
         return Ok(());
     }
@@ -281,7 +281,7 @@ pub(super) fn copy_payload_dir(src: &Path, dst: &Path) -> Result<(), CliError> {
 pub(super) fn prune_non_runtime_script_artifacts(
     scripts_dir: &Path,
     coreclr_entry_assembly: Option<&str>,
-) -> Result<(), CliError> {
+) -> Result<(), BuildError> {
     if !scripts_dir.exists() {
         return Ok(());
     }
@@ -323,7 +323,7 @@ pub(super) fn prune_non_runtime_script_artifacts(
     Ok(())
 }
 
-fn make_executable(path: &Path) -> Result<(), CliError> {
+fn make_executable(path: &Path) -> Result<(), BuildError> {
     if !std::fs::metadata(path)?.is_file() {
         return Err(crate::error::HostBuildError::RuntimeExecutableNotRegularFile {
             path: path.to_path_buf(),

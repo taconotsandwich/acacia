@@ -6,7 +6,7 @@ use acacia_project::manifest::{BuildHostKind, BuildReleaseSection};
 
 use crate::platform::{BuildProfile, ResolvedBuildTarget, TargetPlatform};
 
-use super::{BuildContext, CliError, workspace_root};
+use super::{BuildContext, BuildError, workspace_root};
 
 pub(super) fn runtime_build_config(ctx: &BuildContext) -> BuildReleaseSection {
     let mut config = if ctx.profile == BuildProfile::Release {
@@ -149,7 +149,7 @@ pub(super) fn validate_release_build_config(
     audio_web_worklet: bool,
     host_kind: BuildHostKind,
     host_profile_name: &str,
-) -> Result<(), CliError> {
+) -> Result<(), BuildError> {
     validate_project_panic(context, host_kind, host_profile_name)?;
     validate_release_build_config_with_probe(release, audio_web_worklet, |toolchain| {
         rustc_accepts_unstable_flags(context, toolchain)
@@ -160,7 +160,7 @@ fn validate_project_panic(
     context: &BuildContext,
     host_kind: BuildHostKind,
     host_profile_name: &str,
-) -> Result<(), CliError> {
+) -> Result<(), BuildError> {
     if !host_kind.is_no_std() {
         return Ok(());
     }
@@ -180,9 +180,9 @@ fn validate_release_build_config_with_probe<F>(
     release: &BuildReleaseSection,
     audio_web_worklet: bool,
     probe: F,
-) -> Result<(), CliError>
+) -> Result<(), BuildError>
 where
-    F: FnOnce(Option<&str>) -> Result<bool, CliError>,
+    F: FnOnce(Option<&str>) -> Result<bool, BuildError>,
 {
     if audio_web_worklet && (!release.build_std || release.toolchain.is_none()) {
         return Err(web_worklet_build_config_error(None));
@@ -195,7 +195,7 @@ where
     }
 
     match probe(release.toolchain.as_deref()) {
-        Err(error @ CliError::Process(_)) => Err(error),
+        Err(error @ BuildError::Process(_)) => Err(error),
         Ok(true) => Ok(()),
         Ok(false) if audio_web_worklet => Err(web_worklet_build_config_error(None)),
         Err(error) if audio_web_worklet => Err(web_worklet_build_config_error(Some(error))),
@@ -204,14 +204,14 @@ where
     }
 }
 
-fn web_worklet_build_config_error(probe_error: Option<CliError>) -> CliError {
+fn web_worklet_build_config_error(probe_error: Option<BuildError>) -> BuildError {
     crate::error::HostBuildError::WebWorkletNightlyRequired {
         probe_error: probe_error.map(Box::new),
     }
     .into()
 }
 
-fn rustc_accepts_unstable_flags(context: &super::BuildContext, toolchain: Option<&str>) -> Result<bool, CliError> {
+fn rustc_accepts_unstable_flags(context: &super::BuildContext, toolchain: Option<&str>) -> Result<bool, BuildError> {
     let mut command = Command::new("rustc");
     command.arg("-Z").arg("help").current_dir(workspace_root());
     if let Some(toolchain) = toolchain {
@@ -222,7 +222,7 @@ fn rustc_accepts_unstable_flags(context: &super::BuildContext, toolchain: Option
         .map(|output| output.status.success())
 }
 
-fn build_std_toolchain_error(release: &BuildReleaseSection, probe_error: Option<CliError>) -> CliError {
+fn build_std_toolchain_error(release: &BuildReleaseSection, probe_error: Option<BuildError>) -> BuildError {
     crate::error::HostBuildError::BuildStdRequiresUnstableRustc {
         toolchain: release.toolchain.clone(),
         probe_error: probe_error.map(Box::new),

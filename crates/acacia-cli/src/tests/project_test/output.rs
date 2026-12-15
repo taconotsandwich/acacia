@@ -101,7 +101,14 @@ fn failed_run_writes_both_reports_before_returning_a_failing_exit_outcome() {
         Some(&json_path),
         Some(&junit_path),
     );
-    assert!(result.is_err());
+    assert!(matches!(
+        result,
+        Err(CliError::ProjectTestsFailed {
+            passed: 0,
+            total: 1,
+            ..
+        })
+    ));
     let saved: TestRunReport = serde_json::from_slice(&std::fs::read(json_path).unwrap()).unwrap();
     let printed: TestRunReport = serde_json::from_slice(&output).unwrap();
     assert_eq!(saved.results, report.results);
@@ -114,11 +121,32 @@ fn failed_run_writes_both_reports_before_returning_a_failing_exit_outcome() {
 #[test]
 fn only_a_nonempty_successful_run_returns_success() {
     assert!(require_success(&report(TestStatus::Passed)).is_ok());
-    assert!(require_success(&report(TestStatus::Failed)).is_err());
-    assert!(require_success(&report(TestStatus::Canceled)).is_err());
+    assert!(matches!(
+        require_success(&report(TestStatus::Failed)),
+        Err(CliError::ProjectTestsFailed {
+            passed: 0,
+            total: 1,
+            ..
+        })
+    ));
+    assert!(matches!(
+        require_success(&report(TestStatus::Canceled)),
+        Err(CliError::ProjectTestsFailed {
+            passed: 0,
+            total: 1,
+            ..
+        })
+    ));
     let mut empty = report(TestStatus::Passed);
     empty.results.clear();
-    assert!(require_success(&empty).is_err());
+    assert!(matches!(
+        require_success(&empty),
+        Err(CliError::ProjectTestsFailed {
+            passed: 0,
+            total: 0,
+            ..
+        })
+    ));
 }
 
 #[test]
@@ -161,7 +189,10 @@ fn pre_run_failures_produce_a_structured_error_and_failing_outcome() {
     for format in [OutputFormat::Json, OutputFormat::Jsonl] {
         let mut bytes = Vec::new();
         let error = report_failure(&mut bytes, format, failure.clone());
-        assert!(error.to_string().contains("fixture is unavailable"));
+        assert!(matches!(
+            error,
+            CliError::ProjectTest(ref inner) if inner.as_ref() == &failure
+        ));
         let value: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
         let decoded: TestFailure = serde_json::from_value(value["error"].clone()).unwrap();
         assert_eq!(decoded, failure);

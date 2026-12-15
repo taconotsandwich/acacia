@@ -1,13 +1,13 @@
 use std::path::{Path, PathBuf};
 
-use super::{BuildContext, CliError, web_bundle};
+use super::{BuildContext, BuildError, web_bundle};
 use crate::platform::{ManagedHostMode, TargetPlatform};
 
 pub(super) fn step_bundle(
     ctx: &BuildContext,
     linked_dir: &Path,
     managed_host_mode: Option<ManagedHostMode>,
-) -> Result<PathBuf, CliError> {
+) -> Result<PathBuf, BuildError> {
     let _span = tracing::info_span!(
         target: "acacia::build",
         "step_bundle",

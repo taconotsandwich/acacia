@@ -2,13 +2,13 @@ use acacia_project::manifest::BuildFeaturesSection;
 
 use crate::platform::TargetPlatform;
 
-use super::CliError;
+use super::BuildError;
 
 pub(super) fn validate_window_build_config(
     target: TargetPlatform,
     windowed: bool,
     features: &BuildFeaturesSection,
-) -> Result<(), CliError> {
+) -> Result<(), BuildError> {
     let linux = matches!(
         target,
         TargetPlatform::Linux | TargetPlatform::SteamOS | TargetPlatform::Fedora | TargetPlatform::Ubuntu

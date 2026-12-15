@@ -15,7 +15,7 @@ use super::managed_weaver::ensure_weaver_dll;
 use super::runtime::runtime_engine_package_ids_for_build;
 use super::runtime_toolchain::nativeaot_toolchain_path_prepends;
 use super::web_managed::build_web_csharp_project;
-use super::{BuildContext, CliError, resolve_engine_paths, workspace_root};
+use super::{BuildContext, BuildError, resolve_engine_paths, workspace_root};
 use crate::platform::{
     BuildProfile, ManagedHostMode, TargetPlatform, resolve_managed_host_mode, resolve_requested_runtime,
 };
@@ -38,7 +38,7 @@ pub(super) struct ManagedSdkBuildProps<'a> {
 }
 
 impl ManagedSdkBuildProps<'_> {
-    pub(super) fn property_pairs(&self) -> Result<Vec<(String, String)>, CliError> {
+    pub(super) fn property_pairs(&self) -> Result<Vec<(String, String)>, BuildError> {
         let mut props = vec![
             (
                 "AcaciaEngineAssembly".to_string(),
@@ -92,7 +92,7 @@ impl ManagedSdkBuildProps<'_> {
         Ok(props)
     }
 
-    pub(super) fn msbuild_arguments(&self) -> Result<Vec<String>, CliError> {
+    pub(super) fn msbuild_arguments(&self) -> Result<Vec<String>, BuildError> {
         Ok(self
             .property_pairs()?
             .into_iter()
@@ -123,7 +123,7 @@ pub(super) fn managed_engine_package_defines_for_build(
         .join(";")
 }
 
-pub(super) fn step_compile_csharp(ctx: &BuildContext) -> Result<ManagedBuildOutput, CliError> {
+pub(super) fn step_compile_csharp(ctx: &BuildContext) -> Result<ManagedBuildOutput, BuildError> {
     let _span = tracing::info_span!(
         target: "acacia::build",
         "step_compile_csharp",
@@ -293,7 +293,7 @@ pub(super) fn step_compile_csharp(ctx: &BuildContext) -> Result<ManagedBuildOutp
     })
 }
 
-pub(super) fn prepare_sdk_dotnet(ctx: &BuildContext) -> Result<(DotnetSdk, PathBuf), CliError> {
+pub(super) fn prepare_sdk_dotnet(ctx: &BuildContext) -> Result<(DotnetSdk, PathBuf), BuildError> {
     let dotnet = super::dotnet_sdk(ctx)?;
     let workspace = workspace_root();
     let workspace_opt = workspace
@@ -316,7 +316,7 @@ pub(super) fn prepare_sdk_dotnet(ctx: &BuildContext) -> Result<(DotnetSdk, PathB
 ///
 /// With an entry csproj, the project's .NET SDK and `Acacia.Sdk` pin is checked
 /// before any `dotnet` runs in the project.
-fn entry_csproj_for_build(ctx: &BuildContext) -> Result<Option<PathBuf>, CliError> {
+fn entry_csproj_for_build(ctx: &BuildContext) -> Result<Option<PathBuf>, BuildError> {
     let csproj = match resolve_entry_csproj(
         &ctx.asset_dir.join("scripts/csharp"),
         ctx.manifest.scripting.entry_assembly.as_deref(),
@@ -329,7 +329,7 @@ fn entry_csproj_for_build(ctx: &BuildContext) -> Result<Option<PathBuf>, CliErro
     Ok(Some(csproj))
 }
 
-pub(super) fn managed_dotnet_rid(target: TargetPlatform) -> Result<&'static str, CliError> {
+pub(super) fn managed_dotnet_rid(target: TargetPlatform) -> Result<&'static str, BuildError> {
     target.dotnet_rid().ok_or_else(|| {
         crate::platform::PlatformError::ManagedScriptingUnsupported {
             target: target.package_token().to_string(),
@@ -338,7 +338,7 @@ pub(super) fn managed_dotnet_rid(target: TargetPlatform) -> Result<&'static str,
     })
 }
 
-fn prune_desktop_aot_debug_artifacts(output_dir: &Path) -> Result<(), CliError> {
+fn prune_desktop_aot_debug_artifacts(output_dir: &Path) -> Result<(), BuildError> {
     for entry in std::fs::read_dir(output_dir)? {
         let entry = entry?;
         let path = entry.path();
@@ -353,7 +353,7 @@ fn prune_desktop_aot_debug_artifacts(output_dir: &Path) -> Result<(), CliError> 
     Ok(())
 }
 
-fn reset_empty_script_output(output_dir: &Path) -> Result<(), CliError> {
+fn reset_empty_script_output(output_dir: &Path) -> Result<(), BuildError> {
     if output_dir.exists() {
         std::fs::remove_dir_all(output_dir)?;
     }
@@ -365,7 +365,7 @@ pub(super) fn build_managed_engine_dll(
     ctx: &BuildContext,
     configuration: &str,
     dotnet_output: &DotnetOutput,
-) -> Result<PathBuf, CliError> {
+) -> Result<PathBuf, BuildError> {
     let workspace = workspace_root();
     let project = workspace.join("dotnet/Acacia/Engine/Acacia.Engine.csproj");
     let output_dir = ctx.build_dir.join("engine-managed");
@@ -406,7 +406,7 @@ pub(super) fn build_managed_engine_dll(
     Ok(dll)
 }
 
-fn resolve_weaver_dll() -> Result<PathBuf, CliError> {
+fn resolve_weaver_dll() -> Result<PathBuf, BuildError> {
     if let Some(paths) = resolve_engine_paths(None)
         && let Some(weaver) = paths.weaver_dll
     {

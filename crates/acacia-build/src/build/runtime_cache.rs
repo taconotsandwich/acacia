@@ -14,7 +14,7 @@ pub(super) fn configure_shared_host_build(
     host_dir: &Path,
     target: Option<&str>,
     command: &mut std::process::Command,
-) -> Result<acacia_project::native_plugins::SharedBuildDir, super::CliError> {
+) -> Result<acacia_project::native_plugins::SharedBuildDir, super::BuildError> {
     let engine = acacia_project::native_plugins::EngineSource {
         root: super::workspace_root(),
         identity: ctx.engine_identity.clone(),

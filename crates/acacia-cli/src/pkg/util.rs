@@ -1,7 +1,11 @@
-use super::{CliError, Lockfile, LockfileEntry, PkgError, Version};
+use super::{CliError, Lockfile, LockfileEntry, Version};
 
 pub(super) fn parse_engine_version(s: &str) -> Result<Version, CliError> {
-    Version::parse(s).map_err(|e| CliError::Other(format!("invalid engine version '{s}': {e}")))
+    Version::parse(s).map_err(|source| CliError::InvalidVersion {
+        kind: "engine version",
+        value: s.to_string(),
+        source,
+    })
 }
 
 pub(super) fn parse_source_url(source: &str) -> String {
@@ -48,8 +52,4 @@ pub(super) fn to_pascal_case(s: &str) -> String {
             }
         })
         .collect()
-}
-
-pub(super) fn pkg_err(e: PkgError) -> CliError {
-    CliError::Other(e.to_string())
 }

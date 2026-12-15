@@ -7,9 +7,9 @@ use acacia_loader::{GraphicsManifest, RendererManifest, RuntimeManifest};
 use acacia_project::manifest::{PersistenceSection, load_persistence_settings};
 
 use crate::build::BuildContext;
-use crate::error::BuildError as CliError;
+use crate::error::BuildError;
 
-pub(super) fn step_write_runtime_manifest(ctx: &BuildContext) -> Result<(), CliError> {
+pub(super) fn step_write_runtime_manifest(ctx: &BuildContext) -> Result<(), BuildError> {
     let data_dir = ctx.build_dir.join("data");
     std::fs::create_dir_all(&data_dir)?;
     let startup_world = ctx.manifest.build.startup_world.clone();
@@ -58,7 +58,7 @@ struct PersistenceProtection {
 }
 
 #[cfg(feature = "acacia-persistence")]
-fn persistence_protection(persistence: &PersistenceSection) -> Result<PersistenceProtection, CliError> {
+fn persistence_protection(persistence: &PersistenceSection) -> Result<PersistenceProtection, BuildError> {
     let encryption = persistence
         .encryption
         .parse::<acacia_storage::PersistenceEncryption>()?;
@@ -74,7 +74,7 @@ fn persistence_protection(persistence: &PersistenceSection) -> Result<Persistenc
 /// acacia-build links acacia-storage only with the acacia-persistence
 /// package; a build without it bakes unprotected saves or fails.
 #[cfg(not(feature = "acacia-persistence"))]
-fn persistence_protection(persistence: &PersistenceSection) -> Result<PersistenceProtection, CliError> {
+fn persistence_protection(persistence: &PersistenceSection) -> Result<PersistenceProtection, BuildError> {
     for (setting, value) in [
         ("encryption", &persistence.encryption),
         ("integrity", &persistence.integrity),
@@ -95,7 +95,7 @@ fn persistence_protection(persistence: &PersistenceSection) -> Result<Persistenc
 }
 
 #[cfg(feature = "acacia-rendering")]
-fn project_renderers(ctx: &BuildContext) -> Result<RendererManifest, CliError> {
+fn project_renderers(ctx: &BuildContext) -> Result<RendererManifest, BuildError> {
     acacia_render::config::compile_project_renderers(
         &ctx.project_dir,
         &ctx.import_target()?,
@@ -107,7 +107,7 @@ fn project_renderers(ctx: &BuildContext) -> Result<RendererManifest, CliError> {
 /// acacia-build links acacia-render only with the acacia-rendering package. A
 /// project it builds then draws with no camera, so it compiles no renderers.
 #[cfg(not(feature = "acacia-rendering"))]
-fn project_renderers(_ctx: &BuildContext) -> Result<RendererManifest, CliError> {
+fn project_renderers(_ctx: &BuildContext) -> Result<RendererManifest, BuildError> {
     Ok(RendererManifest::default())
 }
 
@@ -292,7 +292,7 @@ fn skipped_settings_provider(ctx: &BuildContext, file_stem: &str) -> Option<&'st
     }
 }
 
-pub(super) fn collect_project_settings_manifest_paths(ctx: &BuildContext) -> Result<Vec<String>, CliError> {
+pub(super) fn collect_project_settings_manifest_paths(ctx: &BuildContext) -> Result<Vec<String>, BuildError> {
     let mut paths = Vec::new();
     for scope in SettingsScope::RUNTIME {
         let Some(src_dir) = scope.directory(&ctx.project_dir, None).filter(|dir| dir.is_dir()) else {
@@ -326,7 +326,7 @@ pub(super) fn collect_project_settings_manifest_paths(ctx: &BuildContext) -> Res
 
 /// Stage runtime-authoritative project and player settings into the build data
 /// directory so the runtime can apply them at boot. User scope is editor-only.
-pub(super) fn step_copy_project_settings(ctx: &BuildContext) -> Result<(), CliError> {
+pub(super) fn step_copy_project_settings(ctx: &BuildContext) -> Result<(), BuildError> {
     let mut count = 0;
     for scope in SettingsScope::RUNTIME {
         let (Some(src_dir), Some(dst_dir)) = (
@@ -394,7 +394,7 @@ pub(super) fn step_copy_project_settings(ctx: &BuildContext) -> Result<(), CliEr
     Ok(())
 }
 
-fn packed_node_path_for_startup_world(path: &str) -> Result<String, CliError> {
+fn packed_node_path_for_startup_world(path: &str) -> Result<String, BuildError> {
     let project_relative = validated_startup_world_path(path)?;
     let mut packed = project_relative
         .strip_prefix("assets")
@@ -409,7 +409,7 @@ fn packed_node_path_for_startup_world(path: &str) -> Result<String, CliError> {
     Ok(packed.to_string_lossy().replace('\\', "/"))
 }
 
-pub(super) fn validated_startup_world_path(path: &str) -> Result<PathBuf, CliError> {
+pub(super) fn validated_startup_world_path(path: &str) -> Result<PathBuf, BuildError> {
     let source = Path::new(path);
     if source.as_os_str().is_empty() {
         return Err(crate::error::AssetBuildError::EmptyStartupWorld.into());
@@ -443,7 +443,7 @@ pub(super) fn validated_startup_world_path(path: &str) -> Result<PathBuf, CliErr
     Ok(normalized)
 }
 
-fn validate_manifest_software_adapter(policy: SoftwareAdapterPolicy) -> Result<SoftwareAdapterPolicy, CliError> {
+fn validate_manifest_software_adapter(policy: SoftwareAdapterPolicy) -> Result<SoftwareAdapterPolicy, BuildError> {
     match policy {
         SoftwareAdapterPolicy::Forbid | SoftwareAdapterPolicy::Require => Ok(policy),
         SoftwareAdapterPolicy::Allow => Err(crate::error::HostBuildError::SoftwareAdapterAllowNotPermitted.into()),

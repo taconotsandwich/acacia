@@ -16,7 +16,7 @@ use std::path::{Path, PathBuf};
 use crate::platform::{BuildProfile, TargetPlatform};
 
 use super::{
-    BuildContext, CliError,
+    BuildContext, BuildError,
     cargo_jobs::apply_cargo_build_settings,
     content_groups::content_compression_cargo_features,
     node_capabilities::{PackedNodeCapabilities, node_reference_cargo_feature},
@@ -90,9 +90,9 @@ pub(super) fn compile_embedded_host_runtime(
     plugins: &[EmbeddedNativePlugin],
     shader_library: Option<&Path>,
     node_capabilities: &PackedNodeCapabilities,
-) -> Result<PathBuf, CliError> {
+) -> Result<PathBuf, BuildError> {
     if ctx.target == TargetPlatform::Bare {
-        return Err(CliError::BareHostUnsupported);
+        return Err(BuildError::BareHostUnsupported);
     }
     let target_triple = ctx.rust_target();
     eprintln!(
@@ -117,7 +117,7 @@ pub(super) fn generate_checked_host(
     host_dir: &Path,
     plugins: &[EmbeddedNativePlugin],
     node_capabilities: &PackedNodeCapabilities,
-) -> Result<Vec<String>, CliError> {
+) -> Result<Vec<String>, BuildError> {
     let mut features = runtime_cargo_features_for_build(&ctx.engine_packages, ctx.is_server(), ctx.target);
     if !plugins.is_empty() {
         features.push("native-plugin-embedded".to_string());
@@ -173,7 +173,7 @@ fn compile_checked_host(
     features: &[String],
     plugins: &[EmbeddedNativePlugin],
     shader_library: Option<&Path>,
-) -> Result<PathBuf, CliError> {
+) -> Result<PathBuf, BuildError> {
     let target_triple = ctx.rust_target();
     let profile_dir = if ctx.runtime_cargo_profile() == "dev" {
         "debug"
@@ -259,7 +259,7 @@ fn duplicate_export_note(stderr: &str, plugins: &[EmbeddedNativePlugin]) -> Stri
     )
 }
 
-fn explain_host_error(plugins: &[EmbeddedNativePlugin], error: CliError) -> CliError {
+fn explain_host_error(plugins: &[EmbeddedNativePlugin], error: BuildError) -> BuildError {
     match plugins.first() {
         Some(plugin) => super::native_plugins::explain_engine_checkout(&plugin.crate_dir, error),
         None => error,
@@ -274,7 +274,7 @@ fn generate_embedded_host_crate(
     server: bool,
     target: TargetPlatform,
     project_kind: acacia_project::manifest::ProjectKind,
-) -> Result<(), CliError> {
+) -> Result<(), BuildError> {
     let src_dir = host_dir.join("src");
     std::fs::create_dir_all(&src_dir)?;
     let cargo_config_dir = host_dir.join(".cargo");
@@ -512,7 +512,7 @@ pub(super) fn toml_escape(value: &str) -> String {
     value.replace('\\', "\\\\").replace('"', "\\\"")
 }
 
-pub(super) fn copy_workspace_cargo_lock(host_dir: &Path) -> Result<(), CliError> {
+pub(super) fn copy_workspace_cargo_lock(host_dir: &Path) -> Result<(), BuildError> {
     let workspace_lock = workspace_root().join("Cargo.lock");
     if workspace_lock.is_file() {
         std::fs::copy(workspace_lock, host_dir.join("Cargo.lock"))?;
@@ -531,7 +531,7 @@ fn host_command(
     host_target_dir: &Path,
     uses_host_default_layout: bool,
     shader_library: Option<&Path>,
-) -> Result<std::process::Command, CliError> {
+) -> Result<std::process::Command, BuildError> {
     let target_triple = ctx.rust_target();
     let mut command = std::process::Command::new("cargo");
     acacia_engine_identity::capture::configure(&mut command, &ctx.engine_identity)?;

@@ -95,7 +95,7 @@ fn cancellation_preserves_the_previous_managed_payload_before_setup() {
         std::fs::write(&previous, "previous complete assembly").unwrap();
         let failure = compile_managed_project_tests(directory.path(), &Arc::new(AtomicBool::new(canceled)), deadline)
             .unwrap_err();
-        let CliError::Process(failure) = failure else {
+        let BuildError::Process(failure) = failure else {
             panic!("lost build cancellation kind");
         };
         assert_eq!(failure.kind, expected);

@@ -19,7 +19,7 @@ use acacia_node::{
 };
 use uuid::Uuid;
 
-use super::CliError;
+use super::BuildError;
 use super::authoring_registry::{AuthoringComponents, authoring_components, register_authoring_ecs_components};
 
 /// Reusable validator that checks node-file components through the same
@@ -37,7 +37,7 @@ impl NodeComponentValidator {
 
     /// Fail when `enabled_packages` enables an engine package not compiled into
     /// this build tool.
-    pub fn validate_compiled_packages(&self, enabled_packages: &[String]) -> Result<(), CliError> {
+    pub fn validate_compiled_packages(&self, enabled_packages: &[String]) -> Result<(), BuildError> {
         validate_compiled_build_packages(enabled_packages.iter().map(String::as_str))
     }
 
@@ -68,7 +68,7 @@ impl Default for NodeComponentValidator {
 /// this binary.
 pub(super) fn validate_compiled_build_packages<'a>(
     requested: impl IntoIterator<Item = &'a str>,
-) -> Result<(), CliError> {
+) -> Result<(), BuildError> {
     if let Some(missing) = acacia_engine_packages::first_uncompiled_package(
         acacia_engine_packages::CargoFeatureContext::Build,
         env!("ACACIA_COMPILED_ENGINE_PACKAGES"),

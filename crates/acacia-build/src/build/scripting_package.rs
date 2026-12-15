@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use acacia_engine_packages::ResolvedEnginePackages;
 use acacia_project::scaffold::{EntryProjectError, resolve_entry_csproj};
 
-use super::{BuildContext, CliError};
+use super::{BuildContext, BuildError};
 
 /// The optional engine package that compiles the CoreCLR/NativeAOT C# scripting
 /// host into the runtime. Enabled (the scaffold default) it loads the game
@@ -38,7 +38,7 @@ pub(super) fn validate_scripting_package(
     packages: &ResolvedEnginePackages,
     csproj_present: bool,
     scripts_dir: &Path,
-) -> Result<ScriptingValidation, CliError> {
+) -> Result<ScriptingValidation, BuildError> {
     let package_enabled = packages.contains(SCRIPTING_HOST_PACKAGE);
     match (package_enabled, csproj_present) {
         (true, true) | (false, false) => Ok(ScriptingValidation::Proceed),
@@ -71,7 +71,7 @@ fn csproj_present(ctx: &BuildContext) -> bool {
 /// Early build-time gate over the package/source matrix. Fails fast (before any
 /// expensive step) when the combination is dishonest, and emits a one-time hint
 /// when an enabled scripting host has no C# sources to justify it.
-pub(super) fn validate_scripting_package_for_build(ctx: &BuildContext) -> Result<(), CliError> {
+pub(super) fn validate_scripting_package_for_build(ctx: &BuildContext) -> Result<(), BuildError> {
     match validate_scripting_package(&ctx.engine_packages, csproj_present(ctx), &scripts_dir(ctx))? {
         ScriptingValidation::Proceed => {}
         ScriptingValidation::HintHostStrippable => {

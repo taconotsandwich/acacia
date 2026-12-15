@@ -61,14 +61,14 @@ fn a_managed_build_holds_its_settings_root_until_it_drops() {
     assert_eq!(held.arguments(), settings.msbuild_arguments(&root));
 
     ctx.process_deadline = soon();
-    let Err(CliError::Process(waiting)) = DotnetOutput::acquire(&ctx, &settings) else {
+    let Err(BuildError::Process(waiting)) = DotnetOutput::acquire(&ctx, &settings) else {
         panic!("a second build took a held root");
     };
     assert_eq!(waiting.kind, ProcessRunErrorKind::Deadline);
 
     ctx.process_deadline = None;
     ctx.process_cancellation = Some(std::sync::Arc::new(std::sync::atomic::AtomicBool::new(true)));
-    let Err(CliError::Process(waiting)) = DotnetOutput::acquire(&ctx, &settings) else {
+    let Err(BuildError::Process(waiting)) = DotnetOutput::acquire(&ctx, &settings) else {
         panic!("a canceled build took a held root");
     };
     assert_eq!(waiting.kind, ProcessRunErrorKind::Canceled);

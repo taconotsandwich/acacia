@@ -30,7 +30,7 @@ fn release_toolchain_probes_observe_build_cancellation_and_deadline() {
         for worklet in [false, true] {
             let error =
                 validate_release_build_config(&context, &release, worklet, BuildHostKind::Std, "std").unwrap_err();
-            let CliError::Process(error) = error else {
+            let BuildError::Process(error) = error else {
                 panic!("toolchain probe lost its build control failure: {error}");
             };
             assert_eq!(error.kind, kind);
@@ -51,9 +51,9 @@ fn failed_probe_cleanup_is_preserved_instead_of_a_configuration_error() {
     failure.stderr = b"descendant cleanup failed".to_vec();
     for worklet in [false, true] {
         let error =
-            validate_release_build_config_with_probe(&release, worklet, |_| Err(CliError::Process(failure.clone())))
+            validate_release_build_config_with_probe(&release, worklet, |_| Err(BuildError::Process(failure.clone())))
                 .unwrap_err();
-        let CliError::Process(error) = error else {
+        let BuildError::Process(error) = error else {
             panic!("cleanup failure was replaced: {error}");
         };
         assert_eq!(error, failure);

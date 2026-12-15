@@ -13,8 +13,7 @@ pub fn cmd_new(name: &str, force: bool, template: &str, no_git: bool) -> Result<
         template_id: template.to_string(),
         skip_git_init: no_git,
     };
-    acacia_project::scaffold::create_project(project_dir, project_name, options)
-        .map_err(|e| CliError::Other(e.to_string()))?;
+    acacia_project::scaffold::create_project(project_dir, project_name, options)?;
 
     Ok(())
 }

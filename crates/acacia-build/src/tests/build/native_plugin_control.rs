@@ -33,7 +33,7 @@ fn native_plugin_lock_wait_honors_cancellation_and_deadline() {
         let result = receive.recv_timeout(Duration::from_secs(2));
         drop(first);
         worker.join().unwrap();
-        let CliError::Process(error) = result.expect("lock wait must be bounded").unwrap_err() else {
+        let BuildError::Process(error) = result.expect("lock wait must be bounded").unwrap_err() else {
             panic!("lost typed cancellation")
         };
         assert_eq!(
@@ -79,7 +79,7 @@ fn native_plugin_build_cancels_a_blocked_build_script() {
     let result = native_plugins::step_build_native_plugins(&mut ctx);
     thread.join().unwrap();
     assert!(marker.exists(), "build script did not start: {result:?}");
-    let CliError::Process(error) = result.unwrap_err() else {
+    let BuildError::Process(error) = result.unwrap_err() else {
         panic!("lost typed cancellation")
     };
     assert_eq!(error.kind, ProcessRunErrorKind::Canceled);

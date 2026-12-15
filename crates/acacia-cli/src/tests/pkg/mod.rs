@@ -52,11 +52,13 @@ fn cmd_pkg_new_rejects_invalid_package_name() {
     let pkg_path = dir.path().join("bad package");
 
     let result = cmd_pkg_new(pkg_path.to_str().unwrap());
-    assert!(result.is_err());
-    assert!(
-        result.unwrap_err().to_string().contains("invalid package name"),
-        "expected invalid package name error"
-    );
+    assert!(matches!(
+        result,
+        Err(CliError::InvalidPackageName {
+            kind: "package name",
+            ..
+        })
+    ));
 }
 
 #[test]
@@ -119,12 +121,11 @@ dependencies = []
     .unwrap();
 
     let result = cmd_pkg_remove(&project_dir, "utils");
-    assert!(result.is_err());
-    let err = result.unwrap_err().to_string();
-    assert!(
-        err.contains("required by") && err.contains("base"),
-        "error should mention dependent: {err}"
-    );
+    assert!(matches!(
+        result,
+        Err(CliError::Pkg(PkgError::DependencyRequired { ref name, ref dependent }))
+            if name == "utils" && dependent == "base"
+    ));
 }
 
 #[test]
@@ -192,12 +193,7 @@ fn cmd_pkg_add_with_non_package_path_fails() {
     std::fs::create_dir_all(&empty_dir).unwrap();
 
     let result = cmd_pkg_add(&project_dir, empty_dir.to_str().unwrap(), None, None, true);
-    assert!(result.is_err());
-    let err = result.unwrap_err().to_string();
-    assert!(
-        err.contains("not a package") || err.contains("package.toml"),
-        "error should mention missing package.toml: {err}"
-    );
+    assert!(matches!(result, Err(CliError::Pkg(PkgError::NotAPackage(_)))));
 }
 
 #[test]
@@ -216,8 +212,10 @@ fn convert_raw_deps_rejects_multiple_sources() {
         },
     );
 
-    let err = convert_raw_deps(&raw).unwrap_err().to_string();
-    assert!(err.contains("exactly one"), "error: {err}");
+    assert!(matches!(
+        convert_raw_deps(&raw),
+        Err(CliError::DependencySourceCount { ref name }) if name == "pixel-fx"
+    ));
 }
 
 #[test]
@@ -236,8 +234,10 @@ fn convert_raw_deps_rejects_multiple_git_selectors() {
         },
     );
 
-    let err = convert_raw_deps(&raw).unwrap_err().to_string();
-    assert!(err.contains("exactly one"), "error: {err}");
+    assert!(matches!(
+        convert_raw_deps(&raw),
+        Err(CliError::GitDependencySelectorCount { ref name }) if name == "pixel-fx"
+    ));
 }
 
 #[test]
@@ -256,8 +256,10 @@ fn convert_raw_deps_rejects_invalid_registry_range() {
         },
     );
 
-    let err = convert_raw_deps(&raw).unwrap_err().to_string();
-    assert!(err.contains("invalid `version`"), "error: {err}");
+    assert!(matches!(
+        convert_raw_deps(&raw),
+        Err(CliError::RegistryDependencyInvalidVersion { ref name, .. }) if name == "pixel-fx"
+    ));
 }
 
 #[test]

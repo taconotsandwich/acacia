@@ -427,14 +427,13 @@ fn default_native_target() -> Result<TargetPlatform, CliError> {
     }
 
     let os_target = TargetPlatform::detect_host();
-    Err(CliError::Other(format!(
-        "default native target '{}' is {}, but this host is {}; pass --target explicitly to cross-build it",
-        os_target.package_token(),
-        os_target
+    Err(CliError::UnsupportedHostArchitecture {
+        target: os_target,
+        expected_arch: os_target
             .fixed_architecture()
             .expect("detected host platforms have a fixed architecture"),
-        std::env::consts::ARCH
-    )))
+        host_arch: std::env::consts::ARCH,
+    })
 }
 
 fn default_log_filter(command: &Commands) -> &'static str {
@@ -525,20 +524,14 @@ fn run_cli(command: Commands) -> Result<(), CliError> {
             import_cache_retry,
             json,
         } => {
-            let profile = profile.parse().map_err(|error| CliError::Other(format!("{error}")))?;
+            let profile = profile.parse()?;
             let target = match target {
-                Some(t) => t.parse().map_err(|error| CliError::Other(format!("{error}")))?,
+                Some(t) => t.parse()?,
                 None if server => default_native_target()?,
                 None => TargetPlatform::detect_host(),
             };
             let role = if server { ImportRole::Server } else { ImportRole::Client };
-            let managed_mode = managed_mode
-                .map(|value| {
-                    value
-                        .parse::<ManagedHostMode>()
-                        .map_err(|error| CliError::Other(format!("{error}")))
-                })
-                .transpose()?;
+            let managed_mode = managed_mode.map(|value| value.parse::<ManagedHostMode>()).transpose()?;
             let build_options = BuildOptions {
                 size_report: size_report.then_some(SizeReportOptions {
                     reference_bytes: size_reference,
@@ -554,8 +547,7 @@ fn run_cli(command: Commands) -> Result<(), CliError> {
             };
             if json {
                 let (report, outcome) = build_project_report_outcome(&project, profile, target, role, build_options);
-                let rendered =
-                    serde_json::to_string_pretty(&report).map_err(|error| CliError::Other(error.to_string()))?;
+                let rendered = serde_json::to_string_pretty(&report)?;
                 println!("{rendered}");
                 outcome.map(|_| ()).map_err(Into::into)
             } else {
@@ -605,9 +597,7 @@ fn run_cli(command: Commands) -> Result<(), CliError> {
             };
             if server {
                 if smoke_seconds.is_some() {
-                    Err(CliError::Other(
-                        "--smoke-seconds is not available for dedicated server runs".to_string(),
-                    ))
+                    Err(CliError::ServerSmokeUnsupported)
                 } else {
                     let overrides = acacia_build::EnvOverrides::read(|name| std::env::var_os(name));
                     cmd_run_server(&project, profile, target, overrides, inspect.as_deref()).map_err(Into::into)
@@ -692,8 +682,7 @@ fn run_cli(command: Commands) -> Result<(), CliError> {
             if let Some(path) = source {
                 let report = cmd_import_source(&project, &path, &target, role, publish_baseline)?;
                 if json {
-                    let rendered =
-                        serde_json::to_string_pretty(&report).map_err(|error| CliError::Other(error.to_string()))?;
+                    let rendered = serde_json::to_string_pretty(&report)?;
                     println!("{rendered}");
                 } else {
                     eprintln!("imported model: {}", report.staged_path.display());
@@ -708,8 +697,7 @@ fn run_cli(command: Commands) -> Result<(), CliError> {
                 Ok(())
             } else if json {
                 let report = cmd_import_report(&project, &target, role, publish_baseline, import_cache_retry)?;
-                let rendered =
-                    serde_json::to_string_pretty(&report).map_err(|error| CliError::Other(error.to_string()))?;
+                let rendered = serde_json::to_string_pretty(&report)?;
                 println!("{rendered}");
                 Ok(())
             } else {

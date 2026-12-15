@@ -105,7 +105,7 @@ pub fn rerun_on_change(inputs: &[Input]) -> Result<(), CliError> {
     let stop = Arc::new(AtomicBool::new(false));
     let handler = stop.clone();
     ctrlc::set_handler(move || handler.store(true, Ordering::SeqCst))
-        .map_err(|error| CliError::Other(format!("cannot handle Ctrl-C: {error}")))?;
+        .map_err(|source| CliError::WatchInterruptHandler { source })?;
     run_until_stopped(
         || {
             let mut command = Command::new(&program);
@@ -122,7 +122,7 @@ fn run_until_stopped(command: impl Fn() -> Command, inputs: &[Input], stop: &Ato
         .iter()
         .map(Input::canonicalized)
         .collect::<std::io::Result<Vec<_>>>()?;
-    let watch_error = |error: notify::Error| CliError::Other(format!("cannot watch files: {error}"));
+    let watch_error = |source: notify::Error| CliError::WatchFiles { source };
     let mut watcher = EventWatcher::new(QUIET).map_err(watch_error)?;
     for (path, mode) in inputs.iter().filter_map(Input::watched) {
         watcher.watch(path, mode).map_err(watch_error)?;
@@ -132,8 +132,7 @@ fn run_until_stopped(command: impl Fn() -> Command, inputs: &[Input], stop: &Ato
         // has no terminal to read from there.
         let mut command = command();
         acacia_process_supervisor::propagate_trace_env(&mut command);
-        let (mut child, containment) = ProcessContainment::spawn(command.stdin(Stdio::null()))
-            .map_err(|error| CliError::Other(error.to_string()))?;
+        let (mut child, containment) = ProcessContainment::spawn(command.stdin(Stdio::null()))?;
         let mut running = true;
         let changed = loop {
             if stop.load(Ordering::SeqCst) {

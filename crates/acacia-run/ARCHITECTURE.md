@@ -30,7 +30,7 @@ Package: none. Zone: tooling.
 | `ios` | Builds the emitted Xcode project with `xcodebuild` for `iphonesimulator`, boots a simulator, installs and launches with `simctl` (macOS only) |
 | `web` | A small HTTP static server over the Web bundle: `GET` and `HEAD`, content types, path traversal refused, WebSocket upgrades routed to the relay |
 | `web_relay` | `WebInspectRelay`, the inspection relay for the browser player |
-| `error` | `RunError`: build, manifest, I/O or a message |
+| `error` | `RunError`: build, manifest, I/O, target, player, mobile tool, and web relay errors |
 
 ## Key types
 

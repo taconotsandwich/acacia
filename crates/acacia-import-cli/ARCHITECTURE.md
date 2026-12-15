@@ -27,7 +27,7 @@ Package: none. Zone: tooling.
 | `import` | `cmd_import` and `cmd_import_report`: import everything under the assets folder for one target, print retried cache entries and Stage 2 compile diagnostics to stderr, and return the `ImportReport` |
 | `import_model` | `cmd_import_source`, `stage_external_model`, `cmd_import_model_with_service` (`import-worker-fixtures`); `ImportModelReport`, `StagedModel`, `StagedDependency`, `StagedDependencyKind`; path safety and the texture settings table |
 | `import_model::format` | `ModelFormat` from the file extension and its `dependencies`, through each format crate's model dependency function |
-| `error` | `ImportCliError`, wrapping manifest, import, registry, loader and I/O errors |
+| `error` | `ImportCliError`, wrapping manifest, import, registry, loader, I/O, and model staging errors |
 
 ## Key types
 

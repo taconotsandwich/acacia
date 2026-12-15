@@ -13,11 +13,11 @@ use camino::{Utf8Path, Utf8PathBuf};
 use crate::platform::{BuildProfile, TargetPlatform};
 
 use super::{
-    BuildContext, CliError, project_play::inspect_project_scripts, runtime_toolchain::configure_runtime_build_env,
+    BuildContext, BuildError, project_play::inspect_project_scripts, runtime_toolchain::configure_runtime_build_env,
     workspace_root,
 };
 
-pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), CliError> {
+pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), BuildError> {
     let _span = tracing::info_span!(
         target: "acacia::build",
         "step_build_native_plugins",
@@ -94,7 +94,7 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Cl
                 .is_some_and(|flag| flag.load(std::sync::atomic::Ordering::Acquire))
         },
     )
-    .map_err(CliError::from)?;
+    .map_err(BuildError::from)?;
     let plugins = plugins
         .into_iter()
         .map(|plugin| {
@@ -244,7 +244,7 @@ pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), Cl
 
 /// The built libraries the manifest lists for `target_triple`. A player that
 /// links its plugins in cannot load one, so such a target refuses them.
-fn prebuilt_plugins(ctx: &BuildContext, target_triple: &str) -> Result<Vec<PrebuiltNativePlugin>, CliError> {
+fn prebuilt_plugins(ctx: &BuildContext, target_triple: &str) -> Result<Vec<PrebuiltNativePlugin>, BuildError> {
     let linked = ctx.host_kind().is_no_std()
         || matches!(
             ctx.target,
@@ -264,7 +264,7 @@ fn prebuilt_plugins(ctx: &BuildContext, target_triple: &str) -> Result<Vec<Prebu
         }
         .into());
     }
-    prebuilt_native_plugins(&ctx.project_dir, &ctx.manifest, target_triple, |_| true).map_err(CliError::from)
+    prebuilt_native_plugins(&ctx.project_dir, &ctx.manifest, target_triple, |_| true).map_err(BuildError::from)
 }
 
 pub(super) fn validate_rust_script_product(
@@ -272,7 +272,7 @@ pub(super) fn validate_rust_script_product(
     target: TargetPlatform,
     server: bool,
     script_host_count: usize,
-) -> Result<(), CliError> {
+) -> Result<(), BuildError> {
     if enabled && target == TargetPlatform::Web {
         return Err(crate::error::HostBuildError::WebRustScriptingUnsupported.into());
     }
@@ -300,11 +300,11 @@ pub(super) fn validate_rust_script_product(
 /// the native desktop host the way the metadata artifact build always has.
 /// Every other build inspects on the target it is already producing, which for
 /// this step is always a desktop host.
-fn inspection_host(ctx: &BuildContext, target_triple: &str) -> Result<(TargetPlatform, String), CliError> {
+fn inspection_host(ctx: &BuildContext, target_triple: &str) -> Result<(TargetPlatform, String), BuildError> {
     if inspection_runs_on_target(ctx.host_kind().is_no_std(), ctx.target) {
         return Ok((ctx.target, target_triple.to_string()));
     }
-    let host = TargetPlatform::detect_native_host().ok_or(CliError::NoStdMetadataHostUnavailable)?;
+    let host = TargetPlatform::detect_native_host().ok_or(BuildError::NoStdMetadataHostUnavailable)?;
     let triple = host
         .fixed_rust_target()
         .expect("native desktop hosts have fixed Rust targets")
@@ -324,7 +324,7 @@ fn merge_script_reference_fields(
     destination: &mut ScriptReferenceFieldRegistry,
     plugin_name: &str,
     fields: &ScriptReferenceFieldRegistry,
-) -> Result<(), CliError> {
+) -> Result<(), BuildError> {
     destination.merge(fields).map_err(|source| {
         crate::error::HostBuildError::NativePluginScriptMetadataConflict {
             plugin: plugin_name.to_owned(),
@@ -340,7 +340,7 @@ pub(super) fn acquire_native_plugin_build_lock(
     profile: &str,
     deadline: Option<std::time::Instant>,
     canceled: &(dyn Fn() -> bool + Send + Sync),
-) -> Result<FileLock, CliError> {
+) -> Result<FileLock, BuildError> {
     acacia_process_supervisor::check_cancellation("lock native plugin build", deadline, canceled)?;
     std::fs::create_dir_all(target_dir)?;
     let lock_path = target_dir.join(format!(".acacia-native-plugin-{}-{profile}.lock", target_triple));
@@ -353,7 +353,7 @@ pub(super) fn acquire_native_plugin_build_lock(
     acacia_process_supervisor::lock_file(lock_file, "lock native plugin build", deadline, canceled).map_err(Into::into)
 }
 
-pub(super) fn snapshot_native_plugin_artifact(source: &Path, destination: &Path) -> Result<PathBuf, CliError> {
+pub(super) fn snapshot_native_plugin_artifact(source: &Path, destination: &Path) -> Result<PathBuf, BuildError> {
     if !source.is_file() {
         return Err(crate::error::HostBuildError::MissingNativePluginArtifact {
             path: source.to_path_buf(),
@@ -376,7 +376,7 @@ pub(super) fn stage_native_plugin_artifact(
     data_dir: &Path,
     key: &str,
     filename: &str,
-) -> Result<String, CliError> {
+) -> Result<String, BuildError> {
     // Hex encodes the logical identity without collisions on case-insensitive
     // filesystems, while preserving the library's own filename.
     let identity: String = key.bytes().map(|byte| format!("{byte:02x}")).collect();
@@ -391,7 +391,7 @@ pub(super) fn native_plugin_dylib_output_path(
     target: TargetPlatform,
     target_triple: &str,
     profile: &str,
-) -> Result<Utf8PathBuf, CliError> {
+) -> Result<Utf8PathBuf, BuildError> {
     Ok(target_dir
         .join(target_triple)
         .join(profile)
@@ -400,7 +400,7 @@ pub(super) fn native_plugin_dylib_output_path(
 
 /// Platform-specific filename of a Rust `cdylib` for `crate_name`.
 /// `-` is replaced by `_`, matching cargo's crate artifact naming.
-pub(super) fn dylib_filename_for_target(crate_name: &str, target: TargetPlatform) -> Result<String, CliError> {
+pub(super) fn dylib_filename_for_target(crate_name: &str, target: TargetPlatform) -> Result<String, BuildError> {
     let lib_name = crate_name.replace('-', "_");
     Ok(match target {
         TargetPlatform::Windows => format!("{lib_name}.dll"),
@@ -415,7 +415,7 @@ pub(super) fn dylib_filename_for_target(crate_name: &str, target: TargetPlatform
         TargetPlatform::Web => {
             return Err(crate::error::HostBuildError::WebNativePluginDylibUnsupported.into());
         }
-        TargetPlatform::Bare => return Err(CliError::BareHostUnsupported),
+        TargetPlatform::Bare => return Err(BuildError::BareHostUnsupported),
     })
 }
 
@@ -430,12 +430,12 @@ pub(super) fn dylib_filename_for_target(crate_name: &str, target: TargetPlatform
 /// cargo's text: it resolves the manifest's own `path` dependencies and compares
 /// the checkout they land in against [`workspace_root`], so it stays correct
 /// when cargo rewords its diagnostics.
-pub(super) fn explain_engine_checkout(plugin_crate_dir: &Path, error: CliError) -> CliError {
-    if matches!(error, CliError::Process(_)) {
+pub(super) fn explain_engine_checkout(plugin_crate_dir: &Path, error: BuildError) -> BuildError {
+    if matches!(error, BuildError::Process(_)) {
         return error;
     }
     match engine_checkout_mismatch_note(plugin_crate_dir) {
-        Some((manifest, foreign, cli_checkout)) => CliError::EngineCheckoutMismatch {
+        Some((manifest, foreign, cli_checkout)) => BuildError::EngineCheckoutMismatch {
             source: Box::new(error),
             manifest,
             foreign,
@@ -512,7 +512,7 @@ fn plugin_command(
     engine_root: &Path,
     plugin: &acacia_project::native_plugins::ResolvedNativePlugin,
     target_triple: &str,
-) -> Result<std::process::Command, CliError> {
+) -> Result<std::process::Command, BuildError> {
     let mut command = std::process::Command::new("cargo");
     command
         .arg("build")

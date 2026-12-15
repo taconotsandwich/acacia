@@ -10,12 +10,10 @@ fn player_runs_from_its_bundle_directory_and_propagates_failures() {
     acacia_fs::test_support::write_executable(&path, "#!/bin/sh\ntest -f payload\n");
     run_executable(&path, None, None, &|| false).unwrap();
     acacia_fs::test_support::write_executable(&path, "#!/bin/sh\nexit 23\n");
-    assert!(
-        run_executable(&path, None, None, &|| false)
-            .unwrap_err()
-            .to_string()
-            .contains("23")
-    );
+    let RunError::PlayerNonZeroExit { status } = run_executable(&path, None, None, &|| false).unwrap_err() else {
+        panic!("expected PlayerNonZeroExit");
+    };
+    assert_eq!(status.code(), Some(23));
 }
 
 #[cfg(unix)]
@@ -25,7 +23,10 @@ fn smoke_requires_a_live_player_and_stops_it_after_the_deadline() {
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("player");
     acacia_fs::test_support::write_executable(&path, "#!/bin/sh\nexit 0\n");
-    assert!(run_executable(&path, Some(Duration::from_secs(1)), None, &|| false).is_err());
+    assert!(matches!(
+        run_executable(&path, Some(Duration::from_secs(1)), None, &|| false),
+        Err(RunError::PlayerSmokeExitedEarly { .. })
+    ));
     acacia_fs::test_support::write_executable(&path, "#!/bin/sh\nexec sleep 30\n");
     let started = Instant::now();
     run_executable(&path, Some(Duration::from_millis(50)), None, &|| false).unwrap();
@@ -59,5 +60,5 @@ fn cross_target_run_fails_before_building() {
         TargetPlatform::Windows
     };
     let error = run_desktop(Path::new("/missing-project"), BuildProfile::Dev, target, None, None).unwrap_err();
-    assert!(error.to_string().contains("cannot run target"));
+    assert!(matches!(error, RunError::DesktopHostMismatch { target: t, .. } if t == target));
 }

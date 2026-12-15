@@ -9,7 +9,7 @@ use acacia_engine_packages::{
 use crate::platform::{BuildProfile, TargetPlatform};
 
 use super::{
-    BuildContext, CliError,
+    BuildContext, BuildError,
     cargo_jobs::apply_cargo_build_settings,
     embedded_host::{
         EmbeddedHostCargoLayout, EmbeddedNativePlugin, HOST_CARGO_CONFIG, copy_workspace_cargo_lock,
@@ -74,7 +74,7 @@ pub(super) fn no_std_host_cargo_features(
     packages: &ResolvedEnginePackages,
     shape: NoStdHostShape,
     host_profile_name: &str,
-) -> Result<Vec<String>, CliError> {
+) -> Result<Vec<String>, BuildError> {
     let mut features = BTreeSet::new();
     features.insert("tracing-max-off".to_string());
     features.insert(shape.cargo_feature().to_string());
@@ -123,7 +123,7 @@ pub(super) fn no_std_host_cargo_features(
     Ok(features.into_iter().collect())
 }
 
-pub(super) fn compile_no_std_host(ctx: &mut BuildContext) -> Result<PathBuf, CliError> {
+pub(super) fn compile_no_std_host(ctx: &mut BuildContext) -> Result<PathBuf, BuildError> {
     let shape = NoStdHostShape::for_target(ctx.target).ok_or_else(|| {
         crate::error::HostBuildError::NoStdHostRendererUnavailable {
             target: ctx.target.package_token(),
@@ -223,7 +223,7 @@ fn profile_pinned_triple(target: TargetPlatform, profile_target: Option<&str>) -
     (target == TargetPlatform::Bare).then_some(profile_target).flatten()
 }
 
-fn generate_no_std_host_crate(spec: &NoStdHostSpec, host_dir: &Path) -> Result<(), CliError> {
+fn generate_no_std_host_crate(spec: &NoStdHostSpec, host_dir: &Path) -> Result<(), BuildError> {
     let src_dir = host_dir.join("src");
     std::fs::create_dir_all(&src_dir)?;
     let obsolete_build_script = host_dir.join("build.rs");
@@ -249,7 +249,7 @@ fn generate_no_std_host_crate(spec: &NoStdHostSpec, host_dir: &Path) -> Result<(
     Ok(())
 }
 
-fn snapshot_bare_host_artifacts(cargo_artifact_dir: &Path, snapshot_dir: &Path) -> Result<(), CliError> {
+fn snapshot_bare_host_artifacts(cargo_artifact_dir: &Path, snapshot_dir: &Path) -> Result<(), BuildError> {
     let artifacts = ["libacacia_host.a", "acacia-runtime-linkcheck"];
     for artifact in artifacts {
         let source = cargo_artifact_dir.join(artifact);
@@ -276,7 +276,7 @@ fn host_command(
     shape: NoStdHostShape,
     pinned_triple: bool,
     target_args: Option<[&str; 2]>,
-) -> Result<std::process::Command, CliError> {
+) -> Result<std::process::Command, BuildError> {
     let triple = ctx.rust_target();
     let mut command = std::process::Command::new("cargo");
     acacia_engine_identity::capture::configure(&mut command, &ctx.engine_identity)?;

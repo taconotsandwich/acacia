@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 
 #[cfg(feature = "import-worker-fixtures")]
 use acacia_asset::Importer;
+use acacia_import_cli::ImportCliError;
 #[cfg(feature = "import-worker-fixtures")]
 use acacia_import_cli::cmd_import_model_with_service;
 use acacia_import_cli::cmd_import_source;
@@ -312,10 +313,10 @@ fn rejects_unsupported_extension() {
     )
     .expect_err("a non-model extension must be rejected before starting an import worker");
 
-    assert_eq!(
-        error.to_string(),
-        format!("expected a .fbx, .gltf, .glb, or .obj file: {}", source.display())
-    );
+    let ImportCliError::UnsupportedModelFormat { path } = error else {
+        panic!("expected UnsupportedModelFormat, got {error:?}");
+    };
+    assert_eq!(path, source);
 }
 
 #[test]
@@ -327,20 +328,29 @@ fn production_discovery_rejects_parent_absolute_and_normalized_collisions() {
     fs::create_dir_all(&parent_source).expect("parent source dir");
     fs::write(parent_case.path().join("outside.bin"), [0]).expect("outside buffer");
     let parent_gltf = write_buffer_gltf(&parent_source, &["../outside.bin"]);
-    assert!(stage_external_model(project.path(), &parent_gltf).is_err());
+    assert!(matches!(
+        stage_external_model(project.path(), &parent_gltf),
+        Err(ImportCliError::AssetRegistry(_))
+    ));
 
     let absolute_case = tempfile::tempdir().expect("absolute case");
     let absolute_buffer = absolute_case.path().join("absolute.bin");
     fs::write(&absolute_buffer, [0]).expect("absolute buffer");
     let absolute_reference = absolute_buffer.to_string_lossy().replace('\\', "/");
     let absolute_gltf = write_buffer_gltf(absolute_case.path(), &[&absolute_reference]);
-    assert!(stage_external_model(project.path(), &absolute_gltf).is_err());
+    assert!(matches!(
+        stage_external_model(project.path(), &absolute_gltf),
+        Err(ImportCliError::AbsoluteDependencyReference { .. })
+    ));
 
     let collision_case = tempfile::tempdir().expect("collision case");
     fs::create_dir_all(collision_case.path().join("nested")).expect("nested dir");
     fs::write(collision_case.path().join("nested/data.bin"), [0]).expect("collision buffer");
     let collision_gltf = write_buffer_gltf(collision_case.path(), &["nested/data.bin", "nested//data.bin"]);
-    assert!(stage_external_model(project.path(), &collision_gltf).is_err());
+    assert!(matches!(
+        stage_external_model(project.path(), &collision_gltf),
+        Err(ImportCliError::StagedPathCollision { .. })
+    ));
 }
 
 #[cfg(unix)]
@@ -358,7 +368,10 @@ fn production_discovery_rejects_source_and_staging_symlink_escapes() {
     )
     .expect("source symlink");
     let source_gltf = write_buffer_gltf(source_case.path(), &["linked.bin"]);
-    assert!(stage_external_model(project.path(), &source_gltf).is_err());
+    assert!(matches!(
+        stage_external_model(project.path(), &source_gltf),
+        Err(ImportCliError::AssetRegistry(_))
+    ));
 
     let ancestor_project = tempfile::tempdir().expect("ancestor project");
     let redirected_assets = tempfile::tempdir().expect("redirected assets");
@@ -369,7 +382,10 @@ fn production_discovery_rejects_source_and_staging_symlink_escapes() {
         &self_contained,
     )
     .expect("copy glb");
-    assert!(stage_external_model(ancestor_project.path(), &self_contained).is_err());
+    assert!(matches!(
+        stage_external_model(ancestor_project.path(), &self_contained),
+        Err(ImportCliError::StagedPathTraversesSymlink { .. })
+    ));
 
     let destination_project = tempfile::tempdir().expect("destination project");
     let destination_case = tempfile::tempdir().expect("destination case");
@@ -379,7 +395,10 @@ fn production_discovery_rejects_source_and_staging_symlink_escapes() {
     let destination = staged.staged_dependencies[0].staged_path.clone();
     fs::remove_file(&destination).expect("remove staged dependency");
     symlink(outside.path().join("outside.bin"), &destination).expect("destination symlink");
-    assert!(stage_external_model(destination_project.path(), &destination_gltf).is_err());
+    assert!(matches!(
+        stage_external_model(destination_project.path(), &destination_gltf),
+        Err(ImportCliError::StagedPathTraversesSymlink { .. })
+    ));
 }
 
 fn write_buffer_gltf(directory: &Path, references: &[&str]) -> PathBuf {

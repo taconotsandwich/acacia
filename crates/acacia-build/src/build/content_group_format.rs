@@ -5,7 +5,7 @@ use acacia_asset::encode_asset_group;
 use acacia_core::{AssetId, PackCompression};
 use acacia_loader::catalog::{CatalogEntry, GroupDescriptor, GroupId};
 
-use crate::error::BuildError as CliError;
+use crate::error::BuildError;
 
 /// Catalog type names whose bytes are already a compressed container.
 ///
@@ -62,7 +62,7 @@ pub(super) fn write_group_file(
     assets: &[GroupAsset],
     output_dir: &Path,
     asset_labels: &HashMap<String, Vec<AssetId>>,
-) -> Result<(String, Vec<CatalogEntry>), CliError> {
+) -> Result<(String, Vec<CatalogEntry>), BuildError> {
     let filename = format!("{group_name}.group");
     let out_path = output_dir.join(&filename);
 
@@ -140,7 +140,7 @@ pub(super) fn write_staged_group(
     zstd_level: i32,
     output_dir: &Path,
     asset_labels: &HashMap<String, Vec<AssetId>>,
-) -> Result<(Vec<GroupDescriptor>, Vec<CatalogEntry>), CliError> {
+) -> Result<(Vec<GroupDescriptor>, Vec<CatalogEntry>), BuildError> {
     let (stored, compressible): (Vec<GroupAsset>, Vec<GroupAsset>) = if staged.compression == PackCompression::None {
         (Vec::new(), staged.assets)
     } else {

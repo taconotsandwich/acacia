@@ -1,12 +1,12 @@
-use super::CliError;
+use super::BuildError;
 
-pub(super) fn check_import_store_available(project_root: &std::path::Path) -> Result<(), CliError> {
+pub(super) fn check_import_store_available(project_root: &std::path::Path) -> Result<(), BuildError> {
     acacia_asset::ProjectImportStore::open(project_root)
         .map(|_| ())
         .map_err(import_store_error)
 }
 
-pub(super) fn import_store_error(source: acacia_asset::AssetRegistryError) -> CliError {
+pub(super) fn import_store_error(source: acacia_asset::AssetRegistryError) -> BuildError {
     let write_fence_busy = matches!(source, acacia_asset::AssetRegistryError::ImportWriteFenceBusy { .. });
     crate::error::AssetBuildError::ImportStore {
         source,
@@ -17,36 +17,36 @@ pub(super) fn import_store_error(source: acacia_asset::AssetRegistryError) -> Cl
 
 pub(super) fn finish_import_service<T>(
     service: &acacia_import::ProjectImportService,
-    result: Result<T, CliError>,
-) -> Result<T, CliError> {
+    result: Result<T, BuildError>,
+) -> Result<T, BuildError> {
     finish(result, service.shutdown().map_err(Into::into))
 }
 
-fn finish<T>(result: Result<T, CliError>, shutdown: Result<(), CliError>) -> Result<T, CliError> {
+fn finish<T>(result: Result<T, BuildError>, shutdown: Result<(), BuildError>) -> Result<T, BuildError> {
     match (result, shutdown) {
         (result, Ok(())) => result,
         (Ok(_), Err(error)) => Err(error),
-        (Err(primary), Err(CliError::Process(mut cleanup))) => {
+        (Err(primary), Err(BuildError::Process(mut cleanup))) => {
             if cleanup.cleanup_complete {
                 return Err(primary);
             }
             match primary {
-                CliError::Process(mut primary) => {
+                BuildError::Process(mut primary) => {
                     primary.cleanup_complete = false;
                     primary
                         .stderr
                         .extend_from_slice(format!("\nimporter shutdown: {cleanup}").as_bytes());
-                    Err(CliError::Process(primary))
+                    Err(BuildError::Process(primary))
                 }
                 primary => {
                     cleanup
                         .stderr
                         .extend_from_slice(format!("\noriginal build failure: {primary}").as_bytes());
-                    Err(CliError::Process(cleanup))
+                    Err(BuildError::Process(cleanup))
                 }
             }
         }
-        (Err(primary), Err(cleanup)) => Err(CliError::ImportShutdown {
+        (Err(primary), Err(cleanup)) => Err(BuildError::ImportShutdown {
             primary: Box::new(primary),
             cleanup: Box::new(cleanup),
         }),

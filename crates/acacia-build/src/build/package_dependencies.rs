@@ -4,11 +4,11 @@ use std::path::PathBuf;
 use acacia_pkg::dependency::PackageDependency;
 use semver::Version;
 
-use super::CliError;
+use super::BuildError;
 
 pub(super) fn convert_raw_deps(
     raw: &HashMap<String, acacia_project::manifest::RawPackageDep>,
-) -> Result<HashMap<String, PackageDependency>, CliError> {
+) -> Result<HashMap<String, PackageDependency>, BuildError> {
     let mut deps = HashMap::new();
     for (name, raw_dep) in raw {
         acacia_pkg::manifest::validate_package_name(name).map_err(|source| {
@@ -91,7 +91,7 @@ pub(super) fn convert_raw_deps(
     Ok(deps)
 }
 
-fn require_dep_value(name: &str, value: &str, field: &'static str) -> Result<(), CliError> {
+fn require_dep_value(name: &str, value: &str, field: &'static str) -> Result<(), BuildError> {
     if value.trim().is_empty() {
         return Err(crate::error::HostBuildError::EmptyDependencyField {
             name: name.to_owned(),
@@ -102,7 +102,12 @@ fn require_dep_value(name: &str, value: &str, field: &'static str) -> Result<(),
     Ok(())
 }
 
-fn reject_dep_field(name: &str, value: Option<&str>, field: &'static str, owner: &'static str) -> Result<(), CliError> {
+fn reject_dep_field(
+    name: &str,
+    value: Option<&str>,
+    field: &'static str,
+    owner: &'static str,
+) -> Result<(), BuildError> {
     if value.is_some() {
         return Err(crate::error::HostBuildError::DisallowedDependencyField {
             name: name.to_owned(),
@@ -114,7 +119,7 @@ fn reject_dep_field(name: &str, value: Option<&str>, field: &'static str, owner:
     Ok(())
 }
 
-pub(super) fn parse_engine_version(s: &str) -> Result<Version, CliError> {
+pub(super) fn parse_engine_version(s: &str) -> Result<Version, BuildError> {
     Version::parse(s).map_err(|source| {
         crate::error::HostBuildError::InvalidEngineVersion {
             version: s.to_owned(),

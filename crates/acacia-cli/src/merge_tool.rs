@@ -16,7 +16,7 @@ pub fn cmd_merge_tool(base: &Path, ours: &Path, theirs: &Path, _label: Option<&s
         }
         MergeResult::Conflict(merged) => {
             std::fs::write(ours, merged)?;
-            Err(CliError::Other("merge conflict".to_string()))
+            Err(CliError::MergeConflict)
         }
     }
 }

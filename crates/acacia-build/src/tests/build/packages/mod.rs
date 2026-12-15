@@ -15,7 +15,7 @@ fn package_installation_uses_the_original_budget_before_project_access() {
             cancellation: Some(Arc::new(AtomicBool::new(canceled))),
         };
         let result = install_project_packages(&project, &control).unwrap_err();
-        let CliError::Process(process) = result else {
+        let BuildError::Process(process) = result else {
             panic!("lost package budget failure")
         };
         assert_eq!(
@@ -36,7 +36,7 @@ fn package_errors_keep_process_kind_output_and_failed_cleanup() {
     let mut process = ProcessRunError::cleanup_failure("fetch package", "SSH child retained its pipe");
     process.stdout = b"git progress".to_vec();
     let expected = process.clone();
-    let CliError::Process(actual) = pkg_err(PkgError::Process(process)) else {
+    let BuildError::Process(actual) = pkg_err(PkgError::Process(process)) else {
         panic!("flattened package process error")
     };
     assert_eq!(actual, expected);

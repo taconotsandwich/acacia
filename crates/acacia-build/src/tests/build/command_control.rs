@@ -56,7 +56,7 @@ fn cancellation_during_a_build_command_retains_output_and_stops_its_child() {
     );
     cancel.join().unwrap();
     assert!(started.exists(), "compiler fixture did not start: {result:?}");
-    let CliError::Process(failure) = result.unwrap_err() else {
+    let BuildError::Process(failure) = result.unwrap_err() else {
         panic!("build command lost its structured process failure");
     };
     assert_eq!(failure.kind, ProcessRunErrorKind::Canceled);
@@ -81,7 +81,7 @@ fn successive_build_commands_share_one_absolute_deadline() {
     let failure = context
         .run_command(Command::new("touch").arg(&marker), "second build step")
         .unwrap_err();
-    let CliError::Process(failure) = failure else {
+    let BuildError::Process(failure) = failure else {
         panic!("build command lost its expired deadline");
     };
     assert_eq!(failure.kind, ProcessRunErrorKind::Deadline);
