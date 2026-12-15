@@ -1,4 +1,4 @@
-use acacia_core::{Aabb3D, AssetId, Color, Frustum, NodePose3D};
+use acacia_core::{Aabb3D, AssetId, Color, Frustum, NodePose3D, Plane};
 use acacia_ecs::Resource;
 use glam::{Mat4, Quat, Vec2, Vec3};
 
@@ -6,10 +6,12 @@ use crate::asset::GizmoAsset3D;
 use crate::config::GizmoConfigStore;
 use crate::recorder::{
     GizmoRecorder, define_gizmo_scope, style_with_cap, style_with_color, style_with_dash_period, style_with_depth_mode,
-    style_with_duration, style_with_group, style_with_line_style, style_with_line_width,
+    style_with_duration, style_with_group, style_with_join, style_with_line_style, style_with_line_width,
 };
 use crate::stream::{GizmoBatchTransform, GizmoPrimitiveBatch};
-use crate::style::{GizmoCap, GizmoDepthMode, GizmoGroup, GizmoLineStyle, GizmoMarkerShape, GizmoStyle};
+use crate::style::{
+    GizmoCap, GizmoDepthMode, GizmoGroup, GizmoLineJoin, GizmoLineStyle, GizmoMarkerShape, GizmoStyle,
+};
 use crate::tessellate::{self, TessellateTarget};
 
 define_gizmo_scope!(
@@ -77,6 +79,12 @@ impl Gizmos3D {
     /// Push a line dash pattern override.
     pub fn with_line_style(&mut self, line_style: GizmoLineStyle) -> GizmoScope3D<'_, Self> {
         let style = style_with_line_style(self.recorder.current_style(), line_style);
+        GizmoScope3D::style(self, style)
+    }
+
+    /// Push a polyline corner join override.
+    pub fn with_join(&mut self, join: GizmoLineJoin) -> GizmoScope3D<'_, Self> {
+        let style = style_with_join(self.recorder.current_style(), join);
         GizmoScope3D::style(self, style)
     }
 
@@ -262,6 +270,17 @@ impl Gizmos3D {
     /// Draw a wireframe reference plane patch at `point` perpendicular to `normal`.
     pub fn plane(&mut self, point: Vec3, normal: Vec3, size: f32, color: Color) {
         self.emit_target(|ctx| draw_3d_primitive::plane(ctx, point, normal, size, color));
+    }
+
+    /// Draw a wireframe reference plane patch defined by `plane` (`normal.dot(p) = d`).
+    pub fn plane_from_plane(&mut self, plane: Plane, size: f32, color: Color) {
+        let len_sq = plane.normal.length_squared();
+        let (point, unit_normal) = if len_sq > 1e-12 {
+            (plane.normal * (plane.d / len_sq), plane.normal / len_sq.sqrt())
+        } else {
+            (Vec3::ZERO, Vec3::Y)
+        };
+        self.plane(point, unit_normal, size, color);
     }
 
     /// Draw a 3D arrow with pyramidal prongs from `start` to `end`.

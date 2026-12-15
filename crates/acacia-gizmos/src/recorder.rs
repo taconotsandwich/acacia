@@ -3,7 +3,7 @@ use glam::Mat4;
 
 use crate::config::GizmoConfigStore;
 use crate::stream::{GizmoBatchTransform, GizmoPrimitiveBatch, GroupedBatches};
-use crate::style::{GizmoCap, GizmoDepthMode, GizmoGroup, GizmoLineStyle, GizmoStyle};
+use crate::style::{GizmoCap, GizmoDepthMode, GizmoGroup, GizmoLineJoin, GizmoLineStyle, GizmoStyle};
 
 #[derive(Clone, Copy, Debug)]
 pub enum ScopeKind {
@@ -284,6 +284,10 @@ pub(crate) fn style_with_depth_mode(base: GizmoStyle, depth_mode: GizmoDepthMode
 
 pub(crate) fn style_with_line_style(base: GizmoStyle, line_style: GizmoLineStyle) -> GizmoStyle {
     base.with_line_style(line_style)
+}
+
+pub(crate) fn style_with_join(base: GizmoStyle, join: GizmoLineJoin) -> GizmoStyle {
+    base.with_join(join)
 }
 
 pub(crate) fn style_with_cap(base: GizmoStyle, cap: GizmoCap) -> GizmoStyle {

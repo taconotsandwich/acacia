@@ -4,7 +4,6 @@ use acacia_core::{AssetId, Color, Frustum, NodePose2D, NodePose3D, Plane};
 use glam::camera::rh::proj::directx::orthographic;
 use glam::{Quat, Vec2, Vec3};
 
-use crate::asset::affine2_to_mat4;
 use crate::{
     GizmoAsset2D, GizmoAsset3D, GizmoBatchTransform, GizmoCap, GizmoConfigStore, GizmoDepthMode, GizmoGroup,
     GizmoGroupConfig, GizmoLineJoin, GizmoLineStyle, GizmoMarker, GizmoMarkerShape, GizmoPrimitiveBatch, GizmoScope2D,
@@ -593,14 +592,12 @@ fn gizmo_scope_2d_and_3d_restore_style_and_matrix_for_both_targets() {
 
     let mut asset2 = GizmoAsset2D::new();
     {
-        let mut s: GizmoScope2D<'_, GizmoAsset2D> = GizmoScope2D::style(&mut asset2, style_a);
-        let mut s: GizmoScope2D<'_, GizmoAsset2D> =
-            GizmoScope2D::matrix(&mut s, affine2_to_mat4(pose_2d_a.to_affine()));
+        let mut s: GizmoScope2D<'_, GizmoAsset2D> = asset2.with_style(style_a);
+        let mut s: GizmoScope2D<'_, GizmoAsset2D> = s.with_pose(pose_2d_a);
         s.line(Vec2::ZERO, Vec2::X, Color::WHITE);
         {
-            let mut s: GizmoScope2D<'_, GizmoAsset2D> = GizmoScope2D::style(&mut s, style_b);
-            let mut s: GizmoScope2D<'_, GizmoAsset2D> =
-                GizmoScope2D::matrix(&mut s, affine2_to_mat4(pose_2d_b.to_affine()));
+            let mut s: GizmoScope2D<'_, GizmoAsset2D> = s.with_style(style_b);
+            let mut s: GizmoScope2D<'_, GizmoAsset2D> = s.with_pose(pose_2d_b);
             s.line(Vec2::ZERO, Vec2::Y, Color::WHITE);
         }
         s.line(Vec2::ZERO, Vec2::Y, Color::WHITE);
@@ -658,4 +655,118 @@ fn gizmo_scope_2d_and_3d_restore_style_and_matrix_for_both_targets() {
     assert!((asset3.batch.segments[3].width_px - GizmoStyle::DEFAULT.line_width_px).abs() < 1e-5);
     assert!((asset3.batch.segments[3].a[0]).abs() < 1e-5);
     assert!((asset3.batch.segments[3].b[0] - 1.0).abs() < 1e-5);
+}
+
+#[test]
+fn gizmo_asset_2d_scopes_and_primitives_match_gizmos_2d() {
+    let icon_id = AssetId::from_stable_name("test://gizmo-asset-2d-icon");
+    let poly = [Vec2::new(0.0, 0.0), Vec2::new(2.0, 0.0), Vec2::new(1.0, 2.0)];
+    let pose = NodePose2D::new(Vec2::new(3.0, -1.0), 0.25, Vec2::ONE);
+
+    let mut g2 = Gizmos2D::new();
+    {
+        let mut s = g2.with_color(Color::RED);
+        let mut s = s.with_line_width(4.5);
+        let mut s = s.with_pose(pose);
+        s.ray(Vec2::ZERO, Vec2::new(1.0, 2.0), Color::WHITE);
+        s.polyline(&poly, true, Color::GREEN);
+        s.circle_filled(Vec2::new(1.0, 1.0), 0.75, Color::BLUE);
+        s.rect_filled(Vec2::new(-1.0, 2.0), Vec2::new(2.0, 1.0), 0.5, Color::YELLOW);
+        s.polygon(&poly, Color::CYAN);
+        s.polygon_filled(&poly, Color::MAGENTA);
+        s.arrow(Vec2::ZERO, Vec2::new(2.0, 0.0), 0.3, Color::WHITE);
+        s.cross(Vec2::new(0.5, -0.5), 1.0, Color::WHITE);
+        s.marker(Vec2::new(1.0, 0.0), 10.0, GizmoMarkerShape::Diamond, Color::WHITE);
+        s.icon(Vec2::new(0.0, 1.0), icon_id, 20.0, Color::WHITE);
+        s.label(Vec2::new(2.0, 2.0), "default-2d", Color::WHITE);
+        s.label_sized(Vec2::new(2.0, 3.0), "sized-2d", 18.0, Color::WHITE);
+    }
+
+    let mut expected = GizmoPrimitiveBatch::default();
+    g2.collect_into(&GizmoConfigStore::new(), &mut expected);
+
+    let mut asset = GizmoAsset2D::new();
+    {
+        let mut s = asset.with_color(Color::RED);
+        let mut s = s.with_line_width(4.5);
+        let mut s = s.with_pose(pose);
+        s.ray(Vec2::ZERO, Vec2::new(1.0, 2.0), Color::WHITE);
+        s.polyline(&poly, true, Color::GREEN);
+        s.circle_filled(Vec2::new(1.0, 1.0), 0.75, Color::BLUE);
+        s.rect_filled(Vec2::new(-1.0, 2.0), Vec2::new(2.0, 1.0), 0.5, Color::YELLOW);
+        s.polygon(&poly, Color::CYAN);
+        s.polygon_filled(&poly, Color::MAGENTA);
+        s.arrow(Vec2::ZERO, Vec2::new(2.0, 0.0), 0.3, Color::WHITE);
+        s.cross(Vec2::new(0.5, -0.5), 1.0, Color::WHITE);
+        s.marker(Vec2::new(1.0, 0.0), 10.0, GizmoMarkerShape::Diamond, Color::WHITE);
+        s.icon(Vec2::new(0.0, 1.0), icon_id, 20.0, Color::WHITE);
+        s.label(Vec2::new(2.0, 2.0), "default-2d", Color::WHITE);
+        s.label_sized(Vec2::new(2.0, 3.0), "sized-2d", 18.0, Color::WHITE);
+    }
+
+    assert_eq!(asset.batch, expected);
+    assert_eq!(asset.batch.labels.len(), 2);
+    assert!((asset.batch.labels[0].font_size_px - 12.0).abs() < 1e-5);
+    assert!((asset.batch.labels[1].font_size_px - 18.0).abs() < 1e-5);
+}
+
+#[test]
+fn gizmo_asset_3d_label_sized_applies_and_clamps_font_size() {
+    let mut asset = GizmoAsset3D::new();
+    asset.label(Vec3::ZERO, "default", Color::WHITE);
+    asset.label_sized(Vec3::X, "large", 24.0, Color::YELLOW);
+    asset.label_sized(Vec3::Y, "tiny", 0.25, Color::RED);
+
+    assert_eq!(asset.batch.labels.len(), 3);
+    assert!((asset.batch.labels[0].font_size_px - 12.0).abs() < 1e-5);
+    assert!((asset.batch.labels[1].font_size_px - 24.0).abs() < 1e-5);
+    assert!((asset.batch.labels[2].font_size_px - 6.0).abs() < 1e-5);
+}
+
+#[test]
+fn gizmos_2d_and_3d_with_join_override_and_restore() {
+    let mut g2 = Gizmos2D::new();
+    {
+        let mut s = g2.with_join(GizmoLineJoin::Round);
+        s.line(Vec2::ZERO, Vec2::X, Color::WHITE);
+    }
+    g2.line(Vec2::ZERO, Vec2::Y, Color::WHITE);
+
+    let mut out2 = GizmoPrimitiveBatch::default();
+    g2.collect_into(&GizmoConfigStore::new(), &mut out2);
+    assert_eq!(out2.segments.len(), 2);
+    assert_eq!(unpack_join(out2.segments[0].style_flags), GizmoLineJoin::Round);
+    assert_eq!(unpack_join(out2.segments[1].style_flags), GizmoLineJoin::Miter);
+
+    let mut g3 = Gizmos3D::new();
+    {
+        let mut s = g3.with_join(GizmoLineJoin::Bevel);
+        s.line(Vec3::ZERO, Vec3::X, Color::WHITE);
+    }
+    g3.line(Vec3::ZERO, Vec3::Y, Color::WHITE);
+
+    let mut out3 = GizmoPrimitiveBatch::default();
+    g3.collect_into(&GizmoConfigStore::new(), &mut out3);
+    assert_eq!(out3.segments.len(), 2);
+    assert_eq!(unpack_join(out3.segments[0].style_flags), GizmoLineJoin::Bevel);
+    assert_eq!(unpack_join(out3.segments[1].style_flags), GizmoLineJoin::Miter);
+}
+
+#[test]
+fn gizmos_3d_plane_from_plane_matches_point_normal_plane() {
+    let mut expected = Gizmos3D::new();
+    expected.plane(Vec3::new(0.0, 3.0, 0.0), Vec3::Y, 4.0, Color::CYAN);
+    expected.plane(Vec3::ZERO, Vec3::Y, 2.0, Color::RED);
+
+    let mut actual = Gizmos3D::new();
+    // Unnormalized normal (0, 2, 0) with d = 6 represents y = 3.
+    actual.plane_from_plane(Plane::new(Vec3::new(0.0, 2.0, 0.0), 6.0), 4.0, Color::CYAN);
+    // Degenerate zero normal falls back to origin + +Y normal.
+    actual.plane_from_plane(Plane::new(Vec3::ZERO, 5.0), 2.0, Color::RED);
+
+    let mut expected_batch = GizmoPrimitiveBatch::default();
+    let mut actual_batch = GizmoPrimitiveBatch::default();
+    expected.collect_into(&GizmoConfigStore::new(), &mut expected_batch);
+    actual.collect_into(&GizmoConfigStore::new(), &mut actual_batch);
+    assert_eq!(actual_batch, expected_batch);
 }
