@@ -23,7 +23,8 @@ mod window;
 mod world_view;
 
 pub use diagnostics::{
-    SpatialDiagnostic, SpatialDiagnosticKind, SpatialDiagnosticSeverity, SpatialRoomDimension, diagnose_open_world,
+    SpatialDiagnostic, SpatialDiagnosticKind, SpatialDiagnosticSeverity, SpatialDiagnosticsError, SpatialRoomDimension,
+    diagnose_open_world,
 };
 pub use window::SpatialWindow;
 

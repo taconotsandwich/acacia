@@ -60,7 +60,7 @@ impl EditorWindow for SpatialWindow {
         })
         .map_err(|error| error.to_string())?;
         DocumentDeck::on_hub_button(gui, CHECK_WORLD, DIAGNOSTICS, |_window, gui| {
-            let report = format_diagnostics(&diagnose_open_world()?);
+            let report = format_diagnostics(&diagnose_open_world().map_err(|error| error.to_string())?);
             let Some(presentation) = gui.presentation()? else {
                 return Ok(());
             };
