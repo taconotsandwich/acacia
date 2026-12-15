@@ -74,7 +74,7 @@ fn read_drains_lifecycle_events_through_engine_queue() {
         assert_eq!(events.len(), 1);
         assert!(arena.is_empty());
         let evt = events[0];
-        assert_eq!(evt.event_id, EventId::VIDEO_LOOPED.raw());
+        assert_eq!(evt.event_id, EventId::VIDEO_LOOPED.value());
         assert_eq!(evt.phase, EventPhase::End as u8);
         assert_eq!(evt.source_entity, FfiEntity::from(entity).0);
         assert_eq!(evt.source_id, token_for(entity, "intro"));
@@ -104,7 +104,7 @@ fn a_decode_failure_crosses_with_category_backend_and_message() {
         let (events, arena) = drain_video_events();
         assert_eq!(events.len(), 1);
         let evt = events[0];
-        assert_eq!(evt.event_id, EventId::VIDEO_ERROR.raw());
+        assert_eq!(evt.event_id, EventId::VIDEO_ERROR.value());
         assert_eq!(evt.phase, EventPhase::Cancel as u8);
         assert_eq!(evt.u32_0, 2);
         assert_eq!(evt.u32_1, u32::from(VideoErrorCategory::Decode.code()));
@@ -137,9 +137,9 @@ fn stalled_coalesces_per_surface_while_discrete_events_preserve_order() {
         assert_eq!(
             ids,
             vec![
-                EventId::VIDEO_SOURCE_LOADING.raw(),
-                EventId::VIDEO_STALLED.raw(),
-                EventId::VIDEO_STARTED.raw(),
+                EventId::VIDEO_SOURCE_LOADING.value(),
+                EventId::VIDEO_STALLED.value(),
+                EventId::VIDEO_STARTED.value(),
             ]
         );
     })
@@ -183,7 +183,7 @@ fn flush_video_events_populates_both_ecs_events_and_engine_queue() {
     enter_world(&mut world, |_| {
         let (drained, _) = drain_video_events();
         assert_eq!(drained.len(), 1);
-        assert_eq!(drained[0].event_id, EventId::VIDEO_READY.raw());
+        assert_eq!(drained[0].event_id, EventId::VIDEO_READY.value());
     })
     .expect("no world is bound");
 }

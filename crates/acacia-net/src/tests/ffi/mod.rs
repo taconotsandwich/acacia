@@ -240,7 +240,7 @@ fn disconnect_and_error_records_keep_independent_utf8_details_in_engine_queue() 
         &mut arena,
     );
     assert_eq!(info.read_count, 3);
-    assert_eq!(out[0].event_id, EventId::NET_DISCONNECTED.raw());
+    assert_eq!(out[0].event_id, EventId::NET_DISCONNECTED.value());
     assert_eq!(out[0].u32_0, FfiDisconnectReason::Lost as u32);
     let d0 =
         ArenaReader::new(&arena[out[0].payload_offset as usize..(out[0].payload_offset + out[0].payload_len) as usize])

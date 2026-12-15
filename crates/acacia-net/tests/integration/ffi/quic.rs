@@ -144,7 +144,7 @@ fn quic_authority_ffi_reports_bind_failure_before_returning() {
         let mut arena = [0u8; 2048];
         let (count, arena_used) = drain_engine_net_events(std::slice::from_mut(&mut event), &mut arena);
         assert_eq!(count, 1);
-        assert_eq!(event.event_id, EventId::NET_ERROR.raw());
+        assert_eq!(event.event_id, EventId::NET_ERROR.value());
         assert!(!engine_event_detail(&event, &arena[..arena_used]).is_empty());
     })
     .expect("no world is bound");

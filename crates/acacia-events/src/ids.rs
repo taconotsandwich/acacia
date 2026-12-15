@@ -249,7 +249,7 @@ impl EventId {
     }
 
     /// Raw 16-bit identifier.
-    pub const fn raw(self) -> u16 {
+    pub const fn value(self) -> u16 {
         self.0
     }
 
