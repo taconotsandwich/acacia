@@ -2,7 +2,7 @@ use acacia_animation2d::{Animator2D, SpritePlayOptions, SpriteReplacement};
 use acacia_core::playback::{PlaybackHandle, PlaybackOwner};
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::World;
-use acacia_scripting_core::abi::{ArgError, IdIn, Out, required};
+use acacia_ffi_abi::{ArgError, IdIn, Out, required};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{
     dispatch_component_command, no_world_status, query_owned_playback, read_world, write_world as with_world_mut,
@@ -62,7 +62,7 @@ pub extern "C" fn acacia_animator2d_play_owned(
     replacement: u8,
     out: Out<'_, FfiPlaybackHandle>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out.is_null() {
             return report("out", ArgError::Null { len: None });
         }
@@ -120,7 +120,7 @@ pub extern "C" fn acacia_animator2d_play_owned(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_animator2d_stop_playback(entity: FfiEntity, handle: FfiPlaybackHandle) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let handle = PlaybackHandle::from_raw(handle.id);
         dispatch_component_command(
             entity,
@@ -142,9 +142,7 @@ pub extern "C" fn acacia_animator2d_query_playback(
     handle: FfiPlaybackHandle,
     out: Out<'_, FfiPlaybackStatus>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
-        query_owned_playback::<Animator2D>(entity, handle, out, Animator2D::playback_status)
-    })
+    acacia_ffi_abi::guard(|| query_owned_playback::<Animator2D>(entity, handle, out, Animator2D::playback_status))
 }
 
 /// Give up a handle. Its result is reclaimed and reads `Unknown`; a playback
@@ -152,7 +150,7 @@ pub extern "C" fn acacia_animator2d_query_playback(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_animator2d_release_playback(entity: FfiEntity, handle: FfiPlaybackHandle) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let handle = PlaybackHandle::from_raw(handle.id);
         dispatch_component_command(
             entity,
@@ -168,7 +166,7 @@ pub extern "C" fn acacia_animator2d_release_playback(entity: FfiEntity, handle: 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_animator2d_release_playback_owner(entity: FfiEntity, owner: u64) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let owner = PlaybackOwner::from_raw(owner);
         dispatch_component_command(
             entity,

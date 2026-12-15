@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use acacia_animation3d::montage::{Montage, MontagePlayOptions, MontageSectionError, SlotReplacement};
 use acacia_core::playback::{PlaybackHandle, PlaybackOwner, PlaybackStop};
-use acacia_scripting_core::abi::{ArgError, Out, utf8};
+use acacia_ffi_abi::{ArgError, Out, utf8};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::{FfiEntity, FfiPlaybackHandle, StatusCode, report};
@@ -40,7 +40,7 @@ pub extern "C" fn acacia_animator3d_play_montage(
     on_owner_exit: u8,
     out: Out<'_, FfiPlaybackHandle>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out.is_null() {
             return report("out", ArgError::Null { len: None });
         }
@@ -79,7 +79,7 @@ pub extern "C" fn acacia_animator3d_play_montage_authored(
     owner: u64,
     out: Out<'_, FfiPlaybackHandle>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out.is_null() {
             return report("out", ArgError::Null { len: None });
         }
@@ -144,7 +144,7 @@ pub unsafe extern "C" fn acacia_animator3d_is_montage_active(
     slot_len: i32,
     out: Out<'_, u8>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: C# passes `slot_ptr` as `slot_len` readable UTF-8 bytes.
         let slot = match unsafe { utf8(slot_ptr, slot_len) } {
             Ok(slot) => slot,
@@ -175,7 +175,7 @@ pub unsafe extern "C" fn acacia_animator3d_montage_jump(
     section_ptr: *const u8,
     section_len: i32,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: C# passes `section_ptr` as `section_len` readable UTF-8 bytes.
         let section = match unsafe { utf8(section_ptr, section_len) } {
             Ok(section) => section,

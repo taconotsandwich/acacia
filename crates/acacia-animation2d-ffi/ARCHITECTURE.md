@@ -38,10 +38,9 @@ Package: `acacia-animation2d`. Zone: runtime.
 
 ## Dependencies
 
-- `acacia-animation2d` (`render`), `acacia-scripting-core`,
-  `acacia-scripting-ffi`, `acacia-ecs`, `acacia-loader`, `acacia-core`;
-  `acacia-ffi-abi` on Windows MSVC. Dependents: `acacia-script-cs`,
-  `acacia-animation3d-ffi` (`test-fixtures`).
+- `acacia-animation2d` (`render`), `acacia-ffi-abi`, `acacia-scripting-core`,
+  `acacia-scripting-ffi`, `acacia-ecs`, `acacia-loader`, `acacia-core`.
+  Dependents: `acacia-script-cs`, `acacia-animation3d-ffi` (`test-fixtures`).
 
 ## Testing
 

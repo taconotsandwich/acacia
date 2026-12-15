@@ -20,11 +20,11 @@ use acacia_core::AssetState;
 use acacia_core::{Asset, AssetId};
 use acacia_curve::Ease;
 use acacia_ecs::World;
+use acacia_ffi_abi::{IdIn, IdOut, slice, utf8};
 use acacia_loader::error::AssetError;
 use acacia_loader::loader::{AssetLoader, LoadContext};
 use acacia_loader::{AssetServer, Handle, TomlCatalog};
 use acacia_render2d::sprite_asset::Sprite;
-use acacia_scripting_core::abi::{IdIn, IdOut, slice, utf8};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::world_ptr::{InstalledWorld, with_world_mut};
 use acacia_scripting_core::glam::{Mat4, Quat, Vec3};
@@ -86,10 +86,10 @@ impl AssetLoader for FixtureClipLoader {
 
 /// Pin a fresh animation app's world on this thread and return the app's
 /// handle, or zero when a world is already pinned here.
-#[cfg_attr(all(windows, target_env = "msvc"), acacia_scripting_core::abi::native_export)]
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_test_animation_world_install() -> u64 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         crate::register();
         acacia_animation2d_ffi::register();
         let mut app = Box::new(App::new());
@@ -112,10 +112,10 @@ pub extern "C" fn acacia_test_animation_world_install() -> u64 {
 
 /// Unpin and free an app from [`acacia_test_animation_world_install`]. Returns
 /// `false`, and frees nothing, for any other handle.
-#[cfg_attr(all(windows, target_env = "msvc"), acacia_scripting_core::abi::native_export)]
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_test_animation_world_uninstall(handle: u64) -> bool {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let removed = FIXTURE_APP.with(|slot| {
             let mut slot = slot.borrow_mut();
             let pinned = slot
@@ -132,10 +132,10 @@ pub extern "C" fn acacia_test_animation_world_uninstall(handle: u64) -> bool {
 
 /// Run one frame of the app's systems, `seconds` after the last. Returns
 /// `false` for a handle other than the pinned app's.
-#[cfg_attr(all(windows, target_env = "msvc"), acacia_scripting_core::abi::native_export)]
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_test_animation_step(handle: u64, seconds: f32) -> bool {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         FIXTURE_APP
             .with(|slot| {
                 let mut slot = slot.borrow_mut();
@@ -153,19 +153,19 @@ pub extern "C" fn acacia_test_animation_step(handle: u64, seconds: f32) -> bool 
 
 /// Queue what script calls write until [`acacia_test_animation_end_script`], as
 /// a host does while its scripts run.
-#[cfg_attr(all(windows, target_env = "msvc"), acacia_scripting_core::abi::native_export)]
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_test_animation_begin_script() {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         enter_deferred();
     })
 }
 
 /// Stop queueing and apply what the script queued.
-#[cfg_attr(all(windows, target_env = "msvc"), acacia_scripting_core::abi::native_export)]
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_test_animation_end_script() {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         exit_deferred();
         with_world_mut(flush_domain_commands);
     })
@@ -213,14 +213,14 @@ fn load_payload<T: Asset + Serialize>(value: &T, out_id: IdOut<'_>) -> bool {
 /// # Safety
 ///
 /// `type_name_ptr` must point to `type_name_len` readable bytes.
-#[cfg_attr(all(windows, target_env = "msvc"), acacia_scripting_core::abi::native_export)]
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_test_animation_catalog_unloadable(
     type_name_ptr: *const u8,
     type_name_len: i32,
     out_id: IdOut<'_>,
 ) -> bool {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: the caller guarantees the name's bytes.
         let name = match unsafe { utf8(type_name_ptr, type_name_len) } {
             Ok(name) => name,
@@ -246,10 +246,10 @@ pub unsafe extern "C" fn acacia_test_animation_catalog_unloadable(
 }
 
 /// Load a one-shot forward clip and write its id to `out_id`.
-#[cfg_attr(all(windows, target_env = "msvc"), acacia_scripting_core::abi::native_export)]
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_test_animation_load_sprite_clip(frames: u32, seconds: f32, out_id: IdOut<'_>) -> bool {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let mut bytes = frames.to_le_bytes().to_vec();
         bytes.extend_from_slice(&seconds.to_le_bytes());
         load_asset::<SpriteAnimationClip>(FIXTURE_CLIP_EXTENSION, &bytes, out_id)
@@ -262,7 +262,7 @@ pub extern "C" fn acacia_test_animation_load_sprite_clip(frames: u32, seconds: f
 /// # Safety
 ///
 /// `tag_ptr` must point to `tag_len` readable bytes.
-#[cfg_attr(all(windows, target_env = "msvc"), acacia_scripting_core::abi::native_export)]
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_test_animation_load_pose_clip(
     seconds: f32,
@@ -270,7 +270,7 @@ pub unsafe extern "C" fn acacia_test_animation_load_pose_clip(
     tag_len: i32,
     out_id: IdOut<'_>,
 ) -> bool {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: the caller guarantees the tag's bytes.
         let tag = match unsafe { utf8(tag_ptr, tag_len) } {
             Ok(tag) => tag,
@@ -296,7 +296,7 @@ pub unsafe extern "C" fn acacia_test_animation_load_pose_clip(
 /// # Safety
 ///
 /// `slot_ptr` must point to `slot_len` readable bytes.
-#[cfg_attr(all(windows, target_env = "msvc"), acacia_scripting_core::abi::native_export)]
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_test_animation_load_montage(
     clip_id: IdIn<'_>,
@@ -305,7 +305,7 @@ pub unsafe extern "C" fn acacia_test_animation_load_montage(
     seconds: f32,
     out_id: IdOut<'_>,
 ) -> bool {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let Some(clip) = required_asset_id(clip_id, "clip_id") else {
             return false;
         };
@@ -349,10 +349,10 @@ pub unsafe extern "C" fn acacia_test_animation_load_montage(
 /// # Safety
 ///
 /// `bytes` must point to `len` readable bytes.
-#[cfg_attr(all(windows, target_env = "msvc"), acacia_scripting_core::abi::native_export)]
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_test_animation_load_graph(bytes: *const u8, len: i32, out_id: IdOut<'_>) -> bool {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: the caller guarantees the graph's bytes.
         match unsafe { slice(bytes, len) } {
             Ok(bytes) => load_asset::<AnimationGraph>("acaciadata", bytes, out_id),
@@ -366,10 +366,10 @@ pub unsafe extern "C" fn acacia_test_animation_load_graph(bytes: *const u8, len:
 
 /// Give `entity` a pose animator on the graph `graph_id`, with a two-bone
 /// skeleton. The animator meets its graph on the next frame, as a spawned one does.
-#[cfg_attr(all(windows, target_env = "msvc"), acacia_scripting_core::abi::native_export)]
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_test_animator3d_attach(entity: FfiEntity, graph_id: IdIn<'_>) -> bool {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let Some(graph_id) = required_asset_id(graph_id, "graph_id") else {
             return false;
         };

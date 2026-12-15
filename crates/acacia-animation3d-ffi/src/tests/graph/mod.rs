@@ -7,7 +7,7 @@ use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::script_commands::{enter_deferred, exit_deferred};
 
 use super::*;
-use acacia_scripting_core::abi::Out;
+use acacia_ffi_abi::Out;
 
 struct DispatchStateGuard;
 

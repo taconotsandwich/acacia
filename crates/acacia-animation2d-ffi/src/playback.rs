@@ -1,7 +1,7 @@
 use acacia_animation2d::{Animator2D, SpriteAnimationClip};
 use acacia_core::{AssetId, ClockId};
+use acacia_ffi_abi::{IdIn, required};
 use acacia_loader::AssetServer;
-use acacia_scripting_core::abi::{IdIn, required};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::ffi::clock::parse_clock_id;
@@ -78,7 +78,7 @@ fn defer_player_command(entity: FfiEntity, command: crate::commands::Animation2d
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_animator2d_play(entity: FfiEntity, asset_id_ptr: IdIn<'_>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let id = match required(asset_id_ptr) {
             Ok(bytes) => AssetId::from_uuid(uuid::Uuid::from_bytes(*bytes)),
             Err(err) => return report("asset_id_ptr", err),
@@ -129,7 +129,7 @@ pub extern "C" fn acacia_animator2d_play(entity: FfiEntity, asset_id_ptr: IdIn<'
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_animator2d_pause(entity: FfiEntity) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if acacia_scripting_core::script_commands::is_deferred() {
             return defer_player_command(
                 entity,
@@ -167,7 +167,7 @@ pub extern "C" fn acacia_animator2d_pause(entity: FfiEntity) -> StatusCode {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_animator2d_resume(entity: FfiEntity) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if acacia_scripting_core::script_commands::is_deferred() {
             return defer_player_command(
                 entity,
@@ -205,7 +205,7 @@ pub extern "C" fn acacia_animator2d_resume(entity: FfiEntity) -> StatusCode {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_animator2d_set_speed(entity: FfiEntity, speed: f32) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if acacia_scripting_core::script_commands::is_deferred() {
             return defer_player_command(
                 entity,
@@ -249,7 +249,7 @@ pub unsafe extern "C" fn acacia_animator2d_set_clock(
     name_ptr: *const u8,
     name_len: i32,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: Caller upholds `name_ptr` pointing to `name_len` readable bytes.
         let clock = match unsafe { parse_clock_id(name_ptr, name_len) } {
             Ok(clock) => clock,

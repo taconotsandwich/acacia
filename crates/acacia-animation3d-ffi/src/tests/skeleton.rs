@@ -2,8 +2,8 @@ use super::*;
 use acacia_animation3d::{BoneTransform, Skeleton, components::SkeletonRef};
 use acacia_core::AssetId;
 use acacia_ecs::World;
+use acacia_ffi_abi::Out;
 use acacia_loader::Handle;
-use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use glam::Mat4;
 
