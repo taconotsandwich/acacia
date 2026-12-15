@@ -76,13 +76,13 @@ fn triangle_polygon_collider_is_built_in_both_windings() {
         assert!(backend.has_collider(entity));
         assert!(
             backend
-                .point_inside(Vec2::new(0.5, 0.5), PhysicsQuery2D::default())
+                .point_inside(Vec2::new(0.5, 0.5), PhysicsQueryFilter2D::default())
                 .iter()
                 .any(|hit| hit.entity == entity)
         );
         assert!(
             backend
-                .point_inside(Vec2::new(2.0, 2.0), PhysicsQuery2D::default())
+                .point_inside(Vec2::new(2.0, 2.0), PhysicsQueryFilter2D::default())
                 .is_empty()
         );
     }
@@ -112,13 +112,13 @@ fn concave_dart_polygon_keeps_notch_empty() {
         assert!(backend.has_collider(entity));
         assert!(
             backend
-                .point_inside(Vec2::new(1.0, 0.5), PhysicsQuery2D::default())
+                .point_inside(Vec2::new(1.0, 0.5), PhysicsQueryFilter2D::default())
                 .iter()
                 .any(|hit| hit.entity == entity)
         );
         assert!(
             backend
-                .point_inside(Vec2::new(1.5, 0.0), PhysicsQuery2D::default())
+                .point_inside(Vec2::new(1.5, 0.0), PhysicsQueryFilter2D::default())
                 .is_empty(),
             "concave notch should stay outside the decomposed collider"
         );

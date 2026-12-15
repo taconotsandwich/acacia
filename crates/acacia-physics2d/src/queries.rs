@@ -12,7 +12,7 @@ use glam::Vec2;
 
 /// Filter for physics queries. `None` for `layers` means "all layers".
 #[derive(Debug, Clone, Copy, Default)]
-pub struct PhysicsQuery2D {
+pub struct PhysicsQueryFilter2D {
     pub layers: Option<u32>,
     pub trigger_mode: QueryTriggerMode2D,
     pub ignore: Option<Entity>,

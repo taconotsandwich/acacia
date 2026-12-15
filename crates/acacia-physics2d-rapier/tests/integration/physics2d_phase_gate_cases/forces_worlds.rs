@@ -307,7 +307,7 @@ fn layer_filter_disable_blocks_collision_event() {
 
 // -------------------------------------------------------------------------
 // 7. Interpolation publish — body with `Interpolation::Interpolate` has
-//    `PrevGlobalTransform2D` updated each tick to the previous frame's
+//    `PrevWorldTransform2D` updated each tick to the previous frame's
 //    `WorldTransform2D`. Per writeback.rs:10-51 + sync.rs:184-209, the
 //    shadow component is inserted UNCONDITIONALLY for every Rigidbody2D
 //    entity (regardless of `Interpolation` mode); the renderer only reads
@@ -345,16 +345,16 @@ fn interpolation_publish_writes_previous_global_each_tick() {
     let g_a_2 = app.world.get::<WorldTransform2D>(a).unwrap().position.y;
     let g_b_2 = app.world.get::<WorldTransform2D>(b).unwrap().position.y;
 
-    // Both bodies must have a PrevGlobalTransform2D shadow (it's inserted
+    // Both bodies must have a PrevWorldTransform2D shadow (it's inserted
     // unconditionally — see lib.rs comment and writeback.rs:10-51).
     let prev_a = app
         .world
-        .get::<PrevGlobalTransform2D>(a)
-        .expect("Interpolate body must have PrevGlobalTransform2D");
+        .get::<PrevWorldTransform2D>(a)
+        .expect("Interpolate body must have PrevWorldTransform2D");
     let prev_b = app
         .world
-        .get::<PrevGlobalTransform2D>(b)
-        .expect("None body must also have PrevGlobalTransform2D (inserted unconditionally)");
+        .get::<PrevWorldTransform2D>(b)
+        .expect("None body must also have PrevWorldTransform2D (inserted unconditionally)");
 
     // Sanity that the bodies are actually falling.
     assert!(g_a_2 < g_a_1, "Interpolate body should fall (y decreasing)");

@@ -66,7 +66,7 @@ fn collision_event_sequence_snapshot() {
         for ev in evs.as_deref().unwrap_or_default() {
             let ids = [ev.entity_a, ev.entity_b];
             if ids.contains(&floor) && ids.contains(&ball) {
-                let kind_str = match ev.kind {
+                let kind_str = match ev.phase {
                     PhysicsEventPhase::Enter => "Enter",
                     PhysicsEventPhase::Stay => "Stay",
                     PhysicsEventPhase::Exit => "Exit",
@@ -91,8 +91,8 @@ fn collision_event_sequence_snapshot() {
                 let ids = [ev.entity_a, ev.entity_b];
                 ids.contains(&floor)
                     && ids.contains(&ball)
-                    && matches!(ev.kind, PhysicsEventPhase::Enter)
-                    && !ev.contact_points.is_empty()
+                    && matches!(ev.phase, PhysicsEventPhase::Enter)
+                    && !ev.contacts.is_empty()
             })
         })
         .unwrap_or(false);
@@ -145,7 +145,7 @@ fn trigger_event_sequence_snapshot() {
         for ev in trig_evs.as_deref().unwrap_or_default() {
             let ids = [ev.entity_a, ev.entity_b];
             if ids.contains(&ball) && ids.contains(&sensor) {
-                let kind_str = match ev.kind {
+                let kind_str = match ev.phase {
                     PhysicsEventPhase::Enter => "Enter",
                     PhysicsEventPhase::Stay => "Stay",
                     PhysicsEventPhase::Exit => "Exit",

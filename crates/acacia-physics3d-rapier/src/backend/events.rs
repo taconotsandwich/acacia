@@ -8,18 +8,18 @@ impl RapierBackend3D {
             false,
             &mut self.pending_collision_events,
             &mut self.pending_trigger_events,
-            |entity_a, entity_b, kind, contact_points, total_normal_impulse, total_tangent_impulse| CollisionEvent3D {
+            |entity_a, entity_b, phase, contacts, total_normal_impulse, total_tangent_impulse| CollisionEvent3D {
                 entity_a,
                 entity_b,
-                kind,
-                contact_points,
+                phase,
+                contacts,
                 total_normal_impulse,
                 total_tangent_impulse,
             },
-            |entity_a, entity_b, kind| TriggerEvent3D {
+            |entity_a, entity_b, phase| TriggerEvent3D {
                 entity_a,
                 entity_b,
-                kind,
+                phase,
             },
         );
     }

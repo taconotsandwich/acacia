@@ -21,7 +21,7 @@ fn every_query_matches_membership_independently_of_contact_mask() {
             );
             backend.step(1.0 / 60.0, Vec2::ZERO);
             for layers in [None, Some(0), Some(1), Some(2), Some(1 << 31), Some(u32::MAX)] {
-                let query = PhysicsQuery2D {
+                let query = PhysicsQueryFilter2D {
                     layers,
                     ..Default::default()
                 };

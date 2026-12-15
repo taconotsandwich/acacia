@@ -1,5 +1,5 @@
 use acacia_physics_rapier::dim2::{pose_from_pos_angle, vec2_from_rapier};
-use acacia_physics2d::queries::{OverlapHit2D, PhysicsHit2D, PhysicsQuery2D, QueryShape2D};
+use acacia_physics2d::queries::{OverlapHit2D, PhysicsHit2D, PhysicsQueryFilter2D, QueryShape2D};
 use glam::Vec2;
 use rapier2d::parry::query::ShapeCastOptions;
 use rapier2d::prelude::{Ball, Capsule, Cuboid, Ray, SharedShape};
@@ -11,7 +11,7 @@ pub(super) fn raycast(
     origin: Vec2,
     dir: Vec2,
     max_distance: f32,
-    query: PhysicsQuery2D,
+    query: PhysicsQueryFilter2D,
 ) -> Option<PhysicsHit2D> {
     let membership = RapierBackend2D::query_membership_predicate(query);
     let filter = backend.build_query_filter(query, &membership);
@@ -33,7 +33,7 @@ pub(super) fn raycast_all(
     origin: Vec2,
     dir: Vec2,
     max_distance: f32,
-    query: PhysicsQuery2D,
+    query: PhysicsQueryFilter2D,
 ) -> Vec<PhysicsHit2D> {
     let membership = RapierBackend2D::query_membership_predicate(query);
     let filter = backend.build_query_filter(query, &membership);
@@ -63,7 +63,7 @@ pub(super) fn shapecast(
     angle: f32,
     dir: Vec2,
     max_distance: f32,
-    query: PhysicsQuery2D,
+    query: PhysicsQueryFilter2D,
 ) -> Option<PhysicsHit2D> {
     let membership = RapierBackend2D::query_membership_predicate(query);
     let filter = backend.build_query_filter(query, &membership);
@@ -101,7 +101,7 @@ pub(super) fn depenetration(
     origin: Vec2,
     angle: f32,
     skin_width: f32,
-    query: PhysicsQuery2D,
+    query: PhysicsQueryFilter2D,
 ) -> Vec2 {
     let membership = RapierBackend2D::query_membership_predicate(query);
     let filter = backend.build_query_filter(query, &membership);
@@ -118,7 +118,7 @@ pub(super) fn overlap_circle(
     backend: &RapierBackend2D,
     center: Vec2,
     radius: f32,
-    query: PhysicsQuery2D,
+    query: PhysicsQueryFilter2D,
 ) -> Vec<OverlapHit2D> {
     let membership = RapierBackend2D::query_membership_predicate(query);
     let filter = backend.build_query_filter(query, &membership);
@@ -141,7 +141,7 @@ pub(super) fn overlap_box(
     center: Vec2,
     half_extents: Vec2,
     angle: f32,
-    query: PhysicsQuery2D,
+    query: PhysicsQueryFilter2D,
 ) -> Vec<OverlapHit2D> {
     let membership = RapierBackend2D::query_membership_predicate(query);
     let filter = backend.build_query_filter(query, &membership);
@@ -162,7 +162,7 @@ pub(super) fn overlap_box(
         .collect()
 }
 
-pub(super) fn point_inside(backend: &RapierBackend2D, point: Vec2, query: PhysicsQuery2D) -> Vec<OverlapHit2D> {
+pub(super) fn point_inside(backend: &RapierBackend2D, point: Vec2, query: PhysicsQueryFilter2D) -> Vec<OverlapHit2D> {
     let membership = RapierBackend2D::query_membership_predicate(query);
     let filter = backend.build_query_filter(query, &membership);
     let pipeline = backend.core.query_pipeline(filter);

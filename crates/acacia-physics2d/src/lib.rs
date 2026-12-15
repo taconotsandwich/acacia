@@ -7,7 +7,7 @@
 //!
 //! Slice B1 adds the interaction surface: `CollisionEvent2D` and
 //! `TriggerEvent2D` (Enter / Stay / Exit + contact points), queries
-//! (raycast / shapecast / overlap / point-inside) via `PhysicsQuery2D`, and
+//! (raycast / shapecast / overlap / point-inside) via `PhysicsQueryFilter2D`, and
 //! collision filtering via `ColliderProps2D::filter`.
 
 #![forbid(unsafe_code)]
@@ -25,14 +25,14 @@ pub use app_ext::{AppPhysicsExt2D, AppQueriesExt2D};
 pub use backend::{PhysicsBackend2D, PhysicsLiveEntities2D};
 pub use components::{
     CharacterController2D, CharacterShape2D, Collider2D, ColliderProps2D, Interpolation, Joint2D, JointType2D,
-    PrevGlobalTransform2D, Rigidbody2D, WorldId2D,
+    PrevWorldTransform2D, Rigidbody2D, WorldId2D,
 };
-pub use events::{CollisionEvent2D, ContactPoint2D, JointBreakEvent2D, TriggerEvent2D};
+pub use events::{CollisionEvent2D, ContactPoint2D, JointBrokenEvent2D, TriggerEvent2D};
 pub use node_descriptors::{
     register_character_controller_descriptor_2d, register_collider_descriptor_2d,
     register_collider_props_descriptor_2d, register_rigidbody_descriptor_2d,
 };
-pub use queries::{OverlapHit2D, PhysicsHit2D, PhysicsQuery2D, QueryShape2D, QueryTriggerMode2D};
+pub use queries::{OverlapHit2D, PhysicsHit2D, PhysicsQueryFilter2D, QueryShape2D, QueryTriggerMode2D};
 pub use resources::{
     ForceBuffer2D, ForceEntry2D, PhysicsBackendFactory2D, PhysicsConfig2D, PhysicsWorld2D, PhysicsWorlds2D,
     SimulationMode2D,

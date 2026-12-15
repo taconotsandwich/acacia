@@ -329,7 +329,7 @@ fn interpolation_shadow_present_regardless_of_mode() {
     app.update();
     assert!(app
         .world
-        .get_component::<PrevGlobalTransform2D>(e)
+        .get_component::<PrevWorldTransform2D>(e)
         .is_some());
 }
 
@@ -445,7 +445,7 @@ fn interpolation_toggle_refreshes_prev() {
 
     let prev_y = app
         .world
-        .get_component::<PrevGlobalTransform2D>(e)
+        .get_component::<PrevWorldTransform2D>(e)
         .unwrap()
         .position
         .y;
@@ -483,7 +483,7 @@ fn interpolation_shadow_writes_previous_frame_after_each_tick() {
     let g2 = body_pos(&app, e).y;
     let p2 = app
         .world
-        .get_component::<PrevGlobalTransform2D>(e)
+        .get_component::<PrevWorldTransform2D>(e)
         .unwrap()
         .position
         .y;

@@ -1,7 +1,7 @@
 use acacia_app::App;
 use acacia_core::Entity;
 use acacia_ecs::{Transform2D, WorldTransform2D};
-use acacia_physics2d::{AppQueriesExt2D, Collider2D, PhysicsQuery2D, PhysicsWorlds2D, WorldId2D};
+use acacia_physics2d::{AppQueriesExt2D, Collider2D, PhysicsQueryFilter2D, PhysicsWorlds2D, WorldId2D};
 use glam::Vec2;
 use rapier2d::prelude::RigidBodyHandle;
 
@@ -39,7 +39,7 @@ fn assert_downward_raycast_hits(app: &App, entity: Entity, x: f32) {
             Vec2::new(x, 1.0),
             Vec2::NEG_Y,
             2.0,
-            PhysicsQuery2D::default(),
+            PhysicsQueryFilter2D::default(),
         )
         .expect("bare static collider should be raycastable in the default world");
     assert_eq!(hit.entity, entity);

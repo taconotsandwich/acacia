@@ -139,7 +139,7 @@ fn trigger_enter_exit_cycle() {
     for _ in 0..10 {
         app.update();
         entered |= trigger_events(&app).as_deref().unwrap_or_default().iter().any(|ev| {
-            ev.kind == PhysicsEventPhase::Enter
+            ev.phase == PhysicsEventPhase::Enter
                 && (ev.entity_a == sensor || ev.entity_b == sensor)
                 && (ev.entity_a == mover || ev.entity_b == mover)
         });
@@ -156,7 +156,7 @@ fn trigger_enter_exit_cycle() {
     for _ in 0..10 {
         app.update();
         exited |= trigger_events(&app).as_deref().unwrap_or_default().iter().any(|ev| {
-            ev.kind == PhysicsEventPhase::Exit
+            ev.phase == PhysicsEventPhase::Exit
                 && (ev.entity_a == sensor || ev.entity_b == sensor)
                 && (ev.entity_a == mover || ev.entity_b == mover)
         });

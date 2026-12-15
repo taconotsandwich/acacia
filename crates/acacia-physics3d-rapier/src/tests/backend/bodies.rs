@@ -304,7 +304,7 @@
         step_world(&mut world, 3);
         let events = world.drain_collision_events();
         assert!(
-            events.iter().any(|e| e.kind == PhysicsEventPhase::Enter),
+            events.iter().any(|e| e.phase == PhysicsEventPhase::Enter),
             "should have an Enter event before removal"
         );
 
@@ -313,7 +313,7 @@
         let events = world.drain_collision_events();
         let exit_count = events
             .iter()
-            .filter(|e| e.kind == PhysicsEventPhase::Exit)
+            .filter(|e| e.phase == PhysicsEventPhase::Exit)
             .count();
         assert!(
             exit_count >= 1,
@@ -333,7 +333,7 @@
         step_world(&mut world, 3);
         let events = world.drain_trigger_events();
         assert!(
-            events.iter().any(|e| e.kind == PhysicsEventPhase::Enter),
+            events.iter().any(|e| e.phase == PhysicsEventPhase::Enter),
             "should have a trigger Enter event before removal"
         );
 
@@ -342,7 +342,7 @@
         let events = world.drain_trigger_events();
         let exit_count = events
             .iter()
-            .filter(|e| e.kind == PhysicsEventPhase::Exit)
+            .filter(|e| e.phase == PhysicsEventPhase::Exit)
             .count();
         assert!(
             exit_count >= 1,

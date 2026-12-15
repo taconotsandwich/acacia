@@ -125,7 +125,7 @@ fn check_curved_ground(child: bool) {
         app.update();
         if let Some(events) = app.world.read_events::<CollisionEvent2D>() {
             touched_ground |= events.iter().any(|event| {
-                matches!(event.kind, PhysicsEventPhase::Enter)
+                matches!(event.phase, PhysicsEventPhase::Enter)
                     && ((event.entity_a == ball && event.entity_b == ground)
                         || (event.entity_a == ground && event.entity_b == ball))
             });

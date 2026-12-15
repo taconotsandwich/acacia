@@ -8,9 +8,9 @@ use acacia_node::NodeComponentRegistry;
 use acacia_physics_rapier::plugin::{MissingNodeComponentRegistryError, with_node_registry_or_insert};
 use acacia_physics2d::PhysicsBackend2D;
 use acacia_physics2d::components::{
-    CharacterController2D, Collider2D, ColliderProps2D, Joint2D, PrevGlobalTransform2D, Rigidbody2D, WorldId2D,
+    CharacterController2D, Collider2D, ColliderProps2D, Joint2D, PrevWorldTransform2D, Rigidbody2D, WorldId2D,
 };
-use acacia_physics2d::events::{CollisionEvent2D, JointBreakEvent2D, TriggerEvent2D};
+use acacia_physics2d::events::{CollisionEvent2D, JointBrokenEvent2D, TriggerEvent2D};
 use acacia_physics2d::node_descriptors::{
     register_character_controller_descriptor_2d, register_collider_descriptor_2d,
     register_collider_props_descriptor_2d, register_rigidbody_descriptor_2d,
@@ -52,7 +52,7 @@ impl Plugin for PhysicsPlugin2D {
         app.world.register_component::<Collider2D>("Collider2D");
         app.world.register_component::<ColliderProps2D>("ColliderProps2D");
         app.world
-            .register_component::<PrevGlobalTransform2D>("PrevGlobalTransform2D");
+            .register_component::<PrevWorldTransform2D>("PrevWorldTransform2D");
         app.world.register_component::<Joint2D>("Joint2D");
         app.world
             .register_component::<CharacterController2D>("CharacterController2D");
@@ -80,7 +80,7 @@ impl Plugin for PhysicsPlugin2D {
         register_physics_2d_inspection(&mut app.world);
         app.add_event::<CollisionEvent2D>();
         app.add_event::<TriggerEvent2D>();
-        app.add_event::<JointBreakEvent2D>();
+        app.add_event::<JointBrokenEvent2D>();
 
         app.schedule
             .add_system_to_set(Phase::FixedUpdate, "PhysicsCleanup2D", physics_cleanup_2d);

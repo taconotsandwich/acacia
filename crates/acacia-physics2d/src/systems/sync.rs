@@ -7,7 +7,7 @@ use acacia_ecs::system::param::Query;
 use acacia_ecs::{Active, Transform2D, WorldTransform2D};
 use hashbrown::HashMap;
 
-use crate::components::{Collider2D, ColliderProps2D, PrevGlobalTransform2D, Rigidbody2D, WorldId2D};
+use crate::components::{Collider2D, ColliderProps2D, PrevWorldTransform2D, Rigidbody2D, WorldId2D};
 use crate::resources::PhysicsWorlds2D;
 
 mod exclusive;
@@ -49,7 +49,7 @@ pub struct PhysicsSyncScratch2D {
     parent_map: HashMap<Entity, Entity>,
     body_world_map: HashMap<Entity, WorldId2D>,
     stale_migrations: Vec<(WorldId2D, Entity)>,
-    interpolation_changes: Vec<(Entity, PrevGlobalTransform2D)>,
+    interpolation_changes: Vec<(Entity, PrevWorldTransform2D)>,
 }
 
 impl Resource for PhysicsSyncScratch2D {}

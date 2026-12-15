@@ -6,5 +6,5 @@ pub struct ContactPoint<V> {
     pub position: V,
     pub normal: V,
     pub penetration: f32,
-    pub impulse: f32,
+    pub normal_impulse: f32,
 }

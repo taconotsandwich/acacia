@@ -15,7 +15,7 @@ use glam::Vec2;
 
 use crate::components::{Collider2D, ColliderProps2D, Joint2D, Rigidbody2D};
 use crate::events::{CollisionEvent2D, TriggerEvent2D};
-use crate::queries::{OverlapHit2D, PhysicsHit2D, PhysicsQuery2D, QueryShape2D};
+use crate::queries::{OverlapHit2D, PhysicsHit2D, PhysicsQueryFilter2D, QueryShape2D};
 use crate::resources::force_buffer::ForceEntry2D;
 
 /// The ECS entities a cleanup pass keeps in the simulation. Active rigidbodies
@@ -152,10 +152,11 @@ pub trait PhysicsBackend2D: Send + Sync {
     fn trigger_events(&self) -> &[TriggerEvent2D];
 
     /// Cast a ray and return the first hit.
-    fn raycast(&self, origin: Vec2, dir: Vec2, max_distance: f32, query: PhysicsQuery2D) -> Option<PhysicsHit2D>;
+    fn raycast(&self, origin: Vec2, dir: Vec2, max_distance: f32, query: PhysicsQueryFilter2D) -> Option<PhysicsHit2D>;
 
     /// Cast a ray and return all hits sorted by distance.
-    fn raycast_all(&self, origin: Vec2, dir: Vec2, max_distance: f32, query: PhysicsQuery2D) -> Vec<PhysicsHit2D>;
+    fn raycast_all(&self, origin: Vec2, dir: Vec2, max_distance: f32, query: PhysicsQueryFilter2D)
+    -> Vec<PhysicsHit2D>;
 
     /// Cast a shape and return the first hit.
     fn shapecast(
@@ -165,7 +166,7 @@ pub trait PhysicsBackend2D: Send + Sync {
         angle: f32,
         dir: Vec2,
         max_distance: f32,
-        query: PhysicsQuery2D,
+        query: PhysicsQueryFilter2D,
     ) -> Option<PhysicsHit2D>;
 
     /// Minimal translation that pushes a query shape out of any colliders it
@@ -176,17 +177,23 @@ pub trait PhysicsBackend2D: Send + Sync {
         origin: Vec2,
         angle: f32,
         skin_width: f32,
-        query: PhysicsQuery2D,
+        query: PhysicsQueryFilter2D,
     ) -> Vec2;
 
     /// All colliders overlapping a circle.
-    fn overlap_circle(&self, center: Vec2, radius: f32, query: PhysicsQuery2D) -> Vec<OverlapHit2D>;
+    fn overlap_circle(&self, center: Vec2, radius: f32, query: PhysicsQueryFilter2D) -> Vec<OverlapHit2D>;
 
     /// All colliders overlapping a box.
-    fn overlap_box(&self, center: Vec2, half_extents: Vec2, angle: f32, query: PhysicsQuery2D) -> Vec<OverlapHit2D>;
+    fn overlap_box(
+        &self,
+        center: Vec2,
+        half_extents: Vec2,
+        angle: f32,
+        query: PhysicsQueryFilter2D,
+    ) -> Vec<OverlapHit2D>;
 
     /// All colliders containing a point.
-    fn point_inside(&self, point: Vec2, query: PhysicsQuery2D) -> Vec<OverlapHit2D>;
+    fn point_inside(&self, point: Vec2, query: PhysicsQueryFilter2D) -> Vec<OverlapHit2D>;
 
     /// Downcast handle for white-box tests that need the concrete backend.
     fn as_any(&self) -> &dyn Any;

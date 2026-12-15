@@ -9,7 +9,7 @@ use acacia_ecs::system::param::{EventWriter, Res, ResMut};
 use acacia_events::{EngineEventQueue, EventDraft, EventId, EventPhase, ValueShape, entity_to_u64};
 use acacia_physics_core::inspection::{PhysicsDimension, PhysicsInspectionState, PhysicsPhase, PhysicsPhaseGuard};
 
-use crate::events::{CollisionEvent2D, JointBreakEvent2D, TriggerEvent2D};
+use crate::events::{CollisionEvent2D, JointBrokenEvent2D, TriggerEvent2D};
 use crate::resources::PhysicsWorlds2D;
 
 fn physics_phase_and_kind(kind: PhysicsEventPhase) -> (EventPhase, u32) {
@@ -21,27 +21,27 @@ fn physics_phase_and_kind(kind: PhysicsEventPhase) -> (EventPhase, u32) {
 }
 
 fn push_collision_2d(queue: &mut EngineEventQueue, ev: &CollisionEvent2D) {
-    let (phase, kind) = physics_phase_and_kind(ev.kind);
+    let (phase, kind) = physics_phase_and_kind(ev.phase);
     let mut draft = EventDraft::new(EventId::PHYSICS2D_COLLISION, phase);
     draft.value_shape = Some(ValueShape::List);
     draft.source_entity = ev.entity_a;
     draft.target_entity = ev.entity_b;
     draft.u32_0 = kind;
-    draft.u32_1 = ev.contact_points.len() as u32;
+    draft.u32_1 = ev.contacts.len() as u32;
     draft.f32_0 = ev.total_normal_impulse;
     draft.f32_1 = ev.total_tangent_impulse;
-    if ev.contact_points.is_empty() {
+    if ev.contacts.is_empty() {
         queue.push(draft);
         return;
     }
     queue.push_with_arena(draft, |arena| {
-        for c in &ev.contact_points {
+        for c in &ev.contacts {
             if !(arena.write_f32(c.position.x)
                 && arena.write_f32(c.position.y)
                 && arena.write_f32(c.normal.x)
                 && arena.write_f32(c.normal.y)
                 && arena.write_f32(c.penetration)
-                && arena.write_f32(c.impulse))
+                && arena.write_f32(c.normal_impulse))
             {
                 return false;
             }
@@ -51,7 +51,7 @@ fn push_collision_2d(queue: &mut EngineEventQueue, ev: &CollisionEvent2D) {
 }
 
 fn push_trigger_2d(queue: &mut EngineEventQueue, ev: &TriggerEvent2D) {
-    let (phase, kind) = physics_phase_and_kind(ev.kind);
+    let (phase, kind) = physics_phase_and_kind(ev.phase);
     let mut draft = EventDraft::new(EventId::PHYSICS2D_TRIGGER, phase);
     draft.value_shape = Some(ValueShape::List);
     draft.source_entity = ev.entity_a;
@@ -60,7 +60,7 @@ fn push_trigger_2d(queue: &mut EngineEventQueue, ev: &TriggerEvent2D) {
     queue.push(draft);
 }
 
-fn push_joint_break_2d(queue: &mut EngineEventQueue, ev: &JointBreakEvent2D) {
+fn push_joint_break_2d(queue: &mut EngineEventQueue, ev: &JointBrokenEvent2D) {
     let mut draft = EventDraft::new(EventId::PHYSICS2D_JOINT_BREAK, EventPhase::End);
     draft.value_shape = Some(ValueShape::List);
     draft.source_entity = ev.joint_entity;
@@ -75,7 +75,7 @@ pub fn physics_publish_events_2d(
     mut worlds: ResMut<PhysicsWorlds2D>,
     mut collision_writer: EventWriter<CollisionEvent2D>,
     mut trigger_writer: EventWriter<TriggerEvent2D>,
-    mut joint_break_writer: EventWriter<JointBreakEvent2D>,
+    mut joint_break_writer: EventWriter<JointBrokenEvent2D>,
     mut engine_events: Option<ResMut<EngineEventQueue>>,
     inspection: Option<Res<PhysicsInspectionState>>,
 ) {
@@ -120,7 +120,7 @@ pub fn publish_2d_exclusive(world: &mut World) {
             .flat_map(|(_, w)| w.drain_trigger_events().into_iter())
             .collect()
     };
-    let joint_break_events: Vec<JointBreakEvent2D> = {
+    let joint_break_events: Vec<JointBrokenEvent2D> = {
         let worlds = world.resource_mut::<PhysicsWorlds2D>();
         worlds
             .iter_mut()

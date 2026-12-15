@@ -118,7 +118,7 @@ fn _ext_compile_check(app: &mut App, _: PhysicsHit2D, _: OverlapHit2D) {
         Vec2::ZERO,
         Vec2::X,
         1.0,
-        PhysicsQuery2D::default(),
+        PhysicsQueryFilter2D::default(),
     );
 }
 

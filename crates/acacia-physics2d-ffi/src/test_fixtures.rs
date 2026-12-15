@@ -1,5 +1,5 @@
 use acacia_physics2d::{
-    CharacterController2D, Collider2D, ColliderProps2D, Joint2D, PrevGlobalTransform2D, Rigidbody2D,
+    CharacterController2D, Collider2D, ColliderProps2D, Joint2D, PrevWorldTransform2D, Rigidbody2D,
 };
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::set_last_error;
@@ -13,7 +13,7 @@ pub extern "C" fn acacia_physics_2d_test_world_register_components() -> StatusCo
         world.register_component::<Rigidbody2D>("Rigidbody2D");
         world.register_component::<Collider2D>("Collider2D");
         world.register_component::<ColliderProps2D>("ColliderProps2D");
-        world.register_component::<PrevGlobalTransform2D>("PrevGlobalTransform2D");
+        world.register_component::<PrevWorldTransform2D>("PrevWorldTransform2D");
         world.register_component::<Joint2D>("Joint2D");
         world.register_component::<CharacterController2D>("CharacterController2D");
     }) {

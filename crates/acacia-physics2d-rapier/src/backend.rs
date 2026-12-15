@@ -7,7 +7,7 @@ use acacia_core::Entity;
 use acacia_physics_rapier::dim2::RapierCore;
 use acacia_physics2d::components::{Collider2D, ColliderProps2D};
 use acacia_physics2d::events::{CollisionEvent2D, TriggerEvent2D};
-use acacia_physics2d::queries::{PhysicsQuery2D, QueryTriggerMode2D};
+use acacia_physics2d::queries::{PhysicsQueryFilter2D, QueryTriggerMode2D};
 use glam::Vec2;
 use rapier2d::prelude::{
     Collider, ColliderHandle, GenericJoint, ImpulseJointHandle, QueryFilter, RigidBody, RigidBodyHandle,
@@ -101,29 +101,29 @@ impl RapierBackend2D {
             true,
             &mut self.pending_collision_events,
             &mut self.pending_trigger_events,
-            |entity_a, entity_b, kind, contact_points, total_normal_impulse, total_tangent_impulse| CollisionEvent2D {
+            |entity_a, entity_b, phase, contacts, total_normal_impulse, total_tangent_impulse| CollisionEvent2D {
                 entity_a,
                 entity_b,
-                kind,
-                contact_points,
+                phase,
+                contacts,
                 total_normal_impulse,
                 total_tangent_impulse,
             },
-            |entity_a, entity_b, kind| TriggerEvent2D {
+            |entity_a, entity_b, phase| TriggerEvent2D {
                 entity_a,
                 entity_b,
-                kind,
+                phase,
             },
         );
     }
 
-    fn query_membership_predicate(query: PhysicsQuery2D) -> impl Fn(ColliderHandle, &Collider) -> bool {
+    fn query_membership_predicate(query: PhysicsQueryFilter2D) -> impl Fn(ColliderHandle, &Collider) -> bool {
         RapierCore::query_membership_predicate(query.layers.unwrap_or(u32::MAX))
     }
 
     fn build_query_filter<'a>(
         &self,
-        query: PhysicsQuery2D,
+        query: PhysicsQueryFilter2D,
         membership: &'a impl Fn(ColliderHandle, &Collider) -> bool,
     ) -> QueryFilter<'a> {
         let exclude_sensors = matches!(query.trigger_mode, QueryTriggerMode2D::Ignore);

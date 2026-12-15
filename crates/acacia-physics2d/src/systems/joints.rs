@@ -11,7 +11,7 @@ use acacia_ecs::system::param::{Query, Res, ResMut};
 use acacia_ecs::{Active, Deactivated, FixedTimestep, IncludeInactive};
 
 use crate::components::{Joint2D, Rigidbody2D};
-use crate::events::JointBreakEvent2D;
+use crate::events::JointBrokenEvent2D;
 use crate::resources::{PhysicsConfig2D, PhysicsRoutingCache2D, PhysicsWorlds2D};
 
 /// Insert a backend joint for every `Joint2D` entity that doesn't yet have one.
@@ -107,7 +107,7 @@ pub fn joint_break_check_2d(
         if exceeded {
             w.remove_joint(entity);
             joint.broken = true;
-            w.pending_joint_break_events.push(JointBreakEvent2D {
+            w.pending_joint_break_events.push(JointBrokenEvent2D {
                 joint_entity: entity,
                 body_a: joint.body_a,
                 body_b: joint.body_b,

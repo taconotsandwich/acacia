@@ -504,7 +504,7 @@ macro_rules! define_rapier_core_impl {
                                 position: $from_vec(position),
                                 normal,
                                 penetration: -sc.dist,
-                                impulse: point.data.warmstart_impulse,
+                                normal_impulse: point.data.warmstart_impulse,
                             });
                             total_normal_impulse += point.data.warmstart_impulse;
                             $accumulate_tangent(&mut total_tangent_impulse, $extract_tangent(point));

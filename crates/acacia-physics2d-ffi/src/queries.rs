@@ -1,7 +1,7 @@
 use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_physics2d::components::WorldId2D;
-use acacia_physics2d::queries::{OverlapHit2D, PhysicsHit2D, PhysicsQuery2D, QueryShape2D, QueryTriggerMode2D};
+use acacia_physics2d::queries::{OverlapHit2D, PhysicsHit2D, PhysicsQueryFilter2D, QueryShape2D, QueryTriggerMode2D};
 use acacia_physics2d::resources::{PhysicsWorld2D, PhysicsWorlds2D};
 use acacia_scripting_core::abi::{ArgError, Out, out_slice, write_iter};
 use acacia_scripting_core::error_buffer::set_last_error;
@@ -30,7 +30,7 @@ fn validate_query_2d(query: FfiPhysicsQuery2DFfi) -> Result<(), StatusCode> {
     trigger_mode_2d_from_ffi(query.trigger_mode).map(|_| ())
 }
 
-fn query_from_ffi(_world: &World, query: FfiPhysicsQuery2DFfi) -> Result<PhysicsQuery2D, StatusCode> {
+fn query_from_ffi(_world: &World, query: FfiPhysicsQuery2DFfi) -> Result<PhysicsQueryFilter2D, StatusCode> {
     let layers = if query.layer_mask == u32::MAX {
         None
     } else {
@@ -42,7 +42,7 @@ fn query_from_ffi(_world: &World, query: FfiPhysicsQuery2DFfi) -> Result<Physics
     } else {
         None
     };
-    Ok(PhysicsQuery2D {
+    Ok(PhysicsQueryFilter2D {
         layers,
         trigger_mode,
         ignore,

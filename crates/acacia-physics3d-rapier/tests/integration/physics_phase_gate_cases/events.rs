@@ -22,7 +22,7 @@ fn collision_stay_fires_while_in_contact() {
         for ev in collision_events(&app).as_deref().unwrap_or_default() {
             let ids = [ev.entity_a, ev.entity_b];
             if ids.contains(&floor) && ids.contains(&ball) {
-                match ev.kind {
+                match ev.phase {
                     PhysicsEventPhase::Enter => enter_found = true,
                     PhysicsEventPhase::Stay => {
                         assert!(enter_found, "Stay must come after Enter");
@@ -71,7 +71,7 @@ fn trigger_stay_fires_while_overlapping() {
             let involves_pair =
                 (ev.entity_a == sensor || ev.entity_b == sensor) && (ev.entity_a == mover || ev.entity_b == mover);
             if involves_pair {
-                match ev.kind {
+                match ev.phase {
                     PhysicsEventPhase::Enter => enter_found = true,
                     PhysicsEventPhase::Stay => {
                         assert!(enter_found, "Stay must come after Enter");
@@ -117,11 +117,11 @@ fn contact_normal_direction() {
     let events = collision_events(&app);
     let contact_event = events.as_deref().unwrap_or_default().iter().find(|ev| {
         let ids = [ev.entity_a, ev.entity_b];
-        ids.contains(&entity_a) && ids.contains(&entity_b) && !ev.contact_points.is_empty()
+        ids.contains(&entity_a) && ids.contains(&entity_b) && !ev.contacts.is_empty()
     });
 
     if let Some(ev) = contact_event {
-        for cp in &ev.contact_points {
+        for cp in &ev.contacts {
             assert!(
                 cp.normal.x.abs() > 0.7,
                 "contact normal should be primarily along X axis, got normal={:?}",
@@ -194,7 +194,7 @@ fn collision_event_sequence_snapshot() {
         for ev in collision_events(&app).as_deref().unwrap_or_default() {
             let ids = [ev.entity_a, ev.entity_b];
             if ids.contains(&floor) && ids.contains(&ball) {
-                let kind_str = match ev.kind {
+                let kind_str = match ev.phase {
                     PhysicsEventPhase::Enter => "Enter",
                     PhysicsEventPhase::Stay => "Stay",
                     PhysicsEventPhase::Exit => "Exit",

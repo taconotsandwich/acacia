@@ -5,7 +5,7 @@ use acacia_physics_rapier::dim2::{body_type_to_rapier, pos_angle_from_pose, pose
 use acacia_physics2d::backend::{PhysicsBackend2D, PhysicsLiveEntities2D};
 use acacia_physics2d::components::{Collider2D, ColliderProps2D, Joint2D, Rigidbody2D};
 use acacia_physics2d::events::{CollisionEvent2D, TriggerEvent2D};
-use acacia_physics2d::queries::{OverlapHit2D, PhysicsHit2D, PhysicsQuery2D, QueryShape2D};
+use acacia_physics2d::queries::{OverlapHit2D, PhysicsHit2D, PhysicsQueryFilter2D, QueryShape2D};
 use acacia_physics2d::resources::force_buffer::ForceEntry2D;
 use glam::Vec2;
 use smallvec::SmallVec;
@@ -123,8 +123,8 @@ impl PhysicsBackend2D for RapierBackend2D {
                 pending_collisions.push(CollisionEvent2D {
                     entity_a,
                     entity_b,
-                    kind: PhysicsEventPhase::Exit,
-                    contact_points: SmallVec::new(),
+                    phase: PhysicsEventPhase::Exit,
+                    contacts: SmallVec::new(),
                     total_normal_impulse: 0.0,
                     total_tangent_impulse: 0.0,
                 });
@@ -133,7 +133,7 @@ impl PhysicsBackend2D for RapierBackend2D {
                 pending_triggers.push(TriggerEvent2D {
                     entity_a,
                     entity_b,
-                    kind: PhysicsEventPhase::Exit,
+                    phase: PhysicsEventPhase::Exit,
                 });
             },
         );
@@ -148,8 +148,8 @@ impl PhysicsBackend2D for RapierBackend2D {
                 pending_collisions.push(CollisionEvent2D {
                     entity_a,
                     entity_b,
-                    kind: PhysicsEventPhase::Exit,
-                    contact_points: SmallVec::new(),
+                    phase: PhysicsEventPhase::Exit,
+                    contacts: SmallVec::new(),
                     total_normal_impulse: 0.0,
                     total_tangent_impulse: 0.0,
                 });
@@ -158,7 +158,7 @@ impl PhysicsBackend2D for RapierBackend2D {
                 pending_triggers.push(TriggerEvent2D {
                     entity_a,
                     entity_b,
-                    kind: PhysicsEventPhase::Exit,
+                    phase: PhysicsEventPhase::Exit,
                 });
             },
         );
@@ -287,11 +287,17 @@ impl PhysicsBackend2D for RapierBackend2D {
         &self.pending_trigger_events
     }
 
-    fn raycast(&self, origin: Vec2, dir: Vec2, max_distance: f32, query: PhysicsQuery2D) -> Option<PhysicsHit2D> {
+    fn raycast(&self, origin: Vec2, dir: Vec2, max_distance: f32, query: PhysicsQueryFilter2D) -> Option<PhysicsHit2D> {
         queries::raycast(self, origin, dir, max_distance, query)
     }
 
-    fn raycast_all(&self, origin: Vec2, dir: Vec2, max_distance: f32, query: PhysicsQuery2D) -> Vec<PhysicsHit2D> {
+    fn raycast_all(
+        &self,
+        origin: Vec2,
+        dir: Vec2,
+        max_distance: f32,
+        query: PhysicsQueryFilter2D,
+    ) -> Vec<PhysicsHit2D> {
         queries::raycast_all(self, origin, dir, max_distance, query)
     }
 
@@ -302,7 +308,7 @@ impl PhysicsBackend2D for RapierBackend2D {
         angle: f32,
         dir: Vec2,
         max_distance: f32,
-        query: PhysicsQuery2D,
+        query: PhysicsQueryFilter2D,
     ) -> Option<PhysicsHit2D> {
         queries::shapecast(self, shape, origin, angle, dir, max_distance, query)
     }
@@ -313,20 +319,26 @@ impl PhysicsBackend2D for RapierBackend2D {
         origin: Vec2,
         angle: f32,
         skin_width: f32,
-        query: PhysicsQuery2D,
+        query: PhysicsQueryFilter2D,
     ) -> Vec2 {
         queries::depenetration(self, shape, origin, angle, skin_width, query)
     }
 
-    fn overlap_circle(&self, center: Vec2, radius: f32, query: PhysicsQuery2D) -> Vec<OverlapHit2D> {
+    fn overlap_circle(&self, center: Vec2, radius: f32, query: PhysicsQueryFilter2D) -> Vec<OverlapHit2D> {
         queries::overlap_circle(self, center, radius, query)
     }
 
-    fn overlap_box(&self, center: Vec2, half_extents: Vec2, angle: f32, query: PhysicsQuery2D) -> Vec<OverlapHit2D> {
+    fn overlap_box(
+        &self,
+        center: Vec2,
+        half_extents: Vec2,
+        angle: f32,
+        query: PhysicsQueryFilter2D,
+    ) -> Vec<OverlapHit2D> {
         queries::overlap_box(self, center, half_extents, angle, query)
     }
 
-    fn point_inside(&self, point: Vec2, query: PhysicsQuery2D) -> Vec<OverlapHit2D> {
+    fn point_inside(&self, point: Vec2, query: PhysicsQueryFilter2D) -> Vec<OverlapHit2D> {
         queries::point_inside(self, point, query)
     }
 
