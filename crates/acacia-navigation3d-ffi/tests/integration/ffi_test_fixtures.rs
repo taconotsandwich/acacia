@@ -3,9 +3,9 @@
 
 use acacia_navigation3d::NavigationWorld3D;
 use acacia_navigation3d_ffi::{
-    acacia_test_world_install, acacia_test_world_uninstall, acacia_tiled_nav_bake_test_grid_tile,
-    acacia_tiled_nav_create, acacia_tiled_nav_destroy, acacia_tiled_nav_find_path, acacia_tiled_nav_free_test_bytes,
-    acacia_tiled_nav_load_tile_from_bytes,
+    acacia_nav3d_tiled_create, acacia_nav3d_tiled_destroy, acacia_nav3d_tiled_find_path,
+    acacia_nav3d_tiled_load_tile_from_bytes, acacia_test_world_install, acacia_test_world_uninstall,
+    acacia_tiled_nav_bake_test_grid_tile, acacia_tiled_nav_free_test_bytes,
 };
 use acacia_scripting_core::FfiVec3;
 use acacia_scripting_core::abi::{Out, out_value};
@@ -24,13 +24,13 @@ fn bake_test_grid_tile_loads_into_tiled_nav() {
     assert!(!ptr.is_null());
     assert!(len > 0);
 
-    let h = acacia_tiled_nav_create(10.0, 0);
+    let h = acacia_nav3d_tiled_create(10.0, 0);
     assert_ne!(h, 0);
     // SAFETY: the bake helper returned `len` readable bytes at `ptr`.
-    let rc = unsafe { acacia_tiled_nav_load_tile_from_bytes(h, ptr, len) };
+    let rc = unsafe { acacia_nav3d_tiled_load_tile_from_bytes(h, ptr, len) };
     assert!(rc >= 0, "load failed: {}", rc);
 
-    acacia_tiled_nav_destroy(h);
+    acacia_nav3d_tiled_destroy(h);
     // SAFETY: `ptr` and `len` came from the bake helper and are freed once.
     unsafe { acacia_tiled_nav_free_test_bytes(ptr, len) };
 }
@@ -50,12 +50,12 @@ fn bake_test_grid_tile_supports_cross_tile_path() {
     let (p1, len1) = bake(1, 0);
     assert!(!p0.is_null() && !p1.is_null());
 
-    let h = acacia_tiled_nav_create(10.0, 0);
+    let h = acacia_nav3d_tiled_create(10.0, 0);
     // SAFETY: the bake helper returned `len0` and `len1` readable bytes at
     // `p0` and `p1`.
     unsafe {
-        assert!(acacia_tiled_nav_load_tile_from_bytes(h, p0, len0) >= 0);
-        assert!(acacia_tiled_nav_load_tile_from_bytes(h, p1, len1) >= 0);
+        assert!(acacia_nav3d_tiled_load_tile_from_bytes(h, p0, len0) >= 0);
+        assert!(acacia_nav3d_tiled_load_tile_from_bytes(h, p1, len1) >= 0);
     }
 
     let mut waypoints = [FfiVec3 { x: 0.0, y: 0.0, z: 0.0 }; 64];
@@ -63,7 +63,7 @@ fn bake_test_grid_tile_supports_cross_tile_path() {
     let mut length = 0.0_f32;
     // SAFETY: `waypoints` holds `waypoints.len()` writable slots.
     let rc = unsafe {
-        acacia_tiled_nav_find_path(
+        acacia_nav3d_tiled_find_path(
             h,
             FfiVec3 { x: 1.5, y: 0.0, z: 5.0 },
             FfiVec3 {
@@ -82,7 +82,7 @@ fn bake_test_grid_tile_supports_cross_tile_path() {
     assert_eq!(complete, 1);
     assert!(length > 10.0);
 
-    acacia_tiled_nav_destroy(h);
+    acacia_nav3d_tiled_destroy(h);
     // SAFETY: each pointer and length came from the bake helper and is freed
     // once.
     unsafe {

@@ -7,7 +7,7 @@ use crate::bake_tiled::{FfiNavMeshBakeSettings3D, insert_bake_tiled_output_for_b
 use super::registry;
 
 /// Bake a tile-aware navmesh through the builder. Returns a non-zero
-/// iterator handle (poll with the existing `acacia_nav_bake_tiled_count` /
+/// iterator handle (poll with `acacia_nav3d_bake_tiled_count` /
 /// `_get_tile` / `_copy_bytes` exports) on success; 0 on error
 /// (last-error is set).
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]

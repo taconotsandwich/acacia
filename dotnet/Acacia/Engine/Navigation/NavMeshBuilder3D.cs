@@ -245,10 +245,10 @@ public sealed class NavMeshBuilder3D : IDisposable
         TiledNavMesh? mesh = null;
         try
         {
-            int count = NativeMethods.acacia_nav_bake_tiled_count(iterHandle);
+            int count = NativeMethods.acacia_nav3d_bake_tiled_count(iterHandle);
             if (count < 0)
                 throw new InvalidOperationException(
-                    NativeErrors.Describe($"acacia_nav_bake_tiled_count returned {count}"));
+                    NativeErrors.Describe($"acacia_nav3d_bake_tiled_count returned {count}"));
 
             mesh = new TiledNavMesh(tileSize, agentTypeId);
             for (uint i = 0; i < (uint)count; i++)
@@ -259,16 +259,16 @@ public sealed class NavMeshBuilder3D : IDisposable
                 byte ok;
                 unsafe
                 {
-                    ok = NativeMethods.acacia_nav_bake_tiled_get_tile(
+                    ok = NativeMethods.acacia_nav3d_bake_tiled_get_tile(
                         iterHandle,
                         i,
                         (IntPtr)(&x),
                         (IntPtr)(&z),
                         (IntPtr)(&byteLen));
                 }
-                if (!NavigationGuards.ReadBoolByte(ok, nameof(NativeMethods.acacia_nav_bake_tiled_get_tile)))
+                if (!NavigationGuards.ReadBoolByte(ok, nameof(NativeMethods.acacia_nav3d_bake_tiled_get_tile)))
                     throw new InvalidOperationException(
-                        NativeErrors.Describe($"acacia_nav_bake_tiled_get_tile failed at index {i}"));
+                        NativeErrors.Describe($"acacia_nav3d_bake_tiled_get_tile failed at index {i}"));
 
                 var buffer = new byte[byteLen];
                 int written;
@@ -276,7 +276,7 @@ public sealed class NavMeshBuilder3D : IDisposable
                 {
                     fixed (byte* bufPtr = buffer)
                     {
-                        written = NativeMethods.acacia_nav_bake_tiled_copy_bytes(
+                        written = NativeMethods.acacia_nav3d_bake_tiled_copy_bytes(
                             iterHandle,
                             i,
                             (IntPtr)bufPtr,
@@ -286,7 +286,7 @@ public sealed class NavMeshBuilder3D : IDisposable
                 if (written < 0 || (uint)written != byteLen)
                     throw new InvalidOperationException(
                         NativeErrors.Describe(
-                            $"acacia_nav_bake_tiled_copy_bytes failed at index {i} (rc={written})"));
+                            $"acacia_nav3d_bake_tiled_copy_bytes failed at index {i} (rc={written})"));
 
                 mesh.LoadTileFromBytes(buffer);
             }
@@ -297,7 +297,7 @@ public sealed class NavMeshBuilder3D : IDisposable
         }
         finally
         {
-            NativeMethods.acacia_nav_bake_tiled_destroy(iterHandle);
+            NativeMethods.acacia_nav3d_bake_tiled_destroy(iterHandle);
             mesh?.Dispose();
         }
     }

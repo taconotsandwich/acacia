@@ -84,7 +84,7 @@ public static class NavigationWorld3D
     {
         ArgumentNullException.ThrowIfNull(mesh);
         return NavigationGuards.ReadBoolByte(
-            NativeMethods.acacia_nav_world_register_tiled(agentTypeId, mesh.Handle),
+            NativeMethods.acacia_nav3d_world_register_tiled(agentTypeId, mesh.Handle),
             nameof(RegisterTiledNavmesh));
     }
 
@@ -95,7 +95,7 @@ public static class NavigationWorld3D
     public static bool UnregisterTiledNavmesh(uint agentTypeId)
     {
         return NavigationGuards.ReadBoolByte(
-            NativeMethods.acacia_nav_world_unregister_tiled(agentTypeId),
+            NativeMethods.acacia_nav3d_world_unregister_tiled(agentTypeId),
             nameof(UnregisterTiledNavmesh));
     }
 

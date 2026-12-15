@@ -7,7 +7,7 @@ namespace Acacia.Engine.Navigation;
 
 /// <summary>
 /// Handle-owning wrapper over a tiled navmesh container. Mirrors the script-side
-/// surface exposed by <c>acacia_tiled_nav_*</c>: stream tile blobs in/out and
+/// surface exposed by <c>acacia_nav3d_tiled_*</c>: stream tile blobs in/out and
 /// pathfind across the loaded set.
 ///
 /// Unlike <see cref="global::Acacia.Engine.Navigation3D.NavigationWorld3D"/> (which targets the
@@ -37,7 +37,7 @@ public sealed class TiledNavMesh : IDisposable
     {
         NavigationGuards.RequirePositive(tileSize, nameof(tileSize));
 
-        ulong handle = NativeMethods.acacia_tiled_nav_create(tileSize, agentTypeId);
+        ulong handle = NativeMethods.acacia_nav3d_tiled_create(tileSize, agentTypeId);
         if (handle == 0)
             throw new InvalidOperationException(
                 NativeErrors.Describe("Failed to allocate native TiledNavMesh"));
@@ -65,7 +65,7 @@ public sealed class TiledNavMesh : IDisposable
         {
             fixed (byte* ptr = bytes)
             {
-                int rc = NativeMethods.acacia_tiled_nav_load_tile_from_bytes(
+                int rc = NativeMethods.acacia_nav3d_tiled_load_tile_from_bytes(
                     _handle,
                     (IntPtr)ptr,
                     (uint)bytes.Length);
@@ -76,7 +76,7 @@ public sealed class TiledNavMesh : IDisposable
                         NativeErrors.Describe("Failed to decode tile blob"),
                         nameof(bytes));
                 throw new InvalidOperationException(
-                    NativeErrors.Describe($"acacia_tiled_nav_load_tile_from_bytes failed (rc={rc})"));
+                    NativeErrors.Describe($"acacia_nav3d_tiled_load_tile_from_bytes failed (rc={rc})"));
             }
         }
     }
@@ -90,7 +90,7 @@ public sealed class TiledNavMesh : IDisposable
     {
         ThrowIfDisposed();
         return NavigationGuards.ReadBoolByte(
-            NativeMethods.acacia_tiled_nav_unload_tile(_handle, x, z),
+            NativeMethods.acacia_nav3d_tiled_unload_tile(_handle, x, z),
             nameof(UnloadTile));
     }
 
@@ -123,7 +123,7 @@ public sealed class TiledNavMesh : IDisposable
                 int written;
                 fixed (Vec3* ptr = buffer)
                 {
-                    written = NativeMethods.acacia_tiled_nav_find_path(
+                    written = NativeMethods.acacia_nav3d_tiled_find_path(
                         _handle,
                         ffiStart,
                         ffiGoal,
@@ -141,7 +141,7 @@ public sealed class TiledNavMesh : IDisposable
                 if (written < 0)
                 {
                     throw new InvalidOperationException(
-                        NativeErrors.Describe($"acacia_tiled_nav_find_path failed (rc={written})"));
+                        NativeErrors.Describe($"acacia_nav3d_tiled_find_path failed (rc={written})"));
                 }
                 if (count == 0)
                 {
@@ -196,7 +196,7 @@ public sealed class TiledNavMesh : IDisposable
         ThrowIfDisposed();
         NavigationGuards.RequireFinite(anchor, nameof(anchor));
         ValidateBasePolicy(radius, maxTiles);
-        byte ok = NativeMethods.acacia_tiled_nav_set_streaming_policy(
+        byte ok = NativeMethods.acacia_nav3d_tiled_set_streaming_policy(
             _handle,
             anchor.X,
             anchor.Y,
@@ -205,7 +205,7 @@ public sealed class TiledNavMesh : IDisposable
             (uint)maxTiles);
         if (!NavigationGuards.ReadBoolByte(ok, nameof(SetStreamingPolicy)))
             throw new InvalidOperationException(
-                NativeErrors.Describe("acacia_tiled_nav_set_streaming_policy failed"));
+                NativeErrors.Describe("acacia_nav3d_tiled_set_streaming_policy failed"));
     }
 
     /// <summary>
@@ -242,7 +242,7 @@ public sealed class TiledNavMesh : IDisposable
                 nameof(retryPolicy),
                 retryPolicy.MaxBackoffMs,
                 "TileRetryPolicy.MaxBackoffMs must be greater than or equal to InitialBackoffMs.");
-        byte ok = NativeMethods.acacia_tiled_nav_set_streaming_policy_with_retry(
+        byte ok = NativeMethods.acacia_nav3d_tiled_set_streaming_policy_with_retry(
             _handle,
             anchor.X,
             anchor.Y,
@@ -255,7 +255,7 @@ public sealed class TiledNavMesh : IDisposable
             retryPolicy.MaxBackoffMs);
         if (!NavigationGuards.ReadBoolByte(ok, nameof(SetStreamingPolicy)))
             throw new InvalidOperationException(
-                NativeErrors.Describe("acacia_tiled_nav_set_streaming_policy_with_retry failed"));
+                NativeErrors.Describe("acacia_nav3d_tiled_set_streaming_policy_with_retry failed"));
     }
 
     private static void ValidateBasePolicy(float radius, int maxTiles)
@@ -294,13 +294,13 @@ public sealed class TiledNavMesh : IDisposable
         {
             fixed (byte* ptr = terminated)
             {
-                byte ok = NativeMethods.acacia_tiled_nav_set_filesystem_source(
+                byte ok = NativeMethods.acacia_nav3d_tiled_set_filesystem_source(
                     _handle,
                     (IntPtr)ptr);
                 if (!NavigationGuards.ReadBoolByte(ok, nameof(SetFilesystemSource)))
                     throw new InvalidOperationException(
                         NativeErrors.Describe(
-                            "acacia_tiled_nav_set_filesystem_source failed"));
+                            "acacia_nav3d_tiled_set_filesystem_source failed"));
             }
         }
     }
@@ -325,7 +325,7 @@ public sealed class TiledNavMesh : IDisposable
         byte ok;
         unsafe
         {
-            ok = NativeMethods.acacia_tiled_nav_tick_streaming(
+            ok = NativeMethods.acacia_nav3d_tiled_tick_streaming(
                 _handle,
                 (IntPtr)(&loaded),
                 (IntPtr)(&unloaded),
@@ -335,7 +335,7 @@ public sealed class TiledNavMesh : IDisposable
         }
         if (!NavigationGuards.ReadBoolByte(ok, nameof(TickStreaming)))
             throw new InvalidOperationException(
-                NativeErrors.Describe("acacia_tiled_nav_tick_streaming failed"));
+                NativeErrors.Describe("acacia_nav3d_tiled_tick_streaming failed"));
         return new StreamingTickResult(loaded, unloaded, pending, failed, excessInRange);
     }
 
@@ -347,7 +347,7 @@ public sealed class TiledNavMesh : IDisposable
         _disposed = true;
         if (_handle != 0)
         {
-            NativeMethods.acacia_tiled_nav_destroy(_handle);
+            NativeMethods.acacia_nav3d_tiled_destroy(_handle);
             _handle = 0;
         }
         GC.SuppressFinalize(this);
@@ -358,7 +358,7 @@ public sealed class TiledNavMesh : IDisposable
     {
         if (_handle != 0)
         {
-            NativeMethods.acacia_tiled_nav_destroy(_handle);
+            NativeMethods.acacia_nav3d_tiled_destroy(_handle);
             _handle = 0;
         }
     }
@@ -390,7 +390,7 @@ public sealed class TiledNavMesh : IDisposable
 }
 
 /// <summary>
-/// Negative status codes returned by the <c>acacia_tiled_nav_*</c> FFI.
+/// Negative status codes returned by the <c>acacia_nav3d_tiled_*</c> FFI.
 /// Mirrors the constants in <c>crates/acacia-navigation3d-ffi/src/status.rs</c>.
 /// </summary>
 internal static class NavigationErrorCodes

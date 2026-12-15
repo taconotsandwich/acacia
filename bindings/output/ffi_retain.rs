@@ -2350,6 +2350,14 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-navigation2d")]
         fn acacia_nav2d_sample_position();
         #[cfg(feature = "acacia-navigation3d")]
+        fn acacia_nav3d_bake_tiled_copy_bytes();
+        #[cfg(feature = "acacia-navigation3d")]
+        fn acacia_nav3d_bake_tiled_count();
+        #[cfg(feature = "acacia-navigation3d")]
+        fn acacia_nav3d_bake_tiled_destroy();
+        #[cfg(feature = "acacia-navigation3d")]
+        fn acacia_nav3d_bake_tiled_get_tile();
+        #[cfg(feature = "acacia-navigation3d")]
         fn acacia_nav3d_builder_add_area_modifier();
         #[cfg(feature = "acacia-navigation3d")]
         fn acacia_nav3d_builder_add_obstacle_box();
@@ -2383,6 +2391,28 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_nav3d_raycast();
         #[cfg(feature = "acacia-navigation3d")]
         fn acacia_nav3d_sample_position();
+        #[cfg(feature = "acacia-navigation3d")]
+        fn acacia_nav3d_tiled_create();
+        #[cfg(feature = "acacia-navigation3d")]
+        fn acacia_nav3d_tiled_destroy();
+        #[cfg(feature = "acacia-navigation3d")]
+        fn acacia_nav3d_tiled_find_path();
+        #[cfg(feature = "acacia-navigation3d")]
+        fn acacia_nav3d_tiled_load_tile_from_bytes();
+        #[cfg(feature = "acacia-navigation3d")]
+        fn acacia_nav3d_tiled_set_filesystem_source();
+        #[cfg(feature = "acacia-navigation3d")]
+        fn acacia_nav3d_tiled_set_streaming_policy();
+        #[cfg(feature = "acacia-navigation3d")]
+        fn acacia_nav3d_tiled_set_streaming_policy_with_retry();
+        #[cfg(feature = "acacia-navigation3d")]
+        fn acacia_nav3d_tiled_tick_streaming();
+        #[cfg(feature = "acacia-navigation3d")]
+        fn acacia_nav3d_tiled_unload_tile();
+        #[cfg(feature = "acacia-navigation3d")]
+        fn acacia_nav3d_world_register_tiled();
+        #[cfg(feature = "acacia-navigation3d")]
+        fn acacia_nav3d_world_unregister_tiled();
         #[cfg(feature = "acacia-navigation2d")]
         fn acacia_nav_agent2d_get_desired_velocity();
         #[cfg(feature = "acacia-navigation2d")]
@@ -2439,14 +2469,6 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_nav_agent3d_set_destination();
         #[cfg(feature = "acacia-navigation3d")]
         fn acacia_nav_agent3d_warp();
-        #[cfg(feature = "acacia-navigation3d")]
-        fn acacia_nav_bake_tiled_copy_bytes();
-        #[cfg(feature = "acacia-navigation3d")]
-        fn acacia_nav_bake_tiled_count();
-        #[cfg(feature = "acacia-navigation3d")]
-        fn acacia_nav_bake_tiled_destroy();
-        #[cfg(feature = "acacia-navigation3d")]
-        fn acacia_nav_bake_tiled_get_tile();
         #[cfg(feature = "acacia-navigation")]
         fn acacia_nav_debug_get_flags();
         #[cfg(feature = "acacia-navigation")]
@@ -2465,10 +2487,6 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_nav_get_area_cost();
         #[cfg(feature = "acacia-navigation")]
         fn acacia_nav_set_area_cost();
-        #[cfg(feature = "acacia-navigation3d")]
-        fn acacia_nav_world_register_tiled();
-        #[cfg(feature = "acacia-navigation3d")]
-        fn acacia_nav_world_unregister_tiled();
         #[cfg(feature = "acacia-networking")]
         fn acacia_net_acknowledge_input();
         #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-networking"))]
@@ -3170,24 +3188,6 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_texture_atlas_sprite_id_for_name();
         #[cfg(feature = "acacia-rendering2d")]
         fn acacia_texture_atlas_sprite_name_at();
-        #[cfg(feature = "acacia-navigation3d")]
-        fn acacia_tiled_nav_create();
-        #[cfg(feature = "acacia-navigation3d")]
-        fn acacia_tiled_nav_destroy();
-        #[cfg(feature = "acacia-navigation3d")]
-        fn acacia_tiled_nav_find_path();
-        #[cfg(feature = "acacia-navigation3d")]
-        fn acacia_tiled_nav_load_tile_from_bytes();
-        #[cfg(feature = "acacia-navigation3d")]
-        fn acacia_tiled_nav_set_filesystem_source();
-        #[cfg(feature = "acacia-navigation3d")]
-        fn acacia_tiled_nav_set_streaming_policy();
-        #[cfg(feature = "acacia-navigation3d")]
-        fn acacia_tiled_nav_set_streaming_policy_with_retry();
-        #[cfg(feature = "acacia-navigation3d")]
-        fn acacia_tiled_nav_tick_streaming();
-        #[cfg(feature = "acacia-navigation3d")]
-        fn acacia_tiled_nav_unload_tile();
         #[cfg(feature = "acacia-tilemap")]
         fn acacia_tilemap2d_cell_has_collision();
         #[cfg(feature = "acacia-tilemap")]
@@ -6118,6 +6118,14 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-navigation2d")]
     black_box(acacia_nav2d_sample_position as *const () as usize);
     #[cfg(feature = "acacia-navigation3d")]
+    black_box(acacia_nav3d_bake_tiled_copy_bytes as *const () as usize);
+    #[cfg(feature = "acacia-navigation3d")]
+    black_box(acacia_nav3d_bake_tiled_count as *const () as usize);
+    #[cfg(feature = "acacia-navigation3d")]
+    black_box(acacia_nav3d_bake_tiled_destroy as *const () as usize);
+    #[cfg(feature = "acacia-navigation3d")]
+    black_box(acacia_nav3d_bake_tiled_get_tile as *const () as usize);
+    #[cfg(feature = "acacia-navigation3d")]
     black_box(acacia_nav3d_builder_add_area_modifier as *const () as usize);
     #[cfg(feature = "acacia-navigation3d")]
     black_box(acacia_nav3d_builder_add_obstacle_box as *const () as usize);
@@ -6151,6 +6159,28 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_nav3d_raycast as *const () as usize);
     #[cfg(feature = "acacia-navigation3d")]
     black_box(acacia_nav3d_sample_position as *const () as usize);
+    #[cfg(feature = "acacia-navigation3d")]
+    black_box(acacia_nav3d_tiled_create as *const () as usize);
+    #[cfg(feature = "acacia-navigation3d")]
+    black_box(acacia_nav3d_tiled_destroy as *const () as usize);
+    #[cfg(feature = "acacia-navigation3d")]
+    black_box(acacia_nav3d_tiled_find_path as *const () as usize);
+    #[cfg(feature = "acacia-navigation3d")]
+    black_box(acacia_nav3d_tiled_load_tile_from_bytes as *const () as usize);
+    #[cfg(feature = "acacia-navigation3d")]
+    black_box(acacia_nav3d_tiled_set_filesystem_source as *const () as usize);
+    #[cfg(feature = "acacia-navigation3d")]
+    black_box(acacia_nav3d_tiled_set_streaming_policy as *const () as usize);
+    #[cfg(feature = "acacia-navigation3d")]
+    black_box(acacia_nav3d_tiled_set_streaming_policy_with_retry as *const () as usize);
+    #[cfg(feature = "acacia-navigation3d")]
+    black_box(acacia_nav3d_tiled_tick_streaming as *const () as usize);
+    #[cfg(feature = "acacia-navigation3d")]
+    black_box(acacia_nav3d_tiled_unload_tile as *const () as usize);
+    #[cfg(feature = "acacia-navigation3d")]
+    black_box(acacia_nav3d_world_register_tiled as *const () as usize);
+    #[cfg(feature = "acacia-navigation3d")]
+    black_box(acacia_nav3d_world_unregister_tiled as *const () as usize);
     #[cfg(feature = "acacia-navigation2d")]
     black_box(acacia_nav_agent2d_get_desired_velocity as *const () as usize);
     #[cfg(feature = "acacia-navigation2d")]
@@ -6207,14 +6237,6 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_nav_agent3d_set_destination as *const () as usize);
     #[cfg(feature = "acacia-navigation3d")]
     black_box(acacia_nav_agent3d_warp as *const () as usize);
-    #[cfg(feature = "acacia-navigation3d")]
-    black_box(acacia_nav_bake_tiled_copy_bytes as *const () as usize);
-    #[cfg(feature = "acacia-navigation3d")]
-    black_box(acacia_nav_bake_tiled_count as *const () as usize);
-    #[cfg(feature = "acacia-navigation3d")]
-    black_box(acacia_nav_bake_tiled_destroy as *const () as usize);
-    #[cfg(feature = "acacia-navigation3d")]
-    black_box(acacia_nav_bake_tiled_get_tile as *const () as usize);
     #[cfg(feature = "acacia-navigation")]
     black_box(acacia_nav_debug_get_flags as *const () as usize);
     #[cfg(feature = "acacia-navigation")]
@@ -6233,10 +6255,6 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_nav_get_area_cost as *const () as usize);
     #[cfg(feature = "acacia-navigation")]
     black_box(acacia_nav_set_area_cost as *const () as usize);
-    #[cfg(feature = "acacia-navigation3d")]
-    black_box(acacia_nav_world_register_tiled as *const () as usize);
-    #[cfg(feature = "acacia-navigation3d")]
-    black_box(acacia_nav_world_unregister_tiled as *const () as usize);
     #[cfg(feature = "acacia-networking")]
     black_box(acacia_net_acknowledge_input as *const () as usize);
     #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-networking"))]
@@ -6938,24 +6956,6 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_texture_atlas_sprite_id_for_name as *const () as usize);
     #[cfg(feature = "acacia-rendering2d")]
     black_box(acacia_texture_atlas_sprite_name_at as *const () as usize);
-    #[cfg(feature = "acacia-navigation3d")]
-    black_box(acacia_tiled_nav_create as *const () as usize);
-    #[cfg(feature = "acacia-navigation3d")]
-    black_box(acacia_tiled_nav_destroy as *const () as usize);
-    #[cfg(feature = "acacia-navigation3d")]
-    black_box(acacia_tiled_nav_find_path as *const () as usize);
-    #[cfg(feature = "acacia-navigation3d")]
-    black_box(acacia_tiled_nav_load_tile_from_bytes as *const () as usize);
-    #[cfg(feature = "acacia-navigation3d")]
-    black_box(acacia_tiled_nav_set_filesystem_source as *const () as usize);
-    #[cfg(feature = "acacia-navigation3d")]
-    black_box(acacia_tiled_nav_set_streaming_policy as *const () as usize);
-    #[cfg(feature = "acacia-navigation3d")]
-    black_box(acacia_tiled_nav_set_streaming_policy_with_retry as *const () as usize);
-    #[cfg(feature = "acacia-navigation3d")]
-    black_box(acacia_tiled_nav_tick_streaming as *const () as usize);
-    #[cfg(feature = "acacia-navigation3d")]
-    black_box(acacia_tiled_nav_unload_tile as *const () as usize);
     #[cfg(feature = "acacia-tilemap")]
     black_box(acacia_tilemap2d_cell_has_collision as *const () as usize);
     #[cfg(feature = "acacia-tilemap")]

@@ -3,20 +3,20 @@
 use super::{FFI_ERROR, FFI_FALSE, FFI_TRUE};
 use acacia_navigation3d::NavigationWorld3D;
 use acacia_navigation3d_ffi::{
-    acacia_nav_world_register_tiled, acacia_nav_world_unregister_tiled, acacia_tiled_nav_create,
-    acacia_tiled_nav_destroy,
+    acacia_nav3d_tiled_create, acacia_nav3d_tiled_destroy, acacia_nav3d_world_register_tiled,
+    acacia_nav3d_world_unregister_tiled,
 };
 
 #[test]
 fn nav_world_register_rejects_zero_handle() {
     // Calling without a world pointer also fails, but we expect the
     // handle-zero check to short-circuit before the world lookup.
-    assert_eq!(acacia_nav_world_register_tiled(0, 0), FFI_ERROR);
+    assert_eq!(acacia_nav3d_world_register_tiled(0, 0), FFI_ERROR);
 }
 
 #[test]
 fn nav_world_unregister_without_world_returns_false() {
-    assert_eq!(acacia_nav_world_unregister_tiled(42), FFI_ERROR);
+    assert_eq!(acacia_nav3d_world_unregister_tiled(42), FFI_ERROR);
 }
 
 /// End-to-end smoke: create a tiled mesh through the FFI, register it
@@ -27,13 +27,13 @@ fn nav_world_register_unregister_round_trip() {
     use acacia_ecs::world::World;
     use acacia_scripting_core::ffi::world_ptr::enter_world;
 
-    let h = acacia_tiled_nav_create(10.0, 0);
+    let h = acacia_nav3d_tiled_create(10.0, 0);
     assert_ne!(h, 0);
 
     let mut world = World::new();
     world.insert_resource(NavigationWorld3D::new());
     enter_world(&mut world, |scope| {
-        assert_eq!(acacia_nav_world_register_tiled(0, h), FFI_TRUE);
+        assert_eq!(acacia_nav3d_world_register_tiled(0, h), FFI_TRUE);
         scope.with_mut(|world| {
             let nav = world.get_resource::<NavigationWorld3D>().unwrap();
             assert!(
@@ -42,14 +42,14 @@ fn nav_world_register_unregister_round_trip() {
             );
         });
         // Re-registration under the same id overwrites and still returns true.
-        assert_eq!(acacia_nav_world_register_tiled(0, h), FFI_TRUE);
+        assert_eq!(acacia_nav3d_world_register_tiled(0, h), FFI_TRUE);
         // Unregistering returns true once.
-        assert_eq!(acacia_nav_world_unregister_tiled(0), FFI_TRUE);
+        assert_eq!(acacia_nav3d_world_unregister_tiled(0), FFI_TRUE);
         // Second unregister is a no-op (no entry to remove).
-        assert_eq!(acacia_nav_world_unregister_tiled(0), FFI_FALSE);
+        assert_eq!(acacia_nav3d_world_unregister_tiled(0), FFI_FALSE);
     })
     .expect("no world is bound");
-    acacia_tiled_nav_destroy(h);
+    acacia_nav3d_tiled_destroy(h);
 }
 
 #[test]
@@ -61,7 +61,7 @@ fn nav_world_register_rejects_unknown_handle() {
     world.insert_resource(NavigationWorld3D::new());
     enter_world(&mut world, |_| {
         // Handle u64::MAX is almost certainly not in the registry.
-        assert_eq!(acacia_nav_world_register_tiled(0, u64::MAX), FFI_ERROR);
+        assert_eq!(acacia_nav3d_world_register_tiled(0, u64::MAX), FFI_ERROR);
     })
     .expect("no world is bound");
 }

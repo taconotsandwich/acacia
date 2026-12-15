@@ -10,7 +10,7 @@ use acacia_scripting_core::{FfiVec3, report};
 /// `tile_size` is not strictly positive.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_tiled_nav_create(tile_size: f32, agent_type_id: u32) -> u64 {
+pub extern "C" fn acacia_nav3d_tiled_create(tile_size: f32, agent_type_id: u32) -> u64 {
     if tile_size.partial_cmp(&0.0) != Some(std::cmp::Ordering::Greater) {
         set_last_error("tile_size must be > 0");
         return 0;
@@ -22,7 +22,7 @@ pub extern "C" fn acacia_tiled_nav_create(tile_size: f32, agent_type_id: u32) ->
 /// is invalid.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_tiled_nav_destroy(handle: u64) {
+pub extern "C" fn acacia_nav3d_tiled_destroy(handle: u64) {
     if handle == 0 {
         return;
     }
@@ -39,7 +39,7 @@ pub extern "C" fn acacia_tiled_nav_destroy(handle: u64) {
 /// Unless `len` is zero, `bytes` must point to `len` readable bytes.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_tiled_nav_load_tile_from_bytes(handle: u64, bytes: *const u8, len: u32) -> i32 {
+pub unsafe extern "C" fn acacia_nav3d_tiled_load_tile_from_bytes(handle: u64, bytes: *const u8, len: u32) -> i32 {
     if handle == 0 {
         return ERROR_INVALID_ARG;
     }
@@ -70,7 +70,7 @@ pub unsafe extern "C" fn acacia_tiled_nav_load_tile_from_bytes(handle: u64, byte
 /// handle is invalid.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_tiled_nav_unload_tile(handle: u64, x: i32, z: i32) -> u8 {
+pub extern "C" fn acacia_nav3d_tiled_unload_tile(handle: u64, x: i32, z: i32) -> u8 {
     if handle == 0 {
         set_last_error("tiled navmesh handle must not be zero");
         return FFI_ERROR;
@@ -97,7 +97,7 @@ pub extern "C" fn acacia_tiled_nav_unload_tile(handle: u64, x: i32, z: i32) -> u
 /// be null (skipped).
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_tiled_nav_find_path(
+pub unsafe extern "C" fn acacia_nav3d_tiled_find_path(
     handle: u64,
     start: FfiVec3,
     goal: FfiVec3,
