@@ -84,8 +84,8 @@ pub fn ik_solve(
             variable.default_value = Some(GraphValue::Vec3(*target));
         }
     }
-    let lowered = check(&reduced, &mut GraphDiagnostics::new())
-        .map_err(|failure| IkSolveError::Validation(Box::new(failure)))?;
+    let lowered =
+        check(&reduced, &mut GraphDiagnostics::new()).map_err(|failure| IkSolveError::Validation(Box::new(failure)))?;
     let graph = compile_descriptor(&lowered.descriptor)?;
     let context = EvalContext {
         sampling: Default::default(),

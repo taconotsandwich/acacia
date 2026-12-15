@@ -64,10 +64,13 @@ impl RenderFeatureConstructorRegistry {
     pub fn register(
         &mut self,
         id: &'static str,
-        constructor: impl Fn(&Table, RendererContext) -> Result<Box<dyn RenderFeature>, Box<dyn std::error::Error + Send + Sync>>
-            + Send
-            + Sync
-            + 'static,
+        constructor: impl Fn(
+            &Table,
+            RendererContext,
+        ) -> Result<Box<dyn RenderFeature>, Box<dyn std::error::Error + Send + Sync>>
+        + Send
+        + Sync
+        + 'static,
     ) {
         self.constructors.insert(id, Box::new(constructor));
     }

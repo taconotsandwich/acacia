@@ -634,8 +634,6 @@ crates/acacia-script-cs/tests/script_lifecycle/terrain_settings.rs	-	1
 crates/acacia-script-fields/src/field_map/container/parse.rs	-	2
 crates/acacia-script-fields/src/field_map/container/validate.rs	-	2
 crates/acacia-script-fields/src/field_map/resource/loading.rs	-	2
-crates/acacia-script-fields/src/field_map/resource/lookup.rs	-	1
-crates/acacia-script-fields/src/field_map/resource/metadata.rs	-	3
 crates/acacia-script-fields/src/field_map/resource/registration.rs	-	3
 crates/acacia-script-fields/src/reference_table/network/errors.rs	-	3
 crates/acacia-script-fields/src/reference_table/network/field.rs	-	1

@@ -118,16 +118,16 @@ impl AnimatorPreviewing for EditorSession {
                 return Err(AnimationInspectionError::RunsInPlay { graph });
             }
             let project = self.project_path().to_owned();
-            let store: Result<Arc<ProjectImportStore>, Arc<dyn std::error::Error + Send + Sync>> =
-                if project.is_empty() {
-                    Err(Arc::from(Box::<dyn std::error::Error + Send + Sync>::from(
-                        "no project is open",
-                    )))
-                } else {
-                    ProjectImportStore::open(Path::new(&project))
-                        .map(Arc::new)
-                        .map_err(|error| Arc::new(error) as Arc<dyn std::error::Error + Send + Sync>)
-                };
+            let store: Result<Arc<ProjectImportStore>, Arc<dyn std::error::Error + Send + Sync>> = if project.is_empty()
+            {
+                Err(Arc::from(Box::<dyn std::error::Error + Send + Sync>::from(
+                    "no project is open",
+                )))
+            } else {
+                ProjectImportStore::open(Path::new(&project))
+                    .map(Arc::new)
+                    .map_err(|error| Arc::new(error) as Arc<dyn std::error::Error + Send + Sync>)
+            };
             let preview = AnimationPreview::open(graph, |server| {
                 let store = store
                     .as_ref()

@@ -86,7 +86,11 @@ fn failed_preparation_cleans_up_registered_services() {
     }));
     let error = result.err().expect("preparation must fail startup");
     assert!(matches!(error, AppPreparationError::StartupAndShutdown { .. }));
-    assert!(std::error::Error::source(&error).and_then(std::error::Error::source).is_some());
+    assert!(
+        std::error::Error::source(&error)
+            .and_then(std::error::Error::source)
+            .is_some()
+    );
     assert!(error.to_string().contains("service setup failed"));
     assert!(error.to_string().contains("cleanup failed"));
     assert_eq!(shutdowns.load(std::sync::atomic::Ordering::SeqCst), 1);

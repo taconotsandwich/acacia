@@ -5,9 +5,7 @@ use acacia_ecs::Resource;
 use crate::{WindowId, WindowInputFrame, WindowKeyPress};
 
 mod context;
-pub use context::{
-    WindowContextMenuError, WindowContextMenuId, WindowContextMenuRequest, WindowContextMenuResult,
-};
+pub use context::{WindowContextMenuError, WindowContextMenuId, WindowContextMenuRequest, WindowContextMenuResult};
 
 /// An application command shortcut, using the window input control names.
 #[derive(Debug, Clone, PartialEq, Eq)]

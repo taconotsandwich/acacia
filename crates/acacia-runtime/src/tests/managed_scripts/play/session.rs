@@ -154,7 +154,10 @@ fn managed_play_administration_rejects_reentrant_world_context() {
     acacia_script_cs::ffi::world_ptr::enter_world(&mut world, |scope| {
         scope.with_mut(|world| {
             let error = invoke_managed_play_administration(world, world_context_probe).unwrap_err();
-            assert!(matches!(error, crate::ManagedPlayShutdownError::WorldContextUnavailable));
+            assert!(matches!(
+                error,
+                crate::ManagedPlayShutdownError::WorldContextUnavailable
+            ));
             assert_eq!(
                 error.to_string(),
                 "managed play administration could not enter the world context"

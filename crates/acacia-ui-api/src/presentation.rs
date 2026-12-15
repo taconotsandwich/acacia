@@ -67,7 +67,10 @@ impl UiCollectionKey {
     }
 
     /// Encodes an optional collection key into `writer`.
-    pub fn write_option(key: Option<&Self>, writer: &mut UiMessageWriter) -> Result<UiOptionCollectionKey, AbiDecodeError> {
+    pub fn write_option(
+        key: Option<&Self>,
+        writer: &mut UiMessageWriter,
+    ) -> Result<UiOptionCollectionKey, AbiDecodeError> {
         Ok(match key {
             Some(key) => UiOptionCollectionKey::some(key.write(writer)?),
             None => UiOptionCollectionKey::none(),

@@ -178,7 +178,9 @@ impl std::fmt::Display for StartupFailure {
 
 impl std::error::Error for StartupFailure {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        self.source.as_deref().map(|error| error as &(dyn std::error::Error + 'static))
+        self.source
+            .as_deref()
+            .map(|error| error as &(dyn std::error::Error + 'static))
     }
 }
 

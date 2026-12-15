@@ -6,8 +6,8 @@ use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_events::EngineEventQueue;
 use acacia_ui_api::{
-    AbiDecodeError, AbiType, UiCommandResult, UiCommandResultValue, UiCommandResultValueData, UiDirectResult, UiElementId,
-    UiListenerHostKind, UiListenerId, UiMessage, UiMessageRootKind, UiMessageWriter, UiPropertyValue,
+    AbiDecodeError, AbiType, UiCommandResult, UiCommandResultValue, UiCommandResultValueData, UiDirectResult,
+    UiElementId, UiListenerHostKind, UiListenerId, UiMessage, UiMessageRootKind, UiMessageWriter, UiPropertyValue,
     UiPropertyValueData, UiRange, UiSliceRef,
 };
 use acacia_ui_mount::{
@@ -98,7 +98,10 @@ fn execute(world: &World, input: &[u8]) -> Result<(Vec<UiCommandResult>, UiMessa
 }
 
 /// The `DirectResult` message answering `results`, owning every byte they name.
-pub(super) fn direct_result(mut results: Vec<UiCommandResult>, arena: &UiMessageArena) -> Result<Vec<u8>, AbiDecodeError> {
+pub(super) fn direct_result(
+    mut results: Vec<UiCommandResult>,
+    arena: &UiMessageArena,
+) -> Result<Vec<u8>, AbiDecodeError> {
     let mut writer = UiMessageWriter::new(UiMessageRootKind::DirectResult);
     for result in &mut results {
         let value = match result.value.data()? {

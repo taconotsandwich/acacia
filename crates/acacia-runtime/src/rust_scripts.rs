@@ -124,7 +124,7 @@ mod wiring {
 
     fn register_linked_zone_schemas(app: &mut App) -> Result<(), super::NativeScriptHostError> {
         let schemas = acacia_scripting_core::zone_schema_records::collect_zone_schemas()
-            .map_err(|err| super::NativeScriptHostError::ZoneSchemaCollect(err.to_string()))?;
+            .map_err(super::NativeScriptHostError::ZoneSchemaCollect)?;
         register_zone_declarations(app, schemas)
     }
 
@@ -211,7 +211,7 @@ mod wiring {
 
         let native_reference_fields = registry
             .script_reference_fields()
-            .map_err(|error| super::NativeScriptHostError::ReferenceMetadata(error.to_string()))?;
+            .map_err(super::NativeScriptHostError::ReferenceMetadata)?;
         let mut reference_fields = app
             .world
             .get_resource::<ScriptReferenceFieldRegistry>()
@@ -279,7 +279,7 @@ mod wiring {
         #[cfg(feature = "acacia-networking")]
         app.world.insert_resource(
             acacia_net::replication::script::NativeScriptReplication::new(handle.clone())
-                .map_err(|error| super::NativeScriptHostError::Replication(error.to_string()))?,
+                .map_err(super::NativeScriptHostError::Replication)?,
         );
         install_native_script_teardown_observer(&mut app.world, handle.clone());
         install_native_script_activity_observer(&mut app.world, handle.clone());
@@ -619,12 +619,12 @@ pub enum NativeScriptHostError {
     #[error("invalid native Rust-script registration: {0}")]
     Registration(#[source] acacia_script_rs::RegistryError),
     #[error("invalid native Rust zone override schema: {0}")]
-    ZoneSchemaCollect(String),
+    ZoneSchemaCollect(#[source] acacia_scripting_core::zone_schema_records::ZoneSchemaError),
     #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
     #[error("invalid native Rust zone override registration: {0}")]
     ZoneSchemaRegister(#[source] acacia_zone::ZoneError),
     #[error("native Rust-script reference metadata is invalid: {0}")]
-    ReferenceMetadata(String),
+    ReferenceMetadata(#[source] acacia_script_rs::ScriptReferenceFieldError),
     #[error("native Rust-script reference metadata is invalid: {0}")]
     ReferenceRegistry(#[source] acacia_script_fields::ScriptReferenceRegistryError),
     #[error("failed to register native Rust-script components: {0}")]
@@ -633,7 +633,7 @@ pub enum NativeScriptHostError {
     AccessResolution(#[source] acacia_script_rs::AccessResolveError),
     #[cfg(feature = "acacia-networking")]
     #[error("{0}")]
-    Replication(String),
+    Replication(#[source] acacia_net::replication::script::NativeScriptReplicationError),
     #[error("failed to attach {count} authored native Rust script(s): {details}")]
     AttachFailed { count: usize, details: String },
 }

@@ -73,10 +73,7 @@ fn color_grading_mode_from_settings(
         0 => Ok(ColorGradingMode::Off),
         1 => Ok(ColorGradingMode::Simple),
         2 => Err("setting \"mode\" uses unsupported LUT color grading".into()),
-        value => Err(format!(
-            "setting \"mode\" must be 0 (Off) or 1 (Simple); got unsupported value {value}"
-        )
-        .into()),
+        value => Err(format!("setting \"mode\" must be 0 (Off) or 1 (Simple); got unsupported value {value}").into()),
     }
 }
 
@@ -89,10 +86,7 @@ fn anti_aliasing_mode_from_settings(
         0 => Ok(AntiAliasingMode::None),
         1 => Ok(AntiAliasingMode::Fxaa),
         2 => Err("setting \"mode\" uses unsupported SMAA".into()),
-        value => Err(format!(
-            "setting \"mode\" must be 0 (None) or 1 (Fxaa); got unsupported value {value}"
-        )
-        .into()),
+        value => Err(format!("setting \"mode\" must be 0 (None) or 1 (Fxaa); got unsupported value {value}").into()),
     }
 }
 

@@ -18,10 +18,10 @@ use acacia_events::{
     u64_to_entity,
 };
 use acacia_ui_api::{
-    AbiDecodeError, AbiType, UI_ABI_MAX_ACTION_COUNT, UiActionBatch, UiActionCommand, UiActionCursor, UiActionCursorOverrun,
-    UiActionDrag, UiActionEvent, UiActionModifiers, UiActionPayload, UiActionPayloadData, UiActionReadError,
-    UiActionReadErrorData, UiCollectionKey, UiDispatchPhase, UiElementId, UiEventKey, UiEventPhase, UiEventSet,
-    UiMessageRootKind, UiMessageWriter, UiOptionActionReadError, UiOptionCollectionKey, UiOptionElementId,
+    AbiDecodeError, AbiType, UI_ABI_MAX_ACTION_COUNT, UiActionBatch, UiActionCommand, UiActionCursor,
+    UiActionCursorOverrun, UiActionDrag, UiActionEvent, UiActionModifiers, UiActionPayload, UiActionPayloadData,
+    UiActionReadError, UiActionReadErrorData, UiCollectionKey, UiDispatchPhase, UiElementId, UiEventKey, UiEventPhase,
+    UiEventSet, UiMessageRootKind, UiMessageWriter, UiOptionActionReadError, UiOptionCollectionKey, UiOptionElementId,
     UiOptionValue, UiSliceRef, UiStringRef, UiValue, UiValueData,
 };
 
@@ -815,7 +815,11 @@ pub fn action_batch<'a>(
     })
 }
 
-fn error_batch(first: UiActionCursor, next: UiActionCursor, error: UiActionReadErrorData) -> Result<Vec<u8>, AbiDecodeError> {
+fn error_batch(
+    first: UiActionCursor,
+    next: UiActionCursor,
+    error: UiActionReadErrorData,
+) -> Result<Vec<u8>, AbiDecodeError> {
     UiMessageWriter::new(UiMessageRootKind::ActionBatch).finish(&UiActionBatch {
         first_cursor: first,
         next_cursor: next,
@@ -851,7 +855,11 @@ fn rewrite_payload(
     Ok(UiActionPayload::new(data))
 }
 
-pub fn rewrite_str(text: UiStringRef, arena: &[u8], writer: &mut UiMessageWriter) -> Result<UiStringRef, AbiDecodeError> {
+pub fn rewrite_str(
+    text: UiStringRef,
+    arena: &[u8],
+    writer: &mut UiMessageWriter,
+) -> Result<UiStringRef, AbiDecodeError> {
     if text.is_empty() {
         return Ok(UiStringRef::EMPTY);
     }

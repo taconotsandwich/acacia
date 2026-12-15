@@ -56,7 +56,9 @@ pub enum ManagedScriptDetachError {
     SlotEntityMismatch { entity_bits: u64, script_type_id: u64 },
     #[error("managed script is no longer live before detach entity={entity_bits:#x} type={script_type_id:#x}")]
     NoLongerLive { entity_bits: u64, script_type_id: u64 },
-    #[error("managed script attachment identity changed before detach entity={entity_bits:#x} type={script_type_id:#x}")]
+    #[error(
+        "managed script attachment identity changed before detach entity={entity_bits:#x} type={script_type_id:#x}"
+    )]
     AttachmentIdentityChanged { entity_bits: u64, script_type_id: u64 },
     #[error("managed script placeholder became live before cleanup entity={entity_bits:#x} type={script_type_id:#x}")]
     PlaceholderBecameLive { entity_bits: u64, script_type_id: u64 },
@@ -105,7 +107,7 @@ pub enum ManagedPlayShutdownError {
     #[error("failed to stop managed play network session: {0}")]
     StopNetworkSession(#[source] acacia_net::NetError),
     #[error("failed to stop standalone managed play sessions: {0}")]
-    StopStandaloneSessions(String),
+    StopStandaloneSessions(#[source] acacia_scripting_core::dispatch::ManagedPlayError),
     #[cfg(feature = "acacia-http-server")]
     #[error("failed to stop managed play HTTP server: {0}")]
     StopHttpServer(#[source] acacia_http_server::HttpError),

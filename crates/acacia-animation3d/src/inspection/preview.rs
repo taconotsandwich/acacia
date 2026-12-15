@@ -29,10 +29,16 @@ const LOAD_POLL: Duration = Duration::from_millis(1);
 pub enum AnimationPreviewError {
     Mount(Arc<dyn std::error::Error + Send + Sync>),
     NotImported(AssetId),
-    Failed { asset: AssetId, detail: String },
+    Failed {
+        asset: AssetId,
+        detail: String,
+    },
     /// The asset's bytes do not decode, as when an older engine wrote its
     /// imported output under the same import action.
-    Undecodable { asset: AssetId, detail: String },
+    Undecodable {
+        asset: AssetId,
+        detail: String,
+    },
 }
 
 impl fmt::Display for AnimationPreviewError {

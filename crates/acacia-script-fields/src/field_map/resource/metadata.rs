@@ -40,9 +40,7 @@ impl FieldMapResource {
         let result = (|| {
             for entry in self.entries.values() {
                 if entry.layout_fingerprint == 0 {
-                    return Err(FieldMapMetadataError::ReservedZeroPacketLayoutFingerprint {
-                        type_id: entry.type_id,
-                    });
+                    return Err(FieldMapMetadataError::ReservedZeroPacketLayoutFingerprint { type_id: entry.type_id });
                 }
                 let (computed_layout_id, signature) = script_packet_layout_fingerprint(entry)?;
                 if computed_layout_id != entry.layout_fingerprint {
@@ -75,8 +73,7 @@ impl FieldMapResource {
                 } else {
                     signatures.insert(entry.layout_fingerprint, (entry.type_id, signature));
                 }
-                let fields =
-                    DeterministicFieldIds::from_blob(entry).map_err(FieldMapMetadataError::PacketFieldIds)?;
+                let fields = DeterministicFieldIds::from_blob(entry).map_err(FieldMapMetadataError::PacketFieldIds)?;
                 layout_ids.insert(entry.type_id, entry.layout_fingerprint);
                 packet_fields.insert(entry.type_id, fields);
             }
@@ -253,7 +250,8 @@ impl FieldMapResource {
                     })?;
                 if layout_fingerprint != expected_fingerprint {
                     return Err(invalid_registration(format!(
-                        "runtime script {name:?} uses layout fingerprint {layout_fingerprint:#018x}, but paired metadata requires {expected_fingerprint:#018x}"
+                        "runtime script {name:?} uses layout fingerprint {layout_fingerprint:#018x}, \
+                         but paired metadata requires {expected_fingerprint:#018x}"
                     )));
                 }
                 Ok(())

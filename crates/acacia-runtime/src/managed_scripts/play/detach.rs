@@ -242,7 +242,9 @@ fn ensure_no_live_managed_script_slots(world: &acacia_ecs::World) -> Result<(), 
     Ok(())
 }
 
-pub(super) fn drain_managed_reference_handles(world: &mut acacia_ecs::World) -> Result<usize, ManagedScriptDetachError> {
+pub(super) fn drain_managed_reference_handles(
+    world: &mut acacia_ecs::World,
+) -> Result<usize, ManagedScriptDetachError> {
     let mut result = None;
     super::super::run_registered_script_dispatch_scope(world, |world| {
         result = Some(

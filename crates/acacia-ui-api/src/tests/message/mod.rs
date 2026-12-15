@@ -190,7 +190,10 @@ fn a_misaligned_list_is_rejected() {
     let aligned = UiSliceRef::<UiCollectionKey>::new(view.header().arena_offset, 1);
     assert_eq!(view.element(aligned, 0), Ok(UiCollectionKey::integer(4)));
     let misaligned = UiSliceRef::<UiCollectionKey>::new(view.header().arena_offset + 4, 1);
-    assert!(matches!(view.element(misaligned, 0), Err(AbiDecodeError::Misaligned { .. })));
+    assert!(matches!(
+        view.element(misaligned, 0),
+        Err(AbiDecodeError::Misaligned { .. })
+    ));
 }
 
 #[test]
@@ -200,7 +203,10 @@ fn reading_past_a_list_is_rejected() {
     let bytes = message(&arena);
     let view = UiMessage::parse(&bytes).expect("the message should validate");
     let list = UiSliceRef::<UiCollectionKey>::new(view.header().arena_offset, 1);
-    assert!(matches!(view.element(list, 1), Err(AbiDecodeError::ArenaOutOfBounds { .. })));
+    assert!(matches!(
+        view.element(list, 1),
+        Err(AbiDecodeError::ArenaOutOfBounds { .. })
+    ));
     assert_eq!(view.list(list), Ok(vec![UiCollectionKey::integer(4)]));
 }
 

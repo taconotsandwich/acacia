@@ -81,11 +81,13 @@ impl<T: AbiType> UiSliceRef<T> {
 
     /// Total byte length of the referenced elements, rejecting overflow.
     pub fn byte_len(self) -> Result<u32, AbiDecodeError> {
-        self.count.checked_mul(T::ABI_SIZE).ok_or(AbiDecodeError::LimitExceeded {
-            what: "UiSliceRef.count",
-            count: u64::from(self.count),
-            limit: u32::MAX / T::ABI_SIZE.max(1),
-        })
+        self.count
+            .checked_mul(T::ABI_SIZE)
+            .ok_or(AbiDecodeError::LimitExceeded {
+                what: "UiSliceRef.count",
+                count: u64::from(self.count),
+                limit: u32::MAX / T::ABI_SIZE.max(1),
+            })
     }
 }
 

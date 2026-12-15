@@ -57,7 +57,10 @@ fn reload_staging_rejects_live_storage_without_type_registry() {
         Err(error) => error,
     };
 
-    assert!(matches!(error, crate::ManagedScriptDetachError::MissingScriptTypeRegistry));
+    assert!(matches!(
+        error,
+        crate::ManagedScriptDetachError::MissingScriptTypeRegistry
+    ));
     assert_eq!(error.to_string(), "no managed script type registry is loaded");
     assert!(world.get_component::<PendingScriptFields>(entity).is_none());
     assert_eq!(

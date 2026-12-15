@@ -1,8 +1,8 @@
 //! Codec, layout, and validation behaviour of the ABI spine.
 
 use crate::abi::{
-    ABI_OPTION_RECORD_LIMIT, ABI_OPTION_VALUE_LIMIT, AbiEnum, AbiDecodeError, AbiRecord, AbiType, AbiUnion, UiBool, UiBool8,
-    UiExtent, UiReserved32, UiUnitScalar, abi_align_up, abi_is_zeroed, abi_max, abi_max_align,
+    ABI_OPTION_RECORD_LIMIT, ABI_OPTION_VALUE_LIMIT, AbiDecodeError, AbiEnum, AbiRecord, AbiType, AbiUnion, UiBool,
+    UiBool8, UiExtent, UiReserved32, UiUnitScalar, abi_align_up, abi_is_zeroed, abi_max, abi_max_align,
 };
 use crate::arena::{UiSliceRef, UiStringRef};
 use crate::ids::{UiCommandId, UiElementId};
@@ -69,7 +69,10 @@ fn constrained_scalars_reject_values_outside_their_range() {
         UiBool::abi_read(&2u32.to_le_bytes()),
         Err(AbiDecodeError::NotBoolean { .. })
     ));
-    assert!(matches!(UiBool8::abi_read(&[2]), Err(AbiDecodeError::NotBoolean { .. })));
+    assert!(matches!(
+        UiBool8::abi_read(&[2]),
+        Err(AbiDecodeError::NotBoolean { .. })
+    ));
     assert!(matches!(
         UiReserved32::abi_read(&1u32.to_le_bytes()),
         Err(AbiDecodeError::ReservedNotZero { .. })

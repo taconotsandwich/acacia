@@ -424,11 +424,7 @@ fn verify_refreshed_bytes_before_prepare(world: &mut World) -> Result<(), Box<dy
         .get()
         .ok_or("tracked asset was not loaded before scene preparation")?;
     if loaded.bytes != b"v2" {
-        return Err(format!(
-            "tracked asset kept stale bytes {:?} instead of v2",
-            loaded.bytes
-        )
-        .into());
+        return Err(format!("tracked asset kept stale bytes {:?} instead of v2", loaded.bytes).into());
     }
     world.resource_mut::<PrepareCounter>().0 += 1;
     Ok(())
