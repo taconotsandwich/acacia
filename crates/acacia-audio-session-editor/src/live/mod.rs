@@ -15,9 +15,15 @@ pub enum LiveError {
     ThreadStopped,
     NoProjectOpen,
     SessionUnavailable,
-    InvalidSessionId { raw: String, detail: String },
+    InvalidSessionId { raw: String, source: uuid::Error },
     Inspection(AudioInspectionError),
     Editor(String),
+}
+
+impl From<std::io::Error> for LiveError {
+    fn from(error: std::io::Error) -> Self {
+        Self::ThreadSpawn(error)
+    }
 }
 
 impl From<AudioInspectionError> for LiveError {
@@ -36,7 +42,9 @@ impl fmt::Display for LiveError {
             Self::ThreadStopped => write!(f, "The live audio thread has stopped."),
             Self::NoProjectOpen => write!(f, "No project is open."),
             Self::SessionUnavailable => write!(f, "The Play inspection session is unavailable."),
-            Self::InvalidSessionId { raw, detail } => write!(f, "Invalid Play inspection session id '{raw}': {detail}"),
+            Self::InvalidSessionId { raw, source } => {
+                write!(f, "Invalid Play inspection session id '{raw}': {source}")
+            }
             Self::Inspection(error) => write!(f, "{error}"),
             Self::Editor(message) => write!(f, "{message}"),
         }
@@ -47,6 +55,7 @@ impl std::error::Error for LiveError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
             Self::ThreadSpawn(error) => Some(error),
+            Self::InvalidSessionId { source, .. } => Some(source),
             Self::Inspection(error) => Some(error),
             _ => None,
         }

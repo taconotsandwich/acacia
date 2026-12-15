@@ -7,7 +7,7 @@ use std::collections::HashSet;
 use std::fmt;
 
 use acacia_app::SettingsProvider;
-use acacia_audio::AudioConfig;
+use acacia_audio::{AudioConfig, AudioError};
 use acacia_bindgen::audio_bus_gen::{AudioBusEntry, load_audio_bus_config};
 use acacia_editor_rs::EditorContext;
 use serde::de::DeserializeOwned;
@@ -118,9 +118,9 @@ pub fn parse_document<D: DeserializeOwned>(text: &str) -> Result<D, Diagnostic> 
 }
 
 /// Decode `text` as a `D` and hold it to `validate`, as the importer will.
-pub fn parse_valid<D: DeserializeOwned, E: fmt::Display>(
+pub fn parse_valid<D: DeserializeOwned>(
     text: &str,
-    validate: impl FnOnce(&D) -> Result<(), E>,
+    validate: impl FnOnce(&D) -> Result<(), AudioError>,
 ) -> Result<D, Diagnostic> {
     let document = parse_document(text)?;
     validate(&document).map_err(|error| Diagnostic::error(None, error.to_string()))?;

@@ -48,7 +48,8 @@ impl EditorWindow for SpatialWindow {
             let template = material_template(&name);
             window
                 .deck
-                .create_and_open(gui, &name, &template, "New Surface Material")
+                .create_and_open(gui, &name, &template, "New Surface Material")?;
+            Ok(())
         })
         .map_err(|error| error.to_string())?;
         DocumentDeck::on_hub_button(gui, OPEN_REFLECTIONS, STATUS, |window, gui| {
@@ -56,18 +57,19 @@ impl EditorWindow for SpatialWindow {
                 Some(asset) => (asset.id, asset.path),
                 None => create_asset(REFLECT_NAME, &reflect_template(), "New Reflection Settings")?,
             };
-            window.deck.open_asset(gui, &id, &path)
+            window.deck.open_asset(gui, &id, &path)?;
+            Ok(())
         })
         .map_err(|error| error.to_string())?;
         DocumentDeck::on_hub_button(gui, CHECK_WORLD, DIAGNOSTICS, |_window, gui| {
-            let report = format_diagnostics(&diagnose_open_world().map_err(|error| error.to_string())?);
+            let report = format_diagnostics(&diagnose_open_world()?);
             let Some(presentation) = gui.presentation()? else {
                 return Ok(());
             };
             if let Some(element) = presentation.find_element(DIAGNOSTICS)? {
                 presentation.set_text(element, &report)?;
             }
-            Ok::<_, String>(())
+            Ok(())
         })
         .map_err(|error| error.to_string())
     }

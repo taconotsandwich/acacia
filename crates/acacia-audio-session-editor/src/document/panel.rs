@@ -14,6 +14,7 @@ use super::check::Diagnostic;
 use super::session::DocumentSession;
 use crate::catalog::CatalogError;
 use crate::live::LiveError;
+use acacia_audio::AudioError;
 
 /// Failure when presenting an audio panel, handling a UI action, or parsing form input.
 #[derive(Debug)]
@@ -21,17 +22,11 @@ pub enum PanelError {
     Document(DocumentError),
     Catalog(CatalogError),
     Live(LiveError),
+    Audio(AudioError),
     MissingElement { id: String },
     Ui(String),
     InvalidFieldValue { value: String, expected: String },
     InvalidInput(String),
-    Other(Box<dyn std::error::Error + Send + Sync>),
-}
-
-impl PanelError {
-    pub fn other(error: impl std::error::Error + Send + Sync + 'static) -> Self {
-        Self::Other(Box::new(error))
-    }
 }
 
 impl From<DocumentError> for PanelError {
@@ -52,16 +47,22 @@ impl From<LiveError> for PanelError {
     }
 }
 
+impl From<AudioError> for PanelError {
+    fn from(error: AudioError) -> Self {
+        Self::Audio(error)
+    }
+}
+
 impl fmt::Display for PanelError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Document(error) => write!(f, "{error}"),
             Self::Catalog(error) => write!(f, "{error}"),
             Self::Live(error) => write!(f, "{error}"),
+            Self::Audio(error) => write!(f, "{error}"),
             Self::MissingElement { id } => write!(f, "The panel document has no element '{id}'"),
             Self::Ui(message) | Self::InvalidInput(message) => write!(f, "{message}"),
             Self::InvalidFieldValue { value, expected } => write!(f, "'{value}' is not {expected}."),
-            Self::Other(error) => write!(f, "{error}"),
         }
     }
 }
@@ -72,7 +73,7 @@ impl std::error::Error for PanelError {
             Self::Document(error) => Some(error),
             Self::Catalog(error) => Some(error),
             Self::Live(error) => Some(error),
-            Self::Other(error) => Some(error.as_ref()),
+            Self::Audio(error) => Some(error),
             _ => None,
         }
     }

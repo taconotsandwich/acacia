@@ -21,7 +21,7 @@ pub use check::{
     parse_document, parse_valid, project_bus_names,
 };
 pub use check::{checked_path, project_buses};
-pub use deck::{CHROME_ACTIONS, DocumentDeck};
+pub use deck::{CHROME_ACTIONS, DocumentDeck, HubButtonAction};
 pub use error::DocumentError;
 pub use host::{FieldEdit, UndoGroup};
 pub use panel::{

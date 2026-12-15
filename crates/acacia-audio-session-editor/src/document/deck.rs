@@ -64,6 +64,9 @@ pub struct DocumentDeck {
     home: Option<&'static str>,
 }
 
+/// Callback run by [`DocumentDeck::on_hub_button`].
+pub type HubButtonAction<T> = fn(&mut T, &EditorGui<T>) -> Result<(), Box<dyn std::error::Error + Send + Sync>>;
+
 impl DocumentDeck {
     /// Binds an editable text field `id` to store typed strings via `write`.
     pub fn bind_text<T: EditorWindow>(
@@ -81,11 +84,11 @@ impl DocumentDeck {
     }
 
     /// Binds a hub button `id`, showing any returned error in `status_id`.
-    pub fn on_hub_button<T: EditorWindow, E: std::fmt::Display + 'static>(
+    pub fn on_hub_button<T: EditorWindow>(
         gui: &EditorGui<T>,
         id: &str,
         status_id: &'static str,
-        run: fn(&mut T, &EditorGui<T>) -> Result<(), E>,
+        run: HubButtonAction<T>,
     ) -> Result<(), DocumentError> {
         gui.on_action(id, move |window, gui, action| {
             if action.event.what() != (UiEventId::Click, UiEventPhase::End) {
@@ -112,7 +115,10 @@ impl DocumentDeck {
         id: &str,
         status_id: &'static str,
     ) -> Result<(), DocumentError> {
-        Self::on_hub_button(gui, id, status_id, |_, _| EditorWindows::open::<W>().map(|_| ()))
+        Self::on_hub_button(gui, id, status_id, |_, _| {
+            EditorWindows::open::<W>()?;
+            Ok(())
+        })
     }
 
     /// Creates a new document asset via [`super::session::create_asset`] and opens it in `self`.

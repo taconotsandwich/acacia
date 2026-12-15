@@ -232,9 +232,9 @@ impl LiveLink {
         };
         let parsed = raw
             .parse::<PlaySessionId>()
-            .map_err(|err| super::LiveError::InvalidSessionId {
+            .map_err(|source| super::LiveError::InvalidSessionId {
                 raw: raw.into(),
-                detail: err.to_string(),
+                source,
             })?;
         self.state.inner.borrow_mut().session = Some(parsed);
         Ok(Some(parsed))

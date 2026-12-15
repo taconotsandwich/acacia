@@ -54,10 +54,12 @@ impl EditorWindow for AudioWindow {
             Ok(())
         })?;
         hub_button(gui, "audio-new-event", |window, gui| {
-            window.create_document(gui, "New Audio Event", event::event_template)
+            window.create_document(gui, "New Audio Event", event::event_template)?;
+            Ok(())
         })?;
         hub_button(gui, "audio-new-snapshot", |window, gui| {
-            window.create_document(gui, "New Audio Snapshot", event::snapshot_template)
+            window.create_document(gui, "New Audio Snapshot", event::snapshot_template)?;
+            Ok(())
         })?;
         graph_buttons(gui)?;
         hub_opens::<AudioMixerWindow>(gui, "audio-open-mixer")?;
@@ -123,11 +125,9 @@ impl AudioWindow {
         gui: &EditorGui<Self>,
         label: &str,
         template: fn(&str) -> String,
-    ) -> Result<(), String> {
+    ) -> Result<(), document::DocumentError> {
         let name = self.new_name.trim().to_string();
-        self.deck
-            .create_and_open(gui, &name, &template(&name), label)
-            .map_err(|error| error.to_string())
+        self.deck.create_and_open(gui, &name, &template(&name), label)
     }
 }
 
@@ -149,14 +149,12 @@ fn live_line(live: &LiveLink) -> String {
 #[cfg(feature = "graph")]
 fn graph_buttons(gui: &EditorGui<AudioWindow>) -> Result<(), String> {
     hub_button(gui, "audio-new-graph", |window, _| {
-        acacia_audio_media_editor::graph::create_graph(window.new_name.trim())
-            .map(|_| ())
-            .map_err(|error| error.to_string())
+        acacia_audio_media_editor::graph::create_graph(window.new_name.trim())?;
+        Ok(())
     })?;
     hub_button(gui, "audio-new-empty-graph", |window, _| {
-        acacia_audio_media_editor::graph::create_empty_graph(window.new_name.trim())
-            .map(|_| ())
-            .map_err(|error| error.to_string())
+        acacia_audio_media_editor::graph::create_empty_graph(window.new_name.trim())?;
+        Ok(())
     })?;
     hub_opens::<acacia_audio_media_editor::graph::AudioGraphWindow>(gui, "audio-open-graph")
 }
@@ -167,7 +165,7 @@ fn graph_buttons(gui: &EditorGui<AudioWindow>) -> Result<(), String> {
 fn graph_buttons(gui: &EditorGui<AudioWindow>) -> Result<(), String> {
     for id in ["audio-new-graph", "audio-new-empty-graph", "audio-open-graph"] {
         hub_button(gui, id, |_, _| {
-            Err("Audio graphs need an editor built with the Graph package.".to_owned())
+            Err("Audio graphs need an editor built with the Graph package.".into())
         })?;
     }
     Ok(())
@@ -182,7 +180,7 @@ fn hub_opens<W: EditorWindow>(gui: &EditorGui<AudioWindow>, id: &str) -> Result<
 fn hub_button(
     gui: &EditorGui<AudioWindow>,
     id: &str,
-    run: fn(&mut AudioWindow, &EditorGui<AudioWindow>) -> Result<(), String>,
+    run: document::HubButtonAction<AudioWindow>,
 ) -> Result<(), String> {
     DocumentDeck::on_hub_button(gui, id, HUB_STATUS, run).map_err(|error| error.to_string())
 }

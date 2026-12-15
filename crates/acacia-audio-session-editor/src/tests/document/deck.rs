@@ -136,7 +136,7 @@ mod deck_edges {
                 .attach(gui, None, |window| &mut window.deck)
                 .map_err(|error| error.to_string())?;
             self.deck.open_asset(gui, ID, PATH).map_err(|error| error.to_string())?;
-            DocumentDeck::on_hub_button(gui, HUB_BTN, HUB_STATUS, |_, _| -> Result<(), DocumentError> {
+            DocumentDeck::on_hub_button(gui, HUB_BTN, HUB_STATUS, |_, _| {
                 HUB_RAN.set(true);
                 Ok(())
             })
@@ -209,10 +209,7 @@ mod deck_edges {
         host.call("windowRetire", json!(EDGE_WINDOW));
 
         assert!(
-            DocumentDeck::on_hub_button(&retired_gui, HUB_BTN, HUB_STATUS, |_, _| -> Result<(), DocumentError> {
-                Ok(())
-            })
-            .is_err(),
+            DocumentDeck::on_hub_button(&retired_gui, HUB_BTN, HUB_STATUS, |_, _| Ok(())).is_err(),
             "retired gui rejects hub button registration"
         );
 
