@@ -136,8 +136,13 @@ never their dependents', on purpose: a crate's own tests judge its code.
    that followed by ` target-dir=...` or ` CARGO_INCREMENTAL=0`. On a host
    where `probe::gpu-adapter-any` finds a usable GPU, each package also
    includes every planned single-package `libtest` step of it in the `gpu`
-   tier (with its environment, features and fixtures); on a host without a
-   GPU, selection omits those steps for breadth packages. Nextest,
+   tier (with its environment, features and fixtures), and announces per
+   package whether GPU tests ran for its tests:
+   `==> GPU tests: on for <name> (<adapter>; steps: <step ids>)`,
+   `==> GPU tests: none for <name> (gpu entries stay uncounted)` when it has
+   `gpu` ledger entries but no `gpu`-tier step, or
+   `==> GPU tests: none for <name>`. On a host without a GPU, selection
+   omits those steps for breadth packages. Nextest,
    recipe, release, cross-target and other-variable steps are other builds.
    A step left out by the engine profile (`outside profile`, `full only`, or
    `after <producer>` for a profile-excluded producer) never runs in a
@@ -163,21 +168,23 @@ never their dependents', on purpose: a crate's own tests judge its code.
    give), `production` (a test can catch it only after a production
    change: a clock it cannot inject, an editor host, a guard no
    dependency reaches, a known bug), `gpu` (only GPU tests reach it:
-   uncounted on a host without a GPU, and judged like any other mutant
-   when the run includes GPU tests), or `audio-device` (only tests that
+   judged like any other mutant when the run selects at least one
+   `gpu`-tier step for that package's tests, and otherwise uncounted, as
+   on a host without a GPU), or `audio-device` (only tests that
    need an audio device reach it; uncounted everywhere).
    Before the baseline, the run refuses a malformed entry, an unknown
    category, an entry for no workspace package, and an entry of a
    package it mutates that names none of its mutants (the code moved:
    update the line and column). Ledgered mutants run like any other, so
    the ledger never shifts a shard. For every active category (all four
-   without a GPU; `equivalent`, `production` and `audio-device` when GPU
-   tests run), a missed entry is left out of the score and prints
+   when no `gpu`-tier step covers the package's tests; `equivalent`,
+   `production` and `audio-device` when one does), a missed entry is left
+   out of the score and prints
    `==> Uncounted, <category> (<reason>): <mutant>`, and one the tests
    catch or time out on fails the run, naming the entry as wrong or
-   stale. On a host whose run includes GPU tests, a `gpu` entry is judged
-   normally: caught or timed out passes (not stale), and missed counts as
-   missed.
+   stale. When a `gpu`-tier step runs for the package, its `gpu` entries
+   are judged normally: caught or timed out passes (not stale), and missed
+   counts as missed.
 3. **Snapshot.** The tracked source is copied to a disposable snapshot
    in `TMPDIR`, and cargo-mutants runs there with `--in-place
    --config mutants.toml --output <output>`, with the same pinned
@@ -300,7 +307,7 @@ and three `workload.rs` modules it names), or `tests/` directories, nor
 Every scope ends with:
 
 ```
-==> Mutation outcomes: <n> caught, <n> missed, <n> timeout, <n> unviable, <n> not compiled, <n> uncounted (<n> equivalent, <n> production, <n> gpu, <n> audio-device), score <x>%; engine profile <label> ([<source>, ]<n> packages); gpu tests <on <adapter>|off (no usable GPU)>; <output>/mutants.out/missed.txt
+==> Mutation outcomes: <n> caught, <n> missed, <n> timeout, <n> unviable, <n> not compiled, <n> uncounted (<n> equivalent, <n> production, <n> gpu, <n> audio-device), score <x>%; engine profile <label> ([<source>, ]<n> packages); gpu tests <on <adapter>|off (no gpu-tier step for package[; gpu entries uncounted]; host <adapter>)|off (no usable GPU)>; <output>/mutants.out/missed.txt
 ```
 
 - The score is caught plus timeout over caught plus missed plus timeout:
@@ -323,7 +330,8 @@ Every scope ends with:
   mutant that makes code loop forever can only time out, and a hung test
   fails its suite. The outcomes line still names the count.
 - `<output>/mutants.out/` also holds `report.json` (the scored counts,
-  engine profile, `gpu_tests`, `gpu_adapter` and summary line) alongside
+  engine profile, `gpu_tests`, `gpu_status`, `gpu_adapter`, `gpu_steps`
+  and summary line) alongside
   cargo-mutants' `outcomes.json`, `mutants.json` and a log per mutant.
 - Every scope, `render` too, passes only when its tests catch every
   counted mutant: a missed one fails the run, and a timed-out one does
