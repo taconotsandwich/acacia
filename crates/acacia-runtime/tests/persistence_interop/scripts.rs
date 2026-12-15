@@ -298,7 +298,105 @@ fn without_a_store_the_calls_say_why() {
         in_script(&world, persistence, |ctx| {
             assert_eq!(ctx.save_system().exists(0), Err(why.clone()));
             assert_eq!(ctx.save_system().list_slots(), Err(why.clone()));
+            assert!(!ctx.save_system().get_storage_status().is_available());
             assert_eq!(ctx.options().get::<GoldenOptions>(), Err(why.clone()));
         });
     }
+}
+
+#[test]
+fn script_async_saves_status_register_and_auto_save_round_trip() {
+    let store = Store::new(4);
+    in_script(&store.world, script_persistence_seam(), |ctx| {
+        let saves = ctx.save_system();
+        assert!(saves.get_storage_status().is_available());
+
+        saves.register::<GoldenSave>().expect("registers save");
+        let save_schemas = ctx.persistence_registry().get_save_schemas().expect("save schemas");
+        assert!(save_schemas.iter().any(|s| s.name == GoldenSave::NAME));
+
+        saves
+            .write_async(1, &mut golden_save(), None)
+            .expect("starts write")
+            .wait()
+            .expect("writes");
+        assert!(saves.exists_async(1).expect("starts exists").wait().expect("exists"));
+        let read = saves
+            .read_async::<GoldenSave>(1)
+            .expect("starts read")
+            .wait()
+            .expect("reads");
+        assert!(read.exists);
+        assert_eq!(read.data.expect("payload").level, "forest");
+
+        let fallback = saves
+            .read_or_default_async::<GoldenSave>(2)
+            .expect("starts read_or_default")
+            .wait()
+            .expect("read_or_default");
+        assert!(fallback.level.is_empty());
+
+        let slots = saves.list_slots_async().expect("starts list").wait().expect("lists");
+        assert_eq!(slots.len(), 1);
+        assert_eq!(slots[0].slot_index, 1);
+
+        saves
+            .delete_slot_async(1)
+            .expect("starts delete")
+            .wait()
+            .expect("deletes");
+        assert!(!saves.exists_async(1).expect("starts exists").wait().expect("exists"));
+
+        let mut config = acacia_script_rs::AutoSaveConfig::new(0, golden_save);
+        config.interval_seconds = 1.0;
+        saves.configure_auto_save(Some(config)).expect("configures auto save");
+    });
+
+    assert!(store.save_system().tick_auto_save(1.0).expect("ticks auto save"));
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    while !store.save_system().exists(0).expect("exists") {
+        assert!(std::time::Instant::now() < deadline, "auto-save did not write");
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+}
+
+#[test]
+fn script_options_on_changed_and_options_attribute_schema_registration() {
+    let store = Store::new(4);
+    let schemas = acacia_script_rs::collect_linked_options_schemas();
+    let golden_schema = schemas
+        .iter()
+        .find(|schema| schema.name == GoldenOptions::NAME)
+        .expect("#[options] registers GoldenOptions schema");
+    assert_eq!(golden_schema.display_name, "GoldenOptions");
+    assert_eq!(golden_schema.options_type_id, Some(GoldenOptions::TYPE_ID));
+    assert_eq!(golden_schema.fields.len(), 2);
+
+    let observed = std::sync::Arc::new(std::sync::Mutex::new(Vec::<f32>::new()));
+    let observed_clone = observed.clone();
+    in_script(&store.world, script_persistence_seam(), |ctx| {
+        ctx.persistence_registry()
+            .register_options::<GoldenOptions>(GoldenOptions::TYPE_ID, golden_schema.clone())
+            .expect("registers options");
+        let registered = ctx
+            .persistence_registry()
+            .get_options_schemas()
+            .expect("options schemas");
+        assert_eq!(registered.len(), 1);
+
+        let handle = ctx
+            .options()
+            .on_changed::<GoldenOptions>(move |opts| {
+                observed_clone.lock().unwrap().push(opts.master_volume);
+            })
+            .expect("subscribes");
+
+        ctx.options().save(&mut golden_options()).expect("saves");
+        ctx.options().reset::<GoldenOptions>().expect("resets");
+        assert_eq!(ctx.options().remove_on_changed::<GoldenOptions>(handle), Ok(true));
+        assert_eq!(ctx.options().remove_on_changed::<GoldenOptions>(handle), Ok(false));
+
+        ctx.options().save(&mut golden_options()).expect("saves after remove");
+    });
+    assert_eq!(*observed.lock().unwrap(), vec![0.5, 1.0]);
 }

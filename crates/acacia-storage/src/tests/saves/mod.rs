@@ -210,3 +210,89 @@ fn typed_save_write_read_and_read_or_default() {
     assert_eq!(slots[0].thumbnail_path.as_deref(), Some("thumbs/0.png"));
     assert_eq!(slots[0].custom_metadata.get("chapter").map(String::as_str), Some("4"));
 }
+
+#[test]
+fn async_save_operations_round_trip_and_poll() {
+    let dir = tempfile::tempdir().unwrap();
+    let saves = SaveSystem::filesystem(dir.path(), 4);
+
+    assert!(saves.get_storage_status().is_available());
+    saves.register::<PlayerSave>().unwrap();
+    assert_eq!(saves.persistence_registry().get_save_schemas().len(), 1);
+
+    let mut payload = PlayerSave {
+        level: "harbor".to_owned(),
+        score: 123,
+    };
+    let write_task = saves.write_async(1, &mut payload, None).unwrap();
+    write_task.wait().unwrap();
+
+    assert!(saves.exists_async(1).unwrap().wait().unwrap());
+    let read = saves.read_async::<PlayerSave>(1).unwrap().wait().unwrap();
+    assert!(read.exists);
+    assert_eq!(read.data, Some(payload.clone()));
+    assert_eq!(
+        saves.read_or_default_async::<PlayerSave>(1).unwrap().wait().unwrap(),
+        payload
+    );
+
+    let slots = saves.list_slots_async().unwrap().wait().unwrap();
+    assert_eq!(slots.len(), 1);
+    assert_eq!(slots[0].slot_index, 1);
+
+    saves.delete_slot_async(1).unwrap().wait().unwrap();
+    assert!(!saves.exists_async(1).unwrap().wait().unwrap());
+    assert_eq!(
+        saves.read_or_default_async::<PlayerSave>(1).unwrap().wait().unwrap(),
+        PlayerSave::default()
+    );
+
+    let cancellable = saves.exists_async(0).unwrap();
+    cancellable.cancel();
+}
+
+#[test]
+fn auto_save_validates_and_writes_when_interval_elapses() {
+    let dir = tempfile::tempdir().unwrap();
+    let saves = SaveSystem::filesystem(dir.path(), 2);
+
+    let invalid_slot = crate::AutoSaveConfig::new(5, PlayerSave::default);
+    assert!(matches!(
+        saves.configure_auto_save(Some(invalid_slot)),
+        Err(PersistenceError::InvalidSlot { .. })
+    ));
+
+    let mut invalid_interval = crate::AutoSaveConfig::new(0, PlayerSave::default);
+    invalid_interval.interval_seconds = 0.0;
+    assert!(matches!(
+        saves.configure_auto_save(Some(invalid_interval)),
+        Err(PersistenceError::InvalidArgument(_))
+    ));
+
+    let mut config = crate::AutoSaveConfig::new(0, || PlayerSave {
+        level: "citadel".to_owned(),
+        score: 55,
+    });
+    config.interval_seconds = 1.5;
+    saves.configure_auto_save(Some(config)).unwrap();
+
+    assert!(!saves.tick_auto_save(1.0).unwrap());
+    assert!(!saves.exists(0).unwrap());
+
+    assert!(saves.tick_auto_save(0.5).unwrap());
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    while !saves.exists(0).unwrap() {
+        assert!(std::time::Instant::now() < deadline, "auto-save did not finish");
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    assert_eq!(
+        saves.read_or_default::<PlayerSave>(0).unwrap(),
+        PlayerSave {
+            level: "citadel".to_owned(),
+            score: 55,
+        }
+    );
+
+    saves.configure_auto_save::<PlayerSave>(None).unwrap();
+    assert!(!saves.tick_auto_save(10.0).unwrap());
+}

@@ -3,14 +3,19 @@
 
 use alloc::format;
 use alloc::string::ToString;
+use alloc::sync::Arc;
 use alloc::vec::Vec;
 
+use acacia_core::OptionsChangedHandle;
 use acacia_core::persistence::validate_persistence_name;
 use acacia_ecs::World;
 
 use crate::tree::{self, LoadMode, Table, TreeObject, VERSION_KEY};
 
-use super::{PersistenceError, PersistenceSeam};
+use super::{PersistenceError, PersistenceSeam, RawOptionsChangedHandler};
+
+/// Marker trait implemented by `#[options]` types.
+pub trait OptionsType: TreeObject {}
 
 /// The options documents of the world's persistence store, from
 /// [`ScriptCtx::options`](crate::ScriptCtx::options).
@@ -74,5 +79,27 @@ impl<'a> Options<'a> {
         tree::read_table_into(&one, &mut current, LoadMode::Strict)?;
         self.save(&mut current)?;
         Ok(current)
+    }
+
+    /// Subscribe to synchronous change notifications whenever `T` is saved or
+    /// reset (by Rust or C#).
+    pub fn on_changed<T: TreeObject + 'static>(
+        &self,
+        handler: impl Fn(&T) + Send + Sync + 'static,
+    ) -> Result<OptionsChangedHandle, PersistenceError> {
+        let raw: RawOptionsChangedHandler = Arc::new(move |bytes: &[u8]| {
+            if let Ok(value) = tree::read::<T>(bytes, LoadMode::Strict) {
+                handler(&value);
+            }
+        });
+        self.seam.on_options_changed(self.world, T::TYPE_ID, raw)
+    }
+
+    /// Remove a handler previously registered via [`Self::on_changed`].
+    pub fn remove_on_changed<T: TreeObject + 'static>(
+        &self,
+        handle: OptionsChangedHandle,
+    ) -> Result<bool, PersistenceError> {
+        self.seam.remove_options_changed(self.world, T::TYPE_ID, handle)
     }
 }

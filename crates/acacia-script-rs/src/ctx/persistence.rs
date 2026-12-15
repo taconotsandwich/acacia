@@ -25,7 +25,7 @@ mod options;
 mod registry;
 mod saves;
 
-pub use options::Options;
+pub use options::{Options, OptionsType};
 pub use registry::PersistenceRegistry;
 pub use saves::SaveSystem;
 

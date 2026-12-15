@@ -97,12 +97,7 @@ fn install_persistence(
             return Err(PersistenceError::ProtectionUnsupported);
         }
         let save_system = acacia_storage::SaveSystem::browser(namespace, config.max_save_slots);
-        let options = save_system.options();
-        app.world.insert_resource(save_system);
-        app.world.insert_resource(options);
-        app.world.insert_resource(acacia_storage::PersistenceRegistry::new());
-        #[cfg(feature = "scripting-rs")]
-        register_script_persistence_seam();
+        install_persistence_resources(app, save_system);
         Ok(())
     }
 
@@ -117,13 +112,41 @@ fn install_persistence(
             ),
             None => acacia_storage::SaveSystem::new(backend, config.max_save_slots),
         };
-        let options = save_system.options();
-        app.world.insert_resource(save_system);
-        app.world.insert_resource(options);
-        app.world.insert_resource(acacia_storage::PersistenceRegistry::new());
-        #[cfg(feature = "scripting-rs")]
-        register_script_persistence_seam();
+        install_persistence_resources(app, save_system);
         Ok(())
+    }
+}
+
+fn install_persistence_resources(app: &mut App, save_system: acacia_storage::SaveSystem) {
+    let options = save_system.options();
+    let registry = save_system.persistence_registry();
+    #[cfg(feature = "scripting-rs")]
+    for schema in acacia_script_rs::collect_linked_options_schemas() {
+        if let Some(type_id) = schema.options_type_id {
+            let _ = registry.register_options_schema(type_id, schema);
+        }
+    }
+    app.world.insert_resource(save_system);
+    app.world.insert_resource(options);
+    app.world.insert_resource(registry);
+    app.add_system(acacia_ecs::Phase::LateUpdate, tick_auto_save_system);
+    #[cfg(feature = "scripting-rs")]
+    register_script_persistence_seam();
+}
+
+fn tick_auto_save_system(
+    time: Option<acacia_ecs::Res<'_, acacia_app::Time>>,
+    save_system: Option<acacia_ecs::Res<'_, acacia_storage::SaveSystem>>,
+) {
+    let (Some(time), Some(save_system)) = (time, save_system) else {
+        return;
+    };
+    let delta_seconds = time.delta_secs();
+    if delta_seconds <= 0.0 {
+        return;
+    }
+    if let Err(error) = save_system.tick_auto_save(delta_seconds) {
+        tracing::warn!("auto-save failed: {error}");
     }
 }
 
@@ -203,39 +226,39 @@ mod script_seam {
     }
 
     fn get_storage_status(world: &World) -> SaveStorageStatus {
-        match with_save_system(world, SaveSystem::list_slots) {
-            Ok(_) => SaveStorageStatus::available(),
-            Err(error) => SaveStorageStatus::unavailable(error.to_string()),
+        match world.get_resource::<SaveSystem>() {
+            Some(saves) => saves.get_storage_status(),
+            None => SaveStorageStatus::unavailable(PersistenceError::NotConfigured.to_string()),
         }
     }
 
-    fn configure_auto_save(_world: &World, _config: Option<RawAutoSaveConfig>) -> Result<(), PersistenceError> {
-        Err(PersistenceError::Unavailable)
+    fn configure_auto_save(world: &World, config: Option<RawAutoSaveConfig>) -> Result<(), PersistenceError> {
+        with_save_system(world, |saves| saves.configure_auto_save_raw(config))
     }
 
     fn write_save_async(
-        _world: &World,
-        _slot: u32,
-        _data: Vec<u8>,
-        _metadata: BTreeMap<String, String>,
+        world: &World,
+        slot: u32,
+        data: Vec<u8>,
+        metadata: BTreeMap<String, String>,
     ) -> Result<SaveTask<()>, PersistenceError> {
-        Err(PersistenceError::Unavailable)
+        with_save_system(world, |saves| saves.write_raw_async(slot, data, metadata))
     }
 
-    fn read_save_async(_world: &World, _slot: u32) -> Result<SaveTask<Option<SaveDocument>>, PersistenceError> {
-        Err(PersistenceError::Unavailable)
+    fn read_save_async(world: &World, slot: u32) -> Result<SaveTask<Option<SaveDocument>>, PersistenceError> {
+        with_save_system(world, |saves| saves.read_raw_async(slot))
     }
 
-    fn list_slots_async(_world: &World) -> Result<SaveTask<Vec<SaveSlotInfo>>, PersistenceError> {
-        Err(PersistenceError::Unavailable)
+    fn list_slots_async(world: &World) -> Result<SaveTask<Vec<SaveSlotInfo>>, PersistenceError> {
+        with_save_system(world, SaveSystem::list_slots_async)
     }
 
-    fn exists_async(_world: &World, _slot: u32) -> Result<SaveTask<bool>, PersistenceError> {
-        Err(PersistenceError::Unavailable)
+    fn exists_async(world: &World, slot: u32) -> Result<SaveTask<bool>, PersistenceError> {
+        with_save_system(world, |saves| saves.exists_async(slot))
     }
 
-    fn delete_slot_async(_world: &World, _slot: u32) -> Result<SaveTask<()>, PersistenceError> {
-        Err(PersistenceError::Unavailable)
+    fn delete_slot_async(world: &World, slot: u32) -> Result<SaveTask<()>, PersistenceError> {
+        with_save_system(world, |saves| saves.delete_slot_async(slot))
     }
 
     fn save_options(world: &World, type_id: u64, data: &[u8]) -> Result<(), PersistenceError> {

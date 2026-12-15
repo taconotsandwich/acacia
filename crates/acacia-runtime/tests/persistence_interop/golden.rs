@@ -3,8 +3,8 @@
 use std::collections::{HashMap, HashSet};
 
 use acacia_core::{AssetRef, Resource};
-use acacia_script_rs::serializable;
 use acacia_script_rs::tree::Shared;
+use acacia_script_rs::{options, serializable};
 use uuid::Uuid;
 
 /// The texture marker the save's portrait reference names.
@@ -12,6 +12,7 @@ pub struct GoldenTexture;
 impl Resource for GoldenTexture {}
 
 /// The managed `[Options] GoldenOptions`.
+#[options]
 #[serializable(name = "Acacia.Engine.Tests.GoldenOptions", rename_all = "camelCase")]
 #[derive(Debug, PartialEq)]
 pub struct GoldenOptions {

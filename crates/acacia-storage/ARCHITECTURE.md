@@ -24,7 +24,8 @@ Package: `acacia-persistence`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| crate root (`src/lib.rs`) | `PersistenceBackend`, `SaveSystem` (typed and raw slot ops), re-exported `acacia-core` persistence types, key validation, shared magic and end checks |
+| crate root (`src/lib.rs`) | `PersistenceBackend`, `SaveSystem` (typed, raw, async, and auto-save slot ops), re-exported `acacia-core` persistence types, key validation, shared magic and end checks |
+| `async_worker` | Shared background save worker (`acacia-save-worker`) returning pollable `SaveTask<T>` handles (synchronous fallback on wasm32) |
 | `saves` | `SAVE_SCHEMA`, the save document codec, slot listing; `SaveDocument` and `SaveSlotInfo` come from `acacia-core` |
 | `options` | `Options`, `OptionsDocument`, `OptionsEntry`: typed and raw options over `options.bin`, cache, synchronous listeners, and managed change queue |
 | `registry` | `PersistenceRegistry`: registered options and save `PersistenceTypeSchema` catalog |

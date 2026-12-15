@@ -12,7 +12,7 @@ mod seam;
 use std::path::Path;
 
 use acacia_ecs::World;
-use acacia_storage::{Options, PersistenceRegistry, SaveSystem};
+use acacia_storage::{Options, SaveSystem};
 use tempfile::TempDir;
 
 /// A world holding a filesystem store with `max_slots` save slots, and the
@@ -28,9 +28,10 @@ impl Store {
         let mut world = World::new();
         let save_system = SaveSystem::filesystem(dir.path(), max_slots);
         let options = save_system.options();
+        let registry = save_system.persistence_registry();
         world.insert_resource(save_system);
         world.insert_resource(options);
-        world.insert_resource(PersistenceRegistry::new());
+        world.insert_resource(registry);
         Self { dir, world }
     }
 
