@@ -142,11 +142,11 @@ internal static class AudioInspectionReader
     {
         var info = Descriptor(value.GetProperty("descriptor"));
         var current = value.GetProperty("value").EnumerateObject().Single();
-        AudioEffectValue parameter = current.Name switch {
-            "Float" => new AudioEffectValue.Float(current.Value.GetSingle()),
-            "Integer" => new AudioEffectValue.Integer(current.Value.GetInt32()),
-            "Boolean" => new AudioEffectValue.Boolean(current.Value.GetBoolean()),
-            "Data" => new AudioEffectValue.Data(Bytes(current.Value)),
+        AudioEffectParameterValue parameter = current.Name switch {
+            "Float" => AudioEffectParameterValue.Float(current.Value.GetSingle()),
+            "Integer" => AudioEffectParameterValue.Integer(current.Value.GetInt32()),
+            "Boolean" => AudioEffectParameterValue.Boolean(current.Value.GetBoolean()),
+            "Data" => AudioEffectParameterValue.Data(Bytes(current.Value)),
             _ => throw new JsonException("Unknown DSP value kind."),
         };
         return new(info, parameter);

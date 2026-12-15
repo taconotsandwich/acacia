@@ -181,16 +181,16 @@ internal static class AudioLiveCodec
         w.WriteEndObject();
         w.WriteNumber("slot", handle.Slot); w.WriteNumber("generation", handle.Generation); w.WriteEndObject();
     }
-    private static void Value(Utf8JsonWriter w, AudioEffectValue value)
+    private static void Value(Utf8JsonWriter w, AudioEffectParameterValue value)
     {
         w.WriteStartObject("value");
-        switch (value) {
-            case AudioEffectValue.Float v: w.WriteNumber("Float", v.Value); break;
-            case AudioEffectValue.Integer v: w.WriteNumber("Integer", v.Value); break;
-            case AudioEffectValue.Boolean v: w.WriteBoolean("Boolean", v.Value); break;
-            case AudioEffectValue.Data v:
+        switch (value.Kind) {
+            case AudioEffectParameterValueKind.Float: w.WriteNumber("Float", value.FloatValue); break;
+            case AudioEffectParameterValueKind.Integer: w.WriteNumber("Integer", value.IntegerValue); break;
+            case AudioEffectParameterValueKind.Boolean: w.WriteBoolean("Boolean", value.BooleanValue); break;
+            case AudioEffectParameterValueKind.Data:
                 w.WriteStartArray("Data");
-                foreach (byte b in v.Value.Span) w.WriteNumberValue(b);
+                foreach (byte b in value.DataValue.Span) w.WriteNumberValue(b);
                 w.WriteEndArray();
                 break;
             default: throw new ArgumentException("Unknown effect value.", nameof(value));

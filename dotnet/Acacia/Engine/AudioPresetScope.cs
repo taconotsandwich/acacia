@@ -101,22 +101,23 @@ internal sealed unsafe class AudioPresetScope : IDisposable
         };
     }
 
-    private FfiAudioProcessorValue ConvertValue(AudioEffectValue value)
+    private FfiAudioProcessorValue ConvertValue(AudioEffectParameterValue value)
     {
-        switch (value)
+        switch (value.Kind)
         {
-            case AudioEffectValue.Float number:
-                return new FfiAudioProcessorValue { Kind = 0, FloatValue = number.Value };
-            case AudioEffectValue.Integer number:
-                return new FfiAudioProcessorValue { Kind = 1, IntValue = number.Value };
-            case AudioEffectValue.Boolean boolean:
-                return new FfiAudioProcessorValue { Kind = 2, BoolValue = boolean.Value ? (byte)1 : (byte)0 };
-            case AudioEffectValue.Data data:
-                byte* bytes = Allocate<byte>(data.Value.Length);
-                data.Value.Span.CopyTo(new Span<byte>(bytes, data.Value.Length));
-                return new FfiAudioProcessorValue { Kind = 3, Data = (IntPtr)bytes, DataLen = (uint)data.Value.Length };
+            case AudioEffectParameterValueKind.Float:
+                return new FfiAudioProcessorValue { Kind = 0, FloatValue = value.FloatValue };
+            case AudioEffectParameterValueKind.Integer:
+                return new FfiAudioProcessorValue { Kind = 1, IntValue = value.IntegerValue };
+            case AudioEffectParameterValueKind.Boolean:
+                return new FfiAudioProcessorValue { Kind = 2, BoolValue = value.BooleanValue ? (byte)1 : (byte)0 };
+            case AudioEffectParameterValueKind.Data:
+                ReadOnlyMemory<byte> data = value.DataValue;
+                byte* bytes = Allocate<byte>(data.Length);
+                data.Span.CopyTo(new Span<byte>(bytes, data.Length));
+                return new FfiAudioProcessorValue { Kind = 3, Data = (IntPtr)bytes, DataLen = (uint)data.Length };
             default:
-                throw new ArgumentException("Unknown audio effect value type.", nameof(value));
+                throw new ArgumentException("Unknown audio effect parameter value type.", nameof(value));
         }
     }
 

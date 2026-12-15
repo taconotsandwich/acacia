@@ -982,7 +982,7 @@ dotnet/Acacia/Engine/AudioEffect.cs	-	4
 dotnet/Acacia/Engine/AudioEffectParameters.cs	-	6
 dotnet/Acacia/Engine/AudioEventDispatcher.cs	-	18
 dotnet/Acacia/Engine/AudioEventInstance.cs	-	46
-dotnet/Acacia/Engine/AudioEventInstanceEffects.cs	-	12
+dotnet/Acacia/Engine/AudioEventInstanceEffects.cs	-	11
 dotnet/Acacia/Engine/AudioEvents.cs	-	3
 dotnet/Acacia/Engine/AudioFileRecording.cs	-	8
 dotnet/Acacia/Engine/AudioGranular.cs	-	7
@@ -1279,13 +1279,13 @@ dotnet/Acacia/Engine/Tests/AudioEventDispatcherTests.cs	-	24
 dotnet/Acacia/Engine/Tests/AudioFileRecordingTests.cs	-	9
 dotnet/Acacia/Engine/Tests/AudioGranularTests.cs	-	1
 dotnet/Acacia/Engine/Tests/AudioInputTests.cs	-	20
-dotnet/Acacia/Engine/Tests/AudioInspectionTests.cs	-	6
+dotnet/Acacia/Engine/Tests/AudioInspectionTests.cs	-	5
 dotnet/Acacia/Engine/Tests/AudioListenerTests.cs	-	12
 dotnet/Acacia/Engine/Tests/AudioMixerSettingsTests.cs	-	1
 dotnet/Acacia/Engine/Tests/AudioModulationTests.cs	-	19
 dotnet/Acacia/Engine/Tests/AudioPcmTests.cs	-	5
 dotnet/Acacia/Engine/Tests/AudioPlayOptionsTests.cs	-	7
-dotnet/Acacia/Engine/Tests/AudioPresetTests.cs	-	13
+dotnet/Acacia/Engine/Tests/AudioPresetTests.cs	-	11
 dotnet/Acacia/Engine/Tests/AudioProcessorTests.cs	-	2
 dotnet/Acacia/Engine/Tests/AudioRecordingTests.cs	-	2
 dotnet/Acacia/Engine/Tests/AudioScheduleTests.cs	-	2

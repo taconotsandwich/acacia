@@ -44,13 +44,17 @@ public sealed class AudioInspectionTests
         Assert.Equal(AudioEffectLoadState.Ready, effect.LoadState);
         Assert.Null(effect.LoadError);
         Assert.Equal(4, effect.Parameters.Count);
-        Assert.Equal(1f, Assert.IsType<AudioEffectValue.Float>(effect.Parameters[0].Value).Value);
-        Assert.Equal(1, Assert.IsType<AudioEffectValue.Integer>(effect.Parameters[1].Value).Value);
-        Assert.True(Assert.IsType<AudioEffectValue.Boolean>(effect.Parameters[2].Value).Value);
+        Assert.Equal(AudioEffectParameterValueKind.Float, effect.Parameters[0].Value.Kind);
+        Assert.Equal(1f, effect.Parameters[0].Value.FloatValue);
+        Assert.Equal(AudioEffectParameterValueKind.Integer, effect.Parameters[1].Value.Kind);
+        Assert.Equal(1, effect.Parameters[1].Value.IntegerValue);
+        Assert.Equal(AudioEffectParameterValueKind.Boolean, effect.Parameters[2].Value.Kind);
+        Assert.True(effect.Parameters[2].Value.BooleanValue);
         var info = Assert.IsType<AudioEffectParameterInfo.Data>(effect.Parameters[3].Descriptor);
         Assert.Equal(16, info.MaxBytes);
         Assert.Equal(new byte[] { 1 }, info.Default.ToArray());
-        Assert.Equal(new byte[] { 3, 7 }, Assert.IsType<AudioEffectValue.Data>(effect.Parameters[3].Value).Value.ToArray());
+        Assert.Equal(AudioEffectParameterValueKind.Data, effect.Parameters[3].Value.Kind);
+        Assert.Equal(new byte[] { 3, 7 }, effect.Parameters[3].Value.DataValue.ToArray());
         var master = Assert.Single(snapshot.Buses, bus => bus.Id == 0);
         Assert.Equal(new[] { AudioEffectKind.Pan, AudioEffectKind.Gain, AudioEffectKind.MultibandDynamics }, master.Effects.Select(item => item.Kind));
         Assert.Equal(AudioBusId.Master, master.Effects[2].Sidechain);
@@ -165,5 +169,39 @@ public sealed class AudioInspectionTests
         Assert.Equal(plugin.Processors.Order(), registry.Factories.Select(factory => factory.Id).Order());
         Assert.Contains(registry.Factories, factory => factory.Kind == AudioProcessorKind.Dsp && factory.Name == "gain");
         Assert.Contains(registry.Factories, factory => factory.Kind == AudioProcessorKind.Spatializer && factory.Name == "position");
+    }
+
+    [Fact]
+    public void AudioEffectParameterValueGuardsWrongVariantAccessAndComparesByValue()
+    {
+        var floating = AudioEffectParameterValue.Float(1.5f);
+        Assert.Equal(AudioEffectParameterValueKind.Float, floating.Kind);
+        Assert.Equal(1.5f, floating.FloatValue);
+        Assert.Throws<InvalidOperationException>(() => _ = floating.IntegerValue);
+        Assert.Throws<InvalidOperationException>(() => _ = floating.BooleanValue);
+        Assert.Throws<InvalidOperationException>(() => _ = floating.DataValue);
+
+        var integer = AudioEffectParameterValue.Integer(7);
+        Assert.Equal(AudioEffectParameterValueKind.Integer, integer.Kind);
+        Assert.Equal(7, integer.IntegerValue);
+        Assert.Throws<InvalidOperationException>(() => _ = integer.FloatValue);
+        Assert.Throws<InvalidOperationException>(() => _ = integer.BooleanValue);
+        Assert.Throws<InvalidOperationException>(() => _ = integer.DataValue);
+
+        var boolean = AudioEffectParameterValue.Boolean(true);
+        Assert.Equal(AudioEffectParameterValueKind.Boolean, boolean.Kind);
+        Assert.True(boolean.BooleanValue);
+        Assert.Throws<InvalidOperationException>(() => _ = boolean.FloatValue);
+        Assert.Throws<InvalidOperationException>(() => _ = boolean.IntegerValue);
+        Assert.Throws<InvalidOperationException>(() => _ = boolean.DataValue);
+
+        var data = AudioEffectParameterValue.Data(new byte[] { 3, 7 });
+        Assert.Equal(AudioEffectParameterValueKind.Data, data.Kind);
+        Assert.Equal(new byte[] { 3, 7 }, data.DataValue.ToArray());
+        Assert.Equal(data, AudioEffectParameterValue.Data(new byte[] { 3, 7 }));
+        Assert.NotEqual(data, AudioEffectParameterValue.Data(new byte[] { 3, 8 }));
+        Assert.Throws<InvalidOperationException>(() => _ = data.FloatValue);
+        Assert.Throws<InvalidOperationException>(() => _ = data.IntegerValue);
+        Assert.Throws<InvalidOperationException>(() => _ = data.BooleanValue);
     }
 }

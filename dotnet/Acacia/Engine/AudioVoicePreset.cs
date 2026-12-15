@@ -1,6 +1,6 @@
 namespace Acacia.Engine;
 
-public readonly record struct AudioEffectParameter(int Index, AudioEffectValue Value);
+public readonly record struct AudioEffectParameter(int Index, AudioEffectParameterValue Value);
 
 public readonly record struct AudioEffectPreset(AudioEffectKind Kind)
 {
@@ -38,21 +38,20 @@ public readonly record struct AudioEffectPreset(AudioEffectKind Kind)
         {
             ArgumentOutOfRangeException.ThrowIfNegative(parameter.Index);
             ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(parameter.Index, 64);
-            ArgumentNullException.ThrowIfNull(parameter.Value);
-            switch (parameter.Value)
+            switch (parameter.Value.Kind)
             {
-                case AudioEffectValue.Float value:
-                    RuntimeReferenceGuards.RequireFinite(value.Value, nameof(Parameters));
+                case AudioEffectParameterValueKind.Float:
+                    RuntimeReferenceGuards.RequireFinite(parameter.Value.FloatValue, nameof(Parameters));
                     break;
-                case AudioEffectValue.Integer or AudioEffectValue.Boolean:
+                case AudioEffectParameterValueKind.Integer or AudioEffectParameterValueKind.Boolean:
                     break;
-                case AudioEffectValue.Data value:
-                    ArgumentOutOfRangeException.ThrowIfGreaterThan(value.Value.Length, 65_536);
+                case AudioEffectParameterValueKind.Data:
+                    ArgumentOutOfRangeException.ThrowIfGreaterThan(parameter.Value.DataValue.Length, 65_536);
                     break;
                 default:
-                    throw new ArgumentException("Unknown audio effect value type.", nameof(Parameters));
+                    throw new ArgumentException("Unknown audio effect parameter value type.", nameof(Parameters));
             }
-            if (Kind != AudioEffectKind.Custom && parameter.Value is not AudioEffectValue.Float)
+            if (Kind != AudioEffectKind.Custom && parameter.Value.Kind != AudioEffectParameterValueKind.Float)
                 throw new ArgumentException("Built-in effects require float parameters.", nameof(Parameters));
         }
     }

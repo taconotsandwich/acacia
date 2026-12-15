@@ -53,7 +53,8 @@ public abstract record AudioLiveEdit
     public sealed record BusPause(uint Bus, bool Paused) : AudioLiveEdit;
     public sealed record BusSend(uint Source, uint Target, float Level, bool PreFader = false) : AudioLiveEdit;
     public sealed record VcaVolume(uint Vca, float Volume, AudioFade Fade = default) : AudioLiveEdit;
-    public sealed record EffectParameter(AudioEffect Effect, uint Index, AudioEffectValue Value) : AudioLiveEdit;
+    public sealed record EffectParameter(
+        AudioEffect Effect, uint Index, AudioEffectParameterValue Value) : AudioLiveEdit;
     public sealed record EffectBypass(AudioEffect Effect, bool Bypass) : AudioLiveEdit;
     public sealed record EffectMove(AudioEffect Effect, uint Position) : AudioLiveEdit;
     public sealed record EffectRemove(AudioEffect Effect) : AudioLiveEdit;
