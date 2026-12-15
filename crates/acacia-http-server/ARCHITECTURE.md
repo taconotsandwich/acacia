@@ -28,6 +28,7 @@ Package: `acacia-http-server`. Zone: runtime.
 | `src/server/transport.rs` | The tokio runtime and hyper service: limits, routing, enqueue, deadline, graceful shutdown |
 | `src/server/response.rs` | Built-in endpoints, Prometheus-format metrics, response validation |
 | `wire` | The request frame (`AHRQ`) and the response header frame magic (`AHRS`) |
+| `src/script.rs` | Explicit opt-in script API re-exports |
 
 ## Key types
 
@@ -116,3 +117,4 @@ Package: `acacia-http-server`. Zone: runtime.
 
 - `HttpPlugin`, and `HttpServer` taken from the World.
 - `install_start_admission`, called by `acacia-http-server-ffi`.
+- `script`: opt-in script surface re-exporting `HttpServer`, `HttpServerState` and `HttpServerStatus`.

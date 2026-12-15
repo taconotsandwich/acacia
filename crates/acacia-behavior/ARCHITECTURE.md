@@ -28,6 +28,7 @@ Package: `acacia-behavior`. Zone: runtime.
 | `snapshot` | `BehaviorSnapshot`, `BtNodeStatus`, `ActiveDelayTimer`, `StateChange` |
 | `ecs` | `BehaviorRuntimeSet` of generational slots, `BehaviorInstance`, `BehaviorOwner`, `BehaviorPlugin` |
 | `inspection` | `BehaviorInspectionProvider`, `BehaviorRecord`, `BehaviorCommand` and their payload names |
+| `src/script.rs` | Explicit opt-in script API re-exports |
 
 ## Key types
 
@@ -144,3 +145,4 @@ Package: `acacia-behavior`. Zone: runtime.
   `authoring::BehaviorGraphSchema` and `authored_revision`, used by
   `acacia-graph-editor`.
 - `inspection::behavior_inspection_provider` (`acacia.behavior` domain).
+- `script`: opt-in script surface re-exporting behavior graph, snapshot, node and policy types.

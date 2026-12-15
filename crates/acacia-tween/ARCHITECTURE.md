@@ -29,6 +29,7 @@ Package: `acacia-tweening`. Zone: runtime.
 | `output` | Hidden: `OutputState` values a tween writes for a callback or a script to read; `output::registry` with `script-bridge` |
 | `wire`, `serialization` | Hidden `wire` decoder shared with the C ABI (`wire::bindings` decodes the binding transport); `TweenClip::serialize` and `TweenClip::deserialize` over versioned JSON |
 | `arena`, `capacity`, `time`, `value_ops`, `measurement` | Preallocated generational `Arena`; `TweenCapacity` and `TweenStatistics`; cycle sampling; `acacia_value::Value` shape helpers; opt-in counters |
+| `src/script.rs` | Explicit opt-in script API re-exports |
 
 ## Key types
 
@@ -144,3 +145,4 @@ Package: `acacia-tweening`. Zone: runtime.
   `TweenSequence` to start playbacks.
 - Hidden for the C ABI and editor: `runtime::control`, `runtime::session`,
   `runtime::preview`, `runtime::direct`, `wire`, `output`.
+- `script`: opt-in script surface re-exporting tween clips, handles, settings, effects and diagnostic types.

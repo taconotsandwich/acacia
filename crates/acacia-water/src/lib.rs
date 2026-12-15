@@ -53,6 +53,8 @@ pub use surface::{InvalidWaterSurface, WaterKind, WaterSurface};
 #[cfg(feature = "runtime")]
 pub use surfaces::{WATER_SURFACES_SET, WaterSurfaces, update_water_surfaces};
 
+pub mod script;
+
 #[cfg(all(test, feature = "runtime-render"))]
 #[path = "tests/gpu_cascades.rs"]
 mod gpu_cascades;

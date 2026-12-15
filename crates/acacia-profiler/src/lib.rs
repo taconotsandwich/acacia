@@ -30,3 +30,5 @@ pub use state::{FrameCollector, ProfilerState};
 
 #[cfg(feature = "tracing-layer")]
 pub use tracing_layer::ProfilerTracingLayer;
+
+pub mod script;

@@ -31,3 +31,5 @@ pub use vm::{
     BehaviorVm, ExecutionId, FEEDBACK_CAPACITY, FeedbackRejected, InspectedCondition, InspectedNode, InspectedState,
     InspectedTask, LeafRequest, LeafResult, SourceRevision, TaskExit, VmError, VmFeedback, VmStateChange, VmYield,
 };
+
+pub mod script;
