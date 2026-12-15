@@ -385,7 +385,7 @@ fn remove_indexed(
         .element(element)
         .ok_or_else(|| GraphDocumentApplyError::MissingSpan {
             kind,
-            id: element.uuid().to_string(),
+            id: element.value().to_string(),
         })?;
     edit.splice(span.0.clone(), Vec::new());
     Ok(())

@@ -39,7 +39,7 @@ pub(super) fn append_graph_view_output(
 
 fn graph_view_snapshot(graph: &GraphDocument, title: String) -> GraphViewSnapshot {
     GraphViewSnapshot {
-        graph_id: GraphViewGraphId::from_uuid(graph.id.uuid()),
+        graph_id: GraphViewGraphId::from_uuid(graph.id.value()),
         domain: graph_view_descriptor(graph.domain.key.as_str()),
         domain_version: graph.domain_version,
         title,
@@ -47,7 +47,7 @@ fn graph_view_snapshot(graph: &GraphDocument, title: String) -> GraphViewSnapsho
             .nodes
             .iter()
             .map(|node| GraphViewNodeSnapshot {
-                id: GraphViewNodeId::from_uuid(node.id.uuid()),
+                id: GraphViewNodeId::from_uuid(node.id.value()),
                 descriptor: graph_view_descriptor(node.kind.key.as_str()),
                 category: graph_view_category(node.kind.key.as_str()),
                 icon: None,
@@ -70,12 +70,12 @@ fn graph_view_snapshot(graph: &GraphDocument, title: String) -> GraphViewSnapsho
                         (54.0 + port_rows * 22.0 + node.properties.len() as f32 * 30.0).max(74.0),
                     ]
                 }),
-                parent: node.parent.map(|parent| GraphViewNodeId::from_uuid(parent.uuid())),
+                parent: node.parent.map(|parent| GraphViewNodeId::from_uuid(parent.value())),
                 ports: node
                     .ports
                     .iter()
                     .map(|port| GraphViewPortSnapshot {
-                        id: GraphViewPortId::from_uuid(port.id.uuid()),
+                        id: GraphViewPortId::from_uuid(port.id.value()),
                         descriptor: graph_view_descriptor(port.definition.key.as_str()),
                         data_type: graph_view_descriptor(port.data_type.key.as_str()),
                         direction: port.direction,
@@ -90,15 +90,15 @@ fn graph_view_snapshot(graph: &GraphDocument, title: String) -> GraphViewSnapsho
             .edges
             .iter()
             .map(|edge| GraphViewEdgeSnapshot {
-                id: GraphViewEdgeId::from_uuid(edge.id.uuid()),
+                id: GraphViewEdgeId::from_uuid(edge.id.value()),
                 descriptor: graph_view_descriptor(edge.kind.key.as_str()),
                 from: GraphViewEndpointSnapshot {
-                    node: GraphViewNodeId::from_uuid(edge.from.node.uuid()),
-                    port: edge.from.port.map(|port| GraphViewPortId::from_uuid(port.uuid())),
+                    node: GraphViewNodeId::from_uuid(edge.from.node.value()),
+                    port: edge.from.port.map(|port| GraphViewPortId::from_uuid(port.value())),
                 },
                 to: GraphViewEndpointSnapshot {
-                    node: GraphViewNodeId::from_uuid(edge.to.node.uuid()),
-                    port: edge.to.port.map(|port| GraphViewPortId::from_uuid(port.uuid())),
+                    node: GraphViewNodeId::from_uuid(edge.to.node.value()),
+                    port: edge.to.port.map(|port| GraphViewPortId::from_uuid(port.value())),
                 },
                 order: edge.order,
             })
@@ -107,7 +107,7 @@ fn graph_view_snapshot(graph: &GraphDocument, title: String) -> GraphViewSnapsho
             .variables
             .iter()
             .map(|variable| GraphViewVariableSnapshot {
-                id: GraphViewVariableId::from_uuid(variable.id.uuid()),
+                id: GraphViewVariableId::from_uuid(variable.id.value()),
                 name: variable.name.clone(),
                 data_type: graph_view_descriptor(variable.data_type.key.as_str()),
                 scope: variable.scope,
@@ -119,13 +119,13 @@ fn graph_view_snapshot(graph: &GraphDocument, title: String) -> GraphViewSnapsho
             .groups
             .iter()
             .map(|group| GraphViewGroupSnapshot {
-                id: GraphViewGroupId::from_uuid(group.id.uuid()),
+                id: GraphViewGroupId::from_uuid(group.id.value()),
                 title: group.title.clone(),
                 bounds: group.bounds,
                 members: group
                     .members
                     .iter()
-                    .map(|member| GraphViewNodeId::from_uuid(member.uuid()))
+                    .map(|member| GraphViewNodeId::from_uuid(member.value()))
                     .collect(),
             })
             .collect(),
@@ -133,7 +133,7 @@ fn graph_view_snapshot(graph: &GraphDocument, title: String) -> GraphViewSnapsho
             .notes
             .iter()
             .map(|note| GraphViewNoteSnapshot {
-                id: GraphViewNoteId::from_uuid(note.id.uuid()),
+                id: GraphViewNoteId::from_uuid(note.id.value()),
                 title: note.title.clone(),
                 text: note.text.clone(),
                 position: note.position,

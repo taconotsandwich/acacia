@@ -118,7 +118,7 @@ fn lower_inner(graph: &GraphDocument) -> ValueResult<LoweredAnimationGraph> {
         .iter()
         .map(|(node, source): (&AnimationNodeId, &NodeId)| AnimationNodeSource {
             node: *node,
-            source: source.uuid(),
+            source: source.value(),
         })
         .collect::<Vec<_>>();
     source_nodes.sort_by_key(|source| source.node.0);

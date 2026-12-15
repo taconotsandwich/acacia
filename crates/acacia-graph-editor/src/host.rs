@@ -415,7 +415,7 @@ fn graph_element_value(element: GraphElementId) -> EditorHostValue {
         GraphElementId::Group(_) => "group",
         GraphElementId::Note(_) => "note",
     };
-    object([("kind", kind.into()), ("id", element.uuid().to_string().into())])
+    object([("kind", kind.into()), ("id", element.value().to_string().into())])
 }
 
 fn graph_import_state_value(state: &GraphImportState) -> EditorHostValue {

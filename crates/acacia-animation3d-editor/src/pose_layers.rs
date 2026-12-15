@@ -318,7 +318,7 @@ impl PoseMaskEditor {
             Err(error) => {
                 return Some(PoseMaskView {
                     asset_id: self.asset_id,
-                    node: self.node.uuid(),
+                    node: self.node.value(),
                     title,
                     status: error.clone(),
                     bones: Vec::new(),
@@ -335,7 +335,7 @@ impl PoseMaskEditor {
         }
         Some(PoseMaskView {
             asset_id: self.asset_id,
-            node: self.node.uuid(),
+            node: self.node.value(),
             title,
             status: mask_status(held.len(), pose.bones.len()),
             bones: pose

@@ -351,7 +351,7 @@ pub(super) fn row(session: &EditorSession, node: NodeId, property: &str) -> Grap
         .unwrap()
         .properties
         .into_iter()
-        .find(|row| row.owner == node.uuid() && row.property == field(property))
+        .find(|row| row.owner == node.value() && row.property == field(property))
         .unwrap_or_else(|| panic!("a row for {property}"))
 }
 

@@ -59,7 +59,7 @@ pub fn validate_core(graph: &GraphDocument) -> GraphDiagnostics {
 
     for node in &graph.nodes {
         register_identity(
-            node.id.uuid(),
+            node.id.value(),
             "node",
             GraphElementId::Node(node.id),
             &mut identities,
@@ -80,7 +80,7 @@ pub fn validate_core(graph: &GraphDocument) -> GraphDiagnostics {
 
         for port in &node.ports {
             register_identity(
-                port.id.uuid(),
+                port.id.value(),
                 "port",
                 GraphElementId::Port(port.id),
                 &mut identities,
@@ -133,7 +133,7 @@ pub fn validate_core(graph: &GraphDocument) -> GraphDiagnostics {
     let mut connection_counts = HashMap::<PortId, usize>::new();
     for edge in &graph.edges {
         register_identity(
-            edge.id.uuid(),
+            edge.id.value(),
             "edge",
             GraphElementId::Edge(edge.id),
             &mut identities,
@@ -195,7 +195,7 @@ pub fn validate_core(graph: &GraphDocument) -> GraphDiagnostics {
 
     for variable in &graph.variables {
         register_identity(
-            variable.id.uuid(),
+            variable.id.value(),
             "variable",
             GraphElementId::Variable(variable.id),
             &mut identities,
@@ -217,7 +217,7 @@ pub fn validate_core(graph: &GraphDocument) -> GraphDiagnostics {
     let mut grouped_nodes = HashSet::new();
     for group in &graph.groups {
         register_identity(
-            group.id.uuid(),
+            group.id.value(),
             "group",
             GraphElementId::Group(group.id),
             &mut identities,
@@ -242,7 +242,7 @@ pub fn validate_core(graph: &GraphDocument) -> GraphDiagnostics {
 
     for note in &graph.notes {
         register_identity(
-            note.id.uuid(),
+            note.id.value(),
             "note",
             GraphElementId::Note(note.id),
             &mut identities,

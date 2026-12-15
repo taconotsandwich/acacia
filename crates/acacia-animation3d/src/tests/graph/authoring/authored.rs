@@ -327,7 +327,7 @@ fn compiled_nodes_name_their_authored_source_through_the_artifact() {
     };
     assert_eq!(
         source_of(|node| matches!(node, GraphNode::SampleClip { .. })),
-        Some(play.id.uuid())
+        Some(play.id.value())
     );
     assert_eq!(source_of(|node| matches!(node, GraphNode::Output { .. })), None);
 }

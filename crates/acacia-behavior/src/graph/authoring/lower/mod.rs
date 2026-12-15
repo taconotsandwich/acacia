@@ -100,7 +100,7 @@ impl<'a> Lowering<'a, '_> {
             root_region,
             regions: std::mem::take(&mut self.regions),
             source: Some(RawSource {
-                graph: graph.id.uuid().as_u128(),
+                graph: graph.id.value().as_u128(),
                 revision: 0,
                 regions: std::mem::take(&mut self.sources),
             }),
@@ -135,7 +135,7 @@ impl<'a> Lowering<'a, '_> {
             body: body?,
         });
         self.sources.push(RawRegionSource {
-            region: node.id.uuid().as_u128(),
+            region: node.id.value().as_u128(),
             members,
         });
         Some(name)

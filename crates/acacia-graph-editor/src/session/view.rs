@@ -45,7 +45,7 @@ impl<S: BorrowMut<EditorSession>> GraphSession<S> {
         {
             return self.report_graph_error(
                 "Graph selection failed",
-                GraphAuthoringError::InvalidElementId(element.uuid().to_string()),
+                GraphAuthoringError::InvalidElementId(element.value().to_string()),
             );
         }
         session.view_mut().set_selection(element, additive);
@@ -80,7 +80,7 @@ impl<S: BorrowMut<EditorSession>> GraphSession<S> {
             return self.report_graph_error("Graph selection failed", GraphAuthoringError::NoOpenGraph);
         };
         if let Some(invalid) = elements.iter().find(|element| !session.view_holds(**element)) {
-            let invalid = invalid.uuid().to_string();
+            let invalid = invalid.value().to_string();
             return self.report_graph_error("Graph selection failed", GraphAuthoringError::InvalidElementId(invalid));
         }
         // Re-borrow mutably now that every element is known-valid; the immutable

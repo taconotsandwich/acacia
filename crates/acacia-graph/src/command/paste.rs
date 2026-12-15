@@ -35,7 +35,7 @@ pub(super) fn paste_fragment(
         .map(|node| {
             (
                 node.id,
-                NodeId::from_uuid(paste_uuid(transaction, ordinal, "node", node.id.uuid())),
+                NodeId::from_uuid(paste_uuid(transaction, ordinal, "node", node.id.value())),
             )
         })
         .collect::<HashMap<_, _>>();
@@ -46,7 +46,7 @@ pub(super) fn paste_fragment(
         .map(|port| {
             (
                 port.id,
-                PortId::from_uuid(paste_uuid(transaction, ordinal, "port", port.id.uuid())),
+                PortId::from_uuid(paste_uuid(transaction, ordinal, "port", port.id.value())),
             )
         })
         .collect::<HashMap<_, _>>();
@@ -56,7 +56,7 @@ pub(super) fn paste_fragment(
         .map(|variable| {
             (
                 variable.id,
-                VariableId::from_uuid(paste_uuid(transaction, ordinal, "variable", variable.id.uuid())),
+                VariableId::from_uuid(paste_uuid(transaction, ordinal, "variable", variable.id.value())),
             )
         })
         .collect::<HashMap<_, _>>();
@@ -101,7 +101,7 @@ pub(super) fn paste_fragment(
             None => None,
         };
         let mut edge = source.clone();
-        edge.id = EdgeId::from_uuid(paste_uuid(transaction, ordinal, "edge", source.id.uuid()));
+        edge.id = EdgeId::from_uuid(paste_uuid(transaction, ordinal, "edge", source.id.value()));
         edge.from.node = *from_node;
         edge.from.port = from_port;
         edge.to.node = *to_node;
@@ -121,7 +121,7 @@ pub(super) fn paste_fragment(
     }
     for source in &fragment.groups {
         let mut group = source.clone();
-        group.id = GroupId::from_uuid(paste_uuid(transaction, ordinal, "group", source.id.uuid()));
+        group.id = GroupId::from_uuid(paste_uuid(transaction, ordinal, "group", source.id.value()));
         group.bounds[0] += offset[0];
         group.bounds[1] += offset[1];
         group.members = source
@@ -134,7 +134,7 @@ pub(super) fn paste_fragment(
     }
     for source in &fragment.notes {
         let mut note = source.clone();
-        note.id = NoteId::from_uuid(paste_uuid(transaction, ordinal, "note", source.id.uuid()));
+        note.id = NoteId::from_uuid(paste_uuid(transaction, ordinal, "note", source.id.value()));
         note.position[0] += offset[0];
         note.position[1] += offset[1];
         created.push(GraphElementId::Note(note.id));
@@ -149,7 +149,7 @@ pub(super) fn paste_fragment(
 
 fn paste_uuid(transaction: TransactionId, ordinal: usize, kind: &str, original: Uuid) -> Uuid {
     let name = format!("{ordinal}:{kind}:{original}");
-    Uuid::new_v5(&transaction.uuid(), name.as_bytes())
+    Uuid::new_v5(&transaction.value(), name.as_bytes())
 }
 
 fn remap_properties(

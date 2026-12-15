@@ -122,12 +122,12 @@ fn project_service_compiles_graph_source_into_runtime_shader() {
     )
     .expect("GraphView bytes");
     let view = decode_graph_view_asset(&view_bytes).expect("GraphView cache decodes");
-    assert_eq!(view.graph_id().uuid(), graph_id.uuid());
+    assert_eq!(view.graph_id().value(), graph_id.value());
     assert_eq!(view.domain().key(), shader_graph_domain().key.as_str());
     assert_eq!(view.title(), "lit");
     assert_eq!(view.nodes().len(), node_ids.len());
     for id in node_ids {
-        assert!(view.node(GraphViewNodeId::from_uuid(id.uuid())).is_some());
+        assert!(view.node(GraphViewNodeId::from_uuid(id.value())).is_some());
     }
     assert!(
         !view_bytes

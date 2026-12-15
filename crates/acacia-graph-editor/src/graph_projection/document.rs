@@ -49,7 +49,7 @@ impl GraphProjection {
         };
         let start = self.properties.len();
         self.properties.extend(field_rows(
-            graph.id.uuid(),
+            graph.id.value(),
             property_fields(&graph.settings, &schema.settings),
             &graph.settings,
             NO_RECT,
@@ -64,7 +64,7 @@ impl GraphProjection {
             for variable in variables {
                 let row = |value: &GraphValue, property: &str, label: String| {
                     let key = &variable.data_type.key;
-                    let mut row = classify_property_row(variable.id.uuid(), key, value, 0.0, 0.0, 0.0);
+                    let mut row = classify_property_row(variable.id.value(), key, value, 0.0, 0.0, 0.0);
                     row.property = property.to_string();
                     row.label = label;
                     row
@@ -190,7 +190,14 @@ pub fn graph_point_plane(
         two_axes: surface.y_range.is_some(),
         x_range,
         y_range,
-        range_rows: field_rows(node.id.uuid(), ranges, &node.properties, NO_RECT, 0.0, &graph.variables),
+        range_rows: field_rows(
+            node.id.value(),
+            ranges,
+            &node.properties,
+            NO_RECT,
+            0.0,
+            &graph.variables,
+        ),
         points,
     })
 }

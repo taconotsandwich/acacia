@@ -341,7 +341,7 @@ fn validate_topology(
         {
             return Err(GraphViewDecodeError::InvalidReference {
                 field: "node parent",
-                id: parent.uuid(),
+                id: parent.value(),
             });
         }
     }
@@ -355,13 +355,13 @@ fn validate_topology(
                 if port_directions.get(&from) != Some(&PortDirection::Output) {
                     return Err(GraphViewDecodeError::InvalidReference {
                         field: "edge output port",
-                        id: from.uuid(),
+                        id: from.value(),
                     });
                 }
                 if port_directions.get(&to) != Some(&PortDirection::Input) {
                     return Err(GraphViewDecodeError::InvalidReference {
                         field: "edge input port",
-                        id: to.uuid(),
+                        id: to.value(),
                     });
                 }
             }
@@ -369,7 +369,7 @@ fn validate_topology(
             (Some(port), None) | (None, Some(port)) => {
                 return Err(GraphViewDecodeError::InvalidReference {
                     field: "mixed edge endpoint",
-                    id: port.uuid(),
+                    id: port.value(),
                 });
             }
         }
@@ -385,7 +385,7 @@ fn validate_topology(
             if !node_ids.contains(member) || !members.insert(*member) {
                 return Err(GraphViewDecodeError::InvalidReference {
                     field: "group member",
-                    id: member.uuid(),
+                    id: member.value(),
                 });
             }
         }
@@ -403,7 +403,7 @@ fn insert_element(
     if elements.insert(element) {
         Ok(())
     } else {
-        Err(GraphViewDecodeError::DuplicateElementId { id: element.uuid() })
+        Err(GraphViewDecodeError::DuplicateElementId { id: element.value() })
     }
 }
 
@@ -416,13 +416,16 @@ fn validate_endpoint(
     if !node_ids.contains(&endpoint.node) {
         return Err(GraphViewDecodeError::InvalidReference {
             field,
-            id: endpoint.node.uuid(),
+            id: endpoint.node.value(),
         });
     }
     if let Some(port) = endpoint.port
         && port_owners.get(&port) != Some(&endpoint.node)
     {
-        return Err(GraphViewDecodeError::InvalidReference { field, id: port.uuid() });
+        return Err(GraphViewDecodeError::InvalidReference {
+            field,
+            id: port.value(),
+        });
     }
     Ok(())
 }

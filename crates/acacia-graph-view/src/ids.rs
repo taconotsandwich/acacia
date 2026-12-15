@@ -14,7 +14,7 @@ macro_rules! graph_view_id {
                 Self(uuid)
             }
 
-            pub const fn uuid(self) -> Uuid {
+            pub const fn value(self) -> Uuid {
                 self.0
             }
 
@@ -66,14 +66,14 @@ pub enum GraphViewElementId {
 }
 
 impl GraphViewElementId {
-    pub const fn uuid(self) -> Uuid {
+    pub const fn value(self) -> Uuid {
         match self {
-            Self::Node(id) => id.uuid(),
-            Self::Port(id) => id.uuid(),
-            Self::Edge(id) => id.uuid(),
-            Self::Variable(id) => id.uuid(),
-            Self::Group(id) => id.uuid(),
-            Self::Note(id) => id.uuid(),
+            Self::Node(id) => id.value(),
+            Self::Port(id) => id.value(),
+            Self::Edge(id) => id.value(),
+            Self::Variable(id) => id.value(),
+            Self::Group(id) => id.value(),
+            Self::Note(id) => id.value(),
         }
     }
 }

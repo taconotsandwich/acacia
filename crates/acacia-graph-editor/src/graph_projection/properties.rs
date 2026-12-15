@@ -170,7 +170,7 @@ pub(super) fn node_property_rows(
     variables: &[GraphVariable],
 ) -> Vec<GraphPropertyProjection> {
     field_rows(
-        node.id.uuid(),
+        node.id.value(),
         node_fields(node, schema),
         &node.properties,
         layout,
@@ -187,7 +187,7 @@ pub(super) fn edge_property_rows(
     variables: &[GraphVariable],
 ) -> Vec<GraphPropertyProjection> {
     field_rows(
-        edge.id.uuid(),
+        edge.id.value(),
         edge_fields(edge, schema),
         &edge.properties,
         card,
