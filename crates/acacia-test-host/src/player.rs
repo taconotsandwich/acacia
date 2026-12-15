@@ -236,7 +236,7 @@ impl PlayerWorker {
                 if let Err(failure) = boot::preflight(info, &options, boot::managed_host_loaded(&app.world)) {
                     let message = failure.to_string();
                     rejected = Some(failure);
-                    return Err(message);
+                    return Err(message.into());
                 }
                 #[cfg(feature = "managed")]
                 if descriptor.is_none() {
@@ -247,12 +247,12 @@ impl PlayerWorker {
                     .ok_or_else(|| format!("unknown Player test: {id}"))?;
                 descriptor.options = options.clone();
                 aliases = boot::aliases(&app.world);
-                acacia_runtime::apply_controlled_clock(app, clock).map_err(|error| error.to_string())?;
+                acacia_runtime::apply_controlled_clock(app, clock)?;
                 if descriptor.language == TestLanguage::Rust {
-                    native::begin(id, aliases.clone(), options.clone()).map_err(|error| error.to_string())?;
+                    native::begin(id, aliases.clone(), options.clone())?;
                     boot::append_driver(&mut app.world);
                 }
-                native::install_gameplay_fault_observer(&mut app.world).map_err(|error| error.to_string())?;
+                native::install_gameplay_fault_observer(&mut app.world)?;
                 Ok(())
             },
         )
