@@ -1,8 +1,6 @@
 #nullable enable
 
-using System;
 using System.Buffers.Binary;
-using System.Collections.Generic;
 using System.Numerics;
 using Acacia.Engine.Mathematics;
 using Acacia.Engine.Serialization;

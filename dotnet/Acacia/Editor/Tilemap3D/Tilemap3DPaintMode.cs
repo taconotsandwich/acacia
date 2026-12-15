@@ -1,5 +1,3 @@
-using Acacia.Engine.Tilemap3D;
-
 namespace Acacia.Editor;
 
 public enum Tilemap3DPaintMode

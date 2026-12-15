@@ -1,5 +1,7 @@
 using System.ComponentModel;
+#if !ACACIA_BROWSER
 using System.Text;
+#endif
 
 namespace Acacia.Engine;
 

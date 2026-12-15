@@ -1,4 +1,3 @@
-using Acacia.Engine;
 using Acacia.Engine.Cameras;
 
 namespace Acacia.Engine.Cameras3D;

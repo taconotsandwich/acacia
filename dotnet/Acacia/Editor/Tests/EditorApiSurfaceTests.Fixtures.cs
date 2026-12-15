@@ -1,8 +1,6 @@
 using System.Text.Json;
 using Acacia.Editor.Assets;
 using Acacia.Editor.Build;
-using Acacia.Editor.Inspection;
-using Acacia.Editor.World;
 
 namespace Acacia.Editor.Tests;
 

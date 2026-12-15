@@ -1,8 +1,3 @@
-using System.Security.Cryptography;
-using System.Text;
-using Acacia.Weaver.Passes;
-using Mono.Cecil;
-
 namespace Acacia.Weaver;
 
 /// <summary>

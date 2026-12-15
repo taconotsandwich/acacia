@@ -3,7 +3,6 @@ using System.Reflection;
 using System.Runtime.Loader;
 using Acacia.Engine.Networking;
 using Acacia.Shared;
-using Acacia.SourceGenerator;
 using Microsoft.CodeAnalysis;
 using Xunit;
 

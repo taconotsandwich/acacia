@@ -1,6 +1,8 @@
+using System.Text;
+#if !NET6_0_OR_GREATER
 using System;
 using System.Collections.Generic;
-using System.Text;
+#endif
 
 namespace Acacia.Shared
 {

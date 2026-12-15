@@ -1,7 +1,6 @@
 using System.Collections.Immutable;
 using System.Text.RegularExpressions;
 using Acacia.Shared;
-using Acacia.SourceGenerator;
 using Microsoft.CodeAnalysis;
 using Xunit;
 

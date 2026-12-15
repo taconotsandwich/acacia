@@ -1,6 +1,4 @@
 using Acacia.Editor.Assets;
-using Acacia.Editor.World;
-using Acacia.Engine;
 
 namespace Acacia.Editor.Undo;
 

@@ -1,5 +1,4 @@
 using System.Numerics;
-using System.Runtime.CompilerServices;
 using Acacia.Engine.Mathematics;
 
 namespace Acacia.Engine.Collections;

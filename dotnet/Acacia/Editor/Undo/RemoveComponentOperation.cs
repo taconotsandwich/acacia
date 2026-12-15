@@ -1,4 +1,3 @@
-using Acacia.Editor.Inspection;
 using Acacia.Editor.World;
 
 namespace Acacia.Editor.Undo;

@@ -1,4 +1,3 @@
-using Acacia.Engine;
 using Acacia.Engine.Mathematics;
 
 namespace Acacia.Editor.Inspection;

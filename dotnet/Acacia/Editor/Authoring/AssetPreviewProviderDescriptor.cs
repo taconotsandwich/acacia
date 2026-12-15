@@ -1,8 +1,3 @@
-using Acacia.Editor.Assets;
-using Acacia.Editor.Viewports;
-using Acacia.Editor.Windows;
-using Acacia.Engine;
-
 namespace Acacia.Editor.Authoring;
 
 /// <param name="Id">Names this provider in every call the editor makes to it.</param>

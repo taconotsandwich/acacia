@@ -2,7 +2,6 @@
 // table, with the descriptor the toolbar shows and a delegate that creates
 // the tool, so the editor learns its tools without running their code.
 
-using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;

@@ -7,7 +7,6 @@
 // stream from the same thread.
 
 using System.Buffers;
-using System.Text;
 
 namespace Acacia.Engine.Networking;
 

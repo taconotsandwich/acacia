@@ -1,6 +1,5 @@
 #nullable enable
 
-using System;
 using System.Numerics;
 using Acacia.Engine.Mathematics;
 using AcaciaPlane = Acacia.Engine.Mathematics.Plane;

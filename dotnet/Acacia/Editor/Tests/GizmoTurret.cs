@@ -1,8 +1,4 @@
-using System.Text.Json;
-using Acacia.Editor.Authoring;
-using Acacia.Editor.Viewports;
 using Acacia.Engine;
-using Xunit;
 
 namespace Acacia.Editor.Tests;
 

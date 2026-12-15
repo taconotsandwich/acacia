@@ -1,5 +1,3 @@
-using System.Text;
-using Acacia.Shared;
 using Acacia.Weaver.ShippedMetadata;
 using Mono.Cecil;
 using Mono.Cecil.Cil;

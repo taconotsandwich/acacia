@@ -1,5 +1,3 @@
-using Xunit;
-
 namespace Acacia.Editor.Tests;
 
 public static class ValidatedMenu

@@ -11,7 +11,7 @@ namespace Acacia.Engine.Tests;
 ///
 /// The geometry contract is validated in managed code before any FFI crossing, so the
 /// validation cases run without a native world. Because <c>SetMesh</c> takes spans, the
-/// cases cannot use an <see cref="Assert.Throws"/> lambda (a span cannot be captured); they
+/// cases cannot use an <c>Assert.Throws</c> lambda (a span cannot be captured); they
 /// assert the thrown type via a local try/catch instead.
 /// </summary>
 public class MeshColliderTests

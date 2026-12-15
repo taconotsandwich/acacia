@@ -626,19 +626,17 @@ public sealed partial class Tier1FieldWeavePass
         public static ListConsumer Diag(string reason) => new(ListConsumerKind.Diagnostic, null, null, null, reason);
     }
 
-    /// <summary>
-    /// Rewrite every woven <c>List&lt;T&gt;</c> field's access onto the live
-    /// <c>AcaciaScriptList&lt;T&gt;</c> view. Each <c>ldfld</c> becomes a call to the
-    /// per-field shim getter; the single instruction that consumes the pushed
-    /// reference — found by simulating the stack forward from the load — decides the
-    /// rest: a concrete <c>List&lt;T&gt;</c> member call has its token redirected to
-    /// the identically-signatured view member; a <c>foreach</c> also retypes the
-    /// struct-enumerator local and redirects its members; use as any interface the
-    /// view implements (LINQ over <c>IEnumerable&lt;T&gt;</c>, an <c>IList&lt;T&gt;</c>
-    /// sink) is left untouched because the view <em>is</em> that interface. A
-    /// whole-list <c>stfld</c> becomes the set-all forwarder (or is dropped in a
-    /// constructor, like a field initializer). An unsupported member, a hand-off to a
-    /// concrete <c>List&lt;T&gt;</c> sink, or an <c>ldflda</c> is a loud, actionable
-    /// error naming the type, field, method, and IL offset.
-    /// </summary>
+    // Rewrite every woven List<T> field's access onto the live
+    // AcaciaScriptList<T> view. Each ldfld becomes a call to the
+    // per-field shim getter; the single instruction that consumes the pushed
+    // reference — found by simulating the stack forward from the load — decides the
+    // rest: a concrete List<T> member call has its token redirected to
+    // the identically-signatured view member; a foreach also retypes the
+    // struct-enumerator local and redirects its members; use as any interface the
+    // view implements (LINQ over IEnumerable<T>, an IList<T>
+    // sink) is left untouched because the view is that interface. A
+    // whole-list stfld becomes the set-all forwarder (or is dropped in a
+    // constructor, like a field initializer). An unsupported member, a hand-off to a
+    // concrete List<T> sink, or an ldflda is a loud, actionable
+    // error naming the type, field, method, and IL offset.
 }

@@ -18,6 +18,7 @@ namespace Acacia.SourceGenerator
         /// </summary>
         private static string RpcWireType(NetWireType type) => RpcWireType(type, new List<NetStructCodec>());
 
+        /// <param name="type">The wire type to format.</param>
         /// <param name="enclosing">The structs whose fields enclose <paramref name="type"/>, outermost first.</param>
         private static string RpcWireType(NetWireType type, List<NetStructCodec> enclosing)
         {

@@ -1,4 +1,3 @@
-using System.Text;
 using Acacia.Shared;
 using Mono.Cecil;
 

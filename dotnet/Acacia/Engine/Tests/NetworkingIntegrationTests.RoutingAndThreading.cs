@@ -348,7 +348,7 @@ public sealed partial class NetworkingIntegrationTests
 #endif
 
     /// <summary>
-    /// W8.5 fix A2: <see cref="NetSession.CreateStandalone"/> bootstraps a
+    /// W8.5 fix A2: <see cref="NetSession.CreateStandalone()"/> bootstraps a
     /// self-contained App + World + NetPlugin in-process without needing
     /// the engine runtime. When the native networking surface is available,
     /// the session must construct, tick, and dispose without falling back to

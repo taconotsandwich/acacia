@@ -1,6 +1,4 @@
 using System.Runtime.InteropServices;
-using Acacia.Editor.Inspection;
-using Acacia.Engine;
 
 namespace Acacia.Editor;
 

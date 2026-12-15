@@ -1,8 +1,8 @@
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
 using System.Numerics;
 
 namespace Acacia.Engine;
 
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
 /// <summary>A single contact point from a collision.</summary>
 public readonly struct ContactPoint3D
 {

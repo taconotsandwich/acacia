@@ -1,6 +1,3 @@
-using Acacia.Engine;
-using Acacia.Engine.Mathematics;
-
 namespace Acacia.Editor.Authoring;
 
 /// <summary>What a tool did with an event.</summary>

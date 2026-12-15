@@ -3,7 +3,6 @@ using Acacia.Editor.Authoring;
 using Acacia.Engine;
 using Acacia.Engine.Mathematics;
 using Acacia.Engine.Rendering;
-using Acacia.Engine.Tilemap3D;
 
 namespace Acacia.Editor;
 

@@ -4,7 +4,6 @@ using System.Runtime.Loader;
 using System.Text.RegularExpressions;
 using Acacia.Engine.Networking;
 using Acacia.Shared;
-using Acacia.SourceGenerator;
 using Microsoft.CodeAnalysis;
 using Xunit;
 

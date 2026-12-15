@@ -1,5 +1,3 @@
-using Acacia.Engine.Rendering;
-
 namespace Acacia.Editor.Assets;
 
 public static class AssetImporterRegistry

@@ -1,7 +1,6 @@
 using Acacia.Engine.Mathematics;
 using Acacia.Engine.Networking;
 using Acacia.Shared;
-using Acacia.SourceGenerator;
 using Xunit;
 
 namespace Acacia.Engine.Tests;

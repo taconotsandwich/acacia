@@ -6,7 +6,7 @@ using Xunit;
 namespace Acacia.Engine.Tests;
 
 /// <summary>
-/// Behavioral parity tests for <see cref="AnimationCurve{T}"/>, transcribed from
+/// Behavioral parity tests for <c>AnimationCurve&lt;T&gt;</c>, transcribed from
 /// <c>crates/acacia-animation3d/src/curve.rs</c>'s <c>#[cfg(test)] mod tests</c>.
 /// Valid-input sampling agrees with Rust; managed authoring also rejects malformed keys.
 /// </summary>

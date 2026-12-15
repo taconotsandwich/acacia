@@ -1,5 +1,7 @@
 using System.Buffers;
+#if !ACACIA_BROWSER && (!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NETWORKING)
 using System.Runtime.InteropServices;
+#endif
 
 namespace Acacia.Engine;
 

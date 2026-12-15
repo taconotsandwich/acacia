@@ -190,7 +190,7 @@ public sealed partial class WeaverTests
     }
 
     /// Rebind a member reference (imported from an open generic definition) onto a
-    /// closed <see cref="GenericInstanceType"/> host, so its <c>T</c>-typed signature
+    /// closed <c>GenericInstanceType</c> host, so its <c>T</c>-typed signature
     /// resolves at the element type -- the shape Roslyn emits for a
     /// <c>List&lt;EngineType&gt;</c> member call.
     private static MethodReference MakeHostInstanceGeneric(MethodReference self, GenericInstanceType instance)

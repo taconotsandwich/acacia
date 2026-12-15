@@ -2,3 +2,10 @@ root = true
 
 [*.{rs,cs}]
 max_line_length = 120
+
+[*.g.cs]
+generated_code = true
+
+[*.cs]
+# Unused usings
+dotnet_diagnostic.IDE0005.severity = error

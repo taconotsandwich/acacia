@@ -1,5 +1,3 @@
-using Acacia.Editor.World;
-
 namespace Acacia.Editor.Inspection;
 
 /// <summary>

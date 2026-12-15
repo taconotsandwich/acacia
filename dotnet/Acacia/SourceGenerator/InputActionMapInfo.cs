@@ -6,9 +6,6 @@
 // FixedStep frames alone, which a ServerRpc can take.
 
 using System.Collections.Generic;
-using System.Text;
-using Microsoft.CodeAnalysis;
-using Microsoft.CodeAnalysis.Text;
 
 namespace Acacia.SourceGenerator
 {

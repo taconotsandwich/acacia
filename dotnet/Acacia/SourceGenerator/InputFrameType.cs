@@ -5,9 +5,6 @@
 // cannot see the frames this generator emits, so it asks FrameTypes which
 // frames the project has.
 
-using System.Linq;
-using System.Text;
-
 namespace Acacia.SourceGenerator
 {
     /// <summary>A FixedStep frame the input generator emits, as the networking generator sees it.</summary>

@@ -1,5 +1,4 @@
 using System.Buffers.Binary;
-using Acacia.Engine;
 using Acacia.Engine.UI;
 using BenchmarkDotNet.Attributes;
 

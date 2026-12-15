@@ -1,4 +1,3 @@
-using Acacia.Editor.Inspection;
 using Acacia.Editor.World;
 using Acacia.Engine;
 

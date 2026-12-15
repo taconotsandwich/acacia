@@ -543,14 +543,12 @@ public sealed partial class Tier1FieldWeavePass
     // List shim-getter + set-all synthesis
     // ------------------------------------------------------------------
 
-    /// <summary>
-    /// Synthesize the per-field members a woven <c>List&lt;T&gt;</c>'s rewritten call
-    /// sites target: a lazily-bound cache field holding the live
-    /// <c>AcaciaScriptList&lt;T&gt;</c> view, a shim getter each rewritten
-    /// <c>ldfld</c> becomes a call to, and a whole-list set-all forwarder for
-    /// <c>field = new List&lt;T&gt;{ ... }</c>/<c>field = null</c>. The getter caches
-    /// the view on the instance so a hot loop that reads the field repeatedly does
-    /// not allocate a fresh shim each time; a fresh managed instance (hot reload,
-    /// clone) starts with a null cache and re-binds.
-    /// </summary>
+    // Synthesize the per-field members a woven List<T>'s rewritten call
+    // sites target: a lazily-bound cache field holding the live
+    // AcaciaScriptList<T> view, a shim getter each rewritten
+    // ldfld becomes a call to, and a whole-list set-all forwarder for
+    // field = new List<T>{ ... }/field = null. The getter caches
+    // the view on the instance so a hot loop that reads the field repeatedly does
+    // not allocate a fresh shim each time; a fresh managed instance (hot reload,
+    // clone) starts with a null cache and re-binds.
 }

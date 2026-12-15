@@ -1,6 +1,5 @@
 using System.Text.Json;
 using Acacia.Editor.Inspection;
-using Acacia.Engine;
 using Xunit;
 
 namespace Acacia.Editor.Tests;

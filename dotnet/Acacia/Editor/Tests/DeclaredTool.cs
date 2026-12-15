@@ -1,7 +1,5 @@
-using System.Text;
 using Acacia.Editor.Authoring;
 using Acacia.Engine.Cameras3D;
-using Xunit;
 
 namespace Acacia.Editor.Tests;
 

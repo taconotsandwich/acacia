@@ -529,7 +529,7 @@ public sealed partial class Tier1FieldWeavePass
 
     /// <summary>
     /// A <see cref="MethodReference"/> to a member of a generic type instantiated at
-    /// <paramref name="elementType"/> — the shim's <c>AcaciaScriptList&lt;T&gt;</c>
+    /// <paramref name="typeArguments"/> — the shim's <c>AcaciaScriptList&lt;T&gt;</c>
     /// and nested <c>Enumerator</c> members. The member's return/parameter types keep
     /// the open type's generic parameters, which Cecil resolves against the closed
     /// declaring type when the reference is written.
@@ -585,12 +585,10 @@ public sealed partial class Tier1FieldWeavePass
     // Call-site rewrite
     // ------------------------------------------------------------------
 
-    /// <summary>
-    /// Constructor stores are only removable when they are the compiler-emitted
-    /// realization of a declaration initializer that the manifest captured as a
-    /// native default. An explicit constructor-body assignment is ordinary C#
-    /// behavior; silently dropping it would corrupt semantics. The source
-    /// generator diagnoses those writes from syntax, while this IL-level check is
-    /// the defense in depth that also covers hand-authored or stale manifests.
-    /// </summary>
+    // Constructor stores are only removable when they are the compiler-emitted
+    // realization of a declaration initializer that the manifest captured as a
+    // native default. An explicit constructor-body assignment is ordinary C#
+    // behavior; silently dropping it would corrupt semantics. The source
+    // generator diagnoses those writes from syntax, while this IL-level check is
+    // the defense in depth that also covers hand-authored or stale manifests.
 }

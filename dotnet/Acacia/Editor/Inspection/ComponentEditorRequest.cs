@@ -1,5 +1,4 @@
 using System.Text.Json.Nodes;
-using Acacia.Engine.Mathematics;
 
 namespace Acacia.Editor.Inspection;
 

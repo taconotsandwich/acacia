@@ -1,5 +1,4 @@
 using System.Buffers.Binary;
-using System.Reflection;
 using System.Text;
 using Xunit;
 using RuntimeGCHandle = System.Runtime.InteropServices.GCHandle;

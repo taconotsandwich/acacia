@@ -2,8 +2,10 @@
 // Matches the xxhash-rust crate's xxh64::xxh64(data, 0) output so SourceGenerator,
 // Weaver, Engine, and native Rust produce identical IDs.
 
-using System;
 using System.Text;
+#if !NET6_0_OR_GREATER
+using System;
+#endif
 
 #if ACACIA_SOURCE_GENERATOR && !ACACIA_ENGINE_PACKAGE_FILTERED
 namespace Acacia.SourceGenerator

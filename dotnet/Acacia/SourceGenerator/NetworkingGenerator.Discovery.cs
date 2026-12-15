@@ -42,7 +42,7 @@ namespace Acacia.SourceGenerator
         /// `System.Numerics.Quaternion` so [NetMessage] fields and RPC
         /// parameters can use them. The wire format is N sequential f32s
         /// (X, then Y, then Z, then W as applicable) matching the Rust
-        /// side's `postcard::to_allocvec(&glam::Vec3)`.
+        /// side's `postcard::to_allocvec(&amp;glam::Vec3)`.
         /// </summary>
         private static NetFieldKind? ClassifyMathStruct(ITypeSymbol type)
         {

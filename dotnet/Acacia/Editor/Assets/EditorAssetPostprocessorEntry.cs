@@ -1,5 +1,3 @@
-using Acacia.Engine;
-
 namespace Acacia.Editor.Assets;
 
 /// <summary>An asset postprocessor the generated declaration table lists.</summary>

@@ -4,7 +4,6 @@ using System.Text;
 using System.Text.Json;
 using Acacia.Editor.Diagnostics;
 using Acacia.Editor.Windows;
-using Acacia.Engine;
 using Xunit;
 
 namespace Acacia.Editor.Tests;

@@ -1,5 +1,3 @@
-using System.Collections.Generic;
-
 namespace Acacia.Shared
 {
     internal readonly struct LifecycleCallback

@@ -1,6 +1,5 @@
 using System.Text;
 using System.Text.Json;
-using Acacia.Shared;
 
 namespace Acacia.Weaver.ShippedMetadata;
 

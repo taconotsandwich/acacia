@@ -1,7 +1,6 @@
 using System.Numerics;
 using Acacia.Editor.Authoring;
 using Acacia.Editor.Undo;
-using Acacia.Engine;
 using Acacia.Engine.Mathematics;
 using Acacia.Engine.Terrain2D;
 

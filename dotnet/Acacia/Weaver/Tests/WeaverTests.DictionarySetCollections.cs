@@ -1,5 +1,4 @@
 using Mono.Cecil;
-using Mono.Cecil.Cil;
 using Xunit;
 
 namespace Acacia.Weaver.Tests;

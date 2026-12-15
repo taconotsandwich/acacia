@@ -1,8 +1,4 @@
 using System.Numerics;
-using Acacia.Editor.Inspection;
-using Acacia.Editor.World;
-using Acacia.Engine;
-using Acacia.Engine.Tilemap3D;
 
 namespace Acacia.Editor;
 

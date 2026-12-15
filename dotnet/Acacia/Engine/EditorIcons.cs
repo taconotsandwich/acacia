@@ -1,7 +1,9 @@
 #nullable enable
 
+#if !NET6_0_OR_GREATER
 using System;
 using System.Collections.Generic;
+#endif
 
 #if ACACIA_EDITOR_ICONS_TOOLING && !ACACIA_ENGINE_PACKAGE_FILTERED
 namespace Acacia.Tooling

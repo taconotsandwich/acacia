@@ -1,5 +1,4 @@
 using System.Numerics;
-using Acacia.Editor.Authoring;
 using Acacia.Editor.Viewports;
 using Acacia.Engine.Mathematics;
 

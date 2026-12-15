@@ -1,4 +1,3 @@
-using System.Numerics;
 using Acacia.Engine.Mathematics;
 using Acacia.Engine.Serialization;
 using Acacia.Engine.Zones;

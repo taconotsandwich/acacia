@@ -1,5 +1,3 @@
-using System.Runtime.InteropServices;
-
 namespace Acacia.Engine.Tweening;
 
 /// <summary>Silent native sampling with restoration of surviving target fields.</summary>

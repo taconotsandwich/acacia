@@ -1,4 +1,3 @@
-using System;
 using System.Globalization;
 using System.Text;
 #if ACACIA_SOURCE_GENERATOR

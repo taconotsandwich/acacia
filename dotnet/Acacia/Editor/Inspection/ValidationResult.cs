@@ -1,6 +1,3 @@
-using Acacia.Engine;
-using Acacia.Engine.Mathematics;
-
 namespace Acacia.Editor.Inspection;
 
 /// <summary>What <see cref="ComponentEditor{T}"/>'s <c>Validate</c> makes of a proposed commit.</summary>

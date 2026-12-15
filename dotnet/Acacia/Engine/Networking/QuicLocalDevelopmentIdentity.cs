@@ -1,5 +1,7 @@
+#if !ACACIA_BROWSER
 using System.Security.Cryptography;
 using System.Text;
+#endif
 
 namespace Acacia.Engine.Networking;
 

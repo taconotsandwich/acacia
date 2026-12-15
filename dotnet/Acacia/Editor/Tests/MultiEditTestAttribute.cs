@@ -1,4 +1,3 @@
-using Acacia.Editor.World;
 using Acacia.Engine;
 
 namespace Acacia.Editor.Tests;

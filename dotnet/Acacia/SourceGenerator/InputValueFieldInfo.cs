@@ -5,12 +5,6 @@
 // A server engine has no InputUser, so a server build gets each asset's
 // FixedStep frames alone, which a ServerRpc can take.
 
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using Microsoft.CodeAnalysis;
-using Microsoft.CodeAnalysis.Text;
-
 namespace Acacia.SourceGenerator
 {
     internal sealed class InputValueFieldInfo
