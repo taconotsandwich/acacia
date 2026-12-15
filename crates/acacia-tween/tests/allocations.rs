@@ -2,7 +2,7 @@
 mod outcomes;
 use acacia_benchmark_support::{ThreadCountingAllocator, allocations_during};
 use acacia_ecs::world::World;
-use acacia_tween::{TweenClock, TweenPlugin, TweenUpdatePhase, runtime};
+use acacia_tween::{Tween, TweenClock, TweenPlugin, TweenUpdatePhase, runtime};
 #[cfg(feature = "dimension-3d")]
 use outcomes::reported_outcome;
 
@@ -312,7 +312,7 @@ fn first_mass_completion_and_kill_with_callbacks_use_provisioned_storage() {
             }
             let (_, allocations) = allocations_during(|| {
                 if kill {
-                    runtime::kill_all(&mut world, entity);
+                    Tween::kill_all(&mut world, entity);
                 } else {
                     runtime::advance(&mut world, 1., TweenClock::GAME, TweenUpdatePhase::Update).unwrap();
                 }
@@ -321,7 +321,7 @@ fn first_mass_completion_and_kill_with_callbacks_use_provisioned_storage() {
             assert_eq!(allocations, 0, "kill={kill}, wave={wave}");
             assert_eq!(terminations.load(Ordering::Relaxed), 1024 * wave);
             assert_eq!(markers.load(Ordering::Relaxed), if kill { 0 } else { 1024 * wave });
-            assert_eq!(runtime::active_count(&world), 0);
+            assert_eq!(Tween::active_count(&world), 0);
             world.swap_events();
         }
     }

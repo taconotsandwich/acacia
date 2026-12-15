@@ -424,7 +424,7 @@ pub(crate) fn dispatch_mode(world: &mut World, sink: &mut impl crate::dispatch::
 
 /// Terminate each root that contains a writer for this entity, including paused
 /// and not-yet-activated children. Uses the runtime's retained index scratch.
-pub fn kill_all(world: &mut World, entity: acacia_core::Entity) {
+pub(crate) fn kill_all(world: &mut World, entity: acacia_core::Entity) {
     if entity == acacia_core::Entity::PLACEHOLDER {
         return;
     }
@@ -457,14 +457,10 @@ pub fn copy_snapshots(world: &World, destination: &mut [crate::TweenSnapshot]) -
     written
 }
 
-pub fn active_count(world: &World) -> u32 {
+pub(crate) fn active_count(world: &World) -> u32 {
     world
         .get_resource::<TweenRuntime>()
         .map_or(0, |r| r.active_count() as u32)
-}
-
-pub fn reset(world: &mut World) -> crate::TweenDispatchReport {
-    crate::TweenPlugin::reset(world)
 }
 
 fn retire_session(world: &mut World) {

@@ -5,11 +5,12 @@ use acacia_ecs::World;
 use acacia_render2d::{Camera2D, PixelsPerUnit, ScreenSize};
 #[cfg(feature = "camera-3d")]
 use acacia_render3d::{Camera3D, Projection};
+use acacia_tween::{
+    Tween, TweenClip, TweenClock, TweenError, TweenOutcome, TweenPlugin, TweenSettings, TweenTarget, TweenUpdatePhase,
+    runtime,
+};
 #[cfg(feature = "camera-2d")]
 use acacia_tween::{TweenBinding, TweenBindings, TweenPreview};
-use acacia_tween::{
-    TweenClip, TweenClock, TweenError, TweenOutcome, TweenPlugin, TweenSettings, TweenTarget, TweenUpdatePhase, runtime,
-};
 
 #[cfg(feature = "camera-2d")]
 fn setup_2d() -> (World, Entity) {
@@ -338,10 +339,10 @@ fn camera2d_size_adapter_conflicts_with_typed_zoom_and_kill_all() {
     tick(&mut world, 0.25);
     assert_eq!(reported_outcome(&mut world, &size), TweenOutcome::Replaced);
     assert!(zoom.is_active(&world) && other_size.is_active(&world));
-    runtime::kill_all(&mut world, other);
+    Tween::kill_all(&mut world, other);
     assert_eq!(reported_outcome(&mut world, &other_size), TweenOutcome::Killed);
     assert!(zoom.is_active(&world));
-    runtime::kill_all(&mut world, two);
+    Tween::kill_all(&mut world, two);
     assert_eq!(reported_outcome(&mut world, &zoom), TweenOutcome::Killed);
 }
 
@@ -359,7 +360,7 @@ fn camera3d_kill_all_finds_camera_targets() {
         .unwrap();
     tick(&mut world, 0.25);
     assert!(fov_handle.is_active(&world) && other_handle.is_active(&world));
-    runtime::kill_all(&mut world, three);
+    Tween::kill_all(&mut world, three);
     assert_eq!(reported_outcome(&mut world, &fov_handle), TweenOutcome::Killed);
     assert!(other_handle.is_active(&world));
 }
@@ -379,7 +380,7 @@ fn camera2d_properties_reject_invalid_endpoints_and_missing_binding() {
             Err(TweenError::InvalidValue)
         ));
     }
-    assert_eq!(runtime::active_count(&world), 0);
+    assert_eq!(Tween::active_count(&world), 0);
 }
 
 #[cfg(feature = "camera-3d")]
@@ -401,5 +402,5 @@ fn camera3d_properties_reject_invalid_endpoints_and_incompatible_projection_type
         clip(TweenTarget::camera_orthographic_size(three).unwrap(), 1.).play(&mut world),
         Err(TweenError::MissingBinding)
     ));
-    assert_eq!(runtime::active_count(&world), 0);
+    assert_eq!(Tween::active_count(&world), 0);
 }

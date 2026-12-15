@@ -40,6 +40,6 @@ fn mass_convergence_and_completion_events_cover_500_native_playbacks() {
     for &entity in &entities {
         assert_eq!(world.get_component::<Transform3D>(entity).unwrap().position, Vec3::ONE);
     }
-    assert_eq!(runtime::active_count(&world), 0);
+    assert_eq!(Tween::active_count(&world), 0);
     assert_eq!(completed_count(&mut world), 500);
 }
