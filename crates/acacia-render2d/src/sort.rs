@@ -64,7 +64,7 @@ impl Default for ParallaxLayer {
 /// The default axis is `Vec2::new(1.0, 1.0)`, which makes the sort formula
 /// `position.x + position.y` — matching the pinned 2D conventions.
 ///
-/// The angle is authored on `AcaciaRendererAsset2D`; [`apply_sort_settings`]
+/// The angle is authored on `AcaciaRenderer2DAsset`; [`apply_sort_settings`]
 /// installs the derived projection resource when that renderer is applied.
 #[derive(Debug, Clone, Copy)]
 pub struct IsometricProjection {

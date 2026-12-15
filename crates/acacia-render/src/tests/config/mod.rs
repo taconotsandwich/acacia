@@ -3,7 +3,7 @@ use super::*;
 #[test]
 fn pipeline_config_roundtrip() {
     let config = PipelineConfig {
-        asset_type: Some("AcaciaRendererAsset3D".into()),
+        asset_type: Some("AcaciaRenderer3DAsset".into()),
         rendering_path: None,
         isometric_angle: None,
         features: vec![
@@ -31,7 +31,7 @@ fn pipeline_config_roundtrip() {
 #[test]
 fn pipeline_config_binary_roundtrip() {
     let config = PipelineConfig {
-        asset_type: Some("AcaciaRendererAsset2D".into()),
+        asset_type: Some("AcaciaRenderer2DAsset".into()),
         rendering_path: None,
         isometric_angle: Some(30.0),
         features: vec![FeatureConfig {
@@ -42,7 +42,7 @@ fn pipeline_config_binary_roundtrip() {
     };
     let bytes = config.to_binary().unwrap();
     let parsed = PipelineConfig::from_binary(&bytes).unwrap();
-    assert_eq!(parsed.asset_type.as_deref(), Some("AcaciaRendererAsset2D"));
+    assert_eq!(parsed.asset_type.as_deref(), Some("AcaciaRenderer2DAsset"));
     assert_eq!(parsed.isometric_angle, Some(30.0));
     assert_eq!(parsed.features.len(), 1);
     assert_eq!(parsed.features[0].id, "acacia::sprites");
@@ -51,7 +51,7 @@ fn pipeline_config_binary_roundtrip() {
 #[test]
 fn pipeline_config_from_toml_string() {
     let toml_str = r#"
-type = "AcaciaRendererAsset3D"
+type = "AcaciaRenderer3DAsset"
 
 [[features]]
 id = "acacia::opaque_unlit"
@@ -62,7 +62,7 @@ id = "acacia::tonemap"
 enabled = true
 "#;
     let config = PipelineConfig::from_toml(toml_str).unwrap();
-    assert_eq!(config.asset_type.as_deref(), Some("AcaciaRendererAsset3D"));
+    assert_eq!(config.asset_type.as_deref(), Some("AcaciaRenderer3DAsset"));
     assert_eq!(config.features.len(), 2);
     assert_eq!(config.features[0].id, "acacia::opaque_unlit");
 }

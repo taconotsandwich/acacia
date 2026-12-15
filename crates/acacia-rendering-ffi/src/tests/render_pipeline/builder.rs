@@ -3,7 +3,7 @@ use acacia_render::{PipelineSlot, RenderGraph, RenderingPath, RenderingPaths};
 
 use super::*;
 
-const FORWARD_DECAL_RENDERER: &[u8] = br#"type = "AcaciaRendererAsset3D"
+const FORWARD_DECAL_RENDERER: &[u8] = br#"type = "AcaciaRenderer3DAsset"
 rendering_path = 0
 
 [[features]]

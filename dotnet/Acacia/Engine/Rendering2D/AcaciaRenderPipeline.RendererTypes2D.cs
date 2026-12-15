@@ -4,7 +4,7 @@ using Acacia.Engine.Serialization;
 
 namespace Acacia.Engine.Rendering2D;
 
-public sealed class AcaciaRendererAsset2D : AcaciaRendererAsset
+public sealed class AcaciaRenderer2DAsset : AcaciaRendererAsset
 {
     [SerializeField]
     [Group("Renderer")]
@@ -19,7 +19,7 @@ public sealed class AcaciaRendererAsset2D : AcaciaRendererAsset
         set => isometric_angle = value;
     }
 
-    protected override string RendererAssetTypeName => nameof(AcaciaRendererAsset2D);
+    protected override string RendererAssetTypeName => nameof(AcaciaRenderer2DAsset);
     protected override bool IsRenderer2D => true;
     protected override IReadOnlyList<AcaciaRenderFeatureId> RequiredFeatureIds => new[]
     {
@@ -45,10 +45,10 @@ public sealed class AcaciaRendererAsset2D : AcaciaRendererAsset
 
     internal static byte[] CreateDefaultConfigPayload(bool includeUI = true)
     {
-        var renderer = new AcaciaRendererAsset2D();
+        var renderer = new AcaciaRenderer2DAsset();
         var config = new Dictionary<string, object>(StringComparer.Ordinal)
         {
-            ["type"] = nameof(AcaciaRendererAsset2D),
+            ["type"] = nameof(AcaciaRenderer2DAsset),
             ["isometric_angle"] = renderer.isometric_angle,
         };
         var features = new List<object>();
@@ -67,7 +67,7 @@ public sealed class AcaciaRendererAsset2D : AcaciaRendererAsset
 /// Draws the 2D scene in sort order: sprites and tilemaps in one
 /// painter-ordered pass, which the 2D lights then light.
 /// </summary>
-public sealed class AcaciaSpritesFeature : AcaciaRendererFeatureAsset2D
+public sealed class AcaciaSpritesFeatureAsset : AcaciaRendererFeature2DAsset
 {
     public override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.Sprites;
     public override string DisplayName => "Sprites";

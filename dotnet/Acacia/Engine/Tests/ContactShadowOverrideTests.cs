@@ -110,7 +110,7 @@ public sealed class ContactShadowOverrideTests
             Assert.Contains("application.Other", reloadedUnknown.TypeNames);
 
             var badAsset = Assert.Throws<ZoneError>(() =>
-                ZoneProfileAsset.Decode(TestDataPayload.Encode("type = \"AcaciaContactShadowFeature\"")));
+                ZoneProfileAsset.Decode(TestDataPayload.Encode("type = \"AcaciaContactShadowFeatureAsset\"")));
             Assert.Equal(ZoneErrorCode.InvalidValue, badAsset.Code);
         });
     }

@@ -34,7 +34,7 @@ fn still_frame_writes(gpu: &GpuDevice, extra: Extra, local_shadow: bool) -> Vec<
     let (mut app, _, _, _) = world_space_app(gpu, 1, PbrMaterial::default(), extra);
     if local_shadow {
         let config = acacia_render::config::PipelineConfig {
-            asset_type: Some("AcaciaRendererAsset3D".into()),
+            asset_type: Some("AcaciaRenderer3DAsset".into()),
             rendering_path: Some(0),
             isometric_angle: None,
             features: Vec::new(),

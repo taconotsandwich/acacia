@@ -268,8 +268,8 @@ fn manifest_types_camera_renderer_fields() {
 
     let manifest = build_builtin_manifest();
     for (camera, asset_type) in [
-        ("Camera2D", "AcaciaRendererAsset2D"),
-        ("Camera3D", "AcaciaRendererAsset3D"),
+        ("Camera2D", "AcaciaRenderer2DAsset"),
+        ("Camera3D", "AcaciaRenderer3DAsset"),
     ] {
         match &field(component(&manifest, camera), "Renderer").ty {
             FieldType::AssetRef {

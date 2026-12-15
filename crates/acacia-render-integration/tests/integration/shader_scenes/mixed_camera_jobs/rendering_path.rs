@@ -60,7 +60,7 @@ fn configure_shadows(app: &mut App, gpu: &GpuDevice, config: acacia_light3d::Sha
 /// Apply an authored 3D renderer naming `path` and turning on `features`.
 fn author(app: &mut App, path: i64, features: &[&str]) {
     let config = PipelineConfig {
-        asset_type: Some("AcaciaRendererAsset3D".into()),
+        asset_type: Some("AcaciaRenderer3DAsset".into()),
         rendering_path: Some(path),
         isometric_angle: None,
         features: features

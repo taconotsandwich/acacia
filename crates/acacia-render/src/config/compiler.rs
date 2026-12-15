@@ -17,8 +17,8 @@ where
     let asset_type = required_string(renderer, "type")?;
     let asset_type = short_type(asset_type);
     let context = match asset_type {
-        "AcaciaRendererAsset3D" => RendererContext::Renderer3D,
-        "AcaciaRendererAsset2D" => RendererContext::Renderer2D,
+        "AcaciaRenderer3DAsset" => RendererContext::Renderer3D,
+        "AcaciaRenderer2DAsset" => RendererContext::Renderer2D,
         "AcaciaRendererAsset" => {
             return Err(RenderConfigError::AbstractRendererAssetType);
         }
@@ -140,8 +140,8 @@ fn validate_feature_domain(
         return Ok(());
     }
     let renderer = match context {
-        RendererContext::Renderer3D => "AcaciaRendererAsset3D",
-        RendererContext::Renderer2D => "AcaciaRendererAsset2D",
+        RendererContext::Renderer3D => "AcaciaRenderer3DAsset",
+        RendererContext::Renderer2D => "AcaciaRenderer2DAsset",
     };
     Err(RenderConfigError::IncompatibleFeatureDomain {
         reference: feature_ref.to_owned(),
@@ -187,7 +187,7 @@ fn reject_unknown_renderer_fields(renderer: &Table, context: RendererContext) ->
             }
             return Err(RenderConfigError::RendererFieldWrongType {
                 field: key.clone(),
-                renderer: "AcaciaRendererAsset3D",
+                renderer: "AcaciaRenderer3DAsset",
             });
         }
         if RENDERER_2D_ONLY.contains(&key.as_str()) {
@@ -196,7 +196,7 @@ fn reject_unknown_renderer_fields(renderer: &Table, context: RendererContext) ->
             }
             return Err(RenderConfigError::RendererFieldWrongType {
                 field: key.clone(),
-                renderer: "AcaciaRendererAsset2D",
+                renderer: "AcaciaRenderer2DAsset",
             });
         }
         return Err(RenderConfigError::UnknownRendererField { field: key.clone() });

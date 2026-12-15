@@ -29,7 +29,7 @@ public sealed class VolumetricFogTests
     [Fact]
     public void FogQualitySerializesAndRejectsInvalidGridDimensions()
     {
-        var feature = new AcaciaVolumetricFeature { GridWidth = 48, GridHeight = 32, DepthSlices = 40 };
+        var feature = new AcaciaVolumetricFeatureAsset { GridWidth = 48, GridHeight = 32, DepthSlices = 40 };
         Assert.Equal(AcaciaRenderFeatureIds.Volumetric, feature.FeatureId);
         Assert.True(AcaciaRendererAsset.IsNativeBackedFeatureId(feature.FeatureId));
         Assert.Equal(3, feature.GetSettings().Count);

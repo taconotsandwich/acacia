@@ -91,13 +91,13 @@ fn the_game_view_in_play_shows_the_water_the_built_player_draws() {
     let sources = [
         (
             "00000000-0000-0000-0000-0000000000db",
-            "AcaciaRendererAsset3D",
-            "type = \"AcaciaRendererAsset3D\"\nfeature_assets = [\"00000000-0000-0000-0000-0000000000dc\"]\n",
+            "AcaciaRenderer3DAsset",
+            "type = \"AcaciaRenderer3DAsset\"\nfeature_assets = [\"00000000-0000-0000-0000-0000000000dc\"]\n",
         ),
         (
             "00000000-0000-0000-0000-0000000000dc",
-            "AcaciaAntiAliasingFeature",
-            "type = \"AcaciaAntiAliasingFeature\"\nmode = 0\n",
+            "AcaciaAntiAliasingFeatureAsset",
+            "type = \"AcaciaAntiAliasingFeatureAsset\"\nmode = 0\n",
         ),
     ];
     let assets = sources

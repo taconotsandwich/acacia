@@ -25,21 +25,21 @@ pub fn builtin_engine_data_schema(type_header: &str) -> Option<DataTypeSchema> {
                 defaulted("format", FieldType::U32, toml::Value::Integer(0)),
             ],
         )),
-        "AcaciaRendererAsset3D" => Some(renderer_schema(
+        "AcaciaRenderer3DAsset" => Some(renderer_schema(
             type_header,
-            "AcaciaRendererAsset3D",
+            "AcaciaRenderer3DAsset",
             // A new renderer draws deferred, as a project without one does:
             // the managed `RenderingPath.Deferred`.
             vec![defaulted("rendering_path", FieldType::I32, toml::Value::Integer(2))],
         )),
-        "AcaciaRendererAsset2D" => Some(renderer_schema(
+        "AcaciaRenderer2DAsset" => Some(renderer_schema(
             type_header,
-            "AcaciaRendererAsset2D",
+            "AcaciaRenderer2DAsset",
             vec![defaulted("isometric_angle", FieldType::F32, toml::Value::Float(45.0))],
         )),
-        "AcaciaShadowFeature" => Some(feature_schema(
+        "AcaciaShadowFeatureAsset" => Some(feature_schema(
             type_header,
-            "AcaciaShadowFeature",
+            "AcaciaShadowFeatureAsset",
             vec![
                 defaulted("atlas_size", FieldType::I32, toml::Value::Integer(2048)),
                 defaulted("cascade_count", FieldType::I32, toml::Value::Integer(4)),
@@ -52,27 +52,27 @@ pub fn builtin_engine_data_schema(type_header: &str) -> Option<DataTypeSchema> {
                 defaulted("quality", FieldType::I32, toml::Value::Integer(1)),
             ],
         )),
-        "AcaciaLightClustersFeature" => Some(feature_schema(
+        "AcaciaLightClustersFeatureAsset" => Some(feature_schema(
             type_header,
-            "AcaciaLightClustersFeature",
+            "AcaciaLightClustersFeatureAsset",
             vec![
                 defaulted("tile_size", FieldType::I32, toml::Value::Integer(16)),
                 defaulted("cluster_count_z", FieldType::I32, toml::Value::Integer(24)),
                 defaulted("max_lights_per_cluster", FieldType::I32, toml::Value::Integer(64)),
             ],
         )),
-        "AcaciaVolumetricFeature" => Some(feature_schema(
+        "AcaciaVolumetricFeatureAsset" => Some(feature_schema(
             type_header,
-            "AcaciaVolumetricFeature",
+            "AcaciaVolumetricFeatureAsset",
             vec![
                 defaulted("grid_width", FieldType::I32, toml::Value::Integer(160)),
                 defaulted("grid_height", FieldType::I32, toml::Value::Integer(90)),
                 defaulted("depth_slices", FieldType::I32, toml::Value::Integer(64)),
             ],
         )),
-        "AcaciaContactShadowFeature" => Some(feature_schema(
+        "AcaciaContactShadowFeatureAsset" => Some(feature_schema(
             type_header,
-            "AcaciaContactShadowFeature",
+            "AcaciaContactShadowFeatureAsset",
             vec![
                 defaulted("length", FieldType::F32, toml::Value::Float(0.5)),
                 defaulted("max_distance", FieldType::F32, toml::Value::Float(50.0)),
@@ -81,33 +81,33 @@ pub fn builtin_engine_data_schema(type_header: &str) -> Option<DataTypeSchema> {
                 defaulted("half_resolution", FieldType::Bool, toml::Value::Boolean(true)),
             ],
         )),
-        "AcaciaSubsurfaceFeature" => Some(feature_schema(type_header, "AcaciaSubsurfaceFeature", vec![])),
-        "AcaciaSsaoFeature" => Some(feature_schema(
+        "AcaciaSubsurfaceFeatureAsset" => Some(feature_schema(type_header, "AcaciaSubsurfaceFeatureAsset", vec![])),
+        "AcaciaSsaoFeatureAsset" => Some(feature_schema(
             type_header,
-            "AcaciaSsaoFeature",
+            "AcaciaSsaoFeatureAsset",
             vec![
                 defaulted("radius", FieldType::F32, toml::Value::Float(0.5)),
                 defaulted("bias", FieldType::F32, toml::Value::Float(0.025)),
                 defaulted("sample_count", FieldType::I32, toml::Value::Integer(32)),
             ],
         )),
-        "AcaciaDepthOfFieldFeature" => Some(feature_schema(
+        "AcaciaDepthOfFieldFeatureAsset" => Some(feature_schema(
             type_header,
-            "AcaciaDepthOfFieldFeature",
+            "AcaciaDepthOfFieldFeatureAsset",
             vec![defaulted("max_blur_radius", FieldType::F32, toml::Value::Float(0.015))],
         )),
-        "AcaciaMotionBlurFeature" => Some(feature_schema(
+        "AcaciaMotionBlurFeatureAsset" => Some(feature_schema(
             type_header,
-            "AcaciaMotionBlurFeature",
+            "AcaciaMotionBlurFeatureAsset",
             vec![
                 defaulted("amount", FieldType::F32, toml::Value::Float(0.5)),
                 defaulted("max_blur_radius", FieldType::F32, toml::Value::Float(0.05)),
                 defaulted("sample_count", FieldType::I32, toml::Value::Integer(16)),
             ],
         )),
-        "AcaciaTemporalAntiAliasingFeature" => Some(feature_schema(
+        "AcaciaTemporalAntiAliasingFeatureAsset" => Some(feature_schema(
             type_header,
-            "AcaciaTemporalAntiAliasingFeature",
+            "AcaciaTemporalAntiAliasingFeatureAsset",
             vec![
                 defaulted("quality", FieldType::I32, toml::Value::Integer(1)),
                 defaulted("sharpness", FieldType::F32, toml::Value::Float(0.0)),
@@ -115,9 +115,9 @@ pub fn builtin_engine_data_schema(type_header: &str) -> Option<DataTypeSchema> {
                 defaulted("anti_flicker", FieldType::F32, toml::Value::Float(0.5)),
             ],
         )),
-        "AcaciaBloomFeature" => Some(feature_schema(
+        "AcaciaBloomFeatureAsset" => Some(feature_schema(
             type_header,
-            "AcaciaBloomFeature",
+            "AcaciaBloomFeatureAsset",
             vec![
                 defaulted("threshold", FieldType::F32, toml::Value::Float(1.0)),
                 defaulted("intensity", FieldType::F32, toml::Value::Float(0.8)),
@@ -125,9 +125,9 @@ pub fn builtin_engine_data_schema(type_header: &str) -> Option<DataTypeSchema> {
                 defaulted("max_iterations", FieldType::I32, toml::Value::Integer(6)),
             ],
         )),
-        "AcaciaColorGradingFeature" => Some(feature_schema(
+        "AcaciaColorGradingFeatureAsset" => Some(feature_schema(
             type_header,
-            "AcaciaColorGradingFeature",
+            "AcaciaColorGradingFeatureAsset",
             vec![
                 defaulted("mode", FieldType::I32, toml::Value::Integer(1)),
                 defaulted("post_exposure", FieldType::F32, toml::Value::Float(0.0)),
@@ -138,52 +138,52 @@ pub fn builtin_engine_data_schema(type_header: &str) -> Option<DataTypeSchema> {
                 field("lut", FieldType::String),
             ],
         )),
-        "AcaciaAntiAliasingFeature" => Some(feature_schema(
+        "AcaciaAntiAliasingFeatureAsset" => Some(feature_schema(
             type_header,
-            "AcaciaAntiAliasingFeature",
+            "AcaciaAntiAliasingFeatureAsset",
             vec![
                 defaulted("mode", FieldType::I32, toml::Value::Integer(1)),
                 defaulted("quality", FieldType::I32, toml::Value::Integer(2)),
                 defaulted("sharpness", FieldType::F32, toml::Value::Float(0.2)),
             ],
         )),
-        "AcaciaSkyFeature" => Some(feature_schema(
+        "AcaciaSkyFeatureAsset" => Some(feature_schema(
             type_header,
-            "AcaciaSkyFeature",
+            "AcaciaSkyFeatureAsset",
             vec![
                 defaulted("aerial_slices", FieldType::I32, toml::Value::Integer(32)),
                 defaulted("environment_update", FieldType::I32, toml::Value::Integer(0)),
                 defaulted("clouds_quality", FieldType::I32, toml::Value::Integer(0)),
             ],
         )),
-        "AcaciaTonemapFeature" => Some(feature_schema(
+        "AcaciaTonemapFeatureAsset" => Some(feature_schema(
             type_header,
-            "AcaciaTonemapFeature",
+            "AcaciaTonemapFeatureAsset",
             vec![defaulted("contrast", FieldType::F32, toml::Value::Float(1.0))],
         )),
-        "AcaciaIndirectDrawFeature" => Some(feature_schema(
+        "AcaciaIndirectDrawFeatureAsset" => Some(feature_schema(
             type_header,
-            "AcaciaIndirectDrawFeature",
+            "AcaciaIndirectDrawFeatureAsset",
             vec![
                 defaulted("max_draws", FieldType::I32, toml::Value::Integer(100000)),
                 defaulted("compact_draws", FieldType::Bool, toml::Value::Boolean(true)),
             ],
         )),
-        "AcaciaOpaqueFeature"
-        | "AcaciaTransparentFeature"
-        | "AcaciaGBufferFeature"
-        | "AcaciaDepthCopyFeature"
-        | "AcaciaDeferredLightingFeature"
-        | "AcaciaDecalFeature"
-        | "AcaciaSpritesFeature"
-        | "AcaciaWorldSpritesFeature"
-        | "AcaciaUIOverlayFeature"
-        | "AcaciaUIScreenCameraFeature"
-        | "AcaciaUIWorldSpaceFeature"
-        | "AcaciaCompositeFeature"
+        "AcaciaOpaqueFeatureAsset"
+        | "AcaciaTransparentFeatureAsset"
+        | "AcaciaGBufferFeatureAsset"
+        | "AcaciaDepthCopyFeatureAsset"
+        | "AcaciaDeferredLightingFeatureAsset"
+        | "AcaciaDecalFeatureAsset"
+        | "AcaciaSpritesFeatureAsset"
+        | "AcaciaWorldSpritesFeatureAsset"
+        | "AcaciaUIOverlayFeatureAsset"
+        | "AcaciaUIScreenCameraFeatureAsset"
+        | "AcaciaUIWorldSpaceFeatureAsset"
+        | "AcaciaCompositeFeatureAsset"
         | "AcaciaRendererFeatureAsset"
-        | "AcaciaRendererFeatureAsset3D"
-        | "AcaciaRendererFeatureAsset2D" => Some(feature_schema(type_header, short, Vec::new())),
+        | "AcaciaRendererFeature3DAsset"
+        | "AcaciaRendererFeature2DAsset" => Some(feature_schema(type_header, short, Vec::new())),
         _ => crate::package::builtin_data_schema(short)
             .map(|provider| schema(type_header, provider.name, (provider.fields)())),
     }

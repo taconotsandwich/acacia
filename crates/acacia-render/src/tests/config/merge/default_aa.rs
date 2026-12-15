@@ -37,7 +37,7 @@ fn returns_to_default(screen_enabled: bool) {
     let world = World::new();
     assert!(pipeline.jitters(&world));
     let authored = config(
-        "AcaciaRendererAsset3D",
+        "AcaciaRenderer3DAsset",
         vec![("acacia::anti_aliasing", screen_enabled, Table::new())],
     );
     merge_pipeline_config_into(&authored, &mut pipeline, |_, _, _| {
@@ -50,7 +50,7 @@ fn returns_to_default(screen_enabled: bool) {
         screen_enabled,
         "an explicit AA choice keeps its authored state"
     );
-    let default = config("AcaciaRendererAsset3D", Vec::new());
+    let default = config("AcaciaRenderer3DAsset", Vec::new());
     merge_pipeline_config_into(&default, &mut pipeline, |_, _, _| {
         panic!("returning to the default needs no construction");
     })
@@ -87,7 +87,7 @@ fn a_pipeline_without_temporal_resolve_keeps_its_screen_aa() {
         id: "acacia::anti_aliasing",
         tag: "screen AA",
     }));
-    let unnamed = config("AcaciaRendererAsset3D", Vec::new());
+    let unnamed = config("AcaciaRenderer3DAsset", Vec::new());
     merge_pipeline_config_into(&unnamed, &mut pipeline, |_, _, _| {
         panic!("existing features need no construction");
     })

@@ -318,7 +318,7 @@ fn lit_below_middle_with(
 ) -> [u8; 4] {
     let (mut app, target, camera, _) = world_space_app(gpu, sample_count, glowing_blue(), extra);
     let config = acacia_render::config::PipelineConfig {
-        asset_type: Some("AcaciaRendererAsset3D".into()),
+        asset_type: Some("AcaciaRenderer3DAsset".into()),
         rendering_path: Some(path),
         isometric_angle: None,
         features: if path == 1 {

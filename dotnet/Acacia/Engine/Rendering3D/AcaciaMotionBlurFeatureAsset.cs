@@ -4,7 +4,7 @@ using Acacia.Engine.Rendering;
 namespace Acacia.Engine.Rendering3D;
 
 /// <summary>Reconstructs blur from camera and object motion for cameras that enable it.</summary>
-public sealed class AcaciaMotionBlurFeature : AcaciaRendererFeatureAsset3D
+public sealed class AcaciaMotionBlurFeatureAsset : AcaciaRendererFeature3DAsset
 {
     [SerializeField, Group("Motion Blur"), InspectorName("Amount"), InspectorOrder(10), Range(0.0f, 1.0f)]
     internal float amount = 0.5f;

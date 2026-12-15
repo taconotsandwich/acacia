@@ -30,7 +30,7 @@ const PLUGIN_BASELINE: [&str; 21] = [
 ];
 
 /// A deferred renderer naming every builtin feature of `PLUGIN_BASELINE`.
-const BUILTIN_RENDERER: &[u8] = br#"type = "AcaciaRendererAsset3D"
+const BUILTIN_RENDERER: &[u8] = br#"type = "AcaciaRenderer3DAsset"
 rendering_path = 2
 
 [[features]]

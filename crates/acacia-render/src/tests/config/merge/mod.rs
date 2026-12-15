@@ -47,7 +47,7 @@ fn keep_repositions_present_feature_after_composite_without_constructing() {
     }
 
     let config = config(
-        "AcaciaRendererAsset2D",
+        "AcaciaRenderer2DAsset",
         vec![("acacia::ui_overlay", true, Table::new())],
     );
 
@@ -79,7 +79,7 @@ fn non_empty_settings_reconstruct_present_feature() {
 
     let mut settings = Table::new();
     settings.insert("contrast".to_string(), Value::Integer(1));
-    let config = config("AcaciaRendererAsset3D", vec![("acacia::tonemap", true, settings)]);
+    let config = config("AcaciaRenderer3DAsset", vec![("acacia::tonemap", true, settings)]);
 
     merge_pipeline_config_into(&config, &mut pipeline, |_id, _settings, _context| {
         Ok(Box::new(TaggedFeature {
@@ -111,7 +111,7 @@ fn empty_settings_keep_merges_without_a_registered_constructor() {
     }
 
     let config = config(
-        "AcaciaRendererAsset2D",
+        "AcaciaRenderer2DAsset",
         vec![
             ("acacia::sprites", true, Table::new()),
             ("acacia::ui_overlay", true, Table::new()),
@@ -242,7 +242,7 @@ fn renderer_3d_insert_places_anti_aliasing_after_the_ui_passes() {
     }
 
     let config = config(
-        "AcaciaRendererAsset3D",
+        "AcaciaRenderer3DAsset",
         vec![("acacia::anti_aliasing", true, Table::new())],
     );
 
@@ -317,7 +317,7 @@ fn two_d_insert_places_anti_aliasing_before_composite() {
     }
 
     let config = config(
-        "AcaciaRendererAsset2D",
+        "AcaciaRenderer2DAsset",
         vec![("acacia::anti_aliasing", true, Table::new())],
     );
 
@@ -356,7 +356,7 @@ fn two_d_baseline_merges_the_full_authored_post_chain() {
     }
 
     let config = config(
-        "AcaciaRendererAsset2D",
+        "AcaciaRenderer2DAsset",
         vec![
             ("acacia::sprites", true, Table::new()),
             ("acacia::bloom", true, Table::new()),

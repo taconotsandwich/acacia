@@ -128,7 +128,7 @@ fn seed_ui_draw_lists(world: &mut World) {
 /// anti-aliasing, none of which the baseline pre-registers.
 fn authored_3d_ui_chain() -> PipelineConfig {
     PipelineConfig {
-        asset_type: Some("AcaciaRendererAsset3D".to_string()),
+        asset_type: Some("AcaciaRenderer3DAsset".to_string()),
         rendering_path: None,
         isometric_angle: None,
         features: [

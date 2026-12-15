@@ -204,8 +204,8 @@ fn managed_native_lookup_collision_is_a_hard_error() {
 
 #[test]
 fn builtin_engine_schema_resolves_deep_header_with_bare_fields() {
-    let deep_header = "Acacia.Engine.Rendering3D.AcaciaShadowFeature";
-    let bare = builtin_engine_data_schema("AcaciaShadowFeature").unwrap();
+    let deep_header = "Acacia.Engine.Rendering3D.AcaciaShadowFeatureAsset";
+    let bare = builtin_engine_data_schema("AcaciaShadowFeatureAsset").unwrap();
     let deep = builtin_engine_data_schema(deep_header).unwrap();
 
     assert_eq!(deep.fields, bare.fields);
@@ -214,7 +214,7 @@ fn builtin_engine_schema_resolves_deep_header_with_bare_fields() {
 
 #[test]
 fn builtin_engine_schema_resolves_bare_header_with_original_full_name() {
-    let bare_header = "AcaciaShadowFeature";
+    let bare_header = "AcaciaShadowFeatureAsset";
     let schema = builtin_engine_data_schema(bare_header).unwrap();
 
     assert_eq!(schema.full_name, bare_header);
@@ -222,7 +222,7 @@ fn builtin_engine_schema_resolves_bare_header_with_original_full_name() {
 
 #[test]
 fn builtin_engine_schema_rejects_non_engine_qualified_header_collision() {
-    assert!(builtin_engine_data_schema("Game.Scripts.AcaciaShadowFeature").is_none());
+    assert!(builtin_engine_data_schema("Game.Scripts.AcaciaShadowFeatureAsset").is_none());
 }
 
 #[test]

@@ -221,7 +221,7 @@ public class RenderingApiValidationTests
     [Fact]
     public void AcaciaRendererAsset_RejectsInvalidTypedValues()
     {
-        var renderer = new AcaciaRendererAsset3D();
+        var renderer = new AcaciaRenderer3DAsset();
         var pipeline = new AcaciaRenderPipelineAsset();
 
         Assert.Throws<ArgumentOutOfRangeException>(
@@ -243,10 +243,10 @@ public class RenderingApiValidationTests
     [Fact]
     public void AcaciaRendererFeatures_RejectInvalidTypedValues()
     {
-        var shadow = new AcaciaShadowFeature();
-        var colorGrading = new AcaciaColorGradingFeature();
-        var antiAliasing = new AcaciaAntiAliasingFeature();
-        var temporal = new AcaciaTemporalAntiAliasingFeature();
+        var shadow = new AcaciaShadowFeatureAsset();
+        var colorGrading = new AcaciaColorGradingFeatureAsset();
+        var antiAliasing = new AcaciaAntiAliasingFeatureAsset();
+        var temporal = new AcaciaTemporalAntiAliasingFeatureAsset();
 
         Assert.Throws<ArgumentOutOfRangeException>(
             () => shadow.Quality = (ShadowQuality)255);

@@ -3,7 +3,7 @@ fn apply_config_applies_shadow_and_tonemap_settings() {
     let mut world = setup_empty();
     enter_world(&mut world, |scope| {
 
-        let config = br#"type = "AcaciaRendererAsset3D"
+        let config = br#"type = "AcaciaRenderer3DAsset"
 
 [[features]]
 id = "acacia::shadow_csm"
@@ -50,7 +50,7 @@ fn apply_config_invalid_shadow_setting_returns_invalid_argument() {
     let mut world = setup_populated();
     enter_world(&mut world, |_| {
 
-        let config = br#"type = "AcaciaRendererAsset3D"
+        let config = br#"type = "AcaciaRenderer3DAsset"
 
 [[features]]
 id = "acacia::shadow_csm"
@@ -74,7 +74,7 @@ fn apply_config_disabled_shadow_removes_shadow_config() {
     world.insert_resource(ShadowConfig::default());
     enter_world(&mut world, |scope| {
 
-        let config = br#"type = "AcaciaRendererAsset3D"
+        let config = br#"type = "AcaciaRenderer3DAsset"
 
 [[features]]
 id = "acacia::shadow_csm"
@@ -99,7 +99,7 @@ fn apply_config_invalid_feature_setting_returns_invalid_argument() {
     let mut world = setup_populated();
     enter_world(&mut world, |_| {
 
-        let config = br#"type = "AcaciaRendererAsset3D"
+        let config = br#"type = "AcaciaRenderer3DAsset"
 
 [[features]]
 id = "acacia::ssao"
@@ -122,7 +122,7 @@ fn apply_config_unknown_feature_returns_invalid_argument_without_replacing_pipel
     let mut world = setup_populated();
     enter_world(&mut world, |_| {
 
-        let config = br#"type = "AcaciaRendererAsset3D"
+        let config = br#"type = "AcaciaRenderer3DAsset"
 
 [[features]]
 id = "acacia::not_registered"
@@ -160,7 +160,7 @@ fn assert_config_applies_registered_effect(id: &str, settings: &str) {
         let mut world = setup_empty();
         enter_world(&mut world, |_| {
             let config = format!(
-                r#"type = "AcaciaRendererAsset3D"
+                r#"type = "AcaciaRenderer3DAsset"
 
 [[features]]
 id = "acacia::light_clusters"
@@ -198,7 +198,7 @@ fn apply_config_invalid_feature_dependencies_return_invalid_argument_without_rep
     let mut world = setup_populated();
     enter_world(&mut world, |_| {
 
-        let config = br#"type = "AcaciaRendererAsset3D"
+        let config = br#"type = "AcaciaRenderer3DAsset"
 
 [[features]]
 id = "acacia::tonemap"
@@ -261,7 +261,7 @@ enabled = true
 #[test]
 fn apply_config_no_world_returns_internal_error() {
 
-    let config = br#"type = "AcaciaRendererAsset3D"
+    let config = br#"type = "AcaciaRenderer3DAsset"
 
 [[features]]
 id = "acacia::opaque_unlit"
@@ -290,7 +290,7 @@ fn rejected_sky_content_keeps_the_pipeline_and_scene_sky_unchanged() {
         world.insert_resource(AuthoredSkyCubemap(Some(sky)));
         enter_world(&mut world, |scope| {
             let source = format!(
-                r#"type = "AcaciaRendererAsset3D"
+                r#"type = "AcaciaRenderer3DAsset"
 [[features]]
 id = "acacia::opaque_unlit"
 [[features]]
@@ -316,7 +316,7 @@ id = "acacia::tonemap"
 fn apply_config_without_indirect_draw_removes_indirect_draw_buffer() {
     let mut world = setup_empty();
     enter_world(&mut world, |scope| {
-        let config = br#"type = "AcaciaRendererAsset3D"
+        let config = br#"type = "AcaciaRenderer3DAsset"
 
 [[features]]
 id = "acacia::opaque_unlit"

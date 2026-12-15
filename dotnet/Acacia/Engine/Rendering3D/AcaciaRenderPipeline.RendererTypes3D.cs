@@ -4,7 +4,7 @@ using Acacia.Engine.Serialization;
 
 namespace Acacia.Engine.Rendering3D;
 
-/// <summary>Rendering path used by an <see cref="AcaciaRendererAsset3D"/>.</summary>
+/// <summary>Rendering path used by an <see cref="AcaciaRenderer3DAsset"/>.</summary>
 public enum RenderingPath
 {
     Forward = 0,
@@ -12,7 +12,7 @@ public enum RenderingPath
     Deferred = 2,
 }
 
-public sealed class AcaciaRendererAsset3D : AcaciaRendererAsset
+public sealed class AcaciaRenderer3DAsset : AcaciaRendererAsset
 {
     [SerializeField]
     [Group("Renderer")]
@@ -30,7 +30,7 @@ public sealed class AcaciaRendererAsset3D : AcaciaRendererAsset
         }
     }
 
-    protected override string RendererAssetTypeName => nameof(AcaciaRendererAsset3D);
+    protected override string RendererAssetTypeName => nameof(AcaciaRenderer3DAsset);
     protected override IReadOnlyList<AcaciaRenderFeatureId> RequiredFeatureIds =>
         rendering_path switch
         {
@@ -88,7 +88,7 @@ public sealed class AcaciaRendererAsset3D : AcaciaRendererAsset
     {
         var config = new Dictionary<string, object>(StringComparer.Ordinal)
         {
-            ["type"] = nameof(AcaciaRendererAsset3D),
+            ["type"] = nameof(AcaciaRenderer3DAsset),
             ["rendering_path"] = (int)renderingPath,
         };
         var features = new List<object>();

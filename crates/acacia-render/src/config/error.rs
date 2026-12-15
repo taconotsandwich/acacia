@@ -42,10 +42,10 @@ pub enum RenderConfigError {
     Binary(#[from] acacia_binary::BinaryError),
     #[error("{0}")]
     Value(#[from] acacia_binary::ValueError),
-    #[error("AcaciaRendererAsset is abstract; use AcaciaRendererAsset3D or AcaciaRendererAsset2D")]
+    #[error("AcaciaRendererAsset is abstract; use AcaciaRenderer3DAsset or AcaciaRenderer2DAsset")]
     AbstractRendererAssetType,
     #[error(
-        "unsupported renderer asset type \"{asset_type}\"; expected AcaciaRendererAsset3D or AcaciaRendererAsset2D"
+        "unsupported renderer asset type \"{asset_type}\"; expected AcaciaRenderer3DAsset or AcaciaRenderer2DAsset"
     )]
     UnsupportedRendererAssetType { asset_type: String },
     #[error("{before} must be enabled before {after}")]
@@ -110,7 +110,7 @@ pub enum RenderConfigError {
     #[error("field \"{key}\" must be a number")]
     ExpectedNumberField { key: &'static str },
     #[error(
-        "authored AcaciaRendererAsset2D does not match the plugin-assembled baseline; \
+        "authored AcaciaRenderer2DAsset does not match the plugin-assembled baseline; \
          the live pipeline does not host acacia::sprites"
     )]
     MissingSpritesHost,

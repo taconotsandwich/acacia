@@ -214,8 +214,8 @@ public abstract partial class AcaciaRendererAsset : AcaciaDataAsset
         foreach (var item in features)
         {
             var hasIncompatibleDomain = rejects3DFeatures
-                ? item.Feature is AcaciaRendererFeatureAsset3D
-                : item.Feature is AcaciaRendererFeatureAsset2D;
+                ? item.Feature is AcaciaRendererFeature3DAsset
+                : item.Feature is AcaciaRendererFeature2DAsset;
             if (!hasIncompatibleDomain)
                 continue;
 

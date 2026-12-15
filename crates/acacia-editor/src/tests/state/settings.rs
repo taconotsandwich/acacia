@@ -111,7 +111,7 @@ fn project_settings_asset_ref_field_keeps_expected_asset_type() {
                     "default_camera3d_renderer",
                     "Default Camera3D Renderer",
                     SettingsFieldType::AssetRef {
-                        asset_type: Some("AcaciaRendererAsset3D".to_string()),
+                        asset_type: Some("AcaciaRenderer3DAsset".to_string()),
                     },
                 )],
             }],
@@ -126,7 +126,7 @@ fn project_settings_asset_ref_field_keeps_expected_asset_type() {
         .find(|field| field.field_key == "render_pipeline/default_camera3d_renderer")
         .expect("graphics default renderer field");
     assert_eq!(field.editor_kind, "asset");
-    assert_eq!(field.asset_type.as_deref(), Some("AcaciaRendererAsset3D"));
+    assert_eq!(field.asset_type.as_deref(), Some("AcaciaRenderer3DAsset"));
 }
 
 #[test]

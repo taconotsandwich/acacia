@@ -5,8 +5,8 @@ use super::{
     RenderTargetConfig,
 };
 
-const RENDERER_3D_ASSET_TYPE: &str = "AcaciaRendererAsset3D";
-const RENDERER_2D_ASSET_TYPE: &str = "AcaciaRendererAsset2D";
+const RENDERER_3D_ASSET_TYPE: &str = "AcaciaRenderer3DAsset";
+const RENDERER_2D_ASSET_TYPE: &str = "AcaciaRenderer2DAsset";
 const ABSTRACT_RENDERER_ASSET_TYPE: &str = "AcaciaRendererAsset";
 
 fn short_asset_type(asset_type: &str) -> &str {

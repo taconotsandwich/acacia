@@ -11,13 +11,13 @@ public sealed class AcaciaRenderPipelineDefaultTests
     public void DefaultPipelineHelpers_BuildPayloadsForTheirPromisedDimensions()
     {
         var forward = TestDataPayload.DecodeTable(
-            AcaciaRendererAsset3D.CreateForwardDefaultConfigPayload());
+            AcaciaRenderer3DAsset.CreateForwardDefaultConfigPayload());
         var forwardPlus = TestDataPayload.DecodeTable(
-            AcaciaRendererAsset3D.CreateForwardPlusDefaultConfigPayload());
+            AcaciaRenderer3DAsset.CreateForwardPlusDefaultConfigPayload());
         var deferred = TestDataPayload.DecodeTable(
-            AcaciaRendererAsset3D.CreateDeferredDefaultConfigPayload());
+            AcaciaRenderer3DAsset.CreateDeferredDefaultConfigPayload());
         var default2D = TestDataPayload.DecodeTable(
-            AcaciaRendererAsset2D.CreateDefaultConfigPayload());
+            AcaciaRenderer2DAsset.CreateDefaultConfigPayload());
 
         Assert.Equal((long)RenderingPath.Forward, forward["rendering_path"]);
         Assert.Equal((long)RenderingPath.ForwardPlus, forwardPlus["rendering_path"]);
@@ -25,8 +25,8 @@ public sealed class AcaciaRenderPipelineDefaultTests
         foreach (var renderer in new[] { forward, forwardPlus, deferred })
             _ = TestDataPayload.Feature(renderer, AcaciaRenderFeatureIdValues.LightClusters);
 
-        var renderer2D = new AcaciaRendererAsset2D();
-        Assert.Equal(nameof(AcaciaRendererAsset2D), default2D["type"]);
+        var renderer2D = new AcaciaRenderer2DAsset();
+        Assert.Equal(nameof(AcaciaRenderer2DAsset), default2D["type"]);
         Assert.False(default2D.ContainsKey("rendering_path"));
         Assert.Equal(
             (double)renderer2D.IsometricAngle,

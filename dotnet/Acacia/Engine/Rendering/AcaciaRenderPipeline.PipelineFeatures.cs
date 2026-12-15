@@ -8,19 +8,19 @@ using Acacia.Engine.Rendering3D;
 
 namespace Acacia.Engine.Rendering;
 
-public sealed class AcaciaUIOverlayFeature : AcaciaRendererFeatureAsset
+public sealed class AcaciaUIOverlayFeatureAsset : AcaciaRendererFeatureAsset
 {
     public override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.UIOverlay;
     public override string DisplayName => "UI Overlay";
 }
 
-public sealed class AcaciaUIScreenCameraFeature : AcaciaRendererFeatureAsset
+public sealed class AcaciaUIScreenCameraFeatureAsset : AcaciaRendererFeatureAsset
 {
     public override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.UIScreenCamera;
     public override string DisplayName => "UI Screen Camera";
 }
 
-public sealed class AcaciaUIWorldSpaceFeature : AcaciaRendererFeatureAsset
+public sealed class AcaciaUIWorldSpaceFeatureAsset : AcaciaRendererFeatureAsset
 {
     public override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.UIWorldSpace;
     public override string DisplayName => "UI World Space";
@@ -52,18 +52,18 @@ public static class AcaciaRenderPipeline
 
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
     public static void ApplyDefaultForward3D(bool includeUI = true) =>
-        ApplyConfigPayload(AcaciaRendererAsset3D.CreateForwardDefaultConfigPayload(includeUI));
+        ApplyConfigPayload(AcaciaRenderer3DAsset.CreateForwardDefaultConfigPayload(includeUI));
 
     public static void ApplyDefaultForwardPlus3D(bool includeUI = true) =>
-        ApplyConfigPayload(AcaciaRendererAsset3D.CreateForwardPlusDefaultConfigPayload(includeUI));
+        ApplyConfigPayload(AcaciaRenderer3DAsset.CreateForwardPlusDefaultConfigPayload(includeUI));
 
     public static void ApplyDefaultDeferred3D(bool includeUI = true) =>
-        ApplyConfigPayload(AcaciaRendererAsset3D.CreateDeferredDefaultConfigPayload(includeUI));
+        ApplyConfigPayload(AcaciaRenderer3DAsset.CreateDeferredDefaultConfigPayload(includeUI));
 #endif
 
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
     public static void ApplyDefault2D(bool includeUI = true) =>
-        ApplyConfigPayload(AcaciaRendererAsset2D.CreateDefaultConfigPayload(includeUI));
+        ApplyConfigPayload(AcaciaRenderer2DAsset.CreateDefaultConfigPayload(includeUI));
 #endif
 
     public static AcaciaRendererAsset LoadProjectCameraRenderer(CameraSourceKind sourceKind)
