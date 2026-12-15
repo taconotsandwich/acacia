@@ -1,4 +1,5 @@
 use std::cell::{Cell, RefCell};
+use std::fmt;
 
 use acacia_editor_protocol::viewport::{GizmoBatch, GizmoBatchResult, GizmoShape};
 use acacia_script_rs::{
@@ -9,6 +10,26 @@ use serde_json::Value;
 
 pub use acacia_script_rs::editor::GizmoTarget;
 
+/// Why an [`EditorGizmos`] draw call was rejected.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum GizmoDrawError {
+    NonFiniteValue,
+    ZeroVector { field: &'static str },
+    OutsideDrawCallback,
+}
+
+impl fmt::Display for GizmoDrawError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::NonFiniteValue => f.write_str("Gizmo geometry and colors must be finite"),
+            Self::ZeroVector { field } => write!(f, "A gizmo {field} must not be zero"),
+            Self::OutsideDrawCallback => f.write_str("EditorGizmos draws only inside a #[draw_gizmo] method."),
+        }
+    }
+}
+
+impl std::error::Error for GizmoDrawError {}
+
 thread_local! {
     static DRAWING: Cell<*const RefCell<Vec<GizmoShape>>> = const { Cell::new(std::ptr::null()) };
 }
@@ -16,7 +37,7 @@ thread_local! {
 pub struct EditorGizmos;
 
 impl EditorGizmos {
-    pub fn draw_line(from: [f32; 3], to: [f32; 3], color: Option<[f32; 4]>) -> Result<(), String> {
+    pub fn draw_line(from: [f32; 3], to: [f32; 3], color: Option<[f32; 4]>) -> Result<(), GizmoDrawError> {
         finite(from)?;
         finite(to)?;
         add(GizmoShape::Line {
@@ -25,7 +46,7 @@ impl EditorGizmos {
             color: color_or_default(color)?,
         })
     }
-    pub fn draw_wire_cube(center: [f32; 3], size: [f32; 3], color: Option<[f32; 4]>) -> Result<(), String> {
+    pub fn draw_wire_cube(center: [f32; 3], size: [f32; 3], color: Option<[f32; 4]>) -> Result<(), GizmoDrawError> {
         finite(center)?;
         finite(size)?;
         add(GizmoShape::WireCube {
@@ -34,7 +55,7 @@ impl EditorGizmos {
             color: color_or_default(color)?,
         })
     }
-    pub fn draw_wire_sphere(center: [f32; 3], radius: f32, color: Option<[f32; 4]>) -> Result<(), String> {
+    pub fn draw_wire_sphere(center: [f32; 3], radius: f32, color: Option<[f32; 4]>) -> Result<(), GizmoDrawError> {
         finite(center)?;
         finite([radius])?;
         add(GizmoShape::WireSphere {
@@ -50,7 +71,7 @@ impl EditorGizmos {
         rotation: [f32; 4],
         size: [f32; 3],
         color: Option<[f32; 4]>,
-    ) -> Result<(), String> {
+    ) -> Result<(), GizmoDrawError> {
         finite(center)?;
         non_zero(rotation, "rotation")?;
         finite(size)?;
@@ -67,7 +88,7 @@ impl EditorGizmos {
         normal: [f32; 3],
         radius: f32,
         color: Option<[f32; 4]>,
-    ) -> Result<(), String> {
+    ) -> Result<(), GizmoDrawError> {
         finite(center)?;
         non_zero(normal, "normal")?;
         finite([radius])?;
@@ -85,7 +106,7 @@ impl EditorGizmos {
         rotation: [f32; 4],
         size: [f32; 2],
         color: Option<[f32; 4]>,
-    ) -> Result<(), String> {
+    ) -> Result<(), GizmoDrawError> {
         finite(center)?;
         non_zero(rotation, "rotation")?;
         finite(size)?;
@@ -97,7 +118,7 @@ impl EditorGizmos {
         })
     }
     /// A marker of fixed screen size at `position`.
-    pub fn draw_point(position: [f32; 3], color: Option<[f32; 4]>) -> Result<(), String> {
+    pub fn draw_point(position: [f32; 3], color: Option<[f32; 4]>) -> Result<(), GizmoDrawError> {
         finite(position)?;
         add(GizmoShape::Point {
             position,
@@ -110,7 +131,7 @@ impl EditorGizmos {
         rotation: [f32; 4],
         size: [f32; 3],
         color: Option<[f32; 4]>,
-    ) -> Result<(), String> {
+    ) -> Result<(), GizmoDrawError> {
         finite(center)?;
         non_zero(rotation, "rotation")?;
         finite(size)?;
@@ -122,7 +143,7 @@ impl EditorGizmos {
         })
     }
     /// A sphere outline of `radius` around `center`.
-    pub fn draw_sphere(center: [f32; 3], radius: f32, color: Option<[f32; 4]>) -> Result<(), String> {
+    pub fn draw_sphere(center: [f32; 3], radius: f32, color: Option<[f32; 4]>) -> Result<(), GizmoDrawError> {
         finite(center)?;
         finite([radius])?;
         add(GizmoShape::Sphere {
@@ -132,7 +153,12 @@ impl EditorGizmos {
         })
     }
     /// A directional arrow from `from` to `to` with arrowhead size `head_size`.
-    pub fn draw_arrow(from: [f32; 3], to: [f32; 3], head_size: f32, color: Option<[f32; 4]>) -> Result<(), String> {
+    pub fn draw_arrow(
+        from: [f32; 3],
+        to: [f32; 3],
+        head_size: f32,
+        color: Option<[f32; 4]>,
+    ) -> Result<(), GizmoDrawError> {
         finite(from)?;
         finite(to)?;
         finite([head_size])?;
@@ -151,7 +177,7 @@ impl EditorGizmos {
         radius: f32,
         angle: f32,
         color: Option<[f32; 4]>,
-    ) -> Result<(), String> {
+    ) -> Result<(), GizmoDrawError> {
         finite(center)?;
         non_zero(normal, "normal")?;
         non_zero(from_dir, "from_dir")?;
@@ -172,7 +198,7 @@ impl EditorGizmos {
         radius: f32,
         height: f32,
         color: Option<[f32; 4]>,
-    ) -> Result<(), String> {
+    ) -> Result<(), GizmoDrawError> {
         finite(center)?;
         non_zero(rotation, "rotation")?;
         finite([radius, height])?;
@@ -191,7 +217,7 @@ impl EditorGizmos {
         radius: f32,
         height: f32,
         color: Option<[f32; 4]>,
-    ) -> Result<(), String> {
+    ) -> Result<(), GizmoDrawError> {
         finite(center)?;
         non_zero(rotation, "rotation")?;
         finite([radius, height])?;
@@ -210,7 +236,7 @@ impl EditorGizmos {
         radius: f32,
         height: f32,
         color: Option<[f32; 4]>,
-    ) -> Result<(), String> {
+    ) -> Result<(), GizmoDrawError> {
         finite(tip)?;
         non_zero(direction, "direction")?;
         finite([radius, height])?;
@@ -223,7 +249,7 @@ impl EditorGizmos {
         })
     }
     /// A connected sequence of world-space points, optionally closed into a loop.
-    pub fn draw_polyline(points: &[[f32; 3]], closed: bool, color: Option<[f32; 4]>) -> Result<(), String> {
+    pub fn draw_polyline(points: &[[f32; 3]], closed: bool, color: Option<[f32; 4]>) -> Result<(), GizmoDrawError> {
         for &point in points {
             finite(point)?;
         }
@@ -234,7 +260,7 @@ impl EditorGizmos {
         })
     }
     /// A 3D crosshair at `center` with arm length `size`.
-    pub fn draw_cross(center: [f32; 3], size: f32, color: Option<[f32; 4]>) -> Result<(), String> {
+    pub fn draw_cross(center: [f32; 3], size: f32, color: Option<[f32; 4]>) -> Result<(), GizmoDrawError> {
         finite(center)?;
         finite([size])?;
         add(GizmoShape::Cross {
@@ -244,7 +270,7 @@ impl EditorGizmos {
         })
     }
     /// An RGB coordinate triad at `origin`, oriented by `rotation`, with arm `length`.
-    pub fn draw_axes(origin: [f32; 3], rotation: [f32; 4], length: f32) -> Result<(), String> {
+    pub fn draw_axes(origin: [f32; 3], rotation: [f32; 4], length: f32) -> Result<(), GizmoDrawError> {
         finite(origin)?;
         non_zero(rotation, "rotation")?;
         finite([length])?;
@@ -255,7 +281,12 @@ impl EditorGizmos {
         })
     }
     /// A screen-sized marker (`"circle"`, `"ring"`, `"square"`, `"diamond"`, `"cross"`, `"triangle"`).
-    pub fn draw_marker(position: [f32; 3], size_px: f32, shape: &str, color: Option<[f32; 4]>) -> Result<(), String> {
+    pub fn draw_marker(
+        position: [f32; 3],
+        size_px: f32,
+        shape: &str,
+        color: Option<[f32; 4]>,
+    ) -> Result<(), GizmoDrawError> {
         finite(position)?;
         finite([size_px])?;
         add(GizmoShape::Marker {
@@ -266,7 +297,7 @@ impl EditorGizmos {
         })
     }
     /// A world-anchored editor label at `position`.
-    pub fn draw_label(position: [f32; 3], text: &str, color: Option<[f32; 4]>) -> Result<(), String> {
+    pub fn draw_label(position: [f32; 3], text: &str, color: Option<[f32; 4]>) -> Result<(), GizmoDrawError> {
         finite(position)?;
         add(GizmoShape::Label {
             position,
@@ -276,20 +307,20 @@ impl EditorGizmos {
     }
 }
 
-fn finite<const N: usize>(values: [f32; N]) -> Result<(), String> {
+fn finite<const N: usize>(values: [f32; N]) -> Result<(), GizmoDrawError> {
     if values.iter().all(|value| value.is_finite()) {
         Ok(())
     } else {
-        Err("Gizmo geometry and colors must be finite".into())
+        Err(GizmoDrawError::NonFiniteValue)
     }
 }
 
-fn non_zero<const N: usize>(values: [f32; N], name: &str) -> Result<(), String> {
+fn non_zero<const N: usize>(values: [f32; N], field: &'static str) -> Result<(), GizmoDrawError> {
     finite(values)?;
     if values.iter().any(|value| *value != 0.0) {
         Ok(())
     } else {
-        Err(format!("A gizmo {name} must not be zero"))
+        Err(GizmoDrawError::ZeroVector { field })
     }
 }
 
@@ -297,18 +328,17 @@ fn non_zero<const N: usize>(values: [f32; N], name: &str) -> Result<(), String> 
 /// color, the same a dragged handle takes.
 pub(crate) const DEFAULT_COLOR: [f32; 4] = crate::handles::ACTIVE_COLOR;
 
-fn color_or_default(color: Option<[f32; 4]>) -> Result<[f32; 4], String> {
+fn color_or_default(color: Option<[f32; 4]>) -> Result<[f32; 4], GizmoDrawError> {
     let color = color.unwrap_or(DEFAULT_COLOR);
     finite(color)?;
     Ok(color)
 }
 
-fn add(shape: GizmoShape) -> Result<(), String> {
+fn add(shape: GizmoShape) -> Result<(), GizmoDrawError> {
     DRAWING.with(|drawing| {
         // SAFETY: Only collect() sets this pointer. Its private scope owns the
         // box on this thread and restores the previous pointer before dropping.
-        let drawing =
-            unsafe { drawing.get().as_ref() }.ok_or("EditorGizmos draws only inside a #[draw_gizmo] method.")?;
+        let drawing = unsafe { drawing.get().as_ref() }.ok_or(GizmoDrawError::OutsideDrawCallback)?;
         drawing.borrow_mut().push(shape);
         Ok(())
     })
@@ -335,8 +365,12 @@ fn collect(draw: impl FnOnce() -> Result<(), String>) -> Result<Vec<GizmoShape>,
     Ok(scope.drawing.take())
 }
 
-pub(crate) fn draw_batch(plugins: &crate::plugins::PluginScope, arguments: &Value) -> Result<Value, String> {
-    let batch: GizmoBatch = serde_json::from_value(arguments.clone()).map_err(|error| error.to_string())?;
+pub(crate) fn draw_batch(
+    plugins: &crate::plugins::PluginScope,
+    arguments: &Value,
+) -> Result<Value, crate::EditorSessionError> {
+    let batch: GizmoBatch =
+        serde_json::from_value(arguments.clone()).map_err(crate::EditorSessionError::DecodeArguments)?;
     let mut shapes = Vec::new();
     let mut errors = Vec::new();
     for run in batch.runs {
@@ -356,7 +390,10 @@ pub(crate) fn draw_batch(plugins: &crate::plugins::PluginScope, arguments: &Valu
             })
         });
         for index in run.targets {
-            let target = batch.targets.get(index).ok_or("Gizmo target index is out of range")?;
+            let target = batch
+                .targets
+                .get(index)
+                .ok_or(crate::EditorSessionError::GizmoTargetOutOfRange { index })?;
             let result = collect(|| {
                 let (_, drawer) = declaration.ok_or("The gizmo drawer is not declared in this editor image")?;
                 if if target.selected {
@@ -394,7 +431,7 @@ pub(crate) fn draw_batch(plugins: &crate::plugins::PluginScope, arguments: &Valu
             }
         }
     }
-    serde_json::to_value(GizmoBatchResult { shapes, errors }).map_err(|error| error.to_string())
+    serde_json::to_value(GizmoBatchResult { shapes, errors }).map_err(crate::EditorSessionError::EncodeResponse)
 }
 
 fn fields(value: &Value) -> Result<AuthoredScriptFields, String> {

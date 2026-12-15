@@ -1,6 +1,49 @@
 use super::{CurveAxis, CurveDomain, CurvePoint, CurveSurface, CurveView};
 use acacia_ui_api::UiDocumentInstanceId;
-use std::fmt::Write as _;
+use std::fmt::{self, Write as _};
+
+/// Why constructing or editing a [`CurveEditor`] failed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CurveEditorError {
+    InvalidAxisRange { axis: &'static str },
+    InvalidAxisSnap { axis: &'static str },
+    EmptyInterpolations,
+    ZeroMinPoints,
+    InvalidSurfaceSize,
+    TooFewPoints { min: usize },
+    TooManyPoints { capacity: usize, actual: usize },
+    PointOutOfRange,
+    PointsNotRising,
+    UnsupportedInterpolation,
+    PointIndexOutOfRange { index: usize },
+    InvalidZoomFactor,
+}
+
+impl fmt::Display for CurveEditorError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::InvalidAxisRange { axis } => write!(f, "The curve's {axis} range must be finite and rising"),
+            Self::InvalidAxisSnap { axis } => write!(f, "The curve's {axis} snap step must be positive"),
+            Self::EmptyInterpolations => f.write_str("A curve needs at least one interpolation"),
+            Self::ZeroMinPoints => f.write_str("A curve needs at least one point"),
+            Self::InvalidSurfaceSize => f.write_str("A curve surface must have a positive size"),
+            Self::TooFewPoints { min } => write!(f, "This curve needs at least {min} points"),
+            Self::TooManyPoints { capacity, actual } => {
+                write!(
+                    f,
+                    "The document offers {capacity} curve points but the curve holds {actual}"
+                )
+            }
+            Self::PointOutOfRange => f.write_str("A curve point lies outside the curve's ranges"),
+            Self::PointsNotRising => f.write_str("Curve points must rise in x"),
+            Self::UnsupportedInterpolation => f.write_str("This curve does not offer that interpolation"),
+            Self::PointIndexOutOfRange { index } => write!(f, "The curve has no point {index}"),
+            Self::InvalidZoomFactor => f.write_str("A curve zoom factor must be positive"),
+        }
+    }
+}
+
+impl std::error::Error for CurveEditorError {}
 
 /// How far apart, in pixels, the drawn line samples the domain.
 const LINE_STEP: f32 = 2.0;
@@ -61,18 +104,22 @@ pub struct CurveEditor<D: CurveDomain> {
 }
 
 impl<D: CurveDomain> CurveEditor<D> {
-    pub fn new(surface: CurveSurface, domain: D, points: Vec<CurvePoint<D::Interpolation>>) -> Result<Self, String> {
+    pub fn new(
+        surface: CurveSurface,
+        domain: D,
+        points: Vec<CurvePoint<D::Interpolation>>,
+    ) -> Result<Self, CurveEditorError> {
         let (x, y) = (domain.x_axis(), domain.y_axis());
         x.check("x")?;
         y.check("y")?;
         if domain.interpolations().is_empty() {
-            return Err("A curve needs at least one interpolation".into());
+            return Err(CurveEditorError::EmptyInterpolations);
         }
         if domain.min_points() == 0 {
-            return Err("A curve needs at least one point".into());
+            return Err(CurveEditorError::ZeroMinPoints);
         }
         if !surface.size.iter().all(|side| side.is_finite() && *side > 0.0) {
-            return Err("A curve surface must have a positive size".into());
+            return Err(CurveEditorError::InvalidSurfaceSize);
         }
         let view = CurveView::whole(&x, &y, surface.size);
         let editor = Self {
@@ -93,16 +140,17 @@ impl<D: CurveDomain> CurveEditor<D> {
         Ok(Self { points, ..editor })
     }
 
-    fn check(&self, points: &[CurvePoint<D::Interpolation>]) -> Result<(), String> {
+    fn check(&self, points: &[CurvePoint<D::Interpolation>]) -> Result<(), CurveEditorError> {
         if points.len() < self.domain.min_points() {
-            return Err(format!("This curve needs at least {} points", self.domain.min_points()));
+            return Err(CurveEditorError::TooFewPoints {
+                min: self.domain.min_points(),
+            });
         }
         if points.len() > self.surface.capacity {
-            return Err(format!(
-                "The document offers {} curve points but the curve holds {}",
-                self.surface.capacity,
-                points.len()
-            ));
+            return Err(CurveEditorError::TooManyPoints {
+                capacity: self.surface.capacity,
+                actual: points.len(),
+            });
         }
         let inside =
             |axis: &CurveAxis, value: f64| value.is_finite() && (axis.range[0]..=axis.range[1]).contains(&value);
@@ -110,16 +158,16 @@ impl<D: CurveDomain> CurveEditor<D> {
             .iter()
             .all(|point| inside(&self.x, point.x) && inside(&self.y, point.y))
         {
-            return Err("A curve point lies outside the curve's ranges".into());
+            return Err(CurveEditorError::PointOutOfRange);
         }
         if !points.windows(2).all(|pair| pair[0].x < pair[1].x) {
-            return Err("Curve points must rise in x".into());
+            return Err(CurveEditorError::PointsNotRising);
         }
         if !points
             .iter()
             .all(|point| self.domain.interpolations().contains(&point.interpolation))
         {
-            return Err("A curve point holds an interpolation this curve does not offer".into());
+            return Err(CurveEditorError::UnsupportedInterpolation);
         }
         Ok(())
     }
@@ -161,7 +209,7 @@ impl<D: CurveDomain> CurveEditor<D> {
 
     /// The curve the document holds now, after an undo or an outside change.
     /// A gesture under way ended with what it was editing.
-    pub fn set_points(&mut self, points: Vec<CurvePoint<D::Interpolation>>) -> Result<(), String> {
+    pub fn set_points(&mut self, points: Vec<CurvePoint<D::Interpolation>>) -> Result<(), CurveEditorError> {
         self.check(&points)?;
         self.drag = None;
         self.points = points;
@@ -169,9 +217,11 @@ impl<D: CurveDomain> CurveEditor<D> {
         Ok(())
     }
 
-    pub fn select(&mut self, index: Option<usize>) -> Result<(), String> {
-        if index.is_some_and(|index| index >= self.points.len()) {
-            return Err(format!("The curve has no point {}", index.unwrap_or_default()));
+    pub fn select(&mut self, index: Option<usize>) -> Result<(), CurveEditorError> {
+        if let Some(index) = index
+            && index >= self.points.len()
+        {
+            return Err(CurveEditorError::PointIndexOutOfRange { index });
         }
         self.selected = index;
         Ok(())
@@ -331,9 +381,9 @@ impl<D: CurveDomain> CurveEditor<D> {
     pub fn set_interpolation(
         &mut self,
         interpolation: D::Interpolation,
-    ) -> Result<Option<CurveEdit<D::Interpolation>>, String> {
+    ) -> Result<Option<CurveEdit<D::Interpolation>>, CurveEditorError> {
         if !self.domain.interpolations().contains(&interpolation) {
-            return Err("This curve does not offer that interpolation".into());
+            return Err(CurveEditorError::UnsupportedInterpolation);
         }
         let Some(index) = self.selected.filter(|_| self.drag.is_none()) else {
             return Ok(None);
@@ -348,9 +398,9 @@ impl<D: CurveDomain> CurveEditor<D> {
     }
 
     /// Scale the view around its center. Values stay what they are.
-    pub fn zoom(&mut self, factor: f64) -> Result<(), String> {
+    pub fn zoom(&mut self, factor: f64) -> Result<(), CurveEditorError> {
         if !factor.is_finite() || factor <= 0.0 {
-            return Err("A curve zoom factor must be positive".into());
+            return Err(CurveEditorError::InvalidZoomFactor);
         }
         self.view.zoom(factor, &self.x, &self.y);
         Ok(())

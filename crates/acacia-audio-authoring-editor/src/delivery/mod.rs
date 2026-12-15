@@ -78,16 +78,12 @@ pub struct AudioDeliveryWindow {
     opens = [("acacia.audio.audiolanguagevariants", "acaciadata", 0)]
 )]
 impl EditorWindow for AudioDeliveryWindow {
-    fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), String> {
+    fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         self.gui = Some(gui.clone());
         gui.load(HOME)?;
-        self.deck
-            .attach(gui, Some(HOME), |window| &mut window.deck)
-            .map_err(|error| error.to_string())?;
-        DocumentDeck::bind_text(gui, NEW_NAME, |window, text| window.new_name = text)
-            .map_err(|error| error.to_string())?;
-        DocumentDeck::bind_text(gui, NEW_REFERENCE, |window, text| window.new_reference = text)
-            .map_err(|error| error.to_string())?;
+        self.deck.attach(gui, Some(HOME), |window| &mut window.deck)?;
+        DocumentDeck::bind_text(gui, NEW_NAME, |window, text| window.new_name = text)?;
+        DocumentDeck::bind_text(gui, NEW_REFERENCE, |window, text| window.new_reference = text)?;
         create_button(gui, "delivery-new-profile", "New Conversion Profile", |window| {
             Ok(conversion::conversion_template(window.new_name.trim()))
         })?;
@@ -97,28 +93,36 @@ impl EditorWindow for AudioDeliveryWindow {
         create_button(gui, "delivery-new-dialogue", "New Dialogue Event", |window| {
             dialogue::dialogue_template(window.new_name.trim(), window.new_reference.trim())
                 .map_err(|error| error.to_string())
-        })
+        })?;
+        Ok(())
     }
 
-    fn on_asset_opened(&mut self, _window: &WindowHandle, asset: &str, path: &str) -> Result<(), String> {
+    fn on_asset_opened(
+        &mut self,
+        _window: &WindowHandle,
+        asset: &str,
+        path: &str,
+    ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         self.deck
-            .open_asset_for(self.gui.as_ref(), "The delivery window has no GUI", asset, path)
-            .map_err(|error| error.to_string())
+            .open_asset_for(self.gui.as_ref(), "The delivery window has no GUI", asset, path)?;
+        Ok(())
     }
 
-    fn on_update(&mut self, window: &WindowHandle) -> Result<(), String> {
+    fn on_update(&mut self, window: &WindowHandle) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         if let Some(gui) = self.gui.clone() {
-            self.deck.update(&gui, window).map_err(|error| error.to_string())?;
+            self.deck.update(&gui, window)?;
         }
         Ok(())
     }
 
-    fn save_changes(&mut self, window: &WindowHandle) -> Result<(), String> {
-        self.deck.save_and_mark(window).map_err(|error| error.to_string())
+    fn save_changes(&mut self, window: &WindowHandle) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+        self.deck.save_and_mark(window)?;
+        Ok(())
     }
 
-    fn on_closed(&mut self, _window: &WindowHandle) -> Result<(), String> {
-        self.deck.detach().map_err(|error| error.to_string())
+    fn on_closed(&mut self, _window: &WindowHandle) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+        self.deck.detach()?;
+        Ok(())
     }
 }
 
@@ -128,7 +132,7 @@ fn create_button(
     id: &str,
     label: &'static str,
     template: fn(&AudioDeliveryWindow) -> Result<String, String>,
-) -> Result<(), String> {
+) -> Result<(), acacia_editor_rs::EditorGuiError> {
     gui.on_action(id, move |window, gui, action| {
         if action.event.what()
             != (

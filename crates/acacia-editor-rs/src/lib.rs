@@ -2,7 +2,7 @@
 pub mod agentic;
 mod build;
 mod lighting;
-pub use lighting::EditorLighting;
+pub use lighting::{EditorLighting, EditorLightingError};
 mod persistence;
 #[cfg(feature = "plugin")]
 pub use persistence::{OptionsProjectSettings, SaveBrowser};
@@ -27,10 +27,13 @@ pub use acacia_script_rs::editor::{overlay, settings_page};
 pub use acacia_value as value;
 #[cfg(feature = "plugin")]
 pub use inspectors::{
-    ComponentEditor, FieldDrawer, FieldHandle, InspectorGui, InspectorTarget, PropertyValue, ValidationResult,
+    ComponentEditor, FieldDrawer, FieldHandle, InspectorFieldError, InspectorGui, InspectorGuiError, InspectorTarget,
+    InspectorTargetError, PropertyValue, ValidationResult,
 };
 #[cfg(feature = "plugin")]
-pub use panels::{EditorOverlay, EditorOverlayDeclaration, EditorOverlayRegistry, SettingsPage};
+pub use panels::{
+    EditorOverlay, EditorOverlayDeclaration, EditorOverlayError, EditorOverlayRegistry, SettingsPage, SettingsPageError,
+};
 #[cfg(feature = "plugin")]
 mod window;
 #[cfg(feature = "plugin")]
@@ -43,25 +46,30 @@ pub use acacia_script_rs::serializable;
 pub use acacia_ui_api as ui;
 #[cfg(feature = "plugin")]
 pub use curve::{
-    CurveAxis, CurveDomain, CurveEdit, CurveEditKind, CurveEditor, CurvePoint, CurveSurface, CurveView, bind_curve,
+    CurveAxis, CurveDomain, CurveEdit, CurveEditKind, CurveEditor, CurveEditorError, CurvePoint, CurvePresentError,
+    CurveSurface, CurveView, bind_curve,
 };
 #[cfg(feature = "plugin")]
-pub use gui::{EditorGui, UiPresentation};
+pub use gui::{EditorGui, EditorGuiError, UiPresentation, UiPresentationError};
 #[cfg(feature = "plugin")]
 pub use window::{
-    DeclaredEditorWindow, EditorWindow, EditorWindowDeclaration, EditorWindowInstances, EditorWindowRegistry,
-    EditorWindows, WindowHandle, WindowProperties,
+    DeclaredEditorWindow, EditorWindow, EditorWindowDeclaration, EditorWindowError, EditorWindowInstances,
+    EditorWindowRegistry, EditorWindows, WindowHandle, WindowProperties,
 };
+#[cfg(feature = "plugin")]
+pub use window_state::WindowStateError;
 #[cfg(feature = "plugin")]
 mod gizmos;
 #[cfg(feature = "plugin")]
 pub use acacia_script_rs::editor::{GizmoType, draw_gizmo};
+#[cfg(feature = "plugin")]
+pub use build::BuildProcessorError;
 pub use build::{
-    BuildConfiguration, BuildOptions, BuildPipeline, BuildProcessor, BuildProfile, BuildProfileId, BuildReport,
-    BuildResultKind, BuildTarget,
+    BuildConfiguration, BuildOptions, BuildPipeline, BuildPipelineError, BuildProcessor, BuildProfile, BuildProfileId,
+    BuildReport, BuildResultKind, BuildTarget,
 };
 #[cfg(feature = "plugin")]
-pub use gizmos::{EditorGizmos, GizmoTarget};
+pub use gizmos::{EditorGizmos, GizmoDrawError, GizmoTarget};
 #[cfg(feature = "plugin")]
 pub use handles::{EditorHandles, HandleChange, HandleInteraction};
 #[cfg(feature = "plugin")]
@@ -71,7 +79,7 @@ pub use acacia_core::AssetId;
 #[cfg(feature = "plugin")]
 pub use acacia_editor_protocol::assets::{AssetChangeEvent, AssetChangeKind, AssetChanges};
 #[cfg(feature = "plugin")]
-pub use assets::AssetPostprocessor;
+pub use assets::{AssetPostprocessor, AssetPostprocessorError};
 mod tool;
 mod viewport;
 #[cfg(feature = "plugin")]
@@ -82,13 +90,13 @@ pub use acacia_editor_protocol::events::EditorEventKind;
 pub use acacia_input_core::Key;
 #[cfg(feature = "graph")]
 pub use acacia_script_rs::editor::graph_schema;
-pub use context::{EditorContext, EditorEvent, EditorEvents};
+pub use context::{EditorContext, EditorContextError, EditorEvent, EditorEventError, EditorEvents};
 pub use serde_json::{Value, json};
 #[cfg(feature = "plugin")]
 pub use tool::{DeclaredEditorTool, EditorTools};
 pub use tool::{
-    EditorTool, ToolDrawContext, ToolKeyEvent, ToolModifiers, ToolPointerButton, ToolPointerEvent, ToolPointerPhase,
-    ToolResponse,
+    EditorTool, ToolDrawContext, ToolDrawError, ToolKeyEvent, ToolModifiers, ToolPointerButton, ToolPointerEvent,
+    ToolPointerPhase, ToolResponse,
 };
 pub use viewport::SnapSettings;
 
@@ -97,20 +105,54 @@ pub mod native;
 #[cfg(feature = "host")]
 mod host;
 #[cfg(feature = "host")]
-pub use host::{EditorHostCallback, LoadedEditorImage};
+pub use host::{EditorHostCallback, EditorImageError, LoadedEditorImage};
+
+/// Why collecting an editor image's static declarations failed.
+#[cfg(feature = "plugin")]
+#[derive(Debug)]
+pub enum EditorDeclarationsError {
+    ContainsGameScriptCallbacks,
+    MultiEditCallbackPanicked(String),
+    Encode(serde_json::Error),
+}
 
 #[cfg(feature = "plugin")]
-pub fn declarations() -> Result<String, String> {
+impl std::fmt::Display for EditorDeclarationsError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::ContainsGameScriptCallbacks => f.write_str("An editor image cannot contain game script callbacks"),
+            Self::MultiEditCallbackPanicked(panic) => f.write_str(panic),
+            Self::Encode(error) => std::fmt::Display::fmt(error, f),
+        }
+    }
+}
+
+#[cfg(feature = "plugin")]
+impl std::error::Error for EditorDeclarationsError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Encode(error) => Some(error),
+            Self::ContainsGameScriptCallbacks | Self::MultiEditCallbackPanicked(_) => None,
+        }
+    }
+}
+
+#[cfg(feature = "plugin")]
+pub fn declarations() -> Result<String, EditorDeclarationsError> {
     if !acacia_script_rs::__private::SCRIPT_RECORD_BUILDERS.is_empty() {
-        return Err("An editor image cannot contain game script callbacks".into());
+        return Err(EditorDeclarationsError::ContainsGameScriptCallbacks);
     }
     let mut document = acacia_script_rs::editor::document::declarations_from(
         &acacia_script_rs::editor::EDITOR_DECLARATIONS,
         acacia_script_manifest::editor::DeclarationLevel::Project,
     );
-    inspectors::apply_multi_edit_declarations(&mut document, |_| true)?;
-    serde_json::to_string(&document).map_err(|error| error.to_string())
+    inspectors::apply_multi_edit_declarations(&mut document, |_| true)
+        .map_err(EditorDeclarationsError::MultiEditCallbackPanicked)?;
+    serde_json::to_string(&document).map_err(EditorDeclarationsError::Encode)
 }
+
+mod session_error;
+pub use session_error::{EditorSessionError, LinkedEditorError, PackageAssetError};
 
 #[cfg(feature = "plugin")]
 mod session;

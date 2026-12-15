@@ -147,14 +147,14 @@ pub(super) fn out_of_view() -> Result<(), String> {
 
 /// Read the game for the page, when the page is what shows. Call from the
 /// window's `on_update`.
-pub(super) fn update<T: EditorWindow>(gui: &EditorGui<T>) -> Result<(), String> {
+pub(super) fn update<T: EditorWindow>(gui: &EditorGui<T>) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     let presentation = gui.presentation()?;
     let shown = match &presentation {
         Some(presentation) => presentation.find_element(METERS)?.is_some(),
         None => false,
     };
     if !shown {
-        return BENCH.with_borrow_mut(ConsoleBench::rest);
+        return Ok(BENCH.with_borrow_mut(ConsoleBench::rest)?);
     }
     let lines = BENCH.with_borrow_mut(ConsoleBench::refresh)?;
     let Some(presentation) = presentation else {
@@ -214,10 +214,8 @@ impl ConsolePanel {
             Ok(volume_db) => (volume_db, None),
             Err(problem) => (0.0, Some(problem)),
         };
-        if let Some(element) = host.presentation.find_element(id).map_err(PanelError::Ui)? {
-            host.presentation
-                .set_number(element, f64::from(volume_db))
-                .map_err(PanelError::Ui)?;
+        if let Some(element) = host.presentation.find_element(id)? {
+            host.presentation.set_number(element, f64::from(volume_db))?;
         }
         Ok(problem)
     }
@@ -285,10 +283,7 @@ impl AudioPanel for ConsolePanel {
     }
 
     fn action(&mut self, host: &mut PanelHost<'_>, action: UiActionEvent<'_>) -> Result<(), PanelError> {
-        let id = action
-            .authored_id()
-            .map_err(|error| PanelError::Ui(error.to_string()))?
-            .to_string();
+        let id = action.authored_id()?.to_string();
         let subject = action.event.subject;
         match action.event.what() {
             (UiEventId::Input, UiEventPhase::End) if subject == UiPropertyId::TEXT.value() => {

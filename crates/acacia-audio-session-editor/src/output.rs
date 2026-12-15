@@ -11,16 +11,22 @@ use acacia_audio::{
 };
 use acacia_audio_codec::stream::source::StreamSource;
 use acacia_editor_protocol::routes::api;
-use acacia_editor_rs::{EditorContext, EditorEventKind, json};
+use acacia_editor_rs::{EditorContext, EditorContextError, EditorEventKind, json};
 use acacia_loader::AssetLoaderPlugin;
 
 /// Failure when following play state or loading a preview clip for editor audition.
 #[derive(Debug)]
 pub enum PreviewOutputError {
-    Editor(String),
+    EditorContext(EditorContextError),
     UnsupportedExtension(String),
     Audio(AudioError),
     EmptyClip,
+}
+
+impl From<EditorContextError> for PreviewOutputError {
+    fn from(error: EditorContextError) -> Self {
+        Self::EditorContext(error)
+    }
 }
 
 impl From<AudioError> for PreviewOutputError {
@@ -32,7 +38,7 @@ impl From<AudioError> for PreviewOutputError {
 impl fmt::Display for PreviewOutputError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Editor(message) => write!(f, "{message}"),
+            Self::EditorContext(error) => write!(f, "{error}"),
             Self::UnsupportedExtension(extension) => {
                 write!(f, "'.{extension}' is not a sound file this editor plays.")
             }
@@ -45,6 +51,7 @@ impl fmt::Display for PreviewOutputError {
 impl std::error::Error for PreviewOutputError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
+            Self::EditorContext(error) => Some(error),
             Self::Audio(error) => Some(error),
             _ => None,
         }
@@ -109,21 +116,16 @@ pub fn preview_output() -> PreviewOutput {
 /// Keep `playing` true while the game has the output, until the returned
 /// subscription is given up.
 pub fn follow_play(playing: &Arc<AtomicBool>) -> Result<u64, PreviewOutputError> {
-    let context = EditorContext::current().map_err(PreviewOutputError::Editor)?;
-    let state = context
-        .invoke(api::EDITOR_APPLICATION_PLAY_MODE_STATE, json!({}))
-        .map_err(PreviewOutputError::Editor)?;
+    let context = EditorContext::current()?;
+    let state = context.invoke(api::EDITOR_APPLICATION_PLAY_MODE_STATE, json!({}))?;
     playing.store(state.as_str() != Some("Edit"), Ordering::Release);
     let playing = playing.clone();
-    context
-        .events
-        .subscribe(EditorEventKind::PlayModeChanged, move |event| {
-            playing.store(
-                event.data.get("state").and_then(|state| state.as_str()) != Some("Edit"),
-                Ordering::Release,
-            );
-        })
-        .map_err(PreviewOutputError::Editor)
+    Ok(context.subscribe(EditorEventKind::PlayModeChanged, move |event| {
+        playing.store(
+            event.data.get("state").and_then(|state| state.as_str()) != Some("Edit"),
+            Ordering::Release,
+        );
+    })?)
 }
 
 pub fn codec_of(file: &Path) -> Result<AudioCodec, PreviewOutputError> {

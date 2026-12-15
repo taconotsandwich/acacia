@@ -17,8 +17,12 @@ use acacia_editor_protocol::routes::api::{
 /// Failure refreshing the UI Live Debugger model from Play inspection routes.
 #[derive(Debug, thiserror::Error)]
 pub enum LiveDebuggerError {
-    #[error("{message}")]
-    Route { api: &'static str, message: String },
+    #[error("{source}")]
+    Route {
+        api: &'static str,
+        #[source]
+        source: Box<dyn std::error::Error + Send + Sync>,
+    },
     #[error("{0}")]
     EncodeQuery(#[source] UiInspectionCodecError),
     #[error("Play inspection response missing records array")]
@@ -32,7 +36,7 @@ pub enum LiveDebuggerError {
 }
 
 /// Route callback matching `EditorContext::invoke` and test dispatchers.
-pub type DebuggerRoutes<'a> = &'a dyn Fn(&str, Value) -> Result<Value, String>;
+pub type DebuggerRoutes<'a> = &'a dyn Fn(&str, Value) -> Result<Value, Box<dyn std::error::Error + Send + Sync>>;
 
 /// One rendered row in the live UI DOM element tree.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -199,9 +203,9 @@ impl UiLiveDebuggerModel {
     }
 
     pub fn refresh(&mut self, routes: DebuggerRoutes<'_>) -> Result<(), LiveDebuggerError> {
-        let session_reply = routes(PLAY_INSPECTION_SESSION, json!({})).map_err(|message| LiveDebuggerError::Route {
+        let session_reply = routes(PLAY_INSPECTION_SESSION, json!({})).map_err(|source| LiveDebuggerError::Route {
             api: PLAY_INSPECTION_SESSION,
-            message,
+            source,
         })?;
         let current_session = session_reply.get("session").and_then(Value::as_str).map(str::to_owned);
         let Some(session_id) = current_session else {
@@ -241,9 +245,9 @@ impl UiLiveDebuggerModel {
                 "query": encoded_query,
             }),
         )
-        .map_err(|message| LiveDebuggerError::Route {
+        .map_err(|source| LiveDebuggerError::Route {
             api: PLAY_INSPECT,
-            message,
+            source,
         })?;
 
         if inspect_reply.get("status").and_then(Value::as_str) != Some("ok") {

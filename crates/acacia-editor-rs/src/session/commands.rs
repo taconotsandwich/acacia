@@ -2,7 +2,7 @@ use acacia_script_rs::editor::EditorDeclarationKind;
 use serde_json::{Value, json};
 
 use super::{EditorPluginSession, catch_callback, invoke_callback};
-use crate::plugins::PluginScope;
+use crate::{EditorSessionError, plugins::PluginScope};
 
 impl EditorPluginSession {
     pub(super) fn has_command(&self, id: &str) -> bool {
@@ -53,32 +53,54 @@ fn has_command(plugins: &PluginScope, id: &str) -> bool {
             == 1
 }
 
-pub(super) fn execute(plugins: &PluginScope, context: &Value) -> Result<Value, String> {
+pub(super) fn execute(plugins: &PluginScope, context: &Value) -> Result<Value, EditorSessionError> {
     let id = context
         .as_str()
         .or_else(|| context["commandId"].as_str())
-        .ok_or("Missing command id")?;
+        .ok_or(EditorSessionError::MissingArgument { name: "command id" })?;
     if !has_command(plugins, id) {
-        return Err(format!("No executable Rust command handler for '{id}'"));
+        return Err(EditorSessionError::MissingHandler {
+            kind: "command",
+            id: id.to_owned(),
+        });
     }
     let arguments = if context.is_string() {
         json!({"commandId": id, "arguments": {}})
     } else {
         context.clone()
     };
-    invoke_callback(plugins, "command", "", id, &arguments.to_string())?;
+    invoke_callback(plugins, "command", "", id, &arguments.to_string()).map_err(|detail| {
+        EditorSessionError::CommandCallback {
+            id: id.to_owned(),
+            detail,
+        }
+    })?;
     Ok(Value::Null)
 }
 
-pub(crate) fn dispatch(plugins: &PluginScope, route: &str, arguments: &Value) -> Option<Result<Value, String>> {
+pub(crate) fn dispatch(
+    plugins: &PluginScope,
+    route: &str,
+    arguments: &Value,
+) -> Option<Result<Value, crate::EditorContextError>> {
     match route.strip_prefix("Acacia.Editor.Windows.EditorCommands.")? {
-        "Execute" => Some(execute(
-            plugins,
-            arguments
-                .get("context")
-                .filter(|context| context.is_object())
-                .unwrap_or(&arguments["commandId"]),
-        )),
+        "Execute" => Some(
+            execute(
+                plugins,
+                arguments
+                    .get("context")
+                    .filter(|context| context.is_object())
+                    .unwrap_or(&arguments["commandId"]),
+            )
+            .map_err(|error| match error {
+                EditorSessionError::MissingArgument { .. } => crate::EditorContextError::MissingCommandId,
+                EditorSessionError::MissingHandler { id, .. } => crate::EditorContextError::CommandNotExecutable { id },
+                EditorSessionError::CommandCallback { id, detail } => {
+                    crate::EditorContextError::CommandCallback { id, detail }
+                }
+                other => crate::EditorContextError::HostRejected(other.to_string()),
+            }),
+        ),
         method @ ("GetRegisteredCommands" | "Search" | "GetRegisteredMenuItems" | "GetRegisteredShortcuts") => {
             Some(query(plugins, method, arguments))
         }
@@ -86,7 +108,7 @@ pub(crate) fn dispatch(plugins: &PluginScope, route: &str, arguments: &Value) ->
     }
 }
 
-fn query(plugins: &PluginScope, method: &str, arguments: &Value) -> Result<Value, String> {
+fn query(plugins: &PluginScope, method: &str, arguments: &Value) -> Result<Value, crate::EditorContextError> {
     let mut document =
         acacia_script_rs::editor::document::declarations_from(&plugins.declaration_values(), plugins.level());
     let encoded = match method {
@@ -104,7 +126,7 @@ fn query(plugins: &PluginScope, method: &str, arguments: &Value) -> Result<Value
             if method == "Search" {
                 let query = arguments["query"]
                     .as_str()
-                    .ok_or("Missing command query")?
+                    .ok_or(crate::EditorContextError::MissingCommandQuery)?
                     .trim()
                     .to_lowercase();
                 document.commands.retain(|command| {
@@ -121,5 +143,5 @@ fn query(plugins: &PluginScope, method: &str, arguments: &Value) -> Result<Value
             serde_json::to_value(document.commands)
         }
     };
-    encoded.map_err(|error| error.to_string())
+    encoded.map_err(crate::EditorContextError::EncodeResponse)
 }

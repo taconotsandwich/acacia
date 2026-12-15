@@ -1,5 +1,9 @@
 use super::*;
-use crate::{EditorContext, native::GuiTarget, session::catch_callback};
+use crate::{
+    EditorContext, EditorSessionError,
+    native::GuiTarget,
+    session::{catch_callback, catch_panic},
+};
 use acacia_script_rs::editor::{EDITOR_DECLARATIONS, EditorDeclarationKind, document::ordered_declarations};
 use std::{cell::RefCell, collections::BTreeMap};
 
@@ -56,10 +60,25 @@ impl Entry {
     }
 }
 
+#[derive(Clone)]
+enum FactoryLookup {
+    Missing { kind: &'static str, id: String },
+    Duplicate { kind: &'static str, id: String },
+}
+
+impl FactoryLookup {
+    fn into_error(self) -> EditorSessionError {
+        match self {
+            Self::Missing { kind, id } => EditorSessionError::MissingHandler { kind, id },
+            Self::Duplicate { kind, id } => EditorSessionError::DuplicateHandler { kind, id },
+        }
+    }
+}
+
 pub(crate) struct Inspectors {
     pub(super) context: EditorContext,
-    components: BTreeMap<String, Result<ComponentFactory, String>>,
-    drawers: BTreeMap<String, Result<DrawerFactory, String>>,
+    components: BTreeMap<String, Result<ComponentFactory, FactoryLookup>>,
+    drawers: BTreeMap<String, Result<DrawerFactory, FactoryLookup>>,
     cached: RefCell<BTreeMap<String, Rc<dyn ComponentInstance>>>,
     pub(super) shown: RefCell<BTreeMap<String, Rc<Entry>>>,
     pub(super) failures: RefCell<Vec<String>>,
@@ -84,10 +103,11 @@ impl Inspectors {
                             InspectorFactoryKind::Component(create) => Some(create),
                             _ => None,
                         })
-                        .ok_or_else(|| {
-                            format!("No executable Rust component editor for '{}'", component.component_type)
+                        .ok_or_else(|| FactoryLookup::Missing {
+                            kind: "component editor",
+                            id: component.component_type.to_owned(),
                         });
-                    insert(&mut components, component.component_type, create);
+                    insert(&mut components, "component editor", component.component_type, create);
                 }
                 EditorDeclarationKind::FieldDrawer(drawer) => {
                     let key = acacia_script_rs::inspector_attribute_key(drawer.attribute);
@@ -96,8 +116,11 @@ impl Inspectors {
                             InspectorFactoryKind::Drawer(create) => Some(create),
                             _ => None,
                         })
-                        .ok_or_else(|| format!("No executable Rust field drawer for '{key}'"));
-                    insert(&mut drawers, &key, create);
+                        .ok_or_else(|| FactoryLookup::Missing {
+                            kind: "field drawer",
+                            id: key.clone(),
+                        });
+                    insert(&mut drawers, "field drawer", &key, create);
                 }
                 _ => {}
             }
@@ -113,27 +136,31 @@ impl Inspectors {
             stopped: Cell::new(false),
         }
     }
-    pub(super) fn component(&self, key: &str) -> Result<Rc<dyn ComponentInstance>, String> {
+    pub(super) fn component(&self, key: &str) -> Result<Rc<dyn ComponentInstance>, EditorSessionError> {
         if let Some(value) = self.cached.borrow().get(key).cloned() {
             return Ok(value);
         }
         let create = self
             .components
             .get(key)
-            .ok_or_else(|| format!("No Rust component editor for '{key}'"))?
+            .ok_or_else(|| EditorSessionError::MissingHandler {
+                kind: "component editor",
+                id: key.to_owned(),
+            })?
             .as_ref()
-            .map_err(Clone::clone)?;
-        let value = catch_callback(|| Ok(create()))?;
+            .map_err(|lookup| lookup.clone().into_error())?;
+        let value = catch_panic(|| Ok(create()), EditorSessionError::CallbackPanicked)?;
         self.cached.borrow_mut().insert(key.into(), value.clone());
         Ok(value)
     }
-    fn empty(&self, section: Section, fallback: bool) -> Result<Rc<Entry>, String> {
+    fn empty(&self, section: Section, fallback: bool) -> Result<Rc<Entry>, EditorSessionError> {
         let surface = Surface::new(
             self.context.clone(),
             GuiTarget::Inspector {
                 section: section.id.clone(),
             },
-        )?;
+        )
+        .map_err(EditorSessionError::HostRejected)?;
         let defaults = if fallback && section.field.is_none() {
             Some("before")
         } else {
@@ -149,7 +176,7 @@ impl Inspectors {
         }))
     }
     fn open(&self, section: Section) -> Result<Rc<Entry>, String> {
-        let mut entry = self.empty(section, false)?;
+        let mut entry = self.empty(section, false).map_err(|error| error.to_string())?;
         let result = (|| {
             if let Some(field) = &entry.section.field {
                 let create = self
@@ -157,7 +184,7 @@ impl Inspectors {
                     .get(&field.attribute)
                     .ok_or_else(|| format!("No Rust field drawer for '{}'", field.attribute))?
                     .as_ref()
-                    .map_err(Clone::clone)?;
+                    .map_err(|lookup| lookup.clone().into_error().to_string())?;
                 let handle = FieldHandle {
                     nodes: entry.section.nodes.clone(),
                     component: entry.section.component_type.clone(),
@@ -168,7 +195,9 @@ impl Inspectors {
                 let code = catch_callback(|| Ok(create(entry.surface.clone(), entry.gui.clone(), handle)))?;
                 *entry.code.borrow_mut() = Some(code);
             } else {
-                let component = self.component(&entry.section.component_type)?;
+                let component = self
+                    .component(&entry.section.component_type)
+                    .map_err(|error| error.to_string())?;
                 Rc::get_mut(&mut entry)
                     .expect("the section is not published yet")
                     .component = Some(component.clone());
@@ -197,53 +226,56 @@ impl Inspectors {
         }
         Ok(entry)
     }
-    pub(super) fn show(&self, sections: Vec<Section>) -> Result<Value, String> {
+    pub(super) fn show(&self, sections: Vec<Section>) -> Result<Value, EditorSessionError> {
         if self.stopped.get() {
-            return Err("The Rust inspector session has unloaded".into());
+            return Err(EditorSessionError::SessionUnloaded);
         }
         if let Some(section) = sections
             .iter()
             .find(|section| section.nodes.first() != Some(&section.node))
         {
-            return Err(format!("Inspector section '{}' must list its node first", section.id));
+            return Err(EditorSessionError::InspectorInvalidSection { id: section.id.clone() });
         }
         if self.changing.replace(true) {
-            return Err("The inspector lifecycle is already running".into());
+            return Err(EditorSessionError::LifecycleReentered { kind: "inspector" });
         }
-        let result = catch_callback(|| {
-            let mut desired = BTreeMap::new();
-            for section in &sections {
-                desired.entry(section.id.clone()).or_insert(section.clone());
-            }
-            let gone: Vec<_> = self
-                .shown
-                .borrow()
-                .iter()
-                .filter(|(id, entry)| desired.get(*id) != Some(&entry.section))
-                .map(|(id, _)| id.clone())
-                .collect();
-            for id in gone {
-                self.close(&id);
-            }
-            let mut layouts = vec![];
-            for section in sections {
-                let exists = self.shown.borrow().contains_key(&section.id);
-                if !exists {
-                    let entry = match self.open(section.clone()) {
-                        Ok(entry) => entry,
-                        Err(error) => {
-                            self.failures
-                                .borrow_mut()
-                                .push(format!("Rust inspector GUI '{}': {error}", section.id));
-                            self.empty(section.clone(), true)?
-                        }
-                    };
-                    self.shown.borrow_mut().insert(section.id.clone(), entry);
+        let result = catch_panic(
+            || {
+                let mut desired = BTreeMap::new();
+                for section in &sections {
+                    desired.entry(section.id.clone()).or_insert(section.clone());
                 }
-                layouts.push(self.shown.borrow()[&section.id].layout());
-            }
-            Ok(json!(layouts))
-        });
+                let gone: Vec<_> = self
+                    .shown
+                    .borrow()
+                    .iter()
+                    .filter(|(id, entry)| desired.get(*id) != Some(&entry.section))
+                    .map(|(id, _)| id.clone())
+                    .collect();
+                for id in gone {
+                    self.close(&id);
+                }
+                let mut layouts = vec![];
+                for section in sections {
+                    let exists = self.shown.borrow().contains_key(&section.id);
+                    if !exists {
+                        let entry = match self.open(section.clone()) {
+                            Ok(entry) => entry,
+                            Err(error) => {
+                                self.failures
+                                    .borrow_mut()
+                                    .push(format!("Rust inspector GUI '{}': {error}", section.id));
+                                self.empty(section.clone(), true)?
+                            }
+                        };
+                        self.shown.borrow_mut().insert(section.id.clone(), entry);
+                    }
+                    layouts.push(self.shown.borrow()[&section.id].layout());
+                }
+                Ok(json!(layouts))
+            },
+            EditorSessionError::CallbackPanicked,
+        );
         self.changing.set(false);
         result
     }
@@ -280,11 +312,19 @@ impl Inspectors {
         std::mem::take(&mut *self.failures.borrow_mut())
     }
 }
-fn insert<T>(entries: &mut BTreeMap<String, Result<T, String>>, key: &str, value: Result<T, String>) {
+fn insert<T>(
+    entries: &mut BTreeMap<String, Result<T, FactoryLookup>>,
+    kind: &'static str,
+    key: &str,
+    value: Result<T, FactoryLookup>,
+) {
     if entries.insert(key.into(), value).is_some() {
         entries.insert(
             key.into(),
-            Err(format!("More than one Rust inspector implementation for '{key}'")),
+            Err(FactoryLookup::Duplicate {
+                kind,
+                id: key.to_owned(),
+            }),
         );
     }
 }

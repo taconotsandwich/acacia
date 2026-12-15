@@ -134,11 +134,8 @@ impl EditorServices {
         };
         // SAFETY: The editor builder publishes these immutable images with
         // the generated C ABI, excluding project game crates.
-        let loaded = unsafe { acacia_editor_rs::LoadedEditorImage::load(&image.library) }
-            .map_err(RustEditorCallError::EditorCallMessage)?;
-        let declarations = loaded
-            .call("declarations", Value::Null, None)
-            .map_err(RustEditorCallError::EditorCallMessage)?;
+        let loaded = unsafe { acacia_editor_rs::LoadedEditorImage::load(&image.library) }?;
+        let declarations = loaded.call("declarations", Value::Null, None)?;
         let declarations: ManagedEditorDeclarations = serde_json::from_value(declarations)?;
         for hook in &declarations.hooks {
             if !document.hooks.contains(hook) {
@@ -178,12 +175,14 @@ impl EditorServices {
             // Set first: the windows it restores load their documents while
             // it starts.
             self.linked_plugins.borrow_mut().clone_from(linked);
-            let result = editors.initialize(
-                linked,
-                project.as_deref(),
-                &state,
-                Box::new(crate::managed_editor::live_host::linked_dispatch),
-            );
+            let result = editors
+                .initialize(
+                    linked,
+                    project.as_deref(),
+                    &state,
+                    Box::new(crate::managed_editor::live_host::linked_dispatch),
+                )
+                .map_err(|error| error.to_string());
             if !editors.is_running() {
                 self.linked_plugins.borrow_mut().clear();
             }
@@ -201,11 +200,13 @@ impl EditorServices {
             // lifetime; it validates buffers and catches panics at the boundary.
             let host =
                 unsafe { acacia_editor_rs::EditorHostCallback::new(crate::managed_editor::live_host::rust_dispatch) };
-            let result = image.call(
-                "initialize",
-                serde_json::json!({"project": project, "state": state}),
-                Some(host),
-            );
+            let result = image
+                .call(
+                    "initialize",
+                    serde_json::json!({"project": project, "state": state}),
+                    Some(host),
+                )
+                .map_err(|error| error.to_string());
             self.report_rust_result(result);
         }
     }
@@ -227,7 +228,9 @@ impl EditorServices {
                 }
             }
             let stopped = match &editor {
-                RustEditor::Image(image) => image.call("shutdown", Value::Null, None),
+                RustEditor::Image(image) => image
+                    .call("shutdown", Value::Null, None)
+                    .map_err(|error| error.to_string()),
                 RustEditor::Linked(linked) => Ok(linked.shutdown()),
             };
             self.report_rust_result(stopped);
@@ -250,9 +253,7 @@ impl EditorServices {
             return Ok(());
         }
         for provider in providers {
-            let state = self
-                .call_rust_editor(provider, "windowCapture", Value::Null)
-                .map_err(crate::managed_editor::ManagedEditorLoadError::Project)?;
+            let state = self.call_rust_editor_typed(provider, "windowCapture", Value::Null)?;
             self.report_rust_result(Ok(state["failures"].clone()));
             self.persist_rust_window_state(provider, &state);
             self.rust_window_reload.borrow_mut().insert(provider, state);

@@ -3,7 +3,10 @@ use std::{cell::RefCell, collections::BTreeSet, rc::Rc};
 use serde_json::{Value, json};
 
 use super::{CALLS, PROJECT, TEST_GATE};
-use crate::{LinkedEditorSession, LinkedEditors, native::HostRequest};
+use crate::{
+    EditorSessionError, LinkedEditorError, LinkedEditorSession, LinkedEditors, PackageAssetError,
+    native::{HostRequest, SavedWindowError},
+};
 
 /// The plugin name the extensions declared by this crate's tests carry.
 const PLUGIN: &str = "acacia_editor_rs";
@@ -64,7 +67,7 @@ fn a_linked_session_dispatches_operations_until_it_shuts_down() {
     let error = linked
         .initialize(&chosen, None, &Value::Null, host(&requests))
         .unwrap_err();
-    assert!(error.contains("already initialized"), "{error}");
+    assert!(matches!(error, LinkedEditorError::AlreadyInitialized), "{error}");
 
     assert_eq!(linked.call("hasCommand", &json!("fixture.next")).unwrap(), true);
     let selection = json!({"kind": "selectionChanged", "previous": [], "current": ["node"]});
@@ -74,7 +77,7 @@ fn a_linked_session_dispatches_operations_until_it_shuts_down() {
     assert_eq!(linked.shutdown(), json!([]));
     assert!(!linked.is_running());
     let error = linked.call("event", &selection).unwrap_err();
-    assert!(error.contains("No linked Rust editor session"), "{error}");
+    assert!(matches!(error, LinkedEditorError::NotRunning), "{error}");
     assert_eq!(linked.shutdown(), json!([]));
 
     CALLS.lock().unwrap().clear();
@@ -91,7 +94,13 @@ fn a_malformed_window_state_leaves_the_linked_session_stopped() {
     let error = linked
         .initialize(&plugins(&[PLUGIN]), None, &json!({"windows": false}), host(&requests))
         .unwrap_err();
-    assert!(error.contains("sequence"), "{error}");
+    assert!(
+        matches!(
+            error,
+            LinkedEditorError::EditorSession(EditorSessionError::SavedWindow(SavedWindowError::DecodeState(_)))
+        ),
+        "{error}"
+    );
     assert!(!linked.is_running());
     assert!(CALLS.lock().unwrap().is_empty());
 }
@@ -173,12 +182,21 @@ fn only_the_chosen_plugins_package_assets_resolve() {
     for missing in [
         "package://fixture-package/ui/other.html",
         "package://another-package/ui/panel.html",
-        "ui/panel.html",
     ] {
-        assert!(linked.package_asset(&chosen, missing).is_err(), "{missing}");
+        assert!(
+            matches!(
+                linked.package_asset(&chosen, missing),
+                Err(PackageAssetError::NotEmbedded { .. })
+            ),
+            "{missing}"
+        );
     }
+    assert!(matches!(
+        linked.package_asset(&chosen, "ui/panel.html"),
+        Err(PackageAssetError::InvalidUri { .. })
+    ));
     for others in [plugins(&[]), plugins(&["another_package_editor"])] {
         let error = linked.package_asset(&others, uri).unwrap_err();
-        assert!(error.contains("No package editor"), "{error}");
+        assert!(matches!(error, PackageAssetError::NotEmbedded { .. }), "{error}");
     }
 }

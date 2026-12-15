@@ -274,14 +274,13 @@ impl AutomationPanel {
         }
         let refused = self
             .curve
-            .show(automation.map(|automation| automation_curve(&event, automation)))
-            .map_err(PanelError::Ui)?;
+            .show(automation.map(|automation| automation_curve(&event, automation)));
         let note = refused
             .map(|reason| format!("Edit this curve as text: {reason}"))
             .or_else(|| automation.map(|automation| label_note(&event, automation)))
             .unwrap_or_default();
         host.set_text(NOTE, &note)?;
-        self.curve.present(host.presentation).map_err(PanelError::Ui)
+        Ok(self.curve.present(host.presentation)?)
     }
 
     fn field(&mut self, host: &mut PanelHost<'_>, id: &str, text: String) -> Result<(), PanelError> {
@@ -394,8 +393,8 @@ impl AutomationPanel {
             Ok(())
         });
         if !matches!(saved, Ok(true)) {
-            self.curve.restore(edit.previous).map_err(PanelError::Ui)?;
-            self.curve.present(host.presentation).map_err(PanelError::Ui)?;
+            self.curve.restore(edit.previous)?;
+            self.curve.present(host.presentation)?;
             return saved.map(|_| ());
         }
         self.show(host, true)
@@ -408,15 +407,13 @@ impl AudioPanel for AutomationPanel {
     }
 
     fn action(&mut self, host: &mut PanelHost<'_>, action: UiActionEvent<'_>) -> Result<(), PanelError> {
-        let id = action
-            .authored_id()
-            .map_err(|error| PanelError::Ui(error.to_string()))?;
+        let id = action.authored_id()?;
         if let Some(text) = action_text(&action)? {
             return self.field(host, id, text);
         }
-        match self.curve.action(id, &action).map_err(PanelError::Ui)? {
+        match self.curve.action(id, &action)? {
             CurveOutcome::Unrelated => {}
-            CurveOutcome::Redraw => return self.curve.present(host.presentation).map_err(PanelError::Ui),
+            CurveOutcome::Redraw => return Ok(self.curve.present(host.presentation)?),
             CurveOutcome::Edit(edit) => return self.commit(host, edit),
         }
         if action.event.what() != (UiEventId::Click, UiEventPhase::End) {

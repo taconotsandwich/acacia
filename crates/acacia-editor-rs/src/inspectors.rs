@@ -1,11 +1,11 @@
 use crate::{
-    EditorGui,
+    EditorContextError, EditorGui,
     gui::{GuiOwner, GuiState, Surface},
 };
 use acacia_core::Aabb3D;
 use acacia_ui_api::presentation::UiActionEvent;
 use serde_json::{Value, json};
-use std::{cell::Cell, rc::Rc};
+use std::{cell::Cell, fmt, rc::Rc};
 
 mod gui;
 mod property_value;
@@ -15,10 +15,45 @@ pub use registration::{FieldDrawerAttributeKey, OneFieldDrawerPerAttributeAtThis
 mod registry;
 mod target;
 mod transport;
-pub use gui::InspectorGui;
+pub use gui::{InspectorGui, InspectorGuiError};
 pub use property_value::PropertyValue;
 pub(crate) use registry::Inspectors;
-pub use target::{InspectorTarget, ValidationResult};
+pub use target::{InspectorTarget, InspectorTargetError, ValidationResult};
+
+/// Why reading or writing an inspector field through [`FieldHandle`] failed.
+#[derive(Debug)]
+pub enum InspectorFieldError {
+    MissingAttributeArgument { name: String },
+    DecodeArgument(serde_json::Error),
+    EditorContext(EditorContextError),
+    DecodeValue(serde_json::Error),
+}
+
+impl fmt::Display for InspectorFieldError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::MissingAttributeArgument { name } => write!(f, "The drawn attribute has no argument '{name}'"),
+            Self::DecodeArgument(error) | Self::DecodeValue(error) => fmt::Display::fmt(error, f),
+            Self::EditorContext(error) => fmt::Display::fmt(error, f),
+        }
+    }
+}
+
+impl std::error::Error for InspectorFieldError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::DecodeArgument(error) | Self::DecodeValue(error) => Some(error),
+            Self::EditorContext(error) => Some(error),
+            Self::MissingAttributeArgument { .. } => None,
+        }
+    }
+}
+
+impl From<EditorContextError> for InspectorFieldError {
+    fn from(error: EditorContextError) -> Self {
+        Self::EditorContext(error)
+    }
+}
 
 pub trait ComponentEditor: Sized + 'static {
     /// Whether the editor builds its section while several selected nodes
@@ -28,25 +63,37 @@ pub trait ComponentEditor: Sized + 'static {
     fn supports_multi_edit(&self) -> bool {
         false
     }
-    fn on_enable(&self) -> Result<(), String> {
+    fn on_enable(&self) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         Ok(())
     }
-    fn create_inspector_gui(&self, gui: &InspectorGui<Self>) -> Result<(), String> {
-        gui.add_default_fields()
-    }
-    fn on_disable(&self) -> Result<(), String> {
+    fn create_inspector_gui(&self, gui: &InspectorGui<Self>) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+        gui.add_default_fields()?;
         Ok(())
     }
-    fn on_added(&self, _target: &mut InspectorTarget) -> Result<(), String> {
+    fn on_disable(&self) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         Ok(())
     }
-    fn validate(&self, _target: &InspectorTarget, _changed: &str) -> Result<ValidationResult, String> {
+    fn on_added(&self, _target: &mut InspectorTarget) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+        Ok(())
+    }
+    fn validate(
+        &self,
+        _target: &InspectorTarget,
+        _changed: &str,
+    ) -> Result<ValidationResult, Box<dyn std::error::Error + Send + Sync>> {
         Ok(ValidationResult::Ok)
     }
-    fn on_changed(&self, _target: &mut InspectorTarget, _changed: &str) -> Result<(), String> {
+    fn on_changed(
+        &self,
+        _target: &mut InspectorTarget,
+        _changed: &str,
+    ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         Ok(())
     }
-    fn frame_bounds(&self, _target: &InspectorTarget) -> Result<Option<Aabb3D>, String> {
+    fn frame_bounds(
+        &self,
+        _target: &InspectorTarget,
+    ) -> Result<Option<Aabb3D>, Box<dyn std::error::Error + Send + Sync>> {
         Ok(None)
     }
 }
@@ -59,7 +106,11 @@ pub trait FieldDrawer: Sized + 'static {
     fn supports_multi_edit(&self) -> bool {
         false
     }
-    fn create_field_gui(&mut self, _gui: &EditorGui<Self>, _field: &FieldHandle) -> Result<(), String> {
+    fn create_field_gui(
+        &mut self,
+        _gui: &EditorGui<Self>,
+        _field: &FieldHandle,
+    ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         Ok(())
     }
 }
@@ -93,28 +144,27 @@ impl FieldHandle {
     pub fn has_argument(&self, name: &str) -> bool {
         self.arguments.get(name).is_some()
     }
-    pub fn argument<T: serde::de::DeserializeOwned>(&self, name: &str) -> Result<T, String> {
-        serde_json::from_value(
-            self.arguments
-                .get(name)
-                .cloned()
-                .ok_or_else(|| format!("The drawn attribute has no argument '{name}'"))?,
-        )
-        .map_err(|error| error.to_string())
+    pub fn argument<T: serde::de::DeserializeOwned>(&self, name: &str) -> Result<T, InspectorFieldError> {
+        let value = self
+            .arguments
+            .get(name)
+            .cloned()
+            .ok_or_else(|| InspectorFieldError::MissingAttributeArgument { name: name.to_owned() })?;
+        serde_json::from_value(value).map_err(InspectorFieldError::DecodeArgument)
     }
-    fn get_value_for(&self, node: &str) -> Result<PropertyValue, String> {
+    fn get_value_for(&self, node: &str) -> Result<PropertyValue, InspectorFieldError> {
         let value = crate::EditorContext::current()?.invoke(
             acacia_editor_protocol::routes::api::INSPECTION_INSPECTOR_GET_VALUE,
             json!({"node": node, "componentType": self.component, "path": self.path}),
         )?;
-        serde_json::from_value(value).map_err(|error| error.to_string())
+        serde_json::from_value(value).map_err(InspectorFieldError::DecodeValue)
     }
-    pub fn get_value(&self) -> Result<PropertyValue, String> {
+    pub fn get_value(&self) -> Result<PropertyValue, InspectorFieldError> {
         self.get_value_for(self.node())
     }
     /// Whether the nodes hold different values of the field. One node never
     /// does.
-    pub fn has_multiple_values(&self) -> Result<bool, String> {
+    pub fn has_multiple_values(&self) -> Result<bool, InspectorFieldError> {
         if self.nodes.len() == 1 {
             return Ok(false);
         }
@@ -127,7 +177,7 @@ impl FieldHandle {
         Ok(false)
     }
     /// Set the field on every node, as one undo step.
-    pub fn set_value(&self, value: PropertyValue) -> Result<(), String> {
+    pub fn set_value(&self, value: PropertyValue) -> Result<(), InspectorFieldError> {
         crate::EditorContext::current()?.invoke(
             acacia_editor_protocol::routes::api::INSPECTION_INSPECTOR_SET_VALUE,
             json!({"nodes": self.nodes, "componentType": self.component, "path": self.path, "value": value}),
@@ -146,7 +196,7 @@ pub trait InspectorGuiInstance {
 pub trait ComponentInstance {
     fn enable(&self) -> Result<(), String>;
     fn disable(&self) -> Result<(), String>;
-    fn run(&self, request: &Value) -> Result<Value, String>;
+    fn run(&self, request: &Value) -> Result<Value, crate::EditorSessionError>;
     fn gui(
         self: Rc<Self>,
         surface: Rc<Surface>,
@@ -157,35 +207,55 @@ pub trait ComponentInstance {
 }
 impl<T: ComponentEditor> ComponentInstance for T {
     fn enable(&self) -> Result<(), String> {
-        self.on_enable()
+        self.on_enable().map_err(|error| error.to_string())
     }
     fn disable(&self) -> Result<(), String> {
-        self.on_disable()
+        self.on_disable().map_err(|error| error.to_string())
     }
-    fn run(&self, request: &Value) -> Result<Value, String> {
-        let mut target = InspectorTarget::new(request["values"].clone())?;
+    fn run(&self, request: &Value) -> Result<Value, crate::EditorSessionError> {
+        let mut target = InspectorTarget::new(request["values"].clone())
+            .map_err(|_| crate::EditorSessionError::ComponentValuesNotObject)?;
         let changed = request["changed"].as_str().unwrap_or_default();
         let mut refusal = Value::Null;
         let mut bounds = None;
-        match request["hook"].as_str().ok_or("Missing component editor hook")? {
-            "added" => self.on_added(&mut target)?,
-            "changed" => self.on_changed(&mut target, changed)?,
+        let hook = request["hook"]
+            .as_str()
+            .ok_or(crate::EditorSessionError::MissingArgument {
+                name: "component editor hook",
+            })?;
+        match hook {
+            "added" => self
+                .on_added(&mut target)
+                .map_err(crate::EditorSessionError::Callback)?,
+            "changed" => self
+                .on_changed(&mut target, changed)
+                .map_err(crate::EditorSessionError::Callback)?,
             "validate" => {
-                if let ValidationResult::Refuse { message, fix } = self.validate(&target, changed)? {
+                if let ValidationResult::Refuse { message, fix } = self
+                    .validate(&target, changed)
+                    .map_err(crate::EditorSessionError::Callback)?
+                {
                     if message.trim().is_empty() {
-                        return Err("A validation refusal needs a message".into());
+                        return Err(crate::EditorSessionError::EmptyValidationRefusalMessage);
                     }
                     let fixed = fix.is_some();
                     if let Some(fix) = fix {
-                        fix(&mut target)?;
+                        fix(&mut target).map_err(crate::EditorSessionError::Callback)?;
                     }
                     refusal = json!({"message": message, "fixed": fixed});
                 }
             }
             "frameBounds" => {
-                bounds = self.frame_bounds(&target)?;
+                bounds = self
+                    .frame_bounds(&target)
+                    .map_err(crate::EditorSessionError::Callback)?;
             }
-            _ => return Err("Unknown component editor hook".into()),
+            _ => {
+                return Err(crate::EditorSessionError::InvalidArgument {
+                    name: "component editor hook",
+                    value: hook.to_owned(),
+                });
+            }
         }
         Ok(json!({"edits": target.edits, "refusal": refusal, "frameBounds": bounds}))
     }
@@ -210,7 +280,9 @@ struct Drawer<T: FieldDrawer> {
 }
 impl<T: FieldDrawer> InspectorGuiInstance for Drawer<T> {
     fn create(&mut self) -> Result<(), String> {
-        self.value.create_field_gui(&self.gui, &self.field)
+        self.value
+            .create_field_gui(&self.gui, &self.field)
+            .map_err(|error| error.to_string())
     }
     fn action(&mut self, action: UiActionEvent<'_>) -> Result<(), String> {
         self.gui.dispatch(&mut self.value, action)

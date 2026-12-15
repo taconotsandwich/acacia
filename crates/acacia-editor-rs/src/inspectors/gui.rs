@@ -1,4 +1,40 @@
+use std::fmt;
+
 use super::*;
+use crate::EditorGuiError;
+
+/// Why an [`InspectorGui`] operation failed.
+#[derive(Debug)]
+pub enum InspectorGuiError {
+    EditorGui(EditorGuiError),
+    DefaultFieldsAlreadyAdded,
+}
+
+impl fmt::Display for InspectorGuiError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::EditorGui(error) => fmt::Display::fmt(error, f),
+            Self::DefaultFieldsAlreadyAdded => {
+                f.write_str("The default fields were already added to this inspector GUI")
+            }
+        }
+    }
+}
+
+impl std::error::Error for InspectorGuiError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::EditorGui(error) => Some(error),
+            Self::DefaultFieldsAlreadyAdded => None,
+        }
+    }
+}
+
+impl From<EditorGuiError> for InspectorGuiError {
+    fn from(error: EditorGuiError) -> Self {
+        Self::EditorGui(error)
+    }
+}
 
 pub struct InspectorGui<T: ComponentEditor> {
     pub(super) gui: EditorGui<Rc<T>>,
@@ -44,10 +80,10 @@ impl<T: ComponentEditor> InspectorGui<T> {
     pub fn nodes(&self) -> &[String] {
         &self.nodes
     }
-    pub fn add_default_fields(&self) -> Result<(), String> {
+    pub fn add_default_fields(&self) -> Result<(), InspectorGuiError> {
         self.gui.check()?;
         if self.defaults.get().is_some() {
-            return Err("The default fields were already added to this inspector GUI".into());
+            return Err(InspectorGuiError::DefaultFieldsAlreadyAdded);
         }
         self.defaults.set(Some(if self.state.document.borrow().is_none() {
             "before"
@@ -56,11 +92,10 @@ impl<T: ComponentEditor> InspectorGui<T> {
         }));
         Ok(())
     }
-    pub fn on_action(
-        &self,
-        element: &str,
-        handler: impl Fn(&T, &Self, UiActionEvent<'_>) -> Result<(), String> + 'static,
-    ) -> Result<(), String> {
+    pub fn on_action<F>(&self, element: &str, handler: F) -> Result<(), EditorGuiError>
+    where
+        F: Fn(&T, &Self, UiActionEvent<'_>) -> Result<(), Box<dyn std::error::Error + Send + Sync>> + 'static,
+    {
         let gui = self.clone();
         self.gui
             .on_action(element, move |value, _, action| handler(value.as_ref(), &gui, action))
@@ -73,7 +108,9 @@ pub(super) struct ComponentGui<T: ComponentEditor> {
 }
 impl<T: ComponentEditor> InspectorGuiInstance for ComponentGui<T> {
     fn create(&mut self) -> Result<(), String> {
-        self.value.create_inspector_gui(&self.gui)
+        self.value
+            .create_inspector_gui(&self.gui)
+            .map_err(|error| error.to_string())
     }
     fn action(&mut self, action: UiActionEvent<'_>) -> Result<(), String> {
         self.gui.gui.dispatch(&mut self.value.clone(), action)

@@ -22,7 +22,7 @@ fn event(markers: &[(f32, &str)]) -> AudioEvent {
 
 fn editor(event: &AudioEvent) -> CurveEditor<MarkerDomain> {
     let (domain, points) = marker_curve(event).unwrap();
-    CurveEditor::new(curve_surface::<MarkerDomain>().unwrap(), domain, points).unwrap()
+    CurveEditor::new(curve_surface::<MarkerDomain>(), domain, points).unwrap()
 }
 
 fn positions(event: &AudioEvent) -> Vec<(&str, f32)> {
@@ -91,7 +91,7 @@ fn what_the_strip_cannot_hold_stays_in_the_rows() {
 
     let twins = event(&[(0.1, "a"), (0.1, "b")]);
     let (domain, points) = marker_curve(&twins).unwrap();
-    assert!(CurveEditor::new(curve_surface::<MarkerDomain>().unwrap(), domain, points).is_err());
+    assert!(CurveEditor::new(curve_surface::<MarkerDomain>(), domain, points).is_err());
 }
 
 #[test]

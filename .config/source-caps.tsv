@@ -327,7 +327,6 @@ crates/acacia-editor-host/src/tests/editor_services/rust_extension_fixture.rs	-	
 crates/acacia-editor-host/src/tests/editor_services/rust_extensions.rs	-	2
 crates/acacia-editor-host/src/tests/editor_services/rust_gizmo_fixture.rs	-	1
 crates/acacia-editor-host/src/tests/editor_services/rust_inspector_fixture.rs	-	3
-crates/acacia-editor-host/src/tests/editor_services/rust_processor_fixture.rs	-	3
 crates/acacia-editor-host/src/tests/editor_services/rust_tool_fixture.rs	-	3
 crates/acacia-editor-host/src/tests/editor_services/rust_window_fixture.rs	-	9
 crates/acacia-editor-host/src/tests/editor_services/undo_commands.rs	-	1
@@ -520,7 +519,6 @@ crates/acacia-play-child/src/cli.rs	-	1
 crates/acacia-play-child/tests/integration/main.rs	-	1
 crates/acacia-project/src/manifest/build_config.rs	-	1
 crates/acacia-project/src/native_plugins.rs	-	1
-crates/acacia-project/src/native_plugins/editor_image.rs	-	2
 crates/acacia-project/src/tests/cargo_workspace.rs	-	1
 crates/acacia-project/src/tests/cargo_workspace/builds.rs	-	1
 crates/acacia-project/src/tests/manifest/mod.rs	-	1

@@ -16,8 +16,11 @@ fn row(key: impl Into<UiCollectionKey>, value: &str) -> UiCollectionRecord {
     UiCollectionRecord::new(key, vec![label(value)])
 }
 
-fn element(ui: &UiPresentation, id: &str) -> Result<acacia_editor_rs::ui::UiElementId, String> {
-    ui.find_element(id)?.ok_or_else(|| format!("Missing {id}"))
+fn element(
+    ui: &UiPresentation,
+    id: &str,
+) -> Result<acacia_editor_rs::ui::UiElementId, Box<dyn std::error::Error + Send + Sync>> {
+    Ok(ui.find_element(id)?.ok_or_else(|| format!("Missing {id}"))?)
 }
 
 #[derive(Default)]
@@ -31,7 +34,7 @@ struct PresentationProbe;
     instances = "Multiple"
 )]
 impl EditorWindow for PresentationProbe {
-    fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), String> {
+    fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         gui.load("assets/editor/Probe.html")?;
         gui.on_action("probe-apply", |_, gui, action| {
             if action.event.what() != (UiEventId::Click, UiEventPhase::End) {
@@ -113,6 +116,7 @@ impl EditorWindow for PresentationProbe {
                 ],
             )?;
             Ok(())
-        })
+        })?;
+        Ok(())
     }
 }

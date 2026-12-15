@@ -22,8 +22,11 @@ pub enum RustEditorCallError {
     #[error("No Rust editor image is loaded")]
     ImageNotLoaded,
 
-    #[error("{0}")]
-    EditorCallMessage(String),
+    #[error(transparent)]
+    EditorImage(#[from] acacia_editor_rs::EditorImageError),
+
+    #[error(transparent)]
+    LinkedEditor(#[from] acacia_editor_rs::LinkedEditorError),
 
     #[error(transparent)]
     DecodeDeclarations(#[from] serde_json::Error),
@@ -66,12 +69,8 @@ impl RustEditor {
     /// Performs one operation of a running session.
     pub fn call(&self, operation: &str, arguments: Value) -> Result<Value, RustEditorCallError> {
         match self {
-            Self::Image(image) => image
-                .call(operation, arguments, None)
-                .map_err(RustEditorCallError::EditorCallMessage),
-            Self::Linked(linked) => linked
-                .call(operation, &arguments)
-                .map_err(RustEditorCallError::EditorCallMessage),
+            Self::Image(image) => Ok(image.call(operation, arguments, None)?),
+            Self::Linked(linked) => Ok(linked.call(operation, &arguments)?),
         }
     }
 

@@ -11,7 +11,7 @@ fn a_new_editor_session_has_no_live_panels() {
     assert_eq!(session.call("settingsSnapshot", &json!(null)).unwrap(), json!(null));
 }
 
-fn log(message: Value) -> Result<Value, String> {
+fn log(message: Value) -> Result<Value, crate::EditorContextError> {
     EditorContext::current()?.invoke("panel.test", message)
 }
 
@@ -21,14 +21,15 @@ struct RetainedPage {
 }
 #[crate::settings_page("Tests/Retained")]
 impl SettingsPage for RetainedPage {
-    fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), String> {
+    fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         self.showing += 1;
         log(json!(["gui", self.showing]))?;
         gui.load("editor/Retained.html")?;
         gui.request_repaint()?;
         gui.on_action("apply", |page, gui, _| {
             page.set_value("grid/size", "32")?;
-            gui.request_repaint()
+            gui.request_repaint()?;
+            Ok(())
         })?;
         KEPT.with(|kept| *kept.borrow_mut() = Some(gui.clone()));
         if log(json!("failGui"))? == true {
@@ -36,7 +37,7 @@ impl SettingsPage for RetainedPage {
         }
         Ok(())
     }
-    fn on_deactivate(&mut self) -> Result<(), String> {
+    fn on_deactivate(&mut self) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         log(json!("deactivate"))?;
         Ok(())
     }
@@ -92,12 +93,10 @@ fn settings_pages_reuse_values_with_a_fresh_gui_and_ignore_old_showings() {
 #[test]
 fn failed_settings_gui_deactivates_and_drops_actions_before_retrying() {
     let (session, log) = session(true);
-    assert!(
-        session
-            .call("settingsShow", &json!("Tests/Retained"))
-            .unwrap_err()
-            .contains("page GUI failed")
-    );
+    assert!(matches!(
+        session.call("settingsShow", &json!("Tests/Retained")),
+        Err(crate::EditorSessionError::PanelFailures(failures)) if failures.to_string().contains("page GUI failed")
+    ));
     assert!(session.call("settingsSnapshot", &Value::Null).unwrap().is_null());
     session.call("command", &json!("menu:Tests/Retired Page GUI")).unwrap();
     assert!(session.call("settingsShow", &json!("Tests/Retained")).is_err());
@@ -116,11 +115,11 @@ fn failed_settings_gui_deactivates_and_drops_actions_before_retrying() {
 
 struct OrderedOverlay(&'static str);
 impl EditorOverlay for OrderedOverlay {
-    fn on_created(&mut self, viewport: &str) -> Result<(), String> {
+    fn on_created(&mut self, viewport: &str) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         log(json!(["created", self.0, viewport]))?;
         Ok(())
     }
-    fn create_panel_content(&mut self, gui: &EditorGui<Self>) -> Result<(), String> {
+    fn create_panel_content(&mut self, gui: &EditorGui<Self>) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         log(json!(["gui", self.0]))?;
         gui.load("editor/Overlay.html")?;
         if self.0 == "b" {
@@ -128,7 +127,7 @@ impl EditorOverlay for OrderedOverlay {
         }
         Ok(())
     }
-    fn on_will_be_destroyed(&mut self) -> Result<(), String> {
+    fn on_will_be_destroyed(&mut self) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         log(json!(["destroyed", self.0]))?;
         Ok(())
     }
@@ -151,12 +150,10 @@ fn register_panels() {
 fn overlay_panels_construct_in_order_keep_successes_and_destroy_in_reverse() {
     let (session, log) = session(false);
     session.call("command", &json!("menu:Tests/Register Panels")).unwrap();
-    assert!(
-        session
-            .call("overlayOpen", &json!("viewport"))
-            .unwrap_err()
-            .contains("broken overlay GUI")
-    );
+    assert!(matches!(
+        session.call("overlayOpen", &json!("viewport")),
+        Err(crate::EditorSessionError::PanelFailures(failures)) if failures.to_string().contains("broken overlay GUI")
+    ));
     assert_eq!(
         session
             .call("overlaySnapshot", &Value::Null)
@@ -188,7 +185,7 @@ fn overlay_panels_construct_in_order_keep_successes_and_destroy_in_reverse() {
 struct DuplicateFirst;
 #[crate::settings_page("Tests/Duplicate", keywords = ["first"])]
 impl SettingsPage for DuplicateFirst {
-    fn create_gui(&mut self, _: &EditorGui<Self>) -> Result<(), String> {
+    fn create_gui(&mut self, _: &EditorGui<Self>) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         log(json!("first"))?;
         Ok(())
     }
@@ -197,7 +194,7 @@ impl SettingsPage for DuplicateFirst {
 struct DuplicateSecond;
 #[crate::settings_page("Tests/Duplicate", keywords = ["second"])]
 impl SettingsPage for DuplicateSecond {
-    fn create_gui(&mut self, _: &EditorGui<Self>) -> Result<(), String> {
+    fn create_gui(&mut self, _: &EditorGui<Self>) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         log(json!("second"))?;
         Ok(())
     }

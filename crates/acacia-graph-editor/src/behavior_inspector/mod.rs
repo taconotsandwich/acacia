@@ -35,7 +35,7 @@ impl BehaviorInspector {
     fn with_routes(
         &mut self,
         act: impl FnOnce(&mut BehaviorInspection, InspectorRoutes<'_>) -> Result<(), BehaviorInspectorError>,
-    ) -> Result<(), String> {
+    ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         self.core.with_routes(act, Self::lines)
     }
 
@@ -50,11 +50,11 @@ impl BehaviorInspector {
 
 #[editor_window(id = "acacia.behavior.inspector", title = "Behavior Inspector", dock = "Right")]
 impl EditorWindow for BehaviorInspector {
-    fn on_enable(&mut self, window: &WindowHandle) -> Result<(), String> {
+    fn on_enable(&mut self, window: &WindowHandle) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         InspectorWindowCore::<Self, BehaviorInspection>::on_enable(window, REFRESH)
     }
 
-    fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), String> {
+    fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         gui.load(DOCUMENT)?;
         for index in 0..CONDITION_LINES {
             on_click(gui, format!("condition-{index}"), move |window| {
@@ -75,7 +75,7 @@ impl EditorWindow for BehaviorInspector {
         Ok(())
     }
 
-    fn on_update(&mut self, _: &WindowHandle) -> Result<(), String> {
+    fn on_update(&mut self, _: &WindowHandle) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         self.with_routes(|inspection, routes| inspection.refresh(routes))
     }
 }

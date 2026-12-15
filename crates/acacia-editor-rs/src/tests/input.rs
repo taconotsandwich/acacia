@@ -22,6 +22,13 @@ fn editor_context_reports_game_view_key_validation_errors() {
             .unwrap()
             .invoke(api::GAME_VIEW_SEND_INPUT, json!({"keys": ["KeyA"]}))
             .unwrap_err();
-        assert!(error.contains("unknown keyboard control 'KeyA'"), "{error}");
+        assert!(
+            matches!(
+                error,
+                crate::EditorContextError::HostRejected(ref message)
+                    if message.contains("unknown keyboard control 'KeyA'")
+            ),
+            "{error}"
+        );
     });
 }

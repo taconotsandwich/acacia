@@ -70,10 +70,7 @@ impl AudioPanel for EventPanel {
         let Some(text) = action_text(&action)? else {
             return Ok(());
         };
-        match action
-            .authored_id()
-            .map_err(|error| PanelError::Ui(error.to_string()))?
-        {
+        match action.authored_id()? {
             NAME => Ok(host.document.stage(|event: &mut AudioEvent| event.name = text)?),
             BUS => Ok(host.document.stage(|event: &mut AudioEvent| event.bus = text)?),
             CLIP => set_clip(host, text),

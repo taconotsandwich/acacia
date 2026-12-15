@@ -75,12 +75,12 @@ impl DocumentDeck {
         write: fn(&mut T, String),
     ) -> Result<(), DocumentError> {
         gui.on_action(id, move |window, _, action| {
-            if let Some(text) = action_text(&action).map_err(|error| error.to_string())? {
+            if let Some(text) = action_text(&action)? {
                 write(window, text);
             }
             Ok(())
-        })
-        .map_err(DocumentError::Editor)
+        })?;
+        Ok(())
     }
 
     /// Binds a hub button `id`, showing any returned error in `status_id`.
@@ -105,8 +105,8 @@ impl DocumentDeck {
                 presentation.set_text(status, &message)?;
             }
             Ok(())
-        })
-        .map_err(DocumentError::Editor)
+        })?;
+        Ok(())
     }
 
     /// Binds a hub button `id` that opens window `W`, reporting errors in `status_id`.
@@ -148,10 +148,7 @@ impl DocumentDeck {
     /// Saves changes and updates the window's dirty flag.
     pub fn save_and_mark(&mut self, window: &WindowHandle) -> Result<(), DocumentError> {
         self.save_changes()?;
-        window
-            .properties_mut()
-            .map_err(DocumentError::Editor)?
-            .has_unsaved_changes = self.is_dirty();
+        window.properties_mut()?.has_unsaved_changes = self.is_dirty();
         Ok(())
     }
 
@@ -167,11 +164,10 @@ impl DocumentDeck {
         for id in [SAVE, RELOAD, UNDO, REDO, CLOSE] {
             gui.on_action(id, move |window, gui, action| {
                 if action.event.what() == (UiEventId::Click, UiEventPhase::End) {
-                    deck(window).chrome(gui, id).map_err(|error| error.to_string())?;
+                    deck(window).chrome(gui, id)?;
                 }
                 Ok(())
-            })
-            .map_err(DocumentError::Editor)?;
+            })?;
         }
         gui.on_action(PANELS, move |window, gui, action| {
             // A selection reports its position as one change and its keys as another.
@@ -179,13 +175,10 @@ impl DocumentDeck {
                 && let Ok(UiActionPayloadData::Value(value)) = action.event.payload.data()
                 && let Ok(UiValueData::Integer(index)) = value.data()
             {
-                deck(window)
-                    .choose_panel(gui, index)
-                    .map_err(|error| error.to_string())?;
+                deck(window).choose_panel(gui, index)?;
             }
             Ok(())
-        })
-        .map_err(DocumentError::Editor)?;
+        })?;
         let actions: BTreeSet<&str> = acacia_editor_protocol::editor_registry()
             .entries::<PanelRegistration>()
             .iter()
@@ -193,22 +186,18 @@ impl DocumentDeck {
             .collect();
         for id in actions {
             gui.on_action(id, move |window, gui, action| {
-                deck(window)
-                    .panel_action(gui, action)
-                    .map_err(|error| error.to_string())
-            })
-            .map_err(DocumentError::Editor)?;
+                deck(window).panel_action(gui, action)?;
+                Ok(())
+            })?;
         }
         self.subscribe()
     }
 
     fn subscribe(&mut self) -> Result<(), DocumentError> {
-        let events = EditorContext::current().map_err(DocumentError::Editor)?.events;
+        let context = EditorContext::current()?;
         for kind in [EditorEventKind::UndoChanged, EditorEventKind::AssetsChanged] {
             let changed = self.project_changed.clone();
-            let id = events
-                .subscribe(kind, move |_| changed.set(true))
-                .map_err(DocumentError::Editor)?;
+            let id = context.subscribe(kind, move |_| changed.set(true))?;
             self.subscriptions.push(id);
         }
         Ok(())
@@ -216,7 +205,7 @@ impl DocumentDeck {
 
     /// Stop listening for project changes. Call from `on_closed`.
     pub fn detach(&mut self) -> Result<(), DocumentError> {
-        let events = EditorContext::current().map_err(DocumentError::Editor)?.events;
+        let events = EditorContext::current()?.events;
         for id in self.subscriptions.drain(..) {
             events.unsubscribe(id);
         }
@@ -297,13 +286,13 @@ impl DocumentDeck {
         gui: &EditorGui<T>,
         registration: &'static PanelRegistration,
     ) -> Result<(), DocumentError> {
-        gui.load(registration.document).map_err(DocumentError::Editor)?;
+        gui.load(registration.document)?;
         self.mounted = Some(Mounted {
             registration,
             panel: (registration.make)(),
         });
         self.pending = true;
-        gui.request_repaint().map_err(DocumentError::Editor)?;
+        gui.request_repaint()?;
         self.present(gui)
     }
 
@@ -357,7 +346,7 @@ impl DocumentDeck {
         let Some(mounted) = &self.mounted else {
             return Ok(None);
         };
-        let Some(presentation) = gui.presentation().map_err(DocumentError::Editor)? else {
+        let Some(presentation) = gui.presentation()? else {
             return Ok(None);
         };
         if presentation
@@ -494,8 +483,9 @@ impl DocumentDeck {
         self.session = None;
         self.mounted = None;
         self.pending = false;
-        gui.load(home).map_err(DocumentError::Editor)?;
-        gui.request_repaint().map_err(DocumentError::Editor)
+        gui.load(home)?;
+        gui.request_repaint()?;
+        Ok(())
     }
 
     fn panel_action<T: EditorWindow>(
@@ -542,16 +532,12 @@ fn list_panels(presentation: &UiPresentation, data_type: &str, mounted: &Mounted
         .enumerate()
         .map(|(index, panel)| UiCollectionRecord::new(index as i64, vec![UiCollectionField::new("title", panel.title)]))
         .collect();
-    presentation
-        .replace_collection(PANELS, &records)
-        .map_err(DocumentError::Editor)?;
+    presentation.replace_collection(PANELS, &records)?;
     let current = panels
         .iter()
         .position(|panel| panel.id == mounted.registration.id)
         .unwrap_or(0);
-    presentation
-        .set_binding(CURRENT_PANEL, current as i64)
-        .map_err(DocumentError::Editor)?;
+    presentation.set_binding(CURRENT_PANEL, current as i64)?;
     Ok(())
 }
 

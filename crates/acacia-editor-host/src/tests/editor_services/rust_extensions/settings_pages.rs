@@ -8,7 +8,7 @@ struct LiveSettings;
 
 #[settings_page("Fixture/Live Settings")]
 impl SettingsPage for LiveSettings {
-    fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), String> {
+    fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         gui.load("assets/editor/LiveSettings.html")?;
         gui.request_repaint()?;
         Ok(())

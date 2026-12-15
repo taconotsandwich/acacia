@@ -269,7 +269,7 @@ fn counters_line(capture: Option<&CaptureStatus>) -> String {
 }
 
 pub(super) fn project_mixer() -> Result<String, String> {
-    let context = EditorContext::current()?;
+    let context = EditorContext::current().map_err(|error| error.to_string())?;
     let Some(root) = context.project_root() else {
         return Ok(String::new());
     };
@@ -291,7 +291,7 @@ pub struct AudioInputWindow {
 
 #[editor_window(id = "acacia-audio.audio-input", title = "Audio Input", category = "Audio")]
 impl EditorWindow for AudioInputWindow {
-    fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), String> {
+    fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         self.gui = Some(gui.clone());
         gui.load(DOCUMENT)?;
         on_click(gui, "input-ask", |window| window.send(InputCommand::Ask))?;
@@ -338,13 +338,13 @@ impl EditorWindow for AudioInputWindow {
         on_field(gui, "input-monitor-latency", |window| &mut window.form.monitor_latency)?;
         on_field(gui, "input-record-name", |window| &mut window.form.record_name)?;
         on_field(gui, "input-record-frames", |window| &mut window.form.record_frames)?;
-        self.play_subscription = Some(follow_play(&self.playing).map_err(|error| error.to_string())?);
+        self.play_subscription = Some(follow_play(&self.playing)?);
         self.worker = Some(spawn_input(|| Box::new(LiveInput), self.playing.clone())?);
         self.refresh();
         Ok(())
     }
 
-    fn on_update(&mut self, _window: &WindowHandle) -> Result<(), String> {
+    fn on_update(&mut self, _window: &WindowHandle) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         let status = self.status();
         self.inbox.receive(status.finished.as_ref());
         let mut now = lines(&status, &self.form, &self.note);
@@ -355,7 +355,7 @@ impl EditorWindow for AudioInputWindow {
         Ok(())
     }
 
-    fn on_closed(&mut self, _window: &WindowHandle) -> Result<(), String> {
+    fn on_closed(&mut self, _window: &WindowHandle) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         self.inbox.receive(self.status().finished.as_ref());
         self.worker = None;
         if let Some(subscription) = self.play_subscription.take() {

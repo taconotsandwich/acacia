@@ -26,9 +26,9 @@ fn fail() -> Result<(), AgenticError> {
 #[agentic_tool("fixture.host", kind = "query")]
 fn host(name: String) -> Result<serde_json::Value, AgenticError> {
     EditorContext::current()
-        .map_err(|e| AgenticError::new("context", e))?
+        .map_err(|e| AgenticError::new("context", e.to_string()))?
         .invoke("fixture.read", json!({"name": name}))
-        .map_err(|e| AgenticError::new("host", e))
+        .map_err(|e| AgenticError::new("host", e.to_string()))
 }
 
 #[test]
@@ -98,7 +98,7 @@ async fn async_host() -> Result<serde_json::Value, AgenticError> {
     assert!(EditorContext::current().is_ok());
     context
         .invoke("fixture.read", json!({"resumed":true}))
-        .map_err(|e| AgenticError::new("host", e))
+        .map_err(|e| AgenticError::new("host", e.to_string()))
 }
 
 #[agentic_tool("fixture.pending")]

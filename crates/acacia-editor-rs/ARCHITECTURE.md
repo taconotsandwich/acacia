@@ -32,7 +32,7 @@ Package: none. Zone: tooling.
 | `window`, `window_state`, `panels`, `gui` | Editor windows, overlays, settings pages, their UI presentation and saved window state |
 | `inspectors`, `curve` | Component editors, field drawers, `PropertyValue`, curve editing |
 | `tool`, `viewport`, `gizmos`, `handles` | Viewport tools, `SnapSettings`, gizmo drawing and handle interaction |
-| `session` | `EditorPluginSession`; `src/session/` holds commands, previews, processors and tools |
+| `session`, `session_error` | `EditorPluginSession` and `EditorSessionError`; `src/session/` holds commands, previews, processors and tools |
 | `linked`, `linked_editors`, `plugins` | In-process sessions and the plugin scope a session runs |
 | `native` | `HostRequest`, `GuiTarget`, `ABI_VERSION`, `export_editor_plugin!`, `dispatch` |
 | `host` | `LoadedEditorImage`, `EditorHostCallback` |
@@ -80,6 +80,11 @@ Package: none. Zone: tooling.
    the declaration's `supportsMultiEdit`. An Inspector section lists its
    nodes primary first (`show` refuses one that does not), and
    `FieldHandle::set_value` writes all of them in one route call.
+10. Engine-side APIs return typed `<Subject>Error` enums (handwritten
+    `Display` and `Error` without `thiserror`), while author-implemented
+    extension traits and action callbacks return
+    `Result<_, Box<dyn std::error::Error + Send + Sync>>` so extensions
+    can propagate any error type with `?`.
 
 ## Dependencies
 

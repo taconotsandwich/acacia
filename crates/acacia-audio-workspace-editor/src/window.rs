@@ -41,14 +41,12 @@ struct AudioWindow {
     ]
 )]
 impl EditorWindow for AudioWindow {
-    fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), String> {
+    fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         self.gui = Some(gui.clone());
         gui.load(HOME)?;
-        self.deck
-            .attach(gui, Some(HOME), |window| &mut window.deck)
-            .map_err(|error| error.to_string())?;
+        self.deck.attach(gui, Some(HOME), |window| &mut window.deck)?;
         gui.on_action(HUB_NAME, |window, _, action| {
-            if let Some(text) = document::action_text(&action).map_err(|error| error.to_string())? {
+            if let Some(text) = document::action_text(&action)? {
                 window.new_name = text;
             }
             Ok(())
@@ -76,37 +74,44 @@ impl EditorWindow for AudioWindow {
         hub_opens::<media::RecordingWindow>(gui, "audio-open-recording")?;
         hub_opens::<media::MidiSamplerWindow>(gui, "audio-open-midi")?;
         hub_opens::<remote::AudioRemoteWindow>(gui, "audio-open-remote")?;
-        self.live = Some(LiveLink::shared().map_err(|error| error.to_string())?);
+        self.live = Some(LiveLink::shared()?);
         Ok(())
     }
 
-    fn on_asset_opened(&mut self, _window: &WindowHandle, asset: &str, path: &str) -> Result<(), String> {
+    fn on_asset_opened(
+        &mut self,
+        _window: &WindowHandle,
+        asset: &str,
+        path: &str,
+    ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         self.deck
-            .open_asset_for(self.gui.as_ref(), "The audio window has no GUI", asset, path)
-            .map_err(|error| error.to_string())
+            .open_asset_for(self.gui.as_ref(), "The audio window has no GUI", asset, path)?;
+        Ok(())
     }
 
-    fn on_update(&mut self, window: &WindowHandle) -> Result<(), String> {
+    fn on_update(&mut self, window: &WindowHandle) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         if let Some(gui) = self.gui.clone() {
-            self.deck.update(&gui, window).map_err(|error| error.to_string())?;
+            self.deck.update(&gui, window)?;
             self.show_live(&gui)?;
         }
         Ok(())
     }
 
-    fn save_changes(&mut self, window: &WindowHandle) -> Result<(), String> {
-        self.deck.save_and_mark(window).map_err(|error| error.to_string())
+    fn save_changes(&mut self, window: &WindowHandle) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+        self.deck.save_and_mark(window)?;
+        Ok(())
     }
 
-    fn on_closed(&mut self, _window: &WindowHandle) -> Result<(), String> {
+    fn on_closed(&mut self, _window: &WindowHandle) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         self.live = None;
-        self.deck.detach().map_err(|error| error.to_string())
+        self.deck.detach()?;
+        Ok(())
     }
 }
 
 impl AudioWindow {
     /// Say how the game's audio stands, while the hub is what the window shows.
-    fn show_live(&self, gui: &EditorGui<Self>) -> Result<(), String> {
+    fn show_live(&self, gui: &EditorGui<Self>) -> Result<(), acacia_editor_rs::EditorGuiError> {
         let Some(live) = &self.live else {
             return Ok(());
         };

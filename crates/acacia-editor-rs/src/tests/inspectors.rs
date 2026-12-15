@@ -20,20 +20,20 @@ fn an_empty_inspector_has_no_live_sections() {
 struct Counter {
     enables: Cell<u32>,
 }
-fn heard(value: Value) -> Result<(), String> {
+fn heard(value: Value) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     EditorContext::current()?.invoke("inspector.test", value)?;
     Ok(())
 }
 #[crate::component_editor("tests.counter")]
 impl ComponentEditor for Counter {
-    fn on_enable(&self) -> Result<(), String> {
+    fn on_enable(&self) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         self.enables.set(self.enables.get() + 1);
         heard(json!(["enable", self.enables.get()]))
     }
-    fn on_disable(&self) -> Result<(), String> {
+    fn on_disable(&self) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         heard(json!(["disable", self.enables.get()]))
     }
-    fn create_inspector_gui(&self, gui: &InspectorGui<Self>) -> Result<(), String> {
+    fn create_inspector_gui(&self, gui: &InspectorGui<Self>) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         if gui.node() == "before" {
             gui.add_default_fields()?;
         }
@@ -44,23 +44,42 @@ impl ComponentEditor for Counter {
         assert!(gui.add_default_fields().is_err());
         heard(json!(["gui", gui.node()]))
     }
-    fn on_added(&self, target: &mut InspectorTarget) -> Result<(), String> {
-        target.set("Count", 5)
+    fn on_added(&self, target: &mut InspectorTarget) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+        target.set("Count", 5)?;
+        Ok(())
     }
-    fn validate(&self, target: &InspectorTarget, _: &str) -> Result<ValidationResult, String> {
+    fn validate(
+        &self,
+        target: &InspectorTarget,
+        _: &str,
+    ) -> Result<ValidationResult, Box<dyn std::error::Error + Send + Sync>> {
         let count: i64 = target.get("Count")?;
         Ok(if count < 0 {
             ValidationResult::refuse("negative", None)
         } else if count > 10 {
-            ValidationResult::refuse("capped", Some(Box::new(|target| target.set("Count", 10))))
+            ValidationResult::refuse(
+                "capped",
+                Some(Box::new(|target| {
+                    target.set("Count", 10)?;
+                    Ok(())
+                })),
+            )
         } else {
             ValidationResult::Ok
         })
     }
-    fn on_changed(&self, target: &mut InspectorTarget, _: &str) -> Result<(), String> {
-        target.set("Doubled", target.get::<i64>("Count")? * 2)
+    fn on_changed(
+        &self,
+        target: &mut InspectorTarget,
+        _: &str,
+    ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+        target.set("Doubled", target.get::<i64>("Count")? * 2)?;
+        Ok(())
     }
-    fn frame_bounds(&self, target: &InspectorTarget) -> Result<Option<Aabb3D>, String> {
+    fn frame_bounds(
+        &self,
+        target: &InspectorTarget,
+    ) -> Result<Option<Aabb3D>, Box<dyn std::error::Error + Send + Sync>> {
         Ok(Some(Aabb3D::from_center_half_extents(
             Vec3::new(0.0, target.get::<f32>("Count")?, 0.0),
             Vec3::ONE,
@@ -137,15 +156,15 @@ fn component_hooks_return_edits_refusals_fixes_and_frame_bounds() {
 struct Broken;
 #[crate::component_editor("tests.broken")]
 impl ComponentEditor for Broken {
-    fn on_enable(&self) -> Result<(), String> {
+    fn on_enable(&self) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         heard(json!("broken.enable"))
     }
-    fn create_inspector_gui(&self, gui: &InspectorGui<Self>) -> Result<(), String> {
+    fn create_inspector_gui(&self, gui: &InspectorGui<Self>) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         gui.load("editor/Broken.html")?;
         gui.on_action("apply", |_, _, _| Ok(()))?;
         Err("broken GUI".into())
     }
-    fn on_disable(&self) -> Result<(), String> {
+    fn on_disable(&self) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         heard(json!("broken.disable"))
     }
 }
@@ -178,7 +197,11 @@ struct Drawer {
 }
 #[crate::custom_field_drawer("script://Tests/RangeAttribute")]
 impl FieldDrawer for Drawer {
-    fn create_field_gui(&mut self, gui: &EditorGui<Self>, field: &FieldHandle) -> Result<(), String> {
+    fn create_field_gui(
+        &mut self,
+        gui: &EditorGui<Self>,
+        field: &FieldHandle,
+    ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         self.builds += 1;
         assert_eq!(field.node(), "node");
         assert_eq!(field.component(), "tests.counter");
@@ -189,7 +212,8 @@ impl FieldDrawer for Drawer {
         assert_eq!(field.argument::<i32>("min")?, 2);
         assert!(field.argument::<i32>("missing").is_err());
         heard(json!(["drawer", self.builds]))?;
-        gui.load("editor/Field.html")
+        gui.load("editor/Field.html")?;
+        Ok(())
     }
 }
 #[test]
@@ -214,9 +238,14 @@ struct RetainedAttribute;
 struct RetainedDrawer;
 #[crate::field_drawer(RetainedAttribute)]
 impl FieldDrawer for RetainedDrawer {
-    fn create_field_gui(&mut self, gui: &EditorGui<Self>, field: &FieldHandle) -> Result<(), String> {
+    fn create_field_gui(
+        &mut self,
+        gui: &EditorGui<Self>,
+        field: &FieldHandle,
+    ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         heard(json!([field.display_name(), field.argument::<i32>("min")?]))?;
-        gui.load("editor/Field.html")
+        gui.load("editor/Field.html")?;
+        Ok(())
     }
 }
 

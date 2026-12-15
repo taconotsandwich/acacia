@@ -19,7 +19,7 @@ fn window_snapshot_is_owned_by_the_loaded_rust_session() {
     assert!(session.call("windowSnapshot", &json!(null)).is_err());
 }
 
-fn heard(name: &str, value: i32) -> Result<bool, String> {
+fn heard(name: &str, value: i32) -> Result<bool, crate::EditorContextError> {
     Ok(EditorContext::current()?
         .invoke("fixture.window", json!({"name": name, "value": value}))?
         .as_bool()
@@ -32,14 +32,14 @@ struct Palette {
 }
 #[editor_window(id = "test.palette", title = "Palette", instances = "Multiple", fields = [value])]
 impl EditorWindow for Palette {
-    fn on_enable(&mut self, window: &WindowHandle) -> Result<(), String> {
+    fn on_enable(&mut self, window: &WindowHandle) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         heard("enable", self.value)?;
         window
             .properties_mut()?
             .set_update_interval(Duration::from_millis(25))?;
         Ok(())
     }
-    fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), String> {
+    fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         assert!(gui.presentation().unwrap().is_none());
         for refused in [
             "../outside.html",
@@ -56,62 +56,63 @@ impl EditorWindow for Palette {
         gui.on_action("apply", |window, gui, _| {
             window.value += 1;
             gui.window().properties_mut()?.has_unsaved_changes = true;
-            gui.request_repaint()
+            gui.request_repaint()?;
+            Ok(())
         })?;
         heard("gui", self.value)?;
         Ok(())
     }
-    fn on_update(&mut self, _: &WindowHandle) -> Result<(), String> {
+    fn on_update(&mut self, _: &WindowHandle) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         self.value += 1;
         heard("update", self.value)?;
         Ok(())
     }
-    fn on_focus(&mut self, _: &WindowHandle) -> Result<(), String> {
+    fn on_focus(&mut self, _: &WindowHandle) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         heard("focus", 0)?;
         Ok(())
     }
-    fn on_lost_focus(&mut self, _: &WindowHandle) -> Result<(), String> {
+    fn on_lost_focus(&mut self, _: &WindowHandle) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         heard("lost", 0)?;
         Ok(())
     }
-    fn on_selection_changed(&mut self, _: &WindowHandle) -> Result<(), String> {
+    fn on_selection_changed(&mut self, _: &WindowHandle) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         heard("selection", 0)?;
         Ok(())
     }
-    fn on_hierarchy_changed(&mut self, _: &WindowHandle) -> Result<(), String> {
+    fn on_hierarchy_changed(&mut self, _: &WindowHandle) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         heard("hierarchy", 0)?;
         Ok(())
     }
-    fn on_project_changed(&mut self, _: &WindowHandle) -> Result<(), String> {
+    fn on_project_changed(&mut self, _: &WindowHandle) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         heard("project", 0)?;
         Ok(())
     }
-    fn on_became_visible(&mut self, _: &WindowHandle) -> Result<(), String> {
+    fn on_became_visible(&mut self, _: &WindowHandle) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         heard("visible", 0)?;
         Ok(())
     }
-    fn on_became_invisible(&mut self, _: &WindowHandle) -> Result<(), String> {
+    fn on_became_invisible(&mut self, _: &WindowHandle) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         heard("invisible", 0)?;
         Ok(())
     }
-    fn save_changes(&mut self, window: &WindowHandle) -> Result<(), String> {
+    fn save_changes(&mut self, window: &WindowHandle) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         if heard("save", self.value)? {
             return Err("fixture save failed".into());
         }
         window.properties_mut()?.has_unsaved_changes = false;
         Ok(())
     }
-    fn discard_changes(&mut self, window: &WindowHandle) -> Result<(), String> {
+    fn discard_changes(&mut self, window: &WindowHandle) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         heard("discard", self.value)?;
         window.properties_mut()?.has_unsaved_changes = false;
         Ok(())
     }
-    fn on_disable(&mut self, _: &WindowHandle) -> Result<(), String> {
+    fn on_disable(&mut self, _: &WindowHandle) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         heard("disable", self.value)?;
         self.value += 1000;
         Ok(())
     }
-    fn on_closed(&mut self, _: &WindowHandle) -> Result<(), String> {
+    fn on_closed(&mut self, _: &WindowHandle) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         heard("closed", 0)?;
         Ok(())
     }
@@ -122,7 +123,7 @@ struct Quiet;
 #[editor_window(id = "test.quiet", fields = [])]
 impl EditorWindow for Quiet {
     #[cfg(any())]
-    fn on_update(&mut self, _: &WindowHandle) -> Result<(), String> {
+    fn on_update(&mut self, _: &WindowHandle) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         panic!("a disabled override must not schedule the default callback")
     }
 }
@@ -131,10 +132,11 @@ impl EditorWindow for Quiet {
 struct EarlyClose;
 #[editor_window(id = "test.close")]
 impl EditorWindow for EarlyClose {
-    fn on_enable(&mut self, window: &WindowHandle) -> Result<(), String> {
-        window.close()
+    fn on_enable(&mut self, window: &WindowHandle) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+        window.close()?;
+        Ok(())
     }
-    fn create_gui(&mut self, _: &EditorGui<Self>) -> Result<(), String> {
+    fn create_gui(&mut self, _: &EditorGui<Self>) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         panic!("a self-closed window must not create its GUI")
     }
 }
@@ -143,10 +145,10 @@ impl EditorWindow for EarlyClose {
 struct Broken;
 #[editor_window(id = "test.broken")]
 impl EditorWindow for Broken {
-    fn create_gui(&mut self, _: &EditorGui<Self>) -> Result<(), String> {
+    fn create_gui(&mut self, _: &EditorGui<Self>) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         Err("fixture GUI failed".into())
     }
-    fn on_disable(&mut self, _: &WindowHandle) -> Result<(), String> {
+    fn on_disable(&mut self, _: &WindowHandle) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         heard("broken.disabled", 0)?;
         Ok(())
     }
@@ -245,12 +247,10 @@ fn unsaved_close_has_instance_request_tokens_and_failed_save_preserves_the_windo
     assert_eq!(snapshot(&session)["closePrompts"].as_array().unwrap().len(), 1);
     let mut answer = prompt.clone();
     answer["decision"] = json!("save");
-    assert!(
-        session
-            .call("windowCompleteClose", &answer)
-            .unwrap_err()
-            .contains("fixture save failed")
-    );
+    assert!(matches!(
+        session.call("windowCompleteClose", &answer),
+        Err(crate::EditorSessionError::Callback(error)) if error.to_string() == "fixture save failed"
+    ));
     assert_eq!(snapshot(&session)["closePrompts"], json!([]));
     assert!(snapshot(&session)["open"].get("test.palette").is_some());
     session.call("windowClose", &json!("test.palette")).unwrap();
@@ -304,12 +304,16 @@ fn closing_on_enable_skips_gui_and_failed_gui_disables_the_instance() {
     let session = session(&calls, &Rc::new(Cell::new(false)));
     session.call("windowOpen", &json!("test.close")).unwrap();
     assert!(snapshot(&session)["open"].as_object().unwrap().is_empty());
-    assert!(
-        session
-            .call("windowOpen", &json!("test.broken"))
-            .unwrap_err()
-            .contains("fixture GUI failed")
-    );
+    assert!(matches!(
+        session.call("windowOpen", &json!("test.broken")),
+        Err(crate::EditorSessionError::WindowOpen { id, source })
+            if id == "test.broken"
+                && matches!(
+                    source.as_ref(),
+                    crate::EditorSessionError::Callback(error)
+                        if error.to_string() == "fixture GUI failed"
+                )
+    ));
     assert_eq!(names(&calls), ["broken.disabled"]);
     assert!(snapshot(&session)["open"].as_object().unwrap().is_empty());
 }

@@ -19,15 +19,27 @@ pub(crate) fn window_fields(input: &mut syn::ItemImpl, fields: Vec<syn::Ident>) 
         }
     });
     input.items.push(syn::parse2(quote! {
-        fn capture_fields(&mut self) -> ::core::result::Result<::std::vec::Vec<u8>, ::std::string::String> {
+        fn capture_fields(
+            &mut self,
+        ) -> ::core::result::Result<
+            ::std::vec::Vec<u8>,
+            ::std::boxed::Box<dyn ::std::error::Error + ::core::marker::Send + ::core::marker::Sync>,
+        > {
             ::acacia_editor_rs::__private::capture_window(|__acacia_writer, __acacia_table| {
                 #(#writes)*
                 ::core::result::Result::Ok(())
             })
+            .map_err(::core::convert::Into::into)
         }
     })?);
     input.items.push(syn::parse2(quote! {
-        fn restore_fields(&mut self, bytes: &[u8]) -> ::core::result::Result<(), ::std::string::String> {
+        fn restore_fields(
+            &mut self,
+            bytes: &[u8],
+        ) -> ::core::result::Result<
+            (),
+            ::std::boxed::Box<dyn ::std::error::Error + ::core::marker::Send + ::core::marker::Sync>,
+        > {
             ::acacia_editor_rs::__private::restore_window(
                 self,
                 bytes,
@@ -37,6 +49,7 @@ pub(crate) fn window_fields(input: &mut syn::ItemImpl, fields: Vec<syn::Ident>) 
                     ::core::result::Result::Ok(())
                 },
             )
+            .map_err(::core::convert::Into::into)
         }
     })?);
     Ok(())

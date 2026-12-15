@@ -66,14 +66,14 @@ fn new_instances_do_not_claim_another_declarations_id() {
 }
 #[editor_window(fields = [value])]
 impl<T: 'static> EditorWindow for Runtime<T> {
-    fn on_enable(&mut self, window: &WindowHandle) -> Result<(), String> {
+    fn on_enable(&mut self, window: &WindowHandle) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         window
             .properties_mut()?
             .set_update_interval(Duration::from_millis(10))?;
         EditorContext::current()?.invoke("runtime.enabled", json!(self.value))?;
         Ok(())
     }
-    fn on_update(&mut self, _: &WindowHandle) -> Result<(), String> {
+    fn on_update(&mut self, _: &WindowHandle) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         self.value += 1;
         Ok(())
     }
@@ -193,7 +193,7 @@ thread_local! {
 pub(super) struct Retained;
 #[editor_window(id = "retained", instances = "Multiple")]
 impl EditorWindow for Retained {
-    fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), String> {
+    fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         KEPT.with(|kept| *kept.borrow_mut() = Some(gui.clone()));
         Ok(())
     }
@@ -208,14 +208,10 @@ fn remember_presentation() {
 #[acacia_script_rs::editor::menu_item("Tests/Stale Presentation")]
 fn stale_presentation() {
     PRESENTATION.with(|held| {
-        assert!(
-            held.borrow()
-                .as_ref()
-                .unwrap()
-                .is_mounted()
-                .unwrap_err()
-                .contains("remounted")
-        )
+        assert!(matches!(
+            held.borrow().as_ref().unwrap().is_mounted(),
+            Err(crate::UiPresentationError::Remounted)
+        ))
     });
 }
 #[acacia_script_rs::editor::menu_item("Tests/Retired Gui")]
@@ -281,12 +277,12 @@ thread_local! {
 struct Presence;
 #[editor_window(id = "presence", instances = "Multiple")]
 impl EditorWindow for Presence {
-    fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), String> {
+    fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         PRESENCE_GUI.with(|kept| *kept.borrow_mut() = Some(gui.clone()));
         Ok(())
     }
 }
-fn presence() -> Result<Option<crate::UiPresentation>, String> {
+fn presence() -> Result<Option<crate::UiPresentation>, crate::EditorGuiError> {
     PRESENCE_GUI.with(|kept| kept.borrow().as_ref().unwrap().presentation())
 }
 #[acacia_script_rs::editor::menu_item("Tests/Presence Unmounted")]
@@ -360,13 +356,14 @@ impl Drop for DropWindow {
 }
 #[editor_window(id = "drop.window")]
 impl EditorWindow for DropWindow {
-    fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), String> {
+    fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         let marker = ActionDrop(gui.clone());
         let cycle = gui.clone();
         gui.on_action("cycle", move |_, _, _| {
             let _keep = (&marker, &cycle);
             Ok(())
-        })
+        })?;
+        Ok(())
     }
 }
 #[test]
@@ -398,7 +395,12 @@ thread_local! {
 struct AssetWindow;
 #[editor_window(id = "asset.window", opens = [("Swatch", "acaciadata", 0)])]
 impl EditorWindow for AssetWindow {
-    fn on_asset_opened(&mut self, _window: &WindowHandle, asset: &str, path: &str) -> Result<(), String> {
+    fn on_asset_opened(
+        &mut self,
+        _window: &WindowHandle,
+        asset: &str,
+        path: &str,
+    ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         OPENED_ASSETS.with_borrow_mut(|opened| opened.push((asset.to_owned(), path.to_owned())));
         Ok(())
     }
@@ -407,22 +409,20 @@ impl EditorWindow for AssetWindow {
 fn an_open_window_receives_the_asset_and_a_closed_one_refuses_it() {
     let session = EditorPluginSession::new(|_, _| Ok(Value::Null));
     let opened = json!({"id": "asset.window", "asset": "asset-1", "path": "assets/a.acaciadata"});
-    assert_eq!(
-        session.call("windowAssetOpened", &opened).unwrap_err(),
-        "Editor window 'asset.window' is not open"
-    );
+    assert!(matches!(
+        session.call("windowAssetOpened", &opened),
+        Err(crate::EditorSessionError::WindowNotOpen { id }) if id == "asset.window"
+    ));
     session.call("windowOpen", &json!("asset.window")).unwrap();
     session.call("windowAssetOpened", &opened).unwrap();
     assert_eq!(
         OPENED_ASSETS.with_borrow(Clone::clone),
         [("asset-1".to_owned(), "assets/a.acaciadata".to_owned())]
     );
-    assert!(
-        session
-            .call("windowAssetOpened", &json!({"id": "asset.window"}))
-            .unwrap_err()
-            .contains("Missing asset id")
-    );
+    assert!(matches!(
+        session.call("windowAssetOpened", &json!({"id": "asset.window"})),
+        Err(crate::EditorSessionError::MissingArgument { name: "asset id" })
+    ));
     session.call("windowRetire", &json!("asset.window")).unwrap();
 }
 

@@ -171,9 +171,9 @@ impl TimelinePanel {
     /// Everything but the fields, which may be being typed into.
     fn show_strip(&mut self, host: &PanelHost<'_>, event: &AudioEvent) -> Result<(), PanelError> {
         let curve = holds_voices(&event.instrument).then(|| marker_curve(event)).flatten();
-        let refused = self.strip.show(curve).map_err(PanelError::Ui)?;
+        let refused = self.strip.show(curve);
         host.set_text(NOTE, &note_text(event, refused))?;
-        self.strip.present(host.presentation).map_err(PanelError::Ui)
+        Ok(self.strip.present(host.presentation)?)
     }
 
     /// One finished gesture is one journaled step, or the strip goes back to
@@ -191,8 +191,8 @@ impl TimelinePanel {
         if written {
             return self.show(host);
         }
-        self.strip.restore(edit.previous).map_err(PanelError::Ui)?;
-        self.strip.present(host.presentation).map_err(PanelError::Ui)
+        self.strip.restore(edit.previous)?;
+        Ok(self.strip.present(host.presentation)?)
     }
 }
 
@@ -202,9 +202,7 @@ impl AudioPanel for TimelinePanel {
     }
 
     fn action(&mut self, host: &mut PanelHost<'_>, action: UiActionEvent<'_>) -> Result<(), PanelError> {
-        let id = action
-            .authored_id()
-            .map_err(|error| PanelError::Ui(error.to_string()))?;
+        let id = action.authored_id()?;
         if let Some(text) = action_text(&action)? {
             return match edit_event(host, |event| apply_text(event, id, &text))? {
                 // A field keeps what is being typed into it.
@@ -212,8 +210,8 @@ impl AudioPanel for TimelinePanel {
                 None => Ok(()),
             };
         }
-        match self.strip.action(id, &action).map_err(PanelError::Ui)? {
-            CurveOutcome::Redraw => return self.strip.present(host.presentation).map_err(PanelError::Ui),
+        match self.strip.action(id, &action)? {
+            CurveOutcome::Redraw => return Ok(self.strip.present(host.presentation)?),
             CurveOutcome::Edit(edit) => return self.commit(host, edit),
             CurveOutcome::Unrelated => {}
         }

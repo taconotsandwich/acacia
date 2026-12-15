@@ -3,7 +3,7 @@
 use std::time::Instant;
 
 use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
-use acacia_editor_rs::{EditorGui, EditorWindow, WindowHandle, editor_window};
+use acacia_editor_rs::{EditorGui, EditorGuiError, EditorWindow, WindowHandle, editor_window};
 
 use crate::live::views::{Refresh, Shown};
 use acacia_audio_session_editor::document::{action_text, host};
@@ -36,7 +36,7 @@ pub struct AudioRemoteWindow {
 
 type Act = fn(&mut AudioRemoteWindow) -> Result<String, String>;
 
-fn bind_click(gui: &EditorGui<AudioRemoteWindow>, id: &str, act: Act) -> Result<(), String> {
+fn bind_click(gui: &EditorGui<AudioRemoteWindow>, id: &str, act: Act) -> Result<(), EditorGuiError> {
     gui.on_action(id, move |window, _, action| {
         if action.event.what() == (UiEventId::Click, UiEventPhase::End) {
             window.result = act(window).unwrap_or_else(|error| error);
@@ -50,9 +50,9 @@ fn bind_text(
     gui: &EditorGui<AudioRemoteWindow>,
     id: &str,
     field: fn(&mut AudioRemoteWindow) -> &mut String,
-) -> Result<(), String> {
+) -> Result<(), EditorGuiError> {
     gui.on_action(id, move |window, _, action| {
-        if let Some(text) = action_text(&action).map_err(|error| error.to_string())? {
+        if let Some(text) = action_text(&action)? {
             *field(window) = text;
         }
         Ok(())
@@ -140,7 +140,7 @@ impl AudioRemoteWindow {
 
 #[editor_window(id = "acacia-audio.remote", title = "Remote Audio", category = "Audio")]
 impl EditorWindow for AudioRemoteWindow {
-    fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), String> {
+    fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         self.gui = Some(gui.clone());
         self.sources = Some(Sources::open()?);
         gui.load(DOCUMENT)?;
@@ -159,7 +159,7 @@ impl EditorWindow for AudioRemoteWindow {
         Ok(())
     }
 
-    fn on_update(&mut self, window: &WindowHandle) -> Result<(), String> {
+    fn on_update(&mut self, window: &WindowHandle) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         if !self.refresh.due(Instant::now()) {
             return Ok(());
         }
@@ -174,25 +174,24 @@ impl EditorWindow for AudioRemoteWindow {
         let (status, notes) = (self.session.status_text(), self.session.notes_text());
         let (rows, list) = (self.session.rows_text(&texts), self.controls_text());
         let result = self.result.clone();
-        self.shown
-            .write(
-                &gui,
-                &[
-                    ("remote_status", &status),
-                    ("remote_result", &result),
-                    ("remote_notes", &notes),
-                    ("remote_changes", &rows),
-                    ("remote_controls", &list),
-                ],
-            )
-            .map_err(|error| error.to_string())
+        self.shown.write(
+            &gui,
+            &[
+                ("remote_status", &status),
+                ("remote_result", &result),
+                ("remote_notes", &notes),
+                ("remote_changes", &rows),
+                ("remote_controls", &list),
+            ],
+        )?;
+        Ok(())
     }
 
     fn save_changes_message(&self) -> String {
         "Save the changes kept from the game before closing?".into()
     }
 
-    fn save_changes(&mut self, window: &WindowHandle) -> Result<(), String> {
+    fn save_changes(&mut self, window: &WindowHandle) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         let rows: Vec<usize> = (0..self.session.changes().len()).collect();
         let Some(sources) = self.sources.as_mut() else {
             return Ok(());
@@ -202,7 +201,7 @@ impl EditorWindow for AudioRemoteWindow {
         Ok(())
     }
 
-    fn on_closed(&mut self, _window: &WindowHandle) -> Result<(), String> {
+    fn on_closed(&mut self, _window: &WindowHandle) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         self.session.disconnect();
         Ok(())
     }

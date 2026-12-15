@@ -1,4 +1,4 @@
-use crate::plugins::PluginScope;
+use crate::{EditorSessionError, plugins::PluginScope};
 pub use acacia_script_rs::editor::{AgenticSchema, agentic_tool};
 use acacia_scripting_tools::{AgenticCall, AgenticInvocation, AgenticOutcome, AgenticRequest};
 pub use acacia_scripting_tools::{AgenticError, AgenticToolDescriptor, AgenticToolKind};
@@ -30,27 +30,32 @@ pub type InvocationFuture = Pin<Box<dyn Future<Output = Result<Value, AgenticErr
 #[doc(hidden)]
 pub static TOOLS: [Registration] = [..];
 
-fn list(plugins: &PluginScope) -> Result<Value, String> {
+fn list(plugins: &PluginScope) -> Result<Value, EditorSessionError> {
     let mut descriptors = Vec::new();
     for tool in TOOLS.iter().filter(|tool| plugins.admits(tool.plugin)) {
-        acacia_scripting_tools::validate_name(tool.name).map_err(|error| error.to_string())?;
-        descriptors.push(crate::session::catch_callback(|| Ok((tool.describe)()))?);
+        acacia_scripting_tools::validate_name(tool.name)?;
+        descriptors.push(crate::session::catch_panic(
+            || Ok((tool.describe)()),
+            EditorSessionError::CallbackPanicked,
+        )?);
     }
     descriptors.sort_by(|a, b| a.name.cmp(&b.name));
     if descriptors.windows(2).any(|pair| pair[0].name == pair[1].name) {
-        return Err("Multiple agentic tools declare the same name".into());
+        return Err(EditorSessionError::DuplicateAgenticToolName);
     }
-    serde_json::to_value(descriptors).map_err(|error| error.to_string())
+    serde_json::to_value(descriptors).map_err(EditorSessionError::EncodeResponse)
 }
 
-fn invoke(plugins: &PluginScope, call: AgenticCall) -> Result<InvocationFuture, String> {
+fn invoke(plugins: &PluginScope, call: AgenticCall) -> Result<InvocationFuture, EditorSessionError> {
     let mut matches = TOOLS
         .iter()
         .filter(|tool| plugins.admits(tool.plugin) && tool.name == call.operation);
     match (matches.next(), matches.next()) {
-        (Some(tool), None) => crate::session::catch_callback(|| Ok((tool.invoke)(call.args))),
-        (None, _) => Err(format!("No tool named '{}' is loaded", call.operation)),
-        _ => Err("Multiple tools declare this name".into()),
+        (Some(tool), None) => {
+            crate::session::catch_panic(|| Ok((tool.invoke)(call.args)), EditorSessionError::CallbackPanicked)
+        }
+        (None, _) => Err(EditorSessionError::AgenticToolNotFound { name: call.operation }),
+        _ => Err(EditorSessionError::MultipleAgenticTools { name: call.operation }),
     }
 }
 
@@ -58,13 +63,13 @@ fn invoke(plugins: &PluginScope, call: AgenticCall) -> Result<InvocationFuture, 
 pub(crate) struct Invocations(RefCell<BTreeMap<String, InvocationFuture>>);
 
 impl Invocations {
-    pub fn call(&self, plugins: &PluginScope, operation: &str, arguments: &Value) -> Result<Value, String> {
-        let request = AgenticRequest::from_parts(operation, arguments).map_err(|error| error.to_string())?;
+    pub fn call(&self, plugins: &PluginScope, operation: &str, arguments: &Value) -> Result<Value, EditorSessionError> {
+        let request = AgenticRequest::from_parts(operation, arguments)?;
         let invocation = match request {
             AgenticRequest::List => return list(plugins),
             AgenticRequest::Start { id, call } => {
                 if self.0.borrow().contains_key(&id) {
-                    return Err("Invocation already exists".into());
+                    return Err(EditorSessionError::InvocationAlreadyExists { id });
                 }
                 let future = invoke(plugins, call)?;
                 self.0.borrow_mut().insert(id.clone(), future);
@@ -77,20 +82,20 @@ impl Invocations {
                 AgenticError::new("abandoned", "The invocation ignored cancellation and was abandoned"),
             )?,
         };
-        serde_json::to_value(invocation).map_err(|error| error.to_string())
+        serde_json::to_value(invocation).map_err(EditorSessionError::EncodeResponse)
     }
 
     // No registry borrow survives a poll or destructor that can call the host.
-    fn take(&self, id: &str) -> Result<InvocationFuture, String> {
+    fn take(&self, id: &str) -> Result<InvocationFuture, EditorSessionError> {
         self.0
             .borrow_mut()
             .remove(id)
-            .ok_or_else(|| "Invocation is no longer pending".to_owned())
+            .ok_or_else(|| EditorSessionError::InvocationNotPending { id: id.to_owned() })
     }
 
     // The host polls every pending invocation each tick, so a wake-up would add
     // nothing, and a waker of its own keeps Rust types out of the contract.
-    fn poll(&self, id: &str) -> Result<AgenticInvocation, String> {
+    fn poll(&self, id: &str) -> Result<AgenticInvocation, EditorSessionError> {
         let mut invocation = self.take(id)?;
         let polled =
             crate::session::catch_callback(|| Ok(invocation.as_mut().poll(&mut Context::from_waker(Waker::noop()))))
@@ -117,7 +122,7 @@ impl Invocations {
     }
 
     // Dropping a future stops it, so a Rust tool cannot ignore cancellation.
-    fn stop(&self, id: &str, reason: AgenticError) -> Result<AgenticInvocation, String> {
+    fn stop(&self, id: &str, reason: AgenticError) -> Result<AgenticInvocation, EditorSessionError> {
         let invocation = self.take(id)?;
         let result = crate::session::catch_callback(|| {
             drop(invocation);

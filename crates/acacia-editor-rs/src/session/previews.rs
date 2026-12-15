@@ -6,8 +6,8 @@ use std::{cell::RefCell, collections::BTreeMap, rc::Rc};
 use acacia_editor_protocol::assets::{AssetPreviewAnswer, AssetPreviewRequest};
 use serde_json::Value;
 
-use super::catch_callback;
-use crate::plugins::PluginScope;
+use super::{catch_callback, catch_panic};
+use crate::{EditorSessionError, plugins::PluginScope};
 
 /// Previews assets in the Asset Preview panel. Declare a Default-constructible
 /// implementation with `#[asset_preview_provider]`. The session makes it the
@@ -18,16 +18,19 @@ use crate::plugins::PluginScope;
 pub trait AssetPreviewProvider: 'static {
     /// Start previewing an asset. The editor holds one preview at a time and
     /// releases the last one first.
-    fn open(&mut self, request: &AssetPreviewRequest) -> Result<AssetPreviewAnswer, String>;
+    fn open(
+        &mut self,
+        request: &AssetPreviewRequest,
+    ) -> Result<AssetPreviewAnswer, Box<dyn std::error::Error + Send + Sync>>;
 
     /// Report how far the preview `request` has come, on each tick while it is
     /// pending.
-    fn poll(&mut self, request: u64) -> Result<AssetPreviewAnswer, String>;
+    fn poll(&mut self, request: u64) -> Result<AssetPreviewAnswer, Box<dyn std::error::Error + Send + Sync>>;
 
     /// Free what the preview `request` holds. The asset changed, the panel
     /// closed, the project closed or this code is reloading. It may have failed
     /// or been released already.
-    fn release(&mut self, request: u64) -> Result<(), String>;
+    fn release(&mut self, request: u64) -> Result<(), Box<dyn std::error::Error + Send + Sync>>;
 }
 
 #[doc(hidden)]
@@ -49,45 +52,75 @@ type Provider = Rc<RefCell<Box<dyn AssetPreviewProvider>>>;
 pub(super) struct Previews(RefCell<BTreeMap<&'static str, Provider>>);
 
 impl Previews {
-    pub(super) fn call(&self, plugins: &PluginScope, operation: &str, arguments: &Value) -> Result<Value, String> {
-        let id = arguments["provider"].as_str().ok_or("Missing asset preview provider")?;
+    pub(super) fn call(
+        &self,
+        plugins: &PluginScope,
+        operation: &str,
+        arguments: &Value,
+    ) -> Result<Value, EditorSessionError> {
+        let id = arguments["provider"]
+            .as_str()
+            .ok_or(EditorSessionError::MissingArgument {
+                name: "asset preview provider",
+            })?;
         let provider = self.provider(plugins, id)?;
-        catch_callback(|| {
-            let mut provider = provider
-                .try_borrow_mut()
-                .map_err(|_| format!("Asset preview provider '{id}' is already in a callback"))?;
-            match operation {
-                "assetPreviewOpen" => {
-                    let request = serde_json::from_value(arguments.clone())
-                        .map_err(|error| format!("Invalid asset preview request: {error}"))?;
-                    serde_json::to_value(provider.open(&request)?).map_err(|error| error.to_string())
+        catch_panic(
+            || {
+                let mut provider = provider
+                    .try_borrow_mut()
+                    .map_err(|_| EditorSessionError::CallbackReentered {
+                        kind: "asset preview provider",
+                        id: id.to_owned(),
+                    })?;
+                match operation {
+                    "assetPreviewOpen" => {
+                        let request =
+                            serde_json::from_value(arguments.clone()).map_err(EditorSessionError::DecodeArguments)?;
+                        let answer = provider.open(&request).map_err(EditorSessionError::Callback)?;
+                        serde_json::to_value(answer).map_err(EditorSessionError::EncodeResponse)
+                    }
+                    "assetPreviewPoll" => {
+                        let answer = provider
+                            .poll(request_of(arguments)?)
+                            .map_err(EditorSessionError::Callback)?;
+                        serde_json::to_value(answer).map_err(EditorSessionError::EncodeResponse)
+                    }
+                    "assetPreviewRelease" => {
+                        provider
+                            .release(request_of(arguments)?)
+                            .map_err(EditorSessionError::Callback)?;
+                        Ok(Value::Null)
+                    }
+                    _ => Err(EditorSessionError::UnknownOperation {
+                        operation: operation.to_owned(),
+                    }),
                 }
-                "assetPreviewPoll" => {
-                    serde_json::to_value(provider.poll(request_of(arguments)?)?).map_err(|error| error.to_string())
-                }
-                "assetPreviewRelease" => {
-                    provider.release(request_of(arguments)?)?;
-                    Ok(Value::Null)
-                }
-                _ => Err(format!("Unknown asset preview operation '{operation}'")),
-            }
-        })
+            },
+            EditorSessionError::CallbackPanicked,
+        )
     }
 
-    fn provider(&self, plugins: &PluginScope, id: &str) -> Result<Provider, String> {
+    fn provider(&self, plugins: &PluginScope, id: &str) -> Result<Provider, EditorSessionError> {
         if let Some(provider) = self.0.borrow().get(id) {
             return Ok(Rc::clone(provider));
         }
         let mut factories = EDITOR_ASSET_PREVIEW_FACTORIES
             .iter()
             .filter(|factory| factory.id == id && plugins.admits(factory.plugin));
-        let factory = factories
-            .next()
-            .ok_or_else(|| format!("No executable Rust asset preview provider '{id}'"))?;
+        let factory = factories.next().ok_or_else(|| EditorSessionError::MissingHandler {
+            kind: "asset preview provider",
+            id: id.to_owned(),
+        })?;
         if factories.next().is_some() {
-            return Err(format!("More than one Rust asset preview provider '{id}'"));
+            return Err(EditorSessionError::DuplicateHandler {
+                kind: "asset preview provider",
+                id: id.to_owned(),
+            });
         }
-        let provider = Rc::new(RefCell::new(catch_callback(|| Ok((factory.create)()))?));
+        let provider = Rc::new(RefCell::new(catch_panic(
+            || Ok((factory.create)()),
+            EditorSessionError::CallbackPanicked,
+        )?));
         self.0.borrow_mut().insert(factory.id, Rc::clone(&provider));
         Ok(provider)
     }
@@ -109,10 +142,12 @@ impl Previews {
     }
 }
 
-fn request_of(arguments: &Value) -> Result<u64, String> {
+fn request_of(arguments: &Value) -> Result<u64, EditorSessionError> {
     arguments["request"]
         .as_u64()
-        .ok_or_else(|| "Missing asset preview request".to_owned())
+        .ok_or(EditorSessionError::MissingArgument {
+            name: "asset preview request",
+        })
 }
 
 #[cfg(test)]

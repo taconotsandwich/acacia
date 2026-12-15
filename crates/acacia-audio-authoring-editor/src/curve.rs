@@ -6,7 +6,10 @@ use acacia_audio::{AudioEvent, BuiltinParameter, ParameterKind};
 use acacia_audio_effects::CurveShape;
 use acacia_editor_rs::ui::presentation::UiActionEvent;
 use acacia_editor_rs::ui::{UiActionPayloadData, UiEventId, UiEventPhase, UiPointerButton};
-use acacia_editor_rs::{CurveAxis, CurveDomain, CurveEdit, CurveEditor, CurvePoint, CurveSurface, UiPresentation};
+use acacia_editor_rs::{
+    CurveAxis, CurveDomain, CurveEdit, CurveEditor, CurveEditorError, CurvePoint, CurvePresentError, CurveSurface,
+    UiPresentation,
+};
 
 /// How far a built-in without an upper bound shows until a point lies further.
 const OPEN_RANGE: f64 = 100.0;
@@ -68,13 +71,13 @@ pub(crate) trait PanelCurveDomain: CurveDomain<Interpolation = CurveShape> + Par
     const CAPACITY: usize;
 }
 
-pub(crate) fn curve_surface<D: PanelCurveDomain>() -> Result<CurveSurface, String> {
-    Ok(CurveSurface {
+pub(crate) fn curve_surface<D: PanelCurveDomain>() -> CurveSurface {
+    CurveSurface {
         id: D::ID.to_string(),
         size: D::SIZE,
         capacity: D::CAPACITY,
         handle: 10.0,
-    })
+    }
 }
 
 /// What an action on the control came to.
@@ -104,26 +107,26 @@ impl<D: PanelCurveDomain> Default for PanelCurve<D> {
 impl<D: PanelCurveDomain> PanelCurve<D> {
     /// Take up a curve, keeping the view and the selection while its axes stand.
     /// A curve the control cannot hold stays off it, and the reason is returned.
-    pub(crate) fn show(&mut self, curve: Option<(D, Vec<CurvePoint<CurveShape>>)>) -> Result<Option<String>, String> {
+    pub(crate) fn show(&mut self, curve: Option<(D, Vec<CurvePoint<CurveShape>>)>) -> Option<String> {
         let Some((domain, points)) = curve else {
             self.editor = None;
-            return Ok(None);
+            return None;
         };
         let taken = match self.editor.take() {
             Some(mut editor) if editor.domain() == &domain => editor.set_points(points).map(|()| editor),
-            _ => CurveEditor::new(curve_surface::<D>()?, domain, points),
+            _ => CurveEditor::new(curve_surface::<D>(), domain, points),
         };
         match taken {
             Ok(editor) => {
                 self.editor = Some(editor);
-                Ok(None)
+                None
             }
-            Err(reason) => Ok(Some(reason)),
+            Err(reason) => Some(reason.to_string()),
         }
     }
 
     /// Put the curve back as the document still holds it.
-    pub(crate) fn restore(&mut self, points: Vec<CurvePoint<CurveShape>>) -> Result<(), String> {
+    pub(crate) fn restore(&mut self, points: Vec<CurvePoint<CurveShape>>) -> Result<(), CurveEditorError> {
         match &mut self.editor {
             Some(editor) => editor.set_points(points),
             None => Ok(()),
@@ -131,7 +134,7 @@ impl<D: PanelCurveDomain> PanelCurve<D> {
     }
 
     /// Change the whole curve's shape, which the control asks a selection for.
-    pub(crate) fn set_shape(&mut self, shape: CurveShape) -> Result<Option<CurveEdit<CurveShape>>, String> {
+    pub(crate) fn set_shape(&mut self, shape: CurveShape) -> Result<Option<CurveEdit<CurveShape>>, CurveEditorError> {
         let Some(editor) = &mut self.editor else {
             return Ok(None);
         };
@@ -141,11 +144,9 @@ impl<D: PanelCurveDomain> PanelCurve<D> {
         editor.set_interpolation(shape)
     }
 
-    pub(crate) fn present(&mut self, ui: &UiPresentation) -> Result<(), String> {
+    pub(crate) fn present(&mut self, ui: &UiPresentation) -> Result<(), CurvePresentError> {
         let id = format!("{}-surface", D::ID);
-        let surface = ui
-            .find_element(&id)?
-            .ok_or_else(|| format!("The panel document has no element '{id}'"))?;
+        let surface = ui.find_element(&id)?.ok_or(CurvePresentError::MissingElement { id })?;
         ui.set_visible(surface, self.editor.is_some())?;
         match &mut self.editor {
             Some(editor) => editor.present(ui),
@@ -154,7 +155,7 @@ impl<D: PanelCurveDomain> PanelCurve<D> {
     }
 
     /// Answer the action of the element `id`, as the window-bound control would.
-    pub(crate) fn action(&mut self, id: &str, action: &UiActionEvent<'_>) -> Result<CurveOutcome, String> {
+    pub(crate) fn action(&mut self, id: &str, action: &UiActionEvent<'_>) -> Result<CurveOutcome, CurveEditorError> {
         let (Some(part), Some(editor)) = (
             id.strip_prefix(D::ID).and_then(|id| id.strip_prefix('-')),
             self.editor.as_mut(),

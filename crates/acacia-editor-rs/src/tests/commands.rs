@@ -98,12 +98,13 @@ fn validators_refresh_disable_and_report_without_duplicating_command_declaration
         true
     );
     assert_eq!(session.call("hasCommand", &json!("unregistered")).unwrap(), false);
-    assert!(
-        session
-            .call("command", &json!("unregistered"))
-            .unwrap_err()
-            .contains("No executable")
-    );
+    assert!(matches!(
+        session.call("command", &json!("unregistered")),
+        Err(crate::EditorSessionError::MissingHandler {
+            kind: "command",
+            id,
+        }) if id == "unregistered"
+    ));
 }
 
 #[shortcut("fixture.next", "Ctrl+Alt+N")]

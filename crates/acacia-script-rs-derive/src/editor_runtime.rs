@@ -269,7 +269,10 @@ pub fn processor(trait_name: &str, attr: TokenStream, item: TokenStream) -> Toke
                     kind,
                     type_name.clone(),
                     method,
-                    quote!(|arguments| ::acacia_editor_rs::__private::#invoke::<#ty>(arguments)),
+                    quote!(|arguments| {
+                        ::acacia_editor_rs::__private::#invoke::<#ty>(arguments)
+                            .map_err(|error| error.to_string())
+                    }),
                     order,
                 )
             })

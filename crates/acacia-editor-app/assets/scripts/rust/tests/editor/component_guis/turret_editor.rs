@@ -4,7 +4,7 @@ use std::cell::Cell;
 struct TurretEditor { changes: Cell<u32> }
 #[component_editor("script://GameAssembly/Game.Turret")]
 impl ComponentEditor for TurretEditor {
-    fn create_inspector_gui(&self, gui: &InspectorGui<Self>) -> Result<(), String> {
+    fn create_inspector_gui(&self, gui: &InspectorGui<Self>) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         gui.load("assets/editor/Turret.html")?;
         gui.on_action("turret-fire", |editor, gui, action| {
             if action.event.what() == (UiEventId::Click, UiEventPhase::End) {
@@ -16,7 +16,8 @@ impl ComponentEditor for TurretEditor {
                 if let Some(status) = presentation.find_element("turret-status")? { presentation.set_text(status, "fired")?; }
             }
             Ok(())
-        })
+        })?;
+        Ok(())
     }
-    fn on_changed(&self, _: &mut InspectorTarget, _: &str) -> Result<(), String> { self.changes.set(self.changes.get() + 1); Ok(()) }
+    fn on_changed(&self, _: &mut InspectorTarget, _: &str) -> Result<(), Box<dyn std::error::Error + Send + Sync>> { self.changes.set(self.changes.get() + 1); Ok(()) }
 }

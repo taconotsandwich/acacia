@@ -120,7 +120,7 @@ fn a_failed_restore_names_the_path_and_leaves_the_window_as_it_was() {
     for (bytes, path) in cases {
         let mut window = saved();
         let error = window.restore_fields(&bytes).unwrap_err();
-        assert!(error.starts_with(path), "{error}");
+        assert!(error.to_string().starts_with(path), "{error}");
         assert_eq!(window.count, 42, "{error}");
         assert_eq!(window.mode, Mode::Named, "{error}");
     }
@@ -142,7 +142,8 @@ fn a_window_without_fields_stores_an_empty_tree() {
     assert_eq!(
         quiet
             .restore_fields(&tree_of(&[("count", Value::Integer(1))]))
-            .unwrap_err(),
+            .unwrap_err()
+            .to_string(),
         "count: unknown key."
     );
 }

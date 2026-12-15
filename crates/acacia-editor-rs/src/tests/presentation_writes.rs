@@ -17,14 +17,14 @@ use std::{cell::RefCell, rc::Rc};
 
 thread_local! {
     static GUI: RefCell<Option<EditorGui<WriterWindow>>> = const { RefCell::new(None) };
-    static OUTCOME: RefCell<Option<Result<(), String>>> = const { RefCell::new(None) };
+    static OUTCOME: RefCell<Option<Result<(), crate::UiPresentationError>>> = const { RefCell::new(None) };
 }
 
 #[derive(Default)]
 struct WriterWindow;
 #[editor_window(id = "presentation-writer")]
 impl EditorWindow for WriterWindow {
-    fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), String> {
+    fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         GUI.with(|held| *held.borrow_mut() = Some(gui.clone()));
         Ok(())
     }

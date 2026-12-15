@@ -154,7 +154,10 @@ impl AudioPreview {
     extensions = [".wav", ".ogg", ".opus", ".flac", ".qoa", ".mp3"]
 )]
 impl AssetPreviewProvider for AudioPreview {
-    fn open(&mut self, request: &AssetPreviewRequest) -> Result<AssetPreviewAnswer, String> {
+    fn open(
+        &mut self,
+        request: &AssetPreviewRequest,
+    ) -> Result<AssetPreviewAnswer, Box<dyn std::error::Error + Send + Sync>> {
         self.follow_play()?;
         let subject = match request.asset.data_type.as_deref() {
             Some(EVENT_DATA_TYPE) => Subject::Event,
@@ -169,20 +172,21 @@ impl AssetPreviewProvider for AudioPreview {
         };
         self.hear_worker();
         if !self.worker()?.send(Command::Open(open)) {
-            return Err("The audio preview stopped unexpectedly.".to_owned());
+            return Err("The audio preview stopped unexpectedly.".into());
         }
         self.open.insert(request.request);
         Ok(AssetPreviewAnswer::pending(request.request))
     }
 
-    fn poll(&mut self, request: u64) -> Result<AssetPreviewAnswer, String> {
+    fn poll(&mut self, request: u64) -> Result<AssetPreviewAnswer, Box<dyn std::error::Error + Send + Sync>> {
         self.hear_worker();
         self.answers
             .remove(&request)
             .unwrap_or_else(|| Ok(AssetPreviewAnswer::pending(request)))
+            .map_err(Into::into)
     }
 
-    fn release(&mut self, request: u64) -> Result<(), String> {
+    fn release(&mut self, request: u64) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         self.open.remove(&request);
         self.answers.remove(&request);
         if let Some(worker) = &self.worker {

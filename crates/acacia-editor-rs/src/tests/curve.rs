@@ -501,12 +501,13 @@ mod binding {
 
     #[editor_window(id = "test.curve.bound")]
     impl EditorWindow for BoundCurveWindow {
-        fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), String> {
+        fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
             bind_curve(gui, &surface(6), |window| &mut window.curve, |_, _, _| Ok(()))?;
             gui.on_action("probe-visible", |window, _, _| {
                 VISIBLE.set(Some(window.curve.view().visible()));
                 Ok(())
-            })
+            })?;
+            Ok(())
         }
     }
 
@@ -553,12 +554,14 @@ mod binding {
 
     #[editor_window(id = "test.curve.remount")]
     impl EditorWindow for RemountCurveWindow {
-        fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), String> {
+        fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
             self.curve = Some(editor(three()));
             gui.on_action("present-curve", |window, gui, _| {
                 let ui = gui.presentation()?.unwrap();
-                window.curve.as_mut().unwrap().present(&ui)
-            })
+                window.curve.as_mut().unwrap().present(&ui)?;
+                Ok(())
+            })?;
+            Ok(())
         }
     }
 

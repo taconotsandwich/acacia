@@ -5,26 +5,36 @@ use std::collections::HashMap;
 use std::fmt;
 use std::time::{Duration, Instant};
 
-use acacia_editor_rs::EditorGui;
 use acacia_editor_rs::ui::UiDocumentInstanceId;
+use acacia_editor_rs::{EditorGui, UiPresentationError};
 
 /// Failure when writing live view bindings to an editor window's presentation.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Debug)]
 pub enum PresentError {
-    Presentation(String),
-    SetBinding { binding: &'static str, reason: String },
+    UiPresentation(UiPresentationError),
+    SetBinding {
+        binding: &'static str,
+        source: UiPresentationError,
+    },
 }
 
 impl fmt::Display for PresentError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Presentation(message) => write!(f, "{message}"),
-            Self::SetBinding { reason, .. } => write!(f, "{reason}"),
+            Self::UiPresentation(source) => write!(f, "{source}"),
+            Self::SetBinding { source, .. } => write!(f, "{source}"),
         }
     }
 }
 
-impl std::error::Error for PresentError {}
+impl std::error::Error for PresentError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::UiPresentation(source) => Some(source),
+            Self::SetBinding { source, .. } => Some(source),
+        }
+    }
+}
 
 pub type Mailbox<T> = acacia_audio_session_editor::Mailbox<Option<T>>;
 
@@ -93,10 +103,13 @@ impl Shown {
         gui: &EditorGui<T>,
         values: &[(&'static str, &str)],
     ) -> Result<(), PresentError> {
-        let Some(ui) = gui.presentation().map_err(PresentError::Presentation)? else {
+        let Some(ui) = gui
+            .presentation()
+            .map_err(|error| PresentError::UiPresentation(error.into()))?
+        else {
             return Ok(());
         };
-        let Some(document) = ui.document_instance().map_err(PresentError::Presentation)? else {
+        let Some(document) = ui.document_instance().map_err(PresentError::UiPresentation)? else {
             return Ok(());
         };
         if self.document != Some(document) {
@@ -106,7 +119,7 @@ impl Shown {
         for (binding, value) in values {
             if self.changed(binding, value) {
                 ui.set_binding(binding, *value)
-                    .map_err(|reason| PresentError::SetBinding { binding, reason })?;
+                    .map_err(|source| PresentError::SetBinding { binding, source })?;
             }
         }
         Ok(())

@@ -109,10 +109,7 @@ impl AudioPanel for ReflectPanel {
     }
 
     fn action(&mut self, host: &mut PanelHost<'_>, action: UiActionEvent<'_>) -> Result<(), PanelError> {
-        let id = action
-            .authored_id()
-            .map_err(|error| PanelError::Ui(error.to_string()))?
-            .to_string();
+        let id = action.authored_id()?.to_string();
         if let Some(text) = action_text(&action)? {
             return edit(host, &id, &text);
         }

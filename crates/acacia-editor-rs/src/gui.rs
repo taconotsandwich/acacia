@@ -1,15 +1,17 @@
 use crate::{
-    EditorContext, EditorWindow, WindowHandle,
+    EditorContext, EditorContextError, EditorWindow, WindowHandle,
     native::{HostRequest, PresentationOperation},
 };
 use acacia_ui_api::{
-    UiActionBatch, UiActionCursor, UiActionReadErrorData, UiCommandCanvas, UiCommandError, UiCommandFindElement,
-    UiCommandId, UiCommandResultValueData, UiCommandTargetValue, UiDirectResult, UiElementId, UiMessage,
-    UiMessageRootKind, UiMessageWriter, UiPresentationCommand, UiPresentationCommandData, UiPropertyId,
-    UiPropertyValue, UiPropertyValueData, presentation::UiActionEvent,
+    AbiDecodeError, UiActionBatch, UiActionCursor, UiActionReadErrorData, UiCommandCanvas, UiCommandError,
+    UiCommandFindElement, UiCommandId, UiCommandResultValueData, UiCommandTargetValue, UiDirectResult, UiElementId,
+    UiMessage, UiMessageRootKind, UiMessageWriter, UiPresentationCommand, UiPresentationCommandData, UiPropertyId,
+    UiPropertyValue, UiPropertyValueData,
+    presentation::{UiActionEvent, UiPresentationEncodeError},
 };
 use std::{
     cell::{Cell, RefCell},
+    fmt,
     rc::Rc,
 };
 
@@ -18,6 +20,133 @@ mod writes;
 pub(crate) use owner::GuiOwner;
 #[doc(hidden)]
 pub use owner::Surface;
+
+/// Why an [`EditorGui`] operation was rejected.
+#[derive(Debug)]
+pub enum EditorGuiError {
+    EditorContext(EditorContextError),
+    WindowRetired,
+    SurfaceRetired,
+    InvalidDocumentPath,
+    EmptyActionElementId,
+    TooManyRepaintRequests,
+}
+
+impl fmt::Display for EditorGuiError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::EditorContext(error) => fmt::Display::fmt(error, f),
+            Self::WindowRetired => f.write_str("The Rust editor window has retired"),
+            Self::SurfaceRetired => f.write_str("The editor GUI has retired"),
+            Self::InvalidDocumentPath => f.write_str(
+                "Editor UI documents must use a project-relative path or package://<package>/<path>, separated by '/'",
+            ),
+            Self::EmptyActionElementId => f.write_str("An action element id must not be empty"),
+            Self::TooManyRepaintRequests => f.write_str("Too many repaint requests"),
+        }
+    }
+}
+
+impl std::error::Error for EditorGuiError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::EditorContext(error) => Some(error),
+            Self::WindowRetired
+            | Self::SurfaceRetired
+            | Self::InvalidDocumentPath
+            | Self::EmptyActionElementId
+            | Self::TooManyRepaintRequests => None,
+        }
+    }
+}
+
+impl From<EditorContextError> for EditorGuiError {
+    fn from(error: EditorContextError) -> Self {
+        Self::EditorContext(error)
+    }
+}
+
+/// Why a [`UiPresentation`] command or query failed.
+#[derive(Debug)]
+pub enum UiPresentationError {
+    EditorGui(EditorGuiError),
+    Remounted,
+    EditorContext(EditorContextError),
+    AbiDecode(AbiDecodeError),
+    Encode(UiPresentationEncodeError),
+    DecodeResponse(serde_json::Error),
+    MissingCommandResult,
+    InvalidDocumentInstanceResult,
+    InvalidElementResult,
+    EmptyElementId,
+    EmptyStateName,
+    UnresolvedState,
+    NonFiniteNumber,
+}
+
+impl fmt::Display for UiPresentationError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::EditorGui(error) => fmt::Display::fmt(error, f),
+            Self::Remounted => f.write_str("The editor UI presentation has been remounted"),
+            Self::EditorContext(error) => fmt::Display::fmt(error, f),
+            Self::AbiDecode(error) => fmt::Display::fmt(error, f),
+            Self::Encode(error) => fmt::Display::fmt(error, f),
+            Self::DecodeResponse(error) => fmt::Display::fmt(error, f),
+            Self::MissingCommandResult => f.write_str("Missing UI command result"),
+            Self::InvalidDocumentInstanceResult => f.write_str("Invalid document instance result"),
+            Self::InvalidElementResult => f.write_str("Invalid element result"),
+            Self::EmptyElementId => f.write_str("An element id must not be empty"),
+            Self::EmptyStateName => f.write_str("A custom state name must not be empty"),
+            Self::UnresolvedState => f.write_str("Failed to resolve the UI custom state"),
+            Self::NonFiniteNumber => f.write_str("A UI numeric value must be finite"),
+        }
+    }
+}
+
+impl std::error::Error for UiPresentationError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::EditorGui(error) => Some(error),
+            Self::EditorContext(error) => Some(error),
+            Self::AbiDecode(error) => Some(error),
+            Self::Encode(error) => Some(error),
+            Self::DecodeResponse(error) => Some(error),
+            Self::Remounted
+            | Self::MissingCommandResult
+            | Self::InvalidDocumentInstanceResult
+            | Self::InvalidElementResult
+            | Self::EmptyElementId
+            | Self::EmptyStateName
+            | Self::UnresolvedState
+            | Self::NonFiniteNumber => None,
+        }
+    }
+}
+
+impl From<EditorGuiError> for UiPresentationError {
+    fn from(error: EditorGuiError) -> Self {
+        Self::EditorGui(error)
+    }
+}
+
+impl From<EditorContextError> for UiPresentationError {
+    fn from(error: EditorContextError) -> Self {
+        Self::EditorContext(error)
+    }
+}
+
+impl From<AbiDecodeError> for UiPresentationError {
+    fn from(error: AbiDecodeError) -> Self {
+        Self::AbiDecode(error)
+    }
+}
+
+impl From<UiPresentationEncodeError> for UiPresentationError {
+    fn from(error: UiPresentationEncodeError) -> Self {
+        Self::Encode(error)
+    }
+}
 
 type ClearActions = Rc<dyn Fn() -> Vec<String>>;
 
@@ -38,7 +167,8 @@ impl GuiState {
     }
 }
 
-type ActionHandler<T> = Rc<dyn Fn(&mut T, &EditorGui<T>, UiActionEvent<'_>) -> Result<(), String>>;
+type ActionHandler<T> =
+    Rc<dyn Fn(&mut T, &EditorGui<T>, UiActionEvent<'_>) -> Result<(), Box<dyn std::error::Error + Send + Sync>>>;
 type Handlers<T> = Rc<RefCell<Vec<(String, ActionHandler<T>)>>>;
 
 pub struct EditorGui<T: 'static> {
@@ -56,7 +186,7 @@ impl<T: 'static> Clone for EditorGui<T> {
     }
 }
 impl<T: 'static> EditorGui<T> {
-    pub(crate) fn check(&self) -> Result<(), String> {
+    pub(crate) fn check(&self) -> Result<(), EditorGuiError> {
         self.owner.check()
     }
     pub(crate) fn new(window: WindowHandle, state: Rc<GuiState>) -> Self {
@@ -86,7 +216,7 @@ impl<T: 'static> EditorGui<T> {
     /// `None` while no canvas is mounted: a window updates before its first
     /// canvas mounts, and again after a remount clears the old one. `Err` is a
     /// real failure, such as a GUI whose owner has retired.
-    pub fn presentation(&self) -> Result<Option<UiPresentation>, String> {
+    pub fn presentation(&self) -> Result<Option<UiPresentation>, EditorGuiError> {
         self.owner.check()?;
         let canvas = self.state.canvas.get();
         if canvas == 0 {
@@ -102,34 +232,31 @@ impl<T: 'static> EditorGui<T> {
     /// Show the UI document at `path`: a project-relative path, or
     /// `package://<package>/<path>` for a document an engine package's editor
     /// embeds.
-    pub fn load(&self, path: &str) -> Result<(), String> {
+    pub fn load(&self, path: &str) -> Result<(), EditorGuiError> {
         self.owner.check()?;
         if !is_project_relative(path) && acacia_script_manifest::editor::package_asset_path(path).is_none() {
-            return Err(
-                "Editor UI documents must use a project-relative path or package://<package>/<path>, separated by '/'"
-                    .into(),
-            );
+            return Err(EditorGuiError::InvalidDocumentPath);
         }
         *self.state.document.borrow_mut() = Some(path.into());
         Ok(())
     }
-    pub fn on_action(
-        &self,
-        element: &str,
-        handler: impl Fn(&mut T, &EditorGui<T>, UiActionEvent<'_>) -> Result<(), String> + 'static,
-    ) -> Result<(), String> {
+    pub fn on_action<F>(&self, element: &str, handler: F) -> Result<(), EditorGuiError>
+    where
+        F: Fn(&mut T, &EditorGui<T>, UiActionEvent<'_>) -> Result<(), Box<dyn std::error::Error + Send + Sync>>
+            + 'static,
+    {
         self.owner.check()?;
         if element.trim().is_empty() {
-            return Err("An action element id must not be empty".into());
+            return Err(EditorGuiError::EmptyActionElementId);
         }
         self.handlers.borrow_mut().push((element.into(), Rc::new(handler)));
         Ok(())
     }
-    pub fn request_repaint(&self) -> Result<(), String> {
+    pub fn request_repaint(&self) -> Result<(), EditorGuiError> {
         self.owner.repaint()
     }
     pub(crate) fn dispatch(&self, window: &mut T, action: UiActionEvent<'_>) -> Result<(), String> {
-        self.owner.check()?;
+        self.owner.check().map_err(|error| error.to_string())?;
         let id = action.authored_id().map_err(|error| error.to_string())?;
         let handlers: Vec<_> = self
             .handlers
@@ -139,8 +266,8 @@ impl<T: 'static> EditorGui<T> {
             .map(|(_, handler)| handler.clone())
             .collect();
         for handler in handlers {
-            self.owner.check()?;
-            let result = crate::session::catch_callback(|| handler(window, self, action));
+            self.owner.check().map_err(|error| error.to_string())?;
+            let result = crate::session::catch_callback(|| handler(window, self, action).map_err(|e| e.to_string()));
             let dropped = crate::session::catch_callback(|| {
                 drop(handler);
                 Ok(())
@@ -170,61 +297,57 @@ impl<T: EditorWindow> EditorGui<T> {
 }
 
 impl UiPresentation {
-    fn reach(&self, operation: PresentationOperation) -> Result<serde_json::Value, String> {
+    fn reach(&self, operation: PresentationOperation) -> Result<serde_json::Value, UiPresentationError> {
         self.owner.check()?;
         if self.state.canvas.get() != self.canvas {
-            return Err("The editor UI presentation has been remounted".into());
+            return Err(UiPresentationError::Remounted);
         }
-        EditorContext::current()?.transport(HostRequest::Presentation {
+        Ok(EditorContext::current()?.transport(HostRequest::Presentation {
             owner: self.owner.target(),
             instance: self.owner.instance(),
             canvas: self.canvas,
             operation,
-        })
+        })?)
     }
     pub fn last_command_error(&self) -> Option<UiCommandError> {
         self.last_error.get()
     }
     /// Execute the canonical UI command surface. The existing proxy answers
     /// forwarded lookups, records writes, and refuses live reads whole.
-    pub fn execute(&self, message: &[u8]) -> Result<Vec<u8>, String> {
-        UiMessage::parse(message)
-            .and_then(|message| message.presentation_commands())
-            .map_err(|error| error.to_string())?;
+    pub fn execute(&self, message: &[u8]) -> Result<Vec<u8>, UiPresentationError> {
+        UiMessage::parse(message).and_then(|message| message.presentation_commands())?;
         serde_json::from_value(self.reach(PresentationOperation::Execute {
             message: message.to_vec(),
         })?)
-        .map_err(|error| error.to_string())
+        .map_err(UiPresentationError::DecodeResponse)
     }
-    pub fn read_actions(&self, cursor: UiActionCursor) -> Result<Vec<u8>, String> {
+    pub fn read_actions(&self, cursor: UiActionCursor) -> Result<Vec<u8>, UiPresentationError> {
         serde_json::from_value(self.reach(PresentationOperation::ReadActions { cursor: cursor.value() })?)
-            .map_err(|error| error.to_string())
+            .map_err(UiPresentationError::DecodeResponse)
     }
     fn command(
         &self,
-        build: impl FnOnce(&mut UiMessageWriter) -> Result<UiPresentationCommandData, String>,
-    ) -> Result<Option<UiCommandResultValueData>, String> {
+        build: impl FnOnce(&mut UiMessageWriter) -> Result<UiPresentationCommandData, UiPresentationError>,
+    ) -> Result<Option<UiCommandResultValueData>, UiPresentationError> {
         let mut writer = UiMessageWriter::new(UiMessageRootKind::PresentationCommands);
         let command = UiPresentationCommand::new(build(&mut writer)?);
-        let commands = writer.push_list(&[command]).map_err(|error| error.to_string())?;
-        let bytes = writer
-            .finish(&acacia_ui_api::UiPresentationCommands {
-                producing_frame: 0,
-                commands,
-            })
-            .map_err(|error| error.to_string())?;
+        let commands = writer.push_list(&[command])?;
+        let bytes = writer.finish(&acacia_ui_api::UiPresentationCommands {
+            producing_frame: 0,
+            commands,
+        })?;
         let result = self.execute(&bytes)?;
-        let message = UiMessage::parse(&result).map_err(|error| error.to_string())?;
-        let root = message.root::<UiDirectResult>().map_err(|error| error.to_string())?;
-        let results = message.list(root.results).map_err(|error| error.to_string())?;
-        let result = results.first().ok_or("Missing UI command result")?;
+        let message = UiMessage::parse(&result)?;
+        let root = message.root::<UiDirectResult>()?;
+        let results = message.list(root.results)?;
+        let result = results.first().ok_or(UiPresentationError::MissingCommandResult)?;
         self.last_error.set(result.error.get());
         if result.error.get().is_some() {
             return Ok(None);
         }
-        result.value.data().map(Some).map_err(|error| error.to_string())
+        Ok(Some(result.value.data()?))
     }
-    pub fn document_instance(&self) -> Result<Option<acacia_ui_api::UiDocumentInstanceId>, String> {
+    pub fn document_instance(&self) -> Result<Option<acacia_ui_api::UiDocumentInstanceId>, UiPresentationError> {
         match self.command(|_| {
             Ok(UiPresentationCommandData::TryGetDocumentInstance(UiCommandCanvas {
                 command: UiCommandId::new(1),
@@ -233,15 +356,15 @@ impl UiPresentation {
         })? {
             Some(UiCommandResultValueData::DocumentInstance(instance)) => Ok(Some(instance)),
             None => Ok(None),
-            _ => Err("Invalid document instance result".into()),
+            _ => Err(UiPresentationError::InvalidDocumentInstanceResult),
         }
     }
-    pub fn is_mounted(&self) -> Result<bool, String> {
+    pub fn is_mounted(&self) -> Result<bool, UiPresentationError> {
         Ok(self.document_instance()?.is_some())
     }
-    pub fn find_element(&self, id: &str) -> Result<Option<UiElementId>, String> {
+    pub fn find_element(&self, id: &str) -> Result<Option<UiElementId>, UiPresentationError> {
         if id.trim().is_empty() {
-            return Err("An element id must not be empty".into());
+            return Err(UiPresentationError::EmptyElementId);
         }
         let Some(document_instance) = self.document_instance()? else {
             return Ok(None);
@@ -250,17 +373,17 @@ impl UiPresentation {
             Ok(UiPresentationCommandData::TryFindElement(UiCommandFindElement {
                 command: UiCommandId::new(1),
                 document_instance,
-                authored_id: writer.push_str(id).map_err(|error| error.to_string())?,
+                authored_id: writer.push_str(id)?,
             }))
         })? {
             Some(UiCommandResultValueData::Element(element)) => Ok(Some(element)),
             None => Ok(None),
-            _ => Err("Invalid element result".into()),
+            _ => Err(UiPresentationError::InvalidElementResult),
         }
     }
-    pub fn set_text(&self, element: UiElementId, text: &str) -> Result<bool, String> {
+    pub fn set_text(&self, element: UiElementId, text: &str) -> Result<bool, UiPresentationError> {
         self.command(|writer| {
-            let text = writer.push_str(text).map_err(|error| error.to_string())?;
+            let text = writer.push_str(text)?;
             Ok(UiPresentationCommandData::WriteControlProperty(UiCommandTargetValue {
                 command: UiCommandId::new(1),
                 element,

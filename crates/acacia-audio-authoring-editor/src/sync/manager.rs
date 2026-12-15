@@ -226,7 +226,7 @@ pub struct GameSyncWindow {
 
 #[editor_window(id = "acacia-audio.sync.game-syncs", title = "Game Syncs", category = "Audio")]
 impl EditorWindow for GameSyncWindow {
-    fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), String> {
+    fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         self.gui = Some(gui.clone());
         gui.load(DOCUMENT)?;
         let fields: [(&str, FormField); 6] = [
@@ -269,7 +269,7 @@ impl EditorWindow for GameSyncWindow {
         Ok(())
     }
 
-    fn on_update(&mut self, _window: &WindowHandle) -> Result<(), String> {
+    fn on_update(&mut self, _window: &WindowHandle) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         if self.project_changed.replace(false) {
             self.documents = None;
             self.stale = true;
@@ -282,7 +282,7 @@ impl EditorWindow for GameSyncWindow {
         Ok(())
     }
 
-    fn on_closed(&mut self, _window: &WindowHandle) -> Result<(), String> {
+    fn on_closed(&mut self, _window: &WindowHandle) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         let events = EditorContext::current()?.events;
         for id in self.subscriptions.drain(..) {
             events.unsubscribe(id);
@@ -295,7 +295,7 @@ fn button(
     gui: &EditorGui<GameSyncWindow>,
     id: &str,
     run: fn(&mut GameSyncWindow, &EditorGui<GameSyncWindow>) -> Result<String, String>,
-) -> Result<(), String> {
+) -> Result<(), acacia_editor_rs::EditorGuiError> {
     gui.on_action(id, move |window, gui, action| {
         if action.event.what() != (UiEventId::Click, UiEventPhase::End) {
             return Ok(());
@@ -314,7 +314,11 @@ fn counted(documents: usize) -> String {
     }
 }
 
-fn set_shown(gui: &EditorGui<GameSyncWindow>, id: &str, text: &str) -> Result<(), String> {
+fn set_shown(
+    gui: &EditorGui<GameSyncWindow>,
+    id: &str,
+    text: &str,
+) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     let Some(presentation) = gui.presentation()? else {
         return Ok(());
     };
@@ -327,7 +331,7 @@ fn set_shown(gui: &EditorGui<GameSyncWindow>, id: &str, text: &str) -> Result<()
 
 impl GameSyncWindow {
     /// Show the lists, once the document is up to take them.
-    fn show(&mut self, gui: &EditorGui<Self>) -> Result<(), String> {
+    fn show(&mut self, gui: &EditorGui<Self>) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         let Some(presentation) = gui.presentation()? else {
             return Ok(());
         };
@@ -335,16 +339,16 @@ impl GameSyncWindow {
             return Ok(());
         }
         self.stale = false;
-        if let Err(message) = self.present(gui) {
-            set_shown(gui, STATUS, &message)?;
+        if let Err(error) = self.present(gui) {
+            set_shown(gui, STATUS, &error.to_string())?;
         }
         Ok(())
     }
 
-    fn present(&mut self, gui: &EditorGui<Self>) -> Result<(), String> {
+    fn present(&mut self, gui: &EditorGui<Self>) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         let documents = match self.documents.take() {
             Some(documents) => documents,
-            None => project_documents().map_err(|error| error.to_string())?,
+            None => project_documents()?,
         };
         let entries = index(&documents);
         let list = self.form.list(&entries).unwrap_or_else(|message| message);
@@ -377,9 +381,9 @@ impl GameSyncWindow {
             (&mut self.form.value, VALUE)
         };
         field.clone_from(&name);
-        set_shown(gui, id, &name)?;
+        set_shown(gui, id, &name).map_err(|error| error.to_string())?;
         self.form.new_name.clear();
-        set_shown(gui, NEW_NAME, "")?;
+        set_shown(gui, NEW_NAME, "").map_err(|error| error.to_string())?;
         Ok(format!("Renamed '{old}' to '{name}' in {}.", counted(written)))
     }
 

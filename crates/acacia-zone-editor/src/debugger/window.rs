@@ -7,7 +7,9 @@ use acacia_editor_protocol::routes::api::{
     EDITOR_APPLICATION_PLAY_INSPECT, EDITOR_APPLICATION_PLAY_INSPECTION_SESSION,
 };
 use acacia_editor_rs::ui::presentation::{UiCollectionField, UiCollectionKey, UiCollectionRecord};
-use acacia_editor_rs::{EditorContext, EditorGui, EditorWindow, EditorWindows, WindowHandle, editor_window};
+use acacia_editor_rs::{
+    EditorContext, EditorGui, EditorWindow, EditorWindowError, EditorWindows, WindowHandle, editor_window,
+};
 use acacia_zone::ZoneLayerMask;
 use serde_json::json;
 
@@ -113,7 +115,7 @@ pub struct ZoneQueryDebuggerWindow {
     dock = "Right"
 )]
 impl EditorWindow for ZoneQueryDebuggerWindow {
-    fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), String> {
+    fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         self.gui = Some(gui.clone());
         self.take_pending_query();
         gui.load(DOCUMENT)?;
@@ -121,12 +123,12 @@ impl EditorWindow for ZoneQueryDebuggerWindow {
         self.refresh()
     }
 
-    fn on_update(&mut self, _window: &WindowHandle) -> Result<(), String> {
+    fn on_update(&mut self, _window: &WindowHandle) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         self.take_pending_query();
         self.refresh()
     }
 
-    fn on_project_changed(&mut self, _window: &WindowHandle) -> Result<(), String> {
+    fn on_project_changed(&mut self, _window: &WindowHandle) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         self.refresh()
     }
 }
@@ -134,8 +136,8 @@ impl EditorWindow for ZoneQueryDebuggerWindow {
 /// Failure opening the Zone Query Debugger window.
 #[derive(Debug, thiserror::Error)]
 pub enum ZoneDebuggerWindowError {
-    #[error("{0}")]
-    EditorCallMessage(String),
+    #[error(transparent)]
+    OpenWindow(#[from] EditorWindowError),
 }
 
 impl ZoneQueryDebuggerWindow {
@@ -144,7 +146,7 @@ impl ZoneQueryDebuggerWindow {
         if let Ok(mut pending) = PENDING_QUERY_REQUEST.lock() {
             *pending = Some(request);
         }
-        EditorWindows::open::<Self>().map_err(ZoneDebuggerWindowError::EditorCallMessage)
+        EditorWindows::open::<Self>().map_err(ZoneDebuggerWindowError::OpenWindow)
     }
 
     fn take_pending_query(&mut self) {
@@ -155,7 +157,7 @@ impl ZoneQueryDebuggerWindow {
         }
     }
 
-    fn refresh(&self) -> Result<(), String> {
+    fn refresh(&self) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         let Some(gui) = &self.gui else {
             return Ok(());
         };

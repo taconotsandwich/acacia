@@ -40,21 +40,20 @@ struct Paint {
     strokes: u32,
 }
 
-fn note(name: &str) -> Result<(), String> {
-    EditorContext::current()?
-        .invoke("fixture.tool", json!({"name": name}))
-        .map(|_| ())
+fn note(name: &str) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+    EditorContext::current()?.invoke("fixture.tool", json!({"name": name}))?;
+    Ok(())
 }
 
 #[editor_tool("fixture.paint", name = "Paint", icon = "assets/icons/paint.png", order = 4)]
 impl EditorTool for Paint {
-    fn is_available(&self) -> Result<bool, String> {
+    fn is_available(&self) -> Result<bool, Box<dyn std::error::Error + Send + Sync>> {
         Ok(EditorContext::current()?
             .invoke("fixture.available", json!(null))?
             .as_bool()
             .unwrap())
     }
-    fn on_enable(&mut self) -> Result<(), String> {
+    fn on_enable(&mut self) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         assert!(
             EditorTools::get_registered_tools()?
                 .iter()
@@ -62,10 +61,13 @@ impl EditorTool for Paint {
         );
         note("enable")
     }
-    fn on_activated(&mut self) -> Result<(), String> {
+    fn on_activated(&mut self) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         note("activate")
     }
-    fn on_pointer(&mut self, event: &ToolPointerEvent) -> Result<ToolResponse, String> {
+    fn on_pointer(
+        &mut self,
+        event: &ToolPointerEvent,
+    ) -> Result<ToolResponse, Box<dyn std::error::Error + Send + Sync>> {
         assert!(event.modifiers.control);
         assert_eq!(event.position, [2.0, 3.0]);
         assert_eq!(event.ray_direction, [0.0, 0.0, -1.0]);
@@ -73,13 +75,13 @@ impl EditorTool for Paint {
         note("pointer")?;
         Ok(ToolResponse::Captured)
     }
-    fn on_key(&mut self, event: &ToolKeyEvent) -> Result<ToolResponse, String> {
+    fn on_key(&mut self, event: &ToolKeyEvent) -> Result<ToolResponse, Box<dyn std::error::Error + Send + Sync>> {
         assert_eq!(event.key, Key::KeyP);
         assert!(event.pressed);
         note("key")?;
         Ok(ToolResponse::Handled)
     }
-    fn on_draw(&mut self, draw: &mut ToolDrawContext) -> Result<(), String> {
+    fn on_draw(&mut self, draw: &mut ToolDrawContext) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         note("draw")?;
         assert_eq!(draw.pixels_to_world([0.0, 0.0, 0.0])?, 0.5);
         draw.line(
@@ -87,12 +89,13 @@ impl EditorTool for Paint {
             [2.0, 3.0, 4.0],
             [0.25, 0.5, 1.0, 1.0],
             true,
-        )
+        )?;
+        Ok(())
     }
-    fn on_will_be_deactivated(&mut self) -> Result<(), String> {
+    fn on_will_be_deactivated(&mut self) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         note("deactivate")
     }
-    fn on_disable(&mut self) -> Result<(), String> {
+    fn on_disable(&mut self) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         note("disable")
     }
 }
@@ -156,12 +159,10 @@ fn tool_instances_run_lifecycle_pointer_key_draw_and_availability() {
             .unwrap(),
         "ignored"
     );
-    assert!(
-        session
-            .call("drawTool", &json!(null))
-            .unwrap_err()
-            .contains("Invalid tool view")
-    );
+    assert!(matches!(
+        session.call("drawTool", &json!(null)),
+        Err(crate::EditorSessionError::DecodeArguments(_))
+    ));
     assert_eq!(
         session.call("drawTool", &view()).unwrap(),
         json!([{
@@ -202,12 +203,10 @@ fn a_tool_that_fails_enable_has_no_executable_instance() {
     assert_eq!(failures.len(), 1);
     assert!(failures[0].contains("enable refused"));
     assert_eq!(session.call("hasTool", &json!("fixture.paint")).unwrap(), false);
-    assert!(
-        session
-            .call("activateTool", &json!("fixture.paint"))
-            .unwrap_err()
-            .contains("not enabled")
-    );
+    assert!(matches!(
+        session.call("activateTool", &json!("fixture.paint")),
+        Err(crate::EditorSessionError::ToolNotEnabled { id }) if id == "fixture.paint"
+    ));
     assert!(session.shutdown().is_empty());
 }
 

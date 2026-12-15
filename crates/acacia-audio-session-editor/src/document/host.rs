@@ -8,10 +8,7 @@ use base64::{Engine as _, engine::general_purpose::STANDARD as BASE64};
 use super::DocumentError;
 
 fn invoke(route: &str, arguments: Value) -> Result<Value, DocumentError> {
-    EditorContext::current()
-        .map_err(DocumentError::Editor)?
-        .invoke(route, arguments)
-        .map_err(DocumentError::Editor)
+    Ok(EditorContext::current()?.invoke(route, arguments)?)
 }
 
 fn text_reply(route: &'static str, reply: Value) -> Result<String, DocumentError> {

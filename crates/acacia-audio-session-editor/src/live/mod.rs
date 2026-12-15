@@ -1,6 +1,7 @@
 use std::fmt;
 
 use acacia_audio::AudioInspectionError;
+use acacia_editor_rs::EditorContextError;
 
 mod client;
 mod link;
@@ -17,7 +18,13 @@ pub enum LiveError {
     SessionUnavailable,
     InvalidSessionId { raw: String, source: uuid::Error },
     Inspection(AudioInspectionError),
-    Editor(String),
+    EditorContext(EditorContextError),
+}
+
+impl From<EditorContextError> for LiveError {
+    fn from(error: EditorContextError) -> Self {
+        Self::EditorContext(error)
+    }
 }
 
 impl From<std::io::Error> for LiveError {
@@ -46,7 +53,7 @@ impl fmt::Display for LiveError {
                 write!(f, "Invalid Play inspection session id '{raw}': {source}")
             }
             Self::Inspection(error) => write!(f, "{error}"),
-            Self::Editor(message) => write!(f, "{message}"),
+            Self::EditorContext(error) => write!(f, "{error}"),
         }
     }
 }
@@ -57,6 +64,7 @@ impl std::error::Error for LiveError {
             Self::ThreadSpawn(error) => Some(error),
             Self::InvalidSessionId { source, .. } => Some(source),
             Self::Inspection(error) => Some(error),
+            Self::EditorContext(error) => Some(error),
             _ => None,
         }
     }

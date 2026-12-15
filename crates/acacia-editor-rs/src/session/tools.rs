@@ -3,10 +3,10 @@ use std::{cell::RefCell, rc::Rc};
 use acacia_script_rs::editor::EditorDeclarationKind;
 use serde_json::{Value, json};
 
-use super::catch_callback;
+use super::{catch_callback, catch_panic};
 use crate::{
-    EditorTool, ToolDrawContext, ToolKeyEvent, ToolPointerEvent, ToolResponse, plugins::PluginScope,
-    tool::EDITOR_TOOL_FACTORIES,
+    EditorSessionError, EditorTool, ToolDrawContext, ToolKeyEvent, ToolPointerEvent, ToolResponse,
+    plugins::PluginScope, tool::EDITOR_TOOL_FACTORIES,
 };
 
 #[derive(Clone)]
@@ -25,14 +25,23 @@ struct State {
 #[derive(Default)]
 pub(super) struct Tools(RefCell<State>);
 
-fn call<T>(entry: &Entry, callback: impl FnOnce(&mut dyn EditorTool) -> Result<T, String>) -> Result<T, String> {
-    catch_callback(|| {
-        let mut tool = entry
-            .tool
-            .try_borrow_mut()
-            .map_err(|_| format!("Editor tool '{}' is already in a callback", entry.id))?;
-        callback(tool.as_mut())
-    })
+fn call<T>(
+    entry: &Entry,
+    callback: impl FnOnce(&mut dyn EditorTool) -> Result<T, Box<dyn std::error::Error + Send + Sync>>,
+) -> Result<T, EditorSessionError> {
+    catch_panic(
+        || {
+            let mut tool = entry
+                .tool
+                .try_borrow_mut()
+                .map_err(|_| EditorSessionError::CallbackReentered {
+                    kind: "editor tool",
+                    id: entry.id.to_owned(),
+                })?;
+            callback(tool.as_mut()).map_err(EditorSessionError::Callback)
+        },
+        EditorSessionError::CallbackPanicked,
+    )
 }
 
 impl Tools {
@@ -67,7 +76,7 @@ impl Tools {
             }
             let created = catch_callback(|| {
                 let mut tool = (factory.create)();
-                tool.on_enable()?;
+                tool.on_enable().map_err(|error| error.to_string())?;
                 Ok(Entry {
                     id: factory.id,
                     tool: Rc::new(RefCell::new(tool)),
@@ -91,21 +100,21 @@ impl Tools {
         self.0.borrow().entries.iter().any(|entry| entry.id == id)
     }
 
-    pub(super) fn available(&self, id: &str) -> Result<bool, String> {
+    pub(super) fn available(&self, id: &str) -> Result<bool, EditorSessionError> {
         call(&self.entry(id)?, |tool| tool.is_available())
     }
 
-    fn entry(&self, id: &str) -> Result<Entry, String> {
+    fn entry(&self, id: &str) -> Result<Entry, EditorSessionError> {
         self.0
             .borrow()
             .entries
             .iter()
             .find(|entry| entry.id == id)
             .cloned()
-            .ok_or_else(|| format!("Editor tool '{id}' is not enabled"))
+            .ok_or_else(|| EditorSessionError::ToolNotEnabled { id: id.to_owned() })
     }
 
-    pub(super) fn activate(&self, id: &str) -> Result<bool, String> {
+    pub(super) fn activate(&self, id: &str) -> Result<bool, EditorSessionError> {
         let previous = self.0.borrow_mut().active.take();
         if let Some(previous) = previous {
             call(&previous, |tool| tool.on_will_be_deactivated())?;
@@ -118,7 +127,7 @@ impl Tools {
             return Ok(false);
         }
         if !self.0.borrow().enabled {
-            return Err("The Rust editor tools have unloaded".into());
+            return Err(EditorSessionError::ToolsUnloaded);
         }
         self.0.borrow_mut().active = Some(entry.clone());
         if let Err(error) = call(&entry, |tool| tool.on_activated()) {
@@ -146,11 +155,12 @@ impl Tools {
         }
     }
 
-    pub(super) fn pointer(&self, arguments: &Value) -> Result<Value, String> {
+    pub(super) fn pointer(&self, arguments: &Value) -> Result<Value, EditorSessionError> {
         let Some(entry) = self.active() else {
             return Ok(json!(ToolResponse::Ignored));
         };
-        let event: ToolPointerEvent = serde_json::from_value(arguments.clone()).map_err(|error| error.to_string())?;
+        let event: ToolPointerEvent =
+            serde_json::from_value(arguments.clone()).map_err(EditorSessionError::DecodeArguments)?;
         let response = call(&entry, |tool| tool.on_pointer(&event))?;
         Ok(json!(if self.is_active(&entry) {
             response
@@ -159,7 +169,7 @@ impl Tools {
         }))
     }
 
-    pub(super) fn key(&self, arguments: &Value) -> Result<Value, String> {
+    pub(super) fn key(&self, arguments: &Value) -> Result<Value, EditorSessionError> {
         let Some(entry) = self.active() else {
             return Ok(json!(ToolResponse::Ignored));
         };
@@ -168,8 +178,11 @@ impl Tools {
         };
         let event = ToolKeyEvent {
             key,
-            pressed: arguments["pressed"].as_bool().ok_or("Missing tool key state")?,
-            modifiers: serde_json::from_value(arguments["modifiers"].clone()).map_err(|error| error.to_string())?,
+            pressed: arguments["pressed"]
+                .as_bool()
+                .ok_or(EditorSessionError::MissingArgument { name: "tool key state" })?,
+            modifiers: serde_json::from_value(arguments["modifiers"].clone())
+                .map_err(EditorSessionError::DecodeArguments)?,
         };
         let response = call(&entry, |tool| tool.on_key(&event))?;
         Ok(json!(if self.is_active(&entry) {
@@ -179,11 +192,11 @@ impl Tools {
         }))
     }
 
-    pub(super) fn draw(&self, view: &Value) -> Result<Value, String> {
+    pub(super) fn draw(&self, view: &Value) -> Result<Value, EditorSessionError> {
         let Some(entry) = self.active() else {
             return Ok(json!([]));
         };
-        let mut drawing = ToolDrawContext::new(view)?;
+        let mut drawing = ToolDrawContext::new(view).map_err(EditorSessionError::DecodeArguments)?;
         call(&entry, |tool| tool.on_draw(&mut drawing))?;
         Ok(if self.is_active(&entry) {
             drawing.finish()

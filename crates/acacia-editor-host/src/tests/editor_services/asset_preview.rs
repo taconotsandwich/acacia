@@ -55,7 +55,7 @@ impl LinkedEditors for RecordingPreviews {
         BTreeSet::from([PLUGIN])
     }
 
-    fn declarations(&self, _plugins: &BTreeSet<String>) -> Result<Value, String> {
+    fn declarations(&self, _plugins: &BTreeSet<String>) -> Result<Value, acacia_editor_rs::LinkedEditorError> {
         Ok(json!({
             "assetPreviewProviders": [{
                 "id": PROVIDER,
@@ -72,7 +72,7 @@ impl LinkedEditors for RecordingPreviews {
         _project: Option<&Path>,
         _state: &Value,
         _host: Box<dyn Fn(acacia_editor_rs::native::HostRequest) -> Result<Value, String>>,
-    ) -> Result<Value, String> {
+    ) -> Result<Value, acacia_editor_rs::LinkedEditorError> {
         self.running.set(true);
         Ok(json!([]))
     }
@@ -81,7 +81,7 @@ impl LinkedEditors for RecordingPreviews {
         self.running.get()
     }
 
-    fn call(&self, operation: &str, arguments: &Value) -> Result<Value, String> {
+    fn call(&self, operation: &str, arguments: &Value) -> Result<Value, acacia_editor_rs::LinkedEditorError> {
         if !operation.starts_with("assetPreview") {
             return Ok(if operation == "windowCapture" {
                 self.calls.borrow_mut().push((operation.to_owned(), arguments.clone()));
@@ -98,15 +98,21 @@ impl LinkedEditors for RecordingPreviews {
         match self.answers.borrow_mut().pop_front() {
             None => Ok(json!({ "request": request, "status": "pending" })),
             Some(Answer::Ready(detail)) => Ok(json!({ "request": request, "status": "ready", "detail": detail })),
-            Some(Answer::Fail(error)) => Err(error.to_owned()),
+            Some(Answer::Fail(error)) => Err(acacia_editor_rs::LinkedEditorError::EditorSession(
+                acacia_editor_rs::EditorSessionError::Callback(error.into()),
+            )),
             Some(Answer::ReadyFor(other, detail)) => {
                 Ok(json!({ "request": other, "status": "ready", "detail": detail }))
             }
         }
     }
 
-    fn package_asset(&self, _plugins: &BTreeSet<String>, uri: &str) -> Result<&'static [u8], String> {
-        Err(format!("no asset {uri}"))
+    fn package_asset(
+        &self,
+        _plugins: &BTreeSet<String>,
+        uri: &str,
+    ) -> Result<&'static [u8], acacia_editor_rs::PackageAssetError> {
+        Err(acacia_editor_rs::PackageAssetError::NotEmbedded { uri: uri.to_owned() })
     }
 
     fn shutdown(&self) -> Value {

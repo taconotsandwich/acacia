@@ -2,7 +2,7 @@ use std::collections::BTreeSet;
 
 use serde_json::Value;
 
-use crate::native::HostRequest;
+use crate::{LinkedEditorError, PackageAssetError, native::HostRequest};
 
 /// The package editors linked into an editor, as its host runs them in
 /// process. An editor that links package editor crates hands the host its
@@ -13,7 +13,7 @@ pub trait LinkedEditors {
     fn plugins(&self) -> BTreeSet<&'static str>;
 
     /// The declaration document of the chosen linked `plugins`.
-    fn declarations(&self, plugins: &BTreeSet<String>) -> Result<Value, String>;
+    fn declarations(&self, plugins: &BTreeSet<String>) -> Result<Value, LinkedEditorError>;
 
     /// Starts a session of the chosen linked `plugins` for the open
     /// `project`: stages the saved window `state`, runs the load hooks,
@@ -25,16 +25,16 @@ pub trait LinkedEditors {
         project: Option<&std::path::Path>,
         state: &Value,
         host: Box<dyn Fn(HostRequest) -> Result<Value, String>>,
-    ) -> Result<Value, String>;
+    ) -> Result<Value, LinkedEditorError>;
 
     fn is_running(&self) -> bool;
 
     /// Performs one operation of the running session.
-    fn call(&self, operation: &str, arguments: &Value) -> Result<Value, String>;
+    fn call(&self, operation: &str, arguments: &Value) -> Result<Value, LinkedEditorError>;
 
     /// The asset `package://<package>/<path>` that one of the chosen linked
     /// `plugins` embeds.
-    fn package_asset(&self, plugins: &BTreeSet<String>, uri: &str) -> Result<&'static [u8], String>;
+    fn package_asset(&self, plugins: &BTreeSet<String>, uri: &str) -> Result<&'static [u8], PackageAssetError>;
 
     /// Runs the unload hooks and retires every window, tool and inspector.
     /// Returns the failures they reported.

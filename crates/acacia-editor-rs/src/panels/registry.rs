@@ -1,5 +1,5 @@
 use super::*;
-use crate::native::GuiTarget;
+use crate::{EditorSessionError, native::GuiTarget, session::catch_panic};
 use acacia_script_rs::editor::{EDITOR_DECLARATIONS, EditorDeclarationKind, document::ordered_declarations};
 use std::{cell::Cell, collections::BTreeMap};
 
@@ -65,14 +65,14 @@ impl Panels {
             stopped: Cell::new(false),
         }
     }
-    pub fn register(&self, descriptor: EditorOverlayDeclaration, create: Factory) -> Result<(), String> {
+    pub fn register(&self, descriptor: EditorOverlayDeclaration, create: Factory) -> Result<(), EditorOverlayError> {
         self.context.check_active()?;
         if self.stopped.get() || descriptor.id.trim().is_empty() || descriptor.id.trim() != descriptor.id {
-            return Err("Invalid editor overlay registration".into());
+            return Err(EditorOverlayError::InvalidRegistration);
         }
         let mut registrations = self.overlays.borrow_mut();
         if registrations.contains_key(&descriptor.id) {
-            return Err("An overlay with this id is already registered".into());
+            return Err(EditorOverlayError::DuplicateOverlayId { id: descriptor.id });
         }
         registrations.insert(descriptor.id.clone(), Registration { descriptor, create });
         Ok(())
@@ -84,18 +84,21 @@ impl Panels {
             .map(|entry| entry.descriptor.clone())
             .collect()
     }
-    pub(super) fn change(&self, callback: impl FnOnce() -> Result<(), String>) -> Result<(), String> {
+    pub(super) fn change(
+        &self,
+        callback: impl FnOnce() -> Result<(), EditorSessionError>,
+    ) -> Result<(), EditorSessionError> {
         if self.stopped.get() {
-            return Err("The Rust panel session has unloaded".into());
+            return Err(EditorSessionError::SessionUnloaded);
         }
         if self.changing.replace(true) {
-            return Err("The editor panel lifecycle is already running".into());
+            return Err(EditorSessionError::LifecycleReentered { kind: "editor panel" });
         }
-        let result = catch_callback(callback);
+        let result = catch_panic(callback, EditorSessionError::CallbackPanicked);
         self.changing.set(false);
         result
     }
-    pub(super) fn open(&self, viewport: &str) -> Result<(), String> {
+    pub(super) fn open(&self, viewport: &str) -> Result<(), EditorSessionError> {
         if self.viewports.borrow().contains_key(viewport) {
             return Ok(());
         }
@@ -126,9 +129,9 @@ impl Panels {
                 failures.push(format!("Rust overlay '{id}': {error}"));
             }
         }
-        acacia_editor_protocol::join_failures(failures).map_err(|error| error.to_string())
+        Ok(acacia_editor_protocol::join_failures(failures)?)
     }
-    pub(super) fn close(&self, viewport: &str) -> Result<(), String> {
+    pub(super) fn close(&self, viewport: &str) -> Result<(), EditorSessionError> {
         let panels = self.viewports.borrow_mut().remove(viewport).unwrap_or_default();
         let mut failures = vec![];
         for panel in panels.into_iter().rev() {
@@ -141,9 +144,9 @@ impl Panels {
                 .err(),
             );
         }
-        acacia_editor_protocol::join_failures(failures).map_err(|error| error.to_string())
+        Ok(acacia_editor_protocol::join_failures(failures)?)
     }
-    pub(super) fn show(&self, path: Option<&str>) -> Result<(), String> {
+    pub(super) fn show(&self, path: Option<&str>) -> Result<(), EditorSessionError> {
         if self.shown.borrow().as_ref().is_some_and(|panel| matches!(&panel.surface.target, GuiTarget::SettingsPage { path: current } if Some(current.as_str()) == path)) { return Ok(()); }
         let factory = path
             .map(|path| {
@@ -151,7 +154,10 @@ impl Panels {
                     .get(path)
                     .copied()
                     .flatten()
-                    .ok_or_else(|| format!("No executable Rust settings page for '{path}'"))
+                    .ok_or_else(|| EditorSessionError::MissingHandler {
+                        kind: "settings page",
+                        id: path.to_owned(),
+                    })
             })
             .transpose()?;
         let old = self.shown.borrow_mut().take();
@@ -176,7 +182,7 @@ impl Panels {
             })();
             failures.extend(result.err());
         }
-        acacia_editor_protocol::join_failures(failures).map_err(|error| error.to_string())
+        Ok(acacia_editor_protocol::join_failures(failures)?)
     }
     pub fn retire(&self) -> Vec<String> {
         if self.stopped.replace(true) {
@@ -185,9 +191,9 @@ impl Panels {
         let mut failures = vec![];
         let ids: Vec<_> = self.viewports.borrow().keys().cloned().collect();
         for id in ids {
-            failures.extend(self.close(&id).err());
+            failures.extend(self.close(&id).err().map(|error| error.to_string()));
         }
-        failures.extend(self.show(None).err());
+        failures.extend(self.show(None).err().map(|error| error.to_string()));
         for (_, entry) in std::mem::take(&mut *self.overlays.borrow_mut()) {
             failures.extend(
                 catch_callback(|| {

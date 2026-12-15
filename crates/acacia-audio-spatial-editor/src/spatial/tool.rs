@@ -6,7 +6,10 @@
 //! View guide's (`super::world_view`), drawn whatever tool is active.
 
 use acacia_editor_protocol::viewport::ToolShape;
-use acacia_editor_rs::{EditorTool, ToolDrawContext, ToolPointerEvent, ToolPointerPhase, ToolResponse, editor_tool};
+use acacia_editor_rs::{
+    EditorContextError, EditorTool, ToolDrawContext, ToolDrawError, ToolPointerEvent, ToolPointerPhase, ToolResponse,
+    editor_tool,
+};
 use glam::Vec3;
 
 use super::{
@@ -83,7 +86,7 @@ impl SpatialTool {
             .collect()
     }
 
-    fn take_handle(&mut self, ray: Ray) -> Result<ToolResponse, String> {
+    fn take_handle(&mut self, ray: Ray) -> Result<ToolResponse, EditorContextError> {
         let Some(selected) = scene::selected()? else {
             return Ok(ToolResponse::Ignored);
         };
@@ -111,14 +114,17 @@ impl SpatialTool {
     dimensions = ["2d", "3d"]
 )]
 impl EditorTool for SpatialTool {
-    fn on_pointer(&mut self, event: &ToolPointerEvent) -> Result<ToolResponse, String> {
+    fn on_pointer(
+        &mut self,
+        event: &ToolPointerEvent,
+    ) -> Result<ToolResponse, Box<dyn std::error::Error + Send + Sync>> {
         let Some(ray) = Ray::new(event.ray_origin, event.ray_direction) else {
             return Ok(ToolResponse::Ignored);
         };
         self.eye = Some(ray.origin());
         match event.phase {
             ToolPointerPhase::Move => Ok(ToolResponse::Ignored),
-            ToolPointerPhase::Down => self.take_handle(ray),
+            ToolPointerPhase::Down => Ok(self.take_handle(ray)?),
             ToolPointerPhase::Drag => {
                 let Some(grab) = &mut self.grab else {
                     return Ok(ToolResponse::Ignored);
@@ -139,7 +145,7 @@ impl EditorTool for SpatialTool {
         }
     }
 
-    fn on_draw(&mut self, draw: &mut ToolDrawContext) -> Result<(), String> {
+    fn on_draw(&mut self, draw: &mut ToolDrawContext) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         let Some(selected) = scene::selected()? else {
             return Ok(());
         };
@@ -175,13 +181,13 @@ impl EditorTool for SpatialTool {
         Ok(())
     }
 
-    fn on_will_be_deactivated(&mut self) -> Result<(), String> {
+    fn on_will_be_deactivated(&mut self) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         self.grab = None;
         Ok(())
     }
 }
 
-fn draw_shape(draw: &mut ToolDrawContext, shape: ToolShape) -> Result<(), String> {
+fn draw_shape(draw: &mut ToolDrawContext, shape: ToolShape) -> Result<(), ToolDrawError> {
     match shape {
         ToolShape::Line {
             from,

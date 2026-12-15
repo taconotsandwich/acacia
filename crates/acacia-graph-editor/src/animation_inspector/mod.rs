@@ -4,7 +4,7 @@
 
 use std::time::Duration;
 
-use acacia_editor_rs::{EditorGui, EditorWindow, EditorWindows, WindowHandle, editor_window};
+use acacia_editor_rs::{EditorGui, EditorGuiError, EditorWindow, EditorWindows, WindowHandle, editor_window};
 
 pub mod model;
 
@@ -40,7 +40,7 @@ impl AnimationInspector {
     fn with_routes(
         &mut self,
         act: impl FnOnce(&mut AnimationInspection, InspectorRoutes<'_>) -> Result<(), AnimationInspectorError>,
-    ) -> Result<(), String> {
+    ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         self.core.with_routes(act, Self::lines)
     }
 
@@ -71,7 +71,7 @@ fn on_rows(
     prefix: &str,
     count: usize,
     rows: fn(&AnimationInspection) -> &[AnimationRow],
-) -> Result<(), String> {
+) -> Result<(), EditorGuiError> {
     for index in 0..count {
         on_click(gui, format!("{prefix}-{index}"), move |window| {
             window.with_routes(|inspection, routes| {
@@ -85,11 +85,11 @@ fn on_rows(
 
 #[editor_window(id = "acacia.animation.inspector", title = "Animation Inspector", dock = "Right")]
 impl EditorWindow for AnimationInspector {
-    fn on_enable(&mut self, window: &WindowHandle) -> Result<(), String> {
+    fn on_enable(&mut self, window: &WindowHandle) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         InspectorWindowCore::<Self, AnimationInspection>::on_enable(window, REFRESH)
     }
 
-    fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), String> {
+    fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         gui.load(DOCUMENT)?;
         on_click(gui, "preview-open".to_owned(), |window| {
             window.with_routes(AnimationInspection::open_preview)
@@ -119,7 +119,7 @@ impl EditorWindow for AnimationInspector {
         Ok(())
     }
 
-    fn on_update(&mut self, _: &WindowHandle) -> Result<(), String> {
+    fn on_update(&mut self, _: &WindowHandle) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         self.with_routes(AnimationInspection::refresh)
     }
 }

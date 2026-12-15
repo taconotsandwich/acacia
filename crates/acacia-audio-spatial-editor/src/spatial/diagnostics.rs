@@ -69,22 +69,32 @@ pub(crate) struct SpatialNodeRecord {
 }
 
 /// Failure while reading the active open editor world to diagnose spatial audio nodes.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Debug)]
 pub enum SpatialDiagnosticsError {
-    ReadWorld(String),
-    ReadWorldPose { node_id: String, reason: String },
+    ReadWorld(acacia_editor_rs::EditorContextError),
+    ReadWorldPose {
+        node_id: String,
+        source: acacia_editor_rs::EditorContextError,
+    },
 }
 
 impl fmt::Display for SpatialDiagnosticsError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::ReadWorld(message) => write!(f, "{message}"),
-            Self::ReadWorldPose { reason, .. } => write!(f, "{reason}"),
+            Self::ReadWorld(source) => write!(f, "{source}"),
+            Self::ReadWorldPose { source, .. } => write!(f, "{source}"),
         }
     }
 }
 
-impl std::error::Error for SpatialDiagnosticsError {}
+impl std::error::Error for SpatialDiagnosticsError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::ReadWorld(source) => Some(source),
+            Self::ReadWorldPose { source, .. } => Some(source),
+        }
+    }
+}
 
 /// Validates all `AudioRoom` and `AudioPortal` nodes in the active open editor world.
 pub fn diagnose_open_world() -> Result<Vec<SpatialDiagnostic>, SpatialDiagnosticsError> {
@@ -96,9 +106,9 @@ pub fn diagnose_open_world() -> Result<Vec<SpatialDiagnostic>, SpatialDiagnostic
             .iter()
             .any(|attached| attached.component == ROOM || attached.component == PORTAL);
         let pose = if relevant {
-            scene::world_pose_of(&node.node).map_err(|reason| SpatialDiagnosticsError::ReadWorldPose {
+            scene::world_pose_of(&node.node).map_err(|source| SpatialDiagnosticsError::ReadWorldPose {
                 node_id: node.node.clone(),
-                reason,
+                source,
             })?
         } else {
             None

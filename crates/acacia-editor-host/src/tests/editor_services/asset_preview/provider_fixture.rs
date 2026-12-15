@@ -37,21 +37,24 @@ struct SwatchPreview {
     extensions = [".wavefixture", ".acaciadata"]
 )]
 impl AssetPreviewProvider for SwatchPreview {
-    fn open(&mut self, request: &AssetPreviewRequest) -> Result<AssetPreviewAnswer, String> {
+    fn open(
+        &mut self,
+        request: &AssetPreviewRequest,
+    ) -> Result<AssetPreviewAnswer, Box<dyn std::error::Error + Send + Sync>> {
         let data_type = request.asset.data_type.as_deref().unwrap_or("none");
         log(format!(
             "open:{}:{}:{data_type}",
             request.request, request.asset.id
         ));
         if request.asset.id == "broken" {
-            return Err("no decoder".to_owned());
+            return Err("no decoder".into());
         }
         self.opened
             .push_back((request.request, request.asset.id.clone()));
         Ok(AssetPreviewAnswer::pending(request.request))
     }
 
-    fn poll(&mut self, request: u64) -> Result<AssetPreviewAnswer, String> {
+    fn poll(&mut self, request: u64) -> Result<AssetPreviewAnswer, Box<dyn std::error::Error + Send + Sync>> {
         log(format!("poll:{request}"));
         Ok(match self.opened.pop_front() {
             Some((opened, asset)) => {
@@ -61,7 +64,7 @@ impl AssetPreviewProvider for SwatchPreview {
         })
     }
 
-    fn release(&mut self, request: u64) -> Result<(), String> {
+    fn release(&mut self, request: u64) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         log(format!("release:{request}"));
         Ok(())
     }

@@ -111,6 +111,14 @@ pub enum ManagedEditorLoadError {
     Utf8(#[from] std::str::Utf8Error),
     #[error(transparent)]
     Declaration(#[from] acacia_script_manifest::editor::DeclarationError),
+    #[error(transparent)]
+    LinkedEditor(#[from] acacia_editor_rs::LinkedEditorError),
+    #[error(transparent)]
+    EditorImage(#[from] acacia_editor_rs::EditorImageError),
+    #[error(transparent)]
+    RustEditorCall(#[from] RustEditorCallError),
+    #[error("The Rust editor image does not match its declaration artifact")]
+    DeclarationArtifactMismatch,
     #[error("project editor declarations could not be loaded: {0}")]
     Project(String),
     #[error(transparent)]

@@ -183,7 +183,7 @@ pub fn bus_reference_diagnostics<'a>(field: &str, buses: impl IntoIterator<Item 
 /// The project's buses as the runtime numbers them. A project with no mixer
 /// settings has only Master.
 pub fn project_buses() -> Result<Vec<AudioBusEntry>, super::DocumentError> {
-    let context = EditorContext::current().map_err(super::DocumentError::Editor)?;
+    let context = EditorContext::current().map_err(super::DocumentError::EditorContext)?;
     let root = context.project_root().ok_or(super::DocumentError::NoProjectOpen)?;
     let path = root.join(MIXER_SETTINGS_PATH);
     if !path.exists() {
@@ -194,7 +194,7 @@ pub fn project_buses() -> Result<Vec<AudioBusEntry>, super::DocumentError> {
 
 /// The buses the project's mixer settings declare, Master aside.
 pub fn project_bus_names() -> Result<Vec<String>, super::DocumentError> {
-    let context = EditorContext::current().map_err(super::DocumentError::Editor)?;
+    let context = EditorContext::current().map_err(super::DocumentError::EditorContext)?;
     let root = context.project_root().ok_or(super::DocumentError::NoProjectOpen)?;
     let config = match std::fs::read(root.join(MIXER_SETTINGS_PATH)) {
         Ok(bytes) => {

@@ -6,7 +6,11 @@ use acacia_editor_rs::{
 struct Range;
 #[field_drawer(drawer_attributes::RangeSlider)]
 impl FieldDrawer for Range {
-    fn create_field_gui(&mut self, gui: &EditorGui<Self>, field: &FieldHandle) -> Result<(), String> {
+    fn create_field_gui(
+        &mut self,
+        gui: &EditorGui<Self>,
+        field: &FieldHandle,
+    ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         if field.component() != "script://Rust/drawer_game::Turret"
             || field.path() != "arc"
             || field.display_name() != "Arc"
@@ -34,14 +38,19 @@ impl FieldDrawer for Range {
                 }
             }
             Ok(())
-        })
+        })?;
+        Ok(())
     }
 }
 #[derive(Default)]
 struct Later;
 #[field_drawer(drawer_attributes::Alternate)]
 impl FieldDrawer for Later {
-    fn create_field_gui(&mut self, _: &EditorGui<Self>, _: &FieldHandle) -> Result<(), String> {
+    fn create_field_gui(
+        &mut self,
+        _: &EditorGui<Self>,
+        _: &FieldHandle,
+    ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         Err("A later attribute must not win".into())
     }
 }

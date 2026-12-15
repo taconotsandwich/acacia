@@ -71,7 +71,7 @@ struct Shown {
 
 #[editor_window(id = "acacia-audio.clip-audition", title = "Clip Audition", category = "Audio")]
 impl EditorWindow for ClipAuditionWindow {
-    fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), String> {
+    fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         self.gui = Some(gui.clone());
         gui.load(DOCUMENT)?;
         for (id, action) in [
@@ -130,7 +130,7 @@ impl EditorWindow for ClipAuditionWindow {
         Ok(())
     }
 
-    fn on_update(&mut self, _window: &WindowHandle) -> Result<(), String> {
+    fn on_update(&mut self, _window: &WindowHandle) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         let status = audition_status();
         self.follow(status.clip.as_ref());
         match self.waveforms.poll() {
@@ -151,7 +151,7 @@ impl EditorWindow for ClipAuditionWindow {
         Ok(())
     }
 
-    fn on_closed(&mut self, _window: &WindowHandle) -> Result<(), String> {
+    fn on_closed(&mut self, _window: &WindowHandle) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         self.waveforms.cancel();
         if let Some(subscription) = self.subscription.take() {
             EditorContext::current()?.events.unsubscribe(subscription);
@@ -287,7 +287,7 @@ impl ClipAuditionWindow {
     }
 
     /// Write what has changed. A document mounted again starts with nothing.
-    fn present(&mut self, status: &AuditionStatus) -> Result<(), String> {
+    fn present(&mut self, status: &AuditionStatus) -> Result<(), acacia_editor_rs::EditorGuiError> {
         let Some(gui) = self.gui.clone() else {
             return Ok(());
         };

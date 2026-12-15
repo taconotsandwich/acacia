@@ -4,8 +4,8 @@
 use std::collections::HashMap;
 use std::str::FromStr;
 
-use acacia_editor_rs::EditorGui;
 use acacia_editor_rs::ui::{UiDocumentInstanceId, UiEventId, UiEventPhase};
+use acacia_editor_rs::{EditorGui, EditorGuiError, UiPresentationError};
 
 use acacia_audio_session_editor::document::action_text;
 
@@ -21,7 +21,7 @@ impl Bindings {
         &mut self,
         gui: &EditorGui<W>,
         now: impl IntoIterator<Item = (&'static str, String)>,
-    ) -> Result<(), String> {
+    ) -> Result<(), UiPresentationError> {
         let Some(presentation) = gui.presentation()? else {
             return Ok(());
         };
@@ -50,7 +50,7 @@ pub(super) fn on_click<W: 'static>(
     gui: &EditorGui<W>,
     id: &'static str,
     run: impl Fn(&mut W) + 'static,
-) -> Result<(), String> {
+) -> Result<(), EditorGuiError> {
     gui.on_action(id, move |window, _, action| {
         if action.event.what() == (UiEventId::Click, UiEventPhase::End) {
             run(window);
@@ -64,9 +64,9 @@ pub(super) fn on_field<W: 'static>(
     gui: &EditorGui<W>,
     id: &'static str,
     field: fn(&mut W) -> &mut String,
-) -> Result<(), String> {
+) -> Result<(), EditorGuiError> {
     gui.on_action(id, move |window, _, action| {
-        if let Some(text) = action_text(&action).map_err(|error| error.to_string())? {
+        if let Some(text) = action_text(&action)? {
             *field(window) = text;
         }
         Ok(())

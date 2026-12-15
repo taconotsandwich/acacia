@@ -1,23 +1,28 @@
 use super::*;
 use crate::{
+    EditorSessionError,
     native::{GuiTarget, HostRequest, PresentationOperation},
-    session::catch_callback,
+    session::{catch_callback, catch_panic},
 };
 use std::collections::BTreeMap;
 
 impl Inspectors {
-    pub fn call(&self, operation: &str, arguments: &Value) -> Result<Value, String> {
+    pub fn call(&self, operation: &str, arguments: &Value) -> Result<Value, EditorSessionError> {
         match operation {
             "componentHook" => {
-                let key = arguments["componentType"].as_str().ok_or("Missing component type")?;
+                let key = arguments["componentType"]
+                    .as_str()
+                    .ok_or(EditorSessionError::MissingArgument { name: "component type" })?;
                 let code = self.component(key)?;
-                catch_callback(|| code.run(arguments))
+                catch_panic(|| code.run(arguments), EditorSessionError::CallbackPanicked)
             }
-            "inspectorShow" => self.show(serde_json::from_value(arguments.clone()).map_err(|error| error.to_string())?),
+            "inspectorShow" => {
+                self.show(serde_json::from_value(arguments.clone()).map_err(EditorSessionError::DecodeArguments)?)
+            }
             "inspectorFailures" => Ok(json!(std::mem::take(&mut *self.failures.borrow_mut()))),
             "inspectorOwns" => {
                 let target: GuiTarget =
-                    serde_json::from_value(arguments["owner"].clone()).map_err(|error| error.to_string())?;
+                    serde_json::from_value(arguments["owner"].clone()).map_err(EditorSessionError::DecodeArguments)?;
                 let GuiTarget::Inspector { section } = target else {
                     return Ok(json!(false));
                 };
@@ -30,7 +35,7 @@ impl Inspectors {
             }
             "inspectorPresent" => {
                 let canvases: BTreeMap<String, u64> =
-                    serde_json::from_value(arguments.clone()).map_err(|error| error.to_string())?;
+                    serde_json::from_value(arguments.clone()).map_err(EditorSessionError::DecodeArguments)?;
                 for (id, canvas) in canvases {
                     let entry = self.shown.borrow().get(&id).cloned();
                     if let Some(entry) = entry {
@@ -40,7 +45,9 @@ impl Inspectors {
                 }
                 Ok(Value::Null)
             }
-            _ => Err(format!("Unknown Rust inspector operation '{operation}'")),
+            _ => Err(EditorSessionError::UnknownOperation {
+                operation: operation.to_owned(),
+            }),
         }
     }
     fn present(&self, entry: &registry::Entry, canvas: u64) -> Vec<String> {
@@ -53,13 +60,16 @@ impl Inspectors {
         crate::gui::read_actions(
             &entry.gui,
             |cursor| {
-                serde_json::from_value(self.context.transport(HostRequest::Presentation {
-                    owner: entry.surface.target.clone(),
-                    instance: entry.surface.instance,
-                    canvas,
-                    operation: PresentationOperation::ReadActions { cursor },
-                })?)
-                .map_err(|error| error.to_string())
+                let value = self
+                    .context
+                    .transport(HostRequest::Presentation {
+                        owner: entry.surface.target.clone(),
+                        instance: entry.surface.instance,
+                        canvas,
+                        operation: PresentationOperation::ReadActions { cursor },
+                    })
+                    .map_err(|error| error.to_string())?;
+                serde_json::from_value(value).map_err(|error| error.to_string())
             },
             || entry.surface.active.get() && entry.gui.canvas.get() == canvas,
             |action| {

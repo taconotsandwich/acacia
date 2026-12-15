@@ -101,27 +101,32 @@ pub struct ZoneProfileWindow {
     opens = [("acacia.zone.zoneprofile", "acaciadata", 0)]
 )]
 impl EditorWindow for ZoneProfileWindow {
-    fn on_enable(&mut self, _window: &WindowHandle) -> Result<(), String> {
+    fn on_enable(&mut self, _window: &WindowHandle) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         if let Ok(context) = EditorContext::current() {
             self.project_root = context.project_root().map(Path::to_path_buf);
         }
         Ok(())
     }
 
-    fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), String> {
+    fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         self.gui = Some(gui.clone());
         gui.load(DOCUMENT)?;
         self.paint()?;
         Ok(())
     }
 
-    fn on_asset_opened(&mut self, _window: &WindowHandle, asset: &str, path: &str) -> Result<(), String> {
+    fn on_asset_opened(
+        &mut self,
+        _window: &WindowHandle,
+        asset: &str,
+        path: &str,
+    ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         self.asset_id = asset.to_string();
         self.asset_path = path.to_string();
         self.paint()
     }
 
-    fn on_project_changed(&mut self, _window: &WindowHandle) -> Result<(), String> {
+    fn on_project_changed(&mut self, _window: &WindowHandle) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         if let Ok(context) = EditorContext::current() {
             self.project_root = context.project_root().map(Path::to_path_buf);
         }
@@ -130,7 +135,7 @@ impl EditorWindow for ZoneProfileWindow {
 }
 
 impl ZoneProfileWindow {
-    fn paint(&self) -> Result<(), String> {
+    fn paint(&self) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         let Some(gui) = &self.gui else {
             return Ok(());
         };

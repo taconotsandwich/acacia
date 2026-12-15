@@ -101,19 +101,17 @@ pub struct AudioMixerWindow {
 
 #[editor_window(id = "acacia-audio.mixer", title = "Audio Mixer", category = "Audio")]
 impl EditorWindow for AudioMixerWindow {
-    fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), String> {
+    fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         self.gui = Some(gui.clone());
+        self.deck.attach(gui, None, |window| &mut window.deck)?;
         self.deck
-            .attach(gui, None, |window| &mut window.deck)
-            .map_err(|error| error.to_string())?;
-        self.deck
-            .open_settings(gui, MIXER_CATEGORY, MIXER_SETTINGS_PATH, MIXER_DATA_TYPE)
-            .map_err(|error| error.to_string())
+            .open_settings(gui, MIXER_CATEGORY, MIXER_SETTINGS_PATH, MIXER_DATA_TYPE)?;
+        Ok(())
     }
 
-    fn on_update(&mut self, window: &WindowHandle) -> Result<(), String> {
+    fn on_update(&mut self, window: &WindowHandle) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         if let Some(gui) = self.gui.clone() {
-            self.deck.update(&gui, window).map_err(|error| error.to_string())?;
+            self.deck.update(&gui, window)?;
             output_panel::update(&gui)?;
             console_panel::update(&gui)?;
             rack_panel::update(&gui)?;
@@ -121,15 +119,17 @@ impl EditorWindow for AudioMixerWindow {
         Ok(())
     }
 
-    fn on_became_invisible(&mut self, _window: &WindowHandle) -> Result<(), String> {
-        rack_panel::out_of_view();
-        console_panel::out_of_view()
-    }
-
-    fn on_closed(&mut self, _window: &WindowHandle) -> Result<(), String> {
+    fn on_became_invisible(&mut self, _window: &WindowHandle) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         rack_panel::out_of_view();
         console_panel::out_of_view()?;
-        self.deck.detach().map_err(|error| error.to_string())
+        Ok(())
+    }
+
+    fn on_closed(&mut self, _window: &WindowHandle) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+        rack_panel::out_of_view();
+        console_panel::out_of_view()?;
+        self.deck.detach()?;
+        Ok(())
     }
 }
 

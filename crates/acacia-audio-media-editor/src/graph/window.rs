@@ -46,17 +46,17 @@ pub struct AudioGraphWindow {
 
 #[editor_window(id = "acacia-audio.graph", title = "Audio Graph", category = "Audio")]
 impl EditorWindow for AudioGraphWindow {
-    fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), String> {
+    fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         self.gui = Some(gui.clone());
         gui.load(DOCUMENT)?;
         gui.on_action(NEW_NAME, |window, _, action| {
-            if let Some(text) = action_text(&action).map_err(|error| error.to_string())? {
+            if let Some(text) = action_text(&action)? {
                 window.new_name = text;
             }
             Ok(())
         })?;
         gui.on_action(CLIP_PATH, |window, _, action| {
-            if let Some(text) = action_text(&action).map_err(|error| error.to_string())? {
+            if let Some(text) = action_text(&action)? {
                 window.clip_path = text;
             }
             Ok(())
@@ -71,10 +71,11 @@ impl EditorWindow for AudioGraphWindow {
         button(gui, AUDITION_STOP, |window| {
             window.following = None;
             Ok(())
-        })
+        })?;
+        Ok(())
     }
 
-    fn on_update(&mut self, _window: &WindowHandle) -> Result<(), String> {
+    fn on_update(&mut self, _window: &WindowHandle) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         if let Some(gui) = self.gui.clone() {
             self.follow_open_graph();
             // A window that is not presenting has nowhere to say it.
@@ -83,7 +84,7 @@ impl EditorWindow for AudioGraphWindow {
         Ok(())
     }
 
-    fn on_closed(&mut self, _window: &WindowHandle) -> Result<(), String> {
+    fn on_closed(&mut self, _window: &WindowHandle) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         self.following = None;
         Ok(())
     }
@@ -141,17 +142,18 @@ fn button(
     gui: &EditorGui<AudioGraphWindow>,
     id: &str,
     run: fn(&mut AudioGraphWindow) -> Result<(), String>,
-) -> Result<(), String> {
+) -> Result<(), acacia_editor_rs::EditorGuiError> {
     gui.on_action(id, move |window, gui, action| {
         if action.event.what() != (UiEventId::Click, UiEventPhase::End) {
             return Ok(());
         }
         let message = run(window).err().unwrap_or_default();
-        show(gui, STATUS, &message)
+        show(gui, STATUS, &message)?;
+        Ok(())
     })
 }
 
-fn show(gui: &EditorGui<AudioGraphWindow>, id: &str, text: &str) -> Result<(), String> {
+fn show(gui: &EditorGui<AudioGraphWindow>, id: &str, text: &str) -> Result<(), acacia_editor_rs::UiPresentationError> {
     let Some(presentation) = gui.presentation()? else {
         return Ok(());
     };
@@ -175,7 +177,9 @@ struct OpenGraph {
 }
 
 fn open_graph() -> Result<Option<OpenGraph>, String> {
-    let snapshot = EditorContext::current()?.invoke(graph_api::AUTHORING_GRAPH_SNAPSHOT, json!({}))?;
+    let snapshot = EditorContext::current()
+        .and_then(|context| context.invoke(graph_api::AUTHORING_GRAPH_SNAPSHOT, json!({})))
+        .map_err(|error| error.to_string())?;
     let text = |value: &serde_json::Value| value.as_str().map(ToString::to_string);
     let (Some(asset), Some(source_hash)) = (text(&snapshot["assetId"]), text(&snapshot["sourceHash"])) else {
         return Ok(None);
@@ -199,16 +203,19 @@ fn set_selected_clip(path: &str) -> Result<(), String> {
     let asset = host::asset_at_path(path)
         .map_err(|error| error.to_string())?
         .ok_or_else(|| format!("No asset at '{path}'."))?;
-    EditorContext::current()?
-        .invoke(
-            graph_api::AUTHORING_GRAPH_SET_NODE_PROPERTY,
-            json!({
-                "node": node,
-                "property": Keys::property("clip"),
-                "value": asset.id,
-            }),
-        )
+    EditorContext::current()
+        .and_then(|context| {
+            context.invoke(
+                graph_api::AUTHORING_GRAPH_SET_NODE_PROPERTY,
+                json!({
+                    "node": node,
+                    "property": Keys::property("clip"),
+                    "value": asset.id,
+                }),
+            )
+        })
         .map(|_| ())
+        .map_err(|error| error.to_string())
 }
 
 /// Give `audition` the saved source of `asset`. What cannot play is its reason
@@ -223,7 +230,7 @@ fn submit(audition: &Audition, asset: &str) {
 fn program_of(asset: &str) -> Result<AuditionProgram, String> {
     let bytes = host::read_bytes(asset).map_err(|error| error.to_string())?;
     let source = GraphSourceDocument::parse(&bytes).map_err(|error| error.to_string())?;
-    let context = EditorContext::current()?;
+    let context = EditorContext::current().map_err(|error| error.to_string())?;
     let root = context.project_root().ok_or("This editor has no project open.")?;
     compile_audition(&source.into_graph(), |key| {
         let info = host::asset(key)?.ok_or_else(|| GraphAuditionError::MissingAsset { key: key.to_owned() })?;

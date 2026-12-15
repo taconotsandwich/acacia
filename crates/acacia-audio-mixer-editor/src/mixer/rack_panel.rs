@@ -149,7 +149,7 @@ pub(super) fn out_of_view() {
 
 /// Read the game for the page, when the page is what shows. Call from the
 /// window's `on_update`.
-pub(super) fn update<T: EditorWindow>(gui: &EditorGui<T>) -> Result<(), String> {
+pub(super) fn update<T: EditorWindow>(gui: &EditorGui<T>) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     let presentation = gui.presentation()?;
     let shown = match &presentation {
         Some(presentation) => presentation.find_element(LIVE_CHAIN)?.is_some(),

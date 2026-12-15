@@ -20,8 +20,8 @@ thread_local! {
     static HEARD: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
 }
 
-fn hear(action: presentation::UiActionEvent<'_>) -> Result<(), String> {
-    let id = action.authored_id().map_err(|error| error.to_string())?.to_string();
+fn hear(action: presentation::UiActionEvent<'_>) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+    let id = action.authored_id()?.to_string();
     let refused = id == "refused";
     HEARD.with(|heard| heard.borrow_mut().push(id));
     if refused {
@@ -38,7 +38,7 @@ fn heard() -> Vec<String> {
 struct ReadingWindow;
 #[editor_window(id = "test.action.reads")]
 impl EditorWindow for ReadingWindow {
-    fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), String> {
+    fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         for id in CONTROLS {
             gui.on_action(id, |_, _, action| hear(action))?;
         }
@@ -50,7 +50,7 @@ impl EditorWindow for ReadingWindow {
 struct ReadingPage;
 #[crate::settings_page("Tests/Action Reads")]
 impl SettingsPage for ReadingPage {
-    fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), String> {
+    fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         for id in CONTROLS {
             gui.on_action(id, |_, _, action| hear(action))?;
         }
@@ -62,7 +62,7 @@ impl SettingsPage for ReadingPage {
 struct ReadingInspector;
 #[component_editor("tests.action.reads")]
 impl ComponentEditor for ReadingInspector {
-    fn create_inspector_gui(&self, gui: &InspectorGui<Self>) -> Result<(), String> {
+    fn create_inspector_gui(&self, gui: &InspectorGui<Self>) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         for id in CONTROLS {
             gui.on_action(id, |_, _, action| hear(action))?;
         }
@@ -342,7 +342,7 @@ fn a_handler_that_fails_does_not_take_the_rest_of_its_batch_with_it() {
 struct DirectReadWindow;
 #[editor_window(id = "test.action.reads.direct")]
 impl EditorWindow for DirectReadWindow {
-    fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), String> {
+    fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         gui.on_action("direct", |_, gui, _| {
             let ui = gui.presentation()?.unwrap();
             let raw = ui.read_actions(UiActionCursor::new(0))?;
@@ -351,7 +351,8 @@ impl EditorWindow for DirectReadWindow {
             assert_eq!(batch.next_cursor.value(), 1);
             HEARD.with(|h| h.borrow_mut().push("direct-ok".into()));
             Ok(())
-        })
+        })?;
+        Ok(())
     }
 }
 
@@ -359,14 +360,15 @@ impl EditorWindow for DirectReadWindow {
 struct DirectReadInspector;
 #[component_editor("tests.action.reads.direct")]
 impl ComponentEditor for DirectReadInspector {
-    fn create_inspector_gui(&self, gui: &InspectorGui<Self>) -> Result<(), String> {
+    fn create_inspector_gui(&self, gui: &InspectorGui<Self>) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         gui.on_action("direct", |_, gui, _| {
             let ui = gui.presentation()?.unwrap();
             let raw = ui.read_actions(UiActionCursor::new(0))?;
             assert!(!raw.is_empty());
             HEARD.with(|h| h.borrow_mut().push("inspector-ok".into()));
             Ok(())
-        })
+        })?;
+        Ok(())
     }
 }
 

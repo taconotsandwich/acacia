@@ -55,7 +55,7 @@ impl RecordingForm {
 
     fn plan(&self) -> Result<TakePlan, String> {
         let clip = self.clip.as_ref().ok_or("Choose a clip first.")?;
-        let context = EditorContext::current()?;
+        let context = EditorContext::current().map_err(|error| error.to_string())?;
         let root = context.project_root().ok_or("No project is open")?;
         Ok(TakePlan {
             mixer: project_mixer()?,
@@ -157,7 +157,7 @@ pub struct RecordingWindow {
 
 #[editor_window(id = "acacia-audio.recording", title = "Audio Recording", category = "Audio")]
 impl EditorWindow for RecordingWindow {
-    fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), String> {
+    fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         self.gui = Some(gui.clone());
         gui.load(DOCUMENT)?;
         on_click(gui, "record-refresh", Self::refresh)?;
@@ -185,13 +185,13 @@ impl EditorWindow for RecordingWindow {
         on_click(gui, "record-export", Self::export)?;
         on_field(gui, "record-seconds", |window| &mut window.form.seconds)?;
         on_field(gui, "record-name", |window| &mut window.form.name)?;
-        self.play_subscription = Some(follow_play(&self.playing).map_err(|error| error.to_string())?);
+        self.play_subscription = Some(follow_play(&self.playing)?);
         self.worker = Some(spawn_recording(self.playing.clone())?);
         self.refresh();
         Ok(())
     }
 
-    fn on_update(&mut self, _window: &WindowHandle) -> Result<(), String> {
+    fn on_update(&mut self, _window: &WindowHandle) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         let status = self.status();
         self.inbox.receive(status.finished.as_ref());
         let now = lines(&status, &self.form, &self.inbox.result, &self.note);
@@ -201,7 +201,7 @@ impl EditorWindow for RecordingWindow {
         Ok(())
     }
 
-    fn on_closed(&mut self, _window: &WindowHandle) -> Result<(), String> {
+    fn on_closed(&mut self, _window: &WindowHandle) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         self.inbox.receive(self.status().finished.as_ref());
         self.worker = None;
         if let Some(subscription) = self.play_subscription.take() {

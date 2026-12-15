@@ -96,7 +96,10 @@ impl LinkedEditors for AimedEditors {
         self.linked.plugins()
     }
 
-    fn declarations(&self, plugins: &std::collections::BTreeSet<String>) -> Result<Value, String> {
+    fn declarations(
+        &self,
+        plugins: &std::collections::BTreeSet<String>,
+    ) -> Result<Value, acacia_editor_rs::LinkedEditorError> {
         self.linked.declarations(plugins)
     }
 
@@ -106,7 +109,7 @@ impl LinkedEditors for AimedEditors {
         project: Option<&std::path::Path>,
         state: &Value,
         host: Box<dyn Fn(HostRequest) -> Result<Value, String>>,
-    ) -> Result<Value, String> {
+    ) -> Result<Value, acacia_editor_rs::LinkedEditorError> {
         self.linked.initialize(plugins, project, state, host)
     }
 
@@ -114,7 +117,7 @@ impl LinkedEditors for AimedEditors {
         self.linked.is_running()
     }
 
-    fn call(&self, operation: &str, arguments: &Value) -> Result<Value, String> {
+    fn call(&self, operation: &str, arguments: &Value) -> Result<Value, acacia_editor_rs::LinkedEditorError> {
         if operation == "toolPointer" {
             let ray = *self.aim.ray.lock().unwrap();
             let mut aimed = arguments.clone();
@@ -124,7 +127,11 @@ impl LinkedEditors for AimedEditors {
         }
         let result = self.linked.call(operation, arguments)?;
         if operation == "drawTool" {
-            let shapes: Vec<ToolShape> = serde_json::from_value(result.clone()).map_err(|error| error.to_string())?;
+            let shapes: Vec<ToolShape> = serde_json::from_value(result.clone()).map_err(|error| {
+                acacia_editor_rs::LinkedEditorError::EditorSession(
+                    acacia_editor_rs::EditorSessionError::DecodeArguments(error),
+                )
+            })?;
             let mut lines = Vec::new();
             for shape in &shapes {
                 let color = match *shape {
@@ -147,7 +154,11 @@ impl LinkedEditors for AimedEditors {
         Ok(result)
     }
 
-    fn package_asset(&self, plugins: &std::collections::BTreeSet<String>, uri: &str) -> Result<&'static [u8], String> {
+    fn package_asset(
+        &self,
+        plugins: &std::collections::BTreeSet<String>,
+        uri: &str,
+    ) -> Result<&'static [u8], acacia_editor_rs::PackageAssetError> {
         self.linked.package_asset(plugins, uri)
     }
 

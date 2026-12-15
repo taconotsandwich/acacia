@@ -331,7 +331,9 @@ fn sample_canvas(id: Uuid, path: &str) -> UiCanvasInspection {
     }
 }
 
-fn dispatch_mock(state: &RefCell<MockPlayRoutes>) -> impl Fn(&str, Value) -> Result<Value, String> + '_ {
+fn dispatch_mock(
+    state: &RefCell<MockPlayRoutes>,
+) -> impl Fn(&str, Value) -> Result<Value, Box<dyn std::error::Error + Send + Sync>> + '_ {
     move |route, args| {
         let mut s = state.borrow_mut();
         match route {
@@ -461,7 +463,7 @@ fn debugger_model_prefers_selected_computed_styles_only_for_matching_node() {
     let session_id = PlaySessionId::fresh().to_string();
     let encoded = STANDARD.encode(encode_ui_canvas(&canvas).unwrap());
     let mut model = UiLiveDebuggerModel::default();
-    let call = |route: &str, _args: Value| -> Result<Value, String> {
+    let call = |route: &str, _args: Value| -> Result<Value, Box<dyn std::error::Error + Send + Sync>> {
         match route {
             "Acacia.Editor.Inspection.Play.Session" => Ok(json!({ "session": session_id })),
             "Acacia.Editor.Inspection.Play.Inspect" => Ok(json!({
@@ -622,7 +624,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
                 }
                 let resp = host.dispatch(&mut session_cell.borrow_mut(), req);
                 if let Some(err) = resp.error {
-                    return Err(err.message);
+                    return Err(err.message.into());
                 }
                 Ok(serde_json::to_value(resp.value.unwrap_or(EditorHostValue::Null)).unwrap())
             })

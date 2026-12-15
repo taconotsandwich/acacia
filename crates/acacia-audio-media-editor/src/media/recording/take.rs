@@ -72,7 +72,7 @@ pub(in crate::media) fn next_format(format: AudioCaptureFormat) -> AudioCaptureF
 
 /// A place for the take in the project that replaces nothing.
 fn free_path(name: &str) -> Result<String, String> {
-    let context = EditorContext::current()?;
+    let context = EditorContext::current().map_err(|error| error.to_string())?;
     let root = context.project_root().ok_or("No project is open")?;
     let mut path = format!("{FOLDER}/{name}.wav");
     let mut number = 1;

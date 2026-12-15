@@ -11,7 +11,10 @@ fn typed_processors_preserve_the_platform_default_aot_choice() {
     #[derive(Default)]
     struct DefaultAot;
     impl BuildProcessor for DefaultAot {
-        fn on_preprocess_build(&mut self, profile: &BuildProfile) -> Result<(), String> {
+        fn on_preprocess_build(
+            &mut self,
+            profile: &BuildProfile,
+        ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
             assert!(serde_json::to_value(profile).unwrap()["aot"].is_null());
             Ok(())
         }
@@ -135,7 +138,7 @@ use crate::{
     BuildTarget, asset_postprocessor, build_processor,
 };
 
-fn typed(phase: &str) -> Result<bool, String> {
+fn typed(phase: &str) -> Result<bool, crate::EditorContextError> {
     Ok(EditorContext::current()?
         .invoke("fixture.processor", json!({"phase": phase}))?
         .as_bool()
@@ -148,7 +151,7 @@ struct Stamp {
 }
 #[build_processor(order = -20)]
 impl BuildProcessor for Stamp {
-    fn on_preprocess_build(&mut self, profile: &BuildProfile) -> Result<(), String> {
+    fn on_preprocess_build(&mut self, profile: &BuildProfile) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         assert_eq!(self.calls, 0);
         self.calls += 1;
         assert_eq!(profile.target, BuildTarget::Linux);
@@ -158,7 +161,7 @@ impl BuildProcessor for Stamp {
         typed("typed.stamp.pre")?;
         Ok(())
     }
-    fn on_postprocess_build(&mut self, report: &BuildReport) -> Result<(), String> {
+    fn on_postprocess_build(&mut self, report: &BuildReport) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         assert_eq!(self.calls, 0);
         assert_eq!(report.duration, std::time::Duration::from_millis(4));
         assert_eq!(report.output_path, "out/linux");
@@ -168,7 +171,10 @@ impl BuildProcessor for Stamp {
 }
 #[asset_postprocessor(order = -20)]
 impl AssetPostprocessor for Stamp {
-    fn on_postprocess_all_assets(&mut self, changes: &AssetChanges) -> Result<(), String> {
+    fn on_postprocess_all_assets(
+        &mut self,
+        changes: &AssetChanges,
+    ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         assert_eq!(self.calls, 0);
         assert_eq!(changes.changes.len(), 1);
         assert_eq!(changes.changes[0].kind, AssetChangeKind::Imported);
@@ -182,13 +188,13 @@ impl AssetPostprocessor for Stamp {
 struct Refuse;
 #[build_processor(order = -10)]
 impl BuildProcessor for Refuse {
-    fn on_preprocess_build(&mut self, _profile: &BuildProfile) -> Result<(), String> {
+    fn on_preprocess_build(&mut self, _profile: &BuildProfile) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         if typed("typed.refuse.pre")? {
             return Err("preprocess refused".into());
         }
         Ok(())
     }
-    fn on_postprocess_build(&mut self, _report: &BuildReport) -> Result<(), String> {
+    fn on_postprocess_build(&mut self, _report: &BuildReport) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         if typed("typed.refuse.post")? {
             return Err("postprocess refused".into());
         }
@@ -197,7 +203,10 @@ impl BuildProcessor for Refuse {
 }
 #[asset_postprocessor(order = -10)]
 impl AssetPostprocessor for Refuse {
-    fn on_postprocess_all_assets(&mut self, _changes: &AssetChanges) -> Result<(), String> {
+    fn on_postprocess_all_assets(
+        &mut self,
+        _changes: &AssetChanges,
+    ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         if typed("typed.refuse.assets")? {
             return Err("asset processing refused".into());
         }
@@ -209,18 +218,21 @@ impl AssetPostprocessor for Refuse {
 struct Archive;
 #[build_processor(order = 10)]
 impl BuildProcessor for Archive {
-    fn on_preprocess_build(&mut self, _profile: &BuildProfile) -> Result<(), String> {
+    fn on_preprocess_build(&mut self, _profile: &BuildProfile) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         typed("typed.archive.pre")?;
         Ok(())
     }
-    fn on_postprocess_build(&mut self, _report: &BuildReport) -> Result<(), String> {
+    fn on_postprocess_build(&mut self, _report: &BuildReport) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         typed("typed.archive.post")?;
         Ok(())
     }
 }
 #[asset_postprocessor(order = 10)]
 impl AssetPostprocessor for Archive {
-    fn on_postprocess_all_assets(&mut self, _changes: &AssetChanges) -> Result<(), String> {
+    fn on_postprocess_all_assets(
+        &mut self,
+        _changes: &AssetChanges,
+    ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         typed("typed.archive.assets")?;
         Ok(())
     }

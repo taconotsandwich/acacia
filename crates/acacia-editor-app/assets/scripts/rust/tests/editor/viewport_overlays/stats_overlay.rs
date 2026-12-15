@@ -7,7 +7,7 @@ impl EditorOverlay for Stats {
         EditorContext::current().and_then(|context| context.invoke("Acacia.Editor.World.Selection.Nodes", json!({})))
             .ok().and_then(|value| value.as_array().map(|nodes| !nodes.is_empty())).unwrap_or(false)
     }
-    fn create_panel_content(&mut self, gui: &EditorGui<Self>) -> Result<(), String> {
+    fn create_panel_content(&mut self, gui: &EditorGui<Self>) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         gui.load("assets/editor/Stats.html")?;
         gui.on_action("stats-apply", |_, gui, action| {
             if action.event.what() == (UiEventId::Click, UiEventPhase::End) {
@@ -17,7 +17,8 @@ impl EditorOverlay for Stats {
                 }
             }
             Ok(())
-        })
+        })?;
+        Ok(())
     }
 }
 
@@ -25,7 +26,7 @@ impl EditorOverlay for Stats {
 struct Broken;
 #[overlay(id = "fixture.broken", title = "Broken", default_display = true)]
 impl EditorOverlay for Broken {
-    fn create_panel_content(&mut self, _: &EditorGui<Self>) -> Result<(), String> {
+    fn create_panel_content(&mut self, _: &EditorGui<Self>) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         Err("fixture overlay GUI failed".into())
     }
 }

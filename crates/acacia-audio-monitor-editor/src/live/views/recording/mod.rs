@@ -36,7 +36,7 @@ pub struct AudioCaptureWindow {
 }
 
 impl AudioCaptureWindow {
-    fn bind_click(gui: &EditorGui<Self>, id: &str, act: fn(&mut Self)) -> Result<(), String> {
+    fn bind_click(gui: &EditorGui<Self>, id: &str, act: fn(&mut Self)) -> Result<(), acacia_editor_rs::EditorGuiError> {
         gui.on_action(id, move |window, _, action| {
             if action.event.what() == (UiEventId::Click, UiEventPhase::End) {
                 act(window);
@@ -49,14 +49,14 @@ impl AudioCaptureWindow {
 
 #[editor_window(id = "acacia-audio.capture", title = "Audio Capture", category = "Audio")]
 impl EditorWindow for AudioCaptureWindow {
-    fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), String> {
+    fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         self.gui = Some(gui.clone());
         let context = EditorContext::current()?;
         self.project = context.project_root().map(ToOwned::to_owned);
-        self.live = Some(LiveLink::shared().map_err(|error| error.to_string())?);
+        self.live = Some(LiveLink::shared()?);
         gui.load(DOCUMENT)?;
         gui.on_action("recording-file", |window, _, action| {
-            if let Some(text) = action_text(&action).map_err(|error| error.to_string())? {
+            if let Some(text) = action_text(&action)? {
                 window.view.file_field = text;
             }
             Ok(())
@@ -82,10 +82,11 @@ impl EditorWindow for AudioCaptureWindow {
         })?;
         Self::bind_click(gui, "recording-newest", |window| {
             window.view.open_newest(window.project.as_deref());
-        })
+        })?;
+        Ok(())
     }
 
-    fn on_update(&mut self, _window: &WindowHandle) -> Result<(), String> {
+    fn on_update(&mut self, _window: &WindowHandle) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         let now = Instant::now();
         if let Some(live) = &mut self.live {
             live.update();
@@ -98,19 +99,18 @@ impl EditorWindow for AudioCaptureWindow {
             return Ok(());
         };
         let text = self.view.text(now);
-        self.shown
-            .write(
-                &gui,
-                &[
-                    ("recording_status", &text.status),
-                    ("recording_verdict", &text.verdict),
-                    ("recording_detail", &text.detail),
-                ],
-            )
-            .map_err(|error| error.to_string())
+        self.shown.write(
+            &gui,
+            &[
+                ("recording_status", &text.status),
+                ("recording_verdict", &text.verdict),
+                ("recording_detail", &text.detail),
+            ],
+        )?;
+        Ok(())
     }
 
-    fn on_closed(&mut self, _window: &WindowHandle) -> Result<(), String> {
+    fn on_closed(&mut self, _window: &WindowHandle) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         self.live = None;
         Ok(())
     }
