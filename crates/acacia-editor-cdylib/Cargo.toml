@@ -20,6 +20,7 @@ editor-package-acacia-tilemap3d = [
     "dep:acacia-tilemap-editor",
     "acacia-tilemap-editor/host",
 ]
+import-worker-fixtures = ["acacia-editor-ffi/import-worker-fixtures"]
 
 [dependencies]
 acacia-editor-ffi = { path = "../acacia-editor-ffi" }

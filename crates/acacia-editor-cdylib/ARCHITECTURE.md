@@ -49,6 +49,9 @@ Package: `acacia-editor`. Zone: tooling.
 - `editor-package-acacia-terrain2d`, `editor-package-acacia-tilemap3d`:
   link the terrain and tilemap package editors and register their
   routes. The managed test project turns both on.
+- `import-worker-fixtures`: forwards
+  `acacia-editor-ffi/import-worker-fixtures` so the managed editor test
+  project can run against the fixture import worker.
 
 ## Testing
 
