@@ -85,9 +85,11 @@ fn cargo_output_without_a_cli_looks_on_path() {
     );
     let error = resolve_acacia_binary_in(Some(&layout), || None).unwrap_err();
     assert!(
-        error
-            .to_string()
-            .contains(&layout.tool(Tool::Cli).display().to_string()),
+        matches!(
+            &error,
+            PlatformBuildError::CliNotFound(detail)
+                if detail.contains(&layout.tool(Tool::Cli).display().to_string())
+        ),
         "{error}"
     );
 }

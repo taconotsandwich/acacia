@@ -35,7 +35,13 @@ fn stored(state: &EditorState, node_id: &str, field: &str) -> Value {
 }
 
 /// The bytes the fixed-field encoder writes for what the script table holds.
-fn encoded(state: &EditorState, node_id: &str, field: &str, type_tag: u8, size: usize) -> Result<Vec<u8>, String> {
+fn encoded(
+    state: &EditorState,
+    node_id: &str,
+    field: &str,
+    type_tag: u8,
+    size: usize,
+) -> Result<Vec<u8>, acacia_script_fields::FixedBlobApplyError> {
     let fields = [FieldEntry {
         replication: Default::default(),
         type_tag,
@@ -45,7 +51,7 @@ fn encoded(state: &EditorState, node_id: &str, field: &str, type_tag: u8, size: 
     }];
     let mut blob = vec![0; size];
     let table = attached_script_table(state, node_id, MOVER);
-    try_apply_value_table_to_blob(&table, &fields, &mut blob).map_err(|error| error.to_string())?;
+    try_apply_value_table_to_blob(&table, &fields, &mut blob)?;
     Ok(blob)
 }
 
@@ -253,7 +259,14 @@ fn a_world_holding_a_name_is_refused_and_a_new_pick_mends_it() {
     state.set_nodes(vec![node]);
 
     let error = encoded(&state, &node_id, "mode", I32_TAG, 4).unwrap_err();
-    assert!(error.contains("field mode must be an i32"), "{error}");
+    assert!(
+        matches!(
+            &error,
+            acacia_script_fields::FixedBlobApplyError::InvalidValue { field, expected }
+                if field == "mode" && *expected == "must be an i32"
+        ),
+        "{error}"
+    );
     assert_eq!(row(&state, &node_id, "mode").value, "Run");
 
     state.set_node_script_field(&node_id, MOVER, "mode", "Run").unwrap();

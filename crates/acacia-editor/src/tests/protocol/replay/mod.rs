@@ -99,8 +99,6 @@ fn session_replay_rejects_format_mismatches() {
     format_log.format_version = unsupported;
     assert!(format_log.to_json_lines().is_err());
     let header = serde_json::json!({"type": "header", "formatVersion": unsupported});
-    let expected =
-        format!("session replay log: unsupported version {unsupported}; expected {SESSION_LOG_FORMAT_VERSION}");
     assert!(matches!(
         SessionReplayLog::from_json_lines(&header.to_string()).unwrap_err(),
         SessionReplayError::UnsupportedVersion { actual, expected: SESSION_LOG_FORMAT_VERSION }
@@ -108,12 +106,11 @@ fn session_replay_rejects_format_mismatches() {
     ));
     let host = EditorHost::new();
     let mut session = EditorSession::new();
-    assert!(
-        replay_session_log(&host, &mut session, &format_log, &SessionReplayOptions::default())
-            .unwrap_err()
-            .to_string()
-            .contains(&expected)
-    );
+    assert!(matches!(
+        replay_session_log(&host, &mut session, &format_log, &SessionReplayOptions::default()).unwrap_err(),
+        SessionReplayError::UnsupportedVersion { actual, expected: SESSION_LOG_FORMAT_VERSION }
+            if actual == unsupported
+    ));
 }
 
 #[test]
@@ -131,12 +128,11 @@ fn session_replay_rejects_corrupt_or_truncated_logs() {
         SessionReplayLog::from_json_lines("not json").unwrap_err(),
         SessionReplayError::InvalidHeaderJson(_)
     ));
-    assert!(
+    assert!(matches!(
         SessionReplayLog::from_json_lines(&format!("{header}\n{}", r#"{"type":"entry","step":0,"request":"{}"}"#))
-            .unwrap_err()
-            .to_string()
-            .contains("missing field `response`")
-    );
+            .unwrap_err(),
+        SessionReplayError::InvalidEntryJson(ref err) if err.to_string().contains("missing field `response`")
+    ));
     assert!(matches!(
         SessionReplayLog::from_json_lines(&format!("{header}\n{}", r#"{"type":"footer"}"#)).unwrap_err(),
         SessionReplayError::InvalidEntryJson(_)

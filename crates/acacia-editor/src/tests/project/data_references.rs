@@ -207,8 +207,11 @@ fn picking_a_type_outside_the_reference_contract_is_an_error() {
 
     let err = pick(&service, &mut state, &asset_id, "action", BURN_FIRE).unwrap_err();
     assert!(
-        err.to_string()
-            .contains("does not implement 'Game.AbilityAction'"),
+        matches!(
+            &err,
+            EditorProjectError::InvalidDataFieldValue { field, message }
+                if field == "action" && message.contains("does not implement 'Game.AbilityAction'")
+        ),
         "{err}"
     );
     let err = set_project_asset_field_journaled(&service, &mut state, &asset_id, "action", "Heal")

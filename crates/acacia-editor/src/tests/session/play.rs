@@ -242,7 +242,11 @@ fn new_imports_reach_only_a_running_game() {
     session.enter_play_mode().unwrap();
     let error = session.refresh_play_imports().unwrap_err();
     assert!(
-        error.to_string().contains("does not refresh imported assets"),
+        matches!(
+            &error,
+            crate::session::SessionPlayError::RefreshImportsFailed(source)
+                if matches!(source.as_ref(), PlayError::Backend(message) if message.contains("does not refresh imported assets"))
+        ),
         "{error}"
     );
 }
@@ -424,7 +428,14 @@ fn play_runs_on_the_backend_loop_and_polls_it_instead_of_stepping() {
         ..PlayProgress::default()
     });
     let error = session.step_play_mode(1).unwrap_err();
-    assert!(error.to_string().contains("script panic on frame 8: boom"), "{error}");
+    assert!(
+        matches!(
+            &error,
+            crate::session::SessionPlayError::StepFailed(source)
+                if matches!(source.as_ref(), PlayError::Backend(message) if message.contains("script panic on frame 8: boom"))
+        ),
+        "{error}"
+    );
     assert_eq!(session.play_session_state(), PlaySessionState::Failed);
     assert!(
         session

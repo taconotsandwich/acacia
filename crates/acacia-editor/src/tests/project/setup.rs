@@ -194,12 +194,16 @@ fn source_reconciliation_rejects_untyped_acaciadata() {
     std::fs::write(&asset_path, "value = 1\n").unwrap();
 
     let service = project_import_service_for_project(dir.path(), None).unwrap();
-    let error = load_asset_registry(&service, dir.path())
-        .unwrap_err()
-        .to_string();
+    let error = load_asset_registry(&service, dir.path()).unwrap_err();
 
-    assert!(error.contains("assets/data/untyped.acaciadata"));
-    assert!(error.contains("missing its type header"));
+    assert!(
+        matches!(
+            &error,
+            EditorProjectError::InvalidDataAssetTypeHeader(path)
+                if path == "assets/data/untyped.acaciadata"
+        ),
+        "{error}"
+    );
     assert!(acacia_asset::ProjectImportStore::open(dir.path())
         .unwrap()
         .registry()
