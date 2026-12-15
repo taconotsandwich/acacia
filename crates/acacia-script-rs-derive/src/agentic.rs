@@ -95,16 +95,16 @@ pub fn tool(attr: TokenStream, item: TokenStream) -> syn::Result<TokenStream> {
             #[serde(crate = "__agentic::serde", deny_unknown_fields)]
             #[schemars(crate = "__agentic::schemars", inline)]
             struct Arguments { #(#fields,)* }
-            #[::acacia_script_rs::editor::linkme::distributed_slice(::acacia_script_rs::editor::EDITOR_DECLARATIONS)]
-            #[linkme(crate = ::acacia_script_rs::editor::linkme)]
+            #[::acacia_script_rs::__private::linkme::distributed_slice(::acacia_script_rs::editor::EDITOR_DECLARATIONS)]
+            #[linkme(crate = ::acacia_script_rs::__private::linkme)]
             static DECLARATION: ::acacia_script_rs::editor::EditorDeclaration = ::acacia_script_rs::editor::EditorDeclaration {
                 plugin: env!("CARGO_CRATE_NAME"),
                 kind: ::acacia_script_rs::editor::EditorDeclarationKind::AgenticTool(::acacia_script_rs::editor::EditorAgenticTool {
                     name: #name, description: #description, query: #query,
                 }),
             };
-            #[::acacia_script_rs::editor::linkme::distributed_slice(__agentic::TOOLS)]
-            #[linkme(crate = ::acacia_script_rs::editor::linkme)]
+            #[::acacia_script_rs::__private::linkme::distributed_slice(__agentic::TOOLS)]
+            #[linkme(crate = ::acacia_script_rs::__private::linkme)]
             static TOOL: __agentic::Registration = __agentic::Registration {
                 plugin: env!("CARGO_CRATE_NAME"), name: #name,
                 describe: || __agentic::AgenticToolDescriptor {

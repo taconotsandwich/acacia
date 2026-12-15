@@ -13,17 +13,17 @@
 //! Play image supplies metadata, never executable editor callbacks.
 //!
 //! A declaration is one `static` element of the slice. `linkme` is re-exported
-//! below so the plugin needs a dependency on this crate only, and
-//! `#[linkme(crate = ...)]` points linkme's generated code back at that
-//! re-export - the same pair the `#[script]` expansion emits:
+//! under [`crate::__private::linkme`] so the plugin needs a dependency on this
+//! crate only, and `#[linkme(crate = ...)]` points linkme's generated code back
+//! at that re-export - the same pair the `#[script]` expansion emits:
 //!
 //! ```text
 //! use acacia_script_rs::editor::{
 //!     EditorDeclaration, EditorDeclarationKind, EditorWindowDescriptor, EDITOR_DECLARATIONS,
 //! };
 //!
-//! #[::acacia_script_rs::editor::linkme::distributed_slice(EDITOR_DECLARATIONS)]
-//! #[linkme(crate = ::acacia_script_rs::editor::linkme)]
+//! #[::acacia_script_rs::__private::linkme::distributed_slice(EDITOR_DECLARATIONS)]
+//! #[linkme(crate = ::acacia_script_rs::__private::linkme)]
 //! static NOTES_WINDOW: EditorDeclaration = EditorDeclaration {
 //!     plugin: "notes",
 //!     kind: EditorDeclarationKind::Window(EditorWindowDescriptor {
@@ -50,9 +50,6 @@ pub use gizmo::{EDITOR_GIZMO_CALLBACKS, EditorGizmoCallback, GizmoFieldError, Gi
 #[cfg(feature = "std")]
 pub mod document;
 
-/// The linkme re-export a plugin's `#[linkme(crate = ...)]` names, so declaring
-/// an editor extension needs a dependency on this crate only.
-pub use ::linkme;
 pub use acacia_core::AssetId;
 
 /// The declaration attributes: the code and play-mode hooks, menu items,

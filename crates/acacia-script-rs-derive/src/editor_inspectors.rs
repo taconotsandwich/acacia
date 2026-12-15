@@ -56,8 +56,8 @@ fn registration(attr: TokenStream, item: &TokenStream, kind: Kind) -> syn::Resul
     let guard = if drawer { unique_guard(&key, ty) } else { quote!() };
     let factory = quote! {
         #guard
-        #[::acacia_script_rs::editor::linkme::distributed_slice(::acacia_editor_rs::__private::EDITOR_INSPECTOR_FACTORIES)]
-        #[linkme(crate = ::acacia_script_rs::editor::linkme)]
+        #[::acacia_script_rs::__private::linkme::distributed_slice(::acacia_editor_rs::__private::EDITOR_INSPECTOR_FACTORIES)]
+        #[linkme(crate = ::acacia_script_rs::__private::linkme)]
         static FACTORY: ::acacia_editor_rs::__private::InspectorFactory = ::acacia_editor_rs::__private::InspectorFactory {
             declaration: &__ACACIA_EDITOR_DECLARATION,
             create: ::acacia_editor_rs::__private::InspectorFactoryKind::#create,

@@ -101,8 +101,8 @@ fn registration(attr: TokenStream, item: &TokenStream) -> syn::Result<TokenStrea
         #input #declaration
         impl ::acacia_editor_rs::DeclaredEditorWindow for #ty { const ID: &'static str = #id; }
         const _: () = {
-            #[::acacia_script_rs::editor::linkme::distributed_slice(::acacia_editor_rs::__private::EDITOR_WINDOW_FACTORIES)]
-            #[linkme(crate = ::acacia_script_rs::editor::linkme)]
+            #[::acacia_script_rs::__private::linkme::distributed_slice(::acacia_editor_rs::__private::EDITOR_WINDOW_FACTORIES)]
+            #[linkme(crate = ::acacia_script_rs::__private::linkme)]
             static FACTORY: ::acacia_editor_rs::__private::WindowFactory = ::acacia_editor_rs::__private::WindowFactory {
                 id: #id, plugin: ::core::env!("CARGO_CRATE_NAME"), type_name: ::core::concat!(::core::module_path!(), "::", ::core::stringify!(#ty)),
                 has_update: <#ty as ::acacia_editor_rs::EditorWindow>::HAS_UPDATE,

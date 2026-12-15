@@ -300,7 +300,7 @@ pub struct ToolFactory {
 }
 
 #[cfg(feature = "plugin")]
-#[acacia_script_rs::editor::linkme::distributed_slice]
-#[linkme(crate = acacia_script_rs::editor::linkme)]
+#[acacia_script_rs::__private::linkme::distributed_slice]
+#[linkme(crate = acacia_script_rs::__private::linkme)]
 #[doc(hidden)]
 pub static EDITOR_TOOL_FACTORIES: [ToolFactory] = [..];
