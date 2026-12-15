@@ -233,7 +233,7 @@ fn physics_material_2d_friction_affects_deceleration() {
         // Apply a horizontal impulse along +X.
         app.world
             .resource_mut::<ForceBuffer2D>()
-            .add(ball, Vec2::new(5.0, 0.0), ForceMode::Impulse);
+            .add_impulse(ball, Vec2::new(5.0, 0.0));
 
         // Run enough ticks for the impulse-driven motion to fully decelerate
         // under contact friction (rapier's tangent friction reduces linear vel).

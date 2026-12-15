@@ -26,7 +26,7 @@ Package: `acacia-physics`. Zone: runtime.
 | `collider`, `material`, `events` | `ColliderProps<V>` (filter, offset, trigger, material, density, contact skin); `PhysicsMaterial` and its combine rules; `ContactPoint` |
 | `joint` | `Joint<V, J>` over a dimension's joint kind, `JointMotor`, `evaluate_joint_break` |
 | `character` | `CharacterController<V>`, `CharacterShape`, `CollisionFlags`, `CharacterMotionBuffer`, the `CharacterWorldQuery` trait and `resolve_character_motion` |
-| `force_buffer` | `ForceBuffer<V, T>` of `ForceEntry` commands, with `ForceMode` |
+| `force_buffer` | `ForceBuffer<V, T>` of `ForceEntry` commands |
 | `config` | `validate_base_config` and the field checks, `fixed_update_delta`, `load_config_from_table`, `prepare_config_apply` |
 | `sync`, `parent_transform_cache`, `writeback`, `backend` | `resolve_owning_body_by`; `PhysicsParentTransformCache`; `f32_slice_bits_equal`; `PhysicsLiveEntities` for a backend's dead-entity pass |
 | `node_descriptors` | Builders for the node-file descriptors of the physics components (`physics_component_descriptor`, `collider_props_fields`, `common_rigidbody_fields`, ...) |

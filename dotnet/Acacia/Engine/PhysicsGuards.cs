@@ -107,9 +107,6 @@ internal static class PhysicsGuards
 
     internal static Interpolation RequireInterpolation(Interpolation value, string name) =>
         EnumGuards.RequireDefined(value, name);
-
-    internal static ForceMode RequireForceMode(ForceMode value, string name) =>
-        EnumGuards.RequireDefined(value, name);
 #endif
 
     internal static unsafe T ReadNativeStruct<T>(

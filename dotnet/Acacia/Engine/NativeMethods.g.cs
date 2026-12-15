@@ -35749,21 +35749,21 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
-    /// <summary>Push a force or impulse into the 2D force buffer. `mode` is 0 for ForceMode::Force, 1 for ForceMode::Impulse.</summary>
+    /// <summary>Push a continuous force into the 2D force buffer.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_rigidbody2d_add_force")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_rigidbody2d_add_force_native(Entity entity, IntPtr force, byte mode);
+    private static partial StatusCode acacia_rigidbody2d_add_force_native(Entity entity, IntPtr force);
 
-    internal static StatusCode acacia_rigidbody2d_add_force(Entity entity, IntPtr force, byte mode)
+    internal static StatusCode acacia_rigidbody2d_add_force(Entity entity, IntPtr force)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_rigidbody2d_add_force_native(entity, force, mode);
+            return acacia_rigidbody2d_add_force_native(entity, force);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_rigidbody2d_add_force_native(entity, force, mode);
+            return acacia_rigidbody2d_add_force_native(entity, force);
         }
         finally
         {
@@ -35773,7 +35773,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
-    /// <summary>Apply an instant impulse to the rigidbody (shorthand for add_force with mode = Impulse).</summary>
+    /// <summary>Push an instant impulse into the 2D force buffer.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_rigidbody2d_add_impulse")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_rigidbody2d_add_impulse_native(Entity entity, IntPtr impulse);

@@ -286,7 +286,7 @@ public class PhysicsApiTests
         Assert.Throws<ArgumentOutOfRangeException>(() => body.BodyType = (BodyType)255);
         Assert.Throws<ArgumentOutOfRangeException>(() => body.Interpolation = (Interpolation)255);
         Assert.Throws<ArgumentOutOfRangeException>(() => body.LinearVelocity = new Vector2(float.NaN, 0f));
-        Assert.Throws<ArgumentOutOfRangeException>(() => body.AddForce(Vector2.One, (ForceMode)255));
+        Assert.Throws<ArgumentOutOfRangeException>(() => body.AddForce(new Vector2(float.NaN, 0f)));
         Assert.Throws<ArgumentOutOfRangeException>(() => body.AddTorque(float.PositiveInfinity));
         Assert.Throws<ArgumentOutOfRangeException>(() => body.AddForceAtPosition(new Vector2(float.NaN, 0f), Vector2.Zero));
         Assert.Throws<ArgumentOutOfRangeException>(() => body.AddForceAtPosition(Vector2.UnitX, new Vector2(0f, float.PositiveInfinity)));

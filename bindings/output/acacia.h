@@ -4504,7 +4504,7 @@ acacia_status_code acacia_rigidbody3d_wake_up(acacia_entity entity);
 acacia_status_code acacia_rigidbody3d_sleep(acacia_entity entity);
 acacia_status_code acacia_rigidbody2d_get(acacia_entity entity, acacia_rigidbody2_d* out);
 acacia_status_code acacia_rigidbody2d_set(acacia_entity entity, const acacia_rigidbody2_d* data);
-acacia_status_code acacia_rigidbody2d_add_force(acacia_entity entity, const acacia_vec2* force, uint8_t mode);
+acacia_status_code acacia_rigidbody2d_add_force(acacia_entity entity, const acacia_vec2* force);
 acacia_status_code acacia_rigidbody2d_add_impulse(acacia_entity entity, const acacia_vec2* impulse);
 acacia_status_code acacia_rigidbody2d_add_torque(acacia_entity entity, float torque);
 acacia_status_code acacia_rigidbody2d_add_torque_impulse(acacia_entity entity, float impulse);

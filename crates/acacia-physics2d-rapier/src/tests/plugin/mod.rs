@@ -3,7 +3,6 @@ use acacia_app::App;
 use acacia_core::{BodyType, Entity, PhysicsEventPhase};
 use acacia_ecs::{DEFAULT_FIXED_DELTA_SECS, FixedTimestep, Transform2D, WorldTransform2D};
 use acacia_node::{NodeDimension, NodePlugin};
-use acacia_physics_core::ForceMode;
 use glam::{BVec2, Vec2};
 
 use acacia_physics2d::app_ext::{AppPhysicsExt2D, AppQueriesExt2D};

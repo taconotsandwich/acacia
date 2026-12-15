@@ -17,7 +17,7 @@ use acacia_physics2d_ffi::rigidbody::{
     acacia_rigidbody2d_get, acacia_rigidbody2d_set, acacia_rigidbody2d_set_angular_velocity,
     acacia_rigidbody2d_set_linear_velocity, acacia_rigidbody2d_wake_up,
 };
-use acacia_physics2d_ffi::types::{FORCE_MODE_2D_FORCE, FORCE_MODE_2D_IMPULSE, rigidbody_from_ffi};
+use acacia_physics2d_ffi::types::rigidbody_from_ffi;
 use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
@@ -106,10 +106,7 @@ fn apply_force_buffer_round_trip() {
         let e = acacia_scripting_core::ffi::entity::acacia_entity_create();
 
         let f = FfiVec2 { x: 1.0, y: 2.0 };
-        assert_eq!(
-            acacia_rigidbody2d_add_force(e, Some(&f), FORCE_MODE_2D_IMPULSE),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_rigidbody2d_add_force(e, Some(&f)), StatusCode::Ok);
         scope.with_mut(|world| {
             let buf = world.get_resource::<ForceBuffer2D>().unwrap();
             assert_eq!(buf.len(), 1);
@@ -122,14 +119,9 @@ fn apply_force_buffer_round_trip() {
 fn rigidbody_2d_operations_reject_invalid_values_before_world_lookup() {
     let entity = FfiEntity(1);
     let invalid_vec = FfiVec2 { x: f32::NAN, y: 0.0 };
-    let valid_vec = FfiVec2 { x: 1.0, y: 0.0 };
 
     assert_eq!(
-        acacia_rigidbody2d_add_force(entity, Some(&invalid_vec), FORCE_MODE_2D_FORCE),
-        StatusCode::InvalidArgument
-    );
-    assert_eq!(
-        acacia_rigidbody2d_add_force(entity, Some(&valid_vec), 255),
+        acacia_rigidbody2d_add_force(entity, Some(&invalid_vec)),
         StatusCode::InvalidArgument
     );
     assert_eq!(
@@ -336,10 +328,7 @@ fn deferred_force_and_velocity_setters_enqueue_2d() {
         begin_script_overlay();
 
         let f = FfiVec2 { x: 1.0, y: 2.0 };
-        assert_eq!(
-            acacia_rigidbody2d_add_force(entity, Some(&f), FORCE_MODE_2D_IMPULSE),
-            StatusCode::Ok
-        );
+        assert_eq!(acacia_rigidbody2d_add_force(entity, Some(&f)), StatusCode::Ok);
         assert_eq!(acacia_rigidbody2d_add_impulse(entity, Some(&f)), StatusCode::Ok);
         assert_eq!(acacia_rigidbody2d_add_torque(entity, 3.0), StatusCode::Ok);
         assert_eq!(acacia_rigidbody2d_add_torque_impulse(entity, 4.0), StatusCode::Ok);

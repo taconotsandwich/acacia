@@ -30,7 +30,7 @@ pub use config::{
     validate_positive_f32,
 };
 pub use events::ContactPoint;
-pub use force_buffer::{ForceBuffer, ForceEntry, ForceMode};
+pub use force_buffer::{ForceBuffer, ForceEntry};
 pub use joint::{Joint, JointMotor, evaluate_joint_break};
 pub use material::PhysicsMaterial;
 pub use math::PhysicsVector;
