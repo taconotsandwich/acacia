@@ -65,7 +65,8 @@ fn a_package_row_whose_target_holds_a_test_is_refused_naming_the_test() {
             &error,
             RowsError::BreadthPolicy(BreadthPolicyError::StaleRowsWithoutTests(entries))
                 if entries == &[
-                    "breadth.acacia-alpha: acacia-alpha defines the test `cases::pins` in integration test `integration`"
+                    "breadth.acacia-alpha: acacia-alpha defines the test `cases::pins` \
+                     in integration test `integration`"
                 ]
         ),
         "{error}"
