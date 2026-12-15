@@ -226,30 +226,34 @@ fn managed_plugin_without_reload_loads_from_read_only_directory() {
     let result = app.load_dylib_plugin("read_only", &path);
     std::fs::set_permissions(parent, permissions).unwrap();
     let name = result.unwrap();
-    unsafe {
-        let exchange = app
-            .world
+    // SAFETY: `fixture_exchange` is exported by the test fixture as
+    // `extern "C" fn(i32) -> i32`, and `DylibRegistry` keeps the library
+    // loaded until `unload_native_plugin` below.
+    let exchange = unsafe {
+        app.world
             .resource::<crate::app::DylibRegistry>()
             .symbol_value::<extern "C" fn(i32) -> i32>(&name, b"fixture_exchange\0")
-            .unwrap()
-            .unwrap();
-        assert_eq!(exchange(73), 0);
     }
+    .unwrap()
+    .unwrap();
+    assert_eq!(exchange(73), 0);
     app.unload_native_plugin(&name).unwrap();
     app.load_dylib_plugin("read_only", &path).unwrap();
-    unsafe {
-        let exchange = app
-            .world
+    // SAFETY: `fixture_exchange` is exported by the reloaded test fixture as
+    // `extern "C" fn(i32) -> i32`, and `DylibRegistry` keeps the library
+    // loaded while `exchange` is called below.
+    let exchange = unsafe {
+        app.world
             .resource::<crate::app::DylibRegistry>()
             .symbol_value::<extern "C" fn(i32) -> i32>(&name, b"fixture_exchange\0")
-            .unwrap()
-            .unwrap();
-        assert_eq!(
-            exchange(0),
-            0,
-            "explicit unload must release the source image when no managed consumer loaded it"
-        );
     }
+    .unwrap()
+    .unwrap();
+    assert_eq!(
+        exchange(0),
+        0,
+        "explicit unload must release the source image when no managed consumer loaded it"
+    );
     REGISTRATIONS.with_borrow(|log| {
         assert_eq!(PathBuf::from(&log.last().unwrap().1), path.canonicalize().unwrap());
     });
