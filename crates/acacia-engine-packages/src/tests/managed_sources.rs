@@ -261,7 +261,7 @@ fn editor_props_name_the_packages_that_own_editor_surfaces() {
             "{file}"
         );
     }
-    assert!(editor.contains("<Compile Include=\"Authoring.cs\" />"));
+    assert!(editor.contains("<Compile Include=\"Authoring/BuiltinEditorDeclarations.cs\" />"));
     assert!(!props(PROJECTS[0]).contains("AcaciaEnginePackages"));
 }
 
