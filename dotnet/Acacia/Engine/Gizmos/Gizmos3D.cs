@@ -146,7 +146,7 @@ public static class Gizmos3D
     public static void WireSphere(Vector3 center, float radius, Color color) =>
         Writer.WriteSphere3D(center, radius, filled: false, color);
 
-    public static void Sphere(Vector3 center, float radius, Color color) =>
+    public static void SphereFilled(Vector3 center, float radius, Color color) =>
         Writer.WriteSphere3D(center, radius, filled: true, color);
 
     public static void Capsule(NodePose3D pose, float radius, float halfHeight, Color color) =>

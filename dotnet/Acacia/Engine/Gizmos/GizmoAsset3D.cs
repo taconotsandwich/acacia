@@ -54,7 +54,7 @@ public sealed class GizmoAsset3D
     public void WireSphere(Vector3 center, float radius, Color color) =>
         _writer.WriteSphere3D(center, radius, filled: false, color);
 
-    public void Sphere(Vector3 center, float radius, Color color) =>
+    public void SphereFilled(Vector3 center, float radius, Color color) =>
         _writer.WriteSphere3D(center, radius, filled: true, color);
 
     public void Arrow(Vector3 start, Vector3 end, float headSize, Color color) =>
