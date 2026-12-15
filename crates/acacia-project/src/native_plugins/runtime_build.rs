@@ -164,20 +164,14 @@ fn build_failure_message(output: &Output) -> String {
 mod tests;
 
 fn play_image_failure(error: super::play_image::PlayImageBuildError) -> NativePluginError {
+    use super::play_image::PlayImageBuildError;
     match error {
-        super::play_image::PlayImageBuildError::Process(error) => process_failure("project-play", error),
-        super::play_image::PlayImageBuildError::Toolchain(error) => NativePluginError::Toolchain(error),
-        super::play_image::PlayImageBuildError::Capture(error) => NativePluginError::BuildFailed {
+        PlayImageBuildError::Process(error) => process_failure("project-play", error),
+        PlayImageBuildError::Toolchain(error) => NativePluginError::Toolchain(error),
+        PlayImageBuildError::NativePlugin(error) => *error,
+        other => NativePluginError::BuildFailed {
             plugin: "project-play".to_owned(),
-            message: error.to_string(),
-        },
-        super::play_image::PlayImageBuildError::EngineSource(error) => NativePluginError::BuildFailed {
-            plugin: "project-play".to_owned(),
-            message: error.to_string(),
-        },
-        super::play_image::PlayImageBuildError::Other(message) => NativePluginError::BuildFailed {
-            plugin: "project-play".to_owned(),
-            message,
+            message: other.to_string(),
         },
     }
 }

@@ -127,10 +127,8 @@ impl From<acacia_project::native_plugins::play_image::PlayImageBuildError> for B
         use acacia_project::native_plugins::play_image::PlayImageBuildError;
         match error {
             PlayImageBuildError::Process(error) => Self::Process(error),
-            PlayImageBuildError::Capture(error) => Self::Other(error.to_string()),
-            PlayImageBuildError::Toolchain(error) => Self::Other(error.to_string()),
             PlayImageBuildError::EngineSource(error) => Self::EngineSource(error),
-            PlayImageBuildError::Other(message) => Self::Other(message),
+            other => Self::Other(other.to_string()),
         }
     }
 }

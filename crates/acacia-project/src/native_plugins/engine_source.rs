@@ -172,7 +172,7 @@ fn resolve_script_graph(
     // adding engine crates. This avoids both mixed-engine lockfile collisions
     // and features activated by unrelated members of an authored workspace.
     let probe = build_root.join("engine-resolution");
-    std::fs::create_dir_all(probe.join("src")).map_err(|error| error.to_string())?;
+    std::fs::create_dir_all(probe.join("src"))?;
     let manifest = toml::Table::from_iter([
         (
             "package".into(),
@@ -190,19 +190,15 @@ fn resolve_script_graph(
             script_dependencies(plugins, options.server, options.tests)?.into(),
         ),
     ]);
-    std::fs::write(
-        probe.join("Cargo.toml"),
-        toml::to_string(&manifest).map_err(|error| error.to_string())?,
-    )
-    .map_err(|error| error.to_string())?;
-    std::fs::write(probe.join("src/lib.rs"), "").map_err(|error| error.to_string())?;
+    std::fs::write(probe.join("Cargo.toml"), toml::to_string(&manifest)?)?;
+    std::fs::write(probe.join("src/lib.rs"), "")?;
     // Start from the engine's resolution, as the image build does. Without a
     // lockfile Cargo reselects every registry dependency and cannot select a
     // version the engine still locks after it was yanked.
     refresh_cargo_lock(engine_lock, &probe)?;
     let target = match options.target {
         Some(target) => target.to_owned(),
-        None => super::rustc_host_target(deadline, should_cancel).map_err(|error| error.to_string())?,
+        None => super::rustc_host_target(deadline, should_cancel)?,
     };
     let mut command = metadata_command(engine_root, &probe, &target, options.server)?;
     let output = acacia_process_supervisor::run_captured(
@@ -212,22 +208,23 @@ fn resolve_script_graph(
         should_cancel,
     )?;
     if !output.status.success() {
-        return Err(format!(
-            "could not resolve the project's Rust script dependencies before selecting its engine: {}",
-            String::from_utf8_lossy(&output.stderr).trim()
-        )
-        .into());
+        return Err(PlayImageBuildError::ScriptGraphNonZeroExit {
+            status: output.status,
+            stderr: String::from_utf8_lossy(&output.stderr).trim().to_owned(),
+        });
     }
-    serde_json::from_slice(&output.stdout)
-        .map_err(|error| format!("invalid project script cargo metadata: {error}").into())
+    serde_json::from_slice(&output.stdout).map_err(PlayImageBuildError::InvalidScriptMetadataJson)
 }
 
-fn select_root(metadata: &Metadata, editor: &Path) -> Result<PathBuf, String> {
+fn select_root(metadata: &Metadata, editor: &Path) -> Result<PathBuf, PlayImageBuildError> {
     let graph = metadata
         .resolve
         .as_ref()
-        .ok_or("Cargo returned no script dependency graph")?;
-    let root = graph.root.clone().ok_or("Cargo returned no script resolution root")?;
+        .ok_or(PlayImageBuildError::MissingScriptDependencyGraph)?;
+    let root = graph
+        .root
+        .clone()
+        .ok_or(PlayImageBuildError::MissingScriptResolutionRoot)?;
     let mut reached = HashSet::<PackageId>::new();
     let mut pending = vec![root];
     while let Some(id) = pending.pop() {
@@ -261,20 +258,13 @@ fn select_root(metadata: &Metadata, editor: &Path) -> Result<PathBuf, String> {
             .parent()
             .and_then(Path::parent)
             .and_then(Path::parent)
-            .ok_or("script API does not belong to an engine source tree")?
+            .ok_or(PlayImageBuildError::ScriptApiMissingEngineRoot)?
             .to_path_buf();
         if root.join("crates/acacia-script-rs/Cargo.toml") != path {
-            return Err(format!(
-                "script API {} is not part of a complete Acacia engine source tree",
-                path.display()
-            ));
+            return Err(PlayImageBuildError::ScriptApiIncompleteEngineTree { path });
         }
         if selected.as_ref().is_some_and(|previous| previous != &root) {
-            return Err(
-                "project script dependencies resolve to multiple Acacia engine sources; \
-                 align their Cargo dependencies before building"
-                    .to_owned(),
-            );
+            return Err(PlayImageBuildError::MultipleEngineSources);
         }
         selected = Some(root);
     }
@@ -287,13 +277,11 @@ fn select_root(metadata: &Metadata, editor: &Path) -> Result<PathBuf, String> {
         let expected = selected.join(relative);
         let actual = package.manifest_path.as_std_path();
         if actual != expected {
-            return Err(format!(
-                "project script dependency '{}' comes from {}, but its engine requires {}; \
-                 align the project's Cargo dependencies before building",
-                package.name,
-                actual.display(),
-                expected.display()
-            ));
+            return Err(PlayImageBuildError::ScriptDependencyEngineMismatch {
+                package: package.name.to_string(),
+                actual: actual.to_path_buf(),
+                expected,
+            });
         }
     }
     Ok(selected)

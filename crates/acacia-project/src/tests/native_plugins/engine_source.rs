@@ -190,7 +190,10 @@ fn mixed_engine_packages_are_rejected_before_host_generation() {
         ProjectTestImage::None,
     );
     let error = select_root(&metadata, &first.root).unwrap_err();
-    assert!(error.contains("acacia-ecs") && error.contains("align the project's Cargo dependencies"));
+    assert!(
+        matches!(&error, PlayImageBuildError::ScriptDependencyEngineMismatch { package, .. } if package == "acacia-ecs")
+    );
+    assert!(error.to_string().contains("align the project's Cargo dependencies"));
 }
 
 #[cfg(unix)]

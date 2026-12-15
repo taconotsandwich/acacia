@@ -49,7 +49,7 @@ pub fn directory(
     should_cancel: &(dyn Fn() -> bool + Send + Sync),
 ) -> Result<SharedBuildDir, PlayImageBuildError> {
     let toolchain = toolchain(engine, working_dir, deadline, should_cancel)?;
-    let paths = acacia_paths::AcaciaPaths::discover().map_err(|error| error.to_string())?;
+    let paths = acacia_paths::AcaciaPaths::discover()?;
     select(
         &paths.native_build_cache_dir(),
         &key(engine, &toolchain, target)?,
@@ -67,13 +67,16 @@ pub(super) fn select(
     deadline: Option<Instant>,
     should_cancel: &(dyn Fn() -> bool + Send + Sync),
 ) -> Result<SharedBuildDir, PlayImageBuildError> {
-    std::fs::create_dir_all(cache).map_err(|error| format!("create {}: {error}", cache.display()))?;
+    std::fs::create_dir_all(cache).map_err(|source| PlayImageBuildError::CreateSharedBuildDir {
+        path: cache.to_path_buf(),
+        source,
+    })?;
     let lock = cache.join(LOCK);
     match FileLock::try_lock(open(&lock)?) {
         Ok(_exclusive) => prune(cache, key),
         Err(TryLockError::WouldBlock(_)) => {}
-        Err(TryLockError::Error(error)) => {
-            return Err(format!("lock {}: {error}", lock.display()).into());
+        Err(TryLockError::Error(source)) => {
+            return Err(PlayImageBuildError::LockSharedBuildDir { path: lock, source });
         }
     }
     let lock = acacia_process_supervisor::lock_file_shared(
@@ -92,7 +95,10 @@ pub(super) fn select(
                 .open(path.join(LAST_USE))
         })
         .and_then(|stamp| stamp.set_modified(SystemTime::now()))
-        .map_err(|error| format!("mark {} used: {error}", path.display()))?;
+        .map_err(|source| PlayImageBuildError::MarkSharedBuildDirUsed {
+            path: path.clone(),
+            source,
+        })?;
     Ok(SharedBuildDir { path, _lock: lock })
 }
 
@@ -103,7 +109,10 @@ fn open(path: &Path) -> Result<File, PlayImageBuildError> {
         .read(true)
         .write(true)
         .open(path)
-        .map_err(|error| format!("open {}: {error}", path.display()).into())
+        .map_err(|source| PlayImageBuildError::OpenSharedBuildLock {
+            path: path.to_path_buf(),
+            source,
+        })
 }
 
 /// Remove the least recently used keyed directories beyond [`RETAINED`]. The
@@ -164,7 +173,7 @@ fn toolchain(
         .lines()
         .find_map(|line| line.strip_prefix("host: "))
         .filter(|host| !host.is_empty())
-        .ok_or_else(|| "Rust compiler did not report a host target".to_owned())?
+        .ok_or(PlayImageBuildError::MissingCompilerHostTarget)?
         .to_owned();
     Ok(Toolchain {
         selection,
@@ -180,15 +189,14 @@ fn toolchain(
 /// are copied with their original modification times, which Cargo cannot
 /// tell apart, so their identity stays in the key.
 fn key(engine: &EngineSource, toolchain: &Toolchain, target: Option<&str>) -> Result<String, PlayImageBuildError> {
-    let source = engine.root.canonicalize().map_err(|error| error.to_string())?;
+    let source = engine.root.canonicalize()?;
     let stamp = (!source.join(".git").exists()).then_some(&engine.identity);
-    let encoded = serde_json::to_vec(&(stamp, &source, toolchain, target.unwrap_or(&toolchain.host)))
-        .map_err(|error| error.to_string())?;
+    let encoded = serde_json::to_vec(&(stamp, &source, toolchain, target.unwrap_or(&toolchain.host)))?;
     Ok(acacia_asset::hash_bytes(&encoded).to_string())
 }
 
 fn version(
-    program: (&str, &str, &str),
+    program: (&'static str, &'static str, &'static str),
     engine: &EngineSource,
     working_dir: &Path,
     deadline: Option<Instant>,
@@ -210,13 +218,13 @@ fn version(
         should_cancel,
     )?;
     if !output.status.success() {
-        return Err(format!(
-            "identify {fallback} for shared native builds: {}",
-            String::from_utf8_lossy(&output.stderr).trim()
-        )
-        .into());
+        return Err(PlayImageBuildError::ToolchainVersionNonZeroExit {
+            program: fallback,
+            status: output.status,
+            stderr: String::from_utf8_lossy(&output.stderr).trim().to_owned(),
+        });
     }
-    let version = String::from_utf8(output.stdout).map_err(|error| error.to_string())?;
+    let version = String::from_utf8(output.stdout)?;
     Ok((version, selection))
 }
 
