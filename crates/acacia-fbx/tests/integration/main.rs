@@ -300,7 +300,7 @@ fn selected_catalog_scale_is_applied() {
         .defaults()
         .values()
         .clone();
-    values.insert("scale".to_string(), acacia_asset::ImporterSettingValue::Float(2.0));
+    values.insert("scale".to_string(), acacia_binary::Value::Float(2.0));
     let settings = acacia_asset::ImporterSettings::new(values).unwrap();
 
     let Imported { result, _cache, .. } = import_path_with_settings(&model, settings);

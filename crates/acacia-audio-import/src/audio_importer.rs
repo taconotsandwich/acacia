@@ -3,8 +3,7 @@ use std::path::Path;
 
 use acacia_asset::{
     AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportResult, ImportStage,
-    Importer, ImporterMetadata, ImporterSettingField, ImporterSettingType, ImporterSettingValue, ImporterSettings,
-    ImporterSettingsSchema,
+    Importer, ImporterMetadata, ImporterSettingField, ImporterSettingType, ImporterSettings, ImporterSettingsSchema,
 };
 use acacia_audio_codec::stream::imported::write_imported_audio_header;
 use acacia_audio_codec::stream::probe::{AudioProbe, probe};
@@ -33,7 +32,7 @@ pub fn audio_import_settings_schema() -> ImporterSettingsSchema {
         (
             "conversion_profile",
             ImporterSettingField::optional(
-                ImporterSettingField::new(ImporterSettingType::String, ImporterSettingValue::String(String::new()))
+                ImporterSettingField::new(ImporterSettingType::String, acacia_binary::Value::String(String::new()))
                     .expect("audio conversion-profile inner setting must be valid"),
             ),
         ),

@@ -1,8 +1,6 @@
 use std::collections::BTreeMap;
 
-use acacia_asset::{
-    ImporterSettingField, ImporterSettingType, ImporterSettingValue, ImporterSettings, ImporterSettingsSchema,
-};
+use acacia_asset::{ImporterSettingField, ImporterSettingType, ImporterSettings, ImporterSettingsSchema};
 
 use super::{ResolvedImportSettings, render_import_settings};
 
@@ -23,9 +21,9 @@ fn renderer_flattens_objects_and_assigns_deterministic_widget_contracts() {
                         ),
                     ]),
                 },
-                ImporterSettingValue::Table(BTreeMap::from([
-                    ("enabled".to_string(), ImporterSettingValue::Boolean(true)),
-                    ("mode".to_string(), ImporterSettingValue::String("lossless".to_string())),
+                acacia_binary::Value::Table(BTreeMap::from([
+                    ("enabled".to_string(), acacia_binary::Value::Boolean(true)),
+                    ("mode".to_string(), acacia_binary::Value::String("lossless".to_string())),
                 ])),
             )
             .unwrap(),
@@ -37,7 +35,7 @@ fn renderer_flattens_objects_and_assigns_deterministic_widget_contracts() {
                     minimum: Some(0),
                     maximum: None,
                 },
-                ImporterSettingValue::Integer(4),
+                acacia_binary::Value::Integer(4),
             )
             .unwrap(),
         ),
@@ -48,7 +46,7 @@ fn renderer_flattens_objects_and_assigns_deterministic_widget_contracts() {
                     minimum: Some(-4),
                     maximum: Some(4),
                 },
-                ImporterSettingValue::Integer(-1),
+                acacia_binary::Value::Integer(-1),
             )
             .unwrap(),
         ),
@@ -94,9 +92,9 @@ fn renderer_uses_strict_compact_json_for_array_and_map_settings() {
                 ImporterSettingType::Array {
                     element: Box::new(ImporterSettingType::String),
                 },
-                ImporterSettingValue::Array(vec![
-                    ImporterSettingValue::String("r".to_string()),
-                    ImporterSettingValue::String("g".to_string()),
+                acacia_binary::Value::Array(vec![
+                    acacia_binary::Value::String("r".to_string()),
+                    acacia_binary::Value::String("g".to_string()),
                 ]),
             )
             .unwrap(),
@@ -110,7 +108,7 @@ fn renderer_uses_strict_compact_json_for_array_and_map_settings() {
                         maximum: None,
                     }),
                 },
-                ImporterSettingValue::Table(BTreeMap::from([("idle".to_string(), ImporterSettingValue::Float(0.5))])),
+                acacia_binary::Value::Table(BTreeMap::from([("idle".to_string(), acacia_binary::Value::Float(0.5))])),
             )
             .unwrap(),
         ),
@@ -133,7 +131,7 @@ fn renderer_uses_strict_compact_json_for_array_and_map_settings() {
 fn renderer_rejects_incomplete_settings_instead_of_merging_defaults() {
     let schema = ImporterSettingsSchema::new([(
         "enabled",
-        ImporterSettingField::new(ImporterSettingType::Boolean, ImporterSettingValue::Boolean(true)).unwrap(),
+        ImporterSettingField::new(ImporterSettingType::Boolean, acacia_binary::Value::Boolean(true)).unwrap(),
     )])
     .unwrap();
     let settings = ImporterSettings::empty();
@@ -156,11 +154,11 @@ fn renderer_exposes_an_absent_optional_leaf_with_its_declared_default() {
                     "mask_texture".to_string(),
                     ImporterSettingType::Optional {
                         value: Box::new(ImporterSettingType::String),
-                        default: ImporterSettingValue::String(String::new()),
+                        default: acacia_binary::Value::String(String::new()),
                     },
                 )]),
             },
-            ImporterSettingValue::Table(BTreeMap::new()),
+            acacia_binary::Value::Table(BTreeMap::new()),
         )
         .unwrap(),
     )])

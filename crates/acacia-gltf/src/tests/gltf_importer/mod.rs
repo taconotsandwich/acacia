@@ -166,10 +166,10 @@ fn settings_with_texture_reference(reference: &str) -> acacia_asset::ImporterSet
         .clone();
     values.insert(
         "textures".to_owned(),
-        acacia_asset::ImporterSettingValue::Table(
+        acacia_binary::Value::Table(
             [(
                 "albedo.png".to_owned(),
-                acacia_asset::ImporterSettingValue::String(reference.to_owned()),
+                acacia_binary::Value::String(reference.to_owned()),
             )]
             .into_iter()
             .collect(),

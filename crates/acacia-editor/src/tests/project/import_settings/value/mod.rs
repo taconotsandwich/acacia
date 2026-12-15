@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use acacia_asset::{ImporterSettingField, ImporterSettingType, ImporterSettingValue};
+use acacia_asset::{ImporterSettingField, ImporterSettingType};
 
 use super::{parse_editor_value, parse_json_pointer, setting_type_at_pointer};
 
@@ -29,9 +29,9 @@ fn schema_lookup_traverses_only_declared_objects() {
                     },
                 )]),
             },
-            ImporterSettingValue::Table(BTreeMap::from([(
+            acacia_binary::Value::Table(BTreeMap::from([(
                 "quality".to_string(),
-                ImporterSettingValue::Integer(80),
+                acacia_binary::Value::Integer(80),
             )])),
         )
         .unwrap(),
@@ -53,7 +53,7 @@ fn schema_lookup_traverses_arbitrary_map_keys_into_declared_values() {
             "rim_mask_texture".to_string(),
             ImporterSettingType::Optional {
                 value: Box::new(ImporterSettingType::String),
-                default: ImporterSettingValue::String(String::new()),
+                default: acacia_binary::Value::String(String::new()),
             },
         )]),
     };
@@ -63,7 +63,7 @@ fn schema_lookup_traverses_arbitrary_map_keys_into_declared_values() {
             ImporterSettingType::Map {
                 value: Box::new(material_type),
             },
-            ImporterSettingValue::Table(BTreeMap::new()),
+            acacia_binary::Value::Table(BTreeMap::new()),
         )
         .unwrap(),
     )])
@@ -88,7 +88,7 @@ fn editor_values_are_parsed_and_validated_by_the_declared_type() {
     };
     assert_eq!(
         parse_editor_value(&choice, "linear").unwrap(),
-        ImporterSettingValue::String("linear".to_string())
+        acacia_binary::Value::String("linear".to_string())
     );
     assert!(parse_editor_value(&choice, "cubic").is_err());
 
@@ -104,10 +104,10 @@ fn editor_values_are_parsed_and_validated_by_the_declared_type() {
 
     let optional_string = ImporterSettingType::Optional {
         value: Box::new(ImporterSettingType::String),
-        default: ImporterSettingValue::String(String::new()),
+        default: acacia_binary::Value::String(String::new()),
     };
     assert_eq!(
         parse_editor_value(&optional_string, "project://mask.png").unwrap(),
-        ImporterSettingValue::String("project://mask.png".to_string())
+        acacia_binary::Value::String("project://mask.png".to_string())
     );
 }

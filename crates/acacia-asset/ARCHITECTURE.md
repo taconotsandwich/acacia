@@ -113,7 +113,7 @@ by its own SHA-256, publishes it, loads it back, and then switches HEAD.
 ## Dependencies
 
 - Workspace: `acacia-core` without default features; with `authoring`,
-  `acacia-binary` (its `Value` is `ImporterSettingValue`),
+  `acacia-binary` (settings values and tables),
   `acacia-file-lock` and `acacia-paths` (durable replace and directory
   sync). External: `serde`, `thiserror`, `uuid`; with `authoring`,
   `libc`, `serde_json`, `serde_with`, `sha2`, `toml`, and `same-file` on

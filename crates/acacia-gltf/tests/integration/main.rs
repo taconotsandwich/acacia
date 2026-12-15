@@ -143,11 +143,11 @@ fn find_node<'a>(file: &'a NodeFile, name: &str) -> &'a acacia_node::NodeData {
 }
 
 #[cfg(feature = "animation")]
-fn contains_float(value: &acacia_asset::ImporterSettingValue, expected: f64) -> bool {
+fn contains_float(value: &acacia_binary::Value, expected: f64) -> bool {
     match value {
-        acacia_asset::ImporterSettingValue::Float(value) => (*value - expected).abs() < 1e-6,
-        acacia_asset::ImporterSettingValue::Array(values) => values.iter().any(|value| contains_float(value, expected)),
-        acacia_asset::ImporterSettingValue::Table(table) => table.values().any(|value| contains_float(value, expected)),
+        acacia_binary::Value::Float(value) => (*value - expected).abs() < 1e-6,
+        acacia_binary::Value::Array(values) => values.iter().any(|value| contains_float(value, expected)),
+        acacia_binary::Value::Table(table) => table.values().any(|value| contains_float(value, expected)),
         _ => false,
     }
 }

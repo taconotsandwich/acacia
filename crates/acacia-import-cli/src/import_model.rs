@@ -7,7 +7,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Component, Path, PathBuf};
 
-use acacia_asset::{AssetKey, AssetRegistryError, ImportTarget, ImporterSettingValue, ImporterSettings};
+use acacia_asset::{AssetKey, AssetRegistryError, ImportTarget, ImporterSettings};
 use acacia_core::AssetId;
 use acacia_import::{HostPluginRole, ImportOptions, ProjectImportService};
 
@@ -505,10 +505,10 @@ fn model_import_settings(
     let mut values = defaults.values().clone();
     values.insert(
         "textures".to_string(),
-        ImporterSettingValue::Table(
+        acacia_binary::Value::Table(
             textures
                 .iter()
-                .map(|(reference, asset_key)| (reference.clone(), ImporterSettingValue::String(asset_key.clone())))
+                .map(|(reference, asset_key)| (reference.clone(), acacia_binary::Value::String(asset_key.clone())))
                 .collect(),
         ),
     );

@@ -75,8 +75,9 @@ force-imports the model and commits.
 
 - `acacia-import` (no default features) for the project import
   service; `acacia-asset` (`authoring`) for targets, keys and settings;
-  `acacia-core`, `acacia-project` and `acacia-loader` for ids and error
-  types; `serde`, `thiserror`, `tracing`.
+  `acacia-binary` for setting values; `acacia-core`, `acacia-project`
+  and `acacia-loader` for ids and error types; `serde`, `thiserror`,
+  `tracing`.
 - `acacia-fbx`, `acacia-gltf` and `acacia-obj` (each with `mesh`) and
   `acacia-model-import`, behind the format features.
 - Dependents: `acacia-cli` (its `import` feature).

@@ -825,6 +825,7 @@ dependencies = [
  "acacia-audio-session-editor",
  "acacia-audio-source-graph",
  "acacia-benchmark-support",
+ "acacia-binary",
  "acacia-core",
  "acacia-editor",
  "acacia-editor-build",
@@ -3087,6 +3088,7 @@ name = "acacia-import-cli"
 version = "0.1.0"
 dependencies = [
  "acacia-asset",
+ "acacia-binary",
  "acacia-core",
  "acacia-fbx",
  "acacia-gltf",

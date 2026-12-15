@@ -3,7 +3,7 @@ use acacia_audio_core::channels::AmbisonicFormat;
 
 fn configured(format: &str, load_type: &str) -> ImporterSettings {
     let mut values = settings(load_type, 2.0).values().clone();
-    values.insert("ambisonic_format".into(), ImporterSettingValue::String(format.into()));
+    values.insert("ambisonic_format".into(), acacia_binary::Value::String(format.into()));
     ImporterSettings::new(values).unwrap()
 }
 

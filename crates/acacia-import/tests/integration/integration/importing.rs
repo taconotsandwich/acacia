@@ -300,7 +300,6 @@ fn asset_id_stable_on_reimport_same_content() {
 #[cfg(all(feature = "acacia-rendering", feature = "acacia-terrain3d"))]
 #[test]
 fn settings_reimport_republishes_same_asset_identity_with_changed_output() {
-    use acacia_asset::ImporterSettingValue;
 
     let asset_dir = make_temp_dir("terrain-settings-reimport");
     let project_root = asset_dir.parent().expect("project root");
@@ -329,43 +328,43 @@ fn settings_reimport_republishes_same_asset_identity_with_changed_output() {
         let mut root = defaults.values().clone();
         root.insert(
             "asset_kind".to_string(),
-            ImporterSettingValue::String("terrain".to_string()),
+            acacia_binary::Value::String("terrain".to_string()),
         );
         let terrain = root
             .get_mut("terrain")
-            .and_then(ImporterSettingValue::as_table_mut)
+            .and_then(acacia_binary::Value::as_table_mut)
             .expect("terrain settings table");
-        terrain.insert("resolution".to_string(), ImporterSettingValue::Integer(5));
+        terrain.insert("resolution".to_string(), acacia_binary::Value::Integer(5));
         terrain.insert(
             "tile_world_size".to_string(),
-            ImporterSettingValue::Float(tile_world_size),
+            acacia_binary::Value::Float(tile_world_size),
         );
         terrain.insert(
             "height_range".to_string(),
-            ImporterSettingValue::Array(vec![
-                ImporterSettingValue::Float(-10.0),
-                ImporterSettingValue::Float(90.0),
+            acacia_binary::Value::Array(vec![
+                acacia_binary::Value::Float(-10.0),
+                acacia_binary::Value::Float(90.0),
             ]),
         );
         terrain.insert(
             "format".to_string(),
-            ImporterSettingValue::String("r32_float".to_string()),
+            acacia_binary::Value::String("r32_float".to_string()),
         );
         terrain.insert(
             "r32_height_range".to_string(),
-            ImporterSettingValue::Array(vec![
-                ImporterSettingValue::Float(-10.0),
-                ImporterSettingValue::Float(90.0),
+            acacia_binary::Value::Array(vec![
+                acacia_binary::Value::Float(-10.0),
+                acacia_binary::Value::Float(90.0),
             ]),
         );
         terrain.insert(
             "tile_coordinates".to_string(),
-            ImporterSettingValue::Array(vec![ImporterSettingValue::Integer(2), ImporterSettingValue::Integer(3)]),
+            acacia_binary::Value::Array(vec![acacia_binary::Value::Integer(2), acacia_binary::Value::Integer(3)]),
         );
-        terrain.insert("splatmaps".to_string(), ImporterSettingValue::Array(Vec::new()));
-        terrain.insert("holes".to_string(), ImporterSettingValue::String(String::new()));
-        terrain.insert("detail_density".to_string(), ImporterSettingValue::String(String::new()));
-        terrain.insert("split".to_string(), ImporterSettingValue::Integer(1));
+        terrain.insert("splatmaps".to_string(), acacia_binary::Value::Array(Vec::new()));
+        terrain.insert("holes".to_string(), acacia_binary::Value::String(String::new()));
+        terrain.insert("detail_density".to_string(), acacia_binary::Value::String(String::new()));
+        terrain.insert("split".to_string(), acacia_binary::Value::Integer(1));
         acacia_asset::ImporterSettings::new(root).expect("valid terrain settings")
     };
 
@@ -402,9 +401,9 @@ fn settings_reimport_republishes_same_asset_identity_with_changed_output() {
         .action
         .settings()
         .get("terrain")
-        .and_then(ImporterSettingValue::as_table)
+        .and_then(acacia_binary::Value::as_table)
         .and_then(|terrain| terrain.get("tile_world_size"))
-        .and_then(ImporterSettingValue::as_float)
+        .and_then(acacia_binary::Value::as_float)
         .expect("updated tile_world_size");
 
     assert_eq!(updated_size.to_bits(), 8.0_f64.to_bits());

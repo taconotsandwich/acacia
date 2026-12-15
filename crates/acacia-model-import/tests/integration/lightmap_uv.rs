@@ -1,4 +1,4 @@
-use acacia_asset::{AssetKey, ImportTarget, ImporterSettingValue, ImporterSettings};
+use acacia_asset::{AssetKey, ImportTarget, ImporterSettings};
 use acacia_core::AssetId;
 use acacia_loader::{AssetLoader, LoadContext};
 use acacia_mesh::{Mesh, MeshLoader, encode_mesh};
@@ -28,15 +28,15 @@ fn emit(source: &ModelMesh, enabled: bool) -> (Mesh, Vec<u8>) {
     let source_path = temp.path().join("fixture.gltf");
     let capabilities = ModelImportCapabilities::full();
     let mut values = model_import_settings_schema(capabilities).defaults().values().clone();
-    values.insert("generate_lightmap_uvs".into(), ImporterSettingValue::Boolean(enabled));
-    values.insert("lightmap_uv_padding".into(), ImporterSettingValue::Integer(4));
-    values.insert("lightmap_uv_resolution".into(), ImporterSettingValue::Integer(128));
+    values.insert("generate_lightmap_uvs".into(), acacia_binary::Value::Boolean(enabled));
+    values.insert("lightmap_uv_padding".into(), acacia_binary::Value::Integer(4));
+    values.insert("lightmap_uv_resolution".into(), acacia_binary::Value::Integer(128));
     values
         .get_mut("lod")
         .unwrap()
         .as_table_mut()
         .unwrap()
-        .insert("enabled".into(), ImporterSettingValue::Boolean(false));
+        .insert("enabled".into(), acacia_binary::Value::Boolean(false));
     let settings = ImporterSettings::new(values).unwrap();
     let decoded = decode_model_import_settings(&settings, capabilities).unwrap();
     let id = AssetId::new();

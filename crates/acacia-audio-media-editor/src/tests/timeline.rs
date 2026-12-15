@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use acacia_timeline_editor::project::{TimelineClipContext, TimelineClipTable, TimelineTrackDescriptor};
+use acacia_timeline_editor::project::{TimelineClipContext, TimelineTrackDescriptor};
 
 use super::grain_workload::{played, prepare as silence_then_tone, wav};
 use super::scrub::{Grain, OpenSound, ScrubStatus, Worker, install, newest_of_each, scrub_status};
@@ -182,8 +182,8 @@ fn only_the_newest_grain_of_each_sound_is_worth_playing() {
     assert_eq!(kept, [("ambience.wav", 0.2), ("music.wav", 0.3)]);
 }
 
-fn clip(sound: &str) -> TimelineClipTable {
-    TimelineClipTable::from([("sound".to_owned(), sound.into())])
+fn clip(sound: &str) -> acacia_binary::Table {
+    acacia_binary::Table::from([("sound".to_owned(), sound.into())])
 }
 
 #[test]
@@ -247,7 +247,7 @@ fn a_new_clip_carries_the_key_the_loader_requires() {
 #[test]
 fn a_clip_without_a_sound_samples_nothing() {
     assert_eq!(AudioTrack.sample_clip(&clip(""), 0.5), None);
-    assert_eq!(AudioTrack.sample_clip(&TimelineClipTable::new(), 0.5), None);
+    assert_eq!(AudioTrack.sample_clip(&acacia_binary::Table::new(), 0.5), None);
 }
 
 #[test]

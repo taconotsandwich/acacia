@@ -59,7 +59,7 @@ fn converted_settings(load_type: &str, reference: &str) -> ImporterSettings {
     let mut values = settings(load_type, 2.0).values().clone();
     values.insert(
         "conversion_profile".into(),
-        ImporterSettingValue::String(reference.into()),
+        acacia_binary::Value::String(reference.into()),
     );
     ImporterSettings::new(values).unwrap()
 }
@@ -384,7 +384,7 @@ fn a_clip_without_a_profile_imports_byte_identically() {
 
 fn default_buffer_settings() -> ImporterSettings {
     let mut values = default_settings().values().clone();
-    values.insert("load_type".into(), ImporterSettingValue::String("buffer".into()));
+    values.insert("load_type".into(), acacia_binary::Value::String("buffer".into()));
     ImporterSettings::new(values).unwrap()
 }
 

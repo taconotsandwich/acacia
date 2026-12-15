@@ -72,7 +72,7 @@ fn unresolved_execution_reference_reports_the_authored_field() {
 mod model {
     use std::path::{Path, PathBuf};
 
-    use acacia_asset::{ImportExecuteRequest, ImportResult, ImportValidateSettingsRequest, ImporterSettingValue};
+    use acacia_asset::{ImportExecuteRequest, ImportResult, ImportValidateSettingsRequest};
     use acacia_model_import::{ModelImportCapabilities, TextureEncoder};
 
     use super::{AssetRegistryError, Importer, ImporterSettings};
@@ -125,7 +125,7 @@ mod model {
             })
             .unwrap();
         let mut values = defaults.values().clone();
-        values.insert("scale".to_owned(), ImporterSettingValue::Float(0.0));
+        values.insert("scale".to_owned(), acacia_binary::Value::Float(0.0));
         let error = importer
             .validate_settings(&ImportValidateSettingsRequest {
                 settings: ImporterSettings::new(values).unwrap(),

@@ -148,10 +148,10 @@ fn importer_setting_edit_preserves_settings_and_publishes_one_generation() {
     let mut expected_values = before_settings.values().clone();
     *expected_values
         .get_mut("texture")
-        .and_then(acacia_asset::ImporterSettingValue::as_table_mut)
+        .and_then(acacia_binary::Value::as_table_mut)
         .and_then(|texture| texture.get_mut("max_size"))
         .expect("image settings contain texture.max_size") =
-        acacia_asset::ImporterSettingValue::Integer(1024);
+        acacia_binary::Value::Integer(1024);
     let expected_settings = acacia_asset::ImporterSettings::new(expected_values).unwrap();
 
     assert_ne!(before_generation, after_generation);

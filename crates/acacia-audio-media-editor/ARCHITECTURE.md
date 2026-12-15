@@ -98,7 +98,8 @@ Window documents sit under `editor-assets/media/` and
   `acacia-editor-build` builds the assets.
 - `graph` adds `acacia-audio-source-graph`, `acacia-graph`,
   `acacia-graph-editor` and `acacia-core`; `timeline` adds
-  `acacia-timeline-editor`, `acacia-editor` and `toml_edit`.
+  `acacia-timeline-editor`, `acacia-editor`, `acacia-binary` and
+  `toml_edit`.
 - Must not depend on `acacia-editor-app`
   (`nothing_depends_on_the_editor_app`) or on
   `acacia-audio-workspace-editor`, which would be a cycle.

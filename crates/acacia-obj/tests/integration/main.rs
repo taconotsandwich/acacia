@@ -236,7 +236,7 @@ fn selected_catalog_pipeline_is_applied() {
         .clone();
     values.insert(
         "material_pipeline".to_string(),
-        acacia_asset::ImporterSettingValue::String("unlit".to_string()),
+        acacia_binary::Value::String("unlit".to_string()),
     );
     let settings = acacia_asset::ImporterSettings::new(values).unwrap();
 

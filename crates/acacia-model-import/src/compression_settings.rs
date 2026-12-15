@@ -2,9 +2,8 @@ use std::collections::BTreeMap;
 
 use acacia_animation3d::clip::streaming::ClipStreamingSettings;
 use acacia_animation3d::{ClipCompressionSettings, TransformErrorBounds};
-use acacia_asset::{
-    AssetRegistryError, ImporterSettingField, ImporterSettingType as Kind, ImporterSettingValue as Value,
-};
+use acacia_asset::{AssetRegistryError, ImporterSettingField, ImporterSettingType as Kind};
+use acacia_binary::Value;
 
 pub(crate) fn schema() -> ImporterSettingField {
     let settings = ClipCompressionSettings::default();

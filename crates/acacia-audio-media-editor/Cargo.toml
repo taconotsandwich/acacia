@@ -36,6 +36,7 @@ graph = [
 ]
 timeline = [
     "shell",
+    "dep:acacia-binary",
     "dep:acacia-editor",
     "dep:acacia-timeline-editor",
     "acacia-timeline-editor/shell",
@@ -52,6 +53,7 @@ acacia-audio-mixer = { path = "../acacia-audio-mixer", optional = true }
 acacia-audio-session-editor = { path = "../acacia-audio-session-editor", default-features = false, optional = true }
 acacia-audio-source-graph = { path = "../acacia-audio-source-graph", optional = true }
 acacia-benchmark-support = { path = "../acacia-benchmark-support", optional = true }
+acacia-binary = { path = "../acacia-binary", optional = true }
 acacia-core = { path = "../acacia-core", optional = true }
 acacia-editor = { path = "../acacia-editor", default-features = false, optional = true }
 acacia-editor-protocol = { path = "../acacia-editor-protocol" }

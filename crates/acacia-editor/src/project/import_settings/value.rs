@@ -1,4 +1,4 @@
-use acacia_asset::{ImporterSettingField, ImporterSettingType, ImporterSettingValue, ImporterSettingsSchema};
+use acacia_asset::{ImporterSettingField, ImporterSettingType, ImporterSettingsSchema};
 
 pub(super) fn parse_json_pointer(pointer: &str) -> Result<Vec<String>, String> {
     if pointer.is_empty() {
@@ -47,41 +47,41 @@ pub(super) fn setting_type_at_pointer<'a>(
 pub(super) fn parse_editor_value(
     setting_type: &ImporterSettingType,
     raw: &str,
-) -> Result<ImporterSettingValue, String> {
+) -> Result<acacia_binary::Value, String> {
     if let ImporterSettingType::Optional { value, .. } = setting_type {
         return parse_editor_value(value, raw);
     }
     let value = match setting_type {
         ImporterSettingType::Boolean => match raw {
-            "true" => ImporterSettingValue::Boolean(true),
-            "false" => ImporterSettingValue::Boolean(false),
+            "true" => acacia_binary::Value::Boolean(true),
+            "false" => acacia_binary::Value::Boolean(false),
             _ => return Err("expected 'true' or 'false'".to_string()),
         },
         ImporterSettingType::Integer { .. } => {
-            ImporterSettingValue::Integer(raw.parse::<i64>().map_err(|error| error.to_string())?)
+            acacia_binary::Value::Integer(raw.parse::<i64>().map_err(|error| error.to_string())?)
         }
         ImporterSettingType::Float { .. } => {
             let value = raw.parse::<f64>().map_err(|error| error.to_string())?;
             if !value.is_finite() {
                 return Err("expected a finite float".to_string());
             }
-            ImporterSettingValue::Float(value)
+            acacia_binary::Value::Float(value)
         }
         ImporterSettingType::String | ImporterSettingType::Choice { .. } => {
-            ImporterSettingValue::String(raw.to_string())
+            acacia_binary::Value::String(raw.to_string())
         }
         ImporterSettingType::Array { .. } => {
-            let value = serde_json::from_str::<ImporterSettingValue>(raw)
+            let value = serde_json::from_str::<acacia_binary::Value>(raw)
                 .map_err(|error| format!("expected strict JSON array: {error}"))?;
-            if !matches!(value, ImporterSettingValue::Array(_)) {
+            if !matches!(value, acacia_binary::Value::Array(_)) {
                 return Err("expected strict JSON array".to_string());
             }
             value
         }
         ImporterSettingType::Map { .. } => {
-            let value = serde_json::from_str::<ImporterSettingValue>(raw)
+            let value = serde_json::from_str::<acacia_binary::Value>(raw)
                 .map_err(|error| format!("expected strict JSON object: {error}"))?;
-            if !matches!(value, ImporterSettingValue::Table(_)) {
+            if !matches!(value, acacia_binary::Value::Table(_)) {
                 return Err("expected strict JSON object".to_string());
             }
             value
@@ -98,7 +98,7 @@ pub(super) fn parse_editor_value(
 
 pub(super) fn format_editor_value(
     setting_type: &ImporterSettingType,
-    value: &ImporterSettingValue,
+    value: &acacia_binary::Value,
 ) -> Result<String, String> {
     if let ImporterSettingType::Optional {
         value: setting_type, ..
@@ -107,17 +107,17 @@ pub(super) fn format_editor_value(
         return format_editor_value(setting_type, value);
     }
     match (setting_type, value) {
-        (ImporterSettingType::Boolean, ImporterSettingValue::Boolean(value)) => Ok(value.to_string()),
-        (ImporterSettingType::Integer { .. }, ImporterSettingValue::Integer(value)) => Ok(value.to_string()),
-        (ImporterSettingType::Float { .. }, ImporterSettingValue::Float(value)) => Ok(value.to_string()),
-        (ImporterSettingType::String | ImporterSettingType::Choice { .. }, ImporterSettingValue::String(value)) => {
+        (ImporterSettingType::Boolean, acacia_binary::Value::Boolean(value)) => Ok(value.to_string()),
+        (ImporterSettingType::Integer { .. }, acacia_binary::Value::Integer(value)) => Ok(value.to_string()),
+        (ImporterSettingType::Float { .. }, acacia_binary::Value::Float(value)) => Ok(value.to_string()),
+        (ImporterSettingType::String | ImporterSettingType::Choice { .. }, acacia_binary::Value::String(value)) => {
             Ok(value.clone())
         }
-        (ImporterSettingType::Array { .. }, ImporterSettingValue::Array(_))
-        | (ImporterSettingType::Map { .. }, ImporterSettingValue::Table(_)) => {
+        (ImporterSettingType::Array { .. }, acacia_binary::Value::Array(_))
+        | (ImporterSettingType::Map { .. }, acacia_binary::Value::Table(_)) => {
             serde_json::to_string(value).map_err(|error| error.to_string())
         }
-        (ImporterSettingType::Object { .. }, ImporterSettingValue::Table(_)) => {
+        (ImporterSettingType::Object { .. }, acacia_binary::Value::Table(_)) => {
             Err("object settings are rendered through their leaf fields".to_string())
         }
         _ => Err("importer setting value does not match its catalog schema".to_string()),

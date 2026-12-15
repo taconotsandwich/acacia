@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use acacia_asset::{ImporterSettingField, ImporterSettingType, ImporterSettingValue, ImporterSettingsSchema};
+use acacia_asset::{ImporterSettingField, ImporterSettingType, ImporterSettingsSchema};
 
 use crate::ModelImportCapabilities;
 
@@ -75,9 +75,9 @@ pub fn model_import_settings_schema(capabilities: ModelImportCapabilities) -> Im
             ImporterSettingField::new(
                 ImporterSettingType::Object { fields: lod_fields() },
                 table([
-                    ("enabled", ImporterSettingValue::Boolean(capabilities.lod())),
+                    ("enabled", acacia_binary::Value::Boolean(capabilities.lod())),
                     ("target_ratios", floats(&[0.5, 0.25])),
-                    ("target_error", ImporterSettingValue::Float(0.02)),
+                    ("target_error", acacia_binary::Value::Float(0.02)),
                     ("screen_thresholds", floats(&[0.4, 0.15])),
                 ]),
             )
@@ -115,7 +115,7 @@ fn material_fields() -> BTreeMap<String, ImporterSettingType> {
             name.to_string(),
             ImporterSettingType::Optional {
                 value: Box::new(ImporterSettingType::String),
-                default: ImporterSettingValue::String(String::new()),
+                default: acacia_binary::Value::String(String::new()),
             },
         );
     }
@@ -192,12 +192,12 @@ fn bounded_float(minimum: Option<f64>, maximum: Option<f64>) -> ImporterSettingT
     ImporterSettingType::Float { minimum, maximum }
 }
 
-fn floats(values: &[f64]) -> ImporterSettingValue {
-    ImporterSettingValue::Array(values.iter().copied().map(ImporterSettingValue::Float).collect())
+fn floats(values: &[f64]) -> acacia_binary::Value {
+    acacia_binary::Value::Array(values.iter().copied().map(acacia_binary::Value::Float).collect())
 }
 
-fn table<const N: usize>(entries: [(&str, ImporterSettingValue); N]) -> ImporterSettingValue {
-    ImporterSettingValue::Table(
+fn table<const N: usize>(entries: [(&str, acacia_binary::Value); N]) -> acacia_binary::Value {
+    acacia_binary::Value::Table(
         entries
             .into_iter()
             .map(|(key, value)| (key.to_string(), value))

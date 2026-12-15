@@ -6,8 +6,7 @@ use std::path::{Path, PathBuf};
 
 use acacia_animation3d::AnimationClip;
 use acacia_asset::{
-    AssetKey, ImportAnalyzeRequest, ImportExecuteRequest, ImportManifest, ImportRole, ImportTarget,
-    ImporterSettingValue, ImporterSettings,
+    AssetKey, ImportAnalyzeRequest, ImportExecuteRequest, ImportManifest, ImportRole, ImportTarget, ImporterSettings,
 };
 use acacia_binary::{Table, Value};
 use acacia_core::AssetId;
@@ -158,17 +157,17 @@ fn sprite_and_texture_settings(
     let mut root = defaults.values().clone();
     root.insert(
         "asset_kind".to_string(),
-        ImporterSettingValue::String("sprite".to_string()),
+        acacia_binary::Value::String("sprite".to_string()),
     );
     let sprite = root
         .get_mut("sprite")
-        .and_then(ImporterSettingValue::as_table_mut)
+        .and_then(acacia_binary::Value::as_table_mut)
         .expect("sprite settings table");
-    sprite.insert("mode".to_string(), ImporterSettingValue::String(mode.to_string()));
+    sprite.insert("mode".to_string(), acacia_binary::Value::String(mode.to_string()));
     configure_sprite(sprite);
     let texture = root
         .get_mut("texture")
-        .and_then(ImporterSettingValue::as_table_mut)
+        .and_then(acacia_binary::Value::as_table_mut)
         .expect("texture settings table");
     configure_texture(texture);
     ImporterSettings::new(root).expect("valid sprite settings")
@@ -183,7 +182,7 @@ fn texture_settings(registry: &ImporterRegistry, configure: impl FnOnce(&mut Tab
     let mut root = defaults.values().clone();
     let texture = root
         .get_mut("texture")
-        .and_then(ImporterSettingValue::as_table_mut)
+        .and_then(acacia_binary::Value::as_table_mut)
         .expect("texture settings table");
     configure(texture);
     ImporterSettings::new(root).expect("valid texture settings")
