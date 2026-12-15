@@ -31,6 +31,7 @@ pub use types::FfiShapePoint;
 
 pub fn register() {
     struct Package;
+    acacia_scripting_core::requested_assets::register::<Package>(&["acacia.terrain.shapeprofile"]);
     acacia_scripting_ffi::ffi::component_probe::register_component_probe::<Package>(component_probe::exists);
 }
 

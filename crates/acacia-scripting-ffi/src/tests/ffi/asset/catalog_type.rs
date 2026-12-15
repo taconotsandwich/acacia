@@ -2,39 +2,17 @@ use acacia_core::Asset;
 
 use crate::ffi::asset::catalog::{catalog_type_matches_request, is_known_requested_type};
 
-/// Recognising a request and being able to satisfy it are separate questions,
-/// so every catalog id the managed side may ask for stays known in a build
-/// without the package that would answer it.
 #[test]
-fn request_names_stay_known_and_rust_type_names_never_match() {
+fn core_request_names_are_known_and_unknown_or_rust_type_names_never_match() {
     for name in [
         "acacia.loader.bytes",
         "acacia.loader.text",
-        "acacia.uitext.font",
         "acacia.node.nodeasset",
-        "acacia.mesh.mesh",
-        "acacia.light3d.lightmapdata",
-        "acacia.image.texture",
-        "Material",
-        "acacia.shader.shader",
-        "acacia.audio.audioclip",
-        "acacia.audio.audioevent",
-        "acacia.audio.audiosnapshot",
-        "acacia.audio.audiosurfacematerial",
-        "acacia.audio.sourcegraph",
-        "acacia.audio.audiolanguagevariants",
-        "acacia.video.videoclip",
-        "acacia.animation3d.animationclip3d",
-        "acacia.animation3d.montage",
-        "acacia.animation3d.morphtargetdata",
-        "acacia.render2d.textureatlas",
-        "acacia.render2d.sprite",
-        "acacia.animation2d.spriteanimationclip",
-        "acacia.material.diffusionprofile",
+        "acacia.zone.zoneprofile",
     ] {
         assert!(
             is_known_requested_type(name),
-            "{name} is a managed request name and must be known in every build"
+            "{name} is a core request name and must be known in every build"
         );
     }
     assert!(!is_known_requested_type("NotAnAssetType"));
@@ -57,15 +35,33 @@ fn request_names_stay_known_and_rust_type_names_never_match() {
     }
 }
 
+#[test]
+fn package_asset_ids_become_known_only_after_registration() {
+    struct TestPackage;
+
+    const PACKAGE_ID: &str = "acacia.test.registered_asset";
+    assert!(!is_known_requested_type(PACKAGE_ID));
+    assert!(!catalog_type_matches_request(PACKAGE_ID, PACKAGE_ID));
+
+    acacia_scripting_core::requested_assets::register::<TestPackage>(&[PACKAGE_ID]);
+
+    assert!(is_known_requested_type(PACKAGE_ID));
+    assert!(catalog_type_matches_request(PACKAGE_ID, PACKAGE_ID));
+    assert!(!catalog_type_matches_request("acacia.loader.bytes", PACKAGE_ID));
+}
+
 /// Managed asks by catalog id, so satisfying a request is plain equality with
 /// no translation between a managed name and an engine name.
 #[test]
 fn a_catalog_id_request_is_satisfied_by_that_id_alone() {
     assert!(catalog_type_matches_request("acacia.loader.text", "acacia.loader.text"));
-    assert!(catalog_type_matches_request("acacia.uitext.font", "acacia.uitext.font"));
+    assert!(catalog_type_matches_request(
+        "acacia.zone.zoneprofile",
+        "acacia.zone.zoneprofile"
+    ));
     assert!(!catalog_type_matches_request(
         "acacia.loader.bytes",
-        "acacia.uitext.font"
+        "acacia.zone.zoneprofile"
     ));
     assert!(!catalog_type_matches_request(
         "acacia.loader.bytes",
@@ -86,15 +82,13 @@ fn material_request_without_registration_matches_nothing() {
     ));
 }
 
-/// The request table copies ids that the Rust asset types declare, so every
-/// entry is pinned to the const it copies. A rename that moves a `TYPE_NAME`
-/// and leaves the literal behind fails here instead of silently emptying the
-/// editor's asset picker.
+/// Core asset types pin their request ids to their `Asset::TYPE_NAME` const.
 #[test]
 fn every_request_id_is_the_id_its_rust_type_declares() {
     assert_requestable::<acacia_loader::Bytes>();
     assert_requestable::<acacia_loader::Text>();
     assert_requestable::<acacia_node::NodeAsset>();
+    assert_requestable::<acacia_zone::ZoneProfile>();
 }
 
 /// One asset type the managed side may ask for, checked through its const so

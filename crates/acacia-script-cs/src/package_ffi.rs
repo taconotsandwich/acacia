@@ -67,6 +67,7 @@ pub fn register() {
     acacia_particles3d_ffi::register();
     #[cfg(feature = "acacia-water")]
     acacia_water_ffi::register();
+    crate::register_feature_packages();
 }
 
 /// Run the package FFI registration an engine host runs when it builds

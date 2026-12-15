@@ -198,8 +198,14 @@ fn resolve_ui_catalog_keys_without_loading_payloads() {
     use acacia_loader::binary_catalog::BinaryCatalog;
     use acacia_loader::catalog::{CatalogEntry, GroupDescriptor, GroupId};
 
+    struct TestUiPackage;
+
     let stylesheet_type = "acacia.uicore.cascadingstylesheets";
     let document_type = "acacia.uicore.compileduidocument";
+    acacia_scripting_core::requested_assets::register::<TestUiPackage>(&[
+        "acacia.uicore.cascadingstylesheets",
+        "acacia.uicore.compileduidocument",
+    ]);
     let entries = [
         ("project://assets/ui/menu.css", stylesheet_type),
         ("project://assets/ui/menu.html", document_type),
@@ -247,7 +253,11 @@ fn packaged_catalog_answers_audio_graph_and_language_requests() {
     use acacia_core::PackCompression;
     use acacia_loader::binary_catalog::BinaryCatalog;
     use acacia_loader::catalog::{CatalogEntry, GroupDescriptor, GroupId};
-    let requested = ["acacia.audio.sourcegraph", "acacia.audio.audiolanguagevariants"];
+    struct TestAudioPackage;
+
+    const REQUESTED: &[&str] = &["acacia.audio.sourcegraph", "acacia.audio.audiolanguagevariants"];
+    acacia_scripting_core::requested_assets::register::<TestAudioPackage>(REQUESTED);
+    let requested = REQUESTED;
     let entries: Vec<CatalogEntry> = requested
         .iter()
         .map(|type_name| CatalogEntry {
@@ -275,7 +285,7 @@ fn packaged_catalog_answers_audio_graph_and_language_requests() {
     world.insert_resource(server);
     with_bound_world(&mut world, || {
         for entry in &entries {
-            for request in requested {
+            for &request in requested {
                 assert_eq!(
                     type_compatible(entry.asset_id, request),
                     i32::from(request == entry.type_name),

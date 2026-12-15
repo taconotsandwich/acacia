@@ -78,6 +78,11 @@ pub fn register() {
             _ => None,
         }
     });
+    acacia_scripting_core::requested_assets::register::<UiCanvas>(&[
+        "acacia.uitext.font",
+        "acacia.uicore.cascadingstylesheets",
+        "acacia.uicore.compileduidocument",
+    ]);
     retain_domain_ffi_exports();
 }
 

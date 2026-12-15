@@ -38,6 +38,14 @@ pub mod hosting;
 
 pub mod package_ffi;
 
+pub(crate) fn register_feature_packages() {
+    #[cfg(feature = "acacia-graph")]
+    {
+        struct GraphPackage;
+        acacia_scripting_core::requested_assets::register::<GraphPackage>(&["acacia.graphview.graphview"]);
+    }
+}
+
 pub struct ScriptingPlugin;
 
 impl acacia_app::plugin::Plugin for ScriptingPlugin {

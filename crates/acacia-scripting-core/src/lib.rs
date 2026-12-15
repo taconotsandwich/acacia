@@ -64,6 +64,8 @@ pub mod native_script_methods;
 pub mod play_load_error;
 #[cfg(feature = "managed")]
 mod report_slot;
+#[cfg(feature = "managed")]
+pub mod requested_assets;
 pub mod script_commands;
 pub mod script_reload;
 pub mod zone_schema_records;

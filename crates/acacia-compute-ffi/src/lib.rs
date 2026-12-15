@@ -19,6 +19,8 @@ pub use shader::{
 };
 
 pub fn register() {
+    struct Package;
+    acacia_scripting_core::requested_assets::register::<Package>(&["acacia.shader.shader"]);
     retain_domain_ffi_exports();
 }
 

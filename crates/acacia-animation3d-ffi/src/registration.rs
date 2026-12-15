@@ -6,6 +6,19 @@ use acacia_scripting_ffi::ffi::component_probe::register_component_probe;
 pub fn register() {
     struct Package;
     crate::commands::register();
+    acacia_scripting_core::requested_assets::register::<Package>(&[
+        <acacia_animation3d::AnimationClip as acacia_core::Asset>::TYPE_NAME,
+        <acacia_animation3d::montage::Montage as acacia_core::Asset>::TYPE_NAME,
+        <acacia_animation3d::MorphTargetData as acacia_core::Asset>::TYPE_NAME,
+        "acacia.animation3d.animationgraph",
+        "acacia.animation3d.skeleton",
+        "acacia.animation3d.bonemask",
+        "acacia.animation3d.mirrormapping",
+        "acacia.animation3d.motiondatabase",
+        "acacia.animation3d.parameterlayout",
+        "acacia.animation3d.skin",
+        "acacia.animation3d.retargetmap",
+    ]);
     register_component_probe::<Package>(component_probe);
     acacia_scripting_ffi::package_hooks::register_schedule_hooks::<Package>(
         acacia_scripting_ffi::package_hooks::ScheduleHooks {

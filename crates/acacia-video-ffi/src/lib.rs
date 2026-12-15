@@ -11,6 +11,8 @@ pub use video_control::{
 };
 
 pub fn register() {
+    struct Package;
+    acacia_scripting_core::requested_assets::register::<Package>(&["acacia.video.videoclip"]);
     retain_domain_ffi_exports();
 }
 
