@@ -57,6 +57,7 @@ acacia-editor-integration	integration	tilemap_palette	all(+acacia-tilemap3d,+edi
 acacia-editor-integration	integration	timeline_animation3d	all(+acacia-animation3d,+acacia-timeline,+import-worker-fixtures)
 acacia-editor-integration	integration	ui_ux_snapshots	all(+acacia-rendering3d,+acacia-ui,+import-worker-fixtures)
 acacia-editor-integration	integration	ui_video_source	all(+acacia-ui,+acacia-video)
+acacia-editor-rs	integration	agentic	+plugin
 acacia-fbx	integration	mesh_feature	+mesh
 acacia-fbx	integration	no_mesh_feature	-mesh
 acacia-graph-editor	integration	host	+host
@@ -124,8 +125,8 @@ acacia-post	integration	ssr_temporal_reproject	+post3d
 acacia-process-supervisor	integration	trace	+trace
 acacia-render	integration	shader_registry	+shader-authoring
 acacia-render-integration	integration	authored_merge	all(+acacia-rendering2d,+acacia-rendering3d,+acacia-ui)
-acacia-render-integration	integration	capture_outputs	+acacia-rendering
-acacia-render-integration	integration	lighting	+acacia-rendering3d
+acacia-render-integration	integration	capture_outputs	+acacia-environment3d
+acacia-render-integration	integration	lighting	all(+acacia-rendering3d,+acacia-tilemap)
 acacia-render-integration	integration	package_shaders	+acacia-rendering
 acacia-render-integration	integration	particle_dimensions	all(+acacia-particles2d,+acacia-particles3d)
 acacia-render-integration	integration	post2d_chain	all(+acacia-post,+acacia-rendering2d)
@@ -133,7 +134,7 @@ acacia-render-integration	integration	post3d_chain	all(+acacia-rendering3d,+acac
 acacia-render-integration	integration	shader_library	+acacia-rendering
 acacia-render-integration	integration	shader_scenes	any(+acacia-rendering3d,+acacia-tilemap)
 acacia-render-integration	integration	shader_selection	+acacia-rendering
-acacia-render-integration	integration	uniform_sky	+acacia-rendering3d
+acacia-render-integration	integration	uniform_sky	all(+acacia-rendering3d,+acacia-tilemap)
 acacia-render2d	integration	light2d_mrt	+lighting-2d
 acacia-render2d	integration	pipeline_registration	+render
 acacia-render2d	integration	shader_parse	+shader-authoring
@@ -146,9 +147,9 @@ acacia-rendering3d-editor	integration	world_view_tweening_rendering3d	all(+tween
 acacia-rendering3d-shader-aot	integration	cloth_output	+acacia-cloth
 acacia-rendering3d-shader-aot	integration	deform_harness	any(+acacia-animation3d,+acacia-cloth)
 acacia-rendering3d-shader-aot	integration	mesh_deform	+acacia-animation3d
+acacia-runtime	integration	persistence_interop	all(+acacia-persistence,+scripting-rs)
 acacia-script-cs	integration	nativeaot_hosting	+dotnet
 acacia-script-cs	script_lifecycle	teleport	+dimension-3d
-acacia-script-rs	integration	persistence_interop	+persistence
 acacia-shader	integration	graph_authoring	+graph-authoring
 acacia-shader	integration	shader_phase_gate	all(+authoring,+compute)
 acacia-terrain	integration	directory_loader	+source
