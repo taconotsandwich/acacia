@@ -35170,9 +35170,9 @@ internal static partial class NativeMethods
     /// <summary>Set the current physics gravity vector.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_physics3d_set_gravity")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_physics3d_set_gravity_native(Vec3 gravity);
+    private static partial StatusCode acacia_physics3d_set_gravity_native(IntPtr gravity);
 
-    internal static StatusCode acacia_physics3d_set_gravity(Vec3 gravity)
+    internal static StatusCode acacia_physics3d_set_gravity(IntPtr gravity)
     {
         if (!FfiCallProfiler.Enabled)
         {

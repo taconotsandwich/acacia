@@ -26,7 +26,11 @@ public static class Physics3D
         {
             value = PhysicsGuards.RequireFinite(value, nameof(value));
             ProjectSettings.Get<PhysicsSettings3D>().gravity = value;
-            NativeMethods.acacia_physics3d_set_gravity(ToVec3(value));
+            unsafe
+            {
+                Vec3 gravity = ToVec3(value);
+                NativeMethods.acacia_physics3d_set_gravity((IntPtr)(&gravity));
+            }
         }
     }
 

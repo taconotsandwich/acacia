@@ -4515,7 +4515,7 @@ uint8_t acacia_save_async_is_complete(uint64_t handle);
 acacia_status_code acacia_save_async_dispose(uint64_t handle);
 acacia_status_code acacia_save_async_take(uint64_t handle, uint8_t* out_buf, uint32_t buf_len, uint32_t* out_written, uint32_t* out_schema_version, uint8_t* out_bool);
 acacia_status_code acacia_physics3d_get_gravity(acacia_vec3* out_gravity);
-acacia_status_code acacia_physics3d_set_gravity(acacia_vec3 gravity);
+acacia_status_code acacia_physics3d_set_gravity(const acacia_vec3* gravity);
 uint8_t acacia_physics3d_raycast(acacia_vec3 origin, acacia_vec3 direction, float max_dist, acacia_physics_query_ffi query, acacia_raycast_hit_ffi* out_hit);
 int32_t acacia_physics3d_raycast_all(acacia_vec3 origin, acacia_vec3 direction, float max_dist, acacia_physics_query_ffi query, acacia_raycast_hit_ffi* out_buf, int32_t buf_len);
 int32_t acacia_physics3d_overlap_sphere(acacia_vec3 center, float radius, acacia_physics_query_ffi query, acacia_entity* out_buf, int32_t buf_len);
