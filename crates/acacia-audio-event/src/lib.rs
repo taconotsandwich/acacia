@@ -29,6 +29,8 @@ pub use live_update::{AudioLiveCaptureHost, AudioLiveContext, AudioLiveEdit, Aud
 pub mod plugin;
 mod session;
 
+pub mod script;
+
 #[cfg(test)]
 #[global_allocator]
 static TEST_ALLOCATOR: acacia_benchmark_support::ThreadCountingAllocator =

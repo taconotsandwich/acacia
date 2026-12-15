@@ -14,6 +14,8 @@ pub mod fixture;
 #[path = "tests/support/typed_effect.rs"]
 pub mod test_effect;
 
+pub mod script;
+
 #[cfg(test)]
 #[global_allocator]
 static TEST_ALLOCATOR: acacia_benchmark_support::ThreadCountingAllocator =

@@ -43,6 +43,7 @@ Package: `acacia-audio`. Zone: runtime.
 | `event::systems`, `event::forward` | `audio_event_update`, `audio_snapshot_update`, `audio_concurrency_flush`; notices to the `EngineEventQueue` |
 | `inspection`, `live_update`, `session` | `AudioInspection` and its parts, `inspection::provider` (`AudioInspectionError`); `AudioLiveEdit`, `AudioLiveContext`, `AudioLiveCaptureHost`; platform session notices |
 | `workloads`, `codec_seek_workload` | Benchmark workloads (`benchmarks`, `wav`, `flac`) |
+| `src/script.rs` | Explicit opt-in script API re-exports |
 
 ## Key types
 
@@ -137,14 +138,9 @@ build `RoomGraph2D` or `RoomGraph3D`, compile reverb zones with
   `benches/time_stretch.rs`, `benches/midi_sampler.rs`, with
   `benches/support/realtime.rs`; examples `examples/realtime.rs` and
   `examples/codec_seek.rs`.
-- Steps: `breadth.acacia-audio-event.full`, `quality.audio-parity`
-  (`event::runtime::tests::parity::`), `isolation.audio-backend-tests-check`,
-  `formal.reachability.benchmark-workloads`, and the
-  `isolation.audio-default-lint`, `isolation.audio-2d-lint`,
-  `isolation.audio-3d-lint`, `isolation.audio-ffi-lint` and
-  `isolation.audio-wasm-lint` lints.
+- Steps: `breadth.acacia-audio-event.full`, `quality.audio-parity`, `isolation.audio-backend-tests-check`, `formal.reachability.benchmark-workloads`, and `isolation.audio-{default,2d,3d,ffi,wasm}-lint`.
 
 ## Entry points
 
-- `AudioPlugin`, which the engine adds to an app and which registers the
-  `acacia.audio` inspection provider (`audio_inspection_provider`).
+- `AudioPlugin`, registering the `acacia.audio` inspection provider (`audio_inspection_provider`).
+- `script`: opt-in script surface re-exporting audio plugin, event option, live-edit and inspection types.

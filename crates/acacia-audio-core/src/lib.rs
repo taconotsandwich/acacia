@@ -19,6 +19,8 @@ pub mod resample;
 pub mod snapshot_cover;
 pub mod units;
 
+pub mod script;
+
 #[cfg(test)]
 #[global_allocator]
 static TEST_ALLOCATOR: acacia_benchmark_support::ThreadCountingAllocator =

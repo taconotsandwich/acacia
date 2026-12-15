@@ -28,6 +28,8 @@ pub mod processor;
 pub mod source_graph;
 pub mod state;
 
+pub mod script;
+
 #[cfg(test)]
 #[global_allocator]
 static TEST_ALLOCATOR: acacia_benchmark_support::ThreadCountingAllocator =

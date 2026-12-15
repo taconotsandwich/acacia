@@ -39,6 +39,7 @@ Package: `acacia-audio`. Zone: runtime.
 | `preset`, `preset::assets` | `PreparedPreset`, `PlayPresetOptions`; `PendingAssets`, `PendingPresetLoad` (`convolution`) |
 | `inspection` | `AudioBusInspection`, `AudioVcaInspection`, `AudioEffectInspection`, `AudioEffectParameterInspection`, `AudioVoiceInspection` |
 | `fixture`, `test_effect`, `control::custom_effect_workload` | `MixerFixture`, a mixer without a device; a typed test effect; the custom effect workload (tests and `test-support`) |
+| `src/script.rs` | Explicit opt-in script API re-exports |
 
 ## Key types
 
@@ -129,4 +130,4 @@ runtime calls `update_snapshots` and drives snapshot events through
 
 ## Entry points
 
-None.
+- `script`: opt-in script surface re-exporting `AudioMixer` and mixer inspection types.

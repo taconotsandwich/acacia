@@ -47,6 +47,7 @@ Package: `acacia-audio`. Zone: runtime.
 | `command_capture` | `AudioCommandCapture`, `AudioCommandReplay`, the `Recorded*` aliases |
 | `mixer`, `plugin::mixer_settings` | Per-frame mixer systems; applying mixer settings and concurrency groups from config |
 | `processor`, `source_graph`, `pcm` | `AudioProcessorRegistry`; `SourceGraphLoader`, `AudioPlayable`; PCM tests |
+| `src/script.rs` | Explicit opt-in script API re-exports |
 
 ## Key types
 
@@ -137,14 +138,9 @@ reaping.
   source graphs, spatial, geometry, outputs, soundfields, analysis, input,
   MIDI and PCM. Fixtures in `src/tests/source_graph_authoring/` use
   `AUDIO_GRAPH_DOMAIN_VERSION` to match the compiler's document version.
-- Steps: `breadth.acacia-audio-device.full`,
-  `isolation.audio-backend-tests-check`,
-  `formal.reachability.benchmark-workloads`, and the
-  `isolation.audio-default-lint`, `isolation.audio-2d-lint`,
-  `isolation.audio-3d-lint`, `isolation.audio-ffi-lint` and
-  `isolation.audio-wasm-lint` lints.
+- Steps: `breadth.acacia-audio-device.full`, `isolation.audio-backend-tests-check`, `formal.reachability.benchmark-workloads`, and `isolation.audio-{default,2d,3d,ffi,wasm}-lint`.
 
 ## Entry points
 
-- `SourceGraphLoader`, the `.acaciadata` source graph loader rehosted on
-  `DeviceHost`.
+- `SourceGraphLoader`, the `.acaciadata` source graph loader rehosted on `DeviceHost`.
+- `script`: opt-in script surface re-exporting command capture, replay and processor types.
