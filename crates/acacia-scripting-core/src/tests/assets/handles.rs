@@ -4,7 +4,7 @@ use acacia_loader::handle::{Handle, UntypedHandle};
 use acacia_loader::{Bytes, Text};
 
 use crate::assets::{
-    AssetOpError, add_asset_ref, alloc_asset_handle, asset_handles, binary_asset, binary_asset_len,
+    AssetOpError, add_asset_ref, alloc_asset_handle, asset_handles, binary_asset, binary_asset_len, handle_asset_id,
     handle_error_message, handle_progress, handle_state, release_asset_handle, text_asset,
 };
 
@@ -42,12 +42,25 @@ fn a_handle_lives_until_its_last_script_reference_goes() {
 #[test]
 fn an_unknown_handle_answers_invalid_handle() {
     let handle = u64::MAX;
+    assert!(matches!(handle_asset_id(handle), Err(AssetOpError::InvalidHandle)));
     assert!(matches!(handle_state(handle), Err(AssetOpError::InvalidHandle)));
     assert!(matches!(handle_error_message(handle), Err(AssetOpError::InvalidHandle)));
     assert!(matches!(
         handle_progress(handle),
         Err(AssetOpError::InvalidAssetOrGroupHandle)
     ));
+}
+
+#[test]
+fn a_live_handle_reports_its_asset_id() {
+    let id = AssetId::new();
+    let loader_handle = Handle::<Text>::new(id);
+    let handle = alloc_asset_handle(UntypedHandle::from_typed(&loader_handle));
+
+    assert_eq!(handle_asset_id(handle).unwrap(), id);
+
+    release_asset_handle(handle).unwrap();
+    assert!(matches!(handle_asset_id(handle), Err(AssetOpError::InvalidHandle)));
 }
 
 #[test]

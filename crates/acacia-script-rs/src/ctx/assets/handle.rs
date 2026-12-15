@@ -5,7 +5,7 @@ use alloc::vec::Vec;
 use core::fmt;
 use core::marker::PhantomData;
 
-use acacia_core::{Asset, AssetState};
+use acacia_core::{Asset, AssetId, AssetRef, AssetState};
 
 use super::{AssetError, AssetSeam};
 
@@ -20,7 +20,7 @@ use super::{AssetError, AssetSeam};
 ///
 /// # Why the handle carries the seam by value
 ///
-/// [`AssetSeam`] is [`Copy`] and fourteen `fn` pointers wide, and the handle
+/// [`AssetSeam`] is [`Copy`] and fifteen `fn` pointers wide, and the handle
 /// stores a copy rather than borrowing one from a
 /// [`ScriptCtx`](crate::ScriptCtx). That is deliberate: `Drop` runs wherever the
 /// handle happens to die - after the callback returned, inside a script struct's
@@ -46,6 +46,7 @@ use super::{AssetError, AssetSeam};
 /// [`AssetError::Unavailable`] like the rest of the surface.
 pub struct AssetHandle<T: Asset> {
     raw: u64,
+    asset_id: AssetId,
     seam: AssetSeam,
     _marker: PhantomData<fn() -> T>,
 }
@@ -72,12 +73,18 @@ impl<T: Asset> AssetHandle<T> {
     /// The caller must have just taken it - every load entry answers with a
     /// handle that already holds one reference - because the returned value
     /// gives exactly one back when it drops.
-    pub(super) fn adopt(raw: u64, seam: AssetSeam) -> Self {
+    pub(super) fn adopt(raw: u64, asset_id: AssetId, seam: AssetSeam) -> Self {
         Self {
             raw,
+            asset_id,
             seam,
             _marker: PhantomData,
         }
+    }
+
+    /// The stable asset reference this handle stands for.
+    pub fn asset_ref(&self) -> AssetRef<T> {
+        AssetRef::new(self.asset_id)
     }
 
     pub(super) fn spawn_node(
@@ -160,6 +167,7 @@ impl<T: Asset> Clone for AssetHandle<T> {
         let _ = self.seam.add_ref(self.raw);
         Self {
             raw: self.raw,
+            asset_id: self.asset_id,
             seam: self.seam,
             _marker: PhantomData,
         }
@@ -183,6 +191,7 @@ impl<T: Asset> fmt::Debug for AssetHandle<T> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("AssetHandle")
             .field("raw", &self.raw)
+            .field("asset_id", &self.asset_id)
             .field("type_name", &T::TYPE_NAME)
             .finish()
     }
