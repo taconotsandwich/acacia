@@ -245,7 +245,7 @@ typedef struct acacia_transform2_d acacia_transform2_d;
 typedef struct acacia_camera2_d acacia_camera2_d;
 typedef struct acacia_component_type_id acacia_component_type_id;
 typedef struct acacia_script_type_id acacia_script_type_id;
-typedef struct acacia_g_c_handle acacia_g_c_handle;
+typedef struct acacia_gc_handle acacia_gc_handle;
 typedef struct acacia_ffi_color acacia_ffi_color;
 typedef struct acacia_color acacia_color;
 typedef struct acacia_node_spawn_options acacia_node_spawn_options;
@@ -2605,7 +2605,7 @@ struct acacia_script_type_id {
     uint64_t id;
 };
 
-struct acacia_g_c_handle {
+struct acacia_gc_handle {
     uint64_t handle;
 };
 
@@ -4608,7 +4608,7 @@ int32_t acacia_script_quarantine_get_name(int32_t index, uint8_t* out_buf, int32
 acacia_status_code acacia_script_registration_begin(void);
 acacia_status_code acacia_script_registration_commit(void);
 acacia_status_code acacia_script_register_type(acacia_script_type_id type_id, uint64_t layout_fingerprint, const uint8_t* name_ptr, int32_t name_len, uint16_t callback_mask);
-acacia_status_code acacia_script_attach(acacia_entity entity, acacia_script_type_id type_id, acacia_g_c_handle gc_handle);
+acacia_status_code acacia_script_attach(acacia_entity entity, acacia_script_type_id type_id, acacia_gc_handle gc_handle);
 acacia_status_code acacia_script_detach(acacia_entity entity, acacia_script_type_id type_id);
 acacia_status_code acacia_script_set_enabled(acacia_entity entity, acacia_script_type_id type_id, uint64_t attachment_identity, uint8_t enabled);
 acacia_status_code acacia_script_set_execution_order(acacia_script_type_id type_id, int32_t order);

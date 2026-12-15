@@ -32,7 +32,7 @@ impl FfiFfiCanvasScreenMatchMode {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct FfiFfiUiCanvas {
+pub struct FfiFfiUICanvas {
     pub document_id: [u8; 16],
     pub render_mode: u8,
     pub scale_mode: u8,
@@ -54,7 +54,7 @@ pub struct FfiFfiUiCanvas {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct FfiFfiUiCanvasMount {
+pub struct FfiFfiUICanvasMount {
     pub host: u64,
     pub element_slot: u64,
     pub element_generation: u32,

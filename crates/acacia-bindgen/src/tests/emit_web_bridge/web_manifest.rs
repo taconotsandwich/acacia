@@ -201,11 +201,18 @@
 
     fn expected_named_type(ty: &str) -> String {
         let mut name = String::new();
-        for (index, character) in ty.chars().enumerate() {
-            if index > 0 && character.is_uppercase() {
+        let mut chars = ty.chars().peekable();
+        let mut prev: Option<char> = None;
+        while let Some(character) = chars.next() {
+            let next = chars.peek().copied();
+            if character.is_uppercase()
+                && let Some(prev_ch) = prev
+                && (!prev_ch.is_uppercase() || next.is_some_and(char::is_lowercase))
+            {
                 name.push('_');
             }
             name.extend(character.to_lowercase());
+            prev = Some(character);
         }
         format!("acacia_{name}_t")
     }

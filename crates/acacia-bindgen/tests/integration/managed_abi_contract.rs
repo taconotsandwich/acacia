@@ -365,11 +365,18 @@ fn c_type(ty: &str, model: &ApiModel) -> String {
 
 fn snake_case(value: &str) -> String {
     let mut output = String::new();
-    for (index, character) in value.chars().enumerate() {
-        if index > 0 && character.is_uppercase() {
+    let mut chars = value.chars().peekable();
+    let mut prev: Option<char> = None;
+    while let Some(character) = chars.next() {
+        let next = chars.peek().copied();
+        if character.is_uppercase()
+            && let Some(prev_ch) = prev
+            && (!prev_ch.is_uppercase() || next.is_some_and(char::is_lowercase))
+        {
             output.push('_');
         }
         output.extend(character.to_lowercase());
+        prev = Some(character);
     }
     output
 }
