@@ -1,4 +1,4 @@
-use acacia_http_server::{HttpStats, RequestAborted};
+use acacia_http_server::HttpStats;
 
 mod lifecycle;
 mod pump;
@@ -107,8 +107,6 @@ pub struct FfiHttpRequestProbe {
     pub request_id: u64,
     pub required_bytes: u64,
 }
-
-pub type FfiHttpRequestAborted = RequestAborted;
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default)]

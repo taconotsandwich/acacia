@@ -13,7 +13,6 @@ use crate::{
 
 pub const REQUIRE_GPU_ENV: &str = "ACACIA_REQUIRE_GPU";
 pub const GPU_TEST_ADAPTER_ENV: &str = adapter::GPU_TEST_ADAPTER_ENV;
-pub type GpuTestAdapterParseError = GpuAdapterPolicyParseError;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum GpuRequirement {
@@ -47,7 +46,7 @@ pub fn gpu_requirement() -> GpuRequirement {
     parse_gpu_requirement(std::env::var_os(REQUIRE_GPU_ENV).as_deref()).unwrap_or_else(|error| panic!("{error}"))
 }
 
-pub fn parse_gpu_test_adapter(value: Option<&OsStr>) -> Result<SoftwareAdapterPolicy, GpuTestAdapterParseError> {
+pub fn parse_gpu_test_adapter(value: Option<&OsStr>) -> Result<SoftwareAdapterPolicy, GpuAdapterPolicyParseError> {
     adapter::parse_gpu_adapter_policy(value)
 }
 

@@ -9,7 +9,7 @@
 use std::collections::BTreeMap;
 
 pub use crate::tiled_object::{ObjectShape, PropertyValue, TiledObject};
-pub use crate::tiled_tileset::{TileDef, TiledTileset as EmbeddedTileset, TilesetImage};
+use crate::tiled_tileset::TiledTileset;
 
 // ─── Public AST types ────────────────────────────────────────────────────────
 
@@ -49,7 +49,7 @@ pub enum RenderOrder {
 #[derive(Debug, Clone, PartialEq)]
 pub enum TilesetRef {
     External { first_gid: u32, source: String },
-    Embedded { first_gid: u32, tileset: EmbeddedTileset },
+    Embedded { first_gid: u32, tileset: TiledTileset },
 }
 
 #[derive(Debug, Clone, PartialEq)]
