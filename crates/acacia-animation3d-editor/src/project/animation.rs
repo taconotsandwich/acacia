@@ -1,4 +1,4 @@
-use acacia_animation3d::clip::ANIMATION_CLIP_3D_SCHEMA;
+use acacia_animation3d::clip::ANIMATION_CLIP_SCHEMA;
 use acacia_editor::project::{
     AssetDocument, AssetFilesystemOperation, EditorProjectError, OnImportFailure, load_asset_registry,
     normalize_asset_stem, open_project_dir_from_state,
@@ -45,7 +45,7 @@ pub fn create_animation_clip_asset(
 ) -> Result<String, EditorProjectError> {
     let source = format!(
         "type = \"acacia.animation3d.animationclip3d\"\n\
-         schema = \"{ANIMATION_CLIP_3D_SCHEMA}\"\n\
+         schema = \"{ANIMATION_CLIP_SCHEMA}\"\n\
          duration = {}\n\
          sample_rate = {}\n\
          loop_mode = \"Once\"\n",

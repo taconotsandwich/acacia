@@ -123,7 +123,7 @@ keys = ["project://assets/clips/walk.acaciadata"]
     let mut provider = MemoryProvider::new();
     provider.insert(clip_id, crate::asset_codec::encode(&clip).expect("serialize clip"));
     let mut server = AssetServer::new();
-    server.register_loader(AnimationClipLoader3D);
+    server.register_loader(AnimationClipLoader);
     server.add_catalog(catalog);
 
     let mut animator = Animator3D::new(AssetId::NIL, graph.state_size, &graph.parameter_layout);

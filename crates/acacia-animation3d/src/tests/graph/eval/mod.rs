@@ -207,7 +207,7 @@ fn test_evaluate_sample_clip_advances_cursor() {
     let skel = make_skeleton(1);
     let clip_id = AssetId::new();
     let mut server = acacia_loader::AssetServer::new();
-    server.register_loader(crate::clip::AnimationClipLoader3D);
+    server.register_loader(crate::clip::AnimationClipLoader);
     let clip = crate::clip::AnimationClip::new(AssetId::NIL, 1.0, 30.0);
     let handle =
         server.load_from_bytes::<crate::clip::AnimationClip>(clip_id, &crate::asset_codec::encode(&clip).unwrap());

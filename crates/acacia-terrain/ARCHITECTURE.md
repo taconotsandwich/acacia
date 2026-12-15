@@ -22,7 +22,7 @@ Package: `acacia-terrain2d`, `acacia-terrain3d`. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | `components`, `data`, `layer`, `hole_mask`, `heightmap` | `Terrain3D`, `TerrainTile`, `TerrainStreamingSource`, `StreamingConfig`, `TileState`, `TexelRect`; the `TerrainData` and `TerrainTileData` assets; `TerrainLayer`; `HoleMask`; `write_heights_region` |
-| `tile_loader` | `loader::TileDataLoader`, the typed-payload codec in `payload`, the heightmap mip chain in `mips` and the derived data and baked normal map in `derived` (`rebuild_derived_tile_data`) |
+| `tile_loader` | `loader::TerrainTileDataLoader`, the typed-payload codec in `payload`, the heightmap mip chain in `mips` and the derived data and baked normal map in `derived` (`rebuild_derived_tile_data`) |
 | `streaming` | Tile spawning, `evaluate_tile_transition`, `terrain_streaming_system_with_sources`, the memory budget, `despawn_orphaned_terrain_tiles_system`, `TerrainGpuReleaseQueue` |
 | `query`, `blend`, `clipmap` | Height, normal, splat and hole sampling and `raycast_terrain`; `height_blend`; clipmap ring math (`compute_clipmap_state`) |
 | `physics`, `node_descriptor`, `plugin` | `TerrainCollider` and `sync_terrain_colliders_system` (`physics-3d`); node-file descriptors of `Terrain3D` and `TerrainStreamingSource`; `TerrainPlugin3D` |

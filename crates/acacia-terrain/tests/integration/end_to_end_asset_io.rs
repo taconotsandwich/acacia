@@ -8,12 +8,12 @@
 //!
 //! `terrain_tile_round_trips_through_disk` encodes a
 //!    `TerrainTileData` to the typed payload envelope, writes it to a tempdir,
-//!    reads it back, and calls `TileDataLoader.load()`.
+//!    reads it back, and calls `TerrainTileDataLoader.load()`.
 
 use acacia_core::{AssetId, HeightmapFormat};
 use acacia_loader::loader::{AssetLoader, LoadContext};
 use acacia_terrain::tile_loader::{derived::rebuild_derived_tile_data, payload::encode_tile};
-use acacia_terrain::{HoleMask, TerrainTileData, TileDataLoader};
+use acacia_terrain::{HoleMask, TerrainTileData, TerrainTileDataLoader};
 use glam::UVec2;
 use std::fs;
 use std::path::PathBuf;
@@ -62,7 +62,7 @@ fn terrain_tile_round_trips_through_disk() {
 
     let bytes = fs::read(&path).expect("read tile");
     let mut ctx = LoadContext::new(AssetId::new());
-    let decoded = TileDataLoader
+    let decoded = TerrainTileDataLoader
         .load(&bytes, &mut ctx)
         .expect("loader should parse typed terrain tile");
     assert_eq!(decoded.coord, UVec2::new(3, 7));

@@ -6,7 +6,7 @@ use std::fmt;
 use std::sync::Arc;
 
 use acacia_animation3d::clip::streaming::{ClipSegment, ClipSegmentLoader};
-use acacia_animation3d::clip::{AdditiveMode, AdditiveReference, AnimationClipLoader3D};
+use acacia_animation3d::clip::{AdditiveMode, AdditiveReference, AnimationClipLoader};
 use acacia_animation3d::clip_source::{ClipSamplingScratch, ClipSource};
 use acacia_animation3d::ragdoll::decompose;
 use acacia_animation3d::skeleton::SkeletonLoader;
@@ -172,7 +172,7 @@ impl ClipPreviewPlayer {
         undecodable: &mut dyn FnMut(AssetId, &str),
     ) -> Result<Self, String> {
         let mut server = AssetServer::new();
-        server.register_loader(AnimationClipLoader3D);
+        server.register_loader(AnimationClipLoader);
         server.register_loader(ClipSegmentLoader);
         server.register_loader(SkeletonLoader);
         let (clip_handle, clip) = load_asset::<AnimationClip>(&server, clip_id, read, undecodable)?;

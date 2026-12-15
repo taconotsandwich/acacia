@@ -2,7 +2,7 @@ use acacia_loader::catalog::TOML_CATALOG_SCHEMA as FIXTURE_CATALOG_SCHEMA;
 
 use super::*;
 use crate::clip::streaming::ClipSegmentLoader;
-use crate::clip::{AnimationClipLoader3D, ClipTrackStorage};
+use crate::clip::{AnimationClipLoader, ClipTrackStorage};
 use crate::{BoneTransform, PoseBuffer, Skeleton};
 use acacia_core::{Asset, AssetState};
 use acacia_curve::{Curve, CurveInterpolation, CurveKey};
@@ -178,7 +178,7 @@ fn moving(owner: AssetId) -> crate::clip::streaming::SegmentedClip {
 /// A server with the clip and its first segment loaded.
 fn moving_server(id: AssetId, baked: &crate::clip::streaming::SegmentedClip) -> AssetServer {
     let mut server = AssetServer::new();
-    server.register_loader(AnimationClipLoader3D);
+    server.register_loader(AnimationClipLoader);
     server.register_loader(ClipSegmentLoader);
     crate::test_assets::load(&mut server, id, &baked.clip);
     let first = &baked.segments[0];

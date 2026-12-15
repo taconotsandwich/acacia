@@ -5,7 +5,7 @@ use acacia_inspection::{InspectionProviderFactory, register_provider};
 use acacia_loader::AssetServer;
 use acacia_reflect::RemovalPolicy;
 
-use crate::clip::AnimationClipLoader3D;
+use crate::clip::AnimationClipLoader;
 use crate::clip_source::{ClipStreamingBudget, ClipStreamingStats};
 use crate::components::{
     Animator3D, PoseOutput, RagdollMapping, SkeletonRef, SkinRef, SocketAttachment, TransformAnimationTarget3D,
@@ -38,7 +38,7 @@ pub struct AnimationRuntimePlugin;
 
 /// Teach `server` to load every asset kind the animation runtime reads.
 pub fn register_animation_loaders(server: &mut AssetServer) {
-    server.register_loader(AnimationClipLoader3D);
+    server.register_loader(AnimationClipLoader);
     server.register_loader(crate::clip::streaming::ClipSegmentLoader);
     server.register_loader(AnimationGraphLoader);
     server.register_loader(SkeletonLoader);

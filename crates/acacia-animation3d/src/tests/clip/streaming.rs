@@ -2,7 +2,7 @@ use acacia_curve::{Curve, CurveInterpolation, CurveKey};
 use std::sync::Arc;
 
 use super::*;
-use crate::clip::{AnimationClip, AnimationClipLoader3D, BoneTrack, LoopMode, RootMotionTrack};
+use crate::clip::{AnimationClip, AnimationClipLoader, BoneTrack, LoopMode, RootMotionTrack};
 use crate::{BoneTransform, ClipSamplingScratch, ClipSource, MorphTrack, PoseBuffer, Skeleton};
 use acacia_loader::AssetServer;
 use glam::{Mat4, Quat, Vec3};
@@ -86,7 +86,7 @@ fn runtime_streams_only_requested_segments_and_matches_resident_sampling() {
             };
             assert!(baked.clip.tracks.resident().is_err());
             let mut server = AssetServer::new();
-            server.register_loader(AnimationClipLoader3D);
+            server.register_loader(AnimationClipLoader);
             server.register_loader(ClipSegmentLoader);
             let manifest = crate::test_assets::load(&mut server, id, &baked.clip);
             assert!(manifest.get().is_some());
@@ -182,7 +182,7 @@ fn segment_loader_rejects_corruption_and_manifest_mismatches() {
     let mut bad = baked.clip.clone();
     bad.version += 1;
     assert!(
-        AnimationClipLoader3D
+        AnimationClipLoader
             .load(&crate::asset_codec::encode(&bad).unwrap(), &mut LoadContext::new(id))
             .is_err()
     );
@@ -199,7 +199,7 @@ fn sampling_refuses_a_different_payload_with_the_same_asset_id() {
     let id = AssetId::new();
     let baked = source.segmented(id, "", 1.0).unwrap();
     let mut server = AssetServer::new();
-    server.register_loader(AnimationClipLoader3D);
+    server.register_loader(AnimationClipLoader);
     server.register_loader(ClipSegmentLoader);
     let _clip = crate::test_assets::load(&mut server, id, &baked.clip);
     let _wrong = server.load_from_bytes::<ClipSegment>(baked.segments[0].id, &baked.segments[1].bytes);

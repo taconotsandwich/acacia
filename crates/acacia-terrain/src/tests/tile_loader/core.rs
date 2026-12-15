@@ -62,14 +62,14 @@ fn trailing_bytes_are_rejected() {
 
 #[test]
 fn loader_advertises_terrain_tile_extension() {
-    assert_eq!(TileDataLoader.extensions(), &["acaciadata"]);
+    assert_eq!(TerrainTileDataLoader.extensions(), &["acaciadata"]);
 }
 
 #[test]
 fn loader_records_no_dependencies() {
     let bytes = encode_tile(&small_tile(), HeightmapFormat::R16Unorm).expect("encode tile");
     let mut context = LoadContext::new(AssetId::new());
-    let _ = TileDataLoader
+    let _ = TerrainTileDataLoader
         .load(&bytes, &mut context)
         .expect("load tile");
     assert!(context.dependencies.is_empty());

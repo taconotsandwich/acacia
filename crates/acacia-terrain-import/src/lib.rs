@@ -1,6 +1,6 @@
 //! Source-format → engine-format conversion for terrain tiles.
 //!
-//! The runtime loader (`acacia_terrain::TileDataLoader`)
+//! The runtime loader (`acacia_terrain::TerrainTileDataLoader`)
 //! consumes a typed `TerrainTileData` payload. This crate converts
 //! authoring-friendly PNG / TIFF / EXR inputs into that payload via
 //! [`encode_heightmap_image`] and its friends. Each function is pure,

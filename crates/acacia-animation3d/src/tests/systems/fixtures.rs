@@ -1,5 +1,5 @@
 use acacia_curve::{Curve, CurveInterpolation, CurveKey, Ease};
-use crate::clip::{AnimationClipLoader3D, BoneTrack, RootMotionTrack};
+use crate::clip::{AnimationClipLoader, BoneTrack, RootMotionTrack};
 use crate::graph::node::{DEFAULT_STEERING_HALF_LIFE, GraphNode, MotionMatchConfig};
 use crate::graph::parameter::ParameterLayout;
 use crate::montage::{BlendParams, MontageLoader, MontageSection};
@@ -174,7 +174,7 @@ fn make_root_motion_clip(skeleton_id: AssetId, x_at_one_second: f32) -> Animatio
 
 fn server_with_clips(clips: &[(AssetId, AnimationClip)]) -> AssetServer {
     let mut server = AssetServer::new();
-    server.register_loader(AnimationClipLoader3D);
+    server.register_loader(AnimationClipLoader);
     for (id, clip) in clips {
         let bytes = crate::asset_codec::encode(clip).expect("serialize clip");
         let handle = server.load_from_bytes::<AnimationClip>(*id, &bytes);

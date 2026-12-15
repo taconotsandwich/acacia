@@ -140,7 +140,7 @@ fn releasing_an_owner_drops_its_queued_requests() {
 #[test]
 fn a_request_waits_through_the_first_graph_load() {
     let mut server = AssetServer::new();
-    server.register_loader(AnimationClipLoader3D);
+    server.register_loader(AnimationClipLoader);
     let clips = scene_clips(&mut server);
     let graph = channel_graph(&clips, clips.len());
     let mut scene = Scene::with_graph(server, clips, graph);
@@ -235,7 +235,7 @@ fn a_reload_without_the_state_loses_its_playback_on_the_next_evaluation() {
 #[test]
 fn entering_a_state_interrupts_what_played_on_its_nested_channel() {
     let mut server = AssetServer::new();
-    server.register_loader(AnimationClipLoader3D);
+    server.register_loader(AnimationClipLoader);
     let clips = vec![
         ramp(&mut server, 1.0, LoopMode::Loop, 1.0),
         ramp(&mut server, 1.0, LoopMode::Loop, 2.0),

@@ -8,7 +8,7 @@
 //!   entities can carry them and the collider-sync system can attach a
 //!   Rapier heightfield even when `PhysicsPlugin3D` is omitted
 //!   (`PhysicsPlugin3D` is a soft dep);
-//! - registering [`TileDataLoader`] with the shared
+//! - registering [`TerrainTileDataLoader`] with the shared
 //!   [`AssetServer`] so the asset pipeline can resolve baked
 //!   `*.terrain-tile` imports;
 //! - scheduling [`terrain_streaming_system`] (camera-driven tile
@@ -53,7 +53,7 @@ use crate::physics::{TerrainCollider, sync_terrain_colliders_system};
 #[cfg(feature = "render-3d")]
 use crate::streaming::TerrainGpuReleaseQueue;
 use crate::streaming::{despawn_orphaned_terrain_tiles_system, terrain_streaming_system_with_sources};
-use crate::tile_loader::loader::TileDataLoader;
+use crate::tile_loader::loader::TerrainTileDataLoader;
 
 /// Engine plugin registering the terrain runtime's components, asset
 /// loaders, and ECS systems.
@@ -118,13 +118,13 @@ impl Plugin for TerrainPlugin3D {
         if app.world.get_resource::<AssetServer>().is_none() {
             tracing::warn!(
                 "TerrainPlugin3D: AssetServer resource missing; \
-                 TileDataLoader will not be \
+                 TerrainTileDataLoader will not be \
                  registered. Add `AssetLoaderPlugin` before \
                  `TerrainPlugin3D`."
             );
         } else {
             let server = app.world.resource_mut::<AssetServer>();
-            server.register_loader(TileDataLoader);
+            server.register_loader(TerrainTileDataLoader);
         }
 
         // The queue exists only when a GPU store exists to drain it. A

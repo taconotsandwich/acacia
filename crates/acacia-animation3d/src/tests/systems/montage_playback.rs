@@ -43,7 +43,7 @@ fn montage_scene(blend_in: f32, blend_out: f32) -> MontageScene {
     let attack = one_section_montage(attack_clip, blend_in, blend_out);
     let block = one_section_montage(block_clip, blend_in, blend_out);
     let mut server = AssetServer::new();
-    server.register_loader(AnimationClipLoader3D);
+    server.register_loader(AnimationClipLoader);
     server.register_loader(MontageLoader);
     add_asset_catalog(
         &mut server,

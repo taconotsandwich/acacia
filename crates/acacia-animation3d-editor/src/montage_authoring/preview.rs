@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use acacia_animation3d::clip::AnimationClipLoader3D;
+use acacia_animation3d::clip::AnimationClipLoader;
 use acacia_animation3d::clip::streaming::ClipSegmentLoader;
 use acacia_animation3d::components::{Animator3D, PoseOutput};
 use acacia_animation3d::graph::node::{AnimationGraph, GraphNode};
@@ -70,7 +70,7 @@ pub struct MontagePreviewSnapshot {
 /// never from the running game's server.
 pub(crate) fn preview_server() -> AssetServer {
     let mut server = AssetServer::new();
-    server.register_loader(AnimationClipLoader3D);
+    server.register_loader(AnimationClipLoader);
     server.register_loader(ClipSegmentLoader);
     server.register_loader(MontageLoader);
     server.register_loader(RetargetMapLoader);
