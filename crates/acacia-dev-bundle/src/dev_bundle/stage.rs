@@ -225,7 +225,7 @@ pub(super) fn stage_cli_bundle(
 /// (`acacia-<version>-macos.dmg`, `acacia-<version>-<platform>.tar.gz`).
 pub(super) const BUNDLE_SHORT_VERSION: &str = "0.1.0";
 /// The build (technical) version, the bundle's `CFBundleVersion`.
-const BUNDLE_V1: &str = "1";
+const BUNDLE_VERSION: &str = "0";
 
 fn bundle_info_plist() -> String {
     let executable = Tool::Launcher.file_name();
@@ -247,7 +247,7 @@ fn bundle_info_plist() -> String {
 	<key>CFBundleShortVersionString</key>
 	<string>{BUNDLE_SHORT_VERSION}</string>
 	<key>CFBundleVersion</key>
-	<string>{BUNDLE_V1}</string>
+	<string>{BUNDLE_VERSION}</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>{MACOS_MIN_OS_VERSION}</string>
 	<key>NSDesktopFolderUsageDescription</key>
@@ -283,7 +283,7 @@ fn editor_bundle_info_plist() -> String {
 	<key>CFBundleShortVersionString</key>
 	<string>{BUNDLE_SHORT_VERSION}</string>
 	<key>CFBundleVersion</key>
-	<string>{BUNDLE_V1}</string>
+	<string>{BUNDLE_VERSION}</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>{MACOS_MIN_OS_VERSION}</string>
 	<key>NSCameraUsageDescription</key>
