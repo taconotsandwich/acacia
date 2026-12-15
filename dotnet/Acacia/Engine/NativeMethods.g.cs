@@ -20947,120 +20947,120 @@ internal static partial class NativeMethods
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
     /// <summary>Read the ColliderProps companion component for a Collider3D entity.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_collider_props_get")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_collider_props3d_get")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_collider_props_get_native(Entity entity, IntPtr @out);
+    private static partial StatusCode acacia_collider_props3d_get_native(Entity entity, IntPtr @out);
 
-    internal static StatusCode acacia_collider_props_get(Entity entity, IntPtr @out)
+    internal static StatusCode acacia_collider_props3d_get(Entity entity, IntPtr @out)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_collider_props_get_native(entity, @out);
+            return acacia_collider_props3d_get_native(entity, @out);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_collider_props_get_native(entity, @out);
+            return acacia_collider_props3d_get_native(entity, @out);
         }
         finally
         {
-            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_collider_props_get", __ffiStart);
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_collider_props3d_get", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
     /// <summary>Write the ColliderProps companion component for a Collider3D entity.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_collider_props_set")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_collider_props3d_set")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_collider_props_set_native(Entity entity, IntPtr data);
+    private static partial StatusCode acacia_collider_props3d_set_native(Entity entity, IntPtr data);
 
-    internal static StatusCode acacia_collider_props_set(Entity entity, IntPtr data)
+    internal static StatusCode acacia_collider_props3d_set(Entity entity, IntPtr data)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_collider_props_set_native(entity, data);
+            return acacia_collider_props3d_set_native(entity, data);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_collider_props_set_native(entity, data);
+            return acacia_collider_props3d_set_native(entity, data);
         }
         finally
         {
-            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_collider_props_set", __ffiStart);
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_collider_props3d_set", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
     /// <summary>Get the collider shape type discriminant.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_collider_get_type")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_collider3d_get_type")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_collider_get_type_native(Entity entity, IntPtr @out);
+    private static partial StatusCode acacia_collider3d_get_type_native(Entity entity, IntPtr @out);
 
-    internal static StatusCode acacia_collider_get_type(Entity entity, IntPtr @out)
+    internal static StatusCode acacia_collider3d_get_type(Entity entity, IntPtr @out)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_collider_get_type_native(entity, @out);
+            return acacia_collider3d_get_type_native(entity, @out);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_collider_get_type_native(entity, @out);
+            return acacia_collider3d_get_type_native(entity, @out);
         }
         finally
         {
-            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_collider_get_type", __ffiStart);
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_collider3d_get_type", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
     /// <summary>Read box collider shape data.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_box_collider_get")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_box_collider3d_get")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_box_collider_get_native(Entity entity, IntPtr @out);
+    private static partial StatusCode acacia_box_collider3d_get_native(Entity entity, IntPtr @out);
 
-    internal static StatusCode acacia_box_collider_get(Entity entity, IntPtr @out)
+    internal static StatusCode acacia_box_collider3d_get(Entity entity, IntPtr @out)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_box_collider_get_native(entity, @out);
+            return acacia_box_collider3d_get_native(entity, @out);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_box_collider_get_native(entity, @out);
+            return acacia_box_collider3d_get_native(entity, @out);
         }
         finally
         {
-            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_box_collider_get", __ffiStart);
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_box_collider3d_get", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
     /// <summary>Write box collider shape data.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_box_collider_set")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_box_collider3d_set")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_box_collider_set_native(Entity entity, IntPtr data);
+    private static partial StatusCode acacia_box_collider3d_set_native(Entity entity, IntPtr data);
 
-    internal static StatusCode acacia_box_collider_set(Entity entity, IntPtr data)
+    internal static StatusCode acacia_box_collider3d_set(Entity entity, IntPtr data)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_box_collider_set_native(entity, data);
+            return acacia_box_collider3d_set_native(entity, data);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_box_collider_set_native(entity, data);
+            return acacia_box_collider3d_set_native(entity, data);
         }
         finally
         {
-            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_box_collider_set", __ffiStart);
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_box_collider3d_set", __ffiStart);
         }
     }
 
@@ -21115,48 +21115,48 @@ internal static partial class NativeMethods
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
     /// <summary>Read capsule collider shape data.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_capsule_collider_get")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_capsule_collider3d_get")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_capsule_collider_get_native(Entity entity, IntPtr @out);
+    private static partial StatusCode acacia_capsule_collider3d_get_native(Entity entity, IntPtr @out);
 
-    internal static StatusCode acacia_capsule_collider_get(Entity entity, IntPtr @out)
+    internal static StatusCode acacia_capsule_collider3d_get(Entity entity, IntPtr @out)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_capsule_collider_get_native(entity, @out);
+            return acacia_capsule_collider3d_get_native(entity, @out);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_capsule_collider_get_native(entity, @out);
+            return acacia_capsule_collider3d_get_native(entity, @out);
         }
         finally
         {
-            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_capsule_collider_get", __ffiStart);
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_capsule_collider3d_get", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
     /// <summary>Write capsule collider shape data.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_capsule_collider_set")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_capsule_collider3d_set")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_capsule_collider_set_native(Entity entity, IntPtr data);
+    private static partial StatusCode acacia_capsule_collider3d_set_native(Entity entity, IntPtr data);
 
-    internal static StatusCode acacia_capsule_collider_set(Entity entity, IntPtr data)
+    internal static StatusCode acacia_capsule_collider3d_set(Entity entity, IntPtr data)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_capsule_collider_set_native(entity, data);
+            return acacia_capsule_collider3d_set_native(entity, data);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_capsule_collider_set_native(entity, data);
+            return acacia_capsule_collider3d_set_native(entity, data);
         }
         finally
         {
-            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_capsule_collider_set", __ffiStart);
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_capsule_collider3d_set", __ffiStart);
         }
     }
 
@@ -21307,360 +21307,360 @@ internal static partial class NativeMethods
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
     /// <summary>Get the 2D collider shape discriminant (0 = Circle, 1 = Box, 2 = Capsule, 3 = Polygon, 4 = Edge).</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_collider_2d_get_type")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_collider2d_get_type")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_collider_2d_get_type_native(Entity entity, IntPtr @out);
+    private static partial StatusCode acacia_collider2d_get_type_native(Entity entity, IntPtr @out);
 
-    internal static StatusCode acacia_collider_2d_get_type(Entity entity, IntPtr @out)
+    internal static StatusCode acacia_collider2d_get_type(Entity entity, IntPtr @out)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_collider_2d_get_type_native(entity, @out);
+            return acacia_collider2d_get_type_native(entity, @out);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_collider_2d_get_type_native(entity, @out);
+            return acacia_collider2d_get_type_native(entity, @out);
         }
         finally
         {
-            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_collider_2d_get_type", __ffiStart);
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_collider2d_get_type", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
     /// <summary>Read the ColliderProps2D component from an entity.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_collider_props_2d_get")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_collider_props2d_get")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_collider_props_2d_get_native(Entity entity, IntPtr @out);
+    private static partial StatusCode acacia_collider_props2d_get_native(Entity entity, IntPtr @out);
 
-    internal static StatusCode acacia_collider_props_2d_get(Entity entity, IntPtr @out)
+    internal static StatusCode acacia_collider_props2d_get(Entity entity, IntPtr @out)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_collider_props_2d_get_native(entity, @out);
+            return acacia_collider_props2d_get_native(entity, @out);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_collider_props_2d_get_native(entity, @out);
+            return acacia_collider_props2d_get_native(entity, @out);
         }
         finally
         {
-            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_collider_props_2d_get", __ffiStart);
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_collider_props2d_get", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
     /// <summary>Write the ColliderProps2D component on an entity.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_collider_props_2d_set")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_collider_props2d_set")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_collider_props_2d_set_native(Entity entity, IntPtr data);
+    private static partial StatusCode acacia_collider_props2d_set_native(Entity entity, IntPtr data);
 
-    internal static StatusCode acacia_collider_props_2d_set(Entity entity, IntPtr data)
+    internal static StatusCode acacia_collider_props2d_set(Entity entity, IntPtr data)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_collider_props_2d_set_native(entity, data);
+            return acacia_collider_props2d_set_native(entity, data);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_collider_props_2d_set_native(entity, data);
+            return acacia_collider_props2d_set_native(entity, data);
         }
         finally
         {
-            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_collider_props_2d_set", __ffiStart);
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_collider_props2d_set", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
     /// <summary>Read circle collider shape data.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_circle_collider_2d_get")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_circle_collider_get")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_circle_collider_2d_get_native(Entity entity, IntPtr @out);
+    private static partial StatusCode acacia_circle_collider_get_native(Entity entity, IntPtr @out);
 
-    internal static StatusCode acacia_circle_collider_2d_get(Entity entity, IntPtr @out)
+    internal static StatusCode acacia_circle_collider_get(Entity entity, IntPtr @out)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_circle_collider_2d_get_native(entity, @out);
+            return acacia_circle_collider_get_native(entity, @out);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_circle_collider_2d_get_native(entity, @out);
+            return acacia_circle_collider_get_native(entity, @out);
         }
         finally
         {
-            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_circle_collider_2d_get", __ffiStart);
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_circle_collider_get", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
     /// <summary>Write circle collider shape data.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_circle_collider_2d_set")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_circle_collider_set")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_circle_collider_2d_set_native(Entity entity, IntPtr data);
+    private static partial StatusCode acacia_circle_collider_set_native(Entity entity, IntPtr data);
 
-    internal static StatusCode acacia_circle_collider_2d_set(Entity entity, IntPtr data)
+    internal static StatusCode acacia_circle_collider_set(Entity entity, IntPtr data)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_circle_collider_2d_set_native(entity, data);
+            return acacia_circle_collider_set_native(entity, data);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_circle_collider_2d_set_native(entity, data);
+            return acacia_circle_collider_set_native(entity, data);
         }
         finally
         {
-            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_circle_collider_2d_set", __ffiStart);
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_circle_collider_set", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
     /// <summary>Read box collider shape data.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_box_collider_2d_get")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_box_collider2d_get")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_box_collider_2d_get_native(Entity entity, IntPtr @out);
+    private static partial StatusCode acacia_box_collider2d_get_native(Entity entity, IntPtr @out);
 
-    internal static StatusCode acacia_box_collider_2d_get(Entity entity, IntPtr @out)
+    internal static StatusCode acacia_box_collider2d_get(Entity entity, IntPtr @out)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_box_collider_2d_get_native(entity, @out);
+            return acacia_box_collider2d_get_native(entity, @out);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_box_collider_2d_get_native(entity, @out);
+            return acacia_box_collider2d_get_native(entity, @out);
         }
         finally
         {
-            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_box_collider_2d_get", __ffiStart);
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_box_collider2d_get", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
     /// <summary>Write box collider shape data.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_box_collider_2d_set")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_box_collider2d_set")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_box_collider_2d_set_native(Entity entity, IntPtr data);
+    private static partial StatusCode acacia_box_collider2d_set_native(Entity entity, IntPtr data);
 
-    internal static StatusCode acacia_box_collider_2d_set(Entity entity, IntPtr data)
+    internal static StatusCode acacia_box_collider2d_set(Entity entity, IntPtr data)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_box_collider_2d_set_native(entity, data);
+            return acacia_box_collider2d_set_native(entity, data);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_box_collider_2d_set_native(entity, data);
+            return acacia_box_collider2d_set_native(entity, data);
         }
         finally
         {
-            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_box_collider_2d_set", __ffiStart);
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_box_collider2d_set", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
     /// <summary>Read capsule collider shape data (capsule axis is local Y).</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_capsule_collider_2d_get")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_capsule_collider2d_get")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_capsule_collider_2d_get_native(Entity entity, IntPtr @out);
+    private static partial StatusCode acacia_capsule_collider2d_get_native(Entity entity, IntPtr @out);
 
-    internal static StatusCode acacia_capsule_collider_2d_get(Entity entity, IntPtr @out)
+    internal static StatusCode acacia_capsule_collider2d_get(Entity entity, IntPtr @out)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_capsule_collider_2d_get_native(entity, @out);
+            return acacia_capsule_collider2d_get_native(entity, @out);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_capsule_collider_2d_get_native(entity, @out);
+            return acacia_capsule_collider2d_get_native(entity, @out);
         }
         finally
         {
-            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_capsule_collider_2d_get", __ffiStart);
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_capsule_collider2d_get", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
     /// <summary>Write capsule collider shape data (capsule axis is local Y).</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_capsule_collider_2d_set")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_capsule_collider2d_set")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_capsule_collider_2d_set_native(Entity entity, IntPtr data);
+    private static partial StatusCode acacia_capsule_collider2d_set_native(Entity entity, IntPtr data);
 
-    internal static StatusCode acacia_capsule_collider_2d_set(Entity entity, IntPtr data)
+    internal static StatusCode acacia_capsule_collider2d_set(Entity entity, IntPtr data)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_capsule_collider_2d_set_native(entity, data);
+            return acacia_capsule_collider2d_set_native(entity, data);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_capsule_collider_2d_set_native(entity, data);
+            return acacia_capsule_collider2d_set_native(entity, data);
         }
         finally
         {
-            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_capsule_collider_2d_set", __ffiStart);
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_capsule_collider2d_set", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
     /// <summary>Set a simple convex or concave polygon collider from a contiguous (x, y) f32 vertex buffer in either winding. Self-intersecting or degenerate outlines are skipped by the physics backend with a warning.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_polygon_collider_2d_set")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_polygon_collider_set")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_polygon_collider_2d_set_native(Entity entity, IntPtr vertices_ptr, int vertex_count);
+    private static partial StatusCode acacia_polygon_collider_set_native(Entity entity, IntPtr vertices_ptr, int vertex_count);
 
-    internal static StatusCode acacia_polygon_collider_2d_set(Entity entity, IntPtr vertices_ptr, int vertex_count)
+    internal static StatusCode acacia_polygon_collider_set(Entity entity, IntPtr vertices_ptr, int vertex_count)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_polygon_collider_2d_set_native(entity, vertices_ptr, vertex_count);
+            return acacia_polygon_collider_set_native(entity, vertices_ptr, vertex_count);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_polygon_collider_2d_set_native(entity, vertices_ptr, vertex_count);
+            return acacia_polygon_collider_set_native(entity, vertices_ptr, vertex_count);
         }
         finally
         {
-            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_polygon_collider_2d_set", __ffiStart);
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_polygon_collider_set", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
     /// <summary>Query the number of vertices on the entity's polygon collider; writes 0 when the collider is not a polygon.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_polygon_collider_2d_get_vertex_count")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_polygon_collider_get_vertex_count")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_polygon_collider_2d_get_vertex_count_native(Entity entity, IntPtr out_count);
+    private static partial StatusCode acacia_polygon_collider_get_vertex_count_native(Entity entity, IntPtr out_count);
 
-    internal static StatusCode acacia_polygon_collider_2d_get_vertex_count(Entity entity, IntPtr out_count)
+    internal static StatusCode acacia_polygon_collider_get_vertex_count(Entity entity, IntPtr out_count)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_polygon_collider_2d_get_vertex_count_native(entity, out_count);
+            return acacia_polygon_collider_get_vertex_count_native(entity, out_count);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_polygon_collider_2d_get_vertex_count_native(entity, out_count);
+            return acacia_polygon_collider_get_vertex_count_native(entity, out_count);
         }
         finally
         {
-            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_polygon_collider_2d_get_vertex_count", __ffiStart);
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_polygon_collider_get_vertex_count", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
     /// <summary>Copy up to max_vertex_count (x, y) vertex pairs into out_buf and return the number of vertices written (or 0 when the collider is not a polygon).</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_polygon_collider_2d_get_vertices")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_polygon_collider_get_vertices")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial int acacia_polygon_collider_2d_get_vertices_native(Entity entity, IntPtr out_buf, int max_vertex_count);
+    private static partial int acacia_polygon_collider_get_vertices_native(Entity entity, IntPtr out_buf, int max_vertex_count);
 
-    internal static int acacia_polygon_collider_2d_get_vertices(Entity entity, IntPtr out_buf, int max_vertex_count)
+    internal static int acacia_polygon_collider_get_vertices(Entity entity, IntPtr out_buf, int max_vertex_count)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_polygon_collider_2d_get_vertices_native(entity, out_buf, max_vertex_count);
+            return acacia_polygon_collider_get_vertices_native(entity, out_buf, max_vertex_count);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_polygon_collider_2d_get_vertices_native(entity, out_buf, max_vertex_count);
+            return acacia_polygon_collider_get_vertices_native(entity, out_buf, max_vertex_count);
         }
         finally
         {
-            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_polygon_collider_2d_get_vertices", __ffiStart);
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_polygon_collider_get_vertices", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
     /// <summary>Set an edge (open polyline) collider from a contiguous (x, y) f32 point buffer, one segment between each consecutive pair. Needs at least two finite points; returns InvalidArgument otherwise.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_edge_collider_2d_set_points")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_edge_collider_set_points")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_edge_collider_2d_set_points_native(Entity entity, IntPtr points_ptr, int point_count);
+    private static partial StatusCode acacia_edge_collider_set_points_native(Entity entity, IntPtr points_ptr, int point_count);
 
-    internal static StatusCode acacia_edge_collider_2d_set_points(Entity entity, IntPtr points_ptr, int point_count)
+    internal static StatusCode acacia_edge_collider_set_points(Entity entity, IntPtr points_ptr, int point_count)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_edge_collider_2d_set_points_native(entity, points_ptr, point_count);
+            return acacia_edge_collider_set_points_native(entity, points_ptr, point_count);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_edge_collider_2d_set_points_native(entity, points_ptr, point_count);
+            return acacia_edge_collider_set_points_native(entity, points_ptr, point_count);
         }
         finally
         {
-            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_edge_collider_2d_set_points", __ffiStart);
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_edge_collider_set_points", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
     /// <summary>Query the number of points on the entity's edge collider; writes 0 when the collider is not an edge.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_edge_collider_2d_get_point_count")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_edge_collider_get_point_count")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_edge_collider_2d_get_point_count_native(Entity entity, IntPtr out_count);
+    private static partial StatusCode acacia_edge_collider_get_point_count_native(Entity entity, IntPtr out_count);
 
-    internal static StatusCode acacia_edge_collider_2d_get_point_count(Entity entity, IntPtr out_count)
+    internal static StatusCode acacia_edge_collider_get_point_count(Entity entity, IntPtr out_count)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_edge_collider_2d_get_point_count_native(entity, out_count);
+            return acacia_edge_collider_get_point_count_native(entity, out_count);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_edge_collider_2d_get_point_count_native(entity, out_count);
+            return acacia_edge_collider_get_point_count_native(entity, out_count);
         }
         finally
         {
-            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_edge_collider_2d_get_point_count", __ffiStart);
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_edge_collider_get_point_count", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
     /// <summary>Copy up to max_point_count (x, y) point pairs into out_buf and return the number of points written (or 0 when the collider is not an edge).</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_edge_collider_2d_get_points")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_edge_collider_get_points")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial int acacia_edge_collider_2d_get_points_native(Entity entity, IntPtr out_buf, int max_point_count);
+    private static partial int acacia_edge_collider_get_points_native(Entity entity, IntPtr out_buf, int max_point_count);
 
-    internal static int acacia_edge_collider_2d_get_points(Entity entity, IntPtr out_buf, int max_point_count)
+    internal static int acacia_edge_collider_get_points(Entity entity, IntPtr out_buf, int max_point_count)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_edge_collider_2d_get_points_native(entity, out_buf, max_point_count);
+            return acacia_edge_collider_get_points_native(entity, out_buf, max_point_count);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_edge_collider_2d_get_points_native(entity, out_buf, max_point_count);
+            return acacia_edge_collider_get_points_native(entity, out_buf, max_point_count);
         }
         finally
         {
-            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_edge_collider_2d_get_points", __ffiStart);
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_edge_collider_get_points", __ffiStart);
         }
     }
 
@@ -26715,144 +26715,144 @@ internal static partial class NativeMethods
 
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
     /// <summary>Read the Joint3D component from an entity.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_joint_get")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_joint3d_get")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_joint_get_native(Entity entity, IntPtr @out);
+    private static partial StatusCode acacia_joint3d_get_native(Entity entity, IntPtr @out);
 
-    internal static StatusCode acacia_joint_get(Entity entity, IntPtr @out)
+    internal static StatusCode acacia_joint3d_get(Entity entity, IntPtr @out)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_joint_get_native(entity, @out);
+            return acacia_joint3d_get_native(entity, @out);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_joint_get_native(entity, @out);
+            return acacia_joint3d_get_native(entity, @out);
         }
         finally
         {
-            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_joint_get", __ffiStart);
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_joint3d_get", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
     /// <summary>Write the Joint3D component on an entity.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_joint_set")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_joint3d_set")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_joint_set_native(Entity entity, IntPtr data);
+    private static partial StatusCode acacia_joint3d_set_native(Entity entity, IntPtr data);
 
-    internal static StatusCode acacia_joint_set(Entity entity, IntPtr data)
+    internal static StatusCode acacia_joint3d_set(Entity entity, IntPtr data)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_joint_set_native(entity, data);
+            return acacia_joint3d_set_native(entity, data);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_joint_set_native(entity, data);
+            return acacia_joint3d_set_native(entity, data);
         }
         finally
         {
-            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_joint_set", __ffiStart);
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_joint3d_set", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
     /// <summary>Remove the Joint3D component from an entity.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_joint_remove")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_joint3d_remove")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_joint_remove_native(Entity entity);
+    private static partial StatusCode acacia_joint3d_remove_native(Entity entity);
 
-    internal static StatusCode acacia_joint_remove(Entity entity)
+    internal static StatusCode acacia_joint3d_remove(Entity entity)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_joint_remove_native(entity);
+            return acacia_joint3d_remove_native(entity);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_joint_remove_native(entity);
+            return acacia_joint3d_remove_native(entity);
         }
         finally
         {
-            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_joint_remove", __ffiStart);
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_joint3d_remove", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
     /// <summary>Read the Joint2D component from an entity.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_joint_2d_get")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_joint2d_get")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_joint_2d_get_native(Entity entity, IntPtr @out);
+    private static partial StatusCode acacia_joint2d_get_native(Entity entity, IntPtr @out);
 
-    internal static StatusCode acacia_joint_2d_get(Entity entity, IntPtr @out)
+    internal static StatusCode acacia_joint2d_get(Entity entity, IntPtr @out)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_joint_2d_get_native(entity, @out);
+            return acacia_joint2d_get_native(entity, @out);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_joint_2d_get_native(entity, @out);
+            return acacia_joint2d_get_native(entity, @out);
         }
         finally
         {
-            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_joint_2d_get", __ffiStart);
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_joint2d_get", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
     /// <summary>Write the Joint2D component on an entity.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_joint_2d_set")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_joint2d_set")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_joint_2d_set_native(Entity entity, IntPtr data);
+    private static partial StatusCode acacia_joint2d_set_native(Entity entity, IntPtr data);
 
-    internal static StatusCode acacia_joint_2d_set(Entity entity, IntPtr data)
+    internal static StatusCode acacia_joint2d_set(Entity entity, IntPtr data)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_joint_2d_set_native(entity, data);
+            return acacia_joint2d_set_native(entity, data);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_joint_2d_set_native(entity, data);
+            return acacia_joint2d_set_native(entity, data);
         }
         finally
         {
-            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_joint_2d_set", __ffiStart);
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_joint2d_set", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
     /// <summary>Remove the Joint2D component from an entity.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_joint_2d_remove")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_joint2d_remove")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_joint_2d_remove_native(Entity entity);
+    private static partial StatusCode acacia_joint2d_remove_native(Entity entity);
 
-    internal static StatusCode acacia_joint_2d_remove(Entity entity)
+    internal static StatusCode acacia_joint2d_remove(Entity entity)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_joint_2d_remove_native(entity);
+            return acacia_joint2d_remove_native(entity);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_joint_2d_remove_native(entity);
+            return acacia_joint2d_remove_native(entity);
         }
         finally
         {
-            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_joint_2d_remove", __ffiStart);
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_joint2d_remove", __ffiStart);
         }
     }
 
@@ -34625,480 +34625,480 @@ internal static partial class NativeMethods
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
     /// <summary>Get the current physics gravity vector.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_physics_get_gravity")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_physics3d_get_gravity")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_physics_get_gravity_native(IntPtr out_gravity);
+    private static partial StatusCode acacia_physics3d_get_gravity_native(IntPtr out_gravity);
 
-    internal static StatusCode acacia_physics_get_gravity(IntPtr out_gravity)
+    internal static StatusCode acacia_physics3d_get_gravity(IntPtr out_gravity)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_physics_get_gravity_native(out_gravity);
+            return acacia_physics3d_get_gravity_native(out_gravity);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_physics_get_gravity_native(out_gravity);
+            return acacia_physics3d_get_gravity_native(out_gravity);
         }
         finally
         {
-            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_physics_get_gravity", __ffiStart);
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_physics3d_get_gravity", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
     /// <summary>Set the current physics gravity vector.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_physics_set_gravity")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_physics3d_set_gravity")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_physics_set_gravity_native(Vec3 gravity);
+    private static partial StatusCode acacia_physics3d_set_gravity_native(Vec3 gravity);
 
-    internal static StatusCode acacia_physics_set_gravity(Vec3 gravity)
+    internal static StatusCode acacia_physics3d_set_gravity(Vec3 gravity)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_physics_set_gravity_native(gravity);
+            return acacia_physics3d_set_gravity_native(gravity);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_physics_set_gravity_native(gravity);
+            return acacia_physics3d_set_gravity_native(gravity);
         }
         finally
         {
-            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_physics_set_gravity", __ffiStart);
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_physics3d_set_gravity", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
     /// <summary>Cast a ray and return the closest hit.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_physics_raycast")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_physics3d_raycast")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial byte acacia_physics_raycast_native(Vec3 origin, Vec3 direction, float max_dist, FfiPhysicsQuery query, IntPtr out_hit);
+    private static partial byte acacia_physics3d_raycast_native(Vec3 origin, Vec3 direction, float max_dist, FfiPhysicsQuery query, IntPtr out_hit);
 
-    internal static byte acacia_physics_raycast(Vec3 origin, Vec3 direction, float max_dist, FfiPhysicsQuery query, IntPtr out_hit)
+    internal static byte acacia_physics3d_raycast(Vec3 origin, Vec3 direction, float max_dist, FfiPhysicsQuery query, IntPtr out_hit)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_physics_raycast_native(origin, direction, max_dist, query, out_hit);
+            return acacia_physics3d_raycast_native(origin, direction, max_dist, query, out_hit);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_physics_raycast_native(origin, direction, max_dist, query, out_hit);
+            return acacia_physics3d_raycast_native(origin, direction, max_dist, query, out_hit);
         }
         finally
         {
-            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_physics_raycast", __ffiStart);
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_physics3d_raycast", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
     /// <summary>Cast a ray and return all hits. Returns the number of hits.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_physics_raycast_all")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_physics3d_raycast_all")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial int acacia_physics_raycast_all_native(Vec3 origin, Vec3 direction, float max_dist, FfiPhysicsQuery query, IntPtr out_buf, int buf_len);
+    private static partial int acacia_physics3d_raycast_all_native(Vec3 origin, Vec3 direction, float max_dist, FfiPhysicsQuery query, IntPtr out_buf, int buf_len);
 
-    internal static int acacia_physics_raycast_all(Vec3 origin, Vec3 direction, float max_dist, FfiPhysicsQuery query, IntPtr out_buf, int buf_len)
+    internal static int acacia_physics3d_raycast_all(Vec3 origin, Vec3 direction, float max_dist, FfiPhysicsQuery query, IntPtr out_buf, int buf_len)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_physics_raycast_all_native(origin, direction, max_dist, query, out_buf, buf_len);
+            return acacia_physics3d_raycast_all_native(origin, direction, max_dist, query, out_buf, buf_len);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_physics_raycast_all_native(origin, direction, max_dist, query, out_buf, buf_len);
+            return acacia_physics3d_raycast_all_native(origin, direction, max_dist, query, out_buf, buf_len);
         }
         finally
         {
-            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_physics_raycast_all", __ffiStart);
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_physics3d_raycast_all", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
     /// <summary>Find all entities overlapping a sphere. Returns the number found.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_physics_overlap_sphere")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_physics3d_overlap_sphere")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial int acacia_physics_overlap_sphere_native(Vec3 center, float radius, FfiPhysicsQuery query, IntPtr out_buf, int buf_len);
+    private static partial int acacia_physics3d_overlap_sphere_native(Vec3 center, float radius, FfiPhysicsQuery query, IntPtr out_buf, int buf_len);
 
-    internal static int acacia_physics_overlap_sphere(Vec3 center, float radius, FfiPhysicsQuery query, IntPtr out_buf, int buf_len)
+    internal static int acacia_physics3d_overlap_sphere(Vec3 center, float radius, FfiPhysicsQuery query, IntPtr out_buf, int buf_len)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_physics_overlap_sphere_native(center, radius, query, out_buf, buf_len);
+            return acacia_physics3d_overlap_sphere_native(center, radius, query, out_buf, buf_len);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_physics_overlap_sphere_native(center, radius, query, out_buf, buf_len);
+            return acacia_physics3d_overlap_sphere_native(center, radius, query, out_buf, buf_len);
         }
         finally
         {
-            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_physics_overlap_sphere", __ffiStart);
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_physics3d_overlap_sphere", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
     /// <summary>Cast a sphere and return the closest hit.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_physics_spherecast")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_physics3d_spherecast")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial byte acacia_physics_spherecast_native(Vec3 origin, float radius, Vec3 direction, float max_dist, FfiPhysicsQuery query, IntPtr out_hit);
+    private static partial byte acacia_physics3d_spherecast_native(Vec3 origin, float radius, Vec3 direction, float max_dist, FfiPhysicsQuery query, IntPtr out_hit);
 
-    internal static byte acacia_physics_spherecast(Vec3 origin, float radius, Vec3 direction, float max_dist, FfiPhysicsQuery query, IntPtr out_hit)
+    internal static byte acacia_physics3d_spherecast(Vec3 origin, float radius, Vec3 direction, float max_dist, FfiPhysicsQuery query, IntPtr out_hit)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_physics_spherecast_native(origin, radius, direction, max_dist, query, out_hit);
+            return acacia_physics3d_spherecast_native(origin, radius, direction, max_dist, query, out_hit);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_physics_spherecast_native(origin, radius, direction, max_dist, query, out_hit);
+            return acacia_physics3d_spherecast_native(origin, radius, direction, max_dist, query, out_hit);
         }
         finally
         {
-            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_physics_spherecast", __ffiStart);
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_physics3d_spherecast", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
     /// <summary>Cast a box and return the closest hit.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_physics_boxcast")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_physics3d_boxcast")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial byte acacia_physics_boxcast_native(Vec3 center, Vec3 half_extents, Quat rotation, Vec3 direction, float max_dist, FfiPhysicsQuery query, IntPtr out_hit);
+    private static partial byte acacia_physics3d_boxcast_native(Vec3 center, Vec3 half_extents, Quat rotation, Vec3 direction, float max_dist, FfiPhysicsQuery query, IntPtr out_hit);
 
-    internal static byte acacia_physics_boxcast(Vec3 center, Vec3 half_extents, Quat rotation, Vec3 direction, float max_dist, FfiPhysicsQuery query, IntPtr out_hit)
+    internal static byte acacia_physics3d_boxcast(Vec3 center, Vec3 half_extents, Quat rotation, Vec3 direction, float max_dist, FfiPhysicsQuery query, IntPtr out_hit)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_physics_boxcast_native(center, half_extents, rotation, direction, max_dist, query, out_hit);
+            return acacia_physics3d_boxcast_native(center, half_extents, rotation, direction, max_dist, query, out_hit);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_physics_boxcast_native(center, half_extents, rotation, direction, max_dist, query, out_hit);
+            return acacia_physics3d_boxcast_native(center, half_extents, rotation, direction, max_dist, query, out_hit);
         }
         finally
         {
-            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_physics_boxcast", __ffiStart);
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_physics3d_boxcast", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
     /// <summary>Cast a capsule defined by two points and a radius, and return the closest hit.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_physics_capsulecast")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_physics3d_capsulecast")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial byte acacia_physics_capsulecast_native(Vec3 point_a, Vec3 point_b, float radius, Vec3 direction, float max_dist, FfiPhysicsQuery query, IntPtr out_hit);
+    private static partial byte acacia_physics3d_capsulecast_native(Vec3 point_a, Vec3 point_b, float radius, Vec3 direction, float max_dist, FfiPhysicsQuery query, IntPtr out_hit);
 
-    internal static byte acacia_physics_capsulecast(Vec3 point_a, Vec3 point_b, float radius, Vec3 direction, float max_dist, FfiPhysicsQuery query, IntPtr out_hit)
+    internal static byte acacia_physics3d_capsulecast(Vec3 point_a, Vec3 point_b, float radius, Vec3 direction, float max_dist, FfiPhysicsQuery query, IntPtr out_hit)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_physics_capsulecast_native(point_a, point_b, radius, direction, max_dist, query, out_hit);
+            return acacia_physics3d_capsulecast_native(point_a, point_b, radius, direction, max_dist, query, out_hit);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_physics_capsulecast_native(point_a, point_b, radius, direction, max_dist, query, out_hit);
+            return acacia_physics3d_capsulecast_native(point_a, point_b, radius, direction, max_dist, query, out_hit);
         }
         finally
         {
-            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_physics_capsulecast", __ffiStart);
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_physics3d_capsulecast", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
     /// <summary>Find all entities overlapping a box. Returns the number found.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_physics_overlap_box")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_physics3d_overlap_box")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial int acacia_physics_overlap_box_native(Vec3 center, Vec3 half_extents, Quat rotation, FfiPhysicsQuery query, IntPtr out_buf, int buf_len);
+    private static partial int acacia_physics3d_overlap_box_native(Vec3 center, Vec3 half_extents, Quat rotation, FfiPhysicsQuery query, IntPtr out_buf, int buf_len);
 
-    internal static int acacia_physics_overlap_box(Vec3 center, Vec3 half_extents, Quat rotation, FfiPhysicsQuery query, IntPtr out_buf, int buf_len)
+    internal static int acacia_physics3d_overlap_box(Vec3 center, Vec3 half_extents, Quat rotation, FfiPhysicsQuery query, IntPtr out_buf, int buf_len)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_physics_overlap_box_native(center, half_extents, rotation, query, out_buf, buf_len);
+            return acacia_physics3d_overlap_box_native(center, half_extents, rotation, query, out_buf, buf_len);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_physics_overlap_box_native(center, half_extents, rotation, query, out_buf, buf_len);
+            return acacia_physics3d_overlap_box_native(center, half_extents, rotation, query, out_buf, buf_len);
         }
         finally
         {
-            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_physics_overlap_box", __ffiStart);
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_physics3d_overlap_box", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
     /// <summary>Find all entities overlapping a capsule defined by two points and radius. Returns the number found.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_physics_overlap_capsule")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_physics3d_overlap_capsule")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial int acacia_physics_overlap_capsule_native(Vec3 point_a, Vec3 point_b, float radius, FfiPhysicsQuery query, IntPtr out_buf, int buf_len);
+    private static partial int acacia_physics3d_overlap_capsule_native(Vec3 point_a, Vec3 point_b, float radius, FfiPhysicsQuery query, IntPtr out_buf, int buf_len);
 
-    internal static int acacia_physics_overlap_capsule(Vec3 point_a, Vec3 point_b, float radius, FfiPhysicsQuery query, IntPtr out_buf, int buf_len)
+    internal static int acacia_physics3d_overlap_capsule(Vec3 point_a, Vec3 point_b, float radius, FfiPhysicsQuery query, IntPtr out_buf, int buf_len)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_physics_overlap_capsule_native(point_a, point_b, radius, query, out_buf, buf_len);
+            return acacia_physics3d_overlap_capsule_native(point_a, point_b, radius, query, out_buf, buf_len);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_physics_overlap_capsule_native(point_a, point_b, radius, query, out_buf, buf_len);
+            return acacia_physics3d_overlap_capsule_native(point_a, point_b, radius, query, out_buf, buf_len);
         }
         finally
         {
-            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_physics_overlap_capsule", __ffiStart);
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_physics3d_overlap_capsule", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
     /// <summary>Find all colliders containing a world-space point.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_physics_point_inside")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_physics3d_point_inside")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial int acacia_physics_point_inside_native(Vec3 point, FfiPhysicsQuery query, IntPtr out_buf, int buf_len);
+    private static partial int acacia_physics3d_point_inside_native(Vec3 point, FfiPhysicsQuery query, IntPtr out_buf, int buf_len);
 
-    internal static int acacia_physics_point_inside(Vec3 point, FfiPhysicsQuery query, IntPtr out_buf, int buf_len)
+    internal static int acacia_physics3d_point_inside(Vec3 point, FfiPhysicsQuery query, IntPtr out_buf, int buf_len)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_physics_point_inside_native(point, query, out_buf, buf_len);
+            return acacia_physics3d_point_inside_native(point, query, out_buf, buf_len);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_physics_point_inside_native(point, query, out_buf, buf_len);
+            return acacia_physics3d_point_inside_native(point, query, out_buf, buf_len);
         }
         finally
         {
-            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_physics_point_inside", __ffiStart);
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_physics3d_point_inside", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
     /// <summary>Get the current physics gravity vector for the given world id (0 = default world).</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_physics_2d_get_gravity")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_physics2d_get_gravity")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_physics_2d_get_gravity_native(uint world_id, IntPtr out_gravity);
+    private static partial StatusCode acacia_physics2d_get_gravity_native(uint world_id, IntPtr out_gravity);
 
-    internal static StatusCode acacia_physics_2d_get_gravity(uint world_id, IntPtr out_gravity)
+    internal static StatusCode acacia_physics2d_get_gravity(uint world_id, IntPtr out_gravity)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_physics_2d_get_gravity_native(world_id, out_gravity);
+            return acacia_physics2d_get_gravity_native(world_id, out_gravity);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_physics_2d_get_gravity_native(world_id, out_gravity);
+            return acacia_physics2d_get_gravity_native(world_id, out_gravity);
         }
         finally
         {
-            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_physics_2d_get_gravity", __ffiStart);
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_physics2d_get_gravity", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
     /// <summary>Set the physics gravity vector for the given world id (0 = default world). Also updates `PhysicsConfig2D.gravity` when world_id is 0.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_physics_2d_set_gravity")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_physics2d_set_gravity")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_physics_2d_set_gravity_native(uint world_id, IntPtr gravity);
+    private static partial StatusCode acacia_physics2d_set_gravity_native(uint world_id, IntPtr gravity);
 
-    internal static StatusCode acacia_physics_2d_set_gravity(uint world_id, IntPtr gravity)
+    internal static StatusCode acacia_physics2d_set_gravity(uint world_id, IntPtr gravity)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_physics_2d_set_gravity_native(world_id, gravity);
+            return acacia_physics2d_set_gravity_native(world_id, gravity);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_physics_2d_set_gravity_native(world_id, gravity);
+            return acacia_physics2d_set_gravity_native(world_id, gravity);
         }
         finally
         {
-            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_physics_2d_set_gravity", __ffiStart);
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_physics2d_set_gravity", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
     /// <summary>Cast a 2D ray in the given world and return the closest hit.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_physics_2d_raycast")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_physics2d_raycast")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial byte acacia_physics_2d_raycast_native(uint world_id, Vec2 origin, Vec2 direction, float max_dist, FfiPhysicsQuery2D query, IntPtr out_hit);
+    private static partial byte acacia_physics2d_raycast_native(uint world_id, Vec2 origin, Vec2 direction, float max_dist, FfiPhysicsQuery2D query, IntPtr out_hit);
 
-    internal static byte acacia_physics_2d_raycast(uint world_id, Vec2 origin, Vec2 direction, float max_dist, FfiPhysicsQuery2D query, IntPtr out_hit)
+    internal static byte acacia_physics2d_raycast(uint world_id, Vec2 origin, Vec2 direction, float max_dist, FfiPhysicsQuery2D query, IntPtr out_hit)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_physics_2d_raycast_native(world_id, origin, direction, max_dist, query, out_hit);
+            return acacia_physics2d_raycast_native(world_id, origin, direction, max_dist, query, out_hit);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_physics_2d_raycast_native(world_id, origin, direction, max_dist, query, out_hit);
+            return acacia_physics2d_raycast_native(world_id, origin, direction, max_dist, query, out_hit);
         }
         finally
         {
-            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_physics_2d_raycast", __ffiStart);
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_physics2d_raycast", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
     /// <summary>Cast a 2D ray and return all hits. Returns the number of hits written (capped at buf_len).</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_physics_2d_raycast_all")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_physics2d_raycast_all")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial int acacia_physics_2d_raycast_all_native(uint world_id, Vec2 origin, Vec2 direction, float max_dist, FfiPhysicsQuery2D query, IntPtr out_buf, int buf_len);
+    private static partial int acacia_physics2d_raycast_all_native(uint world_id, Vec2 origin, Vec2 direction, float max_dist, FfiPhysicsQuery2D query, IntPtr out_buf, int buf_len);
 
-    internal static int acacia_physics_2d_raycast_all(uint world_id, Vec2 origin, Vec2 direction, float max_dist, FfiPhysicsQuery2D query, IntPtr out_buf, int buf_len)
+    internal static int acacia_physics2d_raycast_all(uint world_id, Vec2 origin, Vec2 direction, float max_dist, FfiPhysicsQuery2D query, IntPtr out_buf, int buf_len)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_physics_2d_raycast_all_native(world_id, origin, direction, max_dist, query, out_buf, buf_len);
+            return acacia_physics2d_raycast_all_native(world_id, origin, direction, max_dist, query, out_buf, buf_len);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_physics_2d_raycast_all_native(world_id, origin, direction, max_dist, query, out_buf, buf_len);
+            return acacia_physics2d_raycast_all_native(world_id, origin, direction, max_dist, query, out_buf, buf_len);
         }
         finally
         {
-            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_physics_2d_raycast_all", __ffiStart);
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_physics2d_raycast_all", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
     /// <summary>Cast a 2D circle along a direction and return the closest hit.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_physics_2d_shapecast_circle")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_physics2d_circlecast")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial byte acacia_physics_2d_shapecast_circle_native(uint world_id, Vec2 origin, float angle, float radius, Vec2 direction, float max_dist, FfiPhysicsQuery2D query, IntPtr out_hit);
+    private static partial byte acacia_physics2d_circlecast_native(uint world_id, Vec2 origin, float angle, float radius, Vec2 direction, float max_dist, FfiPhysicsQuery2D query, IntPtr out_hit);
 
-    internal static byte acacia_physics_2d_shapecast_circle(uint world_id, Vec2 origin, float angle, float radius, Vec2 direction, float max_dist, FfiPhysicsQuery2D query, IntPtr out_hit)
+    internal static byte acacia_physics2d_circlecast(uint world_id, Vec2 origin, float angle, float radius, Vec2 direction, float max_dist, FfiPhysicsQuery2D query, IntPtr out_hit)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_physics_2d_shapecast_circle_native(world_id, origin, angle, radius, direction, max_dist, query, out_hit);
+            return acacia_physics2d_circlecast_native(world_id, origin, angle, radius, direction, max_dist, query, out_hit);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_physics_2d_shapecast_circle_native(world_id, origin, angle, radius, direction, max_dist, query, out_hit);
+            return acacia_physics2d_circlecast_native(world_id, origin, angle, radius, direction, max_dist, query, out_hit);
         }
         finally
         {
-            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_physics_2d_shapecast_circle", __ffiStart);
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_physics2d_circlecast", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
     /// <summary>Cast a 2D box along a direction and return the closest hit.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_physics_2d_shapecast_box")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_physics2d_boxcast")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial byte acacia_physics_2d_shapecast_box_native(uint world_id, Vec2 origin, float angle, Vec2 half_extents, Vec2 direction, float max_dist, FfiPhysicsQuery2D query, IntPtr out_hit);
+    private static partial byte acacia_physics2d_boxcast_native(uint world_id, Vec2 origin, float angle, Vec2 half_extents, Vec2 direction, float max_dist, FfiPhysicsQuery2D query, IntPtr out_hit);
 
-    internal static byte acacia_physics_2d_shapecast_box(uint world_id, Vec2 origin, float angle, Vec2 half_extents, Vec2 direction, float max_dist, FfiPhysicsQuery2D query, IntPtr out_hit)
+    internal static byte acacia_physics2d_boxcast(uint world_id, Vec2 origin, float angle, Vec2 half_extents, Vec2 direction, float max_dist, FfiPhysicsQuery2D query, IntPtr out_hit)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_physics_2d_shapecast_box_native(world_id, origin, angle, half_extents, direction, max_dist, query, out_hit);
+            return acacia_physics2d_boxcast_native(world_id, origin, angle, half_extents, direction, max_dist, query, out_hit);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_physics_2d_shapecast_box_native(world_id, origin, angle, half_extents, direction, max_dist, query, out_hit);
+            return acacia_physics2d_boxcast_native(world_id, origin, angle, half_extents, direction, max_dist, query, out_hit);
         }
         finally
         {
-            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_physics_2d_shapecast_box", __ffiStart);
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_physics2d_boxcast", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
     /// <summary>Find all entities whose colliders overlap a circle. Returns the number written (capped at buf_len).</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_physics_2d_overlap_circle")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_physics2d_overlap_circle")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial int acacia_physics_2d_overlap_circle_native(uint world_id, Vec2 center, float radius, FfiPhysicsQuery2D query, IntPtr out_buf, int buf_len);
+    private static partial int acacia_physics2d_overlap_circle_native(uint world_id, Vec2 center, float radius, FfiPhysicsQuery2D query, IntPtr out_buf, int buf_len);
 
-    internal static int acacia_physics_2d_overlap_circle(uint world_id, Vec2 center, float radius, FfiPhysicsQuery2D query, IntPtr out_buf, int buf_len)
+    internal static int acacia_physics2d_overlap_circle(uint world_id, Vec2 center, float radius, FfiPhysicsQuery2D query, IntPtr out_buf, int buf_len)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_physics_2d_overlap_circle_native(world_id, center, radius, query, out_buf, buf_len);
+            return acacia_physics2d_overlap_circle_native(world_id, center, radius, query, out_buf, buf_len);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_physics_2d_overlap_circle_native(world_id, center, radius, query, out_buf, buf_len);
+            return acacia_physics2d_overlap_circle_native(world_id, center, radius, query, out_buf, buf_len);
         }
         finally
         {
-            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_physics_2d_overlap_circle", __ffiStart);
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_physics2d_overlap_circle", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
     /// <summary>Find all entities whose colliders overlap a (rotated) box. Returns the number written (capped at buf_len).</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_physics_2d_overlap_box")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_physics2d_overlap_box")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial int acacia_physics_2d_overlap_box_native(uint world_id, Vec2 center, float angle, Vec2 half_extents, FfiPhysicsQuery2D query, IntPtr out_buf, int buf_len);
+    private static partial int acacia_physics2d_overlap_box_native(uint world_id, Vec2 center, float angle, Vec2 half_extents, FfiPhysicsQuery2D query, IntPtr out_buf, int buf_len);
 
-    internal static int acacia_physics_2d_overlap_box(uint world_id, Vec2 center, float angle, Vec2 half_extents, FfiPhysicsQuery2D query, IntPtr out_buf, int buf_len)
+    internal static int acacia_physics2d_overlap_box(uint world_id, Vec2 center, float angle, Vec2 half_extents, FfiPhysicsQuery2D query, IntPtr out_buf, int buf_len)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_physics_2d_overlap_box_native(world_id, center, angle, half_extents, query, out_buf, buf_len);
+            return acacia_physics2d_overlap_box_native(world_id, center, angle, half_extents, query, out_buf, buf_len);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_physics_2d_overlap_box_native(world_id, center, angle, half_extents, query, out_buf, buf_len);
+            return acacia_physics2d_overlap_box_native(world_id, center, angle, half_extents, query, out_buf, buf_len);
         }
         finally
         {
-            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_physics_2d_overlap_box", __ffiStart);
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_physics2d_overlap_box", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
     /// <summary>Find all entities whose colliders contain the given 2D point. Returns the number written (capped at buf_len).</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_physics_2d_point_inside")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_physics2d_point_inside")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial int acacia_physics_2d_point_inside_native(uint world_id, Vec2 point, FfiPhysicsQuery2D query, IntPtr out_buf, int buf_len);
+    private static partial int acacia_physics2d_point_inside_native(uint world_id, Vec2 point, FfiPhysicsQuery2D query, IntPtr out_buf, int buf_len);
 
-    internal static int acacia_physics_2d_point_inside(uint world_id, Vec2 point, FfiPhysicsQuery2D query, IntPtr out_buf, int buf_len)
+    internal static int acacia_physics2d_point_inside(uint world_id, Vec2 point, FfiPhysicsQuery2D query, IntPtr out_buf, int buf_len)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_physics_2d_point_inside_native(world_id, point, query, out_buf, buf_len);
+            return acacia_physics2d_point_inside_native(world_id, point, query, out_buf, buf_len);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_physics_2d_point_inside_native(world_id, point, query, out_buf, buf_len);
+            return acacia_physics2d_point_inside_native(world_id, point, query, out_buf, buf_len);
         }
         finally
         {
-            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_physics_2d_point_inside", __ffiStart);
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_physics2d_point_inside", __ffiStart);
         }
     }
 
@@ -35762,48 +35762,48 @@ internal static partial class NativeMethods
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
     /// <summary>Read the linear velocity of the rigidbody.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_rigidbody3d_get_velocity")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_rigidbody3d_get_linear_velocity")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_rigidbody3d_get_velocity_native(Entity entity, IntPtr @out);
+    private static partial StatusCode acacia_rigidbody3d_get_linear_velocity_native(Entity entity, IntPtr @out);
 
-    internal static StatusCode acacia_rigidbody3d_get_velocity(Entity entity, IntPtr @out)
+    internal static StatusCode acacia_rigidbody3d_get_linear_velocity(Entity entity, IntPtr @out)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_rigidbody3d_get_velocity_native(entity, @out);
+            return acacia_rigidbody3d_get_linear_velocity_native(entity, @out);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_rigidbody3d_get_velocity_native(entity, @out);
+            return acacia_rigidbody3d_get_linear_velocity_native(entity, @out);
         }
         finally
         {
-            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_rigidbody3d_get_velocity", __ffiStart);
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_rigidbody3d_get_linear_velocity", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
     /// <summary>Set the linear velocity of the rigidbody.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_rigidbody3d_set_velocity")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_rigidbody3d_set_linear_velocity")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_rigidbody3d_set_velocity_native(Entity entity, IntPtr velocity);
+    private static partial StatusCode acacia_rigidbody3d_set_linear_velocity_native(Entity entity, IntPtr velocity);
 
-    internal static StatusCode acacia_rigidbody3d_set_velocity(Entity entity, IntPtr velocity)
+    internal static StatusCode acacia_rigidbody3d_set_linear_velocity(Entity entity, IntPtr velocity)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_rigidbody3d_set_velocity_native(entity, velocity);
+            return acacia_rigidbody3d_set_linear_velocity_native(entity, velocity);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_rigidbody3d_set_velocity_native(entity, velocity);
+            return acacia_rigidbody3d_set_linear_velocity_native(entity, velocity);
         }
         finally
         {
-            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_rigidbody3d_set_velocity", __ffiStart);
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_rigidbody3d_set_linear_velocity", __ffiStart);
         }
     }
 
@@ -36074,144 +36074,144 @@ internal static partial class NativeMethods
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
     /// <summary>Push a force or impulse into the 2D force buffer. `mode` is 0 for ForceMode::Force, 1 for ForceMode::Impulse.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_rigidbody2d_apply_force")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_rigidbody2d_add_force")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_rigidbody2d_apply_force_native(Entity entity, IntPtr force, byte mode);
+    private static partial StatusCode acacia_rigidbody2d_add_force_native(Entity entity, IntPtr force, byte mode);
 
-    internal static StatusCode acacia_rigidbody2d_apply_force(Entity entity, IntPtr force, byte mode)
+    internal static StatusCode acacia_rigidbody2d_add_force(Entity entity, IntPtr force, byte mode)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_rigidbody2d_apply_force_native(entity, force, mode);
+            return acacia_rigidbody2d_add_force_native(entity, force, mode);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_rigidbody2d_apply_force_native(entity, force, mode);
+            return acacia_rigidbody2d_add_force_native(entity, force, mode);
         }
         finally
         {
-            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_rigidbody2d_apply_force", __ffiStart);
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_rigidbody2d_add_force", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
-    /// <summary>Apply an instant impulse to the rigidbody (shorthand for apply_force with mode = Impulse).</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_rigidbody2d_apply_impulse")]
+    /// <summary>Apply an instant impulse to the rigidbody (shorthand for add_force with mode = Impulse).</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_rigidbody2d_add_impulse")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_rigidbody2d_apply_impulse_native(Entity entity, IntPtr impulse);
+    private static partial StatusCode acacia_rigidbody2d_add_impulse_native(Entity entity, IntPtr impulse);
 
-    internal static StatusCode acacia_rigidbody2d_apply_impulse(Entity entity, IntPtr impulse)
+    internal static StatusCode acacia_rigidbody2d_add_impulse(Entity entity, IntPtr impulse)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_rigidbody2d_apply_impulse_native(entity, impulse);
+            return acacia_rigidbody2d_add_impulse_native(entity, impulse);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_rigidbody2d_apply_impulse_native(entity, impulse);
+            return acacia_rigidbody2d_add_impulse_native(entity, impulse);
         }
         finally
         {
-            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_rigidbody2d_apply_impulse", __ffiStart);
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_rigidbody2d_add_impulse", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
     /// <summary>Apply a continuous torque to the rigidbody (scalar in 2D).</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_rigidbody2d_apply_torque")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_rigidbody2d_add_torque")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_rigidbody2d_apply_torque_native(Entity entity, float torque);
+    private static partial StatusCode acacia_rigidbody2d_add_torque_native(Entity entity, float torque);
 
-    internal static StatusCode acacia_rigidbody2d_apply_torque(Entity entity, float torque)
+    internal static StatusCode acacia_rigidbody2d_add_torque(Entity entity, float torque)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_rigidbody2d_apply_torque_native(entity, torque);
+            return acacia_rigidbody2d_add_torque_native(entity, torque);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_rigidbody2d_apply_torque_native(entity, torque);
+            return acacia_rigidbody2d_add_torque_native(entity, torque);
         }
         finally
         {
-            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_rigidbody2d_apply_torque", __ffiStart);
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_rigidbody2d_add_torque", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
     /// <summary>Apply an instant torque impulse to the rigidbody (scalar in 2D).</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_rigidbody2d_apply_torque_impulse")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_rigidbody2d_add_torque_impulse")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_rigidbody2d_apply_torque_impulse_native(Entity entity, float impulse);
+    private static partial StatusCode acacia_rigidbody2d_add_torque_impulse_native(Entity entity, float impulse);
 
-    internal static StatusCode acacia_rigidbody2d_apply_torque_impulse(Entity entity, float impulse)
+    internal static StatusCode acacia_rigidbody2d_add_torque_impulse(Entity entity, float impulse)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_rigidbody2d_apply_torque_impulse_native(entity, impulse);
+            return acacia_rigidbody2d_add_torque_impulse_native(entity, impulse);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_rigidbody2d_apply_torque_impulse_native(entity, impulse);
+            return acacia_rigidbody2d_add_torque_impulse_native(entity, impulse);
         }
         finally
         {
-            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_rigidbody2d_apply_torque_impulse", __ffiStart);
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_rigidbody2d_add_torque_impulse", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
     /// <summary>Apply a continuous force at a world-space point on the 2D rigidbody.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_rigidbody2d_apply_force_at_point")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_rigidbody2d_add_force_at_point")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_rigidbody2d_apply_force_at_point_native(Entity entity, IntPtr force, IntPtr point);
+    private static partial StatusCode acacia_rigidbody2d_add_force_at_point_native(Entity entity, IntPtr force, IntPtr point);
 
-    internal static StatusCode acacia_rigidbody2d_apply_force_at_point(Entity entity, IntPtr force, IntPtr point)
+    internal static StatusCode acacia_rigidbody2d_add_force_at_point(Entity entity, IntPtr force, IntPtr point)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_rigidbody2d_apply_force_at_point_native(entity, force, point);
+            return acacia_rigidbody2d_add_force_at_point_native(entity, force, point);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_rigidbody2d_apply_force_at_point_native(entity, force, point);
+            return acacia_rigidbody2d_add_force_at_point_native(entity, force, point);
         }
         finally
         {
-            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_rigidbody2d_apply_force_at_point", __ffiStart);
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_rigidbody2d_add_force_at_point", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
     /// <summary>Apply an instant impulse at a world-space point on the 2D rigidbody.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_rigidbody2d_apply_impulse_at_point")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_rigidbody2d_add_impulse_at_point")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_rigidbody2d_apply_impulse_at_point_native(Entity entity, IntPtr impulse, IntPtr point);
+    private static partial StatusCode acacia_rigidbody2d_add_impulse_at_point_native(Entity entity, IntPtr impulse, IntPtr point);
 
-    internal static StatusCode acacia_rigidbody2d_apply_impulse_at_point(Entity entity, IntPtr impulse, IntPtr point)
+    internal static StatusCode acacia_rigidbody2d_add_impulse_at_point(Entity entity, IntPtr impulse, IntPtr point)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_rigidbody2d_apply_impulse_at_point_native(entity, impulse, point);
+            return acacia_rigidbody2d_add_impulse_at_point_native(entity, impulse, point);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_rigidbody2d_apply_impulse_at_point_native(entity, impulse, point);
+            return acacia_rigidbody2d_add_impulse_at_point_native(entity, impulse, point);
         }
         finally
         {
-            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_rigidbody2d_apply_impulse_at_point", __ffiStart);
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_rigidbody2d_add_impulse_at_point", __ffiStart);
         }
     }
 
@@ -39002,24 +39002,24 @@ internal static partial class NativeMethods
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
     /// <summary>Register physics components in an installed native test world. Intended only for managed integration tests.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_physics_2d_test_world_register_components")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_physics2d_test_world_register_components")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_physics_2d_test_world_register_components_native();
+    private static partial StatusCode acacia_physics2d_test_world_register_components_native();
 
-    internal static StatusCode acacia_physics_2d_test_world_register_components()
+    internal static StatusCode acacia_physics2d_test_world_register_components()
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_physics_2d_test_world_register_components_native();
+            return acacia_physics2d_test_world_register_components_native();
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_physics_2d_test_world_register_components_native();
+            return acacia_physics2d_test_world_register_components_native();
         }
         finally
         {
-            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_physics_2d_test_world_register_components", __ffiStart);
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_physics2d_test_world_register_components", __ffiStart);
         }
     }
 

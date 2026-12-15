@@ -9,7 +9,7 @@ use acacia_core::{ComponentTypeId, Entity};
 use acacia_physics3d::Joint3D;
 use acacia_physics3d_ffi::ffi_types::FfiJoint;
 use acacia_physics3d_ffi::ffi_types::FfiJointType3D;
-use acacia_physics3d_ffi::joints::acacia_joint_set;
+use acacia_physics3d_ffi::joints::acacia_joint3d_set;
 use acacia_physics3d_rapier::PhysicsPlugin3D;
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::ffi::entity::acacia_entity_create;
@@ -52,7 +52,7 @@ fn a_script_adds_a_joint_to_a_world_the_plugin_built() {
         let anchor = acacia_entity_create();
         let body = acacia_entity_create();
         let joint = fixed_joint_to(anchor.0);
-        let status = acacia_joint_set(body, Some(&joint));
+        let status = acacia_joint3d_set(body, Some(&joint));
         (body, status)
     })
     .expect("no world is bound");

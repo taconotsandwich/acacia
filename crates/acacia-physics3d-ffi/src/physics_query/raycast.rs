@@ -15,7 +15,7 @@ use super::{physics_query_filter, validate_query};
 /// A null `out_hit` is refused with `FfiBool::FALSE`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_physics_raycast(
+pub extern "C" fn acacia_physics3d_raycast(
     origin: FfiVec3,
     direction: FfiVec3,
     max_dist: f32,
@@ -72,7 +72,7 @@ pub extern "C" fn acacia_physics_raycast(
 /// writable `FfiRaycastHitFfi` slots.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_physics_raycast_all(
+pub unsafe extern "C" fn acacia_physics3d_raycast_all(
     origin: FfiVec3,
     direction: FfiVec3,
     max_dist: f32,

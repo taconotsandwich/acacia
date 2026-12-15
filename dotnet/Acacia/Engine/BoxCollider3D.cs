@@ -25,7 +25,7 @@ public sealed partial class BoxCollider3D : Collider3D
     {
         FfiBoxCollider data;
         PhysicsGuards.ThrowIfFailed(
-            NativeMethods.acacia_box_collider_get(Entity.Inner, (nint)(&data)),
+            NativeMethods.acacia_box_collider3d_get(Entity.Inner, (nint)(&data)),
             "Failed to read BoxCollider3D");
         return data;
     }
@@ -33,7 +33,7 @@ public sealed partial class BoxCollider3D : Collider3D
     private unsafe void WriteBox(FfiBoxCollider data)
     {
         PhysicsGuards.ThrowIfFailed(
-            NativeMethods.acacia_box_collider_set(Entity.Inner, (nint)(&data)),
+            NativeMethods.acacia_box_collider3d_set(Entity.Inner, (nint)(&data)),
             "Failed to write BoxCollider3D");
     }
 }

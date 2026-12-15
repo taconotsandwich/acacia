@@ -25,7 +25,7 @@ public abstract partial class Collider3D : Component3D
             {
                 byte t;
                 PhysicsGuards.ThrowIfFailed(
-                    NativeMethods.acacia_collider_get_type(Entity.Inner, (nint)(&t)),
+                    NativeMethods.acacia_collider3d_get_type(Entity.Inner, (nint)(&t)),
                     "Failed to read Collider3D.ShapeType");
                 var shape = (ColliderShapeType3D)t;
                 EnumGuards.ThrowIfUndefined(shape, nameof(ShapeType));
@@ -156,7 +156,7 @@ public abstract partial class Collider3D : Component3D
     {
         ColliderProps data;
         PhysicsGuards.ThrowIfFailed(
-            NativeMethods.acacia_collider_props_get(Entity.Inner, (nint)(&data)),
+            NativeMethods.acacia_collider_props3d_get(Entity.Inner, (nint)(&data)),
             "Failed to read Collider3D properties");
         return data;
     }
@@ -164,7 +164,7 @@ public abstract partial class Collider3D : Component3D
     private unsafe void WriteProps(ColliderProps data)
     {
         PhysicsGuards.ThrowIfFailed(
-            NativeMethods.acacia_collider_props_set(Entity.Inner, (nint)(&data)),
+            NativeMethods.acacia_collider_props3d_set(Entity.Inner, (nint)(&data)),
             "Failed to write Collider3D properties");
     }
 }

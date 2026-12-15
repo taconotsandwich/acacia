@@ -103,7 +103,7 @@ params = [
 doc = "Apply an instant impulse at a world-space point on the rigidbody."
 
 [[functions]]
-name = "acacia_rigidbody3d_get_velocity"
+name = "acacia_rigidbody3d_get_linear_velocity"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -112,7 +112,7 @@ params = [
 doc = "Read the linear velocity of the rigidbody."
 
 [[functions]]
-name = "acacia_rigidbody3d_set_velocity"
+name = "acacia_rigidbody3d_set_linear_velocity"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },

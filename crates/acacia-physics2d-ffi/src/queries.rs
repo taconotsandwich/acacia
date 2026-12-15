@@ -80,7 +80,7 @@ fn with_physics_world<R>(world_id: u32, f: impl FnOnce(&World, &PhysicsWorld2D) 
 /// is reported and answers `FALSE`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_physics_2d_raycast(
+pub extern "C" fn acacia_physics2d_raycast(
     world_id: u32,
     origin: FfiVec2,
     direction: FfiVec2,
@@ -130,7 +130,7 @@ pub extern "C" fn acacia_physics_2d_raycast(
 /// `FfiRaycastHit2DFfi` values.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_physics_2d_raycast_all(
+pub unsafe extern "C" fn acacia_physics2d_raycast_all(
     world_id: u32,
     origin: FfiVec2,
     direction: FfiVec2,
@@ -181,7 +181,7 @@ pub unsafe extern "C" fn acacia_physics_2d_raycast_all(
 /// Cast a 2D circle along a direction.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_physics_2d_shapecast_circle(
+pub extern "C" fn acacia_physics2d_circlecast(
     world_id: u32,
     origin: FfiVec2,
     angle: f32,
@@ -236,7 +236,7 @@ pub extern "C" fn acacia_physics_2d_shapecast_circle(
 /// Cast a 2D (rotated) box along a direction.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_physics_2d_shapecast_box(
+pub extern "C" fn acacia_physics2d_boxcast(
     world_id: u32,
     origin: FfiVec2,
     angle: f32,
@@ -303,7 +303,7 @@ pub extern "C" fn acacia_physics_2d_shapecast_box(
 /// `FfiEntity` values.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_physics_2d_overlap_circle(
+pub unsafe extern "C" fn acacia_physics2d_overlap_circle(
     world_id: u32,
     center: FfiVec2,
     radius: f32,
@@ -354,7 +354,7 @@ pub unsafe extern "C" fn acacia_physics_2d_overlap_circle(
 /// `FfiEntity` values.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_physics_2d_overlap_box(
+pub unsafe extern "C" fn acacia_physics2d_overlap_box(
     world_id: u32,
     center: FfiVec2,
     angle: f32,
@@ -410,7 +410,7 @@ pub unsafe extern "C" fn acacia_physics_2d_overlap_box(
 /// `FfiEntity` values.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_physics_2d_point_inside(
+pub unsafe extern "C" fn acacia_physics2d_point_inside(
     world_id: u32,
     point: FfiVec2,
     query: FfiPhysicsQuery2DFfi,

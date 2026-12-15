@@ -11,7 +11,7 @@ use crate::ffi_types::FfiColliderProps;
 /// Copy the entity's `ColliderProps3D` into `out`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_collider_props_get(entity: FfiEntity, out: Out<'_, FfiColliderProps>) -> StatusCode {
+pub extern "C" fn acacia_collider_props3d_get(entity: FfiEntity, out: Out<'_, FfiColliderProps>) -> StatusCode {
     if out.is_null() {
         return report("out", ArgError::Null { len: None });
     }
@@ -49,7 +49,7 @@ pub extern "C" fn acacia_collider_props_get(entity: FfiEntity, out: Out<'_, FfiC
 /// If the entity does not have `ColliderProps3D`, one is added.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_collider_props_set(entity: FfiEntity, data: In<'_, FfiColliderProps>) -> StatusCode {
+pub extern "C" fn acacia_collider_props3d_set(entity: FfiEntity, data: In<'_, FfiColliderProps>) -> StatusCode {
     let data = match required(data) {
         Ok(data) => data,
         Err(err) => return report("data", err),

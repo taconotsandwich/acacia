@@ -32,7 +32,7 @@ public sealed partial class CapsuleCollider3D : Collider3D
     {
         FfiCapsuleCollider data;
         PhysicsGuards.ThrowIfFailed(
-            NativeMethods.acacia_capsule_collider_get(Entity.Inner, (nint)(&data)),
+            NativeMethods.acacia_capsule_collider3d_get(Entity.Inner, (nint)(&data)),
             "Failed to read CapsuleCollider3D");
         return data;
     }
@@ -40,7 +40,7 @@ public sealed partial class CapsuleCollider3D : Collider3D
     private unsafe void WriteCapsule(FfiCapsuleCollider data)
     {
         PhysicsGuards.ThrowIfFailed(
-            NativeMethods.acacia_capsule_collider_set(Entity.Inner, (nint)(&data)),
+            NativeMethods.acacia_capsule_collider3d_set(Entity.Inner, (nint)(&data)),
             "Failed to write CapsuleCollider3D");
     }
 }

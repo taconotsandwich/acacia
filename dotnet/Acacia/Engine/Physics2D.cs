@@ -82,7 +82,7 @@ public static class Physics2D
     public static unsafe Vector2 GetGravity(uint worldId)
     {
         Vec2 gravity;
-        if (NativeMethods.acacia_physics_2d_get_gravity(worldId, (nint)(&gravity)) == StatusCode.Ok)
+        if (NativeMethods.acacia_physics2d_get_gravity(worldId, (nint)(&gravity)) == StatusCode.Ok)
             return new Vector2(gravity.X, gravity.Y);
         return new Vector2(0f, -9.81f);
     }
@@ -92,7 +92,7 @@ public static class Physics2D
     {
         gravity = PhysicsGuards.RequireFinite(gravity, nameof(gravity));
         var v = new Vec2 { X = gravity.X, Y = gravity.Y };
-        NativeMethods.acacia_physics_2d_set_gravity(worldId, (nint)(&v));
+        NativeMethods.acacia_physics2d_set_gravity(worldId, (nint)(&v));
     }
 
     // -- Raycast ----------------------------------------------------------
@@ -120,7 +120,7 @@ public static class Physics2D
         float nativeMaxDistance = NormalizeMaxDistance(maxDistance);
         FfiPhysicsQuery2D nativeQuery = ToFfiQuery(query);
         FfiRaycastHit2D ffiHit;
-        byte result = NativeMethods.acacia_physics_2d_raycast(
+        byte result = NativeMethods.acacia_physics2d_raycast(
             worldId,
             ToVec2(origin),
             ToVec2(direction),
@@ -167,7 +167,7 @@ public static class Physics2D
             ffiHits = new FfiRaycastHit2D[capacity];
             fixed (FfiRaycastHit2D* ptr = ffiHits)
             {
-                count = NativeMethods.acacia_physics_2d_raycast_all(
+                count = NativeMethods.acacia_physics2d_raycast_all(
                     worldId,
                     ffiOrigin,
                     ffiDir,
@@ -226,7 +226,7 @@ public static class Physics2D
         int count;
         fixed (FfiRaycastHit2D* ptr = ffiHits)
         {
-            count = NativeMethods.acacia_physics_2d_raycast_all(
+            count = NativeMethods.acacia_physics2d_raycast_all(
                 worldId,
                     ffiOrigin,
                     ffiDir,
@@ -273,7 +273,7 @@ public static class Physics2D
         float nativeMaxDistance = NormalizeMaxDistance(maxDistance);
         FfiPhysicsQuery2D nativeQuery = ToFfiQuery(query);
         FfiRaycastHit2D ffiHit = default;
-        byte result = NativeMethods.acacia_physics_2d_shapecast_circle(
+        byte result = NativeMethods.acacia_physics2d_circlecast(
             worldId,
             ToVec2(origin),
             angle,
@@ -320,7 +320,7 @@ public static class Physics2D
         float nativeMaxDistance = NormalizeMaxDistance(maxDistance);
         FfiPhysicsQuery2D nativeQuery = ToFfiQuery(query);
         FfiRaycastHit2D ffiHit = default;
-        byte result = NativeMethods.acacia_physics_2d_shapecast_box(
+        byte result = NativeMethods.acacia_physics2d_boxcast(
             worldId,
             ToVec2(center),
             angle,
@@ -482,7 +482,7 @@ public static class Physics2D
         var entities = new Entity[capacity];
         fixed (Entity* ptr = entities)
         {
-            int count = NativeMethods.acacia_physics_2d_overlap_circle(
+            int count = NativeMethods.acacia_physics2d_overlap_circle(
                 worldId,
                 ffiCenter,
                 radius,
@@ -515,7 +515,7 @@ public static class Physics2D
         var entities = new Entity[capacity];
         fixed (Entity* ptr = entities)
         {
-            int count = NativeMethods.acacia_physics_2d_overlap_box(
+            int count = NativeMethods.acacia_physics2d_overlap_box(
                 worldId,
                 ffiCenter,
                 angle,
@@ -544,7 +544,7 @@ public static class Physics2D
         var entities = new Entity[capacity];
         fixed (Entity* ptr = entities)
         {
-            int count = NativeMethods.acacia_physics_2d_point_inside(
+            int count = NativeMethods.acacia_physics2d_point_inside(
                 worldId,
                 ffiPoint,
                 query,

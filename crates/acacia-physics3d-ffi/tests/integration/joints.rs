@@ -1,7 +1,7 @@
 use acacia_ecs::world::World;
 use acacia_physics3d_ffi::ffi_types::FfiJoint;
 use acacia_physics3d_ffi::ffi_types::FfiJointType3D;
-use acacia_physics3d_ffi::joints::{acacia_joint_get, acacia_joint_set};
+use acacia_physics3d_ffi::joints::{acacia_joint3d_get, acacia_joint3d_set};
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::ffi::entity::acacia_entity_create;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
@@ -57,15 +57,15 @@ fn deferred_joint_reads_through_and_flushes() {
         let entity = acacia_entity_create();
         let e = acacia_core::Entity::from(entity);
         let seed = sample_joint(1.0);
-        assert_eq!(acacia_joint_set(entity, Some(&seed)), StatusCode::Ok);
+        assert_eq!(acacia_joint3d_set(entity, Some(&seed)), StatusCode::Ok);
 
         enter_deferred();
         begin_script_overlay();
 
         let joint = sample_joint(5.0);
-        assert_eq!(acacia_joint_set(entity, Some(&joint)), StatusCode::Ok);
+        assert_eq!(acacia_joint3d_set(entity, Some(&joint)), StatusCode::Ok);
 
-        let out = written(seed, |out| acacia_joint_get(entity, out)).expect("the deferred joint reads through");
+        let out = written(seed, |out| acacia_joint3d_get(entity, out)).expect("the deferred joint reads through");
         assert_eq!(out.max_limit, 5.0);
 
         scope.with_mut(
@@ -105,7 +105,7 @@ fn immediate_joint_set_assigns_owning_body_a_and_preserves_existing_body_a() {
         let entity = acacia_entity_create();
         let e = acacia_core::Entity::from(entity);
         let joint = sample_joint(2.5);
-        assert_eq!(acacia_joint_set(entity, Some(&joint)), StatusCode::Ok);
+        assert_eq!(acacia_joint3d_set(entity, Some(&joint)), StatusCode::Ok);
 
         scope.with_mut(|world| {
             let stored = world
@@ -113,7 +113,7 @@ fn immediate_joint_set_assigns_owning_body_a_and_preserves_existing_body_a() {
                 .expect("joint inserted");
             assert_eq!(
                 stored.body_a, e,
-                "acacia_joint_set must bind body_a to the owning entity"
+                "acacia_joint3d_set must bind body_a to the owning entity"
             );
         });
 
@@ -124,14 +124,14 @@ fn immediate_joint_set_assigns_owning_body_a_and_preserves_existing_body_a() {
         });
 
         let updated = sample_joint(4.0);
-        assert_eq!(acacia_joint_set(entity, Some(&updated)), StatusCode::Ok);
+        assert_eq!(acacia_joint3d_set(entity, Some(&updated)), StatusCode::Ok);
         scope.with_mut(|world| {
             let stored = world
                 .get_component::<acacia_physics3d::Joint3D>(e)
                 .expect("joint updated");
             assert_eq!(
                 stored.body_a, custom_owner_entity,
-                "acacia_joint_set must preserve existing body_a"
+                "acacia_joint3d_set must preserve existing body_a"
             );
         });
     })
@@ -148,7 +148,7 @@ fn deferred_new_joint_set_assigns_owning_body_a_after_flush() {
 
         enter_deferred();
         begin_script_overlay();
-        assert_eq!(acacia_joint_set(entity, Some(&sample_joint(6.0))), StatusCode::Ok);
+        assert_eq!(acacia_joint3d_set(entity, Some(&sample_joint(6.0))), StatusCode::Ok);
         end_script_overlay();
         exit_deferred();
         scope.with_mut(flush_core_commands);
@@ -177,7 +177,7 @@ fn joint_set_preserves_motor_damping_and_spring_vs_fixed_variants() {
             damping: 4.5,
             ..sample_joint(0.0)
         };
-        assert_eq!(acacia_joint_set(rev_entity, Some(&rev)), StatusCode::Ok);
+        assert_eq!(acacia_joint3d_set(rev_entity, Some(&rev)), StatusCode::Ok);
 
         let prism_entity = acacia_entity_create();
         let prism = FfiJoint {
@@ -187,7 +187,7 @@ fn joint_set_preserves_motor_damping_and_spring_vs_fixed_variants() {
             damping: 3.5,
             ..sample_joint(0.0)
         };
-        assert_eq!(acacia_joint_set(prism_entity, Some(&prism)), StatusCode::Ok);
+        assert_eq!(acacia_joint3d_set(prism_entity, Some(&prism)), StatusCode::Ok);
 
         let spring_entity = acacia_entity_create();
         let spring = FfiJoint {
@@ -197,14 +197,14 @@ fn joint_set_preserves_motor_damping_and_spring_vs_fixed_variants() {
             damping: 1.5,
             ..sample_joint(0.0)
         };
-        assert_eq!(acacia_joint_set(spring_entity, Some(&spring)), StatusCode::Ok);
+        assert_eq!(acacia_joint3d_set(spring_entity, Some(&spring)), StatusCode::Ok);
 
         let fixed_entity = acacia_entity_create();
         let fixed = FfiJoint {
             joint_type: FfiJointType3D::FIXED,
             ..sample_joint(0.0)
         };
-        assert_eq!(acacia_joint_set(fixed_entity, Some(&fixed)), StatusCode::Ok);
+        assert_eq!(acacia_joint3d_set(fixed_entity, Some(&fixed)), StatusCode::Ok);
 
         scope.with_mut(|world| {
             let rev_joint = world

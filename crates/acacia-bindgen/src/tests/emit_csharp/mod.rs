@@ -227,7 +227,7 @@ fn multi_namespace_model() -> ApiModel {
             namespace = "Acacia.Engine"
 
             [[functions]]
-            name = "acacia_physics_raycast"
+            name = "acacia_physics3d_raycast"
             returns = "StatusCode"
             params = [
                 { name = "origin", type = "Vec3" },

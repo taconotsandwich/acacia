@@ -110,8 +110,8 @@ pub use forces::{
 
 mod motion;
 pub use motion::{
-    acacia_rigidbody3d_get_angular_velocity, acacia_rigidbody3d_get_velocity, acacia_rigidbody3d_move_position,
-    acacia_rigidbody3d_move_rotation, acacia_rigidbody3d_set_angular_velocity, acacia_rigidbody3d_set_velocity,
+    acacia_rigidbody3d_get_angular_velocity, acacia_rigidbody3d_get_linear_velocity, acacia_rigidbody3d_move_position,
+    acacia_rigidbody3d_move_rotation, acacia_rigidbody3d_set_angular_velocity, acacia_rigidbody3d_set_linear_velocity,
 };
 
 /// Get the mass of the rigidbody. Returns `mass_override` if set, else 1.0

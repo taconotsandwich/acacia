@@ -5,7 +5,7 @@
 //! The material embedded in `ColliderProps2D` is deliberately NOT mirrored
 //! through `FfiColliderProps2D` — friction, restitution and combine rules are
 //! configured from Rust via the node-descriptor TOML, so
-//! `acacia_collider_props_2d_set` preserves whatever material the entity
+//! `acacia_collider_props2d_set` preserves whatever material the entity
 //! already carries (see `collider_props_from_ffi`).
 
 use acacia_core::{BodyType, Entity};

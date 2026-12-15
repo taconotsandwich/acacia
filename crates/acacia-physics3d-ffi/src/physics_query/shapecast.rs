@@ -20,7 +20,7 @@ use super::{capsule_pose, physics_query_filter, validate_query};
 /// A null `out_hit` is refused with `FfiBool::FALSE`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_physics_spherecast(
+pub extern "C" fn acacia_physics3d_spherecast(
     origin: FfiVec3,
     radius: f32,
     direction: FfiVec3,
@@ -83,7 +83,7 @@ pub extern "C" fn acacia_physics_spherecast(
 /// A null `out_hit` is refused with `FfiBool::FALSE`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_physics_boxcast(
+pub extern "C" fn acacia_physics3d_boxcast(
     center: FfiVec3,
     half_extents: FfiVec3,
     rotation: FfiQuat,
@@ -146,7 +146,7 @@ pub extern "C" fn acacia_physics_boxcast(
 /// A null `out_hit` is refused with `FfiBool::FALSE`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_physics_capsulecast(
+pub extern "C" fn acacia_physics3d_capsulecast(
     point_a: FfiVec3,
     point_b: FfiVec3,
     radius: f32,

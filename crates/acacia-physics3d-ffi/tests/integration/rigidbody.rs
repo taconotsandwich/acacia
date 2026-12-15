@@ -5,9 +5,9 @@ use acacia_physics3d_ffi::ffi_types::FfiRigidbody3D;
 use acacia_physics3d_ffi::rigidbody::{
     acacia_rigidbody3d_add_force, acacia_rigidbody3d_add_force_at_point, acacia_rigidbody3d_add_impulse,
     acacia_rigidbody3d_add_impulse_at_point, acacia_rigidbody3d_add_torque, acacia_rigidbody3d_add_torque_impulse,
-    acacia_rigidbody3d_get, acacia_rigidbody3d_get_angular_velocity, acacia_rigidbody3d_get_velocity,
+    acacia_rigidbody3d_get, acacia_rigidbody3d_get_angular_velocity, acacia_rigidbody3d_get_linear_velocity,
     acacia_rigidbody3d_move_position, acacia_rigidbody3d_move_rotation, acacia_rigidbody3d_set,
-    acacia_rigidbody3d_set_angular_velocity, acacia_rigidbody3d_set_velocity,
+    acacia_rigidbody3d_set_angular_velocity, acacia_rigidbody3d_set_linear_velocity,
 };
 use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::error_buffer::peek_last_error;

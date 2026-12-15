@@ -28,7 +28,7 @@ fields = [
 ]
 
 [[functions]]
-name = "acacia_physics_2d_get_gravity"
+name = "acacia_physics2d_get_gravity"
 returns = "StatusCode"
 params = [
     { name = "world_id", type = "u32" },
@@ -37,7 +37,7 @@ params = [
 doc = "Get the current physics gravity vector for the given world id (0 = default world)."
 
 [[functions]]
-name = "acacia_physics_2d_set_gravity"
+name = "acacia_physics2d_set_gravity"
 returns = "StatusCode"
 params = [
     { name = "world_id", type = "u32" },
@@ -46,7 +46,7 @@ params = [
 doc = "Set the physics gravity vector for the given world id (0 = default world). Also updates `PhysicsConfig2D.gravity` when world_id is 0."
 
 [[functions]]
-name = "acacia_physics_2d_raycast"
+name = "acacia_physics2d_raycast"
 returns = "bool"
 params = [
     { name = "world_id", type = "u32" },
@@ -59,7 +59,7 @@ params = [
 doc = "Cast a 2D ray in the given world and return the closest hit."
 
 [[functions]]
-name = "acacia_physics_2d_raycast_all"
+name = "acacia_physics2d_raycast_all"
 returns = "i32"
 params = [
     { name = "world_id", type = "u32" },
@@ -73,7 +73,7 @@ params = [
 doc = "Cast a 2D ray and return all hits. Returns the number of hits written (capped at buf_len)."
 
 [[functions]]
-name = "acacia_physics_2d_shapecast_circle"
+name = "acacia_physics2d_circlecast"
 returns = "bool"
 params = [
     { name = "world_id", type = "u32" },
@@ -88,7 +88,7 @@ params = [
 doc = "Cast a 2D circle along a direction and return the closest hit."
 
 [[functions]]
-name = "acacia_physics_2d_shapecast_box"
+name = "acacia_physics2d_boxcast"
 returns = "bool"
 params = [
     { name = "world_id", type = "u32" },
@@ -103,7 +103,7 @@ params = [
 doc = "Cast a 2D box along a direction and return the closest hit."
 
 [[functions]]
-name = "acacia_physics_2d_overlap_circle"
+name = "acacia_physics2d_overlap_circle"
 returns = "i32"
 params = [
     { name = "world_id", type = "u32" },
@@ -116,7 +116,7 @@ params = [
 doc = "Find all entities whose colliders overlap a circle. Returns the number written (capped at buf_len)."
 
 [[functions]]
-name = "acacia_physics_2d_overlap_box"
+name = "acacia_physics2d_overlap_box"
 returns = "i32"
 params = [
     { name = "world_id", type = "u32" },
@@ -130,7 +130,7 @@ params = [
 doc = "Find all entities whose colliders overlap a (rotated) box. Returns the number written (capped at buf_len)."
 
 [[functions]]
-name = "acacia_physics_2d_point_inside"
+name = "acacia_physics2d_point_inside"
 returns = "i32"
 params = [
     { name = "world_id", type = "u32" },

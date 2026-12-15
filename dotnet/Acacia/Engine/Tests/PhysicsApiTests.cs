@@ -334,12 +334,12 @@ public class PhysicsApiTests
                 "physics2d.edge-collider",
                 "acacia_test_world_install",
                 "acacia_test_world_uninstall",
-                "acacia_physics_2d_test_world_register_components",
+                "acacia_physics2d_test_world_register_components",
                 "acacia_entity_create",
-                "acacia_collider_2d_get_type",
-                "acacia_edge_collider_2d_set_points",
-                "acacia_edge_collider_2d_get_point_count",
-                "acacia_edge_collider_2d_get_points",
+                "acacia_collider2d_get_type",
+                "acacia_edge_collider_set_points",
+                "acacia_edge_collider_get_point_count",
+                "acacia_edge_collider_get_points",
                 "acacia_error_get_last",
                 "acacia_error_clear"))
             return; // Fresh checkout without a built runtime: nothing to probe.
@@ -350,7 +350,7 @@ public class PhysicsApiTests
         Assert.NotEqual(0ul, worldHandle);
         try
         {
-            Assert.Equal(StatusCode.Ok, NativeMethods.acacia_physics_2d_test_world_register_components());
+            Assert.Equal(StatusCode.Ok, NativeMethods.acacia_physics2d_test_world_register_components());
             var edge = new EdgeCollider(new EntityRef(NativeMethods.acacia_entity_create()));
             Vector2[] points =
             {

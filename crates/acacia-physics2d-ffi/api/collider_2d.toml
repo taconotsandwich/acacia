@@ -45,7 +45,7 @@ fields = [
 ]
 
 [[functions]]
-name = "acacia_collider_2d_get_type"
+name = "acacia_collider2d_get_type"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -54,7 +54,7 @@ params = [
 doc = "Get the 2D collider shape discriminant (0 = Circle, 1 = Box, 2 = Capsule, 3 = Polygon, 4 = Edge)."
 
 [[functions]]
-name = "acacia_collider_props_2d_get"
+name = "acacia_collider_props2d_get"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -63,7 +63,7 @@ params = [
 doc = "Read the ColliderProps2D component from an entity."
 
 [[functions]]
-name = "acacia_collider_props_2d_set"
+name = "acacia_collider_props2d_set"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -72,7 +72,7 @@ params = [
 doc = "Write the ColliderProps2D component on an entity."
 
 [[functions]]
-name = "acacia_circle_collider_2d_get"
+name = "acacia_circle_collider_get"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -81,7 +81,7 @@ params = [
 doc = "Read circle collider shape data."
 
 [[functions]]
-name = "acacia_circle_collider_2d_set"
+name = "acacia_circle_collider_set"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -90,7 +90,7 @@ params = [
 doc = "Write circle collider shape data."
 
 [[functions]]
-name = "acacia_box_collider_2d_get"
+name = "acacia_box_collider2d_get"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -99,7 +99,7 @@ params = [
 doc = "Read box collider shape data."
 
 [[functions]]
-name = "acacia_box_collider_2d_set"
+name = "acacia_box_collider2d_set"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -108,7 +108,7 @@ params = [
 doc = "Write box collider shape data."
 
 [[functions]]
-name = "acacia_capsule_collider_2d_get"
+name = "acacia_capsule_collider2d_get"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -117,7 +117,7 @@ params = [
 doc = "Read capsule collider shape data (capsule axis is local Y)."
 
 [[functions]]
-name = "acacia_capsule_collider_2d_set"
+name = "acacia_capsule_collider2d_set"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -126,7 +126,7 @@ params = [
 doc = "Write capsule collider shape data (capsule axis is local Y)."
 
 [[functions]]
-name = "acacia_polygon_collider_2d_set"
+name = "acacia_polygon_collider_set"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -136,7 +136,7 @@ params = [
 doc = "Set a simple convex or concave polygon collider from a contiguous (x, y) f32 vertex buffer in either winding. Self-intersecting or degenerate outlines are skipped by the physics backend with a warning."
 
 [[functions]]
-name = "acacia_polygon_collider_2d_get_vertex_count"
+name = "acacia_polygon_collider_get_vertex_count"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -145,7 +145,7 @@ params = [
 doc = "Query the number of vertices on the entity's polygon collider; writes 0 when the collider is not a polygon."
 
 [[functions]]
-name = "acacia_polygon_collider_2d_get_vertices"
+name = "acacia_polygon_collider_get_vertices"
 returns = "i32"
 params = [
     { name = "entity", type = "Entity" },
@@ -155,7 +155,7 @@ params = [
 doc = "Copy up to max_vertex_count (x, y) vertex pairs into out_buf and return the number of vertices written (or 0 when the collider is not a polygon)."
 
 [[functions]]
-name = "acacia_edge_collider_2d_set_points"
+name = "acacia_edge_collider_set_points"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -165,7 +165,7 @@ params = [
 doc = "Set an edge (open polyline) collider from a contiguous (x, y) f32 point buffer, one segment between each consecutive pair. Needs at least two finite points; returns InvalidArgument otherwise."
 
 [[functions]]
-name = "acacia_edge_collider_2d_get_point_count"
+name = "acacia_edge_collider_get_point_count"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -174,7 +174,7 @@ params = [
 doc = "Query the number of points on the entity's edge collider; writes 0 when the collider is not an edge."
 
 [[functions]]
-name = "acacia_edge_collider_2d_get_points"
+name = "acacia_edge_collider_get_points"
 returns = "i32"
 params = [
     { name = "entity", type = "Entity" },

@@ -172,7 +172,7 @@ fn ffi_to_joint(ffi: FfiJoint2D) -> Result<Joint2D, StatusCode> {
 /// Read the entity's `Joint2D` into `out`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_joint_2d_get(entity: FfiEntity, out: Out<'_, FfiJoint2D>) -> StatusCode {
+pub extern "C" fn acacia_joint2d_get(entity: FfiEntity, out: Out<'_, FfiJoint2D>) -> StatusCode {
     if out.is_null() {
         return report("out", ArgError::Null { len: None });
     }
@@ -211,7 +211,7 @@ pub extern "C" fn acacia_joint_2d_get(entity: FfiEntity, out: Out<'_, FfiJoint2D
 /// `body_a` is the joint-owning entity itself).
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_joint_2d_set(entity: FfiEntity, data: In<'_, FfiJoint2D>) -> StatusCode {
+pub extern "C" fn acacia_joint2d_set(entity: FfiEntity, data: In<'_, FfiJoint2D>) -> StatusCode {
     let data = match required(data) {
         Ok(data) => data,
         Err(err) => return report("data", err),
@@ -267,7 +267,7 @@ pub extern "C" fn acacia_joint_2d_set(entity: FfiEntity, data: In<'_, FfiJoint2D
 /// Remove the `Joint2D` component from an entity.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_joint_2d_remove(entity: FfiEntity) -> StatusCode {
+pub extern "C" fn acacia_joint2d_remove(entity: FfiEntity) -> StatusCode {
     match with_world_mut(|world| {
         let e = Entity::from(entity);
         if !world.is_alive(e) {
