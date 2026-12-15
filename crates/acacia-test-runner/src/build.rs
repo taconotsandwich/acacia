@@ -238,6 +238,7 @@ fn play_image_failure(error: acacia_project::native_plugins::play_image::PlayIma
         PlayImageBuildError::Process(error) => process_failure(error),
         PlayImageBuildError::Capture(error) => setup(error.to_string()),
         PlayImageBuildError::Toolchain(error) => setup(error.to_string()),
+        PlayImageBuildError::EngineSource(error) => setup(error.to_string()),
         PlayImageBuildError::Other(message) => setup(message),
     }
 }
