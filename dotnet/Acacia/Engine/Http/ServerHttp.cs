@@ -14,7 +14,7 @@ public static class ServerHttp
 
     public static HttpRouteGroup Group(string prefix) => s_default.Group(prefix);
 
-    public static void Use(HttpMiddleware middleware) => s_default.Use(middleware);
+    public static void UseMiddleware(HttpMiddleware middleware) => s_default.UseMiddleware(middleware);
 
     public static HttpRoute Map(
         string method,

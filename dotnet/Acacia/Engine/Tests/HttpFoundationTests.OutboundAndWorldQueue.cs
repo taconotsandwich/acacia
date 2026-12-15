@@ -386,7 +386,7 @@ public sealed partial class HttpFoundationTests
         var queued = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         int worldThreadId = 0;
 
-        server.Use(async (context, next) =>
+        server.UseMiddleware(async (context, next) =>
         {
             _ = context;
             order.Add("server-before");
@@ -395,7 +395,7 @@ public sealed partial class HttpFoundationTests
             return result;
         });
         HttpRouteGroup api = server.Group("/api");
-        api.Use(async (context, next) =>
+        api.UseMiddleware(async (context, next) =>
         {
             order.Add("group-before");
             HttpResult result = await next(context);
@@ -410,7 +410,7 @@ public sealed partial class HttpFoundationTests
             Assert.Equal(new[] { "one", "two" }, tags);
             return HttpResults.Text(context.RouteValue("playerId"));
         });
-        route.Use(async (context, next) =>
+        route.UseMiddleware(async (context, next) =>
         {
             order.Add("route-before");
             ValueTask<HttpResult> pending = next(context);
@@ -465,7 +465,7 @@ public sealed partial class HttpFoundationTests
             _ = context;
             return HttpResults.Ok();
         });
-        route.Use(async (context, next) =>
+        route.UseMiddleware(async (context, next) =>
         {
             ValueTask<HttpResult> result = next(context);
             int attempt = Interlocked.Increment(ref enqueued);

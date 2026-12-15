@@ -10,7 +10,7 @@ public sealed class AudioClipAssetTests
         using var original = AudioClipAsset.Generated(AudioWaveform.Sine, 440, 0.01);
         Assert.Equal(AudioSpeakerLayout.Mono.Speakers.ToArray(), original.Asset.SpeakerLayout.Speakers.ToArray());
         using var assigned = original.Asset.WithSpeakerLayout(new AudioSpeakerLayout([AudioSpeaker.FrontLeft]));
-        Assert.NotEqual(original.Ref.Id, assigned.Ref.Id);
+        Assert.NotEqual(original.AssetRef.Id, assigned.AssetRef.Id);
         Assert.Equal(new[] { AudioSpeaker.FrontLeft }, assigned.Asset.SpeakerLayout.Speakers.ToArray());
         Assert.Equal(new[] { AudioSpeaker.FrontCenter }, original.Asset.SpeakerLayout.Speakers.ToArray());
         Assert.Throws<InvalidOperationException>(() => original.Asset.WithSpeakerLayout(AudioSpeakerLayout.Stereo));
@@ -38,7 +38,7 @@ public sealed class AudioClipAssetTests
         Assert.Null(handle.Error);
         var clip = handle.Asset;
         Assert.False(clip.Id.IsEmpty);
-        Assert.Equal(clip.Id, handle.Ref.Id);
+        Assert.Equal(clip.Id, handle.AssetRef.Id);
         Assert.Equal(0.001, clip.Duration);
         Assert.Equal(1, clip.Channels);
         Assert.Equal(48_000, clip.SampleRate);

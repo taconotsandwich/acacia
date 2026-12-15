@@ -110,7 +110,7 @@ namespace Acacia.SourceGenerator
                 _sb.AppendLine("                return TreeWriter.Null();");
                 _sb.AppendLine("            long id;");
                 _sb.AppendLine("            if (w.TryGetId(value, out id))");
-                _sb.AppendLine("                return TreeWriter.Ref(id);");
+                _sb.AppendLine("                return TreeWriter.Reference(id);");
                 foreach (ObjectModel implementer in shape.Implementers)
                 {
                     _sb.Append("            if (value.GetType() == typeof(").Append(implementer.Code).AppendLine("))");

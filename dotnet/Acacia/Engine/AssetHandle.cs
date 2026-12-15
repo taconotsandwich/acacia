@@ -21,7 +21,7 @@ public sealed class AssetHandle<T> : IDisposable where T : Asset
         Func<float>? progress = null,
         Func<string?>? error = null)
     {
-        Ref = asset;
+        AssetRef = asset;
         _handle = handle == 0 ? null : new AssetHandleState(handle, release);
         _ownsHandle = ownsHandle;
         _value = value;
@@ -30,7 +30,7 @@ public sealed class AssetHandle<T> : IDisposable where T : Asset
         _error = error;
     }
 
-    public AssetRef<T> Ref { get; }
+    public AssetRef<T> AssetRef { get; }
 
     internal ulong RawHandle => _handle?.Handle ?? 0;
 
@@ -83,7 +83,7 @@ public sealed class AssetHandle<T> : IDisposable where T : Asset
         {
             EnsureNotDisposed();
             if (_value == null)
-                throw new InvalidOperationException($"Asset '{Ref}' has no managed instance.");
+                throw new InvalidOperationException($"Asset '{AssetRef}' has no managed instance.");
             return _value;
         }
     }
@@ -124,8 +124,8 @@ public sealed class AssetHandle<T> : IDisposable where T : Asset
         var error = Error;
         throw new InvalidOperationException(
             error == null
-                ? $"Asset '{Ref}' finished with state {state}."
-                : $"Asset '{Ref}' finished with state {state}: {error}");
+                ? $"Asset '{AssetRef}' finished with state {state}."
+                : $"Asset '{AssetRef}' finished with state {state}: {error}");
     }
 
     private unsafe string? GetNativeError()

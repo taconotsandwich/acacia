@@ -119,7 +119,7 @@ fields = [
 # is declared in -- see `VideoEventKind::code`, which every value below is
 # asserted against.
 [[types]]
-name = "VideoEventType"
+name = "VideoEventKind"
 kind = "enum"
 repr = "u8"
 generate_ffi = true

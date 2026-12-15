@@ -188,9 +188,9 @@ public sealed partial class HttpServer : IDisposable, IAsyncDisposable
 
     public HttpRouteGroup Group(string prefix) => Routes.Group(prefix);
 
-    public HttpServer Use(HttpMiddleware middleware)
+    public HttpServer UseMiddleware(HttpMiddleware middleware)
     {
-        Routes.Use(middleware);
+        Routes.UseMiddleware(middleware);
         return this;
     }
 

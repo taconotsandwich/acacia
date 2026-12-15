@@ -111,7 +111,7 @@ public class AnimationTaskBindingTests
                 WaitForPlaybackTask.Id,
                 BehaviorTaskConfig.Empty
                     .With("Playback", BehaviorTaskValue.Identifier(1))
-                    .With("Until", BehaviorTaskValue.Enum("Eventually")),
+                    .With("Until", BehaviorTaskValue.Choice("Eventually")),
                 "Until"),
             (StopPlaybackTask.Id, BehaviorTaskConfig.Empty
                 .With("Playback", BehaviorTaskValue.Identifier(1))

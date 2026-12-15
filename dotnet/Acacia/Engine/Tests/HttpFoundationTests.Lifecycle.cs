@@ -70,7 +70,7 @@ public sealed partial class HttpFoundationTests
         Assert.False(HttpServer.IsTrackedForPlayExitForTests(server));
         Assert.NotSame(retiredRoot, server.Routes);
         Assert.Throws<ObjectDisposedException>(
-            () => retiredRoute.Use((context, next) => next(context)));
+            () => retiredRoute.UseMiddleware((context, next) => next(context)));
         Assert.Equal(1, backend.StopCalls);
     }
 
@@ -217,7 +217,7 @@ public sealed partial class HttpFoundationTests
         await server.StopAndResetGameplayRoutesAsync();
 
         Assert.True(backends[0].Stopped);
-        Assert.Throws<InvalidOperationException>(() => retiredRoute.Use((context, next) => next(context)));
+        Assert.Throws<InvalidOperationException>(() => retiredRoute.UseMiddleware((context, next) => next(context)));
         Assert.Throws<InvalidOperationException>(() => retiredGroup.MapGet("/late", _ => HttpResults.Ok()));
 
         server.MapGet("/generation", _ => HttpResults.Text("new"));
@@ -243,7 +243,7 @@ public sealed partial class HttpFoundationTests
         Assert.Null(server.Status.Binding);
         Assert.Equal(0, backends[0].StopCalls);
         Assert.Equal(1, backends[0].AbandonCalls);
-        Assert.Throws<InvalidOperationException>(() => retiredRoute.Use((context, next) => next(context)));
+        Assert.Throws<InvalidOperationException>(() => retiredRoute.UseMiddleware((context, next) => next(context)));
 
         server.MapGet("/generation", _ => HttpResults.Text("new"));
         await server.StartAsync(cancellationToken: TestContext.Current.CancellationToken);
@@ -268,7 +268,7 @@ public sealed partial class HttpFoundationTests
         Assert.Equal(1, backends[0].AbandonCalls);
         Assert.Equal(0, backends[0].StopCalls);
         Assert.Throws<InvalidOperationException>(
-            () => retiredRoute.Use((context, next) => next(context)));
+            () => retiredRoute.UseMiddleware((context, next) => next(context)));
     }
 
     [Fact]
@@ -328,7 +328,7 @@ public sealed partial class HttpFoundationTests
             Interlocked.Increment(ref handlerCalls);
             return HttpResults.Ok();
         });
-        route.Use(async (context, next) =>
+        route.UseMiddleware(async (context, next) =>
         {
             _ = context;
             ValueTask<HttpResult> pending = next(context);

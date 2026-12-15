@@ -169,12 +169,12 @@ internal static class RuntimeReferenceGuards
     {
         string? value = path.Value;
         if (value is null)
-            throw new ArgumentException($"{name} must not be default. Use NodePath.Self for self-relative lookups.", name);
+            throw new ArgumentException($"{name} must not be default. Use NodePath.This for self-relative lookups.", name);
 
         if (allowSelf && string.Equals(value, NodePath.SelfSegment, StringComparison.Ordinal))
             return Array.Empty<string>();
         if (!allowSelf && string.Equals(value, NodePath.SelfSegment, StringComparison.Ordinal))
-            throw new ArgumentException($"{name} must be an absolute node path, not NodePath.Self.", name);
+            throw new ArgumentException($"{name} must be an absolute node path, not NodePath.This.", name);
 
         RequirePathText(value, name);
         return value.Split('/');

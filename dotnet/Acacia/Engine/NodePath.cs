@@ -13,7 +13,7 @@ public readonly record struct NodePath
 
     public string Value { get; }
 
-    public static NodePath Self => new(SelfSegment);
+    public static NodePath This => new(SelfSegment);
 
     public bool IsSelf => string.Equals(Value, SelfSegment, StringComparison.Ordinal);
 

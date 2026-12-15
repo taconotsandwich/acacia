@@ -18,7 +18,7 @@ public sealed class NodeAsset : Asset, IDisposable
 
     private NodeAsset(AssetRef<NodeAsset> asset, ulong handle, bool ownsHandle)
     {
-        Ref = asset;
+        AssetRef = asset;
         Id = asset.Id;
         _handle = handle;
         _ownsHandle = ownsHandle;
@@ -27,7 +27,7 @@ public sealed class NodeAsset : Asset, IDisposable
     internal ulong Handle => _handle;
 
     /// <summary>The stable asset reference represented by this handle.</summary>
-    public AssetRef<NodeAsset> Ref { get; }
+    public AssetRef<NodeAsset> AssetRef { get; }
 
     /// <summary>Whether this loaded asset handle has been disposed.</summary>
     public bool IsDisposed => _disposed;

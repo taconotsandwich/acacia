@@ -91,9 +91,9 @@ pub struct FfiVideoSnapshot {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct FfiVideoEventType(pub u8);
+pub struct FfiVideoEventKind(pub u8);
 
-impl FfiVideoEventType {
+impl FfiVideoEventKind {
     pub const STARTED: Self = Self(0);
     pub const ENDED: Self = Self(1);
     pub const LOOPED: Self = Self(2);

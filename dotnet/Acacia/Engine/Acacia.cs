@@ -64,7 +64,7 @@ public static class Acacia
     }
 
     /// <summary>Wait while a predicate remains true (resumes when it becomes false).</summary>
-    public static AcaciaAwaitable While(Func<bool> predicate, CancellationToken ct = default)
+    public static AcaciaAwaitable During(Func<bool> predicate, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(predicate);
         return Until(() => !predicate(), ct);

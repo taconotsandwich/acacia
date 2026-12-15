@@ -260,7 +260,7 @@ public class BehaviorTaskLifecycleTests
             BehaviorTaskConfig.Empty
                 .With("Limit", BehaviorTaskValue.Int(5))
                 .With("Label", BehaviorTaskValue.String("custom"))
-                .With("Mode", BehaviorTaskValue.Enum("Slow"))
+                .With("Mode", BehaviorTaskValue.Choice("Slow"))
                 .With("Slot", BehaviorTaskValue.Identifier(9))
                 .With("Graph", BehaviorTaskValue.AssetRef(graph))));
 

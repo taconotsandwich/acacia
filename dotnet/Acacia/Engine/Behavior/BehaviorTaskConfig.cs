@@ -79,7 +79,7 @@ public readonly struct BehaviorTaskValue : IEquatable<BehaviorTaskValue>
     }
 
     /// <summary>Creates a <see cref="BehaviorTaskValueKind.Enum"/> value from a member name.</summary>
-    public static BehaviorTaskValue Enum(string member)
+    public static BehaviorTaskValue Choice(string member)
     {
         BehaviorGuards.RequireName(member, nameof(member));
         return new(BehaviorTaskValueKind.Enum, text: member);
@@ -258,7 +258,7 @@ public sealed class BehaviorTaskConfig : IEquatable<BehaviorTaskConfig>
             case BehaviorTaskValueKind.String:
                 return BehaviorTaskValue.String(ReadText(reader));
             case BehaviorTaskValueKind.Enum:
-                return BehaviorTaskValue.Enum(ReadText(reader));
+                return BehaviorTaskValue.Choice(ReadText(reader));
             case BehaviorTaskValueKind.AssetRef:
                 byte[] asset = reader.ReadBytes(16);
                 if (asset.Length != 16)

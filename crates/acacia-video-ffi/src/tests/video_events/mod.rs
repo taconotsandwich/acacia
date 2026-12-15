@@ -1,5 +1,5 @@
 use crate::acacia_video_surface_token;
-use crate::ffi_types::{FfiVideoBackend, FfiVideoErrorCategory, FfiVideoEventType};
+use crate::ffi_types::{FfiVideoBackend, FfiVideoErrorCategory, FfiVideoEventKind};
 use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_events::{
@@ -222,73 +222,73 @@ fn the_generated_event_types_and_table_specs_match_the_engine_codes() {
     for (kind, generated, expected_id, expected_phase) in [
         (
             VideoEventKind::Started,
-            FfiVideoEventType::STARTED,
+            FfiVideoEventKind::STARTED,
             EventId::VIDEO_STARTED,
             EventPhase::Start,
         ),
         (
             VideoEventKind::Ended,
-            FfiVideoEventType::ENDED,
+            FfiVideoEventKind::ENDED,
             EventId::VIDEO_ENDED,
             EventPhase::End,
         ),
         (
             VideoEventKind::Looped,
-            FfiVideoEventType::LOOPED,
+            FfiVideoEventKind::LOOPED,
             EventId::VIDEO_LOOPED,
             EventPhase::End,
         ),
         (
             VideoEventKind::Error(PlaybackError::source("boom")),
-            FfiVideoEventType::ERROR,
+            FfiVideoEventKind::ERROR,
             EventId::VIDEO_ERROR,
             EventPhase::Cancel,
         ),
         (
             VideoEventKind::SourceLoading,
-            FfiVideoEventType::SOURCE_LOADING,
+            FfiVideoEventKind::SOURCE_LOADING,
             EventId::VIDEO_SOURCE_LOADING,
             EventPhase::Start,
         ),
         (
             VideoEventKind::SourceReplaced,
-            FfiVideoEventType::SOURCE_REPLACED,
+            FfiVideoEventKind::SOURCE_REPLACED,
             EventId::VIDEO_SOURCE_REPLACED,
             EventPhase::End,
         ),
         (
             VideoEventKind::Ready,
-            FfiVideoEventType::READY,
+            FfiVideoEventKind::READY,
             EventId::VIDEO_READY,
             EventPhase::Start,
         ),
         (
             VideoEventKind::Paused,
-            FfiVideoEventType::PAUSED,
+            FfiVideoEventKind::PAUSED,
             EventId::VIDEO_PAUSED,
             EventPhase::Start,
         ),
         (
             VideoEventKind::Stopped,
-            FfiVideoEventType::STOPPED,
+            FfiVideoEventKind::STOPPED,
             EventId::VIDEO_STOPPED,
             EventPhase::End,
         ),
         (
             VideoEventKind::SeekCompleted,
-            FfiVideoEventType::SEEK_COMPLETED,
+            FfiVideoEventKind::SEEK_COMPLETED,
             EventId::VIDEO_SEEK_COMPLETED,
             EventPhase::End,
         ),
         (
             VideoEventKind::Stalled,
-            FfiVideoEventType::STALLED,
+            FfiVideoEventKind::STALLED,
             EventId::VIDEO_STALLED,
             EventPhase::Update,
         ),
     ] {
         assert_eq!(
-            FfiVideoEventType(kind.code()),
+            FfiVideoEventKind(kind.code()),
             generated,
             "{kind:?} disagrees with schema"
         );
