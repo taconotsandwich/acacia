@@ -60,7 +60,11 @@ const rust = {
     allocations.delete(pointer);
   },
   acacia_audio_play(asset, options, spatializer, spatializerLength, preset, markers, markerCount, concurrency, mixMatrix, ambisonic, curve, curveCount, out) {
-    allocation(options, 112);
+    allocation(options, 136);
+    if (
+      view.getBigUint64(options + 112, true) !== 0x102030405060708n ||
+      view.getUint16(options + 134, true) !== 0x5678
+    ) throw new Error('options placement');
     if (spatializer !== 0 || spatializerLength !== 0) throw new Error('absent name');
     if (markers !== 0 || markerCount !== 0) throw new Error('absent markers');
     if (concurrency !== 0) throw new Error('absent concurrency');
@@ -112,6 +116,8 @@ dot.setFloat32(452, -6, true);
 managed.set(new TextEncoder().encode('hall'), 512);
 managed.set(new TextEncoder().encode('registered'), 700);
 managed.set([2, 7, 9], 736);
+dot.setBigUint64(64 + 112, 0x102030405060708n, true);
+dot.setUint16(64 + 134, 0x5678, true);
 const before = managed.slice(64, 740);
 const bridge = installAcaciaWebBridge(rust);
 const call = (preset = 256) => bridge.invoke('acacia_audio_play', () => managed, () => 0, () => {}, [7n, 64, 0, 0, preset, 0, 0, 0, 0, 0, 0, 0, 768]);
