@@ -25,11 +25,11 @@
         let body = RigidBodyBuilder::dynamic().ccd_enabled(false).build();
         world.insert_body(entity, body);
 
-        let body = world.get_body_mut(entity).unwrap();
+        let body = world.body_mut(entity).unwrap();
         body.enable_ccd(true);
 
         assert!(
-            world.get_body(entity).unwrap().is_ccd_enabled(),
+            world.body(entity).unwrap().is_ccd_enabled(),
             "CCD should be enabled after sync"
         );
     }
@@ -42,11 +42,11 @@
         let body = RigidBodyBuilder::dynamic().ccd_enabled(true).build();
         world.insert_body(entity, body);
 
-        let body = world.get_body_mut(entity).unwrap();
+        let body = world.body_mut(entity).unwrap();
         body.enable_ccd(false);
 
         assert!(
-            !world.get_body(entity).unwrap().is_ccd_enabled(),
+            !world.body(entity).unwrap().is_ccd_enabled(),
             "CCD should be disabled after sync"
         );
     }
@@ -60,7 +60,7 @@
         let target = Vec3::new(5.0, 10.0, 3.0);
         world.move_position(entity, target);
 
-        let body = world.get_body(entity).unwrap();
+        let body = world.body(entity).unwrap();
         let next_pos = body.next_position().translation;
         assert!(
             (next_pos.x - 5.0).abs() < 1e-5,
@@ -87,7 +87,7 @@
 
         world.move_position(entity, Vec3::new(99.0, 99.0, 99.0));
 
-        let body = world.get_body(entity).unwrap();
+        let body = world.body(entity).unwrap();
         let pos = body.position().translation;
         assert!(
             (pos.x).abs() < 1e-5 && (pos.y).abs() < 1e-5 && (pos.z).abs() < 1e-5,
@@ -104,7 +104,7 @@
         let target = glam::Quat::from_rotation_y(std::f32::consts::FRAC_PI_2);
         world.move_rotation(entity, target);
 
-        let body = world.get_body(entity).unwrap();
+        let body = world.body(entity).unwrap();
         let next_rot = body.next_position().rotation;
         assert!(
             (next_rot.x - target.x).abs() < 1e-5
@@ -126,7 +126,7 @@
         world.move_position(entity, target_position);
         world.move_rotation(entity, target_rotation);
 
-        let body = world.get_body(entity).unwrap();
+        let body = world.body(entity).unwrap();
         let next = body.next_position();
         assert_eq!(vec3_from_rapier(next.translation), target_position);
         assert!(

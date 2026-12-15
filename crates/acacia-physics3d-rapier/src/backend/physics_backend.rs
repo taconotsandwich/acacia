@@ -240,23 +240,23 @@ impl PhysicsBackend3D for RapierBackend3D {
         self.core.tracked_entities()
     }
     fn linear_velocity(&self, entity: Entity) -> Option<Vec3> {
-        self.get_body(entity).map(|b| vec3_from_rapier(b.linvel()))
+        self.body(entity).map(|b| vec3_from_rapier(b.linvel()))
     }
     fn angular_velocity(&self, entity: Entity) -> Option<Vec3> {
-        self.get_body(entity).map(|b| vec3_from_rapier(b.angvel()))
+        self.body(entity).map(|b| vec3_from_rapier(b.angvel()))
     }
     fn set_linear_velocity(&mut self, entity: Entity, velocity: Vec3) {
-        if let Some(body) = self.get_body_mut(entity) {
+        if let Some(body) = self.body_mut(entity) {
             body.set_linvel(vec3_to_rapier(velocity), true);
         }
     }
     fn set_angular_velocity(&mut self, entity: Entity, angular_velocity: Vec3) {
-        if let Some(body) = self.get_body_mut(entity) {
+        if let Some(body) = self.body_mut(entity) {
             body.set_angvel(vec3_to_rapier(angular_velocity), true);
         }
     }
     fn mass(&self, entity: Entity) -> Option<f32> {
-        self.core.get_mass(entity)
+        self.core.mass(entity)
     }
     fn is_sleeping(&self, entity: Entity) -> Option<bool> {
         self.core.is_sleeping(entity)
@@ -271,7 +271,7 @@ impl PhysicsBackend3D for RapierBackend3D {
         self.core.center_of_mass(entity)
     }
     fn move_position(&mut self, entity: Entity, target: Vec3) {
-        if let Some(body) = self.get_body_mut(entity)
+        if let Some(body) = self.body_mut(entity)
             && body.is_kinematic()
         {
             let mut pos = *body.next_position();
@@ -280,7 +280,7 @@ impl PhysicsBackend3D for RapierBackend3D {
         }
     }
     fn move_rotation(&mut self, entity: Entity, target: Quat) {
-        if let Some(body) = self.get_body_mut(entity)
+        if let Some(body) = self.body_mut(entity)
             && body.is_kinematic()
         {
             let mut pos = *body.next_position();
@@ -289,11 +289,11 @@ impl PhysicsBackend3D for RapierBackend3D {
         }
     }
     fn body_pose(&self, entity: Entity) -> Option<(Vec3, Quat)> {
-        self.get_body(entity).map(|body| isometry_from_rapier(body.position()))
+        self.body(entity).map(|body| isometry_from_rapier(body.position()))
     }
 
     fn apply_force_entry(&mut self, entry: &ForceEntry3D) {
-        let Some(body) = self.get_body_mut(entry.entity()) else {
+        let Some(body) = self.body_mut(entry.entity()) else {
             return;
         };
         match entry {

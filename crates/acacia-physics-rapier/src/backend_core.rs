@@ -183,17 +183,17 @@ macro_rules! define_rapier_core_impl {
                 self.entity_to_joint.get(&entity).copied()
             }
 
-            pub fn get_body(&self, entity: Entity) -> Option<&RigidBody> {
+            pub fn body(&self, entity: Entity) -> Option<&RigidBody> {
                 let handle = self.lookup_body(entity)?;
                 self.rigid_body_set.get(handle)
             }
 
-            pub fn get_body_mut(&mut self, entity: Entity) -> Option<&mut RigidBody> {
+            pub fn body_mut(&mut self, entity: Entity) -> Option<&mut RigidBody> {
                 let handle = self.lookup_body(entity)?;
                 self.rigid_body_set.get_mut(handle)
             }
 
-            pub fn get_collider(&self, entity: Entity) -> Option<&Collider> {
+            pub fn collider(&self, entity: Entity) -> Option<&Collider> {
                 let handle = self.lookup_collider(entity)?;
                 self.collider_set.get(handle)
             }
@@ -246,27 +246,27 @@ macro_rules! define_rapier_core_impl {
             }
 
             pub fn wake_up(&mut self, entity: Entity) {
-                if let Some(body) = self.get_body_mut(entity) {
+                if let Some(body) = self.body_mut(entity) {
                     body.wake_up(true);
                 }
             }
 
             pub fn sleep(&mut self, entity: Entity) {
-                if let Some(body) = self.get_body_mut(entity) {
+                if let Some(body) = self.body_mut(entity) {
                     body.sleep();
                 }
             }
 
             pub fn is_sleeping(&self, entity: Entity) -> Option<bool> {
-                self.get_body(entity).map(|b| b.is_sleeping())
+                self.body(entity).map(|b| b.is_sleeping())
             }
 
-            pub fn get_mass(&self, entity: Entity) -> Option<f32> {
-                self.get_body(entity).map(|b| b.mass())
+            pub fn mass(&self, entity: Entity) -> Option<f32> {
+                self.body(entity).map(|b| b.mass())
             }
 
             pub fn center_of_mass(&self, entity: Entity) -> Option<$vec_ty> {
-                self.get_body(entity).map(|b| $from_vec(b.center_of_mass()))
+                self.body(entity).map(|b| $from_vec(b.center_of_mass()))
             }
 
             pub fn scratch_buffers_empty(&self) -> bool {

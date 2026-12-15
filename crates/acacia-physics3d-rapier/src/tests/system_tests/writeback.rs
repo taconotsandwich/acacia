@@ -22,7 +22,7 @@ fn writeback_reads_position_from_rapier() {
         .build();
     world.insert_body(entity, body);
 
-    let rapier_body = world.get_body(entity).unwrap();
+    let rapier_body = world.body(entity).unwrap();
     let (pos, _rot) = isometry_from_rapier(rapier_body.position());
     assert!((pos.x - 1.0).abs() < 1e-5);
     assert!((pos.y - 2.0).abs() < 1e-5);
@@ -49,7 +49,7 @@ fn writeback_updates_dynamic_body_position() {
         world.step_simulation(&gravity);
     }
 
-    let rapier_body = world.get_body(entity).unwrap();
+    let rapier_body = world.body(entity).unwrap();
     let (pos, _) = isometry_from_rapier(rapier_body.position());
     assert!(pos.y < 10.0, "Body should have fallen, y was {}", pos.y);
 
@@ -79,7 +79,7 @@ fn writeback_kinematic_body_not_gravity_affected() {
         world.step_simulation(&gravity);
     }
 
-    let rapier_body = world.get_body(entity).unwrap();
+    let rapier_body = world.body(entity).unwrap();
     let (pos, _) = isometry_from_rapier(rapier_body.position());
     assert!(
         (pos.y - 5.0).abs() < 1e-5,

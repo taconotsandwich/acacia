@@ -187,18 +187,18 @@ impl PhysicsBackend2D for RapierBackend2D {
         self.core.joint_count()
     }
     fn linear_velocity(&self, entity: Entity) -> Option<Vec2> {
-        self.get_body(entity).map(|b| vec2_from_rapier(b.linvel()))
+        self.body(entity).map(|b| vec2_from_rapier(b.linvel()))
     }
     fn angular_velocity(&self, entity: Entity) -> Option<f32> {
-        self.get_body(entity).map(|b| b.angvel())
+        self.body(entity).map(|b| b.angvel())
     }
     fn set_linear_velocity(&mut self, entity: Entity, velocity: Vec2) {
-        if let Some(body) = self.get_body_mut(entity) {
+        if let Some(body) = self.body_mut(entity) {
             body.set_linvel(acacia_physics_rapier::dim2::vec2_to_rapier(velocity), true);
         }
     }
     fn set_angular_velocity(&mut self, entity: Entity, velocity: f32) {
-        if let Some(body) = self.get_body_mut(entity) {
+        if let Some(body) = self.body_mut(entity) {
             body.set_angvel(velocity, true);
         }
     }
@@ -210,7 +210,7 @@ impl PhysicsBackend2D for RapierBackend2D {
     }
 
     fn apply_force_entry(&mut self, entry: &ForceEntry2D) {
-        let Some(body) = self.get_body_mut(entry.entity()) else {
+        let Some(body) = self.body_mut(entry.entity()) else {
             return;
         };
         let to_r = acacia_physics_rapier::dim2::vec2_to_rapier;
@@ -261,7 +261,7 @@ impl PhysicsBackend2D for RapierBackend2D {
     }
 
     fn body_pose(&self, entity: Entity) -> Option<(Vec2, f32)> {
-        let body = self.get_body(entity)?;
+        let body = self.body(entity)?;
         Some(pos_angle_from_pose(body.position()))
     }
 

@@ -106,8 +106,8 @@
         let mut world = RapierBackend3D::new();
         let entity = Entity::new(1, 1);
         world.insert_body(entity, make_dynamic_body());
-        assert!(world.get_body(entity).is_some());
-        assert!(world.get_body(Entity::new(99, 1)).is_none());
+        assert!(world.body(entity).is_some());
+        assert!(world.body(Entity::new(99, 1)).is_none());
     }
 
     #[test]
@@ -115,9 +115,9 @@
         let mut world = RapierBackend3D::new();
         let entity = Entity::new(1, 1);
         world.insert_body(entity, make_dynamic_body());
-        let body = world.get_body_mut(entity).unwrap();
+        let body = world.body_mut(entity).unwrap();
         body.set_gravity_scale(0.5, true);
-        assert_eq!(world.get_body(entity).unwrap().gravity_scale(), 0.5);
+        assert_eq!(world.body(entity).unwrap().gravity_scale(), 0.5);
     }
 
     #[test]

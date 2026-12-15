@@ -240,43 +240,43 @@ fn sync_applies_each_changed_setting_to_an_existing_body() {
     // still see every one of them.
     transform.position = Vec3::new(1.0, 2.0, 3.0);
     backend.sync_entity(entity, &rb, &transform, None, None, &config);
-    let position = backend.get_body(entity).unwrap().position().translation;
+    let position = backend.body(entity).unwrap().position().translation;
     assert_eq!((position.x, position.y, position.z), (1.0, 2.0, 3.0));
 
     rb.gravity_scale = 0.25;
     backend.sync_entity(entity, &rb, &transform, None, None, &config);
-    assert_eq!(backend.get_body(entity).unwrap().gravity_scale(), 0.25);
+    assert_eq!(backend.body(entity).unwrap().gravity_scale(), 0.25);
 
     rb.linear_damping = 0.5;
     backend.sync_entity(entity, &rb, &transform, None, None, &config);
-    assert_eq!(backend.get_body(entity).unwrap().linear_damping(), 0.5);
+    assert_eq!(backend.body(entity).unwrap().linear_damping(), 0.5);
 
     rb.angular_damping = 0.75;
     backend.sync_entity(entity, &rb, &transform, None, None, &config);
-    assert_eq!(backend.get_body(entity).unwrap().angular_damping(), 0.75);
+    assert_eq!(backend.body(entity).unwrap().angular_damping(), 0.75);
 
     rb.freeze_position = BVec3::new(false, true, false);
     backend.sync_entity(entity, &rb, &transform, None, None, &config);
     assert_eq!(
-        backend.get_body(entity).unwrap().locked_axes(),
+        backend.body(entity).unwrap().locked_axes(),
         LockedAxes::TRANSLATION_LOCKED_Y
     );
 
     rb.freeze_rotation = BVec3::new(true, false, false);
     backend.sync_entity(entity, &rb, &transform, None, None, &config);
     assert_eq!(
-        backend.get_body(entity).unwrap().locked_axes(),
+        backend.body(entity).unwrap().locked_axes(),
         LockedAxes::TRANSLATION_LOCKED_Y | LockedAxes::ROTATION_LOCKED_X
     );
 
     rb.ccd_enabled = true;
     backend.sync_entity(entity, &rb, &transform, None, None, &config);
-    assert!(backend.get_body(entity).unwrap().is_ccd_enabled());
+    assert!(backend.body(entity).unwrap().is_ccd_enabled());
 
     rb.body_type = BodyType::Kinematic;
     backend.sync_entity(entity, &rb, &transform, None, None, &config);
     assert_eq!(
-        backend.get_body(entity).unwrap().body_type(),
+        backend.body(entity).unwrap().body_type(),
         RigidBodyType::KinematicPositionBased
     );
 }
@@ -315,7 +315,7 @@ fn sync_updates_freeze_position_z_and_resets_kinematic_next_position() {
     backend.sync_entity(entity, &rb, &transform, None, None, &config);
     backend.move_position(entity, Vec3::new(7.0, 0.0, 0.0));
     backend.sync_entity(entity, &rb, &transform, None, None, &config);
-    let next = backend.get_body(entity).unwrap().next_position().translation;
+    let next = backend.body(entity).unwrap().next_position().translation;
     assert!(
         next.x.abs() < 1e-6 && next.y.abs() < 1e-6 && next.z.abs() < 1e-6,
         "sync_entity should reset mismatched kinematic next_position, got {next:?}"
@@ -324,7 +324,7 @@ fn sync_updates_freeze_position_z_and_resets_kinematic_next_position() {
     rb.freeze_position = BVec3::new(false, false, true);
     backend.sync_entity(entity, &rb, &transform, None, None, &config);
     assert_eq!(
-        backend.get_body(entity).unwrap().locked_axes(),
+        backend.body(entity).unwrap().locked_axes(),
         LockedAxes::TRANSLATION_LOCKED_Z
     );
 }

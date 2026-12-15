@@ -47,7 +47,7 @@ fn compound_collider_via_app() {
         "parent collider should still be tracked"
     );
 
-    let body = backend.get_body(parent).unwrap();
+    let body = backend.body(parent).unwrap();
     assert!(
         body.colliders().len() >= 3,
         "parent body should have at least 3 colliders (1 from sync + 2 attached), got {}",
