@@ -10,7 +10,7 @@ pub const CBMC_VERSION: &str = "6.11.0";
 pub enum KaniSetupError {
     VersionMismatch { expected_version: String, actual: String },
     CargoInstallListSpawn { source: io::Error },
-    CargoInstallListFailed { status: ExitStatus },
+    CargoInstallListNonZeroExit { status: ExitStatus },
     WrapperVersionMismatch { found: String, pinned: String },
     WrapperNotInstalled,
     MissingHomeDir,
@@ -30,7 +30,7 @@ impl fmt::Display for KaniSetupError {
                 "expected cargo-kani {expected_version} with CBMC {CBMC_VERSION}, found {actual:?}"
             ),
             Self::CargoInstallListSpawn { source } => write!(f, "cargo install --list: {source}"),
-            Self::CargoInstallListFailed { status } => write!(f, "cargo install --list failed: {status}"),
+            Self::CargoInstallListNonZeroExit { status } => write!(f, "cargo install --list failed: {status}"),
             Self::WrapperVersionMismatch { found, pinned } => {
                 write!(f, "kani-verifier {found} is installed, {pinned} is pinned")
             }
@@ -56,7 +56,7 @@ impl std::error::Error for KaniSetupError {
         match self {
             Self::CargoInstallListSpawn { source } => Some(source),
             Self::VersionMismatch { .. }
-            | Self::CargoInstallListFailed { .. }
+            | Self::CargoInstallListNonZeroExit { .. }
             | Self::WrapperVersionMismatch { .. }
             | Self::WrapperNotInstalled
             | Self::MissingHomeDir
@@ -97,7 +97,7 @@ pub fn require_setup(root: &Path, version: &str) -> Result<(), KaniSetupError> {
     .map_err(|source| KaniSetupError::CargoInstallListSpawn { source })?;
     if !output.status.success() {
         eprint!("{}", String::from_utf8_lossy(&output.stderr));
-        return Err(KaniSetupError::CargoInstallListFailed { status: output.status });
+        return Err(KaniSetupError::CargoInstallListNonZeroExit { status: output.status });
     }
     check_wrapper(&String::from_utf8_lossy(&output.stdout), version)?;
     check_bundle(&bundle_dir(
