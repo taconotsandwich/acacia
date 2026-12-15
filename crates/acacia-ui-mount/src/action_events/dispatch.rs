@@ -111,6 +111,32 @@ impl ListenerTable {
         self.handles.remove(args.listener);
         true
     }
+
+    pub(crate) fn drain_handles(&mut self) -> Vec<(UiListenerHostKind, UiListenerId)> {
+        let mut retired = Vec::new();
+        {
+            let mut table = self.handles.lock();
+            for entry in self.nodes.values().flatten() {
+                table.remove(entry.listener.get());
+                retired.push((entry.host, entry.listener));
+            }
+        }
+        self.nodes.clear();
+        self.events = UiEventSet::EMPTY;
+        retired
+    }
+}
+
+impl Drop for ListenerTable {
+    fn drop(&mut self) {
+        if self.nodes.is_empty() {
+            return;
+        }
+        let mut table = self.handles.lock();
+        for entry in self.nodes.values().flatten() {
+            table.remove(entry.listener.get());
+        }
+    }
 }
 
 impl MountedUiInstance {

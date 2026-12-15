@@ -5,7 +5,10 @@ use acacia_core::{AssetState, ClockId};
 use acacia_ecs::{Active, Resource, World};
 use acacia_loader::{AssetEvent, AssetServer};
 use acacia_ui_api::motion::UiMotionPort;
-use acacia_ui_api::{UiActionModifiers, UiActionMount, UiActionPayloadData, UiEventId, UiEventPhase};
+use acacia_ui_api::{
+    UiActionModifiers, UiActionMount, UiActionPayloadData, UiEventId, UiEventPhase, UiListenerHostKind,
+    UiListenerHosts, UiListenerId,
+};
 use acacia_ui_layout::DirtyFlags;
 use acacia_window::WindowId;
 
@@ -163,6 +166,7 @@ pub fn ui_canvas_sync_system(world: &mut World) {
     crate::motion::ensure_property_port(world);
     let mut synced_clocks: Vec<(acacia_core::Entity, ClockId)> = Vec::new();
     let mut cleared_canvases: Vec<acacia_core::Entity> = Vec::new();
+    let mut retired_listeners: Vec<(UiListenerHostKind, UiListenerId)> = Vec::new();
     // Snapshot the asset ids that reloaded this frame. A mounted canvas whose
     // bound document asset appears here rebuilds its state from the reloaded
     // content so the running world reflects on-disk edits (hot reload).
@@ -220,8 +224,9 @@ pub fn ui_canvas_sync_system(world: &mut World) {
                     let document = canvas.document.id();
                     let mounted = *scratch.mounted_documents.entry(entity).or_insert(document);
                     if mounted != document
-                        && let Some(state) = store.remove(entity)
+                        && let Some(mut state) = store.remove(entity)
                     {
+                        retired_listeners.extend(state.code_listeners.drain_handles());
                         cleared_canvases.push(entity);
                         publish_mount(stream.as_mut(), entity, &state, UiEventPhase::End);
                     }
@@ -294,7 +299,14 @@ pub fn ui_canvas_sync_system(world: &mut World) {
                                     .or_else(|| state.document_key.clone())
                             },
                         );
-                        if replace_canvas_state_document_with_key(state, &document, document_key.as_deref()) {
+                        let mut replaced_listeners = Vec::new();
+                        if replace_canvas_state_document_with_key(
+                            state,
+                            &document,
+                            document_key.as_deref(),
+                            &mut replaced_listeners,
+                        ) {
+                            retired_listeners.extend(replaced_listeners);
                             cleared_canvases.push(entity);
                         }
                     }
@@ -365,12 +377,32 @@ pub fn ui_canvas_sync_system(world: &mut World) {
                 .filter(|entity| !scratch.active_entities.contains(entity)),
         );
         for entity in scratch.stale_entities.drain(..) {
-            if let Some(state) = store.remove(entity) {
+            if let Some(mut state) = store.remove(entity) {
+                retired_listeners.extend(state.code_listeners.drain_handles());
                 cleared_canvases.push(entity);
                 publish_mount(stream.as_mut(), entity, &state, UiEventPhase::End);
             }
         }
         scratch.mounted_documents.retain(|entity, _| store.contains(*entity));
+    }
+    if !retired_listeners.is_empty() {
+        let hosts = world.get_resource::<UiListenerHosts>().map(|hosts| {
+            (
+                hosts.get(UiListenerHostKind::Rust),
+                hosts.get(UiListenerHostKind::Managed),
+            )
+        });
+        if let Some((rust_host, managed_host)) = hosts {
+            for (kind, listener) in retired_listeners {
+                let host = match kind {
+                    UiListenerHostKind::Rust => rust_host.as_ref(),
+                    UiListenerHostKind::Managed => managed_host.as_ref(),
+                };
+                if let Some(host) = host {
+                    host.remove(world, listener);
+                }
+            }
+        }
     }
     if !cleared_canvases.is_empty() || !synced_clocks.is_empty() {
         let host = world
@@ -570,13 +602,15 @@ pub fn build_canvas_state_from_shared(
 
 pub fn replace_canvas_state_document(state: &mut MountedUiInstance, doc: &acacia_ui_core::CompiledUiDocument) {
     let document_key = state.document_key.clone();
-    replace_canvas_state_document_with_key(state, doc, document_key.as_deref());
+    let mut retired = Vec::new();
+    replace_canvas_state_document_with_key(state, doc, document_key.as_deref(), &mut retired);
 }
 
 pub(super) fn replace_canvas_state_document_with_key(
     state: &mut MountedUiInstance,
     doc: &acacia_ui_core::CompiledUiDocument,
     document_key: Option<&str>,
+    retired_listeners: &mut Vec<(UiListenerHostKind, UiListenerId)>,
 ) -> bool {
     let (external_css_keys, _) = resolve_document_css_keys(doc, document_key);
     if canvas_state_document_matches(state, doc, &external_css_keys) {
@@ -589,6 +623,7 @@ pub(super) fn replace_canvas_state_document_with_key(
     replacement.adopt_identity_of(state);
     replacement.mount = state.mount;
     replacement.physical_size_scale = state.physical_size_scale;
+    retired_listeners.extend(state.code_listeners.drain_handles());
     replacement.code_listeners.attach_handles_from(&state.code_listeners);
     *state = replacement;
     true

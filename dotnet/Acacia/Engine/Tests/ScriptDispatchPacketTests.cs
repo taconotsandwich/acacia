@@ -118,6 +118,9 @@ public sealed partial class ScriptDispatchPacketTests : IDisposable
 
     public void Dispose()
     {
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+        UI.UiPresentation.RemoveNativeListenerForTests = null;
+#endif
         ScriptDispatchPacket.OverlayBeginForTests = null;
         ScriptDispatchPacket.OverlayEndForTests = null;
         ScriptOwnerCache.EvictAll();
@@ -169,6 +172,67 @@ public sealed partial class ScriptDispatchPacketTests : IDisposable
         evt.StopPropagation();
         Assert.False(evt.DefaultPrevented);
         Assert.Equal(UI.UiEvent.Stopped, evt.Outcome);
+    }
+
+    [Fact]
+    public void ReleaseGameplayAssemblyReleasesOnlyTheUnloadingContextsListenersAndNotifiesNative()
+    {
+        var unloading = new System.Runtime.Loader.AssemblyLoadContext("UiListenerUnloadA", isCollectible: true);
+        var kept = new System.Runtime.Loader.AssemblyLoadContext("UiListenerUnloadB", isCollectible: true);
+        var released = new List<(UI.UiElementId Element, UI.UiListenerId Listener)>();
+        var idA = new UI.UiListenerId((1UL << 32) | 41UL);
+        var idB = new UI.UiListenerId((1UL << 32) | 42UL);
+        var elementA = new UI.UiElementId(10, 1);
+        var elementB = new UI.UiElementId(20, 1);
+        try
+        {
+            UI.UiListener callbackA = CompileListenerDelegate(unloading, "ListenerA");
+            UI.UiListener callbackB = CompileListenerDelegate(kept, "ListenerB");
+            UI.UiPresentation.RegisterListenerForTests(idA, callbackA, elementA);
+            UI.UiPresentation.RegisterListenerForTests(idB, callbackB, elementB);
+            UI.UiPresentation.RemoveNativeListenerForTests = (element, listener) =>
+                released.Add((element, listener));
+
+            UI.UiPresentation.ReleaseGameplayAssembly(unloading);
+
+            Assert.Equal(new[] { (elementA, idA) }, released);
+            Assert.False(UI.UiPresentation.TryGetListener(idA, false, out _));
+            Assert.True(UI.UiPresentation.TryGetListener(idB, false, out _));
+        }
+        finally
+        {
+            UI.UiPresentation.RemoveNativeListenerForTests = null;
+            UI.UiPresentation.TryGetListener(idA, once: true, out _);
+            UI.UiPresentation.TryGetListener(idB, once: true, out _);
+            unloading.Unload();
+            kept.Unload();
+        }
+    }
+
+    private static UI.UiListener CompileListenerDelegate(
+        System.Runtime.Loader.AssemblyLoadContext context, string typeName)
+    {
+        string source = $"using Acacia.Engine.UI; public static class {typeName} "
+            + "{ public static void OnEvent(UiEvent e) { } }";
+        var tree = Microsoft.CodeAnalysis.CSharp.CSharpSyntaxTree.ParseText(source);
+        var references = new[]
+        {
+            Microsoft.CodeAnalysis.MetadataReference.CreateFromFile(typeof(object).Assembly.Location),
+            Microsoft.CodeAnalysis.MetadataReference.CreateFromFile(typeof(UI.UiEvent).Assembly.Location),
+        };
+        var compilation = Microsoft.CodeAnalysis.CSharp.CSharpCompilation.Create(
+            $"UiListenerTest_{typeName}",
+            [tree],
+            references,
+            new Microsoft.CodeAnalysis.CSharp.CSharpCompilationOptions(
+                Microsoft.CodeAnalysis.OutputKind.DynamicallyLinkedLibrary));
+        using var stream = new MemoryStream();
+        var emit = compilation.Emit(stream);
+        Assert.True(emit.Success, string.Join(Environment.NewLine, emit.Diagnostics));
+        stream.Position = 0;
+        var assembly = context.LoadFromStream(stream);
+        var method = assembly.GetType(typeName, throwOnError: true)!.GetMethod("OnEvent")!;
+        return method.CreateDelegate<UI.UiListener>();
     }
 
     private static byte[] UiDispatchRequest(params UI.UiListenerId[] listeners)

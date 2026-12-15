@@ -37,6 +37,9 @@ Package: `acacia-ui`. Zone: runtime.
 
 - `UiActionSink`: capture, target and bubble. Code dispatch freezes the
   path, calls hosts without world borrows and queues events they raise.
+  `UiDocumentStore` mints generational `UiListenerId`s from a shared
+  `acacia_ffi_abi::HandleTable`, retiring slots on removal, `once`
+  dispatch, document replacement and canvas unmount.
 - `MountedUiInstance`: computed styles, `PartStyles` (no taffy nodes), dirty
   flags, layout, control, text and binding state, inline custom-property
   copies, hover chain, commit baselines, last click, selection anchors, and

@@ -416,4 +416,14 @@ fn a_rust_presentation_scopes_listeners_to_its_canvas_and_supports_removal() {
             .unwrap(),
         "presentation clicked"
     );
+
+    // Despawning canvas_b releases its remaining listener handle-table slot on unmount.
+    let live_b = {
+        let store = app.world.resource::<UiDocumentStore>();
+        store.get(canvas_b).is_some()
+    };
+    assert!(live_b);
+    assert!(app.world.despawn(canvas_b));
+    app.update();
+    assert!(app.world.resource::<UiDocumentStore>().get(canvas_b).is_none());
 }

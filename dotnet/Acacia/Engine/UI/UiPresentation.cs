@@ -193,8 +193,11 @@ public sealed partial class UiPresentation
             UiMessageBuilder.U32(a, UiAbi.UiCommandTargetProperty.property, property);
         }).Success;
 
-    private static readonly System.Collections.Concurrent.ConcurrentDictionary<UiListenerId, UiListener>
+    private readonly record struct ListenerEntry(UiElementId? Element, UiListener Callback);
+
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<UiListenerId, ListenerEntry>
         Listeners = new();
+    internal static Action<UiElementId, UiListenerId>? RemoveNativeListenerForTests;
 
     /// <summary>Register a callback on a live element.</summary>
     public UiListenerId? AddEventListener(
@@ -216,16 +219,17 @@ public sealed partial class UiPresentation
         });
         if (!answer.Success || answer.Listener is not { Value: > 0 } id)
             return null;
-        Listeners[id] = listener;
+        Listeners[id] = new ListenerEntry(element, listener);
         return id;
     }
 
-    internal static void RegisterListenerForTests(UiListenerId id, UiListener listener)
+    internal static void RegisterListenerForTests(
+        UiListenerId id, UiListener listener, UiElementId? element = null)
     {
         ArgumentNullException.ThrowIfNull(listener);
         if (id.Value == 0)
             throw new ArgumentOutOfRangeException(nameof(id));
-        Listeners[id] = listener;
+        Listeners[id] = new ListenerEntry(element, listener);
     }
 
     /// <summary>Remove a listener previously registered on this element.</summary>
@@ -240,15 +244,49 @@ public sealed partial class UiPresentation
         return answer.Success && answer.Boolean && Listeners.TryRemove(listener, out _);
     }
 
-    internal static bool TryGetListener(UiListenerId id, bool once, out UiListener? listener) =>
-        once ? Listeners.TryRemove(id, out listener) : Listeners.TryGetValue(id, out listener);
+    internal static bool TryGetListener(UiListenerId id, bool once, out UiListener? listener)
+    {
+        bool found = once ? Listeners.TryRemove(id, out var entry) : Listeners.TryGetValue(id, out entry);
+        listener = found ? entry.Callback : null;
+        return found;
+    }
 
     internal static void ReleaseGameplayAssembly(System.Runtime.Loader.AssemblyLoadContext context)
     {
         foreach (var entry in Listeners)
         {
-            if (GameplayRegistrationOwner.Resolve(entry.Value) == context)
-                Listeners.TryRemove(entry.Key, out _);
+            if (GameplayRegistrationOwner.Resolve(entry.Value.Callback) == context &&
+                Listeners.TryRemove(entry.Key, out var removed) &&
+                removed.Element is { } element)
+            {
+                ReleaseNativeListener(element, entry.Key);
+            }
+        }
+    }
+
+    private static unsafe void ReleaseNativeListener(UiElementId element, UiListenerId listener)
+    {
+        if (RemoveNativeListenerForTests is { } hook)
+        {
+            hook(element, listener);
+            return;
+        }
+        using var builder = new UiMessageBuilder();
+        Span<byte> arguments = stackalloc byte[UiAbi.UiCommandListenerId.Size];
+        arguments.Clear();
+        UiMessageBuilder.U64(arguments, 0, 1);
+        UiMessageBuilder.Element(arguments, UiAbi.UiCommandListenerId.element, element);
+        UiMessageBuilder.U64(arguments, UiAbi.UiCommandListenerId.listener, listener.Value);
+        UiMessageBuilder.U32(arguments, UiAbi.UiCommandListenerId.host, UiAbi.UiListenerHostKind.Managed);
+        ReadOnlySpan<byte> input = builder.Finish(UiAbi.UiPresentationCommand.RemoveEventListener, arguments);
+        nint result = 0;
+        int length = 0;
+        fixed (byte* bytes = input)
+        {
+            StatusCode status = NativeMethods.acacia_ui_presentation_execute(
+                (nint)bytes, input.Length, (nint)(&result), (nint)(&length));
+            if (status == StatusCode.Ok)
+                NativeMethods.acacia_ui_presentation_result_release(result, length);
         }
     }
 

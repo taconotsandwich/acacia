@@ -316,3 +316,105 @@ fn generational_listener_ids_retire_on_remove_and_reuse_slots_at_next_generation
     assert_eq!(second.get() as u32, first.get() as u32);
     assert_eq!((second.get() >> 32) as u32, ((first.get() >> 32) as u32) + 1);
 }
+
+#[test]
+fn canvas_unmount_and_document_replacement_release_listener_slots_and_notify_hosts() {
+    struct RecordingHost(Arc<Mutex<Vec<UiListenerId>>>);
+
+    impl UiListenerHost for RecordingHost {
+        fn dispatch(&self, _world: &mut World, _calls: &[UiListenerCall<'_>], _outcome: &mut UiDispatchOutcome) {}
+
+        fn remove(&self, _world: &mut World, listener: UiListenerId) {
+            self.0.lock().unwrap().push(listener);
+        }
+    }
+
+    let mut world = World::new();
+    let mut store = crate::UiDocumentStore::new();
+    let canvas_a = world.spawn();
+    let canvas_b = world.spawn();
+    store.insert(canvas_a, mounted(r#"<html><body><div id="a"></div></body></html>"#));
+    store.insert(canvas_b, mounted(r#"<html><body><div id="b"></div></body></html>"#));
+    let a = store.get(canvas_a).unwrap().element_handle("a").unwrap();
+    let b = store.get(canvas_b).unwrap().element_handle("b").unwrap();
+
+    let id_a = store
+        .get_mut(canvas_a)
+        .unwrap()
+        .add_event_listener(UiCommandListener {
+            command: UiCommandId::new(1),
+            element: a,
+            listener: UiListenerId::ZERO,
+            event: UiEventId::Click,
+            phase: UiEventPhase::End,
+            host: UiListenerHostKind::Rust,
+            options: UiListenerOptions {
+                capture: UiBool::FALSE,
+                passive: UiBool::FALSE,
+                once: UiBool::FALSE,
+            },
+        })
+        .unwrap();
+
+    // Direct document replacement retires the old document's listener slots.
+    let reloaded_doc = crate::test_support::document(r#"<html><body><div id="a2"></div></body></html>"#);
+    crate::systems::canvas_sync::replace_canvas_state_document(store.get_mut(canvas_a).unwrap(), &reloaded_doc);
+    assert!(!store.owns_listener(canvas_a, a, UiListenerHostKind::Rust, id_a));
+
+    // Registering on canvas_b reuses the retired slot at the next generation.
+    let id_b = store
+        .get_mut(canvas_b)
+        .unwrap()
+        .add_event_listener(UiCommandListener {
+            command: UiCommandId::new(2),
+            element: b,
+            listener: UiListenerId::ZERO,
+            event: UiEventId::Click,
+            phase: UiEventPhase::End,
+            host: UiListenerHostKind::Rust,
+            options: UiListenerOptions {
+                capture: UiBool::FALSE,
+                passive: UiBool::FALSE,
+                once: UiBool::FALSE,
+            },
+        })
+        .unwrap();
+    assert_eq!(id_b.get() as u32, id_a.get() as u32);
+    assert_eq!((id_b.get() >> 32) as u32, ((id_a.get() >> 32) as u32) + 1);
+
+    // Unmounting via ui_canvas_sync_system retires slots and notifies UiListenerHosts.
+    let removed = Arc::new(Mutex::new(Vec::new()));
+    let mut hosts = UiListenerHosts::default();
+    hosts.set(UiListenerHostKind::Rust, RecordingHost(Arc::clone(&removed)));
+    world.insert_resource(hosts);
+    world.insert_resource(store);
+    crate::systems::canvas_sync::ui_canvas_sync_system(&mut world);
+
+    assert_eq!(*removed.lock().unwrap(), vec![id_b]);
+    let store = world.resource_mut::<crate::UiDocumentStore>();
+    assert!(!store.owns_listener(canvas_b, b, UiListenerHostKind::Rust, id_b));
+
+    // Re-mounting a fresh canvas reuses the unmounted slot at generation + 1.
+    let canvas_c = acacia_core::Entity::new(99, 1);
+    store.insert(canvas_c, mounted(r#"<html><body><div id="c"></div></body></html>"#));
+    let c = store.get(canvas_c).unwrap().element_handle("c").unwrap();
+    let id_c = store
+        .get_mut(canvas_c)
+        .unwrap()
+        .add_event_listener(UiCommandListener {
+            command: UiCommandId::new(3),
+            element: c,
+            listener: UiListenerId::ZERO,
+            event: UiEventId::Click,
+            phase: UiEventPhase::End,
+            host: UiListenerHostKind::Managed,
+            options: UiListenerOptions {
+                capture: UiBool::FALSE,
+                passive: UiBool::FALSE,
+                once: UiBool::FALSE,
+            },
+        })
+        .unwrap();
+    assert_eq!(id_c.get() as u32, id_b.get() as u32);
+    assert_eq!((id_c.get() >> 32) as u32, ((id_b.get() >> 32) as u32) + 1);
+}
