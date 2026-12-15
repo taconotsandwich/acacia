@@ -254,7 +254,7 @@
     fn shapecast_hit_returns_entity() {
         let (world, entity) = make_query_world();
         let shape = QueryShape3D::Sphere { radius: 0.5 };
-        let hit = world.shapecast(
+        let hit = world.shape_cast(
             &shape,
             Vec3::ZERO,
             Quat::IDENTITY,
@@ -271,7 +271,7 @@
         let (world, entity) = make_query_world();
         let shape = QueryShape3D::Sphere { radius: 0.5 };
         let hit = world
-            .shapecast(
+            .shape_cast(
                 &shape,
                 Vec3::ZERO,
                 Quat::IDENTITY,

@@ -20,26 +20,6 @@ pub struct PhysicsQueryFilter3D {
     pub ignore: Option<Entity>,
 }
 
-impl PhysicsQueryFilter3D {
-    pub fn from_layer_mask(layer_mask: PhysicsLayerMask) -> Self {
-        Self {
-            layers: Some(layer_mask),
-            ..Self::default()
-        }
-    }
-
-    pub fn resolve_global_triggers(mut self, queries_hit_triggers: bool) -> Self {
-        if self.trigger_mode == QueryTriggerMode3D::UseGlobal {
-            self.trigger_mode = if queries_hit_triggers {
-                QueryTriggerMode3D::Collide
-            } else {
-                QueryTriggerMode3D::Ignore
-            };
-        }
-        self
-    }
-}
-
 /// Result of a spatial query (raycast, shapecast, etc.).
 #[derive(Debug, Clone, PartialEq)]
 pub struct PhysicsHit3D {

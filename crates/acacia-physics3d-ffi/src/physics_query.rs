@@ -34,13 +34,22 @@ fn physics_query_filter(world: &World, query: FfiPhysicsQueryFfi) -> Result<Phys
     } else {
         Some(PhysicsLayerMask::new(query.layer_mask))
     };
+    let trigger_mode = match trigger_mode_from_ffi(query.trigger_mode)? {
+        QueryTriggerMode3D::UseGlobal => {
+            if queries_hit_triggers {
+                QueryTriggerMode3D::Collide
+            } else {
+                QueryTriggerMode3D::Ignore
+            }
+        }
+        mode => mode,
+    };
     Ok(PhysicsQueryFilter3D {
         layers,
-        trigger_mode: trigger_mode_from_ffi(query.trigger_mode)?,
+        trigger_mode,
         hit_backfaces: query.hit_backfaces != 0,
         ignore: (query.has_ignore != 0).then(|| FfiEntity(query.ignore_entity).into()),
-    }
-    .resolve_global_triggers(queries_hit_triggers))
+    })
 }
 
 impl From<PhysicsHit3D> for FfiRaycastHitFfi {
@@ -100,7 +109,9 @@ mod raycast;
 pub use raycast::{acacia_physics3d_raycast, acacia_physics3d_raycast_all};
 
 mod shapecast;
-pub use shapecast::{acacia_physics3d_boxcast, acacia_physics3d_capsulecast, acacia_physics3d_spherecast};
+pub use shapecast::{
+    acacia_physics3d_boxcast, acacia_physics3d_capsulecast, acacia_physics3d_shapecast, acacia_physics3d_spherecast,
+};
 
 mod overlap;
 pub use overlap::{

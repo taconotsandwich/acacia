@@ -187,3 +187,17 @@ params = [
     { name = "out_push", type = "*mut Vec3" },
 ]
 doc = "Compute the minimal translation pushing a 3D query shape out of overlapping colliders."
+
+[[functions]]
+name = "acacia_physics3d_shapecast"
+returns = "bool"
+params = [
+    { name = "shape", type = "QueryShape3DFfi" },
+    { name = "origin", type = "Vec3" },
+    { name = "rotation", type = "Quat" },
+    { name = "direction", type = "Vec3" },
+    { name = "max_dist", type = "f32" },
+    { name = "query", type = "PhysicsQueryFfi" },
+    { name = "out_hit", type = "*mut RaycastHitFfi" },
+]
+doc = "Cast a 3D query shape along a direction and return the closest hit."

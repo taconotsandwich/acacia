@@ -159,7 +159,7 @@ fn float_bodies_converts_column_impulses_to_forces_divided_by_dt() {
         fn raycast_all(&self, _: Vec3, _: Vec3, _: f32, _: PhysicsQueryFilter3D) -> Vec<PhysicsHit3D> {
             Vec::new()
         }
-        fn shapecast(
+        fn shape_cast(
             &self,
             _: &QueryShape3D,
             _: Vec3,

@@ -222,6 +222,41 @@ public static class Physics3D
         PhysicsQueryFilter3D query = default) =>
         Shapecast(center, 0f, halfExtents, rotation, direction, out hit, maxDistance, query, ShapeCastKind.Box);
 
+    /// <summary>Cast a 3D query shape along a direction and return the closest hit.</summary>
+    public static unsafe bool ShapeCast(
+        QueryShape3D shape,
+        Vector3 origin,
+        Quaternion rotation,
+        Vector3 direction,
+        out PhysicsHit3D hit,
+        float maxDistance = float.PositiveInfinity,
+        PhysicsQueryFilter3D query = default)
+    {
+        FfiQueryShape3D ffiShape = shape.ToFfi(nameof(shape));
+        Vec3 ffiOrigin = ToVec3(origin);
+        Quat ffiRotation = ToQuat(rotation);
+        direction = PhysicsGuards.RequireNonZero(direction, nameof(direction));
+        float nativeMaxDistance = NormalizeMaxDistance(maxDistance);
+        FfiPhysicsQuery nativeQuery = ToFfiQuery(query);
+        FfiRaycastHit ffiHit = default;
+        byte result = NativeMethods.acacia_physics3d_shapecast(
+            ffiShape,
+            ffiOrigin,
+            ffiRotation,
+            ToVec3(direction),
+            nativeMaxDistance,
+            nativeQuery,
+            (IntPtr)(&ffiHit));
+        if (result != 0)
+        {
+            hit = ToPhysicsHit(ffiHit);
+            return true;
+        }
+
+        hit = default;
+        return false;
+    }
+
     public static bool CheckSphere(Vector3 center, float radius, PhysicsQueryFilter3D query = default)
     {
         return OverlapSphere(center, radius, query).Length > 0;

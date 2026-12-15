@@ -10,8 +10,9 @@ use acacia_scripting_core::ffi::validation::{
 };
 use glam::Vec3;
 
-use crate::ffi_types::{FfiPhysicsQueryFfi, FfiRaycastHitFfi};
+use crate::ffi_types::{FfiPhysicsQueryFfi, FfiQueryShape3DFfi, FfiRaycastHitFfi};
 
+use super::depenetration::query_shape_from_ffi;
 use super::{physics_query_filter, validate_query};
 
 /// Cast a sphere along a direction and return the closest hit.
@@ -60,7 +61,7 @@ pub extern "C" fn acacia_physics3d_spherecast(
                 Ok(value) => value,
                 Err(_) => return None,
             };
-            world.get_resource::<PhysicsWorld3D>()?.shapecast(
+            world.get_resource::<PhysicsWorld3D>()?.shape_cast(
                 &shape,
                 origin,
                 Quat::IDENTITY,
@@ -132,7 +133,7 @@ pub extern "C" fn acacia_physics3d_boxcast(
             };
             world
                 .get_resource::<PhysicsWorld3D>()?
-                .shapecast(&shape, center, rotation, direction, max_dist, query)
+                .shape_cast(&shape, center, rotation, direction, max_dist, query)
         });
 
         if let Some(Some(hit)) = result {
@@ -202,7 +203,71 @@ pub extern "C" fn acacia_physics3d_capsulecast(
             };
             world
                 .get_resource::<PhysicsWorld3D>()?
-                .shapecast(&shape, center, rotation, direction, max_dist, query)
+                .shape_cast(&shape, center, rotation, direction, max_dist, query)
+        });
+
+        if let Some(Some(hit)) = result {
+            out_hit.write(hit.into());
+            FfiBool::TRUE
+        } else {
+            FfiBool::FALSE
+        }
+    })
+}
+
+/// Cast a 3D query shape along a direction and return the closest hit.
+///
+/// Returns `FfiBool::TRUE` if a hit was found and `out_hit` was written.
+/// A null `out_hit` is refused with `FfiBool::FALSE`.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_physics3d_shapecast(
+    shape: FfiQueryShape3DFfi,
+    origin: FfiVec3,
+    rotation: FfiQuat,
+    direction: FfiVec3,
+    max_dist: f32,
+    query: FfiPhysicsQueryFfi,
+    out_hit: Out<'_, FfiRaycastHitFfi>,
+) -> FfiBool {
+    acacia_scripting_core::abi::guard(|| {
+        if out_hit.is_null() {
+            report("out_hit", ArgError::Null { len: None });
+            return FfiBool::FALSE;
+        }
+
+        let shape = match query_shape_from_ffi(shape) {
+            Ok(value) => value,
+            Err(_) => return FfiBool::FALSE,
+        };
+        let origin = match require_finite_vec3(Vec3::from(origin), "shapecast origin") {
+            Ok(value) => value,
+            Err(_) => return FfiBool::FALSE,
+        };
+        let rotation = match require_non_zero_quat(Quat::from(rotation), "shapecast rotation") {
+            Ok(value) => value,
+            Err(_) => return FfiBool::FALSE,
+        };
+        let direction = match require_non_zero_vec3(Vec3::from(direction), "shapecast direction") {
+            Ok(value) => value,
+            Err(_) => return FfiBool::FALSE,
+        };
+        let max_dist = match require_non_negative(max_dist, "max distance") {
+            Ok(value) => value,
+            Err(_) => return FfiBool::FALSE,
+        };
+        if validate_query(query).is_err() {
+            return FfiBool::FALSE;
+        }
+
+        let result = super::with_world(|world| {
+            let query = match physics_query_filter(world, query) {
+                Ok(value) => value,
+                Err(_) => return None,
+            };
+            world
+                .get_resource::<PhysicsWorld3D>()?
+                .shape_cast(&shape, origin, rotation, direction, max_dist, query)
         });
 
         if let Some(Some(hit)) = result {

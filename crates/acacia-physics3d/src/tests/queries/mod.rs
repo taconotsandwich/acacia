@@ -34,22 +34,12 @@ fn filter_defaults_to_all_layers_and_global_triggers() {
     assert!(!filter.hit_backfaces);
     assert_eq!(filter.ignore, None);
 
-    let masked = PhysicsQueryFilter3D::from_layer_mask(PhysicsLayerMask::new(0b1010));
+    let masked = PhysicsQueryFilter3D {
+        layers: Some(PhysicsLayerMask::new(0b1010)),
+        ..PhysicsQueryFilter3D::default()
+    };
     assert_eq!(masked.layers, Some(PhysicsLayerMask::new(0b1010)));
     assert_eq!(masked.trigger_mode, QueryTriggerMode3D::UseGlobal);
     assert!(!masked.hit_backfaces);
     assert_eq!(masked.ignore, None);
-}
-
-#[test]
-fn filter_resolves_global_trigger_mode() {
-    let filter = PhysicsQueryFilter3D::default();
-    assert_eq!(
-        filter.resolve_global_triggers(true).trigger_mode,
-        QueryTriggerMode3D::Collide
-    );
-    assert_eq!(
-        filter.resolve_global_triggers(false).trigger_mode,
-        QueryTriggerMode3D::Ignore
-    );
 }

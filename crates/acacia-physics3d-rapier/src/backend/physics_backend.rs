@@ -381,7 +381,7 @@ impl PhysicsBackend3D for RapierBackend3D {
         self.raycast_all(origin, direction, max_distance, query)
     }
     #[allow(clippy::too_many_arguments)]
-    fn shapecast(
+    fn shape_cast(
         &self,
         shape: &QueryShape3D,
         origin: Vec3,
@@ -390,7 +390,7 @@ impl PhysicsBackend3D for RapierBackend3D {
         max_distance: f32,
         query: PhysicsQueryFilter3D,
     ) -> Option<PhysicsHit3D> {
-        self.shapecast(shape, origin, rotation, direction, max_distance, query)
+        self.shape_cast(shape, origin, rotation, direction, max_distance, query)
     }
     fn depenetration(
         &self,

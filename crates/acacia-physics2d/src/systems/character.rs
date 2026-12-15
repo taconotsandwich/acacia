@@ -69,7 +69,7 @@ impl CharacterWorldQuery<Vec2> for WorldQuery2D<'_> {
         ignore: Option<Entity>,
     ) -> Option<CharacterHit<Vec2>> {
         self.0
-            .shapecast(
+            .shape_cast(
                 shape_to_query(shape),
                 origin,
                 0.0,

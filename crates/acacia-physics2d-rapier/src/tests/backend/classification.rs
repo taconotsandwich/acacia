@@ -38,7 +38,7 @@ fn every_query_matches_membership_independently_of_contact_mask() {
                     backend.raycast(Vec2::ZERO, Vec2::X, 10.0, query).is_some(),
                     !backend.raycast_all(Vec2::ZERO, Vec2::X, 10.0, query).is_empty(),
                     backend
-                        .shapecast(shape, Vec2::ZERO, 0.0, Vec2::X, 10.0, query)
+                        .shape_cast(shape, Vec2::ZERO, 0.0, Vec2::X, 10.0, query)
                         .is_some(),
                     backend.depenetration(shape, center + Vec2::X, 0.0, 0.01, query) != Vec2::ZERO,
                     !backend.overlap_circle(center, 0.5, query).is_empty(),

@@ -1216,6 +1216,13 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiRaycastHit2DFfi, distance) == 16);
     assert!(std::mem::offset_of!(FfiRaycastHit2DFfi, _padding) == 20);
     assert!(std::mem::offset_of!(FfiRaycastHit2DFfi, entity) == 24);
+    assert!(std::mem::size_of::<FfiQueryShape2DFfi>() == 12);
+    assert!(std::mem::offset_of!(FfiQueryShape2DFfi, kind) == 0);
+    assert!(std::mem::offset_of!(FfiQueryShape2DFfi, pad0) == 1);
+    assert!(std::mem::offset_of!(FfiQueryShape2DFfi, pad1) == 2);
+    assert!(std::mem::offset_of!(FfiQueryShape2DFfi, pad2) == 3);
+    assert!(std::mem::offset_of!(FfiQueryShape2DFfi, a) == 4);
+    assert!(std::mem::offset_of!(FfiQueryShape2DFfi, b) == 8);
     assert!(std::mem::size_of::<FfiProbeVolume>() == 28);
     assert!(std::mem::offset_of!(FfiProbeVolume, mode) == 0);
     assert!(std::mem::offset_of!(FfiProbeVolume, size_x) == 4);

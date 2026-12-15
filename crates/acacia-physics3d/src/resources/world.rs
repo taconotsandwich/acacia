@@ -283,7 +283,7 @@ impl PhysicsWorld3D {
 
     /// Cast a shape with rotation and a query filter and return the first hit.
     #[allow(clippy::too_many_arguments)]
-    pub fn shapecast(
+    pub fn shape_cast(
         &self,
         shape: &QueryShape3D,
         origin: Vec3,
@@ -293,7 +293,7 @@ impl PhysicsWorld3D {
         query: PhysicsQueryFilter3D,
     ) -> Option<PhysicsHit3D> {
         self.backend
-            .shapecast(shape, origin, rotation, direction, max_distance, query)
+            .shape_cast(shape, origin, rotation, direction, max_distance, query)
     }
 
     /// Cast a sphere along a direction and return the first hit.
@@ -305,7 +305,7 @@ impl PhysicsWorld3D {
         max_distance: f32,
         query: PhysicsQueryFilter3D,
     ) -> Option<PhysicsHit3D> {
-        self.shapecast(
+        self.shape_cast(
             &QueryShape3D::Sphere { radius },
             origin,
             Quat::IDENTITY,
@@ -326,7 +326,7 @@ impl PhysicsWorld3D {
         max_distance: f32,
         query: PhysicsQueryFilter3D,
     ) -> Option<PhysicsHit3D> {
-        self.shapecast(
+        self.shape_cast(
             &QueryShape3D::Box { half_extents },
             center,
             rotation,
@@ -348,7 +348,7 @@ impl PhysicsWorld3D {
         max_distance: f32,
         query: PhysicsQueryFilter3D,
     ) -> Option<PhysicsHit3D> {
-        self.shapecast(
+        self.shape_cast(
             &QueryShape3D::Capsule { half_height, radius },
             center,
             rotation,

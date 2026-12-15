@@ -751,6 +751,7 @@
     <Compile Include="Physics2D.cs" />
     <Compile Include="PhysicsSettings2D.cs" />
     <Compile Include="PrismaticJoint2D.cs" />
+    <Compile Include="QueryShape2D.cs" />
     <Compile Include="RevoluteJoint2D.cs" />
     <Compile Include="Rigidbody2D.cs" />
     <Compile Include="Enablement/Rigidbody2D.g.cs" />

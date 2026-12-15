@@ -104,7 +104,7 @@ impl RapierBackend3D {
         hits
     }
 
-    pub fn shapecast(
+    pub fn shape_cast(
         &self,
         shape: &QueryShape3D,
         origin: Vec3,

@@ -35382,6 +35382,30 @@ internal static partial class NativeMethods
     }
 
 #endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
+    /// <summary>Cast a 3D query shape along a direction and return the closest hit.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_physics3d_shapecast")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial byte acacia_physics3d_shapecast_native(FfiQueryShape3D shape, Vec3 origin, Quat rotation, Vec3 direction, float max_dist, FfiPhysicsQuery query, IntPtr out_hit);
+
+    internal static byte acacia_physics3d_shapecast(FfiQueryShape3D shape, Vec3 origin, Quat rotation, Vec3 direction, float max_dist, FfiPhysicsQuery query, IntPtr out_hit)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_physics3d_shapecast_native(shape, origin, rotation, direction, max_dist, query, out_hit);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_physics3d_shapecast_native(shape, origin, rotation, direction, max_dist, query, out_hit);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_physics3d_shapecast", __ffiStart);
+        }
+    }
+
+#endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
     /// <summary>Get the current physics gravity vector for the given world id (0 = default world).</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_physics2d_get_gravity")]
@@ -35594,6 +35618,54 @@ internal static partial class NativeMethods
         finally
         {
             FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_physics2d_point_inside", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
+    /// <summary>Cast a 2D query shape along a direction and return the closest hit.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_physics2d_shapecast")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial byte acacia_physics2d_shapecast_native(uint world_id, FfiQueryShape2D shape, Vec2 origin, float angle, Vec2 direction, float max_dist, FfiPhysicsQuery2D query, IntPtr out_hit);
+
+    internal static byte acacia_physics2d_shapecast(uint world_id, FfiQueryShape2D shape, Vec2 origin, float angle, Vec2 direction, float max_dist, FfiPhysicsQuery2D query, IntPtr out_hit)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_physics2d_shapecast_native(world_id, shape, origin, angle, direction, max_dist, query, out_hit);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_physics2d_shapecast_native(world_id, shape, origin, angle, direction, max_dist, query, out_hit);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_physics2d_shapecast", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
+    /// <summary>Compute the minimal translation pushing a 2D query shape out of overlapping colliders.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_physics2d_depenetration")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_physics2d_depenetration_native(uint world_id, FfiQueryShape2D shape, Vec2 origin, float angle, float skin_width, FfiPhysicsQuery2D query, IntPtr out_push);
+
+    internal static StatusCode acacia_physics2d_depenetration(uint world_id, FfiQueryShape2D shape, Vec2 origin, float angle, float skin_width, FfiPhysicsQuery2D query, IntPtr out_push)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_physics2d_depenetration_native(world_id, shape, origin, angle, skin_width, query, out_push);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_physics2d_depenetration_native(world_id, shape, origin, angle, skin_width, query, out_push);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_physics2d_depenetration", __ffiStart);
         }
     }
 

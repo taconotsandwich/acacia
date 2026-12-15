@@ -68,7 +68,7 @@ impl CharacterWorldQuery<Vec3> for WorldQuery3D<'_> {
         ignore: Option<Entity>,
     ) -> Option<CharacterHit<Vec3>> {
         self.0
-            .shapecast(
+            .shape_cast(
                 &shape_to_query(shape),
                 origin,
                 Quat::IDENTITY,

@@ -366,7 +366,10 @@ fn sync_entity_updates_changed_collider_collision_groups() {
                 Vec3::ZERO,
                 Vec3::Z,
                 10.0,
-                PhysicsQueryFilter3D::from_layer_mask(acacia_physics3d::PhysicsLayerMask::new(1)),
+                PhysicsQueryFilter3D {
+                    layers: Some(acacia_physics3d::PhysicsLayerMask::new(1)),
+                    ..Default::default()
+                },
             )
             .is_some()
     );
@@ -376,7 +379,10 @@ fn sync_entity_updates_changed_collider_collision_groups() {
                 Vec3::ZERO,
                 Vec3::Z,
                 10.0,
-                PhysicsQueryFilter3D::from_layer_mask(acacia_physics3d::PhysicsLayerMask::new(2)),
+                PhysicsQueryFilter3D {
+                    layers: Some(acacia_physics3d::PhysicsLayerMask::new(2)),
+                    ..Default::default()
+                },
             )
             .is_none()
     );
@@ -389,7 +395,10 @@ fn sync_entity_updates_changed_collider_collision_groups() {
                 Vec3::ZERO,
                 Vec3::Z,
                 10.0,
-                PhysicsQueryFilter3D::from_layer_mask(acacia_physics3d::PhysicsLayerMask::new(2)),
+                PhysicsQueryFilter3D {
+                    layers: Some(acacia_physics3d::PhysicsLayerMask::new(2)),
+                    ..Default::default()
+                },
             )
             .is_some(),
         "updated collision groups should match new layer mask"
@@ -400,7 +409,10 @@ fn sync_entity_updates_changed_collider_collision_groups() {
                 Vec3::ZERO,
                 Vec3::Z,
                 10.0,
-                PhysicsQueryFilter3D::from_layer_mask(acacia_physics3d::PhysicsLayerMask::new(1)),
+                PhysicsQueryFilter3D {
+                    layers: Some(acacia_physics3d::PhysicsLayerMask::new(1)),
+                    ..Default::default()
+                },
             )
             .is_none(),
         "old collision group bit should no longer match"

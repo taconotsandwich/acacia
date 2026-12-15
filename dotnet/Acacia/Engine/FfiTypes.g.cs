@@ -2353,6 +2353,17 @@ internal struct FfiRaycastHit2D
 }
 
 #endif
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiQueryShape2D
+{
+    public byte Kind;
+    public byte Pad0;
+    public byte Pad1;
+    public byte Pad2;
+    public float A;
+    public float B;
+}
+
 public enum ProbeVolumeMode : byte
 {
     Baked = 0,

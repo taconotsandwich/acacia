@@ -8,7 +8,7 @@ use acacia_physics3d_ffi::physics_query::{
     acacia_physics3d_boxcast, acacia_physics3d_capsulecast, acacia_physics3d_depenetration,
     acacia_physics3d_get_gravity, acacia_physics3d_overlap_box, acacia_physics3d_overlap_capsule,
     acacia_physics3d_overlap_sphere, acacia_physics3d_point_inside, acacia_physics3d_raycast,
-    acacia_physics3d_raycast_all, acacia_physics3d_spherecast,
+    acacia_physics3d_raycast_all, acacia_physics3d_shapecast, acacia_physics3d_spherecast,
 };
 use acacia_physics3d_rapier::RapierBackend3D;
 
@@ -578,6 +578,25 @@ fn depenetration_pushes_overlapping_shapes_out_of_collider() {
             StatusCode::Ok
         );
         assert_eq!(Vec3::from(push), Vec3::ZERO);
+
+        for shape in [sphere, bx, capsule] {
+            let mut hit = blank_hit();
+            let did_hit = acacia_physics3d_shapecast(
+                shape,
+                FfiVec3 { x: 5.0, y: 0.0, z: 0.0 },
+                rotation(),
+                FfiVec3 {
+                    x: -1.0,
+                    y: 0.0,
+                    z: 0.0,
+                },
+                10.0,
+                query(),
+                Out::from(&mut hit),
+            );
+            assert_eq!(did_hit, FfiBool::TRUE);
+            assert_eq!(hit.entity, wall_entity.0);
+        }
     })
     .expect("no world is bound");
 }

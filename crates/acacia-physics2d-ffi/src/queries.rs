@@ -17,7 +17,26 @@ use acacia_scripting_core::ffi::validation::{
 };
 use glam::Vec2;
 
-use crate::ffi_types::{FfiPhysicsQuery2DFfi, FfiRaycastHit2DFfi};
+use crate::ffi_types::{FfiPhysicsQuery2DFfi, FfiQueryShape2DFfi, FfiRaycastHit2DFfi};
+
+fn query_shape_2d_from_ffi(shape: FfiQueryShape2DFfi) -> Result<QueryShape2D, StatusCode> {
+    match shape.kind {
+        0 => {
+            let radius = require_positive(shape.a, "query circle radius")?;
+            Ok(QueryShape2D::Circle { radius })
+        }
+        1 => {
+            let half_extents = require_positive_vec2(Vec2::new(shape.a, shape.b), "query box half extents")?;
+            Ok(QueryShape2D::Box { half_extents })
+        }
+        2 => {
+            let half_height = require_non_negative(shape.a, "query capsule half height")?;
+            let radius = require_positive(shape.b, "query capsule radius")?;
+            Ok(QueryShape2D::Capsule { half_height, radius })
+        }
+        _ => invalid_arg("invalid QueryShape2D kind"),
+    }
+}
 
 fn trigger_mode_2d_from_ffi(value: u8) -> Result<QueryTriggerMode2D, StatusCode> {
     match value {
@@ -231,7 +250,7 @@ pub extern "C" fn acacia_physics2d_circlecast(
                 Ok(value) => value,
                 Err(_) => return None,
             };
-            pw.shapecast(QueryShape2D::Circle { radius }, origin, angle, direction, max_dist, q)
+            pw.shape_cast(QueryShape2D::Circle { radius }, origin, angle, direction, max_dist, q)
         });
         if let Some(Some(hit)) = result {
             out_hit.write(hit_to_ffi(hit));
@@ -288,7 +307,7 @@ pub extern "C" fn acacia_physics2d_boxcast(
                 Ok(value) => value,
                 Err(_) => return None,
             };
-            pw.shapecast(
+            pw.shape_cast(
                 QueryShape2D::Box { half_extents },
                 origin,
                 angle,
@@ -461,6 +480,116 @@ pub unsafe extern "C" fn acacia_physics2d_point_inside(
         match hits {
             Some(hits) => write_iter(out, hits.into_iter().map(overlap_to_ffi)) as i32,
             None => 0,
+        }
+    })
+}
+
+/// Cast a 2D query shape along a direction and return the closest hit.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_physics2d_shapecast(
+    world_id: u32,
+    shape: FfiQueryShape2DFfi,
+    origin: FfiVec2,
+    angle: f32,
+    direction: FfiVec2,
+    max_dist: f32,
+    query: FfiPhysicsQuery2DFfi,
+    out_hit: Out<'_, FfiRaycastHit2DFfi>,
+) -> FfiBool {
+    acacia_scripting_core::abi::guard(|| {
+        if out_hit.is_null() {
+            report("out_hit", ArgError::Null { len: None });
+            return FfiBool::FALSE;
+        }
+        let shape = match query_shape_2d_from_ffi(shape) {
+            Ok(value) => value,
+            Err(_) => return FfiBool::FALSE,
+        };
+        let origin = match require_finite_vec2(Vec2::from(origin), "shapecast origin") {
+            Ok(value) => value,
+            Err(_) => return FfiBool::FALSE,
+        };
+        if !angle.is_finite() {
+            set_last_error("shapecast angle must be finite");
+            return FfiBool::FALSE;
+        }
+        let direction = match require_non_zero_vec2(Vec2::from(direction), "shapecast direction") {
+            Ok(value) => value,
+            Err(_) => return FfiBool::FALSE,
+        };
+        let max_dist = match require_non_negative(max_dist, "max distance") {
+            Ok(value) => value,
+            Err(_) => return FfiBool::FALSE,
+        };
+        if validate_query_2d(query).is_err() {
+            return FfiBool::FALSE;
+        }
+        let result = with_physics_world(world_id, |world, pw| {
+            let q = match query_from_ffi(world, query) {
+                Ok(value) => value,
+                Err(_) => return None,
+            };
+            pw.shape_cast(shape, origin, angle, direction, max_dist, q)
+        });
+        if let Some(Some(hit)) = result {
+            out_hit.write(hit_to_ffi(hit));
+            FfiBool::TRUE
+        } else {
+            FfiBool::FALSE
+        }
+    })
+}
+
+/// Compute the minimal translation pushing a 2D query shape out of overlapping
+/// colliders.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_physics2d_depenetration(
+    world_id: u32,
+    shape: FfiQueryShape2DFfi,
+    origin: FfiVec2,
+    angle: f32,
+    skin_width: f32,
+    query: FfiPhysicsQuery2DFfi,
+    out_push: Out<'_, FfiVec2>,
+) -> StatusCode {
+    acacia_scripting_core::abi::guard(|| {
+        if out_push.is_null() {
+            return report("out_push", ArgError::Null { len: None });
+        }
+        let shape = match query_shape_2d_from_ffi(shape) {
+            Ok(value) => value,
+            Err(status) => return status,
+        };
+        let origin = match require_finite_vec2(Vec2::from(origin), "depenetration origin") {
+            Ok(value) => value,
+            Err(status) => return status,
+        };
+        if !angle.is_finite() {
+            set_last_error("depenetration angle must be finite");
+            return StatusCode::InvalidArgument;
+        }
+        let skin_width = match require_non_negative(skin_width, "depenetration skin width") {
+            Ok(value) => value,
+            Err(status) => return status,
+        };
+        if let Err(status) = validate_query_2d(query) {
+            return status;
+        }
+        let result = with_physics_world(world_id, |world, pw| {
+            let filter = match query_from_ffi(world, query) {
+                Ok(value) => value,
+                Err(_) => return None,
+            };
+            Some(pw.depenetration(shape, origin, angle, skin_width, filter))
+        });
+        match result {
+            Some(Some(push)) => {
+                out_push.write(push.into());
+                StatusCode::Ok
+            }
+            _ => StatusCode::InternalError,
         }
     })
 }

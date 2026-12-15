@@ -186,7 +186,7 @@ pub trait PhysicsBackend3D: Send + Sync {
 
     /// Cast a shape with rotation and a query filter and return the first hit.
     #[allow(clippy::too_many_arguments)]
-    fn shapecast(
+    fn shape_cast(
         &self,
         shape: &QueryShape3D,
         origin: Vec3,
