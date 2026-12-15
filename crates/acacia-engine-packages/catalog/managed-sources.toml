@@ -730,7 +730,7 @@ files = [
   "Navigation3D/NavMeshSurface3D.cs",
   "Enablement/NavMeshSurface3D.g.cs",
   "Navigation3D/NavPath3D.cs",
-  "OffMeshLinkData.cs",
+  "Navigation3D/OffMeshLink.cs",
 ]
 
 [[projects.groups]]

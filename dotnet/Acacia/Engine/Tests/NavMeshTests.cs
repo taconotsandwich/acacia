@@ -78,17 +78,21 @@ public class NavMeshTests
     }
 
     [Fact]
-    public void OffMeshLinkData_Constructor_Roundtrip()
+    public void OffMeshLink_Constructor_Roundtrip()
     {
-        var link = new OffMeshLinkData(
+        var link = new OffMeshLink(
             new Vector3(1, 2, 3),
             new Vector3(4, 5, 6),
-            "Jump",
-            bidirectional: true);
-        Assert.Equal(new Vector3(1, 2, 3), link.StartPosition);
-        Assert.Equal(new Vector3(4, 5, 6), link.EndPosition);
+            bidirectional: true,
+            area: 3,
+            width: 0.75f,
+            tag: "Jump");
+        Assert.Equal(new Vector3(1, 2, 3), link.Start);
+        Assert.Equal(new Vector3(4, 5, 6), link.End);
+        Assert.True(link.Bidirectional);
+        Assert.Equal((byte)3, link.Area);
+        Assert.Equal(0.75f, link.Width);
         Assert.Equal("Jump", link.Tag);
-        Assert.True(link.IsBidirectional);
     }
 
     [Fact]
@@ -218,6 +222,7 @@ public class NavMeshTests
             (typeof(ObstacleShape3D), "Acacia.Engine.Navigation3D"),
             (typeof(NavMeshObstacle3D), "Acacia.Engine.Navigation3D"),
             (typeof(NavMeshSurface3D), "Acacia.Engine.Navigation3D"),
+            (typeof(OffMeshLink), "Acacia.Engine.Navigation3D"),
         };
         var engineAssembly = typeof(NavAreaCosts).Assembly;
 
@@ -226,6 +231,8 @@ public class NavMeshTests
             Assert.Equal(expectedNamespace, type.Namespace);
             Assert.Null(engineAssembly.GetType($"Acacia.Engine.{type.Name}", throwOnError: false));
         }
+
+        Assert.Null(engineAssembly.GetType("Acacia.Engine.OffMeshLinkData", throwOnError: false));
 
         Assert.Null(engineAssembly.GetType("Acacia.Engine.Navigation.NavMesh", throwOnError: false));
         Assert.Null(engineAssembly.GetType("Acacia.Engine.Navigation.NavMeshDebug3D", throwOnError: false));
@@ -258,7 +265,7 @@ public class NavMeshTests
         Assert.NotNull(t.GetProperty("HasPath"));
         Assert.NotNull(t.GetProperty("PathPending"));
         Assert.NotNull(t.GetProperty("IsOnOffMeshLink"));
-        Assert.NotNull(t.GetProperty("CurrentOffMeshLink"));
+        Assert.Equal(typeof(OffMeshLink?), t.GetProperty("CurrentOffMeshLink")?.PropertyType);
         Assert.NotNull(t.GetProperty("HasReachedDestination"));
         Assert.NotNull(t.GetProperty("Destination"));
         Assert.NotNull(t.GetProperty("PathGeneration"));
@@ -357,15 +364,13 @@ public class NavMeshTests
     }
 
     [Fact]
-    public void OffMeshLinkData_Tag_Roundtrip_For_Jump()
+    public void OffMeshLink_Tag_Roundtrip_For_Jump()
     {
-        // EnemyAI example pattern: agents check the tag string to
-        // dispatch to a specific traversal animation.
-        var link = new OffMeshLinkData(
+        var link = new OffMeshLink(
             new Vector3(0, 0, 0),
             new Vector3(5, 0, 0),
-            "jump",
-            bidirectional: false);
+            bidirectional: false,
+            tag: "jump");
         Assert.Equal("jump", link.Tag);
     }
 }

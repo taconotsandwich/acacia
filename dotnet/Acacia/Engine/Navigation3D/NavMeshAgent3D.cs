@@ -160,13 +160,13 @@ public sealed partial class NavMeshAgent3D : Component3D
         nameof(IsOnOffMeshLink));
 
     /// <summary>
-    /// The currently active off-mesh link information. Returns <c>default</c>
+    /// The currently active off-mesh link information. Returns <c>null</c>
     /// when <see cref="IsOnOffMeshLink"/> is false. Includes the link's
     /// gameplay-defined tag (e.g. <c>"jump"</c>, <c>"ladder"</c>) so
     /// triggers can dispatch on traversal kind.
     /// </summary>
     [HideInInspector]
-    public OffMeshLinkData CurrentOffMeshLink
+    public OffMeshLink? CurrentOffMeshLink
     {
         get
         {
@@ -175,7 +175,7 @@ public sealed partial class NavMeshAgent3D : Component3D
                 FfiOffMeshLinkData data;
                 byte ok = NativeMethods.acacia_nav_agent3d_get_current_off_mesh_link(Entity.Inner, (IntPtr)(&data));
                 if (!NavigationGuards.ReadBoolByte(ok, nameof(CurrentOffMeshLink)))
-                    return default;
+                    return null;
                 string tag = string.Empty;
                 if (data.TagLen > 0)
                 {
@@ -194,11 +194,13 @@ public sealed partial class NavMeshAgent3D : Component3D
                             tag = RuntimeReferenceGuards.StrictUtf8.GetString(buf, 0, written);
                     }
                 }
-                return new OffMeshLinkData(
+                return new OffMeshLink(
                     new Vector3(data.Start.X, data.Start.Y, data.Start.Z),
                     new Vector3(data.End.X, data.End.Y, data.End.Z),
-                    tag,
-                    NavigationGuards.ReadBoolByte(data.Bidirectional, nameof(CurrentOffMeshLink)));
+                    NavigationGuards.ReadBoolByte(data.Bidirectional, nameof(CurrentOffMeshLink)),
+                    data.Area,
+                    data.Width,
+                    tag);
             }
         }
     }

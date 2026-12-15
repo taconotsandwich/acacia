@@ -75,62 +75,64 @@ public class NavMeshStressTests
     }
 
     // ---------------------------------------------------------------------
-    // OffMeshLinkData tag round-trip
+    // OffMeshLink tag round-trip
     // ---------------------------------------------------------------------
 
     [Fact]
-    public void OffMeshLinkData_Long_Tag_Round_Trips_Verbatim_On_Managed_Side()
+    public void OffMeshLink_Long_Tag_Round_Trips_Verbatim_On_Managed_Side()
     {
-        // The managed struct just stores the string; truncation happens on
-        // the native side when the tag is read back. On the C# side any
-        // length round-trips.
         var longTag = new string('x', 2048);
-        var link = new OffMeshLinkData(Vector3.Zero, Vector3.One, longTag, false);
+        var link = new OffMeshLink(Vector3.Zero, Vector3.One, bidirectional: false, tag: longTag);
         Assert.Equal(2048, link.Tag.Length);
         Assert.Equal(longTag, link.Tag);
     }
 
     [Fact]
-    public void OffMeshLinkData_Empty_Tag_Round_Trips()
+    public void OffMeshLink_Empty_Tag_Round_Trips()
     {
-        var link = new OffMeshLinkData(Vector3.Zero, Vector3.One, string.Empty, true);
+        var link = new OffMeshLink(Vector3.Zero, Vector3.One, bidirectional: true, tag: string.Empty);
         Assert.Equal(string.Empty, link.Tag);
-        Assert.True(link.IsBidirectional);
+        Assert.True(link.Bidirectional);
     }
 
     [Fact]
-    public void OffMeshLinkData_Null_Tag_Is_Not_Allowed()
+    public void OffMeshLink_Null_Tag_Is_Not_Allowed()
     {
-        Assert.Throws<ArgumentNullException>(() => new OffMeshLinkData(Vector3.Zero, Vector3.One, null!, false));
+        Assert.Throws<ArgumentNullException>(() =>
+            new OffMeshLink(Vector3.Zero, Vector3.One, bidirectional: false, tag: null!));
     }
 
     [Fact]
-    public void OffMeshLinkData_Non_Ascii_Tag_Encodes_As_Utf8()
+    public void OffMeshLink_Non_Ascii_Tag_Encodes_As_Utf8()
     {
-        // Tags are utf-8 strings. The managed struct stores the
-        // managed string; native marshalling uses UTF8 encoding on
-        // (de)serialization. Round-trip on the managed side preserves the
-        // unicode codepoints.
         var tag = "ladderé中文";
-        var link = new OffMeshLinkData(Vector3.Zero, Vector3.One, tag, false);
+        var link = new OffMeshLink(Vector3.Zero, Vector3.One, bidirectional: false, tag: tag);
         Assert.Equal(tag, link.Tag);
         var utf8 = Encoding.UTF8.GetBytes(tag);
         Assert.Equal(utf8.Length, Encoding.UTF8.GetByteCount(link.Tag));
     }
 
     [Fact]
-    public void OffMeshLinkData_With_NonFinite_Positions_Throws()
+    public void OffMeshLink_With_Invalid_Inputs_Throws()
     {
-        Assert.Throws<ArgumentOutOfRangeException>(() => new OffMeshLinkData(
+        Assert.Throws<ArgumentOutOfRangeException>(() => new OffMeshLink(
             new Vector3(float.NaN, 0f, 0f),
             Vector3.Zero,
-            "weird",
-            false));
-        Assert.Throws<ArgumentOutOfRangeException>(() => new OffMeshLinkData(
+            bidirectional: false,
+            tag: "weird"));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new OffMeshLink(
             Vector3.Zero,
             new Vector3(float.PositiveInfinity, 0f, 0f),
-            "weird",
-            false));
+            bidirectional: false,
+            tag: "weird"));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new OffMeshLink(
+            Vector3.Zero,
+            Vector3.One,
+            width: 0f));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new OffMeshLink(
+            Vector3.Zero,
+            Vector3.One,
+            area: 64));
     }
 
     // ---------------------------------------------------------------------
@@ -272,12 +274,14 @@ public class NavMeshStressTests
     }
 
     [Fact]
-    public void OffMeshLinkData_Constructor_With_All_Zero_Inputs_Defaults_Cleanly()
+    public void OffMeshLink_Constructor_With_Zero_Positions_Defaults_Cleanly()
     {
-        var link = new OffMeshLinkData(default, default, string.Empty, false);
-        Assert.Equal(Vector3.Zero, link.StartPosition);
-        Assert.Equal(Vector3.Zero, link.EndPosition);
+        var link = new OffMeshLink(default, default);
+        Assert.Equal(Vector3.Zero, link.Start);
+        Assert.Equal(Vector3.Zero, link.End);
+        Assert.False(link.Bidirectional);
+        Assert.Equal((byte)2, link.Area);
+        Assert.Equal(0.5f, link.Width);
         Assert.Equal(string.Empty, link.Tag);
-        Assert.False(link.IsBidirectional);
     }
 }

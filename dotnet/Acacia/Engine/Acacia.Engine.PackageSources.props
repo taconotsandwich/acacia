@@ -638,7 +638,7 @@
     <Compile Include="Navigation3D/NavMeshSurface3D.cs" />
     <Compile Include="Enablement/NavMeshSurface3D.g.cs" />
     <Compile Include="Navigation3D/NavPath3D.cs" />
-    <Compile Include="OffMeshLinkData.cs" />
+    <Compile Include="Navigation3D/OffMeshLink.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_NETWORKING;'))))">
     <Compile Include="Networking/NetworkFfiTypes.cs" />
