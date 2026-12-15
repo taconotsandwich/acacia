@@ -6,7 +6,7 @@ use acacia_core::AssetState;
 use acacia_core::{AssetId, Entity};
 use acacia_loader::{AssetServer, Handle};
 use acacia_node::node_component::expect_table;
-use acacia_node::{NodeComponent, NodeComponentDescriptor, NodeComponentRegistry, NodeError};
+use acacia_node::{NodeComponent, NodeComponentDescriptor, NodeComponentRegistry, NodeDimension, NodeError};
 use acacia_ui_core::CompiledUiDocument;
 use acacia_ui_mount::{RenderMode, TextRenderer, UICanvas};
 use acacia_window::WindowId;
@@ -50,22 +50,12 @@ fn validate_target_camera(world: &acacia_ecs::World, target_camera: Entity) -> R
 }
 
 fn validate_world_placement(world: &acacia_ecs::World, placement: Entity) -> Result<(), NodeError> {
-    #[cfg(not(any(feature = "dimension-2d", feature = "dimension-3d")))]
-    let _ = (world, placement);
-    #[cfg(feature = "dimension-2d")]
-    if world
-        .get_component::<acacia_ecs::transform2d::LocalTransform2D>(placement)
-        .is_some()
-    {
-        return Ok(());
+    match acacia_node::node_dimension(world, placement) {
+        Some(NodeDimension::D2 | NodeDimension::D3) => Ok(()),
+        Some(NodeDimension::General) | None => Err(ui_canvas_deserialize_error(
+            "WorldPlacement must reference a 2D or 3D node",
+        )),
     }
-    #[cfg(feature = "dimension-3d")]
-    if world.get_component::<acacia_ecs::LocalTransform3D>(placement).is_some() {
-        return Ok(());
-    }
-    Err(ui_canvas_deserialize_error(
-        "WorldPlacement must reference a node in an enabled dimension",
-    ))
 }
 
 fn validate_target_window(world: &acacia_ecs::World, target_window: WindowId) -> Result<WindowId, NodeError> {
