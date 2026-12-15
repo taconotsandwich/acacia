@@ -27,7 +27,7 @@ impl Bakes {
 }
 
 impl LiveRouteServices for Bakes {
-    fn start_navmesh_bake(&self, bake: NavBakeRequest) -> Option<EditorJobId> {
+    fn start_nav_mesh_bake(&self, bake: NavBakeRequest) -> Option<EditorJobId> {
         self.started.borrow_mut().push(bake);
         self.running.then(|| EditorJobId::from_u64(7))
     }

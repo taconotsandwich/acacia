@@ -3,12 +3,12 @@ use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver, TryRecvError};
 
 use acacia_editor::host::{NavBakeRequest, nav_bake_message, nav_bake_report_value};
-use acacia_editor::play::{NavBakeReport, bake_navmesh_in_new_child};
+use acacia_editor::play::{NavBakeReport, bake_nav_mesh_in_new_child};
 use acacia_editor::session::{
     EditorCommandErrorKind, EditorJobId, EditorJobKind, EditorJobOperation, EditorJobRequest, EditorSession,
 };
 
-pub(crate) type NavmeshBaker = Arc<dyn Fn(NavBakeRequest) -> Result<NavBakeReport, String> + Send + Sync>;
+pub(crate) type NavMeshBaker = Arc<dyn Fn(NavBakeRequest) -> Result<NavBakeReport, String> + Send + Sync>;
 
 struct Active {
     id: EditorJobId,
@@ -18,7 +18,7 @@ struct Active {
 /// Navmesh bakes, one at a time, each on a thread that waits on a play child of
 /// its own. The rest keep their jobs queued.
 pub(crate) struct NavigationBakes {
-    baker: NavmeshBaker,
+    baker: NavMeshBaker,
     waiting: VecDeque<(EditorJobId, NavBakeRequest)>,
     active: Option<Active>,
 }
@@ -26,14 +26,14 @@ pub(crate) struct NavigationBakes {
 impl Default for NavigationBakes {
     fn default() -> Self {
         Self::with_baker(Arc::new(|bake| {
-            bake_navmesh_in_new_child(&bake.vertices, &bake.indices, &bake.params)
+            bake_nav_mesh_in_new_child(&bake.vertices, &bake.indices, &bake.params)
                 .map_err(|error| format!("Navmesh bake failed: {error}"))
         }))
     }
 }
 
 impl NavigationBakes {
-    pub(crate) fn with_baker(baker: NavmeshBaker) -> Self {
+    pub(crate) fn with_baker(baker: NavMeshBaker) -> Self {
         Self {
             baker,
             waiting: VecDeque::new(),

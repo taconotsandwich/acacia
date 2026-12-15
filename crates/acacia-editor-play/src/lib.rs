@@ -76,7 +76,7 @@ pub use input::{
 };
 pub use input_diff::{PlayInputDiff, PlayInputMirror, PlayInputQuery, PlayInputTracker};
 pub use nav_bake::{NavBakeParams, NavBakeReport};
-pub use play_child::{PlayChild, bake_navmesh_in_new_child};
+pub use play_child::{PlayChild, bake_nav_mesh_in_new_child};
 pub use text_input::PlayTextInput;
 pub use world_diff::{PlayWorldDiff, PlayWorldMirror, PlayWorldQuery, PlayWorldTracker, PlayWorldView};
 

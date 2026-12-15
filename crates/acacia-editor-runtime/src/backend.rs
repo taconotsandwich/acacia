@@ -12,7 +12,7 @@ use acacia_node::{NodeData, NodeFile};
 use acacia_scripting_ffi::ffi::debug::set_current_frame;
 
 use super::{
-    RuntimePlayBackend, failed_loads, live_world, logs, navmesh, node_hierarchy, offscreen_render, play_ui, presenter,
+    RuntimePlayBackend, failed_loads, live_world, logs, nav_mesh, node_hierarchy, offscreen_render, play_ui, presenter,
     project_config, script_command, script_reload, session_extension, world_node,
 };
 
@@ -259,13 +259,13 @@ impl PlayModeBackend for RuntimePlayBackend {
         offscreen_render::render_frame(node_file, project_root, width, height, output)
     }
 
-    fn bake_navmesh(
+    fn bake_nav_mesh(
         &mut self,
         vertices: &[f32],
         indices: &[u32],
         params: &NavBakeParams,
     ) -> Result<NavBakeReport, PlayError> {
-        navmesh::bake(vertices, indices, params)
+        nav_mesh::bake(vertices, indices, params)
     }
 
     /// The player settings' target frame rate. A rate that is not positive

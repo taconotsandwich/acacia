@@ -36,7 +36,7 @@ mod logs;
 // In-process plugin loading: the only path that needs the script ABI.
 #[cfg(feature = "native-play")]
 mod native_play;
-pub mod navmesh;
+pub mod nav_mesh;
 mod node_hierarchy;
 mod offscreen_render;
 pub mod play_setup;

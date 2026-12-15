@@ -53,7 +53,7 @@ pub(super) fn query(
 pub trait LiveRouteServices {
     /// Start a navmesh bake in a play child of its own, or `None` once the
     /// editor's background work has shut down.
-    fn start_navmesh_bake(&self, bake: NavBakeRequest) -> Option<EditorJobId>;
+    fn start_nav_mesh_bake(&self, bake: NavBakeRequest) -> Option<EditorJobId>;
     /// Ask the managed editor tool query `callback` with `request`: what the
     /// tool answered, or why it could not answer.
     fn managed_tool_query(&self, callback: &str, request: &EditorHostRequest) -> Result<EditorHostValue, String>;

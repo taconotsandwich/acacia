@@ -49,7 +49,7 @@ const FALLIBLE_RESPONSES: [fn(PlayError) -> Response; 9] = [
     |error| Response::UiCanvasSnapshots(Err(error)),
     |error| Response::InputState(Err(error)),
     |error| Response::RenderFrame(Err(error)),
-    |error| Response::BakeNavmesh(Err(error)),
+    |error| Response::BakeNavMesh(Err(error)),
     |error| Response::ReloadScripts(Err(error)),
     |error| Response::NodeIds(Err(error)),
 ];
@@ -154,7 +154,7 @@ fn error_of(response: Response) -> PlayError {
         | Response::InputState(Err(error))
         | Response::NodeIds(Err(error))
         | Response::RenderFrame(Err(error))
-        | Response::BakeNavmesh(Err(error))
+        | Response::BakeNavMesh(Err(error))
         | Response::ReloadScripts(Err(error)) => error,
         other => panic!("expected a failed response, got {other:?}"),
     }
@@ -316,7 +316,7 @@ fn injection_requests_round_trip() {
 }
 
 #[test]
-fn navmesh_bake_request_round_trips_geometry_and_parameters() {
+fn nav_mesh_bake_request_round_trips_geometry_and_parameters() {
     let params = NavBakeParams {
         cell_size: Some(0.25),
         cell_height: Some(0.125),
@@ -327,12 +327,12 @@ fn navmesh_bake_request_round_trips_geometry_and_parameters() {
         two_sided_surfaces: Some(true),
     };
 
-    match round_trip_request(Request::BakeNavmesh {
+    match round_trip_request(Request::BakeNavMesh {
         vertices: vec![0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0],
         indices: vec![0, 1, 2],
         params: params.clone(),
     }) {
-        Request::BakeNavmesh {
+        Request::BakeNavMesh {
             vertices,
             indices,
             params: decoded,
@@ -344,12 +344,12 @@ fn navmesh_bake_request_round_trips_geometry_and_parameters() {
         other => panic!("expected a bake request, got {other:?}"),
     }
 
-    match round_trip_request(Request::BakeNavmesh {
+    match round_trip_request(Request::BakeNavMesh {
         vertices: Vec::new(),
         indices: Vec::new(),
         params: NavBakeParams::default(),
     }) {
-        Request::BakeNavmesh { params, .. } => assert_eq!(
+        Request::BakeNavMesh { params, .. } => assert_eq!(
             params,
             NavBakeParams::default(),
             "unset bake parameters must stay unset"
@@ -544,8 +544,8 @@ fn render_and_bake_responses_round_trip() {
         bounds_min: [-1.0, 0.0, -1.0],
         bounds_max: [1.0, 2.0, 1.0],
     };
-    match round_trip_response(Response::BakeNavmesh(Ok(report.clone()))) {
-        Response::BakeNavmesh(Ok(decoded)) => assert_eq!(decoded, report),
+    match round_trip_response(Response::BakeNavMesh(Ok(report.clone()))) {
+        Response::BakeNavMesh(Ok(decoded)) => assert_eq!(decoded, report),
         other => panic!("expected a bake report, got {other:?}"),
     }
 }

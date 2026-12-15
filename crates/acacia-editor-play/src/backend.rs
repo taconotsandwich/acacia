@@ -148,7 +148,7 @@ pub trait PlayModeBackend: std::fmt::Debug {
     ///
     /// The default implementation reports that baking is unsupported, so
     /// observe-only backends and test doubles need not implement it.
-    fn bake_navmesh(
+    fn bake_nav_mesh(
         &mut self,
         vertices: &[f32],
         indices: &[u32],

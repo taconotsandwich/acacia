@@ -225,15 +225,15 @@ impl<B: PlayModeBackend> PlayModeBackend for Recording<B> {
         result
     }
 
-    fn bake_navmesh(
+    fn bake_nav_mesh(
         &mut self,
         vertices: &[f32],
         indices: &[u32],
         params: &NavBakeParams,
     ) -> Result<NavBakeReport, PlayError> {
-        let result = self.backend.bake_navmesh(vertices, indices, params);
+        let result = self.backend.bake_nav_mesh(vertices, indices, params);
         self.note(
-            format!("bake_navmesh({} vertices, {} indices)", vertices.len(), indices.len()),
+            format!("bake_nav_mesh({} vertices, {} indices)", vertices.len(), indices.len()),
             payload(&result),
         );
         result

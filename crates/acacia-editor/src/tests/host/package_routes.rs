@@ -9,7 +9,7 @@ const PACKAGE: &str = "acacia-live-route-test";
 struct NoServices;
 
 impl LiveRouteServices for NoServices {
-    fn start_navmesh_bake(&self, _bake: NavBakeRequest) -> Option<EditorJobId> {
+    fn start_nav_mesh_bake(&self, _bake: NavBakeRequest) -> Option<EditorJobId> {
         None
     }
 
