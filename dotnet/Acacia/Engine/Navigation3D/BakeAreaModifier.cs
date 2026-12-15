@@ -108,6 +108,20 @@ public readonly struct BakeAreaModifier : IEquatable<BakeAreaModifier>
     {
     }
 
+    /// <summary>
+    /// Construct an axis-aligned box area modifier covering <c>[min, max]</c>.
+    /// </summary>
+    public static BakeAreaModifier FromBounds(Vector3 min, Vector3 max, byte areaId)
+    {
+        NavigationGuards.RequireFinite(min, nameof(min));
+        NavigationGuards.RequireFinite(max, nameof(max));
+        Vector3 lo = Vector3.Min(min, max);
+        Vector3 hi = Vector3.Max(min, max);
+        Vector3 halfExtents = (hi - lo) * 0.5f;
+        Vector3 center = (lo + hi) * 0.5f;
+        return new BakeAreaModifier(areaId, AreaModifierShape.Box(halfExtents), center, Quaternion.Identity);
+    }
+
     internal void Validate(string name)
     {
         NavigationGuards.RequireAreaIndex(Area, name);

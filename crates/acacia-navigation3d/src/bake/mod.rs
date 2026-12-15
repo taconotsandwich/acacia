@@ -107,6 +107,22 @@ pub struct BakeAreaModifier {
     pub transform_rot: Quat,
 }
 
+impl BakeAreaModifier {
+    /// Construct an axis-aligned box area modifier covering `[min, max]`.
+    pub fn from_bounds(min: Vec3, max: Vec3, area_id: u8) -> Self {
+        let lo = min.min(max);
+        let hi = min.max(max);
+        Self {
+            area: area_id,
+            shape: AreaModifierShape::Box {
+                half_extents: (hi - lo) * 0.5,
+            },
+            transform_pos: (lo + hi) * 0.5,
+            transform_rot: Quat::IDENTITY,
+        }
+    }
+}
+
 /// Bake-time parameters controlling voxelization granularity, region size,
 /// and detail mesh accuracy. Defaults follow the Recast reference values.
 #[derive(Clone, Debug, PartialEq)]
