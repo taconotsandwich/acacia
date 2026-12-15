@@ -31,7 +31,7 @@ Package: `acacia-core`. Zone: runtime.
 | `parallel`, `teardown`, `behavior` | `DeclaredScriptNode` and `install_declared_script_nodes`; the despawn observer; `Behaviors`, `pump_behaviors`, `install_behavior_systems` |
 | `methods`, `rpc`, `replication` | `invoke_native_method` for timeline clips; `ScriptRpcMethods` and `invoke_native_rpc`; `script_field_metadata`, the canonical C# field metadata |
 | `ui` | Per-canvas `UiPresentation` (`ScriptCtx::ui_presentation`), bound script methods (`UiListener`) and their per-world callback table for the linked Rust image |
-| `manifest_json`, `editor`, `diagnostics`, `profiler`, `reference` | Manifest renderers; `EDITOR_DECLARATIONS`, `EDITOR_CALLBACKS`; `install_fault_observer`; `Profiler`; `NodeRef` |
+| `manifest_json`, `editor`, `diagnostics`, `profiler`, `reference` | Manifest renderers; `EDITOR_DECLARATIONS`, `EDITOR_CALLBACKS`; `install_fault_observer`; `Profiler`; `NodeRef`, `NodePath` |
 
 ## Key types
 
