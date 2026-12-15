@@ -13,7 +13,7 @@ pub enum EditorBuildPlanError {
     EmptySelection,
     #[error("custom editor package selection must name at least one package")]
     EmptyCustomSelection,
-    #[error(transparent)]
+    #[error("{0}")]
     Profile(#[from] EditorBuildProfileError),
 }
 

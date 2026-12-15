@@ -94,11 +94,11 @@ impl From<String> for PlayImageBuildError {
 
 #[derive(Debug, thiserror::Error)]
 pub enum PlayImageError {
-    #[error(transparent)]
+    #[error("{0}")]
     Manifest(#[from] ManifestError),
-    #[error(transparent)]
+    #[error("{0}")]
     NativePlugin(#[from] NativePluginError),
-    #[error(transparent)]
+    #[error("{0}")]
     Io(#[from] io::Error),
     #[error("read project Play image {}: {source}", path.display())]
     ReadReceipt {
@@ -106,7 +106,7 @@ pub enum PlayImageError {
         #[source]
         source: io::Error,
     },
-    #[error(transparent)]
+    #[error("{0}")]
     Json(#[from] serde_json::Error),
     #[error("project Play image build features or packages changed; rebuild the Play image")]
     InputsChanged,

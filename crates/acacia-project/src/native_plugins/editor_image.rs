@@ -15,27 +15,27 @@ use crate::{
 
 #[derive(Debug, thiserror::Error)]
 pub enum EditorImageError {
-    #[error(transparent)]
+    #[error("{0}")]
     Manifest(#[from] ManifestError),
-    #[error(transparent)]
+    #[error("{0}")]
     Workspace(#[from] ProjectWorkspaceError),
-    #[error(transparent)]
+    #[error("{0}")]
     Io(#[from] io::Error),
-    #[error(transparent)]
+    #[error("{0}")]
     Json(#[from] serde_json::Error),
-    #[error(transparent)]
+    #[error("{0}")]
     TomlDeserialize(#[from] toml::de::Error),
-    #[error(transparent)]
+    #[error("{0}")]
     TomlSerialize(#[from] toml::ser::Error),
-    #[error(transparent)]
+    #[error("{0}")]
     Process(#[from] acacia_process_supervisor::ProcessRunError),
-    #[error(transparent)]
+    #[error("{0}")]
     Capture(#[from] acacia_engine_identity::capture::CaptureError),
-    #[error(transparent)]
+    #[error("{0}")]
     Toolchain(#[from] acacia_engine_identity::toolchain::ToolchainError),
-    #[error(transparent)]
+    #[error("{0}")]
     Declarations(#[from] acacia_script_manifest::editor::DeclarationError),
-    #[error(transparent)]
+    #[error("{0}")]
     NativePlugin(#[from] super::NativePluginError),
     #[error("{0}")]
     EngineSource(#[from] super::EngineSourceError),

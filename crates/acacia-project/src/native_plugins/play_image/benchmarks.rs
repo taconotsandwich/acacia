@@ -12,7 +12,7 @@ use crate::{manifest::ProjectManifest, native_plugins::resolve_native_plugins};
 
 #[derive(Debug, thiserror::Error)]
 pub enum PlayImageBenchmarkError {
-    #[error(transparent)]
+    #[error("{0}")]
     Io(#[from] io::Error),
     #[error("create retained source {}: {source}", path.display())]
     CreateRetainedSource {
@@ -20,13 +20,13 @@ pub enum PlayImageBenchmarkError {
         #[source]
         source: io::Error,
     },
-    #[error(transparent)]
+    #[error("{0}")]
     Json(#[from] serde_json::Error),
-    #[error(transparent)]
+    #[error("{0}")]
     Capture(#[from] capture::CaptureError),
-    #[error(transparent)]
+    #[error("{0}")]
     Toolchain(#[from] acacia_engine_identity::toolchain::ToolchainError),
-    #[error(transparent)]
+    #[error("{0}")]
     Utf8(#[from] std::str::Utf8Error),
     #[error("{0}")]
     EngineSource(#[from] EngineSourceError),

@@ -27,9 +27,9 @@ pub enum EngineSourceError {
     BenchmarkRootAlreadyConfigured,
     #[error("engine workspace directory is missing")]
     MissingWorkspaceDir,
-    #[error(transparent)]
+    #[error("{0}")]
     Io(#[from] io::Error),
-    #[error(transparent)]
+    #[error("{0}")]
     Capture(#[from] capture::CaptureError),
     #[error(
         "the editor was built from {compiled}, but its engine source at {} is now {actual}; \

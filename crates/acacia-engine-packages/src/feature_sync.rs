@@ -39,13 +39,13 @@ pub enum FeatureSyncError {
     },
     #[error("{} [features] is not a table", path.display())]
     FeaturesNotTable { path: PathBuf },
-    #[error(transparent)]
+    #[error("{0}")]
     Workspace(#[from] CargoWorkspaceError),
-    #[error(transparent)]
+    #[error("{0}")]
     ManagedSources(#[from] ManagedSourceError),
-    #[error(transparent)]
+    #[error("{0}")]
     BuildPlan(#[from] EditorBuildPlanError),
-    #[error(transparent)]
+    #[error("{0}")]
     Profile(#[from] EditorBuildProfileError),
     #[error("{} is not a workspace member", path.display())]
     MemberManifestNotFound { path: PathBuf },
