@@ -143,6 +143,15 @@ gpu-animation-morph-target:
 gpu-render3d-mesh-lightmap-uv:
     cargo test -p acacia-render3d --lib gpu_mesh::tests::lightmap_uv::lightmap_uvs_upload_in_the_canonical_surface_stream --locked -- --exact
 
+# culling, instance table and mesh pool buffers on a real device
+[private, group("gpu")]
+[metadata("id=gpu.render3d-resources", "timeout=300", "host=per-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "any")]
+[env("LP_NUM_THREADS", "0")]
+gpu-render3d-resources:
+    cargo test -p acacia-render3d --lib --locked -- --exact gpu_cull::tests::gpu_cull_indirect_args_buffer_has_indirect_and_storage_usages instance_table::tests::initialize_gpu_rebinds_changed_layout_and_propagates_errors mesh_pool::tests::ensure_vertices_accepts_copy_src_and_rejects_missing_copy_src
+
 
 # Check per-frame render pass contracts.
 [private, group("gpu")]

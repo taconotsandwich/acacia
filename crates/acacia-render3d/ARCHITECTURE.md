@@ -141,7 +141,8 @@ Package: `acacia-rendering3d`. Zone: runtime.
   `shader_registry` (`shader-authoring`).
 - `benches/frame_preparation.rs`: skinning, morph inputs, `InstanceTable` sync.
 - Steps: `breadth.acacia-render3d`, `breadth.acacia-render3d.shader`,
-  `gpu.render3d-mesh-lightmap-uv`, `isolation.runtime-render3d-build`.
+  `gpu.render3d-mesh-lightmap-uv`, `gpu.render3d-resources`,
+  `isolation.runtime-render3d-build`.
 
 ## Entry points
 

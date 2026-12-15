@@ -34,6 +34,15 @@ gpu-vfx-depth-collision:
 gpu-vfx-buffer-pool:
     cargo test -p acacia-vfx --lib gpu::buffers::tests:: --locked --
 
+# VFX compute dispatch with a dynamic offset on a real device
+[private, group("gpu")]
+[metadata("id=gpu.vfx-dispatch", "timeout=300", "host=per-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "any")]
+[env("LP_NUM_THREADS", "0")]
+gpu-vfx-dispatch:
+    cargo test -p acacia-vfx --lib render_gpu::tests::dispatch_executes_compute_pipeline_with_dynamic_offset --locked -- --exact
+
 # cloth GPU mesh-output tests: buffer lifetimes and the rebuilt vertices
 [private, group("gpu")]
 [metadata("id=gpu.cloth-mesh-output", "timeout=300", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest", "packages=acacia-cloth")]
