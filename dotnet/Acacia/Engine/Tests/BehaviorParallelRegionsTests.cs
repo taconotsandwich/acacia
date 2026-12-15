@@ -77,7 +77,7 @@ public class BehaviorParallelRegionsTests
         return builder.Build();
     }
 
-    private static GraphBuilder.FsmRegionBuilder AddRegion(
+    private static FsmRegionBuilder AddRegion(
         GraphBuilder builder,
         string region,
         string[] states,

@@ -92,14 +92,14 @@ public sealed class ScriptCollectionCodecTests
                 .Single().State);
         Assert.Equal(
             System.ComponentModel.EditorBrowsableState.Never,
-            typeof(AcaciaScript.AggregateFieldWriter).GetCustomAttributes(
+            typeof(AggregateFieldWriter).GetCustomAttributes(
                     typeof(System.ComponentModel.EditorBrowsableAttribute),
                     inherit: false)
                 .Cast<System.ComponentModel.EditorBrowsableAttribute>()
                 .Single().State);
         Assert.Equal(
             System.ComponentModel.EditorBrowsableState.Never,
-            typeof(AcaciaScript.AggregateFieldReader).GetCustomAttributes(
+            typeof(AggregateFieldReader).GetCustomAttributes(
                     typeof(System.ComponentModel.EditorBrowsableAttribute),
                     inherit: false)
                 .Cast<System.ComponentModel.EditorBrowsableAttribute>()
@@ -109,7 +109,7 @@ public sealed class ScriptCollectionCodecTests
                 System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static),
             method => method.Name.Contains("AggregateKey", StringComparison.Ordinal));
 
-        AcaciaScript.AggregateFieldWriter writer = AcaciaScript.BeginAggregateWrite();
+        AggregateFieldWriter writer = AcaciaScript.BeginAggregateWrite();
         writer.Write(0, -0.0f);
         writer.Write(0, float.NaN);
         writer.Write(13, "canonical");
@@ -118,7 +118,7 @@ public sealed class ScriptCollectionCodecTests
             AggregateWireHarness.Encode(-0.0f, float.NaN, "canonical"),
             payload);
 
-        AcaciaScript.AggregateFieldReader reader = AcaciaScript.BeginAggregateRead(payload);
+        AggregateFieldReader reader = AcaciaScript.BeginAggregateRead(payload);
         Assert.Equal(0.0f, reader.Read<float>(0));
         Assert.True(float.IsNaN(reader.Read<float>(0)));
         Assert.Equal("canonical", reader.Read<string>(13));

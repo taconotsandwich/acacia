@@ -335,8 +335,8 @@ public sealed partial class NetworkingIntegrationTests : IDisposable
 
     private static void SafeRegister<T>(
         ulong typeId,
-        NetTypeRegistry.EncodeDelegate<T> encode,
-        NetTypeRegistry.DecodeDelegate<T> decode)
+        EncodeDelegate<T> encode,
+        DecodeDelegate<T> decode)
         where T : struct, INetMessage
     {
         try

@@ -377,7 +377,7 @@ public abstract partial class AcaciaScript {
     /// little-endian <c>Int32</c> element count (<c>-1</c> for a null array)
     /// followed by each element's raw little-endian bytes.
     /// </summary>
-    private static byte[] EncodeArrayValuePayload<T>(T[]? value) where T : unmanaged
+    internal static byte[] EncodeArrayValuePayload<T>(T[]? value) where T : unmanaged
     {
         if (value == null)
             return ScriptReferenceWireEncoding.NullPayload();
@@ -400,7 +400,7 @@ public abstract partial class AcaciaScript {
     /// count (<c>-1</c> for a null array) followed by each element's length-prefixed
     /// UTF-8 bytes (a <c>-1</c> prefix for a null element).
     /// </summary>
-    private static byte[] EncodeStringArrayPayload(string[]? value)
+    internal static byte[] EncodeStringArrayPayload(string[]? value)
     {
         using var ms = new System.IO.MemoryStream();
         using var writer = new System.IO.BinaryWriter(ms);
@@ -422,7 +422,7 @@ public abstract partial class AcaciaScript {
         return ms.ToArray();
     }
 
-    private static byte[] EncodeAggregateSequence<T>(
+    internal static byte[] EncodeAggregateSequence<T>(
         System.Collections.Generic.IReadOnlyList<T>? value,
         Func<T, byte[]> encode)
     {

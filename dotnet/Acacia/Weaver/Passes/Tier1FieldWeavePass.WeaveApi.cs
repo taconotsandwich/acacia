@@ -88,17 +88,10 @@ public sealed partial class Tier1FieldWeavePass
                 module, "BeginAggregateReferenceWrite");
             BeginAggregateReferenceRead = ResolveScriptStaticMethod(
                 module, "BeginAggregateReferenceRead");
-            TypeDefinition scriptDefinition = ResolveEngineType(module, AcaciaScriptFullName, out _);
-            AggregateFieldWriterDef = scriptDefinition.NestedTypes.FirstOrDefault(
-                type => type.Name == "AggregateFieldWriter")
-                ?? throw new WeaverException(
-                    $"'{AcaciaScriptFullName}' has no nested AggregateFieldWriter type; the referenced " +
-                    "engine assembly is missing the aggregate weaving API.");
-            AggregateFieldReaderDef = scriptDefinition.NestedTypes.FirstOrDefault(
-                type => type.Name == "AggregateFieldReader")
-                ?? throw new WeaverException(
-                    $"'{AcaciaScriptFullName}' has no nested AggregateFieldReader type; the referenced " +
-                    "engine assembly is missing the aggregate weaving API.");
+            AggregateFieldWriterDef = ResolveEngineType(
+                module, "Acacia.Engine.AggregateFieldWriter", out _);
+            AggregateFieldReaderDef = ResolveEngineType(
+                module, "Acacia.Engine.AggregateFieldReader", out _);
             AggregateWriterWrite = ImportNestedMethod(module, AggregateFieldWriterDef, "Write");
             AggregateWriterWriteAssetRef = ImportNestedMethod(module, AggregateFieldWriterDef, "WriteAssetRef");
             AggregateWriterWriteNode = ImportNestedMethod(module, AggregateFieldWriterDef, "WriteNode");
@@ -118,11 +111,8 @@ public sealed partial class Tier1FieldWeavePass
 
             BeginAggregateRootWrite = ResolveScriptMethod(module, "BeginAggregateRootWrite");
             CommitAggregateRootWrite = ResolveScriptMethod(module, "CommitAggregateRootWrite");
-            AggregateRootWriteBatchDef = scriptDefinition.NestedTypes.FirstOrDefault(
-                type => type.Name == "AggregateRootWriteBatch")
-                ?? throw new WeaverException(
-                    $"'{AcaciaScriptFullName}' has no nested AggregateRootWriteBatch type; the referenced " +
-                    "engine assembly predates atomic aggregate-root writes.");
+            AggregateRootWriteBatchDef = ResolveEngineType(
+                module, "Acacia.Engine.AggregateRootWriteBatch", out _);
             AggregateRootStageValue = ImportNestedMethod(
                 module, AggregateRootWriteBatchDef, "StageValue");
             AggregateRootStageAssetRef = ImportNestedMethod(

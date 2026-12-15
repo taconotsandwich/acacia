@@ -901,14 +901,14 @@ dotnet/Acacia/Editor/ToolDrawContext.cs	-	4
 dotnet/Acacia/Editor/Viewports.cs	-	12
 dotnet/Acacia/Editor/Windows.cs	-	10
 dotnet/Acacia/Editor/World.cs	-	3
-dotnet/Acacia/Engine/AcaciaScript.AggregateFields.cs	-	3
-dotnet/Acacia/Engine/AcaciaScript.AggregateRootCollections.cs	-	6
-dotnet/Acacia/Engine/AcaciaScript.AggregateRootValues.cs	-	2
 dotnet/Acacia/Engine/AcaciaScript.CollectionViews.cs	-	10
 dotnet/Acacia/Engine/AcaciaScript.DynamicArrays.cs	-	1
 dotnet/Acacia/Engine/AcaciaScript.HashSetFields.cs	-	4
 dotnet/Acacia/Engine/AcaciaScript.ReferenceArrays.cs	-	3
 dotnet/Acacia/Engine/AcaciaScript.cs	-	4
+dotnet/Acacia/Engine/AggregateFieldReader.cs	-	3
+dotnet/Acacia/Engine/AggregateRootWriteBatch.Collections.cs	-	3
+dotnet/Acacia/Engine/AggregateRootWriteBatch.cs	-	1
 dotnet/Acacia/Engine/Animation/AnimationTaskBlackboard.cs	-	1
 dotnet/Acacia/Engine/Animation/PlaybackTasks.cs	-	4
 dotnet/Acacia/Engine/Animation/TaskPlayback.cs	-	1
@@ -1020,7 +1020,8 @@ dotnet/Acacia/Engine/Behavior/BehaviorTaskExitEventArgs.cs	-	2
 dotnet/Acacia/Engine/Behavior/BehaviorTaskType.cs	-	7
 dotnet/Acacia/Engine/Behavior/Blackboard.cs	-	2
 dotnet/Acacia/Engine/Behavior/BtNode.cs	-	3
-dotnet/Acacia/Engine/Behavior/GraphBuilder.cs	-	9
+dotnet/Acacia/Engine/Behavior/FsmRegionBuilder.cs	-	1
+dotnet/Acacia/Engine/Behavior/GraphBuilder.cs	-	8
 dotnet/Acacia/Engine/Behavior/LeafCatalog.cs	-	1
 dotnet/Acacia/Engine/Behavior/LeafTable.cs	-	8
 dotnet/Acacia/Engine/Benchmarks/UICommandEncodingBenchmarks.cs	-	3

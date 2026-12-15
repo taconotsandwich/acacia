@@ -197,12 +197,6 @@ public static class NetTypeRegistry
         public int EncodeBufferHint;
     }
 
-    public delegate int EncodeDelegate<T>(in T value, Span<byte> destination)
-        where T : struct, INetMessage;
-
-    public delegate bool DecodeDelegate<T>(ReadOnlySpan<byte> payload, out T value)
-        where T : struct, INetMessage;
-
     private static readonly ConditionalWeakTable<Type, Entry> _byType = new();
     private static readonly object _lock = new();
 

@@ -33,7 +33,7 @@ public abstract partial class AcaciaScript : Component, IEnableableComponent
         }
     }
 
-    private static bool RequiresResolvedHashReferences => s_hashReferenceScopeDepth != 0;
+    internal static bool RequiresResolvedHashReferences => s_hashReferenceScopeDepth != 0;
 
     /// <summary>
     /// Cached xxHash64 of the fully qualified type name. Used to look up

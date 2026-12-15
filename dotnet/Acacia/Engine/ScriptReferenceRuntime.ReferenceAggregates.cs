@@ -312,19 +312,19 @@ public static partial class ScriptReferenceRuntime
         => ScriptReferenceCollectionViewRegistry.ClearScratch(source);
 
     [EditorBrowsable(EditorBrowsableState.Never)]
-    public static AcaciaScript.AggregateRootWriteBatch BeginReferenceObjectAggregateWrite(
+    public static AggregateRootWriteBatch BeginReferenceObjectAggregateWrite(
         IAcaciaReferenceObject source)
     {
         ArgumentNullException.ThrowIfNull(source);
         RequireScriptThread();
         _ = RequireAttached(source);
-        return new AcaciaScript.AggregateRootWriteBatch(source);
+        return new AggregateRootWriteBatch(source);
     }
 
     [EditorBrowsable(EditorBrowsableState.Never)]
     public static void CommitReferenceObjectAggregateWrite(
         IAcaciaReferenceObject source,
-        AcaciaScript.AggregateRootWriteBatch batch)
+        AggregateRootWriteBatch batch)
     {
         ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(batch);

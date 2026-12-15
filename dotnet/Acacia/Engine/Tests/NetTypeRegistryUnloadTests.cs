@@ -39,8 +39,8 @@ public sealed class NetTypeRegistryUnloadTests
                 [typeof(INetMessage)])
             .CreateType()!;
 
-        Type encodeType = typeof(NetTypeRegistry.EncodeDelegate<>).MakeGenericType(messageType);
-        Type decodeType = typeof(NetTypeRegistry.DecodeDelegate<>).MakeGenericType(messageType);
+        Type encodeType = typeof(EncodeDelegate<>).MakeGenericType(messageType);
+        Type decodeType = typeof(DecodeDelegate<>).MakeGenericType(messageType);
         MethodInfo encodeMethod = typeof(NetTypeRegistryUnloadTests)
             .GetMethod(nameof(Encode), BindingFlags.NonPublic | BindingFlags.Static)!
             .MakeGenericMethod(messageType);

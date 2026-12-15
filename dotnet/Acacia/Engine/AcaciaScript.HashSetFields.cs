@@ -179,7 +179,7 @@ public abstract partial class AcaciaScript {
         StoreDynamicFieldPayload(fieldId, payload);
     }
 
-    private static byte[] EncodeDictionaryPayload<TKey, TValue>(
+    internal static byte[] EncodeDictionaryPayload<TKey, TValue>(
         System.Collections.Generic.Dictionary<TKey, TValue>? value,
         ScriptCollectionCodec<TKey> keyCodec,
         ScriptCollectionCodec<TValue> valueCodec)
@@ -220,7 +220,7 @@ public abstract partial class AcaciaScript {
         return payload;
     }
 
-    private static byte[] EncodeHashSetPayload<T>(
+    internal static byte[] EncodeHashSetPayload<T>(
         System.Collections.Generic.HashSet<T>? value,
         ScriptCollectionCodec<T> codec)
     {

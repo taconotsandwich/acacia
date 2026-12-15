@@ -129,13 +129,13 @@ public abstract partial class AcaciaScript {
         => new AcaciaScriptList<T>(this, fieldId, name, ArrayElementNodeRefTag, ResolveComponentElement<T>, ExtractComponentElement);
 
     /// <summary>Reinterpret a stored GUID as an <see cref="AssetRef{T}"/> (layout-identical to <see cref="Guid"/>).</summary>
-    private static T GuidToAssetRef<T>(Guid id) => Unsafe.As<Guid, T>(ref id);
+    internal static T GuidToAssetRef<T>(Guid id) => Unsafe.As<Guid, T>(ref id);
 
     /// <summary>Reinterpret an <see cref="AssetRef{T}"/> element as its stored GUID.</summary>
-    private static Guid AssetRefToGuid<T>(T value) => Unsafe.As<T, Guid>(ref value);
+    internal static Guid AssetRefToGuid<T>(T value) => Unsafe.As<T, Guid>(ref value);
 
     /// <summary>Resolve a node-reference list element; empty/dead/mismatch is <c>null</c>.</summary>
-    private static T ResolveNodeElement<T>(Guid id) where T : Node
+    internal static T ResolveNodeElement<T>(Guid id) where T : Node
     {
         if (id == Guid.Empty)
             return null!;
@@ -143,11 +143,11 @@ public abstract partial class AcaciaScript {
     }
 
     /// <summary>Extract a node-reference list element's stored id (empty for null/dead).</summary>
-    private static Guid ExtractNodeElement<T>(T value) where T : Node
+    internal static Guid ExtractNodeElement<T>(T value) where T : Node
         => value is { IsAlive: true } node ? node.Id.Value : Guid.Empty;
 
     /// <summary>Resolve a component-reference list element via the owning node; empty/dead/missing is <c>null</c>.</summary>
-    private static T ResolveComponentElement<T>(Guid id) where T : Component
+    internal static T ResolveComponentElement<T>(Guid id) where T : Component
     {
         if (id == Guid.Empty)
             return null!;
@@ -157,7 +157,7 @@ public abstract partial class AcaciaScript {
     }
 
     /// <summary>Extract a component-reference list element's OWNING node id (empty for null/dead).</summary>
-    private static Guid ExtractComponentElement<T>(T value) where T : Component
+    internal static Guid ExtractComponentElement<T>(T value) where T : Component
         => value is { IsAlive: true } component ? component.Node.Id.Value : Guid.Empty;
 
     /// <summary>Replace a woven <c>List&lt;AssetRef&lt;T&gt;&gt;</c> field from a whole-list assignment.</summary>
@@ -188,7 +188,7 @@ public abstract partial class AcaciaScript {
     }
 
     /// <summary>Encode a whole reference list to the shared GUID-collection wire format (<c>null</c> list is <c>-1</c>).</summary>
-    private static byte[] EncodeGuidListPayload<T>(System.Collections.Generic.List<T>? value, Func<T, Guid> extract)
+    internal static byte[] EncodeGuidListPayload<T>(System.Collections.Generic.List<T>? value, Func<T, Guid> extract)
     {
         if (value == null)
             return EncodeGuidArrayPayload(null);
@@ -240,7 +240,7 @@ public abstract partial class AcaciaScript {
     /// for the shim's unconstrained element type). A <c>null</c> array encodes as a
     /// <c>-1</c> null-collection count.
     /// </summary>
-    private static byte[] EncodeValuePayloadUnconstrained<T>(T[]? value)
+    internal static byte[] EncodeValuePayloadUnconstrained<T>(T[]? value)
     {
         if (value == null)
             return ScriptReferenceWireEncoding.NullPayload();

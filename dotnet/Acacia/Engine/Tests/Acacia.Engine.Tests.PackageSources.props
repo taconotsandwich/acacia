@@ -150,6 +150,7 @@
     <Compile Include="AnimationTaskBindingTests.cs" />
     <Compile Include="AnimationTaskTestSupport.cs" />
     <Compile Include="PlaybackTaskTests.cs" />
+    <Compile Include="BtNodeCase.cs" />
     <Compile Include="PoseParameterTaskTests.cs" />
     <Compile Include="PoseTaskTests.cs" />
     <Compile Include="SpriteTaskTests.cs" />

@@ -16,15 +16,6 @@ namespace Acacia.Engine.Timeline;
 public static class TimelineSampler
 {
     /// <summary>
-    /// Resolved set of clips active on a track at a given timeline time, ordered earliest
-    /// first. Overlap is capped at two clips; <see cref="Secondary"/> is null when only
-    /// one clip is active.
-    /// </summary>
-    public readonly record struct ActiveClipPair(
-        TimelineClip? Primary,
-        TimelineClip? Secondary);
-
-    /// <summary>
     /// Local time inside <paramref name="clip"/> after applying its speed multiplier:
     /// <c>u = (timelineTime - StartTime) * SpeedMultiplier</c>. Outside the clip's range, the
     /// <see cref="ClipExtrapolation"/> mode on that side maps <c>u</c> into the local length

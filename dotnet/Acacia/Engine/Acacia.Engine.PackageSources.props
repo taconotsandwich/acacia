@@ -8,8 +8,10 @@
     <Compile Include="AcaciaAwaitable.cs" />
     <Compile Include="AcaciaDataAsset.cs" />
     <Compile Include="AcaciaScript.AggregateFields.cs" />
-    <Compile Include="AcaciaScript.AggregateRootCollections.cs" />
-    <Compile Include="AcaciaScript.AggregateRootValues.cs" />
+    <Compile Include="AggregateFieldReader.cs" />
+    <Compile Include="AggregateFieldWriter.cs" />
+    <Compile Include="AggregateRootWriteBatch.Collections.cs" />
+    <Compile Include="AggregateRootWriteBatch.cs" />
     <Compile Include="AcaciaScript.CollectionViews.cs" />
     <Compile Include="AcaciaScript.DynamicArrays.cs" />
     <Compile Include="AcaciaScript.HashSetFields.cs" />
@@ -449,7 +451,10 @@
     <Compile Include="Behavior/BehaviorTaskType.cs" />
     <Compile Include="Behavior/Blackboard.cs" />
     <Compile Include="Behavior/BtNode.cs" />
+    <Compile Include="Behavior/BtRegionBuilder.cs" />
+    <Compile Include="Behavior/FsmRegionBuilder.cs" />
     <Compile Include="Behavior/GraphBuilder.cs" />
+    <Compile Include="Behavior/RegionBuilder.cs" />
     <Compile Include="Behavior/ILeafProvider.cs" />
     <Compile Include="Behavior/LeafAttributes.cs" />
     <Compile Include="Behavior/LeafCatalog.cs" />
@@ -690,6 +695,8 @@
     <Compile Include="Networking/NetSession.Inbox.cs" />
     <Compile Include="Networking/NetSession.Lifecycle.cs" />
     <Compile Include="Networking/NetSession.Outbound.cs" />
+    <Compile Include="Networking/DecodeDelegate.cs" />
+    <Compile Include="Networking/EncodeDelegate.cs" />
     <Compile Include="Networking/NetSession.PumpAndRegistry.cs" />
     <Compile Include="Networking/NetSession.cs" />
     <Compile Include="Networking/ScriptRpc.cs" />
@@ -968,6 +975,7 @@
     <Compile Include="Timeline/TimelinePlayer.PropertyOwnership.cs" />
     <Compile Include="Timeline/TimelinePlayer.cs" />
     <Compile Include="Timeline/TimelineRegistry.cs" />
+    <Compile Include="Timeline/ActiveClipPair.cs" />
     <Compile Include="Timeline/TimelineSampler.cs" />
     <Compile Include="Timeline/TimelineTomlLoader.Parser.cs" />
     <Compile Include="Timeline/TimelineTomlLoader.cs" />
