@@ -4,7 +4,6 @@ use acacia_core::Entity;
 use acacia_ecs::world::World;
 use acacia_ecs::{Component, hierarchy::Parent};
 
-use crate::abi::{ArgError, Out, out_slice, query_out_slice, slice};
 use crate::error_buffer::{report, set_last_error};
 use crate::ffi::{
     access,
@@ -13,6 +12,7 @@ use crate::ffi::{
 use crate::script_commands::{self, CoreCommand};
 use crate::status::StatusCode;
 use crate::types::FfiEntity;
+use acacia_ffi_abi::{ArgError, Out, out_slice, query_out_slice, slice};
 
 /// Upper bound on the ancestor walk. The chain is normally a handful of nodes;
 /// this only exists so a transient overlay-induced cycle or a pathologically

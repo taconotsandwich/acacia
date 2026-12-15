@@ -1,6 +1,5 @@
 use acacia_ecs::transform2d::Transform2D;
 
-use crate::abi::{In, Out, required};
 use crate::error_buffer::report;
 use crate::ffi::transform_shared::{
     TransformOverlayOps, get_batch, patch_local, read_local, set_batch, write_checked_out, write_transform,
@@ -8,6 +7,7 @@ use crate::ffi::transform_shared::{
 use crate::script_commands::{self, CoreCommand};
 use crate::status::StatusCode;
 use crate::types::{FfiEntity, FfiTransform2D, FfiVec2};
+use acacia_ffi_abi::{In, Out, required};
 
 use super::{Transform2dOps, ffi_vec2, vec2_from_ffi};
 

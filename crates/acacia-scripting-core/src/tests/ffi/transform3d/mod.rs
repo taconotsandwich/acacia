@@ -1,5 +1,5 @@
-use crate::abi::Out;
 use crate::types::{FfiEntity, FfiQuat, FfiTransform3D, FfiVec3};
+use acacia_ffi_abi::Out;
 
 use super::local::{
     acacia_transform3d_get, acacia_transform3d_get_position, acacia_transform3d_get_position_batch,

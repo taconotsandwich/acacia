@@ -1,11 +1,11 @@
 use acacia_core::ComponentTypeId;
 
-use crate::abi::{ArgError, Out, out_slice, slice};
 use crate::error_buffer::{report, set_last_error};
 use crate::ffi::{access, world_ptr::with_world};
 use crate::script_commands::{CoreCommand, DeferredComponentValue, is_deferred};
 use crate::status::StatusCode;
 use crate::types::{FfiBool, FfiComponentTypeId, FfiEntity};
+use acacia_ffi_abi::{ArgError, Out, out_slice, slice};
 
 /// Return whether the entity has a component of the given type.
 ///

@@ -13,13 +13,13 @@ mod world_space_read_your_writes_tests_2d {
     //! overlaid reads equal the post-flush propagated globals.
 
     use super::*;
-    use crate::abi::{Out, out_value};
     use crate::ffi::world_ptr::enter_world;
     use crate::script_commands::{
         begin_script_overlay, end_script_overlay, enter_deferred, exit_deferred, take_commands,
     };
     use acacia_ecs::hierarchy::{Children, Parent};
     use acacia_ecs::world::World;
+    use acacia_ffi_abi::{Out, out_value};
     use glam::Vec2;
     use std::f32::consts::FRAC_PI_2;
 
@@ -65,10 +65,7 @@ mod world_space_read_your_writes_tests_2d {
                 y: position.y,
             },
             rotation,
-            scale: FfiVec2 {
-                x: scale.x,
-                y: scale.y,
-            },
+            scale: FfiVec2 { x: scale.x, y: scale.y },
         };
         let status = acacia_transform2d_set(entity, Some(&t));
         assert_eq!(status, StatusCode::Ok);
@@ -131,11 +128,7 @@ mod world_space_read_your_writes_tests_2d {
     /// Add `Transform2D` + `WorldTransform2D` to a fresh entity and parent
     /// it under `parent` (maintaining the `Children` list so propagation walks
     /// the subtree).
-    fn spawn_under(
-        world: &mut World,
-        parent: acacia_core::Entity,
-        local: Transform2D,
-    ) -> acacia_core::Entity {
+    fn spawn_under(world: &mut World, parent: acacia_core::Entity, local: Transform2D) -> acacia_core::Entity {
         let e = world.spawn();
         world.add_component(e, local);
         world.add_component(e, WorldTransform2D::identity());
@@ -176,11 +169,7 @@ mod world_space_read_your_writes_tests_2d {
             // Full transform: position + rotation + scale.
             set_transform_full(e, Vec2::new(7.0, 8.0), FRAC_PI_2, Vec2::new(2.0, 3.0));
             let (p, r, s) = get_global_transform(e);
-            assert_vec2_eq(
-                p,
-                Vec2::new(7.0, 8.0),
-                "own world position after full write",
-            );
+            assert_vec2_eq(p, Vec2::new(7.0, 8.0), "own world position after full write");
             assert_f32_eq(r, FRAC_PI_2, "own world rotation after full write");
             assert_vec2_eq(s, Vec2::new(2.0, 3.0), "own world scale after full write");
             assert_f32_eq(
@@ -277,10 +266,7 @@ mod world_space_read_your_writes_tests_2d {
         world.propagate_transforms_2d();
         // Sanity: start-of-phase child world = 0 + 2 + 3 = 5.
         assert_vec2_eq(
-            world
-                .get_component::<WorldTransform2D>(child)
-                .unwrap()
-                .position,
+            world.get_component::<WorldTransform2D>(child).unwrap().position,
             Vec2::new(5.0, 0.0),
             "start-of-phase child world",
         );
@@ -394,10 +380,7 @@ mod world_space_read_your_writes_tests_2d {
             // Capture same-frame overlaid reads for every node.
             let nodes: Vec<(acacia_core::Entity, FfiEntity)> =
                 vec![(root, root_ffi), (a, a_ffi), (b, b_ffi), (c, c_ffi)];
-            let reads: Vec<(Vec2, f32, Vec2)> = nodes
-                .iter()
-                .map(|&(_, ffi)| get_global_transform(ffi))
-                .collect();
+            let reads: Vec<(Vec2, f32, Vec2)> = nodes.iter().map(|&(_, ffi)| get_global_transform(ffi)).collect();
 
             // Tear down the deferred scope, apply the writes, then propagate.
             end_script_overlay();
@@ -467,10 +450,7 @@ mod world_space_read_your_writes_tests_2d {
         world.propagate_transforms_2d();
         // Sanity: child world = 105 under the parent.
         assert_vec2_eq(
-            world
-                .get_component::<WorldTransform2D>(child)
-                .unwrap()
-                .position,
+            world.get_component::<WorldTransform2D>(child).unwrap().position,
             Vec2::new(105.0, 0.0),
             "start-of-phase child world under parent",
         );

@@ -2,11 +2,11 @@ use acacia_ecs::{transform3d::Transform3D, world::World};
 use std::alloc::Layout;
 
 use super::*;
-use crate::abi::Out;
 use crate::ffi::entity::acacia_entity_create;
 use crate::ffi::transform3d::local::acacia_transform3d_set;
 use crate::ffi::world_ptr::enter_world;
 use crate::types::{FfiComponentTypeId, FfiQuat, FfiTransform3D, FfiVec3};
+use acacia_ffi_abi::Out;
 
 fn setup_world() -> World {
     let mut world = World::new();

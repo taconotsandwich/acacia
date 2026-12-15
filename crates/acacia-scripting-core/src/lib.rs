@@ -99,9 +99,6 @@ pub use domain_ffi::{
     unregistered_domain_ffi_exports, unregistered_domain_ffi_exports_excluding,
 };
 
-// Re-exported so FFI crates that already link this crate read their pointer
-// arguments through `acacia_scripting_core::abi` without a second dependency.
-pub use acacia_ffi_abi as abi;
 pub use error_buffer::report;
 #[cfg(feature = "managed")]
 pub use error_buffer::{acacia_error_clear, acacia_error_get_last};

@@ -12,12 +12,12 @@ use core::fmt::Display;
 use acacia_core::Entity;
 use acacia_ecs::Component;
 
-use crate::abi::{ArgError, In, Out, required};
 use crate::error_buffer::{report, set_last_error};
 use crate::ffi::access::{read_world, write_world};
 use crate::script_commands;
 use crate::status::StatusCode;
 use crate::types::FfiEntity;
+use acacia_ffi_abi::{ArgError, In, Out, required};
 
 /// The FFI form of a component scripts read and write whole through
 /// [`get_component`] and [`set_component`].

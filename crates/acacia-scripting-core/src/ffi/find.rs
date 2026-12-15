@@ -1,7 +1,7 @@
-use crate::abi::{ArgError, utf8};
 use crate::error_buffer::report;
 use crate::ffi::world_ptr::with_world;
 use crate::types::FfiEntity;
+use acacia_ffi_abi::{ArgError, utf8};
 
 fn entity_to_ffi(e: acacia_core::Entity) -> FfiEntity {
     FfiEntity((e.generation() as u64) << 32 | e.index() as u64)

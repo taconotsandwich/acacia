@@ -2,7 +2,6 @@ use acacia_core::Entity;
 use acacia_ecs::transform3d::Transform3D;
 use acacia_script_fields::node_guard::DIMENSION_3D;
 
-use crate::abi::{In, Out, required};
 use crate::error_buffer::{report, set_last_error};
 use crate::ffi::transform_shared::{
     TransformOverlayOps, get_batch, patch_local, read_local, set_batch, write_checked_out, write_transform,
@@ -11,6 +10,7 @@ use crate::ffi::{access, world_ptr::with_world, world_ptr::with_world_mut};
 use crate::script_commands::{self, CoreCommand};
 use crate::status::StatusCode;
 use crate::types::{FfiEntity, FfiTransform3D, FfiVec3};
+use acacia_ffi_abi::{In, Out, required};
 
 use super::{Transform3dOps, teleport_status};
 

@@ -1,8 +1,8 @@
-use crate::abi::{ArgError, copy_exact, query_out_slice, utf8};
 use crate::error_buffer::{report, set_last_error};
 use crate::ffi::{access, world_ptr::with_world};
 use crate::status::StatusCode;
 use crate::types::FfiEntity;
+use acacia_ffi_abi::{ArgError, copy_exact, query_out_slice, utf8};
 
 /// Read the entity's `Name` component into a caller-provided buffer.
 ///

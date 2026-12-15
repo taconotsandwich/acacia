@@ -4,13 +4,13 @@ mod transformless_parent_read_through_tests_2d {
     //! propagation does.
 
     use super::*;
-    use crate::abi::Out;
     use crate::ffi::world_ptr::enter_world;
     use crate::script_commands::{
         begin_script_overlay, end_script_overlay, enter_deferred, exit_deferred, take_commands,
     };
     use acacia_ecs::hierarchy::{Children, Parent};
     use acacia_ecs::world::World;
+    use acacia_ffi_abi::Out;
     use glam::Vec2;
 
     fn at(x: f32, y: f32) -> Transform2D {
@@ -54,8 +54,7 @@ mod transformless_parent_read_through_tests_2d {
                 x: f32::NAN,
                 y: f32::NAN,
             };
-            let status =
-                acacia_transform2d_get_world_position(FfiEntity::from(child), Out::from(&mut read));
+            let status = acacia_transform2d_get_world_position(FfiEntity::from(child), Out::from(&mut read));
             end_script_overlay();
             exit_deferred();
             let _ = take_commands();

@@ -2,9 +2,9 @@ use alloc::string::ToString;
 
 use acacia_core::ClockId;
 
-use crate::abi::{ArgError, Out, out_slice, utf8};
 use crate::error_buffer::{report, set_last_error};
 use crate::status::StatusCode;
+use acacia_ffi_abi::{ArgError, Out, out_slice, utf8};
 
 /// Validate and parse a UTF-8 clock name passed over FFI.
 ///

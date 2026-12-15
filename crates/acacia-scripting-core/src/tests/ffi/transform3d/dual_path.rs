@@ -4,12 +4,12 @@ mod dual_path_tests {
     //! happy-path read-your-writes tests above do not reach.
 
     use super::*;
-    use crate::abi::Out;
     use crate::ffi::world_ptr::enter_world;
     use crate::script_commands::{
         begin_script_overlay, end_script_overlay, enter_deferred, exit_deferred, take_commands,
     };
     use acacia_ecs::world::World;
+    use acacia_ffi_abi::Out;
     use glam::{Quat, Vec3};
 
     /// Reset thread-local dispatch state and return an empty world with the
@@ -39,17 +39,9 @@ mod dual_path_tests {
 
     fn identity_ffi_transform() -> FfiTransform3D {
         FfiTransform3D {
-            position: FfiVec3 {
-                x: 1.0,
-                y: 2.0,
-                z: 3.0,
-            },
+            position: FfiVec3 { x: 1.0, y: 2.0, z: 3.0 },
             rotation: FfiQuat::from(Quat::IDENTITY),
-            scale: FfiVec3 {
-                x: 1.0,
-                y: 1.0,
-                z: 1.0,
-            },
+            scale: FfiVec3 { x: 1.0, y: 1.0, z: 1.0 },
         }
     }
 
@@ -81,8 +73,7 @@ mod dual_path_tests {
         let mut world = fresh_world();
         let entity = with_transform(&mut world);
 
-        let status =
-            acacia_transform3d_get_position(entity, Out::from(&mut FfiVec3::from(Vec3::NAN)));
+        let status = acacia_transform3d_get_position(entity, Out::from(&mut FfiVec3::from(Vec3::NAN)));
         assert_eq!(status, StatusCode::InternalError);
     }
 
@@ -92,8 +83,7 @@ mod dual_path_tests {
         let entity = with_transform(&mut world);
         world.despawn(acacia_core::Entity::from(entity));
         enter_world(&mut world, |_| {
-            let status =
-                acacia_transform3d_get_position(entity, Out::from(&mut FfiVec3::from(Vec3::NAN)));
+            let status = acacia_transform3d_get_position(entity, Out::from(&mut FfiVec3::from(Vec3::NAN)));
             assert_eq!(status, StatusCode::EntityDead);
         })
         .expect("no world is bound");
@@ -104,8 +94,7 @@ mod dual_path_tests {
         let mut world = fresh_world();
         let entity = FfiEntity::from(world.spawn());
         enter_world(&mut world, |_| {
-            let status =
-                acacia_transform3d_get_position(entity, Out::from(&mut FfiVec3::from(Vec3::NAN)));
+            let status = acacia_transform3d_get_position(entity, Out::from(&mut FfiVec3::from(Vec3::NAN)));
             assert_eq!(status, StatusCode::ComponentNotFound);
         })
         .expect("no world is bound");
@@ -116,17 +105,10 @@ mod dual_path_tests {
         let mut world = fresh_world();
         let entity = FfiEntity::from(world.spawn());
         enter_world(&mut world, |_| {
-            let pos = FfiVec3 {
-                x: 1.0,
-                y: 2.0,
-                z: 3.0,
-            };
+            let pos = FfiVec3 { x: 1.0, y: 2.0, z: 3.0 };
             let status = acacia_transform3d_set_position(entity, Some(&pos));
             assert_eq!(status, StatusCode::ComponentNotFound);
-            assert!(
-                take_commands().is_empty(),
-                "immediate path must not enqueue"
-            );
+            assert!(take_commands().is_empty(), "immediate path must not enqueue");
         })
         .expect("no world is bound");
     }
@@ -142,17 +124,10 @@ mod dual_path_tests {
             enter_deferred();
             begin_script_overlay();
 
-            let pos = FfiVec3 {
-                x: 1.0,
-                y: 2.0,
-                z: 3.0,
-            };
+            let pos = FfiVec3 { x: 1.0, y: 2.0, z: 3.0 };
             let status = acacia_transform3d_set_position(entity, Some(&pos));
             assert_eq!(status, StatusCode::Ok);
-            assert!(
-                !take_commands().is_empty(),
-                "deferred path must enqueue a command"
-            );
+            assert!(!take_commands().is_empty(), "deferred path must enqueue a command");
 
             end_script_overlay();
             exit_deferred();
@@ -299,12 +274,10 @@ mod dual_path_tests {
             enter_deferred();
             begin_script_overlay();
 
-            let set_status =
-                acacia_transform3d_set(entity, Some(&identity_ffi_transform()));
+            let set_status = acacia_transform3d_set(entity, Some(&identity_ffi_transform()));
             assert_eq!(set_status, StatusCode::Ok);
 
-            let get_status =
-                acacia_transform3d_get(entity, Out::from(&mut identity_ffi_transform()));
+            let get_status = acacia_transform3d_get(entity, Out::from(&mut identity_ffi_transform()));
             assert_eq!(get_status, StatusCode::ComponentNotFound);
 
             end_script_overlay();
@@ -329,10 +302,7 @@ mod dual_path_tests {
                         begin_script_overlay();
                     }
                     assert_eq!(
-                        acacia_transform3d_teleport(
-                            entity,
-                            Some(&identity_ffi_transform())
-                        ),
+                        acacia_transform3d_teleport(entity, Some(&identity_ffi_transform())),
                         StatusCode::DimensionMismatch
                     );
                     end_script_overlay();
@@ -340,16 +310,8 @@ mod dual_path_tests {
                 })
                 .expect("no world is bound");
                 assert!(take_commands().is_empty());
-                assert!(
-                    world
-                        .get_resource::<acacia_ecs::TransformMotionResets>()
-                        .is_none()
-                );
-                assert!(
-                    world
-                        .get_component::<Transform3D>(entity.into())
-                        .is_none()
-                );
+                assert!(world.get_resource::<acacia_ecs::TransformMotionResets>().is_none());
+                assert!(world.get_component::<Transform3D>(entity.into()).is_none());
             }
         }
     }

@@ -1,10 +1,10 @@
-use crate::abi::{out_slice, query_out_slice, slice};
 use crate::error_buffer::{report, set_last_error};
 use crate::ffi::access;
 use crate::ffi::batch::{each_status, fill_in_world};
 use crate::script_commands::{CommandStatusScope, CoreCommand, is_deferred};
 use crate::status::StatusCode;
 use crate::types::{FfiBool, FfiEntity};
+use acacia_ffi_abi::{out_slice, query_out_slice, slice};
 
 /// Spawn a new entity in the current World. Returns an FfiEntity with bits set
 /// to zero if no World pointer is set (which also sets the last error).
