@@ -258,7 +258,7 @@ fn destination_and_move_update_a_2d_agent() {
         );
         assert_eq!((destination.x, destination.y), (3.0, 4.0));
         assert_eq!(
-            acacia_nav_agent2d_move(entity, FfiVec2 { x: 1.0, y: -2.0 }),
+            acacia_nav_agent2d_move_by(entity, FfiVec2 { x: 1.0, y: -2.0 }),
             StatusCode::Ok
         );
         scope.with_mut(|world| {

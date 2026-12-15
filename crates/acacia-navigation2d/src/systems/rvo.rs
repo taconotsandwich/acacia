@@ -35,6 +35,11 @@ pub fn rvo_system_2d(
 
 pub fn integrate_rvo_agents_2d(mut agents: RvoAgentQuery2D<'_>, rvo: &RvoSimulation, dt: f32) {
     for (entity, agent, transform) in agents.iter_mut() {
+        let pending_move = agent.state.take_pending_move();
+        if pending_move != Vec2::ZERO {
+            transform.position += pending_move;
+        }
+
         if agent.state.has_reached {
             agent.state.velocity = Vec2::ZERO;
             continue;

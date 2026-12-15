@@ -4243,7 +4243,7 @@ float acacia_nav_get_area_cost(uint32_t agent_type_id, uint32_t area_index);
 uint8_t acacia_nav_agent3d_set_destination(acacia_entity entity, acacia_vec3 target);
 acacia_status_code acacia_nav_agent3d_reset_path(acacia_entity entity);
 acacia_status_code acacia_nav_agent3d_warp(acacia_entity entity, acacia_vec3 position);
-acacia_status_code acacia_nav_agent3d_move(acacia_entity entity, acacia_vec3 offset);
+acacia_status_code acacia_nav_agent3d_move_by(acacia_entity entity, acacia_vec3 offset);
 acacia_status_code acacia_nav_agent3d_complete_off_mesh_link(acacia_entity entity);
 uint8_t acacia_nav_agent3d_get_velocity(acacia_entity entity, acacia_vec3* out);
 uint8_t acacia_nav_agent3d_get_desired_velocity(acacia_entity entity, acacia_vec3* out);
@@ -4259,7 +4259,7 @@ int32_t acacia_nav_agent3d_get_path(acacia_entity entity, acacia_vec3* out_waypo
 uint8_t acacia_nav_agent2d_set_destination(acacia_entity entity, acacia_vec2 target);
 acacia_status_code acacia_nav_agent2d_reset_path(acacia_entity entity);
 acacia_status_code acacia_nav_agent2d_warp(acacia_entity entity, acacia_vec2 position);
-acacia_status_code acacia_nav_agent2d_move(acacia_entity entity, acacia_vec2 offset);
+acacia_status_code acacia_nav_agent2d_move_by(acacia_entity entity, acacia_vec2 offset);
 uint8_t acacia_nav_agent2d_get_velocity(acacia_entity entity, acacia_vec2* out);
 uint8_t acacia_nav_agent2d_get_desired_velocity(acacia_entity entity, acacia_vec2* out);
 uint8_t acacia_nav_agent2d_has_path(acacia_entity entity);

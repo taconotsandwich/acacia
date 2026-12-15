@@ -253,7 +253,7 @@ params = [
 doc = "Teleport the entity's NavMeshAgent3D and invalidate its cached path."
 
 [[functions]]
-name = "acacia_nav_agent3d_move"
+name = "acacia_nav_agent3d_move_by"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -395,7 +395,7 @@ params = [
 doc = "Teleport the entity's NavMeshAgent2D and invalidate its cached path."
 
 [[functions]]
-name = "acacia_nav_agent2d_move"
+name = "acacia_nav_agent2d_move_by"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },

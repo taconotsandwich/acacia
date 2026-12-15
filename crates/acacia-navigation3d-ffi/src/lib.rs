@@ -11,7 +11,7 @@ pub use agent::{
     acacia_nav_agent3d_get_current_off_mesh_link_tag, acacia_nav_agent3d_get_desired_velocity,
     acacia_nav_agent3d_get_destination, acacia_nav_agent3d_get_path, acacia_nav_agent3d_get_velocity,
     acacia_nav_agent3d_has_path, acacia_nav_agent3d_has_reached, acacia_nav_agent3d_is_on_off_mesh_link,
-    acacia_nav_agent3d_move, acacia_nav_agent3d_path_pending, acacia_nav_agent3d_remaining_distance,
+    acacia_nav_agent3d_move_by, acacia_nav_agent3d_path_pending, acacia_nav_agent3d_remaining_distance,
     acacia_nav_agent3d_reset_path, acacia_nav_agent3d_set_destination, acacia_nav_agent3d_warp,
 };
 
@@ -78,7 +78,7 @@ acacia_scripting_core::domain_ffi_exports! {
 
         acacia_nav_agent3d_set_destination,
         acacia_nav_agent3d_reset_path,
-        acacia_nav_agent3d_move,
+        acacia_nav_agent3d_move_by,
         acacia_nav_agent3d_warp,
         acacia_nav_agent3d_complete_off_mesh_link,
         acacia_nav_agent3d_get_velocity,

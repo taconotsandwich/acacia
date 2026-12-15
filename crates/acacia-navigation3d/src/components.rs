@@ -119,8 +119,16 @@ impl NavMeshAgent3D {
     /// should call this so the cached path is invalidated.
     pub fn warp(&mut self, _position: Vec3) {
         self.state.reset_path();
+        let _ = self.state.take_pending_move();
         self.on_off_mesh_link = false;
         self.current_off_mesh_link = None;
+    }
+
+    /// Move the agent by a relative 3D offset on the next navigation
+    /// integration tick without touching its destination or cached path.
+    /// Non-finite deltas are ignored.
+    pub fn move_by(&mut self, delta: Vec3) {
+        self.state.move_by(delta);
     }
 
     /// Mark the current off-mesh link traversal complete. Resumes pathing on

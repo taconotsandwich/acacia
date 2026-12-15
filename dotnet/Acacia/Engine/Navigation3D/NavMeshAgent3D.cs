@@ -294,12 +294,12 @@ public sealed partial class NavMeshAgent3D : Component3D
     /// <see cref="Warp"/> when you want to teleport and clear the cached
     /// path.
     /// </summary>
-    public void Move(Vector3 offset)
+    public void MoveBy(Vector3 offset)
     {
         NavigationGuards.RequireFinite(offset, nameof(offset));
         var ffi = new Vec3 { X = offset.X, Y = offset.Y, Z = offset.Z };
         NavigationGuards.ThrowIfFailed(
-            NativeMethods.acacia_nav_agent3d_move(Entity.Inner, ffi),
+            NativeMethods.acacia_nav_agent3d_move_by(Entity.Inner, ffi),
             "NavMeshAgent3D move failed");
     }
 }

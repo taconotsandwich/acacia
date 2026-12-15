@@ -27,6 +27,7 @@ pub struct NavAgentState<V> {
     pub preferred_velocity: V,
     pub has_reached: bool,
     pub path_generation: u32,
+    pub pending_move: V,
 }
 
 impl<V: NavPoint> Default for NavAgentState<V> {
@@ -39,6 +40,7 @@ impl<V: NavPoint> Default for NavAgentState<V> {
             preferred_velocity: V::default(),
             has_reached: false,
             path_generation: 0,
+            pending_move: V::default(),
         }
     }
 }
@@ -64,6 +66,20 @@ impl<V: NavPoint> NavAgentState<V> {
         self.has_reached = false;
         self.velocity = V::default();
         self.preferred_velocity = V::default();
+    }
+
+    /// Accumulates a relative movement offset to apply on the next navigation
+    /// integration tick without touching destination or cached path state.
+    /// Non-finite deltas are ignored.
+    pub fn move_by(&mut self, delta: V) {
+        if delta.is_finite() {
+            self.pending_move = self.pending_move.add(delta);
+        }
+    }
+
+    /// Takes and clears the accumulated relative movement offset.
+    pub fn take_pending_move(&mut self) -> V {
+        std::mem::take(&mut self.pending_move)
     }
 
     /// Returns the active destination, if any.

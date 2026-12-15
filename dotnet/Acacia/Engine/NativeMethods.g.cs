@@ -29587,24 +29587,24 @@ internal static partial class NativeMethods
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
     /// <summary>Move the entity's NavMeshAgent3D by a relative offset (does not touch the destination or cached path).</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_agent3d_move")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_agent3d_move_by")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_nav_agent3d_move_native(Entity entity, Vec3 offset);
+    private static partial StatusCode acacia_nav_agent3d_move_by_native(Entity entity, Vec3 offset);
 
-    internal static StatusCode acacia_nav_agent3d_move(Entity entity, Vec3 offset)
+    internal static StatusCode acacia_nav_agent3d_move_by(Entity entity, Vec3 offset)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_nav_agent3d_move_native(entity, offset);
+            return acacia_nav_agent3d_move_by_native(entity, offset);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_nav_agent3d_move_native(entity, offset);
+            return acacia_nav_agent3d_move_by_native(entity, offset);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav_agent3d_move", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav_agent3d_move_by", __ffiStart);
         }
     }
 
@@ -29971,24 +29971,24 @@ internal static partial class NativeMethods
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D
     /// <summary>Move the entity's NavMeshAgent2D by a relative offset.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_agent2d_move")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_agent2d_move_by")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_nav_agent2d_move_native(Entity entity, Vec2 offset);
+    private static partial StatusCode acacia_nav_agent2d_move_by_native(Entity entity, Vec2 offset);
 
-    internal static StatusCode acacia_nav_agent2d_move(Entity entity, Vec2 offset)
+    internal static StatusCode acacia_nav_agent2d_move_by(Entity entity, Vec2 offset)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_nav_agent2d_move_native(entity, offset);
+            return acacia_nav_agent2d_move_by_native(entity, offset);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_nav_agent2d_move_native(entity, offset);
+            return acacia_nav_agent2d_move_by_native(entity, offset);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav_agent2d_move", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav_agent2d_move_by", __ffiStart);
         }
     }
 

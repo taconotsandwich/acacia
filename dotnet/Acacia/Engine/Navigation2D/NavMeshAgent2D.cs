@@ -181,12 +181,12 @@ public sealed partial class NavMeshAgent2D : Component2D
             "NavMeshAgent2D warp failed");
     }
 
-    public void Move(Vector2 offset)
+    public void MoveBy(Vector2 offset)
     {
         NavigationGuards.RequireFinite(offset, nameof(offset));
         var ffi = new Vec2 { X = offset.X, Y = offset.Y };
         NavigationGuards.ThrowIfFailed(
-            NativeMethods.acacia_nav_agent2d_move(Entity.Inner, ffi),
+            NativeMethods.acacia_nav_agent2d_move_by(Entity.Inner, ffi),
             "NavMeshAgent2D move failed");
     }
 }

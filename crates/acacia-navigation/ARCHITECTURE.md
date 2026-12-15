@@ -37,8 +37,8 @@ Package: `acacia-navigation`. Zone: runtime.
   for `Vec2` and `Vec3`; `to_rvo_vec2` projects a 3D point onto XZ, so
   avoidance always runs in a plane.
 - `NavAgentState<V>`: an agent's runtime state (destination, path,
-  waypoint index, velocities, arrival). `NavMeshAgent2D` and
-  `NavMeshAgent3D` embed it.
+  waypoint index, velocities, arrival, pending relative move).
+  `NavMeshAgent2D` and `NavMeshAgent3D` embed it.
 - `NavAreaCosts`: area costs per agent type over shared defaults, with a
   `generation` counter that moves on every change.
 - `RvoSimulation`: agents and static obstacle segments; `step` picks each

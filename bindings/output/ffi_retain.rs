@@ -2426,7 +2426,7 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-navigation2d")]
         fn acacia_nav_agent2d_has_reached();
         #[cfg(feature = "acacia-navigation2d")]
-        fn acacia_nav_agent2d_move();
+        fn acacia_nav_agent2d_move_by();
         #[cfg(feature = "acacia-navigation2d")]
         fn acacia_nav_agent2d_path_pending();
         #[cfg(feature = "acacia-navigation2d")]
@@ -2458,7 +2458,7 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-navigation3d")]
         fn acacia_nav_agent3d_is_on_off_mesh_link();
         #[cfg(feature = "acacia-navigation3d")]
-        fn acacia_nav_agent3d_move();
+        fn acacia_nav_agent3d_move_by();
         #[cfg(feature = "acacia-navigation3d")]
         fn acacia_nav_agent3d_path_pending();
         #[cfg(feature = "acacia-navigation3d")]
@@ -6194,7 +6194,7 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-navigation2d")]
     black_box(acacia_nav_agent2d_has_reached as *const () as usize);
     #[cfg(feature = "acacia-navigation2d")]
-    black_box(acacia_nav_agent2d_move as *const () as usize);
+    black_box(acacia_nav_agent2d_move_by as *const () as usize);
     #[cfg(feature = "acacia-navigation2d")]
     black_box(acacia_nav_agent2d_path_pending as *const () as usize);
     #[cfg(feature = "acacia-navigation2d")]
@@ -6226,7 +6226,7 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-navigation3d")]
     black_box(acacia_nav_agent3d_is_on_off_mesh_link as *const () as usize);
     #[cfg(feature = "acacia-navigation3d")]
-    black_box(acacia_nav_agent3d_move as *const () as usize);
+    black_box(acacia_nav_agent3d_move_by as *const () as usize);
     #[cfg(feature = "acacia-navigation3d")]
     black_box(acacia_nav_agent3d_path_pending as *const () as usize);
     #[cfg(feature = "acacia-navigation3d")]

@@ -2,7 +2,7 @@
 
 use acacia_app::{App, Time};
 use acacia_core::Entity;
-use acacia_ecs::{FixedTimestep, WorldTransform2D};
+use acacia_ecs::{FixedTimestep, Transform2D, WorldTransform2D};
 use acacia_navigation2d::{Avoidance2D, NavMesh2D, NavMeshAgent2D, NavigationPlugin2D, NavigationWorld2D};
 use glam::Vec2;
 
@@ -117,4 +117,47 @@ fn an_agent_that_opts_out_of_avoidance_leaves_the_simulation() {
         .avoidance_enabled = false;
     tick(&mut app);
     assert!(!in_rvo(&app, entity));
+}
+
+#[test]
+fn move_by_offsets_transform_without_clearing_destination() {
+    let mut app = make_app();
+    let entity = app.world.spawn();
+    app.world.insert(
+        entity,
+        Transform2D {
+            position: Vec2::new(2.0, 3.0),
+            ..Transform2D::default()
+        },
+    );
+    app.world.insert(
+        entity,
+        WorldTransform2D {
+            position: Vec2::new(2.0, 3.0),
+            ..WorldTransform2D::default()
+        },
+    );
+    let mut agent = NavMeshAgent2D::default();
+    agent.set_destination(Vec2::new(8.0, 9.0));
+    agent.move_by(Vec2::new(1.5, -2.0));
+    agent.move_by(Vec2::new(0.5, 1.0));
+    app.world.insert(entity, agent);
+
+    tick(&mut app);
+
+    assert_eq!(
+        app.world.get_component::<Transform2D>(entity).unwrap().position,
+        Vec2::new(4.0, 2.0)
+    );
+    assert_eq!(
+        app.world.get_component::<NavMeshAgent2D>(entity).unwrap().destination(),
+        Some(Vec2::new(8.0, 9.0))
+    );
+
+    // Subsequent ticks do not re-apply the consumed offset.
+    tick(&mut app);
+    assert_eq!(
+        app.world.get_component::<Transform2D>(entity).unwrap().position,
+        Vec2::new(4.0, 2.0)
+    );
 }

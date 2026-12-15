@@ -56,7 +56,7 @@ pub extern "C" fn acacia_nav_agent3d_reset_path(entity: FfiEntity) -> StatusCode
 /// Move the entity by a relative offset without touching its destination or cached path.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_nav_agent3d_move(entity: FfiEntity, offset: FfiVec3) -> StatusCode {
+pub extern "C" fn acacia_nav_agent3d_move_by(entity: FfiEntity, offset: FfiVec3) -> StatusCode {
     let off = vec3_from_ffi(offset);
     agent_move::<NavMeshAgent3D, Transform3D>(entity, MISSING_AGENT, "entity has no Transform3D", |local| {
         local.position += off;
