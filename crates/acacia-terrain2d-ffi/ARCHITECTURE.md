@@ -38,9 +38,9 @@ Package: `acacia-terrain2d`. Zone: runtime.
 
 ## Dependencies
 
-- `acacia-terrain` (`terrain2d`), `acacia-scripting-core`,
-  `acacia-scripting-ffi`, `acacia-ecs`, `acacia-loader`, `acacia-core`;
-  `acacia-ffi-abi` on Windows MSVC. Dependent: `acacia-script-cs`.
+- `acacia-terrain` (`terrain2d`), `acacia-ffi-abi`,
+  `acacia-scripting-core`, `acacia-scripting-ffi`, `acacia-ecs`,
+  `acacia-loader`, `acacia-core`. Dependent: `acacia-script-cs`.
 
 ## Testing
 

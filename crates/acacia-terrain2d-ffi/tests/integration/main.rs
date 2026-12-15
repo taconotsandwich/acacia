@@ -1,8 +1,8 @@
 use acacia_app::App;
 use acacia_core::{Asset, AssetId, Color, Entity};
 use acacia_ecs::World;
+use acacia_ffi_abi::Out;
 use acacia_loader::Handle;
-use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::{enter_world, with_world};
 use acacia_scripting_core::script_commands::{

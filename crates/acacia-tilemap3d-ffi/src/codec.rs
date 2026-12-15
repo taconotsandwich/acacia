@@ -5,8 +5,8 @@
 //! `InvalidArgument` on id `0` and `InvalidHandle` on an id that is not
 //! live.
 
-use acacia_scripting_core::abi::SyncHandleTable;
-use acacia_scripting_core::abi::{ArgError, Out, out_slice};
+use acacia_ffi_abi::SyncHandleTable;
+use acacia_ffi_abi::{ArgError, Out, out_slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::binary_codec::{decode_handle, encode_handle};
 use acacia_scripting_core::{FfiVec3, StatusCode, report};
@@ -25,9 +25,7 @@ static TILE_DATA: SyncHandleTable<TileData3D> = SyncHandleTable::new();
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_tilemap3d_tile_data_new() -> u64 {
-    acacia_scripting_core::abi::guard(|| {
-        TILE_DATA.insert_or_error(TileData3D::new(), "every tile data handle is in use")
-    })
+    acacia_ffi_abi::guard(|| TILE_DATA.insert_or_error(TileData3D::new(), "every tile data handle is in use"))
 }
 
 /// Decode `TileData3D` asset bytes into a new handle, or return `0` with
@@ -41,7 +39,7 @@ pub extern "C" fn acacia_tilemap3d_tile_data_new() -> u64 {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_tilemap3d_tile_data_decode(bytes_ptr: *const u8, bytes_len: i32) -> u64 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: C# passes `bytes_ptr` as `bytes_len` readable bytes, or null
         // with a zero length.
         unsafe {
@@ -62,7 +60,7 @@ pub unsafe extern "C" fn acacia_tilemap3d_tile_data_decode(bytes_ptr: *const u8,
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_tilemap3d_tile_data_dispose(data: u64) {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let _ = TILE_DATA.remove(data);
     })
 }
@@ -84,7 +82,7 @@ pub unsafe extern "C" fn acacia_tilemap3d_tile_data_encode(
     buf_len: i32,
     out_len: Out<'_, i32>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: C# passes `out_buf` as `buf_len` writable bytes, or null with a
         // zero length.
         unsafe {
@@ -99,7 +97,7 @@ pub unsafe extern "C" fn acacia_tilemap3d_tile_data_encode(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_tilemap3d_tile_data_get_cell_bounds(data: u64, out_bounds: Out<'_, [i32; 6]>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_bounds.is_null() {
             return report("out_bounds", ArgError::Null { len: None });
         }
@@ -117,7 +115,7 @@ pub extern "C" fn acacia_tilemap3d_tile_data_get_cell_bounds(data: u64, out_boun
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_tilemap3d_tile_data_get_used_cell_count(data: u64, out_count: Out<'_, i32>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_count.is_null() {
             return report("out_count", ArgError::Null { len: None });
         }
@@ -150,7 +148,7 @@ pub unsafe extern "C" fn acacia_tilemap3d_tile_data_get_used_cells(
     capacity: i32,
     out_count: Out<'_, i32>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_count.is_null() {
             return report("out_count", ArgError::Null { len: None });
         }
@@ -179,7 +177,7 @@ pub extern "C" fn acacia_tilemap3d_tile_data_get_tile(
     out_tile: Out<'_, i32>,
     out_orientation: Out<'_, u8>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_tile.is_null() {
             return report("out_tile", ArgError::Null { len: None });
         }
@@ -210,7 +208,7 @@ pub extern "C" fn acacia_tilemap3d_tile_data_set_tile(
     tile_id: i32,
     orientation: u8,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let tile = match unchecked_cell(tile_id, orientation) {
             Ok(tile) => tile,
             Err(status) => return status,
@@ -240,7 +238,7 @@ pub extern "C" fn acacia_tilemap3d_tile_data_box_fill(
     tile_id: i32,
     orientation: u8,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let area = match checked_bounds(IVec3::new(x, y, z), IVec3::new(width, height, depth)) {
             Ok(area) => area,
             Err(status) => return status,
@@ -269,7 +267,7 @@ pub extern "C" fn acacia_tilemap3d_tile_data_resize_bounds(
     height: i32,
     depth: i32,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let bounds = match checked_bounds(IVec3::new(x, y, z), IVec3::new(width, height, depth)) {
             Ok(bounds) => bounds,
             Err(status) => return status,
@@ -286,12 +284,12 @@ pub extern "C" fn acacia_tilemap3d_tile_data_resize_bounds(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_tilemap3d_tile_data_compress_bounds(data: u64) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
-        match TILE_DATA.with_mut_checked(data, "tile data", TileData3D::compress_bounds) {
+    acacia_ffi_abi::guard(
+        || match TILE_DATA.with_mut_checked(data, "tile data", TileData3D::compress_bounds) {
             Ok(_) => StatusCode::Ok,
             Err(err) => err.into(),
-        }
-    })
+        },
+    )
 }
 
 /// Find the first occupied cell along the local ray from `origin` towards
@@ -314,7 +312,7 @@ pub extern "C" fn acacia_tilemap3d_tile_data_raycast(
     out_orientation: Out<'_, u8>,
     out_found: Out<'_, u8>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let outputs = match HitOutputs::new(out_cell, out_normal, out_distance, out_tile, out_orientation, out_found) {
             Ok(outputs) => outputs,
             Err(status) => return status,

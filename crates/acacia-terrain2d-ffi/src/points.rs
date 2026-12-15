@@ -1,4 +1,4 @@
-use acacia_scripting_core::abi::{ArgError, In, Out, copy_exact, query_out_slice, required, slice};
+use acacia_ffi_abi::{ArgError, In, Out, copy_exact, query_out_slice, required, slice};
 use acacia_scripting_core::{StatusCode, report, types::FfiEntity};
 
 use crate::access::{mutate, read};
@@ -7,7 +7,7 @@ use crate::types::{FfiShapePoint, copy_outline, invalid, shape_points};
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_terrain2d_get_point_count(entity: FfiEntity) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         read(entity)
             .ok()
             .and_then(|terrain| i32::try_from(terrain.points().len()).ok())
@@ -22,7 +22,7 @@ pub extern "C" fn acacia_terrain2d_get_point(
     index: i32,
     out_point: Out<'_, FfiShapePoint>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_point.is_null() {
             return report("out_point", ArgError::Null { len: None });
         }
@@ -48,7 +48,7 @@ pub extern "C" fn acacia_terrain2d_set_point(
     index: i32,
     point: In<'_, FfiShapePoint>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let point = match required(point) {
             Ok(point) => *point,
             Err(err) => return report("point", err),
@@ -71,7 +71,7 @@ pub extern "C" fn acacia_terrain2d_insert_point(
     index: i32,
     point: In<'_, FfiShapePoint>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let point = match required(point) {
             Ok(point) => *point,
             Err(err) => return report("point", err),
@@ -90,7 +90,7 @@ pub extern "C" fn acacia_terrain2d_insert_point(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_terrain2d_remove_point(entity: FfiEntity, index: i32) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if index < 0 {
             return invalid("shape point index is out of range");
         }
@@ -108,7 +108,7 @@ pub unsafe extern "C" fn acacia_terrain2d_get_points(
     out_points: *mut FfiShapePoint,
     capacity: i32,
 ) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: C# passes `out_points` writable for `capacity` points, or null to
         // ask for the count.
         let out_points = match unsafe { query_out_slice(out_points, capacity) } {
@@ -140,7 +140,7 @@ pub unsafe extern "C" fn acacia_terrain2d_set_points(
     points: *const FfiShapePoint,
     count: i32,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: C# passes `points` readable for `count` points; an empty list
         // may be null.
         let points = match unsafe { slice(points, count) } {
@@ -161,7 +161,7 @@ pub unsafe extern "C" fn acacia_terrain2d_set_points(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_terrain2d_get_outline(entity: FfiEntity, out_xy: *mut f32, capacity: i32) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let terrain = match read(entity) {
             Ok(terrain) => terrain,
             Err(_) => return -1,
@@ -184,7 +184,7 @@ pub unsafe extern "C" fn acacia_terrain2d_get_outline(entity: FfiEntity, out_xy:
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_terrain2d_get_local_bounds(entity: FfiEntity, out_bounds: Out<'_, [f32; 4]>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_bounds.is_null() {
             return report("out_bounds", ArgError::Null { len: None });
         }

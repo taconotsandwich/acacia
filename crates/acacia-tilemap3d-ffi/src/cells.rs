@@ -1,5 +1,5 @@
 use acacia_ecs::World;
-use acacia_scripting_core::abi::{ArgError, Out, out_slice};
+use acacia_ffi_abi::{ArgError, Out, out_slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::script_commands::is_deferred;
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
@@ -47,7 +47,7 @@ fn edit<V: Copy + Send + Sync + 'static>(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_tilemap3d_get_cell_bounds(entity: FfiEntity, out_bounds: Out<'_, [i32; 6]>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_bounds.is_null() {
             return report("out_bounds", ArgError::Null { len: None });
         }
@@ -72,7 +72,7 @@ pub extern "C" fn acacia_tilemap3d_resize_bounds(
     height: i32,
     depth: i32,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let bounds = match checked_bounds(IVec3::new(x, y, z), IVec3::new(width, height, depth)) {
             Ok(bounds) => bounds,
             Err(status) => return status,
@@ -95,7 +95,7 @@ pub extern "C" fn acacia_tilemap3d_resize_bounds(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_tilemap3d_compress_bounds(entity: FfiEntity) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         edit(
             entity,
             |_, _| Ok(()),
@@ -121,7 +121,7 @@ pub extern "C" fn acacia_tilemap3d_get_tile(
     out_tile: Out<'_, i32>,
     out_orientation: Out<'_, u8>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_tile.is_null() {
             return report("out_tile", ArgError::Null { len: None });
         }
@@ -151,7 +151,7 @@ pub extern "C" fn acacia_tilemap3d_set_tile(
     tile_id: i32,
     orientation: u8,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let cell = IVec3::new(x, y, z);
         edit(
             entity,
@@ -186,7 +186,7 @@ pub extern "C" fn acacia_tilemap3d_box_fill(
     tile_id: i32,
     orientation: u8,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let area = match checked_bounds(IVec3::new(x, y, z), IVec3::new(width, height, depth)) {
             Ok(area) => area,
             Err(status) => return status,
@@ -210,7 +210,7 @@ pub extern "C" fn acacia_tilemap3d_box_fill(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_tilemap3d_clear_all_cells(entity: FfiEntity) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         edit(
             entity,
             |_, _| Ok(()),
@@ -228,7 +228,7 @@ pub extern "C" fn acacia_tilemap3d_clear_all_cells(entity: FfiEntity) -> StatusC
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_tilemap3d_get_used_cell_count(entity: FfiEntity, out_count: Out<'_, i32>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_count.is_null() {
             return report("out_count", ArgError::Null { len: None });
         }
@@ -261,7 +261,7 @@ pub unsafe extern "C" fn acacia_tilemap3d_get_used_cells(
     capacity: i32,
     out_count: Out<'_, i32>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_count.is_null() {
             return report("out_count", ArgError::Null { len: None });
         }
@@ -292,7 +292,7 @@ pub unsafe extern "C" fn acacia_tilemap3d_get_used_cells_by_tile(
     capacity: i32,
     out_count: Out<'_, i32>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_count.is_null() {
             return report("out_count", ArgError::Null { len: None });
         }

@@ -36,7 +36,7 @@ pub extern "C" fn acacia_terrain3d_editor_set_height(
     target_height: f32,
     falloff: f32,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if !world_x.is_finite()
             || !world_z.is_finite()
             || !brush_radius.is_finite()
@@ -78,7 +78,7 @@ pub extern "C" fn acacia_terrain3d_editor_add_height(
     delta_height: f32,
     falloff: f32,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if !world_x.is_finite()
             || !world_z.is_finite()
             || !brush_radius.is_finite()
@@ -130,7 +130,7 @@ pub extern "C" fn acacia_terrain3d_editor_smooth(
     strength: f32,
     falloff: f32,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if !world_x.is_finite()
             || !world_z.is_finite()
             || !brush_radius.is_finite()
@@ -173,7 +173,7 @@ pub extern "C" fn acacia_terrain3d_editor_flatten(
     target_height: f32,
     falloff: f32,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if !world_x.is_finite()
             || !world_z.is_finite()
             || !brush_radius.is_finite()
@@ -224,7 +224,7 @@ pub extern "C" fn acacia_terrain3d_editor_paint(
     strength: f32,
     falloff: f32,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if !world_x.is_finite()
             || !world_z.is_finite()
             || !brush_radius.is_finite()
@@ -275,7 +275,7 @@ pub extern "C" fn acacia_terrain3d_editor_set_hole(
     brush_radius: f32,
     punch: u8,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if !world_x.is_finite() || !world_z.is_finite() || !brush_radius.is_finite() || brush_radius <= 0.0 {
             set_last_error("non-finite or non-positive editor parameter");
             return StatusCode::InvalidArgument;

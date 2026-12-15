@@ -1,5 +1,5 @@
 use acacia_core::Entity;
-use acacia_scripting_core::abi::{ArgError, Out};
+use acacia_ffi_abi::{ArgError, Out};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{no_world_status, observed_overlay_value, with_alive_entity};
 use acacia_scripting_core::ffi::world_ptr::with_world_mut;

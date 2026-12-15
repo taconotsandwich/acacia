@@ -1,4 +1,4 @@
-use acacia_scripting_core::abi::Out;
+use acacia_ffi_abi::Out;
 use acacia_scripting_core::ffi::binary_codec::{
     read_bool_property, read_f64_property, read_i64_property, read_string_property,
 };
@@ -45,7 +45,7 @@ pub unsafe extern "C" fn acacia_tilemap2d_tile_property_bool(
     out_value: Out<'_, u8>,
     out_found: Out<'_, u8>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: caller ensures `key_ptr` addresses `key_len` readable bytes.
         unsafe {
             read_bool_property(key_ptr, key_len, out_value, out_found, |key, extract| {
@@ -71,7 +71,7 @@ pub unsafe extern "C" fn acacia_tilemap2d_tile_property_i64(
     out_value: Out<'_, i64>,
     out_found: Out<'_, u8>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: caller ensures `key_ptr` addresses `key_len` readable bytes.
         unsafe {
             read_i64_property(key_ptr, key_len, out_value, out_found, |key, extract| {
@@ -97,7 +97,7 @@ pub unsafe extern "C" fn acacia_tilemap2d_tile_property_f64(
     out_value: Out<'_, f64>,
     out_found: Out<'_, u8>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: caller ensures `key_ptr` addresses `key_len` readable bytes.
         unsafe {
             read_f64_property(key_ptr, key_len, out_value, out_found, |key, extract| {
@@ -129,7 +129,7 @@ pub unsafe extern "C" fn acacia_tilemap2d_tile_property_string(
     out_len: Out<'_, i32>,
     out_found: Out<'_, u8>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: caller ensures `key_ptr` and `out_buf` hold `key_len` / `buf_len` bytes.
         unsafe {
             read_string_property(

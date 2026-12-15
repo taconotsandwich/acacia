@@ -1,7 +1,7 @@
 //! Cell, tilemap-local and world coordinates, and raycasts through the
 //! cells. These read the committed component during deferred dispatch.
 
-use acacia_scripting_core::abi::{ArgError, Out};
+use acacia_ffi_abi::{ArgError, Out};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{FfiEntity, FfiVec3, StatusCode, report};
 use glam::IVec3;
@@ -19,7 +19,7 @@ pub extern "C" fn acacia_tilemap3d_world_to_tile(
     world_position: FfiVec3,
     out_cell: Out<'_, [i32; 3]>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_cell.is_null() {
             return report("out_cell", ArgError::Null { len: None });
         }
@@ -54,7 +54,7 @@ pub extern "C" fn acacia_tilemap3d_tile_to_world(
     z: i32,
     out_world_position: Out<'_, FfiVec3>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_world_position.is_null() {
             return report("out_world_position", ArgError::Null { len: None });
         }
@@ -79,7 +79,7 @@ pub extern "C" fn acacia_tilemap3d_local_to_tile(
     local_position: FfiVec3,
     out_cell: Out<'_, [i32; 3]>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_cell.is_null() {
             return report("out_cell", ArgError::Null { len: None });
         }
@@ -104,7 +104,7 @@ pub extern "C" fn acacia_tilemap3d_tile_to_local(
     z: i32,
     out_local_position: Out<'_, FfiVec3>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_local_position.is_null() {
             return report("out_local_position", ArgError::Null { len: None });
         }
@@ -136,7 +136,7 @@ pub extern "C" fn acacia_tilemap3d_raycast(
     out_orientation: Out<'_, u8>,
     out_found: Out<'_, u8>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let outputs = match HitOutputs::new(out_cell, out_normal, out_distance, out_tile, out_orientation, out_found) {
             Ok(outputs) => outputs,
             Err(status) => return status,
