@@ -81,8 +81,8 @@ pub struct PhysicsInspection {
 }
 
 /// Decode a [`PhysicsInspection`] payload emitted on `"acacia.physics"`.
-pub fn decode_physics_inspection(payload: &[u8]) -> Result<PhysicsInspection, String> {
-    typed_payload::decode(PHYSICS_INSPECTION_PAYLOAD, payload).map_err(|err| err.to_string())
+pub fn decode_physics_inspection(payload: &[u8]) -> Result<PhysicsInspection, acacia_binary::BinaryError> {
+    typed_payload::decode(PHYSICS_INSPECTION_PAYLOAD, payload)
 }
 
 #[derive(Default)]

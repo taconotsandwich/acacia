@@ -27,6 +27,8 @@ pub mod variant_cache;
 /// The supported version of the baked shader asset header.
 pub const SHADER_ASSET_VERSION: u32 = 0;
 
+#[cfg(feature = "compute")]
+pub use asset::ComputePackageError;
 pub use asset::{Shader, ShaderCodecError, ShaderLoader};
 pub use error::ShaderError;
 #[cfg(feature = "graph-authoring")]
@@ -41,8 +43,8 @@ pub use library_codec::{EMPTY_SHADER_LIBRARY, ShaderLibraryCodecError};
 pub use preprocessor::{PreprocessOutput, preprocess};
 #[cfg(feature = "authoring")]
 pub use registry::{
-    ComposedVariant, ShaderVariantSet, VariantValidationError, compose_variant, content_key, validate_composed_wgsl,
-    validate_variant_set,
+    ComposedVariant, ShaderVariantSet, VariantValidationError, WgslValidationError, compose_variant, content_key,
+    validate_composed_wgsl, validate_variant_set,
 };
 #[cfg(feature = "authoring")]
 pub use source_map::{SourceMap, SourceMapping};

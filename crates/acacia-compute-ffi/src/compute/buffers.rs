@@ -20,6 +20,7 @@ fn sync_compute_buffer_to_cpu_in_world(world: &mut World, handle: Handle<Compute
             .resource_mut::<ComputeBufferRegistry>()
             .sync_gpu_to_cpu(handle, gpu, buffer_store)
             .map(|_| ())
+            .map_err(|error| error.to_string())
     } else {
         Ok(())
     }

@@ -41,7 +41,7 @@ pub use light::BakeLight;
 pub use scene::{BakeMaterial, BakeScene, BakeSceneError, MaterialId};
 #[cfg(feature = "scene")]
 pub use scene_bake::{
-    BakedLightmap, BakedProbeVolume, LightmapDensity, SceneBake, SceneBakeError, bake_scene_lighting, lightmap_density,
-    parse_lighting_bake_profile,
+    BakedLightmap, BakedProbeVolume, LightingBakeProfileError, LightmapDensity, SceneBake, SceneBakeError,
+    bake_scene_lighting, lightmap_density, parse_lighting_bake_profile,
 };
 pub use sh::ShL1;

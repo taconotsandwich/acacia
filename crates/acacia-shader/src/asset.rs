@@ -2,12 +2,24 @@ mod codec;
 
 use acacia_core::{Asset, Resource};
 #[cfg(feature = "compute")]
-use acacia_gpu::{ComputeShaderMetadata, ComputeShaderPackage};
+use acacia_gpu::{ComputeShaderMetadata, ComputeShaderPackage, ComputeShaderPackageError};
 use acacia_loader::{AssetError, AssetLoader, LoadContext};
 
-#[cfg(feature = "compute")]
-use crate::ShaderLibrary;
 use crate::VariantKey;
+#[cfg(feature = "compute")]
+use crate::{ShaderError, ShaderLibrary};
+
+/// Error returned when resolving a compute shader package from a [`Shader`] asset.
+#[cfg(feature = "compute")]
+#[derive(Debug, thiserror::Error)]
+pub enum ComputePackageError {
+    #[error("shader '{shader}' has no compute entry point")]
+    MissingComputeMetadata { shader: String },
+    #[error(transparent)]
+    Library(#[from] ShaderError),
+    #[error(transparent)]
+    Package(#[from] ComputeShaderPackageError),
+}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Shader {
@@ -43,14 +55,16 @@ impl Shader {
     }
 
     #[cfg(feature = "compute")]
-    pub fn compute_package(&self, library: &ShaderLibrary) -> Result<ComputeShaderPackage, String> {
+    pub fn compute_package(&self, library: &ShaderLibrary) -> Result<ComputeShaderPackage, ComputePackageError> {
         let metadata = self
             .compute
             .as_ref()
-            .ok_or_else(|| format!("shader '{}' has no compute entry point", self.key.shader))?
+            .ok_or_else(|| ComputePackageError::MissingComputeMetadata {
+                shader: self.key.shader.clone(),
+            })?
             .clone();
-        let shader = library.package(&self.key).map_err(|error| error.to_string())?.clone();
-        ComputeShaderPackage::new(shader, metadata).map_err(|error| error.to_string())
+        let shader = library.package(&self.key)?.clone();
+        Ok(ComputeShaderPackage::new(shader, metadata)?)
     }
 
     #[cfg(any(feature = "authoring", test))]

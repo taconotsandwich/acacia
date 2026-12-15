@@ -45,8 +45,8 @@ pub struct LoaderInspection {
 }
 
 /// Decode a [`LoaderInspection`] record payload emitted on `"acacia.loader"`.
-pub fn decode_loader_inspection(payload: &[u8]) -> Result<LoaderInspection, String> {
-    typed_payload::decode(LOADER_INSPECTION_PAYLOAD, payload).map_err(|err| err.to_string())
+pub fn decode_loader_inspection(payload: &[u8]) -> Result<LoaderInspection, acacia_binary::BinaryError> {
+    typed_payload::decode(LOADER_INSPECTION_PAYLOAD, payload)
 }
 
 /// [`InspectionProvider`] serving the `"acacia.loader"` domain.

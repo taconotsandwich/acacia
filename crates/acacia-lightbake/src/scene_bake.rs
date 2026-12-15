@@ -123,27 +123,53 @@ impl From<BakeCancelled> for SceneBakeError {
     }
 }
 
+/// Error returned when parsing a [`LightingBakeProfile`] `.acaciadata` document.
+#[derive(Debug)]
+pub enum LightingBakeProfileError {
+    ParseToml(toml::de::Error),
+    InvalidType { expected: &'static str },
+    Deserialize(toml::de::Error),
+    InvalidValues,
+}
+
+impl fmt::Display for LightingBakeProfileError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::ParseToml(error) | Self::Deserialize(error) => write!(f, "{error}"),
+            Self::InvalidType { expected } => write!(f, "a lighting bake profile needs `type = \"{expected}\"`"),
+            Self::InvalidValues => f.write_str(
+                "a lighting bake profile needs positive samples and texel density, with lightmap size from 1 to 2048",
+            ),
+        }
+    }
+}
+
+impl std::error::Error for LightingBakeProfileError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::ParseToml(error) | Self::Deserialize(error) => Some(error),
+            Self::InvalidType { .. } | Self::InvalidValues => None,
+        }
+    }
+}
+
 /// Read a `LightingBakeProfile` `.acaciadata` document. Missing fields
 /// keep their defaults; unknown fields are an error.
-pub fn parse_lighting_bake_profile(source: &str) -> Result<LightingBakeProfile, String> {
-    let mut document: toml::Table = toml::from_str(source).map_err(|error| error.to_string())?;
+pub fn parse_lighting_bake_profile(source: &str) -> Result<LightingBakeProfile, LightingBakeProfileError> {
+    let mut document: toml::Table = toml::from_str(source).map_err(LightingBakeProfileError::ParseToml)?;
     match document.remove("type") {
         Some(toml::Value::String(name)) if name == LightingBakeProfile::DATA_TYPE => {}
         _ => {
-            return Err(format!(
-                "a lighting bake profile needs `type = \"{}\"`",
-                LightingBakeProfile::DATA_TYPE
-            ));
+            return Err(LightingBakeProfileError::InvalidType {
+                expected: LightingBakeProfile::DATA_TYPE,
+            });
         }
     }
     let profile: LightingBakeProfile = toml::Value::Table(document)
         .try_into()
-        .map_err(|error: toml::de::Error| error.to_string())?;
+        .map_err(LightingBakeProfileError::Deserialize)?;
     if !profile.is_valid() {
-        return Err(
-            "a lighting bake profile needs positive samples and texel density, with lightmap size from 1 to 2048"
-                .to_string(),
-        );
+        return Err(LightingBakeProfileError::InvalidValues);
     }
     Ok(profile)
 }

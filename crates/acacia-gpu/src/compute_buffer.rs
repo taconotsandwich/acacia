@@ -130,17 +130,17 @@ impl ComputeBufferRegistry {
         handle: ComputeBufferHandle,
         gpu: &GpuDevice,
         buffers: &BufferStore,
-    ) -> Result<bool, String> {
-        let entry = self.buffers.get_mut(handle).map_err(|err| err.to_string())?;
+    ) -> Result<bool, crate::GpuError> {
+        let entry = self.buffers.get_mut(handle)?;
         if entry.dirty {
             return Ok(false);
         }
         let Some(gpu_buffer) = entry.gpu_buffer else {
             return Ok(false);
         };
-        let source = buffers.get(gpu_buffer).map_err(|err| err.to_string())?;
+        let source = buffers.get(gpu_buffer)?;
         let size = entry.data.len() as u64;
-        let data = pollster::block_on(gpu.read_buffer(source, 0..size, None)).map_err(|error| error.to_string())?;
+        let data = pollster::block_on(gpu.read_buffer(source, 0..size, None))?;
         entry.data.copy_from_slice(&data);
         entry.dirty = false;
         Ok(true)

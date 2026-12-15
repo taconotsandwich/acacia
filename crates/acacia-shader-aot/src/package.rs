@@ -336,7 +336,7 @@ fn build_variant_package(
         })
         .collect();
     ShaderArtifactPackage::new(descriptors, variant.entries.clone(), variant.overrides.clone())
-        .map_err(ShaderLibraryBuildError::new)
+        .map_err(|error| ShaderLibraryBuildError::new(error.to_string()))
 }
 
 fn wgpu_artifact(variant: &PreparedVariant) -> Result<BuiltArtifact, ShaderLibraryBuildError> {

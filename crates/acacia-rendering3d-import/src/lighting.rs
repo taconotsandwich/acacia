@@ -40,12 +40,18 @@ impl TypedDataImporter for LightingDataImporter {
 }
 
 fn import(request: &ImportExecuteRequest, type_name: &str, source: &str) -> Result<ImportResult, AssetRegistryError> {
-    let invalid = |reason| AssetRegistryError::Import(format!("invalid lighting data source: {reason}"));
+    let invalid = |reason: acacia_light3d::LightingDataSourceError| {
+        AssetRegistryError::Import(format!("invalid lighting data source: {reason}"))
+    };
     let bytes = match type_name {
         ReflectionProbeData::TYPE_NAME => ReflectionProbeData::from_source(source).map_err(invalid)?.encode(),
         ProbeVolumeData::TYPE_NAME => ProbeVolumeData::from_source(source).map_err(invalid)?.encode(),
         LightmapData::TYPE_NAME => LightmapData::from_source(source).map_err(invalid)?.encode(),
-        _ => return Err(invalid("unsupported lighting data type".to_owned())),
+        _ => {
+            return Err(AssetRegistryError::Import(
+                "invalid lighting data source: unsupported lighting data type".to_owned(),
+            ));
+        }
     }
     .map_err(|error| AssetRegistryError::Import(format!("{}: {error}", request.source_path())))?;
     acacia_import_core::typed::write_payload(request, type_name.to_owned(), &bytes)
