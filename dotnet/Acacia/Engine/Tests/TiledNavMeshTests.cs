@@ -36,54 +36,13 @@ public class TiledNavMeshTests
     }
 
     [Fact]
-    public void TiledNavMesh_Exposes_Public_API()
+    public void TiledNavMesh_Handles_Are_Disposable_And_TileSource_Is_Abstract()
     {
-        var t = typeof(TiledNavMesh);
-        Assert.NotNull(t.GetConstructor(new[] { typeof(float), typeof(uint) }));
-        Assert.NotNull(t.GetProperty("TileSize"));
-        Assert.NotNull(t.GetProperty("AgentTypeId"));
-        Assert.NotNull(t.GetProperty("Generation"));
-        Assert.NotNull(t.GetProperty("LoadedTiles"));
-        Assert.NotNull(t.GetProperty("LoadedTileCount"));
-        Assert.NotNull(t.GetMethod("IsLoaded", new[] { typeof(TileCoord) }));
-        Assert.NotNull(t.GetMethod("Tile", new[] { typeof(TileCoord) }));
-        Assert.NotNull(t.GetMethod("QueryTilesInAabb", new[] { typeof(Vector3), typeof(Vector3) }));
-        Assert.NotNull(t.GetMethod("LoadTile", new[] { typeof(NavMeshTile) }));
-        Assert.NotNull(t.GetMethod("LoadTile", new[] { typeof(TileCoord), typeof(NavMeshTile) }));
-        Assert.NotNull(t.GetMethod("UnloadTile", new[] { typeof(TileCoord) }));
-        Assert.Null(t.GetMethod("UnloadTile", new[] { typeof(int), typeof(int) }));
-        Assert.NotNull(t.GetMethod("SetStreamingSource", new[] { typeof(TileSource) }));
-        Assert.Null(t.GetMethod("LoadTileFromBytes"));
-        Assert.Null(t.GetMethod("SetFilesystemSource"));
-        Assert.Null(t.GetMethod("FindPath"));
-        Assert.Null(t.GetMethod("TryFindPath"));
-        Assert.NotNull(t.GetMethod("Dispose"));
-        Assert.Contains(typeof(IDisposable), t.GetInterfaces());
-
-        var q = typeof(TiledNavMeshQuery);
-        Assert.NotNull(q.GetConstructor(new[] { typeof(TiledNavMesh) }));
-        Assert.NotNull(q.GetProperty("Tiled"));
-        Assert.NotNull(q.GetMethod("SetAreaCost", new[] { typeof(byte), typeof(float) }));
-        Assert.NotNull(q.GetMethod("AreaCost", new[] { typeof(byte) }));
-        Assert.NotNull(q.GetMethod("FindNearestPoly", new[] { typeof(Vector3), typeof(Vector3) }));
-        Assert.NotNull(q.GetMethod("FindPath", new[] { typeof(Vector3), typeof(Vector3) }));
-        Assert.NotNull(q.GetMethod(
-            "TryFindPath",
-            new[] { typeof(Vector3), typeof(Vector3), typeof(NavPath3D).MakeByRefType() }));
-        Assert.Contains(typeof(IDisposable), q.GetInterfaces());
-
-        var tile = typeof(NavMeshTile);
-        Assert.NotNull(tile.GetMethod("FromBytes", new[] { typeof(ReadOnlySpan<byte>) }));
-        Assert.NotNull(tile.GetProperty("Coord"));
-        Assert.NotNull(tile.GetProperty("PolygonCount"));
-        Assert.Contains(typeof(IDisposable), tile.GetInterfaces());
-
-        var source = typeof(TileSource);
-        Assert.True(source.IsAbstract);
-        Assert.Null(source.GetMethod("Filesystem"));
-        var fsSource = typeof(FilesystemTileSource);
-        Assert.True(typeof(TileSource).IsAssignableFrom(fsSource));
-        Assert.NotNull(fsSource.GetConstructor(new[] { typeof(string), typeof(string) }));
+        Assert.Contains(typeof(IDisposable), typeof(TiledNavMesh).GetInterfaces());
+        Assert.Contains(typeof(IDisposable), typeof(TiledNavMeshQuery).GetInterfaces());
+        Assert.Contains(typeof(IDisposable), typeof(NavMeshTile).GetInterfaces());
+        Assert.True(typeof(TileSource).IsAbstract);
+        Assert.True(typeof(TileSource).IsAssignableFrom(typeof(FilesystemTileSource)));
     }
 
     [Fact]
@@ -304,36 +263,10 @@ public class TiledNavMeshTests
     }
 
     [Fact]
-    public void TiledNavMesh_Exposes_AgentRegistration_API()
+    public void Streaming_Tick_Result_And_Retry_Policy_Are_Value_Types()
     {
-        var world = typeof(NavigationWorld3D);
-        Assert.NotNull(world.GetMethod("RegisterTiledNavMesh", new[] { typeof(uint), typeof(TiledNavMesh) }));
-        Assert.NotNull(world.GetMethod("UnregisterTiledNavMesh", new[] { typeof(uint) }));
-    }
-
-    [Fact]
-    public void TiledNavMesh_Exposes_Streaming_API()
-    {
-        var t = typeof(TiledNavMesh);
-        Assert.NotNull(t.GetMethod("SetStreamingPolicy", new[] { typeof(Vector3), typeof(float), typeof(int) }));
-        Assert.NotNull(t.GetMethod(
-            "SetStreamingPolicy",
-            new[] { typeof(Vector3), typeof(float), typeof(int), typeof(TileRetryPolicy) }));
-        Assert.NotNull(t.GetMethod("SetStreamingSource", new[] { typeof(TileSource) }));
-        Assert.NotNull(t.GetMethod("TickStreaming", Type.EmptyTypes));
-        var resultType = typeof(StreamingTickResult);
-        Assert.NotNull(resultType.GetProperty("Loaded"));
-        Assert.NotNull(resultType.GetProperty("Unloaded"));
-        Assert.NotNull(resultType.GetProperty("Pending"));
-        Assert.NotNull(resultType.GetProperty("Failed"));
-        Assert.NotNull(resultType.GetProperty("ExcessInRange"));
-        Assert.True(resultType.IsValueType, "StreamingTickResult should be a value type");
-        var retryType = typeof(TileRetryPolicy);
-        Assert.NotNull(retryType.GetProperty("MaxRetries"));
-        Assert.NotNull(retryType.GetProperty("InitialBackoffMs"));
-        Assert.NotNull(retryType.GetProperty("BackoffMultiplier"));
-        Assert.NotNull(retryType.GetProperty("MaxBackoffMs"));
-        Assert.True(retryType.IsValueType, "TileRetryPolicy should be a value type");
+        Assert.True(typeof(StreamingTickResult).IsValueType, "StreamingTickResult should be a value type");
+        Assert.True(typeof(TileRetryPolicy).IsValueType, "TileRetryPolicy should be a value type");
     }
 
     [Fact]

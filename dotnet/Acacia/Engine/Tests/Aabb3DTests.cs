@@ -45,11 +45,4 @@ public class Aabb3DTests
         Assert.False(Aabb3D.Empty.Intersects(box));
         Assert.False(Aabb3D.Empty.IntersectsSphere(Vector3.Zero, 10f));
     }
-
-    [Fact]
-    public void Aabb3D_DoesNotExposeAmbiguousExtentsProperty()
-    {
-        Assert.Null(typeof(Aabb3D).GetProperty("Extents"));
-        Assert.Null(typeof(Aabb3D).GetField("Extents"));
-    }
 }

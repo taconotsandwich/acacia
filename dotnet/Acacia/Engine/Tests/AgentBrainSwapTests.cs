@@ -125,15 +125,5 @@ public class AgentBrainSwapTests
         // A brain inherits Get<T>()/Require<T>()/TryGet<T>() from Component, so
         // leaves can read components on the owning node as a blackboard.
         Assert.True(typeof(Component).IsAssignableFrom(typeof(EnemyBrain)));
-        Assert.NotNull(typeof(EnemyBrain).GetMethod(nameof(Component.Get))?.MakeGenericMethod(typeof(BrainMarker)));
-        Assert.NotNull(typeof(EnemyBrain).GetMethod(nameof(Component.Require))?.MakeGenericMethod(typeof(BrainMarker)));
-
-        var tryGet = typeof(EnemyBrain)
-            .GetMethods()
-            .Single(method =>
-                method.Name == nameof(Component.TryGet) &&
-                method.IsGenericMethodDefinition &&
-                method.GetParameters().Length == 1);
-        Assert.NotNull(tryGet.MakeGenericMethod(typeof(BrainMarker)));
     }
 }

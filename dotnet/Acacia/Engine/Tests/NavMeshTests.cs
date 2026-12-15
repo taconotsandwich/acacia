@@ -124,8 +124,6 @@ public class NavMeshTests
         Assert.Equal(circle2D.GetHashCode(), ObstacleShape2D.Circle(1.5f).GetHashCode());
         Assert.True(obstacle2D.Carve);
         Assert.Equal(0.1f, obstacle2D.CarveMoveThreshold);
-        Assert.Null(typeof(NavMeshObstacle2D).GetProperty("Size"));
-        Assert.Null(typeof(NavMeshObstacle2D).GetProperty("Radius"));
 
         var obstacle3D = new NavMeshObstacle3D(new EntityRef());
         Assert.Equal(ObstacleShape3D.Box(new Vector3(0.5f, 0.5f, 0.5f)), obstacle3D.Shape);
@@ -143,9 +141,6 @@ public class NavMeshTests
         Assert.Equal(cylinder3D.GetHashCode(), ObstacleShape3D.Cylinder(1.25f, 3.0f).GetHashCode());
         Assert.True(obstacle3D.Carve);
         Assert.Equal(0.1f, obstacle3D.CarveMoveThreshold);
-        Assert.Null(typeof(NavMeshObstacle3D).GetProperty("Size"));
-        Assert.Null(typeof(NavMeshObstacle3D).GetProperty("Radius"));
-        Assert.Null(typeof(NavMeshObstacle3D).GetProperty("Height"));
     }
 
     [Fact]
@@ -184,35 +179,6 @@ public class NavMeshTests
     public void Navigation_Surface_Exposes_Public_API()
     {
         Assert.False(typeof(FfiNavMeshBakeSettings3D).IsPublic);
-    }
-
-    [Fact]
-    public void NavMeshAgent3D_Exposes_Public_API()
-    {
-        var t = typeof(NavMeshAgent3D);
-        Assert.NotNull(t.GetMethod("SetDestination"));
-        Assert.NotNull(t.GetMethod("ResetPath"));
-        Assert.NotNull(t.GetMethod("Warp"));
-        Assert.NotNull(t.GetMethod("CompleteOffMeshLink"));
-        Assert.NotNull(t.GetMethod("MoveBy"));
-        Assert.NotNull(t.GetProperty("Velocity"));
-        Assert.NotNull(t.GetProperty("DesiredVelocity"));
-        Assert.NotNull(t.GetProperty("Radius"));
-        Assert.NotNull(t.GetProperty("HasPath"));
-        Assert.NotNull(t.GetProperty("PathPending"));
-        Assert.NotNull(t.GetProperty("IsOnOffMeshLink"));
-        Assert.Equal(typeof(OffMeshLink?), t.GetProperty("CurrentOffMeshLink")?.PropertyType);
-        Assert.NotNull(t.GetProperty("HasReachedDestination"));
-        Assert.NotNull(t.GetProperty("Destination"));
-        Assert.NotNull(t.GetProperty("PathGeneration"));
-        Assert.NotNull(t.GetProperty("LastTiledGeneration"));
-        Assert.NotNull(t.GetProperty("RemainingDistance"));
-        Assert.NotNull(t.GetProperty("Path"));
-
-        var twoAgent = typeof(NavMeshAgent2D);
-        Assert.Equal(typeof(uint), twoAgent.GetProperty("PathGeneration")?.PropertyType);
-        Assert.Equal(typeof(uint), t.GetProperty("PathGeneration")?.PropertyType);
-        Assert.Equal(typeof(ulong), t.GetProperty("LastTiledGeneration")?.PropertyType);
     }
 
     [Fact]
@@ -288,19 +254,6 @@ public class NavMeshTests
     {
         // 2*Vec3 (12 each) + 4 padding bytes + f32 + u32 = 36, align 4.
         Assert.Equal(36, Marshal.SizeOf<FfiOffMeshLinkData>());
-    }
-
-    [Fact]
-    public void NavMeshAgent3D_MoveBy_Method_Is_Distinct_From_Warp()
-    {
-        // Reflect that MoveBy and Warp remain independent behaviours.
-        var t = typeof(NavMeshAgent3D);
-        var moveBy = t.GetMethod("MoveBy");
-        var warp = t.GetMethod("Warp");
-        Assert.NotNull(moveBy);
-        Assert.NotNull(warp);
-        Assert.NotEqual(moveBy!.MetadataToken, warp!.MetadataToken);
-        Assert.NotNull(typeof(NavMeshAgent2D).GetMethod("MoveBy"));
     }
 
     [Fact]

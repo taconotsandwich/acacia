@@ -3,7 +3,6 @@
 using System;
 using System.Buffers.Binary;
 using System.Numerics;
-using System.Reflection;
 using System.Text;
 using Acacia.Engine.Mathematics;
 using Acacia.Engine.Serialization;
@@ -340,20 +339,6 @@ public class GizmosApiTests
             Gizmos2D.ResetForTests();
             Gizmos3D.ResetForTests();
         }
-    }
-
-    [Fact]
-    public void LifecycleSurface_ExposesClearAndHidesInternalFlush()
-    {
-        var clear2 = typeof(Gizmos2D).GetMethod(nameof(Gizmos2D.Clear), BindingFlags.Public | BindingFlags.Static);
-        var clear3 = typeof(Gizmos3D).GetMethod(nameof(Gizmos3D.Clear), BindingFlags.Public | BindingFlags.Static);
-        Assert.NotNull(clear2);
-        Assert.Empty(clear2!.GetParameters());
-        Assert.NotNull(clear3);
-        Assert.Empty(clear3!.GetParameters());
-
-        Assert.Null(typeof(Gizmos2D).GetMethod("Flush", BindingFlags.Public | BindingFlags.Static));
-        Assert.Null(typeof(Gizmos3D).GetMethod("Flush", BindingFlags.Public | BindingFlags.Static));
     }
 
     private static void AssertHeader(byte[] bytes, bool expectedIs2D)

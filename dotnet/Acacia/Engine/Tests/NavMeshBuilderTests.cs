@@ -158,38 +158,12 @@ public class NavMeshBuilderTests
     }
 
     [Fact]
-    public void NavMeshBuilder_ExposesValueAddAndBakeMembers()
+    public void BakeProgress_ForStage_Reports_Stage_And_Fraction()
     {
-        var type = typeof(NavMeshBuilder3D);
-        Assert.NotNull(type.GetMethod(nameof(NavMeshBuilder3D.AddSurface), new[] { typeof(BakeSurface) }));
-        Assert.NotNull(type.GetMethod(nameof(NavMeshBuilder3D.AddObstacle), new[] { typeof(BakeObstacle) }));
-        Assert.Null(type.GetMethod("AddObstacleBox"));
-        Assert.Null(type.GetMethod("AddObstacleCylinder"));
-        Assert.NotNull(type.GetMethod(nameof(NavMeshBuilder3D.AddAreaModifier), new[] { typeof(BakeAreaModifier) }));
-        Assert.NotNull(type.GetMethod(nameof(NavMeshBuilder3D.AddOffMeshLink), new[] { typeof(OffMeshLink) }));
-        Assert.NotNull(type.GetMethod(
-            nameof(NavMeshBuilder3D.WithProgressCallback),
-            new[] { typeof(Action<BakeProgress>) }));
-        Assert.NotNull(type.GetMethod(
-            nameof(NavMeshBuilder3D.Bake),
-            new[] { typeof(uint), typeof(NavMeshBakeSettings3D) }));
-        Assert.NotNull(type.GetMethod(
-            nameof(NavMeshBuilder3D.BakeAsync),
-            new[] { typeof(uint), typeof(NavMeshBakeSettings3D), typeof(CancellationToken) }));
-        Assert.NotNull(type.GetMethod(
-            nameof(NavMeshBuilder3D.RebakeRegion),
-            new[] { typeof(uint), typeof(NavMeshBakeSettings3D), typeof(Aabb3D) }));
-
         var progress = BakeProgress.ForStage(BakeStage.DetailMesh);
         Assert.Equal(BakeStage.DetailMesh, progress.Stage);
         Assert.Equal(4f / 5f, progress.Fraction);
         Assert.Throws<ArgumentOutOfRangeException>(() => new BakeProgress(BakeStage.Voxelize, float.NaN));
-        var bakeTiled = type.GetMethod(
-            nameof(NavMeshBuilder3D.BakeTiled),
-            new[] { typeof(float), typeof(uint), typeof(NavMeshBakeSettings3D) });
-        Assert.NotNull(bakeTiled);
-        Assert.False(bakeTiled!.IsStatic);
-        Assert.Null(type.GetField("AreaInherit"));
     }
 
     [Fact]

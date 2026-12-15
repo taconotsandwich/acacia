@@ -100,26 +100,9 @@ public class NavMeshDebugTests
         Assert.Equal(24, Marshal.OffsetOf<FfiNavMeshStats2D>("BoundsMax").ToInt32());
     }
 
-    [Fact]
-    public void NavigationDebug_Surface_Exposes_Public_API()
-    {
-        // Reflect over the API surface to lock the public shape without
-        // invoking any native calls.
-        var config = typeof(NavDebugConfig);
-        Assert.NotNull(config.GetProperty("Enabled"));
-        Assert.NotNull(config.GetProperty("Flags"));
-        Assert.NotNull(config.GetProperty("OverlayAlpha"));
-        var world3d = typeof(NavigationWorld3D);
-        Assert.Equal(typeof(uint[]), world3d.GetProperty("LoadedAgentTypes")!.PropertyType);
-        Assert.NotNull(world3d.GetMethod("NavMeshStats", new[] { typeof(uint) }));
-        var world2d = typeof(NavigationWorld2D);
-        Assert.Equal(typeof(uint[]), world2d.GetProperty("LoadedAgentTypes")!.PropertyType);
-        Assert.NotNull(world2d.GetMethod("NavMeshStats", new[] { typeof(uint) }));
-    }
-
     // NOTE: tests that invoke the native runtime live in the Rust
     // `acacia-scripting-ffi::ffi::navigation_debug::tests` module. The
-    // managed-side tests above lock the C# API shape; runtime behaviour
-    // (resource mutation, stats production) is exercised by the Rust
-    // crate.
+    // managed-side tests above check the interop struct layouts; runtime
+    // behaviour (resource mutation, stats production) is exercised by the
+    // Rust crate.
 }

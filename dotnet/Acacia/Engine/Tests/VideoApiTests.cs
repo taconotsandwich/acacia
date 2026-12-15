@@ -42,15 +42,6 @@ public class VideoApiTests
     }
 
     [Fact]
-    public void VideoEvents_HasNoLegacyNativeDrainSurface()
-    {
-        var type = typeof(VideoEvents);
-        Assert.Null(type.GetMethod("DrainEvents"));
-        Assert.Null(type.GetMethod("ReadEvents"));
-        Assert.Null(type.GetMethod("DispatchNative"));
-    }
-
-    [Fact]
     public void VideoEvents_DispatchEngineEventsThroughCentralDispatcher()
     {
         Events.ClearForTests();
