@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using System.Linq;
 using Microsoft.CodeAnalysis;
@@ -77,54 +76,5 @@ namespace Acacia.SourceGenerator
                     sites,
                     classDecl.Identifier.GetLocation());
         }
-    }
-
-    internal sealed class HiddenSerializedFieldSite : IEquatable<HiddenSerializedFieldSite>
-    {
-        public string FieldName { get; }
-        public string DeclaringType { get; }
-        public string HidingType { get; }
-
-        public HiddenSerializedFieldSite(string fieldName, string declaringType, string hidingType)
-        {
-            FieldName = fieldName;
-            DeclaringType = declaringType;
-            HidingType = hidingType;
-        }
-
-        public bool Equals(HiddenSerializedFieldSite? other) =>
-            other is not null &&
-            FieldName == other.FieldName &&
-            DeclaringType == other.DeclaringType &&
-            HidingType == other.HidingType;
-
-        public override bool Equals(object? obj) => Equals(obj as HiddenSerializedFieldSite);
-
-        public override int GetHashCode() =>
-            (FieldName.GetHashCode() * 31 + DeclaringType.GetHashCode()) * 31 + HidingType.GetHashCode();
-    }
-
-    internal sealed class HiddenSerializedFieldViolation : IEquatable<HiddenSerializedFieldViolation>
-    {
-        public string ClassName { get; }
-        public IReadOnlyList<HiddenSerializedFieldSite> Sites { get; }
-        public Location Location { get; }
-
-        public HiddenSerializedFieldViolation(string className, IReadOnlyList<HiddenSerializedFieldSite> sites, Location location)
-        {
-            ClassName = className;
-            Sites = sites;
-            Location = location;
-        }
-
-        public bool Equals(HiddenSerializedFieldViolation? other) =>
-            other is not null &&
-            ClassName == other.ClassName &&
-            Location.Equals(other.Location) &&
-            Sites.SequenceEqual(other.Sites);
-
-        public override bool Equals(object? obj) => Equals(obj as HiddenSerializedFieldViolation);
-
-        public override int GetHashCode() => ClassName.GetHashCode();
     }
 }

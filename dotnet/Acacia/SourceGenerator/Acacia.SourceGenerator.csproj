@@ -16,6 +16,7 @@
     <Compile Include="../Shared/EditorShortcutChord.cs" Link="EditorShortcutChord.cs" />
     <Compile Include="../Shared/EditorToolIcon.cs" Link="EditorToolIcon.cs" />
     <Compile Include="../Shared/GeneratedTypeNaming.cs" Link="GeneratedTypeNaming.cs" />
+    <Compile Include="../Shared/LifecycleCallback.cs" Link="LifecycleCallback.cs" />
     <Compile Include="../Shared/LifecycleCallbackContract.cs" Link="LifecycleCallbackContract.cs" />
     <Compile Include="../Shared/ScriptDimensionContract.cs" Link="ScriptDimensionContract.cs" />
     <Compile Include="../Shared/ScriptFieldTagContract.cs" Link="ScriptFieldTagContract.cs" />

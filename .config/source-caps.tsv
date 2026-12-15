@@ -1656,6 +1656,7 @@ dotnet/Acacia/PackageContract/ContractCheck.cs	-	9
 dotnet/Acacia/PackageContract/ContractTests.cs	-	9
 dotnet/Acacia/PackageContract/Program.cs	-	2
 dotnet/Acacia/SourceGenerator/AnimationPropertyGenerator.cs	-	18
+dotnet/Acacia/SourceGenerator/BehaviourInfo.cs	-	1
 dotnet/Acacia/SourceGenerator/BehaviourRegistrationGenerator.Agentic.cs	-	18
 dotnet/Acacia/SourceGenerator/BehaviourRegistrationGenerator.ClassAttributes.cs	-	1
 dotnet/Acacia/SourceGenerator/BehaviourRegistrationGenerator.ComponentEditors.cs	-	4
@@ -1672,7 +1673,7 @@ dotnet/Acacia/SourceGenerator/BehaviourRegistrationGenerator.EditorProcessors.cs
 dotnet/Acacia/SourceGenerator/BehaviourRegistrationGenerator.EditorTools.cs	-	2
 dotnet/Acacia/SourceGenerator/BehaviourRegistrationGenerator.EditorWindows.cs	-	3
 dotnet/Acacia/SourceGenerator/BehaviourRegistrationGenerator.FieldDrawers.cs	-	6
-dotnet/Acacia/SourceGenerator/BehaviourRegistrationGenerator.HiddenFields.cs	-	2
+dotnet/Acacia/SourceGenerator/BehaviourRegistrationGenerator.HiddenFields.cs	-	1
 dotnet/Acacia/SourceGenerator/BehaviourRegistrationGenerator.InheritableFields.cs	-	2
 dotnet/Acacia/SourceGenerator/BehaviourRegistrationGenerator.InputProviders.cs	-	9
 dotnet/Acacia/SourceGenerator/BehaviourRegistrationGenerator.ManifestEmission.cs	-	7
@@ -1692,12 +1693,12 @@ dotnet/Acacia/SourceGenerator/BehaviourRegistrationGenerator.SerializerHelpers.c
 dotnet/Acacia/SourceGenerator/BehaviourRegistrationGenerator.TreeReferences.cs	-	1
 dotnet/Acacia/SourceGenerator/BehaviourRegistrationGenerator.WindowState.cs	-	6
 dotnet/Acacia/SourceGenerator/BehaviourRegistrationGenerator.cs	-	11
-dotnet/Acacia/SourceGenerator/BehaviourRegistrationModels.cs	-	1
 dotnet/Acacia/SourceGenerator/DataAssetGenerator.Helpers.cs	-	4
 dotnet/Acacia/SourceGenerator/GeneratorFields.cs	-	3
 dotnet/Acacia/SourceGenerator/GeneratorStrings.cs	-	1
 dotnet/Acacia/SourceGenerator/GeneratorToml.Tables.cs	-	1
 dotnet/Acacia/SourceGenerator/GeneratorTypes.cs	-	8
+dotnet/Acacia/SourceGenerator/HiddenSerializedFieldViolation.cs	-	1
 dotnet/Acacia/SourceGenerator/HttpGenerator.cs	-	1
 dotnet/Acacia/SourceGenerator/InputActionsGenerator.FixedStep.cs	-	13
 dotnet/Acacia/SourceGenerator/InputActionsGenerator.FrameCodec.cs	-	11

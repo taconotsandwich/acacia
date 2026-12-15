@@ -11,31 +11,6 @@ using System.Text;
 
 namespace Acacia.SourceGenerator
 {
-    /// <summary>A FixedStep frame the input generator emits, as the networking generator sees it.</summary>
-    internal sealed class InputFrameType
-    {
-        public InputFrameType(string ns, string controls, string frame, ulong layoutHash)
-        {
-            Namespace = ns;
-            Controls = controls;
-            Frame = frame;
-            LayoutHash = layoutHash;
-        }
-
-        public string Namespace { get; }
-        /// <summary>
-        /// The type named after the asset that holds the frame: the controls struct, or a static class
-        /// on a server build.
-        /// </summary>
-        public string Controls { get; }
-        public string Frame { get; }
-        /// <summary>The hash of the frame's wire layout.</summary>
-        public ulong LayoutHash { get; }
-        /// <summary>The frame's <see cref="GeneratorTypes.CanonicalName"/>.</summary>
-        public string CanonicalName => Namespace + "." + Controls + "." + Frame;
-        public string CodeName => "global::" + CanonicalName;
-    }
-
     public partial class InputActionsGenerator
     {
         private const string HiddenMember =

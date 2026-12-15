@@ -220,47 +220,4 @@ namespace Acacia.SourceGenerator
             return null;
         }
     }
-
-    internal sealed class DataAssetInfo
-    {
-        public string FullyQualifiedName { get; }
-        public string CodeQualifiedName { get; }
-        public string SimpleName { get; }
-        public ulong TypeId { get; }
-        public bool IsAbstract { get; }
-        public List<DataFieldInfo> Fields { get; }
-        public string? ProjectSettingsName { get; }
-
-        public DataAssetInfo(
-            string fullyQualifiedName,
-            string codeQualifiedName,
-            string simpleName,
-            ulong typeId,
-            bool isAbstract,
-            List<DataFieldInfo> fields,
-            string? projectSettingsName)
-        {
-            FullyQualifiedName = fullyQualifiedName;
-            CodeQualifiedName = codeQualifiedName;
-            SimpleName = simpleName;
-            TypeId = typeId;
-            IsAbstract = isAbstract;
-            Fields = fields;
-            ProjectSettingsName = projectSettingsName;
-        }
-    }
-
-    /// <summary>A manifest field: its name and its <c>acacia_api_desc::FieldType</c> <c>{"kind":...}</c> tag.</summary>
-    internal sealed class DataFieldInfo
-    {
-        public string Name { get; }
-
-        public string TypeTagJson { get; }
-
-        public DataFieldInfo(string name, string typeTagJson)
-        {
-            Name = name;
-            TypeTagJson = typeTagJson;
-        }
-    }
 }
