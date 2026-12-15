@@ -110,11 +110,11 @@ public class NavMeshDebugTests
         Assert.NotNull(config.GetProperty("Flags"));
         Assert.NotNull(config.GetProperty("OverlayAlpha"));
         var world3d = typeof(NavigationWorld3D);
-        Assert.NotNull(world3d.GetProperty("LoadedAgentTypes"));
-        Assert.NotNull(world3d.GetMethod("NavMeshStats", new[] { typeof(int) }));
+        Assert.Equal(typeof(uint[]), world3d.GetProperty("LoadedAgentTypes")!.PropertyType);
+        Assert.NotNull(world3d.GetMethod("NavMeshStats", new[] { typeof(uint) }));
         var world2d = typeof(NavigationWorld2D);
-        Assert.NotNull(world2d.GetProperty("LoadedAgentTypes"));
-        Assert.NotNull(world2d.GetMethod("NavMeshStats", new[] { typeof(int) }));
+        Assert.Equal(typeof(uint[]), world2d.GetProperty("LoadedAgentTypes")!.PropertyType);
+        Assert.NotNull(world2d.GetMethod("NavMeshStats", new[] { typeof(uint) }));
     }
 
     // NOTE: tests that invoke the native runtime live in the Rust

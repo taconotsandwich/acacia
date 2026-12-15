@@ -16,7 +16,7 @@ public static class NavigationWorld3D
     /// The agent type ids whose navmesh is currently loaded. Returns an empty
     /// array when no navmesh is loaded.
     /// </summary>
-    public static int[] LoadedAgentTypes
+    public static uint[] LoadedAgentTypes
     {
         get
         {
@@ -41,9 +41,8 @@ public static class NavigationWorld3D
                         capacity = required;
                         continue;
                     }
-                    var result = new int[required];
-                    for (int i = 0; i < result.Length; i++)
-                        result[i] = (int)buffer[i];
+                    var result = new uint[required];
+                    Array.Copy(buffer, result, (int)required);
                     return result;
                 }
             }
@@ -55,13 +54,13 @@ public static class NavigationWorld3D
     /// <paramref name="agentTypeId"/>. Returns <c>null</c> when no navmesh is
     /// loaded for that agent type.
     /// </summary>
-    public static NavMeshStats3D? NavMeshStats(int agentTypeId)
+    public static NavMeshStats3D? NavMeshStats(uint agentTypeId)
     {
         unsafe
         {
             FfiNavMeshStats3D stats = default;
             byte ok = NativeMethods.acacia_nav3d_get_stats(
-                (uint)agentTypeId,
+                agentTypeId,
                 (IntPtr)(&stats));
             if (!NavigationGuards.ReadBoolByte(ok, nameof(NavMeshStats)))
                 return null;
@@ -104,18 +103,17 @@ public static class NavigationWorld3D
     /// <paramref name="goal"/>. Returns <see cref="NavPath3D.Empty"/> when no
     /// path exists.
     /// </summary>
-    public static NavPath3D FindPath(Vector3 start, Vector3 goal, int agentTypeId = 0)
+    public static NavPath3D FindPath(Vector3 start, Vector3 goal, uint agentTypeId = 0)
     {
         NavigationGuards.RequireFinite(start, nameof(start));
         NavigationGuards.RequireFinite(goal, nameof(goal));
-        uint agent = NavigationGuards.RequireAgentTypeId(agentTypeId, nameof(agentTypeId));
         Vec3 ffiStart = ToVec3(start);
         Vec3 ffiGoal = ToVec3(goal);
         return NavigationGuards.ReadPath<Vec3, NavPath3D>(
             (ptr, cap, count, complete, totalLen) => NativeMethods.acacia_nav3d_find_path(
                 ffiStart,
                 ffiGoal,
-                agent,
+                agentTypeId,
                 ptr,
                 cap,
                 count,
@@ -134,16 +132,15 @@ public static class NavigationWorld3D
     public static Task<NavPath3D> FindPathAsync(
         Vector3 start,
         Vector3 goal,
-        int agentTypeId = 0,
+        uint agentTypeId = 0,
         CancellationToken cancellationToken = default)
     {
         NavigationGuards.RequireFinite(start, nameof(start));
         NavigationGuards.RequireFinite(goal, nameof(goal));
-        uint agent = NavigationGuards.RequireAgentTypeId(agentTypeId, nameof(agentTypeId));
         ulong handle = NativeMethods.acacia_nav3d_find_path_async(
             ToVec3(start),
             ToVec3(goal),
-            agent);
+            agentTypeId);
         return NavigationGuards.FindPathAsync(
             handle,
             static h => NativeMethods.acacia_nav3d_path_handle_is_complete(h),
@@ -160,18 +157,17 @@ public static class NavigationWorld3D
         Vector3 worldPos,
         float maxDistance,
         out NavMeshHit3D result,
-        int agentTypeId = 0)
+        uint agentTypeId = 0)
     {
         NavigationGuards.RequireFinite(worldPos, nameof(worldPos));
         NavigationGuards.RequireNonNegative(maxDistance, nameof(maxDistance));
-        uint agent = NavigationGuards.RequireAgentTypeId(agentTypeId, nameof(agentTypeId));
         unsafe
         {
             FfiNavMeshHit3D ffiHit = default;
             byte ok = NativeMethods.acacia_nav3d_sample_position(
                 ToVec3(worldPos),
                 maxDistance,
-                agent,
+                agentTypeId,
                 (IntPtr)(&ffiHit));
             if (!NavigationGuards.ReadBoolByte(ok, nameof(NativeMethods.acacia_nav3d_sample_position)))
             {
@@ -187,16 +183,15 @@ public static class NavigationWorld3D
     /// Whether <paramref name="goal"/> is reachable from <paramref name="start"/>
     /// for the given agent type.
     /// </summary>
-    public static bool IsReachable(Vector3 start, Vector3 goal, int agentTypeId = 0)
+    public static bool IsReachable(Vector3 start, Vector3 goal, uint agentTypeId = 0)
     {
         NavigationGuards.RequireFinite(start, nameof(start));
         NavigationGuards.RequireFinite(goal, nameof(goal));
-        uint agent = NavigationGuards.RequireAgentTypeId(agentTypeId, nameof(agentTypeId));
         return NavigationGuards.ReadBoolByte(
             NativeMethods.acacia_nav3d_is_reachable(
                 ToVec3(start),
                 ToVec3(goal),
-                agent),
+                agentTypeId),
             nameof(NativeMethods.acacia_nav3d_is_reachable));
     }
 
@@ -205,18 +200,17 @@ public static class NavigationWorld3D
     /// boundary edge (left the mesh) and writes the exit point into
     /// <paramref name="hit"/>.
     /// </summary>
-    public static bool Raycast(Vector3 start, Vector3 end, out NavMeshHit3D hit, int agentTypeId = 0)
+    public static bool Raycast(Vector3 start, Vector3 end, out NavMeshHit3D hit, uint agentTypeId = 0)
     {
         NavigationGuards.RequireFinite(start, nameof(start));
         NavigationGuards.RequireFinite(end, nameof(end));
-        uint agent = NavigationGuards.RequireAgentTypeId(agentTypeId, nameof(agentTypeId));
         unsafe
         {
             FfiNavMeshHit3D ffiHit = default;
             byte didHit = NativeMethods.acacia_nav3d_raycast(
                 ToVec3(start),
                 ToVec3(end),
-                agent,
+                agentTypeId,
                 (IntPtr)(&ffiHit));
             if (!NavigationGuards.ReadBoolByte(didHit, nameof(NativeMethods.acacia_nav3d_raycast)))
             {

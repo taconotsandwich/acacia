@@ -76,14 +76,13 @@ public sealed class NavMeshBuilder2D : IDisposable
             $"NavMeshBuilder2D.{nameof(AddSources)} failed");
     }
 
-    public void Bake(int agentTypeId, NavMeshBakeSettings2D settings)
+    public void Bake(uint agentTypeId, NavMeshBakeSettings2D settings)
     {
         ThrowIfDisposed();
-        uint agent = NavigationGuards.RequireAgentTypeId(agentTypeId, nameof(agentTypeId));
         if (settings.MaxVertsPerPoly < 3)
             throw new ArgumentOutOfRangeException(nameof(settings), "MaxVertsPerPoly must be at least 3.");
         NavigationGuards.ThrowIfFailed(
-            NativeMethods.acacia_nav2d_builder_bake(_handle, settings.ToNative(), agent),
+            NativeMethods.acacia_nav2d_builder_bake(_handle, settings.ToNative(), agentTypeId),
             $"NavMeshBuilder2D.{nameof(Bake)} failed");
     }
 

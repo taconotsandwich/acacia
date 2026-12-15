@@ -30,21 +30,21 @@ public class NavMeshStressTests
     // ---------------------------------------------------------------------
 
     [Fact]
-    public void NavAreaCosts_Set_Negative_Throws_Without_Call()
+    public void NavAreaCosts_Set_Negative_Area_Throws_Without_Call()
     {
-        Assert.Throws<ArgumentOutOfRangeException>(() => NavAreaCosts.Set(-100, 0, 1.0f));
+        Assert.Throws<ArgumentOutOfRangeException>(() => NavAreaCosts.Set(0u, -100, 1.0f));
     }
 
     [Fact]
-    public void NavAreaCosts_Get_Negative_Throws_Without_Call()
+    public void NavAreaCosts_Get_Negative_Area_Throws_Without_Call()
     {
-        Assert.Throws<ArgumentOutOfRangeException>(() => NavAreaCosts.Get(-100, 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => NavAreaCosts.Get(0u, -100));
     }
 
     [Fact]
     public void NavAreaCosts_Set_With_NaN_Cost_Throws_Without_Call()
     {
-        Assert.Throws<ArgumentOutOfRangeException>(() => NavAreaCosts.Set(0, 0, float.NaN));
+        Assert.Throws<ArgumentOutOfRangeException>(() => NavAreaCosts.Set(0u, 0, float.NaN));
     }
 
     // ---------------------------------------------------------------------
@@ -224,16 +224,15 @@ public class NavMeshStressTests
     {
         var agent = new NavMeshAgent3D(new EntityRef())
         {
-            AgentTypeId = 42,
+            AgentTypeId = 42u,
         };
-        Assert.Equal(42, agent.AgentTypeId);
+        Assert.Equal(42u, agent.AgentTypeId);
     }
 
     [Fact]
     public void NavMeshAgent3D_Invalid_Config_Throws()
     {
         var agent = new NavMeshAgent3D(new EntityRef());
-        Assert.Throws<ArgumentOutOfRangeException>(() => agent.AgentTypeId = -1);
         Assert.Throws<ArgumentOutOfRangeException>(() => agent.Speed = -1f);
         Assert.Throws<ArgumentOutOfRangeException>(() => agent.AngularSpeed = float.NaN);
         Assert.Throws<ArgumentOutOfRangeException>(() => agent.Acceleration = float.PositiveInfinity);

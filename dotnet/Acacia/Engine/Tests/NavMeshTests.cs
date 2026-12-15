@@ -141,7 +141,7 @@ public class NavMeshTests
     public void NavMeshAgent3D_Config_Defaults()
     {
         var agent = new NavMeshAgent3D(new EntityRef());
-        Assert.Equal(0, agent.AgentTypeId);
+        Assert.Equal(0u, agent.AgentTypeId);
         Assert.Equal(3.5f, agent.Speed);
         Assert.Equal(120.0f, agent.AngularSpeed);
         Assert.Equal(8.0f, agent.Acceleration);
@@ -154,21 +154,19 @@ public class NavMeshTests
     [Fact]
     public void NavAreaCosts_Get_OutOfRange_Throws()
     {
-        Assert.Throws<ArgumentOutOfRangeException>(() => NavAreaCosts.Get(0, -1));
-        Assert.Throws<ArgumentOutOfRangeException>(() => NavAreaCosts.Get(0, 64));
-        Assert.Throws<ArgumentOutOfRangeException>(() => NavAreaCosts.Get(0, 256));
-        Assert.Throws<ArgumentOutOfRangeException>(() => NavAreaCosts.Get(-1, 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => NavAreaCosts.Get(0u, -1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => NavAreaCosts.Get(0u, 64));
+        Assert.Throws<ArgumentOutOfRangeException>(() => NavAreaCosts.Get(0u, 256));
     }
 
     [Fact]
     public void NavAreaCosts_Set_InvalidInput_ThrowsBeforeNativeCall()
     {
-        Assert.Throws<ArgumentOutOfRangeException>(() => NavAreaCosts.Set(-1, 0, 1.0f));
-        Assert.Throws<ArgumentOutOfRangeException>(() => NavAreaCosts.Set(0, 64, 1.0f));
-        Assert.Throws<ArgumentOutOfRangeException>(() => NavAreaCosts.Set(0, 256, 1.0f));
-        Assert.Throws<ArgumentOutOfRangeException>(() => NavAreaCosts.Set(0, -1, 1.0f));
-        Assert.Throws<ArgumentOutOfRangeException>(() => NavAreaCosts.Set(0, 0, -1.0f));
-        Assert.Throws<ArgumentOutOfRangeException>(() => NavAreaCosts.Set(0, 0, float.NaN));
+        Assert.Throws<ArgumentOutOfRangeException>(() => NavAreaCosts.Set(0u, 64, 1.0f));
+        Assert.Throws<ArgumentOutOfRangeException>(() => NavAreaCosts.Set(0u, 256, 1.0f));
+        Assert.Throws<ArgumentOutOfRangeException>(() => NavAreaCosts.Set(0u, -1, 1.0f));
+        Assert.Throws<ArgumentOutOfRangeException>(() => NavAreaCosts.Set(0u, 0, -1.0f));
+        Assert.Throws<ArgumentOutOfRangeException>(() => NavAreaCosts.Set(0u, 0, float.NaN));
     }
 
     [Fact]
@@ -177,8 +175,8 @@ public class NavMeshTests
         // Reflect over the API surface to lock the public shape without invoking
         // any native calls.
         var costs = typeof(NavAreaCosts);
-        Assert.NotNull(costs.GetMethod("Set", new[] { typeof(int), typeof(int), typeof(float) }));
-        Assert.NotNull(costs.GetMethod("Get", new[] { typeof(int), typeof(int) }));
+        Assert.NotNull(costs.GetMethod("Set", new[] { typeof(uint), typeof(int), typeof(float) }));
+        Assert.NotNull(costs.GetMethod("Get", new[] { typeof(uint), typeof(int) }));
         Assert.Null(costs.GetMethod("Set", new[] { typeof(int), typeof(float) }));
         Assert.Null(costs.GetMethod("Get", new[] { typeof(int) }));
         Assert.Null(costs.GetMethod("BakeTiled"));
@@ -190,13 +188,13 @@ public class NavMeshTests
         Assert.Null(costs.GetMethod("Raycast"));
 
         var three = typeof(NavigationWorld3D);
-        Assert.NotNull(three.GetMethod("FindPath", new[] { typeof(Vector3), typeof(Vector3), typeof(int) }));
+        Assert.NotNull(three.GetMethod("FindPath", new[] { typeof(Vector3), typeof(Vector3), typeof(uint) }));
         Assert.NotNull(three.GetMethod("FindPathAsync"));
         Assert.NotNull(three.GetMethod("SamplePosition"));
         Assert.NotNull(three.GetMethod("IsReachable"));
         Assert.NotNull(three.GetMethod("Raycast"));
-        Assert.NotNull(three.GetProperty("LoadedAgentTypes"));
-        Assert.NotNull(three.GetMethod("NavMeshStats", new[] { typeof(int) }));
+        Assert.Equal(typeof(uint[]), three.GetProperty("LoadedAgentTypes")!.PropertyType);
+        Assert.NotNull(three.GetMethod("NavMeshStats", new[] { typeof(uint) }));
         Assert.NotNull(three.GetMethod("RegisterTiledNavMesh", new[] { typeof(uint), typeof(TiledNavMesh) }));
         Assert.NotNull(three.GetMethod("UnregisterTiledNavMesh", new[] { typeof(uint) }));
         Assert.Null(three.GetMethod("BakeTiled"));
@@ -204,13 +202,13 @@ public class NavMeshTests
         Assert.Null(three.GetMethod("Get", new[] { typeof(int) }));
 
         var two = typeof(NavigationWorld2D);
-        Assert.NotNull(two.GetMethod("FindPath", new[] { typeof(Vector2), typeof(Vector2), typeof(int) }));
+        Assert.NotNull(two.GetMethod("FindPath", new[] { typeof(Vector2), typeof(Vector2), typeof(uint) }));
         Assert.NotNull(two.GetMethod("FindPathAsync"));
         Assert.NotNull(two.GetMethod("SamplePosition"));
         Assert.NotNull(two.GetMethod("IsReachable"));
         Assert.NotNull(two.GetMethod("Raycast"));
-        Assert.NotNull(two.GetProperty("LoadedAgentTypes"));
-        Assert.NotNull(two.GetMethod("NavMeshStats", new[] { typeof(int) }));
+        Assert.Equal(typeof(uint[]), two.GetProperty("LoadedAgentTypes")!.PropertyType);
+        Assert.NotNull(two.GetMethod("NavMeshStats", new[] { typeof(uint) }));
         Assert.Null(two.GetMethod("Set", new[] { typeof(int), typeof(float) }));
         Assert.Null(two.GetMethod("Get", new[] { typeof(int) }));
 
@@ -334,17 +332,14 @@ public class NavMeshTests
     public void NavigationWorld_StaticQueries_RejectInvalidInputsBeforeNativeCall()
     {
         Assert.Throws<ArgumentOutOfRangeException>(() => NavigationWorld3D.FindPath(new Vector3(float.NaN, 0f, 0f), Vector3.Zero));
-        Assert.Throws<ArgumentOutOfRangeException>(() => NavigationWorld3D.FindPath(Vector3.Zero, Vector3.One, -1));
         Assert.Throws<ArgumentOutOfRangeException>(() =>
         {
             _ = NavigationWorld3D.FindPathAsync(Vector3.Zero, new Vector3(float.PositiveInfinity, 0f, 0f), cancellationToken: TestContext.Current.CancellationToken);
         });
         Assert.Throws<ArgumentOutOfRangeException>(() => NavigationWorld3D.SamplePosition(Vector3.Zero, -1f, out _));
-        Assert.Throws<ArgumentOutOfRangeException>(() => NavigationWorld3D.IsReachable(Vector3.Zero, Vector3.One, -1));
         Assert.Throws<ArgumentOutOfRangeException>(() => NavigationWorld3D.Raycast(Vector3.Zero, new Vector3(0f, float.NaN, 0f), out _));
         Assert.Throws<ArgumentOutOfRangeException>(() => NavigationWorld2D.FindPath(new Vector2(float.NaN, 0f), Vector2.Zero));
         Assert.Throws<ArgumentOutOfRangeException>(() => NavigationWorld2D.SamplePosition(Vector2.Zero, -1f, out _));
-        Assert.Throws<ArgumentOutOfRangeException>(() => NavigationWorld2D.IsReachable(Vector2.Zero, Vector2.One, -1));
         Assert.Throws<ArgumentOutOfRangeException>(() => NavigationWorld2D.Raycast(Vector2.Zero, new Vector2(float.NaN, 0f), out _));
     }
 
@@ -352,7 +347,6 @@ public class NavMeshTests
     public void NavigationComponents_RejectInvalidAuthoringValues()
     {
         var agent = new NavMeshAgent3D(new EntityRef());
-        Assert.Throws<ArgumentOutOfRangeException>(() => agent.AgentTypeId = -1);
         Assert.Throws<ArgumentOutOfRangeException>(() => agent.Speed = float.NaN);
         Assert.Throws<ArgumentOutOfRangeException>(() => agent.AngularSpeed = -1f);
         Assert.Throws<ArgumentOutOfRangeException>(() => agent.Acceleration = float.PositiveInfinity);
@@ -362,11 +356,10 @@ public class NavMeshTests
 
         var surface = new NavMeshSurface3D(new EntityRef());
         Assert.Throws<ArgumentNullException>(() => surface.AgentTypeIds = null!);
-        Assert.Throws<ArgumentOutOfRangeException>(() => surface.AgentTypeIds = new[] { 0, -1 });
-        surface.AgentTypeIds = new[] { 1 };
+        surface.AgentTypeIds = new[] { 1u };
         var ids = surface.AgentTypeIds;
-        ids[0] = -1;
-        Assert.Equal(1, surface.AgentTypeIds[0]);
+        ids[0] = 99u;
+        Assert.Equal(1u, surface.AgentTypeIds[0]);
         Assert.Throws<ArgumentOutOfRangeException>(() => surface.AreaOverride = -2);
         Assert.Throws<ArgumentOutOfRangeException>(() => surface.AreaOverride = 256);
 

@@ -36,8 +36,7 @@ public class NavMeshBuilder2DTests
         Assert.Throws<ArgumentOutOfRangeException>(() => builder.AddObstacleBox(Vector2.Zero, Vector2.One, float.NaN));
         Assert.Throws<ArgumentException>(() => builder.AddObstaclePolygon([Vector2.Zero, Vector2.One]));
         Assert.Throws<ArgumentException>(() => builder.AddObstaclePolyline([Vector2.Zero]));
-        Assert.Throws<ArgumentOutOfRangeException>(() => builder.Bake(-1, NavMeshBakeSettings2D.Default));
-        Assert.Throws<ArgumentOutOfRangeException>(() => builder.Bake(0, default));
+        Assert.Throws<ArgumentOutOfRangeException>(() => builder.Bake(0u, default));
         builder.Dispose();
         builder.Dispose();
         Assert.Throws<ObjectDisposedException>(() => builder.AddOutline(Room));
@@ -46,7 +45,7 @@ public class NavMeshBuilder2DTests
         Assert.Throws<ObjectDisposedException>(() => builder.AddObstaclePolygon(Room));
         Assert.Throws<ObjectDisposedException>(() => builder.AddObstaclePolyline(Room));
         Assert.Throws<ObjectDisposedException>(() => builder.AddSources(default));
-        Assert.Throws<ObjectDisposedException>(() => builder.Bake(0, NavMeshBakeSettings2D.Default));
+        Assert.Throws<ObjectDisposedException>(() => builder.Bake(0u, NavMeshBakeSettings2D.Default));
         Assert.Throws<ObjectDisposedException>(() => builder.Clear());
     }
 
@@ -65,7 +64,7 @@ public class NavMeshBuilder2DTests
             builder.AddObstacleBox(new(9f, 3f), Vector2.One, 0.2f);
             builder.AddObstaclePolygon([new(8f, 8f), new(10f, 8f), new(10f, 10f), new(8f, 10f)]);
             builder.AddObstaclePolyline([new(6f, 0f), new(6f, 12f)]);
-            builder.Bake(0, new NavMeshBakeSettings2D { MaxVertsPerPoly = 3 });
+            builder.Bake(0u, new NavMeshBakeSettings2D { MaxVertsPerPoly = 3 });
             Assert.True(NavigationWorld2D.SamplePosition(new(1f, 1f), 0f, out _));
             Assert.False(NavigationWorld2D.SamplePosition(new(3f, 3f), 0f, out _));
             Assert.False(NavigationWorld2D.SamplePosition(new(9f, 3f), 0f, out _));
@@ -74,9 +73,9 @@ public class NavMeshBuilder2DTests
             Assert.Throws<InvalidOperationException>(() => NavigationWorld2D.BakeScene());
             Assert.True(NavigationWorld2D.SamplePosition(new(1f, 1f), 0f, out _));
             builder.Clear();
-            Assert.Throws<InvalidOperationException>(() => builder.Bake(0, NavMeshBakeSettings2D.Default));
+            Assert.Throws<InvalidOperationException>(() => builder.Bake(0u, NavMeshBakeSettings2D.Default));
             builder.AddOutline(Room);
-            builder.Bake(0, NavMeshBakeSettings2D.Default);
+            builder.Bake(0u, NavMeshBakeSettings2D.Default);
             Assert.True(NavigationWorld2D.IsReachable(new(1f, 6f), new(11f, 6f)));
         }
         finally

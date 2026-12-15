@@ -10,7 +10,7 @@ namespace Acacia.Engine.Navigation3D;
 /// </summary>
 public sealed partial class NavMeshSurface3D : Component3D
 {
-    private int[] _agentTypeIds = Array.Empty<int>();
+    private uint[] _agentTypeIds = Array.Empty<uint>();
     private int _areaOverride = -1;
 
     internal NavMeshSurface3D(EntityRef entity)
@@ -23,14 +23,12 @@ public sealed partial class NavMeshSurface3D : Component3D
     /// <summary>
     /// Which agent types this surface contributes to. Empty = all agent types.
     /// </summary>
-    public int[] AgentTypeIds
+    public uint[] AgentTypeIds
     {
         get => _agentTypeIds.ToArray();
         set
         {
             ArgumentNullException.ThrowIfNull(value);
-            foreach (var id in value)
-                NavigationGuards.RequireAgentTypeId(id, nameof(value));
             _agentTypeIds = value.ToArray();
         }
     }

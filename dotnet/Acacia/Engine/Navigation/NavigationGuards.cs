@@ -29,13 +29,6 @@ internal static class NavigationGuards
     internal static void RequirePositive(float value, string name) =>
         RuntimeReferenceGuards.RequirePositive(value, name);
 
-    internal static uint RequireAgentTypeId(int value, string name)
-    {
-        if (value < 0)
-            throw new ArgumentOutOfRangeException(name, value, "Agent type id must be greater than or equal to zero.");
-        return (uint)value;
-    }
-
     internal static uint RequireAreaIndex(int value, string name)
     {
         if (value < 0 || value >= 64)

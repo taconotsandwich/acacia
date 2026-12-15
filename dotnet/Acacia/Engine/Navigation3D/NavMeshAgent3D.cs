@@ -12,7 +12,7 @@ namespace Acacia.Engine.Navigation3D;
 /// </summary>
 public sealed partial class NavMeshAgent3D : Component3D
 {
-    private int _agentTypeId;
+    private uint _agentTypeId;
     private float _speed = 3.5f;
     private float _angularSpeed = 120.0f;
     private float _acceleration = 8.0f;
@@ -31,10 +31,10 @@ public sealed partial class NavMeshAgent3D : Component3D
     //    serialization at load time and via the editor inspector). --
 
     /// <summary>Agent type used for pathfinding (selects which baked navmesh to use).</summary>
-    public int AgentTypeId
+    public uint AgentTypeId
     {
         get => _agentTypeId;
-        set => _agentTypeId = checked((int)NavigationGuards.RequireAgentTypeId(value, nameof(value)));
+        set => _agentTypeId = value;
     }
 
     /// <summary>Movement speed in world units per second.</summary>
