@@ -36,7 +36,7 @@ pub enum RuntimeSnapshotError {
         field: &'static str,
         index: usize,
     },
-    UiRestore(Box<acacia_editor_host::world_view::WorldViewError>),
+    UIRestore(Box<acacia_editor_host::world_view::WorldViewError>),
 }
 
 impl fmt::Display for RuntimeSnapshotError {
@@ -68,7 +68,7 @@ impl fmt::Display for RuntimeSnapshotError {
                     "runtime node {id} ({name}) transform {field}[{index}] must be finite"
                 )
             }
-            Self::UiRestore(source) => write!(f, "{source}"),
+            Self::UIRestore(source) => write!(f, "{source}"),
         }
     }
 }
@@ -76,7 +76,7 @@ impl fmt::Display for RuntimeSnapshotError {
 impl std::error::Error for RuntimeSnapshotError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
-            Self::UiRestore(source) => Some(source.as_ref()),
+            Self::UIRestore(source) => Some(source.as_ref()),
             _ => None,
         }
     }

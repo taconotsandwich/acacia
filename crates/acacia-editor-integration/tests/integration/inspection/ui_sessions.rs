@@ -12,9 +12,9 @@ use acacia_editor_protocol::{EditorHostRequest, EditorHostValue};
 use acacia_editor_runtime::RuntimePlayBackend;
 use acacia_inspection::{InspectionReply, InspectionRequest, InspectionUnavailable, PlaySessionId};
 use acacia_node::NodeFile;
-use acacia_ui_editor::live_debugger::model::UiLiveDebuggerModel;
+use acacia_ui_editor::live_debugger::model::UILiveDebuggerModel;
 use acacia_ui_editor::routes::api::UI_LIVE_DEBUGGER_INSPECT;
-use acacia_ui_editor::session::{UiInspecting, UiInspectionSession};
+use acacia_ui_editor::session::{UIInspecting, UIInspectionSession};
 use acacia_ui_mount::inspection::{UICanvasInspection, UIInspectionQuery};
 use serde_json::Value;
 
@@ -195,7 +195,7 @@ fn capture_over_backend<B: PlayModeBackend + Send + 'static>(
     let mut session = setup_ui_project(project_dir);
     session.install_play_backend(backend).unwrap();
 
-    let mut ui_session = UiInspectionSession::new();
+    let mut ui_session = UIInspectionSession::new();
     assert!(matches!(
         ui_session.refresh(&mut session),
         Err(InspectionUnavailable::NoSession)
@@ -231,7 +231,7 @@ fn capture_over_backend<B: PlayModeBackend + Send + 'static>(
     assert_eq!(route_json["status"], "ok");
     assert_eq!(route_json["canvases"].as_array().unwrap().len(), 1);
 
-    let mut model = UiLiveDebuggerModel::default();
+    let mut model = UILiveDebuggerModel::default();
     {
         let session_cell = RefCell::new(&mut session);
         model

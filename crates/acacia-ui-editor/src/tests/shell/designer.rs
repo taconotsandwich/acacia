@@ -15,7 +15,7 @@ use acacia_ui_mount::{
 use acacia_ui_script::{UIScriptActionCursor, UiActionEvent, ui_script_action_publish_system};
 use acacia_ui_style::Stylesheet;
 
-use super::{UiDesignerMount, sync_designer_canvas};
+use super::{UIDesignerMount, sync_designer_canvas};
 
 #[test]
 fn sync_designer_canvas_does_not_request_frame_when_mount_has_error() {
@@ -49,13 +49,13 @@ fn sync_designer_canvas_does_not_request_frame_when_mount_has_error() {
             element: target_element,
         },
     );
-    app.world.insert_resource(UiDesignerMount {
+    app.world.insert_resource(UIDesignerMount {
         canvas: Some(alive_canvas),
         path: "assets/ui/hud.html".into(),
         stylesheets_applied: true,
         last_error: Some("load failed".into()),
         reference_resolution: [960.0, 448.0],
-        ..UiDesignerMount::default()
+        ..UIDesignerMount::default()
     });
 
     let mut surfaces = EditorSurfaces::default();
@@ -149,7 +149,7 @@ fn preview() -> (tempfile::TempDir, SessionThread, App) {
     app.world.insert_resource(UIScriptActionCursor::new());
     app.world.register_event::<UiActionEvent>();
     app.world.insert_resource(thread.handle());
-    app.world.insert_resource(UiDesignerMount::default());
+    app.world.insert_resource(UIDesignerMount::default());
     let host = app.world.spawn();
     app.world.add_component(
         host,
@@ -170,7 +170,7 @@ fn frame(app: &mut App) -> Vec<UiEventPhase> {
     sync_designer_canvas(&mut app.world);
     ui_canvas_sync_system(&mut app.world);
     ui_script_action_publish_system(&mut app.world);
-    let canvas = app.world.resource::<UiDesignerMount>().canvas;
+    let canvas = app.world.resource::<UIDesignerMount>().canvas;
     app.world
         .read_events::<UiActionEvent>()
         .map(|events| {
@@ -189,7 +189,7 @@ fn previewing_first(app: &mut App) -> Entity {
     assert_eq!(frame(app), [], "the shell mounts");
     assert_eq!(frame(app), [UiEventPhase::Start], "the preview mounts");
     assert_eq!(frame(app), [], "the preview's stylesheet is given to it");
-    let canvas = app.world.resource::<UiDesignerMount>().canvas.unwrap();
+    let canvas = app.world.resource::<UIDesignerMount>().canvas.unwrap();
     assert_eq!(linked_sheets(app, canvas), [parsed(FIRST_CSS)]);
     canvas
 }
@@ -235,7 +235,7 @@ fn previewing_another_document_unmounts_the_old_one_and_mounts_the_new_one() {
         [UiEventPhase::End, UiEventPhase::Start],
         "the old document unmounts before the new one mounts"
     );
-    assert_eq!(app.world.resource::<UiDesignerMount>().canvas, Some(canvas));
+    assert_eq!(app.world.resource::<UIDesignerMount>().canvas, Some(canvas));
     {
         let store = app.world.resource::<UIDocumentStore>();
         let state = store.get(canvas).unwrap();

@@ -142,7 +142,7 @@ pub struct WorldSpaceCanvas {
 
 /// The game-UI hooks the World View calls, so it names no UI crate. The
 /// editor host links them.
-pub struct GameUiHooks {
+pub struct GameUIHooks {
     pub package: &'static str,
     /// The world-space canvases of a world under a policy.
     pub world_space_canvases: fn(&acacia_ecs::World, acacia_ecs::ActivityPolicyKind) -> Vec<WorldSpaceCanvas>,
@@ -158,9 +158,9 @@ pub struct GameUiHooks {
 }
 
 /// The linked game-UI hooks.
-pub fn game_ui_hooks() -> Option<&'static GameUiHooks> {
+pub fn game_ui_hooks() -> Option<&'static GameUIHooks> {
     acacia_editor_protocol::editor_registry()
-        .entries::<GameUiHooks>()
+        .entries::<GameUIHooks>()
         .first()
 }
 

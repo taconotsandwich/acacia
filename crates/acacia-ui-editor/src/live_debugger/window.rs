@@ -11,7 +11,7 @@ use acacia_editor_rs::{
     },
 };
 
-use super::model::UiLiveDebuggerModel;
+use super::model::UILiveDebuggerModel;
 
 acacia_editor_rs::package_asset!("ui-live-debugger.html");
 
@@ -19,19 +19,19 @@ const DOCUMENT: &str = "package://acacia-ui/ui-live-debugger.html";
 const POLL_INTERVAL: Duration = Duration::from_millis(120);
 
 /// Live UI debugger dock window (`Window -> UI Live Debugger`).
-pub struct UiLiveDebuggerWindow {
+pub struct UILiveDebuggerWindow {
     gui: Option<EditorGui<Self>>,
-    model: UiLiveDebuggerModel,
+    model: UILiveDebuggerModel,
     last_poll: Option<Instant>,
     force_refresh: bool,
     last_rendered: String,
 }
 
-impl Default for UiLiveDebuggerWindow {
+impl Default for UILiveDebuggerWindow {
     fn default() -> Self {
         Self {
             gui: None,
-            model: UiLiveDebuggerModel::default(),
+            model: UILiveDebuggerModel::default(),
             last_poll: None,
             force_refresh: true,
             last_rendered: String::new(),
@@ -40,7 +40,7 @@ impl Default for UiLiveDebuggerWindow {
 }
 
 #[editor_window(id = "acacia.ui.live_debugger", title = "UI Live Debugger", dock = "Right")]
-impl EditorWindow for UiLiveDebuggerWindow {
+impl EditorWindow for UILiveDebuggerWindow {
     fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         self.gui = Some(gui.clone());
         gui.load(DOCUMENT)?;
@@ -112,7 +112,7 @@ impl EditorWindow for UiLiveDebuggerWindow {
     }
 }
 
-impl UiLiveDebuggerWindow {
+impl UILiveDebuggerWindow {
     fn refresh_and_paint(&mut self) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         let context = EditorContext::current()?;
         self.model
@@ -225,7 +225,7 @@ fn read_action_text(action: &UiActionEvent<'_>) -> Result<Option<String>, Box<dy
 
 #[acacia_script_rs::editor::menu_item("Window/UI Live Debugger")]
 fn open_ui_live_debugger() {
-    if let Err(error) = EditorWindows::open::<UiLiveDebuggerWindow>() {
+    if let Err(error) = EditorWindows::open::<UILiveDebuggerWindow>() {
         eprintln!("Failed to open UI Live Debugger: {error}");
     }
 }

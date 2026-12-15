@@ -121,7 +121,7 @@ fn ui_scene() -> String {
     format!(
         r#"[node_file]
 id = "00000000-0000-0000-0000-0000000000ad"
-name = "UiOverlayTest"
+name = "UIOverlayTest"
 format_version = {node_format}
 
 [[node]]
@@ -156,7 +156,7 @@ fn camera_ui_scene() -> String {
     format!(
         r#"[node_file]
 id = "00000000-0000-0000-0000-0000000000af"
-name = "CameraUiTest"
+name = "CameraUITest"
 format_version = {node_format}
 
 [[node]]
@@ -211,7 +211,7 @@ fn world_ui_scene() -> String {
     format!(
         r#"[node_file]
 id = "00000000-0000-0000-0000-0000000000ae"
-name = "WorldUiTest"
+name = "WorldUITest"
 format_version = {node_format}
 
 [[node]]

@@ -1,5 +1,5 @@
 use acacia_editor::{
-    presentation::{asset_structure::AssetStructurePanel, assets::selected_asset, preview::UiDocumentPreviewMode},
+    presentation::{asset_structure::AssetStructurePanel, assets::selected_asset, preview::UIDocumentPreviewMode},
     state::{DropPosition, EditorPanelSnapshot},
 };
 use acacia_editor_host::session_thread::SessionHandle;
@@ -8,7 +8,7 @@ use acacia_editor_ui::{
     elements::Elements,
     panels::{ASSET_CREATE_ITEMS, AssetCreateItems, SHELL_PANELS, ShellPanel, ShellPanelProvider},
     surfaces::EditorSurfaces,
-    ui_designer::{UiDesignerBridge, UiDesignerElementBox},
+    ui_designer::{UIDesignerBridge, UIDesignerElementBox},
 };
 use acacia_ui_api::{
     UiActionModifiers, UiActionPayloadData, UiDocumentInstanceId, UiEventId, UiEventPhase, UiPointerButton,
@@ -22,18 +22,18 @@ use crate::designer::{
     StageTransform, find_element,
 };
 use crate::presentation::preview::ui_document_canvas_preview_settings;
-use crate::session::UiEditing;
+use crate::session::UIEditing;
 
 mod designer;
 
 #[derive(Clone, Default)]
-struct GameUi {
+struct GameUI {
     controller: DesignerController,
     active: bool,
     stage: Option<StageTransform>,
     selected_asset_id: String,
     selected_id: String,
-    preview_mode: Option<UiDocumentPreviewMode>,
+    preview_mode: Option<UIDocumentPreviewMode>,
     overlay: DesignerOverlay,
     needs_world_sync: bool,
     last_request_key: (bool, String, [f32; 2]),
@@ -45,7 +45,7 @@ struct GameUi {
 #[linkme::distributed_slice(SHELL_PANELS)]
 static PANEL: ShellPanelProvider = ShellPanelProvider {
     package: "acacia-ui",
-    create: || Box::new(GameUi::default()),
+    create: || Box::new(GameUI::default()),
 };
 
 #[linkme::distributed_slice(ASSET_CREATE_ITEMS)]
@@ -64,7 +64,7 @@ static ASSETS: AssetCreateItems = AssetCreateItems {
     },
 };
 
-impl ShellPanel for GameUi {
+impl ShellPanel for GameUI {
     fn clone_panel(&self) -> Box<dyn ShellPanel> {
         Box::new(self.clone())
     }
@@ -123,10 +123,10 @@ impl ShellPanel for GameUi {
             return None;
         }
         let mode = match event.authored_id() {
-            "preview-mode-document" => UiDocumentPreviewMode::Document,
-            "preview-mode-overlay" => UiDocumentPreviewMode::Overlay,
-            "preview-mode-camera2d" => UiDocumentPreviewMode::Camera2D,
-            "preview-mode-world2d" => UiDocumentPreviewMode::World2D,
+            "preview-mode-document" => UIDocumentPreviewMode::Document,
+            "preview-mode-overlay" => UIDocumentPreviewMode::Overlay,
+            "preview-mode-camera2d" => UIDocumentPreviewMode::Camera2D,
+            "preview-mode-world2d" => UIDocumentPreviewMode::World2D,
             _ => return None,
         };
         session.with_session(move |session| session.presentation_mut().ui_preview_mode = mode)?;
@@ -264,7 +264,7 @@ impl ShellPanel for GameUi {
         let doc_path = asset
             .and_then(|entry| ui_document_source_path(&entry.path))
             .unwrap_or_default();
-        let can_design = visible && is_ui && mode == UiDocumentPreviewMode::Document && !doc_path.is_empty();
+        let can_design = visible && is_ui && mode == UIDocumentPreviewMode::Document && !doc_path.is_empty();
 
         if self.selected_asset_id != asset_id || self.preview_mode != Some(mode) || !can_design {
             self.controller.cancel();
@@ -322,7 +322,7 @@ impl ShellPanel for GameUi {
         pan: [f32; 2],
         snapshot: &EditorPanelSnapshot,
         elements: &Elements,
-        bridge: &UiDesignerBridge,
+        bridge: &UIDesignerBridge,
     ) {
         if self.needs_world_sync {
             commands.request_frame_after(std::time::Duration::ZERO);
@@ -380,10 +380,10 @@ impl ShellPanel for GameUi {
         _: &mut UICollectionRows,
     ) {
         for mode in [
-            UiDocumentPreviewMode::Document,
-            UiDocumentPreviewMode::Overlay,
-            UiDocumentPreviewMode::Camera2D,
-            UiDocumentPreviewMode::World2D,
+            UIDocumentPreviewMode::Document,
+            UIDocumentPreviewMode::Overlay,
+            UIDocumentPreviewMode::Camera2D,
+            UIDocumentPreviewMode::World2D,
         ] {
             acacia_editor_ui::presentation::flag(
                 commands,
@@ -395,7 +395,7 @@ impl ShellPanel for GameUi {
     }
 }
 
-impl GameUi {
+impl GameUI {
     fn apply_commit(
         &mut self,
         commit: DesignerCommit,
@@ -427,7 +427,7 @@ impl GameUi {
                 }
                 session.command(move |session| {
                     let pairs: Vec<(&str, &str)> = properties.iter().map(|(k, v)| (k.as_str(), v.as_str())).collect();
-                    UiEditing::set_ui_document_style_properties(session, &asset_id, &element_id, &pairs, &label)
+                    UIEditing::set_ui_document_style_properties(session, &asset_id, &element_id, &pairs, &label)
                 })
             }
             DesignerCommit::Reorder {
@@ -444,7 +444,7 @@ impl GameUi {
                     DesignerDropPosition::Into => DropPosition::Inside,
                 };
                 session.command(move |session| {
-                    UiEditing::move_ui_element(session, &asset_id, &element_id, &target_id, drop)
+                    UIEditing::move_ui_element(session, &asset_id, &element_id, &target_id, drop)
                 })
             }
         };
@@ -502,7 +502,7 @@ fn publish_overlays(
     commands: &mut UiPresentationCommands,
     document: UiDocumentInstanceId,
     stage: StageTransform,
-    bridge_elements: &[UiDesignerElementBox],
+    bridge_elements: &[UIDesignerElementBox],
     selected_id: &str,
     overlay: &DesignerOverlay,
     pending_commit: Option<&(String, [f32; 4], u64)>,

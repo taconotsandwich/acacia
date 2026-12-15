@@ -47,7 +47,7 @@ pub struct EditorSurfaces {
     /// until it has.
     pub camera_status: String,
     pub metrics: acacia_editor_host::render_coordinator::tick::EditorSurfaceMetrics,
-    pub ui_designer: crate::ui_designer::UiDesignerBridge,
+    pub ui_designer: crate::ui_designer::UIDesignerBridge,
     pub component_gui_heights: BTreeMap<String, f32>,
     pub component_gui_heights_generation: u64,
 }
@@ -65,7 +65,7 @@ impl Default for EditorSurfaces {
                 asset_preview: None,
                 game_view: None,
             },
-            ui_designer: crate::ui_designer::UiDesignerBridge::default(),
+            ui_designer: crate::ui_designer::UIDesignerBridge::default(),
             component_gui_heights: BTreeMap::new(),
             component_gui_heights_generation: 0,
         }

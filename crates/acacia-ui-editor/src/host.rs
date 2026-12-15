@@ -32,8 +32,8 @@ fn require_ui_package(host: &EditorSession) -> Result<(), EditorHostResponse> {
     }
 }
 
-use crate::routes::UiRoute;
-use crate::session::{CssEditing, UiEditing, UiInspecting};
+use crate::routes::UIRoute;
+use crate::session::{CssEditing, UIEditing, UIInspecting};
 use acacia_editor::host::package_routes::PackageRouteHandler;
 use acacia_editor_protocol::routes::PackageRoute;
 use acacia_inspection::InspectionUnavailable;
@@ -45,26 +45,26 @@ const HANDLER: PackageRouteHandler = PackageRouteHandler {
     query: |_, _, _| None,
 };
 fn dispatch(session: &mut EditorSession, route: PackageRoute, request: &EditorHostRequest) -> EditorHostResponse {
-    let Some(route) = UiRoute::from_operation(route.operation) else {
+    let Some(route) = UIRoute::from_operation(route.operation) else {
         return EditorHostResponse::error(
             EditorHostErrorKind::MissingRoute,
             format!("Unknown UI operation '{}'.", route.operation),
         );
     };
-    if !matches!(route, UiRoute::SetCssStylesheetField)
+    if !matches!(route, UIRoute::SetCssStylesheetField)
         && let Err(response) = require_ui_package(session)
     {
         return response;
     }
     match route {
-        UiRoute::CreateDocument => session.assets_create_ui_document_route(request),
-        UiRoute::SetCssStylesheetField => session.set_css_stylesheet_field_route(request),
-        UiRoute::SetElementField => session.set_ui_document_element_field_route(request),
-        UiRoute::SetStylesheetField => session.set_ui_document_stylesheet_field_route(request),
-        UiRoute::SetStyleProperty => session.set_ui_document_style_property_route(request),
-        UiRoute::InsertElementTemplate => session.insert_ui_document_element_template_route(request),
-        UiRoute::PrepareAuthoringIds => session.prepare_ui_document_authoring_ids_route(request),
-        UiRoute::LiveDebuggerInspect => session.live_debugger_inspect_route(request),
+        UIRoute::CreateDocument => session.assets_create_ui_document_route(request),
+        UIRoute::SetCssStylesheetField => session.set_css_stylesheet_field_route(request),
+        UIRoute::SetElementField => session.set_ui_document_element_field_route(request),
+        UIRoute::SetStylesheetField => session.set_ui_document_stylesheet_field_route(request),
+        UIRoute::SetStyleProperty => session.set_ui_document_style_property_route(request),
+        UIRoute::InsertElementTemplate => session.insert_ui_document_element_template_route(request),
+        UIRoute::PrepareAuthoringIds => session.prepare_ui_document_authoring_ids_route(request),
+        UIRoute::LiveDebuggerInspect => session.live_debugger_inspect_route(request),
     }
 }
 pub(crate) fn create_route(session: &mut EditorSession, request: &EditorHostRequest) -> EditorHostResponse {
@@ -73,7 +73,7 @@ pub(crate) fn create_route(session: &mut EditorSession, request: &EditorHostRequ
     }
     session.assets_create_ui_document_route(request)
 }
-trait UiRoutes {
+trait UIRoutes {
     fn assets_create_ui_document_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse;
     fn set_ui_document_element_field_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse;
     fn set_ui_document_stylesheet_field_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse;
@@ -83,7 +83,7 @@ trait UiRoutes {
     fn set_css_stylesheet_field_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse;
     fn live_debugger_inspect_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse;
 }
-impl UiRoutes for EditorSession {
+impl UIRoutes for EditorSession {
     fn assets_create_ui_document_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
         let name = match string_arg(request, "name") {
             Ok(name) => name,

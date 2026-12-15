@@ -33,22 +33,22 @@ Package: `acacia-ui`. Zone: tooling.
 | `src/ui_document/authoring_ids.rs` | `add_missing_authoring_ids` |
 | `src/ui_style_properties.rs` | the authorable style properties, from the engine |
 | `src/designer.rs`, `src/designer/` | `StageTransform`, `DesignerController`, `DesignerCommit` |
-| `src/routes.rs` | the `UiRoute` route group |
+| `src/routes.rs` | the `UIRoute` route group |
 | `src/host.rs`, `src/registration.rs` | host operations, inspector rows and field edits |
 | `src/project.rs`, `src/project/` | journaled document and CSS edits, `create_ui_document_asset` |
-| `src/session.rs`, `src/session/` | `UiEditing`, `CssEditing`, Play inspection session |
+| `src/session.rs`, `src/session/` | `UIEditing`, `CssEditing`, Play inspection session |
 | `src/presentation.rs`, `src/presentation/` | asset inspector, asset structure, preview, viewport |
 | `src/authoring_source.rs` | locating document and stylesheet sources (`AuthoringSourceError`, `LinkedStylesheetError`) |
 | `src/shell.rs`, `src/shell/` | the Game UI shell panel and the designer canvas hook |
 | `src/world_view.rs`, `src/world_view/` | World View assets, guides, picking, highlight, stages |
-| `src/play.rs` | the `PlayUiProvider` for UI canvases, handing back each document whose import does not decode as a failed load |
+| `src/play.rs` | the `PlayUIProvider` for UI canvases, handing back each document whose import does not decode as a failed load |
 | `src/live_debugger/`, `editor-assets/` | Live Debugger model (`LiveDebuggerError`) and window, its page |
 
 ## Key types
 
-- `UiEditing` / `CssEditing`: the session's document and stylesheet
+- `UIEditing` / `CssEditing`: the session's document and stylesheet
   edits.
-- `UiRoute`: every UI editor route with its API name and requirements.
+- `UIRoute`: every UI editor route with its API name and requirements.
 - `DesignerController` and `DesignerCommit`: a designer gesture and the
   rewrite it ends in.
 - `StageTransform`: window, host and canvas coordinate mapping.

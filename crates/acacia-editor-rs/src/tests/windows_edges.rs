@@ -210,7 +210,7 @@ fn stale_presentation() {
     PRESENTATION.with(|held| {
         assert!(matches!(
             held.borrow().as_ref().unwrap().is_mounted(),
-            Err(crate::UiPresentationError::Remounted)
+            Err(crate::UIPresentationError::Remounted)
         ))
     });
 }

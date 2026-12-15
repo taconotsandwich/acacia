@@ -11,7 +11,7 @@ use acacia_editor_rs::ui::{
 };
 use acacia_editor_rs::{DeclaredEditorWindow, LinkedEditorSession, LinkedEditors, json};
 
-use super::UiLiveDebuggerWindow;
+use super::UILiveDebuggerWindow;
 
 fn empty_actions(cursor: u64) -> Vec<u8> {
     let mut writer = UiMessageWriter::new(UiMessageRootKind::ActionBatch);
@@ -85,7 +85,7 @@ fn window_update_paints_bindings_and_collections() {
         .unwrap();
     assert_eq!(failures, json!([]));
 
-    let window_id = <UiLiveDebuggerWindow as DeclaredEditorWindow>::ID;
+    let window_id = <UILiveDebuggerWindow as DeclaredEditorWindow>::ID;
     session.call("windowOpen", &json!(window_id)).unwrap();
     session.call("windowVisibility", &json!([window_id])).unwrap();
     session.call("windowPresent", &json!({ window_id: 1 })).unwrap();

@@ -1,13 +1,13 @@
 //! What a document's stylesheets declare besides plain rules, as the engine's
 //! own parser reports it.
 
-use crate::ui_document::{UiStyleConditionKind, UiStyleSourceKind, UiStylesheetSource, ui_style_facts};
+use crate::ui_document::{UIStyleConditionKind, UIStyleSourceKind, UIStylesheetSource, ui_style_facts};
 
 /// One embedded source, the way the inspector hands its sheets over.
-fn sources<'a>(css: &[(&'a str, &'a str)]) -> Vec<UiStylesheetSource<'a>> {
+fn sources<'a>(css: &[(&'a str, &'a str)]) -> Vec<UIStylesheetSource<'a>> {
     css.iter()
-        .map(|(key, css)| UiStylesheetSource {
-            kind: UiStyleSourceKind::EmbeddedStyle,
+        .map(|(key, css)| UIStylesheetSource {
+            kind: UIStyleSourceKind::EmbeddedStyle,
             key,
             css,
         })
@@ -42,7 +42,7 @@ fn every_condition_is_reported_once_with_the_rules_that_stand_under_it() {
     assert_eq!(facts.conditions.len(), 2, "{:?}", facts.conditions);
 
     let surface = &facts.conditions[0];
-    assert_eq!(surface.kind, UiStyleConditionKind::Surface);
+    assert_eq!(surface.kind, UIStyleConditionKind::Surface);
     assert_eq!(surface.rules, 2, "both rules stand under the one condition");
     assert_eq!(surface.source_key, "style:0");
     assert!(
@@ -52,7 +52,7 @@ fn every_condition_is_reported_once_with_the_rules_that_stand_under_it() {
     );
 
     let container = &facts.conditions[1];
-    assert_eq!(container.kind, UiStyleConditionKind::Container);
+    assert_eq!(container.kind, UIStyleConditionKind::Container);
     assert_eq!(container.rules, 1);
     assert!(
         container.text.contains("card") && container.text.contains("min-width"),

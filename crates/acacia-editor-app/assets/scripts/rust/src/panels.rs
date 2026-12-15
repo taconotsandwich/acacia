@@ -124,7 +124,7 @@ pub trait ShellPanel: Send + Sync {
         _pan: [f32; 2],
         _snapshot: &EditorPanelSnapshot,
         _elements: &Elements,
-        _bridge: &crate::ui_designer::UiDesignerBridge,
+        _bridge: &crate::ui_designer::UIDesignerBridge,
     ) {
     }
 

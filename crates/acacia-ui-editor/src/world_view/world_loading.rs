@@ -29,7 +29,7 @@ pub(super) fn apply_runtime_ui_snapshots(
         acacia_ui_mount::systems::canvas_sync::ui_canvas_sync_system(world);
         let store = world
             .get_resource_mut::<acacia_ui_mount::UIDocumentStore>()
-            .ok_or(acacia_editor_host::world_view::WorldViewError::MissingUiDocumentStore)?;
+            .ok_or(acacia_editor_host::world_view::WorldViewError::MissingUIDocumentStore)?;
         for (entity, snapshot) in resolved {
             let restored = match store.get_mut(entity) {
                 Some(state) => acacia_ui_mount::snapshot::restore(state, &snapshot.presentation).map_err(|error| {
@@ -57,6 +57,6 @@ fn reported(issues: Vec<String>) -> Result<(), acacia_editor_host::world_view::W
     if issues.is_empty() {
         Ok(())
     } else {
-        Err(acacia_editor_host::world_view::WorldViewError::UiSnapshotRestore { issues })
+        Err(acacia_editor_host::world_view::WorldViewError::UISnapshotRestore { issues })
     }
 }

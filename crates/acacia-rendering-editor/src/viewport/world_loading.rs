@@ -207,7 +207,7 @@ impl ViewportRenderer {
                 &mut self.skipped_runtime_nodes,
                 snapshots,
             ) {
-                errors.push(RuntimeSnapshotError::UiRestore(Box::new(error)));
+                errors.push(RuntimeSnapshotError::UIRestore(Box::new(error)));
             }
         }
         reported(errors)

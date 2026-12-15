@@ -80,7 +80,7 @@ fn a_package_document_loads_only_while_its_package_editor_runs() {
 }
 
 fn load_editor_ui_document(project: &Path, id: AssetId) -> Result<CompiledUIDocument, String> {
-    EditorUiDocuments::default()
+    EditorUIDocuments::default()
         .load(project, id)
         .map(|loaded| loaded.document)
         .map_err(|failure| failure.message)
@@ -259,7 +259,7 @@ fn a_changed_document_moves_on_and_loads_its_new_content() {
     );
     let palette = asset_id(project.path(), "assets/editor/palette.html");
     let hud = asset_id(project.path(), "assets/ui/hud.html");
-    let mut documents = EditorUiDocuments::default();
+    let mut documents = EditorUIDocuments::default();
     let loaded = documents.load(project.path(), palette).unwrap();
     assert_eq!(text_of(&loaded.document), "Paint");
 
@@ -323,7 +323,7 @@ fn edited_stylesheet_moves_on_linked_documents(ui_package: bool) {
         asset_id(root, "assets/editor/tools/brushes.html"),
     ];
     let layers = asset_id(root, "assets/editor/layers.html");
-    let mut documents = EditorUiDocuments::default();
+    let mut documents = EditorUIDocuments::default();
     for id in linking.into_iter().chain([layers]) {
         assert_eq!(documents.load(root, id).unwrap().revision, 0);
     }

@@ -2,14 +2,14 @@ use std::fmt;
 
 use acacia_app::SettingsError;
 use acacia_bindgen::audio_bus_gen::AudioBusGenError;
-use acacia_editor_rs::{EditorContextError, EditorGuiError, EditorWindowError, UiPresentationError};
+use acacia_editor_rs::{EditorContextError, EditorGuiError, EditorWindowError, UIPresentationError};
 
 /// Failure when reading, writing, staging, or presenting an editor audio document.
 #[derive(Debug)]
 pub enum DocumentError {
     EditorContext(EditorContextError),
     EditorGui(EditorGuiError),
-    UIPresentation(UiPresentationError),
+    UIPresentation(UIPresentationError),
     EditorWindow(EditorWindowError),
     UnexpectedReply {
         route: &'static str,
@@ -61,8 +61,8 @@ impl From<EditorGuiError> for DocumentError {
     }
 }
 
-impl From<UiPresentationError> for DocumentError {
-    fn from(error: UiPresentationError) -> Self {
+impl From<UIPresentationError> for DocumentError {
+    fn from(error: UIPresentationError) -> Self {
         Self::UIPresentation(error)
     }
 }

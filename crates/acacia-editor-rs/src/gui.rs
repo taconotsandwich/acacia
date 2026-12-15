@@ -68,7 +68,7 @@ impl From<EditorContextError> for EditorGuiError {
 
 /// Why a [`UIPresentation`] command or query failed.
 #[derive(Debug)]
-pub enum UiPresentationError {
+pub enum UIPresentationError {
     EditorGui(EditorGuiError),
     Remounted,
     EditorContext(EditorContextError),
@@ -84,7 +84,7 @@ pub enum UiPresentationError {
     NonFiniteNumber,
 }
 
-impl fmt::Display for UiPresentationError {
+impl fmt::Display for UIPresentationError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::EditorGui(error) => fmt::Display::fmt(error, f),
@@ -104,7 +104,7 @@ impl fmt::Display for UiPresentationError {
     }
 }
 
-impl std::error::Error for UiPresentationError {
+impl std::error::Error for UIPresentationError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
             Self::EditorGui(error) => Some(error),
@@ -124,25 +124,25 @@ impl std::error::Error for UiPresentationError {
     }
 }
 
-impl From<EditorGuiError> for UiPresentationError {
+impl From<EditorGuiError> for UIPresentationError {
     fn from(error: EditorGuiError) -> Self {
         Self::EditorGui(error)
     }
 }
 
-impl From<EditorContextError> for UiPresentationError {
+impl From<EditorContextError> for UIPresentationError {
     fn from(error: EditorContextError) -> Self {
         Self::EditorContext(error)
     }
 }
 
-impl From<AbiDecodeError> for UiPresentationError {
+impl From<AbiDecodeError> for UIPresentationError {
     fn from(error: AbiDecodeError) -> Self {
         Self::AbiDecode(error)
     }
 }
 
-impl From<UiPresentationEncodeError> for UiPresentationError {
+impl From<UiPresentationEncodeError> for UIPresentationError {
     fn from(error: UiPresentationEncodeError) -> Self {
         Self::Encode(error)
     }
@@ -297,10 +297,10 @@ impl<T: EditorWindow> EditorGui<T> {
 }
 
 impl UIPresentation {
-    fn reach(&self, operation: PresentationOperation) -> Result<serde_json::Value, UiPresentationError> {
+    fn reach(&self, operation: PresentationOperation) -> Result<serde_json::Value, UIPresentationError> {
         self.owner.check()?;
         if self.state.canvas.get() != self.canvas {
-            return Err(UiPresentationError::Remounted);
+            return Err(UIPresentationError::Remounted);
         }
         Ok(EditorContext::current()?.transport(HostRequest::Presentation {
             owner: self.owner.target(),
@@ -314,21 +314,21 @@ impl UIPresentation {
     }
     /// Execute the canonical UI command surface. The existing proxy answers
     /// forwarded lookups, records writes, and refuses live reads whole.
-    pub fn execute(&self, message: &[u8]) -> Result<Vec<u8>, UiPresentationError> {
+    pub fn execute(&self, message: &[u8]) -> Result<Vec<u8>, UIPresentationError> {
         UiMessage::parse(message).and_then(|message| message.presentation_commands())?;
         serde_json::from_value(self.reach(PresentationOperation::Execute {
             message: message.to_vec(),
         })?)
-        .map_err(UiPresentationError::DecodeResponse)
+        .map_err(UIPresentationError::DecodeResponse)
     }
-    pub fn read_actions(&self, cursor: UiActionCursor) -> Result<Vec<u8>, UiPresentationError> {
+    pub fn read_actions(&self, cursor: UiActionCursor) -> Result<Vec<u8>, UIPresentationError> {
         serde_json::from_value(self.reach(PresentationOperation::ReadActions { cursor: cursor.value() })?)
-            .map_err(UiPresentationError::DecodeResponse)
+            .map_err(UIPresentationError::DecodeResponse)
     }
     fn command(
         &self,
-        build: impl FnOnce(&mut UiMessageWriter) -> Result<UiPresentationCommandData, UiPresentationError>,
-    ) -> Result<Option<UiCommandResultValueData>, UiPresentationError> {
+        build: impl FnOnce(&mut UiMessageWriter) -> Result<UiPresentationCommandData, UIPresentationError>,
+    ) -> Result<Option<UiCommandResultValueData>, UIPresentationError> {
         let mut writer = UiMessageWriter::new(UiMessageRootKind::PresentationCommands);
         let command = UiPresentationCommand::new(build(&mut writer)?);
         let commands = writer.push_list(&[command])?;
@@ -340,14 +340,14 @@ impl UIPresentation {
         let message = UiMessage::parse(&result)?;
         let root = message.root::<UiDirectResult>()?;
         let results = message.list(root.results)?;
-        let result = results.first().ok_or(UiPresentationError::MissingCommandResult)?;
+        let result = results.first().ok_or(UIPresentationError::MissingCommandResult)?;
         self.last_error.set(result.error.get());
         if result.error.get().is_some() {
             return Ok(None);
         }
         Ok(Some(result.value.data()?))
     }
-    pub fn document_instance(&self) -> Result<Option<acacia_ui_api::UiDocumentInstanceId>, UiPresentationError> {
+    pub fn document_instance(&self) -> Result<Option<acacia_ui_api::UiDocumentInstanceId>, UIPresentationError> {
         match self.command(|_| {
             Ok(UiPresentationCommandData::TryGetDocumentInstance(UiCommandCanvas {
                 command: UiCommandId::new(1),
@@ -356,15 +356,15 @@ impl UIPresentation {
         })? {
             Some(UiCommandResultValueData::DocumentInstance(instance)) => Ok(Some(instance)),
             None => Ok(None),
-            _ => Err(UiPresentationError::InvalidDocumentInstanceResult),
+            _ => Err(UIPresentationError::InvalidDocumentInstanceResult),
         }
     }
-    pub fn is_mounted(&self) -> Result<bool, UiPresentationError> {
+    pub fn is_mounted(&self) -> Result<bool, UIPresentationError> {
         Ok(self.document_instance()?.is_some())
     }
-    pub fn find_element(&self, id: &str) -> Result<Option<UiElementId>, UiPresentationError> {
+    pub fn find_element(&self, id: &str) -> Result<Option<UiElementId>, UIPresentationError> {
         if id.trim().is_empty() {
-            return Err(UiPresentationError::EmptyElementId);
+            return Err(UIPresentationError::EmptyElementId);
         }
         let Some(document_instance) = self.document_instance()? else {
             return Ok(None);
@@ -378,10 +378,10 @@ impl UIPresentation {
         })? {
             Some(UiCommandResultValueData::Element(element)) => Ok(Some(element)),
             None => Ok(None),
-            _ => Err(UiPresentationError::InvalidElementResult),
+            _ => Err(UIPresentationError::InvalidElementResult),
         }
     }
-    pub fn set_text(&self, element: UiElementId, text: &str) -> Result<bool, UiPresentationError> {
+    pub fn set_text(&self, element: UiElementId, text: &str) -> Result<bool, UIPresentationError> {
         self.command(|writer| {
             let text = writer.push_str(text)?;
             Ok(UiPresentationCommandData::WriteControlProperty(UiCommandTargetValue {

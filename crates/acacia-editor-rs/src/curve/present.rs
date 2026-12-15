@@ -1,5 +1,5 @@
 use super::{CurveDomain, CurveEditor, CurveSurface, editor::CurveEdit};
-use crate::{EditorGui, EditorGuiError, UIPresentation, UiPresentationError};
+use crate::{EditorGui, EditorGuiError, UIPresentation, UIPresentationError};
 use acacia_ui_api::{
     UiActionPayloadData, UiElementId, UiEventId, UiEventPhase, UiPointerButton, presentation::UiActionEvent,
 };
@@ -8,7 +8,7 @@ use std::{fmt, rc::Rc};
 /// Why presenting a [`CurveEditor`] to its UI document failed.
 #[derive(Debug)]
 pub enum CurvePresentError {
-    UIPresentation(UiPresentationError),
+    UIPresentation(UIPresentationError),
     MissingElement { id: String },
 }
 
@@ -30,8 +30,8 @@ impl std::error::Error for CurvePresentError {
     }
 }
 
-impl From<UiPresentationError> for CurvePresentError {
-    fn from(error: UiPresentationError) -> Self {
+impl From<UIPresentationError> for CurvePresentError {
+    fn from(error: UIPresentationError) -> Self {
         Self::UIPresentation(error)
     }
 }
@@ -103,7 +103,7 @@ impl<D: CurveDomain> CurveEditor<D> {
         }
         let place = |part: &str, index: usize, element: UiElementId, sent: &mut Slot, wanted: Slot| {
             if *sent == wanted {
-                return Ok::<_, UiPresentationError>(());
+                return Ok::<_, UIPresentationError>(());
             }
             match wanted {
                 None => {

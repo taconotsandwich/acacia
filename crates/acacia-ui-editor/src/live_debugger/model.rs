@@ -40,7 +40,7 @@ pub type DebuggerRoutes<'a> = &'a dyn Fn(&str, Value) -> Result<Value, Box<dyn s
 
 /// One rendered row in the live UI DOM element tree.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct UiLiveTreeRow {
+pub struct UILiveTreeRow {
     pub node_index: u32,
     pub depth: u32,
     pub label: String,
@@ -51,7 +51,7 @@ pub struct UiLiveTreeRow {
 
 /// One rendered row in the computed styles list.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct UiLiveStyleRow {
+pub struct UILiveStyleRow {
     pub property: String,
     pub value: String,
     pub non_initial: bool,
@@ -60,7 +60,7 @@ pub struct UiLiveStyleRow {
 
 /// Summary details formatted for the currently selected element.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct UiSelectedElementView {
+pub struct UISelectedElementView {
     pub title: String,
     pub layout_rect: String,
     pub content_rect: String,
@@ -72,7 +72,7 @@ pub struct UiSelectedElementView {
 /// Live UI debugger state machine driving tree selection, canvas switching, and
 /// computed style queries strictly over `InspectionTransport`.
 #[derive(Clone, Debug)]
-pub struct UiLiveDebuggerModel {
+pub struct UILiveDebuggerModel {
     session: Option<String>,
     frame: Option<u64>,
     status: String,
@@ -82,12 +82,12 @@ pub struct UiLiveDebuggerModel {
     include_hidden: bool,
     show_initial_styles: bool,
     style_filter: String,
-    tree_rows: Vec<UiLiveTreeRow>,
-    selected_view: UiSelectedElementView,
-    style_rows: Vec<UiLiveStyleRow>,
+    tree_rows: Vec<UILiveTreeRow>,
+    selected_view: UISelectedElementView,
+    style_rows: Vec<UILiveStyleRow>,
 }
 
-impl Default for UiLiveDebuggerModel {
+impl Default for UILiveDebuggerModel {
     fn default() -> Self {
         Self {
             session: None,
@@ -100,13 +100,13 @@ impl Default for UiLiveDebuggerModel {
             show_initial_styles: false,
             style_filter: String::new(),
             tree_rows: Vec::new(),
-            selected_view: UiSelectedElementView::default(),
+            selected_view: UISelectedElementView::default(),
             style_rows: Vec::new(),
         }
     }
 }
 
-impl UiLiveDebuggerModel {
+impl UILiveDebuggerModel {
     pub fn session(&self) -> Option<&str> {
         self.session.as_deref()
     }
@@ -123,15 +123,15 @@ impl UiLiveDebuggerModel {
         &self.canvases
     }
 
-    pub fn tree_rows(&self) -> &[UiLiveTreeRow] {
+    pub fn tree_rows(&self) -> &[UILiveTreeRow] {
         &self.tree_rows
     }
 
-    pub fn style_rows(&self) -> &[UiLiveStyleRow] {
+    pub fn style_rows(&self) -> &[UILiveStyleRow] {
         &self.style_rows
     }
 
-    pub fn selected_view(&self) -> &UiSelectedElementView {
+    pub fn selected_view(&self) -> &UISelectedElementView {
         &self.selected_view
     }
 
@@ -367,10 +367,10 @@ impl UiLiveDebuggerModel {
     fn rebuild_views(&mut self) {
         let selected_node = self.selected_node;
         let (tree_rows, selected_view, style_rows) = if let Some(canvas) = self.selected_canvas() {
-            let tree_rows: Vec<UiLiveTreeRow> = canvas
+            let tree_rows: Vec<UILiveTreeRow> = canvas
                 .elements
                 .iter()
-                .map(|el| UiLiveTreeRow {
+                .map(|el| UILiveTreeRow {
                     node_index: el.node_index,
                     depth: el.depth,
                     label: format_element_label(el),
@@ -382,7 +382,7 @@ impl UiLiveDebuggerModel {
 
             let selected_el = selected_node.and_then(|node| canvas.elements.iter().find(|el| el.node_index == node));
             if let Some(el) = selected_el {
-                let selected_view = UiSelectedElementView {
+                let selected_view = UISelectedElementView {
                     title: format!("{} (node #{})", format_element_label(el).trim(), el.node_index),
                     layout_rect: format!("Layout: {}", fmt_rect(el.layout_rect)),
                     content_rect: format!("Content: {}", fmt_rect(el.content_rect)),
@@ -410,7 +410,7 @@ impl UiLiveDebuggerModel {
                         (self.show_initial_styles || entry.non_initial)
                             && (filter.is_empty() || entry.property.contains(&filter))
                     })
-                    .map(|entry| UiLiveStyleRow {
+                    .map(|entry| UILiveStyleRow {
                         property: entry.property.clone(),
                         value: entry.value.clone(),
                         non_initial: entry.non_initial,
@@ -419,10 +419,10 @@ impl UiLiveDebuggerModel {
                     .collect();
                 (tree_rows, selected_view, style_rows)
             } else {
-                (tree_rows, UiSelectedElementView::default(), Vec::new())
+                (tree_rows, UISelectedElementView::default(), Vec::new())
             }
         } else {
-            (Vec::new(), UiSelectedElementView::default(), Vec::new())
+            (Vec::new(), UISelectedElementView::default(), Vec::new())
         };
         self.tree_rows = tree_rows;
         self.selected_view = selected_view;

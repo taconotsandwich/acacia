@@ -8,7 +8,7 @@ use acacia_ecs::World;
 use acacia_editor_play::{PlayError, PlayUICanvasSnapshot};
 
 /// One package's canvases in a play session.
-pub struct PlayUiProvider {
+pub struct PlayUIProvider {
     pub package: &'static str,
     /// The presentation of each canvas `world` mounts, by node id.
     pub canvas_snapshots: fn(&World) -> Result<Vec<PlayUICanvasSnapshot>, PlayError>,
@@ -21,7 +21,7 @@ pub struct PlayUiProvider {
 
 pub(super) fn canvas_snapshots(world: &World) -> Result<Vec<PlayUICanvasSnapshot>, PlayError> {
     let mut snapshots = Vec::new();
-    for provider in acacia_editor_protocol::editor_registry().entries::<PlayUiProvider>() {
+    for provider in acacia_editor_protocol::editor_registry().entries::<PlayUIProvider>() {
         snapshots.extend((provider.canvas_snapshots)(world)?);
     }
     Ok(snapshots)
@@ -32,7 +32,7 @@ pub(super) fn canvas_snapshots(world: &World) -> Result<Vec<PlayUICanvasSnapshot
 pub(super) fn hydrate_documents(world: &mut World, project_root: &Path) -> Result<usize, PlayError> {
     let mut loaded = 0;
     let mut failed_loads = Vec::new();
-    for provider in acacia_editor_protocol::editor_registry().entries::<PlayUiProvider>() {
+    for provider in acacia_editor_protocol::editor_registry().entries::<PlayUIProvider>() {
         loaded += (provider.hydrate_documents)(world, project_root, &mut failed_loads).map_err(|error| {
             PlayError::backend(format!(
                 "failed to hydrate UI documents from the import manifest: {error}"

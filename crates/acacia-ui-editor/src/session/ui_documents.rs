@@ -1,12 +1,12 @@
 use super::{
-    EditorCommandResult, EditorRefreshHint, EditorSession, UiEditing, commit_ui_edit, commit_ui_edit_with,
+    EditorCommandResult, EditorRefreshHint, EditorSession, UIEditing, commit_ui_edit, commit_ui_edit_with,
     report_ui_error,
 };
 use crate::project;
 use crate::ui_document::html_spans::InsertPosition;
 use acacia_editor::state::DropPosition;
 
-impl UiEditing for EditorSession {
+impl UIEditing for EditorSession {
     /// Edit a stable element in a UIDocument source file. This is intentionally
     /// separate from `set_asset_field`: UI element text/classes/styles are markup
     /// edits, not material/import parameters.

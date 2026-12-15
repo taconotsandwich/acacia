@@ -1,4 +1,4 @@
-use crate::project::UiAuthoringError;
+use crate::project::UIAuthoringError;
 use crate::ui_document::html_spans::InsertPosition;
 use acacia_editor::project::asset_document::sources::{AssetSourceDescription, AssetSourceRewrite};
 use acacia_editor::project::{
@@ -21,7 +21,7 @@ pub fn create_ui_document_asset(
     service: &ProjectImportService,
     state: &mut EditorState,
     name: &str,
-) -> Result<String, UiAuthoringError> {
+) -> Result<String, UIAuthoringError> {
     let project_dir = open_project_dir_from_state(state)?;
     let stem = normalize_asset_stem(name)?;
     let relative_path = format!("assets/ui/{stem}.html");
@@ -43,20 +43,20 @@ pub(super) fn rewrite_document<T>(
     state: &mut EditorState,
     asset_id: &str,
     describe: impl FnOnce(&T) -> AssetSourceDescription,
-    edit: impl FnOnce(&std::path::Path, &str) -> Result<(String, T), UiAuthoringError>,
-) -> Result<(AssetFilesystemOperation, T), UiAuthoringError> {
-    crate::project::open_source(state, asset_id, UiAuthoringError::NotEditableUiDocument)?.rewrite_sources(
+    edit: impl FnOnce(&std::path::Path, &str) -> Result<(String, T), UIAuthoringError>,
+) -> Result<(AssetFilesystemOperation, T), UIAuthoringError> {
+    crate::project::open_source(state, asset_id, UIAuthoringError::NotEditableUIDocument)?.rewrite_sources(
         service,
         state,
         "ui",
         describe,
         |_, file| {
             if file.extension().and_then(|extension| extension.to_str()) != Some("html") {
-                return Err(UiAuthoringError::NotEditableUiDocument(asset_id.into()));
+                return Err(UIAuthoringError::NotEditableUIDocument(asset_id.into()));
             }
             let before_bytes = std::fs::read(file)?;
             let markup = std::str::from_utf8(&before_bytes)
-                .map_err(|_| UiAuthoringError::NotEditableUiDocument(asset_id.into()))?;
+                .map_err(|_| UIAuthoringError::NotEditableUIDocument(asset_id.into()))?;
             let (after, result) = edit(file, markup)?;
             Ok((
                 vec![AssetSourceRewrite {
@@ -76,8 +76,8 @@ fn rewrite_unit_document(
     asset_id: &str,
     label: String,
     report: String,
-    edit: impl FnOnce(&std::path::Path, &str) -> Result<String, UiAuthoringError>,
-) -> Result<AssetFilesystemOperation, UiAuthoringError> {
+    edit: impl FnOnce(&std::path::Path, &str) -> Result<String, UIAuthoringError>,
+) -> Result<AssetFilesystemOperation, UIAuthoringError> {
     let description = AssetSourceDescription { label, report };
     let (operation, ()) = rewrite_document(
         service,
@@ -96,7 +96,7 @@ pub fn edit_ui_document_element_field_journaled(
     element_id: &str,
     field: &str,
     value: &str,
-) -> Result<AssetFilesystemOperation, UiAuthoringError> {
+) -> Result<AssetFilesystemOperation, UIAuthoringError> {
     rewrite_unit_document(
         service,
         state,
@@ -120,7 +120,7 @@ pub fn insert_ui_document_element_template_journaled(
     asset_id: &str,
     parent_element_id: &str,
     template_key: &str,
-) -> Result<(AssetFilesystemOperation, String), UiAuthoringError> {
+) -> Result<(AssetFilesystemOperation, String), UIAuthoringError> {
     rewrite_document(
         service,
         state,
@@ -146,7 +146,7 @@ pub fn move_ui_document_element_journaled(
     element_id: &str,
     target_id: &str,
     position: InsertPosition,
-) -> Result<AssetFilesystemOperation, UiAuthoringError> {
+) -> Result<AssetFilesystemOperation, UIAuthoringError> {
     rewrite_unit_document(
         service,
         state,
@@ -169,7 +169,7 @@ pub fn delete_ui_document_element_journaled(
     state: &mut EditorState,
     asset_id: &str,
     element_id: &str,
-) -> Result<AssetFilesystemOperation, UiAuthoringError> {
+) -> Result<AssetFilesystemOperation, UIAuthoringError> {
     rewrite_unit_document(
         service,
         state,
@@ -184,7 +184,7 @@ pub fn duplicate_ui_document_element_journaled(
     state: &mut EditorState,
     asset_id: &str,
     element_id: &str,
-) -> Result<(AssetFilesystemOperation, String), UiAuthoringError> {
+) -> Result<(AssetFilesystemOperation, String), UIAuthoringError> {
     rewrite_document(
         service,
         state,
@@ -208,7 +208,7 @@ pub fn rename_ui_document_element_id_journaled(
     asset_id: &str,
     element_id: &str,
     new_html_id: &str,
-) -> Result<AssetFilesystemOperation, UiAuthoringError> {
+) -> Result<AssetFilesystemOperation, UIAuthoringError> {
     rewrite_unit_document(
         service,
         state,
@@ -229,7 +229,7 @@ pub fn prepare_ui_document_authoring_ids_journaled(
     service: &ProjectImportService,
     state: &mut EditorState,
     asset_id: &str,
-) -> Result<(AssetFilesystemOperation, usize), UiAuthoringError> {
+) -> Result<(AssetFilesystemOperation, usize), UIAuthoringError> {
     rewrite_document(
         service,
         state,

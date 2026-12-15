@@ -1,5 +1,5 @@
 acacia_editor_protocol::route_group! {
-    pub enum UiRoute;
+    pub enum UIRoute;
     pub static ROUTES;
     ASSETS_EDITOR_ASSETS_CREATE_UI_DOCUMENT => CreateDocument {
         api: "Acacia.Editor.Assets.EditorAssets.CreateUIDocument",

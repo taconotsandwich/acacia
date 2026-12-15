@@ -10,21 +10,21 @@ pub use ui_authoring::{
 };
 
 #[derive(Debug, thiserror::Error)]
-pub enum UiAuthoringError {
+pub enum UIAuthoringError {
     #[error(transparent)]
     Project(#[from] acacia_editor::project::EditorProjectError),
     #[error(transparent)]
-    UIDocument(#[from] crate::ui_document::UiDocumentError),
+    UIDocument(#[from] crate::ui_document::UIDocumentError),
     #[error(transparent)]
     Io(#[from] std::io::Error),
     #[error("asset '{0}' is not an editable UI document")]
-    NotEditableUiDocument(String),
+    NotEditableUIDocument(String),
     #[error("asset '{0}' is not an editable CSS stylesheet")]
     NotEditableCssStylesheet(String),
     #[error("stylesheet href '{href}' in UI document asset '{asset}' is not a project-local .css file")]
-    InvalidUiStylesheetHref { asset: String, href: String },
+    InvalidUIStylesheetHref { asset: String, href: String },
     #[error("stylesheet href '{href}' for UI document asset '{asset}' was not found")]
-    UiStylesheetNotFound { asset: String, href: String },
+    UIStylesheetNotFound { asset: String, href: String },
 }
 #[cfg(test)]
 #[path = "tests/project/mod.rs"]
@@ -33,8 +33,8 @@ mod tests;
 fn open_source(
     state: &acacia_editor::state::EditorState,
     asset: &str,
-    not_editable: fn(String) -> UiAuthoringError,
-) -> Result<acacia_editor::project::AssetDocument, UiAuthoringError> {
+    not_editable: fn(String) -> UIAuthoringError,
+) -> Result<acacia_editor::project::AssetDocument, UIAuthoringError> {
     acacia_editor::project::AssetDocument::open(state, asset).map_err(|error| match error {
         acacia_editor::project::EditorProjectError::NotEditableAsset(id) => not_editable(id),
         error => error.into(),

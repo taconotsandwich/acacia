@@ -4,7 +4,7 @@ use std::{collections::HashMap, ops::Range};
 use acacia_ui_compiler::UISourceDocument;
 use acacia_ui_style::selector::Specificity;
 
-use super::{UiDocumentError, element_children, element_with_local_id, html_spans, local_id};
+use super::{UIDocumentError, element_children, element_with_local_id, html_spans, local_id};
 
 #[path = "style/css_spans.rs"]
 mod css_spans;
@@ -13,20 +13,20 @@ mod facts;
 #[path = "style/selectors.rs"]
 mod selectors;
 
-pub use facts::{UiStyleAnimation, UiStyleCondition, UiStyleConditionKind, UiStyleFacts, ui_style_facts};
+pub use facts::{UIStyleAnimation, UIStyleCondition, UIStyleConditionKind, UIStyleFacts, ui_style_facts};
 
 use css_spans::{css_rule_spans, find_matching_css_close_brace};
 use selectors::{StyleMatchTree, escape_css_identifier};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct UiStylesheetRule {
+pub struct UIStylesheetRule {
     pub index: usize,
     pub selector: String,
-    pub declarations: Vec<UiStylesheetDeclaration>,
+    pub declarations: Vec<UIStylesheetDeclaration>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct UiStylesheetDeclaration {
+pub struct UIStylesheetDeclaration {
     pub index: usize,
     pub property: String,
     pub value: String,
@@ -34,24 +34,24 @@ pub struct UiStylesheetDeclaration {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum UiStyleSourceKind {
+pub enum UIStyleSourceKind {
     Inline,
     EmbeddedStyle,
     LinkedStylesheet,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct UiStylesheetSource<'a> {
-    pub kind: UiStyleSourceKind,
+pub struct UIStylesheetSource<'a> {
+    pub kind: UIStyleSourceKind,
     pub key: &'a str,
     pub css: &'a str,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct UiResolvedStyleProperty {
+pub struct UIResolvedStyleProperty {
     pub property: String,
     pub value: String,
-    pub source_kind: UiStyleSourceKind,
+    pub source_kind: UIStyleSourceKind,
     pub source_key: String,
     pub selector: String,
     pub rule_index: Option<usize>,
@@ -60,13 +60,13 @@ pub struct UiResolvedStyleProperty {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct UiEmbeddedStyleBlock {
+pub struct UIEmbeddedStyleBlock {
     pub index: usize,
     pub css: String,
     pub content_range: Range<usize>,
 }
 
-pub fn embedded_style_blocks(markup: &str) -> Vec<UiEmbeddedStyleBlock> {
+pub fn embedded_style_blocks(markup: &str) -> Vec<UIEmbeddedStyleBlock> {
     let lower = markup.to_ascii_lowercase();
     let mut blocks = Vec::new();
     let mut search_from = 0;
@@ -80,7 +80,7 @@ pub fn embedded_style_blocks(markup: &str) -> Vec<UiEmbeddedStyleBlock> {
             break;
         };
         let content_end = content_start + relative_close;
-        blocks.push(UiEmbeddedStyleBlock {
+        blocks.push(UIEmbeddedStyleBlock {
             index: blocks.len(),
             css: markup[content_start..content_end].to_string(),
             content_range: content_start..content_end,
@@ -126,7 +126,7 @@ pub(crate) fn in_cascade_order<T>(source: &UISourceDocument, embedded: Vec<T>, l
 /// Add a `<style>` block carrying `css` to the document, creating the `<head>`
 /// when the markup has none. The insertion is a splice: everything the author
 /// wrote around it survives byte-for-byte.
-pub fn insert_embedded_style_block(markup: &str, css: &str) -> Result<String, UiDocumentError> {
+pub fn insert_embedded_style_block(markup: &str, css: &str) -> Result<String, UIDocumentError> {
     let lower = markup.to_ascii_lowercase();
     if let Some(head_close) = lower.find("</head>") {
         return Ok(spliced_style_block(markup, head_close, css, false));
@@ -134,7 +134,7 @@ pub fn insert_embedded_style_block(markup: &str, css: &str) -> Result<String, Ui
     if let Some(body_open) = lower.find("<body") {
         return Ok(spliced_style_block(markup, body_open, css, true));
     }
-    Err(UiDocumentError::MissingBody)
+    Err(UIDocumentError::MissingBody)
 }
 
 fn spliced_style_block(markup: &str, at: usize, css: &str, with_head: bool) -> String {
@@ -162,10 +162,10 @@ fn spliced_style_block(markup: &str, at: usize, css: &str, with_head: bool) -> S
 pub fn resolve_element_style_properties(
     source: &UISourceDocument,
     element_id: &str,
-    stylesheets: &[UiStylesheetSource<'_>],
-) -> Result<Vec<UiResolvedStyleProperty>, UiDocumentError> {
+    stylesheets: &[UIStylesheetSource<'_>],
+) -> Result<Vec<UIResolvedStyleProperty>, UIDocumentError> {
     let match_tree = StyleMatchTree::for_element(source, element_id)
-        .ok_or_else(|| UiDocumentError::MissingElement(element_id.to_string()))?;
+        .ok_or_else(|| UIDocumentError::MissingElement(element_id.to_string()))?;
     let mut order = 0usize;
     let mut candidates: HashMap<String, StyleCandidate> = HashMap::new();
 
@@ -201,7 +201,7 @@ pub fn resolve_element_style_properties(
         for (index, declaration) in inline_style_declarations(inline_style).into_iter().enumerate() {
             let candidate = StyleCandidate {
                 value: strip_important(&declaration.value).trim().to_string(),
-                source_kind: UiStyleSourceKind::Inline,
+                source_kind: UIStyleSourceKind::Inline,
                 source_key: String::new(),
                 selector: "style attribute".to_string(),
                 rule_index: None,
@@ -216,7 +216,7 @@ pub fn resolve_element_style_properties(
 
     let mut properties = candidates
         .into_iter()
-        .map(|(property, candidate)| UiResolvedStyleProperty {
+        .map(|(property, candidate)| UIResolvedStyleProperty {
             property,
             value: candidate.value,
             source_kind: candidate.source_kind,
@@ -231,14 +231,14 @@ pub fn resolve_element_style_properties(
     Ok(properties)
 }
 
-pub fn css_selector_for_element(source: &UISourceDocument, element_id: &str) -> Result<String, UiDocumentError> {
+pub fn css_selector_for_element(source: &UISourceDocument, element_id: &str) -> Result<String, UIDocumentError> {
     let element = element_with_local_id(source, element_id)
-        .ok_or_else(|| UiDocumentError::MissingElement(element_id.to_string()))?;
+        .ok_or_else(|| UIDocumentError::MissingElement(element_id.to_string()))?;
     let id = source
         .attribute(element, "id")
         .map(|value| value.trim().to_string())
         .filter(|value| !value.is_empty())
-        .ok_or_else(|| UiDocumentError::MissingCssTargetId {
+        .ok_or_else(|| UIDocumentError::MissingCssTargetId {
             element: element_id.to_string(),
         })?;
     Ok(format!("#{}", escape_css_identifier(&id)))
@@ -249,15 +249,15 @@ pub fn set_stylesheet_property(
     selector: &str,
     property: &str,
     value: &str,
-) -> Result<String, UiDocumentError> {
+) -> Result<String, UIDocumentError> {
     let selector = selector.trim();
     if selector.is_empty() {
-        return Err(UiDocumentError::EmptyStylesheetSelector);
+        return Err(UIDocumentError::EmptyStylesheetSelector);
     }
     let property = validate_stylesheet_property(property)?;
     let value = value.trim();
     if value.is_empty() {
-        return Err(UiDocumentError::EmptyStylesheetDeclarationValue);
+        return Err(UIDocumentError::EmptyStylesheetDeclarationValue);
     }
 
     let spans = css_rule_spans(css);
@@ -300,15 +300,15 @@ pub fn set_inline_style_property(
     element_id: &str,
     property: &str,
     value: &str,
-) -> Result<String, UiDocumentError> {
+) -> Result<String, UIDocumentError> {
     let property = validate_stylesheet_property(property)?;
     let value = value.trim();
     if value.is_empty() {
-        return Err(UiDocumentError::EmptyStylesheetDeclarationValue);
+        return Err(UIDocumentError::EmptyStylesheetDeclarationValue);
     }
     let source = super::ui_source(markup);
     let element = element_with_local_id(&source, element_id)
-        .ok_or_else(|| UiDocumentError::MissingElement(element_id.to_string()))?;
+        .ok_or_else(|| UIDocumentError::MissingElement(element_id.to_string()))?;
     let current = source.attribute(element, "style").unwrap_or_default();
     let next = set_inline_style_value(current, property, value);
     // Splice the new `style` attribute in place so the surrounding markup —
@@ -316,11 +316,11 @@ pub fn set_inline_style_property(
     Ok(html_spans::set_attribute(path, markup, element_id, "style", &next)?)
 }
 
-pub fn stylesheet_rules(css: &str) -> Vec<UiStylesheetRule> {
+pub fn stylesheet_rules(css: &str) -> Vec<UIStylesheetRule> {
     css_rule_spans(css)
         .into_iter()
         .enumerate()
-        .map(|(index, span)| UiStylesheetRule {
+        .map(|(index, span)| UIStylesheetRule {
             index,
             selector: css[span.selector_range].trim().to_string(),
             declarations: span
@@ -329,7 +329,7 @@ pub fn stylesheet_rules(css: &str) -> Vec<UiStylesheetRule> {
                 .enumerate()
                 .map(|(index, declaration)| {
                     let value = css[declaration.value_range.clone()].trim().to_string();
-                    UiStylesheetDeclaration {
+                    UIStylesheetDeclaration {
                         index,
                         property: css[declaration.property_range].trim().to_string(),
                         important: css_value_is_important(&value),
@@ -341,16 +341,16 @@ pub fn stylesheet_rules(css: &str) -> Vec<UiStylesheetRule> {
         .collect()
 }
 
-pub fn edit_stylesheet_field(css: &str, field: &str, value: &str) -> Result<String, UiDocumentError> {
+pub fn edit_stylesheet_field(css: &str, field: &str, value: &str) -> Result<String, UIDocumentError> {
     let spans = css_rule_spans(css);
     if let Some(rule_index) = field.strip_prefix("selector:") {
         let rule_index = parse_stylesheet_index(field, rule_index)?;
         let Some(rule) = spans.get(rule_index) else {
-            return Err(UiDocumentError::MissingStylesheetRule(rule_index));
+            return Err(UIDocumentError::MissingStylesheetRule(rule_index));
         };
         let value = value.trim();
         if value.is_empty() {
-            return Err(UiDocumentError::EmptyStylesheetSelector);
+            return Err(UIDocumentError::EmptyStylesheetSelector);
         }
         return Ok(replace_range(css, rule.selector_range.clone(), value));
     }
@@ -359,38 +359,38 @@ pub fn edit_stylesheet_field(css: &str, field: &str, value: &str) -> Result<Stri
         let mut parts = rest.split(':');
         let rule_index = parts
             .next()
-            .ok_or_else(|| UiDocumentError::UnsupportedStylesheetField(field.to_string()))
+            .ok_or_else(|| UIDocumentError::UnsupportedStylesheetField(field.to_string()))
             .and_then(|part| parse_stylesheet_index(field, part))?;
         let declaration_index = parts
             .next()
-            .ok_or_else(|| UiDocumentError::UnsupportedStylesheetField(field.to_string()))
+            .ok_or_else(|| UIDocumentError::UnsupportedStylesheetField(field.to_string()))
             .and_then(|part| parse_stylesheet_index(field, part))?;
         if parts.next().is_some() {
-            return Err(UiDocumentError::UnsupportedStylesheetField(field.to_string()));
+            return Err(UIDocumentError::UnsupportedStylesheetField(field.to_string()));
         }
         let Some(rule) = spans.get(rule_index) else {
-            return Err(UiDocumentError::MissingStylesheetRule(rule_index));
+            return Err(UIDocumentError::MissingStylesheetRule(rule_index));
         };
         let Some(declaration) = rule.declarations.get(declaration_index) else {
-            return Err(UiDocumentError::MissingStylesheetDeclaration {
+            return Err(UIDocumentError::MissingStylesheetDeclaration {
                 rule: rule_index,
                 declaration: declaration_index,
             });
         };
         let value = value.trim();
         if value.is_empty() {
-            return Err(UiDocumentError::EmptyStylesheetDeclarationValue);
+            return Err(UIDocumentError::EmptyStylesheetDeclarationValue);
         }
         return Ok(replace_range(css, declaration.value_range.clone(), value));
     }
 
-    Err(UiDocumentError::UnsupportedStylesheetField(field.to_string()))
+    Err(UIDocumentError::UnsupportedStylesheetField(field.to_string()))
 }
 
 #[derive(Clone, Debug)]
 struct StyleCandidate {
     value: String,
-    source_kind: UiStyleSourceKind,
+    source_kind: UIStyleSourceKind,
     source_key: String,
     selector: String,
     rule_index: Option<usize>,
@@ -511,13 +511,13 @@ fn strip_important(value: &str) -> &str {
 /// The editor authors only properties the engine implements. Which names exist,
 /// longhand or shorthand, is stated once by the style property registry; the
 /// editor keeps no list of its own.
-fn validate_stylesheet_property(property: &str) -> Result<&str, UiDocumentError> {
+fn validate_stylesheet_property(property: &str) -> Result<&str, UIDocumentError> {
     let property = property.trim();
     if property.is_empty() {
-        return Err(UiDocumentError::EmptyStylesheetProperty);
+        return Err(UIDocumentError::EmptyStylesheetProperty);
     }
     if acacia_ui_style::descriptor_by_name(property).is_none() && !acacia_ui_style::is_shorthand(property) {
-        return Err(UiDocumentError::UnsupportedStylesheetField(property.to_string()));
+        return Err(UIDocumentError::UnsupportedStylesheetField(property.to_string()));
     }
     Ok(property)
 }
@@ -538,10 +538,10 @@ fn css_value_is_important(value: &str) -> bool {
         .is_some_and(|part| part.eq_ignore_ascii_case("!important"))
 }
 
-fn parse_stylesheet_index(field: &str, value: &str) -> Result<usize, UiDocumentError> {
+fn parse_stylesheet_index(field: &str, value: &str) -> Result<usize, UIDocumentError> {
     value
         .parse()
-        .map_err(|_| UiDocumentError::UnsupportedStylesheetField(field.to_string()))
+        .map_err(|_| UIDocumentError::UnsupportedStylesheetField(field.to_string()))
 }
 
 fn replace_range(source: &str, range: Range<usize>, value: &str) -> String {

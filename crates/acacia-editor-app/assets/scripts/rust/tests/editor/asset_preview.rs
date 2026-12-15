@@ -4,7 +4,7 @@ use acacia_editor_ui::{
     dock::EditorDock,
     surfaces::{EditorSurfaces, SurfaceKind},
 };
-use acacia_ui_editor::session::UiEditing;
+use acacia_ui_editor::session::UIEditing;
 
 pub(super) fn project_fixture() -> (tempfile::TempDir, App, SessionThread, acacia_core::Entity) {
     let temp = tempfile::tempdir().unwrap();
@@ -91,7 +91,7 @@ fn structure_selection_drives_the_inspector_and_preview_modes_use_session_state(
     click_at(&mut app, mode);
     assert_eq!(
         thread.handle().read().snapshot.presentation.ui_preview_mode,
-        acacia_editor::presentation::preview::UiDocumentPreviewMode::Overlay
+        acacia_editor::presentation::preview::UIDocumentPreviewMode::Overlay
     );
     {
         let store = app.world.resource::<UIDocumentStore>();

@@ -7,10 +7,10 @@ use std::path::Path;
 use acacia_core::AssetId;
 use acacia_ecs::{IncludeInactive, World};
 use acacia_editor_play::{PlayError, PlayUICanvasSnapshot};
-use acacia_editor_runtime::play_ui::PlayUiProvider;
+use acacia_editor_runtime::play_ui::PlayUIProvider;
 use acacia_loader::{AssetLoader, LoadContext};
 
-const UI_CANVASES: PlayUiProvider = PlayUiProvider {
+const UI_CANVASES: PlayUIProvider = PlayUIProvider {
     package: "acacia-ui",
     canvas_snapshots,
     hydrate_documents,

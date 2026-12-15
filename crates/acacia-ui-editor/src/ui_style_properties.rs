@@ -19,14 +19,14 @@ pub use acacia_ui_style::{UIEditorControl, UiPropertyId};
 /// stylesheet is parsed. Both are authorable in CSS source, so both are
 /// offered, and both name themselves with the registry's own static name.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct UiStyleAuthoringField {
+pub struct UIStyleAuthoringField {
     id: Option<UiPropertyId>,
     css_name: &'static str,
     control: UIEditorControl,
     keywords: &'static [&'static str],
 }
 
-impl UiStyleAuthoringField {
+impl UIStyleAuthoringField {
     /// The stable identifier of this longhand, or `None` for a shorthand.
     pub fn id(&self) -> Option<UiPropertyId> {
         self.id
@@ -68,9 +68,9 @@ impl UiStyleAuthoringField {
 
 /// The property the editor authors under `css_name`, longhand or shorthand, or
 /// `None` when the engine implements no such property.
-pub fn ui_style_authoring_field(css_name: &str) -> Option<UiStyleAuthoringField> {
+pub fn ui_style_authoring_field(css_name: &str) -> Option<UIStyleAuthoringField> {
     if let Some(row) = descriptor_by_name(css_name) {
-        return Some(UiStyleAuthoringField {
+        return Some(UIStyleAuthoringField {
             id: Some(row.id()),
             css_name: row.name(),
             control: row.editor_control(),
@@ -79,7 +79,7 @@ pub fn ui_style_authoring_field(css_name: &str) -> Option<UiStyleAuthoringField>
     }
     shorthand_css_names()
         .find(|shorthand| *shorthand == css_name)
-        .map(|shorthand| UiStyleAuthoringField {
+        .map(|shorthand| UIStyleAuthoringField {
             id: None,
             css_name: shorthand,
             control: shorthand_control(shorthand),

@@ -62,7 +62,7 @@ Package: `acacia-editor`. Zone: tooling.
 - `SurfaceSources`: where the UI samples each surface's frames, as the
   World View that renders it publishes them.
 - `EditorArgsError`, `ControlInstallError`, `EditorServicesCreateError`,
-  `EditorUiDocumentError`, `TearoffWorkloadError`: error enums for CLI
+  `EditorUIDocumentError`, `TearoffWorkloadError`: error enums for CLI
   argument parsing, control endpoint installation, service creation,
   editor UI document loading, and tearoff benchmark workloads.
 

@@ -1,4 +1,4 @@
-use crate::project::UiAuthoringError;
+use crate::project::UIAuthoringError;
 use acacia_editor::project::AssetFilesystemOperation;
 use acacia_editor::project::asset_document::sources::{AssetSourceDescription, AssetSourceRewrite};
 use acacia_editor::state::EditorState;
@@ -10,9 +10,9 @@ pub fn edit_css_stylesheet_field_journaled(
     asset_id: &str,
     field: &str,
     value: &str,
-) -> Result<AssetFilesystemOperation, UiAuthoringError> {
-    let (operation, ()) = crate::project::open_source(state, asset_id, UiAuthoringError::NotEditableCssStylesheet)?
-        .rewrite_sources::<_, UiAuthoringError>(
+) -> Result<AssetFilesystemOperation, UIAuthoringError> {
+    let (operation, ()) = crate::project::open_source(state, asset_id, UIAuthoringError::NotEditableCssStylesheet)?
+        .rewrite_sources::<_, UIAuthoringError>(
         service,
         state,
         "assets",
@@ -22,11 +22,11 @@ pub fn edit_css_stylesheet_field_journaled(
         },
         |_, file| {
             if crate::authoring_source::css_stylesheet_source_path(&file.to_string_lossy()).is_none() {
-                return Err(UiAuthoringError::NotEditableCssStylesheet(asset_id.into()));
+                return Err(UIAuthoringError::NotEditableCssStylesheet(asset_id.into()));
             }
             let before_bytes = std::fs::read(file)?;
             let css = std::str::from_utf8(&before_bytes)
-                .map_err(|_| UiAuthoringError::NotEditableCssStylesheet(asset_id.into()))?;
+                .map_err(|_| UIAuthoringError::NotEditableCssStylesheet(asset_id.into()))?;
             let after_bytes = crate::ui_document::edit_stylesheet_field(css, field, value)?.into_bytes();
             Ok((
                 vec![AssetSourceRewrite {

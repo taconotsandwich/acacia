@@ -7,7 +7,7 @@ use std::fmt;
 
 use acacia_editor_rs::ui::presentation::UiActionEvent;
 use acacia_editor_rs::ui::{AbiDecodeError, UiActionPayloadData, UiEventId, UiEventPhase, UiPropertyId, UiValueData};
-use acacia_editor_rs::{CurveEditorError, CurvePresentError, EditorContextError, UIPresentation, UiPresentationError};
+use acacia_editor_rs::{CurveEditorError, CurvePresentError, EditorContextError, UIPresentation, UIPresentationError};
 
 use super::DocumentError;
 use super::check::Diagnostic;
@@ -24,7 +24,7 @@ pub enum PanelError {
     Live(LiveError),
     Audio(AudioError),
     EditorContext(EditorContextError),
-    UIPresentation(UiPresentationError),
+    UIPresentation(UIPresentationError),
     ActionDecode(AbiDecodeError),
     CurveEditor(CurveEditorError),
     CurvePresent(CurvePresentError),
@@ -63,8 +63,8 @@ impl From<EditorContextError> for PanelError {
     }
 }
 
-impl From<UiPresentationError> for PanelError {
-    fn from(error: UiPresentationError) -> Self {
+impl From<UIPresentationError> for PanelError {
+    fn from(error: UIPresentationError) -> Self {
         Self::UIPresentation(error)
     }
 }

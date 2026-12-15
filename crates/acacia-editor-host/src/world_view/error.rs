@@ -6,7 +6,7 @@ pub enum WorldViewError {
     Unavailable,
 
     #[error("runtime UI snapshots require the acacia-rendering editor package")]
-    UiSnapshotsRequireRendering,
+    UISnapshotsRequireRendering,
 
     #[error("viewport capture requires the rendering3d editor package")]
     CaptureRequiresRendering3d,
@@ -18,10 +18,10 @@ pub enum WorldViewError {
     NodeInstanceExpansion(#[from] acacia_node::NodeError),
 
     #[error("Game View renderer has no UIDocumentStore")]
-    MissingUiDocumentStore,
+    MissingUIDocumentStore,
 
     #[error("{}", issues.join("; "))]
-    UiSnapshotRestore { issues: Vec<String> },
+    UISnapshotRestore { issues: Vec<String> },
 
     #[error("{0}")]
     PipelineConfig(#[source] Box<acacia_render::config::RenderConfigError>),

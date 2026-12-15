@@ -7,10 +7,10 @@
 
 use acacia_ui_compiler::{UIAuthoredElementRole, UISourceDocument, authored_element_role};
 
-use super::{UiDocumentOutlineRow, element_children, local_id};
+use super::{UIDocumentOutlineRow, element_children, local_id};
 
 /// Every authored element under the document body, depth-first.
-pub fn outline_rows(source: &UISourceDocument) -> Vec<UiDocumentOutlineRow> {
+pub fn outline_rows(source: &UISourceDocument) -> Vec<UIDocumentOutlineRow> {
     let mut rows = Vec::new();
     for child in element_children(source, source.body()) {
         push_row(source, child, 0, &mut rows);
@@ -18,7 +18,7 @@ pub fn outline_rows(source: &UISourceDocument) -> Vec<UiDocumentOutlineRow> {
     rows
 }
 
-fn push_row(source: &UISourceDocument, index: u32, depth: i32, rows: &mut Vec<UiDocumentOutlineRow>) {
+fn push_row(source: &UISourceDocument, index: u32, depth: i32, rows: &mut Vec<UIDocumentOutlineRow>) {
     let Some(element) = source.node(index).and_then(|node| node.element()) else {
         return;
     };
@@ -33,7 +33,7 @@ fn push_row(source: &UISourceDocument, index: u32, depth: i32, rows: &mut Vec<Ui
     }
 
     let classes = source.attribute(index, "class").unwrap_or_default().to_owned();
-    rows.push(UiDocumentOutlineRow {
+    rows.push(UIDocumentOutlineRow {
         id: local_id(source, index).unwrap_or_default().to_owned(),
         tag: element.tag.clone(),
         label: label(&element.tag, &classes),

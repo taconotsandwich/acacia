@@ -34,7 +34,7 @@ use acacia_ui_editor::ui_document::html_spans::{
     HtmlSpanError, InsertPosition, delete_element, duplicate_element, insert_element, move_element, remove_attribute,
     set_attribute, set_text,
 };
-use acacia_ui_editor::ui_document::{UiDocumentOutlineRow, add_missing_authoring_ids, check, outline_rows, ui_source};
+use acacia_ui_editor::ui_document::{UIDocumentOutlineRow, add_missing_authoring_ids, check, outline_rows, ui_source};
 
 /// A tiny deterministic PRNG (SplitMix64) so the op sequence is reproducible
 /// without a wall-clock seed or an external dependency — the same generator the
@@ -61,20 +61,20 @@ impl Rng {
 
 /// The authored outline of `markup`: every element the author wrote, in source
 /// order, with the depth its ancestors put it at.
-fn outline(markup: &str) -> Vec<UiDocumentOutlineRow> {
+fn outline(markup: &str) -> Vec<UIDocumentOutlineRow> {
     outline_rows(&ui_source(markup))
 }
 
 /// Every authoring identity in the outline, in order and with repeats kept, so
 /// a caller can tell a duplicated id from a collapsed one.
-fn all_ids(rows: &[UiDocumentOutlineRow]) -> Vec<String> {
+fn all_ids(rows: &[UIDocumentOutlineRow]) -> Vec<String> {
     rows.iter()
         .filter(|row| !row.id.is_empty())
         .map(|row| row.id.clone())
         .collect()
 }
 
-fn leaf_ids(rows: &[UiDocumentOutlineRow]) -> Vec<String> {
+fn leaf_ids(rows: &[UIDocumentOutlineRow]) -> Vec<String> {
     rows.iter()
         .filter(|row| !row.has_children && !row.id.is_empty())
         .map(|row| row.id.clone())
@@ -83,7 +83,7 @@ fn leaf_ids(rows: &[UiDocumentOutlineRow]) -> Vec<String> {
 
 /// Every `acacia-id` in the subtree rooted at `id` (inclusive). The outline
 /// is depth-first, so the subtree is the run of deeper rows that follows.
-fn subtree_ids(rows: &[UiDocumentOutlineRow], id: &str) -> HashSet<String> {
+fn subtree_ids(rows: &[UIDocumentOutlineRow], id: &str) -> HashSet<String> {
     let Some(start) = rows.iter().position(|row| row.id == id) else {
         return HashSet::new();
     };
@@ -97,7 +97,7 @@ fn subtree_ids(rows: &[UiDocumentOutlineRow], id: &str) -> HashSet<String> {
     ids
 }
 
-fn id_set(rows: &[UiDocumentOutlineRow]) -> HashSet<String> {
+fn id_set(rows: &[UIDocumentOutlineRow]) -> HashSet<String> {
     all_ids(rows).into_iter().collect()
 }
 

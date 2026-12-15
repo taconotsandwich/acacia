@@ -7,11 +7,11 @@ use acacia_editor_host::world_view::extensions::{
 use acacia_editor_theme::viewport::{UI_SELECTION_OUTLINE_WIDTH_PX, rgba_f32};
 
 #[derive(Default)]
-pub(super) struct UiSelectionHighlight {
+pub(super) struct UISelectionHighlight {
     id: Option<String>,
 }
 
-impl WorldViewExtension for UiSelectionHighlight {
+impl WorldViewExtension for UISelectionHighlight {
     fn has_2d_surface(&self, world: &World) -> bool {
         acacia_editor_host::viewport_contract::world_space_canvases(world, acacia_ecs::IncludeInactive)
             .iter()
@@ -70,7 +70,7 @@ impl WorldViewExtension for UiSelectionHighlight {
 const UI_SELECTION: WorldViewExtensionProvider = WorldViewExtensionProvider {
     package: "acacia-ui",
     order: 10,
-    create: || Box::<UiSelectionHighlight>::default(),
+    create: || Box::<UISelectionHighlight>::default(),
 };
 
 pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {

@@ -262,9 +262,9 @@ impl PlayModeBackend for IpcPlayBackend {
     }
 
     fn ui_canvas_snapshots(&self) -> Result<Vec<PlayUICanvasSnapshot>, PlayError> {
-        match self.call(Request::UiCanvasSnapshots)? {
-            Response::UiCanvasSnapshots(result) => result,
-            other => Err(mismatch("UiCanvasSnapshots", &other)),
+        match self.call(Request::UICanvasSnapshots)? {
+            Response::UICanvasSnapshots(result) => result,
+            other => Err(mismatch("UICanvasSnapshots", &other)),
         }
     }
 
@@ -496,7 +496,7 @@ fn variant_name(response: &Response) -> &'static str {
         Response::Ack(_) => "Ack",
         Response::Step(_) => "Step",
         Response::Snapshot(_) => "Snapshot",
-        Response::UiCanvasSnapshots(_) => "UiCanvasSnapshots",
+        Response::UICanvasSnapshots(_) => "UICanvasSnapshots",
         Response::WorldDiff(_) => "WorldDiff",
         Response::NodeIds(_) => "NodeIds",
         Response::CameraStatus(_) => "CameraStatus",

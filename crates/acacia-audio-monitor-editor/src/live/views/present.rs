@@ -6,15 +6,15 @@ use std::fmt;
 use std::time::{Duration, Instant};
 
 use acacia_editor_rs::ui::UiDocumentInstanceId;
-use acacia_editor_rs::{EditorGui, UiPresentationError};
+use acacia_editor_rs::{EditorGui, UIPresentationError};
 
 /// Failure when writing live view bindings to an editor window's presentation.
 #[derive(Debug)]
 pub enum PresentError {
-    UIPresentation(UiPresentationError),
+    UIPresentation(UIPresentationError),
     SetBinding {
         binding: &'static str,
-        source: UiPresentationError,
+        source: UIPresentationError,
     },
 }
 

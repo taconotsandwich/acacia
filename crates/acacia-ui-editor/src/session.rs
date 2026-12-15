@@ -1,4 +1,4 @@
-use crate::project::UiAuthoringError;
+use crate::project::UIAuthoringError;
 use acacia_editor::project::{AssetFilesystemOperation, EditorProjectError};
 use acacia_editor::session::edit_context::ASSET_EDIT_REFRESH_HINTS;
 use acacia_editor::session::{EditorCommandResult, EditorRefreshHint, EditorSession};
@@ -6,8 +6,8 @@ use acacia_editor::state::DropPosition;
 mod css_assets;
 pub mod inspection;
 mod ui_documents;
-pub use inspection::{UiInspecting, UiInspectionSession, UiPlayInspectionSnapshot};
-pub trait UiEditing {
+pub use inspection::{UIInspecting, UIInspectionSession, UIPlayInspectionSnapshot};
+pub trait UIEditing {
     fn set_ui_document_element_field(
         &mut self,
         asset_id: &str,
@@ -62,14 +62,14 @@ fn report_ui_error(
     session: &mut EditorSession,
     prefix: &str,
     source: &'static str,
-    error: UiAuthoringError,
+    error: UIAuthoringError,
 ) -> EditorCommandResult {
     use acacia_editor::session::EditorCommandErrorKind;
     let error = match error {
-        UiAuthoringError::Project(error) => {
+        UIAuthoringError::Project(error) => {
             return session.edit_context().report(prefix, source, error);
         }
-        UiAuthoringError::Io(error) => {
+        UIAuthoringError::Io(error) => {
             return session
                 .edit_context()
                 .report(prefix, source, EditorProjectError::Io(error));
@@ -77,7 +77,7 @@ fn report_ui_error(
         error => error,
     };
     let kind = match &error {
-        UiAuthoringError::NotEditableUiDocument(_) | UiAuthoringError::NotEditableCssStylesheet(_) => {
+        UIAuthoringError::NotEditableUIDocument(_) | UIAuthoringError::NotEditableCssStylesheet(_) => {
             EditorCommandErrorKind::Asset
         }
         _ => EditorCommandErrorKind::Validation,
@@ -89,7 +89,7 @@ fn report_ui_error(
 
 pub(super) fn commit_ui_edit_with<T>(
     session: &mut EditorSession,
-    outcome: Result<(AssetFilesystemOperation, T), UiAuthoringError>,
+    outcome: Result<(AssetFilesystemOperation, T), UIAuthoringError>,
     source: &'static str,
     error_prefix: &'static str,
     messages: impl FnOnce(&T) -> (String, String),
@@ -107,7 +107,7 @@ pub(super) fn commit_ui_edit_with<T>(
 
 pub(super) fn commit_ui_edit(
     session: &mut EditorSession,
-    outcome: Result<AssetFilesystemOperation, UiAuthoringError>,
+    outcome: Result<AssetFilesystemOperation, UIAuthoringError>,
     source: &'static str,
     error_prefix: &'static str,
     succeeded: impl Into<String>,

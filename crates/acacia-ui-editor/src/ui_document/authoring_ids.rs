@@ -15,9 +15,9 @@ use acacia_ui_compiler::{
 
 use super::html_spans::HtmlSpanError;
 use super::rewrite::{SourceTree, escape_attribute_value};
-use super::{LOCAL_ID_ATTRIBUTE, UiDocumentError, authoring::check};
+use super::{LOCAL_ID_ATTRIBUTE, UIDocumentError, authoring::check};
 
-pub fn add_missing_authoring_ids(path: Option<&Path>, markup: &str) -> Result<(String, usize), UiDocumentError> {
+pub fn add_missing_authoring_ids(path: Option<&Path>, markup: &str) -> Result<(String, usize), UIDocumentError> {
     let tree = SourceTree::scan(markup, authored_element_is_void).map_err(|error| scan_error(&error))?;
     // Reserve existing identities before assigning any new ones, including
     // identities authored later in the file.
@@ -49,17 +49,17 @@ pub fn add_missing_authoring_ids(path: Option<&Path>, markup: &str) -> Result<(S
     Ok((updated, insertions.len()))
 }
 
-fn scan_error(error: &impl std::fmt::Display) -> UiDocumentError {
+fn scan_error(error: &impl std::fmt::Display) -> UIDocumentError {
     HtmlSpanError::Scan(error.to_string()).into()
 }
 
-fn authoring_id_insert_offset(markup: &str, end_position: usize) -> Result<usize, UiDocumentError> {
+fn authoring_id_insert_offset(markup: &str, end_position: usize) -> Result<usize, UIDocumentError> {
     let bytes = markup.as_bytes();
     let gt = end_position
         .checked_sub(1)
         .filter(|pos| *pos < bytes.len() && bytes[*pos] == b'>')
         .ok_or_else(|| {
-            UiDocumentError::from(HtmlSpanError::Scan("an open tag ends outside the document".to_owned()))
+            UIDocumentError::from(HtmlSpanError::Scan("an open tag ends outside the document".to_owned()))
         })?;
     let mut offset = gt;
     while offset > 0 && bytes[offset - 1].is_ascii_whitespace() {

@@ -144,7 +144,7 @@ impl OutputBench {
 }
 
 /// Show an answer that has arrived on the page, when the page is what shows.
-pub(super) fn update<T: EditorWindow>(gui: &EditorGui<T>) -> Result<(), acacia_editor_rs::UiPresentationError> {
+pub(super) fn update<T: EditorWindow>(gui: &EditorGui<T>) -> Result<(), acacia_editor_rs::UIPresentationError> {
     let lines = BENCH.with_borrow_mut(|bench| bench.collect().then(|| bench.lines()));
     let Some(lines) = lines else {
         return Ok(());

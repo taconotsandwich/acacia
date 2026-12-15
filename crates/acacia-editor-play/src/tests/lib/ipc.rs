@@ -46,7 +46,7 @@ const FALLIBLE_RESPONSES: [fn(PlayError) -> Response; 9] = [
     |error| Response::Ack(Err(error)),
     |error| Response::Step(Err(error)),
     |error| Response::Snapshot(Err(error)),
-    |error| Response::UiCanvasSnapshots(Err(error)),
+    |error| Response::UICanvasSnapshots(Err(error)),
     |error| Response::InputState(Err(error)),
     |error| Response::RenderFrame(Err(error)),
     |error| Response::BakeNavMesh(Err(error)),
@@ -150,7 +150,7 @@ fn error_of(response: Response) -> PlayError {
         Response::Ack(Err(error))
         | Response::Step(Err(error))
         | Response::Snapshot(Err(error))
-        | Response::UiCanvasSnapshots(Err(error))
+        | Response::UICanvasSnapshots(Err(error))
         | Response::InputState(Err(error))
         | Response::NodeIds(Err(error))
         | Response::RenderFrame(Err(error))
@@ -367,8 +367,8 @@ fn argumentless_requests_round_trip_to_their_own_variant() {
             matches!(request, Request::RefreshImports)
         }),
         (Request::Snapshot, |request| matches!(request, Request::Snapshot)),
-        (Request::UiCanvasSnapshots, |request| {
-            matches!(request, Request::UiCanvasSnapshots)
+        (Request::UICanvasSnapshots, |request| {
+            matches!(request, Request::UICanvasSnapshots)
         }),
         (Request::InputState, |request| matches!(request, Request::InputState)),
         (Request::IsActive, |request| matches!(request, Request::IsActive)),
@@ -458,13 +458,13 @@ fn snapshot_response_round_trips_a_node_file() {
 
 #[test]
 fn observation_responses_round_trip() {
-    match round_trip_response(Response::UiCanvasSnapshots(Ok(vec![ui_snapshot()]))) {
-        Response::UiCanvasSnapshots(Ok(decoded)) => assert_eq!(decoded, [ui_snapshot()]),
+    match round_trip_response(Response::UICanvasSnapshots(Ok(vec![ui_snapshot()]))) {
+        Response::UICanvasSnapshots(Ok(decoded)) => assert_eq!(decoded, [ui_snapshot()]),
         other => panic!("expected ui snapshots, got {other:?}"),
     }
 
-    match round_trip_response(Response::UiCanvasSnapshots(Ok(Vec::new()))) {
-        Response::UiCanvasSnapshots(Ok(decoded)) => assert!(decoded.is_empty()),
+    match round_trip_response(Response::UICanvasSnapshots(Ok(Vec::new()))) {
+        Response::UICanvasSnapshots(Ok(decoded)) => assert!(decoded.is_empty()),
         other => panic!("expected ui snapshots, got {other:?}"),
     }
 

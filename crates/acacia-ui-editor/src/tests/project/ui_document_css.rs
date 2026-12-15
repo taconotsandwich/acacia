@@ -225,7 +225,7 @@ fn edit_ui_document_stylesheet_field_journaled_rejects_non_css_href() {
         edit_ui_document_stylesheet_field_journaled(&service, &mut state, &asset_id, "theme.style", "decl:0:0", "#fff")
             .unwrap_err();
 
-    assert!(matches!(error, UiAuthoringError::InvalidUiStylesheetHref { .. }));
+    assert!(matches!(error, UIAuthoringError::InvalidUIStylesheetHref { .. }));
 }
 
 #[test]

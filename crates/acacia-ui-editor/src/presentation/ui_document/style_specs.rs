@@ -7,7 +7,7 @@
 //! property the engine does not implement or edit one with the wrong control.
 
 /// One inspector section of the UI style rows.
-pub(super) struct UiStyleGroupSpec {
+pub(super) struct UIStyleGroupSpec {
     pub title: &'static str,
     pub summary: &'static str,
     /// The registry's CSS names, longhand or shorthand, in the order the
@@ -15,8 +15,8 @@ pub(super) struct UiStyleGroupSpec {
     pub properties: &'static [&'static str],
 }
 
-pub(super) const UI_STYLE_GROUPS: &[UiStyleGroupSpec] = &[
-    UiStyleGroupSpec {
+pub(super) const UI_STYLE_GROUPS: &[UIStyleGroupSpec] = &[
+    UIStyleGroupSpec {
         title: "Layout",
         summary: "Rect",
         properties: &[
@@ -46,7 +46,7 @@ pub(super) const UI_STYLE_GROUPS: &[UiStyleGroupSpec] = &[
             "container-name",
         ],
     },
-    UiStyleGroupSpec {
+    UIStyleGroupSpec {
         title: "Visual",
         summary: "Graphic",
         properties: &[
@@ -60,22 +60,22 @@ pub(super) const UI_STYLE_GROUPS: &[UiStyleGroupSpec] = &[
             "box-shadow",
         ],
     },
-    UiStyleGroupSpec {
+    UIStyleGroupSpec {
         title: "Typography",
         summary: "Text",
         properties: &["font-family", "font-size", "font-weight", "line-height", "text-align"],
     },
-    UiStyleGroupSpec {
+    UIStyleGroupSpec {
         title: "Interaction",
         summary: "Input",
         properties: &["pointer-events", "cursor"],
     },
-    UiStyleGroupSpec {
+    UIStyleGroupSpec {
         title: "Content",
         summary: "Generated",
         properties: &["content"],
     },
-    UiStyleGroupSpec {
+    UIStyleGroupSpec {
         title: "Motion",
         summary: "Animate",
         properties: &[

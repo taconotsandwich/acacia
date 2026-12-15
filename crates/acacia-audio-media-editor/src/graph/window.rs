@@ -153,7 +153,7 @@ fn button(
     })
 }
 
-fn show(gui: &EditorGui<AudioGraphWindow>, id: &str, text: &str) -> Result<(), acacia_editor_rs::UiPresentationError> {
+fn show(gui: &EditorGui<AudioGraphWindow>, id: &str, text: &str) -> Result<(), acacia_editor_rs::UIPresentationError> {
     let Some(presentation) = gui.presentation()? else {
         return Ok(());
     };

@@ -11,23 +11,23 @@ use uuid::Uuid;
 
 /// Decoded live UI snapshot received over [`EditorSession::inspect_play`].
 #[derive(Clone, Debug, PartialEq)]
-pub struct UiPlayInspectionSnapshot {
+pub struct UIPlayInspectionSnapshot {
     pub session: PlaySessionId,
     pub frame: u64,
     pub canvases: Vec<UICanvasInspection>,
 }
 
 /// Editor capability trait exposing Play-mode UI inspection via `InspectionTransport`.
-pub trait UiInspecting {
+pub trait UIInspecting {
     /// Active Play session identifier eligible for live UI inspection, if any.
     fn ui_inspection_session(&self) -> Option<PlaySessionId>;
 
     /// Inspect mounted UI canvases in the active Play session over `InspectionTransport`.
     fn inspect_ui_play(&mut self, query: &UIInspectionQuery)
-    -> Result<UiPlayInspectionSnapshot, InspectionUnavailable>;
+    -> Result<UIPlayInspectionSnapshot, InspectionUnavailable>;
 }
 
-impl UiInspecting for EditorSession {
+impl UIInspecting for EditorSession {
     fn ui_inspection_session(&self) -> Option<PlaySessionId> {
         self.active_inspection_session()
     }
@@ -35,7 +35,7 @@ impl UiInspecting for EditorSession {
     fn inspect_ui_play(
         &mut self,
         query: &UIInspectionQuery,
-    ) -> Result<UiPlayInspectionSnapshot, InspectionUnavailable> {
+    ) -> Result<UIPlayInspectionSnapshot, InspectionUnavailable> {
         let Some(session) = self.active_inspection_session() else {
             return Err(InspectionUnavailable::NoSession);
         };
@@ -57,7 +57,7 @@ impl UiInspecting for EditorSession {
                 domain: UI_INSPECTION_DOMAIN.to_owned(),
                 detail: error.to_string(),
             })?;
-        Ok(UiPlayInspectionSnapshot {
+        Ok(UIPlayInspectionSnapshot {
             session: snapshot.session,
             frame: snapshot.frame,
             canvases,
@@ -67,15 +67,15 @@ impl UiInspecting for EditorSession {
 
 /// Stateful client session driving live UI debugger queries and selection across frames.
 #[derive(Clone, Debug, Default)]
-pub struct UiInspectionSession {
+pub struct UIInspectionSession {
     active_session: Option<PlaySessionId>,
     query: UIInspectionQuery,
-    latest: Option<UiPlayInspectionSnapshot>,
+    latest: Option<UIPlayInspectionSnapshot>,
     unavailable: Option<InspectionUnavailable>,
 }
 
-impl UiInspectionSession {
-    /// Creates a new idle [`UiInspectionSession`].
+impl UIInspectionSession {
+    /// Creates a new idle [`UIInspectionSession`].
     pub fn new() -> Self {
         Self::default()
     }
@@ -128,8 +128,8 @@ impl UiInspectionSession {
     /// Refreshes the cached live UI snapshot from `editor` over `InspectionTransport`.
     pub fn refresh(
         &mut self,
-        editor: &mut impl UiInspecting,
-    ) -> Result<&UiPlayInspectionSnapshot, &InspectionUnavailable> {
+        editor: &mut impl UIInspecting,
+    ) -> Result<&UIPlayInspectionSnapshot, &InspectionUnavailable> {
         let Some(current) = editor.ui_inspection_session() else {
             self.clear();
             self.unavailable = Some(InspectionUnavailable::NoSession);
@@ -186,7 +186,7 @@ impl UiInspectionSession {
     }
 
     /// Returns the latest snapshot captured by [`Self::refresh`].
-    pub fn latest(&self) -> Option<&UiPlayInspectionSnapshot> {
+    pub fn latest(&self) -> Option<&UIPlayInspectionSnapshot> {
         self.latest.as_ref()
     }
 

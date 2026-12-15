@@ -28,19 +28,19 @@ struct WorkerState {
     handle: Option<std::thread::JoinHandle<()>>,
 }
 
-struct HeadlessUiPlayBackend {
+struct HeadlessUIPlayBackend {
     // Keep RuntimePlayBackend on one dedicated worker thread so this test backend remains Send
     // even when workspace feature unification enables `acacia-editor-runtime/project-tests`.
     state: std::sync::Mutex<WorkerState>,
 }
 
-impl std::fmt::Debug for HeadlessUiPlayBackend {
+impl std::fmt::Debug for HeadlessUIPlayBackend {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("HeadlessUiPlayBackend").finish_non_exhaustive()
+        f.debug_struct("HeadlessUIPlayBackend").finish_non_exhaustive()
     }
 }
 
-impl Drop for HeadlessUiPlayBackend {
+impl Drop for HeadlessUIPlayBackend {
     fn drop(&mut self) {
         if let Ok(mut guard) = self.state.lock() {
             drop(guard.tx.take());
@@ -51,7 +51,7 @@ impl Drop for HeadlessUiPlayBackend {
     }
 }
 
-impl HeadlessUiPlayBackend {
+impl HeadlessUIPlayBackend {
     fn new(hud_asset_id: String) -> Self {
         let (tx, rx) = std::sync::mpsc::channel::<BackendJob>();
         let handle = std::thread::spawn(move || {
@@ -151,7 +151,7 @@ fn enter_headless_ui(
     Ok(step)
 }
 
-impl PlayModeBackend for HeadlessUiPlayBackend {
+impl PlayModeBackend for HeadlessUIPlayBackend {
     fn set_viewport(&mut self, viewport: PlayViewport) -> Result<(), PlayError> {
         self.call(move |inner, _| inner.set_viewport(viewport))
     }
@@ -194,7 +194,7 @@ impl PlayModeBackend for HeadlessUiPlayBackend {
     }
 }
 
-impl InspectionTransport for HeadlessUiPlayBackend {
+impl InspectionTransport for HeadlessUIPlayBackend {
     fn session(&self) -> Option<PlaySessionId> {
         self.call(|inner, _| InspectionTransport::session(inner))
     }
@@ -210,7 +210,7 @@ impl InspectionTransport for HeadlessUiPlayBackend {
 
 use super::*;
 use crate::routes::api::UI_LIVE_DEBUGGER_INSPECT;
-use crate::session::{UiInspecting, UiInspectionSession};
+use crate::session::{UIInspecting, UIInspectionSession};
 
 #[derive(Default)]
 struct MockPlayRoutes {
@@ -401,7 +401,7 @@ fn debugger_model_tracks_session_tree_selection_style_filters_and_clears_on_exit
         ],
         last_query: None,
     });
-    let mut model = UiLiveDebuggerModel::default();
+    let mut model = UILiveDebuggerModel::default();
     model.refresh(&dispatch_mock(&mock)).unwrap();
     assert!(model.session().is_none());
     assert!(model.tree_rows().is_empty());
@@ -462,7 +462,7 @@ fn debugger_model_prefers_selected_computed_styles_only_for_matching_node() {
     });
     let session_id = PlaySessionId::fresh().to_string();
     let encoded = STANDARD.encode(encode_ui_canvas(&canvas).unwrap());
-    let mut model = UiLiveDebuggerModel::default();
+    let mut model = UILiveDebuggerModel::default();
     let call = |route: &str, _args: Value| -> Result<Value, Box<dyn std::error::Error + Send + Sync>> {
         match route {
             "Acacia.Editor.Inspection.Play.Session" => Ok(json!({ "session": session_id })),
@@ -552,10 +552,10 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
     );
 
     session
-        .install_play_backend(HeadlessUiPlayBackend::new(hud_asset_id))
+        .install_play_backend(HeadlessUIPlayBackend::new(hud_asset_id))
         .unwrap();
 
-    let mut ui_session = UiInspectionSession::new();
+    let mut ui_session = UIInspectionSession::new();
     assert!(matches!(
         ui_session.refresh(&mut session),
         Err(InspectionUnavailable::NoSession)
@@ -610,8 +610,8 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
             .any(|e| e["property"] == "padding-left" && e["value"] == "10px")
     );
 
-    // Exercise `UiLiveDebuggerModel` driving the standard generic Play inspection routes.
-    let mut model = UiLiveDebuggerModel::default();
+    // Exercise `UILiveDebuggerModel` driving the standard generic Play inspection routes.
+    let mut model = UILiveDebuggerModel::default();
     {
         let session_cell = RefCell::new(&mut session);
         model

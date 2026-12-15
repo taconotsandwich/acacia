@@ -15,7 +15,7 @@ use acacia_ui_script::{
 };
 use acacia_ui_style::LengthPercentageAuto;
 
-use super::{GameUi, publish_stage_geometry};
+use super::{GameUI, publish_stage_geometry};
 use crate::designer::StageTransform;
 
 #[test]
@@ -49,9 +49,9 @@ fn handle_preview_with_surfaces_returns_none_for_unhandled_event() {
         .clone();
     let thread = SessionThread::spawn(EditorSession::default).unwrap();
     let session = thread.handle();
-    let mut panel = GameUi {
+    let mut panel = GameUI {
         active: true,
-        ..GameUi::default()
+        ..GameUI::default()
     };
     let mut surfaces = EditorSurfaces::default();
     assert!(

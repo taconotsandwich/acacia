@@ -98,7 +98,7 @@ pub enum Request {
     },
     Exit,
     Snapshot,
-    UiCanvasSnapshots,
+    UICanvasSnapshots,
     SnapshotSince {
         query: PlayWorldQuery,
     },
@@ -185,7 +185,7 @@ pub enum Response {
     /// Answer to `enter` and `step`.
     Step(Result<PlayStepResult, PlayError>),
     Snapshot(Result<NodeFile, PlayError>),
-    UiCanvasSnapshots(Result<Vec<PlayUICanvasSnapshot>, PlayError>),
+    UICanvasSnapshots(Result<Vec<PlayUICanvasSnapshot>, PlayError>),
     WorldDiff(Result<PlayWorldDiff, PlayError>),
     NodeIds(Result<Vec<uuid::Uuid>, PlayError>),
     CameraStatus(Option<String>),

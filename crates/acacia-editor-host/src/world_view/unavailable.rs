@@ -123,7 +123,7 @@ impl WorldView for UnavailableWorldView {
         if ui_snapshots.is_empty() {
             Ok(())
         } else {
-            Err(super::WorldViewError::UiSnapshotsRequireRendering)
+            Err(super::WorldViewError::UISnapshotsRequireRendering)
         }
     }
 

@@ -3,9 +3,9 @@
 use acacia_ecs::{ActivityPolicyKind, World};
 use acacia_ui_mount::{MountedUIInstance, RenderMode, UIDebugHighlight, UIDocumentStore, UiCanvas};
 
-use acacia_editor_host::viewport_contract::{GameUiHooks, WorldSpaceCanvas};
+use acacia_editor_host::viewport_contract::{GameUIHooks, WorldSpaceCanvas};
 
-const GAME_UI: GameUiHooks = GameUiHooks {
+const GAME_UI: GameUIHooks = GameUIHooks {
     package: "acacia-ui",
     world_space_canvases,
     element_at,

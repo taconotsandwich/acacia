@@ -3,7 +3,7 @@
 //! refuses live reads, so a write answers whether it was taken and the world's
 //! own verdict stays on the thread that applies it.
 
-use super::{UIPresentation, UiPresentationError};
+use super::{UIPresentation, UIPresentationError};
 use acacia_ui_api::{
     UiBool, UiCollectionId, UiCommandBindingUpdates, UiCommandBindingValue, UiCommandCollectionChanges,
     UiCommandCollectionRecords, UiCommandId, UiCommandResultValueData, UiCommandStateName, UiCommandTargetClass,
@@ -15,8 +15,8 @@ use acacia_ui_api::{
 impl UIPresentation {
     fn write(
         &self,
-        build: impl FnOnce(&mut UiMessageWriter) -> Result<UiPresentationCommandData, UiPresentationError>,
-    ) -> Result<bool, UiPresentationError> {
+        build: impl FnOnce(&mut UiMessageWriter) -> Result<UiPresentationCommandData, UIPresentationError>,
+    ) -> Result<bool, UIPresentationError> {
         self.command(build).map(|value| value.is_some())
     }
 
@@ -25,7 +25,7 @@ impl UIPresentation {
         element: UiElementId,
         property: UiPropertyId,
         value: UiPropertyValueData,
-    ) -> Result<bool, UiPresentationError> {
+    ) -> Result<bool, UIPresentationError> {
         self.write(|_| {
             Ok(UiPresentationCommandData::WriteControlProperty(UiCommandTargetValue {
                 command: UiCommandId::new(1),
@@ -37,9 +37,9 @@ impl UIPresentation {
     }
 
     /// The identifier of a custom state, interned by name.
-    pub fn resolve_state(&self, name: &str) -> Result<UiStateId, UiPresentationError> {
+    pub fn resolve_state(&self, name: &str) -> Result<UiStateId, UIPresentationError> {
         if name.trim().is_empty() {
-            return Err(UiPresentationError::EmptyStateName);
+            return Err(UIPresentationError::EmptyStateName);
         }
         match self.command(|writer| {
             Ok(UiPresentationCommandData::ResolveState(UiCommandStateName {
@@ -48,7 +48,7 @@ impl UIPresentation {
             }))
         })? {
             Some(UiCommandResultValueData::State(state)) => Ok(state),
-            _ => Err(UiPresentationError::UnresolvedState),
+            _ => Err(UIPresentationError::UnresolvedState),
         }
     }
 
@@ -57,7 +57,7 @@ impl UIPresentation {
         element: UiElementId,
         state: UiStateId,
         enabled: bool,
-    ) -> Result<bool, UiPresentationError> {
+    ) -> Result<bool, UIPresentationError> {
         self.write(|_| {
             Ok(UiPresentationCommandData::TrySetState(UiCommandTargetStateFlag {
                 command: UiCommandId::new(1),
@@ -68,7 +68,7 @@ impl UIPresentation {
         })
     }
 
-    pub fn set_class(&self, element: UiElementId, class: &str, enabled: bool) -> Result<bool, UiPresentationError> {
+    pub fn set_class(&self, element: UiElementId, class: &str, enabled: bool) -> Result<bool, UIPresentationError> {
         self.write(|writer| {
             Ok(UiPresentationCommandData::TrySetClass(UiCommandTargetClass {
                 command: UiCommandId::new(1),
@@ -80,7 +80,7 @@ impl UIPresentation {
     }
 
     /// Write the slot an authored binding name derives.
-    pub fn set_binding(&self, binding: &str, value: impl Into<UiValue>) -> Result<bool, UiPresentationError> {
+    pub fn set_binding(&self, binding: &str, value: impl Into<UiValue>) -> Result<bool, UIPresentationError> {
         let Some(document_instance) = self.document_instance()? else {
             return Ok(false);
         };
@@ -96,7 +96,7 @@ impl UIPresentation {
     }
 
     /// Write many binding slots as one transaction.
-    pub fn apply_bindings(&self, updates: &[UiBindingWrite]) -> Result<bool, UiPresentationError> {
+    pub fn apply_bindings(&self, updates: &[UiBindingWrite]) -> Result<bool, UIPresentationError> {
         let Some(document_instance) = self.document_instance()? else {
             return Ok(false);
         };
@@ -118,7 +118,7 @@ impl UIPresentation {
         &self,
         collection: &str,
         records: &[UiCollectionRecord],
-    ) -> Result<bool, UiPresentationError> {
+    ) -> Result<bool, UIPresentationError> {
         let Some(document_instance) = self.document_instance()? else {
             return Ok(false);
         };
@@ -144,7 +144,7 @@ impl UIPresentation {
         &self,
         collection: &str,
         changes: &[UiCollectionChange],
-    ) -> Result<bool, UiPresentationError> {
+    ) -> Result<bool, UIPresentationError> {
         let Some(document_instance) = self.document_instance()? else {
             return Ok(false);
         };
@@ -164,14 +164,14 @@ impl UIPresentation {
         })
     }
 
-    pub fn set_number(&self, element: UiElementId, number: f64) -> Result<bool, UiPresentationError> {
+    pub fn set_number(&self, element: UiElementId, number: f64) -> Result<bool, UIPresentationError> {
         if !number.is_finite() {
-            return Err(UiPresentationError::NonFiniteNumber);
+            return Err(UIPresentationError::NonFiniteNumber);
         }
         self.write_control_property(element, UiPropertyId::VALUE, UiPropertyValueData::Number(number))
     }
 
-    pub fn set_checked(&self, element: UiElementId, checked: bool) -> Result<bool, UiPresentationError> {
+    pub fn set_checked(&self, element: UiElementId, checked: bool) -> Result<bool, UIPresentationError> {
         self.write_control_property(
             element,
             UiPropertyId::CHECKED,
@@ -179,7 +179,7 @@ impl UIPresentation {
         )
     }
 
-    pub fn set_enabled(&self, element: UiElementId, enabled: bool) -> Result<bool, UiPresentationError> {
+    pub fn set_enabled(&self, element: UiElementId, enabled: bool) -> Result<bool, UIPresentationError> {
         self.write_control_property(
             element,
             UiPropertyId::ENABLED,
@@ -187,7 +187,7 @@ impl UIPresentation {
         )
     }
 
-    pub fn set_visible(&self, element: UiElementId, visible: bool) -> Result<bool, UiPresentationError> {
+    pub fn set_visible(&self, element: UiElementId, visible: bool) -> Result<bool, UIPresentationError> {
         self.write_control_property(
             element,
             UiPropertyId::VISIBLE,

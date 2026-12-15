@@ -168,7 +168,7 @@ impl AudioBanksWindow {
             .map_err(|_| format!("'{}' is not a number of bytes.", self.bytes))
     }
 
-    fn present(&mut self, gui: &EditorGui<Self>) -> Result<(), acacia_editor_rs::UiPresentationError> {
+    fn present(&mut self, gui: &EditorGui<Self>) -> Result<(), acacia_editor_rs::UIPresentationError> {
         // No canvas yet: try again on a later frame.
         let Some(presentation) = gui.presentation()? else {
             return Ok(());
@@ -195,7 +195,7 @@ impl AudioBanksWindow {
     }
 
     /// What the game holds, once it has said something new.
-    fn show_live(&mut self, gui: &EditorGui<Self>) -> Result<(), acacia_editor_rs::UiPresentationError> {
+    fn show_live(&mut self, gui: &EditorGui<Self>) -> Result<(), acacia_editor_rs::UIPresentationError> {
         let Some(live) = &self.live else {
             return Ok(());
         };

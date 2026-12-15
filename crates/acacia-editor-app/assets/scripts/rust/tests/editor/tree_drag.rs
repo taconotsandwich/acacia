@@ -1,6 +1,6 @@
 use super::*;
 use acacia_editor::presentation::asset_structure::AssetStructurePanel;
-use acacia_ui_editor::session::UiEditing;
+use acacia_ui_editor::session::UIEditing;
 
 fn point(app: &App, entity: acacia_core::Entity, tree: &str, key: &str, local: &str) -> [f32; 2] {
     let store = app.world.resource::<UIDocumentStore>();
