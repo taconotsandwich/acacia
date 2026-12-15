@@ -15,10 +15,10 @@ use acacia_physics3d::{Collider3D, ColliderProps3D, Rigidbody3D};
 
 #[cfg(feature = "physics-3d")]
 use super::collision::{
-    ChunkColliderChild, ChunkColliderState, GENERATE_TILEMAP3D_COLLIDERS_SET, generate_tilemap3d_colliders_system,
+    ChunkColliderChild, ChunkColliderState, GENERATE_TILEMAP3D_COLLIDERS_SET, generate_tilemap_3d_colliders_system,
 };
-use super::hydration::{Tilemap3DHydrationState, hydrate_tilemap3d_cells_system};
-use super::serde::register_tilemap3d_descriptor;
+use super::hydration::{Tilemap3DHydrationState, hydrate_tilemap_3d_cells_system};
+use super::serde::register_tilemap_3d_descriptor;
 use super::tile_data::TileData3DLoader;
 use super::tilemap::Tilemap3D;
 use super::tileset_loader::Tileset3DLoader;
@@ -35,7 +35,7 @@ impl Plugin for TilemapPlugin3D {
             .register_component::<Tilemap3DHydrationState>("Tilemap3DHydrationState");
 
         if let Some(registry) = app.world.get_resource_mut::<NodeComponentRegistry>() {
-            register_tilemap3d_descriptor(registry);
+            register_tilemap_3d_descriptor(registry);
         }
 
         if app.world.get_resource::<AssetServer>().is_none() {
@@ -45,7 +45,7 @@ impl Plugin for TilemapPlugin3D {
         server.register_loader(Tileset3DLoader);
         server.register_loader(TileData3DLoader);
 
-        app.add_exclusive_system_to_set(Phase::PreRender, HYDRATE_TILEMAP3D_SET, hydrate_tilemap3d_cells_system);
+        app.add_exclusive_system_to_set(Phase::PreRender, HYDRATE_TILEMAP3D_SET, hydrate_tilemap_3d_cells_system);
 
         // The colliders reach the physics step in the next frame's
         // `FixedUpdate`, as with Tilemap2D. `register_component` is
@@ -65,7 +65,7 @@ impl Plugin for TilemapPlugin3D {
             app.add_exclusive_system_to_set(
                 Phase::PreRender,
                 GENERATE_TILEMAP3D_COLLIDERS_SET,
-                generate_tilemap3d_colliders_system,
+                generate_tilemap_3d_colliders_system,
             );
             app.schedule.configure_set_order(
                 Phase::PreRender,

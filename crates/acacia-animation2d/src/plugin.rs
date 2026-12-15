@@ -16,9 +16,9 @@ use acacia_node::NodeComponentRegistry;
 use acacia_render2d::effective_sprite::{EffectiveSpriteContributor, EffectiveSpriteRegistry, ResolveEffectiveSprite};
 use acacia_render2d::sprite_asset::Sprite;
 
-use crate::animator::{Animator2D, Animator2DFinishedEvent, animator2d_tick_system};
+use crate::animator::{Animator2D, Animator2DFinishedEvent, animator_2d_tick_system};
 use crate::loader::SpriteAnimationClipLoader;
-use crate::node_descriptors::register_animator2d_descriptor;
+use crate::node_descriptors::register_animator_2d_descriptor;
 
 /// Id this crate registers its effective-sprite override under. Stable so a
 /// double-installed plugin replaces rather than duplicates.
@@ -27,7 +27,7 @@ pub const ANIMATOR2D_OVERRIDE_ID: &str = "acacia-animation2d::Animator2D";
 /// Sprite the entity's `Animator2D` resolves for the current playhead, or
 /// `None` when the entity has no active animator, the clip has not loaded,
 /// or the clip has no frames — in which case the authored sprite is drawn.
-pub fn animator2d_effective_sprite(world: &World, entity: Entity) -> Option<Handle<Sprite>> {
+pub fn animator_2d_effective_sprite(world: &World, entity: Entity) -> Option<Handle<Sprite>> {
     world
         .query_one::<&Animator2D, Active, ()>(entity)?
         .get()
@@ -37,11 +37,11 @@ pub fn animator2d_effective_sprite(world: &World, entity: Entity) -> Option<Hand
 /// Register the `Animator2D` override into `world`'s
 /// [`EffectiveSpriteRegistry`], creating the resource when absent so plugin
 /// install order does not matter.
-pub fn register_animator2d_effective_sprite(app: &mut App) {
+pub fn register_animator_2d_effective_sprite(app: &mut App) {
     if app.world.get_resource::<EffectiveSpriteRegistry>().is_none() {
         app.add_resource(EffectiveSpriteRegistry::new());
     }
-    let resolve: ResolveEffectiveSprite = animator2d_effective_sprite;
+    let resolve: ResolveEffectiveSprite = animator_2d_effective_sprite;
     app.world
         .resource_mut::<EffectiveSpriteRegistry>()
         .register(EffectiveSpriteContributor::new(
@@ -58,7 +58,7 @@ pub(crate) fn add_animator_tick(app: &mut App) {
     app.world.register_event::<Animator2DFinishedEvent>();
     // The tick only writes its own component — no cross-system hazards.
     app.schedule
-        .add_system_to_set(Phase::Update, "Animator2DTick", animator2d_tick_system);
+        .add_system_to_set(Phase::Update, "Animator2DTick", animator_2d_tick_system);
 }
 
 pub struct AnimationPlugin2D;
@@ -70,7 +70,7 @@ impl Plugin for AnimationPlugin2D {
         // Silently no-ops when the NodeComponentRegistry resource isn't
         // present — e.g., headless tests that don't need .node round-trip.
         if let Some(registry) = app.world.get_resource_mut::<NodeComponentRegistry>() {
-            register_animator2d_descriptor(registry);
+            register_animator_2d_descriptor(registry);
         }
 
         if app.world.get_resource::<AssetServer>().is_none() {
@@ -80,7 +80,7 @@ impl Plugin for AnimationPlugin2D {
             .resource_mut::<AssetServer>()
             .register_loader(SpriteAnimationClipLoader);
 
-        register_animator2d_effective_sprite(app);
+        register_animator_2d_effective_sprite(app);
         register_provider(
             &mut app.world,
             InspectionProviderFactory(crate::inspection::sprite_inspection_provider),

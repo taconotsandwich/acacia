@@ -79,7 +79,7 @@ pub trait AnimationEditing {
 
     fn sprite_animation_clip_set_sample_rate(&mut self, asset_id: &str, sample_rate: &str) -> EditorCommandResult;
 
-    fn animation_clip3d_set_sample_rate(&mut self, asset_id: &str, sample_rate: &str) -> EditorCommandResult;
+    fn animation_clip_3d_set_sample_rate(&mut self, asset_id: &str, sample_rate: &str) -> EditorCommandResult;
 
     fn sprite_animation_clip_set_key_duration(
         &mut self,
@@ -121,7 +121,7 @@ impl AnimationEditing for EditorSession {
             "acacia.animation2d.spriteanimationclip" => {
                 self.sprite_animation_clip_set_sample_rate(&view.asset_id, value)
             }
-            "acacia.animation3d.animationclip3d" => self.animation_clip3d_set_sample_rate(&view.asset_id, value),
+            "acacia.animation3d.animationclip3d" => self.animation_clip_3d_set_sample_rate(&view.asset_id, value),
             _ => animation_edit_rejected(),
         }
     }
@@ -170,7 +170,7 @@ impl AnimationEditing for EditorSession {
         commit_animation_edit(self, outcome, "Set animation sample rate failed")
     }
 
-    fn animation_clip3d_set_sample_rate(&mut self, asset_id: &str, sample_rate: &str) -> EditorCommandResult {
+    fn animation_clip_3d_set_sample_rate(&mut self, asset_id: &str, sample_rate: &str) -> EditorCommandResult {
         let outcome = self
             .edit_context()
             .project(|service, state| project::animation_clip3d_set_sample_rate(service, state, asset_id, sample_rate));

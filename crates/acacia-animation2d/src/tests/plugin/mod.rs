@@ -42,11 +42,11 @@ fn override_resolves_the_animators_current_frame() {
     let (entity, second) = spawn_animator_on_second_frame(&mut app);
 
     assert_eq!(
-        animator2d_effective_sprite(&app.world, entity).map(|handle| handle.id()),
+        animator_2d_effective_sprite(&app.world, entity).map(|handle| handle.id()),
         Some(second)
     );
     let bare = app.world.spawn();
-    assert!(animator2d_effective_sprite(&app.world, bare).is_none());
+    assert!(animator_2d_effective_sprite(&app.world, bare).is_none());
 }
 
 #[test]
@@ -56,9 +56,9 @@ fn override_declines_for_a_disabled_or_inactive_animator() {
     let (entity, _) = spawn_animator_on_second_frame(&mut app);
 
     app.world.set_component_enabled::<Animator2D>(entity, false);
-    assert!(animator2d_effective_sprite(&app.world, entity).is_none());
+    assert!(animator_2d_effective_sprite(&app.world, entity).is_none());
 
     app.world.set_component_enabled::<Animator2D>(entity, true);
     app.world.set_active(entity, false);
-    assert!(animator2d_effective_sprite(&app.world, entity).is_none());
+    assert!(animator_2d_effective_sprite(&app.world, entity).is_none());
 }

@@ -195,13 +195,13 @@ fn audio_manifest() -> acacia_api_manifest::DescriptorManifest {
         register_audio_portal_descriptor, register_audio_room_descriptor, register_audio_surface_descriptor,
         register_multi_position_emitter_descriptor,
     };
-    use acacia_audio::{register_audio_listener3d_descriptor, register_audio_source3d_descriptor};
+    use acacia_audio::{register_audio_listener_3d_descriptor, register_audio_source_3d_descriptor};
     let mut world = acacia_ecs::World::new();
     acacia_zone::Zones::install(&mut world);
     let mut registry = acacia_node::NodeComponentRegistry::new();
-    acacia_zone::Zones::register_zone3d_descriptor(&mut registry);
-    register_audio_source3d_descriptor(&mut registry);
-    register_audio_listener3d_descriptor(&mut registry);
+    acacia_zone::Zones::register_zone_3d_descriptor(&mut registry);
+    register_audio_source_3d_descriptor(&mut registry);
+    register_audio_listener_3d_descriptor(&mut registry);
     register_audio_room_descriptor(&mut registry);
     register_audio_portal_descriptor(&mut registry);
     register_audio_surface_descriptor(&mut registry);

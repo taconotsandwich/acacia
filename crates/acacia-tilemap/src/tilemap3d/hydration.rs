@@ -50,6 +50,6 @@ impl HydratableTilemap for Tilemap3D {
 /// `PreRender` system: apply the loaded [`TileData3D`] of every
 /// [`Tilemap3D`] that has not applied it yet. Tilemaps with no tile data, or
 /// whose asset is missing or still loading, are skipped.
-pub fn hydrate_tilemap3d_cells_system(world: &mut World) {
+pub fn hydrate_tilemap_3d_cells_system(world: &mut World) {
     hydrate_tilemaps::<Tilemap3D>(world);
 }

@@ -50,7 +50,7 @@ impl DescriptorFieldGroup for ColorKeys {
     }
 }
 
-pub fn register_terrain2d_descriptor(registry: &mut NodeComponentRegistry) {
+pub fn register_terrain_2d_descriptor(registry: &mut NodeComponentRegistry) {
     let deserialize = Arc::new(|world: &mut acacia_ecs::World, entity, value: &Value| {
         let mut terrain = Terrain2D::decode_component(value)?;
         terrain

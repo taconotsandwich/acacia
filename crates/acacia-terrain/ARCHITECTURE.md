@@ -62,9 +62,9 @@ Package: `acacia-terrain2d`, `acacia-terrain3d`. Zone: runtime.
 3. An edit (`acacia-terrain3d-ffi` running the `authoring` tools) swaps an
    edited `TileData` copy into its handle and marks `dirty_region`; the
    upload clears it and latches `pending_collider_rebuild`, `pending_save`.
-4. 2D, `PreRender`: `rebuild_terrain2d_mesh_system` rebuilds a
+4. 2D, `PreRender`: `rebuild_terrain_2d_mesh_system` rebuilds a
    `ShapeMeshCache` once its profile and sprites have loaded and its inputs
-   changed; `sync_terrain2d_collider_system` (`physics-2d`) rewrites the
+   changed; `sync_terrain_2d_collider_system` (`physics-2d`) rewrites the
    collider from the outline. `TERRAIN2D_DRAW_CONTRIBUTOR` draws the shapes
    in the render2d pass with sprites.
 
@@ -145,6 +145,6 @@ Package: `acacia-terrain2d`, `acacia-terrain3d`. Zone: runtime.
 - `TerrainPlugin3D`, `TerrainRenderPlugin3D`, `terrain2d::TerrainPlugin2D`
   and `terrain2d::TerrainRenderPlugin2D`, added by `acacia-runtime`, the
   editor manifest and the terrain World View stage.
-- `register_terrain_descriptor` and `terrain2d::register_terrain2d_descriptor`
+- `register_terrain_descriptor` and `terrain2d::register_terrain_2d_descriptor`
   (also called by `acacia-build`).
 - `TERRAIN_SHADER_VARIANTS`, `terrain2d::SHAPE_SHADER_VARIANTS` (`-shader-aot`).

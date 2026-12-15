@@ -53,7 +53,7 @@ pub struct ShapeMeshCache {
     pub(super) sprites: HashMap<AssetId, Arc<Sprite>>,
 }
 
-pub fn rebuild_terrain2d_mesh_system(world: &mut World) {
+pub fn rebuild_terrain_2d_mesh_system(world: &mut World) {
     let mut candidates = Vec::new();
     world.query_each::<(Entity, &Terrain2D), Active, ()>(|(entity, terrain)| {
         candidates.push((entity, terrain.clone()));

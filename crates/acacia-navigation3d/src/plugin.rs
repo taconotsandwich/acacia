@@ -23,7 +23,7 @@ struct Navigation3DSystemsRegistered;
 pub struct NavigationPlugin3D;
 
 /// Register every 3D navigation component with the ECS world.
-pub fn register_navigation3d_components(app: &mut App) {
+pub fn register_navigation_3d_components(app: &mut App) {
     app.world.register_component::<NavMeshSurface3D>("NavMeshSurface3D");
     app.world.register_component::<NavMeshAgent3D>("NavMeshAgent3D");
     app.world.register_component::<NavMeshObstacle3D>("NavMeshObstacle3D");
@@ -33,7 +33,7 @@ pub fn register_navigation3d_components(app: &mut App) {
 }
 
 /// Register every 3D navigation node descriptor.
-pub fn register_navigation3d_node_descriptors(registry: &mut NodeComponentRegistry) {
+pub fn register_navigation_3d_node_descriptors(registry: &mut NodeComponentRegistry) {
     register_nav_mesh_surface_3d_descriptor(registry);
     register_nav_mesh_agent_3d_descriptor(registry);
     register_nav_mesh_obstacle_3d_descriptor(registry);
@@ -50,7 +50,7 @@ impl NavigationPlugin3D {
             .world
             .get_resource_mut::<NodeComponentRegistry>()
             .ok_or(NavigationPluginError::MissingNodeComponentRegistry)?;
-        register_navigation3d_node_descriptors(registry);
+        register_navigation_3d_node_descriptors(registry);
         Ok(())
     }
 }
@@ -61,7 +61,7 @@ impl Plugin for NavigationPlugin3D {
             return;
         }
 
-        register_navigation3d_components(app);
+        register_navigation_3d_components(app);
         if let Err(error) = Self::try_register_node_components(app) {
             tracing::warn!("{error}");
         }

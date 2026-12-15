@@ -1,4 +1,4 @@
-use acacia_terrain::terrain2d::{ShapeMeshCache, Terrain2D, rebuild_terrain2d_mesh_system};
+use acacia_terrain::terrain2d::{ShapeMeshCache, Terrain2D, rebuild_terrain_2d_mesh_system};
 
 use super::canvas_picking::world_to_pixel;
 use super::*;
@@ -17,7 +17,7 @@ pub fn spawn_terrain_node(r: &mut ViewportRenderer, id: &str, transform: WorldTr
     r.app.world.add_component(entity, transform);
     r.app.world.add_component(entity, terrain);
     r.entity_to_node.insert(entity, id.to_string());
-    rebuild_terrain2d_mesh_system(&mut r.app.world);
+    rebuild_terrain_2d_mesh_system(&mut r.app.world);
     assert!(
         r.app
             .world

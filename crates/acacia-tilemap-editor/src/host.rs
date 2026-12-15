@@ -67,7 +67,7 @@ fn dispatch(session: &mut EditorSession, route: PackageRoute, request: &EditorHo
                 Ok(stem) => stem,
                 Err(response) => return response,
             };
-            match session.resolve_tilemap3d_data_path(&stem) {
+            match session.resolve_tilemap_3d_data_path(&stem) {
                 Ok(path) => EditorHostResponse::success(Some(path.into())),
                 Err(error) => EditorHostResponse::error(EditorHostErrorKind::State, error.to_string()),
             }

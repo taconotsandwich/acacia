@@ -4,7 +4,7 @@ use acacia_loader::AssetServer;
 use acacia_node::NodeComponentRegistry;
 
 use super::{
-    ShapeMeshCache, ShapeProfileLoader, Terrain2D, rebuild_terrain2d_mesh_system, register_terrain2d_descriptor,
+    ShapeMeshCache, ShapeProfileLoader, Terrain2D, rebuild_terrain_2d_mesh_system, register_terrain_2d_descriptor,
 };
 
 pub struct TerrainPlugin2D;
@@ -22,7 +22,7 @@ impl Plugin for TerrainPlugin2D {
         app.world.register_component::<ShapeMeshCache>("ShapeMeshCache");
         app.world.register_component::<WorldTransform2D>("WorldTransform2D");
         if let Some(registry) = app.world.get_resource_mut::<NodeComponentRegistry>() {
-            register_terrain2d_descriptor(registry);
+            register_terrain_2d_descriptor(registry);
         }
         if app.world.get_resource::<AssetServer>().is_none() {
             app.add_resource(AssetServer::new());
@@ -33,8 +33,8 @@ impl Plugin for TerrainPlugin2D {
             server.register_loader(acacia_render2d::SpriteLoader);
             server.register_loader(ShapeProfileLoader);
         }
-        app.add_exclusive_system(Phase::PreRender, rebuild_terrain2d_mesh_system);
+        app.add_exclusive_system(Phase::PreRender, rebuild_terrain_2d_mesh_system);
         #[cfg(feature = "physics-2d")]
-        app.add_exclusive_system(Phase::PreRender, super::sync_terrain2d_collider_system);
+        app.add_exclusive_system(Phase::PreRender, super::sync_terrain_2d_collider_system);
     }
 }

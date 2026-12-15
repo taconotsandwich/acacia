@@ -45,9 +45,9 @@ fn setup(terrain: Terrain2D) -> (App, Entity) {
 #[test]
 fn editing_a_point_rebuilds_the_mesh_once() {
     let (mut app, entity) = setup(terrain());
-    rebuild_terrain2d_mesh_system(&mut app.world);
+    rebuild_terrain_2d_mesh_system(&mut app.world);
     let revision = app.world.get_component::<ShapeMeshCache>(entity).unwrap().revision;
-    rebuild_terrain2d_mesh_system(&mut app.world);
+    rebuild_terrain_2d_mesh_system(&mut app.world);
     assert_eq!(
         app.world.get_component::<ShapeMeshCache>(entity).unwrap().revision,
         revision
@@ -57,12 +57,12 @@ fn editing_a_point_rebuilds_the_mesh_once() {
         let terrain = app.world.get_component_mut::<Terrain2D>(entity).unwrap();
         terrain.set_point(2, ShapePoint::linear(Vec2::splat(6.0))).unwrap();
     }
-    rebuild_terrain2d_mesh_system(&mut app.world);
+    rebuild_terrain_2d_mesh_system(&mut app.world);
     let cache = app.world.get_component::<ShapeMeshCache>(entity).unwrap();
     assert_eq!(cache.revision, revision + 1);
     assert_eq!(cache.mesh.bounds.max, Vec2::splat(6.0));
     drop(cache);
-    rebuild_terrain2d_mesh_system(&mut app.world);
+    rebuild_terrain_2d_mesh_system(&mut app.world);
     assert_eq!(
         app.world.get_component::<ShapeMeshCache>(entity).unwrap().revision,
         revision + 1
@@ -83,7 +83,7 @@ fn mesh_waits_for_the_profile_sprites() {
         ..ShapeProfile::default()
     });
     let (mut app, entity) = setup(terrain);
-    rebuild_terrain2d_mesh_system(&mut app.world);
+    rebuild_terrain_2d_mesh_system(&mut app.world);
     assert!(app.world.get_component::<ShapeMeshCache>(entity).is_none());
 
     assert!(sprite.set_loading());
@@ -93,7 +93,7 @@ fn mesh_waits_for_the_profile_sprites() {
         Vec2::splat(0.5),
         100.0,
     )));
-    rebuild_terrain2d_mesh_system(&mut app.world);
+    rebuild_terrain_2d_mesh_system(&mut app.world);
     let cache = app.world.get_component::<ShapeMeshCache>(entity).unwrap();
     assert_eq!(cache.revision, 1);
     assert!(!cache.mesh.edge_batches.is_empty());
@@ -103,7 +103,7 @@ fn mesh_waits_for_the_profile_sprites() {
 fn replacing_the_component_rebuilds_changed_points() {
     let original = terrain();
     let (mut app, entity) = setup(original.clone());
-    rebuild_terrain2d_mesh_system(&mut app.world);
+    rebuild_terrain_2d_mesh_system(&mut app.world);
     let mut replacement = original;
     replacement.set_point(2, ShapePoint::linear(Vec2::splat(8.0))).unwrap();
     let points = replacement.points().to_vec();
@@ -113,7 +113,7 @@ fn replacing_the_component_rebuilds_changed_points() {
     replacement.set_points(&points).unwrap();
     assert_eq!(replacement.revision(), 1);
     app.world.add_component(entity, replacement);
-    rebuild_terrain2d_mesh_system(&mut app.world);
+    rebuild_terrain_2d_mesh_system(&mut app.world);
     let cache = app.world.get_component::<ShapeMeshCache>(entity).unwrap();
     assert_eq!(cache.revision, 2);
     assert_eq!(cache.mesh.bounds.max, Vec2::splat(8.0));
@@ -124,16 +124,16 @@ fn reloading_a_profile_rebuilds_the_mesh_once() {
     let terrain = terrain();
     let profile = terrain.profile.clone();
     let (mut app, entity) = setup(terrain);
-    rebuild_terrain2d_mesh_system(&mut app.world);
+    rebuild_terrain_2d_mesh_system(&mut app.world);
     let mut reloaded = profile.get().unwrap().as_ref().clone();
     reloaded.fill.offset = 0.5;
     assert!(profile.reload_with(reloaded));
-    rebuild_terrain2d_mesh_system(&mut app.world);
+    rebuild_terrain_2d_mesh_system(&mut app.world);
     let cache = app.world.get_component::<ShapeMeshCache>(entity).unwrap();
     assert_eq!(cache.revision, 2);
     assert_eq!(cache.mesh.bounds.min, Vec2::splat(0.5));
     drop(cache);
-    rebuild_terrain2d_mesh_system(&mut app.world);
+    rebuild_terrain_2d_mesh_system(&mut app.world);
     assert_eq!(app.world.get_component::<ShapeMeshCache>(entity).unwrap().revision, 2);
 }
 
@@ -141,11 +141,11 @@ fn reloading_a_profile_rebuilds_the_mesh_once() {
 fn replacing_equivalent_component_restores_cached_local_bounds() {
     let original = terrain();
     let (mut app, entity) = setup(original.clone());
-    rebuild_terrain2d_mesh_system(&mut app.world);
+    rebuild_terrain_2d_mesh_system(&mut app.world);
     let bounds = app.world.get_component::<Terrain2D>(entity).unwrap().local_bounds();
     assert_eq!(bounds.max, Vec2::splat(4.0));
     app.world.add_component(entity, original);
-    rebuild_terrain2d_mesh_system(&mut app.world);
+    rebuild_terrain_2d_mesh_system(&mut app.world);
     assert_eq!(
         app.world.get_component::<Terrain2D>(entity).unwrap().local_bounds(),
         bounds

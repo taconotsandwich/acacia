@@ -7,8 +7,8 @@ use crate::components::AudioSourceComponent;
 
 fn source_registry() -> NodeComponentRegistry {
     let mut registry = NodeComponentRegistry::new();
-    register_audio_source3d_descriptor(&mut registry);
-    register_audio_source2d_descriptor(&mut registry);
+    register_audio_source_3d_descriptor(&mut registry);
+    register_audio_source_2d_descriptor(&mut registry);
     registry
 }
 
@@ -221,8 +221,8 @@ fn source_descriptors_decode_and_reencode_the_spec_defaults() {
 #[test]
 fn source_registration_is_idempotent() {
     let mut registry = source_registry();
-    register_audio_source3d_descriptor(&mut registry);
-    register_audio_source2d_descriptor(&mut registry);
+    register_audio_source_3d_descriptor(&mut registry);
+    register_audio_source_2d_descriptor(&mut registry);
 
     assert!(registry.get_by_name("AudioSource3D").is_some());
     assert!(registry.get_by_name("AudioSource2D").is_some());

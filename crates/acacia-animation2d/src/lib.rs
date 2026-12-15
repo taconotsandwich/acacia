@@ -5,7 +5,7 @@
 //! - Asset types: [`SpriteAnimationClip`] and its stored form [`StoredSpriteAnimationClip`]
 //! - Playback helpers: [`playback_frame_at`], [`playback_cycle_duration`],
 //!   [`playback_repeat_duration`]
-//! - Component: [`Animator2D`] + [`animator2d_tick_system`]
+//! - Component: [`Animator2D`] + [`animator_2d_tick_system`]
 //! - [`SpriteAnimationClipLoader`] for baked `.acaciadata` records
 //! - [`AnimationPlugin2D`] — data-only registration (no GPU dependency)
 //!
@@ -30,7 +30,9 @@ pub mod node_descriptors;
 pub mod plugin;
 
 #[cfg(feature = "render")]
-pub use animator::{Animator2D, Animator2DFinishedEvent, SpritePlayOptions, SpriteReplacement, animator2d_tick_system};
+pub use animator::{
+    Animator2D, Animator2DFinishedEvent, SpritePlayOptions, SpriteReplacement, animator_2d_tick_system,
+};
 pub use clip::{
     ClipPlaybackCursor, ClipTiming, FrameOffsetsError, PlaybackDirection, PlaybackStep, SpriteAnimationClip,
     StoredSpriteAnimationClip, build_frame_offsets, playback_cycle_duration, playback_frame_at,
@@ -39,8 +41,8 @@ pub use clip::{
 #[cfg(feature = "render")]
 pub use loader::SpriteAnimationClipLoader;
 #[cfg(feature = "render")]
-pub use node_descriptors::register_animator2d_descriptor;
+pub use node_descriptors::register_animator_2d_descriptor;
 #[cfg(feature = "render")]
 pub use plugin::{
-    ANIMATOR2D_OVERRIDE_ID, AnimationPlugin2D, animator2d_effective_sprite, register_animator2d_effective_sprite,
+    ANIMATOR2D_OVERRIDE_ID, AnimationPlugin2D, animator_2d_effective_sprite, register_animator_2d_effective_sprite,
 };

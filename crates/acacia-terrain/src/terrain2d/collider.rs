@@ -12,7 +12,7 @@ use super::{Terrain2D, outline};
 #[component(clone = skip)]
 pub(super) struct ShapeColliderWarning;
 
-pub fn sync_terrain2d_collider_system(world: &mut World) {
+pub fn sync_terrain_2d_collider_system(world: &mut World) {
     let mut candidates = Vec::new();
     world.query_each::<(Entity, &Terrain2D, &Collider2D), Active, ()>(|(entity, terrain, collider)| {
         if terrain.update_collider && terrain.validate().is_ok() {

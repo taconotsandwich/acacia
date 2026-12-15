@@ -36,7 +36,7 @@ const SCHEMA_NAME: &str = "Tilemap3D";
 const DESCRIPTOR_KEY: &str = "acacia.tilemap.Tilemap3D";
 const AXES: [&str; 3] = ["X", "Y", "Z"];
 
-pub fn register_tilemap3d_descriptor(registry: &mut NodeComponentRegistry) {
+pub fn register_tilemap_3d_descriptor(registry: &mut NodeComponentRegistry) {
     if registry.get_by_name(SCHEMA_NAME).is_some() {
         return;
     }

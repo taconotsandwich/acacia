@@ -31,7 +31,7 @@ Package: `acacia-navigation2d`. Zone: runtime.
 | `config` | `NavigationConfig2D`: auto bake, obstacle layers, bake settings |
 | `systems` | Auto bake, area-cost sync, obstacles, agents, the RVO step and integration, debug draw |
 | `physics` | `collect_collider_obstacles`, compiled with `physics-2d` |
-| `plugin` | `NavigationPlugin2D`, `register_navigation2d_components`, `register_navigation2d_node_descriptors` |
+| `plugin` | `NavigationPlugin2D`, `register_navigation_2d_components`, `register_navigation_2d_node_descriptors` |
 
 ## Key types
 

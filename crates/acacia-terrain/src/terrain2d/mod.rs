@@ -26,14 +26,14 @@ mod render_upload;
 mod shaders;
 
 #[cfg(feature = "physics-2d")]
-pub use collider::sync_terrain2d_collider_system;
+pub use collider::sync_terrain_2d_collider_system;
 pub use component::{Terrain2D, TerrainError};
-pub use descriptor::register_terrain2d_descriptor;
+pub use descriptor::register_terrain_2d_descriptor;
 pub use mesh::{
     DEFAULT_CORNER_ANGLE_THRESHOLD, DEFAULT_FILL_PIXELS_PER_UNIT, DEFAULT_SPLINE_DETAIL, ShapeEdgeBatch, ShapeMesh,
     ShapeMeshSettings, ShapeVertex,
 };
-pub use mesh_cache::{ShapeMeshCache, rebuild_terrain2d_mesh_system};
+pub use mesh_cache::{ShapeMeshCache, rebuild_terrain_2d_mesh_system};
 pub use outline::OutlineNearest;
 pub use plugin::TerrainPlugin2D;
 pub use points::{ShapePoint, ShapePointError, ShapeTangentMode, minimum_point_count, segment_count};
