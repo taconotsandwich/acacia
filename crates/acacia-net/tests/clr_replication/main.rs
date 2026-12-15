@@ -1,10 +1,10 @@
-use acacia_node::NODE_FILE_FORMAT as NODE_FORMAT;
+#![cfg(not(target_arch = "wasm32"))]
 
-use super::*;
-#[path = "network/input.rs"]
-mod input;
-use acacia_core::AssetState;
-use acacia_core::{AssetId, Entity};
+use std::path::{Path, PathBuf};
+use std::sync::{MutexGuard, OnceLock};
+
+use acacia_core::{AssetId, AssetState, Entity};
+use acacia_ecs::world::World;
 use acacia_loader::{AssetServer, Handle};
 use acacia_net::SessionRole;
 use acacia_net::core::net::ConnectionId;
@@ -13,12 +13,70 @@ use acacia_net::replication::{
     EcsIrClientReplication, EcsIrMessage, EcsIrServerReplication, EcsIrSnapshotBatch, NetworkEntityMappings,
     NetworkEntityRegistry, ReplicationBridgeSession, ScriptReplicationCatalog, decode_ecs_ir_message,
 };
+use acacia_node::NODE_FILE_FORMAT as NODE_FORMAT;
 use acacia_node::{NodeAsset, NodeFile, NodeInstanceSource, NodeInstantiationOptions};
 use acacia_script_cs::ffi::world_ptr::enter_world;
+use acacia_script_cs::hosting::runtime::CoreClrRuntime;
+use acacia_script_cs::systems::script_update;
+use acacia_script_cs::test_harness::{
+    CoreClrTestHost, insert_script_field_metadata, install_fixture_world, managed_script_type_id,
+};
+use acacia_script_fields::field_map::FieldMapResource;
+use acacia_scripting_build::script_test_assembly::{
+    ScriptTestAssemblyPaths, build_script_test_assembly, emit_script_test_metadata,
+};
+use acacia_scripting_core::script_host::{CallbackMask, ScriptTypeId};
 use acacia_scripting_core::{ScriptDispatchScope, ScriptMutationJournal};
+
+mod input;
 
 const PEER: ConnectionId = ConnectionId(7);
 const ACTOR: &str = "ScriptTestAssembly.NetworkActor";
+
+fn workspace_root() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+}
+
+fn staged_paths() -> &'static ScriptTestAssemblyPaths {
+    static PATHS: OnceLock<ScriptTestAssemblyPaths> = OnceLock::new();
+    PATHS.get_or_init(|| {
+        acacia_net::ffi::register();
+        build_script_test_assembly(&workspace_root()).expect("stage ScriptTestAssembly")
+    })
+}
+
+fn test_host() -> (&'static CoreClrTestHost, PathBuf) {
+    let paths = staged_paths();
+    let host = CoreClrTestHost::shared(&paths.runtime_config).expect("CoreCLR host init should succeed");
+    (host, paths.assembly_dll.clone())
+}
+
+fn serial() -> MutexGuard<'static, ()> {
+    test_host().0.serial()
+}
+
+fn woven_metadata_dir() -> PathBuf {
+    static BIN_OUTPUT: OnceLock<PathBuf> = OnceLock::new();
+    BIN_OUTPUT
+        .get_or_init(|| {
+            emit_script_test_metadata(
+                &workspace_root(),
+                staged_paths(),
+                "aggregate-lifecycle-field-map",
+                true,
+            )
+            .expect("Weaver metadata extraction must accept the exact woven fixture")
+        })
+        .clone()
+}
+
+fn script_layout_fingerprint(world: &World, type_id: ScriptTypeId) -> u64 {
+    world
+        .resource::<FieldMapResource>()
+        .get_by_id(type_id.value())
+        .expect("registered script field metadata")
+        .layout_fingerprint
+}
 
 struct Probe {
     create: extern "C" fn() -> u64,
@@ -68,19 +126,23 @@ impl Probe {
 }
 
 fn fixture(
+    host: &CoreClrTestHost,
     assembly: &Path,
     probe: &Probe,
     asset: AssetId,
     file: &NodeFile,
 ) -> (World, Handle<NodeAsset>, ScriptReplicationCatalog) {
     let mut world = World::new();
-    insert_dispatcher(&mut world, proxy_dispatcher(shared_host().runtime(), assembly));
-    world.insert_resource(ScriptTypeMap::new());
+    acacia_net::ffi::register();
+    let dispatcher = host
+        .proxy_dispatcher(assembly)
+        .expect("ProxyDispatchPacket must be resolvable");
+    install_fixture_world(&mut world, dispatcher);
     world.insert_resource(ScriptMutationJournal::default());
     world.insert_resource(ScriptDispatchScope::new(
         acacia_scripting_ffi::systems::run_script_dispatch_scope_dyn,
     ));
-    let fields = acacia_script_fields::field_map::load_named_field_map(&woven_metadata_dir(assembly)).unwrap();
+    let fields = acacia_script_fields::field_map::load_named_field_map(&woven_metadata_dir()).unwrap();
     assert!(
         fields
             .get_by_name(ACTOR)
@@ -172,16 +234,16 @@ fn verify(world: &mut World, probe: &Probe, handle: u64, health: i32, awake: i32
 }
 
 const SOURCE_DIRECTORY: &str = "ACACIA_CLR_NETWORK_FIXTURE_SOURCE";
-const TEST_NAME: &str = "network::compiled_clr_asset_replication_preserves_initial_state_before_awake";
+const TEST_NAME: &str = "compiled_clr_asset_replication_preserves_initial_state_before_awake";
 
 fn source_process(directory: &Path) {
-    let (assembly, _) = build_and_get_paths();
+    let (host, assembly) = test_host();
     let _serial = serial();
-    let probe = Probe::load(shared_host().runtime(), &assembly);
+    let probe = Probe::load(host.runtime(), &assembly);
     let asset =
         AssetId::from_uuid(uuid::Uuid::from_slice(&std::fs::read(directory.join("asset-id")).unwrap()).unwrap());
     let file = acacia_node::parse_node_file(&std::fs::read_to_string(directory.join("actor.acacia")).unwrap()).unwrap();
-    let (mut source, _source_asset, catalog) = fixture(&assembly, &probe, asset, &file);
+    let (mut source, _source_asset, catalog) = fixture(host, &assembly, &probe, asset, &file);
     let registry = source.remove_resource::<acacia_node::NodeComponentRegistry>().unwrap();
     let spawned = acacia_node::instantiate_node_file_with_sources(
         &mut source,
@@ -287,11 +349,11 @@ dimension = "general"
         String::from_utf8_lossy(&output.stdout),
         String::from_utf8_lossy(&output.stderr),
     );
-    let (assembly, _) = build_and_get_paths();
+    let (host, assembly) = test_host();
     let _serial = serial();
-    let probe = Probe::load(shared_host().runtime(), &assembly);
+    let probe = Probe::load(host.runtime(), &assembly);
     let file = acacia_node::parse_node_file(&authored).unwrap();
-    let (mut target, _target_asset, catalog) = fixture(&assembly, &probe, asset, &file);
+    let (mut target, _target_asset, catalog) = fixture(host, &assembly, &probe, asset, &file);
     let initial = read_batch(directory.path(), "initial");
     assert_eq!(initial.spawns().len(), 2);
     assert_eq!(initial.scripts().len(), 1);

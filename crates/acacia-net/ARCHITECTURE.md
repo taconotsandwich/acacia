@@ -111,9 +111,8 @@ Package: `acacia-networking`. Zone: runtime.
   `compress`.
 - Dependents: `acacia-runtime` (feature `acacia-networking`), which adds
   `NetPlugin`, `InterestPlugin` and `EcsIrReplicationPlugin` in
-  `crates/acacia-runtime/src/plugins/base/domain.rs`; `acacia-script-cs`
-  (`script-bridge`); `acacia`, which re-exports it as `networking`;
-  `acacia-net-cdylib`.
+  `crates/acacia-runtime/src/plugins/base/domain.rs` and registers `ffi` in
+  `package_ffi.rs`; `acacia` (`networking`); `acacia-net-cdylib`.
 
 ## Features
 
@@ -135,7 +134,8 @@ Package: `acacia-networking`. Zone: runtime.
   `replication`, `ffi`, `authority`, `rpc`, `prediction`,
   `interpolation`, `cross_module`, `native_replication` and
   `schedule_ordering`; `tests/native_script_rpc.rs`;
-  `tests/managed_play_admission.rs`.
+  `tests/managed_play_admission.rs`; `tests/clr_replication/` (CoreCLR
+  replication via `acacia-script-cs::test_harness`).
 - Benches `replication_sparse`, `replication_delta_dense`,
   `authority_validation`; the `smoke` example.
 - Steps: `breadth.acacia-net`, `breadth.acacia-net.dimensions`,

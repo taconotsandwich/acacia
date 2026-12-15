@@ -107,13 +107,23 @@ tracing-subscriber = { workspace = true }
 # For tests/integration/ffi.rs only; needed to drive the FFI surface with the
 # shared error buffer + world pointer the engine FFI uses.
 acacia-ffi-abi = { path = "../acacia-ffi-abi" }
+acacia-node = { path = "../acacia-node", features = ["authoring"] }
 acacia-scripting-core = { path = "../acacia-scripting-core" }
+acacia-scripting-ffi = { path = "../acacia-scripting-ffi" }
 acacia-script-fields = { path = "../acacia-script-fields" }
 acacia-script-time = { path = "../acacia-script-time", features = ["host-time"] }
+tempfile = { workspace = true }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
+acacia-script-cs = { path = "../acacia-script-cs", features = ["test-harness"] }
+acacia-scripting-build = { path = "../acacia-scripting-build" }
 criterion = { workspace = true }
 proptest = { workspace = true }
+
+[[test]]
+name = "clr_replication"
+path = "tests/clr_replication/main.rs"
+required-features = ["ffi-quic", "native-script-replication"]
 
 [[test]]
 name = "native_script_rpc"

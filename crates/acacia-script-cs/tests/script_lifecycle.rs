@@ -106,7 +106,6 @@ fn proxy_dispatcher(_runtime: &CoreClrRuntime, assembly_dll: &Path) -> ScriptDis
 }
 
 fn insert_dispatcher(world: &mut World, dispatcher: ScriptDispatcher) {
-    register_test_packages();
     test_harness::install_fixture_world(world, dispatcher);
 }
 
@@ -124,10 +123,6 @@ include!("script_lifecycle/former_names.rs");
 include!("script_lifecycle/pending_nodes.rs");
 include!("script_lifecycle/node_activity.rs");
 include!("script_lifecycle/node_reparent.rs");
-
-#[cfg(all(feature = "acacia-networking", feature = "test-support"))]
-#[path = "script_lifecycle/network.rs"]
-mod network;
 
 #[cfg(feature = "dimension-3d")]
 #[path = "script_lifecycle/teleport.rs"]

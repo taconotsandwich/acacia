@@ -1,8 +1,3 @@
-fn register_test_packages() {
-    #[cfg(feature = "acacia-networking")]
-    acacia_net::ffi::register();
-}
-
 fn retain_managed_pinvoke_exports() {
     #[cfg(feature = "acacia-core")]
     {

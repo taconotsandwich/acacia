@@ -13,13 +13,7 @@ profiler = ["acacia-scripting-ffi/profiler"]
 acacia-core = []
 dimension-2d = ["acacia-scripting-ffi/dimension-2d"]
 dimension-3d = ["acacia-scripting-ffi/dimension-3d"]
-acacia-networking = ["acacia-core", "dep:acacia-net", "acacia-net/script-bridge"]
-# What this crate's own tests need from the package crates its
-# test features link. Off in shipped builds.
-test-support = [
-    "acacia-net?/ffi-quic",
-    "acacia-net?/native-script-replication",
-]
+test-support = []
 
 [dependencies]
 acacia-app = { path = "../acacia-app" }
@@ -40,7 +34,6 @@ xxhash-rust = { workspace = true, optional = true }
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 acacia-dylib = { path = "../acacia-dylib", default-features = false, features = ["std"], optional = true }
 libloading = { workspace = true, optional = true }
-acacia-net = { path = "../acacia-net", default-features = false, optional = true }
 
 [dev-dependencies]
 acacia-events = { path = "../acacia-events", default-features = false, features = ["std", "ecs"] }
