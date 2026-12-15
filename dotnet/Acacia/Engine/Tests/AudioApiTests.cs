@@ -28,7 +28,7 @@ public class AudioApiTests
         Assert.Equal(1u, AudioBusId.Music.Value);
         Assert.Equal(2u, AudioBusId.Sfx.Value);
         Assert.Equal(3u, AudioBusId.Voice.Value);
-        Assert.Equal(4u, AudioBusId.Ui.Value);
+        Assert.Equal(4u, AudioBusId.UI.Value);
     }
 
     [Fact]
@@ -38,7 +38,7 @@ public class AudioApiTests
         Assert.Equal(AudioBusId.Music, AudioMixer.MusicBus.Id);
         Assert.Equal(AudioBusId.Sfx, AudioMixer.SfxBus.Id);
         Assert.Equal(AudioBusId.Voice, AudioMixer.VoiceBus.Id);
-        Assert.Equal(AudioBusId.Ui, AudioMixer.UiBus.Id);
+        Assert.Equal(AudioBusId.UI, AudioMixer.UIBus.Id);
         Assert.Equal(AudioMixer.SfxBus, AudioMixer.GetBus(AudioBusId.Sfx));
     }
 

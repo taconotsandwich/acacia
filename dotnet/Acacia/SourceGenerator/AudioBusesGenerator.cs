@@ -351,6 +351,14 @@ namespace Acacia.SourceGenerator
             {
                 return;
             }
+            if (word.Length == 2
+                && (word[0] == 'u' || word[0] == 'U')
+                && (word[1] == 'i' || word[1] == 'I'))
+            {
+                result.Append("UI");
+                word.Clear();
+                return;
+            }
             result.Append(char.ToUpperInvariant(word[0]));
             for (int index = 1; index < word.Length; index++)
             {
