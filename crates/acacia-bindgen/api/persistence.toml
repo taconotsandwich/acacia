@@ -20,6 +20,16 @@ params = [
 doc = "Persist options for a generated options type."
 
 [[functions]]
+name = "acacia_options_poll_changes"
+returns = "StatusCode"
+params = [
+    { name = "out_type_ids", type = "*mut u64" },
+    { name = "capacity", type = "u32" },
+    { name = "out_count", type = "*mut u32", web_single_value = true },
+]
+doc = "Drain options type ids changed by Rust since the last poll."
+
+[[functions]]
 name = "acacia_save_write"
 returns = "StatusCode"
 params = [

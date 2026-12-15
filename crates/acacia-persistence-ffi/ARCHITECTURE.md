@@ -7,7 +7,7 @@ Package: `acacia-persistence`. Zone: runtime.
 ## Responsibilities
 
 - Exports save slot write, read, list, delete and exists, their async
-  forms, and options load and save. Holds no storage logic.
+  forms, and options load, save and change polling. Holds no storage logic.
 - Never creates a store: without the `SaveSystem` or `Options` resource the
   runtime installs, a call reports `MissingRequiredComponent`.
 
@@ -17,7 +17,7 @@ Package: `acacia-persistence`. Zone: runtime.
 |---|---|
 | `slots` | The blocking save slot exports |
 | `async_ops` | The async save exports: work on `rayon`, results in an `AsyncOpTable` keyed by handle |
-| `options` | `acacia_options_load`, `acacia_options_save` |
+| `options` | `acacia_options_load`, `acacia_options_save`, `acacia_options_poll_changes` |
 | crate root (`src/lib.rs`) | `SaveSystem` and `Options` lookup, async cache, error mapping, output buffers, the export table, `register` |
 
 ## Key types

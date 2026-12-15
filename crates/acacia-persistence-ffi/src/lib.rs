@@ -116,7 +116,7 @@ pub use async_ops::{
 };
 
 mod options;
-pub use options::{acacia_options_load, acacia_options_save};
+pub use options::{acacia_options_load, acacia_options_poll_changes, acacia_options_save};
 
 mod slots;
 pub use slots::{
@@ -140,6 +140,7 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_save_async_take,
         acacia_options_load,
         acacia_options_save,
+        acacia_options_poll_changes,
         acacia_save_write,
         acacia_save_read,
         acacia_save_list_slots,

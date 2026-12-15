@@ -1,4 +1,4 @@
-use acacia_scripting_core::abi::{Out, query_out_slice, slice};
+use acacia_scripting_core::abi::{ArgError, Out, query_out_slice, slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::{StatusCode, report};
@@ -63,6 +63,45 @@ pub unsafe extern "C" fn acacia_options_save(type_id: u64, data: *const u8, data
             Ok(()) => StatusCode::Ok,
             Err(error) => map_error(error),
         }
+    })
+    .unwrap_or_else(|| {
+        set_last_error("no world pointer set");
+        StatusCode::InternalError
+    })
+}
+
+/// # Safety
+///
+/// `out_type_ids` is null or points to `capacity` aligned writable `u64` entries.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn acacia_options_poll_changes(
+    out_type_ids: *mut u64,
+    capacity: u32,
+    out_count: Out<'_, u32>,
+) -> StatusCode {
+    // SAFETY: C# passes `out_type_ids` as `capacity` writable `u64` entries,
+    // or null to query the pending count.
+    let out = match unsafe { query_out_slice(out_type_ids, capacity) } {
+        Ok(out) => out,
+        Err(err) => return report("out_type_ids", err),
+    };
+    if out_count.is_null() {
+        return report("out_count", ArgError::Null { len: None });
+    }
+    with_world_mut(|world| {
+        let options = match ensure_options(world) {
+            Ok(options) => options,
+            Err(status) => return status,
+        };
+        let (pending, drained) = options.drain_managed_changes(out.len());
+        out_count.write(pending.len() as u32);
+        if drained {
+            for (slot, id) in out.iter_mut().zip(pending) {
+                slot.write(id);
+            }
+        }
+        StatusCode::Ok
     })
     .unwrap_or_else(|| {
         set_last_error("no world pointer set");

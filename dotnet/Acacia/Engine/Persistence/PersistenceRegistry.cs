@@ -19,10 +19,11 @@ public static class PersistenceRegistry
         bool gameplayOwned = IsGameplayOwned<T>();
         OptionsSlot<T>.TypeId = typeId;
         SaveSlot<T>.Schema ??= schema;
+        Options.RegisterChangeRefresher<T>(typeId);
         if (gameplayOwned)
         {
             RegisterGameplayReset(ClearSlots<T>);
-            Options.TrackTypeForPlayExit<T>();
+            Options.TrackTypeForPlayExit<T>(typeId);
         }
         lock (MetadataGate)
         {

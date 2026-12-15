@@ -231,7 +231,49 @@ fn options_ffi_round_trips_type_data() {
         let status = unsafe { acacia_options_load(44, out.as_mut_ptr(), out.len() as u32, Out::from(&mut written)) };
         assert_eq!(status, StatusCode::Ok);
         assert_eq!(out, encoded);
+
+        let mut polled = 0_u32;
+        // SAFETY: `out_type_ids` is null with capacity 0 to query the pending count.
+        let status = unsafe { acacia_options_poll_changes(std::ptr::null_mut(), 0, Out::from(&mut polled)) };
+        assert_eq!(status, StatusCode::Ok);
+        assert_eq!(polled, 0);
     });
+}
+
+#[test]
+fn options_poll_changes_reports_and_drains_rust_writes() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut world = World::new();
+    let save_system = SaveSystem::filesystem(dir.path(), 3);
+    let options = save_system.options();
+    world.insert_resource(save_system);
+    world.insert_resource(options.clone());
+
+    options.save_raw(77, tree("volume", Value::Float(0.25))).unwrap();
+    options.save_raw(88, tree("volume", Value::Float(0.5))).unwrap();
+    options.save_raw(77, tree("volume", Value::Float(0.75))).unwrap();
+
+    enter_world(&mut world, |_| {
+        let mut count = 0_u32;
+        let mut one = [0_u64; 1];
+        // SAFETY: `one` is a live aligned buffer of 1 writable `u64`.
+        let status = unsafe { acacia_options_poll_changes(one.as_mut_ptr(), 1, Out::from(&mut count)) };
+        assert_eq!(status, StatusCode::Ok);
+        assert_eq!(count, 2);
+
+        let mut buf = [0_u64; 4];
+        // SAFETY: `buf` is a live aligned buffer of 4 writable `u64`s.
+        let status = unsafe { acacia_options_poll_changes(buf.as_mut_ptr(), 4, Out::from(&mut count)) };
+        assert_eq!(status, StatusCode::Ok);
+        assert_eq!(count, 2);
+        assert_eq!(&buf[..2], &[77, 88]);
+
+        // SAFETY: `buf` is a live aligned buffer of 4 writable `u64`s.
+        let status = unsafe { acacia_options_poll_changes(buf.as_mut_ptr(), 4, Out::from(&mut count)) };
+        assert_eq!(status, StatusCode::Ok);
+        assert_eq!(count, 0);
+    })
+    .expect("no world is bound");
 }
 
 #[test]

@@ -2636,6 +2636,8 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-persistence")]
         fn acacia_options_load();
         #[cfg(feature = "acacia-persistence")]
+        fn acacia_options_poll_changes();
+        #[cfg(feature = "acacia-persistence")]
         fn acacia_options_save();
         #[cfg(feature = "acacia-particles2d")]
         fn acacia_particle_system2d_clear();
@@ -6429,6 +6431,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_node_unload as *const () as usize);
     #[cfg(feature = "acacia-persistence")]
     black_box(acacia_options_load as *const () as usize);
+    #[cfg(feature = "acacia-persistence")]
+    black_box(acacia_options_poll_changes as *const () as usize);
     #[cfg(feature = "acacia-persistence")]
     black_box(acacia_options_save as *const () as usize);
     #[cfg(feature = "acacia-particles2d")]
