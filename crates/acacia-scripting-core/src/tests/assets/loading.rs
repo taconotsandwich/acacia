@@ -28,13 +28,25 @@ fn a_load_carries_the_loader_refusal_back() {
     world.insert_resource(AssetServer::new());
 
     let error = load_by_key(&world, "project://assets/texts/missing.txt").unwrap_err();
-    assert!(matches!(error, AssetOpError::Asset(_)));
-    assert!(error.to_string().contains("missing.txt"));
+    assert!(
+        matches!(
+            &error,
+            AssetOpError::Asset(acacia_loader::AssetError::NotFound(missing))
+                if missing.contains("missing.txt")
+        ),
+        "{error}"
+    );
 
     let id = AssetId::new();
     let error = load_by_id(&world, id).unwrap_err();
-    assert!(matches!(error, AssetOpError::Asset(_)));
-    assert!(error.to_string().contains(&id.to_string()));
+    assert!(
+        matches!(
+            &error,
+            AssetOpError::Asset(acacia_loader::AssetError::NotFound(missing))
+                if missing.contains(&id.to_string())
+        ),
+        "{error}"
+    );
 }
 
 #[test]

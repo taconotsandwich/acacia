@@ -1,3 +1,4 @@
+use acacia_editor::presentation::game_view::GameViewError;
 use acacia_editor::presentation::{GameViewSettings, GameViewSize};
 
 fn fixed(width: u32, height: u32) -> GameViewSize {
@@ -8,37 +9,47 @@ fn fixed(width: u32, height: u32) -> GameViewSize {
 fn custom_sizes_reject_invalid_values_without_changing_the_menu() {
     let mut view = GameViewSettings::default();
     let before = view.clone();
-    for (label, size) in [
-        ("", fixed(512, 512)),
-        ("  ", fixed(512, 512)),
-        ("bad\nlabel", fixed(512, 512)),
-        ("zero", fixed(0, 360)),
-        ("zero", fixed(640, 0)),
-        ("large", fixed(4097, 360)),
-        ("large", fixed(640, 4097)),
-        ("ratio", GameViewSize::Aspect { width: 0, height: 1 }),
-        ("ratio", GameViewSize::Aspect { width: 1, height: 4097 }),
-        ("free", GameViewSize::Free),
+    for (label, size, expected) in [
+        ("", fixed(512, 512), GameViewError::InvalidLabel),
+        ("  ", fixed(512, 512), GameViewError::InvalidLabel),
+        ("bad\nlabel", fixed(512, 512), GameViewError::InvalidLabel),
+        ("zero", fixed(0, 360), GameViewError::DimensionsOutOfRange),
+        ("zero", fixed(640, 0), GameViewError::DimensionsOutOfRange),
+        ("large", fixed(4097, 360), GameViewError::DimensionsOutOfRange),
+        ("large", fixed(640, 4097), GameViewError::DimensionsOutOfRange),
+        (
+            "ratio",
+            GameViewSize::Aspect { width: 0, height: 1 },
+            GameViewError::DimensionsOutOfRange,
+        ),
+        (
+            "ratio",
+            GameViewSize::Aspect { width: 1, height: 4097 },
+            GameViewError::DimensionsOutOfRange,
+        ),
+        ("free", GameViewSize::Free, GameViewError::InvalidCustomKind),
         (
             "player",
             GameViewSize::Player {
                 width: 640,
                 height: 360,
             },
+            GameViewError::InvalidCustomKind,
         ),
-        ("preset", fixed(1280, 720)),
-        ("preset ratio", GameViewSize::Aspect { width: 32, height: 18 }),
+        ("preset", fixed(1280, 720), GameViewError::DuplicateSize),
+        (
+            "preset ratio",
+            GameViewSize::Aspect { width: 32, height: 18 },
+            GameViewError::DuplicateSize,
+        ),
     ] {
-        assert!(
-            !view
-                .upsert_custom(None, label, size)
-                .unwrap_err()
-                .to_string()
-                .is_empty()
-        );
+        assert_eq!(view.upsert_custom(None, label, size), Err(expected));
         assert_eq!(view, before);
     }
-    assert!(view.upsert_custom(None, &"a".repeat(65), fixed(512, 512)).is_err());
+    assert_eq!(
+        view.upsert_custom(None, &"a".repeat(65), fixed(512, 512)),
+        Err(GameViewError::InvalidLabel)
+    );
 }
 
 #[test]

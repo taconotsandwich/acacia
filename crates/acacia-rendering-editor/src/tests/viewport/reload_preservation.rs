@@ -91,7 +91,17 @@ fn failed_reload_keeps_world_entities_and_picking_unchanged() {
         .set_project_import_store(project.path().to_path_buf(), ImportTarget::editor())
         .unwrap();
     let error = renderer.reload_world(&instanced).unwrap_err();
-    assert!(error.to_string().contains("node instance expansion failed"), "{error}");
+    assert!(
+        matches!(
+            &error,
+            ViewportError::Canonicalize(source)
+                if matches!(
+                    source.as_ref(),
+                    acacia_editor_host::world_view::WorldViewError::NodeInstanceExpansion(_)
+                )
+        ),
+        "{error}"
+    );
     assert_eq!(renderer.world_entity_count(), expected_count);
     assert_eq!(
         renderer.pick_node_at(32.0, 32.0).as_deref(),

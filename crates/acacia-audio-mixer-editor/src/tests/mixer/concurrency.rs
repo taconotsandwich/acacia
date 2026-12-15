@@ -153,7 +153,11 @@ fn the_names_the_page_takes_are_the_files() {
     ] {
         assert_eq!(parse_rule(text).unwrap(), rule);
     }
-    assert!(parse_rule("sudden").unwrap_err().to_string().contains("stop_quietest"));
+    assert!(matches!(
+        parse_rule("sudden"),
+        Err(MixerPlanError::InvalidNamedValue { ref value, expected, .. })
+            if value == "sudden" && expected.contains("stop_quietest")
+    ));
     assert_eq!(parse_steal_shape("ease_out").unwrap(), FadeShape::EaseOut);
     assert!(matches!(
         parse_steal_shape("sudden"),

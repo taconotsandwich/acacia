@@ -57,9 +57,19 @@ fn one_component_editor_target_at_one_level_in_two_providers_is_refused() {
             "managed editor",
             "package editors",
         )
-        .unwrap_err()
-        .to_string();
-    assert!(error.contains("game.Turret"), "{error}");
+        .unwrap_err();
+    assert!(
+        matches!(
+            &error,
+            acacia_script_manifest::editor::DeclarationError::DuplicateIdentity {
+                kind: "component editor",
+                id,
+                first_producer,
+                second_producer,
+            } if id == "game.Turret" && first_producer == "managed editor" && second_producer == "package editors"
+        ),
+        "{error}"
+    );
     assert_eq!(
         loaded.invocations.component_editor("game.Turret"),
         Ok(ExtensionProvider::CoreClr)
@@ -149,9 +159,19 @@ fn conflicting_providers_cannot_dispatch_by_load_order() {
         let mut loaded = declarations("shared", first);
         let error = loaded
             .append(declarations("shared", second), "first", "second")
-            .unwrap_err()
-            .to_string();
-        assert!(error.contains("'first' and 'second'"), "{error}");
+            .unwrap_err();
+        assert!(
+            matches!(
+                &error,
+                acacia_script_manifest::editor::DeclarationError::DuplicateIdentity {
+                    kind: "command",
+                    id,
+                    first_producer,
+                    second_producer,
+                } if id == "shared" && first_producer == "first" && second_producer == "second"
+            ),
+            "{error}"
+        );
         assert_eq!(loaded.invocations.command("shared"), Ok(first));
     }
 }

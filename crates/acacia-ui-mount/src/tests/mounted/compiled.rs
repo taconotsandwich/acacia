@@ -483,7 +483,10 @@ fn authored_markup_is_not_a_document() {
     let Err(error) = load(b"<html><body><div>hi</div></body></html>") else {
         panic!("the runtime reads compiled bytes, not markup");
     };
-    assert!(!error.to_string().is_empty());
+    assert!(
+        matches!(error, acacia_loader::error::AssetError::Deserialize(ref message) if !message.is_empty()),
+        "{error}"
+    );
 }
 
 /// The compiled table is document order, and the projection is that table: a

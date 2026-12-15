@@ -83,7 +83,10 @@ fn renderer_seed_failure_cleans_up_the_running_backend() {
         ))
     })
     .unwrap_err();
-    assert_eq!(error.to_string(), "seed failed");
+    assert!(
+        matches!(error.play_error(), PlayError::Backend(message) if message == "seed failed"),
+        "{error}"
+    );
     assert!(!session.play_backend_active());
     assert!(session.play_session_state().can_enter());
 }
@@ -98,7 +101,10 @@ fn failed_entry_callback_cleans_up_before_any_renderer_seed() {
         panic!("failed entry cannot seed a renderer")
     })
     .unwrap_err();
-    assert!(error.to_string().contains("entry callback failed"));
+    assert!(
+        matches!(error.play_error(), PlayError::Backend(message) if message.contains("entry callback failed")),
+        "{error}"
+    );
     assert!(!session.play_backend_active());
 }
 
@@ -117,7 +123,17 @@ fn restore_failure_keeps_the_backend_stopped_and_clears_scrub() {
         },
     )
     .unwrap_err();
-    assert_eq!(error.to_string(), "restore failed");
+    assert!(
+        matches!(
+            &error,
+            ExitPlayError::RestoreWorld(crate::render_coordinator::RenderCoordinatorError::WorldView(
+                crate::world_view::WorldViewError::Renderer(source)
+            )) if source
+                .downcast_ref::<std::io::Error>()
+                .is_some_and(|io| io.to_string() == "restore failed")
+        ),
+        "{error}"
+    );
     assert!(!scrub.get());
     assert!(!session.play_backend_active());
     assert!(session.play_session_state().can_enter());

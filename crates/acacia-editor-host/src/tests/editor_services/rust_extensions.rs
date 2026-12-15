@@ -213,7 +213,11 @@ fn a_separate_rust_editor_image_runs_hooks_events_services_and_reload() {
     std::fs::write(&fixture.source, source).unwrap();
     let error = editor_image::build(fixture.project.path(), &manifest, &|| false).unwrap_err();
     assert!(
-        error.to_string().contains("cannot contain game script callbacks"),
+        matches!(
+            &error,
+            editor_image::EditorImageError::CargoBuildNonZeroExit { stderr, .. }
+                if stderr.contains("cannot contain game script callbacks")
+        ),
         "{error}"
     );
     assert_eq!(EditorImage::load(fixture.project.path()).unwrap().unwrap(), second);
@@ -239,5 +243,12 @@ fn a_separate_rust_editor_image_runs_hooks_events_services_and_reload() {
     let manifest = acacia_project::manifest::ProjectManifest::load(fixture.project.path()).unwrap();
     assert!(EditorImage::load(fixture.project.path()).is_err());
     let error = editor_image::build(fixture.project.path(), &manifest, &|| false).unwrap_err();
-    assert!(error.to_string().contains("depends on game crate"), "{error}");
+    assert!(
+        matches!(
+            &error,
+            editor_image::EditorImageError::GameCrateDependency { crate_name }
+                if crate_name == "rust-editor-fixture"
+        ),
+        "{error}"
+    );
 }

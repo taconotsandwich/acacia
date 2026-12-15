@@ -77,11 +77,11 @@ fn rejects_illegal_characters() {
     for bad in ['/', '\\', ':', '*', '?', '"', '<', '>', '|'] {
         let name = format!("game{bad}name");
         let err = validate_new_project(&name, &parent_str).unwrap_err();
-        assert!(
-            matches!(err, NewProjectValidationError::InvalidName(_)),
+        assert_eq!(
+            err,
+            NewProjectValidationError::InvalidName(acacia_project::manifest::InvalidProjectName),
             "char {bad:?} -> {err}"
         );
-        assert!(err.to_string().contains("lowercase letters"), "char {bad:?} -> {err}");
     }
 }
 

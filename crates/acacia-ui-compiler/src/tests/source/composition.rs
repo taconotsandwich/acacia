@@ -226,8 +226,18 @@ fn missing_files_and_cycles_name_the_importing_file_and_line() {
         "<html>\n<link rel=acacia-component href=missing.html>\n</html>",
     );
     let missing = compile(root).unwrap_err();
-    assert_eq!(missing.errors()[0].line(), 2);
-    assert!(missing.to_string().contains("main.html"));
+    let [error] = missing.errors() else {
+        panic!("expected one missing-import error, got {missing}");
+    };
+    assert_eq!(error.line(), 2);
+    assert!(
+        error.document.as_deref().is_some_and(|doc| doc.ends_with("main.html")),
+        "{error:?}"
+    );
+    assert!(
+        matches!(error.kind, UICompileErrorKind::InvalidSourceImport { .. }),
+        "{error:?}"
+    );
     write(root, "missing.html", "<link rel=acacia-component href=main.html>");
     let cycle = compile(root).unwrap_err();
     assert!(cycle.to_string().contains("missing.html"));

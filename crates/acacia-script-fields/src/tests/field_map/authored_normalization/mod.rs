@@ -73,11 +73,13 @@ fn rejects_equal_duplicate_occurrences_within_one_layer() {
         )])),
     );
     let error = canonicalize_authored_script_table(&table, &entry()).unwrap_err();
-    assert!(matches!(
+    assert_eq!(
         error,
-        AuthoredNormalizationError::DuplicatePhysicalForm { .. }
-    ));
-    assert!(error.to_string().contains("literal and dotted-table"));
+        AuthoredNormalizationError::DuplicatePhysicalForm {
+            label: "script field".into(),
+            path: "Stats.Count".into(),
+        }
+    );
 }
 
 #[test]
