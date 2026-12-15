@@ -16,7 +16,7 @@ use acacia_scripting_core::{
 };
 use acacia_value::{Value, ValueShape};
 use acacia_vfx::unstable::component_kit::ParticleSystemComponent;
-use acacia_vfx::{ParameterId, ParticleEffect};
+use acacia_vfx::{ParticleEffect, ParticleParameter};
 
 pub const CPU: u8 = 1;
 pub const GPU: u8 = 2;
@@ -179,7 +179,7 @@ fn sync_effect(app: &mut App, suite: &ParticleSystemTestSuite, entity: FfiEntity
     app.run_frame(FrameExecution::UpdateOnly);
 }
 
-fn read_particles(
+fn get_particles(
     suite: &ParticleSystemTestSuite,
     entity: FfiEntity,
     kind: u8,
@@ -197,7 +197,7 @@ fn read_particles(
     (out, count)
 }
 
-fn write_particles(suite: &ParticleSystemTestSuite, entity: FfiEntity, particles: &[FfiParticle]) -> i32 {
+fn set_particles(suite: &ParticleSystemTestSuite, entity: FfiEntity, particles: &[FfiParticle]) -> i32 {
     // SAFETY: `particles` is `particles.len()` readable records.
     let (code, kept) =
         out_value(|out| unsafe { (suite.set_particles)(entity, CPU, particles.as_ptr(), particles.len() as i32, out) });
@@ -513,7 +513,7 @@ where
         read_world(|world| {
             let system = world.get_component::<Cpu>(Entity::from(entity)).expect("system");
             assert_eq!(
-                system.parameters().get(ParameterId::from_name(name)),
+                system.parameters().get(ParticleParameter::from_name(name)),
                 Some(Value::from_f32(2.5))
             );
         });
@@ -579,12 +579,12 @@ where
     sync_effect(&mut app, suite, entity, effect);
     enter_world(&mut app.world, |_| {
         let written = [particle(1.0, 0.5), particle(2.0, 0.25), particle(3.0, 0.0)];
-        assert_eq!(write_particles(suite, entity, &written), 3);
+        assert_eq!(set_particles(suite, entity, &written), 3);
         assert_eq!(status(suite, entity, CPU).particle_count, 3);
 
-        let (_, count) = read_particles(suite, entity, CPU, 0);
+        let (_, count) = get_particles(suite, entity, CPU, 0);
         assert_eq!(count, 3);
-        let (two, count) = read_particles(suite, entity, CPU, 2);
+        let (two, count) = get_particles(suite, entity, CPU, 2);
         assert_eq!(count, 3);
         for (read, written) in two.iter().zip(&written) {
             let expected_pos = if suite.preserves_z {
@@ -605,7 +605,7 @@ where
         // SAFETY: null buffer with count 0 is empty and never read.
         let code = unsafe { (suite.set_particles)(entity, CPU, std::ptr::null(), 0, Out::null()) };
         assert_eq!(code, StatusCode::Ok);
-        assert_eq!(read_particles(suite, entity, CPU, 4).1, 0);
+        assert_eq!(get_particles(suite, entity, CPU, 4).1, 0);
     })
     .expect("no world is bound");
 }
@@ -617,18 +617,18 @@ where
     let (mut app, effect) = effect_app(suite, 2);
     let entity = enter_world(&mut app.world, |_| create_system::<Cpu, Cpu>(CPU)).expect("no world is bound");
     let written = [particle(1.0, 0.5), particle(2.0, 0.25), particle(3.0, 0.0)];
-    let before = enter_world(&mut app.world, |_| write_particles(suite, entity, &written)).expect("no world is bound");
+    let before = enter_world(&mut app.world, |_| set_particles(suite, entity, &written)).expect("no world is bound");
     assert_eq!(before, 0);
 
     sync_effect(&mut app, suite, entity, effect);
     enter_world(&mut app.world, |scope| {
-        assert_eq!(write_particles(suite, entity, &written), 2);
-        let (kept, count) = read_particles(suite, entity, CPU, 3);
+        assert_eq!(set_particles(suite, entity, &written), 2);
+        let (kept, count) = get_particles(suite, entity, CPU, 3);
         assert_eq!(count, 2);
         assert_eq!((kept[0].position.x, kept[1].position.x), (1.0, 2.0));
 
         scope.with_mut(|world| (suite.set_cpu_max_particles)(world, Entity::from(entity), 1));
-        assert_eq!(write_particles(suite, entity, &written), 1);
+        assert_eq!(set_particles(suite, entity, &written), 1);
     })
     .expect("no world is bound");
 }

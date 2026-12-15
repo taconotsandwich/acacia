@@ -229,15 +229,15 @@
 //!
 //! Parameters are addressed by name (UTF-8 over the C ABI). An effect that
 //! declares an empty or duplicate name fails validation. Rust also exposes
-//! the hashed [`ParameterId`].
+//! the hashed [`ParticleParameter`].
 //!
 //! # Particle access
 //!
-//! A script can read the live particles of a CPU system (`read_particles`,
-//! C# `GetParticles`) and replace them (`write_particles`, C#
+//! A script can read the live particles of a CPU system (`get_particles`,
+//! C# `GetParticles`) and replace them (`set_particles`, C#
 //! `SetParticles`), in world space, each as a [`Particle`]; Rust can also
 //! iterate them (`live_particles`) and write them from an iterator
-//! (`write_particles_from`) without an intermediate buffer.
+//! (`set_particles_from`) without an intermediate buffer.
 //!
 //! A read is a snapshot of the particles alive at that moment, in no
 //! specified order; particles have no identity that lasts from one frame to
@@ -382,7 +382,7 @@ pub use emitter::control::{ParticleEmitParams, ParticleFinishedAction, ParticleS
 pub use emitter::{ParticleBackend, ParticleSystemState};
 pub use events::{CollisionConfig, CollisionMode, EventConfig, ParticleDimension};
 pub use lod::LodConfig;
-pub use parameters::{ParameterDecl, ParameterId, ParameterOverrides};
+pub use parameters::{ParameterDecl, ParticleParameter, ParticleParameters};
 pub use plugin::{PARTICLE_SIMULATE_SET, VfxPlugin, VfxRenderPlugin};
 pub use validate::capability::{CAPABILITIES, Capability, ValidationTarget, validate_effect_for};
 pub use validate::{Diagnostic, EffectReport, Severity, validate_effect};

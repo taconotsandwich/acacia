@@ -6,7 +6,7 @@ use acacia_particles2d::{
 };
 use acacia_value::Value;
 use acacia_vfx::{
-    ParameterOverrides, Particle, ParticleBackend, ParticleEffect, ParticleEmitParams, ParticleFinishedAction,
+    Particle, ParticleBackend, ParticleEffect, ParticleEmitParams, ParticleFinishedAction, ParticleParameters,
     ParticleSeedMode, ParticleStopBehavior, ParticleSystemState,
 };
 
@@ -63,7 +63,7 @@ macro_rules! lock_emitter {
             &f32,
             &i32,
             &ParticleFinishedAction,
-            &ParameterOverrides,
+            &ParticleParameters,
         ) = (
             &emitter.effect,
             &emitter.seed,
@@ -83,9 +83,9 @@ macro_rules! lock_cpu_emitter {
     ($name:ty, $vec:ty) => {{
         let _: fn(&$name) -> &[ParticleDeathEvent2D] = <$name>::death_events;
         let _: fn(&$name) -> &[ParticleCollisionEvent2D] = <$name>::collision_events;
-        let _: fn(&$name, &mut Vec<Particle<$vec>>) = <$name>::read_particles;
-        let _: fn(&mut $name, &[Particle<$vec>]) -> u32 = <$name>::write_particles;
-        let _: fn(&mut $name, Vec<Particle<$vec>>) -> u32 = <$name>::write_particles_from;
+        let _: fn(&$name, &mut Vec<Particle<$vec>>) = <$name>::get_particles;
+        let _: fn(&mut $name, &[Particle<$vec>]) -> u32 = <$name>::set_particles;
+        let _: fn(&mut $name, Vec<Particle<$vec>>) -> u32 = <$name>::set_particles_from;
         let _ = |system: &$name| -> usize { system.live_particles().len() };
     }};
 }

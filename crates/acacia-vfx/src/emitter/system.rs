@@ -8,7 +8,7 @@ use crate::effect::ParticleEffect;
 use crate::events::kit::ParticleEvents;
 use acacia_value::Value;
 
-use crate::parameters::{ParameterId, is_valid_parameter_value};
+use crate::parameters::{ParticleParameter, is_valid_parameter_value};
 use crate::random::fold_seed;
 use crate::simulate::core::StepInputs;
 use crate::space::{EmitterTransform, SimVec};
@@ -126,7 +126,7 @@ pub fn has_parameter<C: ParticleSystemComponent>(system: &C, name: &str) -> bool
 }
 
 pub fn reset_parameter<C: ParticleSystemComponent>(system: &mut C, name: &str) -> bool {
-    system.parameters_mut().remove(ParameterId::from_name(name))
+    system.parameters_mut().remove(ParticleParameter::from_name(name))
 }
 
 pub fn simulate_step<C: ParticleSystemComponent>(
@@ -161,7 +161,7 @@ pub fn live_particles<C: ParticleSystemComponent>(system: &C) -> impl ExactSizeI
     system.core().live_particles()
 }
 
-pub fn write_particles_from<C, I>(system: &mut C, particles: I) -> u32
+pub fn set_particles_from<C, I>(system: &mut C, particles: I) -> u32
 where
     C: ParticleSystemComponent,
     I: IntoIterator<Item = Particle<C::Vec>>,
@@ -173,5 +173,5 @@ where
         .effect_max
         .filter(|_| core.resolved_effect == Some(system.effect_ref().id()))
         .map_or(0, |effect_max| system.capacity_for(effect_max));
-    system.core_mut().write_particles(particles, seed, capacity)
+    system.core_mut().set_particles(particles, seed, capacity)
 }

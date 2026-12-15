@@ -447,7 +447,7 @@ pub unsafe fn particle_system_set_particles<Cpu: ParticleSystemComponent>(
         Err(err) => return report("particles", err),
     };
     dispatch_cpu(meta, entity, backend, write_component_or_report, |system: &mut Cpu| {
-        let written = system::write_particles_from(system, written.iter().map(decode_particle::<Cpu::Vec>));
+        let written = system::set_particles_from(system, written.iter().map(decode_particle::<Cpu::Vec>));
         out_written.write(i32::try_from(written).unwrap_or(i32::MAX));
         StatusCode::Ok
     })

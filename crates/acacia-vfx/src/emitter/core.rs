@@ -6,7 +6,7 @@ use crate::buffer::ParticleBuffer;
 use crate::compiled::CompiledEffect;
 use crate::events::kit::ParticleEvents;
 use crate::gpu::GpuTracking;
-use crate::parameters::{ParameterDecl, ParameterOverrides, resolve_parameters};
+use crate::parameters::{ParameterDecl, ParticleParameters, resolve_parameters};
 use crate::space::{EmitterTransform, SimVec};
 use crate::sub_emitter::{SubEmitterState, TriggerPoint};
 
@@ -271,7 +271,7 @@ impl<V: SimVec, E: ParticleEvents> EmitterCore<V, E> {
     /// system whose effect has resolved, playing or not, so a stopped, paused
     /// or disabled system reads its effect's parameters too. A space change
     /// drops the particles, whose stored positions are in the other space now.
-    pub(crate) fn sync_effect(&mut self, effect: &CompiledEffect, overrides: &ParameterOverrides) {
+    pub(crate) fn sync_effect(&mut self, effect: &CompiledEffect, overrides: &ParticleParameters) {
         self.resolve_parameters(effect, overrides);
         self.effect_max = Some(effect.lifecycle.max_particles);
         if self.local != effect.lifecycle.local {
@@ -299,7 +299,7 @@ impl<V: SimVec, E: ParticleEvents> EmitterCore<V, E> {
     /// Resolve this step's parameter values from the effect's declarations
     /// and the instance's overrides, warning once about any override that
     /// does not apply.
-    fn resolve_parameters(&mut self, effect: &CompiledEffect, overrides: &ParameterOverrides) {
+    fn resolve_parameters(&mut self, effect: &CompiledEffect, overrides: &ParticleParameters) {
         if !Arc::ptr_eq(&self.declared, &effect.parameters) {
             self.declared = Arc::clone(&effect.parameters);
             self.override_warned = false;

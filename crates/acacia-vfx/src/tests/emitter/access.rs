@@ -21,7 +21,7 @@ fn step_at(emitter: &mut TestCpuSystem, effect: &ParticleEffect, dt: f32, at: Ve
 
 fn read(emitter: &TestCpuSystem) -> Vec<TestParticle> {
     let mut particles = Vec::new();
-    emitter.read_particles(&mut particles);
+    emitter.get_particles(&mut particles);
     particles
 }
 
@@ -230,7 +230,7 @@ fn written_particles_read_back_in_world_space() {
     particle.age = 0.5;
     particle.size = 4.0;
     particle.color = Vec4::new(0.0, 1.0, 0.0, 1.0);
-    assert_eq!(emitter.write_particles(&[particle, particle]), 2);
+    assert_eq!(emitter.set_particles(&[particle, particle]), 2);
     assert_eq!(emitter.particle_count(), 2);
     assert_eq!(read(&emitter), vec![particle, particle]);
     assert!(
@@ -248,12 +248,12 @@ fn rewriting_particles_keeps_the_survivors_seeds() {
     assert_eq!(seeds.len(), 4);
     let mut particles = read(&emitter);
     particles.push(TestParticle::new(Vec3::ZERO, Vec3::ZERO, 1.0));
-    assert_eq!(emitter.write_particles(&particles), 5);
+    assert_eq!(emitter.set_particles(&particles), 5);
     let after = emitter.particles().seeds();
     assert_eq!(&after[..4], &seeds[..]);
     assert!(!seeds.contains(&after[4]), "a new slot gets a fresh seed");
 
     particles.truncate(2);
-    emitter.write_particles(&particles);
+    emitter.set_particles(&particles);
     assert_eq!(emitter.particles().seeds(), &seeds[..2]);
 }

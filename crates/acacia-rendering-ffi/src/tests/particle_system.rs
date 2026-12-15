@@ -9,8 +9,8 @@ use acacia_scripting_core::{
 };
 use acacia_vfx::unstable::component_kit::{EmitterCore, ParticleSystemComponent};
 use acacia_vfx::{
-    ParameterDecl, ParameterOverrides, Particle, ParticleBackend, ParticleEffect, ParticleEmitParams,
-    ParticleFinishedAction, ParticleSeedMode, ParticleStopBehavior, ParticleSystemState,
+    ParameterDecl, Particle, ParticleBackend, ParticleEffect, ParticleEmitParams, ParticleFinishedAction,
+    ParticleParameters, ParticleSeedMode, ParticleStopBehavior, ParticleSystemState,
 };
 use glam::{Quat, Vec3};
 

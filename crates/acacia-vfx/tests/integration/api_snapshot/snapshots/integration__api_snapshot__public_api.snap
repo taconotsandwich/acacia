@@ -25,8 +25,8 @@ pub struct CpuParticleSystem2D {
     pub sorting_order: i32,
     #[serde(default)]
     pub finished_action: ParticleFinishedAction,
-    #[serde(default, skip_serializing_if = "ParameterOverrides::is_empty")]
-    pub parameters: ParameterOverrides,
+    #[serde(default, skip_serializing_if = "ParticleParameters::is_empty")]
+    pub parameters: ParticleParameters,
 }
 impl CpuParticleSystem2D {
     pub const BACKEND: ParticleBackend = ParticleBackend::Cpu;
@@ -42,6 +42,7 @@ impl CpuParticleSystem2D {
         auto_play: bool,
     ) -> Self {}
     pub fn from_ref(effect: AssetRef<ParticleEffect>) -> Self {}
+    pub fn get_particles(&self, out: &mut Vec<Particle<Vec2>>) {}
     pub fn has_parameter(&self, name: &str) -> bool {}
     pub fn is_alive(&self) -> bool {}
     pub fn is_emitting(&self) -> bool {}
@@ -56,10 +57,15 @@ impl CpuParticleSystem2D {
     pub fn pending_emit(&self) -> u32 {}
     pub fn play(&mut self) {}
     pub fn playback_time(&self) -> f32 {}
-    pub fn read_particles(&self, out: &mut Vec<Particle<Vec2>>) {}
     pub fn reset_parameter(&mut self, name: &str) -> bool {}
     pub fn restart(&mut self, keep_seed: bool) {}
     pub fn set_parameter(&mut self, name: &str, value: acacia_value::Value) {}
+    pub fn set_particles(&mut self, particles: &[Particle<Vec2>]) -> u32 {}
+    pub fn set_particles_from<I>(&mut self, particles: I) -> u32
+    where
+        I: IntoIterator<Item = Particle<Vec2>>,
+        I::IntoIter: ExactSizeIterator,
+    {}
     pub fn simulate(&mut self, seconds: f32, restart: bool) {}
     pub fn simulate_step(
         &mut self,
@@ -72,12 +78,6 @@ impl CpuParticleSystem2D {
     pub fn stop(&mut self) {}
     pub fn stop_with(&mut self, behavior: ParticleStopBehavior) {}
     pub fn sub_emitter_particle_count(&self) -> u32 {}
-    pub fn write_particles(&mut self, particles: &[Particle<Vec2>]) -> u32 {}
-    pub fn write_particles_from<I>(&mut self, particles: I) -> u32
-    where
-        I: IntoIterator<Item = Particle<Vec2>>,
-        I::IntoIter: ExactSizeIterator,
-    {}
 }
 impl Default for CpuParticleSystem2D {}
 
@@ -102,8 +102,8 @@ pub struct GpuParticleSystem2D {
     pub sorting_order: i32,
     #[serde(default)]
     pub finished_action: ParticleFinishedAction,
-    #[serde(default, skip_serializing_if = "ParameterOverrides::is_empty")]
-    pub parameters: ParameterOverrides,
+    #[serde(default, skip_serializing_if = "ParticleParameters::is_empty")]
+    pub parameters: ParticleParameters,
 }
 impl GpuParticleSystem2D {
     pub const BACKEND: ParticleBackend = ParticleBackend::Gpu;
@@ -237,8 +237,8 @@ pub struct CpuParticleSystem3D {
     pub sorting_order: i32,
     #[serde(default)]
     pub finished_action: ParticleFinishedAction,
-    #[serde(default, skip_serializing_if = "ParameterOverrides::is_empty")]
-    pub parameters: ParameterOverrides,
+    #[serde(default, skip_serializing_if = "ParticleParameters::is_empty")]
+    pub parameters: ParticleParameters,
 }
 impl CpuParticleSystem3D {
     pub const BACKEND: ParticleBackend = ParticleBackend::Cpu;
@@ -254,6 +254,7 @@ impl CpuParticleSystem3D {
         auto_play: bool,
     ) -> Self {}
     pub fn from_ref(effect: AssetRef<ParticleEffect>) -> Self {}
+    pub fn get_particles(&self, out: &mut Vec<Particle<Vec3>>) {}
     pub fn has_parameter(&self, name: &str) -> bool {}
     pub fn is_alive(&self) -> bool {}
     pub fn is_emitting(&self) -> bool {}
@@ -268,10 +269,15 @@ impl CpuParticleSystem3D {
     pub fn pending_emit(&self) -> u32 {}
     pub fn play(&mut self) {}
     pub fn playback_time(&self) -> f32 {}
-    pub fn read_particles(&self, out: &mut Vec<Particle<Vec3>>) {}
     pub fn reset_parameter(&mut self, name: &str) -> bool {}
     pub fn restart(&mut self, keep_seed: bool) {}
     pub fn set_parameter(&mut self, name: &str, value: acacia_value::Value) {}
+    pub fn set_particles(&mut self, particles: &[Particle<Vec3>]) -> u32 {}
+    pub fn set_particles_from<I>(&mut self, particles: I) -> u32
+    where
+        I: IntoIterator<Item = Particle<Vec3>>,
+        I::IntoIter: ExactSizeIterator,
+    {}
     pub fn simulate(&mut self, seconds: f32, restart: bool) {}
     pub fn simulate_step(
         &mut self,
@@ -284,12 +290,6 @@ impl CpuParticleSystem3D {
     pub fn stop(&mut self) {}
     pub fn stop_with(&mut self, behavior: ParticleStopBehavior) {}
     pub fn sub_emitter_particle_count(&self) -> u32 {}
-    pub fn write_particles(&mut self, particles: &[Particle<Vec3>]) -> u32 {}
-    pub fn write_particles_from<I>(&mut self, particles: I) -> u32
-    where
-        I: IntoIterator<Item = Particle<Vec3>>,
-        I::IntoIter: ExactSizeIterator,
-    {}
 }
 impl Default for CpuParticleSystem3D {}
 
@@ -314,8 +314,8 @@ pub struct GpuParticleSystem3D {
     pub sorting_order: i32,
     #[serde(default)]
     pub finished_action: ParticleFinishedAction,
-    #[serde(default, skip_serializing_if = "ParameterOverrides::is_empty")]
-    pub parameters: ParameterOverrides,
+    #[serde(default, skip_serializing_if = "ParticleParameters::is_empty")]
+    pub parameters: ParticleParameters,
 }
 impl GpuParticleSystem3D {
     pub const BACKEND: ParticleBackend = ParticleBackend::Gpu;
@@ -865,47 +865,10 @@ pub struct ParameterDecl {
     pub default: Value,
 }
 impl ParameterDecl {
-    pub fn id(&self) -> ParameterId {}
+    pub fn id(&self) -> ParticleParameter {}
     pub fn new(name: impl Into<String>, default: Value) -> Self {}
     pub fn shape(&self) -> ValueShape {}
 }
-
-// ==== ParameterId ====
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    Hash,
-    PartialOrd,
-    Ord,
-    Serialize,
-    Deserialize
-)]
-#[serde(transparent)]
-pub struct ParameterId(_);
-impl ParameterId {
-    pub const fn from_name(name: &str) -> Self {}
-    pub const fn from_raw(raw: u64) -> Self {}
-    pub const fn raw(self) -> u64 {}
-}
-
-// ==== ParameterOverrides ====
-#[derive(Debug, Clone, Default, PartialEq)]
-/// (has private fields)
-pub struct ParameterOverrides {}
-impl ParameterOverrides {
-    pub const fn new() -> Self {}
-    pub fn clear(&mut self) {}
-    pub fn get(&self, id: ParameterId) -> Option<Value> {}
-    pub fn is_empty(&self) -> bool {}
-    pub fn iter(&self) -> impl Iterator<Item = (&str, &Value)> {}
-    pub fn remove(&mut self, id: ParameterId) -> bool {}
-    pub fn set(&mut self, name: &str, value: Value) {}
-}
-impl<'de> Deserialize<'de> for ParameterOverrides {}
-impl Serialize for ParameterOverrides {}
 
 // ==== Particle ====
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -1031,6 +994,43 @@ pub enum ParticleFinishedAction {
     Disable,
     Destroy,
 }
+
+// ==== ParticleParameter ====
+#[derive(
+    Debug,
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    Hash,
+    PartialOrd,
+    Ord,
+    Serialize,
+    Deserialize
+)]
+#[serde(transparent)]
+pub struct ParticleParameter(_);
+impl ParticleParameter {
+    pub const fn from_name(name: &str) -> Self {}
+    pub const fn from_raw(raw: u64) -> Self {}
+    pub const fn raw(self) -> u64 {}
+}
+
+// ==== ParticleParameters ====
+#[derive(Debug, Clone, Default, PartialEq)]
+/// (has private fields)
+pub struct ParticleParameters {}
+impl ParticleParameters {
+    pub const fn new() -> Self {}
+    pub fn clear(&mut self) {}
+    pub fn get(&self, id: ParticleParameter) -> Option<Value> {}
+    pub fn is_empty(&self) -> bool {}
+    pub fn iter(&self) -> impl Iterator<Item = (&str, &Value)> {}
+    pub fn remove(&mut self, id: ParticleParameter) -> bool {}
+    pub fn set(&mut self, name: &str, value: Value) {}
+}
+impl<'de> Deserialize<'de> for ParticleParameters {}
+impl Serialize for ParticleParameters {}
 
 // ==== ParticleSeedMode ====
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]

@@ -5,9 +5,9 @@
 
 use acacia_value::Value;
 use acacia_vfx::{
-    CAPABILITIES, Capability, Diagnostic, EffectReport, ParameterDecl, ParameterId, ParameterOverrides,
-    ParticleBackend, ParticleDimension, ParticleEffect, ParticleFinishedAction, ParticleSeedMode, ParticleStopBehavior,
-    ValidationTarget, validate_effect, validate_effect_for,
+    CAPABILITIES, Capability, Diagnostic, EffectReport, ParameterDecl, ParticleBackend, ParticleDimension,
+    ParticleEffect, ParticleFinishedAction, ParticleParameter, ParticleParameters, ParticleSeedMode,
+    ParticleStopBehavior, ValidationTarget, validate_effect, validate_effect_for,
 };
 
 #[test]
@@ -20,14 +20,14 @@ fn the_lifecycle_enums_keep_their_defaults() {
 
 #[test]
 fn parameters_are_addressed_by_name_or_id() {
-    let _: fn(&str) -> ParameterId = ParameterId::from_name;
-    let _: fn(&ParameterDecl) -> ParameterId = ParameterDecl::id;
-    let _: fn(&mut ParameterOverrides, &str, Value) = ParameterOverrides::set;
-    let _: fn(&ParameterOverrides, ParameterId) -> Option<Value> = ParameterOverrides::get;
-    let _: fn(&mut ParameterOverrides, ParameterId) -> bool = ParameterOverrides::remove;
+    let _: fn(&str) -> ParticleParameter = ParticleParameter::from_name;
+    let _: fn(&ParameterDecl) -> ParticleParameter = ParameterDecl::id;
+    let _: fn(&mut ParticleParameters, &str, Value) = ParticleParameters::set;
+    let _: fn(&ParticleParameters, ParticleParameter) -> Option<Value> = ParticleParameters::get;
+    let _: fn(&mut ParticleParameters, ParticleParameter) -> bool = ParticleParameters::remove;
     let _: fn(&ParameterDecl) -> acacia_value::ValueShape = ParameterDecl::shape;
     assert_eq!(
-        ParameterId::from_name("scale"),
+        ParticleParameter::from_name("scale"),
         ParameterDecl::new("scale", Value::from_f32(1.0)).id()
     );
 }

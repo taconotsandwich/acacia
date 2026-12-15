@@ -11,8 +11,8 @@ use super::core::EmitterCore;
 // Per-particle read and write (CPU backend)
 // ---------------------------------------------------------------------------
 
-/// One particle's state, as `read_particles`
-/// reports it and `write_particles`
+/// One particle's state, as `get_particles`
+/// reports it and `set_particles`
 /// takes it. Positions and velocities are in world space.
 #[derive(Debug, Clone, Copy, PartialEq)]
 #[non_exhaustive]
@@ -78,7 +78,7 @@ impl<V: SimVec, E: ParticleEvents> EmitterCore<V, E> {
     /// random seed, so its per-particle draws do not change; slots past the
     /// old live count draw fresh seeds. Returns how many were written: at
     /// most `capacity` and [`MAX_PARTICLE_CAPACITY`].
-    pub(crate) fn write_particles<I>(&mut self, particles: I, seed: u32, capacity: u32) -> u32
+    pub(crate) fn set_particles<I>(&mut self, particles: I, seed: u32, capacity: u32) -> u32
     where
         I: IntoIterator<Item = Particle<V>>,
         I::IntoIter: ExactSizeIterator,

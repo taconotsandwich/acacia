@@ -11,7 +11,7 @@
 ///
 /// The invoking module imports what the component's fields and signatures
 /// name: `AssetRef`, `Handle`, `ParticleEffect`, `ParticleSeedMode`,
-/// `ParticleFinishedAction`, `ParameterOverrides`, `Value`, `EmitterCore`,
+/// `ParticleFinishedAction`, `ParticleParameters`, `Value`, `EmitterCore`,
 /// `ParticleSystemState`, `ParticleBackend`, `ParticleStopBehavior`, `ParticleEmitParams`,
 /// `ParticleSystemComponent` and, for a CPU system, `Particle`,
 /// `ParticleDeathEvent` and `ParticleCollisionEvent`.
@@ -36,13 +36,13 @@ macro_rules! define_particle_system {
 
             /// Append every live particle, in world space, to `out` after
             /// clearing it.
-            pub fn read_particles(&self, out: &mut Vec<Particle<$vec>>) {
+            pub fn get_particles(&self, out: &mut Vec<Particle<$vec>>) {
                 out.clear();
                 out.extend(self.live_particles());
             }
 
             /// The live particles, in world space, one at a time: what
-            /// [`read_particles`](Self::read_particles) collects, with no
+            /// [`get_particles`](Self::get_particles) collects, with no
             /// buffer to fill.
             pub fn live_particles(&self) -> impl ExactSizeIterator<Item = Particle<$vec>> + '_ {
                 $crate::unstable::component_kit::system::live_particles(self)
@@ -57,18 +57,18 @@ macro_rules! define_particle_system {
             /// written colors, sizes and rotations become the particles' start
             /// values, which over-lifetime modifiers keep scaling. Returns how
             /// many were written.
-            pub fn write_particles(&mut self, particles: &[Particle<$vec>]) -> u32 {
-                self.write_particles_from(particles.iter().copied())
+            pub fn set_particles(&mut self, particles: &[Particle<$vec>]) -> u32 {
+                self.set_particles_from(particles.iter().copied())
             }
 
-            /// [`write_particles`](Self::write_particles) from an iterator,
+            /// [`set_particles`](Self::set_particles) from an iterator,
             /// so the particles need not be collected first.
-            pub fn write_particles_from<I>(&mut self, particles: I) -> u32
+            pub fn set_particles_from<I>(&mut self, particles: I) -> u32
             where
                 I: IntoIterator<Item = Particle<$vec>>,
                 I::IntoIter: ExactSizeIterator,
             {
-                $crate::unstable::component_kit::system::write_particles_from(self, particles)
+                $crate::unstable::component_kit::system::set_particles_from(self, particles)
             }
         }
     };
@@ -149,8 +149,8 @@ macro_rules! define_particle_system {
             pub finished_action: ParticleFinishedAction,
             /// This instance's values for the parameters its effect declares.
             /// Set them with [`set_parameter`](Self::set_parameter).
-            #[serde(default, skip_serializing_if = "ParameterOverrides::is_empty")]
-            pub parameters: ParameterOverrides,
+            #[serde(default, skip_serializing_if = "ParticleParameters::is_empty")]
+            pub parameters: ParticleParameters,
 
             /// Clock domain driving this emitter (`"game"` by default).
             #[serde(default = "default_clock")]
@@ -223,11 +223,11 @@ macro_rules! define_particle_system {
                 self.finished_action = fields.finished_action;
             }
 
-            fn parameters(&self) -> &ParameterOverrides {
+            fn parameters(&self) -> &ParticleParameters {
                 &self.parameters
             }
 
-            fn parameters_mut(&mut self) -> &mut ParameterOverrides {
+            fn parameters_mut(&mut self) -> &mut ParticleParameters {
                 &mut self.parameters
             }
 
@@ -235,7 +235,7 @@ macro_rules! define_particle_system {
                 &self.core
             }
 
-            fn parts_mut(&mut self) -> (&ParameterOverrides, &mut EmitterCore<$vec, $events>) {
+            fn parts_mut(&mut self) -> (&ParticleParameters, &mut EmitterCore<$vec, $events>) {
                 (&self.parameters, &mut self.core)
             }
         }
@@ -266,7 +266,7 @@ macro_rules! define_particle_system {
                     simulation_speed: 1.0,
                     sorting_order: 0,
                     finished_action: ParticleFinishedAction::None,
-                    parameters: ParameterOverrides::new(),
+                    parameters: ParticleParameters::new(),
                     clock: $crate::unstable::component_kit::ClockId::GAME,
                     core: $crate::unstable::component_kit::system::new_core(seed, auto_play),
                 }

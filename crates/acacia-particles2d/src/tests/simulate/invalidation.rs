@@ -36,10 +36,10 @@ macro_rules! unresolved_transition {
                 assert!(world.get_component::<$gpu>(gpu).unwrap().has_parameter("scale"));
                 {
                     let emitter = world.get_component_mut::<$cpu>(cpu).unwrap();
-                    assert_eq!(emitter.write_particles(&particles), 4);
+                    assert_eq!(emitter.set_particles(&particles), 4);
                     emitter.effect = AssetRef::new(unavailable);
                     assert_eq!(emitter.parameter("scale"), None, "changed reference is immediate");
-                    assert_eq!(emitter.write_particles(&particles), 0);
+                    assert_eq!(emitter.set_particles(&particles), 0);
                 }
                 world.get_component_mut::<$gpu>(gpu).unwrap().effect = AssetRef::new(unavailable);
                 update(&mut world);
@@ -48,7 +48,7 @@ macro_rules! unresolved_transition {
                     assert!(!emitter.has_parameter("scale"));
                     emitter.max_particles = 20;
                     assert_eq!(
-                        emitter.write_particles(&particles),
+                        emitter.set_particles(&particles),
                         0,
                         "override needs a resolved effect"
                     );
@@ -82,7 +82,7 @@ macro_rules! unresolved_transition {
             update(&mut world);
             {
                 let emitter = world.get_component_mut::<$cpu>(cpu).unwrap();
-                assert_eq!(emitter.write_particles(&particles), 2);
+                assert_eq!(emitter.set_particles(&particles), 2);
                 assert!(!emitter.has_parameter("scale"));
                 assert_eq!(emitter.parameter("next"), Some(Value::from_f32(5.0)));
             }

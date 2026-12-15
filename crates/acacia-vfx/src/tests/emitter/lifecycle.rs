@@ -23,7 +23,7 @@ fn step(emitter: &mut TestCpuSystem, effect: &ParticleEffect, dt: f32) {
 
 fn lifetimes(emitter: &TestCpuSystem) -> Vec<f32> {
     let mut particles = Vec::new();
-    emitter.read_particles(&mut particles);
+    emitter.get_particles(&mut particles);
     particles.iter().map(|particle| particle.lifetime).collect()
 }
 

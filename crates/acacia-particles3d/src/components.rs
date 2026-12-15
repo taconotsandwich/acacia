@@ -7,7 +7,7 @@ use acacia_vfx::unstable::component_kit::{
     EmitterCore, ParticleSystemComponent, ParticleSystemDescriptor, register_particle_system_descriptor,
 };
 use acacia_vfx::{
-    ParameterOverrides, Particle, ParticleBackend, ParticleEffect, ParticleEmitParams, ParticleFinishedAction,
+    Particle, ParticleBackend, ParticleEffect, ParticleEmitParams, ParticleFinishedAction, ParticleParameters,
     ParticleSeedMode, ParticleStopBehavior, ParticleSystemState,
 };
 

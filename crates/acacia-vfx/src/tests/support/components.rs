@@ -5,7 +5,7 @@ use glam::{Quat, Vec3};
 
 use crate::unstable::component_kit::{EmitterCore, ParticleSystemComponent};
 use crate::{
-    ParameterOverrides, Particle, ParticleBackend, ParticleEffect, ParticleEmitParams, ParticleFinishedAction,
+    Particle, ParticleBackend, ParticleEffect, ParticleEmitParams, ParticleFinishedAction, ParticleParameters,
     ParticleSeedMode, ParticleStopBehavior, ParticleSystemState,
 };
 
@@ -69,7 +69,7 @@ macro_rules! planar_fixture {
             pub(crate) max_particles: u32,
             pub(crate) sorting_order: i32,
             clock: acacia_core::ClockId,
-            parameters: ParameterOverrides,
+            parameters: ParticleParameters,
             core: EmitterCore<glam::Vec2, TestEvents>,
         }
 
@@ -81,7 +81,7 @@ macro_rules! planar_fixture {
                     max_particles: 0,
                     sorting_order: 0,
                     clock: acacia_core::ClockId::GAME,
-                    parameters: ParameterOverrides::default(),
+                    parameters: ParticleParameters::default(),
                     core: EmitterCore::default(),
                 }
             }
@@ -119,16 +119,16 @@ macro_rules! planar_fixture {
             fn finished_action(&self) -> ParticleFinishedAction {
                 ParticleFinishedAction::None
             }
-            fn parameters(&self) -> &ParameterOverrides {
+            fn parameters(&self) -> &ParticleParameters {
                 &self.parameters
             }
-            fn parameters_mut(&mut self) -> &mut ParameterOverrides {
+            fn parameters_mut(&mut self) -> &mut ParticleParameters {
                 &mut self.parameters
             }
             fn core(&self) -> &EmitterCore<Self::Vec, Self::Events> {
                 &self.core
             }
-            fn parts_mut(&mut self) -> (&ParameterOverrides, &mut EmitterCore<Self::Vec, Self::Events>) {
+            fn parts_mut(&mut self) -> (&ParticleParameters, &mut EmitterCore<Self::Vec, Self::Events>) {
                 (&self.parameters, &mut self.core)
             }
         }
