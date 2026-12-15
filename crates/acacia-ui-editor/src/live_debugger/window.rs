@@ -41,7 +41,7 @@ impl Default for UiLiveDebuggerWindow {
 
 #[editor_window(id = "acacia.ui.live_debugger", title = "UI Live Debugger", dock = "Right")]
 impl EditorWindow for UiLiveDebuggerWindow {
-    fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), String> {
+    fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         self.gui = Some(gui.clone());
         gui.load(DOCUMENT)?;
 
@@ -99,7 +99,7 @@ impl EditorWindow for UiLiveDebuggerWindow {
         Ok(())
     }
 
-    fn on_update(&mut self, _window: &WindowHandle) -> Result<(), String> {
+    fn on_update(&mut self, _window: &WindowHandle) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         let now = Instant::now();
         let due = self.force_refresh
             || self
@@ -113,17 +113,15 @@ impl EditorWindow for UiLiveDebuggerWindow {
 }
 
 impl UiLiveDebuggerWindow {
-    fn refresh_and_paint(&mut self) -> Result<(), String> {
+    fn refresh_and_paint(&mut self) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         let context = EditorContext::current()?;
-        self.model
-            .refresh(&|api, arguments| context.invoke(api, arguments))
-            .map_err(|error| error.to_string())?;
+        self.model.refresh(&|api, arguments| context.invoke(api, arguments))?;
         self.last_poll = Some(Instant::now());
         self.force_refresh = false;
         self.paint()
     }
 
-    fn paint(&mut self) -> Result<(), String> {
+    fn paint(&mut self) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         let Some(gui) = &self.gui else {
             return Ok(());
         };

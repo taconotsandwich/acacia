@@ -66,14 +66,14 @@ fn new_instances_do_not_claim_another_declarations_id() {
 }
 #[editor_window(fields = [value])]
 impl<T: 'static> EditorWindow for Runtime<T> {
-    fn on_enable(&mut self, window: &WindowHandle) -> Result<(), String> {
+    fn on_enable(&mut self, window: &WindowHandle) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         window
             .properties_mut()?
             .set_update_interval(Duration::from_millis(10))?;
         EditorContext::current()?.invoke("runtime.enabled", json!(self.value))?;
         Ok(())
     }
-    fn on_update(&mut self, _: &WindowHandle) -> Result<(), String> {
+    fn on_update(&mut self, _: &WindowHandle) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         self.value += 1;
         Ok(())
     }
@@ -193,7 +193,7 @@ thread_local! {
 pub(super) struct Retained;
 #[editor_window(id = "retained", instances = "Multiple")]
 impl EditorWindow for Retained {
-    fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), String> {
+    fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         KEPT.with(|kept| *kept.borrow_mut() = Some(gui.clone()));
         Ok(())
     }
@@ -281,7 +281,7 @@ thread_local! {
 struct Presence;
 #[editor_window(id = "presence", instances = "Multiple")]
 impl EditorWindow for Presence {
-    fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), String> {
+    fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         PRESENCE_GUI.with(|kept| *kept.borrow_mut() = Some(gui.clone()));
         Ok(())
     }
@@ -360,13 +360,14 @@ impl Drop for DropWindow {
 }
 #[editor_window(id = "drop.window")]
 impl EditorWindow for DropWindow {
-    fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), String> {
+    fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         let marker = ActionDrop(gui.clone());
         let cycle = gui.clone();
         gui.on_action("cycle", move |_, _, _| {
             let _keep = (&marker, &cycle);
             Ok(())
-        })
+        })?;
+        Ok(())
     }
 }
 #[test]
@@ -398,7 +399,12 @@ thread_local! {
 struct AssetWindow;
 #[editor_window(id = "asset.window", opens = [("Swatch", "acaciadata", 0)])]
 impl EditorWindow for AssetWindow {
-    fn on_asset_opened(&mut self, _window: &WindowHandle, asset: &str, path: &str) -> Result<(), String> {
+    fn on_asset_opened(
+        &mut self,
+        _window: &WindowHandle,
+        asset: &str,
+        path: &str,
+    ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         OPENED_ASSETS.with_borrow_mut(|opened| opened.push((asset.to_owned(), path.to_owned())));
         Ok(())
     }

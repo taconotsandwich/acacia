@@ -18,16 +18,19 @@ use crate::plugins::PluginScope;
 pub trait AssetPreviewProvider: 'static {
     /// Start previewing an asset. The editor holds one preview at a time and
     /// releases the last one first.
-    fn open(&mut self, request: &AssetPreviewRequest) -> Result<AssetPreviewAnswer, String>;
+    fn open(
+        &mut self,
+        request: &AssetPreviewRequest,
+    ) -> Result<AssetPreviewAnswer, Box<dyn std::error::Error + Send + Sync>>;
 
     /// Report how far the preview `request` has come, on each tick while it is
     /// pending.
-    fn poll(&mut self, request: u64) -> Result<AssetPreviewAnswer, String>;
+    fn poll(&mut self, request: u64) -> Result<AssetPreviewAnswer, Box<dyn std::error::Error + Send + Sync>>;
 
     /// Free what the preview `request` holds. The asset changed, the panel
     /// closed, the project closed or this code is reloading. It may have failed
     /// or been released already.
-    fn release(&mut self, request: u64) -> Result<(), String>;
+    fn release(&mut self, request: u64) -> Result<(), Box<dyn std::error::Error + Send + Sync>>;
 }
 
 #[doc(hidden)]
@@ -60,13 +63,17 @@ impl Previews {
                 "assetPreviewOpen" => {
                     let request = serde_json::from_value(arguments.clone())
                         .map_err(|error| format!("Invalid asset preview request: {error}"))?;
-                    serde_json::to_value(provider.open(&request)?).map_err(|error| error.to_string())
+                    serde_json::to_value(provider.open(&request).map_err(|error| error.to_string())?)
+                        .map_err(|error| error.to_string())
                 }
                 "assetPreviewPoll" => {
-                    serde_json::to_value(provider.poll(request_of(arguments)?)?).map_err(|error| error.to_string())
+                    serde_json::to_value(provider.poll(request_of(arguments)?).map_err(|error| error.to_string())?)
+                        .map_err(|error| error.to_string())
                 }
                 "assetPreviewRelease" => {
-                    provider.release(request_of(arguments)?)?;
+                    provider
+                        .release(request_of(arguments)?)
+                        .map_err(|error| error.to_string())?;
                     Ok(Value::Null)
                 }
                 _ => Err(format!("Unknown asset preview operation '{operation}'")),

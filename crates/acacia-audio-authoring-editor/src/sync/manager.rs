@@ -226,7 +226,7 @@ pub struct GameSyncWindow {
 
 #[editor_window(id = "acacia-audio.sync.game-syncs", title = "Game Syncs", category = "Audio")]
 impl EditorWindow for GameSyncWindow {
-    fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), String> {
+    fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         self.gui = Some(gui.clone());
         gui.load(DOCUMENT)?;
         let fields: [(&str, FormField); 6] = [
@@ -269,7 +269,7 @@ impl EditorWindow for GameSyncWindow {
         Ok(())
     }
 
-    fn on_update(&mut self, _window: &WindowHandle) -> Result<(), String> {
+    fn on_update(&mut self, _window: &WindowHandle) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         if self.project_changed.replace(false) {
             self.documents = None;
             self.stale = true;
@@ -282,7 +282,7 @@ impl EditorWindow for GameSyncWindow {
         Ok(())
     }
 
-    fn on_closed(&mut self, _window: &WindowHandle) -> Result<(), String> {
+    fn on_closed(&mut self, _window: &WindowHandle) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         let events = EditorContext::current()?.events;
         for id in self.subscriptions.drain(..) {
             events.unsubscribe(id);

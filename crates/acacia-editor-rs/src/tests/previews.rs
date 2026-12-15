@@ -37,13 +37,16 @@ impl Drop for Waves {
     order = 3
 )]
 impl AssetPreviewProvider for Waves {
-    fn open(&mut self, request: &AssetPreviewRequest) -> Result<AssetPreviewAnswer, String> {
+    fn open(
+        &mut self,
+        request: &AssetPreviewRequest,
+    ) -> Result<AssetPreviewAnswer, Box<dyn std::error::Error + Send + Sync>> {
         assert_eq!(request.project, "/project");
         assert_eq!(request.asset.path, "assets/kick.acaciadata");
         assert_eq!(request.asset.kind, "acacia.data");
         assert_eq!(request.asset.revision, "abc");
         match request.asset.id.as_str() {
-            "fails" => Err("no decoder".to_owned()),
+            "fails" => Err("no decoder".into()),
             "panics" => panic!("decoder panicked"),
             _ => {
                 assert_eq!(request.asset.data_type.as_deref(), Some("AudioClip"));
@@ -53,14 +56,14 @@ impl AssetPreviewProvider for Waves {
         }
     }
 
-    fn poll(&mut self, request: u64) -> Result<AssetPreviewAnswer, String> {
+    fn poll(&mut self, request: u64) -> Result<AssetPreviewAnswer, Box<dyn std::error::Error + Send + Sync>> {
         match self.opened {
             Some(opened) if opened == request => Ok(AssetPreviewAnswer::ready(request, "Kick", "48 kHz")),
-            _ => Err(format!("Nothing is open for {request}")),
+            _ => Err(format!("Nothing is open for {request}").into()),
         }
     }
 
-    fn release(&mut self, request: u64) -> Result<(), String> {
+    fn release(&mut self, request: u64) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         if self.opened == Some(request) {
             self.opened = None;
         }

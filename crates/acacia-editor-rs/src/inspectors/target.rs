@@ -2,7 +2,7 @@ use acacia_editor_protocol::field_path::{FieldPathSeg, parse_field_path};
 use serde::{Serialize, de::DeserializeOwned};
 use serde_json::{Value, json};
 
-type Fix = Box<dyn FnOnce(&mut InspectorTarget) -> Result<(), String>>;
+type Fix = Box<dyn FnOnce(&mut InspectorTarget) -> Result<(), Box<dyn std::error::Error + Send + Sync>>>;
 pub enum ValidationResult {
     Ok,
     Refuse { message: String, fix: Option<Fix> },

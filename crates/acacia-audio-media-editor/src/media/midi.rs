@@ -206,12 +206,10 @@ pub struct MidiSamplerWindow {
     opens = [("acacia.audio.midisampler", "acaciadata", 0)]
 )]
 impl EditorWindow for MidiSamplerWindow {
-    fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), String> {
+    fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         self.gui = Some(gui.clone());
         gui.load(HOME)?;
-        self.deck
-            .attach(gui, Some(HOME), |window| &mut window.deck)
-            .map_err(|error| error.to_string())?;
+        self.deck.attach(gui, Some(HOME), |window| &mut window.deck)?;
         on_field(gui, "midi-new-name", |window| &mut window.new_name)?;
         on_click(gui, "midi-new", Self::create_document)?;
         on_click(gui, "midi-load", Self::load)?;
@@ -247,24 +245,28 @@ impl EditorWindow for MidiSamplerWindow {
         on_field(gui, "midi-velocity", |window| &mut window.keyboard.velocity)?;
         on_field(gui, "midi-program-value", |window| &mut window.keyboard.program)?;
         on_field(gui, "midi-render-seconds", |window| &mut window.keyboard.seconds)?;
-        self.play_subscription = Some(follow_play(&self.playing).map_err(|error| error.to_string())?);
+        self.play_subscription = Some(follow_play(&self.playing)?);
         self.worker = Some(spawn_sampler(self.playing.clone())?);
         self.send(MidiCommand::Refresh);
         Ok(())
     }
 
-    fn on_asset_opened(&mut self, _window: &WindowHandle, asset: &str, path: &str) -> Result<(), String> {
+    fn on_asset_opened(
+        &mut self,
+        _window: &WindowHandle,
+        asset: &str,
+        path: &str,
+    ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         let gui = self.gui.clone().ok_or("The MIDI sampler window has no GUI")?;
-        self.deck
-            .open_asset(&gui, asset, path)
-            .map_err(|error| error.to_string())
+        self.deck.open_asset(&gui, asset, path)?;
+        Ok(())
     }
 
-    fn on_update(&mut self, window: &WindowHandle) -> Result<(), String> {
+    fn on_update(&mut self, window: &WindowHandle) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         let Some(gui) = self.gui.clone() else {
             return Ok(());
         };
-        self.deck.update(&gui, window).map_err(|error| error.to_string())?;
+        self.deck.update(&gui, window)?;
         self.follow_open_document();
         let status = self.status();
         let port = self.port.as_ref().map(|id| {
@@ -279,18 +281,19 @@ impl EditorWindow for MidiSamplerWindow {
         Ok(())
     }
 
-    fn save_changes(&mut self, window: &WindowHandle) -> Result<(), String> {
-        self.deck.save_changes().map_err(|error| error.to_string())?;
+    fn save_changes(&mut self, window: &WindowHandle) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+        self.deck.save_changes()?;
         window.properties_mut()?.has_unsaved_changes = self.deck.is_dirty();
         Ok(())
     }
 
-    fn on_closed(&mut self, _window: &WindowHandle) -> Result<(), String> {
+    fn on_closed(&mut self, _window: &WindowHandle) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         self.worker = None;
         if let Some(subscription) = self.play_subscription.take() {
             EditorContext::current()?.events.unsubscribe(subscription);
         }
-        self.deck.detach().map_err(|error| error.to_string())
+        self.deck.detach()?;
+        Ok(())
     }
 }
 

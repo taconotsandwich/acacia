@@ -111,14 +111,17 @@ impl SpatialTool {
     dimensions = ["2d", "3d"]
 )]
 impl EditorTool for SpatialTool {
-    fn on_pointer(&mut self, event: &ToolPointerEvent) -> Result<ToolResponse, String> {
+    fn on_pointer(
+        &mut self,
+        event: &ToolPointerEvent,
+    ) -> Result<ToolResponse, Box<dyn std::error::Error + Send + Sync>> {
         let Some(ray) = Ray::new(event.ray_origin, event.ray_direction) else {
             return Ok(ToolResponse::Ignored);
         };
         self.eye = Some(ray.origin());
         match event.phase {
             ToolPointerPhase::Move => Ok(ToolResponse::Ignored),
-            ToolPointerPhase::Down => self.take_handle(ray),
+            ToolPointerPhase::Down => Ok(self.take_handle(ray)?),
             ToolPointerPhase::Drag => {
                 let Some(grab) = &mut self.grab else {
                     return Ok(ToolResponse::Ignored);
@@ -139,7 +142,7 @@ impl EditorTool for SpatialTool {
         }
     }
 
-    fn on_draw(&mut self, draw: &mut ToolDrawContext) -> Result<(), String> {
+    fn on_draw(&mut self, draw: &mut ToolDrawContext) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         let Some(selected) = scene::selected()? else {
             return Ok(());
         };
@@ -175,7 +178,7 @@ impl EditorTool for SpatialTool {
         Ok(())
     }
 
-    fn on_will_be_deactivated(&mut self) -> Result<(), String> {
+    fn on_will_be_deactivated(&mut self) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         self.grab = None;
         Ok(())
     }

@@ -10,7 +10,7 @@ fn unloading() { log("unloading").unwrap(); }
 struct Acme;
 #[settings_page("Project/Acme", keywords = ["anvil"])]
 impl SettingsPage for Acme {
-    fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), String> {
+    fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         log(&format!("acme:create {}", self.get_value("grid/size")?))?;
         gui.load("assets/editor/Acme.html")?;
         gui.on_action("acme-apply", |page, gui, action| {
@@ -22,25 +22,26 @@ impl SettingsPage for Acme {
                 }
             }
             Ok(())
-        })
+        })?;
+        Ok(())
     }
-    fn on_deactivate(&mut self) -> Result<(), String> { log("acme:deactivate") }
+    fn on_deactivate(&mut self) -> Result<(), Box<dyn std::error::Error + Send + Sync>> { log("acme:deactivate")?; Ok(()) }
 }
 #[derive(Default)]
 struct Other;
 #[settings_page("Preferences/Other", scope = "user")]
 impl SettingsPage for Other {
-    fn create_gui(&mut self, _: &EditorGui<Self>) -> Result<(), String> { log("other:create") }
-    fn on_deactivate(&mut self) -> Result<(), String> { log("other:deactivate") }
+    fn create_gui(&mut self, _: &EditorGui<Self>) -> Result<(), Box<dyn std::error::Error + Send + Sync>> { log("other:create")?; Ok(()) }
+    fn on_deactivate(&mut self) -> Result<(), Box<dyn std::error::Error + Send + Sync>> { log("other:deactivate")?; Ok(()) }
 }
 
 #[derive(Default)]
 struct Broken;
 #[settings_page("Preferences/Broken")]
 impl SettingsPage for Broken {
-    fn create_gui(&mut self, _: &EditorGui<Self>) -> Result<(), String> {
+    fn create_gui(&mut self, _: &EditorGui<Self>) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         log("broken:create")?;
         Err("fixture settings GUI failed".into())
     }
-    fn on_deactivate(&mut self) -> Result<(), String> { log("broken:deactivate") }
+    fn on_deactivate(&mut self) -> Result<(), Box<dyn std::error::Error + Send + Sync>> { log("broken:deactivate")?; Ok(()) }
 }

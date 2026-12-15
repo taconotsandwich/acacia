@@ -21,7 +21,7 @@ pub fn restore_window<T: EditorWindow>(
     known: &[&str],
     read: impl for<'a> Fn(&mut T, &mut TreeReader<'a>, &'a Table, &mut usize) -> Result<(), TreeError>,
 ) -> Result<(), String> {
-    let before = window.capture_fields()?;
+    let before = window.capture_fields().map_err(|error| error.to_string())?;
     let apply = |window: &mut T, bytes: &[u8]| {
         acacia_tree::read_fields_with(bytes, LoadMode::Strict, known, |reader, table, found| {
             read(window, reader, table, found)

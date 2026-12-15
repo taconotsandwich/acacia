@@ -225,28 +225,34 @@ fn screen_size(pixels: f32) -> Result<(), String> {
 }
 
 pub trait EditorTool {
-    fn is_available(&self) -> Result<bool, String> {
+    fn is_available(&self) -> Result<bool, Box<dyn std::error::Error + Send + Sync>> {
         Ok(true)
     }
-    fn on_enable(&mut self) -> Result<(), String> {
+    fn on_enable(&mut self) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         Ok(())
     }
-    fn on_activated(&mut self) -> Result<(), String> {
+    fn on_activated(&mut self) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         Ok(())
     }
-    fn on_pointer(&mut self, _event: &ToolPointerEvent) -> Result<ToolResponse, String> {
+    fn on_pointer(
+        &mut self,
+        _event: &ToolPointerEvent,
+    ) -> Result<ToolResponse, Box<dyn std::error::Error + Send + Sync>> {
         Ok(ToolResponse::Ignored)
     }
-    fn on_key(&mut self, _event: &ToolKeyEvent) -> Result<ToolResponse, String> {
+    fn on_key(
+        &mut self,
+        _event: &ToolKeyEvent,
+    ) -> Result<ToolResponse, Box<dyn std::error::Error + Send + Sync>> {
         Ok(ToolResponse::Ignored)
     }
-    fn on_draw(&mut self, _draw: &mut ToolDrawContext) -> Result<(), String> {
+    fn on_draw(&mut self, _draw: &mut ToolDrawContext) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         Ok(())
     }
-    fn on_will_be_deactivated(&mut self) -> Result<(), String> {
+    fn on_will_be_deactivated(&mut self) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         Ok(())
     }
-    fn on_disable(&mut self) -> Result<(), String> {
+    fn on_disable(&mut self) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         Ok(())
     }
 }

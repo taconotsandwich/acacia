@@ -21,7 +21,7 @@ impl Drop for DropAction {
 struct Retiring;
 #[component_editor("tests.retiring")]
 impl ComponentEditor for Retiring {
-    fn create_inspector_gui(&self, gui: &InspectorGui<Self>) -> Result<(), String> {
+    fn create_inspector_gui(&self, gui: &InspectorGui<Self>) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         gui.load("editor/Retiring.html")?;
         let action = DropAction(gui.clone());
         gui.on_action("apply", move |_, _, _| {
@@ -31,7 +31,7 @@ impl ComponentEditor for Retiring {
         KEPT.with(|kept| *kept.borrow_mut() = Some(gui.clone()));
         Ok(())
     }
-    fn on_disable(&self) -> Result<(), String> {
+    fn on_disable(&self) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         Err("fixture disable failed".into())
     }
 }

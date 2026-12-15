@@ -78,7 +78,7 @@ pub(crate) fn paint<T: EditorWindow>(
 pub(crate) fn on_click<T: EditorWindow>(
     gui: &EditorGui<T>,
     element: String,
-    act: impl Fn(&mut T) -> Result<(), String> + 'static,
+    act: impl Fn(&mut T) -> Result<(), Box<dyn std::error::Error + Send + Sync>> + 'static,
 ) -> Result<(), String> {
     gui.on_action(&element, move |window, _, action| {
         if action.event.what() == (UiEventId::Click, UiEventPhase::End) {
@@ -119,7 +119,10 @@ impl<W: EditorWindow, M: InspectorModel> InspectorWindowCore<W, M> {
         }
     }
 
-    pub(crate) fn on_enable(window: &WindowHandle, interval: Duration) -> Result<(), String> {
+    pub(crate) fn on_enable(
+        window: &WindowHandle,
+        interval: Duration,
+    ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         window.properties_mut()?.set_update_interval(interval)?;
         Ok(())
     }
@@ -133,7 +136,7 @@ impl<W: EditorWindow, M: InspectorModel> InspectorWindowCore<W, M> {
         &mut self,
         act: impl FnOnce(&mut M, InspectorRoutes<'_>) -> Result<(), E>,
         render_lines: impl FnOnce(&M) -> Vec<(String, String)>,
-    ) -> Result<(), String> {
+    ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         let context = EditorContext::current()?;
         let routes = |route: &str, arguments: Value| {
             context
@@ -144,7 +147,10 @@ impl<W: EditorWindow, M: InspectorModel> InspectorWindowCore<W, M> {
             self.inspection.report_error(error.to_string());
         }
         match &self.gui {
-            Some(gui) => paint(gui, render_lines(&self.inspection), &mut self.painted),
+            Some(gui) => {
+                paint(gui, render_lines(&self.inspection), &mut self.painted)?;
+                Ok(())
+            }
             None => Ok(()),
         }
     }

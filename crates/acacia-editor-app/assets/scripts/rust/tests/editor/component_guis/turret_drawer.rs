@@ -7,7 +7,11 @@ use acacia_editor_rs::{
 struct RangeSlider;
 #[custom_field_drawer("script://GameAssembly/Game.RangeSliderAttribute")]
 impl FieldDrawer for RangeSlider {
-    fn create_field_gui(&mut self, gui: &EditorGui<Self>, field: &FieldHandle) -> Result<(), String> {
+    fn create_field_gui(
+        &mut self,
+        gui: &EditorGui<Self>,
+        field: &FieldHandle,
+    ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         if field.path() != "Count" || !field.has_argument("min") || field.get_value()? != PropertyValue::int(0) {
             return Err("The drawer did not receive its field and arguments".into());
         }
@@ -26,6 +30,7 @@ impl FieldDrawer for RangeSlider {
                 }
             }
             Ok(())
-        })
+        })?;
+        Ok(())
     }
 }

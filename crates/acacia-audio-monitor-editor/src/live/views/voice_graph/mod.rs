@@ -32,19 +32,19 @@ pub struct AudioVoiceGraphWindow {
 
 #[editor_window(id = "acacia-audio.voice-graph", title = "Audio Voice Graph", category = "Audio")]
 impl EditorWindow for AudioVoiceGraphWindow {
-    fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), String> {
+    fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         self.gui = Some(gui.clone());
-        self.live = Some(LiveLink::shared().map_err(|error| error.to_string())?);
+        self.live = Some(LiveLink::shared()?);
         gui.load(DOCUMENT)?;
         gui.on_action("voice-graph-voice", |window, _, action| {
-            if let Some(text) = action_text(&action).map_err(|error| error.to_string())? {
+            if let Some(text) = action_text(&action)? {
                 window.view.voice_field = text;
                 window.refresh.hurry();
             }
             Ok(())
         })?;
         gui.on_action("voice-graph-listener", |window, _, action| {
-            if let Some(text) = action_text(&action).map_err(|error| error.to_string())? {
+            if let Some(text) = action_text(&action)? {
                 window.view.listener_field = text;
                 window.refresh.hurry();
             }
@@ -60,10 +60,11 @@ impl EditorWindow for AudioVoiceGraphWindow {
             };
             window.refresh.hurry();
             Ok(())
-        })
+        })?;
+        Ok(())
     }
 
-    fn on_update(&mut self, _window: &WindowHandle) -> Result<(), String> {
+    fn on_update(&mut self, _window: &WindowHandle) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         let now = Instant::now();
         if let Some(live) = &mut self.live {
             live.update();
@@ -76,22 +77,21 @@ impl EditorWindow for AudioVoiceGraphWindow {
             return Ok(());
         };
         let text = self.view.text();
-        self.shown
-            .write(
-                &gui,
-                &[
-                    ("voice_graph_status", &text.status),
-                    ("voice_graph_windows", &text.windows),
-                    ("voice_graph_voices", &text.voices),
-                    ("voice_graph_listeners", &text.listeners),
-                    ("voice_graph_debugger_status", &self.debugger_status),
-                    ("voice_graph_reverb_sends", &text.reverb_sends),
-                ],
-            )
-            .map_err(|error| error.to_string())
+        self.shown.write(
+            &gui,
+            &[
+                ("voice_graph_status", &text.status),
+                ("voice_graph_windows", &text.windows),
+                ("voice_graph_voices", &text.voices),
+                ("voice_graph_listeners", &text.listeners),
+                ("voice_graph_debugger_status", &self.debugger_status),
+                ("voice_graph_reverb_sends", &text.reverb_sends),
+            ],
+        )?;
+        Ok(())
     }
 
-    fn on_closed(&mut self, _window: &WindowHandle) -> Result<(), String> {
+    fn on_closed(&mut self, _window: &WindowHandle) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         self.live = None;
         Ok(())
     }

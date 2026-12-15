@@ -3,7 +3,10 @@ use acacia_editor_protocol::assets::{AssetChangeEvent, AssetChangeKind, AssetCha
 use serde::Deserialize;
 
 pub trait AssetPostprocessor {
-    fn on_postprocess_all_assets(&mut self, _changes: &AssetChanges<'_>) -> Result<(), String> {
+    fn on_postprocess_all_assets(
+        &mut self,
+        _changes: &AssetChanges<'_>,
+    ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         Ok(())
     }
 }
@@ -38,6 +41,8 @@ impl Change {
 pub fn run_asset_postprocessor<T: AssetPostprocessor + Default>(arguments: &str) -> Result<String, String> {
     let changes: Vec<Change> = serde_json::from_str(arguments).map_err(|error| error.to_string())?;
     let events = changes.iter().map(Change::event).collect::<Result<Vec<_>, _>>()?;
-    T::default().on_postprocess_all_assets(&AssetChanges { changes: &events })?;
+    T::default()
+        .on_postprocess_all_assets(&AssetChanges { changes: &events })
+        .map_err(|error| error.to_string())?;
     Ok(String::new())
 }

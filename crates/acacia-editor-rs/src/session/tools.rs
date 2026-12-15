@@ -25,13 +25,16 @@ struct State {
 #[derive(Default)]
 pub(super) struct Tools(RefCell<State>);
 
-fn call<T>(entry: &Entry, callback: impl FnOnce(&mut dyn EditorTool) -> Result<T, String>) -> Result<T, String> {
+fn call<T>(
+    entry: &Entry,
+    callback: impl FnOnce(&mut dyn EditorTool) -> Result<T, Box<dyn std::error::Error + Send + Sync>>,
+) -> Result<T, String> {
     catch_callback(|| {
         let mut tool = entry
             .tool
             .try_borrow_mut()
             .map_err(|_| format!("Editor tool '{}' is already in a callback", entry.id))?;
-        callback(tool.as_mut())
+        callback(tool.as_mut()).map_err(|error| error.to_string())
     })
 }
 
@@ -67,7 +70,7 @@ impl Tools {
             }
             let created = catch_callback(|| {
                 let mut tool = (factory.create)();
-                tool.on_enable()?;
+                tool.on_enable().map_err(|error| error.to_string())?;
                 Ok(Entry {
                     id: factory.id,
                     tool: Rc::new(RefCell::new(tool)),

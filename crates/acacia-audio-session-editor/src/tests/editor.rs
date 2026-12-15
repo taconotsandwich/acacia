@@ -47,7 +47,7 @@ pub(crate) struct PanelWindow;
 
 #[editor_window(id = "tests.audio-editor.panel")]
 impl EditorWindow for PanelWindow {
-    fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), String> {
+    fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         GUI.set(Some(gui.clone()));
         Ok(())
     }

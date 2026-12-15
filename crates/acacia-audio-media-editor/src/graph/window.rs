@@ -46,17 +46,17 @@ pub struct AudioGraphWindow {
 
 #[editor_window(id = "acacia-audio.graph", title = "Audio Graph", category = "Audio")]
 impl EditorWindow for AudioGraphWindow {
-    fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), String> {
+    fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         self.gui = Some(gui.clone());
         gui.load(DOCUMENT)?;
         gui.on_action(NEW_NAME, |window, _, action| {
-            if let Some(text) = action_text(&action).map_err(|error| error.to_string())? {
+            if let Some(text) = action_text(&action)? {
                 window.new_name = text;
             }
             Ok(())
         })?;
         gui.on_action(CLIP_PATH, |window, _, action| {
-            if let Some(text) = action_text(&action).map_err(|error| error.to_string())? {
+            if let Some(text) = action_text(&action)? {
                 window.clip_path = text;
             }
             Ok(())
@@ -71,10 +71,11 @@ impl EditorWindow for AudioGraphWindow {
         button(gui, AUDITION_STOP, |window| {
             window.following = None;
             Ok(())
-        })
+        })?;
+        Ok(())
     }
 
-    fn on_update(&mut self, _window: &WindowHandle) -> Result<(), String> {
+    fn on_update(&mut self, _window: &WindowHandle) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         if let Some(gui) = self.gui.clone() {
             self.follow_open_graph();
             // A window that is not presenting has nowhere to say it.
@@ -83,7 +84,7 @@ impl EditorWindow for AudioGraphWindow {
         Ok(())
     }
 
-    fn on_closed(&mut self, _window: &WindowHandle) -> Result<(), String> {
+    fn on_closed(&mut self, _window: &WindowHandle) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         self.following = None;
         Ok(())
     }
@@ -147,7 +148,8 @@ fn button(
             return Ok(());
         }
         let message = run(window).err().unwrap_or_default();
-        show(gui, STATUS, &message)
+        show(gui, STATUS, &message)?;
+        Ok(())
     })
 }
 

@@ -36,7 +36,7 @@ pub struct AudioAnalysisWindow {
 impl AudioAnalysisWindow {
     fn bind_field(gui: &EditorGui<Self>, id: &str, field: fn(&mut AnalysisView) -> &mut String) -> Result<(), String> {
         gui.on_action(id, move |window, _, action| {
-            if let Some(text) = action_text(&action).map_err(|error| error.to_string())? {
+            if let Some(text) = action_text(&action)? {
                 *field(&mut window.view) = text;
             }
             Ok(())
@@ -87,11 +87,11 @@ impl AudioAnalysisWindow {
 
 #[editor_window(id = "acacia-audio.analysis", title = "Audio Analysis", category = "Audio")]
 impl EditorWindow for AudioAnalysisWindow {
-    fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), String> {
+    fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         self.gui = Some(gui.clone());
         let context = EditorContext::current()?;
         self.project = context.project_root().map(ToOwned::to_owned);
-        self.live = Some(LiveLink::shared().map_err(|error| error.to_string())?);
+        self.live = Some(LiveLink::shared()?);
         gui.load(DOCUMENT)?;
         Self::bind_field(gui, "analysis-bus", |view| &mut view.bus_field)?;
         Self::bind_field(gui, "analysis-clip", |view| &mut view.clip_field)?;
@@ -104,10 +104,11 @@ impl EditorWindow for AudioAnalysisWindow {
         Self::bind_click(gui, "analysis-read-clip", Self::read_clip)?;
         Self::bind_click(gui, "analysis-reset", Self::reset)?;
         Self::bind_click(gui, "analysis-stop", Self::stop)?;
-        Self::bind_click(gui, "analysis-units", Self::toggle_units)
+        Self::bind_click(gui, "analysis-units", Self::toggle_units)?;
+        Ok(())
     }
 
-    fn on_update(&mut self, _window: &WindowHandle) -> Result<(), String> {
+    fn on_update(&mut self, _window: &WindowHandle) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         let now = Instant::now();
         if let Some(live) = &mut self.live {
             live.update();
@@ -120,22 +121,21 @@ impl EditorWindow for AudioAnalysisWindow {
             return Ok(());
         };
         let text = self.view.text(now);
-        self.shown
-            .write(
-                &gui,
-                &[
-                    ("analysis_status", &text.status),
-                    ("analysis_buses", &text.buses),
-                    ("analysis_levels", &text.levels),
-                    ("analysis_loudness", &text.loudness),
-                    ("analysis_spectrum", &text.spectrum),
-                    ("analysis_graph", &text.graph),
-                ],
-            )
-            .map_err(|error| error.to_string())
+        self.shown.write(
+            &gui,
+            &[
+                ("analysis_status", &text.status),
+                ("analysis_buses", &text.buses),
+                ("analysis_levels", &text.levels),
+                ("analysis_loudness", &text.loudness),
+                ("analysis_spectrum", &text.spectrum),
+                ("analysis_graph", &text.graph),
+            ],
+        )?;
+        Ok(())
     }
 
-    fn on_closed(&mut self, _window: &WindowHandle) -> Result<(), String> {
+    fn on_closed(&mut self, _window: &WindowHandle) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         if let Some(live) = &mut self.live {
             // Best effort: the link goes with the last window that holds it.
             self.view.stop(live);

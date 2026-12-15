@@ -59,7 +59,7 @@ impl<T: ComponentEditor> InspectorGui<T> {
     pub fn on_action(
         &self,
         element: &str,
-        handler: impl Fn(&T, &Self, UiActionEvent<'_>) -> Result<(), String> + 'static,
+        handler: impl Fn(&T, &Self, UiActionEvent<'_>) -> Result<(), Box<dyn std::error::Error + Send + Sync>> + 'static,
     ) -> Result<(), String> {
         let gui = self.clone();
         self.gui
@@ -73,7 +73,9 @@ pub(super) struct ComponentGui<T: ComponentEditor> {
 }
 impl<T: ComponentEditor> InspectorGuiInstance for ComponentGui<T> {
     fn create(&mut self) -> Result<(), String> {
-        self.value.create_inspector_gui(&self.gui)
+        self.value
+            .create_inspector_gui(&self.gui)
+            .map_err(|error| error.to_string())
     }
     fn action(&mut self, action: UiActionEvent<'_>) -> Result<(), String> {
         self.gui.gui.dispatch(&mut self.value.clone(), action)

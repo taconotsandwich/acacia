@@ -123,7 +123,8 @@ pub fn bind_curve<T, D>(
     gui: &EditorGui<T>,
     surface: &CurveSurface,
     editor: fn(&mut T) -> &mut CurveEditor<D>,
-    commit: impl Fn(&mut T, &EditorGui<T>, &CurveEdit<D::Interpolation>) -> Result<(), String> + 'static,
+    commit: impl Fn(&mut T, &EditorGui<T>, &CurveEdit<D::Interpolation>) -> Result<(), Box<dyn std::error::Error + Send + Sync>>
+        + 'static,
 ) -> Result<(), String>
 where
     T: 'static,
@@ -131,18 +132,20 @@ where
 {
     let (id, capacity) = (surface.id.as_str(), surface.capacity);
     let commit = Rc::new(commit);
-    let finish =
-        move |window: &mut T, gui: &EditorGui<T>, edit: Option<CurveEdit<D::Interpolation>>| -> Result<(), String> {
-            let written = edit.map_or(Ok(()), |edit| {
-                commit(window, gui, &edit).inspect_err(|_| {
-                    let _ = editor(window).set_points(edit.previous.clone());
-                })
-            });
-            if let Some(presentation) = gui.presentation()? {
-                editor(window).present(&presentation)?;
-            }
-            written
-        };
+    let finish = move |window: &mut T,
+                       gui: &EditorGui<T>,
+                       edit: Option<CurveEdit<D::Interpolation>>|
+          -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+        let written = edit.map_or(Ok(()), |edit| {
+            commit(window, gui, &edit).inspect_err(|_| {
+                let _ = editor(window).set_points(edit.previous.clone());
+            })
+        });
+        if let Some(presentation) = gui.presentation()? {
+            editor(window).present(&presentation)?;
+        }
+        written
+    };
     for index in 0..capacity {
         let finish = finish.clone();
         gui.on_action(

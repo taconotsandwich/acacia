@@ -51,18 +51,18 @@ pub struct AudioBanksWindow {
 
 #[editor_window(id = "acacia-audio.banks", title = "Audio Banks", category = "Audio")]
 impl EditorWindow for AudioBanksWindow {
-    fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), String> {
+    fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         self.gui = Some(gui.clone());
         gui.load(DOCUMENT)?;
         gui.on_action(GROUP, |window, _, action| {
-            if let Some(text) = action_text(&action).map_err(|error| error.to_string())? {
+            if let Some(text) = action_text(&action)? {
                 window.group = text.trim().to_owned();
                 window.stale = true;
             }
             Ok(())
         })?;
         gui.on_action(BYTES, |window, _, action| {
-            if let Some(text) = action_text(&action).map_err(|error| error.to_string())? {
+            if let Some(text) = action_text(&action)? {
                 window.bytes = text;
             }
             Ok(())
@@ -118,12 +118,12 @@ impl EditorWindow for AudioBanksWindow {
                 .events
                 .subscribe(EditorEventKind::AssetsChanged, move |_| changed.set(true))?,
         );
-        self.live = Some(LiveLink::shared().map_err(|error| error.to_string())?);
+        self.live = Some(LiveLink::shared()?);
         self.project_changed.set(true);
         Ok(())
     }
 
-    fn on_update(&mut self, _window: &WindowHandle) -> Result<(), String> {
+    fn on_update(&mut self, _window: &WindowHandle) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         let Some(gui) = self.gui.clone() else {
             return Ok(());
         };
@@ -141,7 +141,7 @@ impl EditorWindow for AudioBanksWindow {
         Ok(())
     }
 
-    fn on_closed(&mut self, _window: &WindowHandle) -> Result<(), String> {
+    fn on_closed(&mut self, _window: &WindowHandle) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         self.live = None;
         if let Some(subscription) = self.subscription.take() {
             EditorContext::current()?.events.unsubscribe(subscription);
@@ -234,7 +234,8 @@ fn button(
         }
         window.message = run(window).err().unwrap_or_default();
         window.stale = true;
-        window.present(gui)
+        window.present(gui)?;
+        Ok(())
     })
 }
 

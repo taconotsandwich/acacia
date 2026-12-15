@@ -59,7 +59,10 @@ struct Grab3D {
     dimensions = ["2d"]
 )]
 impl EditorTool for ZoneTool2D {
-    fn on_pointer(&mut self, event: &ToolPointerEvent) -> Result<ToolResponse, String> {
+    fn on_pointer(
+        &mut self,
+        event: &ToolPointerEvent,
+    ) -> Result<ToolResponse, Box<dyn std::error::Error + Send + Sync>> {
         let Some(ray) = picking_ray(event.ray_origin, event.ray_direction) else {
             return Ok(ToolResponse::Ignored);
         };
@@ -115,7 +118,7 @@ impl EditorTool for ZoneTool2D {
         }
     }
 
-    fn on_draw(&mut self, draw: &mut ToolDrawContext) -> Result<(), String> {
+    fn on_draw(&mut self, draw: &mut ToolDrawContext) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         let (shape, pos, rot, scale, blend) = if let Some(grab) = &self.grab {
             (
                 grab.preview_shape.clone(),
@@ -150,7 +153,7 @@ impl EditorTool for ZoneTool2D {
         Ok(())
     }
 
-    fn on_will_be_deactivated(&mut self) -> Result<(), String> {
+    fn on_will_be_deactivated(&mut self) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         self.grab = None;
         Ok(())
     }
@@ -163,7 +166,10 @@ impl EditorTool for ZoneTool2D {
     dimensions = ["3d"]
 )]
 impl EditorTool for ZoneTool3D {
-    fn on_pointer(&mut self, event: &ToolPointerEvent) -> Result<ToolResponse, String> {
+    fn on_pointer(
+        &mut self,
+        event: &ToolPointerEvent,
+    ) -> Result<ToolResponse, Box<dyn std::error::Error + Send + Sync>> {
         let Some(ray) = picking_ray(event.ray_origin, event.ray_direction) else {
             return Ok(ToolResponse::Ignored);
         };
@@ -217,7 +223,7 @@ impl EditorTool for ZoneTool3D {
         }
     }
 
-    fn on_draw(&mut self, draw: &mut ToolDrawContext) -> Result<(), String> {
+    fn on_draw(&mut self, draw: &mut ToolDrawContext) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         let (shape, pos, rot, scale, blend) = if let Some(grab) = &self.grab {
             (
                 grab.preview_shape.clone(),
@@ -248,7 +254,7 @@ impl EditorTool for ZoneTool3D {
         Ok(())
     }
 
-    fn on_will_be_deactivated(&mut self) -> Result<(), String> {
+    fn on_will_be_deactivated(&mut self) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         self.grab = None;
         Ok(())
     }

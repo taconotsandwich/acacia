@@ -11,15 +11,16 @@ struct Palette {
 
 #[editor_window(id = "fixture.palette", title = "Palette", category = "Tools", dock = "Right", instances = "Multiple", opens = [("PaletteSwatch", "acaciadata", 0)], fields = [applied])]
 impl EditorWindow for Palette {
-    fn on_focus(&mut self, window: &WindowHandle) -> Result<(), String> {
-        window.repaint()
+    fn on_focus(&mut self, window: &WindowHandle) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+        window.repaint()?;
+        Ok(())
     }
     fn on_asset_opened(
         &mut self,
         window: &WindowHandle,
         asset: &str,
         path: &str,
-    ) -> Result<(), String> {
+    ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         let gui = self.gui.as_ref().ok_or("The palette has no GUI")?;
         gui.load(&path.replace(".acaciadata", ".html"))?;
         window.repaint()?;
@@ -31,7 +32,7 @@ impl EditorWindow for Palette {
         }
         Ok(())
     }
-    fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), String> {
+    fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         self.gui = Some(gui.clone());
         gui.load("assets/editor/Palette.html")?;
         gui.on_action("palette-apply", |window, gui, action| {
@@ -55,6 +56,7 @@ impl EditorWindow for Palette {
                 EditorWindows::open_new::<Palette>()?;
             }
             Ok(())
-        })
+        })?;
+        Ok(())
     }
 }

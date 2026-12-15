@@ -14,7 +14,7 @@ const SHARED: &str = "tests.shared";
 const SHARED_ATTRIBUTE: &str = "script://Tests/SharedAttribute";
 const GET_VALUE: &str = "Acacia.Editor.Inspection.Inspector.GetValue";
 
-fn heard(value: Value) -> Result<(), String> {
+fn heard(value: Value) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     EditorContext::current()?.invoke("inspector.multi", value)?;
     Ok(())
 }
@@ -26,13 +26,13 @@ impl ComponentEditor for Shared {
     fn supports_multi_edit(&self) -> bool {
         true
     }
-    fn on_enable(&self) -> Result<(), String> {
+    fn on_enable(&self) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         heard(json!("enable"))
     }
-    fn on_disable(&self) -> Result<(), String> {
+    fn on_disable(&self) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         heard(json!("disable"))
     }
-    fn create_inspector_gui(&self, gui: &InspectorGui<Self>) -> Result<(), String> {
+    fn create_inspector_gui(&self, gui: &InspectorGui<Self>) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         heard(json!(["gui", gui.node(), gui.nodes()]))
     }
 }
@@ -44,14 +44,19 @@ impl FieldDrawer for SharedDrawer {
     fn supports_multi_edit(&self) -> bool {
         true
     }
-    fn create_field_gui(&mut self, _: &EditorGui<Self>, field: &FieldHandle) -> Result<(), String> {
+    fn create_field_gui(
+        &mut self,
+        _: &EditorGui<Self>,
+        field: &FieldHandle,
+    ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         heard(json!([
             "drawer",
             field.node(),
             field.nodes(),
             field.has_multiple_values()?
         ]))?;
-        field.set_value(PropertyValue::int(4))
+        field.set_value(PropertyValue::int(4))?;
+        Ok(())
     }
 }
 

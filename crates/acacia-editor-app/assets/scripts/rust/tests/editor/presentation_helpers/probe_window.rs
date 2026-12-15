@@ -31,7 +31,7 @@ struct PresentationProbe;
     instances = "Multiple"
 )]
 impl EditorWindow for PresentationProbe {
-    fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), String> {
+    fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         gui.load("assets/editor/Probe.html")?;
         gui.on_action("probe-apply", |_, gui, action| {
             if action.event.what() != (UiEventId::Click, UiEventPhase::End) {
@@ -113,6 +113,7 @@ impl EditorWindow for PresentationProbe {
                 ],
             )?;
             Ok(())
-        })
+        })?;
+        Ok(())
     }
 }

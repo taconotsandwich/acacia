@@ -6,13 +6,16 @@ use acacia_editor_rs::{
 struct Waves;
 #[asset_preview_provider("fixture.wave", data_types = [" Wave"])]
 impl AssetPreviewProvider for Waves {
-    fn open(&mut self, request: &AssetPreviewRequest) -> Result<AssetPreviewAnswer, String> {
+    fn open(
+        &mut self,
+        request: &AssetPreviewRequest,
+    ) -> Result<AssetPreviewAnswer, Box<dyn std::error::Error + Send + Sync>> {
         Ok(AssetPreviewAnswer::pending(request.request))
     }
-    fn poll(&mut self, request: u64) -> Result<AssetPreviewAnswer, String> {
+    fn poll(&mut self, request: u64) -> Result<AssetPreviewAnswer, Box<dyn std::error::Error + Send + Sync>> {
         Ok(AssetPreviewAnswer::pending(request))
     }
-    fn release(&mut self, _request: u64) -> Result<(), String> {
+    fn release(&mut self, _request: u64) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         Ok(())
     }
 }

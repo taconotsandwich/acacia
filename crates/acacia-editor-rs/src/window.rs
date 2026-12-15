@@ -54,66 +54,88 @@ impl WindowProperties {
 pub trait EditorWindow: Sized + 'static {
     #[doc(hidden)]
     const HAS_UPDATE: bool = false;
-    fn on_enable(&mut self, _window: &WindowHandle) -> Result<(), String> {
+    fn on_enable(&mut self, _window: &WindowHandle) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         Ok(())
     }
-    fn create_gui(&mut self, _gui: &EditorGui<Self>) -> Result<(), String> {
+    fn create_gui(&mut self, _gui: &EditorGui<Self>) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         Ok(())
     }
-    fn on_disable(&mut self, _window: &WindowHandle) -> Result<(), String> {
+    fn on_disable(&mut self, _window: &WindowHandle) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         Ok(())
     }
-    fn on_update(&mut self, _window: &WindowHandle) -> Result<(), String> {
+    fn on_update(&mut self, _window: &WindowHandle) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         Ok(())
     }
-    fn on_focus(&mut self, _window: &WindowHandle) -> Result<(), String> {
+    fn on_focus(&mut self, _window: &WindowHandle) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         Ok(())
     }
-    fn on_lost_focus(&mut self, _window: &WindowHandle) -> Result<(), String> {
+    fn on_lost_focus(&mut self, _window: &WindowHandle) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         Ok(())
     }
-    fn on_selection_changed(&mut self, _window: &WindowHandle) -> Result<(), String> {
+    fn on_selection_changed(
+        &mut self,
+        _window: &WindowHandle,
+    ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         Ok(())
     }
-    fn on_hierarchy_changed(&mut self, _window: &WindowHandle) -> Result<(), String> {
+    fn on_hierarchy_changed(
+        &mut self,
+        _window: &WindowHandle,
+    ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         Ok(())
     }
-    fn on_project_changed(&mut self, _window: &WindowHandle) -> Result<(), String> {
+    fn on_project_changed(
+        &mut self,
+        _window: &WindowHandle,
+    ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         Ok(())
     }
-    fn on_became_visible(&mut self, _window: &WindowHandle) -> Result<(), String> {
+    fn on_became_visible(&mut self, _window: &WindowHandle) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         Ok(())
     }
-    fn on_became_invisible(&mut self, _window: &WindowHandle) -> Result<(), String> {
+    fn on_became_invisible(
+        &mut self,
+        _window: &WindowHandle,
+    ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         Ok(())
     }
     /// The asset browser opened an asset this window declares in `opens`:
     /// its id and its project-relative path. A window opened for the asset
     /// has run `create_gui`, but its document is not mounted yet.
-    fn on_asset_opened(&mut self, _window: &WindowHandle, _asset: &str, _path: &str) -> Result<(), String> {
+    fn on_asset_opened(
+        &mut self,
+        _window: &WindowHandle,
+        _asset: &str,
+        _path: &str,
+    ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         Ok(())
     }
     fn save_changes_message(&self) -> String {
         "Save your changes before closing?".into()
     }
-    fn save_changes(&mut self, window: &WindowHandle) -> Result<(), String> {
+    fn save_changes(&mut self, window: &WindowHandle) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         window.properties_mut()?.has_unsaved_changes = false;
         Ok(())
     }
-    fn discard_changes(&mut self, window: &WindowHandle) -> Result<(), String> {
+    fn discard_changes(&mut self, window: &WindowHandle) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         window.properties_mut()?.has_unsaved_changes = false;
         Ok(())
     }
-    fn on_closed(&mut self, _window: &WindowHandle) -> Result<(), String> {
+    fn on_closed(&mut self, _window: &WindowHandle) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         Ok(())
     }
     #[doc(hidden)]
-    fn capture_fields(&mut self) -> Result<Vec<u8>, String> {
-        crate::window_state::capture_window(|_, _| Ok(()))
+    fn capture_fields(&mut self) -> Result<Vec<u8>, Box<dyn std::error::Error + Send + Sync>> {
+        Ok(crate::window_state::capture_window(|_, _| Ok(()))?)
     }
     #[doc(hidden)]
-    fn restore_fields(&mut self, fields: &[u8]) -> Result<(), String> {
-        crate::window_state::restore_window(self, fields, &[], |_, _, _, _| Ok(()))
+    fn restore_fields(&mut self, fields: &[u8]) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+        Ok(crate::window_state::restore_window(
+            self,
+            fields,
+            &[],
+            |_, _, _, _| Ok(()),
+        )?)
     }
 }
 
@@ -197,7 +219,7 @@ struct Instance<T: EditorWindow> {
 impl<T: EditorWindow> WindowInstance for Instance<T> {
     fn invoke(&mut self, callback: &str) -> Result<(), String> {
         let window = self.gui.window();
-        match callback {
+        let result = match callback {
             "enable" => self.value.on_enable(window),
             "gui" => self.value.create_gui(&self.gui),
             "disable" => self.value.on_disable(window),
@@ -212,20 +234,23 @@ impl<T: EditorWindow> WindowInstance for Instance<T> {
             "save" => self.value.save_changes(window),
             "discard" => self.value.discard_changes(window),
             "closed" => self.value.on_closed(window),
-            _ => Err("Unknown editor window callback".into()),
-        }
+            _ => return Err("Unknown editor window callback".into()),
+        };
+        result.map_err(|error| error.to_string())
     }
     fn asset_opened(&mut self, asset: &str, path: &str) -> Result<(), String> {
-        self.value.on_asset_opened(self.gui.window(), asset, path)
+        self.value
+            .on_asset_opened(self.gui.window(), asset, path)
+            .map_err(|error| error.to_string())
     }
     fn action(&mut self, action: UiActionEvent<'_>) -> Result<(), String> {
         self.gui.dispatch(&mut self.value, action)
     }
     fn capture(&mut self) -> Result<Vec<u8>, String> {
-        self.value.capture_fields()
+        self.value.capture_fields().map_err(|error| error.to_string())
     }
     fn restore(&mut self, value: &[u8]) -> Result<(), String> {
-        self.value.restore_fields(value)
+        self.value.restore_fields(value).map_err(|error| error.to_string())
     }
     fn close_message(&self) -> String {
         self.value.save_changes_message()

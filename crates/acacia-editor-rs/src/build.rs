@@ -10,10 +10,16 @@ pub use acacia_editor_protocol::build::{
 use acacia_editor_protocol::routes::api;
 
 pub trait BuildProcessor {
-    fn on_preprocess_build(&mut self, _profile: &BuildProfile) -> Result<(), String> {
+    fn on_preprocess_build(
+        &mut self,
+        _profile: &BuildProfile,
+    ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         Ok(())
     }
-    fn on_postprocess_build(&mut self, _report: &BuildReport) -> Result<(), String> {
+    fn on_postprocess_build(
+        &mut self,
+        _report: &BuildReport,
+    ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         Ok(())
     }
 }
@@ -90,7 +96,9 @@ pub fn run_preprocessor<T: BuildProcessor + Default>(arguments: &str) -> Result<
         build: NativeBuild,
     }
     let request: Request = serde_json::from_str(arguments).map_err(|error| error.to_string())?;
-    T::default().on_preprocess_build(&request.build.profile()?)?;
+    T::default()
+        .on_preprocess_build(&request.build.profile()?)
+        .map_err(|error| error.to_string())?;
     Ok(String::new())
 }
 
@@ -118,6 +126,8 @@ pub fn run_postprocessor<T: BuildProcessor + Default>(arguments: &str) -> Result
         stages: Vec::new(),
         bundle_size: None,
     };
-    T::default().on_postprocess_build(&report)?;
+    T::default()
+        .on_postprocess_build(&report)
+        .map_err(|error| error.to_string())?;
     Ok(String::new())
 }

@@ -38,7 +38,8 @@ impl GuiState {
     }
 }
 
-type ActionHandler<T> = Rc<dyn Fn(&mut T, &EditorGui<T>, UiActionEvent<'_>) -> Result<(), String>>;
+type ActionHandler<T> =
+    Rc<dyn Fn(&mut T, &EditorGui<T>, UiActionEvent<'_>) -> Result<(), Box<dyn std::error::Error + Send + Sync>>>;
 type Handlers<T> = Rc<RefCell<Vec<(String, ActionHandler<T>)>>>;
 
 pub struct EditorGui<T: 'static> {
@@ -116,7 +117,8 @@ impl<T: 'static> EditorGui<T> {
     pub fn on_action(
         &self,
         element: &str,
-        handler: impl Fn(&mut T, &EditorGui<T>, UiActionEvent<'_>) -> Result<(), String> + 'static,
+        handler: impl Fn(&mut T, &EditorGui<T>, UiActionEvent<'_>) -> Result<(), Box<dyn std::error::Error + Send + Sync>>
+            + 'static,
     ) -> Result<(), String> {
         self.owner.check()?;
         if element.trim().is_empty() {
@@ -140,7 +142,7 @@ impl<T: 'static> EditorGui<T> {
             .collect();
         for handler in handlers {
             self.owner.check()?;
-            let result = crate::session::catch_callback(|| handler(window, self, action));
+            let result = crate::session::catch_callback(|| handler(window, self, action).map_err(|e| e.to_string()));
             let dropped = crate::session::catch_callback(|| {
                 drop(handler);
                 Ok(())

@@ -14,25 +14,25 @@ pub(crate) use registry::Panels;
 pub use acacia_script_manifest::editor::EditorOverlayDeclaration;
 
 pub trait EditorOverlay: Sized + 'static {
-    fn on_created(&mut self, _viewport: &str) -> Result<(), String> {
+    fn on_created(&mut self, _viewport: &str) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         Ok(())
     }
-    fn create_panel_content(&mut self, _gui: &EditorGui<Self>) -> Result<(), String> {
+    fn create_panel_content(&mut self, _gui: &EditorGui<Self>) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         Ok(())
     }
     fn visible(&self) -> bool {
         true
     }
-    fn on_will_be_destroyed(&mut self) -> Result<(), String> {
+    fn on_will_be_destroyed(&mut self) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         Ok(())
     }
 }
 
 pub trait SettingsPage: Sized + 'static {
-    fn create_gui(&mut self, _gui: &EditorGui<Self>) -> Result<(), String> {
+    fn create_gui(&mut self, _gui: &EditorGui<Self>) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         Ok(())
     }
-    fn on_deactivate(&mut self) -> Result<(), String> {
+    fn on_deactivate(&mut self) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         Ok(())
     }
     fn get_value(&self, field: &str) -> Result<String, String> {
@@ -75,18 +75,20 @@ struct Page<T: SettingsPage> {
 
 impl<T: EditorOverlay> PanelInstance for Overlay<T> {
     fn created(&mut self, viewport: &str) -> Result<(), String> {
-        self.value.on_created(viewport)
+        self.value.on_created(viewport).map_err(|error| error.to_string())
     }
     fn gui(&mut self, surface: Rc<Surface>, state: Rc<GuiState>) -> Result<(), String> {
         let gui = EditorGui::for_owner(GuiOwner::Surface(surface), state);
         self.gui = Some(gui.clone());
-        self.value.create_panel_content(&gui)
+        self.value
+            .create_panel_content(&gui)
+            .map_err(|error| error.to_string())
     }
     fn visible(&self) -> bool {
         self.value.visible()
     }
     fn leave(&mut self) -> Result<(), String> {
-        self.value.on_will_be_destroyed()
+        self.value.on_will_be_destroyed().map_err(|error| error.to_string())
     }
     fn action(&mut self, action: UiActionEvent<'_>) -> Result<(), String> {
         self.gui
@@ -105,13 +107,13 @@ impl<T: SettingsPage> PanelInstance for Page<T> {
     fn gui(&mut self, surface: Rc<Surface>, state: Rc<GuiState>) -> Result<(), String> {
         let gui = EditorGui::for_owner(GuiOwner::Surface(surface), state);
         self.gui = Some(gui.clone());
-        self.value.create_gui(&gui)
+        self.value.create_gui(&gui).map_err(|error| error.to_string())
     }
     fn visible(&self) -> bool {
         true
     }
     fn leave(&mut self) -> Result<(), String> {
-        self.value.on_deactivate()
+        self.value.on_deactivate().map_err(|error| error.to_string())
     }
     fn action(&mut self, action: UiActionEvent<'_>) -> Result<(), String> {
         self.gui

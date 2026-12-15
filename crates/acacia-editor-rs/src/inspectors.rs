@@ -28,25 +28,37 @@ pub trait ComponentEditor: Sized + 'static {
     fn supports_multi_edit(&self) -> bool {
         false
     }
-    fn on_enable(&self) -> Result<(), String> {
+    fn on_enable(&self) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         Ok(())
     }
-    fn create_inspector_gui(&self, gui: &InspectorGui<Self>) -> Result<(), String> {
-        gui.add_default_fields()
-    }
-    fn on_disable(&self) -> Result<(), String> {
+    fn create_inspector_gui(&self, gui: &InspectorGui<Self>) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+        gui.add_default_fields()?;
         Ok(())
     }
-    fn on_added(&self, _target: &mut InspectorTarget) -> Result<(), String> {
+    fn on_disable(&self) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         Ok(())
     }
-    fn validate(&self, _target: &InspectorTarget, _changed: &str) -> Result<ValidationResult, String> {
+    fn on_added(&self, _target: &mut InspectorTarget) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+        Ok(())
+    }
+    fn validate(
+        &self,
+        _target: &InspectorTarget,
+        _changed: &str,
+    ) -> Result<ValidationResult, Box<dyn std::error::Error + Send + Sync>> {
         Ok(ValidationResult::Ok)
     }
-    fn on_changed(&self, _target: &mut InspectorTarget, _changed: &str) -> Result<(), String> {
+    fn on_changed(
+        &self,
+        _target: &mut InspectorTarget,
+        _changed: &str,
+    ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         Ok(())
     }
-    fn frame_bounds(&self, _target: &InspectorTarget) -> Result<Option<Aabb3D>, String> {
+    fn frame_bounds(
+        &self,
+        _target: &InspectorTarget,
+    ) -> Result<Option<Aabb3D>, Box<dyn std::error::Error + Send + Sync>> {
         Ok(None)
     }
 }
@@ -59,7 +71,11 @@ pub trait FieldDrawer: Sized + 'static {
     fn supports_multi_edit(&self) -> bool {
         false
     }
-    fn create_field_gui(&mut self, _gui: &EditorGui<Self>, _field: &FieldHandle) -> Result<(), String> {
+    fn create_field_gui(
+        &mut self,
+        _gui: &EditorGui<Self>,
+        _field: &FieldHandle,
+    ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         Ok(())
     }
 }
@@ -157,10 +173,10 @@ pub trait ComponentInstance {
 }
 impl<T: ComponentEditor> ComponentInstance for T {
     fn enable(&self) -> Result<(), String> {
-        self.on_enable()
+        self.on_enable().map_err(|error| error.to_string())
     }
     fn disable(&self) -> Result<(), String> {
-        self.on_disable()
+        self.on_disable().map_err(|error| error.to_string())
     }
     fn run(&self, request: &Value) -> Result<Value, String> {
         let mut target = InspectorTarget::new(request["values"].clone())?;
@@ -168,22 +184,27 @@ impl<T: ComponentEditor> ComponentInstance for T {
         let mut refusal = Value::Null;
         let mut bounds = None;
         match request["hook"].as_str().ok_or("Missing component editor hook")? {
-            "added" => self.on_added(&mut target)?,
-            "changed" => self.on_changed(&mut target, changed)?,
+            "added" => self.on_added(&mut target).map_err(|error| error.to_string())?,
+            "changed" => self
+                .on_changed(&mut target, changed)
+                .map_err(|error| error.to_string())?,
             "validate" => {
-                if let ValidationResult::Refuse { message, fix } = self.validate(&target, changed)? {
+                if let ValidationResult::Refuse { message, fix } = self
+                    .validate(&target, changed)
+                    .map_err(|error| error.to_string())?
+                {
                     if message.trim().is_empty() {
                         return Err("A validation refusal needs a message".into());
                     }
                     let fixed = fix.is_some();
                     if let Some(fix) = fix {
-                        fix(&mut target)?;
+                        fix(&mut target).map_err(|error| error.to_string())?;
                     }
                     refusal = json!({"message": message, "fixed": fixed});
                 }
             }
             "frameBounds" => {
-                bounds = self.frame_bounds(&target)?;
+                bounds = self.frame_bounds(&target).map_err(|error| error.to_string())?;
             }
             _ => return Err("Unknown component editor hook".into()),
         }
@@ -210,7 +231,9 @@ struct Drawer<T: FieldDrawer> {
 }
 impl<T: FieldDrawer> InspectorGuiInstance for Drawer<T> {
     fn create(&mut self) -> Result<(), String> {
-        self.value.create_field_gui(&self.gui, &self.field)
+        self.value
+            .create_field_gui(&self.gui, &self.field)
+            .map_err(|error| error.to_string())
     }
     fn action(&mut self, action: UiActionEvent<'_>) -> Result<(), String> {
         self.gui.dispatch(&mut self.value, action)

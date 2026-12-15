@@ -113,7 +113,7 @@ pub struct ZoneQueryDebuggerWindow {
     dock = "Right"
 )]
 impl EditorWindow for ZoneQueryDebuggerWindow {
-    fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), String> {
+    fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         self.gui = Some(gui.clone());
         self.take_pending_query();
         gui.load(DOCUMENT)?;
@@ -121,12 +121,12 @@ impl EditorWindow for ZoneQueryDebuggerWindow {
         self.refresh()
     }
 
-    fn on_update(&mut self, _window: &WindowHandle) -> Result<(), String> {
+    fn on_update(&mut self, _window: &WindowHandle) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         self.take_pending_query();
         self.refresh()
     }
 
-    fn on_project_changed(&mut self, _window: &WindowHandle) -> Result<(), String> {
+    fn on_project_changed(&mut self, _window: &WindowHandle) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         self.refresh()
     }
 }
@@ -155,7 +155,7 @@ impl ZoneQueryDebuggerWindow {
         }
     }
 
-    fn refresh(&self) -> Result<(), String> {
+    fn refresh(&self) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         let Some(gui) = &self.gui else {
             return Ok(());
         };

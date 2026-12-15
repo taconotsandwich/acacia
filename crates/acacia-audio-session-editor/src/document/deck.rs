@@ -75,7 +75,7 @@ impl DocumentDeck {
         write: fn(&mut T, String),
     ) -> Result<(), DocumentError> {
         gui.on_action(id, move |window, _, action| {
-            if let Some(text) = action_text(&action).map_err(|error| error.to_string())? {
+            if let Some(text) = action_text(&action)? {
                 write(window, text);
             }
             Ok(())
@@ -167,7 +167,7 @@ impl DocumentDeck {
         for id in [SAVE, RELOAD, UNDO, REDO, CLOSE] {
             gui.on_action(id, move |window, gui, action| {
                 if action.event.what() == (UiEventId::Click, UiEventPhase::End) {
-                    deck(window).chrome(gui, id).map_err(|error| error.to_string())?;
+                    deck(window).chrome(gui, id)?;
                 }
                 Ok(())
             })
@@ -179,9 +179,7 @@ impl DocumentDeck {
                 && let Ok(UiActionPayloadData::Value(value)) = action.event.payload.data()
                 && let Ok(UiValueData::Integer(index)) = value.data()
             {
-                deck(window)
-                    .choose_panel(gui, index)
-                    .map_err(|error| error.to_string())?;
+                deck(window).choose_panel(gui, index)?;
             }
             Ok(())
         })
@@ -193,9 +191,8 @@ impl DocumentDeck {
             .collect();
         for id in actions {
             gui.on_action(id, move |window, gui, action| {
-                deck(window)
-                    .panel_action(gui, action)
-                    .map_err(|error| error.to_string())
+                deck(window).panel_action(gui, action)?;
+                Ok(())
             })
             .map_err(DocumentError::Editor)?;
         }

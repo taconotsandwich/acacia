@@ -24,7 +24,7 @@ thread_local! {
 struct WriterWindow;
 #[editor_window(id = "presentation-writer")]
 impl EditorWindow for WriterWindow {
-    fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), String> {
+    fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         GUI.with(|held| *held.borrow_mut() = Some(gui.clone()));
         Ok(())
     }

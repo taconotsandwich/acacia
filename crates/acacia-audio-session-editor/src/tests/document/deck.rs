@@ -42,18 +42,17 @@ struct DeckWindow {
 
 #[editor_window(id = "tests.audio-session-editor.deck")]
 impl EditorWindow for DeckWindow {
-    fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), String> {
-        self.deck
-            .attach(gui, None, |window| &mut window.deck)
-            .map_err(|error| error.to_string())?;
-        self.deck.open_asset(gui, ID, PATH).map_err(|error| error.to_string())?;
+    fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+        self.deck.attach(gui, None, |window| &mut window.deck)?;
+        self.deck.open_asset(gui, ID, PATH)?;
         if let Some(session) = &mut self.deck.session {
             session.set_text(RUN.into());
         }
         gui.on_action(PROBE, |window, _, _| {
             DIRTY.set(Some(window.deck.is_dirty()));
             Ok(())
-        })
+        })?;
+        Ok(())
     }
 }
 
@@ -130,28 +129,27 @@ mod deck_edges {
 
     #[editor_window(id = "tests.audio-session-editor.deck-edge")]
     impl EditorWindow for EdgeDeckWindow {
-        fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), String> {
+        fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
             EDGE_GUI.set(Some(gui.clone()));
-            self.deck
-                .attach(gui, None, |window| &mut window.deck)
-                .map_err(|error| error.to_string())?;
-            self.deck.open_asset(gui, ID, PATH).map_err(|error| error.to_string())?;
+            self.deck.attach(gui, None, |window| &mut window.deck)?;
+            self.deck.open_asset(gui, ID, PATH)?;
             DocumentDeck::on_hub_button(gui, HUB_BTN, HUB_STATUS, |_, _| {
                 HUB_RAN.set(true);
                 Ok(())
-            })
-            .map_err(|error| error.to_string())?;
+            })?;
             gui.on_action(PROBE, |window, _, _| {
                 EDGE_DIRTY.set(Some(window.deck.is_dirty()));
                 Ok(())
-            })
+            })?;
+            Ok(())
         }
 
-        fn on_update(&mut self, window: &WindowHandle) -> Result<(), String> {
+        fn on_update(&mut self, window: &WindowHandle) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
             let Some(gui) = EDGE_GUI.with(|kept| kept.borrow().clone()) else {
                 return Ok(());
             };
-            self.deck.update(&gui, window).map_err(|error| error.to_string())
+            self.deck.update(&gui, window)?;
+            Ok(())
         }
     }
 

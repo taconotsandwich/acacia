@@ -166,19 +166,20 @@ fn interpolation(
     instances = "Multiple"
 )]
 impl EditorWindow for CurveWindow {
-    fn on_enable(&mut self, window: &WindowHandle) -> Result<(), String> {
+    fn on_enable(&mut self, window: &WindowHandle) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         window
             .properties_mut()?
-            .set_update_interval(Duration::from_millis(10))
+            .set_update_interval(Duration::from_millis(10))?;
+        Ok(())
     }
 
-    fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), String> {
+    fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         gui.load("assets/editor/Curve.html")?;
         let path = project_file(DOCUMENT)?;
         if !path.exists() {
-            std::fs::write(&path, SEED).map_err(|error| error.to_string())?;
+            std::fs::write(&path, SEED)?;
         }
-        self.loaded = std::fs::read_to_string(&path).map_err(|error| error.to_string())?;
+        self.loaded = std::fs::read_to_string(&path)?;
         let surface = CurveSurface {
             id: "curve".into(),
             size: [400.0, 200.0],
@@ -190,9 +191,13 @@ impl EditorWindow for CurveWindow {
             Track,
             parse(&self.loaded)?,
         )?);
-        bind_curve(gui, &surface, curve, |window, _, edit| commit(window, edit))?;
+        bind_curve(gui, &surface, curve, |window, _, edit| {
+            commit(window, edit)?;
+            Ok(())
+        })?;
         gui.on_action("curve-step", |window, gui, action| {
-            interpolation(window, gui, action.event.what(), CurveInterpolation::Step)
+            interpolation(window, gui, action.event.what(), CurveInterpolation::Step)?;
+            Ok(())
         })?;
         gui.on_action("curve-cubic", |window, gui, action| {
             interpolation(
@@ -200,15 +205,15 @@ impl EditorWindow for CurveWindow {
                 gui,
                 action.event.what(),
                 CurveInterpolation::CubicSpline,
-            )
+            )?;
+            Ok(())
         })?;
         // The runtime's curve, rebuilt from nothing but the written document.
         gui.on_action("curve-probe", |_, _, action| {
             if action.event.what() != (UiEventId::Click, UiEventPhase::End) {
                 return Ok(());
             }
-            let text = std::fs::read_to_string(project_file(DOCUMENT)?)
-                .map_err(|error| error.to_string())?;
+            let text = std::fs::read_to_string(project_file(DOCUMENT)?)?;
             let points = parse(&text)?;
             let keys = points.iter().map(|point| (point.x, point.y));
             let curve = runtime(points[0].interpolation, keys);
@@ -218,25 +223,26 @@ impl EditorWindow for CurveWindow {
                     format!("{}\n", curve.sample(x as f32))
                 })
                 .collect();
-            std::fs::write(project_file(SAMPLES)?, samples).map_err(|error| error.to_string())
+            std::fs::write(project_file(SAMPLES)?, samples)?;
+            Ok(())
         })?;
         self.gui = Some(gui.clone());
         Ok(())
     }
 
-    fn on_update(&mut self, _: &WindowHandle) -> Result<(), String> {
+    fn on_update(&mut self, _: &WindowHandle) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         let Some(gui) = self.gui.clone() else {
             return Ok(());
         };
         let Some(ui) = gui.presentation()? else {
             return Ok(());
         };
-        let text =
-            std::fs::read_to_string(project_file(DOCUMENT)?).map_err(|error| error.to_string())?;
+        let text = std::fs::read_to_string(project_file(DOCUMENT)?)?;
         if text != self.loaded {
             curve(self).set_points(parse(&text)?)?;
             self.loaded = text;
         }
-        curve(self).present(&ui)
+        curve(self).present(&ui)?;
+        Ok(())
     }
 }
