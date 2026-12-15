@@ -2,22 +2,24 @@ use super::{
     TweenIdFfi,
     error::{boundary, status},
 };
-use acacia_scripting_core::abi::{Out, raw_box, slice};
-use acacia_scripting_core::{StatusCode, ffi::access::write_world};
-use acacia_scripting_core::{abi::ArgError, report};
-use acacia_tween::{TweenClip, wire};
+use acacia_scripting_core::abi::{ArgError, Out, SyncHandleTable, slice};
+use acacia_scripting_core::error_buffer::set_last_error;
+use acacia_scripting_core::{StatusCode, ffi::access::write_world, report};
+use acacia_tween::{TweenClip, TweenError, wire};
+
+static DEFINITIONS: SyncHandleTable<TweenClip> = SyncHandleTable::new();
 
 /// Prepare a reusable symbolic definition independently of a world or playback.
 ///
 /// # Safety
-/// bytes must contain length readable bytes and output must be writable aligned
-/// pointer storage. Release each successful definition ownership exactly once.
+/// bytes must contain length readable bytes. Release each successful definition
+/// handle exactly once.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_tween_definition_create(
     bytes: *const u8,
     length: u32,
-    mut output: Out<'_, *mut u8>,
+    mut output: Out<'_, u64>,
 ) -> StatusCode {
     boundary(|| {
         if output.is_null() {
@@ -26,7 +28,7 @@ pub unsafe extern "C" fn acacia_tween_definition_create(
         if length == 0 || length > 16 * 1024 * 1024 {
             return StatusCode::InvalidArgument;
         }
-        output.reborrow().write(core::ptr::null_mut());
+        output.reborrow().write(0);
 
         // SAFETY: caller guarantees length readable bytes for this call.
         let bytes = match unsafe { slice(bytes, length) } {
@@ -40,7 +42,10 @@ pub unsafe extern "C" fn acacia_tween_definition_create(
         if let Err(error) = clip.prepare() {
             return status(error);
         }
-        output.write(raw_box::into_raw(clip));
+        let Some(handle) = DEFINITIONS.insert(clip) else {
+            return status(TweenError::CapacityExceeded);
+        };
+        output.write(handle);
         StatusCode::Ok
     })
 }
@@ -48,14 +53,13 @@ pub unsafe extern "C" fn acacia_tween_definition_create(
 /// Instantiate prepared structure with fresh targets and callback IDs.
 ///
 /// # Safety
-/// definition is an unreleased definition pointer; bytes contains length readable
-/// bytes (or is null when length is zero). output is writable aligned storage.
-/// output receives the new playback's identity. Callback ownership
-/// transfers only on success; a definition never owns managed callback IDs.
+/// bytes contains length readable bytes (or is null when length is zero).
+/// Callback ownership transfers only on success; a definition never owns
+/// managed callback IDs.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_tween_definition_play(
-    definition: *const u8,
+    definition: u64,
     bytes: *const u8,
     length: u32,
     mut output: Out<'_, TweenIdFfi>,
@@ -67,10 +71,6 @@ pub unsafe extern "C" fn acacia_tween_definition_play(
         if length > 16 * 1024 * 1024 {
             return StatusCode::InvalidArgument;
         }
-        // SAFETY: the caller retains definition ownership throughout this call.
-        let Some(clip) = (unsafe { raw_box::borrow::<TweenClip>(definition) }) else {
-            return StatusCode::InvalidArgument;
-        };
         output.reborrow().write(TweenIdFfi::default());
 
         let bytes = if length == 0 {
@@ -82,11 +82,15 @@ pub unsafe extern "C" fn acacia_tween_definition_play(
                 Err(err) => return report("bytes", err),
             }
         };
-        let bindings = match wire::bindings::decode(bytes, clip) {
+        let clip = match DEFINITIONS.with_checked(definition, "tween definition", Clone::clone) {
+            Ok(clip) => clip,
+            Err(err) => return err.into(),
+        };
+        let bindings = match wire::bindings::decode(bytes, &clip) {
             Ok(bindings) => bindings,
             Err(error) => return status(error),
         };
-        if let Err(error) = wire::bindings::validate_usage(clip, &bindings) {
+        if let Err(error) = wire::bindings::validate_usage(&clip, &bindings) {
             return status(error);
         }
         write_world(|world| match clip.play_with(world, &bindings) {
@@ -101,18 +105,19 @@ pub unsafe extern "C" fn acacia_tween_definition_play(
 }
 
 /// Release one prepared definition without affecting its running playbacks.
-///
-/// # Safety
-/// definition is null or an unreleased owned definition pointer, with no
-/// concurrent read or play using this ownership.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_tween_definition_release(definition: *mut u8) -> StatusCode {
+pub extern "C" fn acacia_tween_definition_release(definition: u64) -> StatusCode {
     boundary(|| {
-        // SAFETY: caller transfers at most one live box ownership.
-        match unsafe { raw_box::release::<TweenClip>(definition) } {
-            Ok(()) => StatusCode::Ok,
-            Err(err) => report("definition", err),
+        if definition == 0 {
+            set_last_error("null tween definition handle");
+            return StatusCode::InvalidArgument;
+        }
+        if DEFINITIONS.remove(definition).is_some() {
+            StatusCode::Ok
+        } else {
+            set_last_error(&format!("tween definition handle {definition} is not live"));
+            StatusCode::InvalidHandle
         }
     })
 }

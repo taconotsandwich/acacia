@@ -61,7 +61,7 @@ pub struct FfiTweenDispatchReportFfi {
     pub invoked: u32,
     pub released: u32,
     pub failure_count: u32,
-    pub failures: *mut core::ffi::c_void,
+    pub failures: u64,
 }
 
 #[repr(C)]

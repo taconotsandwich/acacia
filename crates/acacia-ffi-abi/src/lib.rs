@@ -31,8 +31,6 @@ mod handle;
 pub mod last_error;
 mod len;
 mod out;
-pub mod raw_arc;
-pub mod raw_box;
 mod read;
 mod write;
 

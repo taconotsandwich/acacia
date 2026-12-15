@@ -19,8 +19,7 @@ Package: none. Zone: runtime.
 - Owns the shared panic guard (`guard`, `guard_or`, `ExportReturn`) that
   runs every `extern "C"` export and records caught panics in `last_error`.
 - Owns `HandleTable<T>`, the mutex-guarded `SyncHandleTable<T>` (with
-  `HandleError`), the thread-local `last_error` buffer under `std`, and the
-  `raw_box` and `raw_arc` helpers for heap objects owned across calls.
+  `HandleError`), and the thread-local `last_error` buffer under `std`.
 - Re-exports `native_export` of `acacia-derive` on Windows MSVC.
 - Holds no engine types; without `std` it is `no_std` with `alloc`.
 
@@ -37,8 +36,6 @@ Package: none. Zone: runtime.
 | `write` | `Copied`, `copy_truncating`, `copy_exact`, `write_iter` |
 | `handle` | `HandleTable`, `SyncHandleTable` and `HandleError` |
 | `last_error` | Thread-local last-error buffer (`std`) |
-| `raw_box` | `into_raw`, `slice_into_raw`, `borrow`, `release`, `release_slice` |
-| `raw_arc` | `into_raw`, `borrow`, `retain`, `take`, `release` |
 
 ## Key types
 
@@ -81,9 +78,9 @@ Package: none. Zone: runtime.
 
 ## Testing
 
-- `src/tests/`: one file per module (errors, handles, lengths, `Out`,
-  the raw pointer helpers, readers, writers), and a `native_export` test
-  that runs on Windows MSVC outside Miri.
+- `src/tests/`: one file per module (errors, guard, handles, lengths, `Out`,
+  readers, writers), and a `native_export` test that runs on Windows MSVC
+  outside Miri.
 - `breadth.acacia-ffi-abi`.
 - `isolation.engine-no-std-aarch64-check` builds it for a bare-metal
   target with the boot chain.

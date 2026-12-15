@@ -29,8 +29,10 @@ Package: `acacia-ui`. Zone: runtime.
    table in `src/lib.rs`.
 2. A presentation batch runs on the world entered on this thread, else
    through the bound `UiPresentationProxy`, which refuses a batch that
-   needs the live world with `Unsupported`. The caller hands the result
-   back once to `acacia_ui_presentation_result_release`.
+   needs the live world with `Unsupported`. Live result buffers stay owned
+   by a `HandleTable` until `acacia_ui_presentation_result_release`
+   reclaims them; releasing a stale or already-freed buffer returns
+   `StatusCode::InvalidHandle`.
 3. Only `TextRenderer` writes defer during script dispatch
    (`push_world_command`); its getters read the pending overlay first.
 The managed listener host dispatches through the scripting command window.

@@ -33,10 +33,12 @@ Package: `acacia-tweening`. Zone: runtime.
    becomes `StatusCode::InternalError`, and the tween error of the last
    call on the thread stays readable through `acacia_tween_last_error`;
    a nested call keeps the outer call's error.
-3. Ownership crosses only on success: each returned pointer is released
-   exactly once, and a failed play leaves managed callback ids with the
-   caller. A wait callback must not unwind, touch the world or run user
-   code.
+3. Ownership crosses only on success: definitions, callback failure reports,
+   output leases, preview leases and playback leases are stored in
+   `SyncHandleTable` instances and cross as generational `u64` ids, so a
+   stale or repeated release returns `StatusCode::InvalidHandle`. A failed
+   play leaves managed callback ids with the caller. A wait callback must
+   not unwind, touch the world or run user code.
 
 ## Dependencies
 

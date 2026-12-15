@@ -44,9 +44,17 @@ public readonly record struct TweenSnapshot(TweenId Id, TweenPlaybackState State
 
 internal abstract class NativeTweenHandle : SafeHandle
 {
-    protected NativeTweenHandle(IntPtr pointer) : base(IntPtr.Zero, true) => SetHandle(pointer);
+    private readonly ulong _id;
 
-    public sealed override bool IsInvalid => handle == IntPtr.Zero;
+    protected NativeTweenHandle(ulong id) : base(IntPtr.Zero, true)
+    {
+        _id = id;
+        if (id != 0) SetHandle(new IntPtr(1));
+    }
+
+    internal ulong Id => _id;
+
+    public sealed override bool IsInvalid => _id == 0;
 
     protected void Acquire(out bool retained)
     {
@@ -57,8 +65,8 @@ internal abstract class NativeTweenHandle : SafeHandle
 
 internal sealed class TweenLease : NativeTweenHandle
 {
-    internal TweenLease(IntPtr pointer) : base(pointer) { }
-    protected override bool ReleaseHandle() => NativeMethods.acacia_tween_lease_release(handle) == StatusCode.Ok;
+    internal TweenLease(ulong id) : base(id) { }
+    protected override bool ReleaseHandle() => NativeMethods.acacia_tween_lease_release(Id) == StatusCode.Ok;
 
     internal unsafe FfiTweenSnapshot Read()
     {
@@ -67,7 +75,7 @@ internal sealed class TweenLease : NativeTweenHandle
         {
             Acquire(out retained);
             FfiTweenSnapshot snapshot = default;
-            Check(NativeMethods.acacia_tween_lease_snapshot(DangerousGetHandle(), (IntPtr)(&snapshot)));
+            Check(NativeMethods.acacia_tween_lease_snapshot(Id, (IntPtr)(&snapshot)));
             return snapshot;
         }
         finally { if (retained) DangerousRelease(); }
@@ -79,7 +87,7 @@ internal sealed class TweenLease : NativeTweenHandle
         try
         {
             Acquire(out retained);
-            Check(NativeMethods.acacia_tween_lease_control(DangerousGetHandle(), operation));
+            Check(NativeMethods.acacia_tween_lease_control(Id, operation));
         }
         finally { if (retained) DangerousRelease(); }
     }
@@ -91,7 +99,7 @@ internal sealed class TweenLease : NativeTweenHandle
         {
             Acquire(out retained);
             byte applied = 0;
-            Check(NativeMethods.acacia_tween_lease_observe(DangerousGetHandle(), kind, (IntPtr)(&applied)));
+            Check(NativeMethods.acacia_tween_lease_observe(Id, kind, (IntPtr)(&applied)));
             return applied != 0;
         }
         finally { if (retained) DangerousRelease(); }
@@ -103,7 +111,7 @@ internal sealed class TweenLease : NativeTweenHandle
         try
         {
             Acquire(out retained);
-            Check(NativeMethods.acacia_tween_lease_wait(DangerousGetHandle(), callback, context));
+            Check(NativeMethods.acacia_tween_lease_wait(Id, callback, context));
         }
         finally { if (retained) DangerousRelease(); }
     }
@@ -152,7 +160,7 @@ internal sealed class TweenPlayback(TweenId id)
     private Dictionary<CancellationToken, CancellationTokenRegistration>? _cancellations;
     private bool _delivered;
 
-    internal void Attach(IntPtr lease) => Lease = new(lease);
+    internal void Attach(ulong lease) => Lease = new(lease);
 
     internal TweenSnapshot Snapshot() => TweenSnapshot.FromNative(Lease.Read());
 

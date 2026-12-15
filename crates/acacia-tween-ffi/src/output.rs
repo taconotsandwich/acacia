@@ -1,11 +1,16 @@
+use std::sync::Arc;
+
 use super::error::{boundary, status};
 use acacia_scripting_core::StatusCode;
-use acacia_scripting_core::abi::{Out, raw_arc};
-use acacia_scripting_core::{abi::ArgError, report};
+use acacia_scripting_core::abi::{ArgError, Out, SyncHandleTable};
+use acacia_scripting_core::error_buffer::set_last_error;
+use acacia_scripting_core::report;
 use acacia_tween::{
     TweenError,
     output::{OutputState, registry},
 };
+
+static OUTPUTS: SyncHandleTable<Arc<OutputState>> = SyncHandleTable::new();
 
 /// Allocate retained output value storage without accessing an engine world.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -16,7 +21,7 @@ pub extern "C" fn acacia_tween_output_create(
     y: f32,
     z: f32,
     w: f32,
-    mut lease: Out<'_, *mut u8>,
+    mut lease: Out<'_, u64>,
     mut id: Out<'_, u64>,
 ) -> StatusCode {
     boundary(|| {
@@ -26,7 +31,7 @@ pub extern "C" fn acacia_tween_output_create(
         if id.is_null() {
             return report("id", ArgError::Null { len: None });
         }
-        lease.reborrow().write(core::ptr::null_mut());
+        lease.reborrow().write(0);
         id.reborrow().write(0);
 
         let Some(value) = crate::value_from_components(value_shape, [x, y, z, w]) else {
@@ -37,23 +42,30 @@ pub extern "C" fn acacia_tween_output_create(
             Err(error) => return status(error),
         };
         registry::register(&state);
-        id.write(state.id);
-        lease.write(acacia_scripting_core::abi::raw_arc::into_raw(state));
+        let output_id = state.id;
+        let Some(handle) = OUTPUTS.insert(state) else {
+            return status(TweenError::CapacityExceeded);
+        };
+        id.write(output_id);
+        lease.write(handle);
         StatusCode::Ok
     })
 }
 
-/// # Safety
-/// `lease` is null or one live ownership from output_create, released exactly
-/// once and never concurrently with use of that same ownership.
+/// Release one output lease returned by `acacia_tween_output_create`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_tween_output_release(lease: *mut u8) -> StatusCode {
+pub extern "C" fn acacia_tween_output_release(lease: u64) -> StatusCode {
     boundary(|| {
-        // SAFETY: caller transfers at most one live Arc ownership from output_create.
-        match unsafe { raw_arc::release::<OutputState>(lease) } {
-            Ok(()) => StatusCode::Ok,
-            Err(err) => report("lease", err),
+        if lease == 0 {
+            set_last_error("null tween output handle");
+            return StatusCode::InvalidArgument;
+        }
+        if OUTPUTS.remove(lease).is_some() {
+            StatusCode::Ok
+        } else {
+            set_last_error(&format!("tween output handle {lease} is not live"));
+            StatusCode::InvalidHandle
         }
     })
 }

@@ -1,10 +1,13 @@
+use super::error::status;
 use super::playback::boundary;
-use acacia_scripting_core::abi::{Out, raw_box};
-use acacia_scripting_core::{StatusCode, ffi::access::write_world};
-use acacia_scripting_core::{abi::ArgError, report};
-use acacia_tween::TweenCallbackFailure;
+use acacia_scripting_core::abi::{ArgError, Out, SyncHandleTable};
+use acacia_scripting_core::error_buffer::set_last_error;
+use acacia_scripting_core::{StatusCode, ffi::access::write_world, report};
+use acacia_tween::{TweenCallbackFailure, TweenError};
 
 type Failures = Vec<TweenCallbackFailure>;
+
+static FAILURES: SyncHandleTable<Failures> = SyncHandleTable::new();
 
 #[repr(C)]
 #[derive(Clone, Copy)]
@@ -12,7 +15,7 @@ pub struct TweenDispatchReportFfi {
     pub invoked: u32,
     pub released: u32,
     pub failure_count: u32,
-    pub failures: *mut u8,
+    pub failures: u64,
 }
 
 #[repr(C)]
@@ -30,14 +33,14 @@ pub struct TweenCallbackFailureFfi {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_tween_drain_callbacks(output: Out<'_, TweenDispatchReportFfi>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| dispatch_report(output, false))
+    dispatch_report(output, false)
 }
 
 /// Dispatch reset notifications while retaining the reset creation guard.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_tween_reset_dispatch(output: Out<'_, TweenDispatchReportFfi>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| dispatch_report(output, true))
+    dispatch_report(output, true)
 }
 
 fn dispatch_report(mut output: Out<'_, TweenDispatchReportFfi>, reset: bool) -> StatusCode {
@@ -49,7 +52,7 @@ fn dispatch_report(mut output: Out<'_, TweenDispatchReportFfi>, reset: bool) -> 
             invoked: 0,
             released: 0,
             failure_count: 0,
-            failures: core::ptr::null_mut(),
+            failures: 0,
         });
         write_world(|world| {
             let report = if reset {
@@ -59,9 +62,12 @@ fn dispatch_report(mut output: Out<'_, TweenDispatchReportFfi>, reset: bool) -> 
             };
             let failure_count = report.failures.len() as u32;
             let failures = if failure_count == 0 {
-                core::ptr::null_mut()
+                0
             } else {
-                raw_box::into_raw(report.failures)
+                let Some(handle) = FAILURES.insert(report.failures) else {
+                    return status(TweenError::CapacityExceeded);
+                };
+                handle
             };
             output.write(TweenDispatchReportFfi {
                 invoked: report.invoked,
@@ -75,16 +81,12 @@ fn dispatch_report(mut output: Out<'_, TweenDispatchReportFfi>, reset: bool) -> 
     })
 }
 
-/// Inspect one failure; its message is borrowed from the retained report.
-///
-/// # Safety
-/// `failures` is a live owned report pointer, unreleased throughout this call.
-/// `output` points to writable aligned storage. The returned message remains
-/// readable for message_length bytes until that report is released.
+/// Inspect one failure; its message is borrowed from the retained report until
+/// that report handle is released.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_tween_callback_failure(
-    failures: *const u8,
+pub extern "C" fn acacia_tween_callback_failure(
+    failures: u64,
     index: u32,
     output: Out<'_, TweenCallbackFailureFfi>,
 ) -> StatusCode {
@@ -92,35 +94,39 @@ pub unsafe extern "C" fn acacia_tween_callback_failure(
         if output.is_null() {
             return report("output", ArgError::Null { len: None });
         }
-        // SAFETY: caller retains its report ownership through the read.
-        let Some(failures) = (unsafe { raw_box::borrow::<Failures>(failures) }) else {
-            return StatusCode::InvalidArgument;
-        };
-        let Some(failure) = failures.get(index as usize) else {
-            return StatusCode::InvalidArgument;
-        };
-        output.write(TweenCallbackFailureFfi {
-            session: failure.playback.session,
-            index: failure.playback.slot.index,
-            generation: failure.playback.slot.generation,
-            message: failure.message.as_ptr(),
-            message_length: failure.message.len() as u32,
-        });
-        StatusCode::Ok
+        match FAILURES.with_checked(failures, "tween callback failures", |entries| {
+            entries.get(index as usize).map(|failure| TweenCallbackFailureFfi {
+                session: failure.playback.session,
+                index: failure.playback.slot.index,
+                generation: failure.playback.slot.generation,
+                message: failure.message.as_ptr(),
+                message_length: failure.message.len() as u32,
+            })
+        }) {
+            Ok(Some(entry)) => {
+                output.write(entry);
+                StatusCode::Ok
+            }
+            Ok(None) => StatusCode::InvalidArgument,
+            Err(err) => err.into(),
+        }
     })
 }
 
-/// # Safety
-/// `failures` is null or an unreleased owned report pointer. Release must not
-/// overlap a read of this pointer or any of its borrowed messages.
+/// Release one failure report handle returned by callback dispatch.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_tween_callback_failures_release(failures: *mut u8) -> StatusCode {
+pub extern "C" fn acacia_tween_callback_failures_release(failures: u64) -> StatusCode {
     boundary(|| {
-        // SAFETY: caller transfers the one Box ownership at most once.
-        match unsafe { raw_box::release::<Failures>(failures) } {
-            Ok(()) => StatusCode::Ok,
-            Err(err) => report("failures", err),
+        if failures == 0 {
+            set_last_error("null tween callback failures handle");
+            return StatusCode::InvalidArgument;
+        }
+        if FAILURES.remove(failures).is_some() {
+            StatusCode::Ok
+        } else {
+            set_last_error(&format!("tween callback failures handle {failures} is not live"));
+            StatusCode::InvalidHandle
         }
     })
 }

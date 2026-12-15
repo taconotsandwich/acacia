@@ -44,7 +44,9 @@ pub(super) fn retain_exports() {
                 acacia_scripting_core::abi::Out<'_, i32>,
             ) -> acacia_script_cs::StatusCode,
     );
-    std::hint::black_box(ui::acacia_ui_presentation_result_release as unsafe extern "C" fn(*mut u8, i32));
+    std::hint::black_box(
+        ui::acacia_ui_presentation_result_release as extern "C" fn(*mut u8, i32) -> acacia_script_cs::StatusCode,
+    );
     std::hint::black_box(
         acacia_script_cs::ffi::events::acacia_events_drain
             as unsafe extern "C" fn(

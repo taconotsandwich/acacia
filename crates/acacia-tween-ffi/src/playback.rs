@@ -1,7 +1,16 @@
-use acacia_scripting_core::abi::slice;
-use acacia_scripting_core::abi::{In, Out, raw_arc, required};
-use acacia_scripting_core::{abi::ArgError, report};
+use acacia_scripting_core::abi::{ArgError, In, Out, SyncHandleTable, required, slice};
+use acacia_scripting_core::error_buffer::set_last_error;
+use acacia_scripting_core::report;
+use std::sync::Arc;
 use std::sync::atomic::Ordering;
+
+static LEASES: SyncHandleTable<Arc<PlaybackLease>> = SyncHandleTable::new();
+
+pub(crate) fn get_lease(lease: u64) -> Result<Arc<PlaybackLease>, StatusCode> {
+    LEASES
+        .with_checked(lease, "tween playback lease", Arc::clone)
+        .map_err(StatusCode::from)
+}
 
 use acacia_scripting_core::{
     StatusCode,
@@ -351,7 +360,7 @@ pub extern "C" fn acacia_tween_playback_observe(
     index: u32,
     generation: u32,
     observer: u64,
-    mut out_lease: Out<'_, *mut u8>,
+    mut out_lease: Out<'_, u64>,
 ) -> StatusCode {
     boundary(|| {
         if out_lease.is_null() {
@@ -360,7 +369,7 @@ pub extern "C" fn acacia_tween_playback_observe(
         if observer == 0 {
             return StatusCode::InvalidArgument;
         }
-        out_lease.reborrow().write(core::ptr::null_mut());
+        out_lease.reborrow().write(0);
 
         let id = identity(session, index, generation);
         write_world(|world| match runtime::observe(world, id) {
@@ -372,7 +381,10 @@ pub extern "C" fn acacia_tween_playback_observe(
                 {
                     return StatusCode::InvalidArgument;
                 }
-                out_lease.write(raw_arc::into_raw(lease));
+                let Some(handle) = LEASES.insert(lease) else {
+                    return status(TweenError::CapacityExceeded);
+                };
+                out_lease.write(handle);
                 StatusCode::Ok
             }
             Ok(None) => StatusCode::Ok,
@@ -383,41 +395,35 @@ pub extern "C" fn acacia_tween_playback_observe(
 }
 
 /// Release one owned lease; does not require an active world or kill playback.
-///
-/// # Safety
-/// `lease` is null or an unreleased owned pointer returned by playback_observe.
-/// It must not be released concurrently with a read/control using that same ownership.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_tween_lease_release(lease: *mut u8) -> StatusCode {
+pub extern "C" fn acacia_tween_lease_release(lease: u64) -> StatusCode {
     boundary(|| {
-        // SAFETY: caller transfers its one live Arc ownership back at most once.
-        match unsafe { raw_arc::release::<PlaybackLease>(lease) } {
-            Ok(()) => StatusCode::Ok,
-            Err(err) => report("lease", err),
+        if lease == 0 {
+            set_last_error("null tween playback lease handle");
+            return StatusCode::InvalidArgument;
+        }
+        if LEASES.remove(lease).is_some() {
+            StatusCode::Ok
+        } else {
+            set_last_error(&format!("tween playback lease handle {lease} is not live"));
+            StatusCode::InvalidHandle
         }
     })
 }
 
 /// Read an observed playback's retained state, including after slot reuse or
 /// world teardown.
-///
-/// # Safety
-/// `lease` is a live owned lease and remains unreleased for this call.
-/// `output` points to writable aligned TweenSnapshotFfi storage.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_tween_lease_snapshot(
-    lease: *const u8,
-    output: Out<'_, TweenSnapshotFfi>,
-) -> StatusCode {
+pub extern "C" fn acacia_tween_lease_snapshot(lease: u64, output: Out<'_, TweenSnapshotFfi>) -> StatusCode {
     boundary(|| {
         if output.is_null() {
             return report("output", ArgError::Null { len: None });
         }
-        // SAFETY: live Arc ownership keeps this shared lease valid for the call.
-        let Some(lease) = (unsafe { raw_arc::borrow::<PlaybackLease>(lease) }) else {
-            return StatusCode::InvalidArgument;
+        let lease = match get_lease(lease) {
+            Ok(lease) => lease,
+            Err(status) => return status,
         };
         let snapshot = lease.snapshot();
         output.write(snapshot.into());
@@ -427,17 +433,13 @@ pub unsafe extern "C" fn acacia_tween_lease_snapshot(
 
 /// Interrupt an observed playback from any thread. Operation 7 requests
 /// cancellation at the next advance, and operation 8 retires it immediately.
-///
-/// # Safety
-/// `lease` is a live owned lease and remains unreleased for this call.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_tween_lease_control(lease: *const u8, operation: u8) -> StatusCode {
+pub extern "C" fn acacia_tween_lease_control(lease: u64, operation: u8) -> StatusCode {
     boundary(|| {
-        // SAFETY: caller's owned lease remains alive across retain, pinning it
-        // across retirement's notifications without borrowing it mutably.
-        let Some(lease) = (unsafe { raw_arc::retain::<PlaybackLease>(lease) }) else {
-            return StatusCode::InvalidArgument;
+        let lease = match get_lease(lease) {
+            Ok(lease) => lease,
+            Err(status) => return status,
         };
         match operation {
             7 => lease.cancel_requested.store(true, Ordering::Release),

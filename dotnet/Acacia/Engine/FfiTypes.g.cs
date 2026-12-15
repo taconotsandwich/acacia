@@ -2544,7 +2544,7 @@ internal struct FfiTweenDispatchReport
     public uint Invoked;
     public uint Released;
     public uint FailureCount;
-    public IntPtr Failures;
+    public ulong Failures;
 }
 
 [StructLayout(LayoutKind.Sequential)]

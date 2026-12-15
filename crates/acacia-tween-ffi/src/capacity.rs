@@ -1,4 +1,4 @@
-use super::playback::{boundary, status};
+use super::playback::{boundary, get_lease, status};
 use acacia_scripting_core::abi::{In, Out, required};
 use acacia_scripting_core::{StatusCode, ffi::access::write_world};
 use acacia_scripting_core::{abi::ArgError, report};
@@ -70,27 +70,21 @@ pub extern "C" fn acacia_tween_get_statistics(output: Out<'_, TweenStatisticsFfi
 
 /// Reserve or replace one managed handler. Registration after native terminal
 /// dispatch is ignored, matching native handle registration semantics.
-///
-/// # Safety
-/// `lease` is a retained playback lease; `applied` is writable byte storage.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_tween_lease_observe(
-    lease: *const u8,
-    kind: u8,
-    mut applied: Out<'_, u8>,
-) -> StatusCode {
+pub extern "C" fn acacia_tween_lease_observe(lease: u64, kind: u8, mut applied: Out<'_, u8>) -> StatusCode {
     boundary(|| {
-        let lease = lease.cast::<acacia_tween::handle::PlaybackLease>();
         if applied.is_null() {
             return report("applied", ArgError::Null { len: None });
         }
-        if lease.is_null() || !lease.is_aligned() || kind > 1 {
+        if kind > 1 {
             return StatusCode::InvalidArgument;
         }
         applied.reborrow().write(0);
-        // SAFETY: caller retains the lease for this shared borrow.
-        let lease = unsafe { &*lease };
+        let lease = match get_lease(lease) {
+            Ok(lease) => lease,
+            Err(status) => return status,
+        };
         match lease.reserve_managed_observer(kind as usize) {
             Ok(value) => {
                 applied.write(u8::from(value));

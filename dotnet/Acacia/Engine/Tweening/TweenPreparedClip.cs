@@ -31,7 +31,7 @@ internal sealed class TweenPreparedClip : IDisposable
         }
         _targets = targets.ToArray();
         _callbacks = callbacks.ToArray();
-        IntPtr definition = IntPtr.Zero;
+        ulong definition = 0;
         fixed (byte* bytes = buffer.WrittenSpan)
             TweenLease.Check(NativeMethods.acacia_tween_definition_create((IntPtr)bytes,
                 checked((uint)buffer.WrittenCount), (IntPtr)(&definition)));
@@ -63,7 +63,7 @@ internal sealed class TweenPreparedClip : IDisposable
             _definition.DangerousAddRef(ref retained);
             FfiTweenId played = default;
             fixed (byte* bytes = writer.Written)
-                TweenLease.Check(NativeMethods.acacia_tween_definition_play(_definition.DangerousGetHandle(),
+                TweenLease.Check(NativeMethods.acacia_tween_definition_play(_definition.Id,
                     (IntPtr)bytes, (uint)writer.Written.Length, (IntPtr)(&played)));
             return new(played.Session, played.Index, played.Generation);
         }
@@ -147,8 +147,8 @@ internal sealed class TweenPreparedClip : IDisposable
 
     private sealed class DefinitionLease : NativeTweenHandle
     {
-        internal DefinitionLease(IntPtr pointer) : base(pointer) { }
+        internal DefinitionLease(ulong id) : base(id) { }
         protected override bool ReleaseHandle() =>
-            NativeMethods.acacia_tween_definition_release(handle) == StatusCode.Ok;
+            NativeMethods.acacia_tween_definition_release(Id) == StatusCode.Ok;
     }
 }

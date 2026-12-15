@@ -42131,9 +42131,9 @@ internal static partial class NativeMethods
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TWEENING
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tween_lease_release")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_tween_lease_release_native(IntPtr lease);
+    private static partial StatusCode acacia_tween_lease_release_native(ulong lease);
 
-    internal static StatusCode acacia_tween_lease_release(IntPtr lease)
+    internal static StatusCode acacia_tween_lease_release(ulong lease)
     {
         if (!FfiCallProfiler.Enabled)
         {
@@ -42154,9 +42154,9 @@ internal static partial class NativeMethods
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TWEENING
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tween_lease_snapshot")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_tween_lease_snapshot_native(IntPtr lease, IntPtr output);
+    private static partial StatusCode acacia_tween_lease_snapshot_native(ulong lease, IntPtr output);
 
-    internal static StatusCode acacia_tween_lease_snapshot(IntPtr lease, IntPtr output)
+    internal static StatusCode acacia_tween_lease_snapshot(ulong lease, IntPtr output)
     {
         if (!FfiCallProfiler.Enabled)
         {
@@ -42177,9 +42177,9 @@ internal static partial class NativeMethods
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TWEENING
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tween_lease_control")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_tween_lease_control_native(IntPtr lease, byte operation);
+    private static partial StatusCode acacia_tween_lease_control_native(ulong lease, byte operation);
 
-    internal static StatusCode acacia_tween_lease_control(IntPtr lease, byte operation)
+    internal static StatusCode acacia_tween_lease_control(ulong lease, byte operation)
     {
         if (!FfiCallProfiler.Enabled)
         {
@@ -42361,9 +42361,9 @@ internal static partial class NativeMethods
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TWEENING
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tween_preview_seek")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_tween_preview_seek_native(IntPtr preview, double time);
+    private static partial StatusCode acacia_tween_preview_seek_native(ulong preview, double time);
 
-    internal static StatusCode acacia_tween_preview_seek(IntPtr preview, double time)
+    internal static StatusCode acacia_tween_preview_seek(ulong preview, double time)
     {
         if (!FfiCallProfiler.Enabled)
         {
@@ -42384,9 +42384,9 @@ internal static partial class NativeMethods
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TWEENING
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tween_preview_restore")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_tween_preview_restore_native(IntPtr preview);
+    private static partial StatusCode acacia_tween_preview_restore_native(ulong preview);
 
-    internal static StatusCode acacia_tween_preview_restore(IntPtr preview)
+    internal static StatusCode acacia_tween_preview_restore(ulong preview)
     {
         if (!FfiCallProfiler.Enabled)
         {
@@ -42407,9 +42407,9 @@ internal static partial class NativeMethods
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TWEENING
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tween_preview_release")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_tween_preview_release_native(IntPtr preview);
+    private static partial StatusCode acacia_tween_preview_release_native(ulong preview);
 
-    internal static StatusCode acacia_tween_preview_release(IntPtr preview)
+    internal static StatusCode acacia_tween_preview_release(ulong preview)
     {
         if (!FfiCallProfiler.Enabled)
         {
@@ -42499,9 +42499,9 @@ internal static partial class NativeMethods
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TWEENING
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tween_callback_failure")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_tween_callback_failure_native(IntPtr failures, uint index, IntPtr output);
+    private static partial StatusCode acacia_tween_callback_failure_native(ulong failures, uint index, IntPtr output);
 
-    internal static StatusCode acacia_tween_callback_failure(IntPtr failures, uint index, IntPtr output)
+    internal static StatusCode acacia_tween_callback_failure(ulong failures, uint index, IntPtr output)
     {
         if (!FfiCallProfiler.Enabled)
         {
@@ -42522,9 +42522,9 @@ internal static partial class NativeMethods
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TWEENING
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tween_callback_failures_release")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_tween_callback_failures_release_native(IntPtr failures);
+    private static partial StatusCode acacia_tween_callback_failures_release_native(ulong failures);
 
-    internal static StatusCode acacia_tween_callback_failures_release(IntPtr failures)
+    internal static StatusCode acacia_tween_callback_failures_release(ulong failures)
     {
         if (!FfiCallProfiler.Enabled)
         {
@@ -42660,9 +42660,9 @@ internal static partial class NativeMethods
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TWEENING
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tween_lease_observe")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_tween_lease_observe_native(IntPtr lease, byte kind, IntPtr applied);
+    private static partial StatusCode acacia_tween_lease_observe_native(ulong lease, byte kind, IntPtr applied);
 
-    internal static StatusCode acacia_tween_lease_observe(IntPtr lease, byte kind, IntPtr applied)
+    internal static StatusCode acacia_tween_lease_observe(ulong lease, byte kind, IntPtr applied)
     {
         if (!FfiCallProfiler.Enabled)
         {
@@ -42683,9 +42683,9 @@ internal static partial class NativeMethods
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TWEENING
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tween_lease_wait")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_tween_lease_wait_native(IntPtr lease, IntPtr callback, IntPtr context);
+    private static partial StatusCode acacia_tween_lease_wait_native(ulong lease, IntPtr callback, IntPtr context);
 
-    internal static StatusCode acacia_tween_lease_wait(IntPtr lease, IntPtr callback, IntPtr context)
+    internal static StatusCode acacia_tween_lease_wait(ulong lease, IntPtr callback, IntPtr context)
     {
         if (!FfiCallProfiler.Enabled)
         {
@@ -42752,9 +42752,9 @@ internal static partial class NativeMethods
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TWEENING
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tween_definition_play")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_tween_definition_play_native(IntPtr definition, IntPtr bytes, uint length, IntPtr output);
+    private static partial StatusCode acacia_tween_definition_play_native(ulong definition, IntPtr bytes, uint length, IntPtr output);
 
-    internal static StatusCode acacia_tween_definition_play(IntPtr definition, IntPtr bytes, uint length, IntPtr output)
+    internal static StatusCode acacia_tween_definition_play(ulong definition, IntPtr bytes, uint length, IntPtr output)
     {
         if (!FfiCallProfiler.Enabled)
         {
@@ -42798,9 +42798,9 @@ internal static partial class NativeMethods
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TWEENING
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tween_definition_release")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_tween_definition_release_native(IntPtr definition);
+    private static partial StatusCode acacia_tween_definition_release_native(ulong definition);
 
-    internal static StatusCode acacia_tween_definition_release(IntPtr definition)
+    internal static StatusCode acacia_tween_definition_release(ulong definition)
     {
         if (!FfiCallProfiler.Enabled)
         {
@@ -42844,9 +42844,9 @@ internal static partial class NativeMethods
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TWEENING
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tween_output_release")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_tween_output_release_native(IntPtr lease);
+    private static partial StatusCode acacia_tween_output_release_native(ulong lease);
 
-    internal static StatusCode acacia_tween_output_release(IntPtr lease)
+    internal static StatusCode acacia_tween_output_release(ulong lease)
     {
         if (!FfiCallProfiler.Enabled)
         {
@@ -43203,19 +43203,18 @@ internal static partial class NativeMethods
     /// <summary>Release the unchanged pointer and length pair returned by execute, exactly once.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_presentation_result_release")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial void acacia_ui_presentation_result_release_native(IntPtr message, int len);
+    private static partial StatusCode acacia_ui_presentation_result_release_native(IntPtr message, int len);
 
-    internal static void acacia_ui_presentation_result_release(IntPtr message, int len)
+    internal static StatusCode acacia_ui_presentation_result_release(IntPtr message, int len)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            acacia_ui_presentation_result_release_native(message, len);
-            return;
+            return acacia_ui_presentation_result_release_native(message, len);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            acacia_ui_presentation_result_release_native(message, len);
+            return acacia_ui_presentation_result_release_native(message, len);
         }
         finally
         {
