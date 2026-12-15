@@ -521,7 +521,7 @@ pub fn query_owned_playback<C: 'static>(
     if out.is_null() {
         return report("out", ArgError::Null { len: None });
     }
-    let handle = PlaybackHandle::from_raw(handle.id);
+    let handle = acacia_core::__private::playback::handle_from_raw(handle.id);
     let Some(status) = with_world(|world| {
         let entity = Entity::from(entity);
         if !handle.is_valid() {

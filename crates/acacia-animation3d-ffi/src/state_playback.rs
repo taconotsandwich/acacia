@@ -1,8 +1,9 @@
 use acacia_animation3d::graph::eval::{
     FollowOnOptions, PlayRestart, PlayStateOptions, PlaySync, SeekEvents, StateTarget,
 };
+use acacia_core::__private::playback::{handle_from_raw, handle_value};
 use acacia_core::Entity;
-use acacia_core::playback::{PlaybackHandle, PlaybackOwner};
+use acacia_core::playback::PlaybackOwner;
 use acacia_curve::Ease;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
@@ -72,7 +73,11 @@ pub unsafe extern "C" fn acacia_animator3d_play_state(
             return with_animator!(entity, |animator| {
                 let handle = animator.issue_playback();
                 // SAFETY: `out` was checked non-null and C# passes it as one writable handle.
-                unsafe { *out = FfiPlaybackHandle { id: handle.value() } };
+                unsafe {
+                    *out = FfiPlaybackHandle {
+                        id: handle_value(handle),
+                    }
+                };
                 push_domain_command(AnimationCommand::PlayState {
                     entity: Entity::from(entity),
                     handle,
@@ -86,7 +91,11 @@ pub unsafe extern "C" fn acacia_animator3d_play_state(
         with_animator_mut!(entity, |animator| {
             let handle = animator.play_state(target, options);
             // SAFETY: `out` was checked non-null and C# passes it as one writable handle.
-            unsafe { *out = FfiPlaybackHandle { id: handle.value() } };
+            unsafe {
+                *out = FfiPlaybackHandle {
+                    id: handle_value(handle),
+                }
+            };
             StatusCode::Ok
         })
     })
@@ -125,7 +134,7 @@ pub unsafe extern "C" fn acacia_animator3d_then_state(
         let Some(sync) = PlaySync::from_raw(sync) else {
             return invalid_argument("unknown sync mode");
         };
-        let predecessor = PlaybackHandle::from_raw(predecessor.id);
+        let predecessor = handle_from_raw(predecessor.id);
         let target = StateTarget { channel, state };
         let options = FollowOnOptions {
             fade,
@@ -138,7 +147,11 @@ pub unsafe extern "C" fn acacia_animator3d_then_state(
             return with_animator!(entity, |animator| {
                 let handle = animator.issue_playback();
                 // SAFETY: `out` was checked non-null and C# passes it as one writable handle.
-                unsafe { *out = FfiPlaybackHandle { id: handle.value() } };
+                unsafe {
+                    *out = FfiPlaybackHandle {
+                        id: handle_value(handle),
+                    }
+                };
                 push_domain_command(AnimationCommand::ThenState {
                     entity: Entity::from(entity),
                     handle,
@@ -153,7 +166,11 @@ pub unsafe extern "C" fn acacia_animator3d_then_state(
         with_animator_mut!(entity, |animator| {
             let handle = animator.then_state(predecessor, target, options);
             // SAFETY: `out` was checked non-null and C# passes it as one writable handle.
-            unsafe { *out = FfiPlaybackHandle { id: handle.value() } };
+            unsafe {
+                *out = FfiPlaybackHandle {
+                    id: handle_value(handle),
+                }
+            };
             StatusCode::Ok
         })
     })

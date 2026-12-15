@@ -1,4 +1,5 @@
 use super::*;
+use crate::__private::playback::{handle_from_raw, handle_value};
 use uuid::Uuid;
 
 fn begun(table: &mut PlaybackTable, owner: u64) -> PlaybackHandle {
@@ -36,7 +37,7 @@ fn handles_are_unique_nonzero_and_read_active_while_queued() {
     assert_eq!(table.state(first).contribution, PlaybackContribution::None);
     assert_eq!(table.state(PlaybackHandle::INVALID), PlaybackStatus::UNKNOWN);
     assert_eq!(
-        table.state(PlaybackHandle::from_raw(second.value() + 1)),
+        table.state(handle_from_raw(handle_value(second) + 1)),
         PlaybackStatus::UNKNOWN
     );
 }
@@ -47,7 +48,7 @@ fn next_id_is_the_handle_the_table_issues_next() {
     assert_eq!(table.next_id(), 1);
     let first = table.issue();
     table.issue();
-    assert_eq!(first.value(), 1);
+    assert_eq!(handle_value(first), 1);
     assert_eq!(table.next_id(), 3);
 }
 
@@ -65,7 +66,7 @@ fn a_copy_equals_its_table_until_the_table_issues_a_handle() {
 fn begin_refuses_handles_it_did_not_issue_or_already_saw() {
     let mut table = PlaybackTable::new();
     assert!(!table.begin(PlaybackHandle::INVALID, PlaybackOwner::NONE));
-    assert!(!table.begin(PlaybackHandle::from_raw(1), PlaybackOwner::NONE));
+    assert!(!table.begin(handle_from_raw(1), PlaybackOwner::NONE));
     let handle = table.issue();
     assert!(table.begin(handle, PlaybackOwner::NONE));
     assert!(!table.begin(handle, PlaybackOwner::NONE));
@@ -245,7 +246,7 @@ fn a_decoded_table_must_be_consistent() {
     assert!(!zero_handle.is_valid());
 
     let mut future = table.clone();
-    future.records[0].handle = PlaybackHandle::from_raw(99);
+    future.records[0].handle = handle_from_raw(99);
     assert!(!future.is_valid());
 
     let mut unordered = table.clone();
@@ -259,13 +260,13 @@ fn a_decoded_table_must_be_consistent() {
     let mut reclaimed_future = table.clone();
     reclaimed_future
         .reclaimed
-        .push((PlaybackHandle::from_raw(99), PlaybackResult::Completed));
+        .push((handle_from_raw(99), PlaybackResult::Completed));
     assert!(!reclaimed_future.is_valid());
 
     let mut reclaimed_running = table.clone();
     reclaimed_running
         .reclaimed
-        .push((PlaybackHandle::from_raw(1), PlaybackResult::Active));
+        .push((handle_from_raw(1), PlaybackResult::Active));
     assert!(!reclaimed_running.is_valid());
 }
 
@@ -335,7 +336,7 @@ fn a_released_playback_lists_until_it_ends() {
 
 #[test]
 fn a_history_records_a_start_and_one_end() {
-    let handle = PlaybackHandle::from_raw(1);
+    let handle = handle_from_raw(1);
     let mut history = PlaybackHistory::default();
     let active = [row(handle, PlaybackResult::Active)];
     let done = [row(handle, PlaybackResult::Completed)];
@@ -369,7 +370,7 @@ fn a_history_records_a_start_and_one_end() {
 
 #[test]
 fn a_playback_seen_ended_at_once_records_both() {
-    let handle = PlaybackHandle::from_raw(1);
+    let handle = handle_from_raw(1);
     let mut history = PlaybackHistory::default();
     history.observe(1, ENTITY, &[], &[row(handle, PlaybackResult::Rejected)]);
     assert_eq!(
@@ -383,9 +384,9 @@ fn a_playback_seen_ended_at_once_records_both() {
 
 #[test]
 fn a_running_playback_that_stops_listing_ends_unknown() {
-    let handle = PlaybackHandle::from_raw(1);
+    let handle = handle_from_raw(1);
     let mut history = PlaybackHistory::default();
-    let finished = [row(PlaybackHandle::from_raw(2), PlaybackResult::Completed)];
+    let finished = [row(handle_from_raw(2), PlaybackResult::Completed)];
     history.observe(1, ENTITY, &[row(handle, PlaybackResult::Active)], &[]);
     history.observe(2, ENTITY, &finished, &[]);
     assert_eq!(
@@ -399,8 +400,8 @@ fn a_running_playback_that_stops_listing_ends_unknown() {
 
 #[test]
 fn an_animator_leaving_loses_what_it_ran_and_tears_down() {
-    let handle = PlaybackHandle::from_raw(1);
-    let done = PlaybackHandle::from_raw(2);
+    let handle = handle_from_raw(1);
+    let done = handle_from_raw(2);
     let mut history = PlaybackHistory::default();
     history.observe_gone(
         9,

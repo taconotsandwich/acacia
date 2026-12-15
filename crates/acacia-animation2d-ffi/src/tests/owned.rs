@@ -170,7 +170,9 @@ fn a_finite_clip_reads_completed_through_the_query_long_after_it_ended() {
         animator.play_owned_as(handle, loaded_clip(), Default::default());
         handle
     });
-    let playback = FfiPlaybackHandle { id: handle.value() };
+    let playback = FfiPlaybackHandle {
+        id: acacia_core::__private::playback::handle_value(handle),
+    };
 
     for delta in [2.0, 1.0, 1.0] {
         scene.animator(|animator| animator.tick(delta));

@@ -30,7 +30,7 @@ Package: `acacia-core`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `__private` | Hidden support for engine crates: `collections` (std maps, or `hashbrown`), `sync` (`lock_api` locks over `parking_lot`, or the spin locks in `src/__private/raw_lock.rs`, and `Once`), `panic` (unwind helpers), `fresh_uuid` |
+| `__private` | Hidden support for engine crates: `collections` (std maps, or `hashbrown`), `sync` (`lock_api` locks over `parking_lot`, or the spin locks in `src/__private/raw_lock.rs`, and `Once`), `panic` (unwind helpers), `playback` (raw `PlaybackHandle` conversions), `fresh_uuid` |
 | `asset_id` | `AssetId`, typed `AssetRef<T>`, the `Resource` and `Asset` traits, `AssetTypeId` |
 | `asset_resolution` | `resolve_asset_reference`: the assigned asset if available, else the project default, else built-in |
 | `asset_state` | `AssetState`, a runtime handle's residency and loading state |

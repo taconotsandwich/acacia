@@ -5,7 +5,7 @@
 use super::*;
 use crate::graph::descriptor::*;
 use crate::graph::eval::{FollowOnOptions, PlayRestart, PlayStateOptions, PlaySync, StateTarget};
-use acacia_core::playback::{PlaybackContribution, PlaybackHandle, PlaybackResult};
+use acacia_core::playback::{PlaybackContribution, PlaybackResult};
 use acacia_curve::Ease;
 
 mod cost;

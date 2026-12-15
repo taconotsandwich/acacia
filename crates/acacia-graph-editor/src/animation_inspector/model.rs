@@ -4,8 +4,11 @@
 use std::collections::HashMap;
 
 use acacia_animation3d::inspection::{AnimationEntryTarget, AnimatorInspection, TransitionInspection};
+use acacia_core::__private::playback::handle_value;
 use acacia_core::AssetId;
-use acacia_core::playback::{PlaybackContribution, PlaybackHistoryEntry, PlaybackHistoryEvent, PlaybackRow};
+use acacia_core::playback::{
+    PlaybackContribution, PlaybackHandle, PlaybackHistoryEntry, PlaybackHistoryEvent, PlaybackRow,
+};
 use acacia_editor_rs::{Value, json};
 use serde_json::from_value;
 
@@ -373,7 +376,7 @@ impl Reading<'_> {
                     "{entity} montage {} on {}, handle {}: weight {:.2}",
                     short(&montage.montage.to_string()),
                     montage.slot,
-                    montage.handle.value(),
+                    handle_value(montage.handle),
                     montage.weight
                 ),
                 Some(AnimationEntryTarget::Asset(montage.montage)),
@@ -386,7 +389,7 @@ impl Reading<'_> {
             rows.push(self.row(
                 format!(
                     "{entity} outgoing handle {}, {}: weight {weight}",
-                    outgoing.handle.value(),
+                    handle_value(outgoing.handle),
                     asset_text(outgoing.asset)
                 ),
                 outgoing.asset.map(AnimationEntryTarget::Asset),
@@ -434,7 +437,7 @@ impl Reading<'_> {
         history: &[PlaybackHistoryEntry],
         animators: &[(String, AnimatorInspection)],
     ) -> Vec<AnimationRow> {
-        let mut started: HashMap<(String, u64), AssetId> = HashMap::new();
+        let mut started: HashMap<(String, PlaybackHandle), AssetId> = HashMap::new();
         let mut rows = Vec::with_capacity(history.len());
         for entry in history {
             let entity = entry.entity.to_string();
@@ -455,12 +458,12 @@ impl Reading<'_> {
             let (text, target) = match &entry.event {
                 PlaybackHistoryEvent::Started { handle, owner, asset } => {
                     if let Some(asset) = asset {
-                        started.insert((entity.clone(), handle.value()), *asset);
+                        started.insert((entity.clone(), *handle), *asset);
                     }
                     (
                         format!(
                             "{who} started handle {}, owner {}, {}",
-                            handle.value(),
+                            handle_value(*handle),
                             owner.value(),
                             asset_text(*asset)
                         ),
@@ -468,9 +471,9 @@ impl Reading<'_> {
                     )
                 }
                 PlaybackHistoryEvent::Ended { handle, result } => (
-                    format!("{who} ended handle {}: {result:?}", handle.value()),
+                    format!("{who} ended handle {}: {result:?}", handle_value(*handle)),
                     started
-                        .get(&(entity.clone(), handle.value()))
+                        .get(&(entity.clone(), *handle))
                         .copied()
                         .map(AnimationEntryTarget::Asset),
                 ),
@@ -547,7 +550,7 @@ fn playback_line(entity: &str, row: &PlaybackRow) -> String {
     };
     format!(
         "{entity} handle {}, owner {}, {}: {time}, {progress}, {:?}, {:?}{contribution}",
-        row.handle.value(),
+        handle_value(row.handle),
         row.owner.value(),
         asset_text(row.asset),
         row.phase,

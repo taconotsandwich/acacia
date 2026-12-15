@@ -86,7 +86,7 @@ impl InspectionProvider for Game {
                 execution: None,
                 source_node: None,
             },
-            payload: handle.value().to_le_bytes().to_vec(),
+            payload: serde_json::to_vec(&handle).unwrap(),
         }])
     }
 }
@@ -239,9 +239,7 @@ fn a_session_lists_a_playback_from_its_start_to_its_end() {
     });
 
     let started = backend.inspection_command(asking(session, GAME_DOMAIN)).unwrap();
-    let handle = PlaybackHandle::from_raw(u64::from_le_bytes(
-        started.records[0].payload.as_slice().try_into().unwrap(),
-    ));
+    let handle: PlaybackHandle = serde_json::from_slice(&started.records[0].payload).unwrap();
 
     let playing = run_until(&mut backend, session, ANIMATION3D_INSPECTION_DOMAIN, |snapshot| {
         let reading = animator_of(snapshot, project.walker).unwrap();

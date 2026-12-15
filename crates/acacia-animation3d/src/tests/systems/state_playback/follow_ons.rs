@@ -113,7 +113,7 @@ fn follow_ons_chain_at_most_one_per_update() {
 #[test]
 fn a_follow_on_is_rejected_when_it_cannot_follow() {
     let mut scene = Scene::new();
-    let unknown = scene.then(PlaybackHandle::from_raw(999), FALL, 0.0);
+    let unknown = scene.then(acacia_core::__private::playback::handle_from_raw(999), FALL, 0.0);
     assert_eq!(scene.result(unknown), PlaybackResult::Rejected);
 
     let jump = scene.play(JUMP, 0.0);

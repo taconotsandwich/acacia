@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
 use acacia_animation3d::montage::{Montage, MontagePlayOptions, MontageSectionError, SlotReplacement};
+use acacia_core::__private::playback::{handle_from_raw, handle_value};
 use acacia_core::playback::{PlaybackHandle, PlaybackOwner, PlaybackStop};
 use acacia_ffi_abi::{ArgError, Out, utf8};
 use acacia_scripting_core::error_buffer::set_last_error;
@@ -108,7 +109,9 @@ fn play_montage(
     if acacia_scripting_core::script_commands::is_deferred() {
         return with_animator!(entity, |animator| {
             let handle = animator.issue_playback();
-            out.write(FfiPlaybackHandle { id: handle.value() });
+            out.write(FfiPlaybackHandle {
+                id: handle_value(handle),
+            });
             acacia_scripting_ffi::domain_commands::push_domain_command(
                 crate::commands::AnimationCommand::PlayMontage {
                     entity: acacia_core::Entity::from(entity),
@@ -124,7 +127,9 @@ fn play_montage(
 
     with_animator_mut!(entity, |animator| {
         let handle = animator.play_montage(&montage, montage_id, options);
-        out.write(FfiPlaybackHandle { id: handle.value() });
+        out.write(FfiPlaybackHandle {
+            id: handle_value(handle),
+        });
         StatusCode::Ok
     })
 }
@@ -188,7 +193,7 @@ pub unsafe extern "C" fn acacia_animator3d_montage_jump(
             acacia_scripting_ffi::domain_commands::push_domain_command(
                 crate::commands::AnimationCommand::MontageJumpToSection {
                     entity: acacia_core::Entity::from(entity),
-                    handle: PlaybackHandle::from_raw(handle.id),
+                    handle: handle_from_raw(handle.id),
                     section: section.to_string(),
                 },
             );
@@ -201,7 +206,7 @@ pub unsafe extern "C" fn acacia_animator3d_montage_jump(
                 set_last_error("entity is not alive");
                 return StatusCode::EntityDead;
             }
-            match jump_to_section(world, e, PlaybackHandle::from_raw(handle.id), section) {
+            match jump_to_section(world, e, handle_from_raw(handle.id), section) {
                 Some(Ok(())) => StatusCode::Ok,
                 Some(Err(MontageSectionError::NotActive)) => {
                     invalid_argument("playback is not the active montage of any slot")

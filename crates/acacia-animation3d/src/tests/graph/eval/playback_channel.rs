@@ -233,7 +233,7 @@ impl Player {
 
     fn next_handle(&mut self) -> PlaybackHandle {
         self.next_playback += 1;
-        PlaybackHandle::from_raw(self.next_playback)
+        acacia_core::__private::playback::handle_from_raw(self.next_playback)
     }
 
     fn queue(&mut self, id: u32, command: ChannelCommand) {

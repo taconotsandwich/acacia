@@ -10,8 +10,9 @@ use crate::morph::{MorphTrack, MorphWeights};
 use crate::skinning::SkinningData;
 use crate::systems::evaluation::{AnimationEvalOptions, AnimationEvalTargets, evaluate_single_entity_with_outputs};
 use crate::tags::{AnimationTag, TagPayload};
+use acacia_core::__private::playback::handle_from_raw;
 use acacia_core::playback::{
-    PlaybackContribution, PlaybackHandle, PlaybackOwner, PlaybackResult, PlaybackStatus, PlaybackStop, PlaybackTable,
+    PlaybackContribution, PlaybackOwner, PlaybackResult, PlaybackStatus, PlaybackStop, PlaybackTable,
 };
 use acacia_curve::{Curve, CurveInterpolation, CurveKey, Ease};
 use acacia_loader::{AssetServer, Handle};
@@ -229,8 +230,7 @@ fn controller_restore_replays_transition_montage_and_look_at_exactly() {
     assert_eq!(checkpoint.to_bytes().unwrap(), bytes);
     let expected: Vec<_> = (0..16).map(|_| advance(&mut f)).collect();
     f.animator.speed = 4.0;
-    f.animator
-        .stop_playback(PlaybackHandle::from_raw(1), PlaybackStop::BlendOut);
+    f.animator.stop_playback(handle_from_raw(1), PlaybackStop::BlendOut);
     f.animator.restore_state(&checkpoint).unwrap();
     let actual: Vec<_> = (0..16).map(|_| advance(&mut f)).collect();
     assert_eq!(actual, expected);
@@ -240,7 +240,7 @@ fn controller_restore_replays_transition_montage_and_look_at_exactly() {
 fn restore_replays_outgoing_fades_results_and_overrides_exactly() {
     let mut f = fixture();
     advance(&mut f);
-    let cancelled = PlaybackHandle::from_raw(1);
+    let cancelled = handle_from_raw(1);
     f.animator.stop_playback(cancelled, PlaybackStop::BlendOut);
     let checkpoint = f.animator.capture_state().unwrap();
     let state = f.animator.playback_status(cancelled);
@@ -381,7 +381,7 @@ fn malformed_or_different_graph_state_never_partially_restores() {
                 3,
                 PlayChannel {
                     active: Some(ChannelPlayback {
-                        handle: PlaybackHandle::from_raw(9999),
+                        handle: handle_from_raw(9999),
                         state: 0,
                         ended: false,
                     }),
@@ -394,7 +394,7 @@ fn malformed_or_different_graph_state_never_partially_restores() {
                 3,
                 PlayChannel {
                     commands: vec![ChannelCommand::PlayNow {
-                        handle: PlaybackHandle::from_raw(1),
+                        handle: handle_from_raw(1),
                         state: 0,
                         options: PlayStateOptions {
                             fade: f32::NAN,

@@ -1,6 +1,7 @@
 use acacia_animation3d::components::Animator3D;
+use acacia_core::__private::playback::handle_from_raw;
 use acacia_core::Entity;
-use acacia_core::playback::{PlaybackHandle, PlaybackOwner, PlaybackStop};
+use acacia_core::playback::{PlaybackOwner, PlaybackStop};
 use acacia_ffi_abi::{In, Out, required, utf8};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
@@ -27,7 +28,7 @@ pub extern "C" fn acacia_animator3d_stop_playback(
             set_last_error("unknown playback stop mode");
             return StatusCode::InvalidArgument;
         };
-        let handle = PlaybackHandle::from_raw(handle.id);
+        let handle = handle_from_raw(handle.id);
         dispatch_component_command(
             entity,
             |entity| {
@@ -57,7 +58,7 @@ pub extern "C" fn acacia_animator3d_query_playback(
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_animator3d_release_playback(entity: FfiEntity, handle: FfiPlaybackHandle) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        let handle = PlaybackHandle::from_raw(handle.id);
+        let handle = handle_from_raw(handle.id);
         dispatch_component_command(
             entity,
             |entity| {

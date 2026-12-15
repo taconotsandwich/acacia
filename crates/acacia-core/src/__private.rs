@@ -120,6 +120,18 @@ pub mod panic {
     }
 }
 
+pub mod playback {
+    use crate::playback::PlaybackHandle;
+
+    pub const fn handle_from_raw(id: u64) -> PlaybackHandle {
+        PlaybackHandle(id)
+    }
+
+    pub const fn handle_value(handle: PlaybackHandle) -> u64 {
+        handle.0
+    }
+}
+
 #[cfg(feature = "std")]
 pub fn fresh_uuid() -> uuid::Uuid {
     uuid::Uuid::new_v4()
