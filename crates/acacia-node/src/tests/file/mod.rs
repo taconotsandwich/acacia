@@ -49,6 +49,17 @@ fn toml_reference_table_rejects_noncanonical_or_out_of_range_rids_and_missing_ty
 }
 
 #[test]
+fn reference_table_accepts_maximum_wire_rid() {
+    let mut refs = SerializedReferenceTable::new();
+    refs.insert(super::MAX_SERIALIZED_REFERENCE_ID, entry(1, Vec::new()))
+        .expect("MAX_SERIALIZED_REFERENCE_ID is within signed 64-bit wire range");
+
+    let encoded = toml::to_string(&refs).unwrap();
+    let decoded: SerializedReferenceTable = toml::from_str(&encoded).unwrap();
+    assert_eq!(decoded, refs);
+}
+
+#[test]
 fn node_text_accepts_current_format_and_omits_empty_refs() {
     let node = NodeData {
         id: Uuid::from_u128(2),

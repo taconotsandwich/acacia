@@ -521,3 +521,23 @@ fn reading_an_animator_does_not_change_it() {
         unread.animator().graph_instance.state
     );
 }
+
+#[test]
+fn active_channel_progress_is_omitted_when_debug_snapshot_names_another_state() {
+    let mut scene = scene(true);
+    let jump = scene.play(JUMP, 0.0);
+    scene.tick(1);
+    let jump_checkpoint = scene.animator().capture_state().unwrap();
+
+    scene.play(IDLE, 0.0);
+    scene.tick(1);
+    assert_eq!(scene.reading().pose_graph.channels[0].state, 0);
+
+    scene.animator().restore_state(&jump_checkpoint).unwrap();
+    scene.app.world.set_active(scene.entity, false);
+    scene.tick(1);
+
+    let row = scene.row(jump);
+    assert_eq!(row.phase, PlaybackPhase::Playing);
+    assert_eq!(row.progress, None);
+}

@@ -52,6 +52,24 @@ fn float_cleanup_leaves_digits_inside_bare_keys() {
     assert_eq!(clean_f32_floats_in_toml(input), input);
 }
 
+#[test]
+fn float_cleanup_preserves_odd_strings_escaped_quotes_and_triple_strings() {
+    let odd_string = "name = \"a\"\nvalue = 0.30000001192092896\n";
+    assert_eq!(clean_f32_floats_in_toml(odd_string), "name = \"a\"\nvalue = 0.3\n");
+
+    let escaped_quote = "name = \"a\\\"b\"\nvalue = 0.30000001192092896\n";
+    assert_eq!(
+        clean_f32_floats_in_toml(escaped_quote),
+        "name = \"a\\\"b\"\nvalue = 0.3\n"
+    );
+
+    let triple_with_quote = "multi = \"\"\"prefix \" 0.30000001192092896\"\"\"\nvalue = 0.30000001192092896\n";
+    assert_eq!(
+        clean_f32_floats_in_toml(triple_with_quote),
+        "multi = \"\"\"prefix \" 0.30000001192092896\"\"\"\nvalue = 0.3\n"
+    );
+}
+
 #[cfg(feature = "dimension-3d")]
 #[test]
 fn save_excludes_entities_without_authored_identity() {

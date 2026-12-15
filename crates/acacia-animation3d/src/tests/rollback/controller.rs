@@ -571,3 +571,59 @@ fn a_restored_fade_pose_must_be_well_formed_and_held_by_a_channel() {
     }
     f.animator.restore_state(&with_fade_pose(offset, rest)).unwrap();
 }
+
+#[test]
+fn a_restored_inertialization_state_must_be_well_formed_and_fit_the_pose() {
+    let mut f = fixture();
+    advance(&mut f);
+    let offset = f
+        .graph
+        .nodes
+        .iter()
+        .find_map(|node| match node {
+            GraphNode::Inertialize { state_offset, .. } => Some(*state_offset),
+            _ => None,
+        })
+        .unwrap();
+    let saved = f.animator.capture_state().unwrap();
+    let before = saved.to_bytes().unwrap();
+
+    let mut invalid_bone = saved.clone();
+    let mut runtime_state = crate::graph::eval::InertializeRuntimeState {
+        inertialization: crate::inertialization::InertializationState::new(1),
+        previous_target: None,
+    };
+    runtime_state.inertialization.duration = 0.5;
+    runtime_state.inertialization.remaining_time = 0.25;
+    runtime_state.inertialization.bones[0].translation_offset = Vec3::NAN;
+    invalid_bone.runtime.inertializers.insert(offset, runtime_state);
+
+    let mut invalid_duration = saved.clone();
+    invalid_duration.runtime.pose_bones = Some(vec![0]);
+    let mut negative_duration_state = crate::graph::eval::InertializeRuntimeState {
+        inertialization: crate::inertialization::InertializationState::new(1),
+        previous_target: None,
+    };
+    negative_duration_state.inertialization.duration = -1.0;
+    negative_duration_state.inertialization.remaining_time = 0.0;
+    invalid_duration
+        .runtime
+        .inertializers
+        .insert(offset, negative_duration_state);
+
+    for bad in [invalid_bone, invalid_duration] {
+        assert!(f.animator.restore_state(&bad).is_err());
+        assert_eq!(f.animator.capture_state().unwrap().to_bytes().unwrap(), before);
+    }
+
+    let mut valid = saved;
+    valid.runtime.pose_bones = Some(vec![0]);
+    let mut valid_state = crate::graph::eval::InertializeRuntimeState {
+        inertialization: crate::inertialization::InertializationState::new(1),
+        previous_target: None,
+    };
+    valid_state.inertialization.duration = 0.5;
+    valid_state.inertialization.remaining_time = 0.25;
+    valid.runtime.inertializers.insert(offset, valid_state);
+    f.animator.restore_state(&valid).unwrap();
+}

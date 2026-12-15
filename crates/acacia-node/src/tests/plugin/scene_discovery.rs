@@ -220,3 +220,53 @@ fn republished_loaded_metadata_is_reconfirmed_before_activation() {
         "project://assets/republished-missing.scene-data"
     ));
 }
+
+struct ChannelWake(std::sync::mpsc::Sender<()>);
+
+impl alloc::task::Wake for ChannelWake {
+    fn wake(self: Arc<Self>) {
+        let _ = self.0.send(());
+    }
+}
+
+#[test]
+fn asset_state_change_recollects_while_another_asset_remains_loading() {
+    let (root, blocked) = (AssetId::new(), AssetId::new());
+    let root_gate = Arc::new(FetchGate::default());
+    let blocked_gate = Arc::new(FetchGate::default());
+    let mut app = app_with_entries(&[
+        (root, "root", b"leaf".to_vec(), Some(root_gate.clone())),
+        (blocked, "blocked", b"leaf".to_vec(), Some(blocked_gate.clone())),
+    ]);
+    let _release_root = ReleaseFetch(root_gate.clone());
+    let _release_blocked = ReleaseFetch(blocked_gate.clone());
+    app.world.insert_resource(DiscoveryCalls {
+        calls: core::sync::atomic::AtomicUsize::new(0),
+        root,
+    });
+    crate::plugin::SceneAssetReferences::register(&mut app.world, counted_scene_references);
+
+    let file = scene_for_assets(&app, &[root, blocked]);
+    let registry = app.world.remove_resource::<NodeComponentRegistry>().unwrap();
+    let mut assets = crate::plugin::readiness::SceneAssets::new(&app.world, &registry, &file).unwrap();
+    assert!(!assets.poll(&mut app.world, &registry));
+    root_gate.wait_started();
+    blocked_gate.wait_started();
+
+    let (tx, rx) = std::sync::mpsc::channel();
+    let handle = app
+        .world
+        .resource::<AssetServer>()
+        .get_handle::<SceneData>(root)
+        .expect("root handle must exist");
+    handle.add_waker(core::task::Waker::from(Arc::new(ChannelWake(tx))));
+    root_gate.release();
+    rx.recv().unwrap();
+    assert_eq!(handle.state(), AssetState::Loaded);
+
+    assert!(!assets.poll(&mut app.world, &registry));
+    assert!(
+        crate::plugin::SceneAssetReferences::was_reported(&app.world, "project://assets/collector-missing.scene-data"),
+        "root transitioning to Loaded must trigger recollection even while another asset stays Loading"
+    );
+}

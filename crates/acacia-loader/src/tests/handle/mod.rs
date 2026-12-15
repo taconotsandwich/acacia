@@ -332,3 +332,19 @@ fn erased_set_missing_from_loaded() {
     assert_eq!(h.state(), AssetState::Missing);
     assert!(h.get().is_none());
 }
+
+#[test]
+fn untyped_handle_with_loaded_visits_resident_payload_only_when_loaded() {
+    let h = Handle::<TestAsset>::new(AssetId::new());
+    let untyped = UntypedHandle::from_typed(&h);
+    assert!(!untyped.with_loaded(&mut |_| panic!("unloaded handle must not invoke visitor")));
+
+    assert!(h.set_loading());
+    assert!(h.set_loaded(TestAsset { value: 77 }));
+
+    let mut visited_value = None;
+    assert!(untyped.with_loaded(&mut |payload| {
+        visited_value = payload.downcast_ref::<TestAsset>().map(|asset| asset.value);
+    }));
+    assert_eq!(visited_value, Some(77));
+}

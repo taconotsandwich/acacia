@@ -170,3 +170,20 @@ fn look_at_chain_weight_controls_final_rotation() {
     assert!((first_yaw.to_degrees() - 30.0).abs() < 1e-3);
     assert!((second_yaw.to_degrees() - 30.0).abs() < 1e-3);
 }
+
+#[test]
+fn look_at_does_not_snap_with_zero_delta_time() {
+    let skeleton = make_skeleton(1);
+    let mut ctx = make_ctx(&skeleton);
+    ctx.delta_time = 0.0;
+    let angle = 1.5e-4_f32;
+    let params = parameters_with_target(Vec3::new(angle.sin(), 0.0, angle.cos()));
+    let nodes = look_at_nodes(config(1.0, 10.0, 90.0, 90.0));
+    let mut state = vec![0; 16];
+    let mut arena = PoseArena::new(2, 1);
+
+    let yaw = evaluate_yaw(&nodes, &mut state, &mut arena, &params, &ctx);
+
+    assert_eq!(yaw, 0.0);
+    assert_eq!(arena.slot(1).transforms[0].rotation, Quat::IDENTITY);
+}

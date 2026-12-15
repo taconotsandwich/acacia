@@ -44,3 +44,7 @@ pub fn from_imported(name: &str) -> String {
     }
     result
 }
+
+#[cfg(test)]
+#[path = "tests/name/mod.rs"]
+mod tests;

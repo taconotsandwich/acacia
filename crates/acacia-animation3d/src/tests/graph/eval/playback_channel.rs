@@ -284,3 +284,42 @@ fn run(
 fn close(actual: f32, expected: f32) {
     assert!((actual - expected).abs() < 1e-5, "expected {expected}, found {actual}");
 }
+
+#[test]
+fn state_clip_remaining_returns_none_when_speed_is_zero() {
+    let skeleton = make_skeleton(1);
+    let mut server = clip_server();
+    let clip_id = ramp(&mut server, AssetId::NIL, 1.0, LoopMode::Once, 1.0);
+    let mut ctx = make_ctx(&skeleton);
+    ctx.asset_server = Some(&server);
+
+    let mut layout = ParameterLayout::default();
+    layout.float_names.insert("speed".into(), 0);
+    layout.float_defaults.push(0.0);
+    let mut params = AnimationParameters::new(&layout);
+
+    let nodes = [GraphNode::SampleClip {
+        clip: clip_id.into(),
+        cursor_offset: 0,
+        speed_param: Some(0),
+        out: 0,
+    }];
+    let clip_state = State {
+        name: "once".into(),
+        pose: Some(0),
+        nodes: 0..1,
+        tags: Vec::new(),
+    };
+    let state_blob = vec![0u8; 4];
+
+    assert_eq!(
+        state_clip_remaining(&nodes, &state_blob, &params, &ctx, &clip_state),
+        None
+    );
+
+    assert!(params.set_float(&layout, "speed", 2.0));
+    assert_eq!(
+        state_clip_remaining(&nodes, &state_blob, &params, &ctx, &clip_state),
+        Some(0.5)
+    );
+}
