@@ -25,7 +25,7 @@ Package: `acacia-tilemap3d`. Zone: tooling.
 | `routes` | `Tilemap3DRoute`: six authoring routes and the tileset asset route |
 | `host` | The session and live package route handlers |
 | `tile_data`, `tileset_tiles`, `tileset_from_model` | The `TileData3D` query, a tileset's tiles, a `Tileset3D` source from a model |
-| `brush` | `Tilemap3DBrush`, `Tilemap3DBrushState`, `Tilemap3DPaintMode` |
+| `brush` | `Tilemap3DBrush`, `Tilemap3DBrushState`, `Tilemap3DPaintMode`, `Tilemap3DBrushError` |
 | `src/world_view/` | `stages` (the plugins), `assets` (tile asset status), `picking` |
 | `build.rs`, `editor-assets/` | Compiles the palette assets; `Palette.html` ships through `package_asset!` |
 

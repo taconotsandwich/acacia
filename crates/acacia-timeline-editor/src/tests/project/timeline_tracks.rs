@@ -22,7 +22,7 @@ impl TimelineTrackDescriptor for CueTrack {
         self.0
     }
 
-    fn new_clip(&self, context: &TimelineClipContext<'_>) -> Result<toml_edit::Table, String> {
+    fn new_clip(&self, context: &TimelineClipContext<'_>) -> Result<toml_edit::Table, TimelineTrackError> {
         let mut payload = toml_edit::Table::new();
         payload["cue"] = toml_edit::value(context.binding.unwrap_or("unbound"));
         payload["length"] = toml_edit::value(context.duration);
@@ -34,11 +34,11 @@ impl TimelineTrackDescriptor for CueTrack {
         clip: &mut toml_edit::Table,
         field: &str,
         value: &str,
-    ) -> Result<(), String> {
+    ) -> Result<(), TimelineTrackError> {
         match field {
             "cue" => clip["cue"] = toml_edit::value(value),
             "start" => clip["start"] = toml_edit::value(99.0),
-            _ => return Err(format!("no field '{field}'")),
+            _ => return Err(TimelineTrackError::UnknownField { field: field.to_owned() }),
         }
         Ok(())
     }
@@ -52,7 +52,7 @@ impl TimelineTrackDescriptor for PreviewTrack {
         self.0
     }
 
-    fn new_clip(&self, _context: &TimelineClipContext<'_>) -> Result<toml_edit::Table, String> {
+    fn new_clip(&self, _context: &TimelineClipContext<'_>) -> Result<toml_edit::Table, TimelineTrackError> {
         let mut payload = toml_edit::Table::new();
         payload["cue"] = toml_edit::value("hit");
         Ok(payload)
@@ -63,9 +63,9 @@ impl TimelineTrackDescriptor for PreviewTrack {
         clip: &mut toml_edit::Table,
         field: &str,
         value: &str,
-    ) -> Result<(), String> {
+    ) -> Result<(), TimelineTrackError> {
         if field != "cue" {
-            return Err(format!("no field '{field}'"));
+            return Err(TimelineTrackError::UnknownField { field: field.to_owned() });
         }
         clip["cue"] = toml_edit::value(value);
         Ok(())
@@ -212,14 +212,14 @@ fn a_descriptor_cannot_write_what_the_timeline_owns() {
         fn type_name(&self) -> &str {
             self.0
         }
-        fn new_clip(&self, _: &TimelineClipContext<'_>) -> Result<toml_edit::Table, String> {
+        fn new_clip(&self, _: &TimelineClipContext<'_>) -> Result<toml_edit::Table, TimelineTrackError> {
             let mut payload = toml_edit::Table::new();
             for key in self.1 {
                 payload[key] = toml_edit::value(1.0);
             }
             Ok(payload)
         }
-        fn edit_clip(&self, _: &mut toml_edit::Table, _: &str, _: &str) -> Result<(), String> {
+        fn edit_clip(&self, _: &mut toml_edit::Table, _: &str, _: &str) -> Result<(), TimelineTrackError> {
             Ok(())
         }
     }

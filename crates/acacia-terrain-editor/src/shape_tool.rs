@@ -1,10 +1,42 @@
 //! Access to the engine's active shape tool. Gesture and undo behavior live
 //! in that tool; this facade forwards edits to the same selected points.
 
+use std::fmt;
+
 use crate::routes::api;
 use acacia_editor_rs::{EditorContext, EditorEventKind};
-use acacia_terrain::terrain2d::ShapePoint;
+use acacia_terrain::terrain2d::{ShapePoint, ShapePointError};
 use serde::Deserialize;
+
+/// Failure interacting with the active 2D terrain shape tool.
+#[derive(Debug)]
+pub enum Terrain2DShapeToolError {
+    ToolNotActive,
+    InvalidPoint(ShapePointError),
+    InvalidState(serde_json::Error),
+    Editor(String),
+}
+
+impl fmt::Display for Terrain2DShapeToolError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::ToolNotActive => write!(f, "The terrain shape tool is not active"),
+            Self::InvalidPoint(source) => write!(f, "{source}"),
+            Self::InvalidState(source) => write!(f, "Invalid terrain tool state: {source}"),
+            Self::Editor(message) => write!(f, "{message}"),
+        }
+    }
+}
+
+impl std::error::Error for Terrain2DShapeToolError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::InvalidPoint(source) => Some(source),
+            Self::InvalidState(source) => Some(source),
+            Self::ToolNotActive | Self::Editor(_) => None,
+        }
+    }
+}
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -21,46 +53,52 @@ pub struct Terrain2DShapeTool {
 }
 
 impl Terrain2DShapeTool {
-    pub fn active() -> Result<Option<Self>, String> {
+    pub fn active() -> Result<Option<Self>, Terrain2DShapeToolError> {
         let tool = Self {
-            context: EditorContext::current()?,
+            context: EditorContext::current().map_err(Terrain2DShapeToolError::Editor)?,
         };
         Ok(tool.state()?.active.then_some(tool))
     }
 
-    pub fn selected_points(&self) -> Result<Vec<usize>, String> {
+    pub fn selected_points(&self) -> Result<Vec<usize>, Terrain2DShapeToolError> {
         let state = self.state()?;
         if !state.active {
-            return Err("The terrain shape tool is not active".into());
+            return Err(Terrain2DShapeToolError::ToolNotActive);
         }
         Ok(state.selected_points)
     }
 
     /// Change one selected point in one undo step.
-    pub fn set_selected_point(&self, index: usize, point: ShapePoint) -> Result<(), String> {
-        point.validate().map_err(|error| error.to_string())?;
+    pub fn set_selected_point(&self, index: usize, point: ShapePoint) -> Result<(), Terrain2DShapeToolError> {
+        point.validate().map_err(Terrain2DShapeToolError::InvalidPoint)?;
         self.context
             .invoke(
                 api::TERRAIN2D_SHAPE_TOOL_SET_SELECTED_POINT,
                 serde_json::json!({"index": index, "point": point}),
             )
             .map(|_| ())
+            .map_err(Terrain2DShapeToolError::Editor)
     }
 
-    pub fn subscribe_selection_changed(&self, handler: impl Fn() + 'static) -> Result<u64, String> {
+    pub fn subscribe_selection_changed(
+        &self,
+        handler: impl Fn() + 'static,
+    ) -> Result<u64, Terrain2DShapeToolError> {
         self.context
             .subscribe(EditorEventKind::Terrain2DPointSelectionChanged, move |_| handler())
+            .map_err(Terrain2DShapeToolError::Editor)
     }
 
     pub fn unsubscribe_selection_changed(&self, subscription: u64) {
         self.context.events.unsubscribe(subscription);
     }
 
-    fn state(&self) -> Result<State, String> {
+    fn state(&self) -> Result<State, Terrain2DShapeToolError> {
         let value = self
             .context
-            .invoke(api::TERRAIN2D_SHAPE_TOOL_GET_STATE, serde_json::json!({}))?;
-        serde_json::from_value(value).map_err(|error| format!("Invalid terrain tool state: {error}"))
+            .invoke(api::TERRAIN2D_SHAPE_TOOL_GET_STATE, serde_json::json!({}))
+            .map_err(Terrain2DShapeToolError::Editor)?;
+        serde_json::from_value(value).map_err(Terrain2DShapeToolError::InvalidState)
     }
 }
 

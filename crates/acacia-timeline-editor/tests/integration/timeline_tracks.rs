@@ -35,15 +35,22 @@ impl TimelineTrackDescriptor for CueTrack {
         TRACK_TYPE
     }
 
-    fn new_clip(&self, _context: &TimelineClipContext<'_>) -> Result<toml_edit::Table, String> {
+    fn new_clip(&self, _context: &TimelineClipContext<'_>) -> Result<toml_edit::Table, acacia_timeline_editor::project::TimelineTrackError> {
         let mut payload = toml_edit::Table::new();
         payload["cue"] = toml_edit::value("hit");
         Ok(payload)
     }
 
-    fn edit_clip(&self, clip: &mut toml_edit::Table, field: &str, value: &str) -> Result<(), String> {
+    fn edit_clip(
+        &self,
+        clip: &mut toml_edit::Table,
+        field: &str,
+        value: &str,
+    ) -> Result<(), acacia_timeline_editor::project::TimelineTrackError> {
         if field != "cue" {
-            return Err(format!("no field '{field}'"));
+            return Err(acacia_timeline_editor::project::TimelineTrackError::UnknownField {
+                field: field.to_owned(),
+            });
         }
         clip["cue"] = toml_edit::value(value);
         Ok(())

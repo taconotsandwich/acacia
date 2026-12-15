@@ -30,8 +30,8 @@ use defaults::{
 use descriptor::timeline_apply_descriptor_payload;
 pub(crate) use descriptor::timeline_track_is_registered;
 pub use descriptor::{
-    TimelineClipContext, TimelineTrackDescriptor, register_timeline_track, timeline_edit_clip_payload,
-    timeline_track_types,
+    TimelineClipContext, TimelineTrackDescriptor, TimelineTrackError, register_timeline_track,
+    timeline_edit_clip_payload, timeline_track_types,
 };
 use document::set_project_timeline_field_journaled;
 use document::{

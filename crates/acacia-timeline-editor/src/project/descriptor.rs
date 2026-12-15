@@ -1,3 +1,4 @@
+use std::fmt;
 use std::sync::{Arc, PoisonError, RwLock};
 
 use acacia_editor::project::{AssetFilesystemOperation, EditorProjectError};
@@ -9,6 +10,25 @@ use super::document::{
 };
 use super::schema::{BUILTIN_TRACK_TYPES, is_retired_track_type, track_schema};
 
+/// Failure creating or editing a clip through a [`TimelineTrackDescriptor`].
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum TimelineTrackError {
+    UnknownField { field: String },
+    InvalidFieldValue { field: String, value: String, reason: String },
+    Refused(String),
+}
+
+impl fmt::Display for TimelineTrackError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::UnknownField { field } => write!(f, "no field '{field}'"),
+            Self::InvalidFieldValue { reason, .. } => write!(f, "{reason}"),
+            Self::Refused(message) => write!(f, "{message}"),
+        }
+    }
+}
+
+impl std::error::Error for TimelineTrackError {}
 /// What a kind of track adds to the timeline. The document, the ruler,
 /// selection, move and trim gestures, markers and history hold for any track, so
 /// a descriptor supplies only what a clip of its track carries.
@@ -17,10 +37,10 @@ pub trait TimelineTrackDescriptor: Send + Sync {
     fn type_name(&self) -> &str;
     /// The keys a new clip starts with besides its `id` and timing. The strict
     /// runtime loader rejects a clip with no payload, so this may not be empty.
-    fn new_clip(&self, context: &TimelineClipContext<'_>) -> Result<toml_edit::Table, String>;
+    fn new_clip(&self, context: &TimelineClipContext<'_>) -> Result<toml_edit::Table, TimelineTrackError>;
     /// Change one field of a clip's payload. A refusal leaves the document as
     /// it was, and so does an edit that reaches the clip's `id` or timing.
-    fn edit_clip(&self, clip: &mut toml_edit::Table, field: &str, value: &str) -> Result<(), String>;
+    fn edit_clip(&self, clip: &mut toml_edit::Table, field: &str, value: &str) -> Result<(), TimelineTrackError>;
     /// The payload a clip shows. Its lane is labelled with the first row's value
     /// and the inspector lists every row under the clip; a row's `field_key` is
     /// the `field` an edit of it hands [`Self::edit_clip`]. By default a track
@@ -129,7 +149,7 @@ pub(super) fn timeline_apply_descriptor_payload(
         timeline_track_descriptor(track_type).ok_or_else(|| refused("no descriptor is registered for it".into()))?;
     let payload = descriptor
         .new_clip(&TimelineClipContext { binding, duration })
-        .map_err(refused)?;
+        .map_err(|error| refused(error.to_string()))?;
     if payload.is_empty() {
         return Err(refused("its descriptor gave the clip no payload".into()));
     }
@@ -189,11 +209,14 @@ pub(super) fn timeline_edit_clip_in(
             None => Err("no descriptor is registered for it".to_string()),
             Some(descriptor) => {
                 let timing = timeline_clip_timing(clip);
-                descriptor.edit_clip(clip, field, value).and_then(|()| {
-                    (timeline_clip_timing(clip) == timing)
-                        .then_some(())
-                        .ok_or_else(|| "its descriptor changed the clip's id or timing".to_string())
-                })
+                descriptor
+                    .edit_clip(clip, field, value)
+                    .map_err(|error| error.to_string())
+                    .and_then(|()| {
+                        (timeline_clip_timing(clip) == timing)
+                            .then_some(())
+                            .ok_or_else(|| "its descriptor changed the clip's id or timing".to_string())
+                    })
             }
         };
     })?;

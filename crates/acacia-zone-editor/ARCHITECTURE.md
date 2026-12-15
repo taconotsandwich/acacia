@@ -30,12 +30,12 @@ Package: `acacia-core`. Zone: tooling.
 | Module | Responsibility |
 |---|---|
 | `src/lib.rs` | `PACKAGE`, `PLUGIN_NAME`, `register` |
-| `profile` (`host`) | Catalog in `src/profile/schema.rs`; document and clones in `src/profile/document.rs`; field parsing and validation in `src/profile/values.rs`; providers and asset creation in `src/profile/inspector.rs`; `ZoneProfileWindow` in `src/profile/window.rs` (`shell`) |
+| `profile` (`host`) | Catalog in `src/profile/schema.rs`; document and clones in `src/profile/document.rs`; field parsing and validation (`ZoneFieldValueError`) in `src/profile/values.rs`; providers and asset creation in `src/profile/inspector.rs`; `ZoneProfileWindow` in `src/profile/window.rs` (`shell`) |
 | `name_scope` (`host`) | `ZoneNameScopeProvider`, `ZoneNameChoice`, `ZoneNameDiagnostic`, `resolve_choices`, `diagnose_target` |
-| `layers` (`host`) | `ZoneLayerCatalog`, `format_mask`, `parse_mask` |
+| `layers` (`host`) | `ZoneLayerCatalog`, `ZoneLayerParseError`, `format_mask`, `parse_mask` |
 | `gizmos` (`host`) | Boundary and falloff primitives in `src/gizmos/geometry.rs`; picking and drags in `src/gizmos/handles.rs`; marching squares and hull edges in `src/gizmos/hull.rs` |
 | `tools` (`shell`) | `ZoneTool2D`, `ZoneTool3D` |
-| `debugger` (`host` or `runtime`) | Report and anchor discovery in `src/debugger/report.rs`; the authored-state evaluator in `src/debugger/session.rs` (`host`); `ZoneQueryDebuggerWindow` in `src/debugger/window.rs` (`shell`) |
+| `debugger` (`host` or `runtime`) | Report (`ZoneDebugQueryError`) and anchor discovery in `src/debugger/report.rs`; the authored-state evaluator in `src/debugger/session.rs` (`host`); `ZoneQueryDebuggerWindow` (`ZoneDebuggerWindowError`) in `src/debugger/window.rs` (`shell`) |
 | `runtime` (`runtime`) | `ZoneInspectionProvider` |
 | `build.rs`, `editor-assets/zone/` | Under `shell`, compiles the window documents and gizmo icon as `acacia-core` editor assets |
 

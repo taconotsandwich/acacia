@@ -131,13 +131,20 @@ impl EditorWindow for ZoneQueryDebuggerWindow {
     }
 }
 
+/// Failure opening the Zone Query Debugger window.
+#[derive(Debug, thiserror::Error)]
+pub enum ZoneDebuggerWindowError {
+    #[error("{0}")]
+    OpenWindow(String),
+}
+
 impl ZoneQueryDebuggerWindow {
     /// Opens or focuses the debugger window pre-populated with a specific query.
-    pub fn open_for_query(request: ZoneDebugQueryRequest) -> Result<WindowHandle, String> {
+    pub fn open_for_query(request: ZoneDebugQueryRequest) -> Result<WindowHandle, ZoneDebuggerWindowError> {
         if let Ok(mut pending) = PENDING_QUERY_REQUEST.lock() {
             *pending = Some(request);
         }
-        EditorWindows::open::<Self>()
+        EditorWindows::open::<Self>().map_err(ZoneDebuggerWindowError::OpenWindow)
     }
 
     fn take_pending_query(&mut self) {

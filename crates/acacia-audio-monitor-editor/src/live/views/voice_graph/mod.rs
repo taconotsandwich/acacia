@@ -54,7 +54,7 @@ impl EditorWindow for AudioVoiceGraphWindow {
             window.debugger_status = match window.view.selected_listener_query() {
                 Ok(request) => match ZoneQueryDebuggerWindow::open_for_query(request) {
                     Ok(_) => "Opened Zone Query Debugger for active listener.".to_owned(),
-                    Err(error) => error,
+                    Err(error) => error.to_string(),
                 },
                 Err(message) => message.to_string(),
             };
