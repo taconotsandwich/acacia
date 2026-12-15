@@ -29,20 +29,96 @@ const EXIT_POLL: Duration = Duration::from_millis(5);
 const CANCEL_POLL: Duration = Duration::from_millis(10);
 pub const MAX_LINE_FRAME_BYTES: usize = 16 * 1024 * 1024;
 
+/// A single failure encountered while tearing down a [`LineChannel`] and its contained child process.
+#[derive(Clone, Debug)]
+pub enum LineChannelCleanupError {
+    SocketShutdown { source: Arc<std::io::Error> },
+    ReadChildExitStatus { source: Arc<std::io::Error> },
+    TerminateContainment { source: Arc<std::io::Error> },
+    KillChild { source: Arc<std::io::Error> },
+    ChildExitTimeout,
+    ReapChild { source: Arc<std::io::Error> },
+    SpawnedChildReapTimeout,
+    ContainmentRemainedPopulated,
+    VerifyContainment { source: Arc<std::io::Error> },
+    TransportWorkerBlocked,
+    TransportWorkerPanicked,
+}
+
+impl fmt::Display for LineChannelCleanupError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::SocketShutdown { source } => write!(formatter, "shut down process socket: {source}"),
+            Self::ReadChildExitStatus { source } => write!(formatter, "read child exit status: {source}"),
+            Self::TerminateContainment { source } => write!(formatter, "terminate process containment: {source}"),
+            Self::KillChild { source } => write!(formatter, "kill process: {source}"),
+            Self::ChildExitTimeout => formatter.write_str("process did not exit after termination"),
+            Self::ReapChild { source } => write!(formatter, "reap process: {source}"),
+            Self::SpawnedChildReapTimeout => formatter.write_str("spawned child could not be reaped after termination"),
+            Self::ContainmentRemainedPopulated => {
+                formatter.write_str("process containment remained populated after termination")
+            }
+            Self::VerifyContainment { source } => write!(formatter, "verify process containment: {source}"),
+            Self::TransportWorkerBlocked => {
+                formatter.write_str("process transport worker remained blocked after cleanup")
+            }
+            Self::TransportWorkerPanicked => formatter.write_str("process transport worker panicked"),
+        }
+    }
+}
+
+impl std::error::Error for LineChannelCleanupError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::SocketShutdown { source }
+            | Self::ReadChildExitStatus { source }
+            | Self::TerminateContainment { source }
+            | Self::KillChild { source }
+            | Self::ReapChild { source }
+            | Self::VerifyContainment { source } => Some(source.as_ref()),
+            Self::ChildExitTimeout
+            | Self::SpawnedChildReapTimeout
+            | Self::ContainmentRemainedPopulated
+            | Self::TransportWorkerBlocked
+            | Self::TransportWorkerPanicked => None,
+        }
+    }
+}
+
+fn write_cleanup_errors(formatter: &mut fmt::Formatter<'_>, errors: &[LineChannelCleanupError]) -> fmt::Result {
+    for (index, error) in errors.iter().enumerate() {
+        if index > 0 {
+            formatter.write_str("; ")?;
+        }
+        write!(formatter, "{error}")?;
+    }
+    Ok(())
+}
+
 /// Cleanup status recorded alongside a [`LineChannelError`] that retired the channel.
 #[derive(Clone, Debug)]
 pub enum LineChannelCleanup {
     Exited(ExitStatus),
     None,
-    Failed(Vec<String>),
+    Incomplete(Vec<LineChannelCleanupError>),
 }
 
 impl LineChannelCleanup {
+    fn first_error(&self) -> Option<&LineChannelCleanupError> {
+        match self {
+            Self::Incomplete(errors) => errors.first(),
+            Self::Exited(_) | Self::None => None,
+        }
+    }
+
     fn write_suffix(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Exited(status) => write!(formatter, "; {}", exit_description(*status)),
             Self::None => Ok(()),
-            Self::Failed(errors) => write!(formatter, "; cleanup failed: {}", errors.join("; ")),
+            Self::Incomplete(errors) => {
+                formatter.write_str("; cleanup failed: ")?;
+                write_cleanup_errors(formatter, errors)
+            }
         }
     }
 }
@@ -59,10 +135,10 @@ pub enum LineChannelError {
     },
     CloneSocketAfterSpawn {
         source: Arc<std::io::Error>,
-        cleanup: Result<(), String>,
+        cleanup: Result<(), LineChannelCleanupError>,
     },
     MissingPipes {
-        cleanup: Result<(), String>,
+        cleanup: Result<(), LineChannelCleanupError>,
     },
     ConfigureSocket {
         source: Arc<std::io::Error>,
@@ -109,8 +185,8 @@ pub enum LineChannelError {
     TransportStopped {
         cleanup: LineChannelCleanup,
     },
-    CleanupFailed {
-        errors: Vec<String>,
+    CleanupIncomplete {
+        errors: Vec<LineChannelCleanupError>,
     },
     ShutDown,
     Aborted,
@@ -124,12 +200,14 @@ impl fmt::Display for LineChannelError {
         match self {
             Self::SocketPair { source } => write!(formatter, "process channel socket: {source}"),
             Self::Spawn { program, source } => write!(formatter, "process {program:?} could not be started: {source}"),
-            Self::CloneSocketAfterSpawn { source, cleanup } => {
-                write!(formatter, "process channel socket: {source}; cleanup: {cleanup:?}")
-            }
-            Self::MissingPipes { cleanup } => {
-                write!(formatter, "process started without both pipes; cleanup: {cleanup:?}")
-            }
+            Self::CloneSocketAfterSpawn { source, cleanup } => match cleanup {
+                Ok(()) => write!(formatter, "process channel socket: {source}; cleanup completed"),
+                Err(error) => write!(formatter, "process channel socket: {source}; cleanup failed: {error}"),
+            },
+            Self::MissingPipes { cleanup } => match cleanup {
+                Ok(()) => formatter.write_str("process started without both pipes; cleanup completed"),
+                Err(error) => write!(formatter, "process started without both pipes; cleanup failed: {error}"),
+            },
             Self::ConfigureSocket { source } => write!(formatter, "configure process socket: {source}"),
             Self::CloneResponseSocket { source } => write!(formatter, "clone response socket: {source}"),
             Self::CloneRequestSocket { source } => write!(formatter, "clone request socket: {source}"),
@@ -181,7 +259,7 @@ impl fmt::Display for LineChannelError {
                 formatter.write_str("the process transport stopped without answering")?;
                 cleanup.write_suffix(formatter)
             }
-            Self::CleanupFailed { errors } => formatter.write_str(&errors.join("; ")),
+            Self::CleanupIncomplete { errors } => write_cleanup_errors(formatter, errors),
             Self::ShutDown => formatter.write_str("the process channel was shut down"),
             Self::Aborted => formatter.write_str("the process was aborted"),
             Self::Retired { reason } => formatter.write_str(reason),
@@ -202,18 +280,17 @@ impl std::error::Error for LineChannelError {
             | Self::Exchange { source, .. }
             | Self::StatusQuery { source, .. } => Some(source.as_ref()),
             Self::Spawn { source, .. } => Some(source.as_ref()),
-            Self::MissingPipes { .. }
-            | Self::TimeoutOverflow
-            | Self::Canceled { .. }
-            | Self::DeadlineExceeded { .. }
-            | Self::TimedOut { .. }
-            | Self::ClosedWithoutAnswering { .. }
-            | Self::ExitedBeforeAnswering { .. }
-            | Self::TransportStopped { .. }
-            | Self::CleanupFailed { .. }
-            | Self::ShutDown
-            | Self::Aborted
-            | Self::Retired { .. } => None,
+            Self::MissingPipes { cleanup } => cleanup.as_ref().err().map(|e| e as &(dyn std::error::Error + 'static)),
+            Self::Canceled { cleanup }
+            | Self::DeadlineExceeded { cleanup }
+            | Self::TimedOut { cleanup, .. }
+            | Self::ClosedWithoutAnswering { cleanup }
+            | Self::ExitedBeforeAnswering { cleanup }
+            | Self::TransportStopped { cleanup } => {
+                cleanup.first_error().map(|e| e as &(dyn std::error::Error + 'static))
+            }
+            Self::CleanupIncomplete { errors } => errors.first().map(|e| e as &(dyn std::error::Error + 'static)),
+            Self::TimeoutOverflow | Self::ShutDown | Self::Aborted | Self::Retired { .. } => None,
         }
     }
 }
@@ -227,7 +304,7 @@ pub struct LineChannel {
     deadline: Option<Instant>,
     cancellation: Option<Arc<AtomicBool>>,
     failure: Option<LineChannelError>,
-    cleanup: Option<Result<Option<ExitStatus>, Vec<String>>>,
+    cleanup: Option<Result<Option<ExitStatus>, Vec<LineChannelCleanupError>>>,
 }
 
 impl LineChannel {
@@ -365,7 +442,7 @@ impl LineChannel {
         if let Some(cleanup) = &self.cleanup {
             return cleanup
                 .clone()
-                .map_err(|errors| LineChannelError::CleanupFailed { errors });
+                .map_err(|errors| LineChannelError::CleanupIncomplete { errors });
         }
         if self.failure.is_none() {
             if let Some(frame) = shutdown {
@@ -374,14 +451,14 @@ impl LineChannel {
             self.remember_error(LineChannelError::ShutDown);
         }
         self.cleanup(true)
-            .map_err(|errors| LineChannelError::CleanupFailed { errors })
+            .map_err(|errors| LineChannelError::CleanupIncomplete { errors })
     }
 
     pub fn abort(&mut self) -> Result<(), LineChannelError> {
         self.remember_error(LineChannelError::Aborted);
         self.cleanup(false)
             .map(|_| ())
-            .map_err(|errors| LineChannelError::CleanupFailed { errors })
+            .map_err(|errors| LineChannelError::CleanupIncomplete { errors })
     }
 
     pub fn remember(&mut self, reason: String) {
@@ -521,7 +598,7 @@ impl LineChannel {
         let cleanup = match self.cleanup(allow_exit) {
             Ok(Some(status)) => LineChannelCleanup::Exited(status),
             Ok(None) => LineChannelCleanup::None,
-            Err(errors) => LineChannelCleanup::Failed(errors),
+            Err(errors) => LineChannelCleanup::Incomplete(errors),
         };
         let error = build(cleanup);
         self.remember_error(error.clone());
@@ -533,13 +610,16 @@ impl LineChannel {
         let message = match cleanup {
             Ok(Some(status)) => format!("{reason}; {}", exit_description(status)),
             Ok(None) => reason,
-            Err(errors) => format!("{reason}; cleanup failed: {}", errors.join("; ")),
+            Err(errors) => {
+                let joined = errors.iter().map(ToString::to_string).collect::<Vec<_>>().join("; ");
+                format!("{reason}; cleanup failed: {joined}")
+            }
         };
         self.remember(message.clone());
         message
     }
 
-    fn cleanup(&mut self, allow_exit: bool) -> Result<Option<ExitStatus>, Vec<String>> {
+    fn cleanup(&mut self, allow_exit: bool) -> Result<Option<ExitStatus>, Vec<LineChannelCleanupError>> {
         if let Some(cleanup) = &self.cleanup {
             return cleanup.clone();
         }
@@ -550,19 +630,25 @@ impl LineChannel {
             && let Err(error) = socket.shutdown()
             && error.kind() != std::io::ErrorKind::NotConnected
         {
-            errors.push(format!("shut down process socket: {error}"));
+            errors.push(LineChannelCleanupError::SocketShutdown {
+                source: Arc::new(error),
+            });
         }
         let mut status = None;
         if allow_exit && let Some(child) = &mut self.child {
             match wait_for_exit(child, deadline) {
                 Ok(value) => status = value,
-                Err(error) => errors.push(format!("read child exit status: {error}")),
+                Err(error) => errors.push(LineChannelCleanupError::ReadChildExitStatus {
+                    source: Arc::new(error),
+                }),
             }
         }
         if let Some(containment) = &self.containment
             && let Err(error) = containment.terminate()
         {
-            errors.push(format!("terminate process containment: {error}"));
+            errors.push(LineChannelCleanupError::TerminateContainment {
+                source: Arc::new(error),
+            });
         }
         if let Some(child) = &mut self.child {
             if status.is_none() {
@@ -570,17 +656,23 @@ impl LineChannel {
                     Ok(Some(value)) => status = Some(value),
                     Ok(None) => {
                         if let Err(error) = child.kill() {
-                            errors.push(format!("kill process: {error}"));
+                            errors.push(LineChannelCleanupError::KillChild {
+                                source: Arc::new(error),
+                            });
                         }
                     }
-                    Err(error) => errors.push(format!("read child exit status: {error}")),
+                    Err(error) => errors.push(LineChannelCleanupError::ReadChildExitStatus {
+                        source: Arc::new(error),
+                    }),
                 }
             }
             if status.is_none() {
                 match wait_for_exit(child, Instant::now() + EXIT_GRACE) {
                     Ok(Some(value)) => status = Some(value),
-                    Ok(None) => errors.push("process did not exit after termination".to_owned()),
-                    Err(error) => errors.push(format!("reap process: {error}")),
+                    Ok(None) => errors.push(LineChannelCleanupError::ChildExitTimeout),
+                    Err(error) => errors.push(LineChannelCleanupError::ReapChild {
+                        source: Arc::new(error),
+                    }),
                 }
             }
         }
@@ -591,11 +683,13 @@ impl LineChannel {
                     Ok(true) => break,
                     Ok(false) if Instant::now() < cleanup_deadline => std::thread::sleep(EXIT_POLL),
                     Ok(false) => {
-                        errors.push("process containment remained populated after termination".to_owned());
+                        errors.push(LineChannelCleanupError::ContainmentRemainedPopulated);
                         break;
                     }
                     Err(error) => {
-                        errors.push(format!("verify process containment: {error}"));
+                        errors.push(LineChannelCleanupError::VerifyContainment {
+                            source: Arc::new(error),
+                        });
                         break;
                     }
                 }
@@ -634,11 +728,17 @@ impl Socket {
     }
 }
 
-fn abort_spawn(child: &mut Child, containment: &ProcessContainment) -> Result<(), String> {
-    containment.terminate().map_err(|error| error.to_string())?;
-    match wait_for_exit(child, Instant::now() + EXIT_GRACE).map_err(|error| error.to_string())? {
+fn abort_spawn(child: &mut Child, containment: &ProcessContainment) -> Result<(), LineChannelCleanupError> {
+    containment
+        .terminate()
+        .map_err(|error| LineChannelCleanupError::TerminateContainment {
+            source: Arc::new(error),
+        })?;
+    match wait_for_exit(child, Instant::now() + EXIT_GRACE).map_err(|error| LineChannelCleanupError::ReapChild {
+        source: Arc::new(error),
+    })? {
         Some(_) => Ok(()),
-        None => Err("spawned child could not be reaped after termination".to_owned()),
+        None => Err(LineChannelCleanupError::SpawnedChildReapTimeout),
     }
 }
 

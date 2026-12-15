@@ -9,7 +9,7 @@ use std::sync::{
 };
 use std::time::Duration;
 
-use super::{LineChannel, LineChannelCleanup, LineChannelError};
+use super::{LineChannel, LineChannelCleanup, LineChannelCleanupError, LineChannelError};
 
 #[test]
 fn flushing_a_closed_tcp_transport_reports_cancellation() {
@@ -45,7 +45,35 @@ fn joining_a_panicked_transport_reports_the_worker_failure() {
     ));
     transport.close();
     let result = transport.join_until(std::time::Instant::now() + Duration::from_secs(5));
-    assert_eq!(result, Err("process transport worker panicked".to_owned()));
+    assert!(
+        matches!(result, Err(LineChannelCleanupError::TransportWorkerPanicked)),
+        "{result:?}"
+    );
+    assert_eq!(result.unwrap_err().to_string(), "process transport worker panicked");
+}
+
+#[test]
+fn cleanup_errors_preserve_io_sources_and_format_joined_messages() {
+    use std::error::Error as _;
+
+    let io_error = std::io::Error::new(std::io::ErrorKind::PermissionDenied, "denied");
+    let kill = LineChannelCleanupError::KillChild {
+        source: Arc::new(io_error),
+    };
+    assert_eq!(kill.to_string(), "kill process: denied");
+    assert_eq!(kill.source().unwrap().to_string(), "denied");
+
+    let channel_error = LineChannelError::TransportStopped {
+        cleanup: LineChannelCleanup::Incomplete(vec![kill, LineChannelCleanupError::TransportWorkerPanicked]),
+    };
+    assert_eq!(
+        channel_error.to_string(),
+        "the process transport stopped without answering; cleanup failed: \
+         kill process: denied; process transport worker panicked"
+    );
+    let cleanup_source = channel_error.source().unwrap();
+    assert_eq!(cleanup_source.to_string(), "kill process: denied");
+    assert_eq!(cleanup_source.source().unwrap().to_string(), "denied");
 }
 
 #[test]
