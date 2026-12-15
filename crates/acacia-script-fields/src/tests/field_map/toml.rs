@@ -295,8 +295,14 @@ fn extended_fixed_integer_tags_round_trip_through_defaults_and_toml() {
     invalid.insert("Bias".to_owned(), acacia_binary::Value::Integer(128));
     let error =
         try_apply_value_table_to_blob(&invalid, &entry.fields, &mut vec![0u8; entry.blob_size as usize]).unwrap_err();
-    assert!(matches!(error, crate::FixedBlobApplyError::InvalidValue { .. }));
-    assert!(error.to_string().contains("must be an i8"));
+    assert!(
+        matches!(
+            &error,
+            crate::FixedBlobApplyError::InvalidValue { field, expected }
+                if field == "Bias" && *expected == "must be an i8"
+        ),
+        "{error}"
+    );
 }
 
 #[test]

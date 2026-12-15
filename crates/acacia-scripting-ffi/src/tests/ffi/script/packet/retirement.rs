@@ -9,7 +9,13 @@ fn deferred_collection_without_dispatcher_preserves_handles_and_epoch() {
     let error = crate::ffi::script::collect_deferred_script_references_from_world(&mut fixture.world, fixture.entity)
         .unwrap_err();
 
-    assert!(error.to_string().contains("no managed collection callback"));
+    assert!(
+        matches!(
+            error,
+            crate::ffi::script::DeferredReferenceCollectionError::MissingManagedDispatchCallback
+        ),
+        "{error}"
+    );
     assert_eq!(fixture.world.resource::<ScriptStorageEpoch>().get(), before);
     assert_eq!(
         fixture

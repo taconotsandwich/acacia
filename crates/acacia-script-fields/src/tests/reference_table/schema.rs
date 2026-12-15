@@ -523,11 +523,13 @@ fn fingerprint_helpers_cover_dynamic_layouts_role_contracts_and_rid_dictionary_k
         value_layout: Vec::new(),
     });
     let error = reference_layout_fingerprint(&empty_resource, &ref_rid_agg_dict).unwrap_err();
-    assert!(matches!(
+    assert_eq!(
         error,
-        crate::FieldMapLayoutError::ReferenceRidDictionaryKey { .. }
-    ));
-    assert!(error.to_string().contains("RID dictionary key"));
+        crate::FieldMapLayoutError::ReferenceRidDictionaryKey {
+            owner_type_id: ref_rid_agg_dict.field_blob.type_id,
+            field: "RidAggKey".to_owned(),
+        }
+    );
 
     let direct_rid_dict_script = field_blob(
         SCRIPT,
@@ -548,11 +550,12 @@ fn fingerprint_helpers_cover_dynamic_layouts_role_contracts_and_rid_dictionary_k
         Vec::new(),
     );
     let error = script_packet_layout_signature(&direct_rid_dict_script).unwrap_err();
-    assert!(matches!(
+    assert_eq!(
         error,
-        crate::FieldMapLayoutError::ScriptRidDictionaryKey { .. }
-    ));
-    assert!(error.to_string().contains("RID dictionary key"));
+        crate::FieldMapLayoutError::ScriptRidDictionaryKey {
+            field: "DirectRidKey".to_owned(),
+        }
+    );
 
     let mut agg_rid_dict_script = direct_rid_dict_script;
     agg_rid_dict_script.dynamic_fields[0].key_tag = DYNAMIC_TAG_AGGREGATE;
@@ -562,11 +565,12 @@ fn fingerprint_helpers_cover_dynamic_layouts_role_contracts_and_rid_dictionary_k
         former_names: Vec::new(),
     }];
     let error = script_packet_layout_signature(&agg_rid_dict_script).unwrap_err();
-    assert!(matches!(
+    assert_eq!(
         error,
-        crate::FieldMapLayoutError::ScriptRidDictionaryKey { .. }
-    ));
-    assert!(error.to_string().contains("RID dictionary key"));
+        crate::FieldMapLayoutError::ScriptRidDictionaryKey {
+            field: "DirectRidKey".to_owned(),
+        }
+    );
 }
 
 #[test]

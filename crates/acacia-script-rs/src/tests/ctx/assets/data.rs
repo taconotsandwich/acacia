@@ -164,7 +164,7 @@ fn a_data_asset_reads_strict() {
     let Err(DataError::Tree(error)) = ctx.load_data(AssetRef::<Weapon>::new(fixture.broken)) else {
         panic!("an unknown key must fail the read");
     };
-    assert!(error.to_string().contains("bogus"), "{error}");
+    assert_eq!(error, acacia_tree::TreeError::at_path("bogus", "unknown key."));
 }
 
 #[test]

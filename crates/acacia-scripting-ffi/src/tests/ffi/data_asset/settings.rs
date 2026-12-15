@@ -60,7 +60,10 @@ fn managed_settings_decoder_failure_releases_world_scope() {
         data: decode_table(&bake("type = \"PlayerSettingsAsset\"\n")),
     }];
     let error = pre_cache_settings_tables(&mut world, &settings).unwrap_err();
-    assert!(error.to_string().contains("load failed for player"), "{error}");
+    assert!(
+        matches!(&error, DataPreCacheError::LoadFailed { identity, .. } if identity == "player"),
+        "{error}"
+    );
     assert!(LOAD_CALLS.lock().unwrap().is_empty());
     assert!(acacia_scripting_core::ffi::world_ptr::enter_world(&mut world, |_| ()).is_some());
 }
@@ -137,7 +140,17 @@ fn pre_cache_project_settings_rejects_scope_mismatch() {
     install_test_data_bridge(&mut world, &["PlayerSettingsAsset"]);
 
     let error = pre_cache_project_settings(&mut world, dir.path()).unwrap_err();
-    assert!(error.to_string().contains("requires player scope"));
+    assert!(
+        matches!(
+            &error,
+            DataPreCacheError::ScopeMismatch {
+                key,
+                actual: "project",
+                expected: "player",
+            } if key == "player"
+        ),
+        "{error}"
+    );
     assert!(LOAD_CALLS.lock().unwrap().is_empty());
 }
 
@@ -185,6 +198,9 @@ fn pre_cache_project_settings_rejects_ambiguous_managed_only_keys() {
     install_test_data_bridge(&mut world, &["CustomSettings"]);
 
     let error = pre_cache_project_settings(&mut world, dir.path()).unwrap_err();
-    assert!(error.to_string().contains("duplicate runtime settings key 'custom'"));
+    assert!(
+        matches!(&error, DataPreCacheError::DuplicateSettingsKey { key } if key == "custom"),
+        "{error}"
+    );
     assert!(LOAD_CALLS.lock().unwrap().is_empty());
 }
