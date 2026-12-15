@@ -20,6 +20,7 @@
 //! A certificate and key put the listener behind TLS. Tokens cross plain HTTP in
 //! the clear, so `main` refuses that off loopback unless told otherwise.
 
+use std::fmt;
 use std::io::{Read, Write};
 use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
@@ -83,17 +84,86 @@ pub struct Access {
     pub read_only: Option<HttpToken>,
 }
 
+/// Failure configuring, binding, or serving the MCP streamable HTTP transport.
+#[derive(Debug)]
+pub enum HttpTransportError {
+    IdenticalTokens,
+    RandomToken(std::io::Error),
+    WriteTokenFile {
+        path: PathBuf,
+        source: std::io::Error,
+    },
+    Bind {
+        address: SocketAddr,
+        source: std::io::Error,
+    },
+    LocalAddr(std::io::Error),
+    ReadTlsCert {
+        path: PathBuf,
+        source: rustls::pki_types::pem::Error,
+    },
+    ReadTlsKey {
+        path: PathBuf,
+        source: rustls::pki_types::pem::Error,
+    },
+    ConfigureTls(rustls::Error),
+    InvalidTlsCredentials(rustls::Error),
+    Serve(std::io::Error),
+}
+
+impl fmt::Display for HttpTransportError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::IdenticalTokens => write!(f, "the full and read-only HTTP tokens must differ"),
+            Self::RandomToken(source) => write!(f, "cannot read random bytes for the HTTP token: {source}"),
+            Self::WriteTokenFile { path, source } => {
+                write!(f, "cannot write the HTTP token to {}: {source}", path.display())
+            }
+            Self::Bind { address, source } => {
+                write!(f, "cannot bind the HTTP transport to {address}: {source}")
+            }
+            Self::LocalAddr(source) => write!(f, "the HTTP transport listener has no address: {source}"),
+            Self::ReadTlsCert { path, source } => {
+                write!(f, "cannot read the TLS certificate {}: {source}", path.display())
+            }
+            Self::ReadTlsKey { path, source } => {
+                write!(f, "cannot read the TLS key {}: {source}", path.display())
+            }
+            Self::ConfigureTls(source) => write!(f, "cannot configure TLS: {source}"),
+            Self::InvalidTlsCredentials(source) => {
+                write!(f, "the TLS certificate and key cannot be used: {source}")
+            }
+            Self::Serve(source) => write!(f, "the HTTP transport stopped: {source}"),
+        }
+    }
+}
+
+impl std::error::Error for HttpTransportError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::IdenticalTokens => None,
+            Self::RandomToken(source)
+            | Self::WriteTokenFile { source, .. }
+            | Self::Bind { source, .. }
+            | Self::LocalAddr(source)
+            | Self::Serve(source) => Some(source),
+            Self::ReadTlsCert { source, .. } | Self::ReadTlsKey { source, .. } => Some(source),
+            Self::ConfigureTls(source) | Self::InvalidTlsCredentials(source) => Some(source),
+        }
+    }
+}
+
 /// The tokens a listener at `address` requires.
 pub fn access_for(
     address: SocketAddr,
     supplied: Option<String>,
     read_only: Option<String>,
     dir: &Path,
-) -> Result<Access, String> {
+) -> Result<Access, HttpTransportError> {
     let read_only = read_only.map(|token| HttpToken(token.into()));
     let full = token_for(address, supplied, read_only.is_some(), dir)?;
     if read_only.is_some() && full == read_only {
-        return Err("the full and read-only HTTP tokens must differ".into());
+        return Err(HttpTransportError::IdenticalTokens);
     }
     Ok(Access { full, read_only })
 }
@@ -107,7 +177,7 @@ pub fn token_for(
     supplied: Option<String>,
     required: bool,
     dir: &Path,
-) -> Result<Option<HttpToken>, String> {
+) -> Result<Option<HttpToken>, HttpTransportError> {
     if let Some(token) = supplied {
         return Ok(Some(HttpToken(token.into())));
     }
@@ -116,8 +186,10 @@ pub fn token_for(
     }
     let token = random_token()?;
     let path = dir.join(format!("mcp-http-{}.token", address.port()));
-    write_private(&path, token.as_bytes())
-        .map_err(|err| format!("cannot write the HTTP token to {}: {err}", path.display()))?;
+    write_private(&path, token.as_bytes()).map_err(|source| HttpTransportError::WriteTokenFile {
+        path: path.clone(),
+        source,
+    })?;
     eprintln!(
         "acacia-editor-mcp: every request needs 'Authorization: Bearer <token>'; the token is in {}",
         path.display()
@@ -126,11 +198,11 @@ pub fn token_for(
 }
 
 /// 32 random bytes as hex.
-fn random_token() -> Result<String, String> {
+fn random_token() -> Result<String, HttpTransportError> {
     let mut bytes = [0_u8; 32];
     std::fs::File::open("/dev/urandom")
         .and_then(|mut source| source.read_exact(&mut bytes))
-        .map_err(|err| format!("cannot read random bytes for the HTTP token: {err}"))?;
+        .map_err(HttpTransportError::RandomToken)?;
     Ok(bytes.iter().map(|byte| format!("{byte:02x}")).collect())
 }
 
@@ -146,10 +218,10 @@ fn write_private(path: &Path, contents: &[u8]) -> std::io::Result<()> {
 
 /// Bind the listener [`serve_on`] serves, so a caller that asked for port 0
 /// learns which port it actually got before serving on it.
-pub async fn bind(address: SocketAddr) -> Result<TcpListener, String> {
+pub async fn bind(address: SocketAddr) -> Result<TcpListener, HttpTransportError> {
     TcpListener::bind(address)
         .await
-        .map_err(|err| format!("cannot bind the HTTP transport to {address}: {err}"))
+        .map_err(|source| HttpTransportError::Bind { address, source })
 }
 
 /// Serve MCP on an already bound listener, for the host `client` targets.
@@ -158,10 +230,8 @@ pub async fn serve_on(
     client: EditorClient,
     access: Access,
     tls: Option<TlsFiles>,
-) -> Result<(), String> {
-    let address = listener
-        .local_addr()
-        .map_err(|err| format!("the HTTP transport listener has no address: {err}"))?;
+) -> Result<(), HttpTransportError> {
+    let address = listener.local_addr().map_err(HttpTransportError::LocalAddr)?;
     // Before announcing anything, so a bad certificate never looks like a server.
     let acceptor = tls.as_ref().map(tls_acceptor).transpose()?;
     let scheme = if acceptor.is_some() { "https" } else { "http" };
@@ -169,32 +239,35 @@ pub async fn serve_on(
     let router = router(client, address, scheme, access);
     match acceptor {
         Some(acceptor) => serve_tls(listener, acceptor, router).await,
-        None => axum::serve(listener, router)
-            .await
-            .map_err(|err| format!("the HTTP transport stopped: {err}")),
+        None => axum::serve(listener, router).await.map_err(HttpTransportError::Serve),
     }
 }
 
-fn tls_acceptor(files: &TlsFiles) -> Result<TlsAcceptor, String> {
+fn tls_acceptor(files: &TlsFiles) -> Result<TlsAcceptor, HttpTransportError> {
     let certificates = CertificateDer::pem_file_iter(&files.cert)
         .and_then(|certificates| certificates.collect::<Result<Vec<_>, _>>())
-        .map_err(|err| format!("cannot read the TLS certificate {}: {err}", files.cert.display()))?;
-    let key = PrivateKeyDer::from_pem_file(&files.key)
-        .map_err(|err| format!("cannot read the TLS key {}: {err}", files.key.display()))?;
+        .map_err(|source| HttpTransportError::ReadTlsCert {
+            path: files.cert.clone(),
+            source,
+        })?;
+    let key = PrivateKeyDer::from_pem_file(&files.key).map_err(|source| HttpTransportError::ReadTlsKey {
+        path: files.key.clone(),
+        source,
+    })?;
     let provider = Arc::new(rustls::crypto::ring::default_provider());
     let mut config = rustls::ServerConfig::builder_with_provider(provider)
         .with_safe_default_protocol_versions()
-        .map_err(|err| format!("cannot configure TLS: {err}"))?
+        .map_err(HttpTransportError::ConfigureTls)?
         .with_no_client_auth()
         .with_single_cert(certificates, key)
-        .map_err(|err| format!("the TLS certificate and key cannot be used: {err}"))?;
+        .map_err(HttpTransportError::InvalidTlsCredentials)?;
     config.alpn_protocols = vec![b"http/1.1".to_vec()];
     Ok(TlsAcceptor::from(Arc::new(config)))
 }
 
 /// Accept TLS connections for `router`, which `axum::serve` cannot do. A client's
 /// failed handshake or dropped connection is its own and never the listener's.
-async fn serve_tls(listener: TcpListener, acceptor: TlsAcceptor, router: Router) -> Result<(), String> {
+async fn serve_tls(listener: TcpListener, acceptor: TlsAcceptor, router: Router) -> Result<(), HttpTransportError> {
     loop {
         let stream = match listener.accept().await {
             Ok((stream, _)) => stream,

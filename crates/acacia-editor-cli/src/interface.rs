@@ -182,7 +182,9 @@ async fn execute(mode: HostMode, mut options: EditorOptions) -> Result<(), Strin
         project: options.project,
         session: options.session,
     };
-    let mut client = resolve_target(socket, target).await?;
+    let mut client = resolve_target(socket, target)
+        .await
+        .map_err(|error| error.to_string())?;
     let result = match options.action {
         Operation::List {
             query,
@@ -201,7 +203,8 @@ async fn execute(mode: HostMode, mut options: EditorOptions) -> Result<(), Strin
             output(
                 client
                     .invoke(acacia_editor_protocol::routes::api::AGENTIC_LIST, value)
-                    .await?,
+                    .await
+                    .map_err(|error| error.to_string())?,
             )
         }
         Operation::Run {
@@ -252,7 +255,8 @@ async fn execute(mode: HostMode, mut options: EditorOptions) -> Result<(), Strin
                     },
                     payload,
                 )
-                .await?;
+                .await
+                .map_err(|error| error.to_string())?;
             // jobs.cancel answers with the state of the job it stopped, which is
             // not this command's own to wait for.
             if detach || stop || !response.is_success() || operation.as_deref() == Some("jobs.cancel") {
@@ -269,7 +273,12 @@ async fn execute(mode: HostMode, mut options: EditorOptions) -> Result<(), Strin
                     // Print the handle to stderr before waiting so an interrupted
                     // caller can reconnect without replaying its edit.
                     eprintln!("Waiting for invocation {}", job.job_id);
-                    output(client.wait_for_job(&job.job_id).await?)
+                    output(
+                        client
+                            .wait_for_job(&job.job_id)
+                            .await
+                            .map_err(|error| error.to_string())?,
+                    )
                 }
             }
         }
@@ -291,7 +300,7 @@ async fn execute(mode: HostMode, mut options: EditorOptions) -> Result<(), Strin
                 let observe_value = serde_json::to_value(observe).map_err(|error| error.to_string())?;
                 let observe_route = acacia_editor_protocol::routes::api::AGENTIC_OBSERVE;
                 let response = tokio::select! {
-                    result = client.invoke(observe_route, observe_value) => result?,
+                    result = client.invoke(observe_route, observe_value) => result.map_err(|error| error.to_string())?,
                     result = tokio::signal::ctrl_c() => { result.map_err(|error| error.to_string())?; break; }
                 };
                 let value = serde_json::to_value(&response.value).map_err(|error| error.to_string())?;

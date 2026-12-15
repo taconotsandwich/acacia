@@ -1,4 +1,4 @@
-use crate::EditorClient;
+use crate::{EditorClient, EditorClientError};
 use acacia_editor_protocol::agentic::{sessions_dir, SessionRegistration};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
@@ -27,72 +27,77 @@ pub struct Target {
 }
 
 impl Target {
-    pub(crate) fn validate(&self, record: &SessionRegistration) -> Result<(), String> {
+    pub(crate) fn validate(&self, record: &SessionRegistration) -> Result<(), EditorClientError> {
         if record.mode != self.mode.as_str() {
-            return Err(format!(
-                "Expected a {} host; endpoint reports {:?}",
-                self.mode.as_str(),
-                record.mode
-            ));
+            return Err(EditorClientError::WrongHostMode {
+                expected: self.mode,
+                actual: record.mode.clone(),
+            });
         }
         if let Some(expected) = &self.session {
             if record.session != *expected {
-                return Err("The selected editor session changed; select its new identity explicitly".into());
+                return Err(EditorClientError::SessionIdMismatch);
             }
         }
         if let Some(project) = &self.project {
             let actual = record
                 .project
                 .as_deref()
-                .ok_or("The selected session has no open project")?;
+                .ok_or(EditorClientError::SessionHasNoProject)?;
             if canonical(project)? != canonical(actual)? {
-                return Err("The selected editor session has a different project open".into());
+                return Err(EditorClientError::DifferentProjectOpen);
             }
         }
         Ok(())
     }
 }
 
-fn canonical(path: &Path) -> Result<PathBuf, String> {
+fn canonical(path: &Path) -> Result<PathBuf, EditorClientError> {
     path.canonicalize()
-        .map_err(|error| format!("{}: {error}", path.display()))
+        .map_err(|source| EditorClientError::CanonicalizePath {
+            path: path.to_path_buf(),
+            source,
+        })
 }
 
-pub async fn resolve_target(socket: Option<PathBuf>, target: Target) -> Result<EditorClient, String> {
+pub async fn resolve_target(socket: Option<PathBuf>, target: Target) -> Result<EditorClient, EditorClientError> {
     if let Some(socket) = socket {
         return Ok(EditorClient::targeted(socket, target));
     }
-    let hint = match target.mode {
-        HostMode::Live => "Open this project in the editor, or select its --socket explicitly",
-        HostMode::Headless => "Start one with acacia editor headless --project <path> run session.start",
-    };
     let mut matches = registered_sessions(&target).await?;
     match matches.len() {
         1 => Ok(matches.remove(0)),
-        0 => Err(format!(
-            "No matching {} editor session is running. {hint}",
-            target.mode.as_str()
-        )),
-        _ => Err("Multiple editor sessions match; specify --session or --socket".into()),
+        0 => Err(EditorClientError::NoMatchingSession { mode: target.mode }),
+        _ => Err(EditorClientError::MultipleMatchingSessions),
     }
 }
 
 /// The running sessions `target` matches among those its project has registered.
 /// Finding none is an answer here; [`resolve_target`] is what makes it an error.
-pub async fn registered_sessions(target: &Target) -> Result<Vec<EditorClient>, String> {
+pub async fn registered_sessions(target: &Target) -> Result<Vec<EditorClient>, EditorClientError> {
     let project = target
         .project
         .as_ref()
-        .ok_or("Select an editor with --project or --socket")?;
+        .ok_or(EditorClientError::MissingTargetSelector)?;
     let directory = sessions_dir(project);
     let entries = match std::fs::read_dir(&directory) {
         Ok(entries) => entries,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
-        Err(error) => return Err(format!("{}: {error}", directory.display())),
+        Err(source) => {
+            return Err(EditorClientError::ReadSessionsDir {
+                path: directory,
+                source,
+            });
+        }
     };
     let mut matches = Vec::new();
     for entry in entries {
-        let path = entry.map_err(|error| error.to_string())?.path();
+        let path = entry
+            .map_err(|source| EditorClientError::ReadSessionsDir {
+                path: directory.clone(),
+                source,
+            })?
+            .path();
         if path.extension().is_none_or(|ext| ext != "json") {
             continue;
         }

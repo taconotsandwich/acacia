@@ -105,8 +105,8 @@ impl ServerHandler for EditorMcpServer {
             }
             let request = match tools::build_request(&name, &arguments) {
                 Ok(request) => request,
-                Err(message) => {
-                    return Ok(CallToolResult::error(vec![ContentBlock::text(message)]).into());
+                Err(error) => {
+                    return Ok(CallToolResult::error(vec![ContentBlock::text(error.to_string())]).into());
                 }
             };
             let operation = async {
