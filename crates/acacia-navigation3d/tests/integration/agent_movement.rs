@@ -6,14 +6,14 @@
 use acacia_app::{App, Time};
 use acacia_ecs::{FixedTimestep, Transform3D, WorldTransform3D};
 use acacia_navigation::area::AREA_WALKABLE;
-use acacia_navigation3d::navmesh::{NavMesh3D, NavMeshPolygon3D};
+use acacia_navigation3d::nav_mesh::{NavMesh3D, NavMeshPolygon3D};
 use acacia_navigation3d::{Avoidance3D, NavBvh, NavigationWorld3D};
 use acacia_navigation3d::{NavMeshAgent3D, NavigationPlugin3D};
 use glam::{Quat, Vec3};
 
 const FIXED_DT: f32 = 1.0 / 60.0;
 
-fn flat_grid_navmesh(width: usize, depth: usize) -> NavMesh3D {
+fn flat_grid_nav_mesh(width: usize, depth: usize) -> NavMesh3D {
     let cols = width + 1;
     let rows = depth + 1;
     let mut vertices: Vec<Vec3> = Vec::with_capacity(cols * rows);
@@ -95,10 +95,10 @@ fn make_test_app() -> App {
     app
 }
 
-fn install_flat_navmesh(app: &mut App, width: usize, depth: usize) {
-    let mesh = flat_grid_navmesh(width, depth);
+fn install_flat_nav_mesh(app: &mut App, width: usize, depth: usize) {
+    let mesh = flat_grid_nav_mesh(width, depth);
     let nav = app.world.resource_mut::<NavigationWorld3D>();
-    nav.load_navmesh(0, mesh);
+    nav.load_nav_mesh(0, mesh);
 }
 
 fn spawn_agent_entity(app: &mut App, position: Vec3, agent: NavMeshAgent3D) -> acacia_core::Entity {
@@ -138,9 +138,9 @@ fn tick(app: &mut App, ticks: usize) {
 }
 
 #[test]
-fn agent_reaches_destination_on_flat_navmesh() {
+fn agent_reaches_destination_on_flat_nav_mesh() {
     let mut app = make_test_app();
-    install_flat_navmesh(&mut app, 20, 20);
+    install_flat_nav_mesh(&mut app, 20, 20);
 
     let mut agent = NavMeshAgent3D::default();
     agent.speed = 4.0;
@@ -172,7 +172,7 @@ fn agent_reaches_destination_on_flat_navmesh() {
 #[test]
 fn agent_with_avoidance_disabled_skips_rvo() {
     let mut app = make_test_app();
-    install_flat_navmesh(&mut app, 10, 10);
+    install_flat_nav_mesh(&mut app, 10, 10);
 
     let mut agent = NavMeshAgent3D::default();
     agent.speed = 3.0;
@@ -194,7 +194,7 @@ fn agent_with_avoidance_disabled_skips_rvo() {
 #[test]
 fn agent_without_destination_does_not_move() {
     let mut app = make_test_app();
-    install_flat_navmesh(&mut app, 5, 5);
+    install_flat_nav_mesh(&mut app, 5, 5);
 
     let agent = NavMeshAgent3D::default();
     let entity = spawn_agent_entity(&mut app, Vec3::new(2.5, 0.0, 2.5), agent);
@@ -215,7 +215,7 @@ fn agent_stops_within_stopping_distance() {
     // navmesh and high acceleration, after enough ticks the agent's
     // distance to the goal should match its stopping_distance closely.
     let mut app = make_test_app();
-    install_flat_navmesh(&mut app, 10, 10);
+    install_flat_nav_mesh(&mut app, 10, 10);
 
     let stop = 0.75_f32;
     let mut agent = NavMeshAgent3D::default();
@@ -246,7 +246,7 @@ fn agent_with_unreachable_destination_stops_safely() {
     // empty path. The agent should report zero velocity and not move.
     let mut app = make_test_app();
     // Load a navmesh for agent type 0 but the agent uses type 99.
-    install_flat_navmesh(&mut app, 10, 10);
+    install_flat_nav_mesh(&mut app, 10, 10);
 
     let mut agent = NavMeshAgent3D::default();
     agent.agent_type_id = 99; // unused type
@@ -271,7 +271,7 @@ fn agent_with_unreachable_destination_stops_safely() {
 #[test]
 fn agent_velocity_never_exceeds_configured_speed() {
     let mut app = make_test_app();
-    install_flat_navmesh(&mut app, 10, 10);
+    install_flat_nav_mesh(&mut app, 10, 10);
 
     let mut agent = NavMeshAgent3D::default();
     agent.speed = 10.0;
@@ -296,7 +296,7 @@ fn agent_velocity_never_exceeds_configured_speed() {
 #[test]
 fn a_disabled_or_despawned_agent_leaves_the_avoidance_simulation() {
     let mut app = make_test_app();
-    install_flat_navmesh(&mut app, 10, 10);
+    install_flat_nav_mesh(&mut app, 10, 10);
 
     let disabled = spawn_agent_entity(&mut app, Vec3::new(2.0, 0.0, 2.0), NavMeshAgent3D::default());
     let despawned = spawn_agent_entity(&mut app, Vec3::new(7.0, 0.0, 7.0), NavMeshAgent3D::default());
@@ -335,7 +335,7 @@ fn a_disabled_or_despawned_agent_leaves_the_avoidance_simulation() {
 #[test]
 fn an_agent_that_opts_out_of_avoidance_leaves_the_simulation() {
     let mut app = make_test_app();
-    install_flat_navmesh(&mut app, 10, 10);
+    install_flat_nav_mesh(&mut app, 10, 10);
 
     let entity = spawn_agent_entity(&mut app, Vec3::new(2.0, 0.0, 2.0), NavMeshAgent3D::default());
     tick(&mut app, 1);

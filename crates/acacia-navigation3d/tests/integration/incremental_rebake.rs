@@ -21,7 +21,7 @@ use acacia_navigation::area::AREA_WALKABLE;
 use acacia_navigation3d::ObstacleShape3D;
 use acacia_navigation3d::bake::{BakeObstacle, BakeSurface, NavMeshBakeSettings3D, NavMeshBuilder3D, rebake_region};
 use acacia_navigation3d::query::NavMeshQuery3D;
-use acacia_navigation3d::serialize::{read_navmesh, write_navmesh};
+use acacia_navigation3d::serialize::{read_nav_mesh, write_nav_mesh};
 use acacia_navigation3d::{NavBvh, NavMesh3D, NavMeshPolygon3D};
 use glam::{Quat, Vec3};
 use std::sync::Arc;
@@ -271,8 +271,8 @@ fn rebake_result_anav_round_trip() {
     let dirty = Aabb3D::from_min_max(Vec3::new(5.0, -1.0, 5.0), Vec3::new(10.0, 2.0, 10.0));
     let after = rebake_region(&builder, &agent, &settings, &initial, dirty).expect("rebake");
 
-    let bytes = write_navmesh(&after);
-    let restored = read_navmesh(&bytes).expect("anav decode");
+    let bytes = write_nav_mesh(&after);
+    let restored = read_nav_mesh(&bytes).expect("anav decode");
     assert_eq!(restored.polygons().len(), after.polygons().len());
     assert_eq!(restored.vertices().len(), after.vertices().len());
     assert_eq!(restored.cluster_count(), after.cluster_count());

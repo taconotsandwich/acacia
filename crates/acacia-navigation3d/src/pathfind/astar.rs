@@ -13,7 +13,7 @@ use acacia_navigation::area::MAX_AREAS;
 use acacia_navigation::corridor::{self, Corridor};
 use glam::Vec3;
 
-use crate::navmesh::{NavMesh3D, NavMeshPolygon3D};
+use crate::nav_mesh::{NavMesh3D, NavMeshPolygon3D};
 
 /// Find a corridor of polygons from `start_poly` to `goal_poly` using A* with
 /// per-area cost multipliers. The Euclidean heuristic is made admissible by
@@ -22,14 +22,14 @@ use crate::navmesh::{NavMesh3D, NavMeshPolygon3D};
 /// Polygons whose area cost is `0.0` are treated as impassable and never
 /// expanded into.
 pub(crate) fn find_corridor(
-    navmesh: &NavMesh3D,
+    nav_mesh: &NavMesh3D,
     area_costs: &[f32; MAX_AREAS],
     start_poly: u32,
     start_pos: Vec3,
     goal_poly: u32,
     goal_pos: Vec3,
 ) -> Corridor {
-    let polygons = navmesh.polygons();
+    let polygons = nav_mesh.polygons();
     if polygons.is_empty() {
         return Corridor::default();
     }
@@ -52,7 +52,7 @@ pub(crate) fn find_corridor(
         return Corridor::default();
     }
 
-    search(navmesh, area_costs, start_poly, start_pos, goal_poly, goal_pos, |_| {
+    search(nav_mesh, area_costs, start_poly, start_pos, goal_poly, goal_pos, |_| {
         true
     })
 }
@@ -63,7 +63,7 @@ pub(crate) fn find_corridor(
 /// caller has checked both polygons are in range and distinct. Returns an
 /// empty corridor when the goal is unreachable.
 pub(super) fn search(
-    navmesh: &NavMesh3D,
+    nav_mesh: &NavMesh3D,
     area_costs: &[f32; MAX_AREAS],
     start_poly: u32,
     start_pos: Vec3,
@@ -71,9 +71,9 @@ pub(super) fn search(
     goal_pos: Vec3,
     allowed: impl Fn(u32) -> bool,
 ) -> Corridor {
-    let polygons = navmesh.polygons();
-    let heuristic_scale = heuristic_scale(navmesh, area_costs);
-    let goal_centroid = polygon_centroid(navmesh, goal_poly);
+    let polygons = nav_mesh.polygons();
+    let heuristic_scale = heuristic_scale(nav_mesh, area_costs);
+    let goal_centroid = polygon_centroid(nav_mesh, goal_poly);
 
     // Centroids are memoized so a polygon reached from several neighbours is
     // averaged once.
@@ -83,7 +83,7 @@ pub(super) fn search(
     let centroid = |polygon: u32| -> Vec3 {
         let cached = &centroids[polygon as usize];
         cached.get().unwrap_or_else(|| {
-            let c = polygon_centroid(navmesh, polygon);
+            let c = polygon_centroid(nav_mesh, polygon);
             cached.set(Some(c));
             c
         })
@@ -114,8 +114,8 @@ pub(super) fn search(
     corridor::find_corridor(start_poly, goal_poly, polygons.len(), neighbours, heuristic).unwrap_or_default()
 }
 
-pub(super) fn heuristic_scale(navmesh: &NavMesh3D, area_costs: &[f32; MAX_AREAS]) -> f32 {
-    navmesh
+pub(super) fn heuristic_scale(nav_mesh: &NavMesh3D, area_costs: &[f32; MAX_AREAS]) -> f32 {
+    nav_mesh
         .polygons()
         .iter()
         .filter_map(|polygon| area_costs.get(polygon.area as usize))
@@ -126,9 +126,9 @@ pub(super) fn heuristic_scale(navmesh: &NavMesh3D, area_costs: &[f32; MAX_AREAS]
 
 /// Compute the centroid of the named polygon by averaging its valid vertices.
 #[doc(hidden)]
-pub fn polygon_centroid(navmesh: &NavMesh3D, poly_index: u32) -> Vec3 {
-    let polygons = navmesh.polygons();
-    let vertices = navmesh.vertices();
+pub fn polygon_centroid(nav_mesh: &NavMesh3D, poly_index: u32) -> Vec3 {
+    let polygons = nav_mesh.polygons();
+    let vertices = nav_mesh.vertices();
     let idx = poly_index as usize;
     if idx >= polygons.len() {
         return Vec3::ZERO;

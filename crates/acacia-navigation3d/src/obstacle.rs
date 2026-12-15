@@ -244,10 +244,10 @@ pub fn update_nav_mesh_obstacles_3d(
     }
 
     if any_moved {
-        nav_world.mark_all_navmeshes_dirty();
+        nav_world.mark_all_nav_meshes_dirty();
     }
 
-    let dirty = nav_world.take_dirty_navmeshes();
+    let dirty = nav_world.take_dirty_nav_meshes();
     if dirty.is_empty() {
         return;
     }

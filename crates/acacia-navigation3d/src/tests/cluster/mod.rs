@@ -1,5 +1,5 @@
 use super::*;
-use crate::navmesh::NavMeshPolygon3D;
+use crate::nav_mesh::NavMeshPolygon3D;
 use acacia_navigation::area::AREA_WALKABLE;
 
 fn make_triangle(verts: [u32; 3], neighbors: [u32; 3]) -> NavMeshPolygon3D {

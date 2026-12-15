@@ -10,11 +10,11 @@ use acacia_navigation::funnel::{self, signed_area_2d};
 use glam::{Vec2, Vec3};
 
 use crate::NavPath3D;
-use crate::navmesh::{NavMesh3D, NavMeshPolygon3D};
+use crate::nav_mesh::{NavMesh3D, NavMeshPolygon3D};
 
 /// Smooth an A* polygon corridor into a waypoint path using SSFA. Returns
 /// [`NavPath3D::empty`] when the corridor is empty.
-pub(crate) fn smooth_corridor(navmesh: &NavMesh3D, corridor: &Corridor, start: Vec3, goal: Vec3) -> NavPath3D {
+pub(crate) fn smooth_corridor(nav_mesh: &NavMesh3D, corridor: &Corridor, start: Vec3, goal: Vec3) -> NavPath3D {
     if corridor.polygons.is_empty() {
         return NavPath3D::empty();
     }
@@ -35,7 +35,7 @@ pub(crate) fn smooth_corridor(navmesh: &NavMesh3D, corridor: &Corridor, start: V
     // travel from the previous apex toward the portal midpoint. We refine
     // orientation iteratively during the funnel walk; initial orientation
     // chooses any valid pair.
-    let portals = match build_portals(navmesh, corridor, start) {
+    let portals = match build_portals(nav_mesh, corridor, start) {
         Some(p) => p,
         None => {
             // Adjacency missing between two polygons: fall back to a straight
@@ -57,10 +57,10 @@ struct Portal {
 /// Construct the portal sequence between consecutive corridor polygons.
 /// Returns `None` if any consecutive polygon pair in the corridor does not
 /// share a portal edge (corrupt adjacency).
-fn build_portals(navmesh: &NavMesh3D, corridor: &Corridor, start: Vec3) -> Option<Vec<Portal>> {
+fn build_portals(nav_mesh: &NavMesh3D, corridor: &Corridor, start: Vec3) -> Option<Vec<Portal>> {
     let mut portals: Vec<Portal> = Vec::with_capacity(corridor.polygons.len());
-    let vertices = navmesh.vertices();
-    let polygons = navmesh.polygons();
+    let vertices = nav_mesh.vertices();
+    let polygons = nav_mesh.polygons();
 
     let mut last_apex = start;
 

@@ -61,7 +61,7 @@ pub extern "C" fn acacia_nav3d_builder_bake(
                 return StatusCode::InvalidArgument;
             }
         };
-        install_navmesh_in_world(agent_type_id, mesh)
+        install_nav_mesh_in_world(agent_type_id, mesh)
     })
 }
 
@@ -92,7 +92,7 @@ pub extern "C" fn acacia_nav3d_builder_rebake_region(
             let agent = resolve_agent_type(world, agent_type_id);
             let existing = world
                 .get_resource::<NavigationWorld3D>()
-                .and_then(|nav| nav.query(agent_type_id).map(|query| query.navmesh().clone()));
+                .and_then(|nav| nav.query(agent_type_id).map(|query| query.nav_mesh().clone()));
             (agent, existing)
         }) else {
             return no_world();
@@ -109,7 +109,7 @@ pub extern "C" fn acacia_nav3d_builder_rebake_region(
                 return StatusCode::InvalidArgument;
             }
         };
-        install_navmesh_in_world(agent_type_id, updated)
+        install_nav_mesh_in_world(agent_type_id, updated)
     })
 }
 
@@ -160,7 +160,7 @@ pub extern "C" fn acacia_nav3d_builder_bake_tiled(
     })
 }
 
-fn install_navmesh_in_world(agent_type_id: u32, mesh: acacia_navigation3d::NavMesh3D) -> StatusCode {
+fn install_nav_mesh_in_world(agent_type_id: u32, mesh: acacia_navigation3d::NavMesh3D) -> StatusCode {
     write_world(|world| {
         let costs = world
             .get_resource::<NavAreaCosts>()
@@ -171,7 +171,7 @@ fn install_navmesh_in_world(agent_type_id: u32, mesh: acacia_navigation3d::NavMe
         }
         let nav_world = world.resource_mut::<NavigationWorld3D>();
         nav_world.sync_area_costs(&costs);
-        nav_world.load_navmesh(agent_type_id, mesh);
+        nav_world.load_nav_mesh(agent_type_id, mesh);
         StatusCode::Ok
     })
     .unwrap_or_else(no_world)
@@ -239,7 +239,7 @@ pub extern "C" fn acacia_nav3d_bake_handle_try_take(bake_handle: u64) -> StatusC
         };
         let _ = registry::remove_async_bake(bake_handle);
         match result {
-            Ok(mesh) => install_navmesh_in_world(agent_type_id, mesh),
+            Ok(mesh) => install_nav_mesh_in_world(agent_type_id, mesh),
             Err(err) => {
                 set_last_error(&format!("bake_async failed: {err}"));
                 StatusCode::InvalidArgument

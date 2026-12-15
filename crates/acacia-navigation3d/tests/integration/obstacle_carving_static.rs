@@ -7,7 +7,7 @@
 //! * restores the base mesh when [`NavigationWorld3D::clear_carved`] is called.
 
 use acacia_navigation::area::AREA_WALKABLE;
-use acacia_navigation3d::navmesh::{NavMesh3D, NavMeshPolygon3D};
+use acacia_navigation3d::nav_mesh::{NavMesh3D, NavMeshPolygon3D};
 use acacia_navigation3d::{NavBvh, NavigationWorld3D, ObstacleVolume};
 use glam::{Vec2, Vec3};
 
@@ -69,11 +69,11 @@ fn box_footprint(cx: f32, cz: f32, half: f32) -> Vec<Vec2> {
 }
 
 #[test]
-fn carved_navmesh_has_no_walkable_area_inside_box_obstacle() {
+fn carved_nav_mesh_has_no_walkable_area_inside_box_obstacle() {
     let mut nav = NavigationWorld3D::new();
-    nav.load_navmesh(0, flat_quad_grid(10));
+    nav.load_nav_mesh(0, flat_quad_grid(10));
 
-    let base_poly_count = nav.query(0).expect("base query").navmesh().polygons().len();
+    let base_poly_count = nav.query(0).expect("base query").nav_mesh().polygons().len();
 
     // 2x2 box obstacle centered at (5,5). After carving, no polygon's
     // centroid should fall inside the obstacle footprint, and the
@@ -87,7 +87,7 @@ fn carved_navmesh_has_no_walkable_area_inside_box_obstacle() {
         "recarve with a non-empty obstacle list must install a carved variant"
     );
 
-    let carved = nav.query(0).expect("carved query").navmesh();
+    let carved = nav.query(0).expect("carved query").nav_mesh();
     assert!(
         carved.polygons().len() < base_poly_count,
         "carving must remove at least one polygon; carved {} of {}",
@@ -156,9 +156,9 @@ fn point_strictly_inside_polygon_2d(verts: &[Vec2], p: Vec2) -> bool {
 }
 
 #[test]
-fn carved_navmesh_still_reachable_around_obstacle() {
+fn carved_nav_mesh_still_reachable_around_obstacle() {
     let mut nav = NavigationWorld3D::new();
-    nav.load_navmesh(0, flat_quad_grid(10));
+    nav.load_nav_mesh(0, flat_quad_grid(10));
 
     // Carve out the 2x2 center obstacle; agents should still be able to
     // walk around it from one corner to the other.
@@ -172,17 +172,17 @@ fn carved_navmesh_still_reachable_around_obstacle() {
 }
 
 #[test]
-fn clearing_carved_restores_base_navmesh() {
+fn clearing_carved_restores_base_nav_mesh() {
     let mut nav = NavigationWorld3D::new();
-    nav.load_navmesh(0, flat_quad_grid(10));
+    nav.load_nav_mesh(0, flat_quad_grid(10));
 
-    let base_poly_count = nav.query(0).expect("base query").navmesh().polygons().len();
+    let base_poly_count = nav.query(0).expect("base query").nav_mesh().polygons().len();
 
     // First carve removes the center.
     let footprint = box_footprint(5.0, 5.0, 1.0);
     nav.recarve(0, &[ObstacleVolume::unbounded(footprint)]);
     assert!(nav.is_carved(0));
-    let carved_poly_count = nav.query(0).expect("carved query").navmesh().polygons().len();
+    let carved_poly_count = nav.query(0).expect("carved query").nav_mesh().polygons().len();
     assert!(carved_poly_count < base_poly_count);
 
     // Clear the carved variant: queries fall back to the base navmesh
@@ -190,7 +190,7 @@ fn clearing_carved_restores_base_navmesh() {
     // restored.
     nav.clear_carved(0);
     assert!(!nav.is_carved(0));
-    let restored = nav.query(0).expect("restored query").navmesh().polygons().len();
+    let restored = nav.query(0).expect("restored query").nav_mesh().polygons().len();
     assert_eq!(
         restored, base_poly_count,
         "clear_carved must restore the base navmesh's polygon count"
@@ -207,7 +207,7 @@ fn empty_obstacle_list_clears_existing_carved_variant() {
     // Equivalent to clear_carved: `recarve` with no obstacles is documented
     // as restoring the base mesh.
     let mut nav = NavigationWorld3D::new();
-    nav.load_navmesh(0, flat_quad_grid(8));
+    nav.load_nav_mesh(0, flat_quad_grid(8));
     nav.recarve(0, &[ObstacleVolume::unbounded(box_footprint(4.0, 4.0, 1.0))]);
     assert!(nav.is_carved(0));
 
@@ -218,11 +218,11 @@ fn empty_obstacle_list_clears_existing_carved_variant() {
 #[test]
 fn recarve_replaces_previous_carved_variant() {
     let mut nav = NavigationWorld3D::new();
-    nav.load_navmesh(0, flat_quad_grid(10));
+    nav.load_nav_mesh(0, flat_quad_grid(10));
 
     // First carve at (5, 5).
     nav.recarve(0, &[ObstacleVolume::unbounded(box_footprint(5.0, 5.0, 1.0))]);
-    let first_count = nav.query(0).expect("query for type 0").navmesh().polygons().len();
+    let first_count = nav.query(0).expect("query for type 0").nav_mesh().polygons().len();
     // After the first carve the previously-removed (5,5) area should not
     // contain any kept polygon's centroid.
     let first_hit = nav
@@ -234,7 +234,7 @@ fn recarve_replaces_previous_carved_variant() {
     // becomes reachable again, while (2,2) becomes the hole).
     let second_footprint = box_footprint(2.0, 2.0, 1.0);
     nav.recarve(0, &[ObstacleVolume::unbounded(second_footprint.clone())]);
-    let second_count = nav.query(0).expect("query for type 0").navmesh().polygons().len();
+    let second_count = nav.query(0).expect("query for type 0").nav_mesh().polygons().len();
     assert_eq!(
         first_count, second_count,
         "two 2x2 obstacles in equivalent grid positions should remove the same number of polygons"

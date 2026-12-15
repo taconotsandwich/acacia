@@ -5,7 +5,7 @@ use glam::Vec3;
 use hashbrown::HashMap;
 
 use super::{polygon_anchor, restricted_a_star};
-use crate::navmesh::{ClusterId, ClusterPortal, NavMesh3D};
+use crate::nav_mesh::{ClusterId, ClusterPortal, NavMesh3D};
 use crate::pathfind::astar;
 use acacia_navigation::area::MAX_AREAS;
 
@@ -15,7 +15,7 @@ use acacia_navigation::area::MAX_AREAS;
 enum AbstractNode {
     Start,
     Goal,
-    /// Index into `navmesh.cluster_portals()`.
+    /// Index into `nav_mesh.cluster_portals()`.
     Portal(u32),
 }
 
@@ -38,7 +38,7 @@ impl Endpoint {
 
 /// Stage 2 of HPA*: cost-aware A* over the abstract cluster-portal graph.
 pub(super) fn find_portal_sequence(
-    navmesh: &NavMesh3D,
+    nav_mesh: &NavMesh3D,
     area_costs: &[f32; MAX_AREAS],
     start: Endpoint,
     goal: Endpoint,
@@ -46,20 +46,20 @@ pub(super) fn find_portal_sequence(
     if start.cluster == ClusterPortal::CLUSTER_NONE || goal.cluster == ClusterPortal::CLUSTER_NONE {
         return None;
     }
-    if navmesh.cluster_count() == 0 {
+    if nav_mesh.cluster_count() == 0 {
         return None;
     }
 
-    let portals = navmesh.cluster_portals();
-    let heuristic_scale = astar::heuristic_scale(navmesh, area_costs);
+    let portals = nav_mesh.cluster_portals();
+    let heuristic_scale = astar::heuristic_scale(nav_mesh, area_costs);
 
     let portal_passable = |portal: &ClusterPortal| -> bool {
-        let from_area = navmesh
+        let from_area = nav_mesh
             .polygons()
             .get(portal.from_polygon as usize)
             .map(|polygon| polygon.area as usize)
             .unwrap_or(0);
-        let to_area = navmesh
+        let to_area = nav_mesh
             .polygons()
             .get(portal.to_polygon as usize)
             .map(|polygon| polygon.area as usize)
@@ -100,7 +100,7 @@ pub(super) fn find_portal_sequence(
                     portal.to_cluster,
                     portal.to_polygon,
                     polygon_anchor(
-                        navmesh,
+                        nav_mesh,
                         portal.to_polygon,
                         start.polygon,
                         start.position,
@@ -111,7 +111,7 @@ pub(super) fn find_portal_sequence(
             }
         };
 
-        for portal_index in navmesh.portal_indices_from(current_cluster) {
+        for portal_index in nav_mesh.portal_indices_from(current_cluster) {
             let portal = &portals[portal_index];
             if !portal_passable(portal) {
                 continue;
@@ -119,7 +119,7 @@ pub(super) fn find_portal_sequence(
             // Portal indices come from the navmesh's u32 offset table.
             let neighbor = AbstractNode::Portal(portal_index as u32);
             let portal_from_pos = polygon_anchor(
-                navmesh,
+                nav_mesh,
                 portal.from_polygon,
                 start.polygon,
                 start.position,
@@ -128,7 +128,7 @@ pub(super) fn find_portal_sequence(
             );
             let Some(intra_cluster) = intra_cluster_cost(
                 &mut edge_costs,
-                navmesh,
+                nav_mesh,
                 area_costs,
                 current.node,
                 neighbor,
@@ -141,7 +141,7 @@ pub(super) fn find_portal_sequence(
                 continue;
             };
             let portal_to_pos = polygon_anchor(
-                navmesh,
+                nav_mesh,
                 portal.to_polygon,
                 start.polygon,
                 start.position,
@@ -149,7 +149,7 @@ pub(super) fn find_portal_sequence(
                 goal.position,
             );
             let edge =
-                intra_cluster + portal_transition_cost(navmesh, area_costs, portal, portal_from_pos, portal_to_pos);
+                intra_cluster + portal_transition_cost(nav_mesh, area_costs, portal, portal_from_pos, portal_to_pos);
             let tentative = current.g + edge;
             if improves(&g_score, neighbor, tentative) {
                 g_score.insert(neighbor, tentative);
@@ -166,7 +166,7 @@ pub(super) fn find_portal_sequence(
         if current_cluster == goal.cluster {
             let Some(edge) = intra_cluster_cost(
                 &mut edge_costs,
-                navmesh,
+                nav_mesh,
                 area_costs,
                 current.node,
                 AbstractNode::Goal,
@@ -195,20 +195,20 @@ pub(super) fn find_portal_sequence(
 }
 
 fn portal_transition_cost(
-    navmesh: &NavMesh3D,
+    nav_mesh: &NavMesh3D,
     area_costs: &[f32; MAX_AREAS],
     portal: &ClusterPortal,
     from_pos: Vec3,
     to_pos: Vec3,
 ) -> f32 {
-    let polygon = &navmesh.polygons()[portal.to_polygon as usize];
+    let polygon = &nav_mesh.polygons()[portal.to_polygon as usize];
     from_pos.distance(to_pos) * area_costs[polygon.area as usize]
 }
 
 #[allow(clippy::too_many_arguments)]
 fn intra_cluster_cost(
     cache: &mut HashMap<(AbstractNode, AbstractNode), Option<f32>>,
-    navmesh: &NavMesh3D,
+    nav_mesh: &NavMesh3D,
     area_costs: &[f32; MAX_AREAS],
     from: AbstractNode,
     to: AbstractNode,
@@ -221,7 +221,9 @@ fn intra_cluster_cost(
     if let Some(&cost) = cache.get(&(from, to)) {
         return cost;
     }
-    let corridor = restricted_a_star(navmesh, area_costs, cluster, start_poly, start_pos, goal_poly, goal_pos);
+    let corridor = restricted_a_star(
+        nav_mesh, area_costs, cluster, start_poly, start_pos, goal_poly, goal_pos,
+    );
     let cost = (!corridor.polygons.is_empty()).then_some(corridor.cost);
     cache.insert((from, to), cost);
     cost

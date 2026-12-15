@@ -2,7 +2,7 @@ use glam::{Vec2, Vec3};
 
 use super::SEAM_SNAP_EPS_SQ;
 use crate::bake::carve::polygon_aabb_2d;
-use crate::navmesh::NavMeshPolygon3D;
+use crate::nav_mesh::NavMeshPolygon3D;
 
 pub(super) fn clone_area_from_poly(poly: &NavMeshPolygon3D) -> u8 {
     poly.area

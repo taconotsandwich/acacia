@@ -7,14 +7,14 @@ use acacia_app::{App, Time};
 use acacia_ecs::{FixedTimestep, Transform3D, WorldTransform3D};
 use acacia_navigation::area::AREA_WALKABLE;
 use acacia_navigation::debug::{NavDebugConfig, NavDebugDrawBuffer, NavDebugFlags};
-use acacia_navigation3d::navmesh::{NavMesh3D, NavMeshPolygon3D};
+use acacia_navigation3d::nav_mesh::{NavMesh3D, NavMeshPolygon3D};
 use acacia_navigation3d::{NavBvh, NavigationWorld3D};
 use acacia_navigation3d::{NavMeshAgent3D, NavigationPlugin3D};
 use glam::{Quat, Vec3};
 
 const FIXED_DT: f32 = 1.0 / 60.0;
 
-fn flat_grid_navmesh(width: usize, depth: usize) -> NavMesh3D {
+fn flat_grid_nav_mesh(width: usize, depth: usize) -> NavMesh3D {
     let cols = width + 1;
     let rows = depth + 1;
     let mut vertices: Vec<Vec3> = Vec::with_capacity(cols * rows);
@@ -94,7 +94,7 @@ fn make_test_app() -> App {
 
 fn install_nav(app: &mut App, mesh: NavMesh3D) {
     let nav = app.world.resource_mut::<NavigationWorld3D>();
-    nav.load_navmesh(0, mesh);
+    nav.load_nav_mesh(0, mesh);
 }
 
 fn enable_debug(app: &mut App, flags: NavDebugFlags) {
@@ -134,7 +134,7 @@ fn tick(app: &mut App) {
 #[test]
 fn preferred_vs_actual_emits_both_velocity_arrows() {
     let mut app = make_test_app();
-    install_nav(&mut app, flat_grid_navmesh(20, 20));
+    install_nav(&mut app, flat_grid_nav_mesh(20, 20));
     enable_debug(&mut app, NavDebugFlags::PREFERRED_VS_ACTUAL);
 
     let mut agent = NavMeshAgent3D::default();

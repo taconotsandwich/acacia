@@ -21,7 +21,7 @@ fn tile_coord_origin() {
 }
 
 #[test]
-fn empty_tiled_navmesh_has_no_loaded_tiles() {
+fn empty_tiled_nav_mesh_has_no_loaded_tiles() {
     let tiled = TiledNavMesh::new(10.0, 0);
     assert_eq!(tiled.loaded_tile_count(), 0);
     assert!(tiled.bounds().is_none());

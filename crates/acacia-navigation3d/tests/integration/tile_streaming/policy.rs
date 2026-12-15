@@ -34,11 +34,11 @@ fn tick_streaming_unloads_tiles_outside_radius() {
     let tiled = TiledNavMesh::new(TILE_SIZE, 0);
     // Pre-load all 9 tiles from the same hand-built grid so the count is
     // deterministic regardless of Recast behaviour.
-    let parent_mesh = build_grid_navmesh(48);
+    let parent_mesh = build_grid_nav_mesh(48);
     for tx in 0..3 {
         for tz in 0..3 {
             let coord = TileCoord::new(tx, tz);
-            let tile = NavMeshTile::from_navmesh(&parent_mesh, coord, TILE_SIZE);
+            let tile = NavMeshTile::from_nav_mesh(&parent_mesh, coord, TILE_SIZE);
             tiled.load_tile(coord, tile);
         }
     }
@@ -335,11 +335,11 @@ fn capture_warn_messages<R>(run: impl FnOnce() -> R) -> (R, Vec<String>) {
 fn tick_streaming_warns_only_when_in_range_exceeds_budget() {
     let dir = write_grid_tiles_to_tempdir();
     let tiled = TiledNavMesh::new(TILE_SIZE, 0);
-    let parent_mesh = build_grid_navmesh(48);
+    let parent_mesh = build_grid_nav_mesh(48);
     for tx in 0..3 {
         for tz in 0..3 {
             let coord = TileCoord::new(tx, tz);
-            tiled.load_tile(coord, NavMeshTile::from_navmesh(&parent_mesh, coord, TILE_SIZE));
+            tiled.load_tile(coord, NavMeshTile::from_nav_mesh(&parent_mesh, coord, TILE_SIZE));
         }
     }
     tiled.set_streaming_source(Arc::new(FilesystemTileSource::new(dir.path())));

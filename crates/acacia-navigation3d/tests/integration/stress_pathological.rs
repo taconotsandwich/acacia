@@ -8,7 +8,7 @@ use std::sync::Arc;
 use acacia_core::Entity;
 use acacia_navigation::area::AREA_WALKABLE;
 use acacia_navigation::rvo::{RvoAgentParams, RvoSimulation};
-use acacia_navigation3d::navmesh::{NavMesh3D, NavMeshPolygon3D};
+use acacia_navigation3d::nav_mesh::{NavMesh3D, NavMeshPolygon3D};
 use acacia_navigation3d::query::NavMeshQuery3D;
 use acacia_navigation3d::{NavBvh, NavigationWorld3D, ObstacleVolume};
 use glam::{Vec2, Vec3};
@@ -21,7 +21,7 @@ use glam::{Vec2, Vec3};
 /// [0, depth] with one polygon per cell (paired triangles). Identical to the
 /// helper in `pathfind_hand_authored.rs` -- duplicated here to keep this file
 /// self-contained.
-fn flat_grid_navmesh(width: usize, depth: usize) -> NavMesh3D {
+fn flat_grid_nav_mesh(width: usize, depth: usize) -> NavMesh3D {
     let cols = width + 1;
     let rows = depth + 1;
     let mut vertices: Vec<Vec3> = Vec::with_capacity(cols * rows);
@@ -93,7 +93,7 @@ fn make_triangle(verts: [u32; 3], neighbors: [u32; 3], area: u8) -> NavMeshPolyg
 }
 
 /// Build a single-polygon (quad) navmesh covering [0, side] x [0, side].
-fn single_quad_navmesh(side: f32) -> NavMesh3D {
+fn single_quad_nav_mesh(side: f32) -> NavMesh3D {
     let vertices = vec![
         Vec3::new(0.0, 0.0, 0.0),
         Vec3::new(side, 0.0, 0.0),
@@ -195,9 +195,9 @@ fn rvo_three_agent_rotational_deadlock_resolves_or_documents_failure() {
 }
 
 #[test]
-fn obstacle_bisecting_navmesh_disconnects_regions() {
+fn obstacle_bisecting_nav_mesh_disconnects_regions() {
     let mut world = NavigationWorld3D::new();
-    world.load_navmesh(0, flat_grid_navmesh(10, 10));
+    world.load_nav_mesh(0, flat_grid_nav_mesh(10, 10));
     // A vertical strip x in [4.5, 5.5], z in [-0.5, 10.5] split into a CCW
     // polygon. With agent radius 0 the carved area exactly covers x=[4.5, 5.5].
     let obstacle: Vec<Vec2> = vec![
@@ -214,7 +214,7 @@ fn obstacle_bisecting_navmesh_disconnects_regions() {
 #[test]
 fn multiple_overlapping_obstacles_carve_correctly() {
     let mut world = NavigationWorld3D::new();
-    world.load_navmesh(0, flat_grid_navmesh(10, 10));
+    world.load_nav_mesh(0, flat_grid_nav_mesh(10, 10));
     // Three boxes with pairwise overlap, all near the center.
     let a: Vec<Vec2> = vec![
         Vec2::new(3.0, 3.0),
@@ -261,8 +261,8 @@ fn obstacle_exactly_matching_one_polygon_removes_only_that_polygon() {
     // Build a 3x3 grid (18 triangles). Recarve with a footprint covering the
     // (1,1) cell's two triangles.
     let mut world = NavigationWorld3D::new();
-    world.load_navmesh(0, flat_grid_navmesh(3, 3));
-    let base_poly_count = world.query(0).unwrap().navmesh().polygons().len();
+    world.load_nav_mesh(0, flat_grid_nav_mesh(3, 3));
+    let base_poly_count = world.query(0).unwrap().nav_mesh().polygons().len();
     let footprint: Vec<Vec2> = vec![
         Vec2::new(1.0, 1.0),
         Vec2::new(2.0, 1.0),
@@ -270,7 +270,7 @@ fn obstacle_exactly_matching_one_polygon_removes_only_that_polygon() {
         Vec2::new(1.0, 2.0),
     ];
     world.recarve(0, &[ObstacleVolume::unbounded(footprint)]);
-    let carved_poly_count = world.query(0).unwrap().navmesh().polygons().len();
+    let carved_poly_count = world.query(0).unwrap().nav_mesh().polygons().len();
     assert!(
         carved_poly_count <= base_poly_count,
         "carved poly count {} exceeded base {}",
@@ -280,8 +280,8 @@ fn obstacle_exactly_matching_one_polygon_removes_only_that_polygon() {
 }
 
 #[test]
-fn navmesh_with_single_polygon_pathfinds_start_to_goal_within_polygon() {
-    let mesh = single_quad_navmesh(10.0);
+fn nav_mesh_with_single_polygon_pathfinds_start_to_goal_within_polygon() {
+    let mesh = single_quad_nav_mesh(10.0);
     let query = NavMeshQuery3D::new(Arc::new(mesh));
     let path = query.find_path(Vec3::new(1.0, 0.0, 1.0), Vec3::new(8.0, 0.0, 8.0));
     assert!(!path.is_empty());
@@ -291,7 +291,7 @@ fn navmesh_with_single_polygon_pathfinds_start_to_goal_within_polygon() {
 #[test]
 fn pathfind_through_100_polygon_corridor_succeeds_and_smooths() {
     // 50x1 grid produces 100 triangle polygons in a straight corridor.
-    let mesh = flat_grid_navmesh(50, 1);
+    let mesh = flat_grid_nav_mesh(50, 1);
     let query = NavMeshQuery3D::new(Arc::new(mesh));
     let path = query.find_path(Vec3::new(0.5, 0.0, 0.5), Vec3::new(49.5, 0.0, 0.5));
     assert!(path.is_complete(), "expected complete corridor path");
@@ -307,7 +307,7 @@ fn pathfind_through_100_polygon_corridor_succeeds_and_smooths() {
 
 #[test]
 fn pathfind_with_collinear_portals_does_not_emit_duplicate_waypoints() {
-    let mesh = flat_grid_navmesh(20, 1);
+    let mesh = flat_grid_nav_mesh(20, 1);
     let query = NavMeshQuery3D::new(Arc::new(mesh));
     let path = query.find_path(Vec3::new(0.5, 0.0, 0.5), Vec3::new(19.5, 0.0, 0.5));
     // Adjacent waypoints must be distinct.
@@ -325,16 +325,16 @@ fn pathfind_with_collinear_portals_does_not_emit_duplicate_waypoints() {
 #[test]
 fn bake_then_immediately_recarve_with_no_obstacles_returns_original() {
     let mut world = NavigationWorld3D::new();
-    world.load_navmesh(0, flat_grid_navmesh(5, 5));
-    let original_poly_count = world.query(0).unwrap().navmesh().polygons().len();
+    world.load_nav_mesh(0, flat_grid_nav_mesh(5, 5));
+    let original_poly_count = world.query(0).unwrap().nav_mesh().polygons().len();
     world.recarve(0, &[]);
-    let restored_poly_count = world.query(0).unwrap().navmesh().polygons().len();
+    let restored_poly_count = world.query(0).unwrap().nav_mesh().polygons().len();
     assert_eq!(original_poly_count, restored_poly_count);
     assert!(!world.is_carved(0), "empty recarve should drop the carved variant");
 }
 
 #[test]
-fn recarve_with_no_loaded_navmesh_is_noop() {
+fn recarve_with_no_loaded_nav_mesh_is_noop() {
     let mut world = NavigationWorld3D::new();
     // No navmesh loaded for agent type 0. Recarve must not panic.
     let footprint: Vec<Vec2> = vec![

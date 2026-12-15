@@ -1,11 +1,11 @@
 use glam::Vec3;
 use serde::{Deserialize, Serialize};
 
-use crate::navmesh::NavMesh3D;
-use crate::serialize::{MAGIC, NavMeshDeserializeError, read_navmesh, write_navmesh};
+use crate::nav_mesh::NavMesh3D;
+use crate::serialize::{MAGIC, NavMeshDeserializeError, read_nav_mesh, write_nav_mesh};
 
 use super::TileCoord;
-use super::partition::partition_navmesh_into_tile;
+use super::partition::partition_nav_mesh_into_tile;
 
 /// Tolerance used when matching portal edges across tile boundaries. Picked
 /// to absorb f32 quantization in the per-tile rebake (which clamps polygon
@@ -99,12 +99,12 @@ impl NavMeshTile {
     /// Used for testing and tooling: real tile baking would feed Recast
     /// per-tile-region directly. This helper lets us bake one big mesh and
     /// then slice it.
-    pub fn from_navmesh(source: &NavMesh3D, coord: TileCoord, tile_size: f32) -> Self {
+    pub fn from_nav_mesh(source: &NavMesh3D, coord: TileCoord, tile_size: f32) -> Self {
         let tile_aabb = (
             coord.world_origin(tile_size),
             coord.world_origin(tile_size) + Vec3::new(tile_size, 0.0, tile_size),
         );
-        partition_navmesh_into_tile(source, coord, tile_size, tile_aabb)
+        partition_nav_mesh_into_tile(source, coord, tile_size, tile_aabb)
     }
 }
 
@@ -152,7 +152,7 @@ pub fn write_tile(tile: &NavMeshTile) -> Vec<u8> {
         write_vec3(&mut buf, p.edge_a);
         write_vec3(&mut buf, p.edge_b);
     }
-    let mesh_bytes = write_navmesh(&tile.mesh);
+    let mesh_bytes = write_nav_mesh(&tile.mesh);
     buf.extend_from_slice(&(mesh_bytes.len() as u32).to_le_bytes());
     buf.extend_from_slice(&mesh_bytes);
     buf
@@ -224,7 +224,7 @@ pub fn read_tile(bytes: &[u8]) -> Result<NavMeshTile, TileDeserializeError> {
     if mesh_slice.len() < 4 || mesh_slice[..4] != MAGIC {
         return Err(TileDeserializeError::Mesh(NavMeshDeserializeError::BadMagic));
     }
-    let mesh = read_navmesh(mesh_slice)?;
+    let mesh = read_nav_mesh(mesh_slice)?;
     cursor.finish()?;
     Ok(NavMeshTile {
         mesh,

@@ -8,7 +8,7 @@ use acacia_navigation::area::AREA_WALKABLE;
 use acacia_navigation::area::NavMeshArea;
 use acacia_navigation::config::NavigationConfig;
 use acacia_navigation3d::NavigationPlugin3D;
-use acacia_navigation3d::navmesh::{NavMesh3D, NavMeshPolygon3D};
+use acacia_navigation3d::nav_mesh::{NavMesh3D, NavMeshPolygon3D};
 use acacia_navigation3d::{NavBvh, NavigationWorld3D};
 use glam::Vec3;
 
@@ -109,7 +109,7 @@ fn config_area_costs_apply_to_loaded_query_after_tick() {
     // configured costs into the query.
     {
         let nav = app.world.resource_mut::<NavigationWorld3D>();
-        nav.load_navmesh(0, flat_quad_grid(5));
+        nav.load_nav_mesh(0, flat_quad_grid(5));
     }
     tick(&mut app);
 
@@ -128,7 +128,7 @@ fn config_area_costs_apply_to_loaded_query_after_tick() {
 }
 
 #[test]
-fn navmesh_loaded_after_config_inherits_costs() {
+fn nav_mesh_loaded_after_config_inherits_costs() {
     let mut app = make_test_app();
 
     // Set the config and tick once to apply.
@@ -145,10 +145,10 @@ fn navmesh_loaded_after_config_inherits_costs() {
     // Load a navmesh AFTER the costs have been published.
     {
         let nav = app.world.resource_mut::<NavigationWorld3D>();
-        nav.load_navmesh(7, flat_quad_grid(5));
+        nav.load_nav_mesh(7, flat_quad_grid(5));
     }
     // The freshly-loaded query should inherit the configured cost (the
-    // `load_navmesh` accessor reads the cached config costs immediately).
+    // `load_nav_mesh` accessor reads the cached config costs immediately).
     let nav = app.world.resource::<NavigationWorld3D>();
     let query = nav.query(7).expect("query for type 7 loaded");
     let water = query.area_cost(5);

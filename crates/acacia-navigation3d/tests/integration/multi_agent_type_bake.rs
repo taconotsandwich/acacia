@@ -39,7 +39,7 @@ fn bake_settings() -> NavMeshBakeSettings3D {
 }
 
 #[test]
-fn bake_for_agent_types_produces_one_navmesh_per_type() {
+fn bake_for_agent_types_produces_one_nav_mesh_per_type() {
     let mut builder = NavMeshBuilder3D::new();
     builder.add_surface(quad_surface(20.0));
 
@@ -84,7 +84,7 @@ fn bake_for_agent_types_produces_one_navmesh_per_type() {
 }
 
 #[test]
-fn bake_all_from_config_loads_navmeshes_into_world() {
+fn bake_all_from_config_loads_nav_meshes_into_world() {
     let mut builder = NavMeshBuilder3D::new();
     builder.add_surface(quad_surface(20.0));
 

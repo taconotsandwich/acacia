@@ -318,5 +318,5 @@ pub struct NavMeshStats3D {
 }
 
 #[cfg(test)]
-#[path = "tests/navmesh/mod.rs"]
+#[path = "tests/nav_mesh/mod.rs"]
 mod tests;

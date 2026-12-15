@@ -133,8 +133,8 @@ fn hierarchical_equals_flat_on_baked_mesh_grid() {
 #[test]
 fn anav_roundtrip_preserves_clusters() {
     let mesh = bake_dumbbell();
-    let bytes = write_navmesh(&mesh);
-    let decoded = read_navmesh(&bytes).expect("dumbbell blob decodes");
+    let bytes = write_nav_mesh(&mesh);
+    let decoded = read_nav_mesh(&bytes).expect("dumbbell blob decodes");
     assert_eq!(mesh.cluster_count(), decoded.cluster_count());
     assert_eq!(mesh.cluster_ids(), decoded.cluster_ids());
     assert_eq!(mesh.cluster_portals().len(), decoded.cluster_portals().len());

@@ -28,11 +28,11 @@ Package: `acacia-navigation3d`. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | `bake` | `NavMeshBuilder3D`, `NavMeshBakeSettings3D`, `BakeError3D`, `BakeHandle`, `TiledBakeOutput`, progress through `BakeStage`, `BakeProgress` and `BakeProgressCallback`; the stage modules, incremental rebakes and runtime carving |
-| `navmesh`, `bvh`, `cluster` | `NavMesh3D`, `NavMeshPolygon3D` and `NavMeshStats3D`; `NavBvh`, the polygon BVH; the cluster index for hierarchical search |
+| `nav_mesh`, `bvh`, `cluster` | `NavMesh3D`, `NavMeshPolygon3D` and `NavMeshStats3D`; `NavBvh`, the polygon BVH; the cluster index for hierarchical search |
 | `pathfind` | The hierarchical corridor search, flat A* and funnel smoothing |
 | `query` | `NavMeshQuery3D`, `NavMeshHit3D`, `NavMeshRaycastResult3D` |
 | `resources` | `NavigationWorld3D`, `Avoidance3D`, `PathHandle3D`, `bake_all_from_world` |
-| `serialize` | `read_navmesh` and `write_navmesh` for the ANAV format (`MAGIC`, `NAVIGATION_MESH_VERSION`) |
+| `serialize` | `read_nav_mesh` and `write_nav_mesh` for the ANAV format (`MAGIC`, `NAVIGATION_MESH_VERSION`) |
 | `tiled`, `tiled_streaming` | `TileCoord`, `format` (`NavMeshTile`, `read_tile`, `write_tile`), `mesh::TiledNavMesh`, `query::TiledNavMeshQuery`, `path`, `partition`, `tile_bvh`; `TileSource`, `FilesystemTileSource`, `TileStreamingPolicy`, `TileRetryPolicy` |
 | `obstacle`, `off_mesh_link`, `events` | `ObstacleShape3D`, `ObstacleVolume`, `NavigationObstacleObservations`; `OffMeshLink`; `OffMeshLinkTraversal` |
 | `components`, `node_descriptors`, `config` | The four node components, the five descriptor functions, `NavigationConfig3D` |
@@ -71,7 +71,7 @@ Package: `acacia-navigation3d`. Zone: runtime.
    `apply_navigation_obstacles_system` recarves the dirty navmeshes;
    `nav_mesh_agent_system_3d` plans and steers; `rvo_step_system_3d`
    steps avoidance and `rvo_system_3d` moves the agents.
-4. In `PreRender`, `nav_debug_draw_navmesh_3d` and `nav_debug_draw_3d`
+4. In `PreRender`, `nav_debug_draw_nav_mesh_3d` and `nav_debug_draw_3d`
    fill `NavDebugDrawBuffer`.
 5. A bake runs voxelize, regions (watershed, monotone on small grids),
    contours (Douglas-Peucker), polygons (ear clipping, convex merge,
@@ -129,7 +129,7 @@ Package: `acacia-navigation3d`. Zone: runtime.
 
 ## Testing
 
-- `src/tests/` covers bake, BVH, clusters, components, events, navmesh,
+- `src/tests/` covers bake, BVH, clusters, components, events, `nav_mesh`,
   node descriptors, obstacles, pathfinding, queries, resources,
   serialization, systems, tiles and tile streaming.
 - `tests/integration/` runs bakes and rebakes, carving, hierarchical and

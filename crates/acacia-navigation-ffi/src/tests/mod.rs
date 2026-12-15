@@ -109,7 +109,7 @@ fn ffi_set_get_area_cost_roundtrips() {
 }
 
 #[test]
-fn area_cost_set_before_any_navmesh_is_kept_for_that_agent_type() {
+fn area_cost_set_before_any_nav_mesh_is_kept_for_that_agent_type() {
     let mut world = world_with_area_costs();
     enter_world(&mut world, |scope| {
         assert_eq!(acacia_nav_set_area_cost(4, 7, 3.0), StatusCode::Ok);

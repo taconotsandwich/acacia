@@ -5,7 +5,7 @@
 use acacia_app::{App, Time};
 use acacia_ecs::{FixedTimestep, Transform3D, WorldTransform3D};
 use acacia_navigation::area::AREA_WALKABLE;
-use acacia_navigation3d::navmesh::{NavMesh3D, NavMeshPolygon3D};
+use acacia_navigation3d::nav_mesh::{NavMesh3D, NavMeshPolygon3D};
 use acacia_navigation3d::{NavBvh, NavigationWorld3D, ObstacleShape3D};
 use acacia_navigation3d::{NavMeshObstacle3D, NavigationPlugin3D};
 use glam::{Quat, Vec3};
@@ -71,7 +71,7 @@ fn make_test_app() -> App {
     });
     app.add_plugin(NavigationPlugin3D);
     let nav = app.world.resource_mut::<NavigationWorld3D>();
-    nav.load_navmesh(0, flat_quad_grid(10));
+    nav.load_nav_mesh(0, flat_quad_grid(10));
     app
 }
 
@@ -156,7 +156,7 @@ fn obstacle_moving_within_threshold_does_not_recarve() {
     let initial_poly_count = {
         let nav = app.world.resource::<NavigationWorld3D>();
         assert!(nav.is_carved(0));
-        nav.query(0).unwrap().navmesh().polygons().len()
+        nav.query(0).unwrap().nav_mesh().polygons().len()
     };
 
     // Move by 0.1 m -- well below threshold 0.5. The system should not
@@ -166,7 +166,7 @@ fn obstacle_moving_within_threshold_does_not_recarve() {
     let after_small_move = {
         let nav = app.world.resource::<NavigationWorld3D>();
         assert!(nav.is_carved(0), "carved variant must survive a no-op tick");
-        nav.query(0).unwrap().navmesh().polygons().len()
+        nav.query(0).unwrap().nav_mesh().polygons().len()
     };
     assert_eq!(
         initial_poly_count, after_small_move,
@@ -227,7 +227,7 @@ fn removing_all_obstacles_clears_carved_variant() {
 }
 
 #[test]
-fn carve_false_obstacle_does_not_carve_navmesh() {
+fn carve_false_obstacle_does_not_carve_nav_mesh() {
     let mut app = make_test_app();
     let _obstacle_entity = spawn_obstacle(
         &mut app,

@@ -19,7 +19,7 @@
 //!   than the original grid cell edges.
 
 use acacia_navigation::area::AREA_WALKABLE;
-use acacia_navigation3d::navmesh::{NavMesh3D, NavMeshPolygon3D};
+use acacia_navigation3d::nav_mesh::{NavMesh3D, NavMeshPolygon3D};
 use acacia_navigation3d::{NavBvh, NavigationWorld3D, ObstacleVolume};
 use glam::{Vec2, Vec3};
 
@@ -116,12 +116,12 @@ fn retriangulation_produces_polygons_tighter_to_obstacle_boundary() {
     // A single 10x10 quad with a centered 2x2 obstacle must be partitioned
     // into a ring of navigable slabs.
     let mut nav = NavigationWorld3D::new();
-    nav.load_navmesh(0, single_big_quad(10.0));
+    nav.load_nav_mesh(0, single_big_quad(10.0));
 
     let footprint = box_footprint(5.0, 5.0, 1.0);
     nav.recarve(0, &[ObstacleVolume::unbounded(footprint.clone())]);
 
-    let mesh = nav.query(0).expect("carved query").navmesh();
+    let mesh = nav.query(0).expect("carved query").nav_mesh();
     assert!(
         mesh.polygons().len() >= 4,
         "retriangulation should produce at least 4 slabs around the obstacle, got {}",
@@ -161,12 +161,12 @@ fn retriangulation_with_no_overlap_preserves_original_polygons() {
     // from the base except for the carved variant flag.
     let mut nav = NavigationWorld3D::new();
     let base_clone = flat_quad_grid(5);
-    nav.load_navmesh(0, flat_quad_grid(5));
+    nav.load_nav_mesh(0, flat_quad_grid(5));
 
     let footprint = box_footprint(100.0, 100.0, 1.0);
     nav.recarve(0, &[ObstacleVolume::unbounded(footprint)]);
 
-    let carved = nav.query(0).expect("carved query").navmesh();
+    let carved = nav.query(0).expect("carved query").nav_mesh();
     assert_eq!(
         carved.polygons().len(),
         base_clone.polygons().len(),
@@ -191,12 +191,12 @@ fn retriangulation_with_obstacle_consuming_entire_polygon_removes_it() {
     // centered at (2, 2). Polygon is entirely inside the obstacle, so
     // every slab is empty -> polygon is dropped.
     let mut nav = NavigationWorld3D::new();
-    nav.load_navmesh(0, single_big_quad(4.0));
+    nav.load_nav_mesh(0, single_big_quad(4.0));
 
     let footprint = box_footprint(2.0, 2.0, 5.0);
     nav.recarve(0, &[ObstacleVolume::unbounded(footprint)]);
 
-    let carved = nav.query(0).expect("carved query").navmesh();
+    let carved = nav.query(0).expect("carved query").nav_mesh();
     assert!(
         carved.polygons().is_empty(),
         "obstacle larger than the only polygon must produce an empty navmesh, got {} polygons",
@@ -214,7 +214,7 @@ fn path_around_retriangulated_obstacle_tracks_boundary() {
     // 4.45) stays just below it and never has to detour). Asserts
     // the path stays within 1% of the straight-line distance.
     let mut nav = NavigationWorld3D::new();
-    nav.load_navmesh(0, flat_quad_grid(10));
+    nav.load_nav_mesh(0, flat_quad_grid(10));
 
     let footprint = box_footprint(5.0, 5.0, 0.5);
     nav.recarve(0, &[ObstacleVolume::unbounded(footprint)]);

@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use acacia_navigation::area::AREA_WALKABLE;
 use acacia_navigation3d::bvh::NavBvh;
-use acacia_navigation3d::navmesh::{NavMesh3D, NavMeshPolygon3D};
+use acacia_navigation3d::nav_mesh::{NavMesh3D, NavMeshPolygon3D};
 use acacia_navigation3d::query::NavMeshQuery3D;
 use acacia_navigation3d::tiled::{
     TileCoord,
@@ -20,7 +20,7 @@ use glam::Vec3;
 /// Build a flat W x H quad grid on the XZ plane occupying the AABB
 /// `[0,0,0]-[W,0,H]`. Each cell is one quad with vertices at integer corners.
 /// Adjacency is wired up so a path can traverse any rectangle of cells.
-fn build_grid_navmesh(w: usize, h: usize) -> NavMesh3D {
+fn build_grid_nav_mesh(w: usize, h: usize) -> NavMesh3D {
     let mut vertices: Vec<Vec3> = Vec::with_capacity((w + 1) * (h + 1));
     for z in 0..=h {
         for x in 0..=w {
@@ -95,7 +95,7 @@ fn split_into_tiled(mesh: &NavMesh3D, tile_size: f32, cols: i32, rows: i32) -> T
     for z in 0..rows {
         for x in 0..cols {
             let coord = TileCoord::new(x, z);
-            let tile = NavMeshTile::from_navmesh(mesh, coord, tile_size);
+            let tile = NavMeshTile::from_nav_mesh(mesh, coord, tile_size);
             tiled.load_tile(coord, tile);
         }
     }
@@ -103,9 +103,9 @@ fn split_into_tiled(mesh: &NavMesh3D, tile_size: f32, cols: i32, rows: i32) -> T
 }
 
 #[test]
-fn from_navmesh_round_trip_path_matches_single_mesh() {
+fn from_nav_mesh_round_trip_path_matches_single_mesh() {
     // 200x200 unit flat surface, split into 4 tiles of 100x100.
-    let mesh = build_grid_navmesh(200, 200);
+    let mesh = build_grid_nav_mesh(200, 200);
     let tile_size = 100.0;
     let tiled = split_into_tiled(&mesh, tile_size, 2, 2);
     assert_eq!(tiled.loaded_tile_count(), 4);
@@ -149,7 +149,7 @@ fn from_navmesh_round_trip_path_matches_single_mesh() {
 
 #[test]
 fn portal_pairs_match_across_tiles() {
-    let mesh = build_grid_navmesh(20, 20);
+    let mesh = build_grid_nav_mesh(20, 20);
     let tile_size = 10.0;
     let tiled = split_into_tiled(&mesh, tile_size, 2, 2);
 
@@ -187,17 +187,17 @@ fn approx_eq(a: Vec3, b: Vec3) -> bool {
 
 #[test]
 fn unloaded_tile_blocks_paths() {
-    let mesh = build_grid_navmesh(30, 30);
+    let mesh = build_grid_nav_mesh(30, 30);
     let tile_size = 10.0;
     let tiled = TiledNavMesh::new(tile_size, 0);
     // Load (0,0) and (1,0). Don't load (0,1).
     tiled.load_tile(
         TileCoord::new(0, 0),
-        NavMeshTile::from_navmesh(&mesh, TileCoord::new(0, 0), tile_size),
+        NavMeshTile::from_nav_mesh(&mesh, TileCoord::new(0, 0), tile_size),
     );
     tiled.load_tile(
         TileCoord::new(1, 0),
-        NavMeshTile::from_navmesh(&mesh, TileCoord::new(1, 0), tile_size),
+        NavMeshTile::from_nav_mesh(&mesh, TileCoord::new(1, 0), tile_size),
     );
     let q = TiledNavMeshQuery::new(Arc::new(tiled));
 
@@ -215,11 +215,11 @@ fn unloaded_tile_blocks_paths() {
 
 #[test]
 fn load_unload_mutates_query_results() {
-    let mesh = build_grid_navmesh(20, 20);
+    let mesh = build_grid_nav_mesh(20, 20);
     let tile_size = 10.0;
     let tiled = Arc::new(TiledNavMesh::new(tile_size, 0));
     let coord = TileCoord::new(0, 0);
-    tiled.load_tile(coord, NavMeshTile::from_navmesh(&mesh, coord, tile_size));
+    tiled.load_tile(coord, NavMeshTile::from_nav_mesh(&mesh, coord, tile_size));
     let pos = Vec3::new(5.0, 0.0, 5.0);
 
     // Build the query over the shared Arc so we can verify that mutations
@@ -240,7 +240,7 @@ fn load_unload_mutates_query_results() {
 
 #[test]
 fn global_tile_bvh_returns_only_overlapping_tiles() {
-    let mesh = build_grid_navmesh(30, 30);
+    let mesh = build_grid_nav_mesh(30, 30);
     let tile_size = 10.0;
     let tiled = split_into_tiled(&mesh, tile_size, 3, 3);
     assert_eq!(tiled.loaded_tile_count(), 9);
@@ -268,7 +268,7 @@ fn global_tile_bvh_returns_only_overlapping_tiles() {
 
 #[test]
 fn per_tile_anav_round_trip_preserves_path() {
-    let mesh = build_grid_navmesh(20, 20);
+    let mesh = build_grid_nav_mesh(20, 20);
     let tile_size = 10.0;
     let tiled = split_into_tiled(&mesh, tile_size, 2, 2);
     let start = Vec3::new(5.0, 0.0, 5.0);
@@ -308,7 +308,7 @@ fn per_tile_anav_round_trip_preserves_path() {
 fn single_mesh_api_untouched() {
     // The tiled module must not perturb single-mesh queries. Smoke-test with
     // a small mesh: any in-mesh path should match the baseline.
-    let mesh = build_grid_navmesh(10, 10);
+    let mesh = build_grid_nav_mesh(10, 10);
     let q = NavMeshQuery3D::new(Arc::new(mesh));
     let path = q.find_path(Vec3::new(1.0, 0.0, 1.0), Vec3::new(9.0, 0.0, 9.0));
     assert!(!path.is_empty());
@@ -322,12 +322,12 @@ fn funnel_across_three_tiles_matches_single_mesh() {
     // crosses two tile boundaries. The funnel should produce the same number
     // of waypoints (2) and the same length as the single-mesh equivalent
     // because the path is a straight line across a flat surface.
-    let mesh = build_grid_navmesh(30, 10);
+    let mesh = build_grid_nav_mesh(30, 10);
     let tile_size = 10.0;
     let tiled = TiledNavMesh::new(tile_size, 0);
     for x in 0..3 {
         let coord = TileCoord::new(x, 0);
-        tiled.load_tile(coord, NavMeshTile::from_navmesh(&mesh, coord, tile_size));
+        tiled.load_tile(coord, NavMeshTile::from_nav_mesh(&mesh, coord, tile_size));
     }
 
     let single = NavMeshQuery3D::new(Arc::new(mesh));
@@ -386,7 +386,7 @@ fn single_triangle_tiled(verts: [Vec3; 3]) -> TiledNavMesh {
     let tile_size = 10.0;
     let coord = TileCoord::new(0, 0);
     let tiled = TiledNavMesh::new(tile_size, 0);
-    tiled.load_tile(coord, NavMeshTile::from_navmesh(&mesh, coord, tile_size));
+    tiled.load_tile(coord, NavMeshTile::from_nav_mesh(&mesh, coord, tile_size));
     tiled
 }
 
@@ -487,7 +487,7 @@ fn cross_tile_funnel_omits_goal_when_distance_squared_equals_threshold() {
     let tile_size = 10.0;
     let tiled = TiledNavMesh::new(tile_size, 0);
     for coord in [TileCoord::new(-1, 0), TileCoord::new(0, 0), TileCoord::new(0, -1)] {
-        tiled.load_tile(coord, NavMeshTile::from_navmesh(&mesh, coord, tile_size));
+        tiled.load_tile(coord, NavMeshTile::from_nav_mesh(&mesh, coord, tile_size));
     }
 
     let query = TiledNavMeshQuery::new(Arc::new(tiled));

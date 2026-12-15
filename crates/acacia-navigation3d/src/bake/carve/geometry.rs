@@ -1,6 +1,6 @@
 use glam::{Vec2, Vec3};
 
-use crate::navmesh::NavMeshPolygon3D;
+use crate::nav_mesh::NavMeshPolygon3D;
 
 pub(crate) fn polygon_aabb_2d(poly: &[Vec2]) -> (Vec2, Vec2) {
     let mut min = Vec2::splat(f32::INFINITY);

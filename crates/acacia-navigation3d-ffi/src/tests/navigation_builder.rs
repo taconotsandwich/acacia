@@ -252,7 +252,7 @@ fn bake_and_rebake_region_load_into_navigation_world() {
             StatusCode::InvalidArgument
         );
         assert_eq!(acacia_nav3d_builder_bake(h, default_settings(), 0), StatusCode::Ok);
-        let gen_after_bake = scope.with_mut(|w| w.resource::<NavigationWorld3D>().navmesh_generation(0));
+        let gen_after_bake = scope.with_mut(|w| w.resource::<NavigationWorld3D>().nav_mesh_generation(0));
         assert_eq!(gen_after_bake, 1);
 
         assert_eq!(
@@ -269,7 +269,7 @@ fn bake_and_rebake_region_load_into_navigation_world() {
             ),
             StatusCode::Ok
         );
-        let gen_after_rebake = scope.with_mut(|w| w.resource::<NavigationWorld3D>().navmesh_generation(0));
+        let gen_after_rebake = scope.with_mut(|w| w.resource::<NavigationWorld3D>().nav_mesh_generation(0));
         assert_eq!(gen_after_rebake, 2);
     })
     .expect("world pointer set");

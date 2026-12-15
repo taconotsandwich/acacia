@@ -39,7 +39,7 @@ use std::cmp::Reverse;
 use glam::Vec3;
 use hashbrown::HashMap;
 
-use crate::navmesh::{ClusterId, ClusterPortal, NavMesh3D, NavMeshPolygon3D};
+use crate::nav_mesh::{ClusterId, ClusterPortal, NavMesh3D, NavMeshPolygon3D};
 
 /// Target maximum cluster size in polygons. BFS stops growing a cluster once
 /// it reaches this many polygons even if more neighbors are available.
@@ -51,43 +51,43 @@ pub(crate) const TARGET_CLUSTER_SIZE: usize = 128;
 /// or when the small cluster has no neighbors.
 pub(crate) const MIN_CLUSTER_SIZE: usize = 32;
 
-/// Rebuild the cluster id table and portal graph on `navmesh`. Idempotent:
+/// Rebuild the cluster id table and portal graph on `nav_mesh`. Idempotent:
 /// existing cluster data is overwritten. Used both by the bake pipeline and
 /// by [`NavMesh3D::set_for_test`] / [`NavMesh3D::from_baked`] so the
 /// hierarchical pathfinder always has a usable index.
-pub(crate) fn rebuild_clusters_and_portals(navmesh: &mut NavMesh3D) {
-    let n = navmesh.polygons.len();
-    navmesh.cluster_ids = vec![ClusterPortal::CLUSTER_NONE; n];
-    navmesh.cluster_portals.clear();
-    navmesh.cluster_portal_offsets = vec![0];
-    navmesh.cluster_count = 0;
+pub(crate) fn rebuild_clusters_and_portals(nav_mesh: &mut NavMesh3D) {
+    let n = nav_mesh.polygons.len();
+    nav_mesh.cluster_ids = vec![ClusterPortal::CLUSTER_NONE; n];
+    nav_mesh.cluster_portals.clear();
+    nav_mesh.cluster_portal_offsets = vec![0];
+    nav_mesh.cluster_count = 0;
 
     if n == 0 {
         return;
     }
 
-    let cluster_count = assign_clusters(navmesh);
+    let cluster_count = assign_clusters(nav_mesh);
     if cluster_count == 0 {
         // Pathological: every polygon is degenerate. Leave the field empty.
         return;
     }
-    let cluster_count = merge_small_clusters(navmesh, cluster_count);
-    navmesh.cluster_count = cluster_count as u32;
-    build_portal_graph(navmesh);
+    let cluster_count = merge_small_clusters(nav_mesh, cluster_count);
+    nav_mesh.cluster_count = cluster_count as u32;
+    build_portal_graph(nav_mesh);
 }
 
 /// Phase 1: BFS over polygon adjacency, capping each cluster at
 /// [`TARGET_CLUSTER_SIZE`] polygons. Returns the number of clusters allocated.
-fn assign_clusters(navmesh: &mut NavMesh3D) -> usize {
-    let n = navmesh.polygons.len();
+fn assign_clusters(nav_mesh: &mut NavMesh3D) -> usize {
+    let n = nav_mesh.polygons.len();
     let mut next_id: ClusterId = 0;
     let mut queue: Vec<u32> = Vec::with_capacity(TARGET_CLUSTER_SIZE);
 
-    // Snapshot adjacency by value: BFS mutates only `navmesh.cluster_ids`.
+    // Snapshot adjacency by value: BFS mutates only `nav_mesh.cluster_ids`.
     // Building the adjacency view from the slice means the borrow checker is
     // happy when we read polygons and write cluster_ids in the same loop.
     for seed in 0..n {
-        if navmesh.cluster_ids[seed] != ClusterPortal::CLUSTER_NONE {
+        if nav_mesh.cluster_ids[seed] != ClusterPortal::CLUSTER_NONE {
             continue;
         }
         let id = next_id;
@@ -95,17 +95,17 @@ fn assign_clusters(navmesh: &mut NavMesh3D) -> usize {
             .checked_add(1)
             .expect("cluster id overflow (more than 65534 clusters)");
 
-        navmesh.cluster_ids[seed] = id;
+        nav_mesh.cluster_ids[seed] = id;
         queue.clear();
         queue.push(seed as u32);
-        let seed_area = navmesh.polygons[seed].area;
+        let seed_area = nav_mesh.polygons[seed].area;
         let mut size = 1usize;
         let mut head = 0usize;
 
         while head < queue.len() && size < TARGET_CLUSTER_SIZE {
             let idx = queue[head] as usize;
             head += 1;
-            let poly = &navmesh.polygons[idx];
+            let poly = &nav_mesh.polygons[idx];
             for &neighbor in poly.neighbors.iter() {
                 if neighbor == NavMeshPolygon3D::SENTINEL {
                     continue;
@@ -114,17 +114,17 @@ fn assign_clusters(navmesh: &mut NavMesh3D) -> usize {
                 if ni >= n {
                     continue;
                 }
-                if navmesh.cluster_ids[ni] != ClusterPortal::CLUSTER_NONE {
+                if nav_mesh.cluster_ids[ni] != ClusterPortal::CLUSTER_NONE {
                     continue;
                 }
                 // Break clusters at area boundaries so an `AREA_NOT_WALKABLE`
                 // (or other distinctly-typed) island never absorbs a normal
                 // walkable polygon. This makes the cluster boundary line up
                 // with semantic obstacles the funnel must already respect.
-                if navmesh.polygons[ni].area != seed_area {
+                if nav_mesh.polygons[ni].area != seed_area {
                     continue;
                 }
-                navmesh.cluster_ids[ni] = id;
+                nav_mesh.cluster_ids[ni] = id;
                 queue.push(neighbor);
                 size += 1;
                 if size >= TARGET_CLUSTER_SIZE {
@@ -142,18 +142,18 @@ fn assign_clusters(navmesh: &mut NavMesh3D) -> usize {
 /// rather than getting split apart by the BFS cap).
 ///
 /// Returns the new cluster count after compaction.
-fn merge_small_clusters(navmesh: &mut NavMesh3D, mut cluster_count: usize) -> usize {
+fn merge_small_clusters(nav_mesh: &mut NavMesh3D, mut cluster_count: usize) -> usize {
     if cluster_count <= 1 {
         return cluster_count;
     }
-    let n = navmesh.polygons.len();
+    let n = nav_mesh.polygons.len();
 
     // Each successful merge strictly decreases the count. A pass with no
     // merge returns immediately, so this loop always makes progress.
     while cluster_count > 1 {
         // Per-cluster polygon count.
         let mut sizes: Vec<usize> = vec![0; cluster_count];
-        for &c in &navmesh.cluster_ids {
+        for &c in &nav_mesh.cluster_ids {
             if c == ClusterPortal::CLUSTER_NONE {
                 continue;
             }
@@ -171,10 +171,10 @@ fn merge_small_clusters(navmesh: &mut NavMesh3D, mut cluster_count: usize) -> us
             let small_id = id as ClusterId;
             let mut neighbor_weight: HashMap<ClusterId, u32> = HashMap::new();
             for p_idx in 0..n {
-                if navmesh.cluster_ids[p_idx] != small_id {
+                if nav_mesh.cluster_ids[p_idx] != small_id {
                     continue;
                 }
-                let poly = &navmesh.polygons[p_idx];
+                let poly = &nav_mesh.polygons[p_idx];
                 for &neighbor in poly.neighbors.iter() {
                     if neighbor == NavMeshPolygon3D::SENTINEL {
                         continue;
@@ -183,7 +183,7 @@ fn merge_small_clusters(navmesh: &mut NavMesh3D, mut cluster_count: usize) -> us
                     if ni >= n {
                         continue;
                     }
-                    let nc = navmesh.cluster_ids[ni];
+                    let nc = nav_mesh.cluster_ids[ni];
                     if nc == ClusterPortal::CLUSTER_NONE || nc == small_id {
                         continue;
                     }
@@ -207,20 +207,20 @@ fn merge_small_clusters(navmesh: &mut NavMesh3D, mut cluster_count: usize) -> us
             None => return cluster_count, // No mergable cluster left.
         };
 
-        for c in navmesh.cluster_ids.iter_mut() {
+        for c in nav_mesh.cluster_ids.iter_mut() {
             if *c == small_id {
                 *c = target;
             }
         }
-        compact_cluster_ids(navmesh);
+        compact_cluster_ids(nav_mesh);
         cluster_count -= 1;
     }
     cluster_count
 }
 
 /// Rewrite cluster ids so the set of distinct ids is `0..k` for some `k`.
-fn compact_cluster_ids(navmesh: &mut NavMesh3D) {
-    let max_id = navmesh
+fn compact_cluster_ids(nav_mesh: &mut NavMesh3D) {
+    let max_id = nav_mesh
         .cluster_ids
         .iter()
         .filter(|&&c| c != ClusterPortal::CLUSTER_NONE)
@@ -229,7 +229,7 @@ fn compact_cluster_ids(navmesh: &mut NavMesh3D) {
         .unwrap_or(0);
     let mut remap: Vec<ClusterId> = vec![ClusterPortal::CLUSTER_NONE; (max_id as usize) + 1];
     let mut next: ClusterId = 0;
-    for &c in &navmesh.cluster_ids {
+    for &c in &nav_mesh.cluster_ids {
         if c == ClusterPortal::CLUSTER_NONE {
             continue;
         }
@@ -238,7 +238,7 @@ fn compact_cluster_ids(navmesh: &mut NavMesh3D) {
             next = next.checked_add(1).expect("cluster id overflow");
         }
     }
-    for c in navmesh.cluster_ids.iter_mut() {
+    for c in nav_mesh.cluster_ids.iter_mut() {
         if *c != ClusterPortal::CLUSTER_NONE {
             *c = remap[*c as usize];
         }
@@ -249,26 +249,26 @@ fn compact_cluster_ids(navmesh: &mut NavMesh3D) {
 /// `cluster_ids` / `cluster_count` fields. Used by hierarchical pathfinder
 /// tests that force a specific cluster partition by hand.
 #[cfg(test)]
-pub(crate) fn rebuild_portal_graph_for_test(navmesh: &mut NavMesh3D) {
-    navmesh.cluster_portals.clear();
-    navmesh.cluster_portal_offsets = vec![0];
-    if navmesh.cluster_count == 0 {
+pub(crate) fn rebuild_portal_graph_for_test(nav_mesh: &mut NavMesh3D) {
+    nav_mesh.cluster_portals.clear();
+    nav_mesh.cluster_portal_offsets = vec![0];
+    if nav_mesh.cluster_count == 0 {
         return;
     }
-    build_portal_graph(navmesh);
+    build_portal_graph(nav_mesh);
 }
 
 /// Phase 3: scan polygon adjacency, emit one directed portal record per
 /// boundary edge (both directions). The midpoint is computed from the shared
 /// edge vertices and used as the portal anchor.
-fn build_portal_graph(navmesh: &mut NavMesh3D) {
-    let n = navmesh.polygons.len();
-    let cluster_count = navmesh.cluster_count as usize;
+fn build_portal_graph(nav_mesh: &mut NavMesh3D) {
+    let n = nav_mesh.polygons.len();
+    let cluster_count = nav_mesh.cluster_count as usize;
     let mut bucket: Vec<Vec<ClusterPortal>> = vec![Vec::new(); cluster_count];
 
     for idx in 0..n {
-        let poly = &navmesh.polygons[idx];
-        let from_cluster = navmesh.cluster_ids[idx];
+        let poly = &nav_mesh.polygons[idx];
+        let from_cluster = nav_mesh.cluster_ids[idx];
         if from_cluster == ClusterPortal::CLUSTER_NONE {
             continue;
         }
@@ -282,14 +282,14 @@ fn build_portal_graph(navmesh: &mut NavMesh3D) {
             if ni >= n {
                 continue;
             }
-            let to_cluster = navmesh.cluster_ids[ni];
+            let to_cluster = nav_mesh.cluster_ids[ni];
             if to_cluster == ClusterPortal::CLUSTER_NONE || to_cluster == from_cluster {
                 continue;
             }
             let v0 = poly.vertex_indices[e];
             let v1 = poly.vertex_indices[(e + 1) % na];
-            let p0 = navmesh.vertices.get(v0 as usize).copied().unwrap_or(Vec3::ZERO);
-            let p1 = navmesh.vertices.get(v1 as usize).copied().unwrap_or(Vec3::ZERO);
+            let p0 = nav_mesh.vertices.get(v0 as usize).copied().unwrap_or(Vec3::ZERO);
+            let p1 = nav_mesh.vertices.get(v1 as usize).copied().unwrap_or(Vec3::ZERO);
             let midpoint = (p0 + p1) * 0.5;
             bucket[from_cluster as usize].push(ClusterPortal {
                 from_cluster,
@@ -309,8 +309,8 @@ fn build_portal_graph(navmesh: &mut NavMesh3D) {
         flat.extend(portals);
         offsets.push(flat.len() as u32);
     }
-    navmesh.cluster_portals = flat;
-    navmesh.cluster_portal_offsets = offsets;
+    nav_mesh.cluster_portals = flat;
+    nav_mesh.cluster_portal_offsets = offsets;
 }
 
 #[cfg(test)]

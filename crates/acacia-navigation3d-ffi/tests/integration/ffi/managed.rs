@@ -3,7 +3,7 @@ use std::time::{Duration, Instant};
 use super::{ERROR_INVALID_HANDLE, ERROR_NO_WORLD, FFI_ERROR, FFI_TRUE, TRUNCATED};
 use acacia_ecs::world::World;
 use acacia_navigation::area::AREA_WALKABLE;
-use acacia_navigation3d::navmesh::{NavMesh3D, NavMeshPolygon3D};
+use acacia_navigation3d::nav_mesh::{NavMesh3D, NavMeshPolygon3D};
 use acacia_navigation3d::{NavBvh, NavigationWorld3D};
 use acacia_navigation3d_ffi::FfiNavMeshHit3D;
 use acacia_navigation3d_ffi::{
@@ -17,7 +17,7 @@ use glam::Vec3;
 
 mod buffers;
 
-fn flat_grid_navmesh(width: usize, depth: usize) -> NavMesh3D {
+fn flat_grid_nav_mesh(width: usize, depth: usize) -> NavMesh3D {
     let cols = width + 1;
     let rows = depth + 1;
     let mut vertices: Vec<Vec3> = Vec::with_capacity(cols * rows);
@@ -88,10 +88,10 @@ fn make_triangle(verts: [u32; 3], neighbors: [u32; 3], area: u8) -> NavMeshPolyg
     }
 }
 
-fn setup_world_with_navmesh() -> World {
+fn setup_world_with_nav_mesh() -> World {
     let mut world = World::new();
     let mut nav = NavigationWorld3D::new();
-    nav.load_navmesh(0, flat_grid_navmesh(10, 10));
+    nav.load_nav_mesh(0, flat_grid_nav_mesh(10, 10));
     world.insert_resource(nav);
     world
 }
@@ -102,7 +102,7 @@ fn ffi_vec3(x: f32, y: f32, z: f32) -> FfiVec3 {
 
 #[test]
 fn ffi_find_path_writes_waypoints() {
-    let mut world = setup_world_with_navmesh();
+    let mut world = setup_world_with_nav_mesh();
     enter_world(&mut world, |_| {
         let mut waypoints = [FfiVec3 { x: 0.0, y: 0.0, z: 0.0 }; 32];
         let mut count = 0_u32;
@@ -134,7 +134,7 @@ fn ffi_find_path_writes_waypoints() {
 
 #[test]
 fn ffi_find_path_with_small_buffer_returns_truncation_code() {
-    let mut world = setup_world_with_navmesh();
+    let mut world = setup_world_with_nav_mesh();
     enter_world(&mut world, |_| {
         let mut waypoints = [FfiVec3 { x: 0.0, y: 0.0, z: 0.0 }; 1];
         let mut count = 0_u32;
@@ -177,7 +177,7 @@ fn ffi_find_path_no_world_returns_error() {
 
 #[test]
 fn ffi_find_path_async_handle_resolves() {
-    let mut world = setup_world_with_navmesh();
+    let mut world = setup_world_with_nav_mesh();
     enter_world(&mut world, |_| {
         let handle = acacia_nav3d_find_path_async(ffi_vec3(0.5, 0.0, 0.5), ffi_vec3(8.5, 0.0, 8.5), 0);
         assert_ne!(handle, 0);
@@ -246,7 +246,7 @@ fn ffi_path_handle_invalid_id_returns_error() {
 
 #[test]
 fn ffi_sample_position_returns_hit() {
-    let mut world = setup_world_with_navmesh();
+    let mut world = setup_world_with_nav_mesh();
     enter_world(&mut world, |_| {
         let mut hit = FfiNavMeshHit3D {
             position: ffi_vec3(f32::NAN, f32::NAN, f32::NAN),
@@ -264,7 +264,7 @@ fn ffi_sample_position_returns_hit() {
 
 #[test]
 fn ffi_sample_position_null_returns_false() {
-    let mut world = setup_world_with_navmesh();
+    let mut world = setup_world_with_nav_mesh();
     enter_world(&mut world, |_| {
         let ok = acacia_nav3d_sample_position(ffi_vec3(0.0, 0.0, 0.0), 2.0, 0, Out::null());
         assert_eq!(ok, FFI_ERROR);
@@ -273,8 +273,8 @@ fn ffi_sample_position_null_returns_false() {
 }
 
 #[test]
-fn ffi_is_reachable_within_navmesh_returns_true() {
-    let mut world = setup_world_with_navmesh();
+fn ffi_is_reachable_within_nav_mesh_returns_true() {
+    let mut world = setup_world_with_nav_mesh();
     enter_world(&mut world, |_| {
         let reachable = acacia_nav3d_is_reachable(ffi_vec3(0.5, 0.0, 0.5), ffi_vec3(8.5, 0.0, 8.5), 0);
         assert_eq!(reachable, FFI_TRUE);

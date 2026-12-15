@@ -20,7 +20,7 @@
 //! `tiled_streaming`. One gap remains:
 //!
 //! * **Tile-aware baking.** Production tile baking is still open. For
-//!   testing and tooling, [`NavMeshTile::from_navmesh`] partitions an
+//!   testing and tooling, [`NavMeshTile::from_nav_mesh`] partitions an
 //!   already-baked monolithic mesh by tile bounds.
 //!
 //! Single-mesh behavior is untouched: [`NavMesh3D`] and [`NavMeshQuery3D`]

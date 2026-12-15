@@ -5,7 +5,7 @@ use acacia_rendering_editor::viewport::ViewportRenderer;
 use acacia_rendering_editor::viewport::test_support::navigation_overlay_tests::CapturedNavigationQueue;
 use acacia_rendering_editor::viewport::test_support::navigation_overlay_tests::capture_navigation_queue;
 use acacia_rendering_editor::viewport::test_support::navigation_overlay_tests::render_ready;
-use acacia_rendering_editor::viewport::test_support::navigation_overlay_tests::square_navmesh;
+use acacia_rendering_editor::viewport::test_support::navigation_overlay_tests::square_nav_mesh;
 
 #[test]
 fn navigation_overlay_rasterizes_loaded_debug_mesh() {
@@ -31,7 +31,7 @@ fn navigation_overlay_rasterizes_loaded_debug_mesh() {
         .app
         .world
         .resource_mut::<NavigationWorld3D>()
-        .load_navmesh(0, square_navmesh());
+        .load_nav_mesh(0, square_nav_mesh());
     {
         let config = renderer.app.world.resource_mut::<NavDebugConfig>();
         config.flags = NavDebugFlags::WALKABLE_POLYGONS | NavDebugFlags::POLYGON_EDGES;

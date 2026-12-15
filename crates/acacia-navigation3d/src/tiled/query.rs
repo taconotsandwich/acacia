@@ -5,7 +5,7 @@ use glam::Vec3;
 use hashbrown::HashSet;
 
 use crate::NavPath3D;
-use crate::navmesh::NavMeshPolygon3D;
+use crate::nav_mesh::NavMeshPolygon3D;
 
 use super::TileCoord;
 use super::format::NavMeshTile;

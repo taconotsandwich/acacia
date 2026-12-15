@@ -6,7 +6,7 @@
 //!
 //! This is the editor-time path for incremental obstacle authoring and large
 //! static-geometry changes. The runtime carving path
-//! (`carve::carve_navmesh`) is
+//! (`carve::carve_nav_mesh`) is
 //! unaffected; that codepath remains the per-tick hot path.
 //!
 //! ## Algorithm
@@ -58,7 +58,7 @@ use super::progress::BakeStage;
 use super::voxelize::{compute_bounds, voxelize};
 use super::{BakeError3D, BakeProgress, NavMeshBakeSettings3D, NavMeshBuilder3D, contour, detail, region};
 use crate::bvh::NavBvh;
-use crate::navmesh::{NavMesh3D, NavMeshPolygon3D};
+use crate::nav_mesh::{NavMesh3D, NavMeshPolygon3D};
 
 mod stitch_helpers;
 
@@ -106,7 +106,7 @@ const MIN_DIRTY_EXTENT: f32 = 1e-3;
 /// This is an offline / editor-time operation. It re-runs the full
 /// Recast pipeline over the dirty rectangle so the cost scales with the
 /// dirty area, not the whole map -- but it is **not** per-frame safe.
-/// Use [`crate::bake::carve::carve_navmesh`] (the polygon clipper) for
+/// Use [`crate::bake::carve::carve_nav_mesh`] (the polygon clipper) for
 /// per-tick obstacle dynamics.
 ///
 /// The optional progress callback installed on `builder` via

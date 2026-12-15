@@ -30,18 +30,18 @@ const TILE_SIZE: f32 = 16.0;
 /// Build a 3x3 grid of ATIL blobs covering `[0, 48) x [0, 48)` and write
 /// them under `<tempdir>/tile_<x>_<z>.atil`. Returns the tempdir handle so
 /// the directory stays alive for the test lifetime. Uses hand-authored
-/// tiles via [`NavMeshTile::from_navmesh`] over a deterministic grid so
+/// tiles via [`NavMeshTile::from_nav_mesh`] over a deterministic grid so
 /// every (x, z) in 0..3 is populated regardless of the Recast bake's
 /// tile-coverage quirks.
 fn write_grid_tiles_to_tempdir() -> TempDir {
     let dir = tempfile::tempdir().expect("create tempdir");
     // Build the full grid mesh first, then partition into one tile per
     // coordinate. Matches the layout the FFI test helper produces.
-    let parent_mesh = build_grid_navmesh(48);
+    let parent_mesh = build_grid_nav_mesh(48);
     for tx in 0..3 {
         for tz in 0..3 {
             let coord = TileCoord::new(tx, tz);
-            let tile = NavMeshTile::from_navmesh(&parent_mesh, coord, TILE_SIZE);
+            let tile = NavMeshTile::from_nav_mesh(&parent_mesh, coord, TILE_SIZE);
             assert!(tile.polygon_count() > 0, "tile {:?} unexpectedly empty", coord);
             let bytes = write_tile(&tile);
             let path = dir.path().join(format!("tile_{}_{}.atil", coord.x, coord.z));
@@ -54,10 +54,10 @@ fn write_grid_tiles_to_tempdir() -> TempDir {
 /// Hand-built grid mesh: `total_cells x total_cells` walkable quads at y=0
 /// covering the rectangle `[0, total_cells) x [0, total_cells)`. Doesn't go
 /// through the Recast pipeline, so the polygon count is exact.
-fn build_grid_navmesh(total_cells: usize) -> acacia_navigation3d::navmesh::NavMesh3D {
+fn build_grid_nav_mesh(total_cells: usize) -> acacia_navigation3d::nav_mesh::NavMesh3D {
     use acacia_navigation::area::AREA_WALKABLE;
     use acacia_navigation3d::bvh::NavBvh;
-    use acacia_navigation3d::navmesh::{NavMesh3D, NavMeshPolygon3D};
+    use acacia_navigation3d::nav_mesh::{NavMesh3D, NavMeshPolygon3D};
 
     let mut vertices: Vec<Vec3> = Vec::with_capacity((total_cells + 1) * (total_cells + 1));
     for gz in 0..=total_cells {

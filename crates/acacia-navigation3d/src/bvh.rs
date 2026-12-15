@@ -17,7 +17,7 @@
 use glam::Vec3;
 use serde::{Deserialize, Serialize};
 
-use crate::navmesh::NavMeshPolygon3D;
+use crate::nav_mesh::NavMeshPolygon3D;
 
 /// A single node in the BVH. See module docs for the `child_or_leaf`
 /// encoding.

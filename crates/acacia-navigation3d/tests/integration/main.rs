@@ -35,5 +35,5 @@ mod stress_lifecycle;
 mod stress_pathological;
 mod stress_proptest;
 mod tile_streaming;
-mod tiled_navmesh;
+mod tiled_nav_mesh;
 mod two_agents_avoidance;

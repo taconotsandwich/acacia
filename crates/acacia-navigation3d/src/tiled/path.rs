@@ -3,7 +3,7 @@ use glam::Vec3;
 use hashbrown::HashMap;
 
 use crate::NavPath3D;
-use crate::navmesh::NavMeshPolygon3D;
+use crate::nav_mesh::NavMeshPolygon3D;
 use crate::pathfind::astar::polygon_centroid;
 
 use super::format::{NavMeshTile, PORTAL_EDGE_EPS, TilePortal};

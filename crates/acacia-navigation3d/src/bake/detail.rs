@@ -22,7 +22,7 @@ use glam::Vec3;
 use super::NavMeshBakeSettings3D;
 use super::mesh::PolygonMesh;
 use super::voxelize::Heightfield;
-use crate::navmesh::NavMeshPolygon3D;
+use crate::nav_mesh::NavMeshPolygon3D;
 
 /// Output of [`build_detail_mesh`]. The `detail_triangles` array packs each
 /// triangle as `[a, b, c, poly_flags]` where `a/b/c` are indices into

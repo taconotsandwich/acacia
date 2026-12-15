@@ -83,9 +83,9 @@ pub fn update_nav_mesh_agents_3d(
             }
         };
 
-        let current_generation = nav_world.navmesh_generation(agent.agent_type_id);
+        let current_generation = nav_world.nav_mesh_generation(agent.agent_type_id);
         let current_tiled_generation = nav_world
-            .tiled_navmesh(agent.agent_type_id)
+            .tiled_nav_mesh(agent.agent_type_id)
             .map(|tiled| tiled.generation())
             .unwrap_or(0);
         let single_mesh_invalidated = agent.state.path_generation != current_generation;
@@ -122,14 +122,14 @@ pub fn update_nav_mesh_agents_3d(
             continue;
         }
 
-        let navmesh_links = nav_world
+        let nav_mesh_links = nav_world
             .query(agent.agent_type_id)
-            .map(|q| q.navmesh().off_mesh_links())
+            .map(|q| q.nav_mesh().off_mesh_links())
             .unwrap_or(&[]);
 
         let agent_pos = transform.position;
         let mut entered_link: Option<(OffMeshLink, Vec3, Vec3)> = None;
-        for link in navmesh_links.iter().chain(component_links.iter()) {
+        for link in nav_mesh_links.iter().chain(component_links.iter()) {
             let trigger_start = horizontal_distance(agent_pos, link.start) <= OFF_MESH_LINK_TRIGGER_RADIUS;
             let trigger_end =
                 link.bidirectional && horizontal_distance(agent_pos, link.end) <= OFF_MESH_LINK_TRIGGER_RADIUS;

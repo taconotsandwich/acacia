@@ -37,8 +37,8 @@ fn nav_world_register_unregister_round_trip() {
         scope.with_mut(|world| {
             let nav = world.get_resource::<NavigationWorld3D>().unwrap();
             assert!(
-                nav.tiled_navmesh(0).is_some(),
-                "register call must populate NavigationWorld3D::tiled_navmeshes"
+                nav.tiled_nav_mesh(0).is_some(),
+                "register call must populate NavigationWorld3D::tiled_nav_meshes"
             );
         });
         // Re-registration under the same id overwrites and still returns true.

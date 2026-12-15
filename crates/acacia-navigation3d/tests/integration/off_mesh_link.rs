@@ -6,14 +6,14 @@ use acacia_app::{App, Time};
 use acacia_core::Entity;
 use acacia_ecs::{FixedTimestep, Transform3D, WorldTransform3D};
 use acacia_navigation::area::AREA_WALKABLE;
-use acacia_navigation3d::navmesh::{NavMesh3D, NavMeshPolygon3D};
+use acacia_navigation3d::nav_mesh::{NavMesh3D, NavMeshPolygon3D};
 use acacia_navigation3d::{NavBvh, NavigationWorld3D, OffMeshLink, OffMeshLinkTraversal};
 use acacia_navigation3d::{NavMeshAgent3D, NavigationPlugin3D};
 use glam::{Quat, Vec3};
 
 const FIXED_DT: f32 = 1.0 / 60.0;
 
-fn flat_grid_navmesh(width: usize, depth: usize) -> NavMesh3D {
+fn flat_grid_nav_mesh(width: usize, depth: usize) -> NavMesh3D {
     let cols = width + 1;
     let rows = depth + 1;
     let mut vertices: Vec<Vec3> = Vec::with_capacity(cols * rows);
@@ -94,10 +94,10 @@ fn make_test_app() -> App {
 }
 
 fn install_mesh_with_link(app: &mut App, link: OffMeshLink) {
-    let mut mesh = flat_grid_navmesh(20, 20);
+    let mut mesh = flat_grid_nav_mesh(20, 20);
     mesh.push_off_mesh_link(link);
     let nav = app.world.resource_mut::<NavigationWorld3D>();
-    nav.load_navmesh(0, mesh);
+    nav.load_nav_mesh(0, mesh);
 }
 
 fn spawn_agent(app: &mut App, position: Vec3, agent: NavMeshAgent3D) -> Entity {
