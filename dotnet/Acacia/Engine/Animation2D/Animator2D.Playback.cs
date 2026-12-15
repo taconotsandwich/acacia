@@ -12,7 +12,7 @@ public sealed partial class Animator2D
     /// </summary>
     /// <remarks>
     /// The animator issues the handle, so unlike
-    /// <see cref="Play(AssetRef{SpriteAnimationClip})"/> this needs the entity to
+    /// <see cref="Play(AssetRef{SpriteAnimationClipAsset})"/> this needs the entity to
     /// have the component already. A clip whose asset is missing or failed to
     /// load reads <see cref="PlaybackResult.TargetLost"/>.
     /// </remarks>
@@ -21,7 +21,7 @@ public sealed partial class Animator2D
     /// <param name="speed">Playback speed multiplier, which stays on the animator afterwards.</param>
     /// <param name="owner">Who is running this playback, if anyone.</param>
     public unsafe SpritePlayback Play(
-        AssetRef<SpriteAnimationClip> clip,
+        AssetRef<SpriteAnimationClipAsset> clip,
         SpriteReplacement replacement,
         float speed = 1f,
         PlaybackOwner owner = default)

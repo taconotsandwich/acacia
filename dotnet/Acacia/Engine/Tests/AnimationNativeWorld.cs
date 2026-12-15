@@ -40,11 +40,11 @@ internal sealed unsafe class AnimationNativeWorld : IDisposable
     internal EntityRef Spawn() => new(NativeMethods.acacia_entity_create());
 
     /// <summary>Load a one-shot forward clip of <paramref name="frames"/> frames.</summary>
-    internal AssetRef<SpriteAnimationClip> SpriteClip(uint frames, float secondsPerFrame)
+    internal AssetRef<SpriteAnimationClipAsset> SpriteClip(uint frames, float secondsPerFrame)
     {
         byte* id = stackalloc byte[16];
         Require(NativeTestFixtures.acacia_test_animation_load_sprite_clip(frames, secondsPerFrame, (nint)id), "sprite clip");
-        return AssetRef<SpriteAnimationClip>.From(UuidConvert.FromBigEndian(new ReadOnlySpan<byte>(id, 16)));
+        return AssetRef<SpriteAnimationClipAsset>.From(UuidConvert.FromBigEndian(new ReadOnlySpan<byte>(id, 16)));
     }
 
     /// <summary>Load a pose clip that plays once, with <paramref name="tag"/> over its whole length.</summary>

@@ -30,7 +30,7 @@ readonly struct Acacia.Engine.Particles.ParticleDeathEvent3D
     ctor(Node? emitter, Vector3 position, Vector3 velocity, float lifetime)
     float Lifetime { get; }
 
-[AssetCatalogType("acacia.vfx.particleeffect")] sealed class Acacia.Engine.Particles.ParticleEffect : Asset
+[AssetCatalogType("acacia.vfx.particleeffect")] sealed class Acacia.Engine.Particles.ParticleEffectAsset : Asset
     ctor()
 
 enum Acacia.Engine.Particles.ParticleFinishedAction : byte
@@ -125,7 +125,7 @@ readonly struct Acacia.Engine.Particles2D.ParticleEmitParams2D
     float? Size { get; init; }
 
 abstract class Acacia.Engine.Particles2D.ParticleSystem2D : Component2D, IEnableableComponent
-    AssetRef<ParticleEffect> Effect { get; set; }
+    AssetRef<ParticleEffectAsset> Effect { get; set; }
     ParticleBackend Backend { get; }
     ParticleFinishedAction FinishedAction { get; set; }
     ParticleParameters Parameters { get; }
@@ -187,7 +187,7 @@ readonly struct Acacia.Engine.Particles3D.ParticleEmitParams3D
     float? Size { get; init; }
 
 abstract class Acacia.Engine.Particles3D.ParticleSystem3D : Component3D, IEnableableComponent
-    AssetRef<ParticleEffect> Effect { get; set; }
+    AssetRef<ParticleEffectAsset> Effect { get; set; }
     ParticleBackend Backend { get; }
     ParticleFinishedAction FinishedAction { get; set; }
     ParticleParameters Parameters { get; }

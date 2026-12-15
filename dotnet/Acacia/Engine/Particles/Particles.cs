@@ -88,6 +88,6 @@ public enum ParticleFinishedAction : byte
 /// <see cref="AssetRef{T}"/> target for effect references.
 /// </remarks>
 [AssetCatalogType("acacia.vfx.particleeffect")]
-public sealed class ParticleEffect : Asset
+public sealed class ParticleEffectAsset : Asset
 {
 }

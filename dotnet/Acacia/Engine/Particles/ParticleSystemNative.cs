@@ -57,12 +57,12 @@ internal abstract class ParticleSystemNative
 
     // -- Authored fields ---------------------------------------------------
 
-    internal AssetRef<ParticleEffect> Effect
+    internal AssetRef<ParticleEffectAsset> Effect
     {
         get
         {
             Guid id = Read().Effect.ToGuid();
-            return id == Guid.Empty ? AssetRef<ParticleEffect>.Empty : AssetRef<ParticleEffect>.From(id);
+            return id == Guid.Empty ? AssetRef<ParticleEffectAsset>.Empty : AssetRef<ParticleEffectAsset>.From(id);
         }
         set
         {

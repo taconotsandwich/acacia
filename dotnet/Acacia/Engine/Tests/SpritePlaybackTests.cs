@@ -6,8 +6,8 @@ namespace Acacia.Engine.Tests;
 
 public class SpritePlaybackTests
 {
-    private static readonly AssetRef<SpriteAnimationClip> Clip =
-        AssetRef<SpriteAnimationClip>.From(AssetId.FromStableName("sprite-clip:run"));
+    private static readonly AssetRef<SpriteAnimationClipAsset> Clip =
+        AssetRef<SpriteAnimationClipAsset>.From(AssetId.FromStableName("sprite-clip:run"));
 
     private static readonly PlaybackOwner Owner = new(7);
 
@@ -50,7 +50,7 @@ public class SpritePlaybackTests
         var animator = Animator;
 
         Assert.Throws<ArgumentException>(
-            () => animator.Play(AssetRef<SpriteAnimationClip>.Empty, SpriteReplacement.Interrupt));
+            () => animator.Play(AssetRef<SpriteAnimationClipAsset>.Empty, SpriteReplacement.Interrupt));
         Assert.Throws<ArgumentOutOfRangeException>(
             () => animator.Play(Clip, (SpriteReplacement)9));
         Assert.Throws<ArgumentOutOfRangeException>(

@@ -182,7 +182,7 @@ public class PoseTaskTests
         using var world = new AnimationNativeWorld();
         EntityRef entity = world.Spawn();
         PoseRig rig = Rig(world, entity);
-        AssetRef<SpriteAnimationClip> clip = world.SpriteClip(8, AnimationTaskBrain.FrameSeconds);
+        AssetRef<SpriteAnimationClipAsset> clip = world.SpriteClip(8, AnimationTaskBrain.FrameSeconds);
         new Animator2D(entity).Play(clip);
 
         (BtNode Node, AnimationTaskFailureKind Kind)[] cases =
