@@ -187,7 +187,7 @@ async fn build_web_app(
             let managed_scripts = init_web_managed_scripts(app)?;
             if managed_scripts {
                 acacia_script_cs::ffi::data_asset::pre_cache_acaciadata(&mut app.world, None)
-                    .map_err(RuntimeError::Web)?;
+                    .map_err(|error| RuntimeError::Web(error.to_string()))?;
             }
         }
         // Merge the project's build-compiled camera renderer onto the

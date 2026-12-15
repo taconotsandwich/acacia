@@ -77,7 +77,7 @@ pub(super) fn load_payload(asset_id: &str, payload: &[u8]) -> StatusCode {
     let type_name = match super::extract_type_name(payload) {
         Ok(name) => name,
         Err(error) => {
-            set_last_error(&error);
+            set_last_error(&error.to_string());
             return StatusCode::InvalidArgument;
         }
     };
@@ -94,7 +94,7 @@ pub(super) fn load_payload(asset_id: &str, payload: &[u8]) -> StatusCode {
         let prepared_packages = match data_assets::prepare(world, asset_id, &type_name, payload) {
             Ok(prepared) => prepared,
             Err(error) => {
-                set_last_error(&error);
+                set_last_error(&error.to_string());
                 return StatusCode::InternalError;
             }
         };
@@ -196,7 +196,7 @@ pub unsafe extern "C" fn acacia_data_evict(asset_id_ptr: *const u8, asset_id_len
             let prepared_packages = match data_assets::prepare(world, asset_id, "", &[]) {
                 Ok(prepared) => prepared,
                 Err(error) => {
-                    set_last_error(&error);
+                    set_last_error(&error.to_string());
                     return StatusCode::InternalError;
                 }
             };
@@ -259,7 +259,7 @@ pub unsafe extern "C" fn acacia_data_reload(
         let type_name = match super::extract_type_name(payload) {
             Ok(name) => name,
             Err(error) => {
-                set_last_error(&error);
+                set_last_error(&error.to_string());
                 return StatusCode::InvalidArgument;
             }
         };
@@ -276,7 +276,7 @@ pub unsafe extern "C" fn acacia_data_reload(
             let prepared_packages = match data_assets::prepare(world, asset_id, &type_name, payload) {
                 Ok(prepared) => prepared,
                 Err(error) => {
-                    set_last_error(&error);
+                    set_last_error(&error.to_string());
                     return StatusCode::InternalError;
                 }
             };

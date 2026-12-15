@@ -10,7 +10,7 @@ use acacia_render::config::settings::{
 use acacia_render::{PipelineConfig, RenderTargetSettings};
 use acacia_render3d::{IndirectDrawBuffer, indirect_draw_config_from_settings};
 use acacia_rendering_ffi::gpu_resources::{GpuResourcesMask, RemovedGpuResources};
-use acacia_rendering_ffi::render_pipeline::PipelineApply;
+use acacia_rendering_ffi::render_pipeline::{PipelineApply, PipelinePrepareError};
 use acacia_shader::ShaderVariantCache;
 
 fn rebuild_shadow_depth_pipeline(world: &mut World, shadow_config: &ShadowConfig) {
@@ -134,14 +134,15 @@ fn rebuild_material_pipeline_resources(world: &mut World, target_settings: &Rend
     world.insert_resource(default_materials);
 }
 
-pub(crate) fn prepare(config: &PipelineConfig) -> Result<PipelineApply, String> {
+pub(crate) fn prepare(config: &PipelineConfig) -> Result<PipelineApply, PipelinePrepareError> {
     let shadow_config = match config
         .features
         .iter()
         .find(|feature| feature.id == "acacia::shadow_csm")
     {
         Some(feature) => {
-            let shadow_config = shadow_config_from_settings(&feature.settings)?;
+            let shadow_config =
+                shadow_config_from_settings(&feature.settings).map_err(PipelinePrepareError::InvalidSetting)?;
             feature.enabled.then_some(shadow_config)
         }
         None => None,
@@ -150,7 +151,9 @@ pub(crate) fn prepare(config: &PipelineConfig) -> Result<PipelineApply, String> 
         .features
         .iter()
         .find(|feature| feature.id == "acacia::indirect_draw" && feature.enabled)
-        .map(|feature| indirect_draw_config_from_settings(&feature.settings))
+        .map(|feature| {
+            indirect_draw_config_from_settings(&feature.settings).map_err(PipelinePrepareError::InvalidSetting)
+        })
         .transpose()?;
 
     Ok(Box::new(move |world| {

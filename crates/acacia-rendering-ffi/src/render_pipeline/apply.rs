@@ -55,7 +55,7 @@ pub unsafe extern "C" fn acacia_render_pipeline_apply_config(config_ptr: *const 
             let prepared = match prepare_pipeline_applies(&config) {
                 Ok(prepared) => prepared,
                 Err(err) => {
-                    set_last_error(&err);
+                    set_last_error(&err.to_string());
                     return StatusCode::InvalidArgument;
                 }
             };

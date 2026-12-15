@@ -172,7 +172,7 @@ pub(crate) fn boot_project(
     // needs its RegisterDataType calls) and before startup-node script attach.
     #[cfg(feature = "scripting")]
     if let Err(error) = acacia_script_cs::ffi::data_asset::pre_cache_acaciadata(&mut app.world, None) {
-        StartupFailure::record(app, error);
+        StartupFailure::record(app, error.to_string());
         return;
     }
     // Cache C#-consumed project settings into the managed DataBridge under their
@@ -180,7 +180,7 @@ pub(crate) fn boot_project(
     // resources by `load_all_settings`; this mirror feeds `ProjectSettings.Get<T>()`.
     #[cfg(feature = "scripting")]
     if let Err(error) = acacia_script_cs::ffi::data_asset::pre_cache_project_settings(&mut app.world, data_dir) {
-        StartupFailure::record(app, error);
+        StartupFailure::record(app, error.to_string());
         return;
     }
     // Additive startup merge: layer the project's authored camera renderer --

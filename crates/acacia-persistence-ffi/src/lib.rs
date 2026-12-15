@@ -1,4 +1,5 @@
 use std::collections::BTreeMap;
+use std::fmt;
 use std::mem::MaybeUninit;
 use std::sync::{Mutex, OnceLock};
 
@@ -49,11 +50,31 @@ fn async_save_system() -> Option<SaveSystem> {
     save_system_cache().lock().ok()?.clone()
 }
 
-pub fn reset_administrative_state() -> Result<(), String> {
-    async_ops::discard_all_save_async_ops()?;
+/// Failure returned by [`reset_administrative_state`].
+#[derive(Debug)]
+pub enum PersistenceResetError {
+    /// The save async operation table lock was poisoned.
+    AsyncOpTablePoisoned { detail: String },
+    /// The cached `SaveSystem` lock was poisoned.
+    SaveSystemCachePoisoned,
+}
+
+impl fmt::Display for PersistenceResetError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::AsyncOpTablePoisoned { detail } => f.write_str(detail),
+            Self::SaveSystemCachePoisoned => f.write_str("persistence save system cache poisoned"),
+        }
+    }
+}
+
+impl std::error::Error for PersistenceResetError {}
+
+pub fn reset_administrative_state() -> Result<(), PersistenceResetError> {
+    async_ops::discard_all_save_async_ops().map_err(|detail| PersistenceResetError::AsyncOpTablePoisoned { detail })?;
     *save_system_cache()
         .lock()
-        .map_err(|_| "persistence save system cache poisoned".to_string())? = None;
+        .map_err(|_| PersistenceResetError::SaveSystemCachePoisoned)? = None;
     Ok(())
 }
 
@@ -151,6 +172,12 @@ acacia_scripting_core::domain_ffi_exports! {
 
 pub fn register() {
     struct Persistence;
-    acacia_scripting_ffi::package_hooks::register_administrative_reset_hook::<Persistence>(reset_administrative_state);
+    acacia_scripting_ffi::package_hooks::register_administrative_reset_hook::<Persistence>(|| {
+        reset_administrative_state().map_err(|error| {
+            acacia_scripting_ffi::package_hooks::AdministrativeResetError::Hook {
+                source: Box::new(error),
+            }
+        })
+    });
     retain_domain_ffi_exports();
 }

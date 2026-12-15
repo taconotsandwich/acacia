@@ -23,6 +23,7 @@ Package: `acacia-persistence`. Zone: runtime.
 ## Key types
 
 - `DOMAIN_FFI_EXPORTS`: the `persistence` export table.
+- `PersistenceResetError`: typed error returned by `reset_administrative_state`.
 
 ## Invariants and decisions
 

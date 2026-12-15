@@ -21,7 +21,7 @@ fn decode_table(payload: &[u8]) -> acacia_binary::Table {
 #[test]
 fn extract_type_name_reads_baked_payload() {
     let payload = bake("type = \"WeaponStats\"\nDamage = 25.0");
-    assert_eq!(extract_type_name(&payload), Ok("WeaponStats".to_owned()));
+    assert_eq!(extract_type_name(&payload).unwrap(), "WeaponStats");
 }
 
 #[test]
@@ -371,7 +371,7 @@ fn pre_cache_requires_an_asset_server() {
     let mut world = acacia_ecs::World::new();
     install_test_data_bridge(&mut world, &["MobStatsData"]);
     let error = pre_cache_acaciadata(&mut world, None).unwrap_err();
-    assert!(error.contains("requires AssetServer"));
+    assert!(error.to_string().contains("requires AssetServer"));
     assert!(LOAD_CALLS.lock().unwrap().is_empty());
 }
 
@@ -397,7 +397,7 @@ fn pre_cache_refuses_to_clobber_active_world_pointer() {
     })
     .expect("no world is bound")
     .unwrap_err();
-    assert!(error.contains("outside every script dispatch window"));
+    assert!(error.to_string().contains("outside every script dispatch window"));
     assert!(LOAD_CALLS.lock().unwrap().is_empty());
 }
 

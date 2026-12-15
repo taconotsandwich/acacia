@@ -31,7 +31,8 @@ pub fn teardown_managed_play(world: &mut acacia_ecs::World) -> Result<usize, Str
                 recover_gameplay: Box::new(|world| discard_managed_play_gameplay(world).map(|_| ())),
                 stop_reactivated_services: Box::new(stop_native_play_services),
                 reset_native_state: Box::new(|world| {
-                    acacia_script_cs::ffi::script::reset_script_packet_storage(world)?;
+                    acacia_script_cs::ffi::script::reset_script_packet_storage(world)
+                        .map_err(|error| error.to_string())?;
                     reset_native_play_administrative_state()
                 }),
                 invoke_managed_exit: Box::new(invoke_managed_play_exit),
@@ -252,7 +253,7 @@ fn teardown_poisoned_managed_play(world: &mut acacia_ecs::World) -> Result<usize
             recover_gameplay: Box::new(|world| discard_managed_play_gameplay(world).map(|_| ())),
             stop_reactivated_services: Box::new(stop_native_play_services),
             reset_native_state: Box::new(|world| {
-                acacia_script_cs::ffi::script::reset_script_packet_storage(world)?;
+                acacia_script_cs::ffi::script::reset_script_packet_storage(world).map_err(|error| error.to_string())?;
                 reset_native_play_administrative_state()
             }),
             invoke_managed_exit: Box::new(invoke_managed_play_exit),

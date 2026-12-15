@@ -194,7 +194,7 @@ pub(super) fn stop_native_play_services(_world: &mut acacia_ecs::World) -> Resul
 }
 
 pub(super) fn reset_native_play_administrative_state() -> Result<(), String> {
-    acacia_script_cs::reset_administrative_state()?;
+    acacia_script_cs::reset_administrative_state().map_err(|error| error.to_string())?;
     Ok(())
 }
 

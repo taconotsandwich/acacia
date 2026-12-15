@@ -3,7 +3,7 @@ use acacia_input::InputResource;
 use acacia_input::plugin::PreparedAssetMaps;
 use acacia_scripting_core::data_store::DataAssetStore;
 
-use acacia_scripting_ffi::package_hooks::data_assets::PreparedDataAsset;
+use acacia_scripting_ffi::package_hooks::data_assets::{DataAssetPrepareError, PreparedDataAsset};
 const INPUT_ACTION_MAP_ASSET_TYPE: &str = "InputActionMapAsset";
 
 pub(crate) fn prepare(
@@ -11,16 +11,17 @@ pub(crate) fn prepare(
     asset_id: &str,
     type_name: &str,
     payload: &[u8],
-) -> Result<Option<PreparedAssetMaps>, String> {
+) -> Result<Option<PreparedAssetMaps>, DataAssetPrepareError> {
     if type_name == INPUT_ACTION_MAP_ASSET_TYPE {
         let config = input_config_from_binary(payload)?;
         let prepared = match world.get_resource::<InputResource>() {
             Some(input) => input.prepare_asset_maps(asset_id, &config),
             _ => InputResource::new().prepare_asset_maps(asset_id, &config),
         };
-        return prepared
-            .map(Some)
-            .map_err(|error| format!("input config build failed: {error}"));
+        return prepared.map(Some).map_err(|error| DataAssetPrepareError::Hook {
+            context: "input config build failed",
+            source: Box::new(error),
+        });
     }
     let was_input = world
         .get_resource::<DataAssetStore>()
@@ -34,7 +35,10 @@ pub(crate) fn prepare(
         return input
             .prepare_asset_removal(asset_id)
             .map(Some)
-            .map_err(|error| format!("input asset removal failed: {error}"));
+            .map_err(|error| DataAssetPrepareError::Hook {
+                context: "input asset removal failed",
+                source: Box::new(error),
+            });
     }
     Ok(None)
 }
@@ -59,9 +63,13 @@ pub(crate) fn register() {
 }
 /// Decode a binary `AVAL` input payload into an [`acacia_input::config::InputConfig`], dropping the root
 /// `type` envelope field before deserializing the remaining table.
-pub(crate) fn input_config_from_binary(bytes: &[u8]) -> Result<acacia_input::config::InputConfig, String> {
+pub(crate) fn input_config_from_binary(
+    bytes: &[u8],
+) -> Result<acacia_input::config::InputConfig, DataAssetPrepareError> {
     let mut table = acacia_scripting_ffi::ffi::data_asset::envelope::decode_binary_table(bytes)?;
     table.remove("type");
-    acacia_binary::from_value(acacia_binary::Value::Table(table))
-        .map_err(|error| format!("input config parse failed: {error}"))
+    acacia_binary::from_value(acacia_binary::Value::Table(table)).map_err(|error| DataAssetPrepareError::Hook {
+        context: "input config parse failed",
+        source: Box::new(error),
+    })
 }
