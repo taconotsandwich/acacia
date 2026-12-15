@@ -1,6 +1,6 @@
 use super::helpers::control_id_for;
+use acacia_ffi_abi::{ArgError, Out, utf8};
 use acacia_input::InputResource;
-use acacia_scripting_core::abi::{ArgError, Out, utf8};
 use acacia_scripting_core::ffi::access::read_world as with_world;
 use acacia_scripting_core::{FfiBool, FfiVec2, StatusCode, report};
 
@@ -16,7 +16,7 @@ use acacia_scripting_core::{FfiBool, FfiVec2, StatusCode, report};
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_mouse_is_down(button_ptr: *const u8, button_len: i32) -> FfiBool {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: C# passes `button_ptr` as `button_len` readable UTF-8 bytes.
         let button = match unsafe { utf8(button_ptr, button_len) } {
             Ok(button) => button,
@@ -45,7 +45,7 @@ pub unsafe extern "C" fn acacia_input_mouse_is_down(button_ptr: *const u8, butto
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_mouse_is_held(button_ptr: *const u8, button_len: i32) -> FfiBool {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: C# passes `button_ptr` as `button_len` readable UTF-8 bytes.
         let button = match unsafe { utf8(button_ptr, button_len) } {
             Ok(button) => button,
@@ -74,7 +74,7 @@ pub unsafe extern "C" fn acacia_input_mouse_is_held(button_ptr: *const u8, butto
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_mouse_is_up(button_ptr: *const u8, button_len: i32) -> FfiBool {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: C# passes `button_ptr` as `button_len` readable UTF-8 bytes.
         let button = match unsafe { utf8(button_ptr, button_len) } {
             Ok(button) => button,
@@ -98,7 +98,7 @@ pub unsafe extern "C" fn acacia_input_mouse_is_up(button_ptr: *const u8, button_
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_mouse_position(out: Out<'_, FfiVec2>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out.is_null() {
             return report("out", ArgError::Null { len: None });
         }
@@ -111,7 +111,7 @@ pub extern "C" fn acacia_input_mouse_position(out: Out<'_, FfiVec2>) -> StatusCo
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_mouse_delta(out: Out<'_, FfiVec2>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out.is_null() {
             return report("out", ArgError::Null { len: None });
         }
@@ -124,7 +124,7 @@ pub extern "C" fn acacia_input_mouse_delta(out: Out<'_, FfiVec2>) -> StatusCode 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_mouse_scroll_delta(out: Out<'_, FfiVec2>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out.is_null() {
             return report("out", ArgError::Null { len: None });
         }
@@ -138,7 +138,7 @@ pub extern "C" fn acacia_input_mouse_scroll_delta(out: Out<'_, FfiVec2>) -> Stat
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_mouse_locked() -> FfiBool {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         with_world(|world| {
             let input = world.resource::<InputResource>();
             FfiBool::from(input.raw_state.mouse.locked)
@@ -150,7 +150,7 @@ pub extern "C" fn acacia_input_mouse_locked() -> FfiBool {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_mouse_visible() -> FfiBool {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         with_world(|world| {
             let input = world.resource::<InputResource>();
             FfiBool::from(input.raw_state.mouse.visible)

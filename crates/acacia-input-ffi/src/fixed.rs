@@ -6,25 +6,27 @@ use super::user_access::write_user;
 use crate::ffi_types::FfiFixedActionSample;
 #[cfg(feature = "input-maps")]
 use crate::ffi_types::FfiFixedActionSample;
+#[cfg(not(feature = "input-maps"))]
+use acacia_ffi_abi::Out;
+#[cfg(feature = "input-maps")]
+use acacia_ffi_abi::{Out, query_out_slice};
 #[cfg(feature = "input-maps")]
 use acacia_input::{InputResource, MapId};
-#[cfg(feature = "input-maps")]
-use acacia_scripting_core::abi::{Out, query_out_slice};
+#[cfg(not(feature = "input-maps"))]
+use acacia_scripting_core::FfiBool;
 #[cfg(feature = "input-maps")]
 use acacia_scripting_core::error_buffer::set_last_error;
 #[cfg(feature = "input-maps")]
 use acacia_scripting_core::ffi::access::{write_resource, write_world};
 #[cfg(feature = "input-maps")]
 use acacia_scripting_core::ffi::time::fixed_tick_count;
-#[cfg(not(feature = "input-maps"))]
-use acacia_scripting_core::{FfiBool, abi::Out};
 #[cfg(feature = "input-maps")]
 use acacia_scripting_core::{FfiBool, report};
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_fixed_reader_create(user_index: i32, map_id: u64) -> u64 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         crate::with_input_maps!((user_index, map_id), 0, {
             write_user(user_index, |input, user| {
                 input
@@ -42,7 +44,7 @@ pub extern "C" fn acacia_input_fixed_reader_create(user_index: i32, map_id: u64)
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_fixed_reader_release(reader: u64) -> FfiBool {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         crate::with_input_maps!((reader), FfiBool::FALSE, {
             write_resource::<InputResource, _>(|input| FfiBool::from(input.release_fixed_reader(reader)))
                 .unwrap_or(FfiBool::FALSE)
@@ -69,7 +71,7 @@ pub unsafe extern "C" fn acacia_input_fixed_reader_sample(
     out_overrun: Out<'_, u8>,
     out_payload_required: Out<'_, i32>,
 ) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         crate::with_input_maps!(
             (
                 reader,

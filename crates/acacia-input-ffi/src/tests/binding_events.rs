@@ -1,5 +1,5 @@
 use super::*;
-use acacia_scripting_core::abi::Out;
+use acacia_ffi_abi::Out;
 
 #[test]
 fn managed_rebind_observation_preserves_the_rust_completion_event() {

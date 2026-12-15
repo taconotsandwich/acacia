@@ -1,15 +1,15 @@
 #[cfg(feature = "input-maps")]
 use super::provider_state::{Providers, lock};
 use crate::ffi_types::FfiControlValue;
+#[cfg(feature = "input-maps")]
+use acacia_ffi_abi::{ArgError, In, Out, copy_truncating, query_out_slice, required, slice};
+#[cfg(not(feature = "input-maps"))]
+use acacia_ffi_abi::{In, Out};
 use acacia_input::ActionValue;
 #[cfg(feature = "input-maps")]
 use acacia_input::{ActionId, DeviceId, InputResolution, InputResource, ProviderActionEvent};
 #[cfg(not(feature = "input-maps"))]
 use acacia_scripting_core::StatusCode;
-#[cfg(feature = "input-maps")]
-use acacia_scripting_core::abi::{ArgError, In, Out, copy_truncating, query_out_slice, required, slice};
-#[cfg(not(feature = "input-maps"))]
-use acacia_scripting_core::abi::{In, Out};
 #[cfg(feature = "input-maps")]
 use acacia_scripting_core::ffi::access::{read_resource, read_world, write_resource};
 #[cfg(feature = "input-maps")]
@@ -30,7 +30,7 @@ pub unsafe extern "C" fn acacia_input_provider_write_action(
     value: In<'_, FfiControlValue>,
     payload: *const u8,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         crate::with_input_maps!((context, user, action, value, payload), StatusCode::Unsupported, {
             let value = match required(value) {
                 Ok(value) => value,
@@ -152,7 +152,7 @@ pub unsafe extern "C" fn acacia_input_provider_take_maps(
     out_maps: *mut u64,
     capacity: i32,
 ) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         crate::with_input_maps!((context, out_user, out_maps, capacity), -1, {
             // SAFETY: C# passes `out_maps` as `capacity` writable ids, or null to query the count.
             let out_maps = unsafe { query_out_slice(out_maps, capacity) };
@@ -199,7 +199,7 @@ pub unsafe extern "C" fn acacia_input_provider_take_maps(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_provider_map_name(map: u64, buffer: *mut u8, capacity: i32) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         crate::with_input_maps!((map, buffer, capacity), 0, {
             // SAFETY: C# passes `buffer` as `capacity` writable bytes, or null to query the length.
             let buffer = match unsafe { query_out_slice(buffer, capacity) } {
@@ -228,7 +228,7 @@ pub unsafe extern "C" fn acacia_input_provider_map_name(map: u64, buffer: *mut u
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_open_binding_panel(user: i32, out_opened: Out<'_, u8>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         crate::with_input_maps!((user, out_opened), StatusCode::Unsupported, {
             if out_opened.is_null() {
                 return report("out_opened", ArgError::Null { len: None });

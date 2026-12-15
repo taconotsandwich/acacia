@@ -1,9 +1,9 @@
 use crate::ffi_types::FfiControlValue;
 #[cfg(feature = "input-maps")]
+use acacia_ffi_abi::copy_exact;
+#[cfg(feature = "input-maps")]
 use acacia_input::{ActionId, ActionValueType};
 use acacia_input::{ActionValue, InputResource};
-#[cfg(feature = "input-maps")]
-use acacia_scripting_core::abi::copy_exact;
 #[cfg(feature = "input-maps")]
 use std::mem::MaybeUninit;
 

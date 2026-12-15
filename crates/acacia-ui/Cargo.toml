@@ -82,6 +82,7 @@ acacia-node = { path = "../acacia-node", default-features = false, features = ["
 tracing-subscriber.workspace = true
 # The scripting FFI's UI exports are driven here over compiled documents: the
 # FFI crate cannot reach the compiler, so these tests live with the UI.
+acacia-ffi-abi = { path = "../acacia-ffi-abi" }
 acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["managed"] }
 acacia-ui-ffi = { path = "../acacia-ui-ffi" }
 acacia-rendering-ffi = { path = "../acacia-rendering-ffi" }

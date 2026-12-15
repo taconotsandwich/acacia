@@ -184,7 +184,7 @@ fn an_image_decoded_on_a_gpu_is_shown_at_once() {
     image.extend_from_slice(&[255, 0, 0, 255]);
     enter_world(&mut world, |scope| {
         let (canvas, _, element) = scope.with_mut(mount_test_document);
-        let (status, texture) = acacia_scripting_core::abi::out_value(|out| {
+        let (status, texture) = acacia_ffi_abi::out_value(|out| {
             // SAFETY: `image` is `image.len()` readable bytes.
             unsafe {
                 acacia_rendering_ffi::texture::acacia_runtime_texture_create_from_image(

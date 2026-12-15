@@ -3,8 +3,8 @@ use crate::ffi_types::FfiWindowDescriptor;
 use acacia_app::WindowMode;
 use acacia_core::CursorLockMode;
 use acacia_ecs::World;
+use acacia_ffi_abi::Out;
 use acacia_scripting_core::StatusCode;
-use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_window::{

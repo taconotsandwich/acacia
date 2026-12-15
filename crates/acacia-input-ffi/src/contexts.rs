@@ -1,9 +1,9 @@
 #[cfg(feature = "input-maps")]
 use super::user_access::{read_user, write_user};
 #[cfg(feature = "input-maps")]
-use acacia_input::{InputBlocking, InputContextDescriptor, InputResource};
+use acacia_ffi_abi::utf8;
 #[cfg(feature = "input-maps")]
-use acacia_scripting_core::abi::utf8;
+use acacia_input::{InputBlocking, InputContextDescriptor, InputResource};
 #[cfg(feature = "input-maps")]
 use acacia_scripting_core::error_buffer::set_last_error;
 #[cfg(feature = "input-maps")]
@@ -31,7 +31,7 @@ pub unsafe extern "C" fn acacia_input_push_context(
     blocking: u8,
     session: u64,
 ) -> u32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         crate::with_input_maps!(
             (
                 user_index, name_ptr, name_len, priority, map_ptr, map_len, blocking, session
@@ -92,7 +92,7 @@ pub unsafe extern "C" fn acacia_input_push_context(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_pop_context(user_index: i32, context_id: u32) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         crate::with_input_maps!((user_index, context_id), StatusCode::Unsupported, {
             write_user(user_index, |input, user| {
                 match input
@@ -118,7 +118,7 @@ pub extern "C" fn acacia_input_pop_context(user_index: i32, context_id: u32) -> 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_context_is_active(user_index: i32, context_id: u32) -> FfiBool {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         crate::with_input_maps!((user_index, context_id), FfiBool::FALSE, {
             FfiBool::from(
                 read_user(user_index, |_, user| {
@@ -134,7 +134,7 @@ pub extern "C" fn acacia_input_context_is_active(user_index: i32, context_id: u3
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_pop_session_contexts(session: u64) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         crate::with_input_maps!((session), StatusCode::Unsupported, {
             write_resource::<InputResource, _>(|input| {
                 let users = input.users().collect::<Vec<_>>();

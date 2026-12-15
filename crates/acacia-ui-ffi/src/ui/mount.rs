@@ -13,7 +13,7 @@ const UNMOUNTED: FfiUiCanvasMount = FfiUiCanvasMount {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_ui_canvas_mount_get(entity: FfiEntity, out_data: Out<'_, FfiUiCanvasMount>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_data.is_null() {
             return report("out_data", ArgError::Null { len: None });
         }
@@ -50,7 +50,7 @@ pub extern "C" fn acacia_ui_canvas_mount_get(entity: FfiEntity, out_data: Out<'_
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_ui_canvas_mount_set(entity: FfiEntity, data: In<'_, FfiUiCanvasMount>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let data = match required(data) {
             Ok(data) => *data,
             Err(err) => return report("data", err),

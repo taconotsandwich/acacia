@@ -4,7 +4,7 @@ use std::mem::MaybeUninit;
 use crate::ffi_types::{
     FfiVideoBackend, FfiVideoErrorCategory, FfiVideoFit, FfiVideoPlaybackState, FfiVideoReadiness, FfiVideoSnapshot,
 };
-use acacia_scripting_core::abi::{ArgError, Out, copy_exact, query_out_slice, utf8};
+use acacia_ffi_abi::{ArgError, Out, copy_exact, query_out_slice, utf8};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_resource_optional;
 use acacia_scripting_core::status::StatusCode;
@@ -114,7 +114,7 @@ pub extern "C" fn acacia_video_read_snapshot(
     surface: u64,
     out_snapshot: Out<'_, FfiVideoSnapshot>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if let Err(status) = require_video_abi(abi_version) {
             park_message(String::new());
             return status;
@@ -222,7 +222,7 @@ fn park_message(message: String) {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_video_snapshot_message(buf: *mut u8, buf_len: i32) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: C# passes `buf` as `buf_len` writable bytes, or null to query the size.
         let buf = unsafe { query_out_slice(buf, buf_len) };
         SNAPSHOT_MESSAGE.with(|parked| {
@@ -242,21 +242,21 @@ pub unsafe extern "C" fn acacia_video_snapshot_message(buf: *mut u8, buf_len: i3
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_video_play(surface: u64) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| with_surface(surface, |mut surface| surface.play()))
+    acacia_ffi_abi::guard(|| with_surface(surface, |mut surface| surface.play()))
 }
 
 /// Hold the surface on the frame it is showing.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_video_pause(surface: u64) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| with_surface(surface, |mut surface| surface.pause()))
+    acacia_ffi_abi::guard(|| with_surface(surface, |mut surface| surface.pause()))
 }
 
 /// Stop the surface and reset its position to zero.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_video_stop(surface: u64) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| with_surface(surface, |mut surface| surface.stop()))
+    acacia_ffi_abi::guard(|| with_surface(surface, |mut surface| surface.stop()))
 }
 
 /// Ask the surface to move to `seconds`.
@@ -266,21 +266,21 @@ pub extern "C" fn acacia_video_stop(surface: u64) -> StatusCode {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_video_seek(surface: u64, seconds: f64) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| with_surface(surface, |mut surface| surface.seek(seconds)))
+    acacia_ffi_abi::guard(|| with_surface(surface, |mut surface| surface.seek(seconds)))
 }
 
 /// Set whether the surface restarts when it reaches the end.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_video_set_looping(surface: u64, looping: u8) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| with_surface(surface, |mut surface| surface.set_looping(looping != 0)))
+    acacia_ffi_abi::guard(|| with_surface(surface, |mut surface| surface.set_looping(looping != 0)))
 }
 
 /// Set the rate the surface plays at.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_video_set_speed(surface: u64, speed: f32) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| with_surface(surface, |mut surface| surface.set_speed(speed)))
+    acacia_ffi_abi::guard(|| with_surface(surface, |mut surface| surface.set_speed(speed)))
 }
 
 /// Set the surface's linear gain. One is the clip as authored, and it is not
@@ -288,7 +288,7 @@ pub extern "C" fn acacia_video_set_speed(surface: u64, speed: f32) -> StatusCode
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_video_set_volume(surface: u64, volume: f32) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| with_surface(surface, |mut surface| surface.set_volume(volume)))
+    acacia_ffi_abi::guard(|| with_surface(surface, |mut surface| surface.set_volume(volume)))
 }
 
 /// Silence the surface without giving up its mixer voice.
@@ -299,14 +299,14 @@ pub extern "C" fn acacia_video_set_volume(surface: u64, volume: f32) -> StatusCo
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_video_set_muted(surface: u64, muted: u8) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| with_surface(surface, |mut surface| surface.set_muted(muted != 0)))
+    acacia_ffi_abi::guard(|| with_surface(surface, |mut surface| surface.set_muted(muted != 0)))
 }
 
 /// Set whether the surface routes audio to the mixer at all.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_video_set_audio_enabled(surface: u64, enabled: u8) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| with_surface(surface, |mut surface| surface.set_audio_enabled(enabled != 0)))
+    acacia_ffi_abi::guard(|| with_surface(surface, |mut surface| surface.set_audio_enabled(enabled != 0)))
 }
 
 /// Set the mixer bus the surface's voice plays on; zero is the master bus.
@@ -316,7 +316,7 @@ pub extern "C" fn acacia_video_set_audio_enabled(surface: u64, enabled: u8) -> S
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_video_set_audio_bus(surface: u64, bus: u32) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| with_surface(surface, |mut surface| surface.set_audio_bus(bus)))
+    acacia_ffi_abi::guard(|| with_surface(surface, |mut surface| surface.set_audio_bus(bus)))
 }
 
 /// Set what the surface's voice is worth when the mixer runs out of them.
@@ -324,7 +324,7 @@ pub extern "C" fn acacia_video_set_audio_bus(surface: u64, bus: u32) -> StatusCo
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_video_set_audio_priority(surface: u64, priority: u8) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| with_surface(surface, |mut surface| surface.set_audio_priority(priority)))
+    acacia_ffi_abi::guard(|| with_surface(surface, |mut surface| surface.set_audio_priority(priority)))
 }
 
 /// Set how the surface scales its picture into the box it was laid out in.
@@ -334,7 +334,7 @@ pub extern "C" fn acacia_video_set_audio_priority(surface: u64, priority: u8) ->
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_video_set_fit(surface: u64, fit: u8) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let Some(fit) = VideoFit::from_code(fit) else {
             set_last_error("video fit code names no fit");
             return StatusCode::InvalidArgument;
@@ -348,7 +348,7 @@ pub extern "C" fn acacia_video_set_fit(surface: u64, fit: u8) -> StatusCode {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_video_set_alignment(surface: u64, x: f32, y: f32) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| with_surface(surface, |mut surface| surface.set_alignment(x, y)))
+    acacia_ffi_abi::guard(|| with_surface(surface, |mut surface| surface.set_alignment(x, y)))
 }
 
 /// Set whether stopping returns the surface to its poster rather than leaving a
@@ -356,7 +356,7 @@ pub extern "C" fn acacia_video_set_alignment(surface: u64, x: f32, y: f32) -> St
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_video_set_poster_when_stopped(surface: u64, poster_when_stopped: u8) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         with_surface(surface, |mut surface| {
             surface.set_poster_when_stopped(poster_when_stopped != 0);
         })
@@ -377,7 +377,7 @@ pub extern "C" fn acacia_video_set_poster_when_stopped(surface: u64, poster_when
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_video_set_poster(surface: u64, path: *const u8, path_len: i32) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: C# passes `path` as `path_len` readable bytes, or null for no still.
         let poster = match poster_path(unsafe { utf8(path, path_len) }) {
             Ok(poster) => poster,
@@ -399,7 +399,7 @@ pub unsafe extern "C" fn acacia_video_set_poster(surface: u64, path: *const u8, 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_video_set_error_poster(surface: u64, path: *const u8, path_len: i32) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: C# passes `path` as `path_len` readable bytes, or null for no still.
         let poster = match poster_path(unsafe { utf8(path, path_len) }) {
             Ok(poster) => poster,
@@ -439,7 +439,7 @@ fn poster_path(read: Result<&str, ArgError>) -> Result<Option<String>, StatusCod
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_video_set_source(surface: u64, src: *const u8, src_len: i32) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: C# passes `src` as `src_len` readable bytes.
         let src = match unsafe { utf8(src, src_len) } {
             Ok(src) => src,
@@ -460,7 +460,7 @@ pub unsafe extern "C" fn acacia_video_set_source(surface: u64, src: *const u8, s
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_video_clear_source(surface: u64) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| with_surface(surface, |mut surface| surface.clear_source()))
+    acacia_ffi_abi::guard(|| with_surface(surface, |mut surface| surface.clear_source()))
 }
 
 #[cfg(test)]
@@ -485,7 +485,7 @@ fn copy_terminated(buf: &mut [MaybeUninit<u8>], message: &str) -> i32 {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_video_surface_token(entity: u64, id: *const u8, id_len: i32) -> u64 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: C# passes `id` as `id_len` readable bytes.
         let id = match unsafe { utf8(id, id_len) } {
             Ok(id) => id,

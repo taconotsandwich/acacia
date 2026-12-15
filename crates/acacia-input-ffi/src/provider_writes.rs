@@ -2,9 +2,9 @@ use super::names::name;
 use super::provider_state::lock;
 use super::providers::stream;
 use crate::ffi_types::FfiControlValue;
+use acacia_ffi_abi::{IdIn, In, required, utf8};
 use acacia_input::provider::InputProvider;
 use acacia_input::{ControlId, DeviceId, InputResource, RawInputEvent};
-use acacia_scripting_core::abi::{IdIn, In, required, utf8};
 use acacia_scripting_core::ffi::access::read_resource;
 use acacia_scripting_core::{StatusCode, report};
 
@@ -36,7 +36,7 @@ pub extern "C" fn acacia_input_provider_write(
     path: u32,
     value: In<'_, FfiControlValue>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let value = match required(value) {
             Ok(value) => value,
             Err(err) => return report("value", err),
@@ -88,7 +88,7 @@ pub unsafe extern "C" fn acacia_input_provider_display(
     label_len: i32,
     glyph: IdIn<'_>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // A null label clears the label; it is not an empty string.
         let label = if label.is_null() {
             None
@@ -122,7 +122,7 @@ pub unsafe extern "C" fn acacia_input_provider_display(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_provider_usage(context: u64, device: u32, usage: u32, path: u32) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let Some((shared, path, kind)) = control(context, device, path) else {
             return StatusCode::InvalidArgument;
         };

@@ -1,6 +1,6 @@
 use super::helpers::control_id_for;
+use acacia_ffi_abi::{copy_truncating, query_out_slice, utf8};
 use acacia_input::InputResource;
-use acacia_scripting_core::abi::{copy_truncating, query_out_slice, utf8};
 use acacia_scripting_core::ffi::access::read_world as with_world;
 use acacia_scripting_core::{FfiBool, report};
 
@@ -16,7 +16,7 @@ use acacia_scripting_core::{FfiBool, report};
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_keyboard_is_down(key_ptr: *const u8, key_len: i32) -> FfiBool {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: C# passes `key_ptr` as `key_len` readable UTF-8 bytes.
         let key = match unsafe { utf8(key_ptr, key_len) } {
             Ok(key) => key,
@@ -45,7 +45,7 @@ pub unsafe extern "C" fn acacia_input_keyboard_is_down(key_ptr: *const u8, key_l
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_keyboard_is_held(key_ptr: *const u8, key_len: i32) -> FfiBool {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: C# passes `key_ptr` as `key_len` readable UTF-8 bytes.
         let key = match unsafe { utf8(key_ptr, key_len) } {
             Ok(key) => key,
@@ -74,7 +74,7 @@ pub unsafe extern "C" fn acacia_input_keyboard_is_held(key_ptr: *const u8, key_l
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_keyboard_is_up(key_ptr: *const u8, key_len: i32) -> FfiBool {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: C# passes `key_ptr` as `key_len` readable UTF-8 bytes.
         let key = match unsafe { utf8(key_ptr, key_len) } {
             Ok(key) => key,
@@ -103,7 +103,7 @@ pub unsafe extern "C" fn acacia_input_keyboard_is_up(key_ptr: *const u8, key_len
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_keyboard_text(out_ptr: *mut u8, out_capacity: i32) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: C# passes `out_ptr` as `out_capacity` writable bytes, or null to query the length.
         let out = match unsafe { query_out_slice(out_ptr, out_capacity) } {
             Ok(out) => out,
@@ -132,7 +132,7 @@ pub unsafe extern "C" fn acacia_input_keyboard_text(out_ptr: *mut u8, out_capaci
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_test_key_name(index: i32, out_ptr: *mut u8, out_capacity: i32) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: C# passes `out_ptr` as `out_capacity` writable bytes, or null to query the length.
         let out = match unsafe { query_out_slice(out_ptr, out_capacity) } {
             Ok(out) => out,

@@ -43,7 +43,7 @@ pub extern "C" fn acacia_cursor_set_custom(
     hotspot_y: f32,
     mode: u8,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if mode > FORCE_SOFTWARE || !hotspot_x.is_finite() || !hotspot_y.is_finite() {
             set_last_error("invalid cursor mode or hotspot");
             return StatusCode::InvalidArgument;

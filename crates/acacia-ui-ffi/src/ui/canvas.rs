@@ -6,7 +6,7 @@ use super::*;
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_ui_canvas_get(entity: FfiEntity, out_data: Out<'_, FfiUiCanvas>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_data.is_null() {
             return report("out_data", ArgError::Null { len: None });
         }
@@ -42,7 +42,7 @@ pub extern "C" fn acacia_ui_canvas_get(entity: FfiEntity, out_data: Out<'_, FfiU
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_ui_canvas_set(entity: FfiEntity, data: In<'_, FfiUiCanvas>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let data = match required(data) {
             Ok(data) => *data,
             Err(err) => return report("data", err),
@@ -135,7 +135,7 @@ pub extern "C" fn acacia_ui_canvas_set(entity: FfiEntity, data: In<'_, FfiUiCanv
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_ui_canvas_add(entity: FfiEntity, data: In<'_, FfiUiCanvas>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let data = match required(data) {
             Ok(data) => *data,
             Err(err) => return report("data", err),
@@ -228,7 +228,7 @@ pub extern "C" fn acacia_ui_canvas_add(entity: FfiEntity, data: In<'_, FfiUiCanv
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_ui_canvas_remove(entity: FfiEntity) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         match with_world_mut(|world| {
             let e = acacia_core::Entity::from(entity);
             if !world.is_alive(e) {
@@ -265,7 +265,7 @@ pub unsafe extern "C" fn acacia_ui_canvas_get_clock(
     out_cap: i32,
     out_len: Out<'_, u32>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_len.is_null() {
             return report("out_len", ArgError::Null { len: None });
         }
@@ -289,7 +289,7 @@ pub unsafe extern "C" fn acacia_ui_canvas_set_clock(
     name_ptr: *const u8,
     name_len: i32,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let clock = if name_len == 0 {
             None
         } else {
@@ -337,7 +337,7 @@ pub unsafe extern "C" fn acacia_ui_canvas_get_effective_clock(
     out_cap: i32,
     out_len: Out<'_, u32>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_len.is_null() {
             return report("out_len", ArgError::Null { len: None });
         }

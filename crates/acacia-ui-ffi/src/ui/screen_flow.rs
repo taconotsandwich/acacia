@@ -1,5 +1,5 @@
 use super::*;
-use acacia_scripting_core::abi::{ArgError, Out, slice};
+use acacia_ffi_abi::{ArgError, Out, slice};
 use acacia_ui_mount::screen_flow::{UiScreenDescriptor, UiScreenStack};
 use acacia_window::WindowId;
 
@@ -99,7 +99,7 @@ pub unsafe extern "C" fn acacia_ui_screen_push(
     name_len: i32,
     out_screen_id: Out<'_, u64>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         push_or_replace(
             ScreenPushArgs {
                 canvas_entity,
@@ -136,7 +136,7 @@ pub unsafe extern "C" fn acacia_ui_screen_replace(
     name_len: i32,
     out_screen_id: Out<'_, u64>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         push_or_replace(
             ScreenPushArgs {
                 canvas_entity,
@@ -159,7 +159,7 @@ pub unsafe extern "C" fn acacia_ui_screen_replace(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_ui_screen_pop(window_id: u64, out_popped: Out<'_, u8>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_popped.is_null() {
             return report("out_popped", ArgError::Null { len: None });
         }
@@ -181,7 +181,7 @@ pub extern "C" fn acacia_ui_screen_pop(window_id: u64, out_popped: Out<'_, u8>) 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_ui_screen_depth(window_id: u64, out_depth: Out<'_, i32>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_depth.is_null() {
             return report("out_depth", ArgError::Null { len: None });
         }
@@ -209,7 +209,7 @@ pub extern "C" fn acacia_ui_screen_top(
     out_canvas_entity: Out<'_, u64>,
     out_screen_id: Out<'_, u64>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_canvas_entity.is_null() {
             return report("out_canvas_entity", ArgError::Null { len: None });
         }

@@ -7,13 +7,13 @@ use crate::ffi_types::FfiInputBindingState;
 #[cfg(not(feature = "input-maps"))]
 use crate::ffi_types::{FfiInputBindingKey, FfiInputBindingState};
 #[cfg(feature = "input-maps")]
+use acacia_ffi_abi::{ArgError, In, Out, required, utf8};
+#[cfg(not(feature = "input-maps"))]
+use acacia_ffi_abi::{In, Out};
+#[cfg(feature = "input-maps")]
 use acacia_input::{ActionId, BindingError, InputBindingSlot, InputCompositePart, InputResource};
 #[cfg(not(feature = "input-maps"))]
 use acacia_scripting_core::StatusCode;
-#[cfg(feature = "input-maps")]
-use acacia_scripting_core::abi::{ArgError, In, Out, required, utf8};
-#[cfg(not(feature = "input-maps"))]
-use acacia_scripting_core::abi::{In, Out};
 #[cfg(feature = "input-maps")]
 use acacia_scripting_core::error_buffer::set_last_error;
 #[cfg(feature = "input-maps")]
@@ -103,7 +103,7 @@ pub unsafe extern "C" fn acacia_input_binding_count(
     scheme_ptr: *const u8,
     scheme_len: i32,
 ) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         crate::with_input_maps!((user_index, action_id, scheme_ptr, scheme_len), -1, {
             // SAFETY: C# passes `scheme_ptr` as `scheme_len` readable UTF-8 bytes.
             let scheme = match unsafe { utf8(scheme_ptr, scheme_len) } {
@@ -140,7 +140,7 @@ pub unsafe extern "C" fn acacia_input_binding_resolve(
     part_value: u8,
     out_key: Out<'_, FfiInputBindingKey>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         crate::with_input_maps!(
             (
                 user_index, action_id, scheme_ptr, scheme_len, index, part_value, out_key
@@ -178,7 +178,7 @@ pub extern "C" fn acacia_input_binding_get_state(
     key: In<'_, FfiInputBindingKey>,
     out_state: Out<'_, FfiInputBindingState>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         crate::with_input_maps!((key, out_state), StatusCode::Unsupported, {
             let key = match required(key) {
                 Ok(key) => key,
@@ -226,7 +226,7 @@ pub extern "C" fn acacia_input_binding_get_state(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_binding_override(key: In<'_, FfiInputBindingKey>, path: u32) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         crate::with_input_maps!((key, path), StatusCode::Unsupported, {
             let key = match required(key) {
                 Ok(key) => key,
@@ -250,7 +250,7 @@ pub extern "C" fn acacia_input_binding_override(key: In<'_, FfiInputBindingKey>,
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_binding_reset(key: In<'_, FfiInputBindingKey>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         crate::with_input_maps!((key), StatusCode::Unsupported, {
             let key = match required(key) {
                 Ok(key) => key,
@@ -270,7 +270,7 @@ pub extern "C" fn acacia_input_binding_reset(key: In<'_, FfiInputBindingKey>) ->
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_bindings_reset(user_index: i32) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         crate::with_input_maps!((user_index), StatusCode::Unsupported, {
             super::user_access::write_user(user_index, |input, user| status(input.reset_all_bindings(user)))
                 .unwrap_or_else(|status| status)
@@ -285,7 +285,7 @@ pub extern "C" fn acacia_input_binding_conflict(
     path: u32,
     out_key: Out<'_, FfiInputBindingKey>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         crate::with_input_maps!((key, path, out_key), StatusCode::Unsupported, {
             let key = match required(key) {
                 Ok(key) => key,

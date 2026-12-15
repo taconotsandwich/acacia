@@ -1,8 +1,8 @@
 use crate::ffi_types::FfiInputTouch;
+use acacia_ffi_abi::{ArgError, Out};
 use acacia_input::provider::DeviceInfo;
 use acacia_input::raw::touch::{TouchPhase, TouchState};
 use acacia_input::{InputProvider, InputResource};
-use acacia_scripting_core::abi::{ArgError, Out};
 use acacia_scripting_core::ffi::access::read_resource;
 use acacia_scripting_core::report;
 
@@ -21,15 +21,13 @@ fn state(input: &InputResource) -> Option<&TouchState> {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_touchscreen_available() -> u8 {
-    acacia_scripting_core::abi::guard(|| {
-        read_resource::<InputResource, _>(|input| u8::from(device(input).is_some())).unwrap_or(0)
-    })
+    acacia_ffi_abi::guard(|| read_resource::<InputResource, _>(|input| u8::from(device(input).is_some())).unwrap_or(0))
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_touch_count() -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         read_resource::<InputResource, _>(|input| state(input).map_or(0, |touch| touch.active_touches().count() as i32))
             .unwrap_or(0)
     })
@@ -38,7 +36,7 @@ pub extern "C" fn acacia_input_touch_count() -> i32 {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_get_touch(index: i32, out_touch: Out<'_, FfiInputTouch>) -> u8 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let Ok(index) = usize::try_from(index) else {
             return 0;
         };

@@ -1,8 +1,8 @@
+use acacia_ffi_abi::utf8;
 use acacia_input::InputProvider;
 use acacia_input::layout::{LayoutFile, LayoutTable};
 use acacia_input::provider::{ControlInfo, DeviceInfo, MockProvider, PlatformUserId};
 use acacia_input::{ActionValue, ControlBindingKind, DeviceId, InputResource, QueuedInputEvent};
-use acacia_scripting_core::abi::utf8;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_resource, write_resource};
 use acacia_scripting_core::{StatusCode, report};
@@ -81,7 +81,7 @@ struct TestEvent {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_test_world_device_frame(json_ptr: *const u8, json_len: i32) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: C# passes `json_ptr` as `json_len` readable UTF-8 bytes.
         let json = match unsafe { utf8(json_ptr, json_len) } {
             Ok(json) => json,

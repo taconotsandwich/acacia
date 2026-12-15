@@ -1,6 +1,6 @@
+use acacia_ffi_abi::utf8;
 use acacia_input::InputResource;
 use acacia_input::layout::LayoutFile;
-use acacia_scripting_core::abi::utf8;
 use acacia_scripting_core::ffi::access::write_resource;
 use acacia_scripting_core::{StatusCode, report};
 
@@ -13,7 +13,7 @@ use acacia_scripting_core::{StatusCode, report};
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_provider_layouts(data: *const u8, length: i32) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: C# passes `data` as `length` readable UTF-8 bytes.
         let text = match unsafe { utf8(data, length) } {
             Ok(text) => text,

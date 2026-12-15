@@ -1,7 +1,7 @@
 use super::common::{action_value_to_ffi_control_value, validated_control_value};
 use crate::ffi_types::FfiControlValue;
+use acacia_ffi_abi::{ArgError, Out, copy_exact, query_out_slice, utf8};
 use acacia_input::{ActionValue, InputResource};
-use acacia_scripting_core::abi::{ArgError, Out, copy_exact, query_out_slice, utf8};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::read_world as with_world;
 use acacia_scripting_core::{StatusCode, report};
@@ -24,7 +24,7 @@ pub unsafe extern "C" fn acacia_input_read_control_custom(
     out_capacity: i32,
     out_required: Out<'_, i32>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_required.is_null() {
             return report("out_required", ArgError::Null { len: None });
         }
@@ -92,7 +92,7 @@ pub unsafe extern "C" fn acacia_input_read_control(
     path_len: i32,
     out_value: Out<'_, FfiControlValue>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_value.is_null() {
             return report("out_value", ArgError::Null { len: None });
         }
