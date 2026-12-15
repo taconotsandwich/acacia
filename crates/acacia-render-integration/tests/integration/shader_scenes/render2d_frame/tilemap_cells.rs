@@ -23,7 +23,7 @@ use acacia_render2d::{Camera2D, SpritesFeature, TextureAtlas};
 use acacia_rhi::{BufferDataLayout, Extent3d, Origin3d, TextureAspect, TextureFormat};
 use acacia_shader_test_support::{SIZE, loaded, texture};
 use acacia_tilemap::{
-    Projection, TileAnimationFrame, TileCell, TileDef, TileRange, Tilemap2D, TilemapPreparedFrame, Tileset,
+    Projection, TileAnimationFrame, TileCell2D, TileDef2D, TileRange, Tilemap2D, TilemapPreparedFrame, Tileset2D,
 };
 use glam::{IVec2, UVec2, Vec2};
 
@@ -83,19 +83,19 @@ const QUAD: Vec2 = Vec2::splat(BLOCK as f32);
 
 /// A cell of a busy pattern: neighbours hold different tiles, some cells are
 /// empty and some flipped.
-fn pattern(x: i32, y: i32) -> TileCell {
+fn pattern(x: i32, y: i32) -> TileCell2D {
     let (x, y) = (x.rem_euclid(1024) as u32, y.rem_euclid(1024) as u32);
     let tile = (x * 7 + y * 13) % STATIC_TILES;
     if (x + 3 * y) % 11 == 0 {
-        TileCell::EMPTY
+        TileCell2D::EMPTY
     } else if (x * y) % 5 == 1 {
-        TileCell::transformed(tile, x % 2 == 0, y % 2 == 0, (x + y) % 3 == 0)
+        TileCell2D::transformed(tile, x % 2 == 0, y % 2 == 0, (x + y) % 3 == 0)
     } else {
-        TileCell::new(tile)
+        TileCell2D::new(tile)
     }
 }
 
-fn patterned(bounds: RectInt) -> Vec<TileCell> {
+fn patterned(bounds: RectInt) -> Vec<TileCell2D> {
     let (min, size) = (bounds.min(), bounds.size());
     (0..size.y)
         .flat_map(|y| (0..size.x).map(move |x| pattern(min.x + x, min.y + y)))
@@ -142,14 +142,14 @@ struct Scene {
     app: App,
     gpu: GpuDevice,
     layout: Layout,
-    tileset: Handle<Tileset>,
+    tileset: Handle<Tileset2D>,
     output: GpuTextureId,
     camera: Entity,
     tilemap: Entity,
 }
 
 /// Spawn a patterned tilemap over `bounds` at the world origin.
-fn spawn_tilemap(app: &mut App, tileset: &Handle<Tileset>, projection: Projection, bounds: RectInt) -> Entity {
+fn spawn_tilemap(app: &mut App, tileset: &Handle<Tileset2D>, projection: Projection, bounds: RectInt) -> Entity {
     let tilemap = Tilemap2D::with_tiles(
         tileset.clone(),
         Handle::new(AssetId::new()),
@@ -172,7 +172,7 @@ impl Scene {
         // Only the test moves the clock animated tiles read.
         app.add_resource(Time::new());
         let atlas = block_atlas(&mut app, gpu);
-        let mut tiles: Vec<TileDef> = (0..STATIC_TILES).map(block_tile).collect();
+        let mut tiles: Vec<TileDef2D> = (0..STATIC_TILES).map(block_tile).collect();
         let mut animated = block_tile(ANIMATED_BLOCK);
         animated.animation = vec![
             TileAnimationFrame {
@@ -185,7 +185,7 @@ impl Scene {
             },
         ];
         tiles.push(animated);
-        let tileset = loaded(Tileset {
+        let tileset = loaded(Tileset2D {
             atlas,
             tile_size: layout.cell,
             tiles,
@@ -217,7 +217,7 @@ impl Scene {
         self.tilemap = spawn_tilemap(&mut self.app, &self.tileset, self.layout.projection, bounds);
     }
 
-    fn edit(&mut self, edits: &[(IVec2, TileCell)]) {
+    fn edit(&mut self, edits: &[(IVec2, TileCell2D)]) {
         let tilemap = self.app.world.get_component_mut::<Tilemap2D>(self.tilemap).unwrap();
         for &(cell, value) in edits {
             tilemap.set_tile(cell, value).unwrap();
@@ -308,9 +308,9 @@ impl Scene {
     }
 }
 
-fn block_tile(block: u32) -> TileDef {
+fn block_tile(block: u32) -> TileDef2D {
     let min = Vec2::new((block % 8 * BLOCK) as f32, (block / 8 * BLOCK) as f32);
-    TileDef::from_rect(Aabb2D::new(min, min + QUAD))
+    TileDef2D::from_rect(Aabb2D::new(min, min + QUAD))
 }
 
 /// A 64x64 sRGB atlas of 8x8 solid blocks, block `k` at column `k % 8`, row
@@ -369,16 +369,16 @@ fn orthogonal_cells_match_the_cpu_order_across_a_chunk_edge_pan_and_edits() {
     // Edits in visible rows, one far outside the view, while the map shows.
     let camera = Vec2::new(244.0, 236.0);
     scene.edit(&[
-        (IVec2::new(60, 58), TileCell::new(3)),
-        (IVec2::new(61, 58), TileCell::EMPTY),
-        (IVec2::new(59, 60), TileCell::transformed(9, true, true, false)),
-        (IVec2::new(62, 61), TileCell::new(40)),
-        (IVec2::new(0, -5), TileCell::new(5)),
+        (IVec2::new(60, 58), TileCell2D::new(3)),
+        (IVec2::new(61, 58), TileCell2D::EMPTY),
+        (IVec2::new(59, 60), TileCell2D::transformed(9, true, true, false)),
+        (IVec2::new(62, 61), TileCell2D::new(40)),
+        (IVec2::new(0, -5), TileCell2D::new(5)),
     ]);
     scene.check("row edits", camera, static_tiles);
 
     // Growing the bounds restrides every row of the grid.
-    scene.edit(&[(IVec2::new(71, 59), TileCell::new(11))]);
+    scene.edit(&[(IVec2::new(71, 59), TileCell2D::new(11))]);
     scene.check("grown bounds", camera, static_tiles);
 }
 
@@ -396,11 +396,11 @@ fn isometric_cells_match_the_cpu_order_across_a_chunk_edge_pan_and_edits() {
 
     let camera = centre(64, 30);
     scene.edit(&[
-        (IVec2::new(64, 30), TileCell::new(3)),
-        (IVec2::new(63, 30), TileCell::EMPTY),
-        (IVec2::new(64, 29), TileCell::transformed(9, false, true, true)),
-        (IVec2::new(66, 33), TileCell::new(40)),
-        (IVec2::new(1, 69), TileCell::new(5)),
+        (IVec2::new(64, 30), TileCell2D::new(3)),
+        (IVec2::new(63, 30), TileCell2D::EMPTY),
+        (IVec2::new(64, 29), TileCell2D::transformed(9, false, true, true)),
+        (IVec2::new(66, 33), TileCell2D::new(40)),
+        (IVec2::new(1, 69), TileCell2D::new(5)),
     ]);
     scene.check("row edits", camera, static_tiles);
 }
@@ -435,10 +435,10 @@ fn animated_cells_draw_their_frame_at_each_clock_time() {
     };
     let bounds = RectInt::new(IVec2::ZERO, IVec2::splat(10));
     let mut scene = Scene::new(&gpu, ORTHOGONAL, bounds);
-    let animated: Vec<(IVec2, TileCell)> = (0..10)
+    let animated: Vec<(IVec2, TileCell2D)> = (0..10)
         .flat_map(|y| (0..10).map(move |x| IVec2::new(x, y)))
         .filter(|cell| (cell.x + cell.y) % 3 == 0)
-        .map(|cell| (cell, TileCell::new(ANIMATED)))
+        .map(|cell| (cell, TileCell2D::new(ANIMATED)))
         .collect();
     scene.edit(&animated);
     let camera = Vec2::splat(20.0);

@@ -12,7 +12,7 @@ use acacia_value::Value;
 use glam::{Mat4, Vec3};
 
 use super::*;
-use crate::clip::{AnimationClip3D, BoneTrack, LoopMode};
+use crate::clip::{AnimationClip, BoneTrack, LoopMode};
 use crate::components::{Animator3D, PoseOutput, SkeletonRef};
 use crate::graph::descriptor::*;
 use crate::graph::eval::{FollowOnOptions, PlayRestart, PlayStateOptions, StateTarget};
@@ -60,7 +60,7 @@ struct Scene {
 
 fn ramp(server: &mut AssetServer, skeleton: AssetId, duration: f32, mode: LoopMode) -> AssetId {
     let id = AssetId::new();
-    let mut clip = AnimationClip3D::new(skeleton, duration, 30.0);
+    let mut clip = AnimationClip::new(skeleton, duration, 30.0);
     clip.loop_mode = mode;
     clip.tracks.resident_mut().unwrap().bones.push(BoneTrack {
         bone_index: 0,

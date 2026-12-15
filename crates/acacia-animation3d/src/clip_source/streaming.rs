@@ -172,7 +172,7 @@ impl SampleTracks<'_> {
     }
 }
 
-impl crate::clip::AnimationClip3D {
+impl crate::clip::AnimationClip {
     pub(crate) fn resolve_tracks<'a>(
         &'a self,
         server: Option<&AssetServer>,

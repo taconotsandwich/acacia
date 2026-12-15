@@ -89,7 +89,7 @@ impl Plugin for TilemapPlugin {
         // Hydration runs in `PreRender` next to the 2D transform propagation
         // and camera-projection sync; the prepared frame for the tilemap
         // render feature reads `Tilemap2D.tiles` after this system has filled
-        // it in from the loaded `TileData` asset.
+        // it in from the loaded `TileData2D` asset.
         app.add_exclusive_system(Phase::PreRender, hydrate_tilemap_tiles_system);
         // Collision generation runs after hydration in the same phase: it
         // reads the now-populated `Tilemap2D.tiles` and emits child

@@ -25,18 +25,18 @@ pub(super) fn copy_rest_pose_to_buffer(skeleton: &Skeleton, pose: &mut PoseBuffe
     pose.transforms[..len].copy_from_slice(&rest[..len]);
 }
 
-pub(super) fn resolve_clip_asset(asset_server: Option<&AssetServer>, clip_id: AssetId) -> Option<Arc<AnimationClip3D>> {
+pub(super) fn resolve_clip_asset(asset_server: Option<&AssetServer>, clip_id: AssetId) -> Option<Arc<AnimationClip>> {
     if clip_id == AssetId::NIL {
         return None;
     }
     let server = asset_server?;
 
-    if let Some(handle) = server.get_handle::<AnimationClip3D>(clip_id) {
+    if let Some(handle) = server.get_handle::<AnimationClip>(clip_id) {
         return handle.get();
     }
 
     if server.has_catalog_entry(clip_id) {
-        return server.load::<AnimationClip3D>(clip_id).get();
+        return server.load::<AnimationClip>(clip_id).get();
     }
 
     None

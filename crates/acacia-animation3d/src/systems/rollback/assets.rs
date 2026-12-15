@@ -7,7 +7,7 @@ use acacia_loader::{AssetServer, UntypedHandle};
 use serde::{Deserialize, Serialize};
 
 use crate::clip::streaming::ClipSegment;
-use crate::clip::{AnimationClip3D, ClipTrackStorage};
+use crate::clip::{AnimationClip, ClipTrackStorage};
 use crate::clip_source::ClipSource;
 use crate::components::{AnimationStateError, Animator3D};
 use crate::graph::node::{AnimationGraph, GraphNode, MirrorMapping};
@@ -133,7 +133,7 @@ impl SnapshotAssets {
         source: ClipSource,
         segments: bool,
     ) -> Result<(), AnimationStateError> {
-        let clip = self.asset::<AnimationClip3D>(server, source.clip_id, Kind::Clip)?;
+        let clip = self.asset::<AnimationClip>(server, source.clip_id, Kind::Clip)?;
         let references = match &clip.tracks {
             ClipTrackStorage::Segmented(index) if segments => index.segments(),
             _ => &[],

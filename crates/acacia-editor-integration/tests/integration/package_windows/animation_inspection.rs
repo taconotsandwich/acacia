@@ -8,7 +8,7 @@ use std::collections::BTreeSet;
 use std::path::Path;
 use std::time::{Duration, Instant};
 
-use acacia_animation3d::clip::AnimationClip3D;
+use acacia_animation3d::clip::AnimationClip;
 use acacia_animation3d::graph::authoring::{AnimationGraphDescriptorKeys as Keys, compile_authored_animation_graph};
 use acacia_animation3d::inspection::AnimationEntryTarget;
 use acacia_animation3d::skeleton::Skeleton;
@@ -111,7 +111,7 @@ impl Imported {
             named.next().unwrap().asset_id
         };
         let skeleton = id_of(Skeleton::TYPE_NAME);
-        let clip = id_of(AnimationClip3D::TYPE_NAME);
+        let clip = id_of(AnimationClip::TYPE_NAME);
         let authored = authored_graph(skeleton, clip, clip);
         let source = GraphSourceDocument::from_graph(authored.graph.clone()).unwrap();
         let graph = imported_file(session, project, GRAPH_PATH, source.source_bytes());

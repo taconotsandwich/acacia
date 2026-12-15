@@ -48,7 +48,7 @@ internal sealed unsafe class AnimationNativeWorld : IDisposable
     }
 
     /// <summary>Load a pose clip that plays once, with <paramref name="tag"/> over its whole length.</summary>
-    internal AssetRef<AnimationClip3D> PoseClip(float seconds, string tag)
+    internal AssetRef<AnimationClipAsset> PoseClip(float seconds, string tag)
     {
         byte* id = stackalloc byte[16];
         byte[] name = Encoding.UTF8.GetBytes(tag);
@@ -59,11 +59,11 @@ internal sealed unsafe class AnimationNativeWorld : IDisposable
                 "pose clip");
         }
 
-        return AssetRef<AnimationClip3D>.From(UuidConvert.FromBigEndian(new ReadOnlySpan<byte>(id, 16)));
+        return AssetRef<AnimationClipAsset>.From(UuidConvert.FromBigEndian(new ReadOnlySpan<byte>(id, 16)));
     }
 
     /// <summary>Load a one-section montage of <paramref name="clip"/>, for <paramref name="slot"/>.</summary>
-    internal AssetRef<MontageAsset> Montage(AssetRef<AnimationClip3D> clip, string slot, float seconds)
+    internal AssetRef<MontageAsset> Montage(AssetRef<AnimationClipAsset> clip, string slot, float seconds)
     {
         byte* clipId = stackalloc byte[16];
         UuidConvert.ToBigEndian(clip.Id.Value, new Span<byte>(clipId, 16));

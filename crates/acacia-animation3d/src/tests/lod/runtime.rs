@@ -10,7 +10,7 @@ use acacia_ecs::hierarchy::Parent;
 use acacia_loader::AssetServer;
 use glam::{Mat4, Vec3};
 
-use crate::clip::{AnimationClip3D, BoneTrack, LoopMode};
+use crate::clip::{AnimationClip, BoneTrack, LoopMode};
 use crate::components::{Animator3D, PoseOutput, SkeletonRef, SocketAttachment};
 use crate::graph::node::{AnimationGraph, GraphNode};
 use crate::graph::parameter::ParameterLayout;
@@ -95,14 +95,14 @@ fn body() -> Skeleton {
     skeleton
 }
 
-fn clip(id: AssetId, offset: f32) -> AnimationClip3D {
+fn clip(id: AssetId, offset: f32) -> AnimationClip {
     animated_clip(id, 5, offset)
 }
 
 /// Moves each of the first `bones` bones along +X from its index plus
 /// `offset`, by 2 over the 2 second loop.
-fn animated_clip(id: AssetId, bones: u16, offset: f32) -> AnimationClip3D {
-    let mut clip = AnimationClip3D::new(id, 2.0, 30.0);
+fn animated_clip(id: AssetId, bones: u16, offset: f32) -> AnimationClip {
+    let mut clip = AnimationClip::new(id, 2.0, 30.0);
     clip.loop_mode = LoopMode::Loop;
     for bone in 0..bones {
         clip.tracks.resident_mut().unwrap().bones.push(BoneTrack {

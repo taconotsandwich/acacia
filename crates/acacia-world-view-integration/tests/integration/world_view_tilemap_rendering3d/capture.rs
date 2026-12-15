@@ -12,7 +12,7 @@ use glam::Vec2;
 #[test]
 fn prepared_tile_counters_sum_outputs_and_reset_each_frame() {
     crate::initialize_editor_registry();
-    use acacia_tilemap::{TileCell, TileData, TileDef, Tilemap2D, Tileset};
+    use acacia_tilemap::{TileCell2D, TileData2D, TileDef2D, Tilemap2D, Tileset2D};
     let Some(gpu) = acacia_rendering_editor::viewport_world::shared_test_gpu() else {
         return;
     };
@@ -21,10 +21,10 @@ fn prepared_tile_counters_sum_outputs_and_reset_each_frame() {
     let atlas = counter_atlas(&mut renderer);
     let tileset = Handle::new(AssetId::new());
     tileset.set_loading();
-    tileset.set_loaded(Tileset {
+    tileset.set_loaded(Tileset2D {
         atlas,
         tile_size: glam::UVec2::splat(16),
-        tiles: vec![TileDef::from_rect(acacia_core::Aabb2D::new(
+        tiles: vec![TileDef2D::from_rect(acacia_core::Aabb2D::new(
             Vec2::ZERO,
             Vec2::splat(16.0),
         ))],
@@ -38,12 +38,12 @@ fn prepared_tile_counters_sum_outputs_and_reset_each_frame() {
     ] {
         let mut tilemap = Tilemap2D::empty(
             tileset.clone(),
-            Handle::<TileData>::new(AssetId::new()),
+            Handle::<TileData2D>::new(AssetId::new()),
             RectInt::default(),
             0,
             0,
         );
-        tilemap.set_tile(glam::IVec2::new(0, 0), TileCell::new(0)).unwrap();
+        tilemap.set_tile(glam::IVec2::new(0, 0), TileCell2D::new(0)).unwrap();
         let entity = renderer.app.world.spawn();
         renderer.app.world.add_component(entity, WorldTransform2D::default());
         renderer.app.world.add_component(entity, layers);

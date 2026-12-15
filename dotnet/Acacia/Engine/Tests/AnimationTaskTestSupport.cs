@@ -223,7 +223,7 @@ internal sealed class PoseRig
         Animator = world.AttachPoseAnimator(entity, world.Graph(graph));
     }
 
-    internal AssetRef<AnimationClip3D> Clip { get; }
+    internal AssetRef<AnimationClipAsset> Clip { get; }
 
     internal AnimationFloat Speed { get; }
 

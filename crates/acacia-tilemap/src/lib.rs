@@ -1,12 +1,12 @@
 //! Tilemap rendering and collision for Acacia.
 //!
 //! Shipped on this branch:
-//! - Asset types: [`Tileset`], [`TileDef`], [`TileCollision`],
+//! - Asset types: [`Tileset2D`], [`TileDef2D`], [`TileCollision`],
 //!   [`TileAnimationFrame`] (+ stored siblings)
 //! - Baked `.acaciadata` loader: [`TilesetLoader`]
 //! - [`RectInt`] and its 3D twin [`BoundsInt`], integer cell boxes
 //! - [`Tilemap2D`] component with [`RectInt`] cell bounds that grow,
-//!   [`TileData`] binary asset + [`TileDataLoader`]
+//!   [`TileData2D`] binary asset + [`TileDataLoader`]
 //! - Node-file descriptor for `Tilemap2D`
 //! - `tilemap3d` (feature `tilemap3d`): the sparse, chunked
 //!   `Tilemap3D` grid with 24 cell orientations
@@ -123,14 +123,16 @@ pub use render_plugin::TilemapRenderPlugin;
 pub use render_resources::{TilemapRenderResources, prepare_tilemap_render_resources_system};
 #[cfg(feature = "render")]
 pub use sort::encode_tilemap_sort_key;
-pub use tile_data::{TileCell, TileData, TileDataDecodeError, TileDataLenMismatch, TileDataLoader, TilemapBoundsError};
+pub use tile_data::{
+    TileCell2D, TileData2D, TileDataDecodeError, TileDataLenMismatch, TileDataLoader, TilemapBoundsError,
+};
 #[cfg(feature = "tilemap2d")]
 pub use tilemap::{Projection, Tilemap2D, iso_grid_to_local, iso_local_to_grid};
 #[cfg(feature = "physics-2d")]
 pub use tilemap::{TILEMAP_COLLISION_CHUNK_SIZE, TilemapCollisionChunk};
 #[cfg(feature = "tilemap2d")]
 pub use tilemap_animation::{
-    AnimationClip, AnimationClipError, TilemapAnimationFrame, TilemapAnimator, tilemap_animator_tick_system,
+    AnimationClipError, TilemapAnimationClip, TilemapAnimationFrame, TilemapAnimator, tilemap_animator_tick_system,
 };
 #[cfg(feature = "tilemap2d")]
 pub use tilemap_animation_loader::{AnimationClipLoader, StoredAnimationClip, StoredTilemapAnimationFrame};
@@ -141,7 +143,7 @@ pub use tilemap_serde::register_tilemap_descriptor;
 #[cfg(feature = "tilemap2d")]
 pub use tileset::{
     StoredTileCollision, StoredTileDef, StoredTileNavigation, StoredTileset, TileAnimationFrame, TileCollision,
-    TileDef, TileNavigation, TileNavigationShape, Tileset,
+    TileDef2D, TileNavigation, TileNavigationShape, Tileset2D,
 };
 #[cfg(feature = "tilemap2d")]
 pub use visible_range::{TileRange, visible_tile_range};

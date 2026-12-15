@@ -47,7 +47,7 @@ fn map_frame(world: &World, e: acacia_core::Entity, tilemap: &Tilemap2D) -> Resu
 /// returned, not clamped, so callers range-check against the grid size.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_tilemap_world_to_tile(
+pub extern "C" fn acacia_tilemap2d_world_to_tile(
     entity: FfiEntity,
     world_position: FfiVec2,
     out_x: Out<'_, i32>,
@@ -77,7 +77,7 @@ pub extern "C" fn acacia_tilemap_world_to_tile(
 /// accepted.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_tilemap_tile_to_world(
+pub extern "C" fn acacia_tilemap2d_tile_to_world(
     entity: FfiEntity,
     cell_x: i32,
     cell_y: i32,

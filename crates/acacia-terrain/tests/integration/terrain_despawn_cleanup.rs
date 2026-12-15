@@ -15,8 +15,9 @@ use acacia_ecs::world::World;
 use acacia_loader::Handle;
 use acacia_physics3d::{Collider3D, ColliderProps3D};
 use acacia_terrain::{
-    HoleMask, StreamingConfig, Terrain3D, TerrainCollider, TerrainData, TerrainGpuStorage, TerrainTile, TileData,
-    TileState, despawn_orphaned_terrain_tiles_system, sync_terrain_colliders_system, terrain_streaming_system,
+    HoleMask, StreamingConfig, Terrain3D, TerrainCollider, TerrainData, TerrainGpuStorage, TerrainTile,
+    TerrainTileData, TileState, despawn_orphaned_terrain_tiles_system, sync_terrain_colliders_system,
+    terrain_streaming_system,
 };
 use glam::{UVec2, Vec2, Vec3};
 
@@ -32,9 +33,9 @@ fn register_components(world: &mut World) {
     world.register_component::<Parent>("Parent");
 }
 
-fn flat_tile(resolution: u32, coord: UVec2) -> TileData {
+fn flat_tile(resolution: u32, coord: UVec2) -> TerrainTileData {
     let pixels = (resolution * resolution) as usize;
-    TileData {
+    TerrainTileData {
         coord,
         heightmap: vec![0u8; pixels * 2],
         heightmap_mips: Vec::new(),

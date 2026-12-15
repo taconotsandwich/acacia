@@ -10,7 +10,7 @@ use acacia_loader::TomlCatalog;
 #[test]
 fn restarting_a_state_drops_its_held_pose_while_the_first_segment_is_pending() {
     let id = AssetId::new();
-    let mut source = AnimationClip3D::new(AssetId::NIL, 2.0, 30.0);
+    let mut source = AnimationClip::new(AssetId::NIL, 2.0, 30.0);
     source.tracks.resident_mut().unwrap().bones.push(BoneTrack {
         bone_index: 0,
         translations: Curve::new(

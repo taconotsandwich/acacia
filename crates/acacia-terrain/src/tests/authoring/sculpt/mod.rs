@@ -3,13 +3,13 @@ use crate::authoring::brush::{BrushFalloff, BrushShape};
 use crate::hole_mask::HoleMask;
 use acacia_core::HeightmapFormat;
 
-fn flat_tile(resolution: u32, raw_value: u16) -> TileData {
+fn flat_tile(resolution: u32, raw_value: u16) -> TerrainTileData {
     let count = (resolution * resolution) as usize;
     let mut heightmap = Vec::with_capacity(count * 2);
     for _ in 0..count {
         heightmap.extend_from_slice(&raw_value.to_le_bytes());
     }
-    TileData {
+    TerrainTileData {
         coord: UVec2::ZERO,
         heightmap,
         heightmap_mips: Vec::new(),
@@ -185,7 +185,7 @@ fn smooth_tool_moves_a_texel_toward_its_neighbour_average_by_strength_times_dt()
     let terrain = terrain(9);
     let spike_idx = (4 * 9 + 4) * 2;
     tile.heightmap[spike_idx..spike_idx + 2].copy_from_slice(&u16::MAX.to_le_bytes());
-    let height = |tile: &TileData, x: u32, y: u32| {
+    let height = |tile: &TerrainTileData, x: u32, y: u32| {
         sample_height_nearest(&tile.heightmap, terrain.heightmap_format, 9, terrain.height_range, x, y)
     };
     let (flat, spike) = (height(&tile, 0, 0), height(&tile, 4, 4));
@@ -267,13 +267,13 @@ fn r32_terrain(resolution: u32, height_range: (f32, f32)) -> TerrainData {
     t
 }
 
-fn flat_r32_tile(resolution: u32, value: f32) -> TileData {
+fn flat_r32_tile(resolution: u32, value: f32) -> TerrainTileData {
     let count = (resolution * resolution) as usize;
     let mut heightmap = Vec::with_capacity(count * 4);
     for _ in 0..count {
         heightmap.extend_from_slice(&value.to_le_bytes());
     }
-    TileData {
+    TerrainTileData {
         coord: UVec2::ZERO,
         heightmap,
         heightmap_mips: Vec::new(),
@@ -544,7 +544,7 @@ fn r32_float_heightmap_round_trips_through_raise() {
     for _ in 0..(resolution * resolution) {
         bytes.extend_from_slice(&5.0f32.to_le_bytes());
     }
-    let mut tile = TileData {
+    let mut tile = TerrainTileData {
         coord: UVec2::ZERO,
         heightmap: bytes,
         heightmap_mips: Vec::new(),

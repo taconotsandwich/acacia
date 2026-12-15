@@ -20,8 +20,8 @@ use acacia_shader_aot::build_shader_library;
 use acacia_shader_groups::CrateRegistry;
 use acacia_shader_test_support::{SIZE, loaded, shader_backend, texture};
 use acacia_tilemap::{
-    TileCell, TileData, TileDef, Tilemap2D, TilemapGpuPreparedFrame, TilemapRenderPlugin, TilemapRenderResources,
-    Tileset,
+    TileCell2D, TileData2D, TileDef2D, Tilemap2D, TilemapGpuPreparedFrame, TilemapRenderPlugin, TilemapRenderResources,
+    Tileset2D,
 };
 use glam::{IVec2, UVec2, Vec2};
 
@@ -94,20 +94,20 @@ pub(super) fn spawn_white_tile(app: &mut App, gpu: &GpuDevice) {
 /// on both axes.
 pub(super) fn spawn_tile(app: &mut App, gpu: &GpuDevice, texel: [u8; 4]) {
     let atlas = atlas(app, gpu, texel);
-    let tileset = loaded(Tileset {
+    let tileset = loaded(Tileset2D {
         atlas,
         tile_size: UVec2::splat(SIZE),
-        tiles: vec![TileDef::from_rect(Aabb2D::new(Vec2::ZERO, Vec2::splat(SIZE as f32)))],
+        tiles: vec![TileDef2D::from_rect(Aabb2D::new(Vec2::ZERO, Vec2::splat(SIZE as f32)))],
     });
     let mut tilemap = Tilemap2D::empty(
         tileset,
-        Handle::<TileData>::new(AssetId::new()),
+        Handle::<TileData2D>::new(AssetId::new()),
         RectInt::default(),
         0,
         0,
     );
     // Writing the first tile grows the empty bounds to that one cell.
-    tilemap.set_tile(IVec2::new(0, 0), TileCell::new(0)).unwrap();
+    tilemap.set_tile(IVec2::new(0, 0), TileCell2D::new(0)).unwrap();
     app.world.register_component::<Tilemap2D>("Tilemap2D");
     let entity = app.world.spawn();
     app.world.add_component(entity, tilemap);

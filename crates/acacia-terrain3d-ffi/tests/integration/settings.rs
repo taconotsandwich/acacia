@@ -1,5 +1,5 @@
 // -----------------------------------------------------------------
-// Terrain3D settings (acacia_terrain_get_settings / _set_settings)
+// Terrain3D settings (acacia_terrain3d_get_settings / _set_settings)
 // -----------------------------------------------------------------
 
 /// Heightmap resolution of the settings terrain: large enough to admit
@@ -46,7 +46,7 @@ fn read_settings(entity: FfiEntity) -> Result<FfiTerrainSettings, StatusCode> {
         max_concurrent_loads: 0,
         mip_streaming: 0,
     });
-    match acacia_terrain_get_settings(entity, out.out()) {
+    match acacia_terrain3d_get_settings(entity, out.out()) {
         StatusCode::Ok => Ok(out.get()),
         other => Err(other),
     }
@@ -86,7 +86,7 @@ fn settings_read_and_write_the_terrain_component() {
         );
         let written = settings_written();
         assert_eq!(
-            acacia_terrain_set_settings(entity, Some(&written)),
+            acacia_terrain3d_set_settings(entity, Some(&written)),
             StatusCode::Ok
         );
         assert_eq!(read_settings(entity), Ok(written));
@@ -153,7 +153,7 @@ fn settings_write_rejects_out_of_range_values_and_changes_nothing() {
             let mut settings = settings_written();
             corrupt(&mut settings);
             assert_eq!(
-                acacia_terrain_set_settings(entity, Some(&settings)),
+                acacia_terrain3d_set_settings(entity, Some(&settings)),
                 StatusCode::InvalidArgument,
                 "{case} must be rejected",
             );
@@ -178,22 +178,22 @@ fn settings_report_missing_terrain_dead_entity_and_null_pointers() {
         let bare = FfiEntity::from(bare);
         assert_eq!(read_settings(bare), Err(StatusCode::ComponentNotFound));
         assert_eq!(
-            acacia_terrain_set_settings(bare, Some(&written)),
+            acacia_terrain3d_set_settings(bare, Some(&written)),
             StatusCode::ComponentNotFound
         );
         let dead = FfiEntity::from(Entity::new(99_999, 1));
         assert_eq!(read_settings(dead), Err(StatusCode::EntityDead));
         assert_eq!(
-            acacia_terrain_set_settings(dead, Some(&written)),
+            acacia_terrain3d_set_settings(dead, Some(&written)),
             StatusCode::EntityDead
         );
         let entity = FfiEntity::from(terrain);
         assert_eq!(
-            acacia_terrain_get_settings(entity, Out::null()),
+            acacia_terrain3d_get_settings(entity, Out::null()),
             StatusCode::InvalidArgument
         );
         assert_eq!(
-            acacia_terrain_set_settings(entity, None),
+            acacia_terrain3d_set_settings(entity, None),
             StatusCode::InvalidArgument
         );
     });
@@ -217,7 +217,7 @@ fn deferred_settings_write_reads_through_and_lands_on_flush() {
         begin_script_overlay();
         let written = settings_written();
         assert_eq!(
-            acacia_terrain_set_settings(entity, Some(&written)),
+            acacia_terrain3d_set_settings(entity, Some(&written)),
             StatusCode::Ok
         );
         assert_eq!(

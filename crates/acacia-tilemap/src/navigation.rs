@@ -9,7 +9,7 @@ use glam::{UVec2, Vec2};
 
 use crate::tile_geometry::{rectangle_points, shape_origin, shape_points};
 use crate::tile_merge::{build_solid_mask, greedy_merge_solids};
-use crate::{TileCollision, TileNavigationShape, Tilemap2D, Tileset};
+use crate::{TileCollision, TileNavigationShape, Tilemap2D, Tileset2D};
 
 /// What a tilemap's navigation source was built from. A clone leaves it off,
 /// so the copy builds its own.
@@ -17,7 +17,7 @@ use crate::{TileCollision, TileNavigationShape, Tilemap2D, Tileset};
 #[component(clone = skip)]
 struct NavigationSourceState {
     revision: u64,
-    tileset: Arc<Tileset>,
+    tileset: Arc<Tileset2D>,
     ppu_bits: u32,
 }
 
@@ -80,7 +80,7 @@ fn clear_source(world: &mut World, entity: Entity) {
     }
 }
 
-fn generate_source(map: &Tilemap2D, tileset: &Tileset, ppu: f32) -> NavMeshSource {
+fn generate_source(map: &Tilemap2D, tileset: &Tileset2D, ppu: f32) -> NavMeshSource {
     let mut source = NavMeshSource::default();
     if map.is_empty() {
         return source;

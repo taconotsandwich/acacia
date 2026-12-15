@@ -6,7 +6,7 @@ use crate::{
         MontagePreviewAction, MontageSectionDescriptor, PlaybackStop, SlotReplacement,
     },
     presentation::montage::stamp,
-    retarget_authoring::{AnimationClip3D, RetargetMap},
+    retarget_authoring::{AnimationClip, RetargetMap},
     session::MontageEditing,
 };
 use acacia_core::{Asset, AssetId};
@@ -61,12 +61,12 @@ pub(super) fn command(
         let clip = snapshot
             .assets
             .iter()
-            .find(|asset| asset.id == snapshot.selected_asset_id && asset.kind == AnimationClip3D::TYPE_NAME)
+            .find(|asset| asset.id == snapshot.selected_asset_id && asset.kind == AnimationClip::TYPE_NAME)
             .map(|asset| asset.id.parse().map_err(|_| "Invalid asset identity."))
             .transpose()?;
         let clip = match clip {
             Some(clip) => clip,
-            None => next_asset(&snapshot, AnimationClip3D::TYPE_NAME, None)?
+            None => next_asset(&snapshot, AnimationClip::TYPE_NAME, None)?
                 .ok_or("Import an animation clip before creating a montage.")?,
         };
         let name = name.trim();
@@ -215,7 +215,7 @@ fn section_edit(
         "montage-section-end" => section.clip_end = number(value)?,
         "montage-section-rate" => section.speed = number(value)?,
         "montage-section-clip" => {
-            let kind = AnimationClip3D::TYPE_NAME;
+            let kind = AnimationClip::TYPE_NAME;
             let next = next_asset(snapshot, kind, Some(section.clip.clip_id))?;
             let clip_id = next
                 .or(next_asset(snapshot, kind, None)?)

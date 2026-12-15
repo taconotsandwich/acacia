@@ -2,7 +2,7 @@
 
 The asset-pipeline importers for 2D tilemaps: tileset descriptors over a
 source image, Tiled maps and tilesets, and pre-encoded tile data, baked
-into the `Tileset`, `TileData` and node outputs `acacia-tilemap` loads.
+into the `Tileset2D`, `TileData2D` and node outputs `acacia-tilemap` loads.
 
 Package: `acacia-tilemap`. Zone: tooling.
 
@@ -12,8 +12,8 @@ Package: `acacia-tilemap`. Zone: tooling.
   `TiledMapImporter` (`tmx`, `tmj`) and `TileDataImporter` (`tile-data`).
 - Parses Tiled maps and tilesets in both their XML and JSON forms.
 - Slices a tileset image into tiles, packs the atlas texture and emits
-  its sprites, `TextureAtlas` and `Tileset`.
-- Holds no tile format: `Tileset`, `TileData`, `TileCell` and the stored
+  its sprites, `TextureAtlas` and `Tileset2D`.
+- Holds no tile format: `Tileset2D`, `TileData2D`, `TileCell2D` and the stored
   tileset types are `acacia-tilemap`'s.
 
 ## Layout
@@ -23,7 +23,7 @@ Package: `acacia-tilemap`. Zone: tooling.
 | `tileset_importer` | `TilesetImporter`: grid, explicit or Tiled-metadata slicing of a sibling image |
 | `tileset_settings`, `tileset_slicing` | The `.tilesetimport` schema and its layered merge (`merge_with_defaults`); `slice_grid`, `slice_explicit`, `to_stored_tileset` |
 | `tiled_map` (`tmx`, `tmj`, `common`), `tiled_tileset` (`tsx`, `tsj`), `tiled_object` | Tiled parsers into `TiledMap`, `TiledTileset` and `TiledObject` |
-| `tiled_tileset_emit` | One Tiled tileset's texture, sprites, atlas and `Tileset`, for both importers |
+| `tiled_tileset_emit` | One Tiled tileset's texture, sprites, atlas and `Tileset2D`, for both importers |
 | `tiled_map_importer` | `TiledMapImporter`; `tilesets`, `tile_layers` and `validation` |
 | `tile_data_importer` | `TileDataImporter` |
 
@@ -32,7 +32,7 @@ Package: `acacia-tilemap`. Zone: tooling.
 - `TilesetImporter`, `TiledMapImporter`: aggregate importers. Their
   analysis declares the sibling image or the Tiled tileset files and
   images as source inputs, so editing one reimports.
-- `TileDataImporter`: a source importer that checks `TileData` bytes and
+- `TileDataImporter`: a source importer that checks `TileData2D` bytes and
   copies them unchanged.
 - `TilesetImportSettings`: the merged descriptor; the active platform's
   table overrides `[texture]` and `[tileset]`, which override defaults.
@@ -43,8 +43,8 @@ Package: `acacia-tilemap`. Zone: tooling.
    zlib, gzip or zstd compressed) and checked by `validate_supported_map`.
 2. Each embedded or external tileset is emitted under subasset keys named
    by its first GID, with a fixed texture baseline.
-3. Each tile layer is split by tileset: one `TileData` per layer and
-   tileset pair that has cells, keeping Tiled's flip flags in `TileCell`.
+3. Each tile layer is split by tileset: one `TileData2D` per layer and
+   tileset pair that has cells, keeping Tiled's flip flags in `TileCell2D`.
 4. The primary output is a packed node file: a root, one `Tilemap2D` child
    per tile layer slice, and one child per object, with a `Collider2D` for
    boxes, circles, polygons and polylines.

@@ -7,7 +7,8 @@ use glam::{IVec2, UVec2, Vec2};
 
 use super::{register_components, tilemap_navigation_sources_system};
 use crate::{
-    Projection, TileCell, TileCollision, TileData, TileDef, TileNavigation, TileNavigationShape, Tilemap2D, Tileset,
+    Projection, TileCell2D, TileCollision, TileData2D, TileDef2D, TileNavigation, TileNavigationShape, Tilemap2D,
+    Tileset2D,
 };
 
 fn world() -> World {
@@ -18,8 +19,8 @@ fn world() -> World {
     world
 }
 
-fn full(area: u8) -> TileDef {
-    let mut def = TileDef::from_rect(Aabb2D::new(Vec2::ZERO, Vec2::splat(16.0)));
+fn full(area: u8) -> TileDef2D {
+    let mut def = TileDef2D::from_rect(Aabb2D::new(Vec2::ZERO, Vec2::splat(16.0)));
     def.navigation = Some(TileNavigation {
         area,
         shape: TileNavigationShape::Full,
@@ -27,19 +28,19 @@ fn full(area: u8) -> TileDef {
     def
 }
 
-fn tileset(defs: Vec<TileDef>, tile_size: UVec2) -> Tileset {
-    Tileset {
+fn tileset(defs: Vec<TileDef2D>, tile_size: UVec2) -> Tileset2D {
+    Tileset2D {
         atlas: Handle::<TextureAtlas>::new(AssetId::new()),
         tile_size,
         tiles: defs,
     }
 }
 
-fn spawn(world: &mut World, bounds: RectInt, cells: Vec<TileCell>, defs: Vec<TileDef>, tile_size: UVec2) -> Entity {
-    let handle = Handle::<Tileset>::new(AssetId::new());
+fn spawn(world: &mut World, bounds: RectInt, cells: Vec<TileCell2D>, defs: Vec<TileDef2D>, tile_size: UVec2) -> Entity {
+    let handle = Handle::<Tileset2D>::new(AssetId::new());
     handle.set_loading();
     handle.set_loaded(tileset(defs, tile_size));
-    let map = Tilemap2D::with_tiles(handle, Handle::<TileData>::new(AssetId::new()), bounds, 0, 0, cells).unwrap();
+    let map = Tilemap2D::with_tiles(handle, Handle::<TileData2D>::new(AssetId::new()), bounds, 0, 0, cells).unwrap();
     let entity = world.spawn();
     world.add_component(entity, map);
     entity
@@ -55,14 +56,14 @@ fn a_full_32_by_32_map_produces_one_quad_and_areas_merge_separately() {
     let large = spawn(
         &mut world,
         RectInt::new(IVec2::ZERO, IVec2::splat(32)),
-        vec![TileCell::new(0); 1024],
+        vec![TileCell2D::new(0); 1024],
         vec![full(3)],
         UVec2::splat(16),
     );
     let areas = spawn(
         &mut world,
         RectInt::new(IVec2::new(-2, 3), IVec2::new(2, 1)),
-        vec![TileCell::new(0), TileCell::new(1)],
+        vec![TileCell2D::new(0), TileCell2D::new(1)],
         vec![full(3), full(5)],
         UVec2::splat(16),
     );
@@ -113,7 +114,7 @@ fn custom_navigation_and_collision_use_cell_flips_and_pixel_coordinates() {
     let entity = spawn(
         &mut world,
         RectInt::new(IVec2::new(1, 2), IVec2::ONE),
-        vec![TileCell::transformed(0, true, false, true)],
+        vec![TileCell2D::transformed(0, true, false, true)],
         vec![def],
         UVec2::new(16, 8),
     );
@@ -134,7 +135,7 @@ fn isometric_full_tiles_and_collisions_use_the_same_diamond() {
     let entity = spawn(
         &mut world,
         RectInt::new(IVec2::new(-2, 1), IVec2::ONE),
-        vec![TileCell::new(0)],
+        vec![TileCell2D::new(0)],
         vec![def],
         UVec2::new(16, 8),
     );
@@ -160,7 +161,7 @@ fn tile_asset_projection_and_scale_changes_replace_sources_and_missing_assets_cl
     let entity = spawn(
         &mut world,
         RectInt::new(IVec2::ZERO, IVec2::ONE),
-        vec![TileCell::new(0)],
+        vec![TileCell2D::new(0)],
         vec![full(3)],
         UVec2::splat(16),
     );
@@ -168,14 +169,14 @@ fn tile_asset_projection_and_scale_changes_replace_sources_and_missing_assets_cl
     world
         .get_component_mut::<Tilemap2D>(entity)
         .unwrap()
-        .set_tile(IVec2::ZERO, TileCell::EMPTY)
+        .set_tile(IVec2::ZERO, TileCell2D::EMPTY)
         .unwrap();
     tilemap_navigation_sources_system(&mut world);
     assert!(source(&world, entity).outlines.is_empty());
     world
         .get_component_mut::<Tilemap2D>(entity)
         .unwrap()
-        .set_tile(IVec2::ZERO, TileCell::new(0))
+        .set_tile(IVec2::ZERO, TileCell2D::new(0))
         .unwrap();
     let handle = world.get_component::<Tilemap2D>(entity).unwrap().tileset().clone();
     assert!(handle.reload_with(tileset(vec![full(5)], UVec2::splat(32))));
@@ -213,7 +214,7 @@ fn inactive_removed_and_disabled_tilemaps_leave_no_owned_source() {
     let entity = spawn(
         &mut world,
         RectInt::new(IVec2::ZERO, IVec2::ONE),
-        vec![TileCell::new(0)],
+        vec![TileCell2D::new(0)],
         vec![full(0)],
         UVec2::splat(16),
     );

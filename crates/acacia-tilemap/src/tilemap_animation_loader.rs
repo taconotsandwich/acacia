@@ -5,8 +5,8 @@ use acacia_loader::error::AssetError;
 use acacia_loader::loader::{AssetLoader, LoadContext};
 use serde::{Deserialize, Serialize};
 
-use crate::TileData;
-use crate::tilemap_animation::{AnimationClip, TilemapAnimationFrame};
+use crate::TileData2D;
+use crate::tilemap_animation::{TilemapAnimationClip, TilemapAnimationFrame};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -26,9 +26,9 @@ pub struct StoredAnimationClip {
 pub struct AnimationClipLoader;
 
 impl AssetLoader for AnimationClipLoader {
-    type Asset = AnimationClip;
+    type Asset = TilemapAnimationClip;
 
-    fn load(&self, bytes: &[u8], ctx: &mut LoadContext) -> Result<AnimationClip, AssetError> {
+    fn load(&self, bytes: &[u8], ctx: &mut LoadContext) -> Result<TilemapAnimationClip, AssetError> {
         let value =
             acacia_binary::binary_value::decode(bytes).map_err(|error| AssetError::Deserialize(error.to_string()))?;
         let stored: StoredAnimationClip =
@@ -37,10 +37,10 @@ impl AssetLoader for AnimationClipLoader {
         let mut frame_durations = Vec::with_capacity(stored.frames.len());
         for frame in stored.frames {
             ctx.add_dependency(frame.tile_data);
-            frames.push(TilemapAnimationFrame::new(Handle::<TileData>::new(frame.tile_data)));
+            frames.push(TilemapAnimationFrame::new(Handle::<TileData2D>::new(frame.tile_data)));
             frame_durations.push(frame.duration);
         }
-        AnimationClip::new(frames, frame_durations, stored.repeat_count, stored.direction)
+        TilemapAnimationClip::new(frames, frame_durations, stored.repeat_count, stored.direction)
             .map_err(|error| AssetError::Deserialize(error.to_string()))
     }
 

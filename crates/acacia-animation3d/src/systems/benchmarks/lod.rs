@@ -6,7 +6,7 @@ use acacia_curve::{Curve, CurveInterpolation, CurveKey};
 use acacia_loader::AssetServer;
 use glam::{Mat4, Quat, Vec3};
 
-use crate::clip::{AnimationClip3D, BoneTrack, LoopMode};
+use crate::clip::{AnimationClip, BoneTrack, LoopMode};
 use crate::components::{Animator3D, PoseOutput};
 use crate::graph::node::{AnimationGraph, GraphNode};
 use crate::graph::parameter::ParameterLayout;
@@ -73,7 +73,7 @@ pub(in crate::systems) fn workload(bones: u16) -> (Skeleton, AnimationGraph, Ass
     let mut server = server(&skeleton, id);
     let mut clips = Vec::new();
     for direction in [1.0, -1.0] {
-        let mut clip = AnimationClip3D::new(id, 2.0, 30.0);
+        let mut clip = AnimationClip::new(id, 2.0, 30.0);
         clip.loop_mode = LoopMode::Loop;
         for bone in 0..bones {
             clip.tracks.resident_mut().unwrap().bones.push(BoneTrack {

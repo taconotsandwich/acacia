@@ -1,4 +1,4 @@
-// Batch 2: AnimationClip3D, BoneTrack, LoopMode, AdditiveMode
+// Batch 2: AnimationClip, BoneTrack, LoopMode, AdditiveMode
 
 use serde::{Deserialize, Serialize};
 
@@ -248,7 +248,7 @@ fn repeat_transform_positive(transform: RootMotionTransform, count: u64) -> Root
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct AnimationClip3D {
+pub struct AnimationClip {
     magic: u32,
     version: u16,
     pub skeleton_id: AssetId,
@@ -262,18 +262,18 @@ pub struct AnimationClip3D {
     pub loop_mode: LoopMode,
 }
 
-impl acacia_core::Resource for AnimationClip3D {}
-impl acacia_core::Asset for AnimationClip3D {
+impl acacia_core::Resource for AnimationClip {}
+impl acacia_core::Asset for AnimationClip {
     const TYPE_NAME: &'static str = "acacia.animation3d.animationclip3d";
 }
 
 pub struct AnimationClipLoader3D;
 
 impl AssetLoader for AnimationClipLoader3D {
-    type Asset = AnimationClip3D;
+    type Asset = AnimationClip;
 
-    fn load(&self, bytes: &[u8], _ctx: &mut LoadContext) -> Result<AnimationClip3D, AssetError> {
-        let clip: AnimationClip3D =
+    fn load(&self, bytes: &[u8], _ctx: &mut LoadContext) -> Result<AnimationClip, AssetError> {
+        let clip: AnimationClip =
             crate::asset_codec::decode(bytes).map_err(|err| AssetError::Deserialize(err.to_string()))?;
         clip.validate_tracks()
             .map_err(|err| AssetError::Deserialize(err.to_string()))?;
@@ -285,7 +285,7 @@ impl AssetLoader for AnimationClipLoader3D {
     }
 }
 
-impl AnimationClip3D {
+impl AnimationClip {
     pub fn root_motion_delta(&self, previous: f32, cursor: f32) -> crate::root_motion::RootMotionDelta {
         let Some(root) = &self.root_motion else {
             return crate::root_motion::RootMotionDelta::default();

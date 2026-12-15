@@ -374,7 +374,7 @@ fn paste_hole_mask_short_snapshot_is_noop() {
 #[test]
 fn tile_sample_data_borrows_tile_buffers() {
     use acacia_core::HeightmapFormat;
-    let tile = crate::data::TileData {
+    let tile = crate::data::TerrainTileData {
         coord: UVec2::ZERO,
         heightmap: vec![0xFFu8; 17 * 17 * 2],
         heightmap_mips: Vec::new(),

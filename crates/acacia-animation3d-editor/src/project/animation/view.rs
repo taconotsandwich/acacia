@@ -368,7 +368,7 @@ fn selected_animation_node_view(state: &EditorState, project_dir: &Path) -> Opti
 }
 
 /// Parse the active selection into an [`AnimationPanelView`]. Direct
-/// `SpriteAnimationClip`/`AnimationClip3D` asset selection opens the clip asset;
+/// `SpriteAnimationClip`/`AnimationClip` asset selection opens the clip asset;
 /// selected world nodes with an explicit `Animator2D.Clip` binding open the
 /// bound `SpriteAnimationClip` in node context.
 pub(crate) fn selected_animation_view(state: &EditorState) -> Option<AnimationPanelView> {

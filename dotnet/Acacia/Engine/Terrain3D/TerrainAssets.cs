@@ -12,9 +12,9 @@ public sealed class TerrainDataAsset : Asset;
 
 /// <summary>
 /// A terrain tile's baked data. Carries no managed API: it exists so a field
-/// can be typed <c>AssetRef&lt;TileDataAsset&gt;</c> and the editor's asset
+/// can be typed <c>AssetRef&lt;TerrainTileDataAsset&gt;</c> and the editor's asset
 /// picker can filter on the engine type.
 /// </summary>
 [AssetCatalogType("acacia.terrain.tiledata")]
-public sealed class TileDataAsset : Asset;
+public sealed class TerrainTileDataAsset : Asset;
 #endif

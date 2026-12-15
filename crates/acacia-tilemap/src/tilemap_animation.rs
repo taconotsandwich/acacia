@@ -8,21 +8,21 @@ use acacia_ecs::system::param::{Query, Res};
 use acacia_ecs::{Active, Component, ComponentClone};
 use acacia_loader::Handle;
 
-use crate::{TileData, Tilemap2D};
+use crate::{TileData2D, Tilemap2D};
 
 /// One frame of an animated tilemap: the tile-data asset it shows, which
 /// carries the frame's own cell bounds.
 #[derive(Debug, Clone)]
 pub struct TilemapAnimationFrame {
-    tile_data: Handle<TileData>,
+    tile_data: Handle<TileData2D>,
 }
 
 impl TilemapAnimationFrame {
-    pub fn new(tile_data: Handle<TileData>) -> Self {
+    pub fn new(tile_data: Handle<TileData2D>) -> Self {
         Self { tile_data }
     }
 
-    pub fn tile_data(&self) -> &Handle<TileData> {
+    pub fn tile_data(&self) -> &Handle<TileData2D> {
         &self.tile_data
     }
 }
@@ -38,15 +38,18 @@ pub enum AnimationClipError {
 impl std::fmt::Display for AnimationClipError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::Empty => f.write_str("AnimationClip must contain at least one frame"),
+            Self::Empty => f.write_str("TilemapAnimationClip must contain at least one frame"),
             Self::DurationCountMismatch { frames, durations } => {
-                write!(f, "AnimationClip has {frames} frames but {durations} frame durations")
+                write!(
+                    f,
+                    "TilemapAnimationClip has {frames} frames but {durations} frame durations"
+                )
             }
             Self::InvalidDuration { frame, duration } => write!(
                 f,
-                "AnimationClip frame {frame} duration must be finite and greater than zero, got {duration}"
+                "TilemapAnimationClip frame {frame} duration must be finite and greater than zero, got {duration}"
             ),
-            Self::DurationOverflow => f.write_str("AnimationClip playback duration must be finite"),
+            Self::DurationOverflow => f.write_str("TilemapAnimationClip playback duration must be finite"),
         }
     }
 }
@@ -54,14 +57,14 @@ impl std::fmt::Display for AnimationClipError {
 impl std::error::Error for AnimationClipError {}
 
 #[derive(Debug, Clone)]
-pub struct AnimationClip {
+pub struct TilemapAnimationClip {
     frames: Vec<TilemapAnimationFrame>,
     frame_offsets: Vec<f32>,
     repeat_count: u32,
     direction: PlaybackDirection,
 }
 
-impl AnimationClip {
+impl TilemapAnimationClip {
     pub fn new(
         frames: Vec<TilemapAnimationFrame>,
         frame_durations: Vec<f32>,
@@ -138,14 +141,14 @@ impl AnimationClip {
     }
 }
 
-impl Resource for AnimationClip {}
-impl Asset for AnimationClip {
+impl Resource for TilemapAnimationClip {}
+impl Asset for TilemapAnimationClip {
     const TYPE_NAME: &'static str = "acacia.tilemap.animationclip";
 }
 
 #[derive(Debug, Clone)]
 pub struct TilemapAnimator {
-    clip: Handle<AnimationClip>,
+    clip: Handle<TilemapAnimationClip>,
     time: f32,
     speed: f32,
     autoplay: bool,
@@ -162,7 +165,7 @@ impl Component for TilemapAnimator {
 }
 
 impl TilemapAnimator {
-    pub fn new(clip: Handle<AnimationClip>) -> Self {
+    pub fn new(clip: Handle<TilemapAnimationClip>) -> Self {
         Self {
             clip,
             time: 0.0,
@@ -173,7 +176,7 @@ impl TilemapAnimator {
         }
     }
 
-    pub fn play(&mut self, clip: Handle<AnimationClip>) {
+    pub fn play(&mut self, clip: Handle<TilemapAnimationClip>) {
         self.clip = clip;
         self.time = 0.0;
         self.playing = true;
@@ -202,7 +205,7 @@ impl TilemapAnimator {
         self.playing = autoplay;
     }
 
-    pub fn clip(&self) -> &Handle<AnimationClip> {
+    pub fn clip(&self) -> &Handle<TilemapAnimationClip> {
         &self.clip
     }
 
@@ -230,7 +233,7 @@ impl TilemapAnimator {
         self.clip.get().map(|clip| clip.frame_at(self.time))
     }
 
-    fn advance(&mut self, clip: &AnimationClip, dt: f32) {
+    fn advance(&mut self, clip: &TilemapAnimationClip, dt: f32) {
         let _ = clip.timing().advance(
             ClipPlaybackCursor {
                 time: &mut self.time,
@@ -259,7 +262,7 @@ pub fn tilemap_animator_tick_system(
     }
 }
 
-fn apply_selected_frame(animator: &TilemapAnimator, clip: &AnimationClip, tilemap: &mut Tilemap2D) {
+fn apply_selected_frame(animator: &TilemapAnimator, clip: &TilemapAnimationClip, tilemap: &mut Tilemap2D) {
     let frame = &clip.frames[clip.frame_at(animator.time)];
     tilemap.set_tile_data_frame(frame.tile_data.clone());
 }

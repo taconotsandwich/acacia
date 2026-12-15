@@ -13,8 +13,8 @@ fn descriptor_round_trips() {
     let tile_data_id = AssetId::new();
     let e = world.spawn();
     let m = Tilemap2D::empty(
-        Handle::<Tileset>::new(tileset_id),
-        Handle::<TileData>::new(tile_data_id),
+        Handle::<Tileset2D>::new(tileset_id),
+        Handle::<TileData2D>::new(tile_data_id),
         RectInt::new(IVec2::new(-4, 2), IVec2::new(64, 32)),
         2,
         -3,
@@ -53,8 +53,8 @@ fn projection_round_trips_orthogonal_and_isometric() {
 
         let e = world.spawn();
         let m = Tilemap2D::empty(
-            Handle::<Tileset>::new(AssetId::new()),
-            Handle::<TileData>::new(AssetId::new()),
+            Handle::<Tileset2D>::new(AssetId::new()),
+            Handle::<TileData2D>::new(AssetId::new()),
             RectInt::new(IVec2::ZERO, IVec2::new(8, 8)),
             0,
             0,

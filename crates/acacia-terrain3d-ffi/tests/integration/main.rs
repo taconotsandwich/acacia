@@ -7,7 +7,7 @@
 //! crate declares.
 //!
 //! The target requires `authoring` because the completeness scan is textual:
-//! the `acacia_terrain_editor_*` exports are in this crate's sources whether or
+//! the `acacia_terrain3d_editor_*` exports are in this crate's sources whether or
 //! not they are compiled, so only the configuration that compiles all of them
 //! can prove the table complete.
 
@@ -23,8 +23,8 @@ use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::{FfiEntity, StatusCode};
 use acacia_terrain::{
-    HoleMask, MAX_LAYERS, StreamingConfig, Terrain3D, TerrainData, TerrainGpuReleaseQueue, TerrainTile, TexelRect,
-    TileData, TileState, write_heights_region,
+    HoleMask, MAX_LAYERS, StreamingConfig, Terrain3D, TerrainData, TerrainGpuReleaseQueue, TerrainTile,
+    TerrainTileData, TexelRect, TileState, write_heights_region,
 };
 use acacia_terrain3d_ffi::ffi_types::FfiTerrainPhysics;
 use acacia_terrain3d_ffi::ffi_types::FfiTerrainSettings;
@@ -56,7 +56,7 @@ fn flat_terrain_data() -> TerrainData {
     }
 }
 
-fn flat_tile() -> TileData {
+fn flat_tile() -> TerrainTileData {
     // 4x4 R16Unorm heightmap, all texels = 32_768 = 0x8000 ->
     // normalised value 0.5 -> world height ~ 50.0 (midpoint of
     // height_range = (0, 100)).
@@ -64,7 +64,7 @@ fn flat_tile() -> TileData {
     for _ in 0..16 {
         bytes.extend_from_slice(&0x8000u16.to_le_bytes());
     }
-    TileData {
+    TerrainTileData {
         coord: UVec2::ZERO,
         heightmap: bytes,
         heightmap_mips: Vec::new(),
@@ -107,7 +107,7 @@ fn spawn_terrain(world: &mut World) -> Entity {
 
 fn spawn_active_tile(world: &mut World, parent: Entity) {
     let child = world.spawn();
-    let tile_handle = Handle::<TileData>::new(AssetId::new());
+    let tile_handle = Handle::<TerrainTileData>::new(AssetId::new());
     tile_handle.set_loading();
     tile_handle.set_loaded(flat_tile());
     world.add_component(
@@ -157,7 +157,7 @@ fn with_scoped_world<R>(world: &mut World, test: impl FnOnce() -> R) -> R {
 
 fn sample_height_value(entity: FfiEntity, world_x: f32, world_z: f32) -> Result<f32, StatusCode> {
     let mut height = Slot::new(f32::NAN);
-    match acacia_terrain_try_sample_height(entity, world_x, world_z, height.out()) {
+    match acacia_terrain3d_try_sample_height(entity, world_x, world_z, height.out()) {
         StatusCode::Ok => Ok(height.get()),
         other => Err(other),
     }
@@ -225,7 +225,7 @@ fn create_scripted_tile(entity: FfiEntity, resolution: u32) {
     // SAFETY: `heights` holds the floats the call names; both empty channels
     // are null with a zero length.
     let status = unsafe {
-        acacia_terrain_create_tile(
+        acacia_terrain3d_create_tile(
             entity,
             0,
             0,

@@ -17,7 +17,7 @@ use glam::UVec2;
 /// `InvalidHandle` (no script-created tile at the cell), `InternalError`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_terrain_release_tile(entity: FfiEntity, x: u32, y: u32) -> StatusCode {
+pub extern "C" fn acacia_terrain3d_release_tile(entity: FfiEntity, x: u32, y: u32) -> StatusCode {
     with_world_mut(|world| {
         let e = acacia_core::Entity::from(entity);
         if !world.is_alive(e) {
@@ -42,7 +42,7 @@ pub extern "C" fn acacia_terrain_release_tile(entity: FfiEntity, x: u32, y: u32)
             return StatusCode::InvalidHandle;
         };
         if !tile.scripted {
-            set_last_error("acacia_terrain_release_tile only evicts script-created tiles");
+            set_last_error("acacia_terrain3d_release_tile only evicts script-created tiles");
             return StatusCode::InvalidHandle;
         }
         if let Some(queue) = world.get_resource_mut::<TerrainGpuReleaseQueue>() {
@@ -74,7 +74,7 @@ pub extern "C" fn acacia_terrain_release_tile(entity: FfiEntity, x: u32, y: u32)
 /// out pointer), `InternalError`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_terrain_get_tile_state(
+pub extern "C" fn acacia_terrain3d_get_tile_state(
     entity: FfiEntity,
     x: u32,
     y: u32,

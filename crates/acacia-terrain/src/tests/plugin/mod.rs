@@ -99,7 +99,7 @@ fn plugin_registers_tile_loader() {
     // Empty tile blob is invalid input, but reaching
     // `AssetError::Deserialize` proves the loader was invoked
     // (vs. `AssetError::NoLoader`).
-    let bad = server.load_from_bytes::<crate::data::TileData>(AssetId::new(), &[]);
+    let bad = server.load_from_bytes::<crate::data::TerrainTileData>(AssetId::new(), &[]);
     assert!(matches!(bad.state(), acacia_core::AssetState::Failed));
     let err = bad.error().expect("loader returned an error");
     assert!(

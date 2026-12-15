@@ -13,7 +13,7 @@ use acacia_core::{Asset, AssetId, Resource};
 use acacia_ecs::{IncludeInactive, World};
 use acacia_loader::{ArtifactReader, AssetError, AssetLoader, AssetServer, Handle, LoadContext};
 
-use crate::clip::AnimationClip3D;
+use crate::clip::AnimationClip;
 use crate::components::{Animator3D, PoseOutput, SkeletonRef, SkinRef};
 use crate::graph::descriptor::AnimationGraphLoader;
 use crate::morph::{MorphTargetLoader, MorphTargetRef, MorphWeights};
@@ -206,18 +206,18 @@ fn sync_animation_assets(
         let Some(bytes) = artifacts.read(id) else {
             if seeded_clips.ids.contains(&id) {
                 server.release(id);
-            } else if server.get_handle::<AnimationClip3D>(id).is_none() {
+            } else if server.get_handle::<AnimationClip>(id).is_none() {
                 seeded_clips.ids.insert(id);
             }
             continue;
         };
         let was_seeded = seeded_clips.ids.contains(&id);
-        let handle = match server.get_handle::<AnimationClip3D>(id) {
+        let handle = match server.get_handle::<AnimationClip>(id) {
             Some(existing) => {
                 if was_seeded {
                     server.release(id);
                     seeded_clips.ids.insert(id);
-                    server.load_from_bytes::<AnimationClip3D>(id, &bytes)
+                    server.load_from_bytes::<AnimationClip>(id, &bytes)
                 } else if existing.state() == AssetState::Loaded {
                     if let Err(error) = server.perform_reload(id, &bytes) {
                         report_undecodable(artifacts, id, &error);
@@ -230,7 +230,7 @@ fn sync_animation_assets(
             }
             _ => {
                 seeded_clips.ids.insert(id);
-                server.load_from_bytes::<AnimationClip3D>(id, &bytes)
+                server.load_from_bytes::<AnimationClip>(id, &bytes)
             }
         };
         if handle.state() == AssetState::Loaded {

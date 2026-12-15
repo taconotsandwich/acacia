@@ -268,7 +268,7 @@ where
 /// `tile_splatmap_lookup` returns a slice of splatmap chunk bytes
 /// (one chunk = 4 layer weights packed RGBA) plus the splatmap
 /// resolution; callers (typically the FFI) collect this from
-/// [`crate::TileData::splatmaps`].
+/// [`crate::TerrainTileData::splatmaps`].
 pub fn try_sample_splat_world_xz<'a, F>(
     grid_size: UVec2,
     tile_world_size: f32,
@@ -327,7 +327,7 @@ where
 
 /// Per-tile splatmap view passed back from the `tile_splatmap_lookup`
 /// closure in [`try_sample_splat_world_xz`]. The chunks borrow directly
-/// from [`crate::data::TileData::splatmaps`] (a
+/// from [`crate::data::TerrainTileData::splatmaps`] (a
 /// `Vec<Vec<u8>>`), so callers can pass `&tile.splatmaps[..]`
 /// without copying.
 #[derive(Debug, Clone, Copy)]

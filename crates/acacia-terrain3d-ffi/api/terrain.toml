@@ -1,5 +1,5 @@
 [[functions]]
-name = "acacia_terrain_try_sample_height"
+name = "acacia_terrain3d_try_sample_height"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -10,7 +10,7 @@ params = [
 doc = "Try to sample terrain height at a world-space XZ position."
 
 [[functions]]
-name = "acacia_terrain_is_hole"
+name = "acacia_terrain3d_is_hole"
 returns = "i32"
 params = [
     { name = "entity", type = "Entity" },
@@ -20,7 +20,7 @@ params = [
 doc = "Probe whether a world-space XZ position is a terrain hole."
 
 [[functions]]
-name = "acacia_terrain_sample_normal"
+name = "acacia_terrain3d_sample_normal"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -33,7 +33,7 @@ params = [
 doc = "Sample the terrain surface normal at a world-space XZ position."
 
 [[functions]]
-name = "acacia_terrain_sample_splat"
+name = "acacia_terrain3d_sample_splat"
 returns = "i32"
 params = [
     { name = "entity", type = "Entity" },
@@ -45,7 +45,7 @@ params = [
 doc = "Sample terrain splat weights at a world-space XZ position."
 
 [[functions]]
-name = "acacia_terrain_raycast"
+name = "acacia_terrain3d_raycast"
 returns = "i32"
 params = [
     { name = "entity", type = "Entity" },
@@ -68,7 +68,7 @@ params = [
 doc = "Raycast against terrain and write hit position, normal, and distance."
 
 [[functions]]
-name = "acacia_terrain_get_height_range"
+name = "acacia_terrain3d_get_height_range"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -78,7 +78,7 @@ params = [
 doc = "Read the terrain height range."
 
 [[functions]]
-name = "acacia_terrain_get_grid_size"
+name = "acacia_terrain3d_get_grid_size"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -88,7 +88,7 @@ params = [
 doc = "Read the terrain grid size."
 
 [[functions]]
-name = "acacia_terrain_get_resolutions"
+name = "acacia_terrain3d_get_resolutions"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -98,7 +98,7 @@ params = [
 doc = "Read the terrain heightmap and splatmap resolutions."
 
 [[functions]]
-name = "acacia_terrain_get_layer_count"
+name = "acacia_terrain3d_get_layer_count"
 returns = "i32"
 params = [
     { name = "entity", type = "Entity" },
@@ -106,7 +106,7 @@ params = [
 doc = "Read the terrain layer count."
 
 [[functions]]
-name = "acacia_terrain_get_tile_world_size"
+name = "acacia_terrain3d_get_tile_world_size"
 returns = "f32"
 params = [
     { name = "entity", type = "Entity" },
@@ -129,7 +129,7 @@ fields = [
 ]
 
 [[functions]]
-name = "acacia_terrain_get_physics"
+name = "acacia_terrain3d_get_physics"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -158,7 +158,7 @@ fields = [
 ]
 
 [[functions]]
-name = "acacia_terrain_get_settings"
+name = "acacia_terrain3d_get_settings"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -167,7 +167,7 @@ params = [
 doc = "Read the Terrain3D clipmap, collision and streaming settings."
 
 [[functions]]
-name = "acacia_terrain_set_settings"
+name = "acacia_terrain3d_set_settings"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -176,7 +176,7 @@ params = [
 doc = "Write the Terrain3D clipmap, collision and streaming settings."
 
 [[functions]]
-name = "acacia_terrain_editor_set_height"
+name = "acacia_terrain3d_editor_set_height"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -189,7 +189,7 @@ params = [
 doc = "Set terrain height inside an editor brush footprint."
 
 [[functions]]
-name = "acacia_terrain_editor_add_height"
+name = "acacia_terrain3d_editor_add_height"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -202,7 +202,7 @@ params = [
 doc = "Add terrain height inside an editor brush footprint."
 
 [[functions]]
-name = "acacia_terrain_editor_smooth"
+name = "acacia_terrain3d_editor_smooth"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -215,7 +215,7 @@ params = [
 doc = "Smooth terrain height inside an editor brush footprint."
 
 [[functions]]
-name = "acacia_terrain_editor_flatten"
+name = "acacia_terrain3d_editor_flatten"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -228,7 +228,7 @@ params = [
 doc = "Flatten terrain inside an editor brush footprint."
 
 [[functions]]
-name = "acacia_terrain_editor_paint"
+name = "acacia_terrain3d_editor_paint"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -242,7 +242,7 @@ params = [
 doc = "Paint a terrain splat layer inside an editor brush footprint."
 
 [[functions]]
-name = "acacia_terrain_editor_set_hole"
+name = "acacia_terrain3d_editor_set_hole"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -263,7 +263,7 @@ doc = "Set or clear terrain hole bits inside an editor brush footprint."
 # -------------------------------------------------------------------------
 
 [[functions]]
-name = "acacia_terrain_create_tile"
+name = "acacia_terrain3d_create_tile"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -279,7 +279,7 @@ params = [
 doc = "Fill an empty terrain grid cell with caller-supplied tile content; the new tile becomes resident immediately. Returns AlreadyExists if the cell is occupied."
 
 [[functions]]
-name = "acacia_terrain_update_tile"
+name = "acacia_terrain3d_update_tile"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -295,7 +295,7 @@ params = [
 doc = "Whole-tile replace of a resident tile's content. Returns InvalidHandle if the tile is not resident."
 
 [[functions]]
-name = "acacia_terrain_write_heights"
+name = "acacia_terrain3d_write_heights"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -311,7 +311,7 @@ params = [
 doc = "Write a sub-rectangle of world-space heights into a resident tile's heightmap, row-major."
 
 [[functions]]
-name = "acacia_terrain_read_heights"
+name = "acacia_terrain3d_read_heights"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -327,7 +327,7 @@ params = [
 doc = "Read a sub-rectangle of a resident tile's heightmap into the caller's buffer as world-space floats, row-major."
 
 [[functions]]
-name = "acacia_terrain_release_tile"
+name = "acacia_terrain3d_release_tile"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -337,7 +337,7 @@ params = [
 doc = "Evict a script-created tile: drop its CPU data, release its GPU slot, remove its collider. Returns InvalidHandle for a streamed tile or an empty cell."
 
 [[functions]]
-name = "acacia_terrain_get_tile_state"
+name = "acacia_terrain3d_get_tile_state"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },

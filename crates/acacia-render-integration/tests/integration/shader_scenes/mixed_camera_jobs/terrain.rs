@@ -20,7 +20,7 @@ use acacia_shader::ShaderVariantSet;
 use acacia_terrain::tile_loader::derived::rebuild_derived_tile_data;
 use acacia_terrain::{
     HoleMask, MAX_BASE_RESOLUTION, StreamingConfig, Terrain3D, TerrainData, TerrainDebugSettings,
-    TerrainRenderPlugin3D, TerrainTile, TileData, TileState,
+    TerrainRenderPlugin3D, TerrainTile, TerrainTileData, TileState,
 };
 use glam::{Quat, UVec2, Vec2, Vec3};
 
@@ -60,7 +60,7 @@ pub(super) fn add_terrain(app: &mut App, clipmap_base_resolution: u32, patches: 
     for &(centre, height_range) in patches {
         let format = HeightmapFormat::R16Unorm;
         // Every height halfway up the range.
-        let mut tile = TileData {
+        let mut tile = TerrainTileData {
             coord: UVec2::ZERO,
             heightmap: [0x00, 0x80].repeat((RESOLUTION * RESOLUTION) as usize),
             heightmap_mips: Vec::new(),

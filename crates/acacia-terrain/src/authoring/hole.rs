@@ -19,7 +19,7 @@ use glam::Vec3;
 use crate::authoring::brush::TerrainBrush;
 use crate::authoring::sculpt::{TerrainTool, brush_texel_rect};
 use crate::components::TexelRect;
-use crate::data::{TerrainData, TileData};
+use crate::data::{TerrainData, TerrainTileData};
 
 /// What the [`HoleTool`] should do per affected vertex.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -91,13 +91,13 @@ impl TerrainTool for HoleTool {
         &self,
         brush: &TerrainBrush,
         hit_point: Vec3,
-        tile_data: &mut TileData,
+        tile_data: &mut TerrainTileData,
         terrain: &TerrainData,
         _dt: f32,
     ) -> Option<TexelRect> {
         // Hole mask resolution must match the heightmap resolution
         // (loader validates this); guard defensively anyway so a
-        // hand-built TileData cannot trip an out-of-bounds.
+        // hand-built TerrainTileData cannot trip an out-of-bounds.
         let resolution = terrain.heightmap_resolution;
         if tile_data.hole_mask.resolution() != resolution {
             return None;

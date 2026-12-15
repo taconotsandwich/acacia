@@ -3,7 +3,7 @@ use std::sync::Arc;
 
 use acacia_animation3d::motion_matching::builder::build_database;
 use acacia_animation3d::motion_matching::database::MotionDatabaseLoader;
-use acacia_animation3d::{AnimationClip3D, LoadedClipSource, RetargetMap, Skeleton};
+use acacia_animation3d::{AnimationClip, LoadedClipSource, RetargetMap, Skeleton};
 use acacia_asset::{ImportTarget, ProjectImportStore};
 use acacia_core::{Asset, AssetId};
 use acacia_import::ProjectImportService;
@@ -47,7 +47,7 @@ pub(crate) fn create_motion_database_asset(
     name: &str,
     clip: AssetId,
 ) -> Result<AssetId, MotionDatabaseAuthoringError> {
-    let (path, relative_path, imported): (PathBuf, String, AnimationClip3D) = prepare_animation_draft_creation(
+    let (path, relative_path, imported): (PathBuf, String, AnimationClip) = prepare_animation_draft_creation(
         state,
         service.target(),
         name,
@@ -184,14 +184,14 @@ fn check_clip(
     entry: MotionDatabaseClip,
 ) -> Result<LoadedClipSource<'static>, MotionDatabaseAuthoringError> {
     use MotionDatabaseAuthoringError::Incompatible;
-    let clip: AnimationClip3D = read_imported(state, store, target, entry.clip_id)?;
+    let clip: AnimationClip = read_imported(state, store, target, entry.clip_id)?;
     if clip.tracks.resident().is_err() {
         return Err(Incompatible(format!(
             "clip {} streams its curves in segments; disable streaming on clips baked into a motion database",
             entry.clip_id
         )));
     }
-    load_imported::<AnimationClip3D, _>(state, server, store, target, entry.clip_id, Incompatible)?;
+    load_imported::<AnimationClip, _>(state, server, store, target, entry.clip_id, Incompatible)?;
     let retarget = match entry.retarget {
         Some(retarget) => {
             let map: RetargetMap = read_imported(state, store, target, retarget.map)?;

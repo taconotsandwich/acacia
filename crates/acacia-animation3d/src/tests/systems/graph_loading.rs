@@ -58,7 +58,7 @@ fn test_animation_evaluate_samples_loaded_clip_asset() {
         let graph_handle = server.load_from_bytes::<AnimationGraph>(graph_id, b"graph");
         assert_eq!(graph_handle.state(), AssetState::Loaded);
         let clip_bytes = crate::asset_codec::encode(&clip).expect("serialize clip");
-        let clip_handle = server.load_from_bytes::<AnimationClip3D>(clip_id, &clip_bytes);
+        let clip_handle = server.load_from_bytes::<AnimationClip>(clip_id, &clip_bytes);
         assert_eq!(clip_handle.state(), AssetState::Loaded);
     }
 
@@ -143,7 +143,7 @@ fn test_animation_evaluate_carries_sample_clip_cursor_across_graph_reload() {
         let graph_handle = server.load_from_bytes::<AnimationGraph>(graph_id, b"graph");
         assert_eq!(graph_handle.state(), AssetState::Loaded);
         let clip_bytes = crate::asset_codec::encode(&clip).expect("serialize clip");
-        let clip_handle = server.load_from_bytes::<AnimationClip3D>(clip_id, &clip_bytes);
+        let clip_handle = server.load_from_bytes::<AnimationClip>(clip_id, &clip_bytes);
         assert_eq!(clip_handle.state(), AssetState::Loaded);
     }
 
@@ -238,7 +238,7 @@ fn test_animation_evaluate_rejects_graph_authored_for_different_skeleton() {
         let graph_handle = server.load_from_bytes::<AnimationGraph>(graph_id, b"graph");
         assert_eq!(graph_handle.state(), AssetState::Loaded);
         let clip_bytes = crate::asset_codec::encode(&clip).expect("serialize clip");
-        let clip_handle = server.load_from_bytes::<AnimationClip3D>(clip_id, &clip_bytes);
+        let clip_handle = server.load_from_bytes::<AnimationClip>(clip_id, &clip_bytes);
         assert_eq!(clip_handle.state(), AssetState::Loaded);
     }
 

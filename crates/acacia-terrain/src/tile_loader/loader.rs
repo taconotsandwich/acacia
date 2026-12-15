@@ -1,7 +1,7 @@
 use acacia_loader::error::AssetError;
 use acacia_loader::loader::{AssetLoader, LoadContext};
 
-use crate::data::TileData;
+use crate::data::TerrainTileData;
 
 use super::payload::{TileBlobError, decode_tile};
 
@@ -14,9 +14,9 @@ impl From<TileBlobError> for AssetError {
 pub struct TileDataLoader;
 
 impl AssetLoader for TileDataLoader {
-    type Asset = TileData;
+    type Asset = TerrainTileData;
 
-    fn load(&self, bytes: &[u8], _ctx: &mut LoadContext) -> Result<TileData, AssetError> {
+    fn load(&self, bytes: &[u8], _ctx: &mut LoadContext) -> Result<TerrainTileData, AssetError> {
         Ok(decode_tile(bytes)?)
     }
 

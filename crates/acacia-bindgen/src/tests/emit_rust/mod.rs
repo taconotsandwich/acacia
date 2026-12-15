@@ -445,16 +445,16 @@ fn transform_2d_gate_does_not_capture_other_2d_entity_exports() {
 #[test]
 fn terrain_editor_exports_require_the_authoring_feature() {
     let editor_names = [
-        "acacia_terrain_editor_add_height",
-        "acacia_terrain_editor_flatten",
-        "acacia_terrain_editor_paint",
-        "acacia_terrain_editor_set_height",
-        "acacia_terrain_editor_set_hole",
-        "acacia_terrain_editor_smooth",
+        "acacia_terrain3d_editor_add_height",
+        "acacia_terrain3d_editor_flatten",
+        "acacia_terrain3d_editor_paint",
+        "acacia_terrain3d_editor_set_height",
+        "acacia_terrain3d_editor_set_hole",
+        "acacia_terrain3d_editor_smooth",
     ];
     let functions = editor_names
         .iter()
-        .chain(["acacia_terrain_try_sample_height"].iter())
+        .chain(["acacia_terrain3d_try_sample_height"].iter())
         .map(|name| format!("[[functions]]\nname = \"{name}\"\nreturns = \"StatusCode\"\n"))
         .collect::<Vec<_>>()
         .join("\n");
@@ -472,12 +472,12 @@ fn terrain_editor_exports_require_the_authoring_feature() {
             "#[cfg(feature = \"internal-terrain-authoring\")]\n    black_box({name} as *const () as usize);"
         )));
     }
-    assert!(output.contains("#[cfg(feature = \"acacia-terrain3d\")]\n        fn acacia_terrain_try_sample_height();"));
     assert!(
-        !output.contains(
-            "#[cfg(feature = \"internal-terrain-authoring\")]\n        fn acacia_terrain_try_sample_height();"
-        )
+        output.contains("#[cfg(feature = \"acacia-terrain3d\")]\n        fn acacia_terrain3d_try_sample_height();")
     );
+    assert!(!output.contains(
+        "#[cfg(feature = \"internal-terrain-authoring\")]\n        fn acacia_terrain3d_try_sample_height();"
+    ));
 }
 
 #[test]

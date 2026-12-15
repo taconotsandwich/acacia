@@ -3,7 +3,7 @@ use super::*;
 use acacia_api_desc::{DescriptorKey, FieldId};
 use acacia_node::file::COMPONENT_FIELDS_FIELD;
 
-fn import_orientation(orientation: &str) -> (String, Vec<TileCell>) {
+fn import_orientation(orientation: &str) -> (String, Vec<TileCell2D>) {
     let source_dir = std::env::temp_dir().join(format!("acacia-tiled-projection-source-{}", AssetId::new()));
     let cache_dir = std::env::temp_dir().join(format!("acacia-tiled-projection-cache-{}", AssetId::new()));
     fs::create_dir_all(&source_dir).expect("create source tempdir");
@@ -101,7 +101,7 @@ fn orthogonal_maps_emit_projection_and_reverse_rows() {
     let (projection, tiles) = import_orientation("orthogonal");
 
     assert_eq!(projection, "Orthogonal");
-    assert_eq!(tiles, [2, 3, 0, 1].map(TileCell::new));
+    assert_eq!(tiles, [2, 3, 0, 1].map(TileCell2D::new));
 }
 
 #[test]
@@ -109,5 +109,5 @@ fn isometric_maps_emit_projection_and_preserve_rows() {
     let (projection, tiles) = import_orientation("isometric");
 
     assert_eq!(projection, "Isometric");
-    assert_eq!(tiles, [0, 1, 2, 3].map(TileCell::new));
+    assert_eq!(tiles, [0, 1, 2, 3].map(TileCell2D::new));
 }

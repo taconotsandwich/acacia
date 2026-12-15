@@ -160,8 +160,8 @@ fn full_api_outputs_after_a_buffer_length_are_one_value() {
         ("acacia_collision_preset_get", "mask"),
         ("acacia_audio_mixer_find_bus", "out"),
         ("acacia_audio_vca_find", "out"),
-        ("acacia_tilemap_tile_property_string", "out_len"),
-        ("acacia_tilemap_tile_property_string", "out_found"),
+        ("acacia_tilemap2d_tile_property_string", "out_len"),
+        ("acacia_tilemap2d_tile_property_string", "out_found"),
         ("acacia_tilemap3d_get_used_cells", "out_count"),
         ("acacia_shape_outline_find_nearest", "out_distance"),
     ] {
@@ -209,7 +209,7 @@ fn full_api_capacity_buffers_cover_their_capacity() {
     for (function, parameter, capacity, element_size) in [
         ("acacia_shadow_caster2d_get", "buf", "cap", 8),
         ("acacia_nav_bake_tiled_copy_bytes", "out_buf", "buf_cap", 1),
-        ("acacia_terrain_sample_splat", "out_weights", "max_weights", 4),
+        ("acacia_terrain3d_sample_splat", "out_weights", "max_weights", 4),
     ] {
         let func = model
             .functions

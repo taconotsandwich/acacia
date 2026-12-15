@@ -273,7 +273,7 @@
     <Compile Include="Animation3D/Tasks/PoseTaskChoices.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D;'))))">
-    <Compile Include="Animation3D/AnimationClip3D.cs" />
+    <Compile Include="Animation3D/AnimationClipAsset.cs" />
     <Compile Include="Animation3D/AnimationClipSource.cs" />
     <Compile Include="Animation3D/AnimationGraph.Binary.cs" />
     <Compile Include="Animation3D/AnimationGraph.BuildersAndAssets.cs" />
@@ -887,7 +887,7 @@
     <Compile Include="Tilemap2D/Tilemap2D.cs" />
     <Compile Include="Enablement/Tilemap2D.g.cs" />
     <Compile Include="Tilemap2D/TilemapAssets.cs" />
-    <Compile Include="Tilemap2D/TileData.cs" />
+    <Compile Include="Tilemap2D/TileData2D.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP3D;'))))">
     <Compile Include="Tilemap3D/CellOrientation.cs" />

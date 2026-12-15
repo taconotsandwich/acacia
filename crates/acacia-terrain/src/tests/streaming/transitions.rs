@@ -258,7 +258,7 @@ fn empty_source_set_unloads_streamed_tiles() {
         .map(|tile| tile.clone())
         .unwrap();
     tile.state = TileState::Active;
-    let handle = Handle::<TileData>::new(AssetId::new());
+    let handle = Handle::<TerrainTileData>::new(AssetId::new());
     handle.set_loading();
     tile.tile_data = Some(handle);
     world.add_component(tile_entity, tile);
@@ -286,7 +286,7 @@ fn streaming_system_unloads_far_active_tile() {
         .map(|tile| tile.clone())
         .unwrap();
     tile.state = TileState::Active;
-    let synthetic = Handle::<TileData>::new(AssetId::new());
+    let synthetic = Handle::<TerrainTileData>::new(AssetId::new());
     synthetic.set_loading();
     tile.tile_data = Some(synthetic);
     world.add_component(tile_entity, tile);
@@ -321,7 +321,7 @@ fn streaming_system_never_unloads_scripted_tile() {
         .unwrap();
     tile.state = TileState::Active;
     tile.scripted = true;
-    let synthetic = Handle::<TileData>::new(AssetId::new());
+    let synthetic = Handle::<TerrainTileData>::new(AssetId::new());
     synthetic.set_loading();
     synthetic.set_loaded(stub_tile_data(tile.coord));
     tile.tile_data = Some(synthetic);

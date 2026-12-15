@@ -1,4 +1,4 @@
-use acacia_animation3d::clip::AnimationClip3D;
+use acacia_animation3d::clip::AnimationClip;
 use acacia_animation3d::components::Animator3D;
 use acacia_animation3d::components::PoseOutput;
 use acacia_animation3d::components::SkeletonRef;
@@ -45,7 +45,7 @@ fn canonical_fragment_hydrates_and_refreshes_animation_subassets() {
         vec![BoneTransform::IDENTITY],
         vec![Mat4::IDENTITY],
     );
-    let clip = AnimationClip3D::new(skeleton_id, 1.0, 30.0);
+    let clip = AnimationClip::new(skeleton_id, 1.0, 30.0);
     let skin = Skin {
         skeleton_id,
         influences: vec![SkinInfluence::default()],
@@ -213,7 +213,7 @@ fn canonical_fragment_hydrates_and_refreshes_animation_subassets() {
         vec![BoneTransform::IDENTITY; 2],
         vec![Mat4::IDENTITY; 2],
     );
-    let replacement_clip = AnimationClip3D::new(skeleton_id, 2.0, 30.0);
+    let replacement_clip = AnimationClip::new(skeleton_id, 2.0, 30.0);
     write_manifest_output(
         project.path(),
         &format!("assets/{skeleton_id}.source"),
@@ -250,7 +250,7 @@ fn canonical_fragment_hydrates_and_refreshes_animation_subassets() {
             .world
             .get_resource::<acacia_loader::AssetServer>()
             .unwrap()
-            .get_handle::<AnimationClip3D>(clip_id)
+            .get_handle::<AnimationClip>(clip_id)
             .unwrap()
             .get()
             .unwrap()

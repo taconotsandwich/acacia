@@ -1,9 +1,9 @@
 use super::*;
-use crate::clip::{AnimationClip3D, BoneTrack};
+use crate::clip::{AnimationClip, BoneTrack};
 use crate::morph::MorphTrack;
 
 pub struct SegmentedClip {
-    pub clip: AnimationClip3D,
+    pub clip: AnimationClip,
     pub segments: Vec<BakedClipSegment>,
 }
 
@@ -13,7 +13,7 @@ pub struct BakedClipSegment {
     pub bytes: Vec<u8>,
 }
 
-impl AnimationClip3D {
+impl AnimationClip {
     /// Split an already compressed clip without re-quantizing keys. Timing,
     /// tags, sync markers, additive reference and root motion remain resident.
     pub fn segmented(&self, owner_id: AssetId, prefix: &str, seconds: f32) -> Result<SegmentedClip, ClipStreamError> {

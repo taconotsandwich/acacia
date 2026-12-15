@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use acacia_animation3d::clip::streaming::{ClipSegment, ClipSegmentLoader};
 use acacia_animation3d::clip_source::{ClipSamplingScratch, LoadedClipSource};
-use acacia_animation3d::{AnimationClip3D, BoneTransform, PoseBuffer, Skeleton};
+use acacia_animation3d::{AnimationClip, BoneTransform, PoseBuffer, Skeleton};
 use acacia_core::AssetId;
 use acacia_loader::{AssetServer, Handle};
 use glam::{Mat4, Vec3};
@@ -97,7 +97,7 @@ impl RetargetPreviewState {
 
 /// An isolated scrub preview. Sampling never advances gameplay clocks or emits events.
 pub struct RetargetMotionPreview {
-    clip: Arc<AnimationClip3D>,
+    clip: Arc<AnimationClip>,
     /// The clip on the skeleton it was authored for, and through the map.
     unmapped: LoadedClipSource<'static>,
     retargeted: LoadedClipSource<'static>,
@@ -123,7 +123,7 @@ impl RetargetMotionPreview {
         document: &RetargetMapDocument,
         source: Skeleton,
         target: Skeleton,
-        clip: AnimationClip3D,
+        clip: AnimationClip,
     ) -> Result<Self, RetargetAuthoringError> {
         if !clip.duration.is_finite() || clip.duration < 0.0 {
             return Err(RetargetAuthoringError::Source(

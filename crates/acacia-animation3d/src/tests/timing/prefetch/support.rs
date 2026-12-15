@@ -10,7 +10,7 @@ use acacia_loader::MemoryProvider;
 /// `owner`. The segmented clip replaces `source` when both are the same asset,
 /// and is loaded as a new clip otherwise.
 pub(super) fn segment(server: &mut AssetServer, source: AssetId, owner: AssetId, seconds: f32) -> SegmentedClip {
-    let handle = server.get_handle::<AnimationClip3D>(source).unwrap();
+    let handle = server.get_handle::<AnimationClip>(source).unwrap();
     let baked = handle.get().unwrap().segmented(owner, "", seconds).unwrap();
     if owner == source {
         assert!(handle.reload_with(baked.clip.clone()));
@@ -52,7 +52,7 @@ pub(super) fn serve<'a>(
 }
 
 pub(super) fn set_loop_mode(server: &AssetServer, clip: AssetId, mode: LoopMode) {
-    let handle = server.get_handle::<AnimationClip3D>(clip).unwrap();
+    let handle = server.get_handle::<AnimationClip>(clip).unwrap();
     let mut value = handle.get().unwrap().as_ref().clone();
     value.loop_mode = mode;
     assert!(handle.reload_with(value));

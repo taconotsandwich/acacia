@@ -1,9 +1,9 @@
-fn small_tile_with_mips() -> TileData {
+fn small_tile_with_mips() -> TerrainTileData {
     let resolution = 8;
     let heightmap: Vec<u8> = (0u8..64)
         .flat_map(|value| [value, value.wrapping_add(0x10)])
         .collect();
-    TileData {
+    TerrainTileData {
         coord: UVec2::new(1, 2),
         heightmap_mips: build_heightmap_mips(
             &heightmap,
@@ -66,7 +66,7 @@ fn encode_rejects_mip_with_wrong_payload_length() {
 fn raw_mip_count_past_maximum_is_rejected() {
     let mut raw = RawTileData::from(small_tile_with_mips());
     raw.heightmap_mips = vec![Vec::new(); MAX_MIP_LEVELS];
-    let error = TileData::try_from(raw).expect_err("mip cap must be enforced");
+    let error = TerrainTileData::try_from(raw).expect_err("mip cap must be enforced");
     assert!(matches!(error, TileBlobError::TooManyMipLevels(17)));
 }
 

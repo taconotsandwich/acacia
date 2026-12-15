@@ -5,13 +5,13 @@ use glam::{IVec2, UVec2, Vec2};
 
 use super::TileAnimations;
 use crate::frame_prep::prepare_tilemap;
-use crate::tile_data::TileCell;
+use crate::tile_data::TileCell2D;
 use crate::tilemap::Tilemap2D;
-use crate::tileset::{TileAnimationFrame, TileDef, Tileset};
+use crate::tileset::{TileAnimationFrame, TileDef2D, Tileset2D};
 
 #[test]
 fn apply_swaps_uv_and_geom_tables_when_animation_advances() {
-    let mut tile0 = TileDef::from_rect(Aabb2D::new(Vec2::ZERO, Vec2::splat(16.0)));
+    let mut tile0 = TileDef2D::from_rect(Aabb2D::new(Vec2::ZERO, Vec2::splat(16.0)));
     tile0.animation = vec![
         TileAnimationFrame {
             tile_id: 0,
@@ -22,8 +22,8 @@ fn apply_swaps_uv_and_geom_tables_when_animation_advances() {
             duration_secs: 0.25,
         },
     ];
-    let tile1 = TileDef::from_rect(Aabb2D::new(Vec2::new(16.0, 0.0), Vec2::new(32.0, 16.0)));
-    let tileset = Tileset {
+    let tile1 = TileDef2D::from_rect(Aabb2D::new(Vec2::new(16.0, 0.0), Vec2::new(32.0, 16.0)));
+    let tileset = Tileset2D {
         atlas: Handle::<TextureAtlas>::new(AssetId::new()),
         tile_size: UVec2::splat(16),
         tiles: vec![tile0, tile1],
@@ -39,7 +39,7 @@ fn apply_swaps_uv_and_geom_tables_when_animation_advances() {
         RectInt::new(IVec2::ZERO, IVec2::ONE),
         0,
         0,
-        vec![TileCell::new(0)],
+        vec![TileCell2D::new(0)],
     )
     .unwrap();
     let mut collected = prepare_tilemap(
@@ -67,7 +67,7 @@ fn apply_swaps_uv_and_geom_tables_when_animation_advances() {
 
 #[test]
 fn apply_rebuilds_cached_tables_when_animation_step_advances_again() {
-    let mut tile0 = TileDef::from_rect(Aabb2D::new(Vec2::ZERO, Vec2::splat(16.0)));
+    let mut tile0 = TileDef2D::from_rect(Aabb2D::new(Vec2::ZERO, Vec2::splat(16.0)));
     tile0.animation = vec![
         TileAnimationFrame {
             tile_id: 0,
@@ -78,8 +78,8 @@ fn apply_rebuilds_cached_tables_when_animation_step_advances_again() {
             duration_secs: 0.25,
         },
     ];
-    let tile1 = TileDef::from_rect(Aabb2D::new(Vec2::new(16.0, 0.0), Vec2::new(32.0, 16.0)));
-    let tileset = Tileset {
+    let tile1 = TileDef2D::from_rect(Aabb2D::new(Vec2::new(16.0, 0.0), Vec2::new(32.0, 16.0)));
+    let tileset = Tileset2D {
         atlas: Handle::<TextureAtlas>::new(AssetId::new()),
         tile_size: UVec2::splat(16),
         tiles: vec![tile0, tile1],
@@ -95,7 +95,7 @@ fn apply_rebuilds_cached_tables_when_animation_step_advances_again() {
         RectInt::new(IVec2::ZERO, IVec2::ONE),
         0,
         0,
-        vec![TileCell::new(0)],
+        vec![TileCell2D::new(0)],
     )
     .unwrap();
     let base = prepare_tilemap(

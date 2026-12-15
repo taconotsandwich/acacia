@@ -2,15 +2,15 @@ use super::*;
 use acacia_core::{AssetId, RectInt};
 use glam::IVec2;
 
-use crate::TileCell;
+use crate::TileCell2D;
 
 fn frame(id: AssetId) -> TilemapAnimationFrame {
     TilemapAnimationFrame::new(Handle::new(id))
 }
 
-fn clip(repeat_count: u32, direction: PlaybackDirection) -> (AnimationClip, [AssetId; 3]) {
+fn clip(repeat_count: u32, direction: PlaybackDirection) -> (TilemapAnimationClip, [AssetId; 3]) {
     let ids = [AssetId::new(), AssetId::new(), AssetId::new()];
-    let clip = AnimationClip::new(
+    let clip = TilemapAnimationClip::new(
         vec![frame(ids[0]), frame(ids[1]), frame(ids[2])],
         vec![0.1, 0.2, 0.3],
         repeat_count,
@@ -23,13 +23,14 @@ fn clip(repeat_count: u32, direction: PlaybackDirection) -> (AnimationClip, [Ass
 #[test]
 fn rejects_empty_and_invalid_frames() {
     assert_eq!(
-        AnimationClip::new(Vec::new(), Vec::new(), 0, PlaybackDirection::Forward,).unwrap_err(),
+        TilemapAnimationClip::new(Vec::new(), Vec::new(), 0, PlaybackDirection::Forward,).unwrap_err(),
         AnimationClipError::Empty
     );
-    let error = AnimationClip::new(vec![frame(AssetId::new())], vec![0.0], 0, PlaybackDirection::Forward).unwrap_err();
+    let error =
+        TilemapAnimationClip::new(vec![frame(AssetId::new())], vec![0.0], 0, PlaybackDirection::Forward).unwrap_err();
     assert!(matches!(error, AnimationClipError::InvalidDuration { frame: 0, .. }));
     assert_eq!(
-        AnimationClip::new(vec![frame(AssetId::new())], Vec::new(), 0, PlaybackDirection::Forward,).unwrap_err(),
+        TilemapAnimationClip::new(vec![frame(AssetId::new())], Vec::new(), 0, PlaybackDirection::Forward,).unwrap_err(),
         AnimationClipError::DurationCountMismatch {
             frames: 1,
             durations: 0,
@@ -57,20 +58,20 @@ fn reverse_and_ping_pong_reverse_start_at_last_frame() {
 #[test]
 fn ping_pong_repeat_counts_are_directional_traversals() {
     let frames = (0..4).map(|_| frame(AssetId::new())).collect();
-    let ping_pong = AnimationClip::new(frames, vec![1.0; 4], 1, PlaybackDirection::PingPong).unwrap();
+    let ping_pong = TilemapAnimationClip::new(frames, vec![1.0; 4], 1, PlaybackDirection::PingPong).unwrap();
     let sequence = (0..4).map(|time| ping_pong.frame_at(time as f32)).collect::<Vec<_>>();
     assert_eq!(sequence, [0, 1, 2, 3]);
     assert_eq!(ping_pong.playback_duration(), Some(4.0));
     assert_eq!(ping_pong.frame_at(4.0), 3);
 
     let frames = (0..4).map(|_| frame(AssetId::new())).collect();
-    let ping_pong = AnimationClip::new(frames, vec![1.0; 4], 2, PlaybackDirection::PingPong).unwrap();
+    let ping_pong = TilemapAnimationClip::new(frames, vec![1.0; 4], 2, PlaybackDirection::PingPong).unwrap();
     let sequence = (0..7).map(|time| ping_pong.frame_at(time as f32)).collect::<Vec<_>>();
     assert_eq!(sequence, [0, 1, 2, 3, 2, 1, 0]);
     assert_eq!(ping_pong.playback_duration(), Some(7.0));
 
     let frames = (0..4).map(|_| frame(AssetId::new())).collect();
-    let reverse = AnimationClip::new(frames, vec![1.0; 4], 3, PlaybackDirection::PingPongReverse).unwrap();
+    let reverse = TilemapAnimationClip::new(frames, vec![1.0; 4], 3, PlaybackDirection::PingPongReverse).unwrap();
     let sequence = (0..10).map(|time| reverse.frame_at(time as f32)).collect::<Vec<_>>();
     assert_eq!(sequence, [3, 2, 1, 0, 1, 2, 3, 2, 1, 0]);
     assert_eq!(reverse.playback_duration(), Some(10.0));
@@ -108,7 +109,7 @@ fn selection_replaces_the_tile_data_and_clears_the_cells() {
         0,
         0,
     );
-    tilemap.set_tile(IVec2::new(-1, 3), TileCell::new(5)).unwrap();
+    tilemap.set_tile(IVec2::new(-1, 3), TileCell2D::new(5)).unwrap();
 
     apply_selected_frame(&animator, &clip, &mut tilemap);
 
@@ -116,5 +117,5 @@ fn selection_replaces_the_tile_data_and_clears_the_cells() {
     // The selected frame's own bounds arrive with its tile data.
     assert_eq!(tilemap.cell_bounds(), RectInt::default());
     assert!(tilemap.tiles().is_empty());
-    assert_eq!(tilemap.get_tile(IVec2::new(-1, 3)), TileCell::EMPTY);
+    assert_eq!(tilemap.get_tile(IVec2::new(-1, 3)), TileCell2D::EMPTY);
 }

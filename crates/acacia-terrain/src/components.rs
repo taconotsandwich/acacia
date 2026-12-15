@@ -22,7 +22,7 @@ use acacia_loader::Handle;
 use glam::UVec2;
 use serde::{Deserialize, Serialize};
 
-use crate::data::{TerrainData, TileData};
+use crate::data::{TerrainData, TerrainTileData};
 
 /// Marks a 3D entity as a terrain-streaming reference point.
 ///
@@ -320,7 +320,7 @@ pub struct TerrainTile {
     pub state: TileState,
     /// Asset handle issued when the tile entered `Loading`. `None`
     /// while the tile is `Unloaded`.
-    pub tile_data: Option<Handle<TileData>>,
+    pub tile_data: Option<Handle<TerrainTileData>>,
     /// Region of the tile's textures that the authoring tools have
     /// modified since the last GPU upload. The upload system reads
     /// this and clears it after the partial `write_texture` completes.
@@ -358,14 +358,14 @@ pub struct TerrainTile {
     pub target_mip: u32,
     /// Provenance marker: `true` when the tile's content was supplied
     /// by a script through the terrain tile content API
-    /// (`acacia_terrain_create_tile`) rather than streamed from disk
+    /// (`acacia_terrain3d_create_tile`) rather than streamed from disk
     /// by the camera-distance streaming system.
     ///
     /// Script-created tiles are caller-owned: the camera-distance
     /// streaming system ([`crate::streaming::terrain_streaming_system`])
     /// and the GPU memory-budget evictor both skip them, so they stay
     /// resident regardless of camera position until the script calls
-    /// `acacia_terrain_release_tile`. They are the only tiles a script
+    /// `acacia_terrain3d_release_tile`. They are the only tiles a script
     /// may evict. Defaults to `false` for streamed tiles spawned by
     /// [`TerrainTile::unloaded`].
     pub scripted: bool,
@@ -400,7 +400,7 @@ impl TerrainTile {
 
 /// Half-open texel rectangle `[x, x+width) × [y, y+height)` used to
 /// describe dirty regions and undo-snapshot extents. Coordinates are
-/// vertex indices (the same space `TileData::heightmap` is
+/// vertex indices (the same space `TerrainTileData::heightmap` is
 /// indexed in).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TexelRect {

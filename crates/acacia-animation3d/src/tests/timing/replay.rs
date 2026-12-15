@@ -61,7 +61,7 @@ fn streamed(pending: bool) -> (App, Entity, Handle<ClipSegment>) {
     let ids = SceneIds::new();
     let (mut app, entity) = scene_with(AnimationUpdateMode::Frame, ids);
     let server = app.world.resource_mut::<AssetServer>();
-    let clip = server.get_handle::<AnimationClip3D>(ids.clip).unwrap();
+    let clip = server.get_handle::<AnimationClip>(ids.clip).unwrap();
     let baked = clip.get().unwrap().segmented(ids.clip, "", 0.5).unwrap();
     assert!(clip.reload_with(baked.clip.clone()));
     load_segment(server, &baked.segments[0], None);
@@ -140,7 +140,7 @@ fn channel_scene() -> (App, Entity) {
     let ids = SceneIds::new();
     let (mut app, entity) = scene_with(AnimationUpdateMode::Frame, ids);
     let server = app.world.resource_mut::<AssetServer>();
-    let source = server.get_handle::<AnimationClip3D>(ids.clip).unwrap();
+    let source = server.get_handle::<AnimationClip>(ids.clip).unwrap();
     let mut late = source.get().unwrap().as_ref().clone();
     late.tags = vec![AnimationTag {
         name: "late".into(),

@@ -5,14 +5,14 @@
 //!
 //! - [`HoleMask`]: packed bit-array of per-vertex hole flags
 //! - [`TerrainLayer`]: material layer description used by the splatmap blend
-//! - [`TerrainData`], [`TileData`], [`HeightmapFormat`]: pure data
+//! - [`TerrainData`], [`TerrainTileData`], [`HeightmapFormat`]: pure data
 //!   model for terrain assets and per-tile binary payloads
 //! - [`Terrain3D`]: root ECS component referencing a [`TerrainData`] asset
 //! - [`StreamingConfig`], [`TileState`]: streaming inputs and the per-tile
 //!   lifecycle enum (state machine wiring lands with the streaming slice)
 //! - [`TerrainDirectoryLoader`]: loader for the sole v1
 //!   `*.acaciadata/terrain.toml` descriptor
-//! - [`TileDataLoader`]: binary loader producing [`TileData`]
+//! - [`TileDataLoader`]: binary loader producing [`TerrainTileData`]
 //!   from the shared typed payload envelope
 //! - [`StoredTerrainData`], [`StoredTerrainLayer`]: TOML descriptor types
 //!   the loader deserialises before resolving handles
@@ -133,7 +133,7 @@ pub use clipmap::{ClipmapRingInstance, ClipmapState, compute_clipmap_state, ring
 #[cfg(feature = "terrain3d")]
 pub use components::{StreamingConfig, Terrain3D, TerrainStreamingSource, TerrainTile, TexelRect, TileState};
 #[cfg(feature = "terrain3d")]
-pub use data::{TerrainData, TileData};
+pub use data::{TerrainData, TerrainTileData};
 #[cfg(feature = "render-3d")]
 pub use debug::{TerrainDebugSettings, TerrainRenderSettings};
 #[cfg(feature = "render-3d")]

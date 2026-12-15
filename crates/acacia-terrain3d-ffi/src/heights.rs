@@ -3,7 +3,7 @@ use acacia_scripting_core::abi::{out_slice, slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
-use acacia_terrain::{TerrainTile, TexelRect, TileData, sample_height_nearest, write_heights_region};
+use acacia_terrain::{TerrainTile, TerrainTileData, TexelRect, sample_height_nearest, write_heights_region};
 
 /// Write a sub-rectangle of world-space heights into a resident tile's
 /// heightmap. The tile at `(x, y)` must be resident (`Loaded` or
@@ -27,7 +27,7 @@ use acacia_terrain::{TerrainTile, TexelRect, TileData, sample_height_nearest, wr
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 #[allow(clippy::too_many_arguments)]
-pub unsafe extern "C" fn acacia_terrain_write_heights(
+pub unsafe extern "C" fn acacia_terrain3d_write_heights(
     entity: FfiEntity,
     x: u32,
     y: u32,
@@ -78,7 +78,7 @@ pub unsafe extern "C" fn acacia_terrain_write_heights(
             set_last_error("terrain write_heights target tile data was evicted");
             return StatusCode::InvalidHandle;
         };
-        let mut working: TileData = (*current).clone();
+        let mut working: TerrainTileData = (*current).clone();
         write_heights_region(
             &mut working.heightmap,
             parts.format,
@@ -108,7 +108,7 @@ pub unsafe extern "C" fn acacia_terrain_write_heights(
 /// tile; `out_heights_len` must equal `region_w * region_h`.
 ///
 /// Returns [`StatusCode::Ok`] on success. Status codes mirror
-/// [`acacia_terrain_write_heights`].
+/// [`acacia_terrain3d_write_heights`].
 ///
 /// # Safety
 ///
@@ -117,7 +117,7 @@ pub unsafe extern "C" fn acacia_terrain_write_heights(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 #[allow(clippy::too_many_arguments)]
-pub unsafe extern "C" fn acacia_terrain_read_heights(
+pub unsafe extern "C" fn acacia_terrain3d_read_heights(
     entity: FfiEntity,
     x: u32,
     y: u32,

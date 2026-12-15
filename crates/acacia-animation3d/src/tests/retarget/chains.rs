@@ -1,5 +1,5 @@
 use super::*;
-use crate::clip::{AnimationClip3D, BoneTrack};
+use crate::clip::{AnimationClip, BoneTrack};
 use crate::clip_source::LoadedClipSource;
 use crate::pose::PoseBuffer;
 use crate::root_motion::RootMotionDelta;
@@ -470,7 +470,7 @@ fn lod_without_the_chain_tip_matches_the_full_sample_on_retained_bones() {
     descriptor.chains[0].translation = RetargetTranslation::ScaledDelta;
     descriptor.chains[0].relative_scale = true;
     let map = Arc::new(descriptor.compile(&source, &target).unwrap());
-    let mut clip = AnimationClip3D::new(descriptor.source_skeleton, 1.0, 30.0);
+    let mut clip = AnimationClip::new(descriptor.source_skeleton, 1.0, 30.0);
     for bone in 0..source.bone_count {
         let rest = source.rest_pose[bone as usize];
         clip.tracks.resident_mut().unwrap().bones.push(BoneTrack {

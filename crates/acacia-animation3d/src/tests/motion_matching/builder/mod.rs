@@ -25,8 +25,8 @@ fn test_skeleton() -> Skeleton {
     )
 }
 
-fn moving_clip(skeleton_id: AssetId, loop_mode: LoopMode) -> AnimationClip3D {
-    let mut clip = AnimationClip3D::new(skeleton_id, 1.0, 30.0);
+fn moving_clip(skeleton_id: AssetId, loop_mode: LoopMode) -> AnimationClip {
+    let mut clip = AnimationClip::new(skeleton_id, 1.0, 30.0);
     clip.loop_mode = loop_mode;
     clip.tracks.resident_mut().unwrap().bones.push(BoneTrack {
         bone_index: 0,
@@ -44,7 +44,7 @@ fn moving_clip(skeleton_id: AssetId, loop_mode: LoopMode) -> AnimationClip3D {
 }
 
 /// Clips bound to `skeleton_id`, each under a fresh clip id.
-fn bind(skeleton_id: AssetId, clips: Vec<AnimationClip3D>) -> Vec<(ClipSource, LoadedClipSource<'static>)> {
+fn bind(skeleton_id: AssetId, clips: Vec<AnimationClip>) -> Vec<(ClipSource, LoadedClipSource<'static>)> {
     clips
         .into_iter()
         .map(|clip| {

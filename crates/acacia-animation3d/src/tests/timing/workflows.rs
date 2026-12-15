@@ -74,7 +74,7 @@ fn authored_scene(motion_matching: bool) -> (App, Entity) {
     }
     .compile(&source, &target)
     .unwrap();
-    let mut clip = AnimationClip3D::new(source_id, 1.0, 10.0);
+    let mut clip = AnimationClip::new(source_id, 1.0, 10.0);
     clip.loop_mode = LoopMode::Once;
     for (bone, angles) in [(0, [0.2, 0.8]), (1, [-0.8, -0.8])] {
         clip.tracks.resident_mut().unwrap().bones.push(BoneTrack {

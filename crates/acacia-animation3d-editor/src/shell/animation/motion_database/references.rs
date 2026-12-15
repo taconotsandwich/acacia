@@ -6,7 +6,7 @@ use std::sync::Arc;
 use crate::{
     motion_database_authoring::{MotionDatabaseClip, MotionDatabaseEdit, MotionDatabaseEditorSnapshot},
     presentation::motion_database::stamp,
-    retarget_authoring::{AnimationClip3D, RetargetMap, Skeleton},
+    retarget_authoring::{AnimationClip, RetargetMap, Skeleton},
     session::MotionDatabaseEditing,
 };
 use acacia_core::{Asset, AssetId};
@@ -175,7 +175,7 @@ pub(in crate::shell::animation) fn reference_field(
     let view = snapshot.extensions.get::<MotionDatabaseEditorSnapshot>()?;
     let (kind, filter) = match slot {
         Slot::Skeleton => ("asset", Skeleton::TYPE_NAME),
-        Slot::Clip(_) | Slot::NewClip => ("asset", AnimationClip3D::TYPE_NAME),
+        Slot::Clip(_) | Slot::NewClip => ("asset", AnimationClip::TYPE_NAME),
         Slot::Map(_) => ("asset", RetargetMap::TYPE_NAME),
         Slot::PoseBone(_) | Slot::NewPoseBone => ("list", ""),
     };

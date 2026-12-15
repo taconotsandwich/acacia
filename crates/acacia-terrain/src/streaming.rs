@@ -10,7 +10,7 @@
 //!   resolves the tile's catalog key via
 //!   [`TerrainData::tile_asset_key`] and calls
 //!   [`AssetServer::load_key`] to obtain a real
-//!   [`Handle<TileData>`] that the asset runtime will resolve
+//!   [`Handle<TerrainTileData>`] that the asset runtime will resolve
 //!   asynchronously. Without an asset-managed path, the system issues
 //!   a synthetic [`Handle::new`] for the explicit programmatic terrain
 //!   contract; embeddings and tests can `set_loaded` directly.
@@ -78,7 +78,7 @@ use acacia_loader::{AssetServer, Handle};
 use glam::{UVec2, Vec3};
 
 use crate::components::{StreamingConfig, Terrain3D, TerrainTile, TileState};
-use crate::data::{TerrainData, TileData};
+use crate::data::{TerrainData, TerrainTileData};
 use acacia_core::HeightmapFormat;
 
 /// Deferred-release queue for GPU texture-array slots freed by tile
@@ -496,7 +496,7 @@ fn enforce_memory_budget(
         None => return,
     };
 
-    // Per-tile residency estimate. Without a loaded `TileData`
+    // Per-tile residency estimate. Without a loaded `TerrainTileData`
     // we can't read the exact splatmap count, so we use a conservative
     // estimate derived from the parent `TerrainData` once it's
     // available; otherwise we fall back to a 1-splatmap default.
@@ -517,7 +517,7 @@ fn enforce_memory_budget(
     // Script-created tiles are caller-owned and excluded entirely: the
     // budget evictor must never demote them, and they do not even count
     // toward the residency total (the script accepts responsibility for
-    // their memory when it calls `acacia_terrain_create_tile`).
+    // their memory when it calls `acacia_terrain3d_create_tile`).
     let mut active: Vec<(Entity, f32)> = Vec::new();
     for child in &children {
         let Some(tile) = world.get_component::<TerrainTile>(*child) else {

@@ -2,12 +2,12 @@
 //!
 //! A `Tilemap2D` deserialised from a node file starts with empty
 //! [`cell_bounds`](crate::Tilemap2D::cell_bounds); the real bounds and
-//! cells live in the separate [`TileData`] binary asset referenced by
+//! cells live in the separate [`TileData2D`] binary asset referenced by
 //! [`tile_data`](crate::Tilemap2D::tile_data). This module's system polls
 //! every frame, checks whether the asset is loaded, and applies the decoded
 //! bounds and cells to the component once it's ready.
 //!
-//! The system is idempotent: once a tilemap has applied the `TileData` it
+//! The system is idempotent: once a tilemap has applied the `TileData2D` it
 //! references, the system is a no-op for it until the handle changes.
 
 use acacia_core::AssetId;
@@ -16,7 +16,7 @@ use acacia_ecs::world::World;
 use acacia_loader::Handle;
 
 use crate::hydration_shared::{HydratableTilemap, hydrate_tilemaps};
-use crate::tile_data::TileData;
+use crate::tile_data::TileData2D;
 use crate::tilemap::Tilemap2D;
 
 /// The tile-data asset last applied to a tilemap. Hydration skips the
@@ -29,7 +29,7 @@ pub struct TilemapHydrationState {
 
 impl HydratableTilemap for Tilemap2D {
     type Marker = TilemapHydrationState;
-    type Data = TileData;
+    type Data = TileData2D;
 
     fn tile_data_handle(&self) -> &Handle<Self::Data> {
         self.tile_data()
@@ -53,7 +53,7 @@ impl HydratableTilemap for Tilemap2D {
 }
 
 /// `PreRender` system: for every entity with a [`Tilemap2D`] that references
-/// a [`TileData`] asset it has not applied yet, copy the asset's bounds and
+/// a [`TileData2D`] asset it has not applied yet, copy the asset's bounds and
 /// cells into the component. Skips entities with no tile-data asset or whose
 /// asset is missing or still loading.
 pub fn hydrate_tilemap_tiles_system(world: &mut World) {

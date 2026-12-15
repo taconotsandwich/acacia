@@ -54,7 +54,7 @@ public class AnimationBoneLookupTests
         var target = graph.Vector3("Target");
         var pole = graph.Vector3("Pole");
         var weight = graph.Float("Weight", 1f);
-        var clip = AssetRef<AnimationClip3D>.From(AssetId.FromStableName("clip:bone-lookup"));
+        var clip = AssetRef<AnimationClipAsset>.From(AssetId.FromStableName("clip:bone-lookup"));
         var pose = graph.IKTwoBone(graph.Clip(clip), root, mid, tip, target, pole, weight);
         graph.Output(graph.LookAt(pose, new[] { mid, tip }, target));
         var descriptor = graph.Build();

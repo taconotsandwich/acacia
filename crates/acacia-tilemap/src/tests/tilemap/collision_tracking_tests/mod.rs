@@ -9,8 +9,8 @@ fn rect(x: i32, y: i32, w: i32, h: i32) -> RectInt {
 
 fn tilemap(bounds: RectInt) -> Tilemap2D {
     Tilemap2D::empty(
-        Handle::<Tileset>::new(AssetId::new()),
-        Handle::<TileData>::new(AssetId::new()),
+        Handle::<Tileset2D>::new(AssetId::new()),
+        Handle::<TileData2D>::new(AssetId::new()),
         bounds,
         0,
         0,
@@ -28,9 +28,9 @@ fn tile_mutations_mark_only_their_fixed_chunks() {
     let mut map = tilemap(rect(0, 0, 192, 128));
     let observed = map.revision();
 
-    map.set_tile(IVec2::new(63, 63), TileCell::new(1)).unwrap();
-    map.set_tile(IVec2::new(64, 63), TileCell::new(1)).unwrap();
-    map.set_tile(IVec2::new(191, 127), TileCell::new(1)).unwrap();
+    map.set_tile(IVec2::new(63, 63), TileCell2D::new(1)).unwrap();
+    map.set_tile(IVec2::new(64, 63), TileCell2D::new(1)).unwrap();
+    map.set_tile(IVec2::new(191, 127), TileCell2D::new(1)).unwrap();
 
     assert_eq!(
         map.collision_invalidation_since(observed),
@@ -47,7 +47,7 @@ fn unchanged_tile_write_marks_nothing() {
     let mut map = tilemap(rect(0, 0, 32, 32));
     let observed = map.revision();
 
-    map.set_tile(IVec2::new(0, 0), TileCell::EMPTY).unwrap();
+    map.set_tile(IVec2::new(0, 0), TileCell2D::EMPTY).unwrap();
 
     assert_eq!(map.collision_invalidation_since(observed), DirtyInvalidation::None);
 }
@@ -64,9 +64,14 @@ fn projection_and_bulk_data_changes_invalidate_all() {
 
     let before_data = map.revision();
     map.apply_tile_data(
-        &TileData::new(
+        &TileData2D::new(
             rect(0, 0, 2, 2),
-            vec![TileCell::new(0), TileCell::EMPTY, TileCell::new(0), TileCell::EMPTY],
+            vec![
+                TileCell2D::new(0),
+                TileCell2D::EMPTY,
+                TileCell2D::new(0),
+                TileCell2D::EMPTY,
+            ],
         )
         .unwrap(),
     );
@@ -78,11 +83,11 @@ fn dependency_and_grid_mutators_invalidate_all() {
     let mut map = tilemap(rect(0, 0, 2, 2));
 
     let before_tileset = map.revision();
-    map.set_tileset(Handle::<Tileset>::new(AssetId::new()));
+    map.set_tileset(Handle::<Tileset2D>::new(AssetId::new()));
     assert_eq!(map.collision_invalidation_since(before_tileset), DirtyInvalidation::All);
 
     let before_tile_data = map.revision();
-    map.set_tile_data(Handle::<TileData>::new(AssetId::new()));
+    map.set_tile_data(Handle::<TileData2D>::new(AssetId::new()));
     assert_eq!(
         map.collision_invalidation_since(before_tile_data),
         DirtyInvalidation::All
@@ -99,8 +104,8 @@ fn chunks_count_from_the_bounds_min() {
     let mut map = tilemap(rect(-64, -64, 128, 128));
     let observed = map.revision();
 
-    map.set_tile(IVec2::new(-64, -64), TileCell::new(1)).unwrap();
-    map.set_tile(IVec2::new(0, 0), TileCell::new(1)).unwrap();
+    map.set_tile(IVec2::new(-64, -64), TileCell2D::new(1)).unwrap();
+    map.set_tile(IVec2::new(0, 0), TileCell2D::new(1)).unwrap();
 
     assert_eq!(
         map.collision_invalidation_since(observed),
@@ -116,7 +121,7 @@ fn growing_the_bounds_invalidates_all() {
     let mut map = tilemap(rect(0, 0, 2, 2));
     let observed = map.revision();
 
-    map.set_tile(IVec2::new(-1, 0), TileCell::new(1)).unwrap();
+    map.set_tile(IVec2::new(-1, 0), TileCell2D::new(1)).unwrap();
 
     assert_eq!(map.cell_bounds(), rect(-1, 0, 3, 2));
     assert_eq!(map.collision_invalidation_since(observed), DirtyInvalidation::All);

@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use crate::{
     presentation::clip_preview::{clip_output_rows, clip_preview_stale, clip_skeleton_label, selected_clip_preview},
-    retarget_authoring::AnimationClip3D,
+    retarget_authoring::AnimationClip,
     session::ClipPreviewing,
 };
 use acacia_core::Asset;
@@ -117,7 +117,7 @@ pub(super) fn reference_field(event: &UiActionEvent, session: &SessionHandle) ->
     }
     let field = ReferenceField {
         kind: "asset".into(),
-        filter: AnimationClip3D::TYPE_NAME.into(),
+        filter: AnimationClip::TYPE_NAME.into(),
         value: session.read().snapshot.selected_asset_id.clone(),
         target: Arc::new(SelectedClip),
     };
@@ -129,7 +129,7 @@ fn selected_clip_label(snapshot: &EditorPanelSnapshot) -> &str {
     snapshot
         .assets
         .iter()
-        .find(|asset| asset.id == snapshot.selected_asset_id && asset.kind == AnimationClip3D::TYPE_NAME)
+        .find(|asset| asset.id == snapshot.selected_asset_id && asset.kind == AnimationClip::TYPE_NAME)
         .map_or("Choose clip", |asset| asset.name.as_str())
 }
 

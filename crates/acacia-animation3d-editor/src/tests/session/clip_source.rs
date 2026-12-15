@@ -309,7 +309,7 @@ fn a_copy_keeps_every_channel_of_a_compressed_streamed_clip() {
     assert_eq!(right.clip().duration, left.clip().duration);
     assert_eq!(right.clip().skeleton_id, left.clip().skeleton_id);
     assert_eq!(right.clip().loop_mode, left.clip().loop_mode);
-    let events = |clip: &acacia_animation3d::AnimationClip3D| format!("{:?} {:?}", clip.tags, clip.sync_markers);
+    let events = |clip: &acacia_animation3d::AnimationClip| format!("{:?} {:?}", clip.tags, clip.sync_markers);
     assert_eq!(events(right.clip()), events(left.clip()));
     assert!(left.facts().storage.contains("streamed"), "{:?}", left.facts());
     for time in [0.0, 0.1, 0.3, 0.5, 0.8, 1.0] {

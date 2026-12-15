@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 
 use acacia_animation3d::clip::streaming::ClipSegment;
-use acacia_animation3d::{AnimationClip3D, ClipTrackStorage, Skeleton};
+use acacia_animation3d::{AnimationClip, ClipTrackStorage, Skeleton};
 use acacia_asset::{ImportTarget, ProjectImportStore, Sha256Digest};
 use acacia_core::{Asset, AssetId};
 use acacia_import::{ImportOptions, ProjectImportService};
@@ -75,7 +75,7 @@ pub(crate) fn read_retarget_preview(
     // All dependencies come from one committed generation and the active target.
     let store = ProjectImportStore::open(Path::new(state.project_path())).map_err(EditorProjectError::from)?;
     let (source, destination) = read_skeleton_pair(state, &store, target, document)?;
-    let clip: AnimationClip3D = read_imported(state, &store, target, clip_id)?;
+    let clip: AnimationClip = read_imported(state, &store, target, clip_id)?;
     let mut segments = Vec::new();
     if let ClipTrackStorage::Segmented(index) = &clip.tracks {
         for reference in index.segments() {

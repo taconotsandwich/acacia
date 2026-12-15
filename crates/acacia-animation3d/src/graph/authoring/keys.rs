@@ -43,7 +43,7 @@ impl AnimationGraphDescriptorKeys {
     pub const TYPE_EFFECTOR_LIST: &'static str = "acacia.animation3d.type.effector_list";
     pub const TYPE_BONE_SETTING_LIST: &'static str = "acacia.animation3d.type.bone_setting_list";
     pub const TYPE_SKELETON: &'static str = <crate::skeleton::Skeleton as acacia_core::Asset>::TYPE_NAME;
-    pub const TYPE_CLIP: &'static str = <crate::clip::AnimationClip3D as acacia_core::Asset>::TYPE_NAME;
+    pub const TYPE_CLIP: &'static str = <crate::clip::AnimationClip as acacia_core::Asset>::TYPE_NAME;
     pub const TYPE_RETARGET_MAP: &'static str = <crate::retarget::RetargetMap as acacia_core::Asset>::TYPE_NAME;
     pub const TYPE_MIRROR_MAP: &'static str = <crate::graph::node::MirrorMapping as acacia_core::Asset>::TYPE_NAME;
     pub const TYPE_MOTION_DATABASE: &'static str =

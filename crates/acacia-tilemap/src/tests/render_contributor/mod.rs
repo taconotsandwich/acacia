@@ -7,9 +7,9 @@ use glam::{IVec2, UVec2, Vec2};
 
 use super::*;
 use crate::frame_prep::prepare_tilemap_frame_system;
-use crate::tile_data::TileCell;
+use crate::tile_data::TileCell2D;
 use crate::tilemap::Tilemap2D;
-use crate::tileset::{TileDef, Tileset};
+use crate::tileset::{TileDef2D, Tileset2D};
 
 #[test]
 fn contributor_has_tilemap_identity() {
@@ -40,12 +40,12 @@ fn world_with_tilemap() -> (World, Entity) {
         height: 16,
         ..Default::default()
     });
-    let tileset = Handle::<Tileset>::new(AssetId::new());
+    let tileset = Handle::<Tileset2D>::new(AssetId::new());
     tileset.set_loading();
-    tileset.set_loaded(Tileset {
+    tileset.set_loaded(Tileset2D {
         atlas,
         tile_size: UVec2::splat(16),
-        tiles: vec![TileDef::from_rect(Aabb2D::new(Vec2::ZERO, Vec2::splat(16.0)))],
+        tiles: vec![TileDef2D::from_rect(Aabb2D::new(Vec2::ZERO, Vec2::splat(16.0)))],
     });
     let tilemap = Tilemap2D::with_tiles(
         tileset,
@@ -53,7 +53,7 @@ fn world_with_tilemap() -> (World, Entity) {
         acacia_core::RectInt::new(IVec2::ZERO, IVec2::ONE),
         0,
         0,
-        vec![TileCell::new(0)],
+        vec![TileCell2D::new(0)],
     )
     .unwrap();
     let entity = world.spawn();

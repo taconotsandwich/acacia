@@ -13,12 +13,12 @@ use acacia_loader::Handle;
 use acacia_render::RenderPipeline;
 use acacia_render2d::{Camera2D, DEFAULT_PIXELS_PER_UNIT, PixelsPerUnit, ScreenSize, SpritePlugin, TextureAtlas};
 use acacia_tilemap::{
-    CollectedTilemap, TileCell, TileData, Tilemap2D, TilemapInfo, TilemapPlugin, TilemapPreparedFrame,
-    TilemapRenderPlugin, TilemapUploadKeys, Tileset,
+    CollectedTilemap, TileCell2D, TileData2D, Tilemap2D, TilemapInfo, TilemapPlugin, TilemapPreparedFrame,
+    TilemapRenderPlugin, TilemapUploadKeys, Tileset2D,
 };
 use glam::{IVec2, UVec2, Vec2};
 
-fn loaded_tileset_handle(atlas_id: AssetId, tile_size: UVec2) -> (Handle<Tileset>, AssetId) {
+fn loaded_tileset_handle(atlas_id: AssetId, tile_size: UVec2) -> (Handle<Tileset2D>, AssetId) {
     let atlas_handle = Handle::<TextureAtlas>::new(atlas_id);
     atlas_handle.set_loading();
     atlas_handle.set_loaded(TextureAtlas {
@@ -28,9 +28,9 @@ fn loaded_tileset_handle(atlas_id: AssetId, tile_size: UVec2) -> (Handle<Tileset
     });
 
     let tileset_id = AssetId::new();
-    let tileset_handle = Handle::<Tileset>::new(tileset_id);
+    let tileset_handle = Handle::<Tileset2D>::new(tileset_id);
     tileset_handle.set_loading();
-    tileset_handle.set_loaded(Tileset {
+    tileset_handle.set_loaded(Tileset2D {
         atlas: atlas_handle,
         tile_size,
         tiles: Vec::new(),
@@ -38,10 +38,10 @@ fn loaded_tileset_handle(atlas_id: AssetId, tile_size: UVec2) -> (Handle<Tileset
     (tileset_handle, tileset_id)
 }
 
-fn loaded_tile_data_handle(tiles: Vec<TileCell>) -> Handle<TileData> {
-    let handle = Handle::<TileData>::new(AssetId::new());
+fn loaded_tile_data_handle(tiles: Vec<TileCell2D>) -> Handle<TileData2D> {
+    let handle = Handle::<TileData2D>::new(AssetId::new());
     handle.set_loading();
-    handle.set_loaded(TileData::new(RectInt::new(IVec2::ZERO, IVec2::splat(2)), tiles).unwrap());
+    handle.set_loaded(TileData2D::new(RectInt::new(IVec2::ZERO, IVec2::splat(2)), tiles).unwrap());
     handle
 }
 
@@ -67,7 +67,7 @@ fn tilemap_plugins_drive_a_visible_tilemap_through_one_frame() {
     // One tilemap layer at origin with a fully-populated 2x2 grid.
     let atlas_id = AssetId::new();
     let (tileset, tileset_id) = loaded_tileset_handle(atlas_id, UVec2::new(16, 16));
-    let cells: Vec<TileCell> = (0..4).map(TileCell::new).collect();
+    let cells: Vec<TileCell2D> = (0..4).map(TileCell2D::new).collect();
     let tile_data = loaded_tile_data_handle(cells.clone());
     let tilemap = Tilemap2D::empty(tileset, tile_data, RectInt::default(), 1, 5);
 
@@ -79,7 +79,7 @@ fn tilemap_plugins_drive_a_visible_tilemap_through_one_frame() {
     app.run_once();
 
     // After one frame, hydration must have populated the tile grid from the
-    // loaded TileData asset.
+    // loaded TileData2D asset.
     let hydrated = app
         .world
         .get_component::<Tilemap2D>(entity)
@@ -140,7 +140,7 @@ fn prepared_frame_excludes_tilemaps_whose_viewport_does_not_intersect() {
     // ppu 100, zoom 1, the half-extents are (0.16, 0.16) world units. A
     // tilemap origin at (100, 100) is unambiguously outside.
     let (tileset, _) = loaded_tileset_handle(AssetId::new(), UVec2::new(16, 16));
-    let tile_data = loaded_tile_data_handle(vec![TileCell::new(0); 4]);
+    let tile_data = loaded_tile_data_handle(vec![TileCell2D::new(0); 4]);
     let tilemap = Tilemap2D::empty(tileset, tile_data, RectInt::default(), 0, 0);
 
     let entity = app.world.spawn();
@@ -189,7 +189,7 @@ fn prepared_frame_is_cleared_when_no_camera_is_active() {
     // Pre-populate the prepared frame with a sentinel entry so the post-run
     // assertion proves the clear path actually fired (rather than the
     // resource defaulting to empty and the system never touching it).
-    let stale_handle = Handle::<Tileset>::new(AssetId::new());
+    let stale_handle = Handle::<Tileset2D>::new(AssetId::new());
     let stale_info = TilemapInfo::default();
     let stale_tileset_id = stale_handle.id();
     let stale_atlas_id = AssetId::new();
@@ -214,7 +214,7 @@ fn prepared_frame_is_cleared_when_no_camera_is_active() {
     // Spawn a tilemap but no Camera2D — the prep system must clear the
     // frame and not panic.
     let (tileset, _) = loaded_tileset_handle(AssetId::new(), UVec2::new(16, 16));
-    let tile_data = loaded_tile_data_handle(vec![TileCell::new(0); 4]);
+    let tile_data = loaded_tile_data_handle(vec![TileCell2D::new(0); 4]);
     let tilemap = Tilemap2D::empty(tileset, tile_data, RectInt::default(), 0, 0);
 
     let entity = app.world.spawn();
@@ -256,7 +256,7 @@ fn prepared_frame_is_sorted_across_multiple_tilemaps() {
     // system forgot to call `sort_unstable_by_key`, the prepared frame
     // would preserve insertion order with foreground before background.
     let (ts_fg, _) = loaded_tileset_handle(AssetId::new(), UVec2::new(16, 16));
-    let td_fg = loaded_tile_data_handle(vec![TileCell::new(0); 4]);
+    let td_fg = loaded_tile_data_handle(vec![TileCell2D::new(0); 4]);
     let fg_tilemap = Tilemap2D::empty(ts_fg, td_fg, RectInt::default(), 5, 0);
     let fg_entity = app.world.spawn();
     app.world.add_component(fg_entity, fg_tilemap);
@@ -264,7 +264,7 @@ fn prepared_frame_is_sorted_across_multiple_tilemaps() {
     app.world.add_component(fg_entity, WorldTransform2D::default());
 
     let (ts_bg, _) = loaded_tileset_handle(AssetId::new(), UVec2::new(16, 16));
-    let td_bg = loaded_tile_data_handle(vec![TileCell::new(0); 4]);
+    let td_bg = loaded_tile_data_handle(vec![TileCell2D::new(0); 4]);
     let bg_tilemap = Tilemap2D::empty(ts_bg, td_bg, RectInt::default(), 1, 0);
     let bg_entity = app.world.spawn();
     app.world.add_component(bg_entity, bg_tilemap);

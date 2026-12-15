@@ -2,12 +2,12 @@ use acacia_curve::{Curve, CurveInterpolation, CurveKey};
 use std::sync::Arc;
 
 use super::*;
-use crate::clip::{AnimationClip3D, AnimationClipLoader3D, BoneTrack, LoopMode, RootMotionTrack};
+use crate::clip::{AnimationClip, AnimationClipLoader3D, BoneTrack, LoopMode, RootMotionTrack};
 use crate::{BoneTransform, ClipSamplingScratch, ClipSource, MorphTrack, PoseBuffer, Skeleton};
 use acacia_loader::AssetServer;
 use glam::{Mat4, Quat, Vec3};
 
-fn fixture(mode: CurveInterpolation) -> (Arc<Skeleton>, AnimationClip3D) {
+fn fixture(mode: CurveInterpolation) -> (Arc<Skeleton>, AnimationClip) {
     let skeleton = Skeleton::new(
         vec!["root".into()],
         vec![-1],
@@ -41,7 +41,7 @@ fn fixture(mode: CurveInterpolation) -> (Arc<Skeleton>, AnimationClip3D) {
             .collect(),
         mode,
     );
-    let mut clip = AnimationClip3D::new(AssetId::NIL, 4.0, 32.0);
+    let mut clip = AnimationClip::new(AssetId::NIL, 4.0, 32.0);
     let tracks = clip.tracks.resident_mut().unwrap();
     tracks.bones.push(BoneTrack {
         bone_index: 0,

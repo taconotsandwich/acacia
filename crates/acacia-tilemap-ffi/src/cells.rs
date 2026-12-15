@@ -5,7 +5,7 @@ use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::script_commands::{is_deferred, push_world_command};
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
-use acacia_tilemap::{Projection, TileCell, Tilemap2D, TilemapBoundsError};
+use acacia_tilemap::{Projection, TileCell2D, Tilemap2D, TilemapBoundsError};
 use glam::IVec2;
 
 use crate::common::{
@@ -18,7 +18,7 @@ use crate::common::{
 /// from the calling script's pending writes lands when they flush.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_tilemap_get_cell_bounds(
+pub extern "C" fn acacia_tilemap2d_get_cell_bounds(
     entity: FfiEntity,
     out_x: Out<'_, i32>,
     out_y: Out<'_, i32>,
@@ -34,10 +34,10 @@ pub extern "C" fn acacia_tilemap_get_cell_bounds(
 
 /// Resize the cell bounds to `(x, y, width, height)`, keeping the tiles
 /// inside both the old and the new bounds and dropping the rest. The resize
-/// defers like `acacia_tilemap_set_tile` during script dispatch.
+/// defers like `acacia_tilemap2d_set_tile` during script dispatch.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_tilemap_resize_bounds(
+pub extern "C" fn acacia_tilemap2d_resize_bounds(
     entity: FfiEntity,
     x: i32,
     y: i32,
@@ -53,11 +53,11 @@ pub extern "C" fn acacia_tilemap_resize_bounds(
 
 /// Shrink the cell bounds to the cells that hold a tile, or to empty bounds
 /// at the origin when none does. The compress defers like
-/// `acacia_tilemap_set_tile` during script dispatch and then sees the
+/// `acacia_tilemap2d_set_tile` during script dispatch and then sees the
 /// script's earlier writes.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_tilemap_compress_bounds(entity: FfiEntity) -> StatusCode {
+pub extern "C" fn acacia_tilemap2d_compress_bounds(entity: FfiEntity) -> StatusCode {
     edit_bounds(entity, Tilemap2D::compress_bounds)
 }
 
@@ -105,7 +105,7 @@ where
 /// Read the `Tilemap2D` projection: 0 = Orthogonal, 1 = Isometric.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_tilemap_get_projection(entity: FfiEntity, out_projection: Out<'_, u8>) -> StatusCode {
+pub extern "C" fn acacia_tilemap2d_get_projection(entity: FfiEntity, out_projection: Out<'_, u8>) -> StatusCode {
     if out_projection.is_null() {
         return report("out_projection", ArgError::Null { len: None });
     }
@@ -123,7 +123,7 @@ pub extern "C" fn acacia_tilemap_get_projection(entity: FfiEntity, out_projectio
 /// `set_tile` writes are visible.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_tilemap_get_tile(entity: FfiEntity, x: i32, y: i32, out_tile: Out<'_, i32>) -> StatusCode {
+pub extern "C" fn acacia_tilemap2d_get_tile(entity: FfiEntity, x: i32, y: i32, out_tile: Out<'_, i32>) -> StatusCode {
     if out_tile.is_null() {
         return report("out_tile", ArgError::Null { len: None });
     }
@@ -136,10 +136,10 @@ pub extern "C" fn acacia_tilemap_get_tile(entity: FfiEntity, x: i32, y: i32, out
 /// Write the tile id at a cell (`-1` clears). A tile outside the bounds grows
 /// them to hold the cell. Real ids are validated against the loaded tileset;
 /// the write defers like every other component setter during script
-/// dispatch, with read-through via `acacia_tilemap_get_tile`.
+/// dispatch, with read-through via `acacia_tilemap2d_get_tile`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_tilemap_set_tile(entity: FfiEntity, x: i32, y: i32, tile_id: i32) -> StatusCode {
+pub extern "C" fn acacia_tilemap2d_set_tile(entity: FfiEntity, x: i32, y: i32, tile_id: i32) -> StatusCode {
     // Validate against a read-only view first so the deferred path rejects
     // bad writes at call time instead of dropping them at flush time.
     let validated = with_world(|world| {
@@ -154,10 +154,10 @@ pub extern "C" fn acacia_tilemap_set_tile(entity: FfiEntity, x: i32, y: i32, til
         };
         let cell = IVec2::new(x, y);
         let tile = if tile_id == -1 {
-            TileCell::EMPTY
+            TileCell2D::EMPTY
         } else {
             let tileset = loaded_tileset(world, &tilemap)?;
-            TileCell::new(checked_tile_id(&tileset, tile_id)?)
+            TileCell2D::new(checked_tile_id(&tileset, tile_id)?)
         };
         // Growth that overflows is refused now; a deferred write that fails
         // at flush (bounds moved meanwhile, or no memory) is dropped.
@@ -212,7 +212,7 @@ pub extern "C" fn acacia_tilemap_set_tile(entity: FfiEntity, x: i32, y: i32, til
 /// shape. Sees the calling script's pending writes during deferred dispatch.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_tilemap_cell_has_collision(
+pub extern "C" fn acacia_tilemap2d_cell_has_collision(
     entity: FfiEntity,
     x: i32,
     y: i32,
@@ -239,7 +239,7 @@ pub extern "C" fn acacia_tilemap_cell_has_collision(
 /// Whether a tileset tile definition carries a collision shape.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_tilemap_tile_has_collision(
+pub extern "C" fn acacia_tilemap2d_tile_has_collision(
     entity: FfiEntity,
     tile_id: i32,
     out_has_collision: Out<'_, u8>,
@@ -264,7 +264,7 @@ pub extern "C" fn acacia_tilemap_tile_has_collision(
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_tilemap_cell_has_navigation(
+pub extern "C" fn acacia_tilemap2d_cell_has_navigation(
     entity: FfiEntity,
     x: i32,
     y: i32,
@@ -293,7 +293,7 @@ pub extern "C" fn acacia_tilemap_cell_has_navigation(
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_tilemap_tile_has_navigation(
+pub extern "C" fn acacia_tilemap2d_tile_has_navigation(
     entity: FfiEntity,
     tile_id: i32,
     out_has_navigation: Out<'_, u8>,

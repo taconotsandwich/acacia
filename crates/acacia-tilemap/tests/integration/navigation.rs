@@ -9,7 +9,8 @@ use acacia_navigation::config::NavigationConfig;
 use acacia_navigation2d::{NavMeshSource, NavigationPlugin2D, NavigationWorld2D};
 use acacia_render2d::{PixelsPerUnit, TextureAtlas};
 use acacia_tilemap::{
-    TileCell, TileCollision, TileData, TileDef, TileNavigation, TileNavigationShape, Tilemap2D, TilemapPlugin, Tileset,
+    TileCell2D, TileCollision, TileData2D, TileDef2D, TileNavigation, TileNavigationShape, Tilemap2D, TilemapPlugin,
+    Tileset2D,
 };
 use glam::{IVec2, UVec2, Vec2};
 
@@ -36,27 +37,27 @@ fn tile_navigation_sources_auto_bake_and_tile_edits_update_the_world_mesh() {
         radius: 0.0,
         ..Default::default()
     }];
-    let mut floor = TileDef::from_rect(Aabb2D::new(Vec2::ZERO, Vec2::splat(16.0)));
+    let mut floor = TileDef2D::from_rect(Aabb2D::new(Vec2::ZERO, Vec2::splat(16.0)));
     floor.navigation = Some(TileNavigation {
         area: 3,
         shape: TileNavigationShape::Full,
     });
     let mut wall = floor.clone();
     wall.collision = Some(TileCollision::Full);
-    let tileset = Handle::<Tileset>::new(AssetId::new());
+    let tileset = Handle::<Tileset2D>::new(AssetId::new());
     tileset.set_loading();
-    tileset.set_loaded(Tileset {
+    tileset.set_loaded(Tileset2D {
         atlas: Handle::<TextureAtlas>::new(AssetId::new()),
         tile_size: UVec2::splat(16),
         tiles: vec![floor, wall],
     });
     let map = Tilemap2D::with_tiles(
         tileset,
-        Handle::<TileData>::new(AssetId::new()),
+        Handle::<TileData2D>::new(AssetId::new()),
         RectInt::new(IVec2::ZERO, IVec2::splat(32)),
         0,
         0,
-        vec![TileCell::new(0); 1024],
+        vec![TileCell2D::new(0); 1024],
     )
     .unwrap();
     let entity = app.world.spawn();
@@ -91,7 +92,7 @@ fn tile_navigation_sources_auto_bake_and_tile_edits_update_the_world_mesh() {
         app.world
             .get_component_mut::<Tilemap2D>(entity)
             .unwrap()
-            .set_tile(cell, TileCell::new(1))
+            .set_tile(cell, TileCell2D::new(1))
             .unwrap();
     }
     tick(&mut app);

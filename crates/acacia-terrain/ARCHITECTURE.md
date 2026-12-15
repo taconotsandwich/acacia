@@ -9,7 +9,7 @@ Package: `acacia-terrain2d`, `acacia-terrain3d`. Zone: runtime.
 
 ## Responsibilities
 
-- Owns the terrain components, the `TerrainData` and `TileData` assets and
+- Owns the terrain components, the `TerrainData` and `TerrainTileData` assets and
   the tile codec, tile streaming, sampling, colliders, the GPU storage and
   render features, the authoring tools, and the whole 2D shape terrain.
 - `terrain3d` links no GPU or render crate, so a dedicated server takes
@@ -21,7 +21,7 @@ Package: `acacia-terrain2d`, `acacia-terrain3d`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `components`, `data`, `layer`, `hole_mask`, `heightmap` | `Terrain3D`, `TerrainTile`, `TerrainStreamingSource`, `StreamingConfig`, `TileState`, `TexelRect`; the `TerrainData` and `TileData` assets; `TerrainLayer`; `HoleMask`; `write_heights_region` |
+| `components`, `data`, `layer`, `hole_mask`, `heightmap` | `Terrain3D`, `TerrainTile`, `TerrainStreamingSource`, `StreamingConfig`, `TileState`, `TexelRect`; the `TerrainData` and `TerrainTileData` assets; `TerrainLayer`; `HoleMask`; `write_heights_region` |
 | `tile_loader` | `loader::TileDataLoader`, the typed-payload codec in `payload`, the heightmap mip chain in `mips` and the derived data and baked normal map in `derived` (`rebuild_derived_tile_data`) |
 | `streaming` | Tile spawning, `evaluate_tile_transition`, `terrain_streaming_system_with_sources`, the memory budget, `despawn_orphaned_terrain_tiles_system`, `TerrainGpuReleaseQueue` |
 | `query`, `blend`, `clipmap` | Height, normal, splat and hole sampling and `raycast_terrain`; `height_blend`; clipmap ring math (`compute_clipmap_state`) |
@@ -38,7 +38,7 @@ Package: `acacia-terrain2d`, `acacia-terrain3d`. Zone: runtime.
   caches its grid and tile size, so streaming and clipmap math run before
   the asset loads. Tiles are `TerrainTile` children, one per grid cell,
   which a clone leaves out (`clone = skip_entity`) for the copy to stream.
-- `TerrainData` and `TileData`: the header (grid, tile size, height
+- `TerrainData` and `TerrainTileData`: the header (grid, tile size, height
   range, up to `MAX_LAYERS` layers, `tile_path_prefix`) and one tile's
   payload (heightmap and mips, splatmaps, `HoleMask`, normal map).
 - `TileState`: `Unloaded`, `Loading`, `Loaded`, `Active`; the legal edges
@@ -60,7 +60,7 @@ Package: `acacia-terrain2d`, `acacia-terrain3d`. Zone: runtime.
    an edit left) and layer textures, build grid meshes. The features draw
    the clipmap rings around the camera from the texture arrays.
 3. An edit (`acacia-terrain3d-ffi` running the `authoring` tools) swaps an
-   edited `TileData` copy into its handle and marks `dirty_region`; the
+   edited `TerrainTileData` copy into its handle and marks `dirty_region`; the
    upload clears it and latches `pending_collider_rebuild`, `pending_save`.
 4. 2D, `PreRender`: `rebuild_terrain_2d_mesh_system` rebuilds a
    `ShapeMeshCache` once its profile and sprites have loaded and its inputs

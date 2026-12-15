@@ -66,7 +66,7 @@ public static partial class Assets
         RegisterCatalogType<ParameterLayoutAsset>("acacia.animation3d.parameterlayout");
         RegisterCatalogType<SkinAsset>("acacia.animation3d.skin");
         RegisterCatalogType<RetargetMapAsset>("acacia.animation3d.retargetmap");
-        RegisterAssetServerAsset<AnimationClip3D>("acacia.animation3d.animationclip3d", static (id, handle) => new AnimationClip3D(id, handle));
+        RegisterAssetServerAsset<AnimationClipAsset>("acacia.animation3d.animationclip3d", static (id, handle) => new AnimationClipAsset(id, handle));
         RegisterAssetServerAsset<MontageAsset>("acacia.animation3d.montage", static (id, handle) => new MontageAsset(id, handle));
         RegisterAssetServerAsset<MorphTargetDataAsset>("acacia.animation3d.morphtargetdata", static (id, handle) => new MorphTargetDataAsset(id, handle));
 #endif
@@ -82,12 +82,12 @@ public static partial class Assets
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN3D
         RegisterCatalogType<Terrain3D.TerrainDataAsset>("acacia.terrain.terraindata");
-        RegisterCatalogType<Terrain3D.TileDataAsset>("acacia.terrain.tiledata");
+        RegisterCatalogType<Terrain3D.TerrainTileDataAsset>("acacia.terrain.tiledata");
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
-        RegisterCatalogType<Tilemap2D.AnimationClipAsset>("acacia.tilemap.animationclip");
-        RegisterCatalogType<Tilemap2D.TileDataAsset>("acacia.tilemap.tiledata");
-        RegisterCatalogType<Tilemap2D.TilesetAsset>("acacia.tilemap.tileset");
+        RegisterCatalogType<Tilemap2D.TilemapAnimationClipAsset>("acacia.tilemap.animationclip");
+        RegisterCatalogType<Tilemap2D.TileData2DAsset>("acacia.tilemap.tiledata");
+        RegisterCatalogType<Tilemap2D.Tileset2DAsset>("acacia.tilemap.tileset");
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP3D
         RegisterCatalogType<Tilemap3D.TilesetAsset3D>("acacia.tilemap.tileset3d");

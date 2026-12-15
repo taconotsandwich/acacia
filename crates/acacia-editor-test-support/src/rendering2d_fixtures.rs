@@ -41,13 +41,13 @@ pub fn unloaded_sprite_2d() -> Handle<acacia_render2d::Sprite> {
 /// Loaded tileset handle with the given pixel tile size. Tile defs are
 /// irrelevant to whole-layer picking, so the list is empty.
 #[cfg(feature = "tilemap-fixtures")]
-pub fn loaded_tileset_2d(tile_size: glam::UVec2) -> Handle<acacia_tilemap::Tileset> {
-    let tileset = acacia_tilemap::Tileset {
+pub fn loaded_tileset_2d(tile_size: glam::UVec2) -> Handle<acacia_tilemap::Tileset2D> {
+    let tileset = acacia_tilemap::Tileset2D {
         atlas: loaded_atlas_2d(),
         tile_size,
         tiles: Vec::new(),
     };
-    let h = Handle::<acacia_tilemap::Tileset>::new(AssetId::new());
+    let h = Handle::<acacia_tilemap::Tileset2D>::new(AssetId::new());
     h.set_loading();
     h.set_loaded(tileset);
     h

@@ -24,11 +24,11 @@ use acacia_scripting_core::script_commands::{
     begin_script_overlay, end_script_overlay, enter_deferred, exit_deferred, flush_core_commands, take_commands,
 };
 use acacia_scripting_core::{FfiEntity, FfiVec2, StatusCode};
-use acacia_tilemap::{Projection, TileCell, TileCollision, TileDef, Tilemap2D, Tileset};
+use acacia_tilemap::{Projection, TileCell2D, TileCollision, TileDef2D, Tilemap2D, Tileset2D};
 use acacia_tilemap_ffi::{
-    DOMAIN_FFI_EXPORTS, acacia_tilemap_cell_has_collision, acacia_tilemap_get_cell_bounds,
-    acacia_tilemap_get_projection, acacia_tilemap_get_tile, acacia_tilemap_set_tile, acacia_tilemap_tile_has_collision,
-    acacia_tilemap_tile_to_world, acacia_tilemap_world_to_tile,
+    DOMAIN_FFI_EXPORTS, acacia_tilemap2d_cell_has_collision, acacia_tilemap2d_get_cell_bounds,
+    acacia_tilemap2d_get_projection, acacia_tilemap2d_get_tile, acacia_tilemap2d_set_tile,
+    acacia_tilemap2d_tile_has_collision, acacia_tilemap2d_tile_to_world, acacia_tilemap2d_world_to_tile,
 };
 use glam::{IVec2, UVec2, Vec2};
 
@@ -56,7 +56,7 @@ fn cell_bounds(entity: FfiEntity) -> (i32, i32, i32, i32) {
     let [mut x, mut y] = [Slot::new(i32::MIN), Slot::new(i32::MIN)];
     let [mut width, mut height] = [Slot::new(-1), Slot::new(-1)];
     assert_eq!(
-        acacia_tilemap_get_cell_bounds(entity, x.out(), y.out(), width.out(), height.out()),
+        acacia_tilemap2d_get_cell_bounds(entity, x.out(), y.out(), width.out(), height.out()),
         StatusCode::Ok
     );
     (x.get(), y.get(), width.get(), height.get())
@@ -64,7 +64,7 @@ fn cell_bounds(entity: FfiEntity) -> (i32, i32, i32, i32) {
 
 fn tile_at(entity: FfiEntity, x: i32, y: i32) -> i32 {
     let mut tile = Slot::new(i32::MIN);
-    assert_eq!(acacia_tilemap_get_tile(entity, x, y, tile.out()), StatusCode::Ok);
+    assert_eq!(acacia_tilemap2d_get_tile(entity, x, y, tile.out()), StatusCode::Ok);
     tile.get()
 }
 
@@ -76,7 +76,7 @@ fn has_collision(call: impl FnOnce(Out<'_, u8>) -> StatusCode) -> Result<u8, Sta
     }
 }
 
-fn loaded_tileset_handle(tile_size: UVec2, defs: Vec<TileDef>) -> Handle<Tileset> {
+fn loaded_tileset_handle(tile_size: UVec2, defs: Vec<TileDef2D>) -> Handle<Tileset2D> {
     let atlas = Handle::<TextureAtlas>::new(AssetId::new());
     atlas.set_loading();
     atlas.set_loaded(TextureAtlas {
@@ -84,9 +84,9 @@ fn loaded_tileset_handle(tile_size: UVec2, defs: Vec<TileDef>) -> Handle<Tileset
         height: 64,
         ..Default::default()
     });
-    let handle = Handle::<Tileset>::new(AssetId::new());
+    let handle = Handle::<Tileset2D>::new(AssetId::new());
     handle.set_loading();
-    handle.set_loaded(Tileset {
+    handle.set_loaded(Tileset2D {
         atlas,
         tile_size,
         tiles: defs,
@@ -94,8 +94,8 @@ fn loaded_tileset_handle(tile_size: UVec2, defs: Vec<TileDef>) -> Handle<Tileset
     handle
 }
 
-fn solid_def() -> TileDef {
-    TileDef {
+fn solid_def() -> TileDef2D {
+    TileDef2D {
         sprite_rect: Aabb2D::new(Vec2::ZERO, Vec2::splat(16.0)),
         anchor: None,
         collision: Some(TileCollision::Full),
@@ -105,8 +105,8 @@ fn solid_def() -> TileDef {
     }
 }
 
-fn open_def() -> TileDef {
-    TileDef::from_rect(Aabb2D::new(Vec2::ZERO, Vec2::splat(16.0)))
+fn open_def() -> TileDef2D {
+    TileDef2D::from_rect(Aabb2D::new(Vec2::ZERO, Vec2::splat(16.0)))
 }
 
 fn rect(x: i32, y: i32, width: i32, height: i32) -> RectInt {
@@ -114,11 +114,11 @@ fn rect(x: i32, y: i32, width: i32, height: i32) -> RectInt {
 }
 
 /// Tilemap whose bounds start at cell `(0, 0)` and span `size`.
-fn spawn_tilemap(tileset: Handle<Tileset>, size: UVec2, tiles: Vec<TileCell>) -> FfiEntity {
+fn spawn_tilemap(tileset: Handle<Tileset2D>, size: UVec2, tiles: Vec<TileCell2D>) -> FfiEntity {
     spawn_tilemap_in(tileset, RectInt::new(IVec2::ZERO, size.as_ivec2()), tiles)
 }
 
-fn spawn_tilemap_in(tileset: Handle<Tileset>, bounds: RectInt, tiles: Vec<TileCell>) -> FfiEntity {
+fn spawn_tilemap_in(tileset: Handle<Tileset2D>, bounds: RectInt, tiles: Vec<TileCell2D>) -> FfiEntity {
     let entity = acacia_entity_create();
     let tilemap = Tilemap2D::with_tiles(tileset, Handle::new(AssetId::new()), bounds, 0, 0, tiles)
         .expect("one cell per bounds cell");
@@ -131,12 +131,15 @@ fn cell_bounds_and_projection_report_component_state() {
     let mut world = setup_world();
     enter_world(&mut world, |_| {
         let tileset = loaded_tileset_handle(UVec2::new(16, 16), vec![open_def()]);
-        let entity = spawn_tilemap_in(tileset, rect(-1, 2, 3, 2), vec![TileCell::EMPTY; 6]);
+        let entity = spawn_tilemap_in(tileset, rect(-1, 2, 3, 2), vec![TileCell2D::EMPTY; 6]);
 
         assert_eq!(cell_bounds(entity), (-1, 2, 3, 2));
 
         let mut projection = Slot::new(u8::MAX);
-        assert_eq!(acacia_tilemap_get_projection(entity, projection.out()), StatusCode::Ok);
+        assert_eq!(
+            acacia_tilemap2d_get_projection(entity, projection.out()),
+            StatusCode::Ok
+        );
         assert_eq!(projection.get(), 0);
 
         with_world_mut(|w| {
@@ -144,7 +147,10 @@ fn cell_bounds_and_projection_report_component_state() {
                 .expect("tilemap present")
                 .set_projection(Projection::Isometric);
         });
-        assert_eq!(acacia_tilemap_get_projection(entity, projection.out()), StatusCode::Ok);
+        assert_eq!(
+            acacia_tilemap2d_get_projection(entity, projection.out()),
+            StatusCode::Ok
+        );
         assert_eq!(projection.get(), 1);
     })
     .expect("no world is bound");
@@ -157,7 +163,7 @@ fn missing_component_reports_component_not_found() {
         let entity = acacia_entity_create();
         let mut tile = Slot::new(0i32);
         assert_eq!(
-            acacia_tilemap_get_tile(entity, 0, 0, tile.out()),
+            acacia_tilemap2d_get_tile(entity, 0, 0, tile.out()),
             StatusCode::ComponentNotFound
         );
     })
@@ -169,22 +175,22 @@ fn set_tile_writes_and_get_tile_reads_immediately() {
     let mut world = setup_world();
     enter_world(&mut world, |_| {
         let tileset = loaded_tileset_handle(UVec2::new(16, 16), vec![solid_def(), open_def()]);
-        let entity = spawn_tilemap(tileset, UVec2::new(2, 2), vec![TileCell::EMPTY; 4]);
+        let entity = spawn_tilemap(tileset, UVec2::new(2, 2), vec![TileCell2D::EMPTY; 4]);
 
         assert_eq!(tile_at(entity, 0, 0), -1);
 
-        assert_eq!(acacia_tilemap_set_tile(entity, 0, 0, 1), StatusCode::Ok);
+        assert_eq!(acacia_tilemap2d_set_tile(entity, 0, 0, 1), StatusCode::Ok);
         assert_eq!(tile_at(entity, 0, 0), 1);
 
-        assert_eq!(acacia_tilemap_set_tile(entity, 0, 0, -1), StatusCode::Ok);
+        assert_eq!(acacia_tilemap2d_set_tile(entity, 0, 0, -1), StatusCode::Ok);
         assert_eq!(tile_at(entity, 0, 0), -1);
 
         // A cell outside the bounds reads empty.
         assert_eq!(tile_at(entity, -1, 0), -1);
 
         // Unknown ids are rejected up front.
-        assert_eq!(acacia_tilemap_set_tile(entity, 0, 0, 2), StatusCode::InvalidArgument);
-        assert_eq!(acacia_tilemap_set_tile(entity, 0, 0, -2), StatusCode::InvalidArgument);
+        assert_eq!(acacia_tilemap2d_set_tile(entity, 0, 0, 2), StatusCode::InvalidArgument);
+        assert_eq!(acacia_tilemap2d_set_tile(entity, 0, 0, -2), StatusCode::InvalidArgument);
     })
     .expect("no world is bound");
 }
@@ -193,12 +199,12 @@ fn set_tile_writes_and_get_tile_reads_immediately() {
 fn set_tile_requires_loaded_tileset_only_for_real_ids() {
     let mut world = setup_world();
     enter_world(&mut world, |_| {
-        let bare = Handle::<Tileset>::new(AssetId::new());
-        let entity = spawn_tilemap(bare, UVec2::new(1, 1), vec![TileCell::new(0)]);
+        let bare = Handle::<Tileset2D>::new(AssetId::new());
+        let entity = spawn_tilemap(bare, UVec2::new(1, 1), vec![TileCell2D::new(0)]);
 
-        assert_eq!(acacia_tilemap_set_tile(entity, 0, 0, 0), StatusCode::InvalidArgument);
+        assert_eq!(acacia_tilemap2d_set_tile(entity, 0, 0, 0), StatusCode::InvalidArgument);
         // Clearing needs no id validation, so it works without the asset.
-        assert_eq!(acacia_tilemap_set_tile(entity, 0, 0, -1), StatusCode::Ok);
+        assert_eq!(acacia_tilemap2d_set_tile(entity, 0, 0, -1), StatusCode::Ok);
 
         assert_eq!(tile_at(entity, 0, 0), -1);
     })
@@ -213,37 +219,42 @@ fn collision_queries_read_the_tileset_defs() {
         let entity = spawn_tilemap(
             tileset,
             UVec2::new(2, 2),
-            vec![TileCell::new(0), TileCell::new(1), TileCell::EMPTY, TileCell::EMPTY],
+            vec![
+                TileCell2D::new(0),
+                TileCell2D::new(1),
+                TileCell2D::EMPTY,
+                TileCell2D::EMPTY,
+            ],
         );
 
         assert_eq!(
-            has_collision(|out| acacia_tilemap_cell_has_collision(entity, 0, 0, out)),
+            has_collision(|out| acacia_tilemap2d_cell_has_collision(entity, 0, 0, out)),
             Ok(1)
         );
         assert_eq!(
-            has_collision(|out| acacia_tilemap_cell_has_collision(entity, 1, 0, out)),
+            has_collision(|out| acacia_tilemap2d_cell_has_collision(entity, 1, 0, out)),
             Ok(0)
         );
         assert_eq!(
-            has_collision(|out| acacia_tilemap_cell_has_collision(entity, 0, 1, out)),
+            has_collision(|out| acacia_tilemap2d_cell_has_collision(entity, 0, 1, out)),
             Ok(0)
         );
         // A cell outside the bounds holds no tile, so no collision.
         assert_eq!(
-            has_collision(|out| acacia_tilemap_cell_has_collision(entity, 5, 0, out)),
+            has_collision(|out| acacia_tilemap2d_cell_has_collision(entity, 5, 0, out)),
             Ok(0)
         );
 
         assert_eq!(
-            has_collision(|out| acacia_tilemap_tile_has_collision(entity, 0, out)),
+            has_collision(|out| acacia_tilemap2d_tile_has_collision(entity, 0, out)),
             Ok(1)
         );
         assert_eq!(
-            has_collision(|out| acacia_tilemap_tile_has_collision(entity, 1, out)),
+            has_collision(|out| acacia_tilemap2d_tile_has_collision(entity, 1, out)),
             Ok(0)
         );
         assert_eq!(
-            has_collision(|out| acacia_tilemap_tile_has_collision(entity, 5, out)),
+            has_collision(|out| acacia_tilemap2d_tile_has_collision(entity, 5, out)),
             Err(StatusCode::InvalidArgument)
         );
     })
@@ -255,7 +266,7 @@ fn world_round_trips_cells_in_both_projections() {
     let mut world = setup_world();
     enter_world(&mut world, |_| {
         let tileset = loaded_tileset_handle(UVec2::new(64, 32), vec![open_def()]);
-        let entity = spawn_tilemap(tileset, UVec2::new(4, 4), vec![TileCell::EMPTY; 16]);
+        let entity = spawn_tilemap(tileset, UVec2::new(4, 4), vec![TileCell2D::EMPTY; 16]);
         let e = acacia_core::Entity::from(entity);
         with_world_mut(|w| {
             let mut transform = WorldTransform2D::identity();
@@ -272,12 +283,12 @@ fn world_round_trips_cells_in_both_projections() {
             for (cx, cy) in [(0, 0), (3, 1), (-2, 4)] {
                 let mut centre = Slot::new(FfiVec2 { x: 0.0, y: 0.0 });
                 assert_eq!(
-                    acacia_tilemap_tile_to_world(entity, cx, cy, centre.out()),
+                    acacia_tilemap2d_tile_to_world(entity, cx, cy, centre.out()),
                     StatusCode::Ok
                 );
                 let [mut out_x, mut out_y] = [Slot::new(i32::MIN), Slot::new(i32::MIN)];
                 assert_eq!(
-                    acacia_tilemap_world_to_tile(entity, centre.get(), out_x.out(), out_y.out()),
+                    acacia_tilemap2d_world_to_tile(entity, centre.get(), out_x.out(), out_y.out()),
                     StatusCode::Ok
                 );
                 assert_eq!((out_x.get(), out_y.get()), (cx, cy), "{projection:?}");
@@ -292,7 +303,10 @@ fn world_round_trips_cells_in_both_projections() {
                 .set_projection(Projection::Orthogonal);
         });
         let mut centre = Slot::new(FfiVec2 { x: 0.0, y: 0.0 });
-        assert_eq!(acacia_tilemap_tile_to_world(entity, 0, 0, centre.out()), StatusCode::Ok);
+        assert_eq!(
+            acacia_tilemap2d_tile_to_world(entity, 0, 0, centre.out()),
+            StatusCode::Ok
+        );
         let centre = centre.get();
         assert_eq!((centre.x, centre.y), (3.0 + 0.32, -1.5 + 0.16));
     })
@@ -304,11 +318,11 @@ fn coordinate_conversion_requires_global_transform() {
     let mut world = setup_world();
     enter_world(&mut world, |_| {
         let tileset = loaded_tileset_handle(UVec2::new(16, 16), vec![open_def()]);
-        let entity = spawn_tilemap(tileset, UVec2::new(1, 1), vec![TileCell::EMPTY]);
+        let entity = spawn_tilemap(tileset, UVec2::new(1, 1), vec![TileCell2D::EMPTY]);
 
         let [mut out_x, mut out_y] = [Slot::new(0i32), Slot::new(0i32)];
         assert_eq!(
-            acacia_tilemap_world_to_tile(entity, FfiVec2 { x: 0.0, y: 0.0 }, out_x.out(), out_y.out(),),
+            acacia_tilemap2d_world_to_tile(entity, FfiVec2 { x: 0.0, y: 0.0 }, out_x.out(), out_y.out(),),
             StatusCode::MissingRequiredComponent
         );
     })
@@ -320,33 +334,33 @@ fn deferred_set_tile_overlays_reads_and_flushes() {
     let mut world = setup_world();
     enter_world(&mut world, |scope| {
         let tileset = loaded_tileset_handle(UVec2::new(16, 16), vec![solid_def(), open_def()]);
-        let entity = spawn_tilemap(tileset, UVec2::new(1, 1), vec![TileCell::new(1)]);
+        let entity = spawn_tilemap(tileset, UVec2::new(1, 1), vec![TileCell2D::new(1)]);
         let e = acacia_core::Entity::from(entity);
 
         enter_deferred();
         begin_script_overlay();
 
-        assert_eq!(acacia_tilemap_set_tile(entity, 0, 0, 0), StatusCode::Ok);
+        assert_eq!(acacia_tilemap2d_set_tile(entity, 0, 0, 0), StatusCode::Ok);
 
         // Bad writes are still rejected at call time in deferred mode: growth
         // past i32 and an id outside the tileset.
         assert_eq!(
-            acacia_tilemap_set_tile(entity, i32::MAX, 0, 0),
+            acacia_tilemap2d_set_tile(entity, i32::MAX, 0, 0),
             StatusCode::InvalidArgument
         );
-        assert_eq!(acacia_tilemap_set_tile(entity, 0, 0, 9), StatusCode::InvalidArgument);
+        assert_eq!(acacia_tilemap2d_set_tile(entity, 0, 0, 9), StatusCode::InvalidArgument);
 
         // The calling script reads its own pending write...
         assert_eq!(tile_at(entity, 0, 0), 0);
         assert_eq!(
-            has_collision(|out| acacia_tilemap_cell_has_collision(entity, 0, 0, out)),
+            has_collision(|out| acacia_tilemap2d_cell_has_collision(entity, 0, 0, out)),
             Ok(1)
         );
 
         // ...while the live component is untouched until the flush.
         scope.with_mut(|world| {
             let live = world.get_component::<Tilemap2D>(e).expect("tilemap present");
-            assert_eq!(live.get_tile(IVec2::new(0, 0)), TileCell::new(1));
+            assert_eq!(live.get_tile(IVec2::new(0, 0)), TileCell2D::new(1));
         });
 
         end_script_overlay();
@@ -360,7 +374,7 @@ fn deferred_set_tile_overlays_reads_and_flushes() {
 
         scope.with_mut(|world| {
             let live = world.get_component::<Tilemap2D>(e).expect("tilemap present");
-            assert_eq!(live.get_tile(IVec2::new(0, 0)), TileCell::new(0));
+            assert_eq!(live.get_tile(IVec2::new(0, 0)), TileCell2D::new(0));
         });
     })
     .expect("no world is bound");

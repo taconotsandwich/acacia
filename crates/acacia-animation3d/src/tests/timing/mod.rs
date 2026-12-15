@@ -14,7 +14,7 @@ use acacia_loader::{AssetEvent, AssetServer};
 use acacia_render3d::{MeshFilter3D, SkinnedMeshRenderer3D};
 use glam::{Mat4, Vec3};
 
-use crate::clip::{AnimationClip3D, LoopMode};
+use crate::clip::{AnimationClip, LoopMode};
 #[cfg(feature = "runtime-render")]
 use crate::components::SkinRef;
 use crate::components::{Animator3D, PoseOutput, SkeletonRef};
@@ -201,7 +201,7 @@ fn scene_with(mode: AnimationUpdateMode, ids: SceneIds) -> (App, Entity) {
         CurveInterpolation::Linear,
     );
     let rotations = Curve::new(vec![CurveKey::new(0.0, Quat::IDENTITY)], CurveInterpolation::Linear);
-    let mut clip = AnimationClip3D::new(skeleton.id(), 1.0, 30.0);
+    let mut clip = AnimationClip::new(skeleton.id(), 1.0, 30.0);
     clip.loop_mode = LoopMode::Once;
     clip.tracks.resident_mut().unwrap().bones.push(BoneTrack {
         bone_index: 0,

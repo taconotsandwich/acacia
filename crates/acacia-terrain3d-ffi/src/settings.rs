@@ -91,7 +91,7 @@ fn validate(terrain: &Terrain3D, settings: &FfiTerrainSettings) -> Result<(), St
 /// Reads the entity's `Terrain3D` settings into `out`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_terrain_get_settings(entity: FfiEntity, out: Out<'_, FfiTerrainSettings>) -> StatusCode {
+pub extern "C" fn acacia_terrain3d_get_settings(entity: FfiEntity, out: Out<'_, FfiTerrainSettings>) -> StatusCode {
     if out.is_null() {
         return report("out", ArgError::Null { len: None });
     }
@@ -124,7 +124,7 @@ pub extern "C" fn acacia_terrain_get_settings(entity: FfiEntity, out: Out<'_, Ff
 /// return [`StatusCode::InvalidArgument`] and change nothing.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_terrain_set_settings(entity: FfiEntity, settings: In<'_, FfiTerrainSettings>) -> StatusCode {
+pub extern "C" fn acacia_terrain3d_set_settings(entity: FfiEntity, settings: In<'_, FfiTerrainSettings>) -> StatusCode {
     let settings = match required(settings) {
         Ok(settings) => *settings,
         Err(err) => return report("settings", err),

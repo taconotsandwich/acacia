@@ -3,7 +3,7 @@ use acacia_core::AssetId;
 use acacia_core::RectInt;
 use glam::UVec2;
 
-use crate::TileCell;
+use crate::TileCell2D;
 
 #[path = "support.rs"]
 mod support;
@@ -15,14 +15,14 @@ mod collect;
 
 #[test]
 fn frame_prep_cache_reuses_tileset_lookup_tables() {
-    use crate::tileset::TileDef;
+    use crate::tileset::TileDef2D;
 
     let tileset_asset = AssetId::new();
     let atlas = make_atlas(64, 64);
-    let tileset = Tileset {
+    let tileset = Tileset2D {
         atlas: Handle::<TextureAtlas>::new(AssetId::new()),
         tile_size: UVec2::new(16, 16),
-        tiles: vec![TileDef::from_rect(Aabb2D::new(Vec2::ZERO, Vec2::new(16.0, 16.0)))],
+        tiles: vec![TileDef2D::from_rect(Aabb2D::new(Vec2::ZERO, Vec2::new(16.0, 16.0)))],
     };
     let mut cache = TilemapFramePrepCache::new();
     let tile_world_size = Vec2::new(1.0, 1.0);
@@ -110,7 +110,7 @@ fn prepared_cache_key_ignores_subtile_viewport_jitter() {
 #[test]
 fn empty_tilemap_yields_no_collected_draw() {
     let tilemap = Tilemap2D::empty(
-        Handle::<Tileset>::new(AssetId::new()),
+        Handle::<Tileset2D>::new(AssetId::new()),
         Handle::new(AssetId::new()),
         RectInt::default(),
         0,
@@ -157,7 +157,7 @@ fn full_grid_visible_draws_the_whole_range_of_its_entity() {
 fn empty_cells_stay_in_the_range_but_not_in_the_occupied_count() {
     let tilemap = make_tilemap(
         UVec2::new(2, 2),
-        vec![cell(0), TileCell::EMPTY, TileCell::EMPTY, cell(1)],
+        vec![cell(0), TileCell2D::EMPTY, TileCell2D::EMPTY, cell(1)],
         0,
         0,
     );
@@ -174,13 +174,13 @@ fn partial_viewport_draws_the_subgrid_range() {
     // 4x4 grid at origin (0, 0), tile_world_size = 1 (using ppu=16,
     // tile_size_px=16). Viewport is [1, 3] x [1, 3] (world), so visible
     // cells are the half-open [1..3, 1..3] range.
-    let mut tiles = vec![TileCell::EMPTY; 16];
+    let mut tiles = vec![TileCell2D::EMPTY; 16];
     for cy in 0..4 {
         for cx in 0..4 {
             tiles[cy * 4 + cx] = cell((cy * 10 + cx) as u32);
         }
     }
-    tiles[2 * 4 + 1] = TileCell::EMPTY;
+    tiles[2 * 4 + 1] = TileCell2D::EMPTY;
     let tilemap = make_tilemap(UVec2::new(4, 4), tiles, 0, 0);
     let tileset = make_tileset(UVec2::new(16, 16));
     let atlas = make_atlas(256, 256);
@@ -237,16 +237,16 @@ fn info_uniform_carries_atlas_and_tile_dimensions() {
 
 #[test]
 fn build_tile_uv_table_normalises_sprite_rects_to_atlas_dimensions() {
-    use crate::tileset::TileDef;
+    use crate::tileset::TileDef2D;
     use acacia_core::Aabb2D;
 
     // 1024x512 atlas, one tile at rect (100, 50) - (200, 100).
     // Expected normalised UV = [100/1024, 50/512, 200/1024, 100/512].
     let atlas = make_atlas(1024, 512);
-    let tileset = Tileset {
+    let tileset = Tileset2D {
         atlas: Handle::<TextureAtlas>::new(AssetId::new()),
         tile_size: UVec2::new(64, 64),
-        tiles: vec![TileDef::from_rect(Aabb2D::new(
+        tiles: vec![TileDef2D::from_rect(Aabb2D::new(
             Vec2::new(100.0, 50.0),
             Vec2::new(200.0, 100.0),
         ))],
@@ -275,19 +275,19 @@ fn build_tile_uv_table_returns_single_zero_entry_for_empty_tileset() {
 
 #[test]
 fn build_tile_uv_table_handles_multiple_tiles() {
-    use crate::tileset::TileDef;
+    use crate::tileset::TileDef2D;
     use acacia_core::Aabb2D;
 
     // 4 tiles in a 32x32 atlas, each 16x16.
     let atlas = make_atlas(32, 32);
-    let tileset = Tileset {
+    let tileset = Tileset2D {
         atlas: Handle::<TextureAtlas>::new(AssetId::new()),
         tile_size: UVec2::new(16, 16),
         tiles: vec![
-            TileDef::from_rect(Aabb2D::new(Vec2::ZERO, Vec2::new(16.0, 16.0))),
-            TileDef::from_rect(Aabb2D::new(Vec2::new(16.0, 0.0), Vec2::new(32.0, 16.0))),
-            TileDef::from_rect(Aabb2D::new(Vec2::new(0.0, 16.0), Vec2::new(16.0, 32.0))),
-            TileDef::from_rect(Aabb2D::new(Vec2::new(16.0, 16.0), Vec2::splat(32.0))),
+            TileDef2D::from_rect(Aabb2D::new(Vec2::ZERO, Vec2::new(16.0, 16.0))),
+            TileDef2D::from_rect(Aabb2D::new(Vec2::new(16.0, 0.0), Vec2::new(32.0, 16.0))),
+            TileDef2D::from_rect(Aabb2D::new(Vec2::new(0.0, 16.0), Vec2::new(16.0, 32.0))),
+            TileDef2D::from_rect(Aabb2D::new(Vec2::new(16.0, 16.0), Vec2::splat(32.0))),
         ],
     };
     let table = build_tile_uv_table(&tileset, &atlas);
@@ -300,15 +300,15 @@ fn build_tile_uv_table_handles_multiple_tiles() {
 
 #[test]
 fn build_tile_geom_table_centres_cell_sized_tiles_by_default() {
-    use crate::tileset::TileDef;
+    use crate::tileset::TileDef2D;
 
     // A 16x16 rect on 16x16 cells with tile_world_size (1, 0.5): the
     // quad is exactly one cell, anchored at its centre → offset is half
     // the world size on each axis.
-    let tileset = Tileset {
+    let tileset = Tileset2D {
         atlas: Handle::<TextureAtlas>::new(AssetId::new()),
         tile_size: UVec2::new(16, 16),
-        tiles: vec![TileDef::from_rect(Aabb2D::new(Vec2::ZERO, Vec2::splat(16.0)))],
+        tiles: vec![TileDef2D::from_rect(Aabb2D::new(Vec2::ZERO, Vec2::splat(16.0)))],
     };
     let table = build_tile_geom_table(&tileset, Vec2::new(1.0, 0.5));
     assert_eq!(table, vec![[0.5, 0.25, 1.0, 0.5]]);
@@ -316,14 +316,14 @@ fn build_tile_geom_table_centres_cell_sized_tiles_by_default() {
 
 #[test]
 fn build_tile_geom_table_scales_oversized_anchored_tiles() {
-    use crate::tileset::TileDef;
+    use crate::tileset::TileDef2D;
 
     // A 32x96 rect on 16x16 cells with tile_world_size (1, 1): pixel
     // scale is 1/16 per axis → world size (2, 6). The authored anchor
     // (16, 80) px lands at world offset (1, 5).
-    let mut tall = TileDef::from_rect(Aabb2D::new(Vec2::ZERO, Vec2::new(32.0, 96.0)));
+    let mut tall = TileDef2D::from_rect(Aabb2D::new(Vec2::ZERO, Vec2::new(32.0, 96.0)));
     tall.anchor = Some(Vec2::new(16.0, 80.0));
-    let tileset = Tileset {
+    let tileset = Tileset2D {
         atlas: Handle::<TextureAtlas>::new(AssetId::new()),
         tile_size: UVec2::new(16, 16),
         tiles: vec![tall],
@@ -346,14 +346,14 @@ fn build_tile_geom_table_pads_empty_tileset() {
 
 #[test]
 fn oversized_tile_survives_viewport_cull_above_its_cell() {
-    use crate::tileset::TileDef;
+    use crate::tileset::TileDef2D;
 
     // One 16x48 tile on a 16x16-cell grid at ppu=16 → cell world size 1,
     // quad world size (1, 3). Anchor (8, 40) px → world offset (0.5, 2.5),
     // so the quad rises 2.0 world units above the cell's own box [0, 1].
-    let mut tall = TileDef::from_rect(Aabb2D::new(Vec2::ZERO, Vec2::new(16.0, 48.0)));
+    let mut tall = TileDef2D::from_rect(Aabb2D::new(Vec2::ZERO, Vec2::new(16.0, 48.0)));
     tall.anchor = Some(Vec2::new(8.0, 40.0));
-    let tileset = Tileset {
+    let tileset = Tileset2D {
         atlas: Handle::<TextureAtlas>::new(AssetId::new()),
         tile_size: UVec2::new(16, 16),
         tiles: vec![tall],
@@ -369,10 +369,10 @@ fn oversized_tile_survives_viewport_cull_above_its_cell() {
 
     // Control: a cell-sized tile with the default anchor has no overhang,
     // so the same viewport culls the tilemap entirely.
-    let tileset_flat = Tileset {
+    let tileset_flat = Tileset2D {
         atlas: Handle::<TextureAtlas>::new(AssetId::new()),
         tile_size: UVec2::new(16, 16),
-        tiles: vec![TileDef::from_rect(Aabb2D::new(Vec2::ZERO, Vec2::splat(16.0)))],
+        tiles: vec![TileDef2D::from_rect(Aabb2D::new(Vec2::ZERO, Vec2::splat(16.0)))],
     };
     let result = prepare_tilemap(entity(), &tilemap, &tileset_flat, &atlas, 0, Vec2::ZERO, 16.0, viewport);
     assert!(result.is_none(), "no overhang → off-viewport cell must cull");
@@ -402,7 +402,7 @@ fn anchored_world_pos_formula_mirrors_shader() {
     assert_eq!(place(centre, geom, Vec2::new(1.0, 1.0)), Vec2::new(10.5, 7.5));
 }
 
-fn make_iso_tilemap(size: UVec2, tiles: Vec<TileCell>) -> Tilemap2D {
+fn make_iso_tilemap(size: UVec2, tiles: Vec<TileCell2D>) -> Tilemap2D {
     make_tilemap(size, tiles, 0, 0).with_projection(crate::tilemap::Projection::Isometric)
 }
 
@@ -412,7 +412,7 @@ fn iso_prepare_draws_the_whole_range_back_to_front_in_the_shader() {
     // pixel tests hold it to the order the CPU used to pack.
     let tilemap = make_iso_tilemap(
         UVec2::new(2, 2),
-        vec![cell(7), TileCell::EMPTY, TileCell::EMPTY, cell(9)],
+        vec![cell(7), TileCell2D::EMPTY, TileCell2D::EMPTY, cell(9)],
     );
     let tileset = make_tileset(UVec2::new(16, 16));
     let atlas = make_atlas(256, 256);
@@ -428,7 +428,7 @@ fn iso_prepare_draws_the_whole_range_back_to_front_in_the_shader() {
 
 #[test]
 fn iso_prepare_keeps_an_all_empty_range_without_reading_its_cells() {
-    let tilemap = make_iso_tilemap(UVec2::new(2, 2), vec![TileCell::EMPTY; 4]);
+    let tilemap = make_iso_tilemap(UVec2::new(2, 2), vec![TileCell2D::EMPTY; 4]);
     let tileset = make_tileset(UVec2::new(16, 16));
     let atlas = make_atlas(256, 256);
     let viewport = Aabb2D::new(Vec2::splat(-100.0), Vec2::splat(100.0));
@@ -471,12 +471,12 @@ fn tilemap_visible_range_with_overhang_expands_max_bound_by_overhang() {
 
 #[test]
 fn tile_without_horizontal_overhang_culls_nearby_offscreen_viewport() {
-    use crate::tileset::TileDef;
+    use crate::tileset::TileDef2D;
 
-    let tileset = Tileset {
+    let tileset = Tileset2D {
         atlas: Handle::<TextureAtlas>::new(AssetId::new()),
         tile_size: UVec2::new(16, 16),
-        tiles: vec![TileDef::from_rect(Aabb2D::new(Vec2::ZERO, Vec2::splat(16.0)))],
+        tiles: vec![TileDef2D::from_rect(Aabb2D::new(Vec2::ZERO, Vec2::splat(16.0)))],
     };
     let tilemap = make_tilemap(UVec2::new(1, 1), vec![cell(0)], 0, 0);
     let atlas = make_atlas(256, 256);

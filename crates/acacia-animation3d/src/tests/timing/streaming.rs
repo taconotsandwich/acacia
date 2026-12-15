@@ -20,7 +20,7 @@ fn streamed(ids: SceneIds, graph: Option<AnimationGraph>, pending: bool) -> (App
             .set_graph_handle(loaded_as(ids.graph, graph));
     }
     let server = app.world.resource_mut::<AssetServer>();
-    let clip = server.get_handle::<AnimationClip3D>(ids.clip).unwrap();
+    let clip = server.get_handle::<AnimationClip>(ids.clip).unwrap();
     let baked = clip.get().unwrap().segmented(ids.clip, "", 0.5).unwrap();
     assert!(clip.reload_with(baked.clip.clone()));
     load_segment(server, &baked.segments[0], None);
@@ -264,7 +264,7 @@ fn evicted_segments_are_counted_once_and_kept_by_every_census() {
     app.add_plugin(acacia_loader::AssetLoaderPlugin);
     let server = app.world.resource_mut::<AssetServer>();
     // Held so that eviction cannot remove the clip header itself.
-    let header = server.get_handle::<AnimationClip3D>(ids.clip).unwrap();
+    let header = server.get_handle::<AnimationClip>(ids.clip).unwrap();
     let baked = header.get().unwrap().segmented(ids.clip, "", 0.25).unwrap();
     serve_sized(server, &baked.segments);
     assert!(header.reload_with(baked.clip));
@@ -293,7 +293,7 @@ fn evicted_segments_are_counted_once_and_kept_by_every_census() {
             .resource::<AssetServer>()
             .type_name_for_id(ids.clip)
             .as_deref(),
-        Some(AnimationClip3D::TYPE_NAME)
+        Some(AnimationClip::TYPE_NAME)
     );
     for event in [
         AssetEvent::Unloaded { id: ids.clip },

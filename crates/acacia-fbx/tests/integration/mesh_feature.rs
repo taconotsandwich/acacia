@@ -1,6 +1,6 @@
 use super::*;
 #[cfg(feature = "animation")]
-use acacia_animation3d::{AnimationClip3D, Skeleton, Skin};
+use acacia_animation3d::{AnimationClip, Skeleton, Skin};
 use acacia_loader::{AssetLoader as _, LoadContext};
 use acacia_mesh::{Mesh, MeshLoader};
 
@@ -82,11 +82,11 @@ fn skinned_skeleton_skin_and_clips() {
     assert_eq!(skeleton.parent_indices, vec![-1, 0]);
 
     // Two clips with the two takes' durations.
-    let clip0: AnimationClip3D = acacia_animation3d::asset_codec::decode(
+    let clip0: AnimationClip = acacia_animation3d::asset_codec::decode(
         &fs::read(&by_subasset(&result, "animation/0.acaciadata").output_path).unwrap(),
     )
     .unwrap();
-    let clip1: AnimationClip3D = acacia_animation3d::asset_codec::decode(
+    let clip1: AnimationClip = acacia_animation3d::asset_codec::decode(
         &fs::read(&by_subasset(&result, "animation/1.acaciadata").output_path).unwrap(),
     )
     .unwrap();

@@ -8,7 +8,7 @@ use acacia_curve::{Curve, CurveInterpolation, CurveKey};
 use acacia_loader::{AssetServer, Handle};
 use glam::{Mat4, Vec3};
 
-use crate::clip::{AnimationClip3D, AnimationClipLoader3D, BoneTrack, LoopMode};
+use crate::clip::{AnimationClip, AnimationClipLoader3D, BoneTrack, LoopMode};
 use crate::components::{Animator3D, PoseOutput};
 use crate::graph::descriptor::*;
 use crate::graph::eval::{FollowOnOptions, PlayStateOptions, StateTarget};
@@ -51,7 +51,7 @@ pub(in crate::systems) const MISSING: StateTarget = target(99);
 /// pose tells which clip it shows and when.
 pub(in crate::systems) fn ramp(server: &mut AssetServer, duration: f32, loop_mode: LoopMode, height: f32) -> AssetId {
     let id = AssetId::new();
-    let mut clip = AnimationClip3D::new(AssetId::NIL, duration, 30.0);
+    let mut clip = AnimationClip::new(AssetId::NIL, duration, 30.0);
     clip.loop_mode = loop_mode;
     clip.tracks.resident_mut().unwrap().bones.push(BoneTrack {
         bone_index: 0,

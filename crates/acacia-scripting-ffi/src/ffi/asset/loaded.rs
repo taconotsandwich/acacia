@@ -290,7 +290,7 @@ pub extern "C" fn acacia_animation_clip_duration(handle: u64) -> f32 {
     loaded_asset_info::<AnimationClipInfo>(handle)
         .map(|asset| asset.duration)
         .unwrap_or_else(|| {
-            set_last_error("handle is not a loaded AnimationClip3D");
+            set_last_error("handle is not a loaded AnimationClip");
             -1.0
         })
 }
@@ -301,7 +301,7 @@ pub extern "C" fn acacia_animation_clip_sample_rate(handle: u64) -> f32 {
     loaded_asset_info::<AnimationClipInfo>(handle)
         .map(|asset| asset.sample_rate)
         .unwrap_or_else(|| {
-            set_last_error("handle is not a loaded AnimationClip3D");
+            set_last_error("handle is not a loaded AnimationClip");
             -1.0
         })
 }
@@ -312,7 +312,7 @@ pub extern "C" fn acacia_animation_clip_track_count(handle: u64) -> i32 {
     loaded_asset_info::<AnimationClipInfo>(handle)
         .map(|asset| asset.track_count as i32)
         .unwrap_or_else(|| {
-            set_last_error("handle is not a loaded AnimationClip3D");
+            set_last_error("handle is not a loaded AnimationClip");
             -1
         })
 }

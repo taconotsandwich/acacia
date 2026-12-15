@@ -180,7 +180,7 @@ fn ffi_retention_features(function: &crate::schema::FunctionDesc) -> FfiRetentio
     if is_transform_2d_export(&function.name) {
         return FfiRetentionFeatures::Feature("dimension-2d".to_string());
     }
-    if function.name.starts_with("acacia_terrain_editor_") {
+    if function.name.starts_with("acacia_terrain3d_editor_") {
         return FfiRetentionFeatures::Feature("internal-terrain-authoring".to_string());
     }
     if function.name.starts_with("acacia_audio_source2d")
@@ -293,13 +293,13 @@ pub(crate) fn inferred_ffi_package(name: &str) -> Option<&'static str> {
     if name.starts_with("acacia_tilemap3d") {
         return Some("acacia-tilemap3d");
     }
-    if name.starts_with("acacia_tilemap") {
+    if name.starts_with("acacia_tilemap2d") {
         return Some("acacia-tilemap");
     }
     if name.starts_with("acacia_light2d") || name.starts_with("acacia_shadow_caster2d") {
         return Some("acacia-lighting2d");
     }
-    if name.starts_with("acacia_terrain") {
+    if name.starts_with("acacia_terrain3d") {
         return Some("acacia-terrain3d");
     }
     if name.starts_with("acacia_collections") {

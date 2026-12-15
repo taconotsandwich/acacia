@@ -10,8 +10,8 @@ use acacia_loader::Handle;
 use acacia_physics2d::{Collider2D, Rigidbody2D};
 use acacia_render2d::{PixelsPerUnit, TextureAtlas};
 use acacia_tilemap::{
-    Projection, TileCell, TileCollision, TileData, TileDef, Tilemap2D, TilemapColliderChild, TilemapColliderState,
-    TilemapCollisionChunk, Tileset, generate_tilemap_colliders_system,
+    Projection, TileCell2D, TileCollision, TileData2D, TileDef2D, Tilemap2D, TilemapColliderChild,
+    TilemapColliderState, TilemapCollisionChunk, Tileset2D, generate_tilemap_colliders_system,
 };
 use glam::{IVec2, UVec2, Vec2};
 
@@ -28,8 +28,8 @@ fn setup_world() -> World {
     world
 }
 
-fn tile_def(collision: TileCollision) -> TileDef {
-    TileDef {
+fn tile_def(collision: TileCollision) -> TileDef2D {
+    TileDef2D {
         sprite_rect: Aabb2D::new(Vec2::ZERO, Vec2::splat(16.0)),
         anchor: None,
         collision: Some(collision),
@@ -39,15 +39,15 @@ fn tile_def(collision: TileCollision) -> TileDef {
     }
 }
 
-fn tileset_value(tile_size: UVec2, definitions: Vec<TileDef>) -> Tileset {
-    Tileset {
+fn tileset_value(tile_size: UVec2, definitions: Vec<TileDef2D>) -> Tileset2D {
+    Tileset2D {
         atlas: Handle::<TextureAtlas>::new(AssetId::new()),
         tile_size,
         tiles: definitions,
     }
 }
 
-fn loaded_tileset(definitions: Vec<TileDef>) -> Handle<Tileset> {
+fn loaded_tileset(definitions: Vec<TileDef2D>) -> Handle<Tileset2D> {
     let handle = Handle::new(AssetId::new());
     handle.set_loading();
     handle.set_loaded(tileset_value(UVec2::splat(16), definitions));
@@ -59,10 +59,10 @@ fn grid(size: UVec2) -> RectInt {
     RectInt::new(IVec2::ZERO, size.as_ivec2())
 }
 
-fn spawn_tilemap(world: &mut World, tileset: Handle<Tileset>, size: UVec2, tiles: Vec<TileCell>) -> Entity {
+fn spawn_tilemap(world: &mut World, tileset: Handle<Tileset2D>, size: UVec2, tiles: Vec<TileCell2D>) -> Entity {
     let tilemap = Tilemap2D::with_tiles(
         tileset,
-        Handle::<TileData>::new(AssetId::new()),
+        Handle::<TileData2D>::new(AssetId::new()),
         grid(size),
         0,
         0,
@@ -147,9 +147,9 @@ fn one_boundary_edit_preserves_unaffected_chunk_ids_and_geometry() {
     let size = UVec2::new(128, 1);
     let tileset = loaded_tileset(vec![
         tile_def(TileCollision::Full),
-        TileDef::from_rect(Aabb2D::new(Vec2::ZERO, Vec2::splat(16.0))),
+        TileDef2D::from_rect(Aabb2D::new(Vec2::ZERO, Vec2::splat(16.0))),
     ]);
-    let entity = spawn_tilemap(&mut world, tileset, size, vec![TileCell::new(0); 128]);
+    let entity = spawn_tilemap(&mut world, tileset, size, vec![TileCell2D::new(0); 128]);
     generate_tilemap_colliders_system(&mut world);
 
     let before = children_by_chunk(&world, entity);
@@ -160,7 +160,7 @@ fn one_boundary_edit_preserves_unaffected_chunk_ids_and_geometry() {
     world
         .get_component_mut::<Tilemap2D>(entity)
         .unwrap()
-        .set_tile(IVec2::new(63, 0), TileCell::new(1))
+        .set_tile(IVec2::new(63, 0), TileCell2D::new(1))
         .unwrap();
     generate_tilemap_colliders_system(&mut world);
 
@@ -181,16 +181,16 @@ fn edit_on_first_cell_of_next_chunk_regenerates_that_chunk_only() {
     let size = UVec2::new(128, 1);
     let tileset = loaded_tileset(vec![
         tile_def(TileCollision::Full),
-        TileDef::from_rect(Aabb2D::new(Vec2::ZERO, Vec2::splat(16.0))),
+        TileDef2D::from_rect(Aabb2D::new(Vec2::ZERO, Vec2::splat(16.0))),
     ]);
-    let entity = spawn_tilemap(&mut world, tileset, size, vec![TileCell::new(0); 128]);
+    let entity = spawn_tilemap(&mut world, tileset, size, vec![TileCell2D::new(0); 128]);
     generate_tilemap_colliders_system(&mut world);
     let before = children_by_chunk(&world, entity);
 
     world
         .get_component_mut::<Tilemap2D>(entity)
         .unwrap()
-        .set_tile(IVec2::new(64, 0), TileCell::new(1))
+        .set_tile(IVec2::new(64, 0), TileCell2D::new(1))
         .unwrap();
     generate_tilemap_colliders_system(&mut world);
 
@@ -210,7 +210,7 @@ fn custom_polygons_remain_one_child_per_tile_across_chunks() {
     let mut world = setup_world();
     let shape = TileCollision::Shape(vec![Vec2::ZERO, Vec2::new(16.0, 0.0), Vec2::new(8.0, 16.0)]);
     let tileset = loaded_tileset(vec![tile_def(shape)]);
-    let entity = spawn_tilemap(&mut world, tileset, UVec2::new(65, 1), vec![TileCell::new(0); 65]);
+    let entity = spawn_tilemap(&mut world, tileset, UVec2::new(65, 1), vec![TileCell2D::new(0); 65]);
     generate_tilemap_colliders_system(&mut world);
 
     let before = children_by_chunk(&world, entity);
@@ -225,7 +225,7 @@ fn custom_polygons_remain_one_child_per_tile_across_chunks() {
     world
         .get_component_mut::<Tilemap2D>(entity)
         .unwrap()
-        .set_tile(IVec2::new(0, 0), TileCell::EMPTY)
+        .set_tile(IVec2::new(0, 0), TileCell2D::EMPTY)
         .unwrap();
     generate_tilemap_colliders_system(&mut world);
     let after = children_by_chunk(&world, entity);
@@ -242,7 +242,7 @@ fn full_dependencies_and_bulk_data_replace_all_children() {
     let mut world = setup_world();
     let size = UVec2::new(128, 1);
     let tileset = loaded_tileset(vec![tile_def(TileCollision::Full)]);
-    let entity = spawn_tilemap(&mut world, tileset.clone(), size, vec![TileCell::new(0); 128]);
+    let entity = spawn_tilemap(&mut world, tileset.clone(), size, vec![TileCell2D::new(0); 128]);
     generate_tilemap_colliders_system(&mut world);
 
     let mut before = all_children(&world, entity);
@@ -274,13 +274,13 @@ fn full_dependencies_and_bulk_data_replace_all_children() {
     assert_all_replaced(&before, &after);
 
     before = after;
-    let mut replacement = vec![TileCell::new(0); 128];
-    replacement[4] = TileCell::EMPTY;
-    replacement[80] = TileCell::EMPTY;
+    let mut replacement = vec![TileCell2D::new(0); 128];
+    replacement[4] = TileCell2D::EMPTY;
+    replacement[80] = TileCell2D::EMPTY;
     world
         .get_component_mut::<Tilemap2D>(entity)
         .unwrap()
-        .apply_tile_data(&TileData::new(grid(size), replacement).unwrap());
+        .apply_tile_data(&TileData2D::new(grid(size), replacement).unwrap());
     generate_tilemap_colliders_system(&mut world);
     after = all_children(&world, entity);
     assert_all_replaced(&before, &after);

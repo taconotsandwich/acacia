@@ -36,8 +36,8 @@ fn register(world: &mut World) {
     world.register_component::<acacia_ecs::hierarchy::Parent>("Parent");
 }
 
-fn stub_tile_data(coord: UVec2) -> TileData {
-    TileData {
+fn stub_tile_data(coord: UVec2) -> TerrainTileData {
+    TerrainTileData {
         coord,
         heightmap: Vec::new(),
         heightmap_mips: Vec::new(),
@@ -120,7 +120,7 @@ fn force_all_active(world: &mut World, terrain_entity: Entity) {
             .map(|tile| tile.clone())
             .unwrap();
         tile.state = TileState::Active;
-        let handle = Handle::<TileData>::new(AssetId::new());
+        let handle = Handle::<TerrainTileData>::new(AssetId::new());
         // set_loaded requires Loading -> Loaded.
         handle.set_loading();
         handle.set_loaded(stub_tile_data(tile.coord));

@@ -69,7 +69,7 @@ fn try_sample_height_returns_status_without_sentinel() {
         let entity = FfiEntity::from(terrain_entity);
         let mut height = Slot::new(-1.0_f32);
 
-        let status = acacia_terrain_try_sample_height(entity, 2.0, 2.0, height.out());
+        let status = acacia_terrain3d_try_sample_height(entity, 2.0, 2.0, height.out());
         assert_eq!(status, StatusCode::Ok);
         let sampled = height.get();
         assert!(
@@ -77,7 +77,7 @@ fn try_sample_height_returns_status_without_sentinel() {
             "expected explicit height ~50, got {sampled}",
         );
 
-        let status = acacia_terrain_try_sample_height(entity, 999.0, 0.0, height.out());
+        let status = acacia_terrain3d_try_sample_height(entity, 999.0, 0.0, height.out());
         assert_eq!(status, StatusCode::InvalidArgument);
         let kept = height.get();
         assert!(
@@ -96,13 +96,13 @@ fn try_sample_height_rejects_invalid_native_shape() {
         let entity = FfiEntity::from(bare_entity);
         let mut height = Slot::new(0.0_f32);
 
-        let status = acacia_terrain_try_sample_height(entity, 0.0, 0.0, height.out());
+        let status = acacia_terrain3d_try_sample_height(entity, 0.0, 0.0, height.out());
         assert_eq!(status, StatusCode::ComponentNotFound);
 
-        let status = acacia_terrain_try_sample_height(entity, f32::NAN, 0.0, height.out());
+        let status = acacia_terrain3d_try_sample_height(entity, f32::NAN, 0.0, height.out());
         assert_eq!(status, StatusCode::InvalidArgument);
 
-        let status = acacia_terrain_try_sample_height(entity, 0.0, 0.0, Out::null());
+        let status = acacia_terrain3d_try_sample_height(entity, 0.0, 0.0, Out::null());
         assert_eq!(status, StatusCode::InvalidArgument);
     });
 }
@@ -116,7 +116,7 @@ fn get_height_range_writes_min_and_max() {
         let entity = FfiEntity::from(terrain_entity);
         let mut min = Slot::new(-1.0_f32);
         let mut max = Slot::new(-1.0_f32);
-        let status = acacia_terrain_get_height_range(entity, min.out(), max.out());
+        let status = acacia_terrain3d_get_height_range(entity, min.out(), max.out());
         assert_eq!(status, StatusCode::Ok);
         assert_eq!(min.get(), 0.0);
         assert_eq!(max.get(), 100.0);
@@ -132,7 +132,7 @@ fn get_grid_size_returns_one_by_one_for_fixture() {
         let entity = FfiEntity::from(terrain_entity);
         let mut w = Slot::new(0_u32);
         let mut h = Slot::new(0_u32);
-        let status = acacia_terrain_get_grid_size(entity, w.out(), h.out());
+        let status = acacia_terrain3d_get_grid_size(entity, w.out(), h.out());
         assert_eq!(status, StatusCode::Ok);
         assert_eq!(w.get(), 1);
         assert_eq!(h.get(), 1);
@@ -158,7 +158,7 @@ fn get_resolutions_writes_heightmap_and_splatmap_resolution() {
         let entity = FfiEntity::from(terrain_entity);
         let mut heightmap = Slot::new(0_u32);
         let mut splatmap = Slot::new(0_u32);
-        let status = acacia_terrain_get_resolutions(entity, heightmap.out(), splatmap.out());
+        let status = acacia_terrain3d_get_resolutions(entity, heightmap.out(), splatmap.out());
         assert_eq!(status, StatusCode::Ok);
         assert_eq!((heightmap.get(), splatmap.get()), (4, 8));
     });
@@ -177,7 +177,7 @@ fn get_resolutions_rejects_unloaded_terrain_data() {
         let entity = FfiEntity::from(terrain_entity);
         let mut heightmap = Slot::new(0_u32);
         let mut splatmap = Slot::new(0_u32);
-        let status = acacia_terrain_get_resolutions(entity, heightmap.out(), splatmap.out());
+        let status = acacia_terrain3d_get_resolutions(entity, heightmap.out(), splatmap.out());
         assert_eq!(status, StatusCode::InvalidArgument);
         assert_eq!((heightmap.get(), splatmap.get()), (0, 0));
     });
@@ -208,7 +208,7 @@ fn get_physics_writes_the_terrain_data_collider_material() {
             collision_groups_membership: 0,
             collision_groups_filter: 0,
         });
-        let status = acacia_terrain_get_physics(FfiEntity::from(terrain_entity), physics.out());
+        let status = acacia_terrain3d_get_physics(FfiEntity::from(terrain_entity), physics.out());
         assert_eq!(status, StatusCode::Ok);
         assert_eq!(
             physics.get(),
@@ -241,15 +241,15 @@ fn get_physics_reports_unloaded_data_missing_terrain_and_null_out() {
         });
         let terrain = FfiEntity::from(terrain_entity);
         assert_eq!(
-            acacia_terrain_get_physics(terrain, physics.out()),
+            acacia_terrain3d_get_physics(terrain, physics.out()),
             StatusCode::InvalidArgument
         );
         assert_eq!(
-            acacia_terrain_get_physics(FfiEntity::from(bare), physics.out()),
+            acacia_terrain3d_get_physics(FfiEntity::from(bare), physics.out()),
             StatusCode::ComponentNotFound
         );
         assert_eq!(
-            acacia_terrain_get_physics(terrain, Out::null()),
+            acacia_terrain3d_get_physics(terrain, Out::null()),
             StatusCode::InvalidArgument
         );
     });
@@ -262,7 +262,7 @@ fn get_layer_count_zero_for_fixture() {
     let terrain_entity = spawn_terrain(&mut world);
     with_scoped_world(&mut world, || {
         let entity = FfiEntity::from(terrain_entity);
-        let count = acacia_terrain_get_layer_count(entity);
+        let count = acacia_terrain3d_get_layer_count(entity);
         assert_eq!(count, 0);
     });
 }
@@ -327,7 +327,7 @@ fn is_hole_returns_zero_for_solid_loaded_tile() {
     spawn_active_tile(&mut world, terrain_entity);
     with_scoped_world(&mut world, || {
         let entity = FfiEntity::from(terrain_entity);
-        let r = acacia_terrain_is_hole(entity, 2.0, 2.0);
+        let r = acacia_terrain3d_is_hole(entity, 2.0, 2.0);
         assert_eq!(r, 0, "flat tile should report solid");
     });
 }
@@ -340,7 +340,7 @@ fn is_hole_returns_minus_one_for_oob() {
     spawn_active_tile(&mut world, terrain_entity);
     with_scoped_world(&mut world, || {
         let entity = FfiEntity::from(terrain_entity);
-        let r = acacia_terrain_is_hole(entity, 999.0, 0.0);
+        let r = acacia_terrain3d_is_hole(entity, 999.0, 0.0);
         assert_eq!(r, -1, "OOB should report -1 (error/OOB, not hole)");
     });
 }
@@ -356,7 +356,7 @@ fn sample_normal_returns_up_for_flat_tile() {
         let mut nx = Slot::new(0.0_f32);
         let mut ny = Slot::new(0.0_f32);
         let mut nz = Slot::new(0.0_f32);
-        let status = acacia_terrain_sample_normal(entity, 2.0, 2.0, nx.out(), ny.out(), nz.out());
+        let status = acacia_terrain3d_sample_normal(entity, 2.0, 2.0, nx.out(), ny.out(), nz.out());
         assert_eq!(status, StatusCode::Ok);
         assert!(nx.get().abs() < 1e-3 && nz.get().abs() < 1e-3);
         assert!(
@@ -376,7 +376,7 @@ fn sample_normal_returns_error_without_fallback_for_invalid_probe() {
         let mut nx = Slot::new(99.0_f32);
         let mut ny = Slot::new(99.0_f32);
         let mut nz = Slot::new(99.0_f32);
-        let status = acacia_terrain_sample_normal(entity, 0.0, 0.0, nx.out(), ny.out(), nz.out());
+        let status = acacia_terrain3d_sample_normal(entity, 0.0, 0.0, nx.out(), ny.out(), nz.out());
         assert_eq!(status, StatusCode::ComponentNotFound);
         assert_eq!((nx.get(), ny.get(), nz.get()), (99.0, 99.0, 99.0));
     });
@@ -394,7 +394,7 @@ fn sample_splat_returns_zero_count_for_layerless_terrain() {
     with_scoped_world(&mut world, || {
         let entity = FfiEntity::from(terrain_entity);
         // SAFETY: a null buffer with a zero length only probes the layer count.
-        let n = unsafe { acacia_terrain_sample_splat(entity, 2.0, 2.0, std::ptr::null_mut(), 0) };
+        let n = unsafe { acacia_terrain3d_sample_splat(entity, 2.0, 2.0, std::ptr::null_mut(), 0) };
         assert_eq!(n, 0);
     });
 }
@@ -409,7 +409,7 @@ fn sample_splat_returns_error_for_invalid_probe() {
         let entity = FfiEntity::from(terrain_entity);
         let mut buf = [0.5_f32; 16];
         // SAFETY: `buf` holds the 16 writable floats the call names.
-        let n = unsafe { acacia_terrain_sample_splat(entity, 999.0, 0.0, buf.as_mut_ptr(), 16) };
+        let n = unsafe { acacia_terrain3d_sample_splat(entity, 999.0, 0.0, buf.as_mut_ptr(), 16) };
         assert_eq!(n, -1);
         for w in buf {
             assert_eq!(w, 0.5);
@@ -430,7 +430,7 @@ fn sample_splat_writes_nothing_for_layerless_terrain() {
         let entity = FfiEntity::from(terrain_entity);
         let mut buf = [0.5_f32; 16];
         // SAFETY: `buf` holds the 16 writable floats the call names.
-        let n = unsafe { acacia_terrain_sample_splat(entity, 2.0, 2.0, buf.as_mut_ptr(), 16) };
+        let n = unsafe { acacia_terrain3d_sample_splat(entity, 2.0, 2.0, buf.as_mut_ptr(), 16) };
         assert_eq!(n, 0, "no layers -> no weights written");
         // Untouched sentinel value.
         for w in buf {
@@ -454,7 +454,7 @@ fn raycast_downward_into_flat_tile_hits() {
         let mut ny = Slot::new(0.0_f32);
         let mut nz = Slot::new(0.0_f32);
         let mut dist = Slot::new(0.0_f32);
-        let result = acacia_terrain_raycast(
+        let result = acacia_terrain3d_raycast(
             entity,
             2.0,
             100.0,
@@ -490,7 +490,7 @@ fn raycast_upward_miss_returns_zero() {
     spawn_active_tile(&mut world, terrain_entity);
     with_scoped_world(&mut world, || {
         let entity = FfiEntity::from(terrain_entity);
-        let result = acacia_terrain_raycast(
+        let result = acacia_terrain3d_raycast(
             entity,
             2.0,
             -100.0,
@@ -518,7 +518,7 @@ fn raycast_dead_entity_returns_error() {
     register_components(&mut world);
     with_scoped_world(&mut world, || {
         let entity = FfiEntity::from(Entity::new(99_999, 1));
-        let result = acacia_terrain_raycast(
+        let result = acacia_terrain3d_raycast(
             entity,
             0.0,
             0.0,
@@ -547,7 +547,7 @@ fn get_tile_world_size_matches_fixture() {
     let terrain_entity = spawn_terrain(&mut world);
     with_scoped_world(&mut world, || {
         let entity = FfiEntity::from(terrain_entity);
-        let ws = acacia_terrain_get_tile_world_size(entity);
+        let ws = acacia_terrain3d_get_tile_world_size(entity);
         assert_eq!(ws, 4.0);
     });
 }

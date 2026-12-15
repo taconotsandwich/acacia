@@ -248,7 +248,7 @@ fn hold_drawn_at_full_alpha_replaces_history_without_blending_from_stale_pose() 
     let clip = app
         .world
         .resource::<AssetServer>()
-        .get_handle::<AnimationClip3D>(ids.clip)
+        .get_handle::<AnimationClip>(ids.clip)
         .unwrap();
     let mut jumped = clip.get().unwrap().as_ref().clone();
     jumped.tracks.resident_mut().unwrap().bones[0].translations = Curve::new(

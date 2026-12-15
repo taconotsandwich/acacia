@@ -4,9 +4,9 @@
 //! - One packed `.acacia` asset (primary output, type `Node`) with one root
 //!   node, one child per tile layer (carrying a `Tilemap` component), and one
 //!   child per object in every object layer.
-//! - One `Texture` + `TextureAtlas` + N `Sprite` + one `Tileset` per embedded
+//! - One `Texture` + `TextureAtlas` + N `Sprite` + one `Tileset2D` per embedded
 //!   or external tileset.
-//! - One `.acaciadata` `TileData` blob per contributing tile-layer/tileset pair.
+//! - One `.acaciadata` `TileData2D` blob per contributing tile-layer/tileset pair.
 //!
 //! # Multi-tileset layers
 //!
@@ -14,7 +14,7 @@
 //! tilesets (Mozilla BrowserQuest is a canonical example: `tilesheet` for
 //! terrain plus `Mobs` for creatures). For each tile layer, this importer
 //! partitions cells by which tileset their GID belongs to and emits one
-//! `TileData` + one child Tilemap node per (layer × tileset) pair that has
+//! `TileData2D` + one child Tilemap node per (layer × tileset) pair that has
 //! at least one in-range cell. Every tileset slice uses the uniform
 //! `tile_data/{layer_id}/{first_gid}.acaciadata` subasset key and a
 //! `_ts{first_gid}` child suffix.
@@ -22,7 +22,7 @@
 //! # Flip bits
 //!
 //! Tiled's horizontal, vertical, and diagonal GID flags are retained in each
-//! canonical `TileCell`. The hexagonal-map-only 120-degree rotation flag is
+//! canonical `TileCell2D`. The hexagonal-map-only 120-degree rotation flag is
 //! rejected alongside hexagonal projection.
 
 use std::fs;

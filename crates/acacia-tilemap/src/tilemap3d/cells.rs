@@ -16,7 +16,7 @@ const OCCUPIED_BIT: u64 = 1 << 32;
 const ORIENTATION_SHIFT: u32 = 33;
 
 /// One Tilemap3D cell: a tile id and an orientation, packed like the 2D
-/// [`TileCell`](crate::TileCell). The low 32 bits are the tile id, bit 32
+/// [`TileCell2D`](crate::TileCell2D). The low 32 bits are the tile id, bit 32
 /// marks the cell occupied and bits 33 to 37 hold the orientation index.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
 pub struct TileCell3D(u64);

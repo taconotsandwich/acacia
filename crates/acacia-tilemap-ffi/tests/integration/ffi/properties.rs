@@ -3,8 +3,8 @@
 
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_tilemap_ffi::{
-    acacia_tilemap_tile_property_bool, acacia_tilemap_tile_property_f64, acacia_tilemap_tile_property_i64,
-    acacia_tilemap_tile_property_string,
+    acacia_tilemap2d_tile_property_bool, acacia_tilemap2d_tile_property_f64, acacia_tilemap2d_tile_property_i64,
+    acacia_tilemap2d_tile_property_string,
 };
 
 use acacia_scripting_ffi::test_support::property::{scalar, scalar_raw, string, string_raw};
@@ -20,22 +20,25 @@ fn tile_property_lookups_enforce_exact_types() {
         def.properties.insert("damage".into(), 7i64.into());
         def.properties.insert("speed".into(), 0.5f64.into());
         let tileset = loaded_tileset_handle(UVec2::new(16, 16), vec![def]);
-        let entity = spawn_tilemap(tileset, UVec2::new(1, 1), vec![TileCell::new(0)]);
+        let entity = spawn_tilemap(tileset, UVec2::new(1, 1), vec![TileCell2D::new(0)]);
 
-        let bool_of = acacia_tilemap_tile_property_bool;
+        let bool_of = acacia_tilemap2d_tile_property_bool;
         assert_eq!(scalar(bool_of, entity, 0, "solid"), Ok(Some(1)));
         assert_eq!(
-            scalar(acacia_tilemap_tile_property_i64, entity, 0, "damage"),
+            scalar(acacia_tilemap2d_tile_property_i64, entity, 0, "damage"),
             Ok(Some(7))
         );
         assert_eq!(
-            scalar(acacia_tilemap_tile_property_f64, entity, 0, "speed"),
+            scalar(acacia_tilemap2d_tile_property_f64, entity, 0, "speed"),
             Ok(Some(0.5))
         );
 
         // Missing key and type mismatch both report not-found, still Ok.
         assert_eq!(scalar(bool_of, entity, 0, "absent"), Ok(None));
-        assert_eq!(scalar(acacia_tilemap_tile_property_f64, entity, 0, "damage"), Ok(None));
+        assert_eq!(
+            scalar(acacia_tilemap2d_tile_property_f64, entity, 0, "damage"),
+            Ok(None)
+        );
 
         // Out-of-range tile ids are an error, not a not-found.
         assert_eq!(scalar(bool_of, entity, 3, "solid"), Err(StatusCode::InvalidArgument));
@@ -50,8 +53,8 @@ fn tile_property_string_probes_then_copies() {
         let mut def = open_def();
         def.properties.insert("kind".into(), "lava".into());
         let tileset = loaded_tileset_handle(UVec2::new(16, 16), vec![def]);
-        let entity = spawn_tilemap(tileset, UVec2::new(1, 1), vec![TileCell::new(0)]);
-        let lookup = acacia_tilemap_tile_property_string;
+        let entity = spawn_tilemap(tileset, UVec2::new(1, 1), vec![TileCell2D::new(0)]);
+        let lookup = acacia_tilemap2d_tile_property_string;
 
         assert_eq!(string(lookup, entity, 0, "kind", None), Ok((4, 1)));
 
@@ -76,8 +79,8 @@ fn tile_property_lookups_name_the_bad_argument() {
         let mut def = open_def();
         def.properties.insert("kind".into(), "lava".into());
         let tileset = loaded_tileset_handle(UVec2::new(16, 16), vec![def]);
-        let entity = spawn_tilemap(tileset, UVec2::new(1, 1), vec![TileCell::new(0)]);
-        let bool_of = acacia_tilemap_tile_property_bool;
+        let entity = spawn_tilemap(tileset, UVec2::new(1, 1), vec![TileCell2D::new(0)]);
+        let bool_of = acacia_tilemap2d_tile_property_bool;
 
         // An empty key is an empty buffer, which the lookup refuses itself.
         // SAFETY: the key length is zero, so the null key is never read.
@@ -97,7 +100,7 @@ fn tile_property_lookups_name_the_bad_argument() {
         assert_eq!(negative, Err(StatusCode::InvalidArgument));
         assert_eq!(peek_last_error(), "key_ptr: negative length -1");
 
-        let lookup = acacia_tilemap_tile_property_string;
+        let lookup = acacia_tilemap2d_tile_property_string;
         // SAFETY: a null buffer with a nonzero length is refused before it is
         // written.
         let null = unsafe { string_raw(lookup, entity, 0, key, std::ptr::null_mut(), 4) };
@@ -110,7 +113,7 @@ fn tile_property_lookups_name_the_bad_argument() {
         assert_eq!(status, StatusCode::InvalidArgument);
         assert_eq!(peek_last_error(), "out_value: null pointer");
         assert_eq!(
-            acacia_tilemap_tile_has_collision(entity, 0, Out::null()),
+            acacia_tilemap2d_tile_has_collision(entity, 0, Out::null()),
             StatusCode::InvalidArgument
         );
         assert_eq!(peek_last_error(), "out_has_collision: null pointer");

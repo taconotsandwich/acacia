@@ -1,7 +1,7 @@
 use super::*;
 
 fn spawn_active_tile(world: &mut World, terrain: Entity) -> Entity {
-    let handle = Handle::<TileData>::new(AssetId::new());
+    let handle = Handle::<TerrainTileData>::new(AssetId::new());
     handle.set_loading();
     handle.set_loaded(build_tile(4, HeightmapFormat::R16Unorm));
     let tile = world.spawn();

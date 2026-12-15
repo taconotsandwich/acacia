@@ -1,6 +1,6 @@
 # acacia-tilemap
 
-The tilemap domain: the 2D `Tilemap2D` layer drawn from a `Tileset` atlas in
+The tilemap domain: the 2D `Tilemap2D` layer drawn from a `Tileset2D` atlas in
 render2d's painter pass, and the sparse, chunked 3D `Tilemap3D` grid of
 mesh tiles drawn as render3d static instance batches. Both halves can
 generate colliders and navigation sources from their tiles.
@@ -21,9 +21,9 @@ Package: `acacia-tilemap`, `acacia-tilemap3d`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `tilemap`, `tile_data` | `Tilemap2D`, `Projection` and the isometric maps (`iso_grid_to_local`); `TileCell`, the `TileData` asset and `TileDataLoader`; revision-stamped dirty marks for collision chunks and render rows (`src/tilemap/dirty_marks.rs`), the collision chunk (`src/tilemap/collision_dirty.rs`) |
-| `tileset`, `loader` | `Tileset`, `TileDef`, `TileCollision`, `TileNavigation` and their `Stored*` forms; `TilesetLoader` |
-| `tilemap_animation`, `tilemap_animation_loader`, `tilemap_animation_serde` | `AnimationClip` (frames of `TileData` assets), `TilemapAnimator` and its tick, `AnimationClipLoader`, the animator's node descriptor |
+| `tilemap`, `tile_data` | `Tilemap2D`, `Projection` and the isometric maps (`iso_grid_to_local`); `TileCell2D`, the `TileData2D` asset and `TileDataLoader`; revision-stamped dirty marks for collision chunks and render rows (`src/tilemap/dirty_marks.rs`), the collision chunk (`src/tilemap/collision_dirty.rs`) |
+| `tileset`, `loader` | `Tileset2D`, `TileDef2D`, `TileCollision`, `TileNavigation` and their `Stored*` forms; `TilesetLoader` |
+| `tilemap_animation`, `tilemap_animation_loader`, `tilemap_animation_serde` | `TilemapAnimationClip` (frames of `TileData2D` assets), `TilemapAnimator` and its tick, `AnimationClipLoader`, the animator's node descriptor |
 | `tilemap_serde`, `hydration`, `hydration_shared`, `plugin` | The `Tilemap2D` node descriptor; `hydrate_tilemap_tiles_system` over the 2D and 3D shared helper; `TilemapPlugin` |
 | `visible_range`, `camera_viewport`, `frame_prep`, `sort` | `visible_tile_range`; `prepare_tilemap` and `prepare_tilemap_frame_system` into `TilemapPreparedFrame`, tile animation lookup tables (`src/frame_prep/animation.rs`); `encode_tilemap_sort_key` |
 | `pipeline`, `render_resources`, `atlas_upload`, `gpu_frame`, `render_contributor`, `render_plugin` | Pipelines and bind group layouts, `TilemapRenderResources`, tileset atlas upload, `TilemapGpuPreparedFrame` and each tilemap's resident cell grid (`src/gpu_frame/cell_grid.rs`), `TILEMAP_DRAW_CONTRIBUTOR`, `TilemapRenderPlugin` |
@@ -33,10 +33,10 @@ Package: `acacia-tilemap`, `acacia-tilemap3d`. Zone: runtime.
 
 ## Key types
 
-- `Tilemap2D`: one layer (`Tileset` and `TileData` handles, cell bounds,
-  row-major `TileCell`s, sort layer and order, `Projection`, `revision`).
+- `Tilemap2D`: one layer (`Tileset2D` and `TileData2D` handles, cell bounds,
+  row-major `TileCell2D`s, sort layer and order, `Projection`, `revision`).
   With `render` it marks touched local rows in a per-value `DirtyHistory`.
-- `TileCell`: packed `u64` (tile id, occupied and three flip bits).
+- `TileCell2D`: packed `u64` (tile id, occupied and three flip bits).
   `TileCell3D` holds an orientation index instead of flips.
 - `TilemapPreparedFrame`: visible layers as `CollectedTilemap` (entity,
   info uniform with visible range, lookup tables, sort key) plus
@@ -49,7 +49,7 @@ Package: `acacia-tilemap`, `acacia-tilemap3d`. Zone: runtime.
 ## Flow
 
 1. `TilemapPlugin`: `tilemap_animator_tick_system` (`Update`) swaps frame
-   `TileData` (`set_tile_data_frame`). `PreRender` runs
+   `TileData2D` (`set_tile_data_frame`). `PreRender` runs
    `hydrate_tilemap_tiles_system`, then `generate_tilemap_colliders_system`
    (`physics-2d`) and `tilemap_navigation_sources_system` (`navigation-2d`).
 2. `TilemapRenderPlugin`, `PreRender`: build `TilemapRenderResources`,
@@ -86,7 +86,7 @@ Package: `acacia-tilemap`, `acacia-tilemap3d`. Zone: runtime.
    limit warn once and skip drawing. The shader draws orthogonal ranges
    row-major and isometric ones back-to-front (`gx + gy`, `gy`, `gx`),
    collapsing empty cells to degenerate triangles.
-8. Encodings are canonical: reserved `TileCell` bits fail, `TileData3D`
+8. Encodings are canonical: reserved `TileCell2D` bits fail, `TileData3D`
    chunks are sorted without empty ones, and
    `src/tests/fixtures/cell_orientations.txt` pins the 24 orientations
    shared with managed `CellOrientation` tests.

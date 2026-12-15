@@ -2,7 +2,7 @@ using Acacia.Engine.Mathematics;
 
 namespace Acacia.Engine.Tilemap2D;
 
-/// <summary>A tile grid decoded from and encoded to <see cref="TileDataAsset"/> bytes.</summary>
+/// <summary>A tile grid decoded from and encoded to <see cref="TileData2DAsset"/> bytes.</summary>
 /// <remarks>
 /// The grid a <see cref="Tilemap2D"/> edits, with the same rules: tiles live
 /// inside <see cref="CellBounds"/>, every cell outside reads as empty, and
@@ -11,45 +11,45 @@ namespace Acacia.Engine.Tilemap2D;
 /// data names none. Backed by a native handle; release it with
 /// <see cref="Dispose"/>.
 /// </remarks>
-public sealed class TileData : IDisposable
+public sealed class TileData2D : IDisposable
 {
     private ulong _handle;
 
     /// <summary>Creates empty tile data: empty cell bounds at the origin.</summary>
     /// <exception cref="InvalidOperationException">The native allocator returned no handle.</exception>
-    public TileData()
-        : this(NativeMethods.acacia_tilemap_tile_data_new())
+    public TileData2D()
+        : this(NativeMethods.acacia_tilemap2d_tile_data_new())
     {
     }
 
-    private TileData(ulong handle)
+    private TileData2D(ulong handle)
     {
         if (handle == 0)
-            throw new InvalidOperationException("Failed to allocate native TileData.");
+            throw new InvalidOperationException("Failed to allocate native TileData2D.");
         _handle = handle;
     }
 
-    /// <summary>Decodes <see cref="TileDataAsset"/> bytes.</summary>
-    /// <exception cref="InvalidDataException">The bytes are not a TileData payload.</exception>
-    public static unsafe TileData Decode(ReadOnlySpan<byte> bytes)
+    /// <summary>Decodes <see cref="TileData2DAsset"/> bytes.</summary>
+    /// <exception cref="InvalidDataException">The bytes are not a TileData2D payload.</exception>
+    public static unsafe TileData2D Decode(ReadOnlySpan<byte> bytes)
     {
         ulong handle;
         fixed (byte* ptr = bytes)
-            handle = NativeMethods.acacia_tilemap_tile_data_decode((IntPtr)ptr, bytes.Length);
+            handle = NativeMethods.acacia_tilemap2d_tile_data_decode((IntPtr)ptr, bytes.Length);
         if (handle == 0)
-            throw new InvalidDataException(NativeErrors.Describe("Invalid TileData bytes"));
-        return new TileData(handle);
+            throw new InvalidDataException(NativeErrors.Describe("Invalid TileData2D bytes"));
+        return new TileData2D(handle);
     }
 
-    /// <summary>Encodes the grid as <see cref="TileDataAsset"/> bytes.</summary>
+    /// <summary>Encodes the grid as <see cref="TileData2DAsset"/> bytes.</summary>
     public unsafe byte[] Encode()
     {
         ThrowIfDisposed();
         int length;
-        ThrowIfFailed(NativeMethods.acacia_tilemap_tile_data_encode(_handle, IntPtr.Zero, 0, (IntPtr)(&length)));
+        ThrowIfFailed(NativeMethods.acacia_tilemap2d_tile_data_encode(_handle, IntPtr.Zero, 0, (IntPtr)(&length)));
         byte[] bytes = new byte[length];
         fixed (byte* ptr = bytes)
-            ThrowIfFailed(NativeMethods.acacia_tilemap_tile_data_encode(
+            ThrowIfFailed(NativeMethods.acacia_tilemap2d_tile_data_encode(
                 _handle, (IntPtr)ptr, bytes.Length, (IntPtr)(&length)));
         return bytes;
     }
@@ -65,7 +65,7 @@ public sealed class TileData : IDisposable
         {
             ThrowIfDisposed();
             int* bounds = stackalloc int[4];
-            ThrowIfFailed(NativeMethods.acacia_tilemap_tile_data_get_cell_bounds(
+            ThrowIfFailed(NativeMethods.acacia_tilemap2d_tile_data_get_cell_bounds(
                 _handle, (IntPtr)bounds, (IntPtr)(bounds + 1), (IntPtr)(bounds + 2), (IntPtr)(bounds + 3)));
             return new RectInt(new Vector2Int(bounds[0], bounds[1]), new Vector2Int(bounds[2], bounds[3]));
         }
@@ -76,7 +76,7 @@ public sealed class TileData : IDisposable
     public void ResizeBounds(RectInt bounds)
     {
         ThrowIfDisposed();
-        ThrowIfFailed(NativeMethods.acacia_tilemap_tile_data_resize_bounds(
+        ThrowIfFailed(NativeMethods.acacia_tilemap2d_tile_data_resize_bounds(
             _handle, bounds.Position.X, bounds.Position.Y, bounds.Size.X, bounds.Size.Y));
     }
 
@@ -86,7 +86,7 @@ public sealed class TileData : IDisposable
     public void CompressBounds()
     {
         ThrowIfDisposed();
-        ThrowIfFailed(NativeMethods.acacia_tilemap_tile_data_compress_bounds(_handle));
+        ThrowIfFailed(NativeMethods.acacia_tilemap2d_tile_data_compress_bounds(_handle));
     }
 
     /// <summary>Tile id at the cell, or <c>-1</c> for an empty cell or one outside <see cref="CellBounds"/>.</summary>
@@ -94,7 +94,7 @@ public sealed class TileData : IDisposable
     {
         ThrowIfDisposed();
         int tile;
-        ThrowIfFailed(NativeMethods.acacia_tilemap_tile_data_get_tile(_handle, cell.X, cell.Y, (IntPtr)(&tile)));
+        ThrowIfFailed(NativeMethods.acacia_tilemap2d_tile_data_get_tile(_handle, cell.X, cell.Y, (IntPtr)(&tile)));
         return tile;
     }
 
@@ -107,9 +107,10 @@ public sealed class TileData : IDisposable
     public void SetTile(Vector2Int cell, int tileId)
     {
         if (tileId < -1)
-            throw new ArgumentOutOfRangeException(nameof(tileId), tileId, "Tile id must be -1 (empty) or a tileset index.");
+            throw new ArgumentOutOfRangeException(
+                nameof(tileId), tileId, "Tile id must be -1 (empty) or a tileset index.");
         ThrowIfDisposed();
-        ThrowIfFailed(NativeMethods.acacia_tilemap_tile_data_set_tile(_handle, cell.X, cell.Y, tileId));
+        ThrowIfFailed(NativeMethods.acacia_tilemap2d_tile_data_set_tile(_handle, cell.X, cell.Y, tileId));
     }
 
     /// <summary>Releases the native handle.</summary>
@@ -117,17 +118,17 @@ public sealed class TileData : IDisposable
     {
         if (_handle != 0)
         {
-            NativeMethods.acacia_tilemap_tile_data_dispose(_handle);
+            NativeMethods.acacia_tilemap2d_tile_data_dispose(_handle);
             _handle = 0;
         }
         GC.SuppressFinalize(this);
     }
 
-    ~TileData()
+    ~TileData2D()
     {
         if (_handle != 0)
         {
-            NativeMethods.acacia_tilemap_tile_data_dispose(_handle);
+            NativeMethods.acacia_tilemap2d_tile_data_dispose(_handle);
             _handle = 0;
         }
     }
@@ -135,9 +136,9 @@ public sealed class TileData : IDisposable
     private void ThrowIfDisposed()
     {
         if (_handle == 0)
-            throw new ObjectDisposedException(nameof(TileData));
+            throw new ObjectDisposedException(nameof(TileData2D));
     }
 
     private static void ThrowIfFailed(StatusCode status) =>
-        NativeErrors.ThrowIfFailed(status, "Native TileData call failed");
+        NativeErrors.ThrowIfFailed(status, "Native TileData2D call failed");
 }

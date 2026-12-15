@@ -1,10 +1,10 @@
 # Tilemap2D component FFI: cell reads/writes, cell bounds, collision queries,
 # tile-property lookups, and grid<->world coordinate conversion, plus the
-# TileData codec over generational u64 handles. All tile ids cross the boundary as i32
+# TileData2D codec over generational u64 handles. All tile ids cross the boundary as i32
 # with -1 meaning "empty cell".
 
 [[functions]]
-name = "acacia_tilemap_get_cell_bounds"
+name = "acacia_tilemap2d_get_cell_bounds"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -16,7 +16,7 @@ params = [
 doc = "Read the cell bounds of an entity's Tilemap2D: min cell and size. During deferred dispatch this reads the committed bounds."
 
 [[functions]]
-name = "acacia_tilemap_resize_bounds"
+name = "acacia_tilemap2d_resize_bounds"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -28,7 +28,7 @@ params = [
 doc = "Resize the cell bounds, keeping the tiles inside both the old and the new bounds. A negative size or bounds that overflow fail with InvalidArgument. Defers during script dispatch."
 
 [[functions]]
-name = "acacia_tilemap_compress_bounds"
+name = "acacia_tilemap2d_compress_bounds"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -36,7 +36,7 @@ params = [
 doc = "Shrink the cell bounds to the cells that hold a tile, or to empty bounds at the origin when none does. Defers during script dispatch."
 
 [[functions]]
-name = "acacia_tilemap_get_projection"
+name = "acacia_tilemap2d_get_projection"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -45,7 +45,7 @@ params = [
 doc = "Read the Tilemap2D projection: 0 = Orthogonal, 1 = Isometric."
 
 [[functions]]
-name = "acacia_tilemap_get_tile"
+name = "acacia_tilemap2d_get_tile"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -56,7 +56,7 @@ params = [
 doc = "Read the tile id at a cell (-1 = empty, as every cell outside the bounds is)."
 
 [[functions]]
-name = "acacia_tilemap_set_tile"
+name = "acacia_tilemap2d_set_tile"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -67,7 +67,7 @@ params = [
 doc = "Write the tile id at a cell (-1 clears). A tile outside the bounds grows them. The id is validated against the loaded tileset; unknown ids or a cell too far out to grow to fail with InvalidArgument."
 
 [[functions]]
-name = "acacia_tilemap_cell_has_collision"
+name = "acacia_tilemap2d_cell_has_collision"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -78,7 +78,7 @@ params = [
 doc = "Whether the cell holds a tile whose tileset definition carries a collision shape. Requires the tileset asset to be loaded."
 
 [[functions]]
-name = "acacia_tilemap_tile_has_collision"
+name = "acacia_tilemap2d_tile_has_collision"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -88,7 +88,7 @@ params = [
 doc = "Whether a tileset tile definition carries a collision shape. Requires the tileset asset to be loaded; out-of-range ids fail with InvalidArgument."
 
 [[functions]]
-name = "acacia_tilemap_cell_has_navigation"
+name = "acacia_tilemap2d_cell_has_navigation"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -99,7 +99,7 @@ params = [
 doc = "Whether the cell holds a tile with navigation. Requires a loaded tileset and sees the calling script's deferred tile writes. Empty cells return false."
 
 [[functions]]
-name = "acacia_tilemap_tile_has_navigation"
+name = "acacia_tilemap2d_tile_has_navigation"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -109,7 +109,7 @@ params = [
 doc = "Whether a tileset tile definition has navigation. Requires a loaded tileset; out-of-range ids fail with InvalidArgument."
 
 [[functions]]
-name = "acacia_tilemap_tile_property_bool"
+name = "acacia_tilemap2d_tile_property_bool"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -122,7 +122,7 @@ params = [
 doc = "Look up a boolean tile property. Missing key or non-boolean value sets out_found = 0 and still returns Ok."
 
 [[functions]]
-name = "acacia_tilemap_tile_property_i64"
+name = "acacia_tilemap2d_tile_property_i64"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -135,7 +135,7 @@ params = [
 doc = "Look up an integer tile property. Missing key or non-integer value sets out_found = 0 and still returns Ok."
 
 [[functions]]
-name = "acacia_tilemap_tile_property_f64"
+name = "acacia_tilemap2d_tile_property_f64"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -148,7 +148,7 @@ params = [
 doc = "Look up a float tile property. Missing key or non-float value sets out_found = 0 and still returns Ok."
 
 [[functions]]
-name = "acacia_tilemap_tile_property_string"
+name = "acacia_tilemap2d_tile_property_string"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -163,7 +163,7 @@ params = [
 doc = "Look up a string tile property. out_len always receives the UTF-8 byte length; the bytes are copied into out_buf only when buf_len is large enough. Missing key or non-string value sets out_found = 0 and still returns Ok."
 
 [[functions]]
-name = "acacia_tilemap_world_to_tile"
+name = "acacia_tilemap2d_world_to_tile"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -174,7 +174,7 @@ params = [
 doc = "Convert a world position to the containing cell using the tilemap's global transform, projection, and tile size. Pure math: out-of-range cells are returned, not clamped."
 
 [[functions]]
-name = "acacia_tilemap_tile_to_world"
+name = "acacia_tilemap2d_tile_to_world"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -185,30 +185,30 @@ params = [
 doc = "Convert a cell to its world-space centre using the tilemap's global transform, projection, and tile size. Pure math: out-of-range cells are accepted."
 
 [[functions]]
-name = "acacia_tilemap_tile_data_new"
+name = "acacia_tilemap2d_tile_data_new"
 returns = "u64"
 params = []
-doc = "Allocate an empty TileData (empty cell bounds at the origin). Returns a handle, or 0 with the reason as the last error; dispose with acacia_tilemap_tile_data_dispose."
+doc = "Allocate an empty TileData2D (empty cell bounds at the origin). Returns a handle, or 0 with the reason as the last error; dispose with acacia_tilemap2d_tile_data_dispose."
 
 [[functions]]
-name = "acacia_tilemap_tile_data_decode"
+name = "acacia_tilemap2d_tile_data_decode"
 returns = "u64"
 params = [
     { name = "bytes_ptr", type = "*const u8" },
     { name = "bytes_len", type = "i32" },
 ]
-doc = "Decode TileData asset bytes into a new handle, or return 0 with the reason as the last error. Dispose with acacia_tilemap_tile_data_dispose."
+doc = "Decode TileData2D asset bytes into a new handle, or return 0 with the reason as the last error. Dispose with acacia_tilemap2d_tile_data_dispose."
 
 [[functions]]
-name = "acacia_tilemap_tile_data_dispose"
+name = "acacia_tilemap2d_tile_data_dispose"
 returns = "void"
 params = [
     { name = "data", type = "u64" },
 ]
-doc = "Free a TileData handle from acacia_tilemap_tile_data_new or acacia_tilemap_tile_data_decode. A handle that is not live, 0 included, is a no-op."
+doc = "Free a TileData2D handle from acacia_tilemap2d_tile_data_new or acacia_tilemap2d_tile_data_decode. A handle that is not live, 0 included, is a no-op."
 
 [[functions]]
-name = "acacia_tilemap_tile_data_encode"
+name = "acacia_tilemap2d_tile_data_encode"
 returns = "StatusCode"
 params = [
     { name = "data", type = "u64" },
@@ -216,10 +216,10 @@ params = [
     { name = "buf_len", type = "i32" },
     { name = "out_len", type = "*mut i32" },
 ]
-doc = "Encode a TileData handle as TileData asset bytes. out_len always receives the encoded length; the bytes are copied into out_buf only when buf_len is large enough."
+doc = "Encode a TileData2D handle as TileData2D asset bytes. out_len always receives the encoded length; the bytes are copied into out_buf only when buf_len is large enough."
 
 [[functions]]
-name = "acacia_tilemap_tile_data_get_cell_bounds"
+name = "acacia_tilemap2d_tile_data_get_cell_bounds"
 returns = "StatusCode"
 params = [
     { name = "data", type = "u64" },
@@ -228,10 +228,10 @@ params = [
     { name = "out_width", type = "*mut i32" },
     { name = "out_height", type = "*mut i32" },
 ]
-doc = "Read the cell bounds of a TileData handle: min cell and size."
+doc = "Read the cell bounds of a TileData2D handle: min cell and size."
 
 [[functions]]
-name = "acacia_tilemap_tile_data_get_tile"
+name = "acacia_tilemap2d_tile_data_get_tile"
 returns = "StatusCode"
 params = [
     { name = "data", type = "u64" },
@@ -239,10 +239,10 @@ params = [
     { name = "y", type = "i32" },
     { name = "out_tile", type = "*mut i32" },
 ]
-doc = "Read the tile id at a cell of a TileData handle (-1 = empty, which every cell outside the bounds is)."
+doc = "Read the tile id at a cell of a TileData2D handle (-1 = empty, which every cell outside the bounds is)."
 
 [[functions]]
-name = "acacia_tilemap_tile_data_set_tile"
+name = "acacia_tilemap2d_tile_data_set_tile"
 returns = "StatusCode"
 params = [
     { name = "data", type = "u64" },
@@ -250,10 +250,10 @@ params = [
     { name = "y", type = "i32" },
     { name = "tile_id", type = "i32" },
 ]
-doc = "Write the tile id at a cell of a TileData handle (-1 clears) as an untransformed cell. A tile outside the bounds grows them; the id is not checked against a tileset."
+doc = "Write the tile id at a cell of a TileData2D handle (-1 clears) as an untransformed cell. A tile outside the bounds grows them; the id is not checked against a tileset."
 
 [[functions]]
-name = "acacia_tilemap_tile_data_resize_bounds"
+name = "acacia_tilemap2d_tile_data_resize_bounds"
 returns = "StatusCode"
 params = [
     { name = "data", type = "u64" },
@@ -262,12 +262,12 @@ params = [
     { name = "width", type = "i32" },
     { name = "height", type = "i32" },
 ]
-doc = "Resize the cell bounds of a TileData handle, keeping the tiles inside both the old and the new bounds and dropping the rest."
+doc = "Resize the cell bounds of a TileData2D handle, keeping the tiles inside both the old and the new bounds and dropping the rest."
 
 [[functions]]
-name = "acacia_tilemap_tile_data_compress_bounds"
+name = "acacia_tilemap2d_tile_data_compress_bounds"
 returns = "StatusCode"
 params = [
     { name = "data", type = "u64" },
 ]
-doc = "Shrink the cell bounds of a TileData handle to the cells that hold a tile, or to empty bounds at the origin when none does."
+doc = "Shrink the cell bounds of a TileData2D handle to the cells that hold a tile, or to empty bounds at the origin when none does."

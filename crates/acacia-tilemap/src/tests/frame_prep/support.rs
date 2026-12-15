@@ -3,12 +3,12 @@ use acacia_loader::Handle;
 use acacia_render2d::TextureAtlas;
 use glam::{IVec2, UVec2};
 
-use crate::tile_data::TileCell;
+use crate::tile_data::TileCell2D;
 use crate::tilemap::Tilemap2D;
-use crate::tileset::Tileset;
+use crate::tileset::Tileset2D;
 
-pub(super) fn cell(tile_id: u32) -> TileCell {
-    TileCell::new(tile_id)
+pub(super) fn cell(tile_id: u32) -> TileCell2D {
+    TileCell2D::new(tile_id)
 }
 
 /// The entity the prepared tilemaps of these tests belong to.
@@ -16,8 +16,8 @@ pub(super) fn entity() -> Entity {
     Entity::new(1, 0)
 }
 
-pub(super) fn make_tileset(tile_size: UVec2) -> Tileset {
-    Tileset {
+pub(super) fn make_tileset(tile_size: UVec2) -> Tileset2D {
+    Tileset2D {
         atlas: Handle::<TextureAtlas>::new(AssetId::new()),
         tile_size,
         tiles: Vec::new(),
@@ -37,7 +37,7 @@ pub(super) fn bounds(x: i32, y: i32, width: i32, height: i32) -> RectInt {
 }
 
 /// Tilemap whose bounds start at cell `(0, 0)` and span `size`.
-pub(super) fn make_tilemap(size: UVec2, tiles: Vec<TileCell>, sort_layer: u8, sort_order: i16) -> Tilemap2D {
+pub(super) fn make_tilemap(size: UVec2, tiles: Vec<TileCell2D>, sort_layer: u8, sort_order: i16) -> Tilemap2D {
     make_tilemap_in(
         RectInt::new(IVec2::ZERO, size.as_ivec2()),
         tiles,
@@ -46,9 +46,9 @@ pub(super) fn make_tilemap(size: UVec2, tiles: Vec<TileCell>, sort_layer: u8, so
     )
 }
 
-pub(super) fn make_tilemap_in(bounds: RectInt, tiles: Vec<TileCell>, sort_layer: u8, sort_order: i16) -> Tilemap2D {
+pub(super) fn make_tilemap_in(bounds: RectInt, tiles: Vec<TileCell2D>, sort_layer: u8, sort_order: i16) -> Tilemap2D {
     Tilemap2D::with_tiles(
-        Handle::<Tileset>::new(AssetId::new()),
+        Handle::<Tileset2D>::new(AssetId::new()),
         Handle::new(AssetId::new()),
         bounds,
         sort_layer,

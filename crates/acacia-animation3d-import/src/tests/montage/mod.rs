@@ -1,5 +1,5 @@
 use super::*;
-use acacia_animation3d::AnimationClip3D;
+use acacia_animation3d::AnimationClip;
 use acacia_animation3d::clip_source::ClipSource;
 use acacia_animation3d::montage::{
     BlendParams, Montage, MontageDescriptor, MontageEventDescriptor, MontageInterruption, MontageSectionDescriptor,
@@ -87,7 +87,7 @@ fn fixture(second_end: f32) -> Fixture {
     let clip_path = root.join("clip-object");
     fs::write(
         &clip_path,
-        acacia_animation3d::asset_codec::encode(&AnimationClip3D::new(AssetId::new(), 1.0, 30.0)).unwrap(),
+        acacia_animation3d::asset_codec::encode(&AnimationClip::new(AssetId::new(), 1.0, 30.0)).unwrap(),
     )
     .unwrap();
     let key = AssetKey::project("assets/attack.acaciadata").unwrap();

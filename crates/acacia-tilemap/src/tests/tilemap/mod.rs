@@ -1,12 +1,12 @@
 use super::*;
 use acacia_core::AssetId;
 
-fn tile_data_handle() -> Handle<TileData> {
-    Handle::<TileData>::new(AssetId::new())
+fn tile_data_handle() -> Handle<TileData2D> {
+    Handle::<TileData2D>::new(AssetId::new())
 }
 
-fn tileset_handle() -> Handle<Tileset> {
-    Handle::<Tileset>::new(AssetId::new())
+fn tileset_handle() -> Handle<Tileset2D> {
+    Handle::<Tileset2D>::new(AssetId::new())
 }
 
 fn rect(x: i32, y: i32, w: i32, h: i32) -> RectInt {
@@ -60,7 +60,7 @@ fn with_tiles_rejects_length_mismatch() {
         rect(0, 0, 4, 4),
         0,
         0,
-        vec![TileCell::EMPTY; 10],
+        vec![TileCell2D::EMPTY; 10],
     )
     .expect_err("length mismatch must fail");
     assert_eq!(
@@ -92,7 +92,7 @@ fn linear_index_is_row_major_from_the_bounds_min() {
 fn set_tile_in_bounds_succeeds_and_reads_back() {
     let mut m = tilemap(rect(0, 0, 4, 3));
     let before = m.revision();
-    let transformed = TileCell::transformed(7, true, false, true);
+    let transformed = TileCell2D::transformed(7, true, false, true);
     m.set_tile(IVec2::new(2, 1), transformed).expect("in-bounds set");
     assert_eq!(m.get_tile(IVec2::new(2, 1)), transformed);
     assert_eq!(m.cell_bounds(), rect(0, 0, 4, 3));
@@ -105,14 +105,14 @@ fn set_tile_in_bounds_succeeds_and_reads_back() {
 fn unchanged_tile_write_does_not_bump_revision() {
     let mut m = tilemap(rect(0, 0, 2, 2));
     let before = m.revision();
-    m.set_tile(IVec2::new(1, 1), TileCell::EMPTY).expect("in-bounds set");
+    m.set_tile(IVec2::new(1, 1), TileCell2D::EMPTY).expect("in-bounds set");
     assert_eq!(m.revision(), before);
 }
 
 #[test]
 fn cells_outside_the_bounds_read_empty() {
     let mut m = tilemap(rect(0, 0, 4, 3));
-    m.set_tile(IVec2::new(0, 0), TileCell::new(1)).unwrap();
+    m.set_tile(IVec2::new(0, 0), TileCell2D::new(1)).unwrap();
     assert_eq!(m.linear_index(IVec2::new(-1, 0)), None);
     assert!(m.get_tile(IVec2::new(-1, -1)).is_empty());
     assert!(m.get_tile(IVec2::new(4, 0)).is_empty());
@@ -122,16 +122,16 @@ fn cells_outside_the_bounds_read_empty() {
 #[test]
 fn setting_a_tile_outside_the_bounds_grows_them() {
     let mut m = tilemap(rect(0, 0, 2, 2));
-    m.set_tile(IVec2::new(1, 1), TileCell::new(3)).unwrap();
+    m.set_tile(IVec2::new(1, 1), TileCell2D::new(3)).unwrap();
     let before = m.revision();
 
-    m.set_tile(IVec2::new(-2, 4), TileCell::new(5))
+    m.set_tile(IVec2::new(-2, 4), TileCell2D::new(5))
         .expect("growing to a negative cell");
 
     assert_eq!(m.cell_bounds(), rect(-2, 0, 4, 5));
     assert_eq!(m.tiles().len(), 20);
-    assert_eq!(m.get_tile(IVec2::new(-2, 4)), TileCell::new(5));
-    assert_eq!(m.get_tile(IVec2::new(1, 1)), TileCell::new(3));
+    assert_eq!(m.get_tile(IVec2::new(-2, 4)), TileCell2D::new(5));
+    assert_eq!(m.get_tile(IVec2::new(1, 1)), TileCell2D::new(3));
     assert_eq!(
         m.tiles().iter().filter(|t| !t.is_empty()).count(),
         2,
@@ -143,16 +143,16 @@ fn setting_a_tile_outside_the_bounds_grows_them() {
 #[test]
 fn an_empty_tilemap_grows_to_the_first_tile() {
     let mut m = tilemap(RectInt::default());
-    m.set_tile(IVec2::new(7, -3), TileCell::new(1)).unwrap();
+    m.set_tile(IVec2::new(7, -3), TileCell2D::new(1)).unwrap();
     assert_eq!(m.cell_bounds(), rect(7, -3, 1, 1));
-    assert_eq!(m.tiles(), [TileCell::new(1)]);
+    assert_eq!(m.tiles(), [TileCell2D::new(1)]);
 }
 
 #[test]
 fn clearing_a_cell_outside_the_bounds_changes_nothing() {
     let mut m = tilemap(rect(0, 0, 2, 2));
     let before = m.revision();
-    m.set_tile(IVec2::new(9, 9), TileCell::EMPTY).unwrap();
+    m.set_tile(IVec2::new(9, 9), TileCell2D::EMPTY).unwrap();
     assert_eq!(m.cell_bounds(), rect(0, 0, 2, 2));
     assert_eq!(m.revision(), before);
 }
@@ -162,7 +162,7 @@ fn growth_past_i32_is_refused_and_leaves_the_tilemap_alone() {
     let mut m = tilemap(rect(0, 0, 2, 2));
     let before = m.revision();
     let err = m
-        .set_tile(IVec2::new(i32::MAX, 0), TileCell::new(1))
+        .set_tile(IVec2::new(i32::MAX, 0), TileCell2D::new(1))
         .expect_err("bounds ending past i32::MAX");
     assert_eq!(
         err,
@@ -182,8 +182,8 @@ fn growth_past_i32_is_refused_and_leaves_the_tilemap_alone() {
 #[test]
 fn resize_bounds_keeps_the_overlap_and_drops_the_rest() {
     let mut m = tilemap(rect(0, 0, 3, 3));
-    m.set_tile(IVec2::new(0, 0), TileCell::new(1)).unwrap();
-    m.set_tile(IVec2::new(2, 2), TileCell::new(2)).unwrap();
+    m.set_tile(IVec2::new(0, 0), TileCell2D::new(1)).unwrap();
+    m.set_tile(IVec2::new(2, 2), TileCell2D::new(2)).unwrap();
     let before = m.revision();
 
     m.resize_bounds(rect(1, 1, 4, 2)).unwrap();
@@ -191,7 +191,7 @@ fn resize_bounds_keeps_the_overlap_and_drops_the_rest() {
     assert_eq!(m.cell_bounds(), rect(1, 1, 4, 2));
     assert_eq!(m.tiles().len(), 8);
     assert!(m.get_tile(IVec2::new(0, 0)).is_empty(), "dropped with its cell");
-    assert_eq!(m.get_tile(IVec2::new(2, 2)), TileCell::new(2));
+    assert_eq!(m.get_tile(IVec2::new(2, 2)), TileCell2D::new(2));
     assert!(m.revision() > before);
 
     let after = m.revision();
@@ -206,16 +206,16 @@ fn resize_bounds_keeps_the_overlap_and_drops_the_rest() {
 #[test]
 fn compress_bounds_shrinks_to_the_cells_that_hold_tiles() {
     let mut m = tilemap(rect(-2, -2, 6, 5));
-    m.set_tile(IVec2::new(-1, 0), TileCell::new(1)).unwrap();
-    m.set_tile(IVec2::new(2, 1), TileCell::new(2)).unwrap();
+    m.set_tile(IVec2::new(-1, 0), TileCell2D::new(1)).unwrap();
+    m.set_tile(IVec2::new(2, 1), TileCell2D::new(2)).unwrap();
     let before = m.revision();
 
     m.compress_bounds().unwrap();
 
     assert_eq!(m.cell_bounds(), rect(-1, 0, 4, 2));
     assert_eq!(m.tiles().len(), 8);
-    assert_eq!(m.get_tile(IVec2::new(-1, 0)), TileCell::new(1));
-    assert_eq!(m.get_tile(IVec2::new(2, 1)), TileCell::new(2));
+    assert_eq!(m.get_tile(IVec2::new(-1, 0)), TileCell2D::new(1));
+    assert_eq!(m.get_tile(IVec2::new(2, 1)), TileCell2D::new(2));
     assert!(m.revision() > before);
 
     let after = m.revision();
@@ -234,16 +234,21 @@ fn compress_bounds_without_tiles_is_empty_at_the_origin() {
 #[test]
 fn apply_tile_data_replaces_bounds_and_tiles() {
     let mut m = tilemap(rect(0, 0, 2, 2));
-    let data = TileData::new(
+    let data = TileData2D::new(
         rect(-1, 3, 2, 2),
-        vec![TileCell::new(0), TileCell::EMPTY, TileCell::new(1), TileCell::new(2)],
+        vec![
+            TileCell2D::new(0),
+            TileCell2D::EMPTY,
+            TileCell2D::new(1),
+            TileCell2D::new(2),
+        ],
     )
     .unwrap();
     let before = m.revision();
     m.apply_tile_data(&data);
     assert_eq!(m.cell_bounds(), data.cell_bounds());
     assert_eq!(m.tiles(), data.tiles());
-    assert_eq!(m.get_tile(IVec2::new(0, 4)), TileCell::new(2));
+    assert_eq!(m.get_tile(IVec2::new(0, 4)), TileCell2D::new(2));
     assert!(m.revision() > before);
     let after = m.revision();
     m.apply_tile_data(&data);
@@ -259,7 +264,7 @@ fn selecting_an_animation_frame_replaces_the_handle_and_clears_the_cells() {
         rect(0, 0, 2, 2),
         0,
         0,
-        vec![TileCell::new(4); 4],
+        vec![TileCell2D::new(4); 4],
     )
     .unwrap();
     let next = tile_data_handle();

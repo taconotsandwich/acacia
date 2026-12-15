@@ -2,7 +2,7 @@ pub use acacia_animation3d::retarget::{
     BonePath, RetargetBoneMapping, RetargetChain, RetargetChainMapping, RetargetError, RetargetGoal, RetargetGoalSpace,
     RetargetMap, RetargetMapDescriptor, RetargetMapSource, RetargetRootMotion, RetargetTranslation, UnmappedBonePolicy,
 };
-pub use acacia_animation3d::{AnimationClip3D, Skeleton};
+pub use acacia_animation3d::{AnimationClip, Skeleton};
 use acacia_core::AssetId;
 use glam::Quat;
 use toml_edit::{DocumentMut, Item, Table, Value};

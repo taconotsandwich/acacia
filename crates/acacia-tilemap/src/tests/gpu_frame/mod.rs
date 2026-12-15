@@ -5,9 +5,9 @@ use glam::IVec2;
 use super::cell_grid::{CELL_BYTES, TilemapCellGrid, WRITE_CHUNK_CELLS, row_runs, storage_binding_limit};
 use super::*;
 
-use crate::tile_data::{TileCell, TileData};
+use crate::tile_data::{TileCell2D, TileData2D};
 use crate::tilemap::Projection;
-use crate::tileset::Tileset;
+use crate::tileset::Tileset2D;
 
 #[test]
 fn buffer_capacity_is_power_of_two_with_a_small_allocation_floor() {
@@ -96,10 +96,10 @@ fn prepare_collected_tilemap(
     use glam::{UVec2, Vec2};
 
     let cell_count = (grid_size.x * grid_size.y) as usize;
-    let tileset = Tileset {
+    let tileset = Tileset2D {
         atlas: Handle::<TextureAtlas>::new(AssetId::new()),
         tile_size: UVec2::splat(16),
-        tiles: vec![crate::tileset::TileDef::from_rect(Aabb2D::new(
+        tiles: vec![crate::tileset::TileDef2D::from_rect(Aabb2D::new(
             Vec2::ZERO,
             Vec2::splat(16.0),
         ))],
@@ -116,7 +116,7 @@ fn prepare_collected_tilemap(
         RectInt::new(IVec2::ZERO, grid_size),
         0,
         0,
-        vec![TileCell::new(0); cell_count],
+        vec![TileCell2D::new(0); cell_count],
     )
     .unwrap();
     let collected = crate::frame_prep::prepare_tilemap(
@@ -300,8 +300,8 @@ fn upload_keeps_a_slot_per_tilemap_entity_while_it_holds_a_tilemap() {
 
 fn tilemap(bounds: RectInt) -> Tilemap2D {
     Tilemap2D::empty(
-        Handle::<Tileset>::new(AssetId::new()),
-        Handle::<TileData>::new(AssetId::new()),
+        Handle::<Tileset2D>::new(AssetId::new()),
+        Handle::<TileData2D>::new(AssetId::new()),
         bounds,
         0,
         0,
@@ -346,9 +346,9 @@ fn sync(gpu: &GpuDevice, grid: &mut TilemapCellGrid, map: &Tilemap2D) -> bool {
 
 #[test]
 fn cell_grid_words_unset_the_occupied_flag_of_empty_cells() {
-    assert_eq!(TileCell::EMPTY.gpu_words(), [0, 0]);
-    assert_eq!(TileCell::new(0).gpu_words(), [0, 0b1000]);
-    assert_eq!(TileCell::new(1).gpu_words(), [1, 0b1000]);
+    assert_eq!(TileCell2D::EMPTY.gpu_words(), [0, 0]);
+    assert_eq!(TileCell2D::new(0).gpu_words(), [0, 0b1000]);
+    assert_eq!(TileCell2D::new(1).gpu_words(), [1, 0b1000]);
 }
 
 #[test]
@@ -364,7 +364,7 @@ fn cell_grid_words_preserve_every_transform_combination() {
         (true, true, true),
     ]
     .into_iter()
-    .map(|(horizontal, vertical, diagonal)| TileCell::transformed(5, horizontal, vertical, diagonal).gpu_words())
+    .map(|(horizontal, vertical, diagonal)| TileCell2D::transformed(5, horizontal, vertical, diagonal).gpu_words())
     .collect();
     assert_eq!(
         words,
@@ -397,8 +397,8 @@ fn cell_grid_uploads_once_then_writes_only_dirty_row_runs() {
         return;
     };
     let mut map = tilemap(rect(-2, 3, 4, 4));
-    map.set_tile(IVec2::new(-2, 3), TileCell::new(1)).unwrap();
-    map.set_tile(IVec2::new(1, 6), TileCell::transformed(2, true, false, true))
+    map.set_tile(IVec2::new(-2, 3), TileCell2D::new(1)).unwrap();
+    map.set_tile(IVec2::new(1, 6), TileCell2D::transformed(2, true, false, true))
         .unwrap();
     let mut grid = TilemapCellGrid::new();
 
@@ -411,17 +411,17 @@ fn cell_grid_uploads_once_then_writes_only_dirty_row_runs() {
     assert_eq!(writes(&grid), (1, 0), "an unchanged tilemap writes nothing");
 
     // Local rows 0 and 2: two separate runs of one row each.
-    map.set_tile(IVec2::new(0, 3), TileCell::new(3)).unwrap();
-    map.set_tile(IVec2::new(-1, 5), TileCell::new(4)).unwrap();
+    map.set_tile(IVec2::new(0, 3), TileCell2D::new(3)).unwrap();
+    map.set_tile(IVec2::new(-1, 5), TileCell2D::new(4)).unwrap();
     assert!(sync(&gpu, &mut grid, &map));
     assert_eq!(writes(&grid), (1, 2));
     assert_eq!(grid.written_cells, 16 + 2 * 4, "only the dirty rows are written");
     assert_eq!(resident_cells(&gpu, &grid, 16), expected_cells(&map));
 
     // Local rows 1, 2 and 3, one of them cleared: one run.
-    map.set_tile(IVec2::new(1, 4), TileCell::new(5)).unwrap();
-    map.set_tile(IVec2::new(-2, 5), TileCell::new(6)).unwrap();
-    map.set_tile(IVec2::new(1, 6), TileCell::EMPTY).unwrap();
+    map.set_tile(IVec2::new(1, 4), TileCell2D::new(5)).unwrap();
+    map.set_tile(IVec2::new(-2, 5), TileCell2D::new(6)).unwrap();
+    map.set_tile(IVec2::new(1, 6), TileCell2D::EMPTY).unwrap();
     assert!(sync(&gpu, &mut grid, &map));
     assert_eq!(writes(&grid), (1, 3));
     assert_eq!(grid.written_cells, 16 + 2 * 4 + 3 * 4);
@@ -438,13 +438,13 @@ fn cell_grid_rewrites_in_full_when_the_bounds_change() {
         return;
     };
     let mut map = tilemap(rect(0, 0, 2, 2));
-    map.set_tile(IVec2::new(1, 1), TileCell::new(1)).unwrap();
+    map.set_tile(IVec2::new(1, 1), TileCell2D::new(1)).unwrap();
     let mut grid = TilemapCellGrid::new();
     assert!(sync(&gpu, &mut grid, &map));
     let first_buffer = grid.buffer_revision;
 
     // Growing the bounds restrides every row and outgrows the buffer.
-    map.set_tile(IVec2::new(9, 0), TileCell::new(2)).unwrap();
+    map.set_tile(IVec2::new(9, 0), TileCell2D::new(2)).unwrap();
     assert!(sync(&gpu, &mut grid, &map));
     assert_eq!(writes(&grid), (2, 0));
     assert_ne!(grid.buffer_revision, first_buffer, "20 cells outgrow 64 bytes");
@@ -453,7 +453,7 @@ fn cell_grid_rewrites_in_full_when_the_bounds_change() {
     // Shrinking keeps the buffer but restrides the rows too.
     let grown_buffer = grid.buffer_revision;
     map.resize_bounds(rect(0, 0, 3, 2)).unwrap();
-    map.set_tile(IVec2::new(2, 1), TileCell::new(3)).unwrap();
+    map.set_tile(IVec2::new(2, 1), TileCell2D::new(3)).unwrap();
     assert!(sync(&gpu, &mut grid, &map));
     assert_eq!(writes(&grid), (3, 0));
     assert_eq!(grid.buffer_revision, grown_buffer);
@@ -466,7 +466,7 @@ fn cell_grid_rewrites_in_full_for_a_tilemap_of_another_history() {
         return;
     };
     let mut map = tilemap(rect(0, 0, 4, 4));
-    map.set_tile(IVec2::new(1, 1), TileCell::new(1)).unwrap();
+    map.set_tile(IVec2::new(1, 1), TileCell2D::new(1)).unwrap();
     let mut grid = TilemapCellGrid::new();
     assert!(sync(&gpu, &mut grid, &map));
 
@@ -474,7 +474,7 @@ fn cell_grid_rewrites_in_full_for_a_tilemap_of_another_history() {
     // revision: its rows since then say nothing about the grid's cells.
     let mut built = tilemap(map.cell_bounds());
     for x in 0..4 {
-        built.set_tile(IVec2::new(x, 0), TileCell::new(7)).unwrap();
+        built.set_tile(IVec2::new(x, 0), TileCell2D::new(7)).unwrap();
     }
     assert!(built.revision() > map.revision());
     assert!(sync(&gpu, &mut grid, &built));
@@ -483,11 +483,11 @@ fn cell_grid_rewrites_in_full_for_a_tilemap_of_another_history() {
 
     // A clone shares the cells it was cloned with, not the edits after.
     let mut clone = built.clone();
-    built.set_tile(IVec2::new(0, 3), TileCell::new(8)).unwrap();
+    built.set_tile(IVec2::new(0, 3), TileCell2D::new(8)).unwrap();
     assert!(sync(&gpu, &mut grid, &built));
     assert_eq!(writes(&grid), (2, 1));
-    clone.set_tile(IVec2::new(3, 2), TileCell::new(9)).unwrap();
-    clone.set_tile(IVec2::new(3, 1), TileCell::new(9)).unwrap();
+    clone.set_tile(IVec2::new(3, 2), TileCell2D::new(9)).unwrap();
+    clone.set_tile(IVec2::new(3, 1), TileCell2D::new(9)).unwrap();
     assert!(sync(&gpu, &mut grid, &clone));
     assert_eq!(writes(&grid), (3, 1));
     assert_eq!(resident_cells(&gpu, &grid, 16), expected_cells(&clone));
@@ -500,7 +500,7 @@ fn cell_grid_uploads_a_grid_larger_than_one_write_chunk() {
     };
     let width = 1025;
     let height = WRITE_CHUNK_CELLS / 1024 + 1;
-    let cells = (0..width * height).map(|cell| TileCell::new(cell as u32)).collect();
+    let cells = (0..width * height).map(|cell| TileCell2D::new(cell as u32)).collect();
     let map = Tilemap2D::with_tiles(
         Handle::new(AssetId::new()),
         Handle::new(AssetId::new()),

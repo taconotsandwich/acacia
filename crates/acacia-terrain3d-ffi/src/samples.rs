@@ -21,7 +21,7 @@ use acacia_terrain::{
 /// - `InternalError` when no world pointer is installed.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_terrain_try_sample_height(
+pub extern "C" fn acacia_terrain3d_try_sample_height(
     entity: FfiEntity,
     world_x: f32,
     world_z: f32,
@@ -84,7 +84,7 @@ pub extern "C" fn acacia_terrain_try_sample_height(
 /// on any error (entity dead, no `Terrain3D`, tile not loaded, OOB).
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_terrain_is_hole(entity: FfiEntity, world_x: f32, world_z: f32) -> i32 {
+pub extern "C" fn acacia_terrain3d_is_hole(entity: FfiEntity, world_x: f32, world_z: f32) -> i32 {
     with_world(|world| {
         let e = acacia_core::Entity::from(entity);
         if !world.is_alive(e) {
@@ -129,7 +129,7 @@ pub extern "C" fn acacia_terrain_is_hole(entity: FfiEntity, world_x: f32, world_
 /// status when there is no terrain height at the requested position.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_terrain_sample_normal(
+pub extern "C" fn acacia_terrain3d_sample_normal(
     entity: FfiEntity,
     world_x: f32,
     world_z: f32,
@@ -230,7 +230,7 @@ pub extern "C" fn acacia_terrain_sample_normal(
 /// `f32` slots when `max_weights > 0`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_terrain_sample_splat(
+pub unsafe extern "C" fn acacia_terrain3d_sample_splat(
     entity: FfiEntity,
     world_x: f32,
     world_z: f32,

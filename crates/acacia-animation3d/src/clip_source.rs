@@ -5,7 +5,7 @@ use acacia_loader::AssetServer;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
-use crate::clip::AnimationClip3D;
+use crate::clip::AnimationClip;
 use crate::motion_matching::database::MotionDatabase;
 use crate::pose::PoseBuffer;
 use crate::retarget::{RetargetError, RetargetMap, RetargetScratch};
@@ -65,7 +65,7 @@ impl ClipSource {
         target_id: AssetId,
     ) -> Result<LoadedClipSource<'a>, ClipSampleError> {
         self.validate()?;
-        let clip = resolve_asset::<AnimationClip3D>(server, self.clip_id)?;
+        let clip = resolve_asset::<AnimationClip>(server, self.clip_id)?;
         let retarget = if let Some(id) = self.retarget_map {
             let map = resolve_asset::<RetargetMap>(server, id)?;
             validate_clip_identity(&clip, target_id, Some(&map))?;
@@ -87,7 +87,7 @@ impl ClipSource {
 
 /// Loaded assets used by both graph sampling and motion-database generation.
 pub struct LoadedClipSource<'a> {
-    pub clip: Arc<AnimationClip3D>,
+    pub clip: Arc<AnimationClip>,
     server: Option<&'a AssetServer>,
     retarget: Option<(Arc<RetargetMap>, Arc<Skeleton>)>,
 }
@@ -164,7 +164,7 @@ impl LoadedClipSource<'_> {
     /// Bind already loaded assets, including editor drafts, through the same
     /// skeleton-identity checks as an asset-server-resolved clip source.
     pub fn from_assets(
-        clip: Arc<AnimationClip3D>,
+        clip: Arc<AnimationClip>,
         target_id: AssetId,
         retarget: Option<(Arc<RetargetMap>, Arc<Skeleton>)>,
     ) -> Result<Self, ClipSampleError> {
@@ -244,7 +244,7 @@ impl LoadedClipSource<'_> {
 }
 
 fn validate_clip_identity(
-    clip: &AnimationClip3D,
+    clip: &AnimationClip,
     target_id: AssetId,
     map: Option<&RetargetMap>,
 ) -> Result<(), ClipSampleError> {

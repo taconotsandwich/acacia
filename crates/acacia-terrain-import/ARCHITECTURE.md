@@ -8,11 +8,11 @@ Package: `acacia-terrain3d`. Zone: tooling.
 
 ## Responsibilities
 
-- Decodes and checks source images, builds one `TileData`, derives its
+- Decodes and checks source images, builds one `TerrainTileData`, derives its
   mips and normal map, and encodes it. The importer and the CLI share this
   one path.
 - Splits a master image into an `N x N` grid of edge-sharing tiles.
-- Holds no tile format: `TileData`, `encode_tile` and
+- Holds no tile format: `TerrainTileData`, `encode_tile` and
   `rebuild_derived_tile_data` are `acacia-terrain`'s.
 
 ## Layout

@@ -23,7 +23,7 @@ type TerrainRaycastResult = Option<Result<Option<TerrainRaycastHit>, i32>>;
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 #[allow(clippy::too_many_arguments)]
-pub extern "C" fn acacia_terrain_raycast(
+pub extern "C" fn acacia_terrain3d_raycast(
     entity: FfiEntity,
     origin_x: f32,
     origin_y: f32,

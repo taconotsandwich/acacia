@@ -15,14 +15,14 @@ use acacia_ecs::world::World;
 use acacia_loader::Handle;
 use acacia_physics3d::{Collider3D, ColliderProps3D};
 use acacia_terrain::{
-    StreamingConfig, Terrain3D, TerrainCollider, TerrainData, TerrainTile, TileData, TileState,
+    StreamingConfig, Terrain3D, TerrainCollider, TerrainData, TerrainTile, TerrainTileData, TileState,
     sync_terrain_colliders_system, terrain_streaming_system,
 };
 use glam::{UVec2, Vec3};
 
-fn flat_tile(resolution: u32) -> TileData {
+fn flat_tile(resolution: u32) -> TerrainTileData {
     let pixels = (resolution * resolution) as usize;
-    TileData {
+    TerrainTileData {
         coord: UVec2::ZERO,
         heightmap: vec![0u8; pixels * 2],
         heightmap_mips: Vec::new(),
@@ -234,7 +234,7 @@ fn camera_move_past_unload_removes_collider_for_far_tile() {
 // Stroke-end collider rebuild
 // ---------------------------------------------------------------------------
 //
-// An authoring stroke mutates the in-memory `TileData` heightmap
+// An authoring stroke mutates the in-memory `TerrainTileData` heightmap
 // and marks the tile's `dirty_region`. The upload system clears
 // `dirty_region` on the next PreRender tick and latches
 // `pending_collider_rebuild` on the tile. The physics sync (next
@@ -437,7 +437,7 @@ fn stroke_end_rebuild_covers_multiple_affected_tiles() {
 // ---------------------------------------------------------------------------
 //
 // A tile created through the terrain tile content API
-// (`acacia_terrain_create_tile`) lands in the *same* resident state a
+// (`acacia_terrain3d_create_tile`) lands in the *same* resident state a
 // streamed tile reaches: `state == Active`, a loaded `tile_data` handle,
 // `dirty_region == Some(full)`, and `scripted == true`. The upload
 // system latches `pending_collider_rebuild` exactly as it does for
@@ -448,7 +448,7 @@ fn stroke_end_rebuild_covers_multiple_affected_tiles() {
 // FFI from here) and drives the documented latch + sync, proving a
 // script-created tile becomes physics-eligible like any other.
 
-/// Build the resident-tile state `acacia_terrain_create_tile` leaves
+/// Build the resident-tile state `acacia_terrain3d_create_tile` leaves
 /// behind: an `Active`, `scripted` tile child whose loaded data carries
 /// `raw_height` in every R16Unorm texel, with a full dirty region.
 fn spawn_scripted_active_tile(world: &mut World, terrain_entity: Entity, resolution: u32, raw_height: u16) -> Entity {
@@ -459,7 +459,7 @@ fn spawn_scripted_active_tile(world: &mut World, terrain_entity: Entity, resolut
         chunk[0] = bytes[0];
         chunk[1] = bytes[1];
     }
-    let data = TileData {
+    let data = TerrainTileData {
         coord: UVec2::ZERO,
         heightmap,
         heightmap_mips: Vec::new(),
@@ -468,7 +468,7 @@ fn spawn_scripted_active_tile(world: &mut World, terrain_entity: Entity, resolut
         detail_density: Vec::new(),
         normal_map: Vec::new(),
     };
-    let handle = Handle::<TileData>::new(AssetId::new());
+    let handle = Handle::<TerrainTileData>::new(AssetId::new());
     handle.set_loading();
     handle.set_loaded(data);
 
@@ -480,7 +480,7 @@ fn spawn_scripted_active_tile(world: &mut World, terrain_entity: Entity, resolut
     tile.scripted = true;
     world.add_component(child, tile);
     // Establish the parent/child hierarchy the upload + physics systems
-    // walk (mirrors `acacia_terrain_create_tile`'s `set_parent` call).
+    // walk (mirrors `acacia_terrain3d_create_tile`'s `set_parent` call).
     world.set_parent(child, terrain_entity);
     child
 }

@@ -45,7 +45,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use acacia_animation3d::{AnimationClip3D, MorphTargetData, Skeleton};
+use acacia_animation3d::{AnimationClip, MorphTargetData, Skeleton};
 use acacia_asset::ImportTarget;
 use acacia_core::AssetId;
 use acacia_import::ArtifactChange;
@@ -79,7 +79,7 @@ struct Twin {
     label: &'static str,
     node_file: NodeFile,
     skeleton: Skeleton,
-    /// Clip durations, one per emitted `AnimationClip3D`.
+    /// Clip durations, one per emitted `AnimationClip`.
     clip_durations: Vec<f32>,
     /// Morph-target names across every emitted `MorphTargetData`.
     morph_names: Vec<String>,
@@ -115,7 +115,7 @@ fn import(label: &'static str, importer_id: &str, package: &str, file: &str) -> 
             let mut d: Vec<f32> = read_all_typed(&outcome.artifacts, "acacia.animation3d.animationclip3d")
                 .iter()
                 .map(|bytes| {
-                    acacia_animation3d::asset_codec::decode::<AnimationClip3D>(bytes)
+                    acacia_animation3d::asset_codec::decode::<AnimationClip>(bytes)
                         .expect("deserialize clip")
                         .duration
                 })

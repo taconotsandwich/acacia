@@ -19,12 +19,12 @@ use acacia_physics2d::{Collider2D, Rigidbody2D};
 use acacia_physics2d_rapier::PhysicsPlugin2D;
 use acacia_render2d::TextureAtlas;
 use acacia_tilemap::{
-    TileCell, TileCollision, TileData, TileDef, Tilemap2D, TilemapColliderChild, TilemapColliderState, TilemapPlugin,
-    Tileset, generate_tilemap_colliders_system,
+    TileCell2D, TileCollision, TileData2D, TileDef2D, Tilemap2D, TilemapColliderChild, TilemapColliderState,
+    TilemapPlugin, Tileset2D, generate_tilemap_colliders_system,
 };
 use glam::{IVec2, UVec2, Vec2};
 
-fn loaded_tileset(tile_size: UVec2, defs: Vec<TileDef>) -> Handle<Tileset> {
+fn loaded_tileset(tile_size: UVec2, defs: Vec<TileDef2D>) -> Handle<Tileset2D> {
     let atlas_id = AssetId::new();
     let atlas_handle = Handle::<TextureAtlas>::new(atlas_id);
     atlas_handle.set_loading();
@@ -34,9 +34,9 @@ fn loaded_tileset(tile_size: UVec2, defs: Vec<TileDef>) -> Handle<Tileset> {
         ..Default::default()
     });
 
-    let handle = Handle::<Tileset>::new(AssetId::new());
+    let handle = Handle::<Tileset2D>::new(AssetId::new());
     handle.set_loading();
-    handle.set_loaded(Tileset {
+    handle.set_loaded(Tileset2D {
         atlas: atlas_handle,
         tile_size,
         tiles: defs,
@@ -49,15 +49,15 @@ fn grid(size: UVec2) -> RectInt {
     RectInt::new(IVec2::ZERO, size.as_ivec2())
 }
 
-fn loaded_tile_data(bounds: RectInt, tiles: Vec<TileCell>) -> Handle<TileData> {
-    let h = Handle::<TileData>::new(AssetId::new());
+fn loaded_tile_data(bounds: RectInt, tiles: Vec<TileCell2D>) -> Handle<TileData2D> {
+    let h = Handle::<TileData2D>::new(AssetId::new());
     h.set_loading();
-    h.set_loaded(TileData::new(bounds, tiles).unwrap());
+    h.set_loaded(TileData2D::new(bounds, tiles).unwrap());
     h
 }
 
-fn def_full() -> TileDef {
-    TileDef {
+fn def_full() -> TileDef2D {
+    TileDef2D {
         sprite_rect: Aabb2D::new(Vec2::ZERO, Vec2::splat(16.0)),
         anchor: None,
         collision: Some(TileCollision::Full),
@@ -99,18 +99,18 @@ fn mixed_pattern_covers_every_solid_tile_and_misses_every_empty() {
     // isolated 1×1 cell at (20, 20), plus a horizontal strip y=15 from x=12..20.
     // Empty cells: everything else.
     let size = UVec2::new(32, 32);
-    let mut tiles = vec![TileCell::EMPTY; (size.x * size.y) as usize];
+    let mut tiles = vec![TileCell2D::EMPTY; (size.x * size.y) as usize];
     let mut solid_cells: Vec<(u32, u32)> = Vec::new();
     for y in 0..10 {
         for x in 0..10 {
-            tiles[(y * size.x + x) as usize] = TileCell::new(0);
+            tiles[(y * size.x + x) as usize] = TileCell2D::new(0);
             solid_cells.push((x, y));
         }
     }
-    tiles[(20 * size.x + 20) as usize] = TileCell::new(0);
+    tiles[(20 * size.x + 20) as usize] = TileCell2D::new(0);
     solid_cells.push((20, 20));
     for x in 12..20 {
-        tiles[(15 * size.x + x) as usize] = TileCell::new(0);
+        tiles[(15 * size.x + x) as usize] = TileCell2D::new(0);
         solid_cells.push((x, 15));
     }
 
@@ -179,7 +179,7 @@ fn runtime_tile_edit_triggers_regeneration() {
 
     let size = UVec2::new(2, 2);
     let tileset = loaded_tileset(UVec2::new(16, 16), vec![def_full()]);
-    let tile_data = loaded_tile_data(grid(size), vec![TileCell::new(0); 4]);
+    let tile_data = loaded_tile_data(grid(size), vec![TileCell2D::new(0); 4]);
     let tilemap = Tilemap2D::empty(tileset, tile_data, grid(size), 0, 0);
 
     let entity = app.world.spawn();
@@ -208,7 +208,7 @@ fn runtime_tile_edit_triggers_regeneration() {
     // tilemap on the next tick.
     {
         let tilemap = app.world.get_component_mut::<Tilemap2D>(entity).unwrap();
-        tilemap.set_tile(IVec2::new(1, 1), TileCell::EMPTY).unwrap();
+        tilemap.set_tile(IVec2::new(1, 1), TileCell2D::EMPTY).unwrap();
     }
 
     // Driving the system directly verifies regen without depending on the
@@ -258,7 +258,7 @@ fn dynamic_body_lands_on_tilemap_via_compound_collider() {
     // 4×1 tilemap of fully-solid tiles. tile_size = 16 px, ppu = 100 →
     // tile_world_size = 0.16. Cells occupy world rect [0, 0] – [0.64, 0.16].
     let size = UVec2::new(4, 1);
-    let tiles = vec![TileCell::new(0); 4];
+    let tiles = vec![TileCell2D::new(0); 4];
     let tileset = loaded_tileset(UVec2::new(16, 16), vec![def_full()]);
     let tile_data = loaded_tile_data(grid(size), tiles);
     let tilemap = Tilemap2D::empty(tileset, tile_data, grid(size), 0, 0);

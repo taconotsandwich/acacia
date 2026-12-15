@@ -11,8 +11,8 @@ use acacia_curve::{Curve, CurveInterpolation, CurveKey};
 /// Tagged: range "range" over [0.5, 0.75) and point "point" at 0.25.
 const TAGGED: StateTarget = StateTarget { channel: 10, state: 1 };
 
-fn clip_with(skeleton: AssetId, tags: Vec<AnimationTag>) -> AnimationClip3D {
-    let mut clip = AnimationClip3D::new(skeleton, 1.0, 30.0);
+fn clip_with(skeleton: AssetId, tags: Vec<AnimationTag>) -> AnimationClip {
+    let mut clip = AnimationClip::new(skeleton, 1.0, 30.0);
     clip.loop_mode = LoopMode::Loop;
     clip.tracks.resident_mut().unwrap().bones.push(BoneTrack {
         bone_index: 0,

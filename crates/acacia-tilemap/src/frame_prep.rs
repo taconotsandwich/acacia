@@ -35,7 +35,7 @@ use glam::Vec2;
 
 use crate::sort::encode_tilemap_sort_key;
 use crate::tilemap::{Projection, Tilemap2D};
-use crate::tileset::Tileset;
+use crate::tileset::Tileset2D;
 use crate::visible_range::{TileRange, visible_tile_range, visible_tile_range_iso};
 
 /// GPU uniform layout for one tilemap draw call.
@@ -183,7 +183,7 @@ pub struct CollectedTilemap {
     /// (`sprite_rect / atlas_size`). The shader looks up the rect for each
     /// visible cell's `tile_id` and interpolates across the quad corners.
     /// An animated tile's entry is the rect of its current frame's tile (see
-    /// [`TileDef::animation`](crate::tileset::TileDef::animation)).
+    /// [`TileDef2D::animation`](crate::tileset::TileDef2D::animation)).
     ///
     /// Tile ids `>= info.tile_uv_count` are treated as empty by the shader,
     /// so this slice is always non-empty (padded with a single zero entry
@@ -216,7 +216,7 @@ pub struct CollectedTilemap {
     pub atlas_index: u32,
     /// Convenience access to the tileset handle. Re-emitted so the consuming
     /// system doesn't have to look it up again.
-    pub tileset: Handle<Tileset>,
+    pub tileset: Handle<Tileset2D>,
 }
 
 impl CollectedTilemap {
@@ -255,7 +255,7 @@ impl CollectedTilemap {
 struct TilemapPreparation<'a> {
     entity: Entity,
     tilemap: &'a Tilemap2D,
-    tileset: &'a Tileset,
+    tileset: &'a Tileset2D,
     atlas: &'a TextureAtlas,
     atlas_index: u32,
     world_origin: Vec2,
@@ -283,7 +283,7 @@ struct TilemapPreparedTables {
 pub fn prepare_tilemap(
     entity: Entity,
     tilemap: &Tilemap2D,
-    tileset: &Tileset,
+    tileset: &Tileset2D,
     atlas: &TextureAtlas,
     atlas_index: u32,
     world_origin: Vec2,
@@ -389,14 +389,14 @@ fn prepare_tilemap_with_prepared_tables(
 }
 
 /// Build the per-tile UV lookup table by normalising each
-/// [`TileDef::sprite_rect`] against the atlas pixel dimensions. The result
+/// [`TileDef2D::sprite_rect`] against the atlas pixel dimensions. The result
 /// is indexed by tile id (entry `i` corresponds to `tileset.tiles[i]`).
 ///
 /// Returns a single zero-filled entry when the tileset has no tile defs —
 /// wgpu storage buffers cannot be zero-sized, and any cell carrying a
 /// tile id at this point would render as empty regardless (`tile_uv_count
 /// == 0` short-circuits the shader's lookup).
-pub fn build_tile_uv_table(tileset: &Tileset, atlas: &TextureAtlas) -> Vec<[f32; 4]> {
+pub fn build_tile_uv_table(tileset: &Tileset2D, atlas: &TextureAtlas) -> Vec<[f32; 4]> {
     let inv_w = 1.0 / atlas.width.max(1) as f32;
     let inv_h = 1.0 / atlas.height.max(1) as f32;
     if tileset.tiles.is_empty() {
@@ -429,9 +429,9 @@ pub fn build_tile_uv_table(tileset: &Tileset, atlas: &TextureAtlas) -> Vec<[f32;
 /// reason (storage buffers cannot be zero-sized; `tile_uv_count == 0`
 /// short-circuits the lookup anyway).
 ///
-/// A tile whose `TileDef::anchor` is `None` anchors at the sprite rect's
+/// A tile whose `TileDef2D::anchor` is `None` anchors at the sprite rect's
 /// centre, which for a cell-sized rect reproduces uniform cell rendering.
-pub fn build_tile_geom_table(tileset: &Tileset, tile_world_size: Vec2) -> Vec<[f32; 4]> {
+pub fn build_tile_geom_table(tileset: &Tileset2D, tile_world_size: Vec2) -> Vec<[f32; 4]> {
     if tileset.tiles.is_empty() {
         return vec![[0.0; 4]];
     }

@@ -340,7 +340,7 @@ fn skinned_two_clips_and_graph_wiring() {
 #[test]
 #[cfg(feature = "animation")]
 fn unskinned_node_animation_emits_controller_clip_and_target() {
-    use acacia_animation3d::{AnimationClip3D, Skeleton};
+    use acacia_animation3d::{AnimationClip, Skeleton};
 
     let Imported { result, _cache, .. } = import_fixture("unskinned_animated.fbx");
     let skeleton_output = result
@@ -359,7 +359,7 @@ fn unskinned_node_animation_emits_controller_clip_and_target() {
         .iter()
         .find(|output| output.type_name == "acacia.animation3d.animationclip3d")
         .expect("node animation clip");
-    let clip: AnimationClip3D =
+    let clip: AnimationClip =
         acacia_animation3d::asset_codec::decode(&fs::read(&clip_output.output_path).unwrap()).unwrap();
     assert_eq!(clip.tracks.resident().unwrap().bones.len(), 1);
     assert_eq!(clip.tracks.resident().unwrap().bones[0].bone_index, 0);

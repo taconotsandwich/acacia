@@ -1,11 +1,11 @@
 //! `Tilemap2D` runtime component.
 //!
-//! A `Tilemap2D` references a [`Tileset`] asset, carries
+//! A `Tilemap2D` references a [`Tileset2D`] asset, carries
 //! cell bounds, the dense row-major tiles inside them, and sort metadata.
 //! Multiple `Tilemap2D` components on separate entities make up
 //! multi-layer scenes (ground, decoration, foreground).
 //!
-//! `tile_data` is a runtime-only handle that points at the [`TileData`]
+//! `tile_data` is a runtime-only handle that points at the [`TileData2D`]
 //! binary asset whose contents fill the `tiles` array. The descriptor (see
 //! `tilemap_serde`) parses the asset reference from the node file; a
 //! hydration system attaches the decoded data to the component once the
@@ -18,8 +18,8 @@ use acacia_ecs::Component;
 use acacia_loader::Handle;
 use glam::{IVec2, Vec2};
 
-use crate::tile_data::{TileCell, TileData, TileDataLenMismatch, TilemapBoundsError};
-use crate::tileset::Tileset;
+use crate::tile_data::{TileCell2D, TileData2D, TileDataLenMismatch, TilemapBoundsError};
+use crate::tileset::Tileset2D;
 
 #[cfg(feature = "physics-2d")]
 mod collision_dirty;
@@ -135,14 +135,14 @@ pub fn iso_local_to_grid(local: Vec2, tile_world_size: Vec2) -> Vec2 {
 #[derive(Debug, Clone, Component)]
 #[component(enableable)]
 pub struct Tilemap2D {
-    tileset: Handle<Tileset>,
+    tileset: Handle<Tileset2D>,
     /// Handle to the binary tile grid asset. Until hydration, the bounds and
     /// cells are whatever the tilemap was built with, empty after loading a
     /// node.
-    tile_data: Handle<TileData>,
+    tile_data: Handle<TileData2D>,
     /// The cell bounds and the row-major cells inside them; the tilemap
-    /// edits them as a [`TileData`] grid.
-    cells: TileData,
+    /// edits them as a [`TileData2D`] grid.
+    cells: TileData2D,
     pub sort_layer: u8,
     pub sort_order: i16,
     /// World-space projection mode (orthogonal grid vs. isometric diamond).
@@ -165,11 +165,11 @@ pub struct Tilemap2D {
 
 impl Tilemap2D {
     /// Tilemap with `bounds` and every cell empty. The hydration system
-    /// replaces the bounds and cells once the referenced [`TileData`] asset
+    /// replaces the bounds and cells once the referenced [`TileData2D`] asset
     /// loads.
     pub fn empty(
-        tileset: Handle<Tileset>,
-        tile_data: Handle<TileData>,
+        tileset: Handle<Tileset2D>,
+        tile_data: Handle<TileData2D>,
         bounds: RectInt,
         sort_layer: u8,
         sort_order: i16,
@@ -177,7 +177,7 @@ impl Tilemap2D {
         Self {
             tileset,
             tile_data,
-            cells: TileData::new(bounds, vec![TileCell::EMPTY; bounds.cell_count()])
+            cells: TileData2D::new(bounds, vec![TileCell2D::EMPTY; bounds.cell_count()])
                 .expect("one empty cell per bounds cell"),
             sort_layer,
             sort_order,
@@ -195,17 +195,17 @@ impl Tilemap2D {
     /// Construct from pre-decoded cells, row-major inside `bounds`. Returns
     /// [`TileDataLenMismatch`] unless there is one cell per bounds cell.
     pub fn with_tiles(
-        tileset: Handle<Tileset>,
-        tile_data: Handle<TileData>,
+        tileset: Handle<Tileset2D>,
+        tile_data: Handle<TileData2D>,
         bounds: RectInt,
         sort_layer: u8,
         sort_order: i16,
-        tiles: Vec<TileCell>,
+        tiles: Vec<TileCell2D>,
     ) -> Result<Self, TileDataLenMismatch> {
         Ok(Self {
             tileset,
             tile_data,
-            cells: TileData::new(bounds, tiles)?,
+            cells: TileData2D::new(bounds, tiles)?,
             sort_layer,
             sort_order,
             projection: Projection::Orthogonal,
@@ -225,11 +225,11 @@ impl Tilemap2D {
         self
     }
 
-    pub fn tileset(&self) -> &Handle<Tileset> {
+    pub fn tileset(&self) -> &Handle<Tileset2D> {
         &self.tileset
     }
 
-    pub fn tile_data(&self) -> &Handle<TileData> {
+    pub fn tile_data(&self) -> &Handle<TileData2D> {
         &self.tile_data
     }
 
@@ -239,7 +239,7 @@ impl Tilemap2D {
     }
 
     /// The cells inside [`Self::cell_bounds`], row-major, x fastest.
-    pub fn tiles(&self) -> &[TileCell] {
+    pub fn tiles(&self) -> &[TileCell2D] {
         self.cells.tiles()
     }
 
@@ -260,14 +260,14 @@ impl Tilemap2D {
         }
     }
 
-    pub fn set_tileset(&mut self, tileset: Handle<Tileset>) {
+    pub fn set_tileset(&mut self, tileset: Handle<Tileset2D>) {
         self.tileset = tileset;
         self.bump_revision();
         #[cfg(feature = "physics-2d")]
         self.collision_dirty.mark_all(self.revision);
     }
 
-    pub fn set_tile_data(&mut self, tile_data: Handle<TileData>) {
+    pub fn set_tile_data(&mut self, tile_data: Handle<TileData2D>) {
         self.tile_data = tile_data;
         self.bump_revision();
         #[cfg(feature = "physics-2d")]
@@ -277,12 +277,12 @@ impl Tilemap2D {
     /// Select a tile-data asset for an animated tilemap frame. The bounds
     /// and cells are cleared until hydration applies the selected asset,
     /// which carries the frame's own bounds.
-    pub fn set_tile_data_frame(&mut self, tile_data: Handle<TileData>) {
+    pub fn set_tile_data_frame(&mut self, tile_data: Handle<TileData2D>) {
         if self.tile_data.id() == tile_data.id() {
             return;
         }
         self.tile_data = tile_data;
-        self.cells = TileData::default();
+        self.cells = TileData2D::default();
         self.bounds_changed();
     }
 
@@ -302,17 +302,17 @@ impl Tilemap2D {
     }
 
     /// Tile at `cell`. Cells outside the bounds read as an empty cell.
-    pub fn get_tile(&self, cell: IVec2) -> TileCell {
+    pub fn get_tile(&self, cell: IVec2) -> TileCell2D {
         self.cells.get_tile(cell)
     }
 
-    pub fn cell_has_navigation(&self, cell: IVec2, tileset: &Tileset) -> bool {
+    pub fn cell_has_navigation(&self, cell: IVec2, tileset: &Tileset2D) -> bool {
         self.get_tile(cell)
             .tile_id()
             .is_some_and(|id| self.tile_has_navigation(id, tileset))
     }
 
-    pub fn tile_has_navigation(&self, tile_id: u32, tileset: &Tileset) -> bool {
+    pub fn tile_has_navigation(&self, tile_id: u32, tileset: &Tileset2D) -> bool {
         usize::try_from(tile_id)
             .ok()
             .and_then(|id| tileset.tiles.get(id))
@@ -322,7 +322,7 @@ impl Tilemap2D {
     /// Set the tile at `cell`. A tile outside the bounds grows them to hold
     /// it; clearing a cell outside them changes nothing. Fails only when the
     /// grown bounds cannot be held, see [`TilemapBoundsError`].
-    pub fn set_tile(&mut self, cell: IVec2, tile: TileCell) -> Result<(), TilemapBoundsError> {
+    pub fn set_tile(&mut self, cell: IVec2, tile: TileCell2D) -> Result<(), TilemapBoundsError> {
         #[cfg(any(feature = "render", feature = "physics-2d"))]
         let before = self.cell_bounds();
         if !self.cells.set_tile(cell, tile)? {
@@ -364,9 +364,9 @@ impl Tilemap2D {
         Ok(())
     }
 
-    /// Replace the bounds and cells with a freshly loaded [`TileData`]
+    /// Replace the bounds and cells with a freshly loaded [`TileData2D`]
     /// payload.
-    pub fn apply_tile_data(&mut self, data: &TileData) {
+    pub fn apply_tile_data(&mut self, data: &TileData2D) {
         if self.cells != *data {
             self.cells = data.clone();
             self.bounds_changed();

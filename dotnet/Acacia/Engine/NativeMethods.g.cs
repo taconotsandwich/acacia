@@ -2846,7 +2846,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D
-    /// <summary>Duration of a loaded AnimationClip3D.</summary>
+    /// <summary>Duration of a loaded AnimationClip.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_animation_clip_duration")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial float acacia_animation_clip_duration_native(ulong handle);
@@ -2870,7 +2870,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D
-    /// <summary>Sample rate of a loaded AnimationClip3D.</summary>
+    /// <summary>Sample rate of a loaded AnimationClip.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_animation_clip_sample_rate")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial float acacia_animation_clip_sample_rate_native(ulong handle);
@@ -2894,7 +2894,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D
-    /// <summary>Track count of a loaded AnimationClip3D.</summary>
+    /// <summary>Track count of a loaded AnimationClip.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_animation_clip_track_count")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial int acacia_animation_clip_track_count_native(ulong handle);
@@ -37459,600 +37459,600 @@ internal static partial class NativeMethods
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN3D
     /// <summary>Try to sample terrain height at a world-space XZ position.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain_try_sample_height")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain3d_try_sample_height")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_terrain_try_sample_height_native(Entity entity, float world_x, float world_z, IntPtr out_height);
+    private static partial StatusCode acacia_terrain3d_try_sample_height_native(Entity entity, float world_x, float world_z, IntPtr out_height);
 
-    internal static StatusCode acacia_terrain_try_sample_height(Entity entity, float world_x, float world_z, IntPtr out_height)
+    internal static StatusCode acacia_terrain3d_try_sample_height(Entity entity, float world_x, float world_z, IntPtr out_height)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_terrain_try_sample_height_native(entity, world_x, world_z, out_height);
+            return acacia_terrain3d_try_sample_height_native(entity, world_x, world_z, out_height);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_terrain_try_sample_height_native(entity, world_x, world_z, out_height);
+            return acacia_terrain3d_try_sample_height_native(entity, world_x, world_z, out_height);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_terrain_try_sample_height", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_terrain3d_try_sample_height", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN3D
     /// <summary>Probe whether a world-space XZ position is a terrain hole.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain_is_hole")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain3d_is_hole")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial int acacia_terrain_is_hole_native(Entity entity, float world_x, float world_z);
+    private static partial int acacia_terrain3d_is_hole_native(Entity entity, float world_x, float world_z);
 
-    internal static int acacia_terrain_is_hole(Entity entity, float world_x, float world_z)
+    internal static int acacia_terrain3d_is_hole(Entity entity, float world_x, float world_z)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_terrain_is_hole_native(entity, world_x, world_z);
+            return acacia_terrain3d_is_hole_native(entity, world_x, world_z);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_terrain_is_hole_native(entity, world_x, world_z);
+            return acacia_terrain3d_is_hole_native(entity, world_x, world_z);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_terrain_is_hole", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_terrain3d_is_hole", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN3D
     /// <summary>Sample the terrain surface normal at a world-space XZ position.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain_sample_normal")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain3d_sample_normal")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_terrain_sample_normal_native(Entity entity, float world_x, float world_z, IntPtr out_nx, IntPtr out_ny, IntPtr out_nz);
+    private static partial StatusCode acacia_terrain3d_sample_normal_native(Entity entity, float world_x, float world_z, IntPtr out_nx, IntPtr out_ny, IntPtr out_nz);
 
-    internal static StatusCode acacia_terrain_sample_normal(Entity entity, float world_x, float world_z, IntPtr out_nx, IntPtr out_ny, IntPtr out_nz)
+    internal static StatusCode acacia_terrain3d_sample_normal(Entity entity, float world_x, float world_z, IntPtr out_nx, IntPtr out_ny, IntPtr out_nz)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_terrain_sample_normal_native(entity, world_x, world_z, out_nx, out_ny, out_nz);
+            return acacia_terrain3d_sample_normal_native(entity, world_x, world_z, out_nx, out_ny, out_nz);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_terrain_sample_normal_native(entity, world_x, world_z, out_nx, out_ny, out_nz);
+            return acacia_terrain3d_sample_normal_native(entity, world_x, world_z, out_nx, out_ny, out_nz);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_terrain_sample_normal", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_terrain3d_sample_normal", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN3D
     /// <summary>Sample terrain splat weights at a world-space XZ position.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain_sample_splat")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain3d_sample_splat")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial int acacia_terrain_sample_splat_native(Entity entity, float world_x, float world_z, IntPtr out_weights, int max_weights);
+    private static partial int acacia_terrain3d_sample_splat_native(Entity entity, float world_x, float world_z, IntPtr out_weights, int max_weights);
 
-    internal static int acacia_terrain_sample_splat(Entity entity, float world_x, float world_z, IntPtr out_weights, int max_weights)
+    internal static int acacia_terrain3d_sample_splat(Entity entity, float world_x, float world_z, IntPtr out_weights, int max_weights)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_terrain_sample_splat_native(entity, world_x, world_z, out_weights, max_weights);
+            return acacia_terrain3d_sample_splat_native(entity, world_x, world_z, out_weights, max_weights);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_terrain_sample_splat_native(entity, world_x, world_z, out_weights, max_weights);
+            return acacia_terrain3d_sample_splat_native(entity, world_x, world_z, out_weights, max_weights);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_terrain_sample_splat", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_terrain3d_sample_splat", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN3D
     /// <summary>Raycast against terrain and write hit position, normal, and distance.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain_raycast")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain3d_raycast")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial int acacia_terrain_raycast_native(Entity entity, float origin_x, float origin_y, float origin_z, float direction_x, float direction_y, float direction_z, float max_distance, float step_size, IntPtr out_hit_x, IntPtr out_hit_y, IntPtr out_hit_z, IntPtr out_normal_x, IntPtr out_normal_y, IntPtr out_normal_z, IntPtr out_distance);
+    private static partial int acacia_terrain3d_raycast_native(Entity entity, float origin_x, float origin_y, float origin_z, float direction_x, float direction_y, float direction_z, float max_distance, float step_size, IntPtr out_hit_x, IntPtr out_hit_y, IntPtr out_hit_z, IntPtr out_normal_x, IntPtr out_normal_y, IntPtr out_normal_z, IntPtr out_distance);
 
-    internal static int acacia_terrain_raycast(Entity entity, float origin_x, float origin_y, float origin_z, float direction_x, float direction_y, float direction_z, float max_distance, float step_size, IntPtr out_hit_x, IntPtr out_hit_y, IntPtr out_hit_z, IntPtr out_normal_x, IntPtr out_normal_y, IntPtr out_normal_z, IntPtr out_distance)
+    internal static int acacia_terrain3d_raycast(Entity entity, float origin_x, float origin_y, float origin_z, float direction_x, float direction_y, float direction_z, float max_distance, float step_size, IntPtr out_hit_x, IntPtr out_hit_y, IntPtr out_hit_z, IntPtr out_normal_x, IntPtr out_normal_y, IntPtr out_normal_z, IntPtr out_distance)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_terrain_raycast_native(entity, origin_x, origin_y, origin_z, direction_x, direction_y, direction_z, max_distance, step_size, out_hit_x, out_hit_y, out_hit_z, out_normal_x, out_normal_y, out_normal_z, out_distance);
+            return acacia_terrain3d_raycast_native(entity, origin_x, origin_y, origin_z, direction_x, direction_y, direction_z, max_distance, step_size, out_hit_x, out_hit_y, out_hit_z, out_normal_x, out_normal_y, out_normal_z, out_distance);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_terrain_raycast_native(entity, origin_x, origin_y, origin_z, direction_x, direction_y, direction_z, max_distance, step_size, out_hit_x, out_hit_y, out_hit_z, out_normal_x, out_normal_y, out_normal_z, out_distance);
+            return acacia_terrain3d_raycast_native(entity, origin_x, origin_y, origin_z, direction_x, direction_y, direction_z, max_distance, step_size, out_hit_x, out_hit_y, out_hit_z, out_normal_x, out_normal_y, out_normal_z, out_distance);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_terrain_raycast", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_terrain3d_raycast", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN3D
     /// <summary>Read the terrain height range.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain_get_height_range")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain3d_get_height_range")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_terrain_get_height_range_native(Entity entity, IntPtr out_min, IntPtr out_max);
+    private static partial StatusCode acacia_terrain3d_get_height_range_native(Entity entity, IntPtr out_min, IntPtr out_max);
 
-    internal static StatusCode acacia_terrain_get_height_range(Entity entity, IntPtr out_min, IntPtr out_max)
+    internal static StatusCode acacia_terrain3d_get_height_range(Entity entity, IntPtr out_min, IntPtr out_max)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_terrain_get_height_range_native(entity, out_min, out_max);
+            return acacia_terrain3d_get_height_range_native(entity, out_min, out_max);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_terrain_get_height_range_native(entity, out_min, out_max);
+            return acacia_terrain3d_get_height_range_native(entity, out_min, out_max);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_terrain_get_height_range", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_terrain3d_get_height_range", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN3D
     /// <summary>Read the terrain grid size.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain_get_grid_size")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain3d_get_grid_size")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_terrain_get_grid_size_native(Entity entity, IntPtr out_width, IntPtr out_height);
+    private static partial StatusCode acacia_terrain3d_get_grid_size_native(Entity entity, IntPtr out_width, IntPtr out_height);
 
-    internal static StatusCode acacia_terrain_get_grid_size(Entity entity, IntPtr out_width, IntPtr out_height)
+    internal static StatusCode acacia_terrain3d_get_grid_size(Entity entity, IntPtr out_width, IntPtr out_height)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_terrain_get_grid_size_native(entity, out_width, out_height);
+            return acacia_terrain3d_get_grid_size_native(entity, out_width, out_height);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_terrain_get_grid_size_native(entity, out_width, out_height);
+            return acacia_terrain3d_get_grid_size_native(entity, out_width, out_height);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_terrain_get_grid_size", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_terrain3d_get_grid_size", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN3D
     /// <summary>Read the terrain heightmap and splatmap resolutions.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain_get_resolutions")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain3d_get_resolutions")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_terrain_get_resolutions_native(Entity entity, IntPtr out_heightmap, IntPtr out_splatmap);
+    private static partial StatusCode acacia_terrain3d_get_resolutions_native(Entity entity, IntPtr out_heightmap, IntPtr out_splatmap);
 
-    internal static StatusCode acacia_terrain_get_resolutions(Entity entity, IntPtr out_heightmap, IntPtr out_splatmap)
+    internal static StatusCode acacia_terrain3d_get_resolutions(Entity entity, IntPtr out_heightmap, IntPtr out_splatmap)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_terrain_get_resolutions_native(entity, out_heightmap, out_splatmap);
+            return acacia_terrain3d_get_resolutions_native(entity, out_heightmap, out_splatmap);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_terrain_get_resolutions_native(entity, out_heightmap, out_splatmap);
+            return acacia_terrain3d_get_resolutions_native(entity, out_heightmap, out_splatmap);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_terrain_get_resolutions", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_terrain3d_get_resolutions", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN3D
     /// <summary>Read the terrain layer count.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain_get_layer_count")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain3d_get_layer_count")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial int acacia_terrain_get_layer_count_native(Entity entity);
+    private static partial int acacia_terrain3d_get_layer_count_native(Entity entity);
 
-    internal static int acacia_terrain_get_layer_count(Entity entity)
+    internal static int acacia_terrain3d_get_layer_count(Entity entity)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_terrain_get_layer_count_native(entity);
+            return acacia_terrain3d_get_layer_count_native(entity);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_terrain_get_layer_count_native(entity);
+            return acacia_terrain3d_get_layer_count_native(entity);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_terrain_get_layer_count", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_terrain3d_get_layer_count", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN3D
     /// <summary>Read the terrain tile world size.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain_get_tile_world_size")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain3d_get_tile_world_size")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial float acacia_terrain_get_tile_world_size_native(Entity entity);
+    private static partial float acacia_terrain3d_get_tile_world_size_native(Entity entity);
 
-    internal static float acacia_terrain_get_tile_world_size(Entity entity)
+    internal static float acacia_terrain3d_get_tile_world_size(Entity entity)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_terrain_get_tile_world_size_native(entity);
+            return acacia_terrain3d_get_tile_world_size_native(entity);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_terrain_get_tile_world_size_native(entity);
+            return acacia_terrain3d_get_tile_world_size_native(entity);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_terrain_get_tile_world_size", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_terrain3d_get_tile_world_size", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN3D
     /// <summary>Read the Terrain3D collider material and collision groups.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain_get_physics")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain3d_get_physics")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_terrain_get_physics_native(Entity entity, IntPtr @out);
+    private static partial StatusCode acacia_terrain3d_get_physics_native(Entity entity, IntPtr @out);
 
-    internal static StatusCode acacia_terrain_get_physics(Entity entity, IntPtr @out)
+    internal static StatusCode acacia_terrain3d_get_physics(Entity entity, IntPtr @out)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_terrain_get_physics_native(entity, @out);
+            return acacia_terrain3d_get_physics_native(entity, @out);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_terrain_get_physics_native(entity, @out);
+            return acacia_terrain3d_get_physics_native(entity, @out);
         }
         finally
         {
-            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_terrain_get_physics", __ffiStart);
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_terrain3d_get_physics", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN3D
     /// <summary>Read the Terrain3D clipmap, collision and streaming settings.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain_get_settings")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain3d_get_settings")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_terrain_get_settings_native(Entity entity, IntPtr @out);
+    private static partial StatusCode acacia_terrain3d_get_settings_native(Entity entity, IntPtr @out);
 
-    internal static StatusCode acacia_terrain_get_settings(Entity entity, IntPtr @out)
+    internal static StatusCode acacia_terrain3d_get_settings(Entity entity, IntPtr @out)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_terrain_get_settings_native(entity, @out);
+            return acacia_terrain3d_get_settings_native(entity, @out);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_terrain_get_settings_native(entity, @out);
+            return acacia_terrain3d_get_settings_native(entity, @out);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_terrain_get_settings", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_terrain3d_get_settings", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN3D
     /// <summary>Write the Terrain3D clipmap, collision and streaming settings.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain_set_settings")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain3d_set_settings")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_terrain_set_settings_native(Entity entity, IntPtr settings);
+    private static partial StatusCode acacia_terrain3d_set_settings_native(Entity entity, IntPtr settings);
 
-    internal static StatusCode acacia_terrain_set_settings(Entity entity, IntPtr settings)
+    internal static StatusCode acacia_terrain3d_set_settings(Entity entity, IntPtr settings)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_terrain_set_settings_native(entity, settings);
+            return acacia_terrain3d_set_settings_native(entity, settings);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_terrain_set_settings_native(entity, settings);
+            return acacia_terrain3d_set_settings_native(entity, settings);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_terrain_set_settings", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_terrain3d_set_settings", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN3D
     /// <summary>Set terrain height inside an editor brush footprint.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain_editor_set_height")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain3d_editor_set_height")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_terrain_editor_set_height_native(Entity entity, float world_x, float world_z, float brush_radius, float target_height, float falloff);
+    private static partial StatusCode acacia_terrain3d_editor_set_height_native(Entity entity, float world_x, float world_z, float brush_radius, float target_height, float falloff);
 
-    internal static StatusCode acacia_terrain_editor_set_height(Entity entity, float world_x, float world_z, float brush_radius, float target_height, float falloff)
+    internal static StatusCode acacia_terrain3d_editor_set_height(Entity entity, float world_x, float world_z, float brush_radius, float target_height, float falloff)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_terrain_editor_set_height_native(entity, world_x, world_z, brush_radius, target_height, falloff);
+            return acacia_terrain3d_editor_set_height_native(entity, world_x, world_z, brush_radius, target_height, falloff);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_terrain_editor_set_height_native(entity, world_x, world_z, brush_radius, target_height, falloff);
+            return acacia_terrain3d_editor_set_height_native(entity, world_x, world_z, brush_radius, target_height, falloff);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_terrain_editor_set_height", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_terrain3d_editor_set_height", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN3D
     /// <summary>Add terrain height inside an editor brush footprint.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain_editor_add_height")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain3d_editor_add_height")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_terrain_editor_add_height_native(Entity entity, float world_x, float world_z, float brush_radius, float delta_height, float falloff);
+    private static partial StatusCode acacia_terrain3d_editor_add_height_native(Entity entity, float world_x, float world_z, float brush_radius, float delta_height, float falloff);
 
-    internal static StatusCode acacia_terrain_editor_add_height(Entity entity, float world_x, float world_z, float brush_radius, float delta_height, float falloff)
+    internal static StatusCode acacia_terrain3d_editor_add_height(Entity entity, float world_x, float world_z, float brush_radius, float delta_height, float falloff)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_terrain_editor_add_height_native(entity, world_x, world_z, brush_radius, delta_height, falloff);
+            return acacia_terrain3d_editor_add_height_native(entity, world_x, world_z, brush_radius, delta_height, falloff);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_terrain_editor_add_height_native(entity, world_x, world_z, brush_radius, delta_height, falloff);
+            return acacia_terrain3d_editor_add_height_native(entity, world_x, world_z, brush_radius, delta_height, falloff);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_terrain_editor_add_height", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_terrain3d_editor_add_height", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN3D
     /// <summary>Smooth terrain height inside an editor brush footprint.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain_editor_smooth")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain3d_editor_smooth")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_terrain_editor_smooth_native(Entity entity, float world_x, float world_z, float brush_radius, float strength, float falloff);
+    private static partial StatusCode acacia_terrain3d_editor_smooth_native(Entity entity, float world_x, float world_z, float brush_radius, float strength, float falloff);
 
-    internal static StatusCode acacia_terrain_editor_smooth(Entity entity, float world_x, float world_z, float brush_radius, float strength, float falloff)
+    internal static StatusCode acacia_terrain3d_editor_smooth(Entity entity, float world_x, float world_z, float brush_radius, float strength, float falloff)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_terrain_editor_smooth_native(entity, world_x, world_z, brush_radius, strength, falloff);
+            return acacia_terrain3d_editor_smooth_native(entity, world_x, world_z, brush_radius, strength, falloff);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_terrain_editor_smooth_native(entity, world_x, world_z, brush_radius, strength, falloff);
+            return acacia_terrain3d_editor_smooth_native(entity, world_x, world_z, brush_radius, strength, falloff);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_terrain_editor_smooth", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_terrain3d_editor_smooth", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN3D
     /// <summary>Flatten terrain inside an editor brush footprint.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain_editor_flatten")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain3d_editor_flatten")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_terrain_editor_flatten_native(Entity entity, float world_x, float world_z, float brush_radius, float target_height, float falloff);
+    private static partial StatusCode acacia_terrain3d_editor_flatten_native(Entity entity, float world_x, float world_z, float brush_radius, float target_height, float falloff);
 
-    internal static StatusCode acacia_terrain_editor_flatten(Entity entity, float world_x, float world_z, float brush_radius, float target_height, float falloff)
+    internal static StatusCode acacia_terrain3d_editor_flatten(Entity entity, float world_x, float world_z, float brush_radius, float target_height, float falloff)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_terrain_editor_flatten_native(entity, world_x, world_z, brush_radius, target_height, falloff);
+            return acacia_terrain3d_editor_flatten_native(entity, world_x, world_z, brush_radius, target_height, falloff);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_terrain_editor_flatten_native(entity, world_x, world_z, brush_radius, target_height, falloff);
+            return acacia_terrain3d_editor_flatten_native(entity, world_x, world_z, brush_radius, target_height, falloff);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_terrain_editor_flatten", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_terrain3d_editor_flatten", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN3D
     /// <summary>Paint a terrain splat layer inside an editor brush footprint.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain_editor_paint")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain3d_editor_paint")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_terrain_editor_paint_native(Entity entity, float world_x, float world_z, float brush_radius, int layer_index, float strength, float falloff);
+    private static partial StatusCode acacia_terrain3d_editor_paint_native(Entity entity, float world_x, float world_z, float brush_radius, int layer_index, float strength, float falloff);
 
-    internal static StatusCode acacia_terrain_editor_paint(Entity entity, float world_x, float world_z, float brush_radius, int layer_index, float strength, float falloff)
+    internal static StatusCode acacia_terrain3d_editor_paint(Entity entity, float world_x, float world_z, float brush_radius, int layer_index, float strength, float falloff)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_terrain_editor_paint_native(entity, world_x, world_z, brush_radius, layer_index, strength, falloff);
+            return acacia_terrain3d_editor_paint_native(entity, world_x, world_z, brush_radius, layer_index, strength, falloff);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_terrain_editor_paint_native(entity, world_x, world_z, brush_radius, layer_index, strength, falloff);
+            return acacia_terrain3d_editor_paint_native(entity, world_x, world_z, brush_radius, layer_index, strength, falloff);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_terrain_editor_paint", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_terrain3d_editor_paint", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN3D
     /// <summary>Set or clear terrain hole bits inside an editor brush footprint.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain_editor_set_hole")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain3d_editor_set_hole")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_terrain_editor_set_hole_native(Entity entity, float world_x, float world_z, float brush_radius, byte punch);
+    private static partial StatusCode acacia_terrain3d_editor_set_hole_native(Entity entity, float world_x, float world_z, float brush_radius, byte punch);
 
-    internal static StatusCode acacia_terrain_editor_set_hole(Entity entity, float world_x, float world_z, float brush_radius, byte punch)
+    internal static StatusCode acacia_terrain3d_editor_set_hole(Entity entity, float world_x, float world_z, float brush_radius, byte punch)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_terrain_editor_set_hole_native(entity, world_x, world_z, brush_radius, punch);
+            return acacia_terrain3d_editor_set_hole_native(entity, world_x, world_z, brush_radius, punch);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_terrain_editor_set_hole_native(entity, world_x, world_z, brush_radius, punch);
+            return acacia_terrain3d_editor_set_hole_native(entity, world_x, world_z, brush_radius, punch);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_terrain_editor_set_hole", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_terrain3d_editor_set_hole", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN3D
     /// <summary>Fill an empty terrain grid cell with caller-supplied tile content; the new tile becomes resident immediately. Returns AlreadyExists if the cell is occupied.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain_create_tile")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain3d_create_tile")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_terrain_create_tile_native(Entity entity, uint x, uint y, IntPtr heights_ptr, uint heights_len, IntPtr splats_ptr, uint splats_len, IntPtr holes_ptr, uint holes_len);
+    private static partial StatusCode acacia_terrain3d_create_tile_native(Entity entity, uint x, uint y, IntPtr heights_ptr, uint heights_len, IntPtr splats_ptr, uint splats_len, IntPtr holes_ptr, uint holes_len);
 
-    internal static StatusCode acacia_terrain_create_tile(Entity entity, uint x, uint y, IntPtr heights_ptr, uint heights_len, IntPtr splats_ptr, uint splats_len, IntPtr holes_ptr, uint holes_len)
+    internal static StatusCode acacia_terrain3d_create_tile(Entity entity, uint x, uint y, IntPtr heights_ptr, uint heights_len, IntPtr splats_ptr, uint splats_len, IntPtr holes_ptr, uint holes_len)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_terrain_create_tile_native(entity, x, y, heights_ptr, heights_len, splats_ptr, splats_len, holes_ptr, holes_len);
+            return acacia_terrain3d_create_tile_native(entity, x, y, heights_ptr, heights_len, splats_ptr, splats_len, holes_ptr, holes_len);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_terrain_create_tile_native(entity, x, y, heights_ptr, heights_len, splats_ptr, splats_len, holes_ptr, holes_len);
+            return acacia_terrain3d_create_tile_native(entity, x, y, heights_ptr, heights_len, splats_ptr, splats_len, holes_ptr, holes_len);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_terrain_create_tile", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_terrain3d_create_tile", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN3D
     /// <summary>Whole-tile replace of a resident tile's content. Returns InvalidHandle if the tile is not resident.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain_update_tile")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain3d_update_tile")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_terrain_update_tile_native(Entity entity, uint x, uint y, IntPtr heights_ptr, uint heights_len, IntPtr splats_ptr, uint splats_len, IntPtr holes_ptr, uint holes_len);
+    private static partial StatusCode acacia_terrain3d_update_tile_native(Entity entity, uint x, uint y, IntPtr heights_ptr, uint heights_len, IntPtr splats_ptr, uint splats_len, IntPtr holes_ptr, uint holes_len);
 
-    internal static StatusCode acacia_terrain_update_tile(Entity entity, uint x, uint y, IntPtr heights_ptr, uint heights_len, IntPtr splats_ptr, uint splats_len, IntPtr holes_ptr, uint holes_len)
+    internal static StatusCode acacia_terrain3d_update_tile(Entity entity, uint x, uint y, IntPtr heights_ptr, uint heights_len, IntPtr splats_ptr, uint splats_len, IntPtr holes_ptr, uint holes_len)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_terrain_update_tile_native(entity, x, y, heights_ptr, heights_len, splats_ptr, splats_len, holes_ptr, holes_len);
+            return acacia_terrain3d_update_tile_native(entity, x, y, heights_ptr, heights_len, splats_ptr, splats_len, holes_ptr, holes_len);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_terrain_update_tile_native(entity, x, y, heights_ptr, heights_len, splats_ptr, splats_len, holes_ptr, holes_len);
+            return acacia_terrain3d_update_tile_native(entity, x, y, heights_ptr, heights_len, splats_ptr, splats_len, holes_ptr, holes_len);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_terrain_update_tile", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_terrain3d_update_tile", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN3D
     /// <summary>Write a sub-rectangle of world-space heights into a resident tile's heightmap, row-major.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain_write_heights")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain3d_write_heights")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_terrain_write_heights_native(Entity entity, uint x, uint y, uint region_x, uint region_y, uint region_w, uint region_h, IntPtr heights_ptr, uint heights_len);
+    private static partial StatusCode acacia_terrain3d_write_heights_native(Entity entity, uint x, uint y, uint region_x, uint region_y, uint region_w, uint region_h, IntPtr heights_ptr, uint heights_len);
 
-    internal static StatusCode acacia_terrain_write_heights(Entity entity, uint x, uint y, uint region_x, uint region_y, uint region_w, uint region_h, IntPtr heights_ptr, uint heights_len)
+    internal static StatusCode acacia_terrain3d_write_heights(Entity entity, uint x, uint y, uint region_x, uint region_y, uint region_w, uint region_h, IntPtr heights_ptr, uint heights_len)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_terrain_write_heights_native(entity, x, y, region_x, region_y, region_w, region_h, heights_ptr, heights_len);
+            return acacia_terrain3d_write_heights_native(entity, x, y, region_x, region_y, region_w, region_h, heights_ptr, heights_len);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_terrain_write_heights_native(entity, x, y, region_x, region_y, region_w, region_h, heights_ptr, heights_len);
+            return acacia_terrain3d_write_heights_native(entity, x, y, region_x, region_y, region_w, region_h, heights_ptr, heights_len);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_terrain_write_heights", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_terrain3d_write_heights", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN3D
     /// <summary>Read a sub-rectangle of a resident tile's heightmap into the caller's buffer as world-space floats, row-major.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain_read_heights")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain3d_read_heights")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_terrain_read_heights_native(Entity entity, uint x, uint y, uint region_x, uint region_y, uint region_w, uint region_h, IntPtr out_heights_ptr, uint out_heights_len);
+    private static partial StatusCode acacia_terrain3d_read_heights_native(Entity entity, uint x, uint y, uint region_x, uint region_y, uint region_w, uint region_h, IntPtr out_heights_ptr, uint out_heights_len);
 
-    internal static StatusCode acacia_terrain_read_heights(Entity entity, uint x, uint y, uint region_x, uint region_y, uint region_w, uint region_h, IntPtr out_heights_ptr, uint out_heights_len)
+    internal static StatusCode acacia_terrain3d_read_heights(Entity entity, uint x, uint y, uint region_x, uint region_y, uint region_w, uint region_h, IntPtr out_heights_ptr, uint out_heights_len)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_terrain_read_heights_native(entity, x, y, region_x, region_y, region_w, region_h, out_heights_ptr, out_heights_len);
+            return acacia_terrain3d_read_heights_native(entity, x, y, region_x, region_y, region_w, region_h, out_heights_ptr, out_heights_len);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_terrain_read_heights_native(entity, x, y, region_x, region_y, region_w, region_h, out_heights_ptr, out_heights_len);
+            return acacia_terrain3d_read_heights_native(entity, x, y, region_x, region_y, region_w, region_h, out_heights_ptr, out_heights_len);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_terrain_read_heights", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_terrain3d_read_heights", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN3D
     /// <summary>Evict a script-created tile: drop its CPU data, release its GPU slot, remove its collider. Returns InvalidHandle for a streamed tile or an empty cell.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain_release_tile")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain3d_release_tile")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_terrain_release_tile_native(Entity entity, uint x, uint y);
+    private static partial StatusCode acacia_terrain3d_release_tile_native(Entity entity, uint x, uint y);
 
-    internal static StatusCode acacia_terrain_release_tile(Entity entity, uint x, uint y)
+    internal static StatusCode acacia_terrain3d_release_tile(Entity entity, uint x, uint y)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_terrain_release_tile_native(entity, x, y);
+            return acacia_terrain3d_release_tile_native(entity, x, y);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_terrain_release_tile_native(entity, x, y);
+            return acacia_terrain3d_release_tile_native(entity, x, y);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_terrain_release_tile", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_terrain3d_release_tile", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN3D
     /// <summary>Write the tile state at (x, y) as a u32: 0 = Unloaded, 1 = Loading, 2 = Loaded, 3 = Active.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain_get_tile_state")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain3d_get_tile_state")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_terrain_get_tile_state_native(Entity entity, uint x, uint y, IntPtr out_state);
+    private static partial StatusCode acacia_terrain3d_get_tile_state_native(Entity entity, uint x, uint y, IntPtr out_state);
 
-    internal static StatusCode acacia_terrain_get_tile_state(Entity entity, uint x, uint y, IntPtr out_state)
+    internal static StatusCode acacia_terrain3d_get_tile_state(Entity entity, uint x, uint y, IntPtr out_state)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_terrain_get_tile_state_native(entity, x, y, out_state);
+            return acacia_terrain3d_get_tile_state_native(entity, x, y, out_state);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_terrain_get_tile_state_native(entity, x, y, out_state);
+            return acacia_terrain3d_get_tile_state_native(entity, x, y, out_state);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_terrain_get_tile_state", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_terrain3d_get_tile_state", __ffiStart);
         }
     }
 
@@ -39434,601 +39434,601 @@ internal static partial class NativeMethods
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
     /// <summary>Read the cell bounds of an entity's Tilemap2D: min cell and size. During deferred dispatch this reads the committed bounds.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap_get_cell_bounds")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap2d_get_cell_bounds")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_tilemap_get_cell_bounds_native(Entity entity, IntPtr out_x, IntPtr out_y, IntPtr out_width, IntPtr out_height);
+    private static partial StatusCode acacia_tilemap2d_get_cell_bounds_native(Entity entity, IntPtr out_x, IntPtr out_y, IntPtr out_width, IntPtr out_height);
 
-    internal static StatusCode acacia_tilemap_get_cell_bounds(Entity entity, IntPtr out_x, IntPtr out_y, IntPtr out_width, IntPtr out_height)
+    internal static StatusCode acacia_tilemap2d_get_cell_bounds(Entity entity, IntPtr out_x, IntPtr out_y, IntPtr out_width, IntPtr out_height)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_tilemap_get_cell_bounds_native(entity, out_x, out_y, out_width, out_height);
+            return acacia_tilemap2d_get_cell_bounds_native(entity, out_x, out_y, out_width, out_height);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_tilemap_get_cell_bounds_native(entity, out_x, out_y, out_width, out_height);
+            return acacia_tilemap2d_get_cell_bounds_native(entity, out_x, out_y, out_width, out_height);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap_get_cell_bounds", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap2d_get_cell_bounds", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
     /// <summary>Resize the cell bounds, keeping the tiles inside both the old and the new bounds. A negative size or bounds that overflow fail with InvalidArgument. Defers during script dispatch.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap_resize_bounds")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap2d_resize_bounds")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_tilemap_resize_bounds_native(Entity entity, int x, int y, int width, int height);
+    private static partial StatusCode acacia_tilemap2d_resize_bounds_native(Entity entity, int x, int y, int width, int height);
 
-    internal static StatusCode acacia_tilemap_resize_bounds(Entity entity, int x, int y, int width, int height)
+    internal static StatusCode acacia_tilemap2d_resize_bounds(Entity entity, int x, int y, int width, int height)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_tilemap_resize_bounds_native(entity, x, y, width, height);
+            return acacia_tilemap2d_resize_bounds_native(entity, x, y, width, height);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_tilemap_resize_bounds_native(entity, x, y, width, height);
+            return acacia_tilemap2d_resize_bounds_native(entity, x, y, width, height);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap_resize_bounds", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap2d_resize_bounds", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
     /// <summary>Shrink the cell bounds to the cells that hold a tile, or to empty bounds at the origin when none does. Defers during script dispatch.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap_compress_bounds")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap2d_compress_bounds")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_tilemap_compress_bounds_native(Entity entity);
+    private static partial StatusCode acacia_tilemap2d_compress_bounds_native(Entity entity);
 
-    internal static StatusCode acacia_tilemap_compress_bounds(Entity entity)
+    internal static StatusCode acacia_tilemap2d_compress_bounds(Entity entity)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_tilemap_compress_bounds_native(entity);
+            return acacia_tilemap2d_compress_bounds_native(entity);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_tilemap_compress_bounds_native(entity);
+            return acacia_tilemap2d_compress_bounds_native(entity);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap_compress_bounds", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap2d_compress_bounds", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
     /// <summary>Read the Tilemap2D projection: 0 = Orthogonal, 1 = Isometric.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap_get_projection")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap2d_get_projection")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_tilemap_get_projection_native(Entity entity, IntPtr out_projection);
+    private static partial StatusCode acacia_tilemap2d_get_projection_native(Entity entity, IntPtr out_projection);
 
-    internal static StatusCode acacia_tilemap_get_projection(Entity entity, IntPtr out_projection)
+    internal static StatusCode acacia_tilemap2d_get_projection(Entity entity, IntPtr out_projection)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_tilemap_get_projection_native(entity, out_projection);
+            return acacia_tilemap2d_get_projection_native(entity, out_projection);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_tilemap_get_projection_native(entity, out_projection);
+            return acacia_tilemap2d_get_projection_native(entity, out_projection);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap_get_projection", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap2d_get_projection", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
     /// <summary>Read the tile id at a cell (-1 = empty, as every cell outside the bounds is).</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap_get_tile")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap2d_get_tile")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_tilemap_get_tile_native(Entity entity, int x, int y, IntPtr out_tile);
+    private static partial StatusCode acacia_tilemap2d_get_tile_native(Entity entity, int x, int y, IntPtr out_tile);
 
-    internal static StatusCode acacia_tilemap_get_tile(Entity entity, int x, int y, IntPtr out_tile)
+    internal static StatusCode acacia_tilemap2d_get_tile(Entity entity, int x, int y, IntPtr out_tile)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_tilemap_get_tile_native(entity, x, y, out_tile);
+            return acacia_tilemap2d_get_tile_native(entity, x, y, out_tile);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_tilemap_get_tile_native(entity, x, y, out_tile);
+            return acacia_tilemap2d_get_tile_native(entity, x, y, out_tile);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap_get_tile", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap2d_get_tile", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
     /// <summary>Write the tile id at a cell (-1 clears). A tile outside the bounds grows them. The id is validated against the loaded tileset; unknown ids or a cell too far out to grow to fail with InvalidArgument.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap_set_tile")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap2d_set_tile")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_tilemap_set_tile_native(Entity entity, int x, int y, int tile_id);
+    private static partial StatusCode acacia_tilemap2d_set_tile_native(Entity entity, int x, int y, int tile_id);
 
-    internal static StatusCode acacia_tilemap_set_tile(Entity entity, int x, int y, int tile_id)
+    internal static StatusCode acacia_tilemap2d_set_tile(Entity entity, int x, int y, int tile_id)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_tilemap_set_tile_native(entity, x, y, tile_id);
+            return acacia_tilemap2d_set_tile_native(entity, x, y, tile_id);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_tilemap_set_tile_native(entity, x, y, tile_id);
+            return acacia_tilemap2d_set_tile_native(entity, x, y, tile_id);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap_set_tile", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap2d_set_tile", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
     /// <summary>Whether the cell holds a tile whose tileset definition carries a collision shape. Requires the tileset asset to be loaded.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap_cell_has_collision")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap2d_cell_has_collision")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_tilemap_cell_has_collision_native(Entity entity, int x, int y, IntPtr out_has_collision);
+    private static partial StatusCode acacia_tilemap2d_cell_has_collision_native(Entity entity, int x, int y, IntPtr out_has_collision);
 
-    internal static StatusCode acacia_tilemap_cell_has_collision(Entity entity, int x, int y, IntPtr out_has_collision)
+    internal static StatusCode acacia_tilemap2d_cell_has_collision(Entity entity, int x, int y, IntPtr out_has_collision)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_tilemap_cell_has_collision_native(entity, x, y, out_has_collision);
+            return acacia_tilemap2d_cell_has_collision_native(entity, x, y, out_has_collision);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_tilemap_cell_has_collision_native(entity, x, y, out_has_collision);
+            return acacia_tilemap2d_cell_has_collision_native(entity, x, y, out_has_collision);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap_cell_has_collision", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap2d_cell_has_collision", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
     /// <summary>Whether a tileset tile definition carries a collision shape. Requires the tileset asset to be loaded; out-of-range ids fail with InvalidArgument.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap_tile_has_collision")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap2d_tile_has_collision")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_tilemap_tile_has_collision_native(Entity entity, int tile_id, IntPtr out_has_collision);
+    private static partial StatusCode acacia_tilemap2d_tile_has_collision_native(Entity entity, int tile_id, IntPtr out_has_collision);
 
-    internal static StatusCode acacia_tilemap_tile_has_collision(Entity entity, int tile_id, IntPtr out_has_collision)
+    internal static StatusCode acacia_tilemap2d_tile_has_collision(Entity entity, int tile_id, IntPtr out_has_collision)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_tilemap_tile_has_collision_native(entity, tile_id, out_has_collision);
+            return acacia_tilemap2d_tile_has_collision_native(entity, tile_id, out_has_collision);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_tilemap_tile_has_collision_native(entity, tile_id, out_has_collision);
+            return acacia_tilemap2d_tile_has_collision_native(entity, tile_id, out_has_collision);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap_tile_has_collision", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap2d_tile_has_collision", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
     /// <summary>Whether the cell holds a tile with navigation. Requires a loaded tileset and sees the calling script's deferred tile writes. Empty cells return false.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap_cell_has_navigation")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap2d_cell_has_navigation")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_tilemap_cell_has_navigation_native(Entity entity, int x, int y, IntPtr out_has_navigation);
+    private static partial StatusCode acacia_tilemap2d_cell_has_navigation_native(Entity entity, int x, int y, IntPtr out_has_navigation);
 
-    internal static StatusCode acacia_tilemap_cell_has_navigation(Entity entity, int x, int y, IntPtr out_has_navigation)
+    internal static StatusCode acacia_tilemap2d_cell_has_navigation(Entity entity, int x, int y, IntPtr out_has_navigation)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_tilemap_cell_has_navigation_native(entity, x, y, out_has_navigation);
+            return acacia_tilemap2d_cell_has_navigation_native(entity, x, y, out_has_navigation);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_tilemap_cell_has_navigation_native(entity, x, y, out_has_navigation);
+            return acacia_tilemap2d_cell_has_navigation_native(entity, x, y, out_has_navigation);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap_cell_has_navigation", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap2d_cell_has_navigation", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
     /// <summary>Whether a tileset tile definition has navigation. Requires a loaded tileset; out-of-range ids fail with InvalidArgument.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap_tile_has_navigation")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap2d_tile_has_navigation")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_tilemap_tile_has_navigation_native(Entity entity, int tile_id, IntPtr out_has_navigation);
+    private static partial StatusCode acacia_tilemap2d_tile_has_navigation_native(Entity entity, int tile_id, IntPtr out_has_navigation);
 
-    internal static StatusCode acacia_tilemap_tile_has_navigation(Entity entity, int tile_id, IntPtr out_has_navigation)
+    internal static StatusCode acacia_tilemap2d_tile_has_navigation(Entity entity, int tile_id, IntPtr out_has_navigation)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_tilemap_tile_has_navigation_native(entity, tile_id, out_has_navigation);
+            return acacia_tilemap2d_tile_has_navigation_native(entity, tile_id, out_has_navigation);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_tilemap_tile_has_navigation_native(entity, tile_id, out_has_navigation);
+            return acacia_tilemap2d_tile_has_navigation_native(entity, tile_id, out_has_navigation);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap_tile_has_navigation", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap2d_tile_has_navigation", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
     /// <summary>Look up a boolean tile property. Missing key or non-boolean value sets out_found = 0 and still returns Ok.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap_tile_property_bool")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap2d_tile_property_bool")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_tilemap_tile_property_bool_native(Entity entity, int tile_id, IntPtr key_ptr, int key_len, IntPtr out_value, IntPtr out_found);
+    private static partial StatusCode acacia_tilemap2d_tile_property_bool_native(Entity entity, int tile_id, IntPtr key_ptr, int key_len, IntPtr out_value, IntPtr out_found);
 
-    internal static StatusCode acacia_tilemap_tile_property_bool(Entity entity, int tile_id, IntPtr key_ptr, int key_len, IntPtr out_value, IntPtr out_found)
+    internal static StatusCode acacia_tilemap2d_tile_property_bool(Entity entity, int tile_id, IntPtr key_ptr, int key_len, IntPtr out_value, IntPtr out_found)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_tilemap_tile_property_bool_native(entity, tile_id, key_ptr, key_len, out_value, out_found);
+            return acacia_tilemap2d_tile_property_bool_native(entity, tile_id, key_ptr, key_len, out_value, out_found);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_tilemap_tile_property_bool_native(entity, tile_id, key_ptr, key_len, out_value, out_found);
+            return acacia_tilemap2d_tile_property_bool_native(entity, tile_id, key_ptr, key_len, out_value, out_found);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap_tile_property_bool", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap2d_tile_property_bool", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
     /// <summary>Look up an integer tile property. Missing key or non-integer value sets out_found = 0 and still returns Ok.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap_tile_property_i64")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap2d_tile_property_i64")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_tilemap_tile_property_i64_native(Entity entity, int tile_id, IntPtr key_ptr, int key_len, IntPtr out_value, IntPtr out_found);
+    private static partial StatusCode acacia_tilemap2d_tile_property_i64_native(Entity entity, int tile_id, IntPtr key_ptr, int key_len, IntPtr out_value, IntPtr out_found);
 
-    internal static StatusCode acacia_tilemap_tile_property_i64(Entity entity, int tile_id, IntPtr key_ptr, int key_len, IntPtr out_value, IntPtr out_found)
+    internal static StatusCode acacia_tilemap2d_tile_property_i64(Entity entity, int tile_id, IntPtr key_ptr, int key_len, IntPtr out_value, IntPtr out_found)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_tilemap_tile_property_i64_native(entity, tile_id, key_ptr, key_len, out_value, out_found);
+            return acacia_tilemap2d_tile_property_i64_native(entity, tile_id, key_ptr, key_len, out_value, out_found);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_tilemap_tile_property_i64_native(entity, tile_id, key_ptr, key_len, out_value, out_found);
+            return acacia_tilemap2d_tile_property_i64_native(entity, tile_id, key_ptr, key_len, out_value, out_found);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap_tile_property_i64", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap2d_tile_property_i64", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
     /// <summary>Look up a float tile property. Missing key or non-float value sets out_found = 0 and still returns Ok.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap_tile_property_f64")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap2d_tile_property_f64")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_tilemap_tile_property_f64_native(Entity entity, int tile_id, IntPtr key_ptr, int key_len, IntPtr out_value, IntPtr out_found);
+    private static partial StatusCode acacia_tilemap2d_tile_property_f64_native(Entity entity, int tile_id, IntPtr key_ptr, int key_len, IntPtr out_value, IntPtr out_found);
 
-    internal static StatusCode acacia_tilemap_tile_property_f64(Entity entity, int tile_id, IntPtr key_ptr, int key_len, IntPtr out_value, IntPtr out_found)
+    internal static StatusCode acacia_tilemap2d_tile_property_f64(Entity entity, int tile_id, IntPtr key_ptr, int key_len, IntPtr out_value, IntPtr out_found)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_tilemap_tile_property_f64_native(entity, tile_id, key_ptr, key_len, out_value, out_found);
+            return acacia_tilemap2d_tile_property_f64_native(entity, tile_id, key_ptr, key_len, out_value, out_found);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_tilemap_tile_property_f64_native(entity, tile_id, key_ptr, key_len, out_value, out_found);
+            return acacia_tilemap2d_tile_property_f64_native(entity, tile_id, key_ptr, key_len, out_value, out_found);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap_tile_property_f64", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap2d_tile_property_f64", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
     /// <summary>Look up a string tile property. out_len always receives the UTF-8 byte length; the bytes are copied into out_buf only when buf_len is large enough. Missing key or non-string value sets out_found = 0 and still returns Ok.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap_tile_property_string")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap2d_tile_property_string")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_tilemap_tile_property_string_native(Entity entity, int tile_id, IntPtr key_ptr, int key_len, IntPtr out_buf, int buf_len, IntPtr out_len, IntPtr out_found);
+    private static partial StatusCode acacia_tilemap2d_tile_property_string_native(Entity entity, int tile_id, IntPtr key_ptr, int key_len, IntPtr out_buf, int buf_len, IntPtr out_len, IntPtr out_found);
 
-    internal static StatusCode acacia_tilemap_tile_property_string(Entity entity, int tile_id, IntPtr key_ptr, int key_len, IntPtr out_buf, int buf_len, IntPtr out_len, IntPtr out_found)
+    internal static StatusCode acacia_tilemap2d_tile_property_string(Entity entity, int tile_id, IntPtr key_ptr, int key_len, IntPtr out_buf, int buf_len, IntPtr out_len, IntPtr out_found)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_tilemap_tile_property_string_native(entity, tile_id, key_ptr, key_len, out_buf, buf_len, out_len, out_found);
+            return acacia_tilemap2d_tile_property_string_native(entity, tile_id, key_ptr, key_len, out_buf, buf_len, out_len, out_found);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_tilemap_tile_property_string_native(entity, tile_id, key_ptr, key_len, out_buf, buf_len, out_len, out_found);
+            return acacia_tilemap2d_tile_property_string_native(entity, tile_id, key_ptr, key_len, out_buf, buf_len, out_len, out_found);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap_tile_property_string", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap2d_tile_property_string", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
     /// <summary>Convert a world position to the containing cell using the tilemap's global transform, projection, and tile size. Pure math: out-of-range cells are returned, not clamped.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap_world_to_tile")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap2d_world_to_tile")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_tilemap_world_to_tile_native(Entity entity, Vec2 world_position, IntPtr out_x, IntPtr out_y);
+    private static partial StatusCode acacia_tilemap2d_world_to_tile_native(Entity entity, Vec2 world_position, IntPtr out_x, IntPtr out_y);
 
-    internal static StatusCode acacia_tilemap_world_to_tile(Entity entity, Vec2 world_position, IntPtr out_x, IntPtr out_y)
+    internal static StatusCode acacia_tilemap2d_world_to_tile(Entity entity, Vec2 world_position, IntPtr out_x, IntPtr out_y)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_tilemap_world_to_tile_native(entity, world_position, out_x, out_y);
+            return acacia_tilemap2d_world_to_tile_native(entity, world_position, out_x, out_y);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_tilemap_world_to_tile_native(entity, world_position, out_x, out_y);
+            return acacia_tilemap2d_world_to_tile_native(entity, world_position, out_x, out_y);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap_world_to_tile", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap2d_world_to_tile", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
     /// <summary>Convert a cell to its world-space centre using the tilemap's global transform, projection, and tile size. Pure math: out-of-range cells are accepted.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap_tile_to_world")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap2d_tile_to_world")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_tilemap_tile_to_world_native(Entity entity, int cell_x, int cell_y, IntPtr out_world_position);
+    private static partial StatusCode acacia_tilemap2d_tile_to_world_native(Entity entity, int cell_x, int cell_y, IntPtr out_world_position);
 
-    internal static StatusCode acacia_tilemap_tile_to_world(Entity entity, int cell_x, int cell_y, IntPtr out_world_position)
+    internal static StatusCode acacia_tilemap2d_tile_to_world(Entity entity, int cell_x, int cell_y, IntPtr out_world_position)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_tilemap_tile_to_world_native(entity, cell_x, cell_y, out_world_position);
+            return acacia_tilemap2d_tile_to_world_native(entity, cell_x, cell_y, out_world_position);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_tilemap_tile_to_world_native(entity, cell_x, cell_y, out_world_position);
+            return acacia_tilemap2d_tile_to_world_native(entity, cell_x, cell_y, out_world_position);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap_tile_to_world", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap2d_tile_to_world", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
-    /// <summary>Allocate an empty TileData (empty cell bounds at the origin). Returns a handle, or 0 with the reason as the last error; dispose with acacia_tilemap_tile_data_dispose.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap_tile_data_new")]
+    /// <summary>Allocate an empty TileData2D (empty cell bounds at the origin). Returns a handle, or 0 with the reason as the last error; dispose with acacia_tilemap2d_tile_data_dispose.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap2d_tile_data_new")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial ulong acacia_tilemap_tile_data_new_native();
+    private static partial ulong acacia_tilemap2d_tile_data_new_native();
 
-    internal static ulong acacia_tilemap_tile_data_new()
+    internal static ulong acacia_tilemap2d_tile_data_new()
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_tilemap_tile_data_new_native();
+            return acacia_tilemap2d_tile_data_new_native();
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_tilemap_tile_data_new_native();
+            return acacia_tilemap2d_tile_data_new_native();
         }
         finally
         {
-            FfiCallProfiler.Record("Asset", FfiCallMode.Direct, "acacia_tilemap_tile_data_new", __ffiStart);
+            FfiCallProfiler.Record("Asset", FfiCallMode.Direct, "acacia_tilemap2d_tile_data_new", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
-    /// <summary>Decode TileData asset bytes into a new handle, or return 0 with the reason as the last error. Dispose with acacia_tilemap_tile_data_dispose.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap_tile_data_decode")]
+    /// <summary>Decode TileData2D asset bytes into a new handle, or return 0 with the reason as the last error. Dispose with acacia_tilemap2d_tile_data_dispose.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap2d_tile_data_decode")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial ulong acacia_tilemap_tile_data_decode_native(IntPtr bytes_ptr, int bytes_len);
+    private static partial ulong acacia_tilemap2d_tile_data_decode_native(IntPtr bytes_ptr, int bytes_len);
 
-    internal static ulong acacia_tilemap_tile_data_decode(IntPtr bytes_ptr, int bytes_len)
+    internal static ulong acacia_tilemap2d_tile_data_decode(IntPtr bytes_ptr, int bytes_len)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_tilemap_tile_data_decode_native(bytes_ptr, bytes_len);
+            return acacia_tilemap2d_tile_data_decode_native(bytes_ptr, bytes_len);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_tilemap_tile_data_decode_native(bytes_ptr, bytes_len);
+            return acacia_tilemap2d_tile_data_decode_native(bytes_ptr, bytes_len);
         }
         finally
         {
-            FfiCallProfiler.Record("Asset", FfiCallMode.Direct, "acacia_tilemap_tile_data_decode", __ffiStart);
+            FfiCallProfiler.Record("Asset", FfiCallMode.Direct, "acacia_tilemap2d_tile_data_decode", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
-    /// <summary>Free a TileData handle from acacia_tilemap_tile_data_new or acacia_tilemap_tile_data_decode. A handle that is not live, 0 included, is a no-op.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap_tile_data_dispose")]
+    /// <summary>Free a TileData2D handle from acacia_tilemap2d_tile_data_new or acacia_tilemap2d_tile_data_decode. A handle that is not live, 0 included, is a no-op.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap2d_tile_data_dispose")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial void acacia_tilemap_tile_data_dispose_native(ulong data);
+    private static partial void acacia_tilemap2d_tile_data_dispose_native(ulong data);
 
-    internal static void acacia_tilemap_tile_data_dispose(ulong data)
+    internal static void acacia_tilemap2d_tile_data_dispose(ulong data)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            acacia_tilemap_tile_data_dispose_native(data);
+            acacia_tilemap2d_tile_data_dispose_native(data);
             return;
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            acacia_tilemap_tile_data_dispose_native(data);
+            acacia_tilemap2d_tile_data_dispose_native(data);
         }
         finally
         {
-            FfiCallProfiler.Record("Asset", FfiCallMode.Direct, "acacia_tilemap_tile_data_dispose", __ffiStart);
+            FfiCallProfiler.Record("Asset", FfiCallMode.Direct, "acacia_tilemap2d_tile_data_dispose", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
-    /// <summary>Encode a TileData handle as TileData asset bytes. out_len always receives the encoded length; the bytes are copied into out_buf only when buf_len is large enough.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap_tile_data_encode")]
+    /// <summary>Encode a TileData2D handle as TileData2D asset bytes. out_len always receives the encoded length; the bytes are copied into out_buf only when buf_len is large enough.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap2d_tile_data_encode")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_tilemap_tile_data_encode_native(ulong data, IntPtr out_buf, int buf_len, IntPtr out_len);
+    private static partial StatusCode acacia_tilemap2d_tile_data_encode_native(ulong data, IntPtr out_buf, int buf_len, IntPtr out_len);
 
-    internal static StatusCode acacia_tilemap_tile_data_encode(ulong data, IntPtr out_buf, int buf_len, IntPtr out_len)
+    internal static StatusCode acacia_tilemap2d_tile_data_encode(ulong data, IntPtr out_buf, int buf_len, IntPtr out_len)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_tilemap_tile_data_encode_native(data, out_buf, buf_len, out_len);
+            return acacia_tilemap2d_tile_data_encode_native(data, out_buf, buf_len, out_len);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_tilemap_tile_data_encode_native(data, out_buf, buf_len, out_len);
+            return acacia_tilemap2d_tile_data_encode_native(data, out_buf, buf_len, out_len);
         }
         finally
         {
-            FfiCallProfiler.Record("Asset", FfiCallMode.Direct, "acacia_tilemap_tile_data_encode", __ffiStart);
+            FfiCallProfiler.Record("Asset", FfiCallMode.Direct, "acacia_tilemap2d_tile_data_encode", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
-    /// <summary>Read the cell bounds of a TileData handle: min cell and size.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap_tile_data_get_cell_bounds")]
+    /// <summary>Read the cell bounds of a TileData2D handle: min cell and size.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap2d_tile_data_get_cell_bounds")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_tilemap_tile_data_get_cell_bounds_native(ulong data, IntPtr out_x, IntPtr out_y, IntPtr out_width, IntPtr out_height);
+    private static partial StatusCode acacia_tilemap2d_tile_data_get_cell_bounds_native(ulong data, IntPtr out_x, IntPtr out_y, IntPtr out_width, IntPtr out_height);
 
-    internal static StatusCode acacia_tilemap_tile_data_get_cell_bounds(ulong data, IntPtr out_x, IntPtr out_y, IntPtr out_width, IntPtr out_height)
+    internal static StatusCode acacia_tilemap2d_tile_data_get_cell_bounds(ulong data, IntPtr out_x, IntPtr out_y, IntPtr out_width, IntPtr out_height)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_tilemap_tile_data_get_cell_bounds_native(data, out_x, out_y, out_width, out_height);
+            return acacia_tilemap2d_tile_data_get_cell_bounds_native(data, out_x, out_y, out_width, out_height);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_tilemap_tile_data_get_cell_bounds_native(data, out_x, out_y, out_width, out_height);
+            return acacia_tilemap2d_tile_data_get_cell_bounds_native(data, out_x, out_y, out_width, out_height);
         }
         finally
         {
-            FfiCallProfiler.Record("Asset", FfiCallMode.Direct, "acacia_tilemap_tile_data_get_cell_bounds", __ffiStart);
+            FfiCallProfiler.Record("Asset", FfiCallMode.Direct, "acacia_tilemap2d_tile_data_get_cell_bounds", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
-    /// <summary>Read the tile id at a cell of a TileData handle (-1 = empty, which every cell outside the bounds is).</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap_tile_data_get_tile")]
+    /// <summary>Read the tile id at a cell of a TileData2D handle (-1 = empty, which every cell outside the bounds is).</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap2d_tile_data_get_tile")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_tilemap_tile_data_get_tile_native(ulong data, int x, int y, IntPtr out_tile);
+    private static partial StatusCode acacia_tilemap2d_tile_data_get_tile_native(ulong data, int x, int y, IntPtr out_tile);
 
-    internal static StatusCode acacia_tilemap_tile_data_get_tile(ulong data, int x, int y, IntPtr out_tile)
+    internal static StatusCode acacia_tilemap2d_tile_data_get_tile(ulong data, int x, int y, IntPtr out_tile)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_tilemap_tile_data_get_tile_native(data, x, y, out_tile);
+            return acacia_tilemap2d_tile_data_get_tile_native(data, x, y, out_tile);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_tilemap_tile_data_get_tile_native(data, x, y, out_tile);
+            return acacia_tilemap2d_tile_data_get_tile_native(data, x, y, out_tile);
         }
         finally
         {
-            FfiCallProfiler.Record("Asset", FfiCallMode.Direct, "acacia_tilemap_tile_data_get_tile", __ffiStart);
+            FfiCallProfiler.Record("Asset", FfiCallMode.Direct, "acacia_tilemap2d_tile_data_get_tile", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
-    /// <summary>Write the tile id at a cell of a TileData handle (-1 clears) as an untransformed cell. A tile outside the bounds grows them; the id is not checked against a tileset.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap_tile_data_set_tile")]
+    /// <summary>Write the tile id at a cell of a TileData2D handle (-1 clears) as an untransformed cell. A tile outside the bounds grows them; the id is not checked against a tileset.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap2d_tile_data_set_tile")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_tilemap_tile_data_set_tile_native(ulong data, int x, int y, int tile_id);
+    private static partial StatusCode acacia_tilemap2d_tile_data_set_tile_native(ulong data, int x, int y, int tile_id);
 
-    internal static StatusCode acacia_tilemap_tile_data_set_tile(ulong data, int x, int y, int tile_id)
+    internal static StatusCode acacia_tilemap2d_tile_data_set_tile(ulong data, int x, int y, int tile_id)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_tilemap_tile_data_set_tile_native(data, x, y, tile_id);
+            return acacia_tilemap2d_tile_data_set_tile_native(data, x, y, tile_id);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_tilemap_tile_data_set_tile_native(data, x, y, tile_id);
+            return acacia_tilemap2d_tile_data_set_tile_native(data, x, y, tile_id);
         }
         finally
         {
-            FfiCallProfiler.Record("Asset", FfiCallMode.Direct, "acacia_tilemap_tile_data_set_tile", __ffiStart);
+            FfiCallProfiler.Record("Asset", FfiCallMode.Direct, "acacia_tilemap2d_tile_data_set_tile", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
-    /// <summary>Resize the cell bounds of a TileData handle, keeping the tiles inside both the old and the new bounds and dropping the rest.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap_tile_data_resize_bounds")]
+    /// <summary>Resize the cell bounds of a TileData2D handle, keeping the tiles inside both the old and the new bounds and dropping the rest.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap2d_tile_data_resize_bounds")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_tilemap_tile_data_resize_bounds_native(ulong data, int x, int y, int width, int height);
+    private static partial StatusCode acacia_tilemap2d_tile_data_resize_bounds_native(ulong data, int x, int y, int width, int height);
 
-    internal static StatusCode acacia_tilemap_tile_data_resize_bounds(ulong data, int x, int y, int width, int height)
+    internal static StatusCode acacia_tilemap2d_tile_data_resize_bounds(ulong data, int x, int y, int width, int height)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_tilemap_tile_data_resize_bounds_native(data, x, y, width, height);
+            return acacia_tilemap2d_tile_data_resize_bounds_native(data, x, y, width, height);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_tilemap_tile_data_resize_bounds_native(data, x, y, width, height);
+            return acacia_tilemap2d_tile_data_resize_bounds_native(data, x, y, width, height);
         }
         finally
         {
-            FfiCallProfiler.Record("Asset", FfiCallMode.Direct, "acacia_tilemap_tile_data_resize_bounds", __ffiStart);
+            FfiCallProfiler.Record("Asset", FfiCallMode.Direct, "acacia_tilemap2d_tile_data_resize_bounds", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
-    /// <summary>Shrink the cell bounds of a TileData handle to the cells that hold a tile, or to empty bounds at the origin when none does.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap_tile_data_compress_bounds")]
+    /// <summary>Shrink the cell bounds of a TileData2D handle to the cells that hold a tile, or to empty bounds at the origin when none does.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap2d_tile_data_compress_bounds")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_tilemap_tile_data_compress_bounds_native(ulong data);
+    private static partial StatusCode acacia_tilemap2d_tile_data_compress_bounds_native(ulong data);
 
-    internal static StatusCode acacia_tilemap_tile_data_compress_bounds(ulong data)
+    internal static StatusCode acacia_tilemap2d_tile_data_compress_bounds(ulong data)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_tilemap_tile_data_compress_bounds_native(data);
+            return acacia_tilemap2d_tile_data_compress_bounds_native(data);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_tilemap_tile_data_compress_bounds_native(data);
+            return acacia_tilemap2d_tile_data_compress_bounds_native(data);
         }
         finally
         {
-            FfiCallProfiler.Record("Asset", FfiCallMode.Direct, "acacia_tilemap_tile_data_compress_bounds", __ffiStart);
+            FfiCallProfiler.Record("Asset", FfiCallMode.Direct, "acacia_tilemap2d_tile_data_compress_bounds", __ffiStart);
         }
     }
 

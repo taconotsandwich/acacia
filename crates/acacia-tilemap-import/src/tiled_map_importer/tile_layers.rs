@@ -2,7 +2,7 @@ use acacia_asset::{AssetRegistryError, ImportExecuteRequest, ImportOutput};
 use acacia_core::AssetId;
 use acacia_core::RectInt;
 use acacia_import_core::typed::write_output;
-use acacia_tilemap::tile_data::{TileCell, TileData};
+use acacia_tilemap::tile_data::{TileCell2D, TileData2D};
 use acacia_tilemap::tilemap::Projection;
 use glam::IVec2;
 
@@ -70,7 +70,7 @@ pub(super) fn emit_tile_layer_data(
                     continue;
                 }
 
-                let mut tiles: Vec<TileCell> = Vec::with_capacity(cell_count);
+                let mut tiles: Vec<TileCell2D> = Vec::with_capacity(cell_count);
                 let mut hits = 0usize;
 
                 // Orthogonal maps reverse Tiled's top-first rows for the
@@ -85,25 +85,25 @@ pub(super) fn emit_tile_layer_data(
                     for &raw_gid in &tile_layer.data[base..base + layer_w] {
                         let gid = raw_gid & GID_TILE_MASK;
                         if gid == 0 {
-                            tiles.push(TileCell::EMPTY);
+                            tiles.push(TileCell2D::EMPTY);
                             continue;
                         }
 
                         // GIDs below this tileset's first_gid belong to a
                         // different (earlier) tileset.
                         if gid < ts.first_gid {
-                            tiles.push(TileCell::EMPTY);
+                            tiles.push(TileCell2D::EMPTY);
                             continue;
                         }
 
                         let local = gid - ts.first_gid;
                         if local >= ts.tile_count {
                             // Belongs to a later tileset (or no tileset).
-                            tiles.push(TileCell::EMPTY);
+                            tiles.push(TileCell2D::EMPTY);
                             continue;
                         }
 
-                        tiles.push(TileCell::transformed(
+                        tiles.push(TileCell2D::transformed(
                             local,
                             raw_gid & GID_FLIP_HORIZONTAL != 0,
                             raw_gid & GID_FLIP_VERTICAL != 0,
@@ -122,7 +122,7 @@ pub(super) fn emit_tile_layer_data(
                 let subasset_key = format!("tile_data/{}/{}.acaciadata", tile_layer.id, ts.first_gid);
                 let tile_data_id = ctx.subasset_id(&subasset_key)?;
 
-                let tile_data = TileData::new(layer_bounds(tile_layer)?, tiles)
+                let tile_data = TileData2D::new(layer_bounds(tile_layer)?, tiles)
                     .map_err(|error| AssetRegistryError::Import(format!("layer '{}': {error}", tile_layer.name)))?;
                 let bytes = tile_data
                     .to_bytes()
@@ -132,7 +132,7 @@ pub(super) fn emit_tile_layer_data(
                     ctx,
                     tile_data_id,
                     Some(subasset_key),
-                    <acacia_tilemap::TileData as acacia_core::Asset>::TYPE_NAME,
+                    <acacia_tilemap::TileData2D as acacia_core::Asset>::TYPE_NAME,
                     &bytes,
                     Vec::new(),
                 )?);

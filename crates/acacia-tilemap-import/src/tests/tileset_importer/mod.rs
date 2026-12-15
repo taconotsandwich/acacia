@@ -119,7 +119,7 @@ cell_size = [16, 16]
 
     let result = TilesetImporter.execute(&ctx, &mut ()).expect("import should succeed");
 
-    // Count by type_name: 1 Texture + 16 Sprite + 1 TextureAtlas + 1 Tileset = 19
+    // Count by type_name: 1 Texture + 16 Sprite + 1 TextureAtlas + 1 Tileset2D = 19
     let texture_count = result
         .outputs
         .iter()
@@ -144,7 +144,7 @@ cell_size = [16, 16]
     assert_eq!(texture_count, 1, "expected 1 Texture output");
     assert_eq!(sprite_count, 16, "expected 16 Sprite outputs (4x4 grid)");
     assert_eq!(atlas_count, 1, "expected 1 TextureAtlas output");
-    assert_eq!(tileset_count, 1, "expected 1 Tileset output");
+    assert_eq!(tileset_count, 1, "expected 1 Tileset2D output");
 
     // Verify the baked tileset payload round-trips through TilesetLoader.
     let tileset_output = result

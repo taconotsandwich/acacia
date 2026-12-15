@@ -17,14 +17,14 @@
 //!
 //! ## Authoring (write-side) FFI
 //!
-//! The `acacia_terrain_editor_*` exports wrap [`acacia_terrain::authoring`]'s
+//! The `acacia_terrain3d_editor_*` exports wrap [`acacia_terrain::authoring`]'s
 //! [`RaiseTool`](acacia_terrain::authoring::RaiseTool),
 //! [`LowerTool`](acacia_terrain::authoring::LowerTool),
 //! [`SmoothTool`](acacia_terrain::authoring::SmoothTool),
 //! [`FlattenTool`](acacia_terrain::authoring::FlattenTool),
 //! [`PaintTool`](acacia_terrain::authoring::PaintTool), and
 //! [`HoleTool`](acacia_terrain::authoring::HoleTool). They mutate
-//! the per-tile [`TileData`](acacia_terrain::TileData) asset and mark
+//! the per-tile [`TerrainTileData`](acacia_terrain::TerrainTileData) asset and mark
 //! the parent [`TerrainTile`](acacia_terrain::TerrainTile) component's
 //! `dirty_region` so the upload system streams the affected
 //! sub-rectangle to the GPU on the next tick. C# editor code in
@@ -36,12 +36,12 @@
 //!
 //! ### Mutation model: clone-and-replace
 //!
-//! `Handle<TileData>` stores its asset behind an
-//! `arc_swap::ArcSwapOption<TileData>` so reads are
+//! `Handle<TerrainTileData>` stores its asset behind an
+//! `arc_swap::ArcSwapOption<TerrainTileData>` so reads are
 //! lock-free. There is no in-place mutation API — callers clone the
-//! current `Arc<TileData>`, mutate the clone, and atomically
+//! current `Arc<TerrainTileData>`, mutate the clone, and atomically
 //! swap it back in via `Handle::reload_with`. The authoring tools
-//! take `&mut TileData`, so each editor stroke step clones
+//! take `&mut TerrainTileData`, so each editor stroke step clones
 //! the tile's data, runs the tool, and reloads. The upload system
 //! reads the swapped-in value via the same handle on the next tick.
 //!
@@ -56,32 +56,32 @@ mod component_probe;
 
 mod queries;
 pub use queries::{
-    acacia_terrain_is_hole, acacia_terrain_raycast, acacia_terrain_sample_normal, acacia_terrain_sample_splat,
-    acacia_terrain_try_sample_height,
+    acacia_terrain3d_is_hole, acacia_terrain3d_raycast, acacia_terrain3d_sample_normal, acacia_terrain3d_sample_splat,
+    acacia_terrain3d_try_sample_height,
 };
 
 #[cfg(feature = "authoring")]
 mod editor;
 #[cfg(feature = "authoring")]
 pub use editor::{
-    acacia_terrain_editor_add_height, acacia_terrain_editor_flatten, acacia_terrain_editor_paint,
-    acacia_terrain_editor_set_height, acacia_terrain_editor_set_hole, acacia_terrain_editor_smooth,
+    acacia_terrain3d_editor_add_height, acacia_terrain3d_editor_flatten, acacia_terrain3d_editor_paint,
+    acacia_terrain3d_editor_set_height, acacia_terrain3d_editor_set_hole, acacia_terrain3d_editor_smooth,
 };
 
 mod metadata;
 pub use metadata::{
-    acacia_terrain_get_grid_size, acacia_terrain_get_height_range, acacia_terrain_get_layer_count,
-    acacia_terrain_get_physics, acacia_terrain_get_resolutions, acacia_terrain_get_tile_world_size,
+    acacia_terrain3d_get_grid_size, acacia_terrain3d_get_height_range, acacia_terrain3d_get_layer_count,
+    acacia_terrain3d_get_physics, acacia_terrain3d_get_resolutions, acacia_terrain3d_get_tile_world_size,
 };
 
 mod settings;
-pub use settings::{acacia_terrain_get_settings, acacia_terrain_set_settings};
+pub use settings::{acacia_terrain3d_get_settings, acacia_terrain3d_set_settings};
 
 mod tile_content;
 
 pub use tile_content::{
-    acacia_terrain_create_tile, acacia_terrain_get_tile_state, acacia_terrain_read_heights,
-    acacia_terrain_release_tile, acacia_terrain_update_tile, acacia_terrain_write_heights,
+    acacia_terrain3d_create_tile, acacia_terrain3d_get_tile_state, acacia_terrain3d_read_heights,
+    acacia_terrain3d_release_tile, acacia_terrain3d_update_tile, acacia_terrain3d_write_heights,
 };
 
 pub fn register() {
@@ -92,37 +92,37 @@ pub fn register() {
 acacia_scripting_core::domain_ffi_exports! {
     domain: "terrain",
     exports: [
-        acacia_terrain_create_tile,
+        acacia_terrain3d_create_tile,
         #[cfg(feature = "authoring")]
-        acacia_terrain_editor_add_height,
+        acacia_terrain3d_editor_add_height,
         #[cfg(feature = "authoring")]
-        acacia_terrain_editor_flatten,
+        acacia_terrain3d_editor_flatten,
         #[cfg(feature = "authoring")]
-        acacia_terrain_editor_paint,
+        acacia_terrain3d_editor_paint,
         #[cfg(feature = "authoring")]
-        acacia_terrain_editor_set_height,
+        acacia_terrain3d_editor_set_height,
         #[cfg(feature = "authoring")]
-        acacia_terrain_editor_set_hole,
+        acacia_terrain3d_editor_set_hole,
         #[cfg(feature = "authoring")]
-        acacia_terrain_editor_smooth,
-        acacia_terrain_get_grid_size,
-        acacia_terrain_get_height_range,
-        acacia_terrain_get_layer_count,
-        acacia_terrain_get_physics,
-        acacia_terrain_get_resolutions,
-        acacia_terrain_get_settings,
-        acacia_terrain_get_tile_state,
-        acacia_terrain_get_tile_world_size,
-        acacia_terrain_is_hole,
-        acacia_terrain_raycast,
-        acacia_terrain_read_heights,
-        acacia_terrain_release_tile,
-        acacia_terrain_sample_normal,
-        acacia_terrain_sample_splat,
-        acacia_terrain_set_settings,
-        acacia_terrain_try_sample_height,
-        acacia_terrain_update_tile,
-        acacia_terrain_write_heights,
+        acacia_terrain3d_editor_smooth,
+        acacia_terrain3d_get_grid_size,
+        acacia_terrain3d_get_height_range,
+        acacia_terrain3d_get_layer_count,
+        acacia_terrain3d_get_physics,
+        acacia_terrain3d_get_resolutions,
+        acacia_terrain3d_get_settings,
+        acacia_terrain3d_get_tile_state,
+        acacia_terrain3d_get_tile_world_size,
+        acacia_terrain3d_is_hole,
+        acacia_terrain3d_raycast,
+        acacia_terrain3d_read_heights,
+        acacia_terrain3d_release_tile,
+        acacia_terrain3d_sample_normal,
+        acacia_terrain3d_sample_splat,
+        acacia_terrain3d_set_settings,
+        acacia_terrain3d_try_sample_height,
+        acacia_terrain3d_update_tile,
+        acacia_terrain3d_write_heights,
     ],
 }
 
@@ -133,7 +133,8 @@ mod component_probe_tests;
 #[cfg(feature = "test-support")]
 pub mod test_support {
     pub use acacia_terrain::{
-        HoleMask, StreamingConfig, Terrain3D, TerrainData, TerrainStreamingSource, TerrainTile, TileData, TileState,
+        HoleMask, StreamingConfig, Terrain3D, TerrainData, TerrainStreamingSource, TerrainTile, TerrainTileData,
+        TileState,
     };
 }
 

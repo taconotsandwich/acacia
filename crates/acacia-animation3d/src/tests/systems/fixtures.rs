@@ -129,8 +129,8 @@ fn keyframe<T>(time: f32, value: T) -> CurveKey<T> {
     CurveKey::new(time, value)
 }
 
-fn make_translation_clip(skeleton_id: AssetId, x_at_one_second: f32) -> AnimationClip3D {
-    let mut clip = AnimationClip3D::new(skeleton_id, 1.0, 30.0);
+fn make_translation_clip(skeleton_id: AssetId, x_at_one_second: f32) -> AnimationClip {
+    let mut clip = AnimationClip::new(skeleton_id, 1.0, 30.0);
     clip.loop_mode = LoopMode::Once;
     clip.tracks.resident_mut().unwrap().bones.push(BoneTrack {
         bone_index: 0,
@@ -153,8 +153,8 @@ fn make_translation_clip(skeleton_id: AssetId, x_at_one_second: f32) -> Animatio
     clip
 }
 
-fn make_root_motion_clip(skeleton_id: AssetId, x_at_one_second: f32) -> AnimationClip3D {
-    let mut clip = AnimationClip3D::new(skeleton_id, 1.0, 30.0);
+fn make_root_motion_clip(skeleton_id: AssetId, x_at_one_second: f32) -> AnimationClip {
+    let mut clip = AnimationClip::new(skeleton_id, 1.0, 30.0);
     clip.loop_mode = LoopMode::Once;
     clip.root_motion = Some(RootMotionTrack {
         translations: Curve::new(
@@ -172,12 +172,12 @@ fn make_root_motion_clip(skeleton_id: AssetId, x_at_one_second: f32) -> Animatio
     clip
 }
 
-fn server_with_clips(clips: &[(AssetId, AnimationClip3D)]) -> AssetServer {
+fn server_with_clips(clips: &[(AssetId, AnimationClip)]) -> AssetServer {
     let mut server = AssetServer::new();
     server.register_loader(AnimationClipLoader3D);
     for (id, clip) in clips {
         let bytes = crate::asset_codec::encode(clip).expect("serialize clip");
-        let handle = server.load_from_bytes::<AnimationClip3D>(*id, &bytes);
+        let handle = server.load_from_bytes::<AnimationClip>(*id, &bytes);
         assert_eq!(handle.state(), AssetState::Loaded);
     }
     server

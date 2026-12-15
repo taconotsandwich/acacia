@@ -7,7 +7,7 @@ use crate::motion_database_authoring::{
     MotionDatabase, MotionDatabaseClip, MotionDatabaseEdit, MotionDatabaseEditorSnapshot,
     MotionDatabasePreviewSnapshot, MotionDatabaseRetarget, MotionDatabaseSubject, MotionSearchSettings,
 };
-use crate::retarget_authoring::{AnimationClip3D, Skeleton};
+use crate::retarget_authoring::{AnimationClip, Skeleton};
 use acacia_editor::presentation::options::reference_options;
 use acacia_editor::session::PreviewOwner;
 
@@ -61,7 +61,7 @@ impl Project {
                 .unwrap()
                 .asset_id
         };
-        (artifact(Skeleton::TYPE_NAME), artifact(AnimationClip3D::TYPE_NAME))
+        (artifact(Skeleton::TYPE_NAME), artifact(AnimationClip::TYPE_NAME))
     }
 
     fn create(&mut self) -> PreviewOwner {
@@ -163,7 +163,7 @@ fn the_imported_database_is_offered_only_to_a_field_asking_for_databases() {
     assert!(values.contains(&database), "{values:?}");
     assert!(!values.contains(&project.clip.to_string()), "{values:?}");
     assert!(!values.contains(&project.skeleton.to_string()), "{values:?}");
-    let clips = reference_options(&snapshot, "asset", AnimationClip3D::TYPE_NAME, "", &HashSet::new());
+    let clips = reference_options(&snapshot, "asset", AnimationClip::TYPE_NAME, "", &HashSet::new());
     assert!(!clips.iter().any(|row| *row.value == *database));
 }
 

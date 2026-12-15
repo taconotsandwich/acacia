@@ -1,7 +1,7 @@
-//! Tileset-atlas GPU upload bridge.
+//! Tileset2D-atlas GPU upload bridge.
 //!
 //! Mirrors `acacia_render2d::atlas_upload::upload_sprite_atlas_textures_system`
-//! but walks `Tilemap2D` entities. Tileset atlases reference the same
+//! but walks `Tilemap2D` entities. Tileset2D atlases reference the same
 //! `TextureAtlas` type as sprite atlases and share the
 //! [`SpriteAtlasTextures`](acacia_render2d::SpriteAtlasTextures) side-table
 //! cache resource, so the tilemap render path can look up uploaded
@@ -23,7 +23,7 @@ use acacia_render2d::{SpriteAtlasTextures, TextureAtlas, atlas_upload::upload_im
 use crate::tilemap::Tilemap2D;
 
 /// `PreRender` system: walks every entity with a `Tilemap2D`, resolves the
-/// referenced `Tileset.atlas` through the server's canonical handle table
+/// referenced `Tileset2D.atlas` through the server's canonical handle table
 /// (mirrors the sprite upload pattern), and uploads any not-yet-cached
 /// atlases into the shared [`SpriteAtlasTextures`] cache. Idempotent once
 /// the atlas image has been uploaded.

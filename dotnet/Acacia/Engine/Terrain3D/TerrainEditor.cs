@@ -14,7 +14,7 @@
 //
 // ## FFI wiring
 //
-// Each method dispatches to one of the `acacia_terrain_editor_*`
+// Each method dispatches to one of the `acacia_terrain3d_editor_*`
 // generated FFI exports, which in turn run the matching Rust authoring
 // tool against the per-tile `TerrainTileData` asset and mark the tile's
 // `dirty_region`. The FFI is responsible for walking the terrain's
@@ -50,7 +50,7 @@ public static class TerrainEditor
         EnsureEditMode();
         // Constant falloff (0.0) — an absolute setter should land the
         // same target on every vertex inside the brush.
-        var status = NativeMethods.acacia_terrain_editor_set_height(
+        var status = NativeMethods.acacia_terrain3d_editor_set_height(
             terrain.Entity.Inner, position.X, position.Z, radius, height, 0.0f);
         ThrowIfFfiFailed(status, nameof(SetHeight));
     }
@@ -74,7 +74,7 @@ public static class TerrainEditor
             throw new ArgumentException("falloff must be non-negative finite", nameof(falloff));
         terrain.EnsureAttached();
         EnsureEditMode();
-        var status = NativeMethods.acacia_terrain_editor_add_height(
+        var status = NativeMethods.acacia_terrain3d_editor_add_height(
             terrain.Entity.Inner, position.X, position.Z, radius, delta, falloff);
         ThrowIfFfiFailed(status, nameof(AddHeight));
     }
@@ -98,7 +98,7 @@ public static class TerrainEditor
         // Smooth uses the default soft falloff (any non-0, non-1
         // value selects smoothstep on the Rust side).
         const float Smoothstep = 2.0f;
-        var status = NativeMethods.acacia_terrain_editor_smooth(
+        var status = NativeMethods.acacia_terrain3d_editor_smooth(
             terrain.Entity.Inner, position.X, position.Z, radius, strength, Smoothstep);
         ThrowIfFfiFailed(status, nameof(Smooth));
     }
@@ -132,7 +132,7 @@ public static class TerrainEditor
         // Linear-falloff calls modulate the *intensity* by the
         // distance curve; multiplying targetHeight unchanged keeps
         // the centre on-target while the edge feathers naturally.
-        var status = NativeMethods.acacia_terrain_editor_flatten(
+        var status = NativeMethods.acacia_terrain3d_editor_flatten(
             terrain.Entity.Inner, position.X, position.Z, radius, targetHeight, falloff);
         ThrowIfFfiFailed(status, nameof(Flatten));
     }
@@ -174,7 +174,7 @@ public static class TerrainEditor
                 nameof(layerIndex),
                 $"layerIndex {layerIndex} exceeds terrain.LayerCount ({layerCount})");
         EnsureEditMode();
-        var status = NativeMethods.acacia_terrain_editor_paint(
+        var status = NativeMethods.acacia_terrain3d_editor_paint(
             terrain.Entity.Inner, position.X, position.Z, radius, layerIndex, strength, falloff);
         ThrowIfFfiFailed(status, nameof(Paint));
     }
@@ -195,7 +195,7 @@ public static class TerrainEditor
         ValidateRadius(radius);
         terrain.EnsureAttached();
         EnsureEditMode();
-        var status = NativeMethods.acacia_terrain_editor_set_hole(
+        var status = NativeMethods.acacia_terrain3d_editor_set_hole(
             terrain.Entity.Inner, position.X, position.Z, radius, isHole ? (byte)1 : (byte)0);
         ThrowIfFfiFailed(status, nameof(SetHole));
     }

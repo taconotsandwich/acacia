@@ -8,7 +8,7 @@ use acacia_loader::catalog::TOML_CATALOG_SCHEMA as FIXTURE_CATALOG_SCHEMA;
 use std::cell::RefCell;
 
 use acacia_animation2d::{AnimationPlugin2D, PlaybackDirection, SpriteAnimationClip};
-use acacia_animation3d::clip::{AnimationClip3D, LoopMode};
+use acacia_animation3d::clip::{AnimationClip, LoopMode};
 use acacia_animation3d::components::{Animator3D, PoseOutput, SkeletonRef};
 use acacia_animation3d::graph::node::AnimationGraph;
 use acacia_animation3d::montage::{BlendParams, Montage, MontageSection};
@@ -264,7 +264,7 @@ pub unsafe extern "C" fn acacia_test_animation_load_pose_clip(
             return false;
         }
     };
-    let mut clip = AnimationClip3D::new(AssetId::NIL, seconds, 30.0);
+    let mut clip = AnimationClip::new(AssetId::NIL, seconds, 30.0);
     clip.loop_mode = LoopMode::Once;
     clip.tags.push(AnimationTag {
         name: tag.to_string(),

@@ -23,7 +23,7 @@ use acacia_animation3d::graph::descriptor::encode_clip_graph_descriptor;
 #[cfg(feature = "animation")]
 use acacia_animation3d::graph::node::AnimationGraph;
 #[cfg(feature = "animation")]
-use acacia_animation3d::{AnimationClip3D, BoneTransform, Skeleton};
+use acacia_animation3d::{AnimationClip, BoneTransform, Skeleton};
 #[cfg(feature = "mesh")]
 use acacia_asset::ImportAssetDependency;
 use acacia_asset::{AssetRegistryError, ImportExecuteRequest, ImportOutput, ImportResult};
@@ -283,7 +283,7 @@ pub fn emit_model(
                 ctx,
                 clip_id,
                 Some(fragment),
-                AnimationClip3D::TYPE_NAME,
+                AnimationClip::TYPE_NAME,
                 &bytes,
                 vec![skeleton_id],
             )?);

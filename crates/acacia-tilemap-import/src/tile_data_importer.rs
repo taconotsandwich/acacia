@@ -1,9 +1,9 @@
 //! `.tile-data` importer.
 //!
-//! Source format: the canonical `TileData` binary payload that mirrors
+//! Source format: the canonical `TileData2D` binary payload that mirrors
 //! the on-disk layout `acacia_tilemap::tile_data::TileDataLoader` consumes
 //! at runtime. The importer's only job is to pass the bytes through to the
-//! cache and tag the entry with the `TileData` `type_name` so the runtime
+//! cache and tag the entry with the `TileData2D` `type_name` so the runtime
 //! catalog routes the file to the right loader.
 //!
 //! The byte stream is decoded before copying so malformed cells, or cells
@@ -47,7 +47,7 @@ impl Importer for TileDataImporter {
     ) -> Result<ImportResult, AssetRegistryError> {
         let source = Path::new(ctx.source_path());
         let source_bytes = fs::read(source)?;
-        acacia_tilemap::TileData::from_bytes(&source_bytes).map_err(|error| {
+        acacia_tilemap::TileData2D::from_bytes(&source_bytes).map_err(|error| {
             AssetRegistryError::Import(format!("invalid tile-data file '{}': {error}", source.display()))
         })?;
 
@@ -60,7 +60,7 @@ impl Importer for TileDataImporter {
 
         Ok(ImportResult::single(
             ctx.asset_id(),
-            <acacia_tilemap::TileData as acacia_core::Asset>::TYPE_NAME,
+            <acacia_tilemap::TileData2D as acacia_core::Asset>::TYPE_NAME,
             output_path.to_string_lossy().to_string(),
             ctx.asset_dependencies()
                 .iter()
