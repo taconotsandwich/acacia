@@ -41,7 +41,7 @@ impl<H: ControlHost> AudioBanks<H> {
         while cursor < pending.len() {
             let (asset, explicit_bank) = pending[cursor];
             cursor += 1;
-            let key = *asset.uuid().as_bytes();
+            let key = *asset.value().as_bytes();
             let resident = &registry.assets[&key];
             let id = explicit_bank
                 .or_else(|| {

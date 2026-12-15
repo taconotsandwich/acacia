@@ -56,7 +56,7 @@ impl AssetId {
         self.0.as_bytes()
     }
 
-    pub fn uuid(&self) -> Uuid {
+    pub fn value(&self) -> Uuid {
         self.0
     }
 
@@ -175,7 +175,7 @@ impl<T: Resource> AssetRef<T> {
     }
 
     pub fn uuid(&self) -> Uuid {
-        self.id.uuid()
+        self.id.value()
     }
 
     pub fn is_nil(&self) -> bool {
@@ -183,7 +183,7 @@ impl<T: Resource> AssetRef<T> {
     }
 
     pub fn to_bytes(&self) -> [u8; 16] {
-        *self.id.uuid().as_bytes()
+        *self.id.value().as_bytes()
     }
 
     pub fn from_bytes(bytes: [u8; 16]) -> Self {

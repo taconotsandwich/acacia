@@ -199,7 +199,7 @@ fn node_ref_reads_an_authored_uuid() {
     .unwrap();
     let fields = AuthoredScriptFields::parse(&payload).expect("valid binary fields");
     let read = <NodeRef as FieldValue>::read_authored(&fields, "k").unwrap().unwrap();
-    assert_eq!(read.uuid(), id);
+    assert_eq!(read.value(), id);
     assert!(!read.is_unset());
 }
 
@@ -237,7 +237,7 @@ fn a_reference_tolerates_ascii_padding_only() {
     let uuid = "0b7ff2b4-3d2f-4c62-9e3a-6f5f2c1a9d84";
     let fields = parse(&format!("k = \" {uuid} \"\n"));
     let read = <NodeRef as FieldValue>::read_authored(&fields, "k").unwrap().unwrap();
-    assert_eq!(read.uuid().to_string(), uuid);
+    assert_eq!(read.value().to_string(), uuid);
 
     // A no-break space rides into `Uuid::parse_str`, which rejects it - the
     // same answer the host's `check_ref_uuid` gives at registration.
@@ -392,7 +392,7 @@ fn reference_lists_read_and_report_like_their_scalars() {
         .unwrap()
         .unwrap();
     assert_eq!(nodes.len(), 2);
-    assert_eq!(nodes[0].uuid(), a);
+    assert_eq!(nodes[0].value(), a);
     assert!(nodes[1].is_unset());
 
     let assets = <Vec<AssetRef<TestAsset>> as FieldValue>::read_authored(&f, "assets")

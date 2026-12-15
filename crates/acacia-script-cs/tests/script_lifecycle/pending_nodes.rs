@@ -38,7 +38,7 @@ fn reparent_under_a_pending_parent_keeping_world_pose_throws_before_queueing() {
             spawn_in_committed_callback(world, |spawned| unsafe {
                 reparent(
                     fixture.gc_handle,
-                    fixture.asset_id.uuid().as_bytes().as_ptr(),
+                    fixture.asset_id.value().as_bytes().as_ptr(),
                     FfiEntity::from(live).0,
                     mode,
                     spawned,
@@ -109,7 +109,7 @@ fn clone_under_a_pending_parent_with_a_pose_throws_without_leaving_a_clone() {
         let (status, root) = spawn_in_committed_callback(world, |spawned| unsafe {
             clone_under(
                 fixture.gc_handle,
-                fixture.asset_id.uuid().as_bytes().as_ptr(),
+                fixture.asset_id.value().as_bytes().as_ptr(),
                 FfiEntity::from(source).0,
                 spawned,
             )

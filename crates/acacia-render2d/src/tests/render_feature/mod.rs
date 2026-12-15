@@ -439,7 +439,7 @@ fn collect_atlas_list_is_sorted_by_asset_id() {
     assert_eq!(frame.atlases.len(), 4);
     for w in frame.atlases.windows(2) {
         assert!(
-            w[0].uuid() < w[1].uuid(),
+            w[0].value() < w[1].value(),
             "atlas list must be sorted ascending by AssetId; got {:?}",
             frame.atlases
         );

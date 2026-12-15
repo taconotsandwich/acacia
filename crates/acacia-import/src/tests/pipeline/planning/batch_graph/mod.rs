@@ -186,7 +186,7 @@ fn direct_subasset_and_claimed_dependencies_populate_expected_internal_outputs()
     .unwrap();
 
     let mut expected = vec![owner_id, owner_subasset_id];
-    expected.sort_by_key(AssetId::uuid);
+    expected.sort_by_key(AssetId::value);
     assert_eq!(plan.actions[0].as_ref().unwrap().internal_dependencies, expected);
     assert_eq!(plan.graph.topological_order().unwrap(), vec![1, 0]);
 }

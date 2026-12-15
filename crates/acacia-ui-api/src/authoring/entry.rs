@@ -19,7 +19,7 @@ pub struct UiAuthoringEntryId(Uuid);
 impl UiAuthoringEntryId {
     /// The identity of `key`.
     pub fn from_key(key: &DescriptorKey) -> Self {
-        Self(key.descriptor_id().uuid())
+        Self(key.descriptor_id().value())
     }
 
     /// The descriptor id behind this identity.

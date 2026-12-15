@@ -215,7 +215,7 @@ pub extern "C" fn acacia_terrain2d_set_collider_offset(entity: FfiEntity, value:
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_terrain2d_get_profile(entity: FfiEntity, out_value: IdOut<'_>) -> StatusCode {
-    acacia_ffi_abi::guard(|| get_property(entity, out_value, |terrain| *terrain.profile.id().uuid().as_bytes()))
+    acacia_ffi_abi::guard(|| get_property(entity, out_value, |terrain| *terrain.profile.id().value().as_bytes()))
 }
 
 /// A nil UUID removes the profile.

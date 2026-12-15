@@ -103,7 +103,7 @@ fn set_sprite_updates_handle_on_existing_component() {
         with_world_mut(|w| w.add_component(acacia_core::Entity::from(entity), initial));
 
         let new_id = AssetId::new();
-        let new_bytes = *new_id.uuid().as_bytes();
+        let new_bytes = *new_id.value().as_bytes();
         let status = acacia_sprite_renderer_set_sprite(entity, Some(&new_bytes));
         assert_eq!(status, StatusCode::Ok);
         assert_eq!(sprite_of(entity), Ok(new_bytes));
@@ -134,7 +134,7 @@ fn set_sprite_returns_component_not_found_for_entity_without_renderer() {
     enter_world(&mut world, |_| {
         let entity = acacia_entity_create();
         let new_id = AssetId::new();
-        let new_bytes = *new_id.uuid().as_bytes();
+        let new_bytes = *new_id.value().as_bytes();
         let status = acacia_sprite_renderer_set_sprite(entity, Some(&new_bytes));
         assert_eq!(status, StatusCode::ComponentNotFound);
     })
@@ -333,7 +333,7 @@ fn deferred_sprite_renderer_read_through_and_flush() {
         with_world_mut(|w| w.add_component(e, initial));
 
         let next_id = AssetId::new();
-        let next_bytes = *next_id.uuid().as_bytes();
+        let next_bytes = *next_id.value().as_bytes();
 
         enter_deferred();
         begin_script_overlay();

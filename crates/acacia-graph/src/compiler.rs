@@ -72,7 +72,7 @@ impl<'a> GraphCompileContext<'a> {
 
     pub fn finish(self) -> (Vec<AssetId>, GraphDiagnostics) {
         let mut dependencies = self.dependencies.into_iter().collect::<Vec<_>>();
-        dependencies.sort_by_key(AssetId::uuid);
+        dependencies.sort_by_key(AssetId::value);
         (dependencies, self.diagnostics)
     }
 }

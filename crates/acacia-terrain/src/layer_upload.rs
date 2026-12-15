@@ -167,7 +167,7 @@ fn collect_layer_upload(
     expected_resolution: u32,
 ) {
     let asset_id = handle.id();
-    let uuid = asset_id.uuid();
+    let uuid = asset_id.value();
     // Skip if the same UUID is already resident.
     if storage.uploaded_layer_texture(slot, channel) == Some(uuid) {
         return;

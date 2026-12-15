@@ -57,7 +57,7 @@ fn revision_of(world: &World, entity: Entity, zone: &Zone3D) -> u64 {
     fnv_write(&mut hash, &zone.blend_distance.to_bits().to_le_bytes());
     fnv_write(&mut hash, &zone.weight.to_bits().to_le_bytes());
     fnv_write(&mut hash, &zone.layers.to_le_bytes());
-    fnv_write(&mut hash, zone.profile.id().uuid().as_bytes());
+    fnv_write(&mut hash, zone.profile.id().value().as_bytes());
     combine_revision(seq, hash)
 }
 

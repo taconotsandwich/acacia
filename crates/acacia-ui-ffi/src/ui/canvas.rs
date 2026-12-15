@@ -13,7 +13,7 @@ pub extern "C" fn acacia_ui_canvas_get(entity: FfiEntity, out_data: Out<'_, FfiU
 
         let e = acacia_core::Entity::from(entity);
         read_component_or_report::<acacia_ui_mount::UiCanvas, _>(e, "entity has no UiCanvas", |canvas| {
-            let doc_id = *canvas.document.id().uuid().as_bytes();
+            let doc_id = *canvas.document.id().value().as_bytes();
             out_data.write(FfiUiCanvas {
                 document_id: doc_id,
                 render_mode: render_mode_to_u8(canvas.mode),

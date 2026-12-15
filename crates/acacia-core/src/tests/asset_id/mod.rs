@@ -35,7 +35,7 @@ fn asset_id_nil_is_distinct_from_new() {
 
 #[test]
 fn asset_id_nil_sentinel() {
-    assert_eq!(AssetId::NIL.uuid(), Uuid::nil());
+    assert_eq!(AssetId::NIL.value(), Uuid::nil());
 }
 
 #[test]
@@ -63,7 +63,7 @@ fn asset_id_serde_toml_round_trip() {
 fn asset_id_from_uuid() {
     let uuid = Uuid::from_u128(0x1234_5678_9ABC_DEF0_1234_5678_9ABC_DEF0);
     let id = AssetId::from_uuid(uuid);
-    assert_eq!(id.uuid(), uuid);
+    assert_eq!(id.value(), uuid);
 }
 
 #[test]
@@ -121,7 +121,7 @@ fn asset_id_debug_short_form() {
     let debug = format!("{:?}", id);
     let display = format!("{}", id);
     assert!(debug.len() < display.len());
-    let inner_hex = id.uuid().simple().to_string();
+    let inner_hex = id.value().simple().to_string();
     assert!(debug.contains(&inner_hex[..8]));
 }
 

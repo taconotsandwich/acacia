@@ -365,7 +365,7 @@ fn sorted_ids(ids: &[&str]) -> Vec<AssetId> {
         .iter()
         .map(|id| id.parse::<AssetId>().unwrap())
         .collect::<Vec<_>>();
-    ids.sort_by_key(|id| id.uuid());
+    ids.sort_by_key(|id| id.value());
     ids
 }
 

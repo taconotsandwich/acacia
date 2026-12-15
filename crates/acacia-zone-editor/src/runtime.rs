@@ -21,7 +21,7 @@ impl InspectionProvider for ZoneInspectionProvider {
         let report = build_zone_debug_report(world, &request, ZoneDebugSourceKind::RuntimePlay);
         let payload = serde_json::to_vec(&report).map_err(|err| InspectionProviderError::Domain(Box::new(err)))?;
         Ok(vec![InspectionRecord {
-            identity: identity(acacia_core::AssetId::NIL.uuid(), None),
+            identity: identity(acacia_core::AssetId::NIL.value(), None),
             payload,
         }])
     }

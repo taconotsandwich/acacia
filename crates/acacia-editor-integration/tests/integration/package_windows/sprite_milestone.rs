@@ -432,7 +432,7 @@ fn a_sprite_clip_is_played_by_an_authored_graph_interrupted_and_kept_across_a_re
     let (tasks, _) = tick(&mut vm, &[]);
     let (task, config) = &tasks[0];
     assert_eq!(task, PLAY_SPRITE_CLIP);
-    let clip_uuid = clip.parse::<AssetId>().unwrap().uuid();
+    let clip_uuid = clip.parse::<AssetId>().unwrap().value();
     assert!(config.windows(16).any(|window| window == clip_uuid.as_bytes()));
 
     // Inspecting it names the state and the task still running.

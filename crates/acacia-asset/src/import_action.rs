@@ -423,7 +423,7 @@ impl ImportAnalysis {
                 return Err(ImportAnalysisError::ClaimedSourceNotDeclared { path: path.clone() });
             }
         }
-        dependencies.sort_by_key(|asset_id| asset_id.uuid());
+        dependencies.sort_by_key(|asset_id| asset_id.value());
         for pair in dependencies.windows(2) {
             if pair[0] == pair[1] {
                 return Err(ImportAnalysisError::DuplicateAssetDependency { asset_id: pair[0] });
@@ -434,7 +434,7 @@ impl ImportAnalysis {
                 return Err(ImportAnalysisError::EmptyResolvedAssetReference);
             }
             if dependencies
-                .binary_search_by_key(&asset_id.uuid(), AssetId::uuid)
+                .binary_search_by_key(&asset_id.value(), AssetId::value)
                 .is_err()
             {
                 return Err(ImportAnalysisError::ReferenceDependencyNotDeclared {

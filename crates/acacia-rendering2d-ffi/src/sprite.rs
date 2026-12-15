@@ -100,7 +100,7 @@ pub extern "C" fn acacia_texture_atlas_sprite_id_at(
             set_last_error("sprite index is out of range");
             return StatusCode::InvalidArgument;
         };
-        out_asset_id_ptr.write(*entry.sprite_id.uuid().as_bytes());
+        out_asset_id_ptr.write(*entry.sprite_id.value().as_bytes());
         StatusCode::Ok
     })
 }
@@ -143,7 +143,7 @@ pub unsafe extern "C" fn acacia_texture_atlas_sprite_id_for_name(
             set_last_error("no sprite with that name in the atlas");
             return StatusCode::InvalidArgument;
         };
-        out_asset_id_ptr.write(*entry.sprite_id.uuid().as_bytes());
+        out_asset_id_ptr.write(*entry.sprite_id.value().as_bytes());
         StatusCode::Ok
     })
 }
@@ -167,7 +167,7 @@ pub extern "C" fn acacia_texture_atlas_image_id(handle: u64, out_asset_id_ptr: I
             set_last_error("texture atlas has no image handle");
             return StatusCode::ComponentNotFound;
         };
-        out_asset_id_ptr.write(*image.id().uuid().as_bytes());
+        out_asset_id_ptr.write(*image.id().value().as_bytes());
         StatusCode::Ok
     })
 }
@@ -189,7 +189,7 @@ pub extern "C" fn acacia_sprite_atlas_id(handle: u64, out_asset_id_ptr: IdOut<'_
             set_last_error("handle is not a loaded Sprite");
             return StatusCode::InvalidArgument;
         };
-        out_asset_id_ptr.write(*sprite.atlas.id().uuid().as_bytes());
+        out_asset_id_ptr.write(*sprite.atlas.id().value().as_bytes());
         StatusCode::Ok
     })
 }

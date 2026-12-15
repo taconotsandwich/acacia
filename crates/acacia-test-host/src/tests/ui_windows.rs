@@ -52,7 +52,7 @@ fn window_action(
 fn two_windows() -> (World, BTreeMap<String, NodeRef>) {
     let (mut world, aliases) = fixture(1.0);
     let (mut other, other_aliases) = fixture(2.0);
-    let other_canvas = other.lookup_by_id(other_aliases["Hud"].uuid()).unwrap();
+    let other_canvas = other.lookup_by_id(other_aliases["Hud"].value()).unwrap();
     let mut document = other.resource_mut::<UiDocumentStore>().remove(other_canvas).unwrap();
     document.target_window = WindowId(7);
     let canvas = world.spawn();
@@ -144,7 +144,7 @@ fn duplicate_window_titles_and_occluded_canvases_fail_instead_of_clicking_anothe
         .contains("ambiguous")
     );
     let (mut overlay, overlay_aliases) = fixture(1.0);
-    let canvas = overlay.lookup_by_id(overlay_aliases["Hud"].uuid()).unwrap();
+    let canvas = overlay.lookup_by_id(overlay_aliases["Hud"].value()).unwrap();
     let document = overlay.resource_mut::<UiDocumentStore>().remove(canvas).unwrap();
     let entity = world.spawn();
     world.resource_mut::<UiDocumentStore>().insert(entity, document);
@@ -182,7 +182,7 @@ html, body {margin: 0; padding: 0;} acacia-list-view {width: 200px; height: 100p
 <body><acacia-list-view id="list" acacia-items="rows"
 acacia-item-template="row"></acacia-list-view></body></html>"#;
     let (mut world, aliases) = fixture_markup(1.0, markup);
-    let canvas = world.lookup_by_id(aliases["Hud"].uuid()).unwrap();
+    let canvas = world.lookup_by_id(aliases["Hud"].value()).unwrap();
     let fill = |world: &mut World, keys: &[i64]| {
         acacia_ui_mount::replace_presentation_collection(
             world.resource_mut::<UiDocumentStore>().get_mut(canvas).unwrap(),
@@ -361,7 +361,7 @@ fn mounted_page() -> (World, BTreeMap<String, NodeRef>) {
 /// [`mounted_page`] with the chrome written as `chrome`.
 fn mounted_page_in(chrome: &str) -> (World, BTreeMap<String, NodeRef>) {
     let (mut world, aliases) = fixture_markup(1.0, chrome);
-    let chrome = world.lookup_by_id(aliases["Hud"].uuid()).unwrap();
+    let chrome = world.lookup_by_id(aliases["Hud"].value()).unwrap();
     let content = {
         let store = world.resource_mut::<UiDocumentStore>();
         let state = store.get_mut(chrome).unwrap();
@@ -369,7 +369,7 @@ fn mounted_page_in(chrome: &str) -> (World, BTreeMap<String, NodeRef>) {
         state.element_handle("browser-content").unwrap()
     };
     let (mut other, other_aliases) = fixture_markup(1.0, PAGE);
-    let built = other.lookup_by_id(other_aliases["Hud"].uuid()).unwrap();
+    let built = other.lookup_by_id(other_aliases["Hud"].value()).unwrap();
     let mut page = other.resource_mut::<UiDocumentStore>().remove(built).unwrap();
     page.sort_order = 10;
     page.mount = Some(acacia_ui_mount::systems::mount::CanvasMount::new(
@@ -452,7 +452,7 @@ fn a_host_popup_over_a_mounted_page_covers_its_element_and_takes_the_click() {
     let remember = UiTestTarget::fixture("Chrome", "remember");
     resolve(&world, &aliases, &search, UiTestAction::Click).unwrap();
 
-    let chrome = world.lookup_by_id(aliases["Chrome"].uuid()).unwrap();
+    let chrome = world.lookup_by_id(aliases["Chrome"].value()).unwrap();
     {
         let store = world.resource_mut::<UiDocumentStore>();
         let state = store.get_mut(chrome).unwrap();

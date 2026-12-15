@@ -20,7 +20,7 @@ pub struct FfiBillboardRenderer {
 impl From<BillboardRenderer> for FfiBillboardRenderer {
     fn from(renderer: BillboardRenderer) -> Self {
         FfiBillboardRenderer {
-            material: *renderer.material.0.uuid().as_bytes(),
+            material: *renderer.material.0.value().as_bytes(),
             size_x: renderer.size.x,
             size_y: renderer.size.y,
             sort_order: renderer.sort_order,

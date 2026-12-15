@@ -60,7 +60,7 @@ fn set_graph_rebinds_and_clears_previous_runtime_state() {
     world.add_component(entity, animator);
 
     let status = enter_world(&mut world, |_| {
-        acacia_animator3d_set_graph(FfiEntity::from(entity), Some(new_id.uuid().as_bytes()))
+        acacia_animator3d_set_graph(FfiEntity::from(entity), Some(new_id.value().as_bytes()))
     })
     .expect("no world is bound");
 
@@ -80,7 +80,7 @@ fn set_graph_rebinds_and_clears_previous_runtime_state() {
         .expect("no world is bound"),
         StatusCode::Ok
     );
-    assert_eq!(out, *new_id.uuid().as_bytes());
+    assert_eq!(out, *new_id.value().as_bytes());
 }
 
 #[test]
@@ -101,7 +101,7 @@ fn set_graph_resets_state_when_rebinding_the_same_asset_id() {
 
     assert_eq!(
         enter_world(&mut world, |_| {
-            acacia_animator3d_set_graph(FfiEntity::from(entity), Some(graph_id.uuid().as_bytes()))
+            acacia_animator3d_set_graph(FfiEntity::from(entity), Some(graph_id.value().as_bytes()))
         })
         .expect("no world is bound"),
         StatusCode::Ok
@@ -165,7 +165,7 @@ fn graph_calls_reject_dead_entities() {
 
     assert_eq!(
         enter_world(&mut world, |_| {
-            acacia_animator3d_set_graph(FfiEntity::from(entity), Some(id.uuid().as_bytes()))
+            acacia_animator3d_set_graph(FfiEntity::from(entity), Some(id.value().as_bytes()))
         })
         .expect("no world is bound"),
         StatusCode::EntityDead
@@ -181,7 +181,7 @@ fn graph_calls_reject_dead_entities() {
     enter_deferred();
     assert_eq!(
         enter_world(&mut world, |_| {
-            acacia_animator3d_set_graph(FfiEntity::from(entity), Some(id.uuid().as_bytes()))
+            acacia_animator3d_set_graph(FfiEntity::from(entity), Some(id.value().as_bytes()))
         })
         .expect("no world is bound"),
         StatusCode::EntityDead
@@ -202,7 +202,7 @@ fn graph_calls_report_a_missing_animator() {
 
     assert_eq!(
         enter_world(&mut world, |_| {
-            acacia_animator3d_set_graph(FfiEntity::from(entity), Some(id.uuid().as_bytes()))
+            acacia_animator3d_set_graph(FfiEntity::from(entity), Some(id.value().as_bytes()))
         })
         .expect("no world is bound"),
         StatusCode::ComponentNotFound
@@ -218,7 +218,7 @@ fn graph_calls_report_a_missing_animator() {
     enter_deferred();
     assert_eq!(
         enter_world(&mut world, |_| {
-            acacia_animator3d_set_graph(FfiEntity::from(entity), Some(id.uuid().as_bytes()))
+            acacia_animator3d_set_graph(FfiEntity::from(entity), Some(id.value().as_bytes()))
         })
         .expect("no world is bound"),
         StatusCode::ComponentNotFound
@@ -236,7 +236,7 @@ fn graph_calls_report_a_missing_world() {
     let mut out = [0_u8; 16];
 
     assert_eq!(
-        acacia_animator3d_set_graph(FfiEntity(1), Some(id.uuid().as_bytes())),
+        acacia_animator3d_set_graph(FfiEntity(1), Some(id.value().as_bytes())),
         StatusCode::InternalError
     );
     assert_eq!(
@@ -246,7 +246,7 @@ fn graph_calls_report_a_missing_world() {
 
     enter_deferred();
     assert_eq!(
-        acacia_animator3d_set_graph(FfiEntity(1), Some(id.uuid().as_bytes())),
+        acacia_animator3d_set_graph(FfiEntity(1), Some(id.value().as_bytes())),
         StatusCode::InternalError
     );
     assert!(acacia_scripting_ffi::domain_commands::take_domain_commands().is_empty());
@@ -269,7 +269,7 @@ fn deferred_set_graph_queues_without_mutating_until_applied() {
 
     assert_eq!(
         enter_world(&mut world, |_| {
-            acacia_animator3d_set_graph(FfiEntity::from(entity), Some(new_id.uuid().as_bytes()))
+            acacia_animator3d_set_graph(FfiEntity::from(entity), Some(new_id.value().as_bytes()))
         })
         .expect("no world is bound"),
         StatusCode::Ok

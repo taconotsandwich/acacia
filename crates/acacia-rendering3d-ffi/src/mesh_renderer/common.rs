@@ -15,7 +15,7 @@ pub struct FfiMeshFilter {
 impl From<MeshFilter> for FfiMeshFilter {
     fn from(filter: MeshFilter) -> Self {
         FfiMeshFilter {
-            mesh: *filter.mesh.id().uuid().as_bytes(),
+            mesh: *filter.mesh.id().value().as_bytes(),
         }
     }
 }
@@ -48,7 +48,7 @@ pub struct FfiMeshRenderer {
 impl From<MeshRenderer> for FfiMeshRenderer {
     fn from(mr: MeshRenderer) -> Self {
         FfiMeshRenderer {
-            material: *mr.material.0.uuid().as_bytes(),
+            material: *mr.material.0.value().as_bytes(),
             sort_order: mr.sort_order,
             sort_layer: mr.sort_layer,
             casts_shadows: if mr.casts_shadows { 1 } else { 0 },

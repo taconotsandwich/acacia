@@ -206,7 +206,7 @@ fn load_stage2_project_library(
         }
     }
     if !failures.is_empty() {
-        failures.sort_by(|left, right| left.0.cmp(right.0).then_with(|| left.2.uuid().cmp(&right.2.uuid())));
+        failures.sort_by(|left, right| left.0.cmp(right.0).then_with(|| left.2.value().cmp(&right.2.value())));
         return Err(CliError::Other(format_compiled_failures(&failures)));
     }
     if !allow_compute {

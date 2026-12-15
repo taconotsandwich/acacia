@@ -17,7 +17,7 @@ pub(crate) fn sync_diffusion_profiles(world: &mut World) {
         .filter(|material| material.validate_subsurface().is_ok())
         .filter_map(|material| material.diffusion_profile.clone())
         .collect();
-    handles.sort_unstable_by_key(|handle| handle.id().uuid().as_u128());
+    handles.sort_unstable_by_key(|handle| handle.id().value().as_u128());
     handles.dedup_by_key(|handle| handle.id());
     drop(materials);
     let Some(mut table) = world.remove_resource::<DiffusionProfileTable>() else {

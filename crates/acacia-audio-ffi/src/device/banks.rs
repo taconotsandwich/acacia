@@ -187,7 +187,7 @@ pub unsafe extern "C" fn acacia_audio_bank_get_asset(
         });
         match result {
             Ok(handle) => {
-                out_id.write(*handle.id().uuid().as_bytes());
+                out_id.write(*handle.id().value().as_bytes());
                 out_handle.write(alloc_asset_handle(handle));
                 StatusCode::Ok
             }

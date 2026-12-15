@@ -17,7 +17,7 @@ impl<H: ControlHost> Registry<H> {
         let mut assets = Vec::new();
         for (&id, bank) in self.banks.iter() {
             for (name, entry) in bank.entries.iter() {
-                let kind = self.assets[entry.id.uuid().as_bytes()].value.kind();
+                let kind = self.assets[entry.id.value().as_bytes()].value.kind();
                 if keep(kind) {
                     assets.push(AudioBankAssetInspection {
                         bank: id,

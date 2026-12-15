@@ -271,12 +271,12 @@ fn a_playback_channel_plays_its_states_from_the_preview_panel() {
     let [offered] = opened.channels.as_slice() else {
         panic!("{:?}", opened.channels);
     };
-    assert_eq!(offered.source_node, Some(channel.id.uuid()));
+    assert_eq!(offered.source_node, Some(channel.id.value()));
     let names: Vec<_> = offered.states.iter().map(|state| state.name.as_str()).collect();
     assert_eq!(names, ["near", "far"]);
     assert_eq!(offered.states[0].tags, ["calm", "slow"]);
-    assert_eq!(offered.states[0].source_node, Some(near_node.id.uuid()));
-    assert_eq!(offered.states[1].source_node, Some(far_node.id.uuid()));
+    assert_eq!(offered.states[0].source_node, Some(near_node.id.value()));
+    assert_eq!(offered.states[1].source_node, Some(far_node.id.value()));
     let near_row = format!("{}:0", offered.id);
     let far_row = format!("{}:1", offered.id);
     assert!(!offered.can_follow, "nothing played yet");

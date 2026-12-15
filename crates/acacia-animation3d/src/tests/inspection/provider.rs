@@ -83,7 +83,7 @@ fn an_animator_reads_under_its_entity_with_the_graph_revision_it_runs() {
     assert_eq!(
         record.identity.graph_revision,
         Some(GraphRevision {
-            graph: graph_id.uuid(),
+            graph: graph_id.value(),
             revision,
         })
     );

@@ -361,11 +361,11 @@ fn compiled_state_matches_stamp(
 
     let expected: BTreeMap<uuid::Uuid, &str> = entries
         .iter()
-        .map(|entry| (entry.asset_id.uuid(), entry.type_name.as_str()))
+        .map(|entry| (entry.asset_id.value(), entry.type_name.as_str()))
         .collect();
     let mut seen = 0usize;
     for compiled in manifest.compiled_outputs() {
-        let Some(&expected_type) = expected.get(&compiled.asset_id.uuid()) else {
+        let Some(&expected_type) = expected.get(&compiled.asset_id.value()) else {
             return false;
         };
         if compiled.type_name != expected_type {

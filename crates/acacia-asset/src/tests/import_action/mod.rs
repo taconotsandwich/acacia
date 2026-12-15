@@ -211,7 +211,7 @@ fn analysis_canonicalizes_declared_inputs_and_dependencies() {
         analysis
             .asset_dependencies()
             .windows(2)
-            .all(|pair| pair[0].uuid() < pair[1].uuid())
+            .all(|pair| pair[0].value() < pair[1].value())
     );
 }
 

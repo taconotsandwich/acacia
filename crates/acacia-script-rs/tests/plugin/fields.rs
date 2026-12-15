@@ -144,7 +144,7 @@ fn the_derive_deserializes_authored_lists() {
     assert_eq!(c.tags, ["alpha", "beta"]);
     assert_eq!(c.waypoints, [Vec3::new(1.0, 2.0, 3.0)]);
     assert_eq!(c.targets.len(), 1);
-    assert_eq!(c.targets[0].uuid().to_string(), id);
+    assert_eq!(c.targets[0].value().to_string(), id);
     // The scalar alongside the lists was not authored, so it stays at Default.
     assert!(c.label.is_empty());
 

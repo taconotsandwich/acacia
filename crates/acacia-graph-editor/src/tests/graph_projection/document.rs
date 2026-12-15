@@ -189,7 +189,7 @@ fn a_document_projects_rows_for_its_settings_and_variables_in_order() {
         .map(|row| (row.property.as_str(), row.value.as_str(), row.control_kind))
         .collect::<Vec<_>>();
     assert_eq!(shape, [(SPEED, "3", "text"), (WEIGHT, "0.5", "text")]);
-    assert!(settings.iter().all(|row| row.owner == graph.id.uuid()));
+    assert!(settings.iter().all(|row| row.owner == graph.id.value()));
 
     let rows = &projection.properties[projection.variables.clone()];
     let shape = rows
@@ -207,9 +207,9 @@ fn a_document_projects_rows_for_its_settings_and_variables_in_order() {
     assert_eq!(
         shape,
         [
-            (earlier.id.uuid(), VARIABLE_NAME, "Float", "Earlier", true),
-            (earlier.id.uuid(), "default", "Default", "0.25", false),
-            (later.id.uuid(), VARIABLE_NAME, "Trigger", "Later", true),
+            (earlier.id.value(), VARIABLE_NAME, "Float", "Earlier", true),
+            (earlier.id.value(), "default", "Default", "0.25", false),
+            (later.id.value(), VARIABLE_NAME, "Trigger", "Later", true),
         ]
     );
 }
@@ -283,7 +283,7 @@ fn a_map_element_flattens_into_a_header_and_a_row_per_field() {
     );
     assert_eq!(list_element(&rows[1].property), Some((SAMPLES, 0, Vec::new())));
     assert_eq!(list_element(&rows[2].property), Some((SAMPLES, 0, vec!["at"])));
-    assert_eq!(rows[4].owner, holder.id.uuid());
+    assert_eq!(rows[4].owner, holder.id.value());
     assert!(
         rows[4].y + PROPERTY_ROW_HEIGHT <= layout.y + layout.height,
         "the card's height counts every field row"
@@ -351,7 +351,10 @@ fn a_selected_node_places_its_elements_on_the_plane_its_schema_declares() {
         .collect::<Vec<_>>();
     assert_eq!(
         ranges,
-        [(X_RANGE, graph.nodes[0].id.uuid()), (Y_RANGE, graph.nodes[0].id.uuid())]
+        [
+            (X_RANGE, graph.nodes[0].id.value()),
+            (Y_RANGE, graph.nodes[0].id.value())
+        ]
     );
 }
 

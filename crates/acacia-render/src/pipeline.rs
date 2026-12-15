@@ -513,7 +513,7 @@ impl CameraRenderers {
     /// Every renderer's pipeline, by renderer id, then every kind's.
     pub fn pipelines(&self) -> impl Iterator<Item = &RenderPipeline> {
         let mut renderers: Vec<_> = self.pipelines.iter().collect();
-        renderers.sort_unstable_by_key(|(renderer, _)| renderer.uuid());
+        renderers.sort_unstable_by_key(|(renderer, _)| renderer.value());
         let mut kinds: Vec<_> = self.kinds.iter().collect();
         kinds.sort_unstable_by_key(|(kind, _)| **kind);
         let renderers = renderers.into_iter().map(|(_, pipeline)| pipeline);

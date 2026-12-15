@@ -13,11 +13,11 @@ fn runtime_sprites_grow_beyond_authored_pool_and_remove_independently() {
         for _ in 0..100 {
             let entity = acacia_entity_create();
             assert_eq!(
-                acacia_sprite_renderer_add(entity, Some(sprite.uuid().as_bytes())),
+                acacia_sprite_renderer_add(entity, Some(sprite.value().as_bytes())),
                 StatusCode::Ok
             );
             assert_eq!(
-                acacia_sprite_renderer_add(entity, Some(sprite.uuid().as_bytes())),
+                acacia_sprite_renderer_add(entity, Some(sprite.value().as_bytes())),
                 StatusCode::AlreadyExists
             );
             entities.push(entity);
@@ -46,11 +46,11 @@ fn deferred_add_write_remove_and_readd_have_immediate_script_visibility() {
         let first = AssetId::new();
         let second = AssetId::new();
         assert_eq!(
-            acacia_sprite_renderer_add(entity, Some(first.uuid().as_bytes())),
+            acacia_sprite_renderer_add(entity, Some(first.value().as_bytes())),
             StatusCode::Ok
         );
         scope.with_mut(|world| assert!(world.get_component::<SpriteRenderer>(e).is_none()));
-        assert_eq!(sprite_of(entity), Ok(*first.uuid().as_bytes()));
+        assert_eq!(sprite_of(entity), Ok(*first.value().as_bytes()));
         assert_eq!(acacia_sprite_renderer_set_flip_x(entity, FfiBool::TRUE), StatusCode::Ok);
         assert_eq!(acacia_sprite_renderer_set_flip_y(entity, FfiBool::TRUE), StatusCode::Ok);
         assert_eq!(
@@ -75,11 +75,11 @@ fn deferred_add_write_remove_and_readd_have_immediate_script_visibility() {
             StatusCode::ComponentNotFound
         );
         assert_eq!(
-            acacia_sprite_renderer_set_sprite(entity, Some(second.uuid().as_bytes())),
+            acacia_sprite_renderer_set_sprite(entity, Some(second.value().as_bytes())),
             StatusCode::ComponentNotFound
         );
         assert_eq!(
-            acacia_sprite_renderer_add(entity, Some(second.uuid().as_bytes())),
+            acacia_sprite_renderer_add(entity, Some(second.value().as_bytes())),
             StatusCode::Ok
         );
         assert_eq!(acacia_sprite_renderer_get_flip_x(entity), FfiBool::FALSE);
@@ -123,7 +123,7 @@ fn creation_rejects_empty_ids_dead_entities_and_missing_world() {
         let sprite = AssetId::new();
         scope.with_mut(|world| world.despawn(entity.into()));
         assert_eq!(
-            acacia_sprite_renderer_add(entity, Some(sprite.uuid().as_bytes())),
+            acacia_sprite_renderer_add(entity, Some(sprite.value().as_bytes())),
             StatusCode::EntityDead
         );
         assert_eq!(acacia_sprite_renderer_remove(entity), StatusCode::EntityDead);
@@ -131,7 +131,7 @@ fn creation_rejects_empty_ids_dead_entities_and_missing_world() {
     })
     .expect("no world is bound");
     assert_eq!(
-        acacia_sprite_renderer_add(entity, Some(sprite.uuid().as_bytes())),
+        acacia_sprite_renderer_add(entity, Some(sprite.value().as_bytes())),
         StatusCode::InternalError
     );
 }

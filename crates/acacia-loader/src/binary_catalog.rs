@@ -84,7 +84,7 @@ impl BinaryCatalog {
         write_u32(&mut buf, checked_u32_len(entries.len(), "catalog entry count")?);
 
         for entry in entries {
-            buf.extend_from_slice(entry.asset_id.uuid().as_bytes());
+            buf.extend_from_slice(entry.asset_id.value().as_bytes());
 
             write_str(&mut buf, &entry.type_name)?;
             write_u32(&mut buf, entry.content_group.0);
@@ -97,7 +97,7 @@ impl BinaryCatalog {
                 checked_u16_len(entry.dependencies.len(), "catalog dependency count")?,
             );
             for dep in &entry.dependencies {
-                buf.extend_from_slice(dep.uuid().as_bytes());
+                buf.extend_from_slice(dep.value().as_bytes());
             }
 
             write_u16(&mut buf, checked_u16_len(entry.keys.len(), "catalog key count")?);

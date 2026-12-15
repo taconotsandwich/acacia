@@ -27,7 +27,7 @@ fn type_compatible(id: AssetId, requested_type: &str) -> i32 {
     // SAFETY: `requested_type` is a live UTF-8 string of `requested_type.len()` bytes.
     unsafe {
         acacia_asset_type_compatible_ref(
-            Some(id.uuid().as_bytes()),
+            Some(id.value().as_bytes()),
             requested_type.as_ptr(),
             requested_type.len() as i32,
         )
@@ -57,7 +57,7 @@ fn asset_type_compatible_rejects_blank_requested_type() {
     let type_name = " ";
     // SAFETY: `type_name` is a live UTF-8 string of `type_name.len()` bytes.
     let result = unsafe {
-        acacia_asset_type_compatible_ref(Some(id.uuid().as_bytes()), type_name.as_ptr(), type_name.len() as i32)
+        acacia_asset_type_compatible_ref(Some(id.value().as_bytes()), type_name.as_ptr(), type_name.len() as i32)
     };
     assert_eq!(result, -1);
 }
@@ -171,7 +171,7 @@ fn resolve_key_copies_full_uuid_without_loading_and_preserves_output_on_failure(
     with_bound_world(&mut world, || {
         let mut output = [0xA5; 16];
         assert_eq!(resolve_key(key, Out::from(&mut output)), StatusCode::Ok);
-        assert_eq!(output, *id.uuid().as_bytes());
+        assert_eq!(output, *id.value().as_bytes());
         assert_eq!(resident_count("acacia.render2d.sprite"), 0);
 
         let mut untouched = [0xA5; 16];
@@ -237,7 +237,7 @@ fn resolve_ui_catalog_keys_without_loading_payloads() {
         for entry in &entries {
             let mut output = [0; 16];
             assert_eq!(resolve_key(&entry.keys[0], Out::from(&mut output)), StatusCode::Ok);
-            assert_eq!(output, *entry.asset_id.uuid().as_bytes());
+            assert_eq!(output, *entry.asset_id.value().as_bytes());
             assert_eq!(type_compatible(entry.asset_id, &entry.type_name), 1);
             assert_eq!(resident_count(&entry.type_name), 0);
         }

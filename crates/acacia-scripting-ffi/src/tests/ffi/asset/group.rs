@@ -192,7 +192,7 @@ fn a_label_group_reports_its_unloadable_asset_as_error_zero() {
     assert_eq!(counts, [1, 1, 1]);
     assert_eq!(
         out_value(|out| acacia_asset_group_error_id(handle, 0, out)),
-        (StatusCode::Ok, *entry.asset_id.uuid().as_bytes())
+        (StatusCode::Ok, *entry.asset_id.value().as_bytes())
     );
     for index in [-1, 1] {
         let (status, _) = out_value(|out| acacia_asset_group_error_id(handle, index, out));

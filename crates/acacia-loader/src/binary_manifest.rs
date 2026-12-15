@@ -185,7 +185,7 @@ pub fn encode(manifest: &RuntimeManifest) -> Result<Vec<u8>, BinaryError> {
 fn encode_renderers(buf: &mut Vec<u8>, renderers: &RendererManifest) -> Result<(), BinaryError> {
     write_u16(buf, checked_u16_len(renderers.renderers.len(), "renderer count")?);
     for renderer in &renderers.renderers {
-        buf.extend_from_slice(renderer.id.uuid().as_bytes());
+        buf.extend_from_slice(renderer.id.value().as_bytes());
         write_u32(buf, checked_u32_len(renderer.pipeline.len(), "renderer pipeline")?);
         buf.extend_from_slice(&renderer.pipeline);
     }
@@ -199,7 +199,7 @@ fn write_opt_asset_id(buf: &mut Vec<u8>, id: Option<AssetId>) {
     match id {
         Some(id) => {
             buf.push(1);
-            buf.extend_from_slice(id.uuid().as_bytes());
+            buf.extend_from_slice(id.value().as_bytes());
         }
         None => buf.push(0),
     }

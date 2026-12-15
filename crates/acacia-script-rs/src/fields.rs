@@ -258,7 +258,7 @@ impl FieldValue for NodeRef {
     }
 
     fn to_authored(&self) -> Value {
-        authored_ref_uuid(self.uuid())
+        authored_ref_uuid(self.value())
     }
 }
 

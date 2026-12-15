@@ -54,7 +54,7 @@ impl InspectionProvider for AnimatorInspectionProvider {
             .animators()
             .map(|(entity, inspection)| {
                 let revision = inspection.graph_revision.map(|revision| GraphRevision {
-                    graph: inspection.graph.uuid(),
+                    graph: inspection.graph.value(),
                     revision,
                 });
                 Ok(InspectionRecord {

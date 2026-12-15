@@ -279,7 +279,7 @@ fn every_state_and_task_under_run_carries_all_four_identities() {
     let running = Running::started(&settled.document);
     let records = running.capture();
     let revision = Some(GraphRevision {
-        graph: settled.document.id.uuid(),
+        graph: settled.document.id.value(),
         revision: authored_revision(&settled.document).expect("the document compiles"),
     });
 
@@ -291,18 +291,18 @@ fn every_state_and_task_under_run_carries_all_four_identities() {
         assert_eq!(state.identity.entity, running.id);
         assert_eq!(state.identity.graph_revision, revision);
         assert!(state.identity.execution.is_some());
-        assert_eq!(state.identity.source_node, Some(node.uuid()));
+        assert_eq!(state.identity.source_node, Some(node.value()));
     }
 
     let walk = task_named(&records, "Walk").expect("the body's task is running");
     assert_eq!(walk.identity.entity, running.id);
     assert_eq!(walk.identity.graph_revision, revision);
     assert!(walk.identity.execution.is_some());
-    assert_eq!(walk.identity.source_node, Some(settled.walk.uuid()));
+    assert_eq!(walk.identity.source_node, Some(settled.walk.value()));
     assert!(task_named(&records, "Strike").is_none(), "Ready has not held");
 
     assert!(records.iter().any(|record| {
-        record.identity.source_node == Some(settled.walk.uuid())
+        record.identity.source_node == Some(settled.walk.value())
             && matches!(
                 payload(record),
                 BehaviorRecord::History { event, .. } if event == "task_started"
@@ -327,7 +327,7 @@ fn a_forced_condition_changes_what_the_brain_does_and_the_answer_says_so() {
     running.tick();
     let strike = running.capture();
     let strike = task_named(&strike, "Strike").expect("the forced condition let it start");
-    assert_eq!(strike.identity.source_node, Some(settled.strike.uuid()));
+    assert_eq!(strike.identity.source_node, Some(settled.strike.value()));
 
     let command = running.force(revision, ready, None);
     inspector()

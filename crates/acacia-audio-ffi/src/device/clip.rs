@@ -117,7 +117,7 @@ pub(super) fn publish_audio_clip(clip: AudioClip, out_id: IdOut<'_>, out_handle:
         set_last_error("audio clip could not be published");
         return StatusCode::InternalError;
     }
-    out_id.write(*id.uuid().as_bytes());
+    out_id.write(*id.value().as_bytes());
     out_handle.write(alloc_asset_handle(UntypedHandle::from_typed(&handle)));
     StatusCode::Ok
 }

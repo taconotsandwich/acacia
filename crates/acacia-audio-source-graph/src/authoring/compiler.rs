@@ -107,7 +107,7 @@ impl GraphCompiler for AudioGraphCompiler {
         })?;
 
         let mut dependencies = context.dependencies().collect::<Vec<_>>();
-        dependencies.sort_by_key(acacia_core::AssetId::uuid);
+        dependencies.sort_by_key(acacia_core::AssetId::value);
         let mut output = GraphCompileOutput::new(SourceGraphDefinition::TYPE_NAME, bytes);
         output.dependencies = dependencies;
         Ok(output)

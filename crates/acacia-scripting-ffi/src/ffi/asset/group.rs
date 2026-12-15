@@ -116,7 +116,7 @@ pub extern "C" fn acacia_asset_group_error_id(handle: u64, index: i32, out_asset
             Err(error) => return asset_status(error.into()),
         };
 
-        out_asset_id_ptr.write(*id.uuid().as_bytes());
+        out_asset_id_ptr.write(*id.value().as_bytes());
         StatusCode::Ok
     })
 }

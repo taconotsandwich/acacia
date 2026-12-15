@@ -86,9 +86,11 @@ public static class AudioBanks
 
 /// <summary>Runtime bank identity. Unload releases the bank's references;
 /// already retrieved clips and playing voices remain valid.</summary>
-public readonly record struct AudioBank(ulong Id)
+public readonly record struct AudioBank(ulong Value)
 {
-    private ulong RequireId() => Id != 0 ? Id : throw new InvalidOperationException("Audio bank handle is empty.");
+    private ulong RequireId() => Value != 0
+        ? Value
+        : throw new InvalidOperationException("Audio bank handle is empty.");
 
     private unsafe FfiAudioBankInfo Info
     {

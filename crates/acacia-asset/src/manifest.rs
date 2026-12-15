@@ -214,7 +214,7 @@ impl ImportManifest {
     }
 
     pub fn compiled_output(&self, asset_id: AssetId) -> Option<&CompiledOutput> {
-        self.compiled_outputs.get(&asset_id.uuid())
+        self.compiled_outputs.get(&asset_id.value())
     }
 
     pub fn compiled_outputs(&self) -> impl Iterator<Item = &CompiledOutput> {
@@ -235,7 +235,7 @@ impl ImportManifest {
                     compiled.asset_id
                 )));
             }
-            let key = compiled.asset_id.uuid();
+            let key = compiled.asset_id.value();
             if validated.contains_key(&key) {
                 return Err(AssetRegistryError::Duplicate(format!(
                     "compiled output {}",
@@ -261,7 +261,7 @@ impl ImportManifest {
             .flat_map(|record| record.outputs.iter())
             .filter_map(|raw| self.publish_output(raw))
             .collect();
-        outputs.sort_by_key(|output| output.asset_id.uuid());
+        outputs.sort_by_key(|output| output.asset_id.value());
         outputs
     }
 
@@ -313,7 +313,7 @@ impl ImportManifest {
     fn prune_compiled_outputs(&mut self, removed: &ImportRecord, retained: Option<&HashSet<AssetId>>) {
         for output in &removed.outputs {
             if retained.is_none_or(|kept| !kept.contains(&output.asset_id)) {
-                self.compiled_outputs.remove(&output.asset_id.uuid());
+                self.compiled_outputs.remove(&output.asset_id.value());
             }
         }
     }
@@ -536,8 +536,8 @@ fn canonicalize_record(mut record: ImportRecord) -> Result<ImportRecord, AssetRe
     }
     record.outputs.sort_by(|left, right| {
         left.asset_id
-            .uuid()
-            .cmp(&right.asset_id.uuid())
+            .value()
+            .cmp(&right.asset_id.value())
             .then_with(|| left.subasset.cmp(&right.subasset))
             .then_with(|| left.object_sha256.cmp(&right.object_sha256))
     });
@@ -614,7 +614,7 @@ fn reject_self_dependency(asset_id: AssetId, dependencies: &[AssetId], kind: &st
 }
 
 fn normalize_dependencies(dependencies: &mut Vec<AssetId>) {
-    dependencies.sort_by_key(AssetId::uuid);
+    dependencies.sort_by_key(AssetId::value);
     dependencies.dedup();
 }
 

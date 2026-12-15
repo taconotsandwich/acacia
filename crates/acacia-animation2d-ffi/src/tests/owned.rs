@@ -55,7 +55,7 @@ fn scene() -> Scene {
     let Ok(world) = InstalledWorld::install(world, |world| world) else {
         panic!("a world is already bound on this thread");
     };
-    let clip = *AssetId::new().uuid().as_bytes();
+    let clip = *AssetId::new().value().as_bytes();
     Scene { world, entity, clip }
 }
 

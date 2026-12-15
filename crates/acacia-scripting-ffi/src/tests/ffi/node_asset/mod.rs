@@ -75,7 +75,7 @@ fn load_handle(world: &mut World, toml: &str) -> u64 {
     assert_eq!(loaded.state(), AssetState::Loaded);
     world.insert_resource(server);
     enter_world(world, |_| {
-        let handle = acacia_node_asset_load_ref(Some(id.uuid().as_bytes()));
+        let handle = acacia_node_asset_load_ref(Some(id.value().as_bytes()));
         assert_ne!(handle, 0);
         handle
     })
@@ -143,7 +143,7 @@ fn node_asset_load_ref_uses_asset_server_handle() {
 
     world.insert_resource(server);
     enter_world(&mut world, |_| {
-        let handle = acacia_node_asset_load_ref(Some(id.uuid().as_bytes()));
+        let handle = acacia_node_asset_load_ref(Some(id.value().as_bytes()));
         assert_ne!(handle, 0);
         assert_eq!(
             crate::ffi::asset::acacia_asset_handle_state(handle),
@@ -174,7 +174,7 @@ fn node_asset_instantiate_uses_loaded_node_asset() {
 
     world.insert_resource(server);
     let entity = enter_world(&mut world, |_| {
-        let handle = acacia_node_asset_load_ref(Some(id.uuid().as_bytes()));
+        let handle = acacia_node_asset_load_ref(Some(id.value().as_bytes()));
         assert_ne!(handle, 0);
 
         let transform = FfiTransform3D {
@@ -196,7 +196,7 @@ fn node_asset_instantiate_uses_loaded_node_asset() {
     let entity = acacia_core::Entity::from(entity);
     let source = world.get_component::<acacia_node::NodeInstanceSource>(entity).unwrap();
     assert_eq!(source.asset_id, Some(id));
-    assert_ne!(id.uuid(), asset_id);
+    assert_ne!(id.value(), asset_id);
     assert_eq!(source.source_node, node_id);
     assert_eq!(source.instance_root, entity);
 }

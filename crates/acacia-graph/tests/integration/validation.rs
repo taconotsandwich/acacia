@@ -18,7 +18,7 @@ fn has_code(diagnostics: &acacia_graph::GraphDiagnostics, code: &str) -> bool {
 #[test]
 fn ids_are_unique_across_element_kinds() {
     let mut graph = fixture_graph();
-    graph.edges[0].id = EdgeId::from_uuid(graph.nodes[0].id.uuid());
+    graph.edges[0].id = EdgeId::from_uuid(graph.nodes[0].id.value());
     let diagnostics = validate_core(&graph);
     assert!(has_code(&diagnostics, "graph.duplicate_element_id"));
 }

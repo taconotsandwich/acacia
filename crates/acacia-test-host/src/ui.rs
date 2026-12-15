@@ -19,7 +19,7 @@ pub fn resolve(
                 .get(canvas)
                 .ok_or_else(|| TestFailure::assertion(format!("unknown UI canvas fixture alias: {canvas}")))?;
             world
-                .lookup_by_id(node.uuid())
+                .lookup_by_id(node.value())
                 .ok_or_else(|| TestFailure::assertion("UI canvas node is no longer alive"))?
         }
         UiTestCanvas::Window { window } => {

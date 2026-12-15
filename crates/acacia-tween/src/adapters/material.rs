@@ -9,10 +9,10 @@ use acacia_render3d::MaterialId;
 use acacia_value::{Value, ValueShape};
 
 fn binding(id: MaterialId, parameter: &str) -> Result<super::AdapterTarget, TweenError> {
-    if id.0.uuid().is_nil() || parameter.trim().is_empty() {
+    if id.0.value().is_nil() || parameter.trim().is_empty() {
         return Err(TweenError::MissingBinding);
     }
-    let bits = id.0.uuid().as_u128();
+    let bits = id.0.value().as_u128();
     Ok(super::AdapterTarget::Material {
         id_lo: bits as u64,
         id_hi: (bits >> 64) as u64,
@@ -100,7 +100,7 @@ impl MaterialTarget {
             Access::Builtin(t) => t.range(),
             Access::Authored(t) => t.range(),
         };
-        (0, self.id.0.uuid().as_u128(), offset, bytes)
+        (0, self.id.0.value().as_u128(), offset, bytes)
     }
 
     pub(super) fn prepare(&mut self, world: &mut World) -> Result<(), TweenError> {

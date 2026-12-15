@@ -128,7 +128,7 @@ impl Update for Ticker {
         UPDATE_COUNT.fetch_add(1, Ordering::SeqCst);
         store(
             &TICKER_SUMMARY,
-            format!("{}|{}|{}|{}", self.speed, self.label, self.target.uuid(), self.ticks),
+            format!("{}|{}|{}|{}", self.speed, self.label, self.target.value(), self.ticks),
         );
         // The declared resource read, through the host's name-keyed accessor.
         let bits = match cx.resource::<TimeResource>() {
@@ -179,7 +179,7 @@ impl Update for Trail {
         let targets = self
             .targets
             .iter()
-            .map(|target| target.uuid().to_string())
+            .map(|target| target.value().to_string())
             .collect::<Vec<_>>()
             .join(",");
         store(&TRAIL_SUMMARY, format!("{:?}|{:?}|{targets}", self.weights, self.tags));

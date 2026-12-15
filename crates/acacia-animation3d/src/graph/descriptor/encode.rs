@@ -53,7 +53,7 @@ impl GraphWriter {
     }
 
     fn write_asset_id(&mut self, asset_id: AssetId) {
-        self.bytes.extend_from_slice(asset_id.uuid().as_bytes());
+        self.bytes.extend_from_slice(asset_id.value().as_bytes());
     }
 }
 

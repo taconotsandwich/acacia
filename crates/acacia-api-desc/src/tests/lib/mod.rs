@@ -37,11 +37,11 @@ fn descriptor_id_is_deterministic_from_key() {
 fn descriptor_and_field_ids_are_the_v5_uuids_of_their_keys() {
     let key = DescriptorKey::new("acacia.core.Transform3D").unwrap();
     let id = key.descriptor_id();
-    assert_eq!(id.uuid().to_string(), "2a503123-ff32-5521-8cf3-bd1336776107");
+    assert_eq!(id.value().to_string(), "2a503123-ff32-5521-8cf3-bd1336776107");
     assert_eq!(id.to_string(), "2a503123-ff32-5521-8cf3-bd1336776107");
 
     let field = FieldId::from_component_field(&key, "position");
-    assert_eq!(field.uuid().to_string(), "9f87f1d8-c347-5441-9e75-ecc0b8c84c91");
+    assert_eq!(field.value().to_string(), "9f87f1d8-c347-5441-9e75-ecc0b8c84c91");
     assert_eq!(field.to_string(), "9f87f1d8-c347-5441-9e75-ecc0b8c84c91");
     assert_eq!(field.to_string().parse::<FieldId>().unwrap(), field);
 }

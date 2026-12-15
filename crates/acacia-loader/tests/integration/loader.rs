@@ -376,8 +376,8 @@ fn toml_and_binary_catalog_agree() {
 
         let mut b_ids: Vec<AssetId> = b_entries.iter().map(|e| e.asset_id).collect();
         let mut t_ids: Vec<AssetId> = t_entries.iter().map(|e| e.asset_id).collect();
-        b_ids.sort_by_key(|id| id.uuid());
-        t_ids.sort_by_key(|id| id.uuid());
+        b_ids.sort_by_key(|id| id.value());
+        t_ids.sort_by_key(|id| id.value());
         assert_eq!(b_ids, t_ids, "label '{}' ids mismatch", label);
     }
 

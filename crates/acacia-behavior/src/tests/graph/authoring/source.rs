@@ -77,7 +77,7 @@ fn running(graph: BehaviorGraph) -> BehaviorVm {
 }
 
 fn id(node: NodeId) -> u128 {
-    node.uuid().as_u128()
+    node.value().as_u128()
 }
 
 #[test]
@@ -88,7 +88,7 @@ fn a_compiled_graph_names_the_document_and_revision_it_came_from() {
     let graph = loaded(&settled.author);
     let source = graph.source().expect("an authored graph has a source");
 
-    assert_eq!(source.graph(), document.id.uuid().as_u128());
+    assert_eq!(source.graph(), document.id.value().as_u128());
     assert_eq!(Some(source.revision()), authored_revision(document));
     assert_ne!(source.revision(), 0);
     let gameplay = graph.region_id("Gameplay").expect("the gameplay region");

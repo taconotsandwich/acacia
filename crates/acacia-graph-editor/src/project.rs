@@ -64,7 +64,7 @@ pub(crate) fn commit_graph_edit_journaled(
 ) -> Result<GraphEditCommit, GraphAuthoringError> {
     let mut source = None;
     let edit = AssetDocumentEdit {
-        transaction_id: acacia_editor::EditorTransactionId::from_uuid(transaction.uuid()),
+        transaction_id: acacia_editor::EditorTransactionId::from_uuid(transaction.value()),
         label,
         source: "graph",
     };

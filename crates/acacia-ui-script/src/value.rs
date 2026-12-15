@@ -71,7 +71,7 @@ pub(super) fn wire_value(value: &UiBindingValue, arena: &mut UiMessageArena) -> 
         UiBindingValue::Value(Value::Int(value)) => UiValue::integer(*value),
         UiBindingValue::Value(Value::Float(value)) => UiValue::number(*value),
         UiBindingValue::Value(Value::String(text)) => UiValue::text(arena.push_str(text)),
-        UiBindingValue::Value(Value::Asset(id)) => UiValue::asset(id.uuid().into_bytes()),
+        UiBindingValue::Value(Value::Asset(id)) => UiValue::asset(id.value().into_bytes()),
         UiBindingValue::Value(_) => UiValue::none(),
         UiBindingValue::CollectionKey(key) => UiValue::new(UiValueData::CollectionKey(collection_key(key, arena))),
         UiBindingValue::CollectionKeys(keys) => {

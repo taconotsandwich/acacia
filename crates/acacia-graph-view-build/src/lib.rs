@@ -138,18 +138,18 @@ fn payload_from_snapshot(snapshot: &GraphViewSnapshot) -> RawGraphView {
             let mut ports = node.ports.iter().collect::<Vec<_>>();
             ports.sort_by_key(|port| (port.order, port.id));
             RawGraphViewNode {
-                id: node.id.uuid().into_bytes(),
+                id: node.id.value().into_bytes(),
                 descriptor: descriptor_payload(&node.descriptor),
                 category: node.category.clone(),
                 icon: node.icon.clone(),
                 summary: node.summary.clone(),
                 position: node.position,
                 size: node.size,
-                parent: node.parent.map(|parent| parent.uuid().into_bytes()),
+                parent: node.parent.map(|parent| parent.value().into_bytes()),
                 ports: ports
                     .into_iter()
                     .map(|port| RawGraphViewPort {
-                        id: port.id.uuid().into_bytes(),
+                        id: port.id.value().into_bytes(),
                         descriptor: descriptor_payload(&port.descriptor),
                         data_type: descriptor_payload(&port.data_type),
                         direction: port.direction,
@@ -167,7 +167,7 @@ fn payload_from_snapshot(snapshot: &GraphViewSnapshot) -> RawGraphView {
     let edges = edges
         .into_iter()
         .map(|edge| RawGraphViewEdge {
-            id: edge.id.uuid().into_bytes(),
+            id: edge.id.value().into_bytes(),
             descriptor: descriptor_payload(&edge.descriptor),
             from: endpoint_payload(edge.from),
             to: endpoint_payload(edge.to),
@@ -180,7 +180,7 @@ fn payload_from_snapshot(snapshot: &GraphViewSnapshot) -> RawGraphView {
     let variables = variables
         .into_iter()
         .map(|variable| RawGraphViewVariable {
-            id: variable.id.uuid().into_bytes(),
+            id: variable.id.value().into_bytes(),
             name: variable.name.clone(),
             data_type: descriptor_payload(&variable.data_type),
             scope: variable.scope,
@@ -197,10 +197,10 @@ fn payload_from_snapshot(snapshot: &GraphViewSnapshot) -> RawGraphView {
             let mut members = group.members.clone();
             members.sort_unstable();
             RawGraphViewGroup {
-                id: group.id.uuid().into_bytes(),
+                id: group.id.value().into_bytes(),
                 title: group.title.clone(),
                 bounds: group.bounds,
-                members: members.into_iter().map(|member| member.uuid().into_bytes()).collect(),
+                members: members.into_iter().map(|member| member.value().into_bytes()).collect(),
             }
         })
         .collect();
@@ -210,7 +210,7 @@ fn payload_from_snapshot(snapshot: &GraphViewSnapshot) -> RawGraphView {
     let notes = notes
         .into_iter()
         .map(|note| RawGraphViewNote {
-            id: note.id.uuid().into_bytes(),
+            id: note.id.value().into_bytes(),
             title: note.title.clone(),
             text: note.text.clone(),
             position: note.position,
@@ -219,7 +219,7 @@ fn payload_from_snapshot(snapshot: &GraphViewSnapshot) -> RawGraphView {
         .collect();
 
     RawGraphView {
-        graph_id: snapshot.graph_id.uuid().into_bytes(),
+        graph_id: snapshot.graph_id.value().into_bytes(),
         domain: descriptor_payload(&snapshot.domain),
         domain_version: snapshot.domain_version,
         title: snapshot.title.clone(),
@@ -241,7 +241,7 @@ fn descriptor_payload(descriptor: &GraphViewDescriptorSnapshot) -> RawGraphViewD
 
 fn endpoint_payload(endpoint: GraphViewEndpointSnapshot) -> RawGraphViewEndpoint {
     RawGraphViewEndpoint {
-        node: endpoint.node.uuid().into_bytes(),
-        port: endpoint.port.map(|port| port.uuid().into_bytes()),
+        node: endpoint.node.value().into_bytes(),
+        port: endpoint.port.map(|port| port.value().into_bytes()),
     }
 }

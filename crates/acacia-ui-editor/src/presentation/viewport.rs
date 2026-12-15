@@ -96,7 +96,7 @@ fn ui_document_preview_world(
         .id
         .parse::<AssetId>()
         .map_err(|err| format!("UIDocument asset id '{}' is invalid: {err}", asset.id))?;
-    let canvas_id = AssetId::from_stable_name("acacia://editor/viewport/ui-preview/canvas").uuid();
+    let canvas_id = AssetId::from_stable_name("acacia://editor/viewport/ui-preview/canvas").value();
     #[cfg(feature = "rendering2d")]
     let (camera_node, placement_node) = (
         matches!(
@@ -210,7 +210,7 @@ fn ui_document_preview_world(
 
     Ok(NodeFile {
         header: NodeHeader {
-            id: AssetId::from_stable_name("acacia://editor/viewport/ui-preview/header").uuid(),
+            id: AssetId::from_stable_name("acacia://editor/viewport/ui-preview/header").value(),
             name: format!("{} UI Preview", asset.name),
             format_version: acacia_node::NODE_FILE_FORMAT,
             settings: NodeSettings::default(),
@@ -231,7 +231,7 @@ fn ui_preview_camera_node() -> NodeData {
     let mut components = acacia_binary::Table::new();
     components.insert("Camera2D".to_string(), acacia_binary::Value::Table(camera));
     NodeData {
-        id: AssetId::from_stable_name("acacia://editor/viewport/ui-preview/camera2d").uuid(),
+        id: AssetId::from_stable_name("acacia://editor/viewport/ui-preview/camera2d").value(),
         name: "UIPreviewCamera2D".into(),
         order: 0,
         parent: None,
@@ -249,7 +249,7 @@ fn ui_preview_camera_node() -> NodeData {
 #[cfg(feature = "rendering2d")]
 fn ui_preview_world_placement_node() -> NodeData {
     NodeData {
-        id: AssetId::from_stable_name("acacia://editor/viewport/ui-preview/world-placement2d").uuid(),
+        id: AssetId::from_stable_name("acacia://editor/viewport/ui-preview/world-placement2d").value(),
         name: "UIPreviewPlacement2D".into(),
         order: 0,
         parent: None,

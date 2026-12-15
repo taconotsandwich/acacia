@@ -417,7 +417,7 @@ fn a_behavior_graph_is_authored_saved_reopened_and_run() {
     assert_eq!(tasks[0].0, "game.strike");
     let config = tasks[0].1.as_deref().expect("a typed task carries its config");
     assert!(config.windows(3).any(|window| window == b"hit"));
-    assert!(config.windows(16).any(|window| window == linked.uuid().as_bytes()));
+    assert!(config.windows(16).any(|window| window == linked.value().as_bytes()));
     // The method task keeps its place behind it, without a config.
     let method = vm
         .graph()

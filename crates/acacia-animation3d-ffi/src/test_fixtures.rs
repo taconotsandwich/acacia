@@ -192,7 +192,7 @@ fn load_asset<T: Asset>(extension: &str, bytes: &[u8], out_id: IdOut<'_>) -> boo
     if loaded.flatten() != Some(true) {
         return false;
     }
-    out_id.write(*id.uuid().as_bytes());
+    out_id.write(*id.value().as_bytes());
     true
 }
 
@@ -240,7 +240,7 @@ pub unsafe extern "C" fn acacia_test_animation_catalog_unloadable(
         if cataloged.flatten().is_none() {
             return false;
         }
-        out_id.write(*id.uuid().as_bytes());
+        out_id.write(*id.value().as_bytes());
         true
     })
 }

@@ -68,7 +68,7 @@ fn semantic_locator_checks_real_state_and_click_uses_production_pointer_routing(
     let (_project, mut backend) = start("WaitingCase", 10, &["acacia-script-rs"]);
     backend.test_session(TestSessionRequest::Advance).unwrap();
     let aliases = backend.test_fixture_aliases().unwrap().clone();
-    let node = aliases["TestRoot"].uuid();
+    let node = aliases["TestRoot"].value();
     let manifest = acacia_ui_compiler::assemble_authoring_manifest(&[]).unwrap();
     let document = acacia_ui_compiler::compile_ui_document(
         "test.html",

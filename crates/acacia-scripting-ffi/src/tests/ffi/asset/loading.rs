@@ -75,7 +75,7 @@ fn asset_load_ref_empty_id_returns_invalid() {
 #[test]
 fn asset_load_ref_no_world_returns_error() {
     let id = AssetId::new();
-    let (status, _) = out_value(|out| acacia_asset_load_ref(Some(id.uuid().as_bytes()), out));
+    let (status, _) = out_value(|out| acacia_asset_load_ref(Some(id.value().as_bytes()), out));
     assert_eq!(status, StatusCode::InternalError);
 }
 
@@ -84,7 +84,7 @@ fn asset_reload_ref_negative_len_returns_invalid() {
     let id = AssetId::new();
     let data = b"after";
     // SAFETY: the export rejects the negative length before reading `data`.
-    let status = unsafe { acacia_asset_reload_ref(Some(id.uuid().as_bytes()), data.as_ptr(), -1) };
+    let status = unsafe { acacia_asset_reload_ref(Some(id.value().as_bytes()), data.as_ptr(), -1) };
     assert_eq!(status, StatusCode::InvalidArgument);
 }
 
@@ -98,7 +98,7 @@ fn asset_reload_ref_null_id_returns_invalid() {
 
 #[test]
 fn asset_reload_ref_no_world_returns_error() {
-    let id = *AssetId::new().uuid().as_bytes();
+    let id = *AssetId::new().value().as_bytes();
     let data = b"after";
     // SAFETY: `data` is a live slice of `data.len()` bytes.
     let status = unsafe { acacia_asset_reload_ref(Some(&id), data.as_ptr(), data.len() as i32) };

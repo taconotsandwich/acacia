@@ -250,7 +250,7 @@ fn validate_unique_inputs(request: &ProjectMaterialCompileRequest<'_>) -> Result
     let mut asset_ids = BTreeSet::new();
     let mut shader_paths = BTreeSet::new();
     for shader in request.shaders {
-        if !asset_ids.insert(shader.asset_id.uuid()) {
+        if !asset_ids.insert(shader.asset_id.value()) {
             return Err(ShaderLibraryBuildError::Other(format!(
                 "project shader asset id '{}' is duplicated",
                 shader.asset_id
@@ -264,7 +264,7 @@ fn validate_unique_inputs(request: &ProjectMaterialCompileRequest<'_>) -> Result
         }
     }
     for material in request.material_shaders {
-        if !asset_ids.insert(material.asset_id.uuid()) {
+        if !asset_ids.insert(material.asset_id.value()) {
             return Err(ShaderLibraryBuildError::Other(format!(
                 "project material shader asset id '{}' is duplicated",
                 material.asset_id
@@ -272,7 +272,7 @@ fn validate_unique_inputs(request: &ProjectMaterialCompileRequest<'_>) -> Result
         }
     }
     for instance in request.material_instances {
-        if !asset_ids.insert(instance.asset_id.uuid()) {
+        if !asset_ids.insert(instance.asset_id.value()) {
             return Err(ShaderLibraryBuildError::Other(format!(
                 "project material instance asset id '{}' is duplicated",
                 instance.asset_id
@@ -307,8 +307,8 @@ fn compute_stamp(
     let mut sorted_inputs: Vec<(AssetId, &str, [u8; 32])> = inputs.to_vec();
     sorted_inputs.sort_by(|left, right| {
         left.0
-            .uuid()
-            .cmp(&right.0.uuid())
+            .value()
+            .cmp(&right.0.value())
             .then_with(|| left.1.cmp(right.1))
             .then_with(|| left.2.cmp(&right.2))
     });

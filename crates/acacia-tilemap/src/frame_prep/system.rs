@@ -287,7 +287,7 @@ pub(crate) fn prepare_tilemap_frame(world: &mut World, camera: Option<&RenderCam
             scratch.atlas_ids.push(atlas_id);
         }
     }
-    scratch.atlas_ids.sort_by_key(|id| id.uuid());
+    scratch.atlas_ids.sort_by_key(|id| id.value());
     scratch.atlas_ids.dedup();
 
     let mut prep_cache = world.remove_resource::<TilemapFramePrepCache>().unwrap_or_default();

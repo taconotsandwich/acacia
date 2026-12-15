@@ -53,7 +53,7 @@ pub extern "C" fn acacia_data_load_ref(asset_id_ptr: IdIn<'_>) -> StatusCode {
 
 /// Fetch a catalog `.acaciadata` payload and load it under the id's UUID text.
 pub(super) fn load_by_id(asset_id: AssetId) -> StatusCode {
-    let id_string = asset_id.uuid().to_string();
+    let id_string = asset_id.value().to_string();
     let payload =
         match read_resource_optional::<acacia_loader::AssetServer, _>(|server| server.fetch_raw_bytes(asset_id)) {
             Some(Some(Ok(bytes))) => bytes,

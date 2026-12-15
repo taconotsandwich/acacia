@@ -78,7 +78,7 @@ impl<H: ControlHost> AudioBanks<H> {
             };
             registry.mark_used(asset, bank);
         }
-        let value = registry.assets[asset.uuid().as_bytes()].value.clone();
+        let value = registry.assets[asset.value().as_bytes()].value.clone();
         drop(registry);
         Some(value.typed())
     }
@@ -103,7 +103,7 @@ impl<H: ControlHost> AudioBanks<H> {
             .get(name)
             .ok_or_else(|| invalid("unknown bank asset"))?
             .id;
-        let value = registry.assets[asset.uuid().as_bytes()].value.clone();
+        let value = registry.assets[asset.value().as_bytes()].value.clone();
         let used = registry.touch();
         registry.banks.get_mut(&id).expect("validated bank").last_used = used;
         Ok(value)
@@ -119,7 +119,7 @@ impl<H: ControlHost> Registry<H> {
     ) -> Result<(), AudioError> {
         self.bank(id)?.can_insert(name)?;
         let identity = asset.id();
-        let key = *identity.uuid().as_bytes();
+        let key = *identity.value().as_bytes();
         if let Some(resident) = self.assets.get(&key) {
             if !resident.value.same_version(&asset) {
                 return Err(invalid("another version of this asset identity is resident"));
@@ -163,7 +163,7 @@ impl<H: ControlHost> Registry<H> {
             self.banks.get_mut(&id).expect("resolved bank").last_used = used;
         } else {
             let Registry { banks, assets, .. } = self;
-            for (&id, _) in assets[asset.uuid().as_bytes()].owners.iter() {
+            for (&id, _) in assets[asset.value().as_bytes()].owners.iter() {
                 banks.get_mut(&id).expect("resident asset owner").last_used = used;
             }
         }
@@ -179,11 +179,11 @@ impl<H: ControlHost> Registry<H> {
     fn release_asset(&mut self, id: AudioBankId, asset: AssetId) {
         let resident = self
             .assets
-            .get_mut(asset.uuid().as_bytes())
+            .get_mut(asset.value().as_bytes())
             .expect("bank retains its assets");
         assert!(resident.owners.remove(&id).is_some(), "bank owns its asset");
         if resident.owners.is_empty() {
-            self.assets.remove(asset.uuid().as_bytes());
+            self.assets.remove(asset.value().as_bytes());
         }
     }
 
@@ -204,6 +204,8 @@ impl<H: ControlHost> Registry<H> {
             })());
         }
         let id = reference.parse::<AssetId>().ok()?;
-        self.assets.contains_key(id.uuid().as_bytes()).then_some(Ok((id, None)))
+        self.assets
+            .contains_key(id.value().as_bytes())
+            .then_some(Ok((id, None)))
     }
 }

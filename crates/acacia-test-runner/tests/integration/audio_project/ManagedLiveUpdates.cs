@@ -29,9 +29,9 @@ internal static class ManagedLiveUpdates
                 ?? throw new InvalidOperationException($"Graph voice {voice.Id} missing from inspection: {string.Join(',', snapshot.Voices.Select(item => item.Id))}");
             ulong graph = inspected.GraphId
                 ?? throw new InvalidOperationException("Graph identity was not inspected");
-            Expect.Equal(2, snapshot.BankAssets.Count(item => item.Bank == bank.Id));
-            var asset = snapshot.BankAssets.SingleOrDefault(item => item.Bank == bank.Id && item.Name == "new")
-                ?? throw new InvalidOperationException($"New clip missing from bank {bank.Id}");
+            Expect.Equal(2, snapshot.BankAssets.Count(item => item.Bank == bank.Value));
+            var asset = snapshot.BankAssets.SingleOrDefault(item => item.Bank == bank.Value && item.Name == "new")
+                ?? throw new InvalidOperationException($"New clip missing from bank {bank.Value}");
             Expect.Equal(newClip.Ref.Id, asset.Id);
             Expect.Equal(AudioBankAssetKind.Clip, asset.Kind);
             Expect.Equal("new", asset.Name);

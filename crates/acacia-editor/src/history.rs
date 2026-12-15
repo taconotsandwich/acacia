@@ -25,7 +25,7 @@ impl EditorTransactionId {
         Self(uuid)
     }
 
-    pub fn as_uuid(self) -> Uuid {
+    pub fn value(self) -> Uuid {
         self.0
     }
 }

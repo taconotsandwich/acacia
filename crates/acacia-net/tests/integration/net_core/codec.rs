@@ -207,7 +207,7 @@ fn engine_reference_types_encode_to_the_shared_fixture() {
     // big-endian UUID behind its length; a color is four little-endian f32s.
     assert_eq!(&expected[..8], &[0x01, 0x2A, 0x00, 0x02, 0x01, 0xAC, 0x02, 0x00]);
     assert_eq!(expected[8], 0x10);
-    assert_eq!(&expected[9..25], icon.uuid().as_bytes());
+    assert_eq!(&expected[9..25], icon.value().as_bytes());
     assert_eq!(expected[25], 0x10);
     assert_eq!(&expected[26..42], &[0; 16]);
     let tint_start = 42 + 1 + 17;

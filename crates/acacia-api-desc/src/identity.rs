@@ -126,7 +126,7 @@ impl DescriptorId {
         Self(uuid)
     }
 
-    pub fn uuid(self) -> Uuid {
+    pub fn value(self) -> Uuid {
         self.0
     }
 }
@@ -167,7 +167,7 @@ impl FieldId {
         Self(uuid)
     }
 
-    pub fn uuid(self) -> Uuid {
+    pub fn value(self) -> Uuid {
         self.0
     }
 }

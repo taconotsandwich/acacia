@@ -66,7 +66,7 @@ pub fn frame_thumbnail_camera(min: [f32; 3], max: [f32; 3]) -> ThumbnailCameraFr
 }
 
 /// A deterministic node id for a thumbnail world, so each reload cleanly replaces
-/// the previous one. Returns an [`AssetId`] (its `.uuid()` fills the `NodeData`
+/// the previous one. Returns an [`AssetId`] (its `.value()` fills the `NodeData`
 /// id/parent fields) to avoid naming the `uuid` crate, which the shell pulls in
 /// only as a dev-dependency.
 fn thumbnail_node_id(suffix: &str) -> AssetId {
@@ -111,10 +111,10 @@ pub fn thumbnail_camera_node(parent: AssetId, min: [f32; 3], max: [f32; 3]) -> N
     let mut components = acacia_binary::Table::new();
     components.insert("Camera3D".to_string(), acacia_binary::Value::Table(camera));
     NodeData {
-        id: thumbnail_node_id("camera").uuid(),
+        id: thumbnail_node_id("camera").value(),
         name: "ModelThumbnailCamera".into(),
         order: 3,
-        parent: Some(parent.uuid()),
+        parent: Some(parent.value()),
         dimension: Some("3d".into()),
         transform_3d: Some(framing.transform),
         transform_2d: None,
@@ -150,10 +150,10 @@ pub fn thumbnail_light_node(parent: AssetId) -> NodeData {
     components.insert("DirectionalLight3D".to_string(), acacia_binary::Value::Table(light));
     let rotation = Quat::from_rotation_y(THUMBNAIL_CAMERA_YAW) * Quat::from_rotation_x(THUMBNAIL_CAMERA_PITCH + 0.3);
     NodeData {
-        id: thumbnail_node_id("light").uuid(),
+        id: thumbnail_node_id("light").value(),
         name: "ModelThumbnailLight".into(),
         order: 2,
-        parent: Some(parent.uuid()),
+        parent: Some(parent.value()),
         dimension: Some("3d".into()),
         transform_3d: Some(TransformData3D {
             position: [0.0, 0.0, 0.0],
@@ -178,7 +178,7 @@ pub fn thumbnail_preview_world(instance_path: &str, bounds: Option<([f32; 3], [f
     let root_id = thumbnail_node_id("root");
     let mut nodes = vec![
         NodeData {
-            id: root_id.uuid(),
+            id: root_id.value(),
             name: "ModelThumbnailRoot".into(),
             order: 0,
             parent: None,
@@ -192,10 +192,10 @@ pub fn thumbnail_preview_world(instance_path: &str, bounds: Option<([f32; 3], [f
             overrides: None,
         },
         NodeData {
-            id: thumbnail_node_id("model").uuid(),
+            id: thumbnail_node_id("model").value(),
             name: "ModelThumbnail".into(),
             order: 1,
-            parent: Some(root_id.uuid()),
+            parent: Some(root_id.value()),
             dimension: Some("3d".into()),
             transform_3d: Some(TransformData3D::default()),
             transform_2d: None,
@@ -212,7 +212,7 @@ pub fn thumbnail_preview_world(instance_path: &str, bounds: Option<([f32; 3], [f
     }
     NodeFile {
         header: NodeHeader {
-            id: thumbnail_node_id("header").uuid(),
+            id: thumbnail_node_id("header").value(),
             name: "Model Thumbnail".to_string(),
             format_version: acacia_node::NODE_FILE_FORMAT,
             settings: NodeSettings::default(),

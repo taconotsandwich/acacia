@@ -111,7 +111,7 @@ impl InspectionProvider for UiInspectionProvider {
             let context = UiCanvasSnapshotContext {
                 sort_layer,
                 sort_order,
-                document_asset: document_asset_id.map(|id| id.uuid()),
+                document_asset: document_asset_id.map(|id| id.value()),
                 document_path,
                 pressed_node: recorder.pressed_by_canvas.get(&entity).copied(),
             };

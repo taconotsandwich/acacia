@@ -19,7 +19,7 @@ pub struct FfiDecal {
 impl From<Decal> for FfiDecal {
     fn from(decal: Decal) -> Self {
         FfiDecal {
-            material: *decal.material.uuid().as_bytes(),
+            material: *decal.material.value().as_bytes(),
             priority: decal.priority,
             layer_mask: decal.layer_mask,
             channels: decal.channels.bits(),

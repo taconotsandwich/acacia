@@ -123,7 +123,7 @@ fn canvas_add_loads_document_through_asset_server() {
     enter_world(&mut world, |scope| {
         let canvas_entity = scope.with_mut(|world| world.spawn());
         let mut data = default_ffi_canvas();
-        data.document_id = *document_id.uuid().as_bytes();
+        data.document_id = *document_id.value().as_bytes();
 
         let status = acacia_ui_canvas_add(FfiEntity::from(canvas_entity), Some(&data));
         assert_eq!(status, StatusCode::Ok);
@@ -316,7 +316,7 @@ fn action_app() -> (acacia_app::App, acacia_core::Entity) {
 
     let canvas = app.world.spawn();
     let mut data = default_ffi_canvas();
-    data.document_id = *document_id.uuid().as_bytes();
+    data.document_id = *document_id.value().as_bytes();
     enter_world(&mut app.world, |_| {
         assert_eq!(
             acacia_ui_canvas_add(FfiEntity::from(canvas), Some(&data)),

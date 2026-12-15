@@ -114,7 +114,7 @@ fn resolve_prompt_entry(
                 .display_name(dev, path)
                 .map(|c| c.into_owned())
                 .unwrap_or_else(|| fallback_control_name(path)),
-            input.providers.glyph(dev, path).map(|id| *id.uuid().as_bytes()),
+            input.providers.glyph(dev, path).map(|id| *id.value().as_bytes()),
         ),
         (None, Some(path)) => (fallback_control_name(path), None),
         _ => (String::new(), None),
