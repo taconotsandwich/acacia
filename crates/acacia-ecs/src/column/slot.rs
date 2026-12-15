@@ -76,6 +76,10 @@ impl<'a> ComponentSlot<'a> {
         self.column.get(self.row)
     }
 
+    pub fn any(self) -> Option<&'a dyn Any> {
+        self.column.row_any(self.row)
+    }
+
     /// Shared typed reference when the column stores `T` values; `None` when
     /// it stores another type or byte rows.
     pub fn typed<T: 'static>(self) -> Option<&'a T> {

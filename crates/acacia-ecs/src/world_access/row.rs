@@ -54,6 +54,10 @@ impl<'w> ComponentRow<'w> {
             project(ComponentSlot::new(column.get(), row))
         })
     }
+
+    pub fn any(&self) -> Option<&dyn Any> {
+        self.column.get().row_any(self.row)
+    }
 }
 
 /// An exclusive borrow of one entity's component row, holding the column's
@@ -99,6 +103,13 @@ impl<'w> WorldAccess<'w> {
     pub fn component_row_by_id(&self, entity: Entity, type_id: ComponentTypeId) -> Option<ComponentRow<'w>> {
         #[cfg(debug_assertions)]
         assert_component_read(type_id);
+        self.component_row_by_id_unasserted(entity, type_id)
+    }
+
+    /// [`component_row_by_id`](Self::component_row_by_id) without the debug
+    /// access assertion, for a boundary whose declaration is enforced one
+    /// level up rather than by the ecs `Access` of the running node.
+    pub fn component_row_by_id_unasserted(&self, entity: Entity, type_id: ComponentTypeId) -> Option<ComponentRow<'w>> {
         let (archetype_id, row) = self.world.entity_location(entity)?;
         let table = self.world.archetypes().get(archetype_id);
         Some(ComponentRow::new(table.get_owned_column(type_id)?, row))

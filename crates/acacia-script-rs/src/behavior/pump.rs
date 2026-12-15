@@ -3,7 +3,7 @@ use super::effects::DeferredEffects;
 use super::store::{BehaviorFault, BehaviorStatus, BehaviorTask, Behaviors, WaitRecord};
 use super::system::{declared_entries, node_access, run_declared};
 use super::world::WorldService;
-use super::{BehaviorStep, batch};
+use super::{BehaviorStep, WaitCondition, batch};
 use crate::invoke::FrameTiming;
 use crate::{NativeScriptRegistry, ScriptSeams};
 use acacia_ecs::{ComponentTypeId, Entity, World, WorldAccess};
@@ -138,9 +138,19 @@ fn run_task(
             return Ok(());
         }
         if !world.is_active(entity) || !world.view().world().is_instance_enabled_by_id(entity, task.owner, 0) {
-            task.ready = true;
+            task.ready = task.wait.is_none();
             report.paused += 1;
             return Ok(());
+        }
+        if let Some(wait) = &mut task.wait
+            && let WaitCondition::Predicate(predicate) = &wait.condition
+        {
+            if !world.check_predicate(entity, task.owner, predicate, timing, seams)? {
+                wait.last_frame = tick.frame;
+                task.ready = false;
+                return Ok(());
+            }
+            task.wait = None;
         }
         let thunk = registry
             .iter()
@@ -154,6 +164,17 @@ fn run_task(
             BehaviorStep::Complete => {
                 task.handle.complete();
                 return Ok(());
+            }
+            BehaviorStep::Wait(WaitCondition::Predicate(predicate)) => {
+                if world.check_predicate(entity, task.owner, &predicate, timing, seams)? {
+                    task.ready = true;
+                    if barrier {
+                        return Ok(());
+                    }
+                } else {
+                    task.wait = Some(WaitRecord::new(WaitCondition::Predicate(predicate), tick));
+                    return Ok(());
+                }
             }
             BehaviorStep::Wait(condition) => {
                 task.wait = Some(WaitRecord::new(condition, tick));

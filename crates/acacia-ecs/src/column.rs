@@ -39,6 +39,10 @@ pub(crate) trait ComponentColumn: sealed::Sealed + Send + Sync {
     fn get(&self, index: usize) -> *const u8;
     fn get_mut(&mut self, index: usize) -> *mut u8;
 
+    fn row_any(&self, _index: usize) -> Option<&dyn Any> {
+        None
+    }
+
     fn row_any_mut(&mut self, _index: usize) -> Option<&mut dyn Any> {
         None
     }
@@ -152,6 +156,10 @@ impl<T: Send + Sync + 'static> ComponentColumn for TypedColumn<T> {
 
     fn swap_remove(&mut self, index: usize) {
         drop(self.values.swap_remove(index));
+    }
+
+    fn row_any(&self, index: usize) -> Option<&dyn Any> {
+        self.values.get(index).map(|value| value as &dyn Any)
     }
 
     fn row_any_mut(&mut self, index: usize) -> Option<&mut dyn Any> {
