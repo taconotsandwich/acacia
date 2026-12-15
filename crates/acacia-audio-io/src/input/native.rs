@@ -263,7 +263,8 @@ fn select_device(
     options: &AudioInputOptions,
     sample_rate: u32,
 ) -> Result<(cpal::Device, DeviceFormat, cpal::StreamConfig, cpal::SampleFormat), AudioError> {
-    let host = acacia_audio_mixer::backend::host_for(None, options.device.as_deref()).map_err(AudioError::Device)?;
+    let host = acacia_audio_mixer::backend::host_for(None, options.device.as_deref())
+        .map_err(|error| AudioError::Device(error.to_string()))?;
     let device = crate::devices::find_native_device(&host, crate::AudioDeviceKind::Input, options.device.as_deref())
         .map_err(AudioError::Device)?;
     let id = device.id().map(|id| id.to_string()).map_err(device_error)?;

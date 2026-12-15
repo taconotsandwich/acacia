@@ -10,24 +10,23 @@ fn device_namespace_controls_host_selection_and_rejects_mismatch() {
     assert_eq!(host_for(None, Some(&device)).unwrap().id(), default);
     assert_eq!(host_for(Some(backend), None).unwrap().id(), default);
     let other = AudioBackend::ALL.into_iter().find(|value| *value != backend).unwrap();
-    assert!(
-        host_for(Some(other), Some(&device))
-            .err()
-            .unwrap()
-            .contains("selected backend")
-    );
-    assert!(host_for(None, Some("unknown:device")).is_err());
+    assert!(matches!(
+        host_for(Some(other), Some(&device)),
+        Err(AudioBackendError::InvalidDevice(_))
+    ));
+    assert!(matches!(
+        host_for(None, Some("unknown:device")),
+        Err(AudioBackendError::InvalidDeviceId { .. })
+    ));
     assert_eq!(AudioBackend::from_device_id("alsa:"), None);
     let unavailable = AudioBackend::ALL
         .into_iter()
         .find(|value| value.host_id().is_none())
         .unwrap();
-    assert!(
-        host_for(Some(unavailable), None)
-            .err()
-            .unwrap()
-            .contains("not compiled")
-    );
+    assert!(matches!(
+        host_for(Some(unavailable), None),
+        Err(AudioBackendError::NotCompiled(value)) if value == unavailable
+    ));
 }
 
 #[test]
@@ -101,6 +100,6 @@ fn inventory_reports_build_support_separately_from_host_availability() {
 fn phase_capture_reports_its_output_only_capability() {
     for backend in [None, Some(AudioBackend::Phase)] {
         let error = host_for(backend, Some("phase:default")).err().unwrap();
-        assert!(error.contains("output only"), "{error}");
+        assert!(matches!(error, AudioBackendError::PhaseOutputOnly), "{error}");
     }
 }

@@ -40,7 +40,7 @@ fn startup_and_recovery_only_change_backend_when_explicitly_configured() {
             if requested.output_backend == Some(AudioBackend::CoreAudio) {
                 Ok(42)
             } else {
-                Err("framework unavailable".into())
+                Err("framework unavailable")
             }
         });
         let mut expected = vec![
@@ -53,9 +53,21 @@ fn startup_and_recovery_only_change_backend_when_explicitly_configured() {
             assert_eq!(value, 42);
             assert_eq!(selected.output_backend, Some(AudioBackend::CoreAudio));
             assert!(selected.output_device.is_none());
-            assert!(original_error.unwrap().contains("framework unavailable"));
+            assert_eq!(
+                original_error,
+                Some(OutputSelectionError::DefaultFailed {
+                    primary: "framework unavailable",
+                    default: "framework unavailable",
+                })
+            );
         } else {
-            assert!(output.is_err());
+            assert_eq!(
+                output.unwrap_err(),
+                OutputSelectionError::DefaultFailed {
+                    primary: "framework unavailable",
+                    default: "framework unavailable",
+                }
+            );
         }
         assert_eq!(attempts, expected);
     }
@@ -70,7 +82,7 @@ fn successful_outputs_and_invalid_selections_never_fall_back() {
     };
     let mut attempts = 0;
     let (output, selected, error) = config
-        .select_output(|_| {
+        .select_output::<_, &'static str>(|_| {
             attempts += 1;
             Ok(42)
         })
@@ -84,13 +96,14 @@ fn successful_outputs_and_invalid_selections_never_fall_back() {
         ..config
     };
     attempts = 0;
-    assert!(
+    assert_eq!(
         config
-            .select_output::<()>(|_| {
+            .select_output::<(), _>(|_| {
                 attempts += 1;
-                Err("wrong backend".into())
+                Err("wrong backend")
             })
-            .is_err()
+            .unwrap_err(),
+        OutputSelectionError::Primary("wrong backend")
     );
     assert_eq!(attempts, 1);
 }
@@ -103,20 +116,33 @@ fn failed_fallback_reports_all_attempts_and_never_retries_the_same_backend() {
         ..Default::default()
     };
     let mut attempts = 0;
-    assert!(
+    assert_eq!(
         config
-            .select_output::<()>(|_| {
+            .select_output::<(), _>(|_| {
                 attempts += 1;
-                Err("unavailable".into())
+                Err("unavailable")
             })
-            .is_err()
+            .unwrap_err(),
+        OutputSelectionError::Primary("unavailable")
     );
     assert_eq!(attempts, 1);
     config.output_fallback_backend = Some(AudioBackend::CoreAudio);
     let error = config
-        .select_output::<()>(|requested| Err(requested.output_backend.unwrap().id().into()))
+        .select_output::<(), _>(|requested| Err(requested.output_backend.unwrap().id()))
         .unwrap_err();
-    assert!(error.contains("phase") && error.contains("coreaudio"), "{error}");
+    assert_eq!(
+        error,
+        OutputSelectionError::FallbackFailed {
+            primary: "phase",
+            default: None,
+            backend: AudioBackend::CoreAudio,
+            fallback: "coreaudio",
+        }
+    );
+    assert!(
+        error.to_string().contains("phase") && error.to_string().contains("coreaudio"),
+        "{error}"
+    );
 }
 
 #[test]
@@ -131,12 +157,12 @@ fn implicit_platform_default_is_not_reopened_as_a_backend_fallback() {
         };
         let mut attempts = 0;
         let error = config
-            .select_output::<()>(|_| {
+            .select_output::<(), _>(|_| {
                 attempts += 1;
-                Err("device unavailable".into())
+                Err("device unavailable")
             })
             .unwrap_err();
         assert_eq!(attempts, expected_attempts);
-        assert!(!error.contains("fallback also failed"), "{error}");
+        assert!(!matches!(error, OutputSelectionError::FallbackFailed { .. }), "{error}");
     }
 }

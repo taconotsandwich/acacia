@@ -1,4 +1,61 @@
+use std::fmt;
+
 use acacia_audio_core::AudioError;
+
+/// Failure when resolving or validating an audio backend or host.
+#[derive(Debug)]
+pub enum AudioBackendError {
+    InvalidDevice(AudioError),
+    #[cfg(any(target_os = "macos", target_os = "ios"))]
+    PhaseOutputOnly,
+    #[cfg(not(target_arch = "wasm32"))]
+    InvalidDeviceId {
+        device: String,
+        source: cpal::Error,
+    },
+    NotCompiled(AudioBackend),
+    #[cfg(not(target_arch = "wasm32"))]
+    HostUnavailable(cpal::Error),
+    UnknownBackend(String),
+}
+
+impl fmt::Display for AudioBackendError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::InvalidDevice(error) => write!(f, "{error}"),
+            #[cfg(any(target_os = "macos", target_os = "ios"))]
+            Self::PhaseOutputOnly => {
+                write!(
+                    f,
+                    "PHASE provides output only; select an input-capable backend for capture"
+                )
+            }
+            #[cfg(not(target_arch = "wasm32"))]
+            Self::InvalidDeviceId { device, source } => write!(f, "audio device {device:?}: {source}"),
+            Self::NotCompiled(backend) => {
+                write!(f, "audio backend {} is not compiled for this target", backend.id())
+            }
+            #[cfg(not(target_arch = "wasm32"))]
+            Self::HostUnavailable(error) => write!(f, "{error}"),
+            Self::UnknownBackend(id) => write!(f, "'{id}' is not an audio backend."),
+        }
+    }
+}
+
+impl std::error::Error for AudioBackendError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::InvalidDevice(error) => Some(error),
+            #[cfg(not(target_arch = "wasm32"))]
+            Self::InvalidDeviceId { source, .. } => Some(source),
+            #[cfg(not(target_arch = "wasm32"))]
+            Self::HostUnavailable(error) => Some(error),
+            #[cfg(any(target_os = "macos", target_os = "ios"))]
+            Self::PhaseOutputOnly => None,
+            Self::NotCompiled(_) | Self::UnknownBackend(_) => None,
+        }
+    }
+}
 
 #[cfg(not(target_arch = "wasm32"))]
 pub struct DeviceRoute {
@@ -203,29 +260,32 @@ impl TryFrom<u8> for AudioBackend {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-pub fn host_for(backend: Option<AudioBackend>, device: Option<&str>) -> Result<cpal::Host, String> {
+pub fn host_for(backend: Option<AudioBackend>, device: Option<&str>) -> Result<cpal::Host, AudioBackendError> {
     use std::str::FromStr;
     if let Some(backend) = backend {
-        backend.validate_device(device).map_err(|error| error.to_string())?;
+        backend
+            .validate_device(device)
+            .map_err(AudioBackendError::InvalidDevice)?;
     }
     #[cfg(any(target_os = "macos", target_os = "ios"))]
     if backend.or_else(|| device.and_then(AudioBackend::from_device_id)) == Some(AudioBackend::Phase) {
-        return Err("PHASE provides output only; select an input-capable backend for capture".into());
+        return Err(AudioBackendError::PhaseOutputOnly);
     }
     let device_host = device
-        .map(|id| cpal::DeviceId::from_str(id).map_err(|error| format!("audio device {id:?}: {error}")))
+        .map(|id| {
+            cpal::DeviceId::from_str(id).map_err(|source| AudioBackendError::InvalidDeviceId {
+                device: id.to_owned(),
+                source,
+            })
+        })
         .transpose()?
         .map(|id| id.host());
     let host = match backend {
-        Some(backend) => Some(
-            backend
-                .host_id()
-                .ok_or_else(|| format!("audio backend {} is not compiled for this target", backend.id()))?,
-        ),
+        Some(backend) => Some(backend.host_id().ok_or(AudioBackendError::NotCompiled(backend))?),
         None => device_host,
     };
     match host {
-        Some(id) => cpal::host_from_id(id).map_err(|error| error.to_string()),
+        Some(id) => cpal::host_from_id(id).map_err(AudioBackendError::HostUnavailable),
         None => Ok(cpal::default_host()),
     }
 }

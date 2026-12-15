@@ -1,7 +1,59 @@
+use std::fmt;
+
+use crate::AudioBackend;
 use crate::backend::AudioBackendInternal;
 use acacia_app::SettingsError;
 
 use super::AudioConfig;
+
+/// Failures collected while opening the requested output and any configured fallbacks.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum OutputSelectionError<E> {
+    Primary(E),
+    DefaultFailed {
+        primary: E,
+        default: E,
+    },
+    FallbackFailed {
+        primary: E,
+        default: Option<E>,
+        backend: AudioBackend,
+        fallback: E,
+    },
+}
+
+impl<E: fmt::Display> fmt::Display for OutputSelectionError<E> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Primary(primary) => write!(f, "{primary}"),
+            Self::DefaultFailed { primary, default } => {
+                write!(f, "{primary}; default output also failed: {default}")
+            }
+            Self::FallbackFailed {
+                primary,
+                default,
+                backend,
+                fallback,
+            } => {
+                write!(f, "{primary}")?;
+                if let Some(default) = default {
+                    write!(f, "; default output also failed: {default}")?;
+                }
+                write!(f, "; {} fallback also failed: {fallback}", backend.id())
+            }
+        }
+    }
+}
+
+impl<E: std::error::Error + 'static> std::error::Error for OutputSelectionError<E> {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Primary(primary) | Self::DefaultFailed { primary, .. } | Self::FallbackFailed { primary, .. } => {
+                Some(primary)
+            }
+        }
+    }
+}
 
 impl AudioConfig {
     pub(super) fn validate_ambisonic_order(&self) -> Result<(), SettingsError> {
@@ -18,19 +70,21 @@ impl AudioConfig {
 #[path = "../tests/config/output.rs"]
 mod tests;
 
+pub type SelectedOutput<T, C, E> = (T, C, Option<OutputSelectionError<E>>);
+
 pub trait AudioConfigOutputInternal: Sized {
-    fn select_output<T>(
+    fn select_output<T, E>(
         &self,
-        open: impl FnMut(&Self) -> Result<T, String>,
-    ) -> Result<(T, Self, Option<String>), String>;
+        open: impl FnMut(&Self) -> Result<T, E>,
+    ) -> Result<SelectedOutput<T, Self, E>, OutputSelectionError<E>>;
 }
 
 impl AudioConfigOutputInternal for AudioConfig {
-    fn select_output<T>(
+    fn select_output<T, E>(
         &self,
-        mut open: impl FnMut(&Self) -> Result<T, String>,
-    ) -> Result<(T, Self, Option<String>), String> {
-        let mut error = match open(self) {
+        mut open: impl FnMut(&Self) -> Result<T, E>,
+    ) -> Result<SelectedOutput<T, Self, E>, OutputSelectionError<E>> {
+        let primary = match open(self) {
             Ok(output) => return Ok((output, self.clone(), None)),
             Err(error) => error,
         };
@@ -40,13 +94,14 @@ impl AudioConfigOutputInternal for AudioConfig {
             .output_backend
             .is_some_and(|backend| backend.validate_device(self.output_device.as_deref()).is_err())
         {
-            return Err(error);
+            return Err(OutputSelectionError::Primary(primary));
         }
+        let mut default_error = None;
         if self.output_device.is_some() {
             let default = self.default_output_config();
             match open(&default) {
-                Ok(output) => return Ok((output, default, Some(error))),
-                Err(default) => error = format!("{error}; default output also failed: {default}"),
+                Ok(output) => return Ok((output, default, Some(OutputSelectionError::Primary(primary)))),
+                Err(error) => default_error = Some(error),
             }
         }
         let selected = self
@@ -67,10 +122,26 @@ impl AudioConfigOutputInternal for AudioConfig {
                 ..self.clone()
             };
             match open(&fallback) {
-                Ok(output) => return Ok((output, fallback, Some(error))),
-                Err(fallback) => error = format!("{error}; {} fallback also failed: {fallback}", backend.id()),
+                Ok(output) => {
+                    let prior = match default_error {
+                        Some(default) => OutputSelectionError::DefaultFailed { primary, default },
+                        None => OutputSelectionError::Primary(primary),
+                    };
+                    return Ok((output, fallback, Some(prior)));
+                }
+                Err(fallback) => {
+                    return Err(OutputSelectionError::FallbackFailed {
+                        primary,
+                        default: default_error,
+                        backend,
+                        fallback,
+                    });
+                }
             }
         }
-        Err(error)
+        match default_error {
+            Some(default) => Err(OutputSelectionError::DefaultFailed { primary, default }),
+            None => Err(OutputSelectionError::Primary(primary)),
+        }
     }
 }

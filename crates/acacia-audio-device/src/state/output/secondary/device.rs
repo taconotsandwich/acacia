@@ -24,7 +24,8 @@ pub(super) fn open(
     let (owner, format, _requests) = ThreadOwner::spawn_event_service(
         "audio-secondary-output",
         move || {
-            let host = acacia_audio_mixer::backend::host_for(backend, device.as_deref())?;
+            let host =
+                acacia_audio_mixer::backend::host_for(backend, device.as_deref()).map_err(|error| error.to_string())?;
             let device = acacia_audio_io::devices::find_native_device(
                 &host,
                 acacia_audio_io::AudioDeviceKind::Output,

@@ -42,8 +42,8 @@ Package: `acacia-audio`. Zone: runtime.
 | `event` | Mix data events use: `ParameterDefinition`, `SnapshotData`, `blend`, `Automation`, `ConcurrencySettings`, `ConcurrencyDucking`, `VirtualSettings`, `AudioBusBindings`, `AudioBusMeter`, `TransitionPhase` |
 | `dsp::chain`, `preset`, `processor_snapshot` | `EffectChain` (order, parameters, preparation, impulse responses); bus and effect presets; `BorrowedSnapshot` |
 | `processor` | `AudioProcessorRegistry`, `AudioProcessors`, `AudioProcessorId`, `AudioProcessor`, `AudioPlugin`; `plugin::native` loads libraries |
-| `config`, `schema`, `hdr_inspection` | `AudioConfig`, `BusConfig`, `BusSend`, `SidechainDuck`, `table`, `mixer_schema`, `output_schema`; `HdrConfig`, `SecondaryOutputConfig`, `AudioObjectConfig`; `BusHdrInspection` |
-| `backend`, `buffering`, `output_mode`, `input` | `AudioBackend`, `AudioBackendInfo`, `host_for`, `phase` (PHASE on Apple); `AudioStreamBuffering`; `AudioOutputMode`; `CaptureWriter`, `CaptureReader`, `AudioInputOptions`, input processing |
+| `config`, `schema`, `hdr_inspection` | `AudioConfig`, `BusConfig`, `BusSend`, `SidechainDuck`, `OutputSelectionError`, `table`, `mixer_schema`, `output_schema`; `HdrConfig`, `SecondaryOutputConfig`, `AudioObjectConfig`; `BusHdrInspection` |
+| `backend`, `buffering`, `output_mode`, `input` | `AudioBackend`, `AudioBackendInfo`, `AudioBackendError`, `host_for`, `phase` (`PhaseLoadError` on Apple); `AudioStreamBuffering`; `AudioOutputMode`; `CaptureWriter`, `CaptureReader`, `AudioInputOptions`, input processing |
 | `channels`, `spatial`, `graph_runtime` | `PreparedAmbisonic` soundfield decoding; `SpatialVoiceState`; `instantiate_source_graph` |
 | `components`, `node_descriptors` | `AudioSourceSettings`, `AudioSource2D`, `AudioSource3D`, `AudioSourceComponent`; descriptor registration (dimension features) |
 

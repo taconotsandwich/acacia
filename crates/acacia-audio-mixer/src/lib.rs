@@ -30,7 +30,7 @@ pub use buffering::AudioStreamBuffering;
 pub use schema::{AmbisonicOrder, AudioObjectConfig, HdrConfig, HdrReleaseMode, SecondaryOutputConfig, hdr, output};
 pub use state::options::{AudioPlacement, AudioPlayOptions};
 mod output_mode;
-pub use backend::{AudioBackend, AudioBackendInfo};
+pub use backend::{AudioBackend, AudioBackendError, AudioBackendInfo};
 pub use event::{
     ActiveSnapshot, AudioBusBindings, AudioSnapshotLoader, Automation, AutomationTarget, BlendedMix, BuiltinParameter,
     BusVolumeMix, ConcurrencyDucking, ConcurrencyRule, ConcurrencySettings, DuckingMode, EffectParamMix,

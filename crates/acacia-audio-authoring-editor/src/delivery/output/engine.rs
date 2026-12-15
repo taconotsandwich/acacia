@@ -43,6 +43,7 @@ pub(super) fn open_rows(app: &App, config: &AudioConfig) -> Result<(), String> {
     let mut mixer = resources.borrow_mut::<AudioMixer>().ok_or("The engine has no mixer.")?;
     for row in &config.secondary_outputs {
         row.output_config()
+            .map_err(|error| error.to_string())
             .and_then(|output| {
                 state
                     .open_secondary_output(&mut mixer, &output)

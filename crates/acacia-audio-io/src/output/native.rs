@@ -250,10 +250,13 @@ fn recover(
     config: &AudioConfig,
     open: impl FnMut(&AudioConfig) -> Result<AudioOutputFormat, String>,
 ) -> Result<RecoveredOutput, String> {
-    config.select_output(open).map(|(format, selected, _)| RecoveredOutput {
-        format,
-        device: selected.output_device,
-    })
+    config
+        .select_output(open)
+        .map(|(format, selected, _)| RecoveredOutput {
+            format,
+            device: selected.output_device,
+        })
+        .map_err(|error| error.to_string())
 }
 
 #[cfg(test)]

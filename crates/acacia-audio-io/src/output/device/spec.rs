@@ -71,7 +71,8 @@ impl DeviceSpec {
             });
         }
         #[cfg(not(target_arch = "wasm32"))]
-        let host = acacia_audio_mixer::backend::host_for(config.output_backend, config.output_device.as_deref())?;
+        let host = acacia_audio_mixer::backend::host_for(config.output_backend, config.output_device.as_deref())
+            .map_err(|error| error.to_string())?;
         #[cfg(target_arch = "wasm32")]
         let host = {
             acacia_audio_mixer::backend::validate_web_output(config.output_backend, config.output_device.as_deref())

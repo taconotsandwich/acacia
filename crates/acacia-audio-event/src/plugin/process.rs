@@ -84,10 +84,10 @@ fn prepare_process_runtime(
         match config.select_output(|selected| open_process_output(selected, &diagnostics, &runtime_control, None)) {
             Ok((output, selected, error)) => {
                 effective_config = selected;
-                output_error = error;
+                output_error = error.map(|error| error.to_string());
                 Ok(output)
             }
-            Err(error) => Err(error),
+            Err(error) => Err(error.to_string()),
         };
     match opened {
         Ok((stream, resources)) => {
