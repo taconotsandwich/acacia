@@ -285,7 +285,7 @@ fn world_rename_undo_and_redo_preserve_one_non_nil_transaction_id() {
         .as_deref()
         .expect("undo must carry history replay")
         .transaction_id;
-    assert!(!undo_tx.as_uuid().is_nil(), "undo transaction id must not be nil");
+    assert!(!undo_tx.value().is_nil(), "undo transaction id must not be nil");
 
     let redone = session.redo();
     assert_eq!(redone.status, EditorCommandStatus::Succeeded, "{redone:?}");
