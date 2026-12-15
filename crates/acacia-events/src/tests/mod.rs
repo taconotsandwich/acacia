@@ -362,7 +362,7 @@ fn all_ten_domain_blocks_round_trip_through_single_queue_in_order() {
             EventDraft {
                 f32_0: 12.5,
                 f32_1: 4.0,
-                ..EventDraft::new(EventId::PHYSICS2D_JOINT_BREAK, EventPhase::End)
+                ..EventDraft::new(EventId::PHYSICS2D_JOINT_BROKEN, EventPhase::End)
             },
             None,
         ),

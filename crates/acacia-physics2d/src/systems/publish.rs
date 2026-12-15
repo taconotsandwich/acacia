@@ -61,7 +61,7 @@ fn push_trigger_2d(queue: &mut EngineEventQueue, ev: &TriggerEvent2D) {
 }
 
 fn push_joint_break_2d(queue: &mut EngineEventQueue, ev: &JointBrokenEvent2D) {
-    let mut draft = EventDraft::new(EventId::PHYSICS2D_JOINT_BREAK, EventPhase::End);
+    let mut draft = EventDraft::new(EventId::PHYSICS2D_JOINT_BROKEN, EventPhase::End);
     draft.value_shape = Some(ValueShape::List);
     draft.source_entity = ev.joint_entity;
     draft.target_entity = ev.body_a;
@@ -93,7 +93,7 @@ pub fn physics_publish_events_2d(
             }
             trigger_writer.send(ev);
         }
-        for ev in w.drain_joint_break_events_iter() {
+        for ev in w.drain_joint_broken_events_iter() {
             if let Some(queue) = engine_events.as_deref_mut() {
                 push_joint_break_2d(queue, &ev);
             }
@@ -124,7 +124,7 @@ pub fn publish_2d_exclusive(world: &mut World) {
         let worlds = world.resource_mut::<PhysicsWorlds2D>();
         worlds
             .iter_mut()
-            .flat_map(|(_, w)| w.drain_joint_break_events().into_iter())
+            .flat_map(|(_, w)| w.drain_joint_broken_events().into_iter())
             .collect()
     };
     if let Some(queue) = world.get_resource_mut::<EngineEventQueue>() {

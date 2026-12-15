@@ -35,7 +35,7 @@ pub enum EventPayloadKind {
     // Physics (`0x0200` / `0x0300`)
     Collision2D = 30,
     Trigger2D = 31,
-    JointBreak2D = 32,
+    JointBroken2D = 32,
     Collision3D = 33,
     Trigger3D = 34,
     JointBroken3D = 35,
@@ -141,7 +141,7 @@ pub const ENGINE_EVENT_TABLE: &[EventTableRow] = {
         row(Id::PHYSICS2D_TRIGGER, Start, S::List, Kind::Trigger2D),
         row(Id::PHYSICS2D_TRIGGER, Update, S::List, Kind::Trigger2D),
         row(Id::PHYSICS2D_TRIGGER, End, S::List, Kind::Trigger2D),
-        row(Id::PHYSICS2D_JOINT_BREAK, End, S::List, Kind::JointBreak2D),
+        row(Id::PHYSICS2D_JOINT_BROKEN, End, S::List, Kind::JointBroken2D),
         // 0x0300..=0x03FF: Physics 3D
         row(Id::PHYSICS3D_COLLISION, Start, S::List, Kind::Collision3D),
         row(Id::PHYSICS3D_COLLISION, Update, S::List, Kind::Collision3D),

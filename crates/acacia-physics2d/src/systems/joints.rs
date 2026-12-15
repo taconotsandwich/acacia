@@ -107,7 +107,7 @@ pub fn joint_break_check_2d(
         if exceeded {
             w.remove_joint(entity);
             joint.broken = true;
-            w.pending_joint_break_events.push(JointBrokenEvent2D {
+            w.pending_joint_broken_events.push(JointBrokenEvent2D {
                 joint_entity: entity,
                 body_a: joint.body_a,
                 body_b: joint.body_b,

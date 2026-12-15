@@ -116,9 +116,9 @@
                 backend.pending_trigger_events.capacity(),
             )
         };
-        w.pending_joint_break_events.reserve(4);
-        let jb_capacity = w.pending_joint_break_events.capacity();
-        w.pending_joint_break_events.push(JointBrokenEvent2D {
+        w.pending_joint_broken_events.reserve(4);
+        let jb_capacity = w.pending_joint_broken_events.capacity();
+        w.pending_joint_broken_events.push(JointBrokenEvent2D {
             joint_entity: Entity::new(3, 1),
             body_a: a,
             body_b: b,
@@ -134,7 +134,7 @@
             assert_eq!(backend.drain_collision_events_iter().count(), 1);
             assert_eq!(backend.drain_trigger_events_iter().count(), 1);
         }
-        assert_eq!(w.pending_joint_break_events.drain(..).count(), 1);
+        assert_eq!(w.pending_joint_broken_events.drain(..).count(), 1);
 
         let backend = w
             .backend_as_any()
@@ -144,8 +144,8 @@
         assert!(backend.pending_trigger_events.is_empty());
         assert_eq!(backend.pending_collision_events.capacity(), capacities.0);
         assert_eq!(backend.pending_trigger_events.capacity(), capacities.1);
-        assert!(w.pending_joint_break_events.is_empty());
-        assert_eq!(w.pending_joint_break_events.capacity(), jb_capacity);
+        assert!(w.pending_joint_broken_events.is_empty());
+        assert_eq!(w.pending_joint_broken_events.capacity(), jb_capacity);
     }
 
     #[test]
@@ -179,9 +179,9 @@
                 backend.pending_trigger_events.capacity(),
             )
         };
-        w.pending_joint_break_events.reserve(4);
-        let jb_capacity = w.pending_joint_break_events.capacity();
-        w.pending_joint_break_events.push(JointBrokenEvent2D {
+        w.pending_joint_broken_events.reserve(4);
+        let jb_capacity = w.pending_joint_broken_events.capacity();
+        w.pending_joint_broken_events.push(JointBrokenEvent2D {
             joint_entity: Entity::new(3, 1),
             body_a: a,
             body_b: b,
@@ -191,7 +191,7 @@
 
         assert_eq!(w.drain_collision_events().len(), 1);
         assert_eq!(w.drain_trigger_events().len(), 1);
-        assert_eq!(w.drain_joint_break_events().len(), 1);
+        assert_eq!(w.drain_joint_broken_events().len(), 1);
 
         let backend = w
             .backend_as_any()
@@ -201,8 +201,8 @@
         assert!(backend.pending_trigger_events.is_empty());
         assert_eq!(backend.pending_collision_events.capacity(), capacities.0);
         assert_eq!(backend.pending_trigger_events.capacity(), capacities.1);
-        assert!(w.pending_joint_break_events.is_empty());
-        assert_eq!(w.pending_joint_break_events.capacity(), jb_capacity);
+        assert!(w.pending_joint_broken_events.is_empty());
+        assert_eq!(w.pending_joint_broken_events.capacity(), jb_capacity);
     }
 
     #[test]

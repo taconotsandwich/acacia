@@ -41,7 +41,7 @@ pub struct PhysicsWorld2D {
     /// Per-world gravity, user-mutable; read at each `step`.
     pub gravity: Vec2,
     /// Filled by the joint-break-check system, drained by the publish system.
-    pub pending_joint_break_events: Vec<JointBrokenEvent2D>,
+    pub pending_joint_broken_events: Vec<JointBrokenEvent2D>,
 }
 
 impl PhysicsWorld2D {
@@ -50,7 +50,7 @@ impl PhysicsWorld2D {
         Self {
             backend,
             gravity,
-            pending_joint_break_events: Vec::new(),
+            pending_joint_broken_events: Vec::new(),
         }
     }
 
@@ -232,15 +232,15 @@ impl PhysicsWorld2D {
         self.backend.drain_trigger_events_iter()
     }
 
-    /// Drain and return all pending joint-break events since the last drain.
-    pub fn drain_joint_break_events(&mut self) -> Vec<JointBrokenEvent2D> {
-        let mut drained = Vec::with_capacity(self.pending_joint_break_events.len());
-        drained.append(&mut self.pending_joint_break_events);
+    /// Drain and return all pending joint-broken events since the last drain.
+    pub fn drain_joint_broken_events(&mut self) -> Vec<JointBrokenEvent2D> {
+        let mut drained = Vec::with_capacity(self.pending_joint_broken_events.len());
+        drained.append(&mut self.pending_joint_broken_events);
         drained
     }
 
-    pub(crate) fn drain_joint_break_events_iter(&mut self) -> std::vec::Drain<'_, JointBrokenEvent2D> {
-        self.pending_joint_break_events.drain(..)
+    pub(crate) fn drain_joint_broken_events_iter(&mut self) -> std::vec::Drain<'_, JointBrokenEvent2D> {
+        self.pending_joint_broken_events.drain(..)
     }
 
     pub fn raycast(
