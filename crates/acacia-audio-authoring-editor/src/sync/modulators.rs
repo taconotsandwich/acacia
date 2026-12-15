@@ -209,12 +209,9 @@ impl ModulatorPanel {
             let field = format!("{id}-field");
             let element = host
                 .presentation
-                .find_element(&field)
-                .map_err(PanelError::Ui)?
+                .find_element(&field)?
                 .ok_or(PanelError::MissingElement { id: field })?;
-            host.presentation
-                .set_visible(element, taken.contains(&id))
-                .map_err(PanelError::Ui)?;
+            host.presentation.set_visible(element, taken.contains(&id))?;
         }
         host.set_text(LIMITS, &self.form.limits())
     }
@@ -308,9 +305,7 @@ impl AudioPanel for ModulatorPanel {
     }
 
     fn action(&mut self, host: &mut PanelHost<'_>, action: UiActionEvent<'_>) -> Result<(), PanelError> {
-        let id = action
-            .authored_id()
-            .map_err(|error| PanelError::Ui(error.to_string()))?;
+        let id = action.authored_id()?;
         if let Some(text) = action_text(&action)? {
             return self.field(host, id, text);
         }

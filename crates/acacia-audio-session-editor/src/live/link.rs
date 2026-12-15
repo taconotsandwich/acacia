@@ -101,25 +101,20 @@ impl LiveLink {
         if let Some(state) = SHARED.with(|shared| shared.borrow().upgrade()) {
             return Ok(Self { state });
         }
-        let context = EditorContext::current().map_err(super::LiveError::Editor)?;
+        let context = EditorContext::current()?;
         let _project = context.project_root().ok_or(super::LiveError::NoProjectOpen)?;
         let state = Rc::new(LinkState {
             inner: RefCell::new(LinkInner::default()),
             subscription: Cell::new(None),
         });
-        let play = context
-            .invoke(api::EDITOR_APPLICATION_PLAY_MODE_STATE, json!({}))
-            .map_err(super::LiveError::Editor)?;
+        let play = context.invoke(api::EDITOR_APPLICATION_PLAY_MODE_STATE, json!({}))?;
         state.follow(play.as_str());
         let weak = Rc::downgrade(&state);
-        let subscription = context
-            .events
-            .subscribe(EditorEventKind::PlayModeChanged, move |event| {
-                if let Some(state) = weak.upgrade() {
-                    state.follow(event.data.get("state").and_then(|state| state.as_str()));
-                }
-            })
-            .map_err(super::LiveError::Editor)?;
+        let subscription = context.subscribe(EditorEventKind::PlayModeChanged, move |event| {
+            if let Some(state) = weak.upgrade() {
+                state.follow(event.data.get("state").and_then(|state| state.as_str()));
+            }
+        })?;
         state.subscription.set(Some(subscription));
         SHARED.with(|shared| *shared.borrow_mut() = Rc::downgrade(&state));
         Ok(Self { state })
@@ -224,9 +219,7 @@ impl LiveLink {
         if let Some(session) = self.state.inner.borrow().session {
             return Ok(Some(session));
         }
-        let value = context
-            .invoke(api::EDITOR_APPLICATION_PLAY_INSPECTION_SESSION, json!({}))
-            .map_err(super::LiveError::Editor)?;
+        let value = context.invoke(api::EDITOR_APPLICATION_PLAY_INSPECTION_SESSION, json!({}))?;
         let Some(raw) = value.get("session").and_then(Value::as_str) else {
             return Ok(None);
         };
@@ -264,7 +257,7 @@ impl LiveLink {
                 .ok_or(super::LiveError::NotInspected)?
                 .runtime
         };
-        let context = EditorContext::current().map_err(super::LiveError::Editor)?;
+        let context = EditorContext::current()?;
         let session = self
             .ensure_session(&context)?
             .ok_or(super::LiveError::SessionUnavailable)?;
@@ -303,7 +296,9 @@ impl LiveLink {
                     }
                 }
             },
-            Err(reason) => LiveCommandState::Lost { reason },
+            Err(reason) => LiveCommandState::Lost {
+                reason: reason.to_string(),
+            },
         };
         inner.commands.push_back((id, command_state));
         inner.forget_old_answers();

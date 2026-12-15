@@ -10,8 +10,14 @@ impl EditorTool for RustPaint {
         record("tool:enabled");
         Ok(())
     }
-    fn on_activated(&mut self) -> Result<(), Box<dyn std::error::Error + Send + Sync>> { record("tool:activated"); Ok(()) }
-    fn on_pointer(&mut self, event: &ToolPointerEvent) -> Result<ToolResponse, Box<dyn std::error::Error + Send + Sync>> {
+    fn on_activated(&mut self) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+        record("tool:activated");
+        Ok(())
+    }
+    fn on_pointer(
+        &mut self,
+        event: &ToolPointerEvent,
+    ) -> Result<ToolResponse, Box<dyn std::error::Error + Send + Sync>> {
         match event.phase {
             ToolPointerPhase::Down => {
                 record("tool:down");
@@ -34,7 +40,10 @@ impl EditorTool for RustPaint {
         draw.line([self.strokes as f32, 0.0, 0.0], [2.0, 3.0, 4.0], [0.25, 0.5, 1.0, 1.0], true)?;
         Ok(())
     }
-    fn on_will_be_deactivated(&mut self) -> Result<(), Box<dyn std::error::Error + Send + Sync>> { record("tool:deactivated"); Ok(()) }
+    fn on_will_be_deactivated(&mut self) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+        record("tool:deactivated");
+        Ok(())
+    }
     fn on_disable(&mut self) -> Result<(), Box<dyn std::error::Error + Send + Sync>> { record("tool:disabled"); Ok(()) }
 }
 
@@ -49,8 +58,14 @@ impl EditorTool for Unavailable {
 struct CameraTool;
 #[editor_tool("fixture.camera", icon = "assets/icons/camera.png", component_target = "acacia.render3d.Camera3D", dimensions = ["3d"])]
 impl EditorTool for CameraTool {
-    fn on_activated(&mut self) -> Result<(), Box<dyn std::error::Error + Send + Sync>> { record("camera:activated"); Ok(()) }
-    fn on_will_be_deactivated(&mut self) -> Result<(), Box<dyn std::error::Error + Send + Sync>> { record("camera:deactivated"); Ok(()) }
+    fn on_activated(&mut self) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+        record("camera:activated");
+        Ok(())
+    }
+    fn on_will_be_deactivated(&mut self) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+        record("camera:deactivated");
+        Ok(())
+    }
 }
 
 #[menu_item("Fixture/Activate Paint")]

@@ -116,7 +116,7 @@ fn referenced_file(reference: &str) -> Result<PathBuf, String> {
         None => host::asset(reference).map_err(|error| error.to_string())?,
     };
     let info = info.ok_or_else(|| format!("'{reference}' names no asset in this project."))?;
-    let context = EditorContext::current()?;
+    let context = EditorContext::current().map_err(|error| error.to_string())?;
     let root = context.project_root().ok_or("No project is open")?;
     Ok(root.join(info.path))
 }

@@ -47,9 +47,7 @@ impl Panels {
                         .collect::<Vec<_>>()
                 ))
             }
-            "overlayRegistered" => {
-                serde_json::to_value(self.registered()).map_err(EditorSessionError::EncodeResponse)
-            }
+            "overlayRegistered" => serde_json::to_value(self.registered()).map_err(EditorSessionError::EncodeResponse),
             "settingsShow" => self.change(|| self.show(arguments.as_str())).map(|()| Value::Null),
             "settingsSnapshot" => Ok(self.shown.borrow().as_ref().map_or(Value::Null, |panel| {
                 let mut state = panel.snapshot();
@@ -60,8 +58,8 @@ impl Panels {
             })),
             "panelFailures" => Ok(json!(std::mem::take(&mut *self.failures.borrow_mut()))),
             "guiOwns" => {
-                let target: GuiTarget = serde_json::from_value(arguments["owner"].clone())
-                    .map_err(EditorSessionError::DecodeArguments)?;
+                let target: GuiTarget =
+                    serde_json::from_value(arguments["owner"].clone()).map_err(EditorSessionError::DecodeArguments)?;
                 Ok(json!(self.all().iter().any(|panel| panel.surface.target == target
                     && panel.surface.active.get()
                     && Some(panel.surface.instance) == arguments["instance"].as_u64()
@@ -123,13 +121,16 @@ impl Panels {
         let failures = crate::gui::read_actions(
             &panel.gui,
             |cursor| {
-                serde_json::from_value(self.context.transport(HostRequest::Presentation {
-                    owner: panel.surface.target.clone(),
-                    instance: panel.surface.instance,
-                    canvas,
-                    operation: PresentationOperation::ReadActions { cursor },
-                })?)
-                .map_err(|error| error.to_string())
+                let value = self
+                    .context
+                    .transport(HostRequest::Presentation {
+                        owner: panel.surface.target.clone(),
+                        instance: panel.surface.instance,
+                        canvas,
+                        operation: PresentationOperation::ReadActions { cursor },
+                    })
+                    .map_err(|error| error.to_string())?;
+                serde_json::from_value(value).map_err(|error| error.to_string())
             },
             || panel.surface.active.get() && panel.gui.canvas.get() == canvas,
             |action| panel.invoke(|code| code.action(action)),

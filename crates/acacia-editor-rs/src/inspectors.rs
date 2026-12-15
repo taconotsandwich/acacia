@@ -1,11 +1,11 @@
 use crate::{
-    EditorGui,
+    EditorContextError, EditorGui,
     gui::{GuiOwner, GuiState, Surface},
 };
 use acacia_core::Aabb3D;
 use acacia_ui_api::presentation::UiActionEvent;
 use serde_json::{Value, json};
-use std::{cell::Cell, rc::Rc};
+use std::{cell::Cell, fmt, rc::Rc};
 
 mod gui;
 mod property_value;
@@ -15,10 +15,45 @@ pub use registration::{FieldDrawerAttributeKey, OneFieldDrawerPerAttributeAtThis
 mod registry;
 mod target;
 mod transport;
-pub use gui::InspectorGui;
+pub use gui::{InspectorGui, InspectorGuiError};
 pub use property_value::PropertyValue;
 pub(crate) use registry::Inspectors;
-pub use target::{InspectorTarget, ValidationResult};
+pub use target::{InspectorTarget, InspectorTargetError, ValidationResult};
+
+/// Why reading or writing an inspector field through [`FieldHandle`] failed.
+#[derive(Debug)]
+pub enum InspectorFieldError {
+    MissingAttributeArgument { name: String },
+    DecodeArgument(serde_json::Error),
+    Context(EditorContextError),
+    DecodeValue(serde_json::Error),
+}
+
+impl fmt::Display for InspectorFieldError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::MissingAttributeArgument { name } => write!(f, "The drawn attribute has no argument '{name}'"),
+            Self::DecodeArgument(error) | Self::DecodeValue(error) => fmt::Display::fmt(error, f),
+            Self::Context(error) => fmt::Display::fmt(error, f),
+        }
+    }
+}
+
+impl std::error::Error for InspectorFieldError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::DecodeArgument(error) | Self::DecodeValue(error) => Some(error),
+            Self::Context(error) => Some(error),
+            Self::MissingAttributeArgument { .. } => None,
+        }
+    }
+}
+
+impl From<EditorContextError> for InspectorFieldError {
+    fn from(error: EditorContextError) -> Self {
+        Self::Context(error)
+    }
+}
 
 pub trait ComponentEditor: Sized + 'static {
     /// Whether the editor builds its section while several selected nodes
@@ -109,28 +144,27 @@ impl FieldHandle {
     pub fn has_argument(&self, name: &str) -> bool {
         self.arguments.get(name).is_some()
     }
-    pub fn argument<T: serde::de::DeserializeOwned>(&self, name: &str) -> Result<T, String> {
-        serde_json::from_value(
-            self.arguments
-                .get(name)
-                .cloned()
-                .ok_or_else(|| format!("The drawn attribute has no argument '{name}'"))?,
-        )
-        .map_err(|error| error.to_string())
+    pub fn argument<T: serde::de::DeserializeOwned>(&self, name: &str) -> Result<T, InspectorFieldError> {
+        let value = self
+            .arguments
+            .get(name)
+            .cloned()
+            .ok_or_else(|| InspectorFieldError::MissingAttributeArgument { name: name.to_owned() })?;
+        serde_json::from_value(value).map_err(InspectorFieldError::DecodeArgument)
     }
-    fn get_value_for(&self, node: &str) -> Result<PropertyValue, String> {
+    fn get_value_for(&self, node: &str) -> Result<PropertyValue, InspectorFieldError> {
         let value = crate::EditorContext::current()?.invoke(
             acacia_editor_protocol::routes::api::INSPECTION_INSPECTOR_GET_VALUE,
             json!({"node": node, "componentType": self.component, "path": self.path}),
         )?;
-        serde_json::from_value(value).map_err(|error| error.to_string())
+        serde_json::from_value(value).map_err(InspectorFieldError::DecodeValue)
     }
-    pub fn get_value(&self) -> Result<PropertyValue, String> {
+    pub fn get_value(&self) -> Result<PropertyValue, InspectorFieldError> {
         self.get_value_for(self.node())
     }
     /// Whether the nodes hold different values of the field. One node never
     /// does.
-    pub fn has_multiple_values(&self) -> Result<bool, String> {
+    pub fn has_multiple_values(&self) -> Result<bool, InspectorFieldError> {
         if self.nodes.len() == 1 {
             return Ok(false);
         }
@@ -143,7 +177,7 @@ impl FieldHandle {
         Ok(false)
     }
     /// Set the field on every node, as one undo step.
-    pub fn set_value(&self, value: PropertyValue) -> Result<(), String> {
+    pub fn set_value(&self, value: PropertyValue) -> Result<(), InspectorFieldError> {
         crate::EditorContext::current()?.invoke(
             acacia_editor_protocol::routes::api::INSPECTION_INSPECTOR_SET_VALUE,
             json!({"nodes": self.nodes, "componentType": self.component, "path": self.path, "value": value}),

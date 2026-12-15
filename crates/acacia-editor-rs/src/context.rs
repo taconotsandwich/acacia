@@ -1,10 +1,92 @@
 use std::{
     cell::{Cell, RefCell},
+    fmt,
     rc::Rc,
 };
 
 use acacia_editor_protocol::events::EditorEventKind;
 use serde_json::Value;
+
+/// Why subscribing to editor events failed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum EditorEventError {
+    SessionUnloaded,
+    SubscriptionLimitReached,
+}
+
+impl fmt::Display for EditorEventError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::SessionUnloaded => f.write_str("The Rust editor session has unloaded"),
+            Self::SubscriptionLimitReached => f.write_str("Too many editor event subscriptions"),
+        }
+    }
+}
+
+impl std::error::Error for EditorEventError {}
+
+/// Why accessing the active [`EditorContext`] or invoking an editor route failed.
+#[derive(Debug)]
+pub enum EditorContextError {
+    UnavailableOnThread,
+    OutsideCallback,
+    Events(EditorEventError),
+    HostRejected(String),
+    DecodeSnapSettings(serde_json::Error),
+    MissingCommandId,
+    MissingCommandQuery,
+    MissingWindowId,
+    CommandNotExecutable { id: String },
+    CommandCallbackFailed { id: String, detail: String },
+    EncodeResponse(serde_json::Error),
+    WindowSessionUnavailable,
+    WindowRetired,
+}
+
+impl fmt::Display for EditorContextError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::UnavailableOnThread => f.write_str("The editor context is unavailable on this thread"),
+            Self::OutsideCallback => f.write_str("The editor context is unavailable outside its callback"),
+            Self::Events(error) => fmt::Display::fmt(error, f),
+            Self::HostRejected(message) => f.write_str(message),
+            Self::DecodeSnapSettings(error) => write!(f, "Invalid snap settings: {error}"),
+            Self::MissingCommandId => f.write_str("Missing command id"),
+            Self::MissingCommandQuery => f.write_str("Missing command query"),
+            Self::MissingWindowId => f.write_str("Missing window id"),
+            Self::CommandNotExecutable { id } => write!(f, "No executable Rust command handler for '{id}'"),
+            Self::CommandCallbackFailed { id, detail } => write!(f, "Rust command '{id}' failed: {detail}"),
+            Self::EncodeResponse(error) => fmt::Display::fmt(error, f),
+            Self::WindowSessionUnavailable => f.write_str("The Rust window session is unavailable"),
+            Self::WindowRetired => f.write_str("The Rust editor window has retired"),
+        }
+    }
+}
+
+impl std::error::Error for EditorContextError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Events(error) => Some(error),
+            Self::DecodeSnapSettings(error) | Self::EncodeResponse(error) => Some(error),
+            Self::UnavailableOnThread
+            | Self::OutsideCallback
+            | Self::HostRejected(_)
+            | Self::MissingCommandId
+            | Self::MissingCommandQuery
+            | Self::MissingWindowId
+            | Self::CommandNotExecutable { .. }
+            | Self::CommandCallbackFailed { .. }
+            | Self::WindowSessionUnavailable
+            | Self::WindowRetired => None,
+        }
+    }
+}
+
+impl From<EditorEventError> for EditorContextError {
+    fn from(error: EditorEventError) -> Self {
+        Self::Events(error)
+    }
+}
 
 pub struct EditorEvent {
     pub kind: EditorEventKind,
@@ -34,13 +116,17 @@ impl EditorEvents {
 }
 
 impl EditorEvents {
-    pub fn subscribe(&self, kind: EditorEventKind, handler: impl Fn(&EditorEvent) + 'static) -> Result<u64, String> {
+    pub fn subscribe(
+        &self,
+        kind: EditorEventKind,
+        handler: impl Fn(&EditorEvent) + 'static,
+    ) -> Result<u64, EditorEventError> {
         let mut state = self.0.borrow_mut();
         if !state.active {
-            return Err("The Rust editor session has unloaded".into());
+            return Err(EditorEventError::SessionUnloaded);
         }
         let id = state.next_id;
-        state.next_id = id.checked_add(1).ok_or("Too many editor event subscriptions")?;
+        state.next_id = id.checked_add(1).ok_or(EditorEventError::SubscriptionLimitReached)?;
         state.handlers.push((id, kind, Rc::new(handler)));
         Ok(id)
     }
@@ -123,7 +209,7 @@ thread_local! {
 }
 
 impl EditorContext {
-    pub fn set_section_enabled(&self, node: &str, section: &str, enabled: bool) -> Result<(), String> {
+    pub fn set_section_enabled(&self, node: &str, section: &str, enabled: bool) -> Result<(), EditorContextError> {
         self.invoke(
             acacia_editor_protocol::routes::api::INSPECTION_INSPECTOR_SET_SECTION_ENABLED,
             serde_json::json!({"node": node, "section": section, "enabled": enabled}),
@@ -137,7 +223,7 @@ impl EditorContext {
         self.project.as_deref()
     }
 
-    pub fn current() -> Result<Self, String> {
+    pub fn current() -> Result<Self, EditorContextError> {
         CURRENT
             .with(|current| {
                 let pointer = current.get();
@@ -145,10 +231,10 @@ impl EditorContext {
                 // previous pointer, on this same thread. Null means no scope.
                 unsafe { pointer.as_ref() }.cloned()
             })
-            .ok_or_else(|| "The editor context is unavailable on this thread".to_owned())
+            .ok_or(EditorContextError::UnavailableOnThread)
     }
 
-    pub fn invoke(&self, route: &str, arguments: Value) -> Result<Value, String> {
+    pub fn invoke(&self, route: &str, arguments: Value) -> Result<Value, EditorContextError> {
         self.check_active()?;
         #[cfg(feature = "plugin")]
         if let Some(result) = crate::session::commands::dispatch(&self.plugins, route, &arguments) {
@@ -166,22 +252,26 @@ impl EditorContext {
 
     /// Subscribe `handler` to the session's events of `kind`. Like
     /// [`Self::invoke`], it only works inside this context's editor callback.
-    pub fn subscribe(&self, kind: EditorEventKind, handler: impl Fn(&EditorEvent) + 'static) -> Result<u64, String> {
+    pub fn subscribe(
+        &self,
+        kind: EditorEventKind,
+        handler: impl Fn(&EditorEvent) + 'static,
+    ) -> Result<u64, EditorContextError> {
         self.check_active()?;
-        self.events.subscribe(kind, handler)
+        Ok(self.events.subscribe(kind, handler)?)
     }
 
-    pub(crate) fn transport(&self, request: crate::native::HostRequest) -> Result<Value, String> {
+    pub(crate) fn transport(&self, request: crate::native::HostRequest) -> Result<Value, EditorContextError> {
         self.check_active()?;
-        (self.host)(request)
+        (self.host)(request).map_err(EditorContextError::HostRejected)
     }
 
-    pub(crate) fn check_active(&self) -> Result<(), String> {
+    pub(crate) fn check_active(&self) -> Result<(), EditorContextError> {
         let active = Self::current()
             .ok()
             .is_some_and(|context| Rc::ptr_eq(&context.events.0, &self.events.0));
         if !active || !self.events.0.borrow().active {
-            return Err("The editor context is unavailable outside its callback".into());
+            return Err(EditorContextError::OutsideCallback);
         }
         Ok(())
     }
@@ -214,21 +304,21 @@ impl EditorContext {
         *self.panels.borrow_mut() = panels;
     }
     #[cfg(feature = "plugin")]
-    pub(crate) fn panels(&self) -> Result<Rc<crate::panels::Panels>, String> {
+    pub(crate) fn panels(&self) -> Result<Rc<crate::panels::Panels>, crate::EditorOverlayError> {
         self.check_active()?;
         self.panels
             .borrow()
             .upgrade()
-            .ok_or_else(|| "The Rust panel session is unavailable".into())
+            .ok_or(crate::EditorOverlayError::PanelSessionUnavailable)
     }
 
     #[cfg(feature = "plugin")]
-    pub(crate) fn windows(&self) -> Result<Rc<crate::window::Windows>, String> {
+    pub(crate) fn windows(&self) -> Result<Rc<crate::window::Windows>, crate::EditorWindowError> {
         self.check_active()?;
         self.windows
             .borrow()
             .upgrade()
-            .ok_or_else(|| "The Rust window session is unavailable".into())
+            .ok_or(crate::EditorWindowError::SessionUnavailable)
     }
 
     #[cfg(feature = "plugin")]

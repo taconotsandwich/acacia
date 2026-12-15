@@ -97,7 +97,7 @@ impl Windows {
     pub(super) fn token(&self) -> Result<u64, EditorSessionError> {
         self.context
             .transport(crate::native::HostRequest::ClaimToken)
-            .map_err(EditorSessionError::HostRejected)?
+            .map_err(|error| EditorSessionError::HostRejected(error.to_string()))?
             .as_u64()
             .filter(|id| *id != 0)
             .ok_or(EditorSessionError::WindowInvalidToken)
@@ -118,18 +118,20 @@ impl Windows {
         type_id: std::any::TypeId,
         has_update: bool,
         create: Creator,
-    ) -> Result<(), String> {
-        self.ensure_running().map_err(|error| error.to_string())?;
+    ) -> Result<(), EditorWindowError> {
+        self.context.check_active()?;
+        if self.retiring.get() {
+            return Err(EditorWindowError::SessionRetiring);
+        }
         acacia_script_manifest::editor::validate_declarations(
             &acacia_script_manifest::editor::ManagedEditorDeclarations {
                 windows: vec![descriptor.clone()],
                 ..Default::default()
             },
-        )
-        .map_err(|error| error.to_string())?;
+        )?;
         let mut registrations = self.registrations.borrow_mut();
         if registrations.contains_key(&descriptor.id) || self.open.borrow().contains_key(&descriptor.id) {
-            return Err("This editor window id is already registered or open".into());
+            return Err(EditorWindowError::DuplicateWindowId { id: descriptor.id });
         }
         registrations.insert(
             descriptor.id.clone(),
@@ -186,14 +188,14 @@ impl Windows {
             .min_by_key(|entry| entry.handle.instance())
             .map(|entry| entry.handle.clone())
     }
-    pub(super) fn declaration<T: EditorWindow>(&self) -> Result<String, String> {
+    pub(super) fn declaration<T: EditorWindow>(&self) -> Result<String, EditorWindowError> {
         let registrations = self.registrations.borrow();
         let matching: Vec<_> = registrations
             .values()
             .filter(|registration| registration.type_id == std::any::TypeId::of::<T>())
             .collect();
         if matching.len() != 1 {
-            return Err("An editor window type must have exactly one registration".into());
+            return Err(EditorWindowError::AmbiguousRegistration);
         }
         Ok(matching[0].descriptor.id.clone())
     }
@@ -318,12 +320,13 @@ impl Windows {
         self.depth.set(self.depth.get() + 1);
         let result = catch_panic(
             || {
-                let mut code = entry.code.try_borrow_mut().map_err(|_| {
-                    EditorSessionError::CallbackReentered {
+                let mut code = entry
+                    .code
+                    .try_borrow_mut()
+                    .map_err(|_| EditorSessionError::CallbackReentered {
                         kind: "editor window",
                         id: entry.handle.id().to_owned(),
-                    }
-                })?;
+                    })?;
                 callback(code.as_deref_mut().ok_or(EditorSessionError::WindowRetired)?)
             },
             EditorSessionError::CallbackPanicked,

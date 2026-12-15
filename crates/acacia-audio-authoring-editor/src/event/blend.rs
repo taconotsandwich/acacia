@@ -152,16 +152,16 @@ impl BlendPanel {
         let Instrument::Layered { layers } = &event.instrument else {
             show_part(host, FIELDS, false)?;
             host.set_text(NOTE, "Only a layered instrument blends.")?;
-            self.curve.show(None).map_err(PanelError::Ui)?;
-            return self.curve.present(host.presentation).map_err(PanelError::Ui);
+            self.curve.show(None);
+            return Ok(self.curve.present(host.presentation)?);
         };
         show_part(host, FIELDS, true)?;
         self.layer = self.layer.min(layers.len().saturating_sub(1));
         let Some(layer) = layers.get(self.layer) else {
             host.set_text(NOTE, "This instrument has no layers yet.")?;
             host.set_text(LAYER_NAME, "")?;
-            self.curve.show(None).map_err(PanelError::Ui)?;
-            return self.curve.present(host.presentation).map_err(PanelError::Ui);
+            self.curve.show(None);
+            return Ok(self.curve.present(host.presentation)?);
         };
         host.set_text(LAYER_NAME, &layer_text(self.layer, layers.len(), layer))?;
         if let Some(crossfade) = &layer.crossfade {
@@ -179,8 +179,7 @@ impl BlendPanel {
         };
         let refused = self
             .curve
-            .show(crossfade.map(|crossfade| crossfade_curve(event, crossfade)))
-            .map_err(PanelError::Ui)?;
+            .show(crossfade.map(|crossfade| crossfade_curve(event, crossfade)));
         let note = match (&refused, crossfade) {
             (Some(reason), _) => reason.as_str(),
             (None, None) => "This layer plays at full level whatever the parameter.",
@@ -188,7 +187,7 @@ impl BlendPanel {
         };
         host.set_text(NOTE, note)?;
         host.set_text(VALUES, &crossfade.map_or_else(String::new, values_text))?;
-        self.curve.present(host.presentation).map_err(PanelError::Ui)
+        Ok(self.curve.present(host.presentation)?)
     }
 
     fn type_parameter(&mut self, host: &mut PanelHost<'_>, text: &str) -> Result<(), PanelError> {
@@ -215,8 +214,8 @@ impl BlendPanel {
         if written {
             return self.show(host);
         }
-        self.curve.restore(edit.previous).map_err(PanelError::Ui)?;
-        self.curve.present(host.presentation).map_err(PanelError::Ui)
+        self.curve.restore(edit.previous)?;
+        Ok(self.curve.present(host.presentation)?)
     }
 
     fn click(&mut self, host: &mut PanelHost<'_>, id: &str) -> Result<(), PanelError> {
@@ -239,9 +238,9 @@ impl BlendPanel {
                 let Some((_, shape, _)) = SHAPES.iter().find(|(button, ..)| *button == id) else {
                     return Ok(());
                 };
-                return match self.curve.set_shape(*shape).map_err(PanelError::Ui)? {
+                return match self.curve.set_shape(*shape)? {
                     Some(edit) => self.commit(host, edit),
-                    None => self.curve.present(host.presentation).map_err(PanelError::Ui),
+                    None => Ok(self.curve.present(host.presentation)?),
                 };
             }
         }
@@ -255,14 +254,12 @@ impl AudioPanel for BlendPanel {
     }
 
     fn action(&mut self, host: &mut PanelHost<'_>, action: UiActionEvent<'_>) -> Result<(), PanelError> {
-        let id = action
-            .authored_id()
-            .map_err(|error| PanelError::Ui(error.to_string()))?;
+        let id = action.authored_id()?;
         if let Some(text) = action_text(&action)? {
             return self.type_parameter(host, &text);
         }
-        match self.curve.action(id, &action).map_err(PanelError::Ui)? {
-            CurveOutcome::Redraw => return self.curve.present(host.presentation).map_err(PanelError::Ui),
+        match self.curve.action(id, &action)? {
+            CurveOutcome::Redraw => return Ok(self.curve.present(host.presentation)?),
             CurveOutcome::Edit(edit) => return self.commit(host, edit),
             CurveOutcome::Unrelated => {}
         }

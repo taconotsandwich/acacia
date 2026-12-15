@@ -1,6 +1,8 @@
 use std::cell::Cell;
 use std::rc::Rc;
 
+use acacia_editor_rs::EditorContextError;
+
 use super::*;
 use crate::tests::Editor;
 
@@ -51,7 +53,11 @@ fn undo_asks_the_editor_and_reports_its_refusal() {
     refuse.set(true);
     let error = editor.inside(|| undo().unwrap_err());
     assert!(
-        matches!(&error, DocumentError::Editor(message) if message.contains("Nothing to undo")),
+        matches!(
+            &error,
+            DocumentError::EditorContext(EditorContextError::HostRejected(message))
+                if message.contains("Nothing to undo")
+        ),
         "{error}"
     );
 }

@@ -7,7 +7,9 @@ use acacia_editor_protocol::routes::api::{
     EDITOR_APPLICATION_PLAY_INSPECT, EDITOR_APPLICATION_PLAY_INSPECTION_SESSION,
 };
 use acacia_editor_rs::ui::presentation::{UiCollectionField, UiCollectionKey, UiCollectionRecord};
-use acacia_editor_rs::{EditorContext, EditorGui, EditorWindow, EditorWindows, WindowHandle, editor_window};
+use acacia_editor_rs::{
+    EditorContext, EditorGui, EditorWindow, EditorWindowError, EditorWindows, WindowHandle, editor_window,
+};
 use acacia_zone::ZoneLayerMask;
 use serde_json::json;
 
@@ -134,8 +136,8 @@ impl EditorWindow for ZoneQueryDebuggerWindow {
 /// Failure opening the Zone Query Debugger window.
 #[derive(Debug, thiserror::Error)]
 pub enum ZoneDebuggerWindowError {
-    #[error("{0}")]
-    EditorCallMessage(String),
+    #[error(transparent)]
+    OpenWindow(#[from] EditorWindowError),
 }
 
 impl ZoneQueryDebuggerWindow {
@@ -144,7 +146,7 @@ impl ZoneQueryDebuggerWindow {
         if let Ok(mut pending) = PENDING_QUERY_REQUEST.lock() {
             *pending = Some(request);
         }
-        EditorWindows::open::<Self>().map_err(ZoneDebuggerWindowError::EditorCallMessage)
+        EditorWindows::open::<Self>().map_err(ZoneDebuggerWindowError::OpenWindow)
     }
 
     fn take_pending_query(&mut self) {

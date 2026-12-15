@@ -6,7 +6,10 @@
 //! View guide's (`super::world_view`), drawn whatever tool is active.
 
 use acacia_editor_protocol::viewport::ToolShape;
-use acacia_editor_rs::{EditorTool, ToolDrawContext, ToolPointerEvent, ToolPointerPhase, ToolResponse, editor_tool};
+use acacia_editor_rs::{
+    EditorContextError, EditorTool, ToolDrawContext, ToolDrawError, ToolPointerEvent, ToolPointerPhase, ToolResponse,
+    editor_tool,
+};
 use glam::Vec3;
 
 use super::{
@@ -83,7 +86,7 @@ impl SpatialTool {
             .collect()
     }
 
-    fn take_handle(&mut self, ray: Ray) -> Result<ToolResponse, String> {
+    fn take_handle(&mut self, ray: Ray) -> Result<ToolResponse, EditorContextError> {
         let Some(selected) = scene::selected()? else {
             return Ok(ToolResponse::Ignored);
         };
@@ -184,7 +187,7 @@ impl EditorTool for SpatialTool {
     }
 }
 
-fn draw_shape(draw: &mut ToolDrawContext, shape: ToolShape) -> Result<(), String> {
+fn draw_shape(draw: &mut ToolDrawContext, shape: ToolShape) -> Result<(), ToolDrawError> {
     match shape {
         ToolShape::Line {
             from,

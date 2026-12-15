@@ -11,7 +11,10 @@ fn typed_processors_preserve_the_platform_default_aot_choice() {
     #[derive(Default)]
     struct DefaultAot;
     impl BuildProcessor for DefaultAot {
-        fn on_preprocess_build(&mut self, profile: &BuildProfile) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+        fn on_preprocess_build(
+            &mut self,
+            profile: &BuildProfile,
+        ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
             assert!(serde_json::to_value(profile).unwrap()["aot"].is_null());
             Ok(())
         }
@@ -135,7 +138,7 @@ use crate::{
     BuildTarget, asset_postprocessor, build_processor,
 };
 
-fn typed(phase: &str) -> Result<bool, String> {
+fn typed(phase: &str) -> Result<bool, crate::EditorContextError> {
     Ok(EditorContext::current()?
         .invoke("fixture.processor", json!({"phase": phase}))?
         .as_bool()

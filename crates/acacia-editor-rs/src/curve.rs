@@ -15,8 +15,8 @@
 mod editor;
 mod present;
 
-pub use editor::{CurveEdit, CurveEditKind, CurveEditor};
-pub use present::bind_curve;
+pub use editor::{CurveEdit, CurveEditKind, CurveEditor, CurveEditorError};
+pub use present::{CurvePresentError, bind_curve};
 
 /// One key of a curve, in the domain's units. `interpolation` shapes the span
 /// from this point to the next one.
@@ -62,13 +62,13 @@ impl CurveAxis {
         self.range[1] - self.range[0]
     }
 
-    fn check(&self, name: &str) -> Result<(), String> {
+    fn check(&self, axis: &'static str) -> Result<(), CurveEditorError> {
         let [low, high] = self.range;
         if !low.is_finite() || !high.is_finite() || low >= high {
-            return Err(format!("The curve's {name} range must be finite and rising"));
+            return Err(CurveEditorError::InvalidAxisRange { axis });
         }
         if self.snap.is_some_and(|step| !step.is_finite() || step <= 0.0) {
-            return Err(format!("The curve's {name} snap step must be positive"));
+            return Err(CurveEditorError::InvalidAxisSnap { axis });
         }
         Ok(())
     }

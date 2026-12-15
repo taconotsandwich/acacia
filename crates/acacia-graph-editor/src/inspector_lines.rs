@@ -4,14 +4,14 @@
 use std::time::Duration;
 
 use acacia_editor_rs::{
-    EditorContext, EditorGui, EditorWindow, Value, WindowHandle,
+    EditorContext, EditorContextError, EditorGui, EditorGuiError, EditorWindow, Value, WindowHandle,
     ui::{UiEventId, UiEventPhase},
 };
 
 /// Failure invoking an editor route from an inspector model.
 #[derive(Debug)]
 pub enum InspectorRouteError {
-    EditorCallMessage(String),
+    EditorContext(EditorContextError),
     ReplyMessage(String),
     EncodeResponse(serde_json::Error),
 }
@@ -19,7 +19,8 @@ pub enum InspectorRouteError {
 impl std::fmt::Display for InspectorRouteError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::EditorCallMessage(message) | Self::ReplyMessage(message) => write!(f, "{message}"),
+            Self::EditorContext(source) => write!(f, "{source}"),
+            Self::ReplyMessage(message) => write!(f, "{message}"),
             Self::EncodeResponse(source) => write!(f, "{source}"),
         }
     }
@@ -28,8 +29,9 @@ impl std::fmt::Display for InspectorRouteError {
 impl std::error::Error for InspectorRouteError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
+            Self::EditorContext(source) => Some(source),
             Self::EncodeResponse(source) => Some(source),
-            Self::EditorCallMessage(_) | Self::ReplyMessage(_) => None,
+            Self::ReplyMessage(_) => None,
         }
     }
 }
@@ -57,7 +59,7 @@ pub(crate) fn paint<T: EditorWindow>(
     gui: &EditorGui<T>,
     lines: Vec<(String, String)>,
     painted: &mut Vec<(String, String)>,
-) -> Result<(), String> {
+) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     // The canvas mounts after the window opens.
     let Some(presentation) = gui.presentation()? else {
         return Ok(());
@@ -79,7 +81,7 @@ pub(crate) fn on_click<T: EditorWindow>(
     gui: &EditorGui<T>,
     element: String,
     act: impl Fn(&mut T) -> Result<(), Box<dyn std::error::Error + Send + Sync>> + 'static,
-) -> Result<(), String> {
+) -> Result<(), EditorGuiError> {
     gui.on_action(&element, move |window, _, action| {
         if action.event.what() == (UiEventId::Click, UiEventPhase::End) {
             act(window)?;
@@ -141,7 +143,7 @@ impl<W: EditorWindow, M: InspectorModel> InspectorWindowCore<W, M> {
         let routes = |route: &str, arguments: Value| {
             context
                 .invoke(route, arguments)
-                .map_err(InspectorRouteError::EditorCallMessage)
+                .map_err(InspectorRouteError::EditorContext)
         };
         if let Err(error) = act(&mut self.inspection, &routes) {
             self.inspection.report_error(error.to_string());

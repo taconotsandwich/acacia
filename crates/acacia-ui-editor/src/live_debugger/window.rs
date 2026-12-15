@@ -115,7 +115,8 @@ impl EditorWindow for UiLiveDebuggerWindow {
 impl UiLiveDebuggerWindow {
     fn refresh_and_paint(&mut self) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         let context = EditorContext::current()?;
-        self.model.refresh(&|api, arguments| context.invoke(api, arguments))?;
+        self.model
+            .refresh(&|api, arguments| Ok(context.invoke(api, arguments)?))?;
         self.last_poll = Some(Instant::now());
         self.force_refresh = false;
         self.paint()
@@ -207,7 +208,7 @@ fn is_click(action: &UiActionEvent<'_>) -> bool {
     action.event.what() == (UiEventId::Click, UiEventPhase::End)
 }
 
-fn read_action_text(action: &UiActionEvent<'_>) -> Result<Option<String>, String> {
+fn read_action_text(action: &UiActionEvent<'_>) -> Result<Option<String>, Box<dyn std::error::Error + Send + Sync>> {
     if action.event.what() != (UiEventId::Input, UiEventPhase::End)
         || action.event.subject != UiPropertyId::TEXT.value()
     {
@@ -219,11 +220,7 @@ fn read_action_text(action: &UiActionEvent<'_>) -> Result<Option<String>, String
     let Ok(UiValueData::Text(text)) = value.data() else {
         return Ok(None);
     };
-    action
-        .message
-        .string(text)
-        .map(|s| Some(s.to_string()))
-        .map_err(|err| err.to_string())
+    Ok(Some(action.message.string(text)?.to_string()))
 }
 
 #[acacia_script_rs::editor::menu_item("Window/UI Live Debugger")]

@@ -7,7 +7,12 @@ impl Windows {
             return;
         }
         let result: Result<(), String> = (|| {
-            if !entry.handle.properties()?.has_unsaved_changes {
+            if !entry
+                .handle
+                .properties()
+                .map_err(|error| error.to_string())?
+                .has_unsaved_changes
+            {
                 self.close_open(entry, true);
                 return Ok(());
             }
@@ -17,7 +22,12 @@ impl Windows {
             if !self.current(entry) {
                 return Ok(());
             }
-            let title = entry.handle.properties()?.title.clone();
+            let title = entry
+                .handle
+                .properties()
+                .map_err(|error| error.to_string())?
+                .title
+                .clone();
             let title = if title.trim().is_empty() {
                 self.registrations.borrow()[&entry.declaration].descriptor.title.clone()
             } else {

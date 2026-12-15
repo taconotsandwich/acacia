@@ -287,7 +287,7 @@ impl ClipAuditionWindow {
     }
 
     /// Write what has changed. A document mounted again starts with nothing.
-    fn present(&mut self, status: &AuditionStatus) -> Result<(), String> {
+    fn present(&mut self, status: &AuditionStatus) -> Result<(), acacia_editor_rs::EditorGuiError> {
         let Some(gui) = self.gui.clone() else {
             return Ok(());
         };

@@ -2,7 +2,7 @@ use std::fmt;
 use std::path::Path;
 use std::{cell::Cell, marker::PhantomData, rc::Rc};
 
-use acacia_dylib::{DynamicLibrary, DylibError};
+use acacia_dylib::{DylibError, DynamicLibrary};
 use serde_json::{Value, json};
 
 use crate::native::{ABI_VERSION, EditorExchangeError, HostDispatch, PluginDispatch, exchange};
@@ -11,14 +11,8 @@ use crate::native::{ABI_VERSION, EditorExchangeError, HostDispatch, PluginDispat
 #[derive(Debug)]
 pub enum EditorImageError {
     LoadLibrary(DylibError),
-    MissingSymbol {
-        symbol: &'static str,
-        source: DylibError,
-    },
-    UnsupportedAbi {
-        actual: u32,
-        expected: u32,
-    },
+    MissingSymbol { symbol: &'static str, source: DylibError },
+    UnsupportedAbi { actual: u32, expected: u32 },
     SessionAlreadyOwned,
     SessionNotInitialized,
     EncodeRequest(serde_json::Error),
@@ -112,13 +106,13 @@ impl LoadedEditorImage {
         // SAFETY: The generated wrapper exports this exact version signature.
         let version = unsafe { library.symbol_value::<unsafe extern "C" fn() -> u32>(b"acacia_editor_plugin_abi\0") }
             .map_err(|source| EditorImageError::MissingSymbol {
-                symbol: "acacia_editor_plugin_abi",
-                source: DylibError::SymbolLookupFailed {
-                    library: path.display().to_string(),
-                    symbol: "acacia_editor_plugin_abi".to_owned(),
-                    source,
-                },
-            })?;
+            symbol: "acacia_editor_plugin_abi",
+            source: DylibError::SymbolLookupFailed {
+                library: path.display().to_string(),
+                symbol: "acacia_editor_plugin_abi".to_owned(),
+                source,
+            },
+        })?;
         // SAFETY: The symbol's signature is fixed by the generated wrapper;
         // its library remains live in this scope.
         require_abi(unsafe { version() })?;
@@ -173,7 +167,12 @@ impl LoadedEditorImage {
         result
     }
 
-    fn exchange(&self, operation: &str, arguments: Value, host: Option<HostDispatch>) -> Result<Value, EditorImageError> {
+    fn exchange(
+        &self,
+        operation: &str,
+        arguments: Value,
+        host: Option<HostDispatch>,
+    ) -> Result<Value, EditorImageError> {
         let request = serde_json::to_vec(&json!({"operation": operation, "arguments": arguments}))
             .map_err(EditorImageError::EncodeRequest)?;
         let dispatch = |request, length, output, capacity| {

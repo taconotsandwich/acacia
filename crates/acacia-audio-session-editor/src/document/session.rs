@@ -296,7 +296,7 @@ fn read_source(source: &DocumentSource) -> Result<String, DocumentError> {
     let bytes = match source {
         DocumentSource::Asset { id, .. } => host::read_bytes(id)?,
         DocumentSource::Settings { path, .. } => {
-            let context = EditorContext::current().map_err(DocumentError::Editor)?;
+            let context = EditorContext::current().map_err(DocumentError::EditorContext)?;
             let root = context.project_root().ok_or(DocumentError::NoProjectOpen)?;
             match std::fs::read(root.join(path)) {
                 Ok(bytes) => bytes,
@@ -336,7 +336,7 @@ pub fn create_asset(name: &str, text: &str, label: &str) -> Result<(String, Stri
         return Err(DocumentError::InvalidDocumentName { name: name.into() });
     }
     let path = format!("assets/audio/{name}.acaciadata");
-    let context = EditorContext::current().map_err(DocumentError::Editor)?;
+    let context = EditorContext::current().map_err(DocumentError::EditorContext)?;
     let root = context.project_root().ok_or(DocumentError::NoProjectOpen)?;
     if root.join(&path).exists() {
         return Err(DocumentError::AlreadyExists { path });

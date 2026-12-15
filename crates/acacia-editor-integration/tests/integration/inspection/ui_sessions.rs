@@ -244,7 +244,7 @@ fn capture_over_backend<B: PlayModeBackend + Send + 'static>(
                 }
                 let resp = host.dispatch(&mut session_cell.borrow_mut(), req);
                 if let Some(err) = resp.error {
-                    return Err(err.message);
+                    return Err(err.message.into());
                 }
                 Ok(serde_json::to_value(resp.value.unwrap_or(EditorHostValue::Null)).unwrap())
             })

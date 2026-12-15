@@ -5,7 +5,7 @@ use acacia_editor_protocol::routes::api;
 fn clear_console() -> Result<Value, AgenticError> {
     EditorContext::current()
         .and_then(|context| context.invoke(api::DIAGNOSTICS_EDITOR_CONSOLE_CLEAR, json!({})))
-        .map_err(|error| AgenticError::new("host_failed", error))
+        .map_err(|error| AgenticError::new("host_failed", error.to_string()))
 }
 
 fn names(services: &Rc<EditorServices>) -> Vec<String> {

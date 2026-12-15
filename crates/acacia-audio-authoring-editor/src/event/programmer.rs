@@ -308,7 +308,7 @@ impl ProgrammerPreview {
     /// Audition `definition`, answering its request with the clip `binding`
     /// names, or leaving it unanswered when that is empty.
     pub(super) fn start(definition: AudioEvent, binding: &str) -> Result<Self, String> {
-        let context = EditorContext::current()?;
+        let context = EditorContext::current().map_err(|error| error.to_string())?;
         let root = context.project_root().ok_or("No project is open")?;
         let clip = match binding.trim() {
             "" => None,
@@ -328,7 +328,9 @@ impl ProgrammerPreview {
             Err(error) => return Err(error.to_string()),
         };
 
-        let state = context.invoke(api::EDITOR_APPLICATION_PLAY_MODE_STATE, json!({}))?;
+        let state = context
+            .invoke(api::EDITOR_APPLICATION_PLAY_MODE_STATE, json!({}))
+            .map_err(|error| error.to_string())?;
         if state.as_str() != Some("Edit") {
             return Err("The game is playing, and has the output.".to_owned());
         }
@@ -341,7 +343,8 @@ impl ProgrammerPreview {
                     event.data.get("state").and_then(|state| state.as_str()) != Some("Edit"),
                     Ordering::Release,
                 );
-            })?;
+            })
+            .map_err(|error| error.to_string())?;
         let plan = AuditionPlan {
             definition,
             config,

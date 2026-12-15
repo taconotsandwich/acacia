@@ -10,13 +10,13 @@ fn target_paths_read_and_replace_nested_members_and_list_elements_without_partia
     assert!(target.set("Count", f32::NAN).is_err());
     assert_eq!(target.get::<[i32; 3]>("settings.points[0]").unwrap(), [4, 5, 6]);
     assert_eq!(target.get::<i32>("settings.points[0][2]").unwrap(), 6);
-    assert_eq!(
-        target.path("settings..points").unwrap_err(),
-        "Invalid property path 'settings..points'"
-    );
-    assert_eq!(
-        target.get::<i32>("settings.missing_field").unwrap_err(),
-        "The component has no serialized field 'settings.missing_field'"
-    );
+    assert!(matches!(
+        target.path("settings..points"),
+        Err(InspectorTargetError::InvalidPath { ref path }) if path == "settings..points"
+    ));
+    assert!(matches!(
+        target.get::<i32>("settings.missing_field"),
+        Err(InspectorTargetError::MissingField { ref field }) if field == "settings.missing_field"
+    ));
     assert_eq!(target.edits.len(), 1);
 }

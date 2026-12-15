@@ -5,11 +5,9 @@ use serde_json::{Value, json};
 
 impl EditorPluginSession {
     pub(super) fn build_processors(&self, arguments: &Value) -> Result<Value, EditorSessionError> {
-        let stage = arguments["stage"]
-            .as_str()
-            .ok_or(EditorSessionError::MissingArgument {
-                name: "build processor stage",
-            })?;
+        let stage = arguments["stage"].as_str().ok_or(EditorSessionError::MissingArgument {
+            name: "build processor stage",
+        })?;
         let (kind, stop) = match stage {
             "preprocess" => ("buildPreprocess", true),
             "postprocess" => ("buildPostprocess", false),

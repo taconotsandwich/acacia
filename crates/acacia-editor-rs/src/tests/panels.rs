@@ -11,7 +11,7 @@ fn a_new_editor_session_has_no_live_panels() {
     assert_eq!(session.call("settingsSnapshot", &json!(null)).unwrap(), json!(null));
 }
 
-fn log(message: Value) -> Result<Value, String> {
+fn log(message: Value) -> Result<Value, crate::EditorContextError> {
     EditorContext::current()?.invoke("panel.test", message)
 }
 

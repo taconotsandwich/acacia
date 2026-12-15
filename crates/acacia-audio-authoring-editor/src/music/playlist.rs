@@ -316,9 +316,7 @@ impl PlaylistPanel {
         show_part(host, MAKE_PART, playlist.is_none())?;
         show_part(host, TREE_PART, playlist.is_some())?;
         let Some(playlist) = playlist else {
-            host.presentation
-                .replace_collection(ROWS, &[])
-                .map_err(PanelError::Ui)?;
+            host.presentation.replace_collection(ROWS, &[])?;
             return Ok(());
         };
         let records: Vec<_> = tree_rows(&playlist.root)
@@ -335,9 +333,7 @@ impl PlaylistPanel {
                 )
             })
             .collect();
-        host.presentation
-            .replace_collection(ROWS, &records)
-            .map_err(PanelError::Ui)?;
+        host.presentation.replace_collection(ROWS, &records)?;
         let entry = read_entry(&playlist.root, &self.selected);
         show_part(host, SEGMENT_PART, matches!(entry, Some(PlaylistItem::Segment { .. })))?;
         show_part(host, GROUP_PART, matches!(entry, Some(PlaylistItem::Group { .. })))?;
@@ -394,9 +390,7 @@ impl AudioPanel for PlaylistPanel {
     }
 
     fn action(&mut self, host: &mut PanelHost<'_>, action: UiActionEvent<'_>) -> Result<(), PanelError> {
-        let id = action
-            .authored_id()
-            .map_err(|error| PanelError::Ui(error.to_string()))?;
+        let id = action.authored_id()?;
         let selected = self.selected.clone();
         if let Some(text) = action_text(&action)? {
             if id == REFERENCE {

@@ -21,8 +21,8 @@ impl Inspectors {
             }
             "inspectorFailures" => Ok(json!(std::mem::take(&mut *self.failures.borrow_mut()))),
             "inspectorOwns" => {
-                let target: GuiTarget = serde_json::from_value(arguments["owner"].clone())
-                    .map_err(EditorSessionError::DecodeArguments)?;
+                let target: GuiTarget =
+                    serde_json::from_value(arguments["owner"].clone()).map_err(EditorSessionError::DecodeArguments)?;
                 let GuiTarget::Inspector { section } = target else {
                     return Ok(json!(false));
                 };
@@ -60,13 +60,16 @@ impl Inspectors {
         crate::gui::read_actions(
             &entry.gui,
             |cursor| {
-                serde_json::from_value(self.context.transport(HostRequest::Presentation {
-                    owner: entry.surface.target.clone(),
-                    instance: entry.surface.instance,
-                    canvas,
-                    operation: PresentationOperation::ReadActions { cursor },
-                })?)
-                .map_err(|error| error.to_string())
+                let value = self
+                    .context
+                    .transport(HostRequest::Presentation {
+                        owner: entry.surface.target.clone(),
+                        instance: entry.surface.instance,
+                        canvas,
+                        operation: PresentationOperation::ReadActions { cursor },
+                    })
+                    .map_err(|error| error.to_string())?;
+                serde_json::from_value(value).map_err(|error| error.to_string())
             },
             || entry.surface.active.get() && entry.gui.canvas.get() == canvas,
             |action| {

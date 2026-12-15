@@ -183,7 +183,11 @@ impl LinkedEditors for StubLinkedEditors {
         unreachable!("call is not invoked by project_linked_plugins")
     }
 
-    fn package_asset(&self, _: &BTreeSet<String>, _: &str) -> Result<&'static [u8], acacia_editor_rs::PackageAssetError> {
+    fn package_asset(
+        &self,
+        _: &BTreeSet<String>,
+        _: &str,
+    ) -> Result<&'static [u8], acacia_editor_rs::PackageAssetError> {
         unreachable!("package_asset is not invoked by project_linked_plugins")
     }
 

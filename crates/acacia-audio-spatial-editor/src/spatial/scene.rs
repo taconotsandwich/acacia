@@ -6,7 +6,7 @@ use acacia_editor_protocol::routes::api::{
     WORLD_WORLD_NODES_GET_CHILDREN, WORLD_WORLD_NODES_GET_NODE, WORLD_WORLD_NODES_GET_ROOT_NODES,
     WORLD_WORLD_NODES_GET_TRANSFORM2_D, WORLD_WORLD_NODES_GET_TRANSFORM3_D,
 };
-use acacia_editor_rs::{EditorContext, PropertyValue};
+use acacia_editor_rs::{EditorContext, EditorContextError, PropertyValue};
 use serde_json::{Value, json};
 
 use super::{
@@ -40,19 +40,19 @@ pub(crate) struct WorldNode {
 }
 
 /// The active selected node.
-pub(crate) fn active() -> Result<Option<String>, String> {
+pub(crate) fn active() -> Result<Option<String>, EditorContextError> {
     let active = EditorContext::current()?.invoke(WORLD_SELECTION_ACTIVE, json!({}))?;
     Ok(active.as_str().map(str::to_owned))
 }
 
 /// The components `node` holds.
-pub(crate) fn inspected(node: &str) -> Result<Vec<Attached>, String> {
+pub(crate) fn inspected(node: &str) -> Result<Vec<Attached>, EditorContextError> {
     let inspected = EditorContext::current()?.invoke(INSPECTION_INSPECTOR_INSPECT, json!({ "node": node }))?;
     Ok(attached(&inspected))
 }
 
 /// The active selected node, when it has a 2D or 3D place in the world.
-pub(crate) fn selected() -> Result<Option<Selected>, String> {
+pub(crate) fn selected() -> Result<Option<Selected>, EditorContextError> {
     let Some(node) = active()? else {
         return Ok(None);
     };
@@ -68,7 +68,7 @@ pub(crate) fn selected() -> Result<Option<Selected>, String> {
 }
 
 /// Every node of the open world, each parent before its children.
-pub(crate) fn world() -> Result<Vec<WorldNode>, String> {
+pub(crate) fn world() -> Result<Vec<WorldNode>, EditorContextError> {
     let context = EditorContext::current()?;
     let roots = context.invoke(WORLD_WORLD_NODES_GET_ROOT_NODES, json!({}))?;
     let mut nodes = Vec::new();
@@ -76,7 +76,7 @@ pub(crate) fn world() -> Result<Vec<WorldNode>, String> {
     Ok(nodes)
 }
 
-fn gather(context: &EditorContext, listed: &Value, nodes: &mut Vec<WorldNode>) -> Result<(), String> {
+fn gather(context: &EditorContext, listed: &Value, nodes: &mut Vec<WorldNode>) -> Result<(), EditorContextError> {
     for info in listed.as_array().into_iter().flatten() {
         let Some(node) = info["node"].as_str() else {
             continue;
@@ -93,11 +93,11 @@ fn gather(context: &EditorContext, listed: &Value, nodes: &mut Vec<WorldNode>) -
 }
 
 /// The 2D or 3D world pose of `node`.
-pub(crate) fn world_pose_of(node: &str) -> Result<Option<WorldPose>, String> {
+pub(crate) fn world_pose_of(node: &str) -> Result<Option<WorldPose>, EditorContextError> {
     world_pose(&EditorContext::current()?, node)
 }
 
-fn world_pose(context: &EditorContext, node: &str) -> Result<Option<WorldPose>, String> {
+fn world_pose(context: &EditorContext, node: &str) -> Result<Option<WorldPose>, EditorContextError> {
     if let Some(p3) = pose(context, node)? {
         return Ok(Some(WorldPose::ThreeD(p3)));
     }
@@ -106,11 +106,11 @@ fn world_pose(context: &EditorContext, node: &str) -> Result<Option<WorldPose>, 
 
 /// The world pose of `node`. `None` when it has no 3D transform. An ancestor
 /// with none adds nothing, as in the scene view.
-fn pose(context: &EditorContext, node: &str) -> Result<Option<Pose>, String> {
+fn pose(context: &EditorContext, node: &str) -> Result<Option<Pose>, EditorContextError> {
     pose_chain(context, node, WORLD_WORLD_NODES_GET_TRANSFORM3_D, Pose::composed)
 }
 
-fn pose_2d(context: &EditorContext, node: &str) -> Result<Option<Pose2D>, String> {
+fn pose_2d(context: &EditorContext, node: &str) -> Result<Option<Pose2D>, EditorContextError> {
     pose_chain(context, node, WORLD_WORLD_NODES_GET_TRANSFORM2_D, Pose2D::composed)
 }
 
@@ -119,7 +119,7 @@ fn pose_chain<T: serde::de::DeserializeOwned, P>(
     node: &str,
     route: &str,
     compose: impl FnOnce(Vec<T>) -> P,
-) -> Result<Option<P>, String> {
+) -> Result<Option<P>, EditorContextError> {
     let read = |node: &str| {
         context
             .invoke(route, json!({ "node": node }))
@@ -167,16 +167,16 @@ pub(crate) fn attached(inspected: &Value) -> Vec<Attached> {
 }
 
 /// Write one field, as one undo step.
-pub(crate) fn set_value(node: &str, component: &str, path: &str, value: FieldValue) -> Result<(), String> {
+pub(crate) fn set_value(node: &str, component: &str, path: &str, value: FieldValue) -> Result<(), EditorContextError> {
     write(node, component, path, PropertyValue::from(value))
 }
 
 /// Write one text field, as one undo step.
-pub(crate) fn set_text(node: &str, component: &str, path: &str, text: &str) -> Result<(), String> {
+pub(crate) fn set_text(node: &str, component: &str, path: &str, text: &str) -> Result<(), EditorContextError> {
     write(node, component, path, PropertyValue::string(text))
 }
 
-fn write(node: &str, component: &str, path: &str, value: PropertyValue) -> Result<(), String> {
+fn write(node: &str, component: &str, path: &str, value: PropertyValue) -> Result<(), EditorContextError> {
     EditorContext::current()?.invoke(
         INSPECTION_INSPECTOR_SET_VALUE,
         json!({"node": node, "componentType": component, "path": path, "value": value}),

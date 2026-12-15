@@ -55,7 +55,7 @@ impl RecordingForm {
 
     fn plan(&self) -> Result<TakePlan, String> {
         let clip = self.clip.as_ref().ok_or("Choose a clip first.")?;
-        let context = EditorContext::current()?;
+        let context = EditorContext::current().map_err(|error| error.to_string())?;
         let root = context.project_root().ok_or("No project is open")?;
         Ok(TakePlan {
             mixer: project_mixer()?,

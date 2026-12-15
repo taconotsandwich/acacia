@@ -123,7 +123,11 @@ mod choices {
         path
     }
 
-    fn ask(source: &str, filter: Option<&str>, files: &[&Path]) -> Result<Vec<String>, String> {
+    fn ask(
+        source: &str,
+        filter: Option<&str>,
+        files: &[&Path],
+    ) -> Result<Vec<String>, acacia_editor_rs::EditorSessionError> {
         let session = EditorPluginSession::new(|_, _| Err("no host".into()));
         let reply = session.call(
             "graphPropertyChoices",
@@ -178,8 +182,11 @@ mod choices {
 
         for file in [&absent, &binary] {
             let error = ask("slots", None, &[file]).unwrap_err();
-            assert!(error.contains("cannot read"), "{error}");
-            assert!(error.contains(&*file.to_string_lossy()), "{error}");
+            let acacia_editor_rs::EditorSessionError::CallbackFailed(source) = error else {
+                panic!("expected callback failure, got {error:?}");
+            };
+            let message = source.to_string();
+            assert!(message.contains(&*file.to_string_lossy()), "{message}");
         }
     }
 }

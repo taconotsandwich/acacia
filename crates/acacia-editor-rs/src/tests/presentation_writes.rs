@@ -17,7 +17,7 @@ use std::{cell::RefCell, rc::Rc};
 
 thread_local! {
     static GUI: RefCell<Option<EditorGui<WriterWindow>>> = const { RefCell::new(None) };
-    static OUTCOME: RefCell<Option<Result<(), String>>> = const { RefCell::new(None) };
+    static OUTCOME: RefCell<Option<Result<(), crate::UiPresentationError>>> = const { RefCell::new(None) };
 }
 
 #[derive(Default)]

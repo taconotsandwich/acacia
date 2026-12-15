@@ -30,7 +30,7 @@ fn create(name: String) -> Result<Value, AgenticError> {
                 json!({"options":{"name":name,"dimension":"general"}}),
             )
         })
-        .map_err(|error| AgenticError::new("host_failed", error))
+        .map_err(|error| AgenticError::new("host_failed", error.to_string()))
 }
 
 #[agentic_tool("fixture.agentic.fail")]

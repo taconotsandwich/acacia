@@ -8,7 +8,7 @@ mod window;
 use std::fmt;
 
 use acacia_audio_source_graph::authoring::{AudioGraphDescriptorKeys, AudioGraphSchema};
-use acacia_editor_rs::{EditorContext, graph_schema, json};
+use acacia_editor_rs::{EditorContext, EditorContextError, graph_schema, json};
 use acacia_graph::{GraphDiagnostics, GraphDocument, GraphSchema, GraphSchemaProvider};
 use acacia_graph_editor::routes::api;
 
@@ -36,17 +36,23 @@ impl GraphSchemaProvider for AudioGraphEditorSchema {
 /// Failure when creating an audio graph asset through the editor's graph routes.
 #[derive(Debug)]
 pub enum AudioGraphCreateError {
-    Editor(String),
+    EditorContext(EditorContextError),
     MissingAssetId {
         route: &'static str,
         reply: serde_json::Value,
     },
 }
 
+impl From<EditorContextError> for AudioGraphCreateError {
+    fn from(error: EditorContextError) -> Self {
+        Self::EditorContext(error)
+    }
+}
+
 impl fmt::Display for AudioGraphCreateError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Editor(message) => write!(f, "{message}"),
+            Self::EditorContext(source) => write!(f, "{source}"),
             Self::MissingAssetId { route, reply } => {
                 write!(f, "Route '{route}' did not answer with an asset id: {reply}")
             }
@@ -54,7 +60,14 @@ impl fmt::Display for AudioGraphCreateError {
     }
 }
 
-impl std::error::Error for AudioGraphCreateError {}
+impl std::error::Error for AudioGraphCreateError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::EditorContext(source) => Some(source),
+            Self::MissingAssetId { .. } => None,
+        }
+    }
+}
 
 /// Create the audio graph `name` under `assets/graphs/`, select it and open it
 /// in the graph panel. Returns its asset id. The creation is one undo step,
@@ -70,10 +83,7 @@ pub fn create_empty_graph(name: &str) -> Result<String, AudioGraphCreateError> {
 
 fn create_from(template: &str, name: &str) -> Result<String, AudioGraphCreateError> {
     let route = api::AUTHORING_GRAPH_CREATE_FROM_TEMPLATE;
-    let reply = EditorContext::current()
-        .map_err(AudioGraphCreateError::Editor)?
-        .invoke(route, json!({ "template": template, "name": name }))
-        .map_err(AudioGraphCreateError::Editor)?;
+    let reply = EditorContext::current()?.invoke(route, json!({ "template": template, "name": name }))?;
     reply["assetId"]
         .as_str()
         .map(ToString::to_string)

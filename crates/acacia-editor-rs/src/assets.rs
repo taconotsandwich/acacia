@@ -55,9 +55,10 @@ struct Change {
 
 impl Change {
     fn event(&self) -> Result<AssetChangeEvent<'_>, AssetPostprocessorError> {
-        let kind = AssetChangeKind::from_wire(&self.kind).ok_or_else(|| AssetPostprocessorError::UnknownChangeKind {
-            kind: self.kind.clone(),
-        })?;
+        let kind =
+            AssetChangeKind::from_wire(&self.kind).ok_or_else(|| AssetPostprocessorError::UnknownChangeKind {
+                kind: self.kind.clone(),
+            })?;
         let old_path = self.old_path.as_deref();
         if kind == AssetChangeKind::Moved && old_path.is_none_or(str::is_empty) {
             return Err(AssetPostprocessorError::MissingPreviousPath);

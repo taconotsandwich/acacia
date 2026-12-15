@@ -1,7 +1,7 @@
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
-use acacia_editor_rs::{EditorPluginSession, json};
+use acacia_editor_rs::{EditorContextError, EditorPluginSession, json};
 use acacia_script_rs::editor::menu_item;
 
 use super::*;
@@ -24,16 +24,16 @@ fn edit_selected_point() {
     let tool = Terrain2DShapeTool::active().unwrap().unwrap();
     assert_eq!(tool.selected_points().unwrap(), [1, 3]);
     tool.set_selected_point(3, point()).unwrap();
-    assert!(
+    assert!(matches!(
         tool.set_selected_point(
             3,
             ShapePoint {
                 height: -1.0,
                 ..point()
             }
-        )
-        .is_err()
-    );
+        ),
+        Err(Terrain2DShapeToolError::InvalidPoint(_))
+    ));
     TOOL.set(Some(tool));
 }
 
@@ -61,7 +61,12 @@ fn facade_forwards_to_the_same_host_tool_and_rejects_invalid_points() {
     assert_eq!(requests[2].0, api::TERRAIN2D_SHAPE_TOOL_SET_SELECTED_POINT);
     assert_eq!(requests[2].1, json!({"index": 3, "point": point()}));
     assert!(
-        tool.selected_points().is_err(),
+        matches!(
+            tool.selected_points(),
+            Err(Terrain2DShapeToolError::EditorContext(
+                EditorContextError::OutsideCallback
+            ))
+        ),
         "handles cannot escape their editor callback"
     );
 }
@@ -96,5 +101,10 @@ fn inactive_tool_and_session_owned_selection_events() {
     assert_eq!(session.call("event", &event).unwrap(), json!([]));
     assert_eq!(SELECTION_CHANGES.get(), 1);
     assert!(session.shutdown().is_empty());
-    assert!(tool.subscribe_selection_changed(|| {}).is_err());
+    assert!(matches!(
+        tool.subscribe_selection_changed(|| {}),
+        Err(Terrain2DShapeToolError::EditorContext(
+            EditorContextError::OutsideCallback
+        ))
+    ));
 }

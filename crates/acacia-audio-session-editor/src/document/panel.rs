@@ -5,9 +5,9 @@
 use std::collections::BTreeMap;
 use std::fmt;
 
-use acacia_editor_rs::UiPresentation;
 use acacia_editor_rs::ui::presentation::UiActionEvent;
-use acacia_editor_rs::ui::{UiActionPayloadData, UiEventId, UiEventPhase, UiPropertyId, UiValueData};
+use acacia_editor_rs::ui::{AbiDecodeError, UiActionPayloadData, UiEventId, UiEventPhase, UiPropertyId, UiValueData};
+use acacia_editor_rs::{CurveEditorError, CurvePresentError, EditorContextError, UiPresentation, UiPresentationError};
 
 use super::DocumentError;
 use super::check::Diagnostic;
@@ -23,8 +23,12 @@ pub enum PanelError {
     Catalog(CatalogError),
     Live(LiveError),
     Audio(AudioError),
+    EditorContext(EditorContextError),
+    UiPresentation(UiPresentationError),
+    ActionDecode(AbiDecodeError),
+    Curve(CurveEditorError),
+    CurvePresent(CurvePresentError),
     MissingElement { id: String },
-    Ui(String),
     InvalidFieldValue { value: String, expected: String },
     InvalidInput(String),
 }
@@ -53,6 +57,36 @@ impl From<AudioError> for PanelError {
     }
 }
 
+impl From<EditorContextError> for PanelError {
+    fn from(error: EditorContextError) -> Self {
+        Self::EditorContext(error)
+    }
+}
+
+impl From<UiPresentationError> for PanelError {
+    fn from(error: UiPresentationError) -> Self {
+        Self::UiPresentation(error)
+    }
+}
+
+impl From<AbiDecodeError> for PanelError {
+    fn from(error: AbiDecodeError) -> Self {
+        Self::ActionDecode(error)
+    }
+}
+
+impl From<CurveEditorError> for PanelError {
+    fn from(error: CurveEditorError) -> Self {
+        Self::Curve(error)
+    }
+}
+
+impl From<CurvePresentError> for PanelError {
+    fn from(error: CurvePresentError) -> Self {
+        Self::CurvePresent(error)
+    }
+}
+
 impl fmt::Display for PanelError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
@@ -60,8 +94,13 @@ impl fmt::Display for PanelError {
             Self::Catalog(error) => write!(f, "{error}"),
             Self::Live(error) => write!(f, "{error}"),
             Self::Audio(error) => write!(f, "{error}"),
+            Self::EditorContext(error) => write!(f, "{error}"),
+            Self::UiPresentation(error) => write!(f, "{error}"),
+            Self::ActionDecode(error) => write!(f, "{error}"),
+            Self::Curve(error) => write!(f, "{error}"),
+            Self::CurvePresent(error) => write!(f, "{error}"),
             Self::MissingElement { id } => write!(f, "The panel document has no element '{id}'"),
-            Self::Ui(message) | Self::InvalidInput(message) => write!(f, "{message}"),
+            Self::InvalidInput(message) => write!(f, "{message}"),
             Self::InvalidFieldValue { value, expected } => write!(f, "'{value}' is not {expected}."),
         }
     }
@@ -74,6 +113,11 @@ impl std::error::Error for PanelError {
             Self::Catalog(error) => Some(error),
             Self::Live(error) => Some(error),
             Self::Audio(error) => Some(error),
+            Self::EditorContext(error) => Some(error),
+            Self::UiPresentation(error) => Some(error),
+            Self::ActionDecode(error) => Some(error),
+            Self::Curve(error) => Some(error),
+            Self::CurvePresent(error) => Some(error),
             _ => None,
         }
     }
@@ -90,10 +134,9 @@ impl PanelHost<'_> {
     pub fn set_text(&self, id: &str, text: &str) -> Result<(), PanelError> {
         let element = self
             .presentation
-            .find_element(id)
-            .map_err(PanelError::Ui)?
+            .find_element(id)?
             .ok_or_else(|| PanelError::MissingElement { id: id.into() })?;
-        self.presentation.set_text(element, text).map_err(PanelError::Ui)?;
+        self.presentation.set_text(element, text)?;
         Ok(())
     }
 }
@@ -192,7 +235,7 @@ pub fn action_text(action: &UiActionEvent<'_>) -> Result<Option<String>, PanelEr
         .message
         .string(text)
         .map(|text| Some(text.to_string()))
-        .map_err(|error| PanelError::Ui(error.to_string()))
+        .map_err(PanelError::ActionDecode)
 }
 
 #[cfg(test)]
@@ -311,10 +354,7 @@ pub fn form_action<P: FormAudioPanel>(
     host: &mut PanelHost<'_>,
     action: UiActionEvent<'_>,
 ) -> Result<(), PanelError> {
-    let id = action
-        .authored_id()
-        .map_err(|error| PanelError::Ui(error.to_string()))?
-        .to_string();
+    let id = action.authored_id()?.to_string();
     if let Some(value) = action_text(&action)? {
         return if panel.form_input(host, &id, value)? {
             panel.present(host)

@@ -60,9 +60,7 @@ fn end(graph: &GraphDocument, port: PortId) -> Result<ConnectionEnd<'_>, EditorS
     graph
         .port(port)
         .map(|(node, port)| ConnectionEnd { node, port })
-        .ok_or_else(|| EditorSessionError::GraphPortNotFound {
-            port: port.to_string(),
-        })
+        .ok_or_else(|| EditorSessionError::GraphPortNotFound { port: port.to_string() })
 }
 
 /// The domain's decision on each proposed connection of the graph, in order.

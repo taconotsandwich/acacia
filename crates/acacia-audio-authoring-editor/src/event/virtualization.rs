@@ -115,9 +115,7 @@ impl AudioPanel for VirtualPanel {
     }
 
     fn action(&mut self, host: &mut PanelHost<'_>, action: UiActionEvent<'_>) -> Result<(), PanelError> {
-        let id = action
-            .authored_id()
-            .map_err(|error| PanelError::Ui(error.to_string()))?;
+        let id = action.authored_id()?;
         if let Some(text) = action_text(&action)? {
             edit_event(host, |event| apply_threshold(event, &text))?;
         } else if action.event.what() == (UiEventId::Click, UiEventPhase::End)

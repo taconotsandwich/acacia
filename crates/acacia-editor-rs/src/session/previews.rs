@@ -66,19 +66,17 @@ impl Previews {
         let provider = self.provider(plugins, id)?;
         catch_panic(
             || {
-                let mut provider = provider.try_borrow_mut().map_err(|_| {
-                    EditorSessionError::CallbackReentered {
+                let mut provider = provider
+                    .try_borrow_mut()
+                    .map_err(|_| EditorSessionError::CallbackReentered {
                         kind: "asset preview provider",
                         id: id.to_owned(),
-                    }
-                })?;
+                    })?;
                 match operation {
                     "assetPreviewOpen" => {
                         let request =
                             serde_json::from_value(arguments.clone()).map_err(EditorSessionError::DecodeArguments)?;
-                        let answer = provider
-                            .open(&request)
-                            .map_err(EditorSessionError::CallbackFailed)?;
+                        let answer = provider.open(&request).map_err(EditorSessionError::CallbackFailed)?;
                         serde_json::to_value(answer).map_err(EditorSessionError::EncodeResponse)
                     }
                     "assetPreviewPoll" => {
@@ -145,9 +143,11 @@ impl Previews {
 }
 
 fn request_of(arguments: &Value) -> Result<u64, EditorSessionError> {
-    arguments["request"].as_u64().ok_or(EditorSessionError::MissingArgument {
-        name: "asset preview request",
-    })
+    arguments["request"]
+        .as_u64()
+        .ok_or(EditorSessionError::MissingArgument {
+            name: "asset preview request",
+        })
 }
 
 #[cfg(test)]

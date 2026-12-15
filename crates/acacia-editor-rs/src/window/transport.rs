@@ -86,13 +86,9 @@ impl Windows {
                 Ok(Value::Null)
             }
             "windowUpdate" => self
-                .update(
-                    arguments
-                        .as_f64()
-                        .ok_or(EditorSessionError::MissingArgument {
-                            name: "window update time",
-                        })?,
-                )
+                .update(arguments.as_f64().ok_or(EditorSessionError::MissingArgument {
+                    name: "window update time",
+                })?)
                 .map(|value| json!(value)),
             "windowPresent" => {
                 self.present(arguments)?;
@@ -160,18 +156,22 @@ impl Windows {
             let failures = crate::gui::read_actions(
                 &entry.gui,
                 |cursor| {
-                    serde_json::from_value(self.context.transport(crate::native::HostRequest::Presentation {
-                        owner: crate::native::GuiTarget::Window { id: id.clone() },
-                        instance: entry.handle.instance(),
-                        canvas,
-                        operation: crate::native::PresentationOperation::ReadActions { cursor },
-                    })?)
-                    .map_err(|error| error.to_string())
+                    let value = self
+                        .context
+                        .transport(crate::native::HostRequest::Presentation {
+                            owner: crate::native::GuiTarget::Window { id: id.clone() },
+                            instance: entry.handle.instance(),
+                            canvas,
+                            operation: crate::native::PresentationOperation::ReadActions { cursor },
+                        })
+                        .map_err(|error| error.to_string())?;
+                    serde_json::from_value(value).map_err(|error| error.to_string())
                 },
                 || self.current(&entry) && entry.gui.canvas.get() == canvas,
                 |action| {
                     self.with_code(&entry, |code| {
-                        code.action(action).map_err(|error| EditorSessionError::CallbackFailed(error.into()))
+                        code.action(action)
+                            .map_err(|error| EditorSessionError::CallbackFailed(error.into()))
                     })
                     .map_err(|error| error.to_string())
                 },
@@ -216,8 +216,8 @@ impl Windows {
 
     fn restore(&self, arguments: &Value) -> Result<(), EditorSessionError> {
         if !arguments.is_null() {
-            *self.deferred.borrow_mut() = serde_json::from_value(arguments["windows"].clone())
-                .map_err(EditorSessionError::DecodeArguments)?;
+            *self.deferred.borrow_mut() =
+                serde_json::from_value(arguments["windows"].clone()).map_err(EditorSessionError::DecodeArguments)?;
         }
         self.restore_registered();
         Ok(())
@@ -266,12 +266,14 @@ impl Windows {
                 self.with_code(&entry, |code| code.restore(&window.fields))
                     .map_err(|error| error.to_string())?;
                 {
-                    let mut properties = entry.handle.properties_mut()?;
+                    let mut properties = entry.handle.properties_mut().map_err(|error| error.to_string())?;
                     properties.title = window.title;
                     properties.min_size = window.min_size;
                     properties.max_size = window.max_size.map(|value| value.unwrap_or(f32::INFINITY));
                     properties.has_unsaved_changes = window.unsaved;
-                    properties.set_update_interval(window.update_interval)?;
+                    properties
+                        .set_update_interval(window.update_interval)
+                        .map_err(|error| error.to_string())?;
                 }
                 if !self.current(&entry) {
                     self.pending.borrow_mut().insert(entry.handle.id().into(), entry);

@@ -168,7 +168,7 @@ impl AudioBanksWindow {
             .map_err(|_| format!("'{}' is not a number of bytes.", self.bytes))
     }
 
-    fn present(&mut self, gui: &EditorGui<Self>) -> Result<(), String> {
+    fn present(&mut self, gui: &EditorGui<Self>) -> Result<(), acacia_editor_rs::UiPresentationError> {
         // No canvas yet: try again on a later frame.
         let Some(presentation) = gui.presentation()? else {
             return Ok(());
@@ -195,7 +195,7 @@ impl AudioBanksWindow {
     }
 
     /// What the game holds, once it has said something new.
-    fn show_live(&mut self, gui: &EditorGui<Self>) -> Result<(), String> {
+    fn show_live(&mut self, gui: &EditorGui<Self>) -> Result<(), acacia_editor_rs::UiPresentationError> {
         let Some(live) = &self.live else {
             return Ok(());
         };
@@ -227,7 +227,7 @@ fn button(
     gui: &EditorGui<AudioBanksWindow>,
     id: &str,
     run: fn(&mut AudioBanksWindow) -> Result<(), String>,
-) -> Result<(), String> {
+) -> Result<(), acacia_editor_rs::EditorGuiError> {
     gui.on_action(id, move |window, gui, action| {
         if action.event.what() != (UiEventId::Click, UiEventPhase::End) {
             return Ok(());
@@ -240,10 +240,12 @@ fn button(
 }
 
 fn read_plan() -> Result<DeliveryPlan, String> {
-    let context = EditorContext::current()?;
+    let context = EditorContext::current().map_err(|error| error.to_string())?;
     let root = context.project_root().ok_or_else(|| "No project is open.".to_owned())?;
     let manifest = std::fs::read_to_string(root.join("acacia.toml")).map_err(|error| error.to_string())?;
-    let catalog = context.invoke(api::ASSETS_EDITOR_ASSETS_SEARCH, json!({}))?;
+    let catalog = context
+        .invoke(api::ASSETS_EDITOR_ASSETS_SEARCH, json!({}))
+        .map_err(|error| error.to_string())?;
     let assets = catalog["assets"].as_array().map_or(&[][..], Vec::as_slice);
     let groups = content_groups(&manifest).map_err(|error| error.to_string())?;
     DeliveryPlan::resolve(groups, |id| Ok(catalog_asset(&context, assets, id)?)).map_err(|error| error.to_string())
@@ -252,7 +254,11 @@ fn read_plan() -> Result<DeliveryPlan, String> {
 /// The asset `id` of the catalog `assets`, with what the last import found it
 /// needs. The route for one asset answers an error for an id it does not hold,
 /// and a label may name one.
-fn catalog_asset(context: &EditorContext, assets: &[Value], id: &str) -> Result<Option<CatalogAsset>, String> {
+fn catalog_asset(
+    context: &EditorContext,
+    assets: &[Value],
+    id: &str,
+) -> Result<Option<CatalogAsset>, acacia_editor_rs::EditorContextError> {
     let Some(asset) = assets.iter().find(|asset| asset["id"].as_str() == Some(id)) else {
         return Ok(None);
     };

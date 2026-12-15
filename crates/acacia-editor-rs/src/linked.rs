@@ -54,11 +54,7 @@ impl LinkedEditors for LinkedEditorSession {
     /// The session is released from the cell first, so an extension that
     /// calls back into the editor can re-enter.
     fn call(&self, operation: &str, arguments: &Value) -> Result<Value, LinkedEditorError> {
-        let session = self
-            .session
-            .borrow()
-            .clone()
-            .ok_or(LinkedEditorError::NotRunning)?;
+        let session = self.session.borrow().clone().ok_or(LinkedEditorError::NotRunning)?;
         session.call(operation, arguments).map_err(LinkedEditorError::Session)
     }
 

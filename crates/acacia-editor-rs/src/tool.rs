@@ -1,3 +1,5 @@
+use std::fmt;
+
 use acacia_editor_protocol::viewport::ToolShape;
 #[cfg(feature = "plugin")]
 use acacia_editor_protocol::viewport::ToolView;
@@ -6,6 +8,28 @@ use acacia_input_core::Key;
 pub use acacia_editor_protocol::viewport::{
     ToolModifiers, ToolPointerButton, ToolPointerEvent, ToolPointerPhase, ToolResponse,
 };
+
+/// Why a [`ToolDrawContext`] geometry or projection call was rejected.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ToolDrawError {
+    NonFiniteValue,
+    ZeroVector { field: &'static str },
+    NilMeshAsset,
+    InvalidScreenSize,
+}
+
+impl fmt::Display for ToolDrawError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::NonFiniteValue => f.write_str("Tool drawing coordinates and colors must be finite"),
+            Self::ZeroVector { field } => write!(f, "A tool {field} must not be zero"),
+            Self::NilMeshAsset => f.write_str("Tool meshes must name a mesh asset"),
+            Self::InvalidScreenSize => f.write_str("Tool screen shapes need a finite, non-negative pixel size"),
+        }
+    }
+}
+
+impl std::error::Error for ToolDrawError {}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ToolKeyEvent {
@@ -36,7 +60,7 @@ impl ToolDrawContext {
         })
     }
 
-    pub fn line(&mut self, from: [f32; 3], to: [f32; 3], color: [f32; 4], overlay: bool) -> Result<(), String> {
+    pub fn line(&mut self, from: [f32; 3], to: [f32; 3], color: [f32; 4], overlay: bool) -> Result<(), ToolDrawError> {
         finite(from.iter().chain(&to).chain(&color))?;
         self.push(ToolShape::Line {
             from,
@@ -53,7 +77,7 @@ impl ToolDrawContext {
         c: [f32; 3],
         color: [f32; 4],
         overlay: bool,
-    ) -> Result<(), String> {
+    ) -> Result<(), ToolDrawError> {
         finite(a.iter().chain(&b).chain(&c).chain(&color))?;
         self.push(ToolShape::Triangle {
             a,
@@ -65,7 +89,13 @@ impl ToolDrawContext {
     }
 
     /// The edges of the box `size` across around `center`.
-    pub fn wire_box(&mut self, center: [f32; 3], size: [f32; 3], color: [f32; 4], overlay: bool) -> Result<(), String> {
+    pub fn wire_box(
+        &mut self,
+        center: [f32; 3],
+        size: [f32; 3],
+        color: [f32; 4],
+        overlay: bool,
+    ) -> Result<(), ToolDrawError> {
         finite(center.iter().chain(&size).chain(&color))?;
         self.push(ToolShape::WireBox {
             center,
@@ -85,7 +115,7 @@ impl ToolDrawContext {
         size: [f32; 3],
         color: [f32; 4],
         overlay: bool,
-    ) -> Result<(), String> {
+    ) -> Result<(), ToolDrawError> {
         finite(center.iter().chain(&rotation).chain(&size).chain(&color))?;
         non_zero(&rotation, "rotation")?;
         self.push(ToolShape::WireBox {
@@ -106,7 +136,7 @@ impl ToolDrawContext {
         radius: f32,
         color: [f32; 4],
         overlay: bool,
-    ) -> Result<(), String> {
+    ) -> Result<(), ToolDrawError> {
         finite(
             center
                 .iter()
@@ -134,7 +164,7 @@ impl ToolDrawContext {
         radius: f32,
         color: [f32; 4],
         overlay: bool,
-    ) -> Result<(), String> {
+    ) -> Result<(), ToolDrawError> {
         finite(center.iter().chain(&normal).chain(&[radius]).chain(&color))?;
         non_zero(&normal, "normal")?;
         self.push(ToolShape::WireDisc {
@@ -148,9 +178,9 @@ impl ToolDrawContext {
 
     /// The imported mesh `mesh`'s triangles placed by `world`, filled with
     /// `tint`.
-    pub fn mesh(&mut self, mesh: acacia_core::AssetId, world: glam::Mat4, tint: [f32; 4]) -> Result<(), String> {
+    pub fn mesh(&mut self, mesh: acacia_core::AssetId, world: glam::Mat4, tint: [f32; 4]) -> Result<(), ToolDrawError> {
         if mesh == acacia_core::AssetId::NIL {
-            return Err("Tool meshes must name a mesh asset".into());
+            return Err(ToolDrawError::NilMeshAsset);
         }
         let world = world.to_cols_array();
         finite(world.iter().chain(&tint))?;
@@ -162,14 +192,14 @@ impl ToolDrawContext {
     }
 
     /// A square `pixels` logical pixels across, centred on `at`, at any distance.
-    pub fn screen_square(&mut self, at: [f32; 3], pixels: f32, color: [f32; 4]) -> Result<(), String> {
+    pub fn screen_square(&mut self, at: [f32; 3], pixels: f32, color: [f32; 4]) -> Result<(), ToolDrawError> {
         screen_size(pixels)?;
         finite(at.iter().chain(&color))?;
         self.push(ToolShape::ScreenSquare { at, pixels, color })
     }
 
     /// A disc `pixels` logical pixels across, centred on `at`, at any distance.
-    pub fn screen_disc(&mut self, at: [f32; 3], pixels: f32, color: [f32; 4]) -> Result<(), String> {
+    pub fn screen_disc(&mut self, at: [f32; 3], pixels: f32, color: [f32; 4]) -> Result<(), ToolDrawError> {
         screen_size(pixels)?;
         finite(at.iter().chain(&color))?;
         self.push(ToolShape::ScreenDisc { at, pixels, color })
@@ -177,7 +207,7 @@ impl ToolDrawContext {
 
     /// The world length one logical pixel of the viewport covers at `at`; 0
     /// where the view does not show `at`.
-    pub fn pixels_to_world(&self, at: [f32; 3]) -> Result<f32, String> {
+    pub fn pixels_to_world(&self, at: [f32; 3]) -> Result<f32, ToolDrawError> {
         finite(at.iter())?;
         let at = glam::Vec3::from(at);
         let clip = self.view_projection * at.extend(1.0);
@@ -191,7 +221,7 @@ impl ToolDrawContext {
         Ok(if distance.is_finite() { distance } else { 0.0 })
     }
 
-    fn push(&mut self, shape: ToolShape) -> Result<(), String> {
+    fn push(&mut self, shape: ToolShape) -> Result<(), ToolDrawError> {
         self.shapes.push(shape);
         Ok(())
     }
@@ -202,23 +232,23 @@ impl ToolDrawContext {
     }
 }
 
-fn finite<'a>(mut values: impl Iterator<Item = &'a f32>) -> Result<(), String> {
+fn finite<'a>(mut values: impl Iterator<Item = &'a f32>) -> Result<(), ToolDrawError> {
     if values.any(|value| !value.is_finite()) {
-        return Err("Tool drawing coordinates and colors must be finite".into());
+        return Err(ToolDrawError::NonFiniteValue);
     }
     Ok(())
 }
 
-fn non_zero(values: &[f32], name: &str) -> Result<(), String> {
+fn non_zero(values: &[f32], field: &'static str) -> Result<(), ToolDrawError> {
     if values.iter().any(|value| *value != 0.0) {
         return Ok(());
     }
-    Err(format!("A tool {name} must not be zero"))
+    Err(ToolDrawError::ZeroVector { field })
 }
 
-fn screen_size(pixels: f32) -> Result<(), String> {
+fn screen_size(pixels: f32) -> Result<(), ToolDrawError> {
     if !pixels.is_finite() || pixels < 0.0 {
-        return Err("Tool screen shapes need a finite, non-negative pixel size".into());
+        return Err(ToolDrawError::InvalidScreenSize);
     }
     Ok(())
 }
@@ -239,10 +269,7 @@ pub trait EditorTool {
     ) -> Result<ToolResponse, Box<dyn std::error::Error + Send + Sync>> {
         Ok(ToolResponse::Ignored)
     }
-    fn on_key(
-        &mut self,
-        _event: &ToolKeyEvent,
-    ) -> Result<ToolResponse, Box<dyn std::error::Error + Send + Sync>> {
+    fn on_key(&mut self, _event: &ToolKeyEvent) -> Result<ToolResponse, Box<dyn std::error::Error + Send + Sync>> {
         Ok(ToolResponse::Ignored)
     }
     fn on_draw(&mut self, _draw: &mut ToolDrawContext) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
@@ -266,7 +293,7 @@ pub struct EditorTools;
 
 #[cfg(feature = "plugin")]
 impl EditorTools {
-    pub fn set_active(tool: &str) -> Result<(), String> {
+    pub fn set_active(tool: &str) -> Result<(), crate::EditorContextError> {
         crate::EditorContext::current()?
             .invoke(
                 "Acacia.Editor.Authoring.EditorTools.SetActive",
@@ -275,11 +302,12 @@ impl EditorTools {
             .map(|_| ())
     }
 
-    pub fn set_active_type<T: DeclaredEditorTool>() -> Result<(), String> {
+    pub fn set_active_type<T: DeclaredEditorTool>() -> Result<(), crate::EditorContextError> {
         Self::set_active(T::ID)
     }
 
-    pub fn get_registered_tools() -> Result<Vec<acacia_script_rs::editor::EditorToolDescriptor>, String> {
+    pub fn get_registered_tools()
+    -> Result<Vec<acacia_script_rs::editor::EditorToolDescriptor>, crate::EditorContextError> {
         let context = crate::EditorContext::current()?;
         context.check_active()?;
         let mut tools: Vec<_> = context

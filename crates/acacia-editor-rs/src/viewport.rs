@@ -1,17 +1,17 @@
 pub use acacia_editor_protocol::viewport::SnapSettings;
 
-use crate::EditorContext;
+use crate::{EditorContext, EditorContextError};
 
 impl EditorContext {
-    pub fn viewport_snap_settings(&self, id: &str) -> Result<SnapSettings, String> {
+    pub fn viewport_snap_settings(&self, id: &str) -> Result<SnapSettings, EditorContextError> {
         let value = self.invoke(
             acacia_editor_protocol::routes::api::VIEWPORTS_VIEWPORT_SNAP_SETTINGS,
             serde_json::json!({"id": id}),
         )?;
-        serde_json::from_value(value).map_err(|error| format!("Invalid snap settings: {error}"))
+        serde_json::from_value(value).map_err(EditorContextError::DecodeSnapSettings)
     }
 
-    pub fn set_viewport_snap_settings(&self, id: &str, settings: SnapSettings) -> Result<(), String> {
+    pub fn set_viewport_snap_settings(&self, id: &str, settings: SnapSettings) -> Result<(), EditorContextError> {
         self.invoke(
             acacia_editor_protocol::routes::api::VIEWPORTS_VIEWPORT_SNAP_SETTINGS,
             serde_json::json!({"id": id, "value": settings}),

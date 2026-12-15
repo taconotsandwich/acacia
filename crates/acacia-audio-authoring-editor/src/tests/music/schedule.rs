@@ -394,7 +394,7 @@ fn a_cancelled_drag_leaves_the_engine_where_a_finished_one_moves_it() {
     let event = parse(&text);
     let (domain, points) = marker_curve(&event).unwrap();
     let mut editor: CurveEditor<MarkerDomain> =
-        CurveEditor::new(curve_surface::<MarkerDomain>().unwrap(), domain, points).unwrap();
+        CurveEditor::new(curve_surface::<MarkerDomain>(), domain, points).unwrap();
 
     // The lane runs one second across 400 pixels, so 40 is a tenth.
     assert!(editor.press_point(0, [40.0, 24.0]));

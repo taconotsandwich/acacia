@@ -25,14 +25,23 @@ impl SettingsPage for Acme {
         })?;
         Ok(())
     }
-    fn on_deactivate(&mut self) -> Result<(), Box<dyn std::error::Error + Send + Sync>> { log("acme:deactivate")?; Ok(()) }
+    fn on_deactivate(&mut self) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+        log("acme:deactivate")?;
+        Ok(())
+    }
 }
 #[derive(Default)]
 struct Other;
 #[settings_page("Preferences/Other", scope = "user")]
 impl SettingsPage for Other {
-    fn create_gui(&mut self, _: &EditorGui<Self>) -> Result<(), Box<dyn std::error::Error + Send + Sync>> { log("other:create")?; Ok(()) }
-    fn on_deactivate(&mut self) -> Result<(), Box<dyn std::error::Error + Send + Sync>> { log("other:deactivate")?; Ok(()) }
+    fn create_gui(&mut self, _: &EditorGui<Self>) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+        log("other:create")?;
+        Ok(())
+    }
+    fn on_deactivate(&mut self) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+        log("other:deactivate")?;
+        Ok(())
+    }
 }
 
 #[derive(Default)]
@@ -43,5 +52,8 @@ impl SettingsPage for Broken {
         log("broken:create")?;
         Err("fixture settings GUI failed".into())
     }
-    fn on_deactivate(&mut self) -> Result<(), Box<dyn std::error::Error + Send + Sync>> { log("broken:deactivate")?; Ok(()) }
+    fn on_deactivate(&mut self) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+        log("broken:deactivate")?;
+        Ok(())
+    }
 }

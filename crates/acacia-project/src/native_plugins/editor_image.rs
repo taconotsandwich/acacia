@@ -130,7 +130,18 @@ pub fn build(
     std::fs::write(source.join("src/lib.rs"), library)?;
     std::fs::write(
         source.join("src/bin/declarations.rs"),
-        "fn main() { std::fs::write(std::env::args_os().nth(1).unwrap(), acacia_project_editor_image::declarations().unwrap()).unwrap(); }\n",
+        concat!(
+            "fn main() {\n",
+            "    let text = match acacia_project_editor_image::declarations() {\n",
+            "        Ok(text) => text,\n",
+            "        Err(error) => {\n",
+            "            eprintln!(\"{error}\");\n",
+            "            std::process::exit(1);\n",
+            "        }\n",
+            "    };\n",
+            "    std::fs::write(std::env::args_os().nth(1).unwrap(), text).unwrap();\n",
+            "}\n",
+        ),
     )?;
     std::fs::copy(engine.join("Cargo.lock"), source.join("Cargo.lock"))?;
     let mut metadata = command(&source, &engine)?;
@@ -286,7 +297,12 @@ fn sources(project: &Path, engine: &Path, manifest: &ProjectManifest) -> Result<
         dependencies.insert(format!("editor_plugin_{index}"), dependency.into());
         library.push_str(&format!("extern crate editor_plugin_{index};\n"));
     }
-    library.push_str("acacia_editor_rs::export_editor_plugin!();\npub fn declarations() -> Result<String, String> { acacia_editor_rs::declarations() }\n");
+    library.push_str(concat!(
+        "acacia_editor_rs::export_editor_plugin!();\n",
+        "pub fn declarations() -> Result<String, acacia_editor_rs::EditorDeclarationsError> {\n",
+        "    acacia_editor_rs::declarations()\n",
+        "}\n",
+    ));
     let mut cargo = toml::Table::from_iter([
         (
             "package".into(),

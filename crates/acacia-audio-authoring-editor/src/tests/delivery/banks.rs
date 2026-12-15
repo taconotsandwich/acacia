@@ -321,13 +321,13 @@ fn a_catalog_asset_carries_the_dependencies_its_import_found() {
         )
     });
     assert_eq!(
-        found,
-        Ok(Some(CatalogAsset {
+        found.unwrap(),
+        Some(CatalogAsset {
             id: "event-birds".to_owned(),
             name: "Birds".to_owned(),
             path: "assets/birds.acaciadata".to_owned(),
             dependencies: vec!["chirp".to_owned(), "wind".to_owned()],
-        }))
+        })
     );
-    assert_eq!(unknown, Ok(None));
+    assert_eq!(unknown.unwrap(), None);
 }

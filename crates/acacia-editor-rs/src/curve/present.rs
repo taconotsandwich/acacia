@@ -1,9 +1,40 @@
 use super::{CurveDomain, CurveEditor, CurveSurface, editor::CurveEdit};
-use crate::{EditorGui, UiPresentation};
+use crate::{EditorGui, EditorGuiError, UiPresentation, UiPresentationError};
 use acacia_ui_api::{
     UiActionPayloadData, UiElementId, UiEventId, UiEventPhase, UiPointerButton, presentation::UiActionEvent,
 };
-use std::rc::Rc;
+use std::{fmt, rc::Rc};
+
+/// Why presenting a [`CurveEditor`] to its UI document failed.
+#[derive(Debug)]
+pub enum CurvePresentError {
+    Presentation(UiPresentationError),
+    MissingElement { id: String },
+}
+
+impl fmt::Display for CurvePresentError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Presentation(error) => fmt::Display::fmt(error, f),
+            Self::MissingElement { id } => write!(f, "The curve document has no element '{id}'"),
+        }
+    }
+}
+
+impl std::error::Error for CurvePresentError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Presentation(error) => Some(error),
+            Self::MissingElement { .. } => None,
+        }
+    }
+}
+
+impl From<UiPresentationError> for CurvePresentError {
+    fn from(error: UiPresentationError) -> Self {
+        Self::Presentation(error)
+    }
+}
 
 /// One pooled handle as last written: where it stands, and whether selected.
 type Slot = Option<([f32; 2], bool)>;
@@ -18,12 +49,12 @@ pub(super) struct Presented {
     readout: Option<String>,
 }
 
-fn pool(ui: &UiPresentation, id: &str, part: &str, count: usize) -> Result<Vec<UiElementId>, String> {
+fn pool(ui: &UiPresentation, id: &str, part: &str, count: usize) -> Result<Vec<UiElementId>, CurvePresentError> {
     (0..count)
         .map(|index| {
             let name = format!("{id}-{part}-{index}");
             ui.find_element(&name)?
-                .ok_or_else(|| format!("The curve document has no element '{name}'"))
+                .ok_or(CurvePresentError::MissingElement { id: name })
         })
         .collect()
 }
@@ -33,7 +64,7 @@ impl<D: CurveDomain> CurveEditor<D> {
     /// calls this once its document can have mounted, as from `on_update`; a
     /// control bound with [`bind_curve`] then keeps itself current. Before the
     /// document mounts there is nothing to write.
-    pub fn present(&mut self, ui: &UiPresentation) -> Result<(), String> {
+    pub fn present(&mut self, ui: &UiPresentation) -> Result<(), CurvePresentError> {
         let Some(document) = ui.document_instance()? else {
             return Ok(());
         };
@@ -72,7 +103,7 @@ impl<D: CurveDomain> CurveEditor<D> {
         }
         let place = |part: &str, index: usize, element: UiElementId, sent: &mut Slot, wanted: Slot| {
             if *sent == wanted {
-                return Ok::<_, String>(());
+                return Ok::<_, UiPresentationError>(());
             }
             match wanted {
                 None => {
@@ -123,9 +154,13 @@ pub fn bind_curve<T, D>(
     gui: &EditorGui<T>,
     surface: &CurveSurface,
     editor: fn(&mut T) -> &mut CurveEditor<D>,
-    commit: impl Fn(&mut T, &EditorGui<T>, &CurveEdit<D::Interpolation>) -> Result<(), Box<dyn std::error::Error + Send + Sync>>
-        + 'static,
-) -> Result<(), String>
+    commit: impl Fn(
+        &mut T,
+        &EditorGui<T>,
+        &CurveEdit<D::Interpolation>,
+    ) -> Result<(), Box<dyn std::error::Error + Send + Sync>>
+    + 'static,
+) -> Result<(), EditorGuiError>
 where
     T: 'static,
     D: CurveDomain,

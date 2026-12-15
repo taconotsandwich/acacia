@@ -6,8 +6,8 @@ use acacia_editor_protocol::routes::api::{
     WORLD_WORLD_NODES_GET_TRANSFORM2_D, WORLD_WORLD_NODES_GET_TRANSFORM3_D,
 };
 use acacia_editor_rs::{
-    EditorContext, EditorTool, PropertyValue, ToolDrawContext, ToolPointerEvent, ToolPointerPhase, ToolResponse,
-    editor_tool,
+    EditorContext, EditorContextError, EditorTool, PropertyValue, ToolDrawContext, ToolDrawError, ToolPointerEvent,
+    ToolPointerPhase, ToolResponse, editor_tool,
 };
 use acacia_editor_theme::viewport::ZONE_HANDLE_SIZE_PX;
 use acacia_zone::{ZoneShape2D, ZoneShape3D};
@@ -286,7 +286,7 @@ fn project_ray_to_z(ray: &Ray, z_plane: f32) -> Vec2 {
     }
 }
 
-fn emit_primitives(draw: &mut ToolDrawContext, primitives: &[GizmoPrimitive]) -> Result<(), String> {
+fn emit_primitives(draw: &mut ToolDrawContext, primitives: &[GizmoPrimitive]) -> Result<(), ToolDrawError> {
     for primitive in primitives {
         match *primitive {
             GizmoPrimitive::Line {
@@ -329,7 +329,12 @@ fn emit_primitives(draw: &mut ToolDrawContext, primitives: &[GizmoPrimitive]) ->
     Ok(())
 }
 
-fn commit_inspector_value(node: &str, component: &str, path: &str, value: EditedZoneProperty) -> Result<(), String> {
+fn commit_inspector_value(
+    node: &str,
+    component: &str,
+    path: &str,
+    value: EditedZoneProperty,
+) -> Result<(), EditorContextError> {
     let property = match value {
         EditedZoneProperty::Float(v) => PropertyValue::float(f64::from(v)),
         EditedZoneProperty::Vec2(v) => PropertyValue::vec2(Vec2::from_array(v)),
@@ -348,7 +353,7 @@ fn commit_inspector_value(node: &str, component: &str, path: &str, value: Edited
         .map(|_| ())
 }
 
-fn active_node() -> Result<Option<(EditorContext, String)>, String> {
+fn active_node() -> Result<Option<(EditorContext, String)>, EditorContextError> {
     let context = EditorContext::current()?;
     let selection = context.invoke(WORLD_SELECTION_ACTIVE, json!({}))?;
     let Some(node) = selection.get("selectedNode").and_then(Value::as_str) else {
@@ -369,7 +374,7 @@ fn inspect_component<'a>(inspected: &'a Value, component_name: &str) -> Option<&
     component.get("fields")?.as_object()
 }
 
-fn read_selected_zone_2d() -> Result<Option<SelectedZone2D>, String> {
+fn read_selected_zone_2d() -> Result<Option<SelectedZone2D>, EditorContextError> {
     let Some((context, node)) = active_node()? else {
         return Ok(None);
     };
@@ -398,7 +403,7 @@ fn read_selected_zone_2d() -> Result<Option<SelectedZone2D>, String> {
     }))
 }
 
-fn read_selected_zone_3d() -> Result<Option<SelectedZone3D>, String> {
+fn read_selected_zone_3d() -> Result<Option<SelectedZone3D>, EditorContextError> {
     let Some((context, node)) = active_node()? else {
         return Ok(None);
     };

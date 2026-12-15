@@ -45,27 +45,19 @@ fn remember_presentation() {
 #[acacia_script_rs::editor::menu_item("Tests/Inspector Remounted")]
 fn remounted_presentation() {
     PRESENTATION.with(|held| {
-        assert!(
-            held.borrow()
-                .as_ref()
-                .unwrap()
-                .is_mounted()
-                .unwrap_err()
-                .contains("remounted")
-        )
+        assert!(matches!(
+            held.borrow().as_ref().unwrap().is_mounted(),
+            Err(crate::UiPresentationError::Remounted)
+        ))
     });
 }
 #[acacia_script_rs::editor::menu_item("Tests/Inspector Retired")]
 fn retired_gui() {
     KEPT.with(|kept| {
-        assert!(
-            kept.borrow()
-                .as_ref()
-                .unwrap()
-                .request_repaint()
-                .unwrap_err()
-                .contains("retired")
-        )
+        assert!(matches!(
+            kept.borrow().as_ref().unwrap().request_repaint(),
+            Err(crate::EditorGuiError::SurfaceRetired)
+        ))
     });
 }
 #[test]

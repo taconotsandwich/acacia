@@ -99,9 +99,7 @@ impl AudioPanel for SequencePanel {
     }
 
     fn action(&mut self, host: &mut PanelHost<'_>, action: UiActionEvent<'_>) -> Result<(), PanelError> {
-        let id = action
-            .authored_id()
-            .map_err(|error| PanelError::Ui(error.to_string()))?;
+        let id = action.authored_id()?;
         let text = action_text(&action)?;
         let clicked = matches!(id, MODE_OFF | MODE_STEP | MODE_CONTINUOUS)
             && action.event.what() == (UiEventId::Click, UiEventPhase::End);

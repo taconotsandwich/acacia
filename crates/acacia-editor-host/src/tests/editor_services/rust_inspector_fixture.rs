@@ -4,8 +4,15 @@ use acacia_editor_rs::{Aabb3D, component_editor, ComponentEditor, InspectorTarge
 struct TurretEditor;
 #[component_editor("script://GameAssembly/Game.Turret")]
 impl ComponentEditor for TurretEditor {
-    fn on_added(&self, target: &mut InspectorTarget) -> Result<(), Box<dyn std::error::Error + Send + Sync>> { target.set("Count",5)?; Ok(()) }
-    fn validate(&self, target: &InspectorTarget, _: &str) -> Result<ValidationResult, Box<dyn std::error::Error + Send + Sync>> {
+    fn on_added(&self, target: &mut InspectorTarget) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+        target.set("Count", 5)?;
+        Ok(())
+    }
+    fn validate(
+        &self,
+        target: &InspectorTarget,
+        _: &str,
+    ) -> Result<ValidationResult, Box<dyn std::error::Error + Send + Sync>> {
         let count: i64 = target.get("Count")?;
         Ok(if count < 0 { ValidationResult::refuse("negative count", None) }
            else if count > 10 { ValidationResult::refuse("capped count", Some(Box::new(|target| { target.set("Count", 10)?; Ok(()) }))) }

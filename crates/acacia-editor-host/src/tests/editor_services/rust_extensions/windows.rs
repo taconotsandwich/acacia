@@ -218,7 +218,10 @@ const FLOATING_WINDOW: &str = r#"
 struct Floating;
 #[editor_window(id = "fixture.floating", title = "Floating Window", dock = "Floating")]
 impl EditorWindow for Floating {
-    fn on_disable(&mut self, _: &WindowHandle) -> Result<(), Box<dyn std::error::Error + Send + Sync>> { record("floating.disable"); Ok(()) }
+    fn on_disable(&mut self, _: &WindowHandle) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+        record("floating.disable");
+        Ok(())
+    }
 }
 "#;
 

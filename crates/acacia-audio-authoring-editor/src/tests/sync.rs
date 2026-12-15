@@ -448,12 +448,8 @@ fn a_gesture_stays_on_the_axes_and_writes_a_curve_the_importer_takes() {
     let mut event = with_parameter(labeled(&["Grass", "Stone", "Sand"]));
     let automation = Automation::new("surface", AutomationTarget::Volume, vec![(0.0, 1.0), (2.0, 1.0)]).unwrap();
     let domain = AutomationDomain::of(&event, &automation);
-    let mut editor = CurveEditor::new(
-        curve_surface::<AutomationDomain>().unwrap(),
-        domain,
-        control_points(&automation),
-    )
-    .unwrap();
+    let mut editor =
+        CurveEditor::new(curve_surface::<AutomationDomain>(), domain, control_points(&automation)).unwrap();
 
     // Up past the top of the surface, and across only to whole labels.
     assert!(editor.press_point(1, [400.0, 100.0]));
@@ -488,14 +484,7 @@ fn a_curve_the_pool_cannot_show_stays_off_the_control() {
     let points = (0..13).map(|index| (index as f32, 1.0)).collect();
     let long = Automation::new("Distance", AutomationTarget::Volume, points).unwrap();
     let domain = AutomationDomain::of(&plain, &long);
-    assert!(
-        CurveEditor::new(
-            curve_surface::<AutomationDomain>().unwrap(),
-            domain,
-            control_points(&long)
-        )
-        .is_err()
-    );
+    assert!(CurveEditor::new(curve_surface::<AutomationDomain>(), domain, control_points(&long)).is_err());
 }
 
 #[test]

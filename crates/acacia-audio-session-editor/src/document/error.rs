@@ -2,11 +2,15 @@ use std::fmt;
 
 use acacia_app::SettingsError;
 use acacia_bindgen::audio_bus_gen::AudioBusGenError;
+use acacia_editor_rs::{EditorContextError, EditorGuiError, EditorWindowError, UiPresentationError};
 
 /// Failure when reading, writing, staging, or presenting an editor audio document.
 #[derive(Debug)]
 pub enum DocumentError {
-    Editor(String),
+    EditorContext(EditorContextError),
+    EditorGui(EditorGuiError),
+    UiPresentation(UiPresentationError),
+    EditorWindow(EditorWindowError),
     UnexpectedReply {
         route: &'static str,
         expected: &'static str,
@@ -43,6 +47,30 @@ pub enum DocumentError {
     BusConfig(AudioBusGenError),
     SettingsTable(String),
     Settings(SettingsError),
+}
+
+impl From<EditorContextError> for DocumentError {
+    fn from(error: EditorContextError) -> Self {
+        Self::EditorContext(error)
+    }
+}
+
+impl From<EditorGuiError> for DocumentError {
+    fn from(error: EditorGuiError) -> Self {
+        Self::EditorGui(error)
+    }
+}
+
+impl From<UiPresentationError> for DocumentError {
+    fn from(error: UiPresentationError) -> Self {
+        Self::UiPresentation(error)
+    }
+}
+
+impl From<EditorWindowError> for DocumentError {
+    fn from(error: EditorWindowError) -> Self {
+        Self::EditorWindow(error)
+    }
 }
 
 impl From<toml::ser::Error> for DocumentError {
@@ -84,7 +112,11 @@ impl From<SettingsError> for DocumentError {
 impl fmt::Display for DocumentError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Editor(message) | Self::MissingGui(message) | Self::SettingsTable(message) => {
+            Self::EditorContext(error) => write!(f, "{error}"),
+            Self::EditorGui(error) => write!(f, "{error}"),
+            Self::UiPresentation(error) => write!(f, "{error}"),
+            Self::EditorWindow(error) => write!(f, "{error}"),
+            Self::MissingGui(message) | Self::SettingsTable(message) => {
                 write!(f, "{message}")
             }
             Self::UnexpectedReply { route, expected, reply } => {
@@ -121,6 +153,10 @@ impl fmt::Display for DocumentError {
 impl std::error::Error for DocumentError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
+            Self::EditorContext(error) => Some(error),
+            Self::EditorGui(error) => Some(error),
+            Self::UiPresentation(error) => Some(error),
+            Self::EditorWindow(error) => Some(error),
             Self::InvalidBase64 { source, .. } => Some(source),
             Self::SerializeToml(error) => Some(error),
             Self::ParseToml(error) => Some(error),

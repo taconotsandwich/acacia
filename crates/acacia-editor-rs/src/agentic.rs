@@ -51,10 +51,9 @@ fn invoke(plugins: &PluginScope, call: AgenticCall) -> Result<InvocationFuture, 
         .iter()
         .filter(|tool| plugins.admits(tool.plugin) && tool.name == call.operation);
     match (matches.next(), matches.next()) {
-        (Some(tool), None) => crate::session::catch_panic(
-            || Ok((tool.invoke)(call.args)),
-            EditorSessionError::CallbackPanicked,
-        ),
+        (Some(tool), None) => {
+            crate::session::catch_panic(|| Ok((tool.invoke)(call.args)), EditorSessionError::CallbackPanicked)
+        }
         (None, _) => Err(EditorSessionError::AgenticToolNotFound { name: call.operation }),
         _ => Err(EditorSessionError::MultipleAgenticTools { name: call.operation }),
     }

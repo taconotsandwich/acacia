@@ -3,7 +3,7 @@
 //! refuses live reads, so a write answers whether it was taken and the world's
 //! own verdict stays on the thread that applies it.
 
-use super::UiPresentation;
+use super::{UiPresentation, UiPresentationError};
 use acacia_ui_api::{
     UiBool, UiCollectionId, UiCommandBindingUpdates, UiCommandBindingValue, UiCommandCollectionChanges,
     UiCommandCollectionRecords, UiCommandId, UiCommandResultValueData, UiCommandStateName, UiCommandTargetClass,
@@ -15,8 +15,8 @@ use acacia_ui_api::{
 impl UiPresentation {
     fn write(
         &self,
-        build: impl FnOnce(&mut UiMessageWriter) -> Result<UiPresentationCommandData, String>,
-    ) -> Result<bool, String> {
+        build: impl FnOnce(&mut UiMessageWriter) -> Result<UiPresentationCommandData, UiPresentationError>,
+    ) -> Result<bool, UiPresentationError> {
         self.command(build).map(|value| value.is_some())
     }
 
@@ -25,7 +25,7 @@ impl UiPresentation {
         element: UiElementId,
         property: UiPropertyId,
         value: UiPropertyValueData,
-    ) -> Result<bool, String> {
+    ) -> Result<bool, UiPresentationError> {
         self.write(|_| {
             Ok(UiPresentationCommandData::WriteControlProperty(UiCommandTargetValue {
                 command: UiCommandId::new(1),
@@ -37,22 +37,27 @@ impl UiPresentation {
     }
 
     /// The identifier of a custom state, interned by name.
-    pub fn resolve_state(&self, name: &str) -> Result<UiStateId, String> {
+    pub fn resolve_state(&self, name: &str) -> Result<UiStateId, UiPresentationError> {
         if name.trim().is_empty() {
-            return Err("A custom state name must not be empty".into());
+            return Err(UiPresentationError::EmptyStateName);
         }
         match self.command(|writer| {
             Ok(UiPresentationCommandData::ResolveState(UiCommandStateName {
                 command: UiCommandId::new(1),
-                name: push_str(writer, name).map_err(|error| error.to_string())?,
+                name: push_str(writer, name)?,
             }))
         })? {
             Some(UiCommandResultValueData::State(state)) => Ok(state),
-            _ => Err("Failed to resolve the UI custom state".into()),
+            _ => Err(UiPresentationError::StateResolutionFailed),
         }
     }
 
-    pub fn set_state(&self, element: UiElementId, state: UiStateId, enabled: bool) -> Result<bool, String> {
+    pub fn set_state(
+        &self,
+        element: UiElementId,
+        state: UiStateId,
+        enabled: bool,
+    ) -> Result<bool, UiPresentationError> {
         self.write(|_| {
             Ok(UiPresentationCommandData::TrySetState(UiCommandTargetStateFlag {
                 command: UiCommandId::new(1),
@@ -63,19 +68,19 @@ impl UiPresentation {
         })
     }
 
-    pub fn set_class(&self, element: UiElementId, class: &str, enabled: bool) -> Result<bool, String> {
+    pub fn set_class(&self, element: UiElementId, class: &str, enabled: bool) -> Result<bool, UiPresentationError> {
         self.write(|writer| {
             Ok(UiPresentationCommandData::TrySetClass(UiCommandTargetClass {
                 command: UiCommandId::new(1),
                 element,
-                class: push_str(writer, class).map_err(|error| error.to_string())?,
+                class: push_str(writer, class)?,
                 enabled: UiBool::new(enabled),
             }))
         })
     }
 
     /// Write the slot an authored binding name derives.
-    pub fn set_binding(&self, binding: &str, value: impl Into<UiValue>) -> Result<bool, String> {
+    pub fn set_binding(&self, binding: &str, value: impl Into<UiValue>) -> Result<bool, UiPresentationError> {
         let Some(document_instance) = self.document_instance()? else {
             return Ok(false);
         };
@@ -85,45 +90,49 @@ impl UiPresentation {
                 command: UiCommandId::new(1),
                 document_instance,
                 binding: acacia_ui_api::UiBindingId::from_name(binding),
-                value: value.write(writer).map_err(|error| error.to_string())?,
+                value: value.write(writer)?,
             }))
         })
     }
 
     /// Write many binding slots as one transaction.
-    pub fn apply_bindings(&self, updates: &[UiBindingWrite]) -> Result<bool, String> {
+    pub fn apply_bindings(&self, updates: &[UiBindingWrite]) -> Result<bool, UiPresentationError> {
         let Some(document_instance) = self.document_instance()? else {
             return Ok(false);
         };
         self.write(|writer| {
             let updates = updates
                 .iter()
-                .map(|update| update.write(writer).map_err(|error| error.to_string()))
+                .map(|update| update.write(writer))
                 .collect::<Result<Vec<_>, _>>()?;
             Ok(UiPresentationCommandData::ApplyBindings(UiCommandBindingUpdates {
                 command: UiCommandId::new(1),
                 document_instance,
-                updates: writer.push_list(&updates).map_err(|error| error.to_string())?,
+                updates: writer.push_list(&updates)?,
             }))
         })
     }
 
     /// Replace everything the collection an authored name derives holds.
-    pub fn replace_collection(&self, collection: &str, records: &[UiCollectionRecord]) -> Result<bool, String> {
+    pub fn replace_collection(
+        &self,
+        collection: &str,
+        records: &[UiCollectionRecord],
+    ) -> Result<bool, UiPresentationError> {
         let Some(document_instance) = self.document_instance()? else {
             return Ok(false);
         };
         self.write(|writer| {
             let records = records
                 .iter()
-                .map(|record| record.write(writer).map_err(|error| error.to_string()))
+                .map(|record| record.write(writer))
                 .collect::<Result<Vec<_>, _>>()?;
             Ok(UiPresentationCommandData::ReplaceCollection(
                 UiCommandCollectionRecords {
                     command: UiCommandId::new(1),
                     document_instance,
                     collection: UiCollectionId::from_name(collection),
-                    records: writer.push_list(&records).map_err(|error| error.to_string())?,
+                    records: writer.push_list(&records)?,
                 },
             ))
         })
@@ -131,34 +140,38 @@ impl UiPresentation {
 
     /// Apply an ordered diff to a collection as one transaction: a change
     /// naming a record the fold does not hold refuses the whole diff.
-    pub fn apply_collection_diff(&self, collection: &str, changes: &[UiCollectionChange]) -> Result<bool, String> {
+    pub fn apply_collection_diff(
+        &self,
+        collection: &str,
+        changes: &[UiCollectionChange],
+    ) -> Result<bool, UiPresentationError> {
         let Some(document_instance) = self.document_instance()? else {
             return Ok(false);
         };
         self.write(|writer| {
             let changes = changes
                 .iter()
-                .map(|change| change.write(writer).map_err(|error| error.to_string()))
+                .map(|change| change.write(writer))
                 .collect::<Result<Vec<_>, _>>()?;
             Ok(UiPresentationCommandData::ApplyCollectionDiff(
                 UiCommandCollectionChanges {
                     command: UiCommandId::new(1),
                     document_instance,
                     collection: UiCollectionId::from_name(collection),
-                    changes: writer.push_list(&changes).map_err(|error| error.to_string())?,
+                    changes: writer.push_list(&changes)?,
                 },
             ))
         })
     }
 
-    pub fn set_number(&self, element: UiElementId, number: f64) -> Result<bool, String> {
+    pub fn set_number(&self, element: UiElementId, number: f64) -> Result<bool, UiPresentationError> {
         if !number.is_finite() {
-            return Err("A UI numeric value must be finite".into());
+            return Err(UiPresentationError::NonFiniteNumber);
         }
         self.write_control_property(element, UiPropertyId::VALUE, UiPropertyValueData::Number(number))
     }
 
-    pub fn set_checked(&self, element: UiElementId, checked: bool) -> Result<bool, String> {
+    pub fn set_checked(&self, element: UiElementId, checked: bool) -> Result<bool, UiPresentationError> {
         self.write_control_property(
             element,
             UiPropertyId::CHECKED,
@@ -166,7 +179,7 @@ impl UiPresentation {
         )
     }
 
-    pub fn set_enabled(&self, element: UiElementId, enabled: bool) -> Result<bool, String> {
+    pub fn set_enabled(&self, element: UiElementId, enabled: bool) -> Result<bool, UiPresentationError> {
         self.write_control_property(
             element,
             UiPropertyId::ENABLED,
@@ -174,7 +187,7 @@ impl UiPresentation {
         )
     }
 
-    pub fn set_visible(&self, element: UiElementId, visible: bool) -> Result<bool, String> {
+    pub fn set_visible(&self, element: UiElementId, visible: bool) -> Result<bool, UiPresentationError> {
         self.write_control_property(
             element,
             UiPropertyId::VISIBLE,

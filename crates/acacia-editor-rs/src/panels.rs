@@ -1,17 +1,83 @@
 use crate::{
-    EditorContext, EditorGui,
+    EditorContext, EditorContextError, EditorGui,
     gui::{GuiOwner, GuiState, Surface},
     session::catch_callback,
 };
 use acacia_script_rs::editor::EditorDeclaration;
 use acacia_ui_api::presentation::UiActionEvent;
-use std::{cell::RefCell, rc::Rc};
+use std::{cell::RefCell, fmt, rc::Rc};
 
 mod registry;
 mod transport;
 pub(crate) use registry::Panels;
 
 pub use acacia_script_manifest::editor::EditorOverlayDeclaration;
+
+/// Why reading or writing a settings field on a [`SettingsPage`] failed.
+#[derive(Debug)]
+pub enum SettingsPageError {
+    Context(EditorContextError),
+    InvalidFieldValue,
+}
+
+impl fmt::Display for SettingsPageError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Context(error) => fmt::Display::fmt(error, f),
+            Self::InvalidFieldValue => f.write_str("Invalid settings field value"),
+        }
+    }
+}
+
+impl std::error::Error for SettingsPageError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Context(error) => Some(error),
+            Self::InvalidFieldValue => None,
+        }
+    }
+}
+
+impl From<EditorContextError> for SettingsPageError {
+    fn from(error: EditorContextError) -> Self {
+        Self::Context(error)
+    }
+}
+
+/// Why registering or querying an editor viewport overlay failed.
+#[derive(Debug)]
+pub enum EditorOverlayError {
+    Context(EditorContextError),
+    PanelSessionUnavailable,
+    InvalidRegistration,
+    DuplicateOverlayId { id: String },
+}
+
+impl fmt::Display for EditorOverlayError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Context(error) => fmt::Display::fmt(error, f),
+            Self::PanelSessionUnavailable => f.write_str("The Rust panel session is unavailable"),
+            Self::InvalidRegistration => f.write_str("Invalid editor overlay registration"),
+            Self::DuplicateOverlayId { id } => write!(f, "An overlay with id '{id}' is already registered"),
+        }
+    }
+}
+
+impl std::error::Error for EditorOverlayError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Context(error) => Some(error),
+            Self::PanelSessionUnavailable | Self::InvalidRegistration | Self::DuplicateOverlayId { .. } => None,
+        }
+    }
+}
+
+impl From<EditorContextError> for EditorOverlayError {
+    fn from(error: EditorContextError) -> Self {
+        Self::Context(error)
+    }
+}
 
 pub trait EditorOverlay: Sized + 'static {
     fn on_created(&mut self, _viewport: &str) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
@@ -35,7 +101,7 @@ pub trait SettingsPage: Sized + 'static {
     fn on_deactivate(&mut self) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         Ok(())
     }
-    fn get_value(&self, field: &str) -> Result<String, String> {
+    fn get_value(&self, field: &str) -> Result<String, SettingsPageError> {
         let value = EditorContext::current()?.invoke(
             acacia_editor_protocol::routes::api::SETTINGS_SETTINGS_PAGE_VALUE,
             crate::json!({"field": field}),
@@ -43,9 +109,9 @@ pub trait SettingsPage: Sized + 'static {
         value
             .as_str()
             .map(str::to_owned)
-            .ok_or_else(|| "Invalid settings field value".into())
+            .ok_or(SettingsPageError::InvalidFieldValue)
     }
-    fn set_value(&mut self, field: &str, value: &str) -> Result<(), String> {
+    fn set_value(&mut self, field: &str, value: &str) -> Result<(), SettingsPageError> {
         EditorContext::current()?.invoke(
             acacia_editor_protocol::routes::api::SETTINGS_SETTINGS_PAGE_VALUE,
             crate::json!({"field": field, "value": value}),
@@ -80,9 +146,7 @@ impl<T: EditorOverlay> PanelInstance for Overlay<T> {
     fn gui(&mut self, surface: Rc<Surface>, state: Rc<GuiState>) -> Result<(), String> {
         let gui = EditorGui::for_owner(GuiOwner::Surface(surface), state);
         self.gui = Some(gui.clone());
-        self.value
-            .create_panel_content(&gui)
-            .map_err(|error| error.to_string())
+        self.value.create_panel_content(&gui).map_err(|error| error.to_string())
     }
     fn visible(&self) -> bool {
         self.value.visible()
@@ -155,12 +219,12 @@ impl EditorOverlayRegistry {
     pub fn register<T: EditorOverlay>(
         descriptor: EditorOverlayDeclaration,
         factory: impl Fn() -> T + 'static,
-    ) -> Result<(), String> {
+    ) -> Result<(), EditorOverlayError> {
         EditorContext::current()?
             .panels()?
             .register(descriptor, Rc::new(move || overlay(factory())))
     }
-    pub fn get_registered_overlays() -> Result<Vec<EditorOverlayDeclaration>, String> {
+    pub fn get_registered_overlays() -> Result<Vec<EditorOverlayDeclaration>, EditorOverlayError> {
         Ok(EditorContext::current()?.panels()?.registered())
     }
 }

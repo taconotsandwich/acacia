@@ -55,7 +55,7 @@ impl CurveDomain for Track {
     }
 }
 
-fn project_file(path: &str) -> Result<PathBuf, String> {
+fn project_file(path: &str) -> Result<PathBuf, Box<dyn std::error::Error + Send + Sync>> {
     Ok(EditorContext::current()?
         .project_root()
         .ok_or("The window needs a project")?
@@ -128,7 +128,10 @@ fn curve(window: &mut CurveWindow) -> &mut CurveEditor<Track> {
         .expect("the control exists once the GUI does")
 }
 
-fn commit(window: &mut CurveWindow, edit: &CurveEdit<CurveInterpolation>) -> Result<(), String> {
+fn commit(
+    window: &mut CurveWindow,
+    edit: &CurveEdit<CurveInterpolation>,
+) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     let text = format(&edit.points);
     EditorContext::current()?.invoke(
         "Acacia.Editor.Assets.EditorAssets.WriteBytes",
@@ -147,7 +150,7 @@ fn interpolation(
     gui: &EditorGui<CurveWindow>,
     what: (UiEventId, UiEventPhase),
     mode: CurveInterpolation,
-) -> Result<(), String> {
+) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     if what != (UiEventId::Click, UiEventPhase::End) {
         return Ok(());
     }
@@ -155,7 +158,8 @@ fn interpolation(
         commit(window, &edit)?;
     }
     let presentation = gui.presentation()?.ok_or("The editor UI canvas is not mounted")?;
-    curve(window).present(&presentation)
+    curve(window).present(&presentation)?;
+    Ok(())
 }
 
 #[editor_window(

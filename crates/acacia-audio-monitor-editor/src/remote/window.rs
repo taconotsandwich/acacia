@@ -3,7 +3,7 @@
 use std::time::Instant;
 
 use acacia_editor_rs::ui::{UiEventId, UiEventPhase};
-use acacia_editor_rs::{EditorGui, EditorWindow, WindowHandle, editor_window};
+use acacia_editor_rs::{EditorGui, EditorGuiError, EditorWindow, WindowHandle, editor_window};
 
 use crate::live::views::{Refresh, Shown};
 use acacia_audio_session_editor::document::{action_text, host};
@@ -36,7 +36,7 @@ pub struct AudioRemoteWindow {
 
 type Act = fn(&mut AudioRemoteWindow) -> Result<String, String>;
 
-fn bind_click(gui: &EditorGui<AudioRemoteWindow>, id: &str, act: Act) -> Result<(), String> {
+fn bind_click(gui: &EditorGui<AudioRemoteWindow>, id: &str, act: Act) -> Result<(), EditorGuiError> {
     gui.on_action(id, move |window, _, action| {
         if action.event.what() == (UiEventId::Click, UiEventPhase::End) {
             window.result = act(window).unwrap_or_else(|error| error);
@@ -50,7 +50,7 @@ fn bind_text(
     gui: &EditorGui<AudioRemoteWindow>,
     id: &str,
     field: fn(&mut AudioRemoteWindow) -> &mut String,
-) -> Result<(), String> {
+) -> Result<(), EditorGuiError> {
     gui.on_action(id, move |window, _, action| {
         if let Some(text) = action_text(&action)? {
             *field(window) = text;

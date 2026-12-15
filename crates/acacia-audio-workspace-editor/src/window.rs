@@ -111,7 +111,7 @@ impl EditorWindow for AudioWindow {
 
 impl AudioWindow {
     /// Say how the game's audio stands, while the hub is what the window shows.
-    fn show_live(&self, gui: &EditorGui<Self>) -> Result<(), String> {
+    fn show_live(&self, gui: &EditorGui<Self>) -> Result<(), acacia_editor_rs::EditorGuiError> {
         let Some(live) = &self.live else {
             return Ok(());
         };

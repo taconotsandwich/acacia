@@ -34,7 +34,11 @@ pub struct AudioAnalysisWindow {
 }
 
 impl AudioAnalysisWindow {
-    fn bind_field(gui: &EditorGui<Self>, id: &str, field: fn(&mut AnalysisView) -> &mut String) -> Result<(), String> {
+    fn bind_field(
+        gui: &EditorGui<Self>,
+        id: &str,
+        field: fn(&mut AnalysisView) -> &mut String,
+    ) -> Result<(), acacia_editor_rs::EditorGuiError> {
         gui.on_action(id, move |window, _, action| {
             if let Some(text) = action_text(&action)? {
                 *field(&mut window.view) = text;
@@ -43,7 +47,11 @@ impl AudioAnalysisWindow {
         })
     }
 
-    fn bind_click(gui: &EditorGui<Self>, id: &str, act: fn(&mut Self) -> Result<(), String>) -> Result<(), String> {
+    fn bind_click(
+        gui: &EditorGui<Self>,
+        id: &str,
+        act: fn(&mut Self) -> Result<(), String>,
+    ) -> Result<(), acacia_editor_rs::EditorGuiError> {
         gui.on_action(id, move |window, _, action| {
             if action.event.what() == (UiEventId::Click, UiEventPhase::End) {
                 act(window)?;

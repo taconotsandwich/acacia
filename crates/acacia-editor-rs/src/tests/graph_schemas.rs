@@ -252,7 +252,10 @@ fn a_proposal_names_ports_of_its_graph() {
         )
         .unwrap_err();
 
-    assert!(matches!(error, crate::EditorSessionError::GraphPortNotFound { .. }), "{error}");
+    assert!(
+        matches!(error, crate::EditorSessionError::GraphPortNotFound { .. }),
+        "{error}"
+    );
     let unknown = session()
         .call(
             "graphConnections",
@@ -260,7 +263,11 @@ fn a_proposal_names_ports_of_its_graph() {
         )
         .unwrap_err();
     assert!(
-        matches!(unknown, crate::EditorSessionError::GraphSchemaNotFound { ref domain } if domain == "test.editor.rs.unknown"),
+        matches!(
+            unknown,
+            crate::EditorSessionError::GraphSchemaNotFound { ref domain }
+                if domain == "test.editor.rs.unknown"
+        ),
         "{unknown}"
     );
 }
@@ -330,7 +337,10 @@ fn a_property_choice_reaches_the_provider_of_its_domain_or_says_why_not() {
         )
         .unwrap_err();
     assert!(
-        matches!(unnamed, crate::EditorSessionError::MissingArgument { name: "choice source" }),
+        matches!(
+            unnamed,
+            crate::EditorSessionError::MissingArgument { name: "choice source" }
+        ),
         "{unnamed}"
     );
 }

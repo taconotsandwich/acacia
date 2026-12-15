@@ -64,7 +64,10 @@ impl EditorTool for Paint {
     fn on_activated(&mut self) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         note("activate")
     }
-    fn on_pointer(&mut self, event: &ToolPointerEvent) -> Result<ToolResponse, Box<dyn std::error::Error + Send + Sync>> {
+    fn on_pointer(
+        &mut self,
+        event: &ToolPointerEvent,
+    ) -> Result<ToolResponse, Box<dyn std::error::Error + Send + Sync>> {
         assert!(event.modifiers.control);
         assert_eq!(event.position, [2.0, 3.0]);
         assert_eq!(event.ray_direction, [0.0, 0.0, -1.0]);

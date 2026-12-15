@@ -208,14 +208,10 @@ fn remember_presentation() {
 #[acacia_script_rs::editor::menu_item("Tests/Stale Presentation")]
 fn stale_presentation() {
     PRESENTATION.with(|held| {
-        assert!(
-            held.borrow()
-                .as_ref()
-                .unwrap()
-                .is_mounted()
-                .unwrap_err()
-                .contains("remounted")
-        )
+        assert!(matches!(
+            held.borrow().as_ref().unwrap().is_mounted(),
+            Err(crate::UiPresentationError::Remounted)
+        ))
     });
 }
 #[acacia_script_rs::editor::menu_item("Tests/Retired Gui")]
@@ -286,7 +282,7 @@ impl EditorWindow for Presence {
         Ok(())
     }
 }
-fn presence() -> Result<Option<crate::UiPresentation>, String> {
+fn presence() -> Result<Option<crate::UiPresentation>, crate::EditorGuiError> {
     PRESENCE_GUI.with(|kept| kept.borrow().as_ref().unwrap().presentation())
 }
 #[acacia_script_rs::editor::menu_item("Tests/Presence Unmounted")]

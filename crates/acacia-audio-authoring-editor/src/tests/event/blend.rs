@@ -96,7 +96,7 @@ fn the_curve_takes_a_crossfade_and_gives_it_back_to_the_bit() {
             let points = points_of(&authored);
             assert_eq!(crossfade_of("mix", &points).unwrap(), authored);
             let domain = BlendDomain::of(&event, &authored);
-            CurveEditor::new(curve_surface::<BlendDomain>().unwrap(), domain, points).unwrap();
+            CurveEditor::new(curve_surface::<BlendDomain>(), domain, points).unwrap();
         }
     }
 }
@@ -126,7 +126,7 @@ fn a_dragged_corner_writes_what_the_runtime_reads() {
     let fade = crossfade(0.0, 1.0, 0.25, 0.25, CurveShape::SCurve);
     let mut event = blended(vec![Some(fade.clone())]);
     let domain = BlendDomain::of(&event, &fade);
-    let mut editor = CurveEditor::new(curve_surface::<BlendDomain>().unwrap(), domain, points_of(&fade)).unwrap();
+    let mut editor = CurveEditor::new(curve_surface::<BlendDomain>(), domain, points_of(&fade)).unwrap();
 
     // The surface is 400 pixels across one unit, so 40 is a tenth.
     assert!(editor.press_point(1, [100.0, 40.0]));
@@ -154,7 +154,7 @@ fn zooming_the_view_leaves_the_values() {
     let fade = crossfade(0.0, 1.0, 0.25, 0.25, CurveShape::Linear);
     let event = blended(vec![Some(fade.clone())]);
     let domain = BlendDomain::of(&event, &fade);
-    let mut editor = CurveEditor::new(curve_surface::<BlendDomain>().unwrap(), domain, points_of(&fade)).unwrap();
+    let mut editor = CurveEditor::new(curve_surface::<BlendDomain>(), domain, points_of(&fade)).unwrap();
     editor.zoom(2.0).unwrap();
     assert_eq!(crossfade_of("mix", editor.points()).unwrap(), fade);
 }
@@ -223,7 +223,7 @@ fn the_zoom_buttons_scale_the_view_a_drag_travels_and_zooming_out_undoes_zooming
     // pixels to the right.
     let dragged = |zooms: &[&str]| {
         let mut curve = BlendCurve::default();
-        assert_eq!(curve.show(Some(crossfade_curve(&event, &fade))).unwrap(), None);
+        assert_eq!(curve.show(Some(crossfade_curve(&event, &fade))), None);
         for zoom in zooms {
             let outcome = act(&mut curve, zoom, CLICK, [0.0, 0.0]);
             assert!(matches!(outcome, CurveOutcome::Redraw), "{zoom}");
@@ -288,9 +288,7 @@ fn a_shape_is_the_whole_curves_and_persists() {
     let mut event = blended(vec![Some(fade.clone())]);
     let mut curve = BlendCurve::default();
     assert_eq!(
-        curve
-            .show(Some(super::super::blend_curve::crossfade_curve(&event, &fade)))
-            .unwrap(),
+        curve.show(Some(super::super::blend_curve::crossfade_curve(&event, &fade))),
         None
     );
     let edit = curve.set_shape(CurveShape::Log).unwrap().expect("a change");

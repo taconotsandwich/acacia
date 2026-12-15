@@ -111,10 +111,7 @@ impl AudioPanel for MaterialPanel {
     }
 
     fn action(&mut self, host: &mut PanelHost<'_>, action: UiActionEvent<'_>) -> Result<(), PanelError> {
-        let id = action
-            .authored_id()
-            .map_err(|error| PanelError::Ui(error.to_string()))?
-            .to_string();
+        let id = action.authored_id()?.to_string();
         if let Some(text) = action_text(&action)? {
             return edit(host, &id, text);
         }
@@ -163,8 +160,8 @@ fn assign(host: &mut PanelHost<'_>) -> Result<(), PanelError> {
         return Ok(());
     };
     let reference = format!("project://{path}");
-    let target = match scene::active().map_err(PanelError::Ui)? {
-        Some(node) => material_field(&scene::inspected(&node).map_err(PanelError::Ui)?).map(|field| (node, field)),
+    let target = match scene::active()? {
+        Some(node) => material_field(&scene::inspected(&node)?).map(|field| (node, field)),
         None => None,
     };
     let Some((node, (component, field))) = target else {
@@ -174,7 +171,7 @@ fn assign(host: &mut PanelHost<'_>) -> Result<(), PanelError> {
         ));
         return Ok(());
     };
-    scene::set_text(&node, component, field, &reference).map_err(PanelError::Ui)?;
+    scene::set_text(&node, component, field, &reference)?;
     show_missing(host)
 }
 
@@ -195,7 +192,7 @@ pub(super) fn named_materials(nodes: &[WorldNode]) -> Vec<(&str, &str)> {
 }
 
 fn show_missing(host: &mut PanelHost<'_>) -> Result<(), PanelError> {
-    let nodes = scene::world().map_err(PanelError::Ui)?;
+    let nodes = scene::world()?;
     let lines: Vec<String> = named_materials(&nodes)
         .into_iter()
         .flat_map(|(node, reference)| {

@@ -3,7 +3,7 @@ use std::{
     rc::Rc,
 };
 
-use acacia_editor_rs::EditorPluginSession;
+use acacia_editor_rs::{EditorContextError, EditorPluginSession};
 use acacia_script_rs::editor::menu_item;
 
 use super::*;
@@ -62,7 +62,10 @@ fn brush_facade_uses_the_host_state_and_session_owned_change_notifications() {
     assert_eq!(session.call("event", &event).unwrap(), serde_json::json!([]));
     assert_eq!(BRUSH_CHANGES.get(), 1);
     assert!(
-        brush.state().is_err(),
+        matches!(
+            brush.state(),
+            Err(Tilemap3DBrushError::EditorContext(EditorContextError::OutsideCallback))
+        ),
         "a brush handle cannot escape the editor callback"
     );
 }

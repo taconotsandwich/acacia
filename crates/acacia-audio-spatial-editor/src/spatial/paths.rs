@@ -317,7 +317,7 @@ fn transmission(reference: &str) -> Option<OcclusionParams> {
 }
 
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-fn collect_world_placed() -> Result<Placed, String> {
+fn collect_world_placed() -> Result<Placed, acacia_editor_rs::EditorContextError> {
     let mut placed = Placed::default();
     for node in scene::world()? {
         let interesting = node
@@ -332,21 +332,21 @@ fn collect_world_placed() -> Result<Placed, String> {
 }
 
 #[cfg(feature = "dimension-3d")]
-pub(crate) fn from_source_3d(source: Vec3) -> Result<Vec<Segment>, String> {
+pub(crate) fn from_source_3d(source: Vec3) -> Result<Vec<Segment>, acacia_editor_rs::EditorContextError> {
     Ok(collect_world_placed()?.ways(source, transmission))
 }
 
 #[cfg(not(feature = "dimension-3d"))]
-pub(crate) fn from_source_3d(_source: Vec3) -> Result<Vec<Segment>, String> {
+pub(crate) fn from_source_3d(_source: Vec3) -> Result<Vec<Segment>, acacia_editor_rs::EditorContextError> {
     Ok(Vec::new())
 }
 
 #[cfg(feature = "dimension-2d")]
-pub(crate) fn from_source_2d(source: Vec2) -> Result<Vec<Segment>, String> {
+pub(crate) fn from_source_2d(source: Vec2) -> Result<Vec<Segment>, acacia_editor_rs::EditorContextError> {
     Ok(collect_world_placed()?.ways_2d(source, transmission))
 }
 
 #[cfg(not(feature = "dimension-2d"))]
-pub(crate) fn from_source_2d(_source: Vec2) -> Result<Vec<Segment>, String> {
+pub(crate) fn from_source_2d(_source: Vec2) -> Result<Vec<Segment>, acacia_editor_rs::EditorContextError> {
     Ok(Vec::new())
 }

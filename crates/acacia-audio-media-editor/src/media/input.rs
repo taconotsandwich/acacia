@@ -269,7 +269,7 @@ fn counters_line(capture: Option<&CaptureStatus>) -> String {
 }
 
 pub(super) fn project_mixer() -> Result<String, String> {
-    let context = EditorContext::current()?;
+    let context = EditorContext::current().map_err(|error| error.to_string())?;
     let Some(root) = context.project_root() else {
         return Ok(String::new());
     };

@@ -154,7 +154,10 @@ impl AudioPreview {
     extensions = [".wav", ".ogg", ".opus", ".flac", ".qoa", ".mp3"]
 )]
 impl AssetPreviewProvider for AudioPreview {
-    fn open(&mut self, request: &AssetPreviewRequest) -> Result<AssetPreviewAnswer, Box<dyn std::error::Error + Send + Sync>> {
+    fn open(
+        &mut self,
+        request: &AssetPreviewRequest,
+    ) -> Result<AssetPreviewAnswer, Box<dyn std::error::Error + Send + Sync>> {
         self.follow_play()?;
         let subject = match request.asset.data_type.as_deref() {
             Some(EVENT_DATA_TYPE) => Subject::Event,

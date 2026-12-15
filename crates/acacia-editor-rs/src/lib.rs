@@ -2,7 +2,7 @@
 pub mod agentic;
 mod build;
 mod lighting;
-pub use lighting::EditorLighting;
+pub use lighting::{EditorLighting, EditorLightingError};
 mod persistence;
 #[cfg(feature = "plugin")]
 pub use persistence::{OptionsProjectSettings, SaveBrowser};
@@ -27,16 +27,17 @@ pub use acacia_script_rs::editor::{overlay, settings_page};
 pub use acacia_value as value;
 #[cfg(feature = "plugin")]
 pub use inspectors::{
-    ComponentEditor, FieldDrawer, FieldHandle, InspectorGui, InspectorTarget, PropertyValue, ValidationResult,
+    ComponentEditor, FieldDrawer, FieldHandle, InspectorFieldError, InspectorGui, InspectorGuiError, InspectorTarget,
+    InspectorTargetError, PropertyValue, ValidationResult,
 };
 #[cfg(feature = "plugin")]
-pub use panels::{EditorOverlay, EditorOverlayDeclaration, EditorOverlayRegistry, SettingsPage};
+pub use panels::{
+    EditorOverlay, EditorOverlayDeclaration, EditorOverlayError, EditorOverlayRegistry, SettingsPage, SettingsPageError,
+};
 #[cfg(feature = "plugin")]
 mod window;
 #[cfg(feature = "plugin")]
 mod window_state;
-#[cfg(feature = "plugin")]
-pub use window_state::WindowStateError;
 pub use acacia_script_manifest::editor::EditorWindowOpens;
 #[cfg(feature = "plugin")]
 pub use acacia_script_rs::editor::editor_window;
@@ -45,15 +46,18 @@ pub use acacia_script_rs::serializable;
 pub use acacia_ui_api as ui;
 #[cfg(feature = "plugin")]
 pub use curve::{
-    CurveAxis, CurveDomain, CurveEdit, CurveEditKind, CurveEditor, CurvePoint, CurveSurface, CurveView, bind_curve,
+    CurveAxis, CurveDomain, CurveEdit, CurveEditKind, CurveEditor, CurveEditorError, CurvePoint, CurvePresentError,
+    CurveSurface, CurveView, bind_curve,
 };
 #[cfg(feature = "plugin")]
-pub use gui::{EditorGui, UiPresentation};
+pub use gui::{EditorGui, EditorGuiError, UiPresentation, UiPresentationError};
 #[cfg(feature = "plugin")]
 pub use window::{
-    DeclaredEditorWindow, EditorWindow, EditorWindowDeclaration, EditorWindowInstances, EditorWindowRegistry,
-    EditorWindows, WindowHandle, WindowProperties,
+    DeclaredEditorWindow, EditorWindow, EditorWindowDeclaration, EditorWindowError, EditorWindowInstances,
+    EditorWindowRegistry, EditorWindows, WindowHandle, WindowProperties,
 };
+#[cfg(feature = "plugin")]
+pub use window_state::WindowStateError;
 #[cfg(feature = "plugin")]
 mod gizmos;
 #[cfg(feature = "plugin")]
@@ -61,11 +65,11 @@ pub use acacia_script_rs::editor::{GizmoType, draw_gizmo};
 #[cfg(feature = "plugin")]
 pub use build::BuildProcessorError;
 pub use build::{
-    BuildConfiguration, BuildOptions, BuildPipeline, BuildProcessor, BuildProfile, BuildProfileId, BuildReport,
-    BuildResultKind, BuildTarget,
+    BuildConfiguration, BuildOptions, BuildPipeline, BuildPipelineError, BuildProcessor, BuildProfile, BuildProfileId,
+    BuildReport, BuildResultKind, BuildTarget,
 };
 #[cfg(feature = "plugin")]
-pub use gizmos::{EditorGizmos, GizmoTarget};
+pub use gizmos::{EditorGizmos, GizmoDrawError, GizmoTarget};
 #[cfg(feature = "plugin")]
 pub use handles::{EditorHandles, HandleChange, HandleInteraction};
 #[cfg(feature = "plugin")]
@@ -86,13 +90,13 @@ pub use acacia_editor_protocol::events::EditorEventKind;
 pub use acacia_input_core::Key;
 #[cfg(feature = "graph")]
 pub use acacia_script_rs::editor::graph_schema;
-pub use context::{EditorContext, EditorEvent, EditorEvents};
+pub use context::{EditorContext, EditorContextError, EditorEvent, EditorEventError, EditorEvents};
 pub use serde_json::{Value, json};
 #[cfg(feature = "plugin")]
 pub use tool::{DeclaredEditorTool, EditorTools};
 pub use tool::{
-    EditorTool, ToolDrawContext, ToolKeyEvent, ToolModifiers, ToolPointerButton, ToolPointerEvent, ToolPointerPhase,
-    ToolResponse,
+    EditorTool, ToolDrawContext, ToolDrawError, ToolKeyEvent, ToolModifiers, ToolPointerButton, ToolPointerEvent,
+    ToolPointerPhase, ToolResponse,
 };
 pub use viewport::SnapSettings;
 
@@ -116,9 +120,7 @@ pub enum EditorDeclarationsError {
 impl std::fmt::Display for EditorDeclarationsError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::ContainsGameScriptCallbacks => {
-                f.write_str("An editor image cannot contain game script callbacks")
-            }
+            Self::ContainsGameScriptCallbacks => f.write_str("An editor image cannot contain game script callbacks"),
             Self::MultiEditCallbackPanicked(panic) => f.write_str(panic),
             Self::Encode(error) => std::fmt::Display::fmt(error, f),
         }

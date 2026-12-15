@@ -36,7 +36,7 @@ pub struct AudioCaptureWindow {
 }
 
 impl AudioCaptureWindow {
-    fn bind_click(gui: &EditorGui<Self>, id: &str, act: fn(&mut Self)) -> Result<(), String> {
+    fn bind_click(gui: &EditorGui<Self>, id: &str, act: fn(&mut Self)) -> Result<(), acacia_editor_rs::EditorGuiError> {
         gui.on_action(id, move |window, _, action| {
             if action.event.what() == (UiEventId::Click, UiEventPhase::End) {
                 act(window);

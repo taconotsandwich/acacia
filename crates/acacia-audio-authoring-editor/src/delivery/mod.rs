@@ -132,7 +132,7 @@ fn create_button(
     id: &str,
     label: &'static str,
     template: fn(&AudioDeliveryWindow) -> Result<String, String>,
-) -> Result<(), String> {
+) -> Result<(), acacia_editor_rs::EditorGuiError> {
     gui.on_action(id, move |window, gui, action| {
         if action.event.what()
             != (

@@ -4,19 +4,25 @@ use std::fmt;
 
 use acacia_app::{SettingsError, SettingsProvider};
 use acacia_audio::{AudioConfig, AudioEvent, AudioStateGroup};
-use acacia_editor_rs::EditorContext;
+use acacia_editor_rs::{EditorContext, EditorContextError};
 
 use crate::document::{DocumentError, DocumentSession, MIXER_SETTINGS_PATH, host};
 
 /// Failure when reading audio documents or mixer settings from the open project.
 #[derive(Debug)]
 pub enum CatalogError {
-    Editor(String),
+    EditorContext(EditorContextError),
     NoProjectOpen,
     Document(DocumentError),
     Io { path: String, source: std::io::Error },
     SettingsTable(String),
     Settings(SettingsError),
+}
+
+impl From<EditorContextError> for CatalogError {
+    fn from(error: EditorContextError) -> Self {
+        Self::EditorContext(error)
+    }
 }
 
 impl From<DocumentError> for CatalogError {
@@ -34,7 +40,8 @@ impl From<SettingsError> for CatalogError {
 impl fmt::Display for CatalogError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Editor(message) | Self::SettingsTable(message) => write!(f, "{message}"),
+            Self::EditorContext(error) => write!(f, "{error}"),
+            Self::SettingsTable(message) => write!(f, "{message}"),
             Self::NoProjectOpen => write!(f, "No project is open"),
             Self::Document(error) => write!(f, "{error}"),
             Self::Io { source, .. } => write!(f, "{source}"),
@@ -46,6 +53,7 @@ impl fmt::Display for CatalogError {
 impl std::error::Error for CatalogError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
+            Self::EditorContext(error) => Some(error),
             Self::Document(error) => Some(error),
             Self::Io { source, .. } => Some(source),
             Self::Settings(error) => Some(error),
@@ -124,7 +132,7 @@ pub fn project_events() -> Result<(PathedEvents, Vec<String>), CatalogError> {
 
 /// The project's mixer settings, or their defaults while there is no file.
 pub fn project_mixer() -> Result<AudioConfig, CatalogError> {
-    let context = EditorContext::current().map_err(CatalogError::Editor)?;
+    let context = EditorContext::current()?;
     let root = context.project_root().ok_or(CatalogError::NoProjectOpen)?;
     match std::fs::read(root.join(MIXER_SETTINGS_PATH)) {
         Ok(bytes) => {

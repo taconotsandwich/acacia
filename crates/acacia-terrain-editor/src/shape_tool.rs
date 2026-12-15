@@ -4,7 +4,7 @@
 use std::fmt;
 
 use crate::routes::api;
-use acacia_editor_rs::{EditorContext, EditorEventKind};
+use acacia_editor_rs::{EditorContext, EditorContextError, EditorEventKind};
 use acacia_terrain::terrain2d::{ShapePoint, ShapePointError};
 use serde::Deserialize;
 
@@ -14,7 +14,7 @@ pub enum Terrain2DShapeToolError {
     ToolNotActive,
     InvalidPoint(ShapePointError),
     InvalidState(serde_json::Error),
-    EditorCallMessage(String),
+    EditorContext(EditorContextError),
 }
 
 impl fmt::Display for Terrain2DShapeToolError {
@@ -23,7 +23,7 @@ impl fmt::Display for Terrain2DShapeToolError {
             Self::ToolNotActive => write!(f, "The terrain shape tool is not active"),
             Self::InvalidPoint(source) => write!(f, "{source}"),
             Self::InvalidState(source) => write!(f, "Invalid terrain tool state: {source}"),
-            Self::EditorCallMessage(message) => write!(f, "{message}"),
+            Self::EditorContext(source) => write!(f, "{source}"),
         }
     }
 }
@@ -33,7 +33,8 @@ impl std::error::Error for Terrain2DShapeToolError {
         match self {
             Self::InvalidPoint(source) => Some(source),
             Self::InvalidState(source) => Some(source),
-            Self::ToolNotActive | Self::EditorCallMessage(_) => None,
+            Self::EditorContext(source) => Some(source),
+            Self::ToolNotActive => None,
         }
     }
 }
@@ -55,7 +56,7 @@ pub struct Terrain2DShapeTool {
 impl Terrain2DShapeTool {
     pub fn active() -> Result<Option<Self>, Terrain2DShapeToolError> {
         let tool = Self {
-            context: EditorContext::current().map_err(Terrain2DShapeToolError::EditorCallMessage)?,
+            context: EditorContext::current().map_err(Terrain2DShapeToolError::EditorContext)?,
         };
         Ok(tool.state()?.active.then_some(tool))
     }
@@ -77,13 +78,13 @@ impl Terrain2DShapeTool {
                 serde_json::json!({"index": index, "point": point}),
             )
             .map(|_| ())
-            .map_err(Terrain2DShapeToolError::EditorCallMessage)
+            .map_err(Terrain2DShapeToolError::EditorContext)
     }
 
     pub fn subscribe_selection_changed(&self, handler: impl Fn() + 'static) -> Result<u64, Terrain2DShapeToolError> {
         self.context
             .subscribe(EditorEventKind::Terrain2DPointSelectionChanged, move |_| handler())
-            .map_err(Terrain2DShapeToolError::EditorCallMessage)
+            .map_err(Terrain2DShapeToolError::EditorContext)
     }
 
     pub fn unsubscribe_selection_changed(&self, subscription: u64) {
@@ -94,7 +95,7 @@ impl Terrain2DShapeTool {
         let value = self
             .context
             .invoke(api::TERRAIN2D_SHAPE_TOOL_GET_STATE, serde_json::json!({}))
-            .map_err(Terrain2DShapeToolError::EditorCallMessage)?;
+            .map_err(Terrain2DShapeToolError::EditorContext)?;
         serde_json::from_value(value).map_err(Terrain2DShapeToolError::InvalidState)
     }
 }

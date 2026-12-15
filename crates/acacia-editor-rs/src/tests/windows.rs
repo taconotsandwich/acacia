@@ -19,7 +19,7 @@ fn window_snapshot_is_owned_by_the_loaded_rust_session() {
     assert!(session.call("windowSnapshot", &json!(null)).is_err());
 }
 
-fn heard(name: &str, value: i32) -> Result<bool, String> {
+fn heard(name: &str, value: i32) -> Result<bool, crate::EditorContextError> {
     Ok(EditorContext::current()?
         .invoke("fixture.window", json!({"name": name, "value": value}))?
         .as_bool()
@@ -308,7 +308,11 @@ fn closing_on_enable_skips_gui_and_failed_gui_disables_the_instance() {
         session.call("windowOpen", &json!("test.broken")),
         Err(crate::EditorSessionError::WindowOpenFailed { id, source })
             if id == "test.broken"
-                && matches!(source.as_ref(), crate::EditorSessionError::CallbackFailed(error) if error.to_string() == "fixture GUI failed")
+                && matches!(
+                    source.as_ref(),
+                    crate::EditorSessionError::CallbackFailed(error)
+                        if error.to_string() == "fixture GUI failed"
+                )
     ));
     assert_eq!(names(&calls), ["broken.disabled"]);
     assert!(snapshot(&session)["open"].as_object().unwrap().is_empty());

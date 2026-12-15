@@ -1,58 +1,89 @@
+use std::fmt;
+
 #[cfg(feature = "plugin")]
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
-use crate::EditorContext;
+use crate::{EditorContext, EditorContextError};
 pub use acacia_editor_protocol::build::{
     BuildConfiguration, BuildOptions, BuildProfile, BuildProfileId, BuildReport, BuildResultKind, BuildTarget,
 };
 use acacia_editor_protocol::routes::api;
 
+/// Why a [`BuildPipeline`] call failed.
+#[derive(Debug)]
+pub enum BuildPipelineError {
+    Context(EditorContextError),
+    DecodeResponse(serde_json::Error),
+}
+
+impl fmt::Display for BuildPipelineError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Context(error) => fmt::Display::fmt(error, f),
+            Self::DecodeResponse(error) => fmt::Display::fmt(error, f),
+        }
+    }
+}
+
+impl std::error::Error for BuildPipelineError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Context(error) => Some(error),
+            Self::DecodeResponse(error) => Some(error),
+        }
+    }
+}
+
+impl From<EditorContextError> for BuildPipelineError {
+    fn from(error: EditorContextError) -> Self {
+        Self::Context(error)
+    }
+}
+
 pub trait BuildProcessor {
-    fn on_preprocess_build(
-        &mut self,
-        _profile: &BuildProfile,
-    ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+    fn on_preprocess_build(&mut self, _profile: &BuildProfile) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         Ok(())
     }
-    fn on_postprocess_build(
-        &mut self,
-        _report: &BuildReport,
-    ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+    fn on_postprocess_build(&mut self, _report: &BuildReport) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         Ok(())
     }
 }
 
 pub struct BuildPipeline;
 
-fn invoke<T: DeserializeOwned>(route: &str, arguments: Value) -> Result<T, String> {
-    serde_json::from_value(EditorContext::current()?.invoke(route, arguments)?).map_err(|error| error.to_string())
+fn invoke<T: DeserializeOwned>(route: &str, arguments: Value) -> Result<T, BuildPipelineError> {
+    serde_json::from_value(EditorContext::current()?.invoke(route, arguments)?)
+        .map_err(BuildPipelineError::DecodeResponse)
 }
 
 impl BuildPipeline {
-    pub fn get_profiles() -> Result<Vec<BuildProfile>, String> {
+    pub fn get_profiles() -> Result<Vec<BuildProfile>, BuildPipelineError> {
         invoke(api::BUILD_BUILD_PIPELINE_GET_PROFILES, json!({}))
     }
-    pub fn get_active_profile() -> Result<BuildProfile, String> {
+    pub fn get_active_profile() -> Result<BuildProfile, BuildPipelineError> {
         invoke(api::BUILD_BUILD_PIPELINE_GET_ACTIVE_PROFILE, json!({}))
     }
-    pub fn set_active_profile(id: &BuildProfileId) -> Result<(), String> {
+    pub fn set_active_profile(id: &BuildProfileId) -> Result<(), BuildPipelineError> {
         invoke(api::BUILD_BUILD_PIPELINE_SET_ACTIVE_PROFILE, json!({"id": id}))
     }
-    pub fn build(id: &BuildProfileId, options: Option<&BuildOptions>) -> Result<BuildReport, String> {
+    pub fn build(id: &BuildProfileId, options: Option<&BuildOptions>) -> Result<BuildReport, BuildPipelineError> {
         invoke(api::BUILD_BUILD_PIPELINE_BUILD, json!({"id": id, "options": options}))
     }
-    pub fn build_profile(profile: &BuildProfile, options: Option<&BuildOptions>) -> Result<BuildReport, String> {
+    pub fn build_profile(
+        profile: &BuildProfile,
+        options: Option<&BuildOptions>,
+    ) -> Result<BuildReport, BuildPipelineError> {
         invoke(
             api::BUILD_BUILD_PIPELINE_BUILD,
             json!({"profile": profile, "options": options}),
         )
     }
-    pub fn build_and_run(id: &BuildProfileId) -> Result<BuildReport, String> {
+    pub fn build_and_run(id: &BuildProfileId) -> Result<BuildReport, BuildPipelineError> {
         invoke(api::BUILD_BUILD_PIPELINE_BUILD_AND_RUN, json!({"id": id}))
     }
-    pub fn clean(id: &BuildProfileId) -> Result<(), String> {
+    pub fn clean(id: &BuildProfileId) -> Result<(), BuildPipelineError> {
         invoke(api::BUILD_BUILD_PIPELINE_CLEAN, json!({"id": id}))
     }
 }
@@ -150,9 +181,8 @@ pub fn run_postprocessor<T: BuildProcessor + Default>(arguments: &str) -> Result
         errors: Vec<String>,
     }
     let request: Request = serde_json::from_str(arguments).map_err(BuildProcessorError::DecodeRequest)?;
-    let result = BuildResultKind::from_wire(&request.result).ok_or_else(|| BuildProcessorError::UnknownResult {
-        result: request.result,
-    })?;
+    let result = BuildResultKind::from_wire(&request.result)
+        .ok_or_else(|| BuildProcessorError::UnknownResult { result: request.result })?;
     let profile = request.build.profile()?;
     let report = BuildReport {
         profile: profile.id,

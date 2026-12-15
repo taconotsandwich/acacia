@@ -4,7 +4,7 @@
 
 use std::time::Duration;
 
-use acacia_editor_rs::{EditorGui, EditorWindow, EditorWindows, WindowHandle, editor_window};
+use acacia_editor_rs::{EditorGui, EditorGuiError, EditorWindow, EditorWindows, WindowHandle, editor_window};
 
 pub mod model;
 
@@ -71,7 +71,7 @@ fn on_rows(
     prefix: &str,
     count: usize,
     rows: fn(&AnimationInspection) -> &[AnimationRow],
-) -> Result<(), String> {
+) -> Result<(), EditorGuiError> {
     for index in 0..count {
         on_click(gui, format!("{prefix}-{index}"), move |window| {
             window.with_routes(|inspection, routes| {

@@ -107,7 +107,11 @@ impl LinkedEditors for RecordingPreviews {
         }
     }
 
-    fn package_asset(&self, _plugins: &BTreeSet<String>, uri: &str) -> Result<&'static [u8], acacia_editor_rs::PackageAssetError> {
+    fn package_asset(
+        &self,
+        _plugins: &BTreeSet<String>,
+        uri: &str,
+    ) -> Result<&'static [u8], acacia_editor_rs::PackageAssetError> {
         Err(acacia_editor_rs::PackageAssetError::NotEmbedded { uri: uri.to_owned() })
     }
 

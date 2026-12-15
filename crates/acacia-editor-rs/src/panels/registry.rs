@@ -65,14 +65,14 @@ impl Panels {
             stopped: Cell::new(false),
         }
     }
-    pub fn register(&self, descriptor: EditorOverlayDeclaration, create: Factory) -> Result<(), String> {
+    pub fn register(&self, descriptor: EditorOverlayDeclaration, create: Factory) -> Result<(), EditorOverlayError> {
         self.context.check_active()?;
         if self.stopped.get() || descriptor.id.trim().is_empty() || descriptor.id.trim() != descriptor.id {
-            return Err("Invalid editor overlay registration".into());
+            return Err(EditorOverlayError::InvalidRegistration);
         }
         let mut registrations = self.overlays.borrow_mut();
         if registrations.contains_key(&descriptor.id) {
-            return Err("An overlay with this id is already registered".into());
+            return Err(EditorOverlayError::DuplicateOverlayId { id: descriptor.id });
         }
         registrations.insert(descriptor.id.clone(), Registration { descriptor, create });
         Ok(())

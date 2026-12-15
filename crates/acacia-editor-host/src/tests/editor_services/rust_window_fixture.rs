@@ -19,9 +19,19 @@ impl EditorWindow for Palette {
         gui.load("assets/editor/Palette.html")?;
         Ok(())
     }
-    fn on_update(&mut self, _: &WindowHandle) -> Result<(), Box<dyn std::error::Error + Send + Sync>> { self.counter += 1; window_record("update", self.counter); Ok(()) }
-    fn on_focus(&mut self, _: &WindowHandle) -> Result<(), Box<dyn std::error::Error + Send + Sync>> { window_record("focus", self.counter); Ok(()) }
-    fn on_lost_focus(&mut self, _: &WindowHandle) -> Result<(), Box<dyn std::error::Error + Send + Sync>> { window_record("lost", self.counter); Ok(()) }
+    fn on_update(&mut self, _: &WindowHandle) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+        self.counter += 1;
+        window_record("update", self.counter);
+        Ok(())
+    }
+    fn on_focus(&mut self, _: &WindowHandle) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+        window_record("focus", self.counter);
+        Ok(())
+    }
+    fn on_lost_focus(&mut self, _: &WindowHandle) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+        window_record("lost", self.counter);
+        Ok(())
+    }
     fn on_became_visible(&mut self, _: &WindowHandle) -> Result<(), Box<dyn std::error::Error + Send + Sync>> { window_record("visible", self.counter); Ok(()) }
     fn on_became_invisible(&mut self, _: &WindowHandle) -> Result<(), Box<dyn std::error::Error + Send + Sync>> { window_record("invisible", self.counter); Ok(()) }
     fn on_selection_changed(&mut self, _: &WindowHandle) -> Result<(), Box<dyn std::error::Error + Send + Sync>> { window_record("selection", self.counter); Ok(()) }
