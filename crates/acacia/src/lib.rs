@@ -146,8 +146,8 @@ pub mod physics2d {
         TriggerEvent2D, WorldId2D, app_ext, backend, character_clear_deactivated_2d, character_move_2d, components,
         events, joint_break_check_2d, joint_sync_2d, node_descriptors, physics_cleanup_2d, physics_publish_events_2d,
         physics_step_2d, physics_sync_2d, physics_writeback_2d, queries, register_character_controller_descriptor_2d,
-        register_collider_descriptor_2d, register_collider_props_descriptor_2d, register_rigidbody_descriptor_2d,
-        resources, systems,
+        register_collider_descriptor_2d, register_collider_props_descriptor_2d, register_physics_2d_inspection,
+        register_rigidbody_descriptor_2d, resources, systems,
     };
     pub use acacia_physics2d_rapier::PhysicsPlugin2D;
 }

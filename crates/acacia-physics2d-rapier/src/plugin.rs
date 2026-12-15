@@ -6,7 +6,6 @@ use acacia_app::{App, Plugin};
 use acacia_ecs::Phase;
 use acacia_node::NodeComponentRegistry;
 use acacia_physics_rapier::plugin::{MissingNodeComponentRegistryError, with_node_registry_or_insert};
-use acacia_physics2d::PhysicsBackend2D;
 use acacia_physics2d::components::{
     CharacterController2D, Collider2D, ColliderProps2D, Joint2D, PrevWorldTransform2D, Rigidbody2D, WorldId2D,
 };
@@ -17,7 +16,6 @@ use acacia_physics2d::node_descriptors::{
 };
 use acacia_physics2d::resources::{
     ForceBuffer2D, PhysicsConfig2D, PhysicsParentTransformCache2D, PhysicsRoutingCache2D, PhysicsWorlds2D,
-    register_physics_2d_inspection,
 };
 use acacia_physics2d::systems::writeback::PhysicsWritebackScratch2D;
 use acacia_physics2d::systems::{
@@ -25,6 +23,7 @@ use acacia_physics2d::systems::{
     character_move_2d, joint_break_check_2d, joint_sync_2d, physics_cleanup_2d, physics_publish_events_2d,
     physics_step_2d, physics_sync_2d, physics_writeback_2d,
 };
+use acacia_physics2d::{PhysicsBackend2D, register_physics_2d_inspection};
 use glam::Vec2;
 
 use crate::backend::RapierBackend2D;
