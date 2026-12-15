@@ -43212,7 +43212,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
-    /// <summary>Get UICanvas data for an entity.</summary>
+    /// <summary>Get UiCanvas data for an entity.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_canvas_get")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_ui_canvas_get_native(Entity entity, IntPtr out_data);
@@ -43236,7 +43236,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
-    /// <summary>Set UICanvas data on an entity.</summary>
+    /// <summary>Set UiCanvas data on an entity.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_canvas_set")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_ui_canvas_set_native(Entity entity, IntPtr data);
@@ -43260,7 +43260,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
-    /// <summary>Add a UICanvas component to an entity.</summary>
+    /// <summary>Add a UiCanvas component to an entity.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_canvas_add")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_ui_canvas_add_native(Entity entity, IntPtr data);
@@ -43284,7 +43284,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
-    /// <summary>Remove the UICanvas component from an entity.</summary>
+    /// <summary>Remove the UiCanvas component from an entity.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_canvas_remove")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_ui_canvas_remove_native(Entity entity);
@@ -43308,7 +43308,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
-    /// <summary>Write the optional clock override name on a UICanvas (empty when using the space default).</summary>
+    /// <summary>Write the optional clock override name on a UiCanvas (empty when using the space default).</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_canvas_get_clock")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_ui_canvas_get_clock_native(Entity entity, IntPtr out_ptr, int out_cap, IntPtr out_len);
@@ -43332,7 +43332,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
-    /// <summary>Set or clear (empty name) the clock override on a UICanvas.</summary>
+    /// <summary>Set or clear (empty name) the clock override on a UiCanvas.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_canvas_set_clock")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_ui_canvas_set_clock_native(Entity entity, IntPtr name_ptr, int name_len);
@@ -43356,7 +43356,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
-    /// <summary>Write the resolved effective clock domain name driving a UICanvas.</summary>
+    /// <summary>Write the resolved effective clock domain name driving a UiCanvas.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_canvas_get_effective_clock")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_ui_canvas_get_effective_clock_native(Entity entity, IntPtr out_ptr, int out_cap, IntPtr out_len);
@@ -43380,7 +43380,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
-    /// <summary>Get the element of another canvas a UICanvas is mounted at; host is 0 when it is drawn on its own window.</summary>
+    /// <summary>Get the element of another canvas a UiCanvas is mounted at; host is 0 when it is drawn on its own window.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_canvas_mount_get")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_ui_canvas_mount_get_native(Entity entity, IntPtr out_data);
@@ -43404,7 +43404,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
-    /// <summary>Mount a UICanvas at an element of another canvas, or draw it on its own window again with host 0.</summary>
+    /// <summary>Mount a UiCanvas at an element of another canvas, or draw it on its own window again with host 0.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_canvas_mount_set")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_ui_canvas_mount_set_native(Entity entity, IntPtr data);
@@ -43428,7 +43428,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
-    /// <summary>Show a RenderTexture in an element of a UICanvas, or with texture 0 stop showing it.</summary>
+    /// <summary>Show a RenderTexture in an element of a UiCanvas, or with texture 0 stop showing it.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_element_render_texture_set")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_ui_element_render_texture_set_native(Entity canvas_entity, ulong element_slot, uint element_generation, ulong texture);
@@ -43452,7 +43452,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
-    /// <summary>Show an applied RGBA8Srgb runtime Texture in an element of a UICanvas, or with texture 0 stop showing it.</summary>
+    /// <summary>Show an applied RGBA8Srgb runtime Texture in an element of a UiCanvas, or with texture 0 stop showing it.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_element_texture_set")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_ui_element_texture_set_native(Entity canvas_entity, ulong element_slot, uint element_generation, ulong texture);
@@ -43476,7 +43476,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
-    /// <summary>Whether presentation calls reach a UICanvas from this thread: it is alive in the world entered here, or the presentation proxy bound to a thread without a world presents it.</summary>
+    /// <summary>Whether presentation calls reach a UiCanvas from this thread: it is alive in the world entered here, or the presentation proxy bound to a thread without a world presents it.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_presentation_canvas_alive")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial byte acacia_ui_presentation_canvas_alive_native(Entity canvas_entity);
@@ -43688,7 +43688,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
-    /// <summary>Push a UICanvas onto its window screen stack, saving underlying focus and seating initial focus.</summary>
+    /// <summary>Push a UiCanvas onto its window screen stack, saving underlying focus and seating initial focus.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_screen_push")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_ui_screen_push_native(Entity canvas_entity, byte modal, byte cancel_pops, byte manage_visibility, int priority, IntPtr context_map, int context_map_len, IntPtr name, int name_len, IntPtr out_screen_id);
@@ -43712,7 +43712,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
-    /// <summary>Replace the top screen on a UICanvas window screen stack (or push when empty).</summary>
+    /// <summary>Replace the top screen on a UiCanvas window screen stack (or push when empty).</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_screen_replace")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_ui_screen_replace_native(Entity canvas_entity, byte modal, byte cancel_pops, byte manage_visibility, int priority, IntPtr context_map, int context_map_len, IntPtr name, int name_len, IntPtr out_screen_id);

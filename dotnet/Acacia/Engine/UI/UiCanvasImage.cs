@@ -2,7 +2,7 @@ using Acacia.Engine.Rendering;
 
 namespace Acacia.Engine.UI;
 
-public sealed partial class UICanvas
+public sealed partial class UiCanvas
 {
     /// <summary>
     /// Show <paramref name="texture"/> in <paramref name="element"/> of this
@@ -93,6 +93,6 @@ public sealed partial class UICanvas
         if (status == StatusCode.InvalidArgument)
             throw new ArgumentException(
                 NativeErrors.Describe("The element cannot show this image", status), parameter);
-        ThrowIfFailed(status, "Failed to set a UICanvas element image");
+        ThrowIfFailed(status, "Failed to set a UiCanvas element image");
     }
 }

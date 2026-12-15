@@ -11,7 +11,7 @@ using Acacia.Engine.Serialization;
 namespace Acacia.Engine.UI;
 
 /// <summary>
-/// Render mode for a UICanvas component. Controls how the canvas is
+/// Render mode for a UiCanvas component. Controls how the canvas is
 /// composited into the final frame.
 /// </summary>
 public enum RenderMode : byte
@@ -40,14 +40,14 @@ public enum CanvasScreenMatchMode : byte
 }
 
 /// <summary>
-/// A UICanvas component attached to an entity. Controls the render mode
+/// A UiCanvas component attached to an entity. Controls the render mode
 /// and sort order for an in-world or screen-space UI document.
 /// </summary>
-public sealed partial class UICanvas : Component
+public sealed partial class UiCanvas : Component
 {
     private UiPresentation? _presentation;
 
-    internal UICanvas(EntityRef entity)
+    internal UiCanvas(EntityRef entity)
     {
         Entity = entity;
     }
@@ -55,11 +55,11 @@ public sealed partial class UICanvas : Component
     public UiPresentation Presentation => _presentation ??= new UiPresentation(Entity);
 
     /// <summary>
-    /// Add a UICanvas component to an entity at runtime. The document asset is
+    /// Add a UiCanvas component to an entity at runtime. The document asset is
     /// identified by its UUID (as registered in the project's asset registry).
-    /// Returns a <see cref="UICanvas"/> wrapper for the newly added component.
+    /// Returns a <see cref="UiCanvas"/> wrapper for the newly added component.
     /// </summary>
-    public static UICanvas Add(
+    public static UiCanvas Add(
         EntityRef entity,
         Guid documentId,
         RenderMode mode,
@@ -71,7 +71,7 @@ public sealed partial class UICanvas : Component
         byte sortLayer = 1,
         short sortOrder = 0,
         CameraRef? targetCamera = null,
-        UIWorldPlacement? worldPlacement = null)
+        UiWorldPlacement? worldPlacement = null)
     {
         RequireDocumentId(documentId);
         EnumGuards.ThrowIfUndefined(mode, nameof(mode));
@@ -108,16 +108,16 @@ public sealed partial class UICanvas : Component
             data.FaceCamera = 0;
             ThrowIfFailed(
                 NativeMethods.acacia_ui_canvas_add(entity.Inner, (nint)(&data)),
-                "Failed to add UICanvas");
+                "Failed to add UiCanvas");
         }
-        return new UICanvas(entity);
+        return new UiCanvas(entity);
     }
 
-    /// <summary>Remove the UICanvas component from an entity.</summary>
+    /// <summary>Remove the UiCanvas component from an entity.</summary>
     public static void Remove(EntityRef entity)
     {
         EntityGuards.EnsureAlive(entity.Inner);
-        ThrowIfFailed(NativeMethods.acacia_ui_canvas_remove(entity.Inner), "Failed to remove UICanvas");
+        ThrowIfFailed(NativeMethods.acacia_ui_canvas_remove(entity.Inner), "Failed to remove UiCanvas");
     }
 
     /// <summary>Get or set the UI document asset UUID used by this canvas.</summary>
@@ -253,7 +253,7 @@ public sealed partial class UICanvas : Component
 #endif
 
     /// <summary>Node placement used by <see cref="RenderMode.WorldSpace"/>.</summary>
-    public UIWorldPlacement? WorldPlacement
+    public UiWorldPlacement? WorldPlacement
     {
         get
         {
@@ -262,7 +262,7 @@ public sealed partial class UICanvas : Component
                 return null;
             var entity = new Entity { Bits = data.WorldPlacement };
             EntityGuards.EnsureAlive(entity);
-            return UIWorldPlacement.FromEntityUnchecked(new EntityRef(entity));
+            return UiWorldPlacement.FromEntityUnchecked(new EntityRef(entity));
         }
         set
         {
@@ -389,7 +389,7 @@ public sealed partial class UICanvas : Component
             EntityGuards.EnsureAlive(Entity.Inner);
             string name = ClockNameCodec.ReadClockName(
                 (ptr, cap, len) => NativeMethods.acacia_ui_canvas_get_clock(Entity.Inner, ptr, cap, len),
-                status => ThrowIfFailed(status, "Failed to read UICanvas clock"));
+                status => ThrowIfFailed(status, "Failed to read UiCanvas clock"));
             return name.Length == 0 ? null : name;
         }
         set
@@ -399,7 +399,7 @@ public sealed partial class UICanvas : Component
                 value ?? string.Empty,
                 allowEmpty: true,
                 (ptr, len) => NativeMethods.acacia_ui_canvas_set_clock(Entity.Inner, ptr, len),
-                status => ThrowIfFailed(status, "Failed to write UICanvas clock"));
+                status => ThrowIfFailed(status, "Failed to write UiCanvas clock"));
         }
     }
 
@@ -414,7 +414,7 @@ public sealed partial class UICanvas : Component
             EntityGuards.EnsureAlive(Entity.Inner);
             return ClockNameCodec.ReadClockName(
                 (ptr, cap, len) => NativeMethods.acacia_ui_canvas_get_effective_clock(Entity.Inner, ptr, cap, len),
-                status => ThrowIfFailed(status, "Failed to read UICanvas effective clock"));
+                status => ThrowIfFailed(status, "Failed to read UiCanvas effective clock"));
         }
     }
 
@@ -424,7 +424,7 @@ public sealed partial class UICanvas : Component
         FfiUiCanvas data;
         ThrowIfFailed(
             NativeMethods.acacia_ui_canvas_get(Entity.Inner, (nint)(&data)),
-            "Failed to read UICanvas");
+            "Failed to read UiCanvas");
         ValidateData(data);
         return data;
     }
@@ -435,7 +435,7 @@ public sealed partial class UICanvas : Component
         ValidateData(data);
         ThrowIfFailed(
             NativeMethods.acacia_ui_canvas_set(Entity.Inner, (nint)(&data)),
-            "Failed to write UICanvas");
+            "Failed to write UiCanvas");
     }
 
     private static void ValidateData(FfiUiCanvas data)
@@ -451,25 +451,25 @@ public sealed partial class UICanvas : Component
         unsafe
         {
             if (UuidConvert.FromBigEndian(new ReadOnlySpan<byte>(data.DocumentId, 16)) == Guid.Empty)
-                throw new InvalidOperationException("UICanvas document id must not be empty.");
+                throw new InvalidOperationException("UiCanvas document id must not be empty.");
         }
         if (!float.IsFinite(data.ReferenceResolutionX) ||
             !float.IsFinite(data.ReferenceResolutionY) ||
             data.ReferenceResolutionX <= 0f ||
             data.ReferenceResolutionY <= 0f)
         {
-            throw new InvalidOperationException("UICanvas reference resolution must be finite and greater than zero.");
+            throw new InvalidOperationException("UiCanvas reference resolution must be finite and greater than zero.");
         }
         if (!float.IsFinite(data.MatchWidthOrHeight) || data.MatchWidthOrHeight < 0f || data.MatchWidthOrHeight > 1f)
-            throw new InvalidOperationException("UICanvas match width or height must be finite and between zero and one.");
+            throw new InvalidOperationException("UiCanvas match width or height must be finite and between zero and one.");
         if (!float.IsFinite(data.PixelsPerUnit) || data.PixelsPerUnit <= 0f)
-            throw new InvalidOperationException("UICanvas pixels-per-unit must be finite and greater than zero.");
+            throw new InvalidOperationException("UiCanvas pixels-per-unit must be finite and greater than zero.");
         if (!float.IsFinite(data.WorldSizeX) ||
             !float.IsFinite(data.WorldSizeY) ||
             data.WorldSizeX <= 0f ||
             data.WorldSizeY <= 0f)
         {
-            throw new InvalidOperationException("UICanvas world size must be finite and greater than zero.");
+            throw new InvalidOperationException("UiCanvas world size must be finite and greater than zero.");
         }
         _ = ReadBoolByte(data.DepthTest, nameof(FfiUiCanvas.DepthTest));
         _ = ReadBoolByte(data.FaceCamera, nameof(FfiUiCanvas.FaceCamera));
@@ -509,24 +509,24 @@ public sealed partial class UICanvas : Component
     private static void RequireScreenSpaceCameraTarget(RenderMode mode, CameraRef? targetCamera)
     {
         if (mode == RenderMode.ScreenSpaceCamera && !targetCamera.HasValue)
-            throw new InvalidOperationException("ScreenSpaceCamera UICanvas requires a target camera.");
+            throw new InvalidOperationException("ScreenSpaceCamera UiCanvas requires a target camera.");
     }
 
     private static void RequireScreenSpaceCameraTarget(RenderMode mode, ulong targetCamera)
     {
         if (mode == RenderMode.ScreenSpaceCamera && targetCamera == 0)
-            throw new InvalidOperationException("ScreenSpaceCamera UICanvas requires a target camera.");
+            throw new InvalidOperationException("ScreenSpaceCamera UiCanvas requires a target camera.");
     }
 
-    private static void RequireWorldSpacePlacement(RenderMode mode, UIWorldPlacement? worldPlacement)
+    private static void RequireWorldSpacePlacement(RenderMode mode, UiWorldPlacement? worldPlacement)
     {
         if (mode == RenderMode.WorldSpace && !worldPlacement.HasValue)
-            throw new InvalidOperationException("WorldSpace UICanvas requires world placement.");
+            throw new InvalidOperationException("WorldSpace UiCanvas requires world placement.");
     }
 
     private static void RequireWorldSpacePlacement(RenderMode mode, ulong worldPlacement)
     {
         if (mode == RenderMode.WorldSpace && worldPlacement == 0)
-            throw new InvalidOperationException("WorldSpace UICanvas requires world placement.");
+            throw new InvalidOperationException("WorldSpace UiCanvas requires world placement.");
     }
 }

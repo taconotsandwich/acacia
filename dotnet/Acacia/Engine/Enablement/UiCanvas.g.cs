@@ -3,7 +3,7 @@
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
 namespace Acacia.Engine.UI;
 
-public partial class UICanvas : global::Acacia.Engine.IEnableableComponent
+public partial class UiCanvas : global::Acacia.Engine.IEnableableComponent
 {
     public bool Enabled
     {

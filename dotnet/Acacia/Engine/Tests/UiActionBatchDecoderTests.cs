@@ -11,7 +11,7 @@ namespace Acacia.Engine.Tests;
 /// build messages byte by byte from the ABI manifest's layout, so the managed
 /// side cannot drift from the engine without a test naming the field that moved.
 /// </summary>
-public class UIActionBatchDecoderTests
+public class UiActionBatchDecoderTests
 {
     private const int HeaderBytes = 32;
     private const int BatchBytes = 56;

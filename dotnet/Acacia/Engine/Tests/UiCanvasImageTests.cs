@@ -5,25 +5,25 @@ using Xunit;
 
 namespace Acacia.Engine.Tests;
 
-public class UICanvasImageTests
+public class UiCanvasImageTests
 {
     [Fact]
     public void ShowImage_AndClearImage_TakeAnElementOfTheCanvas()
     {
-        var show = typeof(UICanvas).GetMethod(
-            nameof(UICanvas.ShowImage), [typeof(UiElementId), typeof(RenderTexture)])!;
+        var show = typeof(UiCanvas).GetMethod(
+            nameof(UiCanvas.ShowImage), [typeof(UiElementId), typeof(RenderTexture)])!;
         Assert.Equal(typeof(void), show.ReturnType);
-        var showTexture = typeof(UICanvas).GetMethod(
-            nameof(UICanvas.ShowImage), [typeof(UiElementId), typeof(Texture)])!;
+        var showTexture = typeof(UiCanvas).GetMethod(
+            nameof(UiCanvas.ShowImage), [typeof(UiElementId), typeof(Texture)])!;
         Assert.Equal(typeof(void), showTexture.ReturnType);
-        var clear = typeof(UICanvas).GetMethod(nameof(UICanvas.ClearImage), [typeof(UiElementId)])!;
+        var clear = typeof(UiCanvas).GetMethod(nameof(UiCanvas.ClearImage), [typeof(UiElementId)])!;
         Assert.Equal(typeof(void), clear.ReturnType);
     }
 
     [Fact]
     public void ShowImage_RejectsNoElementNoTextureAndDeadCanvasesBeforeNativeCall()
     {
-        var canvas = new UICanvas(default);
+        var canvas = new UiCanvas(default);
         var texture = RenderTexture.WrapBorrowed(1);
 
         Assert.Throws<ArgumentException>(() => canvas.ShowImage(UiElementId.None, texture));
@@ -37,7 +37,7 @@ public class UICanvasImageTests
     [Fact]
     public void ShowImage_OfATexture_RejectsNoElementNoTextureAndDeadCanvasesBeforeNativeCall()
     {
-        var canvas = new UICanvas(default);
+        var canvas = new UiCanvas(default);
         var texture = Texture.WrapBorrowed(1);
 
         Assert.Throws<ArgumentException>(() => canvas.ShowImage(UiElementId.None, texture));

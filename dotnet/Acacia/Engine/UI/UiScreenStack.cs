@@ -3,11 +3,11 @@ using System.Text;
 namespace Acacia.Engine.UI;
 
 /// <summary>
-/// Configuration for pushing or replacing a screen on <see cref="UIScreenStack"/>.
+/// Configuration for pushing or replacing a screen on <see cref="UiScreenStack"/>.
 /// </summary>
-public sealed class UIScreenDescriptor
+public sealed class UiScreenDescriptor
 {
-    public UIScreenDescriptor(EntityRef canvas)
+    public UiScreenDescriptor(EntityRef canvas)
     {
         Canvas = canvas;
     }
@@ -22,24 +22,24 @@ public sealed class UIScreenDescriptor
 }
 
 /// <summary>
-/// Summary of the topmost screen currently active on a window's <see cref="UIScreenStack"/>.
+/// Summary of the topmost screen currently active on a window's <see cref="UiScreenStack"/>.
 /// </summary>
-public readonly record struct UIScreenEntryRef(ulong Id, EntityRef Canvas);
+public readonly record struct UiScreenEntryRef(ulong Id, EntityRef Canvas);
 
 /// <summary>
 /// Per-window screen navigation stack built over the engine input context stack.
 /// </summary>
-public static class UIScreenStack
+public static class UiScreenStack
 {
     /// <summary>
     /// Push a screen onto its canvas's window stack, saving underlying focus and seating initial focus.
     /// </summary>
-    public static ulong PushScreen(UIScreenDescriptor descriptor) => PushOrReplace(descriptor, replace: false);
+    public static ulong PushScreen(UiScreenDescriptor descriptor) => PushOrReplace(descriptor, replace: false);
 
     /// <summary>
     /// Replace the topmost screen on its canvas's window stack (or push if empty).
     /// </summary>
-    public static ulong ReplaceScreen(UIScreenDescriptor descriptor) => PushOrReplace(descriptor, replace: true);
+    public static ulong ReplaceScreen(UiScreenDescriptor descriptor) => PushOrReplace(descriptor, replace: true);
 
     /// <summary>
     /// Pop the topmost screen from <paramref name="window"/> and restore underlying focus.
@@ -76,7 +76,7 @@ public static class UIScreenStack
     /// <summary>
     /// Return the topmost screen entry reference on <paramref name="window"/>, or <c>null</c> when empty.
     /// </summary>
-    public static UIScreenEntryRef? Top(WindowId? window = null)
+    public static UiScreenEntryRef? Top(WindowId? window = null)
     {
         ulong windowId = (window ?? WindowId.Primary).Value;
         ulong canvasBits;
@@ -91,10 +91,10 @@ public static class UIScreenStack
             return null;
         var entity = new Entity { Bits = canvasBits };
         EntityGuards.EnsureAlive(entity);
-        return new UIScreenEntryRef(screenId, new EntityRef(entity));
+        return new UiScreenEntryRef(screenId, new EntityRef(entity));
     }
 
-    private static ulong PushOrReplace(UIScreenDescriptor descriptor, bool replace)
+    private static ulong PushOrReplace(UiScreenDescriptor descriptor, bool replace)
     {
         ArgumentNullException.ThrowIfNull(descriptor);
         EntityGuards.EnsureAlive(descriptor.Canvas.Inner);

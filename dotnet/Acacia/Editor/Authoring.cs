@@ -147,7 +147,7 @@ public static class BuiltinEditorDeclarations
             NodeDimension.General,
             "rectangle-group",
             100,
-            new ComponentTypeRef("UICanvas", "UICanvas"));
+            new ComponentTypeRef("UiCanvas", "UiCanvas"));
         RegisterCreate(
             "acacia.create.ui.button",
             "Create/UI/Button",
@@ -155,7 +155,7 @@ public static class BuiltinEditorDeclarations
             NodeDimension.General,
             "rectangle-group",
             110,
-            new ComponentTypeRef("UICanvas", "UICanvas"));
+            new ComponentTypeRef("UiCanvas", "UiCanvas"));
         RegisterCreate(
             "acacia.create.ui.label",
             "Create/UI/Label",
@@ -163,7 +163,7 @@ public static class BuiltinEditorDeclarations
             NodeDimension.General,
             "document-text",
             120,
-            new ComponentTypeRef("UICanvas", "UICanvas"));
+            new ComponentTypeRef("UiCanvas", "UiCanvas"));
         RegisterCreate(
             "acacia.create.ui.image",
             "Create/UI/Image",
@@ -171,7 +171,7 @@ public static class BuiltinEditorDeclarations
             NodeDimension.General,
             "photo",
             130,
-            new ComponentTypeRef("UICanvas", "UICanvas"));
+            new ComponentTypeRef("UiCanvas", "UiCanvas"));
     }
 
     // Default Managed-menu content (dogfood finding E23): the extensibility

@@ -650,11 +650,11 @@
     <Compile Include="AssetCatalogTypeIdentityTests.cs" />
     <Compile Include="TextRendererApiTests.cs" />
     <Compile Include="TypeHierarchyTests.cs" />
-    <Compile Include="UIActionBatchDecoderTests.cs" />
-    <Compile Include="UICanvasImageTests.cs" />
-    <Compile Include="UICanvasMountTests.cs" />
-    <Compile Include="UIPresentationApiValidationTests.cs" />
-    <Compile Include="UIScreenStackTests.cs" />
+    <Compile Include="UiActionBatchDecoderTests.cs" />
+    <Compile Include="UiCanvasImageTests.cs" />
+    <Compile Include="UiCanvasMountTests.cs" />
+    <Compile Include="UiPresentationApiValidationTests.cs" />
+    <Compile Include="UiScreenStackTests.cs" />
     <Compile Include="UiCanonicalMessageTests.cs" />
     <Compile Include="UiEventIdTests.cs" />
     <Compile Include="UiPropertyReadTests.cs" />

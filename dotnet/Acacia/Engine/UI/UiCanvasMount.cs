@@ -1,12 +1,12 @@
 namespace Acacia.Engine.UI;
 
 /// <summary>
-/// Where a <see cref="UICanvas"/> is drawn inside another: the host canvas's
+/// Where a <see cref="UiCanvas"/> is drawn inside another: the host canvas's
 /// entity, and the element of it whose content box the mounted canvas fills.
 /// </summary>
-public readonly record struct UICanvasMount(EntityRef Host, UiElementId Element);
+public readonly record struct UiCanvasMount(EntityRef Host, UiElementId Element);
 
-public sealed partial class UICanvas
+public sealed partial class UiCanvas
 {
     /// <summary>
     /// The element of another canvas this canvas is drawn in, or <c>null</c>
@@ -34,7 +34,7 @@ public sealed partial class UICanvas
     /// is this canvas or is drawn inside it, which would draw the canvas inside
     /// itself. The canvas keeps the mount it had.
     /// </exception>
-    public UICanvasMount? Mount
+    public UiCanvasMount? Mount
     {
         get
         {
@@ -44,13 +44,13 @@ public sealed partial class UICanvas
             {
                 ThrowIfFailed(
                     NativeMethods.acacia_ui_canvas_mount_get(Entity.Inner, (nint)(&data)),
-                    "Failed to read UICanvas mount");
+                    "Failed to read UiCanvas mount");
             }
             if (data.Host == 0)
                 return null;
             var host = new Entity { Bits = data.Host };
             EntityGuards.EnsureAlive(host);
-            return new UICanvasMount(
+            return new UiCanvasMount(
                 new EntityRef(host),
                 new UiElementId(data.ElementSlot, data.ElementGeneration));
         }
@@ -60,7 +60,7 @@ public sealed partial class UICanvas
             if (value is { } mount)
             {
                 if (mount.Element.IsNone)
-                    throw new ArgumentException("A UICanvas mount must name an element.", nameof(value));
+                    throw new ArgumentException("A UiCanvas mount must name an element.", nameof(value));
                 EntityGuards.EnsureAlive(mount.Host.Inner);
                 data.Host = mount.Host.Inner.Bits;
                 data.ElementSlot = mount.Element.Slot;
@@ -74,8 +74,8 @@ public sealed partial class UICanvas
             }
             if (status == StatusCode.InvalidArgument)
                 throw new ArgumentException(
-                    NativeErrors.Describe("A UICanvas cannot be mounted there", status), nameof(value));
-            ThrowIfFailed(status, "Failed to write UICanvas mount");
+                    NativeErrors.Describe("A UiCanvas cannot be mounted there", status), nameof(value));
+            ThrowIfFailed(status, "Failed to write UiCanvas mount");
         }
     }
 }
