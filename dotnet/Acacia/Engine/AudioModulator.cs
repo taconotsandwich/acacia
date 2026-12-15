@@ -5,13 +5,13 @@ public enum AudioModulationCombination : byte { Multiply, Add, Replace }
 public readonly record struct AudioModulationTarget
 {
     private AudioModulationTarget(byte kind, AudioBusId bus = default, bool preFader = false,
-        int slot = 0, AudioEffectType effect = default, int parameter = 0, float amount = 0)
+        int slot = 0, AudioEffectKind effect = default, int parameter = 0, float amount = 0)
         => (Kind, Bus, PreFader, Slot, Effect, Parameter, Amount) = (kind, bus, preFader, slot, effect, parameter, amount);
     internal byte Kind { get; }
     public AudioBusId Bus { get; }
     public bool PreFader { get; }
     public int Slot { get; }
-    public AudioEffectType Effect { get; }
+    public AudioEffectKind Effect { get; }
     public int Parameter { get; }
     public float Amount { get; }
     public static AudioModulationTarget Volume => default;
@@ -26,12 +26,12 @@ public readonly record struct AudioModulationTarget
     }
     public static AudioModulationTarget SendLevel(AudioBusId bus, bool preFader = false) => new(2, bus, preFader);
     /// <summary>Bind the current matching effect, or the first matching installation. Removing or replacing it retires the voice or bus modulator. Moving, bypassing and impulse reloads preserve the binding.</summary>
-    public static AudioModulationTarget EffectParameter(int slot, AudioEffectType effect, int parameter, float amount)
+    public static AudioModulationTarget EffectParameter(int slot, AudioEffectKind effect, int parameter, float amount)
     {
         AudioModulator.ValidateSlot(slot);
         if (!EnumGuards.IsDefined(effect)) throw new ArgumentOutOfRangeException(nameof(effect));
-        if (parameter < 0 || parameter > ushort.MaxValue || (effect == AudioEffectType.Limiter && parameter == 1)
-            || (effect == AudioEffectType.Custom && parameter >= 64))
+        if (parameter < 0 || parameter > ushort.MaxValue || (effect == AudioEffectKind.Limiter && parameter == 1)
+            || (effect == AudioEffectKind.Custom && parameter >= 64))
             throw new ArgumentOutOfRangeException(nameof(parameter));
         RuntimeReferenceGuards.RequireFinite(amount, nameof(amount));
         return new(3, slot: slot, effect: effect, parameter: parameter, amount: amount);
@@ -42,7 +42,7 @@ public readonly record struct AudioModulationTarget
         4 => Pan,
         5 => Transposition(value.Amount),
         2 when value.TargetPreFader <= 1 => SendLevel(new AudioBusId(value.TargetBus), value.TargetPreFader == 1),
-        3 => EffectParameter(value.TargetSlot, (AudioEffectType)value.TargetEffect, value.TargetParameter, value.Amount),
+        3 => EffectParameter(value.TargetSlot, (AudioEffectKind)value.TargetEffect, value.TargetParameter, value.Amount),
         _ => throw new InvalidOperationException("Invalid native audio modulation target."),
     };
 }

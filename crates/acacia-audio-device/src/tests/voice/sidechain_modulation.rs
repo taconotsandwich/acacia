@@ -1,7 +1,7 @@
 use crate::AudioState;
 use acacia_audio_clock::SendTap;
 use acacia_audio_core::{BusId, VoiceId, clip::AudioClip};
-use acacia_audio_effects::{dsp::DspEffectConfig, dsp::DspEffectKind};
+use acacia_audio_effects::{dsp::AudioEffectKind, dsp::DspEffectConfig};
 #[cfg(test)]
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::{
@@ -216,7 +216,7 @@ fn sidechain_effect_and_send_targets_read_the_same_delayed_key() {
             } else {
                 ModulationTarget::EffectParameter {
                     slot: 0,
-                    kind: DspEffectKind::Gain,
+                    kind: AudioEffectKind::Gain,
                     index: 0,
                     amount: -20.0,
                 }

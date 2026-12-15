@@ -52,7 +52,7 @@ fn bus_effect_latency_sums_the_slots_that_are_not_bypassed() {
     let fixture = MixerFixture::new(tx, &config);
     let mut mixer = AudioMixer::new(fixture.parts(), &config).unwrap();
     assert_eq!(mixer.bus_effect_latency_frames(BusId(0)), Some(0));
-    let limiter = DspEffectConfig::for_kind(DspEffectKind::Limiter).unwrap();
+    let limiter = DspEffectConfig::for_kind(AudioEffectKind::Limiter).unwrap();
     let first = mixer.add_effect(BusId(0), &limiter).unwrap();
     let gain = mixer
         .add_effect(BusId(0), &DspEffectConfig::Gain { gain_db: 0.0 })

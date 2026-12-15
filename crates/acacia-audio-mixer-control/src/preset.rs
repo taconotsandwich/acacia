@@ -79,7 +79,7 @@ impl PreparedPreset {
         for modulator in prepared.modulators.iter().flatten() {
             modulator.validate_custom_target(|slot| {
                 let effect = prepared.chain.slots().get(slot)?.as_ref()?.effect();
-                (effect.kind() == acacia_audio_effects::dsp::DspEffectKind::Custom).then(|| effect.params())
+                (effect.kind() == acacia_audio_effects::dsp::AudioEffectKind::Custom).then(|| effect.params())
             })?;
         }
         Ok(prepared)

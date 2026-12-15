@@ -244,13 +244,13 @@ impl AudioEventDefinition {
             nested_field(&format!("modulators[{index}]"), modulator.validate())?;
             if let acacia_audio_voice::voice::modulation::ModulationTarget::EffectParameter {
                 slot,
-                kind: acacia_audio_effects::dsp::DspEffectKind::Custom,
+                kind: acacia_audio_effects::dsp::AudioEffectKind::Custom,
                 ..
             } = modulator.target
                 && self
                     .effects
                     .get(slot)
-                    .is_none_or(|effect| effect.effect.kind() != acacia_audio_effects::dsp::DspEffectKind::Custom)
+                    .is_none_or(|effect| effect.effect.kind() != acacia_audio_effects::dsp::AudioEffectKind::Custom)
             {
                 return Err(AudioError::InvalidEvent(format!(
                     "modulators[{index}]: custom modulation requires a registered effect in its target slot"

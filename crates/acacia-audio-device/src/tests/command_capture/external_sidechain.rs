@@ -4,15 +4,15 @@ use acacia_audio_clock::EffectHandle;
 use acacia_audio_clock::EffectTarget;
 use acacia_audio_core::channels::ChannelMixMatrix;
 use acacia_audio_core::clip::AudioClip;
+use acacia_audio_effects::dsp::AudioEffectKind;
 use acacia_audio_effects::dsp::DspEffectConfig;
-use acacia_audio_effects::dsp::DspEffectKind;
 use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_mixer::config::BusConfig;
 use acacia_audio_mixer::mixer::compensation::LatencyCompensationState;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 
 fn dynamics(key: Option<BusId>) -> DspEffectConfig {
-    let mut config = DspEffectConfig::for_kind(DspEffectKind::MultibandDynamics).unwrap();
+    let mut config = DspEffectConfig::for_kind(AudioEffectKind::MultibandDynamics).unwrap();
     if let DspEffectConfig::MultibandDynamics {
         sidechain,
         lookahead_ms,

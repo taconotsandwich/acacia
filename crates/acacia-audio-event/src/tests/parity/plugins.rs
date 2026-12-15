@@ -10,7 +10,7 @@ use std::f64::consts::TAU;
 use super::*;
 use acacia_audio_core::AudioMemory;
 use acacia_audio_device::{source_graph::SourceGraphDefinition, source_graph::SourceGraphNodeKind};
-use acacia_audio_effects::dsp::DspEffectKind;
+use acacia_audio_effects::dsp::AudioEffectKind;
 use acacia_audio_effects::{dsp::DspEffectConfig, dsp::DynamicsBandConfig};
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_source_graph::{
@@ -104,7 +104,7 @@ fn db(amplitude: f64) -> f64 {
 /// Six EQ bands and four dynamics bands, of which the music uses the sub band
 /// for weight and the top band to tame the hiss.
 fn mastering() -> Vec<DspEffectConfig> {
-    let mut eq = DspEffectConfig::for_kind(DspEffectKind::Eq).unwrap();
+    let mut eq = DspEffectConfig::for_kind(AudioEffectKind::Eq).unwrap();
     let DspEffectConfig::Eq {
         sub_frequency,
         sub_q,
@@ -115,7 +115,7 @@ fn mastering() -> Vec<DspEffectConfig> {
         unreachable!("an EQ")
     };
     (*sub_frequency, *sub_q, *sub_gain_db) = (60.0, 1.0, 9.0);
-    let mut dynamics = DspEffectConfig::for_kind(DspEffectKind::MultibandDynamics).unwrap();
+    let mut dynamics = DspEffectConfig::for_kind(AudioEffectKind::MultibandDynamics).unwrap();
     let DspEffectConfig::MultibandDynamics {
         low_crossover_hz,
         high_crossover_hz,
@@ -147,7 +147,7 @@ fn a_mastering_chain_lifts_the_sub_band_trims_the_top_band_and_leaves_the_mids_a
 
 /// An expander on the low band: below -40 dB each dB the hum falls takes two.
 fn expander() -> Vec<DspEffectConfig> {
-    let mut dynamics = DspEffectConfig::for_kind(DspEffectKind::MultibandDynamics).unwrap();
+    let mut dynamics = DspEffectConfig::for_kind(AudioEffectKind::MultibandDynamics).unwrap();
     let DspEffectConfig::MultibandDynamics {
         low_crossover_hz,
         high_crossover_hz,

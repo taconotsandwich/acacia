@@ -395,7 +395,7 @@ public class AudioApiTests
     {
         var empty = default(AudioEffect);
         Assert.Throws<InvalidOperationException>(() => empty.Bus);
-        Assert.Throws<InvalidOperationException>(() => empty.Type);
+        Assert.Throws<InvalidOperationException>(() => empty.Kind);
         Assert.Throws<InvalidOperationException>(() => empty.LoadState);
         Assert.Throws<InvalidOperationException>(() => empty.LoadError);
         Assert.Throws<InvalidOperationException>(() => empty.Cost);
@@ -420,9 +420,9 @@ public class AudioApiTests
         Assert.Throws<ArgumentOutOfRangeException>(() => effect.SetParameter(-1, 0f));
         Assert.Throws<ArgumentOutOfRangeException>(() => effect.SetParameter(0, float.NaN));
         Assert.Throws<ArgumentOutOfRangeException>(() => effect.GetParameter(-1));
-        Assert.Throws<ArgumentOutOfRangeException>(() => AudioMixer.MasterBus.AddEffect((AudioEffectType)255));
-        Assert.Throws<InvalidOperationException>(() => AudioMixer.MasterBus.AddEffect(AudioEffectType.Normalize));
-        Assert.Throws<InvalidOperationException>(() => AudioMixer.MasterBus.AddEffect(AudioEffectType.Custom));
+        Assert.Throws<ArgumentOutOfRangeException>(() => AudioMixer.MasterBus.AddEffect((AudioEffectKind)255));
+        Assert.Throws<InvalidOperationException>(() => AudioMixer.MasterBus.AddEffect(AudioEffectKind.Normalize));
+        Assert.Throws<InvalidOperationException>(() => AudioMixer.MasterBus.AddEffect(AudioEffectKind.Custom));
         Assert.Throws<ArgumentOutOfRangeException>(() => AudioMixer.MasterBus.GetEffect(-1));
         Assert.Throws<ArgumentNullException>(() => effect.SetImpulseResponse(null!));
     }
@@ -433,8 +433,8 @@ public class AudioApiTests
         var voice = default(AudioVoice);
         Assert.Throws<InvalidOperationException>(() => voice.EffectCount);
         Assert.Throws<InvalidOperationException>(() => voice.EffectLatencyFrames);
-        Assert.Throws<InvalidOperationException>(() => voice.AddEffect(AudioEffectType.Gain));
-        Assert.Throws<ArgumentOutOfRangeException>(() => voice.AddEffect((AudioEffectType)255));
+        Assert.Throws<InvalidOperationException>(() => voice.AddEffect(AudioEffectKind.Gain));
+        Assert.Throws<ArgumentOutOfRangeException>(() => voice.AddEffect((AudioEffectKind)255));
         Assert.Throws<ArgumentOutOfRangeException>(() => voice.GetEffect(-1));
         Assert.Throws<InvalidOperationException>(() => voice.GetEffect(0));
         var effect = new AudioEffect(new FfiAudioEffectHandle { Generation = 5, TargetKind = 1, TargetId = 42, Slot = 2 });

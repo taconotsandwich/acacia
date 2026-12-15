@@ -26,7 +26,7 @@ fn external_sidechain_controls_round_trip_both_owners_and_preserve_failed_output
                 target_kind,
             };
             let (status, handle) = kept(blank, |out| {
-                let kind = DspEffectKind::MultibandDynamics as u8;
+                let kind = AudioEffectKind::MultibandDynamics as u8;
                 if target_kind == 0 {
                     acacia_audio_bus_add_effect(0, kind, out)
                 } else {

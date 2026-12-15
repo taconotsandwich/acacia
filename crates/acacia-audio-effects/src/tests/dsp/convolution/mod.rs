@@ -167,7 +167,7 @@ fn loaded_effect_flushes_non_finite_input_and_reports_its_kind() {
     let mut samples = [f32::NAN, f32::INFINITY, f32::NEG_INFINITY, 0.5];
     effect.process(&mut samples, 2, 2, SAMPLE_RATE, None);
     assert!(samples.iter().all(|sample| sample.is_finite()));
-    assert_eq!(effect.kind(), DspEffectKind::ConvolutionReverb);
+    assert_eq!(effect.kind(), AudioEffectKind::ConvolutionReverb);
     assert_eq!(effect.name(), effect.kind().name());
 }
 

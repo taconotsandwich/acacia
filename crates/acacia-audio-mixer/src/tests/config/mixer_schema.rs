@@ -111,7 +111,7 @@ fn assert_declared(field: &SettingsFieldDef, stored: &Value, path: &str) {
 /// hold and the schema lacks could not be authored.
 #[test]
 fn the_schema_declares_every_field_a_mixer_stores() {
-    let every_effect = DspEffectKind::ALL
+    let every_effect = AudioEffectKind::ALL
         .into_iter()
         .filter_map(|kind| toml::from_str(&format!("type = \"{}\"\nir = \"x\"", kind.name())).ok())
         .chain([toml::from_str("type = \"MultibandDynamics\"\n[top_band]\n").unwrap()])

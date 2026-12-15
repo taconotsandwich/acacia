@@ -1,4 +1,4 @@
-use acacia_audio_effects::{dsp::DspEffect, dsp::DspEffectKind, dsp::DspParam};
+use acacia_audio_effects::{dsp::DspEffect, dsp::AudioEffectKind, dsp::DspParam};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use wasm_bindgen::prelude::*;
 
@@ -76,7 +76,7 @@ impl DspEffect for DeadlineProbe {
     fn name(&self) -> &'static str {
         "Acceptance deadline probe"
     }
-    fn kind(&self) -> DspEffectKind {
-        DspEffectKind::Gain
+    fn kind(&self) -> AudioEffectKind {
+        AudioEffectKind::Gain
     }
 }

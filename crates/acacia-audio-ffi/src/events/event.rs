@@ -26,13 +26,13 @@ pub use concurrency::{
     acacia_audio_event_set_concurrency_owner, acacia_audio_get_concurrency, acacia_audio_remove_concurrency,
 };
 pub use effects::{
-    acacia_audio_event_get_effect_bypass, acacia_audio_event_get_effect_count, acacia_audio_event_get_effect_param,
-    acacia_audio_event_get_effect_param_bool, acacia_audio_event_get_effect_param_count,
-    acacia_audio_event_get_effect_param_data, acacia_audio_event_get_effect_param_info,
-    acacia_audio_event_get_effect_param_int, acacia_audio_event_get_effect_param_name,
-    acacia_audio_event_get_effect_type, acacia_audio_event_set_effect_bypass, acacia_audio_event_set_effect_param,
-    acacia_audio_event_set_effect_param_bool, acacia_audio_event_set_effect_param_data,
-    acacia_audio_event_set_effect_param_int,
+    acacia_audio_event_get_effect_bypass, acacia_audio_event_get_effect_count, acacia_audio_event_get_effect_kind,
+    acacia_audio_event_get_effect_param, acacia_audio_event_get_effect_param_bool,
+    acacia_audio_event_get_effect_param_count, acacia_audio_event_get_effect_param_data,
+    acacia_audio_event_get_effect_param_info, acacia_audio_event_get_effect_param_int,
+    acacia_audio_event_get_effect_param_name, acacia_audio_event_set_effect_bypass,
+    acacia_audio_event_set_effect_param, acacia_audio_event_set_effect_param_bool,
+    acacia_audio_event_set_effect_param_data, acacia_audio_event_set_effect_param_int,
 };
 pub use listeners::{
     acacia_audio_event_get_effective_listeners, acacia_audio_event_get_listeners, acacia_audio_event_set_listeners,

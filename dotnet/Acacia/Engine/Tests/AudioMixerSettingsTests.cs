@@ -160,7 +160,7 @@ public sealed class AudioMixerSettingsTests : IDisposable
         var settings = ProjectSettings.Get<AudioMixerSettings>();
         Assert.Equal(-3f, settings.master.volume_db);
         var gain = Assert.Single(settings.master.effects);
-        Assert.Equal(AudioEffectType.Gain, gain.Type);
+        Assert.Equal(AudioEffectKind.Gain, gain.Kind);
         Assert.Equal(new AudioEffectParameter((int)AudioGainParam.GainDb, -6f), Assert.Single(gain.Parameters!));
         var music = settings.buses[0];
         Assert.Equal("Music", music.name);
@@ -223,7 +223,7 @@ public sealed class AudioMixerSettingsTests : IDisposable
             gain_db = -4.0
             """);
         var effect = Assert.Single(ProjectSettings.Get<AudioMixerSettings>().master.effects);
-        Assert.Equal(AudioEffectType.MultibandDynamics, effect.Type);
+        Assert.Equal(AudioEffectKind.MultibandDynamics, effect.Kind);
         Assert.Equal(AudioBusId.Master, effect.Sidechain);
         Assert.Equal(new[] {
             new AudioEffectParameter((int)AudioMultibandDynamicsParam.LowCrossoverHz, 200f),
@@ -310,7 +310,7 @@ public sealed class AudioMixerSettingsTests : IDisposable
             mix = 0.5
             """);
         var effect = Assert.Single(ProjectSettings.Get<AudioMixerSettings>().master.effects);
-        Assert.Equal(AudioEffectType.Harmonizer, effect.Type);
+        Assert.Equal(AudioEffectKind.Harmonizer, effect.Kind);
         Assert.Equal(new[] {
             new AudioEffectParameter((int)AudioHarmonizerParam.Voice1Semitones, 7f),
             new AudioEffectParameter((int)AudioHarmonizerParam.Voice1Level, 0.75f),

@@ -14,7 +14,7 @@ pub extern "C" fn acacia_audio_event_get_effect_count(event: u32) -> i32 {
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_event_get_effect_type(event: u32, slot: u32) -> i32 {
+pub extern "C" fn acacia_audio_event_get_effect_kind(event: u32, slot: u32) -> i32 {
     super::read(|events| events.effect_kind(AudioEventId(event), slot as usize)).map_or(-1, |kind| kind as i32)
 }
 

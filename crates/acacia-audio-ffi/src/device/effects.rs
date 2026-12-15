@@ -5,7 +5,7 @@ use crate::ffi_types::{FfiAudioCpuCost, FfiAudioEffectHandle};
 use crate::value;
 use acacia_audio_clock::EffectHandle;
 use acacia_audio_core::{AudioError, BusId, VoiceId};
-use acacia_audio_effects::{dsp::DspEffectConfig, dsp::DspEffectKind};
+use acacia_audio_effects::{dsp::AudioEffectKind, dsp::DspEffectConfig};
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::abi::{self, Out};
 
@@ -40,7 +40,7 @@ pub extern "C" fn acacia_audio_bus_add_effect(bus: u32, kind: u8, out: Out<'_, F
         Err(status) => return status,
     };
     let result = mixer::change(|mixer| {
-        let config = DspEffectConfig::for_kind(DspEffectKind::try_from(kind)?)?;
+        let config = DspEffectConfig::for_kind(AudioEffectKind::try_from(kind)?)?;
         mixer.add_effect(BusId(bus), &config).map(IntoFfi::into_ffi)
     });
     value::write(out, result)
@@ -134,7 +134,7 @@ pub extern "C" fn acacia_audio_bus_get_effect_count(bus: u32) -> i32 {
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_effect_get_type(effect: FfiAudioEffectHandle) -> i32 {
+pub extern "C" fn acacia_audio_effect_get_kind(effect: FfiAudioEffectHandle) -> i32 {
     with_effect!(effect, read, |mixer| {
         mixer
             .effect_kind(EffectHandle::from_ffi(effect)?)

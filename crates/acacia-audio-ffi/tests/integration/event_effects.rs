@@ -19,7 +19,7 @@ fn event_effect_ffi_validates_ownership_and_updates_the_initial_voice_preset() {
     let id = enter_world(&mut world, |scope| {
         let id = create(asset);
         assert_eq!(acacia_audio_event_get_effect_count(id), 1);
-        assert_eq!(acacia_audio_event_get_effect_type(id, 0), DspEffectKind::Gain as i32);
+        assert_eq!(acacia_audio_event_get_effect_kind(id, 0), AudioEffectKind::Gain as i32);
         assert_eq!(acacia_audio_event_get_effect_param(id, 0, 0), -6.0);
         assert_eq!(acacia_audio_event_set_effect_param(id, 0, 0, -12.0), StatusCode::Ok);
         assert_eq!(acacia_audio_event_set_effect_bypass(id, 0, 1), StatusCode::Ok);
@@ -35,7 +35,7 @@ fn event_effect_ffi_validates_ownership_and_updates_the_initial_voice_preset() {
             StatusCode::InvalidArgument
         );
         assert_eq!(acacia_audio_event_get_effect_param(id, 0, 0), -12.0);
-        assert_eq!(acacia_audio_event_get_effect_type(id, 8), -1);
+        assert_eq!(acacia_audio_event_get_effect_kind(id, 8), -1);
         assert!(acacia_audio_event_get_effect_param(id, 0, 1).is_nan());
         assert_eq!(acacia_audio_event_get_effect_bypass(id, 8), 255);
 
@@ -59,7 +59,7 @@ fn event_effect_ffi_validates_ownership_and_updates_the_initial_voice_preset() {
 
         assert_eq!(acacia_audio_event_release(id), StatusCode::Ok);
         assert_eq!(acacia_audio_event_get_effect_count(id), -1);
-        assert_eq!(acacia_audio_event_get_effect_type(id, 0), -1);
+        assert_eq!(acacia_audio_event_get_effect_kind(id, 0), -1);
         assert!(acacia_audio_event_get_effect_param(id, 0, 0).is_nan());
         assert_eq!(acacia_audio_event_get_effect_bypass(id, 0), 255);
         assert_eq!(

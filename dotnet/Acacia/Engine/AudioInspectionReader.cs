@@ -16,7 +16,7 @@ internal static class AudioInspectionReader
             new AudioInspectionVoiceIdConverter(),
             new JsonStringEnumConverter<AudioRenderState>(JsonNamingPolicy.SnakeCaseLower, false),
             new JsonStringEnumConverter<AudioListenerBlend>(JsonNamingPolicy.SnakeCaseLower, false),
-            new JsonStringEnumConverter<AudioEffectType>(JsonNamingPolicy.SnakeCaseLower, false),
+            new JsonStringEnumConverter<AudioEffectKind>(JsonNamingPolicy.SnakeCaseLower, false),
             new JsonStringEnumConverter<AudioEffectLoadState>(JsonNamingPolicy.SnakeCaseLower, false),
             new JsonStringEnumConverter<EventState>(JsonNamingPolicy.SnakeCaseLower, false),
             new JsonStringEnumConverter<AudioInputPermission>(JsonNamingPolicy.SnakeCaseLower, false),
@@ -117,7 +117,7 @@ internal static class AudioInspectionReader
         var key = value.GetProperty("sidechain");
         var state = value.GetProperty("load_state");
         string? error = state.ValueKind == JsonValueKind.Object ? Text(state, "Failed") : null;
-        return new(effect, Read<AudioEffectType>(value.GetProperty("kind")), Bool(value, "bypass"),
+        return new(effect, Read<AudioEffectKind>(value.GetProperty("kind")), Bool(value, "bypass"),
             error is not null ? AudioEffectLoadState.Failed : Read<AudioEffectLoadState>(state), error,
             value.GetProperty("latency_frames").GetUInt64(), Read<AudioCpuCost>(value.GetProperty("cost")),
             List(value, "parameters", EffectParameter),
@@ -214,7 +214,7 @@ internal static class AudioInspectionReader
 [JsonSerializable(typeof(AudioListenerSelection))]
 [JsonSerializable(typeof(AudioGraphPin))]
 [JsonSerializable(typeof(AudioBusCpuCost))]
-[JsonSerializable(typeof(AudioEffectType))]
+[JsonSerializable(typeof(AudioEffectKind))]
 [JsonSerializable(typeof(AudioEffectLoadState))]
 [JsonSerializable(typeof(AudioCpuCost))]
 [JsonSerializable(typeof(EventState))]

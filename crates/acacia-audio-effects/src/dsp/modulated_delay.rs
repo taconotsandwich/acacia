@@ -2,7 +2,7 @@ use std::f32::consts::TAU;
 use std::marker::PhantomData;
 
 use super::{
-    DspEffect, DspEffectKind, DspParam, DspSnapshotError, MAX_CHANNELS, clamp_param, defaults, flush_non_finite,
+    AudioEffectKind, DspEffect, DspParam, DspSnapshotError, MAX_CHANNELS, clamp_param, defaults, flush_non_finite,
     input_samples, snapshot,
 };
 use acacia_audio_core::memory::buffer::DspBuffer;
@@ -12,7 +12,7 @@ pub type Chorus = ModulatedDelay<ChorusMode>;
 pub type Flanger = ModulatedDelay<FlangerMode>;
 
 pub trait DelayMode: Send + 'static {
-    const KIND: DspEffectKind;
+    const KIND: AudioEffectKind;
     const PARAMS: &'static [DspParam];
 }
 
@@ -20,7 +20,7 @@ pub struct ChorusMode;
 pub struct FlangerMode;
 
 impl DelayMode for ChorusMode {
-    const KIND: DspEffectKind = DspEffectKind::Chorus;
+    const KIND: AudioEffectKind = AudioEffectKind::Chorus;
     const PARAMS: &'static [DspParam] = &[
         DspParam::new("rate_hz", 0.01, 10.0, 0.8),
         DspParam::new("depth_ms", 0.0, 20.0, 5.0),
@@ -31,7 +31,7 @@ impl DelayMode for ChorusMode {
 }
 
 impl DelayMode for FlangerMode {
-    const KIND: DspEffectKind = DspEffectKind::Flanger;
+    const KIND: AudioEffectKind = AudioEffectKind::Flanger;
     const PARAMS: &'static [DspParam] = &[
         DspParam::new("rate_hz", 0.01, 10.0, 0.3),
         DspParam::new("depth_ms", 0.0, 10.0, 2.0),
@@ -196,7 +196,7 @@ impl<M: DelayMode> DspEffect for ModulatedDelay<M> {
     fn name(&self) -> &'static str {
         M::KIND.name()
     }
-    fn kind(&self) -> DspEffectKind {
+    fn kind(&self) -> AudioEffectKind {
         M::KIND
     }
 }

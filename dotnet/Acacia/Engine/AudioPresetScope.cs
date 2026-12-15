@@ -79,7 +79,7 @@ internal sealed unsafe class AudioPresetScope : IDisposable
             parameterBuffer[index] = new FfiAudioEffectParameter { Index = (uint)parameters[index].Index, Value = ConvertValue(parameters[index].Value) };
         }
         byte[] bytes = effect.ImpulseResponse is { } key ? Encoding.UTF8.GetBytes(key) : Array.Empty<byte>();
-        if (bytes.Length > 4096 || (bytes.Length > 0 && effect.Type != AudioEffectType.ConvolutionReverb))
+        if (bytes.Length > 4096 || (bytes.Length > 0 && effect.Kind != AudioEffectKind.ConvolutionReverb))
             throw new ArgumentException("Only convolution presets accept an impulse key, up to 4096 UTF-8 bytes.", nameof(effect));
         byte* impulse = Allocate<byte>(bytes.Length);
         bytes.CopyTo(new Span<byte>(impulse, bytes.Length));
@@ -90,7 +90,7 @@ internal sealed unsafe class AudioPresetScope : IDisposable
         {
             Processor = (IntPtr)nameBuffer,
             ProcessorLength = (uint)name.Length,
-            Kind = (byte)effect.Type,
+            Kind = (byte)effect.Kind,
             Bypass = effect.Bypass ? (byte)1 : (byte)0,
             HasSidechain = effect.Sidechain.HasValue ? (byte)1 : (byte)0,
             Sidechain = effect.Sidechain?.Value ?? 0,

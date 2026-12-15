@@ -21,9 +21,9 @@ fn effect_order_dispatches_both_owners_and_reports_stale_handles() {
             let add = || {
                 let (status, effect) = kept(blank, |out| {
                     if target_kind == 0 {
-                        acacia_audio_bus_add_effect(0, DspEffectKind::Gain as u8, out)
+                        acacia_audio_bus_add_effect(0, AudioEffectKind::Gain as u8, out)
                     } else {
-                        acacia_audio_voice_add_effect(voice.0, DspEffectKind::Gain as u8, out)
+                        acacia_audio_voice_add_effect(voice.0, AudioEffectKind::Gain as u8, out)
                     }
                 });
                 assert_eq!(status, StatusCode::Ok);

@@ -1,5 +1,5 @@
 use super::biquad::FilterState;
-use super::{DspEffect, DspEffectKind, DspParam, DspSnapshotError, Peaking, clamp_param, snapshot};
+use super::{AudioEffectKind, DspEffect, DspParam, DspSnapshotError, Peaking, clamp_param, snapshot};
 use std::f32::consts::FRAC_1_SQRT_2;
 
 /// The bands run in table order. `sub` and `air` came after the first four, and
@@ -158,9 +158,9 @@ impl DspEffect for Eq {
         Self::PARAMS
     }
     fn name(&self) -> &'static str {
-        DspEffectKind::Eq.name()
+        AudioEffectKind::Eq.name()
     }
-    fn kind(&self) -> DspEffectKind {
-        DspEffectKind::Eq
+    fn kind(&self) -> AudioEffectKind {
+        AudioEffectKind::Eq
     }
 }

@@ -4,7 +4,7 @@
 //! A chain is read raw, so an effect or a key this editor does not know is shown
 //! and stays as written. Bypass has no key in the file: it acts on the game.
 
-use acacia_audio::{DspEffectConfig, DspEffectKind, DspParam, DspParamKind, DspValue};
+use acacia_audio::{AudioEffectKind, DspEffectConfig, DspParam, DspParamKind, DspValue};
 use acacia_audio_mixer::event::automation::MASTER_BUS;
 
 use acacia_audio_session_editor::document::{FieldEdit, MIXER_SETTINGS_PATH};
@@ -14,14 +14,14 @@ use super::plans::{bus_index, checked};
 use acacia_audio_session_editor::catalog::load_mixer;
 
 /// Every effect a rack can add. `Custom` names a processor, which has no key.
-pub fn effect_kinds() -> impl Iterator<Item = DspEffectKind> {
-    DspEffectKind::ALL
+pub fn effect_kinds() -> impl Iterator<Item = AudioEffectKind> {
+    AudioEffectKind::ALL
         .into_iter()
-        .filter(|kind| *kind != DspEffectKind::Custom)
+        .filter(|kind| *kind != AudioEffectKind::Custom)
 }
 
 /// The effect called `name` in a file.
-pub fn effect_kind(name: &str) -> Result<DspEffectKind, String> {
+pub fn effect_kind(name: &str) -> Result<AudioEffectKind, String> {
     effect_kinds()
         .find(|kind| kind.name() == name)
         .ok_or_else(|| format!("No effect is called '{name}'."))
@@ -29,7 +29,7 @@ pub fn effect_kind(name: &str) -> Result<DspEffectKind, String> {
 
 /// The names [`effect_kind`] takes.
 pub fn kinds_text() -> String {
-    effect_kinds().map(DspEffectKind::name).collect::<Vec<_>>().join(", ")
+    effect_kinds().map(AudioEffectKind::name).collect::<Vec<_>>().join(", ")
 }
 
 /// Where the value of a descriptor sits in an effect's table.
@@ -43,8 +43,8 @@ pub enum ParamPlace {
 }
 
 /// Where `kind` keeps the descriptor `name`.
-pub fn param_place(kind: DspEffectKind, name: &str) -> ParamPlace {
-    if kind != DspEffectKind::MultibandDynamics {
+pub fn param_place(kind: AudioEffectKind, name: &str) -> ParamPlace {
+    if kind != AudioEffectKind::MultibandDynamics {
         return ParamPlace::Key(name.to_string());
     }
     match name {
@@ -67,7 +67,7 @@ pub fn param_place(kind: DspEffectKind, name: &str) -> ParamPlace {
 }
 
 /// The descriptor `name` of `kind`.
-pub(super) fn descriptor(kind: DspEffectKind, name: &str) -> Result<&'static DspParam, String> {
+pub(super) fn descriptor(kind: AudioEffectKind, name: &str) -> Result<&'static DspParam, String> {
     kind.params().iter().find(|param| param.name == name).ok_or_else(|| {
         let names = kind
             .params()
@@ -125,8 +125,8 @@ pub(super) fn descriptor_text(param: &DspParam) -> String {
 }
 
 /// The controls `kind` offers, for the page.
-pub fn descriptors_text(kind: DspEffectKind) -> String {
-    if kind == DspEffectKind::ConvolutionReverb && kind.params().is_empty() {
+pub fn descriptors_text(kind: AudioEffectKind) -> String {
+    if kind == AudioEffectKind::ConvolutionReverb && kind.params().is_empty() {
         return "ConvolutionReverb is not built into this editor.".to_string();
     }
     let mut lines = vec![format!("{}:", kind.name())];
@@ -141,10 +141,10 @@ pub fn descriptors_text(kind: DspEffectKind) -> String {
 }
 
 /// Whether the file's `key` means something to an effect of `kind`.
-pub(super) fn holds_key(kind: DspEffectKind, key: &str) -> bool {
+pub(super) fn holds_key(kind: AudioEffectKind, key: &str) -> bool {
     key == "type"
         || match kind {
-            DspEffectKind::MultibandDynamics => {
+            AudioEffectKind::MultibandDynamics => {
                 matches!(
                     key,
                     "low_crossover_hz"
@@ -156,14 +156,14 @@ pub(super) fn holds_key(kind: DspEffectKind, key: &str) -> bool {
                         | "sidechain"
                 )
             }
-            DspEffectKind::ConvolutionReverb => matches!(key, "ir" | "mix" | "gain_db"),
+            AudioEffectKind::ConvolutionReverb => matches!(key, "ir" | "mix" | "gain_db"),
             _ => kind.params().iter().any(|param| param.name == key),
         }
 }
 
 /// An effect's table, one line, its unknown keys named as kept.
 pub(super) fn effect_text(effect: &toml::Table) -> String {
-    let values = |known: bool, kind: Option<DspEffectKind>| {
+    let values = |known: bool, kind: Option<AudioEffectKind>| {
         effect
             .iter()
             .filter(|(key, _)| key.as_str() != "type")
@@ -332,7 +332,7 @@ pub fn plan_move_effect(text: &str, bus: &str, index: usize, to: usize) -> Resul
 }
 
 /// The kind of an authored effect, or why its values stay as they are.
-pub(super) fn editable_kind(effect: &toml::Table, index: usize) -> Result<DspEffectKind, String> {
+pub(super) fn editable_kind(effect: &toml::Table, index: usize) -> Result<AudioEffectKind, String> {
     let name = effect.get("type").and_then(toml::Value::as_str).unwrap_or_default();
     effect_kind(name).map_err(|_| {
         format!("Effect {index} is '{name}', which this editor does not know. Its values stay as written.")

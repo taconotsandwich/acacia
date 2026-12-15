@@ -103,7 +103,7 @@ impl AudioState {
             modulator.validate_custom_target(|slot| {
                 self.tracked_voices[&voice].effects[slot]
                     .as_ref()
-                    .filter(|effect| effect.kind == acacia_audio_effects::dsp::DspEffectKind::Custom)
+                    .filter(|effect| effect.kind == acacia_audio_effects::dsp::AudioEffectKind::Custom)
                     .map(|effect| &effect.parameters[..])
             })?;
             if let Some(action) = initial_control {

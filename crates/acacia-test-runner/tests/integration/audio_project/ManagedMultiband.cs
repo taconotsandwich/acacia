@@ -64,7 +64,7 @@ internal static class ManagedMultiband
                 parameters.Add(new(6 + band * 7, 0f));
                 parameters.Add(new(7 + band * 7, 10f));
             }
-            var preset = new AudioPreset { Effects = [new AudioEffectPreset(AudioEffectType.MultibandDynamics) {
+            var preset = new AudioPreset { Effects = [new AudioEffectPreset(AudioEffectKind.MultibandDynamics) {
                 Sidechain = AudioBusId.Sfx, Parameters = parameters,
             }] };
             if (onBus) programBus.ApplyPreset(preset); else program.ApplyPreset(preset);
@@ -149,8 +149,8 @@ internal static class ManagedMultiband
         string stage = "create effect";
         try
         {
-            effect = bus ? AudioMixer.MasterBus.AddEffect(AudioEffectType.MultibandDynamics)
-                : voice.AddEffect(AudioEffectType.MultibandDynamics);
+            effect = bus ? AudioMixer.MasterBus.AddEffect(AudioEffectKind.MultibandDynamics)
+                : voice.AddEffect(AudioEffectKind.MultibandDynamics);
             stage = "set lookahead";
             int parameter = (int)AudioMultibandDynamicsParam.LookaheadMs;
             effect.Value.SetParameter(parameter, milliseconds);

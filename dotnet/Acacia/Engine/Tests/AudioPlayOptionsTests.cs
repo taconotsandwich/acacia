@@ -32,7 +32,7 @@ public sealed class AudioPlayOptionsTests
         using var scope = new AudioPlayScope(new AudioPlayOptions {
             MarkerPositions = markers, UseClipMarkers = false,
             LoopRegion = new AudioLoopRegion(0x100000001, 0x100000009),
-            Preset = new AudioPreset { Effects = [new AudioEffectPreset(AudioEffectType.Gain)] },
+            Preset = new AudioPreset { Effects = [new AudioEffectPreset(AudioEffectKind.Gain)] },
         });
         markers[0] = 9;
         GC.Collect();
@@ -65,7 +65,7 @@ public sealed class AudioPlayOptionsTests
         Assert.Throws<ArgumentOutOfRangeException>(() => new AudioPlayScope(new AudioPlayOptions { LoopRegion = new(4, 3) }));
         Assert.Throws<ArgumentException>(() => Audio.PlayOscillator(options: new AudioPlayOptions { LoopRegion = new(4, 8) }));
         Assert.Throws<ArgumentException>(() => new AudioPlayScope(new AudioPlayOptions {
-            MarkerPositions = [0.25f], Preset = new AudioPreset { Effects = [new AudioEffectPreset(AudioEffectType.Custom)] },
+            MarkerPositions = [0.25f], Preset = new AudioPreset { Effects = [new AudioEffectPreset(AudioEffectKind.Custom)] },
         }));
     }
     [Fact]

@@ -7552,24 +7552,24 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_effect_get_type")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_effect_get_kind")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial int acacia_audio_effect_get_type_native(FfiAudioEffectHandle effect);
+    private static partial int acacia_audio_effect_get_kind_native(FfiAudioEffectHandle effect);
 
-    internal static int acacia_audio_effect_get_type(FfiAudioEffectHandle effect)
+    internal static int acacia_audio_effect_get_kind(FfiAudioEffectHandle effect)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_audio_effect_get_type_native(effect);
+            return acacia_audio_effect_get_kind_native(effect);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_audio_effect_get_type_native(effect);
+            return acacia_audio_effect_get_kind_native(effect);
         }
         finally
         {
-            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_effect_get_type", __ffiStart);
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_effect_get_kind", __ffiStart);
         }
     }
 
@@ -12652,24 +12652,24 @@ internal static partial class NativeMethods
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     /// <summary>Read an event voice effect kind, or -1 on error.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_event_get_effect_type")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_event_get_effect_kind")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial int acacia_audio_event_get_effect_type_native(uint @event, uint slot);
+    private static partial int acacia_audio_event_get_effect_kind_native(uint @event, uint slot);
 
-    internal static int acacia_audio_event_get_effect_type(uint @event, uint slot)
+    internal static int acacia_audio_event_get_effect_kind(uint @event, uint slot)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_audio_event_get_effect_type_native(@event, slot);
+            return acacia_audio_event_get_effect_kind_native(@event, slot);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_audio_event_get_effect_type_native(@event, slot);
+            return acacia_audio_event_get_effect_kind_native(@event, slot);
         }
         finally
         {
-            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_event_get_effect_type", __ffiStart);
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_event_get_effect_kind", __ffiStart);
         }
     }
 

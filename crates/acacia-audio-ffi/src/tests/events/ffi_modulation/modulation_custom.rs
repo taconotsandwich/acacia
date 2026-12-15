@@ -4,7 +4,7 @@ use acacia_audio_core::BusId;
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_device::AudioMixer;
 use acacia_audio_device::AudioState;
-use acacia_audio_effects::dsp::DspEffectKind;
+use acacia_audio_effects::dsp::AudioEffectKind;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 
 use acacia_audio_mixer_control::test_effect as fixture;
@@ -46,7 +46,7 @@ fn custom_modulation_ffi_validates_live_descriptors_and_roundtrips_both_owners()
                 kind: 3,
                 target: 3,
                 target_slot: effect.slot as u8,
-                target_effect: DspEffectKind::Custom as u8,
+                target_effect: AudioEffectKind::Custom as u8,
                 target_parameter: 0,
                 amount: 0.5,
                 combination: 1,
@@ -67,7 +67,7 @@ fn custom_modulation_ffi_validates_live_descriptors_and_roundtrips_both_owners()
             let out = super::definition(handle);
             assert_eq!(
                 out.map(|out| (out.target_effect, out.target_parameter, out.amount)),
-                Ok((DspEffectKind::Custom as u8, 0, 0.5))
+                Ok((AudioEffectKind::Custom as u8, 0, 0.5))
             );
             scope
                 .with_mut(|world| {

@@ -7,7 +7,7 @@ use acacia_audio_core::AudioRenderState;
 use acacia_audio_device::{
     AudioBankAsset, AudioMixer, AudioState, source_graph::SourceGraphDefinition, source_graph::SourceGraphNodeKind,
 };
-use acacia_audio_effects::{dsp::DspEffectConfig, dsp::DspEffectKind, dsp::DspParamKind, dsp::DspValue};
+use acacia_audio_effects::{dsp::AudioEffectKind, dsp::DspEffectConfig, dsp::DspParamKind, dsp::DspValue};
 use acacia_audio_event_model::{AudioEventDefinition, Instrument, StealingMode, Timeline};
 use acacia_audio_mixer::{
     config::AudioConfig, event::parameter::ParameterDefinition, event::parameter::ParameterFlags,
@@ -38,7 +38,7 @@ fn inspection_owns_values_preserves_effect_order_and_does_not_send_commands() {
     let detector = mixer
         .add_effect(
             BusId(0),
-            &DspEffectConfig::for_kind(DspEffectKind::MultibandDynamics).unwrap(),
+            &DspEffectConfig::for_kind(AudioEffectKind::MultibandDynamics).unwrap(),
         )
         .unwrap();
     mixer.set_effect_sidechain(detector, Some(BusId(0))).unwrap();

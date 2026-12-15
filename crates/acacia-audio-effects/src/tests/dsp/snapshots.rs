@@ -4,24 +4,24 @@ mod dynamics;
 mod filters;
 mod reverb;
 
-fn kinds() -> impl Iterator<Item = DspEffectKind> {
-    DspEffectKind::ALL
+fn kinds() -> impl Iterator<Item = AudioEffectKind> {
+    AudioEffectKind::ALL
         .into_iter()
         .take(14)
         .chain([
-            DspEffectKind::Eq,
-            DspEffectKind::Chorus,
-            DspEffectKind::Flanger,
-            DspEffectKind::Phaser,
-            DspEffectKind::Tremolo,
-            DspEffectKind::Distortion,
-            DspEffectKind::Bitcrusher,
-            DspEffectKind::PitchShift,
-            DspEffectKind::Normalize,
-            DspEffectKind::MultibandDynamics,
-            DspEffectKind::Harmonizer,
+            AudioEffectKind::Eq,
+            AudioEffectKind::Chorus,
+            AudioEffectKind::Flanger,
+            AudioEffectKind::Phaser,
+            AudioEffectKind::Tremolo,
+            AudioEffectKind::Distortion,
+            AudioEffectKind::Bitcrusher,
+            AudioEffectKind::PitchShift,
+            AudioEffectKind::Normalize,
+            AudioEffectKind::MultibandDynamics,
+            AudioEffectKind::Harmonizer,
         ])
-        .chain(std::iter::once(DspEffectKind::ConvolutionReverb).filter(|_| cfg!(feature = "convolution")))
+        .chain(std::iter::once(AudioEffectKind::ConvolutionReverb).filter(|_| cfg!(feature = "convolution")))
 }
 
 fn save(effect: &dyn DspEffect) -> Vec<u8> {
@@ -131,7 +131,7 @@ fn processor_snapshot_failures_preserve_the_destination_and_do_not_allocate_when
         let mut trailing = bytes.clone();
         trailing.push(0);
         let mut wrong_kind = bytes.clone();
-        wrong_kind[0] = DspEffectKind::Custom as u8;
+        wrong_kind[0] = AudioEffectKind::Custom as u8;
         for invalid in [&[][..], &bytes[..bytes.len() - 1], &trailing, &wrong_kind] {
             assert_eq!(effect.restore_snapshot(invalid), Err(DspSnapshotError::InvalidState));
             assert_eq!(save(effect.as_ref()), bytes);
@@ -163,7 +163,7 @@ fn processor_snapshot_restore_rejects_invalid_buffers_cursors_and_non_finite_sta
             _ => unreachable!(),
         }
         let invalid = postcard::to_stdvec(&(
-            DspEffectKind::Delay as u8,
+            AudioEffectKind::Delay as u8,
             (values, 1000u32, capacity, lines, write, delay_frames),
         ))
         .unwrap();
@@ -183,7 +183,7 @@ fn processor_snapshot_restore_rejects_invalid_buffers_cursors_and_non_finite_sta
     for count in [MAX_CHANNELS - 1, MAX_CHANNELS] {
         let state = vec![[f32::NAN, 0.0]; count];
         let invalid = postcard::to_stdvec(&(
-            DspEffectKind::LowPass as u8,
+            AudioEffectKind::LowPass as u8,
             ([1000.0f32, 0.7, 0.0], 1000u32, biquad::Coefficients::default(), state),
         ))
         .unwrap();

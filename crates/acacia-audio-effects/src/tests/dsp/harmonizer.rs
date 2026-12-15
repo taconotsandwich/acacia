@@ -189,7 +189,7 @@ fn zero_voice_levels_at_full_wet_are_silent() {
 
 #[test]
 fn latency_is_pinned_and_lands_a_click_exactly_there() {
-    let config = DspEffectConfig::for_kind(DspEffectKind::Harmonizer).unwrap();
+    let config = DspEffectConfig::for_kind(AudioEffectKind::Harmonizer).unwrap();
     let mut built = config
         .build(128, 1, RATE, &acacia_audio_core::AudioMemory::default())
         .unwrap();
@@ -209,15 +209,15 @@ fn latency_is_pinned_and_lands_a_click_exactly_there() {
 
 #[test]
 fn the_kind_is_appended_and_builds_from_a_minimal_document() {
-    assert_eq!(DspEffectKind::Harmonizer as u8, 26);
-    assert_eq!(DspEffectKind::MultibandDynamics as u8, 25);
-    assert_eq!(DspEffectKind::try_from(26).unwrap(), DspEffectKind::Harmonizer);
-    assert_eq!(DspEffectKind::ALL[26], DspEffectKind::Harmonizer);
-    assert_eq!(DspEffectKind::Harmonizer.name(), "Harmonizer");
-    assert_eq!(DspEffectKind::Harmonizer.params(), Harmonizer::PARAMS);
+    assert_eq!(AudioEffectKind::Harmonizer as u8, 26);
+    assert_eq!(AudioEffectKind::MultibandDynamics as u8, 25);
+    assert_eq!(AudioEffectKind::try_from(26).unwrap(), AudioEffectKind::Harmonizer);
+    assert_eq!(AudioEffectKind::ALL[26], AudioEffectKind::Harmonizer);
+    assert_eq!(AudioEffectKind::Harmonizer.name(), "Harmonizer");
+    assert_eq!(AudioEffectKind::Harmonizer.params(), Harmonizer::PARAMS);
 
     let config: DspEffectConfig = toml::from_str("type = \"Harmonizer\"").unwrap();
-    assert_eq!(config.kind(), DspEffectKind::Harmonizer);
+    assert_eq!(config.kind(), AudioEffectKind::Harmonizer);
     assert_eq!(
         toml::from_str::<DspEffectConfig>(&toml::to_string(&config).unwrap()).unwrap(),
         config
@@ -225,7 +225,7 @@ fn the_kind_is_appended_and_builds_from_a_minimal_document() {
     let effect = config
         .build(128, 2, RATE, &acacia_audio_core::AudioMemory::default())
         .unwrap();
-    assert_eq!(effect.kind(), DspEffectKind::Harmonizer);
+    assert_eq!(effect.kind(), AudioEffectKind::Harmonizer);
     assert_eq!(effect.name(), "Harmonizer");
     for (index, param) in Harmonizer::PARAMS.iter().enumerate() {
         assert_eq!(effect.param(index), Some(param.default_value()));

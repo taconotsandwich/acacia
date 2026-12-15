@@ -19,7 +19,7 @@ fn prepared_values_combine_in_slot_order_on_their_own_target_only() {
     ));
     modulators[5] = Some(ModulatorState::new(Modulator::effect_parameter(
         1,
-        DspEffectKind::Limiter,
+        AudioEffectKind::Limiter,
         0,
         2.0,
         constant(0.25),
@@ -31,8 +31,8 @@ fn prepared_values_combine_in_slot_order_on_their_own_target_only() {
     for frame in 0..2 {
         assert_eq!(block.apply(ModulationTarget::Volume, frame, 0.5), 3.25);
         assert_eq!(block.apply(ModulationTarget::Pan, frame, 0.25), 0.25);
-        assert_eq!(block.apply_effect(1, DspEffectKind::Limiter, 0, frame, 1.5), 2.0);
-        assert_eq!(block.apply_effect(1, DspEffectKind::Limiter, 1, frame, 1.5), 1.5);
-        assert_eq!(block.apply_effect(0, DspEffectKind::Limiter, 0, frame, 1.5), 1.5);
+        assert_eq!(block.apply_effect(1, AudioEffectKind::Limiter, 0, frame, 1.5), 2.0);
+        assert_eq!(block.apply_effect(1, AudioEffectKind::Limiter, 1, frame, 1.5), 1.5);
+        assert_eq!(block.apply_effect(0, AudioEffectKind::Limiter, 0, frame, 1.5), 1.5);
     }
 }

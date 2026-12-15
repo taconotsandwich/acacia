@@ -13,7 +13,7 @@ pub use dsp::config::parameters::DspEffectConfigInternal;
 pub use dsp::parameter::prepared::PreparedDspValueInternal;
 pub use dsp::sidechain::DspSidechainInternal;
 pub use dsp::{
-    DspEffect, DspEffectConfig, DspEffectKind, DspParam, DspParamKind, DspSidechain, DspSnapshotError, DspValue,
+    AudioEffectKind, DspEffect, DspEffectConfig, DspParam, DspParamKind, DspSidechain, DspSnapshotError, DspValue,
     PreparedDspValue,
 };
 

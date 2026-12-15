@@ -145,7 +145,7 @@ impl EffectPreparation {
             return Err(invalid());
         }
         if let Some(impulse) = &self.impulse
-            && (self.config.kind() != acacia_audio_effects::DspEffectKind::ConvolutionReverb
+            && (self.config.kind() != acacia_audio_effects::AudioEffectKind::ConvolutionReverb
                 || (impulse.channels != 1 && impulse.channels != self.channels)
                 || impulse.samples.is_empty()
                 || !impulse.samples.len().is_multiple_of(impulse.channels)

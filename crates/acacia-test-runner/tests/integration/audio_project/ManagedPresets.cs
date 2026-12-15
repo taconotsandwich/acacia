@@ -9,7 +9,7 @@ internal static class ManagedPresets
         using var impulse = AudioClipAsset.Buffered([0.25f], channels: 1);
         try {
             voice.ApplyPreset(new AudioPreset {
-                Effects = [new AudioEffectPreset(AudioEffectType.Gain) {
+                Effects = [new AudioEffectPreset(AudioEffectKind.Gain) {
                     Parameters = [new AudioEffectParameter(0, -6.0206f)],
                 }],
             });
@@ -90,7 +90,7 @@ internal static class ManagedPresets
     }
 
     private static AudioPreset Convolution(string key) => new() {
-        Effects = [new AudioEffectPreset(AudioEffectType.ConvolutionReverb) {
+        Effects = [new AudioEffectPreset(AudioEffectKind.ConvolutionReverb) {
             ImpulseResponse = key,
             Parameters = [new AudioEffectParameter(0, 1f), new AudioEffectParameter(1, 0f)],
         }],
@@ -103,7 +103,7 @@ internal static class ManagedPresets
         AudioBus bus = AudioMixer.MasterBus;
         try {
             bus.ApplyPreset(new AudioPreset {
-                Effects = [new AudioEffectPreset(AudioEffectType.Gain) {
+                Effects = [new AudioEffectPreset(AudioEffectKind.Gain) {
                     Parameters = [new AudioEffectParameter(0, -6.0206f)],
                 }],
             });

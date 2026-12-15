@@ -1,4 +1,4 @@
-use acacia_audio::{AudioCommand, AudioConfig, AudioMixer, AudioState, DspEffectKind};
+use acacia_audio::{AudioCommand, AudioConfig, AudioEffectKind, AudioMixer, AudioState};
 use acacia_audio_effects::dsp::MultibandDynamics;
 use acacia_audio_ffi::ffi_types::FfiAudioEffectHandle;
 use acacia_audio_ffi::*;
@@ -27,10 +27,10 @@ fn multiband_is_constructed_and_edited_through_the_shared_effect_abi() {
     };
     enter_world(&mut world, |_| {
         let (status, handle) = kept(blank, |out| {
-            acacia_audio_bus_add_effect(0, DspEffectKind::MultibandDynamics as u8, out)
+            acacia_audio_bus_add_effect(0, AudioEffectKind::MultibandDynamics as u8, out)
         });
         assert_eq!(status, StatusCode::Ok);
-        assert_eq!(acacia_audio_effect_get_type(handle), 25);
+        assert_eq!(acacia_audio_effect_get_kind(handle), 25);
         let AudioCommand::SetBusEffect {
             effect: Some(mut effect),
             ..

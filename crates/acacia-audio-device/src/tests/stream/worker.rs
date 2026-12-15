@@ -60,8 +60,8 @@ impl DspEffect for DropNotice {
     fn name(&self) -> &'static str {
         "drop notice"
     }
-    fn kind(&self) -> acacia_audio_effects::dsp::DspEffectKind {
-        acacia_audio_effects::dsp::DspEffectKind::Gain
+    fn kind(&self) -> acacia_audio_effects::dsp::AudioEffectKind {
+        acacia_audio_effects::dsp::AudioEffectKind::Gain
     }
 }
 

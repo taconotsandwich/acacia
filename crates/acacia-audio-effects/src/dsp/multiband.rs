@@ -5,7 +5,7 @@
 //! band stays out of the signal path until `TOP_MIX` rises above zero.
 
 use super::{
-    DspEffect, DspEffectKind, DspParam, DspSnapshotError, MAX_CHANNELS, clamp_param, db_to_gain, defaults,
+    AudioEffectKind, DspEffect, DspParam, DspSnapshotError, MAX_CHANNELS, clamp_param, db_to_gain, defaults,
     flush_non_finite, gain_to_db, input_samples, smoothing_coefficient, snapshot,
 };
 
@@ -398,8 +398,8 @@ impl DspEffect for MultibandDynamics {
         self.kind().name()
     }
 
-    fn kind(&self) -> DspEffectKind {
-        DspEffectKind::MultibandDynamics
+    fn kind(&self) -> AudioEffectKind {
+        AudioEffectKind::MultibandDynamics
     }
 }
 

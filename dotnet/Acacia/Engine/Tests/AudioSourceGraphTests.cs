@@ -8,7 +8,7 @@ public class AudioSourceGraphTests
     [Fact]
     public void EffectNodesRejectBusDetectorRoutesInsteadOfDiscardingThem()
     {
-        var preset = new AudioEffectPreset(AudioEffectType.MultibandDynamics) { Sidechain = AudioBusId.Master };
+        var preset = new AudioEffectPreset(AudioEffectKind.MultibandDynamics) { Sidechain = AudioBusId.Master };
         Assert.Throws<ArgumentException>(() => AudioSourceGraphNode.Effect(preset, 2));
         Assert.NotNull(AudioSourceGraphNode.Effect(preset with { Sidechain = null }, 2));
     }
@@ -158,7 +158,7 @@ public class AudioSourceGraphTests
     private static AudioSourceGraphDefinition Tone() => new AudioSourceGraphDefinition()
         .Node(5, AudioSourceGraphNode.Input("frequency", AudioGraphSignal.Float, new AudioGraphValue(440f)))
         .Node(8, AudioSourceGraphNode.Oscillator())
-        .Node(9, AudioSourceGraphNode.Effect(new AudioEffectPreset(AudioEffectType.Gain) {
+        .Node(9, AudioSourceGraphNode.Effect(new AudioEffectPreset(AudioEffectKind.Gain) {
             Parameters = new[] { new AudioEffectParameter(0, -6f) },
         }, 1))
         .Connect(new(5, "out"), new(8, "frequency"))

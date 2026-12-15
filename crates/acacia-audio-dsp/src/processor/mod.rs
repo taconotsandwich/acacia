@@ -9,7 +9,7 @@ pub use spatializer::NativeSpatializerFactory;
 mod tests;
 
 use acacia_audio_core::AudioError;
-use acacia_audio_effects::{DspEffect, DspEffectKind, DspParam, DspSidechain, DspValue, validate_processor_name};
+use acacia_audio_effects::{AudioEffectKind, DspEffect, DspParam, DspSidechain, DspValue, validate_processor_name};
 
 use native::{Instance, Registration};
 use std::sync::{Arc, atomic::Ordering};
@@ -146,8 +146,8 @@ impl DspEffect for NativeDsp {
     fn name(&self) -> &str {
         &self.definition.name
     }
-    fn kind(&self) -> DspEffectKind {
-        DspEffectKind::Custom
+    fn kind(&self) -> AudioEffectKind {
+        AudioEffectKind::Custom
     }
 }
 

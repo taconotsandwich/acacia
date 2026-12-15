@@ -66,12 +66,12 @@ impl AudioState {
             .as_ref()
             .expect("validated effect")
             .kind
-            != DspEffectKind::ConvolutionReverb
+            != AudioEffectKind::ConvolutionReverb
         {
             return Err(invalid("effect", "impulse response requires a convolution effect"));
         }
         let (limits, rate) = self.effect_format();
-        let config = DspEffectConfig::for_kind(DspEffectKind::ConvolutionReverb)?;
+        let config = DspEffectConfig::for_kind(AudioEffectKind::ConvolutionReverb)?;
         let layout = self
             .mix_layout()
             .unwrap_or_else(|| self.runtime_config.resolved_mix_layout(2));

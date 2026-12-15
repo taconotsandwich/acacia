@@ -171,7 +171,7 @@ public readonly partial struct AudioVoice : IEquatable<AudioVoice>
         }
     }
 
-    public unsafe AudioEffect AddEffect(AudioEffectType type)
+    public unsafe AudioEffect AddEffect(AudioEffectKind type)
     {
         if (!EnumGuards.IsDefined(type))
             throw new ArgumentOutOfRangeException(nameof(type));

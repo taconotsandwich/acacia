@@ -71,7 +71,7 @@ fn a_preset_without_assets_installs_at_once_and_cancels_the_bus_impulse_loads() 
     ));
     assert!(receiver.is_empty());
     let installed = mixer.effect_handle(dry, 0).unwrap();
-    assert_eq!(mixer.effect_kind(installed), Some(DspEffectKind::Gain));
+    assert_eq!(mixer.effect_kind(installed), Some(AudioEffectKind::Gain));
     let mut requested = Vec::new();
     mixer.update_impulse_responses(|path| {
         requested.push(path.to_owned());
@@ -107,7 +107,7 @@ fn a_preset_without_assets_replaces_one_still_loading() {
     mixer.update_impulse_responses(|_| panic!("the replaced preset must not load its impulse"));
     assert!(receiver.is_empty());
     let installed = mixer.effect_handle(dry, 0).unwrap();
-    assert_eq!(mixer.effect_kind(installed), Some(DspEffectKind::Gain));
+    assert_eq!(mixer.effect_kind(installed), Some(AudioEffectKind::Gain));
 }
 
 #[test]

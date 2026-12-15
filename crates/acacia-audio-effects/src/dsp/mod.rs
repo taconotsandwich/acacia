@@ -57,11 +57,11 @@ pub mod parameter;
 pub use parameter::{DspParam, DspParamKind, DspValue, MAX_DSP_DATA_BYTES, MAX_DSP_PARAMETERS, PreparedDspValue};
 
 /// Every effect the audio stack has or will have; the config tag and the
-/// managed `AudioEffectType` enum mirror it.
+/// managed `AudioEffectKind` enum mirror it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "snake_case")]
 #[repr(u8)]
-pub enum DspEffectKind {
+pub enum AudioEffectKind {
     LowPass = 0,
     HighPass = 1,
     BandPass = 2,
@@ -94,7 +94,7 @@ pub enum DspEffectKind {
     Harmonizer = 26,
 }
 
-impl DspEffectKind {
+impl AudioEffectKind {
     pub const ALL: [Self; 27] = [
         Self::LowPass,
         Self::HighPass,
@@ -193,7 +193,7 @@ impl DspEffectKind {
     }
 }
 
-impl TryFrom<u8> for DspEffectKind {
+impl TryFrom<u8> for AudioEffectKind {
     type Error = acacia_audio_core::AudioError;
     fn try_from(value: u8) -> Result<Self, Self::Error> {
         Self::ALL
@@ -268,7 +268,7 @@ pub trait DspEffect: Send + 'static {
     /// Descriptors remain unchanged for the processor's lifetime.
     fn params(&self) -> &[DspParam];
     fn name(&self) -> &str;
-    fn kind(&self) -> DspEffectKind;
+    fn kind(&self) -> AudioEffectKind;
 }
 
 pub(crate) fn db_to_gain(db: f32) -> f32 {

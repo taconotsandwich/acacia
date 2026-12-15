@@ -1,22 +1,22 @@
 use super::*;
 
-const CASES: &[(&str, DspEffectKind)] = &[
-    ("LowPass", DspEffectKind::LowPass),
-    ("HighPass", DspEffectKind::HighPass),
-    ("BandPass", DspEffectKind::BandPass),
-    ("Notch", DspEffectKind::Notch),
-    ("LowShelf", DspEffectKind::LowShelf),
-    ("HighShelf", DspEffectKind::HighShelf),
-    ("Peaking", DspEffectKind::Peaking),
-    ("Gain", DspEffectKind::Gain),
-    ("Pan", DspEffectKind::Pan),
-    ("Delay", DspEffectKind::Delay),
-    ("Compressor", DspEffectKind::Compressor),
-    ("Limiter", DspEffectKind::Limiter),
-    ("Gate", DspEffectKind::Gate),
-    ("Reverb", DspEffectKind::Reverb),
-    ("MultibandDynamics", DspEffectKind::MultibandDynamics),
-    ("Harmonizer", DspEffectKind::Harmonizer),
+const CASES: &[(&str, AudioEffectKind)] = &[
+    ("LowPass", AudioEffectKind::LowPass),
+    ("HighPass", AudioEffectKind::HighPass),
+    ("BandPass", AudioEffectKind::BandPass),
+    ("Notch", AudioEffectKind::Notch),
+    ("LowShelf", AudioEffectKind::LowShelf),
+    ("HighShelf", AudioEffectKind::HighShelf),
+    ("Peaking", AudioEffectKind::Peaking),
+    ("Gain", AudioEffectKind::Gain),
+    ("Pan", AudioEffectKind::Pan),
+    ("Delay", AudioEffectKind::Delay),
+    ("Compressor", AudioEffectKind::Compressor),
+    ("Limiter", AudioEffectKind::Limiter),
+    ("Gate", AudioEffectKind::Gate),
+    ("Reverb", AudioEffectKind::Reverb),
+    ("MultibandDynamics", AudioEffectKind::MultibandDynamics),
+    ("Harmonizer", AudioEffectKind::Harmonizer),
 ];
 
 #[test]
@@ -75,7 +75,7 @@ gain_db = -3.0
 "#,
     )
     .unwrap();
-    assert_eq!(config.kind(), DspEffectKind::ConvolutionReverb);
+    assert_eq!(config.kind(), AudioEffectKind::ConvolutionReverb);
 
     let (mut missing, error) = config
         .build_with_ir(128, 2, 48_000, None, &acacia_audio_core::AudioMemory::default())
@@ -95,7 +95,7 @@ gain_db = -3.0
         )
         .unwrap();
     assert!(error.is_none());
-    assert_eq!(loaded.kind(), DspEffectKind::ConvolutionReverb);
+    assert_eq!(loaded.kind(), AudioEffectKind::ConvolutionReverb);
     assert_eq!(
         loaded.param(ConvolutionReverb::MIX).and_then(|value| value.float()),
         Some(0.75)
@@ -114,21 +114,21 @@ gain_db = -3.0
 fn custom_is_a_kind_without_a_config() {
     assert!(toml::from_str::<DspEffectConfig>("type = \"Custom\"").is_err());
     assert!(matches!(
-        DspEffectConfig::for_kind(DspEffectKind::Custom),
+        DspEffectConfig::for_kind(AudioEffectKind::Custom),
         Err(acacia_audio_core::AudioError::InvalidParameter {
             name: "effect kind",
             reason: "custom effects are inserted from Rust",
         })
     ));
-    assert_eq!(DspEffectKind::try_from(24).unwrap(), DspEffectKind::Custom);
-    assert!(DspEffectKind::try_from(255).is_err());
+    assert_eq!(AudioEffectKind::try_from(24).unwrap(), AudioEffectKind::Custom);
+    assert!(AudioEffectKind::try_from(255).is_err());
 }
 
 #[test]
 fn every_kind_with_a_config_builds_with_its_table_defaults() {
-    for kind in DspEffectKind::ALL {
-        if kind == DspEffectKind::Custom
-            || (cfg!(not(feature = "convolution")) && kind == DspEffectKind::ConvolutionReverb)
+    for kind in AudioEffectKind::ALL {
+        if kind == AudioEffectKind::Custom
+            || (cfg!(not(feature = "convolution")) && kind == AudioEffectKind::ConvolutionReverb)
         {
             continue;
         }
@@ -151,8 +151,8 @@ fn every_kind_with_a_config_builds_with_its_table_defaults() {
 
 #[test]
 fn a_minimal_toml_config_matches_the_kind_defaults() {
-    for kind in DspEffectKind::ALL {
-        if matches!(kind, DspEffectKind::Custom | DspEffectKind::ConvolutionReverb) {
+    for kind in AudioEffectKind::ALL {
+        if matches!(kind, AudioEffectKind::Custom | AudioEffectKind::ConvolutionReverb) {
             continue;
         }
         let minimal: DspEffectConfig = toml::from_str(&format!("type = \"{kind:?}\"")).unwrap();

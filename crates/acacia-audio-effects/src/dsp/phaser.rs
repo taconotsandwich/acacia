@@ -1,5 +1,5 @@
 use super::{
-    DspEffect, DspEffectKind, DspParam, DspSnapshotError, MAX_CHANNELS, clamp_param, defaults, flush_non_finite,
+    AudioEffectKind, DspEffect, DspParam, DspSnapshotError, MAX_CHANNELS, clamp_param, defaults, flush_non_finite,
     input_samples, snapshot,
 };
 
@@ -145,9 +145,9 @@ impl DspEffect for Phaser {
         Self::PARAMS
     }
     fn name(&self) -> &'static str {
-        DspEffectKind::Phaser.name()
+        AudioEffectKind::Phaser.name()
     }
-    fn kind(&self) -> DspEffectKind {
-        DspEffectKind::Phaser
+    fn kind(&self) -> AudioEffectKind {
+        AudioEffectKind::Phaser
     }
 }

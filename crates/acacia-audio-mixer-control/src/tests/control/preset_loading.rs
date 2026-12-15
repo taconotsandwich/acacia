@@ -70,7 +70,7 @@ fn a_preset_waits_for_its_impulse_then_installs_it() {
     assert_eq!(bus, dry);
     assert!(receiver.is_empty());
     let installed = mixer.effect_handle(dry, 0).unwrap();
-    assert_eq!(mixer.effect_kind(installed), Some(DspEffectKind::ConvolutionReverb));
+    assert_eq!(mixer.effect_kind(installed), Some(AudioEffectKind::ConvolutionReverb));
     assert_eq!(mixer.effect(installed).unwrap().load_state, EffectLoadState::Ready);
     let effect = effects.slots_mut()[0].as_mut().expect("the prepared convolution");
     let mut signal = [1.0, 1.0, 0.0, 0.0];
@@ -110,7 +110,7 @@ fn load_after(change: impl FnOnce(&mut AudioMixer<MixerHost>, BusId)) {
     );
     assert!(receiver.is_empty(), "the preset must not replace the changed chain");
     let first = mixer.effect_handle(dry, 0).unwrap();
-    assert_ne!(mixer.effect_kind(first), Some(DspEffectKind::ConvolutionReverb));
+    assert_ne!(mixer.effect_kind(first), Some(AudioEffectKind::ConvolutionReverb));
 }
 
 #[test]

@@ -7,8 +7,8 @@ use acacia_audio_clock::ClockAutomationTarget;
 use acacia_audio_clock::SendTap;
 use acacia_audio_core::AudioMemory;
 use acacia_audio_core::RenderLimits;
+use acacia_audio_effects::dsp::AudioEffectKind;
 use acacia_audio_effects::dsp::DspEffectConfig;
-use acacia_audio_effects::dsp::DspEffectKind;
 use acacia_audio_mixer::config::AudioConfig;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_voice::voice::modulation::Modulator;
@@ -147,7 +147,7 @@ fn points(first: f32, last: f32) -> [AutomationPoint; 2] {
 
 #[test]
 fn command_capture_replay_rebuilds_every_builtin_voice_effect_and_parameter_edits() {
-    for kind in DspEffectKind::ALL {
+    for kind in AudioEffectKind::ALL {
         let Ok(config) = DspEffectConfig::for_kind(kind) else {
             continue;
         };

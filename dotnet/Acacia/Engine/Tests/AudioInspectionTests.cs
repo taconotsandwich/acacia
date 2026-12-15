@@ -37,7 +37,7 @@ public sealed class AudioInspectionTests
         Assert.Null(voice.GraphInputs);
         Assert.Null(voice.GraphId);
         var effect = Assert.Single(voice.Effects);
-        Assert.Equal(AudioEffectType.Custom, effect.Kind);
+        Assert.Equal(AudioEffectKind.Custom, effect.Kind);
         Assert.Equal(AudioEffectTargetKind.Voice, effect.Handle.TargetKind);
         Assert.Equal(voice.Id, effect.Handle.Voice!.Id);
         Assert.True(effect.Handle.Generation > 0);
@@ -52,7 +52,7 @@ public sealed class AudioInspectionTests
         Assert.Equal(new byte[] { 1 }, info.Default.ToArray());
         Assert.Equal(new byte[] { 3, 7 }, Assert.IsType<AudioEffectValue.Data>(effect.Parameters[3].Value).Value.ToArray());
         var master = Assert.Single(snapshot.Buses, bus => bus.Id == 0);
-        Assert.Equal(new[] { AudioEffectType.Pan, AudioEffectType.Gain, AudioEffectType.MultibandDynamics }, master.Effects.Select(item => item.Kind));
+        Assert.Equal(new[] { AudioEffectKind.Pan, AudioEffectKind.Gain, AudioEffectKind.MultibandDynamics }, master.Effects.Select(item => item.Kind));
         Assert.Equal(AudioBusId.Master, master.Effects[2].Sidechain);
         Assert.Null(master.Effects[0].Sidechain);
         Assert.Equal(AudioEffectTargetKind.Bus, master.Effects[0].Handle.TargetKind);

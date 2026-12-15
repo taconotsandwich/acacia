@@ -134,7 +134,7 @@ impl<H: ControlHost> AudioMixer<H> {
         }
         let index = self.bus_index(bus)?;
         let effect = self.buses[index].effects[slot].as_ref().expect("validated effect");
-        if effect.kind != DspEffectKind::MultibandDynamics {
+        if effect.kind != AudioEffectKind::MultibandDynamics {
             return Err(invalid(
                 "effect sidechain",
                 "external detector requires multiband dynamics",

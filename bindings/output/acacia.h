@@ -3291,7 +3291,7 @@ float acacia_audio_effect_get_param(acacia_audio_effect_handle effect, uint32_t 
 acacia_status_code acacia_audio_effect_set_bypass(acacia_audio_effect_handle effect, uint8_t bypass);
 uint8_t acacia_audio_effect_get_bypass(acacia_audio_effect_handle effect);
 int32_t acacia_audio_bus_get_effect_count(uint32_t bus);
-int32_t acacia_audio_effect_get_type(acacia_audio_effect_handle effect);
+int32_t acacia_audio_effect_get_kind(acacia_audio_effect_handle effect);
 acacia_status_code acacia_audio_effect_set_impulse_response(acacia_audio_effect_handle effect, uint64_t clip_handle);
 int32_t acacia_audio_effect_get_load_state(acacia_audio_effect_handle effect);
 int32_t acacia_audio_effect_get_error(acacia_audio_effect_handle effect, uint8_t* out, int32_t capacity);
@@ -3511,7 +3511,7 @@ acacia_status_code acacia_audio_event_set_send(uint32_t event, uint32_t target, 
 float acacia_audio_event_get_send(uint32_t event, uint32_t target, uint8_t pre_fader);
 acacia_status_code acacia_audio_event_remove_send(uint32_t event, uint32_t target, uint8_t pre_fader);
 int32_t acacia_audio_event_get_effect_count(uint32_t event);
-int32_t acacia_audio_event_get_effect_type(uint32_t event, uint32_t slot);
+int32_t acacia_audio_event_get_effect_kind(uint32_t event, uint32_t slot);
 float acacia_audio_event_get_effect_param(uint32_t event, uint32_t slot, uint32_t index);
 acacia_status_code acacia_audio_event_set_effect_param(uint32_t event, uint32_t slot, uint32_t index, float value);
 uint8_t acacia_audio_event_get_effect_bypass(uint32_t event, uint32_t slot);

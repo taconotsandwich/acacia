@@ -1,5 +1,6 @@
 use super::{
-    DspEffect, DspEffectKind, DspParam, DspSnapshotError, MAX_CHANNELS, clamp_param, defaults, input_samples, snapshot,
+    AudioEffectKind, DspEffect, DspParam, DspSnapshotError, MAX_CHANNELS, clamp_param, defaults, input_samples,
+    snapshot,
 };
 
 pub struct Bitcrusher {
@@ -108,9 +109,9 @@ impl DspEffect for Bitcrusher {
         Self::PARAMS
     }
     fn name(&self) -> &'static str {
-        DspEffectKind::Bitcrusher.name()
+        AudioEffectKind::Bitcrusher.name()
     }
-    fn kind(&self) -> DspEffectKind {
-        DspEffectKind::Bitcrusher
+    fn kind(&self) -> AudioEffectKind {
+        AudioEffectKind::Bitcrusher
     }
 }

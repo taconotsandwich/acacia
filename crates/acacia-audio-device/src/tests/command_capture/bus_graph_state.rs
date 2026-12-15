@@ -7,8 +7,8 @@ use acacia_audio_clock::AutomationCurve;
 use acacia_audio_clock::AutomationPoint;
 use acacia_audio_clock::SendTap;
 use acacia_audio_core::RenderLimits;
+use acacia_audio_effects::dsp::AudioEffectKind;
 use acacia_audio_effects::dsp::DspEffectConfig;
-use acacia_audio_effects::dsp::DspEffectKind;
 use acacia_audio_mixer::config::{AudioConfig, BusConfig, BusSend, SidechainDuck};
 use acacia_audio_mixer::mixer::topology::GraphRoutingInternal;
 use acacia_audio_mixer::mixer::{
@@ -113,7 +113,7 @@ fn graph() -> Box<BusGraph> {
     graph.buses[1].modulators[2] = Some(ModulatorState::new(Modulator {
         target: ModulationTarget::EffectParameter {
             slot: 0,
-            kind: DspEffectKind::Gain,
+            kind: AudioEffectKind::Gain,
             index: 0,
             amount: -3.0,
         },

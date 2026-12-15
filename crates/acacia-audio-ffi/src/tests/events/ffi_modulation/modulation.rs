@@ -10,7 +10,7 @@ use crate::events::modulator_control::acacia_audio_voice_set_modulator;
 use crate::ffi_types::{FfiAudioModulator, FfiAudioModulatorHandle};
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_device::AudioState;
-use acacia_audio_effects::dsp::DspEffectKind;
+use acacia_audio_effects::dsp::AudioEffectKind;
 use acacia_audio_effects::dsp::Limiter;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_scripting_core::StatusCode;
@@ -185,7 +185,7 @@ fn modulator_ffi_copies_all_kinds_and_rejects_invalid_edits() {
                 target: 3,
                 combination: 1,
                 target_slot: 7,
-                target_effect: DspEffectKind::Gain as u8,
+                target_effect: AudioEffectKind::Gain as u8,
                 target_parameter: 0,
                 amount: -12.0,
                 rate_hz: 2.0,
@@ -285,21 +285,21 @@ fn modulator_ffi_copies_all_kinds_and_rejects_invalid_edits() {
             FfiAudioModulator {
                 target: 3,
                 combination: 1,
-                target_effect: DspEffectKind::Gain as u8,
+                target_effect: AudioEffectKind::Gain as u8,
                 target_parameter: 1,
                 ..modulator(3)
             },
             FfiAudioModulator {
                 target: 3,
                 combination: 1,
-                target_effect: DspEffectKind::Gain as u8,
+                target_effect: AudioEffectKind::Gain as u8,
                 target_slot: 8,
                 ..modulator(3)
             },
             FfiAudioModulator {
                 target: 3,
                 combination: 1,
-                target_effect: DspEffectKind::Limiter as u8,
+                target_effect: AudioEffectKind::Limiter as u8,
                 target_parameter: Limiter::LOOKAHEAD_MS as u16,
                 ..modulator(3)
             },

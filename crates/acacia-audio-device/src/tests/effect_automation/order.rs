@@ -168,7 +168,7 @@ fn effect_order_keeps_clock_automation_and_modulator_phase_on_the_original_effec
                     0,
                     Some(Modulator::effect_parameter(
                         effect.slot,
-                        DspEffectKind::Gain,
+                        AudioEffectKind::Gain,
                         0,
                         4.0,
                         ModulatorSource::Lfo {

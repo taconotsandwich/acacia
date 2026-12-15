@@ -450,6 +450,8 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_effect_get_error();
         #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_effect_get_kind();
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_effect_get_latency_frames();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_effect_get_load_state();
@@ -471,8 +473,6 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_audio_effect_get_position();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_effect_get_sidechain();
-        #[cfg(feature = "acacia-audio")]
-        fn acacia_audio_effect_get_type();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_effect_move();
         #[cfg(feature = "acacia-audio")]
@@ -510,6 +510,8 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_event_get_effect_count();
         #[cfg(feature = "acacia-audio")]
+        fn acacia_audio_event_get_effect_kind();
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_event_get_effect_param();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_event_get_effect_param_bool();
@@ -523,8 +525,6 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_audio_event_get_effect_param_int();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_event_get_effect_param_name();
-        #[cfg(feature = "acacia-audio")]
-        fn acacia_audio_event_get_effect_type();
         #[cfg(feature = "acacia-audio")]
         fn acacia_audio_event_get_effective_listeners();
         #[cfg(feature = "acacia-audio")]
@@ -4218,6 +4218,8 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_effect_get_error as *const () as usize);
     #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_effect_get_kind as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_effect_get_latency_frames as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_effect_get_load_state as *const () as usize);
@@ -4239,8 +4241,6 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_audio_effect_get_position as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_effect_get_sidechain as *const () as usize);
-    #[cfg(feature = "acacia-audio")]
-    black_box(acacia_audio_effect_get_type as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_effect_move as *const () as usize);
     #[cfg(feature = "acacia-audio")]
@@ -4278,6 +4278,8 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_event_get_effect_count as *const () as usize);
     #[cfg(feature = "acacia-audio")]
+    black_box(acacia_audio_event_get_effect_kind as *const () as usize);
+    #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_event_get_effect_param as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_event_get_effect_param_bool as *const () as usize);
@@ -4291,8 +4293,6 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_audio_event_get_effect_param_int as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_event_get_effect_param_name as *const () as usize);
-    #[cfg(feature = "acacia-audio")]
-    black_box(acacia_audio_event_get_effect_type as *const () as usize);
     #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_event_get_effective_listeners as *const () as usize);
     #[cfg(feature = "acacia-audio")]

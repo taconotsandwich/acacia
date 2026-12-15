@@ -33,7 +33,7 @@ fn bus_modulation_sidechains_have_fixed_delay_regardless_of_bus_order_or_callbac
                             .mixer
                             .add_effect(BusId(1), &DspEffectConfig::Gain { gain_db: 0.0 })
                             .unwrap();
-                        Modulator::effect_parameter(gain.slot, DspEffectKind::Gain, 0, -20.0, key)
+                        Modulator::effect_parameter(gain.slot, AudioEffectKind::Gain, 0, -20.0, key)
                     }
                     _ => {
                         h.mixer.set_bus_muted(BusId(1), true).unwrap();

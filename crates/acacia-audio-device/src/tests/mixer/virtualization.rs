@@ -3,7 +3,7 @@ use acacia_audio_core::AudioRenderState;
 use acacia_audio_core::{VoiceId, clip::AudioClip};
 
 use crate::AudioState;
-use acacia_audio_effects::{dsp::DspEffect, dsp::DspEffectKind, dsp::DspParam, dsp::DspValue};
+use acacia_audio_effects::{dsp::AudioEffectKind, dsp::DspEffect, dsp::DspParam, dsp::DspValue};
 #[cfg(test)]
 use acacia_audio_mixer::mixer::state::MixerEngine;
 use acacia_audio_mixer::mixer::state::MixerEngineInternal;
@@ -171,8 +171,8 @@ impl DspEffect for CountBlocks {
     fn name(&self) -> &'static str {
         "CountBlocks"
     }
-    fn kind(&self) -> DspEffectKind {
-        DspEffectKind::Custom
+    fn kind(&self) -> AudioEffectKind {
+        AudioEffectKind::Custom
     }
 }
 

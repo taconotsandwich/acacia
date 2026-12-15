@@ -1,6 +1,6 @@
 namespace Acacia.Engine;
 
-public enum AudioEffectType : byte
+public enum AudioEffectKind : byte
 {
     LowPass = 0,
     HighPass = 1,

@@ -1,11 +1,11 @@
 use acacia_audio_core::{AudioError, AudioMemory, RenderLimits};
 use acacia_audio_dsp::processor::NativeDspFactory;
-use acacia_audio_effects::{DspEffect, DspEffectConfigInternal, DspEffectKind, DspParam, DspValue};
+use acacia_audio_effects::{AudioEffectKind, DspEffect, DspEffectConfigInternal, DspParam, DspValue};
 use acacia_audio_voice::voice::preset::{EffectDefinition, EffectPreset};
 
 #[derive(Clone)]
 pub enum PresetParameters {
-    BuiltIn(DspEffectKind),
+    BuiltIn(AudioEffectKind),
     Registered(NativeDspFactory),
 }
 
@@ -26,10 +26,10 @@ impl PresetParameters {
         }
     }
 
-    pub fn kind(&self) -> DspEffectKind {
+    pub fn kind(&self) -> AudioEffectKind {
         match self {
             Self::BuiltIn(kind) => *kind,
-            Self::Registered(_) => DspEffectKind::Custom,
+            Self::Registered(_) => AudioEffectKind::Custom,
         }
     }
 }

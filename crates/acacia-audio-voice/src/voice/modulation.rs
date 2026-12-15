@@ -43,7 +43,7 @@ pub enum ModulationTarget {
     /// A different kind or empty slot leaves an unbound modulator running.
     EffectParameter {
         slot: usize,
-        kind: acacia_audio_effects::DspEffectKind,
+        kind: acacia_audio_effects::AudioEffectKind,
         index: usize,
         amount: f32,
     },
@@ -114,7 +114,7 @@ impl Modulator {
 
     pub fn effect_parameter(
         slot: usize,
-        kind: acacia_audio_effects::DspEffectKind,
+        kind: acacia_audio_effects::AudioEffectKind,
         index: usize,
         amount: f32,
         source: ModulatorSource,
@@ -156,14 +156,14 @@ impl Modulator {
             } => {
                 if slot >= acacia_audio_effects::MAX_EFFECTS
                     || !amount.is_finite()
-                    || if kind == acacia_audio_effects::DspEffectKind::Custom {
+                    || if kind == acacia_audio_effects::AudioEffectKind::Custom {
                         index >= acacia_audio_effects::dsp::MAX_DSP_PARAMETERS
                     } else {
                         kind.params().get(index).is_none()
                     }
-                    || (kind == acacia_audio_effects::DspEffectKind::Limiter
+                    || (kind == acacia_audio_effects::AudioEffectKind::Limiter
                         && index == acacia_audio_effects::dsp::Limiter::LOOKAHEAD_MS)
-                    || (kind == acacia_audio_effects::DspEffectKind::MultibandDynamics
+                    || (kind == acacia_audio_effects::AudioEffectKind::MultibandDynamics
                         && index == acacia_audio_effects::dsp::MultibandDynamics::LOOKAHEAD_MS)
                 {
                     return Err(acacia_audio_core::AudioError::InvalidParameter {
@@ -494,7 +494,7 @@ impl ModulatorInternal for Modulator {
     ) -> Result<(), acacia_audio_core::AudioError> {
         if let ModulationTarget::EffectParameter {
             slot,
-            kind: acacia_audio_effects::DspEffectKind::Custom,
+            kind: acacia_audio_effects::AudioEffectKind::Custom,
             index,
             ..
         } = self.target
