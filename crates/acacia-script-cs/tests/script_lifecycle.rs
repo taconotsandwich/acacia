@@ -15,14 +15,18 @@ use acacia_script_cs::hosting::nativeaot::ManagedVersionFn;
 use acacia_script_cs::hosting::runtime::CoreClrRuntime;
 use acacia_script_cs::systems::script_update;
 use acacia_script_fields::field_map::{FieldBlobEntry, FieldMapResource};
+#[cfg(feature = "dimension-3d")]
 use acacia_script_fields::reference_table::GCHandle;
 use acacia_scripting_build::script_test_assembly::{
     ScriptTestAssemblyPaths, build_script_test_assembly, emit_script_test_metadata,
 };
+#[cfg(feature = "dimension-3d")]
+use acacia_scripting_core::ManagedScriptEntry;
+use acacia_scripting_core::ManagedScriptStore;
 use acacia_scripting_core::script_host::{CallbackMask, ScriptTypeId};
+#[cfg(feature = "dimension-3d")]
 use acacia_scripting_core::script_slot::ScriptSlot;
 use acacia_scripting_core::script_type_map::ScriptTypeMap;
-use acacia_scripting_core::{ManagedScriptEntry, ManagedScriptStore};
 
 #[cfg(feature = "dimension-3d")]
 use acacia_script_cs::test_harness::attach_script_field_blob;
