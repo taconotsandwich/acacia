@@ -40,13 +40,15 @@ const SCRIPT_RS_ENGINE_ATTRS: &[&str] = &[
 ];
 
 /// Workspace catalog of `#[proc_macro_attribute]` functions and
-/// `#[proc_macro_derive(Derive, attributes(...))]` helper attributes.
+/// `#[proc_macro_derive(Derive, attributes(...))]` helper attributes, with
+/// each attribute's target C# assembly.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct DeriveAttributeCatalog {
-    /// Names of `#[proc_macro_attribute]` functions (including `editor_hook!`).
-    pub proc_macro_attrs: BTreeSet<String>,
-    /// Maps a derive macro name (e.g. `NetMessage`) to its `attributes(...)` helpers.
-    pub derive_helpers_by_macro: BTreeMap<String, Vec<String>>,
+    /// Maps each `#[proc_macro_attribute]` name (including `editor_hook!`) to
+    /// its target C# assembly (`Acacia.Engine`, `Acacia.Editor`, `Acacia.Testing`).
+    pub proc_macro_attrs: BTreeMap<String, String>,
+    /// Maps a derive macro name (e.g. `NetMessage`) to `(helper_attr, target_assembly)` pairs.
+    pub derive_helpers_by_macro: BTreeMap<String, Vec<(String, String)>>,
     /// All derive helper attribute names across workspace derive crates.
     pub all_derive_helpers: BTreeSet<String>,
 }
@@ -54,7 +56,7 @@ pub struct DeriveAttributeCatalog {
 /// Collect the workspace catalog of proc-macro attributes and derive helpers.
 pub fn collect_attribute_catalog(root: &Path) -> Result<DeriveAttributeCatalog, String> {
     let mut catalog = DeriveAttributeCatalog::default();
-    for &(crate_name, _) in SCRIPT_DERIVE_CRATES {
+    for &(crate_name, default_target) in SCRIPT_DERIVE_CRATES {
         let lib_path = root.join("crates").join(crate_name).join("src/lib.rs");
         let Ok(source) = fs::read_to_string(&lib_path) else {
             continue;
@@ -62,10 +64,26 @@ pub fn collect_attribute_catalog(root: &Path) -> Result<DeriveAttributeCatalog, 
         let Ok(parsed) = syn::parse_file(&source) else {
             continue;
         };
-        let mut visitor = CatalogAttrVisitor { catalog: &mut catalog };
+        let mut visitor = CatalogAttrVisitor {
+            crate_name,
+            default_target,
+            catalog: &mut catalog,
+        };
         visitor.visit_file(&parsed);
     }
     Ok(catalog)
+}
+
+fn attribute_target_assembly(crate_name: &str, default_target: &str, attr_name: &str) -> &'static str {
+    if crate_name == "acacia-script-rs-derive" && !SCRIPT_RS_ENGINE_ATTRS.contains(&attr_name) {
+        "Acacia.Editor"
+    } else if default_target == "Acacia.Testing" {
+        "Acacia.Testing"
+    } else if default_target == "Acacia.Editor" {
+        "Acacia.Editor"
+    } else {
+        "Acacia.Engine"
+    }
 }
 
 /// Collect all script attribute entries across the script derive crates (used
@@ -170,6 +188,8 @@ fn parse_derive_helper_attrs(attr: &Attribute) -> Vec<String> {
 }
 
 struct CatalogAttrVisitor<'a> {
+    crate_name: &'static str,
+    default_target: &'static str,
     catalog: &'a mut DeriveAttributeCatalog,
 }
 
@@ -177,20 +197,25 @@ impl<'ast> Visit<'ast> for CatalogAttrVisitor<'_> {
     fn visit_item_fn(&mut self, item: &'ast ItemFn) {
         for attr in &item.attrs {
             if attr.path().is_ident("proc_macro_attribute") {
-                self.catalog.proc_macro_attrs.insert(item.sig.ident.to_string());
+                let name = item.sig.ident.to_string();
+                let target = attribute_target_assembly(self.crate_name, self.default_target, &name);
+                self.catalog.proc_macro_attrs.insert(name, target.to_owned());
             } else if attr.path().is_ident("proc_macro_derive") {
                 let (derive_name, helpers) = parse_derive_name_and_helpers(attr);
-                for helper in &helpers {
+                let mut pairs = Vec::with_capacity(helpers.len());
+                for helper in helpers {
+                    let target = attribute_target_assembly(self.crate_name, self.default_target, &helper);
                     self.catalog.all_derive_helpers.insert(helper.clone());
+                    pairs.push((helper, target.to_owned()));
                 }
                 if let Some(name) = derive_name
-                    && !helpers.is_empty()
+                    && !pairs.is_empty()
                 {
                     self.catalog
                         .derive_helpers_by_macro
                         .entry(name)
                         .or_default()
-                        .extend(helpers);
+                        .extend(pairs);
                 }
             }
         }
@@ -201,7 +226,8 @@ impl<'ast> Visit<'ast> for CatalogAttrVisitor<'_> {
         if item.mac.path.is_ident("editor_hook")
             && let Some(ident) = parse_editor_hook_ident(&item.mac)
         {
-            self.catalog.proc_macro_attrs.insert(ident);
+            let target = attribute_target_assembly(self.crate_name, self.default_target, &ident);
+            self.catalog.proc_macro_attrs.insert(ident, target.to_owned());
         }
         visit::visit_item_macro(self, item);
     }

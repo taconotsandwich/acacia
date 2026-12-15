@@ -77,11 +77,12 @@ pub fn inspect_crate_script_module(
         }
 
         let mut exported_names = BTreeSet::new();
+        let src_dir = root.join("crates").join(crate_dir).join("src");
+        let child_dir = src_dir.join("script");
         if let Some((_, items)) = &item_mod.content {
-            collect_script_module_exports(package, items, &mut exported_names)?;
+            collect_script_module_exports(package, Some(&child_dir), items, &mut exported_names)?;
         } else {
-            let src_dir = root.join("crates").join(crate_dir).join("src");
-            let mod_path = resolve_out_of_line_script_path(&src_dir, &item_mod.attrs).ok_or_else(|| {
+            let mod_path = resolve_out_of_line_mod_path(&src_dir, "script", &item_mod.attrs).ok_or_else(|| {
                 format!(
                     "crate `{package}` declares `pub mod script;` but neither `src/script.rs` \
                      nor `src/script/mod.rs` exists"
@@ -91,7 +92,7 @@ pub fn inspect_crate_script_module(
                 fs::read_to_string(&mod_path).map_err(|error| format!("read {}: {error}", mod_path.display()))?;
             let mod_file =
                 syn::parse_file(&mod_source).map_err(|error| format!("parse {}: {error}", mod_path.display()))?;
-            collect_script_module_exports(package, &mod_file.items, &mut exported_names)?;
+            collect_script_module_exports(package, Some(&child_dir), &mod_file.items, &mut exported_names)?;
         }
 
         return Ok(Some(ScriptModuleInfo {
@@ -117,14 +118,19 @@ pub fn inspect_script_module_source(package: &str, source: &str) -> Result<Optio
         }
         let mut exported_names = BTreeSet::new();
         if let Some((_, items)) = &item_mod.content {
-            collect_script_module_exports(package, items, &mut exported_names)?;
+            collect_script_module_exports(package, None, items, &mut exported_names)?;
         }
         return Ok(Some(exported_names));
     }
     Ok(None)
 }
 
-fn collect_script_module_exports(package: &str, items: &[Item], out: &mut BTreeSet<String>) -> Result<(), String> {
+fn collect_script_module_exports(
+    package: &str,
+    sub_dir: Option<&Path>,
+    items: &[Item],
+    out: &mut BTreeSet<String>,
+) -> Result<(), String> {
     for item in items {
         match item {
             Item::Use(item_use) if matches!(item_use.vis, Visibility::Public(_)) => {
@@ -155,8 +161,18 @@ fn collect_script_module_exports(package: &str, items: &[Item], out: &mut BTreeS
                 out.insert(s.ident.to_string());
             }
             Item::Mod(m) if matches!(m.vis, Visibility::Public(_)) => {
+                let child_name = m.ident.to_string();
+                let next_dir = sub_dir.map(|dir| dir.join(&child_name));
                 if let Some((_, nested)) = &m.content {
-                    collect_script_module_exports(package, nested, out)?;
+                    collect_script_module_exports(package, next_dir.as_deref(), nested, out)?;
+                } else if let Some(base) = sub_dir
+                    && let Some(nested_path) = resolve_out_of_line_mod_path(base, &child_name, &m.attrs)
+                {
+                    let nested_source = fs::read_to_string(&nested_path)
+                        .map_err(|error| format!("read {}: {error}", nested_path.display()))?;
+                    let nested_file = syn::parse_file(&nested_source)
+                        .map_err(|error| format!("parse {}: {error}", nested_path.display()))?;
+                    collect_script_module_exports(package, next_dir.as_deref(), &nested_file.items, out)?;
                 }
             }
             _ => {}
@@ -193,24 +209,24 @@ fn collect_use_tree_names(package: &str, tree: &UseTree, out: &mut BTreeSet<Stri
     }
 }
 
-fn resolve_out_of_line_script_path(src_dir: &Path, attrs: &[Attribute]) -> Option<std::path::PathBuf> {
+fn resolve_out_of_line_mod_path(base_dir: &Path, mod_name: &str, attrs: &[Attribute]) -> Option<std::path::PathBuf> {
     for attr in attrs {
         if attr.path().is_ident("path")
             && let Meta::NameValue(nv) = &attr.meta
             && let syn::Expr::Lit(expr_lit) = &nv.value
             && let syn::Lit::Str(lit) = &expr_lit.lit
         {
-            let candidate = src_dir.join(lit.value());
+            let candidate = base_dir.join(lit.value());
             if candidate.is_file() {
                 return Some(candidate);
             }
         }
     }
-    let file_candidate = src_dir.join("script.rs");
+    let file_candidate = base_dir.join(format!("{mod_name}.rs"));
     if file_candidate.is_file() {
         return Some(file_candidate);
     }
-    let dir_candidate = src_dir.join("script/mod.rs");
+    let dir_candidate = base_dir.join(mod_name).join("mod.rs");
     if dir_candidate.is_file() {
         return Some(dir_candidate);
     }

@@ -397,7 +397,9 @@ pub const acacia_physics2d::INTERNAL_LIMIT: usize
 pub use acacia_physics2d::script::script
 "#;
     let mut attr_catalog = DeriveAttributeCatalog::default();
-    attr_catalog.proc_macro_attrs.insert("script".to_owned());
+    attr_catalog
+        .proc_macro_attrs
+        .insert("script".to_owned(), "Acacia.Engine".to_owned());
     let script_exports = BTreeSet::from(["ExportedHit".to_owned(), "raycast".to_owned(), "MAX_HITS".to_owned()]);
 
     let entries = parse_script_api_output_with_structs(
@@ -480,4 +482,117 @@ fn script_seed_parses_acaapi009_diagnostics() {
             },
         ]
     );
+}
+
+#[test]
+fn reexported_proc_macros_resolve_through_host_crates_script_modules() {
+    let root = acacia_dev_support::workspace_root().expect("workspace root");
+    let catalog = super::derive_attributes::collect_attribute_catalog(&root).expect("attribute catalog");
+
+    // 1. acacia-script-rs re-exporting engine AND editor attributes from acacia-script-rs-derive.
+    let script_rs_exports = BTreeSet::from([
+        "script".to_owned(),
+        "options".to_owned(),
+        "menu_item".to_owned(),
+        "on_code_loaded".to_owned(),
+    ]);
+    let script_rs_entries = parse_script_api_output_with_structs(
+        "acacia-script-rs",
+        target_assembly_for_crate("acacia-script-rs"),
+        "",
+        &BTreeMap::new(),
+        &script_rs_exports,
+        &catalog,
+    );
+    assert!(
+        script_rs_entries
+            .iter()
+            .any(|e| e.kind == "attribute" && e.member_name == "script" && e.target_assembly == "Acacia.Engine")
+    );
+    assert!(
+        script_rs_entries
+            .iter()
+            .any(|e| e.kind == "attribute" && e.member_name == "options" && e.target_assembly == "Acacia.Engine")
+    );
+    assert!(
+        script_rs_entries
+            .iter()
+            .any(|e| e.kind == "attribute" && e.member_name == "menu_item" && e.target_assembly == "Acacia.Editor")
+    );
+    assert!(script_rs_entries.iter().any(|e| {
+        e.kind == "attribute" && e.member_name == "on_code_loaded" && e.target_assembly == "Acacia.Editor"
+    }));
+
+    // 2. acacia-net re-exporting acacia-net-derive derive macros and attribute macro.
+    let net_exports = BTreeSet::from([
+        "NetMessage".to_owned(),
+        "Replicated".to_owned(),
+        "ClientRpc".to_owned(),
+        "ServerRpc".to_owned(),
+        "network_methods".to_owned(),
+    ]);
+    let net_entries = parse_script_api_output_with_structs(
+        "acacia-net",
+        target_assembly_for_crate("acacia-net"),
+        "",
+        &BTreeMap::new(),
+        &net_exports,
+        &catalog,
+    );
+    for expected in [
+        "net_message",
+        "replicated",
+        "client_rpc",
+        "server_rpc",
+        "network_methods",
+    ] {
+        assert!(
+            net_entries
+                .iter()
+                .any(|e| e.kind == "attribute" && e.member_name == expected && e.target_assembly == "Acacia.Engine"),
+            "missing re-exported attribute `{expected}` on acacia-net"
+        );
+    }
+
+    // 3. acacia-zone re-exporting ZoneOverride from acacia-derive.
+    let zone_exports = BTreeSet::from(["ZoneOverride".to_owned()]);
+    let zone_entries = parse_script_api_output_with_structs(
+        "acacia-zone",
+        target_assembly_for_crate("acacia-zone"),
+        "",
+        &BTreeMap::new(),
+        &zone_exports,
+        &catalog,
+    );
+    for expected in ["zone_override", "zone_field"] {
+        assert!(
+            zone_entries
+                .iter()
+                .any(|e| e.kind == "attribute" && e.member_name == expected && e.target_assembly == "Acacia.Engine"),
+            "missing re-exported attribute `{expected}` on acacia-zone"
+        );
+    }
+
+    // 4. acacia-test re-exporting acacia-test-derive attribute macros.
+    let test_exports = BTreeSet::from([
+        "acacia_test".to_owned(),
+        "before_each".to_owned(),
+        "after_each".to_owned(),
+    ]);
+    let test_entries = parse_script_api_output_with_structs(
+        "acacia-test",
+        target_assembly_for_crate("acacia-test"),
+        "",
+        &BTreeMap::new(),
+        &test_exports,
+        &catalog,
+    );
+    for expected in ["acacia_test", "before_each", "after_each"] {
+        assert!(
+            test_entries
+                .iter()
+                .any(|e| e.kind == "attribute" && e.member_name == expected && e.target_assembly == "Acacia.Testing"),
+            "missing re-exported attribute `{expected}` on acacia-test"
+        );
+    }
 }

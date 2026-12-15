@@ -257,10 +257,10 @@ pub fn parse_script_api_output_with_structs(
     }
 
     for name in &exported_names {
-        if attr_catalog.proc_macro_attrs.contains(name) {
+        if let Some(attr_target) = attr_catalog.proc_macro_attrs.get(name) {
             entries.insert(RustApiEntry {
                 crate_name: crate_name.to_owned(),
-                target_assembly: target_assembly.to_owned(),
+                target_assembly: attr_target.clone(),
                 kind: "attribute".to_owned(),
                 type_name: String::new(),
                 member_name: name.clone(),
@@ -269,10 +269,10 @@ pub fn parse_script_api_output_with_structs(
             });
         }
         if let Some(helpers) = attr_catalog.derive_helpers_by_macro.get(name) {
-            for helper in helpers {
+            for (helper, helper_target) in helpers {
                 entries.insert(RustApiEntry {
                     crate_name: crate_name.to_owned(),
-                    target_assembly: target_assembly.to_owned(),
+                    target_assembly: helper_target.clone(),
                     kind: "attribute".to_owned(),
                     type_name: String::new(),
                     member_name: helper.clone(),
