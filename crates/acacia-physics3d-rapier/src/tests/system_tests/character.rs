@@ -352,7 +352,7 @@ fn downcast_onto_floor_normal_points_up() {
             Quat::IDENTITY,
             -Vec3::Y,
             2.0,
-            PhysicsQueryFilter3D::from_layer_mask(controller.layers),
+            PhysicsQueryFilter3D::from_layer_mask(acacia_physics3d::PhysicsLayerMask::new(controller.layers)),
         )
         .expect("down-cast should hit the floor");
     assert!(

@@ -1,5 +1,6 @@
 use acacia_core::Entity;
 use acacia_ecs::World;
+use acacia_physics2d::PhysicsLayerMask;
 use acacia_physics2d::components::WorldId2D;
 use acacia_physics2d::queries::{
     PhysicsHit2D, PhysicsOverlap2D, PhysicsQueryFilter2D, QueryShape2D, QueryTriggerMode2D,
@@ -36,7 +37,7 @@ fn query_from_ffi(_world: &World, query: FfiPhysicsQuery2DFfi) -> Result<Physics
     let layers = if query.layer_mask == u32::MAX {
         None
     } else {
-        Some(query.layer_mask)
+        Some(PhysicsLayerMask::new(query.layer_mask))
     };
     let trigger_mode = trigger_mode_2d_from_ffi(query.trigger_mode)?;
     let ignore = if query.has_ignore != 0 {

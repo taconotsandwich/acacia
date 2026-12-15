@@ -545,7 +545,7 @@ fn query_layer_filter_excludes_wrong_layer() {
             Vec2::X,
             100.0,
             PhysicsQueryFilter2D {
-                layers: Some(0b100),
+                layers: Some(acacia_physics2d::PhysicsLayerMask::new(0b100)),
                 ..Default::default()
             },
         )

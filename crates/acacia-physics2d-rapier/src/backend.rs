@@ -118,7 +118,7 @@ impl RapierBackend2D {
     }
 
     fn query_membership_predicate(query: PhysicsQueryFilter2D) -> impl Fn(ColliderHandle, &Collider) -> bool {
-        RapierCore::query_membership_predicate(query.layers.unwrap_or(u32::MAX))
+        RapierCore::query_membership_predicate(query.layers.map_or(u32::MAX, acacia_physics2d::PhysicsLayerMask::value))
     }
 
     fn build_query_filter<'a>(

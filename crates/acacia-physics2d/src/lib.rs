@@ -21,6 +21,7 @@ pub mod queries;
 pub mod resources;
 pub mod systems;
 
+pub use acacia_physics_core::PhysicsLayerMask;
 pub use app_ext::{AppPhysicsExt2D, AppQueriesExt2D};
 pub use backend::PhysicsBackend2D;
 pub use components::{

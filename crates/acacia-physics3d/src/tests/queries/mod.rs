@@ -34,8 +34,8 @@ fn filter_defaults_to_all_layers_and_global_triggers() {
     assert!(!filter.hit_backfaces);
     assert_eq!(filter.ignore, None);
 
-    let masked = PhysicsQueryFilter3D::from_layer_mask(0b1010);
-    assert_eq!(masked.layers, Some(0b1010));
+    let masked = PhysicsQueryFilter3D::from_layer_mask(PhysicsLayerMask::new(0b1010));
+    assert_eq!(masked.layers, Some(PhysicsLayerMask::new(0b1010)));
     assert_eq!(masked.trigger_mode, QueryTriggerMode3D::UseGlobal);
     assert!(!masked.hit_backfaces);
     assert_eq!(masked.ignore, None);

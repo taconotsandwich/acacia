@@ -1,5 +1,5 @@
-use acacia_physics3d::PhysicsWorld3D;
 use acacia_physics3d::queries::{PhysicsQueryFilter3D, QueryTriggerMode3D};
+use acacia_physics3d::{PhysicsLayerMask, PhysicsWorld3D};
 use acacia_vfx::unstable::component_kit::{CollisionHit, CollisionProvider};
 use glam::Vec3;
 
@@ -19,7 +19,7 @@ impl CollisionProvider for PhysicsCollisionProvider3D<'_> {
             delta,
             max_distance,
             PhysicsQueryFilter3D {
-                layers: Some(layers),
+                layers: Some(PhysicsLayerMask::new(layers)),
                 trigger_mode: QueryTriggerMode3D::Collide,
                 hit_backfaces: false,
                 ignore: None,

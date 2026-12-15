@@ -274,7 +274,9 @@
             Vec3::ZERO,
             Vec3::Z,
             100.0,
-            acacia_physics3d::queries::PhysicsQueryFilter3D::from_layer_mask(Group::GROUP_1.bits()),
+            acacia_physics3d::queries::PhysicsQueryFilter3D::from_layer_mask(acacia_physics3d::PhysicsLayerMask::new(
+                Group::GROUP_1.bits(),
+            )),
         );
         assert!(
             hit.is_none(),
@@ -301,7 +303,9 @@
             Vec3::ZERO,
             Vec3::Z,
             100.0,
-            acacia_physics3d::queries::PhysicsQueryFilter3D::from_layer_mask(Group::GROUP_1.bits()),
+            acacia_physics3d::queries::PhysicsQueryFilter3D::from_layer_mask(acacia_physics3d::PhysicsLayerMask::new(
+                Group::GROUP_1.bits(),
+            )),
         );
         assert!(hit.is_some(), "GROUP_1 mask should match GROUP_1 collider");
         assert_eq!(hit.unwrap().entity, entity);

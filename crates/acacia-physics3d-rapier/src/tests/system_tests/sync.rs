@@ -362,12 +362,22 @@ fn sync_entity_updates_changed_collider_collision_groups() {
     backend.step(&config);
     assert!(
         backend
-            .raycast(Vec3::ZERO, Vec3::Z, 10.0, PhysicsQueryFilter3D::from_layer_mask(1))
+            .raycast(
+                Vec3::ZERO,
+                Vec3::Z,
+                10.0,
+                PhysicsQueryFilter3D::from_layer_mask(acacia_physics3d::PhysicsLayerMask::new(1)),
+            )
             .is_some()
     );
     assert!(
         backend
-            .raycast(Vec3::ZERO, Vec3::Z, 10.0, PhysicsQueryFilter3D::from_layer_mask(2))
+            .raycast(
+                Vec3::ZERO,
+                Vec3::Z,
+                10.0,
+                PhysicsQueryFilter3D::from_layer_mask(acacia_physics3d::PhysicsLayerMask::new(2)),
+            )
             .is_none()
     );
 
@@ -375,13 +385,23 @@ fn sync_entity_updates_changed_collider_collision_groups() {
     backend.step(&config);
     assert!(
         backend
-            .raycast(Vec3::ZERO, Vec3::Z, 10.0, PhysicsQueryFilter3D::from_layer_mask(2))
+            .raycast(
+                Vec3::ZERO,
+                Vec3::Z,
+                10.0,
+                PhysicsQueryFilter3D::from_layer_mask(acacia_physics3d::PhysicsLayerMask::new(2)),
+            )
             .is_some(),
         "updated collision groups should match new layer mask"
     );
     assert!(
         backend
-            .raycast(Vec3::ZERO, Vec3::Z, 10.0, PhysicsQueryFilter3D::from_layer_mask(1))
+            .raycast(
+                Vec3::ZERO,
+                Vec3::Z,
+                10.0,
+                PhysicsQueryFilter3D::from_layer_mask(acacia_physics3d::PhysicsLayerMask::new(1)),
+            )
             .is_none(),
         "old collision group bit should no longer match"
     );

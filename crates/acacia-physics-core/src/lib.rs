@@ -10,6 +10,7 @@ pub mod events;
 pub mod force_buffer;
 pub mod inspection;
 pub mod joint;
+pub mod layer_mask;
 pub mod material;
 pub mod math;
 pub mod node_descriptors;
@@ -32,6 +33,7 @@ pub use config::{
 pub use events::ContactPoint;
 pub use force_buffer::{ForceBuffer, ForceEntry};
 pub use joint::{Joint, JointMotor, evaluate_joint_break};
+pub use layer_mask::PhysicsLayerMask;
 pub use material::PhysicsMaterial;
 pub use math::PhysicsVector;
 pub use parent_transform_cache::PhysicsParentTransformCache;

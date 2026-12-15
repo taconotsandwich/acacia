@@ -20,12 +20,19 @@ fn every_query_matches_membership_independently_of_contact_mask() {
                 Some(&props),
             );
             backend.step(1.0 / 60.0, Vec2::ZERO);
-            for layers in [None, Some(0), Some(1), Some(2), Some(1 << 31), Some(u32::MAX)] {
+            for layers in [
+                None,
+                Some(acacia_physics2d::PhysicsLayerMask::new(0)),
+                Some(acacia_physics2d::PhysicsLayerMask::new(1)),
+                Some(acacia_physics2d::PhysicsLayerMask::new(2)),
+                Some(acacia_physics2d::PhysicsLayerMask::new(1 << 31)),
+                Some(acacia_physics2d::PhysicsLayerMask::ALL),
+            ] {
                 let query = PhysicsQueryFilter2D {
                     layers,
                     ..Default::default()
                 };
-                let expected = membership & layers.unwrap_or(u32::MAX) != 0;
+                let expected = membership & layers.map_or(u32::MAX, acacia_physics2d::PhysicsLayerMask::value) != 0;
                 let shape = QueryShape2D::Circle { radius: 0.5 };
                 let found = [
                     backend.raycast(Vec2::ZERO, Vec2::X, 10.0, query).is_some(),

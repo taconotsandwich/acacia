@@ -1,6 +1,6 @@
 use acacia_ecs::World;
 use acacia_physics3d::queries::{PhysicsQueryFilter3D, QueryTriggerMode3D};
-use acacia_physics3d::{PhysicsConfig3D, PhysicsHit3D};
+use acacia_physics3d::{PhysicsConfig3D, PhysicsHit3D, PhysicsLayerMask};
 use acacia_scripting_core::abi::{ArgError, Out};
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::ffi::validation::{invalid_arg, require_finite_vec3};
@@ -32,7 +32,7 @@ fn physics_query_filter(world: &World, query: FfiPhysicsQueryFfi) -> Result<Phys
     let layers = if query.layer_mask == u32::MAX {
         None
     } else {
-        Some(query.layer_mask)
+        Some(PhysicsLayerMask::new(query.layer_mask))
     };
     Ok(PhysicsQueryFilter3D {
         layers,

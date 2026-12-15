@@ -266,3 +266,27 @@ fn collider_props_binary_value_round_trip() {
     let back: ColliderProps<Vec2> = acacia_binary::from_value(value).expect("deserialize");
     assert_eq!(props, back);
 }
+
+#[test]
+fn physics_layer_mask_constants_conversions_and_bitwise_ops() {
+    assert_eq!(PhysicsLayerMask::NONE.value(), 0);
+    assert_eq!(PhysicsLayerMask::DEFAULT.value(), 1);
+    assert_eq!(PhysicsLayerMask::ALL.value(), u32::MAX);
+    assert_eq!(PhysicsLayerMask::default(), PhysicsLayerMask::DEFAULT);
+
+    let mask = PhysicsLayerMask::new(0b0101);
+    assert_eq!(mask.value(), 0b0101);
+    assert_eq!(PhysicsLayerMask::from(0b0101), mask);
+    assert_eq!(u32::from(mask), 0b0101);
+
+    let other = PhysicsLayerMask::new(0b0011);
+    assert_eq!((mask | other).value(), 0b0111);
+    assert_eq!((mask & other).value(), 0b0001);
+    assert_eq!((!mask).value(), !0b0101);
+
+    let mut acc = mask;
+    acc |= other;
+    assert_eq!(acc.value(), 0b0111);
+    acc &= PhysicsLayerMask::new(0b0110);
+    assert_eq!(acc.value(), 0b0110);
+}

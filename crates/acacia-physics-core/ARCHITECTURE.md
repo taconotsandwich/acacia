@@ -23,7 +23,7 @@ Package: `acacia-physics`. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | `math` | `PhysicsVector`, sealed over `Vec2` and `Vec3`; it names each generic component per dimension (`COLLIDER_PROPS_NAME`, `CHARACTER_CONTROLLER_NAME`, `JOINT_NAME`) |
-| `collider`, `material`, `events` | `ColliderProps<V>` (filter, offset, trigger, material, density, contact skin); `PhysicsMaterial` and its combine rules; `ContactPoint` |
+| `collider`, `material`, `events`, `layer_mask` | `ColliderProps<V>` (filter, offset, trigger, material, density, contact skin); `PhysicsMaterial` and its combine rules; `ContactPoint`; `PhysicsLayerMask` |
 | `joint` | `Joint<V, J>` over a dimension's joint kind, `JointMotor`, `evaluate_joint_break` |
 | `character` | `CharacterController<V>`, `CharacterShape`, `CollisionFlags`, `CharacterMotionBuffer`, the `CharacterWorldQuery` trait and `resolve_character_motion` |
 | `force_buffer` | `ForceBuffer<V, T>` of `ForceEntry` commands |
