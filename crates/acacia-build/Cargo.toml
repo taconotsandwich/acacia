@@ -202,7 +202,7 @@ acacia-environment3d = [
     "acacia-rendering3d",
     "acacia-import/acacia-environment3d",
     "dep:acacia-environment",
-    "dep:acacia-environment3d-shader-aot",
+    "dep:acacia-environment-shader-aot",
 ]
 acacia-animation3d = [
     "acacia-core",
@@ -326,7 +326,7 @@ acacia-post-shader-aot = { path = "../acacia-post-shader-aot", optional = true }
 acacia-rendering3d-shader-aot = { path = "../acacia-rendering3d-shader-aot", optional = true }
 acacia-ui-shader-aot = { path = "../acacia-ui-shader-aot", optional = true }
 acacia-vfx-shader-aot = { path = "../acacia-vfx-shader-aot", optional = true }
-acacia-environment3d-shader-aot = { path = "../acacia-environment3d-shader-aot", optional = true }
+acacia-environment-shader-aot = { path = "../acacia-environment-shader-aot", optional = true }
 acacia-water-shader-aot = { path = "../acacia-water-shader-aot", optional = true }
 acacia-terrain2d-shader-aot = { path = "../acacia-terrain2d-shader-aot", optional = true }
 acacia-terrain3d-shader-aot = { path = "../acacia-terrain3d-shader-aot", optional = true }

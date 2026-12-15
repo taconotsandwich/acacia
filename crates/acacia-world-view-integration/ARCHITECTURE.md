@@ -54,7 +54,7 @@ None.
   `acacia-animation3d`, `acacia-animation3d-editor`, `acacia-editor`,
   `acacia-editor-host`, `acacia-editor-shaders`,
   `acacia-editor-test-support`, `acacia-environment`,
-  `acacia-environment3d-editor`, `acacia-gizmos`, `acacia-mesh`,
+  `acacia-environment-editor`, `acacia-gizmos`, `acacia-mesh`,
   `acacia-navigation`, `acacia-navigation-core-editor`,
   `acacia-navigation3d`, `acacia-navigation3d-editor`, `acacia-render`,
   `acacia-render2d`, `acacia-render3d`, `acacia-rendering-editor`,
@@ -79,7 +79,7 @@ None.
   enables 3D rendering crates (`acacia-mesh`, `acacia-render3d`) and
   `acacia-rendering3d-editor`.
 - `acacia-environment3d`: implies `acacia-rendering3d` and enables
-  `acacia-environment` and `acacia-environment3d-editor`.
+  `acacia-environment` and `acacia-environment-editor`.
 - `acacia-ui`: enables `acacia-ui-core`, `acacia-ui-editor`,
   `acacia-ui-mount`, `acacia-ui-paint`, and `acacia-window`, forwarding
   UI support to active rendering crates.

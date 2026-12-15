@@ -1,5 +1,5 @@
 use acacia_environment::{Atmosphere, AtmosphereMedium};
-use acacia_environment3d_ffi::{
+use acacia_environment_ffi::{
     FfiAtmosphere, FfiAtmosphereMedium, FfiMediumSample, acacia_environment_atmosphere_medium,
     acacia_environment_medium_distance_to_ground, acacia_environment_medium_distance_to_top,
     acacia_environment_medium_earth, acacia_environment_medium_mie_density, acacia_environment_medium_optical_depth,

@@ -318,7 +318,7 @@ acacia-environment3d = [
     "acacia-runtime/acacia-environment3d",
     "acacia-editor-manifest?/editor-package-acacia-environment3d",
     "acacia-editor-shaders?/acacia-environment3d",
-    "dep:acacia-environment3d-editor",
+    "dep:acacia-environment-editor",
 ]
 acacia-animation3d = [
     "acacia-core",
@@ -525,7 +525,7 @@ acacia-editor-host = { path = "../acacia-editor-host", optional = true }
 acacia-editor-manifest = { path = "../acacia-editor-manifest", default-features = false, optional = true }
 acacia-editor-rs = { path = "../acacia-editor-rs", default-features = false, features = ["host"], optional = true }
 acacia-editor-ui = { path = "../acacia-editor-app/assets/scripts/rust", default-features = false, optional = true }
-acacia-environment3d-editor = { path = "../acacia-environment3d-editor", optional = true }
+acacia-environment-editor = { path = "../acacia-environment-editor", optional = true }
 acacia-graph-editor = { path = "../acacia-graph-editor", optional = true }
 acacia-input-editor = { path = "../acacia-input-editor", optional = true }
 acacia-navigation-core-editor = { path = "../acacia-navigation-core-editor", optional = true }

@@ -31,7 +31,7 @@ pub const API_SOURCE_DIRS: &[(&str, &str)] = &[
     ("audio", "crates/acacia-audio-ffi/api"),
     ("cloth", "crates/acacia-cloth-ffi/api"),
     ("core", "crates/acacia-bindgen/api"),
-    ("environment", "crates/acacia-environment3d-ffi/api"),
+    ("environment", "crates/acacia-environment-ffi/api"),
     ("gizmos", "crates/acacia-gizmos-ffi/api"),
     ("http_server", "crates/acacia-http-server-ffi/api"),
     ("lighting2d", "crates/acacia-lighting2d-ffi/api"),

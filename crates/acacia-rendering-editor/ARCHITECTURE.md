@@ -125,7 +125,7 @@ Package: `acacia-rendering`. Zone: tooling.
   `acacia-editor-play`; with either `acacia-editor-shaders`, `acacia-shader`,
   `acacia-node`.
 - Dependents: `acacia-editor-app`, `acacia-editor-cli`, `acacia-play-child`,
-  `acacia-rendering3d-editor`, `acacia-environment3d-editor`;
+  `acacia-rendering3d-editor`, `acacia-environment-editor`;
   `acacia-lighting2d-editor` in its tests.
 
 ## Features

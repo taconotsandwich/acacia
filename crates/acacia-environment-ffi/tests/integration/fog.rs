@@ -1,6 +1,6 @@
 use super::*;
 use acacia_environment::VolumetricFog;
-use acacia_environment3d_ffi::{FfiVolumetricFog, acacia_environment_fog_get, acacia_environment_fog_set};
+use acacia_environment_ffi::{FfiVolumetricFog, acacia_environment_fog_get, acacia_environment_fog_set};
 
 fn get_fog(entity: Entity) -> FfiVolumetricFog {
     let mut value = FfiVolumetricFog {

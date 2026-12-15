@@ -10,7 +10,7 @@ pub(crate) fn install(extra: impl FnOnce(&mut acacia_editor_protocol::EditorRegi
         #[cfg(all(unix, feature = "acacia-behavior"))]
         acacia_behavior_editor::register(_registry);
         #[cfg(all(unix, feature = "acacia-environment3d"))]
-        acacia_environment3d_editor::register(_registry);
+        acacia_environment_editor::register(_registry);
         #[cfg(all(unix, feature = "acacia-graph"))]
         acacia_graph_editor::register(_registry);
         #[cfg(all(unix, feature = "acacia-input"))]

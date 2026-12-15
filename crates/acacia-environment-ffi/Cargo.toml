@@ -1,5 +1,5 @@
 [package]
-name = "acacia-environment3d-ffi"
+name = "acacia-environment-ffi"
 version = "0.1.0"
 edition = "2024"
 license = "MIT"

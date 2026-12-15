@@ -1,4 +1,4 @@
-# acacia-environment3d-editor
+# acacia-environment-editor
 
 The `acacia-environment3d` package's editor crate: it adds
 `EnvironmentPlugin` to the World View's app, so the view draws the
@@ -48,7 +48,7 @@ Package: `acacia-environment3d`. Zone: tooling.
   and `VolumetricClouds`.
 - `tests/integration/capture_convergence.rs`: moving volumetric cloud
   capture convergence in the World View.
-- Steps: `breadth.acacia-environment3d-editor`, `gpu.environment3d-viewport`.
+- Steps: `breadth.acacia-environment-editor`, `gpu.environment3d-viewport`.
 
 ## Entry points
 

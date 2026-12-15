@@ -134,8 +134,8 @@ _lint-runtime *args:
         -p acacia-engine-identity \
         -p acacia-engine-packages \
         -p acacia-environment \
-        -p acacia-environment3d-ffi \
-        -p acacia-environment3d-shader-aot \
+        -p acacia-environment-ffi \
+        -p acacia-environment-shader-aot \
         -p acacia-fbx \
         -p acacia-ffi-abi \
         -p acacia-file-lock \
@@ -454,7 +454,7 @@ _lint-editor *args:
         -p acacia-window-editor \
         -p acacia-world-view-integration \
         -p acacia-zone-editor \
-        -p acacia-environment3d-editor \
+        -p acacia-environment-editor \
         --all-targets --locked \
         --features acacia-editor-runtime/native-play \
         --features acacia-animation2d-editor/runtime \

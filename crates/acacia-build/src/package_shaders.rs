@@ -19,7 +19,7 @@ pub(super) fn register(registry: &mut ShaderRegistry) {
     #[cfg(feature = "acacia-ui")]
     acacia_ui_shader_aot::register(registry);
     #[cfg(feature = "acacia-environment3d")]
-    acacia_environment3d_shader_aot::register(registry);
+    acacia_environment_shader_aot::register(registry);
     #[cfg(feature = "acacia-water")]
     acacia_water_shader_aot::register(registry);
     #[cfg(feature = "acacia-terrain2d")]

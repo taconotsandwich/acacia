@@ -7,13 +7,13 @@ mod lighting;
 
 fn registries() -> Vec<CrateRegistry> {
     let mut registry = ShaderRegistry::default();
-    acacia_environment3d_shader_aot::register(&mut registry);
+    acacia_environment_shader_aot::register(&mut registry);
     registry.registries
 }
 
 fn select(packages: &[&str]) -> Vec<CrateRegistry> {
     let mut registry = ShaderRegistry::default();
-    acacia_environment3d_shader_aot::register(&mut registry);
+    acacia_environment_shader_aot::register(&mut registry);
     acacia_shader_aot::player_shader_registries(&registry.groups, packages)
 }
 

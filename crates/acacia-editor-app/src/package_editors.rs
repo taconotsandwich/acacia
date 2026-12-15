@@ -82,9 +82,9 @@ pub(crate) fn register(_registry: &mut acacia_editor_protocol::EditorRegistry) {
     }
     #[cfg(feature = "editor-package-acacia-environment3d")]
     {
-        acacia_environment3d_editor::register(_registry);
+        acacia_environment_editor::register(_registry);
         _registry.add(acacia_editor_protocol::LinkedPackageEditor {
-            plugin: "acacia_environment3d_editor",
+            plugin: "acacia_environment_editor",
         });
     }
     #[cfg(feature = "editor-package-acacia-graph")]

@@ -22,7 +22,7 @@ acacia-editor-shaders = { path = "../acacia-editor-shaders", default-features = 
 acacia-rendering-editor = { path = "../acacia-rendering-editor", optional = true }
 acacia-rendering3d-editor = { path = "../acacia-rendering3d-editor", optional = true }
 acacia-rendering2d-editor = { path = "../acacia-rendering2d-editor", optional = true }
-acacia-environment3d-editor = { path = "../acacia-environment3d-editor", optional = true }
+acacia-environment-editor = { path = "../acacia-environment-editor", optional = true }
 acacia-animation2d-editor = { path = "../acacia-animation2d-editor", optional = true }
 acacia-animation3d-editor = { path = "../acacia-animation3d-editor", optional = true }
 acacia-behavior-editor = { path = "../acacia-behavior-editor", optional = true }
@@ -504,7 +504,7 @@ editor-package-acacia-environment3d = [
     "acacia-editor-manifest/editor-package-acacia-environment3d",
     "acacia-import/acacia-environment3d",
     "acacia-editor-shaders/acacia-environment3d",
-    "dep:acacia-environment3d-editor",
+    "dep:acacia-environment-editor",
 ]
 editor-package-acacia-water = [
     "editor-package-acacia-rendering3d",

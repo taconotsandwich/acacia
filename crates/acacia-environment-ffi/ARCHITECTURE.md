@@ -1,4 +1,4 @@
-# acacia-environment3d-ffi
+# acacia-environment-ffi
 
 The C ABI that C# scripts use for the environment: the four component
 structs and queries on the CPU atmosphere model.
@@ -51,7 +51,7 @@ Package: `acacia-environment3d`. Zone: runtime.
 - `tests/integration/`: round trips, rejected and deferred writes, medium
   queries against the Rust model, and
   `domain_table_registers_every_no_mangle_export`.
-- Steps: `breadth.acacia-environment3d-ffi`, `fast.bindgen-consistency`.
+- Steps: `breadth.acacia-environment-ffi`, `fast.bindgen-consistency`.
 
 ## Entry points
 

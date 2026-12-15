@@ -1,4 +1,4 @@
-# acacia-environment3d-shader-aot
+# acacia-environment-shader-aot
 
 The `acacia-environment3d` package's shader groups for player bakes, over
 the atmosphere, sky, capture and cloud shaders of `acacia-environment`.
@@ -50,7 +50,7 @@ Package: `acacia-environment3d`. Zone: tooling.
   clusters; cloud shadows on the sun.
 - `lighting::indirect`: lightmaps, the probe-volume atlas, baked and
   realtime reflection probes, SSR misses and sky spherical harmonics.
-- Steps: `breadth.acacia-environment3d-shader-aot`,
+- Steps: `breadth.acacia-environment-shader-aot`,
   `gpu.lighting-direct`, `gpu.lighting-indirect`.
 
 ## Entry points

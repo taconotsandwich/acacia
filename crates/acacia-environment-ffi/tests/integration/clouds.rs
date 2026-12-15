@@ -1,7 +1,7 @@
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::World;
 use acacia_environment::VolumetricClouds;
-use acacia_environment3d_ffi::{FfiVolumetricClouds, acacia_environment_clouds_get, acacia_environment_clouds_set};
+use acacia_environment_ffi::{FfiVolumetricClouds, acacia_environment_clouds_get, acacia_environment_clouds_set};
 use acacia_ffi_abi::Out;
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;

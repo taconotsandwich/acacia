@@ -43,7 +43,7 @@ pub(crate) fn registry() -> ShaderRegistry {
     }
     #[cfg(feature = "acacia-environment3d")]
     {
-        acacia_environment3d_shader_aot::register(&mut registry);
+        acacia_environment_shader_aot::register(&mut registry);
     }
     #[cfg(feature = "acacia-water")]
     {

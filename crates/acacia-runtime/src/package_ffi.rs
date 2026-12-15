@@ -40,7 +40,7 @@ pub fn register() {
     #[cfg(any(feature = "acacia-cloth", feature = "internal-server-cloth"))]
     acacia_cloth_ffi::register();
     #[cfg(feature = "acacia-environment3d")]
-    acacia_environment3d_ffi::register();
+    acacia_environment_ffi::register();
     #[cfg(feature = "acacia-animation3d")]
     acacia_animation3d_ffi::register();
     #[cfg(feature = "acacia-tweening")]

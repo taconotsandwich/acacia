@@ -12,7 +12,7 @@ use std::path::Path;
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::World;
 use acacia_environment::{Atmosphere, SkyCubemap};
-use acacia_environment3d_ffi::{
+use acacia_environment_ffi::{
     DOMAIN_FFI_EXPORTS, FfiAtmosphere, FfiSkyCubemap, acacia_environment_atmosphere_get,
     acacia_environment_atmosphere_set, acacia_environment_sky_cubemap_get, acacia_environment_sky_cubemap_set,
 };
@@ -314,7 +314,7 @@ fn a_deferred_sky_cubemap_write_reads_through_and_flushes() {
 fn domain_table_registers_every_no_mangle_export() {
     let source_root = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
     let unregistered = unregistered_domain_ffi_exports(&source_root, &DOMAIN_FFI_EXPORTS)
-        .expect("the acacia-environment3d-ffi sources are readable");
+        .expect("the acacia-environment-ffi sources are readable");
     assert!(
         unregistered.is_empty(),
         "unregistered environment FFI exports: {unregistered:?}"

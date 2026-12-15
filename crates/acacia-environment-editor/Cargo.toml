@@ -1,5 +1,5 @@
 [package]
-name = "acacia-environment3d-editor"
+name = "acacia-environment-editor"
 version = "0.1.0"
 edition = "2024"
 license = "MPL-2.0"

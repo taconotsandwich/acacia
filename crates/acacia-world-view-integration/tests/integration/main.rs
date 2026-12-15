@@ -45,7 +45,7 @@ fn initialize_editor_registry() {
         #[cfg(feature = "acacia-animation3d")]
         acacia_animation3d_editor::register(_registry);
         #[cfg(feature = "acacia-environment3d")]
-        acacia_environment3d_editor::register(_registry);
+        acacia_environment_editor::register(_registry);
         #[cfg(feature = "acacia-navigation3d")]
         acacia_navigation3d_editor::register(_registry);
         #[cfg(feature = "acacia-navigation3d")]
