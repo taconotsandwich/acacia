@@ -488,9 +488,10 @@ fn a_binary_of_an_unsupported_version_is_rejected() {
     bytes[4..6].copy_from_slice(&version.to_le_bytes());
     let error = decode_animation_graph_descriptor(&bytes).unwrap_err();
     assert!(
-        error.to_string().contains(&format!(
-            "unsupported version {version}; expected {ANIMATION_GRAPH_BINARY_VERSION}"
-        )),
+        matches!(
+            error,
+            super::super::decode::AnimationGraphDecodeError::UnsupportedVersion(found) if found == version
+        ),
         "{error}"
     );
 }

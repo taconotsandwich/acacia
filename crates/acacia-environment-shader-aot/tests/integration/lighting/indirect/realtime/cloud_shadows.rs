@@ -86,10 +86,7 @@ fn qualify(gpu: &GpuDevice) {
             assert!(ReflectionProbe::request_capture(scene.world_mut(), entity));
             let _ = center(&mut scene);
             let error = scene.world_mut().resource::<FrameTarget>().render_result().unwrap_err();
-            assert!(
-                error.to_string().contains("li26_capture_orphan"),
-                "{config} ({label}): {error}"
-            );
+            super::controls::assert_capture_orphan_error(&error, &format!("{config} ({label})"));
             assert!(
                 scene
                     .world_mut()

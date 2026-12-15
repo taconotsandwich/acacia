@@ -207,10 +207,7 @@ fn check_gpu_driven_default(gpu: &GpuDevice) {
         assert!(ReflectionProbe::request_capture(scene.world_mut(), entity));
         let (failed_default, failed_generic, failed_records) = default_samples(&mut scene, gpu, &instances);
         let error = scene.world_mut().resource::<FrameTarget>().render_result().unwrap_err();
-        assert!(
-            error.to_string().contains("li26_capture_orphan"),
-            "{config}: reached recoverable capture error: {error}"
-        );
+        super::assert_capture_orphan_error(&error, &format!("{config}: reached recoverable capture error"));
         unchanged(
             failed_default,
             Vec3::new(1.0, 1.0, 0.0) * baseline.y,

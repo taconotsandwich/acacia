@@ -94,22 +94,18 @@ fn every_part_of_a_source_can_be_edited() {
 #[test]
 fn a_row_that_is_gone_says_so_and_changes_nothing() {
     let document = document();
-    for (edit, expected) in [
-        (
-            MotionDatabaseEdit::RemovePoseBone { index: 1 },
-            "pose bone 1 does not exist",
-        ),
-        (
-            MotionDatabaseEdit::SetTrajectoryTime { index: 2, time: 1.0 },
-            "trajectory time 2 does not exist",
-        ),
-        (
-            MotionDatabaseEdit::RemoveClip { index: 1 },
-            "database clip 1 does not exist",
-        ),
-    ] {
-        assert_eq!(document.edited(edit).unwrap_err().to_string(), expected);
-    }
+    assert!(matches!(
+        document.edited(MotionDatabaseEdit::RemovePoseBone { index: 1 }),
+        Err(MotionDatabaseAuthoringError::PoseBoneIndex(1))
+    ));
+    assert!(matches!(
+        document.edited(MotionDatabaseEdit::SetTrajectoryTime { index: 2, time: 1.0 }),
+        Err(MotionDatabaseAuthoringError::TrajectoryTimeIndex(2))
+    ));
+    assert!(matches!(
+        document.edited(MotionDatabaseEdit::RemoveClip { index: 1 }),
+        Err(MotionDatabaseAuthoringError::ClipIndex(1))
+    ));
 }
 
 #[test]

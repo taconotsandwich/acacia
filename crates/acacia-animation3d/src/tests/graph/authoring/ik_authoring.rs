@@ -8,8 +8,8 @@ use glam::{Mat4, Quat, Vec3};
 
 use crate::graph::authoring::schema::node_kind;
 use crate::graph::authoring::{
-    AnimationGraphDescriptorKeys as Keys, IkEdit, IkRowKind, ik_edit, ik_issues, ik_rows, ik_skeleton, ik_solve,
-    is_ik_node,
+    AnimationGraphDescriptorKeys as Keys, IkEdit, IkEditError, IkRowKind, ik_edit, ik_issues, ik_rows, ik_skeleton,
+    ik_solve, is_ik_node,
 };
 use crate::skeleton::{BoneTransform, Skeleton};
 
@@ -174,31 +174,26 @@ fn an_edit_refuses_what_its_field_cannot_hold() {
     let mut chain = node(Keys::NODE_IK_CHAIN);
     let solver = Keys::PROPERTY_SOLVER;
     let refused = |node: &GraphNode, path, value| ik_edit(node, IkEdit::Set { path, value }).expect_err(value);
-    assert!(refused(&chain, solver, "Newton").to_string().contains("FABRIK"));
-    assert!(
-        refused(&chain, Keys::PROPERTY_SOFT_REACH, "fast")
-            .to_string()
-            .contains("number")
+    assert_eq!(refused(&chain, solver, "Newton"), IkEditError::InvalidChoice(&["FABRIK", "CCD"]));
+    assert_eq!(
+        refused(&chain, Keys::PROPERTY_SOFT_REACH, "fast"),
+        IkEditError::InvalidNumber("fast".to_owned())
     );
-    assert!(
-        refused(&chain, Keys::PROPERTY_SOFT_REACH, "NaN")
-            .to_string()
-            .contains("number")
+    assert_eq!(
+        refused(&chain, Keys::PROPERTY_SOFT_REACH, "NaN"),
+        IkEditError::InvalidNumber("NaN".to_owned())
     );
-    assert!(
-        refused(&chain, Keys::PROPERTY_MAX_ITERATIONS, "300")
-            .to_string()
-            .contains("255")
+    assert_eq!(
+        refused(&chain, Keys::PROPERTY_MAX_ITERATIONS, "300"),
+        IkEditError::InvalidInteger { max: 255 }
     );
-    assert!(
-        refused(&chain, Keys::PROPERTY_TARGET_PARAM, "x")
-            .to_string()
-            .contains("variable")
+    assert_eq!(
+        refused(&chain, Keys::PROPERTY_TARGET_PARAM, "x"),
+        IkEditError::InvalidVariable
     );
-    assert!(
-        refused(&chain, "acacia.animation3d.property.nope", "1")
-            .to_string()
-            .contains("no longer")
+    assert_eq!(
+        refused(&chain, "acacia.animation3d.property.nope", "1"),
+        IkEditError::StaleField
     );
     set(&mut chain, solver, "CCD");
     assert_eq!(value_of(&chain, solver), "CCD");

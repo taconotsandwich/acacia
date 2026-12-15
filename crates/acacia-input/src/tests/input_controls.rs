@@ -29,6 +29,5 @@ fn finite_pointer_coordinates_cannot_overflow_the_runtime_delta() {
             label: "pointer delta".to_owned()
         }
     );
-    assert!(error.to_string().contains("pointer delta"), "{error}");
     assert_eq!(input.raw_state.mouse.position, [0.0, f32::MAX]);
 }

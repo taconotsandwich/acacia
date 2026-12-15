@@ -4,11 +4,10 @@ fn runtime_config_cannot_install_asset_maps_as_settings() {
         "[maps.Gameplay.actions.Jump]\ntype = \"Button\"",
     )
     .unwrap();
-    let error = match InputResource::with_config(&asset) {
-        Ok(_) => panic!("maps must load through the input asset owner"),
-        Err(error) => error.to_string(),
-    };
-    assert!(error.contains("input assets"), "{error}");
+    assert!(matches!(
+        InputResource::with_config(&asset),
+        Err(crate::config::InputConfigError::SettingsMaps)
+    ));
 }
 
 #[test]

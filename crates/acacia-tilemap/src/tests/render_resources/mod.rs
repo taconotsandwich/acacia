@@ -41,17 +41,17 @@ fn tilemap_target_cache_transitions_pending_to_ready() {
         lit: false,
     };
     let mut cache: HashMap<RenderPassTarget2D, CachedTilemapPipeline<u32>> = HashMap::new();
-    let mut errors: Vec<String> = Vec::new();
+    let mut error_count = 0usize;
 
     // First demand stays pending without logging an error.
     let first = resolve_cached_tilemap_target(
         &mut cache,
         target,
         || Err(ShaderError::Gpu(GpuError::PipelineNotReady)),
-        |error| errors.push(error.to_string()),
+        |_| error_count += 1,
     );
     assert_eq!(first, None);
-    assert!(errors.is_empty());
+    assert_eq!(error_count, 0);
     assert_eq!(cache.get(&target), Some(&CachedTilemapPipeline::Pending));
 
     // A second pending lookup re-probes and stays pending silently.
@@ -63,17 +63,17 @@ fn tilemap_target_cache_transitions_pending_to_ready() {
             second_calls += 1;
             Err(ShaderError::Gpu(GpuError::PipelineNotReady))
         },
-        |error| errors.push(error.to_string()),
+        |_| error_count += 1,
     );
     assert_eq!(second, None);
     assert_eq!(second_calls, 1);
-    assert!(errors.is_empty());
+    assert_eq!(error_count, 0);
     assert_eq!(cache.get(&target), Some(&CachedTilemapPipeline::Pending));
 
     // Once ready, the pipeline publishes and subsequent calls hit cache.
-    let third = resolve_cached_tilemap_target(&mut cache, target, || Ok(7), |error| errors.push(error.to_string()));
+    let third = resolve_cached_tilemap_target(&mut cache, target, || Ok(7), |_| error_count += 1);
     assert_eq!(third, Some(7));
-    assert!(errors.is_empty());
+    assert_eq!(error_count, 0);
 
     let mut rebuilt = false;
     let fourth = resolve_cached_tilemap_target(
@@ -83,10 +83,11 @@ fn tilemap_target_cache_transitions_pending_to_ready() {
             rebuilt = true;
             Ok(99)
         },
-        |error| errors.push(error.to_string()),
+        |_| error_count += 1,
     );
     assert!(!rebuilt);
     assert_eq!(fourth, Some(7));
+    assert_eq!(error_count, 0);
 }
 
 #[test]
@@ -98,18 +99,22 @@ fn tilemap_target_cache_transitions_pending_to_failed_and_reports_once() {
         lit: true,
     };
     let mut cache: HashMap<RenderPassTarget2D, CachedTilemapPipeline<u32>> = HashMap::new();
-    let mut errors: Vec<String> = Vec::new();
+    let mut shader_errors: Vec<String> = Vec::new();
+    let record = |shader_errors: &mut Vec<String>, error: &ShaderError| match error {
+        ShaderError::Gpu(GpuError::ShaderCompilation(message)) => shader_errors.push(message.clone()),
+        other => panic!("expected ShaderCompilation, got {other:?}"),
+    };
 
     assert_eq!(
         resolve_cached_tilemap_target(
             &mut cache,
             target,
             || Err(ShaderError::Gpu(GpuError::PipelineNotReady)),
-            |error| errors.push(error.to_string()),
+            |error| record(&mut shader_errors, error),
         ),
         None
     );
-    assert!(errors.is_empty());
+    assert!(shader_errors.is_empty());
 
     let failed = resolve_cached_tilemap_target(
         &mut cache,
@@ -119,10 +124,10 @@ fn tilemap_target_cache_transitions_pending_to_failed_and_reports_once() {
                 "tilemap fs invalid".into(),
             )))
         },
-        |error| errors.push(error.to_string()),
+        |error| record(&mut shader_errors, error),
     );
     assert_eq!(failed, None);
-    assert_eq!(errors, vec!["shader compilation failed: tilemap fs invalid"]);
+    assert_eq!(shader_errors, vec!["tilemap fs invalid"]);
     assert_eq!(cache.get(&target), Some(&CachedTilemapPipeline::Failed));
 
     let mut retried = false;
@@ -133,9 +138,9 @@ fn tilemap_target_cache_transitions_pending_to_failed_and_reports_once() {
             retried = true;
             Ok(5)
         },
-        |error| errors.push(error.to_string()),
+        |error| record(&mut shader_errors, error),
     );
     assert_eq!(repeated, None);
     assert!(!retried);
-    assert_eq!(errors.len(), 1);
+    assert_eq!(shader_errors.len(), 1);
 }
