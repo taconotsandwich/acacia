@@ -7,7 +7,7 @@ use crate::process::{VERIFIER_HELPER_TIMEOUT, run_captured_command};
 #[derive(Debug)]
 pub enum WorkspaceMetadataError {
     Run { source: io::Error },
-    Failed { status: ExitStatus, stderr: String },
+    CargoMetadataNonZeroExit { status: ExitStatus, stderr: String },
     InvalidUtf8 { source: std::str::Utf8Error },
     MissingJson,
     Parse { source: cargo_metadata::Error },
@@ -17,7 +17,7 @@ impl fmt::Display for WorkspaceMetadataError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Run { source } => write!(f, "read Cargo workspace metadata: {source}"),
-            Self::Failed { status, stderr } => {
+            Self::CargoMetadataNonZeroExit { status, stderr } => {
                 write!(
                     f,
                     "read Cargo workspace metadata: cargo metadata failed with {status}: {stderr}"
@@ -36,7 +36,7 @@ impl std::error::Error for WorkspaceMetadataError {
             Self::Run { source } => Some(source),
             Self::InvalidUtf8 { source } => Some(source),
             Self::Parse { source } => Some(source),
-            Self::Failed { .. } | Self::MissingJson => None,
+            Self::CargoMetadataNonZeroExit { .. } | Self::MissingJson => None,
         }
     }
 }
@@ -49,7 +49,7 @@ pub fn workspace_metadata(root: &Path) -> Result<Metadata, WorkspaceMetadataErro
     let output = run_captured_command(&mut command, VERIFIER_HELPER_TIMEOUT)
         .map_err(|source| WorkspaceMetadataError::Run { source })?;
     if !output.status.success() {
-        return Err(WorkspaceMetadataError::Failed {
+        return Err(WorkspaceMetadataError::CargoMetadataNonZeroExit {
             status: output.status,
             stderr: String::from_utf8_lossy(&output.stderr).trim().to_owned(),
         });

@@ -13,7 +13,7 @@ pub enum GitSourceFilesError {
         label: String,
         source: io::Error,
     },
-    Failed {
+    NonZeroExit {
         label: String,
         status: ExitStatus,
     },
@@ -27,7 +27,7 @@ impl fmt::Display for GitSourceFilesError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Run { label, source } => write!(f, "{label}: {source}"),
-            Self::Failed { label, status } => write!(f, "{label} failed with {status}"),
+            Self::NonZeroExit { label, status } => write!(f, "{label} failed with {status}"),
             Self::NonUtf8Path { message, .. } => f.write_str(message),
         }
     }
@@ -38,7 +38,7 @@ impl std::error::Error for GitSourceFilesError {
         match self {
             Self::Run { source, .. } => Some(source),
             Self::NonUtf8Path { source, .. } => Some(source),
-            Self::Failed { .. } => None,
+            Self::NonZeroExit { .. } => None,
         }
     }
 }
@@ -61,7 +61,7 @@ where
         source,
     })?;
     if !output.status.success() {
-        return Err(GitSourceFilesError::Failed {
+        return Err(GitSourceFilesError::NonZeroExit {
             label: error_label.to_owned(),
             status: output.status,
         });

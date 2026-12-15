@@ -10,16 +10,20 @@ pub enum WorkerRequestCleanupError {
         action: &'static str,
         source: std::io::Error,
     },
-    Failed {
-        reason: String,
-    },
+    Hook(Box<dyn std::error::Error + Send + Sync>),
+}
+
+impl WorkerRequestCleanupError {
+    pub fn hook(error: impl std::error::Error + Send + Sync + 'static) -> Self {
+        Self::Hook(Box::new(error))
+    }
 }
 
 impl fmt::Display for WorkerRequestCleanupError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Io { action, source } => write!(formatter, "{action}: {source}"),
-            Self::Failed { reason } => formatter.write_str(reason),
+            Self::Hook(source) => fmt::Display::fmt(source, formatter),
         }
     }
 }
@@ -28,7 +32,7 @@ impl std::error::Error for WorkerRequestCleanupError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
             Self::Io { source, .. } => Some(source),
-            Self::Failed { .. } => None,
+            Self::Hook(source) => Some(source.as_ref()),
         }
     }
 }
