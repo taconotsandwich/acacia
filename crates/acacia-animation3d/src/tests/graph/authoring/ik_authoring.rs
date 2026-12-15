@@ -174,7 +174,10 @@ fn an_edit_refuses_what_its_field_cannot_hold() {
     let mut chain = node(Keys::NODE_IK_CHAIN);
     let solver = Keys::PROPERTY_SOLVER;
     let refused = |node: &GraphNode, path, value| ik_edit(node, IkEdit::Set { path, value }).expect_err(value);
-    assert_eq!(refused(&chain, solver, "Newton"), IkEditError::InvalidChoice(&["FABRIK", "CCD"]));
+    assert_eq!(
+        refused(&chain, solver, "Newton"),
+        IkEditError::InvalidChoice(&["FABRIK", "CCD"])
+    );
     assert_eq!(
         refused(&chain, Keys::PROPERTY_SOFT_REACH, "fast"),
         IkEditError::InvalidNumber("fast".to_owned())

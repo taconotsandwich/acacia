@@ -131,7 +131,11 @@ fn append_rejects_duplicates_inside_either_producer_before_mutating() {
 
         let error = left.append(right, "managed plugin", "Rust plugin").unwrap_err();
 
-        let expected_id = if duplicate_on_left { "left.Component" } else { "right.Component" };
+        let expected_id = if duplicate_on_left {
+            "left.Component"
+        } else {
+            "right.Component"
+        };
         assert!(
             matches!(
                 &error,

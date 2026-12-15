@@ -218,10 +218,7 @@ fn derived_features_are_validated_after_loading_metadata() {
     );
     write(&package.join("benches/fixture-bench.rs"), "fn main() {}\n");
     let workspace = CargoWorkspace::load(directory.path()).unwrap();
-    for (features, is_duplicate) in [
-        (vec!["missing"], false),
-        (vec!["benchmark", "benchmark"], true),
-    ] {
+    for (features, is_duplicate) in [(vec!["missing"], false), (vec!["benchmark", "benchmark"], true)] {
         let mut workspace = workspace.clone();
         workspace
             .packages

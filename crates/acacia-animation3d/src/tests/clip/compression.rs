@@ -128,9 +128,7 @@ fn per_track_error_overrides_and_diagnostics_are_explicit() {
     );
     settings.bone_tracks.remove("bone_40");
     settings.bone_tracks.insert("bone_1".into(), Default::default());
-    let error = source
-        .compressed(&settings.resolve(&bones).unwrap())
-        .unwrap_err();
+    let error = source.compressed(&settings.resolve(&bones).unwrap()).unwrap_err();
     assert!(
         matches!(error, ClipCompressionError::UnknownTrack(ref track) if track == r#"bone "bone_1""#),
         "{error}"
@@ -218,9 +216,7 @@ fn morph_keys_have_one_reading_and_scoped_overrides_resolve_by_bone_name() {
         matches!(error, ClipCompressionError::UnknownTrack(ref track) if track == r#"morph "Head/smile""#),
         "{error}"
     );
-    let error = settings
-        .resolve(&names(&["Root", "Head", "Head"]))
-        .unwrap_err();
+    let error = settings.resolve(&names(&["Root", "Head", "Head"])).unwrap_err();
     assert!(
         matches!(
             error,
