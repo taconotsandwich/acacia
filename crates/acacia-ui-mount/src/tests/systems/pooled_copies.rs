@@ -481,7 +481,7 @@ fn generation_high_water_mark_survives_pool_drop_on_document_reload() {
     // Reload with a different document: drops the pool and adopts identity using the high-water mark.
     let updated_markup = markup.replace("width: 40px;", "width: 60px;");
     let updated = crate::test_support::document(&updated_markup);
-    replace_canvas_state_document(&mut state, &updated);
+    let _ = replace_canvas_state_document(&mut state, &updated);
     assert!(
         state.generation() > highest_gen,
         "adopted generation {} must exceed highest recycled generation {}",

@@ -23,6 +23,7 @@ acacia-binary = { path = "../acacia-binary", features = ["typed-payload-encoding
 acacia-core = { path = "../acacia-core" }
 acacia-curve = { path = "../acacia-curve" }
 acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std"] }
+acacia-ffi-abi = { path = "../acacia-ffi-abi" }
 acacia-app = { path = "../acacia-app" }
 acacia-events = { path = "../acacia-events", default-features = false, features = ["std", "ecs"] }
 acacia-gpu = { path = "../acacia-gpu", default-features = false }

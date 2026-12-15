@@ -225,6 +225,17 @@ impl<'w> ScriptCtx<'w> {
         self.world_access().resources().borrow::<crate::ui::ListenerTable>()
     }
 
+    #[cfg(feature = "ui")]
+    pub(crate) fn ui_world_ref(&self) -> &'w World {
+        self.world_ref()
+    }
+
+    /// Access the UI presentation surface scoped to `canvas`.
+    #[cfg(feature = "ui")]
+    pub fn ui_presentation(&mut self, canvas: Entity) -> crate::ui::UiPresentation<'_, 'w> {
+        crate::ui::UiPresentation::new(self, canvas)
+    }
+
     pub(crate) fn for_behavior(mut self, cid: ComponentTypeId) -> Self {
         self.self_cid = Some(cid);
         self.behavior_owner = Some(cid);

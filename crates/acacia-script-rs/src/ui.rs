@@ -3,15 +3,19 @@
 use alloc::collections::BTreeMap;
 use alloc::sync::Arc;
 use core::any::Any;
-use core::sync::atomic::{AtomicU64, Ordering};
 
 use acacia_core::__private::sync::Mutex;
 use acacia_ecs::{ComponentTypeId, Entity, Resource, World};
 use acacia_ui_api::{
-    UiDispatchOutcome, UiElementId, UiEventId, UiEventPhase, UiListenerCall, UiListenerHost, UiListenerHostKind,
-    UiListenerHosts, UiListenerId, UiListenerOptions,
+    UiCommandId, UiCommandListener, UiCommandListenerId, UiCommandResultValueData, UiDirectResult, UiDispatchOutcome,
+    UiElementId, UiEventId, UiEventPhase, UiListenerCall, UiListenerHost, UiListenerHostKind, UiListenerHosts,
+    UiListenerId, UiListenerOptions, UiMessage, UiMessageRootKind, UiMessageWriter, UiPresentationCommand,
+    UiPresentationCommandData, UiPresentationCommands as UiCommandBatch,
 };
-use acacia_ui_script::{UiEvent, UiPresentationCommands, ui_script_command_system};
+use acacia_ui_script::{
+    UiEvent, UiPresentationCommands, canvas_owns_element, canvas_owns_listener, execute_presentation_message,
+    ui_script_command_system,
+};
 
 use crate::lifecycle::NativeScriptStates;
 use crate::methods::invoke_instance_callback;
@@ -19,7 +23,6 @@ use crate::registry::records::CallbackStatus;
 use crate::{NativeScriptRegistry, ScriptCtx};
 
 type Callback = dyn Fn(&mut dyn Any, &mut UiEvent<'_>, &mut ScriptCtx<'_>) -> CallbackStatus + Send + Sync;
-static NEXT_LISTENER: AtomicU64 = AtomicU64::new(1);
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) struct ListenerInstance {
@@ -60,26 +63,115 @@ impl UiListener {
             }),
         }
     }
+}
 
-    /// Register this callback and queue its attachment to `element`.
-    pub fn register(
-        self,
-        ctx: &mut ScriptCtx<'_>,
+/// Script-facing UI presentation surface for one mounted canvas.
+pub struct UiPresentation<'a, 'w> {
+    ctx: &'a mut ScriptCtx<'w>,
+    canvas: Entity,
+}
+
+impl<'a, 'w> UiPresentation<'a, 'w> {
+    pub(crate) fn new(ctx: &'a mut ScriptCtx<'w>, canvas: Entity) -> Self {
+        Self { ctx, canvas }
+    }
+
+    /// Register `listener` on `element` when `element` belongs to this canvas.
+    pub fn add_event_listener(
+        &mut self,
         element: UiElementId,
-        event: UiEventId,
+        event_id: UiEventId,
         phase: UiEventPhase,
         options: UiListenerOptions,
+        listener: UiListener,
     ) -> Option<UiListenerId> {
-        if self.instance != ctx.ui_listener_instance() {
+        if listener.instance != self.ctx.ui_listener_instance() {
             return None;
         }
-        let table = Arc::clone(&ctx.ui_listener_table()?.0);
-        let mut commands = ctx.resource_mut::<UiPresentationCommands>()?;
-        let listener = UiListenerId::new(NEXT_LISTENER.fetch_add(1, Ordering::Relaxed));
-        table.lock().insert(listener, self);
-        commands.add_event_listener(element, event, phase, options, UiListenerHostKind::Rust, listener);
-        Some(listener)
+        drop(self.ctx.resource_mut::<UiPresentationCommands>()?);
+        let table = Arc::clone(&self.ctx.ui_listener_table()?.0);
+        let world = self.ctx.ui_world_ref();
+        if !canvas_owns_element(world, self.canvas, element) {
+            return None;
+        }
+        let id = execute_add_listener(world, element, event_id, phase, options)?;
+        table.lock().insert(id, listener);
+        Some(id)
     }
+
+    /// Remove `listener` from `element` when it was registered through this canvas.
+    pub fn remove_event_listener(&mut self, element: UiElementId, listener: UiListenerId) -> bool {
+        let Some(commands) = self.ctx.resource_mut::<UiPresentationCommands>() else {
+            return false;
+        };
+        drop(commands);
+        let Some(table) = self.ctx.ui_listener_table().map(|table| Arc::clone(&table.0)) else {
+            return false;
+        };
+        let world = self.ctx.ui_world_ref();
+        if !canvas_owns_listener(world, self.canvas, element, UiListenerHostKind::Rust, listener) {
+            return false;
+        }
+        let removed = execute_remove_listener(world, element, listener);
+        if removed {
+            table.lock().remove(&listener);
+        }
+        removed
+    }
+}
+
+fn execute_add_listener(
+    world: &World,
+    element: UiElementId,
+    event_id: UiEventId,
+    phase: UiEventPhase,
+    options: UiListenerOptions,
+) -> Option<UiListenerId> {
+    let command = UiPresentationCommand::new(UiPresentationCommandData::AddEventListener(UiCommandListener {
+        command: UiCommandId::new(1),
+        element,
+        listener: UiListenerId::ZERO,
+        event: event_id,
+        phase,
+        host: UiListenerHostKind::Rust,
+        options,
+    }));
+    match execute_single_command(world, command)? {
+        UiCommandResultValueData::Listener(id) if !id.is_zero() => Some(id),
+        _ => None,
+    }
+}
+
+fn execute_remove_listener(world: &World, element: UiElementId, listener: UiListenerId) -> bool {
+    let command = UiPresentationCommand::new(UiPresentationCommandData::RemoveEventListener(UiCommandListenerId {
+        command: UiCommandId::new(1),
+        element,
+        listener,
+        host: UiListenerHostKind::Rust,
+    }));
+    matches!(
+        execute_single_command(world, command),
+        Some(UiCommandResultValueData::Boolean(value)) if value.get()
+    )
+}
+
+fn execute_single_command(world: &World, command: UiPresentationCommand) -> Option<UiCommandResultValueData> {
+    let mut writer = UiMessageWriter::new(UiMessageRootKind::PresentationCommands);
+    let commands = writer.push_list(&[command]).ok()?;
+    let request = writer
+        .finish(&UiCommandBatch {
+            producing_frame: 0,
+            commands,
+        })
+        .ok()?;
+    let response = execute_presentation_message(world, &request).ok()?;
+    let message = UiMessage::parse(&response).ok()?;
+    let root: UiDirectResult = message.root().ok()?;
+    let result = message.element(root.results, 0).ok()?;
+    if result.error.is_present() {
+        return None;
+    }
+    result.value.data().ok()
 }
 
 #[derive(Default)]

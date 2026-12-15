@@ -37,6 +37,9 @@ Package: `acacia-ui`. Zone: runtime.
 
 - `UiActionSink`: capture, target and bubble. Code dispatch freezes the
   path, calls hosts without world borrows and queues events they raise.
+  `UiDocumentStore` mints generational `UiListenerId`s from a shared
+  `acacia_ffi_abi::HandleTable`, retiring slots on removal, `once`
+  dispatch, document replacement and canvas unmount.
 - `MountedUiInstance`: computed styles, `PartStyles` (no taffy nodes), dirty
   flags, layout, control, text and binding state, inline custom-property
   copies, hover chain, commit baselines, last click, selection anchors, and
@@ -121,7 +124,7 @@ Package: `acacia-ui`. Zone: runtime.
 
 - `acacia-ui-api` (`ecs`), `acacia-ui-core`, `acacia-ui-style`, `acacia-ui-layout`,
   `acacia-ui-text`, `acacia-ui-controls`, `acacia-ui-paint`; `acacia-app`, `acacia-ecs`,
-  `acacia-events`, `acacia-window`, `acacia-node`, `acacia-loader`, `acacia-binary`,
+  `acacia-events`, `acacia-ffi-abi`, `acacia-window`, `acacia-node`, `acacia-loader`, `acacia-binary`,
   `acacia-gpu`, `acacia-rhi`, `acacia-api-desc`, `acacia-core`, `acacia-curve`,
   `acacia-value`; `taffy`, `glam`, `postcard`, `serde`, `tracing`, `uuid`, `unicode-bidi`.
 - `dependency_contract` (`runtime_facing_crates_exclude_the_editor`) keeps

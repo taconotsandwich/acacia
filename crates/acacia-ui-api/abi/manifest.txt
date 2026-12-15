@@ -1014,6 +1014,7 @@ enum UiCommandResultValueKind size=4 align=4 repr=u32 lifetime=inline
   variant DocumentInstance = 7
   variant Property = 8
   variant Elements = 9
+  variant Listener = 10
 
 union UiCommandResultValue size=120 align=8 discriminant=UiCommandResultValueKind payload_offset=8 payload_size=112 lifetime=arena
   variant None = 0
@@ -1026,6 +1027,7 @@ union UiCommandResultValue size=120 align=8 discriminant=UiCommandResultValueKin
   variant DocumentInstance = 7 payload=UiDocumentInstanceId
   variant Property = 8 payload=UiPropertyValue
   variant Elements = 9 payload=UiSliceRef element=UiElementId
+  variant Listener = 10 payload=UiListenerId
 
 record UiCommandResult size=144 align=8 lifetime=arena
   field command: UiCommandId offset=0 size=8 align=8 lifetime=inline

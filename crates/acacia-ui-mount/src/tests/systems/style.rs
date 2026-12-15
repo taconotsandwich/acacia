@@ -92,7 +92,7 @@ fn identical_linked_document_replacement_preserves_loaded_state_and_cache() {
     state.pending_css_keys.clear();
     state.geometry_cache.insert(0, NodeGeometry::default());
 
-    replace_canvas_state_document(&mut state, &doc);
+    let _ = replace_canvas_state_document(&mut state, &doc);
 
     assert!(state.geometry_cache.get(0).is_some());
     assert!(state.pending_css_keys.is_empty());

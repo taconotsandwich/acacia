@@ -24,24 +24,24 @@ fn resolve_cue_for_action(
     view: MountedDom<'_>,
     dom: &DomTree,
     node: u32,
-    event: UiEventId,
+    event_id: UiEventId,
     phase: UiEventPhase,
 ) -> Option<(u32, AudioCueSource, f32)> {
-    if let Some((source, volume)) = view.audio_cue(node, event, phase) {
+    if let Some((source, volume)) = view.audio_cue(node, event_id, phase) {
         return Some((node, source, volume));
     }
-    if !event.bubbles(phase) {
+    if !event_id.bubbles(phase) {
         return None;
     }
     let mut current = node;
     while (current as usize) < dom.nodes.len() {
-        if dom.nodes[current as usize].stop_events.contains(event, phase) {
+        if dom.nodes[current as usize].stop_events.contains(event_id, phase) {
             break;
         }
         let Some(parent) = dom.nodes[current as usize].parent else {
             break;
         };
-        if let Some((source, volume)) = view.audio_cue(parent, event, phase) {
+        if let Some((source, volume)) = view.audio_cue(parent, event_id, phase) {
             return Some((parent, source, volume));
         }
         current = parent;

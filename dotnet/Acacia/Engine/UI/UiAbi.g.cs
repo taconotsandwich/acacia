@@ -1439,6 +1439,7 @@ internal static class UiAbi
         internal const uint DocumentInstance = 7;
         internal const uint Property = 8;
         internal const uint Elements = 9;
+        internal const uint Listener = 10;
     }
     internal static class UiCommandResultValue
     {
@@ -1455,6 +1456,7 @@ internal static class UiAbi
         internal const uint DocumentInstance = 7;
         internal const uint Property = 8;
         internal const uint Elements = 9;
+        internal const uint Listener = 10;
     }
     internal static class UiCommandResult
     {

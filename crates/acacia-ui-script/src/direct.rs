@@ -2,17 +2,40 @@ use super::{
     apply::apply_commands,
     arena::{UiMessageArena, arena_slice},
 };
+use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_events::EngineEventQueue;
 use acacia_ui_api::{
-    AbiError, AbiType, UiCommandResult, UiCommandResultValue, UiCommandResultValueData, UiDirectResult, UiMessage,
-    UiMessageRootKind, UiMessageWriter, UiPropertyValue, UiPropertyValueData, UiRange, UiSliceRef,
+    AbiError, AbiType, UiCommandResult, UiCommandResultValue, UiCommandResultValueData, UiDirectResult, UiElementId,
+    UiListenerHostKind, UiListenerId, UiMessage, UiMessageRootKind, UiMessageWriter, UiPropertyValue,
+    UiPropertyValueData, UiRange, UiSliceRef,
 };
 use acacia_ui_mount::{
     UiDocumentStore,
     action_events::{UiActionSink, rewrite_key, rewrite_keys, rewrite_str, rewrite_value},
+    presentation::element_owner,
     systems::mount::routing_order,
 };
+
+/// Whether `element` is a live element mounted on `canvas`.
+pub fn canvas_owns_element(world: &World, canvas: Entity, element: UiElementId) -> bool {
+    world
+        .get_resource::<UiDocumentStore>()
+        .is_some_and(|store| store.contains(canvas) && element_owner(&store, element) == Ok(canvas))
+}
+
+/// Whether `listener` is a live handle registered on `canvas` and `element` for `host`.
+pub fn canvas_owns_listener(
+    world: &World,
+    canvas: Entity,
+    element: UiElementId,
+    host: UiListenerHostKind,
+    listener: UiListenerId,
+) -> bool {
+    world
+        .get_resource::<UiDocumentStore>()
+        .is_some_and(|store| store.owns_listener(canvas, element, host, listener))
+}
 
 /// Execute one validated batch exactly once and return its owned canonical result message.
 pub fn execute_presentation_message(world: &World, input: &[u8]) -> Result<Vec<u8>, AbiError> {

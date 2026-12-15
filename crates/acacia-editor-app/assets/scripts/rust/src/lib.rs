@@ -167,7 +167,7 @@ impl Update for EditorShell {
             .get("game-input")
             .filter(|element| found.contains(element))
         {
-            viewport::listen_for_game_keys(cx, game_input);
+            viewport::listen_for_game_keys(cx, canvas, game_input);
         }
         let dock_bounds = self.current_dock_bounds(cx);
         let mut settled = dock_bounds.is_some();

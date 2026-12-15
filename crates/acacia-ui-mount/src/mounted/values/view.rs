@@ -249,15 +249,15 @@ impl<'a> MountedDom<'a> {
         self.nodes[idx as usize].computed_style.material.clone()
     }
 
-    /// Effective declarative audio cue `(source, volume)` for `(event, phase)` on
+    /// Effective declarative audio cue `(source, volume)` for `(event_id, phase)` on
     /// element `idx`, resolved from CSS `-acacia-audio-cue-*`.
-    pub fn audio_cue(self, idx: u32, event: UiEventId, phase: UiEventPhase) -> Option<(AudioCueSource, f32)> {
-        node_audio_cue(&self.nodes[idx as usize], event, phase)
+    pub fn audio_cue(self, idx: u32, event_id: UiEventId, phase: UiEventPhase) -> Option<(AudioCueSource, f32)> {
+        node_audio_cue(&self.nodes[idx as usize], event_id, phase)
     }
 
-    /// Whether element `idx` defines any non-none audio cue for `event` across any phase.
-    pub fn has_audio_cue_for_event(self, idx: u32, event: UiEventId) -> bool {
-        self.nodes[idx as usize].computed_style.audio_cues.has_event(event)
+    /// Whether element `idx` defines any non-none audio cue for `event_id` across any phase.
+    pub fn has_audio_cue_for_event(self, idx: u32, event_id: UiEventId) -> bool {
+        self.nodes[idx as usize].computed_style.audio_cues.has_event(event_id)
     }
 }
 
@@ -293,11 +293,11 @@ pub(crate) fn format_inline_style(decls: &[Declaration]) -> String {
 
 pub(crate) fn node_audio_cue(
     node: &MountedNode,
-    event: UiEventId,
+    event_id: UiEventId,
     phase: UiEventPhase,
 ) -> Option<(AudioCueSource, f32)> {
     node.computed_style
         .audio_cues
-        .effective_cue(event, phase)
+        .effective_cue(event_id, phase)
         .map(|(source, volume)| (source.clone(), volume))
 }

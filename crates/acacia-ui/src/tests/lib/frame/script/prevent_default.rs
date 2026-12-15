@@ -58,7 +58,6 @@ fn a_listener_can_roll_back_checkbox_activation_in_the_release_frame() {
             UiEventPhase::End,
             UiListenerOptions { capture: false.into(), passive: false.into(), once: true.into() },
             UiListenerHostKind::Rust,
-            UiListenerId::new(1),
         ));
         pointer_on_box(&mut world, true);
         frame(&mut world);
@@ -117,14 +116,14 @@ fn listener_mutations_are_visible_before_queued_focus_dispatch() {
     let mut hosts = UiListenerHosts::default();
     hosts.set(UiListenerHostKind::Rust, React { input, modal, seen: seen.clone() });
     world.insert_resource(hosts);
-    for (id, element, event, phase) in [
-        (1, button, UiEventId::Click, UiEventPhase::End),
-        (2, input, UiEventId::Focus, UiEventPhase::Start),
+    for (element, event, phase) in [
+        (button, UiEventId::Click, UiEventPhase::End),
+        (input, UiEventId::Focus, UiEventPhase::Start),
     ] {
         queue(&mut world, |commands| commands.add_event_listener(
             element, event, phase,
             UiListenerOptions { capture: false.into(), passive: false.into(), once: true.into() },
-            UiListenerHostKind::Rust, UiListenerId::new(id),
+            UiListenerHostKind::Rust,
         ));
     }
     pointer_on_box(&mut world, true);
@@ -156,7 +155,7 @@ fn a_listener_can_despawn_the_canvas_before_a_click_default() {
     queue(&mut world, |commands| commands.add_event_listener(
         button, UiEventId::Click, UiEventPhase::End,
         UiListenerOptions { capture: false.into(), passive: false.into(), once: true.into() },
-        UiListenerHostKind::Rust, UiListenerId::new(1),
+        UiListenerHostKind::Rust,
     ));
     pointer_on_box(&mut world, true);
     frame(&mut world);

@@ -430,28 +430,102 @@ fn a_window_focus_command_reaches_a_mounted_canvas_before_its_host() {
 
 #[test]
 fn the_command_pass_can_register_and_remove_a_listener() {
-    use acacia_ui_api::{UiListenerHostKind, UiListenerId, UiListenerOptions};
+    use acacia_ui_api::{UiListenerHostKind, UiListenerOptions};
     use acacia_ui_mount::action_events::has_listener;
 
     let (mut world, canvas) = world(CONTROLS);
     let go = element(&world, canvas, "go");
     let event = UiEventId::Click.at(UiEventPhase::End);
-    let listener = UiListenerId::new(7);
     let attached = |world: &World| {
         let store = world.resource::<UiDocumentStore>();
         let state = store.get(canvas).unwrap();
         has_listener(state, state.resolve(go).unwrap(), event)
     };
-    queue(&mut world, |commands| commands.add_event_listener(
+    let added = queue(&mut world, |commands| commands.add_event_listener(
         go, event.id, event.phase,
         UiListenerOptions { capture: false.into(), passive: false.into(), once: false.into() },
-        UiListenerHostKind::Rust, listener,
+        UiListenerHostKind::Rust,
     ));
     frame(&mut world);
+    let UiCommandResultValueData::Listener(listener) = served(&world, added) else {
+        panic!("AddEventListener must answer with the engine-minted UiListenerId");
+    };
+    assert!(!listener.is_zero());
     assert!(attached(&world));
 
     let removed = queue(&mut world, |commands| commands.remove_event_listener(go, UiListenerHostKind::Rust, listener));
     frame(&mut world);
     assert!(matches!(served(&world, removed), UiCommandResultValueData::Boolean(value) if value.get()));
     assert!(!attached(&world));
+
+    let removed_again = queue(&mut world, |commands| {
+        commands.remove_event_listener(go, UiListenerHostKind::Rust, listener)
+    });
+    frame(&mut world);
+    assert!(matches!(
+        served(&world, removed_again),
+        UiCommandResultValueData::Boolean(value) if !value.get()
+    ));
+}
+
+#[test]
+fn canvas_ownership_helpers_distinguish_canvases_elements_and_hosts() {
+    use acacia_ui_api::{UiListenerHostKind, UiListenerOptions};
+
+    let (mut world, first) = world(CONTROLS);
+    let second = add_canvas(&mut world, CONTROLS, PRIMARY_WINDOW_ID, 1);
+    frame(&mut world);
+    let go_first = element(&world, first, "go");
+    let go_second = element(&world, second, "go");
+
+    assert!(crate::canvas_owns_element(&world, first, go_first));
+    assert!(!crate::canvas_owns_element(&world, second, go_first));
+    assert!(crate::canvas_owns_element(&world, second, go_second));
+    assert!(!crate::canvas_owns_element(&world, first, go_second));
+
+    let added = queue(&mut world, |commands| {
+        commands.add_event_listener(
+            go_first,
+            UiEventId::Click,
+            UiEventPhase::End,
+            UiListenerOptions {
+                capture: false.into(),
+                passive: false.into(),
+                once: false.into(),
+            },
+            UiListenerHostKind::Rust,
+        )
+    });
+    frame(&mut world);
+    let UiCommandResultValueData::Listener(listener) = served(&world, added) else {
+        panic!("AddEventListener must answer with UiListenerId");
+    };
+    assert!(crate::canvas_owns_listener(
+        &world,
+        first,
+        go_first,
+        UiListenerHostKind::Rust,
+        listener
+    ));
+    assert!(!crate::canvas_owns_listener(
+        &world,
+        second,
+        go_first,
+        UiListenerHostKind::Rust,
+        listener
+    ));
+    assert!(!crate::canvas_owns_listener(
+        &world,
+        first,
+        go_second,
+        UiListenerHostKind::Rust,
+        listener
+    ));
+    assert!(!crate::canvas_owns_listener(
+        &world,
+        first,
+        go_first,
+        UiListenerHostKind::Managed,
+        listener
+    ));
 }

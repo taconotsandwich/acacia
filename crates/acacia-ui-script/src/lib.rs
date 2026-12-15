@@ -31,7 +31,9 @@ mod project;
 mod proxy;
 mod query;
 mod rows;
-pub use direct::{apply_presentation_messages, execute_presentation_message};
+pub use direct::{
+    apply_presentation_messages, canvas_owns_element, canvas_owns_listener, execute_presentation_message,
+};
 pub use proxy::{
     UiPresentationForward, UiPresentationForwarder, UiPresentationProxy, UiPresentationProxyBinding, UiProxyError,
 };

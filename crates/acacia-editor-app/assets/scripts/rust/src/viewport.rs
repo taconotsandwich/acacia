@@ -1,3 +1,4 @@
+use acacia_core::Entity;
 use acacia_editor::dock::controller::DockWindow;
 use acacia_editor_host::{input_focus::InputContext, session_thread::SessionHandle};
 use acacia_script_rs::{ScriptCtx, ui::UiListener};
@@ -15,9 +16,9 @@ mod pointer;
 mod text_input;
 pub(crate) mod toolbar;
 
-pub(crate) fn listen_for_game_keys(ctx: &mut ScriptCtx<'_>, element: UiElementId) {
-    let _ = UiListener::method(ctx, prevent_game_key_default).register(
-        ctx,
+pub(crate) fn listen_for_game_keys(ctx: &mut ScriptCtx<'_>, canvas: Entity, element: UiElementId) {
+    let listener = UiListener::method(ctx, prevent_game_key_default);
+    let _ = ctx.ui_presentation(canvas).add_event_listener(
         element,
         UiEventId::Key,
         UiEventPhase::Start,
@@ -26,6 +27,7 @@ pub(crate) fn listen_for_game_keys(ctx: &mut ScriptCtx<'_>, element: UiElementId
             passive: false.into(),
             once: false.into(),
         },
+        listener,
     );
 }
 

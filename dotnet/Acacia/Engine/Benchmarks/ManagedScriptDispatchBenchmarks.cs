@@ -19,7 +19,8 @@ public class ManagedScriptDispatchBenchmarks
         ScriptOwnerCache.EvictAll();
         _small = DispatchFixture.Create(1_024, sampleSeed);
         _large = DispatchFixture.Create(8_192, sampleSeed);
-        _listener = UiPresentation.RegisterListener(static evt => evt.PreventDefault(), static _ => true)!.Value;
+        _listener = new UiListenerId(1);
+        UiPresentation.RegisterListenerForTests(_listener, static evt => evt.PreventDefault());
         _ui = DispatchFixture.CreateUi(_listener);
         if (_ui.DispatchUi() != 1)
             throw new InvalidOperationException("The benchmark listener must cancel its click.");
