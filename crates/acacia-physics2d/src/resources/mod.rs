@@ -10,4 +10,4 @@ pub use config::{PhysicsConfig2D, SimulationMode2D};
 pub use force_buffer::{ForceBuffer2D, ForceEntry2D};
 pub use parent_transform_cache::PhysicsParentTransformCache2D;
 pub use routing_cache::PhysicsRoutingCache2D;
-pub use world::{PhysicsBackendFactory2D, PhysicsWorld2D, PhysicsWorlds2D, register_physics2d_inspection};
+pub use world::{PhysicsBackendFactory2D, PhysicsWorld2D, PhysicsWorlds2D, register_physics_2d_inspection};

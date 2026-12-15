@@ -20,7 +20,7 @@ type WritebackQuery<'w> = Query<
     Active,
 >;
 
-pub fn physics_writeback(
+pub fn physics_writeback_3d(
     mut query: WritebackQuery<'_>,
     physics_world: Res<PhysicsWorld3D>,
     parent_transforms: Res<PhysicsParentTransformCache3D>,
@@ -84,7 +84,7 @@ pub fn physics_writeback(
         }
 
         // Update WorldTransform3D with the world-space position from
-        // Rapier so that physics_sync sees the current position.
+        // Rapier so that physics_sync_3d sees the current position.
         global_transform.position = world_pos;
         global_transform.rotation = world_rot;
         transform.position = local_pos;

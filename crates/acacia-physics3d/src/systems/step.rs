@@ -4,7 +4,7 @@ use acacia_physics_core::inspection::{PhysicsDimension, PhysicsInspectionState, 
 
 use crate::resources::{ForceBuffer3D, PhysicsConfig3D, PhysicsWorld3D};
 
-pub fn physics_step(
+pub fn physics_step_3d(
     mut physics_world: ResMut<PhysicsWorld3D>,
     config: Res<PhysicsConfig3D>,
     mut force_buffer: ResMut<ForceBuffer3D>,

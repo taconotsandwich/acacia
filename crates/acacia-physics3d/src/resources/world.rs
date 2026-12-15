@@ -434,7 +434,7 @@ impl PhysicsWorld3D {
 impl Resource for PhysicsWorld3D {}
 
 /// Registers the 3D physics reader in [`acacia_physics_core::inspection::PhysicsInspectionState`].
-pub fn register_physics3d_inspection(world: &mut World) {
+pub fn register_physics_3d_inspection(world: &mut World) {
     configure_physics_inspection(world, |state| {
         state.register_3d(std::sync::Arc::new(|world, step| {
             world

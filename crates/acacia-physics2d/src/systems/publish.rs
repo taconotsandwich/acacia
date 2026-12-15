@@ -102,7 +102,7 @@ pub fn physics_publish_events_2d(
     }
 }
 
-/// `&mut World` variant for `App::physics2d_simulate(dt)`. Drains every
+/// `&mut World` variant for `App::physics_2d_simulate(dt)`. Drains every
 /// world's pending events and publishes via `World::send_event`. Without
 /// this, Script-mode users would never see events reach `EventReader<>`.
 pub fn publish_2d_exclusive(world: &mut World) {

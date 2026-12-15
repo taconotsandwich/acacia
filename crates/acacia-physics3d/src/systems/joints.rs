@@ -9,7 +9,7 @@ use crate::resources::{PhysicsConfig3D, PhysicsWorld3D};
 /// Insert active joints that are missing from the simulation and take out
 /// joints that were disabled or left the active set. A re-enabled joint is
 /// missing again, so the same pass puts it back.
-pub fn joint_sync(
+pub fn joint_sync_3d(
     query: Query<(Entity, &Joint3D), Active>,
     deactivated: Query<Entity, IncludeInactive, Deactivated<Joint3D>>,
     mut physics_world: ResMut<PhysicsWorld3D>,
@@ -28,7 +28,7 @@ pub fn joint_sync(
 
 /// Check joint constraint forces after each physics step and break joints
 /// that exceed their force/torque thresholds.
-pub fn joint_break_check(
+pub fn joint_break_check_3d(
     mut query: Query<(Entity, &mut Joint3D), Active>,
     mut physics_world: ResMut<PhysicsWorld3D>,
     config: Res<PhysicsConfig3D>,

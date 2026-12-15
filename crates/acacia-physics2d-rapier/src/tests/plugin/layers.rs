@@ -113,7 +113,7 @@ fn zero_membership_never_contacts() {
 // Silence unused-import warnings for the trait-imported-for-tests pattern.
 #[allow(dead_code)]
 fn _ext_compile_check(app: &mut App, _: PhysicsHit2D, _: OverlapHit2D) {
-    let _ = app.physics2d_raycast(
+    let _ = app.physics_2d_raycast(
         WorldId2D(0),
         Vec2::ZERO,
         Vec2::X,
@@ -130,7 +130,7 @@ fn exclusive_simulate_uses_collider_filters() {
     let a = spawn_filtered_body_2d(&mut app, Vec2::ZERO, 2, 4);
     let b = spawn_filtered_body_2d(&mut app, Vec2::new(0.1, 0.0), 4, 0);
     for _ in 0..10 {
-        app.physics2d_simulate(0.016);
+        app.physics_2d_simulate(0.016);
         assert!(!pair_in_contact_2d(&app, a, b));
     }
 }

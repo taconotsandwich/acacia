@@ -38,7 +38,7 @@ fn make_global(pos: Vec3) -> WorldTransform3D {
 }
 
 /// Register a live physics body for `e` from neutral components -- the same
-/// path `physics_sync` uses -- so these tests never touch rapier types.
+/// path `physics_sync_3d` uses -- so these tests never touch rapier types.
 fn sync_body(
     world: &mut World,
     e: acacia_core::Entity,

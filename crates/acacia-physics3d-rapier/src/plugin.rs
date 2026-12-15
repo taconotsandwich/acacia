@@ -7,10 +7,10 @@ use acacia_physics3d::systems::cache_parent_transforms;
 use acacia_physics3d::{
     CharacterController3D, CharacterMotionBuffer3D, Collider3D, ColliderProps3D, CollisionEvent3D, DebugDrawBuffer3D,
     ForceBuffer3D, Joint3D, JointBrokenEvent3D, PhysicsConfig3D, PhysicsDebugConfig3D, PhysicsWorld3D, Rigidbody3D,
-    TriggerEvent3D, character_clear_deactivated, character_move, joint_break_check, joint_sync, physics_cleanup,
-    physics_debug_draw, physics_publish_events_3d, physics_step, physics_sync, physics_writeback,
-    register_character_controller_descriptor, register_collider_descriptor, register_collider_props_descriptor,
-    register_physics3d_inspection, register_rigidbody_descriptor,
+    TriggerEvent3D, character_clear_deactivated_3d, character_move_3d, joint_break_check_3d, joint_sync_3d,
+    physics_cleanup_3d, physics_debug_draw, physics_publish_events_3d, physics_step_3d, physics_sync_3d,
+    physics_writeback_3d, register_character_controller_descriptor, register_collider_descriptor,
+    register_collider_props_descriptor, register_physics_3d_inspection, register_rigidbody_descriptor,
 };
 
 use crate::backend::RapierBackend3D;
@@ -52,36 +52,36 @@ impl Plugin for PhysicsPlugin3D {
         app.add_resource(CharacterMotionBuffer3D::new());
         app.add_resource(DebugDrawBuffer3D::new());
         app.add_resource(PhysicsDebugConfig3D::default());
-        register_physics3d_inspection(&mut app.world);
+        register_physics_3d_inspection(&mut app.world);
 
         app.add_event::<CollisionEvent3D>();
         app.add_event::<TriggerEvent3D>();
         app.add_event::<JointBrokenEvent3D>();
 
         app.schedule
-            .add_system_to_set(Phase::FixedUpdate, "PhysicsCleanup3D", physics_cleanup);
+            .add_system_to_set(Phase::FixedUpdate, "PhysicsCleanup3D", physics_cleanup_3d);
         app.schedule
-            .add_system_to_set(Phase::FixedUpdate, "PhysicsSync3D", physics_sync);
+            .add_system_to_set(Phase::FixedUpdate, "PhysicsSync3D", physics_sync_3d);
         app.schedule
-            .add_system_to_set(Phase::FixedUpdate, "PhysicsSync3D", joint_sync);
+            .add_system_to_set(Phase::FixedUpdate, "PhysicsSync3D", joint_sync_3d);
         app.schedule
-            .add_system_to_set(Phase::FixedUpdate, "PhysicsStep3D", physics_step);
+            .add_system_to_set(Phase::FixedUpdate, "PhysicsStep3D", physics_step_3d);
         app.schedule
-            .add_system_to_set(Phase::FixedUpdate, "PhysicsJointBreak3D", joint_break_check);
+            .add_system_to_set(Phase::FixedUpdate, "PhysicsJointBreak3D", joint_break_check_3d);
         app.schedule.add_system_to_set(
             Phase::FixedUpdate,
             "PhysicsParentTransformCache3D",
             cache_parent_transforms,
         );
         app.schedule
-            .add_system_to_set(Phase::FixedUpdate, "PhysicsWriteback3D", physics_writeback);
+            .add_system_to_set(Phase::FixedUpdate, "PhysicsWriteback3D", physics_writeback_3d);
         app.schedule
             .add_system_to_set(Phase::FixedUpdate, "PhysicsPublishEvents3D", physics_publish_events_3d);
 
         app.schedule
-            .add_system_to_set(Phase::Update, "CharacterMove", character_move);
+            .add_system_to_set(Phase::Update, "CharacterMove", character_move_3d);
         app.schedule
-            .add_system_to_set(Phase::Update, "CharacterMove", character_clear_deactivated);
+            .add_system_to_set(Phase::Update, "CharacterMove", character_clear_deactivated_3d);
 
         app.schedule
             .add_system_to_set(Phase::PreRender, "PhysicsDebugDraw3D", physics_debug_draw);

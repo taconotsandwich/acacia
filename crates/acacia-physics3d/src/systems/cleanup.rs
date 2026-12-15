@@ -11,7 +11,7 @@ use crate::resources::PhysicsWorld3D;
 /// by bare colliders alive, removes bodies whose ECS physics entity is no
 /// longer active, and takes out colliders that were disabled or left the
 /// active set so they stop colliding while the body stays.
-pub fn physics_cleanup(
+pub fn physics_cleanup_3d(
     bodies: Query<(Entity, &Rigidbody3D), Active>,
     bare_colliders: Query<(Entity, &Collider3D), Active, Without<Rigidbody3D>>,
     deactivated_colliders: Query<Entity, IncludeInactive, Deactivated<Collider3D>>,

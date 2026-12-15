@@ -72,7 +72,7 @@ pub fn resolve_motion(
     resolve_character_motion(controller, start_position, motion, &WorldQuery3D(physics_world), None)
 }
 
-pub fn character_move(
+pub fn character_move_3d(
     mut query: Query<'_, (Entity, &'static mut CharacterController3D, &'static mut Transform3D), Active>,
     mut motion_buffer: ResMut<CharacterMotionBuffer3D>,
     physics_world: ResMut<PhysicsWorld3D>,
@@ -97,7 +97,7 @@ pub fn character_move(
 }
 
 /// Reset transient state on controllers that became inactive.
-pub fn character_clear_deactivated(
+pub fn character_clear_deactivated_3d(
     mut controllers: Query<'_, &'static mut CharacterController3D, IncludeInactive, Deactivated<CharacterController3D>>,
 ) {
     for (_, controller) in controllers.iter_mut() {

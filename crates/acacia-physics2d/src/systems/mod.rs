@@ -1,5 +1,5 @@
 //! Schedule-driven systems plus their `&mut World` "exclusive" variants used
-//! by `App::physics2d_simulate`.
+//! by `App::physics_2d_simulate`.
 
 pub mod character;
 pub mod cleanup;

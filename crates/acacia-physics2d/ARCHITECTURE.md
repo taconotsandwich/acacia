@@ -25,7 +25,7 @@ Package: `acacia-physics2d`. Zone: runtime.
 | `components` | `Rigidbody2D` and `WorldId2D`, `Collider2D` (Circle, Box, Capsule, Polygon, Edge), `ColliderProps2D`, `Joint2D`, `CharacterController2D`, `Interpolation2D`, `PrevGlobalTransform2D` |
 | `events` | `CollisionEvent2D`, `TriggerEvent2D`, `JointBreakEvent2D`, `ContactPoint2D` |
 | `queries` | `PhysicsQuery2D`, `QueryShape2D`, `QueryTriggerMode2D`, `PhysicsHit2D`, `OverlapHit2D` |
-| `resources` | `PhysicsWorld2D`, `PhysicsWorlds2D`, `PhysicsBackendFactory2D`, `PhysicsConfig2D`, `ForceBuffer2D`, `PhysicsRoutingCache2D`, `PhysicsParentTransformCache2D`, `register_physics2d_inspection` |
+| `resources` | `PhysicsWorld2D`, `PhysicsWorlds2D`, `PhysicsBackendFactory2D`, `PhysicsConfig2D`, `ForceBuffer2D`, `PhysicsRoutingCache2D`, `PhysicsParentTransformCache2D`, `register_physics_2d_inspection` |
 | `systems` | cleanup, sync (scheduled and exclusive), step, joints, writeback, publish, character |
 | `app_ext` | `AppPhysicsExt2D` (script-driven stepping) and `AppQueriesExt2D` (queries by world id) |
 | `node_descriptors` | `register_rigidbody_descriptor_2d` and the collider, collider-props and character-controller descriptors |
@@ -66,7 +66,7 @@ Package: `acacia-physics2d`. Zone: runtime.
    events and, when the resource exists, the `EngineEventQueue`.
 
 In `SimulationMode2D::Script`, `physics_step_2d` does nothing; the game
-calls `physics2d_simulate`, which runs the exclusive cleanup, sync,
+calls `physics_2d_simulate`, which runs the exclusive cleanup, sync,
 force routing, step, writeback and publish once at the given dt.
 
 ## Invariants and decisions
@@ -75,7 +75,7 @@ force routing, step, writeback and publish once at the given dt.
    and never depends on an engine.
 2. There is no default backend. Worlds exist only through a factory, so a
    build without a backend crate cannot step.
-3. `physics2d_simulate` warns and does nothing unless the mode is Script,
+3. `physics_2d_simulate` warns and does nothing unless the mode is Script,
    so a world is never stepped twice in one tick.
 4. A joint lives in its bodies' world; a joint whose bodies sit in two
    worlds is skipped with a warning. A broken joint's constraint is
