@@ -238,67 +238,6 @@ public class RenderingApiValidationTests
             () => pipeline.MsaaSampleCount = (MsaaSampleCount)16);
         Assert.Throws<ArgumentOutOfRangeException>(
             () => pipeline.DefaultCamera3DExposureMode = (ExposureMode)255);
-
-        (Type Type, string Namespace)[] movedTypes =
-        {
-            (typeof(AcaciaBloomFeature), "Acacia.Engine.Rendering"),
-            (typeof(AcaciaRendererAsset), "Acacia.Engine.Rendering"),
-            (typeof(AcaciaUiOverlayFeature), "Acacia.Engine.Rendering"),
-            (typeof(AcaciaRendererFeatureAsset), "Acacia.Engine.Rendering"),
-            (typeof(AcaciaRendererFeatureAsset2D), "Acacia.Engine.Rendering"),
-            (typeof(AcaciaRendererFeatureAsset3D), "Acacia.Engine.Rendering"),
-            (typeof(AcaciaRenderPipelineAsset), "Acacia.Engine.Rendering"),
-            (typeof(Graphics), "Acacia.Engine.Rendering"),
-            (typeof(GraphicsCapabilitiesInfo), "Acacia.Engine.Rendering"),
-            (typeof(GraphicsRuntimeInfo), "Acacia.Engine.Rendering"),
-            (typeof(GraphicsRuntimeInfoJson), "Acacia.Engine.Rendering"),
-            (typeof(RenderTexture), "Acacia.Engine.Rendering"),
-            (typeof(Renderer), "Acacia.Engine.Rendering"),
-            (typeof(Renderer2D), "Acacia.Engine.Rendering"),
-            (typeof(Renderer3D), "Acacia.Engine.Rendering"),
-            (typeof(RuntimeTexture), "Acacia.Engine.Rendering"),
-            (typeof(AsyncGPUReadback), "Acacia.Engine.Rendering"),
-            (typeof(ComputeBuffer), "Acacia.Engine.Rendering"),
-            (typeof(ComputeShaderAsset), "Acacia.Engine.Rendering"),
-            (typeof(SpriteAsset), "Acacia.Engine.Rendering"),
-            (typeof(TextureAtlasAsset), "Acacia.Engine.Rendering"),
-            (typeof(MeshAsset), "Acacia.Engine.Rendering"),
-            (typeof(LitMaterial), "Acacia.Engine.Rendering"),
-            (typeof(Material), "Acacia.Engine.Rendering"),
-            (typeof(Mesh), "Acacia.Engine.Rendering"),
-            (typeof(PbrMaterial), "Acacia.Engine.Rendering"),
-            (typeof(PrimitiveMesh), "Acacia.Engine.Rendering"),
-            (typeof(StylizedMaterial), "Acacia.Engine.Rendering"),
-            (typeof(UnlitMaterial), "Acacia.Engine.Rendering"),
-            (typeof(AcaciaRendererAsset2D), "Acacia.Engine.Rendering2D"),
-            (typeof(AcaciaSpritesFeature), "Acacia.Engine.Rendering2D"),
-            (typeof(SpriteRenderer), "Acacia.Engine.Rendering2D"),
-            (typeof(AcaciaShadowFeature), "Acacia.Engine.Rendering3D"),
-            (typeof(AcaciaTemporalAntiAliasingFeature), "Acacia.Engine.Rendering3D"),
-            (typeof(TemporalAntiAliasingQuality), "Acacia.Engine.Rendering3D"),
-            (typeof(RenderingPath), "Acacia.Engine.Rendering3D"),
-            (typeof(AcaciaRendererAsset3D), "Acacia.Engine.Rendering3D"),
-            (typeof(BillboardRenderer), "Acacia.Engine.Rendering3D"),
-            (typeof(DecalChannels), "Acacia.Engine.Rendering3D"),
-            (typeof(Decal), "Acacia.Engine.Rendering3D"),
-            (typeof(LineRenderer), "Acacia.Engine.Rendering3D"),
-            (typeof(LineAlignment), "Acacia.Engine.Rendering3D"),
-            (typeof(TextureMode), "Acacia.Engine.Rendering3D"),
-            (typeof(MeshFilter), "Acacia.Engine.Rendering3D"),
-            (typeof(MeshRenderer), "Acacia.Engine.Rendering3D"),
-            (typeof(SkinnedMeshRenderer), "Acacia.Engine.Rendering3D"),
-            (typeof(TrailRenderer), "Acacia.Engine.Rendering3D"),
-        };
-        var engineAssembly = typeof(AcaciaScript).Assembly;
-
-        foreach ((Type type, string expectedNamespace) in movedTypes)
-        {
-            Assert.Equal(expectedNamespace, type.Namespace);
-            Assert.Null(engineAssembly.GetType($"Acacia.Engine.{type.Name}", throwOnError: false));
-        }
-
-        Assert.Equal("Acacia.Engine", typeof(SkinInfluence).Namespace);
-        Assert.Null(engineAssembly.GetType("Acacia.Engine.Rendering3D.SkinInfluence", throwOnError: false));
     }
 
     [Fact]

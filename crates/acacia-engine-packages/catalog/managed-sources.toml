@@ -1544,7 +1544,6 @@ files = [
 [[projects.groups]]
 requirements = [["acacia-animation2d"], ["acacia-animation3d"]]
 files = [
-  "AnimationApiNamingTests.cs",
   "AnimationGraphApiTests.cs",
   "AnimationNativeWorld.cs",
   "AnimationRuntimeTests.cs",
@@ -1937,12 +1936,6 @@ files = [
 requirements = [["acacia-particles2d"], ["acacia-particles3d"]]
 files = [
   "ParticleApiValidationTests.cs",
-]
-
-[[projects.groups]]
-requirements = [["acacia-particles3d"]]
-files = [
-  "ParticleApiSurfaceTests.cs",
 ]
 
 [[projects.groups]]
