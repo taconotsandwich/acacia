@@ -8,7 +8,10 @@ fn raycast_hit_construction() {
         normal: Vec3::Y,
         distance: 5.0,
     };
+    let copied = hit;
+    assert_eq!(hit, copied);
     assert_eq!(hit.distance, 5.0);
+    assert_ne!(hit, PhysicsHit3D { distance: 6.0, ..hit });
 }
 
 #[test]

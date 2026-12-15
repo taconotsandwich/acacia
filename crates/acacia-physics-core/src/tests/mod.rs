@@ -169,7 +169,7 @@ impl CharacterWorldQuery<Vec2> for MockFloorWorld {
         &self,
         shape: &CharacterShape<Vec2>,
         origin: Vec2,
-        dir: Vec2,
+        direction: Vec2,
         max_distance: f32,
         _: u32,
         _: Option<Entity>,
@@ -178,7 +178,7 @@ impl CharacterWorldQuery<Vec2> for MockFloorWorld {
             CharacterShape::Capsule { half_height, radius } => half_height + radius,
             CharacterShape::Box { half_extents } => half_extents.y,
         };
-        if dir.y < -0.5 {
+        if direction.y < -0.5 {
             let bottom = origin.y - half_ext_y;
             let dist = bottom - self.floor_top;
             if dist >= 0.0 && dist <= max_distance {

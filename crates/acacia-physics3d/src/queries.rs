@@ -21,7 +21,7 @@ pub struct PhysicsQueryFilter3D {
 }
 
 /// Result of a spatial query (raycast, shapecast, etc.).
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct PhysicsHit3D {
     pub entity: Entity,
     pub point: Vec3,
