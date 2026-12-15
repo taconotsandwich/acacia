@@ -71,7 +71,7 @@ Package: none. Zone: tooling.
    owner. Callers treat `None` as not up yet and try again on a later
    update.
 8. `EditorHandles` draws in the editor theme's viewport colors, the same
-   values as `dotnet/Acacia/Editor/Handles.cs`: the axis colors and the
+   values as `dotnet/Acacia/Editor/Viewports/EditorHandles.cs`: the axis colors and the
    accent, each moved 35% toward white in oklab while hovered, and the
    text color while dragged. An `EditorGizmos` shape drawn without a
    color takes that text color, as in C#'s `EditorGizmos`.

@@ -13,22 +13,22 @@ struct ExcludedManagedImport {
 
 const NON_RUNTIME_IMPORTS: &[ExcludedManagedImport] = &[
     ExcludedManagedImport {
-        path: "dotnet/Acacia/Editor/NativeEditorHost.cs",
+        path: "dotnet/Acacia/Editor/NativeEditorHostTransport.cs",
         library: "EditorLibName",
         symbol: "acacia_editor_host_create",
     },
     ExcludedManagedImport {
-        path: "dotnet/Acacia/Editor/NativeEditorHost.cs",
+        path: "dotnet/Acacia/Editor/NativeEditorHostTransport.cs",
         library: "EditorLibName",
         symbol: "acacia_editor_host_destroy",
     },
     ExcludedManagedImport {
-        path: "dotnet/Acacia/Editor/NativeEditorHost.cs",
+        path: "dotnet/Acacia/Editor/NativeEditorHostTransport.cs",
         library: "EditorLibName",
         symbol: "acacia_editor_host_dispatch_json",
     },
     ExcludedManagedImport {
-        path: "dotnet/Acacia/Editor/NativeEditorHost.cs",
+        path: "dotnet/Acacia/Editor/NativeEditorHostTransport.cs",
         library: "EditorLibName",
         symbol: "acacia_editor_host_free_buffer",
     },
@@ -202,7 +202,7 @@ fn validate_library_constants(root: &Path, errors: &mut Vec<String>) {
             "const string HttpServerLibName = \"acacia_http_server\";",
         ),
         (
-            "dotnet/Acacia/Editor/NativeEditorHost.cs",
+            "dotnet/Acacia/Editor/NativeEditorHostTransport.cs",
             "const string EditorLibName = \"acacia_editor\";",
         ),
         (

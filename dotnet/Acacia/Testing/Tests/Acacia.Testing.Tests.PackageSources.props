@@ -5,12 +5,16 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="AssertionTests.cs" />
+    <Compile Include="CommandJsonContext.cs" />
+    <Compile Include="CommandState.cs" />
     <Compile Include="CommandTests.cs" />
     <Compile Include="EngineEventLoopCollection.cs" />
     <Compile Include="TestDispatcherTests.cs" />
     <Compile Include="TestEventProbeTests.cs" />
     <Compile Include="TestExecutionTests.cs" />
     <Compile Include="TestRegistrationGeneratorTests.cs" />
+    <Compile Include="SelectedState.cs" />
+    <Compile Include="SnapshotJsonContext.cs" />
     <Compile Include="TestSnapshotTests.cs" />
     <Compile Include="TestUITests.cs" />
     <Compile Include="TrustedPlatformReferences.cs" />

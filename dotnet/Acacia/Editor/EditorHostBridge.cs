@@ -1,54 +1,5 @@
 namespace Acacia.Editor;
 
-internal sealed record EditorHostRequest(
-    string Api,
-    IReadOnlyDictionary<string, object?> Arguments,
-    Type? ExpectedResultType)
-{
-    internal T RequiredArgument<T>(string name)
-    {
-        if (!Arguments.TryGetValue(name, out var value))
-        {
-            throw new ArgumentException($"Editor host route '{Api}' requires argument '{name}'.");
-        }
-
-        if (value is T typed)
-        {
-            return typed;
-        }
-
-        throw new ArgumentException(
-            $"Editor host route '{Api}' expected argument '{name}' to be {typeof(T).FullName}.");
-    }
-}
-
-internal enum EditorHostErrorKind
-{
-    MissingRoute,
-    InvalidArguments,
-    InvalidReturnType,
-    HostFailure,
-}
-
-internal sealed record EditorHostError(
-    EditorHostErrorKind Kind,
-    string Message);
-
-internal sealed record EditorHostResponse(
-    object? Value,
-    EditorHostError? Error)
-{
-    public static EditorHostResponse Success(object? value = null) => new(value, Error: null);
-
-    public static EditorHostResponse Failure(EditorHostErrorKind kind, string message) =>
-        new(Value: null, new EditorHostError(kind, message));
-}
-
-internal interface IEditorHost
-{
-    EditorHostResponse Dispatch(EditorHostRequest request);
-}
-
 internal sealed class EditorHostBridge : IEditorBridge
 {
     private readonly IEditorHost host;

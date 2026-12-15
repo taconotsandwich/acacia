@@ -1,7 +1,8 @@
 using System.Text.Json;
 using Xunit;
+using Acacia.Weaver.ShippedMetadata;
 
-using static Acacia.Weaver.ShippedMetadataCompiler;
+using static Acacia.Weaver.ShippedMetadata.ShippedMetadataCompiler;
 
 namespace Acacia.Weaver.Tests;
 

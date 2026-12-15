@@ -6,10 +6,11 @@
   <ItemGroup>
     <Compile Include="ImportSafetyTests.FacadesAndData.cs" />
     <Compile Include="ImportSafetyTests.cs" />
+    <Compile Include="EmittedLifecycleDescriptor.cs" />
     <Compile Include="LifecycleDescriptorFixtureBuilder.cs" />
-    <Compile Include="LifecycleDescriptorFixtureScenarios.cs" />
+    <Compile Include="LifecycleDescriptorFixtureBuilder.Scenarios.cs" />
     <Compile Include="LifecycleDescriptorPassTests.cs" />
-    <Compile Include="ManagedTypeResolutionTests.cs" />
+    <Compile Include="WeaverTests.ManagedTypeResolution.cs" />
     <Compile Include="ScratchDirectory.cs" />
     <Compile Include="ShippedMetadataTests.BehaviorTasks.cs" />
     <Compile Include="ShippedMetadataTests.ContractsAndIdentity.cs" />
@@ -23,6 +24,7 @@
     <Compile Include="WeaverTests.ArraySafety.cs" />
     <Compile Include="WeaverTests.DictionaryValidation.cs" />
     <Compile Include="WeaverTests.ExpressionTrees.cs" />
+    <Compile Include="CollectionFixtureFlaw.cs" />
     <Compile Include="WeaverTests.FixtureNames.cs" />
     <Compile Include="WeaverTests.GenericReferences.cs" />
     <Compile Include="WeaverTests.IlVerify.cs" />
@@ -38,6 +40,7 @@
     <Compile Include="WeaverTests.ReferenceArraySnapshots.cs" />
     <Compile Include="WeaverTests.ReferenceCollections.cs" />
     <Compile Include="WeaverTests.ReferenceFieldsAndArraySafety.cs" />
+    <Compile Include="ScalarAddressFlaw.cs" />
     <Compile Include="WeaverTests.ScalarAndReferenceFixtures.cs" />
     <Compile Include="WeaverTests.StructElementReferenceReads.cs" />
     <Compile Include="WeaverTests.cs" />
@@ -46,6 +49,7 @@
     <Compile Include="WeaverTests.CollectionFixtures.cs" />
     <Compile Include="WeaverTests.DictionarySetCollections.cs" />
     <Compile Include="WeaverTests.ReferenceArrays.cs" />
+    <Compile Include="Tier2ForeignIdentity.cs" />
     <Compile Include="WeaverTests.ReferenceFields.cs" />
   </ItemGroup>
 </Project>

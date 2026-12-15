@@ -1,5 +1,4 @@
 using System.Text.Json;
-using System.Text.Json.Serialization;
 using Xunit;
 
 namespace Acacia.Testing.Tests;
@@ -51,8 +50,3 @@ public sealed class TestSnapshotTests
         Assert.Single(commands);
     }
 }
-
-internal sealed record SelectedState(int Health, string Equipment);
-
-[JsonSerializable(typeof(SelectedState))]
-internal sealed partial class SnapshotJsonContext : JsonSerializerContext { }

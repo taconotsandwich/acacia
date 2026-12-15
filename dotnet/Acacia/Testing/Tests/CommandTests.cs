@@ -1,5 +1,4 @@
 using System.Text.Json;
-using System.Text.Json.Serialization;
 using Xunit;
 
 namespace Acacia.Testing.Tests;
@@ -86,8 +85,3 @@ public sealed class CommandTests
         Assert.Empty(context.DrainCommands());
     }
 }
-
-public sealed record CommandState(string Name, int Count);
-
-[JsonSerializable(typeof(CommandState))]
-internal partial class CommandJsonContext : JsonSerializerContext;

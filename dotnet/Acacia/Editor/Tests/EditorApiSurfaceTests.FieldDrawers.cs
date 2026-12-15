@@ -1,7 +1,6 @@
 using System.Text.Json.Nodes;
 using Acacia.Editor.Inspection;
 using Acacia.Editor.World;
-using Acacia.Engine;
 using Xunit;
 
 namespace Acacia.Editor.Tests;
@@ -146,51 +145,5 @@ public sealed partial class EditorApiSurfaceTests
             "'PackageOneB' (PackageOne) and 'PackageTwoB' (PackageTwo) both draw 'b' at the package level; " +
             "one FieldDrawer per attribute type may be declared there.",
             error.Message);
-    }
-}
-
-/// <summary>The attribute the slider fixture draws.</summary>
-public sealed class SliderTestAttribute(float max) : InspectorAttribute
-{
-    public float Max { get; } = max;
-
-    public float Step { get; set; }
-}
-
-/// <summary>The attribute the broken fixture draws.</summary>
-public sealed class BrokenTestAttribute : InspectorAttribute
-{
-}
-
-/// <summary>
-/// Records each field it draws in AppDomain data, which the session's own
-/// copy of this assembly shares with the tests, with how many GUIs this
-/// drawer built.
-/// </summary>
-[CustomFieldDrawer(typeof(SliderTestAttribute))]
-public sealed class SliderTestDrawer : FieldDrawer
-{
-    public const string CallsKey = "acacia.tests.field-drawer";
-
-    private int built;
-
-    public override void CreateFieldGUI(EditorGui gui, FieldHandle field)
-    {
-        built++;
-        var step = field.HasArgument("Step") ? $"step {field.Argument<float>("Step")}" : "no step";
-        (AppDomain.CurrentDomain.GetData(CallsKey) as List<string>)?.Add(
-            $"{field.Node.Value} {field.Component.StableId} {field.Path.Value} '{field.DisplayName}' " +
-            $"max {field.Argument<float>("max")} {step}, build {built}");
-        gui.Load("Editor/Slider.html");
-    }
-}
-
-[CustomFieldDrawer(typeof(BrokenTestAttribute))]
-public sealed class BrokenTestDrawer : FieldDrawer
-{
-    public override void CreateFieldGUI(EditorGui gui, FieldHandle field)
-    {
-        gui.Load("Editor/Broken.html");
-        throw new InvalidOperationException("The broken drawer fails to build its GUI.");
     }
 }

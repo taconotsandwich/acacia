@@ -2,6 +2,7 @@ using System.Buffers.Binary;
 using Acacia.Engine.Networking;
 using Acacia.SourceGenerator;
 using Xunit;
+using Acacia.Shared;
 
 namespace Acacia.Engine.Tests;
 

@@ -6,6 +6,8 @@ using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.Diagnostics;
 
+namespace Acacia.PackageContract;
+
 internal static class CompilerContext
 {
     private static readonly AnalyzerLoader Loader = new();

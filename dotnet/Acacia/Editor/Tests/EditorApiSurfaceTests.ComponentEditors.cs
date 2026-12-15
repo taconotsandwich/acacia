@@ -5,7 +5,6 @@ using Acacia.Editor.Inspection;
 using Acacia.Editor.Windows;
 using Acacia.Engine;
 using Acacia.Engine.Cameras2D;
-using Acacia.Engine.Mathematics;
 using Xunit;
 
 namespace Acacia.Editor.Tests;
@@ -273,93 +272,5 @@ public sealed partial class EditorApiSurfaceTests
             "'PackageOneB' (PackageOne) and 'PackageTwoB' (PackageTwo) both edit 'b' at the package level; " +
             "one ComponentEditor<T> per component type may be declared there.",
             error.Message);
-    }
-}
-
-public sealed class CameraFollowTestEditor : ComponentEditor<CameraFollow2D>
-{
-    protected override void OnAdded(InspectorTarget<CameraFollow2D> target) =>
-        target.Set(s => s.Offset, target.Get(s => s.Offset) + new Vector2(0, 2));
-
-    protected override ValidationResult Validate(InspectorTarget<CameraFollow2D> target, PropertyPath changed)
-    {
-        var damping = target.Get(s => s.Damping);
-        if (damping < 0)
-        {
-            return ValidationResult.Refuse("Damping must not be negative.");
-        }
-
-        return damping > 100
-            ? ValidationResult.Refuse("Damping is capped at 100.", () => target.Set(s => s.Damping, 100f))
-            : ValidationResult.Ok;
-    }
-
-    protected override void OnChanged(InspectorTarget<CameraFollow2D> target, PropertyPath changed)
-    {
-        if (changed == target.Path(s => s.Damping) && target.Get(s => s.Damping) == 0)
-        {
-            target.Set(s => s.Offset, Vector2.Zero);
-        }
-    }
-}
-
-/// <summary>The script the frame bounds fixture edits; abstract, so nothing registers it.</summary>
-public abstract class FramedTestScript : AcaciaScript
-{
-    public Vector3 Size;
-}
-
-/// <summary>
-/// Frames its node by a box of the script's <c>Size</c> standing on the
-/// node's origin; with no size it tries to give itself one, which it may not.
-/// </summary>
-public sealed class FramedTestEditor : ComponentEditor<FramedTestScript>
-{
-    protected override Aabb3D? GetFrameBounds(InspectorTarget<FramedTestScript> target)
-    {
-        var size = target.Get(s => s.Size);
-        if (size == Vector3.Zero)
-        {
-            target.Set(s => s.Size, Vector3.One);
-        }
-
-        return Aabb3D.FromCenterSize(new Vector3(0, size.Y / 2, 0), size);
-    }
-
-    [Fact]
-    public void ComponentEditorRegistry_DeclaresWhichEditorsAndDrawersSupportMultiEdit()
-    {
-        var registry = ComponentEditorRegistry.Create(
-            new (ComponentEditorLevel Level, string Assembly, IReadOnlyList<ComponentEditorEntry> Editors)[]
-            {
-                (ComponentEditorLevel.Project, "Project",
-                [
-                    new("multi", "MultiEdit", () => new MultiEditTestEditor()),
-                    new("single", "Single", () => new CameraFollowTestEditor()),
-                ]),
-            },
-            new (ComponentEditorLevel Level, string Assembly, IReadOnlyList<FieldDrawerEntry> Drawers)[]
-            {
-                (ComponentEditorLevel.Project, "Project",
-                [
-                    new("multi", "MultiEdit", () => new MultiEditTestDrawer()),
-                    new("single", "Single", () => new SliderTestDrawer()),
-                ]),
-            });
-
-        Assert.Equal(
-            new[]
-            {
-                new ComponentEditorDeclaration("multi", "MultiEdit", "project", true),
-                new ComponentEditorDeclaration("single", "Single", "project", false),
-            },
-            registry.Declarations);
-        Assert.Equal(
-            new[]
-            {
-                new FieldDrawerDeclaration("multi", "MultiEdit", "project", true),
-                new FieldDrawerDeclaration("single", "Single", "project", false),
-            },
-            registry.FieldDrawerDeclarations);
     }
 }

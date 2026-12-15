@@ -3,8 +3,9 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Mono.Cecil;
 using Xunit;
+using Acacia.Weaver.ShippedMetadata;
 
-using static Acacia.Weaver.ShippedMetadataCompiler;
+using static Acacia.Weaver.ShippedMetadata.ShippedMetadataCompiler;
 
 namespace Acacia.Weaver.Tests;
 
@@ -300,7 +301,7 @@ public sealed partial class ShippedMetadataTests
         string rust = Path.Combine(root, "rust");
         string binary = Path.Combine(root, "binary");
 
-        int exitCode = global::WeaverCli.Run([
+        int exitCode = WeaverCli.Run([
             "--metadata",
             "--assembly", assembly,
             "--rust-output-dir", rust,
@@ -327,7 +328,7 @@ public sealed partial class ShippedMetadataTests
         string rust = Path.Combine(root, "rust");
         string binary = Path.Combine(root, "binary");
 
-        int exitCode = global::WeaverCli.Run([
+        int exitCode = WeaverCli.Run([
             "--metadata",
             "--assembly", assembly,
             "--rust-output-dir", rust,

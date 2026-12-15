@@ -3,37 +3,6 @@ using Acacia.Engine;
 
 namespace Acacia.Testing;
 
-public sealed class TestCaseDefinition
-{
-    public TestCaseDefinition(TestDescriptor descriptor, Func<TestInvocation> create)
-    {
-        ArgumentNullException.ThrowIfNull(descriptor);
-        ArgumentNullException.ThrowIfNull(create);
-        ArgumentException.ThrowIfNullOrWhiteSpace(descriptor.Id);
-        descriptor.Options.Validate();
-        Descriptor = descriptor;
-        Create = create;
-    }
-
-    public TestDescriptor Descriptor { get; }
-    internal Func<TestInvocation> Create { get; }
-}
-
-public sealed record TestInvocation(
-    Func<TestContext, Task> Body,
-    Func<TestContext, Task>[] BeforeEach,
-    Func<TestContext, Task>[] AfterEach);
-
-public sealed record TestFailureRecord(
-    string Kind,
-    string Message,
-    string? Expected = null,
-    string? Actual = null,
-    string? SourceFile = null,
-    int SourceLine = 0,
-    ulong Frame = 0,
-    ulong FixedTick = 0);
-
 public sealed class TestExecution
 {
     private readonly TestCaseDefinition _definition;

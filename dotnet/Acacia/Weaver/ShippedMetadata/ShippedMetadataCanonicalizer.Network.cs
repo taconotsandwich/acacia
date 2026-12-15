@@ -1,7 +1,7 @@
 
 using Acacia.Shared;
 
-namespace Acacia.Weaver;
+namespace Acacia.Weaver.ShippedMetadata;
 
 internal static partial class ShippedMetadataCanonicalizer
 {

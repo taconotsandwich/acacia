@@ -1,0 +1,89 @@
+using Acacia.Engine;
+
+namespace Acacia.Editor.World;
+
+/// <summary>World-node authoring facade. Persistent mutations are undoable editor operations.</summary>
+public static class WorldNodes
+{
+    public static WorldDocument? CurrentDocument => WorldDocument.Current;
+
+    public static IReadOnlyList<WorldNodeInfo> GetRootNodes() =>
+        EditorApi.Invoke<IReadOnlyList<WorldNodeInfo>>(EditorRoutes.WORLD_WORLD_NODES_GET_ROOT_NODES);
+
+    public static IReadOnlyList<WorldNodeInfo> GetChildren(NodeRef node) =>
+        EditorApi.Invoke<IReadOnlyList<WorldNodeInfo>>(EditorRoutes.WORLD_WORLD_NODES_GET_CHILDREN, EditorApi.Arg("node", node));
+
+    public static WorldNodeInfo GetNode(NodeRef node) =>
+        EditorApi.Invoke<WorldNodeInfo>(EditorRoutes.WORLD_WORLD_NODES_GET_NODE, EditorApi.Arg("node", node));
+
+    public static NodeRef CreateNode(NodeCreateOptions options) =>
+        EditorApi.Invoke<NodeRef>(EditorRoutes.WORLD_WORLD_NODES_CREATE_NODE, EditorApi.Arg("options", options));
+
+    public static void Delete(NodeRef node, NodeDeleteOptions options = default) =>
+        EditorApi.Invoke(
+            EditorRoutes.WORLD_WORLD_NODES_DELETE,
+            EditorApi.Arg("node", node),
+            EditorApi.Arg("options", options));
+
+    public static NodeRef Duplicate(NodeRef node) =>
+        EditorApi.Invoke<NodeRef>(EditorRoutes.WORLD_WORLD_NODES_DUPLICATE, EditorApi.Arg("node", node));
+
+    public static void Rename(NodeRef node, string name) =>
+        EditorApi.Invoke(
+            EditorRoutes.WORLD_WORLD_NODES_RENAME,
+            EditorApi.Arg("node", node),
+            EditorApi.Arg("name", name));
+
+    public static void Reparent(NodeRef node, NodeRef? newParent, ReparentOptions options) =>
+        EditorApi.Invoke(
+            EditorRoutes.WORLD_WORLD_NODES_REPARENT,
+            EditorApi.Arg("node", node),
+            EditorApi.Arg("newParent", newParent),
+            EditorApi.Arg("options", options));
+
+    public static void Reorder(NodeRef node, int siblingIndex) =>
+        EditorApi.Invoke(
+            EditorRoutes.WORLD_WORLD_NODES_REORDER,
+            EditorApi.Arg("node", node),
+            EditorApi.Arg("siblingIndex", siblingIndex));
+
+    public static void SetEnabled(NodeRef node, bool enabled) =>
+        EditorApi.Invoke(
+            EditorRoutes.WORLD_WORLD_NODES_SET_ENABLED,
+            EditorApi.Arg("node", node),
+            EditorApi.Arg("enabled", enabled));
+
+    public static NodeViewportState GetViewportState(NodeRef node) =>
+        EditorApi.Invoke<NodeViewportState>(EditorRoutes.WORLD_WORLD_NODES_GET_VIEWPORT_STATE, EditorApi.Arg("node", node));
+
+    public static void SetViewportState(NodeRef node, NodeViewportState state) =>
+        EditorApi.Invoke(
+            EditorRoutes.WORLD_WORLD_NODES_SET_VIEWPORT_STATE,
+            EditorApi.Arg("node", node),
+            EditorApi.Arg("state", state));
+
+    /// <summary>Get a 2D node's planar transform.</summary>
+    public static NodePose2D GetTransform2D(NodeRef node) =>
+        EditorApi.Invoke<NodePose2D>(EditorRoutes.WORLD_WORLD_NODES_GET_TRANSFORM2_D, EditorApi.Arg("node", node));
+
+    /// <summary>Set a 2D node's planar transform.</summary>
+    public static void SetTransform2D(NodeRef node, NodePose2D transform) =>
+        EditorApi.Invoke(
+            EditorRoutes.WORLD_WORLD_NODES_SET_TRANSFORM2_D,
+            EditorApi.Arg("node", node),
+            EditorApi.Arg("transform", transform));
+
+    /// <summary>Get a 3D node's transform.</summary>
+    public static NodePose3D GetTransform3D(NodeRef node) =>
+        EditorApi.Invoke<NodePose3D>(EditorRoutes.WORLD_WORLD_NODES_GET_TRANSFORM3_D, EditorApi.Arg("node", node));
+
+    /// <summary>Set a 3D node's transform.</summary>
+    public static void SetTransform3D(NodeRef node, NodePose3D transform) =>
+        EditorApi.Invoke(
+            EditorRoutes.WORLD_WORLD_NODES_SET_TRANSFORM3_D,
+            EditorApi.Arg("node", node),
+            EditorApi.Arg("transform", transform));
+
+    public static NodeRef? FindByName(string name) =>
+        EditorApi.Invoke<NodeRef?>(EditorRoutes.WORLD_WORLD_NODES_FIND_BY_NAME, EditorApi.Arg("name", name));
+}

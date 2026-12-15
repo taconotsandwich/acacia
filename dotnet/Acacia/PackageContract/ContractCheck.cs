@@ -2,6 +2,8 @@ using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 
+namespace Acacia.PackageContract;
+
 internal sealed class ContractCheck
 {
     private readonly ContractInput _input;

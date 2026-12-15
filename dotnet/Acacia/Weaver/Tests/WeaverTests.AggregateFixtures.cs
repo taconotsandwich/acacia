@@ -3,9 +3,10 @@ using Acacia.Shared;
 using Mono.Cecil;
 using Mono.Cecil.Cil;
 using Xunit;
+using Acacia.Weaver.ShippedMetadata;
 
-using static Acacia.Weaver.ShippedMetadataCompiler;
-using static Acacia.Weaver.ShippedMetadataCanonicalizer;
+using static Acacia.Weaver.ShippedMetadata.ShippedMetadataCompiler;
+using static Acacia.Weaver.ShippedMetadata.ShippedMetadataCanonicalizer;
 
 namespace Acacia.Weaver.Tests;
 

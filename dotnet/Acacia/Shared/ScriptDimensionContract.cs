@@ -1,6 +1,6 @@
 using System;
 
-namespace Acacia.Tooling
+namespace Acacia.Shared
 {
     internal static class ScriptDimensionContract
     {

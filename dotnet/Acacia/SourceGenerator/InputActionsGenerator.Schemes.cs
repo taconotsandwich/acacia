@@ -4,7 +4,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.Collections.Immutable;
 using System.Linq;
 using System.Text;
 using Microsoft.CodeAnalysis;
@@ -110,13 +109,5 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("}");
             return sb.ToString();
         }
-    }
-
-    internal sealed class ControlSchemeInfo
-    {
-        public ControlSchemeInfo(string name) => Name = name;
-
-        public string Name { get; }
-        public bool IsDefault { get; set; }
     }
 }

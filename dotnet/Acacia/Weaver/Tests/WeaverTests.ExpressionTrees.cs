@@ -3,7 +3,7 @@ using System.Reflection;
 using System.Runtime.Loader;
 using Xunit;
 
-using static Acacia.Weaver.ShippedMetadataCanonicalizer;
+using static Acacia.Weaver.ShippedMetadata.ShippedMetadataCanonicalizer;
 
 namespace Acacia.Weaver.Tests;
 

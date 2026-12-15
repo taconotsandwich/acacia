@@ -1,6 +1,5 @@
 using Acacia.Editor.Inspection;
 using Acacia.Editor.World;
-using Acacia.Engine;
 using Xunit;
 
 namespace Acacia.Editor.Tests;
@@ -149,42 +148,4 @@ public sealed partial class EditorApiSurfaceTests
                 : EditorHostResponse.Success();
         }
     }
-}
-
-/// <summary>The script the multi-edit fixture edits; abstract, so nothing registers it.</summary>
-public abstract class MultiEditTestScript : AcaciaScript
-{
-}
-
-/// <summary>The attribute the multi-edit drawer fixture draws.</summary>
-public sealed class MultiEditTestAttribute : InspectorAttribute
-{
-}
-
-/// <summary>
-/// Edits several selected nodes at once and records its lifecycle in
-/// AppDomain data, which the session's own copy of this assembly shares with
-/// the tests.
-/// </summary>
-public sealed class MultiEditTestEditor : ComponentEditor<MultiEditTestScript>
-{
-    public const string CallsKey = "acacia.tests.component-editor-multi-edit";
-
-    protected override bool SupportsMultiEdit => true;
-
-    protected override void OnEnable() => Record("enable");
-
-    protected override void CreateInspectorGUI(InspectorGui gui) =>
-        Record($"create {gui.Node.Value} [{string.Join(' ', gui.Nodes.Select(node => node.Value))}]");
-
-    protected override void OnDisable() => Record("disable");
-
-    private static void Record(string call) =>
-        (AppDomain.CurrentDomain.GetData(CallsKey) as List<string>)?.Add(call);
-}
-
-[CustomFieldDrawer(typeof(MultiEditTestAttribute))]
-public sealed class MultiEditTestDrawer : FieldDrawer
-{
-    public override bool SupportsMultiEdit => true;
 }

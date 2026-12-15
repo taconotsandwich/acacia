@@ -1,7 +1,7 @@
 using Mono.Cecil;
 using Mono.Cecil.Cil;
 
-using static Acacia.Weaver.ShippedMetadataCanonicalizer;
+using static Acacia.Weaver.ShippedMetadata.ShippedMetadataCanonicalizer;
 
 namespace Acacia.Weaver.Tests;
 
@@ -111,18 +111,6 @@ public sealed partial class WeaverTests
             Path.Combine(AppContext.BaseDirectory, "Acacia.Engine.dll"),
             Path.Combine(dir, "Acacia.Engine.dll"));
         return dll;
-    }
-
-    public enum ScalarAddressFlaw
-    {
-        None,
-        RefLocal,
-        RefReturn,
-        RefCall,
-        Interlocked,
-        Branch,
-        MultiAliasWrite,
-        GenericOverload,
     }
 
     private static string BuildTier46ScalarAddressFixture(ScalarAddressFlaw flaw)

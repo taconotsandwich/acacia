@@ -4,7 +4,7 @@ using Acacia.Shared;
 using Mono.Cecil;
 using Xunit;
 
-using static Acacia.Weaver.ShippedMetadataCanonicalizer;
+using static Acacia.Weaver.ShippedMetadata.ShippedMetadataCanonicalizer;
 
 namespace Acacia.Weaver.Tests;
 
