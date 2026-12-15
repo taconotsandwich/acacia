@@ -11,25 +11,25 @@ public sealed class TwinCheckTests
     {
         string rustApi = string.Join(
             "\n",
-            "# Columns: crate\ttarget\tkind\ttype_name\tmember_name\tdetail",
-            "acacia-core\tAcacia.Engine\tstruct\tAsset\t\t",
-            "acacia-terrain\tAcacia.Engine\tstruct\tTerrainData\t\t",
-            "acacia-physics2d\tAcacia.Engine\tstruct\tRay\t\t",
-            "acacia-physics2d\tAcacia.Engine\tfield\tRay\torigin\t",
-            "acacia-physics2d\tAcacia.Engine\tfield\tRay\tdirection\t",
-            "acacia-physics2d\tAcacia.Engine\tstruct\tPhysics2D\t\t",
-            "acacia-physics2d\tAcacia.Engine\tmethod\tPhysics2D\tnew\tassoc",
-            "acacia-physics2d\tAcacia.Engine\tmethod\tPhysics2D\tgravity\tself",
-            "acacia-physics2d\tAcacia.Engine\tmethod\tPhysics2D\tset_gravity\tself",
-            "acacia-physics2d\tAcacia.Engine\tmethod\tPhysics2D\traycast\tself",
-            "acacia-physics2d\tAcacia.Engine\tmethod\tPhysics2D\traycast_all\tself",
-            "acacia-audio\tAcacia.Engine\tdata_enum\tAudioPlacement\t\t",
-            "acacia-audio\tAcacia.Engine\tvariant\tAudioPlacement\tAt2D\tdata",
-            "acacia-audio\tAcacia.Engine\tvariant\tAudioPlacement\tAt3D\tdata",
-            "acacia-audio\tAcacia.Engine\tvariant_field\tAudioPlacement::At2D\tposition\t",
-            "acacia-vfx\tAcacia.Engine\tdata_enum\tTagPayload\t\t",
-            "acacia-vfx\tAcacia.Engine\tvariant\tTagPayload\tFloat\tdata",
-            "acacia-vfx\tAcacia.Engine\tvariant\tTagPayload\tInt\tdata");
+            "# Columns: crate\ttarget\tkind\ttype_name\tmember_name\tdetail\tscript",
+            "acacia-core\tAcacia.Engine\tstruct\tAsset\t\t\tscript",
+            "acacia-terrain\tAcacia.Engine\tstruct\tTerrainData\t\t\tscript",
+            "acacia-physics2d\tAcacia.Engine\tstruct\tRay\t\t\tscript",
+            "acacia-physics2d\tAcacia.Engine\tfield\tRay\torigin\t\tscript",
+            "acacia-physics2d\tAcacia.Engine\tfield\tRay\tdirection\t\tscript",
+            "acacia-physics2d\tAcacia.Engine\tstruct\tPhysics2D\t\t\tscript",
+            "acacia-physics2d\tAcacia.Engine\tmethod\tPhysics2D\tnew\tassoc\tscript",
+            "acacia-physics2d\tAcacia.Engine\tmethod\tPhysics2D\tgravity\tself\tscript",
+            "acacia-physics2d\tAcacia.Engine\tmethod\tPhysics2D\tset_gravity\tself\tscript",
+            "acacia-physics2d\tAcacia.Engine\tmethod\tPhysics2D\traycast\tself\tscript",
+            "acacia-physics2d\tAcacia.Engine\tmethod\tPhysics2D\traycast_all\tself\tscript",
+            "acacia-audio\tAcacia.Engine\tdata_enum\tAudioPlacement\t\t\tscript",
+            "acacia-audio\tAcacia.Engine\tvariant\tAudioPlacement\tAt2D\tdata\tscript",
+            "acacia-audio\tAcacia.Engine\tvariant\tAudioPlacement\tAt3D\tdata\tscript",
+            "acacia-audio\tAcacia.Engine\tvariant_field\tAudioPlacement::At2D\tposition\t\tscript",
+            "acacia-vfx\tAcacia.Engine\tdata_enum\tTagPayload\t\t\tscript",
+            "acacia-vfx\tAcacia.Engine\tvariant\tTagPayload\tFloat\tdata\tscript",
+            "acacia-vfx\tAcacia.Engine\tvariant\tTagPayload\tInt\tdata\tscript");
 
         string source = """
             using System;
@@ -95,11 +95,11 @@ public sealed class TwinCheckTests
     {
         string rustApi = string.Join(
             "\n",
-            "# Columns: crate\ttarget\tkind\ttype_name\tmember_name\tdetail",
-            "acacia-ecs\tAcacia.Engine\tstruct\tTransform2D\t\t",
-            "acacia-ecs\tAcacia.Engine\tfield\tTransform2D\tposition\t",
-            "acacia-ecs\tAcacia.Engine\tmethod\tTransform2D\trust_only_method\tself",
-            "acacia-ecs\tAcacia.Engine\tstruct\tRustOnlyType\t\t");
+            "# Columns: crate\ttarget\tkind\ttype_name\tmember_name\tdetail\tscript",
+            "acacia-ecs\tAcacia.Engine\tstruct\tTransform2D\t\t\tscript",
+            "acacia-ecs\tAcacia.Engine\tfield\tTransform2D\tposition\t\tscript",
+            "acacia-ecs\tAcacia.Engine\tmethod\tTransform2D\trust_only_method\tself\tscript",
+            "acacia-ecs\tAcacia.Engine\tstruct\tRustOnlyType\t\t\tscript");
 
         string source = """
             namespace Acacia.Engine;
@@ -127,13 +127,49 @@ public sealed class TwinCheckTests
     }
 
     [Fact]
+    public async Task ScriptModuleBoundaryControlsBothDirections()
+    {
+        string rustApi = string.Join(
+            "\n",
+            "# Columns: crate\ttarget\tkind\ttype_name\tmember_name\tdetail\tscript",
+            "acacia-physics2d\tAcacia.Engine\tstruct\tExportedMissing\t\t\tscript",
+            "acacia-physics2d\tAcacia.Engine\tstruct\tUnexportedInternal\t\t\t",
+            "acacia-physics2d\tAcacia.Engine\tstruct\tExportedMatched\t\t\tscript",
+            "acacia-physics2d\tAcacia.Engine\tmethod\tExportedMatched\tmissing_member\tself\tscript",
+            "acacia-physics2d\tAcacia.Engine\tstruct\tUnexportedRustTwin\t\t\t");
+
+        string source = """
+            namespace Acacia.Engine;
+
+            public struct ExportedMatched { }
+            public struct UnexportedRustTwin { }
+            """;
+
+        ImmutableArray<Diagnostic> diags = await AnalyzerTestHarness.RunAsync(
+            new TwinCheckAnalyzer(),
+            [("/repo/dotnet/Acacia/Engine/ScriptBoundary.cs", source)],
+            assemblyName: "Acacia.Engine",
+            rustPublicApiTsv: rustApi);
+
+        // 1. Exported through `script` and missing a C# twin -> flagged (ACAAPI008).
+        Assert.Contains(diags, d => d.Id == "ACAAPI008" && d.GetMessage().Contains("ExportedMissing"));
+        // 2. Same item without `script` export -> NOT flagged.
+        Assert.DoesNotContain(diags, d => d.GetMessage().Contains("UnexportedInternal"));
+        // 3. Member of an exported type -> checked (ACAAPI008).
+        Assert.Contains(diags, d => d.Id == "ACAAPI008" && d.GetMessage().Contains("ExportedMatched::missing_member"));
+        // 4. C# name whose Rust twin is NOT exported via `script` -> flagged (ACAAPI007).
+        Assert.Contains(diags, d => d.Id == "ACAAPI007" && d.GetMessage().Contains("UnexportedRustTwin"));
+        Assert.Equal(3, diags.Length);
+    }
+
+    [Fact]
     public async Task InterfacePrefixMatchesRustTraitOnly()
     {
         string rustApi = string.Join(
             "\n",
-            "acacia-script-rs\tAcacia.Engine\tmethod\tUpdate\tupdate\ttrait",
-            "acacia-script-rs\tAcacia.Engine\ttrait\tUpdate\t\t",
-            "acacia-core\tAcacia.Engine\tstruct\tNotATrait\t\t");
+            "acacia-script-rs\tAcacia.Engine\tmethod\tUpdate\tupdate\ttrait\tscript",
+            "acacia-script-rs\tAcacia.Engine\ttrait\tUpdate\t\t\tscript",
+            "acacia-core\tAcacia.Engine\tstruct\tNotATrait\t\t\tscript");
 
         string source = """
             namespace Acacia.Engine;
@@ -157,9 +193,9 @@ public sealed class TwinCheckTests
     {
         string rustApi = string.Join(
             "\n",
-            "acacia-curve\tAcacia.Engine\tstruct\tEase\t\t",
-            "acacia-curve\tAcacia.Engine\tmethod\tEase\tfrom_name\tassoc|fallible",
-            "acacia-curve\tAcacia.Engine\tmethod\tEase\tevaluate\tself");
+            "acacia-curve\tAcacia.Engine\tstruct\tEase\t\t\tscript",
+            "acacia-curve\tAcacia.Engine\tmethod\tEase\tfrom_name\tassoc|fallible\tscript",
+            "acacia-curve\tAcacia.Engine\tmethod\tEase\tevaluate\tself\tscript");
 
         string source = """
             namespace Acacia.Engine;
@@ -187,13 +223,13 @@ public sealed class TwinCheckTests
     {
         string rustApi = string.Join(
             "\n",
-            "acacia-physics3d\tAcacia.Engine\tstruct\tContactPoint3D\t\tpub_fields=point,normal,depth",
-            "acacia-physics3d\tAcacia.Engine\tfield\tContactPoint3D\tpoint\t",
-            "acacia-physics3d\tAcacia.Engine\tfield\tContactPoint3D\tnormal\t",
-            "acacia-physics3d\tAcacia.Engine\tfield\tContactPoint3D\tdepth\t",
-            "acacia-physics3d\tAcacia.Engine\tstruct\tSwappedPoint\t\tpub_fields=point,normal",
-            "acacia-physics3d\tAcacia.Engine\tfield\tSwappedPoint\tpoint\t",
-            "acacia-physics3d\tAcacia.Engine\tfield\tSwappedPoint\tnormal\t");
+            "acacia-physics3d\tAcacia.Engine\tstruct\tContactPoint3D\t\tpub_fields=point,normal,depth\tscript",
+            "acacia-physics3d\tAcacia.Engine\tfield\tContactPoint3D\tpoint\t\tscript",
+            "acacia-physics3d\tAcacia.Engine\tfield\tContactPoint3D\tnormal\t\tscript",
+            "acacia-physics3d\tAcacia.Engine\tfield\tContactPoint3D\tdepth\t\tscript",
+            "acacia-physics3d\tAcacia.Engine\tstruct\tSwappedPoint\t\tpub_fields=point,normal\tscript",
+            "acacia-physics3d\tAcacia.Engine\tfield\tSwappedPoint\tpoint\t\tscript",
+            "acacia-physics3d\tAcacia.Engine\tfield\tSwappedPoint\tnormal\t\tscript");
 
         string source = """
             namespace Acacia.Engine;
@@ -232,8 +268,8 @@ public sealed class TwinCheckTests
     {
         string rustApi = string.Join(
             "\n",
-            "acacia-tree\tAcacia.Engine\tstruct\tTreeError\t\t",
-            "acacia-net\tAcacia.Engine\tstruct\tNetError\t\t");
+            "acacia-tree\tAcacia.Engine\tstruct\tTreeError\t\t\tscript",
+            "acacia-net\tAcacia.Engine\tstruct\tNetError\t\t\tscript");
 
         string source = """
             using System;
@@ -260,9 +296,9 @@ public sealed class TwinCheckTests
     {
         string rustApi = string.Join(
             "\n",
-            "acacia-physics2d\tAcacia.Engine\tfn\t\traycast\tmods=physics2d|fallible",
-            "acacia-physics2d\tAcacia.Engine\tconst\t\tMAX_HITS\tmods=physics2d",
-            "acacia-curve\tAcacia.Engine\tfn\t\tsample_linear\tmods=curve");
+            "acacia-physics2d\tAcacia.Engine\tfn\t\traycast\tmods=physics2d|fallible\tscript",
+            "acacia-physics2d\tAcacia.Engine\tconst\t\tMAX_HITS\tmods=physics2d\tscript",
+            "acacia-curve\tAcacia.Engine\tfn\t\tsample_linear\tmods=curve\tscript");
 
         string source = """
             namespace Acacia.Engine;
@@ -297,9 +333,9 @@ public sealed class TwinCheckTests
     {
         string rustApi = string.Join(
             "\n",
-            "acacia-script-rs-derive\tAcacia.Engine\tattribute\t\tscript\tproc_macro_attribute",
-            "acacia-derive\tAcacia.Engine\tattribute\t\tcomponent\tderive_helper",
-            "acacia-derive\tAcacia.Engine\tattribute\t\torphan_attr\tderive_helper");
+            "acacia-script-rs-derive\tAcacia.Engine\tattribute\t\tscript\tproc_macro_attribute\tscript",
+            "acacia-derive\tAcacia.Engine\tattribute\t\tcomponent\tderive_helper\tscript",
+            "acacia-derive\tAcacia.Engine\tattribute\t\torphan_attr\tderive_helper\tscript");
 
         string source = """
             using System;
@@ -327,9 +363,9 @@ public sealed class TwinCheckTests
     {
         string rustApi = string.Join(
             "\n",
-            "acacia-vfx\tAcacia.Engine\tstruct\tParticleParameters\t\t",
-            "acacia-vfx\tAcacia.Engine\tmethod\tParticleParameters\tget\tself|fallible",
-            "acacia-vfx\tAcacia.Engine\tmethod\tParticleParameters\tset\tself");
+            "acacia-vfx\tAcacia.Engine\tstruct\tParticleParameters\t\t\tscript",
+            "acacia-vfx\tAcacia.Engine\tmethod\tParticleParameters\tget\tself|fallible\tscript",
+            "acacia-vfx\tAcacia.Engine\tmethod\tParticleParameters\tset\tself\tscript");
 
         string source = """
             namespace Acacia.Engine;
@@ -350,5 +386,55 @@ public sealed class TwinCheckTests
         Assert.Contains(diags, d => d.Id == "ACAAPI007" && d.GetMessage().Contains("ParticleParameters.SetFloat"));
         Assert.Contains(diags, d => d.Id == "ACAAPI008" && d.GetMessage().Contains("ParticleParameters::get"));
         Assert.Contains(diags, d => d.Id == "ACAAPI008" && d.GetMessage().Contains("ParticleParameters::set"));
+    }
+
+    [Fact]
+    public async Task TwinSeedModeEmitsMatchedItemsAndTwins()
+    {
+        string rustApi = string.Join(
+            "\n",
+            "acacia-physics2d\tAcacia.Engine\tstruct\tContactPoint2D\t\t\tscript",
+            "acacia-physics2d\tAcacia.Engine\tfn\t\traycast\tmods=physics2d|fallible\tscript",
+            "acacia-physics2d\tAcacia.Engine\tconst\t\tMAX_HITS\tmods=physics2d\tscript",
+            "acacia-script-rs-derive\tAcacia.Engine\tattribute\t\tscript\tproc_macro_attribute\tscript");
+
+        string source = """
+            using System;
+            namespace Acacia.Engine;
+            public struct ContactPoint2D { }
+            public sealed class ScriptAttribute : Attribute { }
+            public static class Physics2D
+            {
+                public const int MaxHits = 16;
+                public static bool TryRaycast(float x, out int hit) { hit = 0; return true; }
+            }
+            """;
+
+        var opts = new Dictionary<string, string>
+        {
+            ["build_property.AcaciaEmitTwinSeed"] = "true",
+        };
+        ImmutableArray<Diagnostic> diags = await AnalyzerTestHarness.RunAsync(
+            new TwinCheckAnalyzer(),
+            [("/repo/dotnet/Acacia/Engine/SeedSample.cs", source)],
+            assemblyName: "Acacia.Engine",
+            rustPublicApiTsv: rustApi,
+            globalOptions: opts);
+
+        string[] seedLines = diags
+            .Where(d => d.Id == "ACAAPI009")
+            .Select(d => d.GetMessage())
+            .OrderBy(s => s, StringComparer.Ordinal)
+            .ToArray();
+
+        Assert.Equal(
+            new[]
+            {
+                "acacia-physics2d\tAcacia.Engine\tconst\tMAX_HITS\tPhysics2D.MaxHits",
+                "acacia-physics2d\tAcacia.Engine\tfn\traycast\tPhysics2D.TryRaycast",
+                "acacia-physics2d\tAcacia.Engine\tstruct\tContactPoint2D\tContactPoint2D",
+                "acacia-script-rs-derive\tAcacia.Engine\tattribute\tscript\tScriptAttribute",
+            },
+            seedLines);
     }
 }

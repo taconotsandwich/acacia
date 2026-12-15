@@ -18,7 +18,8 @@ namespace Acacia.Analyzers
             bool isDataEnumAbstractRecord,
             HashSet<string> matchedRustMembers,
             HashSet<string> matchedRustVariants,
-            HashSet<RustApiCatalog.RustMember> matchedFreeItems)
+            HashSet<RustApiCatalog.RustMember> matchedFreeItems,
+            Dictionary<RustApiCatalog.RustMember, string>? matchedFreeItemTwins)
         {
             if (csType.TypeKind == TypeKind.Enum)
             {
@@ -115,7 +116,12 @@ namespace Acacia.Analyzers
                     bool matched = MatchPropertyToRust(prop, rustType, matchedRustMembers);
                     if (moduleFreeItems != null && prop.IsStatic)
                     {
-                        matched |= MatchPropertyToFreeItems(prop, moduleFreeItems, matchedFreeItems);
+                        matched |= MatchPropertyToFreeItems(
+                            csType.Name,
+                            prop,
+                            moduleFreeItems,
+                            matchedFreeItems,
+                            matchedFreeItemTwins);
                     }
 
                     if (!matched)
@@ -140,7 +146,12 @@ namespace Acacia.Analyzers
                     bool matched = MatchFieldOrConstToRust(field.Name, rustType, matchedRustMembers);
                     if (moduleFreeItems != null && (field.IsStatic || field.IsConst))
                     {
-                        matched |= MatchConstToFreeItems(field.Name, moduleFreeItems, matchedFreeItems);
+                        matched |= MatchConstToFreeItems(
+                            csType.Name,
+                            field.Name,
+                            moduleFreeItems,
+                            matchedFreeItems,
+                            matchedFreeItemTwins);
                     }
 
                     if (!matched)
@@ -219,7 +230,13 @@ namespace Acacia.Analyzers
                 bool matched = MatchMethodFamilyToMembers(methodName, family, rustType.Members, matchedRustMembers);
                 if (moduleFreeItems != null && family.Any(m => m.IsStatic))
                 {
-                    matched |= MatchMethodFamilyToFreeItems(methodName, family, moduleFreeItems, matchedFreeItems);
+                    matched |= MatchMethodFamilyToFreeItems(
+                        csType.Name,
+                        methodName,
+                        family,
+                        moduleFreeItems,
+                        matchedFreeItems,
+                        matchedFreeItemTwins);
                 }
 
                 if (!matched)
@@ -306,10 +323,12 @@ namespace Acacia.Analyzers
         }
 
         private static bool MatchMethodFamilyToFreeItems(
+            string csTypeName,
             string methodName,
             List<IMethodSymbol> family,
             List<RustApiCatalog.RustMember> freeItems,
-            HashSet<RustApiCatalog.RustMember> matchedFreeItems)
+            HashSet<RustApiCatalog.RustMember> matchedFreeItems,
+            Dictionary<RustApiCatalog.RustMember, string>? matchedFreeItemTwins)
         {
             string norm = NameConventions.NormalizeIdentifierWords(methodName);
             string snake = NameConventions.ToSnakeCase(methodName);
@@ -335,6 +354,11 @@ namespace Acacia.Analyzers
                     || (isOverloadFamily && item.Name.StartsWith(snake + "_", StringComparison.Ordinal)))
                 {
                     matchedFreeItems.Add(item);
+                    if (matchedFreeItemTwins != null && !matchedFreeItemTwins.ContainsKey(item))
+                    {
+                        matchedFreeItemTwins[item] = csTypeName + "." + methodName;
+                    }
+
                     matched = true;
                 }
                 else if (hasTryOutBool && item.IsFallible && tryOpNorm != null && tryOpSnake != null
@@ -342,6 +366,11 @@ namespace Acacia.Analyzers
                         || (isOverloadFamily && item.Name.StartsWith(tryOpSnake + "_", StringComparison.Ordinal))))
                 {
                     matchedFreeItems.Add(item);
+                    if (matchedFreeItemTwins != null && !matchedFreeItemTwins.ContainsKey(item))
+                    {
+                        matchedFreeItemTwins[item] = csTypeName + "." + methodName;
+                    }
+
                     matched = true;
                 }
             }
@@ -350,9 +379,11 @@ namespace Acacia.Analyzers
         }
 
         private static bool MatchPropertyToFreeItems(
+            string csTypeName,
             IPropertySymbol prop,
             List<RustApiCatalog.RustMember> freeItems,
-            HashSet<RustApiCatalog.RustMember> matchedFreeItems)
+            HashSet<RustApiCatalog.RustMember> matchedFreeItems,
+            Dictionary<RustApiCatalog.RustMember, string>? matchedFreeItemTwins)
         {
             string norm = NameConventions.NormalizeIdentifierWords(prop.Name);
             string getNorm = "get" + norm;
@@ -367,11 +398,21 @@ namespace Acacia.Analyzers
                 if (item.Normalized == norm || item.Normalized == getNorm || item.Normalized == isNorm)
                 {
                     matchedFreeItems.Add(item);
+                    if (matchedFreeItemTwins != null && !matchedFreeItemTwins.ContainsKey(item))
+                    {
+                        matchedFreeItemTwins[item] = csTypeName + "." + prop.Name;
+                    }
+
                     matched = true;
                 }
                 else if (hasPublicSetter && item.Normalized == setNorm)
                 {
                     matchedFreeItems.Add(item);
+                    if (matchedFreeItemTwins != null && !matchedFreeItemTwins.ContainsKey(item))
+                    {
+                        matchedFreeItemTwins[item] = csTypeName + "." + prop.Name;
+                    }
+
                     matched = true;
                 }
             }
@@ -380,9 +421,11 @@ namespace Acacia.Analyzers
         }
 
         private static bool MatchConstToFreeItems(
+            string csTypeName,
             string csName,
             List<RustApiCatalog.RustMember> freeItems,
-            HashSet<RustApiCatalog.RustMember> matchedFreeItems)
+            HashSet<RustApiCatalog.RustMember> matchedFreeItems,
+            Dictionary<RustApiCatalog.RustMember, string>? matchedFreeItemTwins)
         {
             string norm = NameConventions.NormalizeIdentifierWords(csName);
             bool matched = false;
@@ -391,6 +434,11 @@ namespace Acacia.Analyzers
                 if (item.Kind == "const" && item.Normalized == norm)
                 {
                     matchedFreeItems.Add(item);
+                    if (matchedFreeItemTwins != null && !matchedFreeItemTwins.ContainsKey(item))
+                    {
+                        matchedFreeItemTwins[item] = csTypeName + "." + csName;
+                    }
+
                     matched = true;
                 }
             }

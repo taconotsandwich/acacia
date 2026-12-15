@@ -13,7 +13,8 @@ internal static class AnalyzerTestHarness
         DiagnosticAnalyzer analyzer,
         IEnumerable<(string Path, string Source)> files,
         string assemblyName = "Acacia.Engine",
-        string? rustPublicApiTsv = null)
+        string? rustPublicApiTsv = null,
+        IReadOnlyDictionary<string, string>? globalOptions = null)
     {
         var parseOptions = CSharpParseOptions.Default.WithLanguageVersion(LanguageVersion.Preview);
         SyntaxTree[] trees = files
@@ -60,7 +61,9 @@ internal static class AnalyzerTestHarness
                 new InMemoryAdditionalText("/repo/.config/rust-public-api.tsv", rustPublicApiTsv));
         }
 
-        var options = new AnalyzerOptions(additionalFiles);
+        var options = globalOptions != null
+            ? new AnalyzerOptions(additionalFiles, new InMemoryConfigOptionsProvider(globalOptions))
+            : new AnalyzerOptions(additionalFiles);
         CompilationWithAnalyzers withAnalyzers = compilation.WithAnalyzers(
             ImmutableArray.Create(analyzer),
             options);
@@ -81,5 +84,36 @@ internal static class AnalyzerTestHarness
         public override string Path { get; }
 
         public override SourceText GetText(CancellationToken cancellationToken = default) => text;
+    }
+
+    private sealed class InMemoryConfigOptionsProvider : AnalyzerConfigOptionsProvider
+    {
+        private readonly InMemoryConfigOptions globalOptions;
+
+        public InMemoryConfigOptionsProvider(IReadOnlyDictionary<string, string> values)
+        {
+            globalOptions = new InMemoryConfigOptions(values);
+        }
+
+        public override AnalyzerConfigOptions GlobalOptions => globalOptions;
+
+        public override AnalyzerConfigOptions GetOptions(SyntaxTree tree) => InMemoryConfigOptions.Empty;
+
+        public override AnalyzerConfigOptions GetOptions(AdditionalText textFile) => InMemoryConfigOptions.Empty;
+    }
+
+    private sealed class InMemoryConfigOptions : AnalyzerConfigOptions
+    {
+        public static readonly InMemoryConfigOptions Empty =
+            new InMemoryConfigOptions(new Dictionary<string, string>());
+
+        private readonly IReadOnlyDictionary<string, string> values;
+
+        public InMemoryConfigOptions(IReadOnlyDictionary<string, string> values)
+        {
+            this.values = values;
+        }
+
+        public override bool TryGetValue(string key, out string value) => values.TryGetValue(key, out value!);
     }
 }

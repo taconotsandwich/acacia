@@ -135,7 +135,12 @@ namespace Acacia.Analyzers
                     }
 
                     string[] parts = line.Split('\t');
-                    if (parts.Length < 6)
+                    if (parts.Length < 7)
+                    {
+                        continue;
+                    }
+
+                    if (!string.Equals(parts[6], "script", StringComparison.Ordinal))
                     {
                         continue;
                     }

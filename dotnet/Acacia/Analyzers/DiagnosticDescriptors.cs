@@ -72,12 +72,13 @@ namespace Acacia.Analyzers
         public static readonly DiagnosticDescriptor MissingRustTwin = new DiagnosticDescriptor(
             id: "ACAAPI007",
             title: "Public C# API has no Rust twin",
-            messageFormat: "Public C# {0} '{1}' has no matching Rust twin in the checked-in Rust public API list",
+            messageFormat: "Public C# {0} '{1}' has no matching Rust script-API twin in the checked-in list",
             category: Category,
             defaultSeverity: DiagnosticSeverity.Warning,
             isEnabledByDefault: false,
             description: "Every public C# type and member in a script-facing assembly must have a matching "
-                + "Rust twin under the Acacia naming and overload-mapping rules.",
+                + "Rust twin exported through its crate's pub mod script under the Acacia naming and "
+                + "overload-mapping rules.",
             customTags: WellKnownDiagnosticTags.CompilationEnd);
 
         public static readonly DiagnosticDescriptor MissingCSharpTwin = new DiagnosticDescriptor(
@@ -87,8 +88,20 @@ namespace Acacia.Analyzers
             category: Category,
             defaultSeverity: DiagnosticSeverity.Warning,
             isEnabledByDefault: false,
-            description: "Every public Rust type and member in a script-facing crate must have a matching "
-                + "C# twin in its target script-facing assembly under the Acacia naming and mapping rules.",
+            description: "Every Rust item exported through a crate's pub mod script (and every public "
+                + "member of an exported type) must have a matching C# twin in its target script-facing "
+                + "assembly under the Acacia naming and mapping rules.",
+            customTags: WellKnownDiagnosticTags.CompilationEnd);
+
+        public static readonly DiagnosticDescriptor TwinSeedMatch = new DiagnosticDescriptor(
+            id: "ACAAPI009",
+            title: "Matched Rust script-seed twin",
+            messageFormat: "{0}\t{1}\t{2}\t{3}\t{4}",
+            category: Category,
+            defaultSeverity: DiagnosticSeverity.Info,
+            isEnabledByDefault: false,
+            description: "Emits matched Rust item and C# twin pairs when AcaciaEmitTwinSeed=true is "
+                + "passed to generate the per-crate pub mod script seed list.",
             customTags: WellKnownDiagnosticTags.CompilationEnd);
     }
 }

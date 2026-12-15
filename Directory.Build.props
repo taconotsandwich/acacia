@@ -15,17 +15,24 @@
   <PropertyGroup>
     <DefaultItemExcludes>$(DefaultItemExcludes);**/bin/**;**/obj/**;$(MSBuildThisFileDirectory)target/**</DefaultItemExcludes>
   </PropertyGroup>
+  <PropertyGroup>
+    <AcaciaRustPublicApiTsv Condition="'$(AcaciaRustPublicApiTsv)' == ''">$(MSBuildThisFileDirectory).config/rust-public-api.tsv</AcaciaRustPublicApiTsv>
+  </PropertyGroup>
   <ItemGroup Condition="'$(MSBuildProjectName)' != 'Acacia.Analyzers' And '$(MSBuildProjectName)' != 'Acacia.Analyzers.Tests' And '$(MSBuildProjectName)' != 'Acacia.Sdk' And '$(AcaciaNativeAot)' != 'true' And ('$(MSBuildProjectName)' != 'Acacia.PackageContract' Or '$(AcaciaNamingLint)' == 'true')">
     <ProjectReference Include="$(MSBuildThisFileDirectory)dotnet/Acacia/Analyzers/Acacia.Analyzers.csproj"
                       OutputItemType="Analyzer"
                       ReferenceOutputAssembly="false"
-                      GlobalPropertiesToRemove="AcaciaEditor;AcaciaBrowser;AcaciaNativeAot;AcaciaEnginePackageDefines;AcaciaDotnetOutputRoot;PublishAot;PublishTrimmed" />
-    <AdditionalFiles Include="$(MSBuildThisFileDirectory).config/rust-public-api.tsv"
-                     Condition="Exists('$(MSBuildThisFileDirectory).config/rust-public-api.tsv')"
+                      GlobalPropertiesToRemove="AcaciaEditor;AcaciaBrowser;AcaciaNativeAot;AcaciaEnginePackageDefines;AcaciaDotnetOutputRoot;AcaciaEmitTwinSeed;AcaciaRustPublicApiTsv;PublishAot;PublishTrimmed" />
+    <AdditionalFiles Include="$(AcaciaRustPublicApiTsv)"
+                     Condition="Exists('$(AcaciaRustPublicApiTsv)')"
                      Visible="false" />
+    <CompilerVisibleProperty Include="AcaciaEmitTwinSeed" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaNamingLint)' == 'true'">
     <EditorConfigFiles Include="$(MSBuildThisFileDirectory).config/acacia-naming-lint.globalconfig" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEmitTwinSeed)' == 'true'">
+    <EditorConfigFiles Include="$(MSBuildThisFileDirectory).config/acacia-twin-seed.globalconfig" />
   </ItemGroup>
   <Target Name="AcaciaTrimEngineDefines">
     <PropertyGroup>
