@@ -12,7 +12,7 @@ fn save_scripts_from_active_managed_script_store() {
     let script_type_id = ScriptTypeId::from_raw_unchecked(0xA11CE);
     let field_entry = canonical_field_blob(FieldBlobEntry {
         network_schema_id: 0,
-        type_id: script_type_id.0,
+        type_id: script_type_id.value(),
         layout_fingerprint: 0,
         blob_size: 4,
         blob_alignment: 4,
@@ -49,7 +49,7 @@ fn save_scripts_from_active_managed_script_store() {
     world.insert_resource(script_types);
 
     let mut field_map = FieldMapResource::from_entries(vec![field_entry]);
-    field_map.register_name("EnemyAI".to_string(), script_type_id.0);
+    field_map.register_name("EnemyAI".to_string(), script_type_id.value());
     world.insert_resource(field_map);
 
     let speed = 2.5f32.to_le_bytes();
@@ -57,7 +57,11 @@ fn save_scripts_from_active_managed_script_store() {
     let mut label = Vec::new();
     label.extend_from_slice(&5i32.to_le_bytes());
     label.extend_from_slice(b"brute");
-    dynamic_fields.set(script_type_id.0, "label".to_string(), DynamicFieldValue::binary(label));
+    dynamic_fields.set(
+        script_type_id.value(),
+        "label".to_string(),
+        DynamicFieldValue::binary(label),
+    );
     insert_managed_script(&mut world, entity, script_type_id, speed.to_vec(), dynamic_fields);
     acacia_scripting_core::managed_component::set_enabled(&mut world, entity, script_type_id, false).unwrap();
     let mut pending = PendingScriptFields::default();

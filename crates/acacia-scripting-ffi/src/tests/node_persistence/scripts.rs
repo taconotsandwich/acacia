@@ -116,7 +116,7 @@ fn save_rejects_invalid_pending_dynamic_payload_without_reference_table() {
     });
     let carrier_entry = canonical_field_blob(FieldBlobEntry {
         network_schema_id: 0,
-        type_id: carrier_type_id.0,
+        type_id: carrier_type_id.value(),
         layout_fingerprint: 0,
         blob_size: 0,
         blob_alignment: 1,
@@ -128,7 +128,7 @@ fn save_rejects_invalid_pending_dynamic_payload_without_reference_table() {
     let carrier_fingerprint = carrier_entry.layout_fingerprint;
     let mut field_map = FieldMapResource::from_entries(vec![pending_entry, carrier_entry]);
     field_map.register_name("Game.Pending".to_string(), pending_type_id);
-    field_map.register_name("Game.Carrier".to_string(), carrier_type_id.0);
+    field_map.register_name("Game.Carrier".to_string(), carrier_type_id.value());
     world.insert_resource(field_map);
     let mut script_types = ScriptTypeMap::new();
     script_types.register(
@@ -166,7 +166,7 @@ fn save_rejects_fixed_fields_that_cannot_be_encoded() {
     let script_type_id = ScriptTypeId::from_raw_unchecked(0xBAD5_7001);
     let field_entry = canonical_field_blob(FieldBlobEntry {
         network_schema_id: 0,
-        type_id: script_type_id.0,
+        type_id: script_type_id.value(),
         layout_fingerprint: 0,
         blob_size: 8,
         blob_alignment: 8,
@@ -191,7 +191,7 @@ fn save_rejects_fixed_fields_that_cannot_be_encoded() {
     script_types.register_field_blob(script_type_id, 8, 8, 8);
     world.insert_resource(script_types);
     let mut field_map = FieldMapResource::from_entries(vec![field_entry]);
-    field_map.register_name("InvalidReferenceOwner".to_string(), script_type_id.0);
+    field_map.register_name("InvalidReferenceOwner".to_string(), script_type_id.value());
     world.insert_resource(field_map);
     insert_managed_script(
         &mut world,

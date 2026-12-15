@@ -38,7 +38,7 @@ fn save_mixed_script_stores_and_reload_native_fields() {
     let managed_id = ScriptTypeId::from_name("Game.Managed");
     let metadata = canonical_field_blob(FieldBlobEntry {
         network_schema_id: 0,
-        type_id: managed_id.0,
+        type_id: managed_id.value(),
         layout_fingerprint: 0,
         blob_size: 4,
         blob_alignment: 4,
@@ -63,7 +63,7 @@ fn save_mixed_script_stores_and_reload_native_fields() {
     types.register_field_blob(managed_id, 4, 4, 4);
     world.insert_resource(types);
     let mut fields = FieldMapResource::from_entries(vec![metadata]);
-    fields.register_name("Game.Managed".into(), managed_id.0);
+    fields.register_name("Game.Managed".into(), managed_id.value());
     world.insert_resource(fields);
     insert_managed_script(
         &mut world,
