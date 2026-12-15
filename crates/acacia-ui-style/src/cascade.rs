@@ -547,7 +547,7 @@ fn cascade_with_container(
         safe_area: scope.media.safe_area,
         keyboard_inset_bottom: scope.media.keyboard_inset_bottom,
     };
-    let mut dependencies = units::Dependencies::default();
+    let mut dependencies = units::UnitDependencies::default();
 
     let appearance_winner = winners
         .iter()
@@ -811,7 +811,7 @@ fn apply_declaration(
     context: &units::Context,
     style: &mut ComputedStyle,
     parent_style: Option<&ComputedStyle>,
-    dependencies: &mut units::Dependencies,
+    dependencies: &mut units::UnitDependencies,
     diagnostics: &mut Vec<StyleDiagnostic>,
 ) {
     match value.apply_to_style_in_cascade(environment, context, style, parent_style) {

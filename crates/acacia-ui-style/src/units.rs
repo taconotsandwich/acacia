@@ -258,7 +258,7 @@ impl Context {
 /// A computed value records what it was resolved against, so a change to that
 /// restyles the elements whose values used it and leaves the rest alone.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct Dependencies {
+pub struct UnitDependencies {
     font: bool,
     font_metrics: bool,
     root_font: bool,
@@ -269,7 +269,7 @@ pub struct Dependencies {
     keyboard_inset: bool,
 }
 
-impl Dependencies {
+impl UnitDependencies {
     /// Whether the value depends on anything outside itself at all.
     pub fn any(self) -> bool {
         self.font
@@ -512,20 +512,20 @@ pub enum UnitError {
 ///
 /// This is what a declaration is checked with where it is written: a value
 /// that depends on the element cannot be read there.
-pub(crate) fn dependencies(css: &str) -> Dependencies {
+pub(crate) fn dependencies(css: &str) -> UnitDependencies {
     lengths(css)
         .into_iter()
-        .fold(Dependencies::default(), |found, length| found.with(length.unit))
+        .fold(UnitDependencies::default(), |found, length| found.with(length.unit))
 }
 
 /// `css` with every element-dependent unit rewritten as the pixel length it
 /// stands for in `context`, and what that reading depended on.
-pub(crate) fn resolve<'a>(css: &'a str, context: &Context) -> Result<(Cow<'a, str>, Dependencies), UnitError> {
+pub(crate) fn resolve<'a>(css: &'a str, context: &Context) -> Result<(Cow<'a, str>, UnitDependencies), UnitError> {
     let found = lengths(css);
     if found.is_empty() {
-        return Ok((Cow::Borrowed(css), Dependencies::default()));
+        return Ok((Cow::Borrowed(css), UnitDependencies::default()));
     }
-    let mut dependencies = Dependencies::default();
+    let mut dependencies = UnitDependencies::default();
     let mut resolved = String::with_capacity(css.len());
     let mut written = 0;
     for length in found {

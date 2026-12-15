@@ -151,7 +151,7 @@ fn kinematic_targets_reach_the_same_step_in_either_plugin_registration_order() {
         assert!(rotation.abs_diff_eq(Quat::from_rotation_z(0.4), 1e-4));
         assert!(
             physics
-                .get_velocity(body)
+                .linear_velocity(body)
                 .unwrap()
                 .abs_diff_eq(Vec3::NEG_Y * 10.0, 1e-3)
         );
@@ -165,7 +165,7 @@ fn simulated_body_blends_back_after_the_step_and_redraw_does_not_advance_it() {
     tick(&mut app);
     app.world
         .resource_mut::<PhysicsWorld3D>()
-        .set_velocity(body, Vec3::X * 2.0);
+        .set_linear_velocity(body, Vec3::X * 2.0);
     tick(&mut app);
     let (body_position, body_rotation) = app.world.resource::<PhysicsWorld3D>().body_pose(body).unwrap();
     assert!((body_position.x - 3.2).abs() < 1e-4);
@@ -208,7 +208,9 @@ fn omitted_lod_bone_can_still_receive_physics_and_publish_a_full_palette() {
     app.world.get_component_mut::<SkeletonRef>(controller).unwrap().skeleton = replacement;
     app.world.get_component_mut::<Animator3D>(controller).unwrap().lod_level = 1;
     tick(&mut app);
-    app.world.resource_mut::<PhysicsWorld3D>().set_velocity(body, Vec3::X);
+    app.world
+        .resource_mut::<PhysicsWorld3D>()
+        .set_linear_velocity(body, Vec3::X);
     tick(&mut app);
     let pose = app.world.get::<PoseOutput>(controller).unwrap();
     assert_eq!(pose.local_transforms.len(), 2);

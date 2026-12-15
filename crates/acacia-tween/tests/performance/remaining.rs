@@ -88,7 +88,7 @@ fn remaining_costs() {
             },
             |world| {
                 advance(world, 1.);
-                assert_eq!(runtime::active_count(world), 0);
+                assert_eq!(Tween::active_count(world), 0);
             },
         );
     }
@@ -148,7 +148,7 @@ fn remaining_costs() {
             TweenPlugin::drain_callbacks(world);
             world.swap_events();
             world.swap_events();
-            assert_eq!(runtime::active_count(world), 0);
+            assert_eq!(Tween::active_count(world), 0);
         },
     );
 }

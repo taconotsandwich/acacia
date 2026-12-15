@@ -368,7 +368,7 @@ impl SpecifiedValue {
         &self,
         environment: &CustomProperties,
         context: &units::Context,
-    ) -> Result<(String, units::Dependencies), Box<StyleDiagnostic>> {
+    ) -> Result<(String, units::UnitDependencies), Box<StyleDiagnostic>> {
         let substituted = self.substituted(environment)?;
         let (answered, reads) = env::substitute(&substituted, context.safe_area, context.keyboard_inset_bottom)
             .map_err(|error| match error {
@@ -402,7 +402,7 @@ impl SpecifiedValue {
         match &self.reading {
             Reading::Parsed(parsed) => Ok(ComputedValue {
                 value: Cow::Borrowed(parsed),
-                dependencies: units::Dependencies::default(),
+                dependencies: units::UnitDependencies::default(),
             }),
             Reading::Deferred => {
                 if !self.references.is_empty()
@@ -416,7 +416,7 @@ impl SpecifiedValue {
                             .ok_or_else(|| self.refused(StyleRefusal::UnsupportedValue))?;
                         return Ok(ComputedValue {
                             value: Cow::Owned(property.initial_property()),
-                            dependencies: units::Dependencies::default(),
+                            dependencies: units::UnitDependencies::default(),
                         });
                     }
                     return Err(self.refused(StyleRefusal::UnsupportedValue));
@@ -445,7 +445,7 @@ impl SpecifiedValue {
                     .ok_or_else(|| self.refused(StyleRefusal::UnsupportedValue))?;
                 Ok(ComputedValue {
                     value: Cow::Owned(property.initial_property()),
-                    dependencies: units::Dependencies::default(),
+                    dependencies: units::UnitDependencies::default(),
                 })
             }
             Reading::WideKeyword(_) => Err(self.refused(StyleRefusal::UnsupportedValue)),
@@ -457,12 +457,12 @@ impl SpecifiedValue {
         &self,
         environment: &CustomProperties,
         context: &units::Context,
-    ) -> Result<(&str, Cow<'_, acacia_value::Value>, units::Dependencies), Box<StyleDiagnostic>> {
+    ) -> Result<(&str, Cow<'_, acacia_value::Value>, units::UnitDependencies), Box<StyleDiagnostic>> {
         let Some(property) = self.material_property() else {
             return Err(self.refused(StyleRefusal::UnsupportedValue));
         };
         match &self.reading {
-            Reading::MaterialValue(value) => Ok((property, Cow::Borrowed(value), units::Dependencies::default())),
+            Reading::MaterialValue(value) => Ok((property, Cow::Borrowed(value), units::UnitDependencies::default())),
             Reading::Deferred => {
                 let (css, dependencies) = self.resolve_deferred(environment, context)?;
                 crate::parser::advanced::parse_material_property_css(&css)
@@ -479,7 +479,7 @@ impl SpecifiedValue {
         environment: &CustomProperties,
         context: &units::Context,
         style: &mut crate::computed::ComputedStyle,
-    ) -> Result<units::Dependencies, Box<StyleDiagnostic>> {
+    ) -> Result<units::UnitDependencies, Box<StyleDiagnostic>> {
         self.apply_to_style_in_cascade(environment, context, style, None)
     }
 
@@ -516,16 +516,16 @@ impl SpecifiedValue {
         context: &units::Context,
         style: &mut crate::computed::ComputedStyle,
         parent_style: Option<&crate::computed::ComputedStyle>,
-    ) -> Result<units::Dependencies, Box<StyleDiagnostic>> {
+    ) -> Result<units::UnitDependencies, Box<StyleDiagnostic>> {
         if let Reading::WideKeyword(keyword) = &self.reading {
             self.apply_wide_keyword(*keyword, style, parent_style);
-            return Ok(units::Dependencies::default());
+            return Ok(units::UnitDependencies::default());
         }
         if matches!(self.reading, Reading::Deferred) && !self.references.is_empty() {
             let substituted = self.substituted(environment)?;
             if let Some(keyword) = parse_css_wide_keyword(&substituted) {
                 self.apply_wide_keyword(keyword, style, parent_style);
-                return Ok(units::Dependencies::default());
+                return Ok(units::UnitDependencies::default());
             }
         }
         match &self.target {
@@ -550,7 +550,7 @@ impl SpecifiedValue {
                     .insert(property.to_owned(), value.into_owned());
                 Ok(dependencies)
             }
-            DeclarationTarget::Custom(_) => Ok(units::Dependencies::default()),
+            DeclarationTarget::Custom(_) => Ok(units::UnitDependencies::default()),
         }
     }
 
@@ -631,7 +631,7 @@ pub struct ComputedValue<'a> {
     /// The typed value the declaration gives its longhand.
     pub value: Cow<'a, CssProperty>,
     /// The element-dependent units the value was read with.
-    pub dependencies: units::Dependencies,
+    pub dependencies: units::UnitDependencies,
 }
 
 /// The declarations `name: css` writes.

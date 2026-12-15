@@ -19,7 +19,7 @@ pub extern "C" fn acacia_rigidbody3d_get_linear_velocity(entity: FfiEntity, out:
             return StatusCode::EntityDead;
         }
         match world.get_resource::<acacia_physics3d::PhysicsWorld3D>() {
-            Some(pw) => match pw.get_velocity(e) {
+            Some(pw) => match pw.linear_velocity(e) {
                 Some(v) => {
                     out.write(FfiVec3::from(v));
                     StatusCode::Ok
@@ -63,7 +63,7 @@ pub extern "C" fn acacia_rigidbody3d_set_linear_velocity(entity: FfiEntity, velo
                 return;
             }
             if let Some(pw) = world.get_resource_mut::<acacia_physics3d::PhysicsWorld3D>() {
-                pw.set_velocity(e, v);
+                pw.set_linear_velocity(e, v);
             }
         });
         return StatusCode::Ok;
@@ -76,7 +76,7 @@ pub extern "C" fn acacia_rigidbody3d_set_linear_velocity(entity: FfiEntity, velo
         }
         match world.get_resource_mut::<acacia_physics3d::PhysicsWorld3D>() {
             Some(pw) => {
-                pw.set_velocity(e, v);
+                pw.set_linear_velocity(e, v);
                 StatusCode::Ok
             }
             None => {
@@ -107,7 +107,7 @@ pub extern "C" fn acacia_rigidbody3d_get_angular_velocity(entity: FfiEntity, out
             return StatusCode::EntityDead;
         }
         match world.get_resource::<acacia_physics3d::PhysicsWorld3D>() {
-            Some(pw) => match pw.get_angular_velocity(e) {
+            Some(pw) => match pw.angular_velocity(e) {
                 Some(v) => {
                     out.write(FfiVec3::from(v));
                     StatusCode::Ok

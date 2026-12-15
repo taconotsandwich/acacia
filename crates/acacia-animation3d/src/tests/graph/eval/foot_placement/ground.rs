@@ -106,15 +106,15 @@ impl PhysicsBackend3D for StepGround {
         unreachable!()
     }
 
-    fn get_velocity(&self, _: Entity) -> Option<Vec3> {
+    fn linear_velocity(&self, _: Entity) -> Option<Vec3> {
         unreachable!()
     }
 
-    fn get_angular_velocity(&self, _: Entity) -> Option<Vec3> {
+    fn angular_velocity(&self, _: Entity) -> Option<Vec3> {
         unreachable!()
     }
 
-    fn set_velocity(&mut self, _: Entity, _: Vec3) {
+    fn set_linear_velocity(&mut self, _: Entity, _: Vec3) {
         unreachable!()
     }
 

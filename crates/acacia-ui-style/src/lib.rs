@@ -93,7 +93,7 @@ pub use transform::{
 pub use transition::{
     Transition, TransitionTarget, declares_movement, transition_for, transition_for_material, transitions,
 };
-pub use units::{Dependencies as UnitDependencies, INITIAL_FONT_SIZE, SafeArea, Side, Viewport};
+pub use units::{INITIAL_FONT_SIZE, SafeArea, Side, UnitDependencies, Viewport};
 
 #[cfg(test)]
 #[path = "tests/lib/mod.rs"]

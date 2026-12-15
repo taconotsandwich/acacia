@@ -5,8 +5,8 @@ use acacia_ui_api::{
     UiAuthoringDigest, UiBindingId, UiEventId, UiEventPhase, UiEventSet, UiPropertyId, merge_authoring_fragments,
 };
 use acacia_ui_style::{
-    CssProperty, MediaEnvironment, Viewport, parse_container_condition, parse_inline_style, parse_media_condition,
-    parse_stylesheet,
+    CssProperty, Declaration, MediaEnvironment, Viewport, parse_container_condition, parse_inline_style,
+    parse_media_condition, parse_stylesheet,
 };
 use serde::Serialize;
 use std::sync::{Arc, Mutex};
@@ -23,9 +23,9 @@ use acacia_ui_core::CompiledUiDocumentLoader;
 use acacia_ui_core::authoring::core_authoring_fragment;
 use acacia_ui_core::compiled::{
     COMPILED_UI_DOCUMENT_SCHEMA_VERSION, CompiledAttribute, CompiledBinding, CompiledBindingKind, CompiledBindingSlot,
-    CompiledDeclaration, CompiledElement, CompiledNode, CompiledNodeId, CompiledNodeKind, CompiledPackageRequirement,
-    CompiledSource, CompiledStringId, CompiledStringsBuilder, CompiledStyleRule, CompiledStylesheetLink,
-    CompiledTextSlot, CompiledUiDocument, CompiledUiDocumentParts,
+    CompiledElement, CompiledNode, CompiledNodeId, CompiledNodeKind, CompiledPackageRequirement, CompiledSource,
+    CompiledStringId, CompiledStringsBuilder, CompiledStyleRule, CompiledStylesheetLink, CompiledTextSlot,
+    CompiledUiDocument, CompiledUiDocumentParts,
 };
 
 /// The one rule the fixture document carries, as its author wrote it.
@@ -178,13 +178,13 @@ fn fixture() -> Fixture {
     }
 }
 
-fn declarations(style: &str) -> Vec<CompiledDeclaration> {
+fn declarations(style: &str) -> Vec<Declaration> {
     parse_inline_style(style)
 }
 
 /// The declarations the compiler writes for a rule: the ones the style parser
 /// read out of that rule's source, the places they were written included.
-fn rule_declarations(css: &str) -> Vec<CompiledDeclaration> {
+fn rule_declarations(css: &str) -> Vec<Declaration> {
     let stylesheet = parse_stylesheet(css).expect("the fixture parses");
     stylesheet.rules.into_iter().next().unwrap().declarations
 }

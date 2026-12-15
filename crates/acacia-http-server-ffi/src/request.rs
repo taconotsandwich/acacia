@@ -3,10 +3,10 @@ use bytes::Bytes;
 use http::StatusCode;
 
 use crate::response::decode_response_headers;
-use acacia_http_server::{HttpError, HttpResponse};
+use acacia_http_server::{HttpError, HttpResponse, RequestAborted};
 
+use super::FfiHttpRequestProbe;
 use super::support::{bad_arg, bounded_len, invalid, map_error, ok, with_server};
-use super::{FfiHttpRequestAborted, FfiHttpRequestProbe};
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
@@ -71,9 +71,9 @@ pub unsafe extern "C" fn acacia_http_server_request_copy(
 /// # Safety
 ///
 /// When `output_capacity` is above zero, `output_ptr` must point to that many
-/// initialized, writable `FfiHttpRequestAborted` elements.
+/// initialized, writable `RequestAborted` elements.
 pub unsafe extern "C" fn acacia_http_server_aborted_drain(
-    output_ptr: *mut FfiHttpRequestAborted,
+    output_ptr: *mut RequestAborted,
     output_capacity: u64,
     out_written: Out<'_, u64>,
 ) -> u32 {

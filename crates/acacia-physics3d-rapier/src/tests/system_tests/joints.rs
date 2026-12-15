@@ -61,7 +61,7 @@ fn get_velocity_returns_zero_for_new_body() {
     let mut world = RapierBackend3D::new();
     let entity = Entity::new(1, 1);
     world.insert_body(entity, RigidBodyBuilder::dynamic().build());
-    let vel = world.get_velocity(entity).unwrap();
+    let vel = world.linear_velocity(entity).unwrap();
     assert_eq!(vel, Vec3::ZERO);
 }
 
@@ -70,8 +70,8 @@ fn set_velocity_changes_body_velocity() {
     let mut world = RapierBackend3D::new();
     let entity = Entity::new(1, 1);
     world.insert_body(entity, RigidBodyBuilder::dynamic().build());
-    world.set_velocity(entity, Vec3::new(1.0, 2.0, 3.0));
-    let vel = world.get_velocity(entity).unwrap();
+    world.set_linear_velocity(entity, Vec3::new(1.0, 2.0, 3.0));
+    let vel = world.linear_velocity(entity).unwrap();
     assert!((vel.x - 1.0).abs() < 1e-6);
     assert!((vel.y - 2.0).abs() < 1e-6);
     assert!((vel.z - 3.0).abs() < 1e-6);
@@ -82,7 +82,7 @@ fn get_angular_velocity_returns_zero_for_new_body() {
     let mut world = RapierBackend3D::new();
     let entity = Entity::new(1, 1);
     world.insert_body(entity, RigidBodyBuilder::dynamic().build());
-    let ang_vel = world.get_angular_velocity(entity).unwrap();
+    let ang_vel = world.angular_velocity(entity).unwrap();
     assert_eq!(ang_vel, Vec3::ZERO);
 }
 
@@ -92,7 +92,7 @@ fn set_angular_velocity_changes_body() {
     let entity = Entity::new(1, 1);
     world.insert_body(entity, RigidBodyBuilder::dynamic().build());
     world.set_angular_velocity(entity, Vec3::new(0.0, 1.0, 0.0));
-    let ang_vel = world.get_angular_velocity(entity).unwrap();
+    let ang_vel = world.angular_velocity(entity).unwrap();
     assert!((ang_vel.y - 1.0).abs() < 1e-6);
 }
 
@@ -109,13 +109,13 @@ fn get_mass_returns_value_for_body_with_collider() {
 #[test]
 fn get_velocity_returns_none_for_missing_entity() {
     let world = RapierBackend3D::new();
-    assert!(world.get_velocity(Entity::new(99, 1)).is_none());
+    assert!(world.linear_velocity(Entity::new(99, 1)).is_none());
 }
 
 #[test]
 fn set_velocity_is_noop_for_missing_entity() {
     let mut world = RapierBackend3D::new();
-    world.set_velocity(Entity::new(99, 1), Vec3::ONE);
+    world.set_linear_velocity(Entity::new(99, 1), Vec3::ONE);
 }
 
 #[test]
@@ -343,7 +343,7 @@ fn fixed_joint_keeps_bodies_together() {
     fixed.set_local_anchor2(Vector::new(-0.5, 0.0, 0.0));
     world.insert_joint(joint_entity, ha, hb, fixed.data);
 
-    world.set_velocity(ea, Vec3::new(5.0, 0.0, 0.0));
+    world.set_linear_velocity(ea, Vec3::new(5.0, 0.0, 0.0));
     step_world(&mut world, 10);
 
     let pos_b = world.get_body(eb).unwrap().position().translation;
@@ -367,7 +367,7 @@ fn torque_application() {
 
     step_world(&mut world, 10);
 
-    let ang_vel = world.get_angular_velocity(entity).unwrap();
+    let ang_vel = world.angular_velocity(entity).unwrap();
     assert!(ang_vel.y.abs() > 0.0, "torque should produce angular velocity");
 }
 
@@ -393,7 +393,7 @@ fn impulse_at_point_application() {
 
     step_world(&mut world, 5);
 
-    let vel = world.get_velocity(entity).unwrap();
+    let vel = world.linear_velocity(entity).unwrap();
     assert!(vel.x > 0.0, "impulse at point should move body in +X");
 }
 
@@ -419,7 +419,7 @@ fn force_at_point_application() {
 
     step_world(&mut world, 10);
 
-    let vel = world.get_velocity(entity).unwrap();
+    let vel = world.linear_velocity(entity).unwrap();
     assert!(vel.x > 0.0, "force at point should accelerate body in +X");
 }
 
@@ -467,7 +467,7 @@ fn prismatic_joint_limits_constrain_translation() {
     let rapier_joint = build_rapier_joint(&joint);
     world.insert_joint(joint_entity, body_a, body_b, rapier_joint);
 
-    world.set_velocity(ea, Vec3::new(50.0, 0.0, 0.0));
+    world.set_linear_velocity(ea, Vec3::new(50.0, 0.0, 0.0));
     step_world(&mut world, 60);
 
     assert!(world.has_joint(joint_entity));
@@ -523,7 +523,7 @@ fn generic_joint_sync_locks_requested_axes_and_constrains_motion() {
         JointAxesMask::LIN_X | JointAxesMask::LIN_Y | JointAxesMask::LIN_Z
     );
 
-    world.set_velocity(ea, Vec3::new(10.0, 0.0, 0.0));
+    world.set_linear_velocity(ea, Vec3::new(10.0, 0.0, 0.0));
     for _ in 0..10 {
         world.step(&config);
     }

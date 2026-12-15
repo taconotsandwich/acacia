@@ -7,11 +7,11 @@ use acacia_app::App;
 use acacia_ecs::Phase;
 use acacia_http_server::{
     HTTP_REQUEST_FRAME_MAGIC, HTTP_RESPONSE_HEADER_FRAME_MAGIC, HTTP_RESPONSE_HEADER_FRAME_VERSION, HttpLimits,
-    HttpPlugin, HttpServer, HttpServerConfig, StatusCode,
+    HttpPlugin, HttpServer, HttpServerConfig, RequestAborted, StatusCode,
 };
 use acacia_http_server_ffi::{
-    ACACIA_HTTP_SERVER_ABI, FfiHttpLimits, FfiHttpRequestAborted, FfiHttpRequestProbe, FfiHttpServerConfig,
-    FfiHttpStartInfo, acacia_http_server_abi, acacia_http_server_aborted_drain, acacia_http_server_begin_stop,
+    ACACIA_HTTP_SERVER_ABI, FfiHttpLimits, FfiHttpRequestProbe, FfiHttpServerConfig, FfiHttpStartInfo,
+    acacia_http_server_abi, acacia_http_server_aborted_drain, acacia_http_server_begin_stop,
     acacia_http_server_bound_address, acacia_http_server_clear_routes, acacia_http_server_complete,
     acacia_http_server_register_pump_callback, acacia_http_server_register_route, acacia_http_server_request_copy,
     acacia_http_server_request_probe, acacia_http_server_start, acacia_http_server_stats, acacia_http_server_status,
@@ -85,8 +85,8 @@ fn copy_request(probe: &FfiHttpRequestProbe) -> Vec<u8> {
 #[test]
 fn http_abi_marker_is_locked() {
     assert_eq!(acacia_http_server_abi(), ACACIA_HTTP_SERVER_ABI);
-    assert_eq!(std::mem::size_of::<FfiHttpRequestAborted>(), 16);
-    assert_eq!(std::mem::align_of::<FfiHttpRequestAborted>(), 8);
+    assert_eq!(std::mem::size_of::<RequestAborted>(), 16);
+    assert_eq!(std::mem::align_of::<RequestAborted>(), 8);
     let missing = acacia_scripting_core::domain_ffi::unregistered_domain_ffi_exports(
         &std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src"),
         &acacia_http_server_ffi::DOMAIN_FFI_EXPORTS,
@@ -317,7 +317,7 @@ fn ffi_arguments_are_checked_before_the_server_is_reached() {
     assert_eq!(status, invalid);
     assert_eq!(peek_last_error(), "output_ptr: null pointer");
 
-    let misaligned = std::ptr::NonNull::<FfiHttpRequestAborted>::dangling()
+    let misaligned = std::ptr::NonNull::<RequestAborted>::dangling()
         .as_ptr()
         .wrapping_byte_add(1);
     // SAFETY: the misaligned output is rejected before it is written.
@@ -454,7 +454,7 @@ fn probe_copy_and_complete_have_a_stable_frame_contract() {
 
         let abort_deadline = Instant::now() + Duration::from_secs(2);
         let aborted = loop {
-            let mut records = [FfiHttpRequestAborted::default(); 4];
+            let mut records = [RequestAborted::default(); 4];
             let drained = written(|out_written| {
                 // SAFETY: `records` is `records.len()` initialized, writable
                 // records.

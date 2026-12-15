@@ -46,8 +46,7 @@ pub use package::{CompiledPackageElement, CompiledPackageRequirement};
 pub use source::{CompiledSource, CompiledSourceLocation};
 pub use strings::{CompiledStringId, CompiledStrings, CompiledStringsBuilder};
 pub use style::{
-    CompiledDeclaration, CompiledFontFace, CompiledKeyframeBlock, CompiledKeyframes, CompiledStyleRule,
-    CompiledStylesheetLink,
+    CompiledFontFace, CompiledKeyframeBlock, CompiledKeyframes, CompiledStyleRule, CompiledStylesheetLink,
 };
 pub use text::{CompiledTextSlot, writable_text_slot};
 

@@ -11,18 +11,13 @@
 use std::any::Any;
 
 use acacia_core::Entity;
+use acacia_physics_core::PhysicsLiveEntities;
 use glam::Vec2;
 
 use crate::components::{Collider2D, ColliderProps2D, Joint2D, Rigidbody2D};
 use crate::events::{CollisionEvent2D, TriggerEvent2D};
 use crate::queries::{OverlapHit2D, PhysicsHit2D, PhysicsQueryFilter2D, QueryShape2D};
 use crate::resources::force_buffer::ForceEntry2D;
-
-/// The ECS entities a cleanup pass keeps in the simulation. Active rigidbodies
-/// and bare colliders keep their bodies and colliders; active [`Joint2D`]
-/// entities keep their joints. A joint may sit on an entity with no body, so
-/// its liveness is tracked apart from the bodies.
-pub type PhysicsLiveEntities2D = acacia_physics_core::PhysicsLiveEntities;
 
 /// The neutral, object-safe contract a physics backend must satisfy to drive a
 /// single [`crate::PhysicsWorld2D`].
@@ -69,7 +64,7 @@ pub trait PhysicsBackend2D: Send + Sync {
 
     /// Drop the bodies and colliders of entities missing from `live.bodies` and
     /// the joints of entities missing from `live.joints`.
-    fn cleanup_dead(&mut self, live: &PhysicsLiveEntities2D);
+    fn cleanup_dead(&mut self, live: &PhysicsLiveEntities);
 
     /// Whether a rigid body is tracked for the entity.
     fn has_body(&self, entity: Entity) -> bool;

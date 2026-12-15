@@ -49,7 +49,7 @@ internal static class EngineEventId
     // Physics 2D (0x0200..=0x02FF)
     internal const ushort Physics2DCollision = 0x0200;
     internal const ushort Physics2DTrigger = 0x0201;
-    internal const ushort Physics2DJointBreak = 0x0202;
+    internal const ushort Physics2DJointBroken = 0x0202;
 
     // Physics 3D (0x0300..=0x03FF)
     internal const ushort Physics3DCollision = 0x0300;

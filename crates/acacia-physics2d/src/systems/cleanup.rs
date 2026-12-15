@@ -5,9 +5,9 @@ use acacia_core::Entity;
 use acacia_ecs::query::filter::Without;
 use acacia_ecs::system::param::{Query, Res, ResMut};
 use acacia_ecs::{Active, World};
+use acacia_physics_core::PhysicsLiveEntities;
 use acacia_physics_core::inspection::{PhysicsDimension, PhysicsInspectionState, PhysicsPhase, PhysicsPhaseGuard};
 
-use crate::backend::PhysicsLiveEntities2D;
 use crate::components::{Collider2D, Joint2D, Rigidbody2D};
 use crate::resources::PhysicsWorlds2D;
 
@@ -42,7 +42,7 @@ pub fn cleanup_2d_exclusive(world: &mut World) {
     world.insert_resource(worlds);
 }
 
-fn collect_live_physics_entities_into(world: &World, live: &mut PhysicsLiveEntities2D) {
+fn collect_live_physics_entities_into(world: &World, live: &mut PhysicsLiveEntities) {
     world.query_each::<Entity, Active, acacia_ecs::query::filter::With<Rigidbody2D>>(|entity| {
         live.bodies.insert(entity);
     });

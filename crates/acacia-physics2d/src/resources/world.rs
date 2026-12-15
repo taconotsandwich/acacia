@@ -14,13 +14,14 @@ use std::sync::Arc;
 
 use acacia_core::Entity;
 use acacia_ecs::{Resource, World};
+use acacia_physics_core::PhysicsLiveEntities;
 use acacia_physics_core::inspection::{
     PhysicsDimensionInspection, PhysicsStepStats, PhysicsWorldSummary, configure_physics_inspection,
 };
 use glam::Vec2;
 use hashbrown::HashMap;
 
-use crate::backend::{PhysicsBackend2D, PhysicsLiveEntities2D};
+use crate::backend::PhysicsBackend2D;
 use crate::components::{Collider2D, ColliderProps2D, Joint2D, Rigidbody2D, WorldId2D};
 use crate::events::{CollisionEvent2D, JointBrokenEvent2D, TriggerEvent2D};
 use crate::queries::{OverlapHit2D, PhysicsHit2D, PhysicsQueryFilter2D, QueryShape2D};
@@ -40,7 +41,7 @@ pub struct PhysicsWorld2D {
     /// Per-world gravity, user-mutable; read at each `step`.
     pub gravity: Vec2,
     /// Filled by the joint-break-check system, drained by the publish system.
-    pub pending_joint_break_events: Vec<JointBrokenEvent2D>,
+    pub pending_joint_broken_events: Vec<JointBrokenEvent2D>,
 }
 
 impl PhysicsWorld2D {
@@ -49,7 +50,7 @@ impl PhysicsWorld2D {
         Self {
             backend,
             gravity,
-            pending_joint_break_events: Vec::new(),
+            pending_joint_broken_events: Vec::new(),
         }
     }
 
@@ -96,7 +97,7 @@ impl PhysicsWorld2D {
 
     /// Drop the bodies and colliders of entities missing from `live.bodies` and
     /// the joints of entities missing from `live.joints`.
-    pub fn cleanup_dead(&mut self, live: &PhysicsLiveEntities2D) {
+    pub fn cleanup_dead(&mut self, live: &PhysicsLiveEntities) {
         self.backend.cleanup_dead(live);
     }
 
@@ -231,15 +232,15 @@ impl PhysicsWorld2D {
         self.backend.drain_trigger_events_iter()
     }
 
-    /// Drain and return all pending joint-break events since the last drain.
-    pub fn drain_joint_break_events(&mut self) -> Vec<JointBrokenEvent2D> {
-        let mut drained = Vec::with_capacity(self.pending_joint_break_events.len());
-        drained.append(&mut self.pending_joint_break_events);
+    /// Drain and return all pending joint-broken events since the last drain.
+    pub fn drain_joint_broken_events(&mut self) -> Vec<JointBrokenEvent2D> {
+        let mut drained = Vec::with_capacity(self.pending_joint_broken_events.len());
+        drained.append(&mut self.pending_joint_broken_events);
         drained
     }
 
-    pub(crate) fn drain_joint_break_events_iter(&mut self) -> std::vec::Drain<'_, JointBrokenEvent2D> {
-        self.pending_joint_break_events.drain(..)
+    pub(crate) fn drain_joint_broken_events_iter(&mut self) -> std::vec::Drain<'_, JointBrokenEvent2D> {
+        self.pending_joint_broken_events.drain(..)
     }
 
     pub fn raycast(
@@ -326,7 +327,7 @@ impl Resource for PhysicsWorld2D {}
 /// each minted through the injected `backend_factory`.
 pub struct PhysicsWorlds2D {
     worlds: HashMap<WorldId2D, PhysicsWorld2D>,
-    cleanup_live_entities: PhysicsLiveEntities2D,
+    cleanup_live_entities: PhysicsLiveEntities,
     /// Gravity applied to newly-created worlds. Set once at plugin build from
     /// `PhysicsConfig2D.gravity`. Runtime mutation does NOT retroactively
     /// affect existing worlds.
@@ -342,7 +343,7 @@ impl PhysicsWorlds2D {
     pub fn from_backend_factory(factory: PhysicsBackendFactory2D, default_gravity: Vec2) -> Self {
         Self {
             worlds: HashMap::new(),
-            cleanup_live_entities: PhysicsLiveEntities2D::default(),
+            cleanup_live_entities: PhysicsLiveEntities::default(),
             default_gravity,
             backend_factory: factory,
         }
@@ -378,7 +379,7 @@ impl PhysicsWorlds2D {
         self.worlds.iter()
     }
 
-    pub(crate) fn cleanup_live_entities_mut(&mut self) -> &mut PhysicsLiveEntities2D {
+    pub(crate) fn cleanup_live_entities_mut(&mut self) -> &mut PhysicsLiveEntities {
         self.cleanup_live_entities.clear();
         &mut self.cleanup_live_entities
     }

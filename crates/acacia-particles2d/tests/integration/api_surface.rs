@@ -143,9 +143,9 @@ fn events_name_their_emitter_in_two_dimensions() {
     assert_eq!(death.lifetime, 2.5);
     assert_eq!(death.emitter, emitter);
     let hit = ParticleCollisionEvent2D::new(emitter, glam::Vec2::ZERO, glam::Vec2::Y, Some(emitter));
-    assert_eq!(hit.collided, Some(emitter));
+    assert_eq!(hit.collided_node, Some(emitter));
     assert_eq!(
-        ParticleCollisionEvent2D::new(emitter, glam::Vec2::ZERO, glam::Vec2::Y, None).collided,
+        ParticleCollisionEvent2D::new(emitter, glam::Vec2::ZERO, glam::Vec2::Y, None).collided_node,
         None
     );
     assert_eq!(ParticleSystemFinishedEvent2D::new(emitter).emitter, emitter);

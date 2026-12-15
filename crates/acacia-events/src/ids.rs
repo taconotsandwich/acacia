@@ -139,7 +139,7 @@ impl EventId {
     // ------------------------------------------------------------------
     pub const PHYSICS2D_COLLISION: Self = Self(EventBlock::PHYSICS2D);
     pub const PHYSICS2D_TRIGGER: Self = Self(EventBlock::PHYSICS2D + 1);
-    pub const PHYSICS2D_JOINT_BREAK: Self = Self(EventBlock::PHYSICS2D + 2);
+    pub const PHYSICS2D_JOINT_BROKEN: Self = Self(EventBlock::PHYSICS2D + 2);
 
     // ------------------------------------------------------------------
     // 0x0300..=0x03FF: Physics 3D

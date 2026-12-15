@@ -5,7 +5,7 @@ mod neon;
 mod x86;
 pub(crate) use bank::{BankCache, HALF};
 use bank::{PHASES, TAPS};
-pub use bank::{PreparedBank, Scratch};
+pub use bank::{PreparedBank, ResampleScratch};
 
 #[derive(Debug, Clone, Copy)]
 pub struct BufferedLoop {
@@ -18,7 +18,7 @@ pub(super) struct Filter<'a> {
     input: &'a [f32],
     history: &'a [f32],
     channels: usize,
-    scratch: &'a mut Scratch,
+    scratch: &'a mut ResampleScratch,
     half: usize,
     constant_phase: bool,
     simd: bool,
@@ -32,7 +32,7 @@ impl<'a> Filter<'a> {
         history: &'a [f32],
         channels: usize,
         ratio: f64,
-        scratch: &'a mut Scratch,
+        scratch: &'a mut ResampleScratch,
     ) -> Self {
         scratch.prepare_rate(ratio);
         let half = scratch.half;

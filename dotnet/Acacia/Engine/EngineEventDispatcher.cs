@@ -416,7 +416,7 @@ internal static class EngineEventDispatcher
                 }
                 break;
             }
-            case EngineEventId.Physics2DJointBreak:
+            case EngineEventId.Physics2DJointBroken:
             {
                 Events.Send(new JointBrokenEvent2D(
                     TryLiveNode(evt.SourceEntity),

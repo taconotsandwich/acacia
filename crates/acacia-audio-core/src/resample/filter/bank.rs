@@ -144,7 +144,7 @@ impl BankCache {
 }
 
 #[derive(Debug)]
-pub struct Scratch {
+pub struct ResampleScratch {
     bank: Arc<PreparedBank>,
     pub(super) kernels: Box<[f32]>,
     pub(super) half: usize,
@@ -158,13 +158,13 @@ pub struct Scratch {
 }
 
 #[cfg(test)]
-impl Default for Scratch {
+impl Default for ResampleScratch {
     fn default() -> Self {
         Self::new(&AudioMemory::default()).expect("unlimited test memory")
     }
 }
 
-impl Scratch {
+impl ResampleScratch {
     pub fn new(memory: &AudioMemory) -> Result<Self, AudioError> {
         let bank = memory.resample_bank()?;
         Ok(Self {
@@ -182,7 +182,7 @@ impl Scratch {
     }
 }
 
-impl Scratch {
+impl ResampleScratch {
     pub const fn storage_bytes() -> usize {
         STRIDE * size_of::<f32>()
     }

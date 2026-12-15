@@ -5,7 +5,6 @@ use serde::{Deserialize, Serialize};
 
 use crate::compiled::component::CompiledInstanceId;
 use crate::compiled::strings::CompiledStringId;
-use crate::compiled::style::CompiledDeclaration;
 
 /// A node in a compiled document.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -63,7 +62,7 @@ pub struct CompiledElement {
     /// Every other authored attribute, in source order.
     pub attributes: Vec<CompiledAttribute>,
     /// The `style` attribute's declarations, parsed at compile time.
-    pub inline_style: Vec<CompiledDeclaration>,
+    pub inline_style: Vec<acacia_ui_style::Declaration>,
     /// The events this element asked to hear from its descendants, one bit
     /// per `(event, phase)` pair.
     pub on_events: UiEventSet,

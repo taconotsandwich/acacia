@@ -486,7 +486,7 @@ public class EventTests : IDisposable
             [
                 new FfiEngineEvent
                 {
-                    EventId = EngineEventId.Physics2DJointBreak,
+                    EventId = EngineEventId.Physics2DJointBroken,
                     Phase = (byte)EngineEventPhase.End,
                     F320 = 12.5f,
                     F321 = 3.25f,

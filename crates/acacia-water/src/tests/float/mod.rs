@@ -110,13 +110,13 @@ fn float_bodies_converts_column_impulses_to_forces_divided_by_dt() {
         fn tracked_entities(&self) -> Vec<Entity> {
             vec![self.body]
         }
-        fn get_velocity(&self, entity: Entity) -> Option<Vec3> {
+        fn linear_velocity(&self, entity: Entity) -> Option<Vec3> {
             (entity == self.body).then_some(Vec3::ZERO)
         }
-        fn get_angular_velocity(&self, entity: Entity) -> Option<Vec3> {
+        fn angular_velocity(&self, entity: Entity) -> Option<Vec3> {
             (entity == self.body).then_some(Vec3::ZERO)
         }
-        fn set_velocity(&mut self, _: Entity, _: Vec3) {}
+        fn set_linear_velocity(&mut self, _: Entity, _: Vec3) {}
         fn set_angular_velocity(&mut self, _: Entity, _: Vec3) {}
         fn get_mass(&self, entity: Entity) -> Option<f32> {
             (entity == self.body).then_some(10.0)

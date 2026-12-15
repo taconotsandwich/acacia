@@ -1,7 +1,7 @@
 use acacia_audio::{AudioClip, AudioCommand, AudioConfig, AudioPlayOptions, AudioState, VoiceId};
 use acacia_ecs::World;
 use acacia_scripting_core::abi::Out;
-use acacia_tween::{TweenClip, TweenError, TweenTarget, runtime};
+use acacia_tween::{Tween, TweenClip, TweenError, TweenTarget};
 
 fn install(world: &mut World) -> (VoiceId, crossbeam_channel::Receiver<AudioCommand>) {
     let (tx, rx) = crossbeam_channel::bounded(4096);
@@ -48,6 +48,6 @@ fn raw_bridge_rejects_incompatible_adapter_types_values_and_ambiguous_descriptor
         assert_ne!(status, StatusCode::Ok);
         assert_eq!(error, expected as u8);
         assert_eq!(id, acacia_tween_ffi::TweenIdFfi::default());
-        assert_eq!(runtime::active_count(&world), 0);
+        assert_eq!(Tween::active_count(&world), 0);
     }
 }

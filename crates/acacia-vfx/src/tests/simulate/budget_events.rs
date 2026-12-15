@@ -227,7 +227,7 @@ fn collision_events_are_captured_when_enabled_and_provider_hits() {
 
     let events = emitter.collision_events();
     assert_eq!(events.len(), 1);
-    assert_eq!(events[0].collided, Some(Entity::new(42, 1)));
+    assert_eq!(events[0].collided_node, Some(Entity::new(42, 1)));
 
     let drained = emitter.take_collision_events();
     assert_eq!(drained.len(), 1);

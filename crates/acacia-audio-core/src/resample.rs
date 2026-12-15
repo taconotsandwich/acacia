@@ -5,7 +5,7 @@ mod rates;
 pub(crate) use filter::BankCache;
 pub use filter::BufferedLoop;
 pub use filter::PreparedBank;
-pub use filter::Scratch as ResampleScratch;
+pub use filter::ResampleScratch;
 pub use history::PreparedResampleHistory;
 pub use history::ResampleHistory;
 pub use rates::SourceRates;

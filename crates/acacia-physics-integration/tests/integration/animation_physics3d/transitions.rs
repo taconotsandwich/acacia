@@ -47,8 +47,8 @@ fn entering_inherits_kinematic_linear_and_angular_velocity_in_either_plugin_orde
             let physics = app.world.resource::<PhysicsWorld3D>();
             (
                 physics.body_pose(body).unwrap().0,
-                physics.get_velocity(body).unwrap(),
-                physics.get_angular_velocity(body).unwrap(),
+                physics.linear_velocity(body).unwrap(),
+                physics.angular_velocity(body).unwrap(),
             )
         };
         assert!(velocity.length() > 1.0);
@@ -60,8 +60,8 @@ fn entering_inherits_kinematic_linear_and_angular_velocity_in_either_plugin_orde
             .unwrap();
         tick(&mut app);
         let physics = app.world.resource::<PhysicsWorld3D>();
-        assert!(physics.get_velocity(body).unwrap().abs_diff_eq(velocity, 1e-4));
-        assert!(physics.get_angular_velocity(body).unwrap().abs_diff_eq(angular, 1e-4));
+        assert!(physics.linear_velocity(body).unwrap().abs_diff_eq(velocity, 1e-4));
+        assert!(physics.angular_velocity(body).unwrap().abs_diff_eq(angular, 1e-4));
         assert!(
             physics
                 .body_pose(body)
@@ -85,11 +85,11 @@ fn recovery_retains_displaced_root_and_then_returns_bodies_to_animation() {
     tick(&mut app);
     app.world
         .resource_mut::<PhysicsWorld3D>()
-        .set_velocity(body, Vec3::X * 10.0);
+        .set_linear_velocity(body, Vec3::X * 10.0);
     tick(&mut app);
     app.world
         .resource_mut::<PhysicsWorld3D>()
-        .set_velocity(body, Vec3::ZERO);
+        .set_linear_velocity(body, Vec3::ZERO);
     let before = bone_world(&app, controller);
     app.world
         .get_component_mut::<RagdollControl>(controller)
@@ -258,11 +258,11 @@ fn recovery_preserves_world_pose_under_a_scaled_parent_and_child_body() {
     tick(&mut app);
     app.world
         .resource_mut::<PhysicsWorld3D>()
-        .set_velocity(body, Vec3::X * 10.0);
+        .set_linear_velocity(body, Vec3::X * 10.0);
     tick(&mut app);
     app.world
         .resource_mut::<PhysicsWorld3D>()
-        .set_velocity(body, Vec3::ZERO);
+        .set_linear_velocity(body, Vec3::ZERO);
     let before = bone_world(&app, controller);
     let before_body = app.world.resource::<PhysicsWorld3D>().body_pose(body).unwrap();
     app.world

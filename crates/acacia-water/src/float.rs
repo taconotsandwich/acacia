@@ -54,8 +54,8 @@ fn floating_body(physics: &PhysicsWorld3D, entity: Entity) -> Option<FloatingBod
         position,
         rotation,
         center_of_mass: physics.center_of_mass(entity)?,
-        velocity: physics.get_velocity(entity)?,
-        angular_velocity: physics.get_angular_velocity(entity)?,
+        velocity: physics.linear_velocity(entity)?,
+        angular_velocity: physics.angular_velocity(entity)?,
         mass: physics.get_mass(entity)?,
     })
 }
