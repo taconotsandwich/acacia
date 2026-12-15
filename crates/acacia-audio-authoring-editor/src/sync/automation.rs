@@ -309,7 +309,7 @@ impl AutomationPanel {
         let mut added = 0;
         let saved = write_event(host.document, "Add Automation", |event| {
             let points = new_curve(event, &parameter, &target);
-            let automation = Automation::new(parameter, target, points).map_err(|error| error.to_string())?;
+            let automation = Automation::new(parameter, target, points)?;
             event.automation.push(automation);
             added = event.automation.len() - 1;
             Ok(())
@@ -327,9 +327,12 @@ impl AutomationPanel {
         let parameter = self.parameter.clone();
         let row = self.row;
         let saved = write_event(host.document, "Edit Automation", |event| {
-            let automation = event.automation.get_mut(row).ok_or("There is no automation to edit.")?;
+            let automation = event
+                .automation
+                .get_mut(row)
+                .ok_or_else(|| PanelError::InvalidInput("There is no automation to edit.".to_owned()))?;
             let shape = automation.shape;
-            *automation = Automation::new(parameter, target, points).map_err(|error| error.to_string())?;
+            *automation = Automation::new(parameter, target, points)?;
             automation.shape = shape;
             Ok(())
         })?;
@@ -343,7 +346,7 @@ impl AutomationPanel {
         let row = self.row;
         let saved = write_event(host.document, "Remove Automation", |event| {
             if row >= event.automation.len() {
-                return Err("There is no automation to remove.".to_string());
+                return Err(PanelError::InvalidInput("There is no automation to remove.".to_owned()));
             }
             event.automation.remove(row);
             Ok(())
@@ -360,7 +363,7 @@ impl AutomationPanel {
             event
                 .automation
                 .get_mut(row)
-                .ok_or("There is no curve to shape.")?
+                .ok_or_else(|| PanelError::InvalidInput("There is no curve to shape.".to_owned()))?
                 .shape = shape;
             Ok(())
         })?;
@@ -381,10 +384,12 @@ impl AutomationPanel {
             .map(|point| (point.x as f32, point.y as f32))
             .collect();
         let saved = write_event(host.document, edit.kind.label(), |event| {
-            let automation = event.automation.get_mut(row).ok_or("There is no curve to edit.")?;
+            let automation = event
+                .automation
+                .get_mut(row)
+                .ok_or_else(|| PanelError::InvalidInput("There is no curve to edit.".to_owned()))?;
             let shape = automation.shape;
-            *automation = Automation::new(automation.parameter.clone(), automation.target.clone(), points)
-                .map_err(|error| error.to_string())?;
+            *automation = Automation::new(automation.parameter.clone(), automation.target.clone(), points)?;
             automation.shape = shape;
             Ok(())
         });

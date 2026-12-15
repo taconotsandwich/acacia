@@ -295,7 +295,9 @@ impl ParameterPanel {
             let before = event.parameters.len();
             event.parameters.retain(|known| known.name != *name);
             if event.parameters.len() == before {
-                return Err(format!("This event has no parameter '{name}'."));
+                return Err(PanelError::InvalidInput(format!(
+                    "This event has no parameter '{name}'."
+                )));
             }
             Ok(())
         })?;

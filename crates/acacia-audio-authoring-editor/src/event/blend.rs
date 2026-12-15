@@ -14,7 +14,7 @@ use acacia_audio_session_editor::document::{
     AudioPanel, Diagnostic, DocumentSession, PanelError, PanelHost, action_text,
 };
 
-use super::blend_curve::{BlendCurve, crossfade_curve, crossfade_of};
+use super::blend_curve::{BlendCurve, BlendError, crossfade_curve, crossfade_of};
 use super::fields::show_part;
 use acacia_audio_session_editor::catalog::EVENT_DATA_TYPE;
 
@@ -57,21 +57,19 @@ audio_panel! {
     make: || Box::new(BlendPanel::default()),
 }
 
-fn layer_mut(event: &mut AudioEvent, layer: usize) -> Result<&mut EventLayer, String> {
+fn layer_mut(event: &mut AudioEvent, layer: usize) -> Result<&mut EventLayer, BlendError> {
     match &mut event.instrument {
-        Instrument::Layered { layers } => layers
-            .get_mut(layer)
-            .ok_or_else(|| "This instrument has no such layer.".to_owned()),
-        _ => Err("Only a layered instrument blends.".to_owned()),
+        Instrument::Layered { layers } => layers.get_mut(layer).ok_or(BlendError::MissingLayer),
+        _ => Err(BlendError::NotLayered),
     }
 }
 
 /// Give the layer a crossfade over the whole range of `parameter`, or of the
 /// event's first parameter when none is named.
-pub(super) fn add_crossfade(event: &mut AudioEvent, layer: usize, parameter: &str) -> Result<(), String> {
+pub(super) fn add_crossfade(event: &mut AudioEvent, layer: usize, parameter: &str) -> Result<(), BlendError> {
     let parameter = match (parameter.trim(), event.parameters.first()) {
         ("", Some(first)) => first.name.clone(),
-        ("", None) => return Err("Name the parameter this layer fades over.".to_owned()),
+        ("", None) => return Err(BlendError::MissingParameter),
         (named, _) => named.to_owned(),
     };
     let [start, end] = parameter_axis(event, &parameter).range;
@@ -86,7 +84,7 @@ pub(super) fn add_crossfade(event: &mut AudioEvent, layer: usize, parameter: &st
     Ok(())
 }
 
-pub(super) fn remove_crossfade(event: &mut AudioEvent, layer: usize) -> Result<(), String> {
+pub(super) fn remove_crossfade(event: &mut AudioEvent, layer: usize) -> Result<(), BlendError> {
     layer_mut(event, layer)?.crossfade = None;
     Ok(())
 }
@@ -96,11 +94,11 @@ pub(super) fn write_points(
     event: &mut AudioEvent,
     layer: usize,
     points: &[CurvePoint<CurveShape>],
-) -> Result<(), String> {
+) -> Result<(), BlendError> {
     let crossfade = layer_mut(event, layer)?
         .crossfade
         .as_mut()
-        .ok_or("This layer has no crossfade.")?;
+        .ok_or(BlendError::MissingCrossfade)?;
     *crossfade = crossfade_of(&crossfade.parameter, points)?;
     Ok(())
 }
@@ -130,11 +128,11 @@ fn values_text(crossfade: &LayerCrossfade) -> String {
 fn write_event(
     document: &mut DocumentSession,
     label: &str,
-    change: impl FnOnce(&mut AudioEvent) -> Result<(), String>,
+    change: impl FnOnce(&mut AudioEvent) -> Result<(), BlendError>,
 ) -> Result<bool, PanelError> {
     let mut event: AudioEvent = document.read()?;
     if let Err(reason) = change(&mut event) {
-        document.report(Diagnostic::error(Some("crossfade"), reason));
+        document.report(Diagnostic::error(Some("crossfade"), reason.to_string()));
         return Ok(false);
     }
     Ok(document.write(label, event)?)

@@ -211,7 +211,7 @@ impl ModulatorPanel {
                 .presentation
                 .find_element(&field)
                 .map_err(PanelError::Ui)?
-                .ok_or_else(|| PanelError::MissingElement { id: field })?;
+                .ok_or(PanelError::MissingElement { id: field })?;
             host.presentation
                 .set_visible(element, taken.contains(&id))
                 .map_err(PanelError::Ui)?;
@@ -274,7 +274,10 @@ impl ModulatorPanel {
             .map_err(PanelError::InvalidInput)?;
         let row = self.row;
         let saved = write_event(host.document, "Edit Modulator", |event| {
-            *event.modulators.get_mut(row).ok_or("There is no modulator to edit.")? = modulator;
+            *event
+                .modulators
+                .get_mut(row)
+                .ok_or_else(|| PanelError::InvalidInput("There is no modulator to edit.".to_owned()))? = modulator;
             Ok(())
         })?;
         if saved {
@@ -287,7 +290,7 @@ impl ModulatorPanel {
         let row = self.row;
         let saved = write_event(host.document, "Remove Modulator", |event| {
             if row >= event.modulators.len() {
-                return Err("There is no modulator to remove.".to_string());
+                return Err(PanelError::InvalidInput("There is no modulator to remove.".to_owned()));
             }
             event.modulators.remove(row);
             Ok(())

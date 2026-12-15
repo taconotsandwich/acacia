@@ -71,12 +71,8 @@ impl AudioPanel for EventPanel {
             return Ok(());
         };
         match action.authored_id().map_err(PanelError::Ui)? {
-            NAME => Ok(host
-                .document
-                .stage(|event: &mut AudioEvent| event.name = text)?),
-            BUS => Ok(host
-                .document
-                .stage(|event: &mut AudioEvent| event.bus = text)?),
+            NAME => Ok(host.document.stage(|event: &mut AudioEvent| event.name = text)?),
+            BUS => Ok(host.document.stage(|event: &mut AudioEvent| event.bus = text)?),
             CLIP => set_clip(host, text),
             PRIORITY => match text.parse::<u8>() {
                 Ok(priority) => Ok(host

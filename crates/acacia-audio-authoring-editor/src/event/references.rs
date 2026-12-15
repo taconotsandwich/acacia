@@ -3,7 +3,7 @@
 //! dialogue line names is an event at all. The runtime refuses such a start
 //! only when it happens; saving refuses it first, with the runtime's own rules.
 
-use acacia_audio::AudioEvent;
+use acacia_audio::{AudioError, AudioEvent};
 
 use acacia_audio_session_editor::document::host::{self, AssetInfo};
 use acacia_audio_session_editor::document::{Diagnostic, DocumentCheck, DocumentSession, checked_path, parse_document};
@@ -90,18 +90,15 @@ fn check_event_targets(text: &str) -> Vec<Diagnostic> {
         return Vec::new();
     };
     target_problem(&event)
-        .map(|problem| Diagnostic::error(None, problem))
+        .map(|problem| Diagnostic::error(None, problem.to_string()))
         .into_iter()
         .collect()
 }
 
 /// Why the engine would stop on a stinger or dialogue line of `event`, by the
 /// definition's own rule, which import holds it to as well.
-pub(crate) fn target_problem(event: &AudioEvent) -> Option<String> {
-    event
-        .validate_event_targets(is_event)
-        .err()
-        .map(|error| error.to_string())
+pub(crate) fn target_problem(event: &AudioEvent) -> Option<AudioError> {
+    event.validate_event_targets(is_event).err()
 }
 
 /// Whether the asset a reference names is an event. One that names nothing,

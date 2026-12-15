@@ -32,10 +32,10 @@ pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
 fn write_event(
     document: &mut DocumentSession,
     label: &str,
-    change: impl FnOnce(&mut AudioEvent) -> Result<(), String>,
+    change: impl FnOnce(&mut AudioEvent) -> Result<(), PanelError>,
 ) -> Result<bool, PanelError> {
     let mut event: AudioEvent = document.read()?;
-    change(&mut event).map_err(PanelError::InvalidInput)?;
+    change(&mut event)?;
     Ok(document.write(label, event)?)
 }
 

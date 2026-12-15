@@ -11,14 +11,20 @@ use serde::Deserialize;
 #[derive(Debug)]
 pub enum ContentGroupError {
     ParseManifest(toml::de::Error),
-    Lookup(String),
+    Lookup(Box<dyn std::error::Error + Send + Sync>),
+}
+
+impl From<toml::de::Error> for ContentGroupError {
+    fn from(error: toml::de::Error) -> Self {
+        Self::ParseManifest(error)
+    }
 }
 
 impl fmt::Display for ContentGroupError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::ParseManifest(error) => write!(f, "{error}"),
-            Self::Lookup(message) => write!(f, "{message}"),
+            Self::Lookup(error) => write!(f, "{error}"),
         }
     }
 }
@@ -27,7 +33,7 @@ impl std::error::Error for ContentGroupError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
             Self::ParseManifest(error) => Some(error),
-            Self::Lookup(_) => None,
+            Self::Lookup(error) => Some(error.as_ref()),
         }
     }
 }
@@ -117,14 +123,14 @@ pub struct GroupClosure {
 impl GroupClosure {
     fn resolve(
         group: ContentGroup,
-        lookup: &mut impl FnMut(&str) -> Result<Option<CatalogAsset>, ContentGroupError>,
+        lookup: &mut impl FnMut(&str) -> Result<Option<CatalogAsset>, Box<dyn std::error::Error + Send + Sync>>,
     ) -> Result<Self, ContentGroupError> {
         let mut assets = Vec::new();
         let mut missing = Vec::new();
         let mut seen: BTreeSet<String> = group.roots.iter().cloned().collect();
         let mut queue: VecDeque<(String, Option<String>)> = group.roots.iter().map(|id| (id.clone(), None)).collect();
         while let Some((id, wanted_by)) = queue.pop_front() {
-            let Some(asset) = lookup(&id)? else {
+            let Some(asset) = lookup(&id).map_err(ContentGroupError::Lookup)? else {
                 missing.push(MissingAsset { id, wanted_by });
                 continue;
             };
@@ -148,7 +154,7 @@ pub struct DeliveryPlan {
 impl DeliveryPlan {
     pub fn resolve(
         groups: Vec<ContentGroup>,
-        mut lookup: impl FnMut(&str) -> Result<Option<CatalogAsset>, ContentGroupError>,
+        mut lookup: impl FnMut(&str) -> Result<Option<CatalogAsset>, Box<dyn std::error::Error + Send + Sync>>,
     ) -> Result<Self, ContentGroupError> {
         let groups = groups
             .into_iter()

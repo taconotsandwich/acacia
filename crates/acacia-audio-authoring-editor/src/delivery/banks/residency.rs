@@ -11,7 +11,6 @@ use acacia_audio::{
     AudioClipLoadType, AudioCodec, AudioError, AudioMemoryCategory, AudioSampleMemory,
 };
 
-use acacia_audio_session_editor::document::DocumentError;
 use acacia_audio_session_editor::output::codec_of;
 
 use super::groups::{CatalogAsset, GroupClosure};
@@ -24,14 +23,8 @@ const MAX_FRAMES: u64 = 48_000 * 600;
 pub enum BankResidencyError {
     NotLoaded { group: String },
     NoReference { group: String },
-    ReadAsset(DocumentError),
+    ReadAsset(Box<dyn std::error::Error + Send + Sync>),
     Audio(AudioError),
-}
-
-impl From<DocumentError> for BankResidencyError {
-    fn from(error: DocumentError) -> Self {
-        Self::ReadAsset(error)
-    }
 }
 
 impl From<AudioError> for BankResidencyError {
@@ -54,7 +47,7 @@ impl fmt::Display for BankResidencyError {
 impl std::error::Error for BankResidencyError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
-            Self::ReadAsset(error) => Some(error),
+            Self::ReadAsset(error) => Some(error.as_ref()),
             Self::Audio(error) => Some(error),
             Self::NotLoaded { .. } | Self::NoReference { .. } => None,
         }
@@ -86,7 +79,7 @@ impl Residency {
     pub fn load(
         &mut self,
         closure: &GroupClosure,
-        mut read: impl FnMut(&CatalogAsset) -> Result<Vec<u8>, BankResidencyError>,
+        mut read: impl FnMut(&CatalogAsset) -> Result<Vec<u8>, Box<dyn std::error::Error + Send + Sync>>,
     ) -> Result<(), BankResidencyError> {
         let group = closure.group.name.as_str();
         let bank = self.banks.create(group)?;
@@ -113,7 +106,7 @@ impl Residency {
         bank: AudioBankId,
         asset: &CatalogAsset,
         codec: AudioCodec,
-        read: &mut impl FnMut(&CatalogAsset) -> Result<Vec<u8>, BankResidencyError>,
+        read: &mut impl FnMut(&CatalogAsset) -> Result<Vec<u8>, Box<dyn std::error::Error + Send + Sync>>,
     ) -> Result<(), BankResidencyError> {
         let resident = self
             .loaded
@@ -124,10 +117,11 @@ impl Residency {
             self.banks.insert(bank, &asset.id, shared)?;
             return Ok(());
         }
+        let bytes = read(asset).map_err(BankResidencyError::ReadAsset)?;
         self.banks.load_clip_bytes(
             bank,
             &asset.id,
-            &read(asset)?,
+            &bytes,
             AudioBankLoadOptions {
                 codec,
                 load_type: AudioClipLoadType::Buffer,

@@ -69,10 +69,10 @@ impl ConcurrencyForm {
 
     /// Put these fields on `event`. A group is its line as written, and the
     /// document's checks hold the result to what the runtime accepts.
-    pub(super) fn apply(&self, event: &mut AudioEvent) -> Result<(), String> {
+    pub(super) fn apply(&self, event: &mut AudioEvent) -> Result<(), PanelError> {
         let max_instances = whole("Instance limit", &self.max_instances)?;
         let priority = whole("Priority", &self.priority)?;
-        event.stealing = named(&STEALING_MODES, "a stealing mode", &self.stealing)?;
+        event.stealing = named(&STEALING_MODES, "a stealing mode", &self.stealing).map_err(PanelError::InvalidInput)?;
         event.max_instances = max_instances;
         event.priority = priority;
         event.concurrency = self
@@ -85,10 +85,13 @@ impl ConcurrencyForm {
     }
 }
 
-fn whole(field: &str, text: &str) -> Result<u8, String> {
-    text.trim()
-        .parse()
-        .map_err(|_| format!("{field} '{}' is not a whole number from 0 to 255.", text.trim()))
+fn whole(field: &str, text: &str) -> Result<u8, PanelError> {
+    text.trim().parse().map_err(|_| {
+        PanelError::InvalidInput(format!(
+            "{field} '{}' is not a whole number from 0 to 255.",
+            text.trim()
+        ))
+    })
 }
 
 /// Whether two group names differ only in case or the spaces around them. The

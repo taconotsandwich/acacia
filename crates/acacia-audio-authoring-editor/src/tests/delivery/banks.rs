@@ -292,9 +292,7 @@ fn a_clip_over_the_memory_limit_is_a_visible_failure() {
 fn a_clip_the_project_cannot_read_is_a_failure_of_its_group() {
     let mut residency = Residency::default();
     residency
-        .load(&single_clip_group("forest", "wind"), |_| {
-            Err(acacia_audio_session_editor::document::DocumentError::Editor("the file is gone".to_owned()).into())
-        })
+        .load(&single_clip_group("forest", "wind"), |_| Err("the file is gone".into()))
         .unwrap();
     assert_eq!(residency.failure_lines(), "forest: wind: the file is gone");
 }

@@ -60,7 +60,7 @@ pub fn dialogue_template(name: &str, fallback: &str) -> Result<String, DeliveryT
     let event = parse_valid(&text, AudioEvent::validate).map_err(DeliveryTemplateError::Validation)?;
     match asset_reference_diagnostics(event.asset_references()).into_iter().next() {
         Some(diagnostic) => Err(DeliveryTemplateError::AssetReference(diagnostic)),
-        None => target_problem(&event).map_or(Ok(text), |reason| Err(DeliveryTemplateError::Target(reason))),
+        None => target_problem(&event).map_or(Ok(text), |error| Err(DeliveryTemplateError::Target(error))),
     }
 }
 
@@ -298,7 +298,7 @@ fn test_labels(event: &AudioEvent, labels: &str, seed: &str) -> Result<String, S
         return Err(NOT_DIALOGUE.to_owned());
     };
     if let Some(problem) = target_problem(event) {
-        return Err(problem);
+        return Err(problem.to_string());
     }
     let labels = split_list(labels);
     if labels.len() != dialogue.arguments.len() {

@@ -15,8 +15,8 @@ use acacia_editor_rs::{
 
 use acacia_audio_session_editor::document::{action_text, host};
 use acacia_audio_session_editor::live::LiveLink;
-use groups::{CatalogAsset, ContentGroupError, DeliveryPlan, content_groups};
-use residency::{BankResidencyError, Residency, memory_line, residency_lines};
+use groups::{CatalogAsset, DeliveryPlan, content_groups};
+use residency::{Residency, memory_line, residency_lines};
 
 acacia_editor_rs::package_asset!("delivery/banks.html");
 
@@ -157,9 +157,7 @@ impl AudioBanksWindow {
             .group(&self.group)
             .ok_or_else(|| format!("The project declares no content group '{}'.", self.group))?;
         self.residency
-            .load(closure, |asset| {
-                host::read_bytes(&asset.id).map_err(BankResidencyError::from)
-            })
+            .load(closure, |asset| Ok(host::read_bytes(&asset.id)?))
             .map_err(|error| error.to_string())
     }
 
@@ -247,10 +245,7 @@ fn read_plan() -> Result<DeliveryPlan, String> {
     let catalog = context.invoke(api::ASSETS_EDITOR_ASSETS_SEARCH, json!({}))?;
     let assets = catalog["assets"].as_array().map_or(&[][..], Vec::as_slice);
     let groups = content_groups(&manifest).map_err(|error| error.to_string())?;
-    DeliveryPlan::resolve(groups, |id| {
-        catalog_asset(&context, assets, id).map_err(ContentGroupError::Lookup)
-    })
-    .map_err(|error| error.to_string())
+    DeliveryPlan::resolve(groups, |id| Ok(catalog_asset(&context, assets, id)?)).map_err(|error| error.to_string())
 }
 
 /// The asset `id` of the catalog `assets`, with what the last import found it
