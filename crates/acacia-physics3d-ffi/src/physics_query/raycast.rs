@@ -50,7 +50,7 @@ pub extern "C" fn acacia_physics3d_raycast(
         };
         world
             .get_resource::<PhysicsWorld3D>()?
-            .raycast_query(origin, direction, max_dist, query)
+            .raycast(origin, direction, max_dist, query)
     });
 
     if let Some(Some(hit)) = result {
@@ -115,7 +115,7 @@ pub unsafe extern "C" fn acacia_physics3d_raycast_all(
         };
         world
             .get_resource::<PhysicsWorld3D>()
-            .map(|pw| pw.raycast_all_query(origin, direction, max_dist, query))
+            .map(|pw| pw.raycast_all(origin, direction, max_dist, query))
     });
 
     match hits {

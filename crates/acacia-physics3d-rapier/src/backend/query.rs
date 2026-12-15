@@ -44,23 +44,14 @@ impl RapierBackend3D {
         }
     }
 
-    pub fn raycast(&self, origin: Vec3, direction: Vec3, max_distance: f32, layer_mask: u32) -> Option<PhysicsHit3D> {
-        self.raycast_query(
-            origin,
-            direction,
-            max_distance,
-            PhysicsQueryFilter3D::from_layer_mask(layer_mask),
-        )
-    }
-
-    pub fn raycast_query(
+    pub fn raycast(
         &self,
         origin: Vec3,
         direction: Vec3,
         max_distance: f32,
         query: PhysicsQueryFilter3D,
     ) -> Option<PhysicsHit3D> {
-        self.raycast_all_query(origin, direction, max_distance, query)
+        self.raycast_all(origin, direction, max_distance, query)
             .into_iter()
             .next()
     }
@@ -98,16 +89,7 @@ impl RapierBackend3D {
             .collect()
     }
 
-    pub fn raycast_all(&self, origin: Vec3, direction: Vec3, max_distance: f32, layer_mask: u32) -> Vec<PhysicsHit3D> {
-        self.raycast_all_query(
-            origin,
-            direction,
-            max_distance,
-            PhysicsQueryFilter3D::from_layer_mask(layer_mask),
-        )
-    }
-
-    pub fn raycast_all_query(
+    pub fn raycast_all(
         &self,
         origin: Vec3,
         direction: Vec3,
@@ -210,11 +192,7 @@ impl RapierBackend3D {
             .collect()
     }
 
-    pub fn overlap_sphere(&self, center: Vec3, radius: f32, layer_mask: u32) -> Vec<OverlapHit3D> {
-        self.overlap_sphere_query(center, radius, PhysicsQueryFilter3D::from_layer_mask(layer_mask))
-    }
-
-    pub fn overlap_sphere_query(&self, center: Vec3, radius: f32, query: PhysicsQueryFilter3D) -> Vec<OverlapHit3D> {
+    pub fn overlap_sphere(&self, center: Vec3, radius: f32, query: PhysicsQueryFilter3D) -> Vec<OverlapHit3D> {
         self.overlap_shape_with(
             Pose::translation(center.x, center.y, center.z),
             &Ball::new(radius),
@@ -222,16 +200,7 @@ impl RapierBackend3D {
         )
     }
 
-    pub fn overlap_box(&self, center: Vec3, half_extents: Vec3, rotation: Quat, layer_mask: u32) -> Vec<OverlapHit3D> {
-        self.overlap_box_query(
-            center,
-            half_extents,
-            rotation,
-            PhysicsQueryFilter3D::from_layer_mask(layer_mask),
-        )
-    }
-
-    pub fn overlap_box_query(
+    pub fn overlap_box(
         &self,
         center: Vec3,
         half_extents: Vec3,
@@ -245,7 +214,7 @@ impl RapierBackend3D {
         )
     }
 
-    pub fn overlap_capsule_query(
+    pub fn overlap_capsule(
         &self,
         center: Vec3,
         half_height: f32,

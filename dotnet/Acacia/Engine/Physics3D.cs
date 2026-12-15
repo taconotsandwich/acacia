@@ -34,7 +34,7 @@ public static class Physics3D
         Ray ray,
         out PhysicsHit3D hit,
         float maxDistance = float.PositiveInfinity,
-        PhysicsQuery3D query = default) =>
+        PhysicsQueryFilter3D query = default) =>
         Raycast(ray.Origin, ray.Direction, out hit, maxDistance, query);
 
     public static unsafe bool Raycast(
@@ -42,7 +42,7 @@ public static class Physics3D
         Vector3 direction,
         out PhysicsHit3D hit,
         float maxDistance = float.PositiveInfinity,
-        PhysicsQuery3D query = default)
+        PhysicsQueryFilter3D query = default)
     {
         origin = PhysicsGuards.RequireFinite(origin, nameof(origin));
         direction = PhysicsGuards.RequireNonZero(direction, nameof(direction));
@@ -69,14 +69,14 @@ public static class Physics3D
     public static PhysicsHit3D[] RaycastAll(
         Ray ray,
         float maxDistance = float.PositiveInfinity,
-        PhysicsQuery3D query = default) =>
+        PhysicsQueryFilter3D query = default) =>
         RaycastAll(ray.Origin, ray.Direction, maxDistance, query);
 
     public static unsafe PhysicsHit3D[] RaycastAll(
         Vector3 origin,
         Vector3 direction,
         float maxDistance = float.PositiveInfinity,
-        PhysicsQuery3D query = default)
+        PhysicsQueryFilter3D query = default)
     {
         int capacity = 16;
         FfiRaycastHit[] ffiHits;
@@ -124,7 +124,7 @@ public static class Physics3D
         Ray ray,
         Span<PhysicsHit3D> hits,
         float maxDistance = float.PositiveInfinity,
-        PhysicsQuery3D query = default) =>
+        PhysicsQueryFilter3D query = default) =>
         Raycast(ray.Origin, ray.Direction, hits, maxDistance, query);
 
     public static unsafe int Raycast(
@@ -132,7 +132,7 @@ public static class Physics3D
         Vector3 direction,
         Span<PhysicsHit3D> hits,
         float maxDistance = float.PositiveInfinity,
-        PhysicsQuery3D query = default)
+        PhysicsQueryFilter3D query = default)
     {
         origin = PhysicsGuards.RequireFinite(origin, nameof(origin));
         direction = PhysicsGuards.RequireNonZero(direction, nameof(direction));
@@ -172,7 +172,7 @@ public static class Physics3D
         Vector3 direction,
         out PhysicsHit3D hit,
         float maxDistance = float.PositiveInfinity,
-        PhysicsQuery3D query = default) =>
+        PhysicsQueryFilter3D query = default) =>
         Shapecast(origin, radius, default, Quaternion.Identity, direction, out hit, maxDistance, query, ShapeCastKind.Sphere);
 
     public static unsafe bool CapsuleCast(
@@ -182,7 +182,7 @@ public static class Physics3D
         Vector3 direction,
         out PhysicsHit3D hit,
         float maxDistance = float.PositiveInfinity,
-        PhysicsQuery3D query = default)
+        PhysicsQueryFilter3D query = default)
     {
         pointA = PhysicsGuards.RequireFinite(pointA, nameof(pointA));
         pointB = PhysicsGuards.RequireFinite(pointB, nameof(pointB));
@@ -217,15 +217,15 @@ public static class Physics3D
         Vector3 direction,
         out PhysicsHit3D hit,
         float maxDistance = float.PositiveInfinity,
-        PhysicsQuery3D query = default) =>
+        PhysicsQueryFilter3D query = default) =>
         Shapecast(center, 0f, halfExtents, rotation, direction, out hit, maxDistance, query, ShapeCastKind.Box);
 
-    public static bool CheckSphere(Vector3 center, float radius, PhysicsQuery3D query = default)
+    public static bool CheckSphere(Vector3 center, float radius, PhysicsQueryFilter3D query = default)
     {
         return OverlapSphere(center, radius, query).Length > 0;
     }
 
-    public static bool CheckCapsule(Vector3 pointA, Vector3 pointB, float radius, PhysicsQuery3D query = default)
+    public static bool CheckCapsule(Vector3 pointA, Vector3 pointB, float radius, PhysicsQueryFilter3D query = default)
     {
         return OverlapCapsule(pointA, pointB, radius, query).Length > 0;
     }
@@ -234,18 +234,21 @@ public static class Physics3D
         Vector3 center,
         Vector3 halfExtents,
         Quaternion rotation = default,
-        PhysicsQuery3D query = default)
+        PhysicsQueryFilter3D query = default)
     {
         return OverlapBox(center, halfExtents, rotation, query).Length > 0;
     }
 
     /// <summary>Return true when any collider contains the given world-space point.</summary>
-    public static bool CheckPoint(Vector3 point, PhysicsQuery3D query = default)
+    public static bool CheckPoint(Vector3 point, PhysicsQueryFilter3D query = default)
     {
         return RawPointInside(point, ToFfiQuery(query), capacity: 1).Length > 0;
     }
 
-    public static PhysicsOverlap3D[] OverlapSphere(Vector3 center, float radius, PhysicsQuery3D query = default) =>
+    public static PhysicsOverlap3D[] OverlapSphere(
+        Vector3 center,
+        float radius,
+        PhysicsQueryFilter3D query = default) =>
         OverlapArray(
             capacity => RawOverlapSphere(center, radius, ToFfiQuery(query), capacity));
 
@@ -253,7 +256,7 @@ public static class Physics3D
         Vector3 pointA,
         Vector3 pointB,
         float radius,
-        PhysicsQuery3D query = default) =>
+        PhysicsQueryFilter3D query = default) =>
         OverlapArray(
             capacity => RawOverlapCapsule(pointA, pointB, radius, ToFfiQuery(query), capacity));
 
@@ -261,7 +264,7 @@ public static class Physics3D
         Vector3 center,
         Vector3 halfExtents,
         Quaternion rotation = default,
-        PhysicsQuery3D query = default) =>
+        PhysicsQueryFilter3D query = default) =>
         OverlapArray(
             capacity => RawOverlapBox(center, halfExtents, ToQuat(rotation), ToFfiQuery(query), capacity));
 
@@ -269,7 +272,7 @@ public static class Physics3D
         Vector3 center,
         float radius,
         Span<PhysicsOverlap3D> results,
-        PhysicsQuery3D query = default) =>
+        PhysicsQueryFilter3D query = default) =>
         FillOverlaps(results, RawOverlapSphere(center, radius, ToFfiQuery(query), results.Length));
 
     public static int OverlapCapsule(
@@ -277,7 +280,7 @@ public static class Physics3D
         Vector3 pointB,
         float radius,
         Span<PhysicsOverlap3D> results,
-        PhysicsQuery3D query = default) =>
+        PhysicsQueryFilter3D query = default) =>
         FillOverlaps(results, RawOverlapCapsule(pointA, pointB, radius, ToFfiQuery(query), results.Length));
 
     public static int OverlapBox(
@@ -285,11 +288,11 @@ public static class Physics3D
         Vector3 halfExtents,
         Span<PhysicsOverlap3D> results,
         Quaternion rotation = default,
-        PhysicsQuery3D query = default) =>
+        PhysicsQueryFilter3D query = default) =>
         FillOverlaps(results, RawOverlapBox(center, halfExtents, ToQuat(rotation), ToFfiQuery(query), results.Length));
 
     /// <summary>Find all entities whose colliders contain the given world-space point.</summary>
-    public static PhysicsOverlap3D[] PointInside(Vector3 point, PhysicsQuery3D query = default) =>
+    public static PhysicsOverlap3D[] PointInside(Vector3 point, PhysicsQueryFilter3D query = default) =>
         OverlapArray(
             capacity => RawPointInside(point, ToFfiQuery(query), capacity));
 
@@ -297,7 +300,7 @@ public static class Physics3D
     public static int PointInside(
         Vector3 point,
         Span<PhysicsOverlap3D> results,
-        PhysicsQuery3D query = default) =>
+        PhysicsQueryFilter3D query = default) =>
         FillOverlaps(results, RawPointInside(point, ToFfiQuery(query), results.Length));
 
     /// <summary>Enable or disable physics debug visualization.</summary>
@@ -336,7 +339,7 @@ public static class Physics3D
         Vector3 direction,
         out PhysicsHit3D hit,
         float maxDistance,
-        PhysicsQuery3D query,
+        PhysicsQueryFilter3D query,
         ShapeCastKind kind)
     {
         origin = PhysicsGuards.RequireFinite(origin, nameof(origin));
@@ -409,7 +412,7 @@ public static class Physics3D
         };
     }
 
-    private static FfiPhysicsQuery ToFfiQuery(PhysicsQuery3D query)
+    private static FfiPhysicsQuery ToFfiQuery(PhysicsQueryFilter3D query)
     {
         QueryTriggerMode3D triggerMode = PhysicsGuards.RequireQueryTriggerMode3D(query.Triggers, nameof(query.Triggers));
         return new FfiPhysicsQuery

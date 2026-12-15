@@ -66,7 +66,7 @@ pub unsafe extern "C" fn acacia_physics3d_overlap_sphere(
         };
         world
             .get_resource::<PhysicsWorld3D>()
-            .map(|pw| pw.overlap_sphere_query(center, radius, query))
+            .map(|pw| pw.overlap_sphere(center, radius, query))
     });
 
     match hits {
@@ -129,7 +129,7 @@ pub unsafe extern "C" fn acacia_physics3d_overlap_box(
         };
         world
             .get_resource::<PhysicsWorld3D>()
-            .map(|pw| pw.overlap_box_query(center, half_extents, rotation, query))
+            .map(|pw| pw.overlap_box(center, half_extents, rotation, query))
     });
 
     match hits {
@@ -191,7 +191,7 @@ pub unsafe extern "C" fn acacia_physics3d_overlap_capsule(
         };
         world
             .get_resource::<PhysicsWorld3D>()
-            .map(|pw| pw.overlap_capsule_query(center, half_height, radius, rotation, query))
+            .map(|pw| pw.overlap_capsule(center, half_height, radius, rotation, query))
     });
 
     match hits {

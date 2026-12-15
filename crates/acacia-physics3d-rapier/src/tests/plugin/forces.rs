@@ -28,6 +28,6 @@ fn mass_override_preserves_angular_response_to_force_at_point() {
         .add_force_at_point(entity, Vec3::Y * 60.0, Vec3::X);
     app.update();
     let physics = app.world.resource::<PhysicsWorld3D>();
-    assert!((physics.get_mass(entity).unwrap() - 1.0).abs() < 1.0e-4);
+    assert!((physics.mass(entity).unwrap() - 1.0).abs() < 1.0e-4);
     assert!(physics.angular_velocity(entity).unwrap().length() > 0.001);
 }

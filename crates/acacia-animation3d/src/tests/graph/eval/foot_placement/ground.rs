@@ -19,7 +19,13 @@ pub(super) struct StepGround {
 }
 
 impl PhysicsBackend3D for StepGround {
-    fn raycast(&self, origin: Vec3, direction: Vec3, max_distance: f32, _: u32) -> Option<PhysicsHit3D> {
+    fn raycast(
+        &self,
+        origin: Vec3,
+        direction: Vec3,
+        max_distance: f32,
+        _: PhysicsQueryFilter3D,
+    ) -> Option<PhysicsHit3D> {
         assert!(direction.abs_diff_eq(Vec3::NEG_Y, 1e-6), "{direction}");
         let height = if origin.x < self.split_x { self.left } else { self.right }?;
         let distance = (height - origin.y) / direction.y;
@@ -122,7 +128,7 @@ impl PhysicsBackend3D for StepGround {
         unreachable!()
     }
 
-    fn get_mass(&self, _: Entity) -> Option<f32> {
+    fn mass(&self, _: Entity) -> Option<f32> {
         unreachable!()
     }
 
@@ -190,15 +196,7 @@ impl PhysicsBackend3D for StepGround {
         unreachable!()
     }
 
-    fn raycast_query(&self, _: Vec3, _: Vec3, _: f32, _: PhysicsQueryFilter3D) -> Option<PhysicsHit3D> {
-        unreachable!()
-    }
-
-    fn raycast_all(&self, _: Vec3, _: Vec3, _: f32, _: u32) -> Vec<PhysicsHit3D> {
-        unreachable!()
-    }
-
-    fn raycast_all_query(&self, _: Vec3, _: Vec3, _: f32, _: PhysicsQueryFilter3D) -> Vec<PhysicsHit3D> {
+    fn raycast_all(&self, _: Vec3, _: Vec3, _: f32, _: PhysicsQueryFilter3D) -> Vec<PhysicsHit3D> {
         unreachable!()
     }
 
@@ -222,23 +220,15 @@ impl PhysicsBackend3D for StepGround {
         unreachable!()
     }
 
-    fn overlap_sphere(&self, _: Vec3, _: f32, _: u32) -> Vec<OverlapHit3D> {
+    fn overlap_sphere(&self, _: Vec3, _: f32, _: PhysicsQueryFilter3D) -> Vec<OverlapHit3D> {
         unreachable!()
     }
 
-    fn overlap_sphere_query(&self, _: Vec3, _: f32, _: PhysicsQueryFilter3D) -> Vec<OverlapHit3D> {
+    fn overlap_box(&self, _: Vec3, _: Vec3, _: Quat, _: PhysicsQueryFilter3D) -> Vec<OverlapHit3D> {
         unreachable!()
     }
 
-    fn overlap_box(&self, _: Vec3, _: Vec3, _: Quat, _: u32) -> Vec<OverlapHit3D> {
-        unreachable!()
-    }
-
-    fn overlap_box_query(&self, _: Vec3, _: Vec3, _: Quat, _: PhysicsQueryFilter3D) -> Vec<OverlapHit3D> {
-        unreachable!()
-    }
-
-    fn overlap_capsule_query(&self, _: Vec3, _: f32, _: f32, _: Quat, _: PhysicsQueryFilter3D) -> Vec<OverlapHit3D> {
+    fn overlap_capsule(&self, _: Vec3, _: f32, _: f32, _: Quat, _: PhysicsQueryFilter3D) -> Vec<OverlapHit3D> {
         unreachable!()
     }
 

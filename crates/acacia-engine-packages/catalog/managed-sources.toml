@@ -863,7 +863,7 @@ files = [
   "MeshCollider.cs",
   "Physics3D.cs",
   "PhysicsHit3D.cs",
-  "PhysicsQuery3D.cs",
+  "PhysicsQueryFilter3D.cs",
   "PhysicsSettings3D.cs",
   "PrismaticJoint3D.cs",
   "RevoluteJoint3D.cs",

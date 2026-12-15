@@ -38,7 +38,7 @@
             Vec3::new(0.0, 0.0, 0.0),
             Vec3::new(0.0, 0.0, 1.0),
             100.0,
-            u32::MAX,
+            PhysicsQueryFilter3D::default(),
         );
         assert!(hit.is_some(), "expected a raycast hit");
         let hit = hit.unwrap();
@@ -57,7 +57,7 @@
             Vec3::new(0.0, 100.0, 0.0),
             Vec3::new(1.0, 0.0, 0.0),
             100.0,
-            u32::MAX,
+            PhysicsQueryFilter3D::default(),
         );
         assert!(
             hit.is_none(),
@@ -84,7 +84,7 @@
 
         step_world(&mut world, 1);
 
-        let hit = world.raycast(Vec3::ZERO, Vec3::Z, 100.0, u32::MAX);
+        let hit = world.raycast(Vec3::ZERO, Vec3::Z, 100.0, PhysicsQueryFilter3D::default());
         assert!(hit.is_some());
         let hit = hit.unwrap();
         assert_eq!(hit.entity, e_near, "first hit should be the closer body");
@@ -109,7 +109,7 @@
 
         step_world(&mut world, 1);
 
-        let hits = world.raycast_all(Vec3::ZERO, Vec3::Z, 100.0, u32::MAX);
+        let hits = world.raycast_all(Vec3::ZERO, Vec3::Z, 100.0, PhysicsQueryFilter3D::default());
         assert_eq!(hits.len(), 2, "expected two hits, got {}", hits.len());
         assert!(
             hits[0].distance <= hits[1].distance,
@@ -146,7 +146,7 @@
         step_world(&mut world, 1);
 
         let trigger_only = world
-            .raycast_query(
+            .raycast(
                 Vec3::ZERO,
                 Vec3::Z,
                 100.0,
@@ -159,7 +159,7 @@
         assert_eq!(trigger_only.entity, sensor_entity);
 
         let trigger_ignored = world
-            .raycast_query(
+            .raycast(
                 Vec3::ZERO,
                 Vec3::Z,
                 100.0,
@@ -191,7 +191,7 @@
         step_world(&mut world, 1);
 
         let hit = world
-            .raycast_query(
+            .raycast(
                 Vec3::ZERO,
                 Vec3::Z,
                 100.0,
@@ -224,7 +224,7 @@
         world.insert_collider(entity, collider, body_handle);
         step_world(&mut world, 1);
 
-        let backface_filtered = world.raycast_query(
+        let backface_filtered = world.raycast(
             Vec3::ZERO,
             Vec3::Z,
             100.0,
@@ -233,7 +233,7 @@
                 ..PhysicsQueryFilter3D::default()
             },
         );
-        let backface_included = world.raycast_query(
+        let backface_included = world.raycast(
             Vec3::ZERO,
             Vec3::Z,
             100.0,
@@ -289,7 +289,7 @@
     #[test]
     fn trait_overlap_sphere_query_returns_hits() {
         let (world, entity) = make_query_world();
-        let hits = PhysicsBackend3D::overlap_sphere_query(
+        let hits = PhysicsBackend3D::overlap_sphere(
             &world,
             Vec3::new(0.0, 0.0, 10.0),
             0.5,
@@ -297,14 +297,14 @@
         );
         assert!(
             hits.iter().any(|hit| hit.entity == entity),
-            "expected PhysicsBackend3D::overlap_sphere_query to return the overlapping entity"
+            "expected PhysicsBackend3D::overlap_sphere to return the overlapping entity"
         );
     }
 
     #[test]
     fn overlap_sphere_finds_body() {
         let (world, entity) = make_query_world();
-        let hits = world.overlap_sphere(Vec3::new(0.0, 0.0, 10.0), 0.5, u32::MAX);
+        let hits = world.overlap_sphere(Vec3::new(0.0, 0.0, 10.0), 0.5, PhysicsQueryFilter3D::default());
         assert!(!hits.is_empty(), "expected overlap hit at body center");
         assert!(hits.iter().any(|h| h.entity == entity));
     }
@@ -312,7 +312,11 @@
     #[test]
     fn overlap_sphere_misses_distant_body() {
         let (world, _) = make_query_world();
-        let hits = world.overlap_sphere(Vec3::new(100.0, 100.0, 100.0), 0.1, u32::MAX);
+        let hits = world.overlap_sphere(
+            Vec3::new(100.0, 100.0, 100.0),
+            0.1,
+            PhysicsQueryFilter3D::default(),
+        );
         assert!(hits.is_empty(), "expected no overlap hit far from any body");
     }
 
@@ -336,7 +340,7 @@
         );
         step_world(&mut world, 1);
 
-        let triggers = world.overlap_sphere_query(
+        let triggers = world.overlap_sphere(
             Vec3::ZERO,
             1.0,
             PhysicsQueryFilter3D {
@@ -347,7 +351,7 @@
         assert_eq!(triggers.len(), 1);
         assert_eq!(triggers[0].entity, sensor_entity);
 
-        let solids = world.overlap_sphere_query(
+        let solids = world.overlap_sphere(
             Vec3::ZERO,
             1.0,
             PhysicsQueryFilter3D {
@@ -375,7 +379,7 @@
         );
         step_world(&mut world, 1);
 
-        let hits = world.overlap_sphere_query(
+        let hits = world.overlap_sphere(
             Vec3::ZERO,
             1.0,
             PhysicsQueryFilter3D {
@@ -395,7 +399,7 @@
             Vec3::new(0.0, 0.0, 10.0),
             Vec3::splat(2.0),
             glam::Quat::IDENTITY,
-            u32::MAX,
+            PhysicsQueryFilter3D::default(),
         );
         assert!(!hits.is_empty(), "expected overlap hit");
         assert!(hits.iter().any(|h| h.entity == entity));
@@ -414,10 +418,10 @@
 
         let query = PhysicsQueryFilter3D::default();
         let unrotated =
-            world.overlap_box_query(Vec3::ZERO, Vec3::new(1.5, 0.2, 0.2), Quat::IDENTITY, query);
+            world.overlap_box(Vec3::ZERO, Vec3::new(1.5, 0.2, 0.2), Quat::IDENTITY, query);
         assert!(unrotated.is_empty(), "unrotated narrow box should miss");
 
-        let rotated = world.overlap_box_query(
+        let rotated = world.overlap_box(
             Vec3::ZERO,
             Vec3::new(1.5, 0.2, 0.2),
             Quat::from_rotation_z(std::f32::consts::FRAC_PI_4),
@@ -448,7 +452,7 @@
 
         step_world(&mut world, 1);
 
-        let hits = world.overlap_capsule_query(
+        let hits = world.overlap_capsule(
             Vec3::ZERO,
             1.25,
             0.2,

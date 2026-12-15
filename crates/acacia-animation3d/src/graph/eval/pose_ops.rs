@@ -345,7 +345,12 @@ pub(super) fn apply_foot_placement(
         if max_distance == 0.0 {
             return None;
         }
-        let hit = physics_world.raycast(origin, ray / max_distance, max_distance, u32::MAX)?;
+        let hit = physics_world.raycast(
+            origin,
+            ray / max_distance,
+            max_distance,
+            acacia_physics3d::queries::PhysicsQueryFilter3D::default(),
+        )?;
         let normal = (local_from_world_normals * hit.normal).normalize_or_zero();
         let ground = local_from_world.transform_point3(hit.point) + normal * config.foot_offset;
         let delta = ground - flat;

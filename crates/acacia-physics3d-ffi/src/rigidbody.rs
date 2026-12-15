@@ -126,7 +126,7 @@ pub extern "C" fn acacia_rigidbody3d_get_mass(entity: FfiEntity) -> f32 {
         }
         if let Some(mass) = world
             .get_resource::<acacia_physics3d::PhysicsWorld3D>()
-            .and_then(|pw| pw.get_mass(e))
+            .and_then(|pw| pw.mass(e))
         {
             return mass;
         }
