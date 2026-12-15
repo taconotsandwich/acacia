@@ -272,5 +272,7 @@ fn a_font_relative_value_the_grammar_refuses_is_reported() {
 
     assert_eq!(style.width, LengthPercentageAuto::Auto);
     assert_eq!(diagnostics.len(), 1);
-    assert!(diagnostics[0].to_string().contains("calc(2em + 10)"));
+    assert_eq!(diagnostics[0].written_as, "width");
+    assert_eq!(diagnostics[0].value, "calc(2em + 10)");
+    assert_eq!(diagnostics[0].refusal, crate::StyleRefusal::UnsupportedValue);
 }

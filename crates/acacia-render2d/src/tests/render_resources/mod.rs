@@ -104,7 +104,7 @@ fn sprite_pipeline_target_queues_all_variants_and_publishes_when_ready() {
         SpriteTargetSpace::SceneReferred,
     );
     let mut cache: HashMap<SpritePipelineTarget, CachedTargetPipelines<SpritePipelineBundle<u32>>> = HashMap::new();
-    let mut errors: Vec<String> = Vec::new();
+    let mut error_count = 0usize;
     let mut ready_variants: Vec<SpritePipelineVariant> = Vec::new();
 
     // First demand: every variant is pending, and every variant is queued in one pass.
@@ -127,11 +127,11 @@ fn sprite_pipeline_target_queues_all_variants_and_publishes_when_ready() {
                 },
             )
         },
-        |error| errors.push(error.to_string()),
+        |_| error_count += 1,
     );
     assert!(first.is_none());
     assert_eq!(queued, expected_variants(true));
-    assert!(errors.is_empty());
+    assert_eq!(error_count, 0);
     assert_eq!(cache.get(&target), Some(&CachedTargetPipelines::Pending));
 
     // Partial readiness keeps the target pending without publishing or logging errors.
@@ -156,11 +156,11 @@ fn sprite_pipeline_target_queues_all_variants_and_publishes_when_ready() {
                 },
             )
         },
-        |error| errors.push(error.to_string()),
+        |_| error_count += 1,
     );
     assert!(second.is_none());
     assert_eq!(second_queued, expected_variants(true));
-    assert!(errors.is_empty());
+    assert_eq!(error_count, 0);
     assert_eq!(cache.get(&target), Some(&CachedTargetPipelines::Pending));
 
     // Once every variant finishes, the bundle publishes and subsequent lookups hit cache.
@@ -182,14 +182,14 @@ fn sprite_pipeline_target_queues_all_variants_and_publishes_when_ready() {
                 },
             )
         },
-        |error| errors.push(error.to_string()),
+        |_| error_count += 1,
     );
     let bundle = third.expect("bundle publishes once all variants are ready");
     assert_eq!(bundle.premul, SpritePipelineVariant::Premul as u32 + 1);
     assert_eq!(bundle.straight, SpritePipelineVariant::Straight as u32 + 1);
     assert_eq!(bundle.bindless, Some(SpritePipelineVariant::Bindless as u32 + 1));
     assert_eq!(bundle.fill, SpritePipelineVariant::Fill as u32 + 1);
-    assert!(errors.is_empty());
+    assert_eq!(error_count, 0);
 
     let mut rebuilt = false;
     let fourth = resolve_cached_target(
@@ -199,10 +199,11 @@ fn sprite_pipeline_target_queues_all_variants_and_publishes_when_ready() {
             rebuilt = true;
             Err(ShaderError::Gpu(GpuError::PipelineNotReady))
         },
-        |error| errors.push(error.to_string()),
+        |_| error_count += 1,
     );
     assert!(!rebuilt, "ready bundle must be served from cache");
     assert_eq!(fourth, Some(bundle));
+    assert_eq!(error_count, 0);
 }
 
 #[test]
@@ -214,7 +215,11 @@ fn sprite_pipeline_target_pending_to_failed_reports_real_error_once() {
         SpriteTargetSpace::Display,
     );
     let mut cache: HashMap<SpritePipelineTarget, CachedTargetPipelines<SpritePipelineBundle<u32>>> = HashMap::new();
-    let mut errors: Vec<String> = Vec::new();
+    let mut shader_errors: Vec<String> = Vec::new();
+    let record = |shader_errors: &mut Vec<String>, error: &ShaderError| match error {
+        ShaderError::Gpu(GpuError::ShaderCompilation(message)) => shader_errors.push(message.clone()),
+        other => panic!("expected ShaderCompilation, got {other:?}"),
+    };
 
     // First demand is pending and logs nothing.
     let first = resolve_cached_target(
@@ -228,10 +233,10 @@ fn sprite_pipeline_target_pending_to_failed_reports_real_error_once() {
                 |_| Err(ShaderError::Gpu(GpuError::PipelineNotReady)),
             )
         },
-        |error| errors.push(error.to_string()),
+        |error| record(&mut shader_errors, error),
     );
     assert!(first.is_none());
-    assert!(errors.is_empty());
+    assert!(shader_errors.is_empty());
     assert_eq!(cache.get(&target), Some(&CachedTargetPipelines::Pending));
 
     // A terminal error alongside pending variants fails the target and logs the real error.
@@ -256,11 +261,11 @@ fn sprite_pipeline_target_pending_to_failed_reports_real_error_once() {
                 },
             )
         },
-        |error| errors.push(error.to_string()),
+        |error| record(&mut shader_errors, error),
     );
     assert!(second.is_none());
     assert_eq!(probed, expected_variants(false));
-    assert_eq!(errors, vec!["shader compilation failed: incompatible sample count"]);
+    assert_eq!(shader_errors, vec!["incompatible sample count"]);
     assert_eq!(cache.get(&target), Some(&CachedTargetPipelines::Failed));
 
     // Cached terminal failure stays silent and does not re-probe.
@@ -277,9 +282,9 @@ fn sprite_pipeline_target_pending_to_failed_reports_real_error_once() {
                 |_| Ok(1),
             )
         },
-        |error| errors.push(error.to_string()),
+        |error| record(&mut shader_errors, error),
     );
     assert!(third.is_none());
     assert!(!rebuilt, "terminal failure must stay cached");
-    assert_eq!(errors.len(), 1);
+    assert_eq!(shader_errors.len(), 1);
 }

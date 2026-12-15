@@ -106,17 +106,17 @@ fn an_empty_source_is_refused_by_name_however_it_arrives() {
     let file = dir.join("empty.webm");
     std::fs::write(&file, b"").expect("write empty file");
 
-    for message in [
-        probe(b"").unwrap_err().to_string(),
-        validate(b"").unwrap_err().to_string(),
-        poster_frame_from_bytes(b"").unwrap_err().to_string(),
-        inspect(b"").unwrap_err().to_string(),
-        probe_path(&file).unwrap_err().to_string(),
-        validate_path(&file).unwrap_err().to_string(),
-        poster_frame_from_path(&file).unwrap_err().to_string(),
-        inspect_path(&file).unwrap_err().to_string(),
+    for error in [
+        probe(b"").unwrap_err(),
+        validate(b"").unwrap_err(),
+        poster_frame_from_bytes(b"").unwrap_err(),
+        inspect(b"").unwrap_err(),
+        probe_path(&file).unwrap_err(),
+        validate_path(&file).unwrap_err(),
+        poster_frame_from_path(&file).unwrap_err(),
+        inspect_path(&file).unwrap_err(),
     ] {
-        assert!(message.contains("video has no frames"), "{message}");
+        assert!(matches!(error, VideoError::Empty), "{error}");
     }
 
     std::fs::remove_dir_all(&dir).ok();

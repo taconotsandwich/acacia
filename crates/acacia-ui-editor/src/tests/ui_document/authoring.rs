@@ -99,12 +99,17 @@ fn prepare_keeps_valid_documents_unchanged() {
 /// import time.
 #[test]
 fn refuses_an_element_no_package_declares() {
-    let error = check(None, r#"<html><body><ui acacia-id="root"></ui></body></html>"#)
-        .unwrap_err()
-        .to_string();
+    let error = check(None, r#"<html><body><ui acacia-id="root"></ui></body></html>"#).unwrap_err();
 
     assert!(
-        error.contains("no selected package declares the element <ui>"),
+        matches!(
+            error,
+            UIDocumentError::Compile(ref errors)
+                if errors.errors().iter().any(|err| err.kind
+                    == acacia_ui_compiler::UICompileErrorKind::UnknownElement {
+                        tag: "ui".to_string(),
+                    })
+        ),
         "unexpected diagnostic: {error}"
     );
 }
@@ -114,10 +119,18 @@ fn refuses_an_element_no_package_declares() {
 fn reports_a_duplicate_identity_against_the_authored_line() {
     let markup = "<html>\n<body>\n<div acacia-id=\"twice\"></div>\n<div acacia-id=\"twice\"></div>\n</body>\n</html>\n";
 
-    let error = check(None, markup).unwrap_err().to_string();
+    let error = check(None, markup).unwrap_err();
 
     assert!(
-        error.contains("line 4: acacia-id 'twice' is declared twice"),
+        matches!(
+            error,
+            UIDocumentError::Compile(ref errors)
+                if errors.errors().iter().any(|err| err.line() == 4
+                    && err.kind
+                        == acacia_ui_compiler::UICompileErrorKind::DuplicateLocalId {
+                            value: "twice".to_string(),
+                        })
+        ),
         "unexpected diagnostic: {error}"
     );
 }
@@ -142,15 +155,17 @@ fn edits_explicit_attributes_without_id_aliases() {
     let edited = edit_ui_element_field(None, MARKUP, "start", "attr:aria-label", "Begin").unwrap();
     assert!(edited.contains("aria-label=\"Begin\""));
 
-    let readonly_id = edit_ui_element_field(None, MARKUP, "start", "attr:acacia-id", "other")
-        .unwrap_err()
-        .to_string();
-    assert!(readonly_id.contains("unsupported"));
+    let readonly_id = edit_ui_element_field(None, MARKUP, "start", "attr:acacia-id", "other").unwrap_err();
+    assert!(matches!(
+        readonly_id,
+        UIDocumentError::UnsupportedField(ref field) if field == "attr:acacia-id"
+    ));
 
-    let invalid_name = edit_ui_element_field(None, MARKUP, "start", "attr:aria label", "Begin")
-        .unwrap_err()
-        .to_string();
-    assert!(invalid_name.contains("unsupported"));
+    let invalid_name = edit_ui_element_field(None, MARKUP, "start", "attr:aria label", "Begin").unwrap_err();
+    assert!(matches!(
+        invalid_name,
+        UIDocumentError::UnsupportedField(ref field) if field == "attr:aria label"
+    ));
 }
 
 #[test]

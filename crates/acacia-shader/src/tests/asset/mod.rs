@@ -99,5 +99,11 @@ fn overlapping_uniform_metadata_is_rejected() {
     )
     .unwrap_err();
 
-    assert!(error.to_string().contains("overlap"));
+    assert_eq!(
+        error,
+        acacia_gpu::ComputeShaderPackageError::OverlappingUniforms {
+            first: "first".to_string(),
+            second: "second".to_string(),
+        }
+    );
 }

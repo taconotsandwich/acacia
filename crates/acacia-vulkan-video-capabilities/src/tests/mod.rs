@@ -17,9 +17,9 @@ fn platform_profile_results_keep_exact_support_and_operational_errors() {
         error,
         RhiError::Backend {
             backend: BackendId::VULKAN,
-            ..
-        }
+            ref code,
+            ref message,
+        } if code == "ERROR_OUT_OF_HOST_MEMORY"
+            && message.contains("query Vulkan AV1 video decode capabilities")
     ));
-    assert!(error.to_string().contains("query Vulkan AV1 video decode capabilities"));
-    assert!(error.to_string().contains("ERROR_OUT_OF_HOST_MEMORY"));
 }
