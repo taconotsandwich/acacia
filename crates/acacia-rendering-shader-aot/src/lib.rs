@@ -6,6 +6,8 @@ mod material_instance;
 mod material_shader;
 mod project;
 
+pub use material_instance::MaterialInstanceCompileError;
+pub use material_shader::MaterialShaderCompileError;
 pub use project::{
     CompiledAssetOutput, PreviousCompiledMaterial, PreviousCompiledShader, PreviousFailedInput,
     PreviousProjectMaterialState, ProjectMaterialCompileOutput, ProjectMaterialCompileRequest,
@@ -17,7 +19,7 @@ pub fn compile_material_instance_descriptor(
     descriptor: &acacia_render::material::MaterialInstanceDescriptor,
     shader_id: acacia_core::AssetId,
     shader: &acacia_render::material::MaterialShader,
-) -> Result<acacia_render::material::MaterialInstance, String> {
+) -> Result<acacia_render::material::MaterialInstance, MaterialInstanceCompileError> {
     material_instance::compile(descriptor, shader_id, shader)
 }
 
@@ -25,7 +27,7 @@ pub fn compile_material_shader_descriptor(
     descriptor: &acacia_render::material::MaterialShaderDescriptor,
     shader: &acacia_shader_aot::ProjectShaderSource,
     imports: &std::collections::BTreeMap<String, String>,
-) -> Result<acacia_render::material::MaterialShader, String> {
+) -> Result<acacia_render::material::MaterialShader, MaterialShaderCompileError> {
     material_shader::compile(descriptor, shader, imports)
 }
 

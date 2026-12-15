@@ -19,17 +19,19 @@ impl MaterialShaderDomain {
     }
 }
 
+use super::MaterialShaderCompileError;
+
 pub(super) fn compile_passes(
     descriptors: &[MaterialPassDescriptor],
     prepared: &PreparedVariant,
-) -> Result<(MaterialShaderDomain, Vec<MaterialPass>), String> {
+) -> Result<(MaterialShaderDomain, Vec<MaterialPass>), MaterialShaderCompileError> {
     if descriptors.is_empty() {
-        return Err("material shader must declare at least one pass".to_string());
+        return Err(MaterialShaderCompileError::NoPasses);
     }
     let has_ui = descriptors.iter().any(|pass| pass.phase == MaterialPassPhase::Ui);
     let has_3d = descriptors.iter().any(|pass| pass.phase != MaterialPassPhase::Ui);
     if has_ui && has_3d {
-        return Err("material shader cannot mix ui passes with 3D render passes".to_string());
+        return Err(MaterialShaderCompileError::MixedUiAnd3DPasses);
     }
     let domain = if has_ui {
         MaterialShaderDomain::Ui
@@ -47,7 +49,9 @@ pub(super) fn compile_passes(
     for pass in descriptors {
         super::validate_name("material pass", &pass.name)?;
         if !names.insert(pass.name.as_str()) {
-            return Err(format!("material pass '{}' is declared more than once", pass.name));
+            return Err(MaterialShaderCompileError::DuplicatePass {
+                name: pass.name.clone(),
+            });
         }
         require_entry(&entries, &pass.vertex_entry, ShaderStage::Vertex)?;
         if let Some(fragment) = &pass.fragment_entry {
@@ -56,13 +60,15 @@ pub(super) fn compile_passes(
             pass.phase,
             MaterialPassPhase::Opaque | MaterialPassPhase::Transparent | MaterialPassPhase::Ui
         ) {
-            return Err(format!(
-                "{:?} material pass '{}' requires a fragment entry point",
-                pass.phase, pass.name
-            ));
+            return Err(MaterialShaderCompileError::PassRequiresFragmentEntry {
+                phase: pass.phase,
+                name: pass.name.clone(),
+            });
         }
         if pass.phase == MaterialPassPhase::Ui && pass.depth_write == Some(true) {
-            return Err(format!("ui material pass '{}' cannot enable depth writes", pass.name));
+            return Err(MaterialShaderCompileError::UiPassDepthWriteUnsupported {
+                name: pass.name.clone(),
+            });
         }
         validate_pass_blend(pass)?;
         compiled.push(MaterialPass {
@@ -80,29 +86,36 @@ pub(super) fn compile_passes(
     Ok((domain, compiled))
 }
 
-fn require_entry(entries: &HashMap<&str, ShaderStage>, name: &str, expected: ShaderStage) -> Result<(), String> {
+fn require_entry(
+    entries: &HashMap<&str, ShaderStage>,
+    name: &str,
+    expected: ShaderStage,
+) -> Result<(), MaterialShaderCompileError> {
     match entries.get(name) {
         Some(stage) if *stage == expected => Ok(()),
-        Some(stage) => Err(format!(
-            "entry point '{name}' has stage {stage:?}, expected {expected:?}"
-        )),
-        None => Err(format!("shader has no entry point named '{name}'")),
+        Some(stage) => Err(MaterialShaderCompileError::WrongEntryPointStage {
+            name: name.to_owned(),
+            actual: *stage,
+            expected,
+        }),
+        None => Err(MaterialShaderCompileError::MissingEntryPoint { name: name.to_owned() }),
     }
 }
 
-fn validate_pass_blend(pass: &MaterialPassDescriptor) -> Result<(), String> {
+fn validate_pass_blend(pass: &MaterialPassDescriptor) -> Result<(), MaterialShaderCompileError> {
     match pass.phase {
-        MaterialPassPhase::Transparent if pass.blend == MaterialBlendMode::Opaque => Err(format!(
-            "transparent material pass '{}' must select a blend mode",
-            pass.name
-        )),
+        MaterialPassPhase::Transparent if pass.blend == MaterialBlendMode::Opaque => {
+            Err(MaterialShaderCompileError::TransparentPassNeedsBlend {
+                name: pass.name.clone(),
+            })
+        }
         MaterialPassPhase::Opaque | MaterialPassPhase::Shadow | MaterialPassPhase::DepthOnly
             if pass.blend != MaterialBlendMode::Opaque =>
         {
-            Err(format!(
-                "{:?} material pass '{}' cannot enable color blending",
-                pass.phase, pass.name
-            ))
+            Err(MaterialShaderCompileError::PassCannotBlend {
+                phase: pass.phase,
+                name: pass.name.clone(),
+            })
         }
         MaterialPassPhase::Transparent
         | MaterialPassPhase::Ui

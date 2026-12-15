@@ -21,9 +21,11 @@ use acacia_shader_groups::CrateRegistry;
 
 use crate::{ProjectShaderSource, compose_project_shader};
 
-pub use metadata::{EntryMetadata, PreparedVariant, prepare_variant};
+pub use metadata::{EntryMetadata, PreparedVariant, VariantPrepareError, prepare_variant};
 use metadata::{digest_nonzero, prepare_composed_variants, prepare_variants, shader_asset};
 use metal::compile_metal_variants;
+#[cfg(any(test, feature = "test-support"))]
+pub use metal::MetalEmitError;
 pub use metal::metal_toolchain_fingerprint;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -94,7 +96,7 @@ pub fn compile_prepared_variant(
 
 /// Build the runtime [`Shader`] asset for a prepared variant, or `None` when
 /// the shader has no entry points (include-only WGSL).
-pub fn shader_asset_for_variant(variant: &PreparedVariant) -> Result<Option<Shader>, String> {
+pub fn shader_asset_for_variant(variant: &PreparedVariant) -> Result<Option<Shader>, VariantPrepareError> {
     if variant.entries.is_empty() {
         Ok(None)
     } else {
@@ -195,13 +197,14 @@ pub fn build_player_shader_library(
         .iter()
         .map(|shader| compose_project_shader(shader, &imports))
         .collect::<Result<Vec<_>, _>>()
-        .map_err(ShaderLibraryBuildError::new)?;
+        .map_err(|error| ShaderLibraryBuildError::new(error.to_string()))?;
     let project_variants = prepare_composed_variants(composed).map_err(ShaderLibraryBuildError::new)?;
     let mut built_project = Vec::with_capacity(project_variants.len());
     let mut runtime_project = Vec::new();
     for variant in project_variants {
         let library_key = variant.key.shader.clone();
-        let asset = shader_asset_for_variant(&variant).map_err(ShaderLibraryBuildError::new)?;
+        let asset = shader_asset_for_variant(&variant)
+            .map_err(|error| ShaderLibraryBuildError::new(error.to_string()))?;
         if asset.is_some() {
             runtime_project.push(variant);
         }

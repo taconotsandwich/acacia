@@ -48,7 +48,7 @@ pub(super) fn compile_metal_variants(
     for (index, variant) in variants.iter().enumerate() {
         let source_path = temporary.path().join(format!("variant-{index}.metal"));
         let air_path = temporary.path().join(format!("variant-{index}.air"));
-        let (source, abi) = emit_variant(variant)?;
+        let (source, abi) = emit_variant(variant).map_err(|error| error.to_string())?;
         std::fs::write(&source_path, source).map_err(|error| format!("failed to stage Metal source: {error}"))?;
         compile_air(
             &mut Command::new("xcrun"),
@@ -86,17 +86,54 @@ pub(super) fn compile_metal_variants(
         .collect())
 }
 
+/// Why emitting MSL and Metal ABI metadata for a prepared variant failed.
+#[derive(Debug)]
+pub enum MetalEmitError {
+    ResourceSlots(String),
+    EmitMsl(String),
+    EntryPointCountChanged { shader: String },
+    UnboundSizedArray { shader: String },
+    OmittedBinding { group: u32, binding: u32 },
+    InlineSamplerUnsupported,
+    ExternalTextureUnsupported,
+    ThreadgroupAllocationOverflow,
+    ThreadgroupTotalOverflow,
+}
+
+impl std::fmt::Display for MetalEmitError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::ResourceSlots(message) | Self::EmitMsl(message) => f.write_str(message),
+            Self::EntryPointCountChanged { shader } => {
+                write!(f, "Metal emission for '{shader}' changed the entry point count")
+            }
+            Self::UnboundSizedArray { shader } => {
+                write!(f, "Metal emission for '{shader}' sizes an unbound array")
+            }
+            Self::OmittedBinding { group, binding } => {
+                write!(f, "Metal emission omitted @group({group}) @binding({binding})")
+            }
+            Self::InlineSamplerUnsupported => f.write_str("engine shaders do not use inline Metal samplers"),
+            Self::ExternalTextureUnsupported => f.write_str("engine shaders do not use external Metal textures"),
+            Self::ThreadgroupAllocationOverflow => f.write_str("Metal threadgroup allocation size overflows u32"),
+            Self::ThreadgroupTotalOverflow => f.write_str("Metal threadgroup allocation total overflows u32"),
+        }
+    }
+}
+
+impl std::error::Error for MetalEmitError {}
+
 #[cfg(any(test, feature = "test-support"))]
-pub fn emit_variant(variant: &PreparedVariant) -> Result<(Vec<u8>, MetalBackendAbi), String> {
+pub fn emit_variant(variant: &PreparedVariant) -> Result<(Vec<u8>, MetalBackendAbi), MetalEmitError> {
     emit_variant_inner(variant)
 }
 
 #[cfg(not(any(test, feature = "test-support")))]
-fn emit_variant(variant: &PreparedVariant) -> Result<(Vec<u8>, MetalBackendAbi), String> {
+fn emit_variant(variant: &PreparedVariant) -> Result<(Vec<u8>, MetalBackendAbi), MetalEmitError> {
     emit_variant_inner(variant)
 }
 
-fn emit_variant_inner(variant: &PreparedVariant) -> Result<(Vec<u8>, MetalBackendAbi), String> {
+fn emit_variant_inner(variant: &PreparedVariant) -> Result<(Vec<u8>, MetalBackendAbi), MetalEmitError> {
     let mut module = variant.module.clone();
     let symbol_prefix = format!("ac_{:016x}_", variant.entries[0].id.namespace());
     for (_, function) in module.functions.iter_mut() {
@@ -111,14 +148,13 @@ fn emit_variant_inner(variant: &PreparedVariant) -> Result<(Vec<u8>, MetalBacken
     for (entry, logical) in module.entry_points.iter_mut().zip(&variant.entries) {
         entry.name = format!("ac_{:016x}_{:016x}", logical.id.namespace(), logical.id.local());
     }
-    let resources = assign_msl_resource_slots(&module)?;
-    let (source, emitted_entries) = emit_msl(&module, &variant.info)?;
+    let resources = assign_msl_resource_slots(&module).map_err(MetalEmitError::ResourceSlots)?;
+    let (source, emitted_entries) = emit_msl(&module, &variant.info).map_err(MetalEmitError::EmitMsl)?;
     let source = namespace_generated_symbols(&source, &symbol_prefix);
     if emitted_entries.len() != variant.entries.len() {
-        return Err(format!(
-            "Metal emission for '{}' changed the entry point count",
-            variant.key.shader
-        ));
+        return Err(MetalEmitError::EntryPointCountChanged {
+            shader: variant.key.shader.clone(),
+        });
     }
 
     // naga declares one `_mslBufferSizes` struct for the whole translation
@@ -137,7 +173,9 @@ fn emit_variant_inner(variant: &PreparedVariant) -> Result<(Vec<u8>, MetalBacken
                     group: binding.group,
                     binding: binding.binding,
                 })
-                .ok_or_else(|| format!("Metal emission for '{}' sizes an unbound array", variant.key.shader))
+                .ok_or_else(|| MetalEmitError::UnboundSizedArray {
+                    shader: variant.key.shader.clone(),
+                })
         })
         .collect::<Result<Vec<_>, _>>()?;
 
@@ -147,21 +185,22 @@ fn emit_variant_inner(variant: &PreparedVariant) -> Result<(Vec<u8>, MetalBacken
         let metadata = &variant.entry_metadata[index];
         let mut bindings = Vec::with_capacity(metadata.used_bindings.len());
         for binding in &metadata.used_bindings {
-            let target = resources.resources.get(binding).ok_or_else(|| {
-                format!(
-                    "Metal emission omitted @group({}) @binding({})",
-                    binding.group, binding.binding
-                )
-            })?;
+            let target = resources
+                .resources
+                .get(binding)
+                .ok_or(MetalEmitError::OmittedBinding {
+                    group: binding.group,
+                    binding: binding.binding,
+                })?;
             let sampler = match target.sampler {
                 Some(naga::back::msl::BindSamplerTarget::Resource(slot)) => Some(u16::from(slot)),
                 Some(naga::back::msl::BindSamplerTarget::Inline(_)) => {
-                    return Err("engine shaders do not use inline Metal samplers".to_string());
+                    return Err(MetalEmitError::InlineSamplerUnsupported);
                 }
                 None => None,
             };
             if target.external_texture.is_some() {
-                return Err("engine shaders do not use external Metal textures".to_string());
+                return Err(MetalEmitError::ExternalTextureUnsupported);
             }
             bindings.push(MetalBindingMap {
                 group: binding.group,
@@ -190,7 +229,7 @@ fn emit_variant_inner(variant: &PreparedVariant) -> Result<(Vec<u8>, MetalBacken
         let workgroup_memory_size = threadgroup_memory_lengths
             .iter()
             .try_fold(0u32, |total, length| total.checked_add(*length))
-            .ok_or_else(|| "Metal threadgroup allocation total overflows u32".to_string())?;
+            .ok_or(MetalEmitError::ThreadgroupTotalOverflow)?;
         entry_points.push(ShaderAbiEntry {
             id: logical.id,
             stage: logical.stage,
@@ -239,7 +278,7 @@ fn threadgroup_allocations(
     module: &naga::Module,
     info: &naga::valid::ModuleInfo,
     entry_index: usize,
-) -> Result<Vec<u32>, String> {
+) -> Result<Vec<u32>, MetalEmitError> {
     let entry_info = info.get_entry_point(entry_index);
     // Naga passes used workgroup globals as kernel arguments in module
     // order. Metal assigns their implicit threadgroup indices in that order.
@@ -252,7 +291,7 @@ fn threadgroup_allocations(
             // Native threadgroup allocation lengths must be multiples of 16.
             size.checked_add(15)
                 .map(|aligned| aligned & !15)
-                .ok_or_else(|| "Metal threadgroup allocation size overflows u32".to_string())
+                .ok_or(MetalEmitError::ThreadgroupAllocationOverflow)
         })
         .collect()
 }

@@ -117,20 +117,21 @@ pub(super) fn compile_project_shaders(
         let preprocessed = match preprocess_project_shader(&source, &imports) {
             Ok(output) => output,
             Err(error) => {
+                let error_text = error.to_string();
                 let input_sha256 = hash_shader_preprocess_failure(
                     compiler_fp,
                     abi_digest,
                     &variant_key.shader,
                     &shader.virtual_path,
                     shader.source_sha256,
-                    &error,
+                    &error_text,
                 );
                 let message = match unchanged_failure_message(request, shader.asset_id, input_sha256) {
                     Some(previous_message) => {
                         stats.skipped_unchanged_failures += 1;
                         previous_message
                     }
-                    None => error,
+                    None => error_text,
                 };
                 record_shader_failure(
                     shader.asset_id,
@@ -512,7 +513,7 @@ fn compile_dirty_shader_task(
 
     let composed = match compose_project_shader(&task.source, imports) {
         Ok(composed) => composed,
-        Err(error) => return Ok(DirtyTaskOutcome::Failed { message: error }),
+        Err(error) => return Ok(DirtyTaskOutcome::Failed { message: error.to_string() }),
     };
     let prepared = match prepare_variant(composed) {
         Ok(prepared) => prepared,

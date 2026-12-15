@@ -137,9 +137,53 @@ pub struct Fixture {
     pub signals: [Signals; 3],
 }
 
-pub fn prepare(destination: &Path) -> Result<(), String> {
+/// Why preparing or loading a subsurface oracle fixture failed.
+#[derive(Debug)]
+pub enum SubsurfaceFixtureError {
+    InvalidDestination { path: std::path::PathBuf },
+    CreateDirectory { path: std::path::PathBuf, source: std::io::Error },
+    Serialize(serde_json::Error),
+    WriteFixture { path: std::path::PathBuf, source: std::io::Error },
+    ReadFixture { path: std::path::PathBuf, source: std::io::Error },
+    ParseFixture { path: std::path::PathBuf, source: serde_json::Error },
+    SourceChanged,
+    InvalidSignals,
+}
+
+impl std::fmt::Display for SubsurfaceFixtureError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::InvalidDestination { .. } => {
+                f.write_str("subsurface oracle preparation requires a fresh absolute directory")
+            }
+            Self::CreateDirectory { path, source } => write!(f, "create {}: {source}", path.display()),
+            Self::Serialize(source) => write!(f, "serialize subsurface fixture: {source}"),
+            Self::WriteFixture { path, source } => write!(f, "write {}: {source}", path.display()),
+            Self::ReadFixture { path, source } => write!(f, "read {}: {source}", path.display()),
+            Self::ParseFixture { path, source } => write!(f, "parse {}: {source}", path.display()),
+            Self::SourceChanged => f.write_str("prepared subsurface source changed"),
+            Self::InvalidSignals => f.write_str("prepared subsurface oracle shape or values are invalid"),
+        }
+    }
+}
+
+impl std::error::Error for SubsurfaceFixtureError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::CreateDirectory { source, .. }
+            | Self::WriteFixture { source, .. }
+            | Self::ReadFixture { source, .. } => Some(source),
+            Self::Serialize(source) | Self::ParseFixture { source, .. } => Some(source),
+            Self::InvalidDestination { .. } | Self::SourceChanged | Self::InvalidSignals => None,
+        }
+    }
+}
+
+pub fn prepare(destination: &Path) -> Result<(), SubsurfaceFixtureError> {
     if !destination.is_absolute() || destination.exists() {
-        return Err("subsurface oracle preparation requires a fresh absolute directory".into());
+        return Err(SubsurfaceFixtureError::InvalidDestination {
+            path: destination.to_path_buf(),
+        });
     }
     let source = compact_source();
     let signals = std::array::from_fn(|channel| {
@@ -163,20 +207,30 @@ pub fn prepare(destination: &Path) -> Result<(), String> {
     for (channel, signals) in signals.iter().enumerate() {
         assert!(check(signals, channel, TEXEL, true, |_| {}).accepted);
     }
-    std::fs::create_dir_all(destination).map_err(|error| error.to_string())?;
-    std::fs::write(
-        destination.join("signals.json"),
-        serde_json::to_vec(&Fixture { source, signals }).map_err(|error| error.to_string())?,
-    )
-    .map_err(|error| error.to_string())
+    std::fs::create_dir_all(destination).map_err(|source| SubsurfaceFixtureError::CreateDirectory {
+        path: destination.to_path_buf(),
+        source,
+    })?;
+    let fixture_path = destination.join("signals.json");
+    let encoded = serde_json::to_vec(&Fixture { source, signals }).map_err(SubsurfaceFixtureError::Serialize)?;
+    std::fs::write(&fixture_path, encoded).map_err(|source| SubsurfaceFixtureError::WriteFixture {
+        path: fixture_path,
+        source,
+    })
 }
 
-pub fn load(destination: &Path) -> Result<Fixture, String> {
-    let fixture: Fixture =
-        serde_json::from_slice(&std::fs::read(destination.join("signals.json")).map_err(|error| error.to_string())?)
-            .map_err(|error| error.to_string())?;
+pub fn load(destination: &Path) -> Result<Fixture, SubsurfaceFixtureError> {
+    let fixture_path = destination.join("signals.json");
+    let bytes = std::fs::read(&fixture_path).map_err(|source| SubsurfaceFixtureError::ReadFixture {
+        path: fixture_path.clone(),
+        source,
+    })?;
+    let fixture: Fixture = serde_json::from_slice(&bytes).map_err(|source| SubsurfaceFixtureError::ParseFixture {
+        path: fixture_path,
+        source,
+    })?;
     if fixture.source != compact_source() {
-        return Err("prepared subsurface source changed".into());
+        return Err(SubsurfaceFixtureError::SourceChanged);
     }
     for signals in &fixture.signals {
         if signals.input != fixture.source
@@ -184,7 +238,7 @@ pub fn load(destination: &Path) -> Result<Fixture, String> {
                 .iter()
                 .any(|values| values.len() != SIZE * SIZE || values.iter().any(|value| !value.is_finite()))
         {
-            return Err("prepared subsurface oracle shape or values are invalid".into());
+            return Err(SubsurfaceFixtureError::InvalidSignals);
         }
     }
     Ok(fixture)

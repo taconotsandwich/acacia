@@ -23,9 +23,11 @@ fn broken_module_reports_span() {
         &no_imports(),
     )
     .expect_err("broken module must fail");
+    assert!(matches!(&err, ProjectShaderError::WgslValidation { .. }), "{err:?}");
+    let text = err.to_string();
     assert!(
-        err.contains("[assets/shaders/broken.wgsl:1]"),
-        "expected rewritten span in:\n{err}"
+        text.contains("[assets/shaders/broken.wgsl:1]"),
+        "expected rewritten span in:\n{text}"
     );
 }
 
@@ -38,9 +40,11 @@ fn validation_error_reports_span() {
         &no_imports(),
     )
     .expect_err("invalid module must fail");
+    assert!(matches!(&err, ProjectShaderError::WgslValidation { .. }), "{err:?}");
+    let text = err.to_string();
     assert!(
-        err.contains("[assets/shaders/types.wgsl:1]"),
-        "expected rewritten span in:\n{err}"
+        text.contains("[assets/shaders/types.wgsl:1]"),
+        "expected rewritten span in:\n{text}"
     );
 }
 
@@ -69,9 +73,11 @@ fn import_error_spans_map_into_imported_asset() {
         &imports,
     )
     .expect_err("broken import must fail");
+    assert!(matches!(&err, ProjectShaderError::WgslValidation { .. }), "{err:?}");
+    let text = err.to_string();
     assert!(
-        err.contains("[assets/shaders/common.wgsl:2]"),
-        "expected span in the imported asset in:\n{err}"
+        text.contains("[assets/shaders/common.wgsl:2]"),
+        "expected span in the imported asset in:\n{text}"
     );
 }
 
@@ -80,10 +86,18 @@ fn unresolved_import_is_a_clear_error() {
     let err = validate_wgsl_source("assets/shaders/root.wgsl", "#import \"nope.wgsl\"\n", &no_imports())
         .expect_err("missing import must fail");
     assert!(
-        err.contains("does not name a project .wgsl asset"),
-        "expected packed-asset guidance in:\n{err}"
+        matches!(
+            &err,
+            ProjectShaderError::MissingProjectImport { import_path, .. }
+                if import_path == "assets/shaders/nope.wgsl"
+        ),
+        "{err:?}"
     );
-    assert!(err.contains("assets/shaders/nope.wgsl"), "{err}");
+    let text = err.to_string();
+    assert!(
+        text.contains("does not name a project .wgsl asset"),
+        "expected packed-asset guidance in:\n{text}"
+    );
 }
 
 #[test]
@@ -138,11 +152,11 @@ fn public_shader_namespace_is_reserved_for_engine_modules() {
         &imports,
     )
     .expect_err("project source must not override the engine namespace");
-    assert!(error.contains("reserved '@acacia/' namespace"), "{error}");
+    assert!(matches!(&error, ProjectShaderError::ReservedImportPath { .. }), "{error:?}");
 
     let error = validate_wgsl_source("@acacia/render/project.wgsl", "fn project_source() {}\n", &no_imports())
         .expect_err("project root must not claim the engine namespace");
-    assert!(error.contains("reserved '@acacia/' namespace"), "{error}");
+    assert!(matches!(&error, ProjectShaderError::ReservedShaderPath { .. }), "{error:?}");
 }
 
 #[test]
@@ -153,7 +167,14 @@ fn unknown_public_module_has_specific_diagnostic() {
         &no_imports(),
     )
     .expect_err("unknown public module must fail");
-    assert!(error.contains("does not name a public Acacia shader module"), "{error}");
+    assert!(
+        matches!(
+            &error,
+            ProjectShaderError::MissingPublicImport { import_path, .. }
+                if import_path == "@acacia/render/missing.wgsl"
+        ),
+        "{error:?}"
+    );
 }
 
 #[test]

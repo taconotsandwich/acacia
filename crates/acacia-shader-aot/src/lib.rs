@@ -43,12 +43,12 @@ pub use emit::{
     VariantReflection, emit_registries, write_artifact_tree,
 };
 pub use package::{
-    BuiltProjectShader, EntryMetadata, PreparedVariant, ShaderLibraryBuildError, build_player_shader_library,
-    build_shader_library, compile_prepared_variant, compiler_fingerprint, metal_toolchain_fingerprint, prepare_variant,
-    shader_asset_for_variant,
+    BuiltProjectShader, EntryMetadata, PreparedVariant, ShaderLibraryBuildError, VariantPrepareError,
+    build_player_shader_library, build_shader_library, compile_prepared_variant, compiler_fingerprint,
+    metal_toolchain_fingerprint, prepare_variant, shader_asset_for_variant,
 };
 pub use project::{
-    CAMERA_SHADER_IMPORT, LIGHTING_SHADER_IMPORT, PUBLIC_SHADER_IMPORT_PREFIX, ProjectShaderSource,
+    CAMERA_SHADER_IMPORT, LIGHTING_SHADER_IMPORT, PUBLIC_SHADER_IMPORT_PREFIX, ProjectShaderError, ProjectShaderSource,
     SURFACE_SHADER_IMPORT, UI_MATERIAL_SHADER_IMPORT, compose_project_shader, preprocess_project_shader,
     project_shader_abi_digest, validate_wgsl_source,
 };
