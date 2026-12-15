@@ -1,5 +1,5 @@
+use acacia_ffi_abi as abi;
 use acacia_scripting_core::StatusCode;
-use acacia_scripting_core::abi;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_resource_optional, write_world as with_world_mut};
 
@@ -13,7 +13,7 @@ use crate::value;
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_get_master_volume() -> f32 {
-    acacia_scripting_core::abi::guard(
+    acacia_ffi_abi::guard(
         || match read_resource_optional::<AudioState, _>(AudioState::master_volume) {
             Some(Some(volume)) => volume,
             Some(None) => {
@@ -31,14 +31,14 @@ pub extern "C" fn acacia_audio_get_master_volume() -> f32 {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_set_master_volume(volume: f32) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| with_state_update(|state| state.set_master_volume(volume)))
+    acacia_ffi_abi::guard(|| with_state_update(|state| state.set_master_volume(volume)))
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_get_paused() -> u8 {
-    acacia_scripting_core::abi::guard(|| {
-        match read_resource_optional::<AudioState, _>(|state| u8::from(state.paused())) {
+    acacia_ffi_abi::guard(
+        || match read_resource_optional::<AudioState, _>(|state| u8::from(state.paused())) {
             Some(Some(paused)) => paused,
             Some(None) => {
                 set_last_error("AudioState resource not found");
@@ -48,14 +48,14 @@ pub extern "C" fn acacia_audio_get_paused() -> u8 {
                 set_last_error("no world pointer set");
                 FFI_ERROR_BOOL
             }
-        }
-    })
+        },
+    )
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_set_paused(paused: u8) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if paused > 1 {
             set_last_error("paused must be 0 or 1");
             return StatusCode::InvalidArgument;
@@ -72,7 +72,7 @@ pub extern "C" fn acacia_audio_set_paused(paused: u8) -> StatusCode {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_set_default_spatializer(name: *const u8, length: i32) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: the caller passes `name` as null or readable for `length`
         // bytes, as this export's contract states.
         let name = match value::optional_name("name", unsafe { abi::utf8(name, length) }) {
@@ -86,7 +86,7 @@ pub unsafe extern "C" fn acacia_audio_set_default_spatializer(name: *const u8, l
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_get_speed_of_sound() -> f32 {
-    acacia_scripting_core::abi::guard(
+    acacia_ffi_abi::guard(
         || match read_resource_optional::<AudioState, _>(AudioState::speed_of_sound) {
             Some(Some(speed)) => speed,
             Some(None) => {
@@ -104,7 +104,7 @@ pub extern "C" fn acacia_audio_get_speed_of_sound() -> f32 {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_set_speed_of_sound(speed: f32) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         match with_world_mut(|world| {
             if let Err(error) = world.resource_mut::<AudioState>().set_speed_of_sound(speed) {
                 return status_from_audio_error(error);
@@ -124,8 +124,8 @@ pub extern "C" fn acacia_audio_set_speed_of_sound(speed: f32) -> StatusCode {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_get_dsp_time() -> f64 {
-    acacia_scripting_core::abi::guard(|| {
-        match read_resource_optional::<AudioClock, _>(|clock| clock.0.current_seconds()) {
+    acacia_ffi_abi::guard(
+        || match read_resource_optional::<AudioClock, _>(|clock| clock.0.current_seconds()) {
             Some(Some(time)) => time,
             Some(None) => {
                 set_last_error("AudioClock resource not found");
@@ -135,8 +135,8 @@ pub extern "C" fn acacia_audio_get_dsp_time() -> f64 {
                 set_last_error("no world pointer set");
                 f64::NAN
             }
-        }
-    })
+        },
+    )
 }
 
 fn with_state_update(update: impl FnOnce(&mut AudioState) -> Result<(), acacia_audio_core::AudioError>) -> StatusCode {

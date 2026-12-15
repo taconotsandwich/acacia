@@ -16,7 +16,7 @@ pub extern "C" fn acacia_audio_mix_set_bus_hdr(
     release_seconds: f32,
     release_mode: u8,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         with_audio_state_mut(|state| {
             let config = if enabled == 0 {
                 None

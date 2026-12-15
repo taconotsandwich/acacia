@@ -146,7 +146,7 @@ pub unsafe extern "C" fn acacia_animator3d_configure_ragdoll(
     bones: *const FfiRagdollBone,
     count: i32,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if !(1..=u16::MAX as i32).contains(&count) || root_bone > u16::MAX as u32 {
             return error(
                 StatusCode::InvalidArgument,
@@ -154,7 +154,7 @@ pub unsafe extern "C" fn acacia_animator3d_configure_ragdoll(
             );
         }
         // SAFETY: C# passes `bones` as `count` readable bindings for this call.
-        let Ok(bones) = (unsafe { acacia_scripting_core::abi::slice(bones, count) }) else {
+        let Ok(bones) = (unsafe { acacia_ffi_abi::slice(bones, count) }) else {
             return error(
                 StatusCode::InvalidArgument,
                 "invalid ragdoll root, bindings pointer or count",
@@ -214,7 +214,7 @@ pub unsafe extern "C" fn acacia_animator3d_ragdoll_transition(
     simulate: u8,
     seconds: f32,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if simulate > 1 || !seconds.is_finite() || seconds < 0.0 {
             return error(StatusCode::InvalidArgument, "invalid ragdoll transition or duration");
         }
@@ -251,7 +251,7 @@ pub unsafe extern "C" fn acacia_animator3d_ragdoll_state(
     weight: *mut f32,
     owns_root_motion: *mut u8,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if phase.is_null() || weight.is_null() || owns_root_motion.is_null() {
             return error(StatusCode::InvalidArgument, "null ragdoll state output pointer");
         }

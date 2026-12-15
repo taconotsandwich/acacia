@@ -1,7 +1,7 @@
 use super::*;
 use crate::ffi_types::{FfiMidiBankInfo, FfiMidiBankOptions, FfiMidiInstrument, FfiMidiRegion};
 use acacia_audio_midi::{bank::MidiBankOptions, bank::MidiSampleBank};
-use acacia_scripting_core::abi::{IdOut, In};
+use acacia_ffi_abi::{IdOut, In};
 use types::{instrument_info, region_info, resolve_bank_options};
 
 pub mod articulation;
@@ -51,7 +51,7 @@ pub unsafe extern "C" fn acacia_audio_midi_bank_from_dls(
     limits: In<'_, FfiMidiBankOptions>,
     out: Out<'_, u64>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let out = match value::output(out) {
             Ok(out) => out,
             Err(status) => return status,
@@ -74,7 +74,7 @@ pub unsafe extern "C" fn acacia_audio_midi_bank_from_dls(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_midi_bank_info(id: u64, out: Out<'_, FfiMidiBankInfo>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let result = bank(id).map(|bank| FfiMidiBankInfo {
             decoded_bytes: bank.decoded_bytes(),
             samples: bank.samples().len() as u32,
@@ -94,7 +94,7 @@ pub extern "C" fn acacia_audio_midi_bank_sample(
     out_id: IdOut<'_>,
     out_handle: Out<'_, u64>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_id.is_null() {
             return report("out_id", ArgError::Null { len: None });
         }
@@ -123,7 +123,7 @@ pub extern "C" fn acacia_audio_midi_bank_instrument(
     index: u32,
     out: Out<'_, FfiMidiInstrument>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let result = bank(id).and_then(|bank| {
             bank.instruments()
                 .get(index as usize)
@@ -145,7 +145,7 @@ pub extern "C" fn acacia_audio_midi_bank_find(
     drums: u8,
     out: Out<'_, i32>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let result = (|| {
             if bank_number > 16_383 || program > 127 {
                 return Err(value::invalid("MIDI instrument locale is out of range"));
@@ -176,7 +176,7 @@ pub unsafe extern "C" fn acacia_audio_midi_bank_instrument_name(
     out: *mut u8,
     capacity: i32,
 ) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: the caller passes `out` as null or writable for `capacity`
         // bytes, as this export's contract states.
         let out = unsafe { abi::query_out_slice(out, capacity) };
@@ -200,7 +200,7 @@ pub extern "C" fn acacia_audio_midi_bank_region(
     index: u32,
     out: Out<'_, FfiMidiRegion>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let result = bank(id).and_then(|bank| {
             bank.instruments()
                 .get(instrument as usize)

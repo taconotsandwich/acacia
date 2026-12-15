@@ -1,10 +1,10 @@
-use crate::abi::{out_slice, query_out_slice, slice};
 use crate::error_buffer::{report, set_last_error};
 use crate::ffi::batch::{each_status, fill_in_world};
 use crate::ffi::{access, world_ptr::with_world};
 use crate::script_commands::{CoreCommand, is_deferred};
 use crate::status::StatusCode;
 use crate::types::{FfiBool, FfiEntity};
+use acacia_ffi_abi::{out_slice, query_out_slice, slice};
 
 fn get_active_from_world(world: &acacia_ecs::World, entity: FfiEntity) -> FfiBool {
     let e = acacia_core::Entity::from(entity);

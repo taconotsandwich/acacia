@@ -1,5 +1,5 @@
+use acacia_ffi_abi::{self as abi, ArgError, Out};
 use acacia_line::LineRenderer;
-use acacia_scripting_core::abi::{self, ArgError, Out};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::read_world as with_world;
 use acacia_scripting_core::script_commands;
@@ -40,7 +40,7 @@ fn overlay_points(entity: acacia_core::Entity) -> Option<Vec<glam::Vec3>> {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_line_renderer_set_point_count(entity: FfiEntity, count: i32) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if count < 0 {
             set_last_error("point count cannot be negative");
             return StatusCode::InvalidArgument;
@@ -91,7 +91,7 @@ pub extern "C" fn acacia_line_renderer_set_position(
     y: f32,
     z: f32,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let position = match require_finite_vec3(glam::Vec3::new(x, y, z), "position") {
             Ok(value) => value,
             Err(status) => return status,
@@ -154,7 +154,7 @@ pub extern "C" fn acacia_line_renderer_get_position(
     out_y: Out<'_, f32>,
     out_z: Out<'_, f32>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_x.is_null() {
             return report("out_x", ArgError::Null { len: None });
         }
@@ -220,7 +220,7 @@ pub unsafe extern "C" fn acacia_line_renderer_set_positions(
     ptr: *const f32,
     count: i32,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: C# passes `ptr` as `count` readable `x, y, z` triples; `[f32; 3]`
         // has the alignment of `f32`, and `slice` checks the byte size of
         // `count * 3` floats.

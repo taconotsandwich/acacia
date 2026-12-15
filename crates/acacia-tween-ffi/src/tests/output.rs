@@ -12,8 +12,8 @@ fn output_abi_validates_values_and_rejects_released_ids() {
                 0.,
                 0.,
                 1.,
-                acacia_scripting_core::abi::Out::from(&mut lease),
-                acacia_scripting_core::abi::Out::from(&mut id)
+                acacia_ffi_abi::Out::from(&mut lease),
+                acacia_ffi_abi::Out::from(&mut id)
             ),
             StatusCode::InvalidArgument
         );
@@ -25,8 +25,8 @@ fn output_abi_validates_values_and_rejects_released_ids() {
                 0.,
                 0.,
                 0.,
-                acacia_scripting_core::abi::Out::from(&mut lease),
-                acacia_scripting_core::abi::Out::from(&mut id)
+                acacia_ffi_abi::Out::from(&mut lease),
+                acacia_ffi_abi::Out::from(&mut id)
             ),
             StatusCode::InvalidArgument
         );
@@ -37,8 +37,8 @@ fn output_abi_validates_values_and_rejects_released_ids() {
                 0.,
                 0.,
                 0.,
-                acacia_scripting_core::abi::Out::from(&mut lease),
-                acacia_scripting_core::abi::Out::from(&mut id)
+                acacia_ffi_abi::Out::from(&mut lease),
+                acacia_ffi_abi::Out::from(&mut id)
             ),
             StatusCode::InvalidArgument
         );
@@ -49,8 +49,8 @@ fn output_abi_validates_values_and_rejects_released_ids() {
                 0.,
                 0.,
                 1.,
-                acacia_scripting_core::abi::Out::from(&mut lease),
-                acacia_scripting_core::abi::Out::from(&mut id)
+                acacia_ffi_abi::Out::from(&mut lease),
+                acacia_ffi_abi::Out::from(&mut id)
             ),
             StatusCode::InvalidArgument
         );
@@ -61,8 +61,8 @@ fn output_abi_validates_values_and_rejects_released_ids() {
                 0.,
                 0.,
                 2.,
-                acacia_scripting_core::abi::Out::from(&mut lease),
-                acacia_scripting_core::abi::Out::from(&mut id)
+                acacia_ffi_abi::Out::from(&mut lease),
+                acacia_ffi_abi::Out::from(&mut id)
             ),
             StatusCode::Ok
         );
@@ -110,7 +110,7 @@ fn tween_handle_tables_reject_double_destroy_and_stale_ids() {
             acacia_tween_definition_create(
                 bytes.as_ptr(),
                 bytes.len() as u32,
-                acacia_scripting_core::abi::Out::from(&mut def),
+                acacia_ffi_abi::Out::from(&mut def),
             )
         };
     assert_eq!(create_status, StatusCode::Ok);
@@ -126,7 +126,7 @@ fn tween_handle_tables_reject_double_destroy_and_stale_ids() {
                 def,
                 core::ptr::null(),
                 0,
-                acacia_scripting_core::abi::Out::from(&mut played),
+                acacia_ffi_abi::Out::from(&mut played),
             )
         };
     assert_eq!(play_status, StatusCode::InvalidHandle);
@@ -140,7 +140,7 @@ fn tween_handle_tables_reject_double_destroy_and_stale_ids() {
         message_length: 0,
     };
     assert_eq!(
-        acacia_tween_callback_failure(forged, 0, acacia_scripting_core::abi::Out::from(&mut failure)),
+        acacia_tween_callback_failure(forged, 0, acacia_ffi_abi::Out::from(&mut failure)),
         StatusCode::InvalidHandle
     );
     assert_eq!(
@@ -151,7 +151,7 @@ fn tween_handle_tables_reject_double_destroy_and_stale_ids() {
 
     let mut snap = TweenSnapshotFfi::default();
     assert_eq!(
-        acacia_tween_lease_snapshot(forged, acacia_scripting_core::abi::Out::from(&mut snap)),
+        acacia_tween_lease_snapshot(forged, acacia_ffi_abi::Out::from(&mut snap)),
         StatusCode::InvalidHandle
     );
     assert_eq!(acacia_tween_lease_control(forged, 7), StatusCode::InvalidHandle);

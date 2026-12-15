@@ -3,8 +3,8 @@ use std::sync::Arc;
 
 use crate::overlays::overlay_get_tilemap_tile;
 use acacia_ecs::World;
+use acacia_ffi_abi::{ArgError, Out};
 use acacia_loader::AssetServer;
-use acacia_scripting_core::abi::{ArgError, Out};
 use acacia_scripting_core::error_buffer::set_last_error;
 pub(super) use acacia_scripting_core::ffi::access::{read_world as with_world, with_component_or_report};
 use acacia_scripting_core::script_commands::is_deferred;

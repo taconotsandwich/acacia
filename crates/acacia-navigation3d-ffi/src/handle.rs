@@ -2,6 +2,7 @@ use std::sync::Arc;
 
 use crate::agent::{vec3_from_ffi, vec3_to_ffi};
 use crate::registry;
+use acacia_ffi_abi::{ArgError, Out, copy_truncating, out_slice, query_out_slice, slice};
 use acacia_navigation::area::MAX_AREAS;
 use acacia_navigation_ffi::query::write_path_into_buffer;
 use acacia_navigation_ffi::status::{
@@ -9,7 +10,6 @@ use acacia_navigation_ffi::status::{
 };
 use acacia_navigation3d::TileCoord;
 use acacia_navigation3d::tiled::format::read_tile;
-use acacia_scripting_core::abi::{ArgError, Out, copy_truncating, out_slice, query_out_slice, slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{FfiVec3, StatusCode, report};
 
@@ -43,7 +43,7 @@ pub unsafe extern "C" fn acacia_nav3d_tile_from_bytes(
     out_z: Out<'_, i32>,
     out_polygon_count: Out<'_, u32>,
 ) -> u64 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: C# passes `bytes` as `len` readable bytes of the tile blob.
         let blob = match unsafe { slice(bytes, len) } {
             Ok(blob) => blob,
@@ -81,7 +81,7 @@ pub unsafe extern "C" fn acacia_nav3d_tile_from_bytes(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav3d_tile_destroy(handle: u64) {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if handle == 0 {
             return;
         }
@@ -94,7 +94,7 @@ pub extern "C" fn acacia_nav3d_tile_destroy(handle: u64) {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav3d_tiled_create(tile_size: f32, agent_type_id: u32) -> u64 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if tile_size.partial_cmp(&0.0) != Some(std::cmp::Ordering::Greater) {
             set_last_error("tile_size must be > 0");
             return 0;
@@ -108,7 +108,7 @@ pub extern "C" fn acacia_nav3d_tiled_create(tile_size: f32, agent_type_id: u32) 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav3d_tiled_destroy(handle: u64) {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if handle == 0 {
             return;
         }
@@ -120,7 +120,7 @@ pub extern "C" fn acacia_nav3d_tiled_destroy(handle: u64) {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav3d_tiled_get_tile_size(handle: u64, out_size: Out<'_, f32>) -> u8 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_size.is_null() {
             report("out_size", ArgError::Null { len: None });
             return FFI_ERROR;
@@ -138,7 +138,7 @@ pub extern "C" fn acacia_nav3d_tiled_get_tile_size(handle: u64, out_size: Out<'_
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav3d_tiled_get_agent_type_id(handle: u64, out_id: Out<'_, u32>) -> u8 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_id.is_null() {
             report("out_id", ArgError::Null { len: None });
             return FFI_ERROR;
@@ -156,7 +156,7 @@ pub extern "C" fn acacia_nav3d_tiled_get_agent_type_id(handle: u64, out_id: Out<
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav3d_tiled_get_generation(handle: u64, out_generation: Out<'_, u64>) -> u8 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_generation.is_null() {
             report("out_generation", ArgError::Null { len: None });
             return FFI_ERROR;
@@ -174,7 +174,7 @@ pub extern "C" fn acacia_nav3d_tiled_get_generation(handle: u64, out_generation:
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav3d_tiled_loaded_tile_count(handle: u64, out_count: Out<'_, u32>) -> u8 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_count.is_null() {
             report("out_count", ArgError::Null { len: None });
             return FFI_ERROR;
@@ -207,7 +207,7 @@ pub unsafe extern "C" fn acacia_nav3d_tiled_loaded_tiles(
     out_capacity: u32,
     out_required: Out<'_, u32>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_required.is_null() {
             return report("out_required", ArgError::Null { len: None });
         }
@@ -237,7 +237,7 @@ pub unsafe extern "C" fn acacia_nav3d_tiled_loaded_tiles(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav3d_tiled_is_loaded(handle: u64, x: i32, z: i32) -> u8 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let Some(tiled) = registry::tiled(handle) else {
             set_last_error("tiled navmesh handle not found");
             return FFI_ERROR;
@@ -258,7 +258,7 @@ pub extern "C" fn acacia_nav3d_tiled_get_tile(
     out_tile_handle: Out<'_, u64>,
     out_polygon_count: Out<'_, u32>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_tile_handle.is_null() {
             return report("out_tile_handle", ArgError::Null { len: None });
         }
@@ -300,7 +300,7 @@ pub unsafe extern "C" fn acacia_nav3d_tiled_query_tiles_in_aabb(
     out_capacity: u32,
     out_required: Out<'_, u32>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_required.is_null() {
             return report("out_required", ArgError::Null { len: None });
         }
@@ -345,7 +345,7 @@ pub extern "C" fn acacia_nav3d_tiled_get_bounds(
     out_min: Out<'_, FfiVec3>,
     out_max: Out<'_, FfiVec3>,
 ) -> u8 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_min.is_null() {
             report("out_min", ArgError::Null { len: None });
             return FFI_ERROR;
@@ -372,7 +372,7 @@ pub extern "C" fn acacia_nav3d_tiled_get_bounds(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav3d_tiled_has_streaming_config(handle: u64) -> u8 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let Some(tiled) = registry::tiled(handle) else {
             set_last_error("tiled navmesh handle not found");
             return FFI_ERROR;
@@ -397,7 +397,7 @@ pub unsafe extern "C" fn acacia_nav3d_tiled_pending_streaming_tiles(
     out_capacity: u32,
     out_required: Out<'_, u32>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_required.is_null() {
             return report("out_required", ArgError::Null { len: None });
         }
@@ -439,7 +439,7 @@ pub extern "C" fn acacia_nav3d_tiled_load_tile(
     override_x: i32,
     override_z: i32,
 ) -> u8 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if handle == 0 {
             set_last_error("tiled navmesh handle must not be zero");
             return FFI_ERROR;
@@ -465,7 +465,7 @@ pub extern "C" fn acacia_nav3d_tiled_load_tile(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav3d_tiled_unload_tile(handle: u64, x: i32, z: i32) -> u8 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if handle == 0 {
             set_last_error("tiled navmesh handle must not be zero");
             return FFI_ERROR;
@@ -485,7 +485,7 @@ pub extern "C" fn acacia_nav3d_tiled_unload_tile(handle: u64, x: i32, z: i32) ->
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav3d_tiled_query_create(tiled_handle: u64) -> u64 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if tiled_handle == 0 {
             set_last_error("tiled navmesh handle must not be zero");
             return 0;
@@ -502,7 +502,7 @@ pub extern "C" fn acacia_nav3d_tiled_query_create(tiled_handle: u64) -> u64 {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav3d_tiled_query_destroy(query_handle: u64) {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if query_handle == 0 {
             return;
         }
@@ -514,7 +514,7 @@ pub extern "C" fn acacia_nav3d_tiled_query_destroy(query_handle: u64) {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav3d_tiled_query_set_area_cost(query_handle: u64, area: u8, cost: f32) -> u8 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if usize::from(area) >= MAX_AREAS {
             set_last_error("area index must be below 64");
             return FFI_ERROR;
@@ -535,7 +535,7 @@ pub extern "C" fn acacia_nav3d_tiled_query_set_area_cost(query_handle: u64, area
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav3d_tiled_query_get_area_cost(query_handle: u64, area: u8, out_cost: Out<'_, f32>) -> u8 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_cost.is_null() {
             report("out_cost", ArgError::Null { len: None });
             return FFI_ERROR;
@@ -566,7 +566,7 @@ pub extern "C" fn acacia_nav3d_tiled_query_find_nearest_poly(
     out_poly: Out<'_, u32>,
     out_projected: Out<'_, FfiVec3>,
 ) -> u8 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let pos = vec3_from_ffi(pos);
         let extents = vec3_from_ffi(extents);
         if !(pos.is_finite() && extents.is_finite()) {
@@ -609,7 +609,7 @@ pub unsafe extern "C" fn acacia_nav3d_tiled_query_find_path(
     out_is_complete: Out<'_, u8>,
     out_total_length: Out<'_, f32>,
 ) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if query_handle == 0 {
             return ERROR_INVALID_HANDLE;
         }

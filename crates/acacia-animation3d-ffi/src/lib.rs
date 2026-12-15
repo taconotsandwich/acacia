@@ -1,7 +1,7 @@
 use crate::ffi_types::FfiRootMotionDelta;
 use crate::ffi_types::FfiRootMotionMode;
+use acacia_ffi_abi::{ArgError, Out, utf8};
 use acacia_scripting_core::FfiEntity;
-use acacia_scripting_core::abi::{ArgError, Out, utf8};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::ffi::clock::{parse_clock_id, write_clock_name};
@@ -86,7 +86,7 @@ pub use lod::{
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_animator3d_get_speed(entity: FfiEntity, out: Out<'_, f32>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out.is_null() {
             return report("out", ArgError::Null { len: None });
         }
@@ -101,7 +101,7 @@ pub extern "C" fn acacia_animator3d_get_speed(entity: FfiEntity, out: Out<'_, f3
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_animator3d_set_speed(entity: FfiEntity, speed: f32) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if acacia_scripting_core::script_commands::is_deferred() {
             acacia_scripting_ffi::domain_commands::push_domain_command(
                 crate::commands::AnimationCommand::SetAnimator3DSpeed {
@@ -126,7 +126,7 @@ pub extern "C" fn acacia_animator3d_set_speed(entity: FfiEntity, speed: f32) -> 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_animator3d_get_update_mode(entity: FfiEntity, out: *mut u8) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out.is_null() {
             set_last_error("null output pointer");
             return StatusCode::InvalidArgument;
@@ -151,7 +151,7 @@ pub unsafe extern "C" fn acacia_animator3d_get_update_mode(entity: FfiEntity, ou
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_animator3d_set_update_mode(entity: FfiEntity, mode: u8) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let mode = match mode {
             0 => acacia_animation3d::AnimationUpdateMode::Frame,
             1 => acacia_animation3d::AnimationUpdateMode::Fixed,
@@ -190,7 +190,7 @@ pub unsafe extern "C" fn acacia_animator3d_get_clock(
     out_cap: i32,
     out_len: Out<'_, u32>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_len.is_null() {
             return report("out_len", ArgError::Null { len: None });
         }
@@ -212,7 +212,7 @@ pub unsafe extern "C" fn acacia_animator3d_set_clock(
     name_ptr: *const u8,
     name_len: i32,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: Caller upholds `name_ptr` pointing to `name_len` readable bytes.
         let clock = match unsafe { parse_clock_id(name_ptr, name_len) } {
             Ok(clock) => clock,
@@ -239,7 +239,7 @@ pub unsafe extern "C" fn acacia_animator3d_set_clock(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_animator3d_get_root_motion_mode(entity: FfiEntity, out: Out<'_, u8>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out.is_null() {
             return report("out", ArgError::Null { len: None });
         }
@@ -254,7 +254,7 @@ pub extern "C" fn acacia_animator3d_get_root_motion_mode(entity: FfiEntity, out:
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_animator3d_set_root_motion_mode(entity: FfiEntity, mode: u8) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let rm_mode = crate::conversions::root_motion_mode_from_ffi(FfiRootMotionMode(mode));
 
         if acacia_scripting_core::script_commands::is_deferred() {
@@ -281,7 +281,7 @@ pub extern "C" fn acacia_animator3d_get_root_motion_delta(
     entity: FfiEntity,
     out: Out<'_, FfiRootMotionDelta>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out.is_null() {
             return report("out", ArgError::Null { len: None });
         }
@@ -334,7 +334,7 @@ pub unsafe extern "C" fn acacia_animator3d_is_tag_active(
     name_len: i32,
     out: Out<'_, u8>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: C# passes `name_ptr` as `name_len` readable UTF-8 bytes.
         let name = match unsafe { utf8(name_ptr, name_len) } {
             Ok(name) => name,

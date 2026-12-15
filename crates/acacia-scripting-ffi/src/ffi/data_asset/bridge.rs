@@ -1,7 +1,7 @@
 use crate::package_hooks::data_assets;
 
 use acacia_core::AssetId;
-use acacia_scripting_core::abi::{IdIn, required, slice, utf8};
+use acacia_ffi_abi::{IdIn, required, slice, utf8};
 use acacia_scripting_core::data_dispatch::DataDispatcher;
 use acacia_scripting_core::data_store::{DataAssetEntry, DataAssetStore};
 use acacia_scripting_core::error_buffer::{peek_last_error, set_last_error};
@@ -23,7 +23,7 @@ pub unsafe extern "C" fn acacia_data_load(
     payload_ptr: *const u8,
     payload_len: i32,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: C# passes `asset_id_ptr` as `asset_id_len` readable UTF-8 bytes.
         let asset_id = match unsafe { utf8(asset_id_ptr, asset_id_len) } {
             Ok(asset_id) => asset_id,
@@ -42,7 +42,7 @@ pub unsafe extern "C" fn acacia_data_load(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_data_load_ref(asset_id_ptr: IdIn<'_>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let bytes = match required(asset_id_ptr) {
             Ok(bytes) => bytes,
             Err(err) => return report("asset_id_ptr", err),
@@ -164,7 +164,7 @@ fn call_managed(operation: &str, call: impl FnOnce() -> i32) -> Result<(), Statu
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_data_report_load_error(message_ptr: *const u8, message_len: i32) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: C# passes `message_ptr` as `message_len` readable UTF-8 bytes.
         match unsafe { utf8(message_ptr, message_len) } {
             Ok(message) => {
@@ -185,7 +185,7 @@ pub unsafe extern "C" fn acacia_data_report_load_error(message_ptr: *const u8, m
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_data_evict(asset_id_ptr: *const u8, asset_id_len: i32) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: C# passes `asset_id_ptr` as `asset_id_len` readable UTF-8 bytes.
         let asset_id = match unsafe { utf8(asset_id_ptr, asset_id_len) } {
             Ok(asset_id) => asset_id,
@@ -245,7 +245,7 @@ pub unsafe extern "C" fn acacia_data_reload(
     payload_ptr: *const u8,
     payload_len: i32,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: C# passes `asset_id_ptr` as `asset_id_len` readable UTF-8 bytes.
         let asset_id = match unsafe { utf8(asset_id_ptr, asset_id_len) } {
             Ok(asset_id) => asset_id,

@@ -4,6 +4,9 @@
 use std::cell::Cell;
 
 use acacia_ecs::{Resource, World};
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+use acacia_ffi_abi::slice;
+use acacia_ffi_abi::{HandleTable, Out};
 #[cfg(feature = "dimension-2d")]
 use acacia_scripting_core::FfiZoneQuery2DInfo;
 #[cfg(feature = "dimension-3d")]
@@ -11,9 +14,6 @@ use acacia_scripting_core::FfiZoneQuery3DInfo;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use acacia_scripting_core::FfiZoneSnapshotInfo;
 use acacia_scripting_core::StatusCode;
-#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-use acacia_scripting_core::abi::slice;
-use acacia_scripting_core::abi::{HandleTable, Out};
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use acacia_scripting_core::ffi::access::ffi_entity;
 use acacia_scripting_core::ffi::access::write_world;
@@ -327,7 +327,7 @@ unsafe fn write_resolved<Q: FfiZoneQueryOps>(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_zone_prepare() -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let result = write_world(|world| {
             Zones::prepare(world);
             Ok(())
@@ -345,7 +345,7 @@ pub extern "C" fn acacia_zone_prepare() -> StatusCode {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_zone_query_buffer_create(capacity: u32, out: Out<'_, u64>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out.is_null() {
             return status(Err(invalid("query buffer output is null")));
         }
@@ -371,7 +371,7 @@ pub extern "C" fn acacia_zone_query_buffer_create(capacity: u32, out: Out<'_, u6
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_zone_query_buffer_reserve(buffer: u64, capacity: u32) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let capacity = match usize::try_from(capacity) {
             Ok(capacity) => capacity,
             Err(_) => return status(Err(invalid("query buffer capacity exceeds platform range"))),
@@ -393,7 +393,7 @@ pub extern "C" fn acacia_zone_query_buffer_reserve(buffer: u64, capacity: u32) -
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_zone_query_buffer_info(buffer: u64, out_capacity: Out<'_, u32>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_capacity.is_null() {
             return status(Err(invalid("query buffer capacity output is null")));
         }
@@ -410,7 +410,7 @@ pub extern "C" fn acacia_zone_query_buffer_info(buffer: u64, out_capacity: Out<'
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_zone_query_buffer_release(buffer: u64) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         with_query_host(|_, host| {
             let handle = require_handle(buffer, "zone query buffer")?;
             let slot = host.buffers.get(handle).ok_or_else(stale)?;
@@ -429,7 +429,7 @@ pub extern "C" fn acacia_zone_query_buffer_release(buffer: u64) -> StatusCode {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_zone_snapshot2d_acquire(out: Out<'_, u64>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out.is_null() {
             return status(Err(invalid("snapshot output is null")));
         }
@@ -445,7 +445,7 @@ pub extern "C" fn acacia_zone_snapshot2d_acquire(out: Out<'_, u64>) -> StatusCod
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_zone_snapshot2d_info(snapshot: u64, out: Out<'_, FfiZoneSnapshotInfo>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out.is_null() {
             return status(Err(invalid("snapshot info output is null")));
         }
@@ -462,7 +462,7 @@ pub extern "C" fn acacia_zone_snapshot2d_info(snapshot: u64, out: Out<'_, FfiZon
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_zone_snapshot2d_release(snapshot: u64) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         with_query_host(|_, host| {
             let handle = require_handle(snapshot, "zone snapshot")?;
             host.snapshots_2d.remove(handle).ok_or_else(stale)?;
@@ -480,7 +480,7 @@ pub extern "C" fn acacia_zone_snapshot2d_query(
     layers: u32,
     out: Out<'_, u64>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out.is_null() {
             return status(Err(invalid("query output is null")));
         }
@@ -508,7 +508,7 @@ pub extern "C" fn acacia_zone_snapshot2d_query_into(
     buffer: u64,
     out: Out<'_, u64>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out.is_null() {
             return status(Err(invalid("query output is null")));
         }
@@ -544,7 +544,7 @@ pub extern "C" fn acacia_zone_snapshot2d_query_into(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_zone_query2d_info(query: u64, out: Out<'_, FfiZoneQuery2DInfo>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out.is_null() {
             return status(Err(invalid("query info output is null")));
         }
@@ -589,7 +589,7 @@ pub unsafe extern "C" fn acacia_zone_query2d_contributions(
     capacity: u32,
     required: Out<'_, u32>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: caller guarantees readability of eligibility span.
         let mask = match unsafe { parse_eligibility(eligibility_ptr, eligibility_len) } {
             Ok(mask) => mask,
@@ -636,7 +636,7 @@ pub unsafe extern "C" fn acacia_zone_query2d_resolve(
     capacity: u32,
     required: Out<'_, u32>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: caller guarantees readability of input spans.
         let (base_bytes, mask) = match (unsafe { input(base_ptr, base_len) }, unsafe {
             parse_eligibility(eligibility_ptr, eligibility_len)
@@ -673,7 +673,7 @@ pub unsafe extern "C" fn acacia_zone_query2d_resolve(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_zone_query2d_release(query: u64) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         with_query_host(|_, host| {
             let handle = require_handle(query, "2D zone query")?;
             if let QuerySlot2D::Leased { buffer, .. } = host.queries_2d.remove(handle).ok_or_else(stale)?
@@ -690,7 +690,7 @@ pub extern "C" fn acacia_zone_query2d_release(query: u64) -> StatusCode {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_zone_snapshot3d_acquire(out: Out<'_, u64>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out.is_null() {
             return status(Err(invalid("snapshot output is null")));
         }
@@ -706,7 +706,7 @@ pub extern "C" fn acacia_zone_snapshot3d_acquire(out: Out<'_, u64>) -> StatusCod
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_zone_snapshot3d_info(snapshot: u64, out: Out<'_, FfiZoneSnapshotInfo>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out.is_null() {
             return status(Err(invalid("snapshot info output is null")));
         }
@@ -723,7 +723,7 @@ pub extern "C" fn acacia_zone_snapshot3d_info(snapshot: u64, out: Out<'_, FfiZon
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_zone_snapshot3d_release(snapshot: u64) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         with_query_host(|_, host| {
             let handle = require_handle(snapshot, "zone snapshot")?;
             host.snapshots_3d.remove(handle).ok_or_else(stale)?;
@@ -741,7 +741,7 @@ pub extern "C" fn acacia_zone_snapshot3d_query(
     layers: u32,
     out: Out<'_, u64>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out.is_null() {
             return status(Err(invalid("query output is null")));
         }
@@ -769,7 +769,7 @@ pub extern "C" fn acacia_zone_snapshot3d_query_into(
     buffer: u64,
     out: Out<'_, u64>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out.is_null() {
             return status(Err(invalid("query output is null")));
         }
@@ -805,7 +805,7 @@ pub extern "C" fn acacia_zone_snapshot3d_query_into(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_zone_query3d_info(query: u64, out: Out<'_, FfiZoneQuery3DInfo>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out.is_null() {
             return status(Err(invalid("query info output is null")));
         }
@@ -848,7 +848,7 @@ pub unsafe extern "C" fn acacia_zone_query3d_contributions(
     capacity: u32,
     required: Out<'_, u32>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: caller guarantees readability of eligibility span.
         let mask = match unsafe { parse_eligibility(eligibility_ptr, eligibility_len) } {
             Ok(mask) => mask,
@@ -895,7 +895,7 @@ pub unsafe extern "C" fn acacia_zone_query3d_resolve(
     capacity: u32,
     required: Out<'_, u32>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: caller guarantees readability of input spans.
         let (base_bytes, mask) = match (unsafe { input(base_ptr, base_len) }, unsafe {
             parse_eligibility(eligibility_ptr, eligibility_len)
@@ -932,7 +932,7 @@ pub unsafe extern "C" fn acacia_zone_query3d_resolve(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_zone_query3d_release(query: u64) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         with_query_host(|_, host| {
             let handle = require_handle(query, "3D zone query")?;
             if let QuerySlot3D::Leased { buffer, .. } = host.queries_3d.remove(handle).ok_or_else(stale)?

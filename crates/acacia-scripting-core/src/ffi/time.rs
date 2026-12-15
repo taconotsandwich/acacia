@@ -3,12 +3,12 @@ use alloc::string::ToString;
 use acacia_app::{ClockError, Time};
 use acacia_script_time::time::TimeResource;
 
-use crate::abi::{ArgError, Out};
 use crate::error_buffer::{report, set_last_error};
 use crate::ffi::access;
 use crate::ffi::clock::parse_clock_id;
 use crate::status::StatusCode;
 use crate::types::{FfiBool, FfiClockState};
+use acacia_ffi_abi::{ArgError, Out};
 
 fn read_time_snapshot<T>(read: impl FnOnce(&TimeResource) -> T) -> T {
     let time = acacia_script_time::time::script_time_snapshot()

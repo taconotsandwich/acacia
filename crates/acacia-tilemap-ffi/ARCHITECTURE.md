@@ -49,9 +49,9 @@ Package: `acacia-tilemap`. Zone: runtime.
 - `acacia-tilemap` (`tilemap2d` only, default features off, as
   `tilemap_managed_server_features_are_data_only` in
   `crates/acacia-engine-packages` asserts), `acacia-render2d` (for
-  `PixelsPerUnit`), `acacia-scripting-core`, `acacia-scripting-ffi`,
-  `acacia-ecs`, `acacia-core`, `acacia-loader`, `acacia-binary`, `glam`;
-  `acacia-ffi-abi` on Windows MSVC.
+  `PixelsPerUnit`), `acacia-ffi-abi`, `acacia-scripting-core`,
+  `acacia-scripting-ffi`, `acacia-ecs`, `acacia-core`, `acacia-loader`,
+  `acacia-binary`, `glam`.
 - Dependent: `acacia-script-cs`.
 
 ## Testing

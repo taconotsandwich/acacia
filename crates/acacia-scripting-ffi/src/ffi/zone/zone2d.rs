@@ -2,8 +2,8 @@
 
 use acacia_core::AssetId;
 use acacia_ecs::{Entity, World};
+use acacia_ffi_abi::{ArgError, In, Out, query_out_slice, slice};
 use acacia_loader::Handle;
-use acacia_scripting_core::abi::{ArgError, In, Out, query_out_slice, slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{FfiEntity, FfiZone2D, FfiZoneShape2D, StatusCode, report};
 use acacia_zone::{Zone2D, ZoneShape2D};
@@ -128,7 +128,7 @@ fn encode(world: &World, entity: Entity, zone: &Zone2D) -> FfiZone2D {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_zone2d_get(entity: FfiEntity, out: Out<'_, FfiZone2D>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| read_zone::<Zone2D, _>(entity, out, MISSING, encode))
+    acacia_ffi_abi::guard(|| read_zone::<Zone2D, _>(entity, out, MISSING, encode))
 }
 
 /// Copy a 2D zone polygon's points if the component revision still matches.
@@ -144,7 +144,7 @@ pub unsafe extern "C" fn acacia_zone2d_get_points(
     capacity: u32,
     out_required: Out<'_, u32>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_required.is_null() {
             return report("out_required", ArgError::Null { len: None });
         }
@@ -226,7 +226,7 @@ pub unsafe extern "C" fn acacia_zone2d_set(
     points: *const Vec2,
     point_count: u32,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: caller supplies `point_count` readable Vec2 elements when point_count > 0.
         let point_slice = match unsafe { slice::<Vec2>(points, point_count) } {
             Ok(slice) => slice,

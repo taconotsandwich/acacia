@@ -1,10 +1,10 @@
 //! Streaming policy, tile source installation and the streaming tick.
 
+use acacia_ffi_abi::Out;
 use acacia_navigation3d_ffi::{
     acacia_nav3d_tiled_create, acacia_nav3d_tiled_destroy, acacia_nav3d_tiled_set_filesystem_source,
     acacia_nav3d_tiled_set_streaming_policy, acacia_nav3d_tiled_tick_streaming,
 };
-use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::error_buffer::peek_last_error;
 
 use super::grid_tile_bytes;

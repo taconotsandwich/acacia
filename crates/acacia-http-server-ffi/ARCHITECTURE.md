@@ -40,9 +40,9 @@ Package: `acacia-http-server`. Zone: runtime.
 
 ## Dependencies
 
-- `acacia-http-server` (`script-bridge`), `acacia-scripting-core`,
-  `acacia-scripting-ffi`, `acacia-app`, `acacia-ecs`; `acacia-ffi-abi`
-  on Windows MSVC. Dependents: `acacia-script-cs` (feature
+- `acacia-http-server` (`script-bridge`), `acacia-ffi-abi`,
+  `acacia-scripting-core`, `acacia-scripting-ffi`, `acacia-app`,
+  `acacia-ecs`. Dependents: `acacia-script-cs` (feature
   `acacia-http-server`), `acacia-http-server-cdylib`.
 
 ## Testing

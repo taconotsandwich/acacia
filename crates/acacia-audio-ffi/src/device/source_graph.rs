@@ -3,9 +3,9 @@ use std::sync::Arc;
 
 use crate::ffi_types::FfiAudioGraphClip;
 use acacia_core::AssetId;
+use acacia_ffi_abi::{self as abi, ArgError, IdOut, Out};
 use acacia_loader::{Handle, UntypedHandle};
 use acacia_scripting_core::StatusCode;
-use acacia_scripting_core::abi::{self, ArgError, IdOut, Out};
 use acacia_scripting_core::assets::{alloc_asset_handle, loaded_asset};
 use acacia_scripting_core::error_buffer::report;
 use acacia_scripting_core::ffi::access::{read_resource, read_resource_optional};
@@ -95,7 +95,7 @@ pub unsafe extern "C" fn acacia_audio_source_graph_validate(
     out: *mut u8,
     capacity: u32,
 ) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: the caller passes `data` readable for `length` bytes, as this
         // export's contract states.
         let data = unsafe { abi::slice(data, length) };
@@ -149,7 +149,7 @@ pub unsafe extern "C" fn acacia_audio_source_graph_create(
     out_id: IdOut<'_>,
     out_handle: Out<'_, u64>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: the caller passes `data` readable for `length` bytes, as this
         // export's contract states.
         let data = match unsafe { abi::slice(data, length) } {
@@ -185,7 +185,7 @@ pub unsafe extern "C" fn acacia_audio_source_graph_create(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_source_graph_read(handle: u64, out: *mut u8, capacity: u32) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: the caller passes `out` as null or writable for `capacity`
         // bytes, as this export's contract states.
         let out = match unsafe { abi::query_out_slice(out, capacity) } {

@@ -1,5 +1,5 @@
+use acacia_ffi_abi::{ArgError, In, Out, required};
 use acacia_physics2d::{PhysicsConfig2D, PhysicsWorlds2D, WorldId2D};
-use acacia_scripting_core::abi::{ArgError, In, Out, required};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::ffi::validation::require_finite_vec2;
@@ -10,7 +10,7 @@ use glam::Vec2;
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_physics2d_get_gravity(world_id: u32, out_gravity: Out<'_, FfiVec2>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_gravity.is_null() {
             return report("out_gravity", ArgError::Null { len: None });
         }
@@ -47,7 +47,7 @@ pub extern "C" fn acacia_physics2d_get_gravity(world_id: u32, out_gravity: Out<'
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_physics2d_set_gravity(world_id: u32, gravity: In<'_, FfiVec2>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let gravity = match required(gravity) {
             Ok(gravity) => gravity,
             Err(err) => return report("gravity", err),

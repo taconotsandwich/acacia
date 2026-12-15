@@ -1,7 +1,7 @@
 use crate::ffi_types::FfiSkinInfluence;
 use acacia_core::SkinInfluence;
+use acacia_ffi_abi::{ArgError, Out, slice};
 use acacia_render3d::SkinnedMeshRenderer;
-use acacia_scripting_core::abi::{ArgError, Out, slice};
 use acacia_scripting_core::ffi::access::{read_component_or_report, with_alive_entity_mut};
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
 
@@ -43,7 +43,7 @@ pub unsafe extern "C" fn acacia_skinned_mesh_renderer_set_skin_matrices(
     matrices: *const f32,
     matrix_count: u32,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: C# passes `matrices` as `matrix_count` readable column-major 4x4 matrices.
         let values = match unsafe { slice(matrices.cast::<[f32; 16]>(), matrix_count) } {
             Ok(values) => values,
@@ -61,7 +61,7 @@ pub extern "C" fn acacia_skinned_mesh_renderer_get_skin_matrix_count(
     entity: FfiEntity,
     out_count: Out<'_, u32>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_count.is_null() {
             return report("out_count", ArgError::Null { len: None });
         }
@@ -86,7 +86,7 @@ pub unsafe extern "C" fn acacia_skinned_mesh_renderer_set_skin_influences(
     influences: *const FfiSkinInfluence,
     influence_count: u32,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: C# passes `influences` as `influence_count` readable `FfiSkinInfluence` values.
         let values = match unsafe { slice(influences, influence_count) } {
             Ok(values) => values,
@@ -104,7 +104,7 @@ pub extern "C" fn acacia_skinned_mesh_renderer_get_skin_influence_count(
     entity: FfiEntity,
     out_count: Out<'_, u32>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_count.is_null() {
             return report("out_count", ArgError::Null { len: None });
         }

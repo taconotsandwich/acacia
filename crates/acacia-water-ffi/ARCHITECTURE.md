@@ -41,9 +41,9 @@ Package: `acacia-water`. Zone: runtime.
 
 ## Dependencies
 
-- `acacia-water` (`runtime`), `acacia-scripting-core`,
-  `acacia-scripting-ffi`, `acacia-ecs`, `acacia-core`, `glam`;
-  `acacia-ffi-abi` on Windows MSVC. Dependent: `acacia-script-cs`.
+- `acacia-water` (`runtime`), `acacia-ffi-abi`, `acacia-scripting-core`,
+  `acacia-scripting-ffi`, `acacia-ecs`, `acacia-core`, `glam`. Dependent:
+  `acacia-script-cs`.
 
 ## Testing
 

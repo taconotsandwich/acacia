@@ -19,7 +19,7 @@ use acacia_scripting_core::script_commands;
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_script_overlay_begin() {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         script_commands::begin_script_overlay();
     })
 }
@@ -29,7 +29,7 @@ pub extern "C" fn acacia_script_overlay_begin() {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_script_overlay_end() {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         script_commands::end_script_overlay();
     })
 }

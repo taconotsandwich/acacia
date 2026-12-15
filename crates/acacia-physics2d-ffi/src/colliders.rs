@@ -3,8 +3,8 @@
 //! colliders live in [`super::extended_colliders`].
 
 use acacia_core::Entity;
+use acacia_ffi_abi::{ArgError, In, Out, required};
 use acacia_physics2d::components::{Collider2D, ColliderProps2D};
-use acacia_scripting_core::abi::{ArgError, In, Out, required};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::script_commands;
@@ -26,7 +26,7 @@ use super::types::{
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_collider2d_get_type(entity: FfiEntity, out: Out<'_, u8>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out.is_null() {
             return report("out", ArgError::Null { len: None });
         }
@@ -80,7 +80,7 @@ pub extern "C" fn acacia_collider2d_get_type(entity: FfiEntity, out: Out<'_, u8>
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_collider_props2d_get(entity: FfiEntity, out: Out<'_, FfiColliderProps2D>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out.is_null() {
             return report("out", ArgError::Null { len: None });
         }
@@ -118,7 +118,7 @@ pub extern "C" fn acacia_collider_props2d_get(entity: FfiEntity, out: Out<'_, Ff
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_collider_props2d_set(entity: FfiEntity, data: In<'_, FfiColliderProps2D>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let data = match required(data) {
             Ok(data) => data,
             Err(err) => return report("data", err),
@@ -173,7 +173,7 @@ pub extern "C" fn acacia_collider_props2d_set(entity: FfiEntity, data: In<'_, Ff
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_circle_collider_get(entity: FfiEntity, out: Out<'_, FfiCircleCollider2D>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out.is_null() {
             return report("out", ArgError::Null { len: None });
         }
@@ -221,7 +221,7 @@ pub extern "C" fn acacia_circle_collider_get(entity: FfiEntity, out: Out<'_, Ffi
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_circle_collider_set(entity: FfiEntity, data: In<'_, FfiCircleCollider2D>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let data = match required(data) {
             Ok(data) => data,
             Err(err) => return report("data", err),
@@ -273,7 +273,7 @@ pub extern "C" fn acacia_circle_collider_set(entity: FfiEntity, data: In<'_, Ffi
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_box_collider2d_get(entity: FfiEntity, out: Out<'_, FfiBoxCollider2D>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out.is_null() {
             return report("out", ArgError::Null { len: None });
         }
@@ -323,7 +323,7 @@ pub extern "C" fn acacia_box_collider2d_get(entity: FfiEntity, out: Out<'_, FfiB
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_box_collider2d_set(entity: FfiEntity, data: In<'_, FfiBoxCollider2D>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let data = match required(data) {
             Ok(data) => data,
             Err(err) => return report("data", err),

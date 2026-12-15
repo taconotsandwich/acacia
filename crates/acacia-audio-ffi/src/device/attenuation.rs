@@ -5,8 +5,8 @@ use acacia_audio_core::memory::MemoryReservation;
 use acacia_audio_core::{AudioError, AudioMemory, AudioMemoryCategory};
 use acacia_audio_spatial::AttenuationModelInternal;
 use acacia_audio_spatial::{spatial::attenuation::Attenuation, spatial::attenuation::AttenuationModel};
+use acacia_ffi_abi::{self as abi, In};
 use acacia_scripting_core::StatusCode;
-use acacia_scripting_core::abi::{self, In};
 use acacia_scripting_core::error_buffer::report;
 use std::borrow::Cow;
 

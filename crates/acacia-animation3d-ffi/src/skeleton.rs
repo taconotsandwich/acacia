@@ -1,4 +1,4 @@
-use acacia_scripting_core::abi::{ArgError, Out, utf8};
+use acacia_ffi_abi::{ArgError, Out, utf8};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::read_component_or_report;
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
@@ -11,7 +11,7 @@ use acacia_scripting_core::{FfiEntity, StatusCode, report};
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_skeleton_bone_count(entity: FfiEntity, out: Out<'_, u32>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out.is_null() {
             return report("out", ArgError::Null { len: None });
         }
@@ -47,7 +47,7 @@ pub unsafe extern "C" fn acacia_skeleton_get_bone_index(
     name_len: i32,
     out: Out<'_, i32>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: C# passes `name_ptr` as `name_len` readable UTF-8 bytes.
         let name = match unsafe { utf8(name_ptr, name_len) } {
             Ok(name) => name,

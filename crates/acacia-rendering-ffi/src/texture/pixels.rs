@@ -1,7 +1,7 @@
+use acacia_ffi_abi::{ArgError, Out, copy_truncating, out_slice, slice};
 use acacia_gpu::runtime_texture::{RuntimeTexture, RuntimeTextureRegistry};
 use acacia_rhi::Handle;
 use acacia_scripting_core::StatusCode;
-use acacia_scripting_core::abi::{ArgError, Out, copy_truncating, out_slice, slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::report;
@@ -18,7 +18,7 @@ pub extern "C" fn acacia_runtime_texture_set_pixel(
     b: f32,
     a: f32,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if x < 0 || y < 0 {
             set_last_error("pixel coordinates must be non-negative");
             return StatusCode::InvalidArgument;
@@ -54,7 +54,7 @@ pub extern "C" fn acacia_runtime_texture_get_pixel(
     out_b: Out<'_, f32>,
     out_a: Out<'_, f32>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_r.is_null() {
             return report("out_r", ArgError::Null { len: None });
         }
@@ -106,7 +106,7 @@ pub extern "C" fn acacia_runtime_texture_get_pixel(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_runtime_texture_set_pixels(handle: u64, data: *const u8, len: i32) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: C# passes `data` as `len` readable bytes.
         let data = match unsafe { slice(data, len) } {
             Ok(data) => data,
@@ -140,7 +140,7 @@ pub unsafe extern "C" fn acacia_runtime_texture_set_pixels(handle: u64, data: *c
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_runtime_texture_get_pixels(handle: u64, out_data: *mut u8, buf_len: i32) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: C# passes `out_data` as `buf_len` writable bytes.
         let out_data = match unsafe { out_slice(out_data, buf_len) } {
             Ok(out) => out,

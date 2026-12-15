@@ -74,7 +74,7 @@ struct InputMemoryHandle(u64);
 
 impl InputMemoryHandle {
     fn new() -> Self {
-        use acacia_scripting_core::abi::Out;
+        use acacia_ffi_abi::Out;
         let mut handle = 0;
         assert_eq!(
             crate::device::memory::acacia_audio_memory_create(Out::from(&mut handle)),

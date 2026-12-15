@@ -6,9 +6,9 @@
 //! its underlying image handle so C# scripts can resolve named frames at
 //! runtime.
 
+use acacia_ffi_abi::{ArgError, IdOut, copy_truncating, query_out_slice, utf8};
 use acacia_render2d::sprite_asset::{Sprite, TextureAtlas};
 use acacia_scripting_core::StatusCode;
-use acacia_scripting_core::abi::{ArgError, IdOut, copy_truncating, query_out_slice, utf8};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::report;
 
@@ -25,7 +25,7 @@ use acacia_scripting_core::assets::loaded_asset;
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_texture_atlas_sprite_count(handle: u64) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         loaded_asset::<TextureAtlas>(handle)
             .map(|atlas| atlas.sprites.len() as i32)
             .unwrap_or_else(|| {
@@ -52,7 +52,7 @@ pub unsafe extern "C" fn acacia_texture_atlas_sprite_name_at(
     out_ptr: *mut u8,
     out_len: i32,
 ) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let Some(atlas) = loaded_asset::<TextureAtlas>(handle) else {
             set_last_error("handle is not a loaded TextureAtlas");
             return -1;
@@ -84,7 +84,7 @@ pub extern "C" fn acacia_texture_atlas_sprite_id_at(
     index: i32,
     out_asset_id_ptr: IdOut<'_>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_asset_id_ptr.is_null() {
             return report("out_asset_id_ptr", ArgError::Null { len: None });
         }
@@ -120,7 +120,7 @@ pub unsafe extern "C" fn acacia_texture_atlas_sprite_id_for_name(
     name_len: i32,
     out_asset_id_ptr: IdOut<'_>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: C# passes `name_ptr` as `name_len` readable bytes.
         let name = match unsafe { utf8(name_ptr, name_len) } {
             Ok(name) => name,
@@ -155,7 +155,7 @@ pub unsafe extern "C" fn acacia_texture_atlas_sprite_id_for_name(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_texture_atlas_image_id(handle: u64, out_asset_id_ptr: IdOut<'_>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_asset_id_ptr.is_null() {
             return report("out_asset_id_ptr", ArgError::Null { len: None });
         }
@@ -181,7 +181,7 @@ pub extern "C" fn acacia_texture_atlas_image_id(handle: u64, out_asset_id_ptr: I
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_sprite_atlas_id(handle: u64, out_asset_id_ptr: IdOut<'_>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_asset_id_ptr.is_null() {
             return report("out_asset_id_ptr", ArgError::Null { len: None });
         }
@@ -199,7 +199,7 @@ pub extern "C" fn acacia_sprite_atlas_id(handle: u64, out_asset_id_ptr: IdOut<'_
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_sprite_pixels_per_unit(handle: u64) -> f32 {
-    acacia_scripting_core::abi::guard(|| match loaded_asset::<Sprite>(handle) {
+    acacia_ffi_abi::guard(|| match loaded_asset::<Sprite>(handle) {
         Some(sprite) if sprite.pixels_per_unit.is_finite() && sprite.pixels_per_unit > 0.0 => sprite.pixels_per_unit,
         Some(_) => {
             set_last_error("sprite pixels_per_unit must be finite and positive");

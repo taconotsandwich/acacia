@@ -1,4 +1,4 @@
-use acacia_scripting_core::abi::{ArgError, In, Out, copy_exact, query_out_slice, required, utf8};
+use acacia_ffi_abi::{ArgError, In, Out, copy_exact, query_out_slice, required, utf8};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_resource_optional, write_world as with_world_mut};
 use acacia_scripting_core::{StatusCode, report};
@@ -54,13 +54,13 @@ fn descriptor_from_ffi(ffi: &FfiWindowDescriptor, title: &str) -> Result<WindowD
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_window_primary_id() -> u64 {
-    acacia_scripting_core::abi::guard(|| PRIMARY_WINDOW_ID.0)
+    acacia_ffi_abi::guard(|| PRIMARY_WINDOW_ID.0)
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_window_exists(window_id: u64) -> u8 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let id = WindowId(window_id);
         match read_resource_optional::<Windows, _>(|windows| u8::from(windows.contains(id))) {
             Some(Some(exists)) => exists,
@@ -76,7 +76,7 @@ pub extern "C" fn acacia_window_exists(window_id: u64) -> u8 {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_window_count() -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         match read_resource_optional::<Windows, _>(|windows| windows.len().min(i32::MAX as usize) as i32) {
             Some(Some(count)) => count,
             Some(None) => 1,
@@ -95,7 +95,7 @@ pub extern "C" fn acacia_window_count() -> i32 {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_window_get_ids(out_ids: *mut u64, out_len: i32) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: C# passes `out_ids` as `out_len` writable ids, or null to query the count.
         let out = match unsafe { query_out_slice(out_ids, out_len) } {
             Ok(out) => out,
@@ -135,7 +135,7 @@ pub unsafe extern "C" fn acacia_window_create(
     descriptor: In<'_, FfiWindowDescriptor>,
     out_window_id: Out<'_, u64>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_window_id.is_null() {
             return report("out_window_id", ArgError::Null { len: None });
         }

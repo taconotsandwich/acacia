@@ -1,7 +1,7 @@
 use crate::device::memory::acacia_audio_memory_from_runtime;
 use crate::device::memory::acacia_audio_memory_release;
+use acacia_ffi_abi::{Out, out_value};
 use acacia_scripting_core::StatusCode;
-use acacia_scripting_core::abi::{Out, out_value};
 
 pub struct MemoryHandle(pub u64);
 impl Drop for MemoryHandle {

@@ -1,4 +1,4 @@
-use acacia_scripting_core::abi::{copy_truncating, query_out_slice};
+use acacia_ffi_abi::{copy_truncating, query_out_slice};
 use acacia_scripting_core::assets::{
     add_asset_ref, handle_error_message, handle_progress, handle_state, release_asset_handle,
 };
@@ -10,7 +10,7 @@ use super::{asset_failed, asset_status};
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_asset_handle_state(handle: u64) -> u8 {
-    acacia_scripting_core::abi::guard(|| match handle_state(handle) {
+    acacia_ffi_abi::guard(|| match handle_state(handle) {
         Ok(state) => state as u8,
         Err(error) => {
             asset_failed(error.into());
@@ -23,7 +23,7 @@ pub extern "C" fn acacia_asset_handle_state(handle: u64) -> u8 {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_asset_handle_progress(handle: u64) -> f32 {
-    acacia_scripting_core::abi::guard(|| match handle_progress(handle) {
+    acacia_ffi_abi::guard(|| match handle_progress(handle) {
         Ok(progress) => progress,
         Err(error) => {
             asset_failed(error.into());
@@ -44,7 +44,7 @@ pub extern "C" fn acacia_asset_handle_progress(handle: u64) -> f32 {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_asset_handle_error(handle: u64, out_ptr: *mut u8, out_len: i32) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: C# passes `out_ptr` as `out_len` writable bytes, or null to query the length.
         let out = match unsafe { query_out_slice(out_ptr, out_len) } {
             Ok(out) => out,
@@ -69,7 +69,7 @@ pub unsafe extern "C" fn acacia_asset_handle_error(handle: u64, out_ptr: *mut u8
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_asset_handle_release(handle: u64) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| match release_asset_handle(handle) {
+    acacia_ffi_abi::guard(|| match release_asset_handle(handle) {
         Ok(()) => StatusCode::Ok,
         Err(error) => asset_status(error.into()),
     })
@@ -79,7 +79,7 @@ pub extern "C" fn acacia_asset_handle_release(handle: u64) -> StatusCode {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_asset_handle_add_ref(handle: u64) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| match add_asset_ref(handle) {
+    acacia_ffi_abi::guard(|| match add_asset_ref(handle) {
         Ok(()) => StatusCode::Ok,
         Err(error) => asset_status(error.into()),
     })

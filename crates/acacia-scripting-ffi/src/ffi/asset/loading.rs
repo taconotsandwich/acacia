@@ -1,4 +1,4 @@
-use acacia_scripting_core::abi::{ArgError, IdIn, Out, slice, utf8};
+use acacia_ffi_abi::{ArgError, IdIn, Out, slice, utf8};
 use acacia_scripting_core::assets::{load_by_id, load_by_key, reload_from_bytes};
 use acacia_scripting_core::{StatusCode, report};
 
@@ -12,7 +12,7 @@ use super::{asset_op, asset_status, non_blank, required_asset_id};
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_asset_load(key_ptr: *const u8, key_len: i32, out_handle: Out<'_, u64>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: C# passes `key_ptr` as `key_len` readable UTF-8 bytes.
         let key = match unsafe { utf8(key_ptr, key_len) } {
             Ok(key) => key,
@@ -39,7 +39,7 @@ pub unsafe extern "C" fn acacia_asset_load(key_ptr: *const u8, key_len: i32, out
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_asset_load_ref(asset_id_ptr: IdIn<'_>, out_handle: Out<'_, u64>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_handle.is_null() {
             return report("out_handle", ArgError::Null { len: None });
         }
@@ -70,7 +70,7 @@ pub unsafe extern "C" fn acacia_asset_reload_ref(
     data_ptr: *const u8,
     data_len: i32,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: C# passes `data_ptr` as `data_len` readable asset bytes.
         let data = match unsafe { slice(data_ptr, data_len) } {
             Ok(data) => data,

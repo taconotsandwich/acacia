@@ -1,4 +1,4 @@
-use acacia_scripting_core::abi::{Out, copy_exact, query_out_slice};
+use acacia_ffi_abi::{Out, copy_exact, query_out_slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::report;
 
@@ -12,7 +12,7 @@ pub unsafe extern "C" fn acacia_lightmap_data_values(
     out_ptr: *mut u16,
     out_len: i32,
 ) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: C# passes `out_ptr` as `out_len` writable u16 slots, or null to query the count.
         let out = match unsafe { query_out_slice(out_ptr, out_len) } {
             Ok(out) => out,

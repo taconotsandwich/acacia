@@ -40,8 +40,8 @@ pub(super) fn retain_exports() {
             as unsafe extern "C" fn(
                 *const u8,
                 i32,
-                acacia_scripting_core::abi::Out<'_, *mut u8>,
-                acacia_scripting_core::abi::Out<'_, i32>,
+                acacia_ffi_abi::Out<'_, *mut u8>,
+                acacia_ffi_abi::Out<'_, i32>,
             ) -> acacia_script_cs::StatusCode,
     );
     std::hint::black_box(
@@ -58,7 +58,7 @@ pub(super) fn retain_exports() {
                 i32,
                 *mut u8,
                 i32,
-                acacia_scripting_core::abi::Out<'_, acacia_events::FfiEngineEventBatchInfo>,
+                acacia_ffi_abi::Out<'_, acacia_events::FfiEngineEventBatchInfo>,
             ) -> acacia_script_cs::StatusCode,
     );
     std::hint::black_box(

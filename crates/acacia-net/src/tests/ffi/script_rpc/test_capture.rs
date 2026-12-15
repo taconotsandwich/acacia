@@ -16,7 +16,7 @@ thread_local! {
 /// writable bytes that nothing else touches until this returns.
 pub(crate) unsafe extern "C" fn capture(packet: *mut u8, length: u32) -> u32 {
     // SAFETY: The dispatch host passes its live packet of `length` bytes.
-    let bytes = unsafe { acacia_scripting_core::abi::slice_mut(packet, length) }.unwrap();
+    let bytes = unsafe { acacia_ffi_abi::slice_mut(packet, length) }.unwrap();
     let view = PacketView::decode_request(bytes).unwrap();
     let request = view.header();
     for control in view

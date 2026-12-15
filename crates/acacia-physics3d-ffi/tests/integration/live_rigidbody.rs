@@ -8,6 +8,7 @@
 use acacia_core::BodyType;
 use acacia_ecs::WorldTransform3D;
 use acacia_ecs::world::World;
+use acacia_ffi_abi::Out;
 use acacia_physics3d::{Collider3D, ColliderProps3D, PhysicsConfig3D, PhysicsWorld3D, Rigidbody3D};
 use acacia_physics3d_ffi::rigidbody::{
     acacia_rigidbody3d_get_center_of_mass, acacia_rigidbody3d_get_mass, acacia_rigidbody3d_is_sleeping,
@@ -15,7 +16,6 @@ use acacia_physics3d_ffi::rigidbody::{
     acacia_rigidbody3d_wake_up,
 };
 use acacia_physics3d_rapier::RapierBackend3D;
-use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::ffi::entity::acacia_entity_create;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::script_commands::{clear_commands, enter_deferred, exit_deferred, flush_core_commands};

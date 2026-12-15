@@ -3,11 +3,13 @@ use acacia_core::AssetId;
 #[cfg(test)]
 use acacia_core::Entity;
 use acacia_ecs::World;
+#[cfg(test)]
+use acacia_ffi_abi::Out;
 use acacia_scripting_core::FfiPlaybackHandle;
 use acacia_scripting_core::ffi::world_ptr::InstalledWorld;
 use acacia_scripting_core::script_commands::{enter_deferred, exit_deferred};
 #[cfg(test)]
-use acacia_scripting_core::{FfiEntity, FfiPlaybackStatus, StatusCode, abi::Out};
+use acacia_scripting_core::{FfiEntity, FfiPlaybackStatus, StatusCode};
 
 #[cfg(test)]
 use super::acacia_animator3d_query_playback;

@@ -10,8 +10,8 @@ use acacia_audio_ffi::{
     acacia_audio_voice_set_loop_region, acacia_audio_voice_set_looping, acacia_audio_voice_stop_at,
 };
 use acacia_ecs::world::World;
+use acacia_ffi_abi::Out;
 use acacia_scripting_core::StatusCode;
-use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use crossbeam_channel::Receiver;

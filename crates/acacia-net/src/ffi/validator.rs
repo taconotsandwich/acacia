@@ -1,7 +1,7 @@
 use std::net::SocketAddr;
 use std::sync::{Arc, Mutex, Weak};
 
-use acacia_scripting_core::abi::SyncHandleTable;
+use acacia_ffi_abi::SyncHandleTable;
 
 use super::FfiJoinTicketValidator;
 use super::support::{status_invalid, status_ok};
@@ -80,7 +80,7 @@ pub(super) fn remove_managed_validator_lease(id: u64) -> Option<Weak<ManagedVali
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_net_managed_validator_revoke(lease_id: u64) -> u32 {
-    acacia_scripting_core::abi::guard_or(
+    acacia_ffi_abi::guard_or(
         || acacia_scripting_core::StatusCode::InternalError as u32,
         || {
             if lease_id == 0 {

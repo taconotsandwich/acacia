@@ -2,10 +2,10 @@
 //! `AudioMixer`.
 
 use crate::ffi_types::FfiAudioCaptureStatus;
-use acacia_scripting_core::StatusCode;
 #[cfg(feature = "wav")]
-use acacia_scripting_core::abi;
-use acacia_scripting_core::abi::Out;
+use acacia_ffi_abi as abi;
+use acacia_ffi_abi::Out;
+use acacia_scripting_core::StatusCode;
 #[cfg(feature = "wav")]
 use acacia_scripting_core::error_buffer::set_last_error;
 
@@ -28,7 +28,7 @@ fn disabled() -> StatusCode {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_mixer_set_capture_paused(bus: u32, paused: u8) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         #[cfg(feature = "wav")]
         {
             if paused > 1 {
@@ -58,7 +58,7 @@ pub unsafe extern "C" fn acacia_audio_mixer_start_capture(
     format: u8,
     buffer_ms: u32,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         #[cfg(feature = "wav")]
         {
             let format = match format {
@@ -90,7 +90,7 @@ pub unsafe extern "C" fn acacia_audio_mixer_start_capture(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_mixer_stop_capture(bus: u32, out: Out<'_, FfiAudioCaptureStatus>) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         #[cfg(feature = "wav")]
         {
             // Checked first: a stopped capture cannot be stopped again to
@@ -120,7 +120,7 @@ pub extern "C" fn acacia_audio_mixer_stop_capture(bus: u32, out: Out<'_, FfiAudi
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_mixer_is_capture_running(bus: u32) -> u8 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         #[cfg(feature = "wav")]
         {
             mixer::read(|mixer| Ok(u8::from(mixer.capture_running(BusId(bus))))).unwrap_or(FFI_ERROR_BOOL)
@@ -140,7 +140,7 @@ pub extern "C" fn acacia_audio_mixer_is_capture_running(bus: u32) -> u8 {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_mixer_get_capture_status(bus: u32, out: Out<'_, FfiAudioCaptureStatus>) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         #[cfg(feature = "wav")]
         {
             let status = mixer::read(|mixer| Ok(mixer.capture_status(BusId(bus))));
@@ -163,7 +163,7 @@ pub extern "C" fn acacia_audio_mixer_get_capture_status(bus: u32, out: Out<'_, F
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_mixer_get_capture_error(bus: u32, out: *mut u8, capacity: i32) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         #[cfg(feature = "wav")]
         {
             // SAFETY: the caller passes `out` as null or writable for `capacity`

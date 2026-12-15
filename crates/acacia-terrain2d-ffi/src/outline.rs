@@ -1,4 +1,4 @@
-use acacia_scripting_core::abi::{ArgError, In, Out, query_out_slice, required, slice};
+use acacia_ffi_abi::{ArgError, In, Out, query_out_slice, required, slice};
 use acacia_scripting_core::{StatusCode, report};
 use acacia_terrain::terrain2d::outline;
 use glam::Vec2;
@@ -19,7 +19,7 @@ pub unsafe extern "C" fn acacia_shape_outline_compute(
     out_xy: *mut f32,
     capacity: i32,
 ) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if open_ended > 1 {
             invalid("open ended must be zero or one");
             return -1;
@@ -63,7 +63,7 @@ pub unsafe extern "C" fn acacia_shape_outline_evaluate(
     t: f32,
     out_xy: Out<'_, [f32; 2]>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if open_ended > 1 || segment < 0 || !t.is_finite() {
             return invalid("invalid shape evaluation arguments");
         }
@@ -104,7 +104,7 @@ pub unsafe extern "C" fn acacia_shape_outline_find_nearest(
     out_t: Out<'_, f32>,
     out_distance: Out<'_, f32>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if open_ended > 1 || !x.is_finite() || !y.is_finite() {
             return invalid("invalid nearest-shape arguments");
         }
@@ -152,7 +152,7 @@ pub extern "C" fn acacia_shape_outline_split(
     out_inserted: Out<'_, FfiShapePoint>,
     out_end: Out<'_, FfiShapePoint>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if !t.is_finite() {
             return invalid("invalid shape split arguments");
         }
@@ -194,7 +194,7 @@ pub extern "C" fn acacia_shape_outline_split(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_shape_outline_is_clockwise(xy: *const f32, count: i32) -> u8 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: C# passes `xy` readable for `count` (x, y) pairs; an empty
         // outline may be null.
         let pairs = match unsafe { slice(xy.cast::<[f32; 2]>(), count) } {

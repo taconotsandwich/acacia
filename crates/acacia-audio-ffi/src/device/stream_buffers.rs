@@ -1,6 +1,6 @@
 use crate::ffi_types::{FfiAudioStreamBufferOptions, FfiAudioStreamBufferStatus};
+use acacia_ffi_abi::{self as abi, In, Out};
 use acacia_scripting_core::StatusCode;
-use acacia_scripting_core::abi::{self, In, Out};
 use acacia_scripting_core::error_buffer::{report, set_last_error};
 use acacia_scripting_core::ffi::access::read_resource_optional;
 
@@ -11,7 +11,7 @@ use acacia_audio_device::AudioState;
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_get_stream_buffers(out: Out<'_, FfiAudioStreamBufferOptions>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let out = match value::output(out) {
             Ok(out) => out,
             Err(status) => return status,
@@ -36,7 +36,7 @@ pub extern "C" fn acacia_audio_get_stream_buffers(out: Out<'_, FfiAudioStreamBuf
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_set_stream_buffers(options: In<'_, FfiAudioStreamBufferOptions>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let options = match abi::required(options) {
             Ok(options) => options,
             Err(err) => return report("options", err),
@@ -55,7 +55,7 @@ pub extern "C" fn acacia_audio_set_stream_buffers(options: In<'_, FfiAudioStream
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_get_stream_buffer_status(out: Out<'_, FfiAudioStreamBufferStatus>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let out = match value::output(out) {
             Ok(out) => out,
             Err(status) => return status,

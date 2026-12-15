@@ -43,10 +43,10 @@ Package: `acacia-animation3d`. Zone: runtime.
 
 ## Dependencies
 
-- `acacia-animation3d` (`runtime`), `acacia-scripting-core`,
+- `acacia-animation3d` (`runtime`), `acacia-ffi-abi`, `acacia-scripting-core`,
   `acacia-scripting-ffi`, `acacia-ecs`, `acacia-core`, `acacia-app`,
-  `acacia-loader`, `acacia-binary`, `acacia-value`, `acacia-curve`;
-  `acacia-ffi-abi` on Windows MSVC. Dependent: `acacia-script-cs`.
+  `acacia-loader`, `acacia-binary`, `acacia-value`, `acacia-curve`.
+  Dependent: `acacia-script-cs`.
 
 ## Features
 

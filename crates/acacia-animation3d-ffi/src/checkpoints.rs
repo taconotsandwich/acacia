@@ -6,8 +6,8 @@ use acacia_animation3d::{Animator3D, Skeleton};
 use acacia_app::App;
 use acacia_core::Entity;
 use acacia_ecs::{Phase, Resource, ScheduleNodeKey, World};
+use acacia_ffi_abi::{SyncHandleTable, guard};
 use acacia_loader::Handle;
-use acacia_scripting_core::abi::{SyncHandleTable, guard};
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, Weak};
 

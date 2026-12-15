@@ -41,8 +41,8 @@ Package: `acacia-navigation`. Zone: runtime.
 
 ## Dependencies
 
-- `acacia-navigation`, `acacia-scripting-core`, `acacia-ecs`,
-  `acacia-core`; `acacia-ffi-abi` on Windows MSVC.
+- `acacia-navigation`, `acacia-ffi-abi`, `acacia-scripting-core`,
+  `acacia-ecs`, `acacia-core`.
 - Dependents: `acacia-navigation2d-ffi`, `acacia-navigation3d-ffi`,
   `acacia-script-cs`.
 

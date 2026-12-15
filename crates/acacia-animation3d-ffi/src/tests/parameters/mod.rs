@@ -10,7 +10,7 @@ use acacia_scripting_core::script_commands::{enter_deferred, exit_deferred};
 
 use super::*;
 use crate::acacia_animator3d_get_speed;
-use acacia_scripting_core::abi::Out;
+use acacia_ffi_abi::Out;
 use acacia_scripting_ffi::domain_commands::clear_domain_commands;
 
 fn world_with_animator() -> (World, FfiEntity) {

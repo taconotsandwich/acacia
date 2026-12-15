@@ -1,7 +1,7 @@
 use super::*;
 #[cfg(feature = "quic")]
 use crate::AuthHandler;
-use acacia_scripting_core::abi::Out;
+use acacia_ffi_abi::Out;
 
 pub(super) static STANDALONE_TEST_GATE: std::sync::Mutex<()> = std::sync::Mutex::new(());
 

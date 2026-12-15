@@ -1,4 +1,4 @@
-use acacia_scripting_core::abi::{self, ArgError, Out};
+use acacia_ffi_abi::{self as abi, ArgError, Out};
 use bytes::Bytes;
 use http::StatusCode;
 
@@ -11,7 +11,7 @@ use super::support::{bad_arg, bounded_len, invalid, map_error, ok, with_server};
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_http_server_request_probe(out_probe: Out<'_, FfiHttpRequestProbe>) -> u32 {
-    acacia_scripting_core::abi::guard_or(
+    acacia_ffi_abi::guard_or(
         || crate::http_status::Runtime,
         || {
             if out_probe.is_null() {
@@ -45,7 +45,7 @@ pub unsafe extern "C" fn acacia_http_server_request_copy(
     output_capacity: u64,
     out_written: Out<'_, u64>,
 ) -> u32 {
-    acacia_scripting_core::abi::guard_or(
+    acacia_ffi_abi::guard_or(
         || crate::http_status::Runtime,
         || {
             // A request frame is never empty, so the output is required even when
@@ -87,7 +87,7 @@ pub unsafe extern "C" fn acacia_http_server_aborted_drain(
     output_capacity: u64,
     out_written: Out<'_, u64>,
 ) -> u32 {
-    acacia_scripting_core::abi::guard_or(
+    acacia_ffi_abi::guard_or(
         || crate::http_status::Runtime,
         || {
             if out_written.is_null() {
@@ -126,7 +126,7 @@ pub unsafe extern "C" fn acacia_http_server_complete(
     body_ptr: *const u8,
     body_len: u64,
 ) -> u32 {
-    acacia_scripting_core::abi::guard_or(
+    acacia_ffi_abi::guard_or(
         || crate::http_status::Runtime,
         || {
             let status = match StatusCode::from_u16(status) {

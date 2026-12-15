@@ -4,8 +4,8 @@
 use std::cell::RefCell;
 
 use crate::ffi_types::{FfiAudioLoudnessSnapshot, FfiAudioSpectrumSnapshot};
+use acacia_ffi_abi::{self as abi, Out};
 use acacia_scripting_core::StatusCode;
-use acacia_scripting_core::abi::{self, Out};
 use acacia_scripting_core::error_buffer::report;
 
 use super::{FFI_ERROR_BOOL, mixer};
@@ -59,7 +59,7 @@ pub extern "C" fn acacia_audio_mixer_start_spectrum(
     min_hz: f32,
     max_hz: f32,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         #[cfg(feature = "analysis")]
         {
             let window = match self::window(window) {
@@ -86,7 +86,7 @@ pub extern "C" fn acacia_audio_mixer_start_spectrum(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_mixer_stop_spectrum(bus: u32) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         #[cfg(feature = "analysis")]
         {
             mixer::mutate(|mixer| mixer.stop_spectrum(BusId(bus)))
@@ -102,7 +102,7 @@ pub extern "C" fn acacia_audio_mixer_stop_spectrum(bus: u32) -> StatusCode {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_mixer_is_spectrum_running(bus: u32) -> u8 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         #[cfg(feature = "analysis")]
         {
             mixer::read(|mixer| Ok(u8::from(mixer.spectrum_running(BusId(bus))))).unwrap_or(FFI_ERROR_BOOL)
@@ -135,7 +135,7 @@ pub unsafe extern "C" fn acacia_audio_mixer_read_spectrum(
     phases: *mut f32,
     capacity: i32,
 ) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let Ok(out) = value::output(out) else {
             return -1;
         };
@@ -199,19 +199,19 @@ pub unsafe extern "C" fn acacia_audio_mixer_read_spectrum(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_mixer_start_loudness(bus: u32) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| mixer::mutate(|mixer| mixer.start_loudness(BusId(bus))))
+    acacia_ffi_abi::guard(|| mixer::mutate(|mixer| mixer.start_loudness(BusId(bus))))
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_mixer_stop_loudness(bus: u32) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| mixer::mutate(|mixer| mixer.stop_loudness(BusId(bus))))
+    acacia_ffi_abi::guard(|| mixer::mutate(|mixer| mixer.stop_loudness(BusId(bus))))
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_mixer_is_loudness_running(bus: u32) -> u8 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         mixer::read(|mixer| Ok(u8::from(mixer.loudness_running(BusId(bus))))).unwrap_or(FFI_ERROR_BOOL)
     })
 }
@@ -219,7 +219,7 @@ pub extern "C" fn acacia_audio_mixer_is_loudness_running(bus: u32) -> u8 {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_mixer_reset_loudness(bus: u32) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         mixer::read(|mixer| mixer.reset_loudness(BusId(bus)))
             .err()
             .unwrap_or(StatusCode::Ok)
@@ -231,7 +231,7 @@ pub extern "C" fn acacia_audio_mixer_reset_loudness(bus: u32) -> StatusCode {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_mixer_get_loudness(bus: u32, out: Out<'_, FfiAudioLoudnessSnapshot>) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let reading = mixer::read(|mixer| Ok(mixer.loudness(BusId(bus)).map(ffi_loudness)));
         value::write_optional(out, reading)
     })
@@ -253,7 +253,7 @@ pub unsafe extern "C" fn acacia_audio_mixer_read_loudness_histogram(
     counts: *mut u64,
     capacity: i32,
 ) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let Ok(out) = value::output(out) else {
             return -1;
         };

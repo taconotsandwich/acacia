@@ -1,5 +1,5 @@
 use super::*;
-use acacia_scripting_core::abi::HandleTable;
+use acacia_ffi_abi::HandleTable;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::sync::{

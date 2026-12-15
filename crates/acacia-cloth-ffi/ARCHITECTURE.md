@@ -40,9 +40,9 @@ Package: `acacia-cloth`. Zone: runtime.
 
 ## Dependencies
 
-- `acacia-cloth` (`runtime`), `acacia-scripting-core`,
-  `acacia-scripting-ffi`, `acacia-ecs`, `acacia-core`, `glam`;
-  `acacia-ffi-abi` on Windows MSVC. Dependent: `acacia-script-cs`.
+- `acacia-cloth` (`runtime`), `acacia-ffi-abi`, `acacia-scripting-core`,
+  `acacia-scripting-ffi`, `acacia-ecs`, `acacia-core`, `glam`. Dependent:
+  `acacia-script-cs`.
 
 ## Testing
 

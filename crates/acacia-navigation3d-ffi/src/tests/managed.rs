@@ -1,6 +1,6 @@
 use crate::query::{FfiNavMeshHit3D, acacia_nav3d_path_handle_is_complete, acacia_nav3d_path_handle_try_take};
+use acacia_ffi_abi::Out;
 use acacia_navigation_ffi::status::ERROR_INVALID_HANDLE;
-use acacia_scripting_core::abi::Out;
 
 #[test]
 fn managed_layouts_match_the_bindgen_contract() {

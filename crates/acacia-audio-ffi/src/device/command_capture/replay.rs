@@ -1,8 +1,8 @@
 use std::sync::Mutex;
 
 use crate::ffi_types::FfiAudioCommandReplayProgress;
+use acacia_ffi_abi::{self as abi, ArgError, Out, SyncHandleTable};
 use acacia_scripting_core::StatusCode;
-use acacia_scripting_core::abi::{self, ArgError, Out, SyncHandleTable};
 use acacia_scripting_core::error_buffer::report;
 
 use super::{Registry, entry_storage, get, insert, logs::LOGS, release, status_from_audio_error, value};
@@ -24,7 +24,7 @@ pub(super) fn with_replay<T>(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_command_replay_create(memory: u64, log: u64, out: Out<'_, u64>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let out = match value::output(out) {
             Ok(out) => out,
             Err(status) => return status,
@@ -48,7 +48,7 @@ pub extern "C" fn acacia_audio_command_replay_get_progress(
     handle: u64,
     out: Out<'_, FfiAudioCommandReplayProgress>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         value::write(
             out,
             with_replay(handle, |replay| {
@@ -77,7 +77,7 @@ pub unsafe extern "C" fn acacia_audio_command_replay_render(
     sample_count: u32,
     frames: Out<'_, u32>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: the caller passes `samples` as writable for `sample_count`
         // floats, as this export's contract states.
         let output = match unsafe { abi::slice_mut(samples, sample_count) } {
@@ -95,5 +95,5 @@ pub unsafe extern "C" fn acacia_audio_command_replay_render(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_command_replay_release(handle: u64) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| release(&REPLAYS, handle))
+    acacia_ffi_abi::guard(|| release(&REPLAYS, handle))
 }

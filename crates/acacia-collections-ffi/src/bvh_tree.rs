@@ -2,8 +2,8 @@ use crate::ffi_types::FfiAabb3D;
 use crate::ffi_types::FfiBvhHandle;
 use crate::ffi_types::FfiRayHit;
 use acacia_collections::{BvhHandle, BvhTree};
-use acacia_scripting_core::abi::SyncHandleTable;
-use acacia_scripting_core::abi::{ArgError, Out, out_slice, slice};
+use acacia_ffi_abi::SyncHandleTable;
+use acacia_ffi_abi::{ArgError, Out, out_slice, slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::report;
 use glam::Vec3;
@@ -38,7 +38,7 @@ pub unsafe extern "C" fn acacia_collections_bvh_tree_build(
     values: *const u64,
     count: i32,
 ) -> u64 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: C# passes `aabbs` as `count` readable boxes.
         let aabbs = match unsafe { slice(aabbs, count) } {
             Ok(aabbs) => aabbs,
@@ -69,7 +69,7 @@ pub unsafe extern "C" fn acacia_collections_bvh_tree_build(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_collections_bvh_tree_dispose(tree: u64) {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let _ = TREES.remove(tree);
     })
 }
@@ -79,7 +79,7 @@ pub extern "C" fn acacia_collections_bvh_tree_dispose(tree: u64) {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_collections_bvh_tree_len(tree: u64) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         TREES
             .with_mut(tree, |tree| tree.len().min(i32::MAX as usize) as i32)
             .unwrap_or(0)
@@ -97,7 +97,7 @@ pub extern "C" fn acacia_collections_bvh_tree_insert(
     value: u64,
     out_handle: Out<'_, FfiBvhHandle>,
 ) -> bool {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         TREES
             .with_mut(tree, |tree| {
                 if out_handle.is_null() {
@@ -121,7 +121,7 @@ pub extern "C" fn acacia_collections_bvh_tree_insert(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_collections_bvh_tree_remove(tree: u64, handle: FfiBvhHandle, out_value: Out<'_, u64>) -> bool {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         TREES
             .with_mut(tree, |tree| {
                 if out_value.is_null() {
@@ -145,7 +145,7 @@ pub extern "C" fn acacia_collections_bvh_tree_remove(tree: u64, handle: FfiBvhHa
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_collections_bvh_tree_update(tree: u64, handle: FfiBvhHandle, new_aabb: FfiAabb3D) {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         TREES.with_mut(tree, |tree| {
             if validate_aabb(new_aabb) {
                 tree.update(bvh_handle_from_ffi(handle), aabb_from_ffi(new_aabb));
@@ -158,7 +158,7 @@ pub extern "C" fn acacia_collections_bvh_tree_update(tree: u64, handle: FfiBvhHa
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_collections_bvh_tree_clear(tree: u64) {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         TREES.with_mut(tree, BvhTree::clear);
     })
 }
@@ -168,7 +168,7 @@ pub extern "C" fn acacia_collections_bvh_tree_clear(tree: u64) {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_collections_bvh_tree_rebuild(tree: u64) {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         TREES.with_mut(tree, BvhTree::rebuild);
     })
 }
@@ -190,7 +190,7 @@ pub unsafe extern "C" fn acacia_collections_bvh_tree_query_aabb(
     out_buf: *mut u64,
     buf_len: i32,
 ) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: C# passes `out_buf` as `buf_len` writable values.
         let out = match unsafe { out_slice(out_buf, buf_len) } {
             Ok(out) => out,
@@ -232,7 +232,7 @@ pub unsafe extern "C" fn acacia_collections_bvh_tree_raycast(
     out_buf: *mut FfiRayHit,
     buf_len: i32,
 ) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: C# passes `out_buf` as `buf_len` writable hits.
         let out = match unsafe { out_slice(out_buf, buf_len) } {
             Ok(out) => out,

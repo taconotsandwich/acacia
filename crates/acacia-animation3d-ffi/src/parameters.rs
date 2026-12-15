@@ -1,7 +1,7 @@
 use acacia_animation3d::components::Animator3D;
 use acacia_animation3d::graph::descriptor::ParameterKind;
+use acacia_ffi_abi::{ArgError, In, Out, required, utf8};
 use acacia_loader::AssetServer;
-use acacia_scripting_core::abi::{ArgError, In, Out, required, utf8};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world, write_world as with_world_mut};
 use acacia_scripting_core::{FfiEntity, FfiVec3, StatusCode, report};
@@ -23,7 +23,7 @@ pub unsafe extern "C" fn acacia_animator3d_set_float(
     name_len: i32,
     value: f32,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: C# passes `name_ptr` as `name_len` readable UTF-8 bytes.
         let name = match unsafe { utf8(name_ptr, name_len) } {
             Ok(name) => name,
@@ -66,7 +66,7 @@ pub unsafe extern "C" fn acacia_animator3d_set_bool(
     name_len: i32,
     value: u8,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: C# passes `name_ptr` as `name_len` readable UTF-8 bytes.
         let name = match unsafe { utf8(name_ptr, name_len) } {
             Ok(name) => name,
@@ -109,7 +109,7 @@ pub unsafe extern "C" fn acacia_animator3d_set_int(
     name_len: i32,
     value: i32,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: C# passes `name_ptr` as `name_len` readable UTF-8 bytes.
         let name = match unsafe { utf8(name_ptr, name_len) } {
             Ok(name) => name,
@@ -151,7 +151,7 @@ pub unsafe extern "C" fn acacia_animator3d_set_trigger(
     name_ptr: *const u8,
     name_len: i32,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: C# passes `name_ptr` as `name_len` readable UTF-8 bytes.
         let name = match unsafe { utf8(name_ptr, name_len) } {
             Ok(name) => name,
@@ -193,7 +193,7 @@ pub unsafe extern "C" fn acacia_animator3d_set_vec3(
     name_len: i32,
     value: In<'_, FfiVec3>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: C# passes `name_ptr` as `name_len` readable UTF-8 bytes.
         let name = match unsafe { utf8(name_ptr, name_len) } {
             Ok(name) => name,
@@ -245,7 +245,7 @@ pub unsafe extern "C" fn acacia_animator3d_get_float(
     name_len: i32,
     out: Out<'_, f32>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: C# passes `name_ptr` as `name_len` readable UTF-8 bytes.
         let name = match unsafe { utf8(name_ptr, name_len) } {
             Ok(name) => name,
@@ -284,7 +284,7 @@ pub unsafe extern "C" fn acacia_animator3d_parameter_kind(
     name_len: i32,
     out: Out<'_, u8>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: C# passes `name_ptr` as `name_len` readable UTF-8 bytes.
         let name = match unsafe { utf8(name_ptr, name_len) } {
             Ok(name) => name,
@@ -342,7 +342,7 @@ pub unsafe extern "C" fn acacia_animator3d_get_bool(
     name_len: i32,
     out: Out<'_, u8>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: C# passes `name_ptr` as `name_len` readable UTF-8 bytes.
         let name = match unsafe { utf8(name_ptr, name_len) } {
             Ok(name) => name,
@@ -377,7 +377,7 @@ pub unsafe extern "C" fn acacia_animator3d_get_int(
     name_len: i32,
     out: Out<'_, i32>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: C# passes `name_ptr` as `name_len` readable UTF-8 bytes.
         let name = match unsafe { utf8(name_ptr, name_len) } {
             Ok(name) => name,
@@ -412,7 +412,7 @@ pub unsafe extern "C" fn acacia_animator3d_get_vec3(
     name_len: i32,
     out: Out<'_, FfiVec3>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: C# passes `name_ptr` as `name_len` readable UTF-8 bytes.
         let name = match unsafe { utf8(name_ptr, name_len) } {
             Ok(name) => name,

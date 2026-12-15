@@ -1,7 +1,7 @@
 use acacia_ecs::World;
 use acacia_ecs::transform2d::WorldTransform2D;
+use acacia_ffi_abi::{ArgError, Out};
 use acacia_render2d::{DEFAULT_PIXELS_PER_UNIT, PixelsPerUnit};
-use acacia_scripting_core::abi::{ArgError, Out};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{FfiEntity, FfiVec2, StatusCode, report};
 use acacia_tilemap::{Projection, Tilemap2D};
@@ -53,7 +53,7 @@ pub extern "C" fn acacia_tilemap2d_world_to_tile(
     out_x: Out<'_, i32>,
     out_y: Out<'_, i32>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_x.is_null() {
             return report("out_x", ArgError::Null { len: None });
         }
@@ -85,7 +85,7 @@ pub extern "C" fn acacia_tilemap2d_tile_to_world(
     cell_y: i32,
     out_world_position: Out<'_, FfiVec2>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_world_position.is_null() {
             return report("out_world_position", ArgError::Null { len: None });
         }

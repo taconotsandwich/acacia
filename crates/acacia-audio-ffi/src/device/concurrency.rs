@@ -1,6 +1,6 @@
 use crate::ffi_types::FfiAudioConcurrencyOptions;
 use acacia_audio_core::AudioError;
-use acacia_scripting_core::abi::{self, In};
+use acacia_ffi_abi::{self as abi, In};
 
 /// Copies the concurrency options a call passed beside its other arguments.
 /// No options means no groups, owner 0 and stealing allowed.

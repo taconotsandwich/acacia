@@ -1,5 +1,5 @@
 use acacia_ecs::layers::{NamedLayers, PhysicsLayerNames, RenderLayerNames, ZoneLayerNames};
-use acacia_scripting_core::abi::{ArgError, Out, copy_exact, query_out_slice, utf8};
+use acacia_ffi_abi::{ArgError, Out, copy_exact, query_out_slice, utf8};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::read_resource_or_default;
 use acacia_scripting_core::{StatusCode, report};
@@ -30,7 +30,7 @@ fn with_layer_names<T>(domain: u8, f: impl FnOnce(&NamedLayers) -> T) -> Option<
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_layer_get_by_name(domain: u8, name_ptr: *const u8, name_len: i32) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: C# passes `name_ptr` as `name_len` readable bytes.
         let name = match unsafe { utf8(name_ptr, name_len) } {
             Ok(name) => name,
@@ -62,7 +62,7 @@ pub unsafe extern "C" fn acacia_layer_get_by_name(domain: u8, name_ptr: *const u
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_layer_get_name(domain: u8, layer: i32, out_buf: *mut u8, buf_len: i32) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: C# passes `out_buf` as `buf_len` writable bytes, or null to
         // query the length.
         let out = match unsafe { query_out_slice(out_buf, buf_len) } {
@@ -111,7 +111,7 @@ pub unsafe extern "C" fn acacia_collision_preset_get(
     membership: Out<'_, u32>,
     mask: Out<'_, u32>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: C# passes `ptr` as `len` readable bytes.
         let name = match unsafe { utf8(ptr, len) } {
             Ok(name) => name,

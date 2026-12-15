@@ -45,9 +45,9 @@ Package: `acacia-behavior`. Zone: runtime.
 
 ## Dependencies
 
-- `acacia-behavior`, `acacia-scripting-core`, `acacia-scripting-ffi`,
-  `acacia-script-fields`, `acacia-ecs`, `acacia-core`; `acacia-ffi-abi` on
-  Windows MSVC. Dependent: `acacia-script-cs`.
+- `acacia-behavior`, `acacia-ffi-abi`, `acacia-scripting-core`,
+  `acacia-scripting-ffi`, `acacia-script-fields`, `acacia-ecs`,
+  `acacia-core`. Dependent: `acacia-script-cs`.
 
 ## Testing
 

@@ -34,7 +34,7 @@ pub unsafe extern "C" fn acacia_skinned_mesh_renderer_set_morph_binding_weight(
     name_len: i32,
     weight: f32,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: C# passes `name_ptr` as `name_len` readable UTF-8 bytes.
         let name = match unsafe { utf8(name_ptr, name_len) } {
             Ok(name) => name,
@@ -68,7 +68,7 @@ pub unsafe extern "C" fn acacia_skinned_mesh_renderer_get_morph_binding_weight(
     name_len: i32,
     out_weight: Out<'_, f32>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_weight.is_null() {
             return report("out_weight", ArgError::Null { len: None });
         }

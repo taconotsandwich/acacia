@@ -1,10 +1,10 @@
 use std::ffi::c_void;
 
+use acacia_ffi_abi::{slice, utf8};
 use acacia_navigation::area::MAX_AREAS;
 use acacia_navigation3d::bake::{BakeAreaModifier, BakeObstacle, BakeProgress, BakeSurface};
 use acacia_navigation3d::off_mesh_link::OffMeshLink;
 use acacia_navigation3d::{AreaModifierShape, ObstacleShape3D};
-use acacia_scripting_core::abi::{slice, utf8};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{FfiBool, FfiQuat, FfiVec3, report};
 use glam::{Quat, Vec3};
@@ -50,7 +50,7 @@ pub unsafe extern "C" fn acacia_nav3d_builder_add_surface(
     index_count: u32,
     area_id: u8,
 ) -> bool {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if handle == 0 {
             return false;
         }
@@ -107,7 +107,7 @@ pub extern "C" fn acacia_nav3d_builder_add_obstacle(
     position: FfiVec3,
     rotation: FfiQuat,
 ) -> bool {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if handle == 0 {
             return false;
         }
@@ -165,7 +165,7 @@ pub extern "C" fn acacia_nav3d_builder_add_area_modifier(
     transform_pos: FfiVec3,
     transform_rot: FfiQuat,
 ) -> bool {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if handle == 0 {
             return false;
         }
@@ -232,7 +232,7 @@ pub unsafe extern "C" fn acacia_nav3d_builder_add_off_mesh_link(
     tag_ptr: *const u8,
     tag_len: u32,
 ) -> bool {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if handle == 0 {
             return false;
         }
@@ -325,7 +325,7 @@ pub unsafe extern "C" fn acacia_nav3d_builder_set_progress_callback(
     release: Option<ProgressReleaseFn>,
     context: *mut c_void,
 ) -> bool {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if handle == 0 {
             set_last_error("set_progress_callback requires a valid builder handle");
             return false;

@@ -1,9 +1,9 @@
 use acacia_ecs::World;
+use acacia_ffi_abi::{ArgError, Out, utf8};
 use acacia_gpu::compute_shader::dispatch::{ComputeDispatchQueue, PendingDispatch};
 use acacia_gpu::compute_shader::{ComputeShaderEntry, ComputeShaderRegistry};
 use acacia_rendering_ffi::gpu_resources::{GpuResourcesMask, RemovedGpuResources};
 use acacia_rhi::Handle;
-use acacia_scripting_core::abi::{ArgError, Out, utf8};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::{StatusCode, report};
@@ -27,7 +27,7 @@ fn take_compute_gpu_resources(world: &mut World, include_pipeline_cache: bool) -
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_compute_shader_instantiate(asset_handle: u64, out_handle: Out<'_, u64>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if asset_handle == 0 {
             set_last_error("invalid compute shader asset arguments");
             return StatusCode::InvalidArgument;
@@ -135,7 +135,7 @@ pub unsafe extern "C" fn acacia_compute_shader_find_kernel(
     name_len: i32,
     out_index: Out<'_, i32>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: C# passes `name_ptr` as `name_len` readable UTF-8 bytes.
         let name = match unsafe { utf8(name_ptr, name_len) } {
             Ok(name) => name,
@@ -172,7 +172,7 @@ pub unsafe extern "C" fn acacia_compute_shader_find_kernel(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_compute_shader_dispatch(handle: u64, kernel_index: i32, x: i32, y: i32, z: i32) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if kernel_index < 0 {
             set_last_error("negative kernel index");
             return StatusCode::InvalidArgument;
@@ -214,7 +214,7 @@ pub extern "C" fn acacia_compute_shader_dispatch(handle: u64, kernel_index: i32,
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_compute_shader_destroy(handle: u64) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         match with_world_mut(|world| match destroy_compute_shader_in_world(world, handle) {
             Ok(()) => StatusCode::Ok,
             Err(err) => {

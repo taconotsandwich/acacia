@@ -77,7 +77,7 @@ pub unsafe extern "C" fn acacia_script_get_enabled(
     attachment_identity: u64,
     out_enabled: *mut FfiBool,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_enabled.is_null() || attachment_identity == 0 {
             set_last_error("enabled output and attachment identity must be valid");
             return StatusCode::InvalidArgument;
@@ -121,7 +121,7 @@ pub extern "C" fn acacia_script_set_enabled(
     attachment_identity: u64,
     enabled: FfiBool,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         CommandStatusScope::capture(|| {
             tracing::trace!(
                 "acacia_script_set_enabled called entity={:?} type_id={:?} attachment_identity={:?} enabled={:?}",

@@ -10,7 +10,7 @@ use acacia_scripting_core::script_quarantine::ScriptQuarantine;
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_script_quarantine_count() -> i32 {
-    acacia_scripting_core::abi::guard(
+    acacia_ffi_abi::guard(
         || match read_resource_optional::<ScriptQuarantine, _>(ScriptQuarantine::len) {
             Some(count) => count.unwrap_or(0) as i32,
             None => {
@@ -35,7 +35,7 @@ pub extern "C" fn acacia_script_quarantine_count() -> i32 {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_script_quarantine_get_name(index: i32, out_buf: *mut u8, buf_len: i32) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if index < 0 || buf_len < 0 {
             return 0;
         }

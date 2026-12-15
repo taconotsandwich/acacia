@@ -1,7 +1,7 @@
 use std::mem::MaybeUninit;
 
+use acacia_ffi_abi::{query_out_slice, slice};
 use acacia_light2d::ShadowCaster;
-use acacia_scripting_core::abi::{query_out_slice, slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::{FfiEntity, FfiVec2, StatusCode, report};
@@ -37,7 +37,7 @@ fn write_shape(shape: &[Vec2], out: &mut [MaybeUninit<FfiVec2>]) -> usize {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_shadow_caster_get(entity: FfiEntity, buf: *mut FfiVec2, cap: usize) -> usize {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: C# passes `buf` as `cap` writable vertices, or null to query the count.
         let out = match unsafe { query_out_slice(buf, cap) } {
             Ok(out) => out,
@@ -85,7 +85,7 @@ pub unsafe extern "C" fn acacia_shadow_caster_get(entity: FfiEntity, buf: *mut F
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_shadow_caster_set(entity: FfiEntity, verts: *const FfiVec2, len: usize) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: C# passes `verts` as `len` readable vertices.
         let verts = match unsafe { slice(verts, len) } {
             Ok(verts) => verts,
@@ -136,7 +136,7 @@ pub unsafe extern "C" fn acacia_shadow_caster_set(entity: FfiEntity, verts: *con
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_shadow_caster_clear(entity: FfiEntity) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if acacia_scripting_core::script_commands::is_deferred() {
             let e = acacia_core::Entity::from(entity);
             crate::overlays::overlay_record_shadow_caster(e, Vec::new());

@@ -40,8 +40,8 @@ Package: `acacia-window`. Zone: runtime.
 
 ## Dependencies
 
-- `acacia-window`, `acacia-scripting-core`, `acacia-ecs`, `acacia-app`,
-  `acacia-core`; `acacia-ffi-abi` on Windows MSVC. Dependents:
+- `acacia-window`, `acacia-ffi-abi`, `acacia-scripting-core`,
+  `acacia-ecs`, `acacia-app`, `acacia-core`. Dependents:
   `acacia-script-cs`, and `acacia-input-ffi` with its `window` feature.
 
 ## Features

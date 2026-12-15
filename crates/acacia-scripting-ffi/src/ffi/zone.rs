@@ -34,9 +34,9 @@ use acacia_core::{AssetId, AssetRef, Entity};
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use acacia_ecs::{Resource, World};
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-use acacia_loader::Handle;
+use acacia_ffi_abi::{ArgError, In, Out, required};
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-use acacia_scripting_core::abi::{ArgError, In, Out, required};
+use acacia_loader::Handle;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use acacia_scripting_core::error_buffer::set_last_error;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]

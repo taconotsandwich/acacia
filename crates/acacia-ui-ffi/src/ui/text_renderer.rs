@@ -104,7 +104,7 @@ impl FfiTextRenderer {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_ui_text_renderer_get(entity: FfiEntity, out_data: Out<'_, FfiTextRenderer>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_data.is_null() {
             return report("out_data", ArgError::Null { len: None });
         }
@@ -129,7 +129,7 @@ pub extern "C" fn acacia_ui_text_renderer_get(entity: FfiEntity, out_data: Out<'
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_ui_text_renderer_set(entity: FfiEntity, data: In<'_, FfiTextRenderer>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let data = match required(data) {
             Ok(data) => *data,
             Err(err) => return report("data", err),
@@ -170,7 +170,7 @@ pub unsafe extern "C" fn acacia_ui_text_renderer_add(
     text: *const u8,
     text_len: i32,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let data = match required(data) {
             Ok(data) => *data,
             Err(err) => return report("data", err),
@@ -199,7 +199,7 @@ pub unsafe extern "C" fn acacia_ui_text_renderer_add(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_ui_text_renderer_remove(entity: FfiEntity) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let entity = Entity::from(entity);
         match read_renderer(entity) {
             Ok(_) => write_renderer(entity, None),
@@ -217,7 +217,7 @@ pub unsafe extern "C" fn acacia_ui_text_renderer_text_read(
     out_text: *mut u8,
     out_capacity: i32,
 ) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: C# passes `out_text` as `out_capacity` writable bytes, or null to query the length.
         let out = match unsafe { query_out_slice(out_text, out_capacity) } {
             Ok(out) => out,
@@ -243,7 +243,7 @@ pub unsafe extern "C" fn acacia_ui_text_renderer_text_set(
     text: *const u8,
     text_len: i32,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if text_len > MAX_TEXT_BYTES {
             return text_too_long();
         }

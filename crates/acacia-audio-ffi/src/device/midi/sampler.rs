@@ -9,7 +9,7 @@ use crate::ffi_types::{
 };
 use acacia_audio_core::VoiceId;
 use acacia_audio_device::AudioState;
-use acacia_scripting_core::abi::In;
+use acacia_ffi_abi::In;
 use acacia_scripting_core::ffi::access::read_resource;
 use types::{resolve_sampler_options, sampler_options_info, sampler_status_info};
 
@@ -50,7 +50,7 @@ pub unsafe extern "C" fn acacia_audio_play_midi(
     curve_len: u32,
     out: Out<'_, u32>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let playback = Playback {
             options,
             spatializer_ptr,
@@ -97,7 +97,7 @@ pub unsafe extern "C" fn acacia_audio_play_midi(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_get_midi_sampler(voice: u32, out: Out<'_, FfiMidiSamplerOptions>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let result = read_resource::<AudioState, _>(|audio| audio.midi_sampler(VoiceId(voice)))
             .and_then(|value| value.map(sampler_options_info).map_err(status_from_audio_error));
         value::write(out, result)
@@ -109,7 +109,7 @@ pub extern "C" fn acacia_audio_voice_get_midi_sampler(voice: u32, out: Out<'_, F
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_midi_monitor_create(voice: u32, out: Out<'_, u64>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let out = match value::output(out) {
             Ok(out) => out,
             Err(status) => return status,
@@ -125,7 +125,7 @@ pub extern "C" fn acacia_audio_voice_midi_monitor_create(voice: u32, out: Out<'_
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_midi_monitor_read(id: u64, out: Out<'_, FfiMidiSamplerStatus>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let result = change(id, |entry| {
             let Entry::SamplerMonitor(monitor) = entry else {
                 return Err(value::invalid("MIDI handle is not a sampler monitor"));
@@ -150,7 +150,7 @@ pub unsafe extern "C" fn acacia_audio_voice_send_midi(
     data: *const u8,
     length: i32,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: the caller passes `data` as `length` readable bytes, or a zero
         // length.
         let bytes = match message_bytes(unsafe { abi::slice(data, length) }) {
@@ -168,13 +168,13 @@ pub unsafe extern "C" fn acacia_audio_voice_send_midi(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_clear_midi_messages(voice: u32) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| with_audio_state_mut(|audio| audio.clear_midi_messages(VoiceId(voice))))
+    acacia_ffi_abi::guard(|| with_audio_state_mut(|audio| audio.clear_midi_messages(VoiceId(voice))))
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_set_midi_looping(voice: u32, looping: u8) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if looping > 1 {
             return value::invalid("MIDI looping must be 0 or 1");
         }
@@ -185,5 +185,5 @@ pub extern "C" fn acacia_audio_voice_set_midi_looping(voice: u32, looping: u8) -
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_seek_midi(voice: u32, frame: u64) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| with_audio_state_mut(|audio| audio.seek_midi(VoiceId(voice), frame)))
+    acacia_ffi_abi::guard(|| with_audio_state_mut(|audio| audio.seek_midi(VoiceId(voice), frame)))
 }

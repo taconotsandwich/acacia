@@ -1,8 +1,8 @@
 use crate::ffi_types::FfiAudioPreset;
 use acacia_audio_core::VoiceId;
 use acacia_audio_mixer_control::control::internal::AudioMixerInternal;
+use acacia_ffi_abi::{self as abi, In};
 use acacia_scripting_core::StatusCode;
-use acacia_scripting_core::abi::{self, In};
 use acacia_scripting_core::error_buffer::report;
 
 pub mod resolve;
@@ -44,7 +44,7 @@ unsafe fn required<'a>(preset: In<'a, FfiAudioPreset>) -> Result<PresetInput<'a>
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_voice_apply_preset(voice: u32, preset: In<'_, FfiAudioPreset>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: the caller passes the preset's arrays as this export's contract
         // states.
         let preset = match unsafe { required(preset) } {
@@ -61,7 +61,7 @@ pub unsafe extern "C" fn acacia_audio_voice_apply_preset(voice: u32, preset: In<
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_get_preset_load_state(voice: u32) -> i32 {
-    acacia_scripting_core::abi::guard(|| load_code(acacia_audio_clock::EffectTarget::Voice(VoiceId(voice))))
+    acacia_ffi_abi::guard(|| load_code(acacia_audio_clock::EffectTarget::Voice(VoiceId(voice))))
 }
 
 fn load_code(target: acacia_audio_clock::EffectTarget) -> i32 {
@@ -80,7 +80,7 @@ fn load_code(target: acacia_audio_clock::EffectTarget) -> i32 {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_voice_get_preset_error(voice: u32, out: *mut u8, capacity: i32) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: the caller passes `out` as null or writable for `capacity`
         // bytes, as this export's contract states.
         unsafe { load_error(acacia_audio_clock::EffectTarget::Voice(VoiceId(voice)), out, capacity) }
@@ -137,7 +137,7 @@ fn read_load<T>(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_bus_apply_preset(bus: u32, preset: In<'_, FfiAudioPreset>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: the caller passes the preset's arrays as this export's contract
         // states.
         let preset = match unsafe { required(preset) } {
@@ -154,9 +154,7 @@ pub unsafe extern "C" fn acacia_audio_bus_apply_preset(bus: u32, preset: In<'_, 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_bus_get_preset_load_state(bus: u32) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
-        load_code(acacia_audio_clock::EffectTarget::Bus(acacia_audio_core::BusId(bus)))
-    })
+    acacia_ffi_abi::guard(|| load_code(acacia_audio_clock::EffectTarget::Bus(acacia_audio_core::BusId(bus))))
 }
 
 /// # Safety
@@ -164,7 +162,7 @@ pub extern "C" fn acacia_audio_bus_get_preset_load_state(bus: u32) -> i32 {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_bus_get_preset_error(bus: u32, out: *mut u8, capacity: i32) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: the caller passes `out` as null or writable for `capacity`
         // bytes, as this export's contract states.
         unsafe {

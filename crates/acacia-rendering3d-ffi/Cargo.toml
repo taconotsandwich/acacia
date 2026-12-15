@@ -10,6 +10,7 @@ default = []
 test-fixtures = ["dep:serde_json"]
 
 [dependencies]
+acacia-ffi-abi = { path = "../acacia-ffi-abi" }
 acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["std", "managed", "dimension-3d"] }
 acacia-scripting-ffi = { path = "../acacia-scripting-ffi", default-features = false }
 acacia-rendering-ffi = { path = "../acacia-rendering-ffi" }
@@ -37,9 +38,6 @@ acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std", "authoring"] }
 acacia-post = { path = "../acacia-post", default-features = false, features = ["post3d"] }
 toml = { workspace = true, features = ["parse", "display"] }
-
-[target.'cfg(all(windows, target_env = "msvc"))'.dependencies]
-acacia-ffi-abi = { path = "../acacia-ffi-abi" }
 
 [lints]
 workspace = true

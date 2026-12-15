@@ -1,5 +1,5 @@
 use super::common::{ResidentTileTerrain, find_resident_tile, find_tile_child, resolve_resident_tile_terrain};
-use acacia_scripting_core::abi::{ArgError, slice};
+use acacia_ffi_abi::{ArgError, slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
@@ -46,7 +46,7 @@ pub unsafe extern "C" fn acacia_terrain3d_create_tile(
     holes_ptr: *const u8,
     holes_len: u32,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: C# passes each pointer readable for its length in elements;
         // an empty channel may be null.
         let (heights, splats, holes) = unsafe {
@@ -87,7 +87,7 @@ pub unsafe extern "C" fn acacia_terrain3d_update_tile(
     holes_ptr: *const u8,
     holes_len: u32,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: C# passes each pointer readable for its length in elements;
         // an empty channel may be null.
         let (heights, splats, holes) = unsafe {

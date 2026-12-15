@@ -1,7 +1,7 @@
 use core::mem::MaybeUninit;
 
+use acacia_ffi_abi::{self as abi, ArgError, Out};
 use acacia_scripting_core::StatusCode;
-use acacia_scripting_core::abi::{self, ArgError, Out};
 use acacia_scripting_core::error_buffer::{report, set_last_error};
 
 pub fn invalid(message: &str) -> StatusCode {

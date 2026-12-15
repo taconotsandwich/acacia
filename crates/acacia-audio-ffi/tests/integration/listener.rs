@@ -8,8 +8,8 @@ use acacia_audio_ffi::{
     acacia_audio_listener3d_get_weight, acacia_audio_listener3d_get_zone_layers, acacia_audio_listener3d_set_index,
     acacia_audio_listener3d_set_volume, acacia_audio_listener3d_set_weight, acacia_audio_listener3d_set_zone_layers,
 };
+use acacia_ffi_abi::Out;
 use acacia_scripting_core::StatusCode;
-use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::ffi::world_ptr::enter_world;

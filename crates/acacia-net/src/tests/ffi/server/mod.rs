@@ -1,5 +1,5 @@
 use super::*;
-use acacia_scripting_core::abi::Out;
+use acacia_ffi_abi::Out;
 
 fn slice(bytes: &[u8]) -> FfiByteSlice {
     FfiByteSlice {

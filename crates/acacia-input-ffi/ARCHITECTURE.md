@@ -46,9 +46,9 @@ Package: `acacia-input`. Zone: runtime.
 
 ## Dependencies
 
-- `acacia-input` (`action-maps`), `acacia-scripting-core`,
-  `acacia-scripting-ffi`, `acacia-app`, `acacia-ecs`, `acacia-events`,
-  `acacia-core`, `acacia-binary`; `acacia-ffi-abi` on Windows MSVC.
+- `acacia-input` (`action-maps`), `acacia-ffi-abi`,
+  `acacia-scripting-core`, `acacia-scripting-ffi`, `acacia-app`,
+  `acacia-ecs`, `acacia-events`, `acacia-core`, `acacia-binary`.
   Dependent: `acacia-script-cs`.
 
 ## Features

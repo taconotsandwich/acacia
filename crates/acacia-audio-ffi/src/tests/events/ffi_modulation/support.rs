@@ -2,8 +2,8 @@ use acacia_audio_clock::AudioClock;
 use acacia_audio_device::{AudioMixer, AudioState};
 use acacia_audio_mixer::{command::AudioCommand, config::AudioConfig};
 use acacia_ecs::World;
+use acacia_ffi_abi::Out;
 use acacia_scripting_core::StatusCode;
-use acacia_scripting_core::abi::Out;
 use crossbeam_channel::Receiver;
 
 fn world_with_audio_state(config: &AudioConfig) -> (World, Receiver<AudioCommand>) {

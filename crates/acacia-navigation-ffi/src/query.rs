@@ -5,8 +5,8 @@ use std::mem::MaybeUninit;
 
 use acacia_core::Entity;
 use acacia_ecs::Resource;
+use acacia_ffi_abi::{ArgError, Out, query_out_slice, write_iter};
 use acacia_navigation::path::{NavPath, NavPoint};
-use acacia_scripting_core::abi::{ArgError, Out, query_out_slice, write_iter};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_resource_optional, read_world, write_component_or_report, write_world};
 use acacia_scripting_core::handle_tables::AsyncOpTable;

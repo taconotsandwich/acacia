@@ -8,7 +8,6 @@ use acacia_ecs::{
     hierarchy::{Parent, SetParentError},
 };
 
-use crate::abi::{ArgError, Out, copy_exact};
 use crate::error_buffer::{report, set_last_error};
 use crate::ffi::world_ptr::{with_world, with_world_mut};
 use crate::script_commands::{
@@ -16,6 +15,7 @@ use crate::script_commands::{
 };
 use crate::status::StatusCode;
 use crate::types::{FfiEntity, FfiPlaybackHandle, FfiPlaybackStatus};
+use acacia_ffi_abi::{ArgError, Out, copy_exact};
 
 pub fn ffi_entity(entity: Entity) -> FfiEntity {
     FfiEntity((entity.generation() as u64) << 32 | entity.index() as u64)

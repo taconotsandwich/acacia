@@ -1,6 +1,6 @@
 use crate::ffi_types::{FfiAudioOnsetEvent, FfiAudioOnsetSnapshot};
+use acacia_ffi_abi::Out;
 use acacia_scripting_core::StatusCode;
-use acacia_scripting_core::abi::Out;
 
 use super::FFI_ERROR_BOOL;
 #[cfg(feature = "analysis")]
@@ -24,7 +24,7 @@ pub extern "C" fn acacia_audio_mixer_start_onset(
     silence_db: f32,
     event_capacity: u32,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         #[cfg(feature = "analysis")]
         {
             mixer::mutate(|mixer| {
@@ -62,7 +62,7 @@ pub extern "C" fn acacia_audio_mixer_start_onset(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_mixer_stop_onset(bus: u32) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         #[cfg(feature = "analysis")]
         {
             mixer::mutate(|mixer| mixer.stop_onset(acacia_audio_core::BusId(bus)))
@@ -78,7 +78,7 @@ pub extern "C" fn acacia_audio_mixer_stop_onset(bus: u32) -> StatusCode {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_mixer_reset_onset(bus: u32) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         #[cfg(feature = "analysis")]
         {
             mixer::read(|mixer| mixer.reset_onset(acacia_audio_core::BusId(bus)))
@@ -96,7 +96,7 @@ pub extern "C" fn acacia_audio_mixer_reset_onset(bus: u32) -> StatusCode {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_mixer_is_onset_running(bus: u32) -> u8 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         #[cfg(feature = "analysis")]
         {
             mixer::read(|mixer| Ok(u8::from(mixer.onset_running(acacia_audio_core::BusId(bus)))))
@@ -115,7 +115,7 @@ pub extern "C" fn acacia_audio_mixer_is_onset_running(bus: u32) -> u8 {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_mixer_get_onset(bus: u32, out: Out<'_, FfiAudioOnsetSnapshot>) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let Ok(out) = value::output(out) else {
             return -1;
         };
@@ -152,7 +152,7 @@ pub extern "C" fn acacia_audio_mixer_get_onset(bus: u32, out: Out<'_, FfiAudioOn
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_mixer_poll_onset(bus: u32, out: Out<'_, FfiAudioOnsetEvent>) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let Ok(out) = value::output(out) else {
             return -1;
         };

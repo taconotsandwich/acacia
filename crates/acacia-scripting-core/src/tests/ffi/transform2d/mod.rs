@@ -1,6 +1,6 @@
-use crate::abi::Out;
 use crate::status::StatusCode;
 use crate::types::{FfiEntity, FfiTransform2D, FfiVec2};
+use acacia_ffi_abi::Out;
 
 use super::local::{
     acacia_transform2d_get, acacia_transform2d_get_position, acacia_transform2d_get_position_batch,

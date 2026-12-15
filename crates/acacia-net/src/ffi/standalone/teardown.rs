@@ -1,7 +1,7 @@
 use std::sync::atomic::Ordering;
 use std::time::Duration;
 
-use acacia_scripting_core::abi::ArgError;
+use acacia_ffi_abi::ArgError;
 use acacia_scripting_core::error_buffer::set_last_error;
 
 use crate::core::net::NetworkSession;
@@ -135,7 +135,7 @@ pub(crate) fn stop_and_destroy_all_standalone_sessions(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_net_standalone_destroy(inout_handle: Option<&mut u64>) -> u32 {
-    acacia_scripting_core::abi::guard_or(
+    acacia_ffi_abi::guard_or(
         || acacia_scripting_core::StatusCode::InternalError as u32,
         || {
             let Some(inout_handle) = inout_handle else {

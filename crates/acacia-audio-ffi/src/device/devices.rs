@@ -7,8 +7,8 @@
 use std::time::Duration;
 
 use crate::ffi_types::FfiAudioDeviceInfo;
+use acacia_ffi_abi::{self as abi, Out};
 use acacia_scripting_core::StatusCode;
-use acacia_scripting_core::abi::{self, Out};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_resource_optional, write_resource};
 
@@ -64,7 +64,7 @@ pub fn info(device: &AudioDeviceInfo) -> FfiAudioDeviceInfo {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_devices_count() -> i32 {
-    acacia_scripting_core::abi::guard(|| match read(|devices| devices.list().len()) {
+    acacia_ffi_abi::guard(|| match read(|devices| devices.list().len()) {
         Ok(count) => i32::try_from(count).unwrap_or_else(|_| {
             value::invalid("audio device count exceeds the ABI limit");
             -1
@@ -76,7 +76,7 @@ pub extern "C" fn acacia_audio_devices_count() -> i32 {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_devices_get(index: u32, out: Out<'_, FfiAudioDeviceInfo>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let result = device(index).map(|device| info(&device));
         value::write(out, result)
     })
@@ -87,7 +87,7 @@ pub extern "C" fn acacia_audio_devices_get(index: u32, out: Out<'_, FfiAudioDevi
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_devices_get_id(index: u32, out: *mut u8, capacity: i32) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         match device(index) {
             Ok(device) => {
                 // SAFETY: the caller passes `out` as null or writable for
@@ -105,7 +105,7 @@ pub unsafe extern "C" fn acacia_audio_devices_get_id(index: u32, out: *mut u8, c
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_devices_get_name(index: u32, out: *mut u8, capacity: i32) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         match device(index) {
             Ok(device) => {
                 // SAFETY: the caller passes `out` as null or writable for
@@ -121,13 +121,13 @@ pub unsafe extern "C" fn acacia_audio_devices_get_name(index: u32, out: *mut u8,
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_devices_get_generation(out: Out<'_, u64>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| value::write(out, read(AudioDevices::generation)))
+    acacia_ffi_abi::guard(|| value::write(out, read(AudioDevices::generation)))
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_devices_refresh() -> StatusCode {
-    acacia_scripting_core::abi::guard(|| match read(AudioDevices::refresh) {
+    acacia_ffi_abi::guard(|| match read(AudioDevices::refresh) {
         Ok(Ok(())) => StatusCode::Ok,
         Ok(Err(error)) => status_from_audio_error(error),
         Err(status) => status,
@@ -137,13 +137,13 @@ pub extern "C" fn acacia_audio_devices_refresh() -> StatusCode {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_devices_watch(interval_ms: u32) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| change(|devices| devices.watch(Duration::from_millis(u64::from(interval_ms)))))
+    acacia_ffi_abi::guard(|| change(|devices| devices.watch(Duration::from_millis(u64::from(interval_ms)))))
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_devices_unwatch() -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         change(|devices| {
             devices.unwatch();
             Ok(())
@@ -154,7 +154,7 @@ pub extern "C" fn acacia_audio_devices_unwatch() -> StatusCode {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_devices_is_watching() -> u8 {
-    acacia_scripting_core::abi::guard(|| read(|devices| u8::from(devices.is_watching())).unwrap_or(FFI_ERROR_BOOL))
+    acacia_ffi_abi::guard(|| read(|devices| u8::from(devices.is_watching())).unwrap_or(FFI_ERROR_BOOL))
 }
 
 #[cfg(test)]

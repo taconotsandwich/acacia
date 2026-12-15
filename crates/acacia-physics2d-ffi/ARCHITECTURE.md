@@ -39,9 +39,9 @@ Package: `acacia-physics2d`. Zone: runtime.
 
 ## Dependencies
 
-- `acacia-physics2d`, `acacia-physics-core`, `acacia-scripting-core`,
-  `acacia-scripting-ffi`, `acacia-ecs`, `acacia-core`; `acacia-ffi-abi`
-  on Windows MSVC. Dependent: `acacia-script-cs`.
+- `acacia-physics2d`, `acacia-physics-core`, `acacia-ffi-abi`,
+  `acacia-scripting-core`, `acacia-scripting-ffi`, `acacia-ecs`,
+  `acacia-core`. Dependent: `acacia-script-cs`.
 
 ## Testing
 

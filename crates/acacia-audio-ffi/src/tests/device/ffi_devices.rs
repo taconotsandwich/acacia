@@ -2,8 +2,8 @@ use std::ptr::null_mut;
 
 use crate::ffi_types::FfiAudioDeviceInfo;
 use acacia_ecs::world::World;
+use acacia_ffi_abi::Out;
 use acacia_scripting_core::StatusCode;
-use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 
 use crate::device::FFI_ERROR_BOOL;

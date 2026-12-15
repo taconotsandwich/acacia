@@ -45,7 +45,7 @@ pub extern "C" fn acacia_nav3d_builder_bake(
     settings: FfiNavMeshBakeSettings3D,
     agent_type_id: u32,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let Some(builder) = registry::clone_builder(handle) else {
             set_last_error("invalid 3D navmesh builder handle");
             return StatusCode::InvalidHandle;
@@ -77,7 +77,7 @@ pub extern "C" fn acacia_nav3d_builder_rebake_region(
     dirty_min: FfiVec3,
     dirty_max: FfiVec3,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let min = Vec3::new(dirty_min.x, dirty_min.y, dirty_min.z);
         let max = Vec3::new(dirty_max.x, dirty_max.y, dirty_max.z);
         if !(min.is_finite() && max.is_finite()) || min.x > max.x || min.y > max.y || min.z > max.z {
@@ -125,7 +125,7 @@ pub extern "C" fn acacia_nav3d_builder_bake_tiled(
     tile_size: f32,
     agent_type_id: u32,
 ) -> u64 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if handle == 0 {
             set_last_error("bake_tiled requires a valid builder handle");
             return 0;
@@ -187,7 +187,7 @@ pub extern "C" fn acacia_nav3d_builder_bake_async(
     settings: FfiNavMeshBakeSettings3D,
     agent_type_id: u32,
 ) -> u64 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let Some(builder) = registry::clone_builder(handle) else {
             set_last_error("invalid 3D navmesh builder handle");
             return 0;
@@ -211,7 +211,7 @@ pub extern "C" fn acacia_nav3d_builder_bake_async(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav3d_bake_handle_is_complete(bake_handle: u64) -> u8 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let Some(complete) = registry::with_async_bake_mut(bake_handle, |entry| entry.handle.is_complete()) else {
             set_last_error("invalid async bake handle");
             return FFI_ERROR;
@@ -225,7 +225,7 @@ pub extern "C" fn acacia_nav3d_bake_handle_is_complete(bake_handle: u64) -> u8 {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav3d_bake_handle_try_take(bake_handle: u64) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let outcome = registry::with_async_bake_mut(bake_handle, |entry| {
             entry.handle.try_take().map(|res| (entry.agent_type_id, res))
         });
@@ -253,7 +253,7 @@ pub extern "C" fn acacia_nav3d_bake_handle_try_take(bake_handle: u64) -> StatusC
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav3d_bake_handle_destroy(bake_handle: u64) {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if bake_handle == 0 {
             return;
         }

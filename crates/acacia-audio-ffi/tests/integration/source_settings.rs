@@ -7,8 +7,8 @@ use acacia_audio_ffi::ffi_types::FfiAudioSource;
 use acacia_audio_ffi::{
     acacia_audio_source2d_get, acacia_audio_source2d_set, acacia_audio_source3d_get, acacia_audio_source3d_set,
 };
+use acacia_ffi_abi::Out;
 use acacia_scripting_core::StatusCode;
-use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::script_commands::{

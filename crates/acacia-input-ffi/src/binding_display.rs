@@ -2,10 +2,10 @@
 use super::bindings::resolve;
 use super::names::{intern, name};
 use crate::ffi_types::FfiInputBindingKey;
-use acacia_input::{DeviceId, InputProvider, InputResource};
 #[cfg(feature = "input-maps")]
-use acacia_scripting_core::abi::required;
-use acacia_scripting_core::abi::{ArgError, IdOut, In, Out};
+use acacia_ffi_abi::required;
+use acacia_ffi_abi::{ArgError, IdOut, In, Out};
+use acacia_input::{DeviceId, InputProvider, InputResource};
 use acacia_scripting_core::ffi::access::{read_resource, write_resource};
 use acacia_scripting_core::report;
 
@@ -21,7 +21,7 @@ pub(super) fn display(input: &InputResource, device: Option<DeviceId>, path: &st
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_device_display_name(device_id: u32, path: u32) -> u32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         write_resource::<InputResource, _>(|input| {
             let Some(path) = name(input, path) else {
                 return 0;
@@ -44,7 +44,7 @@ fn glyph(input: &InputResource, device: DeviceId, path: &str, out: Out<'_, [u8; 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_device_glyph(device_id: u32, path: u32, out_glyph: IdOut<'_>) -> u8 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_glyph.is_null() {
             report("out_glyph", ArgError::Null { len: None });
             return 0;
@@ -59,7 +59,7 @@ pub extern "C" fn acacia_input_device_glyph(device_id: u32, path: u32, out_glyph
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_binding_glyph(key: In<'_, FfiInputBindingKey>, out_glyph: IdOut<'_>) -> u8 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         crate::with_input_maps!((key, out_glyph), 0, {
             let key = match required(key) {
                 Ok(key) => key,

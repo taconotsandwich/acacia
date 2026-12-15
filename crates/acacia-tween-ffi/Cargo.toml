@@ -23,6 +23,7 @@ acacia-curve = { path = "../acacia-curve" }
 acacia-value = { path = "../acacia-value" }
 acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std"] }
 acacia-events = { path = "../acacia-events", default-features = false, features = ["std", "ecs"] }
+acacia-ffi-abi = { path = "../acacia-ffi-abi" }
 acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["std", "managed"] }
 acacia-tween = { path = "../acacia-tween", features = ["script-bridge"] }
 acacia-audio = { path = "../acacia-audio", optional = true }
@@ -36,9 +37,6 @@ acacia-app = { path = "../acacia-app" }
 acacia-benchmark-support = { path = "../acacia-benchmark-support" }
 acacia-derive = { path = "../acacia-derive" }
 crossbeam-channel.workspace = true
-
-[target.'cfg(all(windows, target_env = "msvc"))'.dependencies]
-acacia-ffi-abi = { path = "../acacia-ffi-abi" }
 
 [lints]
 workspace = true

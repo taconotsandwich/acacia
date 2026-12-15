@@ -2,8 +2,8 @@ use super::support::{audio_world_with_queue_capacity, kept, make_audio_handle, p
 use acacia_audio::{AudioCommand, AudioEffectKind, ClockAutomationTarget, EffectTarget};
 use acacia_audio_ffi::ffi_types::{FfiAudioAutomationPoint, FfiAudioAutomationTarget, FfiAudioEffectHandle};
 use acacia_audio_ffi::*;
+use acacia_ffi_abi::Out;
 use acacia_scripting_core::StatusCode;
-use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 
 /// Schedule `points` on `target`, writing the new handle to `out_id`.

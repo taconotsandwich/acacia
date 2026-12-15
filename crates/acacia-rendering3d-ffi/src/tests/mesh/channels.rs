@@ -2,8 +2,8 @@
 //! argument error that changes nothing, and a zero count is an absent channel.
 
 use super::*;
+use acacia_ffi_abi::IdIn;
 use acacia_loader::AssetEvent;
-use acacia_scripting_core::abi::IdIn;
 
 type MeshDataExport = unsafe extern "C" fn(
     IdIn<'_>,

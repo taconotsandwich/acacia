@@ -1,6 +1,6 @@
 use acacia_audio::{AudioClip, AudioCommand, AudioConfig, AudioPlayOptions, AudioState, VoiceId};
 use acacia_ecs::World;
-use acacia_scripting_core::abi::Out;
+use acacia_ffi_abi::Out;
 use acacia_tween::{Tween, TweenClip, TweenError, TweenTarget};
 
 fn install(world: &mut World) -> (VoiceId, crossbeam_channel::Receiver<AudioCommand>) {

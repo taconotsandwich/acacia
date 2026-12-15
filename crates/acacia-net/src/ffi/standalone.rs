@@ -1,7 +1,7 @@
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
-use acacia_scripting_core::abi::{ArgError, Out};
+use acacia_ffi_abi::{ArgError, Out};
 #[cfg(feature = "quic")]
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::error_buffer::set_last_error;
@@ -292,7 +292,7 @@ pub(super) fn shutdown_and_drop_standalone_session(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_net_standalone_create(out_handle: Out<'_, u64>) -> u32 {
-    acacia_scripting_core::abi::guard_or(
+    acacia_ffi_abi::guard_or(
         || acacia_scripting_core::StatusCode::InternalError as u32,
         || {
             if out_handle.is_null() {
@@ -401,7 +401,7 @@ pub unsafe extern "C" fn acacia_net_standalone_create_quic_server_authenticated(
     validator_context: usize,
     out_server: Out<'_, FfiStandaloneQuicServer>,
 ) -> u32 {
-    acacia_scripting_core::abi::guard_or(
+    acacia_ffi_abi::guard_or(
         || acacia_scripting_core::StatusCode::InternalError as u32,
         || {
             if out_server.is_null() {
@@ -476,7 +476,7 @@ pub unsafe extern "C" fn acacia_net_standalone_create_quic_server_authenticated(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_net_standalone_tick(handle: u64) -> u32 {
-    acacia_scripting_core::abi::guard_or(
+    acacia_ffi_abi::guard_or(
         || acacia_scripting_core::StatusCode::InternalError as u32,
         || {
             let mut session = match take_standalone_session(handle) {

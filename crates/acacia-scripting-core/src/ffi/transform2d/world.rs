@@ -1,9 +1,9 @@
 use acacia_ecs::transform2d::WorldTransform2D;
 
-use crate::abi::Out;
 use crate::ffi::transform_shared::{TransformOverlayOps, get_batch, read_global, write_checked_out};
 use crate::status::StatusCode;
 use crate::types::{FfiEntity, FfiTransform2D, FfiVec2};
+use acacia_ffi_abi::Out;
 
 use super::{Transform2dOps, ffi_vec2};
 

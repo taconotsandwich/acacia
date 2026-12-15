@@ -3,8 +3,8 @@ use crate::conversions::FromFfi;
 use crate::ffi_types::FfiAudioEffectHandle;
 use crate::ffi_types::FfiAudioEffectParameterInfo;
 use acacia_audio_effects::{dsp::AudioEffectParameterShape, dsp::AudioEffectParameterValue};
+use acacia_ffi_abi::{self as abi, Out};
 use acacia_scripting_core::StatusCode;
-use acacia_scripting_core::abi::{self, Out};
 use acacia_scripting_core::error_buffer::report;
 
 pub(super) fn invalid_parameter() -> acacia_audio_core::AudioError {
@@ -17,7 +17,7 @@ pub(super) fn invalid_parameter() -> acacia_audio_core::AudioError {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_effect_get_param_count(effect: FfiAudioEffectHandle) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         with_effect!(effect, read, |owner| {
             owner
                 .effect(AudioEffect::from_ffi(effect)?)
@@ -35,7 +35,7 @@ pub extern "C" fn acacia_audio_effect_get_param_info(
     index: u32,
     out: Out<'_, FfiAudioEffectParameterInfo>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let result = with_effect!(effect, read, |owner| {
             let parameter = owner
                 .effect(AudioEffect::from_ffi(effect)?)
@@ -59,7 +59,7 @@ pub unsafe extern "C" fn acacia_audio_effect_get_param_name(
     out: *mut u8,
     capacity: i32,
 ) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         with_effect!(effect, read, |owner| {
             let parameter = owner
                 .effect(AudioEffect::from_ffi(effect)?)
@@ -83,7 +83,7 @@ pub extern "C" fn acacia_audio_effect_set_param_int(
     index: u32,
     value: i32,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         with_effect!(effect, mutate, |owner| owner.set_effect_param(
             AudioEffect::from_ffi(effect)?,
             index as usize,
@@ -99,7 +99,7 @@ pub extern "C" fn acacia_audio_effect_get_param_int(
     index: u32,
     out: Out<'_, i32>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let result = with_effect!(effect, read, |owner| {
             match owner.effect_param(AudioEffect::from_ffi(effect)?, index as usize) {
                 Some(AudioEffectParameterValue::Integer(value)) => Ok(value),
@@ -117,7 +117,7 @@ pub extern "C" fn acacia_audio_effect_set_param_bool(
     index: u32,
     value: u8,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if value > 1 {
             return value::invalid("parameter boolean must be 0 or 1");
         }
@@ -136,7 +136,7 @@ pub extern "C" fn acacia_audio_effect_get_param_bool(
     index: u32,
     out: Out<'_, u8>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let result = with_effect!(effect, read, |owner| {
             match owner.effect_param(AudioEffect::from_ffi(effect)?, index as usize) {
                 Some(AudioEffectParameterValue::Boolean(value)) => Ok(u8::from(value)),
@@ -157,7 +157,7 @@ pub unsafe extern "C" fn acacia_audio_effect_set_param_data(
     data: *const u8,
     len: i32,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if usize::try_from(len).is_ok_and(|len| len > acacia_audio_effects::dsp::MAX_DSP_DATA_BYTES) {
             return value::invalid("invalid effect parameter data buffer");
         }
@@ -189,7 +189,7 @@ pub unsafe extern "C" fn acacia_audio_effect_get_param_data(
     out: *mut u8,
     capacity: i32,
 ) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if default_value > 1 {
             value::invalid("invalid effect parameter data read options");
             return -1;

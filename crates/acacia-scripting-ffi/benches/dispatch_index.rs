@@ -1,6 +1,6 @@
 use acacia_benchmark_support::criterion_parameterized_cases;
 use acacia_ecs::{Disabled, World};
-use acacia_scripting_core::abi::slice_mut;
+use acacia_ffi_abi::slice_mut;
 use acacia_scripting_core::dispatch::ScriptDispatcher;
 use acacia_scripting_core::script_packet::{
     PACKET_FLAG_RESPONSE, PACKET_HEADER_BYTES, PacketHeader, PacketStatus, ScriptStorageEpoch,

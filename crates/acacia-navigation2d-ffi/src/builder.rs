@@ -1,9 +1,9 @@
+use acacia_ffi_abi::{SyncHandleTable, slice};
 use acacia_navigation::agent_type::AgentType;
 use acacia_navigation::area::{AREA_WALKABLE, MAX_AREAS};
 use acacia_navigation::area_costs::NavAreaCosts;
 use acacia_navigation::config::NavigationConfig;
 use acacia_navigation2d::{NavMeshBakeSettings2D, NavMeshBuilder2D, NavigationWorld2D};
-use acacia_scripting_core::abi::{SyncHandleTable, slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world, write_world};
 use acacia_scripting_core::{FfiEntity, FfiVec2, StatusCode, report};
@@ -37,7 +37,7 @@ fn no_world() -> StatusCode {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav2d_builder_create() -> u64 {
-    acacia_scripting_core::abi::guard(|| match BUILDERS.insert(NavMeshBuilder2D::new()) {
+    acacia_ffi_abi::guard(|| match BUILDERS.insert(NavMeshBuilder2D::new()) {
         Some(id) => id,
         None => {
             set_last_error("2D navmesh builder handle space exhausted");
@@ -49,13 +49,13 @@ pub extern "C" fn acacia_nav2d_builder_create() -> u64 {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav2d_builder_destroy(handle: u64) -> bool {
-    acacia_scripting_core::abi::guard(|| BUILDERS.remove(handle).is_some())
+    acacia_ffi_abi::guard(|| BUILDERS.remove(handle).is_some())
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav2d_builder_clear(handle: u64) -> bool {
-    acacia_scripting_core::abi::guard(|| mutate(handle, NavMeshBuilder2D::clear))
+    acacia_ffi_abi::guard(|| mutate(handle, NavMeshBuilder2D::clear))
 }
 
 unsafe fn points_from_ffi(ptr: *const FfiVec2, count: u32, minimum: usize) -> Option<Vec<Vec2>> {
@@ -85,7 +85,7 @@ pub unsafe extern "C" fn acacia_nav2d_builder_add_outline(
     point_count: u32,
     area_id: u8,
 ) -> bool {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let area = if area_id == u8::MAX { AREA_WALKABLE } else { area_id };
         if usize::from(area) >= MAX_AREAS {
             set_last_error("area must be below 64 or the walkable sentinel 255");
@@ -102,7 +102,7 @@ pub unsafe extern "C" fn acacia_nav2d_builder_add_outline(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav2d_builder_add_obstacle_circle(handle: u64, center: FfiVec2, radius: f32) -> bool {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let center = vec2_from_ffi(center);
         if !center.is_finite() || !radius.is_finite() || radius <= 0.0 {
             set_last_error("circle requires a finite center and positive finite radius");
@@ -120,7 +120,7 @@ pub extern "C" fn acacia_nav2d_builder_add_obstacle_box(
     half_extents: FfiVec2,
     rotation: f32,
 ) -> bool {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let center = vec2_from_ffi(center);
         let half_extents = vec2_from_ffi(half_extents);
         if !center.is_finite()
@@ -146,7 +146,7 @@ pub unsafe extern "C" fn acacia_nav2d_builder_add_obstacle_polygon(
     points_ptr: *const FfiVec2,
     point_count: u32,
 ) -> bool {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: The export requires a readable pointer/count pair.
         let Some(points) = (unsafe { points_from_ffi(points_ptr, point_count, 3) }) else {
             return false;
@@ -164,7 +164,7 @@ pub unsafe extern "C" fn acacia_nav2d_builder_add_obstacle_polyline(
     points_ptr: *const FfiVec2,
     point_count: u32,
 ) -> bool {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: The export requires a readable pointer/count pair.
         let Some(points) = (unsafe { points_from_ffi(points_ptr, point_count, 2) }) else {
             return false;
@@ -176,7 +176,7 @@ pub unsafe extern "C" fn acacia_nav2d_builder_add_obstacle_polyline(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav2d_builder_add_sources(handle: u64, root: FfiEntity) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         read_world(|world| {
             let root = acacia_core::Entity::from(root);
             if !world.is_alive(root) {
@@ -200,7 +200,7 @@ pub extern "C" fn acacia_nav2d_builder_bake(
     settings: FfiNavMeshBakeSettings2D,
     agent_type_id: u32,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let Some(builder) = BUILDERS.with(handle, Clone::clone) else {
             set_last_error("invalid 2D navmesh builder handle");
             return StatusCode::InvalidHandle;
@@ -248,7 +248,7 @@ pub extern "C" fn acacia_nav2d_builder_bake(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav2d_bake_scene(agent_type_id: u32) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         write_world(|world| match NavigationWorld2D::bake_scene(world, agent_type_id) {
             Ok(()) => StatusCode::Ok,
             Err(error) => {

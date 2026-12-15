@@ -1,7 +1,7 @@
 use crate::ffi_types::FfiNearestResult;
 use acacia_collections::{KdTree, NearestResult};
-use acacia_scripting_core::abi::SyncHandleTable;
-use acacia_scripting_core::abi::{ArgError, Out, out_slice, slice};
+use acacia_ffi_abi::SyncHandleTable;
+use acacia_ffi_abi::{ArgError, Out, out_slice, slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::report;
 use glam::Vec3;
@@ -31,7 +31,7 @@ fn nearest_to_ffi(r: NearestResult<'_, u64>) -> FfiNearestResult {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_collections_kd_tree_build(points: *const Vec3, values: *const u64, count: i32) -> u64 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: C# passes `points` as `count` readable points.
         let points = match unsafe { slice(points, count) } {
             Ok(points) => points,
@@ -63,7 +63,7 @@ pub unsafe extern "C" fn acacia_collections_kd_tree_build(points: *const Vec3, v
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_collections_kd_tree_dispose(tree: u64) {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let _ = TREES.remove(tree);
     })
 }
@@ -72,7 +72,7 @@ pub extern "C" fn acacia_collections_kd_tree_dispose(tree: u64) {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_collections_kd_tree_len(tree: u64) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         TREES
             .with_mut(tree, |tree| tree.len().min(i32::MAX as usize) as i32)
             .unwrap_or(0)
@@ -89,7 +89,7 @@ pub extern "C" fn acacia_collections_kd_tree_nearest(
     query: Vec3,
     out_result: Out<'_, FfiNearestResult>,
 ) -> bool {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         TREES
             .with_mut(tree, |tree| {
                 if out_result.is_null() {
@@ -130,7 +130,7 @@ pub unsafe extern "C" fn acacia_collections_kd_tree_k_nearest(
     out_buf: *mut FfiNearestResult,
     buf_len: i32,
 ) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: C# passes `out_buf` as `buf_len` writable results.
         let out = match unsafe { out_slice(out_buf, buf_len) } {
             Ok(out) => out,
@@ -178,7 +178,7 @@ pub unsafe extern "C" fn acacia_collections_kd_tree_within_radius(
     out_buf: *mut FfiNearestResult,
     buf_len: i32,
 ) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: C# passes `out_buf` as `buf_len` writable results.
         let out = match unsafe { out_slice(out_buf, buf_len) } {
             Ok(out) => out,

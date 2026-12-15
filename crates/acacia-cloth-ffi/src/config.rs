@@ -1,6 +1,6 @@
 use acacia_cloth::ClothSkinningCoefficient;
 use acacia_cloth::generate::apply_pinning;
-use acacia_scripting_core::abi::slice;
+use acacia_ffi_abi::slice;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
 
@@ -10,7 +10,7 @@ use super::common::{require_finite_vec3, require_non_negative, require_unit_inte
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_cloth_set_stretch_stiffness(entity: FfiEntity, value: f32) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if !require_unit_interval("stretch stiffness", value) {
             return StatusCode::InvalidArgument;
         }
@@ -25,7 +25,7 @@ pub extern "C" fn acacia_cloth_set_stretch_stiffness(entity: FfiEntity, value: f
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_cloth_set_bend_stiffness(entity: FfiEntity, value: f32) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if !require_unit_interval("bend stiffness", value) {
             return StatusCode::InvalidArgument;
         }
@@ -40,7 +40,7 @@ pub extern "C" fn acacia_cloth_set_bend_stiffness(entity: FfiEntity, value: f32)
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_cloth_set_damping(entity: FfiEntity, value: f32) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if !require_unit_interval("damping", value) {
             return StatusCode::InvalidArgument;
         }
@@ -55,7 +55,7 @@ pub extern "C" fn acacia_cloth_set_damping(entity: FfiEntity, value: f32) -> Sta
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_cloth_set_external_acceleration(entity: FfiEntity, x: f32, y: f32, z: f32) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if !require_finite_vec3("external acceleration", x, y, z) {
             return StatusCode::InvalidArgument;
         }
@@ -70,7 +70,7 @@ pub extern "C" fn acacia_cloth_set_external_acceleration(entity: FfiEntity, x: f
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_cloth_set_use_gravity(entity: FfiEntity, use_gravity: u8) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         with_cloth_mut(entity, |cloth| {
             cloth.use_gravity = use_gravity != 0;
             StatusCode::Ok
@@ -82,7 +82,7 @@ pub extern "C" fn acacia_cloth_set_use_gravity(entity: FfiEntity, use_gravity: u
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_cloth_set_friction(entity: FfiEntity, value: f32) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if !require_unit_interval("friction", value) {
             return StatusCode::InvalidArgument;
         }
@@ -97,7 +97,7 @@ pub extern "C" fn acacia_cloth_set_friction(entity: FfiEntity, value: f32) -> St
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_cloth_set_self_collision_distance(entity: FfiEntity, value: f32) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if !require_non_negative("self collision distance", value) {
             return StatusCode::InvalidArgument;
         }
@@ -112,7 +112,7 @@ pub extern "C" fn acacia_cloth_set_self_collision_distance(entity: FfiEntity, va
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_cloth_set_world_collision_distance(entity: FfiEntity, value: f32) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if !require_non_negative("world collision distance", value) {
             return StatusCode::InvalidArgument;
         }
@@ -127,7 +127,7 @@ pub extern "C" fn acacia_cloth_set_world_collision_distance(entity: FfiEntity, v
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_cloth_set_solver_frequency(entity: FfiEntity, freq: u32) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if freq == 0 {
             set_last_error("solver frequency must be > 0");
             return StatusCode::InvalidArgument;
@@ -157,7 +157,7 @@ pub unsafe extern "C" fn acacia_cloth_set_coefficients(
     data_ptr: *const f32,
     count: i32,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: C# passes `data_ptr` as `count` `(max_distance,
         // collision_sphere_distance)` pairs of f32, which is the layout of
         // `[f32; 2]`.

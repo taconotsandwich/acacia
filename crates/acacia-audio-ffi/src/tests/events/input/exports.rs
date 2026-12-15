@@ -11,8 +11,8 @@ use std::ptr::{null, null_mut};
 
 use crate::ffi_types::{FfiAudioInputDiagnostics, FfiAudioInputFormat, FfiAudioInputPosition, FfiAudioPcmRead};
 use acacia_ecs::world::World;
+use acacia_ffi_abi::Out;
 use acacia_scripting_core::StatusCode;
-use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 

@@ -1,13 +1,13 @@
 #[path = "material_scene.rs"]
 mod scene;
 use acacia_core::AssetId;
+use acacia_ffi_abi::guard;
 use acacia_material::{AuthoredMaterialOverrideStore, AuthoredMaterialStore, MaterialStore, PbrMaterial};
 use acacia_render::material::{MaterialPropertyKind, material_property_key};
 use acacia_render3d::MaterialId;
-use acacia_scripting_core::abi::guard;
 use acacia_scripting_core::ffi::access::write_world;
 
-#[cfg_attr(all(windows, target_env = "msvc"), acacia_scripting_core::abi::native_export)]
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_test_tween_material_property_key(kind: u8) -> u64 {
     guard(|| match kind {
@@ -19,7 +19,7 @@ pub extern "C" fn acacia_test_tween_material_property_key(kind: u8) -> u64 {
     })
 }
 
-#[cfg_attr(all(windows, target_env = "msvc"), acacia_scripting_core::abi::native_export)]
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_test_tween_material_install() -> u64 {
     guard(|| {
@@ -36,7 +36,7 @@ pub extern "C" fn acacia_test_tween_material_install() -> u64 {
     })
 }
 
-#[cfg_attr(all(windows, target_env = "msvc"), acacia_scripting_core::abi::native_export)]
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_test_tween_material_change(lo: u64, hi: u64, change: u8) -> u8 {
     guard(|| {
@@ -77,7 +77,7 @@ pub extern "C" fn acacia_test_tween_material_change(lo: u64, hi: u64, change: u8
     })
 }
 
-#[cfg_attr(all(windows, target_env = "msvc"), acacia_scripting_core::abi::native_export)]
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_test_tween_material_override_present() -> u8 {
     guard(|| {

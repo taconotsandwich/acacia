@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 use std::sync::{Mutex, PoisonError};
 
-use acacia_scripting_core::abi::HandleTable;
+use acacia_ffi_abi::HandleTable;
 use acacia_ui_script::{UiPresentationProxy, UiProxyError};
 
 use super::*;
@@ -71,7 +71,7 @@ pub unsafe extern "C" fn acacia_ui_presentation_execute(
     out_message: Out<'_, *mut u8>,
     out_len: Out<'_, i32>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_message.is_null() {
             return report("out_message", ArgError::Null { len: None });
         }
@@ -135,7 +135,7 @@ pub unsafe extern "C" fn acacia_ui_presentation_execute(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_ui_presentation_result_release(message: *mut u8, len: i32) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if message.is_null() && len == 0 {
             return StatusCode::Ok;
         }

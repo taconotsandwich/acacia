@@ -2,8 +2,8 @@ use super::*;
 
 use acacia_ecs::World;
 use acacia_ecs::tags::Name;
+use acacia_ffi_abi::{Out, out_value};
 use acacia_node::LoadedNodeOwner;
-use acacia_scripting_core::abi::{Out, out_value};
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::script_commands;
 use acacia_scripting_core::{FfiBool, FfiEntity, StatusCode};
@@ -243,9 +243,7 @@ fn node_clone_dimensional_under_general_allowed() {
         Some(acacia_node::NodeDimension::D3)
     );
     assert_eq!(
-        world
-            .get_component::<acacia_ecs::hierarchy::Parent>(clone)
-            .map(|p| p.0),
+        world.get_component::<acacia_ecs::hierarchy::Parent>(clone).map(|p| p.0),
         Some(parent)
     );
 }
@@ -259,16 +257,13 @@ fn node_clone_valid_edges_allowed() {
     let d3_parent = acacia_node::create_node(&mut world, acacia_node::NodeDimension::D3);
     let general_source = acacia_node::create_node(&mut world, acacia_node::NodeDimension::General);
     enter_world(&mut world, |_| {
-        let (d3_status, d3_out) =
-            clone_node(FfiEntity::from(d3_source), Some(FfiEntity::from(d3_parent)));
+        let (d3_status, d3_out) = clone_node(FfiEntity::from(d3_source), Some(FfiEntity::from(d3_parent)));
         assert_eq!(d3_status, StatusCode::Ok);
         assert_ne!(d3_out, FfiEntity(0));
 
         // A general node clones under a 3D parent.
-        let (general_status, general_out) = clone_node(
-            FfiEntity::from(general_source),
-            Some(FfiEntity::from(d3_parent)),
-        );
+        let (general_status, general_out) =
+            clone_node(FfiEntity::from(general_source), Some(FfiEntity::from(d3_parent)));
         assert_eq!(general_status, StatusCode::Ok);
         assert_ne!(general_out, FfiEntity(0));
     })

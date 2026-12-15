@@ -1,10 +1,10 @@
 use acacia_ecs::World;
+use acacia_ffi_abi::Out;
 use acacia_gpu::TextureStore;
 use acacia_gpu::render_texture::RenderTextureRegistry;
 use acacia_gpu::runtime_texture::{RuntimeTextureFormat, RuntimeTextureRegistry};
 use acacia_rhi::TextureFormat;
 use acacia_scripting_core::StatusCode;
-use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 
 use super::*;

@@ -1,7 +1,7 @@
 use super::{FromFfi, IntoFfi};
 use crate::ffi_types::{FfiAudioMixMatrix, FfiAudioSpeakerLayout};
+use acacia_ffi_abi::{self as abi, In};
 use acacia_scripting_core::StatusCode;
-use acacia_scripting_core::abi::{self, In};
 use acacia_scripting_core::error_buffer::report;
 
 use crate::value::status_from_audio_error;

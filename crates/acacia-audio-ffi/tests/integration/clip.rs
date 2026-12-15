@@ -1,9 +1,9 @@
 use acacia_audio::{AudioClip, AudioClipData, AudioCommand, Waveform};
 use acacia_audio_ffi::acacia_audio_clip_generated;
 use acacia_audio_ffi::conversions::{FromFfi, IntoFfi};
+use acacia_ffi_abi::Out;
 use acacia_scripting_core::{
     StatusCode,
-    abi::Out,
     assets::{loaded_asset, release_asset_handle, typed_asset_handle},
     ffi::world_ptr::enter_world,
 };

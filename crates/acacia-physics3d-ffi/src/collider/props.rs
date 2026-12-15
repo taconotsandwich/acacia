@@ -1,5 +1,5 @@
+use acacia_ffi_abi::{ArgError, In, Out, required};
 use acacia_physics3d::ColliderProps3D;
-use acacia_scripting_core::abi::{ArgError, In, Out, required};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::script_commands;
@@ -12,7 +12,7 @@ use crate::ffi_types::FfiColliderProps;
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_collider_props3d_get(entity: FfiEntity, out: Out<'_, FfiColliderProps>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out.is_null() {
             return report("out", ArgError::Null { len: None });
         }
@@ -52,7 +52,7 @@ pub extern "C" fn acacia_collider_props3d_get(entity: FfiEntity, out: Out<'_, Ff
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_collider_props3d_set(entity: FfiEntity, data: In<'_, FfiColliderProps>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let data = match required(data) {
             Ok(data) => data,
             Err(err) => return report("data", err),

@@ -2,7 +2,7 @@ use crate::ffi_types::{
     FfiAudioConstantQSnapshot, FfiAudioEnvelopeSnapshot, FfiAudioLoudnessSnapshot, FfiAudioOnsetEvent,
     FfiAudioOnsetSnapshot, FfiAudioSpectrumSnapshot,
 };
-use acacia_scripting_core::abi::{self, Out};
+use acacia_ffi_abi::{self as abi, Out};
 
 use super::super::{analysis::ffi_loudness, analysis_read as read};
 use super::{value, with_job};
@@ -10,23 +10,19 @@ use super::{value, with_job};
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_analysis_get_loudness(id: u64, out: Out<'_, FfiAudioLoudnessSnapshot>) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
-        value::write_optional(out, with_job(id, |job| Ok(job.loudness().map(ffi_loudness))))
-    })
+    acacia_ffi_abi::guard(|| value::write_optional(out, with_job(id, |job| Ok(job.loudness().map(ffi_loudness)))))
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_analysis_get_envelope(id: u64, out: Out<'_, FfiAudioEnvelopeSnapshot>) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
-        value::write_optional(out, with_job(id, |job| Ok(job.envelope().map(read::envelope))))
-    })
+    acacia_ffi_abi::guard(|| value::write_optional(out, with_job(id, |job| Ok(job.envelope().map(read::envelope)))))
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_analysis_get_onset(id: u64, out: Out<'_, FfiAudioOnsetSnapshot>) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let Ok(out) = value::output(out) else {
             return -1;
         };
@@ -46,7 +42,7 @@ pub extern "C" fn acacia_audio_analysis_get_onset(id: u64, out: Out<'_, FfiAudio
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_analysis_poll_onset(id: u64, out: Out<'_, FfiAudioOnsetEvent>) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let Ok(out) = value::output(out) else {
             return -1;
         };
@@ -75,7 +71,7 @@ pub unsafe extern "C" fn acacia_audio_analysis_read_loudness_histogram(
     counts: *mut u64,
     capacity: i32,
 ) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: the caller passes `counts` as null or writable for `capacity`
         // values, as this export's contract states.
         let counts = unsafe { abi::out_slice(counts, capacity) };
@@ -100,7 +96,7 @@ pub unsafe extern "C" fn acacia_audio_analysis_read_spectrum(
     phases: *mut f32,
     capacity: i32,
 ) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: the caller passes `magnitudes` as null or writable for
         // `capacity` floats, as this export's contract states.
         let magnitudes = unsafe { abi::out_slice(magnitudes, capacity) };
@@ -138,7 +134,7 @@ pub unsafe extern "C" fn acacia_audio_analysis_read_constant_q(
     phases: *mut f32,
     capacity: i32,
 ) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: the caller passes `magnitudes` as null or writable for
         // `capacity` floats, as this export's contract states.
         let magnitudes = unsafe { abi::out_slice(magnitudes, capacity) };

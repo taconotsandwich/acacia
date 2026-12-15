@@ -3,7 +3,7 @@ use std::time::Instant;
 #[cfg(target_arch = "wasm32")]
 use web_time::Instant;
 
-use acacia_scripting_core::abi::utf8;
+use acacia_ffi_abi::utf8;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::report;
 
@@ -35,7 +35,7 @@ pub unsafe extern "C" fn acacia_debug_log(
     line: u32,
     context_entity: u64,
 ) {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if !matches!(level, 0..=4) {
             set_last_error("debug log level must be in range 0..4");
             return;

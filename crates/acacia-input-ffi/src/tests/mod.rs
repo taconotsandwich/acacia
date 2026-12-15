@@ -6,7 +6,7 @@ use acacia_input::{
 use crate::ffi_types::FfiActionPhase;
 use crate::ffi_types::FfiControlValue;
 use crate::ffi_types::FfiIntentEntry;
-use acacia_scripting_core::abi::Out;
+use acacia_ffi_abi::Out;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::{FfiBool, FfiVec2, StatusCode};
 

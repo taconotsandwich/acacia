@@ -10,8 +10,8 @@ fn ffi_creation_releases_the_registry_lock_before_foreign_callbacks() {
     };
     use crate::ffi_types::FfiAudioEffectHandle;
     use acacia_audio_plugin_api as sdk;
+    use acacia_ffi_abi::Out;
     use acacia_scripting_core::StatusCode;
-    use acacia_scripting_core::abi::Out;
     use acacia_scripting_core::ffi::world_ptr::enter_world;
     use std::sync::atomic::AtomicBool;
 

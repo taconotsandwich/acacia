@@ -15,7 +15,7 @@ use std::fmt::Display;
 
 use acacia_core::AssetId;
 use acacia_environment::{Atmosphere, SkyCubemap};
-use acacia_scripting_core::abi::{In, Out};
+use acacia_ffi_abi::{In, Out};
 use acacia_scripting_core::scripted_component::{ScriptedComponent, get_component, set_component};
 use acacia_scripting_core::{FfiEntity, FfiVec3, StatusCode};
 use glam::Vec3;
@@ -167,7 +167,7 @@ fn checked<F, C: From<F>, E: Display>(data: F, validate: impl FnOnce(&C) -> Resu
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_environment_atmosphere_get(entity: FfiEntity, out_data: Out<'_, FfiAtmosphere>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| get_component(entity, out_data))
+    acacia_ffi_abi::guard(|| get_component(entity, out_data))
 }
 
 /// Replace the entity's [`Atmosphere`] with `data`, after checking it the
@@ -175,7 +175,7 @@ pub extern "C" fn acacia_environment_atmosphere_get(entity: FfiEntity, out_data:
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_environment_atmosphere_set(entity: FfiEntity, data: In<'_, FfiAtmosphere>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| set_component(entity, data, |data| checked(data, Atmosphere::validate)))
+    acacia_ffi_abi::guard(|| set_component(entity, data, |data| checked(data, Atmosphere::validate)))
 }
 
 /// Read the entity's [`SkyCubemap`] into `out_data`.
@@ -185,7 +185,7 @@ pub extern "C" fn acacia_environment_sky_cubemap_get(
     entity: FfiEntity,
     out_data: Out<'_, FfiSkyCubemap>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| get_component(entity, out_data))
+    acacia_ffi_abi::guard(|| get_component(entity, out_data))
 }
 
 /// Replace the entity's [`SkyCubemap`] with `data`, after checking it the
@@ -193,7 +193,7 @@ pub extern "C" fn acacia_environment_sky_cubemap_get(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_environment_sky_cubemap_set(entity: FfiEntity, data: In<'_, FfiSkyCubemap>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| set_component(entity, data, |data| checked(data, SkyCubemap::validate)))
+    acacia_ffi_abi::guard(|| set_component(entity, data, |data| checked(data, SkyCubemap::validate)))
 }
 
 acacia_scripting_core::domain_ffi_exports! {

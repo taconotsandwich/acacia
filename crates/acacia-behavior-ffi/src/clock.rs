@@ -1,6 +1,6 @@
 use crate::ffi_types::FfiBehaviorYield;
 use acacia_behavior::{BehaviorClock, BehaviorOutcome, ExecutionId, FeedbackRejected, PausePolicy};
-use acacia_scripting_core::abi::{ArgError, Out};
+use acacia_ffi_abi::{ArgError, Out};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
 
@@ -47,7 +47,7 @@ pub extern "C" fn acacia_behavior_step(
     delta_time: f32,
     out_yield: Out<'_, FfiBehaviorYield>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let clock = match read_clock(clock) {
             Ok(clock) => clock,
             Err(status) => return status,
@@ -70,7 +70,7 @@ pub extern "C" fn acacia_behavior_configure_clock(
     tick_interval: u32,
     pause_policy: u8,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let (clock, pause_policy) = match (read_clock(clock), read_pause_policy(pause_policy)) {
             (Ok(clock), Ok(pause_policy)) => (clock, pause_policy),
             (Err(status), _) | (_, Err(status)) => return status,
@@ -101,7 +101,7 @@ pub extern "C" fn acacia_behavior_post_feedback(
     value: u64,
     out_result: Out<'_, u8>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_result.is_null() {
             return report("out_result", ArgError::Null { len: None });
         }

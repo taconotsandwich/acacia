@@ -8,7 +8,7 @@ use acacia_ecs::hierarchy::{Children, Parent};
 use acacia_loader::Handle;
 use acacia_script_cs::hosting::runtime::CoreClrRuntime;
 
-use acacia_scripting_core::abi::{In, Out};
+use acacia_ffi_abi::{In, Out};
 use acacia_scripting_core::{FfiBool, FfiEntity, StatusCode};
 use acacia_terrain3d_ffi::ffi_types::FfiTerrainPhysics;
 use acacia_terrain3d_ffi::ffi_types::FfiTerrainSettings;
@@ -59,7 +59,7 @@ pub(super) fn retain_exports() {
     // reads and writes.
     std::hint::black_box(
         acacia_script_cs::ffi::component_probe::acacia_component_get_enabled
-            as extern "C" fn(FfiEntity, u32, acacia_scripting_core::abi::Out<'_, FfiBool>) -> StatusCode,
+            as extern "C" fn(FfiEntity, u32, acacia_ffi_abi::Out<'_, FfiBool>) -> StatusCode,
     );
     std::hint::black_box(
         acacia_script_cs::ffi::component_probe::acacia_component_set_enabled

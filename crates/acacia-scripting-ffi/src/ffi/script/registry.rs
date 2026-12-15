@@ -15,7 +15,7 @@ use super::fields::{commit_registration_with_installed_field_map, register_field
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_script_registration_begin() -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         match with_world_mut(|world| {
             if world.get_resource::<ScriptTypeMap>().is_none() {
                 world.insert_resource(ScriptTypeMap::new());
@@ -41,7 +41,7 @@ pub extern "C" fn acacia_script_registration_begin() -> StatusCode {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_script_registration_commit() -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         match with_world_mut(|world| {
             let registration_set_active = world
                 .get_resource::<ScriptTypeMap>()
@@ -84,7 +84,7 @@ pub unsafe extern "C" fn acacia_script_set_lifecycle_descriptor(
     write_keys: *const u64,
     write_key_count: i32,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let access_mode = match ManagedLifecycleAccessMode::try_from(access_mode) {
             Ok(mode) => mode,
             Err(_) => {
@@ -185,7 +185,7 @@ unsafe fn decode_logical_keys(
     // SAFETY: every caller passes the pointer/count pair from
     // `acacia_script_set_lifecycle_descriptor`, whose `# Safety` contract gives
     // `count * 2` readable, aligned u64 values.
-    let pairs = unsafe { acacia_scripting_core::abi::slice(keys, pair_count) }.map_err(|_| {
+    let pairs = unsafe { acacia_ffi_abi::slice(keys, pair_count) }.map_err(|_| {
         set_last_error(&format!("managed lifecycle {kind} key pointer is invalid"));
         StatusCode::InvalidArgument
     })?;
@@ -220,7 +220,7 @@ pub unsafe extern "C" fn acacia_script_register_type(
     name_len: i32,
     callback_mask: u16,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         tracing::trace!(
             "acacia_script_register_type called type_id={:?} layout_fingerprint={:#018x} name_len={} callback_mask={}",
             type_id,
@@ -238,7 +238,7 @@ pub unsafe extern "C" fn acacia_script_register_type(
         }
 
         // SAFETY: `# Safety` guarantees `name_ptr` points to `name_len` readable bytes for this call.
-        let name = match unsafe { acacia_scripting_core::abi::utf8(name_ptr, name_len) } {
+        let name = match unsafe { acacia_ffi_abi::utf8(name_ptr, name_len) } {
             Ok(s) => s.to_owned(),
             Err(_) => {
                 set_last_error("name is not valid UTF-8");
@@ -326,7 +326,7 @@ pub unsafe extern "C" fn acacia_script_register_type(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_script_set_execution_order(type_id: FfiScriptTypeId, order: i32) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         tracing::trace!(
             "acacia_script_set_execution_order called type_id={:?} order={}",
             type_id,
@@ -366,16 +366,16 @@ pub unsafe extern "C" fn acacia_script_set_required_native_components(
     keys_ptr: *const u8,
     keys_len: i32,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         tracing::trace!(
             "acacia_script_set_required_native_components called type_id={:?} keys_len={}",
             type_id,
             keys_len
         );
         // SAFETY: `# Safety` guarantees `keys_ptr` points to `keys_len` readable bytes, or null for zero.
-        let text = match unsafe { acacia_scripting_core::abi::utf8(keys_ptr, keys_len) } {
+        let text = match unsafe { acacia_ffi_abi::utf8(keys_ptr, keys_len) } {
             Ok(text) => text,
-            Err(acacia_scripting_core::abi::ArgError::InvalidUtf8 { .. }) => {
+            Err(acacia_ffi_abi::ArgError::InvalidUtf8 { .. }) => {
                 set_last_error("required native component keys are not valid UTF-8");
                 return StatusCode::InvalidArgument;
             }
@@ -435,7 +435,7 @@ pub unsafe extern "C" fn acacia_script_set_required_components(
     component_ids: *const u64,
     count: i32,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         tracing::trace!(
             "acacia_script_set_required_components called type_id={:?} count={}",
             type_id,
@@ -444,7 +444,7 @@ pub unsafe extern "C" fn acacia_script_set_required_components(
 
         // SAFETY: `# Safety` guarantees `component_ids` points to `count` readable, aligned u64
         // values, or is null for zero count.
-        let slice = match unsafe { acacia_scripting_core::abi::slice(component_ids, count) } {
+        let slice = match unsafe { acacia_ffi_abi::slice(component_ids, count) } {
             Ok(slice) => slice,
             Err(err) => return acacia_scripting_core::report("component_ids", err),
         };

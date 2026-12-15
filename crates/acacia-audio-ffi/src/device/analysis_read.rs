@@ -8,8 +8,8 @@ use crate::ffi_types::{
     FfiAudioConstantQSnapshot, FfiAudioOnsetEvent, FfiAudioOnsetSnapshot, FfiAudioSpectrumSnapshot,
 };
 use crate::ffi_types::{FfiAudioEnvelopeSnapshot, FfiAudioLoudnessSnapshot};
+use acacia_ffi_abi::{self as abi, ArgError, Out};
 use acacia_scripting_core::StatusCode;
-use acacia_scripting_core::abi::{self, ArgError, Out};
 use acacia_scripting_core::error_buffer::report;
 
 use super::analysis::ffi_loudness;

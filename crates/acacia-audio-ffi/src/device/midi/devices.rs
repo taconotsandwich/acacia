@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use acacia_scripting_core::abi::{self, ArgError, Out};
+use acacia_ffi_abi::{self as abi, ArgError, Out};
 use acacia_scripting_core::error_buffer::report;
 use acacia_scripting_core::{StatusCode, ffi::access::write_world, handle_ids::alloc_handle};
 
@@ -111,7 +111,7 @@ pub(crate) fn device<T>(id: u64, f: impl FnOnce(&mut Device) -> Result<T, Status
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_midi_device_text(id: u64, field: u8, out: *mut u8, capacity: i32) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: the caller passes `out` as null or writable for `capacity`
         // bytes, as this export's contract states.
         let out = unsafe { abi::query_out_slice(out, capacity) };
@@ -132,7 +132,7 @@ pub unsafe extern "C" fn acacia_audio_midi_device_text(id: u64, field: u8, out: 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_midi_device_close(id: u64) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         device(id, |device| {
             match device {
                 Device::Input(input, _) => input.close(),
@@ -149,7 +149,7 @@ pub extern "C" fn acacia_audio_midi_device_close(id: u64) -> StatusCode {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_midi_device_release(id: u64) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // Drop outside the world/resource borrow; native output joins its worker.
         registry(|devices| {
             devices

@@ -2,7 +2,7 @@ use super::event;
 use crate::value;
 use acacia_audio_core::AudioError;
 use acacia_audio_core::AudioEventId;
-use acacia_scripting_core::abi;
+use acacia_ffi_abi as abi;
 
 #[cfg(test)]
 #[path = "../tests/events/ffi_device_changes.rs"]
@@ -13,7 +13,7 @@ mod device_change_tests;
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_event_get_marker_name(id: u32, marker: u32, out: *mut u8, capacity: i32) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         event::read(|events| {
             let marker = events
                 .marker(AudioEventId(id), marker)
@@ -30,8 +30,8 @@ pub unsafe extern "C" fn acacia_audio_event_get_marker_name(id: u32, marker: u32
 #[cfg(test)]
 pub(crate) fn drain_audio_engine_events() -> (Vec<acacia_events::FfiEngineEvent>, Vec<u8>) {
     use acacia_events::{DRAIN_FLAG_ADVANCE_CURSOR, EventBlock, FfiEngineEvent, FfiEngineEventBatchInfo};
+    use acacia_ffi_abi::Out;
     use acacia_scripting_core::StatusCode;
-    use acacia_scripting_core::abi::Out;
     use acacia_scripting_core::ffi::events::acacia_events_drain;
 
     let mut events = vec![FfiEngineEvent::default(); 64];

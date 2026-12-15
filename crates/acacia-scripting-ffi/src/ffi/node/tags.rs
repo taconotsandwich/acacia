@@ -1,7 +1,7 @@
 use std::mem::MaybeUninit;
 
 use acacia_ecs::{ActivityPolicyKind, TagMatch, TagQuery, TagQueryMode, TagRegistry, Tags, World};
-use acacia_scripting_core::abi::{copy_exact, out_slice, query_out_slice, slice, utf8};
+use acacia_ffi_abi::{copy_exact, out_slice, query_out_slice, slice, utf8};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world, write_world};
 use acacia_scripting_core::report;
@@ -96,7 +96,7 @@ pub unsafe extern "C" fn acacia_node_tags_change(
     len: i32,
     operation: u8,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if operation > 2 {
             return invalid("invalid tag change operation");
         }
@@ -136,7 +136,7 @@ pub unsafe extern "C" fn acacia_node_tags_change(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_node_tags_get(entity: FfiEntity, out: *mut u8, capacity: i32) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: C# passes `out` as `capacity` writable bytes, or null to query the length.
         let out = match unsafe { query_out_slice(out, capacity) } {
             Ok(out) => out,
@@ -194,7 +194,7 @@ pub unsafe extern "C" fn acacia_node_tags_match(
     mode: u8,
     matching: u8,
 ) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: C# passes `ptr` as `len` readable bytes.
         let names = match unsafe { utf8(ptr, len) } {
             Ok(names) => names,
@@ -269,7 +269,7 @@ pub unsafe extern "C" fn acacia_node_find_tags(
     out: *mut FfiEntity,
     capacity: i32,
 ) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: C# passes `out` as `capacity` writable entity slots, or null to count matches.
         let out = match unsafe { query_out_slice(out, capacity) } {
             Ok(out) => out,
@@ -327,7 +327,7 @@ pub unsafe extern "C" fn acacia_node_find_tags_batch(
     stride: i32,
     count: usize,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if count == 0 {
             return StatusCode::Ok;
         }

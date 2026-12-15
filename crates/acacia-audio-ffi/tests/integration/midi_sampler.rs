@@ -6,10 +6,10 @@ use acacia_audio_ffi::ffi_types::{
     FfiMidiInstrument, FfiMidiRegion, FfiMidiSampleOptions, FfiMidiSamplerOptions, FfiMidiSamplerStatus,
 };
 use acacia_audio_ffi::*;
+use acacia_ffi_abi::{In, Out};
 use acacia_loader::AssetLoaderPlugin;
 use acacia_scripting_core::{
     StatusCode,
-    abi::{In, Out},
     assets::release_asset_handle,
     ffi::world_ptr::{WorldScope, enter_world},
 };

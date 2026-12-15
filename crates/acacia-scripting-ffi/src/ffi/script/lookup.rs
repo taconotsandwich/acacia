@@ -39,7 +39,7 @@ pub unsafe extern "C" fn acacia_script_collect_handles(
     capacity: i32,
     out_count: *mut i32,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_count.is_null() {
             set_last_error("out_count pointer is null");
             return StatusCode::InvalidArgument;

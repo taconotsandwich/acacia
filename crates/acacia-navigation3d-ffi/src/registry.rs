@@ -1,9 +1,9 @@
 use std::sync::Arc;
 
+use acacia_ffi_abi::SyncHandleTable;
 use acacia_navigation3d::tiled::format::NavMeshTile;
 use acacia_navigation3d::tiled::{mesh::TiledNavMesh, query::TiledNavMeshQuery};
 use acacia_navigation3d::{TileCoord, TileSource, TileStreamingPolicy};
-use acacia_scripting_core::abi::SyncHandleTable;
 
 static TILED_REGISTRY: SyncHandleTable<Arc<TiledNavMesh>> = SyncHandleTable::new();
 static TILED_QUERY_REGISTRY: SyncHandleTable<TiledNavMeshQuery> = SyncHandleTable::new();

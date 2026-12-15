@@ -6,6 +6,7 @@
 
 use acacia_core::Entity;
 use acacia_ecs::World;
+use acacia_ffi_abi::Out;
 use acacia_physics2d::components::{CharacterController2D, Joint2D, JointType2D};
 use acacia_physics2d::resources::{ForceBuffer2D, PhysicsWorlds2D};
 use acacia_physics2d::{Collider2D, ColliderProps2D, PhysicsBackend2D, PhysicsConfig2D, Rigidbody2D};
@@ -22,7 +23,6 @@ use acacia_physics2d_ffi::queries::{
     acacia_physics2d_circlecast, acacia_physics2d_overlap_box, acacia_physics2d_raycast,
 };
 use acacia_physics2d_ffi::types::{COLLIDER_2D_TYPE_BOX, COLLIDER_2D_TYPE_CIRCLE};
-use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::script_commands::{

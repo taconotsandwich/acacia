@@ -1,6 +1,6 @@
 use super::error::status;
 use super::playback::boundary;
-use acacia_scripting_core::abi::{ArgError, Out, SyncHandleTable};
+use acacia_ffi_abi::{ArgError, Out, SyncHandleTable};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{StatusCode, ffi::access::write_world, report};
 use acacia_tween::{TweenCallbackFailure, TweenError};

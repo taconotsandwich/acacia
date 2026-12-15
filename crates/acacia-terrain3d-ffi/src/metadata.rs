@@ -1,5 +1,5 @@
 use crate::ffi_types::FfiTerrainPhysics;
-use acacia_scripting_core::abi::{ArgError, Out};
+use acacia_ffi_abi::{ArgError, Out};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::read_world as with_world;
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
@@ -15,7 +15,7 @@ pub extern "C" fn acacia_terrain3d_get_height_range(
     out_min: Out<'_, f32>,
     out_max: Out<'_, f32>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_min.is_null() {
             return report("out_min", ArgError::Null { len: None });
         }
@@ -56,7 +56,7 @@ pub extern "C" fn acacia_terrain3d_get_grid_size(
     out_width: Out<'_, u32>,
     out_height: Out<'_, u32>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_width.is_null() {
             return report("out_width", ArgError::Null { len: None });
         }
@@ -90,7 +90,7 @@ pub extern "C" fn acacia_terrain3d_get_grid_size(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_terrain3d_get_layer_count(entity: FfiEntity) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         with_world(|world| {
             let e = acacia_core::Entity::from(entity);
             if !world.is_alive(e) {
@@ -113,7 +113,7 @@ pub extern "C" fn acacia_terrain3d_get_layer_count(entity: FfiEntity) -> i32 {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_terrain3d_get_tile_world_size(entity: FfiEntity) -> f32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         with_world(|world| {
             let e = acacia_core::Entity::from(entity);
             if !world.is_alive(e) {
@@ -138,7 +138,7 @@ pub extern "C" fn acacia_terrain3d_get_resolutions(
     out_heightmap: Out<'_, u32>,
     out_splatmap: Out<'_, u32>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_heightmap.is_null() {
             return report("out_heightmap", ArgError::Null { len: None });
         }
@@ -176,7 +176,7 @@ pub extern "C" fn acacia_terrain3d_get_resolutions(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_terrain3d_get_physics(entity: FfiEntity, out: Out<'_, FfiTerrainPhysics>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out.is_null() {
             return report("out", ArgError::Null { len: None });
         }

@@ -1,7 +1,7 @@
 use std::mem::MaybeUninit;
 
+use acacia_ffi_abi::copy_exact;
 use acacia_scripting_core::StatusCode;
-use acacia_scripting_core::abi::copy_exact;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_terrain::terrain2d::{ShapePoint, ShapeTangentMode};
 use glam::Vec2;

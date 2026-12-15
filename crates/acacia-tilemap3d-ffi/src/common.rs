@@ -4,8 +4,8 @@ use std::sync::Arc;
 use acacia_core::BoundsInt;
 use acacia_ecs::World;
 use acacia_ecs::transform3d::WorldTransform3D;
+use acacia_ffi_abi::{ArgError, Out, copy_exact};
 use acacia_loader::AssetServer;
-use acacia_scripting_core::abi::{ArgError, Out, copy_exact};
 use acacia_scripting_core::error_buffer::set_last_error;
 pub(super) use acacia_scripting_core::ffi::access::{
     no_world_status, with_component_or_report, write_world as with_world_mut,

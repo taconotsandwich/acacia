@@ -1,6 +1,6 @@
 use super::*;
+use acacia_ffi_abi::out_value;
 use acacia_scripting_core::StatusCode;
-use acacia_scripting_core::abi::out_value;
 
 #[test]
 fn lightmap_asset_values_preserve_dimensions_half_bits_and_buffer_bounds() {

@@ -17,7 +17,7 @@ pub extern "C" fn acacia_ui_element_render_texture_set(
     element_generation: u32,
     texture: u64,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         set_image(
             canvas_entity,
             acacia_ui_api::UiElementId::new(element_slot, element_generation),
@@ -41,7 +41,7 @@ pub extern "C" fn acacia_ui_element_texture_set(
     element_generation: u32,
     texture: u64,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         set_image(
             canvas_entity,
             acacia_ui_api::UiElementId::new(element_slot, element_generation),

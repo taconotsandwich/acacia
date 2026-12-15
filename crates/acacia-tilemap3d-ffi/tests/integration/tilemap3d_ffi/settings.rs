@@ -7,7 +7,7 @@ use acacia_tilemap3d_ffi::{
     acacia_tilemap3d_tile_to_world, acacia_tilemap3d_world_to_tile,
 };
 
-use acacia_scripting_core::abi::Out;
+use acacia_ffi_abi::Out;
 
 use super::*;
 

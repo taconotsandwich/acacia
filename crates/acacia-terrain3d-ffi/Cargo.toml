@@ -18,6 +18,7 @@ authoring = ["acacia-terrain/authoring"]
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std"] }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
+acacia-ffi-abi = { path = "../acacia-ffi-abi" }
 acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["std", "managed"] }
 acacia-scripting-ffi = { path = "../acacia-scripting-ffi", default-features = false }
 acacia-terrain = { path = "../acacia-terrain", default-features = false, features = ["terrain3d"] }
@@ -26,9 +27,6 @@ tracing.workspace = true
 
 [dev-dependencies]
 acacia-image = { path = "../acacia-image", default-features = false }
-
-[target.'cfg(all(windows, target_env = "msvc"))'.dependencies]
-acacia-ffi-abi = { path = "../acacia-ffi-abi" }
 
 # The export-table completeness scan is textual: the editor exports are in
 # this crate's sources whether or not they compile, so only a build that

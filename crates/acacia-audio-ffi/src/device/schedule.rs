@@ -7,8 +7,8 @@ use acacia_audio_clock::BeatClock;
 use acacia_audio_clock::ScheduledTime;
 use acacia_audio_core::AudioError;
 use acacia_audio_device::AudioState;
+use acacia_ffi_abi::{Out, SyncHandleTable};
 use acacia_scripting_core::StatusCode;
-use acacia_scripting_core::abi::{Out, SyncHandleTable};
 use acacia_scripting_core::ffi::access::{read_resource, write_resource};
 
 static SCHEDULES: SyncHandleTable<ScheduledTime> = SyncHandleTable::new();
@@ -34,7 +34,7 @@ pub(crate) fn resolve(kind: u8, value: u64) -> Result<ScheduledTime, AudioError>
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_clock_schedule_beat(beat: f64, out: Out<'_, u64>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| create_schedule(out, |_| Ok(beat)))
+    acacia_ffi_abi::guard(|| create_schedule(out, |_| Ok(beat)))
 }
 
 /// Retain the next position on a musical grid, inclusive of the current sample.
@@ -42,7 +42,7 @@ pub extern "C" fn acacia_audio_clock_schedule_beat(beat: f64, out: Out<'_, u64>)
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_clock_schedule_quantized(kind: u8, multiple: u8, out: Out<'_, u64>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let quantization = match super::clock::quantization(kind, multiple) {
             Ok(value) => value,
             Err(status) => return status,
@@ -95,7 +95,7 @@ fn create_schedule(out: Out<'_, u64>, beat: impl FnOnce(&BeatClock) -> Result<f6
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_schedule_release(handle: u64) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if SCHEDULES.remove(handle).is_some() {
             StatusCode::Ok
         } else {
@@ -109,7 +109,7 @@ pub extern "C" fn acacia_audio_schedule_release(handle: u64) -> StatusCode {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_schedule_read(handle: u64, out: Out<'_, u64>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         value::write(
             out,
             resolve(1, handle)

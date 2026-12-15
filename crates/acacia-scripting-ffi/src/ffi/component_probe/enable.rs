@@ -1,6 +1,6 @@
 use acacia_core::{ComponentTypeId, Entity};
 use acacia_ecs::World;
-use acacia_scripting_core::abi::{ArgError, Out};
+use acacia_ffi_abi::{ArgError, Out};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access;
 use acacia_scripting_core::script_commands::{self, CoreCommand};
@@ -41,7 +41,7 @@ pub extern "C" fn acacia_component_get_enabled(
     kind: u32,
     out_enabled: Out<'_, FfiBool>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_enabled.is_null() {
             return report("out_enabled", ArgError::Null { len: None });
         }
@@ -75,7 +75,7 @@ pub extern "C" fn acacia_component_get_enabled(
     reason = "the component enable FFI reads the raw enable bit"
 )]
 pub extern "C" fn acacia_component_set_enabled(entity: FfiEntity, kind: u32, enabled: FfiBool) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let entity = Entity::from(entity);
         let enabled = bool::from(enabled);
         let result = if script_commands::is_deferred() {

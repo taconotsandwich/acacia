@@ -1,8 +1,8 @@
 use std::path::Path;
 
+use acacia_ffi_abi::{Out, out_value};
 use acacia_physics2d_ffi::DOMAIN_FFI_EXPORTS;
 use acacia_scripting_core::StatusCode;
-use acacia_scripting_core::abi::{Out, out_value};
 use acacia_scripting_core::domain_ffi::unregistered_domain_ffi_exports;
 
 // Six descriptor domains share this target, so the cases stay in a module each

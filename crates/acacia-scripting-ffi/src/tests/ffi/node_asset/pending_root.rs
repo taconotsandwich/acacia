@@ -10,7 +10,7 @@ use acacia_core::Entity;
 use acacia_ecs::RenderLayers;
 use acacia_ecs::World;
 use acacia_ecs::disable::Disabled;
-use acacia_scripting_core::abi::Out;
+use acacia_ffi_abi::Out;
 use acacia_scripting_core::ffi::active::acacia_entity_set_active;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::script_commands::{

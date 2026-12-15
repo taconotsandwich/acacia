@@ -25,7 +25,7 @@ pub(crate) unsafe extern "C" fn dispatch_packet_adapter(packet_ptr: *mut u8, pac
     let handler = *HANDLER.get().expect("test dispatch handler is not installed");
     // SAFETY: the dispatcher passes its initialized packet buffer, exclusive for
     // exactly `packet_len` bytes during this synchronous call.
-    let packet = unsafe { acacia_scripting_core::abi::slice_mut(packet_ptr, packet_len) }
-        .expect("dispatcher passes a valid packet buffer");
+    let packet =
+        unsafe { acacia_ffi_abi::slice_mut(packet_ptr, packet_len) }.expect("dispatcher passes a valid packet buffer");
     handler(packet)
 }

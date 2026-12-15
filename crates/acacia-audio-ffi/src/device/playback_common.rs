@@ -6,8 +6,8 @@ use crate::ffi_types::{
 };
 use acacia_audio_core::{AudioError, AudioMemory, ChannelMixMatrix, ConcurrencyOptions};
 use acacia_audio_mixer::state::options::AudioPlacement;
+use acacia_ffi_abi::{self as abi, In};
 use acacia_scripting_core::StatusCode;
-use acacia_scripting_core::abi::{self, In};
 use acacia_scripting_core::error_buffer::report;
 
 /// Common FFI playback settings passed beside generator-specific play arguments.

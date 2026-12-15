@@ -1,8 +1,8 @@
 use acacia_core::TextureWrapMode;
+use acacia_ffi_abi::{ArgError, Out};
 use acacia_gpu::runtime_texture::{RuntimeTexture, RuntimeTextureRegistry, TextureFilterMode};
 use acacia_rhi::Handle;
 use acacia_scripting_core::StatusCode;
-use acacia_scripting_core::abi::{ArgError, Out};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::report;
@@ -11,7 +11,7 @@ use acacia_scripting_core::report;
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_runtime_texture_get_width(handle: u64, out: Out<'_, u32>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out.is_null() {
             return report("out", ArgError::Null { len: None });
         }
@@ -42,7 +42,7 @@ pub extern "C" fn acacia_runtime_texture_get_width(handle: u64, out: Out<'_, u32
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_runtime_texture_get_height(handle: u64, out: Out<'_, u32>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out.is_null() {
             return report("out", ArgError::Null { len: None });
         }
@@ -73,7 +73,7 @@ pub extern "C" fn acacia_runtime_texture_get_height(handle: u64, out: Out<'_, u3
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_runtime_texture_set_filter_mode(handle: u64, mode: u8) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let filter = match TextureFilterMode::from_u8(mode) {
             Some(f) => f,
             None => {
@@ -108,7 +108,7 @@ pub extern "C" fn acacia_runtime_texture_set_filter_mode(handle: u64, mode: u8) 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_runtime_texture_set_wrap_mode(handle: u64, mode: u8) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let wrap = match TextureWrapMode::from_u8(mode) {
             Some(w) => w,
             None => {

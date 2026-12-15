@@ -17,7 +17,7 @@ pub(crate) fn pin_lod_level(animator: &mut Animator3D, level: u8) {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_animator3d_get_lod_mode(entity: FfiEntity, out: *mut u8) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out.is_null() {
             set_last_error("null output pointer");
             return StatusCode::InvalidArgument;
@@ -42,7 +42,7 @@ pub unsafe extern "C" fn acacia_animator3d_get_lod_mode(entity: FfiEntity, out: 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_animator3d_set_lod_mode(entity: FfiEntity, mode: u8) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let mode = match mode {
             0 => AnimationLodMode::View,
             1 => AnimationLodMode::Manual,
@@ -74,7 +74,7 @@ pub unsafe extern "C" fn acacia_animator3d_set_lod_mode(entity: FfiEntity, mode:
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_animator3d_get_lod_level(entity: FfiEntity, out: *mut u8) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out.is_null() {
             set_last_error("null output pointer");
             return StatusCode::InvalidArgument;
@@ -94,7 +94,7 @@ pub unsafe extern "C" fn acacia_animator3d_get_lod_level(entity: FfiEntity, out:
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_animator3d_set_lod_level(entity: FfiEntity, level: u8) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if acacia_scripting_core::script_commands::is_deferred() {
             return with_animator!(entity, |_animator| {
                 push_domain_command(AnimationCommand::SetAnimator3DLodLevel {

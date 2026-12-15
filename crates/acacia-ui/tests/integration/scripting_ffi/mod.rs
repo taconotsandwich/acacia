@@ -8,8 +8,8 @@ use acacia_events::{
     BATCH_STATUS_INSUFFICIENT_BUFFER, DRAIN_FLAG_ALLOW_UI_PROXY, EngineEventQueue, EventBlock, FfiEngineEvent,
     FfiEngineEventBatchInfo,
 };
+use acacia_ffi_abi::Out;
 use acacia_loader::loader::{AssetLoader, LoadContext};
-use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::ffi::events::acacia_events_drain;
 use acacia_scripting_core::ffi::world_ptr::{cross_world, enter_world};
 use acacia_scripting_core::{FfiEntity, StatusCode};

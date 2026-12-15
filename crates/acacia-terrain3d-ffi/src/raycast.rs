@@ -1,6 +1,6 @@
 use super::query_tiles::collect_active_tile_data;
+use acacia_ffi_abi::Out;
 use acacia_scripting_core::FfiEntity;
-use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::read_world as with_world;
 use acacia_terrain::{Terrain3D, TileSampleData, raycast_terrain};
@@ -41,7 +41,7 @@ pub extern "C" fn acacia_terrain3d_raycast(
     out_normal_z: Out<'_, f32>,
     out_distance: Out<'_, f32>,
 ) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let result: TerrainRaycastResult = with_world(|world| {
             let e = acacia_core::Entity::from(entity);
             if !world.is_alive(e) {

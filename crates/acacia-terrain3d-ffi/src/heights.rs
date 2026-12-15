@@ -1,5 +1,5 @@
 use super::common::{find_resident_tile, resolve_resident_tile_terrain};
-use acacia_scripting_core::abi::{out_slice, slice};
+use acacia_ffi_abi::{out_slice, slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
@@ -38,7 +38,7 @@ pub unsafe extern "C" fn acacia_terrain3d_write_heights(
     heights_ptr: *const f32,
     heights_len: u32,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let region = TexelRect::new(region_x, region_y, region_w, region_h);
         let Some(expected) = (region_w as usize).checked_mul(region_h as usize) else {
             set_last_error("terrain write_heights region area overflows");
@@ -130,7 +130,7 @@ pub unsafe extern "C" fn acacia_terrain3d_read_heights(
     out_heights_ptr: *mut f32,
     out_heights_len: u32,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let region = TexelRect::new(region_x, region_y, region_w, region_h);
         let Some(expected) = (region_w as usize).checked_mul(region_h as usize) else {
             set_last_error("terrain read_heights region area overflows");

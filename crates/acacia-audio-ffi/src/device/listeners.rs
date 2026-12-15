@@ -1,7 +1,7 @@
 use crate::conversions::{FromFfi, IntoFfi};
 use crate::ffi_types::FfiAudioListener;
+use acacia_ffi_abi::{self as abi, ArgError, In, Out};
 use acacia_scripting_core::StatusCode;
-use acacia_scripting_core::abi::{self, ArgError, In, Out};
 use acacia_scripting_core::error_buffer::report;
 use acacia_scripting_core::ffi::access::read_resource;
 
@@ -51,7 +51,7 @@ pub fn selection(mask: u8, blend: u8) -> Result<ListenerSelection, AudioError> {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_set_listener(index: u32, listener: In<'_, FfiAudioListener>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         with_audio_state_mut(|audio| {
             let listener = listener.copied().map(AudioListener::from_ffi).transpose()?;
             audio.set_listener(index as usize, listener)
@@ -66,7 +66,7 @@ pub extern "C" fn acacia_audio_get_listener(
     listener: Out<'_, FfiAudioListener>,
     present: Out<'_, u8>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if listener.is_null() {
             return report("listener", ArgError::Null { len: None });
         }
@@ -96,7 +96,7 @@ pub unsafe extern "C" fn acacia_audio_get_listeners(
     count: u32,
     present: Out<'_, u8>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: the caller's contract makes `listeners` `count` writable slots
         // that nothing else touches during this call.
         let slots = match unsafe { abi::out_slice(listeners, count) } {
@@ -130,7 +130,7 @@ pub unsafe extern "C" fn acacia_audio_get_listeners(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_set_listeners(voice: u32, mask: u8, blend: u8) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         with_audio_state_mut(|audio| audio.set_voice_listeners(VoiceId(voice), selection(mask, blend)?))
     })
 }
@@ -138,7 +138,7 @@ pub extern "C" fn acacia_audio_voice_set_listeners(voice: u32, mask: u8, blend: 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_get_listeners(voice: u32, mask: Out<'_, u8>, blend: Out<'_, u8>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if mask.is_null() {
             return report("mask", ArgError::Null { len: None });
         }

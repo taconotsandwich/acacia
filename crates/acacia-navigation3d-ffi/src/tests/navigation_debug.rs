@@ -9,7 +9,7 @@ use acacia_scripting_core::{FfiVec3, StatusCode};
 use glam::Vec3;
 
 use crate::navigation_debug::{FfiNavMeshStats3D, acacia_nav3d_get_stats, acacia_nav3d_loaded_agent_types};
-use acacia_scripting_core::abi::{Out, out_value};
+use acacia_ffi_abi::{Out, out_value};
 
 fn simple_nav_mesh() -> NavMesh3D {
     let vertices = vec![

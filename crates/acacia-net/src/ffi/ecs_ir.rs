@@ -1,4 +1,4 @@
-use acacia_scripting_core::abi::{self, ArgError, Out};
+use acacia_ffi_abi::{self as abi, ArgError, Out};
 
 use crate::core::net::ConnectionId;
 
@@ -11,13 +11,13 @@ use super::{FfiReplicationBridgeDisconnectLease, FfiReplicationBridgeLease};
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_net_ecs_ir_message_type_id() -> u64 {
-    acacia_scripting_core::abi::guard(|| crate::replication::native_transport::message_type_id().value())
+    acacia_ffi_abi::guard(|| crate::replication::native_transport::message_type_id().value())
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_net_ecs_ir_set_session(role: u8) -> u32 {
-    acacia_scripting_core::abi::guard_or(
+    acacia_ffi_abi::guard_or(
         || acacia_scripting_core::StatusCode::InternalError as u32,
         || {
             let Some(role) = crate::core::net::SessionRole::from_u8(role) else {
@@ -36,7 +36,7 @@ pub extern "C" fn acacia_net_ecs_ir_set_session(role: u8) -> u32 {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_net_ecs_ir_peer_connected(peer: u64, local_client: u64) -> u32 {
-    acacia_scripting_core::abi::guard_or(
+    acacia_ffi_abi::guard_or(
         || acacia_scripting_core::StatusCode::InternalError as u32,
         || match with_replication_bridge(|bridge| {
             bridge
@@ -56,7 +56,7 @@ pub extern "C" fn acacia_net_ecs_ir_peer_connected(peer: u64, local_client: u64)
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_net_ecs_ir_peer_disconnected(peer: u64) -> u32 {
-    acacia_scripting_core::abi::guard_or(
+    acacia_ffi_abi::guard_or(
         || acacia_scripting_core::StatusCode::InternalError as u32,
         || match with_replication_bridge(|bridge| {
             bridge.disconnect_peer(ConnectionId(peer));
@@ -73,7 +73,7 @@ pub extern "C" fn acacia_net_ecs_ir_peer_disconnected(peer: u64) -> u32 {
 /// Lease one terminal ECS IR peer-disconnect request. A zero request id means
 /// no request is currently queued.
 pub extern "C" fn acacia_net_ecs_ir_disconnect_lease(out_lease: Out<'_, FfiReplicationBridgeDisconnectLease>) -> u32 {
-    acacia_scripting_core::abi::guard_or(
+    acacia_ffi_abi::guard_or(
         || acacia_scripting_core::StatusCode::InternalError as u32,
         || {
             if out_lease.is_null() {
@@ -101,7 +101,7 @@ pub extern "C" fn acacia_net_ecs_ir_disconnect_lease(out_lease: Out<'_, FfiRepli
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_net_ecs_ir_disconnect_complete(request_id: u64, accepted: u8) -> u32 {
-    acacia_scripting_core::abi::guard_or(
+    acacia_ffi_abi::guard_or(
         || acacia_scripting_core::StatusCode::InternalError as u32,
         || {
             let accepted = match accepted {
@@ -131,7 +131,7 @@ pub extern "C" fn acacia_net_ecs_ir_disconnect_complete(request_id: u64, accepte
 /// initialized bytes that stay unmutated for this call. A zero `payload_len`
 /// ignores `payload_ptr`. The pointer is not retained.
 pub unsafe extern "C" fn acacia_net_ecs_ir_push_inbound(peer: u64, payload_ptr: *const u8, payload_len: i32) -> u32 {
-    acacia_scripting_core::abi::guard_or(
+    acacia_ffi_abi::guard_or(
         || acacia_scripting_core::StatusCode::InternalError as u32,
         || {
             // SAFETY: C# passes `payload_ptr` as an ECS IR batch byte array of
@@ -153,7 +153,7 @@ pub unsafe extern "C" fn acacia_net_ecs_ir_push_inbound(peer: u64, payload_ptr: 
 #[unsafe(no_mangle)]
 /// Read the next outbound ECS IR payload length, or `-1` when idle.
 pub extern "C" fn acacia_net_ecs_ir_outbound_next_len(out_len: Out<'_, i32>) -> u32 {
-    acacia_scripting_core::abi::guard_or(
+    acacia_ffi_abi::guard_or(
         || acacia_scripting_core::StatusCode::InternalError as u32,
         || {
             if out_len.is_null() {
@@ -189,7 +189,7 @@ pub unsafe extern "C" fn acacia_net_ecs_ir_outbound_lease(
     payload_ptr: *mut u8,
     payload_capacity: i32,
 ) -> u32 {
-    acacia_scripting_core::abi::guard_or(
+    acacia_ffi_abi::guard_or(
         || acacia_scripting_core::StatusCode::InternalError as u32,
         || {
             if out_lease.is_null() {
@@ -227,7 +227,7 @@ pub unsafe extern "C" fn acacia_net_ecs_ir_outbound_lease(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_net_ecs_ir_outbound_complete(lease_id: u64, accepted: u8) -> u32 {
-    acacia_scripting_core::abi::guard_or(
+    acacia_ffi_abi::guard_or(
         || acacia_scripting_core::StatusCode::InternalError as u32,
         || {
             let accepted = match accepted {

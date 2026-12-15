@@ -22,9 +22,9 @@ use acacia_audio_ffi::{
 use acacia_core::AssetId;
 use acacia_ecs::world::World;
 use acacia_ecs::{WorldTransform2D, WorldTransform3D};
+use acacia_ffi_abi::{Out, out_value};
 use acacia_loader::handle::{Handle, UntypedHandle};
 use acacia_scripting_core::StatusCode;
-use acacia_scripting_core::abi::{Out, out_value};
 use acacia_scripting_core::assets::alloc_asset_handle;
 use acacia_scripting_core::script_commands::{clear_commands, end_script_overlay, exit_deferred};
 use crossbeam_channel::Receiver;

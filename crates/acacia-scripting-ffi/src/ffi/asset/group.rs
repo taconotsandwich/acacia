@@ -1,5 +1,5 @@
+use acacia_ffi_abi::{ArgError, IdOut, Out, copy_truncating, query_out_slice, utf8};
 use acacia_loader::catalog::GroupId;
-use acacia_scripting_core::abi::{ArgError, IdOut, Out, copy_truncating, query_out_slice, utf8};
 use acacia_scripting_core::assets::{
     AssetOpError, dispose_group, group_error_at, group_error_count, group_failed_count, group_has_failed,
     group_is_complete, group_loaded_count, group_total_count, load_group, load_label, preload_label,
@@ -37,7 +37,7 @@ pub unsafe extern "C" fn acacia_asset_load_label(
     label_len: i32,
     out_handle: Out<'_, u64>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: C# passes `label_ptr` as `label_len` readable UTF-8 bytes.
         let label = match unsafe { utf8(label_ptr, label_len) } {
             Ok(label) => label,
@@ -64,49 +64,49 @@ pub unsafe extern "C" fn acacia_asset_load_label(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_asset_group_is_complete(handle: u64) -> i32 {
-    acacia_scripting_core::abi::guard(|| group_count(group_is_complete(handle).map(usize::from)))
+    acacia_ffi_abi::guard(|| group_count(group_is_complete(handle).map(usize::from)))
 }
 
 /// Check if any asset in a group has failed. Returns 1 if failed.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_asset_group_has_failed(handle: u64) -> i32 {
-    acacia_scripting_core::abi::guard(|| group_count(group_has_failed(handle).map(usize::from)))
+    acacia_ffi_abi::guard(|| group_count(group_has_failed(handle).map(usize::from)))
 }
 
 /// Number of assets in a group.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_asset_group_total_count(handle: u64) -> i32 {
-    acacia_scripting_core::abi::guard(|| group_count(group_total_count(handle)))
+    acacia_ffi_abi::guard(|| group_count(group_total_count(handle)))
 }
 
 /// Number of successfully loaded assets in a group.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_asset_group_loaded_count(handle: u64) -> i32 {
-    acacia_scripting_core::abi::guard(|| group_count(group_loaded_count(handle)))
+    acacia_ffi_abi::guard(|| group_count(group_loaded_count(handle)))
 }
 
 /// Number of failed assets in a group.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_asset_group_failed_count(handle: u64) -> i32 {
-    acacia_scripting_core::abi::guard(|| group_count(group_failed_count(handle)))
+    acacia_ffi_abi::guard(|| group_count(group_failed_count(handle)))
 }
 
 /// Number of detailed errors currently available for a group.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_asset_group_error_count(handle: u64) -> i32 {
-    acacia_scripting_core::abi::guard(|| group_count(group_error_count(handle)))
+    acacia_ffi_abi::guard(|| group_count(group_error_count(handle)))
 }
 
 /// Copy the failed asset ID for a group error into a 16-byte UUID buffer.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_asset_group_error_id(handle: u64, index: i32, out_asset_id_ptr: IdOut<'_>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_asset_id_ptr.is_null() {
             return report("out_asset_id_ptr", ArgError::Null { len: None });
         }
@@ -138,7 +138,7 @@ pub unsafe extern "C" fn acacia_asset_group_error_message(
     out_ptr: *mut u8,
     out_len: i32,
 ) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: C# passes `out_ptr` as `out_len` writable bytes, or null to query the length.
         let out = match unsafe { query_out_slice(out_ptr, out_len) } {
             Ok(out) => out,
@@ -161,7 +161,7 @@ pub unsafe extern "C" fn acacia_asset_group_error_message(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_asset_group_dispose(handle: u64) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| match dispose_group(handle) {
+    acacia_ffi_abi::guard(|| match dispose_group(handle) {
         Ok(()) => StatusCode::Ok,
         Err(error) => asset_status(error.into()),
     })
@@ -180,7 +180,7 @@ pub unsafe extern "C" fn acacia_asset_preload(
     label_len: i32,
     out_handle: Out<'_, u64>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: C# passes `label_ptr` as `label_len` readable UTF-8 bytes.
         let label = match unsafe { utf8(label_ptr, label_len) } {
             Ok(label) => label,
@@ -208,7 +208,7 @@ pub unsafe extern "C" fn acacia_asset_preload(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_asset_load_group(group_id: u32, out_handle: Out<'_, u64>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_handle.is_null() {
             return report("out_handle", ArgError::Null { len: None });
         }

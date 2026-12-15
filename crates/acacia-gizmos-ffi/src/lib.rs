@@ -1,7 +1,7 @@
 //! C ABI exports submitting encoded 2D/3D gizmo command streams and group config.
 
+use acacia_ffi_abi::{self as abi, Out};
 use acacia_gizmos::{GizmoCommandDecoder, GizmoConfigStore, GizmoDepthMode, GizmoGroup, Gizmos2D, Gizmos3D};
-use acacia_scripting_core::abi::{self, Out};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world, write_world};
 use acacia_scripting_core::{StatusCode, report};
@@ -31,7 +31,7 @@ fn ensure_gizmos_resources(world: &mut acacia_ecs::World) {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_gizmos2d_submit_batch(data: *const u8, len: usize) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: caller guarantees `data` points to `len` readable bytes when `len > 0`.
         let bytes = match unsafe { abi::slice(data, len) } {
             Ok(slice) => slice,
@@ -66,7 +66,7 @@ pub unsafe extern "C" fn acacia_gizmos2d_submit_batch(data: *const u8, len: usiz
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_gizmos3d_submit_batch(data: *const u8, len: usize) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: caller guarantees `data` points to `len` readable bytes when `len > 0`.
         let bytes = match unsafe { abi::slice(data, len) } {
             Ok(slice) => slice,
@@ -97,7 +97,7 @@ pub unsafe extern "C" fn acacia_gizmos3d_submit_batch(data: *const u8, len: usiz
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_gizmos_set_enabled(enabled: u8) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         write_world(|world| {
             ensure_gizmos_resources(world);
             world.resource_mut::<GizmoConfigStore>().set_enabled(enabled != 0);
@@ -111,7 +111,7 @@ pub extern "C" fn acacia_gizmos_set_enabled(enabled: u8) -> StatusCode {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_gizmos_get_enabled(out_enabled: Out<'_, u8>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         read_world(|world| {
             let enabled = world
                 .get_resource::<GizmoConfigStore>()
@@ -127,7 +127,7 @@ pub extern "C" fn acacia_gizmos_get_enabled(out_enabled: Out<'_, u8>) -> StatusC
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_gizmos_set_group_enabled(group: u16, enabled: u8) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         write_world(|world| {
             ensure_gizmos_resources(world);
             world
@@ -143,7 +143,7 @@ pub extern "C" fn acacia_gizmos_set_group_enabled(group: u16, enabled: u8) -> St
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_gizmos_get_group_enabled(group: u16, out_enabled: Out<'_, u8>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         read_world(|world| {
             let enabled = world
                 .get_resource::<GizmoConfigStore>()
@@ -165,7 +165,7 @@ pub extern "C" fn acacia_gizmos_set_group_style(
     depth_override: i32,
     occluded_alpha: f32,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if !line_width_scale.is_finite() || line_width_scale <= 0.0 {
             set_last_error("gizmo group line_width_scale must be finite and > 0");
             return StatusCode::InvalidArgument;
@@ -208,7 +208,7 @@ pub extern "C" fn acacia_gizmos_set_group_style(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_gizmos_clear() -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         write_world(|world| {
             if let Some(g2) = world.get_resource_mut::<Gizmos2D>() {
                 g2.clear_all();

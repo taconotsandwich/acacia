@@ -28,7 +28,7 @@ pub const FIXED_FIELD_PUBLISH_RECORD_WORDS: usize = 5;
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_script_fixed_arena_page_address(page: u16, out_address: *mut u64) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_address.is_null() {
             set_last_error("arena page address output must be valid");
             return StatusCode::InvalidArgument;
@@ -61,7 +61,7 @@ pub unsafe extern "C" fn acacia_script_fixed_arena_slot_lookup(
     out_len: *mut u32,
     out_generation: *mut u32,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_page.is_null()
             || out_word_offset.is_null()
             || out_len.is_null()
@@ -118,7 +118,7 @@ pub unsafe extern "C" fn acacia_script_fixed_arena_slot_lookup(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_script_fixed_fields_publish(words: *const u64, word_count: u32) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if word_count == 0 {
             return StatusCode::Ok;
         }
@@ -129,7 +129,7 @@ pub unsafe extern "C" fn acacia_script_fixed_fields_publish(words: *const u64, w
         }
         // SAFETY: the `# Safety` contract guarantees `words` points to `word_count` readable,
         // aligned `u64` words untouched for this call.
-        let Ok(words) = (unsafe { acacia_scripting_core::abi::slice(words, word_count) }) else {
+        let Ok(words) = (unsafe { acacia_ffi_abi::slice(words, word_count) }) else {
             set_last_error("publish words must be non-null and a whole number of 5-word records");
             return StatusCode::InvalidArgument;
         };

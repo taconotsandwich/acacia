@@ -1,5 +1,5 @@
+use acacia_ffi_abi::{copy_truncating, query_out_slice};
 use acacia_input::DeviceId;
-use acacia_scripting_core::abi::{copy_truncating, query_out_slice};
 use acacia_scripting_core::ffi::access::read_resource;
 use acacia_scripting_core::report;
 use serde::Serialize;
@@ -48,7 +48,7 @@ impl HapticLog {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_test_world_haptics(out_ptr: *mut u8, capacity: i32) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: C# passes `out_ptr` as `capacity` writable bytes, or null to query the length.
         let out = match unsafe { query_out_slice(out_ptr, capacity) } {
             Ok(out) => out,

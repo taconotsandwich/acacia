@@ -2,9 +2,9 @@ use super::names::name;
 use super::provider_session::{PanelCallback, Session, SessionState};
 use super::provider_state::{ManagedDevice, Metadata, Providers, Shared, Stream, lock};
 use crate::ffi_types::FfiInputProviderRumble;
+use acacia_ffi_abi::{ArgError, Out, utf8};
 use acacia_input::provider::{ControlInfo, DeviceInfo, InputProvider, PlatformUserId};
 use acacia_input::{ActionValueType, ControlBindingKind, DeviceId, InputResource};
-use acacia_scripting_core::abi::{ArgError, Out, utf8};
 use acacia_scripting_core::ffi::access::{read_resource, write_world};
 use acacia_scripting_core::{StatusCode, report};
 use std::collections::HashMap;
@@ -36,7 +36,7 @@ pub(crate) fn has_open_provider_contexts(world: &acacia_ecs::world::World) -> bo
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_provider_create(resolution: u8, panel: Option<PanelCallback>) -> u64 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let resolution = match resolution {
             0 => acacia_input::InputResolution::Bindings,
             #[cfg(feature = "input-maps")]
@@ -75,7 +75,7 @@ pub extern "C" fn acacia_input_provider_create(resolution: u8, panel: Option<Pan
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_provider_close(context: u64) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         write_world(|world| {
             let Some(providers) = world.get_resource_mut::<Providers>() else {
                 return StatusCode::InvalidHandle;
@@ -116,7 +116,7 @@ pub unsafe extern "C" fn acacia_input_provider_add_device(
     platform_user: u64,
     out_device: Out<'_, u32>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: C# passes `name_ptr` as `name_len` readable UTF-8 bytes.
         let display_name = match unsafe { utf8(name_ptr, name_len) } {
             Ok(name) => name,
@@ -194,7 +194,7 @@ pub unsafe extern "C" fn acacia_input_provider_add_device(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_provider_remove_device(context: u64, device: u32) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         write_world(|world| {
             let Some(providers) = world.get_resource_mut::<Providers>() else {
                 return StatusCode::InvalidHandle;
@@ -222,7 +222,7 @@ pub extern "C" fn acacia_input_provider_take_rumble(
     device: u32,
     out_rumble: Out<'_, FfiInputProviderRumble>,
 ) -> u8 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_rumble.is_null() {
             report("out_rumble", ArgError::Null { len: None });
             return 0;
@@ -241,7 +241,7 @@ pub extern "C" fn acacia_input_provider_take_rumble(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_test_world_poll_providers() -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let status = acacia_scripting_core::ffi::access::write_resource::<InputResource, _>(|input| {
             input
                 .poll_tick(1.0 / 60.0)

@@ -2,10 +2,10 @@ use acacia_app::App;
 use acacia_audio::{AudioConfig, AudioEvent, AudioPlugin, AudioRenderState, AudioState, VoiceId};
 use acacia_audio_ffi::*;
 use acacia_core::AssetId;
+use acacia_ffi_abi::Out;
 use acacia_loader::{AssetLoaderPlugin, Handle, UntypedHandle};
 use acacia_scripting_core::{
     StatusCode,
-    abi::Out,
     assets::{alloc_asset_handle, release_asset_handle},
     ffi::world_ptr::enter_world,
 };

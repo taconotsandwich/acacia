@@ -1,5 +1,5 @@
+use acacia_ffi_abi::{ArgError, Out};
 use acacia_render::CurrentRenderZones;
-use acacia_scripting_core::abi::{ArgError, Out};
 use acacia_scripting_core::error_buffer::set_last_error;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use acacia_scripting_core::ffi::access::ffi_entity;
@@ -21,7 +21,7 @@ pub extern "C" fn acacia_render_zones_get(
     out_anchor: Out<'_, FfiEntity>,
     out_query: Out<'_, u64>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_has_zones.is_null() {
             return report("out_has_zones", ArgError::Null { len: None });
         }

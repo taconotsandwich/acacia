@@ -1,7 +1,7 @@
 use crate::overlays::PendingBillboardRenderer;
 use acacia_core::AssetId;
+use acacia_ffi_abi::{In, Out, required};
 use acacia_render3d::{BillboardRenderer, MaterialId};
-use acacia_scripting_core::abi::{In, Out, required};
 use acacia_scripting_core::ffi::access::{read_overlaid_or_component, write_overlaid_or_enqueue};
 use acacia_scripting_core::ffi::validation::require_non_negative;
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
@@ -77,7 +77,7 @@ fn ffi_from_pending_billboard_renderer(pending: &PendingBillboardRenderer) -> Ff
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_billboard_renderer_get(entity: FfiEntity, out: Out<'_, FfiBillboardRenderer>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         read_overlaid_or_component::<BillboardRenderer, _, PendingBillboardRenderer>(
             entity,
             "acacia.billboard_renderer",
@@ -92,7 +92,7 @@ pub extern "C" fn acacia_billboard_renderer_get(entity: FfiEntity, out: Out<'_, 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_billboard_renderer_set(entity: FfiEntity, data: In<'_, FfiBillboardRenderer>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let ffi_renderer = match required(data) {
             Ok(data) => *data,
             Err(err) => return report("data", err),

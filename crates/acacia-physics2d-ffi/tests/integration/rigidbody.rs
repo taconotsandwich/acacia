@@ -8,6 +8,7 @@
 
 use acacia_core::Entity;
 use acacia_ecs::World;
+use acacia_ffi_abi::Out;
 use acacia_physics2d::resources::{ForceBuffer2D, PhysicsWorlds2D};
 use acacia_physics2d::{Collider2D, PhysicsBackend2D, PhysicsConfig2D, Rigidbody2D};
 use acacia_physics2d_ffi::ffi_types::{FfiBVec2, FfiRigidbody2D};
@@ -18,7 +19,6 @@ use acacia_physics2d_ffi::rigidbody::{
     acacia_rigidbody2d_set_linear_velocity, acacia_rigidbody2d_wake_up,
 };
 use acacia_physics2d_ffi::types::rigidbody_from_ffi;
-use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::script_commands::{clear_commands, flush_core_commands, take_commands};

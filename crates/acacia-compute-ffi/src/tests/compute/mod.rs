@@ -8,7 +8,7 @@ use acacia_scripting_core::ffi::world_ptr::enter_world;
 use std::sync::Mutex;
 
 use super::*;
-use acacia_scripting_core::abi::{Out, out_value};
+use acacia_ffi_abi::{Out, out_value};
 
 static WORLD_PTR_LOCK: Mutex<()> = Mutex::new(());
 

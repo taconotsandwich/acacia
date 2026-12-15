@@ -1,5 +1,5 @@
 use super::*;
-use acacia_scripting_core::abi::Out;
+use acacia_ffi_abi::Out;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::script_commands::{self, DeferredCommandScope};
 use acacia_scripting_core::{FfiBool, FfiEntity, StatusCode};

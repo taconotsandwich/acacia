@@ -1,7 +1,7 @@
 use acacia_ecs::World;
+use acacia_ffi_abi::{ArgError, Out};
 use acacia_physics3d::queries::{PhysicsQueryFilter3D, QueryTriggerMode3D};
 use acacia_physics3d::{PhysicsConfig3D, PhysicsHit3D};
-use acacia_scripting_core::abi::{ArgError, Out};
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::ffi::validation::{invalid_arg, require_finite_vec3};
 use acacia_scripting_core::{FfiEntity, FfiVec3, StatusCode, report};
@@ -72,7 +72,7 @@ fn capsule_pose(point_a: FfiVec3, point_b: FfiVec3) -> (Vec3, f32, Quat) {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_physics3d_get_gravity(out_gravity: Out<'_, FfiVec3>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_gravity.is_null() {
             return report("out_gravity", ArgError::Null { len: None });
         }
@@ -91,7 +91,7 @@ pub extern "C" fn acacia_physics3d_get_gravity(out_gravity: Out<'_, FfiVec3>) ->
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_physics3d_set_gravity(gravity: FfiVec3) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let gravity = match require_finite_vec3(Vec3::from(gravity), "gravity") {
             Ok(value) => value,
             Err(status) => return status,

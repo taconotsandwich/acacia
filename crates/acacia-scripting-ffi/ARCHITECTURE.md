@@ -112,11 +112,11 @@ flushes them. `script_application_signals` runs at `Phase::PostRender`.
 
 ## Dependencies
 
-- `acacia-scripting-core`, `acacia-script-fields` and
+- `acacia-ffi-abi`, `acacia-scripting-core`, `acacia-script-fields` and
   `acacia-script-time` (managed dispatch, fields, clock), `acacia-ecs`,
   `acacia-app`, `acacia-node`, `acacia-loader`, `acacia-zone`,
   `acacia-curve`, `acacia-binary`, `acacia-core` and smaller
-  `acacia-*` crates; `acacia-ffi-abi` on Windows MSVC.
+  `acacia-*` crates.
 - Dependents: `acacia-script-cs`, `acacia-script-rs`, `acacia-editor-runtime`
   and nearly every domain `-ffi` crate.
 

@@ -68,9 +68,11 @@ Package: none. Zone: runtime.
 ## Dependencies
 
 - Workspace: `acacia-derive`, only on Windows MSVC.
-- Dependents: 43 crates: the domain `-ffi` crates, `acacia-scripting-core`,
-  `acacia-runtime`, `acacia-boot`, `acacia-boot-linkcheck`, `acacia-dylib`,
-  `acacia-net`, `acacia-xatlas` and the editor crates.
+- Dependents: the domain `-ffi` crates, `acacia-scripting-core`,
+  `acacia-script-cs`, `acacia-runtime`, `acacia-boot`,
+  `acacia-boot-linkcheck`, `acacia-dylib`, `acacia-net`, `acacia-tween`,
+  `acacia-ui-mount`, `acacia-ui` (tests), `acacia-xatlas` and the editor
+  crates.
 
 ## Features
 

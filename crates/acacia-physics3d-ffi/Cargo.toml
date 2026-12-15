@@ -14,6 +14,7 @@ acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std"] }
 acacia-physics-core = { path = "../acacia-physics-core" }
 acacia-physics3d = { path = "../acacia-physics3d" }
+acacia-ffi-abi = { path = "../acacia-ffi-abi" }
 acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["std", "managed", "dimension-3d"] }
 acacia-scripting-ffi = { path = "../acacia-scripting-ffi", default-features = false }
 glam.workspace = true
@@ -21,9 +22,6 @@ glam.workspace = true
 [dev-dependencies]
 acacia-app = { path = "../acacia-app", features = ["dimension-3d"] }
 acacia-physics3d-rapier = { path = "../acacia-physics3d-rapier" }
-
-[target.'cfg(all(windows, target_env = "msvc"))'.dependencies]
-acacia-ffi-abi = { path = "../acacia-ffi-abi" }
 
 [lints]
 workspace = true

@@ -1,7 +1,7 @@
 use crate::ffi_types::{FfiAudioAutomationPoint, FfiAudioAutomationTarget};
 use acacia_audio_clock::clock::automation::control::ClockAutomationTargetInternal;
+use acacia_ffi_abi::{self as abi, ArgError, In, Out};
 use acacia_scripting_core::StatusCode;
-use acacia_scripting_core::abi::{self, ArgError, In, Out};
 use acacia_scripting_core::error_buffer::{report, set_last_error};
 use acacia_scripting_core::ffi::access::{read_resource_optional, write_resource};
 
@@ -125,7 +125,7 @@ pub unsafe extern "C" fn acacia_audio_automation_schedule(
     count: i32,
     out_id: Out<'_, u64>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_id.is_null() {
             return report("out_id", ArgError::Null { len: None });
         }
@@ -167,7 +167,7 @@ pub unsafe extern "C" fn acacia_audio_automation_replace(
     pointer: *const FfiAudioAutomationPoint,
     count: i32,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: the caller passes `pointer` as null or readable for `count`
         // elements, as this export's contract states.
         let points = match unsafe { abi::slice(pointer, count) } {
@@ -196,7 +196,7 @@ pub extern "C" fn acacia_audio_automation_add_point(
     value: f32,
     shape: u8,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let point = match resolve(FfiAudioAutomationPoint {
             dsp_sample,
             value,
@@ -222,7 +222,7 @@ pub extern "C" fn acacia_audio_automation_remove_points(
     first: u64,
     last: u64,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         edit(
             target,
             id,
@@ -235,7 +235,7 @@ pub extern "C" fn acacia_audio_automation_remove_points(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_automation_cancel(target: In<'_, FfiAudioAutomationTarget>, id: u64) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         edit(
             target,
             id,
@@ -257,7 +257,7 @@ pub unsafe extern "C" fn acacia_audio_automation_get_points(
     out: *mut FfiAudioAutomationPoint,
     capacity: i32,
 ) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: the caller passes `out` as null or writable for `capacity`
         // elements, as this export's contract states.
         let out = match unsafe { abi::query_out_slice(out, capacity) } {

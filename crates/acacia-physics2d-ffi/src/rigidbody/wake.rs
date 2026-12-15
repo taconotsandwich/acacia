@@ -10,7 +10,7 @@ use super::{defer_body_write, entity_world_id};
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_rigidbody2d_wake_up(entity: FfiEntity) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if acacia_scripting_core::script_commands::is_deferred() {
             return defer_body_write(Entity::from(entity), |pw, e| pw.wake_up(e));
         }

@@ -1,9 +1,9 @@
+use acacia_ffi_abi::{ArgError, Out, query_out_slice};
 use acacia_navigation_ffi::query::{
     AsyncPathTable, query_world_resource, sample_world_resource, write_path_into_buffer,
 };
 use acacia_navigation_ffi::status::{ERROR_INVALID_ARG, FFI_ERROR, FFI_FALSE, FFI_TRUE, ffi_bool};
 use acacia_navigation3d::{NavigationWorld3D, PathHandle3D};
-use acacia_scripting_core::abi::{ArgError, Out, query_out_slice};
 use acacia_scripting_core::{FfiVec3, report};
 use glam::Vec3;
 
@@ -42,7 +42,7 @@ pub unsafe extern "C" fn acacia_nav3d_find_path(
     out_is_complete: Out<'_, u8>,
     out_total_length: Out<'_, f32>,
 ) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: C# passes `out_waypoints` as `out_capacity` writable waypoints, or null.
         let out_waypoints = match unsafe { query_out_slice(out_waypoints, out_capacity) } {
             Ok(out) => out,
@@ -73,7 +73,7 @@ pub unsafe extern "C" fn acacia_nav3d_find_path(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav3d_find_path_async(start: FfiVec3, goal: FfiVec3, agent_type_id: u32) -> u64 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         match query_world_resource::<NavigationWorld3D, _>("NavigationWorld3D resource not found", |nav| {
             nav.find_path_async(vec3_from_ffi(start), vec3_from_ffi(goal), agent_type_id)
         }) {
@@ -87,7 +87,7 @@ pub extern "C" fn acacia_nav3d_find_path_async(start: FfiVec3, goal: FfiVec3, ag
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav3d_path_handle_is_complete(handle: u64) -> bool {
-    acacia_scripting_core::abi::guard(|| ASYNC_PATHS.is_complete(handle, PathHandle3D::is_complete))
+    acacia_ffi_abi::guard(|| ASYNC_PATHS.is_complete(handle, PathHandle3D::is_complete))
 }
 
 /// Consume the result from an async pathfind handle. Returns the number of
@@ -108,7 +108,7 @@ pub unsafe extern "C" fn acacia_nav3d_path_handle_try_take(
     out_is_complete: Out<'_, u8>,
     out_total_length: Out<'_, f32>,
 ) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: caller ensures `out_waypoints` addresses `out_capacity` writable slots, or is null.
         unsafe {
             ASYNC_PATHS.try_take(
@@ -129,7 +129,7 @@ pub unsafe extern "C" fn acacia_nav3d_path_handle_try_take(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav3d_path_handle_destroy(handle: u64) {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         ASYNC_PATHS.remove(handle);
     })
 }
@@ -144,7 +144,7 @@ pub extern "C" fn acacia_nav3d_sample_position(
     agent_type_id: u32,
     out_hit: Out<'_, FfiNavMeshHit3D>,
 ) -> u8 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_hit.is_null() {
             report("out_hit", ArgError::Null { len: None });
             return FFI_ERROR;
@@ -178,7 +178,7 @@ pub extern "C" fn acacia_nav3d_raycast(
     agent_type_id: u32,
     out_hit: Out<'_, FfiNavMeshHit3D>,
 ) -> u8 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_hit.is_null() {
             report("out_hit", ArgError::Null { len: None });
             return FFI_ERROR;
@@ -206,7 +206,7 @@ pub extern "C" fn acacia_nav3d_raycast(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav3d_is_reachable(start: FfiVec3, goal: FfiVec3, agent_type_id: u32) -> u8 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         sample_world_resource::<NavigationWorld3D, _>("NavigationWorld3D resource not found", |nav| {
             nav.is_reachable(vec3_from_ffi(start), vec3_from_ffi(goal), agent_type_id)
         })

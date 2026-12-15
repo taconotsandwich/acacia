@@ -1,5 +1,5 @@
 use acacia_core::{SaveDocument, SaveSlotInfo};
-use acacia_scripting_core::abi::{ArgError, Out, copy_exact, query_out_slice, slice};
+use acacia_ffi_abi::{ArgError, Out, copy_exact, query_out_slice, slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::handle_tables::AsyncOpTable;
 use acacia_scripting_core::{StatusCode, report};
@@ -49,7 +49,7 @@ pub unsafe extern "C" fn acacia_save_write_async(
     metadata_values: *const *const u8,
     metadata_count: u32,
 ) -> u64 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: C# passes `data` as `data_len` readable bytes.
         let data = match unsafe { slice(data, data_len) } {
             Ok(data) => data,
@@ -99,7 +99,7 @@ pub unsafe extern "C" fn acacia_save_write_async(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_save_read_async(slot_index: u32) -> u64 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let saves = match async_save_system() {
             Some(saves) => saves,
             None => {
@@ -115,7 +115,7 @@ pub extern "C" fn acacia_save_read_async(slot_index: u32) -> u64 {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_save_list_slots_async() -> u64 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let saves = match async_save_system() {
             Some(saves) => saves,
             None => {
@@ -131,7 +131,7 @@ pub extern "C" fn acacia_save_list_slots_async() -> u64 {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_save_delete_slot_async(slot_index: u32) -> u64 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let saves = match async_save_system() {
             Some(saves) => saves,
             None => {
@@ -147,7 +147,7 @@ pub extern "C" fn acacia_save_delete_slot_async(slot_index: u32) -> u64 {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_save_exists_async(slot_index: u32) -> u64 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let saves = match async_save_system() {
             Some(saves) => saves,
             None => {
@@ -163,7 +163,7 @@ pub extern "C" fn acacia_save_exists_async(slot_index: u32) -> u64 {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_save_async_is_complete(handle: u64) -> u8 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if handle == 0 {
             return 0;
         }
@@ -178,7 +178,7 @@ pub extern "C" fn acacia_save_async_is_complete(handle: u64) -> u8 {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_save_async_dispose(handle: u64) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if SAVE_ASYNC_OPS.remove(handle).is_some() {
             StatusCode::Ok
         } else {
@@ -201,7 +201,7 @@ pub unsafe extern "C" fn acacia_save_async_take(
     out_schema_version: Out<'_, u32>,
     out_bool: Out<'_, u8>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: C# passes `out_buf` as `buf_len` writable bytes, or null to
         // query the size.
         let out = match unsafe { query_out_slice(out_buf, buf_len) } {

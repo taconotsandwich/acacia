@@ -39,7 +39,7 @@ where
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_trail_renderer_set_time(entity: FfiEntity, time: f32) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let time = match require_finite_nonnegative(time, "time") {
             Ok(value) => value,
             Err(status) => return status,
@@ -54,7 +54,7 @@ pub extern "C" fn acacia_trail_renderer_set_time(entity: FfiEntity, time: f32) -
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_trail_renderer_set_min_vertex_distance(entity: FfiEntity, dist: f32) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let dist = match require_finite_nonnegative(dist, "min_vertex_distance") {
             Ok(value) => value,
             Err(status) => return status,
@@ -69,7 +69,7 @@ pub extern "C" fn acacia_trail_renderer_set_min_vertex_distance(entity: FfiEntit
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_trail_renderer_set_start_width(entity: FfiEntity, width: f32) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let width = match require_finite_nonnegative(width, "start_width") {
             Ok(value) => value,
             Err(status) => return status,
@@ -84,7 +84,7 @@ pub extern "C" fn acacia_trail_renderer_set_start_width(entity: FfiEntity, width
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_trail_renderer_set_end_width(entity: FfiEntity, width: f32) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let width = match require_finite_nonnegative(width, "end_width") {
             Ok(value) => value,
             Err(status) => return status,
@@ -105,7 +105,7 @@ pub extern "C" fn acacia_trail_renderer_set_start_color(
     b: f32,
     a: f32,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let r = match require_unit(r, "start_color.r") {
             Ok(value) => value,
             Err(status) => return status,
@@ -132,7 +132,7 @@ pub extern "C" fn acacia_trail_renderer_set_start_color(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_trail_renderer_set_end_color(entity: FfiEntity, r: f32, g: f32, b: f32, a: f32) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let r = match require_unit(r, "end_color.r") {
             Ok(value) => value,
             Err(status) => return status,
@@ -159,7 +159,7 @@ pub extern "C" fn acacia_trail_renderer_set_end_color(entity: FfiEntity, r: f32,
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_trail_renderer_set_autodestruct(entity: FfiEntity, autodestruct: u8) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let autodestruct = match bool_from_u8(autodestruct, "autodestruct") {
             Ok(value) => value,
             Err(status) => return status,
@@ -174,7 +174,7 @@ pub extern "C" fn acacia_trail_renderer_set_autodestruct(entity: FfiEntity, auto
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_trail_renderer_set_emitting(entity: FfiEntity, emitting: u8) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let emitting = match bool_from_u8(emitting, "emitting") {
             Ok(value) => value,
             Err(status) => return status,

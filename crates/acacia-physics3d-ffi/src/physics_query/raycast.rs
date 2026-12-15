@@ -1,5 +1,5 @@
+use acacia_ffi_abi::{ArgError, Out, out_slice, write_iter};
 use acacia_physics3d::PhysicsWorld3D;
-use acacia_scripting_core::abi::{ArgError, Out, out_slice, write_iter};
 use acacia_scripting_core::{FfiBool, FfiVec3, report};
 
 use acacia_scripting_core::ffi::validation::{require_finite_vec3, require_non_negative, require_non_zero_vec3};
@@ -22,7 +22,7 @@ pub extern "C" fn acacia_physics3d_raycast(
     query: FfiPhysicsQueryFfi,
     out_hit: Out<'_, FfiRaycastHitFfi>,
 ) -> FfiBool {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_hit.is_null() {
             report("out_hit", ArgError::Null { len: None });
             return FfiBool::FALSE;
@@ -82,7 +82,7 @@ pub unsafe extern "C" fn acacia_physics3d_raycast_all(
     out_buf: *mut FfiRaycastHitFfi,
     buf_len: i32,
 ) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let origin = match require_finite_vec3(Vec3::from(origin), "ray origin") {
             Ok(value) => value,
             Err(_) => return 0,

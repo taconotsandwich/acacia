@@ -1,6 +1,6 @@
 fn drain_input_engine_events() -> (Vec<acacia_events::FfiEngineEvent>, Vec<u8>) {
     use acacia_events::{DRAIN_FLAG_ADVANCE_CURSOR, EventBlock, FfiEngineEvent, FfiEngineEventBatchInfo};
-    use acacia_scripting_core::abi::Out;
+    use acacia_ffi_abi::Out;
     use acacia_scripting_core::ffi::events::acacia_events_drain;
 
     let mut events = vec![FfiEngineEvent::default(); 64];

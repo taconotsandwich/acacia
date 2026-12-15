@@ -2,8 +2,8 @@ use crate::ffi_types::FfiReflectionProbe;
 use crate::ffi_types::FfiReflectionProbeInfluence;
 use crate::ffi_types::FfiReflectionProbeMode;
 use crate::ffi_types::FfiReflectionProbeUpdate;
+use acacia_ffi_abi::{In, Out, copy_exact, query_out_slice, required};
 use acacia_light3d::{ReflectionProbe, ReflectionProbeInfluence, ReflectionProbeMode, ReflectionProbeUpdate};
-use acacia_scripting_core::abi::{In, Out, copy_exact, query_out_slice, required};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{
     read_overlaid_or_component, with_alive_entity, with_alive_entity_mut, write_overlaid_or_enqueue,
@@ -92,7 +92,7 @@ fn encode(probe: &ReflectionProbe) -> FfiReflectionProbe {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_reflection_probe_get(entity: FfiEntity, out: Out<'_, FfiReflectionProbe>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         read_overlaid_or_component::<ReflectionProbe, _, FfiReflectionProbe>(
             entity,
             KEY,
@@ -107,7 +107,7 @@ pub extern "C" fn acacia_reflection_probe_get(entity: FfiEntity, out: Out<'_, Ff
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_reflection_probe_set(entity: FfiEntity, data: In<'_, FfiReflectionProbe>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let value = match required(data) {
             Ok(data) => *data,
             Err(err) => return report("data", err),
@@ -140,7 +140,7 @@ pub extern "C" fn acacia_reflection_probe_set(entity: FfiEntity, data: In<'_, Ff
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_reflection_probe_request_capture(entity: FfiEntity) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let entity = entity.into();
         if script_commands::is_deferred() {
             return with_alive_entity(entity, |world, entity| {
@@ -187,7 +187,7 @@ pub unsafe extern "C" fn acacia_reflection_probe_data_values(
     out_ptr: *mut u16,
     out_len: i32,
 ) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: C# passes `out_ptr` as `out_len` writable u16 slots, or null to query the count.
         let out = match unsafe { query_out_slice(out_ptr, out_len) } {
             Ok(out) => out,

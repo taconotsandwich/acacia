@@ -43,7 +43,7 @@ pub unsafe extern "C" fn acacia_animator3d_play_state(
     owner: u64,
     out: *mut FfiPlaybackHandle,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out.is_null() {
             return invalid_argument("null output pointer");
         }
@@ -112,7 +112,7 @@ pub unsafe extern "C" fn acacia_animator3d_then_state(
     sync: u8,
     out: *mut FfiPlaybackHandle,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out.is_null() {
             return invalid_argument("null output pointer");
         }
@@ -170,7 +170,7 @@ pub extern "C" fn acacia_animator3d_seek_state(
     normalized: f32,
     events: u8,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if !normalized.is_finite() {
             return invalid_argument("seek time must be finite");
         }

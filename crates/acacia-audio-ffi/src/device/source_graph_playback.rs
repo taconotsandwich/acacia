@@ -3,8 +3,8 @@ use crate::ffi_types::{
     FfiAudioAmbisonicOptions, FfiAudioAttenuationPoint, FfiAudioConcurrencyOptions, FfiAudioGraphClip,
     FfiAudioMixMatrix,
 };
+use acacia_ffi_abi::{self as abi, In, Out, SyncHandleTable};
 use acacia_scripting_core::StatusCode;
-use acacia_scripting_core::abi::{self, In, Out, SyncHandleTable};
 use acacia_scripting_core::error_buffer::report;
 
 use super::options::FfiAudioPlayOptions;
@@ -38,7 +38,7 @@ pub unsafe extern "C" fn acacia_audio_source_graph_prepare(
     clip_count: u32,
     out: Out<'_, u64>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let out = match value::output(out) {
             Ok(out) => out,
             Err(status) => return status,
@@ -84,7 +84,7 @@ pub unsafe extern "C" fn acacia_audio_source_graph_prepare(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_source_graph_release(handle: u64) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if PROGRAMS.remove(handle).is_some() {
             StatusCode::Ok
         } else {
@@ -104,7 +104,7 @@ pub extern "C" fn acacia_audio_graph_replace(
     fade_seconds: f32,
     fade_shape: u8,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let Some(graph) = PROGRAMS.with(handle, Clone::clone) else {
             return value::invalid("graph program handle is invalid");
         };
@@ -120,7 +120,7 @@ pub extern "C" fn acacia_audio_graph_replace(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_graph_replacement_state(voice: u32, out: Out<'_, u32>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let out = match value::output(out) {
             Ok(out) => out,
             Err(status) => return status,
@@ -165,7 +165,7 @@ pub unsafe extern "C" fn acacia_audio_play_source_graph(
     curve_len: u32,
     out: Out<'_, u32>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let out = match value::output(out) {
             Ok(out) => out,
             Err(status) => return status,
@@ -238,7 +238,7 @@ pub unsafe extern "C" fn acacia_audio_graph_set_float(
     value: f32,
     at: u64,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: this export's contract is the contract of `control`.
         unsafe { control(voice, name, length, Some(GraphValue::Float(value)), at) }
     })
@@ -256,7 +256,7 @@ pub unsafe extern "C" fn acacia_audio_graph_set_integer(
     value: i32,
     at: u64,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: this export's contract is the contract of `control`.
         unsafe { control(voice, name, length, Some(GraphValue::Integer(value)), at) }
     })
@@ -274,7 +274,7 @@ pub unsafe extern "C" fn acacia_audio_graph_set_boolean(
     value: u8,
     at: u64,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if value > 1 {
             return value::invalid("graph boolean must be 0 or 1");
         }
@@ -289,7 +289,7 @@ pub unsafe extern "C" fn acacia_audio_graph_set_boolean(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_graph_trigger(voice: u32, name: *const u8, length: u32, at: u64) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: this export's contract is the contract of `control`.
         unsafe { control(voice, name, length, None, at) }
     })

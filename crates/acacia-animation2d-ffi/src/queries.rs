@@ -1,5 +1,5 @@
 use acacia_animation2d::Animator2D;
-use acacia_scripting_core::abi::{ArgError, Out};
+use acacia_ffi_abi::{ArgError, Out};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world, write_component_or_report};
 use acacia_scripting_core::ffi::clock::write_clock_name;
@@ -11,7 +11,7 @@ use acacia_scripting_core::{FfiEntity, StatusCode, report};
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_animator2d_just_finished(entity: FfiEntity, out: Out<'_, u8>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out.is_null() {
             return report("out", ArgError::Null { len: None });
         }
@@ -30,7 +30,7 @@ pub extern "C" fn acacia_animator2d_just_finished(entity: FfiEntity, out: Out<'_
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_animator2d_current_frame(entity: FfiEntity, out: Out<'_, i32>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out.is_null() {
             return report("out", ArgError::Null { len: None });
         }
@@ -55,7 +55,7 @@ pub unsafe extern "C" fn acacia_animator2d_get_clock(
     out_cap: i32,
     out_len: Out<'_, u32>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_len.is_null() {
             return report("out_len", ArgError::Null { len: None });
         }

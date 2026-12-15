@@ -94,10 +94,10 @@ pointers with `re_resolve_callbacks`, and restores the state.
 
 ## Dependencies
 
-- `acacia-scripting-core`, `acacia-scripting-ffi`, `acacia-script-fields`,
-  `acacia-script-time`, `acacia-app`, `acacia-ecs`, `acacia-inspection`;
-  `acacia-dylib` and `libloading` under `dotnet`; optional package FFI
-  crates and `acacia-net`.
+- `acacia-ffi-abi`, `acacia-scripting-core`, `acacia-scripting-ffi`,
+  `acacia-script-fields`, `acacia-script-time`, `acacia-app`, `acacia-ecs`,
+  `acacia-inspection`; `acacia-dylib` and `libloading` under `dotnet`;
+  optional package FFI crates and `acacia-net`.
 - `edge-feature-purity` follows the optional edges the package features
   switch on: none may turn on an authoring or editor feature below.
 - Dependents: `acacia-runtime`, `acacia-editor-host`,

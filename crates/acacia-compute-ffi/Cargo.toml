@@ -13,11 +13,9 @@ acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["st
 acacia-gpu = { path = "../acacia-gpu", default-features = false, features = ["compute"] }
 acacia-rhi = { path = "../acacia-rhi" }
 acacia-rendering-ffi = { path = "../acacia-rendering-ffi", default-features = false }
+acacia-ffi-abi = { path = "../acacia-ffi-abi" }
 acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["std", "managed"] }
 acacia-shader = { path = "../acacia-shader", default-features = false, features = ["compute"] }
-
-[target.'cfg(all(windows, target_env = "msvc"))'.dependencies]
-acacia-ffi-abi = { path = "../acacia-ffi-abi" }
 
 [lints]
 workspace = true

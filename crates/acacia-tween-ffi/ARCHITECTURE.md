@@ -42,9 +42,9 @@ Package: `acacia-tweening`. Zone: runtime.
 
 ## Dependencies
 
-- `acacia-tween` (`script-bridge`), `acacia-scripting-core`, `acacia-ecs`,
-  `acacia-core`, `acacia-curve`, `acacia-value`, `acacia-events`;
-  `acacia-ffi-abi` on Windows MSVC. Dependent: `acacia-script-cs`.
+- `acacia-tween` (`script-bridge`), `acacia-ffi-abi`,
+  `acacia-scripting-core`, `acacia-ecs`, `acacia-core`, `acacia-curve`,
+  `acacia-value`, `acacia-events`. Dependent: `acacia-script-cs`.
 
 ## Features
 

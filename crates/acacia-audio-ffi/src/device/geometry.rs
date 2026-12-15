@@ -4,7 +4,7 @@ use crate::ffi_types::FfiAudioGeometryOcclusionOptions;
 use acacia_audio_core::VoiceId;
 use acacia_audio_device::AudioState;
 use acacia_audio_spatial::geometry::GeometryOcclusionOptions;
-use acacia_scripting_core::abi::{ArgError, In, Out};
+use acacia_ffi_abi::{ArgError, In, Out};
 use acacia_scripting_core::error_buffer::report;
 use acacia_scripting_core::{StatusCode, ffi::access::read_resource};
 
@@ -15,7 +15,7 @@ pub extern "C" fn acacia_audio_voice_set_geometry_occlusion(
     voice: u32,
     options: In<'_, FfiAudioGeometryOcclusionOptions>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         with_audio_state_mut(|audio| {
             let options = options.copied().map(GeometryOcclusionOptions::from_ffi).transpose()?;
             audio.set_geometry_occlusion(VoiceId(voice), options)
@@ -34,7 +34,7 @@ pub extern "C" fn acacia_audio_voice_get_geometry_occlusion(
     blocked: Out<'_, u8>,
     present: Out<'_, u8>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         for (name, null) in [
             ("options", options.is_null()),
             ("status", status.is_null()),

@@ -6,11 +6,11 @@ use super::common::{
 #[cfg(feature = "input-maps")]
 use super::user_access::read_user;
 use crate::ffi_types::FfiControlValue;
+use acacia_ffi_abi::Out;
+#[cfg(feature = "input-maps")]
+use acacia_ffi_abi::{ArgError, copy_exact, query_out_slice};
 #[cfg(feature = "input-maps")]
 use acacia_input::ActionValue;
-use acacia_scripting_core::abi::Out;
-#[cfg(feature = "input-maps")]
-use acacia_scripting_core::abi::{ArgError, copy_exact, query_out_slice};
 #[cfg(feature = "input-maps")]
 use acacia_scripting_core::error_buffer::set_last_error;
 #[cfg(feature = "input-maps")]
@@ -20,7 +20,7 @@ use acacia_scripting_core::{FfiBool, FfiVec2, StatusCode};
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_is_pressed(user_index: i32, action_id: u64) -> FfiBool {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         crate::with_input_maps!((user_index, action_id), FfiBool::FALSE, {
             read_user(user_index, |_, user| {
                 FfiBool::from(action_id_from_ffi(action_id).is_some_and(|action| user.intent_log.is_pressed(action)))
@@ -33,7 +33,7 @@ pub extern "C" fn acacia_input_is_pressed(user_index: i32, action_id: u64) -> Ff
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_was_pressed(user_index: i32, action_id: u64) -> FfiBool {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         crate::with_input_maps!((user_index, action_id), FfiBool::FALSE, {
             read_user(user_index, |input, user| {
                 FfiBool::from(
@@ -49,7 +49,7 @@ pub extern "C" fn acacia_input_was_pressed(user_index: i32, action_id: u64) -> F
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_was_released(user_index: i32, action_id: u64) -> FfiBool {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         crate::with_input_maps!((user_index, action_id), FfiBool::FALSE, {
             read_user(user_index, |input, user| {
                 FfiBool::from(
@@ -65,7 +65,7 @@ pub extern "C" fn acacia_input_was_released(user_index: i32, action_id: u64) -> 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_was_performed(user_index: i32, action_id: u64) -> FfiBool {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         crate::with_input_maps!((user_index, action_id), FfiBool::FALSE, {
             read_user(user_index, |input, user| {
                 FfiBool::from(
@@ -81,7 +81,7 @@ pub extern "C" fn acacia_input_was_performed(user_index: i32, action_id: u64) ->
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_get_value(user_index: i32, action_id: u64, out_value: Out<'_, f32>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         crate::with_input_maps!((user_index, action_id, out_value), StatusCode::Unsupported, {
             if out_value.is_null() {
                 return report("out_value", ArgError::Null { len: None });
@@ -102,7 +102,7 @@ pub extern "C" fn acacia_input_get_value(user_index: i32, action_id: u64, out_va
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_get_value_bool(user_index: i32, action_id: u64) -> FfiBool {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         crate::with_input_maps!((user_index, action_id), FfiBool::FALSE, {
             read_user(user_index, |_, user| {
                 FfiBool::from(
@@ -121,7 +121,7 @@ pub extern "C" fn acacia_input_get_value_vec2(
     action_id: u64,
     out_value: Out<'_, FfiVec2>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         crate::with_input_maps!((user_index, action_id, out_value), StatusCode::Unsupported, {
             if out_value.is_null() {
                 return report("out_value", ArgError::Null { len: None });
@@ -147,7 +147,7 @@ pub extern "C" fn acacia_input_get_value_tagged(
     action_id: u64,
     out_value: Out<'_, FfiControlValue>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         crate::with_input_maps!((user_index, action_id, out_value), StatusCode::Unsupported, {
             if out_value.is_null() {
                 return report("out_value", ArgError::Null { len: None });
@@ -182,7 +182,7 @@ pub unsafe extern "C" fn acacia_input_get_value_custom(
     out_capacity: i32,
     out_required: Out<'_, i32>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         crate::with_input_maps!(
             (
                 user_index,

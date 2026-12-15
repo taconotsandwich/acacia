@@ -1,5 +1,5 @@
 use crate::ffi_types::FfiBehaviorState;
-use acacia_scripting_core::abi::{ArgError, Out};
+use acacia_ffi_abi::{ArgError, Out};
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
 
 use super::access::{owner, with_instance};
@@ -14,7 +14,7 @@ pub extern "C" fn acacia_behavior_get_state(
     handle: u64,
     out_state: Out<'_, FfiBehaviorState>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_state.is_null() {
             return report("out_state", ArgError::Null { len: None });
         }

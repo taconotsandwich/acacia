@@ -1,5 +1,5 @@
 use super::query_tiles::{collect_active_tile_data, collect_active_tile_data_with_splat};
-use acacia_scripting_core::abi::{ArgError, Out, copy_truncating, out_slice};
+use acacia_ffi_abi::{ArgError, Out, copy_truncating, out_slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::read_world as with_world;
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
@@ -27,7 +27,7 @@ pub extern "C" fn acacia_terrain3d_try_sample_height(
     world_z: f32,
     out_height: Out<'_, f32>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_height.is_null() {
             return report("out_height", ArgError::Null { len: None });
         }
@@ -87,7 +87,7 @@ pub extern "C" fn acacia_terrain3d_try_sample_height(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_terrain3d_is_hole(entity: FfiEntity, world_x: f32, world_z: f32) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         with_world(|world| {
             let e = acacia_core::Entity::from(entity);
             if !world.is_alive(e) {
@@ -141,7 +141,7 @@ pub extern "C" fn acacia_terrain3d_sample_normal(
     out_ny: Out<'_, f32>,
     out_nz: Out<'_, f32>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_nx.is_null() {
             return report("out_nx", ArgError::Null { len: None });
         }
@@ -243,7 +243,7 @@ pub unsafe extern "C" fn acacia_terrain3d_sample_splat(
     out_weights: *mut f32,
     max_weights: i32,
 ) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: C# passes `out_weights` writable for `max_weights` floats, or
         // null with a zero `max_weights` to probe the layer count.
         let out_weights = match unsafe { out_slice(out_weights, max_weights) } {

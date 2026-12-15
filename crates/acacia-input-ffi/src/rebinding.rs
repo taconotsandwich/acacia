@@ -4,12 +4,12 @@ use super::bindings::{empty_key, encode, resolve};
 use super::names::{intern, name};
 use crate::ffi_types::{FfiInputBindingKey, FfiInputRebindState};
 #[cfg(feature = "input-maps")]
+use acacia_ffi_abi::{ArgError, required};
+use acacia_ffi_abi::{In, Out};
+#[cfg(feature = "input-maps")]
 use acacia_input::rebind::RebindStatus;
 #[cfg(feature = "input-maps")]
 use acacia_input::{InputConflictPolicy, InputRebind, InputRebindOptions, InputResource};
-#[cfg(feature = "input-maps")]
-use acacia_scripting_core::abi::{ArgError, required};
-use acacia_scripting_core::abi::{In, Out};
 #[cfg(feature = "input-maps")]
 use acacia_scripting_core::error_buffer::set_last_error;
 #[cfg(feature = "input-maps")]
@@ -25,7 +25,7 @@ pub extern "C" fn acacia_input_rebind_start(
     timeout: f64,
     conflicts: u8,
 ) -> u64 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         crate::with_input_maps!((key, cancel_path, timeout, conflicts), 0, {
             let key = match required(key) {
                 Ok(key) => key,
@@ -84,7 +84,7 @@ pub extern "C" fn acacia_input_rebind_get_state(
     handle: u64,
     out_state: Out<'_, FfiInputRebindState>,
 ) -> u8 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         crate::with_input_maps!((user_index, handle, out_state), 0, {
             if out_state.is_null() {
                 report("out_state", ArgError::Null { len: None });
@@ -120,7 +120,7 @@ pub extern "C" fn acacia_input_rebind_get_state(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_rebind_cancel(user_index: i32, handle: u64) -> u8 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         crate::with_input_maps!((user_index, handle), 0, {
             super::user_access::write_user(user_index, |input, user| {
                 u8::from(input.cancel_rebind(InputRebind::from_raw(user, handle)))

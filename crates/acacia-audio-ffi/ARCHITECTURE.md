@@ -102,10 +102,9 @@ or `invalid`, which set the last error and return the status.
   `acacia-audio-event`, `acacia-audio-plugin-api`; `acacia-audio`
   (test features).
 - Engine: `acacia-binary`, `acacia-core`, `acacia-ecs`, `acacia-events`,
-  `acacia-loader`, `acacia-scripting-core` (`managed`),
-  `acacia-scripting-ffi`, `acacia-ffi-abi` (Windows MSVC);
-  `wasm-bindgen`, `wasm-bindgen-futures` and `web-sys`
-  (wasm32-unknown-unknown); `glam`, `serde`, `serde_json`.
+  `acacia-ffi-abi`, `acacia-loader`, `acacia-scripting-core` (`managed`),
+  `acacia-scripting-ffi`; `wasm-bindgen`, `wasm-bindgen-futures` and
+  `web-sys` (wasm32-unknown-unknown); `glam`, `serde`, `serde_json`.
 - Dependents: `acacia-script-cs` (its `acacia-audio` feature) and the
   `crates/acacia-audio/tests/fixtures/web-input` fixture.
 

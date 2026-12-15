@@ -6,8 +6,8 @@ use crate::value;
 use acacia_audio_clock::AudioEffect;
 use acacia_audio_core::{AudioError, BusId, VoiceId};
 use acacia_audio_effects::{dsp::AudioEffectConfig, dsp::AudioEffectKind};
+use acacia_ffi_abi::{self as abi, Out};
 use acacia_scripting_core::StatusCode;
-use acacia_scripting_core::abi::{self, Out};
 
 pub mod voice;
 pub use voice::{acacia_audio_voice_add_effect, acacia_audio_voice_get_effect, acacia_audio_voice_get_effect_count};
@@ -35,7 +35,7 @@ pub use parameters::{
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_bus_add_effect(bus: u32, kind: u8, out: Out<'_, FfiAudioEffectHandle>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let out = match value::output(out) {
             Ok(out) => out,
             Err(status) => return status,
@@ -51,7 +51,7 @@ pub extern "C" fn acacia_audio_bus_add_effect(bus: u32, kind: u8, out: Out<'_, F
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_bus_get_effect(bus: u32, slot: u32, out: Out<'_, FfiAudioEffectHandle>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let result = mixer::read(|mixer| {
             mixer
                 .effect_handle(BusId(bus), slot as usize)
@@ -65,7 +65,7 @@ pub extern "C" fn acacia_audio_bus_get_effect(bus: u32, slot: u32, out: Out<'_, 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_effect_get_position(effect: FfiAudioEffectHandle) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         with_effect!(effect, read, |owner| owner
             .effect_position(AudioEffect::from_ffi(effect)?)
             .map(|position| position as i32)
@@ -77,7 +77,7 @@ pub extern "C" fn acacia_audio_effect_get_position(effect: FfiAudioEffectHandle)
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_effect_move(effect: FfiAudioEffectHandle, position: u32) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         with_effect!(effect, mutate, |owner| owner
             .move_effect(AudioEffect::from_ffi(effect)?, position as usize))
     })
@@ -86,7 +86,7 @@ pub extern "C" fn acacia_audio_effect_move(effect: FfiAudioEffectHandle, positio
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_effect_remove(effect: FfiAudioEffectHandle) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         with_effect!(effect, mutate, |mixer| mixer
             .remove_effect(AudioEffect::from_ffi(effect)?))
     })
@@ -95,7 +95,7 @@ pub extern "C" fn acacia_audio_effect_remove(effect: FfiAudioEffectHandle) -> St
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_effect_set_param(effect: FfiAudioEffectHandle, index: u32, value: f32) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         with_effect!(effect, mutate, |mixer| mixer.set_effect_param(
             AudioEffect::from_ffi(effect)?,
             index as usize,
@@ -107,7 +107,7 @@ pub extern "C" fn acacia_audio_effect_set_param(effect: FfiAudioEffectHandle, in
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_effect_get_param(effect: FfiAudioEffectHandle, index: u32) -> f32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         with_effect!(effect, read, |mixer| {
             mixer
                 .effect_param(AudioEffect::from_ffi(effect)?, index as usize)
@@ -121,7 +121,7 @@ pub extern "C" fn acacia_audio_effect_get_param(effect: FfiAudioEffectHandle, in
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_effect_set_bypass(effect: FfiAudioEffectHandle, bypass: u8) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if bypass > 1 {
             return value::invalid("effect bypass must be 0 or 1");
         }
@@ -133,7 +133,7 @@ pub extern "C" fn acacia_audio_effect_set_bypass(effect: FfiAudioEffectHandle, b
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_effect_get_bypass(effect: FfiAudioEffectHandle) -> u8 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         with_effect!(effect, read, |mixer| {
             mixer
                 .effect(AudioEffect::from_ffi(effect)?)
@@ -147,7 +147,7 @@ pub extern "C" fn acacia_audio_effect_get_bypass(effect: FfiAudioEffectHandle) -
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_bus_get_effect_count(bus: u32) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         mixer::read(|mixer| mixer.effect_count(BusId(bus)).map(|count| count as i32)).unwrap_or(-1)
     })
 }
@@ -155,7 +155,7 @@ pub extern "C" fn acacia_audio_bus_get_effect_count(bus: u32) -> i32 {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_effect_get_kind(effect: FfiAudioEffectHandle) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         with_effect!(effect, read, |mixer| {
             mixer
                 .effect_kind(AudioEffect::from_ffi(effect)?)
@@ -172,7 +172,7 @@ pub extern "C" fn acacia_audio_effect_set_impulse_response(
     effect: FfiAudioEffectHandle,
     clip_handle: u64,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let clip = match super::resolve_audio_clip_handle(clip_handle) {
             Ok(clip) => clip,
             Err(status) => return status,
@@ -185,7 +185,7 @@ pub extern "C" fn acacia_audio_effect_set_impulse_response(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_effect_get_load_state(effect: FfiAudioEffectHandle) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         with_effect!(effect, read, |mixer| {
             let effect = mixer
                 .effect(AudioEffect::from_ffi(effect)?)
@@ -210,7 +210,7 @@ pub unsafe extern "C" fn acacia_audio_effect_get_error(
     out: *mut u8,
     capacity: i32,
 ) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         with_effect!(effect, read, |mixer| {
             let effect = mixer
                 .effect(AudioEffect::from_ffi(effect)?)
@@ -232,7 +232,7 @@ pub unsafe extern "C" fn acacia_audio_effect_get_error(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_effect_reset_cost(effect: FfiAudioEffectHandle) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         with_effect!(effect, read, |owner| owner
             .reset_effect_cost(AudioEffect::from_ffi(effect)?))
         .map_or_else(|status| status, |()| StatusCode::Ok)
@@ -246,7 +246,7 @@ pub extern "C" fn acacia_audio_effect_get_cost(
     effect: FfiAudioEffectHandle,
     out: Out<'_, FfiAudioCpuCost>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let result = with_effect!(effect, read, |mixer| {
             let cost = mixer
                 .effect_cost(AudioEffect::from_ffi(effect)?)
@@ -269,7 +269,7 @@ pub extern "C" fn acacia_audio_effect_get_latency_frames(
     effect: FfiAudioEffectHandle,
     out: Out<'_, u64>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let result = with_effect!(effect, read, |owner| owner
             .effect_latency_frames(AudioEffect::from_ffi(effect)?)
             .map(|frames| frames as u64)
@@ -282,7 +282,7 @@ pub extern "C" fn acacia_audio_effect_get_latency_frames(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_bus_get_effect_latency_frames(bus: u32, out: Out<'_, u64>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let result = mixer::read(|mixer| {
             mixer
                 .bus_effect_latency_frames(BusId(bus))
@@ -297,7 +297,7 @@ pub extern "C" fn acacia_audio_bus_get_effect_latency_frames(bus: u32, out: Out<
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_get_effect_latency_frames(voice: u32, out: Out<'_, u64>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let result = voice::read(|state| {
             state
                 .voice_effect_latency_frames(VoiceId(voice))

@@ -9,7 +9,7 @@ use super::{
     acacia_net_standalone_destroy,
 };
 use crate::QuicLocalDevelopmentIdentity;
-use acacia_scripting_core::abi::Out;
+use acacia_ffi_abi::Out;
 
 extern "C" fn accept_validator(_context: usize, _ticket_ptr: *const u8, _ticket_len: i32) -> u8 {
     1

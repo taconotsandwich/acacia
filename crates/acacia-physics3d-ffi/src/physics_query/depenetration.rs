@@ -1,6 +1,6 @@
+use acacia_ffi_abi::{ArgError, Out};
 use acacia_physics3d::PhysicsWorld3D;
 use acacia_physics3d::queries::QueryShape3D;
-use acacia_scripting_core::abi::{ArgError, Out};
 use acacia_scripting_core::ffi::validation::{
     invalid_arg, require_finite_vec3, require_non_negative, require_non_zero_quat, require_positive,
     require_positive_vec3,
@@ -44,7 +44,7 @@ pub extern "C" fn acacia_physics3d_depenetration(
     query: FfiPhysicsQueryFfi,
     out_push: Out<'_, FfiVec3>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_push.is_null() {
             return report("out_push", ArgError::Null { len: None });
         }

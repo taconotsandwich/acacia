@@ -1,7 +1,7 @@
 use crate::overlays::PendingDecal;
 use acacia_core::AssetId;
+use acacia_ffi_abi::{In, Out, required};
 use acacia_render3d::{Decal, DecalChannels};
-use acacia_scripting_core::abi::{In, Out, required};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_overlaid_or_component, write_overlaid_or_enqueue};
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
@@ -71,7 +71,7 @@ fn ffi_from_pending_decal(pending: &PendingDecal) -> FfiDecal {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_decal_get(entity: FfiEntity, out: Out<'_, FfiDecal>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         read_overlaid_or_component::<Decal, _, PendingDecal>(
             entity,
             "acacia.decal",
@@ -86,7 +86,7 @@ pub extern "C" fn acacia_decal_get(entity: FfiEntity, out: Out<'_, FfiDecal>) ->
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_decal_set(entity: FfiEntity, data: In<'_, FfiDecal>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let ffi_decal = match required(data) {
             Ok(data) => *data,
             Err(err) => return report("data", err),

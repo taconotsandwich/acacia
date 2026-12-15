@@ -1,6 +1,6 @@
 //! Shared FFI integration test helpers enabled via the `test-support` feature.
 
-use acacia_scripting_core::abi::Out;
+use acacia_ffi_abi::Out;
 use acacia_scripting_core::{FfiEntity, StatusCode};
 
 /// One export output that starts initialized, so a test can read it back

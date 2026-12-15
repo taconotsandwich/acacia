@@ -1,12 +1,12 @@
 use acacia_core::Entity;
 use acacia_ecs::Transform3D;
+use acacia_ffi_abi::{Out, copy_truncating, query_out_slice};
 use acacia_navigation_ffi::query::{
     agent_move, agent_mutate, agent_set_destination, read_agent_bool, read_agent_f32, read_agent_option,
     read_agent_out, read_agent_path,
 };
 use acacia_navigation_ffi::status::{ERROR_INVALID_ARG, ERROR_NO_WORLD, TRUNCATED};
 use acacia_navigation3d::NavMeshAgent3D;
-use acacia_scripting_core::abi::{Out, copy_truncating, query_out_slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::read_world as with_world;
 use acacia_scripting_core::{FfiEntity, FfiVec3, StatusCode, report};
@@ -41,7 +41,7 @@ pub struct FfiOffMeshLinkData {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_agent3d_set_destination(entity: FfiEntity, target: FfiVec3) -> u8 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         agent_set_destination::<NavMeshAgent3D>(entity, MISSING_AGENT, |agent| {
             agent.set_destination(vec3_from_ffi(target))
         })
@@ -52,16 +52,14 @@ pub extern "C" fn acacia_nav_agent3d_set_destination(entity: FfiEntity, target: 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_agent3d_reset_path(entity: FfiEntity) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
-        agent_mutate::<NavMeshAgent3D>(entity, MISSING_AGENT, NavMeshAgent3D::reset_path)
-    })
+    acacia_ffi_abi::guard(|| agent_mutate::<NavMeshAgent3D>(entity, MISSING_AGENT, NavMeshAgent3D::reset_path))
 }
 
 /// Move the entity by a relative offset without touching its destination or cached path.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_agent3d_move_by(entity: FfiEntity, offset: FfiVec3) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let off = vec3_from_ffi(offset);
         agent_move::<NavMeshAgent3D, Transform3D>(entity, MISSING_AGENT, "entity has no Transform3D", |local| {
             local.position += off;
@@ -73,7 +71,7 @@ pub extern "C" fn acacia_nav_agent3d_move_by(entity: FfiEntity, offset: FfiVec3)
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_agent3d_warp(entity: FfiEntity, position: FfiVec3) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         agent_mutate::<NavMeshAgent3D>(entity, MISSING_AGENT, |agent| agent.warp(vec3_from_ffi(position)))
     })
 }
@@ -82,7 +80,7 @@ pub extern "C" fn acacia_nav_agent3d_warp(entity: FfiEntity, position: FfiVec3) 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_agent3d_complete_off_mesh_link(entity: FfiEntity) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         agent_mutate::<NavMeshAgent3D>(entity, MISSING_AGENT, NavMeshAgent3D::complete_off_mesh_link)
     })
 }
@@ -91,7 +89,7 @@ pub extern "C" fn acacia_nav_agent3d_complete_off_mesh_link(entity: FfiEntity) -
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_agent3d_get_velocity(entity: FfiEntity, out: Out<'_, FfiVec3>) -> u8 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         read_agent_out::<NavMeshAgent3D, _>(entity, out, MISSING_AGENT, |agent| vec3_to_ffi(agent.velocity()))
     })
 }
@@ -100,7 +98,7 @@ pub extern "C" fn acacia_nav_agent3d_get_velocity(entity: FfiEntity, out: Out<'_
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_agent3d_get_desired_velocity(entity: FfiEntity, out: Out<'_, FfiVec3>) -> u8 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         read_agent_out::<NavMeshAgent3D, _>(entity, out, MISSING_AGENT, |agent| {
             vec3_to_ffi(agent.desired_velocity())
         })
@@ -111,25 +109,21 @@ pub extern "C" fn acacia_nav_agent3d_get_desired_velocity(entity: FfiEntity, out
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_agent3d_has_path(entity: FfiEntity) -> u8 {
-    acacia_scripting_core::abi::guard(|| {
-        read_agent_bool::<NavMeshAgent3D>(entity, MISSING_AGENT, NavMeshAgent3D::has_path)
-    })
+    acacia_ffi_abi::guard(|| read_agent_bool::<NavMeshAgent3D>(entity, MISSING_AGENT, NavMeshAgent3D::has_path))
 }
 
 /// Whether the entity's NavMeshAgent3D has an active destination but no path computed yet.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_agent3d_path_pending(entity: FfiEntity) -> u8 {
-    acacia_scripting_core::abi::guard(|| {
-        read_agent_bool::<NavMeshAgent3D>(entity, MISSING_AGENT, NavMeshAgent3D::path_pending)
-    })
+    acacia_ffi_abi::guard(|| read_agent_bool::<NavMeshAgent3D>(entity, MISSING_AGENT, NavMeshAgent3D::path_pending))
 }
 
 /// Whether the entity's NavMeshAgent3D is currently paused at an off-mesh link.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_agent3d_is_on_off_mesh_link(entity: FfiEntity) -> u8 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         read_agent_bool::<NavMeshAgent3D>(entity, MISSING_AGENT, NavMeshAgent3D::is_on_off_mesh_link)
     })
 }
@@ -141,7 +135,7 @@ pub extern "C" fn acacia_nav_agent3d_get_current_off_mesh_link(
     entity: FfiEntity,
     out_data: Out<'_, FfiOffMeshLinkData>,
 ) -> u8 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         read_agent_option::<NavMeshAgent3D, _>(entity, out_data, "out_data", MISSING_AGENT, |agent| {
             agent.current_off_mesh_link().map(|link| FfiOffMeshLinkData {
                 start: vec3_to_ffi(link.start),
@@ -170,7 +164,7 @@ pub unsafe extern "C" fn acacia_nav_agent3d_get_current_off_mesh_link_tag(
     out_tag: *mut u8,
     out_capacity: u32,
 ) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: C# passes `out_tag` as `out_capacity` writable bytes, or null.
         let out_tag = match unsafe { query_out_slice(out_tag, out_capacity) } {
             Ok(out) => out,
@@ -208,7 +202,7 @@ pub unsafe extern "C" fn acacia_nav_agent3d_get_current_off_mesh_link_tag(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_agent3d_has_reached(entity: FfiEntity) -> u8 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         read_agent_bool::<NavMeshAgent3D>(entity, MISSING_AGENT, NavMeshAgent3D::has_reached_destination)
     })
 }
@@ -217,7 +211,7 @@ pub extern "C" fn acacia_nav_agent3d_has_reached(entity: FfiEntity) -> u8 {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_agent3d_get_destination(entity: FfiEntity, out: Out<'_, FfiVec3>) -> u8 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         read_agent_option::<NavMeshAgent3D, _>(entity, out, "out", MISSING_AGENT, |agent| {
             agent.destination().map(vec3_to_ffi)
         })
@@ -228,7 +222,7 @@ pub extern "C" fn acacia_nav_agent3d_get_destination(entity: FfiEntity, out: Out
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_agent3d_get_path_generation(entity: FfiEntity, out: Out<'_, u32>) -> u8 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         read_agent_out::<NavMeshAgent3D, _>(entity, out, MISSING_AGENT, NavMeshAgent3D::path_generation)
     })
 }
@@ -237,7 +231,7 @@ pub extern "C" fn acacia_nav_agent3d_get_path_generation(entity: FfiEntity, out:
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_agent3d_get_last_tiled_generation(entity: FfiEntity, out: Out<'_, u64>) -> u8 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         read_agent_out::<NavMeshAgent3D, _>(entity, out, MISSING_AGENT, NavMeshAgent3D::last_tiled_generation)
     })
 }
@@ -246,7 +240,7 @@ pub extern "C" fn acacia_nav_agent3d_get_last_tiled_generation(entity: FfiEntity
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_agent3d_remaining_distance(entity: FfiEntity) -> f32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         read_agent_f32::<NavMeshAgent3D>(entity, MISSING_AGENT, NavMeshAgent3D::remaining_distance)
     })
 }
@@ -267,7 +261,7 @@ pub unsafe extern "C" fn acacia_nav_agent3d_get_path(
     out_is_complete: Out<'_, u8>,
     out_total_length: Out<'_, f32>,
 ) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: caller ensures `out_waypoints` addresses `out_capacity` writable slots, or is null.
         unsafe {
             read_agent_path::<NavMeshAgent3D, _, _>(

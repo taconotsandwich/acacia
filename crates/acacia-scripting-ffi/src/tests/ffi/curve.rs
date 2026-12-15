@@ -1,5 +1,5 @@
 use super::*;
-use acacia_scripting_core::abi::out_value;
+use acacia_ffi_abi::out_value;
 
 /// `ValueShape::Float` on the wire.
 const FLOAT_SHAPE: u8 = 2;

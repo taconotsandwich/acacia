@@ -1,6 +1,6 @@
 use super::asset_failed;
+use acacia_ffi_abi::{ArgError, Out, copy_truncating, query_out_slice};
 use acacia_scripting_core::StatusCode;
-use acacia_scripting_core::abi::{ArgError, Out, copy_truncating, query_out_slice};
 use acacia_scripting_core::assets::{binary_asset, binary_asset_len, text_asset};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::report;
@@ -21,7 +21,7 @@ pub fn loaded_asset_info<T: 'static>(handle: u64) -> Option<T> {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_binary_asset_len(handle: u64) -> i32 {
-    acacia_scripting_core::abi::guard(|| match binary_asset_len(handle) {
+    acacia_ffi_abi::guard(|| match binary_asset_len(handle) {
         Ok(len) => len as i32,
         Err(error) => {
             asset_failed(error.into());
@@ -41,7 +41,7 @@ pub extern "C" fn acacia_binary_asset_len(handle: u64) -> i32 {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_binary_asset_bytes(handle: u64, out_ptr: *mut u8, out_len: i32) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: C# passes `out_ptr` as `out_len` writable bytes, or null to query the length.
         let out = match unsafe { query_out_slice(out_ptr, out_len) } {
             Ok(out) => out,
@@ -71,7 +71,7 @@ pub unsafe extern "C" fn acacia_binary_asset_bytes(handle: u64, out_ptr: *mut u8
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_text_asset_text(handle: u64, out_ptr: *mut u8, out_len: i32) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let asset = match text_asset(handle) {
             Ok(asset) => asset,
             Err(error) => {
@@ -96,7 +96,7 @@ pub unsafe extern "C" fn acacia_text_asset_text(handle: u64, out_ptr: *mut u8, o
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_texture_asset_width(handle: u64) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         loaded_asset_info::<TextureInfo>(handle)
             .map(|asset| asset.width as i32)
             .unwrap_or_else(|| {
@@ -110,7 +110,7 @@ pub extern "C" fn acacia_texture_asset_width(handle: u64) -> i32 {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_texture_asset_height(handle: u64) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         loaded_asset_info::<TextureInfo>(handle)
             .map(|asset| asset.height as i32)
             .unwrap_or_else(|| {
@@ -124,7 +124,7 @@ pub extern "C" fn acacia_texture_asset_height(handle: u64) -> i32 {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_texture_asset_format(handle: u64) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         loaded_asset_info::<TextureInfo>(handle)
             .map(|asset| asset.format)
             .unwrap_or_else(|| {
@@ -138,7 +138,7 @@ pub extern "C" fn acacia_texture_asset_format(handle: u64) -> i32 {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_texture_asset_mip_count(handle: u64) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         loaded_asset_info::<TextureInfo>(handle)
             .map(|asset| asset.mip_count as i32)
             .unwrap_or_else(|| {
@@ -152,7 +152,7 @@ pub extern "C" fn acacia_texture_asset_mip_count(handle: u64) -> i32 {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_mesh_asset_vertex_count(handle: u64) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         loaded_asset_info::<MeshInfo>(handle)
             .map(|asset| asset.vertex_count as i32)
             .unwrap_or_else(|| {
@@ -166,7 +166,7 @@ pub extern "C" fn acacia_mesh_asset_vertex_count(handle: u64) -> i32 {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_mesh_asset_index_count(handle: u64) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         loaded_asset_info::<MeshInfo>(handle)
             .map(|asset| asset.index_count as i32)
             .unwrap_or_else(|| {
@@ -180,7 +180,7 @@ pub extern "C" fn acacia_mesh_asset_index_count(handle: u64) -> i32 {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_mesh_asset_bounds(handle: u64, out_ptr: Out<'_, [f32; 6]>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_ptr.is_null() {
             return report("out_ptr", ArgError::Null { len: None });
         }
@@ -198,7 +198,7 @@ pub extern "C" fn acacia_mesh_asset_bounds(handle: u64, out_ptr: Out<'_, [f32; 6
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_clip_duration(handle: u64) -> f64 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         loaded_asset_info::<AudioClipInfo>(handle)
             .map(|asset| asset.duration)
             .unwrap_or_else(|| {
@@ -211,7 +211,7 @@ pub extern "C" fn acacia_audio_clip_duration(handle: u64) -> f64 {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_clip_channels(handle: u64) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         loaded_asset_info::<AudioClipInfo>(handle)
             .map(|asset| asset.channels as i32)
             .unwrap_or_else(|| {
@@ -224,7 +224,7 @@ pub extern "C" fn acacia_audio_clip_channels(handle: u64) -> i32 {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_clip_sample_rate(handle: u64) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         loaded_asset_info::<AudioClipInfo>(handle)
             .map(|asset| asset.sample_rate as i32)
             .unwrap_or_else(|| {
@@ -237,7 +237,7 @@ pub extern "C" fn acacia_audio_clip_sample_rate(handle: u64) -> i32 {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_clip_load_type(handle: u64) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         loaded_asset_info::<AudioClipInfo>(handle)
             .map(|asset| asset.load_type)
             .unwrap_or_else(|| {
@@ -251,7 +251,7 @@ pub extern "C" fn acacia_audio_clip_load_type(handle: u64) -> i32 {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_material_asset_base_color(handle: u64, out_ptr: Out<'_, [f32; 4]>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_ptr.is_null() {
             return report("out_ptr", ArgError::Null { len: None });
         }
@@ -273,7 +273,7 @@ pub extern "C" fn acacia_material_asset_base_color(handle: u64, out_ptr: Out<'_,
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_material_asset_metallic(handle: u64) -> f32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         loaded_asset_info::<MaterialInfo>(handle)
             .map(|asset| asset.metallic)
             .unwrap_or_else(|| {
@@ -286,7 +286,7 @@ pub extern "C" fn acacia_material_asset_metallic(handle: u64) -> f32 {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_material_asset_roughness(handle: u64) -> f32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         loaded_asset_info::<MaterialInfo>(handle)
             .map(|asset| asset.roughness)
             .unwrap_or_else(|| {
@@ -303,7 +303,7 @@ pub extern "C" fn acacia_material_asset_roughness(handle: u64) -> f32 {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_material_diffusion_profile_values(handle: u64, out_ptr: Out<'_, [f32; 10]>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_ptr.is_null() {
             return report("out_ptr", ArgError::Null { len: None });
         }
@@ -321,7 +321,7 @@ pub extern "C" fn acacia_material_diffusion_profile_values(handle: u64, out_ptr:
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_animation_clip_duration(handle: u64) -> f32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         loaded_asset_info::<AnimationClipInfo>(handle)
             .map(|asset| asset.duration)
             .unwrap_or_else(|| {
@@ -334,7 +334,7 @@ pub extern "C" fn acacia_animation_clip_duration(handle: u64) -> f32 {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_animation_clip_sample_rate(handle: u64) -> f32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         loaded_asset_info::<AnimationClipInfo>(handle)
             .map(|asset| asset.sample_rate)
             .unwrap_or_else(|| {
@@ -347,7 +347,7 @@ pub extern "C" fn acacia_animation_clip_sample_rate(handle: u64) -> f32 {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_animation_clip_track_count(handle: u64) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         loaded_asset_info::<AnimationClipInfo>(handle)
             .map(|asset| asset.track_count as i32)
             .unwrap_or_else(|| {

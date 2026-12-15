@@ -1,5 +1,5 @@
+use acacia_ffi_abi::slice;
 use acacia_physics3d::Collider3D;
-use acacia_scripting_core::abi::slice;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::script_commands;
@@ -24,7 +24,7 @@ pub unsafe extern "C" fn acacia_mesh_collider_set(
     indices_ptr: *const u32,
     triangle_count: i32,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // C# passes null for an empty array, so an empty mesh is refused here
         // rather than as a null pointer.
         if vertex_count == 0 || triangle_count == 0 {
@@ -108,7 +108,7 @@ pub unsafe extern "C" fn acacia_heightfield_collider_set(
     scale_y: f32,
     scale_z: f32,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if rows < 0 || cols < 0 {
             set_last_error("negative dimension");
             return StatusCode::InvalidArgument;

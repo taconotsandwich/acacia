@@ -16,10 +16,10 @@
 //! `API_SOURCE_DIRS`. The crate's domain FFI table names every export here.
 
 use acacia_core::AssetId;
+use acacia_ffi_abi::{IdIn, required};
 use acacia_loader::AssetServer;
 use acacia_render2d::SpriteRenderer;
 use acacia_render2d::sprite_asset::Sprite;
-use acacia_scripting_core::abi::{IdIn, required};
 use acacia_scripting_core::error_buffer::{report, set_last_error};
 use acacia_scripting_core::{FfiBool, StatusCode};
 

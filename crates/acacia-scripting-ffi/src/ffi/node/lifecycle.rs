@@ -1,4 +1,4 @@
-use acacia_scripting_core::abi::{query_out_slice, slice};
+use acacia_ffi_abi::{query_out_slice, slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::report;
@@ -45,7 +45,7 @@ fn destroy_runtime_node(world: &mut acacia_ecs::World, entity: acacia_core::Enti
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_node_destroy(entity: FfiEntity) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         CommandStatusScope::capture(|| {
             match with_world_mut(|world| {
                 let entity = acacia_core::Entity::from(entity);
@@ -87,7 +87,7 @@ pub unsafe extern "C" fn acacia_node_destroy_batch(
     statuses: *mut StatusCode,
     count: usize,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if count == 0 {
             return StatusCode::Ok;
         }
@@ -146,7 +146,7 @@ pub unsafe extern "C" fn acacia_node_destroy_batch(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_node_destroy_deferred(entity: FfiEntity, delay_seconds: f32) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if !delay_seconds.is_finite() || delay_seconds < 0.0 {
             set_last_error("destroy delay must be finite and non-negative");
             return StatusCode::InvalidArgument;

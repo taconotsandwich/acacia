@@ -10,15 +10,13 @@ default = []
 test-support = []
 
 [dependencies]
+acacia-ffi-abi = { path = "../acacia-ffi-abi" }
 acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["std", "managed"] }
 acacia-script-fields = { path = "../acacia-script-fields", default-features = false, features = ["std", "managed"] }
 acacia-scripting-ffi = { path = "../acacia-scripting-ffi", default-features = false }
 acacia-behavior = { path = "../acacia-behavior" }
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std"] }
-
-[target.'cfg(all(windows, target_env = "msvc"))'.dependencies]
-acacia-ffi-abi = { path = "../acacia-ffi-abi" }
 
 [lints]
 workspace = true

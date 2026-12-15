@@ -1,4 +1,4 @@
-use acacia_scripting_core::abi::{ArgError, Out};
+use acacia_ffi_abi::{ArgError, Out};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::read_world as with_world;
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
@@ -16,7 +16,7 @@ use super::{
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_component_exists(entity: FfiEntity, kind: u32) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         match with_world(|world| {
             let e = acacia_core::Entity::from(entity);
             if !world.is_alive(e) {
@@ -55,7 +55,7 @@ pub extern "C" fn acacia_component_exists(entity: FfiEntity, kind: u32) -> Statu
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_component_first(entity: FfiEntity, category: u32, out_kind: Out<'_, u32>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_kind.is_null() {
             return report("out_kind", ArgError::Null { len: None });
         }
@@ -93,7 +93,7 @@ pub extern "C" fn acacia_component_first(entity: FfiEntity, category: u32, out_k
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_component_count(entity: FfiEntity, category: u32, out_count: Out<'_, u32>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_count.is_null() {
             return report("out_count", ArgError::Null { len: None });
         }
@@ -132,7 +132,7 @@ pub extern "C" fn acacia_component_at(
     index: u32,
     out_kind: Out<'_, u32>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_kind.is_null() {
             return report("out_kind", ArgError::Null { len: None });
         }

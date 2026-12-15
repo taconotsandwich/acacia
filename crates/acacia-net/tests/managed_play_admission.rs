@@ -5,6 +5,8 @@ use std::sync::Mutex;
 use std::time::Duration;
 
 use acacia_app::App;
+#[cfg(feature = "ffi-quic")]
+use acacia_ffi_abi::Out;
 use acacia_net::core::transport::loopback::LoopbackFabric;
 #[cfg(feature = "ffi-quic")]
 use acacia_net::ffi::{
@@ -12,8 +14,6 @@ use acacia_net::ffi::{
     net_status,
 };
 use acacia_net::{NetError, NetPlugin, NetworkSession, SessionState, TransportConfig};
-#[cfg(feature = "ffi-quic")]
-use acacia_scripting_core::abi::Out;
 
 static TEST_GATE: Mutex<()> = Mutex::new(());
 

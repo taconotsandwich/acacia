@@ -32,7 +32,7 @@ pub(super) fn queue_status(value: acacia_audio_midi_io::MidiQueueStatus) -> FfiM
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_midi_scheduler_create(capacity: u32, max_bytes: u32, out: Out<'_, u64>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let out = match value::output(out) {
             Ok(out) => out,
             Err(status) => return status,
@@ -59,7 +59,7 @@ pub unsafe extern "C" fn acacia_audio_midi_scheduler_schedule(
     length: i32,
     out: Out<'_, u64>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let out = match value::output(out) {
             Ok(out) => out,
             Err(status) => return status,
@@ -82,7 +82,7 @@ pub unsafe extern "C" fn acacia_audio_midi_scheduler_schedule(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_midi_scheduler_cancel(id: u64, schedule: u64) -> u8 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         scheduler(id, |scheduler| {
             Ok(u8::from(scheduler.cancel(MidiScheduleId::from_raw(schedule))))
         })
@@ -94,16 +94,14 @@ pub extern "C" fn acacia_audio_midi_scheduler_cancel(id: u64, schedule: u64) -> 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_midi_scheduler_clear(id: u64) -> i32 {
-    acacia_scripting_core::abi::guard(|| scheduler(id, |scheduler| Ok(scheduler.clear() as i32)).unwrap_or(-1))
+    acacia_ffi_abi::guard(|| scheduler(id, |scheduler| Ok(scheduler.clear() as i32)).unwrap_or(-1))
 }
 
 /// Writes the queue's counters to `out`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_midi_scheduler_status(id: u64, out: Out<'_, FfiMidiQueueStatus>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
-        value::write(out, scheduler(id, |scheduler| Ok(queue_status(scheduler.status()))))
-    })
+    acacia_ffi_abi::guard(|| value::write(out, scheduler(id, |scheduler| Ok(queue_status(scheduler.status())))))
 }
 
 /// Returns the next due message's required length, zero when none is due, or
@@ -121,7 +119,7 @@ pub unsafe extern "C" fn acacia_audio_midi_scheduler_read(
     capacity: i32,
     info: Out<'_, FfiMidiDispatchInfo>,
 ) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: the caller promises a non-null `out` holds `capacity` writable
         // bytes.
         let out = match unsafe { abi::query_out_slice(out, capacity) } {

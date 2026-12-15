@@ -1,6 +1,6 @@
 use crate::overlays::overlay_record_tilemap_tile;
 use acacia_core::RectInt;
-use acacia_scripting_core::abi::{ArgError, Out};
+use acacia_ffi_abi::{ArgError, Out};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::script_commands::{is_deferred, push_world_command};
@@ -25,7 +25,7 @@ pub extern "C" fn acacia_tilemap2d_get_cell_bounds(
     out_width: Out<'_, i32>,
     out_height: Out<'_, i32>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let out = match BoundsOut::new(out_x, out_y, out_width, out_height) {
             Ok(out) => out,
             Err(status) => return status,
@@ -46,7 +46,7 @@ pub extern "C" fn acacia_tilemap2d_resize_bounds(
     width: i32,
     height: i32,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let Some(bounds) = RectInt::try_new(IVec2::new(x, y), IVec2::new(width, height)) else {
             set_last_error(&format!("bounds ({x}, {y}, {width}, {height}) are not representable"));
             return StatusCode::InvalidArgument;
@@ -62,7 +62,7 @@ pub extern "C" fn acacia_tilemap2d_resize_bounds(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_tilemap2d_compress_bounds(entity: FfiEntity) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| edit_bounds(entity, Tilemap2D::compress_bounds))
+    acacia_ffi_abi::guard(|| edit_bounds(entity, Tilemap2D::compress_bounds))
 }
 
 /// Apply a bounds edit to the entity's `Tilemap2D` now, or queue it during
@@ -110,7 +110,7 @@ where
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_tilemap2d_get_projection(entity: FfiEntity, out_projection: Out<'_, u8>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_projection.is_null() {
             return report("out_projection", ArgError::Null { len: None });
         }
@@ -130,7 +130,7 @@ pub extern "C" fn acacia_tilemap2d_get_projection(entity: FfiEntity, out_project
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_tilemap2d_get_tile(entity: FfiEntity, x: i32, y: i32, out_tile: Out<'_, i32>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_tile.is_null() {
             return report("out_tile", ArgError::Null { len: None });
         }
@@ -148,7 +148,7 @@ pub extern "C" fn acacia_tilemap2d_get_tile(entity: FfiEntity, x: i32, y: i32, o
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_tilemap2d_set_tile(entity: FfiEntity, x: i32, y: i32, tile_id: i32) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // Validate against a read-only view first so the deferred path rejects
         // bad writes at call time instead of dropping them at flush time.
         let validated = with_world(|world| {
@@ -228,7 +228,7 @@ pub extern "C" fn acacia_tilemap2d_cell_has_collision(
     y: i32,
     out_has_collision: Out<'_, u8>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_has_collision.is_null() {
             return report("out_has_collision", ArgError::Null { len: None });
         }
@@ -256,7 +256,7 @@ pub extern "C" fn acacia_tilemap2d_tile_has_collision(
     tile_id: i32,
     out_has_collision: Out<'_, u8>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_has_collision.is_null() {
             return report("out_has_collision", ArgError::Null { len: None });
         }
@@ -284,7 +284,7 @@ pub extern "C" fn acacia_tilemap2d_cell_has_navigation(
     y: i32,
     out_has_navigation: Out<'_, u8>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_has_navigation.is_null() {
             return report("out_has_navigation", ArgError::Null { len: None });
         }
@@ -314,7 +314,7 @@ pub extern "C" fn acacia_tilemap2d_tile_has_navigation(
     tile_id: i32,
     out_has_navigation: Out<'_, u8>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_has_navigation.is_null() {
             return report("out_has_navigation", ArgError::Null { len: None });
         }

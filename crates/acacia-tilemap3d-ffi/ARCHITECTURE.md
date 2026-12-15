@@ -52,9 +52,8 @@ Package: `acacia-tilemap3d`. Zone: runtime.
 ## Dependencies
 
 - `acacia-tilemap` (`tilemap3d` only, default features off),
-  `acacia-scripting-core`, `acacia-scripting-ffi`, `acacia-ecs`,
-  `acacia-core`, `acacia-loader`, `acacia-binary`, `glam`;
-  `acacia-ffi-abi` on Windows MSVC.
+  `acacia-ffi-abi`, `acacia-scripting-core`, `acacia-scripting-ffi`,
+  `acacia-ecs`, `acacia-core`, `acacia-loader`, `acacia-binary`, `glam`.
 - Dependent: `acacia-script-cs` (its `acacia-tilemap3d` feature).
 
 ## Testing

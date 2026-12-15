@@ -8,9 +8,9 @@ use acacia_audio_mixer::{
 };
 use acacia_core::AssetId;
 use acacia_ecs::World;
+use acacia_ffi_abi::Out;
 use acacia_loader::{Handle, UntypedHandle};
 use acacia_scripting_core::StatusCode;
-use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::assets::{alloc_asset_handle, release_asset_handle};
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;

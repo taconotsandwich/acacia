@@ -1,8 +1,8 @@
 use std::mem::offset_of;
 
 use acacia_ecs::World;
+use acacia_ffi_abi::{Out, out_value};
 use acacia_navigation2d::{NavMesh2D, NavigationWorld2D};
-use acacia_scripting_core::abi::{Out, out_value};
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::{FfiVec2, StatusCode};

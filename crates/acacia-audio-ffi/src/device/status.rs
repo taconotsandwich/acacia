@@ -1,6 +1,6 @@
 use crate::ffi_types::FfiAudioDiagnostics;
 use acacia_audio_device::AudioState;
-use acacia_scripting_core::abi::Out;
+use acacia_ffi_abi::Out;
 use acacia_scripting_core::ffi::access::read_resource_optional;
 use acacia_scripting_core::{StatusCode, error_buffer::set_last_error};
 
@@ -16,15 +16,13 @@ pub fn read<T>(operation: impl FnOnce(&AudioState) -> T) -> Result<T, StatusCode
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_get_web_autoplay_resumed() -> u8 {
-    acacia_scripting_core::abi::guard(|| {
-        read(|state| u8::from(state.web_autoplay_resumed())).unwrap_or(super::FFI_ERROR_BOOL)
-    })
+    acacia_ffi_abi::guard(|| read(|state| u8::from(state.web_autoplay_resumed())).unwrap_or(super::FFI_ERROR_BOOL))
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_get_diagnostics(out: Out<'_, FfiAudioDiagnostics>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let out = match crate::value::output(out) {
             Ok(out) => out,
             Err(status) => return status,
@@ -64,9 +62,7 @@ pub extern "C" fn acacia_audio_get_diagnostics(out: Out<'_, FfiAudioDiagnostics>
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_reset_costs() -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
-        read(AudioState::reset_costs).map_or_else(|status| status, |()| StatusCode::Ok)
-    })
+    acacia_ffi_abi::guard(|| read(AudioState::reset_costs).map_or_else(|status| status, |()| StatusCode::Ok))
 }
 
 #[cfg(test)]

@@ -1,12 +1,12 @@
 //! The shared loops behind the `*_batch` exports. Each export reads its
-//! buffers once through [`crate::abi`] and hands the slices to one of these.
+//! buffers once through [`acacia_ffi_abi`] and hands the slices to one of these.
 
 use std::mem::MaybeUninit;
 
 use acacia_ecs::World;
 
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-use crate::abi::Out;
+use acacia_ffi_abi::Out;
 
 use crate::error_buffer::set_last_error;
 use crate::ffi::world_ptr::with_world;

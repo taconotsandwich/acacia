@@ -3,7 +3,7 @@
 fn geometry2d_handles_are_generation_checked_and_world_scoped() {
     use super::*;
     use acacia_ecs::world::World;
-    use acacia_scripting_core::abi::Out;
+    use acacia_ffi_abi::Out;
     use acacia_scripting_core::ffi::world_ptr::enter_world;
     use acacia_scripting_core::{FfiZoneBounds2D, FfiZoneProjection2D, FfiZoneShape2D, StatusCode};
     use glam::Vec2;
@@ -102,7 +102,7 @@ fn geometry2d_handles_are_generation_checked_and_world_scoped() {
 fn geometry3d_handles_project_bounds_and_reject_stale_or_invalid_inputs() {
     use super::*;
     use acacia_ecs::world::World;
-    use acacia_scripting_core::abi::Out;
+    use acacia_ffi_abi::Out;
     use acacia_scripting_core::ffi::world_ptr::enter_world;
     use acacia_scripting_core::{FfiQuat, FfiZoneBounds3D, FfiZoneProjection3D, FfiZoneShape3D, StatusCode};
     use glam::Vec3;

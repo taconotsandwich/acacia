@@ -8,16 +8,16 @@ use crate::ffi_types::FfiInputBindingOverrideIssue;
 use crate::ffi_types::FfiInputOverrideSummary;
 #[cfg(not(feature = "input-maps"))]
 use crate::ffi_types::{FfiInputBindingOverrideIssue, FfiInputOverrideSummary};
+#[cfg(not(feature = "input-maps"))]
+use acacia_ffi_abi::Out;
+#[cfg(feature = "input-maps")]
+use acacia_ffi_abi::{ArgError, Out, query_out_slice, utf8};
 #[cfg(feature = "input-maps")]
 use acacia_input::InputResource;
 #[cfg(feature = "input-maps")]
 use acacia_input::rebind::BindingOverrides;
 #[cfg(not(feature = "input-maps"))]
 use acacia_scripting_core::StatusCode;
-#[cfg(not(feature = "input-maps"))]
-use acacia_scripting_core::abi::Out;
-#[cfg(feature = "input-maps")]
-use acacia_scripting_core::abi::{ArgError, Out, query_out_slice, utf8};
 #[cfg(feature = "input-maps")]
 use acacia_scripting_core::ffi::access::write_resource;
 #[cfg(feature = "input-maps")]
@@ -75,7 +75,7 @@ pub unsafe extern "C" fn acacia_input_binding_overrides_save(
     out_issues: *mut FfiInputBindingOverrideIssue,
     capacity: i32,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         crate::with_input_maps!(
             (user_index, out_summary, out_issues, capacity),
             StatusCode::Unsupported,
@@ -108,7 +108,7 @@ pub unsafe extern "C" fn acacia_input_binding_overrides_parse(
     out_issues: *mut FfiInputBindingOverrideIssue,
     capacity: i32,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         crate::with_input_maps!(
             (text_ptr, text_len, out_summary, out_issues, capacity),
             StatusCode::Unsupported,
@@ -142,7 +142,7 @@ pub unsafe extern "C" fn acacia_input_binding_overrides_load(
     text_ptr: *const u8,
     text_len: i32,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         crate::with_input_maps!((user_index, text_ptr, text_len), StatusCode::Unsupported, {
             // SAFETY: C# passes `text_ptr` as `text_len` readable UTF-8 bytes.
             let text = match unsafe { utf8(text_ptr, text_len) } {

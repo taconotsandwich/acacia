@@ -9,6 +9,7 @@ publish = false
 acacia-core = { path = "../acacia-core" }
 acacia-scripting-ffi = { path = "../acacia-scripting-ffi", default-features = false }
 acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std"] }
+acacia-ffi-abi = { path = "../acacia-ffi-abi" }
 acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["std", "managed"] }
 acacia-storage = { path = "../acacia-storage" }
 rayon.workspace = true
@@ -17,9 +18,6 @@ serde_json.workspace = true
 [dev-dependencies]
 acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
 tempfile.workspace = true
-
-[target.'cfg(all(windows, target_env = "msvc"))'.dependencies]
-acacia-ffi-abi = { path = "../acacia-ffi-abi" }
 
 [lints]
 workspace = true

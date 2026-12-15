@@ -1,6 +1,7 @@
 //! The bake/free helpers and the transient world the managed test suite uses
 //! as fixtures.
 
+use acacia_ffi_abi::{Out, out_value};
 use acacia_navigation_ffi::status::FFI_TRUE;
 use acacia_navigation3d::NavigationWorld3D;
 use acacia_navigation3d_ffi::{
@@ -10,7 +11,6 @@ use acacia_navigation3d_ffi::{
     acacia_nav3d_tiled_query_find_path, acacia_test_world_install, acacia_test_world_uninstall,
 };
 use acacia_scripting_core::FfiVec3;
-use acacia_scripting_core::abi::{Out, out_value};
 use acacia_scripting_core::ffi::access::read_world;
 
 /// Bakes the test grid tile at `(x, z)` and returns its pointer and length.

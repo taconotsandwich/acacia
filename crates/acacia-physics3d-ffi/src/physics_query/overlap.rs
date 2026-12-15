@@ -1,5 +1,5 @@
+use acacia_ffi_abi::{out_slice, write_iter};
 use acacia_physics3d::{PhysicsOverlap3D, PhysicsWorld3D};
-use acacia_scripting_core::abi::{out_slice, write_iter};
 use acacia_scripting_core::{FfiEntity, FfiQuat, FfiVec3, report};
 use core::mem::MaybeUninit;
 
@@ -35,7 +35,7 @@ pub unsafe extern "C" fn acacia_physics3d_overlap_sphere(
     out_buf: *mut FfiEntity,
     buf_len: i32,
 ) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let center = match require_finite_vec3(Vec3::from(center), "sphere center") {
             Ok(value) => value,
             Err(_) => return 0,
@@ -96,7 +96,7 @@ pub unsafe extern "C" fn acacia_physics3d_overlap_box(
     out_buf: *mut FfiEntity,
     buf_len: i32,
 ) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let center = match require_finite_vec3(Vec3::from(center), "box center") {
             Ok(value) => value,
             Err(_) => return 0,
@@ -162,7 +162,7 @@ pub unsafe extern "C" fn acacia_physics3d_overlap_capsule(
     out_buf: *mut FfiEntity,
     buf_len: i32,
 ) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if require_finite_vec3(Vec3::from(point_a), "capsule point A").is_err()
             || require_finite_vec3(Vec3::from(point_b), "capsule point B").is_err()
         {
@@ -223,7 +223,7 @@ pub unsafe extern "C" fn acacia_physics3d_point_inside(
     out_buf: *mut FfiEntity,
     buf_len: i32,
 ) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let point = match require_finite_vec3(Vec3::from(point), "point") {
             Ok(value) => value,
             Err(_) => return 0,

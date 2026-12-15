@@ -1,6 +1,6 @@
+use acacia_ffi_abi::{copy_exact, query_out_slice};
 use acacia_gpu::{GraphicsRuntimeInfo, LinkedBackend, SelectionOutcome};
 use acacia_rhi::{AdapterInfo, Fact, FactQuality, GraphicsCapabilities, GraphicsLimits, MemoryHeapInfo, QueueInfo};
-use acacia_scripting_core::abi::{copy_exact, query_out_slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access;
 use acacia_scripting_core::report;
@@ -258,7 +258,7 @@ fn copy_snapshot(bytes: &[u8], out: &mut [MaybeUninit<u8>]) -> i32 {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_graphics_snapshot(out_buf: *mut u8, buf_len: i32) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: C# passes `out_buf` as `buf_len` writable bytes, or null to query the length.
         let out = match unsafe { query_out_slice(out_buf, buf_len) } {
             Ok(out) => out,

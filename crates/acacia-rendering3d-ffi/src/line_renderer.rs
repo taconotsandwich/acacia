@@ -47,7 +47,7 @@ pub use points::{
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_line_renderer_set_start_width(entity: FfiEntity, width: f32) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let width = match require_finite_nonnegative(width, "start_width") {
             Ok(value) => value,
             Err(status) => return status,
@@ -63,7 +63,7 @@ pub extern "C" fn acacia_line_renderer_set_start_width(entity: FfiEntity, width:
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_line_renderer_set_end_width(entity: FfiEntity, width: f32) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let width = match require_finite_nonnegative(width, "end_width") {
             Ok(value) => value,
             Err(status) => return status,
@@ -85,7 +85,7 @@ pub extern "C" fn acacia_line_renderer_set_start_color(
     b: f32,
     a: f32,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let r = match require_unit(r, "start_color.r") {
             Ok(value) => value,
             Err(status) => return status,
@@ -113,7 +113,7 @@ pub extern "C" fn acacia_line_renderer_set_start_color(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_line_renderer_set_end_color(entity: FfiEntity, r: f32, g: f32, b: f32, a: f32) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let r = match require_unit(r, "end_color.r") {
             Ok(value) => value,
             Err(status) => return status,
@@ -141,7 +141,7 @@ pub extern "C" fn acacia_line_renderer_set_end_color(entity: FfiEntity, r: f32, 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_line_renderer_set_corner_vertices(entity: FfiEntity, count: i32) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if count < 0 {
             set_last_error("corner vertex count cannot be negative");
             return StatusCode::InvalidArgument;
@@ -158,7 +158,7 @@ pub extern "C" fn acacia_line_renderer_set_corner_vertices(entity: FfiEntity, co
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_line_renderer_set_end_cap_vertices(entity: FfiEntity, count: i32) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if count < 0 {
             set_last_error("end cap vertex count cannot be negative");
             return StatusCode::InvalidArgument;
@@ -175,7 +175,7 @@ pub extern "C" fn acacia_line_renderer_set_end_cap_vertices(entity: FfiEntity, c
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_line_renderer_set_use_world_space(entity: FfiEntity, use_world: u8) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let use_world = match bool_from_u8(use_world, "use_world_space") {
             Ok(value) => value,
             Err(status) => return status,
@@ -191,7 +191,7 @@ pub extern "C" fn acacia_line_renderer_set_use_world_space(entity: FfiEntity, us
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_line_renderer_set_alignment(entity: FfiEntity, alignment: i32) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let Some(alignment) = LineAlignment::from_i32(alignment) else {
             set_last_error("invalid alignment value");
             return StatusCode::InvalidArgument;
@@ -207,7 +207,7 @@ pub extern "C" fn acacia_line_renderer_set_alignment(entity: FfiEntity, alignmen
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_line_renderer_set_texture_mode(entity: FfiEntity, mode: i32) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let Some(mode) = TextureMode::from_i32(mode) else {
             set_last_error("invalid texture mode value");
             return StatusCode::InvalidArgument;

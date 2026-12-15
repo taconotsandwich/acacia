@@ -1,6 +1,6 @@
 use super::*;
-use acacia_scripting_core::abi::Out;
-use acacia_scripting_core::abi::out_value;
+use acacia_ffi_abi::Out;
+use acacia_ffi_abi::out_value;
 use std::sync::atomic::{AtomicI32, AtomicU64, Ordering};
 
 static PANEL_CONTEXT: AtomicU64 = AtomicU64::new(0);

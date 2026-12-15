@@ -1,8 +1,8 @@
 use std::mem::MaybeUninit;
 
+use acacia_ffi_abi::{copy_exact, query_out_slice, utf8};
 use acacia_render::RenderPipeline;
 use acacia_render::feature::FeatureInfo;
-use acacia_scripting_core::abi::{copy_exact, query_out_slice, utf8};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::{StatusCode, report};
@@ -11,9 +11,7 @@ use acacia_scripting_core::{StatusCode, report};
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_render_pipeline_get_feature_count() -> i32 {
-    acacia_scripting_core::abi::guard(|| {
-        with_world(|world| world.resource::<RenderPipeline>().feature_count() as i32).unwrap_or(0)
-    })
+    acacia_ffi_abi::guard(|| with_world(|world| world.resource::<RenderPipeline>().feature_count() as i32).unwrap_or(0))
 }
 
 /// Copy the text `text` picks from the feature at `index` whole into `out`:
@@ -47,7 +45,7 @@ fn copy_feature_text(index: i32, out: &mut [MaybeUninit<u8>], text: fn(&FeatureI
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_render_pipeline_get_feature_id(index: i32, out_buf: *mut u8, buf_len: i32) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: C# passes `out_buf` as `buf_len` writable bytes, or null to query the size.
         let out = match unsafe { query_out_slice(out_buf, buf_len) } {
             Ok(out) => out,
@@ -70,7 +68,7 @@ pub unsafe extern "C" fn acacia_render_pipeline_get_feature_id(index: i32, out_b
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_render_pipeline_get_feature_name(index: i32, out_buf: *mut u8, buf_len: i32) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: C# passes `out_buf` as `buf_len` writable bytes, or null to query the size.
         let out = match unsafe { query_out_slice(out_buf, buf_len) } {
             Ok(out) => out,
@@ -87,7 +85,7 @@ pub unsafe extern "C" fn acacia_render_pipeline_get_feature_name(index: i32, out
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_render_pipeline_get_feature_enabled(index: i32) -> u8 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         with_world(|world| {
             let pipeline = world.resource::<RenderPipeline>();
             let info = pipeline.feature_info();
@@ -113,7 +111,7 @@ pub unsafe extern "C" fn acacia_render_pipeline_set_feature_enabled(
     id_len: i32,
     enabled: u8,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: C# passes `id_ptr` as `id_len` readable UTF-8 bytes.
         let id_str = match unsafe { utf8(id_ptr, id_len) } {
             Ok(id) => id,

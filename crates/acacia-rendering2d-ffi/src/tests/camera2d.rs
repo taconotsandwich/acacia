@@ -49,7 +49,7 @@ fn fitting_and_projection_observe_pending_camera_settings_without_changing_live_
 
 #[test]
 fn fitting_ffi_rejects_null_invalid_and_dead_entities() {
-    use acacia_scripting_core::abi::Out;
+    use acacia_ffi_abi::Out;
     use acacia_scripting_core::ffi::world_ptr::enter_world;
     use acacia_scripting_core::types::FfiEntity;
     crate::register();

@@ -1,6 +1,6 @@
 use acacia_ecs::{Resource, World};
+use acacia_ffi_abi::{Out, copy_exact, query_out_slice, slice};
 use acacia_scripting_core::StatusCode;
-use acacia_scripting_core::abi::{Out, copy_exact, query_out_slice, slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world;
 use acacia_zone::{
@@ -159,7 +159,7 @@ fn decode_schema(bytes: &[u8]) -> Result<ZoneSchema, ZoneError> {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_zone_install() -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         status(
             write_world(|world| {
                 Zones::install(world);
@@ -187,7 +187,7 @@ pub unsafe extern "C" fn acacia_zone_registry_begin_registration(
     owner_len: u32,
     out: Out<'_, u64>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out.is_null() {
             return status(Err(invalid("registration output is null")));
         }
@@ -221,7 +221,7 @@ pub unsafe extern "C" fn acacia_zone_registry_register(
     schema_len: u32,
     out: Out<'_, u64>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out.is_null() {
             return status(Err(invalid("type output is null")));
         }
@@ -244,7 +244,7 @@ pub unsafe extern "C" fn acacia_zone_registry_register(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_zone_registry_commit_registration(batch: u64) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         run(|_, host| {
             if host.script_batch == Some(batch) {
                 return Err(error(
@@ -266,7 +266,7 @@ pub extern "C" fn acacia_zone_registry_commit_registration(batch: u64) -> Status
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_zone_registry_abort_registration(batch: u64) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         run(|_, host| {
             if !matches!(host.handles.get(&batch), Some(HandleData::Registration(_))) {
                 return Err(stale());
@@ -285,7 +285,7 @@ pub extern "C" fn acacia_zone_registry_abort_registration(batch: u64) -> StatusC
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_zone_registry_unregister(owner_ptr: *const u8, owner_len: u32) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: caller supplies owner_len readable UTF-8 bytes.
         let owner = match unsafe { text_input(owner_ptr, owner_len) } {
             Ok(value) => value,
@@ -304,7 +304,7 @@ pub unsafe extern "C" fn acacia_zone_registry_bind(
     name_len: u32,
     out: Out<'_, u64>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out.is_null() {
             return status(Err(invalid("type output is null")));
         }
@@ -330,7 +330,7 @@ pub unsafe extern "C" fn acacia_zone_registry_schemas(
     capacity: u32,
     required: Out<'_, u32>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         run(|world, _| {
             let bytes = encode(&registry(world)?.schemas())?;
             // SAFETY: caller supplies capacity writable bytes and the required-length slot.
@@ -349,7 +349,7 @@ pub unsafe extern "C" fn acacia_zone_type_schema(
     capacity: u32,
     required: Out<'_, u32>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         run(|_, host| {
             let bytes = encode(host.binding(binding)?.schema()?)?;
             // SAFETY: caller supplies capacity writable bytes and the required-length slot.
@@ -361,7 +361,7 @@ pub unsafe extern "C" fn acacia_zone_type_schema(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_zone_type_release(binding: u64) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         run(|_, host| {
             host.binding(binding)?;
             host.handles.remove(&binding);

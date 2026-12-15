@@ -3,8 +3,8 @@ use acacia_audio_mixer::components::AudioSourceSettings;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 
 use crate::ffi_types::FfiAudioAttenuationPoint;
+use acacia_ffi_abi::{self as abi, In};
 use acacia_scripting_core::StatusCode;
-use acacia_scripting_core::abi::{self, In};
 use acacia_scripting_core::error_buffer::report;
 
 const PLAY_OPT_BUS: u32 = 1 << 0;

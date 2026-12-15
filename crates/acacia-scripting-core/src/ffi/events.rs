@@ -6,11 +6,11 @@ use acacia_events::{
 };
 pub use acacia_events::{ThreadEventProxyReader, set_thread_event_proxy};
 
-use crate::abi::{Out, out_slice};
 use crate::error_buffer::set_last_error;
 use crate::ffi::access::write_world;
 use crate::report;
 use crate::status::StatusCode;
+use acacia_ffi_abi::{Out, out_slice};
 
 /// Reads or drains events from the active world's [`EngineEventQueue`].
 ///
@@ -34,7 +34,7 @@ pub unsafe extern "C" fn acacia_events_drain(
 ) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         if out_info.is_null() {
-            return report("out_info", crate::abi::ArgError::Null { len: None });
+            return report("out_info", acacia_ffi_abi::ArgError::Null { len: None });
         }
         out_info.reborrow().write(FfiEngineEventBatchInfo::default());
 

@@ -5,10 +5,10 @@ use core::fmt::Display;
 
 use acacia_binary::Value;
 
-use crate::abi::SyncHandleTable;
-use crate::abi::{ArgError, Out, copy_exact, out_slice, slice, utf8};
 use crate::error_buffer::{report, set_last_error};
 use crate::status::StatusCode;
+use acacia_ffi_abi::SyncHandleTable;
+use acacia_ffi_abi::{ArgError, Out, copy_exact, out_slice, slice, utf8};
 
 /// Rejects an unreadable UTF-8 key or an empty property key.
 pub fn property_key(key: Result<&str, ArgError>) -> Result<&str, StatusCode> {

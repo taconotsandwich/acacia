@@ -1,4 +1,4 @@
-use acacia_scripting_core::abi::{Out, out_value};
+use acacia_ffi_abi::{Out, out_value};
 use acacia_scripting_ffi::ffi::asset::{
     acacia_asset_handle_release, acacia_material_asset_metallic, acacia_material_asset_roughness,
     acacia_material_diffusion_profile_values,

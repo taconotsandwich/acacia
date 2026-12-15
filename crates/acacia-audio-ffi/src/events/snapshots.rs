@@ -1,8 +1,8 @@
 use crate::device::mixer;
 use crate::value;
 use acacia_audio_mixer::event::snapshot::SnapshotData;
+use acacia_ffi_abi as abi;
 use acacia_scripting_core::StatusCode;
-use acacia_scripting_core::abi;
 use acacia_scripting_core::assets::loaded_asset;
 use std::sync::Arc;
 
@@ -13,7 +13,7 @@ fn snapshot(asset: u64) -> Result<Arc<SnapshotData>, StatusCode> {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_snapshot_register(asset: u64) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let snapshot = match snapshot(asset) {
             Ok(data) => data,
             Err(status) => return status,
@@ -32,7 +32,7 @@ pub unsafe extern "C" fn acacia_audio_snapshot_activate(
     fade_ms: u32,
     shape: u8,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: the caller passes `name` as null or readable for `len` bytes,
         // as this export's contract states.
         let name = match value::name("name", unsafe { abi::utf8(name, len) }) {
@@ -58,7 +58,7 @@ pub unsafe extern "C" fn acacia_audio_snapshot_deactivate(
     fade_ms: u32,
     shape: u8,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: the caller passes `name` as null or readable for `len` bytes,
         // as this export's contract states.
         let name = match value::name("name", unsafe { abi::utf8(name, len) }) {
@@ -79,7 +79,7 @@ pub unsafe extern "C" fn acacia_audio_snapshot_deactivate(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_snapshot_is_active(name: *const u8, len: i32) -> u8 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: the caller passes `name` as null or readable for `len` bytes,
         // as this export's contract states.
         let name = match value::name("name", unsafe { abi::utf8(name, len) }) {
@@ -95,7 +95,7 @@ pub unsafe extern "C" fn acacia_audio_snapshot_is_active(name: *const u8, len: i
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_snapshot_get_name(asset: u64, out: *mut u8, capacity: i32) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         snapshot(asset)
             .map(|data| {
                 // SAFETY: the caller passes `out` as null or writable for
@@ -110,11 +110,11 @@ pub unsafe extern "C" fn acacia_audio_snapshot_get_name(asset: u64, out: *mut u8
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_snapshot_get_fade_in(asset: u64) -> f32 {
-    acacia_scripting_core::abi::guard(|| snapshot(asset).map(|data| data.fade_in_seconds).unwrap_or(f32::NAN))
+    acacia_ffi_abi::guard(|| snapshot(asset).map(|data| data.fade_in_seconds).unwrap_or(f32::NAN))
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_snapshot_get_fade_out(asset: u64) -> f32 {
-    acacia_scripting_core::abi::guard(|| snapshot(asset).map(|data| data.fade_out_seconds).unwrap_or(f32::NAN))
+    acacia_ffi_abi::guard(|| snapshot(asset).map(|data| data.fade_out_seconds).unwrap_or(f32::NAN))
 }

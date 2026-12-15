@@ -10,7 +10,7 @@ pub extern "C" fn acacia_material_get_stylized_texture(
     slot: u8,
     out_asset_id: IdOut<'_>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_asset_id.is_null() {
             return report("out_asset_id", ArgError::Null { len: None });
         }
@@ -53,7 +53,7 @@ pub extern "C" fn acacia_material_set_stylized_texture(
     slot: u8,
     asset_id_ptr: IdIn<'_>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let Some(slot) = stylized_texture_slot_from_u8(slot) else {
             set_last_error("invalid stylized texture slot");
             return StatusCode::InvalidArgument;
@@ -95,7 +95,7 @@ pub extern "C" fn acacia_material_get_stylized_color(
     out_b: Out<'_, f32>,
     out_a: Out<'_, f32>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_r.is_null() {
             return report("out_r", ArgError::Null { len: None });
         }
@@ -149,7 +149,7 @@ pub extern "C" fn acacia_material_set_stylized_color(
     b: f32,
     a: f32,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let Some(slot) = stylized_color_slot_from_u8(slot) else {
             set_last_error("invalid stylized color slot");
             return StatusCode::InvalidArgument;
@@ -184,7 +184,7 @@ pub extern "C" fn acacia_material_get_stylized_scalar(
     slot: u8,
     out_value: Out<'_, f32>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_value.is_null() {
             return report("out_value", ArgError::Null { len: None });
         }
@@ -218,7 +218,7 @@ pub extern "C" fn acacia_material_get_stylized_scalar(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_material_set_stylized_scalar(id_lo: u64, id_hi: u64, slot: u8, value: f32) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let Some(slot) = stylized_scalar_slot_from_u8(slot) else {
             set_last_error("invalid stylized scalar slot");
             return StatusCode::InvalidArgument;
@@ -252,7 +252,7 @@ pub extern "C" fn acacia_material_get_stylized_double_sided(
     id_hi: u64,
     out_value: Out<'_, u8>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_value.is_null() {
             return report("out_value", ArgError::Null { len: None });
         }
@@ -282,7 +282,7 @@ pub extern "C" fn acacia_material_get_stylized_double_sided(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_material_set_stylized_double_sided(id_lo: u64, id_hi: u64, value: u8) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let mat_id = material_id_from_halves(id_lo, id_hi);
         match write_resource_optional::<MaterialStore, _>(|store| {
             let Some(mat) = store.get_mut::<StylizedMaterial>(mat_id) else {

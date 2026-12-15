@@ -1,6 +1,6 @@
 use core::mem::MaybeUninit;
 
-use acacia_scripting_core::abi::Out;
+use acacia_ffi_abi::Out;
 use wasm_bindgen::prelude::*;
 
 use super::{change, processor_name, sdk, value};
@@ -42,12 +42,10 @@ pub unsafe fn register_web_audio_dsp(
     };
     // SAFETY: the caller passes `parameters` readable for `count` items, as
     // this export's contract states.
-    let input =
-        match unsafe { acacia_scripting_core::abi::slice(parameters as *const sdk::FfiAudioProcessorParameter, count) }
-        {
-            Ok(input) => input,
-            Err(_) => return value::invalid("invalid managed DSP parameter slice") as i32,
-        };
+    let input = match unsafe { acacia_ffi_abi::slice(parameters as *const sdk::FfiAudioProcessorParameter, count) } {
+        Ok(input) => input,
+        Err(_) => return value::invalid("invalid managed DSP parameter slice") as i32,
+    };
     let capacity = input
         .iter()
         .filter(|p| p.info.shape == 3)

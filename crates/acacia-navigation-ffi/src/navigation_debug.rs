@@ -2,8 +2,8 @@
 //! `crates/acacia-bindgen/api/navigation_debug.toml`. Used by the
 //! (future) editor host to drive the navigation overlay.
 
+use acacia_ffi_abi::{ArgError, Out};
 use acacia_navigation::debug::{NavDebugConfig, NavDebugFlags};
-use acacia_scripting_core::abi::{ArgError, Out};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_resource_optional, write_resource_optional};
 use acacia_scripting_core::{StatusCode, report};
@@ -11,7 +11,7 @@ use acacia_scripting_core::{StatusCode, report};
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_debug_set_enabled(enabled: u8) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         match write_resource_optional::<NavDebugConfig, _>(|config| {
             config.enabled = enabled != 0;
             StatusCode::Ok
@@ -32,7 +32,7 @@ pub extern "C" fn acacia_nav_debug_set_enabled(enabled: u8) -> StatusCode {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_debug_set_flags(flags: u32) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         match write_resource_optional::<NavDebugConfig, _>(|config| {
             config.flags = NavDebugFlags::from_bits_truncate(flags);
             StatusCode::Ok
@@ -53,7 +53,7 @@ pub extern "C" fn acacia_nav_debug_set_flags(flags: u32) -> StatusCode {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_debug_get_flags(out_flags: Out<'_, u32>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_flags.is_null() {
             return report("out_flags", ArgError::Null { len: None });
         }
@@ -77,7 +77,7 @@ pub extern "C" fn acacia_nav_debug_get_flags(out_flags: Out<'_, u32>) -> StatusC
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_debug_set_overlay_alpha(alpha: f32) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if !alpha.is_finite() {
             set_last_error("overlay alpha must be finite");
             return StatusCode::InternalError;
@@ -102,7 +102,7 @@ pub extern "C" fn acacia_nav_debug_set_overlay_alpha(alpha: f32) -> StatusCode {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_debug_get_overlay_alpha(out_alpha: Out<'_, f32>) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_alpha.is_null() {
             return report("out_alpha", ArgError::Null { len: None });
         }

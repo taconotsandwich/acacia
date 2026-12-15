@@ -1,8 +1,8 @@
 //! FFI bridge for 2D navigation runtime stats. Mirrors
 //! `crates/acacia-bindgen/api/navigation_debug.toml`.
 
+use acacia_ffi_abi::{ArgError, Out, copy_truncating, query_out_slice};
 use acacia_navigation2d::NavigationWorld2D;
-use acacia_scripting_core::abi::{ArgError, Out, copy_truncating, query_out_slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::read_resource_optional;
 use acacia_scripting_core::{FfiVec2, StatusCode, report};
@@ -38,7 +38,7 @@ pub unsafe extern "C" fn acacia_nav2d_loaded_agent_types(
     out_capacity: u32,
     out_required: Out<'_, u32>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_required.is_null() {
             return report("out_required", ArgError::Null { len: None });
         }
@@ -76,7 +76,7 @@ pub unsafe extern "C" fn acacia_nav2d_loaded_agent_types(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav2d_get_stats(agent_type_id: u32, out_stats: Out<'_, FfiNavMeshStats2D>) -> u8 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if out_stats.is_null() {
             report("out_stats", ArgError::Null { len: None });
             return 0;

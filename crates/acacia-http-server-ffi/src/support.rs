@@ -1,5 +1,5 @@
+use acacia_ffi_abi::ArgError;
 use acacia_scripting_core::StatusCode as EngineStatusCode;
-use acacia_scripting_core::abi::ArgError;
 use acacia_scripting_core::error_buffer::{report, set_last_error};
 use acacia_scripting_core::ffi::access::read_world;
 

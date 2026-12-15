@@ -2,6 +2,7 @@
 use super::common::action_id_from_ffi;
 use crate::ffi_types::FfiActionPhase;
 use acacia_ecs::World;
+use acacia_ffi_abi::utf8;
 use acacia_input::InputResource;
 #[cfg(feature = "input-maps")]
 use acacia_input::config::InputConfig;
@@ -9,7 +10,6 @@ use acacia_input::config::InputConfig;
 use acacia_input::mapping::ControlScheme;
 #[cfg(feature = "input-maps")]
 use acacia_input::{ActionPhase, ActionValue, FrameActionState, FrameInput};
-use acacia_scripting_core::abi::utf8;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_resource;
 #[cfg(feature = "input-maps")]
@@ -26,7 +26,7 @@ use acacia_scripting_core::{StatusCode, report};
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_test_world_install() -> u64 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let mut world = Box::new(World::new());
         world.insert_resource(InputResource::new());
         world.insert_resource(super::test_haptics::HapticLog::default());
@@ -44,7 +44,7 @@ pub extern "C" fn acacia_input_test_world_install() -> u64 {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_test_world_uninstall(handle: u64) -> u8 {
-    acacia_scripting_core::abi::guard(|| u8::from(uninstall_owned_world(handle)))
+    acacia_ffi_abi::guard(|| u8::from(uninstall_owned_world(handle)))
 }
 
 /// Injects one frame in which the Button action `action_id` (an FFI action
@@ -58,7 +58,7 @@ pub extern "C" fn acacia_input_test_world_inject_button(
     action_id: u64,
     phase: FfiActionPhase,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         crate::with_input_maps!((user_index, action_id, phase), StatusCode::Unsupported, {
             let Some(action_id) = action_id_from_ffi(action_id) else {
                 set_last_error("invalid action id");
@@ -132,7 +132,7 @@ pub extern "C" fn acacia_input_test_world_inject_button(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_test_world_declare_scheme(name_ptr: *const u8, name_len: i32) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         crate::with_input_maps!((name_ptr, name_len), StatusCode::Unsupported, {
             // SAFETY: C# passes `name_ptr` as `name_len` readable UTF-8 bytes.
             let name = match unsafe { utf8(name_ptr, name_len) } {
@@ -172,7 +172,7 @@ fn poll_raw_test_frame(input: &mut InputResource) -> StatusCode {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_test_world_advance_frame() -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let status = write_resource::<InputResource, _>(|input| {
             #[cfg(feature = "input-maps")]
             {
@@ -207,7 +207,7 @@ pub extern "C" fn acacia_input_test_world_advance_frame() -> StatusCode {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_test_world_load_actions(json_ptr: *const u8, json_len: i32) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         crate::with_input_maps!((json_ptr, json_len), StatusCode::Unsupported, {
             // SAFETY: C# passes `json_ptr` as `json_len` readable UTF-8 bytes.
             let json = match unsafe { utf8(json_ptr, json_len) } {
@@ -251,7 +251,7 @@ pub unsafe extern "C" fn acacia_input_test_world_load_actions(json_ptr: *const u
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_test_world_hold_keys(names_ptr: *const u8, names_len: i32) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: C# passes `names_ptr` as `names_len` readable UTF-8 bytes.
         let names = match unsafe { utf8(names_ptr, names_len) } {
             Ok(names) => names,
@@ -290,7 +290,7 @@ pub unsafe extern "C" fn acacia_input_test_world_hold_keys(names_ptr: *const u8,
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_test_world_step_fixed() -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         write_resource::<acacia_ecs::FixedTimestep, _>(|fixed| {
             fixed.tick_count += 1;
             StatusCode::Ok
@@ -322,7 +322,7 @@ pub unsafe extern "C" fn acacia_input_test_world_text(
     selection_start: i32,
     selection_end: i32,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         use acacia_input::raw::TextInputEvent;
         // SAFETY: C# passes `text_ptr` as `text_len` readable UTF-8 bytes.
         let text = match unsafe { utf8(text_ptr, text_len) } {

@@ -1,5 +1,5 @@
 mod managed_listener;
-use acacia_scripting_core::abi::{ArgError, In, Out, copy_exact, query_out_slice, required, slice, utf8};
+use acacia_ffi_abi::{ArgError, In, Out, copy_exact, query_out_slice, required, slice, utf8};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{
     read_component_or_report, read_world as with_world, write_world as with_world_mut,

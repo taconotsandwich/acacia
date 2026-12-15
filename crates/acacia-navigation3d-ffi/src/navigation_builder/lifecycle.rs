@@ -7,7 +7,7 @@ use acacia_navigation3d::NavMeshBuilder3D;
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav3d_builder_create() -> u64 {
-    acacia_scripting_core::abi::guard(registry::insert_new_builder)
+    acacia_ffi_abi::guard(registry::insert_new_builder)
 }
 
 /// Release the builder identified by `handle`. Returns `true` when an entry
@@ -15,7 +15,7 @@ pub extern "C" fn acacia_nav3d_builder_create() -> u64 {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav3d_builder_destroy(handle: u64) -> bool {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if handle == 0 {
             return false;
         }
@@ -28,7 +28,7 @@ pub extern "C" fn acacia_nav3d_builder_destroy(handle: u64) -> bool {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav3d_builder_clear(handle: u64) -> bool {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         if handle == 0 {
             return false;
         }

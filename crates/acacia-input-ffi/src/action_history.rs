@@ -3,16 +3,19 @@ use super::common::{action_id_from_ffi, custom_payload_required, write_custom_pa
 #[cfg(feature = "input-maps")]
 use super::user_access::read_user;
 use crate::ffi_types::{FfiActionPhase, FfiIntentEntry};
-use acacia_scripting_core::{FfiBool, abi::Out};
+use acacia_ffi_abi::Out;
 #[cfg(feature = "input-maps")]
-use acacia_scripting_core::{abi::query_out_slice, report};
+use acacia_ffi_abi::query_out_slice;
+use acacia_scripting_core::FfiBool;
+#[cfg(feature = "input-maps")]
+use acacia_scripting_core::report;
 #[cfg(feature = "input-maps")]
 use std::mem::MaybeUninit;
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_get_phase(user_index: i32, action_id: u64) -> FfiActionPhase {
-    acacia_scripting_core::abi::guard_or(
+    acacia_ffi_abi::guard_or(
         || FfiActionPhase::WAITING,
         || {
             crate::with_input_maps!((user_index, action_id), FfiActionPhase::WAITING, {
@@ -43,7 +46,7 @@ pub extern "C" fn acacia_input_get_phase(user_index: i32, action_id: u64) -> Ffi
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_was_performed_within(user_index: i32, action_id: u64, window_secs: f64) -> FfiBool {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         crate::with_input_maps!((user_index, action_id, window_secs), FfiBool::FALSE, {
             let Some(action_id) = action_id_from_ffi(action_id) else {
                 return FfiBool::FALSE;
@@ -59,7 +62,7 @@ pub extern "C" fn acacia_input_was_performed_within(user_index: i32, action_id: 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_was_released_within(user_index: i32, action_id: u64, window_secs: f64) -> FfiBool {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         crate::with_input_maps!((user_index, action_id, window_secs), FfiBool::FALSE, {
             let Some(action_id) = action_id_from_ffi(action_id) else {
                 return FfiBool::FALSE;
@@ -75,7 +78,7 @@ pub extern "C" fn acacia_input_was_released_within(user_index: i32, action_id: u
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_phase_duration(user_index: i32, action_id: u64) -> f64 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         crate::with_input_maps!((user_index, action_id), 0.0, {
             let Some(action_id) = action_id_from_ffi(action_id) else {
                 return 0.0;
@@ -91,7 +94,7 @@ pub extern "C" fn acacia_input_phase_duration(user_index: i32, action_id: u64) -
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_press_count(user_index: i32, action_id: u64, window_secs: f64) -> u32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         crate::with_input_maps!((user_index, action_id, window_secs), 0, {
             let Some(action_id) = action_id_from_ffi(action_id) else {
                 return 0;
@@ -119,7 +122,7 @@ pub unsafe extern "C" fn acacia_input_read_history(
     out_ptr: *mut FfiIntentEntry,
     out_capacity: i32,
 ) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         crate::with_input_maps!((user_index, action_id, window_secs, out_ptr, out_capacity), 0, {
             // SAFETY: C# passes `out_ptr` as `out_capacity` writable entries, or null to query the count.
             let out = match unsafe { query_out_slice(out_ptr, out_capacity) } {
@@ -163,7 +166,7 @@ pub unsafe extern "C" fn acacia_input_read_history_with_payloads(
     payload_capacity: i32,
     out_payload_required: Out<'_, i32>,
 ) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         crate::with_input_maps!(
             (
                 user_index,
@@ -226,7 +229,7 @@ pub unsafe extern "C" fn acacia_input_read_trace_with_payloads(
     payload_capacity: i32,
     out_payload_required: Out<'_, i32>,
 ) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         crate::with_input_maps!(
             (
                 user_index,

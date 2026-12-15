@@ -9,8 +9,8 @@
 //! `Dispose` cannot outlive play.
 
 use acacia_ecs::{Resource, World};
+use acacia_ffi_abi::{Out, copy_truncating, query_out_slice};
 use acacia_input::InputResource;
-use acacia_scripting_core::abi::{Out, copy_truncating, query_out_slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world, write_world};
 use acacia_scripting_core::{StatusCode, report};
@@ -110,7 +110,7 @@ pub extern "C" fn acacia_input_text_session_begin(
     has_area: u8,
     block_gameplay_keys: u8,
 ) -> u64 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let candidate_area = match area_from_ffi(x, y, width, height, has_area) {
             Ok(area) => area,
             Err(_) => return 0,
@@ -147,7 +147,7 @@ pub extern "C" fn acacia_input_text_session_set_candidate_area(
     height: f32,
     has_area: u8,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         let candidate_area = match area_from_ffi(x, y, width, height, has_area) {
             Ok(area) => area,
             Err(status) => return status,
@@ -172,7 +172,7 @@ pub extern "C" fn acacia_input_text_session_set_candidate_area(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_text_session_end(handle: u64) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         with_sessions(|sessions| {
             let before = sessions.open.len();
             sessions.open.retain(|session| session.handle != handle);
@@ -190,7 +190,7 @@ pub extern "C" fn acacia_input_text_session_end(handle: u64) -> StatusCode {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_text_sessions_end(generation: u64) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         with_sessions(|sessions| {
             sessions.open.retain(|session| session.generation != generation);
             StatusCode::Ok
@@ -216,7 +216,7 @@ pub unsafe extern "C" fn acacia_input_text_composition(
     out_capacity: i32,
     out_selection: Out<'_, [i32; 2]>,
 ) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: C# passes `out_ptr` as `out_capacity` writable bytes, or null to query the length.
         let out = match unsafe { query_out_slice(out_ptr, out_capacity) } {
             Ok(out) => out,

@@ -1,9 +1,9 @@
 use acacia_ecs::transform3d::WorldTransform3D;
 
-use crate::abi::Out;
 use crate::ffi::transform_shared::{TransformOverlayOps, get_batch, read_global, write_checked_out};
 use crate::status::StatusCode;
 use crate::types::{FfiEntity, FfiQuat, FfiTransform3D, FfiVec3};
+use acacia_ffi_abi::Out;
 
 use super::Transform3dOps;
 

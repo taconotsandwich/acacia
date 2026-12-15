@@ -1,4 +1,5 @@
 use acacia_ecs::world::World;
+use acacia_ffi_abi::Out;
 use acacia_line::LineRenderer;
 use acacia_rendering3d_ffi::line_renderer::{
     acacia_line_renderer_get_position, acacia_line_renderer_set_alignment, acacia_line_renderer_set_end_color,
@@ -6,7 +7,6 @@ use acacia_rendering3d_ffi::line_renderer::{
     acacia_line_renderer_set_positions, acacia_line_renderer_set_start_color, acacia_line_renderer_set_start_width,
     acacia_line_renderer_set_texture_mode,
 };
-use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::entity::acacia_entity_create;
 use acacia_scripting_core::ffi::world_ptr::{WorldScope, enter_world};

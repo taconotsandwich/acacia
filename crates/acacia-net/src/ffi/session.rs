@@ -1,4 +1,4 @@
-use acacia_scripting_core::abi::{self, ArgError, Out};
+use acacia_ffi_abi::{self as abi, ArgError, Out};
 use acacia_scripting_core::error_buffer::set_last_error;
 
 use crate::core::net::ConnectionId;
@@ -12,7 +12,7 @@ use super::{
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_net_authenticated_abi() -> u32 {
-    acacia_scripting_core::abi::guard(|| AUTHENTICATED_ABI)
+    acacia_ffi_abi::guard(|| AUTHENTICATED_ABI)
 }
 
 /// Stop the active endpoint and wait up to one second for socket teardown.
@@ -20,7 +20,7 @@ pub extern "C" fn acacia_net_authenticated_abi() -> u32 {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_net_stop() -> u32 {
-    acacia_scripting_core::abi::guard_or(
+    acacia_ffi_abi::guard_or(
         || acacia_scripting_core::StatusCode::InternalError as u32,
         || match with_net(|net| {
             net.stop_and_wait(std::time::Duration::from_secs(1))
@@ -37,7 +37,7 @@ pub extern "C" fn acacia_net_stop() -> u32 {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_net_session_status(out_status: Out<'_, FfiSessionStatus>) -> u32 {
-    acacia_scripting_core::abi::guard_or(
+    acacia_ffi_abi::guard_or(
         || acacia_scripting_core::StatusCode::InternalError as u32,
         || {
             if out_status.is_null() {
@@ -67,7 +67,7 @@ pub extern "C" fn acacia_net_session_status(out_status: Out<'_, FfiSessionStatus
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_net_session_stats(out_stats: Out<'_, FfiNetStats>) -> u32 {
-    acacia_scripting_core::abi::guard_or(
+    acacia_ffi_abi::guard_or(
         || acacia_scripting_core::StatusCode::InternalError as u32,
         || {
             if out_stats.is_null() {
@@ -90,7 +90,7 @@ pub extern "C" fn acacia_net_session_stats(out_stats: Out<'_, FfiNetStats>) -> u
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_net_authenticated_identity(conn: u64, out_identity: Out<'_, FfiAuthenticatedIdentity>) -> u32 {
-    acacia_scripting_core::abi::guard_or(
+    acacia_ffi_abi::guard_or(
         || acacia_scripting_core::StatusCode::InternalError as u32,
         || {
             if out_identity.is_null() {
@@ -131,7 +131,7 @@ pub extern "C" fn acacia_net_authenticated_identity(conn: u64, out_identity: Out
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_net_disconnect(conn: u64) -> u32 {
-    acacia_scripting_core::abi::guard_or(
+    acacia_ffi_abi::guard_or(
         || acacia_scripting_core::StatusCode::InternalError as u32,
         || match with_net(|net| net.disconnect(ConnectionId(conn)).map_err(map_net_error)) {
             Ok(()) => status_ok(),
@@ -154,7 +154,7 @@ pub extern "C" fn acacia_net_disconnect(conn: u64) -> u32 {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_net_connections(buf: *mut u64, buf_capacity: i32, out_count: Out<'_, i32>) -> u32 {
-    acacia_scripting_core::abi::guard_or(
+    acacia_ffi_abi::guard_or(
         || acacia_scripting_core::StatusCode::InternalError as u32,
         || {
             if out_count.is_null() {
@@ -203,7 +203,7 @@ pub unsafe extern "C" fn acacia_net_connections(buf: *mut u64, buf_capacity: i32
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_net_local_client_id(out_conn: Out<'_, u64>) -> u32 {
-    acacia_scripting_core::abi::guard_or(
+    acacia_ffi_abi::guard_or(
         || acacia_scripting_core::StatusCode::InternalError as u32,
         || {
             if out_conn.is_null() {

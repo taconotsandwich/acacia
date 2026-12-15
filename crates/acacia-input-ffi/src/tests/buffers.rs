@@ -1,5 +1,5 @@
 use super::*;
-use acacia_scripting_core::abi::Out;
+use acacia_ffi_abi::Out;
 use acacia_scripting_core::error_buffer::peek_last_error;
 
 /// A world whose primary user holds one custom-valued intent for the returned action.

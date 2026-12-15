@@ -7,7 +7,7 @@ use acacia_animation3d::{
 };
 use acacia_core::Entity;
 use acacia_ecs::World;
-use acacia_scripting_core::abi::{guard, guard_or};
+use acacia_ffi_abi::{guard, guard_or};
 use acacia_scripting_ffi::domain_commands::push_domain_command;
 
 fn unavailable() -> StatusCode {
@@ -154,7 +154,7 @@ pub unsafe extern "C" fn acacia_animation_set_cadence(values: *const u8, count: 
             return StatusCode::InvalidArgument;
         }
         // SAFETY: Caller provides `count` readable bytes, or null for zero.
-        let Ok(values) = (unsafe { acacia_scripting_core::abi::slice(values, count) }) else {
+        let Ok(values) = (unsafe { acacia_ffi_abi::slice(values, count) }) else {
             return StatusCode::InvalidArgument;
         };
         if values.contains(&0) {

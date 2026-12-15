@@ -28,7 +28,7 @@ pub extern "C" fn acacia_audio_processor_get_param_info(
     index: u32,
     out: Out<'_, FfiAudioEffectParameterInfo>,
 ) -> StatusCode {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         value::write(
             out,
             parameter(id, index, |parameter| {
@@ -50,7 +50,7 @@ pub unsafe extern "C" fn acacia_audio_processor_get_param_name(
     out: *mut u8,
     capacity: i32,
 ) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         parameter(id, index, |parameter| {
             // SAFETY: the caller passes `out` as null or writable for `capacity`
             // bytes, as this export's contract states.
@@ -74,7 +74,7 @@ pub unsafe extern "C" fn acacia_audio_processor_get_param_data_default(
     out: *mut u8,
     capacity: i32,
 ) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: the caller passes `out` as null or writable for `capacity`
         // bytes, as this export's contract states.
         let out = match unsafe { abi::query_out_slice(out, capacity) } {

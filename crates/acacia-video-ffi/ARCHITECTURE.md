@@ -49,8 +49,8 @@ Package: `acacia-video`. Zone: runtime.
 
 ## Dependencies
 
-- `acacia-video` without default features, `acacia-scripting-core`;
-  `acacia-ffi-abi` on Windows MSVC.
+- `acacia-video` without default features, `acacia-ffi-abi`,
+  `acacia-scripting-core`.
 - Dependent: `acacia-script-cs`, through its `acacia-video` feature.
 
 ## Testing

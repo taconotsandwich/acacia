@@ -1,5 +1,5 @@
+use acacia_ffi_abi::{copy_truncating, query_out_slice, utf8};
 use acacia_input::InputResource;
-use acacia_scripting_core::abi::{copy_truncating, query_out_slice, utf8};
 use acacia_scripting_core::ffi::access::{read_resource, write_resource};
 use acacia_scripting_core::report;
 
@@ -23,7 +23,7 @@ pub(super) fn intern(input: &mut InputResource, text: &str) -> u32 {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_intern_name(kind: u8, text_ptr: *const u8, text_len: i32) -> u32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: C# passes `text_ptr` as `text_len` readable UTF-8 bytes.
         let text = match unsafe { utf8(text_ptr, text_len) } {
             Ok(text) => text,
@@ -57,7 +57,7 @@ pub unsafe extern "C" fn acacia_input_intern_name(kind: u8, text_ptr: *const u8,
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_interned_name(id: u32, part: u8, out_ptr: *mut u8, out_capacity: i32) -> i32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         // SAFETY: C# passes `out_ptr` as `out_capacity` writable bytes, or null to query the length.
         let out = match unsafe { query_out_slice(out_ptr, out_capacity) } {
             Ok(out) => out,
@@ -83,7 +83,7 @@ pub unsafe extern "C" fn acacia_input_interned_name(id: u32, part: u8, out_ptr: 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_layout_base(id: u32) -> u32 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         write_resource::<InputResource, _>(|input| {
             let base = name(input, id)
                 .and_then(|name| input.layouts().get(name))
@@ -98,7 +98,7 @@ pub extern "C" fn acacia_input_layout_base(id: u32) -> u32 {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_layout_is(id: u32, base: u32) -> u8 {
-    acacia_scripting_core::abi::guard(|| {
+    acacia_ffi_abi::guard(|| {
         read_resource::<InputResource, _>(|input| match (name(input, id), name(input, base)) {
             (Some(layout), Some(base)) => u8::from(input.layouts().is(layout, base)),
             _ => 0,
