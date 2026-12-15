@@ -3,6 +3,7 @@
 use acacia_import_core::ImporterRegistry;
 
 mod terrain_data_importer;
+pub mod tile_import;
 
 pub fn register(registry: &mut impl ImporterRegistry) {
     registry.register_builtin(terrain_data_importer::TerrainTileImporter);

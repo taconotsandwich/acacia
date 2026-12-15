@@ -5,16 +5,21 @@ edition = "2024"
 license = "MPL-2.0"
 publish = false
 
+[[bin]]
+name = "acacia-terrain3d-import"
+path = "src/main.rs"
+
 [dependencies]
 acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
 acacia-core = { path = "../acacia-core" }
 acacia-import-core = { path = "../acacia-import-core", default-features = false }
 acacia-import-support = { path = "../acacia-import-support", default-features = false }
 acacia-rendering-import = { path = "../acacia-rendering-import" }
-acacia-terrain = { path = "../acacia-terrain", default-features = false, features = ["source"] }
-acacia-terrain-import = { path = "../acacia-terrain-import" }
+acacia-terrain = { path = "../acacia-terrain", default-features = false, features = ["source", "authoring"] }
+clap = { workspace = true }
 glam.workspace = true
 image = { workspace = true, features = ["webp", "tiff"] }
+thiserror.workspace = true
 
 [dev-dependencies]
 acacia-import-test-support = { path = "../acacia-import-test-support" }

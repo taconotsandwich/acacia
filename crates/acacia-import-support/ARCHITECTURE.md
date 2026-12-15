@@ -74,7 +74,7 @@ one sprite per emission plus the atlas with `emit_sprite_outputs`.
 - Dependents: `acacia-import-core` (`model-textures`),
   `acacia-rendering-import`, `acacia-rendering2d-import`,
   `acacia-tilemap2d-import`, `acacia-animation2d-import`,
-  `acacia-terrain-import`, `acacia-terrain3d-import`,
+  `acacia-terrain3d-import`,
   `acacia-ui-shader-aot`.
 
 ## Features

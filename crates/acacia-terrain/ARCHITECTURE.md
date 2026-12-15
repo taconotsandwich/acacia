@@ -123,7 +123,7 @@ Package: `acacia-terrain2d`, `acacia-terrain3d`. Zone: runtime.
   `internal-server-terrain2d` and `internal-server-terrain3d`.
 - `physics-2d`, `physics-3d`: collider sync, weakly on with physics.
 - `authoring`: brush tools, persistence and the tile encoder, for the
-  editor manifest, `acacia-terrain-import`, `acacia-terrain3d-ffi` and
+  editor manifest, `acacia-terrain3d-import`, `acacia-terrain3d-ffi` and
   `acacia-runtime`'s `editor-host` and `internal-terrain-authoring`.
 - `source`: `TerrainDirectoryLoader`, for the importers.
   `shader-authoring`: WGSL sources and variant sets, for `-shader-aot`.

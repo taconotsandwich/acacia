@@ -5,7 +5,7 @@
 //! authoring-friendly PNG / TIFF / EXR inputs into that payload via
 //! [`encode_heightmap_image`] and its friends. Each function is pure,
 //! so the same code paths drive
-//! both the CLI binary (`acacia-terrain-import`) and integration
+//! both the CLI binary (`acacia-terrain3d-import`) and integration
 //! tests / editor plugins.
 //!
 //! ## Source-format conventions
@@ -24,8 +24,6 @@
 //!   hole at that vertex. Default threshold = `127` so an 8-bit
 //!   black/white mask works without tuning.
 //! - **Detail density**: greyscale 8-bit; passes through unmodified.
-
-#![forbid(unsafe_code)]
 
 use std::path::Path;
 
@@ -442,5 +440,5 @@ pub fn resolve_r32_height_range(min: Option<f32>, max: Option<f32>) -> Result<Op
 // ---------------------------------------------------------------------------
 
 #[cfg(test)]
-#[path = "tests/lib/mod.rs"]
+#[path = "tests/tile_import/mod.rs"]
 mod tests;

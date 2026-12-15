@@ -244,7 +244,6 @@ _lint-runtime *args:
         -p acacia-storage \
         -p acacia-target-device-runner \
         -p acacia-terrain \
-        -p acacia-terrain-import \
         -p acacia-terrain2d-ffi \
         -p acacia-terrain2d-shader-aot \
         -p acacia-terrain3d-ffi \

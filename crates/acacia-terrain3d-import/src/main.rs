@@ -1,11 +1,11 @@
-//! `acacia-terrain-import` CLI: converts source-format heightmaps,
+//! `acacia-terrain3d-import` CLI: converts source-format heightmaps,
 //! splatmaps, hole masks, and detail-density maps into the binary
 //! `*.terrain-tile` blob the runtime loader consumes.
 //!
 //! Typical invocation:
 //!
 //! ```sh
-//! acacia-terrain-import \
+//! acacia-terrain3d-import \
 //!     --heightmap height.png \
 //!     --resolution 513 \
 //!     --format r16unorm \
@@ -18,7 +18,7 @@
 //! ```
 //!
 //! The produced blob uses Acacia's typed baked-asset payload envelope.
-//! All conversion logic lives in [`acacia_terrain_import`] (the
+//! All conversion logic lives in [`acacia_terrain3d_import::tile_import`] (the
 //! library half of this crate) so editor plugins and integration
 //! tests share the same code path as the CLI.
 
@@ -28,7 +28,9 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use acacia_core::HeightmapFormat;
-use acacia_terrain_import::{ImportError, TileImportInput, import_tile, load_image, split_master_image};
+use acacia_terrain3d_import::tile_import::{
+    ImportError, TileImportInput, import_tile, load_image, resolve_r32_height_range, split_master_image,
+};
 use clap::{Parser, ValueEnum};
 use glam::UVec2;
 
@@ -49,7 +51,7 @@ impl From<CliHeightmapFormat> for HeightmapFormat {
 
 #[derive(Parser, Debug)]
 #[command(
-    name = "acacia-terrain-import",
+    name = "acacia-terrain3d-import",
     version,
     about = "Convert source images into an acacia-terrain tile blob.",
     long_about = None,
@@ -135,7 +137,7 @@ fn main() -> ExitCode {
     match run(cli) {
         Ok(summary) => {
             eprintln!(
-                "acacia-terrain-import: wrote {} tile{} totalling {} bytes",
+                "acacia-terrain3d-import: wrote {} tile{} totalling {} bytes",
                 summary.tile_count,
                 if summary.tile_count == 1 { "" } else { "s" },
                 summary.total_bytes,
@@ -143,7 +145,7 @@ fn main() -> ExitCode {
             ExitCode::SUCCESS
         }
         Err(err) => {
-            eprintln!("acacia-terrain-import: error: {err}");
+            eprintln!("acacia-terrain3d-import: error: {err}");
             ExitCode::FAILURE
         }
     }
@@ -248,7 +250,7 @@ fn run(cli: Cli) -> Result<RunSummary, ImportError> {
 }
 
 fn r32_height_range(cli: &Cli) -> Result<Option<(f32, f32)>, ImportError> {
-    acacia_terrain_import::resolve_r32_height_range(cli.r32_min_height, cli.r32_max_height)
+    resolve_r32_height_range(cli.r32_min_height, cli.r32_max_height)
 }
 
 /// Produce the per-tile output path for `--split` mode. Given a

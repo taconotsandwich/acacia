@@ -5494,19 +5494,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "acacia-terrain-import"
-version = "0.1.0"
-dependencies = [
- "acacia-core",
- "acacia-import-support",
- "acacia-terrain",
- "clap",
- "glam 0.34.2",
- "image",
- "thiserror 2.0.21",
-]
-
-[[package]]
 name = "acacia-terrain2d-editor"
 version = "0.1.0"
 dependencies = [
@@ -5597,10 +5584,11 @@ dependencies = [
  "acacia-import-test-support",
  "acacia-rendering-import",
  "acacia-terrain",
- "acacia-terrain-import",
+ "clap",
  "glam 0.34.2",
  "image",
  "tempfile",
+ "thiserror 2.0.21",
 ]
 
 [[package]]
