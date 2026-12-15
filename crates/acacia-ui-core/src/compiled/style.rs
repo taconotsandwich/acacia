@@ -4,15 +4,6 @@ use serde::{Deserialize, Serialize};
 
 use crate::compiled::strings::CompiledStringId;
 
-/// One normalized declaration: the longhand it sets, the component values the
-/// author wrote for it, and where they were written.
-///
-/// A compiled document stores the declarations the style parser produced, as
-/// they are. It is the same specified value the runtime cascade consumes, so
-/// nothing re-reads a declaration on the way in and a declaration the style
-/// parser rejects never reaches one.
-pub type CompiledDeclaration = acacia_ui_style::Declaration;
-
 /// One compiled style rule.
 ///
 /// Rules keep their authored order and carry the specificity the compiler
@@ -33,7 +24,7 @@ pub struct CompiledStyleRule {
     /// in canonical form. Empty for a rule written under no `@container`.
     pub containers: Vec<acacia_ui_style::ContainerCondition>,
     /// The rule's declarations, in authored order.
-    pub declarations: Vec<CompiledDeclaration>,
+    pub declarations: Vec<acacia_ui_style::Declaration>,
 }
 
 /// One compiled `@keyframes` rule.
@@ -55,7 +46,7 @@ pub struct CompiledKeyframeBlock {
     /// Where in a run the block was written, from 0 to 1.
     pub offsets: Vec<f32>,
     /// The block's declarations, in authored order.
-    pub declarations: Vec<CompiledDeclaration>,
+    pub declarations: Vec<acacia_ui_style::Declaration>,
 }
 
 /// One compiled `@font-face` rule.

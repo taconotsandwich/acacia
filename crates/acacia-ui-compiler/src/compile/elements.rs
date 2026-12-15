@@ -377,7 +377,7 @@ struct CompiledAttributes {
     classes: Vec<CompiledStringId>,
     local_id: Option<CompiledStringId>,
     attributes: Vec<CompiledAttribute>,
-    inline_style: Vec<acacia_ui_core::compiled::CompiledDeclaration>,
+    inline_style: Vec<acacia_ui_style::Declaration>,
     on_events: UiEventSet,
     stop_events: UiEventSet,
     capture_events: UiEventSet,

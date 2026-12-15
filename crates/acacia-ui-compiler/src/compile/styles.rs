@@ -3,11 +3,10 @@
 //! the cascade.
 
 use acacia_ui_core::compiled::{
-    CompiledDeclaration, CompiledFontFace, CompiledKeyframeBlock, CompiledKeyframes, CompiledStyleRule,
-    CompiledStylesheetLink,
+    CompiledFontFace, CompiledKeyframeBlock, CompiledKeyframes, CompiledStyleRule, CompiledStylesheetLink,
 };
 use acacia_ui_style::{
-    CssDiagnostic, parse_inline_style_with_diagnostics, parse_stylesheet_with_diagnostics, rebase_css_urls,
+    CssDiagnostic, Declaration, parse_inline_style_with_diagnostics, parse_stylesheet_with_diagnostics, rebase_css_urls,
 };
 
 use crate::compile::DocumentBuilder;
@@ -120,7 +119,7 @@ impl DocumentBuilder<'_> {
 
     /// Compile one `style` attribute, rebasing relative `url()` targets from
     /// imported component documents against the entry document.
-    pub(crate) fn compile_inline_style(&mut self, style: &str, range: UiSourceRange) -> Vec<CompiledDeclaration> {
+    pub(crate) fn compile_inline_style(&mut self, style: &str, range: UiSourceRange) -> Vec<Declaration> {
         let rebased;
         let style = if range.document != 0 {
             rebased = rebase_css_urls(style, |href| self.resource_href(href, range));
