@@ -18,6 +18,7 @@ pub enum ComponentCategory {
     Audio,
     Animation,
     Input,
+    #[serde(rename = "ui")]
     UI,
     Scripting,
     Editor,

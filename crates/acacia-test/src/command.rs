@@ -11,6 +11,7 @@ pub enum TestCommand {
         #[serde(default)]
         source: Option<crate::SourceLocation>,
     },
+    #[serde(rename = "ui")]
     UI {
         target: crate::UITestTarget,
         action: UITestAction,

@@ -309,6 +309,7 @@ pub enum MaterialPassPhase {
     Transparent,
     Shadow,
     DepthOnly,
+    #[serde(rename = "ui")]
     UI,
 }
 
