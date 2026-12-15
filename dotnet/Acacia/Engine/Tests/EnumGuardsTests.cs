@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Xunit;
 
 namespace Acacia.Engine.Tests;
@@ -55,10 +56,18 @@ public class EnumGuardsTests
         long steady = GC.GetAllocatedBytesForCurrentThread() - before;
         GC.Collect();
         GC.WaitForPendingFinalizers();
+        // When a collectible AssemblyLoadContext unloads during GC.Collect(), CoreCLR flushes its
+        // process-wide CastHelpers table to a sentinel and reallocates it on the first interface
+        // check afterward. Re-seed that unrelated runtime cache before measuring TagQuery so the
+        // assertion measures only TagQuery and its enum checks.
+        _ = PrimeRuntimeCastCache(Array.Empty<int>());
         before = GC.GetAllocatedBytesForCurrentThread();
         _ = new TagQuery(names, TagQueryMode.All, TagMatch.Descendants);
         long afterCollection = GC.GetAllocatedBytesForCurrentThread() - before;
 
         Assert.Equal(steady, afterCollection);
     }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static bool PrimeRuntimeCastCache(object value) => value is ICollection<int>;
 }
