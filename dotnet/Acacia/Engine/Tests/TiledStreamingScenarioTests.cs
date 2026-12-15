@@ -20,7 +20,7 @@ namespace Acacia.Engine.Tests;
 public class TiledStreamingScenarioTests
 {
     // Tile coordinates used for the 3x3 sub-grid. We pick (2,2)..(4,4) of the
-    // 8x8 reference grid emitted by acacia_tiled_nav_bake_test_grid_tile so
+    // 8x8 reference grid emitted by acacia_nav3d_tiled_bake_test_grid_tile so
     // every tile sits inside the helper's supported range.
     private const int GridMinX = 2;
     private const int GridMinZ = 2;

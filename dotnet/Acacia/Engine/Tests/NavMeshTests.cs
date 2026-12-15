@@ -171,9 +171,9 @@ public class NavMeshTests
         Assert.NotNull(three.GetMethod("IsReachable"));
         Assert.NotNull(three.GetMethod("Raycast"));
         Assert.NotNull(three.GetProperty("LoadedAgentTypes"));
-        Assert.NotNull(three.GetMethod("NavmeshStats", new[] { typeof(int) }));
-        Assert.NotNull(three.GetMethod("RegisterTiledNavmesh", new[] { typeof(uint), typeof(TiledNavMesh) }));
-        Assert.NotNull(three.GetMethod("UnregisterTiledNavmesh", new[] { typeof(uint) }));
+        Assert.NotNull(three.GetMethod("NavMeshStats", new[] { typeof(int) }));
+        Assert.NotNull(three.GetMethod("RegisterTiledNavMesh", new[] { typeof(uint), typeof(TiledNavMesh) }));
+        Assert.NotNull(three.GetMethod("UnregisterTiledNavMesh", new[] { typeof(uint) }));
         Assert.Null(three.GetMethod("BakeTiled"));
         Assert.Null(three.GetMethod("Set", new[] { typeof(int), typeof(float) }));
         Assert.Null(three.GetMethod("Get", new[] { typeof(int) }));

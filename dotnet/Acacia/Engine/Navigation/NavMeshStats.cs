@@ -5,7 +5,7 @@ namespace Acacia.Engine.Navigation;
 
 /// <summary>
 /// Bake-time statistics for a loaded navmesh, returned by
-/// <see cref="global::Acacia.Engine.Navigation3D.NavigationWorld3D.NavmeshStats"/>. Used by the editor's Navigation
+/// <see cref="global::Acacia.Engine.Navigation3D.NavigationWorld3D.NavMeshStats"/>. Used by the editor's Navigation
 /// window to display vertex / polygon counts and a memory estimate.
 /// </summary>
 public readonly struct NavMeshStats

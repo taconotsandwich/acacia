@@ -184,7 +184,7 @@ impl NavigationWorld3D {
     /// memory footprint. When a carved variant is installed, stats reflect
     /// the carved mesh so the displayed counts match what the runtime
     /// queries against.
-    pub fn navmesh_stats(&self, agent_type_id: u32) -> Option<crate::navmesh::NavMeshStats> {
+    pub fn nav_mesh_stats(&self, agent_type_id: u32) -> Option<crate::navmesh::NavMeshStats> {
         let query = self.queries.get(&agent_type_id)?;
         let mesh = query.navmesh();
         let vertex_count = mesh.vertices().len() as u32;
@@ -278,14 +278,18 @@ impl NavigationWorld3D {
     /// tiled navmesh, if any. The supplied `Arc` is shared with the
     /// scripting FFI handle registry so tile load/unload events on either
     /// side are reflected here without re-registration.
-    pub fn register_tiled_navmesh(&mut self, agent_type_id: u32, mesh: Arc<TiledNavMesh>) -> Option<Arc<TiledNavMesh>> {
+    pub fn register_tiled_nav_mesh(
+        &mut self,
+        agent_type_id: u32,
+        mesh: Arc<TiledNavMesh>,
+    ) -> Option<Arc<TiledNavMesh>> {
         self.tiled_navmeshes.insert(agent_type_id, mesh)
     }
 
     /// Drop the tiled-navmesh registration for the given agent type, falling
     /// back to the single-mesh [`NavMeshQuery3D`] (if any) on subsequent
     /// queries. Returns the previously-registered tiled navmesh, if any.
-    pub fn unregister_tiled_navmesh(&mut self, agent_type_id: u32) -> Option<Arc<TiledNavMesh>> {
+    pub fn unregister_tiled_nav_mesh(&mut self, agent_type_id: u32) -> Option<Arc<TiledNavMesh>> {
         self.tiled_navmeshes.remove(&agent_type_id)
     }
 

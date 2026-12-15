@@ -54,8 +54,8 @@ pub use world::{acacia_nav3d_world_register_tiled, acacia_nav3d_world_unregister
 mod test_fixtures;
 #[cfg(feature = "test-fixtures")]
 pub use test_fixtures::{
-    acacia_test_world_install, acacia_test_world_register_component, acacia_test_world_uninstall,
-    acacia_tiled_nav_bake_test_grid_tile, acacia_tiled_nav_free_test_bytes,
+    acacia_nav3d_tiled_bake_test_grid_tile, acacia_nav3d_tiled_free_test_bytes, acacia_test_world_install,
+    acacia_test_world_register_component, acacia_test_world_uninstall,
 };
 
 pub fn register() {
@@ -116,12 +116,12 @@ acacia_scripting_core::domain_ffi_exports! {
         #[cfg(feature = "test-fixtures")]
         acacia_test_world_uninstall,
         #[cfg(feature = "test-fixtures")]
-        acacia_tiled_nav_bake_test_grid_tile,
+        acacia_nav3d_tiled_bake_test_grid_tile,
         acacia_nav3d_tiled_create,
         acacia_nav3d_tiled_destroy,
         acacia_nav3d_tiled_find_path,
         #[cfg(feature = "test-fixtures")]
-        acacia_tiled_nav_free_test_bytes,
+        acacia_nav3d_tiled_free_test_bytes,
         acacia_nav3d_tiled_load_tile_from_bytes,
         acacia_nav3d_tiled_set_filesystem_source,
         acacia_nav3d_tiled_set_streaming_policy,

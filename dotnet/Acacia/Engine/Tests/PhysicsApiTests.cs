@@ -345,7 +345,7 @@ public class PhysicsApiTests
             return; // Fresh checkout without a built runtime: nothing to probe.
 
         // Pin a transient world on this thread so the collider FFI reaches a
-        // real entity, as TiledNavMeshTests.RegisterTiledNavmesh_RoundTrip does.
+        // real entity, as TiledNavMeshTests.RegisterTiledNavMesh_RoundTrip does.
         ulong worldHandle = NativeTestFixtures.acacia_test_world_install();
         Assert.NotEqual(0ul, worldHandle);
         try

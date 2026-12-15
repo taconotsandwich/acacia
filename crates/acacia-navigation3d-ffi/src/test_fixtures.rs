@@ -27,12 +27,12 @@ const TEST_GRID_TILE_SPAN: usize = 8;
 /// produced by this helper agree on their shared-edge portal records.
 ///
 /// Used by the C# test suite as a fixture-generation helper. Caller MUST
-/// free the returned pointer with [`acacia_tiled_nav_free_test_bytes`].
+/// free the returned pointer with [`acacia_nav3d_tiled_free_test_bytes`].
 /// Returns `null` (and sets `out_len` to 0) when `(x, z)` lies outside the
 /// supported range. `out_len` may be null (skipped).
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_tiled_nav_bake_test_grid_tile(x: i32, z: i32, out_len: Out<'_, u32>) -> *mut u8 {
+pub extern "C" fn acacia_nav3d_tiled_bake_test_grid_tile(x: i32, z: i32, out_len: Out<'_, u32>) -> *mut u8 {
     let (ptr, len) = bake_test_grid_tile(x, z);
     out_len.write(len);
     ptr
@@ -117,7 +117,7 @@ fn build_test_grid_navmesh() -> acacia_navigation3d::navmesh::NavMesh3D {
     mesh
 }
 
-/// Free a buffer returned by [`acacia_tiled_nav_bake_test_grid_tile`].
+/// Free a buffer returned by [`acacia_nav3d_tiled_bake_test_grid_tile`].
 ///
 /// # Safety
 ///
@@ -125,7 +125,7 @@ fn build_test_grid_navmesh() -> acacia_navigation3d::navmesh::NavMesh3D {
 /// exact length reported. Passing anything else is undefined behavior.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_tiled_nav_free_test_bytes(ptr: *mut u8, len: u32) {
+pub unsafe extern "C" fn acacia_nav3d_tiled_free_test_bytes(ptr: *mut u8, len: u32) {
     if ptr.is_null() || len == 0 {
         return;
     }

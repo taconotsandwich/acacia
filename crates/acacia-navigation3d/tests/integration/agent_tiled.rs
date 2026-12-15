@@ -146,7 +146,7 @@ fn agent_paths_against_registered_tiled_navmesh() {
     let tiled = build_tile_strip(1, 1, 30.0, 0);
     {
         let nav = app.world.resource_mut::<NavigationWorld3D>();
-        nav.register_tiled_navmesh(0, tiled.clone());
+        nav.register_tiled_nav_mesh(0, tiled.clone());
     }
 
     let mut agent = NavMeshAgent3D::default();
@@ -182,7 +182,7 @@ fn tile_unload_during_traversal_invalidates_cached_path() {
     let tiled = build_tile_strip(3, 1, 10.0, 0);
     {
         let nav = app.world.resource_mut::<NavigationWorld3D>();
-        nav.register_tiled_navmesh(0, tiled.clone());
+        nav.register_tiled_nav_mesh(0, tiled.clone());
     }
 
     let mut agent = NavMeshAgent3D::default();
@@ -235,7 +235,7 @@ fn tile_reload_during_traversal_resets_path_to_new_corridor() {
     let tiled = build_tile_strip(3, 1, 10.0, 0);
     {
         let nav = app.world.resource_mut::<NavigationWorld3D>();
-        nav.register_tiled_navmesh(0, tiled.clone());
+        nav.register_tiled_nav_mesh(0, tiled.clone());
     }
 
     let mut agent = NavMeshAgent3D::default();
@@ -281,7 +281,7 @@ fn mixed_registry_routes_per_agent_type() {
         let nav = app.world.resource_mut::<NavigationWorld3D>();
         nav.load_navmesh(0, build_quad_grid(20, 20));
         let tiled = build_tile_strip(1, 1, 30.0, 1);
-        nav.register_tiled_navmesh(1, tiled);
+        nav.register_tiled_nav_mesh(1, tiled);
     }
 
     let mut single_agent = NavMeshAgent3D::default();
@@ -330,7 +330,7 @@ fn register_then_unregister_tiled_falls_back_to_single_mesh() {
         // single-mesh path takes over.
         nav.load_navmesh(0, build_quad_grid(20, 20));
         let tiled = build_tile_strip(1, 1, 30.0, 0);
-        nav.register_tiled_navmesh(0, tiled);
+        nav.register_tiled_nav_mesh(0, tiled);
     }
 
     let mut agent = NavMeshAgent3D::default();
@@ -352,7 +352,7 @@ fn register_then_unregister_tiled_falls_back_to_single_mesh() {
     // single-mesh backend.
     {
         let nav = app.world.resource_mut::<NavigationWorld3D>();
-        assert!(nav.unregister_tiled_navmesh(0).is_some());
+        assert!(nav.unregister_tiled_nav_mesh(0).is_some());
     }
     {
         let agent = app.world.get_component_mut::<NavMeshAgent3D>(entity).unwrap();
