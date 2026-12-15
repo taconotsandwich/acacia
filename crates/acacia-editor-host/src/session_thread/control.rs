@@ -24,7 +24,9 @@ impl SessionHandle {
                 handle.post_control(request)
             })
         })?;
-        let response = self.dispatch(EditorHostRequest::new("agentic.session"));
+        let response = self.dispatch(EditorHostRequest::new(
+            acacia_editor_protocol::routes::api::AGENTIC_SESSION,
+        ));
         if response.is_success() {
             let handle = self.clone();
             let value = serde_json::to_value(response.value).map_err(std::io::Error::other)?;

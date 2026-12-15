@@ -15,8 +15,8 @@ Package: none. Zone: tooling.
   registrations a project keeps under `sessions_dir`.
 - Refuses an endpoint another user serves before sending it anything.
 - Holds no route logic: it knows only which routes are queries
-  (`route_spec` and `RouteKind::Query`) and the `agentic.*` routes it
-  drives itself.
+  (`route_spec` / `agentic_route_spec` and `RouteKind::Query`) and the
+  `agentic.*` routes it drives itself.
 
 ## Layout
 

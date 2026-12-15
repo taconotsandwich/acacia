@@ -65,6 +65,7 @@ macro_rules! route_group {
     };
 }
 
+mod agentic;
 mod application;
 mod assets;
 mod authoring;
@@ -81,6 +82,7 @@ mod undo;
 mod world;
 mod world_document;
 
+pub use agentic::AgenticRoute;
 pub use application::ApplicationRoute;
 pub use assets::AssetsRoute;
 pub use authoring::AuthoringRoute;
@@ -94,6 +96,10 @@ pub use packages::PackagesRoute;
 pub use undo::UndoRoute;
 pub use world::WorldRoute;
 pub use world_document::WorldDocumentRoute;
+
+pub(super) const fn agentic_routes() -> &'static [super::RouteSpec] {
+    agentic::ROUTES
+}
 
 pub(super) const fn managed_route_ids() -> &'static [super::RouteId] {
     managed::ROUTE_IDS
@@ -118,6 +124,7 @@ pub enum HostRoute {
 }
 
 pub mod api {
+    pub use super::agentic::api::{AGENTIC_LIST, AGENTIC_OBSERVE, AGENTIC_RUN, AGENTIC_SESSION, AGENTIC_STOP};
     pub use super::application::api::*;
     pub use super::assets::api::*;
     pub use super::authoring::api::*;

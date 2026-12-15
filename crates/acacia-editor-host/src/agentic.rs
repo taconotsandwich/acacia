@@ -31,11 +31,12 @@ pub(crate) fn answer_off_thread(
     snapshot: &EditorPanelSnapshot,
     request: &EditorHostRequest,
 ) -> Option<EditorHostResponse> {
-    let operation = (request.api == "agentic.run")
+    let route = routes::agentic_route(&request.api)?;
+    let operation = (route == routes::AgenticRoute::Run)
         .then(|| request.arguments.get("operation")?.as_str())
         .flatten();
     let direct = matches!(operation, Some("jobs.cancel" | "jobs.artifact" | "session.status"));
-    if !direct && !matches!(request.api.as_str(), "agentic.observe" | "agentic.session") {
+    if !direct && !matches!(route, routes::AgenticRoute::Observe | routes::AgenticRoute::Session) {
         return None;
     }
     let project = (!snapshot.project_path.is_empty()).then(|| PathBuf::from(&snapshot.project_path));
@@ -44,11 +45,11 @@ pub(crate) fn answer_off_thread(
     {
         return Some(EditorHostResponse::error(EditorHostErrorKind::State, error));
     }
-    Some(response(match request.api.as_str() {
-        "agentic.observe" => decode(request).and_then(|args| board.observe(args, project.as_deref())),
-        "agentic.session" => serde_json::to_value(board.session(project))
+    Some(response(match route {
+        routes::AgenticRoute::Observe => decode(request).and_then(|args| board.observe(args, project.as_deref())),
+        routes::AgenticRoute::Session => serde_json::to_value(board.session(project))
             .map_err(|error| AgenticError::new("internal_error", error.to_string())),
-        _ => decode::<RunArguments>(request).and_then(|args| {
+        routes::AgenticRoute::Run => decode::<RunArguments>(request).and_then(|args| {
             let read_only = args.read_only;
             let call = args.args.unwrap_or(Value::Null);
             match operation {
@@ -61,6 +62,7 @@ pub(crate) fn answer_off_thread(
                 }
             }
         }),
+        routes::AgenticRoute::List | routes::AgenticRoute::Stop => return None,
     }))
 }
 
@@ -90,15 +92,16 @@ pub(crate) fn dispatch(
     if let Some(response) = answer_off_thread(&services.agentic_board, &published.snapshot, request) {
         return Some(response);
     }
-    Some(response(match request.api.as_str() {
-        "agentic.list" => decode(request).and_then(|args| list(services, args)),
-        "agentic.run" => decode(request).and_then(|args| jobs::submit(services, args)),
-        "agentic.stop" if services.agentic_board.headless() => {
+    let route = routes::agentic_route(&request.api)?;
+    Some(response(match route {
+        routes::AgenticRoute::List => decode(request).and_then(|args| list(services, args)),
+        routes::AgenticRoute::Run => decode(request).and_then(|args| jobs::submit(services, args)),
+        routes::AgenticRoute::Stop if services.agentic_board.headless() => {
             services.agentic_jobs.borrow_mut().cancel_all();
             services.agentic_stop.set(true);
             Ok(json!({"stopping":true}))
         }
-        _ => return None,
+        routes::AgenticRoute::Stop | routes::AgenticRoute::Observe | routes::AgenticRoute::Session => return None,
     }))
 }
 

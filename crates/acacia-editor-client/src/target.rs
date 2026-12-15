@@ -112,7 +112,10 @@ pub async fn registered_sessions(target: &Target) -> Result<Vec<EditorClient>, S
         let mut candidate = EditorClient::targeted(socket, target.clone());
         if tokio::time::timeout(
             std::time::Duration::from_secs(2),
-            candidate.invoke("agentic.session", serde_json::json!({})),
+            candidate.invoke(
+                acacia_editor_protocol::routes::api::AGENTIC_SESSION,
+                serde_json::json!({}),
+            ),
         )
         .await
         .is_ok_and(|result| result.is_ok_and(|response| response.is_success()))

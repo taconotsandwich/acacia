@@ -168,7 +168,10 @@ async fn spawn_session(
         }
         if let Ok(Ok(response)) = tokio::time::timeout(
             Duration::from_millis(500),
-            client.invoke("agentic.session", serde_json::json!({})),
+            client.invoke(
+                acacia_editor_protocol::routes::api::AGENTIC_SESSION,
+                serde_json::json!({}),
+            ),
         )
         .await
             && response.is_success()
