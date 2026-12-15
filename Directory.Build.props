@@ -15,6 +15,18 @@
   <PropertyGroup>
     <DefaultItemExcludes>$(DefaultItemExcludes);**/bin/**;**/obj/**;$(MSBuildThisFileDirectory)target/**</DefaultItemExcludes>
   </PropertyGroup>
+  <ItemGroup Condition="'$(MSBuildProjectName)' != 'Acacia.Analyzers' And '$(MSBuildProjectName)' != 'Acacia.Analyzers.Tests' And '$(MSBuildProjectName)' != 'Acacia.Sdk' And '$(AcaciaNativeAot)' != 'true' And ('$(MSBuildProjectName)' != 'Acacia.PackageContract' Or '$(AcaciaNamingLint)' == 'true')">
+    <ProjectReference Include="$(MSBuildThisFileDirectory)dotnet/Acacia/Analyzers/Acacia.Analyzers.csproj"
+                      OutputItemType="Analyzer"
+                      ReferenceOutputAssembly="false"
+                      GlobalPropertiesToRemove="AcaciaEditor;AcaciaBrowser;AcaciaNativeAot;AcaciaEnginePackageDefines;AcaciaDotnetOutputRoot;PublishAot;PublishTrimmed" />
+    <AdditionalFiles Include="$(MSBuildThisFileDirectory).config/rust-public-api.tsv"
+                     Condition="Exists('$(MSBuildThisFileDirectory).config/rust-public-api.tsv')"
+                     Visible="false" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaNamingLint)' == 'true'">
+    <EditorConfigFiles Include="$(MSBuildThisFileDirectory).config/acacia-naming-lint.globalconfig" />
+  </ItemGroup>
   <Target Name="AcaciaTrimEngineDefines">
     <PropertyGroup>
       <AcaciaEngineDefinesText>$(AcaciaEnginePackageDefines.Replace(';', '').Trim())</AcaciaEngineDefinesText>
