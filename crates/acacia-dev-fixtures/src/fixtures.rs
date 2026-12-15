@@ -1,17 +1,110 @@
 use std::{
     collections::BTreeSet,
+    fmt,
     path::{Path, PathBuf},
     process::Command,
 };
 
+use acacia_dev_support::{
+    WorkspaceRootError,
+    workspace_artifacts::{ArtifactKind, WorkspaceArtifactError, require_produced},
+};
 use acacia_engine_packages::{
-    CargoFeatureContext, EDITOR_CORE_PACKAGE, REQUIRED_ENGINE_PACKAGE, ResolvedEnginePackages, catalog, package_spec,
-    resolve_editor_engine_packages, scoped_cargo_features,
+    CargoFeatureContext, EDITOR_CORE_PACKAGE, EnginePackageError, REQUIRED_ENGINE_PACKAGE, ResolvedEnginePackages,
+    catalog, package_spec, resolve_editor_engine_packages, scoped_cargo_features,
 };
 
 use crate::import_artifacts::{IMPORT_FIXTURE_WORKER, IMPORT_FIXTURE_WORKER_BUILD_ARGS};
-use crate::test_artifacts::{CargoArtifactSelector, capture_cargo_artifacts, contained, publish_executable};
-use acacia_dev_support::workspace_artifacts::{ArtifactKind, require_produced};
+use crate::test_artifacts::{
+    ArtifactError, CargoArtifactSelector, capture_cargo_artifacts, contained, publish_executable,
+};
+
+#[derive(Debug)]
+pub enum FixtureError {
+    InvalidFixtureArg {
+        received: Vec<String>,
+    },
+    WorkspaceRoot(WorkspaceRootError),
+    Artifact(ArtifactError),
+    WorkspaceArtifact(WorkspaceArtifactError),
+    UnexpectedExecutableCount {
+        label: &'static str,
+        count: usize,
+    },
+    EmptyProfilePackageId,
+    UnknownProfilePackage {
+        id: String,
+    },
+    DuplicateProfilePackage {
+        id: String,
+    },
+    EmptyProfile,
+    ResolveProfile(EnginePackageError),
+    ReadProfileEnv(std::env::VarError),
+}
+
+impl fmt::Display for FixtureError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::InvalidFixtureArg { received } => {
+                let names = FIXTURES.map(|fixture| fixture.name).join("|");
+                write!(f, "{FIXTURE_COMMAND} requires one of <{names}>; received {received:?}")
+            }
+            Self::WorkspaceRoot(error) => error.fmt(f),
+            Self::Artifact(error) => error.fmt(f),
+            Self::WorkspaceArtifact(error) => error.fmt(f),
+            Self::UnexpectedExecutableCount { label, count } => {
+                write!(f, "{label} build reported {count} executables")
+            }
+            Self::EmptyProfilePackageId => write!(f, "{ACACIA_ENGINE_PROFILE} contains an empty package id"),
+            Self::UnknownProfilePackage { id } => {
+                write!(f, "{ACACIA_ENGINE_PROFILE}: unknown engine package `{id}`")
+            }
+            Self::DuplicateProfilePackage { id } => {
+                write!(f, "{ACACIA_ENGINE_PROFILE}: duplicate engine package `{id}`")
+            }
+            Self::EmptyProfile => write!(f, "{ACACIA_ENGINE_PROFILE} must list at least one package"),
+            Self::ResolveProfile(error) => write!(f, "{ACACIA_ENGINE_PROFILE}: {error}"),
+            Self::ReadProfileEnv(error) => write!(f, "read {ACACIA_ENGINE_PROFILE}: {error}"),
+        }
+    }
+}
+
+impl std::error::Error for FixtureError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::WorkspaceRoot(error) => Some(error),
+            Self::Artifact(error) => Some(error),
+            Self::WorkspaceArtifact(error) => Some(error),
+            Self::ResolveProfile(error) => Some(error),
+            Self::ReadProfileEnv(error) => Some(error),
+            Self::InvalidFixtureArg { .. }
+            | Self::UnexpectedExecutableCount { .. }
+            | Self::EmptyProfilePackageId
+            | Self::UnknownProfilePackage { .. }
+            | Self::DuplicateProfilePackage { .. }
+            | Self::EmptyProfile => None,
+        }
+    }
+}
+
+impl From<WorkspaceRootError> for FixtureError {
+    fn from(error: WorkspaceRootError) -> Self {
+        Self::WorkspaceRoot(error)
+    }
+}
+
+impl From<ArtifactError> for FixtureError {
+    fn from(error: ArtifactError) -> Self {
+        Self::Artifact(error)
+    }
+}
+
+impl From<WorkspaceArtifactError> for FixtureError {
+    fn from(error: WorkspaceArtifactError) -> Self {
+        Self::WorkspaceArtifact(error)
+    }
+}
 
 /// The one build folder of every fixture executable. The rows build other
 /// packages and features into it, but each names its own executable, so no
@@ -198,7 +291,7 @@ impl Fixture {
     }
 
     /// Builds the row in [`FIXTURE_TARGET`] and returns its canonical executable.
-    pub fn build(&self, root: &Path) -> Result<PathBuf, String> {
+    pub fn build(&self, root: &Path) -> Result<PathBuf, FixtureError> {
         let profile = active_engine_profile()?;
         let label = self.executable.label;
         let mut command = Command::new("cargo");
@@ -208,9 +301,13 @@ impl Fixture {
             .args(self.build_args_for_profile(profile.as_ref()))
             .arg("--message-format=json-render-diagnostics");
         let artifacts = capture_cargo_artifacts(label, &self.executable, &mut command)?;
-        let [artifact] = <[PathBuf; 1]>::try_from(artifacts.into_iter().collect::<Vec<_>>())
-            .map_err(|artifacts| format!("{label} build reported {} executables", artifacts.len()))?;
-        contained(&artifact, &root.join(FIXTURE_TARGET), label)
+        let [artifact] = <[PathBuf; 1]>::try_from(artifacts.into_iter().collect::<Vec<_>>()).map_err(|artifacts| {
+            FixtureError::UnexpectedExecutableCount {
+                label,
+                count: artifacts.len(),
+            }
+        })?;
+        Ok(contained(&artifact, &root.join(FIXTURE_TARGET), label)?)
     }
 }
 
@@ -218,36 +315,36 @@ pub(crate) fn is_full_profile(packages: &ResolvedEnginePackages) -> bool {
     catalog().iter().all(|spec| packages.contains(spec.id))
 }
 
-pub(crate) fn parse_engine_profile(raw: &str) -> Result<ResolvedEnginePackages, String> {
+pub(crate) fn parse_engine_profile(raw: &str) -> Result<ResolvedEnginePackages, FixtureError> {
     let mut seen = BTreeSet::new();
     let mut optional = Vec::new();
     for part in raw.split(',') {
         let id = part.trim();
         if id.is_empty() {
-            return Err(format!("{ACACIA_ENGINE_PROFILE} contains an empty package id"));
+            return Err(FixtureError::EmptyProfilePackageId);
         }
         if package_spec(id).is_none() {
-            return Err(format!("{ACACIA_ENGINE_PROFILE}: unknown engine package `{id}`"));
+            return Err(FixtureError::UnknownProfilePackage { id: id.to_owned() });
         }
         if !seen.insert(id) {
-            return Err(format!("{ACACIA_ENGINE_PROFILE}: duplicate engine package `{id}`"));
+            return Err(FixtureError::DuplicateProfilePackage { id: id.to_owned() });
         }
         if id != REQUIRED_ENGINE_PACKAGE {
             optional.push(id);
         }
     }
     if seen.is_empty() {
-        return Err(format!("{ACACIA_ENGINE_PROFILE} must list at least one package"));
+        return Err(FixtureError::EmptyProfile);
     }
-    resolve_editor_engine_packages(optional).map_err(|error| format!("{ACACIA_ENGINE_PROFILE}: {error}"))
+    resolve_editor_engine_packages(optional).map_err(FixtureError::ResolveProfile)
 }
 
-pub(crate) fn active_engine_profile() -> Result<Option<ResolvedEnginePackages>, String> {
+pub(crate) fn active_engine_profile() -> Result<Option<ResolvedEnginePackages>, FixtureError> {
     match std::env::var(ACACIA_ENGINE_PROFILE) {
         Ok(value) if value.trim().is_empty() => Ok(None),
         Ok(value) => parse_engine_profile(&value).map(Some),
         Err(std::env::VarError::NotPresent) => Ok(None),
-        Err(error) => Err(format!("read {ACACIA_ENGINE_PROFILE}: {error}")),
+        Err(error) => Err(FixtureError::ReadProfileEnv(error)),
     }
 }
 
@@ -259,19 +356,17 @@ fn push_unique(features: &mut Vec<String>, feature: &str) {
 
 /// Builds one fixture row in the shared folder and copies its executable to
 /// the path its consumers read.
-pub fn stage_fixture(args: Vec<String>) -> Result<(), String> {
+pub fn stage_fixture(args: Vec<String>) -> Result<(), FixtureError> {
     let fixture = match args.as_slice() {
         [name] => Fixture::named(name),
         _ => None,
     }
-    .ok_or_else(|| {
-        let names = FIXTURES.map(|fixture| fixture.name).join("|");
-        format!("{FIXTURE_COMMAND} requires one of <{names}>; received {args:?}")
-    })?;
-    let root = acacia_dev_support::workspace_root().map_err(|error| error.to_string())?;
+    .ok_or(FixtureError::InvalidFixtureArg { received: args })?;
+    let root = acacia_dev_support::workspace_root()?;
     let executable = fixture.build(&root)?;
     publish_executable(fixture.executable.label, &executable, &root.join(fixture.published))?;
-    require_produced(&root, fixture.published, ArtifactKind::Executable).map_err(|error| error.to_string())
+    require_produced(&root, fixture.published, ArtifactKind::Executable)?;
+    Ok(())
 }
 
 #[cfg(test)]

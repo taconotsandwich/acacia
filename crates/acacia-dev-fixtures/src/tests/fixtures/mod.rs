@@ -31,8 +31,9 @@ fn fixture_command_requires_one_known_row() {
     for args in [vec![], vec!["unknown"], vec!["play-child", "extra"]] {
         let args = args.into_iter().map(str::to_owned).collect();
         let error = stage_fixture(args).unwrap_err();
+        assert!(matches!(error, FixtureError::InvalidFixtureArg { .. }), "{error}");
         assert!(
-            error.contains("fixture requires one of <import-worker|play-child|"),
+            error.to_string().contains("fixture requires one of <import-worker|play-child|"),
             "{error}"
         );
     }

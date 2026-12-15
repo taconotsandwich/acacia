@@ -33,8 +33,12 @@ pub(super) fn inspect(args: Vec<String>, software_adapter_policy: SoftwareAdapte
     let ids = select_ids(&options.selection, &presets)?;
     let executable = std::env::current_exe().map_err(|err| err.to_string())?;
     let root = acacia_dev_support::workspace_root().map_err(|error| error.to_string())?;
-    let play_child = acacia_dev_fixtures::fixtures::PLAY_CHILD.build(&root)?;
-    let import_fixture_worker = acacia_dev_fixtures::fixtures::IMPORT_WORKER.build(&root)?;
+    let play_child = acacia_dev_fixtures::fixtures::PLAY_CHILD
+        .build(&root)
+        .map_err(|error| error.to_string())?;
+    let import_fixture_worker = acacia_dev_fixtures::fixtures::IMPORT_WORKER
+        .build(&root)
+        .map_err(|error| error.to_string())?;
     let mut failures = Vec::new();
 
     for id in &ids {

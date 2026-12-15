@@ -68,7 +68,7 @@ fn prepare(root: &Path, destination: &Path) -> Result<(), String> {
         return Err("build-stages fixture preparation is forbidden during measurement".to_string());
     }
     let source = root.join(SAMPLE_CORE_REL);
-    validate_project_layout(&source)?;
+    validate_project_layout(&source).map_err(|error| error.to_string())?;
     let core_crate = root.join("crates/acacia-core");
     let core_crate = fs::canonicalize(&core_crate).unwrap_or(core_crate);
     if !core_crate.join("Cargo.toml").is_file() {
@@ -84,7 +84,7 @@ fn prepare(root: &Path, destination: &Path) -> Result<(), String> {
         fs::remove_dir_all(&staged_project)
             .map_err(|err| format!("clean staged project {}: {err}", staged_project.display()))?;
     }
-    copy_clean_project_tree(&source, &staged_project)?;
+    copy_clean_project_tree(&source, &staged_project).map_err(|error| error.to_string())?;
 
     let warm_host = destination.join("warm-host");
     let cargo_target = destination.join("cargo-target");
@@ -116,7 +116,7 @@ fn run(destination: &Path) -> Result<(), String> {
     let prepared_project = destination.join(&prepared.project_subdir);
     let cargo_target = destination.join(&prepared.target_subdir);
     let host_lock = destination.join(&prepared.host_lock);
-    validate_project_layout(&prepared_project)?;
+    validate_project_layout(&prepared_project).map_err(|error| error.to_string())?;
     if !cargo_target.is_dir() {
         return Err(format!("prepared cargo target missing at {}", cargo_target.display()));
     }
@@ -126,7 +126,7 @@ fn run(destination: &Path) -> Result<(), String> {
 
     let scratch = tempfile::tempdir().map_err(|err| format!("create temporary build workspace: {err}"))?;
     let work_project = scratch.path().join("sample-core");
-    copy_clean_project_tree(&prepared_project, &work_project)?;
+    copy_clean_project_tree(&prepared_project, &work_project).map_err(|error| error.to_string())?;
 
     let host_dir = scratch.path().join("stage-host");
     let nonce = COMPILE_NONCE.fetch_add(1, Ordering::Relaxed);
@@ -149,9 +149,9 @@ fn run(destination: &Path) -> Result<(), String> {
 
 #[cfg(not(test))]
 fn check_workspace() -> Result<(), String> {
-    let root = workspace_root()?;
+    let root = workspace_root().map_err(|error| error.to_string())?;
     let source = root.join(SAMPLE_CORE_REL);
-    validate_project_layout(&source)?;
+    validate_project_layout(&source).map_err(|error| error.to_string())?;
     let manifest = ProjectManifest::load(&source).map_err(|err| format!("load sample manifest: {err}"))?;
     let packages = manifest
         .resolve_engine_packages()
