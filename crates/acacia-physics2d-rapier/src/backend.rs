@@ -43,16 +43,16 @@ impl RapierBackend2D {
         self.core.lookup_collider(entity)
     }
 
-    pub fn get_body(&self, entity: Entity) -> Option<&RigidBody> {
-        self.core.get_body(entity)
+    pub fn body(&self, entity: Entity) -> Option<&RigidBody> {
+        self.core.body(entity)
     }
 
-    pub fn get_collider(&self, entity: Entity) -> Option<&Collider> {
-        self.core.get_collider(entity)
+    pub fn collider(&self, entity: Entity) -> Option<&Collider> {
+        self.core.collider(entity)
     }
 
-    pub fn get_body_mut(&mut self, entity: Entity) -> Option<&mut RigidBody> {
-        self.core.get_body_mut(entity)
+    pub fn body_mut(&mut self, entity: Entity) -> Option<&mut RigidBody> {
+        self.core.body_mut(entity)
     }
 
     pub fn lookup_joint(&self, entity: Entity) -> Option<ImpulseJointHandle> {

@@ -200,11 +200,7 @@ impl PhysicsBackend3D for StepGround {
         unreachable!()
     }
 
-    fn shapecast(&self, _: &QueryShape3D, _: Vec3, _: Vec3, _: f32, _: u32) -> Option<PhysicsHit3D> {
-        unreachable!()
-    }
-
-    fn shapecast_query(
+    fn shapecast(
         &self,
         _: &QueryShape3D,
         _: Vec3,
@@ -216,7 +212,7 @@ impl PhysicsBackend3D for StepGround {
         unreachable!()
     }
 
-    fn depenetration(&self, _: &QueryShape3D, _: Vec3, _: Quat, _: f32, _: u32) -> Vec3 {
+    fn depenetration(&self, _: &QueryShape3D, _: Vec3, _: Quat, _: f32, _: PhysicsQueryFilter3D) -> Vec3 {
         unreachable!()
     }
 
@@ -232,7 +228,7 @@ impl PhysicsBackend3D for StepGround {
         unreachable!()
     }
 
-    fn point_inside(&self, _: Vec3, _: u32) -> Vec<OverlapHit3D> {
+    fn point_inside(&self, _: Vec3, _: PhysicsQueryFilter3D) -> Vec<OverlapHit3D> {
         unreachable!()
     }
 }

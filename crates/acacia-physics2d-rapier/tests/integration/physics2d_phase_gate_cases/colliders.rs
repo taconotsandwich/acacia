@@ -550,7 +550,7 @@ fn compound_collider_rotates_with_parent_body() {
         .backend_as_any()
         .downcast_ref::<RapierBackend2D>()
         .expect("rapier backend");
-    let parent_body = backend.get_body(parent).expect("parent body still alive");
+    let parent_body = backend.body(parent).expect("parent body still alive");
     let parent_angle = parent_body.rotation().angle();
     // `translation()` returns rapier's glam vector (a different glam major than
     // the engine's); rebuild it as the engine glam type for the assertions.
@@ -568,7 +568,7 @@ fn compound_collider_rotates_with_parent_body() {
     // Child collider world position via rapier (`Collider::translation()` is
     // world-space for parented colliders).
     let child_world_pos = {
-        let col = backend.get_collider(child).expect("child collider entity resolves");
+        let col = backend.collider(child).expect("child collider entity resolves");
         let t = col.translation();
         Vec2::new(t.x, t.y)
     };

@@ -13,7 +13,7 @@ use glam::Affine3A;
 
 use super::collision::merge::{ChunkMesh, build_chunk};
 use super::tilemap::Tilemap3D;
-use super::tileset::{TileCollision3D, TileDef3D, TileNavigationSource, loaded_tileset};
+use super::tileset::{TileCollision3D, TileDef3D, TileNavigationSource3D, loaded_tileset};
 
 /// What a tile with `navigation = "mesh"` bakes: its render meshes, the way
 /// collision takes them for `TileCollision3D::Mesh(None)`.
@@ -69,7 +69,7 @@ fn add_tilemap(
             .cells()
             .iter()
             .filter_map(|(_, value)| value.tile_id().and_then(|id| tileset.tile(id)))
-            .filter(|tile| tile.navigation != TileNavigationSource::None)
+            .filter(|tile| tile.navigation != TileNavigationSource3D::None)
             .map(|tile| tile.navigation_area)
             .collect();
         let built: Result<Vec<_>, _> = areas
@@ -100,9 +100,9 @@ fn navigation_shape(tile: &TileDef3D, area: Option<u8>) -> Option<&TileCollision
         return None;
     }
     match tile.navigation {
-        TileNavigationSource::None => None,
-        TileNavigationSource::Collision => Some(&tile.collision),
-        TileNavigationSource::Mesh => Some(&RENDER_MESHES),
+        TileNavigationSource3D::None => None,
+        TileNavigationSource3D::Collision => Some(&tile.collision),
+        TileNavigationSource3D::Mesh => Some(&RENDER_MESHES),
     }
 }
 

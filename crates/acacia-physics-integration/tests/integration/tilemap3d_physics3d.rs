@@ -11,7 +11,7 @@ use acacia_loader::Handle;
 use acacia_physics3d::{Collider3D, Rigidbody3D};
 use acacia_physics3d_rapier::PhysicsPlugin3D;
 use acacia_tilemap::tilemap3d::{
-    CellOrientation, TileBox3D, TileCell3D, TileCollision3D, TileDef3D, TileNavigationSource, TilePart3D, Tilemap3D,
+    CellOrientation, TileBox3D, TileCell3D, TileCollision3D, TileDef3D, TileNavigationSource3D, TilePart3D, Tilemap3D,
     TilemapPlugin3D, Tileset3D,
 };
 use glam::{Affine3A, IVec3, Quat, Vec3};
@@ -58,7 +58,7 @@ fn floor_tileset() -> Handle<Tileset3D> {
                 center: Vec3::ZERO,
                 size: Vec3::ONE,
             })),
-            navigation: TileNavigationSource::Collision,
+            navigation: TileNavigationSource3D::Collision,
             navigation_area: None,
             casts_shadows: true,
             properties: HashMap::new(),

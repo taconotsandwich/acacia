@@ -101,7 +101,7 @@ fn override_collision_and_properties_applied() {
     let tiles = slice_grid([32, 16], &grid, &overrides, None).expect("slice_grid");
 
     assert_eq!(tiles.len(), 2);
-    assert_eq!(tiles[0].collision, Some(StoredTileCollision::Full));
+    assert_eq!(tiles[0].collision, Some(StoredTileCollision2D::Full));
     assert_eq!(
         tiles[0].properties.get("solid"),
         Some(&acacia_binary::Value::Boolean(true))
@@ -149,7 +149,7 @@ fn shape_collision_converted_correctly() {
     }];
     let tiles = slice_grid([16, 16], &grid, &overrides, None).expect("slice_grid");
     match &tiles[0].collision {
-        Some(StoredTileCollision::Shape { points }) => {
+        Some(StoredTileCollision2D::Shape { points }) => {
             assert_eq!(points.len(), 3);
             assert_eq!(points[1], [16.0, 0.0]);
         }
@@ -292,7 +292,7 @@ fn slice_explicit_emits_sliced_tile_per_override() {
     assert_eq!(tiles[0].rect, [100, 200, 32, 48]);
     assert!(tiles[0].collision.is_none());
     assert_eq!(tiles[1].id, 17);
-    assert_eq!(tiles[1].collision, Some(StoredTileCollision::Full));
+    assert_eq!(tiles[1].collision, Some(StoredTileCollision2D::Full));
 }
 
 #[test]

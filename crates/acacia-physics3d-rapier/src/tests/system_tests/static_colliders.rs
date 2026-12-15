@@ -139,7 +139,7 @@ fn grandchild_collider_attaches_at_its_body_relative_world_position() {
         let collider_handle = backend.lookup_collider(grandchild).expect("grandchild collider");
         assert!(
             backend
-                .get_body(body)
+                .body(body)
                 .expect("root body")
                 .colliders()
                 .contains(&collider_handle),

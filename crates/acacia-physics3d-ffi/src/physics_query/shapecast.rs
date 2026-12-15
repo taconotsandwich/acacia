@@ -60,7 +60,7 @@ pub extern "C" fn acacia_physics3d_spherecast(
                 Ok(value) => value,
                 Err(_) => return None,
             };
-            world.get_resource::<PhysicsWorld3D>()?.shapecast_query(
+            world.get_resource::<PhysicsWorld3D>()?.shapecast(
                 &shape,
                 origin,
                 Quat::IDENTITY,
@@ -132,7 +132,7 @@ pub extern "C" fn acacia_physics3d_boxcast(
             };
             world
                 .get_resource::<PhysicsWorld3D>()?
-                .shapecast_query(&shape, center, rotation, direction, max_dist, query)
+                .shapecast(&shape, center, rotation, direction, max_dist, query)
         });
 
         if let Some(Some(hit)) = result {
@@ -195,7 +195,7 @@ pub extern "C" fn acacia_physics3d_capsulecast(
             };
             world
                 .get_resource::<PhysicsWorld3D>()?
-                .shapecast_query(&shape, center, rotation, direction, max_dist, query)
+                .shapecast(&shape, center, rotation, direction, max_dist, query)
         });
 
         if let Some(Some(hit)) = result {

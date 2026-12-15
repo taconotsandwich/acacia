@@ -235,7 +235,7 @@ fn collider_without_rigidbody_creates_fixed_body() {
         .backend_as_any()
         .downcast_ref::<RapierBackend3D>()
         .expect("rapier backend")
-        .get_body(entity)
+        .body(entity)
         .expect("collider-only entity body");
     assert!(body.is_fixed(), "implicit collider body should be fixed");
 }

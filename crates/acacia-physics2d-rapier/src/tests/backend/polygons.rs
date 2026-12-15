@@ -171,7 +171,7 @@ fn convex_polygons_with_collinear_edge_vertex_keep_a_single_shape_in_both_windin
             None,
         );
         assert!(backend.has_collider(entity));
-        let collider = backend.get_collider(entity).expect("collider present");
+        let collider = backend.collider(entity).expect("collider present");
         assert!(collider.shape().as_convex_polygon().is_some());
     }
 }

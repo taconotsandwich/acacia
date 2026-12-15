@@ -33,9 +33,9 @@ fn every_query_matches_membership_independently_of_contact_mask() {
                     backend.raycast(Vec3::ZERO, Vec3::X, 10.0, query).is_some(),
                     !backend.raycast_all(Vec3::ZERO, Vec3::X, 10.0, query).is_empty(),
                     backend
-                        .shapecast_query(&shape, Vec3::ZERO, Quat::IDENTITY, Vec3::X, 10.0, query)
+                        .shapecast(&shape, Vec3::ZERO, Quat::IDENTITY, Vec3::X, 10.0, query)
                         .is_some(),
-                    backend.depenetration(&shape, center + Vec3::X, Quat::IDENTITY, 0.01, layer_mask) != Vec3::ZERO,
+                    backend.depenetration(&shape, center + Vec3::X, Quat::IDENTITY, 0.01, query) != Vec3::ZERO,
                     !backend.overlap_sphere(center, 0.5, query).is_empty(),
                     !backend
                         .overlap_box(center, Vec3::splat(0.5), Quat::IDENTITY, query)
@@ -43,7 +43,7 @@ fn every_query_matches_membership_independently_of_contact_mask() {
                     !backend
                         .overlap_capsule(center, 0.5, 0.5, Quat::IDENTITY, query)
                         .is_empty(),
-                    !backend.point_inside(center, layer_mask).is_empty(),
+                    !backend.point_inside(center, query).is_empty(),
                 ];
                 assert_eq!(
                     found, [expected; 8],

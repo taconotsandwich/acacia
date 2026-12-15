@@ -251,7 +251,7 @@ pub unsafe extern "C" fn acacia_physics3d_point_inside(
             };
             world
                 .get_resource::<PhysicsWorld3D>()
-                .map(|pw| pw.point_inside(point, query.layer_mask))
+                .map(|pw| pw.point_inside(point, query))
         });
 
         match hits {

@@ -42,13 +42,13 @@ pub enum TileCollision2D {
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct TileNavigation {
+pub struct TileNavigation2D {
     pub area: u8,
-    pub shape: TileNavigationShape,
+    pub shape: TileNavigationShape2D,
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub enum TileNavigationShape {
+pub enum TileNavigationShape2D {
     Full,
     Polygons(Vec<Vec<Vec2>>),
 }
@@ -67,7 +67,7 @@ pub struct TileDef2D {
     pub anchor: Option<Vec2>,
     /// Optional collision shape. Tiles with `None` have no collision.
     pub collision: Option<TileCollision2D>,
-    pub navigation: Option<TileNavigation>,
+    pub navigation: Option<TileNavigation2D>,
     /// Free-form per-tile properties from the importer (e.g.
     /// `"walkable": true`, `"damage": 5`).
     pub properties: HashMap<String, acacia_binary::Value>,
@@ -130,7 +130,7 @@ impl Asset for Tileset2D {
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[cfg_attr(any(feature = "authoring", test), derive(Serialize))]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
-pub enum StoredTileCollision {
+pub enum StoredTileCollision2D {
     Full,
     Shape { points: Vec<[f32; 2]> },
 }
@@ -138,7 +138,7 @@ pub enum StoredTileCollision {
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[cfg_attr(any(feature = "authoring", test), derive(Serialize))]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
-pub enum StoredTileNavigation {
+pub enum StoredTileNavigation2D {
     Full {
         #[serde(default)]
         area: u8,
@@ -172,9 +172,9 @@ pub struct StoredTileDef2D {
     /// Anchor pixel from the sprite rect's top-left (+Y down); see
     /// [`TileDef2D::anchor`]. `None` means centred.
     pub anchor: Option<[f32; 2]>,
-    pub collision: Option<StoredTileCollision>,
+    pub collision: Option<StoredTileCollision2D>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub navigation: Option<StoredTileNavigation>,
+    pub navigation: Option<StoredTileNavigation2D>,
     pub properties: HashMap<String, acacia_binary::Value>,
     /// See [`TileDef2D::animation`]. Omitted when empty, so static tiles keep
     /// their existing encoding.

@@ -3,7 +3,7 @@ use acacia_loader::error::AssetError;
 use acacia_loader::loader::{AssetLoader, LoadContext};
 use glam::{Quat, Vec3};
 
-use crate::tilemap3d::{TileBox3D, TileCollision3D, TileNavigationSource, Tileset3D, Tileset3DLoader};
+use crate::tilemap3d::{TileBox3D, TileCollision3D, TileNavigationSource3D, Tileset3D, Tileset3DLoader};
 
 const MESH: &str = "6f3a1f0e-2c4b-4d6e-8f10-111111111111";
 const MESH_B: &str = "6f3a1f0e-2c4b-4d6e-8f10-222222222222";
@@ -64,7 +64,7 @@ fn tileset3d_loads_its_tiles_sorted_with_mesh_and_material_dependencies() {
             size: Vec3::new(1.0, 0.5, 1.0),
         }))
     );
-    assert_eq!(floor.navigation, TileNavigationSource::Collision);
+    assert_eq!(floor.navigation, TileNavigationSource3D::Collision);
     assert!(floor.casts_shadows);
     assert_eq!(floor.parts[0].transform, glam::Affine3A::IDENTITY);
 
@@ -72,7 +72,7 @@ fn tileset3d_loads_its_tiles_sorted_with_mesh_and_material_dependencies() {
     assert_eq!(ramp.name, "Ramp");
     assert_eq!(ramp.preview, id(PREVIEW));
     assert_eq!(ramp.collision, TileCollision3D::Mesh(Some(id(MESH_B))));
-    assert_eq!(ramp.navigation, TileNavigationSource::Mesh);
+    assert_eq!(ramp.navigation, TileNavigationSource3D::Mesh);
     assert_eq!(ramp.navigation_area, Some(3));
     assert!(!ramp.casts_shadows);
     assert_eq!(ramp.properties["walkable"], acacia_binary::Value::Boolean(true));

@@ -145,8 +145,8 @@ pub use tilemap_animation_serde::register_tilemap_animator_descriptor;
 pub use tilemap_serde::register_tilemap_2d_descriptor;
 #[cfg(feature = "tilemap2d")]
 pub use tileset::{
-    StoredTileCollision, StoredTileDef2D, StoredTileNavigation, StoredTileset2D, TileAnimationFrame, TileCollision2D,
-    TileDef2D, TileNavigation, TileNavigationShape, Tileset2D,
+    StoredTileCollision2D, StoredTileDef2D, StoredTileNavigation2D, StoredTileset2D, TileAnimationFrame,
+    TileCollision2D, TileDef2D, TileNavigation2D, TileNavigationShape2D, Tileset2D,
 };
 #[cfg(feature = "tilemap2d")]
 pub use visible_range::{TileRange, visible_tile_range};

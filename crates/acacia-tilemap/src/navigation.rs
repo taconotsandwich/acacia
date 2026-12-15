@@ -9,7 +9,7 @@ use glam::{UVec2, Vec2};
 
 use crate::tile_geometry::{rectangle_points, shape_origin, shape_points};
 use crate::tile_merge::{build_solid_mask, greedy_merge_solids};
-use crate::{TileCollision2D, TileNavigationShape, Tilemap2D, Tileset2D};
+use crate::{TileCollision2D, TileNavigationShape2D, Tilemap2D, Tileset2D};
 
 /// What a tilemap's navigation source was built from. A clone leaves it off,
 /// so the copy builds its own.
@@ -99,12 +99,12 @@ fn generate_source(map: &Tilemap2D, tileset: &Tileset2D, ppu: f32) -> NavMeshSou
         let origin = shape_origin(projection, grid, world_size);
         if let Some(navigation) = &def.navigation {
             match &navigation.shape {
-                TileNavigationShape::Full => {
+                TileNavigationShape2D::Full => {
                     full_masks
                         .entry(navigation.area)
                         .or_insert_with(|| vec![false; map.tiles().len()])[index] = true;
                 }
-                TileNavigationShape::Polygons(polygons) => {
+                TileNavigationShape2D::Polygons(polygons) => {
                     for points in polygons {
                         source.outlines.push(SourceOutline {
                             points: shape_points(cell, points, tile_size, ppu)

@@ -10,7 +10,7 @@ use std::collections::HashMap;
 
 use acacia_core::Aabb2D;
 use acacia_core::AssetId;
-use acacia_tilemap::tileset::{StoredTileCollision, StoredTileDef2D, StoredTileNavigation, StoredTileset2D};
+use acacia_tilemap::tileset::{StoredTileCollision2D, StoredTileDef2D, StoredTileNavigation2D, StoredTileset2D};
 use glam::Vec2;
 
 use crate::tileset_settings::{
@@ -34,8 +34,8 @@ pub struct SlicedTile {
     /// Anchor pixel from the rect's top-left (+Y down); `None` = centred.
     pub anchor: Option<[f32; 2]>,
     /// Resolved collision — `None` means no collision.
-    pub collision: Option<StoredTileCollision>,
-    pub navigation: Option<StoredTileNavigation>,
+    pub collision: Option<StoredTileCollision2D>,
+    pub navigation: Option<StoredTileNavigation2D>,
     /// Free-form properties forwarded verbatim.
     pub properties: BTreeMap<String, acacia_binary::Value>,
 }

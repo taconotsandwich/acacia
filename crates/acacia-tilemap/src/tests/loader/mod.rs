@@ -45,7 +45,7 @@ fn loader_translates_stored_collisions_to_runtime_variants() {
             StoredTileDef2D {
                 sprite_rect: Aabb2D::new(Vec2::ZERO, Vec2::splat(8.0)),
                 anchor: None,
-                collision: Some(StoredTileCollision::Full),
+                collision: Some(StoredTileCollision2D::Full),
                 navigation: None,
                 properties: HashMap::new(),
                 animation: Vec::new(),
@@ -53,7 +53,7 @@ fn loader_translates_stored_collisions_to_runtime_variants() {
             StoredTileDef2D {
                 sprite_rect: Aabb2D::new(Vec2::new(8.0, 0.0), Vec2::new(16.0, 8.0)),
                 anchor: None,
-                collision: Some(StoredTileCollision::Shape {
+                collision: Some(StoredTileCollision2D::Shape {
                     points: vec![[0.0, 0.0], [8.0, 0.0], [4.0, 8.0]],
                 }),
                 navigation: None,
@@ -106,10 +106,10 @@ fn loader_carries_per_tile_properties_into_runtime() {
 
 #[test]
 fn loader_translates_binary_navigation_data_without_requiring_the_navigation_feature() {
-    use crate::tileset::{StoredTileNavigation, TileNavigation, TileNavigationShape};
+    use crate::tileset::{StoredTileNavigation2D, TileNavigation2D, TileNavigationShape2D};
     let definitions = [
-        Some(StoredTileNavigation::Full { area: 3 }),
-        Some(StoredTileNavigation::Polygons {
+        Some(StoredTileNavigation2D::Full { area: 3 }),
+        Some(StoredTileNavigation2D::Polygons {
             polygons: vec![vec![[0.0, 0.0], [16.0, 0.0], [0.0, 16.0]]],
             area: 5,
         }),
@@ -135,16 +135,16 @@ fn loader_translates_binary_navigation_data_without_requiring_the_navigation_fea
         .unwrap();
     assert_eq!(
         tileset.tiles[0].navigation,
-        Some(TileNavigation {
+        Some(TileNavigation2D {
             area: 3,
-            shape: TileNavigationShape::Full
+            shape: TileNavigationShape2D::Full
         })
     );
     assert_eq!(
         tileset.tiles[1].navigation,
-        Some(TileNavigation {
+        Some(TileNavigation2D {
             area: 5,
-            shape: TileNavigationShape::Polygons(vec![vec![Vec2::ZERO, Vec2::new(16.0, 0.0), Vec2::new(0.0, 16.0)]])
+            shape: TileNavigationShape2D::Polygons(vec![vec![Vec2::ZERO, Vec2::new(16.0, 0.0), Vec2::new(0.0, 16.0)]])
         })
     );
     assert!(tileset.tiles[2].navigation.is_none());

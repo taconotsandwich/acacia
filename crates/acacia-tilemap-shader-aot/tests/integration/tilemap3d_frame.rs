@@ -22,7 +22,7 @@ use acacia_render::{FrameTarget, FrameTargetDescriptor, camera::CameraClearMode}
 use acacia_render3d::{Camera3D, MaterialId, Projection, StaticInstanceBatches};
 use acacia_shader::ShaderVariantCache;
 use acacia_tilemap::tilemap3d::{
-    CellOrientation, TileCell3D, TileCollision3D, TileDef3D, TileNavigationSource, TilePart3D, Tilemap3D,
+    CellOrientation, TileCell3D, TileCollision3D, TileDef3D, TileNavigationSource3D, TilePart3D, Tilemap3D,
     TilemapPlugin3D, TilemapRenderPlugin3D, Tileset3D,
 };
 use glam::{Affine3A, IVec3, Quat, Vec3};
@@ -96,7 +96,7 @@ fn tile(id: u32, mesh: AssetId, material: AssetId, transform: Affine3A) -> TileD
             transform,
         }],
         collision: TileCollision3D::None,
-        navigation: TileNavigationSource::None,
+        navigation: TileNavigationSource3D::None,
         navigation_area: None,
         casts_shadows: true,
         properties: HashMap::new(),

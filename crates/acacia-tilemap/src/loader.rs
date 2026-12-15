@@ -13,8 +13,8 @@ use acacia_render2d::TextureAtlas;
 use glam::{UVec2, Vec2};
 
 use crate::tileset::{
-    StoredTileCollision, StoredTileNavigation, StoredTileset2D, TileAnimationFrame, TileCollision2D, TileDef2D,
-    TileNavigation, TileNavigationShape, Tileset2D,
+    StoredTileCollision2D, StoredTileNavigation2D, StoredTileset2D, TileAnimationFrame, TileCollision2D, TileDef2D,
+    TileNavigation2D, TileNavigationShape2D, Tileset2D,
 };
 
 /// Loads baked binary `.acaciadata` records into [`Tileset2D`].
@@ -86,24 +86,24 @@ fn validate_animation(tile_id: usize, frames: &[TileAnimationFrame], tile_count:
     Ok(())
 }
 
-fn stored_to_runtime_collision(stored: StoredTileCollision) -> TileCollision2D {
+fn stored_to_runtime_collision(stored: StoredTileCollision2D) -> TileCollision2D {
     match stored {
-        StoredTileCollision::Full => TileCollision2D::Full,
-        StoredTileCollision::Shape { points } => {
+        StoredTileCollision2D::Full => TileCollision2D::Full,
+        StoredTileCollision2D::Shape { points } => {
             TileCollision2D::Shape(points.into_iter().map(|p| Vec2::new(p[0], p[1])).collect())
         }
     }
 }
 
-fn stored_to_runtime_navigation(stored: StoredTileNavigation) -> TileNavigation {
+fn stored_to_runtime_navigation(stored: StoredTileNavigation2D) -> TileNavigation2D {
     match stored {
-        StoredTileNavigation::Full { area } => TileNavigation {
+        StoredTileNavigation2D::Full { area } => TileNavigation2D {
             area,
-            shape: TileNavigationShape::Full,
+            shape: TileNavigationShape2D::Full,
         },
-        StoredTileNavigation::Polygons { polygons, area } => TileNavigation {
+        StoredTileNavigation2D::Polygons { polygons, area } => TileNavigation2D {
             area,
-            shape: TileNavigationShape::Polygons(
+            shape: TileNavigationShape2D::Polygons(
                 polygons
                     .into_iter()
                     .map(|points| points.into_iter().map(Vec2::from).collect())

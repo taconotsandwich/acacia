@@ -60,12 +60,12 @@ impl RapierBackend3D {
         self.core.lookup_collider(entity)
     }
 
-    pub fn get_body(&self, entity: Entity) -> Option<&RigidBody> {
-        self.core.get_body(entity)
+    pub fn body(&self, entity: Entity) -> Option<&RigidBody> {
+        self.core.body(entity)
     }
 
-    pub fn get_body_mut(&mut self, entity: Entity) -> Option<&mut RigidBody> {
-        self.core.get_body_mut(entity)
+    pub fn body_mut(&mut self, entity: Entity) -> Option<&mut RigidBody> {
+        self.core.body_mut(entity)
     }
 
     pub fn tracked_entities(&self) -> Vec<Entity> {

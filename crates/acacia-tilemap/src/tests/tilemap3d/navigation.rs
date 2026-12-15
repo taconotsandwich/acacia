@@ -14,7 +14,7 @@ use acacia_navigation3d::bake::{BakeError3D, NavMeshBakeSettings3D, NavMeshBuild
 use glam::{Affine3A, IVec3, Quat, Vec3};
 
 use crate::tilemap3d::{
-    CellOrientation, TileBox3D, TileCell3D, TileCollision3D, TileDef3D, TileNavigationSource, TilePart3D, Tilemap3D,
+    CellOrientation, TileBox3D, TileCell3D, TileCollision3D, TileDef3D, TileNavigationSource3D, TilePart3D, Tilemap3D,
     TilemapPlugin3D, Tileset3D, add_tilemap_3d_navigation_surfaces,
 };
 
@@ -30,7 +30,7 @@ fn app() -> App {
     app
 }
 
-fn tile(id: u32, collision: TileCollision3D, navigation: TileNavigationSource) -> TileDef3D {
+fn tile(id: u32, collision: TileCollision3D, navigation: TileNavigationSource3D) -> TileDef3D {
     TileDef3D {
         id,
         name: String::new(),
@@ -116,7 +116,7 @@ fn painted_floor_bakes_a_walkable_navmesh_with_a_hole_at_an_erased_cell() {
     let world = &mut app.world;
     // A 7x7 floor of unit boxes over four chunks, its top at y = 1.
     let origin = Vec3::new(10.0, 2.0, -5.0);
-    let tiles = vec![tile(0, UNIT_BOX, TileNavigationSource::Collision)];
+    let tiles = vec![tile(0, UNIT_BOX, TileNavigationSource3D::Collision)];
     let entity = spawn_tilemap(world, origin, tiles, &floor(-3..=3, -3..=3, 0));
     world
         .get_component_mut::<Tilemap3D>(entity)
@@ -137,7 +137,7 @@ fn painted_floor_bakes_a_walkable_navmesh_with_a_hole_at_an_erased_cell() {
 fn navigation_none_tiles_add_no_surface() {
     // Alone, navigation none tiles give the bake nothing.
     let mut alone = app();
-    let tiles = vec![tile(0, UNIT_BOX, TileNavigationSource::None)];
+    let tiles = vec![tile(0, UNIT_BOX, TileNavigationSource3D::None)];
     spawn_tilemap(&mut alone.world, Vec3::ZERO, tiles, &floor(0..=2, 0..=2, 0));
     assert!(matches!(
         surfaces(&alone.world).bake(&agent(), &settings()),
@@ -147,8 +147,8 @@ fn navigation_none_tiles_add_no_surface() {
     let mut app = app();
     let world = &mut app.world;
     let tiles = vec![
-        tile(0, UNIT_BOX, TileNavigationSource::Collision),
-        tile(1, UNIT_BOX, TileNavigationSource::None),
+        tile(0, UNIT_BOX, TileNavigationSource3D::Collision),
+        tile(1, UNIT_BOX, TileNavigationSource3D::None),
     ];
     let mut cells = floor(-4..=-1, -1..=1, 0);
     cells.extend(floor(1..=4, -1..=1, 1));
@@ -173,7 +173,7 @@ fn mesh_tiles_bake_their_render_meshes_into_their_area() {
     }
     let world = &mut app.world;
     // No collision, so only the render meshes can give the floor.
-    let mut floor_tile = tile(0, TileCollision3D::None, TileNavigationSource::Mesh);
+    let mut floor_tile = tile(0, TileCollision3D::None, TileNavigationSource3D::Mesh);
     floor_tile.parts.push(TilePart3D {
         mesh: cube,
         material: AssetId::NIL,

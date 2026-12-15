@@ -240,23 +240,23 @@ impl PhysicsBackend3D for RapierBackend3D {
         self.core.tracked_entities()
     }
     fn linear_velocity(&self, entity: Entity) -> Option<Vec3> {
-        self.get_body(entity).map(|b| vec3_from_rapier(b.linvel()))
+        self.body(entity).map(|b| vec3_from_rapier(b.linvel()))
     }
     fn angular_velocity(&self, entity: Entity) -> Option<Vec3> {
-        self.get_body(entity).map(|b| vec3_from_rapier(b.angvel()))
+        self.body(entity).map(|b| vec3_from_rapier(b.angvel()))
     }
     fn set_linear_velocity(&mut self, entity: Entity, velocity: Vec3) {
-        if let Some(body) = self.get_body_mut(entity) {
+        if let Some(body) = self.body_mut(entity) {
             body.set_linvel(vec3_to_rapier(velocity), true);
         }
     }
     fn set_angular_velocity(&mut self, entity: Entity, angular_velocity: Vec3) {
-        if let Some(body) = self.get_body_mut(entity) {
+        if let Some(body) = self.body_mut(entity) {
             body.set_angvel(vec3_to_rapier(angular_velocity), true);
         }
     }
     fn mass(&self, entity: Entity) -> Option<f32> {
-        self.core.get_mass(entity)
+        self.core.mass(entity)
     }
     fn is_sleeping(&self, entity: Entity) -> Option<bool> {
         self.core.is_sleeping(entity)
@@ -271,7 +271,7 @@ impl PhysicsBackend3D for RapierBackend3D {
         self.core.center_of_mass(entity)
     }
     fn move_position(&mut self, entity: Entity, target: Vec3) {
-        if let Some(body) = self.get_body_mut(entity)
+        if let Some(body) = self.body_mut(entity)
             && body.is_kinematic()
         {
             let mut pos = *body.next_position();
@@ -280,7 +280,7 @@ impl PhysicsBackend3D for RapierBackend3D {
         }
     }
     fn move_rotation(&mut self, entity: Entity, target: Quat) {
-        if let Some(body) = self.get_body_mut(entity)
+        if let Some(body) = self.body_mut(entity)
             && body.is_kinematic()
         {
             let mut pos = *body.next_position();
@@ -289,11 +289,11 @@ impl PhysicsBackend3D for RapierBackend3D {
         }
     }
     fn body_pose(&self, entity: Entity) -> Option<(Vec3, Quat)> {
-        self.get_body(entity).map(|body| isometry_from_rapier(body.position()))
+        self.body(entity).map(|body| isometry_from_rapier(body.position()))
     }
 
     fn apply_force_entry(&mut self, entry: &ForceEntry3D) {
-        let Some(body) = self.get_body_mut(entry.entity()) else {
+        let Some(body) = self.body_mut(entry.entity()) else {
             return;
         };
         match entry {
@@ -380,18 +380,8 @@ impl PhysicsBackend3D for RapierBackend3D {
     ) -> Vec<PhysicsHit3D> {
         self.raycast_all(origin, direction, max_distance, query)
     }
-    fn shapecast(
-        &self,
-        shape: &QueryShape3D,
-        origin: Vec3,
-        direction: Vec3,
-        max_distance: f32,
-        layer_mask: u32,
-    ) -> Option<PhysicsHit3D> {
-        self.shapecast(shape, origin, direction, max_distance, layer_mask)
-    }
     #[allow(clippy::too_many_arguments)]
-    fn shapecast_query(
+    fn shapecast(
         &self,
         shape: &QueryShape3D,
         origin: Vec3,
@@ -400,7 +390,7 @@ impl PhysicsBackend3D for RapierBackend3D {
         max_distance: f32,
         query: PhysicsQueryFilter3D,
     ) -> Option<PhysicsHit3D> {
-        self.shapecast_query(shape, origin, rotation, direction, max_distance, query)
+        self.shapecast(shape, origin, rotation, direction, max_distance, query)
     }
     fn depenetration(
         &self,
@@ -408,9 +398,9 @@ impl PhysicsBackend3D for RapierBackend3D {
         origin: Vec3,
         rotation: Quat,
         skin_width: f32,
-        layer_mask: u32,
+        query: PhysicsQueryFilter3D,
     ) -> Vec3 {
-        self.depenetration(shape, origin, rotation, skin_width, layer_mask)
+        self.depenetration(shape, origin, rotation, skin_width, query)
     }
     fn overlap_sphere(&self, center: Vec3, radius: f32, query: PhysicsQueryFilter3D) -> Vec<OverlapHit3D> {
         self.overlap_sphere(center, radius, query)
@@ -434,8 +424,8 @@ impl PhysicsBackend3D for RapierBackend3D {
     ) -> Vec<OverlapHit3D> {
         self.overlap_capsule(center, half_height, radius, rotation, query)
     }
-    fn point_inside(&self, point: Vec3, layer_mask: u32) -> Vec<OverlapHit3D> {
-        self.point_inside(point, layer_mask)
+    fn point_inside(&self, point: Vec3, query: PhysicsQueryFilter3D) -> Vec<OverlapHit3D> {
+        self.point_inside(point, query)
     }
     fn as_any(&self) -> &dyn Any {
         self

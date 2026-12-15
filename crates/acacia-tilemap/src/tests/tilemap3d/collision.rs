@@ -12,7 +12,7 @@ use glam::{Affine3A, IVec3, Quat, Vec3};
 
 use crate::tilemap3d::{
     CellOrientation, ChunkColliderChild, ChunkColliderState, TileBox3D, TileCell3D, TileCollision3D, TileDef3D,
-    TileNavigationSource, TilePart3D, Tilemap3D, TilemapPlugin3D, Tileset3D, generate_tilemap_3d_colliders_system,
+    TileNavigationSource3D, TilePart3D, Tilemap3D, TilemapPlugin3D, Tileset3D, generate_tilemap_3d_colliders_system,
 };
 
 const UNIT_BOX: TileCollision3D = TileCollision3D::Box(Some(TileBox3D {
@@ -37,7 +37,7 @@ fn tile(id: u32, mesh: AssetId, collision: TileCollision3D) -> TileDef3D {
             transform: Affine3A::IDENTITY,
         }],
         collision,
-        navigation: TileNavigationSource::Collision,
+        navigation: TileNavigationSource3D::Collision,
         navigation_area: None,
         casts_shadows: true,
         properties: HashMap::new(),

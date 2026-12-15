@@ -319,6 +319,74 @@ fn point_inside_non_finite_point_sets_last_error_and_returns_zero() {
 }
 
 #[test]
+fn point_inside_honors_trigger_mode_and_ignore_entity() {
+    let mut world = World::new();
+    let config = PhysicsConfig3D {
+        queries_hit_triggers: false,
+        ..PhysicsConfig3D::default()
+    };
+    world.insert_resource(config.clone());
+    world.insert_resource(PhysicsWorld3D::from_backend(Box::new(RapierBackend3D::new())));
+
+    enter_world(&mut world, |scope| {
+        let trigger_entity = acacia_entity_create();
+        let solid_entity = acacia_entity_create();
+
+        scope.with_mut(|world| {
+            let static_rb = Rigidbody3D {
+                body_type: acacia_core::BodyType::Static,
+                ..Rigidbody3D::default()
+            };
+            let trigger_props = ColliderProps3D {
+                is_trigger: true,
+                ..ColliderProps3D::default()
+            };
+            let solid_props = ColliderProps3D::default();
+
+            let pw = world.resource_mut::<PhysicsWorld3D>();
+            pw.sync_entity(
+                acacia_core::Entity::from(trigger_entity),
+                &static_rb,
+                &WorldTransform3D::identity(),
+                Some(&Collider3D::sphere(1.0)),
+                Some(&trigger_props),
+                &config,
+            );
+            pw.sync_entity(
+                acacia_core::Entity::from(solid_entity),
+                &static_rb,
+                &WorldTransform3D::identity(),
+                Some(&Collider3D::sphere(1.0)),
+                Some(&solid_props),
+                &config,
+            );
+            pw.step(&config);
+        });
+
+        let mut buf = [FfiEntity(0); 8];
+
+        let mut only_triggers = query();
+        only_triggers.trigger_mode = 3;
+        // SAFETY: `buf` holds `buf.len()` writable entities.
+        let count =
+            unsafe { acacia_physics3d_point_inside(origin(), only_triggers, buf.as_mut_ptr(), buf.len() as i32) };
+        assert_eq!(count, 1);
+        assert_eq!(buf[0].0, trigger_entity.0);
+
+        let mut ignore_solid = query();
+        ignore_solid.trigger_mode = 2;
+        ignore_solid.has_ignore = 1;
+        ignore_solid.ignore_entity = solid_entity.0;
+        // SAFETY: `buf` holds `buf.len()` writable entities.
+        let count =
+            unsafe { acacia_physics3d_point_inside(origin(), ignore_solid, buf.as_mut_ptr(), buf.len() as i32) };
+        assert_eq!(count, 1);
+        assert_eq!(buf[0].0, trigger_entity.0);
+    })
+    .expect("no world is bound");
+}
+
+#[test]
 fn ffi_raycast_hit_layout() {
     assert_eq!(std::mem::size_of::<FfiRaycastHit>(), 40);
     assert_eq!(std::mem::align_of::<FfiRaycastHit>(), 8);

@@ -4,16 +4,58 @@ use glam::{Affine2, Mat4, Vec2, Vec3};
 use serde::{Deserialize, Serialize};
 
 use crate::gizmos2d::draw_2d_primitive;
-use crate::gizmos3d::draw_3d_primitive;
+use crate::gizmos3d::{GizmoScope3D, draw_3d_primitive};
+use crate::recorder::{
+    AssetScopeRestore, GizmoScopeTarget2D, GizmoScopeTarget3D, style_with_color, style_with_line_width,
+};
 use crate::stream::GizmoPrimitiveBatch;
 use crate::style::{GizmoGroup, GizmoMarkerShape, GizmoStyle};
 use crate::tessellate::{self, TessellateTarget};
 
+fn identity_mat4() -> Mat4 {
+    Mat4::IDENTITY
+}
+
 /// Retained, pre-tessellated 2D gizmo geometry that can be attached or stamped cleanly.
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct GizmoAsset2D {
     pub batch: GizmoPrimitiveBatch,
     pub style: GizmoStyle,
+    #[serde(skip, default = "identity_mat4")]
+    matrix: Mat4,
+}
+
+impl Default for GizmoAsset2D {
+    fn default() -> Self {
+        Self {
+            batch: GizmoPrimitiveBatch::default(),
+            style: GizmoStyle::default(),
+            matrix: Mat4::IDENTITY,
+        }
+    }
+}
+
+impl GizmoScopeTarget2D for GizmoAsset2D {
+    type Restore = AssetScopeRestore;
+
+    fn push_style_scope(&mut self, style: GizmoStyle) -> Self::Restore {
+        let previous = self.style;
+        self.style = style;
+        AssetScopeRestore::Style(previous)
+    }
+
+    fn push_matrix_scope(&mut self, matrix: Mat4) -> Self::Restore {
+        let previous = self.matrix;
+        self.matrix = previous * matrix;
+        AssetScopeRestore::Matrix(previous)
+    }
+
+    fn restore_scope(&mut self, restore: Self::Restore) {
+        match restore {
+            AssetScopeRestore::Style(previous) => self.style = previous,
+            AssetScopeRestore::Matrix(previous) => self.matrix = previous,
+        }
+    }
 }
 
 impl GizmoAsset2D {
@@ -43,7 +85,7 @@ impl GizmoAsset2D {
         TessellateTarget {
             batch: &mut self.batch,
             style: self.style,
-            matrix: Mat4::IDENTITY,
+            matrix: self.matrix,
             is_2d: true,
         }
     }
@@ -68,10 +110,45 @@ impl GizmoAsset2D {
 }
 
 /// Retained, pre-tessellated 3D gizmo geometry that can be attached or stamped cleanly.
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct GizmoAsset3D {
     pub batch: GizmoPrimitiveBatch,
     pub style: GizmoStyle,
+    #[serde(skip, default = "identity_mat4")]
+    matrix: Mat4,
+}
+
+impl Default for GizmoAsset3D {
+    fn default() -> Self {
+        Self {
+            batch: GizmoPrimitiveBatch::default(),
+            style: GizmoStyle::default(),
+            matrix: Mat4::IDENTITY,
+        }
+    }
+}
+
+impl GizmoScopeTarget3D for GizmoAsset3D {
+    type Restore = AssetScopeRestore;
+
+    fn push_style_scope(&mut self, style: GizmoStyle) -> Self::Restore {
+        let previous = self.style;
+        self.style = style;
+        AssetScopeRestore::Style(previous)
+    }
+
+    fn push_matrix_scope(&mut self, matrix: Mat4) -> Self::Restore {
+        let previous = self.matrix;
+        self.matrix = previous * matrix;
+        AssetScopeRestore::Matrix(previous)
+    }
+
+    fn restore_scope(&mut self, restore: Self::Restore) {
+        match restore {
+            AssetScopeRestore::Style(previous) => self.style = previous,
+            AssetScopeRestore::Matrix(previous) => self.matrix = previous,
+        }
+    }
 }
 
 impl GizmoAsset3D {
@@ -84,6 +161,28 @@ impl GizmoAsset3D {
     /// Replace current builder style used for subsequent draws on this asset.
     pub fn set_style(&mut self, style: GizmoStyle) {
         self.style = style;
+    }
+
+    /// Push `style` onto this asset and restore the previous style when the guard drops.
+    pub fn with_style(&mut self, style: GizmoStyle) -> GizmoScope3D<'_, Self> {
+        GizmoScope3D::style(self, style)
+    }
+
+    /// Push a style override with `color` tint (`Color::WHITE` leaves explicit colors unchanged).
+    pub fn with_color(&mut self, color: Color) -> GizmoScope3D<'_, Self> {
+        let style = style_with_color(self.style, color);
+        GizmoScope3D::style(self, style)
+    }
+
+    /// Push a style override with stroke width in logical pixels.
+    pub fn with_line_width(&mut self, line_width_px: f32) -> GizmoScope3D<'_, Self> {
+        let style = style_with_line_width(self.style, line_width_px);
+        GizmoScope3D::style(self, style)
+    }
+
+    /// Push `pose` onto this asset's transform stack and restore it when the guard drops.
+    pub fn with_pose(&mut self, pose: NodePose3D) -> GizmoScope3D<'_, Self> {
+        GizmoScope3D::matrix(self, pose.to_mat4())
     }
 
     /// Clear all recorded primitives.
@@ -101,7 +200,7 @@ impl GizmoAsset3D {
         TessellateTarget {
             batch: &mut self.batch,
             style: self.style,
-            matrix: Mat4::IDENTITY,
+            matrix: self.matrix,
             is_2d: false,
         }
     }
@@ -112,10 +211,22 @@ impl GizmoAsset3D {
         draw_3d_primitive::polyline(&mut ctx, &[a, b], false, color);
     }
 
-    /// Record a 3D wireframe box centered at `center` into this retained asset.
-    pub fn wire_box(&mut self, center: Vec3, size: Vec3, color: Color) {
+    /// Record a 3D ray from `origin` along `dir` into this retained asset.
+    pub fn ray(&mut self, origin: Vec3, dir: Vec3, color: Color) {
         let mut ctx = self.target();
-        tessellate::push_box_3d(&mut ctx, center, glam::Quat::IDENTITY, size, false, color);
+        draw_3d_primitive::polyline(&mut ctx, &[origin, origin + dir], false, color);
+    }
+
+    /// Record a 3D open or closed polyline through `points` into this retained asset.
+    pub fn polyline(&mut self, points: &[Vec3], closed: bool, color: Color) {
+        let mut ctx = self.target();
+        draw_3d_primitive::polyline(&mut ctx, points, closed, color);
+    }
+
+    /// Record an oriented wireframe 3D box at `pose` with full `size` into this retained asset.
+    pub fn wire_box(&mut self, pose: NodePose3D, size: Vec3, color: Color) {
+        let mut ctx = self.target();
+        tessellate::push_box_3d(&mut ctx, pose.position, pose.rotation, size * pose.scale, false, color);
     }
 
     /// Record an oriented filled 3D box at `pose` with full `size` into this retained asset.

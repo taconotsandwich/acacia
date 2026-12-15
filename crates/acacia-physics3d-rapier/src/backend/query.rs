@@ -105,24 +105,6 @@ impl RapierBackend3D {
         &self,
         shape: &QueryShape3D,
         origin: Vec3,
-        direction: Vec3,
-        max_distance: f32,
-        layer_mask: u32,
-    ) -> Option<PhysicsHit3D> {
-        self.shapecast_query(
-            shape,
-            origin,
-            Quat::IDENTITY,
-            direction,
-            max_distance,
-            PhysicsQueryFilter3D::from_layer_mask(layer_mask),
-        )
-    }
-
-    pub fn shapecast_query(
-        &self,
-        shape: &QueryShape3D,
-        origin: Vec3,
         rotation: Quat,
         direction: Vec3,
         max_distance: f32,
@@ -166,10 +148,10 @@ impl RapierBackend3D {
         origin: Vec3,
         rotation: Quat,
         skin_width: f32,
-        layer_mask: u32,
+        query: PhysicsQueryFilter3D,
     ) -> Vec3 {
-        let membership = Self::query_membership_predicate(layer_mask);
-        let filter = self.make_query_filter(PhysicsQueryFilter3D::from_layer_mask(layer_mask), &membership);
+        let membership = Self::query_membership_predicate(query.layer_mask);
+        let filter = self.make_query_filter(query, &membership);
         let rapier_shape = Self::query_shape_to_rapier(shape);
         let shape_pos = isometry_to_rapier(origin, rotation);
         self.core
@@ -229,9 +211,9 @@ impl RapierBackend3D {
         )
     }
 
-    pub fn point_inside(&self, point: Vec3, layer_mask: u32) -> Vec<OverlapHit3D> {
-        let membership = Self::query_membership_predicate(layer_mask);
-        let filter = QueryFilter::default().predicate(&membership);
+    pub fn point_inside(&self, point: Vec3, query: PhysicsQueryFilter3D) -> Vec<OverlapHit3D> {
+        let membership = Self::query_membership_predicate(query.layer_mask);
+        let filter = self.make_query_filter(query, &membership);
         let query_pipeline = self.core.query_pipeline(filter);
         query_pipeline
             .intersect_point(vec3_to_rapier(point))

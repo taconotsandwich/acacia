@@ -4,11 +4,12 @@ use acacia_core::{AssetId, Color, Frustum, NodePose2D, NodePose3D, Plane};
 use glam::camera::rh::proj::directx::orthographic;
 use glam::{Quat, Vec2, Vec3};
 
+use crate::asset::affine2_to_mat4;
 use crate::{
     GizmoAsset2D, GizmoAsset3D, GizmoBatchTransform, GizmoCap, GizmoConfigStore, GizmoDepthMode, GizmoGroup,
-    GizmoGroupConfig, GizmoLineJoin, GizmoLineStyle, GizmoMarker, GizmoMarkerShape, GizmoPrimitiveBatch, GizmoSegment,
-    GizmoStyle, GizmoTriangle, Gizmos2D, Gizmos3D, pack_style_flags, unpack_cap, unpack_depth_mode_tag, unpack_is_2d,
-    unpack_join, unpack_line_style, unpack_occluded_alpha,
+    GizmoGroupConfig, GizmoLineJoin, GizmoLineStyle, GizmoMarker, GizmoMarkerShape, GizmoPrimitiveBatch, GizmoScope2D,
+    GizmoScope3D, GizmoSegment, GizmoStyle, GizmoTriangle, Gizmos2D, Gizmos3D, pack_style_flags, unpack_cap,
+    unpack_depth_mode_tag, unpack_is_2d, unpack_join, unpack_line_style, unpack_occluded_alpha,
 };
 
 #[test]
@@ -101,7 +102,7 @@ fn group_config_filters_and_scales_primitives() {
 #[test]
 fn retained_assets_stamp_with_pose_and_cover_primitives() {
     let mut asset3 = GizmoAsset3D::new();
-    asset3.wire_box(Vec3::ZERO, Vec3::splat(2.0), Color::YELLOW);
+    asset3.wire_box(NodePose3D::IDENTITY, Vec3::splat(2.0), Color::YELLOW);
     assert_eq!(asset3.batch.segments.len(), 12);
 
     let mut g3 = Gizmos3D::new();
@@ -435,6 +436,78 @@ fn gizmo_asset_3d_matches_immediate_gizmos_3d_for_all_added_members() {
         Quat::from_rotation_y(0.5),
         Vec3::new(1.5, 2.0, 0.5),
     );
+    let wire_box_batch = assert_matches_immediate(
+        |a| a.wire_box(pose, Vec3::new(2.0, 3.0, 4.0), Color::YELLOW),
+        |g| g.wire_box(pose, Vec3::new(2.0, 3.0, 4.0), Color::YELLOW),
+    );
+    assert_eq!(wire_box_batch.segments.len(), 12);
+
+    let ray_batch = assert_matches_immediate(
+        |a| a.ray(Vec3::new(1.0, 2.0, 3.0), Vec3::new(0.0, 4.0, -1.0), Color::CYAN),
+        |g| g.ray(Vec3::new(1.0, 2.0, 3.0), Vec3::new(0.0, 4.0, -1.0), Color::CYAN),
+    );
+    assert_eq!(ray_batch.segments.len(), 1);
+
+    let pts = [
+        Vec3::new(0.0, 0.0, 0.0),
+        Vec3::new(1.0, 2.0, 0.0),
+        Vec3::new(3.0, 2.0, -1.0),
+    ];
+    let polyline_open = assert_matches_immediate(
+        |a| a.polyline(&pts, false, Color::GREEN),
+        |g| g.polyline(&pts, false, Color::GREEN),
+    );
+    assert_eq!(polyline_open.segments.len(), 2);
+
+    let polyline_closed = assert_matches_immediate(
+        |a| a.polyline(&pts, true, Color::GREEN),
+        |g| g.polyline(&pts, true, Color::GREEN),
+    );
+    assert_eq!(polyline_closed.segments.len(), 3);
+
+    let custom_style = GizmoStyle::default()
+        .with_line_width(5.0)
+        .with_line_style(GizmoLineStyle::Dashed)
+        .with_color(Color::new(0.5, 0.8, 0.2, 1.0));
+    let nested_pose = NodePose3D::new(Vec3::new(-2.0, 0.5, 1.0), Quat::from_rotation_x(0.25), Vec3::splat(2.0));
+    let scoped_batch = assert_matches_immediate(
+        |a| {
+            {
+                let mut s: GizmoScope3D<'_, GizmoAsset3D> = a.with_style(custom_style);
+                s.line(Vec3::ZERO, Vec3::X, Color::WHITE);
+                {
+                    let mut s: GizmoScope3D<'_, GizmoAsset3D> = s.with_color(Color::RED);
+                    let mut s: GizmoScope3D<'_, GizmoAsset3D> = s.with_line_width(9.0);
+                    let mut s: GizmoScope3D<'_, GizmoAsset3D> = s.with_pose(pose);
+                    let mut s: GizmoScope3D<'_, GizmoAsset3D> = s.with_pose(nested_pose);
+                    s.line(Vec3::ZERO, Vec3::Y, Color::WHITE);
+                }
+                s.line(Vec3::ZERO, Vec3::Z, Color::WHITE);
+            }
+            a.line(Vec3::ZERO, Vec3::X, Color::BLUE);
+        },
+        |g| {
+            {
+                let mut s: GizmoScope3D<'_, Gizmos3D> = g.with_style(custom_style);
+                s.line(Vec3::ZERO, Vec3::X, Color::WHITE);
+                {
+                    let mut s: GizmoScope3D<'_, Gizmos3D> = s.with_color(Color::RED);
+                    let mut s: GizmoScope3D<'_, Gizmos3D> = s.with_line_width(9.0);
+                    let mut s: GizmoScope3D<'_, Gizmos3D> = s.with_pose(pose);
+                    let mut s: GizmoScope3D<'_, Gizmos3D> = s.with_pose(nested_pose);
+                    s.line(Vec3::ZERO, Vec3::Y, Color::WHITE);
+                }
+                s.line(Vec3::ZERO, Vec3::Z, Color::WHITE);
+            }
+            g.line(Vec3::ZERO, Vec3::X, Color::BLUE);
+        },
+    );
+    assert_eq!(scoped_batch.segments.len(), 4);
+    assert!((scoped_batch.segments[0].width_px - 5.0).abs() < 1e-5);
+    assert!((scoped_batch.segments[1].width_px - 9.0).abs() < 1e-5);
+    assert!((scoped_batch.segments[2].width_px - 5.0).abs() < 1e-5);
+    assert!((scoped_batch.segments[3].width_px - GizmoStyle::DEFAULT.line_width_px).abs() < 1e-5);
+
     let box_batch = assert_matches_immediate(
         |a| a.box_filled(pose, Vec3::new(2.0, 3.0, 4.0), Color::RED),
         |g| g.box_filled(pose, Vec3::new(2.0, 3.0, 4.0), Color::RED),
@@ -492,4 +565,97 @@ fn gizmo_asset_3d_matches_immediate_gizmos_3d_for_all_added_members() {
     assert_eq!(label_batch.labels.len(), 1);
     assert_eq!(label_batch.labels[0].text, "retained-label");
     assert_eq!(label_batch.labels[0].font_size_px, 12.0);
+}
+
+#[test]
+fn gizmo_scope_2d_and_3d_restore_style_and_matrix_for_both_targets() {
+    let style_a = GizmoStyle::default().with_line_width(6.0).with_color(Color::RED);
+    let style_b = style_a.with_line_width(10.0).with_color(Color::GREEN);
+    let pose_2d_a = NodePose2D::new(Vec2::new(4.0, 2.0), 0.0, Vec2::ONE);
+    let pose_2d_b = NodePose2D::new(Vec2::new(1.0, -3.0), 0.0, Vec2::splat(2.0));
+
+    let mut g2 = Gizmos2D::new();
+    {
+        let mut s: GizmoScope2D<'_, Gizmos2D> = g2.with_style(style_a);
+        let mut s: GizmoScope2D<'_, Gizmos2D> = s.with_pose(pose_2d_a);
+        s.line(Vec2::ZERO, Vec2::X, Color::WHITE);
+        {
+            let mut s: GizmoScope2D<'_, Gizmos2D> = s.with_style(style_b);
+            let mut s: GizmoScope2D<'_, Gizmos2D> = s.with_pose(pose_2d_b);
+            s.line(Vec2::ZERO, Vec2::Y, Color::WHITE);
+        }
+        s.line(Vec2::ZERO, Vec2::Y, Color::WHITE);
+    }
+    g2.line(Vec2::ZERO, Vec2::X, Color::BLUE);
+
+    let mut expected_2d = GizmoPrimitiveBatch::default();
+    g2.collect_into(&GizmoConfigStore::new(), &mut expected_2d);
+
+    let mut asset2 = GizmoAsset2D::new();
+    {
+        let mut s: GizmoScope2D<'_, GizmoAsset2D> = GizmoScope2D::style(&mut asset2, style_a);
+        let mut s: GizmoScope2D<'_, GizmoAsset2D> =
+            GizmoScope2D::matrix(&mut s, affine2_to_mat4(pose_2d_a.to_affine()));
+        s.line(Vec2::ZERO, Vec2::X, Color::WHITE);
+        {
+            let mut s: GizmoScope2D<'_, GizmoAsset2D> = GizmoScope2D::style(&mut s, style_b);
+            let mut s: GizmoScope2D<'_, GizmoAsset2D> =
+                GizmoScope2D::matrix(&mut s, affine2_to_mat4(pose_2d_b.to_affine()));
+            s.line(Vec2::ZERO, Vec2::Y, Color::WHITE);
+        }
+        s.line(Vec2::ZERO, Vec2::Y, Color::WHITE);
+    }
+    asset2.line(Vec2::ZERO, Vec2::X, Color::BLUE);
+
+    assert_eq!(asset2.batch, expected_2d);
+    assert_eq!(asset2.batch.segments.len(), 4);
+    assert!((asset2.batch.segments[0].width_px - 6.0).abs() < 1e-5);
+    assert!((asset2.batch.segments[1].width_px - 10.0).abs() < 1e-5);
+    assert!((asset2.batch.segments[2].width_px - 6.0).abs() < 1e-5);
+    assert!((asset2.batch.segments[3].width_px - GizmoStyle::DEFAULT.line_width_px).abs() < 1e-5);
+    assert!((asset2.batch.segments[3].a[0]).abs() < 1e-5);
+    assert!((asset2.batch.segments[3].b[0] - 1.0).abs() < 1e-5);
+
+    let pose_3d_a = NodePose3D::new(Vec3::new(3.0, 1.0, -2.0), Quat::IDENTITY, Vec3::ONE);
+    let pose_3d_b = NodePose3D::new(Vec3::new(0.0, 2.0, 5.0), Quat::IDENTITY, Vec3::splat(2.0));
+
+    let mut g3 = Gizmos3D::new();
+    {
+        let mut s: GizmoScope3D<'_, Gizmos3D> = g3.with_style(style_a);
+        let mut s: GizmoScope3D<'_, Gizmos3D> = s.with_pose(pose_3d_a);
+        s.line(Vec3::ZERO, Vec3::X, Color::WHITE);
+        {
+            let mut s: GizmoScope3D<'_, Gizmos3D> = s.with_style(style_b);
+            let mut s: GizmoScope3D<'_, Gizmos3D> = s.with_pose(pose_3d_b);
+            s.line(Vec3::ZERO, Vec3::Y, Color::WHITE);
+        }
+        s.line(Vec3::ZERO, Vec3::Z, Color::WHITE);
+    }
+    g3.line(Vec3::ZERO, Vec3::X, Color::BLUE);
+
+    let mut expected_3d = GizmoPrimitiveBatch::default();
+    g3.collect_into(&GizmoConfigStore::new(), &mut expected_3d);
+
+    let mut asset3 = GizmoAsset3D::new();
+    {
+        let mut s: GizmoScope3D<'_, GizmoAsset3D> = asset3.with_style(style_a);
+        let mut s: GizmoScope3D<'_, GizmoAsset3D> = s.with_pose(pose_3d_a);
+        s.line(Vec3::ZERO, Vec3::X, Color::WHITE);
+        {
+            let mut s: GizmoScope3D<'_, GizmoAsset3D> = s.with_style(style_b);
+            let mut s: GizmoScope3D<'_, GizmoAsset3D> = s.with_pose(pose_3d_b);
+            s.line(Vec3::ZERO, Vec3::Y, Color::WHITE);
+        }
+        s.line(Vec3::ZERO, Vec3::Z, Color::WHITE);
+    }
+    asset3.line(Vec3::ZERO, Vec3::X, Color::BLUE);
+
+    assert_eq!(asset3.batch, expected_3d);
+    assert_eq!(asset3.batch.segments.len(), 4);
+    assert!((asset3.batch.segments[0].width_px - 6.0).abs() < 1e-5);
+    assert!((asset3.batch.segments[1].width_px - 10.0).abs() < 1e-5);
+    assert!((asset3.batch.segments[2].width_px - 6.0).abs() < 1e-5);
+    assert!((asset3.batch.segments[3].width_px - GizmoStyle::DEFAULT.line_width_px).abs() < 1e-5);
+    assert!((asset3.batch.segments[3].a[0]).abs() < 1e-5);
+    assert!((asset3.batch.segments[3].b[0] - 1.0).abs() < 1e-5);
 }

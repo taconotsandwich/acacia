@@ -346,7 +346,7 @@ fn fixed_joint_keeps_bodies_together() {
     world.set_linear_velocity(ea, Vec3::new(5.0, 0.0, 0.0));
     step_world(&mut world, 10);
 
-    let pos_b = world.get_body(eb).unwrap().position().translation;
+    let pos_b = world.body(eb).unwrap().position().translation;
     assert!(
         pos_b.x > 1.0,
         "body_b should be dragged by fixed joint to x > 1.0, got x={}",
@@ -362,7 +362,7 @@ fn torque_application() {
     let handle = world.insert_body(entity, body);
     world.insert_collider(entity, ColliderBuilder::ball(1.0).density(1.0).build(), handle);
 
-    let body = world.get_body_mut(entity).unwrap();
+    let body = world.body_mut(entity).unwrap();
     body.add_torque(Vector::new(0.0, 100.0, 0.0), true);
 
     step_world(&mut world, 10);
@@ -383,7 +383,7 @@ fn impulse_at_point_application() {
     world.insert_collider(entity, ColliderBuilder::ball(1.0).density(1.0).build(), handle);
 
     {
-        let body = world.get_body_mut(entity).unwrap();
+        let body = world.body_mut(entity).unwrap();
         body.apply_impulse_at_point(
             Vector::new(10.0, 0.0, 0.0),
             rapier3d::prelude::Vector::new(0.0, 1.0, 0.0),
@@ -409,7 +409,7 @@ fn force_at_point_application() {
     world.insert_collider(entity, ColliderBuilder::ball(1.0).density(1.0).build(), handle);
 
     {
-        let body = world.get_body_mut(entity).unwrap();
+        let body = world.body_mut(entity).unwrap();
         body.add_force_at_point(
             Vector::new(100.0, 0.0, 0.0),
             rapier3d::prelude::Vector::new(0.0, 1.0, 0.0),

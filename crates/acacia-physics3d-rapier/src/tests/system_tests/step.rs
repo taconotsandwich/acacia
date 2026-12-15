@@ -32,7 +32,7 @@ fn gravity_moves_dynamic_body_down() {
 
     step_world(&mut world, &config, 30);
 
-    let body = world.get_body(entity).unwrap();
+    let body = world.body(entity).unwrap();
     let y = body.position().translation.y;
     assert!(y < 10.0, "Body should fall, y was {y}");
 }
@@ -52,7 +52,7 @@ fn static_body_does_not_move() {
     let config = PhysicsConfig3D::default();
     step_world(&mut world, &config, 30);
 
-    let body = world.get_body(entity).unwrap();
+    let body = world.body(entity).unwrap();
     let y = body.position().translation.y;
     assert!((y - 5.0).abs() < 1e-5, "Static body should not move, y was {y}");
 }
@@ -69,7 +69,7 @@ fn kinematic_body_not_affected_by_gravity() {
     let config = PhysicsConfig3D::default();
     step_world(&mut world, &config, 30);
 
-    let body = world.get_body(entity).unwrap();
+    let body = world.body(entity).unwrap();
     let y = body.position().translation.y;
     assert!(
         (y - 5.0).abs() < 1e-5,
@@ -96,13 +96,13 @@ fn force_application_moves_body() {
     };
 
     {
-        let body = world.get_body_mut(entity).unwrap();
+        let body = world.body_mut(entity).unwrap();
         body.add_force(Vector::new(100.0, 0.0, 0.0), true);
     }
 
     step_world(&mut world, &config, 10);
 
-    let body = world.get_body(entity).unwrap();
+    let body = world.body(entity).unwrap();
     let x = body.position().translation.x;
     assert!(x > 0.0, "Body should move in +X direction, x was {x}");
 }
@@ -126,13 +126,13 @@ fn impulse_application_moves_body() {
     };
 
     {
-        let body = world.get_body_mut(entity).unwrap();
+        let body = world.body_mut(entity).unwrap();
         body.apply_impulse(Vector::new(10.0, 0.0, 0.0), true);
     }
 
     step_world(&mut world, &config, 5);
 
-    let body = world.get_body(entity).unwrap();
+    let body = world.body(entity).unwrap();
     let x = body.position().translation.x;
     assert!(x > 0.0, "Body should move in +X direction after impulse, x was {x}");
 }

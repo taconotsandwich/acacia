@@ -23,7 +23,7 @@ Package: `acacia-rendering`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `gizmos2d`, `gizmos3d` | The `Gizmos2D` and `Gizmos3D` resources, their drawing methods and the RAII `GizmoScope2D` and `GizmoScope3D` |
+| `gizmos2d`, `gizmos3d` | The `Gizmos2D` and `Gizmos3D` resources, their drawing methods and the generic RAII `GizmoScope2D` and `GizmoScope3D` guards |
 | `recorder` | `GizmoRecorder`, shared by both: style and matrix stacks, immediate batches by group, timed buckets |
 | `tessellate` | Lines, arcs, shapes, volumes and meshes turned into segments, triangles and markers |
 | `stream` | The GPU records `GizmoSegment`, `GizmoTriangle`, `GizmoMarker`, deferred `GizmoIconDraw` and `GizmoTextLabel`, `GizmoPrimitiveBatch`, `GizmoRenderFrame`, and the packed style flag word (`pack_style_flags` and the `unpack_*` functions) |

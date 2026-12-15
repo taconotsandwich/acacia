@@ -24,7 +24,7 @@ use acacia_scripting_core::script_commands::{
 };
 use acacia_scripting_core::{FfiEntity, FfiVec3, StatusCode};
 use acacia_tilemap::tilemap3d::{
-    CellOrientation, TileCell3D, TileCollision3D, TileDef3D, TileNavigationSource, Tilemap3D, Tileset3D,
+    CellOrientation, TileCell3D, TileCollision3D, TileDef3D, TileNavigationSource3D, Tilemap3D, Tileset3D,
 };
 use acacia_tilemap3d_ffi::{
     DOMAIN_FFI_EXPORTS, acacia_tilemap3d_box_fill, acacia_tilemap3d_clear_all_cells, acacia_tilemap3d_compress_bounds,
@@ -61,7 +61,7 @@ fn tile_def(id: u32, collision: TileCollision3D) -> TileDef3D {
         preview: AssetId::NIL,
         parts: Vec::new(),
         collision,
-        navigation: TileNavigationSource::None,
+        navigation: TileNavigationSource3D::None,
         navigation_area: None,
         casts_shadows: true,
         properties: Default::default(),

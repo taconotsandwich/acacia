@@ -190,7 +190,7 @@ public static class Gizmos3D
         ReadOnlySpan<Vector3> vertices, ReadOnlySpan<uint> indices, Color color) =>
         Writer.WriteMesh3D(vertices, indices, filled: false, color);
 
-    public static void Mesh(
+    public static void MeshFilled(
         ReadOnlySpan<Vector3> vertices, ReadOnlySpan<uint> indices, Color color) =>
         Writer.WriteMesh3D(vertices, indices, filled: true, color);
 

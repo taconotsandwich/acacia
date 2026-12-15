@@ -1,17 +1,17 @@
 use super::*;
-use acacia_tilemap::{TileNavigation, TileNavigationShape};
+use acacia_tilemap::{TileNavigation2D, TileNavigationShape2D};
 use acacia_tilemap_ffi::{acacia_tilemap2d_cell_has_navigation, acacia_tilemap2d_tile_has_navigation};
 
 fn navigation_defs() -> Vec<TileDef2D> {
     let mut full = open_def();
-    full.navigation = Some(TileNavigation {
+    full.navigation = Some(TileNavigation2D {
         area: 2,
-        shape: TileNavigationShape::Full,
+        shape: TileNavigationShape2D::Full,
     });
     let mut polygon = solid_def();
-    polygon.navigation = Some(TileNavigation {
+    polygon.navigation = Some(TileNavigation2D {
         area: 0,
-        shape: TileNavigationShape::Polygons(vec![vec![Vec2::ZERO, Vec2::X, Vec2::Y]]),
+        shape: TileNavigationShape2D::Polygons(vec![vec![Vec2::ZERO, Vec2::X, Vec2::Y]]),
     });
     vec![full, polygon, solid_def()]
 }
