@@ -44,6 +44,7 @@ pub use world::load_startup_node;
 static GLOBAL: shell_libc::LibcAllocator = shell_libc::LibcAllocator;
 
 #[cfg(all(
+    not(test),
     not(feature = "std"),
     feature = "desktop",
     any(target_os = "macos", target_os = "linux")
@@ -54,6 +55,7 @@ fn panic(info: &core::panic::PanicInfo<'_>) -> ! {
 }
 
 #[cfg(all(
+    not(test),
     not(feature = "std"),
     feature = "bare",
     not(all(feature = "desktop", any(target_os = "macos", target_os = "linux")))
@@ -68,7 +70,7 @@ fn panic(info: &core::panic::PanicInfo<'_>) -> ! {
 // and alloc rlibs still reference. Without one of those features the crate is
 // merely an rlib inside someone else's link, which may carry libstd and its own
 // definition, so defining it there is a duplicate symbol rather than a shim.
-#[cfg(all(not(feature = "std"), any(feature = "bare", feature = "desktop")))]
+#[cfg(all(not(test), not(feature = "std"), any(feature = "bare", feature = "desktop")))]
 #[unsafe(no_mangle)]
 pub extern "C" fn rust_eh_personality() {}
 

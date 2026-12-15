@@ -30,7 +30,7 @@
 //! derive's own record slice and stages it through the same core, so both
 //! entry points validate identically; see `registry::linked`.
 
-use alloc::string::String;
+use alloc::string::{String, ToString};
 use alloc::sync::Arc;
 use alloc::vec::Vec;
 
