@@ -35,6 +35,7 @@ Package: `acacia-ui`. Zone: runtime.
 | `direct` | `execute_presentation_message`, `apply_presentation_messages`, `canvas_owns_element`, `canvas_owns_listener` |
 | `proxy` | `UIPresentationProxy`, `UIPresentationProxyBinding`, `UIProxyError`; `src/proxy/forward.rs` holds `UIPresentationForwarder` and `UIPresentationForward` |
 | `rows` | `UICollectionRows`, `UICollectionRow`: publish keyed rows only when they changed |
+| `src/script.rs` | Explicit opt-in script API re-exports |
 
 ## Key types
 
@@ -141,3 +142,4 @@ Package: `acacia-ui`. Zone: runtime.
   `UI_EARLY_INPUT_SET`, `UI_PRE_STYLE_SET` and `UI_POST_CURSOR_SET`.
 - `execute_presentation_message`, `apply_presentation_messages` and
   `UIPresentationProxy::bind`.
+- `script`: opt-in script surface re-exporting `UIEvent`.

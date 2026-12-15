@@ -32,6 +32,7 @@ Package: `acacia-ui`. Zone: runtime.
 | `src/packages.rs`, `src/extension.rs`, `src/extension/` | `UIPackageRegistry`, package elements and their extensions |
 | `src/element_image.rs`, `src/geometry_cache.rs`, `src/motion.rs`, `src/systems/motion.rs`, `src/systems/surface.rs` | render/runtime element images; `GeometryCache`, `NodeGeometry`, `ControlPartGeometry`, `BackgroundLayerGeometry`; `MountUIPropertyBackend`, motion frame requests, surface-only layout |
 | `src/snapshot.rs`, `src/snapshot/`, `src/inspection.rs` | Versioned `capture` and `restore` of presentation state; live tree, layout and computed style inspection |
+| `src/script.rs` | Explicit opt-in script API re-exports |
 
 ## Key types
 
@@ -145,5 +146,5 @@ Package: `acacia-ui`. Zone: runtime.
 
 ## Entry points
 
-- Systems under Flow, scheduled by `crates/acacia-ui/src/plugin.rs` (with
-  `register_canvas_components`); `snapshot::capture`/`restore`.
+- Systems under Flow, scheduled by `crates/acacia-ui/src/plugin.rs` (with `register_canvas_components`); `snapshot::{capture,restore}`.
+- `script`: opt-in script surface re-exporting canvas, screen-stack, draw-item and text-renderer types.

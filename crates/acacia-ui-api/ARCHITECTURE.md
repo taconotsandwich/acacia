@@ -40,6 +40,7 @@ Package: none. Zone: runtime.
 | `src/authoring.rs`, `src/authoring/` | fragments, entries, manifest merge and digest |
 | `src/listener.rs` | listener ids, options and language-host dispatch |
 | `src/input_port.rs`, `src/motion.rs`, `src/audio_cue.rs` | input (at most one key event per step), text-edit, motion and audio ports, schedule set names |
+| `src/script.rs` | Explicit opt-in script API re-exports |
 
 ## Key types
 
@@ -113,4 +114,4 @@ Package: none. Zone: runtime.
 
 ## Entry points
 
-None.
+- `script`: opt-in script surface re-exporting UI values, ids, actions, bindings and input types.

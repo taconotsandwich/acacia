@@ -50,6 +50,8 @@ pub use event::UIEvent;
 pub use snapshot::{UIDocumentSnapshot, UIPresentationSnapshot, UIScriptCommandResults};
 pub use systems::{ui_script_action_publish_system, ui_script_command_system, ui_script_snapshot_system};
 
+pub mod script;
+
 #[cfg(test)]
 #[path = "tests/mod.rs"]
 mod tests;
