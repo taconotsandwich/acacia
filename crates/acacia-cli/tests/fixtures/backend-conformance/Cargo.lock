@@ -212,7 +212,6 @@ dependencies = [
  "acacia-core",
  "acacia-ecs",
  "acacia-events",
- "acacia-ffi-abi",
  "acacia-inspection",
  "acacia-loader",
  "acacia-net-derive",
