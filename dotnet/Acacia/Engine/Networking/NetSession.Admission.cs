@@ -84,12 +84,14 @@ public sealed partial class NetSession
         uint standaloneDestroyStatus = 0;
         using (admission)
         {
+#if !ACACIA_BROWSER
             if (_standaloneHandle != 0 && System.Environment.CurrentManagedThreadId != _standaloneOwnerThreadId)
             {
                 throw new InvalidOperationException(
                     "Standalone network sessions must be disposed on the thread that created them."
                 );
             }
+#endif
             if (_standaloneHandle != 0)
             {
                 DeactivateEcsIrBridge(abandonIfWorldUnavailable: true);

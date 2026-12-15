@@ -49,10 +49,14 @@ public sealed partial class NetSession : IDisposable
     // `acacia_net_standalone_create`; Dispose calls
     // `acacia_net_standalone_destroy` on it.
     private ulong _standaloneHandle;
+#if !ACACIA_BROWSER
     private int _standaloneOwnerThreadId;
 
     internal bool CanPumpOnCurrentThread =>
         _standaloneOwnerThreadId == 0 || _standaloneOwnerThreadId == System.Environment.CurrentManagedThreadId;
+#else
+    internal bool CanPumpOnCurrentThread => true;
+#endif
 
     private readonly HashSet<ClientId> _connections = new();
     private IReadOnlyCollection<ClientId>? _connectionsView;

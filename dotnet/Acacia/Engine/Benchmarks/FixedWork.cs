@@ -92,8 +92,8 @@ internal static class FixedWork
         }
         catch (Exception error)
         {
-            while (error is TargetInvocationException { InnerException: not null } invocation)
-                error = invocation.InnerException;
+            while (error is TargetInvocationException { InnerException: { } inner })
+                error = inner;
             Console.Error.WriteLine($"acacia-bench: {error}");
             return 1;
         }

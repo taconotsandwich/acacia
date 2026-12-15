@@ -64,7 +64,8 @@ public partial class SourceGeneratorTests
             }
             """;
 
-        SyntaxTree tree = CSharpSyntaxTree.ParseText(userCode);
+        CancellationToken cancellationToken = TestContext.Current.CancellationToken;
+        SyntaxTree tree = CSharpSyntaxTree.ParseText(userCode, cancellationToken: cancellationToken);
         CSharpCompilation compilation = CSharpCompilation.Create(
             "BehaviourRegistrationGeneratorEnumFieldsTest",
             new[] { tree },
@@ -77,10 +78,11 @@ public partial class SourceGeneratorTests
         driver = driver.RunGeneratorsAndUpdateCompilation(
             compilation,
             out Compilation outputCompilation,
-            out var diagnostics
+            out var diagnostics,
+            cancellationToken
         );
         Assert.DoesNotContain(diagnostics, diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
-        Assert.DoesNotContain(outputCompilation.GetDiagnostics(), diagnostic =>
+        Assert.DoesNotContain(outputCompilation.GetDiagnostics(cancellationToken), diagnostic =>
             diagnostic.Severity == DiagnosticSeverity.Error
         );
 

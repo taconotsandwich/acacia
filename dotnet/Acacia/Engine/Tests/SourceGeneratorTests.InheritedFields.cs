@@ -30,7 +30,7 @@ public partial class SourceGeneratorTests
         );
 
         Assert.DoesNotContain(diagnostics, diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
-        Assert.DoesNotContain(outputCompilation.GetDiagnostics(), diagnostic =>
+        Assert.DoesNotContain(outputCompilation.GetDiagnostics(TestContext.Current.CancellationToken), diagnostic =>
             diagnostic.Severity == DiagnosticSeverity.Error
         );
 

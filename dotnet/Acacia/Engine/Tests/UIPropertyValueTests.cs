@@ -31,7 +31,7 @@ public sealed class UIPropertyValueTests
     [Fact]
     public void ControlPropertyValuesEncodeExpectedRecordSizesAndUtf8()
     {
-        Assert.Equal(RecordSize("UIPropertyValue"), UIPropertyValue.ByteLength);
+        Assert.Equal(UIPropertyValue.ByteLength, RecordSize("UIPropertyValue"));
         Assert.Equal("入場", Encoding.UTF8.GetString(Encode(UIPropertyValue.Text("入場")).Arena));
 
         (byte[] rangeRecord, byte[] rangeArena) = Encode(

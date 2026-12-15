@@ -103,11 +103,14 @@ public sealed class AudioBankTests
         Assert.Throws<ArgumentOutOfRangeException>(() => memory.Usage((AudioMemoryCategory)255));
         Assert.Throws<ArgumentOutOfRangeException>(() => memory.SetLimit(1, (AudioMemoryCategory)255));
         Assert.Equal(0UL, memory.Samples.ResidentBytes);
-        await Task.Run(() =>
-        {
-            memory.SetLimit(1024);
-            memory.SetLimit(512, AudioMemoryCategory.Analysis);
-        });
+        await Task.Run(
+            () =>
+            {
+                memory.SetLimit(1024);
+                memory.SetLimit(512, AudioMemoryCategory.Analysis);
+            },
+            TestContext.Current.CancellationToken
+        );
         Assert.Equal(1024UL, memory.Usage().LimitBytes);
         Assert.Equal(512UL, memory.Usage(AudioMemoryCategory.Analysis).LimitBytes);
         Assert.Equal(ulong.MaxValue, separate.Usage().LimitBytes);

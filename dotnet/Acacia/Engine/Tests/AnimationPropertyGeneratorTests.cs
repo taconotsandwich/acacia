@@ -68,7 +68,9 @@ public class AnimationPropertyGeneratorTests
     {
         var result = Generate(member, target, "public sealed partial class LampTrack { }", out var compiled);
         Assert.Empty(result.Diagnostics);
-        Assert.DoesNotContain(compiled.GetDiagnostics(), d => d.Severity == DiagnosticSeverity.Error);
+        Assert.DoesNotContain(compiled.GetDiagnostics(TestContext.Current.CancellationToken), d =>
+            d.Severity == DiagnosticSeverity.Error
+        );
         string source = Assert.Single(result.GeneratedSources).SourceText.ToString();
         Assert.Contains("component.@" + target + " = value;", source);
         Assert.Contains("entity.Node?.Require<global::Game.Lamp>()", source);
@@ -95,7 +97,9 @@ public class AnimationPropertyGeneratorTests
     {
         var result = Generate(member, target, "public sealed partial class LampTrack { }", out var compiled);
         Assert.Empty(result.Diagnostics);
-        Assert.DoesNotContain(compiled.GetDiagnostics(), d => d.Severity == DiagnosticSeverity.Error);
+        Assert.DoesNotContain(compiled.GetDiagnostics(TestContext.Current.CancellationToken), d =>
+            d.Severity == DiagnosticSeverity.Error
+        );
         string source = Assert.Single(result.GeneratedSources).SourceText.ToString();
         Assert.Contains("RegisterPropertyTrack<global::Game.LampTrack, " + registration, source);
         Assert.Contains("Apply(entity, typed.Curve.SampleStep(localTime));", source);

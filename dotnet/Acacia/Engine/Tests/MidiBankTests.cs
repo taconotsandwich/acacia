@@ -245,19 +245,22 @@ public class MidiBankTests
     }
 
     [Fact]
-    public void ExplicitMemoryAdmitsWorkerLoadingAndRetainsExportedSamples()
+    public async Task ExplicitMemoryAdmitsWorkerLoadingAndRetainsExportedSamples()
     {
         using var memory = AudioMemory.Create();
         byte[] bytes = Dls();
         memory.SetLimit(0, AudioMemoryCategory.Dsp);
-        Assert.Throws<InvalidOperationException>(() =>
-            Task.Run(() => MidiSampleBank.FromDls(memory, bytes)).GetAwaiter().GetResult()
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            Task.Run(() => MidiSampleBank.FromDls(memory, bytes), TestContext.Current.CancellationToken)
         );
         using var source = AudioClipAsset.Buffered([0.25f, -0.25f], channels: 1);
         Assert.Throws<InvalidOperationException>(() => MidiSampleBank.Create(memory, [source.Asset], [Instrument()]));
         Assert.Equal(0ul, memory.Usage().ReservedBytes);
         memory.SetLimit(ulong.MaxValue, AudioMemoryCategory.Dsp);
-        using var bank = Task.Run(() => MidiSampleBank.FromDls(memory, bytes)).GetAwaiter().GetResult();
+        using var bank = await Task.Run(
+            () => MidiSampleBank.FromDls(memory, bytes),
+            TestContext.Current.CancellationToken
+        );
         ulong bankStorage = memory.Usage(AudioMemoryCategory.Dsp).ReservedBytes;
         Assert.True(bankStorage > 0);
         Assert.Equal(16ul, memory.Samples.PcmBytes);

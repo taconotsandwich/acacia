@@ -20,7 +20,9 @@ public class AnimationPropertyGeneratorTryReadTests
         var result = Generate(member, target, out var compiled);
 
         Assert.Empty(result.Diagnostics);
-        Assert.DoesNotContain(compiled.GetDiagnostics(), d => d.Severity == DiagnosticSeverity.Error);
+        Assert.DoesNotContain(compiled.GetDiagnostics(TestContext.Current.CancellationToken), d =>
+            d.Severity == DiagnosticSeverity.Error
+        );
         string source = Assert.Single(result.GeneratedSources).SourceText.ToString();
         Assert.Contains(
             $"public bool TryRead(global::Acacia.Engine.EntityRef entity, out {valueType} value) {{",

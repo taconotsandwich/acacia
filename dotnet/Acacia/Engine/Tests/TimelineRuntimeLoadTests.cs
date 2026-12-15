@@ -200,7 +200,13 @@ public sealed class TimelineRuntimeLoadTests : IDisposable
         string sources = Path.Combine(AppContext.BaseDirectory, "Fixtures", "TimelineSources");
         foreach (string path in Directory.EnumerateFiles(sources, "*.cs"))
         {
-            SyntaxNode root = CSharpSyntaxTree.ParseText(File.ReadAllText(path), parseOptions).GetRoot();
+            SyntaxNode root = CSharpSyntaxTree
+                .ParseText(
+                    File.ReadAllText(path),
+                    parseOptions,
+                    cancellationToken: TestContext.Current.CancellationToken
+                )
+                .GetRoot(TestContext.Current.CancellationToken);
             foreach (MethodDeclarationSyntax method in root.DescendantNodes().OfType<MethodDeclarationSyntax>())
             {
                 if (method.Parent is TypeDeclarationSyntax owner)

@@ -6,7 +6,7 @@ namespace Acacia.Engine.Tests;
 public class MidiFileTests
 {
     [Fact]
-    public void ExplicitMemoryAdmitsWorkerParsingAndRetainsTimelineStorage()
+    public async Task ExplicitMemoryAdmitsWorkerParsingAndRetainsTimelineStorage()
     {
         using var memory = AudioMemory.Create();
         byte[] bytes = Bytes(0, 96, [0, 0x90, 60, 100, 96, 0xff, 0x2f, 0]);
@@ -14,7 +14,7 @@ public class MidiFileTests
         Assert.Throws<InvalidOperationException>(() => MidiFile.Parse(memory, bytes));
         Assert.Equal(0ul, memory.Usage().ReservedBytes);
         memory.SetLimit(ulong.MaxValue);
-        using var file = Task.Run(() => MidiFile.Parse(memory, bytes)).GetAwaiter().GetResult();
+        using var file = await Task.Run(() => MidiFile.Parse(memory, bytes), TestContext.Current.CancellationToken);
         ulong fileBytes = memory.Usage().ReservedBytes;
         Assert.True(fileBytes > 0);
         memory.SetLimit(fileBytes);
