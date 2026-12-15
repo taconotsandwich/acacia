@@ -261,7 +261,7 @@ fn asset_ref_reads_an_authored_uuid() {
     let value = <AssetRef<TestAsset> as FieldValue>::read_authored(&fields, "k")
         .unwrap()
         .unwrap();
-    assert_eq!(value.uuid(), id);
+    assert_eq!(value.id().value(), id);
 }
 
 // ---- Vec<T> fields ---------------------------------------------------------
@@ -399,7 +399,7 @@ fn reference_lists_read_and_report_like_their_scalars() {
         .unwrap()
         .unwrap();
     assert_eq!(assets.len(), 1);
-    assert_eq!(assets[0].uuid(), b);
+    assert_eq!(assets[0].id().value(), b);
 
     let err = <Vec<NodeRef> as FieldValue>::read_authored(&f, "broken").unwrap_err();
     assert!(matches!(

@@ -250,7 +250,7 @@ fn data_asset_ref_field_carries_target_type_through_record_and_registry() {
         .acacia_deserialize_fields(&authored)
         .expect("authored asset reference must deserialize");
 
-    assert_eq!(value.stats.uuid().to_string(), AUTHORED_UUID);
+    assert_eq!(value.stats.id().value().to_string(), AUTHORED_UUID);
 }
 
 #[test]

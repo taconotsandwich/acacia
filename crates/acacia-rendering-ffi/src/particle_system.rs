@@ -1,6 +1,6 @@
 //! Shared FFI implementation for the 2D and 3D particle system exports.
 
-use acacia_core::{AssetRef, Color, Entity};
+use acacia_core::{AssetId, AssetRef, Color, Entity};
 use acacia_ffi_abi::{ArgError, In, Out, out_slice, required, slice, utf8, write_iter};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_component_or_report, write_component_or_report};
@@ -11,8 +11,7 @@ use acacia_scripting_core::{
 use acacia_value::{Value, ValueShape};
 use acacia_vfx::unstable::component_kit::{ParticleSystemAuthored, ParticleSystemComponent, ParticleVec, system};
 use acacia_vfx::{
-    Particle, ParticleEffect, ParticleEmitParams, ParticleFinishedAction, ParticleSeedMode, ParticleStopBehavior,
-    ParticleSystemState,
+    Particle, ParticleEmitParams, ParticleFinishedAction, ParticleSeedMode, ParticleStopBehavior, ParticleSystemState,
 };
 use glam::{Vec2, Vec3, Vec4};
 
@@ -128,7 +127,7 @@ fn decode_authored(data: &FfiParticleSystem) -> Result<ParticleSystemAuthored, S
         return Err(invalid("simulation_speed must be finite and not negative"));
     }
     Ok(ParticleSystemAuthored {
-        effect: AssetRef::<ParticleEffect>::from_bytes(data.effect),
+        effect: AssetRef::new(AssetId::from_bytes(data.effect)),
         seed: data.seed,
         max_particles: data.max_particles,
         sorting_order: data.sorting_order,
@@ -141,7 +140,7 @@ fn decode_authored(data: &FfiParticleSystem) -> Result<ParticleSystemAuthored, S
 
 fn encode_authored(fields: ParticleSystemAuthored) -> FfiParticleSystem {
     FfiParticleSystem {
-        effect: fields.effect.to_bytes(),
+        effect: *fields.effect.id().as_bytes(),
         seed: fields.seed,
         max_particles: fields.max_particles,
         sorting_order: fields.sorting_order,

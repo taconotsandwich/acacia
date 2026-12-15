@@ -30,7 +30,7 @@ pub use zone3d::{acacia_zone3d_get, acacia_zone3d_get_points, acacia_zone3d_set}
 use std::collections::BTreeMap;
 
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-use acacia_core::{AssetId, AssetRef, Entity};
+use acacia_core::{AssetId, Entity};
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use acacia_ecs::{Resource, World};
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
@@ -103,12 +103,12 @@ fn combine_revision(seq: u64, fingerprint: u64) -> u64 {
 
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 fn profile_bytes(profile: &Handle<ZoneProfile>) -> [u8; 16] {
-    AssetRef::<ZoneProfile>::new(profile.id()).to_bytes()
+    *profile.id().as_bytes()
 }
 
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 fn profile_id(bytes: [u8; 16]) -> AssetId {
-    AssetRef::<ZoneProfile>::from_bytes(bytes).id()
+    AssetId::from_bytes(bytes)
 }
 
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]

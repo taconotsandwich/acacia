@@ -1,6 +1,6 @@
 use super::*;
+use acacia_core::AssetId;
 use acacia_core::AssetState;
-use acacia_core::{AssetId, AssetRef};
 use acacia_ecs::world::World;
 use acacia_ffi_abi::Out;
 use acacia_loader::AssetServer;
@@ -283,7 +283,7 @@ fn a_new_2d_zone_profile_starts_loading_through_the_asset_server() {
         let entity = create_zone();
 
         let next = FfiZone2D {
-            profile: AssetRef::<ZoneProfile>::new(next_id).to_bytes(),
+            profile: *next_id.as_bytes(),
             ..defaults()
         };
         assert_eq!(set(entity, next, &[]), StatusCode::Ok);

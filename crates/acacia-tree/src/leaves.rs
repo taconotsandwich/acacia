@@ -161,7 +161,7 @@ impl<T: Resource> TreeCodec for AssetRef<T> {
         Ok(Value::String(if self.is_nil() {
             String::new()
         } else {
-            self.uuid().to_string()
+            self.id().value().to_string()
         }))
     }
 
