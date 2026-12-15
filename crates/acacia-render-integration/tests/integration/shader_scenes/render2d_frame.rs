@@ -20,8 +20,8 @@ use acacia_shader_aot::build_shader_library;
 use acacia_shader_groups::CrateRegistry;
 use acacia_shader_test_support::{SIZE, loaded, shader_backend, texture};
 use acacia_tilemap::{
-    TileCell2D, TileData2D, TileDef2D, Tilemap2D, TilemapGpuPreparedFrame, TilemapRenderPlugin, TilemapRenderResources,
-    Tileset2D,
+    TileCell2D, TileData2D, TileDef2D, Tilemap2D, TilemapGpuPreparedFrame, TilemapRenderPlugin2D,
+    TilemapRenderResources, Tileset2D,
 };
 use glam::{IVec2, UVec2, Vec2};
 
@@ -82,7 +82,7 @@ pub(super) fn render2d_resources(gpu: &GpuDevice, registries: &[CrateRegistry], 
 pub(super) fn add_render2d_plugins(app: &mut App) {
     app.add_plugin(SpritePlugin);
     app.add_plugin(RenderPlugin2D);
-    app.add_plugin(TilemapRenderPlugin);
+    app.add_plugin(TilemapRenderPlugin2D);
 }
 
 /// Spawn one white 64x64 tile covering world [-32, 32] on both axes.

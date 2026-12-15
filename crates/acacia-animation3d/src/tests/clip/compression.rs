@@ -62,7 +62,7 @@ fn ordinary_clip_loader_and_retarget_sampling_context_consume_compressed_keys() 
     let bytes = crate::asset_codec::encode(&packed).unwrap();
     assert!(bytes.len() < raw_bytes.len());
     let mut context = LoadContext::new(AssetId::new());
-    let loaded = AnimationClipLoader3D.load(&bytes, &mut context).unwrap();
+    let loaded = AnimationClipLoader.load(&bytes, &mut context).unwrap();
     assert!(loaded.tracks.resident().unwrap().bones[0].translations.is_compressed());
     let mut skeleton = make_skeleton(1);
     skeleton.rest_pose[0].scale = Vec3::splat(2.0);

@@ -1,5 +1,5 @@
 use super::*;
-use acacia_tilemap::tileset::TileCollision;
+use acacia_tilemap::tileset::TileCollision2D;
 use glam::Vec2;
 
 #[test]
@@ -116,7 +116,9 @@ fn tsj_metadata_resolves_nested_paths_spacing_and_missing_dimensions() {
         .expect("tileset output");
     let bytes = fs::read(&tileset_output.output_path).expect("read tileset");
     let mut load_ctx = LoadContext::new(asset_id);
-    let runtime = TilesetLoader.load(&bytes, &mut load_ctx).expect("load emitted tileset");
+    let runtime = Tileset2DLoader
+        .load(&bytes, &mut load_ctx)
+        .expect("load emitted tileset");
     assert_eq!(runtime.tile_size.x, 8);
     assert_eq!(runtime.tile_size.y, 8);
     assert_eq!(runtime.tiles.len(), 4);
@@ -124,7 +126,7 @@ fn tsj_metadata_resolves_nested_paths_spacing_and_missing_dimensions() {
     assert_eq!(runtime.tiles[0].sprite_rect.max, Vec2::new(9.0, 9.0));
     assert_eq!(runtime.tiles[1].sprite_rect.min, Vec2::new(11.0, 1.0));
     assert_eq!(runtime.tiles[2].sprite_rect.min, Vec2::new(1.0, 11.0));
-    assert_eq!(runtime.tiles[0].collision, Some(TileCollision::Full));
+    assert_eq!(runtime.tiles[0].collision, Some(TileCollision2D::Full));
     assert_eq!(
         runtime.tiles[0].properties.get("walkable"),
         Some(&acacia_binary::Value::Boolean(false))
@@ -196,7 +198,9 @@ fn tsx_metadata_resolves_its_image_and_emits_real_assets() {
         .expect("tileset output");
     let bytes = fs::read(&tileset_output.output_path).expect("read tileset");
     let mut load_ctx = LoadContext::new(asset_id);
-    let runtime = TilesetLoader.load(&bytes, &mut load_ctx).expect("load emitted tileset");
+    let runtime = Tileset2DLoader
+        .load(&bytes, &mut load_ctx)
+        .expect("load emitted tileset");
     assert_eq!(
         runtime.tiles[1].properties.get("locked"),
         Some(&acacia_binary::Value::Boolean(true))

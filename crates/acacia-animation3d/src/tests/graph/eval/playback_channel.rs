@@ -2,7 +2,7 @@
 //! enters it.
 
 use super::*;
-use crate::clip::{AnimationClip, AnimationClipLoader3D, BoneTrack, LoopMode};
+use crate::clip::{AnimationClip, AnimationClipLoader, BoneTrack, LoopMode};
 use crate::graph::descriptor::*;
 use crate::graph::eval::{ChannelCommand, FollowOnOptions, PlayStateOptions};
 use acacia_core::playback::PlaybackHandle;
@@ -50,7 +50,7 @@ pub(super) fn ramp(
 
 pub(super) fn clip_server() -> AssetServer {
     let mut server = AssetServer::new();
-    server.register_loader(AnimationClipLoader3D);
+    server.register_loader(AnimationClipLoader);
     server
 }
 

@@ -7,7 +7,7 @@ use crate::data::TerrainTileData;
 use crate::hole_mask::HoleMask;
 
 use super::derived::{bake_normal_map, build_heightmap_mips, rebuild_derived_tile_data, required_heightmap_mip_count};
-use super::loader::TileDataLoader;
+use super::loader::TerrainTileDataLoader;
 use super::mips::{downsample_heightmap_mip, mip_resolution};
 use super::payload::{
     MAX_MIP_LEVELS, NORMAL_MAP_BYTES_PER_TEXEL, RawTileData, TileBlobError, decode_tile, encode_tile,

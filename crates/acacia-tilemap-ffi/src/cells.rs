@@ -5,7 +5,7 @@ use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::script_commands::{is_deferred, push_world_command};
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
-use acacia_tilemap::{Projection, TileCell2D, Tilemap2D, TilemapBoundsError};
+use acacia_tilemap::{Projection, TileCell2D, Tilemap2D, TilemapBoundsError2D};
 use glam::IVec2;
 
 use crate::common::{
@@ -65,7 +65,7 @@ pub extern "C" fn acacia_tilemap2d_compress_bounds(entity: FfiEntity) -> StatusC
 /// deferred dispatch; a queued edit that fails at the flush is dropped.
 fn edit_bounds<F>(entity: FfiEntity, edit: F) -> StatusCode
 where
-    F: FnOnce(&mut Tilemap2D) -> Result<(), TilemapBoundsError> + Send + Sync + 'static,
+    F: FnOnce(&mut Tilemap2D) -> Result<(), TilemapBoundsError2D> + Send + Sync + 'static,
 {
     let status = with_tilemap(entity, |_, _, _| StatusCode::Ok);
     if status != StatusCode::Ok {
@@ -163,7 +163,7 @@ pub extern "C" fn acacia_tilemap2d_set_tile(entity: FfiEntity, x: i32, y: i32, t
         // at flush (bounds moved meanwhile, or no memory) is dropped.
         let bounds = tilemap.cell_bounds();
         if !tile.is_empty() && bounds.encapsulate(cell).is_none() {
-            return Err(bounds_error_status(TilemapBoundsError::Overflow { bounds, cell }));
+            return Err(bounds_error_status(TilemapBoundsError2D::Overflow { bounds, cell }));
         }
         Ok((cell, tile))
     });

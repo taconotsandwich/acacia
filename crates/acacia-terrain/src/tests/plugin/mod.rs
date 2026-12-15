@@ -104,7 +104,7 @@ fn plugin_registers_tile_loader() {
     let err = bad.error().expect("loader returned an error");
     assert!(
         matches!(&*err, acacia_loader::error::AssetError::Deserialize(_)),
-        "expected AssetError::Deserialize from TileDataLoader (proving the \
+        "expected AssetError::Deserialize from TerrainTileDataLoader (proving the \
          loader was registered and invoked), got: {err:?}"
     );
 }

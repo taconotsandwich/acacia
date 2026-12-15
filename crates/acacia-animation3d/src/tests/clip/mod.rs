@@ -203,7 +203,7 @@ fn test_animation_clip_loader_round_trip() {
     });
     let bytes = crate::asset_codec::encode(&clip).expect("serialize clip");
 
-    let loader = AnimationClipLoader3D;
+    let loader = AnimationClipLoader;
     let mut ctx = LoadContext::new(AssetId::new());
     let loaded = loader.load(&bytes, &mut ctx).expect("load clip");
 
@@ -219,7 +219,7 @@ fn test_animation_clip_loads_from_bytes_without_its_skeleton() {
     // World hydration and the editor viewport seed clips with no catalog entry
     // for the skeleton, so a clip must not wait for it.
     let mut server = acacia_loader::AssetServer::new();
-    server.register_loader(AnimationClipLoader3D);
+    server.register_loader(AnimationClipLoader);
     let clip = AnimationClip::new(AssetId::new(), 1.0, 30.0);
     let handle = server.load_from_bytes::<AnimationClip>(AssetId::new(), &crate::asset_codec::encode(&clip).unwrap());
     server.process_dependencies();

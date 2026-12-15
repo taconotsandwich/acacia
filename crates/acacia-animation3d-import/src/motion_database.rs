@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use acacia_animation3d::{
-    LoadedClipSource, clip::AnimationClipLoader3D, motion_matching::builder::build_database,
+    LoadedClipSource, clip::AnimationClipLoader, motion_matching::builder::build_database,
     motion_matching::source::MotionDatabaseSource, retarget::RetargetMapLoader, skeleton::SkeletonLoader,
 };
 use acacia_asset::{AssetRegistryError, ImportExecuteRequest, ImportResult};
@@ -72,7 +72,7 @@ impl TypedDataImporter for MotionDatabaseImporter {
         let skeleton = load(ctx, &SkeletonLoader, source.skeleton, "skeleton")?;
         let mut clips = Vec::with_capacity(source.clips.len());
         for entry in &source.clips {
-            let clip = load(ctx, &AnimationClipLoader3D, entry.clip_id, "clip")?;
+            let clip = load(ctx, &AnimationClipLoader, entry.clip_id, "clip")?;
             // Segment ids are content hashes inside the clip object, so
             // analysis cannot declare them before the clip is read.
             if clip.tracks.resident().is_err() {

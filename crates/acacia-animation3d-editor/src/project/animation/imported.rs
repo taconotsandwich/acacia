@@ -15,7 +15,7 @@
 
 use std::collections::BTreeMap;
 
-use acacia_animation3d::clip::{ANIMATION_CLIP_3D_SCHEMA, AdditiveMode};
+use acacia_animation3d::clip::{ANIMATION_CLIP_SCHEMA, AdditiveMode};
 use acacia_animation3d::{BoneTransform, TagPayload};
 use acacia_asset::{ImportTarget, ProjectImportStore};
 use acacia_core::AssetId;
@@ -120,7 +120,7 @@ fn clip_document(player: &ClipPreviewPlayer, source: &str, output_sha256: &str) 
     }
     let mut document = DocumentMut::new();
     document["type"] = value(ANIMATION_CLIP_3D_DATA_TYPE);
-    document["schema"] = value(ANIMATION_CLIP_3D_SCHEMA);
+    document["schema"] = value(ANIMATION_CLIP_SCHEMA);
     document["duration"] = value(decimal(clip.duration));
     document["sample_rate"] = value(decimal(clip.sample_rate));
     document["loop_mode"] = value(format!("{:?}", clip.loop_mode));

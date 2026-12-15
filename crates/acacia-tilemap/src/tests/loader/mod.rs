@@ -3,9 +3,9 @@ use acacia_core::Aabb2D;
 use acacia_core::AssetId;
 use std::collections::HashMap;
 
-use crate::tileset::StoredTileDef;
+use crate::tileset::StoredTileDef2D;
 
-fn serialise(stored: &StoredTileset) -> Vec<u8> {
+fn serialise(stored: &StoredTileset2D) -> Vec<u8> {
     let value = acacia_binary::to_value(stored).expect("serialize");
     acacia_binary::binary_value::encode(&value).unwrap()
 }
@@ -13,10 +13,10 @@ fn serialise(stored: &StoredTileset) -> Vec<u8> {
 #[test]
 fn loader_resolves_atlas_handle_and_records_dependency() {
     let atlas_id = AssetId::new();
-    let stored = StoredTileset {
+    let stored = StoredTileset2D {
         atlas: atlas_id,
         tile_size: [16, 16],
-        tiles: vec![StoredTileDef {
+        tiles: vec![StoredTileDef2D {
             sprite_rect: Aabb2D::new(Vec2::ZERO, Vec2::splat(16.0)),
             anchor: None,
             collision: None,
@@ -28,7 +28,7 @@ fn loader_resolves_atlas_handle_and_records_dependency() {
     let bytes = serialise(&stored);
 
     let mut ctx = LoadContext::new(AssetId::new());
-    let ts = TilesetLoader.load(&bytes, &mut ctx).expect("load tileset");
+    let ts = Tileset2DLoader.load(&bytes, &mut ctx).expect("load tileset");
     assert_eq!(ts.atlas.id(), atlas_id);
     assert_eq!(ctx.dependencies, vec![atlas_id]);
     assert_eq!(ts.tile_size, UVec2::new(16, 16));
@@ -38,11 +38,11 @@ fn loader_resolves_atlas_handle_and_records_dependency() {
 
 #[test]
 fn loader_translates_stored_collisions_to_runtime_variants() {
-    let stored = StoredTileset {
+    let stored = StoredTileset2D {
         atlas: AssetId::new(),
         tile_size: [8, 8],
         tiles: vec![
-            StoredTileDef {
+            StoredTileDef2D {
                 sprite_rect: Aabb2D::new(Vec2::ZERO, Vec2::splat(8.0)),
                 anchor: None,
                 collision: Some(StoredTileCollision::Full),
@@ -50,7 +50,7 @@ fn loader_translates_stored_collisions_to_runtime_variants() {
                 properties: HashMap::new(),
                 animation: Vec::new(),
             },
-            StoredTileDef {
+            StoredTileDef2D {
                 sprite_rect: Aabb2D::new(Vec2::new(8.0, 0.0), Vec2::new(16.0, 8.0)),
                 anchor: None,
                 collision: Some(StoredTileCollision::Shape {
@@ -65,10 +65,10 @@ fn loader_translates_stored_collisions_to_runtime_variants() {
     let bytes = serialise(&stored);
 
     let mut ctx = LoadContext::new(AssetId::new());
-    let ts = TilesetLoader.load(&bytes, &mut ctx).expect("load tileset");
-    assert!(matches!(ts.tiles[0].collision, Some(TileCollision::Full)));
+    let ts = Tileset2DLoader.load(&bytes, &mut ctx).expect("load tileset");
+    assert!(matches!(ts.tiles[0].collision, Some(TileCollision2D::Full)));
     match &ts.tiles[1].collision {
-        Some(TileCollision::Shape(points)) => {
+        Some(TileCollision2D::Shape(points)) => {
             assert_eq!(points.len(), 3);
             assert_eq!(points[2], Vec2::new(4.0, 8.0));
         }
@@ -78,10 +78,10 @@ fn loader_translates_stored_collisions_to_runtime_variants() {
 
 #[test]
 fn loader_carries_per_tile_properties_into_runtime() {
-    let stored = StoredTileset {
+    let stored = StoredTileset2D {
         atlas: AssetId::new(),
         tile_size: [16, 16],
-        tiles: vec![StoredTileDef {
+        tiles: vec![StoredTileDef2D {
             sprite_rect: Aabb2D::new(Vec2::ZERO, Vec2::splat(16.0)),
             anchor: None,
             collision: None,
@@ -97,7 +97,7 @@ fn loader_carries_per_tile_properties_into_runtime() {
     let bytes = serialise(&stored);
 
     let mut ctx = LoadContext::new(AssetId::new());
-    let ts = TilesetLoader.load(&bytes, &mut ctx).expect("load tileset");
+    let ts = Tileset2DLoader.load(&bytes, &mut ctx).expect("load tileset");
     assert_eq!(
         ts.tiles[0].properties.get("walkable"),
         Some(&acacia_binary::Value::Boolean(true))
@@ -116,7 +116,7 @@ fn loader_translates_binary_navigation_data_without_requiring_the_navigation_fea
         None,
     ]
     .into_iter()
-    .map(|navigation| StoredTileDef {
+    .map(|navigation| StoredTileDef2D {
         sprite_rect: Aabb2D::new(Vec2::ZERO, Vec2::splat(16.0)),
         anchor: None,
         collision: None,
@@ -125,12 +125,12 @@ fn loader_translates_binary_navigation_data_without_requiring_the_navigation_fea
         animation: Vec::new(),
     })
     .collect();
-    let bytes = serialise(&StoredTileset {
+    let bytes = serialise(&StoredTileset2D {
         atlas: AssetId::new(),
         tile_size: [16, 16],
         tiles: definitions,
     });
-    let tileset = TilesetLoader
+    let tileset = Tileset2DLoader
         .load(&bytes, &mut LoadContext::new(AssetId::new()))
         .unwrap();
     assert_eq!(
@@ -153,7 +153,7 @@ fn loader_translates_binary_navigation_data_without_requiring_the_navigation_fea
 #[test]
 fn loader_rejects_malformed_binary_bytes() {
     let mut ctx = LoadContext::new(AssetId::new());
-    let err = TilesetLoader
+    let err = Tileset2DLoader
         .load(&[0xff, 0xfe, 0xfd], &mut ctx)
         .expect_err("malformed binary bytes should fail");
     assert!(matches!(err, AssetError::Deserialize(_)));
@@ -162,7 +162,7 @@ fn loader_rejects_malformed_binary_bytes() {
 #[test]
 fn loader_rejects_non_binary_text_bytes() {
     let mut ctx = LoadContext::new(AssetId::new());
-    let err = TilesetLoader
+    let err = Tileset2DLoader
         .load(b"this is not = valid = toml", &mut ctx)
         .expect_err("non-binary text bytes should fail");
     assert!(matches!(err, AssetError::Deserialize(_)));
@@ -173,7 +173,7 @@ fn loader_rejects_binary_payload_missing_required_fields() {
     let value = toml::from_str::<acacia_binary::Value>("tiles = []\n").expect("structurally valid value tree");
     let bytes = acacia_binary::binary_value::encode(&value).unwrap();
     let mut ctx = LoadContext::new(AssetId::new());
-    let err = TilesetLoader
+    let err = Tileset2DLoader
         .load(&bytes, &mut ctx)
         .expect_err("missing required fields must fail");
     assert!(matches!(err, AssetError::Deserialize(_)));
@@ -184,10 +184,10 @@ fn loader_rejects_non_positive_or_non_finite_animation_frame_durations() {
     use crate::tileset::TileAnimationFrame;
 
     let make_bytes = |duration_secs: f64| {
-        let mut value = acacia_binary::to_value(&StoredTileset {
+        let mut value = acacia_binary::to_value(&StoredTileset2D {
             atlas: AssetId::new(),
             tile_size: [16, 16],
-            tiles: vec![StoredTileDef {
+            tiles: vec![StoredTileDef2D {
                 sprite_rect: Aabb2D::new(Vec2::ZERO, Vec2::splat(16.0)),
                 anchor: None,
                 collision: None,
@@ -220,12 +220,12 @@ fn loader_rejects_non_positive_or_non_finite_animation_frame_durations() {
     };
 
     let mut ctx = LoadContext::new(AssetId::new());
-    TilesetLoader
+    Tileset2DLoader
         .load(&make_bytes(0.25), &mut ctx)
         .expect("positive finite duration should load");
 
     for bad_duration in [0.0, -0.5, 1e40] {
-        let err = TilesetLoader
+        let err = Tileset2DLoader
             .load(&make_bytes(bad_duration), &mut ctx)
             .expect_err("invalid animation duration must fail");
         assert!(matches!(err, AssetError::Deserialize(_)), "duration={bad_duration}");

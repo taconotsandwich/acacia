@@ -1,5 +1,5 @@
 use super::*;
-use crate::clip::{AnimationClip, AnimationClipLoader3D, BoneTrack, LoopMode, RootMotionTrack};
+use crate::clip::{AnimationClip, AnimationClipLoader, BoneTrack, LoopMode, RootMotionTrack};
 #[cfg(feature = "authoring")]
 use crate::clip_source::ClipSamplingScratch;
 use crate::clip_source::{ClipSampleError, ClipSamplingContext, ClipSource};
@@ -67,7 +67,7 @@ fn fixture() -> Fixture {
     let mut server = AssetServer::new();
     server.register_loader(SkeletonLoader);
     server.register_loader(RetargetMapLoader);
-    server.register_loader(AnimationClipLoader3D);
+    server.register_loader(AnimationClipLoader);
     server.register_loader(MotionDatabaseLoader);
     load(&mut server, descriptor.source_skeleton, &source);
     load(&mut server, descriptor.target_skeleton, &target);

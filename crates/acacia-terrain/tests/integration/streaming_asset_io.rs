@@ -30,7 +30,7 @@ use acacia_ecs::world::World;
 use acacia_loader::{AssetServer, DevelopmentCatalog, DevelopmentProvider, Handle};
 use acacia_terrain::tile_loader::{derived::rebuild_derived_tile_data, payload::encode_tile};
 use acacia_terrain::{
-    HoleMask, StreamingConfig, Terrain3D, TerrainData, TerrainTile, TerrainTileData, TileDataLoader, TileState,
+    HoleMask, StreamingConfig, Terrain3D, TerrainData, TerrainTile, TerrainTileData, TerrainTileDataLoader, TileState,
     terrain_streaming_system,
 };
 use glam::{UVec2, Vec3};
@@ -123,7 +123,7 @@ fn streaming_loads_tile_blob_via_asset_server_load_key() {
 
     let provider = DevelopmentProvider::new(&dir);
     let mut server = AssetServer::new();
-    server.register_loader(TileDataLoader);
+    server.register_loader(TerrainTileDataLoader);
     server.add_catalog(catalog);
     server.add_provider(provider);
 
@@ -241,7 +241,7 @@ fn streaming_loads_tile_blob_via_asset_server_load_key() {
 #[test]
 fn streaming_handles_missing_tile_blob_gracefully() {
     let mut server = AssetServer::new();
-    server.register_loader(TileDataLoader);
+    server.register_loader(TerrainTileDataLoader);
     // Catalog is intentionally empty — `load_key` will return a
     // `NotFound` AssetError that the streaming system logs.
     server.add_catalog(DevelopmentCatalog::new());

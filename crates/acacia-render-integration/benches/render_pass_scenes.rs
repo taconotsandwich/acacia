@@ -38,7 +38,9 @@ use acacia_rhi::{
 use acacia_shader::{ShaderLibrary, ShaderVariantCache};
 use acacia_shader_aot::build_shader_library;
 use acacia_shader_groups::CrateRegistry;
-use acacia_tilemap::{Projection as TileProjection, TileCell2D, TileDef2D, Tilemap2D, TilemapRenderPlugin, Tileset2D};
+use acacia_tilemap::{
+    Projection as TileProjection, TileCell2D, TileDef2D, Tilemap2D, TilemapRenderPlugin2D, Tileset2D,
+};
 use acacia_vfx::{EmitterShapeDesc, ParticleEffect, ParticleValue, RenderMode, SimulationSpace, SortMode};
 use glam::{IVec2, Quat, UVec2, Vec2, Vec3};
 
@@ -188,7 +190,7 @@ fn base_app(gpu: &GpuDevice, target: FrameTargetDescriptor) -> (App, Entity) {
     app.add_resource(PixelsPerUnit(1.0));
     app.add_plugin(SpritePlugin);
     app.add_plugin(RenderPlugin2D);
-    app.add_plugin(TilemapRenderPlugin);
+    app.add_plugin(TilemapRenderPlugin2D);
     // A temporal resolve would add a pass no case times.
     assert!(
         app.world

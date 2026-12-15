@@ -6,11 +6,11 @@ use acacia_render2d::TextureAtlas;
 use glam::{IVec2, UVec2, Vec2};
 
 use crate::tile_data::{TileCell2D, TileData2D};
-use crate::tileset::{TileCollision, TileDef2D};
+use crate::tileset::{TileCollision2D, TileDef2D};
 
 use super::*;
 
-fn loaded_tileset(collision: Option<TileCollision>) -> Handle<Tileset2D> {
+fn loaded_tileset(collision: Option<TileCollision2D>) -> Handle<Tileset2D> {
     let handle = Handle::new(AssetId::new());
     handle.set_loading();
     handle.set_loaded(Tileset2D {
@@ -42,7 +42,7 @@ fn tilemap(tileset: Handle<Tileset2D>) -> Tilemap2D {
 
 #[test]
 fn current_state_matches_without_scanning_tiles() {
-    let handle = loaded_tileset(Some(TileCollision::Full));
+    let handle = loaded_tileset(Some(TileCollision2D::Full));
     let map = tilemap(handle.clone());
     let loaded = handle.get().unwrap();
     let state = TilemapColliderState::new(
@@ -60,7 +60,7 @@ fn current_state_matches_without_scanning_tiles() {
 
 #[test]
 fn tileset_reload_changes_asset_generation_identity() {
-    let handle = loaded_tileset(Some(TileCollision::Full));
+    let handle = loaded_tileset(Some(TileCollision2D::Full));
     let map = tilemap(handle.clone());
     let original = handle.get().unwrap();
     let state = TilemapColliderState::new(
@@ -84,7 +84,7 @@ fn tileset_reload_changes_asset_generation_identity() {
 
 #[test]
 fn moving_the_bounds_makes_the_state_stale() {
-    let handle = loaded_tileset(Some(TileCollision::Full));
+    let handle = loaded_tileset(Some(TileCollision2D::Full));
     let mut map = tilemap(handle.clone());
     let loaded = handle.get().unwrap();
     let state = TilemapColliderState::new(

@@ -25,7 +25,7 @@ pub use streaming::{ClipStreamError, ClipTrackStorage};
 pub use tracks::ClipTracks;
 
 /// The schema identifier of an authored 3D clip document.
-pub const ANIMATION_CLIP_3D_SCHEMA: &str = "acacia.animation_clip_3d";
+pub const ANIMATION_CLIP_SCHEMA: &str = "acacia.animation_clip_3d";
 
 const CLIP_VERSION: u16 = 0;
 
@@ -267,9 +267,9 @@ impl acacia_core::Asset for AnimationClip {
     const TYPE_NAME: &'static str = "acacia.animation3d.animationclip3d";
 }
 
-pub struct AnimationClipLoader3D;
+pub struct AnimationClipLoader;
 
-impl AssetLoader for AnimationClipLoader3D {
+impl AssetLoader for AnimationClipLoader {
     type Asset = AnimationClip;
 
     fn load(&self, bytes: &[u8], _ctx: &mut LoadContext) -> Result<AnimationClip, AssetError> {

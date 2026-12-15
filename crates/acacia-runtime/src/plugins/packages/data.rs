@@ -17,7 +17,7 @@ pub(super) fn add_package_data_plugins(app: &mut App, config: &RuntimeConfig) {
     }
     #[cfg(any(feature = "acacia-tilemap", feature = "internal-server-tilemap"))]
     if config.has_package("acacia-tilemap") {
-        app.add_plugin(acacia_tilemap::TilemapPlugin);
+        app.add_plugin(acacia_tilemap::TilemapPlugin2D);
     }
     #[cfg(feature = "acacia-physics2d")]
     if config.has_package("acacia-physics2d") {

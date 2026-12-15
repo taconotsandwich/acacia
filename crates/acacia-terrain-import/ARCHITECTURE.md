@@ -2,7 +2,7 @@
 
 Converts terrain source images (heightmap, splatmaps, hole mask, detail
 density) into the typed `.terrain-tile` payload that `acacia-terrain`'s
-`TileDataLoader` reads, as a library and the `acacia-terrain-import` CLI.
+`TerrainTileDataLoader` reads, as a library and the `acacia-terrain-import` CLI.
 
 Package: `acacia-terrain3d`. Zone: tooling.
 

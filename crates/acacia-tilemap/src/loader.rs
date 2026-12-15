@@ -1,4 +1,4 @@
-//! Loader bridging the on-disk [`StoredTileset`] cache file and the
+//! Loader bridging the on-disk [`StoredTileset2D`] cache file and the
 //! runtime [`Tileset2D`] handle graph.
 //!
 //! Pattern mirrors `acacia-material` (the original reference) via
@@ -13,18 +13,18 @@ use acacia_render2d::TextureAtlas;
 use glam::{UVec2, Vec2};
 
 use crate::tileset::{
-    StoredTileCollision, StoredTileNavigation, StoredTileset, TileAnimationFrame, TileCollision, TileDef2D,
+    StoredTileCollision, StoredTileNavigation, StoredTileset2D, TileAnimationFrame, TileCollision2D, TileDef2D,
     TileNavigation, TileNavigationShape, Tileset2D,
 };
 
 /// Loads baked binary `.acaciadata` records into [`Tileset2D`].
-pub struct TilesetLoader;
+pub struct Tileset2DLoader;
 
-impl AssetLoader for TilesetLoader {
+impl AssetLoader for Tileset2DLoader {
     type Asset = Tileset2D;
 
     fn load(&self, bytes: &[u8], ctx: &mut LoadContext) -> Result<Tileset2D, AssetError> {
-        let stored: StoredTileset = decode_stored_tileset(bytes)?;
+        let stored: StoredTileset2D = decode_stored_tileset(bytes)?;
 
         ctx.add_dependency(stored.atlas);
         let atlas = Handle::<TextureAtlas>::new(stored.atlas);
@@ -60,7 +60,7 @@ impl AssetLoader for TilesetLoader {
 }
 
 /// Decode an importer-emitted binary `AVAL` tileset cache payload.
-fn decode_stored_tileset(bytes: &[u8]) -> Result<StoredTileset, AssetError> {
+fn decode_stored_tileset(bytes: &[u8]) -> Result<StoredTileset2D, AssetError> {
     let value =
         acacia_binary::binary_value::decode(bytes).map_err(|error| AssetError::Deserialize(error.to_string()))?;
     acacia_binary::from_value(value).map_err(|error| AssetError::Deserialize(error.to_string()))
@@ -86,11 +86,11 @@ fn validate_animation(tile_id: usize, frames: &[TileAnimationFrame], tile_count:
     Ok(())
 }
 
-fn stored_to_runtime_collision(stored: StoredTileCollision) -> TileCollision {
+fn stored_to_runtime_collision(stored: StoredTileCollision) -> TileCollision2D {
     match stored {
-        StoredTileCollision::Full => TileCollision::Full,
+        StoredTileCollision::Full => TileCollision2D::Full,
         StoredTileCollision::Shape { points } => {
-            TileCollision::Shape(points.into_iter().map(|p| Vec2::new(p[0], p[1])).collect())
+            TileCollision2D::Shape(points.into_iter().map(|p| Vec2::new(p[0], p[1])).collect())
         }
     }
 }

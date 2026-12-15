@@ -24,14 +24,17 @@ fn clip(repeat_count: u32, direction: PlaybackDirection) -> (TilemapAnimationCli
 fn rejects_empty_and_invalid_frames() {
     assert_eq!(
         TilemapAnimationClip::new(Vec::new(), Vec::new(), 0, PlaybackDirection::Forward,).unwrap_err(),
-        AnimationClipError::Empty
+        TilemapAnimationClipError::Empty
     );
     let error =
         TilemapAnimationClip::new(vec![frame(AssetId::new())], vec![0.0], 0, PlaybackDirection::Forward).unwrap_err();
-    assert!(matches!(error, AnimationClipError::InvalidDuration { frame: 0, .. }));
+    assert!(matches!(
+        error,
+        TilemapAnimationClipError::InvalidDuration { frame: 0, .. }
+    ));
     assert_eq!(
         TilemapAnimationClip::new(vec![frame(AssetId::new())], Vec::new(), 0, PlaybackDirection::Forward,).unwrap_err(),
-        AnimationClipError::DurationCountMismatch {
+        TilemapAnimationClipError::DurationCountMismatch {
             frames: 1,
             durations: 0,
         }

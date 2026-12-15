@@ -1,12 +1,12 @@
 //! Tilemap rendering and collision for Acacia.
 //!
 //! Shipped on this branch:
-//! - Asset types: [`Tileset2D`], [`TileDef2D`], [`TileCollision`],
+//! - Asset types: [`Tileset2D`], [`TileDef2D`], [`TileCollision2D`],
 //!   [`TileAnimationFrame`] (+ stored siblings)
-//! - Baked `.acaciadata` loader: [`TilesetLoader`]
+//! - Baked `.acaciadata` loader: [`Tileset2DLoader`]
 //! - [`RectInt`] and its 3D twin [`BoundsInt`], integer cell boxes
 //! - [`Tilemap2D`] component with [`RectInt`] cell bounds that grow,
-//!   [`TileData2D`] binary asset + [`TileDataLoader`]
+//!   [`TileData2D`] binary asset + [`TileData2DLoader`]
 //! - Node-file descriptor for `Tilemap2D`
 //! - `tilemap3d` (feature `tilemap3d`): the sparse, chunked
 //!   `Tilemap3D` grid with 24 cell orientations
@@ -18,16 +18,16 @@
 //! - Storage-buffer-backed WGSL shader source ([`TILEMAP_SHADER_SRC`]),
 //!   declared in the [`TILEMAP_SHADER_VARIANTS`] registry and guarded by
 //!   a registry-driven parse/validate test
-//! - [`TilemapPlugin`] (data registration + tile-data hydration +
+//! - [`TilemapPlugin2D`] (data registration + tile-data hydration +
 //!   physics collider generation)
-//! - [`TilemapRenderPlugin`] contributes tile draws to the render2d-owned
+//! - [`TilemapRenderPlugin2D`] contributes tile draws to the render2d-owned
 //!   painter pass and registers frame preparation
 //! - GPU pipeline: [`TilemapRenderResources`] cache, bind group layouts,
 //!   per-draw info-uniform upload, a resident cell grid per tilemap written
 //!   in full or by dirty row, `draw` emission
 //! - Greedy collision merge: [`generate_tilemap_colliders_system`] turns
-//!   `TileCollision::Full` runs into merged `Collider2D::Box` children and
-//!   per-tile `TileCollision::Shape` into `Collider2D::Polygon` children.
+//!   `TileCollision2D::Full` runs into merged `Collider2D::Box` children and
+//!   per-tile `TileCollision2D::Shape` into `Collider2D::Polygon` children.
 //!   Opt-in via a `Rigidbody2D` on the tilemap entity.
 //! - End-to-end coverage:
 //!   * `tests/integration/end_to_end.rs` drives plugin install → hydration
@@ -106,7 +106,7 @@ pub use gpu_frame::{TilemapGpuPreparedFrame, upload_tilemap_gpu_frame_system};
 #[cfg(feature = "tilemap2d")]
 pub use hydration::hydrate_tilemap_tiles_system;
 #[cfg(feature = "tilemap2d")]
-pub use loader::TilesetLoader;
+pub use loader::Tileset2DLoader;
 #[cfg(feature = "navigation-2d")]
 pub use navigation::tilemap_navigation_sources_system;
 #[cfg(feature = "render")]
@@ -114,17 +114,17 @@ pub use pipeline::{
     TilemapPipelineDescriptor, compile_tilemap_shader, create_tilemap_pipeline, info_tiles_bind_group_layout,
 };
 #[cfg(feature = "tilemap2d")]
-pub use plugin::TilemapPlugin;
+pub use plugin::TilemapPlugin2D;
 #[cfg(feature = "render")]
 pub use render_contributor::{TILEMAP_DRAW_CONTRIBUTOR, TILEMAP_DRAW_CONTRIBUTOR_ID};
 #[cfg(feature = "render")]
-pub use render_plugin::TilemapRenderPlugin;
+pub use render_plugin::TilemapRenderPlugin2D;
 #[cfg(feature = "render")]
 pub use render_resources::{TilemapRenderResources, prepare_tilemap_render_resources_system};
 #[cfg(feature = "render")]
 pub use sort::encode_tilemap_sort_key;
 pub use tile_data::{
-    TileCell2D, TileData2D, TileDataDecodeError, TileDataLenMismatch, TileDataLoader, TilemapBoundsError,
+    TileCell2D, TileData2D, TileData2DDecodeError, TileData2DLoader, TileDataLenMismatch, TilemapBoundsError2D,
 };
 #[cfg(feature = "tilemap2d")]
 pub use tilemap::{Projection, Tilemap2D, iso_grid_to_local, iso_local_to_grid};
@@ -132,17 +132,20 @@ pub use tilemap::{Projection, Tilemap2D, iso_grid_to_local, iso_local_to_grid};
 pub use tilemap::{TILEMAP_COLLISION_CHUNK_SIZE, TilemapCollisionChunk};
 #[cfg(feature = "tilemap2d")]
 pub use tilemap_animation::{
-    AnimationClipError, TilemapAnimationClip, TilemapAnimationFrame, TilemapAnimator, tilemap_animator_tick_system,
+    TilemapAnimationClip, TilemapAnimationClipError, TilemapAnimationFrame, TilemapAnimator,
+    tilemap_animator_tick_system,
 };
 #[cfg(feature = "tilemap2d")]
-pub use tilemap_animation_loader::{AnimationClipLoader, StoredAnimationClip, StoredTilemapAnimationFrame};
+pub use tilemap_animation_loader::{
+    StoredTilemapAnimationClip, StoredTilemapAnimationFrame, TilemapAnimationClipLoader,
+};
 #[cfg(feature = "tilemap2d")]
 pub use tilemap_animation_serde::register_tilemap_animator_descriptor;
 #[cfg(feature = "tilemap2d")]
 pub use tilemap_serde::register_tilemap_descriptor;
 #[cfg(feature = "tilemap2d")]
 pub use tileset::{
-    StoredTileCollision, StoredTileDef, StoredTileNavigation, StoredTileset, TileAnimationFrame, TileCollision,
+    StoredTileCollision, StoredTileDef2D, StoredTileNavigation, StoredTileset2D, TileAnimationFrame, TileCollision2D,
     TileDef2D, TileNavigation, TileNavigationShape, Tileset2D,
 };
 #[cfg(feature = "tilemap2d")]

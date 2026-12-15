@@ -12,7 +12,7 @@
 //!   lifecycle enum (state machine wiring lands with the streaming slice)
 //! - [`TerrainDirectoryLoader`]: loader for the sole v1
 //!   `*.acaciadata/terrain.toml` descriptor
-//! - [`TileDataLoader`]: binary loader producing [`TerrainTileData`]
+//! - [`TerrainTileDataLoader`]: binary loader producing [`TerrainTileData`]
 //!   from the shared typed payload envelope
 //! - [`StoredTerrainData`], [`StoredTerrainLayer`]: TOML descriptor types
 //!   the loader deserialises before resolving handles
@@ -191,7 +191,7 @@ pub use streaming::{
     terrain_streaming_system, terrain_streaming_system_with_sources,
 };
 #[cfg(feature = "terrain3d")]
-pub use tile_loader::{loader::TileDataLoader, payload::TileBlobError};
+pub use tile_loader::{loader::TerrainTileDataLoader, payload::TileBlobError};
 #[cfg(feature = "render-3d")]
 pub use upload::{
     SPLATMAP_CHUNKS_PER_TILE, heightmap_mip_levels_for, splatmap_layer_index, upload_tile_heightmap,

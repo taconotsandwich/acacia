@@ -122,7 +122,7 @@ pub fn upload_tilemap_atlas_textures_system(world: &mut acacia_ecs::world::World
     world.insert_resource(cache);
 }
 
-/// Plugin registration helper used by [`crate::TilemapRenderPlugin`].
+/// Plugin registration helper used by [`crate::TilemapRenderPlugin2D`].
 pub(crate) fn register_tilemap_atlas_upload_system(app: &mut App) {
     if app.world.get_resource::<SpriteAtlasTextures>().is_none() {
         app.add_resource(SpriteAtlasTextures::new());
@@ -130,7 +130,7 @@ pub(crate) fn register_tilemap_atlas_upload_system(app: &mut App) {
     app.add_exclusive_system(Phase::PreRender, upload_tilemap_atlas_textures_system);
 }
 
-/// Stand-alone plugin variant for projects that bundle `TilemapPlugin`
+/// Stand-alone plugin variant for projects that bundle `TilemapPlugin2D`
 /// without the GPU render plugin (rare; main use is tests that want the
 /// cache resource initialised).
 pub struct TilemapAtlasUploadPlugin;

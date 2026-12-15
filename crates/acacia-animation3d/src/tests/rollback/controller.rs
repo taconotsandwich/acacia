@@ -1,5 +1,5 @@
 use super::*;
-use crate::clip::{AnimationClip, AnimationClipLoader3D, BoneTrack, RootMotionTrack};
+use crate::clip::{AnimationClip, AnimationClipLoader, BoneTrack, RootMotionTrack};
 use crate::graph::descriptor::*;
 use crate::graph::eval::{
     ChannelCommand, ChannelPlayback, FollowOnOptions, PlayChannel, PlayStateOptions, SeekEvents, StateTarget,
@@ -44,7 +44,7 @@ fn fixture() -> Fixture {
     );
     server.register_loader(crate::skeleton::SkeletonLoader);
     crate::test_assets::load(&mut server, skeleton_id, &skeleton);
-    server.register_loader(AnimationClipLoader3D);
+    server.register_loader(AnimationClipLoader);
     server.register_loader(MontageLoader);
     for (index, clip_id) in clips.into_iter().enumerate() {
         let mut clip = AnimationClip::new(skeleton_id, 5.0, 30.0);

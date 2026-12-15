@@ -12,8 +12,8 @@ use acacia_loader::Handle;
 use acacia_physics2d::{Collider2D, Rigidbody2D};
 use acacia_render2d::TextureAtlas;
 use acacia_tilemap::{
-    TileCell2D, TileCollision, TileData2D, TileDef2D, Tilemap2D, TilemapColliderChild, TilemapColliderState, Tileset2D,
-    generate_tilemap_colliders_system,
+    TileCell2D, TileCollision2D, TileData2D, TileDef2D, Tilemap2D, TilemapColliderChild, TilemapColliderState,
+    Tileset2D, generate_tilemap_colliders_system,
 };
 use criterion::{BatchSize, BenchmarkGroup, Criterion, Throughput, criterion_main};
 use glam::{IVec2, UVec2, Vec2};
@@ -34,7 +34,7 @@ fn full_tile() -> TileDef2D {
     TileDef2D {
         sprite_rect: Aabb2D::new(Vec2::ZERO, Vec2::splat(16.0)),
         anchor: None,
-        collision: Some(TileCollision::Full),
+        collision: Some(TileCollision2D::Full),
         navigation: None,
         properties: Default::default(),
         animation: Vec::new(),

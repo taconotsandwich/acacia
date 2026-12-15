@@ -253,7 +253,7 @@ pub(crate) fn prepare_tilemap_frame(world: &mut World, camera: Option<&RenderCam
         },
     );
     // Tileset2D asset references the atlas through `Handle<TextureAtlas>` fields
-    // populated by `TilesetLoader` using `Handle::<TextureAtlas>::new(id)` —
+    // populated by `Tileset2DLoader` using `Handle::<TextureAtlas>::new(id)` —
     // these are *independent* HandleInner objects, not the server's tracked
     // handles. To observe atlas load completion we resolve through the
     // server's canonical handle table (mirrors
@@ -264,7 +264,7 @@ pub(crate) fn prepare_tilemap_frame(world: &mut World, camera: Option<&RenderCam
     // stability across runs. Prefer the baked handle on the tileset (test
     // fixtures hand-populate it via `set_loaded`); fall back to the server's
     // canonical handle table for runtime-loaded atlases whose bake-time
-    // handle was created bare by `TilesetLoader`.
+    // handle was created bare by `Tileset2DLoader`.
     for (entity, _) in &scratch.candidates {
         if let Some(atlas_id) = (|| {
             let tilemap = world.get_component_with_id(*entity, tilemap_tid)?;
@@ -307,7 +307,7 @@ pub(crate) fn prepare_tilemap_frame(world: &mut World, camera: Option<&RenderCam
         let atlas_id = tileset.atlas.id();
         // Prefer the baked handle (test fixtures use `set_loaded` directly).
         // Fall back to the server's canonical handle table for runtime-loaded
-        // atlases — `TilesetLoader::add_dependency` makes the server load the
+        // atlases — `Tileset2DLoader::add_dependency` makes the server load the
         // atlas, but the handle baked into the Tileset2D asset stays bare and
         // never observes the load completion.
         let atlas_handle = if tileset.atlas.get().is_some() {

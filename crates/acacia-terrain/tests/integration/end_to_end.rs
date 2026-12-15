@@ -11,7 +11,7 @@
 use acacia_core::{AssetId, HeightmapFormat};
 use acacia_loader::loader::{AssetLoader, LoadContext};
 use acacia_terrain::tile_loader::{derived::rebuild_derived_tile_data, payload::encode_tile};
-use acacia_terrain::{HoleMask, MAX_RESOLUTION, RawHoleMask, TerrainTileData, TileDataLoader};
+use acacia_terrain::{HoleMask, MAX_RESOLUTION, RawHoleMask, TerrainTileData, TerrainTileDataLoader};
 use glam::UVec2;
 
 fn small_tile(resolution: u32, splatmap_count: usize) -> TerrainTileData {
@@ -37,7 +37,7 @@ fn small_tile(resolution: u32, splatmap_count: usize) -> TerrainTileData {
 }
 
 // ---------------------------------------------------------------------------
-// TileDataLoader (binary)
+// TerrainTileDataLoader (binary)
 // ---------------------------------------------------------------------------
 
 #[test]
@@ -45,14 +45,14 @@ fn binary_tile_round_trips_through_loader() {
     let tile = small_tile(33, 2);
     let bytes = encode_tile(&tile, HeightmapFormat::R16Unorm).expect("encode");
     let mut ctx = LoadContext::new(AssetId::new());
-    let decoded = TileDataLoader.load(&bytes, &mut ctx).expect("load");
+    let decoded = TerrainTileDataLoader.load(&bytes, &mut ctx).expect("load");
     assert_eq!(decoded, tile);
     assert!(ctx.dependencies.is_empty());
 }
 
 #[test]
 fn binary_loader_extension_is_acaciadata() {
-    assert_eq!(TileDataLoader.extensions(), &["acaciadata"]);
+    assert_eq!(TerrainTileDataLoader.extensions(), &["acaciadata"]);
 }
 
 #[test]
@@ -62,7 +62,7 @@ fn smallest_spec_legal_tile_round_trips() {
     let tile = small_tile(129, 1);
     let bytes = encode_tile(&tile, HeightmapFormat::R16Unorm).expect("encode 129x129");
     let mut ctx = LoadContext::new(AssetId::new());
-    let decoded = TileDataLoader.load(&bytes, &mut ctx).expect("load 129x129");
+    let decoded = TerrainTileDataLoader.load(&bytes, &mut ctx).expect("load 129x129");
     assert_eq!(decoded.coord, UVec2::new(1, 2));
     assert_eq!(decoded.hole_mask.resolution(), 129);
 }

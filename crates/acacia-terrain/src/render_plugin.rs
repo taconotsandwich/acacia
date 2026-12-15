@@ -2,7 +2,7 @@
 //! features into the active `RenderPipeline` and installs the lazy
 //! `TerrainRenderResources` init system.
 //!
-//! Mirrors `acacia-tilemap::TilemapRenderPlugin`: lives in the same
+//! Mirrors `acacia-tilemap::TilemapRenderPlugin2D`: lives in the same
 //! crate as [`TerrainPlugin3D`](crate::TerrainPlugin3D) but is a
 //! distinct plugin so headless / server builds that do not
 //! initialise the GPU pipeline can opt out by bundling only the data

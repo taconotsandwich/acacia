@@ -1,8 +1,8 @@
-//! `TilemapPlugin` — registers the data half of the tilemap subsystem:
+//! `TilemapPlugin2D` — registers the data half of the tilemap subsystem:
 //! component, node descriptor, asset loaders, and tile-data hydration system.
 //!
 //! Data-only. GPU rendering is the responsibility of
-//! [`TilemapRenderPlugin`](crate::render_plugin::TilemapRenderPlugin);
+//! [`TilemapRenderPlugin2D`](crate::render_plugin::TilemapRenderPlugin2D);
 //! headless / server builds skip that plugin.
 
 use acacia_app::{App, Plugin};
@@ -19,17 +19,17 @@ use acacia_physics2d::{Collider2D, Rigidbody2D};
 #[cfg(feature = "physics-2d")]
 use crate::collision::{TilemapColliderChild, TilemapColliderState, generate_tilemap_colliders_system};
 use crate::hydration::{TilemapHydrationState, hydrate_tilemap_tiles_system};
-use crate::loader::TilesetLoader;
-use crate::tile_data::TileDataLoader;
+use crate::loader::Tileset2DLoader;
+use crate::tile_data::TileData2DLoader;
 use crate::tilemap::Tilemap2D;
 use crate::tilemap_animation::{TilemapAnimator, tilemap_animator_tick_system};
-use crate::tilemap_animation_loader::AnimationClipLoader;
+use crate::tilemap_animation_loader::TilemapAnimationClipLoader;
 use crate::tilemap_animation_serde::register_tilemap_animator_descriptor;
 use crate::tilemap_serde::register_tilemap_descriptor;
 
-pub struct TilemapPlugin;
+pub struct TilemapPlugin2D;
 
-impl Plugin for TilemapPlugin {
+impl Plugin for TilemapPlugin2D {
     fn build(&self, app: &mut App) {
         // ECS component registration.
         app.world.register_component::<Tilemap2D>("Tilemap2D");
@@ -78,9 +78,9 @@ impl Plugin for TilemapPlugin {
         {
             let server = app.world.resource_mut::<AssetServer>();
             acacia_render2d::register_texture_atlas_data_loaders(server);
-            server.register_loader(TilesetLoader);
-            server.register_loader(TileDataLoader);
-            server.register_loader(AnimationClipLoader);
+            server.register_loader(Tileset2DLoader);
+            server.register_loader(TileData2DLoader);
+            server.register_loader(TilemapAnimationClipLoader);
         }
 
         app.schedule

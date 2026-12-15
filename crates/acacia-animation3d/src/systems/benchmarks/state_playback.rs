@@ -8,7 +8,7 @@ use acacia_curve::{Curve, CurveInterpolation, CurveKey};
 use acacia_loader::{AssetServer, Handle};
 use glam::{Mat4, Vec3};
 
-use crate::clip::{AnimationClip, AnimationClipLoader3D, BoneTrack, LoopMode};
+use crate::clip::{AnimationClip, AnimationClipLoader, BoneTrack, LoopMode};
 use crate::components::{Animator3D, PoseOutput};
 use crate::graph::descriptor::*;
 use crate::graph::eval::{FollowOnOptions, PlayStateOptions, StateTarget};
@@ -143,7 +143,7 @@ pub(in crate::systems) struct Scene {
 impl Scene {
     pub(in crate::systems) fn new() -> Self {
         let mut server = AssetServer::new();
-        server.register_loader(AnimationClipLoader3D);
+        server.register_loader(AnimationClipLoader);
         let clips = scene_clips(&mut server);
         let graph = channel_graph(&clips, clips.len());
         Self::with_graph(server, clips, graph)

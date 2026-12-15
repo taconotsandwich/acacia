@@ -35,7 +35,7 @@ fn navigation_roundtrips_full_polygons_and_area_ids() {
         toml::from_str::<StoredTileNavigation>("kind = 'full'").unwrap(),
         StoredTileNavigation::Full { area: 0 }
     );
-    let absent: StoredTileDef =
+    let absent: StoredTileDef2D =
         toml::from_str("sprite_rect = { min = [0.0, 0.0], max = [16.0, 16.0] }\nproperties = {}\n").unwrap();
     assert!(absent.navigation.is_none());
     assert!(!toml::to_string(&absent).unwrap().contains("navigation"));
@@ -44,14 +44,14 @@ fn navigation_roundtrips_full_polygons_and_area_ids() {
 
 #[test]
 fn tile_def_requires_properties_and_rejects_unknown_fields() {
-    let missing_properties = toml::from_str::<StoredTileDef>(
+    let missing_properties = toml::from_str::<StoredTileDef2D>(
         r#"
 sprite_rect = { min = [0.0, 0.0], max = [16.0, 16.0] }
 "#,
     );
     assert!(missing_properties.is_err());
 
-    let unknown = toml::from_str::<StoredTileDef>(
+    let unknown = toml::from_str::<StoredTileDef2D>(
         r#"
 sprite_rect = { min = [0.0, 0.0], max = [16.0, 16.0] }
 properties = {}
@@ -63,11 +63,11 @@ unexpected = true
 
 #[test]
 fn stored_tileset_toml_round_trip_with_mixed_collision_kinds() {
-    let stored = StoredTileset {
+    let stored = StoredTileset2D {
         atlas: AssetId::new(),
         tile_size: [16, 16],
         tiles: vec![
-            StoredTileDef {
+            StoredTileDef2D {
                 sprite_rect: Aabb2D::new(Vec2::ZERO, Vec2::splat(16.0)),
                 anchor: None,
                 collision: Some(StoredTileCollision::Full),
@@ -75,7 +75,7 @@ fn stored_tileset_toml_round_trip_with_mixed_collision_kinds() {
                 properties: HashMap::new(),
                 animation: Vec::new(),
             },
-            StoredTileDef {
+            StoredTileDef2D {
                 sprite_rect: Aabb2D::new(Vec2::new(16.0, 0.0), Vec2::new(32.0, 16.0)),
                 anchor: Some([96.0, 235.0]),
                 collision: Some(StoredTileCollision::Shape {
@@ -90,7 +90,7 @@ fn stored_tileset_toml_round_trip_with_mixed_collision_kinds() {
                 },
                 animation: Vec::new(),
             },
-            StoredTileDef {
+            StoredTileDef2D {
                 sprite_rect: Aabb2D::new(Vec2::new(32.0, 0.0), Vec2::new(48.0, 16.0)),
                 anchor: None,
                 collision: None,
@@ -101,7 +101,7 @@ fn stored_tileset_toml_round_trip_with_mixed_collision_kinds() {
         ],
     };
     let text = toml::to_string(&stored).expect("serialize");
-    let parsed: StoredTileset = toml::from_str(&text).expect("deserialize");
+    let parsed: StoredTileset2D = toml::from_str(&text).expect("deserialize");
     assert_eq!(parsed.atlas, stored.atlas);
     assert_eq!(parsed.tile_size, [16, 16]);
     assert_eq!(parsed.tiles.len(), 3);

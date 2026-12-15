@@ -9,7 +9,7 @@ use acacia_import_support::compression::{AtexBakeOptions, bake_atex_texture};
 use acacia_import_support::sprite_emit::{StoredSpriteCommon, emit_sprite_outputs_with_prefix, encode_stored};
 use acacia_import_support::sprite_slicing::SpriteEmission;
 use acacia_tilemap::tileset::{
-    StoredTileCollision, StoredTileDef, StoredTileNavigation, StoredTileset, TileAnimationFrame,
+    StoredTileCollision, StoredTileDef2D, StoredTileNavigation, StoredTileset2D, TileAnimationFrame,
 };
 use glam::Vec2;
 
@@ -210,7 +210,7 @@ fn emit_tileset(
     ctx: &ImportExecuteRequest,
     tileset: &TiledTileset,
     ids: &AssetIds,
-    stored: StoredTileset,
+    stored: StoredTileset2D,
 ) -> Result<ImportOutput, AssetRegistryError> {
     let serialized = encode_stored(&stored).map_err(|error| {
         AssetRegistryError::Import(format!("failed to serialize Tiled tileset '{}': {error}", tileset.name))
@@ -225,7 +225,7 @@ fn emit_tileset(
     )
 }
 
-fn build_stored_tileset(tileset: &TiledTileset, atlas_id: AssetId) -> StoredTileset {
+fn build_stored_tileset(tileset: &TiledTileset, atlas_id: AssetId) -> StoredTileset2D {
     let tile_defs: HashMap<u32, &TileDef> = tileset.tiles.iter().map(|tile| (tile.id, tile)).collect();
     let tiles = (0..tileset.tile_count)
         .map(|local_id| {
@@ -235,7 +235,7 @@ fn build_stored_tileset(tileset: &TiledTileset, atlas_id: AssetId) -> StoredTile
             let y = tileset.margin + row * (tileset.tile_height + tileset.spacing);
             let tile = tile_defs.get(&local_id);
 
-            StoredTileDef {
+            StoredTileDef2D {
                 sprite_rect: Aabb2D::new(
                     Vec2::new(x as f32, y as f32),
                     Vec2::new((x + tileset.tile_width) as f32, (y + tileset.tile_height) as f32),
@@ -271,7 +271,7 @@ fn build_stored_tileset(tileset: &TiledTileset, atlas_id: AssetId) -> StoredTile
         })
         .collect();
 
-    StoredTileset {
+    StoredTileset2D {
         atlas: atlas_id,
         tile_size: [tileset.tile_width, tileset.tile_height],
         tiles,

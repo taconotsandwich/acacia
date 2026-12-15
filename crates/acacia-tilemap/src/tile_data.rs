@@ -119,17 +119,17 @@ impl TileCell2D {
 
 /// A strict decoding failure for the canonical `TileData2D` payload.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct TileDataDecodeError {
+pub struct TileData2DDecodeError {
     message: String,
 }
 
-impl std::fmt::Display for TileDataDecodeError {
+impl std::fmt::Display for TileData2DDecodeError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str(&self.message)
     }
 }
 
-impl std::error::Error for TileDataDecodeError {}
+impl std::error::Error for TileData2DDecodeError {}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum TileDataDecodeErrorKind {
@@ -172,14 +172,14 @@ impl std::error::Error for TileDataLenMismatch {}
 /// Cell bounds a tile grid cannot take: a [`TileData2D`], or the
 /// [`Tilemap2D`](crate::Tilemap2D) that edits one.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum TilemapBoundsError {
+pub enum TilemapBoundsError2D {
     /// Growing `bounds` to hold `cell` overflows `i32`.
     Overflow { bounds: RectInt, cell: IVec2 },
     /// The dense cells of `bounds` cannot be allocated.
     Allocation { bounds: RectInt },
 }
 
-impl std::fmt::Display for TilemapBoundsError {
+impl std::fmt::Display for TilemapBoundsError2D {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::Overflow { bounds, cell } => write!(
@@ -194,7 +194,7 @@ impl std::fmt::Display for TilemapBoundsError {
     }
 }
 
-impl std::error::Error for TilemapBoundsError {}
+impl std::error::Error for TilemapBoundsError2D {}
 
 /// Decoded tile-grid data: cell bounds and the row-major cells inside them
 /// (x fastest), one per bounds cell.
@@ -211,7 +211,7 @@ pub struct TileData2D {
 }
 
 impl TryFrom<RawTileData> for TileData2D {
-    type Error = TileDataDecodeError;
+    type Error = TileData2DDecodeError;
 
     fn try_from(payload: RawTileData) -> Result<Self, Self::Error> {
         let [x, y] = payload.bounds_min;
@@ -309,12 +309,12 @@ impl TileData2D {
     /// outside the bounds grows them to hold it; clearing a cell outside
     /// them changes nothing. Fails, leaving the data unchanged, only when
     /// the grown bounds cannot be held.
-    pub fn set_tile(&mut self, cell: IVec2, tile: TileCell2D) -> Result<bool, TilemapBoundsError> {
+    pub fn set_tile(&mut self, cell: IVec2, tile: TileCell2D) -> Result<bool, TilemapBoundsError2D> {
         if self.bounds.index_of(cell).is_none() {
             if tile.is_empty() {
                 return Ok(false);
             }
-            let bounds = self.bounds.encapsulate(cell).ok_or(TilemapBoundsError::Overflow {
+            let bounds = self.bounds.encapsulate(cell).ok_or(TilemapBoundsError2D::Overflow {
                 bounds: self.bounds,
                 cell,
             })?;
@@ -333,14 +333,14 @@ impl TileData2D {
     /// keeping the cells inside both and dropping the cells outside the new
     /// ones. Fails, leaving the data unchanged, when the new cells cannot be
     /// allocated.
-    pub fn resize_bounds(&mut self, bounds: RectInt) -> Result<bool, TilemapBoundsError> {
+    pub fn resize_bounds(&mut self, bounds: RectInt) -> Result<bool, TilemapBoundsError2D> {
         if bounds == self.bounds {
             return Ok(false);
         }
         let mut tiles = Vec::new();
         tiles
             .try_reserve_exact(bounds.cell_count())
-            .map_err(|_| TilemapBoundsError::Allocation { bounds })?;
+            .map_err(|_| TilemapBoundsError2D::Allocation { bounds })?;
         tiles.extend(bounds.cells().map(|cell| self.get_tile(cell)));
         self.bounds = bounds;
         self.tiles = tiles;
@@ -350,7 +350,7 @@ impl TileData2D {
     /// Shrink the bounds to the smallest rectangle that holds every tile, or
     /// to the empty rectangle at the origin when no cell holds one, and
     /// report whether they changed.
-    pub fn compress_bounds(&mut self) -> Result<bool, TilemapBoundsError> {
+    pub fn compress_bounds(&mut self) -> Result<bool, TilemapBoundsError2D> {
         let used = self
             .bounds
             .cells()
@@ -367,15 +367,15 @@ impl TileData2D {
         typed_payload::encode(Self::TYPE_NAME, self)
     }
 
-    pub fn from_bytes(bytes: &[u8]) -> Result<Self, TileDataDecodeError> {
+    pub fn from_bytes(bytes: &[u8]) -> Result<Self, TileData2DDecodeError> {
         let payload: RawTileData =
             typed_payload::decode(Self::TYPE_NAME, bytes).map_err(|error| decode_error(error.to_string()))?;
         payload.try_into()
     }
 }
 
-fn decode_error(message: impl Into<String>) -> TileDataDecodeError {
-    TileDataDecodeError {
+fn decode_error(message: impl Into<String>) -> TileData2DDecodeError {
+    TileData2DDecodeError {
         message: message.into(),
     }
 }
@@ -385,9 +385,9 @@ impl Asset for TileData2D {
     const TYPE_NAME: &'static str = "acacia.tilemap.tiledata";
 }
 
-pub struct TileDataLoader;
+pub struct TileData2DLoader;
 
-impl AssetLoader for TileDataLoader {
+impl AssetLoader for TileData2DLoader {
     type Asset = TileData2D;
 
     fn load(&self, bytes: &[u8], _ctx: &mut LoadContext) -> Result<TileData2D, AssetError> {

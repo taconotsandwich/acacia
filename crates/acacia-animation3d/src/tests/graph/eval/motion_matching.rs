@@ -2,7 +2,7 @@
 //! query must encode exactly what the bake stored for the same pose and motion.
 
 use super::*;
-use crate::clip::{AnimationClipLoader3D, BoneTrack, RootMotionTrack};
+use crate::clip::{AnimationClipLoader, BoneTrack, RootMotionTrack};
 use crate::clip_source::ClipSamplingScratch;
 use crate::motion_matching::async_query::MotionMatchRequest;
 use crate::motion_matching::builder::{MotionDatabaseBuildConfig, build_database};
@@ -128,7 +128,7 @@ fn fixture() -> Fixture {
 fn fixture_of(skeleton_id: AssetId, clips: impl IntoIterator<Item = AnimationClip>) -> Fixture {
     let skeleton = skeleton();
     let mut server = AssetServer::new();
-    server.register_loader(AnimationClipLoader3D);
+    server.register_loader(AnimationClipLoader);
     server.register_loader(MotionDatabaseLoader);
     server.register_loader(SkeletonLoader);
     load(&mut server, skeleton_id, &skeleton);

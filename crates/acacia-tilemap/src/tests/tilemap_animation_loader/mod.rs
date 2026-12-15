@@ -1,12 +1,12 @@
 use super::*;
 
-fn encode(stored: &StoredAnimationClip) -> Vec<u8> {
+fn encode(stored: &StoredTilemapAnimationClip) -> Vec<u8> {
     let value = acacia_binary::to_value(stored).expect("serialize stored clip");
     acacia_binary::binary_value::encode(&value).unwrap()
 }
 
-fn stored() -> StoredAnimationClip {
-    StoredAnimationClip {
+fn stored() -> StoredTilemapAnimationClip {
+    StoredTilemapAnimationClip {
         frames: vec![
             StoredTilemapAnimationFrame {
                 tile_data: AssetId::new(),
@@ -26,7 +26,9 @@ fn stored() -> StoredAnimationClip {
 fn loader_preserves_order_durations_and_playback() {
     let stored = stored();
     let mut ctx = LoadContext::new(AssetId::new());
-    let loaded = AnimationClipLoader.load(&encode(&stored), &mut ctx).expect("load clip");
+    let loaded = TilemapAnimationClipLoader
+        .load(&encode(&stored), &mut ctx)
+        .expect("load clip");
 
     assert_eq!(loaded.frames().len(), 2);
     assert_eq!(loaded.frames()[0].tile_data().id(), stored.frames[0].tile_data);
@@ -45,7 +47,7 @@ fn loader_preserves_order_durations_and_playback() {
 #[test]
 fn loader_rejects_non_binary_text_bytes() {
     let mut ctx = LoadContext::new(AssetId::new());
-    assert!(AnimationClipLoader.load(b"frames = []", &mut ctx).is_err());
+    assert!(TilemapAnimationClipLoader.load(b"frames = []", &mut ctx).is_err());
 }
 
 #[test]
@@ -53,7 +55,7 @@ fn loader_rejects_invalid_duration() {
     let mut invalid = stored();
     invalid.frames[0].duration = 0.0;
     assert!(
-        AnimationClipLoader
+        TilemapAnimationClipLoader
             .load(&encode(&invalid), &mut LoadContext::new(AssetId::new()))
             .is_err()
     );
@@ -65,7 +67,7 @@ fn stored_shape_rejects_missing_and_unknown_fields() {
         tile_data: AssetId::new(),
         duration: 0.1,
     };
-    let mut value = acacia_binary::to_value(&StoredAnimationClip {
+    let mut value = acacia_binary::to_value(&StoredTilemapAnimationClip {
         frames: vec![frame],
         repeat_count: 0,
         direction: PlaybackDirection::Forward,
@@ -73,12 +75,12 @@ fn stored_shape_rejects_missing_and_unknown_fields() {
     .unwrap();
     let table = value.as_table_mut().unwrap();
     table.remove("repeat_count");
-    assert!(acacia_binary::from_value::<StoredAnimationClip>(value).is_err());
+    assert!(acacia_binary::from_value::<StoredTilemapAnimationClip>(value).is_err());
 
     let mut value = acacia_binary::to_value(stored()).unwrap();
     value
         .as_table_mut()
         .unwrap()
         .insert("schema".into(), acacia_binary::Value::String("other".into()));
-    assert!(acacia_binary::from_value::<StoredAnimationClip>(value).is_err());
+    assert!(acacia_binary::from_value::<StoredTilemapAnimationClip>(value).is_err());
 }

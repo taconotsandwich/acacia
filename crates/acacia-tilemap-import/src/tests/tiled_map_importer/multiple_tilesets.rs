@@ -94,7 +94,7 @@ fn tile_layer_dispatches_across_multiple_tilesets() {
     // Decode both blobs through the production loader.
     let ts_a_bytes = fs::read(&ts_a_output.output_path).expect("read ts_a bin");
     let mut lctx_a = LoadContext::new(AssetId::new());
-    let ts_a_data = TileDataLoader.load(&ts_a_bytes, &mut lctx_a).expect("load ts_a");
+    let ts_a_data = TileData2DLoader.load(&ts_a_bytes, &mut lctx_a).expect("load ts_a");
     // Layer data: [1, 5, 0, 8]
     //  - GID 1 -> local 0 in tileset A (first_gid=1)
     //  - GID 5 -> belongs to tileset B → empty in A's slice
@@ -113,7 +113,7 @@ fn tile_layer_dispatches_across_multiple_tilesets() {
 
     let ts_b_bytes = fs::read(&ts_b_output.output_path).expect("read ts_b bin");
     let mut lctx_b = LoadContext::new(AssetId::new());
-    let ts_b_data = TileDataLoader.load(&ts_b_bytes, &mut lctx_b).expect("load ts_b");
+    let ts_b_data = TileData2DLoader.load(&ts_b_bytes, &mut lctx_b).expect("load ts_b");
     // Layer data: [1, 5, 0, 8]
     //  - GID 1 -> belongs to tileset A → empty in B's slice
     //  - GID 5 -> local 0 in tileset B (first_gid=5)

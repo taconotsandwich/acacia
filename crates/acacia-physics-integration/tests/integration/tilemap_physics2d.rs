@@ -19,8 +19,8 @@ use acacia_physics2d::{Collider2D, Rigidbody2D};
 use acacia_physics2d_rapier::PhysicsPlugin2D;
 use acacia_render2d::TextureAtlas;
 use acacia_tilemap::{
-    TileCell2D, TileCollision, TileData2D, TileDef2D, Tilemap2D, TilemapColliderChild, TilemapColliderState,
-    TilemapPlugin, Tileset2D, generate_tilemap_colliders_system,
+    TileCell2D, TileCollision2D, TileData2D, TileDef2D, Tilemap2D, TilemapColliderChild, TilemapColliderState,
+    TilemapPlugin2D, Tileset2D, generate_tilemap_colliders_system,
 };
 use glam::{IVec2, UVec2, Vec2};
 
@@ -60,7 +60,7 @@ fn def_full() -> TileDef2D {
     TileDef2D {
         sprite_rect: Aabb2D::new(Vec2::ZERO, Vec2::splat(16.0)),
         anchor: None,
-        collision: Some(TileCollision::Full),
+        collision: Some(TileCollision2D::Full),
         navigation: None,
         properties: Default::default(),
         animation: Vec::new(),
@@ -93,7 +93,7 @@ fn collider_boxes(app: &App, tilemap_entity: Entity) -> Vec<(Transform2D, Vec2)>
 #[test]
 fn mixed_pattern_covers_every_solid_tile_and_misses_every_empty() {
     let mut app = App::new();
-    app.add_plugin(TilemapPlugin);
+    app.add_plugin(TilemapPlugin2D);
 
     // 32×32 grid. Solid pattern: a 10×10 square in the top-left, plus an
     // isolated 1×1 cell at (20, 20), plus a horizontal strip y=15 from x=12..20.
@@ -175,7 +175,7 @@ fn mixed_pattern_covers_every_solid_tile_and_misses_every_empty() {
 #[test]
 fn runtime_tile_edit_triggers_regeneration() {
     let mut app = App::new();
-    app.add_plugin(TilemapPlugin);
+    app.add_plugin(TilemapPlugin2D);
 
     let size = UVec2::new(2, 2);
     let tileset = loaded_tileset(UVec2::new(16, 16), vec![def_full()]);
@@ -239,7 +239,7 @@ fn runtime_tile_edit_triggers_regeneration() {
 }
 
 /// End-to-end: drop a dynamic body onto a tilemap configured as a static
-/// compound collider, run the combined `TilemapPlugin` + `PhysicsPlugin2D`
+/// compound collider, run the combined `TilemapPlugin2D` + `PhysicsPlugin2D`
 /// schedule for enough ticks for gravity to pull the body down, and assert
 /// the body comes to rest above the tilemap's surface rather than tunneling
 /// through.
@@ -252,7 +252,7 @@ fn runtime_tile_edit_triggers_regeneration() {
 #[test]
 fn dynamic_body_lands_on_tilemap_via_compound_collider() {
     let mut app = App::new();
-    app.add_plugin(TilemapPlugin);
+    app.add_plugin(TilemapPlugin2D);
     app.add_plugin(PhysicsPlugin2D);
 
     // 4×1 tilemap of fully-solid tiles. tile_size = 16 px, ppu = 100 →

@@ -17,21 +17,21 @@ pub struct StoredTilemapAnimationFrame {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct StoredAnimationClip {
+pub struct StoredTilemapAnimationClip {
     pub frames: Vec<StoredTilemapAnimationFrame>,
     pub repeat_count: u32,
     pub direction: PlaybackDirection,
 }
 
-pub struct AnimationClipLoader;
+pub struct TilemapAnimationClipLoader;
 
-impl AssetLoader for AnimationClipLoader {
+impl AssetLoader for TilemapAnimationClipLoader {
     type Asset = TilemapAnimationClip;
 
     fn load(&self, bytes: &[u8], ctx: &mut LoadContext) -> Result<TilemapAnimationClip, AssetError> {
         let value =
             acacia_binary::binary_value::decode(bytes).map_err(|error| AssetError::Deserialize(error.to_string()))?;
-        let stored: StoredAnimationClip =
+        let stored: StoredTilemapAnimationClip =
             acacia_binary::from_value(value).map_err(|error| AssetError::Deserialize(error.to_string()))?;
         let mut frames = Vec::with_capacity(stored.frames.len());
         let mut frame_durations = Vec::with_capacity(stored.frames.len());

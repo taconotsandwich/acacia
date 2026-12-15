@@ -1,7 +1,7 @@
 use super::*;
 use acacia_core::AssetId;
 use acacia_loader::{AssetLoader, LoadContext};
-use acacia_tilemap::loader::TilesetLoader;
+use acacia_tilemap::loader::Tileset2DLoader;
 use image::ImageEncoder;
 
 mod navigation;
@@ -146,7 +146,7 @@ cell_size = [16, 16]
     assert_eq!(atlas_count, 1, "expected 1 TextureAtlas output");
     assert_eq!(tileset_count, 1, "expected 1 Tileset2D output");
 
-    // Verify the baked tileset payload round-trips through TilesetLoader.
+    // Verify the baked tileset payload round-trips through Tileset2DLoader.
     let tileset_output = result
         .outputs
         .iter()
@@ -154,9 +154,9 @@ cell_size = [16, 16]
         .expect("tileset output");
     let tileset_bytes = fs::read(&tileset_output.output_path).expect("read tileset file");
     let mut load_ctx = LoadContext::new(asset_id);
-    let runtime_tileset = TilesetLoader
+    let runtime_tileset = Tileset2DLoader
         .load(&tileset_bytes, &mut load_ctx)
-        .expect("TilesetLoader should parse the emitted tileset");
+        .expect("Tileset2DLoader should parse the emitted tileset");
     assert_eq!(runtime_tileset.tiles.len(), 16);
     assert_eq!(runtime_tileset.tile_size.x, 16);
     assert_eq!(runtime_tileset.tile_size.y, 16);
@@ -166,7 +166,7 @@ cell_size = [16, 16]
 }
 
 // -----------------------------------------------------------------------
-// Test (b): per-tile collision and properties carried to StoredTileset
+// Test (b): per-tile collision and properties carried to StoredTileset2D
 // -----------------------------------------------------------------------
 
 #[test]
@@ -209,14 +209,14 @@ walkable = false
         .expect("tileset output");
     let tileset_bytes = fs::read(&tileset_output.output_path).expect("read tileset");
     let mut load_ctx = LoadContext::new(asset_id);
-    let runtime_tileset = TilesetLoader
+    let runtime_tileset = Tileset2DLoader
         .load(&tileset_bytes, &mut load_ctx)
-        .expect("TilesetLoader should parse the emitted tileset");
+        .expect("Tileset2DLoader should parse the emitted tileset");
 
-    use acacia_tilemap::tileset::TileCollision;
+    use acacia_tilemap::tileset::TileCollision2D;
     assert_eq!(
         runtime_tileset.tiles[0].collision,
-        Some(TileCollision::Full),
+        Some(TileCollision2D::Full),
         "tile 0 should have Full collision"
     );
     assert_eq!(
@@ -277,9 +277,9 @@ anchor = [32.0, 176.0]
         .expect("tileset output");
     let tileset_bytes = fs::read(&tileset_output.output_path).expect("read tileset");
     let mut load_ctx = LoadContext::new(asset_id);
-    let runtime_tileset = TilesetLoader
+    let runtime_tileset = Tileset2DLoader
         .load(&tileset_bytes, &mut load_ctx)
-        .expect("TilesetLoader should parse the emitted tileset");
+        .expect("Tileset2DLoader should parse the emitted tileset");
     assert_eq!(runtime_tileset.tile_size.x, 64);
     assert_eq!(
         runtime_tileset.tile_size.y, 32,

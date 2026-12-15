@@ -18,7 +18,7 @@ use acacia_import_core::typed_data::TypedDataImporter;
 use acacia_import_core::typed_data::{FieldReference, field_error};
 
 const ANIMATION_CLIP_3D_TYPE_NAME: &str = "acacia.animation3d.animationclip3d";
-use acacia_animation3d::clip::ANIMATION_CLIP_3D_SCHEMA;
+use acacia_animation3d::clip::ANIMATION_CLIP_SCHEMA;
 
 pub(crate) fn animation_clip_3d() -> Arc<dyn TypedDataImporter> {
     Arc::new(AnimationClip3DImporter)
@@ -259,8 +259,8 @@ fn import_animation_clip_3d(
     if file.type_name != <acacia_animation3d::AnimationClip as acacia_core::Asset>::TYPE_NAME {
         return Err(field_error("type", "must be AnimationClip"));
     }
-    if file.schema != ANIMATION_CLIP_3D_SCHEMA {
-        return Err(field_error("schema", format!("must be {ANIMATION_CLIP_3D_SCHEMA}")));
+    if file.schema != ANIMATION_CLIP_SCHEMA {
+        return Err(field_error("schema", format!("must be {ANIMATION_CLIP_SCHEMA}")));
     }
     if !(file.duration.is_finite() && file.duration >= 0.0) {
         return Err(field_error("duration", "must be finite and >= 0"));

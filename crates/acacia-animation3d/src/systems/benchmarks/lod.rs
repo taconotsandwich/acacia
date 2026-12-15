@@ -42,7 +42,7 @@ pub(in crate::systems) fn graph(id: AssetId, clip: AssetId) -> AnimationGraph {
 pub(in crate::systems) fn server(skeleton: &Skeleton, id: AssetId) -> AssetServer {
     let mut server = AssetServer::new();
     server.register_loader(crate::skeleton::SkeletonLoader);
-    server.register_loader(crate::clip::AnimationClipLoader3D);
+    server.register_loader(crate::clip::AnimationClipLoader);
     server.register_loader(crate::clip::streaming::ClipSegmentLoader);
     super::assets::load(&mut server, id, skeleton);
     server

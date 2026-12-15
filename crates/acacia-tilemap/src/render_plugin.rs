@@ -10,9 +10,9 @@ use crate::render_resources::register_lazy_init_system;
 
 /// Registers tilemap frame preparation and contributes tile draws to the one
 /// render2d-owned painter pass. It never installs a second render feature.
-pub struct TilemapRenderPlugin;
+pub struct TilemapRenderPlugin2D;
 
-impl Plugin for TilemapRenderPlugin {
+impl Plugin for TilemapRenderPlugin2D {
     fn build(&self, app: &mut App) {
         if app.world.get_resource::<RenderDrawRegistry2D>().is_none() {
             app.add_resource(RenderDrawRegistry2D::new());
