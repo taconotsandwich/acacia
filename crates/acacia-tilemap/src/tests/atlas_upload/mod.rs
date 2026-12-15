@@ -6,9 +6,9 @@ use acacia_loader::Handle;
 use acacia_render2d::{SpriteAtlasTextures, TextureAtlas};
 use glam::{IVec2, UVec2};
 
-use crate::tile_data::TileCell;
+use crate::tile_data::TileCell2D;
 use crate::tilemap::Tilemap2D;
-use crate::tileset::Tileset;
+use crate::tileset::Tileset2D;
 
 use super::upload_tilemap_atlas_textures_system;
 
@@ -39,9 +39,9 @@ fn uploads_tilemap_tileset_atlas_texture_into_sprite_cache() {
         ..Default::default()
     });
 
-    let tileset_handle = Handle::<Tileset>::new(AssetId::new());
+    let tileset_handle = Handle::<Tileset2D>::new(AssetId::new());
     tileset_handle.set_loading();
-    tileset_handle.set_loaded(Tileset {
+    tileset_handle.set_loaded(Tileset2D {
         atlas: atlas_handle,
         tile_size: UVec2::splat(2),
         tiles: Vec::new(),
@@ -60,7 +60,7 @@ fn uploads_tilemap_tileset_atlas_texture_into_sprite_cache() {
         RectInt::new(IVec2::ZERO, IVec2::ONE),
         0,
         0,
-        vec![TileCell::new(0)],
+        vec![TileCell2D::new(0)],
     )
     .unwrap();
     world.add_component(entity, tilemap);

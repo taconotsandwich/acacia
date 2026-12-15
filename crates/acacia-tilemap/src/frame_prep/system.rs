@@ -63,7 +63,7 @@ impl TilemapFramePrepCache {
     pub(super) fn tile_uvs(
         &mut self,
         key: TilemapLookupTableKey,
-        tileset: &Tileset,
+        tileset: &Tileset2D,
         atlas: &TextureAtlas,
     ) -> Arc<[[f32; 4]]> {
         self.tile_uvs
@@ -75,7 +75,7 @@ impl TilemapFramePrepCache {
     pub(super) fn tile_geom(
         &mut self,
         key: TilemapGeometryTableKey,
-        tileset: &Tileset,
+        tileset: &Tileset2D,
         tile_world_size: Vec2,
     ) -> Arc<[[f32; 4]]> {
         self.tile_geom
@@ -146,7 +146,7 @@ pub(super) fn tilemap_prepared_cache_key(
 
 pub(super) fn tilemap_lookup_table_key(
     tileset_asset: AssetId,
-    tileset: &Tileset,
+    tileset: &Tileset2D,
     atlas: &TextureAtlas,
 ) -> TilemapLookupTableKey {
     TilemapLookupTableKey {
@@ -163,7 +163,7 @@ pub(super) fn tilemap_lookup_table_key(
 
 pub(super) fn tilemap_geometry_table_key(
     tileset_asset: AssetId,
-    tileset: &Tileset,
+    tileset: &Tileset2D,
     tile_world_size: Vec2,
 ) -> TilemapGeometryTableKey {
     TilemapGeometryTableKey {
@@ -191,7 +191,7 @@ impl TilemapFramePrepScratch {
 }
 
 /// `PreRender` system. Walks every entity with `Tilemap2D + WorldTransform2D`,
-/// resolves the referenced `Tileset` + `TextureAtlas` through their loaded
+/// resolves the referenced `Tileset2D` + `TextureAtlas` through their loaded
 /// handles, computes the per-tilemap visible range and draw uniform,
 /// assigns a per-frame dense atlas index, and stores a sorted list of
 /// [`CollectedTilemap`]s in the [`TilemapPreparedFrame`] resource for the
@@ -209,7 +209,7 @@ impl TilemapFramePrepScratch {
 /// identical sort keys across runs.
 ///
 /// Animated tiles draw their current frame's tile on the shared `Time` clock
-/// (see [`TileDef::animation`](crate::tileset::TileDef::animation)); a frame
+/// (see [`TileDef2D::animation`](crate::tileset::TileDef2D::animation)); a frame
 /// change swaps only the per-tile UV and geometry tables.
 pub fn prepare_tilemap_frame_system(world: &mut World) {
     let camera = active_render_camera_2d(world);
@@ -252,7 +252,7 @@ pub(crate) fn prepare_tilemap_frame(world: &mut World, camera: Option<&RenderCam
             }
         },
     );
-    // Tileset asset references the atlas through `Handle<TextureAtlas>` fields
+    // Tileset2D asset references the atlas through `Handle<TextureAtlas>` fields
     // populated by `TilesetLoader` using `Handle::<TextureAtlas>::new(id)` —
     // these are *independent* HandleInner objects, not the server's tracked
     // handles. To observe atlas load completion we resolve through the
@@ -308,7 +308,7 @@ pub(crate) fn prepare_tilemap_frame(world: &mut World, camera: Option<&RenderCam
         // Prefer the baked handle (test fixtures use `set_loaded` directly).
         // Fall back to the server's canonical handle table for runtime-loaded
         // atlases — `TilesetLoader::add_dependency` makes the server load the
-        // atlas, but the handle baked into the Tileset asset stays bare and
+        // atlas, but the handle baked into the Tileset2D asset stays bare and
         // never observes the load completion.
         let atlas_handle = if tileset.atlas.get().is_some() {
             tileset.atlas.clone()

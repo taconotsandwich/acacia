@@ -12,7 +12,7 @@ use acacia_loader::Handle;
 use acacia_physics2d::{Collider2D, Rigidbody2D};
 use acacia_render2d::TextureAtlas;
 use acacia_tilemap::{
-    TileCell, TileCollision, TileData, TileDef, Tilemap2D, TilemapColliderChild, TilemapColliderState, Tileset,
+    TileCell2D, TileCollision, TileData2D, TileDef2D, Tilemap2D, TilemapColliderChild, TilemapColliderState, Tileset2D,
     generate_tilemap_colliders_system,
 };
 use criterion::{BatchSize, BenchmarkGroup, Criterion, Throughput, criterion_main};
@@ -27,11 +27,11 @@ fn sample_seed() -> u64 {
 struct Fixture {
     world: World,
     tilemap: Entity,
-    replacement: TileData,
+    replacement: TileData2D,
 }
 
-fn full_tile() -> TileDef {
-    TileDef {
+fn full_tile() -> TileDef2D {
+    TileDef2D {
         sprite_rect: Aabb2D::new(Vec2::ZERO, Vec2::splat(16.0)),
         anchor: None,
         collision: Some(TileCollision::Full),
@@ -41,14 +41,14 @@ fn full_tile() -> TileDef {
     }
 }
 
-fn no_collision_tile() -> TileDef {
-    TileDef::from_rect(Aabb2D::new(Vec2::ZERO, Vec2::splat(16.0)))
+fn no_collision_tile() -> TileDef2D {
+    TileDef2D::from_rect(Aabb2D::new(Vec2::ZERO, Vec2::splat(16.0)))
 }
 
-fn loaded_tileset() -> Handle<Tileset> {
+fn loaded_tileset() -> Handle<Tileset2D> {
     let handle = Handle::new(AssetId::new());
     handle.set_loading();
-    handle.set_loaded(Tileset {
+    handle.set_loaded(Tileset2D {
         atlas: Handle::<TextureAtlas>::new(AssetId::new()),
         tile_size: UVec2::splat(16),
         tiles: vec![full_tile(), no_collision_tile()],
@@ -70,9 +70,9 @@ fn fixture(side: u32) -> Fixture {
     let bounds = RectInt::new(IVec2::ZERO, UVec2::splat(side).as_ivec2());
     let cells = (side as usize).saturating_mul(side as usize);
     let sample_offset = sample_seed() as usize;
-    let mut initial = vec![TileCell::new(0); cells];
+    let mut initial = vec![TileCell2D::new(0); cells];
     for tile in initial.iter_mut().skip(sample_offset % 251).step_by(251) {
-        *tile = TileCell::new(1);
+        *tile = TileCell2D::new(1);
     }
     let tilemap = Tilemap2D::with_tiles(loaded_tileset(), Handle::new(AssetId::new()), bounds, 0, 0, initial)
         .expect("benchmark tile count matches its dimensions");
@@ -86,15 +86,15 @@ fn fixture(side: u32) -> Fixture {
         },
     );
 
-    let mut replacement = vec![TileCell::new(0); cells];
+    let mut replacement = vec![TileCell2D::new(0); cells];
     for tile in replacement.iter_mut().skip(sample_offset % 17).step_by(17) {
-        *tile = TileCell::new(1);
+        *tile = TileCell2D::new(1);
     }
 
     Fixture {
         world,
         tilemap: entity,
-        replacement: TileData::new(bounds, replacement).expect("replacement tile count matches the bounds"),
+        replacement: TileData2D::new(bounds, replacement).expect("replacement tile count matches the bounds"),
     }
 }
 
@@ -181,7 +181,7 @@ fn bench_single_cell_edit(c: &mut Criterion<acacia_benchmark_support::Instructio
                         .get_component_mut::<Tilemap2D>(fixture.tilemap)
                         .expect("fixture retains its tilemap");
                     tilemap
-                        .set_tile(IVec2::splat((side / 2) as i32), TileCell::new(1))
+                        .set_tile(IVec2::splat((side / 2) as i32), TileCell2D::new(1))
                         .expect("benchmark edit stays in bounds");
                     generate_tilemap_colliders_system(&mut fixture.world);
                     black_box(generated_revision(&fixture));

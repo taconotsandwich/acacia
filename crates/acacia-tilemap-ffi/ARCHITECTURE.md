@@ -1,16 +1,16 @@
 # acacia-tilemap-ffi
 
 The C ABI that C# scripts use for 2D tilemaps: `extern "C"` exports over
-`Tilemap2D` in `acacia-tilemap`, and a script-owned `TileData` codec.
+`Tilemap2D` in `acacia-tilemap`, and a script-owned `TileData2D` codec.
 
 Package: `acacia-tilemap`. Zone: runtime.
 
 ## Responsibilities
 
 - Exports cell reads and writes, cell bounds, the projection, collision,
-  navigation and property queries against the loaded `Tileset`, and
+  navigation and property queries against the loaded `Tileset2D`, and
   world-to-cell conversion through the shared `Projection` math.
-- Exports the `TileData` codec: decode, edit and encode asset bytes
+- Exports the `TileData2D` codec: decode, edit and encode asset bytes
   through `u64` handles.
 - Holds no tilemap logic of its own.
 
@@ -25,7 +25,7 @@ Package: `acacia-tilemap`. Zone: runtime.
 
 ## Key types
 
-- `TileData` handles: generational `u64` ids in a `SyncHandleTable`. Every
+- `TileData2D` handles: generational `u64` ids in a `SyncHandleTable`. Every
   call but `acacia_tilemap_tile_data_new`, `acacia_tilemap_tile_data_decode`
   and `acacia_tilemap_tile_data_dispose` fails `InvalidArgument` on id 0
   and `InvalidHandle` on a dead id.

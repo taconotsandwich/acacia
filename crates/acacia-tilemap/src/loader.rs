@@ -1,5 +1,5 @@
 //! Loader bridging the on-disk [`StoredTileset`] cache file and the
-//! runtime [`Tileset`] handle graph.
+//! runtime [`Tileset2D`] handle graph.
 //!
 //! Pattern mirrors `acacia-material` (the original reference) via
 //! `acacia-render2d::loader`: deserialise the stored form, resolve every
@@ -13,17 +13,17 @@ use acacia_render2d::TextureAtlas;
 use glam::{UVec2, Vec2};
 
 use crate::tileset::{
-    StoredTileCollision, StoredTileNavigation, StoredTileset, TileAnimationFrame, TileCollision, TileDef,
-    TileNavigation, TileNavigationShape, Tileset,
+    StoredTileCollision, StoredTileNavigation, StoredTileset, TileAnimationFrame, TileCollision, TileDef2D,
+    TileNavigation, TileNavigationShape, Tileset2D,
 };
 
-/// Loads baked binary `.acaciadata` records into [`Tileset`].
+/// Loads baked binary `.acaciadata` records into [`Tileset2D`].
 pub struct TilesetLoader;
 
 impl AssetLoader for TilesetLoader {
-    type Asset = Tileset;
+    type Asset = Tileset2D;
 
-    fn load(&self, bytes: &[u8], ctx: &mut LoadContext) -> Result<Tileset, AssetError> {
+    fn load(&self, bytes: &[u8], ctx: &mut LoadContext) -> Result<Tileset2D, AssetError> {
         let stored: StoredTileset = decode_stored_tileset(bytes)?;
 
         ctx.add_dependency(stored.atlas);
@@ -34,9 +34,9 @@ impl AssetLoader for TilesetLoader {
             .tiles
             .into_iter()
             .enumerate()
-            .map(|(tile_id, t)| -> Result<TileDef, AssetError> {
+            .map(|(tile_id, t)| -> Result<TileDef2D, AssetError> {
                 validate_animation(tile_id, &t.animation, tile_count)?;
-                Ok(TileDef {
+                Ok(TileDef2D {
                     sprite_rect: t.sprite_rect,
                     anchor: t.anchor.map(|a| Vec2::new(a[0], a[1])),
                     collision: t.collision.map(stored_to_runtime_collision),
@@ -47,7 +47,7 @@ impl AssetLoader for TilesetLoader {
             })
             .collect::<Result<Vec<_>, _>>()?;
 
-        Ok(Tileset {
+        Ok(Tileset2D {
             atlas,
             tile_size: UVec2::new(stored.tile_size[0], stored.tile_size[1]),
             tiles,

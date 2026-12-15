@@ -8,21 +8,21 @@ use acacia_ecs::system::param::{Query, Res};
 use acacia_ecs::{Active, Component, ComponentClone};
 use acacia_loader::Handle;
 
-use crate::{TileData, Tilemap2D};
+use crate::{TileData2D, Tilemap2D};
 
 /// One frame of an animated tilemap: the tile-data asset it shows, which
 /// carries the frame's own cell bounds.
 #[derive(Debug, Clone)]
 pub struct TilemapAnimationFrame {
-    tile_data: Handle<TileData>,
+    tile_data: Handle<TileData2D>,
 }
 
 impl TilemapAnimationFrame {
-    pub fn new(tile_data: Handle<TileData>) -> Self {
+    pub fn new(tile_data: Handle<TileData2D>) -> Self {
         Self { tile_data }
     }
 
-    pub fn tile_data(&self) -> &Handle<TileData> {
+    pub fn tile_data(&self) -> &Handle<TileData2D> {
         &self.tile_data
     }
 }

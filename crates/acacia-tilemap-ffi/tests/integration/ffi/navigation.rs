@@ -2,7 +2,7 @@ use super::*;
 use acacia_tilemap::{TileNavigation, TileNavigationShape};
 use acacia_tilemap_ffi::{acacia_tilemap_cell_has_navigation, acacia_tilemap_tile_has_navigation};
 
-fn navigation_defs() -> Vec<TileDef> {
+fn navigation_defs() -> Vec<TileDef2D> {
     let mut full = open_def();
     full.navigation = Some(TileNavigation {
         area: 2,
@@ -31,11 +31,11 @@ fn navigation_queries_read_full_polygon_and_absent_data_without_a_navigation_fea
             tileset.clone(),
             rect(-2, 3, 5, 1),
             vec![
-                TileCell::new(0),
-                TileCell::transformed(1, true, true, true),
-                TileCell::new(2),
-                TileCell::EMPTY,
-                TileCell::new(99),
+                TileCell2D::new(0),
+                TileCell2D::transformed(1, true, true, true),
+                TileCell2D::new(2),
+                TileCell2D::EMPTY,
+                TileCell2D::new(99),
             ],
         );
         for (id, expected) in [(0, 1), (1, 1), (2, 0)] {
@@ -90,7 +90,7 @@ fn navigation_queries_validate_outputs_entities_components_and_assets() {
             query(|out| acacia_tilemap_cell_has_navigation(entity, 0, 0, out)),
             (StatusCode::ComponentNotFound, u8::MAX)
         );
-        let unloaded = spawn_tilemap(Handle::new(AssetId::new()), UVec2::ONE, vec![TileCell::EMPTY]);
+        let unloaded = spawn_tilemap(Handle::new(AssetId::new()), UVec2::ONE, vec![TileCell2D::EMPTY]);
         assert_eq!(
             query(|out| acacia_tilemap_cell_has_navigation(unloaded, 0, 0, out)),
             (StatusCode::InvalidArgument, u8::MAX)
@@ -115,7 +115,7 @@ fn navigation_cell_query_observes_deferred_set_clear_and_growth() {
     let mut world = setup_world();
     enter_world(&mut world, |scope| {
         let tileset = loaded_tileset_handle(UVec2::splat(16), navigation_defs());
-        let entity = spawn_tilemap(tileset, UVec2::ONE, vec![TileCell::new(2)]);
+        let entity = spawn_tilemap(tileset, UVec2::ONE, vec![TileCell2D::new(2)]);
         enter_deferred();
         begin_script_overlay();
         assert_eq!(acacia_tilemap_set_tile(entity, -3, 2, 1), StatusCode::Ok);
@@ -137,7 +137,7 @@ fn navigation_cell_query_observes_deferred_set_clear_and_growth() {
             let tilemap = world
                 .get_component::<Tilemap2D>(acacia_core::Entity::from(entity))
                 .unwrap();
-            assert_eq!(tilemap.get_tile(IVec2::ZERO), TileCell::new(2));
+            assert_eq!(tilemap.get_tile(IVec2::ZERO), TileCell2D::new(2));
             assert!(tilemap.get_tile(IVec2::new(-3, 2)).is_empty());
         });
         end_script_overlay();

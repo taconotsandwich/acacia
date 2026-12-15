@@ -15,7 +15,7 @@ use acacia_rhi::TextureFormat;
 use acacia_shader::ShaderVariantCache;
 use acacia_shader_aot::build_shader_library;
 use acacia_shader_test_support::{SIZE, loaded, shader_backend, texture};
-use acacia_tilemap::{TileCell, TileData, TileDef, Tilemap2D, TilemapPlugin, Tileset};
+use acacia_tilemap::{TileCell2D, TileData2D, TileDef2D, Tilemap2D, TilemapPlugin, Tileset2D};
 use acacia_ui::UiPlugin;
 use acacia_ui_mount::TextRenderer;
 use acacia_ui_mount::canvas::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UiCanvas};
@@ -59,19 +59,19 @@ fn spawn_sorted_sprite(
 
 fn spawn_sorted_tilemap(app: &mut App, gpu: &GpuDevice, color: [u8; 4], sort_layer: u8, sort_order: i16) -> Entity {
     let tileset_atlas = atlas(app, gpu, color);
-    let tileset = loaded(Tileset {
+    let tileset = loaded(Tileset2D {
         atlas: tileset_atlas,
         tile_size: glam::UVec2::splat(SIZE),
-        tiles: vec![TileDef::from_rect(Aabb2D::new(Vec2::ZERO, Vec2::splat(SIZE as f32)))],
+        tiles: vec![TileDef2D::from_rect(Aabb2D::new(Vec2::ZERO, Vec2::splat(SIZE as f32)))],
     });
     let mut tilemap = Tilemap2D::empty(
         tileset,
-        Handle::<TileData>::new(AssetId::new()),
+        Handle::<TileData2D>::new(AssetId::new()),
         RectInt::default(),
         sort_layer,
         sort_order,
     );
-    tilemap.set_tile(glam::IVec2::ZERO, TileCell::new(0)).unwrap();
+    tilemap.set_tile(glam::IVec2::ZERO, TileCell2D::new(0)).unwrap();
     let entity = app.world.spawn();
     app.world.add_component(entity, tilemap);
     app.world.add_component(

@@ -3,23 +3,23 @@ use acacia_core::Entity;
 use acacia_render2d::{Camera2D, ScreenSize};
 use glam::UVec2;
 
-use crate::tileset::TileDef;
+use crate::tileset::TileDef2D;
 
-fn loaded_tileset() -> Handle<Tileset> {
+fn loaded_tileset() -> Handle<Tileset2D> {
     let atlas = Handle::<TextureAtlas>::new(AssetId::new());
     atlas.set_loading();
     atlas.set_loaded(make_atlas(64, 64));
-    let tileset = Handle::<Tileset>::new(AssetId::new());
+    let tileset = Handle::<Tileset2D>::new(AssetId::new());
     tileset.set_loading();
-    tileset.set_loaded(Tileset {
+    tileset.set_loaded(Tileset2D {
         atlas,
         tile_size: UVec2::new(16, 16),
-        tiles: vec![TileDef::from_rect(Aabb2D::new(Vec2::ZERO, Vec2::splat(16.0)))],
+        tiles: vec![TileDef2D::from_rect(Aabb2D::new(Vec2::ZERO, Vec2::splat(16.0)))],
     });
     tileset
 }
 
-fn spawn_tilemap(world: &mut World, tileset: &Handle<Tileset>, x: f32) -> Entity {
+fn spawn_tilemap(world: &mut World, tileset: &Handle<Tileset2D>, x: f32) -> Entity {
     let entity = world.spawn();
     let tilemap = Tilemap2D::with_tiles(
         tileset.clone(),
@@ -138,12 +138,12 @@ fn frame_prep_resolves_bare_atlas_handle_through_asset_server() {
     let atlas_id = AssetId::new();
     let _loaded_atlas = server.load_from_bytes::<TextureAtlas>(atlas_id, &[]);
 
-    let tileset = Handle::<Tileset>::new(AssetId::new());
+    let tileset = Handle::<Tileset2D>::new(AssetId::new());
     tileset.set_loading();
-    tileset.set_loaded(Tileset {
+    tileset.set_loaded(Tileset2D {
         atlas: Handle::<TextureAtlas>::new(atlas_id),
         tile_size: UVec2::new(16, 16),
-        tiles: vec![TileDef::from_rect(Aabb2D::new(Vec2::ZERO, Vec2::splat(16.0)))],
+        tiles: vec![TileDef2D::from_rect(Aabb2D::new(Vec2::ZERO, Vec2::splat(16.0)))],
     });
 
     let mut world = World::new();

@@ -6,12 +6,12 @@ use acacia_ecs::Component;
 use glam::UVec2;
 
 use crate::tilemap::{Projection, Tilemap2D};
-use crate::tileset::Tileset;
+use crate::tileset::Tileset2D;
 
 #[derive(Debug, Clone)]
 struct ColliderDependencies {
     tileset_id: AssetId,
-    tileset: Arc<Tileset>,
+    tileset: Arc<Tileset2D>,
     tile_size: UVec2,
     bounds: RectInt,
     projection: Projection,
@@ -19,7 +19,7 @@ struct ColliderDependencies {
 }
 
 impl ColliderDependencies {
-    fn new(tileset_id: AssetId, tileset: Arc<Tileset>, bounds: RectInt, projection: Projection, ppu: f32) -> Self {
+    fn new(tileset_id: AssetId, tileset: Arc<Tileset2D>, bounds: RectInt, projection: Projection, ppu: f32) -> Self {
         Self {
             tileset_id,
             tile_size: tileset.tile_size,
@@ -30,7 +30,7 @@ impl ColliderDependencies {
         }
     }
 
-    fn matches(&self, tilemap: &Tilemap2D, tileset: &Arc<Tileset>, ppu: f32) -> bool {
+    fn matches(&self, tilemap: &Tilemap2D, tileset: &Arc<Tileset2D>, ppu: f32) -> bool {
         self.tileset_id == tilemap.tileset().id()
             && Arc::ptr_eq(&self.tileset, tileset)
             && self.tile_size == tileset.tile_size
@@ -53,7 +53,7 @@ impl TilemapColliderState {
     pub(super) fn new(
         tilemap_revision: u64,
         tileset_id: AssetId,
-        tileset: Arc<Tileset>,
+        tileset: Arc<Tileset2D>,
         bounds: RectInt,
         projection: Projection,
         ppu: f32,
@@ -68,11 +68,11 @@ impl TilemapColliderState {
         self.tilemap_revision
     }
 
-    pub(super) fn dependencies_match(&self, tilemap: &Tilemap2D, tileset: &Arc<Tileset>, ppu: f32) -> bool {
+    pub(super) fn dependencies_match(&self, tilemap: &Tilemap2D, tileset: &Arc<Tileset2D>, ppu: f32) -> bool {
         self.dependencies.matches(tilemap, tileset, ppu)
     }
 
-    pub(super) fn is_current(&self, tilemap: &Tilemap2D, tileset: &Arc<Tileset>, ppu: f32) -> bool {
+    pub(super) fn is_current(&self, tilemap: &Tilemap2D, tileset: &Arc<Tileset2D>, ppu: f32) -> bool {
         self.tilemap_revision == tilemap.revision() && self.dependencies_match(tilemap, tileset, ppu)
     }
 }

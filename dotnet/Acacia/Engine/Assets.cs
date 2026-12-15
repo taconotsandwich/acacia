@@ -86,8 +86,8 @@ public static partial class Assets
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
         RegisterCatalogType<Tilemap2D.AnimationClipAsset>("acacia.tilemap.animationclip");
-        RegisterCatalogType<Tilemap2D.TileDataAsset>("acacia.tilemap.tiledata");
-        RegisterCatalogType<Tilemap2D.TilesetAsset>("acacia.tilemap.tileset");
+        RegisterCatalogType<Tilemap2D.TileData2DAsset>("acacia.tilemap.tiledata");
+        RegisterCatalogType<Tilemap2D.Tileset2DAsset>("acacia.tilemap.tileset");
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP3D
         RegisterCatalogType<Tilemap3D.TilesetAsset3D>("acacia.tilemap.tileset3d");

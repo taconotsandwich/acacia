@@ -2,7 +2,7 @@ use super::*;
 use acacia_core::{AssetId, RectInt};
 use glam::IVec2;
 
-use crate::TileCell;
+use crate::TileCell2D;
 
 fn frame(id: AssetId) -> TilemapAnimationFrame {
     TilemapAnimationFrame::new(Handle::new(id))
@@ -108,7 +108,7 @@ fn selection_replaces_the_tile_data_and_clears_the_cells() {
         0,
         0,
     );
-    tilemap.set_tile(IVec2::new(-1, 3), TileCell::new(5)).unwrap();
+    tilemap.set_tile(IVec2::new(-1, 3), TileCell2D::new(5)).unwrap();
 
     apply_selected_frame(&animator, &clip, &mut tilemap);
 
@@ -116,5 +116,5 @@ fn selection_replaces_the_tile_data_and_clears_the_cells() {
     // The selected frame's own bounds arrive with its tile data.
     assert_eq!(tilemap.cell_bounds(), RectInt::default());
     assert!(tilemap.tiles().is_empty());
-    assert_eq!(tilemap.get_tile(IVec2::new(-1, 3)), TileCell::EMPTY);
+    assert_eq!(tilemap.get_tile(IVec2::new(-1, 3)), TileCell2D::EMPTY);
 }

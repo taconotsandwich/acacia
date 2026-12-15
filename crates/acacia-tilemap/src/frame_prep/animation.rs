@@ -1,6 +1,6 @@
-//! Tileset tile animation for the frame-prep path.
+//! Tileset2D tile animation for the frame-prep path.
 //!
-//! A tile with a non-empty [`TileDef::animation`](crate::tileset::TileDef)
+//! A tile with a non-empty [`TileDef2D::animation`](crate::tileset::TileDef2D)
 //! draws its current frame's tile instead of itself. All animated tiles share
 //! one clock, `Time::total_secs`: the sum of the update deltas `Animator2D`
 //! advances by, so tiles play, pause and step exactly when sprite animation
@@ -18,7 +18,7 @@ use std::{collections::HashMap, sync::Arc};
 use acacia_core::AssetId;
 
 use super::{CollectedTilemap, TilemapGeometryTableKey, TilemapLookupTableKey};
-use crate::tileset::{TileAnimationFrame, Tileset};
+use crate::tileset::{TileAnimationFrame, Tileset2D};
 
 /// Animation state of every tileset frame prep has drawn.
 #[derive(Debug, Default)]
@@ -65,7 +65,7 @@ impl TileAnimations {
     /// Swap `collected`'s unanimated lookup tables, and their upload keys,
     /// for the animated ones of `tileset` at `clock_secs`. A tileset without
     /// animated tiles costs one map lookup and keeps its tables.
-    pub(super) fn apply(&mut self, tileset: &Tileset, clock_secs: f64, collected: &mut CollectedTilemap) {
+    pub(super) fn apply(&mut self, tileset: &Tileset2D, clock_secs: f64, collected: &mut CollectedTilemap) {
         let base = collected.upload_keys.tile_uvs;
         let animation = self
             .tilesets
@@ -91,7 +91,7 @@ impl TileAnimations {
 }
 
 impl TilesetAnimation {
-    fn new(tileset: &Tileset) -> Self {
+    fn new(tileset: &Tileset2D) -> Self {
         let tiles = (0u32..)
             .zip(&tileset.tiles)
             .filter(|(_, def)| !def.animation.is_empty())
@@ -108,7 +108,7 @@ impl TilesetAnimation {
 
     /// Resolve every animated tile's frame at `clock_secs`; `true` when any
     /// tile now draws a different image.
-    fn resolve(&mut self, tileset: &Tileset, clock_secs: f64) -> bool {
+    fn resolve(&mut self, tileset: &Tileset2D, clock_secs: f64) -> bool {
         let mut changed = false;
         for animated in &mut self.tiles {
             let frame_tile = tileset

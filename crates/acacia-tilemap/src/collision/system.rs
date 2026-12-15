@@ -20,7 +20,7 @@ const DEFAULT_PPU: f32 = 100.0;
 ///
 /// Tilemaps without a `Rigidbody2D` are skipped (opt-in contract). Tilemaps
 /// whose tile grid hasn't been hydrated (`Tilemap2D::is_empty()`) or whose
-/// `Tileset` asset isn't loaded yet are also skipped — both unblock once
+/// `Tileset2D` asset isn't loaded yet are also skipped — both unblock once
 /// hydration finishes and the asset finishes loading.
 pub fn generate_tilemap_colliders_system(world: &mut World) {
     let ppu = world

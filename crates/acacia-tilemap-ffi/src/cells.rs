@@ -5,7 +5,7 @@ use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::script_commands::{is_deferred, push_world_command};
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
-use acacia_tilemap::{Projection, TileCell, Tilemap2D, TilemapBoundsError};
+use acacia_tilemap::{Projection, TileCell2D, Tilemap2D, TilemapBoundsError};
 use glam::IVec2;
 
 use crate::common::{
@@ -154,10 +154,10 @@ pub extern "C" fn acacia_tilemap_set_tile(entity: FfiEntity, x: i32, y: i32, til
         };
         let cell = IVec2::new(x, y);
         let tile = if tile_id == -1 {
-            TileCell::EMPTY
+            TileCell2D::EMPTY
         } else {
             let tileset = loaded_tileset(world, &tilemap)?;
-            TileCell::new(checked_tile_id(&tileset, tile_id)?)
+            TileCell2D::new(checked_tile_id(&tileset, tile_id)?)
         };
         // Growth that overflows is refused now; a deferred write that fails
         // at flush (bounds moved meanwhile, or no memory) is dropped.

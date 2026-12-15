@@ -39817,7 +39817,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
-    /// <summary>Allocate an empty TileData (empty cell bounds at the origin). Returns a handle, or 0 with the reason as the last error; dispose with acacia_tilemap_tile_data_dispose.</summary>
+    /// <summary>Allocate an empty TileData2D (empty cell bounds at the origin). Returns a handle, or 0 with the reason as the last error; dispose with acacia_tilemap_tile_data_dispose.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap_tile_data_new")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial ulong acacia_tilemap_tile_data_new_native();
@@ -39841,7 +39841,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
-    /// <summary>Decode TileData asset bytes into a new handle, or return 0 with the reason as the last error. Dispose with acacia_tilemap_tile_data_dispose.</summary>
+    /// <summary>Decode TileData2D asset bytes into a new handle, or return 0 with the reason as the last error. Dispose with acacia_tilemap_tile_data_dispose.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap_tile_data_decode")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial ulong acacia_tilemap_tile_data_decode_native(IntPtr bytes_ptr, int bytes_len);
@@ -39865,7 +39865,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
-    /// <summary>Free a TileData handle from acacia_tilemap_tile_data_new or acacia_tilemap_tile_data_decode. A handle that is not live, 0 included, is a no-op.</summary>
+    /// <summary>Free a TileData2D handle from acacia_tilemap_tile_data_new or acacia_tilemap_tile_data_decode. A handle that is not live, 0 included, is a no-op.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap_tile_data_dispose")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial void acacia_tilemap_tile_data_dispose_native(ulong data);
@@ -39890,7 +39890,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
-    /// <summary>Encode a TileData handle as TileData asset bytes. out_len always receives the encoded length; the bytes are copied into out_buf only when buf_len is large enough.</summary>
+    /// <summary>Encode a TileData2D handle as TileData2D asset bytes. out_len always receives the encoded length; the bytes are copied into out_buf only when buf_len is large enough.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap_tile_data_encode")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_tilemap_tile_data_encode_native(ulong data, IntPtr out_buf, int buf_len, IntPtr out_len);
@@ -39914,7 +39914,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
-    /// <summary>Read the cell bounds of a TileData handle: min cell and size.</summary>
+    /// <summary>Read the cell bounds of a TileData2D handle: min cell and size.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap_tile_data_get_cell_bounds")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_tilemap_tile_data_get_cell_bounds_native(ulong data, IntPtr out_x, IntPtr out_y, IntPtr out_width, IntPtr out_height);
@@ -39938,7 +39938,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
-    /// <summary>Read the tile id at a cell of a TileData handle (-1 = empty, which every cell outside the bounds is).</summary>
+    /// <summary>Read the tile id at a cell of a TileData2D handle (-1 = empty, which every cell outside the bounds is).</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap_tile_data_get_tile")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_tilemap_tile_data_get_tile_native(ulong data, int x, int y, IntPtr out_tile);
@@ -39962,7 +39962,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
-    /// <summary>Write the tile id at a cell of a TileData handle (-1 clears) as an untransformed cell. A tile outside the bounds grows them; the id is not checked against a tileset.</summary>
+    /// <summary>Write the tile id at a cell of a TileData2D handle (-1 clears) as an untransformed cell. A tile outside the bounds grows them; the id is not checked against a tileset.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap_tile_data_set_tile")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_tilemap_tile_data_set_tile_native(ulong data, int x, int y, int tile_id);
@@ -39986,7 +39986,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
-    /// <summary>Resize the cell bounds of a TileData handle, keeping the tiles inside both the old and the new bounds and dropping the rest.</summary>
+    /// <summary>Resize the cell bounds of a TileData2D handle, keeping the tiles inside both the old and the new bounds and dropping the rest.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap_tile_data_resize_bounds")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_tilemap_tile_data_resize_bounds_native(ulong data, int x, int y, int width, int height);
@@ -40010,7 +40010,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
-    /// <summary>Shrink the cell bounds of a TileData handle to the cells that hold a tile, or to empty bounds at the origin when none does.</summary>
+    /// <summary>Shrink the cell bounds of a TileData2D handle to the cells that hold a tile, or to empty bounds at the origin when none does.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap_tile_data_compress_bounds")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_tilemap_tile_data_compress_bounds_native(ulong data);

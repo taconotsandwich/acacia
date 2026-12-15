@@ -11,7 +11,7 @@ use acacia_gpu::{GpuDevice, GpuError};
 use acacia_rhi::{BufferDescriptor, BufferUsages};
 use bytemuck::cast_slice;
 
-use crate::tile_data::TileCell;
+use crate::tile_data::TileCell2D;
 use crate::tilemap::Tilemap2D;
 use crate::tilemap::dirty_marks::DirtyInvalidation;
 
@@ -124,7 +124,7 @@ impl TilemapCellGrid {
         match rows {
             DirtyInvalidation::None => {}
             DirtyInvalidation::All => {
-                let padding = [TileCell::EMPTY];
+                let padding = [TileCell2D::EMPTY];
                 let cells = if cells.is_empty() { &padding[..] } else { cells };
                 write_cells(gpu, buffer, 0, cells, scratch)?;
                 self.full_uploads += 1;
@@ -167,7 +167,7 @@ fn write_cells(
     gpu: &GpuDevice,
     buffer: &Buffer,
     first_cell: usize,
-    cells: &[TileCell],
+    cells: &[TileCell2D],
     scratch: &mut Vec<[u32; 2]>,
 ) -> Result<(), GpuError> {
     let mut offset = first_cell as u64 * CELL_BYTES;

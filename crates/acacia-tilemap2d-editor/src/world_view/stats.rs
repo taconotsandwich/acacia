@@ -11,7 +11,7 @@ use acacia_editor_host::world_view::extensions::{
 use acacia_gpu::TextureStore;
 use acacia_loader::AssetServer;
 use acacia_render2d::camera_selection::{Render2DView, render_2d_view};
-use acacia_tilemap::{Tilemap2D, TilemapPreparedFrame, TilemapRenderResources, Tileset};
+use acacia_tilemap::{Tilemap2D, TilemapPreparedFrame, TilemapRenderResources, Tileset2D};
 
 /// What the 2D cameras' tilemap output prepared this frame.
 #[derive(Default)]
@@ -113,7 +113,7 @@ impl WorldViewExtension for TileStats {
         let server = world.get_resource::<AssetServer>();
         world.for_each_instance::<Tilemap2D>(IncludeInactive, |_, tilemap| {
             stats.tilemaps += 1;
-            tally_world_view_asset_handle::<Tileset>(
+            tally_world_view_asset_handle::<Tileset2D>(
                 server.as_deref(),
                 tilemap.tileset(),
                 &mut stats.tile_catalog_hits,

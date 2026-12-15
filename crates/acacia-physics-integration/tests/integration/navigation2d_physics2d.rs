@@ -8,7 +8,7 @@ use acacia_navigation2d::{NavMeshSurface2D, NavigationPlugin2D, NavigationWorld2
 use acacia_physics2d::Rigidbody2D;
 use acacia_render2d::{PixelsPerUnit, TextureAtlas};
 use acacia_tilemap::{
-    TileCell, TileCollision, TileData, TileDef, Tilemap2D, TilemapColliderChild, TilemapPlugin, Tileset,
+    TileCell2D, TileCollision, TileData2D, TileDef2D, Tilemap2D, TilemapColliderChild, TilemapPlugin, Tileset2D,
     generate_tilemap_colliders_system,
 };
 use glam::{IVec2, UVec2, Vec2};
@@ -23,7 +23,7 @@ fn tilemap_generated_colliders_block_the_xy_navmesh_under_their_static_parent() 
         radius: 0.0,
         ..Default::default()
     }];
-    let mut full = TileDef::from_rect(Aabb2D::new(Vec2::ZERO, Vec2::splat(100.0)));
+    let mut full = TileDef2D::from_rect(Aabb2D::new(Vec2::ZERO, Vec2::splat(100.0)));
     full.collision = Some(TileCollision::Full);
     let mut polygon = full.clone();
     polygon.collision = Some(TileCollision::Shape(vec![
@@ -31,20 +31,20 @@ fn tilemap_generated_colliders_block_the_xy_navmesh_under_their_static_parent() 
         Vec2::new(100.0, 0.0),
         Vec2::new(0.0, 100.0),
     ]));
-    let tileset = Handle::<Tileset>::new(AssetId::new());
+    let tileset = Handle::<Tileset2D>::new(AssetId::new());
     tileset.set_loading();
-    tileset.set_loaded(Tileset {
+    tileset.set_loaded(Tileset2D {
         atlas: Handle::<TextureAtlas>::new(AssetId::new()),
         tile_size: UVec2::splat(100),
         tiles: vec![full, polygon],
     });
     let map = Tilemap2D::with_tiles(
         tileset,
-        Handle::<TileData>::new(AssetId::new()),
+        Handle::<TileData2D>::new(AssetId::new()),
         RectInt::new(IVec2::ZERO, IVec2::new(2, 1)),
         0,
         0,
-        vec![TileCell::new(0), TileCell::new(1)],
+        vec![TileCell2D::new(0), TileCell2D::new(1)],
     )
     .unwrap();
     let entity = app.world.spawn();

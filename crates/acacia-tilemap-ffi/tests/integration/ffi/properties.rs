@@ -20,7 +20,7 @@ fn tile_property_lookups_enforce_exact_types() {
         def.properties.insert("damage".into(), 7i64.into());
         def.properties.insert("speed".into(), 0.5f64.into());
         let tileset = loaded_tileset_handle(UVec2::new(16, 16), vec![def]);
-        let entity = spawn_tilemap(tileset, UVec2::new(1, 1), vec![TileCell::new(0)]);
+        let entity = spawn_tilemap(tileset, UVec2::new(1, 1), vec![TileCell2D::new(0)]);
 
         let bool_of = acacia_tilemap_tile_property_bool;
         assert_eq!(scalar(bool_of, entity, 0, "solid"), Ok(Some(1)));
@@ -50,7 +50,7 @@ fn tile_property_string_probes_then_copies() {
         let mut def = open_def();
         def.properties.insert("kind".into(), "lava".into());
         let tileset = loaded_tileset_handle(UVec2::new(16, 16), vec![def]);
-        let entity = spawn_tilemap(tileset, UVec2::new(1, 1), vec![TileCell::new(0)]);
+        let entity = spawn_tilemap(tileset, UVec2::new(1, 1), vec![TileCell2D::new(0)]);
         let lookup = acacia_tilemap_tile_property_string;
 
         assert_eq!(string(lookup, entity, 0, "kind", None), Ok((4, 1)));
@@ -76,7 +76,7 @@ fn tile_property_lookups_name_the_bad_argument() {
         let mut def = open_def();
         def.properties.insert("kind".into(), "lava".into());
         let tileset = loaded_tileset_handle(UVec2::new(16, 16), vec![def]);
-        let entity = spawn_tilemap(tileset, UVec2::new(1, 1), vec![TileCell::new(0)]);
+        let entity = spawn_tilemap(tileset, UVec2::new(1, 1), vec![TileCell2D::new(0)]);
         let bool_of = acacia_tilemap_tile_property_bool;
 
         // An empty key is an empty buffer, which the lookup refuses itself.

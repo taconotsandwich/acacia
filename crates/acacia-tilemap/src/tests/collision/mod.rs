@@ -5,7 +5,7 @@ use acacia_ecs::World;
 use acacia_loader::Handle;
 use glam::{IVec2, UVec2, Vec2};
 
-use crate::{TileCell, tileset::Tileset};
+use crate::{TileCell2D, tileset::Tileset2D};
 use acacia_physics2d::Rigidbody2D;
 
 // ---- 10x10 all-solid → exactly one box ---------------------------------
@@ -14,7 +14,7 @@ use acacia_physics2d::Rigidbody2D;
 fn merges_all_solid_10x10_into_one_box() {
     let mut world = setup_world();
     let (tileset, _) = loaded_tileset(UVec2::new(16, 16), vec![def_full()]);
-    let e = spawn_tilemap(&mut world, vec![TileCell::new(0); 100], UVec2::new(10, 10), tileset);
+    let e = spawn_tilemap(&mut world, vec![TileCell2D::new(0); 100], UVec2::new(10, 10), tileset);
     world.add_component(e, make_static_body());
 
     generate_tilemap_colliders_system(&mut world);
@@ -41,7 +41,7 @@ fn custom_shapes_emit_individual_polygons() {
     let (tileset, _) = loaded_tileset(UVec2::new(16, 16), vec![def_shape(triangle.clone())]);
     let e = spawn_tilemap(
         &mut world,
-        vec![TileCell::new(0), TileCell::new(0)],
+        vec![TileCell2D::new(0), TileCell2D::new(0)],
         UVec2::new(2, 1),
         tileset,
     );
@@ -73,7 +73,7 @@ fn custom_shape_vertices_follow_cell_transforms() {
     let (tileset, _) = loaded_tileset(UVec2::splat(16), vec![def_shape(triangle)]);
     let e = spawn_tilemap(
         &mut world,
-        vec![TileCell::transformed(0, true, false, true)],
+        vec![TileCell2D::transformed(0, true, false, true)],
         UVec2::ONE,
         tileset,
     );
@@ -94,7 +94,7 @@ fn custom_shape_vertices_follow_cell_transforms() {
 
 // ---- isometric layers: diamonds / parallelograms ------------------------
 
-fn spawn_iso_tilemap(world: &mut World, tiles: Vec<TileCell>, size: UVec2, tileset: Handle<Tileset>) -> Entity {
+fn spawn_iso_tilemap(world: &mut World, tiles: Vec<TileCell2D>, size: UVec2, tileset: Handle<Tileset2D>) -> Entity {
     let tilemap = tilemap_at_origin(size, tiles, tileset).with_projection(Projection::Isometric);
     let e = world.spawn();
     world.add_component(e, tilemap);
@@ -114,7 +114,7 @@ fn colliders_sit_at_the_cells_of_shifted_bounds() {
     // tile_size 16 at default ppu 100: 0.16 world units per cell.
     let (tileset, _) = loaded_tileset(UVec2::new(16, 16), vec![def_full()]);
     let bounds = RectInt::new(IVec2::new(-3, 2), IVec2::ONE);
-    let e = spawn_tilemap_in(&mut world, tilemap_in(bounds, vec![TileCell::new(0)], tileset));
+    let e = spawn_tilemap_in(&mut world, tilemap_in(bounds, vec![TileCell2D::new(0)], tileset));
     world.add_component(e, make_static_body());
 
     generate_tilemap_colliders_system(&mut world);
@@ -131,7 +131,7 @@ fn iso_colliders_sit_at_the_cells_of_shifted_bounds() {
     // tile_size (16, 8) at default ppu 100 → tile_world_size (0.16, 0.08).
     let (tileset, _) = loaded_tileset(UVec2::new(16, 8), vec![def_full()]);
     let bounds = RectInt::new(IVec2::new(1, 0), IVec2::ONE);
-    let tilemap = tilemap_in(bounds, vec![TileCell::new(0)], tileset).with_projection(Projection::Isometric);
+    let tilemap = tilemap_in(bounds, vec![TileCell2D::new(0)], tileset).with_projection(Projection::Isometric);
     let e = spawn_tilemap_in(&mut world, tilemap);
     world.add_component(e, make_static_body());
 
@@ -148,7 +148,7 @@ fn iso_full_cell_emits_diamond_polygon_at_cell_centre() {
     let mut world = setup_world();
     // tile_size (16, 8) at default ppu 100 → tile_world_size (0.16, 0.08).
     let (tileset, _) = loaded_tileset(UVec2::new(16, 8), vec![def_full()]);
-    let e = spawn_iso_tilemap(&mut world, vec![TileCell::new(0)], UVec2::new(1, 1), tileset);
+    let e = spawn_iso_tilemap(&mut world, vec![TileCell2D::new(0)], UVec2::new(1, 1), tileset);
     world.add_component(e, make_static_body());
 
     generate_tilemap_colliders_system(&mut world);
@@ -174,7 +174,7 @@ fn iso_full_cell_emits_diamond_polygon_at_cell_centre() {
 fn iso_merged_block_emits_single_parallelogram() {
     let mut world = setup_world();
     let (tileset, _) = loaded_tileset(UVec2::new(16, 8), vec![def_full()]);
-    let e = spawn_iso_tilemap(&mut world, vec![TileCell::new(0); 4], UVec2::new(2, 2), tileset);
+    let e = spawn_iso_tilemap(&mut world, vec![TileCell2D::new(0); 4], UVec2::new(2, 2), tileset);
     world.add_component(e, make_static_body());
 
     generate_tilemap_colliders_system(&mut world);
@@ -205,7 +205,7 @@ fn iso_shape_child_sits_at_diamond_bbox_min() {
     // 1x2 grid with the shape tile in cell (0, 1).
     let e = spawn_iso_tilemap(
         &mut world,
-        vec![TileCell::EMPTY, TileCell::new(0)],
+        vec![TileCell2D::EMPTY, TileCell2D::new(0)],
         UVec2::new(1, 2),
         tileset,
     );
@@ -224,7 +224,7 @@ fn iso_shape_child_sits_at_diamond_bbox_min() {
 fn projection_change_regenerates_colliders() {
     let mut world = setup_world();
     let (tileset, _) = loaded_tileset(UVec2::new(16, 8), vec![def_full()]);
-    let e = spawn_tilemap(&mut world, vec![TileCell::new(0)], UVec2::new(1, 1), tileset);
+    let e = spawn_tilemap(&mut world, vec![TileCell2D::new(0)], UVec2::new(1, 1), tileset);
     world.add_component(e, make_static_body());
 
     generate_tilemap_colliders_system(&mut world);
@@ -260,7 +260,12 @@ fn mixed_full_and_shape_emit_correct_mix() {
     // id 0 = Full, id 1 = Shape(triangle).
     let (tileset, _) = loaded_tileset(UVec2::new(16, 16), vec![def_full(), def_shape(triangle)]);
     // 2x2 grid: two Full on the bottom row, two Shape on the top row.
-    let tiles = vec![TileCell::new(0), TileCell::new(0), TileCell::new(1), TileCell::new(1)];
+    let tiles = vec![
+        TileCell2D::new(0),
+        TileCell2D::new(0),
+        TileCell2D::new(1),
+        TileCell2D::new(1),
+    ];
     let e = spawn_tilemap(&mut world, tiles, UVec2::new(2, 2), tileset);
     world.add_component(e, make_static_body());
 
@@ -286,7 +291,7 @@ fn mixed_full_and_shape_emit_correct_mix() {
 fn no_rigidbody_means_no_colliders() {
     let mut world = setup_world();
     let (tileset, _) = loaded_tileset(UVec2::new(16, 16), vec![def_full()]);
-    let e = spawn_tilemap(&mut world, vec![TileCell::new(0); 4], UVec2::new(2, 2), tileset);
+    let e = spawn_tilemap(&mut world, vec![TileCell2D::new(0); 4], UVec2::new(2, 2), tileset);
     // No Rigidbody2D added.
 
     generate_tilemap_colliders_system(&mut world);
@@ -320,8 +325,13 @@ fn empty_tilemap_emits_no_children() {
 fn unloaded_tileset_skips() {
     let mut world = setup_world();
     // Build a Handle that is NOT loaded (just `new`, no `set_loaded`).
-    let tileset_handle = Handle::<Tileset>::new(AssetId::new());
-    let e = spawn_tilemap(&mut world, vec![TileCell::new(0); 4], UVec2::new(2, 2), tileset_handle);
+    let tileset_handle = Handle::<Tileset2D>::new(AssetId::new());
+    let e = spawn_tilemap(
+        &mut world,
+        vec![TileCell2D::new(0); 4],
+        UVec2::new(2, 2),
+        tileset_handle,
+    );
     world.add_component(e, make_static_body());
 
     generate_tilemap_colliders_system(&mut world);
@@ -336,7 +346,7 @@ fn unloaded_tileset_skips() {
 fn regenerates_when_tiles_change() {
     let mut world = setup_world();
     let (tileset, _) = loaded_tileset(UVec2::new(16, 16), vec![def_full(), def_no_collision()]);
-    let e = spawn_tilemap(&mut world, vec![TileCell::new(0); 4], UVec2::new(2, 2), tileset);
+    let e = spawn_tilemap(&mut world, vec![TileCell2D::new(0); 4], UVec2::new(2, 2), tileset);
     world.add_component(e, make_static_body());
 
     generate_tilemap_colliders_system(&mut world);
@@ -346,7 +356,7 @@ fn regenerates_when_tiles_change() {
     // Make the top-right cell empty (no collision id 1).
     {
         let tilemap = world.get_component_mut::<Tilemap2D>(e).unwrap();
-        tilemap.set_tile(IVec2::new(1, 0), TileCell::new(1)).unwrap();
+        tilemap.set_tile(IVec2::new(1, 0), TileCell2D::new(1)).unwrap();
     }
 
     generate_tilemap_colliders_system(&mut world);
@@ -366,7 +376,7 @@ fn regenerates_when_tiles_change() {
 fn idempotent_when_unchanged() {
     let mut world = setup_world();
     let (tileset, _) = loaded_tileset(UVec2::new(16, 16), vec![def_full()]);
-    let e = spawn_tilemap(&mut world, vec![TileCell::new(0); 4], UVec2::new(2, 2), tileset);
+    let e = spawn_tilemap(&mut world, vec![TileCell2D::new(0); 4], UVec2::new(2, 2), tileset);
     world.add_component(e, make_static_body());
 
     generate_tilemap_colliders_system(&mut world);
@@ -385,11 +395,16 @@ fn idempotent_when_unchanged() {
 #[test]
 fn out_of_bounds_tile_id_is_skipped_silently() {
     let mut world = setup_world();
-    // Tileset has one entry; tile id 99 will be out of range.
+    // Tileset2D has one entry; tile id 99 will be out of range.
     let (tileset, _) = loaded_tileset(UVec2::new(16, 16), vec![def_full()]);
     let e = spawn_tilemap(
         &mut world,
-        vec![TileCell::new(99), TileCell::new(0), TileCell::new(0), TileCell::new(0)],
+        vec![
+            TileCell2D::new(99),
+            TileCell2D::new(0),
+            TileCell2D::new(0),
+            TileCell2D::new(0),
+        ],
         UVec2::new(2, 2),
         tileset,
     );
@@ -408,7 +423,7 @@ fn skips_a_disabled_tilemap_or_body() {
     let mut world = setup_world();
     let (tileset, _) = loaded_tileset(UVec2::new(16, 16), vec![def_full()]);
     let spawn = |world: &mut World| {
-        let entity = spawn_tilemap(world, vec![TileCell::new(0)], UVec2::ONE, tileset.clone());
+        let entity = spawn_tilemap(world, vec![TileCell2D::new(0)], UVec2::ONE, tileset.clone());
         world.add_component(entity, make_static_body());
         entity
     };
@@ -429,7 +444,7 @@ fn skips_a_disabled_tilemap_or_body() {
 fn clears_generated_colliders_when_tilemap_becomes_empty() {
     let mut world = setup_world();
     let (tileset, _) = loaded_tileset(UVec2::new(16, 16), vec![def_full()]);
-    let e = spawn_tilemap(&mut world, vec![TileCell::new(0)], UVec2::ONE, tileset.clone());
+    let e = spawn_tilemap(&mut world, vec![TileCell2D::new(0)], UVec2::ONE, tileset.clone());
     world.add_component(e, make_static_body());
 
     generate_tilemap_colliders_system(&mut world);
@@ -450,7 +465,7 @@ fn clears_generated_colliders_when_tilemap_becomes_empty() {
 fn a_cloned_tilemap_builds_its_own_collider_children() {
     let mut world = setup_world();
     let (tileset, _) = loaded_tileset(UVec2::new(16, 16), vec![def_full()]);
-    let tilemap = spawn_tilemap(&mut world, vec![TileCell::new(0); 4], UVec2::new(2, 2), tileset);
+    let tilemap = spawn_tilemap(&mut world, vec![TileCell2D::new(0); 4], UVec2::new(2, 2), tileset);
     world.add_component(tilemap, make_static_body());
     let decoration = world.spawn();
     world.add_component(decoration, Transform2D::default());

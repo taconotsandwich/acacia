@@ -23,12 +23,12 @@ fn passes_through_canonical_tile_data() {
     let cache_dir = temp();
     let source = asset_dir.join("grid.tile-data");
     let bounds = acacia_core::RectInt::new(glam::IVec2::new(-1, 2), glam::IVec2::new(3, 1));
-    let bytes = acacia_tilemap::TileData::new(
+    let bytes = acacia_tilemap::TileData2D::new(
         bounds,
         vec![
-            acacia_tilemap::TileCell::new(0),
-            acacia_tilemap::TileCell::EMPTY,
-            acacia_tilemap::TileCell::transformed(7, true, false, true),
+            acacia_tilemap::TileCell2D::new(0),
+            acacia_tilemap::TileCell2D::EMPTY,
+            acacia_tilemap::TileCell2D::transformed(7, true, false, true),
         ],
     )
     .expect("three cells fill a 3x1 rectangle")

@@ -14,7 +14,7 @@ use acacia_ecs::transform2d::{Transform2D, WorldTransform2D};
 use acacia_loader::{AssetServer, Handle, MemoryProvider, TomlCatalog};
 use acacia_physics2d::Rigidbody2D;
 use acacia_render2d::{SpriteAlphaEncoding, StoredAtlasEntry, StoredTextureAtlas, TextureAtlas};
-use acacia_tilemap::{TileCell, TileData, Tilemap2D, TilemapColliderChild, TilemapPlugin, Tileset};
+use acacia_tilemap::{TileCell2D, TileData2D, Tilemap2D, TilemapColliderChild, TilemapPlugin, Tileset2D};
 use glam::{IVec2, Vec2};
 use serde::Serialize;
 
@@ -136,7 +136,7 @@ fn authored_tileset_dependency_chain_hydrates_and_generates_collision() {
         server.add_provider(provider);
     }
 
-    let tileset = app.world.resource::<AssetServer>().load::<Tileset>(tileset_id);
+    let tileset = app.world.resource::<AssetServer>().load::<Tileset2D>(tileset_id);
     let deadline = Instant::now() + Duration::from_secs(5);
     while tileset.state() == AssetState::Loading {
         assert!(Instant::now() < deadline, "tileset dependency load timed out");
@@ -164,10 +164,10 @@ fn authored_tileset_dependency_chain_hydrates_and_generates_collision() {
         );
     }
 
-    let tile_data = Handle::<TileData>::new(AssetId::new());
+    let tile_data = Handle::<TileData2D>::new(AssetId::new());
     tile_data.set_loading();
     let one_cell = RectInt::new(IVec2::ZERO, IVec2::ONE);
-    tile_data.set_loaded(TileData::new(one_cell, vec![TileCell::new(0)]).unwrap());
+    tile_data.set_loaded(TileData2D::new(one_cell, vec![TileCell2D::new(0)]).unwrap());
     let entity = app.world.spawn();
     app.world
         .add_component(entity, Tilemap2D::empty(tileset, tile_data, one_cell, 0, 0));
@@ -185,7 +185,7 @@ fn authored_tileset_dependency_chain_hydrates_and_generates_collision() {
 
     assert_eq!(
         app.world.get_component::<Tilemap2D>(entity).unwrap().tiles(),
-        vec![TileCell::new(0)],
+        vec![TileCell2D::new(0)],
     );
     assert!(
         app.world

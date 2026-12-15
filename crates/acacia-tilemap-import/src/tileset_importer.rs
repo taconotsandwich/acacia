@@ -6,7 +6,7 @@
 //! - one packed `Texture` (the atlas) at the primary `asset_id`
 //! - one `Sprite` per tile
 //! - one `TextureAtlas` subasset aggregating the per-tile sprites
-//! - one `Tileset` subasset that [`acacia_tilemap::TilesetLoader`] can
+//! - one `Tileset2D` subasset that [`acacia_tilemap::TilesetLoader`] can
 //!   load and round-trip
 //!
 //! The descriptor file is a **standalone TOML** (not a sidecar). Filenames pair
@@ -238,7 +238,7 @@ impl Importer for TilesetImporter {
             ctx,
             tileset_subasset_id,
             Some("tileset.acaciadata".to_string()),
-            <acacia_tilemap::Tileset as acacia_core::Asset>::TYPE_NAME,
+            <acacia_tilemap::Tileset2D as acacia_core::Asset>::TYPE_NAME,
             &tileset_bytes,
             vec![atlas_subasset_id],
         )?;

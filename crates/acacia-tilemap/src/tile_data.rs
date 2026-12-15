@@ -1,4 +1,4 @@
-//! `TileData` baked asset: a tilemap's cell bounds and the dense cells
+//! `TileData2D` baked asset: a tilemap's cell bounds and the dense cells
 //! inside them.
 //!
 //! The runtime keeps each cell as a packed `u64`, while the typed payload
@@ -34,9 +34,9 @@ pub(crate) const GPU_FLIP_DIAGONAL: u32 = 1 << 2;
 /// representation; occupied cells retain a full `u32` tile id and all three
 /// orthogonal tile transform flags.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
-pub struct TileCell(u64);
+pub struct TileCell2D(u64);
 
-impl TileCell {
+impl TileCell2D {
     pub const EMPTY: Self = Self(0);
 
     pub const fn new(tile_id: u32) -> Self {
@@ -117,7 +117,7 @@ impl TileCell {
     }
 }
 
-/// A strict decoding failure for the canonical `TileData` payload.
+/// A strict decoding failure for the canonical `TileData2D` payload.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TileDataDecodeError {
     message: String,
@@ -169,7 +169,7 @@ impl std::fmt::Display for TileDataLenMismatch {
 
 impl std::error::Error for TileDataLenMismatch {}
 
-/// Cell bounds a tile grid cannot take: a [`TileData`], or the
+/// Cell bounds a tile grid cannot take: a [`TileData2D`], or the
 /// [`Tilemap2D`](crate::Tilemap2D) that edits one.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum TilemapBoundsError {
@@ -200,17 +200,17 @@ impl std::error::Error for TilemapBoundsError {}
 /// (x fastest), one per bounds cell.
 ///
 /// It is also the grid a [`Tilemap2D`](crate::Tilemap2D) edits, and a
-/// script edits through the managed `TileData` codec: setting a tile
+/// script edits through the managed `TileData2D` codec: setting a tile
 /// outside the bounds grows them, and every cell outside them reads as
 /// empty.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(try_from = "RawTileData", into = "RawTileData")]
-pub struct TileData {
+pub struct TileData2D {
     bounds: RectInt,
-    tiles: Vec<TileCell>,
+    tiles: Vec<TileCell2D>,
 }
 
-impl TryFrom<RawTileData> for TileData {
+impl TryFrom<RawTileData> for TileData2D {
     type Error = TileDataDecodeError;
 
     fn try_from(payload: RawTileData) -> Result<Self, Self::Error> {
@@ -218,12 +218,12 @@ impl TryFrom<RawTileData> for TileData {
         let [width, height] = payload.bounds_size;
         let bounds = RectInt::try_new(IVec2::new(x, y), IVec2::new(width, height)).ok_or_else(|| {
             decode_error(format!(
-                "TileData bounds ({x}, {y}, {width}, {height}) are not representable"
+                "TileData2D bounds ({x}, {y}, {width}, {height}) are not representable"
             ))
         })?;
         if payload.tiles.len() != bounds.cell_count() {
             return Err(decode_error(format!(
-                "TileData holds {} cells but its bounds {bounds} hold {}",
+                "TileData2D holds {} cells but its bounds {bounds} hold {}",
                 payload.tiles.len(),
                 bounds.cell_count()
             )));
@@ -245,16 +245,16 @@ impl TryFrom<RawTileData> for TileData {
                         "contains tile data or transforms without the occupied bit"
                     }
                 };
-                return Err(decode_error(format!("TileData cell {index} {reason}: {raw:#018x}")));
+                return Err(decode_error(format!("TileData2D cell {index} {reason}: {raw:#018x}")));
             }
-            tiles.push(TileCell(raw));
+            tiles.push(TileCell2D(raw));
         }
         Ok(Self { bounds, tiles })
     }
 }
 
-impl From<TileData> for RawTileData {
-    fn from(tile_data: TileData) -> Self {
+impl From<TileData2D> for RawTileData {
+    fn from(tile_data: TileData2D) -> Self {
         let tiles = tile_data
             .tiles
             .into_iter()
@@ -278,11 +278,11 @@ impl From<TileData> for RawTileData {
     }
 }
 
-impl TileData {
+impl TileData2D {
     /// Tile data for `bounds`, with `tiles` the row-major cells inside them
     /// (x fastest). Returns [`TileDataLenMismatch`] unless there is exactly
     /// one cell per bounds cell.
-    pub fn new(bounds: RectInt, tiles: Vec<TileCell>) -> Result<Self, TileDataLenMismatch> {
+    pub fn new(bounds: RectInt, tiles: Vec<TileCell2D>) -> Result<Self, TileDataLenMismatch> {
         if tiles.len() != bounds.cell_count() {
             return Err(TileDataLenMismatch {
                 expected: bounds.cell_count(),
@@ -296,20 +296,20 @@ impl TileData {
         self.bounds
     }
 
-    pub fn tiles(&self) -> &[TileCell] {
+    pub fn tiles(&self) -> &[TileCell2D] {
         &self.tiles
     }
 
     /// Tile at `cell`. Cells outside the bounds read as an empty cell.
-    pub fn get_tile(&self, cell: IVec2) -> TileCell {
-        self.bounds.index_of(cell).map_or(TileCell::EMPTY, |i| self.tiles[i])
+    pub fn get_tile(&self, cell: IVec2) -> TileCell2D {
+        self.bounds.index_of(cell).map_or(TileCell2D::EMPTY, |i| self.tiles[i])
     }
 
     /// Set the tile at `cell` and report whether the cell changed. A tile
     /// outside the bounds grows them to hold it; clearing a cell outside
     /// them changes nothing. Fails, leaving the data unchanged, only when
     /// the grown bounds cannot be held.
-    pub fn set_tile(&mut self, cell: IVec2, tile: TileCell) -> Result<bool, TilemapBoundsError> {
+    pub fn set_tile(&mut self, cell: IVec2, tile: TileCell2D) -> Result<bool, TilemapBoundsError> {
         if self.bounds.index_of(cell).is_none() {
             if tile.is_empty() {
                 return Ok(false);
@@ -380,18 +380,18 @@ fn decode_error(message: impl Into<String>) -> TileDataDecodeError {
     }
 }
 
-impl Resource for TileData {}
-impl Asset for TileData {
+impl Resource for TileData2D {}
+impl Asset for TileData2D {
     const TYPE_NAME: &'static str = "acacia.tilemap.tiledata";
 }
 
 pub struct TileDataLoader;
 
 impl AssetLoader for TileDataLoader {
-    type Asset = TileData;
+    type Asset = TileData2D;
 
-    fn load(&self, bytes: &[u8], _ctx: &mut LoadContext) -> Result<TileData, AssetError> {
-        TileData::from_bytes(bytes).map_err(|error| AssetError::Deserialize(error.to_string()))
+    fn load(&self, bytes: &[u8], _ctx: &mut LoadContext) -> Result<TileData2D, AssetError> {
+        TileData2D::from_bytes(bytes).map_err(|error| AssetError::Deserialize(error.to_string()))
     }
 
     fn extensions(&self) -> &[&str] {

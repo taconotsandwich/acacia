@@ -1,15 +1,15 @@
 using Acacia.Engine.Mathematics;
-using TileData = Acacia.Engine.Tilemap2D.TileData;
+using TileData2D = Acacia.Engine.Tilemap2D.TileData2D;
 using Xunit;
 
 namespace Acacia.Engine.Tests;
 
 /// <summary>
-/// The managed <see cref="TileData"/> codec over the native tilemap FFI. The
+/// The managed <see cref="TileData2D"/> codec over the native tilemap FFI. The
 /// byte layout and the edit rules are covered in Rust by
 /// <c>crates/acacia-tilemap-ffi/tests/integration/ffi/codec.rs</c>.
 /// </summary>
-public class TileDataTests
+public class TileData2DTests
 {
     private static bool Available() => NativeFfiFixture.IsAvailable("tilemap.tile-data", new[]
     {
@@ -26,14 +26,14 @@ public class TileDataTests
     public void EncodeDecodeRoundTripsCellsAndBounds()
     {
         if (!Available()) return;
-        using var data = new TileData();
+        using var data = new TileData2D();
         Assert.Equal(default(RectInt), data.CellBounds);
 
         data.SetTile(new Vector2Int(2, -1), 7);
         data.SetTile(new Vector2Int(-1, 1), 0);
         Assert.Equal(Rect(-1, -1, 4, 3), data.CellBounds);
 
-        using var decoded = TileData.Decode(data.Encode());
+        using var decoded = TileData2D.Decode(data.Encode());
         Assert.Equal(Rect(-1, -1, 4, 3), decoded.CellBounds);
         Assert.Equal(7, decoded.GetTile(new Vector2Int(2, -1)));
         Assert.Equal(0, decoded.GetTile(new Vector2Int(-1, 1)));
@@ -46,7 +46,7 @@ public class TileDataTests
     public void ResizeAndCompressBoundsKeepTheTilesInside()
     {
         if (!Available()) return;
-        using var data = new TileData();
+        using var data = new TileData2D();
         data.SetTile(new Vector2Int(0, 0), 1);
         data.SetTile(new Vector2Int(3, 2), 2);
 
@@ -66,8 +66,8 @@ public class TileDataTests
     public void InvalidBytesAndIdsAreRefused()
     {
         if (!Available()) return;
-        Assert.Throws<InvalidDataException>(() => TileData.Decode(new byte[] { 0, 1, 2, 3 }));
-        using var data = new TileData();
+        Assert.Throws<InvalidDataException>(() => TileData2D.Decode(new byte[] { 0, 1, 2, 3 }));
+        using var data = new TileData2D();
         Assert.Throws<ArgumentOutOfRangeException>(() => data.SetTile(new Vector2Int(0, 0), -2));
         data.Dispose();
         Assert.Throws<ObjectDisposedException>(() => data.CellBounds);

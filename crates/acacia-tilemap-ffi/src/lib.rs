@@ -3,11 +3,11 @@
 //! Scripts read and write cells (`acacia_tilemap_get_tile` /
 //! `acacia_tilemap_set_tile`) and the cell bounds that grow with them,
 //! query collision and tile properties off the tilemap's loaded
-//! [`Tileset`](acacia_tilemap::Tileset), and convert between world space and grid
+//! [`Tileset2D`](acacia_tilemap::Tileset2D), and convert between world space and grid
 //! cells through the same projection math the renderer and the collider
 //! generator use. Tile ids cross the boundary as `i32` with `-1`
-//! meaning "empty cell". The managed `TileData` codec decodes, edits and
-//! encodes `TileData` asset bytes through generational `u64` handles.
+//! meaning "empty cell". The managed `TileData2D` codec decodes, edits and
+//! encodes `TileData2D` asset bytes through generational `u64` handles.
 //!
 //! This crate owns the tilemap domain's `#[unsafe(no_mangle)] extern "C"` exports. The
 //! descriptors they are generated from live beside them in `api/tilemap.toml`,

@@ -38,7 +38,7 @@ use acacia_rhi::{
 use acacia_shader::{ShaderLibrary, ShaderVariantCache};
 use acacia_shader_aot::build_shader_library;
 use acacia_shader_groups::CrateRegistry;
-use acacia_tilemap::{Projection as TileProjection, TileCell, TileDef, Tilemap2D, TilemapRenderPlugin, Tileset};
+use acacia_tilemap::{Projection as TileProjection, TileCell2D, TileDef2D, Tilemap2D, TilemapRenderPlugin, Tileset2D};
 use acacia_vfx::{EmitterShapeDesc, ParticleEffect, ParticleValue, RenderMode, SimulationSpace, SortMode};
 use glam::{IVec2, Quat, UVec2, Vec2, Vec3};
 
@@ -644,7 +644,7 @@ pub(crate) fn tilemap_scene(gpu: &GpuDevice, side: u32, layers: u32, iso: bool) 
     .unwrap();
     let columns = TILE_ATLAS / tile.x;
     let tiles = columns * (TILE_ATLAS / tile.y);
-    let tileset = loaded(Tileset {
+    let tileset = loaded(Tileset2D {
         atlas: loaded(TextureAtlas {
             gpu_texture: Some(texture),
             width: TILE_ATLAS,
@@ -655,7 +655,7 @@ pub(crate) fn tilemap_scene(gpu: &GpuDevice, side: u32, layers: u32, iso: bool) 
         tiles: (0..tiles)
             .map(|index| {
                 let min = (UVec2::new(index % columns, index / columns) * tile).as_vec2();
-                TileDef::from_rect(Aabb2D::new(min, min + tile.as_vec2()))
+                TileDef2D::from_rect(Aabb2D::new(min, min + tile.as_vec2()))
             })
             .collect(),
     });
@@ -663,7 +663,7 @@ pub(crate) fn tilemap_scene(gpu: &GpuDevice, side: u32, layers: u32, iso: bool) 
     app.world.register_component::<Tilemap2D>("Tilemap2D");
     for layer in 0..layers {
         let cells = (0..side * side)
-            .map(|cell| TileCell::new((cell * 7 + layer * 13) % tiles))
+            .map(|cell| TileCell2D::new((cell * 7 + layer * 13) % tiles))
             .collect();
         let tilemap = Tilemap2D::with_tiles(
             tileset.clone(),

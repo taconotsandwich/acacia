@@ -2,7 +2,7 @@
 //! [`Tilemap3D`](super::Tilemap3D), chunk by chunk.
 //!
 //! The payload is a typed payload of type `acacia.tilemap.tiledata3d`, the
-//! envelope of the 2D [`TileData`](crate::TileData):
+//! envelope of the 2D [`TileData2D`](crate::TileData2D):
 //!
 //! ```text
 //! RawTileData3D {

@@ -10,7 +10,7 @@ use acacia_editor_host::world_view::extensions::{
     WorldViewAssetStatus, WorldViewExtension, WorldViewExtensionProvider, preload_world_view_assets,
     push_world_view_asset_id,
 };
-use acacia_tilemap::{TileData, Tilemap2D, Tileset};
+use acacia_tilemap::{TileData2D, Tilemap2D, Tileset2D};
 
 fn tile_refs(world: &World) -> (HashSet<AssetId>, HashSet<AssetId>) {
     let mut tilesets = HashSet::new();
@@ -30,8 +30,8 @@ struct TileAssets;
 impl WorldViewExtension for TileAssets {
     fn preload_assets(&self, world: &World) {
         let (tilesets, tile_data) = tile_refs(world);
-        preload_world_view_assets::<Tileset>(world, tilesets);
-        preload_world_view_assets::<TileData>(world, tile_data);
+        preload_world_view_assets::<Tileset2D>(world, tilesets);
+        preload_world_view_assets::<TileData2D>(world, tile_data);
     }
 
     fn asset_status(&self, world: &World) -> WorldViewAssetStatus {
@@ -41,8 +41,8 @@ impl WorldViewExtension for TileAssets {
             tile_data: tile_data.len(),
             ..Default::default()
         };
-        status.count_handles_or_missing::<Tileset>(world, &tilesets);
-        status.count_handles_or_missing::<TileData>(world, &tile_data);
+        status.count_handles_or_missing::<Tileset2D>(world, &tilesets);
+        status.count_handles_or_missing::<TileData2D>(world, &tile_data);
         status
     }
 

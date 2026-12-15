@@ -1,7 +1,7 @@
 use super::*;
 use acacia_tilemap::tileset::{TileCollision, TileNavigation, TileNavigationShape};
 
-fn import_navigation(descriptor: &str, metadata: Option<(&str, &str)>) -> acacia_tilemap::Tileset {
+fn import_navigation(descriptor: &str, metadata: Option<(&str, &str)>) -> acacia_tilemap::Tileset2D {
     let dir = make_temp_dir();
     let cache_dir = make_temp_dir();
     write_solid_png(&dir.join("terrain.png"), 64, 16, [80, 120, 160, 255]);

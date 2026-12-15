@@ -219,7 +219,7 @@ fn emit_tileset(
         ctx,
         ids.tileset_id,
         Some(ids.tileset_fragment.clone()),
-        <acacia_tilemap::Tileset as acacia_core::Asset>::TYPE_NAME,
+        <acacia_tilemap::Tileset2D as acacia_core::Asset>::TYPE_NAME,
         &serialized,
         vec![ids.atlas_id],
     )

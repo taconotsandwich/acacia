@@ -373,7 +373,7 @@ fn pick_2d_sprite_over_tilemap_higher_layer_wins() {
     );
     let tilemap = acacia_tilemap::Tilemap2D::empty(
         loaded_tileset_2d(glam::UVec2::splat(16)),
-        Handle::<acacia_tilemap::TileData>::new(AssetId::new()),
+        Handle::<acacia_tilemap::TileData2D>::new(AssetId::new()),
         acacia_core::RectInt::new(glam::IVec2::ZERO, glam::IVec2::splat(4)),
         0,
         0,

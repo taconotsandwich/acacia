@@ -33,22 +33,22 @@ fn tile_layer_data_round_trips_through_tile_data_loader() {
     // GID 1 -> local 0 (first_gid=1, so local = gid - 1 = 0)
     // GID 0 -> empty
     let expected = vec![
-        TileCell::new(0),
-        TileCell::new(0),
-        TileCell::new(0),
-        TileCell::new(0),
-        TileCell::new(0),
-        TileCell::EMPTY,
-        TileCell::EMPTY,
-        TileCell::new(0),
-        TileCell::new(0),
-        TileCell::EMPTY,
-        TileCell::EMPTY,
-        TileCell::new(0),
-        TileCell::new(0),
-        TileCell::new(0),
-        TileCell::new(0),
-        TileCell::new(0),
+        TileCell2D::new(0),
+        TileCell2D::new(0),
+        TileCell2D::new(0),
+        TileCell2D::new(0),
+        TileCell2D::new(0),
+        TileCell2D::EMPTY,
+        TileCell2D::EMPTY,
+        TileCell2D::new(0),
+        TileCell2D::new(0),
+        TileCell2D::EMPTY,
+        TileCell2D::EMPTY,
+        TileCell2D::new(0),
+        TileCell2D::new(0),
+        TileCell2D::new(0),
+        TileCell2D::new(0),
+        TileCell2D::new(0),
     ];
     assert_eq!(
         tile_data.tiles(),
@@ -138,12 +138,12 @@ fn tile_layer_rows_are_reversed_for_y_up_rendering() {
     assert_eq!(
         tile_data.tiles(),
         vec![
-            TileCell::new(2),
-            TileCell::new(2),
-            TileCell::EMPTY,
-            TileCell::new(1),
-            TileCell::new(0),
-            TileCell::EMPTY,
+            TileCell2D::new(2),
+            TileCell2D::new(2),
+            TileCell2D::EMPTY,
+            TileCell2D::new(1),
+            TileCell2D::new(0),
+            TileCell2D::EMPTY,
         ],
         "import must reverse layer rows for Y-up rendering"
     );
@@ -210,7 +210,7 @@ fn every_tiled_flip_combination_is_retained() {
         (false, true, true),
         (true, true, true),
     ]
-    .map(|(horizontal, vertical, diagonal)| TileCell::transformed(0, horizontal, vertical, diagonal));
+    .map(|(horizontal, vertical, diagonal)| TileCell2D::transformed(0, horizontal, vertical, diagonal));
     assert_eq!(tile_data.tiles(), expected);
 
     fs::remove_dir_all(&dir).ok();
@@ -362,7 +362,7 @@ fn tileset_without_tilecount_derives_from_image_dimensions() {
     // GID 1 with first_gid=1 -> local id 0 (in range 0..4 tiles).
     assert_eq!(
         tile_data.tiles(),
-        vec![TileCell::new(0)],
+        vec![TileCell2D::new(0)],
         "GID 1 should map to local id 0 when tile_count derived from image"
     );
 

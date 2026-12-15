@@ -128,12 +128,12 @@ fn stored_tileset_toml_round_trip_with_mixed_collision_kinds() {
 
 #[test]
 fn tileset_tile_lookup_returns_definition_or_none() {
-    let ts = Tileset {
+    let ts = Tileset2D {
         atlas: Handle::<TextureAtlas>::new(AssetId::new()),
         tile_size: UVec2::new(16, 16),
         tiles: vec![
-            TileDef::from_rect(Aabb2D::new(Vec2::ZERO, Vec2::splat(16.0))),
-            TileDef::from_rect(Aabb2D::new(Vec2::new(16.0, 0.0), Vec2::new(32.0, 16.0))),
+            TileDef2D::from_rect(Aabb2D::new(Vec2::ZERO, Vec2::splat(16.0))),
+            TileDef2D::from_rect(Aabb2D::new(Vec2::new(16.0, 0.0), Vec2::new(32.0, 16.0))),
         ],
     };
     assert!(ts.tile(0).is_some());

@@ -3,14 +3,14 @@ use acacia_core::{Aabb2D, AssetId, RectInt};
 use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_loader::Handle;
 use acacia_render2d::{Camera2D, TextureAtlas};
-use acacia_tilemap::{TileCell, prepare_tilemap};
+use acacia_tilemap::{TileCell2D, prepare_tilemap};
 use glam::{IVec2, UVec2, Vec2};
 
 /// A 4x4 tilemap of 16-pixel tiles occupying `cells`.
 fn tilemap(cells: &[IVec2]) -> Tilemap2D {
-    let mut tiles = vec![TileCell::EMPTY; 16];
+    let mut tiles = vec![TileCell2D::EMPTY; 16];
     for cell in cells {
-        tiles[(cell.y * 4 + cell.x) as usize] = TileCell::new(0);
+        tiles[(cell.y * 4 + cell.x) as usize] = TileCell2D::new(0);
     }
     Tilemap2D::with_tiles(
         Handle::new(AssetId::new()),
@@ -36,7 +36,7 @@ fn collect_counts_the_occupied_cells_of_each_prepared_range() {
 
     // Two of the four occupied cells lie in the 2x2 range the viewport sees.
     let map = tilemap(&[IVec2::new(0, 0), IVec2::new(1, 1), IVec2::new(2, 0), IVec2::new(3, 3)]);
-    let tileset = Tileset {
+    let tileset = Tileset2D {
         atlas: Handle::new(AssetId::new()),
         tile_size: UVec2::splat(16),
         tiles: Vec::new(),

@@ -5,27 +5,27 @@ use acacia_ecs::World;
 use acacia_loader::Handle;
 use glam::IVec2;
 
-use crate::{tile_data::TileCell, tileset::Tileset};
+use crate::{tile_data::TileCell2D, tileset::Tileset2D};
 
 fn rect(x: i32, y: i32, w: i32, h: i32) -> RectInt {
     RectInt::new(IVec2::new(x, y), IVec2::new(w, h))
 }
 
-fn tile_data(bounds: RectInt, tiles: Vec<TileCell>) -> TileData {
-    TileData::new(bounds, tiles).expect("cells fill the bounds")
+fn tile_data(bounds: RectInt, tiles: Vec<TileCell2D>) -> TileData2D {
+    TileData2D::new(bounds, tiles).expect("cells fill the bounds")
 }
 
-fn make_loaded_tile_data_handle(bounds: RectInt, tiles: Vec<TileCell>) -> Handle<TileData> {
-    let handle = Handle::<TileData>::new(AssetId::new());
+fn make_loaded_tile_data_handle(bounds: RectInt, tiles: Vec<TileCell2D>) -> Handle<TileData2D> {
+    let handle = Handle::<TileData2D>::new(AssetId::new());
     handle.set_loading();
     handle.set_loaded(tile_data(bounds, tiles));
     handle
 }
 
 /// A tilemap as a node file loads it: no bounds until hydration.
-fn unhydrated_tilemap(tile_data: Handle<TileData>) -> Tilemap2D {
+fn unhydrated_tilemap(tile_data: Handle<TileData2D>) -> Tilemap2D {
     Tilemap2D::empty(
-        Handle::<Tileset>::new(AssetId::new()),
+        Handle::<Tileset2D>::new(AssetId::new()),
         tile_data,
         RectInt::default(),
         0,
@@ -42,7 +42,7 @@ fn register_components(world: &mut World) {
 fn hydration_applies_the_bounds_and_cells_of_the_tile_data() {
     let mut world = World::new();
     register_components(&mut world);
-    let tiles: Vec<TileCell> = (0..4).map(TileCell::new).collect();
+    let tiles: Vec<TileCell2D> = (0..4).map(TileCell2D::new).collect();
     let handle = make_loaded_tile_data_handle(rect(-1, 2, 2, 2), tiles.clone());
     let entity = world.spawn();
     world.add_component(entity, unhydrated_tilemap(handle));
@@ -52,7 +52,7 @@ fn hydration_applies_the_bounds_and_cells_of_the_tile_data() {
     let m = world.get_component::<Tilemap2D>(entity).unwrap();
     assert_eq!(m.cell_bounds(), rect(-1, 2, 2, 2));
     assert_eq!(m.tiles(), tiles);
-    assert_eq!(m.get_tile(IVec2::new(0, 3)), TileCell::new(3));
+    assert_eq!(m.get_tile(IVec2::new(0, 3)), TileCell2D::new(3));
     assert!(world.get_component::<TilemapHydrationState>(entity).is_some());
 }
 
@@ -60,18 +60,18 @@ fn hydration_applies_the_bounds_and_cells_of_the_tile_data() {
 fn hydration_replaces_placeholder_bounds() {
     let mut world = World::new();
     register_components(&mut world);
-    let handle = make_loaded_tile_data_handle(rect(0, 0, 3, 1), vec![TileCell::new(0); 3]);
+    let handle = make_loaded_tile_data_handle(rect(0, 0, 3, 1), vec![TileCell2D::new(0); 3]);
     let entity = world.spawn();
     world.add_component(
         entity,
-        Tilemap2D::empty(Handle::<Tileset>::new(AssetId::new()), handle, rect(0, 0, 2, 2), 0, 0),
+        Tilemap2D::empty(Handle::<Tileset2D>::new(AssetId::new()), handle, rect(0, 0, 2, 2), 0, 0),
     );
 
     hydrate_tilemap_tiles_system(&mut world);
 
     let m = world.get_component::<Tilemap2D>(entity).unwrap();
     assert_eq!(m.cell_bounds(), rect(0, 0, 3, 1));
-    assert_eq!(m.tiles(), vec![TileCell::new(0); 3]);
+    assert_eq!(m.tiles(), vec![TileCell2D::new(0); 3]);
 }
 
 #[test]
@@ -79,7 +79,7 @@ fn no_op_when_tile_data_handle_is_unloaded() {
     let mut world = World::new();
     register_components(&mut world);
     // Handle with no loaded payload.
-    let handle = Handle::<TileData>::new(AssetId::new());
+    let handle = Handle::<TileData2D>::new(AssetId::new());
     let entity = world.spawn();
     world.add_component(entity, unhydrated_tilemap(handle));
 
@@ -94,8 +94,8 @@ fn no_op_when_tile_data_handle_is_unloaded() {
 fn a_tilemap_without_tile_data_keeps_its_cells() {
     let mut world = World::new();
     register_components(&mut world);
-    let mut built = unhydrated_tilemap(Handle::<TileData>::new(AssetId::NIL));
-    built.set_tile(IVec2::new(4, 4), TileCell::new(2)).unwrap();
+    let mut built = unhydrated_tilemap(Handle::<TileData2D>::new(AssetId::NIL));
+    built.set_tile(IVec2::new(4, 4), TileCell2D::new(2)).unwrap();
     let entity = world.spawn();
     world.add_component(entity, built);
 
@@ -103,14 +103,14 @@ fn a_tilemap_without_tile_data_keeps_its_cells() {
 
     let m = world.get_component::<Tilemap2D>(entity).unwrap();
     assert_eq!(m.cell_bounds(), rect(4, 4, 1, 1));
-    assert_eq!(m.get_tile(IVec2::new(4, 4)), TileCell::new(2));
+    assert_eq!(m.get_tile(IVec2::new(4, 4)), TileCell2D::new(2));
 }
 
 #[test]
 fn second_run_is_idempotent_after_initial_hydration() {
     let mut world = World::new();
     register_components(&mut world);
-    let tiles: Vec<TileCell> = (0..4).map(TileCell::new).collect();
+    let tiles: Vec<TileCell2D> = (0..4).map(TileCell2D::new).collect();
     let handle = make_loaded_tile_data_handle(rect(0, 0, 2, 2), tiles.clone());
     let entity = world.spawn();
     world.add_component(entity, unhydrated_tilemap(handle));
@@ -127,30 +127,30 @@ fn second_run_is_idempotent_after_initial_hydration() {
 fn hydrated_marker_keeps_later_edits_and_growth() {
     let mut world = World::new();
     register_components(&mut world);
-    let handle = make_loaded_tile_data_handle(rect(0, 0, 2, 2), (0..4).map(TileCell::new).collect());
+    let handle = make_loaded_tile_data_handle(rect(0, 0, 2, 2), (0..4).map(TileCell2D::new).collect());
     let entity = world.spawn();
     world.add_component(entity, unhydrated_tilemap(handle));
 
     hydrate_tilemap_tiles_system(&mut world);
     let mut edited = world.get_component::<Tilemap2D>(entity).unwrap().clone();
-    edited.set_tile(IVec2::new(0, 0), TileCell::EMPTY).unwrap();
-    edited.set_tile(IVec2::new(3, 0), TileCell::new(9)).unwrap();
+    edited.set_tile(IVec2::new(0, 0), TileCell2D::EMPTY).unwrap();
+    edited.set_tile(IVec2::new(3, 0), TileCell2D::new(9)).unwrap();
     world.add_component(entity, edited);
 
     hydrate_tilemap_tiles_system(&mut world);
 
     let m = world.get_component::<Tilemap2D>(entity).unwrap();
     assert_eq!(m.cell_bounds(), rect(0, 0, 4, 2));
-    assert_eq!(m.get_tile(IVec2::new(0, 0)), TileCell::EMPTY);
-    assert_eq!(m.get_tile(IVec2::new(3, 0)), TileCell::new(9));
+    assert_eq!(m.get_tile(IVec2::new(0, 0)), TileCell2D::EMPTY);
+    assert_eq!(m.get_tile(IVec2::new(3, 0)), TileCell2D::new(9));
 }
 
 #[test]
 fn hydration_marker_invalidates_when_tile_data_handle_changes() {
     let mut world = World::new();
     register_components(&mut world);
-    let first = make_loaded_tile_data_handle(rect(0, 0, 2, 2), (0..4).map(TileCell::new).collect());
-    let second_tiles: Vec<TileCell> = (4..8).map(TileCell::new).collect();
+    let first = make_loaded_tile_data_handle(rect(0, 0, 2, 2), (0..4).map(TileCell2D::new).collect());
+    let second_tiles: Vec<TileCell2D> = (4..8).map(TileCell2D::new).collect();
     let second = make_loaded_tile_data_handle(rect(5, 5, 4, 1), second_tiles.clone());
     let entity = world.spawn();
     world.add_component(entity, unhydrated_tilemap(first));
@@ -173,10 +173,10 @@ fn hydration_marker_invalidates_when_tile_data_handle_changes() {
 fn matches_tile_data_requires_matching_bounds_and_tiles() {
     use crate::hydration::HydratableTilemap;
 
-    let tiles = (0..4).map(TileCell::new).collect::<Vec<_>>();
+    let tiles = (0..4).map(TileCell2D::new).collect::<Vec<_>>();
     let data = tile_data(rect(0, 0, 2, 2), tiles.clone());
     let matching = Tilemap2D::with_tiles(
-        Handle::<Tileset>::new(AssetId::new()),
+        Handle::<Tileset2D>::new(AssetId::new()),
         Handle::new(AssetId::new()),
         rect(0, 0, 2, 2),
         0,
@@ -187,12 +187,17 @@ fn matches_tile_data_requires_matching_bounds_and_tiles() {
     assert!(matching.matches_tile_data(&data));
 
     let different_tiles = Tilemap2D::with_tiles(
-        Handle::<Tileset>::new(AssetId::new()),
+        Handle::<Tileset2D>::new(AssetId::new()),
         Handle::new(AssetId::new()),
         rect(0, 0, 2, 2),
         0,
         0,
-        vec![TileCell::new(9), TileCell::new(1), TileCell::new(2), TileCell::new(3)],
+        vec![
+            TileCell2D::new(9),
+            TileCell2D::new(1),
+            TileCell2D::new(2),
+            TileCell2D::new(3),
+        ],
     )
     .unwrap();
     assert!(!different_tiles.matches_tile_data(&data));

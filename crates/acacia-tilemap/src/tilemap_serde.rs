@@ -25,9 +25,9 @@ use acacia_loader::Handle;
 use acacia_node::{NodeComponentDescriptor, NodeComponentRegistry, NodeError};
 use acacia_render2d::serde_helpers::{int_field, parse_asset_id_field};
 
-use crate::tile_data::TileData;
+use crate::tile_data::TileData2D;
 use crate::tilemap::{Projection, Tilemap2D};
-use crate::tileset::Tileset;
+use crate::tileset::Tileset2D;
 
 const SCHEMA_NAME: &str = "Tilemap2D";
 const DESCRIPTOR_KEY: &str = "acacia.render2d.Tilemap2D";
@@ -82,7 +82,7 @@ pub fn register_tilemap_descriptor(registry: &mut NodeComponentRegistry) {
         let projection = parse_projection_field(t)?;
 
         // Resolve handles through the `AssetServer` when present so the
-        // referenced Tileset + TileData (and their transitive deps such as
+        // referenced Tileset2D + TileData2D (and their transitive deps such as
         // the TextureAtlas) start loading. Falling back to bare `Handle::new`
         // when no server is wired preserves test fixtures that hand-populate
         // handles via `set_loaded`. Mirrors the pattern in
@@ -91,19 +91,19 @@ pub fn register_tilemap_descriptor(registry: &mut NodeComponentRegistry) {
             let server_opt = world.get_resource::<acacia_loader::AssetServer>();
             let ts = if tileset_id != AssetId::NIL {
                 match server_opt.as_deref() {
-                    Some(server) => server.load::<Tileset>(tileset_id),
-                    None => Handle::<Tileset>::new(tileset_id),
+                    Some(server) => server.load::<Tileset2D>(tileset_id),
+                    None => Handle::<Tileset2D>::new(tileset_id),
                 }
             } else {
-                Handle::<Tileset>::new(tileset_id)
+                Handle::<Tileset2D>::new(tileset_id)
             };
             let td = if tile_data_id != AssetId::NIL {
                 match server_opt.as_deref() {
-                    Some(server) => server.load::<TileData>(tile_data_id),
-                    None => Handle::<TileData>::new(tile_data_id),
+                    Some(server) => server.load::<TileData2D>(tile_data_id),
+                    None => Handle::<TileData2D>::new(tile_data_id),
                 }
             } else {
-                Handle::<TileData>::new(tile_data_id)
+                Handle::<TileData2D>::new(tile_data_id)
             };
             (ts, td)
         };

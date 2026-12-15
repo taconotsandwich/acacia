@@ -3,14 +3,14 @@
 use glam::UVec2;
 
 #[cfg(any(feature = "physics-2d", feature = "navigation-2d"))]
-use crate::tile_data::TileCell;
+use crate::tile_data::TileCell2D;
 #[cfg(any(feature = "physics-2d", feature = "navigation-2d"))]
-use crate::tileset::{TileCollision, Tileset};
+use crate::tileset::{TileCollision, Tileset2D};
 
 #[cfg(any(feature = "physics-2d", feature = "navigation-2d"))]
 pub(crate) fn build_solid_mask(
-    tiles: &[TileCell],
-    tileset: &Tileset,
+    tiles: &[TileCell2D],
+    tileset: &Tileset2D,
     map_size: UVec2,
     origin: UVec2,
     size: UVec2,

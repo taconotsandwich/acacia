@@ -9,8 +9,8 @@ fn rect(x: i32, y: i32, w: i32, h: i32) -> RectInt {
 
 fn tilemap(bounds: RectInt) -> Tilemap2D {
     Tilemap2D::empty(
-        Handle::<Tileset>::new(AssetId::new()),
-        Handle::<TileData>::new(AssetId::new()),
+        Handle::<Tileset2D>::new(AssetId::new()),
+        Handle::<TileData2D>::new(AssetId::new()),
         bounds,
         0,
         0,
@@ -28,9 +28,9 @@ fn tile_writes_mark_their_local_rows() {
     let mut map = tilemap(rect(-2, 10, 8, 8));
     let observed = map.revision();
 
-    map.set_tile(IVec2::new(-2, 15), TileCell::new(1)).unwrap();
-    map.set_tile(IVec2::new(5, 10), TileCell::new(1)).unwrap();
-    map.set_tile(IVec2::new(0, 15), TileCell::new(2)).unwrap();
+    map.set_tile(IVec2::new(-2, 15), TileCell2D::new(1)).unwrap();
+    map.set_tile(IVec2::new(5, 10), TileCell2D::new(1)).unwrap();
+    map.set_tile(IVec2::new(0, 15), TileCell2D::new(2)).unwrap();
 
     assert_eq!(map.render_rows_since(observed), DirtyInvalidation::Keys(vec![0, 5]));
 }
@@ -40,7 +40,7 @@ fn unchanged_tile_write_marks_no_row() {
     let mut map = tilemap(rect(0, 0, 4, 4));
     let observed = map.revision();
 
-    map.set_tile(IVec2::new(1, 1), TileCell::EMPTY).unwrap();
+    map.set_tile(IVec2::new(1, 1), TileCell2D::EMPTY).unwrap();
 
     assert_eq!(map.render_rows_since(observed), DirtyInvalidation::None);
 }
@@ -51,8 +51,8 @@ fn metadata_changes_leave_the_cells_clean() {
     let observed = map.revision();
 
     map.set_projection(Projection::Isometric);
-    map.set_tileset(Handle::<Tileset>::new(AssetId::new()));
-    map.set_tile_data(Handle::<TileData>::new(AssetId::new()));
+    map.set_tileset(Handle::<Tileset2D>::new(AssetId::new()));
+    map.set_tile_data(Handle::<TileData2D>::new(AssetId::new()));
 
     assert_ne!(map.revision(), observed);
     assert_eq!(map.render_rows_since(observed), DirtyInvalidation::None);
@@ -63,7 +63,7 @@ fn bounds_and_bulk_changes_mark_every_row() {
     let mut map = tilemap(rect(0, 0, 2, 2));
 
     let before_grow = map.revision();
-    map.set_tile(IVec2::new(-1, 0), TileCell::new(1)).unwrap();
+    map.set_tile(IVec2::new(-1, 0), TileCell2D::new(1)).unwrap();
     assert_eq!(map.render_rows_since(before_grow), DirtyInvalidation::All);
 
     let before_resize = map.revision();
@@ -75,11 +75,11 @@ fn bounds_and_bulk_changes_mark_every_row() {
     assert_eq!(map.render_rows_since(before_compress), DirtyInvalidation::All);
 
     let before_apply = map.revision();
-    map.apply_tile_data(&TileData::new(rect(0, 0, 1, 1), vec![TileCell::new(0)]).unwrap());
+    map.apply_tile_data(&TileData2D::new(rect(0, 0, 1, 1), vec![TileCell2D::new(0)]).unwrap());
     assert_eq!(map.render_rows_since(before_apply), DirtyInvalidation::All);
 
     let before_frame = map.revision();
-    map.set_tile_data_frame(Handle::<TileData>::new(AssetId::new()));
+    map.set_tile_data_frame(Handle::<TileData2D>::new(AssetId::new()));
     assert_eq!(map.render_rows_since(before_frame), DirtyInvalidation::All);
 }
 
@@ -88,8 +88,8 @@ fn edits_keep_the_row_history_and_clones_start_their_own() {
     let mut map = tilemap(rect(0, 0, 2, 2));
     let history = map.render_history();
 
-    map.set_tile(IVec2::new(1, 1), TileCell::new(1)).unwrap();
-    map.set_tile(IVec2::new(4, 4), TileCell::new(2)).unwrap();
+    map.set_tile(IVec2::new(1, 1), TileCell2D::new(1)).unwrap();
+    map.set_tile(IVec2::new(4, 4), TileCell2D::new(2)).unwrap();
     map.set_projection(Projection::Isometric);
     assert_eq!(map.render_history(), history);
 

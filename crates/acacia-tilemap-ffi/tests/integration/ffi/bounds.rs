@@ -11,7 +11,7 @@ fn set_tile_outside_the_bounds_grows_them() {
     let mut world = setup_world();
     enter_world(&mut world, |_| {
         let tileset = loaded_tileset_handle(UVec2::new(16, 16), vec![solid_def(), open_def()]);
-        let entity = spawn_tilemap(tileset, UVec2::ONE, vec![TileCell::new(1)]);
+        let entity = spawn_tilemap(tileset, UVec2::ONE, vec![TileCell2D::new(1)]);
 
         assert_eq!(acacia_tilemap_set_tile(entity, -2, 3, 0), StatusCode::Ok);
 
@@ -32,7 +32,7 @@ fn growth_past_i32_is_refused_and_leaves_the_bounds_alone() {
     let mut world = setup_world();
     enter_world(&mut world, |_| {
         let tileset = loaded_tileset_handle(UVec2::new(16, 16), vec![open_def()]);
-        let entity = spawn_tilemap(tileset, UVec2::new(2, 2), vec![TileCell::EMPTY; 4]);
+        let entity = spawn_tilemap(tileset, UVec2::new(2, 2), vec![TileCell2D::EMPTY; 4]);
 
         assert_eq!(
             acacia_tilemap_set_tile(entity, i32::MAX, 0, 0),
@@ -55,7 +55,12 @@ fn resize_bounds_keeps_the_overlap_and_drops_the_rest() {
         let entity = spawn_tilemap(
             tileset,
             UVec2::new(2, 2),
-            vec![TileCell::new(0), TileCell::EMPTY, TileCell::EMPTY, TileCell::new(0)],
+            vec![
+                TileCell2D::new(0),
+                TileCell2D::EMPTY,
+                TileCell2D::EMPTY,
+                TileCell2D::new(0),
+            ],
         );
 
         assert_eq!(acacia_tilemap_resize_bounds(entity, 1, 1, 2, 3), StatusCode::Ok);
@@ -77,7 +82,7 @@ fn resize_bounds_rejects_bounds_it_cannot_hold() {
     let mut world = setup_world();
     enter_world(&mut world, |_| {
         let tileset = loaded_tileset_handle(UVec2::new(16, 16), vec![open_def()]);
-        let entity = spawn_tilemap(tileset, UVec2::ONE, vec![TileCell::new(0)]);
+        let entity = spawn_tilemap(tileset, UVec2::ONE, vec![TileCell2D::new(0)]);
 
         for (x, y, width, height) in [(0, 0, -1, 1), (0, 0, 1, -1), (i32::MAX, 0, 1, 1)] {
             assert_eq!(
@@ -109,7 +114,7 @@ fn deferred_growth_and_resize_land_at_the_flush() {
     let mut world = setup_world();
     enter_world(&mut world, |scope| {
         let tileset = loaded_tileset_handle(UVec2::new(16, 16), vec![open_def()]);
-        let entity = spawn_tilemap(tileset, UVec2::ONE, vec![TileCell::new(0)]);
+        let entity = spawn_tilemap(tileset, UVec2::ONE, vec![TileCell2D::new(0)]);
         let e = acacia_core::Entity::from(entity);
 
         enter_deferred();
@@ -132,8 +137,8 @@ fn deferred_growth_and_resize_land_at_the_flush() {
         scope.with_mut(|world| {
             let live = world.get_component::<Tilemap2D>(e).expect("tilemap present");
             assert_eq!(live.cell_bounds(), rect(2, 0, 2, 1));
-            assert_eq!(live.get_tile(IVec2::new(3, 0)), TileCell::new(0));
-            assert_eq!(live.get_tile(IVec2::new(0, 0)), TileCell::EMPTY);
+            assert_eq!(live.get_tile(IVec2::new(3, 0)), TileCell2D::new(0));
+            assert_eq!(live.get_tile(IVec2::new(0, 0)), TileCell2D::EMPTY);
             drop(live);
         });
     })
@@ -146,7 +151,7 @@ fn compress_bounds_shrinks_to_the_tiles_now_and_at_the_flush() {
     let mut world = setup_world();
     enter_world(&mut world, |scope| {
         let tileset = loaded_tileset_handle(UVec2::new(16, 16), vec![open_def()]);
-        let entity = spawn_tilemap(tileset, UVec2::new(3, 3), vec![TileCell::EMPTY; 9]);
+        let entity = spawn_tilemap(tileset, UVec2::new(3, 3), vec![TileCell2D::EMPTY; 9]);
         let e = acacia_core::Entity::from(entity);
         assert_eq!(acacia_tilemap_set_tile(entity, 1, 2, 0), StatusCode::Ok);
 
@@ -174,7 +179,7 @@ fn compress_bounds_shrinks_to_the_tiles_now_and_at_the_flush() {
         scope.with_mut(|world| {
             let live = world.get_component::<Tilemap2D>(e).expect("tilemap present");
             assert_eq!(live.cell_bounds(), rect(-1, 2, 1, 1));
-            assert_eq!(live.get_tile(IVec2::new(-1, 2)), TileCell::new(0));
+            assert_eq!(live.get_tile(IVec2::new(-1, 2)), TileCell2D::new(0));
             drop(live);
         });
     })

@@ -1,6 +1,6 @@
-//! Tileset asset types.
+//! Tileset2D asset types.
 //!
-//! A [`Tileset`] is a runtime asset that references a packed `TextureAtlas`
+//! A [`Tileset2D`] is a runtime asset that references a packed `TextureAtlas`
 //! and carries per-tile definitions: a UV rect within the atlas, an optional
 //! collision shape, a free-form properties table, and an optional animation
 //! frame list. The on-disk counterpart
@@ -27,7 +27,7 @@ use serde::Serialize;
 // Runtime types (no serde — these hold Handle<T>)
 // ---------------------------------------------------------------------------
 
-/// Per-tile collision shape baked into a [`Tileset`].
+/// Per-tile collision shape baked into a [`Tileset2D`].
 ///
 /// `Full` covers the entire tile cell with the tile's grid AABB. `Shape`
 /// carries an arbitrary convex polygon in tile-local pixel coordinates
@@ -53,9 +53,9 @@ pub enum TileNavigationShape {
     Polygons(Vec<Vec<Vec2>>),
 }
 
-/// Per-tile definition within a [`Tileset`].
+/// Per-tile definition within a [`Tileset2D`].
 #[derive(Debug, Clone)]
-pub struct TileDef {
+pub struct TileDef2D {
     /// UV rect within the atlas, in pixel coordinates.
     pub sprite_rect: Aabb2D,
     /// Anchor point in pixels from the sprite rect's top-left corner
@@ -77,7 +77,7 @@ pub struct TileDef {
     pub animation: Vec<TileAnimationFrame>,
 }
 
-impl TileDef {
+impl TileDef2D {
     /// Minimal tile definition: just a UV rect, no collision, no properties,
     /// no animation. Intended for tests and code that builds tilesets
     /// directly.
@@ -94,24 +94,24 @@ impl TileDef {
 }
 
 /// Runtime tileset asset: handle to the packed atlas, tile grid size in
-/// pixels, and a list of [`TileDef`] entries indexed by tile id.
+/// pixels, and a list of [`TileDef2D`] entries indexed by tile id.
 #[derive(Debug, Clone)]
-pub struct Tileset {
+pub struct Tileset2D {
     pub atlas: Handle<TextureAtlas>,
     pub tile_size: UVec2,
-    pub tiles: Vec<TileDef>,
+    pub tiles: Vec<TileDef2D>,
 }
 
-impl Tileset {
+impl Tileset2D {
     /// Look up a tile definition by id. Returns `None` if the id is out of
     /// range.
-    pub fn tile(&self, id: u32) -> Option<&TileDef> {
+    pub fn tile(&self, id: u32) -> Option<&TileDef2D> {
         self.tiles.get(id as usize)
     }
 }
 
-impl Resource for Tileset {}
-impl Asset for Tileset {
+impl Resource for Tileset2D {}
+impl Asset for Tileset2D {
     const TYPE_NAME: &'static str = "acacia.tilemap.tileset";
 }
 
@@ -151,7 +151,7 @@ pub enum StoredTileNavigation {
 }
 
 /// One frame of a tile animation: the tile of the same tileset whose image
-/// the frame draws, and for how long. Plain data, so [`TileDef::animation`]
+/// the frame draws, and for how long. Plain data, so [`TileDef2D::animation`]
 /// and [`StoredTileDef::animation`] share it.
 #[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
 #[cfg_attr(any(feature = "authoring", test), derive(Serialize))]
@@ -163,26 +163,26 @@ pub struct TileAnimationFrame {
     pub duration_secs: f32,
 }
 
-/// On-disk representation of a [`TileDef`].
+/// On-disk representation of a [`TileDef2D`].
 #[derive(Debug, Clone, Deserialize)]
 #[cfg_attr(any(feature = "authoring", test), derive(Serialize))]
 #[serde(deny_unknown_fields)]
 pub struct StoredTileDef {
     pub sprite_rect: Aabb2D,
     /// Anchor pixel from the sprite rect's top-left (+Y down); see
-    /// [`TileDef::anchor`]. `None` means centred.
+    /// [`TileDef2D::anchor`]. `None` means centred.
     pub anchor: Option<[f32; 2]>,
     pub collision: Option<StoredTileCollision>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub navigation: Option<StoredTileNavigation>,
     pub properties: HashMap<String, acacia_binary::Value>,
-    /// See [`TileDef::animation`]. Omitted when empty, so static tiles keep
+    /// See [`TileDef2D::animation`]. Omitted when empty, so static tiles keep
     /// their existing encoding.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub animation: Vec<TileAnimationFrame>,
 }
 
-/// On-disk representation of a [`Tileset`].
+/// On-disk representation of a [`Tileset2D`].
 #[derive(Debug, Clone, Deserialize)]
 #[cfg_attr(any(feature = "authoring", test), derive(Serialize))]
 #[serde(deny_unknown_fields)]

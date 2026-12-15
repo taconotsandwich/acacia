@@ -9,9 +9,9 @@ use glam::{IVec2, UVec2, Vec2};
 
 use super::{TilemapColliderChild, TilemapColliderState};
 use crate::{
-    TileCell,
+    TileCell2D,
     tilemap::Tilemap2D,
-    tileset::{TileCollision, TileDef, Tileset},
+    tileset::{TileCollision, TileDef2D, Tileset2D},
 };
 
 pub(super) fn setup_world() -> World {
@@ -28,7 +28,7 @@ pub(super) fn setup_world() -> World {
     world
 }
 
-pub(super) fn loaded_tileset(tile_size: UVec2, defs: Vec<TileDef>) -> (Handle<Tileset>, AssetId) {
+pub(super) fn loaded_tileset(tile_size: UVec2, defs: Vec<TileDef2D>) -> (Handle<Tileset2D>, AssetId) {
     let atlas_id = AssetId::new();
     let atlas_handle = Handle::<TextureAtlas>::new(atlas_id);
     atlas_handle.set_loading();
@@ -39,9 +39,9 @@ pub(super) fn loaded_tileset(tile_size: UVec2, defs: Vec<TileDef>) -> (Handle<Ti
     });
 
     let id = AssetId::new();
-    let handle = Handle::<Tileset>::new(id);
+    let handle = Handle::<Tileset2D>::new(id);
     handle.set_loading();
-    handle.set_loaded(Tileset {
+    handle.set_loaded(Tileset2D {
         atlas: atlas_handle,
         tile_size,
         tiles: defs,
@@ -49,8 +49,8 @@ pub(super) fn loaded_tileset(tile_size: UVec2, defs: Vec<TileDef>) -> (Handle<Ti
     (handle, id)
 }
 
-pub(super) fn def_full() -> TileDef {
-    TileDef {
+pub(super) fn def_full() -> TileDef2D {
+    TileDef2D {
         sprite_rect: Aabb2D::new(Vec2::ZERO, Vec2::splat(16.0)),
         anchor: None,
         collision: Some(TileCollision::Full),
@@ -60,8 +60,8 @@ pub(super) fn def_full() -> TileDef {
     }
 }
 
-pub(super) fn def_shape(points: Vec<Vec2>) -> TileDef {
-    TileDef {
+pub(super) fn def_shape(points: Vec<Vec2>) -> TileDef2D {
+    TileDef2D {
         sprite_rect: Aabb2D::new(Vec2::ZERO, Vec2::splat(16.0)),
         anchor: None,
         collision: Some(TileCollision::Shape(points)),
@@ -71,8 +71,8 @@ pub(super) fn def_shape(points: Vec<Vec2>) -> TileDef {
     }
 }
 
-pub(super) fn def_no_collision() -> TileDef {
-    TileDef::from_rect(Aabb2D::new(Vec2::ZERO, Vec2::splat(16.0)))
+pub(super) fn def_no_collision() -> TileDef2D {
+    TileDef2D::from_rect(Aabb2D::new(Vec2::ZERO, Vec2::splat(16.0)))
 }
 
 pub(super) fn make_static_body() -> Rigidbody2D {
@@ -82,16 +82,21 @@ pub(super) fn make_static_body() -> Rigidbody2D {
     }
 }
 
-pub(super) fn spawn_tilemap(world: &mut World, tiles: Vec<TileCell>, size: UVec2, tileset: Handle<Tileset>) -> Entity {
+pub(super) fn spawn_tilemap(
+    world: &mut World,
+    tiles: Vec<TileCell2D>,
+    size: UVec2,
+    tileset: Handle<Tileset2D>,
+) -> Entity {
     spawn_tilemap_in(world, tilemap_at_origin(size, tiles, tileset))
 }
 
 /// Tilemap over `size` cells from cell `(0, 0)`.
-pub(super) fn tilemap_at_origin(size: UVec2, tiles: Vec<TileCell>, tileset: Handle<Tileset>) -> Tilemap2D {
+pub(super) fn tilemap_at_origin(size: UVec2, tiles: Vec<TileCell2D>, tileset: Handle<Tileset2D>) -> Tilemap2D {
     tilemap_in(RectInt::new(IVec2::ZERO, size.as_ivec2()), tiles, tileset)
 }
 
-pub(super) fn tilemap_in(bounds: RectInt, tiles: Vec<TileCell>, tileset: Handle<Tileset>) -> Tilemap2D {
+pub(super) fn tilemap_in(bounds: RectInt, tiles: Vec<TileCell2D>, tileset: Handle<Tileset2D>) -> Tilemap2D {
     Tilemap2D::with_tiles(tileset, Handle::new(AssetId::new()), bounds, 0, 0, tiles).expect("one cell per bounds cell")
 }
 

@@ -24,7 +24,7 @@ pub fn spawn_tilemap_node(
     );
     let tilemap = acacia_tilemap::Tilemap2D::empty(
         loaded_tileset_2d(glam::UVec2::splat(16)),
-        Handle::<acacia_tilemap::TileData>::new(AssetId::new()),
+        Handle::<acacia_tilemap::TileData2D>::new(AssetId::new()),
         acacia_core::RectInt::new(glam::IVec2::ZERO, size.as_ivec2()),
         sort_layer,
         sort_order,
@@ -44,7 +44,7 @@ pub fn occupy_tile(r: &mut ViewportRenderer, entity: Entity, x: i32, y: i32) {
         .get_component_mut::<acacia_tilemap::Tilemap2D>(entity)
         .expect("entity has a Tilemap component");
     tilemap
-        .set_tile(glam::IVec2::new(x, y), acacia_tilemap::TileCell::new(0))
+        .set_tile(glam::IVec2::new(x, y), acacia_tilemap::TileCell2D::new(0))
         .expect("the cell bounds grow to hold the tile");
 }
 

@@ -5,18 +5,18 @@ use acacia_loader::Handle;
 use acacia_render2d::TextureAtlas;
 use glam::{IVec2, UVec2, Vec2};
 
-use crate::tile_data::{TileCell, TileData};
-use crate::tileset::{TileCollision, TileDef};
+use crate::tile_data::{TileCell2D, TileData2D};
+use crate::tileset::{TileCollision, TileDef2D};
 
 use super::*;
 
-fn loaded_tileset(collision: Option<TileCollision>) -> Handle<Tileset> {
+fn loaded_tileset(collision: Option<TileCollision>) -> Handle<Tileset2D> {
     let handle = Handle::new(AssetId::new());
     handle.set_loading();
-    handle.set_loaded(Tileset {
+    handle.set_loaded(Tileset2D {
         atlas: Handle::<TextureAtlas>::new(AssetId::new()),
         tile_size: UVec2::splat(16),
-        tiles: vec![TileDef {
+        tiles: vec![TileDef2D {
             sprite_rect: Aabb2D::new(Vec2::ZERO, Vec2::splat(16.0)),
             anchor: None,
             collision,
@@ -28,14 +28,14 @@ fn loaded_tileset(collision: Option<TileCollision>) -> Handle<Tileset> {
     handle
 }
 
-fn tilemap(tileset: Handle<Tileset>) -> Tilemap2D {
+fn tilemap(tileset: Handle<Tileset2D>) -> Tilemap2D {
     Tilemap2D::with_tiles(
         tileset,
-        Handle::<TileData>::new(AssetId::new()),
+        Handle::<TileData2D>::new(AssetId::new()),
         RectInt::new(IVec2::ZERO, IVec2::ONE),
         0,
         0,
-        vec![TileCell::new(0)],
+        vec![TileCell2D::new(0)],
     )
     .unwrap()
 }
@@ -72,10 +72,10 @@ fn tileset_reload_changes_asset_generation_identity() {
         100.0,
     );
 
-    assert!(handle.reload_with(Tileset {
+    assert!(handle.reload_with(Tileset2D {
         atlas: Handle::<TextureAtlas>::new(AssetId::new()),
         tile_size: UVec2::splat(16),
-        tiles: vec![TileDef::from_rect(Aabb2D::new(Vec2::ZERO, Vec2::splat(16.0),))],
+        tiles: vec![TileDef2D::from_rect(Aabb2D::new(Vec2::ZERO, Vec2::splat(16.0),))],
     }));
     let reloaded = handle.get().unwrap();
 
