@@ -128,9 +128,9 @@ impl LinkedEditors for AimedEditors {
         let result = self.linked.call(operation, arguments)?;
         if operation == "drawTool" {
             let shapes: Vec<ToolShape> = serde_json::from_value(result.clone()).map_err(|error| {
-                acacia_editor_rs::LinkedEditorError::Session(acacia_editor_rs::EditorSessionError::DecodeArguments(
-                    error,
-                ))
+                acacia_editor_rs::LinkedEditorError::EditorSession(
+                    acacia_editor_rs::EditorSessionError::DecodeArguments(error),
+                )
             })?;
             let mut lines = Vec::new();
             for shape in &shapes {

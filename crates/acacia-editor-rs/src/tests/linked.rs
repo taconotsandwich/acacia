@@ -97,7 +97,7 @@ fn a_malformed_window_state_leaves_the_linked_session_stopped() {
     assert!(
         matches!(
             error,
-            LinkedEditorError::Session(EditorSessionError::SavedWindow(SavedWindowError::DecodeState(_)))
+            LinkedEditorError::EditorSession(EditorSessionError::SavedWindow(SavedWindowError::DecodeState(_)))
         ),
         "{error}"
     );

@@ -37,7 +37,7 @@ pub enum EditorContextError {
     MissingCommandQuery,
     MissingWindowId,
     CommandNotExecutable { id: String },
-    CommandCallbackFailed { id: String, detail: String },
+    CommandCallback { id: String, detail: String },
     EncodeResponse(serde_json::Error),
     WindowSessionUnavailable,
     WindowRetired,
@@ -55,7 +55,7 @@ impl fmt::Display for EditorContextError {
             Self::MissingCommandQuery => f.write_str("Missing command query"),
             Self::MissingWindowId => f.write_str("Missing window id"),
             Self::CommandNotExecutable { id } => write!(f, "No executable Rust command handler for '{id}'"),
-            Self::CommandCallbackFailed { id, detail } => write!(f, "Rust command '{id}' failed: {detail}"),
+            Self::CommandCallback { id, detail } => write!(f, "Rust command '{id}' failed: {detail}"),
             Self::EncodeResponse(error) => fmt::Display::fmt(error, f),
             Self::WindowSessionUnavailable => f.write_str("The Rust window session is unavailable"),
             Self::WindowRetired => f.write_str("The Rust editor window has retired"),
@@ -75,7 +75,7 @@ impl std::error::Error for EditorContextError {
             | Self::MissingCommandQuery
             | Self::MissingWindowId
             | Self::CommandNotExecutable { .. }
-            | Self::CommandCallbackFailed { .. }
+            | Self::CommandCallback { .. }
             | Self::WindowSessionUnavailable
             | Self::WindowRetired => None,
         }

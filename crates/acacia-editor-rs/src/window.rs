@@ -23,7 +23,7 @@ pub use acacia_script_manifest::editor::{EditorWindowDeclaration, EditorWindowIn
 /// Why a window handle, property, registry, or open operation failed.
 #[derive(Debug)]
 pub enum EditorWindowError {
-    Context(EditorContextError),
+    EditorContext(EditorContextError),
     SessionUnavailable,
     SessionRetiring,
     Retired,
@@ -40,7 +40,7 @@ pub enum EditorWindowError {
 impl fmt::Display for EditorWindowError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Context(error) => fmt::Display::fmt(error, f),
+            Self::EditorContext(error) => fmt::Display::fmt(error, f),
             Self::SessionUnavailable => f.write_str("The Rust window session is unavailable"),
             Self::SessionRetiring => f.write_str("The Rust window session is retiring"),
             Self::Retired => f.write_str("The Rust editor window has retired"),
@@ -59,7 +59,7 @@ impl fmt::Display for EditorWindowError {
 impl std::error::Error for EditorWindowError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
-            Self::Context(error) => Some(error),
+            Self::EditorContext(error) => Some(error),
             Self::InvalidDeclaration(error) => Some(error),
             Self::Open(error) => Some(error),
             Self::SessionUnavailable
@@ -77,7 +77,7 @@ impl std::error::Error for EditorWindowError {
 
 impl From<EditorContextError> for EditorWindowError {
     fn from(error: EditorContextError) -> Self {
-        Self::Context(error)
+        Self::EditorContext(error)
     }
 }
 
@@ -295,25 +295,23 @@ impl<T: EditorWindow> WindowInstance for Instance<T> {
                 });
             }
         };
-        result.map_err(crate::EditorSessionError::CallbackFailed)
+        result.map_err(crate::EditorSessionError::Callback)
     }
     fn asset_opened(&mut self, asset: &str, path: &str) -> Result<(), crate::EditorSessionError> {
         self.value
             .on_asset_opened(self.gui.window(), asset, path)
-            .map_err(crate::EditorSessionError::CallbackFailed)
+            .map_err(crate::EditorSessionError::Callback)
     }
     fn action(&mut self, action: UiActionEvent<'_>) -> Result<(), String> {
         self.gui.dispatch(&mut self.value, action)
     }
     fn capture(&mut self) -> Result<Vec<u8>, crate::EditorSessionError> {
-        self.value
-            .capture_fields()
-            .map_err(crate::EditorSessionError::CallbackFailed)
+        self.value.capture_fields().map_err(crate::EditorSessionError::Callback)
     }
     fn restore(&mut self, value: &[u8]) -> Result<(), crate::EditorSessionError> {
         self.value
             .restore_fields(value)
-            .map_err(crate::EditorSessionError::CallbackFailed)
+            .map_err(crate::EditorSessionError::Callback)
     }
     fn close_message(&self) -> String {
         self.value.save_changes_message()
@@ -398,7 +396,7 @@ impl EditorWindowRegistry {
 pub(crate) fn dispatch(route: &str, arguments: &Value) -> Option<Result<Value, EditorContextError>> {
     use acacia_editor_protocol::routes::api;
     let map_window = |error: EditorWindowError| match error {
-        EditorWindowError::Context(error) => error,
+        EditorWindowError::EditorContext(error) => error,
         EditorWindowError::SessionUnavailable | EditorWindowError::SessionRetiring => {
             EditorContextError::WindowSessionUnavailable
         }

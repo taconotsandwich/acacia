@@ -6,14 +6,14 @@ use crate::EditorGuiError;
 /// Why an [`InspectorGui`] operation failed.
 #[derive(Debug)]
 pub enum InspectorGuiError {
-    Gui(EditorGuiError),
+    EditorGui(EditorGuiError),
     DefaultFieldsAlreadyAdded,
 }
 
 impl fmt::Display for InspectorGuiError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Gui(error) => fmt::Display::fmt(error, f),
+            Self::EditorGui(error) => fmt::Display::fmt(error, f),
             Self::DefaultFieldsAlreadyAdded => {
                 f.write_str("The default fields were already added to this inspector GUI")
             }
@@ -24,7 +24,7 @@ impl fmt::Display for InspectorGuiError {
 impl std::error::Error for InspectorGuiError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
-            Self::Gui(error) => Some(error),
+            Self::EditorGui(error) => Some(error),
             Self::DefaultFieldsAlreadyAdded => None,
         }
     }
@@ -32,7 +32,7 @@ impl std::error::Error for InspectorGuiError {
 
 impl From<EditorGuiError> for InspectorGuiError {
     fn from(error: EditorGuiError) -> Self {
-        Self::Gui(error)
+        Self::EditorGui(error)
     }
 }
 

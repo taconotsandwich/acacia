@@ -105,7 +105,7 @@ fn a_provider_answers_each_operation_in_the_host_s_terms() {
     assert_eq!(session.call("assetPreviewRelease", &request).unwrap(), Value::Null);
     assert!(matches!(
         session.call("assetPreviewPoll", &request),
-        Err(crate::EditorSessionError::CallbackFailed(error)) if error.to_string() == "Nothing is open for 7"
+        Err(crate::EditorSessionError::Callback(error)) if error.to_string() == "Nothing is open for 7"
     ));
     assert!(session.shutdown().is_empty());
 }
@@ -115,7 +115,7 @@ fn a_failing_provider_answers_an_error_and_keeps_working() {
     let session = session();
     assert!(matches!(
         session.call("assetPreviewOpen", &open("fails")),
-        Err(crate::EditorSessionError::CallbackFailed(error)) if error.to_string() == "no decoder"
+        Err(crate::EditorSessionError::Callback(error)) if error.to_string() == "no decoder"
     ));
     assert!(matches!(
         session.call("assetPreviewOpen", &open("panics")),

@@ -7,14 +7,14 @@ use serde_json::json;
 /// Why an [`EditorLighting`] bake or cancel request failed.
 #[derive(Debug)]
 pub enum EditorLightingError {
-    Context(EditorContextError),
+    EditorContext(EditorContextError),
     MissingJobId,
 }
 
 impl fmt::Display for EditorLightingError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Context(error) => fmt::Display::fmt(error, f),
+            Self::EditorContext(error) => fmt::Display::fmt(error, f),
             Self::MissingJobId => f.write_str("Lighting bake did not return a job id."),
         }
     }
@@ -23,7 +23,7 @@ impl fmt::Display for EditorLightingError {
 impl std::error::Error for EditorLightingError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
-            Self::Context(error) => Some(error),
+            Self::EditorContext(error) => Some(error),
             Self::MissingJobId => None,
         }
     }
@@ -31,7 +31,7 @@ impl std::error::Error for EditorLightingError {
 
 impl From<EditorContextError> for EditorLightingError {
     fn from(error: EditorContextError) -> Self {
-        Self::Context(error)
+        Self::EditorContext(error)
     }
 }
 

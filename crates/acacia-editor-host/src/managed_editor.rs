@@ -114,7 +114,7 @@ pub enum ManagedEditorLoadError {
     #[error(transparent)]
     LinkedEditor(#[from] acacia_editor_rs::LinkedEditorError),
     #[error(transparent)]
-    RustEditorImage(#[from] acacia_editor_rs::EditorImageError),
+    EditorImage(#[from] acacia_editor_rs::EditorImageError),
     #[error(transparent)]
     RustEditorCall(#[from] RustEditorCallError),
     #[error("The Rust editor image does not match its declaration artifact")]

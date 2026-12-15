@@ -26,7 +26,7 @@ pub enum PanelError {
     EditorContext(EditorContextError),
     UiPresentation(UiPresentationError),
     ActionDecode(AbiDecodeError),
-    Curve(CurveEditorError),
+    CurveEditor(CurveEditorError),
     CurvePresent(CurvePresentError),
     MissingElement { id: String },
     InvalidFieldValue { value: String, expected: String },
@@ -77,7 +77,7 @@ impl From<AbiDecodeError> for PanelError {
 
 impl From<CurveEditorError> for PanelError {
     fn from(error: CurveEditorError) -> Self {
-        Self::Curve(error)
+        Self::CurveEditor(error)
     }
 }
 
@@ -97,7 +97,7 @@ impl fmt::Display for PanelError {
             Self::EditorContext(error) => write!(f, "{error}"),
             Self::UiPresentation(error) => write!(f, "{error}"),
             Self::ActionDecode(error) => write!(f, "{error}"),
-            Self::Curve(error) => write!(f, "{error}"),
+            Self::CurveEditor(error) => write!(f, "{error}"),
             Self::CurvePresent(error) => write!(f, "{error}"),
             Self::MissingElement { id } => write!(f, "The panel document has no element '{id}'"),
             Self::InvalidInput(message) => write!(f, "{message}"),
@@ -116,7 +116,7 @@ impl std::error::Error for PanelError {
             Self::EditorContext(error) => Some(error),
             Self::UiPresentation(error) => Some(error),
             Self::ActionDecode(error) => Some(error),
-            Self::Curve(error) => Some(error),
+            Self::CurveEditor(error) => Some(error),
             Self::CurvePresent(error) => Some(error),
             _ => None,
         }

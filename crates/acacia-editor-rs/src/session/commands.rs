@@ -70,7 +70,7 @@ pub(super) fn execute(plugins: &PluginScope, context: &Value) -> Result<Value, E
         context.clone()
     };
     invoke_callback(plugins, "command", "", id, &arguments.to_string()).map_err(|detail| {
-        EditorSessionError::CommandCallbackFailed {
+        EditorSessionError::CommandCallback {
             id: id.to_owned(),
             detail,
         }
@@ -95,8 +95,8 @@ pub(crate) fn dispatch(
             .map_err(|error| match error {
                 EditorSessionError::MissingArgument { .. } => crate::EditorContextError::MissingCommandId,
                 EditorSessionError::MissingHandler { id, .. } => crate::EditorContextError::CommandNotExecutable { id },
-                EditorSessionError::CommandCallbackFailed { id, detail } => {
-                    crate::EditorContextError::CommandCallbackFailed { id, detail }
+                EditorSessionError::CommandCallback { id, detail } => {
+                    crate::EditorContextError::CommandCallback { id, detail }
                 }
                 other => crate::EditorContextError::HostRejected(other.to_string()),
             }),

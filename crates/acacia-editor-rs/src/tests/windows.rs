@@ -249,7 +249,7 @@ fn unsaved_close_has_instance_request_tokens_and_failed_save_preserves_the_windo
     answer["decision"] = json!("save");
     assert!(matches!(
         session.call("windowCompleteClose", &answer),
-        Err(crate::EditorSessionError::CallbackFailed(error)) if error.to_string() == "fixture save failed"
+        Err(crate::EditorSessionError::Callback(error)) if error.to_string() == "fixture save failed"
     ));
     assert_eq!(snapshot(&session)["closePrompts"], json!([]));
     assert!(snapshot(&session)["open"].get("test.palette").is_some());
@@ -306,11 +306,11 @@ fn closing_on_enable_skips_gui_and_failed_gui_disables_the_instance() {
     assert!(snapshot(&session)["open"].as_object().unwrap().is_empty());
     assert!(matches!(
         session.call("windowOpen", &json!("test.broken")),
-        Err(crate::EditorSessionError::WindowOpenFailed { id, source })
+        Err(crate::EditorSessionError::WindowOpen { id, source })
             if id == "test.broken"
                 && matches!(
                     source.as_ref(),
-                    crate::EditorSessionError::CallbackFailed(error)
+                    crate::EditorSessionError::Callback(error)
                         if error.to_string() == "fixture GUI failed"
                 )
     ));

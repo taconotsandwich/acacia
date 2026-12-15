@@ -55,7 +55,9 @@ impl LinkedEditors for LinkedEditorSession {
     /// calls back into the editor can re-enter.
     fn call(&self, operation: &str, arguments: &Value) -> Result<Value, LinkedEditorError> {
         let session = self.session.borrow().clone().ok_or(LinkedEditorError::NotRunning)?;
-        session.call(operation, arguments).map_err(LinkedEditorError::Session)
+        session
+            .call(operation, arguments)
+            .map_err(LinkedEditorError::EditorSession)
     }
 
     fn package_asset(&self, plugins: &BTreeSet<String>, uri: &str) -> Result<&'static [u8], PackageAssetError> {

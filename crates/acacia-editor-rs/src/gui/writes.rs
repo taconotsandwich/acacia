@@ -48,7 +48,7 @@ impl UiPresentation {
             }))
         })? {
             Some(UiCommandResultValueData::State(state)) => Ok(state),
-            _ => Err(UiPresentationError::StateResolutionFailed),
+            _ => Err(UiPresentationError::UnresolvedState),
         }
     }
 

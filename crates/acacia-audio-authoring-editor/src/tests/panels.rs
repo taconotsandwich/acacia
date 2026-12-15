@@ -100,7 +100,7 @@ fn remove_takes_away_an_automation_added_while_the_list_could_not_show() {
     assert!(matches!(
         added,
         Err(acacia_audio_session_editor::document::PanelError::UiPresentation(
-            acacia_editor_rs::UiPresentationError::Context(
+            acacia_editor_rs::UiPresentationError::EditorContext(
                 acacia_editor_rs::EditorContextError::HostRejected(ref message)
             )
         )) if message == "The presentation cannot show 'sync-automation-list'"

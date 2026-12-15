@@ -11,7 +11,7 @@ use acacia_editor_rs::{EditorGui, UiPresentationError};
 /// Failure when writing live view bindings to an editor window's presentation.
 #[derive(Debug)]
 pub enum PresentError {
-    Presentation(UiPresentationError),
+    UiPresentation(UiPresentationError),
     SetBinding {
         binding: &'static str,
         source: UiPresentationError,
@@ -21,7 +21,7 @@ pub enum PresentError {
 impl fmt::Display for PresentError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Presentation(source) => write!(f, "{source}"),
+            Self::UiPresentation(source) => write!(f, "{source}"),
             Self::SetBinding { source, .. } => write!(f, "{source}"),
         }
     }
@@ -30,7 +30,7 @@ impl fmt::Display for PresentError {
 impl std::error::Error for PresentError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
-            Self::Presentation(source) => Some(source),
+            Self::UiPresentation(source) => Some(source),
             Self::SetBinding { source, .. } => Some(source),
         }
     }
@@ -105,11 +105,11 @@ impl Shown {
     ) -> Result<(), PresentError> {
         let Some(ui) = gui
             .presentation()
-            .map_err(|error| PresentError::Presentation(error.into()))?
+            .map_err(|error| PresentError::UiPresentation(error.into()))?
         else {
             return Ok(());
         };
-        let Some(document) = ui.document_instance().map_err(PresentError::Presentation)? else {
+        let Some(document) = ui.document_instance().map_err(PresentError::UiPresentation)? else {
             return Ok(());
         };
         if self.document != Some(document) {

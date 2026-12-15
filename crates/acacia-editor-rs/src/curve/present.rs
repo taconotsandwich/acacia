@@ -8,14 +8,14 @@ use std::{fmt, rc::Rc};
 /// Why presenting a [`CurveEditor`] to its UI document failed.
 #[derive(Debug)]
 pub enum CurvePresentError {
-    Presentation(UiPresentationError),
+    UiPresentation(UiPresentationError),
     MissingElement { id: String },
 }
 
 impl fmt::Display for CurvePresentError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Presentation(error) => fmt::Display::fmt(error, f),
+            Self::UiPresentation(error) => fmt::Display::fmt(error, f),
             Self::MissingElement { id } => write!(f, "The curve document has no element '{id}'"),
         }
     }
@@ -24,7 +24,7 @@ impl fmt::Display for CurvePresentError {
 impl std::error::Error for CurvePresentError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
-            Self::Presentation(error) => Some(error),
+            Self::UiPresentation(error) => Some(error),
             Self::MissingElement { .. } => None,
         }
     }
@@ -32,7 +32,7 @@ impl std::error::Error for CurvePresentError {
 
 impl From<UiPresentationError> for CurvePresentError {
     fn from(error: UiPresentationError) -> Self {
-        Self::Presentation(error)
+        Self::UiPresentation(error)
     }
 }
 

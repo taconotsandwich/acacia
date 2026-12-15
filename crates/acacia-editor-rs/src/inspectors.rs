@@ -25,7 +25,7 @@ pub use target::{InspectorTarget, InspectorTargetError, ValidationResult};
 pub enum InspectorFieldError {
     MissingAttributeArgument { name: String },
     DecodeArgument(serde_json::Error),
-    Context(EditorContextError),
+    EditorContext(EditorContextError),
     DecodeValue(serde_json::Error),
 }
 
@@ -34,7 +34,7 @@ impl fmt::Display for InspectorFieldError {
         match self {
             Self::MissingAttributeArgument { name } => write!(f, "The drawn attribute has no argument '{name}'"),
             Self::DecodeArgument(error) | Self::DecodeValue(error) => fmt::Display::fmt(error, f),
-            Self::Context(error) => fmt::Display::fmt(error, f),
+            Self::EditorContext(error) => fmt::Display::fmt(error, f),
         }
     }
 }
@@ -43,7 +43,7 @@ impl std::error::Error for InspectorFieldError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
             Self::DecodeArgument(error) | Self::DecodeValue(error) => Some(error),
-            Self::Context(error) => Some(error),
+            Self::EditorContext(error) => Some(error),
             Self::MissingAttributeArgument { .. } => None,
         }
     }
@@ -51,7 +51,7 @@ impl std::error::Error for InspectorFieldError {
 
 impl From<EditorContextError> for InspectorFieldError {
     fn from(error: EditorContextError) -> Self {
-        Self::Context(error)
+        Self::EditorContext(error)
     }
 }
 
@@ -226,21 +226,21 @@ impl<T: ComponentEditor> ComponentInstance for T {
         match hook {
             "added" => self
                 .on_added(&mut target)
-                .map_err(crate::EditorSessionError::CallbackFailed)?,
+                .map_err(crate::EditorSessionError::Callback)?,
             "changed" => self
                 .on_changed(&mut target, changed)
-                .map_err(crate::EditorSessionError::CallbackFailed)?,
+                .map_err(crate::EditorSessionError::Callback)?,
             "validate" => {
                 if let ValidationResult::Refuse { message, fix } = self
                     .validate(&target, changed)
-                    .map_err(crate::EditorSessionError::CallbackFailed)?
+                    .map_err(crate::EditorSessionError::Callback)?
                 {
                     if message.trim().is_empty() {
                         return Err(crate::EditorSessionError::EmptyValidationRefusalMessage);
                     }
                     let fixed = fix.is_some();
                     if let Some(fix) = fix {
-                        fix(&mut target).map_err(crate::EditorSessionError::CallbackFailed)?;
+                        fix(&mut target).map_err(crate::EditorSessionError::Callback)?;
                     }
                     refusal = json!({"message": message, "fixed": fixed});
                 }
@@ -248,7 +248,7 @@ impl<T: ComponentEditor> ComponentInstance for T {
             "frameBounds" => {
                 bounds = self
                     .frame_bounds(&target)
-                    .map_err(crate::EditorSessionError::CallbackFailed)?;
+                    .map_err(crate::EditorSessionError::Callback)?;
             }
             _ => {
                 return Err(crate::EditorSessionError::InvalidArgument {

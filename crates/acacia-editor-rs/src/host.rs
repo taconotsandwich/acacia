@@ -16,7 +16,7 @@ pub enum EditorImageError {
     SessionAlreadyOwned,
     SessionNotInitialized,
     EncodeRequest(serde_json::Error),
-    Exchange(EditorExchangeError),
+    EditorExchange(EditorExchangeError),
     DecodeResponse(serde_json::Error),
     ImageReported(String),
 }
@@ -37,7 +37,7 @@ impl fmt::Display for EditorImageError {
             Self::SessionAlreadyOwned => f.write_str("This Rust editor image already owns a session"),
             Self::SessionNotInitialized => f.write_str("This Rust editor image has no initialized session"),
             Self::EncodeRequest(error) => fmt::Display::fmt(error, f),
-            Self::Exchange(error) => fmt::Display::fmt(error, f),
+            Self::EditorExchange(error) => fmt::Display::fmt(error, f),
             Self::DecodeResponse(error) => fmt::Display::fmt(error, f),
             Self::ImageReported(message) => f.write_str(message),
         }
@@ -50,7 +50,7 @@ impl std::error::Error for EditorImageError {
             Self::LoadLibrary(error) => Some(error),
             Self::MissingSymbol { source, .. } => Some(source),
             Self::EncodeRequest(error) | Self::DecodeResponse(error) => Some(error),
-            Self::Exchange(error) => Some(error),
+            Self::EditorExchange(error) => Some(error),
             Self::UnsupportedAbi { .. }
             | Self::SessionAlreadyOwned
             | Self::SessionNotInitialized
@@ -61,7 +61,7 @@ impl std::error::Error for EditorImageError {
 
 impl From<EditorExchangeError> for EditorImageError {
     fn from(error: EditorExchangeError) -> Self {
-        Self::Exchange(error)
+        Self::EditorExchange(error)
     }
 }
 

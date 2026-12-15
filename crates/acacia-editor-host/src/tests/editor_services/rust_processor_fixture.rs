@@ -21,7 +21,7 @@ impl BuildProcessor for First {
         if std::fs::read_to_string(__CONTROL_PATH__).unwrap_or_default() == "recursive" {
             assert!(matches!(
                 BuildPipeline::build(&BuildProfileId("linux-dev".into()), None),
-                Err(BuildPipelineError::Context(EditorContextError::HostRejected(message)))
+                Err(BuildPipelineError::EditorContext(EditorContextError::HostRejected(message)))
                     if message.contains("already running")
             ));
         }

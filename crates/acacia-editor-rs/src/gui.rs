@@ -24,7 +24,7 @@ pub use owner::Surface;
 /// Why an [`EditorGui`] operation was rejected.
 #[derive(Debug)]
 pub enum EditorGuiError {
-    Context(EditorContextError),
+    EditorContext(EditorContextError),
     WindowRetired,
     SurfaceRetired,
     InvalidDocumentPath,
@@ -35,7 +35,7 @@ pub enum EditorGuiError {
 impl fmt::Display for EditorGuiError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Context(error) => fmt::Display::fmt(error, f),
+            Self::EditorContext(error) => fmt::Display::fmt(error, f),
             Self::WindowRetired => f.write_str("The Rust editor window has retired"),
             Self::SurfaceRetired => f.write_str("The editor GUI has retired"),
             Self::InvalidDocumentPath => f.write_str(
@@ -50,7 +50,7 @@ impl fmt::Display for EditorGuiError {
 impl std::error::Error for EditorGuiError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
-            Self::Context(error) => Some(error),
+            Self::EditorContext(error) => Some(error),
             Self::WindowRetired
             | Self::SurfaceRetired
             | Self::InvalidDocumentPath
@@ -62,16 +62,16 @@ impl std::error::Error for EditorGuiError {
 
 impl From<EditorContextError> for EditorGuiError {
     fn from(error: EditorContextError) -> Self {
-        Self::Context(error)
+        Self::EditorContext(error)
     }
 }
 
 /// Why a [`UiPresentation`] command or query failed.
 #[derive(Debug)]
 pub enum UiPresentationError {
-    Gui(EditorGuiError),
+    EditorGui(EditorGuiError),
     Remounted,
-    Context(EditorContextError),
+    EditorContext(EditorContextError),
     AbiDecode(AbiDecodeError),
     Encode(UiPresentationEncodeError),
     DecodeResponse(serde_json::Error),
@@ -80,16 +80,16 @@ pub enum UiPresentationError {
     InvalidElementResult,
     EmptyElementId,
     EmptyStateName,
-    StateResolutionFailed,
+    UnresolvedState,
     NonFiniteNumber,
 }
 
 impl fmt::Display for UiPresentationError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Gui(error) => fmt::Display::fmt(error, f),
+            Self::EditorGui(error) => fmt::Display::fmt(error, f),
             Self::Remounted => f.write_str("The editor UI presentation has been remounted"),
-            Self::Context(error) => fmt::Display::fmt(error, f),
+            Self::EditorContext(error) => fmt::Display::fmt(error, f),
             Self::AbiDecode(error) => fmt::Display::fmt(error, f),
             Self::Encode(error) => fmt::Display::fmt(error, f),
             Self::DecodeResponse(error) => fmt::Display::fmt(error, f),
@@ -98,7 +98,7 @@ impl fmt::Display for UiPresentationError {
             Self::InvalidElementResult => f.write_str("Invalid element result"),
             Self::EmptyElementId => f.write_str("An element id must not be empty"),
             Self::EmptyStateName => f.write_str("A custom state name must not be empty"),
-            Self::StateResolutionFailed => f.write_str("Failed to resolve the UI custom state"),
+            Self::UnresolvedState => f.write_str("Failed to resolve the UI custom state"),
             Self::NonFiniteNumber => f.write_str("A UI numeric value must be finite"),
         }
     }
@@ -107,8 +107,8 @@ impl fmt::Display for UiPresentationError {
 impl std::error::Error for UiPresentationError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
-            Self::Gui(error) => Some(error),
-            Self::Context(error) => Some(error),
+            Self::EditorGui(error) => Some(error),
+            Self::EditorContext(error) => Some(error),
             Self::AbiDecode(error) => Some(error),
             Self::Encode(error) => Some(error),
             Self::DecodeResponse(error) => Some(error),
@@ -118,7 +118,7 @@ impl std::error::Error for UiPresentationError {
             | Self::InvalidElementResult
             | Self::EmptyElementId
             | Self::EmptyStateName
-            | Self::StateResolutionFailed
+            | Self::UnresolvedState
             | Self::NonFiniteNumber => None,
         }
     }
@@ -126,13 +126,13 @@ impl std::error::Error for UiPresentationError {
 
 impl From<EditorGuiError> for UiPresentationError {
     fn from(error: EditorGuiError) -> Self {
-        Self::Gui(error)
+        Self::EditorGui(error)
     }
 }
 
 impl From<EditorContextError> for UiPresentationError {
     fn from(error: EditorContextError) -> Self {
-        Self::Context(error)
+        Self::EditorContext(error)
     }
 }
 

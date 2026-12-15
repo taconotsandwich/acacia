@@ -109,7 +109,7 @@ pub(crate) fn property_choices(plugins: &PluginScope, arguments: &Value) -> Resu
         || {
             provider
                 .property_choices(source, filter, &files)
-                .map_err(|error| EditorSessionError::CallbackFailed(Box::new(error)))
+                .map_err(|error| EditorSessionError::Callback(Box::new(error)))
         },
         EditorSessionError::CallbackPanicked,
     )?;

@@ -23,10 +23,10 @@ pub enum RustEditorCallError {
     ImageNotLoaded,
 
     #[error(transparent)]
-    Image(#[from] acacia_editor_rs::EditorImageError),
+    EditorImage(#[from] acacia_editor_rs::EditorImageError),
 
     #[error(transparent)]
-    Linked(#[from] acacia_editor_rs::LinkedEditorError),
+    LinkedEditor(#[from] acacia_editor_rs::LinkedEditorError),
 
     #[error(transparent)]
     DecodeDeclarations(#[from] serde_json::Error),

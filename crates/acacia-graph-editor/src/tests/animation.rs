@@ -182,7 +182,7 @@ mod choices {
 
         for file in [&absent, &binary] {
             let error = ask("slots", None, &[file]).unwrap_err();
-            let acacia_editor_rs::EditorSessionError::CallbackFailed(source) = error else {
+            let acacia_editor_rs::EditorSessionError::Callback(source) = error else {
                 panic!("expected callback failure, got {error:?}");
             };
             let message = source.to_string();

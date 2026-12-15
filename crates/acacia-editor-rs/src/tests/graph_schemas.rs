@@ -310,7 +310,7 @@ fn a_property_choice_reaches_the_provider_of_its_domain_or_says_why_not() {
     assert!(
         matches!(
             refused,
-            crate::EditorSessionError::CallbackFailed(ref error)
+            crate::EditorSessionError::Callback(ref error)
                 if error.downcast_ref::<acacia_graph::PropertyChoicesError>().is_some_and(|e| matches!(
                     e,
                     acacia_graph::PropertyChoicesError::UnsupportedSource { name } if name == "names"

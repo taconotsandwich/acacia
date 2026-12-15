@@ -98,8 +98,8 @@ impl LinkedEditors for RecordingPreviews {
         match self.answers.borrow_mut().pop_front() {
             None => Ok(json!({ "request": request, "status": "pending" })),
             Some(Answer::Ready(detail)) => Ok(json!({ "request": request, "status": "ready", "detail": detail })),
-            Some(Answer::Fail(error)) => Err(acacia_editor_rs::LinkedEditorError::Session(
-                acacia_editor_rs::EditorSessionError::CallbackFailed(error.into()),
+            Some(Answer::Fail(error)) => Err(acacia_editor_rs::LinkedEditorError::EditorSession(
+                acacia_editor_rs::EditorSessionError::Callback(error.into()),
             )),
             Some(Answer::ReadyFor(other, detail)) => {
                 Ok(json!({ "request": other, "status": "ready", "detail": detail }))

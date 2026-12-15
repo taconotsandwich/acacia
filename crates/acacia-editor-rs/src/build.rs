@@ -14,14 +14,14 @@ use acacia_editor_protocol::routes::api;
 /// Why a [`BuildPipeline`] call failed.
 #[derive(Debug)]
 pub enum BuildPipelineError {
-    Context(EditorContextError),
+    EditorContext(EditorContextError),
     DecodeResponse(serde_json::Error),
 }
 
 impl fmt::Display for BuildPipelineError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Context(error) => fmt::Display::fmt(error, f),
+            Self::EditorContext(error) => fmt::Display::fmt(error, f),
             Self::DecodeResponse(error) => fmt::Display::fmt(error, f),
         }
     }
@@ -30,7 +30,7 @@ impl fmt::Display for BuildPipelineError {
 impl std::error::Error for BuildPipelineError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
-            Self::Context(error) => Some(error),
+            Self::EditorContext(error) => Some(error),
             Self::DecodeResponse(error) => Some(error),
         }
     }
@@ -38,7 +38,7 @@ impl std::error::Error for BuildPipelineError {
 
 impl From<EditorContextError> for BuildPipelineError {
     fn from(error: EditorContextError) -> Self {
-        Self::Context(error)
+        Self::EditorContext(error)
     }
 }
 
@@ -96,7 +96,7 @@ pub enum BuildProcessorError {
     UnknownTarget { target: String },
     UnknownProfile { profile: String },
     UnknownResult { result: String },
-    ProcessorFailed(Box<dyn std::error::Error + Send + Sync>),
+    Processor(Box<dyn std::error::Error + Send + Sync>),
 }
 
 #[cfg(feature = "plugin")]
@@ -107,7 +107,7 @@ impl std::fmt::Display for BuildProcessorError {
             Self::UnknownTarget { target } => write!(f, "Unknown build target '{target}'"),
             Self::UnknownProfile { profile } => write!(f, "Unknown build profile '{profile}'"),
             Self::UnknownResult { result } => write!(f, "Unknown build result '{result}'"),
-            Self::ProcessorFailed(error) => std::fmt::Display::fmt(error, f),
+            Self::Processor(error) => std::fmt::Display::fmt(error, f),
         }
     }
 }
@@ -117,7 +117,7 @@ impl std::error::Error for BuildProcessorError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
             Self::DecodeRequest(error) => Some(error),
-            Self::ProcessorFailed(error) => Some(error.as_ref()),
+            Self::Processor(error) => Some(error.as_ref()),
             Self::UnknownTarget { .. } | Self::UnknownProfile { .. } | Self::UnknownResult { .. } => None,
         }
     }
@@ -166,7 +166,7 @@ pub fn run_preprocessor<T: BuildProcessor + Default>(arguments: &str) -> Result<
     let request: Request = serde_json::from_str(arguments).map_err(BuildProcessorError::DecodeRequest)?;
     T::default()
         .on_preprocess_build(&request.build.profile()?)
-        .map_err(BuildProcessorError::ProcessorFailed)?;
+        .map_err(BuildProcessorError::Processor)?;
     Ok(String::new())
 }
 
@@ -196,6 +196,6 @@ pub fn run_postprocessor<T: BuildProcessor + Default>(arguments: &str) -> Result
     };
     T::default()
         .on_postprocess_build(&report)
-        .map_err(BuildProcessorError::ProcessorFailed)?;
+        .map_err(BuildProcessorError::Processor)?;
     Ok(String::new())
 }

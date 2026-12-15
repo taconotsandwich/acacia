@@ -37,7 +37,7 @@ impl GuiOwner {
     pub fn check(&self) -> Result<(), EditorGuiError> {
         match self {
             Self::Window(window) => window.check().map_err(|error| match error {
-                EditorWindowError::Context(error) => EditorGuiError::Context(error),
+                EditorWindowError::EditorContext(error) => EditorGuiError::EditorContext(error),
                 _ => EditorGuiError::WindowRetired,
             }),
             Self::Surface(surface) => {
@@ -66,7 +66,7 @@ impl GuiOwner {
         self.check()?;
         match self {
             Self::Window(window) => window.repaint().map_err(|error| match error {
-                EditorWindowError::Context(error) => EditorGuiError::Context(error),
+                EditorWindowError::EditorContext(error) => EditorGuiError::EditorContext(error),
                 EditorWindowError::TooManyRepaintRequests => EditorGuiError::TooManyRepaintRequests,
                 _ => EditorGuiError::WindowRetired,
             }),

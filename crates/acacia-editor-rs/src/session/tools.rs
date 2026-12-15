@@ -38,7 +38,7 @@ fn call<T>(
                     kind: "editor tool",
                     id: entry.id.to_owned(),
                 })?;
-            callback(tool.as_mut()).map_err(EditorSessionError::CallbackFailed)
+            callback(tool.as_mut()).map_err(EditorSessionError::Callback)
         },
         EditorSessionError::CallbackPanicked,
     )

@@ -16,14 +16,14 @@ pub use acacia_script_manifest::editor::EditorOverlayDeclaration;
 /// Why reading or writing a settings field on a [`SettingsPage`] failed.
 #[derive(Debug)]
 pub enum SettingsPageError {
-    Context(EditorContextError),
+    EditorContext(EditorContextError),
     InvalidFieldValue,
 }
 
 impl fmt::Display for SettingsPageError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Context(error) => fmt::Display::fmt(error, f),
+            Self::EditorContext(error) => fmt::Display::fmt(error, f),
             Self::InvalidFieldValue => f.write_str("Invalid settings field value"),
         }
     }
@@ -32,7 +32,7 @@ impl fmt::Display for SettingsPageError {
 impl std::error::Error for SettingsPageError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
-            Self::Context(error) => Some(error),
+            Self::EditorContext(error) => Some(error),
             Self::InvalidFieldValue => None,
         }
     }
@@ -40,14 +40,14 @@ impl std::error::Error for SettingsPageError {
 
 impl From<EditorContextError> for SettingsPageError {
     fn from(error: EditorContextError) -> Self {
-        Self::Context(error)
+        Self::EditorContext(error)
     }
 }
 
 /// Why registering or querying an editor viewport overlay failed.
 #[derive(Debug)]
 pub enum EditorOverlayError {
-    Context(EditorContextError),
+    EditorContext(EditorContextError),
     PanelSessionUnavailable,
     InvalidRegistration,
     DuplicateOverlayId { id: String },
@@ -56,7 +56,7 @@ pub enum EditorOverlayError {
 impl fmt::Display for EditorOverlayError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Context(error) => fmt::Display::fmt(error, f),
+            Self::EditorContext(error) => fmt::Display::fmt(error, f),
             Self::PanelSessionUnavailable => f.write_str("The Rust panel session is unavailable"),
             Self::InvalidRegistration => f.write_str("Invalid editor overlay registration"),
             Self::DuplicateOverlayId { id } => write!(f, "An overlay with id '{id}' is already registered"),
@@ -67,7 +67,7 @@ impl fmt::Display for EditorOverlayError {
 impl std::error::Error for EditorOverlayError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
-            Self::Context(error) => Some(error),
+            Self::EditorContext(error) => Some(error),
             Self::PanelSessionUnavailable | Self::InvalidRegistration | Self::DuplicateOverlayId { .. } => None,
         }
     }
@@ -75,7 +75,7 @@ impl std::error::Error for EditorOverlayError {
 
 impl From<EditorContextError> for EditorOverlayError {
     fn from(error: EditorContextError) -> Self {
-        Self::Context(error)
+        Self::EditorContext(error)
     }
 }
 

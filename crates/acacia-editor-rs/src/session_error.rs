@@ -34,7 +34,7 @@ pub enum LinkedEditorError {
     NotRunning,
     MultiEditCallbackPanicked(String),
     EncodeDeclarations(serde_json::Error),
-    Session(EditorSessionError),
+    EditorSession(EditorSessionError),
 }
 
 impl fmt::Display for LinkedEditorError {
@@ -44,7 +44,7 @@ impl fmt::Display for LinkedEditorError {
             Self::NotRunning => f.write_str("No linked Rust editor session is running"),
             Self::MultiEditCallbackPanicked(panic) => f.write_str(panic),
             Self::EncodeDeclarations(error) => fmt::Display::fmt(error, f),
-            Self::Session(error) => fmt::Display::fmt(error, f),
+            Self::EditorSession(error) => fmt::Display::fmt(error, f),
         }
     }
 }
@@ -53,7 +53,7 @@ impl std::error::Error for LinkedEditorError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
             Self::EncodeDeclarations(error) => Some(error),
-            Self::Session(error) => Some(error),
+            Self::EditorSession(error) => Some(error),
             Self::AlreadyInitialized | Self::NotRunning | Self::MultiEditCallbackPanicked(_) => None,
         }
     }
@@ -61,7 +61,7 @@ impl std::error::Error for LinkedEditorError {
 
 impl From<EditorSessionError> for LinkedEditorError {
     fn from(error: EditorSessionError) -> Self {
-        Self::Session(error)
+        Self::EditorSession(error)
     }
 }
 
@@ -112,8 +112,8 @@ pub enum EditorSessionError {
         kind: &'static str,
     },
     CallbackPanicked(String),
-    CallbackFailed(Box<dyn std::error::Error + Send + Sync>),
-    CommandCallbackFailed {
+    Callback(Box<dyn std::error::Error + Send + Sync>),
+    CommandCallback {
         id: String,
         detail: String,
     },
@@ -133,7 +133,7 @@ pub enum EditorSessionError {
     WindowInvalidSizes,
     WindowInvalidUpdateTime,
     WindowInvalidToken,
-    WindowOpenFailed {
+    WindowOpen {
         id: String,
         source: Box<EditorSessionError>,
     },
@@ -175,8 +175,8 @@ impl fmt::Display for EditorSessionError {
             Self::CallbackReentered { kind, id } => write!(f, "Rust {kind} '{id}' is already in a callback"),
             Self::LifecycleReentered { kind } => write!(f, "The {kind} lifecycle is already running"),
             Self::CallbackPanicked(panic) => f.write_str(panic),
-            Self::CallbackFailed(error) => fmt::Display::fmt(error, f),
-            Self::CommandCallbackFailed { id, detail } => write!(f, "Rust command '{id}' failed: {detail}"),
+            Self::Callback(error) => fmt::Display::fmt(error, f),
+            Self::CommandCallback { id, detail } => write!(f, "Rust command '{id}' failed: {detail}"),
             Self::ToolNotEnabled { id } => write!(f, "Editor tool '{id}' is not enabled"),
             Self::ToolsUnloaded => f.write_str("The Rust editor tools have unloaded"),
             Self::WindowNotOpen { id } => write!(f, "Editor window '{id}' is not open"),
@@ -189,7 +189,7 @@ impl fmt::Display for EditorSessionError {
             Self::WindowInvalidSizes => f.write_str("Window sizes cannot be captured because they are invalid"),
             Self::WindowInvalidUpdateTime => f.write_str("Window update time must be finite and nonnegative"),
             Self::WindowInvalidToken => f.write_str("Invalid window token"),
-            Self::WindowOpenFailed { id, source } => {
+            Self::WindowOpen { id, source } => {
                 write!(f, "Rust editor window '{id}' failed to open: {source}")
             }
             Self::InspectorInvalidSection { id } => {
@@ -214,8 +214,8 @@ impl std::error::Error for EditorSessionError {
             Self::DecodeArguments(error) | Self::EncodeResponse(error) => Some(error),
             Self::SavedWindow(error) => Some(error),
             Self::Agentic(error) => Some(error),
-            Self::CallbackFailed(error) => Some(error.as_ref()),
-            Self::WindowOpenFailed { source, .. } => Some(source.as_ref()),
+            Self::Callback(error) => Some(error.as_ref()),
+            Self::WindowOpen { source, .. } => Some(source.as_ref()),
             Self::PanelFailures(error) => Some(error),
             _ => None,
         }

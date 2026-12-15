@@ -301,7 +301,7 @@ impl Windows {
         });
         if let Err(error) = result {
             self.close_open(entry, false);
-            return Err(EditorSessionError::WindowOpenFailed {
+            return Err(EditorSessionError::WindowOpen {
                 id: entry.handle.id().to_owned(),
                 source: Box::new(error),
             });

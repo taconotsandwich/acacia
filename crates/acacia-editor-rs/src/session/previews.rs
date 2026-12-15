@@ -76,19 +76,19 @@ impl Previews {
                     "assetPreviewOpen" => {
                         let request =
                             serde_json::from_value(arguments.clone()).map_err(EditorSessionError::DecodeArguments)?;
-                        let answer = provider.open(&request).map_err(EditorSessionError::CallbackFailed)?;
+                        let answer = provider.open(&request).map_err(EditorSessionError::Callback)?;
                         serde_json::to_value(answer).map_err(EditorSessionError::EncodeResponse)
                     }
                     "assetPreviewPoll" => {
                         let answer = provider
                             .poll(request_of(arguments)?)
-                            .map_err(EditorSessionError::CallbackFailed)?;
+                            .map_err(EditorSessionError::Callback)?;
                         serde_json::to_value(answer).map_err(EditorSessionError::EncodeResponse)
                     }
                     "assetPreviewRelease" => {
                         provider
                             .release(request_of(arguments)?)
-                            .map_err(EditorSessionError::CallbackFailed)?;
+                            .map_err(EditorSessionError::Callback)?;
                         Ok(Value::Null)
                     }
                     _ => Err(EditorSessionError::UnknownOperation {

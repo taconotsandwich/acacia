@@ -171,7 +171,7 @@ impl Windows {
                 |action| {
                     self.with_code(&entry, |code| {
                         code.action(action)
-                            .map_err(|error| EditorSessionError::CallbackFailed(error.into()))
+                            .map_err(|error| EditorSessionError::Callback(error.into()))
                     })
                     .map_err(|error| error.to_string())
                 },
