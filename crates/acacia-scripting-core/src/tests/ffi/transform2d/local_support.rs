@@ -7,18 +7,18 @@ use crate::script_commands::{
 use acacia_ecs::world::World;
 
 /// Reset all thread-local dispatch state and build a world with a single
-/// entity owning a `LocalTransform2D` with distinct, non-default fields.
+/// entity owning a `Transform2D` with distinct, non-default fields.
 fn setup() -> (World, FfiEntity) {
     exit_deferred();
     let _ = take_commands();
     end_script_overlay();
 
     let mut world = World::new();
-    world.register_component::<LocalTransform2D>("LocalTransform2D");
+    world.register_component::<Transform2D>("Transform2D");
     let entity = world.spawn();
     world.add_component(
         entity,
-        LocalTransform2D {
+        Transform2D {
             position: Vec2::new(0.0, 0.0),
             rotation: 1.0,
             scale: Vec2::new(2.0, 3.0),
@@ -36,13 +36,13 @@ const NAN_VEC2: FfiVec2 = FfiVec2 {
 
 fn get_position(entity: FfiEntity) -> FfiVec2 {
     let mut out = NAN_VEC2;
-    let status = acacia_entity_get_position_2d(entity, Out::from(&mut out));
+    let status = acacia_transform2d_get_position(entity, Out::from(&mut out));
     assert_eq!(status, StatusCode::Ok);
     out
 }
 
 fn get_rotation(entity: FfiEntity) -> f32 {
-    let (status, out) = out_value(|out| acacia_entity_get_rotation_2d(entity, out));
+    let (status, out) = out_value(|out| acacia_transform2d_get_rotation(entity, out));
     assert_eq!(status, StatusCode::Ok);
     out
 }
@@ -53,24 +53,24 @@ fn get_transform(entity: FfiEntity) -> FfiTransform2D {
         rotation: f32::NAN,
         scale: NAN_VEC2,
     };
-    let status = acacia_entity_get_transform_2d(entity, Out::from(&mut out));
+    let status = acacia_transform2d_get(entity, Out::from(&mut out));
     assert_eq!(status, StatusCode::Ok);
     out
 }
 
 fn set_position(entity: FfiEntity, x: f32, y: f32) {
     let pos = FfiVec2 { x, y };
-    let status = acacia_entity_set_position_2d(entity, Some(&pos));
+    let status = acacia_transform2d_set_position(entity, Some(&pos));
     assert_eq!(status, StatusCode::Ok);
 }
 
 fn set_rotation(entity: FfiEntity, rot: f32) {
-    let status = acacia_entity_set_rotation_2d(entity, Some(&rot));
+    let status = acacia_transform2d_set_rotation(entity, Some(&rot));
     assert_eq!(status, StatusCode::Ok);
 }
 
 fn set_transform(entity: FfiEntity, t: FfiTransform2D) {
-    let status = acacia_entity_set_transform_2d(entity, Some(&t));
+    let status = acacia_transform2d_set(entity, Some(&t));
     assert_eq!(status, StatusCode::Ok);
 }
 

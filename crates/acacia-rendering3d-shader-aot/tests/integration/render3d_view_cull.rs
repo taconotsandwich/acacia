@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use acacia_app::{App, DefaultPlugins, FrameExecution};
 use acacia_core::{Aabb3D, AssetId, Color, ShaderBackend};
-use acacia_ecs::{GlobalTransform3D, RenderLayers};
+use acacia_ecs::{RenderLayers, WorldTransform3D};
 use acacia_gpu::{GpuDevice, RenderTextureFormat, RenderTextureRegistry, TextureStore};
 use acacia_light3d::{ReflectionProbe, ReflectionProbeMode, ReflectionProbeUpdate};
 use acacia_material::{AlphaMode, LitPlugin, MaterialStore, PbrMaterial, PbrPlugin, UnlitMaterial, UnlitPlugin};
@@ -50,7 +50,7 @@ fn build_app(gpu: &GpuDevice) -> (App, acacia_loader::Handle<Mesh>) {
         width: SIZE,
         height: SIZE,
     });
-    app.world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    app.world.register_component::<WorldTransform3D>("WorldTransform3D");
     app.world.register_component::<RenderLayers>("RenderLayers");
 
     let target = FrameTargetDescriptor::game_view(SIZE, SIZE)
@@ -112,9 +112,9 @@ fn spawn_cube(
     );
     app.world.add_component(
         entity,
-        GlobalTransform3D {
+        WorldTransform3D {
             position: pos,
-            ..GlobalTransform3D::identity()
+            ..WorldTransform3D::identity()
         },
     );
     app.world.add_component(entity, RenderLayers(1 << layer));
@@ -151,7 +151,7 @@ fn check_extra_camera_gpu_cull(gpu: &GpuDevice) {
     );
     app.world.add_component(
         main_cam,
-        GlobalTransform3D {
+        WorldTransform3D {
             position: Vec3::new(100.0, 0.0, 6.0),
             rotation: Quat::from_rotation_y(std::f32::consts::PI),
             scale: Vec3::ONE,
@@ -179,7 +179,7 @@ fn check_extra_camera_gpu_cull(gpu: &GpuDevice) {
         },
         ..Default::default()
     };
-    let extra_transform = GlobalTransform3D {
+    let extra_transform = WorldTransform3D {
         position: Vec3::new(0.0, 0.0, 6.0),
         rotation: Quat::from_rotation_y(std::f32::consts::PI),
         scale: Vec3::ONE,
@@ -343,7 +343,7 @@ fn probe_capture_gpu_culls_faces_and_layers_against_cpu_reference() {
     );
     app.world.add_component(
         main_cam,
-        GlobalTransform3D {
+        WorldTransform3D {
             position: Vec3::new(0.0, 0.0, 4.0),
             rotation: Quat::from_rotation_y(std::f32::consts::PI),
             scale: Vec3::ONE,
@@ -378,7 +378,7 @@ fn probe_capture_gpu_culls_faces_and_layers_against_cpu_reference() {
     );
     app.world.add_component(
         mirror,
-        GlobalTransform3D {
+        WorldTransform3D {
             position: Vec3::new(0.0, 0.0, 0.0),
             rotation: Quat::IDENTITY,
             scale: Vec3::new(4.0, 4.0, 0.2),
@@ -404,9 +404,9 @@ fn probe_capture_gpu_culls_faces_and_layers_against_cpu_reference() {
     );
     app.world.add_component(
         probe,
-        GlobalTransform3D {
+        WorldTransform3D {
             position: Vec3::new(0.0, 0.0, 1.0),
-            ..GlobalTransform3D::identity()
+            ..WorldTransform3D::identity()
         },
     );
 
@@ -438,7 +438,7 @@ fn probe_capture_gpu_culls_faces_and_layers_against_cpu_reference() {
     );
     app.world.add_component(
         green_panel,
-        GlobalTransform3D {
+        WorldTransform3D {
             position: Vec3::new(-4.0, 0.0, 7.0),
             rotation: Quat::IDENTITY,
             scale: Vec3::new(6.0, 8.0, 1.0),
@@ -474,7 +474,7 @@ fn probe_capture_gpu_culls_faces_and_layers_against_cpu_reference() {
     );
     app.world.add_component(
         red_panel,
-        GlobalTransform3D {
+        WorldTransform3D {
             position: Vec3::new(4.0, 0.0, 7.0),
             rotation: Quat::IDENTITY,
             scale: Vec3::new(6.0, 8.0, 1.0),
@@ -556,7 +556,7 @@ fn gpu_shadow_cull_matches_cpu_caster_sets_per_view_and_uses_table_lod() {
     );
     app.world.add_component(
         camera,
-        GlobalTransform3D {
+        WorldTransform3D {
             position: Vec3::new(0.0, 2.0, -10.0),
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,
@@ -573,9 +573,9 @@ fn gpu_shadow_cull_matches_cpu_caster_sets_per_view_and_uses_table_lod() {
     );
     app.world.add_component(
         sun,
-        GlobalTransform3D {
+        WorldTransform3D {
             rotation: Quat::from_rotation_x(-std::f32::consts::FRAC_PI_4),
-            ..GlobalTransform3D::identity()
+            ..WorldTransform3D::identity()
         },
     );
 
@@ -590,9 +590,9 @@ fn gpu_shadow_cull_matches_cpu_caster_sets_per_view_and_uses_table_lod() {
     );
     app.world.add_component(
         point,
-        GlobalTransform3D {
+        WorldTransform3D {
             position: Vec3::new(-4.0, 4.0, 4.0),
-            ..GlobalTransform3D::identity()
+            ..WorldTransform3D::identity()
         },
     );
 
@@ -607,7 +607,7 @@ fn gpu_shadow_cull_matches_cpu_caster_sets_per_view_and_uses_table_lod() {
     );
     app.world.add_component(
         spot,
-        GlobalTransform3D {
+        WorldTransform3D {
             position: Vec3::new(0.0, 6.0, 0.0),
             rotation: Quat::from_rotation_x(-std::f32::consts::FRAC_PI_4),
             scale: Vec3::ONE,
@@ -655,7 +655,7 @@ fn gpu_shadow_cull_matches_cpu_caster_sets_per_view_and_uses_table_lod() {
         );
         app.world.add_component(
             entity,
-            GlobalTransform3D {
+            WorldTransform3D {
                 position: pos,
                 scale: Vec3::splat(scale),
                 ..Default::default()

@@ -6,7 +6,7 @@ use std::f32::consts::{FRAC_PI_3, PI};
 
 use acacia_app::App;
 use acacia_core::AssetId;
-use acacia_ecs::{Entity, GlobalTransform3D};
+use acacia_ecs::{Entity, WorldTransform3D};
 use acacia_gpu::GpuDevice;
 use acacia_material::{MaterialStore, UnlitMaterial};
 use acacia_mesh::primitives::cube_mesh;
@@ -33,11 +33,11 @@ fn look_at_z0_from_z2(app: &mut App, camera3d: Entity, aspect: f32) {
         near: 0.1,
         far: 1000.0,
     };
-    *app.world.get_component_mut::<GlobalTransform3D>(camera3d).unwrap() = at_z2();
+    *app.world.get_component_mut::<WorldTransform3D>(camera3d).unwrap() = at_z2();
 }
 
-fn at_z2() -> GlobalTransform3D {
-    GlobalTransform3D {
+fn at_z2() -> WorldTransform3D {
+    WorldTransform3D {
         position: Vec3::new(0.0, 0.0, 2.0),
         rotation: Quat::from_rotation_y(PI),
         scale: Vec3::ONE,
@@ -67,7 +67,7 @@ fn spawn_box(app: &mut App, material: UnlitMaterial, position: Vec3, size: Vec3)
     );
     app.world.add_component(
         entity,
-        GlobalTransform3D {
+        WorldTransform3D {
             position,
             rotation: Quat::IDENTITY,
             scale: size,
@@ -372,7 +372,7 @@ fn zones_enable_and_cap_depth_of_field_for_each_camera_layer() {
                 ..Default::default()
             },
         );
-        app.world.add_component(zone, GlobalTransform3D::default());
+        app.world.add_component(zone, WorldTransform3D::default());
         let blurred = render(&mut app, &target, &gpu);
         assert!(
             shows_edge(COLUMNS.map(|x| pixel(&blurred, x)), true),

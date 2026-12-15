@@ -3,7 +3,7 @@
 use acacia_app::Time;
 use acacia_binary::binary_value::encode as encode_binary_value;
 use acacia_core::{AssetId, AssetRef};
-use acacia_ecs::GlobalTransform3D;
+use acacia_ecs::WorldTransform3D;
 use acacia_gpu::GpuDevice;
 use acacia_loader::AssetServer;
 use acacia_mesh::{Mesh, MeshLoader, encode_mesh};
@@ -38,7 +38,7 @@ fn spawn_draw_app(
     gpu: &GpuDevice,
     effect: &ParticleEffect,
     backend: ParticleBackend,
-    transform: GlobalTransform3D,
+    transform: WorldTransform3D,
     with_mesh: bool,
 ) -> (acacia_app::App, acacia_render::FrameTarget, acacia_ecs::Entity, AssetId) {
     let (mut app, target, _) = bare_vfx_app(gpu);
@@ -135,7 +135,7 @@ fn a_gpu_emitter_draws_its_billboards_into_the_frame() {
     let emitter = app.world.spawn();
     app.world
         .add_component(emitter, GpuParticleSystem3D::from_ref(AssetRef::new(id)));
-    app.world.add_component(emitter, GlobalTransform3D::default());
+    app.world.add_component(emitter, WorldTransform3D::default());
 
     for _ in 0..2 {
         step_draw(&mut app, &target, &gpu);
@@ -185,7 +185,7 @@ fn cpu_and_gpu_billboards_and_stretched_billboards_draw_the_same_pixels() {
 
         let render_backend = |backend| {
             let (mut app, target, emitter, _) =
-                spawn_draw_app(&gpu, &effect, backend, GlobalTransform3D::default(), false);
+                spawn_draw_app(&gpu, &effect, backend, WorldTransform3D::default(), false);
             for _ in 0..2 {
                 step_draw(&mut app, &target, &gpu);
             }
@@ -226,7 +226,7 @@ fn cpu_and_gpu_meshes_draw_the_same_pixels() {
     effect.render.mode = RenderMode::Mesh;
 
     let render_backend = |backend| {
-        let (mut app, target, emitter, _) = spawn_draw_app(&gpu, &effect, backend, GlobalTransform3D::default(), true);
+        let (mut app, target, emitter, _) = spawn_draw_app(&gpu, &effect, backend, WorldTransform3D::default(), true);
         for _ in 0..2 {
             step_draw(&mut app, &target, &gpu);
         }
@@ -268,7 +268,7 @@ fn cpu_and_gpu_trails_draw_the_same_pixels() {
     effect.render.trail.width = ParticleValue::curve(Curve::from_pairs([(0.0, 1.5), (1.0, 0.25)]));
 
     let render_backend = |backend| {
-        let (mut app, target, emitter, _) = spawn_draw_app(&gpu, &effect, backend, GlobalTransform3D::default(), false);
+        let (mut app, target, emitter, _) = spawn_draw_app(&gpu, &effect, backend, WorldTransform3D::default(), false);
         for _ in 0..2 {
             step_draw(&mut app, &target, &gpu);
         }
@@ -306,7 +306,7 @@ fn cpu_and_gpu_sorted_and_local_emitters_draw_the_same_pixels() {
     effect.emission.rate_over_time = ParticleValue::constant(0.0);
     effect.initial.lifetime = ParticleValue::constant(10.0);
     effect.render.sort = SortMode::ByDistance;
-    let transform = GlobalTransform3D {
+    let transform = WorldTransform3D {
         position: Vec3::new(0.25, -0.25, 5.0),
         rotation: Quat::from_rotation_y(0.35),
         scale: Vec3::ONE,

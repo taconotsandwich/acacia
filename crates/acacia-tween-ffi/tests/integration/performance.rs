@@ -1,4 +1,4 @@
-use acacia_ecs::{World, transform3d::LocalTransform3D};
+use acacia_ecs::{World, transform3d::Transform3D};
 use acacia_events::EngineEventQueue;
 use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::{StatusCode, ffi::world_ptr::enter_world};
@@ -12,10 +12,10 @@ use metrics::report;
 
 fn world() -> (World, acacia_core::Entity) {
     let mut world = World::new();
-    world.register_component::<LocalTransform3D>("Transform");
+    world.register_component::<Transform3D>("Transform");
     TweenPlugin::initialize(&mut world, 8192).unwrap();
     let entity = world.spawn();
-    world.add_component(entity, LocalTransform3D::default());
+    world.add_component(entity, Transform3D::default());
     (world, entity)
 }
 

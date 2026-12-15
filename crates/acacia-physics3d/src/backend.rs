@@ -9,7 +9,7 @@
 use std::any::Any;
 
 use acacia_core::Entity;
-use acacia_ecs::GlobalTransform3D;
+use acacia_ecs::WorldTransform3D;
 use glam::{Quat, Vec3};
 
 use crate::components::{Collider3D, ColliderProps3D, Joint3D, Rigidbody3D};
@@ -33,7 +33,7 @@ pub trait PhysicsBackend3D: Send + Sync {
         &mut self,
         entity: Entity,
         rb: &Rigidbody3D,
-        global: &GlobalTransform3D,
+        global: &WorldTransform3D,
         collider: Option<&Collider3D>,
         props: Option<&ColliderProps3D>,
 

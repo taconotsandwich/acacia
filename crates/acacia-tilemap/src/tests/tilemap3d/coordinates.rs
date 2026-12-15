@@ -1,5 +1,5 @@
 use acacia_core::BoundsInt;
-use acacia_ecs::transform3d::GlobalTransform3D;
+use acacia_ecs::transform3d::WorldTransform3D;
 use glam::{IVec3, Quat, Vec3};
 
 use crate::tilemap3d::{CellOrientation, TileCell3D, Tilemap3D, Tilemap3DSettingError};
@@ -30,7 +30,7 @@ fn tile_to_world_returns_the_centre_and_world_to_tile_inverts_it() {
         IVec3::new(1, -1, -1)
     );
 
-    let transform = GlobalTransform3D {
+    let transform = WorldTransform3D {
         position: Vec3::new(10.0, 0.0, -4.0),
         rotation: Quat::from_rotation_y(std::f32::consts::FRAC_PI_2),
         scale: Vec3::splat(2.0),
@@ -42,7 +42,7 @@ fn tile_to_world_returns_the_centre_and_world_to_tile_inverts_it() {
         assert_eq!(tilemap.world_to_tile(world, &transform), Some(cell), "{cell}");
     }
 
-    let flat = GlobalTransform3D {
+    let flat = WorldTransform3D {
         scale: Vec3::new(1.0, 0.0, 1.0),
         ..transform
     };

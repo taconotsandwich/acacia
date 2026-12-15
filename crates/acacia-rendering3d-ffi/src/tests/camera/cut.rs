@@ -145,14 +145,14 @@
     fn camera_cut_uses_the_final_same_frame_transform_with_either_queue_flush_order() {
     crate::register();
         use acacia_render::ViewHistoryStore;
-        use acacia_scripting_core::ffi::transform3d::local::acacia_entity_set_transform_3d;
+        use acacia_scripting_core::ffi::transform3d::local::acacia_transform3d_set;
         for order in 0..3 {
             reset_dispatch_state();
             let mut world = setup_world();
-            world.register_component::<acacia_ecs::LocalTransform3D>("LocalTransform3D");
+            world.register_component::<acacia_ecs::Transform3D>("Transform3D");
             let camera = world.spawn();
             world.add_component(camera, acacia_render3d::Camera3D::default());
-            world.add_component(camera, acacia_ecs::LocalTransform3D::default());
+            world.add_component(camera, acacia_ecs::Transform3D::default());
             let key = cut_view_key(camera, 1);
             let mut pool = acacia_gpu::TexturePool::new();
             let mut store = ViewHistoryStore::default();
@@ -165,18 +165,18 @@
                     begin_script_overlay();
                 }
                 let transform = |x| {
-                    acacia_scripting_core::FfiTransform3D::from(acacia_ecs::LocalTransform3D {
+                    acacia_scripting_core::FfiTransform3D::from(acacia_ecs::Transform3D {
                         position: glam::Vec3::new(x, 0.0, 0.0),
                         ..Default::default()
                     })
                 };
                 assert_eq!(
-                    acacia_entity_set_transform_3d(camera.into(), Some(&transform(1.0))),
+                    acacia_transform3d_set(camera.into(), Some(&transform(1.0))),
                     StatusCode::Ok
                 );
                 assert_eq!(acacia_camera3d_cut(camera.into()), StatusCode::Ok);
                 assert_eq!(
-                    acacia_entity_set_transform_3d(camera.into(), Some(&transform(42.0))),
+                    acacia_transform3d_set(camera.into(), Some(&transform(42.0))),
                     StatusCode::Ok
                 );
                 scope.with_mut(|world| {
@@ -194,7 +194,7 @@
                 });
                 let final_position = scope.with_mut(|world| {
                     world
-                        .get_component::<acacia_ecs::LocalTransform3D>(camera)
+                        .get_component::<acacia_ecs::Transform3D>(camera)
                         .unwrap()
                         .position
                 });

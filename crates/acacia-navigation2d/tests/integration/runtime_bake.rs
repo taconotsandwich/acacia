@@ -1,6 +1,6 @@
 use acacia_app::{App, Time};
 use acacia_core::Entity;
-use acacia_ecs::{FixedTimestep, GlobalTransform2D};
+use acacia_ecs::{FixedTimestep, WorldTransform2D};
 use acacia_navigation::agent_type::AgentType;
 use acacia_navigation::area_costs::NavAreaCosts;
 use acacia_navigation::config::NavigationConfig;
@@ -24,7 +24,7 @@ fn app() -> App {
         ..Default::default()
     });
     app.add_plugin(NavigationPlugin2D);
-    app.world.register_component::<GlobalTransform2D>("GlobalTransform2D");
+    app.world.register_component::<WorldTransform2D>("WorldTransform2D");
     app.world.resource_mut::<NavigationConfig>().agent_types = vec![AgentType {
         radius: 0.0,
         ..Default::default()
@@ -63,7 +63,7 @@ fn obstacle(app: &mut App, position: Vec2, half_extents: Vec2, carve: bool) -> E
     );
     app.world.add_component(
         entity,
-        GlobalTransform2D {
+        WorldTransform2D {
             position,
             ..Default::default()
         },
@@ -92,7 +92,7 @@ fn auto_bake_runs_before_agents_and_stable_scenes_keep_their_generation() {
     app.world.add_component(agent, component);
     app.world.add_component(
         agent,
-        GlobalTransform2D {
+        WorldTransform2D {
             position: Vec2::ONE,
             ..Default::default()
         },
@@ -132,12 +132,12 @@ fn auto_bake_tracks_sources_transforms_settings_and_removed_agent_types() {
             obstructions: Vec::new(),
         },
     );
-    app.world.add_component(source, GlobalTransform2D::identity());
+    app.world.add_component(source, WorldTransform2D::identity());
     tick(&mut app);
     assert!(contains(&app, Vec2::splat(0.5), 0));
     assert!(!contains(&app, Vec2::splat(0.5), 3));
     app.world
-        .get_component_mut::<GlobalTransform2D>(source)
+        .get_component_mut::<WorldTransform2D>(source)
         .unwrap()
         .position = Vec2::splat(20.0);
     tick(&mut app);
@@ -243,7 +243,7 @@ fn static_obstacles_rebake_and_carving_uses_the_baked_radius_and_vertex_cap() {
     tick(&mut app);
     assert!(!contains(&app, Vec2::splat(5.0), 0));
     app.world
-        .get_component_mut::<GlobalTransform2D>(entity)
+        .get_component_mut::<WorldTransform2D>(entity)
         .unwrap()
         .position
         .x = 8.0;
@@ -278,7 +278,7 @@ fn carving_accumulates_small_moves_and_restores_fully_blocked_meshes() {
     let initial = generation(&app);
     for x in [5.04, 5.08] {
         app.world
-            .get_component_mut::<GlobalTransform2D>(entity)
+            .get_component_mut::<WorldTransform2D>(entity)
             .unwrap()
             .position
             .x = x;
@@ -286,7 +286,7 @@ fn carving_accumulates_small_moves_and_restores_fully_blocked_meshes() {
         assert_eq!(generation(&app), initial);
     }
     app.world
-        .get_component_mut::<GlobalTransform2D>(entity)
+        .get_component_mut::<WorldTransform2D>(entity)
         .unwrap()
         .position
         .x = 5.12;
@@ -323,13 +323,13 @@ fn carving_tracks_rotation_scale_shape_and_toggle_and_preserves_area_costs() {
     assert!(!contains(&app, Vec2::new(6.5, 5.0), 0));
     assert!(contains(&app, Vec2::new(5.0, 6.5), 0));
     app.world
-        .get_component_mut::<GlobalTransform2D>(entity)
+        .get_component_mut::<WorldTransform2D>(entity)
         .unwrap()
         .rotation = std::f32::consts::FRAC_PI_2;
     tick(&mut app);
     assert!(contains(&app, Vec2::new(6.5, 5.0), 0));
     assert!(!contains(&app, Vec2::new(5.0, 6.5), 0));
-    app.world.get_component_mut::<GlobalTransform2D>(entity).unwrap().scale = Vec2::splat(0.5);
+    app.world.get_component_mut::<WorldTransform2D>(entity).unwrap().scale = Vec2::splat(0.5);
     tick(&mut app);
     assert!(contains(&app, Vec2::new(5.0, 6.5), 0));
     app.world.get_component_mut::<NavMeshObstacle2D>(entity).unwrap().shape = ObstacleShape2D::Circle { radius: 4.0 };

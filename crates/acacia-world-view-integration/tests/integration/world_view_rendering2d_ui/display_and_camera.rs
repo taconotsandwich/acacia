@@ -1,5 +1,5 @@
 use acacia_core::AssetId;
-use acacia_ecs::GlobalTransform2D;
+use acacia_ecs::WorldTransform2D;
 use acacia_editor_test_support::ui_fixtures::screen_space_canvas;
 use acacia_loader::Handle;
 use acacia_rendering_editor::viewport::ViewportRenderer;
@@ -30,7 +30,7 @@ fn viewport_renderer_screen_camera_preview_uses_explicit_target_size() {
             ..Default::default()
         },
     );
-    r.app.world.add_component(camera, GlobalTransform2D::identity());
+    r.app.world.add_component(camera, WorldTransform2D::identity());
 
     assert!(r.set_screen_camera_preview_target(960, 448, 1.0));
     assert!(!r.set_screen_camera_preview_target(960, 448, 1.0));
@@ -69,7 +69,7 @@ fn screen_space_overlay_guide_uses_active_camera_preview_rect() {
             ..Default::default()
         },
     );
-    r.app.world.add_component(camera, GlobalTransform2D::identity());
+    r.app.world.add_component(camera, WorldTransform2D::identity());
 
     assert!(r.set_screen_camera_preview_target(960, 448, 1.0));
     r.configure_editor_camera_2d();

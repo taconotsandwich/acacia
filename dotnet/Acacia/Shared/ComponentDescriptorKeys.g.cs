@@ -19,9 +19,10 @@ namespace Acacia.Shared
 
         internal static string DefaultDescriptorKeyForComponent(string name) => name switch
         {
-            "LocalTransform3D" or "Transform3D" => "acacia.core.Transform3D",
-            "LocalTransform2D" or "Transform2D" => "acacia.core.Transform2D",
-            "GlobalTransform3D" => "acacia.core.GlobalTransform3D",
+            "Transform3D" => "acacia.core.Transform3D",
+            "Transform2D" => "acacia.core.Transform2D",
+            "WorldTransform3D" => "acacia.core.WorldTransform3D",
+            "WorldTransform2D" => "acacia.core.WorldTransform2D",
             "RenderLayers" => "acacia.core.RenderLayers",
             "Parent" => "acacia.core.Parent",
             "Children" => "acacia.core.Children",

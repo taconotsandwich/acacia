@@ -1,6 +1,6 @@
 use acacia_core::Aabb2D;
 use acacia_core::Entity;
-use acacia_ecs::GlobalTransform2D;
+use acacia_ecs::WorldTransform2D;
 use acacia_render2d::{Camera2D, PixelsPerUnit, ScreenSize, viewport_rect};
 use glam::Vec2;
 
@@ -13,7 +13,7 @@ pub(crate) struct CameraView2D {
 
 impl CameraView2D {
     pub(crate) fn resolve(
-        cameras: impl IntoIterator<Item = (Entity, Camera2D, GlobalTransform2D)>,
+        cameras: impl IntoIterator<Item = (Entity, Camera2D, WorldTransform2D)>,
         screen: Option<&ScreenSize>,
         ppu: Option<&PixelsPerUnit>,
         targets: Option<&acacia_gpu::RenderTextureRegistry>,

@@ -32,7 +32,7 @@ fn streamed(ids: SceneIds, graph: Option<AnimationGraph>, pending: bool) -> (App
 /// state it captures except the output poses kept for procedural nodes and
 /// transitions, which follow the visible pose.
 pub(super) fn simulation(app: &App, entity: Entity) -> (Vec3, Quat, Vec<u8>) {
-    let root = *app.world.get::<LocalTransform3D>(entity).unwrap();
+    let root = *app.world.get::<Transform3D>(entity).unwrap();
     let mut animator = app.world.get::<Animator3D>(entity).unwrap().clone();
     let runtime = &mut animator.graph_instance.runtime;
     runtime.previous_output_pose = None;

@@ -1,7 +1,7 @@
 use super::*;
 use acacia_app::App;
 use acacia_core::{BodyType, Entity, PhysicsEventPhase};
-use acacia_ecs::{DEFAULT_FIXED_DELTA_SECS, FixedTimestep, GlobalTransform2D, LocalTransform2D};
+use acacia_ecs::{DEFAULT_FIXED_DELTA_SECS, FixedTimestep, Transform2D, WorldTransform2D};
 use acacia_node::{NodeDimension, NodePlugin};
 use acacia_physics_core::ForceMode;
 use glam::{BVec2, Vec2};
@@ -18,21 +18,21 @@ fn make_app() -> App {
     let mut app = App::new();
     app.add_plugin(NodePlugin);
     app.add_plugin(PhysicsPlugin2D);
-    app.world.register_component::<LocalTransform2D>("LocalTransform2D");
-    app.world.register_component::<GlobalTransform2D>("GlobalTransform2D");
+    app.world.register_component::<Transform2D>("Transform2D");
+    app.world.register_component::<WorldTransform2D>("WorldTransform2D");
     app
 }
 
-fn local(pos: Vec2) -> LocalTransform2D {
-    LocalTransform2D {
+fn local(pos: Vec2) -> Transform2D {
+    Transform2D {
         position: pos,
         rotation: 0.0,
         scale: Vec2::ONE,
     }
 }
 
-fn global(pos: Vec2) -> GlobalTransform2D {
-    GlobalTransform2D {
+fn global(pos: Vec2) -> WorldTransform2D {
+    WorldTransform2D {
         position: pos,
         rotation: 0.0,
         scale: Vec2::ONE,
@@ -52,14 +52,14 @@ fn spawn_dynamic(app: &mut App, pos: Vec2) -> Entity {
 
 fn body_pos(app: &App, e: Entity) -> Vec2 {
     app.world
-        .get_component::<GlobalTransform2D>(e)
+        .get_component::<WorldTransform2D>(e)
         .map(|gt| gt.position)
         .unwrap_or(Vec2::ZERO)
 }
 
 fn body_rot(app: &App, e: Entity) -> f32 {
     app.world
-        .get_component::<GlobalTransform2D>(e)
+        .get_component::<WorldTransform2D>(e)
         .map(|gt| gt.rotation)
         .unwrap_or(0.0)
 }

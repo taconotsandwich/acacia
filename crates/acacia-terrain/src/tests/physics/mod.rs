@@ -440,7 +440,7 @@ fn register_terrain_components(world: &mut World) {
     world.register_component::<TerrainCollider>("TerrainCollider");
     world.register_component::<Collider3D>("Collider3D");
     world.register_component::<ColliderProps3D>("ColliderProps3D");
-    world.register_component::<LocalTransform3D>("LocalTransform3D");
+    world.register_component::<Transform3D>("Transform3D");
     world.register_component::<Parent>("Parent");
 }
 

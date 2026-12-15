@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use acacia_app::App;
 use acacia_core::Entity;
-use acacia_ecs::GlobalTransform3D;
+use acacia_ecs::WorldTransform3D;
 use acacia_gpu::{GpuDevice, TexturePool};
 use acacia_light3d::{AtmosphereLight, DirectionalLight3D};
 use acacia_render::camera::CurrentRenderCameraOutput;
@@ -53,9 +53,9 @@ pub(super) fn spawn_light(app: &mut App, light: DirectionalLight3D, towards: Vec
     app.world.insert(entity, light);
     app.world.insert(
         entity,
-        GlobalTransform3D {
+        WorldTransform3D {
             rotation: Quat::from_rotation_arc(Vec3::Z, -towards),
-            ..GlobalTransform3D::identity()
+            ..WorldTransform3D::identity()
         },
     );
     entity
@@ -181,9 +181,9 @@ pub(super) fn check_sky_view(gpu: &GpuDevice) {
     let camera = app.world.spawn();
     app.world.insert(
         camera,
-        GlobalTransform3D {
+        WorldTransform3D {
             position: Vec3::new(30.0, 100.0, -70.0),
-            ..GlobalTransform3D::identity()
+            ..WorldTransform3D::identity()
         },
     );
     set_output(&mut app, Some(camera), 1.0e-4);
@@ -229,23 +229,23 @@ pub(super) fn check_sky_view(gpu: &GpuDevice) {
 
     set_output(&mut app, None, 1.0e-4);
     assert!(render_view(&mut app, gpu).is_none(), "no camera");
-    app.world.remove::<GlobalTransform3D>(camera);
+    app.world.remove::<WorldTransform3D>(camera);
     set_output(&mut app, Some(camera), 1.0e-4);
     assert!(render_view(&mut app, gpu).is_none(), "no camera transform");
 
     let high = app.world.spawn();
     app.world.insert(
         high,
-        GlobalTransform3D {
+        WorldTransform3D {
             position: Vec3::new(0.0, 20_000.0, 0.0),
-            ..GlobalTransform3D::identity()
+            ..WorldTransform3D::identity()
         },
     );
     set_output(&mut app, Some(high), 0.02);
     // Below the horizon, but above the planet's edge seen from 20 km.
     let sun_towards = towards(-3.0, 30.0);
     app.world
-        .get_component_mut::<GlobalTransform3D>(primary)
+        .get_component_mut::<WorldTransform3D>(primary)
         .expect("the sun's transform")
         .rotation = Quat::from_rotation_arc(Vec3::Z, -sun_towards);
     let moon_color = Vec3::new(0.8, 0.85, 1.0);
@@ -284,7 +284,7 @@ pub(super) fn check_zoned_views(gpu: &GpuDevice) {
         let camera = app.world.spawn();
         app.world.insert(
             camera,
-            GlobalTransform3D {
+            WorldTransform3D {
                 position: Vec3::new(1000.0, 100.0, 0.0),
                 ..Default::default()
             },
@@ -341,7 +341,7 @@ pub(super) fn check_zoned_views(gpu: &GpuDevice) {
     );
     app.world.insert(
         zone,
-        GlobalTransform3D {
+        WorldTransform3D {
             position: Vec3::new(1000.0, 100.0, 0.0),
             ..Default::default()
         },
@@ -373,7 +373,7 @@ pub(super) fn check_zoned_views(gpu: &GpuDevice) {
             "view zones must not recapture the origin sky"
         );
     }
-    app.world.get_component_mut::<GlobalTransform3D>(zone).unwrap().position = Vec3::ZERO;
+    app.world.get_component_mut::<WorldTransform3D>(zone).unwrap().position = Vec3::ZERO;
     render(&mut app, gpu);
     assert_eq!(
         app.world

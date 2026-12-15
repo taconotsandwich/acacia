@@ -4,7 +4,7 @@
 
 use acacia_app::App;
 use acacia_core::Entity;
-use acacia_ecs::transform3d::LocalTransform3D;
+use acacia_ecs::transform3d::Transform3D;
 use acacia_navigation3d::{NavMeshAgent3D, NavMeshObstacle3D, NavMeshSurface3D, NavigationPlugin3D};
 use acacia_navigation3d::{ObstacleShape3D, OffMeshLink};
 use acacia_node::{NodeComponentRegistry, NodeDimension, NodePlugin, load_node, save_node, to_toml_string};
@@ -20,13 +20,13 @@ fn make_app() -> App {
 }
 
 /// Spawn a 3D node entity with a stable id, stamping the authoritative
-/// `NodeDimension::D3` marker and its matching `LocalTransform3D` so the entity
+/// `NodeDimension::D3` marker and its matching `Transform3D` so the entity
 /// satisfies `save_node`'s marker-driven serialization, mirroring `create_node`.
 fn spawn_3d_node(app: &mut App) -> Entity {
     let entity = app.world.spawn();
     app.world.assign_id(entity);
     app.world.add_component(entity, NodeDimension::D3);
-    app.world.add_component(entity, LocalTransform3D::identity());
+    app.world.add_component(entity, Transform3D::identity());
     entity
 }
 

@@ -235,14 +235,14 @@ scale = [1.0, 1.0, 1.0]
 #[cfg(all(feature = "dimension-2d", feature = "dimension-3d"))]
 #[test]
 fn loaded_nodes_carry_authored_dimension_markers() {
-    use acacia_ecs::transform2d::{GlobalTransform2D, LocalTransform2D};
+    use acacia_ecs::transform2d::{WorldTransform2D, Transform2D};
 
     let registry = NodeComponentRegistry::new();
     let mut world = setup_world();
-    // The 2D transform-propagation pass materializes GlobalTransform2D, so the
+    // The 2D transform-propagation pass materializes WorldTransform2D, so the
     // world must know both 2D transform types before loading a 2D node.
-    world.register_component::<LocalTransform2D>("LocalTransform2D");
-    world.register_component::<GlobalTransform2D>("GlobalTransform2D");
+    world.register_component::<Transform2D>("Transform2D");
+    world.register_component::<WorldTransform2D>("WorldTransform2D");
 
     let toml_3d = &*format!(r#"
 [node_file]
@@ -300,15 +300,15 @@ scale = [1.0, 1.0]
 }
 
 /// A world set up to load 2D nodes: the 2D propagation pass materializes
-/// `GlobalTransform2D`, so both 2D transform types must be registered.
+/// `WorldTransform2D`, so both 2D transform types must be registered.
 fn setup_world_2d() -> World {
     #[cfg(feature = "dimension-2d")]
-    use acacia_ecs::transform2d::{GlobalTransform2D, LocalTransform2D};
+    use acacia_ecs::transform2d::{WorldTransform2D, Transform2D};
     #[cfg_attr(not(feature = "dimension-2d"), allow(unused_mut))]
     let mut world = setup_world();
     #[cfg(feature = "dimension-2d")]
-    world.register_component::<LocalTransform2D>("LocalTransform2D");
+    world.register_component::<Transform2D>("Transform2D");
     #[cfg(feature = "dimension-2d")]
-    world.register_component::<GlobalTransform2D>("GlobalTransform2D");
+    world.register_component::<WorldTransform2D>("WorldTransform2D");
     world
 }

@@ -3,7 +3,7 @@ use acacia_audio_ffi::{
     acacia_audio_voice_attach, acacia_audio_voice_key_off, acacia_audio_voice_set_position2d,
     acacia_audio_voice_set_position3d,
 };
-use acacia_ecs::{GlobalTransform2D, GlobalTransform3D};
+use acacia_ecs::{WorldTransform2D, WorldTransform3D};
 use acacia_scripting_core::ffi::entity::acacia_entity_create;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::{FfiVec2, FfiVec3, StatusCode};
@@ -23,8 +23,8 @@ fn voice_attachment_can_change_dimension_and_return_to_a_fixed_position() {
         let entity = acacia_entity_create();
         let native_entity = acacia_core::Entity::from(entity);
         scope.with_mut(|world| {
-            world.add_component(native_entity, GlobalTransform3D::default());
-            world.add_component(native_entity, GlobalTransform2D::default());
+            world.add_component(native_entity, WorldTransform3D::default());
+            world.add_component(native_entity, WorldTransform2D::default());
         });
 
         for dimension in [3, 2] {
@@ -89,7 +89,7 @@ fn invalid_placement_leaves_the_queue_and_attachment_unchanged() {
             StatusCode::InvalidArgument
         );
         scope.with_mut(|world| {
-            world.add_component(acacia_core::Entity::from(entity), GlobalTransform3D::default());
+            world.add_component(acacia_core::Entity::from(entity), WorldTransform3D::default());
         });
         assert_eq!(acacia_audio_voice_attach(voice.0, entity, 3), StatusCode::Ok);
         rx.recv().unwrap();

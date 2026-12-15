@@ -27,7 +27,7 @@ fn sprite_world_hit_inverse_handles_negative_scale() {
 
 #[test]
 fn canvas2d_world_hit_honors_rotation_and_degenerate_scale() {
-    let transform = GlobalTransform2D {
+    let transform = WorldTransform2D {
         position: Vec2::new(1.0, -1.0),
         rotation: std::f32::consts::FRAC_PI_2,
         scale: Vec2::new(2.0, 1.0),
@@ -37,7 +37,7 @@ fn canvas2d_world_hit_honors_rotation_and_degenerate_scale() {
     assert!(!canvas2d_world_hit(Vec2::new(4.0, 0.5), &transform, [2.0, 2.0],));
     assert!(!canvas2d_world_hit(
         Vec2::new(1.0, -1.0),
-        &GlobalTransform2D {
+        &WorldTransform2D {
             scale: Vec2::ZERO,
             ..transform
         },

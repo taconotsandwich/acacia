@@ -3,7 +3,7 @@
 //! raised by the bend of the view into the water, and a floor just under it
 //! all but as it shows dry.
 
-use acacia_ecs::{Entity, GlobalTransform3D};
+use acacia_ecs::{Entity, WorldTransform3D};
 use acacia_water::WaterSurface;
 use glam::Vec3;
 
@@ -106,7 +106,7 @@ impl Scene {
     fn move_by(&mut self, entity: Entity, offset: Vec3) {
         self.app
             .world
-            .get_component_mut::<GlobalTransform3D>(entity)
+            .get_component_mut::<WorldTransform3D>(entity)
             .unwrap()
             .position += offset;
     }
@@ -114,7 +114,7 @@ impl Scene {
     fn set_rest_height(&mut self, height: f32) {
         self.app
             .world
-            .get_component_mut::<GlobalTransform3D>(self.water)
+            .get_component_mut::<WorldTransform3D>(self.water)
             .unwrap()
             .position
             .y = height;

@@ -1,5 +1,5 @@
 use acacia_core::AssetId;
-use acacia_ecs::GlobalTransform3D;
+use acacia_ecs::WorldTransform3D;
 use acacia_loader::Handle;
 use acacia_render::{RenderFeature, RenderGraph};
 use acacia_zone::{
@@ -47,7 +47,7 @@ fn spawn_zone(world: &mut World, profile: ZoneProfile, weight: f32) {
     );
     world.add_component(
         zone,
-        GlobalTransform3D {
+        WorldTransform3D {
             position: Vec3::ZERO,
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,

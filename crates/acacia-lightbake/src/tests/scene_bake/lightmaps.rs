@@ -2,7 +2,7 @@ use super::*;
 use crate::scene_bake::load::bake_app;
 use crate::scene_bake::tests::wall;
 use acacia_core::AssetId;
-use acacia_ecs::GlobalTransform3D;
+use acacia_ecs::WorldTransform3D;
 use acacia_loader::Handle;
 use acacia_mesh::Mesh;
 use glam::{Quat, Vec2};
@@ -148,7 +148,7 @@ fn directional_lightmaps_preserve_emission_direction_coverage_and_output() {
 fn analytic_lights_do_not_bake_direct_diffuse_and_disabled_targets_are_skipped() {
     let mut app = bake_app();
     let entity = target(&mut app.world, mesh(), 1.0);
-    app.world.add_component(entity, GlobalTransform3D::default());
+    app.world.add_component(entity, WorldTransform3D::default());
     let nodes = HashMap::from([(entity, Uuid::from_u128(1))]);
     let mut scene = BakeScene::new();
     scene.lights.push(crate::BakeLight::Directional {

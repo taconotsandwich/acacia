@@ -10,9 +10,9 @@ use smallvec::SmallVec;
 use crate::disable::Disabled;
 use crate::node_guard::NodeGuardHooks;
 #[cfg(feature = "dimension-2d")]
-use crate::transform2d::LocalTransform2D;
+use crate::transform2d::Transform2D;
 #[cfg(feature = "dimension-3d")]
-use crate::transform3d::LocalTransform3D;
+use crate::transform3d::Transform3D;
 use crate::world::World;
 
 /// Marks an entity as a child of another entity. A clone leaves it off the
@@ -232,12 +232,12 @@ impl World {
 
     fn mark_hierarchy_transform_dirty(&mut self, _entity: Entity) {
         #[cfg(feature = "dimension-2d")]
-        if self.get_component::<LocalTransform2D>(_entity).is_some() {
-            let _ = self.get_component_mut::<LocalTransform2D>(_entity);
+        if self.get_component::<Transform2D>(_entity).is_some() {
+            let _ = self.get_component_mut::<Transform2D>(_entity);
         }
         #[cfg(feature = "dimension-3d")]
-        if self.get_component::<LocalTransform3D>(_entity).is_some() {
-            let _ = self.get_component_mut::<LocalTransform3D>(_entity);
+        if self.get_component::<Transform3D>(_entity).is_some() {
+            let _ = self.get_component_mut::<Transform3D>(_entity);
         }
     }
 
@@ -339,7 +339,7 @@ impl World {
         rotation: glam::Quat,
     ) -> Option<Entity> {
         self.clone_entity_recursive_with(source, parent, move |world, root| {
-            if let Some(transform) = world.get_component_mut::<LocalTransform3D>(root) {
+            if let Some(transform) = world.get_component_mut::<Transform3D>(root) {
                 transform.position = position;
                 transform.rotation = rotation;
             }

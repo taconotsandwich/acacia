@@ -2,7 +2,7 @@ use super::*;
 
 pub fn camera_clear_reaches_the_frame_target(fixture: &Fixture) {
     use acacia_app::{App, DefaultPlugins, FrameExecution};
-    use acacia_ecs::GlobalTransform3D;
+    use acacia_ecs::WorldTransform3D;
     use acacia_render::{FrameTargetDescriptor, camera::CameraClearMode};
     use acacia_render3d::Camera3D;
     use acacia_shader::ShaderVariantCache;
@@ -22,14 +22,14 @@ pub fn camera_clear_reaches_the_frame_target(fixture: &Fixture) {
         .resource::<acacia_render::RenderPipeline>()
         .validate()
         .unwrap();
-    app.world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    app.world.register_component::<WorldTransform3D>("WorldTransform3D");
     let target = FrameTargetDescriptor::game_view(321, 241)
         .with_debug_readback()
         .create(gpu, app.world.resource_mut::<TextureStore>());
     app.add_resource(target.clone());
     let camera = app.world.spawn();
     app.world.add_component(camera, Camera3D::default());
-    app.world.add_component(camera, GlobalTransform3D::default());
+    app.world.add_component(camera, WorldTransform3D::default());
     // Daylight, the default, and a lit interior: the clear colour is
     // display-referred, so the camera's exposure must leave it as it is.
     let exposures = [15.0, 3.0];

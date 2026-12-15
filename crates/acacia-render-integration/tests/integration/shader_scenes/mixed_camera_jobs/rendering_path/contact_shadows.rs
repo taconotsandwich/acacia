@@ -63,7 +63,7 @@ fn contact_pixel(gpu: &GpuDevice, scene: Scene, enabled: bool, blocker: bool, tr
     }
     app.world.add_component(
         light,
-        GlobalTransform3D {
+        WorldTransform3D {
             position: FACE + Vec3::new(-2.0, 0.0, 2.0),
             rotation: Quat::from_rotation_y(3.0 * FRAC_PI_4),
             ..Default::default()
@@ -83,7 +83,7 @@ fn contact_pixel(gpu: &GpuDevice, scene: Scene, enabled: bool, blocker: bool, tr
         );
         app.world.add_component(
             other,
-            GlobalTransform3D {
+            WorldTransform3D {
                 rotation: Quat::from_rotation_y(-3.0 * FRAC_PI_4),
                 ..Default::default()
             },

@@ -23,13 +23,13 @@ fn reserved_entity_becomes_a_node_without_changing_identity() {
 #[cfg(feature = "dimension-2d")]
 #[test]
 fn hydration_preserves_transform_and_rejects_dimension_changes() {
-    use acacia_ecs::transform2d::{GlobalTransform2D, LocalTransform2D};
+    use acacia_ecs::transform2d::{Transform2D, WorldTransform2D};
     let mut world = World::new();
     register_node_runtime_components(&mut world);
     let entity = world.spawn();
-    let transform = LocalTransform2D {
+    let transform = Transform2D {
         position: glam::Vec2::new(13.0, 21.0),
-        ..LocalTransform2D::identity()
+        ..Transform2D::identity()
     };
     world.add_component(entity, transform);
     assert_eq!(
@@ -38,8 +38,8 @@ fn hydration_preserves_transform_and_rejects_dimension_changes() {
     );
     assert!(world.get_component::<NodeMarker>(entity).is_none());
     initialize_node(&mut world, entity, NodeDimension::D2).unwrap();
-    assert_eq!(*world.get_component::<LocalTransform2D>(entity).unwrap(), transform);
-    assert!(world.get_component::<GlobalTransform2D>(entity).is_some());
+    assert_eq!(*world.get_component::<Transform2D>(entity).unwrap(), transform);
+    assert!(world.get_component::<WorldTransform2D>(entity).is_some());
     assert_eq!(
         initialize_node(&mut world, entity, NodeDimension::General),
         Err(NodeInitializationError::DimensionConflict(NodeDimension::General))

@@ -24,30 +24,30 @@ impl ResolvedTarget {
     }
 
     #[cfg(feature = "dimension-3d")]
-    fn global_3d(&self, world: &World, entity: Entity) -> Option<acacia_ecs::transform3d::GlobalTransform3D> {
-        use acacia_ecs::transform3d::{GlobalTransform3D, LocalTransform3D};
+    fn global_3d(&self, world: &World, entity: Entity) -> Option<acacia_ecs::transform3d::WorldTransform3D> {
+        use acacia_ecs::transform3d::{Transform3D, WorldTransform3D};
         let path = self.ancestor_path(world, entity)?;
-        let mut global: Option<GlobalTransform3D> = None;
+        let mut global: Option<WorldTransform3D> = None;
         for &current in path.iter().rev() {
-            let local = world.get_component::<LocalTransform3D>(current)?;
+            let local = world.get_component::<Transform3D>(current)?;
             global = Some(match global {
                 Some(parent) => parent.combined_with_local(&local),
-                None => local.to_global(),
+                None => local.to_world(),
             });
         }
         global
     }
 
     #[cfg(feature = "dimension-2d")]
-    fn global_2d(&self, world: &World, entity: Entity) -> Option<acacia_ecs::transform2d::GlobalTransform2D> {
-        use acacia_ecs::transform2d::{GlobalTransform2D, LocalTransform2D};
+    fn global_2d(&self, world: &World, entity: Entity) -> Option<acacia_ecs::transform2d::WorldTransform2D> {
+        use acacia_ecs::transform2d::{Transform2D, WorldTransform2D};
         let path = self.ancestor_path(world, entity)?;
-        let mut global: Option<GlobalTransform2D> = None;
+        let mut global: Option<WorldTransform2D> = None;
         for &current in path.iter().rev() {
-            let local = world.get_component::<LocalTransform2D>(current)?;
+            let local = world.get_component::<Transform2D>(current)?;
             global = Some(match global {
                 Some(parent) => parent.combined_with_local(&local),
-                None => local.to_global(),
+                None => local.to_world(),
             });
         }
         global
@@ -90,10 +90,10 @@ impl ResolvedTarget {
         match property {
             #[cfg(feature = "dimension-3d")]
             WorldPosition3D | WorldRotation3D | WorldScale3D => {
-                use acacia_ecs::transform3d::{GlobalTransform3D, LocalTransform3D};
+                use acacia_ecs::transform3d::{Transform3D, WorldTransform3D};
                 let parent = match parent {
                     Some(p) => self.global_3d(world, p)?,
-                    None => GlobalTransform3D::identity(),
+                    None => WorldTransform3D::identity(),
                 };
                 // A singular parent has no unambiguous world-to-local mapping.
                 if !parent.scale.is_finite() || parent.scale.cmpeq(glam::Vec3::ZERO).any() {
@@ -107,7 +107,7 @@ impl ResolvedTarget {
                     (WorldScale3D, Value::Vec3(v)) => Value::Vec3(v / parent.scale),
                     _ => return None,
                 })?;
-                let local = world.get_component_mut::<LocalTransform3D>(entity)?;
+                let local = world.get_component_mut::<Transform3D>(entity)?;
                 match (property, value) {
                     (WorldPosition3D, Value::Vec3(v)) => local.position = v,
                     (WorldRotation3D, Value::Quat(v)) => local.rotation = v,
@@ -117,10 +117,10 @@ impl ResolvedTarget {
             }
             #[cfg(feature = "dimension-2d")]
             WorldPosition2D | WorldRotation2D | WorldScale2D => {
-                use acacia_ecs::transform2d::{GlobalTransform2D, LocalTransform2D};
+                use acacia_ecs::transform2d::{Transform2D, WorldTransform2D};
                 let parent = match parent {
                     Some(p) => self.global_2d(world, p)?,
-                    None => GlobalTransform2D::identity(),
+                    None => WorldTransform2D::identity(),
                 };
                 if !parent.scale.is_finite() || parent.scale.cmpeq(glam::Vec2::ZERO).any() {
                     return None;
@@ -133,7 +133,7 @@ impl ResolvedTarget {
                     (WorldScale2D, Value::Vec2(v)) => Value::Vec2(v / parent.scale),
                     _ => return None,
                 })?;
-                let local = world.get_component_mut::<LocalTransform2D>(entity)?;
+                let local = world.get_component_mut::<Transform2D>(entity)?;
                 match (property, value) {
                     (WorldPosition2D, Value::Vec2(v)) => local.position = v,
                     (WorldRotation2D, Value::Float(v)) => local.rotation = v as f32,

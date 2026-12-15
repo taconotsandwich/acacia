@@ -1,5 +1,5 @@
 use super::*;
-use acacia_ecs::transform2d::{GlobalTransform2D, LocalTransform2D};
+use acacia_ecs::transform2d::{Transform2D, WorldTransform2D};
 use acacia_net::replication::entity::{InboundEntityDomain, InboundEntityLeaseState};
 use acacia_node::{NodeDimension, NodeMarker, initialize_node};
 
@@ -15,11 +15,7 @@ fn replicated_nodes_hydrate_new_reserved_and_shared_entities_before_scripts() {
             let mut target = Fixture::new(mixed);
             let entity = source.spawn(120, mixed);
             initialize_node(&mut source.world, entity, NodeDimension::D2).unwrap();
-            source
-                .world
-                .get_component_mut::<LocalTransform2D>(entity)
-                .unwrap()
-                .position = glam::Vec2::new(12.0, -8.0);
+            source.world.get_component_mut::<Transform2D>(entity).unwrap().position = glam::Vec2::new(12.0, -8.0);
             source.world.propagate_transforms_2d();
             let bridge = bridge();
             emit(&mut EcsIrServerReplication::new(), &mut source, &bridge);
@@ -31,9 +27,9 @@ fn replicated_nodes_hydrate_new_reserved_and_shared_entities_before_scripts() {
                 acacia_node::register_node_runtime_components(&mut target.world);
                 target.world.add_component(
                     entity,
-                    LocalTransform2D {
+                    Transform2D {
                         position: glam::Vec2::new(3.0, 7.0),
-                        ..LocalTransform2D::identity()
+                        ..Transform2D::identity()
                     },
                 );
                 let mappings = target.world.resource_mut::<NetworkEntityMappings>();
@@ -52,17 +48,13 @@ fn replicated_nodes_hydrate_new_reserved_and_shared_entities_before_scripts() {
             if let Some(reserved) = reserved {
                 assert_eq!(replica, reserved);
                 assert_eq!(
-                    target
-                        .world
-                        .get_component::<LocalTransform2D>(replica)
-                        .unwrap()
-                        .position,
+                    target.world.get_component::<Transform2D>(replica).unwrap().position,
                     glam::Vec2::new(12.0, -8.0)
                 );
             }
             assert_eq!(target.world.alive_count(), 1);
             assert!(target.world.get_component::<NodeMarker>(replica).is_some());
-            assert!(target.world.get_component::<GlobalTransform2D>(replica).is_some());
+            assert!(target.world.get_component::<WorldTransform2D>(replica).is_some());
             assert_eq!(
                 acacia_node::node_dimension(&target.world, replica),
                 Some(NodeDimension::D2)
@@ -107,7 +99,7 @@ fn conflicting_node_dimension_rejects_the_whole_snapshot_without_mutation() {
         acacia_node::node_dimension(&target.world, existing),
         Some(NodeDimension::General)
     );
-    assert!(target.world.get_component::<LocalTransform2D>(existing).is_none());
+    assert!(target.world.get_component::<Transform2D>(existing).is_none());
     assert!(target.world.get_component::<PendingScriptFields>(existing).is_none());
     assert_eq!(
         target

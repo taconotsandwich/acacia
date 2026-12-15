@@ -6,7 +6,7 @@ use uuid::Uuid;
 
 use super::PhysicsPlugin3D;
 use crate::backend::RapierBackend3D;
-use acacia_ecs::{DEFAULT_FIXED_DELTA_SECS, FixedTimestep, GlobalTransform3D, LocalTransform3D};
+use acacia_ecs::{DEFAULT_FIXED_DELTA_SECS, FixedTimestep, Transform3D, WorldTransform3D};
 use acacia_physics3d::{
     CharacterController3D, Collider3D, ColliderProps3D, CollisionEvent3D, DebugDrawBuffer3D, ForceBuffer3D,
     PhysicsConfig3D, PhysicsDebugConfig3D, PhysicsWorld3D, Rigidbody3D,
@@ -24,16 +24,16 @@ fn make_app() -> App {
     app
 }
 
-fn make_transform(pos: Vec3) -> LocalTransform3D {
-    LocalTransform3D {
+fn make_transform(pos: Vec3) -> Transform3D {
+    Transform3D {
         position: pos,
         rotation: Quat::IDENTITY,
         scale: Vec3::ONE,
     }
 }
 
-fn make_global_transform(pos: Vec3) -> GlobalTransform3D {
-    GlobalTransform3D {
+fn make_global_transform(pos: Vec3) -> WorldTransform3D {
+    WorldTransform3D {
         position: pos,
         rotation: Quat::IDENTITY,
         scale: Vec3::ONE,
@@ -113,7 +113,7 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
     let entity = app.world.spawn();
     app.world.assign_id(entity);
     app.world.add_component(entity, NodeDimension::D3);
-    app.world.add_component(entity, LocalTransform3D::identity());
+    app.world.add_component(entity, Transform3D::identity());
     app.world.add_component(entity, Collider3D::capsule(0.5, 0.25));
     app.world.add_component(
         entity,
@@ -202,7 +202,7 @@ fn gravity_pulls_dynamic_body_down() {
         app.update();
     }
 
-    let transform = app.world.get::<LocalTransform3D>(entity).unwrap();
+    let transform = app.world.get::<Transform3D>(entity).unwrap();
     assert!(
         transform.position.y < 10.0,
         "Body should fall under gravity, y was {}",
@@ -233,17 +233,13 @@ fn writeback_under_transform_only_parent_keeps_global_world_space() {
 
     let cg = app
         .world
-        .get::<GlobalTransform3D>(child)
+        .get::<WorldTransform3D>(child)
         .map(|transform| *transform)
         .unwrap();
-    let cl = app
-        .world
-        .get::<LocalTransform3D>(child)
-        .map(|transform| *transform)
-        .unwrap();
+    let cl = app.world.get::<Transform3D>(child).map(|transform| *transform).unwrap();
     let pg = app
         .world
-        .get::<GlobalTransform3D>(parent)
+        .get::<WorldTransform3D>(parent)
         .map(|transform| *transform)
         .unwrap();
     let body_pos = {
@@ -288,7 +284,7 @@ fn static_body_does_not_move() {
         app.update();
     }
 
-    let transform = app.world.get::<LocalTransform3D>(entity).unwrap();
+    let transform = app.world.get::<Transform3D>(entity).unwrap();
     assert!(
         (transform.position.y - 5.0).abs() < 1e-4,
         "Static body should not move, y was {}",
@@ -316,7 +312,7 @@ fn kinematic_body_not_affected_by_gravity() {
         app.update();
     }
 
-    let transform = app.world.get::<LocalTransform3D>(entity).unwrap();
+    let transform = app.world.get::<Transform3D>(entity).unwrap();
     assert!(
         (transform.position.y - 5.0).abs() < 1e-4,
         "Kinematic body should not be pulled by gravity, y was {}",
@@ -401,7 +397,7 @@ fn force_via_buffer_moves_body() {
         app.update();
     }
 
-    let transform = app.world.get::<LocalTransform3D>(entity).unwrap();
+    let transform = app.world.get::<Transform3D>(entity).unwrap();
     assert!(
         transform.position.x > 0.0,
         "Body should move in +X due to force, x was {}",

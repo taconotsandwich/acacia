@@ -13,7 +13,7 @@ pub fn spawn_sprite_node(
     let entity = r.app.world.spawn();
     r.app.world.add_component(
         entity,
-        GlobalTransform2D {
+        WorldTransform2D {
             position,
             rotation: 0.0,
             scale: Vec2::ONE,

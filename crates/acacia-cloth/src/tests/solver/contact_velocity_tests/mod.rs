@@ -1,6 +1,6 @@
 use acacia_app::App;
 use acacia_core::Entity;
-use acacia_ecs::{FixedTimestep, GlobalTransform3D};
+use acacia_ecs::{FixedTimestep, WorldTransform3D};
 use glam::Vec3;
 
 use super::simulate;
@@ -63,9 +63,9 @@ fn simulation_app() -> App {
 fn place_sphere(app: &mut App, body: Entity, center: Vec3) {
     app.world.insert(
         body,
-        GlobalTransform3D {
+        WorldTransform3D {
             position: center,
-            ..GlobalTransform3D::identity()
+            ..WorldTransform3D::identity()
         },
     );
 }

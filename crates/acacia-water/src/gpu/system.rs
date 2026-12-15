@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use acacia_core::Entity;
-use acacia_ecs::{Active, GlobalTransform3D, Resource, TransformMotionResets, World};
+use acacia_ecs::{Active, Resource, TransformMotionResets, World, WorldTransform3D};
 use acacia_gpu::api::{BindGroupLayout, CommandEncoderDescriptor, ComputePass, RenderPass};
 use acacia_gpu::{BindGroupStore, GpuDevice, GpuDeviceId, GpuError};
 use acacia_material::{CameraUniformBuffer, LightBuffer3D, LightingGroup, LightingSources, LightingVariant};
@@ -270,7 +270,7 @@ fn view_layouts(world: &World, store: &BindGroupStore) -> Option<[BindGroupLayou
 pub(crate) fn update_gpu_water(world: &mut World) {
     let time = world.get_resource::<WaterSurfaces>().map_or(0.0, |water| water.time());
     let mut surfaces = Vec::new();
-    world.query_each::<(Entity, &WaterSurface, &GlobalTransform3D), Active, ()>(|(entity, authored, transform)| {
+    world.query_each::<(Entity, &WaterSurface, &WorldTransform3D), Active, ()>(|(entity, authored, transform)| {
         surfaces.push((entity, authored.clone(), transform.position));
     });
     let Some(gpu) = world.get_resource::<GpuDevice>().map(|gpu| gpu.clone()) else {

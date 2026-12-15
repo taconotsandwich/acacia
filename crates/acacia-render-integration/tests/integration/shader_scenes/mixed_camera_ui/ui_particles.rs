@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use acacia_app::{App, FrameExecution, MinimalPlugins};
 use acacia_core::{AssetId, AssetRef};
-use acacia_ecs::transform2d::GlobalTransform2D;
+use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_ecs::{Name, Phase, RenderLayers};
 use acacia_gpu::{BufferPool, BufferStore, RenderTextureFormat, RenderTextureRegistry, TexturePool, TextureStore};
 use acacia_loader::AssetServer;
@@ -349,7 +349,7 @@ fn vfx_view_presents_rendered_2d_particles_from_camera_render_texture() {
             ..Default::default()
         },
     );
-    app.world.add_component(main_cam, GlobalTransform2D::default());
+    app.world.add_component(main_cam, WorldTransform2D::default());
 
     // VFX camera sees only layer 1 and draws transparent background + particle to RenderTexture.
     let vfx_cam = app.world.spawn();
@@ -365,7 +365,7 @@ fn vfx_view_presents_rendered_2d_particles_from_camera_render_texture() {
             ..Default::default()
         },
     );
-    app.world.add_component(vfx_cam, GlobalTransform2D::default());
+    app.world.add_component(vfx_cam, WorldTransform2D::default());
 
     let mut effect = ParticleEffect::default();
     effect.lifecycle.max_particles = 4;
@@ -386,7 +386,7 @@ fn vfx_view_presents_rendered_2d_particles_from_camera_render_texture() {
     let mut system = CpuParticleSystem2D::from_ref(AssetRef::new(effect_id));
     system.emit(1);
     app.world.add_component(emitter, system);
-    app.world.add_component(emitter, GlobalTransform2D::default());
+    app.world.add_component(emitter, WorldTransform2D::default());
     app.world.add_component(emitter, RenderLayers(1 << 1));
 
     let doc = compiled_vfx_doc(VFX_MARKUP);

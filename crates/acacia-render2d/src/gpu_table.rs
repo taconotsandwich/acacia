@@ -12,7 +12,7 @@ use std::sync::{Arc, Mutex};
 
 use acacia_core::{AssetId, ComponentTypeId, Entity, Resource};
 use acacia_ecs::ChangeReader;
-use acacia_ecs::transform2d::GlobalTransform2D;
+use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_gpu::GpuDeviceId;
 use bytemuck::{Pod, Zeroable};
 use glam::Vec2;
@@ -205,7 +205,7 @@ fn pack_u8x4(c: [u8; 4]) -> u32 {
 pub(crate) fn build_gpu_sprite_record(
     entity: Entity,
     renderer: &SpriteRenderer,
-    transform: &GlobalTransform2D,
+    transform: &WorldTransform2D,
     parallax: Vec2,
     layer_mask: u32,
     sort_mode: u32,

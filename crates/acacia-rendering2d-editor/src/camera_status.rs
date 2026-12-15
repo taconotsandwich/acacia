@@ -1,7 +1,7 @@
 //! The 2D cameras a session draws with, described for the Game View's status
 //! line.
 
-use acacia_ecs::{Active, GlobalTransform2D, LocalTransform2D, World};
+use acacia_ecs::{Active, Transform2D, World, WorldTransform2D};
 use acacia_editor_runtime::camera_status::{CameraDescriber, count};
 use acacia_render2d::Camera2D;
 
@@ -24,11 +24,11 @@ fn describe(world: &World, _width: u32, _height: u32) -> Option<String> {
     });
     let (entity, camera, ()) = acacia_render2d::select_active_camera2d(cameras)?;
     let position = world
-        .get_component::<GlobalTransform2D>(entity)
+        .get_component::<WorldTransform2D>(entity)
         .map(|transform| transform.position)
         .or_else(|| {
             world
-                .get_component::<LocalTransform2D>(entity)
+                .get_component::<Transform2D>(entity)
                 .map(|transform| transform.position)
         })
         .unwrap_or_default();

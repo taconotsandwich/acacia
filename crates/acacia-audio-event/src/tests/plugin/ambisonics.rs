@@ -17,11 +17,10 @@ fn scene() -> (App, Entity, AudioClip) {
     });
     app.add_plugin(AudioPlugin::without_output());
     app.world
-        .register_component::<acacia_ecs::GlobalTransform3D>("GlobalTransform3D");
+        .register_component::<acacia_ecs::WorldTransform3D>("WorldTransform3D");
     let entity = app.world.spawn();
     app.world.add_component(entity, AudioSource3D::default());
-    app.world
-        .add_component(entity, acacia_ecs::GlobalTransform3D::default());
+    app.world.add_component(entity, acacia_ecs::WorldTransform3D::default());
     app.run_once();
     let clip = AudioClip::buffered([1.0, 0.0, 0.0, 1.0].repeat(4096).into(), 48_000, 4, 4096, 0.0)
         .with_ambisonic_format(Some(AmbisonicFormat::Ambix))
@@ -42,12 +41,12 @@ fn assert_samples(app: &mut App, expected: [f32; 2]) {
 fn ambisonic_2d_source_rotation_updates_without_moving_the_entity() {
     let (mut app, entity, _) = scene();
     app.world
-        .register_component::<acacia_ecs::GlobalTransform2D>("GlobalTransform2D");
+        .register_component::<acacia_ecs::WorldTransform2D>("WorldTransform2D");
     app.world
         .add_component(entity, acacia_audio_mixer::components::AudioSource2D::default());
     app.world.add_component(
         entity,
-        acacia_ecs::GlobalTransform2D {
+        acacia_ecs::WorldTransform2D {
             rotation: std::f32::consts::PI,
             ..Default::default()
         },
@@ -68,7 +67,7 @@ fn ambisonic_2d_source_rotation_updates_without_moving_the_entity() {
         .unwrap();
     assert_samples(&mut app, [0.0, 1.0]);
     app.world
-        .get_component_mut::<acacia_ecs::GlobalTransform2D>(entity)
+        .get_component_mut::<acacia_ecs::WorldTransform2D>(entity)
         .unwrap()
         .rotation = 0.0;
     app.run_once();
@@ -80,7 +79,7 @@ fn attached_ambisonic_offsets_survive_entity_rotation_detach_and_reattach() {
     let (mut app, entity, clip) = scene();
     let left = Quat::from_rotation_y(std::f32::consts::FRAC_PI_2);
     app.world
-        .get_component_mut::<acacia_ecs::GlobalTransform3D>(entity)
+        .get_component_mut::<acacia_ecs::WorldTransform3D>(entity)
         .unwrap()
         .rotation = left;
     app.run_once();
@@ -108,7 +107,7 @@ fn attached_ambisonic_offsets_survive_entity_rotation_detach_and_reattach() {
         .unwrap();
     assert_samples(&mut app, [0.5, 0.5]);
     app.world
-        .get_component_mut::<acacia_ecs::GlobalTransform3D>(entity)
+        .get_component_mut::<acacia_ecs::WorldTransform3D>(entity)
         .unwrap()
         .rotation = left * left;
     app.run_once();
@@ -129,7 +128,7 @@ fn attached_ambisonic_offsets_survive_entity_rotation_detach_and_reattach() {
         .unwrap();
     app.world.get_component_mut::<AudioSource3D>(entity).unwrap().volume = 0.2;
     app.world
-        .get_component_mut::<acacia_ecs::GlobalTransform3D>(entity)
+        .get_component_mut::<acacia_ecs::WorldTransform3D>(entity)
         .unwrap()
         .rotation = Quat::IDENTITY;
     app.run_once();
@@ -170,7 +169,7 @@ fn listener_relative_ambisonic_playback_ignores_the_attached_entity_orientation(
         .unwrap();
     assert_samples(&mut app, [1.0, 0.0]);
     app.world
-        .get_component_mut::<acacia_ecs::GlobalTransform3D>(entity)
+        .get_component_mut::<acacia_ecs::WorldTransform3D>(entity)
         .unwrap()
         .rotation = left.inverse();
     app.run_once();

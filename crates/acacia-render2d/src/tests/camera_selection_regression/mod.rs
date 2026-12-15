@@ -1,7 +1,7 @@
 use std::cmp::Ordering;
 
 use acacia_core::{Aabb2D, AssetId, ComponentTypeId, Entity};
-use acacia_ecs::{GlobalTransform2D, World};
+use acacia_ecs::{World, WorldTransform2D};
 use acacia_loader::Handle;
 use glam::Vec2;
 
@@ -26,10 +26,10 @@ struct CameraFixture {
     lower_background: [f32; 4],
 }
 
-fn transform(position: Vec2) -> GlobalTransform2D {
-    GlobalTransform2D {
+fn transform(position: Vec2) -> WorldTransform2D {
+    WorldTransform2D {
         position,
-        ..GlobalTransform2D::default()
+        ..WorldTransform2D::default()
     }
 }
 
@@ -44,7 +44,7 @@ fn camera(position_color: [f32; 4], priority: i32) -> Camera2D {
 fn equal_priority_camera_fixture() -> CameraFixture {
     let mut world = World::new();
     world.register_component::<Camera2D>("Camera2D");
-    world.register_component::<GlobalTransform2D>("GlobalTransform2D");
+    world.register_component::<WorldTransform2D>("WorldTransform2D");
     world.register_component::<DifferentCameraArchetype>("DifferentCameraArchetype");
     world.register_component::<SpriteRenderer>("SpriteRenderer");
     world.register_component::<ParallaxOffset>("ParallaxOffset");
@@ -80,7 +80,7 @@ fn equal_priority_camera_fixture() -> CameraFixture {
 
 fn camera_iteration_order(world: &World) -> Vec<Entity> {
     let camera = ComponentTypeId::of::<Camera2D>();
-    let transform = ComponentTypeId::of::<GlobalTransform2D>();
+    let transform = ComponentTypeId::of::<WorldTransform2D>();
     world
         .archetypes()
         .tables()

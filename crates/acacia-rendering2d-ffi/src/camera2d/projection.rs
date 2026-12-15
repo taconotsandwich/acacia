@@ -1,6 +1,6 @@
 use crate::overlays::overlay_get_camera_2d;
 use acacia_core::Entity;
-use acacia_ecs::{GlobalTransform2D, LocalTransform2D, World};
+use acacia_ecs::{Transform2D, World, WorldTransform2D};
 use acacia_render2d::{Camera2D, PixelsPerUnit, ScreenSize};
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::abi::{ArgError, In, Out, required};
@@ -27,11 +27,11 @@ fn camera2d_context(world: &World, entity: Entity) -> Result<(Camera2D, Vec2, Sc
         ];
     }
     let position = world
-        .get_component::<GlobalTransform2D>(entity)
+        .get_component::<WorldTransform2D>(entity)
         .map(|transform| transform.position)
         .or_else(|| {
             world
-                .get_component::<LocalTransform2D>(entity)
+                .get_component::<Transform2D>(entity)
                 .map(|transform| transform.position)
         })
         .unwrap_or(Vec2::ZERO);

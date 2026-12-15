@@ -156,7 +156,7 @@ fn position_trace_snapshot() {
     for _ in 0..frames {
         script_update(&mut world, delta_time);
         let actual_x = world
-            .get_component::<LocalTransform3D>(entity)
+            .get_component::<Transform3D>(entity)
             .expect("PlayerMover entity must keep its transform")
             .position
             .x;
@@ -411,7 +411,7 @@ fn hot_reload_preserves_state_and_applies_new_speed() {
     // Verify position from the world: 60 frames at speed=5 then 60 at speed=10.
     // Expected X = 5*(1/60)*60 + 10*(1/60)*60 = 15.0
     let actual_x = world
-        .get_component::<LocalTransform3D>(entity_mover)
+        .get_component::<Transform3D>(entity_mover)
         .expect("PlayerMover entity must keep its transform")
         .position
         .x;

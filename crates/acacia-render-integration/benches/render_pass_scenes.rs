@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 use acacia_app::{App, DefaultPlugins, FrameExecution, Time};
 use acacia_core::ShaderBackend;
 use acacia_core::{Aabb2D, Asset, AssetId, AssetRef, RectInt};
-use acacia_ecs::{Entity, GlobalTransform2D, GlobalTransform3D};
+use acacia_ecs::{Entity, WorldTransform2D, WorldTransform3D};
 use acacia_gpu::{GpuDevice, TextureStore};
 use acacia_light3d::{DirectionalLight3D, RectLight, ShadowConfig, ShadowFilter};
 use acacia_line::LineRendererData;
@@ -137,7 +137,7 @@ fn add_unlit_material(app: &mut App, material: UnlitMaterial) -> MaterialId {
     id
 }
 
-fn spawn_mesh(app: &mut App, mesh: Handle<Mesh>, material: MaterialId, transform: GlobalTransform3D) -> Entity {
+fn spawn_mesh(app: &mut App, mesh: Handle<Mesh>, material: MaterialId, transform: WorldTransform3D) -> Entity {
     let entity = app.world.spawn();
     app.world.add_component(
         entity,
@@ -157,7 +157,7 @@ fn spawn_mesh(app: &mut App, mesh: Handle<Mesh>, material: MaterialId, transform
     entity
 }
 
-fn spawn_box(app: &mut App, material: PbrMaterial, transform: GlobalTransform3D) {
+fn spawn_box(app: &mut App, material: PbrMaterial, transform: WorldTransform3D) {
     let material = add_material(app, material);
     spawn_mesh(app, loaded(cube_mesh()), material, transform);
 }
@@ -196,7 +196,7 @@ fn base_app(gpu: &GpuDevice, target: FrameTargetDescriptor) -> (App, Entity) {
             .remove_feature("acacia::temporal_aa")
     );
     app.add_plugin(InterleavedCamera2DPlugin);
-    app.world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    app.world.register_component::<WorldTransform3D>("WorldTransform3D");
     app.world.register_component::<MeshFilter3D>("MeshFilter3D");
     app.world.register_component::<MeshRenderer3D>("MeshRenderer3D");
     let target = target.create(gpu, app.world.resource_mut::<TextureStore>());
@@ -216,7 +216,7 @@ fn base_app(gpu: &GpuDevice, target: FrameTargetDescriptor) -> (App, Entity) {
             ..Default::default()
         },
     );
-    app.world.add_component(camera, GlobalTransform3D::default());
+    app.world.add_component(camera, WorldTransform3D::default());
     (app, camera)
 }
 
@@ -233,7 +233,7 @@ fn wall_app(gpu: &GpuDevice, target: FrameTargetDescriptor) -> (App, Entity) {
     spawn_box(
         &mut app,
         white(),
-        GlobalTransform3D {
+        WorldTransform3D {
             position: Vec3::new(-16.0, 0.0, 10.0),
             rotation: Quat::IDENTITY,
             scale: Vec3::new(32.0, 32.0, 1.0),
@@ -241,7 +241,7 @@ fn wall_app(gpu: &GpuDevice, target: FrameTargetDescriptor) -> (App, Entity) {
     );
     // An exposure a lamp of a few hundred lumens shows under.
     app.world.get_component_mut::<Camera3D>(camera).unwrap().exposure.ev100 = 0.0;
-    *app.world.get_component_mut::<GlobalTransform3D>(camera).unwrap() = GlobalTransform3D {
+    *app.world.get_component_mut::<WorldTransform3D>(camera).unwrap() = WorldTransform3D {
         position: FACE + 12.0 * Vec3::Z,
         rotation: Quat::from_rotation_y(PI),
         scale: Vec3::ONE,
@@ -304,7 +304,7 @@ pub(crate) fn shadow_scene(gpu: &GpuDevice, contact: bool) -> (App, Entity) {
     spawn_box(
         &mut app,
         white(),
-        GlobalTransform3D {
+        WorldTransform3D {
             position: FACE + Vec3::new(-distance, 0.0, distance),
             rotation: Quat::IDENTITY,
             scale: Vec3::splat(size),
@@ -322,7 +322,7 @@ pub(crate) fn shadow_scene(gpu: &GpuDevice, contact: bool) -> (App, Entity) {
     );
     app.world.add_component(
         light,
-        GlobalTransform3D {
+        WorldTransform3D {
             rotation: Quat::from_rotation_y(3.0 * FRAC_PI_4),
             ..Default::default()
         },
@@ -386,7 +386,7 @@ pub(crate) fn rect_light_scene(gpu: &GpuDevice, forward: bool) -> (App, [Entity;
             contact_shadows: false,
             ..Default::default()
         };
-        let transform = GlobalTransform3D {
+        let transform = WorldTransform3D {
             position: FACE + Vec3::new(index as f32 % 4.0 - 1.5, (index / 4) as f32 * 1.5 - 0.75, 6.0),
             rotation: Quat::from_rotation_y(PI),
             ..Default::default()
@@ -430,7 +430,7 @@ pub(crate) fn subsurface_scene(gpu: &GpuDevice) -> App {
             subsurface_mask: 1.0,
             ..Default::default()
         },
-        GlobalTransform3D {
+        WorldTransform3D {
             position: Vec3::new(0.0, 0.0, 4.0),
             // Orthographic width is 32/9 m: this strip spans exactly 576 pixels.
             scale: Vec3::new(16.0 / 15.0, 4.0, 2.0),
@@ -458,7 +458,7 @@ pub(crate) fn subsurface_scene(gpu: &GpuDevice) -> App {
             ..Default::default()
         },
     );
-    app.world.add_component(light, GlobalTransform3D::default());
+    app.world.add_component(light, WorldTransform3D::default());
     author(&mut app, 2, "acacia::subsurface");
     app
 }
@@ -482,7 +482,7 @@ pub(crate) fn opaque_scene(gpu: &GpuDevice, count: usize) -> App {
             &mut app,
             mesh.clone(),
             material,
-            GlobalTransform3D {
+            WorldTransform3D {
                 position: centre.extend(50.0),
                 rotation: Quat::IDENTITY,
                 scale: Vec3::splat(spacing * 0.8),
@@ -518,7 +518,7 @@ pub(crate) fn transparent_scene(gpu: &GpuDevice, count: usize) -> App {
             &mut app,
             mesh.clone(),
             material,
-            GlobalTransform3D {
+            WorldTransform3D {
                 position: centre.extend(depth),
                 rotation: Quat::IDENTITY,
                 scale: Vec3::splat(spacing * 0.8),
@@ -560,7 +560,7 @@ pub(crate) fn billboard_scene(gpu: &GpuDevice, count: usize) -> App {
         );
         app.world.add_component(
             entity,
-            GlobalTransform3D {
+            WorldTransform3D {
                 position: centre.extend(depth),
                 rotation: Quat::IDENTITY,
                 scale: Vec3::ONE,
@@ -598,7 +598,7 @@ pub(crate) fn tilemap_scene(gpu: &GpuDevice, side: u32, layers: u32, iso: bool) 
     app.world.add_component(camera, Camera2D::default());
     app.world.add_component(
         camera,
-        GlobalTransform2D {
+        WorldTransform2D {
             position: projection.cell_centre_local(middle, tile.as_vec2()),
             ..Default::default()
         },
@@ -677,7 +677,7 @@ pub(crate) fn tilemap_scene(gpu: &GpuDevice, side: u32, layers: u32, iso: bool) 
         .with_projection(projection);
         let entity = app.world.spawn();
         app.world.add_component(entity, tilemap);
-        app.world.add_component(entity, GlobalTransform2D::default());
+        app.world.add_component(entity, WorldTransform2D::default());
     }
     app
 }
@@ -802,7 +802,7 @@ fn particle_scene_with_warmup(gpu: &GpuDevice, scale: ParticleScale, trail: bool
             app.world.add_component(entity, emitter);
             app.world.add_component(
                 entity,
-                GlobalTransform3D {
+                WorldTransform3D {
                     position: (cell * spacing - 12.0).extend(25.0),
                     ..Default::default()
                 },
@@ -858,7 +858,7 @@ pub(crate) fn sprite_scene(gpu: &GpuDevice, count: u32, atlases: u32) -> App {
 
     let camera = app.world.spawn();
     app.world.add_component(camera, Camera2D::default());
-    app.world.add_component(camera, GlobalTransform2D::default());
+    app.world.add_component(camera, WorldTransform2D::default());
 
     let mut atlas_handles = Vec::with_capacity(atlases as usize);
     for atlas_idx in 0..atlases {
@@ -949,7 +949,7 @@ pub(crate) fn sprite_scene(gpu: &GpuDevice, count: u32, atlases: u32) -> App {
         app.world.add_component(entity, renderer);
         app.world.add_component(
             entity,
-            GlobalTransform2D {
+            WorldTransform2D {
                 position,
                 ..Default::default()
             },

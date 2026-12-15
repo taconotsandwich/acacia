@@ -1,9 +1,9 @@
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use super::*;
 #[cfg(all(feature = "dimension-3d", feature = "dimension-2d"))]
-use acacia_ecs::LocalTransform2D;
+use acacia_ecs::Transform2D;
 #[cfg(feature = "dimension-3d")]
-use acacia_ecs::LocalTransform3D;
+use acacia_ecs::Transform3D;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use acacia_ecs::World;
 
@@ -22,14 +22,14 @@ const ZONE_2D_KIND: u32 = 72;
 #[test]
 fn generated_probe_splits_transform_3d_and_transform_2d() {
     let mut world = World::new();
-    world.register_component::<LocalTransform3D>("LocalTransform3D");
-    world.register_component::<LocalTransform2D>("LocalTransform2D");
+    world.register_component::<Transform3D>("Transform3D");
+    world.register_component::<Transform2D>("Transform2D");
 
     let three_d = world.spawn();
-    world.add_component(three_d, LocalTransform3D::identity());
+    world.add_component(three_d, Transform3D::identity());
 
     let two_d = world.spawn();
-    world.add_component(two_d, LocalTransform2D::identity());
+    world.add_component(two_d, Transform2D::identity());
 
     let bare = world.spawn();
 
@@ -48,10 +48,10 @@ fn generated_probe_splits_transform_3d_and_transform_2d() {
 #[test]
 fn generated_component_category_counts_transform() {
     let mut world = World::new();
-    world.register_component::<LocalTransform3D>("LocalTransform3D");
+    world.register_component::<Transform3D>("Transform3D");
 
     let entity = world.spawn();
-    world.add_component(entity, LocalTransform3D::identity());
+    world.add_component(entity, Transform3D::identity());
 
     assert_eq!(managed_component_count(&world, entity, COMPONENT_CATEGORY), Some(1));
     assert_eq!(
@@ -82,11 +82,11 @@ fn a_2d_zone_is_a_managed_component() {
 #[test]
 fn a_zone_is_a_managed_component() {
     let mut world = World::new();
-    world.register_component::<LocalTransform3D>("LocalTransform3D");
+    world.register_component::<Transform3D>("Transform3D");
     world.register_component::<acacia_zone::Zone3D>("Zone3D");
 
     let zone = world.spawn();
-    world.add_component(zone, LocalTransform3D::identity());
+    world.add_component(zone, Transform3D::identity());
     world.add_component(zone, acacia_zone::Zone3D::default());
     let bare = world.spawn();
 

@@ -6,7 +6,7 @@ use std::path::Path;
 use std::sync::{Mutex, MutexGuard, OnceLock};
 
 #[cfg(feature = "dimension-3d")]
-use acacia_ecs::transform3d::LocalTransform3D;
+use acacia_ecs::transform3d::Transform3D;
 use acacia_ecs::world::World;
 use acacia_script_cs::dispatch::ScriptDispatcher;
 use acacia_script_cs::hosting::abi::{MANAGED_ABI_EDITOR_CAPABILITY, MANAGED_ABI_VERSION, ManagedHostKind};

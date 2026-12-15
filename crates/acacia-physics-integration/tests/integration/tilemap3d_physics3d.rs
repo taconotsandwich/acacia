@@ -6,7 +6,7 @@ use std::collections::HashMap;
 
 use acacia_app::App;
 use acacia_core::{AssetId, BodyType, Entity};
-use acacia_ecs::{GlobalTransform3D, LocalTransform3D};
+use acacia_ecs::{Transform3D, WorldTransform3D};
 use acacia_loader::Handle;
 use acacia_physics3d::{Collider3D, Rigidbody3D};
 use acacia_physics3d_rapier::PhysicsPlugin3D;
@@ -18,14 +18,14 @@ use glam::{Affine3A, IVec3, Quat, Vec3};
 
 const RADIUS: f32 = 0.25;
 
-fn at(position: Vec3) -> (LocalTransform3D, GlobalTransform3D) {
+fn at(position: Vec3) -> (Transform3D, WorldTransform3D) {
     (
-        LocalTransform3D {
+        Transform3D {
             position,
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,
         },
-        GlobalTransform3D {
+        WorldTransform3D {
             position,
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,
@@ -70,7 +70,7 @@ fn floor_tileset() -> Handle<Tileset3D> {
 
 fn height(app: &App, entity: Entity) -> f32 {
     app.world
-        .get_component::<GlobalTransform3D>(entity)
+        .get_component::<WorldTransform3D>(entity)
         .expect("the ball has a transform")
         .position
         .y

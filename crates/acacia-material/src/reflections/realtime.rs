@@ -143,7 +143,7 @@ pub(crate) fn plan_capture(world: &mut World) -> Option<CapturePlan> {
     state.runtime.receive_bakes(world);
     let mut authored = Vec::new();
     let mut candidates = Vec::new();
-    world.query_each::<(Entity, &ReflectionProbe, &GlobalTransform3D), Active, ()>(|(entity, probe, transform)| {
+    world.query_each::<(Entity, &ReflectionProbe, &WorldTransform3D), Active, ()>(|(entity, probe, transform)| {
         if valid(probe, transform) {
             authored.push((entity, probe.clone(), *transform));
         }

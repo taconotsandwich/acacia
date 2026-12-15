@@ -1,6 +1,6 @@
 use acacia_benchmark_support::allocations_during;
 use acacia_ecs::World;
-use acacia_ecs::transform3d::LocalTransform3D;
+use acacia_ecs::transform3d::Transform3D;
 use acacia_events::{
     DRAIN_FLAG_ADVANCE_CURSOR, EngineEventQueue, EventBlock, EventDraft, EventId, EventPhase, FfiEngineEvent,
     FfiEngineEventBatchInfo,
@@ -18,10 +18,10 @@ use acacia_tween_ffi::{
 #[test]
 fn first_managed_completion_burst_delivers_markers_and_releases_without_allocating() {
     let mut world = World::new();
-    world.register_component::<LocalTransform3D>("Transform");
+    world.register_component::<Transform3D>("Transform");
     TweenPlugin::initialize(&mut world, 1024).unwrap();
     let e = world.spawn();
-    world.add_component(e, LocalTransform3D::default());
+    world.add_component(e, Transform3D::default());
     enter_world(&mut world, |scope| {
     struct Lease(*mut u8);
     impl Drop for Lease {

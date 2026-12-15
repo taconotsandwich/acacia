@@ -1,6 +1,6 @@
 use acacia_core::Entity;
 use acacia_ecs::system::param::{Query, ResMut};
-use acacia_ecs::{Active, GlobalTransform2D};
+use acacia_ecs::{Active, WorldTransform2D};
 use acacia_navigation::geometry::{self, PolygonWithHoles};
 use acacia_navigation::rvo::RvoSimulation;
 use glam::Vec2;
@@ -9,13 +9,13 @@ use crate::NavMeshObstacle2D;
 use crate::world::{Avoidance2D, NavigationWorld2D};
 
 pub type ObstacleQuery2D<'w> =
-    Query<'w, (Entity, &'static NavMeshObstacle2D, Option<&'static GlobalTransform2D>), Active>;
+    Query<'w, (Entity, &'static NavMeshObstacle2D, Option<&'static WorldTransform2D>), Active>;
 
 #[derive(Clone, Debug)]
 pub struct ObservedObstacle2D {
     entity: Entity,
     obstacle: NavMeshObstacle2D,
-    transform: GlobalTransform2D,
+    transform: WorldTransform2D,
 }
 
 /// Rebuild the 2D obstacle walls of the 2D avoidance simulation.

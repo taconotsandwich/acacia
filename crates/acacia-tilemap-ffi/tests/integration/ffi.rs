@@ -12,7 +12,7 @@ use std::path::Path;
 
 use acacia_core::AssetId;
 use acacia_ecs::World;
-use acacia_ecs::transform2d::GlobalTransform2D;
+use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_loader::Handle;
 use acacia_render2d::TextureAtlas;
 use acacia_scripting_core::abi::Out;
@@ -42,7 +42,7 @@ mod properties;
 fn setup_world() -> World {
     let mut world = World::new();
     world.register_component::<Tilemap2D>("Tilemap2D");
-    world.register_component::<GlobalTransform2D>("GlobalTransform2D");
+    world.register_component::<WorldTransform2D>("WorldTransform2D");
     world
 }
 
@@ -258,7 +258,7 @@ fn world_round_trips_cells_in_both_projections() {
         let entity = spawn_tilemap(tileset, UVec2::new(4, 4), vec![TileCell::EMPTY; 16]);
         let e = acacia_core::Entity::from(entity);
         with_world_mut(|w| {
-            let mut transform = GlobalTransform2D::identity();
+            let mut transform = WorldTransform2D::identity();
             transform.position = Vec2::new(3.0, -1.5);
             w.add_component(e, transform);
         });

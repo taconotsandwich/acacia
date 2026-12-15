@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use acacia_app::Time;
 use acacia_core::{AssetId, AssetState, Entity};
-use acacia_ecs::GlobalTransform3D;
+use acacia_ecs::WorldTransform3D;
 use acacia_loader::{AssetServer, Handle};
 use glam::{Quat, Vec2, Vec3};
 

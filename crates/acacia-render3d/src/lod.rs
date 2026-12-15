@@ -1,6 +1,6 @@
 use acacia_core::Resource;
 use acacia_ecs::system::param::{Query, Res};
-use acacia_ecs::{Active, Commands, Component, GlobalTransform3D};
+use acacia_ecs::{Active, Commands, Component, WorldTransform3D};
 use acacia_loader::Handle;
 use acacia_mesh::{LodLevel, Mesh};
 
@@ -217,7 +217,7 @@ type LodEntityQuery<'w> = Query<
     'w,
     (
         Entity,
-        &'static GlobalTransform3D,
+        &'static WorldTransform3D,
         &'static MeshFilter3D,
         Option<&'static LodIndex>,
         Option<&'static crate::SkinnedMeshRenderer3D>,
@@ -243,7 +243,7 @@ type LodEntityQuery<'w> = Query<
 /// entirely for the frame -- no [`LodIndex`] or [`LodCrossfade`] writes are
 /// produced.
 pub fn lod_select_system(
-    cameras: Query<'_, (Entity, &Camera3D, &GlobalTransform3D), Active>,
+    cameras: Query<'_, (Entity, &Camera3D, &WorldTransform3D), Active>,
     exclusive: Option<Res<'_, ExclusiveCamera3D>>,
     entities: LodEntityQuery<'_>,
     visibility: Res<VisibilityBitset3D>,

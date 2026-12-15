@@ -11,7 +11,7 @@ fn sample_transform_2d(x: f32, y: f32) -> FfiTransform2D {
 #[test]
 fn flush_set_transform_2d() {
     let mut world = setup();
-    world.register_component::<acacia_ecs::transform2d::LocalTransform2D>("LocalTransform2D");
+    world.register_component::<acacia_ecs::transform2d::Transform2D>("Transform2D");
     let entity = world.spawn();
 
     push_command(CoreCommand::SetTransform2D {
@@ -20,8 +20,8 @@ fn flush_set_transform_2d() {
     });
     flush_core_commands(&mut world);
 
-    let lt = world.get_component::<acacia_ecs::transform2d::LocalTransform2D>(entity);
-    assert!(lt.is_some(), "LocalTransform2D must exist after flush");
+    let lt = world.get_component::<acacia_ecs::transform2d::Transform2D>(entity);
+    assert!(lt.is_some(), "Transform2D must exist after flush");
     let lt = lt.unwrap();
     assert_eq!(lt.position, Vec2::new(1.0, 2.0));
     assert_eq!(lt.rotation, 0.25);
@@ -31,11 +31,11 @@ fn flush_set_transform_2d() {
 #[test]
 fn flush_set_position_2d_preserves_other_fields() {
     let mut world = setup();
-    world.register_component::<acacia_ecs::transform2d::LocalTransform2D>("LocalTransform2D");
+    world.register_component::<acacia_ecs::transform2d::Transform2D>("Transform2D");
     let entity = world.spawn();
     world.add_component(
         entity,
-        acacia_ecs::transform2d::LocalTransform2D {
+        acacia_ecs::transform2d::Transform2D {
             position: Vec2::ZERO,
             rotation: 1.0,
             scale: Vec2::new(2.0, 2.0),
@@ -49,7 +49,7 @@ fn flush_set_position_2d_preserves_other_fields() {
     flush_core_commands(&mut world);
 
     let lt = world
-        .get_component::<acacia_ecs::transform2d::LocalTransform2D>(entity)
+        .get_component::<acacia_ecs::transform2d::Transform2D>(entity)
         .unwrap();
     assert_eq!(lt.position, Vec2::new(5.0, 6.0));
     assert_eq!(lt.rotation, 1.0, "rotation must be unchanged");
@@ -59,11 +59,11 @@ fn flush_set_position_2d_preserves_other_fields() {
 #[test]
 fn flush_set_rotation_2d_preserves_other_fields() {
     let mut world = setup();
-    world.register_component::<acacia_ecs::transform2d::LocalTransform2D>("LocalTransform2D");
+    world.register_component::<acacia_ecs::transform2d::Transform2D>("Transform2D");
     let entity = world.spawn();
     world.add_component(
         entity,
-        acacia_ecs::transform2d::LocalTransform2D {
+        acacia_ecs::transform2d::Transform2D {
             position: Vec2::new(1.0, 2.0),
             rotation: 0.0,
             scale: Vec2::new(2.0, 2.0),
@@ -74,7 +74,7 @@ fn flush_set_rotation_2d_preserves_other_fields() {
     flush_core_commands(&mut world);
 
     let lt = world
-        .get_component::<acacia_ecs::transform2d::LocalTransform2D>(entity)
+        .get_component::<acacia_ecs::transform2d::Transform2D>(entity)
         .unwrap();
     assert_eq!(lt.rotation, 1.5);
     assert_eq!(lt.position, Vec2::new(1.0, 2.0), "position must be unchanged");

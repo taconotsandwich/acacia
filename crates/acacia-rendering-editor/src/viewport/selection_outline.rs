@@ -1,5 +1,5 @@
 use acacia_core::Entity;
-use acacia_ecs::GlobalTransform3D;
+use acacia_ecs::WorldTransform3D;
 use acacia_editor_theme::viewport::{rgba_f32, with_alpha};
 use acacia_render::{OutlineKind, OutlineShape, OutlineStyle, SelectionOutline};
 use glam::{Mat4, Vec3};
@@ -99,7 +99,7 @@ impl ViewportRenderer {
         let Some(view) = self.view_3d.as_ref() else {
             return Vec::new();
         };
-        let Some(transform) = self.app.world.get_component::<GlobalTransform3D>(entity) else {
+        let Some(transform) = self.app.world.get_component::<WorldTransform3D>(entity) else {
             return Vec::new();
         };
         view.mesh_triangles(&self.app.world, entity)

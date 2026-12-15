@@ -1,6 +1,6 @@
 use super::{CanvasMode, SIZE, render_configured};
 use acacia_app::Plugin;
-use acacia_ecs::{GlobalTransform2D, World};
+use acacia_ecs::{World, WorldTransform2D};
 use acacia_render::{CameraViewport, CameraViewportProviders, ScreenSize};
 use acacia_rhi::TextureFormat;
 use acacia_ui_paint::UiDrawList;
@@ -21,7 +21,7 @@ fn text_pixels(gpu: &acacia_gpu::GpuDevice, text: &str, visible: bool, viewport:
             app.world = std::mem::replace(world, World::new());
             UiPlugin.build(&mut app);
             let entity = app.world.spawn();
-            app.world.add_component(entity, GlobalTransform2D::identity());
+            app.world.add_component(entity, WorldTransform2D::identity());
             app.world.add_component(
                 entity,
                 TextRenderer {
@@ -116,7 +116,7 @@ fn scaled_world_text_renderer_renders_crisp_sdf_glyphs() {
             app.world = std::mem::replace(world, World::new());
             UiPlugin.build(&mut app);
             let entity = app.world.spawn();
-            app.world.add_component(entity, GlobalTransform2D::identity());
+            app.world.add_component(entity, WorldTransform2D::identity());
             app.world.add_component(
                 entity,
                 TextRenderer {

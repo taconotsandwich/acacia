@@ -84,12 +84,12 @@ fn object_motion_follows_every_pass_that_draws_the_depth() {
 
 #[test]
 fn object_motion_warmup_selects_needed_pipeline_variants() {
-    use acacia_ecs::GlobalTransform3D;
+    use acacia_ecs::WorldTransform3D;
     use acacia_render3d::MeshRenderer3D;
 
     let mut world = World::new();
     world.register_component::<MeshRenderer3D>("MeshRenderer3D");
-    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    world.register_component::<WorldTransform3D>("WorldTransform3D");
     let mut store = crate::MaterialStore::new();
 
     fn add_mat(world: &mut World, store: &mut crate::MaterialStore, material: crate::UnlitMaterial) {
@@ -97,7 +97,7 @@ fn object_motion_warmup_selects_needed_pipeline_variants() {
         let renderer = MeshRenderer3D::default();
         store.insert(renderer.material, material);
         world.add_component(entity, renderer);
-        world.add_component(entity, GlobalTransform3D::identity());
+        world.add_component(entity, WorldTransform3D::identity());
     }
 
     assert_eq!(

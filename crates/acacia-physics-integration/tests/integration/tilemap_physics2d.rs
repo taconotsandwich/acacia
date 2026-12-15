@@ -13,7 +13,7 @@
 
 use acacia_app::App;
 use acacia_core::{Aabb2D, AssetId, BodyType, Entity, RectInt};
-use acacia_ecs::transform2d::{GlobalTransform2D, LocalTransform2D};
+use acacia_ecs::transform2d::{Transform2D, WorldTransform2D};
 use acacia_loader::Handle;
 use acacia_physics2d::{Collider2D, Rigidbody2D};
 use acacia_physics2d_rapier::PhysicsPlugin2D;
@@ -67,7 +67,7 @@ fn def_full() -> TileDef {
     }
 }
 
-fn collider_boxes(app: &App, tilemap_entity: Entity) -> Vec<(LocalTransform2D, Vec2)> {
+fn collider_boxes(app: &App, tilemap_entity: Entity) -> Vec<(Transform2D, Vec2)> {
     app.world
         .collect_descendants(tilemap_entity)
         .into_iter()
@@ -83,7 +83,7 @@ fn collider_boxes(app: &App, tilemap_entity: Entity) -> Vec<(LocalTransform2D, V
             };
             let lt = app
                 .world
-                .get_component::<LocalTransform2D>(child)
+                .get_component::<Transform2D>(child)
                 .map(|transform| *transform)?;
             Some((lt, half_extents))
         })
@@ -120,8 +120,8 @@ fn mixed_pattern_covers_every_solid_tile_and_misses_every_empty() {
 
     let entity = app.world.spawn();
     app.world.add_component(entity, tilemap);
-    app.world.add_component(entity, LocalTransform2D::default());
-    app.world.add_component(entity, GlobalTransform2D::default());
+    app.world.add_component(entity, Transform2D::default());
+    app.world.add_component(entity, WorldTransform2D::default());
     app.world.add_component(
         entity,
         Rigidbody2D {
@@ -184,8 +184,8 @@ fn runtime_tile_edit_triggers_regeneration() {
 
     let entity = app.world.spawn();
     app.world.add_component(entity, tilemap);
-    app.world.add_component(entity, LocalTransform2D::default());
-    app.world.add_component(entity, GlobalTransform2D::default());
+    app.world.add_component(entity, Transform2D::default());
+    app.world.add_component(entity, WorldTransform2D::default());
     app.world.add_component(
         entity,
         Rigidbody2D {
@@ -265,8 +265,8 @@ fn dynamic_body_lands_on_tilemap_via_compound_collider() {
 
     let map_entity = app.world.spawn();
     app.world.add_component(map_entity, tilemap);
-    app.world.add_component(map_entity, LocalTransform2D::default());
-    app.world.add_component(map_entity, GlobalTransform2D::default());
+    app.world.add_component(map_entity, Transform2D::default());
+    app.world.add_component(map_entity, WorldTransform2D::default());
     app.world.add_component(
         map_entity,
         Rigidbody2D {
@@ -283,14 +283,14 @@ fn dynamic_body_lands_on_tilemap_via_compound_collider() {
     let ball_start = Vec2::new(0.32, 2.0);
     app.world.add_component(
         ball,
-        LocalTransform2D {
+        Transform2D {
             position: ball_start,
             ..Default::default()
         },
     );
     app.world.add_component(
         ball,
-        GlobalTransform2D {
+        WorldTransform2D {
             position: ball_start,
             ..Default::default()
         },
@@ -306,7 +306,7 @@ fn dynamic_body_lands_on_tilemap_via_compound_collider() {
 
     let final_pos = app
         .world
-        .get_component::<GlobalTransform2D>(ball)
+        .get_component::<WorldTransform2D>(ball)
         .map(|gt| gt.position)
         .expect("ball still has transform");
 

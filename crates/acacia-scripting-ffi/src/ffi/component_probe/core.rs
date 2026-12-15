@@ -9,14 +9,14 @@ pub(super) fn exists(
             feature = "dimension-3d",
             _world,
             _entity,
-            acacia_ecs::transform3d::LocalTransform3D
+            acacia_ecs::transform3d::Transform3D
         ),
         53 => gated_component_exists!(
             53,
             feature = "dimension-2d",
             _world,
             _entity,
-            acacia_ecs::transform2d::LocalTransform2D
+            acacia_ecs::transform2d::Transform2D
         ),
         71 => gated_component_exists!(71, feature = "dimension-3d", _world, _entity, acacia_zone::Zone3D),
         72 => gated_component_exists!(72, feature = "dimension-2d", _world, _entity, acacia_zone::Zone2D),

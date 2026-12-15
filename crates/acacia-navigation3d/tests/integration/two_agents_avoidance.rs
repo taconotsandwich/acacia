@@ -2,7 +2,7 @@
 //! avoid via RVO instead of penetrating.
 
 use acacia_app::{App, Time};
-use acacia_ecs::{FixedTimestep, GlobalTransform3D, LocalTransform3D};
+use acacia_ecs::{FixedTimestep, Transform3D, WorldTransform3D};
 use acacia_navigation::area::AREA_WALKABLE;
 use acacia_navigation3d::navmesh::{NavMesh3D, NavMeshPolygon3D};
 use acacia_navigation3d::{NavBvh, NavigationWorld3D};
@@ -99,12 +99,12 @@ fn install_navmesh(app: &mut App, width: usize, depth: usize) {
 
 fn spawn_agent(app: &mut App, position: Vec3, agent: NavMeshAgent3D) -> acacia_core::Entity {
     let entity = app.world.spawn();
-    let local = LocalTransform3D {
+    let local = Transform3D {
         position,
         rotation: Quat::IDENTITY,
         scale: Vec3::ONE,
     };
-    let global = GlobalTransform3D {
+    let global = WorldTransform3D {
         position,
         rotation: Quat::IDENTITY,
         scale: Vec3::ONE,
@@ -160,8 +160,8 @@ fn two_agents_walking_through_each_other_avoid() {
     let mut min_dist = f32::INFINITY;
     for _ in 0..480 {
         tick(&mut app);
-        let pa = app.world.get_component::<LocalTransform3D>(a).unwrap().position;
-        let pb = app.world.get_component::<LocalTransform3D>(b).unwrap().position;
+        let pa = app.world.get_component::<Transform3D>(a).unwrap().position;
+        let pb = app.world.get_component::<Transform3D>(b).unwrap().position;
         let d = ((pa.x - pb.x).powi(2) + (pa.z - pb.z).powi(2)).sqrt();
         if d < min_dist {
             min_dist = d;

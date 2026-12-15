@@ -1,5 +1,5 @@
 use acacia_core::{BodyType, Entity};
-use acacia_ecs::{Active, GlobalTransform2D, Parent, With, World};
+use acacia_ecs::{Active, Parent, With, World, WorldTransform2D};
 use acacia_navigation::geometry::circle_footprint;
 use acacia_physics2d::{Collider2D, ColliderProps2D, Rigidbody2D};
 use glam::{Affine2, Vec2};
@@ -31,7 +31,7 @@ pub(crate) fn collect_entity(world: &World, entity: Entity, layers: u32, builder
         return;
     }
     let transform = world
-        .get_component::<GlobalTransform2D>(entity)
+        .get_component::<WorldTransform2D>(entity)
         .map_or(Affine2::IDENTITY, |transform| transform.affine())
         * Affine2::from_translation(props.offset);
     let points = match collider.get() {

@@ -1,16 +1,16 @@
 use acacia_core::Entity;
-use acacia_ecs::{World, hierarchy::Parent, transform3d::LocalTransform3D};
+use acacia_ecs::{World, hierarchy::Parent, transform3d::Transform3D};
 use acacia_tween::{TweenBindings, TweenClip, TweenError, TweenPlugin, TweenPreview, TweenTarget, runtime};
 use glam::Vec3;
 
 fn setup() -> (World, Entity) {
     let mut world = World::new();
-    world.register_component::<LocalTransform3D>("Transform");
+    world.register_component::<Transform3D>("Transform");
     world.register_component::<Parent>("Parent");
     let entity = world.spawn();
     world.add_component(
         entity,
-        LocalTransform3D {
+        Transform3D {
             position: Vec3::X * 4.,
             ..Default::default()
         },
@@ -27,7 +27,7 @@ fn move_to(entity: Entity, x: f32) -> TweenClip {
     .unwrap()
 }
 fn x(world: &World, entity: Entity) -> f32 {
-    world.get_component::<LocalTransform3D>(entity).unwrap().position.x
+    world.get_component::<Transform3D>(entity).unwrap().position.x
 }
 
 #[test]
@@ -59,18 +59,18 @@ fn restoration_survives_missing_targets_and_preserves_unrelated_changes() {
     for destroy in [false, true] {
         let (mut world, invalid) = setup();
         let survivor = world.spawn();
-        world.add_component(survivor, LocalTransform3D::default());
+        world.add_component(survivor, Transform3D::default());
         let clip = move_to(invalid, 10.).join(move_to(survivor, 20.)).unwrap();
         let mut preview = TweenPreview::begin(&mut world, &clip, &TweenBindings::new()).unwrap();
         preview.seek(0.5).unwrap();
         if destroy {
             preview.world_mut().despawn(invalid);
         } else {
-            preview.world_mut().remove_component::<LocalTransform3D>(invalid);
+            preview.world_mut().remove_component::<Transform3D>(invalid);
         }
         preview
             .world_mut()
-            .get_component_mut::<LocalTransform3D>(survivor)
+            .get_component_mut::<Transform3D>(survivor)
             .unwrap()
             .scale = Vec3::splat(3.);
         assert_eq!(preview.seek(0.75), Err(TweenError::MissingBinding));
@@ -78,11 +78,7 @@ fn restoration_survives_missing_targets_and_preserves_unrelated_changes() {
         preview.restore().unwrap();
         assert_eq!(x(preview.world(), survivor), 0.);
         assert_eq!(
-            preview
-                .world()
-                .get_component::<LocalTransform3D>(survivor)
-                .unwrap()
-                .scale,
+            preview.world().get_component::<Transform3D>(survivor).unwrap().scale,
             Vec3::splat(3.)
         );
         assert_eq!(preview.seek(0.), Err(TweenError::InvalidHandle));
@@ -96,7 +92,7 @@ fn world_space_preview_orders_parent_writes_and_restores_nonuniform_scale() {
     world.add_component(child, Parent(parent));
     world.add_component(
         child,
-        LocalTransform3D {
+        Transform3D {
             position: Vec3::X,
             scale: Vec3::new(2., 3., 4.),
             ..Default::default()
@@ -134,7 +130,7 @@ fn world_space_preview_orders_parent_writes_and_restores_nonuniform_scale() {
     assert_eq!(x(&world, parent), 4.);
     assert_eq!(x(&world, child), 1.);
     assert_eq!(
-        world.get_component::<LocalTransform3D>(child).unwrap().scale,
+        world.get_component::<Transform3D>(child).unwrap().scale,
         Vec3::new(2., 3., 4.)
     );
     // The same direct sampling path serves ordinary seek/complete.

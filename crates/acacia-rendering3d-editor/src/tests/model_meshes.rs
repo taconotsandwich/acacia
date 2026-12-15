@@ -9,7 +9,7 @@ fn mesh_world() -> World {
     let mut world = World::new();
     world.register_component::<MeshFilter3D>("MeshFilter3D");
     world.register_component::<MeshRenderer3D>("MeshRenderer3D");
-    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    world.register_component::<WorldTransform3D>("WorldTransform3D");
     world
 }
 
@@ -37,7 +37,7 @@ fn a_mesh_node_reads_its_mesh_material_transform_and_shadows() {
     );
     assert_eq!(read(&world, entity), Err("has no 3D transform"));
 
-    let transform = GlobalTransform3D {
+    let transform = WorldTransform3D {
         position: Vec3::new(1.0, 2.0, 3.0),
         rotation: Quat::from_rotation_y(0.5),
         scale: Vec3::splat(2.0),

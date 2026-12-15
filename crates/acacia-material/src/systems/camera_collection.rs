@@ -3,18 +3,18 @@ use acacia_ecs::query::filter::QueryFilter;
 use acacia_ecs::{Active, With, Without, World};
 
 pub(super) type MeshRows = (
-    With<GlobalTransform3D>,
+    With<WorldTransform3D>,
     With<MeshFilter3D>,
     With<MeshRenderer3D>,
     Without<SkinnedMeshRenderer3D>,
 );
 pub(super) type SkinnedMeshRows = (
-    With<GlobalTransform3D>,
+    With<WorldTransform3D>,
     With<MeshFilter3D>,
     With<MeshRenderer3D>,
     With<SkinnedMeshRenderer3D>,
 );
-pub(super) type BillboardRows = (With<GlobalTransform3D>, With<BillboardRenderer>);
+pub(super) type BillboardRows = (With<WorldTransform3D>, With<BillboardRenderer>);
 
 /// The entities an `Active` query with filter `F` visits, in index order, so
 /// the draws a frame prepares do not depend on archetype layout.
@@ -93,7 +93,7 @@ pub(super) fn collect_draw_lists_for_camera(world: &mut acacia_ecs::World, job: 
         };
 
         for entity in active_entities::<MeshRows>(world) {
-            let Some(transform) = world.get_component::<GlobalTransform3D>(entity) else {
+            let Some(transform) = world.get_component::<WorldTransform3D>(entity) else {
                 continue;
             };
             let Some(mesh_filter) = world.get_component::<MeshFilter3D>(entity) else {
@@ -130,7 +130,7 @@ pub(super) fn collect_draw_lists_for_camera(world: &mut acacia_ecs::World, job: 
 
         if let Some(store) = skinned_gpu_store.as_mut() {
             for entity in active_entities::<SkinnedMeshRows>(world) {
-                let Some(transform) = world.get_component::<GlobalTransform3D>(entity) else {
+                let Some(transform) = world.get_component::<WorldTransform3D>(entity) else {
                     continue;
                 };
                 let Some(mesh_filter) = world.get_component::<MeshFilter3D>(entity) else {
@@ -170,7 +170,7 @@ pub(super) fn collect_draw_lists_for_camera(world: &mut acacia_ecs::World, job: 
         }
 
         for entity in active_entities::<BillboardRows>(world) {
-            let Some(transform) = world.get_component::<GlobalTransform3D>(entity) else {
+            let Some(transform) = world.get_component::<WorldTransform3D>(entity) else {
                 continue;
             };
             let Some(renderer) = world.get_component::<BillboardRenderer>(entity) else {

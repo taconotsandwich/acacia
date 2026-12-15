@@ -52,7 +52,7 @@ fn assert_scaled_depth(on_gpu: bool) {
                 }
                 app.world.add_component(
                     emitter,
-                    GlobalTransform3D {
+                    WorldTransform3D {
                         position: Vec3::new(-16.0, 0.0, if in_front { 20.0 } else { 0.0 }),
                         ..Default::default()
                     },

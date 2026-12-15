@@ -19,9 +19,9 @@
 //! every owned entity that has the component.
 
 #[cfg(feature = "dimension-2d")]
-use acacia_ecs::LocalTransform2D;
+use acacia_ecs::Transform2D;
 #[cfg(feature = "dimension-3d")]
-use acacia_ecs::LocalTransform3D;
+use acacia_ecs::Transform3D;
 
 use crate::authority::components::{Health, Velocity};
 use crate::authority::validator::{NetworkValidator, ValidationCtx, ValidatorRegistry, ViolationKind};
@@ -30,12 +30,12 @@ use crate::authority::validator::{NetworkValidator, ValidationCtx, ValidatorRegi
 // Local transforms: speed-hack detection.
 // ---------------------------------------------------------------------------
 
-/// Marker struct documenting the default `LocalTransform2D` validator.
+/// Marker struct documenting the default `Transform2D` validator.
 #[cfg(feature = "dimension-2d")]
 pub struct LocalTransformValidator2D;
 
 #[cfg(feature = "dimension-2d")]
-impl NetworkValidator for LocalTransform2D {
+impl NetworkValidator for Transform2D {
     fn validate(&self, prev: &Self, dt: f32, ctx: &ValidationCtx<'_>) -> Result<(), ViolationKind> {
         let dist = (self.position - prev.position).length();
         if dt <= 0.0 {
@@ -52,15 +52,15 @@ impl NetworkValidator for LocalTransform2D {
 }
 
 /// Marker struct documenting that the engine ships a default validator
-/// for `LocalTransform3D`. The validator is registered on the
-/// `LocalTransform3D` type itself via the `NetworkValidator` impl below;
+/// for `Transform3D`. The validator is registered on the
+/// `Transform3D` type itself via the `NetworkValidator` impl below;
 /// this struct exists only so users can name the default in docs and so
 /// the re-export surface is symmetric with the other defaults.
 #[cfg(feature = "dimension-3d")]
 pub struct LocalTransformValidator3D;
 
 #[cfg(feature = "dimension-3d")]
-impl NetworkValidator for LocalTransform3D {
+impl NetworkValidator for Transform3D {
     fn validate(&self, prev: &Self, dt: f32, ctx: &ValidationCtx<'_>) -> Result<(), ViolationKind> {
         let dist = (self.position - prev.position).length();
         // dt can be zero on the very first validation tick (or in
@@ -142,9 +142,9 @@ impl NetworkValidator for Health {
 /// which calls it for you).
 pub fn register_default_validators(registry: &mut ValidatorRegistry) {
     #[cfg(feature = "dimension-2d")]
-    registry.register::<LocalTransform2D>();
+    registry.register::<Transform2D>();
     #[cfg(feature = "dimension-3d")]
-    registry.register::<LocalTransform3D>();
+    registry.register::<Transform3D>();
     registry.register::<Velocity>();
     registry.register::<Health>();
 }

@@ -18,7 +18,7 @@
 //!   3. The order matches spawn (registration) order.
 
 use acacia_core::AssetId;
-use acacia_ecs::{GlobalTransform3D, World};
+use acacia_ecs::{World, WorldTransform3D};
 use acacia_render3d::{Decal, DecalChannels};
 use glam::{Quat, Vec3};
 
@@ -26,7 +26,7 @@ fn spawn_decal_at(world: &mut World, position: Vec3, priority: i32, channels: De
     let entity = world.spawn();
     world.add_component(
         entity,
-        GlobalTransform3D {
+        WorldTransform3D {
             position,
             rotation: Quat::IDENTITY,
             scale: Vec3::splat(1.0),
@@ -62,7 +62,7 @@ fn two_overlapping_same_priority_decals_have_deterministic_order() {
     // Two decals at the same world position, same priority, different
     // registration order. The tiebreak must be spawn order.
     let mut world = World::new();
-    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    world.register_component::<WorldTransform3D>("WorldTransform3D");
     world.register_component::<Decal>("Decal");
 
     let first_idx = spawn_decal_at(&mut world, Vec3::ZERO, 0, DecalChannels::ALBEDO);
@@ -93,7 +93,7 @@ fn collect_render_order_is_stable_across_repeated_runs() {
     // we care about; ECS reset between runs would defeat the test, so we
     // observe the ordering directly via the documented sort key.
     let mut world = World::new();
-    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    world.register_component::<WorldTransform3D>("WorldTransform3D");
     world.register_component::<Decal>("Decal");
 
     let a = spawn_decal_at(&mut world, Vec3::ZERO, 0, DecalChannels::ALBEDO);
@@ -124,7 +124,7 @@ fn collect_render_order_is_stable_across_repeated_runs() {
 #[test]
 fn spawning_overlapping_same_priority_decals_does_not_panic() {
     let mut world = World::new();
-    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    world.register_component::<WorldTransform3D>("WorldTransform3D");
     world.register_component::<Decal>("Decal");
 
     // Spawn many overlapping decals with identical position+priority. If the

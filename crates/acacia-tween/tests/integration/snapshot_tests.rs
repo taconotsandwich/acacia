@@ -1,6 +1,6 @@
 //! Regression snapshot for the tween system.
 
-use acacia_ecs::transform3d::LocalTransform3D;
+use acacia_ecs::transform3d::Transform3D;
 use acacia_ecs::world::World;
 use acacia_tween::{Ease, TweenClip, TweenClock, TweenSettings, TweenTarget, TweenUpdatePhase, runtime};
 use glam::Vec3;
@@ -8,9 +8,9 @@ use glam::Vec3;
 #[test]
 fn out_bounce_position_trace_60_ticks() {
     let mut world = World::new();
-    world.register_component::<LocalTransform3D>("LocalTransform3D");
+    world.register_component::<Transform3D>("Transform3D");
     let entity = world.spawn();
-    world.add_component(entity, LocalTransform3D::identity());
+    world.add_component(entity, Transform3D::identity());
 
     TweenClip::from_to(
         TweenTarget::local_position_3d(entity).unwrap(),
@@ -35,7 +35,7 @@ fn out_bounce_position_trace_60_ticks() {
             TweenUpdatePhase::Update,
         )
         .unwrap();
-        let y = world.get_component::<LocalTransform3D>(entity).unwrap().position.y;
+        let y = world.get_component::<Transform3D>(entity).unwrap().position.y;
         trace.push(format!("{:.6}", y));
     }
 

@@ -5,7 +5,7 @@ use std::sync::Arc;
 use acacia_asset::ImportTarget;
 use acacia_binary::{Table, Value};
 use acacia_core::{AssetId, ComponentTypeId, Entity};
-use acacia_ecs::{LocalTransform2D, LocalTransform3D, World};
+use acacia_ecs::{Transform2D, Transform3D, World};
 use acacia_editor_play::LiveNodeEdit;
 use acacia_node::file::{SerializedReferenceEntry, SerializedReferenceTable};
 use acacia_node::{

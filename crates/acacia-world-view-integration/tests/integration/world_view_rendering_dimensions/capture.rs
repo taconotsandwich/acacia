@@ -1,4 +1,4 @@
-use acacia_ecs::GlobalTransform3D;
+use acacia_ecs::WorldTransform3D;
 use acacia_editor_test_support::rendering2d_fixtures::loaded_sprite_2d;
 use acacia_render3d::Camera3D;
 use acacia_rendering_editor::viewport::ViewportRenderer;
@@ -38,7 +38,7 @@ fn prepared_sprites_sum_every_output_of_the_frame() {
                 ..Default::default()
             },
         );
-        renderer.app.world.add_component(camera, GlobalTransform3D::default());
+        renderer.app.world.add_component(camera, WorldTransform3D::default());
         cameras.push(camera);
     }
 

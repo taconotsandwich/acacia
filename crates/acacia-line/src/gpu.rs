@@ -3,7 +3,7 @@ use std::collections::{BTreeSet, HashMap};
 use std::sync::Arc;
 
 use acacia_core::Entity;
-use acacia_ecs::{GlobalTransform3D, Resource, World};
+use acacia_ecs::{Resource, World, WorldTransform3D};
 use acacia_gpu::api::{BindGroup, Buffer, CommandEncoder};
 use acacia_gpu::{GpuDevice, GpuError, StreamedBuffer};
 use acacia_render::{FRAME_TARGET_GRAPH_OUTPUT, FrameTarget, RenderTargetSettings};
@@ -27,7 +27,7 @@ struct LineViewUniform {
 }
 
 impl LineViewUniform {
-    fn from_camera(camera: &Camera3D, transform: &GlobalTransform3D) -> Self {
+    fn from_camera(camera: &Camera3D, transform: &WorldTransform3D) -> Self {
         Self {
             view_projection: (camera.projection_matrix() * camera.view_matrix(transform)).to_cols_array_2d(),
             camera_position: transform.position.extend(1.0).into(),

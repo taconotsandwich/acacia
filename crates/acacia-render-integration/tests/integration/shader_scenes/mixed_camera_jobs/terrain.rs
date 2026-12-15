@@ -7,7 +7,7 @@ use std::f32::consts::{FRAC_PI_2, FRAC_PI_6};
 
 use acacia_app::{App, FrameExecution};
 use acacia_core::{AssetId, HeightmapFormat};
-use acacia_ecs::GlobalTransform3D;
+use acacia_ecs::WorldTransform3D;
 use acacia_ecs::hierarchy::Parent;
 use acacia_gpu::{GpuDevice, RenderTextureFormat, RenderTextureRegistry, TextureStore};
 use acacia_light3d::DirectionalLight3D;
@@ -278,7 +278,7 @@ fn add_grey_floor(app: &mut App) {
     );
     app.world.add_component(
         floor,
-        GlobalTransform3D {
+        WorldTransform3D {
             position: Vec3::new(0.0, -50.5, 0.0),
             rotation: Quat::IDENTITY,
             scale: Vec3::new(TILE_SIZE, 1.0, TILE_SIZE),
@@ -300,7 +300,7 @@ fn lit_below_middle_on_path(gpu: &GpuDevice, extra: Extra, rotation: Quat, path:
         app.world.add_component(sun, DirectionalLight3D::default());
         app.world.add_component(
             sun,
-            GlobalTransform3D {
+            WorldTransform3D {
                 position: Vec3::ZERO,
                 rotation,
                 scale: Vec3::ONE,

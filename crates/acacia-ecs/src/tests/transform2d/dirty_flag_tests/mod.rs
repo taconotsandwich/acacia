@@ -10,12 +10,12 @@ use crate::change_detection::{ChangeRead, ChangeReader};
 use crate::hierarchy::{Children, Parent};
 use crate::world::World;
 
-use super::{GlobalTransform2D, LocalTransform2D};
+use super::{Transform2D, WorldTransform2D};
 
 fn setup_world() -> World {
     let mut world = World::new();
-    world.register_component::<LocalTransform2D>("LocalTransform2D");
-    world.register_component::<GlobalTransform2D>("GlobalTransform2D");
+    world.register_component::<Transform2D>("Transform2D");
+    world.register_component::<WorldTransform2D>("WorldTransform2D");
     world.register_component::<Parent>("Parent");
     world.register_component::<Children>("Children");
     world
@@ -25,8 +25,8 @@ fn approx_eq(a: f32, b: f32) -> bool {
     (a - b).abs() < 1e-5
 }
 
-fn at(position: Vec2) -> LocalTransform2D {
-    LocalTransform2D {
+fn at(position: Vec2) -> Transform2D {
+    Transform2D {
         position,
         rotation: 0.0,
         scale: Vec2::ONE,
@@ -34,13 +34,13 @@ fn at(position: Vec2) -> LocalTransform2D {
 }
 
 fn global_transform_changed(world: &World, entity: Entity, read: ChangeRead) -> bool {
-    let tid = ComponentTypeId::of::<GlobalTransform2D>();
+    let tid = ComponentTypeId::of::<WorldTransform2D>();
     world
         .component_change_by_id(entity, tid, read)
         .is_some_and(|change| change.added || change.changed)
 }
 
-/// Parent moves while the child's `LocalTransform2D` stays clean: the
+/// Parent moves while the child's `Transform2D` stays clean: the
 /// `parent_changed` branch must still recompute the child.
 #[test]
 fn parent_change_forces_clean_child_update() {
@@ -54,14 +54,14 @@ fn parent_change_forces_clean_child_update() {
     world.add_component(parent, Children(SmallVec::from_slice(&[child])));
 
     world.propagate_transforms_2d();
-    let g0 = *world.get_component::<GlobalTransform2D>(child).unwrap();
+    let g0 = *world.get_component::<WorldTransform2D>(child).unwrap();
     assert!(approx_eq(g0.position.x, 15.0));
 
     // New frame: only the parent changes; the child stays clean.
     world.add_component(parent, at(Vec2::new(100.0, 0.0)));
     world.propagate_transforms_2d();
 
-    let g1 = world.get_component::<GlobalTransform2D>(child).unwrap();
+    let g1 = world.get_component::<WorldTransform2D>(child).unwrap();
     assert!(approx_eq(g1.position.x, 105.0));
 }
 
@@ -77,21 +77,21 @@ fn reparent_and_detach_recompute_clean_local_transform() {
     world.set_parent(child, first);
     world.propagate_transforms_2d();
     assert!(approx_eq(
-        world.get_component::<GlobalTransform2D>(child).unwrap().position.x,
+        world.get_component::<WorldTransform2D>(child).unwrap().position.x,
         15.0
     ));
 
     world.set_parent(child, second);
     world.propagate_transforms_2d();
     assert!(approx_eq(
-        world.get_component::<GlobalTransform2D>(child).unwrap().position.x,
+        world.get_component::<WorldTransform2D>(child).unwrap().position.x,
         105.0
     ));
 
     world.remove_parent(child);
     world.propagate_transforms_2d();
     assert!(approx_eq(
-        world.get_component::<GlobalTransform2D>(child).unwrap().position.x,
+        world.get_component::<WorldTransform2D>(child).unwrap().position.x,
         5.0
     ));
 }
@@ -117,7 +117,7 @@ fn unchanged_dirty_root_does_not_rewrite_global_transforms() {
     assert!(!global_transform_changed(&world, parent, read));
     assert!(!global_transform_changed(&world, child, read));
     assert!(approx_eq(
-        world.get_component::<GlobalTransform2D>(child).unwrap().position.x,
+        world.get_component::<WorldTransform2D>(child).unwrap().position.x,
         15.0,
     ));
 }
@@ -166,11 +166,11 @@ fn dead_child_in_hierarchy_is_skipped() {
     world.add_component(parent, at(Vec2::new(20.0, 0.0)));
     world.propagate_transforms_2d();
 
-    let pg = world.get_component::<GlobalTransform2D>(parent).unwrap();
+    let pg = world.get_component::<WorldTransform2D>(parent).unwrap();
     assert!(approx_eq(pg.position.x, 20.0));
 }
 
-/// A child listed in `Children` but missing its `LocalTransform2D` is
+/// A child listed in `Children` but missing its `Transform2D` is
 /// skipped; the parent still propagates.
 #[test]
 fn child_without_local_transform_is_skipped() {
@@ -184,11 +184,11 @@ fn child_without_local_transform_is_skipped() {
 
     world.propagate_transforms_2d();
 
-    assert!(world.get_component::<GlobalTransform2D>(parent).is_some());
-    assert!(world.get_component::<GlobalTransform2D>(child).is_none());
+    assert!(world.get_component::<WorldTransform2D>(parent).is_some());
+    assert!(world.get_component::<WorldTransform2D>(child).is_none());
 }
 
-/// When a (clean) parent root has no `GlobalTransform2D` yet, a dirty child
+/// When a (clean) parent root has no `WorldTransform2D` yet, a dirty child
 /// hits the missing-parent-global guard and is skipped.
 #[test]
 fn child_skipped_when_parent_global_missing() {
@@ -209,11 +209,11 @@ fn child_skipped_when_parent_global_missing() {
 
     world.propagate_transforms_2d();
 
-    assert!(world.get_component::<GlobalTransform2D>(parent).is_none());
-    assert!(world.get_component::<GlobalTransform2D>(child).is_none());
+    assert!(world.get_component::<WorldTransform2D>(parent).is_none());
+    assert!(world.get_component::<WorldTransform2D>(child).is_none());
 }
 
-/// A parent without a `LocalTransform2D` (a general node) leaves its child a
+/// A parent without a `Transform2D` (a general node) leaves its child a
 /// transform root: the child's subtree propagates from the child's own local,
 /// and moving it under a 2D parent and back recomputes it each time.
 #[test]
@@ -230,7 +230,7 @@ fn child_of_a_transformless_parent_is_a_root() {
     world.add_component(parent_2d, at(Vec2::new(10.0, 0.0)));
     let assert_at = |world: &World, entity: Entity, expected: Vec2| {
         let global = world
-            .get_component::<GlobalTransform2D>(entity)
+            .get_component::<WorldTransform2D>(entity)
             .expect("propagated global transform");
         assert!(
             global.position.abs_diff_eq(expected, 1e-5),
@@ -240,7 +240,7 @@ fn child_of_a_transformless_parent_is_a_root() {
     };
 
     world.propagate_transforms_2d();
-    assert!(world.get_component::<GlobalTransform2D>(general).is_none());
+    assert!(world.get_component::<WorldTransform2D>(general).is_none());
     assert_at(&world, child, Vec2::new(3.0, 4.0));
     assert_at(&world, grandchild, Vec2::new(4.0, 4.0));
 
@@ -275,7 +275,7 @@ fn a_children_list_places_a_child_whose_parent_disagrees() {
     world.add_component(child, at(Vec2::new(5.0, 0.0)));
     world.add_component(child, Parent(named));
     world.add_component(owner, Children(SmallVec::from_slice(&[child])));
-    let x = |world: &World, entity| world.get_component::<GlobalTransform2D>(entity).unwrap().position.x;
+    let x = |world: &World, entity| world.get_component::<WorldTransform2D>(entity).unwrap().position.x;
 
     world.propagate_transforms_2d();
     assert!(approx_eq(x(&world, child), 16.0));

@@ -11,7 +11,7 @@
 use std::f32::consts::TAU;
 
 use acacia_core::Entity;
-use acacia_ecs::{Active, GlobalTransform3D, World};
+use acacia_ecs::{Active, World, WorldTransform3D};
 use acacia_editor::theme::viewport::{rgba_u8, with_alpha};
 use acacia_editor_host::world_view::extensions::WorldViewGuidePainter;
 use acacia_editor_host::world_view::geometry::{self, CIRCLE_SEGMENTS};
@@ -48,7 +48,7 @@ struct Frame {
 }
 
 impl Frame {
-    fn of(transform: &GlobalTransform3D) -> Self {
+    fn of(transform: &WorldTransform3D) -> Self {
         Self {
             position: transform.position,
             right: transform.rotation * Vec3::X,
@@ -70,7 +70,7 @@ pub(super) fn draw(view: &GuideView<'_>, painter: &mut dyn WorldViewGuidePainter
     let color = |entity| view.color(entity);
     let frame_of = |entity| {
         world
-            .get_component::<GlobalTransform3D>(entity)
+            .get_component::<WorldTransform3D>(entity)
             .map(|transform| *transform)
     };
 
@@ -209,7 +209,7 @@ fn circle(center: Vec3, u: Vec3, v: Vec3, radius: f32, dashed: bool, segment: &m
 /// the view, and a spot light's range at its tip and outer angle on its rim.
 pub(in crate::world_view) fn handles(world: &World, entity: Entity, view_proj: Mat4) -> Vec<LightHandle> {
     let Some(transform) = world
-        .get_component::<GlobalTransform3D>(entity)
+        .get_component::<WorldTransform3D>(entity)
         .map(|transform| *transform)
     else {
         return Vec::new();

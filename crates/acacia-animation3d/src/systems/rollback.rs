@@ -2,7 +2,7 @@ use std::collections::HashSet;
 
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::World;
-use acacia_ecs::transform3d::{GlobalTransform3D, LocalTransform3D};
+use acacia_ecs::transform3d::{Transform3D, WorldTransform3D};
 use serde::{Deserialize, Serialize};
 
 use crate::components::{AnimationStateError, Animator3D, AnimatorState, PoseOutput, SkeletonRef};
@@ -44,8 +44,8 @@ pub struct AnimationSnapshot {
     animator_enabled: bool,
     skeleton_id: AssetId,
     skeleton_identity: u128,
-    local: Option<LocalTransform3D>,
-    global: Option<GlobalTransform3D>,
+    local: Option<Transform3D>,
+    global: Option<WorldTransform3D>,
     pose: Vec<BoneTransform>,
     root_motion: Option<RootMotionDelta>,
     morphs: Option<MorphWeights>,
@@ -106,8 +106,8 @@ impl AnimationSnapshot {
             animator_enabled: world.is_component_enabled::<Animator3D>(entity),
             skeleton_id: reference.skeleton.id(),
             skeleton_identity: crate::state_codec::identity(&*skeleton)?,
-            local: world.get_component::<LocalTransform3D>(entity).map(|value| *value),
-            global: world.get_component::<GlobalTransform3D>(entity).map(|value| *value),
+            local: world.get_component::<Transform3D>(entity).map(|value| *value),
+            global: world.get_component::<WorldTransform3D>(entity).map(|value| *value),
             pose,
             root_motion: world.get_component::<RootMotionDelta>(entity).map(|value| *value),
             morphs: world.get_component::<MorphWeights>(entity).map(|value| value.clone()),
@@ -176,8 +176,8 @@ impl AnimationSnapshot {
             .transpose()?
             != self.mapping_identity
             || world.get_component::<RagdollControl>(entity).is_some() != self.ragdoll.is_some()
-            || world.get_component::<LocalTransform3D>(entity).is_some() != self.local.is_some()
-            || world.get_component::<GlobalTransform3D>(entity).is_some() != self.global.is_some()
+            || world.get_component::<Transform3D>(entity).is_some() != self.local.is_some()
+            || world.get_component::<WorldTransform3D>(entity).is_some() != self.global.is_some()
             || world.get_component::<RootMotionDelta>(entity).is_some() != self.root_motion.is_some()
             || world.get_component::<MorphWeights>(entity).is_some() != self.morphs.is_some()
         {
@@ -271,7 +271,7 @@ impl AnimationSnapshot {
         {
             return invalid("invalid animation pose, morph, root motion or ragdoll state");
         }
-        for transform in self.local.map(|local| local.to_global()).into_iter().chain(self.global) {
+        for transform in self.local.map(|local| local.to_world()).into_iter().chain(self.global) {
             if !transform.position.is_finite() || !transform.scale.is_finite() || !unit_rotation(transform.rotation) {
                 return invalid("invalid animation node transform");
             }

@@ -11,8 +11,8 @@ fn a_node_with_the_sprite_components_can_be_cloned() {
     let world = &mut app.world;
 
     let source = world.spawn();
-    world.add_component(source, LocalTransform2D::default());
-    world.add_component(source, GlobalTransform2D::default());
+    world.add_component(source, Transform2D::default());
+    world.add_component(source, WorldTransform2D::default());
     world.add_component(source, Camera2D::default());
     world.add_component(source, YSort);
     world.add_component(source, IsometricSort);

@@ -1,4 +1,4 @@
-use acacia_ecs::GlobalTransform3D;
+use acacia_ecs::WorldTransform3D;
 use acacia_gpu::GpuDevice;
 use acacia_material::PbrMaterial;
 use acacia_render::camera::CameraRenderType;
@@ -93,7 +93,7 @@ pub(super) fn qualify(gpu: &GpuDevice) {
             scene
                 .app
                 .world
-                .get_component_mut::<GlobalTransform3D>(scene.mesh)
+                .get_component_mut::<WorldTransform3D>(scene.mesh)
                 .unwrap()
                 .scale = Vec3::new(1.0, 1.0, 2.0);
             let a = scene.camera;
@@ -120,7 +120,7 @@ pub(super) fn qualify(gpu: &GpuDevice) {
             camera.priority = 1;
             camera.render_type = CameraRenderType::Overlay;
             scene.app.world.add_component(b, camera);
-            scene.app.world.add_component(b, GlobalTransform3D::default());
+            scene.app.world.add_component(b, WorldTransform3D::default());
             let capture = probe.install(&mut scene.app, gpu, scene.source_size);
             let isolated_a = scene.render(gpu);
             let trace_a = scene.trace.take();

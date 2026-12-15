@@ -113,7 +113,7 @@ pub fn qualify_zones(gpu: &GpuDevice) {
                                 );
                                 app.world.insert(
                                     zone,
-                                    acacia_ecs::GlobalTransform3D {
+                                    acacia_ecs::WorldTransform3D {
                                         position: Vec3::new(0.0, 100.0, 0.0),
                                         ..Default::default()
                                     },

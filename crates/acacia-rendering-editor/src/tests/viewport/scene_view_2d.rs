@@ -88,7 +88,7 @@ pub fn spawn_red_cube(renderer: &mut ViewportRenderer, size: f32) {
     );
     renderer.app.world.add_component(
         cube,
-        GlobalTransform3D {
+        WorldTransform3D {
             position: Vec3::ZERO,
             rotation: Quat::IDENTITY,
             scale: Vec3::splat(size),

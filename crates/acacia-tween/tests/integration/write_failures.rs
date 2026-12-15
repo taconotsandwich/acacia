@@ -1,11 +1,11 @@
 use super::outcomes::reported_outcome;
-use acacia_ecs::{World, hierarchy::Parent, transform3d::LocalTransform3D};
+use acacia_ecs::{World, hierarchy::Parent, transform3d::Transform3D};
 use acacia_tween::*;
 use glam::Vec3;
 
 fn entity(world: &mut World) -> acacia_core::Entity {
     let entity = world.spawn();
-    world.add_component(entity, LocalTransform3D::identity());
+    world.add_component(entity, Transform3D::identity());
     entity
 }
 
@@ -17,7 +17,7 @@ fn advance(world: &mut World, delta: f64) {
 fn staged_failure_bursts_preserve_healthy_writes_and_recycled_roots() {
     let mut world = World::new();
     world.register_component::<Parent>("Parent");
-    world.register_component::<LocalTransform3D>("Transform");
+    world.register_component::<Transform3D>("Transform");
     let parent = entity(&mut world);
     TweenClip::to(
         TweenTarget::local_scale_3d(parent).unwrap(),
@@ -70,15 +70,12 @@ fn staged_failure_bursts_preserve_healthy_writes_and_recycled_roots() {
     world.swap_events();
     assert_eq!(world.read_events::<TweenTerminated>().unwrap().len(), 130);
     assert_eq!(reported_outcome(&mut world, &completed), TweenOutcome::Completed);
-    assert_eq!(
-        world.get_component::<LocalTransform3D>(healthy).unwrap().position.x,
-        10.
-    );
+    assert_eq!(world.get_component::<Transform3D>(healthy).unwrap().position.x, 10.);
     for (handle, _) in &failed {
         assert_eq!(reported_outcome(&mut world, handle), TweenOutcome::BindingInvalidated);
     }
     TweenPlugin::drain_callbacks(&mut world);
-    world.get_component_mut::<LocalTransform3D>(parent).unwrap().scale = Vec3::ONE;
+    world.get_component_mut::<Transform3D>(parent).unwrap().scale = Vec3::ONE;
     let replayed: Vec<_> = failed.iter().map(|(_, clip)| clip.play(&mut world).unwrap()).collect();
     advance(&mut world, 10.);
     for (next, (old, _)) in replayed.iter().zip(&failed) {

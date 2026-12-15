@@ -2,7 +2,7 @@ use std::collections::HashSet;
 use std::sync::Arc;
 
 use acacia_core::{Asset, AssetId};
-use acacia_ecs::{GlobalTransform2D, World};
+use acacia_ecs::{World, WorldTransform2D};
 use acacia_gpu::{GpuDevice, GpuError, GpuTextureId, TextureStore};
 use acacia_image::Texture;
 use acacia_loader::{AssetServer, Handle};
@@ -56,7 +56,7 @@ pub(super) fn prepare_gpu_shapes(world: &mut World) {
                     continue;
                 };
                 let transform = world
-                    .get_component::<GlobalTransform2D>(entity)
+                    .get_component::<WorldTransform2D>(entity)
                     .map(|transform| *transform)
                     .unwrap_or_default();
                 let server = world.get_resource::<AssetServer>();
@@ -144,7 +144,7 @@ fn upload_shape(
     entity: acacia_core::Entity,
     terrain: &Terrain2D,
     cache: &ShapeMeshCache,
-    transform: GlobalTransform2D,
+    transform: WorldTransform2D,
 ) -> Result<(), GpuError> {
     let parts = parts(cache);
     let mut shape = match resources.shapes.remove(&entity) {

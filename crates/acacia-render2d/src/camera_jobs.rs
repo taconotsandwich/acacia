@@ -2,7 +2,7 @@
 //! lowest priority first, so the active camera renders last.
 
 use acacia_core::Entity;
-use acacia_ecs::{Active, GlobalTransform2D, World};
+use acacia_ecs::{Active, World, WorldTransform2D};
 use acacia_render::{
     CameraClearMode, CameraSourceKind, CameraViewport, CurrentRenderView, PlannedOutput, RenderOutputDescriptor,
     RenderPipelineFrame, drive_render_pipeline,
@@ -22,7 +22,7 @@ use crate::view_uniform::{prepare_sprite_view_uniform, prepare_world_sprite_view
 pub fn camera2d_render_jobs(world: &World) -> Vec<RenderCamera2D> {
     let exclusive = ExclusiveCamera2D::of(world);
     let mut jobs = Vec::new();
-    world.query_each::<(Entity, &Camera2D, &GlobalTransform2D), Active, ()>(|(entity, camera, transform)| {
+    world.query_each::<(Entity, &Camera2D, &WorldTransform2D), Active, ()>(|(entity, camera, transform)| {
         if ExclusiveCamera2D::admits(exclusive.as_ref(), entity)
             && acacia_render::render_texture_asset::render_texture_ready::<Camera2D>(world, entity)
         {
@@ -96,7 +96,7 @@ fn resolve_camera2d_zone_query(
 ) -> (Option<acacia_zone::ZoneQuery>, Option<Entity>) {
     let layers = acacia_zone::ZoneLayerMask::new(camera.camera.zone_layers);
     if let Some(anchor) = camera.camera.zone_anchor {
-        if let Some(anchor_tx) = world.query_one::<&GlobalTransform2D, Active, ()>(anchor) {
+        if let Some(anchor_tx) = world.query_one::<&WorldTransform2D, Active, ()>(anchor) {
             let pos = anchor_tx.get().position;
             match acacia_zone::Zones::query_2d(world, pos, layers) {
                 Ok(query) => return (Some(acacia_zone::ZoneQuery::Query2D(query)), Some(anchor)),
@@ -115,7 +115,7 @@ fn resolve_camera2d_zone_query(
                 target: "acacia_render2d",
                 camera = ?camera.entity,
                 anchor = ?anchor,
-                "camera2d zone anchor missing/inactive or without GlobalTransform2D; \
+                "camera2d zone anchor missing/inactive or without WorldTransform2D; \
                  falling back to camera transform"
             );
         }

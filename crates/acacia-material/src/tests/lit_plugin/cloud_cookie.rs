@@ -19,12 +19,12 @@ fn prepare_lights_uploads_cloud_cookie_only_for_the_exact_selected_directional_e
                 ..Default::default()
             },
         );
-        world.insert(entity, GlobalTransform3D::identity());
+        world.insert(entity, WorldTransform3D::identity());
         primary.push(entity);
     }
     let point = world.spawn();
     world.insert(point, PointLight3D::default());
-    world.insert(point, GlobalTransform3D::identity());
+    world.insert(point, WorldTransform3D::identity());
     let check = |world: &mut World, selected_intensity: Option<f32>, count| {
         let lights = read_uploaded_lights(world);
         assert_eq!(lights.len(), count);

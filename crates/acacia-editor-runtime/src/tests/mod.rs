@@ -2,7 +2,7 @@ mod clock;
 use super::test_support::{two_root_world, write_test_manifest, write_test_setting};
 use super::*;
 use acacia_core::AssetId;
-use acacia_ecs::LocalTransform3D;
+use acacia_ecs::Transform3D;
 use acacia_node::create_node;
 use std::sync::{
     Arc,
@@ -43,7 +43,7 @@ fn node_world_at(y: f32) -> NodeFile {
     let mut app = RuntimePlayBackend::build_app();
     let entity = create_node(&mut app.world, acacia_node::NodeDimension::D3);
     app.world.assign_id(entity);
-    if let Some(transform) = app.world.get_component_mut::<LocalTransform3D>(entity) {
+    if let Some(transform) = app.world.get_component_mut::<Transform3D>(entity) {
         transform.position.y = y;
     }
     save_world_node(&app.world, Uuid::new_v4(), "NodeWorld", &[entity]).expect("world should serialize")

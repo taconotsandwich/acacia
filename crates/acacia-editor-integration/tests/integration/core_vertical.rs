@@ -1,7 +1,7 @@
 use acacia_app::{App, MinimalPlugins, Time};
 use acacia_audio::{AudioListener3D, AudioPlugin, AudioSource3D, AudioSourceSettings, AudioState};
 use acacia_core::{AssetId, Entity};
-use acacia_ecs::{GlobalTransform3D, LocalTransform3D};
+use acacia_ecs::{Transform3D, WorldTransform3D};
 use acacia_input::{InputPlugin, InputResource};
 use acacia_light3d::DirectionalLight3D;
 use acacia_loader::{AssetLoaderPlugin, AssetServer, Handle};
@@ -143,8 +143,8 @@ fn core_node_round_trip_preserves_render_physics_audio_sources() {
 
     let loaded = result.root_entities[0];
     assert!(is_node_entity(&loaded_app.world, loaded));
-    assert!(loaded_app.world.get_component::<LocalTransform3D>(loaded).is_some());
-    assert!(loaded_app.world.get_component::<GlobalTransform3D>(loaded).is_some());
+    assert!(loaded_app.world.get_component::<Transform3D>(loaded).is_some());
+    assert!(loaded_app.world.get_component::<WorldTransform3D>(loaded).is_some());
     assert!(loaded_app.world.get_component::<Camera3D>(loaded).is_some());
     assert!(loaded_app.world.get_component::<DirectionalLight3D>(loaded).is_some());
     let loaded_filter = loaded_app

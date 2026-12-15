@@ -1,6 +1,6 @@
 //! Cloud extinction filters the primary sun, while local light is unchanged.
 
-use acacia_ecs::GlobalTransform3D;
+use acacia_ecs::WorldTransform3D;
 use acacia_environment::VolumetricClouds;
 use acacia_gpu::GpuDevice;
 use acacia_light3d::{AtmosphereLight, DirectionalLight3D, PointLight3D};
@@ -75,7 +75,7 @@ fn qualify(gpu: &GpuDevice) {
                 casts_shadows: false,
                 ..Default::default()
             },
-            GlobalTransform3D {
+            WorldTransform3D {
                 rotation: Quat::from_rotation_arc(Vec3::Z, Vec3::NEG_Y),
                 ..Default::default()
             },
@@ -87,7 +87,7 @@ fn qualify(gpu: &GpuDevice) {
                 casts_shadows: false,
                 ..Default::default()
             },
-            GlobalTransform3D {
+            WorldTransform3D {
                 position: Vec3::new(0.0, 2.0, 0.0),
                 ..Default::default()
             },
@@ -100,7 +100,7 @@ fn qualify(gpu: &GpuDevice) {
             ..Default::default()
         };
         field.validate().unwrap();
-        let field = scene.spawn(field, GlobalTransform3D::default());
+        let field = scene.spawn(field, WorldTransform3D::default());
         // Settle the initial cloud capture before comparing a fixed field.
         let _ = scene.render();
         let clear = scene.render();

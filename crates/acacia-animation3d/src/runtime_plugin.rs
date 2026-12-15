@@ -1,5 +1,5 @@
 use acacia_app::{App, Plugin};
-use acacia_ecs::transform3d::GlobalTransform3D;
+use acacia_ecs::transform3d::WorldTransform3D;
 use acacia_ecs::{ExecutionPlacement, Phase, ScheduleNodeKey};
 use acacia_inspection::{InspectionProviderFactory, register_provider};
 use acacia_loader::AssetServer;
@@ -60,7 +60,7 @@ impl Plugin for AnimationRuntimePlugin {
         app.world
             .register_component::<TransformAnimationTarget3D>("TransformAnimationTarget3D");
         app.world.register_component::<SkinningData>("SkinningData");
-        app.world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+        app.world.register_component::<WorldTransform3D>("WorldTransform3D");
         app.world.register_component::<RootMotionDelta>("RootMotionDelta");
         let socket_type = app.world.register_component::<SocketAttachment>("SocketAttachment");
         assert!(app.world.component_registry_mut().add_required::<RootMotionDelta>(
@@ -68,9 +68,9 @@ impl Plugin for AnimationRuntimePlugin {
             "RootMotionDelta",
             RemovalPolicy::Prevent,
         ));
-        assert!(app.world.component_registry_mut().add_required::<GlobalTransform3D>(
+        assert!(app.world.component_registry_mut().add_required::<WorldTransform3D>(
             socket_type,
-            "GlobalTransform3D",
+            "WorldTransform3D",
             RemovalPolicy::Prevent,
         ));
         app.world.component_registry_mut().rebuild_required_by();

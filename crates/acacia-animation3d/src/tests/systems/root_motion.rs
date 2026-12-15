@@ -316,7 +316,7 @@ fn test_apply_root_motion_to_transform_mode() {
         translation: Vec3::new(0.0, 0.0, 2.0),
         rotation: Quat::from_rotation_y(std::f32::consts::FRAC_PI_2),
     };
-    let mut transform = LocalTransform3D {
+    let mut transform = Transform3D {
         position: Vec3::new(1.0, 0.0, 0.0),
         rotation: Quat::from_rotation_y(std::f32::consts::FRAC_PI_2),
         scale: Vec3::ONE,
@@ -337,11 +337,11 @@ fn test_apply_root_motion_ignores_non_transform_modes() {
         translation: Vec3::new(1.0, 0.0, 0.0),
         rotation: Quat::from_rotation_y(1.0),
     };
-    let mut transform = LocalTransform3D::identity();
+    let mut transform = Transform3D::identity();
 
     apply_root_motion_to_transform(RootMotionMode::None, &delta, &mut transform);
 
-    assert_eq!(transform, LocalTransform3D::identity());
+    assert_eq!(transform, Transform3D::identity());
 }
 
 #[test]
@@ -350,7 +350,7 @@ fn test_apply_root_motion_updates_global_transform_for_same_frame_rendering() {
         translation: Vec3::new(3.0, 0.0, 0.0),
         rotation: Quat::IDENTITY,
     };
-    let mut global = GlobalTransform3D {
+    let mut global = WorldTransform3D {
         position: Vec3::ZERO,
         rotation: Quat::IDENTITY,
         scale: Vec3::ONE,
@@ -366,21 +366,21 @@ fn test_root_motion_propagates_descendant_globals_for_same_frame_rendering() {
     let mut world = World::new();
     world.register_component::<Animator3D>("Animator3D");
     world.register_component::<RootMotionDelta>("RootMotionDelta");
-    world.register_component::<LocalTransform3D>("LocalTransform3D");
-    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    world.register_component::<Transform3D>("Transform3D");
+    world.register_component::<WorldTransform3D>("WorldTransform3D");
     world.register_component::<Parent>("Parent");
     world.register_component::<SocketAttachment>("SocketAttachment");
 
     let parent = world.spawn();
     world.add_component(
         parent,
-        LocalTransform3D {
+        Transform3D {
             position: Vec3::ZERO,
             rotation: Quat::IDENTITY,
             scale: Vec3::splat(2.0),
         },
     );
-    world.add_component(parent, GlobalTransform3D::identity());
+    world.add_component(parent, WorldTransform3D::identity());
 
     let animated = world.spawn();
     let mut animator = Animator3D::new(AssetId::NIL, 0, &ParameterLayout::default());
@@ -395,25 +395,25 @@ fn test_root_motion_propagates_descendant_globals_for_same_frame_rendering() {
     );
     world.add_component(
         animated,
-        LocalTransform3D {
+        Transform3D {
             position: Vec3::new(1.0, 0.0, 0.0),
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,
         },
     );
-    world.add_component(animated, GlobalTransform3D::identity());
+    world.add_component(animated, WorldTransform3D::identity());
     world.add_component(animated, Parent(parent));
 
     let child = world.spawn();
     world.add_component(
         child,
-        LocalTransform3D {
+        Transform3D {
             position: Vec3::new(0.0, 0.0, 1.0),
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,
         },
     );
-    world.add_component(child, GlobalTransform3D::identity());
+    world.add_component(child, WorldTransform3D::identity());
     world.add_component(child, Parent(animated));
 
     let mut apply_root_motion = root_motion_apply::<false>.into_system();
@@ -425,12 +425,12 @@ fn test_root_motion_propagates_descendant_globals_for_same_frame_rendering() {
     propagate.run(&mut world);
 
     let animated_global = world
-        .get_component::<GlobalTransform3D>(animated)
+        .get_component::<WorldTransform3D>(animated)
         .expect("animated global should be propagated");
     assert!((animated_global.position.x - 4.0).abs() < 1e-5);
 
     let child_global = world
-        .get_component::<GlobalTransform3D>(child)
+        .get_component::<WorldTransform3D>(child)
         .expect("child global should be propagated");
     assert!((child_global.position.x - 4.0).abs() < 1e-5);
     assert!((child_global.position.z - 2.0).abs() < 1e-5);

@@ -41,7 +41,7 @@ fn check_editor_bake(gpu: &GpuDevice) {
                 culling_mask: 2,
                 ..Default::default()
             },
-            GlobalTransform3D::default(),
+            WorldTransform3D::default(),
         );
         assert!(
             center(&mut scene).max_element() < 0.0001,

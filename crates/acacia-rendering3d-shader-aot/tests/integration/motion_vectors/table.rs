@@ -3,7 +3,7 @@
 //! of cubes that stop and cubes that teleport.
 
 use super::*;
-use acacia_ecs::{Children, LocalTransform3D, Parent};
+use acacia_ecs::{Children, Parent, Transform3D};
 use acacia_material::DrawCommand;
 use acacia_render3d::{InstanceData, InstanceTable};
 use glam::Mat4;
@@ -17,7 +17,7 @@ const TOLERANCE: f32 = 1e-5;
 const MOVED: [Vec2; 2] = [Vec2::new(8.75, 8.25), Vec2::new(8.75, 40.25)];
 
 /// The CPU reference for the model matrix of `pose`.
-fn reference(pose: &GlobalTransform3D) -> Mat4 {
+fn reference(pose: &WorldTransform3D) -> Mat4 {
     Mat4::from_translation(pose.position) * Mat4::from_quat(pose.rotation) * Mat4::from_scale(pose.scale)
 }
 
@@ -34,7 +34,7 @@ fn assert_close(got: [[f32; 4]; 4], want: Mat4, case: &str) {
 
 /// Check the GPU's copy of each cube's record: its model matrix against the
 /// cube's transform now, and its previous one against `previous`.
-fn check_records(app: &App, gpu: &GpuDevice, cubes: &[(Entity, GlobalTransform3D)], case: &str) {
+fn check_records(app: &App, gpu: &GpuDevice, cubes: &[(Entity, WorldTransform3D)], case: &str) {
     let table = app.world.resource::<InstanceTable>();
     let buffers = app.world.resource::<acacia_gpu::BufferStore>();
     let buffer = buffers
@@ -46,7 +46,7 @@ fn check_records(app: &App, gpu: &GpuDevice, cubes: &[(Entity, GlobalTransform3D
         let start = u64::from(slot) * size;
         let bytes = pollster::block_on(gpu.read_buffer(buffer, start..start + size, None)).unwrap();
         let record: InstanceData = bytemuck::pod_read_unaligned(&bytes);
-        let current = *app.world.get_component::<GlobalTransform3D>(cube).unwrap();
+        let current = *app.world.get_component::<WorldTransform3D>(cube).unwrap();
         assert_eq!(record.entity_index, cube.index(), "{case}: slot {slot}");
         assert_close(
             record.model_matrix,
@@ -97,7 +97,7 @@ fn cubes_that_stop_or_teleport_hold_still_after() {
     install_probe(&mut app, &gpu);
     app.world.register_component::<MeshFilter3D>("MeshFilter3D");
     app.world.register_component::<MeshRenderer3D>("MeshRenderer3D");
-    app.world.register_component::<LocalTransform3D>("LocalTransform3D");
+    app.world.register_component::<Transform3D>("Transform3D");
     app.world.register_component::<Parent>("Parent");
     app.world.register_component::<Children>("Children");
     let movers = [
@@ -115,7 +115,7 @@ fn cubes_that_stop_or_teleport_hold_still_after() {
         cubes
             .iter()
             .map(|&cube| {
-                let pose = *app.world.get_component::<GlobalTransform3D>(cube).unwrap();
+                let pose = *app.world.get_component::<WorldTransform3D>(cube).unwrap();
                 (cube, pose)
             })
             .collect::<Vec<_>>()
@@ -131,11 +131,11 @@ fn cubes_that_stop_or_teleport_hold_still_after() {
     // The movers move; the jumpers teleport 4 pixels left, to cover
     // columns 40 to 55.
     for (mover, min) in movers.into_iter().zip(MOVED) {
-        *app.world.get_component_mut::<GlobalTransform3D>(mover).unwrap() = covering(min);
+        *app.world.get_component_mut::<WorldTransform3D>(mover).unwrap() = covering(min);
     }
     for jumper in jumpers {
-        let pose = *app.world.get_component::<GlobalTransform3D>(jumper).unwrap();
-        let destination = LocalTransform3D {
+        let pose = *app.world.get_component::<WorldTransform3D>(jumper).unwrap();
+        let destination = Transform3D {
             position: pose.position - Vec3::X * 4.0,
             rotation: pose.rotation,
             scale: pose.scale,
@@ -163,7 +163,7 @@ fn cubes_that_stop_or_teleport_hold_still_after() {
     // A teleport suppresses only its own jump: the next move draws motion.
     for jumper in jumpers {
         app.world
-            .get_component_mut::<GlobalTransform3D>(jumper)
+            .get_component_mut::<WorldTransform3D>(jumper)
             .unwrap()
             .position
             .x += 1.0;

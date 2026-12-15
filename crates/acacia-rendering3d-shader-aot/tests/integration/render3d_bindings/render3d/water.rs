@@ -8,7 +8,7 @@ use std::sync::Arc;
 
 use acacia_app::{App, DefaultPlugins, FrameExecution};
 use acacia_core::AssetId;
-use acacia_ecs::{Entity, GlobalTransform3D, World};
+use acacia_ecs::{Entity, World, WorldTransform3D};
 use acacia_gpu::api::{
     BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindingResource, FragmentState, PipelineCompilationOptions,
     PipelineLayoutDescriptor, RenderPipeline, RenderPipelineDescriptor, ShaderModuleDescriptor, VertexState,
@@ -164,7 +164,7 @@ impl Scene {
         app.add_plugin(acacia_material::LitPlugin);
         app.add_plugin(acacia_material::PbrPlugin);
         app.add_plugin(acacia_water::WaterPlugin);
-        app.world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+        app.world.register_component::<WorldTransform3D>("WorldTransform3D");
         app.world.register_component::<DirectionalLight3D>("DirectionalLight3D");
         let target = FrameTargetDescriptor::game_view(WIDTH, HEIGHT)
             .with_debug_readback()
@@ -176,7 +176,7 @@ impl Scene {
         app.world.add_component(sun, DirectionalLight3D::default());
         app.world.add_component(
             sun,
-            GlobalTransform3D {
+            WorldTransform3D {
                 rotation: Quat::from_rotation_arc(Vec3::Z, Vec3::new(0.0, -0.8, 0.6)),
                 ..Default::default()
             },
@@ -184,7 +184,7 @@ impl Scene {
         let sunk = spawn_box(&mut app.world, Vec3::new(0.0, -40.0, 77.0), Vec3::splat(20.0));
         let water = app.world.spawn();
         app.world.add_component(water, WaterSurface::default());
-        app.world.add_component(water, GlobalTransform3D::default());
+        app.world.add_component(water, WorldTransform3D::default());
         let mut scene = Self {
             gpu: gpu.clone(),
             app,
@@ -341,7 +341,7 @@ impl Scene {
         lake.footprint = Vec2::new(60.0, 30.0);
         self.app
             .world
-            .get_component_mut::<GlobalTransform3D>(self.water)
+            .get_component_mut::<WorldTransform3D>(self.water)
             .unwrap()
             .position = Vec3::new(0.0, 0.0, 22.0);
         let pixels = self.render();
@@ -383,7 +383,7 @@ fn spawn_camera(world: &mut World, position: Vec3) -> Entity {
     );
     world.add_component(
         camera,
-        GlobalTransform3D {
+        WorldTransform3D {
             position,
             rotation: Quat::from_rotation_x(20f32.to_radians()),
             scale: Vec3::ONE,
@@ -419,7 +419,7 @@ fn spawn_box(world: &mut World, position: Vec3, scale: Vec3) -> Entity {
     );
     world.add_component(
         cube,
-        GlobalTransform3D {
+        WorldTransform3D {
             position,
             rotation: Quat::IDENTITY,
             scale,

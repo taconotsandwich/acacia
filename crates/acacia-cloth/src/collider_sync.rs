@@ -7,7 +7,7 @@
 //! moving body arrives at the contact stage where the body is now.
 
 use acacia_core::Entity;
-use acacia_ecs::{Active, GlobalTransform3D, World};
+use acacia_ecs::{Active, World, WorldTransform3D};
 use glam::{Affine3A, Vec3};
 
 use crate::cloth_data::{CapsuleColliderDef, ClothCapsuleCollider, ClothData, ClothSphereCollider, SphereColliderDef};
@@ -15,7 +15,7 @@ use crate::cloth_data::{CapsuleColliderDef, ClothCapsuleCollider, ClothData, Clo
 /// World placement of the entity a collider hangs off, or `None` when that
 /// entity is gone.
 ///
-/// An entity that is alive but carries no [`GlobalTransform3D`] has no world
+/// An entity that is alive but carries no [`WorldTransform3D`] has no world
 /// placement to speak of, which is exactly the identity: its collider sits
 /// where the local shape puts it. A dead one drops out instead, which is what
 /// keeps a despawn from leaving a collider frozen in the world forever.
@@ -24,9 +24,9 @@ fn placement(world: &World, entity: Entity) -> Option<Affine3A> {
         return None;
     }
     let transform = world
-        .get_component::<GlobalTransform3D>(entity)
+        .get_component::<WorldTransform3D>(entity)
         .map(|transform| *transform)
-        .unwrap_or_else(GlobalTransform3D::identity);
+        .unwrap_or_else(WorldTransform3D::identity);
     Some(Affine3A::from_scale_rotation_translation(
         transform.scale,
         transform.rotation,

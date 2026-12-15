@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::f32::consts::{FRAC_PI_2, PI};
 
 use acacia_core::AssetId;
-use acacia_ecs::{Entity, GlobalTransform3D};
+use acacia_ecs::{Entity, WorldTransform3D};
 use acacia_light3d::{
     DirectionalLight3D, DiscLight, PointLight3D, ProbeVolume, RectLight, SpotLight3D, luminous_intensity,
 };
@@ -137,7 +137,7 @@ fn spawn_at(app: &mut acacia_app::App, position: Vec3, rotation: Quat, scale: f3
     let entity = app.world.spawn();
     app.world.add_component(
         entity,
-        GlobalTransform3D {
+        WorldTransform3D {
             position,
             rotation,
             scale: Vec3::splat(scale),

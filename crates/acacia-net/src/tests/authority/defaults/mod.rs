@@ -1,8 +1,8 @@
 use super::*;
 #[cfg(feature = "dimension-2d")]
-use acacia_ecs::LocalTransform2D;
+use acacia_ecs::Transform2D;
 #[cfg(feature = "dimension-3d")]
-use acacia_ecs::LocalTransform3D;
+use acacia_ecs::Transform3D;
 use acacia_ecs::World;
 #[cfg(feature = "dimension-3d")]
 use glam::Quat;
@@ -18,8 +18,8 @@ fn ctx(world: &World) -> ValidationCtx<'_> {
 #[test]
 fn local_transform_2d_validator_accepts_within_speed() {
     let world = World::new();
-    let prev = LocalTransform2D::identity();
-    let curr = LocalTransform2D {
+    let prev = Transform2D::identity();
+    let curr = Transform2D {
         position: Vec2::new(1.0, 0.0),
         rotation: 0.0,
         scale: Vec2::ONE,
@@ -33,8 +33,8 @@ fn local_transform_2d_validator_rejects_speed_hack() {
     let world = World::new();
     let mut c = ValidationCtx::defaults(&world);
     c.max_speed = 50.0;
-    let prev = LocalTransform2D::identity();
-    let curr = LocalTransform2D {
+    let prev = Transform2D::identity();
+    let curr = Transform2D {
         position: Vec2::new(100.0, 0.0),
         rotation: 0.0,
         scale: Vec2::ONE,
@@ -47,8 +47,8 @@ fn local_transform_2d_validator_rejects_speed_hack() {
 #[test]
 fn local_transform_validator_accepts_within_speed() {
     let world = World::new();
-    let prev = LocalTransform3D::identity();
-    let curr = LocalTransform3D {
+    let prev = Transform3D::identity();
+    let curr = Transform3D {
         position: Vec3::new(1.0, 0.0, 0.0),
         rotation: Quat::IDENTITY,
         scale: Vec3::ONE,
@@ -65,8 +65,8 @@ fn local_transform_validator_rejects_speed_hack() {
     let world = World::new();
     let mut c = ValidationCtx::defaults(&world);
     c.max_speed = 50.0;
-    let prev = LocalTransform3D::identity();
-    let curr = LocalTransform3D {
+    let prev = Transform3D::identity();
+    let curr = Transform3D {
         position: Vec3::new(100.0, 0.0, 0.0),
         rotation: Quat::IDENTITY,
         scale: Vec3::ONE,

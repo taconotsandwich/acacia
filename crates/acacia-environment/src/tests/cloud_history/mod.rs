@@ -547,12 +547,12 @@ fn negative_delta_and_underflow_exposure_reject_history_and_large_time_tolerance
 
 #[test]
 fn gpu_clouds_for_scene_samples_sun_transmittance_at_mid_cloud_altitude() {
-    use acacia_ecs::GlobalTransform3D;
+    use acacia_ecs::WorldTransform3D;
     use acacia_light3d::{AtmosphereLight, DirectionalLight3D};
     use glam::Quat;
 
     let mut world = acacia_ecs::World::new();
-    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    world.register_component::<WorldTransform3D>("WorldTransform3D");
     world.register_component::<DirectionalLight3D>("DirectionalLight3D");
     let light_entity = world.spawn();
     let sun_dir = Vec3::new(0.0, 0.05, 1.0).normalize();
@@ -567,7 +567,7 @@ fn gpu_clouds_for_scene_samples_sun_transmittance_at_mid_cloud_altitude() {
     );
     world.add_component(
         light_entity,
-        GlobalTransform3D {
+        WorldTransform3D {
             rotation: Quat::from_rotation_arc(Vec3::Z, -sun_dir),
             ..Default::default()
         },

@@ -114,7 +114,7 @@ fn visibility_of_one_asset_member_enters_and_leaves_the_complete_instance() {
 #[cfg(feature = "dimension-2d")]
 #[test]
 fn a_child_of_an_unreplicated_parent_flipped_on_y_replicates_its_world_pose() {
-    use acacia_ecs::transform2d::{GlobalTransform2D, LocalTransform2D};
+    use acacia_ecs::transform2d::{Transform2D, WorldTransform2D};
     use acacia_scripting_core::spawn::SpawnPlacement;
     use glam::Vec2;
     let mut fixture = fixture();
@@ -125,7 +125,7 @@ fn a_child_of_an_unreplicated_parent_flipped_on_y_replicates_its_world_pose() {
     }
     fixture.world.add_component(
         parent,
-        LocalTransform2D {
+        Transform2D {
             position: Vec2::new(4.0, 2.0),
             rotation: 0.0,
             scale: Vec2::new(1.0, -1.0),
@@ -133,7 +133,7 @@ fn a_child_of_an_unreplicated_parent_flipped_on_y_replicates_its_world_pose() {
     );
     fixture.world.add_component(
         fixture.entity,
-        LocalTransform2D {
+        Transform2D {
             position: Vec2::new(1.0, 0.0),
             rotation: 0.25,
             scale: Vec2::ONE,
@@ -141,10 +141,7 @@ fn a_child_of_an_unreplicated_parent_flipped_on_y_replicates_its_world_pose() {
     );
     fixture.world.set_parent(fixture.entity, parent);
     fixture.world.propagate_transforms_2d();
-    let pose = *fixture
-        .world
-        .get_component::<GlobalTransform2D>(fixture.entity)
-        .unwrap();
+    let pose = *fixture.world.get_component::<WorldTransform2D>(fixture.entity).unwrap();
     assert!(pose.scale.x > 0.0 && pose.scale.y < 0.0, "{pose:?}");
     let peer = ConnectionId(7);
     let bridge = bridge_with(&[peer]);

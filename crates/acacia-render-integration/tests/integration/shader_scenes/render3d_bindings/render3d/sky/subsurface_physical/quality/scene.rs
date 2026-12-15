@@ -1,5 +1,5 @@
 use acacia_app::{App, FrameExecution};
-use acacia_ecs::{Entity, GlobalTransform3D};
+use acacia_ecs::{Entity, WorldTransform3D};
 use acacia_gpu::{GpuDevice, TextureStore};
 use acacia_light3d::PointLight3D;
 use acacia_material::{DiffusionProfile, DiffusionProfileTable, PbrMaterial};
@@ -49,12 +49,12 @@ impl Scene {
             .filter(|&e| app.world.get_component::<MeshRenderer3D>(e).is_some())
             .collect();
         assert_eq!(meshes.len(), 1);
-        *app.world.get_component_mut::<GlobalTransform3D>(meshes[0]).unwrap() = GlobalTransform3D {
+        *app.world.get_component_mut::<WorldTransform3D>(meshes[0]).unwrap() = WorldTransform3D {
             position: Vec3::new(0.0, 0.0, 61.0 * scale),
             scale: Vec3::new(124.0 * scale, 124.0 * scale, 2.0 * scale),
             ..Default::default()
         };
-        *app.world.get_component_mut::<GlobalTransform3D>(camera).unwrap() = GlobalTransform3D::default();
+        *app.world.get_component_mut::<WorldTransform3D>(camera).unwrap() = WorldTransform3D::default();
         let view = app.world.get_component_mut::<Camera3D>(camera).unwrap();
         view.projection = Projection::Orthographic {
             left: -60.0 * scale,
@@ -89,7 +89,7 @@ impl Scene {
         );
         app.world.add_component(
             light,
-            GlobalTransform3D {
+            WorldTransform3D {
                 position: Vec3::new(0.0, 0.0, 50.0 * scale),
                 ..Default::default()
             },

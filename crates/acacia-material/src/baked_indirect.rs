@@ -1,6 +1,6 @@
 use std::{collections::BTreeMap, path::Path, sync::Arc};
 
-use acacia_ecs::{Active, Entity, GlobalTransform3D, Resource, World};
+use acacia_ecs::{Active, Entity, Resource, World, WorldTransform3D};
 use acacia_gpu::{GpuDevice, GpuDeviceId, api};
 use acacia_light3d::{
     LightmapAtlasLayout, LightmapData, ProbeVolume, ProbeVolumeAtlas, ProbeVolumeAtlasEntry, ProbeVolumeAtlasGpu,
@@ -92,7 +92,7 @@ fn source_path(server: &AssetServer, source: &NodeInstanceSource) -> Option<Stri
 
 fn collect(world: &World, server: &AssetServer) -> (Vec<LoadedVolume>, Vec<LoadedLightmap>) {
     let mut volumes = Vec::new();
-    world.query_each::<(Entity, &ProbeVolume, &GlobalTransform3D, &NodeInstanceSource), Active, ()>(
+    world.query_each::<(Entity, &ProbeVolume, &WorldTransform3D, &NodeInstanceSource), Active, ()>(
         |(entity, volume, transform, source)| {
             let Some(path) = source_path(server, source) else {
                 return;

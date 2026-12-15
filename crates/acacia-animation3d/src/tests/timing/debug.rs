@@ -226,7 +226,7 @@ fn a_settled_animator_records_its_parameters_without_evaluating() {
     })
     .unwrap();
     play(&mut app, entity, ids, graph);
-    app.world.insert(entity, GlobalTransform3D::identity());
+    app.world.insert(entity, WorldTransform3D::identity());
     for _ in 0..3 {
         tick(&mut app, 0.1, FrameExecution::UpdateOnly);
     }
@@ -246,14 +246,14 @@ fn a_settled_animator_records_its_parameters_without_evaluating() {
         (state, visible(app, entity))
     };
     assert!(settled(&app));
-    let identity = global_transform_to_mat4(GlobalTransform3D::identity());
+    let identity = global_transform_to_mat4(WorldTransform3D::identity());
     assert_eq!(read_global(&app), Some(identity));
     let before = held(&app);
 
     // An evaluation would read the moved transform, which propagation keeps.
-    let moved = LocalTransform3D {
+    let moved = Transform3D {
         position: Vec3::new(3.0, 0.0, 0.0),
-        ..LocalTransform3D::default()
+        ..Transform3D::default()
     };
     app.world.insert(entity, moved);
     app.world.insert(entity, AnimatorDebug3D::default());
@@ -274,7 +274,7 @@ fn a_settled_animator_records_its_parameters_without_evaluating() {
     let layout = animator.parameter_layout.clone();
     assert!(animator.set_float(&layout, "weight", 0.75));
     tick(&mut app, 0.1, FrameExecution::UpdateOnly);
-    let moved = global_transform_to_mat4(moved.to_global());
+    let moved = global_transform_to_mat4(moved.to_world());
     assert_eq!(read_global(&app), Some(moved));
     assert_eq!(recorded(&app, entity).parameters.float(0), 0.75);
 }

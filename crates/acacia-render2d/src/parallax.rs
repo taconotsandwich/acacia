@@ -1,7 +1,7 @@
 //! `ParallaxOffset` component + the system that computes it from
 //! `ParallaxLayer` markers and the active 2D camera's world position.
 //!
-//! The parallax system is **non-mutating** against `GlobalTransform2D` — it
+//! The parallax system is **non-mutating** against `WorldTransform2D` — it
 //! writes a sidecar `ParallaxOffset` component that the sprite render-feature
 //! collect step adds to the sprite's world position when emitting an instance
 //! and culling. Sort-derivation (YSort/IsometricSort) reads the *un-offset*
@@ -32,7 +32,7 @@ pub(crate) struct ParallaxOffsetScratch {
 impl Resource for ParallaxOffsetScratch {}
 
 /// Picks the active 2D camera's world position and writes `ParallaxOffset`
-/// for every entity that has both `ParallaxLayer` and `GlobalTransform2D`.
+/// for every entity that has both `ParallaxLayer` and `WorldTransform2D`.
 ///
 /// Active-camera selection uses highest priority, then lowest entity index.
 /// With no Camera2D entity in the world the system early-returns without

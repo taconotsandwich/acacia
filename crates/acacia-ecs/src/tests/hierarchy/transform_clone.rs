@@ -21,8 +21,8 @@ fn cloning_inherited_disabled_child_as_root_resets_derived_state() {
 #[test]
 fn recursive_clone_with_transform_3d_overrides_only_root_position_and_rotation() {
     let mut world = setup_world();
-    world.register_component::<LocalTransform3D>("LocalTransform3D");
-    let source_transform = LocalTransform3D {
+    world.register_component::<Transform3D>("Transform3D");
+    let source_transform = Transform3D {
         position: glam::Vec3::new(1.0, 2.0, 3.0),
         rotation: glam::Quat::from_rotation_x(0.25),
         scale: glam::Vec3::new(2.0, 3.0, 4.0),
@@ -36,14 +36,14 @@ fn recursive_clone_with_transform_3d_overrides_only_root_position_and_rotation()
         .clone_entity_recursive_with_transform_3d(source, None, position, rotation)
         .expect("live source clones");
     let cloned_transform = world
-        .get_component::<LocalTransform3D>(cloned)
+        .get_component::<Transform3D>(cloned)
         .expect("clone retains local transform");
 
     assert_eq!(cloned_transform.position, position);
     assert_eq!(cloned_transform.rotation, rotation);
     assert_eq!(cloned_transform.scale, source_transform.scale);
     assert_eq!(
-        world.get_component::<LocalTransform3D>(source).as_deref(),
+        world.get_component::<Transform3D>(source).as_deref(),
         Some(&source_transform)
     );
 }

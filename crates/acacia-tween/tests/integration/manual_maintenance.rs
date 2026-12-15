@@ -1,5 +1,5 @@
 use super::outcomes::reported_outcome;
-use acacia_ecs::{World, transform3d::LocalTransform3D};
+use acacia_ecs::{World, transform3d::Transform3D};
 use acacia_tween::*;
 use glam::Quat;
 
@@ -7,11 +7,11 @@ use glam::Quat;
 fn manual_phases_reap_targets_invalidated_by_earlier_writes() {
     for phase in [TweenUpdatePhase::EarlyUpdate, TweenUpdatePhase::LateUpdate] {
         let mut world = World::new();
-        world.register_component::<LocalTransform3D>("Transform");
-        let w = TweenBinding::register_native::<LocalTransform3D>(
+        world.register_component::<Transform3D>("Transform");
+        let w = TweenBinding::register_native::<Transform3D>(
             &mut world,
             "rotation.w",
-            (core::mem::offset_of!(LocalTransform3D, rotation) + 12) as u32,
+            (core::mem::offset_of!(Transform3D, rotation) + 12) as u32,
             |value| value.rotation.w,
             |value, w| value.rotation.w = w,
         )
@@ -19,7 +19,7 @@ fn manual_phases_reap_targets_invalidated_by_earlier_writes() {
         let mut paused = Vec::new();
         for clock in [TweenClock::Manual, TweenClock::GAME, TweenClock::REAL] {
             let entity = world.spawn();
-            world.add_component(entity, LocalTransform3D::identity());
+            world.add_component(entity, Transform3D::identity());
             let handle = TweenClip::to(
                 TweenTarget::local_rotation_3d(entity).unwrap(),
                 Quat::IDENTITY,
@@ -79,7 +79,7 @@ fn a_manual_epoch_bounds_global_inspection_independently_of_phase_count() {
 
 fn paused_position(world: &mut World) -> (acacia_core::Entity, TweenHandle) {
     let entity = world.spawn();
-    world.add_component(entity, LocalTransform3D::identity());
+    world.add_component(entity, Transform3D::identity());
     let handle = TweenClip::to(
         TweenTarget::local_position_3d(entity).unwrap(),
         glam::Vec3::X,
@@ -97,7 +97,7 @@ fn paused_position(world: &mut World) -> (acacia_core::Entity, TweenHandle) {
 #[test]
 fn unchanged_structure_skips_target_checks_until_something_moves() {
     let mut world = World::new();
-    world.register_component::<LocalTransform3D>("Transform");
+    world.register_component::<Transform3D>("Transform");
     for _ in 0..128 {
         paused_position(&mut world);
     }
@@ -116,9 +116,9 @@ fn unchanged_structure_skips_target_checks_until_something_moves() {
 #[test]
 fn a_new_playback_is_not_checked_again_without_a_structural_change() {
     let mut world = World::new();
-    world.register_component::<LocalTransform3D>("Transform");
+    world.register_component::<Transform3D>("Transform");
     let entity = world.spawn();
-    world.add_component(entity, LocalTransform3D::identity());
+    world.add_component(entity, Transform3D::identity());
     TweenPlugin::advance_manual(&mut world, 0.).unwrap();
     let clip = TweenClip::to(
         TweenTarget::local_position_3d(entity).unwrap(),
@@ -139,7 +139,7 @@ fn a_new_playback_is_not_checked_again_without_a_structural_change() {
 #[cfg(feature = "measurement")]
 fn paused_rotation(world: &mut World) -> acacia_core::Entity {
     let entity = world.spawn();
-    world.add_component(entity, LocalTransform3D::identity());
+    world.add_component(entity, Transform3D::identity());
     TweenClip::to(
         TweenTarget::local_rotation_3d(entity).unwrap(),
         Quat::IDENTITY,
@@ -158,7 +158,7 @@ fn paused_rotation(world: &mut World) -> acacia_core::Entity {
 #[test]
 fn rotation_targets_skip_checks_while_nothing_writes_a_field() {
     let mut world = World::new();
-    world.register_component::<LocalTransform3D>("Transform");
+    world.register_component::<Transform3D>("Transform");
     paused_rotation(&mut world);
     measurement::take();
     TweenPlugin::advance_manual(&mut world, 0.1).unwrap();
@@ -169,12 +169,12 @@ fn rotation_targets_skip_checks_while_nothing_writes_a_field() {
 #[test]
 fn rotation_targets_are_checked_on_every_pass_while_a_tween_writes_a_field() {
     let mut world = World::new();
-    world.register_component::<LocalTransform3D>("Transform");
+    world.register_component::<Transform3D>("Transform");
     let entity = paused_rotation(&mut world);
-    let w = TweenBinding::register_native::<LocalTransform3D>(
+    let w = TweenBinding::register_native::<Transform3D>(
         &mut world,
         "rotation.w",
-        (core::mem::offset_of!(LocalTransform3D, rotation) + 12) as u32,
+        (core::mem::offset_of!(Transform3D, rotation) + 12) as u32,
         |value| value.rotation.w,
         |value, w| value.rotation.w = w,
     )
@@ -202,13 +202,13 @@ fn rotation_targets_are_checked_on_every_pass_while_a_tween_writes_a_field() {
 #[test]
 fn structural_changes_still_reap_paused_targets_in_other_domains() {
     let mut world = World::new();
-    world.register_component::<LocalTransform3D>("Transform");
+    world.register_component::<Transform3D>("Transform");
     let (destroyed, destroyed_handle) = paused_position(&mut world);
     let (stripped, stripped_handle) = paused_position(&mut world);
     TweenPlugin::advance_manual(&mut world, 0.).unwrap();
     assert!(destroyed_handle.is_active(&world) && stripped_handle.is_active(&world));
     world.despawn(destroyed);
-    world.remove_component::<LocalTransform3D>(stripped);
+    world.remove_component::<Transform3D>(stripped);
     TweenPlugin::advance_manual(&mut world, 0.).unwrap();
     assert_eq!(
         reported_outcome(&mut world, &destroyed_handle),
@@ -221,13 +221,13 @@ fn structural_changes_still_reap_paused_targets_in_other_domains() {
 }
 
 fn write_nan(world: &mut World, entity: acacia_core::Entity) {
-    world.get_component_mut::<LocalTransform3D>(entity).unwrap().position.x = f32::NAN;
+    world.get_component_mut::<Transform3D>(entity).unwrap().position.x = f32::NAN;
 }
 
 #[test]
 fn a_running_playback_overwrites_a_bad_value_written_directly() {
     let mut world = World::new();
-    world.register_component::<LocalTransform3D>("Transform");
+    world.register_component::<Transform3D>("Transform");
     let (entity, handle) = paused_position(&mut world);
     handle.resume(&mut world).unwrap();
     let tick = |world: &mut World| {
@@ -237,14 +237,14 @@ fn a_running_playback_overwrites_a_bad_value_written_directly() {
     write_nan(&mut world, entity);
     tick(&mut world);
     assert!(handle.is_active(&world));
-    let position = world.get_component::<LocalTransform3D>(entity).unwrap().position;
+    let position = world.get_component::<Transform3D>(entity).unwrap().position;
     assert!((position.x - 0.2).abs() < 1e-5);
 }
 
 #[test]
 fn a_paused_playback_notices_a_bad_value_only_after_a_structural_change() {
     let mut world = World::new();
-    world.register_component::<LocalTransform3D>("Transform");
+    world.register_component::<Transform3D>("Transform");
     let (entity, handle) = paused_position(&mut world);
     let tick = |world: &mut World| {
         runtime::advance(world, 0., TweenClock::GAME, TweenUpdatePhase::Update).unwrap();
@@ -262,7 +262,7 @@ fn a_paused_playback_notices_a_bad_value_only_after_a_structural_change() {
 #[test]
 fn a_step_skips_target_checks_while_structure_is_unchanged() {
     let mut world = World::new();
-    world.register_component::<LocalTransform3D>("Transform");
+    world.register_component::<Transform3D>("Transform");
     for _ in 0..16 {
         paused_position(&mut world).1.resume(&mut world).unwrap();
     }

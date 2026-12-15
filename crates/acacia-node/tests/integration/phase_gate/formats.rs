@@ -8,7 +8,7 @@ fn toml_format_matches_spec() {
     let root = spawn_3d(&mut world);
     world.add_component(
         root,
-        LocalTransform3D {
+        Transform3D {
             position: Vec3::new(0.0, 1.0, 0.0),
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,
@@ -25,7 +25,7 @@ fn toml_format_matches_spec() {
     let child = spawn_3d(&mut world);
     world.add_component(
         child,
-        LocalTransform3D {
+        Transform3D {
             position: Vec3::new(0.0, 2.0, -5.0),
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,
@@ -98,7 +98,7 @@ fn all_node_uuids_unique() {
         let e = spawn_3d(&mut world);
         world.add_component(
             e,
-            LocalTransform3D {
+            Transform3D {
                 position: Vec3::new(i as f32, 0.0, 0.0),
                 rotation: Quat::IDENTITY,
                 scale: Vec3::ONE,
@@ -238,7 +238,7 @@ fn merge_concurrent_edits_real_trees() {
     let registry = setup_registry();
 
     let node_a = spawn_3d(&mut world);
-    world.add_component(node_a, LocalTransform3D::default());
+    world.add_component(node_a, Transform3D::default());
     world.add_component(
         node_a,
         Health {
@@ -248,7 +248,7 @@ fn merge_concurrent_edits_real_trees() {
     );
 
     let node_b = spawn_3d(&mut world);
-    world.add_component(node_b, LocalTransform3D::default());
+    world.add_component(node_b, Transform3D::default());
     world.add_component(node_b, Speed { value: 5.0 });
     world.set_parent(node_b, node_a);
 

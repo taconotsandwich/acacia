@@ -1,5 +1,5 @@
 use acacia_core::Entity;
-use acacia_ecs::{World, transform3d::LocalTransform3D};
+use acacia_ecs::{World, transform3d::Transform3D};
 use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::{
     FfiEntity, StatusCode, domain_ffi::unregistered_domain_ffi_exports, ffi::world_ptr::enter_world,
@@ -23,7 +23,7 @@ fn ffi_entity(entity: Entity) -> FfiEntity {
 }
 fn make_world(capacity: u32) -> World {
     let mut world = World::new();
-    world.register_component::<LocalTransform3D>("LocalTransform3D");
+    world.register_component::<Transform3D>("Transform3D");
     TweenPlugin::initialize(&mut world, capacity).unwrap();
     world
 }

@@ -1,5 +1,5 @@
 use acacia_core::{Aabb3D, AssetId, AssetState};
-use acacia_ecs::{GlobalTransform3D, RenderLayers};
+use acacia_ecs::{RenderLayers, WorldTransform3D};
 use acacia_loader::{AssetServer, Handle};
 use acacia_mesh::{Mesh, MeshVertexAttributes};
 use glam::{Quat, Vec3};
@@ -58,10 +58,10 @@ fn sync_mesh_handle_replaces_node_handle_with_server_handle() {
 #[test]
 fn cull_visible_entity() {
     let camera = make_camera();
-    let cam_transform = GlobalTransform3D::identity();
+    let cam_transform = WorldTransform3D::identity();
     let frustum = camera.frustum(&cam_transform);
 
-    let entity_transform = GlobalTransform3D {
+    let entity_transform = WorldTransform3D {
         // +Z is in front of the camera under the node-forward convention.
         position: Vec3::new(0.0, 0.0, 5.0),
         rotation: Quat::IDENTITY,
@@ -79,10 +79,10 @@ fn cull_visible_entity() {
 #[test]
 fn cull_entity_behind_camera() {
     let camera = make_camera();
-    let cam_transform = GlobalTransform3D::identity();
+    let cam_transform = WorldTransform3D::identity();
     let frustum = camera.frustum(&cam_transform);
 
-    let entity_transform = GlobalTransform3D {
+    let entity_transform = WorldTransform3D {
         // -Z is behind the camera under the node-forward convention.
         position: Vec3::new(0.0, 0.0, -50.0),
         rotation: Quat::IDENTITY,
@@ -100,10 +100,10 @@ fn cull_entity_behind_camera() {
 #[test]
 fn cull_entity_beyond_far_plane() {
     let camera = make_camera();
-    let cam_transform = GlobalTransform3D::identity();
+    let cam_transform = WorldTransform3D::identity();
     let frustum = camera.frustum(&cam_transform);
 
-    let entity_transform = GlobalTransform3D {
+    let entity_transform = WorldTransform3D {
         position: Vec3::new(0.0, 0.0, -200.0),
         rotation: Quat::IDENTITY,
         scale: Vec3::ONE,
@@ -120,10 +120,10 @@ fn cull_entity_beyond_far_plane() {
 #[test]
 fn cull_entity_far_left() {
     let camera = make_camera();
-    let cam_transform = GlobalTransform3D::identity();
+    let cam_transform = WorldTransform3D::identity();
     let frustum = camera.frustum(&cam_transform);
 
-    let entity_transform = GlobalTransform3D {
+    let entity_transform = WorldTransform3D {
         position: Vec3::new(-1000.0, 0.0, -5.0),
         rotation: Quat::IDENTITY,
         scale: Vec3::ONE,
@@ -158,10 +158,10 @@ fn disabled_camera_not_selected() {
 
     let mut world = acacia_ecs::World::new();
     world.register_component::<Camera3D>("Camera3D");
-    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    world.register_component::<WorldTransform3D>("WorldTransform3D");
     let entity = world.spawn();
     world.add_component(entity, camera);
-    world.add_component(entity, GlobalTransform3D::identity());
+    world.add_component(entity, WorldTransform3D::identity());
     world.set_component_enabled::<Camera3D>(entity, false);
     let selected = crate::main_camera3d(&world);
     assert!(selected.is_none(), "disabled camera should not be selected");
@@ -179,8 +179,8 @@ fn highest_priority_camera_selected() {
     };
 
     let cameras = [
-        (&cam_low, GlobalTransform3D::identity()),
-        (&cam_high, GlobalTransform3D::identity()),
+        (&cam_low, WorldTransform3D::identity()),
+        (&cam_high, WorldTransform3D::identity()),
     ];
     let selected = cameras.iter().max_by_key(|(c, _)| c.priority);
     assert_eq!(selected.unwrap().0.priority, 10);
@@ -192,10 +192,10 @@ fn culling_mask_rejects_non_intersecting_layers() {
         culling_mask: 0b0010,
         ..make_camera()
     };
-    let cam_transform = GlobalTransform3D::identity();
+    let cam_transform = WorldTransform3D::identity();
     let frustum = camera.frustum(&cam_transform);
 
-    let entity_transform = GlobalTransform3D {
+    let entity_transform = WorldTransform3D {
         position: Vec3::new(0.0, 0.0, -5.0),
         rotation: Quat::IDENTITY,
         scale: Vec3::ONE,
@@ -217,16 +217,16 @@ fn cull_world() -> (acacia_ecs::World, acacia_core::Entity, acacia_core::Entity)
 
     let mut world = acacia_ecs::World::new();
     world.register_component::<Camera3D>("Camera3D");
-    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    world.register_component::<WorldTransform3D>("WorldTransform3D");
     world.register_component::<MeshFilter3D>("MeshFilter3D");
     world.insert_resource(VisibilityBitset3D::new());
     let camera = world.spawn();
     world.add_component(camera, make_camera());
-    world.add_component(camera, GlobalTransform3D::identity());
+    world.add_component(camera, WorldTransform3D::identity());
     let renderable = world.spawn();
     world.add_component(
         renderable,
-        GlobalTransform3D {
+        WorldTransform3D {
             position: Vec3::new(0.0, 0.0, 5.0),
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,
@@ -286,7 +286,7 @@ fn cull_reads_the_exclusive_camera_over_a_higher_priority_one() {
     );
     world.add_component(
         ahead,
-        GlobalTransform3D {
+        WorldTransform3D {
             position: Vec3::new(0.0, 0.0, 200.0),
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,
@@ -312,7 +312,7 @@ fn cull_marks_billboards_inside_main_view_visible_and_culls_outside_or_masked() 
     let inside = world.spawn();
     world.add_component(
         inside,
-        GlobalTransform3D {
+        WorldTransform3D {
             position: Vec3::new(0.0, 0.0, 5.0),
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,
@@ -323,7 +323,7 @@ fn cull_marks_billboards_inside_main_view_visible_and_culls_outside_or_masked() 
     let outside = world.spawn();
     world.add_component(
         outside,
-        GlobalTransform3D {
+        WorldTransform3D {
             position: Vec3::new(0.0, 0.0, -50.0),
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,
@@ -334,7 +334,7 @@ fn cull_marks_billboards_inside_main_view_visible_and_culls_outside_or_masked() 
     let masked = world.spawn();
     world.add_component(
         masked,
-        GlobalTransform3D {
+        WorldTransform3D {
             position: Vec3::new(0.0, 0.0, 5.0),
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,
@@ -381,7 +381,7 @@ fn cull_selects_main_base_camera_over_higher_priority_overlay() {
     );
     world.add_component(
         overlay,
-        GlobalTransform3D {
+        WorldTransform3D {
             position: Vec3::new(0.0, 0.0, 200.0),
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,

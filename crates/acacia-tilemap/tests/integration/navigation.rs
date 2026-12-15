@@ -2,7 +2,7 @@ use acacia_app::{App, Time};
 use acacia_core::Aabb2D;
 use acacia_core::AssetId;
 use acacia_core::RectInt;
-use acacia_ecs::{FixedTimestep, GlobalTransform2D};
+use acacia_ecs::{FixedTimestep, WorldTransform2D};
 use acacia_loader::Handle;
 use acacia_navigation::agent_type::AgentType;
 use acacia_navigation::config::NavigationConfig;
@@ -31,7 +31,7 @@ fn tile_navigation_sources_auto_bake_and_tile_edits_update_the_world_mesh() {
     app.add_resource(PixelsPerUnit(16.0));
     app.add_plugin(TilemapPlugin);
     app.add_plugin(NavigationPlugin2D);
-    app.world.register_component::<GlobalTransform2D>("GlobalTransform2D");
+    app.world.register_component::<WorldTransform2D>("WorldTransform2D");
     app.world.resource_mut::<NavigationConfig>().agent_types = vec![AgentType {
         radius: 0.0,
         ..Default::default()
@@ -63,7 +63,7 @@ fn tile_navigation_sources_auto_bake_and_tile_edits_update_the_world_mesh() {
     app.world.add_component(entity, map);
     app.world.add_component(
         entity,
-        GlobalTransform2D {
+        WorldTransform2D {
             position: Vec2::new(10.0, 20.0),
             scale: Vec2::splat(2.0),
             ..Default::default()

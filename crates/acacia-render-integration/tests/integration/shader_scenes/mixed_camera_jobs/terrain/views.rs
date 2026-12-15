@@ -22,7 +22,7 @@ fn separated_outputs(gpu: &GpuDevice) -> (App, FrameTarget, GpuTextureId, Entity
     app.world.get_component_mut::<Camera3D>(primary).unwrap().priority = 20;
     let mut camera = app.world.get_component::<Camera3D>(primary).unwrap().clone();
     camera.priority = 0;
-    let mut transform = *app.world.get_component::<GlobalTransform3D>(primary).unwrap();
+    let mut transform = *app.world.get_component::<WorldTransform3D>(primary).unwrap();
     transform.position.x += SECONDARY_CENTRE.x;
     let mut render_textures = RenderTextureRegistry::new();
     let render_texture = render_textures
@@ -115,7 +115,7 @@ fn terrain_outputs_match_independent_views_in_both_orders_and_after_secondary_mo
     );
 
     app.world
-        .get_component_mut::<GlobalTransform3D>(secondary)
+        .get_component_mut::<WorldTransform3D>(secondary)
         .unwrap()
         .position += Vec3::new(180.0, 20.0, 0.0);
     let still_primary = render(&mut app, &target, &gpu);

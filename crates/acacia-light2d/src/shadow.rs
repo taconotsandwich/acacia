@@ -1,6 +1,6 @@
 //! CPU-side shadow-caster collection and per-light edge culling.
 //!
-//! Each frame we collect `(GlobalTransform2D, &ShadowCaster2D)` pairs, build
+//! Each frame we collect `(WorldTransform2D, &ShadowCaster2D)` pairs, build
 //! world-space polygon edges, then for each shadow-casting point light (capped
 //! at [`SHADOW_LIGHT_SOFT_CAP`]) we AABB-cull the edges against the light's
 //! bounding circle and record a `(start, count)` range into a single flat edge
@@ -14,7 +14,7 @@
 
 use acacia_core::Entity;
 use acacia_ecs::system::param::{Query, ResMut};
-use acacia_ecs::transform2d::GlobalTransform2D;
+use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_ecs::{Active, Resource};
 use glam::Vec2;
 
@@ -138,10 +138,10 @@ impl ShadowPreparedFrame {
 }
 
 /// Build world-space polygon edges from a `ShadowCaster2D` shape under a
-/// `GlobalTransform2D`. Skips empty / degenerate (< 2 vertices) shapes.
+/// `WorldTransform2D`. Skips empty / degenerate (< 2 vertices) shapes.
 ///
 /// Vertices form a closed polygon: edges are `[v0-v1, v1-v2, ..., v_{n-1}-v0]`.
-fn collect_world_edges(transform: &GlobalTransform2D, caster: &ShadowCaster2D, out: &mut Vec<ShadowCasterEdge>) {
+fn collect_world_edges(transform: &WorldTransform2D, caster: &ShadowCaster2D, out: &mut Vec<ShadowCasterEdge>) {
     let n = caster.shape.len();
     if n < 2 {
         return;
@@ -185,8 +185,8 @@ fn edge_intersects_light_aabb(edge: &ShadowCasterEdge, light_pos: Vec2, radius: 
 /// No-ops when [`ShadowPreparedFrame`] is absent (lazy GPU init has not yet
 /// inserted it). The resource is cleared on every invocation.
 pub fn prepare_shadow_frame(
-    casters: Query<'_, (&'static GlobalTransform2D, &'static ShadowCaster2D), Active>,
-    point_lights: Query<'_, (Entity, &'static GlobalTransform2D, &'static PointLight2D), Active>,
+    casters: Query<'_, (&'static WorldTransform2D, &'static ShadowCaster2D), Active>,
+    point_lights: Query<'_, (Entity, &'static WorldTransform2D, &'static PointLight2D), Active>,
     prepared: Option<ResMut<'_, ShadowPreparedFrame>>,
 ) {
     let Some(mut prepared) = prepared else {

@@ -1,7 +1,7 @@
 use std::sync::{Arc, Mutex};
 
 use acacia_core::{AssetId, Color};
-use acacia_ecs::{Children, GlobalTransform3D, LocalTransform3D, Parent, World};
+use acacia_ecs::{Children, Parent, Transform3D, World, WorldTransform3D};
 use acacia_loader::AssetServer;
 use tracing_subscriber::Layer;
 use tracing_subscriber::layer::SubscriberExt;
@@ -108,18 +108,18 @@ fn snapshot_revision_stays_constant_when_clean_and_advances_on_invalidation() {
         .resource::<AssetServer>()
         .load_from_bytes::<ZoneProfile>(id, &p1.encode().unwrap());
 
-    world.register_component::<LocalTransform3D>("LocalTransform3D");
-    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    world.register_component::<Transform3D>("Transform3D");
+    world.register_component::<WorldTransform3D>("WorldTransform3D");
     world.register_component::<Parent>("Parent");
     world.register_component::<Children>("Children");
 
     let parent = world.spawn();
-    world.add_component(parent, LocalTransform3D::identity());
-    world.add_component(parent, GlobalTransform3D::identity());
+    world.add_component(parent, Transform3D::identity());
+    world.add_component(parent, WorldTransform3D::identity());
 
     let child = world.spawn();
-    world.add_component(child, LocalTransform3D::identity());
-    world.add_component(child, GlobalTransform3D::identity());
+    world.add_component(child, Transform3D::identity());
+    world.add_component(child, WorldTransform3D::identity());
     world.set_parent(child, parent);
     world.add_component(
         child,
@@ -152,7 +152,7 @@ fn snapshot_revision_stays_constant_when_clean_and_advances_on_invalidation() {
     assert_eq!(Zones::snapshot_3d(&world).revision(), rev1);
 
     // Ancestor movement + propagation invalidates snapshot.
-    world.get_component_mut::<LocalTransform3D>(parent).unwrap().position = Vec3::new(100.0, 0.0, 0.0);
+    world.get_component_mut::<Transform3D>(parent).unwrap().position = Vec3::new(100.0, 0.0, 0.0);
     world.propagate_transforms_3d();
     Zones::prepare(&mut world);
     let snap2 = Zones::snapshot_3d(&world);

@@ -1,5 +1,5 @@
 use super::*;
-use acacia_ecs::GlobalTransform3D;
+use acacia_ecs::WorldTransform3D;
 use acacia_render::CurrentRenderCamera;
 use acacia_render::feature::RenderingPath;
 use acacia_render3d::{Camera3D, Projection};
@@ -40,7 +40,7 @@ fn feature_metadata() {
 fn clusters_span_the_render_cameras_clip_planes() {
     let mut world = World::new();
     world.register_component::<Camera3D>("Camera3D");
-    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    world.register_component::<WorldTransform3D>("WorldTransform3D");
     let spawn_camera = |world: &mut World, priority: i32, near: f32, far: f32| {
         let entity = world.spawn();
         world.add_component(
@@ -56,7 +56,7 @@ fn clusters_span_the_render_cameras_clip_planes() {
                 ..Camera3D::default()
             },
         );
-        world.add_component(entity, GlobalTransform3D::identity());
+        world.add_component(entity, WorldTransform3D::identity());
         entity
     };
     spawn_camera(&mut world, 10, 0.1, 1000.0);

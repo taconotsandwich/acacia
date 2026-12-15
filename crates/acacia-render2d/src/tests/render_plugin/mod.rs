@@ -195,13 +195,13 @@ fn constructs_sprites_feature_from_empty_settings() {
 #[test]
 fn the_interleaved_plugin_lists_each_camera2d_with_its_priority_in_render_order() {
     use crate::camera2d::Camera2D;
-    use acacia_ecs::GlobalTransform2D;
+    use acacia_ecs::WorldTransform2D;
     use acacia_render::InterleavedCameraJobs;
 
     let mut app = App::new();
     app.add_plugin(InterleavedCamera2DPlugin);
     app.world.register_component::<Camera2D>("Camera2D");
-    app.world.register_component::<GlobalTransform2D>("GlobalTransform2D");
+    app.world.register_component::<WorldTransform2D>("WorldTransform2D");
     let mut spawn = |priority| {
         let entity = app.world.spawn();
         app.world.add_component(
@@ -211,7 +211,7 @@ fn the_interleaved_plugin_lists_each_camera2d_with_its_priority_in_render_order(
                 ..Default::default()
             },
         );
-        app.world.add_component(entity, GlobalTransform2D::default());
+        app.world.add_component(entity, WorldTransform2D::default());
         entity
     };
     let high = spawn(1);

@@ -52,7 +52,7 @@ fn still_frame_writes(gpu: &GpuDevice, extra: Extra, local_shadow: bool) -> Vec<
         );
         app.world.add_component(
             light,
-            acacia_ecs::GlobalTransform3D {
+            acacia_ecs::WorldTransform3D {
                 position: glam::Vec3::new(0.0, 200.0, 0.0),
                 ..Default::default()
             },

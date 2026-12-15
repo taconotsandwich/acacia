@@ -8,7 +8,7 @@ use std::{env, fs};
 use acacia_app::{App, DefaultPlugins, FrameExecution};
 use acacia_benchmark_support::Instructions;
 use acacia_core::{Asset, AssetId, Color};
-use acacia_ecs::{Entity, GlobalTransform3D};
+use acacia_ecs::{Entity, WorldTransform3D};
 use acacia_gpu::{GpuDevice, TextureStore};
 use acacia_loader::Handle;
 use acacia_material::{AlphaMode, DrawLists, LitPlugin, MaterialStore, PbrPlugin, UnlitMaterial, UnlitPlugin};
@@ -53,7 +53,7 @@ fn setup_app(gpu: &GpuDevice, shaders: Arc<ShaderLibrary>, billboards: bool, cou
             .resource_mut::<RenderPipeline>()
             .remove_feature("acacia::temporal_aa")
     );
-    app.world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    app.world.register_component::<WorldTransform3D>("WorldTransform3D");
     app.world.register_component::<MeshFilter3D>("MeshFilter3D");
     app.world.register_component::<MeshRenderer3D>("MeshRenderer3D");
 
@@ -75,7 +75,7 @@ fn setup_app(gpu: &GpuDevice, shaders: Arc<ShaderLibrary>, billboards: bool, cou
             ..Default::default()
         },
     );
-    app.world.add_component(camera, GlobalTransform3D::default());
+    app.world.add_component(camera, WorldTransform3D::default());
 
     let material = MaterialId(AssetId::new());
     app.world.resource_mut::<MaterialStore>().insert(
@@ -99,7 +99,7 @@ fn setup_app(gpu: &GpuDevice, shaders: Arc<ShaderLibrary>, billboards: bool, cou
         let entity = app.world.spawn();
         app.world.add_component(
             entity,
-            GlobalTransform3D {
+            WorldTransform3D {
                 position: centre.extend(depth),
                 rotation: Quat::IDENTITY,
                 scale: if billboards {
@@ -158,7 +158,7 @@ fn measure_orbit(
             let roll = (frame as f32 * 0.013).sin() * 0.05;
             let cam_transform = app
                 .world
-                .get_component_mut::<GlobalTransform3D>(camera)
+                .get_component_mut::<WorldTransform3D>(camera)
                 .expect("bench camera");
             cam_transform.position = Vec3::new(-52.0 * angle.sin(), elevation, 52.0 * (1.0 - angle.cos()));
             cam_transform.rotation = Quat::from_rotation_y(angle) * Quat::from_rotation_z(roll);

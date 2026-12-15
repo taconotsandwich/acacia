@@ -44,7 +44,7 @@ fn setup_app() -> (App, crossbeam_channel::Receiver<AudioCommand>) {
     let mut app = App::new();
     app.world.register_component::<AudioSource3D>("AudioSource3D");
     app.world
-        .register_component::<acacia_ecs::GlobalTransform3D>("GlobalTransform3D");
+        .register_component::<acacia_ecs::WorldTransform3D>("WorldTransform3D");
     let (state, rx) = test_audio_state();
     app.add_resource(state);
     app.add_resource(AudioSourceVelocityCache::default());
@@ -211,7 +211,7 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
     app.world.assign_id(entity);
     app.world.add_component(entity, NodeDimension::D3);
     app.world
-        .add_component(entity, acacia_ecs::transform3d::LocalTransform3D::identity());
+        .add_component(entity, acacia_ecs::transform3d::Transform3D::identity());
     app.world.add_component(
         entity,
         AudioSource3D {

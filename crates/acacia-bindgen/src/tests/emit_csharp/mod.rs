@@ -146,7 +146,7 @@ fn reserved_keyword_params_escaped() {
             variants = ["Ok"]
 
             [[functions]]
-            name = "acacia_entity_get_transform_3d"
+            name = "acacia_transform3d_get"
             returns = "StatusCode"
             params = [
                 { name = "entity", type = "Entity" },

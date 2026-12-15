@@ -54,14 +54,14 @@ public class DebugProfilerApiValidationTests
 
         FfiCallProfiler.SetEnabled(true);
         long start = FfiCallProfiler.GetTimestamp();
-        FfiCallProfiler.Record("Transform", FfiCallMode.SnapshotRead, "acacia_entity_get_transform_3d", start);
-        FfiCallProfiler.Record("Transform", FfiCallMode.SnapshotRead, "acacia_entity_get_transform_3d", start);
+        FfiCallProfiler.Record("Transform", FfiCallMode.SnapshotRead, "acacia_transform3d_get", start);
+        FfiCallProfiler.Record("Transform", FfiCallMode.SnapshotRead, "acacia_transform3d_get", start);
 
         var metrics = FfiCallProfiler.Capture();
         var metric = Assert.Single(metrics);
         Assert.Equal("Transform", metric.Group);
         Assert.Equal(FfiCallMode.SnapshotRead, metric.Mode);
-        Assert.Equal("acacia_entity_get_transform_3d", metric.Name);
+        Assert.Equal("acacia_transform3d_get", metric.Name);
         Assert.Equal(2UL, metric.Count);
 
         Assert.Single(FfiCallProfiler.Capture(reset: true));

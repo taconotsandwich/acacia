@@ -1,5 +1,5 @@
 #[cfg(all(feature = "dimension-2d", feature = "dimension-3d"))]
-use acacia_ecs::transform2d::LocalTransform2D;
+use acacia_ecs::transform2d::Transform2D;
 
 #[cfg(all(feature = "dimension-2d", feature = "dimension-3d"))]
 use crate::NODE_FILE_FORMAT as NODE_FORMAT;
@@ -20,7 +20,7 @@ fn save_simple_hierarchy() {
 
     let parent = spawn_3d(
         &mut world,
-        LocalTransform3D {
+        Transform3D {
             position: Vec3::new(1.0, 2.0, 3.0),
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,
@@ -31,7 +31,7 @@ fn save_simple_hierarchy() {
 
     let child = spawn_3d(
         &mut world,
-        LocalTransform3D {
+        Transform3D {
             position: Vec3::new(4.0, 5.0, 6.0),
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,
@@ -68,31 +68,31 @@ fn save_rejects_multiple_roots() {
 
     let root_a = world.spawn();
     world.assign_id(root_a);
-    world.add_component(root_a, LocalTransform3D::default());
+    world.add_component(root_a, Transform3D::default());
 
     let root_b = world.spawn();
     world.assign_id(root_b);
-    world.add_component(root_b, LocalTransform3D::default());
+    world.add_component(root_b, Transform3D::default());
 
     let result = save_node(&world, &registry, Uuid::new_v4(), "MultiRoot", &[root_a, root_b]);
 
     assert!(matches!(result, Err(NodeError::InvalidRootCount(2))));
 }
 
-/// A 3D-marked entity that also carries a `LocalTransform2D` component is a
+/// A 3D-marked entity that also carries a `Transform2D` component is a
 /// marker/component disagreement: save refuses it rather than guessing.
 #[cfg(all(feature = "dimension-2d", feature = "dimension-3d"))]
 #[test]
 fn save_rejects_entity_with_both_2d_and_3d_transforms() {
     let mut world = setup_world();
-    world.register_component::<LocalTransform2D>("LocalTransform2D");
+    world.register_component::<Transform2D>("Transform2D");
     let registry = NodeComponentRegistry::new();
 
-    let entity = spawn_3d(&mut world, LocalTransform3D::default());
+    let entity = spawn_3d(&mut world, Transform3D::default());
     let id = world.assign_id(entity);
     world.add_component(
         entity,
-        LocalTransform2D {
+        Transform2D {
             position: Vec2::ZERO,
             rotation: 0.0,
             scale: Vec2::ONE,
@@ -113,18 +113,18 @@ fn sibling_order_matches_children_list() {
     let mut world = setup_world();
     let registry = NodeComponentRegistry::new();
 
-    let parent = spawn_3d(&mut world, LocalTransform3D::default());
+    let parent = spawn_3d(&mut world, Transform3D::default());
     world.assign_id(parent);
 
-    let child_a = spawn_3d(&mut world, LocalTransform3D::default());
+    let child_a = spawn_3d(&mut world, Transform3D::default());
     world.assign_id(child_a);
     world.set_parent(child_a, parent);
 
-    let child_b = spawn_3d(&mut world, LocalTransform3D::default());
+    let child_b = spawn_3d(&mut world, Transform3D::default());
     world.assign_id(child_b);
     world.set_parent(child_b, parent);
 
-    let child_c = spawn_3d(&mut world, LocalTransform3D::default());
+    let child_c = spawn_3d(&mut world, Transform3D::default());
     world.assign_id(child_c);
     world.set_parent(child_c, parent);
 
@@ -149,7 +149,7 @@ fn save_produces_valid_toml() {
     let mut world = setup_world();
     let registry = NodeComponentRegistry::new();
 
-    let entity = spawn_3d(&mut world, LocalTransform3D::default());
+    let entity = spawn_3d(&mut world, Transform3D::default());
     world.assign_id(entity);
 
     let node_file_id = Uuid::new_v4();
@@ -176,7 +176,7 @@ fn disabled_component_round_trips_through_binary_nodes() {
         "Speed",
         vec![acacia_api_desc::field_descriptor!("value", "Value", FieldType::F32)],
     );
-    let entity = spawn_3d(&mut world, LocalTransform3D::default());
+    let entity = spawn_3d(&mut world, Transform3D::default());
     let id = world.assign_id(entity);
     world.add_component(entity, Speed { value: 7.0 });
     world.set_component_enabled::<Speed>(entity, false);
@@ -188,7 +188,7 @@ fn disabled_component_round_trips_through_binary_nodes() {
     let bytes = crate::binary::write::write_binary(&saved).unwrap();
     let parsed = crate::binary::read::read_binary(&bytes).unwrap();
     let mut loaded = setup_world();
-    loaded.register_component::<acacia_ecs::GlobalTransform3D>("GlobalTransform3D");
+    loaded.register_component::<acacia_ecs::WorldTransform3D>("WorldTransform3D");
     crate::load::components::load_node_file(&mut loaded, &registry, &parsed).unwrap();
     let restored = loaded.lookup_by_id(id).unwrap();
     assert!(!loaded.is_component_enabled::<Speed>(restored));
@@ -200,26 +200,26 @@ fn disabled_component_round_trips_through_binary_nodes() {
 fn inactive_nodes_preserve_transforms_through_text_and_binary() {
     for dimension in [NodeDimension::D2, NodeDimension::D3] {
         let mut world = setup_world();
-        world.register_component::<LocalTransform2D>("LocalTransform2D");
+        world.register_component::<Transform2D>("Transform2D");
         let entity = world.spawn();
         let id = world.assign_id(entity);
         world.add_component(entity, dimension);
         match dimension {
             NodeDimension::D2 => {
-                world.add_component(entity, LocalTransform2D::default());
+                world.add_component(entity, Transform2D::default());
                 assert!(!world.set_instance_enabled_by_id(
                     entity,
-                    acacia_core::ComponentTypeId::of::<LocalTransform2D>(),
+                    acacia_core::ComponentTypeId::of::<Transform2D>(),
                     0,
                     false
                 ));
                 world.set_active(entity, false);
             }
             NodeDimension::D3 => {
-                world.add_component(entity, LocalTransform3D::default());
+                world.add_component(entity, Transform3D::default());
                 assert!(!world.set_instance_enabled_by_id(
                     entity,
-                    acacia_core::ComponentTypeId::of::<LocalTransform3D>(),
+                    acacia_core::ComponentTypeId::of::<Transform3D>(),
                     0,
                     false
                 ));
@@ -237,18 +237,18 @@ fn inactive_nodes_preserve_transforms_through_text_and_binary() {
         let parsed = crate::binary::read::read_binary(&bytes).unwrap();
         let mut loaded = setup_world();
         loaded.register_component::<acacia_ecs::Disabled>("Disabled");
-        loaded.register_component::<LocalTransform2D>("LocalTransform2D");
-        loaded.register_component::<acacia_ecs::GlobalTransform2D>("GlobalTransform2D");
-        loaded.register_component::<acacia_ecs::GlobalTransform3D>("GlobalTransform3D");
+        loaded.register_component::<Transform2D>("Transform2D");
+        loaded.register_component::<acacia_ecs::WorldTransform2D>("WorldTransform2D");
+        loaded.register_component::<acacia_ecs::WorldTransform3D>("WorldTransform3D");
         crate::load::components::load_node_file(&mut loaded, &registry, &parsed).unwrap();
         let restored = loaded.lookup_by_id(id).unwrap();
         match dimension {
             NodeDimension::D2 => {
-                assert!(loaded.get_component::<LocalTransform2D>(restored).is_some());
+                assert!(loaded.get_component::<Transform2D>(restored).is_some());
                 assert!(!loaded.is_active_in_hierarchy(restored));
             }
             NodeDimension::D3 => {
-                assert!(loaded.get_component::<LocalTransform3D>(restored).is_some());
+                assert!(loaded.get_component::<Transform3D>(restored).is_some());
                 assert!(!loaded.is_active_in_hierarchy(restored));
             }
             _ => unreachable!(),
@@ -298,24 +298,24 @@ fn engine_transforms_and_disabled_marker_round_trip_through_save_and_load() {
             NodeDimension::D2 => {
                 world.add_component(
                     entity,
-                    LocalTransform2D {
+                    Transform2D {
                         position: Vec2::new(1.0, 2.0),
                         rotation: 0.5,
                         scale: Vec2::new(3.0, 4.0),
                     },
                 );
-                world.add_component(entity, acacia_ecs::GlobalTransform2D::identity());
+                world.add_component(entity, acacia_ecs::WorldTransform2D::identity());
             }
             NodeDimension::D3 => {
                 world.add_component(
                     entity,
-                    LocalTransform3D {
+                    Transform3D {
                         position: Vec3::new(1.0, 2.0, 3.0),
                         rotation: Quat::IDENTITY,
                         scale: Vec3::splat(2.0),
                     },
                 );
-                world.add_component(entity, acacia_ecs::GlobalTransform3D::identity());
+                world.add_component(entity, acacia_ecs::WorldTransform3D::identity());
             }
             _ => unreachable!(),
         }

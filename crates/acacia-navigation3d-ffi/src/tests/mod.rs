@@ -1,6 +1,6 @@
 use super::*;
 use acacia_core::Entity;
-use acacia_ecs::{LocalTransform3D, World};
+use acacia_ecs::{Transform3D, World};
 use acacia_navigation_ffi::status::{FFI_ERROR, FFI_FALSE, FFI_TRUE};
 use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::error_buffer::peek_last_error;
@@ -16,10 +16,10 @@ fn ffi_vec3(x: f32, y: f32, z: f32) -> FfiVec3 {
 fn destination_and_move_update_a_3d_agent() {
     let mut world = World::new();
     world.register_component::<acacia_navigation3d::NavMeshAgent3D>("NavMeshAgent3D");
-    world.register_component::<LocalTransform3D>("LocalTransform3D");
+    world.register_component::<Transform3D>("Transform3D");
     let entity = world.spawn();
     world.add_component(entity, acacia_navigation3d::NavMeshAgent3D::default());
-    world.add_component(entity, LocalTransform3D::default());
+    world.add_component(entity, Transform3D::default());
     let entity = FfiEntity((entity.generation() as u64) << 32 | entity.index() as u64);
 
     enter_world(&mut world, |scope| {
@@ -52,7 +52,7 @@ fn destination_and_move_update_a_3d_agent() {
         scope.with_mut(|world| {
             let entity = acacia_core::Entity::from(entity);
             assert_eq!(
-                world.get_component::<LocalTransform3D>(entity).unwrap().position,
+                world.get_component::<Transform3D>(entity).unwrap().position,
                 glam::Vec3::new(1.0, 0.0, -2.0)
             );
         });
@@ -124,12 +124,12 @@ fn off_mesh_link_layout_matches_bindgen() {
 fn world_with_agent_at(position: Vec3) -> (World, Entity) {
     let mut world = World::new();
     world.register_component::<acacia_navigation3d::NavMeshAgent3D>("NavMeshAgent3D");
-    world.register_component::<LocalTransform3D>("LocalTransform3D");
+    world.register_component::<Transform3D>("Transform3D");
     let entity = world.spawn();
     world.add_component(entity, acacia_navigation3d::NavMeshAgent3D::default());
     world.add_component(
         entity,
-        LocalTransform3D {
+        Transform3D {
             position,
             rotation: glam::Quat::IDENTITY,
             scale: Vec3::ONE,
@@ -154,7 +154,7 @@ fn move_offsets_local_transform_without_clearing_destination() {
         );
         scope.with_mut(|world| {
             assert_eq!(
-                world.get_component::<LocalTransform3D>(entity).unwrap().position,
+                world.get_component::<Transform3D>(entity).unwrap().position,
                 Vec3::new(6.0, 0.0, 7.0)
             );
             assert_eq!(
@@ -213,7 +213,7 @@ fn desired_velocity_and_off_mesh_link_defaults_are_empty() {
 fn move_reports_dead_entities_and_missing_agents() {
     let mut world = World::new();
     world.register_component::<acacia_navigation3d::NavMeshAgent3D>("NavMeshAgent3D");
-    world.register_component::<LocalTransform3D>("LocalTransform3D");
+    world.register_component::<Transform3D>("Transform3D");
     let dead = world.spawn();
     world.despawn(dead);
     let live = world.spawn();

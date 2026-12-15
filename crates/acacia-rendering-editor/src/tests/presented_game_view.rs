@@ -9,7 +9,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Instant;
 
-use acacia_ecs::LocalTransform2D;
+use acacia_ecs::Transform2D;
 use acacia_editor::dock::controller::DockState;
 use acacia_editor::panels::{GAME_VIEW, VIEWPORT};
 use acacia_editor::session::EditorSession;
@@ -88,7 +88,7 @@ fn work(renderer: &dyn WorldView, node: Uuid) -> RendererWork {
         scale_factor: renderer.scale_factor(),
         node: world
             .lookup_by_id(node)
-            .and_then(|entity| world.get_component::<LocalTransform2D>(entity))
+            .and_then(|entity| world.get_component::<Transform2D>(entity))
             .map(|transform| transform.position),
     }
 }

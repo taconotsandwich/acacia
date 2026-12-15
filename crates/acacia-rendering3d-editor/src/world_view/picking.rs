@@ -2,7 +2,7 @@
 //! triangles of a mesh the selection outline draws.
 
 use acacia_core::Entity;
-use acacia_ecs::{Active, GlobalTransform3D, World};
+use acacia_ecs::{Active, World, WorldTransform3D};
 use acacia_render3d::components::MeshFilter3D;
 use glam::Vec3;
 
@@ -34,7 +34,7 @@ pub(super) fn nearest_mesh(
 
     let mut nearest: Option<(f32, Entity)> = None;
     for (entity, local_min, local_max) in candidates {
-        let Some(transform) = world.get_component::<GlobalTransform3D>(entity) else {
+        let Some(transform) = world.get_component::<WorldTransform3D>(entity) else {
             continue;
         };
         if let Some(t) = ray_aabb_world(origin, dir, local_min, local_max, &transform)
@@ -71,7 +71,7 @@ pub(super) fn mesh_triangles(positions: &[[f32; 3]], indices: &[u32]) -> Vec<[Ve
 /// transforming it to world space. The 8 local corners are transformed and their
 /// world min/max taken, giving a (loose under rotation) enclosing box — tight
 /// enough for click picking. Returns the entry distance along the ray.
-fn ray_aabb_world(origin: Vec3, dir: Vec3, lmin: Vec3, lmax: Vec3, transform: &GlobalTransform3D) -> Option<f32> {
+fn ray_aabb_world(origin: Vec3, dir: Vec3, lmin: Vec3, lmax: Vec3, transform: &WorldTransform3D) -> Option<f32> {
     let mut wmin = Vec3::splat(f32::INFINITY);
     let mut wmax = Vec3::splat(f32::NEG_INFINITY);
     for i in 0..8u8 {

@@ -21,18 +21,18 @@
         assert_eq!(status, StatusCode::Ok);
     }
 
-    /// Add a `LocalTransform3D` + `GlobalTransform3D` to a fresh entity and parent
+    /// Add a `Transform3D` + `WorldTransform3D` to a fresh entity and parent
     /// it under `parent` (maintaining the `Children` list so propagation walks
     /// the subtree). Returns the live (post-propagation) global is the caller's
     /// job to establish.
     fn spawn_under(
         world: &mut World,
         parent: acacia_core::Entity,
-        local: LocalTransform3D,
+        local: Transform3D,
     ) -> acacia_core::Entity {
         let e = world.spawn();
         world.add_component(e, local);
-        world.add_component(e, GlobalTransform3D::identity());
+        world.add_component(e, WorldTransform3D::identity());
         world.set_parent(e, parent);
         e
     }
@@ -44,12 +44,12 @@
         let mut world = fresh_world();
         // Grandparent at origin, parent local (+2 x), child local (+3 x).
         let gp = world.spawn();
-        world.add_component(gp, LocalTransform3D::identity());
-        world.add_component(gp, GlobalTransform3D::identity());
+        world.add_component(gp, Transform3D::identity());
+        world.add_component(gp, WorldTransform3D::identity());
         let parent = spawn_under(
             &mut world,
             gp,
-            LocalTransform3D {
+            Transform3D {
                 position: Vec3::new(2.0, 0.0, 0.0),
                 rotation: Quat::IDENTITY,
                 scale: Vec3::ONE,
@@ -58,7 +58,7 @@
         let child = spawn_under(
             &mut world,
             parent,
-            LocalTransform3D {
+            Transform3D {
                 position: Vec3::new(3.0, 0.0, 0.0),
                 rotation: Quat::IDENTITY,
                 scale: Vec3::ONE,
@@ -68,7 +68,7 @@
         // Sanity: start-of-phase child world = 0 + 2 + 3 = 5.
         assert_vec3_eq(
             world
-                .get_component::<GlobalTransform3D>(child)
+                .get_component::<WorldTransform3D>(child)
                 .unwrap()
                 .position,
             Vec3::new(5.0, 0.0, 0.0),
@@ -124,17 +124,17 @@
         let root = world.spawn();
         world.add_component(
             root,
-            LocalTransform3D {
+            Transform3D {
                 position: Vec3::new(1.0, -2.0, 0.5),
                 rotation: Quat::from_rotation_z(0.3),
                 scale: Vec3::new(1.5, 1.5, 1.5),
             },
         );
-        world.add_component(root, GlobalTransform3D::identity());
+        world.add_component(root, WorldTransform3D::identity());
         let a = spawn_under(
             &mut world,
             root,
-            LocalTransform3D {
+            Transform3D {
                 position: Vec3::new(2.0, 0.0, 1.0),
                 rotation: Quat::from_rotation_y(0.7),
                 scale: Vec3::new(2.0, 1.0, 1.0),
@@ -143,7 +143,7 @@
         let b = spawn_under(
             &mut world,
             a,
-            LocalTransform3D {
+            Transform3D {
                 position: Vec3::new(0.0, 3.0, -1.0),
                 rotation: Quat::from_rotation_x(0.4),
                 scale: Vec3::new(1.0, 1.0, 2.0),
@@ -152,7 +152,7 @@
         let c = spawn_under(
             &mut world,
             root,
-            LocalTransform3D {
+            Transform3D {
                 position: Vec3::new(-1.0, 1.0, 1.0),
                 rotation: Quat::IDENTITY,
                 scale: Vec3::ONE,
@@ -211,7 +211,7 @@
         world.propagate_transforms_3d();
 
         for (i, &(entity, _)) in same_frame.iter().enumerate() {
-            let g = *world.get_component::<GlobalTransform3D>(entity).unwrap();
+            let g = *world.get_component::<WorldTransform3D>(entity).unwrap();
             let (rp, rr, rs) = reads[i];
             assert_vec3_eq(rp, g.position, "flush-equivalence position");
             assert_quat_eq(rr, g.rotation, "flush-equivalence rotation");
@@ -229,16 +229,16 @@
         let a = world.spawn();
         world.add_component(
             a,
-            LocalTransform3D {
+            Transform3D {
                 position: Vec3::new(1.0, 0.0, 0.0),
                 rotation: Quat::IDENTITY,
                 scale: Vec3::ONE,
             },
         );
-        world.add_component(a, GlobalTransform3D::identity());
+        world.add_component(a, WorldTransform3D::identity());
         let b = world.spawn();
-        world.add_component(b, LocalTransform3D::identity());
-        world.add_component(b, GlobalTransform3D::identity());
+        world.add_component(b, Transform3D::identity());
+        world.add_component(b, WorldTransform3D::identity());
         world.propagate_transforms_3d();
 
         let a_ffi = FfiEntity::from(a);
@@ -273,17 +273,17 @@
         let parent = world.spawn();
         world.add_component(
             parent,
-            LocalTransform3D {
+            Transform3D {
                 position: Vec3::new(100.0, 0.0, 0.0),
                 rotation: Quat::IDENTITY,
                 scale: Vec3::ONE,
             },
         );
-        world.add_component(parent, GlobalTransform3D::identity());
+        world.add_component(parent, WorldTransform3D::identity());
         let child = spawn_under(
             &mut world,
             parent,
-            LocalTransform3D {
+            Transform3D {
                 position: Vec3::new(5.0, 0.0, 0.0),
                 rotation: Quat::IDENTITY,
                 scale: Vec3::ONE,
@@ -293,7 +293,7 @@
         // Sanity: child world = 105 under the parent.
         assert_vec3_eq(
             world
-                .get_component::<GlobalTransform3D>(child)
+                .get_component::<WorldTransform3D>(child)
                 .unwrap()
                 .position,
             Vec3::new(105.0, 0.0, 0.0),
@@ -328,12 +328,12 @@
     fn rotation_and_scale_compose_through_ancestor() {
         let mut world = fresh_world();
         let parent = world.spawn();
-        world.add_component(parent, LocalTransform3D::identity());
-        world.add_component(parent, GlobalTransform3D::identity());
+        world.add_component(parent, Transform3D::identity());
+        world.add_component(parent, WorldTransform3D::identity());
         let child = spawn_under(
             &mut world,
             parent,
-            LocalTransform3D {
+            Transform3D {
                 position: Vec3::new(1.0, 0.0, 0.0),
                 rotation: Quat::IDENTITY,
                 scale: Vec3::ONE,
@@ -395,13 +395,13 @@
         let mut world = fresh_world();
         let clean = spawn_root(
             &mut world,
-            LocalTransform3D {
+            Transform3D {
                 position: Vec3::new(7.0, 8.0, 9.0),
                 rotation: Quat::IDENTITY,
                 scale: Vec3::ONE,
             },
         );
-        let unrelated = spawn_root(&mut world, LocalTransform3D::identity());
+        let unrelated = spawn_root(&mut world, Transform3D::identity());
         world.propagate_transforms_3d();
 
         enter_world(&mut world, |_| {
@@ -432,7 +432,7 @@
         let mut world = fresh_world();
         let a = spawn_root(
             &mut world,
-            LocalTransform3D {
+            Transform3D {
                 position: Vec3::new(1.0, 0.0, 0.0),
                 rotation: Quat::IDENTITY,
                 scale: Vec3::ONE,
@@ -440,7 +440,7 @@
         );
         let b = spawn_root(
             &mut world,
-            LocalTransform3D {
+            Transform3D {
                 position: Vec3::new(2.0, 0.0, 0.0),
                 rotation: Quat::IDENTITY,
                 scale: Vec3::ONE,
@@ -485,7 +485,7 @@
         let mut world = fresh_world();
         let top = acacia_core::Entity::from(spawn_root(
             &mut world,
-            LocalTransform3D {
+            Transform3D {
                 position: Vec3::new(10.0, 0.0, 0.0),
                 rotation: Quat::IDENTITY,
                 scale: Vec3::ONE,
@@ -496,7 +496,7 @@
         let child = spawn_under(
             &mut world,
             general,
-            LocalTransform3D {
+            Transform3D {
                 position: Vec3::new(3.0, 4.0, 5.0),
                 rotation: Quat::IDENTITY,
                 scale: Vec3::ONE,

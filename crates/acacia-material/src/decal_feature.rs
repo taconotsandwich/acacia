@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use acacia_ecs::{Active, Entity, GlobalTransform3D, RenderLayers, World};
+use acacia_ecs::{Active, Entity, RenderLayers, World, WorldTransform3D};
 use acacia_gpu::StreamedBuffers;
 use acacia_render::feature::{PipelineSlot, RenderFeature, RenderingPath, RenderingPaths};
 use acacia_render::graph::RenderGraph;
@@ -279,7 +279,7 @@ fn collect_decal_render_items(world: &World) -> Vec<DecalRenderItem> {
         .map(|camera| camera.get().culling_mask)
         .unwrap_or(u32::MAX);
 
-    world.query_each::<(Entity, &Decal, Option<&RenderLayers>, &GlobalTransform3D), Active, ()>(
+    world.query_each::<(Entity, &Decal, Option<&RenderLayers>, &WorldTransform3D), Active, ()>(
         |(entity, decal, layers, transform)| {
             if decal.layer_mask == 0 {
                 return;
@@ -309,7 +309,7 @@ fn collect_decal_render_items(world: &World) -> Vec<DecalRenderItem> {
     items
 }
 
-fn decal_uniforms(world: &World, decal: &Decal, transform: &GlobalTransform3D) -> Option<DecalUniforms> {
+fn decal_uniforms(world: &World, decal: &Decal, transform: &WorldTransform3D) -> Option<DecalUniforms> {
     if !transform.scale.x.is_finite()
         || !transform.scale.y.is_finite()
         || !transform.scale.z.is_finite()

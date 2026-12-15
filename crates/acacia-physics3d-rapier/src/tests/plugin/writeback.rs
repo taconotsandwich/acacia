@@ -35,8 +35,8 @@ fn writeback_marks_only_bodies_that_moved() {
     let cursor = app.world.change_cursor();
     app.update();
 
-    assert_eq!(changed_since::<LocalTransform3D>(&app, cursor), [falling]);
-    assert_eq!(changed_since::<GlobalTransform3D>(&app, cursor), [falling]);
+    assert_eq!(changed_since::<Transform3D>(&app, cursor), [falling]);
+    assert_eq!(changed_since::<WorldTransform3D>(&app, cursor), [falling]);
 }
 
 #[test]
@@ -54,15 +54,15 @@ fn writeback_rewrites_a_resting_body_under_a_falling_parent() {
     let cursor = app.world.change_cursor();
     app.update();
 
-    assert!(changed_since::<LocalTransform3D>(&app, cursor).contains(&child));
+    assert!(changed_since::<Transform3D>(&app, cursor).contains(&child));
     let parent_y = app
         .world
-        .get::<GlobalTransform3D>(parent)
+        .get::<WorldTransform3D>(parent)
         .map(|transform| transform.position.y)
         .unwrap();
     let child_local = app
         .world
-        .get::<LocalTransform3D>(child)
+        .get::<Transform3D>(child)
         .map(|transform| transform.position)
         .unwrap();
     assert!(parent_y < 10.0, "parent should have fallen, y was {parent_y}");
@@ -84,7 +84,7 @@ fn game_clock_scale_zero_and_pause_freeze_fixed_step_physics_3d() {
     app.world.resource_mut::<Time>().set_scale(0.0).unwrap();
     app.world.resource_mut::<Time>().advance_seconds_before_schedule(0.1);
     app.update();
-    let frozen_y = app.world.get::<GlobalTransform3D>(e).unwrap().position.y;
+    let frozen_y = app.world.get::<WorldTransform3D>(e).unwrap().position.y;
     assert!(
         (frozen_y - 10.0).abs() < 1e-6,
         "physics 3d must stay frozen while game clock scale is 0, got y={frozen_y}"
@@ -97,7 +97,7 @@ fn game_clock_scale_zero_and_pause_freeze_fixed_step_physics_3d() {
     app.world.resource_mut::<Time>().set_scale(1.0).unwrap();
     app.world.resource_mut::<Time>().advance_seconds_before_schedule(0.1);
     app.update();
-    let moved_y = app.world.get::<GlobalTransform3D>(e).unwrap().position.y;
+    let moved_y = app.world.get::<WorldTransform3D>(e).unwrap().position.y;
     assert!(
         moved_y < 10.0,
         "physics 3d must step once game clock scale returns to 1.0, y={moved_y}"
@@ -106,7 +106,7 @@ fn game_clock_scale_zero_and_pause_freeze_fixed_step_physics_3d() {
     app.world.resource_mut::<Time>().set_paused(true);
     app.world.resource_mut::<Time>().advance_seconds_before_schedule(0.1);
     app.update();
-    let paused_y = app.world.get::<GlobalTransform3D>(e).unwrap().position.y;
+    let paused_y = app.world.get::<WorldTransform3D>(e).unwrap().position.y;
     assert!(
         (paused_y - moved_y).abs() < 1e-6,
         "physics 3d must freeze while game clock is paused"

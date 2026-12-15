@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use acacia_app::{App, DefaultPlugins, FrameExecution};
 use acacia_core::AssetId;
-use acacia_ecs::{GlobalTransform3D, World};
+use acacia_ecs::{World, WorldTransform3D};
 use acacia_environment::{Atmosphere, EnvironmentPlugin};
 use acacia_gpu::{GpuDevice, TextureStore};
 use acacia_light3d::{AtmosphereLight, DirectionalLight3D};
@@ -99,7 +99,7 @@ impl Scene {
         app.add_plugin(acacia_material::LitPlugin);
         app.add_plugin(acacia_material::PbrPlugin);
         app.add_plugin(EnvironmentPlugin);
-        app.world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+        app.world.register_component::<WorldTransform3D>("WorldTransform3D");
         app.world.register_component::<DirectionalLight3D>("DirectionalLight3D");
         let target = FrameTargetDescriptor::game_view(WIDTH, HEIGHT)
             .with_debug_readback()
@@ -121,7 +121,7 @@ impl Scene {
         );
         app.world.add_component(
             light,
-            GlobalTransform3D {
+            WorldTransform3D {
                 rotation: Quat::from_rotation_arc(Vec3::Z, -sun),
                 ..Default::default()
             },
@@ -281,7 +281,7 @@ fn spawn_camera(world: &mut World) -> Mat4 {
         },
         ..Default::default()
     };
-    let transform = GlobalTransform3D {
+    let transform = WorldTransform3D {
         position: CAMERA,
         rotation: Quat::from_rotation_x(PITCH.to_radians()),
         scale: Vec3::ONE,
@@ -320,7 +320,7 @@ fn spawn_box(world: &mut World) {
     );
     world.add_component(
         entity,
-        GlobalTransform3D {
+        WorldTransform3D {
             position: BOX,
             rotation: Quat::IDENTITY,
             scale: Vec3::splat(BOX_SIZE),

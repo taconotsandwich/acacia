@@ -1,5 +1,5 @@
 use acacia_core::Entity;
-use acacia_ecs::transform3d::LocalTransform3D;
+use acacia_ecs::transform3d::Transform3D;
 use acacia_script_fields::node_guard::DIMENSION_3D;
 
 use crate::abi::{In, Out, required};
@@ -14,24 +14,24 @@ use crate::types::{FfiEntity, FfiTransform3D, FfiVec3};
 
 use super::{Transform3dOps, teleport_status};
 
-fn local_transform_3d(entity: FfiEntity) -> Result<LocalTransform3D, StatusCode> {
+fn local_transform_3d(entity: FfiEntity) -> Result<Transform3D, StatusCode> {
     read_local::<Transform3dOps>(entity)
 }
 
-/// Copy the entity's `LocalTransform3D` into `out`.
+/// Copy the entity's `Transform3D` into `out`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_entity_get_transform_3d(entity: FfiEntity, out: Out<'_, FfiTransform3D>) -> StatusCode {
-    tracing::trace!("acacia_entity_get_transform_3d called entity={:?}", entity);
+pub extern "C" fn acacia_transform3d_get(entity: FfiEntity, out: Out<'_, FfiTransform3D>) -> StatusCode {
+    tracing::trace!("acacia_transform3d_get called entity={:?}", entity);
     write_checked_out(out, local_transform_3d(entity).map(Transform3dOps::local_to_ffi))
 }
 
-/// Overwrite the entity's `LocalTransform3D` with the value at `transform`.
-/// If the entity does not have a `LocalTransform3D`, one is added.
+/// Overwrite the entity's `Transform3D` with the value at `transform`.
+/// If the entity does not have a `Transform3D`, one is added.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_entity_set_transform_3d(entity: FfiEntity, transform: In<'_, FfiTransform3D>) -> StatusCode {
-    tracing::trace!("acacia_entity_set_transform_3d called entity={:?}", entity);
+pub extern "C" fn acacia_transform3d_set(entity: FfiEntity, transform: In<'_, FfiTransform3D>) -> StatusCode {
+    tracing::trace!("acacia_transform3d_set called entity={:?}", entity);
     match required(transform) {
         Ok(&transform) => set_transform_3d(entity, transform),
         Err(err) => report("transform", err),
@@ -45,10 +45,7 @@ fn set_transform_3d(entity: FfiEntity, ffi_t: FfiTransform3D) -> StatusCode {
 /// Set the entity's local pose without its jump contributing object motion.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_entity_teleport_transform_3d(
-    entity: FfiEntity,
-    transform: In<'_, FfiTransform3D>,
-) -> StatusCode {
+pub extern "C" fn acacia_transform3d_teleport(entity: FfiEntity, transform: In<'_, FfiTransform3D>) -> StatusCode {
     match required(transform) {
         Ok(&transform) => teleport_transform_3d(entity, transform),
         Err(err) => report("transform", err),
@@ -79,9 +76,9 @@ fn teleport_transform_3d(entity: FfiEntity, transform: FfiTransform3D) -> Status
     )
 }
 
-/// Overwrite a batch of entities' `LocalTransform3D` components.
+/// Overwrite a batch of entities' `Transform3D` components.
 ///
-/// Each item follows [`acacia_entity_set_transform_3d`] semantics, including
+/// Each item follows [`acacia_transform3d_set`] semantics, including
 /// deferred read-through overlay recording and node-dimension guards. When
 /// `statuses` is non-null, it receives one status per item. The return value is
 /// `Ok` only when every item succeeds; otherwise it is the first failing item
@@ -95,7 +92,7 @@ fn teleport_transform_3d(entity: FfiEntity, transform: FfiTransform3D) -> Status
 /// writable `StatusCode` values.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_entity_set_transform_3d_batch(
+pub unsafe extern "C" fn acacia_transform3d_set_batch(
     entities: *const FfiEntity,
     transforms: *const FfiTransform3D,
     statuses: *mut StatusCode,
@@ -105,20 +102,20 @@ pub unsafe extern "C" fn acacia_entity_set_transform_3d_batch(
     unsafe { set_batch(entities, transforms, statuses, count, "transforms", set_transform_3d) }
 }
 
-/// Copy the entity's position (from its `LocalTransform3D`) into `out`.
+/// Copy the entity's position (from its `Transform3D`) into `out`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_entity_get_position_3d(entity: FfiEntity, out: Out<'_, FfiVec3>) -> StatusCode {
-    tracing::trace!("acacia_entity_get_position_3d called entity={:?}", entity);
+pub extern "C" fn acacia_transform3d_get_position(entity: FfiEntity, out: Out<'_, FfiVec3>) -> StatusCode {
+    tracing::trace!("acacia_transform3d_get_position called entity={:?}", entity);
     write_checked_out(out, local_transform_3d(entity).map(|lt| FfiVec3::from(lt.position)))
 }
 
-/// Set only the position field of the entity's `LocalTransform3D`.
-/// The entity must already have a `LocalTransform3D` component.
+/// Set only the position field of the entity's `Transform3D`.
+/// The entity must already have a `Transform3D` component.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_entity_set_position_3d(entity: FfiEntity, position: In<'_, FfiVec3>) -> StatusCode {
-    tracing::trace!("acacia_entity_set_position_3d called entity={:?}", entity);
+pub extern "C" fn acacia_transform3d_set_position(entity: FfiEntity, position: In<'_, FfiVec3>) -> StatusCode {
+    tracing::trace!("acacia_transform3d_set_position called entity={:?}", entity);
     match required(position) {
         Ok(&position) => set_position_3d(entity, position),
         Err(err) => report("position", err),
@@ -139,7 +136,7 @@ fn set_position_3d(entity: FfiEntity, pos: FfiVec3) -> StatusCode {
 
 /// Copy local 3D positions for a batch of entities.
 ///
-/// Each item follows [`acacia_entity_get_position_3d`] semantics. When
+/// Each item follows [`acacia_transform3d_get_position`] semantics. When
 /// `statuses` is non-null, it receives one status per item. Failed items leave
 /// the corresponding output position unchanged. The return value is `Ok` only
 /// when every item succeeds; otherwise it is the first failing item status.
@@ -152,7 +149,7 @@ fn set_position_3d(entity: FfiEntity, pos: FfiVec3) -> StatusCode {
 /// `StatusCode` values.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_entity_get_position_3d_batch(
+pub unsafe extern "C" fn acacia_transform3d_get_position_batch(
     entities: *const FfiEntity,
     out: *mut FfiVec3,
     statuses: *mut StatusCode,
@@ -168,7 +165,7 @@ pub unsafe extern "C" fn acacia_entity_get_position_3d_batch(
 
 /// Set local 3D positions for a batch of entities.
 ///
-/// Each item follows [`acacia_entity_set_position_3d`] semantics, including
+/// Each item follows [`acacia_transform3d_set_position`] semantics, including
 /// deferred read-through overlay recording. When `statuses` is non-null, it
 /// receives one status per item. The return value is `Ok` only when every item
 /// succeeds; otherwise it is the first failing item status.
@@ -181,7 +178,7 @@ pub unsafe extern "C" fn acacia_entity_get_position_3d_batch(
 /// `StatusCode` values.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_entity_set_position_3d_batch(
+pub unsafe extern "C" fn acacia_transform3d_set_position_batch(
     entities: *const FfiEntity,
     positions: *const FfiVec3,
     statuses: *mut StatusCode,

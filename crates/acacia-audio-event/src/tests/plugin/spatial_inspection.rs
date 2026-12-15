@@ -39,7 +39,7 @@ fn spatial_inspection_tracks_listener_eligibility_rooms_portals_fades_and_retiri
     );
     app.world.add_component(
         soft_entity,
-        GlobalTransform3D {
+        WorldTransform3D {
             position: HALL,
             ..Default::default()
         },
@@ -48,7 +48,7 @@ fn spatial_inspection_tracks_listener_eligibility_rooms_portals_fades_and_retiri
     let listener = app.world.spawn();
     app.world.add_component(
         listener,
-        GlobalTransform3D {
+        WorldTransform3D {
             position: HALL,
             ..Default::default()
         },

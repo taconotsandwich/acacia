@@ -3,7 +3,7 @@ use std::sync::Arc;
 use acacia::app::App;
 use acacia::audio::*;
 use acacia::core::{AssetId, BodyType, Entity};
-use acacia::ecs::{CollisionFilter, GlobalTransform2D, GlobalTransform3D, LocalTransform2D, LocalTransform3D};
+use acacia::ecs::{CollisionFilter, Transform2D, Transform3D, WorldTransform2D, WorldTransform3D};
 use acacia::loader::{AssetError, AssetLoader, AssetLoaderPlugin, AssetServer, LoadContext};
 use acacia::mathematics::Vec3;
 use acacia::node::{NodeDimension, NodePlugin, create_node};
@@ -58,12 +58,9 @@ fn body(app: &mut App, dimension: GeometryDimension, position: Vec3, layer: u8) 
     match dimension {
         GeometryDimension::TwoD => {
             let entity = create_node(&mut app.world, NodeDimension::D2);
+            app.world.get_component_mut::<Transform2D>(entity).unwrap().position = position.truncate();
             app.world
-                .get_component_mut::<LocalTransform2D>(entity)
-                .unwrap()
-                .position = position.truncate();
-            app.world
-                .get_component_mut::<GlobalTransform2D>(entity)
+                .get_component_mut::<WorldTransform2D>(entity)
                 .unwrap()
                 .position = position.truncate();
             app.world.add_component(
@@ -85,12 +82,9 @@ fn body(app: &mut App, dimension: GeometryDimension, position: Vec3, layer: u8) 
         }
         GeometryDimension::ThreeD => {
             let entity = create_node(&mut app.world, NodeDimension::D3);
+            app.world.get_component_mut::<Transform3D>(entity).unwrap().position = position;
             app.world
-                .get_component_mut::<LocalTransform3D>(entity)
-                .unwrap()
-                .position = position;
-            app.world
-                .get_component_mut::<GlobalTransform3D>(entity)
+                .get_component_mut::<WorldTransform3D>(entity)
                 .unwrap()
                 .position = position;
             app.world.add_component(

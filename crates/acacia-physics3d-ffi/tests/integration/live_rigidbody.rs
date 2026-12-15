@@ -6,7 +6,7 @@
 //! acacia-physics3d itself still never depends on its backend.
 
 use acacia_core::BodyType;
-use acacia_ecs::GlobalTransform3D;
+use acacia_ecs::WorldTransform3D;
 use acacia_ecs::world::World;
 use acacia_physics3d::{Collider3D, ColliderProps3D, PhysicsConfig3D, PhysicsWorld3D, Rigidbody3D};
 use acacia_physics3d_ffi::rigidbody::{
@@ -29,8 +29,8 @@ fn setup_world_with_physics() -> World {
     world
 }
 
-fn make_global(pos: Vec3) -> GlobalTransform3D {
-    GlobalTransform3D {
+fn make_global(pos: Vec3) -> WorldTransform3D {
+    WorldTransform3D {
         position: pos,
         rotation: Quat::IDENTITY,
         scale: Vec3::ONE,

@@ -76,7 +76,7 @@ fn skinned_motion_preserves_previous_deformation_for_each_output() {
         let other = app.world.spawn();
         let mut other_camera = app.world.get_component::<Camera3D>(camera).unwrap().clone();
         other_camera.priority += 1;
-        let other_transform = *app.world.get_component::<GlobalTransform3D>(camera).unwrap();
+        let other_transform = *app.world.get_component::<WorldTransform3D>(camera).unwrap();
         app.world.add_component(other, other_camera);
         app.world.add_component(other, other_transform);
         install_probe(&mut app, &gpu);
@@ -103,7 +103,7 @@ fn skinned_motion_preserves_previous_deformation_for_each_output() {
             skin.set_morphs(Arc::new(lift), vec![MorphWeight { target: 0, weight: 1.0 }]);
         }
         app.world
-            .get_component_mut::<GlobalTransform3D>(other)
+            .get_component_mut::<WorldTransform3D>(other)
             .unwrap()
             .position
             .x += 4.0;

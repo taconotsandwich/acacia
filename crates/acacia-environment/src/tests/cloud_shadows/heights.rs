@@ -1,6 +1,6 @@
 use super::*;
 use acacia_core::AssetId;
-use acacia_ecs::GlobalTransform3D;
+use acacia_ecs::WorldTransform3D;
 use acacia_gpu::TexturePool;
 use acacia_loader::Handle;
 use acacia_render::PlannedRenderView;
@@ -48,7 +48,7 @@ fn qualify(gpu: &GpuDevice) {
     );
     app.world.insert(
         zone,
-        GlobalTransform3D {
+        WorldTransform3D {
             position: query_point,
             ..Default::default()
         },

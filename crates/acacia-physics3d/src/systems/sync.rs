@@ -4,7 +4,7 @@ use acacia_core::{BodyType, Entity};
 use acacia_ecs::hierarchy::Parent;
 use acacia_ecs::query::filter::{Added, Changed, With, Without};
 use acacia_ecs::system::param::{Query, Res, ResMut};
-use acacia_ecs::{Active, GlobalTransform3D};
+use acacia_ecs::{Active, WorldTransform3D};
 use acacia_physics_core::inspection::{PhysicsDimension, PhysicsInspectionState, PhysicsPhase, PhysicsPhaseGuard};
 
 use crate::components::Collider3D as EcsCollider;
@@ -16,7 +16,7 @@ type SyncQuery<'w> = Query<
     (
         Entity,
         &'static Rigidbody3D,
-        &'static GlobalTransform3D,
+        &'static WorldTransform3D,
         Option<&'static EcsCollider>,
         Option<&'static ColliderProps3D>,
     ),
@@ -29,7 +29,7 @@ type ChildColliderQuery<'w> = Query<
         Entity,
         Option<&'static EcsCollider>,
         Option<&'static ColliderProps3D>,
-        Option<&'static GlobalTransform3D>,
+        Option<&'static WorldTransform3D>,
         Option<&'static Parent>,
     ),
     Active,
@@ -183,7 +183,7 @@ pub fn physics_sync(
 fn resolve_owning_body(
     start: Entity,
     parent_map: &HashMap<Entity, Entity>,
-    body_transforms: &HashMap<Entity, GlobalTransform3D>,
+    body_transforms: &HashMap<Entity, WorldTransform3D>,
 ) -> Option<Entity> {
     acacia_physics_core::resolve_owning_body_by(start, parent_map, |e| body_transforms.get(&e).copied()).map(|(e, _)| e)
 }

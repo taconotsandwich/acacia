@@ -1,15 +1,15 @@
 use super::*;
-use acacia_ecs::GlobalTransform3D;
+use acacia_ecs::WorldTransform3D;
 use acacia_light3d::{AtmosphereLight, AtmosphereTransmittance, DirectionalLight3D};
 use acacia_render::CurrentRenderCamera;
 use glam::{Quat, Vec3};
 
 fn scene() -> (World, Entity, Entity) {
     let mut world = World::new();
-    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    world.register_component::<WorldTransform3D>("WorldTransform3D");
     world.register_component::<DirectionalLight3D>("DirectionalLight3D");
     let camera = world.spawn();
-    world.add_component(camera, GlobalTransform3D::default());
+    world.add_component(camera, WorldTransform3D::default());
     world.insert_resource(CurrentRenderCamera {
         entity: Some(camera),
         is_main: true,
@@ -31,7 +31,7 @@ fn scene() -> (World, Entity, Entity) {
     );
     world.add_component(
         light,
-        GlobalTransform3D {
+        WorldTransform3D {
             rotation: Quat::from_rotation_arc(Vec3::Z, -Vec3::new(0.0, 0.05, -1.0).normalize()),
             ..Default::default()
         },
@@ -50,12 +50,12 @@ fn each_output_receives_its_altitude_and_current_sunlight() {
     let (mut world, camera, light) = scene();
     let ground = primary(&mut world);
     assert!(ground.x > ground.y && ground.y > ground.z);
-    world.get_component_mut::<GlobalTransform3D>(camera).unwrap().position.y = 20_000.0;
+    world.get_component_mut::<WorldTransform3D>(camera).unwrap().position.y = 20_000.0;
     let high = primary(&mut world);
     assert!(high.cmpgt(ground).all());
-    world.get_component_mut::<GlobalTransform3D>(camera).unwrap().position.y = 0.0;
+    world.get_component_mut::<WorldTransform3D>(camera).unwrap().position.y = 0.0;
     assert_eq!(primary(&mut world), ground);
-    world.get_component_mut::<GlobalTransform3D>(light).unwrap().rotation = Quat::from_rotation_arc(Vec3::Z, Vec3::Y);
+    world.get_component_mut::<WorldTransform3D>(light).unwrap().rotation = Quat::from_rotation_arc(Vec3::Z, Vec3::Y);
     assert_eq!(primary(&mut world), Vec3::ZERO);
 }
 
@@ -113,7 +113,7 @@ fn zones_change_each_outputs_atmosphere_without_changing_the_scene() {
             ..Default::default()
         },
     );
-    world.insert(zone, GlobalTransform3D::default());
+    world.insert(zone, WorldTransform3D::default());
     let set_zones = |world: &mut World, layers: u32| {
         Zones::prepare(world);
         let query = ZoneQuery::Query3D(Zones::query_3d(world, Vec3::ZERO, ZoneLayerMask::new(layers)).unwrap());

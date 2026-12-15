@@ -1,6 +1,6 @@
 //! Authority-level component types.
 //!
-//! The default validators for `LocalTransform2D`, `LocalTransform3D`,
+//! The default validators for `Transform2D`, `Transform3D`,
 //! `Velocity`, and `Health` ship in `defaults.rs`. Both local transforms
 //! live in `acacia-ecs`; this module defines authority-level `Velocity`
 //! and `Health` that match the semantics the validators assume (signed

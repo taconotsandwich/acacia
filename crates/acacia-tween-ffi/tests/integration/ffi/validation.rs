@@ -5,7 +5,7 @@ use acacia_tween_ffi::acacia_tween_advance;
 fn malformed_times_values_and_types_never_claim_native_ownership() {
     let mut world = make_world(1);
     let entity = world.spawn();
-    world.add_component(entity, LocalTransform3D::identity());
+    world.add_component(entity, Transform3D::identity());
     enter_world(&mut world, |scope| {
         for mutate in [
             |v: &mut serde_json::Value| {
@@ -57,7 +57,7 @@ fn malformed_times_values_and_types_never_claim_native_ownership() {
 fn explicit_quaternion_start_keeps_w_and_normalizes_without_overflow() {
     let mut world = make_world(1);
     let entity = world.spawn();
-    world.add_component(entity, LocalTransform3D::identity());
+    world.add_component(entity, Transform3D::identity());
     enter_world(&mut world, |scope| {
         let mut wire = position(entity);
         wire["nodes"][0]["target"]["transform"] = 3.into();
@@ -66,7 +66,7 @@ fn explicit_quaternion_start_keeps_w_and_normalizes_without_overflow() {
         let lease = Lease::play(&wire, 1).unwrap();
         assert_eq!(lease.control(5, 0.0), StatusCode::Ok);
         assert_eq!(
-            scope.with_mut(|world| world.get_component::<LocalTransform3D>(entity).unwrap().rotation),
+            scope.with_mut(|world| world.get_component::<Transform3D>(entity).unwrap().rotation),
             glam::Quat::IDENTITY
         );
         wire["nodes"][0]["from"] = serde_json::json!({"quat": [0, 0, 0, 0]});
@@ -82,7 +82,7 @@ fn explicit_quaternion_start_keeps_w_and_normalizes_without_overflow() {
 fn repeat_wire_rejects_half_round_trips_and_out_of_range_iteration_counts() {
     let mut world = make_world(4);
     let entity = world.spawn();
-    world.add_component(entity, LocalTransform3D::default());
+    world.add_component(entity, Transform3D::default());
     enter_world(&mut world, |_scope| {
         for (mode, legs) in [(1, 1_u64), (2, 3), (0, u32::MAX as u64 + 1), (3, u32::MAX as u64 + 1)] {
             let mut wire = position(entity);
@@ -97,7 +97,7 @@ fn repeat_wire_rejects_half_round_trips_and_out_of_range_iteration_counts() {
 fn native_effect_wire_validates_type_and_parameters() {
     let mut world = make_world(8);
     let e = world.spawn();
-    world.add_component(e, LocalTransform3D::default());
+    world.add_component(e, Transform3D::default());
     enter_world(&mut world, |scope| {
         let mut wire = position(e);
         wire["nodes"][0]["to"] = serde_json::json!({"vec3": [2, 0, 0]});
@@ -105,12 +105,12 @@ fn native_effect_wire_validates_type_and_parameters() {
         let lease = Lease::play(&wire, 90).unwrap();
         assert_eq!(lease.control(5, 0.25), StatusCode::Ok);
         assert_eq!(
-            scope.with_mut(|world| world.get_component::<LocalTransform3D>(e).unwrap().position.x),
+            scope.with_mut(|world| world.get_component::<Transform3D>(e).unwrap().position.x),
             1.5
         );
         assert_eq!(lease.control(4, 0.), StatusCode::Ok);
         assert_eq!(
-            scope.with_mut(|world| world.get_component::<LocalTransform3D>(e).unwrap().position.x),
+            scope.with_mut(|world| world.get_component::<Transform3D>(e).unwrap().position.x),
             0.
         );
         for effect in [

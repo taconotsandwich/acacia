@@ -190,7 +190,7 @@ impl TilemapFramePrepScratch {
     }
 }
 
-/// `PreRender` system. Walks every entity with `Tilemap2D + GlobalTransform2D`,
+/// `PreRender` system. Walks every entity with `Tilemap2D + WorldTransform2D`,
 /// resolves the referenced `Tileset` + `TextureAtlas` through their loaded
 /// handles, computes the per-tilemap visible range and draw uniform,
 /// assigns a per-frame dense atlas index, and stores a sorted list of
@@ -244,7 +244,7 @@ pub(crate) fn prepare_tilemap_frame(world: &mut World, camera: Option<&RenderCam
     scratch.prepared.clear();
     scratch.live_prepared_keys.clear();
 
-    world.query_each::<(acacia_core::Entity, &GlobalTransform2D, Option<&RenderLayers>), Active, With<Tilemap2D>>(
+    world.query_each::<(acacia_core::Entity, &WorldTransform2D, Option<&RenderLayers>), Active, With<Tilemap2D>>(
         |(entity, transform, layers)| {
             // A tilemap without `RenderLayers` sits on the default layer.
             if layers.copied().unwrap_or_default().intersects(culling_mask) {

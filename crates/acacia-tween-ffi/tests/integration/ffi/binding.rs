@@ -7,17 +7,17 @@ use acacia_tween_ffi::{acacia_tween_binding_register, acacia_tween_binding_resol
 fn typed_field_wire_uses_registered_native_accessors_and_rejects_forged_types() {
     use acacia_core::ComponentTypeId;
     let mut world = make_world(4);
-    let id = ComponentTypeId::of::<LocalTransform3D>();
-    TweenBinding::register_native::<LocalTransform3D>(
+    let id = ComponentTypeId::of::<Transform3D>();
+    TweenBinding::register_native::<Transform3D>(
         &mut world,
         "position",
-        core::mem::offset_of!(LocalTransform3D, position) as u32,
+        core::mem::offset_of!(Transform3D, position) as u32,
         |t| t.position,
         |t, value| t.position = value,
     )
     .unwrap();
     let e = world.spawn();
-    world.add_component(e, LocalTransform3D::default());
+    world.add_component(e, Transform3D::default());
     enter_world(&mut world, |scope| {
         let mut offset = u32::MAX;
         // SAFETY: bounded, readable paths and aligned writable output.
@@ -26,7 +26,7 @@ fn typed_field_wire_uses_registered_native_accessors_and_rejects_forged_types() 
                 acacia_tween_binding_resolve(id.0 as u32, b"position".as_ptr(), 8, 4, Out::from(&mut offset)),
                 StatusCode::Ok
             );
-            assert_eq!(offset as usize, core::mem::offset_of!(LocalTransform3D, position));
+            assert_eq!(offset as usize, core::mem::offset_of!(Transform3D, position));
             assert_eq!(
                 acacia_tween_binding_resolve(id.0 as u32, b"position".as_ptr(), 8, 6, Out::from(&mut offset)),
                 StatusCode::InvalidArgument
@@ -43,7 +43,7 @@ fn typed_field_wire_uses_registered_native_accessors_and_rejects_forged_types() 
         let lease = Lease::play(&wire, 81).unwrap();
         assert_eq!(lease.control(5, 0.5), StatusCode::Ok);
         assert_eq!(
-            scope.with_mut(|world| world.get_component::<LocalTransform3D>(e).unwrap().position.x),
+            scope.with_mut(|world| world.get_component::<Transform3D>(e).unwrap().position.x),
             5.
         );
         wire["nodes"][0]["to"] = serde_json::json!({"quat": [0, 0, 0, 1]});

@@ -98,7 +98,7 @@ fn malformed_wire_and_null_lease_operations_are_rejected_without_ownership_trans
 fn malformed_channel_masks_and_value_types_are_rejected_before_playback() {
     let mut world = make_world(4);
     let entity = world.spawn();
-    world.add_component(entity, LocalTransform3D::identity());
+    world.add_component(entity, Transform3D::identity());
     enter_world(&mut world, |_scope| {
         for (mask, source_shape, to) in [
             (0, "vec3", serde_json::json!({"float": 10})),

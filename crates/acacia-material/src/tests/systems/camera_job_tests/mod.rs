@@ -22,7 +22,7 @@ fn make_camera() -> Camera3D {
 fn setup() -> World {
     let mut world = World::new();
     world.register_component::<Camera3D>("Camera3D");
-    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    world.register_component::<WorldTransform3D>("WorldTransform3D");
     world
 }
 
@@ -39,7 +39,7 @@ fn excludes_disabled_camera() {
             ..make_camera()
         },
     );
-    world.add_component(enabled, GlobalTransform3D::identity());
+    world.add_component(enabled, WorldTransform3D::identity());
 
     let disabled = world.spawn();
     world.add_component(
@@ -49,7 +49,7 @@ fn excludes_disabled_camera() {
             ..make_camera()
         },
     );
-    world.add_component(disabled, GlobalTransform3D::identity());
+    world.add_component(disabled, WorldTransform3D::identity());
     world.set_component_enabled::<Camera3D>(disabled, false);
 
     let jobs = camera_render_jobs(&world);
@@ -79,7 +79,7 @@ fn excludes_overlay_without_stack_resource() {
             ..make_camera()
         },
     );
-    world.add_component(overlay, GlobalTransform3D::identity());
+    world.add_component(overlay, WorldTransform3D::identity());
 
     // Deliberately insert no CameraOverlayStack resource.
     assert!(camera_render_jobs(&world).is_empty());
@@ -98,7 +98,7 @@ fn excludes_disabled_overlay_in_stack() {
             ..make_camera()
         },
     );
-    world.add_component(base, GlobalTransform3D::identity());
+    world.add_component(base, WorldTransform3D::identity());
 
     let overlay = world.spawn();
     world.add_component(
@@ -109,7 +109,7 @@ fn excludes_disabled_overlay_in_stack() {
             ..make_camera()
         },
     );
-    world.add_component(overlay, GlobalTransform3D::identity());
+    world.add_component(overlay, WorldTransform3D::identity());
 
     let mut stack = CameraOverlayStack::default();
     stack.add_overlay(base, overlay);
@@ -134,7 +134,7 @@ fn renders_only_the_exclusive_camera() {
             ..make_camera()
         },
     );
-    world.add_component(named, GlobalTransform3D::identity());
+    world.add_component(named, WorldTransform3D::identity());
 
     let authored = world.spawn();
     world.add_component(
@@ -145,7 +145,7 @@ fn renders_only_the_exclusive_camera() {
             ..make_camera()
         },
     );
-    world.add_component(authored, GlobalTransform3D::identity());
+    world.add_component(authored, WorldTransform3D::identity());
     world.insert_resource(ExclusiveCamera3D(named));
 
     let jobs = camera_render_jobs(&world);
@@ -176,7 +176,7 @@ fn other_kind_jobs_render_among_camera3d_jobs_by_priority() {
                 ..make_camera()
             },
         );
-        world.add_component(entity, GlobalTransform3D::identity());
+        world.add_component(entity, WorldTransform3D::identity());
         entity
     };
     let low = spawn(0, CameraRenderType::Base);
@@ -246,7 +246,7 @@ fn physical_camera_job_exposes_for_the_measured_frame() {
     camera.shutter_time = 1.0 / 50.0;
     let entity = world.spawn();
     world.add_component(entity, camera.clone());
-    world.add_component(entity, GlobalTransform3D::identity());
+    world.add_component(entity, WorldTransform3D::identity());
 
     let jobs = camera_render_jobs(&world);
     assert_eq!(jobs.len(), 1);
@@ -273,7 +273,7 @@ fn camera_jobs_expose_at_the_adapted_ev100() {
     assert_eq!(camera.exposure.mode, None);
     let entity = world.spawn();
     world.add_component(entity, camera.clone());
-    world.add_component(entity, GlobalTransform3D::identity());
+    world.add_component(entity, WorldTransform3D::identity());
     let authored = camera.exposure.exposure_multiplier_at(camera.exposure.ev100);
     assert_eq!(camera_render_jobs(&world)[0].settings.pre_exposure, authored);
 

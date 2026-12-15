@@ -3,7 +3,7 @@
 //! painter shows their gizmo kind.
 
 use acacia_core::Entity;
-use acacia_ecs::{Active, GlobalTransform3D, World};
+use acacia_ecs::{Active, World, WorldTransform3D};
 use acacia_editor::theme::viewport::{ViewportPalette, rgba_u8};
 use acacia_editor_host::world_view::extensions::WorldViewGuidePainter;
 use acacia_editor_protocol::viewport::GizmoKind;
@@ -57,7 +57,7 @@ fn draw_camera_frustums(view: &GuideView<'_>, painter: &mut dyn WorldViewGuidePa
         if entity == view.editor_camera {
             return;
         }
-        let Some(transform) = view.world.get_component::<GlobalTransform3D>(entity) else {
+        let Some(transform) = view.world.get_component::<WorldTransform3D>(entity) else {
             return;
         };
         draw_camera3d_frustum(painter, camera, &transform, view.view_proj, view.color(entity));
@@ -67,7 +67,7 @@ fn draw_camera_frustums(view: &GuideView<'_>, painter: &mut dyn WorldViewGuidePa
 fn draw_camera3d_frustum(
     painter: &mut dyn WorldViewGuidePainter,
     camera: &Camera3D,
-    transform: &GlobalTransform3D,
+    transform: &WorldTransform3D,
     editor_view_proj: Mat4,
     color: [u8; 4],
 ) {

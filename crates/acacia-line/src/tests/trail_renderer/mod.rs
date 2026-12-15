@@ -215,7 +215,7 @@ fn trail_update_clears_partial_when_boundary_reaches_oldest_point() {
 fn system_autodestructs_after_recorded_points_expire() {
     let mut world = World::new();
     world.register_component::<TrailRendererData>("TrailRenderer3D");
-    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    world.register_component::<WorldTransform3D>("WorldTransform3D");
     world.insert_resource(Time::default());
     std::thread::sleep(std::time::Duration::from_millis(2));
     world.resource_mut::<Time>().update();
@@ -230,7 +230,7 @@ fn system_autodestructs_after_recorded_points_expire() {
     };
     trail.ring_buffer.record(Vec3::ZERO, initial_time - 0.0005, 0.0);
     world.add_component(entity, trail);
-    world.add_component(entity, GlobalTransform3D::default());
+    world.add_component(entity, WorldTransform3D::default());
 
     let mut system = trail_renderer_update.into_system();
     system.initialize(&mut world);
@@ -250,11 +250,11 @@ fn system_autodestructs_after_recorded_points_expire() {
 fn system_skips_disabled_trails() {
     let mut world = World::new();
     world.register_component::<TrailRendererData>("TrailRenderer3D");
-    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    world.register_component::<WorldTransform3D>("WorldTransform3D");
     world.insert_resource(Time::default());
     let entity = world.spawn();
     world.add_component(entity, TrailRendererData { ..Default::default() });
-    world.add_component(entity, GlobalTransform3D::default());
+    world.add_component(entity, WorldTransform3D::default());
 
     world.set_component_enabled::<TrailRendererData>(entity, false);
     let mut system = trail_renderer_update.into_system();
@@ -284,12 +284,12 @@ fn clear_removes_ring_and_partial_points() {
 fn system_samples_transform_position() {
     let mut world = World::new();
     world.register_component::<TrailRendererData>("TrailRenderer3D");
-    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    world.register_component::<WorldTransform3D>("WorldTransform3D");
     let entity = world.spawn();
     world.add_component(entity, TrailRendererData::default());
     world.add_component(
         entity,
-        GlobalTransform3D {
+        WorldTransform3D {
             position: Vec3::new(2.0, 3.0, 4.0),
             ..Default::default()
         },
@@ -308,7 +308,7 @@ fn system_samples_transform_position() {
 fn system_autodestructs_empty_non_emitting_trail() {
     let mut world = World::new();
     world.register_component::<TrailRendererData>("TrailRenderer3D");
-    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    world.register_component::<WorldTransform3D>("WorldTransform3D");
     let entity = world.spawn();
     world.add_component(
         entity,
@@ -318,7 +318,7 @@ fn system_autodestructs_empty_non_emitting_trail() {
             ..Default::default()
         },
     );
-    world.add_component(entity, GlobalTransform3D::default());
+    world.add_component(entity, WorldTransform3D::default());
 
     let mut system = trail_renderer_update.into_system();
     system.initialize(&mut world);
@@ -545,10 +545,10 @@ fn clear_resets_subframe_sampling_state() {
 fn deactivation_drops_recorded_points_and_inactive_trails_stop_sampling() {
     let mut world = World::new();
     world.register_component::<TrailRendererData>("TrailRenderer3D");
-    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    world.register_component::<WorldTransform3D>("WorldTransform3D");
     let entity = world.spawn();
     world.add_component(entity, TrailRendererData::default());
-    world.add_component(entity, GlobalTransform3D::default());
+    world.add_component(entity, WorldTransform3D::default());
     let mut update = trail_renderer_update.into_system();
     update.initialize(&mut world);
     let mut clear = trail_renderer_clear_deactivated.into_system();

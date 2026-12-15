@@ -40,7 +40,7 @@ fn plugin_collects_and_advances_frames() {
 #[test]
 fn plugin_collects_3d_renderer_components() {
     use acacia_core::Color;
-    use acacia_ecs::transform3d::{GlobalTransform3D, LocalTransform3D};
+    use acacia_ecs::transform3d::{Transform3D, WorldTransform3D};
     use acacia_ecs::{Phase, Resource};
     use glam::Vec3;
 
@@ -53,18 +53,18 @@ fn plugin_collects_3d_renderer_components() {
     let mut app = App::new();
     app.add_plugin(GizmosPlugin);
     app.add_resource(Observed::default());
-    app.world.register_component::<LocalTransform3D>("LocalTransform3D");
-    app.world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    app.world.register_component::<Transform3D>("Transform3D");
+    app.world.register_component::<WorldTransform3D>("WorldTransform3D");
 
     let mut asset = GizmoAsset3D::new();
     asset.line(Vec3::ZERO, Vec3::X, Color::YELLOW);
     let entity = app.world.spawn();
-    app.world.add_component(entity, LocalTransform3D::identity());
+    app.world.add_component(entity, Transform3D::identity());
     app.world.add_component(
         entity,
-        GlobalTransform3D {
+        WorldTransform3D {
             position: Vec3::new(2.0, 0.0, 0.0),
-            ..GlobalTransform3D::identity()
+            ..WorldTransform3D::identity()
         },
     );
     app.world.add_component(

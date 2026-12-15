@@ -20,7 +20,7 @@ pub type Particle2D = Particle<Vec2>;
 pub type EmitParams2D = EmitParams<Vec2>;
 
 pub(crate) fn node_pose_2d(world: &acacia_ecs::world::World, entity: acacia_ecs::Entity) -> (glam::Vec3, glam::Quat) {
-    world.get_component::<acacia_ecs::GlobalTransform2D>(entity).map_or(
+    world.get_component::<acacia_ecs::WorldTransform2D>(entity).map_or(
         (glam::Vec3::ZERO, glam::Quat::IDENTITY),
         |transform| {
             (

@@ -21,7 +21,7 @@ use acacia_audio_ffi::{
 };
 use acacia_core::AssetId;
 use acacia_ecs::world::World;
-use acacia_ecs::{GlobalTransform2D, GlobalTransform3D};
+use acacia_ecs::{WorldTransform2D, WorldTransform3D};
 use acacia_loader::handle::{Handle, UntypedHandle};
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::abi::{Out, out_value};
@@ -114,8 +114,8 @@ pub fn source_world_with_queue_capacity(capacity: usize) -> (World, Receiver<Aud
     let (mut world, rx) = world_with_audio_state(&config);
     world.register_component::<AudioSource3D>("AudioSource3D");
     world.register_component::<AudioSource2D>("AudioSource2D");
-    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
-    world.register_component::<GlobalTransform2D>("GlobalTransform2D");
+    world.register_component::<WorldTransform3D>("WorldTransform3D");
+    world.register_component::<WorldTransform2D>("WorldTransform2D");
     (world, rx)
 }
 

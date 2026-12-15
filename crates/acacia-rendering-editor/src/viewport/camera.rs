@@ -1,6 +1,6 @@
 macro_rules! world_view_visibility {
     ($test_visibility:vis) => {
-use acacia_ecs::GlobalTransform3D;
+use acacia_ecs::WorldTransform3D;
 use acacia_editor_host::world_view::view_3d::ViewPose;
 use acacia_editor_theme::viewport::{CANVAS_BG, rgba_u8};
 use glam::{Quat, Vec3};
@@ -118,8 +118,8 @@ impl EditorCamera {
     /// as `rotation * +Z` and up as `rotation * Y`; with this transform that
     /// forward points exactly at `pivot`.
     #[doc(hidden)]
-    pub fn global_transform(&self) -> GlobalTransform3D {
-        GlobalTransform3D {
+    pub fn world_transform(&self) -> WorldTransform3D {
+        WorldTransform3D {
             position: self.eye(),
             rotation: self.rotation(),
             scale: Vec3::ONE,
@@ -196,7 +196,7 @@ $test_visibility fn framed_view_height(radius: f32) -> f32 {
 
 /// The editor camera's pose in the 3D view at `transform`.
 #[doc(hidden)]
-$test_visibility fn perspective_pose(transform: GlobalTransform3D, aspect: f32) -> ViewPose {
+$test_visibility fn perspective_pose(transform: WorldTransform3D, aspect: f32) -> ViewPose {
     ViewPose::Perspective {
         transform,
         fov_y: EDITOR_CAMERA_FOV_Y,

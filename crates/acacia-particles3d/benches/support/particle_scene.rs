@@ -6,7 +6,7 @@ use std::sync::{Arc, OnceLock};
 
 use acacia_app::{App, DefaultPlugins, FrameExecution, Time};
 use acacia_core::{AssetId, AssetRef, ShaderBackend};
-use acacia_ecs::{Entity, GlobalTransform3D};
+use acacia_ecs::{Entity, WorldTransform3D};
 use acacia_gpu::{GpuDevice, TextureStore};
 use acacia_loader::AssetServer;
 use acacia_material::{LitPlugin, PbrPlugin, UnlitPlugin};
@@ -125,7 +125,7 @@ fn base_3d_app(gpu: &GpuDevice, target: FrameTargetDescriptor) -> App {
             .resource_mut::<RenderPipeline>()
             .remove_feature("acacia::temporal_aa")
     );
-    app.world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    app.world.register_component::<WorldTransform3D>("WorldTransform3D");
     let target = target.create(gpu, app.world.resource_mut::<TextureStore>());
     app.add_resource(target);
     let camera = app.world.spawn();
@@ -143,7 +143,7 @@ fn base_3d_app(gpu: &GpuDevice, target: FrameTargetDescriptor) -> App {
             ..Default::default()
         },
     );
-    app.world.add_component(camera, GlobalTransform3D::default());
+    app.world.add_component(camera, WorldTransform3D::default());
     app
 }
 
@@ -199,7 +199,7 @@ pub(crate) fn particle_scene(gpu: &GpuDevice, scale: ParticleScale, trail: bool)
             app.world.add_component(entity, emitter);
             app.world.add_component(
                 entity,
-                GlobalTransform3D {
+                WorldTransform3D {
                     position: (cell * spacing - 12.0).extend(25.0),
                     ..Default::default()
                 },

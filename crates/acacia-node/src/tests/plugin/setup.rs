@@ -17,9 +17,9 @@ use acacia_ecs::hierarchy::{Children, Parent};
 #[cfg(all(feature = "dimension-2d", feature = "dimension-3d"))]
 use acacia_ecs::layers::RenderLayers;
 #[cfg(feature = "dimension-2d")]
-use acacia_ecs::transform2d::{GlobalTransform2D, LocalTransform2D};
+use acacia_ecs::transform2d::{WorldTransform2D, Transform2D};
 #[cfg(feature = "dimension-3d")]
-use acacia_ecs::transform3d::{GlobalTransform3D, LocalTransform3D};
+use acacia_ecs::transform3d::{WorldTransform3D, Transform3D};
 use acacia_loader::{AssetLoaderPlugin, AssetServer};
 use alloc::sync::Arc;
 #[cfg(feature = "dimension-3d")]
@@ -55,7 +55,7 @@ fn node_plugin_full_round_trip() {
     app.world.add_component(root, NodeDimension::D3);
     app.world.add_component(
         root,
-        LocalTransform3D {
+        Transform3D {
             position: Vec3::new(1.0, 2.0, 3.0),
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,
@@ -68,7 +68,7 @@ fn node_plugin_full_round_trip() {
     app.world.add_component(child, NodeDimension::D3);
     app.world.add_component(
         child,
-        LocalTransform3D {
+        Transform3D {
             position: Vec3::new(4.0, 5.0, 6.0),
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,
@@ -157,10 +157,10 @@ fn create_node_3d_has_3d_transforms_and_marker() {
 
     assert_eq!(node_dimension(&world, entity), Some(NodeDimension::D3));
     assert!(world.get_component::<NodeMarker>(entity).is_some());
-    assert!(world.get_component::<LocalTransform3D>(entity).is_some());
-    assert!(world.get_component::<GlobalTransform3D>(entity).is_some());
-    assert!(world.get_component::<LocalTransform2D>(entity).is_none());
-    assert!(world.get_component::<GlobalTransform2D>(entity).is_none());
+    assert!(world.get_component::<Transform3D>(entity).is_some());
+    assert!(world.get_component::<WorldTransform3D>(entity).is_some());
+    assert!(world.get_component::<Transform2D>(entity).is_none());
+    assert!(world.get_component::<WorldTransform2D>(entity).is_none());
     assert!(world.get_component::<RenderLayers>(entity).is_some());
 }
 
@@ -172,10 +172,10 @@ fn create_node_2d_has_2d_transforms_and_marker() {
 
     assert_eq!(node_dimension(&world, entity), Some(NodeDimension::D2));
     assert!(world.get_component::<NodeMarker>(entity).is_some());
-    assert!(world.get_component::<LocalTransform2D>(entity).is_some());
-    assert!(world.get_component::<GlobalTransform2D>(entity).is_some());
-    assert!(world.get_component::<LocalTransform3D>(entity).is_none());
-    assert!(world.get_component::<GlobalTransform3D>(entity).is_none());
+    assert!(world.get_component::<Transform2D>(entity).is_some());
+    assert!(world.get_component::<WorldTransform2D>(entity).is_some());
+    assert!(world.get_component::<Transform3D>(entity).is_none());
+    assert!(world.get_component::<WorldTransform3D>(entity).is_none());
     assert!(world.get_component::<RenderLayers>(entity).is_some());
 }
 
@@ -188,10 +188,10 @@ fn create_node_general_has_no_transforms_and_marker() {
     assert_eq!(node_dimension(&world, entity), Some(NodeDimension::General));
     assert!(world.get_component::<NodeMarker>(entity).is_some());
     // A general node carries no transform component of any kind, forever.
-    assert!(world.get_component::<LocalTransform3D>(entity).is_none());
-    assert!(world.get_component::<GlobalTransform3D>(entity).is_none());
-    assert!(world.get_component::<LocalTransform2D>(entity).is_none());
-    assert!(world.get_component::<GlobalTransform2D>(entity).is_none());
+    assert!(world.get_component::<Transform3D>(entity).is_none());
+    assert!(world.get_component::<WorldTransform3D>(entity).is_none());
+    assert!(world.get_component::<Transform2D>(entity).is_none());
+    assert!(world.get_component::<WorldTransform2D>(entity).is_none());
     assert!(world.get_component::<RenderLayers>(entity).is_some());
 }
 
@@ -368,12 +368,12 @@ fn save_world_node_allows_multiple_roots() {
     let root_a = app.world.spawn();
     app.world.assign_id(root_a);
     app.world.add_component(root_a, NodeDimension::D3);
-    app.world.add_component(root_a, LocalTransform3D::default());
+    app.world.add_component(root_a, Transform3D::default());
 
     let root_b = app.world.spawn();
     app.world.assign_id(root_b);
     app.world.add_component(root_b, NodeDimension::D3);
-    app.world.add_component(root_b, LocalTransform3D::default());
+    app.world.add_component(root_b, Transform3D::default());
 
     let tree = save_world_node(&app.world, Uuid::new_v4(), "Two Root World", &[root_a, root_b]).unwrap();
 

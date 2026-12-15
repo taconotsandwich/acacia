@@ -19,7 +19,7 @@ pub(super) struct ActiveCameraSettings {
 pub(super) struct CameraRenderJob {
     pub(super) entity: Entity,
     pub(super) camera: Camera3D,
-    pub(super) transform: GlobalTransform3D,
+    pub(super) transform: WorldTransform3D,
     pub(super) settings: ActiveCameraSettings,
     pub(super) zone_query: Option<acacia_zone::ZoneQuery>,
     pub(super) zone_anchor: Option<Entity>,
@@ -135,7 +135,7 @@ pub(super) fn overlay_camera_settings(
 pub(super) fn active_camera_settings(world: &acacia_ecs::World) -> ActiveCameraSettings {
     let exclusive = ExclusiveCamera3D::of(world);
     let mut best: Option<(i32, ActiveCameraSettings)> = None;
-    world.query_each::<(Entity, &Camera3D, &GlobalTransform3D), Active, ()>(|(entity, camera, _)| {
+    world.query_each::<(Entity, &Camera3D, &WorldTransform3D), Active, ()>(|(entity, camera, _)| {
         if camera.render_type == CameraRenderType::Base
             && ExclusiveCamera3D::admits(exclusive.as_ref(), entity)
             && acacia_render::render_texture_asset::render_texture_ready::<Camera3D>(world, entity)
@@ -163,7 +163,7 @@ pub(super) fn camera_render_jobs(world: &acacia_ecs::World) -> Vec<CameraRenderJ
     let exclusive = ExclusiveCamera3D::of(world);
     let mut base_cameras = Vec::new();
     let mut overlay_cameras = Vec::new();
-    world.query_each::<(Entity, &Camera3D, &GlobalTransform3D), Active, ()>(|(entity, camera, transform)| {
+    world.query_each::<(Entity, &Camera3D, &WorldTransform3D), Active, ()>(|(entity, camera, transform)| {
         if !ExclusiveCamera3D::admits(exclusive.as_ref(), entity)
             || !acacia_render::render_texture_asset::render_texture_ready::<Camera3D>(world, entity)
         {

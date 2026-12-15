@@ -2,9 +2,9 @@
 use crate::target::TransformProperty;
 use acacia_core::ComponentTypeId;
 #[cfg(feature = "dimension-2d")]
-use acacia_ecs::transform2d::LocalTransform2D;
+use acacia_ecs::transform2d::Transform2D;
 #[cfg(feature = "dimension-3d")]
-use acacia_ecs::transform3d::LocalTransform3D;
+use acacia_ecs::transform3d::Transform3D;
 
 use super::ResolvedTarget;
 use crate::target::TargetBinding;
@@ -122,38 +122,38 @@ impl ResolvedTarget {
                 let (component, offset, bytes) = match property {
                     #[cfg(feature = "dimension-2d")]
                     LocalPosition2D | WorldPosition2D => (
-                        ComponentTypeId::of::<LocalTransform2D>(),
-                        core::mem::offset_of!(LocalTransform2D, position),
+                        ComponentTypeId::of::<Transform2D>(),
+                        core::mem::offset_of!(Transform2D, position),
                         8,
                     ),
                     #[cfg(feature = "dimension-2d")]
                     LocalRotation2D | WorldRotation2D => (
-                        ComponentTypeId::of::<LocalTransform2D>(),
-                        core::mem::offset_of!(LocalTransform2D, rotation),
+                        ComponentTypeId::of::<Transform2D>(),
+                        core::mem::offset_of!(Transform2D, rotation),
                         4,
                     ),
                     #[cfg(feature = "dimension-2d")]
                     LocalScale2D | WorldScale2D => (
-                        ComponentTypeId::of::<LocalTransform2D>(),
-                        core::mem::offset_of!(LocalTransform2D, scale),
+                        ComponentTypeId::of::<Transform2D>(),
+                        core::mem::offset_of!(Transform2D, scale),
                         8,
                     ),
                     #[cfg(feature = "dimension-3d")]
                     LocalPosition3D | WorldPosition3D => (
-                        ComponentTypeId::of::<LocalTransform3D>(),
-                        core::mem::offset_of!(LocalTransform3D, position),
+                        ComponentTypeId::of::<Transform3D>(),
+                        core::mem::offset_of!(Transform3D, position),
                         12,
                     ),
                     #[cfg(feature = "dimension-3d")]
                     LocalRotation3D | WorldRotation3D => (
-                        ComponentTypeId::of::<LocalTransform3D>(),
-                        core::mem::offset_of!(LocalTransform3D, rotation),
+                        ComponentTypeId::of::<Transform3D>(),
+                        core::mem::offset_of!(Transform3D, rotation),
                         16,
                     ),
                     #[cfg(feature = "dimension-3d")]
                     LocalScale3D | WorldScale3D => (
-                        ComponentTypeId::of::<LocalTransform3D>(),
-                        core::mem::offset_of!(LocalTransform3D, scale),
+                        ComponentTypeId::of::<Transform3D>(),
+                        core::mem::offset_of!(Transform3D, scale),
                         12,
                     ),
                     #[cfg(not(all(feature = "dimension-2d", feature = "dimension-3d")))]

@@ -40,13 +40,13 @@ fn quat_round_trip() {
 #[cfg(feature = "dimension-3d")]
 #[test]
 fn transform_round_trip() {
-    let t = acacia_ecs::transform3d::LocalTransform3D {
+    let t = acacia_ecs::transform3d::Transform3D {
         position: Vec3::new(1.0, 2.0, 3.0),
         rotation: Quat::from_xyzw(0.0, 0.0, 0.0, 1.0),
         scale: Vec3::new(1.0, 1.0, 1.0),
     };
     let ffi: FfiTransform3D = t.into();
-    let back: acacia_ecs::transform3d::LocalTransform3D = ffi.into();
+    let back: acacia_ecs::transform3d::Transform3D = ffi.into();
     assert_eq!(t.position, back.position);
     assert_eq!(t.scale, back.scale);
 }

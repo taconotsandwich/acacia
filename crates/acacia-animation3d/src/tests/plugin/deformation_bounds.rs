@@ -22,7 +22,7 @@ fn scheduled_morph_sync_precedes_visibility_even_when_culling_is_registered_firs
     app.add_plugin(AnimationPlugin3D);
     let camera = app.world.spawn();
     app.world.insert(camera, Camera3D::default());
-    app.world.insert(camera, GlobalTransform3D::identity());
+    app.world.insert(camera, WorldTransform3D::identity());
     let mesh = loaded(Mesh {
         vertex_format: MeshVertexAttributes::Position,
         positions: vec![[0.0; 3]; 3],
@@ -62,9 +62,9 @@ fn scheduled_morph_sync_precedes_visibility_even_when_culling_is_registered_firs
     );
     app.world.insert(
         entity,
-        GlobalTransform3D {
+        WorldTransform3D {
             position: Vec3::new(100.0, 0.0, 5.0),
-            ..GlobalTransform3D::identity()
+            ..WorldTransform3D::identity()
         },
     );
     app.schedule.run_frame(&mut app.world, FrameExecution::RenderOnly);

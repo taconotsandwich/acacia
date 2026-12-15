@@ -10,7 +10,7 @@ use acacia_ecs::hierarchy::Parent;
 use acacia_ecs::system::param::EventWriter;
 #[cfg(feature = "runtime-render")]
 use acacia_ecs::system::param::{Res, ResMut};
-use acacia_ecs::transform3d::{GlobalTransform3D, LocalTransform3D};
+use acacia_ecs::transform3d::{Transform3D, WorldTransform3D};
 #[cfg(feature = "runtime-render")]
 use acacia_gpu::{BufferStore, FrameUploadBatch, GpuDevice};
 use acacia_loader::AssetServer;
@@ -83,7 +83,7 @@ pub(super) type AnimationEvaluateItem<'a> = (
     &'a mut PoseOutput,
     &'a mut SkinningData,
     Option<&'a mut MorphWeights>,
-    Option<&'a GlobalTransform3D>,
+    Option<&'a WorldTransform3D>,
     Option<&'a mut RootMotionDelta>,
     Option<&'a crate::ragdoll::RagdollMapping>,
     Option<&'a mut AnimatorDebug3D>,
@@ -107,10 +107,9 @@ pub(super) type AnimationParentItem<'a> = (Entity, &'a Parent);
 #[cfg(any(test, feature = "runtime-render"))]
 pub(super) type AnimationTargetLookupItem<'a> = (Entity, &'a TransformAnimationTarget3D);
 #[cfg(any(test, feature = "runtime-render"))]
-pub(super) type AnimationLocalTransformLookupItem<'a> = (Entity, &'a LocalTransform3D);
+pub(super) type AnimationLocalTransformLookupItem<'a> = (Entity, &'a Transform3D);
 #[cfg(feature = "runtime-render")]
-pub(super) type TransformAnimationTargetApplyItem<'a> =
-    (Entity, &'a TransformAnimationTarget3D, &'a mut LocalTransform3D);
+pub(super) type TransformAnimationTargetApplyItem<'a> = (Entity, &'a TransformAnimationTarget3D, &'a mut Transform3D);
 
 #[derive(Default)]
 pub struct AnimationControllerOutputCache {
@@ -129,7 +128,7 @@ pub struct AnimationControllerOutputCache {
     #[cfg(any(test, feature = "runtime-render"))]
     pub(super) targets: HashMap<Entity, TransformAnimationTarget3D>,
     #[cfg(any(test, feature = "runtime-render"))]
-    pub(super) local_transforms: HashMap<Entity, LocalTransform3D>,
+    pub(super) local_transforms: HashMap<Entity, Transform3D>,
 }
 
 impl acacia_core::Resource for AnimationControllerOutputCache {}
@@ -186,8 +185,8 @@ pub(super) type RootMotionApplyItem<'a> = (
     Entity,
     &'a Animator3D,
     &'a mut RootMotionDelta,
-    Option<&'a mut LocalTransform3D>,
-    Option<&'a mut GlobalTransform3D>,
+    Option<&'a mut Transform3D>,
+    Option<&'a mut WorldTransform3D>,
     Option<&'a crate::ragdoll::RagdollControl>,
 );
 
@@ -207,25 +206,25 @@ pub(super) type MorphTargetSyncItem<'a> = (
 #[cfg(feature = "runtime-render")]
 pub(super) type SocketTransformItem<'a> = (
     Entity,
-    Option<&'a LocalTransform3D>,
-    Option<&'a GlobalTransform3D>,
+    Option<&'a Transform3D>,
+    Option<&'a WorldTransform3D>,
     Option<&'a Parent>,
     Option<&'a SocketAttachment>,
 );
 #[cfg(feature = "runtime-render")]
-pub(super) type SocketUpdateItem<'a> = (Entity, &'a SocketAttachment, &'a mut GlobalTransform3D);
+pub(super) type SocketUpdateItem<'a> = (Entity, &'a SocketAttachment, &'a mut WorldTransform3D);
 pub(super) type TransformPropagateItem<'a> = (
     Entity,
-    Option<&'a LocalTransform3D>,
-    Option<&'a mut GlobalTransform3D>,
+    Option<&'a Transform3D>,
+    Option<&'a mut WorldTransform3D>,
     Option<&'a Parent>,
     Option<&'a SocketAttachment>,
 );
 
 #[derive(Clone, Copy)]
 pub(super) struct TransformSnapshot {
-    pub(super) local: Option<LocalTransform3D>,
-    pub(super) global: Option<GlobalTransform3D>,
+    pub(super) local: Option<Transform3D>,
+    pub(super) global: Option<WorldTransform3D>,
     pub(super) parent: Option<Entity>,
     pub(super) global_override: bool,
 }
@@ -240,8 +239,8 @@ pub(super) struct SocketSourceSnapshot {
 #[cfg(feature = "runtime-render")]
 #[derive(Clone)]
 pub(super) struct SocketSourceTransformSnapshot {
-    pub(super) local: Option<LocalTransform3D>,
-    pub(super) global: Option<GlobalTransform3D>,
+    pub(super) local: Option<Transform3D>,
+    pub(super) global: Option<WorldTransform3D>,
     pub(super) parent: Option<Entity>,
     pub(super) socket: Option<SocketAttachment>,
 }

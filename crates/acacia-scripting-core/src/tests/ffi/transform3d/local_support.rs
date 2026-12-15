@@ -7,18 +7,18 @@ use acacia_ecs::world::World;
 use glam::{Quat, Vec3};
 
 /// Reset all thread-local dispatch state and build a world with a single
-/// entity that owns an identity `LocalTransform3D`.
+/// entity that owns an identity `Transform3D`.
 fn setup() -> (World, FfiEntity) {
     exit_deferred();
     let _ = take_commands();
     end_script_overlay();
 
     let mut world = World::new();
-    world.register_component::<LocalTransform3D>("LocalTransform3D");
+    world.register_component::<Transform3D>("Transform3D");
     let entity = world.spawn();
     world.add_component(
         entity,
-        LocalTransform3D {
+        Transform3D {
             position: Vec3::new(0.0, 0.0, 0.0),
             rotation: Quat::from_rotation_z(1.0),
             scale: Vec3::new(2.0, 3.0, 4.0),
@@ -29,7 +29,7 @@ fn setup() -> (World, FfiEntity) {
 
 fn get_position(entity: FfiEntity) -> FfiVec3 {
     let mut out = FfiVec3::from(Vec3::NAN);
-    let status = acacia_entity_get_position_3d(entity, Out::from(&mut out));
+    let status = acacia_transform3d_get_position(entity, Out::from(&mut out));
     assert_eq!(status, StatusCode::Ok);
     out
 }
@@ -40,14 +40,14 @@ fn get_transform(entity: FfiEntity) -> FfiTransform3D {
         rotation: Quat::NAN.into(),
         scale: Vec3::NAN.into(),
     };
-    let status = acacia_entity_get_transform_3d(entity, Out::from(&mut out));
+    let status = acacia_transform3d_get(entity, Out::from(&mut out));
     assert_eq!(status, StatusCode::Ok);
     out
 }
 
 fn set_position(entity: FfiEntity, x: f32, y: f32, z: f32) {
     let pos = FfiVec3 { x, y, z };
-    let status = acacia_entity_set_position_3d(entity, Some(&pos));
+    let status = acacia_transform3d_set_position(entity, Some(&pos));
     assert_eq!(status, StatusCode::Ok);
 }
 

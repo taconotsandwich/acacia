@@ -23,7 +23,7 @@ pub type EmitParams3D = EmitParams<Vec3>;
 
 pub(crate) fn node_pose_3d(world: &acacia_ecs::world::World, entity: acacia_ecs::Entity) -> (Vec3, Quat) {
     world
-        .get_component::<acacia_ecs::GlobalTransform3D>(entity)
+        .get_component::<acacia_ecs::WorldTransform3D>(entity)
         .map_or((Vec3::ZERO, Quat::IDENTITY), |transform| {
             (transform.position, transform.rotation)
         })

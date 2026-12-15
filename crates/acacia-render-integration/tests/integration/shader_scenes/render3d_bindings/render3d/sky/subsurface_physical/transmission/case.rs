@@ -1,5 +1,5 @@
 use acacia_app::App;
-use acacia_ecs::GlobalTransform3D;
+use acacia_ecs::WorldTransform3D;
 use acacia_image::{ImageFormat, Texture};
 use acacia_light3d::{DirectionalLight3D, DiscLight, PointLight3D, RectLight, SpotLight3D};
 use acacia_material::{DiffusionProfile, MaterialStore, PbrMaterial, SubsurfaceFeature};
@@ -178,7 +178,7 @@ pub(super) fn setup(app: &mut App, state: State, case: Case) {
     };
     app.world.add_component(
         entity,
-        GlobalTransform3D {
+        WorldTransform3D {
             position: case.position(state).as_vec3(),
             rotation,
             ..Default::default()

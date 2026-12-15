@@ -14,8 +14,8 @@ fn default_camera() -> Camera3D {
     }
 }
 
-fn identity_transform() -> GlobalTransform3D {
-    GlobalTransform3D::identity()
+fn identity_transform() -> WorldTransform3D {
+    WorldTransform3D::identity()
 }
 
 #[test]

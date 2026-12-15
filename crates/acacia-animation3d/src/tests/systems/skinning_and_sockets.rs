@@ -6,7 +6,7 @@ fn skinning_matrices_are_rebased_out_of_animated_mesh_ancestor_space() {
     world.register_component::<SkeletonRef>("SkeletonRef");
     world.register_component::<SkinRef>("SkinRef");
     world.register_component::<TransformAnimationTarget3D>("TransformAnimationTarget3D");
-    world.register_component::<LocalTransform3D>("LocalTransform3D");
+    world.register_component::<Transform3D>("Transform3D");
     world.register_component::<Parent>("Parent");
     world.register_component::<MorphWeights>("MorphWeights");
     world.register_component::<MorphTargetRef>("MorphTargetRef");
@@ -51,13 +51,13 @@ fn skinning_matrices_are_rebased_out_of_animated_mesh_ancestor_space() {
             import_scale: 2.0,
         },
     );
-    world.add_component(animated_ancestor, LocalTransform3D::identity());
+    world.add_component(animated_ancestor, Transform3D::identity());
 
     let mesh = world.spawn();
     world.add_component(mesh, Parent(animated_ancestor));
     world.add_component(
         mesh,
-        LocalTransform3D {
+        Transform3D {
             position: Vec3::new(0.0, 0.0, 3.0),
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,
@@ -86,11 +86,11 @@ fn skinning_matrices_are_rebased_out_of_animated_mesh_ancestor_space() {
 
     let ancestor_model = local_transform_to_mat4(
         *world
-            .get_component::<LocalTransform3D>(animated_ancestor)
+            .get_component::<Transform3D>(animated_ancestor)
             .unwrap(),
     );
     let mesh_local =
-        local_transform_to_mat4(*world.get_component::<LocalTransform3D>(mesh).unwrap());
+        local_transform_to_mat4(*world.get_component::<Transform3D>(mesh).unwrap());
     let copied_skin_matrix = world.get_component::<SkinningData>(mesh).unwrap().matrices[0];
     let draw_result = ancestor_model * mesh_local * copied_skin_matrix;
 
@@ -216,8 +216,8 @@ fn test_update_socket_attachments_writes_bone_global_transform() {
     world.register_component::<SkeletonRef>("SkeletonRef");
     world.register_component::<PoseOutput>("PoseOutput");
     world.register_component::<SocketAttachment>("SocketAttachment");
-    world.register_component::<LocalTransform3D>("LocalTransform3D");
-    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    world.register_component::<Transform3D>("Transform3D");
+    world.register_component::<WorldTransform3D>("WorldTransform3D");
     world.register_component::<Parent>("Parent");
     world.insert_resource(SocketAttachmentCache::default());
 
@@ -249,7 +249,7 @@ fn test_update_socket_attachments_writes_bone_global_transform() {
     );
     world.add_component(
         skeleton_entity,
-        LocalTransform3D {
+        Transform3D {
             position: Vec3::new(12.0, 0.0, 0.0),
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,
@@ -257,7 +257,7 @@ fn test_update_socket_attachments_writes_bone_global_transform() {
     );
     world.add_component(
         skeleton_entity,
-        GlobalTransform3D {
+        WorldTransform3D {
             position: Vec3::new(10.0, 0.0, 0.0),
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,
@@ -277,18 +277,18 @@ fn test_update_socket_attachments_writes_bone_global_transform() {
             },
         },
     );
-    world.add_component(socket_entity, GlobalTransform3D::identity());
+    world.add_component(socket_entity, WorldTransform3D::identity());
 
     let child_entity = world.spawn();
     world.add_component(
         child_entity,
-        LocalTransform3D {
+        Transform3D {
             position: Vec3::new(0.0, 0.0, 4.0),
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,
         },
     );
-    world.add_component(child_entity, GlobalTransform3D::identity());
+    world.add_component(child_entity, WorldTransform3D::identity());
     world.add_component(child_entity, Parent(socket_entity));
 
     let mut collect_sources = collect_socket_attachment_sources.into_system();
@@ -304,14 +304,14 @@ fn test_update_socket_attachments_writes_bone_global_transform() {
     propagate.run(&mut world);
 
     let global = world
-        .get_component::<GlobalTransform3D>(socket_entity)
+        .get_component::<WorldTransform3D>(socket_entity)
         .expect("socket global transform should be written");
     assert!((global.position.x - 13.0).abs() < 1e-5);
     assert!((global.position.y - 2.0).abs() < 1e-5);
     assert!((global.position.z - 3.0).abs() < 1e-5);
 
     let child_global = world
-        .get_component::<GlobalTransform3D>(child_entity)
+        .get_component::<WorldTransform3D>(child_entity)
         .expect("socket child global transform should be propagated");
     assert!((child_global.position.x - 13.0).abs() < 1e-5);
     assert!((child_global.position.y - 2.0).abs() < 1e-5);
@@ -324,8 +324,8 @@ fn test_update_socket_attachments_resolves_chained_socket_sources() {
     world.register_component::<SkeletonRef>("SkeletonRef");
     world.register_component::<PoseOutput>("PoseOutput");
     world.register_component::<SocketAttachment>("SocketAttachment");
-    world.register_component::<LocalTransform3D>("LocalTransform3D");
-    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    world.register_component::<Transform3D>("Transform3D");
+    world.register_component::<WorldTransform3D>("WorldTransform3D");
     world.register_component::<Parent>("Parent");
     world.insert_resource(SocketAttachmentCache::default());
 
@@ -349,13 +349,13 @@ fn test_update_socket_attachments_resolves_chained_socket_sources() {
     );
     world.add_component(
         character,
-        LocalTransform3D {
+        Transform3D {
             position: Vec3::new(10.0, 0.0, 0.0),
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,
         },
     );
-    world.add_component(character, GlobalTransform3D::identity());
+    world.add_component(character, WorldTransform3D::identity());
 
     let weapon_skeleton = make_test_skeleton(1);
     let weapon = world.spawn();
@@ -387,7 +387,7 @@ fn test_update_socket_attachments_resolves_chained_socket_sources() {
             },
         },
     );
-    world.add_component(weapon, GlobalTransform3D::identity());
+    world.add_component(weapon, WorldTransform3D::identity());
 
     let muzzle = world.spawn();
     world.add_component(
@@ -402,7 +402,7 @@ fn test_update_socket_attachments_resolves_chained_socket_sources() {
             },
         },
     );
-    world.add_component(muzzle, GlobalTransform3D::identity());
+    world.add_component(muzzle, WorldTransform3D::identity());
 
     let mut collect_sources = collect_socket_attachment_sources.into_system();
     collect_sources.initialize(&mut world);
@@ -413,14 +413,14 @@ fn test_update_socket_attachments_resolves_chained_socket_sources() {
     update_sockets.run(&mut world);
 
     let weapon_global = world
-        .get_component::<GlobalTransform3D>(weapon)
+        .get_component::<WorldTransform3D>(weapon)
         .expect("weapon socket global should be written");
     assert!((weapon_global.position.x - 11.0).abs() < 1e-5);
     assert!(weapon_global.position.y.abs() < 1e-5);
     assert!((weapon_global.position.z - 3.0).abs() < 1e-5);
 
     let muzzle_global = world
-        .get_component::<GlobalTransform3D>(muzzle)
+        .get_component::<WorldTransform3D>(muzzle)
         .expect("muzzle socket global should be written");
     assert!((muzzle_global.position.x - 11.0).abs() < 1e-5);
     assert!((muzzle_global.position.y - 2.0).abs() < 1e-5);

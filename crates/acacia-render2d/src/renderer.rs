@@ -1,7 +1,7 @@
 //! `SpriteRenderer` component, `PivotMode` enum, and `SpriteRendererFlags`
 //! newtype.
 //!
-//! Compose with `LocalTransform2D` / `GlobalTransform2D` for placement and
+//! Compose with `Transform2D` / `WorldTransform2D` for placement and
 //! with an optional effective-sprite override (see
 //! [`crate::effective_sprite`]) such as `acacia-animation2d`'s `Animator2D`
 //! for frame-based playback.
@@ -61,7 +61,7 @@ pub enum PivotMode {
 
 /// Per-entity sprite renderer.
 ///
-/// Compose with `GlobalTransform2D` for placement. Optionally compose with a
+/// Compose with `WorldTransform2D` for placement. Optionally compose with a
 /// component that registers an effective-sprite override — `Animator2D` in
 /// `acacia-animation2d` — whose resolved sprite replaces `self.sprite` at
 /// collect time without mutating this component.

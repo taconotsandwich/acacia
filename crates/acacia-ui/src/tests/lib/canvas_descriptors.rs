@@ -203,7 +203,7 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
     app.world.add_component(placement, NodeDimension::D2);
     app.world.add_component(
         placement,
-        acacia_ecs::transform2d::LocalTransform2D::default(),
+        acacia_ecs::transform2d::Transform2D::default(),
     );
     app.world.add_component(
         entity,
@@ -279,7 +279,7 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
     assert!(
         loaded_app
             .world
-            .get_component::<acacia_ecs::transform2d::LocalTransform2D>(placement)
+            .get_component::<acacia_ecs::transform2d::Transform2D>(placement)
             .is_some()
     );
     assert_eq!(canvas.reference_resolution, [960.0, 448.0]);

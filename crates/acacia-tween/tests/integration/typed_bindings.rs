@@ -262,19 +262,19 @@ fn overlapping_registered_field_offsets_enforce_conflict_policy() {
 #[cfg(feature = "dimension-3d")]
 #[test]
 fn registered_native_fields_conflict_with_transform_adapters_by_actual_range() {
-    use acacia_ecs::transform3d::LocalTransform3D;
+    use acacia_ecs::transform3d::Transform3D;
     let mut world = World::new();
-    world.register_component::<LocalTransform3D>("Transform");
-    let binding = TweenBinding::register_native::<LocalTransform3D>(
+    world.register_component::<Transform3D>("Transform");
+    let binding = TweenBinding::register_native::<Transform3D>(
         &mut world,
         "position",
-        offset_of!(LocalTransform3D, position) as u32,
+        offset_of!(Transform3D, position) as u32,
         |t| t.position,
         |t, v| t.position = v,
     )
     .unwrap();
     let e = world.spawn();
-    world.add_component(e, LocalTransform3D::default());
+    world.add_component(e, Transform3D::default());
     let old = Tween::position(&mut world, e, Vec3::ONE, 1., TweenSettings::default()).unwrap();
     Tween::to(
         &mut world,
@@ -287,8 +287,5 @@ fn registered_native_fields_conflict_with_transform_adapters_by_actual_range() {
     runtime::advance(&mut world, 0., TweenClock::GAME, TweenUpdatePhase::Update).unwrap();
     assert_eq!(reported_outcome(&mut world, &old), TweenOutcome::Replaced);
     tick(&mut world);
-    assert_eq!(
-        world.get_component::<LocalTransform3D>(e).unwrap().position,
-        Vec3::splat(2.)
-    );
+    assert_eq!(world.get_component::<Transform3D>(e).unwrap().position, Vec3::splat(2.));
 }

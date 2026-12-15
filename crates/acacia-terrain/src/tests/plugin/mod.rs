@@ -15,7 +15,7 @@ fn make_app() -> App {
     // but we don't depend on it here.
     app.world.register_component::<Children>("Children");
     app.world.register_component::<Parent>("Parent");
-    app.world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    app.world.register_component::<WorldTransform3D>("WorldTransform3D");
     app
 }
 
@@ -50,7 +50,7 @@ fn spawn_source(app: &mut App, position: Vec3, enabled: bool) {
         .set_component_enabled::<TerrainStreamingSource>(entity, enabled);
     app.world.add_component(
         entity,
-        GlobalTransform3D {
+        WorldTransform3D {
             position,
             rotation: glam::Quat::IDENTITY,
             scale: Vec3::ONE,

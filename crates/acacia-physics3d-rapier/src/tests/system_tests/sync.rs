@@ -4,13 +4,13 @@ use rapier3d::prelude::*;
 
 use crate::backend::RapierBackend3D;
 use crate::backend::builders::{build_rapier_body, build_rapier_collider};
-use acacia_ecs::{CollisionFilter, GlobalTransform3D};
+use acacia_ecs::{CollisionFilter, WorldTransform3D};
 use acacia_physics_rapier::dim3::body_type_to_rapier;
 use acacia_physics3d::queries::PhysicsQueryFilter3D;
 use acacia_physics3d::{Collider3D as EcsCollider, ColliderProps3D, PhysicsBackend3D, PhysicsConfig3D, Rigidbody3D};
 
-fn make_transform(pos: Vec3) -> GlobalTransform3D {
-    GlobalTransform3D {
+fn make_transform(pos: Vec3) -> WorldTransform3D {
+    WorldTransform3D {
         position: pos,
         rotation: Quat::IDENTITY,
         scale: Vec3::ONE,

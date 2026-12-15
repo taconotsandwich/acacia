@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use acacia_app::{App, DefaultPlugins, FrameExecution, Time};
 use acacia_core::{AssetId, MaterialPipelineKind};
-use acacia_ecs::GlobalTransform3D;
+use acacia_ecs::WorldTransform3D;
 use acacia_environment::{Atmosphere, EnvironmentPlugin};
 use acacia_gpu::{GpuDevice, TextureStore};
 use acacia_light3d::{AtmosphereLight, DirectionalLight3D};
@@ -82,7 +82,7 @@ impl SurfaceRenderer {
         app.add_plugin(acacia_material::LitPlugin);
         app.add_plugin(acacia_material::PbrPlugin);
         app.add_plugin(EnvironmentPlugin);
-        app.world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+        app.world.register_component::<WorldTransform3D>("WorldTransform3D");
         app.world.register_component::<DirectionalLight3D>("DirectionalLight3D");
         let target = FrameTargetDescriptor::game_view(SIZE, SIZE)
             .with_debug_readback()
@@ -160,7 +160,7 @@ impl SurfaceRenderer {
         );
         app.world.add_component(
             entity,
-            GlobalTransform3D {
+            WorldTransform3D {
                 rotation: Quat::from_rotation_arc(Vec3::Z, -sun),
                 ..Default::default()
             },
@@ -180,7 +180,7 @@ impl SurfaceRenderer {
         );
         app.world.add_component(
             camera,
-            GlobalTransform3D {
+            WorldTransform3D {
                 position: Vec3::new(0.0, scene.altitude, 0.0),
                 ..Default::default()
             },
@@ -261,7 +261,7 @@ impl SurfaceRenderer {
         );
         app.world.add_component(
             cube,
-            GlobalTransform3D {
+            WorldTransform3D {
                 position: Vec3::new(0.0, scene.altitude, 4.0),
                 scale: Vec3::splat(2.0),
                 ..Default::default()

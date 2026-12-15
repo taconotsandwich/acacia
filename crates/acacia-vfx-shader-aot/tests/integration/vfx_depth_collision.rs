@@ -1,7 +1,7 @@
 use acacia_app::{App, FrameExecution, Time};
 use acacia_binary::binary_value::encode;
 use acacia_core::{AssetId, AssetRef, Entity};
-use acacia_ecs::{GlobalTransform3D, RenderLayers};
+use acacia_ecs::{RenderLayers, WorldTransform3D};
 use acacia_gpu::GpuDevice;
 use acacia_loader::AssetServer;
 use acacia_material::{MaterialStore, PbrMaterial};
@@ -65,7 +65,7 @@ fn fixture(gpu: &GpuDevice, bounce: f32, dampen: f32) -> (App, Entity) {
     );
     app.world.add_component(
         surface,
-        GlobalTransform3D {
+        WorldTransform3D {
             position: Vec3::new(0.0, 0.0, SURFACE_Z + 0.5),
             scale: Vec3::new(10.0, 10.0, 1.0),
             ..Default::default()
@@ -93,7 +93,7 @@ fn fixture(gpu: &GpuDevice, bounce: f32, dampen: f32) -> (App, Entity) {
     app.world.add_component(emitter, particles);
     // Read simulation storage without drawing the emitter into the surface.
     app.world.add_component(emitter, RenderLayers(2));
-    app.world.add_component(emitter, GlobalTransform3D::default());
+    app.world.add_component(emitter, WorldTransform3D::default());
     (app, emitter)
 }
 

@@ -24,7 +24,7 @@ fn add_caster(app: &mut acacia_app::App, kind: Caster) {
     }
     if matches!(kind, Caster::Authored) {
         let entity = super::super::super::target_settings::project_material_box(app);
-        *app.world.get_component_mut::<GlobalTransform3D>(entity).unwrap() = GlobalTransform3D {
+        *app.world.get_component_mut::<WorldTransform3D>(entity).unwrap() = WorldTransform3D {
             position,
             scale: Vec3::splat(4.0),
             ..Default::default()
@@ -57,7 +57,7 @@ fn add_caster(app: &mut acacia_app::App, kind: Caster) {
     let id = MaterialId(AssetId::new());
     app.world.resource_mut::<MaterialStore>().insert(id, material);
     let entity = app.world.spawn();
-    let transform = GlobalTransform3D {
+    let transform = WorldTransform3D {
         position,
         scale: Vec3::splat(4.0),
         ..Default::default()
@@ -122,7 +122,7 @@ fn secondary_shadow_pixel(
         .unwrap()
         .exposure
         .ev100 = 0.0;
-    *app.world.get_component_mut::<GlobalTransform3D>(secondary).unwrap() = GlobalTransform3D {
+    *app.world.get_component_mut::<WorldTransform3D>(secondary).unwrap() = WorldTransform3D {
         position: FACE + 120.0 * Vec3::Z,
         rotation: Quat::from_rotation_y(PI),
         scale: Vec3::ONE,
@@ -145,7 +145,7 @@ fn secondary_shadow_pixel(
     );
     app.world.add_component(
         primary,
-        GlobalTransform3D {
+        WorldTransform3D {
             position: Vec3::splat(1000.0),
             ..Default::default()
         },
@@ -216,7 +216,7 @@ fn directional_shadows_include_casters_behind_the_camera() {
     };
     for layered in [false, true] {
         let (mut app, target, camera, _) = world_space_app(&gpu, 1, white(), NO_EXTRA);
-        *app.world.get_component_mut::<GlobalTransform3D>(camera).unwrap() = GlobalTransform3D {
+        *app.world.get_component_mut::<WorldTransform3D>(camera).unwrap() = WorldTransform3D {
             position: FACE + 4.0 * Vec3::Z,
             rotation: Quat::from_rotation_y(PI),
             scale: Vec3::ONE,
@@ -238,7 +238,7 @@ fn directional_shadows_include_casters_behind_the_camera() {
         );
         let mut caster = None;
         app.world
-            .query_each::<(acacia_core::Entity, &GlobalTransform3D, &MeshRenderer3D), acacia_ecs::Active, ()>(
+            .query_each::<(acacia_core::Entity, &WorldTransform3D, &MeshRenderer3D), acacia_ecs::Active, ()>(
                 |(entity, transform, _)| {
                     if transform.position.z > FACE.z + 10.0 {
                         caster = Some(entity);

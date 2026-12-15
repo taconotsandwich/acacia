@@ -201,8 +201,8 @@ pub fn build_project_component_manifest(project_root: &std::path::Path) -> Resul
 
 pub fn component_package_id(component_name: &str) -> &'static str {
     match component_name {
-        "LocalTransform2D" | "GlobalTransform2D" => "acacia-rendering2d",
-        "LocalTransform3D" | "GlobalTransform3D" => "acacia-rendering3d",
+        "Transform2D" | "WorldTransform2D" => "acacia-rendering2d",
+        "Transform3D" | "WorldTransform3D" => "acacia-rendering3d",
 
         "Camera2D" | "SpriteRenderer" | "YSort" | "IsometricSort" | "ParallaxLayer" => "acacia-rendering2d",
         "Animator2D" => "acacia-animation2d",

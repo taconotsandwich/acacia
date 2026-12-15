@@ -1,13 +1,13 @@
 //! Backend → ECS writeback. Mirrors `physics_writeback` in
 //! crates/acacia-physics3d/src/systems/writeback.rs — writes BOTH
-//! `GlobalTransform2D` (so next sync sees the latest position) AND
-//! `LocalTransform2D` (so propagation renders consistently), plus the
+//! `WorldTransform2D` (so next sync sees the latest position) AND
+//! `Transform2D` (so propagation renders consistently), plus the
 //! `PrevGlobalTransform2D` shadow (inserted lazily via Commands if absent).
 
 use acacia_core::{BodyType, Entity, Resource};
 use acacia_ecs::hierarchy::Parent;
 use acacia_ecs::system::param::{Query, Res, ResMut};
-use acacia_ecs::{Active, Commands, GlobalTransform2D, LocalTransform2D, Mut, World};
+use acacia_ecs::{Active, Commands, Mut, Transform2D, World, WorldTransform2D};
 use acacia_physics_core::inspection::{PhysicsDimension, PhysicsInspectionState, PhysicsPhase, PhysicsPhaseGuard};
 use glam::Vec2;
 
@@ -17,7 +17,7 @@ use crate::resources::{PhysicsParentTransformCache2D, PhysicsWorld2D, PhysicsWor
 /// One entity's writeback payload: its post-step global / local transforms plus
 /// the previous-global shadow. `pub` so the backend crate's live-world tests can
 /// drive `collect_writeback_data_into`.
-pub type WritebackSnapshot2D = (Entity, GlobalTransform2D, LocalTransform2D, PrevGlobalTransform2D);
+pub type WritebackSnapshot2D = (Entity, WorldTransform2D, Transform2D, PrevGlobalTransform2D);
 
 /// Reusable scratch buffer for the exclusive writeback path. `pub` so the
 /// backend crate's live-world tests can exercise capacity reuse.
@@ -34,8 +34,8 @@ type WritebackQuery<'w> = Query<
     (
         Entity,
         &'static Rigidbody2D,
-        Mut<LocalTransform2D>,
-        Mut<GlobalTransform2D>,
+        Mut<Transform2D>,
+        Mut<WorldTransform2D>,
         Option<&'static mut PrevGlobalTransform2D>,
         Option<&'static Parent>,
     ),
@@ -65,7 +65,7 @@ pub fn physics_writeback_2d(
         let prev_rot = global_transform.rotation;
         let prev_scale = global_transform.scale;
 
-        // LocalTransform2D is parent-relative whenever the entity has an ECS
+        // Transform2D is parent-relative whenever the entity has an ECS
         // parent. Prefer the parent rapier body when available, otherwise
         // use the transform snapshot captured before writeback.
         let parent = maybe_parent.map(|parent| parent.0);
@@ -88,7 +88,7 @@ pub fn physics_writeback_2d(
             [transform.position.x, transform.position.y, transform.rotation],
             [local_pos.x, local_pos.y, local_rot],
         ) {
-            // Update GlobalTransform2D so the next FixedUpdate's sync reads
+            // Update WorldTransform2D so the next FixedUpdate's sync reads
             // the current rapier-driven position.
             global_transform.position = world_pos;
             global_transform.rotation = world_angle;
@@ -100,7 +100,7 @@ pub fn physics_writeback_2d(
 }
 
 pub fn cache_parent_transforms_2d(
-    globals: Query<(Entity, &'static GlobalTransform2D), Active>,
+    globals: Query<(Entity, &'static WorldTransform2D), Active>,
     mut cache: ResMut<PhysicsParentTransformCache2D>,
 ) {
     cache.clear();
@@ -119,7 +119,7 @@ fn local_from_parent_pose(parent_pos: Vec2, parent_rot: f32, world_pos: Vec2, wo
     )
 }
 
-fn local_from_parent_global(parent: &GlobalTransform2D, world_pos: Vec2, world_angle: f32) -> (Vec2, f32) {
+fn local_from_parent_global(parent: &WorldTransform2D, world_pos: Vec2, world_angle: f32) -> (Vec2, f32) {
     (
         parent.affine().inverse().transform_point2(world_pos),
         world_angle - parent.rotation,
@@ -177,10 +177,10 @@ pub fn collect_writeback_data_into(world: &World, out: &mut Vec<WritebackSnapsho
         };
 
         let prev_gt = world
-            .get_component::<GlobalTransform2D>(entity)
+            .get_component::<WorldTransform2D>(entity)
             .map(|transform| *transform)
-            .unwrap_or(GlobalTransform2D::identity());
-        let new_global = GlobalTransform2D {
+            .unwrap_or(WorldTransform2D::identity());
+        let new_global = WorldTransform2D {
             position: world_pos,
             rotation: world_angle,
             scale: prev_gt.scale,
@@ -190,25 +190,25 @@ pub fn collect_writeback_data_into(world: &World, out: &mut Vec<WritebackSnapsho
         let new_local = if let Some(pe) = parent_entity {
             if let Some((parent_pos, parent_rot)) = w.body_pose(pe) {
                 let (position, rotation) = local_from_parent_pose(parent_pos, parent_rot, world_pos, world_angle);
-                LocalTransform2D {
+                Transform2D {
                     position,
                     rotation,
                     scale: prev_gt.scale,
                 }
             } else {
                 match world
-                    .get_component::<GlobalTransform2D>(pe)
+                    .get_component::<WorldTransform2D>(pe)
                     .filter(|_| world.is_active_in_hierarchy(pe))
                 {
                     Some(parent_global) => {
                         let (position, rotation) = local_from_parent_global(&parent_global, world_pos, world_angle);
-                        LocalTransform2D {
+                        Transform2D {
                             position,
                             rotation,
                             scale: prev_gt.scale,
                         }
                     }
-                    _ => LocalTransform2D {
+                    _ => Transform2D {
                         position: world_pos,
                         rotation: world_angle,
                         scale: prev_gt.scale,
@@ -216,7 +216,7 @@ pub fn collect_writeback_data_into(world: &World, out: &mut Vec<WritebackSnapsho
                 }
             }
         } else {
-            LocalTransform2D {
+            Transform2D {
                 position: world_pos,
                 rotation: world_angle,
                 scale: prev_gt.scale,

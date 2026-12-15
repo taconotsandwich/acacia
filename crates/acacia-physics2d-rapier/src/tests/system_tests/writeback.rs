@@ -5,7 +5,7 @@
 
 use std::sync::Arc;
 
-use acacia_ecs::{GlobalTransform2D, LocalTransform2D, World};
+use acacia_ecs::{Transform2D, World, WorldTransform2D};
 use glam::Vec2;
 
 use acacia_physics2d::components::{PrevGlobalTransform2D, Rigidbody2D};
@@ -18,8 +18,8 @@ use crate::backend::RapierBackend2D;
 fn writeback_scratch_reuses_snapshot_capacity() {
     let mut world = World::new();
     world.register_component::<Rigidbody2D>("Rigidbody2D");
-    world.register_component::<GlobalTransform2D>("GlobalTransform2D");
-    world.register_component::<LocalTransform2D>("LocalTransform2D");
+    world.register_component::<WorldTransform2D>("WorldTransform2D");
+    world.register_component::<Transform2D>("Transform2D");
     world.register_component::<PrevGlobalTransform2D>("PrevGlobalTransform2D");
     world.insert_resource(PhysicsWorlds2D::from_backend_factory(
         Arc::new(|_gravity: Vec2| -> Box<dyn PhysicsBackend2D> { Box::new(RapierBackend2D::new()) }),
@@ -29,8 +29,8 @@ fn writeback_scratch_reuses_snapshot_capacity() {
     let entity = world.spawn();
     let rb = Rigidbody2D::default();
     world.add_component(entity, rb);
-    world.add_component(entity, GlobalTransform2D::identity());
-    world.add_component(entity, LocalTransform2D::identity());
+    world.add_component(entity, WorldTransform2D::identity());
+    world.add_component(entity, Transform2D::identity());
 
     let worlds = world.resource_mut::<PhysicsWorlds2D>();
     worlds
@@ -55,8 +55,8 @@ fn writeback_scratch_reuses_snapshot_capacity() {
 fn writeback_skips_a_disabled_body() {
     let mut world = World::new();
     world.register_component::<Rigidbody2D>("Rigidbody2D");
-    world.register_component::<GlobalTransform2D>("GlobalTransform2D");
-    world.register_component::<LocalTransform2D>("LocalTransform2D");
+    world.register_component::<WorldTransform2D>("WorldTransform2D");
+    world.register_component::<Transform2D>("Transform2D");
     world.register_component::<PrevGlobalTransform2D>("PrevGlobalTransform2D");
     world.insert_resource(PhysicsWorlds2D::from_backend_factory(
         Arc::new(|_gravity: Vec2| -> Box<dyn PhysicsBackend2D> { Box::new(RapierBackend2D::new()) }),
@@ -67,8 +67,8 @@ fn writeback_skips_a_disabled_body() {
     let spawn = |world: &mut World| {
         let entity = world.spawn();
         world.add_component(entity, rb);
-        world.add_component(entity, GlobalTransform2D::identity());
-        world.add_component(entity, LocalTransform2D::identity());
+        world.add_component(entity, WorldTransform2D::identity());
+        world.add_component(entity, Transform2D::identity());
         world
             .resource_mut::<PhysicsWorlds2D>()
             .get_or_default(rb.world)

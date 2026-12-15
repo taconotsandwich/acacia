@@ -6,12 +6,12 @@ use smallvec::SmallVec;
 use crate::hierarchy::{Children, Parent};
 use crate::world::World;
 
-use super::{GlobalTransform3D, LocalTransform3D, combine};
+use super::{Transform3D, WorldTransform3D, combine};
 
 fn setup_world() -> World {
     let mut world = World::new();
-    world.register_component::<LocalTransform3D>("LocalTransform3D");
-    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    world.register_component::<Transform3D>("Transform3D");
+    world.register_component::<WorldTransform3D>("WorldTransform3D");
     world.register_component::<Parent>("Parent");
     world.register_component::<Children>("Children");
     world
@@ -29,13 +29,13 @@ fn vec3_approx_eq(a: Vec3, b: Vec3) -> bool {
 fn root_identity_propagation() {
     let mut world = setup_world();
     let entity = world.spawn();
-    world.add_component(entity, LocalTransform3D::identity());
+    world.add_component(entity, Transform3D::identity());
 
     world.propagate_transforms_3d();
 
     let global = world
-        .get_component::<GlobalTransform3D>(entity)
-        .expect("GlobalTransform3D should be present after propagation");
+        .get_component::<WorldTransform3D>(entity)
+        .expect("WorldTransform3D should be present after propagation");
     assert!(vec3_approx_eq(global.position, Vec3::ZERO));
     assert!(vec3_approx_eq(global.scale, Vec3::ONE));
 }
@@ -46,7 +46,7 @@ fn root_with_offset() {
     let entity = world.spawn();
     world.add_component(
         entity,
-        LocalTransform3D {
+        Transform3D {
             position: Vec3::new(1.0, 2.0, 3.0),
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,
@@ -56,8 +56,8 @@ fn root_with_offset() {
     world.propagate_transforms_3d();
 
     let global = world
-        .get_component::<GlobalTransform3D>(entity)
-        .expect("GlobalTransform3D should be present");
+        .get_component::<WorldTransform3D>(entity)
+        .expect("WorldTransform3D should be present");
     assert!(vec3_approx_eq(global.position, Vec3::new(1.0, 2.0, 3.0)));
 }
 
@@ -68,7 +68,7 @@ fn single_child_translation() {
     let parent = world.spawn();
     world.add_component(
         parent,
-        LocalTransform3D {
+        Transform3D {
             position: Vec3::new(10.0, 0.0, 0.0),
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,
@@ -78,7 +78,7 @@ fn single_child_translation() {
     let child = world.spawn();
     world.add_component(
         child,
-        LocalTransform3D {
+        Transform3D {
             position: Vec3::new(5.0, 0.0, 0.0),
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,
@@ -90,8 +90,8 @@ fn single_child_translation() {
     world.propagate_transforms_3d();
 
     let global = world
-        .get_component::<GlobalTransform3D>(child)
-        .expect("Child should have GlobalTransform3D");
+        .get_component::<WorldTransform3D>(child)
+        .expect("Child should have WorldTransform3D");
     assert!(vec3_approx_eq(global.position, Vec3::new(15.0, 0.0, 0.0)));
 }
 
@@ -102,7 +102,7 @@ fn two_level_hierarchy() {
     let grandparent = world.spawn();
     world.add_component(
         grandparent,
-        LocalTransform3D {
+        Transform3D {
             position: Vec3::new(1.0, 0.0, 0.0),
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,
@@ -112,7 +112,7 @@ fn two_level_hierarchy() {
     let parent = world.spawn();
     world.add_component(
         parent,
-        LocalTransform3D {
+        Transform3D {
             position: Vec3::new(2.0, 0.0, 0.0),
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,
@@ -124,7 +124,7 @@ fn two_level_hierarchy() {
     let child = world.spawn();
     world.add_component(
         child,
-        LocalTransform3D {
+        Transform3D {
             position: Vec3::new(3.0, 0.0, 0.0),
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,
@@ -136,8 +136,8 @@ fn two_level_hierarchy() {
     world.propagate_transforms_3d();
 
     let global = world
-        .get_component::<GlobalTransform3D>(child)
-        .expect("Child should have GlobalTransform3D");
+        .get_component::<WorldTransform3D>(child)
+        .expect("Child should have WorldTransform3D");
     assert!(vec3_approx_eq(global.position, Vec3::new(6.0, 0.0, 0.0)));
 }
 
@@ -148,7 +148,7 @@ fn rotation_propagation() {
     let parent = world.spawn();
     world.add_component(
         parent,
-        LocalTransform3D {
+        Transform3D {
             position: Vec3::ZERO,
             rotation: Quat::from_rotation_y(FRAC_PI_2),
             scale: Vec3::ONE,
@@ -158,7 +158,7 @@ fn rotation_propagation() {
     let child = world.spawn();
     world.add_component(
         child,
-        LocalTransform3D {
+        Transform3D {
             position: Vec3::new(1.0, 0.0, 0.0),
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,
@@ -170,8 +170,8 @@ fn rotation_propagation() {
     world.propagate_transforms_3d();
 
     let global = world
-        .get_component::<GlobalTransform3D>(child)
-        .expect("Child should have GlobalTransform3D");
+        .get_component::<WorldTransform3D>(child)
+        .expect("Child should have WorldTransform3D");
     assert!(
         vec3_approx_eq(global.position, Vec3::new(0.0, 0.0, -1.0)),
         "Expected (0, 0, -1), got {:?}",
@@ -186,7 +186,7 @@ fn scale_inheritance() {
     let parent = world.spawn();
     world.add_component(
         parent,
-        LocalTransform3D {
+        Transform3D {
             position: Vec3::ZERO,
             rotation: Quat::IDENTITY,
             scale: Vec3::new(2.0, 2.0, 2.0),
@@ -196,7 +196,7 @@ fn scale_inheritance() {
     let child = world.spawn();
     world.add_component(
         child,
-        LocalTransform3D {
+        Transform3D {
             position: Vec3::new(1.0, 1.0, 1.0),
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,
@@ -208,8 +208,8 @@ fn scale_inheritance() {
     world.propagate_transforms_3d();
 
     let global = world
-        .get_component::<GlobalTransform3D>(child)
-        .expect("Child should have GlobalTransform3D");
+        .get_component::<WorldTransform3D>(child)
+        .expect("Child should have WorldTransform3D");
     assert!(
         vec3_approx_eq(global.position, Vec3::new(2.0, 2.0, 2.0)),
         "Expected position (2, 2, 2), got {:?}",
@@ -227,13 +227,13 @@ fn skips_entities_without_local_transform() {
     let mut world = setup_world();
 
     let entity = world.spawn();
-    world.add_component(entity, GlobalTransform3D::identity());
+    world.add_component(entity, WorldTransform3D::identity());
 
     world.propagate_transforms_3d();
 
     let global = world
-        .get_component::<GlobalTransform3D>(entity)
-        .expect("GlobalTransform3D should still be present");
+        .get_component::<WorldTransform3D>(entity)
+        .expect("WorldTransform3D should still be present");
     assert!(vec3_approx_eq(global.position, Vec3::ZERO));
     assert!(vec3_approx_eq(global.scale, Vec3::ONE));
 }
@@ -245,7 +245,7 @@ fn no_parent_treated_as_root() {
     let e1 = world.spawn();
     world.add_component(
         e1,
-        LocalTransform3D {
+        Transform3D {
             position: Vec3::new(1.0, 0.0, 0.0),
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,
@@ -255,7 +255,7 @@ fn no_parent_treated_as_root() {
     let e2 = world.spawn();
     world.add_component(
         e2,
-        LocalTransform3D {
+        Transform3D {
             position: Vec3::new(0.0, 2.0, 0.0),
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,
@@ -265,11 +265,11 @@ fn no_parent_treated_as_root() {
     world.propagate_transforms_3d();
 
     let g1 = world
-        .get_component::<GlobalTransform3D>(e1)
-        .expect("e1 should have GlobalTransform3D");
+        .get_component::<WorldTransform3D>(e1)
+        .expect("e1 should have WorldTransform3D");
     let g2 = world
-        .get_component::<GlobalTransform3D>(e2)
-        .expect("e2 should have GlobalTransform3D");
+        .get_component::<WorldTransform3D>(e2)
+        .expect("e2 should have WorldTransform3D");
 
     assert!(vec3_approx_eq(g1.position, Vec3::new(1.0, 0.0, 0.0)));
     assert!(vec3_approx_eq(g2.position, Vec3::new(0.0, 2.0, 0.0)));
@@ -282,7 +282,7 @@ fn multiple_independent_roots() {
     let root_a = world.spawn();
     world.add_component(
         root_a,
-        LocalTransform3D {
+        Transform3D {
             position: Vec3::new(10.0, 0.0, 0.0),
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,
@@ -292,7 +292,7 @@ fn multiple_independent_roots() {
     let child_a = world.spawn();
     world.add_component(
         child_a,
-        LocalTransform3D {
+        Transform3D {
             position: Vec3::new(1.0, 0.0, 0.0),
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,
@@ -304,7 +304,7 @@ fn multiple_independent_roots() {
     let root_b = world.spawn();
     world.add_component(
         root_b,
-        LocalTransform3D {
+        Transform3D {
             position: Vec3::new(0.0, 20.0, 0.0),
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,
@@ -314,7 +314,7 @@ fn multiple_independent_roots() {
     let child_b = world.spawn();
     world.add_component(
         child_b,
-        LocalTransform3D {
+        Transform3D {
             position: Vec3::new(0.0, 5.0, 0.0),
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,
@@ -326,11 +326,11 @@ fn multiple_independent_roots() {
     world.propagate_transforms_3d();
 
     let ga = world
-        .get_component::<GlobalTransform3D>(child_a)
-        .expect("child_a should have GlobalTransform3D");
+        .get_component::<WorldTransform3D>(child_a)
+        .expect("child_a should have WorldTransform3D");
     let gb = world
-        .get_component::<GlobalTransform3D>(child_b)
-        .expect("child_b should have GlobalTransform3D");
+        .get_component::<WorldTransform3D>(child_b)
+        .expect("child_b should have WorldTransform3D");
 
     assert!(vec3_approx_eq(ga.position, Vec3::new(11.0, 0.0, 0.0)));
     assert!(vec3_approx_eq(gb.position, Vec3::new(0.0, 25.0, 0.0)));
@@ -338,10 +338,10 @@ fn multiple_independent_roots() {
 
 #[test]
 fn combine_identity_is_noop() {
-    let identity_global = GlobalTransform3D::identity();
-    let identity_local = LocalTransform3D::identity();
+    let identity_global = WorldTransform3D::identity();
+    let identity_local = Transform3D::identity();
 
-    let local_with_offset = LocalTransform3D {
+    let local_with_offset = Transform3D {
         position: Vec3::new(3.0, 4.0, 5.0),
         rotation: Quat::IDENTITY,
         scale: Vec3::ONE,
@@ -357,7 +357,7 @@ fn combine_identity_is_noop() {
         "combine(identity_global, local) scale should match local"
     );
 
-    let global_with_offset = GlobalTransform3D {
+    let global_with_offset = WorldTransform3D {
         position: Vec3::new(7.0, 8.0, 9.0),
         rotation: Quat::IDENTITY,
         scale: Vec3::ONE,
@@ -376,24 +376,24 @@ fn combine_identity_is_noop() {
 
 #[test]
 fn serde_round_trip_local_transform() {
-    let lt = LocalTransform3D {
+    let lt = Transform3D {
         position: Vec3::new(1.0, 2.0, 3.0),
         rotation: Quat::from_xyzw(0.0, 0.0, 0.0, 1.0),
         scale: Vec3::new(1.0, 1.0, 1.0),
     };
     let toml_str = toml::to_string(&lt).unwrap();
-    let deserialized: LocalTransform3D = toml::from_str(&toml_str).unwrap();
+    let deserialized: Transform3D = toml::from_str(&toml_str).unwrap();
     assert_eq!(lt, deserialized);
 }
 
 #[test]
 fn serde_round_trip_global_transform() {
-    let gt = GlobalTransform3D {
+    let gt = WorldTransform3D {
         position: Vec3::new(4.0, 5.0, 6.0),
         rotation: Quat::from_xyzw(0.0, 0.707, 0.0, 0.707),
         scale: Vec3::new(2.0, 2.0, 2.0),
     };
     let toml_str = toml::to_string(&gt).unwrap();
-    let deserialized: GlobalTransform3D = toml::from_str(&toml_str).unwrap();
+    let deserialized: WorldTransform3D = toml::from_str(&toml_str).unwrap();
     assert_eq!(gt, deserialized);
 }

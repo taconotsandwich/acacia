@@ -41,7 +41,7 @@ fn spawn_twin(app: &mut App, source: Entity) -> Entity {
     app.world.insert(twin, PoseOutput::new(1));
     app.world.insert(twin, MorphWeights::new());
     app.world.insert(twin, SkinningData { matrices: Vec::new() });
-    app.world.insert(twin, LocalTransform3D::default());
+    app.world.insert(twin, Transform3D::default());
     twin
 }
 

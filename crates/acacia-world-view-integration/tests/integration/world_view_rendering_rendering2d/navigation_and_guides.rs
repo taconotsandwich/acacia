@@ -1,5 +1,5 @@
 use acacia_core::Aabb2D;
-use acacia_ecs::GlobalTransform2D;
+use acacia_ecs::WorldTransform2D;
 use acacia_editor_host::viewport_contract::ViewportViewMode;
 use acacia_editor_test_support::rendering2d_fixtures::loaded_sprite_2d;
 use acacia_editor_test_support::world_view::node_2d;
@@ -26,7 +26,7 @@ fn editor_2d_pan_and_zoom_drive_the_editor_camera() {
             ..Default::default()
         },
     );
-    r.app.world.add_component(entity, GlobalTransform2D::identity());
+    r.app.world.add_component(entity, WorldTransform2D::identity());
 
     r.configure_editor_camera_2d();
     r.pan_view(100.0, 50.0);
@@ -35,7 +35,7 @@ fn editor_2d_pan_and_zoom_drive_the_editor_camera() {
     let transform = *r
         .app
         .world
-        .get_component::<GlobalTransform2D>(editor)
+        .get_component::<WorldTransform2D>(editor)
         .expect("editor camera transform should exist");
     assert!(transform.position.x < 0.0);
     assert!(transform.position.y > 0.0);
@@ -59,7 +59,7 @@ fn editor_2d_unity_navigation_gestures_drive_the_editor_camera() {
             ..Default::default()
         },
     );
-    r.app.world.add_component(entity, GlobalTransform2D::identity());
+    r.app.world.add_component(entity, WorldTransform2D::identity());
 
     r.configure_editor_camera_2d();
     let start = r.editor_camera_2d_position();
@@ -149,7 +149,7 @@ fn viewport_view_mode_switches_between_3d_and_2d_navigation() {
             ..Default::default()
         },
     );
-    r.app.world.add_component(entity, GlobalTransform2D::identity());
+    r.app.world.add_component(entity, WorldTransform2D::identity());
 
     assert_eq!(r.view_mode(), ViewportViewMode::D2);
     r.set_view_mode(ViewportViewMode::D3);
@@ -214,7 +214,7 @@ fn frame_selected_uses_2d_transform_when_no_3d_transform_exists() {
     let entity = renderer.app.world.spawn();
     renderer.app.world.add_component(
         entity,
-        GlobalTransform2D {
+        WorldTransform2D {
             position: Vec2::new(12.0, -8.0),
             rotation: 0.0,
             scale: Vec2::ONE,

@@ -2,7 +2,7 @@
 
 use acacia_app::{App, ControlledClock};
 use acacia_core::{BodyType, Entity, PhysicsEventPhase};
-use acacia_ecs::{GlobalTransform2D, LocalTransform2D, World};
+use acacia_ecs::{Transform2D, World, WorldTransform2D};
 use acacia_node::NodePlugin;
 use acacia_physics2d::{Collider2D, ColliderProps2D, CollisionEvent2D, Rigidbody2D};
 use acacia_physics2d_rapier::PhysicsPlugin2D;
@@ -12,7 +12,7 @@ use glam::Vec2;
 fn insert_transform(world: &mut World, entity: Entity, position: Vec2) {
     world.add_component(
         entity,
-        LocalTransform2D {
+        Transform2D {
             position,
             rotation: 0.0,
             scale: Vec2::ONE,
@@ -20,7 +20,7 @@ fn insert_transform(world: &mut World, entity: Entity, position: Vec2) {
     );
     world.add_component(
         entity,
-        GlobalTransform2D {
+        WorldTransform2D {
             position,
             rotation: 0.0,
             scale: Vec2::ONE,
@@ -133,7 +133,7 @@ fn check_curved_ground(child: bool) {
         if step >= 300 {
             let position = app
                 .world
-                .get_component::<GlobalTransform2D>(ball)
+                .get_component::<WorldTransform2D>(ball)
                 .expect("ball transform after physics writeback")
                 .position;
             assert!(

@@ -7,7 +7,7 @@ use std::sync::Arc;
 use acacia_core::Entity;
 use acacia_core::Resource;
 #[cfg(feature = "runtime-render")]
-use acacia_ecs::transform3d::GlobalTransform3D;
+use acacia_ecs::transform3d::WorldTransform3D;
 
 #[cfg(feature = "runtime-render")]
 use crate::skeleton::{BoneTransform, Skeleton};
@@ -25,5 +25,5 @@ impl Resource for SocketAttachmentCache {}
 pub(crate) struct SocketAttachmentSource {
     pub(crate) skeleton: Arc<Skeleton>,
     pub(crate) pose: Vec<BoneTransform>,
-    pub(crate) global: GlobalTransform3D,
+    pub(crate) global: WorldTransform3D,
 }

@@ -6,7 +6,7 @@ fn transform_animation_targets_bind_to_their_own_instance_controller() {
     world.register_component::<SkeletonRef>("SkeletonRef");
     world.register_component::<SkinRef>("SkinRef");
     world.register_component::<TransformAnimationTarget3D>("TransformAnimationTarget3D");
-    world.register_component::<LocalTransform3D>("LocalTransform3D");
+    world.register_component::<Transform3D>("Transform3D");
     world.register_component::<Parent>("Parent");
     world.register_component::<MorphWeights>("MorphWeights");
     world.register_component::<MorphTargetRef>("MorphTargetRef");
@@ -137,7 +137,7 @@ fn transform_animation_targets_bind_to_their_own_instance_controller() {
             import_scale: 1.5,
         },
     );
-    world.add_component(target_a, LocalTransform3D::identity());
+    world.add_component(target_a, Transform3D::identity());
     world.add_component(target_a, MorphWeights::default());
     world.add_component(
         target_a,
@@ -189,7 +189,7 @@ fn transform_animation_targets_bind_to_their_own_instance_controller() {
     );
     world.add_component(
         target_disabled,
-        LocalTransform3D {
+        Transform3D {
             position: Vec3::new(6.0, 0.0, 0.0),
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,
@@ -221,7 +221,7 @@ fn transform_animation_targets_bind_to_their_own_instance_controller() {
     );
     world.add_component(
         target_unready,
-        LocalTransform3D {
+        Transform3D {
             position: Vec3::new(5.0, 0.0, 0.0),
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,
@@ -251,7 +251,7 @@ fn transform_animation_targets_bind_to_their_own_instance_controller() {
             skin: Handle::new(AssetId::NIL),
         },
     );
-    world.add_component(target_b, LocalTransform3D::identity());
+    world.add_component(target_b, Transform3D::identity());
     world.add_component(target_b, MorphWeights::default());
     world.add_component(
         target_b,
@@ -308,21 +308,21 @@ fn transform_animation_targets_bind_to_their_own_instance_controller() {
 
     assert_eq!(
         world
-            .get_component::<LocalTransform3D>(target_a)
+            .get_component::<Transform3D>(target_a)
             .unwrap()
             .position,
         Vec3::new(15.0, 0.0, 0.0)
     );
     assert_eq!(
         world
-            .get_component::<LocalTransform3D>(target_a)
+            .get_component::<Transform3D>(target_a)
             .unwrap()
             .scale,
         Vec3::splat(3.0)
     );
     assert_eq!(
         world
-            .get_component::<LocalTransform3D>(target_b)
+            .get_component::<Transform3D>(target_b)
             .unwrap()
             .position,
         Vec3::new(20.0, 0.0, 0.0)
@@ -342,7 +342,7 @@ fn transform_animation_targets_bind_to_their_own_instance_controller() {
         0.75
     );
     let target_a_model =
-        local_transform_to_mat4(*world.get_component::<LocalTransform3D>(target_a).unwrap());
+        local_transform_to_mat4(*world.get_component::<Transform3D>(target_a).unwrap());
     let target_a_skin = world
         .get_component::<SkinningData>(target_a)
         .unwrap()
@@ -352,7 +352,7 @@ fn transform_animation_targets_bind_to_their_own_instance_controller() {
         Mat4::from_scale(Vec3::splat(1.5)) * Mat4::from_translation(Vec3::X),
     );
     let target_b_model =
-        local_transform_to_mat4(*world.get_component::<LocalTransform3D>(target_b).unwrap());
+        local_transform_to_mat4(*world.get_component::<Transform3D>(target_b).unwrap());
     let target_b_skin = world
         .get_component::<SkinningData>(target_b)
         .unwrap()
@@ -363,14 +363,14 @@ fn transform_animation_targets_bind_to_their_own_instance_controller() {
     );
     assert_eq!(
         world
-            .get_component::<LocalTransform3D>(target_unready)
+            .get_component::<Transform3D>(target_unready)
             .unwrap()
             .position,
         Vec3::new(5.0, 0.0, 0.0)
     );
     assert_eq!(
         world
-            .get_component::<LocalTransform3D>(target_disabled)
+            .get_component::<Transform3D>(target_disabled)
             .unwrap()
             .position,
         Vec3::new(6.0, 0.0, 0.0)

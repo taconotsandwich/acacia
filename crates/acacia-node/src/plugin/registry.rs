@@ -18,8 +18,8 @@ pub struct NodeMarker;
 ///
 /// - `General` carries no transform component of any kind: a purely logical
 ///   node (script host, manager, group anchor).
-/// - `D2` carries `LocalTransform2D`/`GlobalTransform2D`.
-/// - `D3` carries `LocalTransform3D`/`GlobalTransform3D`.
+/// - `D2` carries `Transform2D`/`WorldTransform2D`.
+/// - `D3` carries `Transform3D`/`WorldTransform3D`.
 ///
 /// Stored as an explicit marker component, stamped at every creation and load
 /// site. Dimension is authoritative and is *never* inferred from

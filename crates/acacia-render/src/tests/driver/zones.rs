@@ -1,7 +1,7 @@
 use std::sync::Mutex;
 
 use super::*;
-use acacia_ecs::{GlobalTransform2D, GlobalTransform3D};
+use acacia_ecs::{WorldTransform2D, WorldTransform3D};
 use acacia_loader::Handle;
 use acacia_zone::{
     Zone2D, Zone3D, ZoneOverride, ZoneOverrideRegistry, ZoneProfile, ZoneShape2D, ZoneShape3D, ZoneType, ZoneValue,
@@ -101,7 +101,7 @@ fn each_camera_evaluates_its_own_zones_before_preparation_and_building() {
             ..Default::default()
         },
     );
-    world.add_component(local, GlobalTransform3D::identity());
+    world.add_component(local, WorldTransform3D::identity());
     let local = world.spawn();
     world.add_component(
         local,
@@ -112,7 +112,7 @@ fn each_camera_evaluates_its_own_zones_before_preparation_and_building() {
             ..Default::default()
         },
     );
-    world.add_component(local, GlobalTransform2D::default());
+    world.add_component(local, WorldTransform2D::default());
     let global = world.spawn();
     world.add_component(
         global,

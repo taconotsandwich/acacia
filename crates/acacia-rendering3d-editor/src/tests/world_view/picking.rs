@@ -1,4 +1,4 @@
-use acacia_ecs::GlobalTransform3D;
+use acacia_ecs::WorldTransform3D;
 use acacia_rendering_editor::viewport::camera::perspective_pose;
 use acacia_rendering_editor::viewport::picking3d::camera_ray_through_pixel;
 use glam::{Quat, Vec3};
@@ -6,8 +6,8 @@ use glam::{Quat, Vec3};
 use super::{mesh_triangles, ray_aabb, ray_aabb_world};
 use crate::world_view::camera::{camera_of, view_projection};
 
-fn at(position: Vec3) -> GlobalTransform3D {
-    GlobalTransform3D {
+fn at(position: Vec3) -> WorldTransform3D {
+    WorldTransform3D {
         position,
         rotation: Quat::IDENTITY,
         scale: Vec3::ONE,

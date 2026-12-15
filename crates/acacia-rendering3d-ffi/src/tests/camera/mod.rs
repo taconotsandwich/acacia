@@ -14,7 +14,7 @@ mod cases {
     fn setup_world() -> World {
         let mut world = World::new();
         world.register_component::<acacia_render3d::Camera3D>("Camera3D");
-        world.register_component::<acacia_ecs::GlobalTransform3D>("GlobalTransform3D");
+        world.register_component::<acacia_ecs::WorldTransform3D>("WorldTransform3D");
         world
     }
 

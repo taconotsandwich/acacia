@@ -20,7 +20,7 @@
 //! ones, allowlisted behind that feature.
 
 use acacia_core::BodyType;
-use acacia_ecs::{Entity, LocalTransform3D, World};
+use acacia_ecs::{Entity, Transform3D, World};
 use acacia_physics3d::events::CollisionEvent3D;
 use acacia_physics3d::{Collider3D, Rigidbody3D};
 use acacia_physics3d_rapier::PhysicsPlugin3D;
@@ -31,9 +31,9 @@ use super::fixture_app;
 use super::fixtures::{self, BOUNCER, BUMPER, LANDED_GRAVITY_SCALE};
 use crate::rust_scripts::{run_native_boot_attach, wire_native_rust_scripts};
 
-/// A `LocalTransform3D` at `(x, y, 0)`, unrotated and unscaled.
-fn transform_at(x: f32, y: f32) -> LocalTransform3D {
-    let mut local = LocalTransform3D::identity();
+/// A `Transform3D` at `(x, y, 0)`, unrotated and unscaled.
+fn transform_at(x: f32, y: f32) -> Transform3D {
+    let mut local = Transform3D::identity();
     local.position = Vec3::new(x, y, 0.0);
     local
 }
@@ -45,7 +45,7 @@ fn spawn_ball(world: &mut World, x: f32, y: f32) -> Entity {
     world.insert(ball, Collider3D::sphere(0.5));
     let local = transform_at(x, y);
     world.insert(ball, local);
-    world.insert(ball, local.to_global());
+    world.insert(ball, local.to_world());
     ball
 }
 
@@ -93,7 +93,7 @@ fn a_linked_script_responds_to_a_real_physics_collision() {
     app.world.insert(floor, Collider3D::cuboid(Vec3::new(10.0, 0.5, 10.0)));
     let floor_transform = transform_at(0.0, 0.0);
     app.world.insert(floor, floor_transform);
-    app.world.insert(floor, floor_transform.to_global());
+    app.world.insert(floor, floor_transform.to_world());
 
     // Far enough apart to only ever touch the floor, never each other.
     let bouncer_ball = spawn_ball(&mut app.world, -2.0, DROP_FROM);

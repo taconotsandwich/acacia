@@ -1,7 +1,7 @@
 use super::*;
 use crate::scene_fixture::atlas;
 use acacia_core::Aabb2D;
-use acacia_ecs::GlobalTransform2D;
+use acacia_ecs::WorldTransform2D;
 use acacia_render2d::{Sprite, SpriteRenderer};
 
 fn sprite(app: &mut App, gpu: &GpuDevice, minimum: Vec2, alpha: u8) -> Entity {
@@ -16,7 +16,7 @@ fn sprite(app: &mut App, gpu: &GpuDevice, minimum: Vec2, alpha: u8) -> Entity {
     app.world.add_component(entity, SpriteRenderer::new(sprite));
     app.world.add_component(
         entity,
-        GlobalTransform2D {
+        WorldTransform2D {
             position: Vec2::new(minimum.x + 8.0 - 32.0, 32.0 - minimum.y - 8.0),
             ..Default::default()
         },
@@ -87,7 +87,7 @@ fn world_sprites_write_motion_with_their_coverage_and_view_history() {
         let other = app.world.spawn();
         let mut other_camera = app.world.get_component::<Camera3D>(camera).unwrap().clone();
         other_camera.priority += 1;
-        let other_transform = *app.world.get_component::<GlobalTransform3D>(camera).unwrap();
+        let other_transform = *app.world.get_component::<WorldTransform3D>(camera).unwrap();
         app.world.add_component(other, other_camera);
         app.world.add_component(other, other_transform);
         install_probe(&mut app, &gpu);
@@ -118,17 +118,17 @@ fn world_sprites_write_motion_with_their_coverage_and_view_history() {
 
         for entity in [moving, invisible, occluded, partial] {
             app.world
-                .get_component_mut::<GlobalTransform2D>(entity)
+                .get_component_mut::<WorldTransform2D>(entity)
                 .unwrap()
                 .position += Vec2::new(4.0, 2.0);
         }
         app.world
-            .get_component_mut::<GlobalTransform3D>(other)
+            .get_component_mut::<WorldTransform3D>(other)
             .unwrap()
             .position
             .x += 4.0;
         app.world
-            .get_component_mut::<GlobalTransform3D>(mesh)
+            .get_component_mut::<WorldTransform3D>(mesh)
             .unwrap()
             .position
             .x -= 2.0;
@@ -159,7 +159,7 @@ fn world_sprites_write_motion_with_their_coverage_and_view_history() {
         motion_at(&hidden, scale, Vec2::new(16.0, 16.0), None);
         motion_at(&hidden, scale, Vec2::new(48.0, 48.0), Some(Vec2::ZERO));
         app.world
-            .get_component_mut::<GlobalTransform2D>(moving)
+            .get_component_mut::<WorldTransform2D>(moving)
             .unwrap()
             .position
             .x += 4.0;
@@ -167,7 +167,7 @@ fn world_sprites_write_motion_with_their_coverage_and_view_history() {
         let (_, returned) = render_probed(&mut app, &target, &gpu);
         motion_at(&returned, scale, Vec2::new(20.0, 16.0), Some(Vec2::ZERO));
         app.world
-            .get_component_mut::<GlobalTransform2D>(moving)
+            .get_component_mut::<WorldTransform2D>(moving)
             .unwrap()
             .position
             .x += 4.0;
@@ -179,7 +179,7 @@ fn world_sprites_write_motion_with_their_coverage_and_view_history() {
             .resource_mut::<acacia_render::RenderTargetSettings>()
             .render_scale = reset_scale;
         app.world
-            .get_component_mut::<GlobalTransform2D>(moving)
+            .get_component_mut::<WorldTransform2D>(moving)
             .unwrap()
             .position
             .x += 4.0;

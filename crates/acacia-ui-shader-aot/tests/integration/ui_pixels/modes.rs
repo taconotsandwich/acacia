@@ -1,4 +1,4 @@
-use acacia_ecs::{GlobalTransform2D, World};
+use acacia_ecs::{World, WorldTransform2D};
 use acacia_render::feature::RenderFeature;
 use acacia_render::{CameraSourceKind, CurrentRenderCamera, CurrentRenderView, RenderViewSpace};
 use acacia_ui_paint::batch::{UiCanvasDrawEntry, UiOverlayDrawList, UiScreenCameraDrawList, UiWorldSpaceDrawList};
@@ -43,9 +43,9 @@ pub fn prepare(world: &mut World, mut entry: UiCanvasDrawEntry, mode: CanvasMode
             depth_test,
             depth_attachment,
         } => {
-            world.register_component::<GlobalTransform2D>("GlobalTransform2D");
+            world.register_component::<WorldTransform2D>("WorldTransform2D");
             let placement = world.spawn();
-            world.add_component(placement, GlobalTransform2D::identity());
+            world.add_component(placement, WorldTransform2D::identity());
             entry.world_placement = Some(placement);
             entry.world_size = [2.0; 2];
             entry.pixels_per_unit = super::SIZE as f32 / 2.0;

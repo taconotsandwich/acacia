@@ -4,7 +4,7 @@
 
 use acacia_app::App;
 use acacia_core::AssetId;
-use acacia_ecs::GlobalTransform3D;
+use acacia_ecs::WorldTransform3D;
 use acacia_gpu::api::TexelCopyTextureInfo;
 use acacia_gpu::{GpuDevice, GpuTextureId, TextureStore};
 use acacia_light3d::{
@@ -253,7 +253,7 @@ pub(super) fn check_atmosphere_capture(gpu: &GpuDevice) {
 
     // The sun moves: the sky changes, but not the medium the tables hold.
     app.world
-        .get_component_mut::<GlobalTransform3D>(primary)
+        .get_component_mut::<WorldTransform3D>(primary)
         .expect("the sun's transform")
         .rotation = Quat::from_rotation_arc(Vec3::Z, -towards(40.0, 120.0));
     assert_eq!(render(&mut app, gpu), [CAPTURE]);

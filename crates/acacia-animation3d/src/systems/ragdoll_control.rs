@@ -3,7 +3,7 @@ use std::sync::Arc;
 
 use acacia_core::{BodyType, Entity};
 use acacia_ecs::hierarchy::Parent;
-use acacia_ecs::transform3d::{GlobalTransform3D, LocalTransform3D};
+use acacia_ecs::transform3d::{Transform3D, WorldTransform3D};
 use acacia_ecs::{Active, FixedTimestep, IncludeInactive, World};
 use acacia_physics3d::Rigidbody3D;
 use glam::{Mat4, Vec3};
@@ -24,7 +24,7 @@ struct ControlPlan {
     control: RagdollControl,
     skeleton: Arc<Skeleton>,
     shift: Vec3,
-    bodies: Vec<(Entity, BodyType, Option<GlobalTransform3D>)>,
+    bodies: Vec<(Entity, BodyType, Option<WorldTransform3D>)>,
 }
 
 /// Body type and controller-origin changes must precede physics synchronization.
@@ -98,7 +98,7 @@ pub fn animation_prepare_ragdolls(world: &mut World) {
         for &(body, _, global) in &plan.bodies {
             if let Some(global) = global {
                 let parent = parent_global(world, body);
-                let local = world.get_component_mut::<LocalTransform3D>(body).unwrap();
+                let local = world.get_component_mut::<Transform3D>(body).unwrap();
                 local.position = parent.inverse().transform_point3(global.position);
                 local.rotation = BoneTransform::from_mat4(&parent).rotation.inverse() * global.rotation;
             }
@@ -142,7 +142,7 @@ fn plan(
         .get_component::<PoseOutput>(entity)
         .ok_or_else(|| RagdollError::Transform("missing controller pose".into()))?;
     let global = world
-        .get_component::<GlobalTransform3D>(entity)
+        .get_component::<WorldTransform3D>(entity)
         .ok_or_else(|| RagdollError::Transform("missing controller transform".into()))?;
     let matrix = global_transform_to_mat4(*global);
     let mut targets = Vec::new();
@@ -180,13 +180,13 @@ fn plan(
             || rigidbody
                 .as_ref()
                 .is_none_or(|row| row.get().body_type == BodyType::Static)
-            || world.get_component::<LocalTransform3D>(body).is_none()
+            || world.get_component::<Transform3D>(body).is_none()
         {
             return Err(RagdollError::Body(body));
         }
         crate::ragdoll::decompose(parent_global(world, body), "body parent")?;
         let mut global = world
-            .get_component::<GlobalTransform3D>(body)
+            .get_component::<WorldTransform3D>(body)
             .map(|value| *value)
             .ok_or(RagdollError::Body(body))?;
         let dynamic = control.simulating() && target.binding.physics_weight > 0.0;
@@ -220,17 +220,17 @@ fn plan(
 fn parent_global(world: &World, entity: Entity) -> Mat4 {
     world
         .get_component::<Parent>(entity)
-        .and_then(|parent| world.get_component::<GlobalTransform3D>(parent.0))
+        .and_then(|parent| world.get_component::<WorldTransform3D>(parent.0))
         .map_or(Mat4::IDENTITY, |global| global_transform_to_mat4(*global))
 }
 
 fn reanchor(world: &mut World, plan: &ControlPlan) {
     let entity = plan.entity;
-    let mut global = *world.get_component::<GlobalTransform3D>(entity).unwrap();
+    let mut global = *world.get_component::<WorldTransform3D>(entity).unwrap();
     let local_shift = global_transform_to_mat4(global).inverse().transform_vector3(plan.shift);
     global.position += plan.shift;
     let parent = parent_global(world, entity);
-    if let Some(local) = world.get_component_mut::<LocalTransform3D>(entity) {
+    if let Some(local) = world.get_component_mut::<Transform3D>(entity) {
         local.position = parent.inverse().transform_point3(global.position);
     }
     world.insert(entity, global);

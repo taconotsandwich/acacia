@@ -9,7 +9,7 @@
 
 use acacia_app::{App, Plugin};
 use acacia_ecs::Phase;
-use acacia_ecs::transform2d::{GlobalTransform2D, LocalTransform2D};
+use acacia_ecs::transform2d::{Transform2D, WorldTransform2D};
 use acacia_loader::AssetServer;
 use acacia_node::NodeComponentRegistry;
 
@@ -37,8 +37,8 @@ impl Plugin for SpritePlugin {
         // ECS component registration. Every component here is plain data
         // (asset handles are shared, not owned), so each is copied by a clone
         // and a node carrying them can be cloned.
-        app.world.register_component::<LocalTransform2D>("LocalTransform2D");
-        app.world.register_component::<GlobalTransform2D>("GlobalTransform2D");
+        app.world.register_component::<Transform2D>("Transform2D");
+        app.world.register_component::<WorldTransform2D>("WorldTransform2D");
         app.world.register_component::<Camera2D>("Camera2D");
         crate::camera_viewports::register(app);
         app.world.register_component::<YSort>("YSort");

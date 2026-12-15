@@ -273,9 +273,9 @@ fn event_position_and_attachment_validate_before_changing_playback() {
     let (mut world, rx) = audio_world();
     let events = AudioEvents::new(&world.resource::<AudioState>(), 512, 0x6163_6163_6961).unwrap();
     world.insert_resource(events);
-    world.register_component::<acacia_ecs::GlobalTransform2D>("GlobalTransform2D");
+    world.register_component::<acacia_ecs::WorldTransform2D>("WorldTransform2D");
     let entity = world.spawn();
-    world.add_component(entity, acacia_ecs::GlobalTransform2D::default());
+    world.add_component(entity, acacia_ecs::WorldTransform2D::default());
     let raw = acacia_scripting_core::ffi::access::ffi_entity(entity);
     let id = enter_world(&mut world, |scope| {
         let definition = asset();

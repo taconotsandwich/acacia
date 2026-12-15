@@ -11,7 +11,7 @@ use std::path::Path;
 use acacia_core::AssetId;
 use acacia_core::BoundsInt;
 use acacia_ecs::World;
-use acacia_ecs::transform3d::GlobalTransform3D;
+use acacia_ecs::transform3d::WorldTransform3D;
 use acacia_loader::Handle;
 use acacia_scripting_core::abi::Out;
 use acacia_scripting_core::domain_ffi::unregistered_domain_ffi_exports;
@@ -44,7 +44,7 @@ mod settings;
 fn setup_world() -> World {
     let mut world = World::new();
     world.register_component::<Tilemap3D>("Tilemap3D");
-    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    world.register_component::<WorldTransform3D>("WorldTransform3D");
     world
 }
 
@@ -94,7 +94,7 @@ fn spawn_tilemap(tileset: Handle<Tileset3D>, tiles: &[(IVec3, TileCell3D)]) -> F
     entity
 }
 
-fn add_transform(entity: FfiEntity, transform: GlobalTransform3D) {
+fn add_transform(entity: FfiEntity, transform: WorldTransform3D) {
     with_world_mut(|w| w.add_component(acacia_core::Entity::from(entity), transform));
 }
 

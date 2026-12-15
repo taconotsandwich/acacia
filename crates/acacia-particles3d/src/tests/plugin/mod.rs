@@ -51,7 +51,7 @@ fn plugin_emitter_node_round_trip_preserves_authored_fields() {
     // (Stopped) runtime state through the `#[serde(from = ...Authored)]`
     // shadow (mirrors acacia-render's node round-trip test).
     use acacia_core::{AssetId, AssetRef};
-    use acacia_ecs::transform3d::LocalTransform3D;
+    use acacia_ecs::transform3d::Transform3D;
     use acacia_node::{NodeComponentRegistry, NodeDimension, NodePlugin, load_node, save_node, to_toml_string};
     use uuid::Uuid;
 
@@ -65,7 +65,7 @@ fn plugin_emitter_node_round_trip_preserves_authored_fields() {
     let entity = app.world.spawn();
     app.world.assign_id(entity);
     app.world.add_component(entity, NodeDimension::D3);
-    app.world.add_component(entity, LocalTransform3D::identity());
+    app.world.add_component(entity, Transform3D::identity());
     let mut emitter = GpuParticleSystem3D::from_ref(AssetRef::new(effect));
     emitter.seed = 1234;
     emitter.max_particles = 777;

@@ -3,7 +3,7 @@ mod builder;
 use std::time::{Duration, Instant};
 
 use super::*;
-use acacia_ecs::{LocalTransform2D, World};
+use acacia_ecs::{Transform2D, World};
 use acacia_navigation_ffi::status::{
     ERROR_INVALID_ARG, ERROR_INVALID_HANDLE, ERROR_NO_WORLD, ERROR_PENDING, FFI_ERROR, FFI_FALSE, FFI_TRUE, TRUNCATED,
 };
@@ -237,10 +237,10 @@ fn sample_raycast_and_reachability_read_the_2d_navmesh() {
 fn destination_and_move_update_a_2d_agent() {
     let mut world = World::new();
     world.register_component::<acacia_navigation2d::NavMeshAgent2D>("NavMeshAgent2D");
-    world.register_component::<LocalTransform2D>("LocalTransform2D");
+    world.register_component::<Transform2D>("Transform2D");
     let entity = world.spawn();
     world.add_component(entity, acacia_navigation2d::NavMeshAgent2D::default());
-    world.add_component(entity, LocalTransform2D::default());
+    world.add_component(entity, Transform2D::default());
     let entity = FfiEntity((entity.generation() as u64) << 32 | entity.index() as u64);
 
     enter_world(&mut world, |scope| {
@@ -264,7 +264,7 @@ fn destination_and_move_update_a_2d_agent() {
         scope.with_mut(|world| {
             let entity = acacia_core::Entity::from(entity);
             assert_eq!(
-                world.get_component::<LocalTransform2D>(entity).unwrap().position,
+                world.get_component::<Transform2D>(entity).unwrap().position,
                 glam::Vec2::new(1.0, -2.0)
             );
         });

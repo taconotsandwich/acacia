@@ -136,8 +136,8 @@ fn scene_queries_resolve_duplicate_indices_and_remove_only_owned_listeners() {
     let mut app = App::new();
     app.world.register_component::<AudioListener3D>("AudioListener3D");
     app.world.register_component::<AudioListener2D>("AudioListener2D");
-    app.world.register_component::<GlobalTransform3D>("GlobalTransform3D");
-    app.world.register_component::<GlobalTransform2D>("GlobalTransform2D");
+    app.world.register_component::<WorldTransform3D>("WorldTransform3D");
+    app.world.register_component::<WorldTransform2D>("WorldTransform2D");
     let (state, rx) = state(64);
     state.set_listener(6, Some(candidate(99, 99.0).listener)).unwrap();
     app.add_resource(state);
@@ -156,7 +156,7 @@ fn scene_queries_resolve_duplicate_indices_and_remove_only_owned_listeners() {
         );
         app.world.add_component(
             entity,
-            GlobalTransform3D {
+            WorldTransform3D {
                 position: glam::Vec3::X * x,
                 ..Default::default()
             },
@@ -172,7 +172,7 @@ fn scene_queries_resolve_duplicate_indices_and_remove_only_owned_listeners() {
     );
     app.world.add_component(
         c,
-        GlobalTransform2D {
+        WorldTransform2D {
             position: glam::Vec2::X * 3.0,
             ..Default::default()
         },

@@ -34,7 +34,7 @@ public sealed partial class Transform3D {
                 fixed (FfiTransform3D* transformPtr = ffiTransforms)
                 fixed (StatusCode* statusPtr = statuses)
                 {
-                    var status = NativeMethods.acacia_entity_get_global_transform_3d_batch(
+                    var status = NativeMethods.acacia_transform3d_get_world_batch(
                         (IntPtr)entityPtr,
                         (IntPtr)transformPtr,
                         (IntPtr)statusPtr,
@@ -256,7 +256,7 @@ public sealed partial class Transform3D {
                 return true;
             }
 
-            var status = NativeMethods.acacia_entity_get_global_transform_3d(parent, (IntPtr)(&t));
+            var status = NativeMethods.acacia_transform3d_get_world(parent, (IntPtr)(&t));
             ThrowIfFailed(status, "Failed to read parent world transform");
             TransformFrameCache.StoreWorld3D(parent, t);
             (position, rotation, scale) = FromFfiTransform(t);

@@ -1,7 +1,7 @@
 use std::sync::{Arc, Mutex};
 
 use acacia_core::MaterialPipelineKind;
-use acacia_ecs::{GlobalTransform3D, World};
+use acacia_ecs::{World, WorldTransform3D};
 use acacia_gpu::{GpuDevice, GpuTextureId, TextureStore};
 use acacia_light3d::{AtmosphereLight, DirectionalLight3D};
 use acacia_material::{
@@ -128,7 +128,7 @@ fn render(gpu: &GpuDevice, shaders: &Arc<acacia_shader::ShaderLibrary>, row: Row
             assert_eq!(meshes.len(), 1);
             let transform = app
                 .world
-                .get_component_mut::<GlobalTransform3D>(meshes[0])
+                .get_component_mut::<WorldTransform3D>(meshes[0])
                 .unwrap();
             transform.position = Vec3::new(-0.45, 0.0, 3.001);
             transform.scale = Vec3::new(0.6, 1.0, 0.002);
@@ -197,7 +197,7 @@ fn render(gpu: &GpuDevice, shaders: &Arc<acacia_shader::ShaderLibrary>, row: Row
             assert_eq!(lights.len(), 1);
             let incident = row.incident();
             app.world
-                .get_component_mut::<GlobalTransform3D>(lights[0])
+                .get_component_mut::<WorldTransform3D>(lights[0])
                 .unwrap()
                 .rotation = Quat::from_rotation_arc(Vec3::Z, -incident);
             let cameras: Vec<_> = app.world.entities()
@@ -210,7 +210,7 @@ fn render(gpu: &GpuDevice, shaders: &Arc<acacia_shader::ShaderLibrary>, row: Row
             }
             let view_proj = {
                 let camera = app.world.get_component::<Camera3D>(cameras[0]).unwrap();
-                let transform = app.world.get_component::<GlobalTransform3D>(cameras[0]).unwrap();
+                let transform = app.world.get_component::<WorldTransform3D>(cameras[0]).unwrap();
                 camera.projection_matrix() * camera.view_matrix(&transform)
             };
             let centre = if row.fine() { Vec3::new(-0.0005, 0.0, 3.0) }
@@ -447,7 +447,7 @@ fn contact_receiver_projection_and_mapped_basis_face_the_backlight() {
         },
         ..Default::default()
     };
-    let view_proj = camera.projection_matrix() * camera.view_matrix(&GlobalTransform3D::default());
+    let view_proj = camera.projection_matrix() * camera.view_matrix(&WorldTransform3D::default());
     let centre = project(view_proj, Vec3::new(-0.45, 0.0, 3.0));
     assert_eq!(centre, (23, 16));
     let region = Region {

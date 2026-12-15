@@ -1,5 +1,5 @@
 use acacia_app::App;
-use acacia_ecs::{FixedTimestep, GlobalTransform3D};
+use acacia_ecs::{FixedTimestep, WorldTransform3D};
 
 use super::*;
 use crate::{WaterPlugin, WaterSurface};
@@ -24,7 +24,7 @@ fn still_water(app: &mut App) {
             ..WaterSurface::default()
         },
     );
-    app.world.insert(water, GlobalTransform3D::identity());
+    app.world.insert(water, WorldTransform3D::identity());
 }
 
 fn run(app: &mut App, steps: usize) {
@@ -41,7 +41,7 @@ fn a_world_without_physics_floats_nothing() {
     still_water(&mut app);
     let body = app.world.spawn();
     app.world.insert(body, Buoyancy::default());
-    app.world.insert(body, GlobalTransform3D::identity());
+    app.world.insert(body, WorldTransform3D::identity());
 
     run(&mut app, 2);
 
@@ -68,7 +68,7 @@ fn float_bodies_converts_column_impulses_to_forces_divided_by_dt() {
             &mut self,
             _: Entity,
             _: &Rigidbody3D,
-            _: &GlobalTransform3D,
+            _: &WorldTransform3D,
             _: Option<&Collider3D>,
             _: Option<&ColliderProps3D>,
             _: &PhysicsConfig3D,
@@ -222,7 +222,7 @@ fn float_bodies_converts_column_impulses_to_forces_divided_by_dt() {
     let body = app.world.spawn();
     let buoyancy = Buoyancy::default();
     app.world.insert(body, buoyancy.clone());
-    app.world.insert(body, GlobalTransform3D::identity());
+    app.world.insert(body, WorldTransform3D::identity());
     app.add_resource(PhysicsWorld3D::from_backend(Box::new(StubBackend { body })));
     let config = PhysicsConfig3D::default();
     let gravity = config.gravity;

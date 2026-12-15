@@ -274,18 +274,18 @@ fn cpu_shape_and_warn_warns_once_only_for_meshless_mesh_mode() {
 #[test]
 fn collect_cpu_dimension_applies_layers_node_pose_and_parameters() {
     use crate::test_support::components::TestGpuSystem;
-    use acacia_ecs::{GlobalTransform3D, RenderLayers};
+    use acacia_ecs::{RenderLayers, WorldTransform3D};
 
     fn masked_pose(world: &World, entity: Entity) -> (Vec3, Quat) {
         world
-            .get_component::<GlobalTransform3D>(entity)
+            .get_component::<WorldTransform3D>(entity)
             .map_or((Vec3::ZERO, Quat::IDENTITY), |t| (t.position, t.rotation))
     }
 
     let mut world = World::new();
     world.register_component::<TestCpuSystem>("TestCpuSystem");
     world.register_component::<TestGpuSystem>("TestGpuSystem");
-    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    world.register_component::<WorldTransform3D>("WorldTransform3D");
     world.register_component::<RenderLayers>("RenderLayers");
     register_gpu_particle_system::<TestCpuSystem, TestGpuSystem>(&mut world, masked_pose, |_| 1);
 
@@ -319,7 +319,7 @@ fn collect_cpu_dimension_applies_layers_node_pose_and_parameters() {
     let expected_rot = Quat::from_rotation_y(0.75);
     world.add_component(
         visible_entity,
-        GlobalTransform3D {
+        WorldTransform3D {
             position: Vec3::new(3.0, 4.0, 5.0),
             rotation: expected_rot,
             scale: Vec3::ONE,
@@ -331,7 +331,7 @@ fn collect_cpu_dimension_applies_layers_node_pose_and_parameters() {
     world.add_component(hidden_entity, RenderLayers(1 << 2));
     world.add_component(
         hidden_entity,
-        GlobalTransform3D {
+        WorldTransform3D {
             position: Vec3::new(9.0, 9.0, 9.0),
             ..Default::default()
         },

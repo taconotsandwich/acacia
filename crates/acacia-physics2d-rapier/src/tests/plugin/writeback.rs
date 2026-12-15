@@ -1,13 +1,13 @@
 #[test]
 fn writeback_updates_global_transform() {
-    // After one tick the writeback should set GlobalTransform2D to the
+    // After one tick the writeback should set WorldTransform2D to the
     // current rapier body pose, so the next FixedUpdate's sync sees it.
     let mut app = make_app();
     let e = spawn_dynamic(&mut app, Vec2::new(0.0, 10.0));
     app.update();
     let gt_after_tick = app
         .world
-        .get_component::<GlobalTransform2D>(e)
+        .get_component::<WorldTransform2D>(e)
         .map(|transform| *transform)
         .unwrap();
     let worlds = app.world.resource::<PhysicsWorlds2D>();
@@ -18,7 +18,7 @@ fn writeback_updates_global_transform() {
     assert!(
         (gt_after_tick.position.x - pose_pos.x).abs() < 1e-4
             && (gt_after_tick.position.y - pose_pos.y).abs() < 1e-4,
-        "GlobalTransform2D must match rapier body pose after writeback: gt={:?}, pose=({}, {})",
+        "WorldTransform2D must match rapier body pose after writeback: gt={:?}, pose=({}, {})",
         gt_after_tick.position,
         pose_pos.x,
         pose_pos.y
@@ -29,8 +29,8 @@ fn writeback_updates_global_transform() {
 fn writeback_local_space_under_parent() {
     // Static parent (with Rigidbody2D, so it has a rapier body) at world
     // (10, 0). Dynamic child at world (10, 0). Tick under gravity. Child
-    // falls; its LocalTransform2D should reflect parent-relative offset
-    // (0, negative); its GlobalTransform2D.x stays at 10.
+    // falls; its Transform2D should reflect parent-relative offset
+    // (0, negative); its WorldTransform2D.x stays at 10.
     let mut app = make_app();
 
     let parent = app.world.spawn();
@@ -58,12 +58,12 @@ fn writeback_local_space_under_parent() {
 
     let child_global = app
         .world
-        .get_component::<GlobalTransform2D>(child)
+        .get_component::<WorldTransform2D>(child)
         .map(|transform| *transform)
         .unwrap();
     let child_local = app
         .world
-        .get_component::<LocalTransform2D>(child)
+        .get_component::<Transform2D>(child)
         .map(|transform| *transform)
         .unwrap();
     assert!(
@@ -88,8 +88,8 @@ fn writeback_local_space_under_parent() {
 #[test]
 fn writeback_with_no_physics_parent() {
     // Parent is a pure-transform node (no Rigidbody2D). Child has a body.
-    // Writeback should keep the body's world-space pose in GlobalTransform2D
-    // while writing LocalTransform2D relative to the transform-only parent.
+    // Writeback should keep the body's world-space pose in WorldTransform2D
+    // while writing Transform2D relative to the transform-only parent.
     let mut app = make_app();
 
     let parent = app.world.spawn();
@@ -109,17 +109,17 @@ fn writeback_with_no_physics_parent() {
 
     let cg = app
         .world
-        .get_component::<GlobalTransform2D>(child)
+        .get_component::<WorldTransform2D>(child)
         .map(|transform| *transform)
         .unwrap();
     let cl = app
         .world
-        .get_component::<LocalTransform2D>(child)
+        .get_component::<Transform2D>(child)
         .map(|transform| *transform)
         .unwrap();
     let pg = app
         .world
-        .get_component::<GlobalTransform2D>(parent)
+        .get_component::<WorldTransform2D>(parent)
         .map(|transform| *transform)
         .unwrap();
     let body_pos = {
@@ -179,8 +179,8 @@ fn writeback_marks_only_bodies_that_moved() {
     let cursor = app.world.change_cursor();
     app.update();
 
-    assert_eq!(changed_since::<LocalTransform2D>(&app, cursor), [falling]);
-    assert_eq!(changed_since::<GlobalTransform2D>(&app, cursor), [falling]);
+    assert_eq!(changed_since::<Transform2D>(&app, cursor), [falling]);
+    assert_eq!(changed_since::<WorldTransform2D>(&app, cursor), [falling]);
 }
 
 #[test]
@@ -197,15 +197,15 @@ fn writeback_rewrites_a_resting_body_under_a_falling_parent() {
     let cursor = app.world.change_cursor();
     app.update();
 
-    assert!(changed_since::<LocalTransform2D>(&app, cursor).contains(&child));
+    assert!(changed_since::<Transform2D>(&app, cursor).contains(&child));
     let parent_y = app
         .world
-        .get_component::<GlobalTransform2D>(parent)
+        .get_component::<WorldTransform2D>(parent)
         .map(|transform| transform.position.y)
         .unwrap();
     let child_local = app
         .world
-        .get_component::<LocalTransform2D>(child)
+        .get_component::<Transform2D>(child)
         .map(|transform| transform.position)
         .unwrap();
     assert!(parent_y < 10.0, "parent should have fallen, y was {parent_y}");

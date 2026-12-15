@@ -1,6 +1,6 @@
 use acacia_core::Aabb2D;
 use acacia_core::Entity;
-use acacia_ecs::{GlobalTransform2D, GlobalTransform3D};
+use acacia_ecs::{WorldTransform2D, WorldTransform3D};
 use acacia_editor_host::world_view::extensions::{
     WorldViewContext, WorldViewGuidePainter, WorldViewInfo, WorldViewPointer, WorldViewPointerOutcome,
     WorldViewProjection, WorldViewSurface,
@@ -159,7 +159,7 @@ impl WorldViewGuidePainter for GuidePainter<'_> {
         self.renderer.shows_gizmo(kind)
     }
 
-    fn rectangle_2d(&mut self, view: [f32; 4], transform: &GlobalTransform2D, size: Vec2, color: [u8; 4]) {
+    fn rectangle_2d(&mut self, view: [f32; 4], transform: &WorldTransform2D, size: Vec2, color: [u8; 4]) {
         self.renderer.draw_canvas2d_rect(
             self.marks,
             Aabb2D::new(Vec2::new(view[0], view[1]), Vec2::new(view[2], view[3])),
@@ -169,7 +169,7 @@ impl WorldViewGuidePainter for GuidePainter<'_> {
         );
     }
 
-    fn rectangle_3d(&mut self, transform: &GlobalTransform3D, size: Vec2, projection: Mat4, color: [u8; 4]) {
+    fn rectangle_3d(&mut self, transform: &WorldTransform3D, size: Vec2, projection: Mat4, color: [u8; 4]) {
         self.renderer
             .draw_canvas3d_rect(self.marks, transform, size.to_array(), projection, color);
     }

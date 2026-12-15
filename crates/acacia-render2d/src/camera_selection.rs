@@ -1,7 +1,7 @@
 use std::cmp::Ordering;
 
 use acacia_core::Entity;
-use acacia_ecs::{Active, GlobalTransform2D, Resource, World};
+use acacia_ecs::{Active, Resource, World, WorldTransform2D};
 use acacia_render::{CameraSourceKind, CurrentRenderCamera, CurrentRenderView, InterleavedCameraJobs, RenderViewSpace};
 use glam::Mat4;
 
@@ -92,12 +92,12 @@ pub fn active_camera2d(world: &World) -> Option<(Entity, Camera2D)> {
     selector.finish().map(|(entity, camera, ())| (entity, camera))
 }
 
-/// Select the active enabled `Camera2D` that has a `GlobalTransform2D`,
+/// Select the active enabled `Camera2D` that has a `WorldTransform2D`,
 /// among the cameras an [`ExclusiveCamera2D`] admits.
-pub fn active_camera2d_with_transform(world: &World) -> Option<(Entity, Camera2D, GlobalTransform2D)> {
+pub fn active_camera2d_with_transform(world: &World) -> Option<(Entity, Camera2D, WorldTransform2D)> {
     let exclusive = ExclusiveCamera2D::of(world);
     let mut selector = CameraSelector2D { selected: None };
-    world.query_each::<(Entity, &Camera2D, &GlobalTransform2D), Active, ()>(|(entity, camera, transform)| {
+    world.query_each::<(Entity, &Camera2D, &WorldTransform2D), Active, ()>(|(entity, camera, transform)| {
         if ExclusiveCamera2D::admits(exclusive.as_ref(), entity)
             && acacia_render::render_texture_asset::render_texture_ready::<Camera2D>(world, entity)
         {
@@ -112,7 +112,7 @@ pub fn active_camera2d_with_transform(world: &World) -> Option<(Entity, Camera2D
 pub struct RenderCamera2D {
     pub entity: Entity,
     pub camera: Camera2D,
-    pub transform: GlobalTransform2D,
+    pub transform: WorldTransform2D,
 }
 
 /// The active `Camera2D`, which draws last and owns the window's view.
@@ -141,7 +141,7 @@ pub(crate) fn camera2d_job(world: &World, entity: Entity) -> Option<RenderCamera
     {
         return None;
     }
-    let row = world.query_one::<(&Camera2D, &GlobalTransform2D), Active, ()>(entity)?;
+    let row = world.query_one::<(&Camera2D, &WorldTransform2D), Active, ()>(entity)?;
     let (camera, transform) = row.get();
     Some(RenderCamera2D {
         entity,

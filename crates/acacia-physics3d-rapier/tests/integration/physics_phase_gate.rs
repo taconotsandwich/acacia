@@ -1,6 +1,6 @@
 use acacia_app::App;
 use acacia_core::{BodyType, Entity, PhysicsEventPhase};
-use acacia_ecs::{Borrow, GlobalTransform3D, LocalTransform3D, World};
+use acacia_ecs::{Borrow, Transform3D, World, WorldTransform3D};
 use acacia_node::NodePlugin;
 use acacia_physics3d::{
     Collider3D, ColliderProps3D, CollisionEvent3D, Joint3D, JointType3D, PhysicsWorld3D, Rigidbody3D, TriggerEvent3D,
@@ -11,7 +11,7 @@ use glam::{Quat, Vec3};
 fn insert_transform(world: &mut World, entity: Entity, pos: Vec3) {
     world.insert(
         entity,
-        LocalTransform3D {
+        Transform3D {
             position: pos,
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,
@@ -19,7 +19,7 @@ fn insert_transform(world: &mut World, entity: Entity, pos: Vec3) {
     );
     world.insert(
         entity,
-        GlobalTransform3D {
+        WorldTransform3D {
             position: pos,
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,

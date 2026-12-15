@@ -2,7 +2,7 @@
 //! it holds, a window to the scene above, the water's blue mirrored past
 //! it, and a waterline where the surface crosses the near plane.
 
-use acacia_ecs::GlobalTransform3D;
+use acacia_ecs::WorldTransform3D;
 use glam::{Quat, Vec3};
 
 use super::scene::count;
@@ -115,7 +115,7 @@ impl Scene {
         let transform = self
             .app
             .world
-            .get_component_mut::<GlobalTransform3D>(self.camera)
+            .get_component_mut::<WorldTransform3D>(self.camera)
             .unwrap();
         std::mem::replace(&mut transform.rotation, rotation)
     }
@@ -125,7 +125,7 @@ impl Scene {
         let transform = self
             .app
             .world
-            .get_component_mut::<GlobalTransform3D>(self.camera)
+            .get_component_mut::<WorldTransform3D>(self.camera)
             .unwrap();
         std::mem::replace(&mut transform.position, position)
     }

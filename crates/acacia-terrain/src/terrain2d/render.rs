@@ -1,7 +1,7 @@
 use acacia_app::{App, Plugin};
 use acacia_core::Aabb2D;
 use acacia_core::Entity;
-use acacia_ecs::{Active, GlobalTransform2D, Phase, RenderLayers, Resource, World};
+use acacia_ecs::{Active, Phase, RenderLayers, Resource, World, WorldTransform2D};
 use acacia_gpu::{GpuDevice, TextureStore, api::RenderPass};
 use acacia_render::sort_key;
 use acacia_render2d::{
@@ -62,7 +62,7 @@ fn prepare_terrain_camera(world: &mut World, camera: &RenderCamera2D) {
         Entity,
         &Terrain2D,
         &ShapeMeshCache,
-        Option<&GlobalTransform2D>,
+        Option<&WorldTransform2D>,
         Option<&RenderLayers>,
     ), Active, ()>(|(entity, terrain, cache, transform, layers)| {
         if cache.mesh.is_empty()
@@ -85,7 +85,7 @@ fn prepare_terrain_camera(world: &mut World, camera: &RenderCamera2D) {
     prepare_gpu_shapes(world);
 }
 
-fn world_bounds(bounds: Aabb2D, transform: &GlobalTransform2D) -> Aabb2D {
+fn world_bounds(bounds: Aabb2D, transform: &WorldTransform2D) -> Aabb2D {
     let affine = transform.affine();
     let corners = [
         bounds.min,

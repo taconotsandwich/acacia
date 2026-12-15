@@ -1,5 +1,5 @@
 use acacia_core::Entity;
-use acacia_ecs::{World, transform3d::LocalTransform3D};
+use acacia_ecs::{World, transform3d::Transform3D};
 use acacia_tween::{
     Curve, CurveInterpolation, CurveKey, Ease, TweenClip, TweenClock, TweenRepeat, TweenSettings, TweenTarget,
     TweenUpdatePhase, runtime,
@@ -9,9 +9,9 @@ use std::sync::{Arc, Mutex};
 
 fn setup() -> (World, Entity) {
     let mut world = World::new();
-    world.register_component::<LocalTransform3D>("Transform");
+    world.register_component::<Transform3D>("Transform");
     let entity = world.spawn();
-    world.add_component(entity, LocalTransform3D::default());
+    world.add_component(entity, Transform3D::default());
     (world, entity)
 }
 fn move_to(entity: Entity, to: f32) -> TweenClip {
@@ -28,7 +28,7 @@ fn tick(world: &mut World, dt: f64) {
     assert!(runtime::dispatch(world).is_empty());
 }
 fn x(world: &World, entity: Entity) -> f32 {
-    world.get_component::<LocalTransform3D>(entity).unwrap().position.x
+    world.get_component::<Transform3D>(entity).unwrap().position.x
 }
 fn marker(events: &Arc<Mutex<Vec<u8>>>, value: u8) -> TweenClip {
     let events = events.clone();
@@ -101,7 +101,7 @@ fn oscillating_curves_restore_future_children_and_deliver_each_crossing_once() {
     for partition in [false, true] {
         let (mut world, first) = setup();
         let second = world.spawn();
-        world.add_component(second, LocalTransform3D::default());
+        world.add_component(second, Transform3D::default());
         let events = Arc::new(Mutex::new(Vec::new()));
         let clip = move_to(first, 10.)
             .append(move_to(second, 20.))
@@ -127,7 +127,7 @@ fn oscillating_curves_restore_future_children_and_deliver_each_crossing_once() {
     }
     let (mut world, first) = setup();
     let second = world.spawn();
-    world.add_component(second, LocalTransform3D::default());
+    world.add_component(second, Transform3D::default());
     move_to(first, 10.)
         .append(move_to(second, 20.))
         .unwrap()

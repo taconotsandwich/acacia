@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
 use acacia_binary::{Table, Value};
-use acacia_ecs::{Entity, GlobalTransform3D, World};
+use acacia_ecs::{Entity, World, WorldTransform3D};
 use acacia_editor_host::world_view::WorldView;
 use acacia_editor_host::world_view::extensions::{WorldViewInfo, WorldViewProjection};
 use acacia_editor_host::world_view::geometry::CIRCLE_SEGMENTS;
@@ -60,8 +60,8 @@ impl WorldViewGuidePainter for Recording {
     fn shows(&self, kind: GizmoKind) -> bool {
         kind == GizmoKind::Light && self.shows
     }
-    fn rectangle_2d(&mut self, _: [f32; 4], _: &GlobalTransform2D, _: Vec2, _: [u8; 4]) {}
-    fn rectangle_3d(&mut self, _: &GlobalTransform3D, _: Vec2, _: Mat4, _: [u8; 4]) {}
+    fn rectangle_2d(&mut self, _: [f32; 4], _: &WorldTransform2D, _: Vec2, _: [u8; 4]) {}
+    fn rectangle_3d(&mut self, _: &WorldTransform3D, _: Vec2, _: Mat4, _: [u8; 4]) {}
     fn segment_3d(&mut self, _: Vec3, _: Vec3, _: Mat4, _: [u8; 4]) {}
     fn screen_rectangle(&mut self, _: [u32; 4], _: [u8; 4]) {}
     fn screen_line(&mut self, from: [f32; 2], to: [f32; 2], width: f32, color: [u8; 4]) {
@@ -90,7 +90,7 @@ impl Scene {
         let mut app = App::new();
         app.add_plugin(acacia_node::NodePlugin);
         register_lights(&mut app);
-        app.world.register_component::<GlobalTransform2D>("GlobalTransform2D");
+        app.world.register_component::<WorldTransform2D>("WorldTransform2D");
         Self {
             world: app.world,
             nodes: HashMap::new(),
@@ -101,7 +101,7 @@ impl Scene {
         let entity = self.world.spawn();
         self.world.add_component(
             entity,
-            GlobalTransform2D {
+            WorldTransform2D {
                 position,
                 rotation: 0.0,
                 scale: Vec2::ONE,

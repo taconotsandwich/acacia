@@ -56,7 +56,7 @@ fn bitset_word_boundary_63_64() {
 #[test]
 fn bounding_sphere_identity_transform() {
     let bounds = Aabb3D::new(Vec3::NEG_ONE, Vec3::ONE);
-    let transform = GlobalTransform3D::identity();
+    let transform = WorldTransform3D::identity();
     let (center, radius) = bounding_sphere(&bounds, &transform);
     assert!((center - Vec3::ZERO).length() < 1e-5);
     assert!((radius - 3.0f32.sqrt()).abs() < 1e-5);
@@ -65,9 +65,9 @@ fn bounding_sphere_identity_transform() {
 #[test]
 fn bounding_sphere_scaled_transform() {
     let bounds = Aabb3D::new(Vec3::NEG_ONE, Vec3::ONE);
-    let transform = GlobalTransform3D {
+    let transform = WorldTransform3D {
         scale: Vec3::new(2.0, 2.0, 2.0),
-        ..GlobalTransform3D::identity()
+        ..WorldTransform3D::identity()
     };
     let (_, radius) = bounding_sphere(&bounds, &transform);
     assert!((radius - 2.0 * 3.0f32.sqrt()).abs() < 1e-5);
@@ -76,9 +76,9 @@ fn bounding_sphere_scaled_transform() {
 #[test]
 fn bounding_sphere_translated_transform() {
     let bounds = Aabb3D::new(Vec3::ZERO, Vec3::splat(2.0));
-    let transform = GlobalTransform3D {
+    let transform = WorldTransform3D {
         position: Vec3::new(10.0, 0.0, 0.0),
-        ..GlobalTransform3D::identity()
+        ..WorldTransform3D::identity()
     };
     let (center, _) = bounding_sphere(&bounds, &transform);
     assert!((center.x - 11.0).abs() < 1e-5);

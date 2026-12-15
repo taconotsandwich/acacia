@@ -30,14 +30,14 @@ fn callback_delivery_does_not_advance_the_hosts_ecs_event_epoch() {
 #[cfg(feature = "dimension-3d")]
 mod targets {
     use super::*;
-    use acacia_ecs::transform3d::LocalTransform3D;
+    use acacia_ecs::transform3d::Transform3D;
     use glam::Vec3;
 
     fn world() -> (World, acacia_core::Entity) {
         let mut world = World::new();
-        world.register_component::<LocalTransform3D>("Transform");
+        world.register_component::<Transform3D>("Transform");
         let entity = world.spawn();
-        world.add_component(entity, LocalTransform3D::identity());
+        world.add_component(entity, Transform3D::identity());
         (world, entity)
     }
 
@@ -55,7 +55,7 @@ mod targets {
             TweenClip::delay(0.25)
                 .unwrap()
                 .append(TweenClip::callback(move |world| {
-                    world.get_component_mut::<LocalTransform3D>(entity).unwrap().position = Vec3::X * 10.;
+                    world.get_component_mut::<Transform3D>(entity).unwrap().position = Vec3::X * 10.;
                 }))
                 .unwrap()
                 .append(TweenClip::delay(0.25).unwrap())
@@ -73,10 +73,7 @@ mod targets {
                 TweenPlugin::advance_manual(&mut world, delta).unwrap();
                 assert!(TweenPlugin::drain_callbacks(&mut world).failures.is_empty());
             }
-            assert_eq!(
-                world.get_component::<LocalTransform3D>(entity).unwrap().position.x,
-                expected
-            );
+            assert_eq!(world.get_component::<Transform3D>(entity).unwrap().position.x, expected);
         }
     }
 
@@ -120,6 +117,6 @@ mod targets {
         runtime::advance(&mut world, 0.5, TweenClock::Manual, TweenUpdatePhase::LateUpdate).unwrap();
         assert_eq!(reported_outcome(&mut world, &old), TweenOutcome::Replaced);
         assert_eq!(root.get_snapshot(&world).unwrap().elapsed, 0.5);
-        assert_eq!(world.get_component::<LocalTransform3D>(entity).unwrap().position.x, 5.);
+        assert_eq!(world.get_component::<Transform3D>(entity).unwrap().position.x, 5.);
     }
 }

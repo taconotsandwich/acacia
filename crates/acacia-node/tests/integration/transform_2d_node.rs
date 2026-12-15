@@ -4,13 +4,13 @@
 //! - Conflicting transforms on the same node -> parse error
 //! - 2D child under 3D parent -> `InvalidDimensionEdge`
 //! - 3D child under 2D parent -> `InvalidDimensionEdge`
-//! - Pure 2D parent + 2D child -> loads cleanly, both spawned with LocalTransform2D
+//! - Pure 2D parent + 2D child -> loads cleanly, both spawned with Transform2D
 
 use acacia_node::NODE_FILE_FORMAT as NODE_FORMAT;
 
 use acacia_ecs::World;
-use acacia_ecs::transform2d::{GlobalTransform2D, LocalTransform2D};
-use acacia_ecs::transform3d::LocalTransform3D;
+use acacia_ecs::transform2d::{Transform2D, WorldTransform2D};
+use acacia_ecs::transform3d::Transform3D;
 use acacia_node::plugin::register_node_runtime_components;
 use acacia_node::{NodeComponentRegistry, NodeError, load_node};
 
@@ -177,15 +177,15 @@ scale = [1.0, 1.0]
     assert_eq!(result.all_entities.len(), 2);
     assert_eq!(result.root_entities.len(), 1);
 
-    // Every entity should have LocalTransform2D and none should have LocalTransform3D.
+    // Every entity should have Transform2D and none should have Transform3D.
     for entity in &result.all_entities {
         assert!(
-            world.get_component::<LocalTransform2D>(*entity).is_some(),
-            "2D entity missing LocalTransform2D"
+            world.get_component::<Transform2D>(*entity).is_some(),
+            "2D entity missing Transform2D"
         );
         assert!(
-            world.get_component::<LocalTransform3D>(*entity).is_none(),
-            "2D entity should not have 3D LocalTransform3D"
+            world.get_component::<Transform3D>(*entity).is_none(),
+            "2D entity should not have 3D Transform3D"
         );
     }
 
@@ -196,9 +196,9 @@ scale = [1.0, 1.0]
         .lookup_by_id(uuid::Uuid::parse_str("ffffffff-0000-0000-0000-000000000002").unwrap())
         .expect("child looked up by UUID");
     let child_global = world
-        .get_component::<GlobalTransform2D>(child_entity)
+        .get_component::<WorldTransform2D>(child_entity)
         .map(|transform| *transform)
-        .expect("child has GlobalTransform2D after propagation");
+        .expect("child has WorldTransform2D after propagation");
     assert!((child_global.position.x - 15.0).abs() < 1e-4);
     assert!((child_global.position.y - 20.0).abs() < 1e-4);
 }
@@ -231,8 +231,8 @@ scale = [1.0, 1.0, 1.0]
     assert_eq!(result.all_entities.len(), 1);
     let entity = result.all_entities[0];
     let lt = world
-        .get_component::<LocalTransform3D>(entity)
-        .expect("3D entity has LocalTransform3D");
+        .get_component::<Transform3D>(entity)
+        .expect("3D entity has Transform3D");
     assert_eq!(lt.position.x, 1.0);
     assert_eq!(lt.position.y, 2.0);
     assert_eq!(lt.position.z, 3.0);

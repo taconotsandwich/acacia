@@ -1,6 +1,6 @@
 use acacia_core::AssetId;
-use acacia_ecs::GlobalTransform2D;
-use acacia_ecs::GlobalTransform3D;
+use acacia_ecs::WorldTransform2D;
+use acacia_ecs::WorldTransform3D;
 use acacia_editor_test_support::world_view::at;
 use acacia_light3d::DirectionalLight3D;
 use acacia_light3d::PointLight3D;
@@ -24,7 +24,7 @@ fn editor_camera_default_frames_origin_from_unit_diagonal() {
     assert!((eye - Vec3::new(1.0, 1.0, 1.0)).length() < 1.0e-5);
     assert!((camera.target() - Vec3::ZERO).length() < 1.0e-6);
 
-    let forward = camera.global_transform().rotation * Vec3::Z;
+    let forward = camera.world_transform().rotation * Vec3::Z;
     assert!((forward.normalize() + Vec3::ONE.normalize()).length() < 1.0e-5);
 }
 
@@ -73,7 +73,7 @@ fn frame_node_bounds_frames_a_box_in_the_node_space() {
     let solid = renderer.app.world.spawn();
     renderer.app.world.add_component(
         solid,
-        GlobalTransform3D {
+        WorldTransform3D {
             position: Vec3::new(1.0, 0.0, 0.0),
             rotation: Quat::from_rotation_y(FRAC_PI_2),
             scale: Vec3::splat(2.0),
@@ -83,7 +83,7 @@ fn frame_node_bounds_frames_a_box_in_the_node_space() {
     let flat = renderer.app.world.spawn();
     renderer.app.world.add_component(
         flat,
-        GlobalTransform2D {
+        WorldTransform2D {
             position: Vec2::new(10.0, 0.0),
             rotation: FRAC_PI_2,
             scale: Vec2::new(2.0, 1.0),

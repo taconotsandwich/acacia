@@ -3,7 +3,7 @@ use super::*;
 #[test]
 fn flush_set_transform() {
     let mut world = setup();
-    world.register_component::<LocalTransform3D>("LocalTransform3D");
+    world.register_component::<Transform3D>("Transform3D");
     let entity = world.spawn();
 
     let transform = FfiTransform3D {
@@ -19,8 +19,8 @@ fn flush_set_transform() {
     push_command(CoreCommand::SetTransform { entity, transform });
     flush_core_commands(&mut world);
 
-    let lt = world.get_component::<LocalTransform3D>(entity);
-    assert!(lt.is_some(), "LocalTransform3D must exist after flush");
+    let lt = world.get_component::<Transform3D>(entity);
+    assert!(lt.is_some(), "Transform3D must exist after flush");
     let lt = lt.unwrap();
     assert_eq!(lt.position, glam::Vec3::new(1.0, 2.0, 3.0));
 }
@@ -65,7 +65,7 @@ fn identity_ffi_transform_3d() -> FfiTransform3D {
 fn flush_set_transform_on_general_node_inserts_nothing() {
     let mut world = setup();
     insert_flush_dim_hooks(&mut world);
-    world.register_component::<LocalTransform3D>("LocalTransform3D");
+    world.register_component::<Transform3D>("Transform3D");
     world.register_component::<TestDim>("TestDimFlush");
     let entity = world.spawn();
     world.add_component(entity, TestDim(acacia_script_fields::node_guard::DIMENSION_GENERAL));
@@ -77,7 +77,7 @@ fn flush_set_transform_on_general_node_inserts_nothing() {
     flush_core_commands(&mut world);
 
     assert!(
-        world.get_component::<LocalTransform3D>(entity).is_none(),
+        world.get_component::<Transform3D>(entity).is_none(),
         "general node must not receive a transform at flush"
     );
 }
@@ -87,7 +87,7 @@ fn flush_set_transform_on_general_node_inserts_nothing() {
 fn flush_set_transform_on_3d_node_inserts() {
     let mut world = setup();
     insert_flush_dim_hooks(&mut world);
-    world.register_component::<LocalTransform3D>("LocalTransform3D");
+    world.register_component::<Transform3D>("Transform3D");
     world.register_component::<TestDim>("TestDimFlush");
     let entity = world.spawn();
     world.add_component(entity, TestDim(acacia_script_fields::node_guard::DIMENSION_3D));
@@ -98,7 +98,7 @@ fn flush_set_transform_on_3d_node_inserts() {
     });
     flush_core_commands(&mut world);
 
-    assert!(world.get_component::<LocalTransform3D>(entity).is_some());
+    assert!(world.get_component::<Transform3D>(entity).is_some());
 }
 
 /// Defense-in-depth: a SetParent command wiring a dimension-violating edge
@@ -147,10 +147,10 @@ fn flush_set_parent_rejects_cycle() {
 #[test]
 fn flush_set_position() {
     let mut world = setup();
-    world.register_component::<LocalTransform3D>("LocalTransform3D");
+    world.register_component::<Transform3D>("Transform3D");
     let entity = world.spawn();
 
-    let original = LocalTransform3D {
+    let original = Transform3D {
         position: glam::Vec3::ZERO,
         rotation: glam::Quat::from_rotation_y(1.0),
         scale: glam::Vec3::new(2.0, 2.0, 2.0),
@@ -163,7 +163,7 @@ fn flush_set_position() {
     });
     flush_core_commands(&mut world);
 
-    let lt = world.get_component::<LocalTransform3D>(entity).unwrap();
+    let lt = world.get_component::<Transform3D>(entity).unwrap();
     assert_eq!(lt.position, glam::Vec3::new(5.0, 6.0, 7.0));
     assert_eq!(lt.scale, glam::Vec3::new(2.0, 2.0, 2.0), "scale must be unchanged");
 }

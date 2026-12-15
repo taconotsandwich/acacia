@@ -1,5 +1,5 @@
 use acacia_core::Entity;
-use acacia_ecs::LocalTransform3D;
+use acacia_ecs::Transform3D;
 use acacia_navigation_ffi::query::{
     agent_move, agent_mutate, agent_set_destination, read_agent_bool, read_agent_f32, read_agent_option,
     read_agent_out, read_agent_path,
@@ -58,7 +58,7 @@ pub extern "C" fn acacia_nav_agent3d_reset_path(entity: FfiEntity) -> StatusCode
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_agent3d_move(entity: FfiEntity, offset: FfiVec3) -> StatusCode {
     let off = vec3_from_ffi(offset);
-    agent_move::<NavMeshAgent3D, LocalTransform3D>(entity, MISSING_AGENT, "entity has no LocalTransform3D", |local| {
+    agent_move::<NavMeshAgent3D, Transform3D>(entity, MISSING_AGENT, "entity has no Transform3D", |local| {
         local.position += off;
     })
 }

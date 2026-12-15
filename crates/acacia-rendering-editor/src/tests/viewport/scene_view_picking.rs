@@ -28,7 +28,7 @@ pub fn spawn_cube_node(r: &mut ViewportRenderer, id: &str, position: Vec3, size:
     );
     r.app.world.add_component(
         entity,
-        GlobalTransform3D {
+        WorldTransform3D {
             position,
             rotation: Quat::IDENTITY,
             scale: Vec3::splat(size),

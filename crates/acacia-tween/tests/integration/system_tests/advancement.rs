@@ -3,7 +3,7 @@ use super::*;
 fn run(mode: TweenCycleMode, cycles: u64, duration: f64, steps: &[f64]) -> (Vec3, Option<u64>, usize) {
     let mut world = make_world(4);
     let entity = world.spawn();
-    world.add_component(entity, LocalTransform3D::identity());
+    world.add_component(entity, Transform3D::identity());
     let handle = TweenClip::to(
         TweenTarget::local_position_3d(entity).unwrap(),
         Vec3::X,
@@ -26,7 +26,7 @@ fn run(mode: TweenCycleMode, cycles: u64, duration: f64, steps: &[f64]) -> (Vec3
     for &delta in steps {
         let _ = runtime::advance(&mut world, delta, TweenClock::GAME, TweenUpdatePhase::Update);
     }
-    let value = world.get_component::<LocalTransform3D>(entity).unwrap().position;
+    let value = world.get_component::<Transform3D>(entity).unwrap().position;
     let cycles = handle
         .is_active(&world)
         .then(|| handle.get_snapshot(&world).unwrap().completed_cycles);
@@ -78,10 +78,10 @@ fn separate_world_and_parent_roots_keep_hierarchy_write_order_across_intermediat
     let mut world = make_world(4);
     world.register_component::<Parent>("Parent");
     let parent = world.spawn();
-    world.add_component(parent, LocalTransform3D::identity());
+    world.add_component(parent, Transform3D::identity());
     let child = world.spawn();
     world.add_component(child, Parent(parent));
-    world.add_component(child, LocalTransform3D::identity());
+    world.add_component(child, Transform3D::identity());
     TweenClip::to(
         TweenTarget::world_position_3d(child).unwrap(),
         Vec3::X * 10.,
@@ -101,9 +101,9 @@ fn separate_world_and_parent_roots_keep_hierarchy_write_order_across_intermediat
     .play(&mut world)
     .unwrap();
     runtime::advance(&mut world, 0.25, TweenClock::GAME, TweenUpdatePhase::Update).unwrap();
-    assert_eq!(world.get_component::<LocalTransform3D>(parent).unwrap().position.x, 1.0);
-    assert_eq!(world.get_component::<LocalTransform3D>(child).unwrap().position.x, 1.5);
+    assert_eq!(world.get_component::<Transform3D>(parent).unwrap().position.x, 1.0);
+    assert_eq!(world.get_component::<Transform3D>(child).unwrap().position.x, 1.5);
     runtime::advance(&mut world, 0.25, TweenClock::GAME, TweenUpdatePhase::Update).unwrap();
-    assert_eq!(world.get_component::<LocalTransform3D>(parent).unwrap().position.x, 2.0);
-    assert_eq!(world.get_component::<LocalTransform3D>(child).unwrap().position.x, 3.0);
+    assert_eq!(world.get_component::<Transform3D>(parent).unwrap().position.x, 2.0);
+    assert_eq!(world.get_component::<Transform3D>(child).unwrap().position.x, 3.0);
 }

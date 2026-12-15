@@ -168,9 +168,9 @@ fn rotated_skewed_nonuniform_and_tilted_text_retains_its_placement() {
 fn world_label_baselines_follow_each_outputs_projection_and_viewport() {
     use acacia_render::{CurrentRenderView, RenderViewSpace, ScreenSize};
     let mut world = World::new();
-    world.register_component::<acacia_ecs::GlobalTransform2D>("GlobalTransform2D");
+    world.register_component::<acacia_ecs::WorldTransform2D>("WorldTransform2D");
     let entity = world.spawn();
-    world.add_component(entity, acacia_ecs::GlobalTransform2D::identity());
+    world.add_component(entity, acacia_ecs::WorldTransform2D::identity());
     world.insert_resource(ScreenSize { width: 64, height: 64 });
     let mut providers = acacia_render::CameraViewportProviders::new();
     providers.register_viewport_provider(|world, viewports| {

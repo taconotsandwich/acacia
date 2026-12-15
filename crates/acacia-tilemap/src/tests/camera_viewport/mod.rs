@@ -1,6 +1,6 @@
 use acacia_core::Aabb2D;
 use acacia_core::ComponentTypeId;
-use acacia_ecs::{GlobalTransform2D, World};
+use acacia_ecs::{World, WorldTransform2D};
 use acacia_gpu::{RenderTextureFormat, RenderTextureRegistry};
 use acacia_render2d::{Camera2D, PixelsPerUnit, RenderCamera2D, ScreenSize, active_render_camera2d};
 use glam::Vec2;
@@ -18,17 +18,17 @@ fn camera(priority: i32) -> Camera2D {
     }
 }
 
-fn transform(position: Vec2) -> GlobalTransform2D {
-    GlobalTransform2D {
+fn transform(position: Vec2) -> WorldTransform2D {
+    WorldTransform2D {
         position,
-        ..GlobalTransform2D::default()
+        ..WorldTransform2D::default()
     }
 }
 
 fn world() -> World {
     let mut world = World::new();
     world.register_component::<Camera2D>("Camera2D");
-    world.register_component::<GlobalTransform2D>("GlobalTransform2D");
+    world.register_component::<WorldTransform2D>("WorldTransform2D");
     world.register_component::<DifferentCameraArchetype>("DifferentCameraArchetype");
     world.insert_resource(ScreenSize {
         width: 200,
@@ -40,7 +40,7 @@ fn world() -> World {
 
 fn camera_iteration_order(world: &World) -> Vec<acacia_core::Entity> {
     let camera = ComponentTypeId::of::<Camera2D>();
-    let transform = ComponentTypeId::of::<GlobalTransform2D>();
+    let transform = ComponentTypeId::of::<WorldTransform2D>();
     world
         .archetypes()
         .tables()

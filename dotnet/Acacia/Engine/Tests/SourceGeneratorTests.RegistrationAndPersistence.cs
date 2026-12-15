@@ -198,9 +198,8 @@ public partial class SourceGeneratorTests
 
             namespace MyGame
             {
-                public sealed class LocalTransform3D : Component {}
-                public sealed class LocalTransform2D : Component {}
-                public sealed class GlobalTransform3D : Component {}
+                public sealed class WorldTransform3D : Component {}
+                public sealed class WorldTransform2D : Component {}
                 public sealed class RenderLayers : Component {}
                 public sealed class Parent : Component {}
                 public sealed class Children : Component {}
@@ -214,9 +213,8 @@ public partial class SourceGeneratorTests
                 public sealed class NavMeshSurface : Component {}
                 public sealed class NavMeshObstacle : Component {}
 
-                [RequireComponent(typeof(LocalTransform3D))]
-                [RequireComponent(typeof(LocalTransform2D))]
-                [RequireComponent(typeof(GlobalTransform3D))]
+                [RequireComponent(typeof(WorldTransform3D))]
+                [RequireComponent(typeof(WorldTransform2D))]
                 [RequireComponent(typeof(RenderLayers))]
                 [RequireComponent(typeof(Parent))]
                 [RequireComponent(typeof(Children))]
@@ -257,9 +255,8 @@ public partial class SourceGeneratorTests
 
         string[] customNames =
         {
-            "LocalTransform3D",
-            "LocalTransform2D",
-            "GlobalTransform3D",
+            "WorldTransform3D",
+            "WorldTransform2D",
             "RenderLayers",
             "Parent",
             "Children",
@@ -279,7 +276,8 @@ public partial class SourceGeneratorTests
 
         string[] removedMappings =
         {
-            "acacia.core.GlobalTransform3D",
+            "acacia.core.WorldTransform3D",
+            "acacia.core.WorldTransform2D",
             "acacia.core.RenderLayers",
             "acacia.core.Parent",
             "acacia.core.Children",

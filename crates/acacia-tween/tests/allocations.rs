@@ -12,13 +12,13 @@ static ALLOCATOR: ThreadCountingAllocator = ThreadCountingAllocator;
 #[cfg(feature = "dimension-3d")]
 #[test]
 fn indexed_replacement_burst_deduplicates_writers_without_allocations() {
-    use acacia_ecs::transform3d::LocalTransform3D;
+    use acacia_ecs::transform3d::Transform3D;
     use acacia_tween::{TweenClip, TweenConflictPolicy, TweenOutcome, TweenSettings, TweenTarget};
     let mut world = World::new();
-    world.register_component::<LocalTransform3D>("Transform");
+    world.register_component::<Transform3D>("Transform");
     TweenPlugin::initialize(&mut world, 1024).unwrap();
     let entity = world.spawn();
-    world.add_component(entity, LocalTransform3D::default());
+    world.add_component(entity, Transform3D::default());
     let clip = TweenClip::to(
         TweenTarget::local_rotation_3d(entity).unwrap(),
         glam::Quat::from_rotation_x(1.),
@@ -46,13 +46,13 @@ fn indexed_replacement_burst_deduplicates_writers_without_allocations() {
 #[cfg(feature = "dimension-3d")]
 #[test]
 fn a_one_shot_sequence_starts_on_the_storage_of_the_last_one() {
-    use acacia_ecs::transform3d::LocalTransform3D;
+    use acacia_ecs::transform3d::Transform3D;
     use acacia_tween::{Tween, TweenHandle, TweenTarget};
     let mut world = World::new();
-    world.register_component::<LocalTransform3D>("Transform");
+    world.register_component::<Transform3D>("Transform");
     TweenPlugin::initialize(&mut world, 16).unwrap();
     let entity = world.spawn();
-    world.add_component(entity, LocalTransform3D::default());
+    world.add_component(entity, Transform3D::default());
     let start = |world: &mut World| -> TweenHandle {
         Tween::sequence(world)
             .unwrap()
@@ -162,16 +162,16 @@ fn bounded_repeat_delivery_and_overflow_preflight_allocate_nothing() {
 #[cfg(feature = "dimension-3d")]
 #[test]
 fn eased_sequence_capture_and_callback_mapping_allocate_nothing_during_ticks() {
-    use acacia_ecs::transform3d::LocalTransform3D;
+    use acacia_ecs::transform3d::Transform3D;
     use acacia_tween::{Ease, TweenClip, TweenSettings, TweenTarget};
     use std::sync::{
         Arc,
         atomic::{AtomicUsize, Ordering},
     };
     let mut world = World::new();
-    world.register_component::<LocalTransform3D>("Transform");
+    world.register_component::<Transform3D>("Transform");
     let entity = world.spawn();
-    world.add_component(entity, LocalTransform3D::default());
+    world.add_component(entity, Transform3D::default());
     let calls = Arc::new(AtomicUsize::new(0));
     let mut clip = TweenClip::sequence()
         .append(
@@ -210,22 +210,22 @@ fn eased_sequence_capture_and_callback_mapping_allocate_nothing_during_ticks() {
     });
     assert_eq!(allocations, 0);
     assert_eq!(calls.load(Ordering::Relaxed), 5);
-    assert_eq!(world.get_component::<LocalTransform3D>(entity).unwrap().position.x, 10.);
+    assert_eq!(world.get_component::<Transform3D>(entity).unwrap().position.x, 10.);
 }
 
 #[cfg(feature = "dimension-3d")]
 #[test]
 fn nested_incremental_group_sampling_uses_provisioned_write_storage() {
-    use acacia_ecs::{hierarchy::Parent, transform3d::LocalTransform3D};
+    use acacia_ecs::{hierarchy::Parent, transform3d::Transform3D};
     use acacia_tween::{TweenClip, TweenRepeat, TweenSettings, TweenTarget};
     let mut world = World::new();
     world.register_component::<Parent>("Parent");
-    world.register_component::<LocalTransform3D>("Transform");
+    world.register_component::<Transform3D>("Transform");
     let parent = world.spawn();
-    world.add_component(parent, LocalTransform3D::default());
+    world.add_component(parent, Transform3D::default());
     let child = world.spawn();
     world.add_component(child, Parent(parent));
-    world.add_component(child, LocalTransform3D::default());
+    world.add_component(child, Transform3D::default());
     let mut clip = TweenClip::to(
         TweenTarget::world_position_3d(child).unwrap(),
         glam::Vec3::X * 2.,
@@ -262,14 +262,14 @@ fn nested_incremental_group_sampling_uses_provisioned_write_storage() {
     });
     assert_eq!(allocations, 0);
     assert!(!handle.is_active(&world));
-    assert_eq!(world.get_component::<LocalTransform3D>(parent).unwrap().position.x, 8.);
-    assert_eq!(world.get_component::<LocalTransform3D>(child).unwrap().position.x, 8.);
+    assert_eq!(world.get_component::<Transform3D>(parent).unwrap().position.x, 8.);
+    assert_eq!(world.get_component::<Transform3D>(child).unwrap().position.x, 8.);
 }
 
 #[cfg(feature = "dimension-3d")]
 #[test]
 fn first_mass_completion_and_kill_with_callbacks_use_provisioned_storage() {
-    use acacia_ecs::transform3d::LocalTransform3D;
+    use acacia_ecs::transform3d::Transform3D;
     use acacia_tween::{TweenClip, TweenConflictPolicy, TweenSettings, TweenTarget};
     use std::sync::{
         Arc,
@@ -277,10 +277,10 @@ fn first_mass_completion_and_kill_with_callbacks_use_provisioned_storage() {
     };
     for kill in [false, true] {
         let mut world = World::new();
-        world.register_component::<LocalTransform3D>("Transform");
+        world.register_component::<Transform3D>("Transform");
         TweenPlugin::initialize(&mut world, 1024).unwrap();
         let entity = world.spawn();
-        world.add_component(entity, LocalTransform3D::default());
+        world.add_component(entity, Transform3D::default());
         let markers = Arc::new(AtomicUsize::new(0));
         let terminations = Arc::new(AtomicUsize::new(0));
         let marker = markers.clone();
@@ -344,7 +344,7 @@ fn empty_ticks_preserve_resource_allocations() {
 #[cfg(feature = "dimension-3d")]
 #[test]
 fn native_timeline_steady_updates_allocate_nothing_at_sparse_and_dense_occupancy() {
-    use acacia_ecs::transform3d::LocalTransform3D;
+    use acacia_ecs::transform3d::Transform3D;
     use acacia_tween::{
         TweenClip, TweenClock, TweenSettings, TweenTarget, TweenUpdatePhase,
         runtime::{self, TweenRuntime},
@@ -353,11 +353,11 @@ fn native_timeline_steady_updates_allocate_nothing_at_sparse_and_dense_occupancy
     for capacity in [64, 65_536] {
         for live in [0, 1, 32, 33] {
             let mut world = World::new();
-            world.register_component::<LocalTransform3D>("LocalTransform3D");
+            world.register_component::<Transform3D>("Transform3D");
             world.insert_resource(TweenRuntime::new(capacity));
             for _ in 0..live {
                 let entity = world.spawn();
-                world.add_component(entity, LocalTransform3D::identity());
+                world.add_component(entity, Transform3D::identity());
                 TweenClip::to(
                     TweenTarget::local_position_3d(entity).unwrap(),
                     Vec3::ONE,

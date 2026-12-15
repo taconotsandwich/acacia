@@ -121,7 +121,7 @@ fn colliders_sit_at_the_cells_of_shifted_bounds() {
 
     let kids = collider_children(&world, e);
     assert_eq!(kids.len(), 1);
-    let pos = world.get_component::<LocalTransform2D>(kids[0]).unwrap().position;
+    let pos = world.get_component::<Transform2D>(kids[0]).unwrap().position;
     assert_vec2_eq(pos, Vec2::new(-2.5 * 0.16, 2.5 * 0.16), "centre of cell (-3, 2)");
 }
 
@@ -139,7 +139,7 @@ fn iso_colliders_sit_at_the_cells_of_shifted_bounds() {
 
     let kids = collider_children(&world, e);
     assert_eq!(kids.len(), 1);
-    let pos = world.get_component::<LocalTransform2D>(kids[0]).unwrap().position;
+    let pos = world.get_component::<Transform2D>(kids[0]).unwrap().position;
     assert_vec2_eq(pos, Vec2::new(0.08, -0.04), "iso centre of cell (1, 0)");
 }
 
@@ -155,7 +155,7 @@ fn iso_full_cell_emits_diamond_polygon_at_cell_centre() {
 
     let kids = collider_children(&world, e);
     assert_eq!(kids.len(), 1, "one Full cell → one polygon child");
-    let pos = world.get_component::<LocalTransform2D>(kids[0]).unwrap().position;
+    let pos = world.get_component::<Transform2D>(kids[0]).unwrap().position;
     assert_vec2_eq(pos, Vec2::ZERO, "cell (0,0) centre is the iso origin");
     match &*world.get_component::<Collider2D>(kids[0]).unwrap() {
         Collider2D::Polygon { vertices } => {
@@ -181,7 +181,7 @@ fn iso_merged_block_emits_single_parallelogram() {
 
     let kids = collider_children(&world, e);
     assert_eq!(kids.len(), 1, "2x2 all-solid block must merge to one polygon");
-    let pos = world.get_component::<LocalTransform2D>(kids[0]).unwrap().position;
+    let pos = world.get_component::<Transform2D>(kids[0]).unwrap().position;
     // Centroid = iso image of the grid-rect centre (0.5, 0.5).
     assert_vec2_eq(pos, Vec2::new(0.0, -0.04), "merged block centroid");
     match &*world.get_component::<Collider2D>(kids[0]).unwrap() {
@@ -215,7 +215,7 @@ fn iso_shape_child_sits_at_diamond_bbox_min() {
 
     let kids = collider_children(&world, e);
     assert_eq!(kids.len(), 1);
-    let pos = world.get_component::<LocalTransform2D>(kids[0]).unwrap().position;
+    let pos = world.get_component::<Transform2D>(kids[0]).unwrap().position;
     // Cell (0,1) centre = iso (-0.08, -0.04); bbox min = centre - tws/2.
     assert_vec2_eq(pos, Vec2::new(-0.16, -0.08), "diamond bbox min corner");
 }
@@ -453,7 +453,7 @@ fn a_cloned_tilemap_builds_its_own_collider_children() {
     let tilemap = spawn_tilemap(&mut world, vec![TileCell::new(0); 4], UVec2::new(2, 2), tileset);
     world.add_component(tilemap, make_static_body());
     let decoration = world.spawn();
-    world.add_component(decoration, LocalTransform2D::default());
+    world.add_component(decoration, Transform2D::default());
     world.set_parent(decoration, tilemap);
     generate_tilemap_colliders_system(&mut world);
     let original_colliders = collider_children(&world, tilemap);

@@ -24,7 +24,7 @@ fn light_upload_world() -> Option<World> {
     let light_buffer = LightBuffer3D::from_test_buffer(buffer);
 
     let mut world = World::new();
-    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    world.register_component::<WorldTransform3D>("WorldTransform3D");
     world.register_component::<DirectionalLight3D>("DirectionalLight3D");
     world.register_component::<PointLight3D>("PointLight3D");
     world.register_component::<SpotLight3D>("SpotLight3D");
@@ -105,7 +105,7 @@ fn gpu_light_from_directional() {
         intensity: 2.0,
         ..Default::default()
     };
-    let transform = GlobalTransform3D {
+    let transform = WorldTransform3D {
         position: Vec3::ZERO,
         rotation: Quat::IDENTITY,
         scale: Vec3::ONE,
@@ -132,7 +132,7 @@ fn gpu_light_from_point() {
         range: 20.0,
         ..Default::default()
     };
-    let transform = GlobalTransform3D {
+    let transform = WorldTransform3D {
         position: Vec3::new(5.0, 10.0, 15.0),
         rotation: Quat::IDENTITY,
         scale: Vec3::ONE,
@@ -184,7 +184,7 @@ fn disabled_lights_are_skipped() {
     };
     let entity = world.spawn();
     world.add_component(entity, DirectionalLight3D::default());
-    world.add_component(entity, GlobalTransform3D::identity());
+    world.add_component(entity, WorldTransform3D::identity());
     world.set_component_enabled::<DirectionalLight3D>(entity, false);
     let mut system = prepare_lights.into_system();
     system.initialize(&mut world);
@@ -202,7 +202,7 @@ fn prepare_lights_uploads_point_lumens_as_candela() {
     };
     let entity = world.spawn();
     world.add_component(entity, PointLight3D::default());
-    world.add_component(entity, GlobalTransform3D::identity());
+    world.add_component(entity, WorldTransform3D::identity());
 
     let lights = read_uploaded_lights(&mut world);
 
@@ -220,7 +220,7 @@ fn prepare_lights_concentrates_spot_power_as_cone_narrows() {
 
     let point = world.spawn();
     world.add_component(point, PointLight3D::default());
-    world.add_component(point, GlobalTransform3D::identity());
+    world.add_component(point, WorldTransform3D::identity());
 
     let outer_30 = 30.0_f32.to_radians();
     let spot_30 = world.spawn();
@@ -232,7 +232,7 @@ fn prepare_lights_concentrates_spot_power_as_cone_narrows() {
             ..SpotLight3D::default()
         },
     );
-    world.add_component(spot_30, GlobalTransform3D::identity());
+    world.add_component(spot_30, WorldTransform3D::identity());
 
     let outer_15 = 15.0_f32.to_radians();
     let spot_15 = world.spawn();
@@ -244,7 +244,7 @@ fn prepare_lights_concentrates_spot_power_as_cone_narrows() {
             ..SpotLight3D::default()
         },
     );
-    world.add_component(spot_15, GlobalTransform3D::identity());
+    world.add_component(spot_15, WorldTransform3D::identity());
 
     let lights = read_uploaded_lights(&mut world);
     let point_intensity = lights
@@ -281,7 +281,7 @@ fn prepare_lights_preserves_directional_illuminance() {
             ..DirectionalLight3D::default()
         },
     );
-    world.add_component(entity, GlobalTransform3D::identity());
+    world.add_component(entity, WorldTransform3D::identity());
 
     let lights = read_uploaded_lights(&mut world);
 
@@ -316,7 +316,7 @@ fn prepare_lights_uploads_shadow_and_contact_flags() {
             ..DirectionalLight3D::default()
         },
     );
-    world.add_component(sun, GlobalTransform3D::identity());
+    world.add_component(sun, WorldTransform3D::identity());
     let point = world.spawn();
     world.add_component(
         point,
@@ -326,7 +326,7 @@ fn prepare_lights_uploads_shadow_and_contact_flags() {
             ..PointLight3D::default()
         },
     );
-    world.add_component(point, GlobalTransform3D::identity());
+    world.add_component(point, WorldTransform3D::identity());
     let spot = world.spawn();
     world.add_component(
         spot,
@@ -336,7 +336,7 @@ fn prepare_lights_uploads_shadow_and_contact_flags() {
             ..SpotLight3D::default()
         },
     );
-    world.add_component(spot, GlobalTransform3D::identity());
+    world.add_component(spot, WorldTransform3D::identity());
 
     let lights = read_uploaded_lights(&mut world);
 
@@ -366,7 +366,7 @@ fn prepare_lights_uploads_source_sizes() {
             ..DirectionalLight3D::default()
         },
     );
-    world.add_component(sun, GlobalTransform3D::identity());
+    world.add_component(sun, WorldTransform3D::identity());
     let point = world.spawn();
     world.add_component(
         point,
@@ -375,7 +375,7 @@ fn prepare_lights_uploads_source_sizes() {
             ..PointLight3D::default()
         },
     );
-    world.add_component(point, GlobalTransform3D::identity());
+    world.add_component(point, WorldTransform3D::identity());
     let spot = world.spawn();
     world.add_component(
         spot,
@@ -384,7 +384,7 @@ fn prepare_lights_uploads_source_sizes() {
             ..SpotLight3D::default()
         },
     );
-    world.add_component(spot, GlobalTransform3D::identity());
+    world.add_component(spot, WorldTransform3D::identity());
 
     let lights = read_uploaded_lights(&mut world);
 
@@ -415,11 +415,11 @@ fn prepare_lights_uploads_atmosphere_roles() {
                 ..DirectionalLight3D::default()
             },
         );
-        world.add_component(light, GlobalTransform3D::identity());
+        world.add_component(light, WorldTransform3D::identity());
     }
     let point = world.spawn();
     world.add_component(point, PointLight3D::default());
-    world.add_component(point, GlobalTransform3D::identity());
+    world.add_component(point, WorldTransform3D::identity());
 
     let lights = read_uploaded_lights(&mut world);
 
@@ -455,7 +455,7 @@ fn prepare_lights_uploads_rect_and_disc_shapes_after_punctual_lights() {
     world.add_component(rect, rect_light.clone());
     world.add_component(
         rect,
-        GlobalTransform3D {
+        WorldTransform3D {
             position: Vec3::new(1.0, 2.0, 3.0),
             rotation: rect_rotation,
             scale: Vec3::ONE,
@@ -469,7 +469,7 @@ fn prepare_lights_uploads_rect_and_disc_shapes_after_punctual_lights() {
     world.add_component(disc, disc_light.clone());
     world.add_component(
         disc,
-        GlobalTransform3D {
+        WorldTransform3D {
             position: Vec3::new(-1.0, 0.0, 0.0),
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,
@@ -477,7 +477,7 @@ fn prepare_lights_uploads_rect_and_disc_shapes_after_punctual_lights() {
     );
     let point = world.spawn();
     world.add_component(point, PointLight3D::default());
-    world.add_component(point, GlobalTransform3D::identity());
+    world.add_component(point, WorldTransform3D::identity());
 
     let lights = read_uploaded_lights(&mut world);
 
@@ -536,7 +536,7 @@ fn contact_mask_bits_follow_uploaded_lights_and_stop_at_32() {
                 ..Default::default()
             },
         );
-        world.add_component(entity, GlobalTransform3D::identity());
+        world.add_component(entity, WorldTransform3D::identity());
         entities.push(entity);
     }
     let check = |lights: &[GpuLight3D], expected_eligible| {

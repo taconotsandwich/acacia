@@ -29,7 +29,7 @@ pub struct PendingTransform3D {
 
 /// Per-entity pending 2D transform writes for the currently-dispatching script.
 ///
-/// Mirrors [`PendingTransform3D`] for `LocalTransform2D` (2D rotation is a scalar
+/// Mirrors [`PendingTransform3D`] for `Transform2D` (2D rotation is a scalar
 /// in radians). Each field is `Some` only when this script wrote it during the
 /// current deferred dispatch scope, so the 2D getters can return
 /// read-your-writes results merged field-wise over the live component.

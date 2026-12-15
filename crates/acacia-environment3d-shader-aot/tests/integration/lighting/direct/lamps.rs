@@ -3,7 +3,7 @@
 
 use std::f32::consts::PI;
 
-use acacia_ecs::{Entity, GlobalTransform3D};
+use acacia_ecs::{Entity, WorldTransform3D};
 use acacia_light3d::{DiscLight, RectLight};
 use acacia_material::PbrMaterial;
 use glam::{Quat, Vec2, Vec3};
@@ -26,7 +26,7 @@ pub(super) struct Lamp {
     pub(super) name: &'static str,
     kind: Kind,
     color: Vec3,
-    pub(super) transform: GlobalTransform3D,
+    pub(super) transform: WorldTransform3D,
 }
 
 impl Lamp {
@@ -91,8 +91,8 @@ impl Lamp {
     }
 }
 
-pub(super) fn placed(position: Vec3, rotation: Quat) -> GlobalTransform3D {
-    GlobalTransform3D {
+pub(super) fn placed(position: Vec3, rotation: Quat) -> WorldTransform3D {
+    WorldTransform3D {
         position,
         rotation,
         scale: Vec3::ONE,

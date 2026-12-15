@@ -4,7 +4,7 @@
 //! `Camera3D` component.
 
 use acacia_core::{Aabb2D, Entity};
-use acacia_ecs::transform2d::GlobalTransform2D;
+use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_ecs::{Component, World};
 use acacia_gpu::{RenderTexture, RenderTextureRegistry};
 pub use acacia_render::ScreenSize;
@@ -248,12 +248,12 @@ pub fn world_to_screen(
     )
 }
 
-/// Compute viewport rect using an entity's `GlobalTransform2D` as the camera
+/// Compute viewport rect using an entity's `WorldTransform2D` as the camera
 /// position. Convenience helper for systems that already have the global
 /// transform handy.
 pub fn viewport_rect_from_transform(
     cam2d: &Camera2D,
-    transform: &GlobalTransform2D,
+    transform: &WorldTransform2D,
     screen: &ScreenSize,
     ppu: &PixelsPerUnit,
 ) -> Aabb2D {

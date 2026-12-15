@@ -40,10 +40,10 @@ fn ui_draws_into_a_camera2ds_texture_of_another_format_than_the_window() {
                 ..Default::default()
             },
         );
-        app.world.add_component(camera2d, GlobalTransform2D::default());
+        app.world.add_component(camera2d, WorldTransform2D::default());
         if in_world {
             let node = app.world.spawn();
-            app.world.add_component(node, GlobalTransform2D::default());
+            app.world.add_component(node, WorldTransform2D::default());
             show(&mut app, Canvas::World(node), [16.0; 2], [0.0; 2], [16.0; 2]);
         } else {
             show(

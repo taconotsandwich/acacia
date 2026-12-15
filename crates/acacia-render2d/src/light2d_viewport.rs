@@ -21,7 +21,7 @@
 use acacia_core::Entity;
 use acacia_ecs::Active;
 use acacia_ecs::system::param::{Query, Res, ResMut};
-use acacia_ecs::transform2d::GlobalTransform2D;
+use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_gpu::RenderTextureRegistry;
 use acacia_light2d::{LightActive2D, LightViewport2D};
 
@@ -39,11 +39,11 @@ use crate::camera2d::{Camera2D, PixelsPerUnit, ScreenSize, target_size, viewport
 /// - `LightActive2D` is absent (light2d plugin not installed).
 /// - `LightViewport2D` is absent (should not happen after `LightPlugin2D::build`
 ///   inserts the default, but guarded via `Option<ResMut>` for safety).
-/// - No entity has both `Camera2D` and `GlobalTransform2D`.
+/// - No entity has both `Camera2D` and `WorldTransform2D`.
 ///
 /// With no admitted camera there is no 2D lighting output to prepare.
 pub fn prepare_light2d_viewport_system(
-    cameras: Query<'_, (Entity, &'static Camera2D, &'static GlobalTransform2D), Active>,
+    cameras: Query<'_, (Entity, &'static Camera2D, &'static WorldTransform2D), Active>,
     exclusive: Option<Res<'_, ExclusiveCamera2D>>,
     screen: Option<Res<'_, ScreenSize>>,
     targets: Option<Res<'_, RenderTextureRegistry>>,
@@ -79,7 +79,7 @@ pub fn prepare_light2d_viewport_system(
 
 fn light_viewport(
     camera: &Camera2D,
-    transform: &GlobalTransform2D,
+    transform: &WorldTransform2D,
     screen: &ScreenSize,
     ppu: &PixelsPerUnit,
 ) -> LightViewport2D {

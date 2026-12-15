@@ -82,7 +82,7 @@ struct Dim2D;
 #[cfg(feature = "dimension-2d")]
 impl PreparedDimension for Dim2D {
     type ZoneComp = Zone2D;
-    type TransformComp = acacia_ecs::GlobalTransform2D;
+    type TransformComp = acacia_ecs::WorldTransform2D;
     type Geom = ZoneGeometry2D;
     type Bounds = ZoneBounds2D;
 
@@ -135,7 +135,7 @@ struct Dim3D;
 #[cfg(feature = "dimension-3d")]
 impl PreparedDimension for Dim3D {
     type ZoneComp = Zone3D;
-    type TransformComp = acacia_ecs::GlobalTransform3D;
+    type TransformComp = acacia_ecs::WorldTransform3D;
     type Geom = ZoneGeometry3D;
     type Bounds = ZoneBounds3D;
 

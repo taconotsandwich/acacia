@@ -16,7 +16,7 @@ fn caster_square(half: f32) -> ShadowCaster2D {
 fn collect_world_edges_skips_empty_shape() {
     let mut out = Vec::new();
     collect_world_edges(
-        &GlobalTransform2D::identity(),
+        &WorldTransform2D::identity(),
         &ShadowCaster2D { shape: Vec::new() },
         &mut out,
     );
@@ -26,7 +26,7 @@ fn collect_world_edges_skips_empty_shape() {
 #[test]
 fn collect_world_edges_emits_closed_loop() {
     let mut out = Vec::new();
-    collect_world_edges(&GlobalTransform2D::identity(), &caster_square(1.0), &mut out);
+    collect_world_edges(&WorldTransform2D::identity(), &caster_square(1.0), &mut out);
     assert_eq!(out.len(), 4, "square emits 4 closed edges");
     // Final edge wraps back to vertex 0.
     let last = out.last().unwrap();
@@ -36,7 +36,7 @@ fn collect_world_edges_emits_closed_loop() {
 #[test]
 fn collect_world_edges_applies_world_transform() {
     let mut out = Vec::new();
-    let transform = GlobalTransform2D {
+    let transform = WorldTransform2D {
         position: Vec2::new(10.0, 5.0),
         rotation: 0.0,
         scale: Vec2::ONE,
@@ -100,7 +100,7 @@ fn run_prepare(world: &mut World) {
 
 fn world_with_components() -> World {
     let mut world = World::new();
-    world.register_component::<GlobalTransform2D>("GlobalTransform2D");
+    world.register_component::<WorldTransform2D>("WorldTransform2D");
     world.register_component::<ShadowCaster2D>("ShadowCaster2D");
     world.register_component::<PointLight2D>("PointLight2D");
     world.insert_resource(ShadowPreparedFrame::default());
@@ -110,7 +110,7 @@ fn world_with_components() -> World {
 #[test]
 fn prepare_no_op_without_resource() {
     let mut world = World::new();
-    world.register_component::<GlobalTransform2D>("GlobalTransform2D");
+    world.register_component::<WorldTransform2D>("WorldTransform2D");
     world.register_component::<ShadowCaster2D>("ShadowCaster2D");
     world.register_component::<PointLight2D>("PointLight2D");
     // ShadowPreparedFrame deliberately absent.
@@ -123,13 +123,13 @@ fn prepare_skips_empty_polygon() {
     let mut world = world_with_components();
 
     let occluder = world.spawn();
-    world.add_component(occluder, GlobalTransform2D::identity());
+    world.add_component(occluder, WorldTransform2D::identity());
     world.add_component(occluder, ShadowCaster2D { shape: Vec::new() });
 
     let light = world.spawn();
     world.add_component(
         light,
-        GlobalTransform2D {
+        WorldTransform2D {
             position: Vec2::ZERO,
             ..Default::default()
         },
@@ -151,7 +151,7 @@ fn prepare_collects_world_space_edges_for_one_light() {
     let occluder = world.spawn();
     world.add_component(
         occluder,
-        GlobalTransform2D {
+        WorldTransform2D {
             position: Vec2::new(2.0, 0.0),
             ..Default::default()
         },
@@ -161,7 +161,7 @@ fn prepare_collects_world_space_edges_for_one_light() {
     let light = world.spawn();
     world.add_component(
         light,
-        GlobalTransform2D {
+        WorldTransform2D {
             position: Vec2::ZERO,
             ..Default::default()
         },
@@ -192,14 +192,14 @@ fn prepare_caps_at_16_lights() {
 
     // Add one occluder near origin so every light's AABB intersects.
     let occluder = world.spawn();
-    world.add_component(occluder, GlobalTransform2D::identity());
+    world.add_component(occluder, WorldTransform2D::identity());
     world.add_component(occluder, caster_square(0.5));
 
     for _ in 0..20 {
         let light = world.spawn();
         world.add_component(
             light,
-            GlobalTransform2D {
+            WorldTransform2D {
                 position: Vec2::ZERO,
                 ..Default::default()
             },
@@ -238,7 +238,7 @@ fn prepare_caps_edges_at_max_shadow_edges_2d() {
         let occluder = world.spawn();
         world.add_component(
             occluder,
-            GlobalTransform2D {
+            WorldTransform2D {
                 position: Vec2::new(i as f32 * 0.1, 0.0),
                 ..Default::default()
             },
@@ -256,7 +256,7 @@ fn prepare_caps_edges_at_max_shadow_edges_2d() {
         let light = world.spawn();
         world.add_component(
             light,
-            GlobalTransform2D {
+            WorldTransform2D {
                 position: Vec2::ZERO,
                 ..Default::default()
             },
@@ -298,14 +298,14 @@ fn prepare_skips_lights_with_no_relevant_edges() {
 
     // Occluder near origin.
     let occluder = world.spawn();
-    world.add_component(occluder, GlobalTransform2D::identity());
+    world.add_component(occluder, WorldTransform2D::identity());
     world.add_component(occluder, caster_square(0.5));
 
     // Light near origin: should get a slot.
     let near = world.spawn();
     world.add_component(
         near,
-        GlobalTransform2D {
+        WorldTransform2D {
             position: Vec2::ZERO,
             ..Default::default()
         },
@@ -323,7 +323,7 @@ fn prepare_skips_lights_with_no_relevant_edges() {
     let far = world.spawn();
     world.add_component(
         far,
-        GlobalTransform2D {
+        WorldTransform2D {
             position: Vec2::new(1000.0, 1000.0),
             ..Default::default()
         },

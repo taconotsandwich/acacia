@@ -291,10 +291,10 @@ fn component_options_never_offer_transforms_or_disabled() {
 
     let internal = [
         "Disabled",
-        "LocalTransform2D",
-        "GlobalTransform2D",
-        "LocalTransform3D",
-        "GlobalTransform3D",
+        "Transform2D",
+        "WorldTransform2D",
+        "Transform3D",
+        "WorldTransform3D",
     ];
     for dimension in [NodeDimension::General, NodeDimension::D2, NodeDimension::D3] {
         let mut node = Node::new_with_dimension("node", "Node", dimension);

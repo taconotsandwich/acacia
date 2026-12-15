@@ -17,7 +17,7 @@ pub(crate) mod world_lighting;
 use std::collections::{HashMap, HashSet};
 
 use acacia_core::{Aabb2D, AssetId, Entity};
-use acacia_ecs::transform2d::GlobalTransform2D;
+use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_ecs::world::World;
 use acacia_ecs::{Active, RenderLayers};
 use acacia_gpu::GpuTextureId;
@@ -131,7 +131,7 @@ pub(crate) fn collect_sprites_for_view(world: &World, view: Option<&Render2DView
     world.query_each::<(
         Entity,
         &SpriteRenderer,
-        &GlobalTransform2D,
+        &WorldTransform2D,
         Option<&ParallaxOffset>,
         Option<&RenderLayers>,
     ), Active, ()>(|(entity, renderer, transform, parallax, layers)| {
@@ -189,7 +189,7 @@ pub(crate) fn collect_sprites_for_view(world: &World, view: Option<&Render2DView
     let mut sprites_with_entity: Vec<(Entity, CollectedSprite)> = Vec::with_capacity(visible_entities.len());
     for (entity, effective_sprite) in visible_entities {
         let Some(row) =
-            world.query_one::<(&SpriteRenderer, &GlobalTransform2D, Option<&ParallaxOffset>), Active, ()>(entity)
+            world.query_one::<(&SpriteRenderer, &WorldTransform2D, Option<&ParallaxOffset>), Active, ()>(entity)
         else {
             continue;
         };

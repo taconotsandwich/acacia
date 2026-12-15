@@ -17,12 +17,12 @@ pub fn pixels_per_unit(r: &ViewportRenderer) -> f32 {
 pub fn camera2d_position(r: &ViewportRenderer, entity: Entity) -> Vec2 {
     r.app
         .world
-        .get_component::<GlobalTransform2D>(entity)
+        .get_component::<WorldTransform2D>(entity)
         .map(|transform| transform.position)
         .or_else(|| {
             r.app
                 .world
-                .get_component::<acacia_ecs::LocalTransform2D>(entity)
+                .get_component::<acacia_ecs::Transform2D>(entity)
                 .map(|transform| transform.position)
         })
         .unwrap_or(Vec2::ZERO)

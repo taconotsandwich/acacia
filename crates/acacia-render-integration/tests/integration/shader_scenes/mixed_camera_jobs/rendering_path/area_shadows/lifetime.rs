@@ -69,7 +69,7 @@ fn area_maps_serve_secondary_outputs_and_clear_reuse_and_resize_between_frames()
             );
             app.world.add_component(
                 primary,
-                GlobalTransform3D {
+                WorldTransform3D {
                     position: Vec3::splat(1000.0),
                     ..Default::default()
                 },
@@ -147,7 +147,7 @@ fn spawn_light<L: Send + Sync + 'static>(app: &mut App, component: L) -> Entity 
     app.world.add_component(entity, component);
     app.world.add_component(
         entity,
-        GlobalTransform3D {
+        WorldTransform3D {
             position: FACE + Vec3::new(-8.0, 0.0, 8.0),
             rotation: Quat::from_rotation_y(3.0 * std::f32::consts::FRAC_PI_4),
             ..Default::default()

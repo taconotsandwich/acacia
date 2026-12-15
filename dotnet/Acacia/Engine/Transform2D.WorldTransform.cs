@@ -29,7 +29,7 @@ public sealed partial class Transform2D {
                 fixed (Vec2* positionPtr = ffiPositions)
                 fixed (StatusCode* statusPtr = statuses)
                 {
-                    var status = NativeMethods.acacia_entity_get_global_position_2d_batch(
+                    var status = NativeMethods.acacia_transform2d_get_world_position_batch(
                         (IntPtr)entityPtr,
                         (IntPtr)positionPtr,
                         (IntPtr)statusPtr,
@@ -72,7 +72,7 @@ public sealed partial class Transform2D {
                 fixed (float* rotationPtr = rotations)
                 fixed (StatusCode* statusPtr = statuses)
                 {
-                    var status = NativeMethods.acacia_entity_get_global_rotation_2d_batch(
+                    var status = NativeMethods.acacia_transform2d_get_world_rotation_batch(
                         (IntPtr)entityPtr,
                         (IntPtr)rotationPtr,
                         (IntPtr)statusPtr,
@@ -120,7 +120,7 @@ public sealed partial class Transform2D {
                 fixed (FfiTransform2D* transformPtr = ffiTransforms)
                 fixed (StatusCode* statusPtr = statuses)
                 {
-                    var status = NativeMethods.acacia_entity_set_transform_2d_batch(
+                    var status = NativeMethods.acacia_transform2d_set_batch(
                         (IntPtr)entityPtr,
                         (IntPtr)transformPtr,
                         (IntPtr)statusPtr,
@@ -218,7 +218,7 @@ public sealed partial class Transform2D {
                 fixed (FfiTransform2D* transformPtr = ffiTransforms)
                 fixed (StatusCode* statusPtr = statuses)
                 {
-                    var status = NativeMethods.acacia_entity_get_global_transform_2d_batch(
+                    var status = NativeMethods.acacia_transform2d_get_world_batch(
                         (IntPtr)entityPtr,
                         (IntPtr)transformPtr,
                         (IntPtr)statusPtr,
@@ -248,7 +248,7 @@ public sealed partial class Transform2D {
         unsafe
         {
             FfiTransform2D t;
-            var status = NativeMethods.acacia_entity_get_global_transform_2d(_entity, (IntPtr)(&t));
+            var status = NativeMethods.acacia_transform2d_get_world(_entity, (IntPtr)(&t));
             ThrowIfFailed(status, "Failed to read world transform");
             TransformFrameCache.StoreWorld2D(_entity, t);
             return FromFfiTransform(t);
@@ -279,7 +279,7 @@ public sealed partial class Transform2D {
                 return true;
             }
 
-            var status = NativeMethods.acacia_entity_get_global_transform_2d(parent, (IntPtr)(&t));
+            var status = NativeMethods.acacia_transform2d_get_world(parent, (IntPtr)(&t));
             ThrowIfFailed(status, "Failed to read parent world transform");
             TransformFrameCache.StoreWorld2D(parent, t);
             (position, rotation, scale) = FromFfiTransform(t);

@@ -61,12 +61,12 @@ fn definition_rebinds_across_worlds_and_running_playback_outlives_definition() {
     for observer in [10, 20] {
         let mut world = make_world(2);
         let entity = world.spawn();
-        world.add_component(entity, LocalTransform3D::identity());
+        world.add_component(entity, Transform3D::identity());
         enter_world(&mut world, |scope| {
             let lease = definition.play(&bindings(entity, observer + 1), observer).unwrap();
             assert_eq!(acacia_tween_advance(0.5, 2, 0), StatusCode::Ok);
             assert_eq!(
-                scope.with_mut(|world| world.get_component::<LocalTransform3D>(entity).unwrap().position.x),
+                scope.with_mut(|world| world.get_component::<Transform3D>(entity).unwrap().position.x),
                 2.5
             );
             assert_eq!(lease.control(4, 0.), StatusCode::Ok);
@@ -97,7 +97,7 @@ fn definition_rebinds_across_worlds_and_running_playback_outlives_definition() {
     }
     let mut world = make_world(1);
     let entity = world.spawn();
-    world.add_component(entity, LocalTransform3D::identity());
+    world.add_component(entity, Transform3D::identity());
     enter_world(&mut world, |_scope| {
         let lease = definition.play(&bindings(entity, 31), 30).unwrap();
         drop(definition);
@@ -113,7 +113,7 @@ fn invalid_and_unused_bindings_transfer_no_callbacks_or_playback() {
     let definition = Definition::fixture();
     let mut world = make_world(1);
     let entity = world.spawn();
-    world.add_component(entity, LocalTransform3D::identity());
+    world.add_component(entity, Transform3D::identity());
     enter_world(&mut world, |scope| {
         for mutate in [
             |v: &mut Vec<u8>| {

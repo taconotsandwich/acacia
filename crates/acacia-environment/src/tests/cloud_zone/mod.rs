@@ -1,6 +1,6 @@
 use super::*;
 use acacia_core::{AssetId, Entity};
-use acacia_ecs::{GlobalTransform3D, World};
+use acacia_ecs::{World, WorldTransform3D};
 use acacia_loader::Handle;
 use acacia_render::CurrentRenderZones;
 use acacia_zone::{Zone3D, ZoneLayerMask, ZoneProfile, ZoneQuery, ZoneShape3D, ZoneValue, Zones};
@@ -46,7 +46,7 @@ fn zone(world: &mut World, value: CloudCoverageOverride, mut zone: Zone3D, cente
     world.insert(entity, zone);
     world.insert(
         entity,
-        GlobalTransform3D {
+        WorldTransform3D {
             position: center,
             ..Default::default()
         },

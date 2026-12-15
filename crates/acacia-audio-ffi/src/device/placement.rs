@@ -14,7 +14,7 @@ pub fn attached(entity: FfiEntity, dimension: u8) -> Result<acacia_audio_mixer::
         #[cfg(feature = "dimension-3d")]
         if matches!(dimension, 0 | 3) {
             let pose = world
-                .get_component::<acacia_ecs::GlobalTransform3D>(entity)
+                .get_component::<acacia_ecs::WorldTransform3D>(entity)
                 .map(|transform| (transform.position, transform.rotation));
             if let Some((position, rotation)) = pose {
                 world
@@ -35,7 +35,7 @@ pub fn attached(entity: FfiEntity, dimension: u8) -> Result<acacia_audio_mixer::
         #[cfg(feature = "dimension-2d")]
         if matches!(dimension, 0 | 2) {
             let pose = world
-                .get_component::<acacia_ecs::GlobalTransform2D>(entity)
+                .get_component::<acacia_ecs::WorldTransform2D>(entity)
                 .map(|transform| {
                     (
                         transform.position.extend(0.0),

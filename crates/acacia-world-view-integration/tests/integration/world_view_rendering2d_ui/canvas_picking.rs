@@ -1,4 +1,4 @@
-use acacia_ecs::GlobalTransform2D;
+use acacia_ecs::WorldTransform2D;
 use acacia_editor_test_support::ui_fixtures::world_space_canvas;
 use acacia_rendering_editor::viewport::ViewportRenderer;
 use glam::Vec2;
@@ -11,7 +11,7 @@ fn pick_2d_world_space_canvas_returns_node_without_camera2d() {
     let placement = r.app.world.spawn();
     r.app.world.add_component(
         placement,
-        GlobalTransform2D {
+        WorldTransform2D {
             position: Vec2::ZERO,
             rotation: 0.0,
             scale: Vec2::ONE,

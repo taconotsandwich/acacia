@@ -190,25 +190,25 @@ fn backend_duplicates_and_deletes_a_node_loaded_after_entering_play() {
 }
 #[test]
 fn duplicate_preserves_both_transform_dimensions() {
-    use acacia_ecs::{LocalTransform2D, LocalTransform3D};
+    use acacia_ecs::{Transform2D, Transform3D};
     for two_dimensional in [true, false] {
         let mut tree = Tree::new();
         if two_dimensional {
-            tree.world.register_component::<LocalTransform2D>("LocalTransform2D");
+            tree.world.register_component::<Transform2D>("Transform2D");
             tree.world.add_component(
                 tree.root,
-                LocalTransform2D {
+                Transform2D {
                     position: glam::Vec2::new(3.0, 4.0),
-                    ..LocalTransform2D::identity()
+                    ..Transform2D::identity()
                 },
             );
         } else {
-            tree.world.register_component::<LocalTransform3D>("LocalTransform3D");
+            tree.world.register_component::<Transform3D>("Transform3D");
             tree.world.add_component(
                 tree.root,
-                LocalTransform3D {
+                Transform3D {
                     position: glam::Vec3::new(3.0, 4.0, 5.0),
-                    ..LocalTransform3D::identity()
+                    ..Transform3D::identity()
                 },
             );
         }
@@ -217,12 +217,12 @@ fn duplicate_preserves_both_transform_dimensions() {
         let copy = tree.world.lookup_by_id(copy).unwrap();
         if two_dimensional {
             assert_eq!(
-                tree.world.get_component::<LocalTransform2D>(copy).unwrap().position,
+                tree.world.get_component::<Transform2D>(copy).unwrap().position,
                 glam::Vec2::new(3.0, 4.0)
             );
         } else {
             assert_eq!(
-                tree.world.get_component::<LocalTransform3D>(copy).unwrap().position,
+                tree.world.get_component::<Transform3D>(copy).unwrap().position,
                 glam::Vec3::new(3.0, 4.0, 5.0)
             );
         }

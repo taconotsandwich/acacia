@@ -2,19 +2,19 @@ use acacia_app::App;
 use glam::{Quat, Vec3};
 
 use crate::PhysicsPlugin3D;
-use acacia_ecs::{GlobalTransform3D, LocalTransform3D};
+use acacia_ecs::{Transform3D, WorldTransform3D};
 use acacia_physics3d::{Collider3D, PhysicsWorld3D, Rigidbody3D};
 
-fn make_transform(pos: Vec3) -> LocalTransform3D {
-    LocalTransform3D {
+fn make_transform(pos: Vec3) -> Transform3D {
+    Transform3D {
         position: pos,
         rotation: Quat::IDENTITY,
         scale: Vec3::ONE,
     }
 }
 
-fn make_global_transform(pos: Vec3) -> GlobalTransform3D {
-    GlobalTransform3D {
+fn make_global_transform(pos: Vec3) -> WorldTransform3D {
+    WorldTransform3D {
         position: pos,
         rotation: Quat::IDENTITY,
         scale: Vec3::ONE,

@@ -1,4 +1,4 @@
-use acacia_ecs::LocalTransform2D;
+use acacia_ecs::Transform2D;
 use acacia_navigation_ffi::query::{
     agent_move, agent_mutate, agent_set_destination, read_agent_bool, read_agent_f32, read_agent_option,
     read_agent_out, read_agent_path,
@@ -40,7 +40,7 @@ pub extern "C" fn acacia_nav_agent2d_reset_path(entity: FfiEntity) -> StatusCode
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav_agent2d_move(entity: FfiEntity, offset: FfiVec2) -> StatusCode {
     let off = vec2_from_ffi(offset);
-    agent_move::<NavMeshAgent2D, LocalTransform2D>(entity, MISSING_AGENT, "entity has no LocalTransform2D", |local| {
+    agent_move::<NavMeshAgent2D, Transform2D>(entity, MISSING_AGENT, "entity has no Transform2D", |local| {
         local.position += off;
     })
 }

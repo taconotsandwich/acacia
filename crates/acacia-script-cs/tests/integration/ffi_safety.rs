@@ -8,7 +8,7 @@ use acacia_script_cs::dispatch::ScriptDispatcher;
 use acacia_script_cs::ffi::component::{acacia_entity_get_component, acacia_entity_has_component};
 use acacia_script_cs::ffi::entity::{acacia_entity_create, acacia_entity_destroy};
 use acacia_script_cs::ffi::script::acacia_script_register_type;
-use acacia_script_cs::ffi::transform3d::local::acacia_entity_set_transform_3d;
+use acacia_script_cs::ffi::transform3d::local::acacia_transform3d_set;
 use acacia_script_cs::ffi::world_ptr::enter_world;
 use acacia_script_cs::status::StatusCode;
 use acacia_script_cs::types::{
@@ -223,13 +223,13 @@ fn hot_reload_non_serializable() {
 #[test]
 fn get_component_on_dead_entity_returns_entity_dead() {
     let mut world = setup_world();
-    // Register LocalTransform3D so the component type is known to the World.
-    world.register_component::<acacia_ecs::transform3d::LocalTransform3D>("LocalTransform3D");
+    // Register Transform3D so the component type is known to the World.
+    world.register_component::<acacia_ecs::transform3d::Transform3D>("Transform3D");
     let result = enter_world(&mut world, |_| {
         let entity = acacia_entity_create();
         assert_ne!(entity, FfiEntity(0), "spawn must produce a valid entity");
 
-        // Add a LocalTransform3D component via set_transform.
+        // Add a Transform3D component via set_transform.
         let transform = FfiTransform3D {
             position: FfiVec3 { x: 1.0, y: 2.0, z: 3.0 },
             rotation: FfiQuat {
@@ -240,15 +240,14 @@ fn get_component_on_dead_entity_returns_entity_dead() {
             },
             scale: FfiVec3 { x: 1.0, y: 1.0, z: 1.0 },
         };
-        acacia_entity_set_transform_3d(entity, Some(&transform));
+        acacia_transform3d_set(entity, Some(&transform));
 
         // Destroy the entity.
         let status = acacia_entity_destroy(entity);
         assert_eq!(status, StatusCode::Ok, "despawn must succeed");
 
         // Attempt to get the component from the dead entity.
-        let type_id =
-            FfiComponentTypeId(acacia_core::ComponentTypeId::of::<acacia_ecs::transform3d::LocalTransform3D>().0);
+        let type_id = FfiComponentTypeId(acacia_core::ComponentTypeId::of::<acacia_ecs::transform3d::Transform3D>().0);
         let mut buf = [0u8; 256];
         // SAFETY: `acacia_entity_get_component` requires `out_buf` to have at least `buf_len`
         // writable bytes. `buf` is a live 256-byte stack array and its own length, 256, is the

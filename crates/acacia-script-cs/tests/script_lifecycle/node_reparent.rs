@@ -5,7 +5,7 @@
 #[test]
 fn reparent_2d_under_a_general_node_keeps_the_world_pose() {
     use acacia_ecs::hierarchy::Parent;
-    use acacia_ecs::transform2d::{GlobalTransform2D, LocalTransform2D};
+    use acacia_ecs::transform2d::{WorldTransform2D, Transform2D};
     use acacia_node::NodeDimension;
     use acacia_script_cs::ffi::world_ptr::enter_world;
     use acacia_script_cs::types::FfiEntity;
@@ -36,7 +36,7 @@ fn reparent_2d_under_a_general_node_keeps_the_world_pose() {
     let holder = acacia_node::create_node(&mut world, NodeDimension::D2);
     world.add_component(
         holder,
-        LocalTransform2D {
+        Transform2D {
             position: Vec2::new(100.0, 0.0),
             rotation: 0.0,
             scale: Vec2::splat(2.0),
@@ -45,7 +45,7 @@ fn reparent_2d_under_a_general_node_keeps_the_world_pose() {
     let node = acacia_node::create_node(&mut world, NodeDimension::D2);
     world.add_component(
         node,
-        LocalTransform2D {
+        Transform2D {
             position: Vec2::new(5.0, 10.0),
             rotation: 0.25,
             scale: Vec2::ONE,
@@ -53,7 +53,7 @@ fn reparent_2d_under_a_general_node_keeps_the_world_pose() {
     );
     world.set_parent(node, holder);
     world.propagate_transforms_2d();
-    let before = *world.get_component::<GlobalTransform2D>(node).unwrap();
+    let before = *world.get_component::<WorldTransform2D>(node).unwrap();
     let general = acacia_node::create_node(&mut world, NodeDimension::General);
 
     let status = {
@@ -68,8 +68,8 @@ fn reparent_2d_under_a_general_node_keeps_the_world_pose() {
         Some(general)
     );
     world.propagate_transforms_2d();
-    let local = *world.get_component::<LocalTransform2D>(node).unwrap();
-    let after = *world.get_component::<GlobalTransform2D>(node).unwrap();
+    let local = *world.get_component::<Transform2D>(node).unwrap();
+    let after = *world.get_component::<WorldTransform2D>(node).unwrap();
     for (what, pose) in [("local", (local.position, local.rotation, local.scale)), (
         "world",
         (after.position, after.rotation, after.scale),

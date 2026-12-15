@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use acacia_app::App;
 use acacia_core::{AssetId, MaterialPipelineKind};
-use acacia_ecs::GlobalTransform3D;
+use acacia_ecs::WorldTransform3D;
 use acacia_gpu::GpuDevice;
 use acacia_image::{ImageFormat, Texture};
 use acacia_light3d::AtmosphereLight;
@@ -47,7 +47,7 @@ fn spawn(app: &mut App, material: PbrMaterial, x: f32, z: f32, width: f32) {
     );
     app.world.add_component(
         entity,
-        GlobalTransform3D {
+        WorldTransform3D {
             position: Vec3::new(x, 0.0, z),
             scale: Vec3::new(width, 4.0, 2.0),
             ..Default::default()

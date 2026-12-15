@@ -1,4 +1,4 @@
-use acacia_ecs::transform2d::GlobalTransform2D;
+use acacia_ecs::transform2d::WorldTransform2D;
 
 use crate::abi::Out;
 use crate::ffi::transform_shared::{TransformOverlayOps, get_batch, read_global, write_checked_out};
@@ -7,7 +7,7 @@ use crate::types::{FfiEntity, FfiTransform2D, FfiVec2};
 
 use super::{Transform2dOps, ffi_vec2};
 
-fn global_transform_2d(entity: FfiEntity) -> Result<GlobalTransform2D, StatusCode> {
+fn global_transform_2d(entity: FfiEntity) -> Result<WorldTransform2D, StatusCode> {
     read_global::<Transform2dOps>(entity)
 }
 
@@ -22,13 +22,13 @@ fn global_rotation_2d(entity: FfiEntity) -> Result<f32, StatusCode> {
 /// Read the entity's computed world-space 2D transform.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_entity_get_global_transform_2d(entity: FfiEntity, out: Out<'_, FfiTransform2D>) -> StatusCode {
+pub extern "C" fn acacia_transform2d_get_world(entity: FfiEntity, out: Out<'_, FfiTransform2D>) -> StatusCode {
     write_checked_out(out, global_transform_2d(entity).map(Transform2dOps::global_to_ffi))
 }
 
-/// Copy a batch of entities' `GlobalTransform2D` values.
+/// Copy a batch of entities' `WorldTransform2D` values.
 ///
-/// Each item follows [`acacia_entity_get_global_transform_2d`] semantics,
+/// Each item follows [`acacia_transform2d_get_world`] semantics,
 /// including deferred global read-through. When `statuses` is non-null, it
 /// receives one status per item. Failed items leave the corresponding output
 /// transform unchanged. The return value is `Ok` only when every item succeeds;
@@ -42,7 +42,7 @@ pub extern "C" fn acacia_entity_get_global_transform_2d(entity: FfiEntity, out: 
 /// writable `StatusCode` values.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_entity_get_global_transform_2d_batch(
+pub unsafe extern "C" fn acacia_transform2d_get_world_batch(
     entities: *const FfiEntity,
     out: *mut FfiTransform2D,
     statuses: *mut StatusCode,
@@ -59,20 +59,20 @@ pub unsafe extern "C" fn acacia_entity_get_global_transform_2d_batch(
 /// Read the entity's world-space 2D position.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_entity_get_global_position_2d(entity: FfiEntity, out: Out<'_, FfiVec2>) -> StatusCode {
+pub extern "C" fn acacia_transform2d_get_world_position(entity: FfiEntity, out: Out<'_, FfiVec2>) -> StatusCode {
     write_checked_out(out, global_position_2d(entity))
 }
 
 /// Read the entity's world-space 2D rotation (radians).
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_entity_get_global_rotation_2d(entity: FfiEntity, out: Out<'_, f32>) -> StatusCode {
+pub extern "C" fn acacia_transform2d_get_world_rotation(entity: FfiEntity, out: Out<'_, f32>) -> StatusCode {
     write_checked_out(out, global_rotation_2d(entity))
 }
 
 /// Read world-space 2D positions for a batch of entities.
 ///
-/// Each item follows [`acacia_entity_get_global_position_2d`] semantics,
+/// Each item follows [`acacia_transform2d_get_world_position`] semantics,
 /// including deferred global read-through. When `statuses` is non-null, it
 /// receives one status per item. Failed items leave the corresponding output
 /// position unchanged. The return value is `Ok` only when every item succeeds;
@@ -86,7 +86,7 @@ pub extern "C" fn acacia_entity_get_global_rotation_2d(entity: FfiEntity, out: O
 /// `StatusCode` values.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_entity_get_global_position_2d_batch(
+pub unsafe extern "C" fn acacia_transform2d_get_world_position_batch(
     entities: *const FfiEntity,
     out: *mut FfiVec2,
     statuses: *mut StatusCode,
@@ -98,7 +98,7 @@ pub unsafe extern "C" fn acacia_entity_get_global_position_2d_batch(
 
 /// Read world-space 2D rotations for a batch of entities.
 ///
-/// Each item follows [`acacia_entity_get_global_rotation_2d`] semantics,
+/// Each item follows [`acacia_transform2d_get_world_rotation`] semantics,
 /// including deferred global read-through. When `statuses` is non-null, it
 /// receives one status per item. Failed items leave the corresponding output
 /// rotation unchanged. The return value is `Ok` only when every item succeeds;
@@ -112,7 +112,7 @@ pub unsafe extern "C" fn acacia_entity_get_global_position_2d_batch(
 /// values.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_entity_get_global_rotation_2d_batch(
+pub unsafe extern "C" fn acacia_transform2d_get_world_rotation_batch(
     entities: *const FfiEntity,
     out: *mut f32,
     statuses: *mut StatusCode,

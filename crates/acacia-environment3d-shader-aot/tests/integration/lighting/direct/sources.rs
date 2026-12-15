@@ -6,7 +6,7 @@
 use std::collections::HashMap;
 use std::f64::consts::PI;
 
-use acacia_ecs::{Entity, GlobalTransform3D};
+use acacia_ecs::{Entity, WorldTransform3D};
 use acacia_gpu::GpuDevice;
 use acacia_light3d::{DirectionalLight3D, PointLight3D, SpotLight3D};
 use acacia_material::{Anisotropy, PbrMaterial};
@@ -63,7 +63,7 @@ struct Bulb {
     name: &'static str,
     kind: Kind,
     color: Vec3,
-    transform: GlobalTransform3D,
+    transform: WorldTransform3D,
 }
 
 impl Bulb {

@@ -4,7 +4,7 @@
 use std::f32::consts::PI;
 
 use acacia_core::AssetId;
-use acacia_ecs::GlobalTransform3D;
+use acacia_ecs::WorldTransform3D;
 use acacia_gpu::GpuDevice;
 use acacia_material::{AdvancedRenderingConfig, AdvancedRenderingPlugin, MaterialStore};
 use acacia_mesh::primitives::cube_mesh;
@@ -60,7 +60,7 @@ fn crease_and_open(gpu: &GpuDevice, extra: Extra) -> [[u8; 4]; 2] {
         .unwrap()
         .exposure
         .ev100 = -4.0;
-    *app.world.get_component_mut::<GlobalTransform3D>(camera3d).unwrap() = GlobalTransform3D {
+    *app.world.get_component_mut::<WorldTransform3D>(camera3d).unwrap() = WorldTransform3D {
         position: FACE + 4.0 * Vec3::Z,
         rotation: Quat::from_rotation_y(PI),
         scale: Vec3::ONE,
@@ -84,7 +84,7 @@ fn crease_and_open(gpu: &GpuDevice, extra: Extra) -> [[u8; 4]; 2] {
     );
     app.world.add_component(
         cube,
-        GlobalTransform3D {
+        WorldTransform3D {
             position: FACE + Vec3::new(-2.0, 0.0, 1.0),
             rotation: Quat::IDENTITY,
             scale: Vec3::splat(2.0),
@@ -166,7 +166,7 @@ pub(super) fn local_shadow_scene(
     }
     app.world.add_component(
         light,
-        GlobalTransform3D {
+        WorldTransform3D {
             position: FACE + Vec3::new(-8.0, 0.0, 8.0),
             rotation: Quat::from_rotation_y(3.0 * std::f32::consts::FRAC_PI_4),
             ..Default::default()
@@ -241,7 +241,7 @@ fn directional_shadow_pixel(
         );
         app.world.add_component(
             light,
-            GlobalTransform3D {
+            WorldTransform3D {
                 rotation: Quat::from_rotation_y(3.0 * std::f32::consts::FRAC_PI_4),
                 ..Default::default()
             },

@@ -4,7 +4,7 @@ use super::*;
 // 4. Force buffer — apply known force/impulse and assert analytical position
 //    drift. Stage 1 has no public velocity read accessor (mirrors 3D — only a
 //    `set_velocity` is exposed there), so we observe the integrated position
-//    over N ticks via `GlobalTransform2D`.
+//    over N ticks via `WorldTransform2D`.
 //    Direct (non-snapshot) numeric assertion.
 // -------------------------------------------------------------------------
 
@@ -47,8 +47,8 @@ fn force_buffer_impulse_produces_analytical_delta_v() {
         app.update();
     }
 
-    // Observe integrated position via GlobalTransform2D (same as gravity_trace).
-    let pos = app.world.get::<GlobalTransform2D>(e).unwrap().position;
+    // Observe integrated position via WorldTransform2D (same as gravity_trace).
+    let pos = app.world.get::<WorldTransform2D>(e).unwrap().position;
     assert!(
         (pos.x - expected_x).abs() < 1e-3,
         "impulse drift x ≈ (j/m)·N·dt should be {}, got x={}",
@@ -108,7 +108,7 @@ fn force_buffer_force_produces_analytical_delta_v() {
         app.update();
     }
 
-    let pos = app.world.get::<GlobalTransform2D>(e).unwrap().position;
+    let pos = app.world.get::<WorldTransform2D>(e).unwrap().position;
     let rel_err = (pos.x - expected_x).abs() / expected_x;
     assert!(
         rel_err < rel_tol,
@@ -172,8 +172,8 @@ fn multi_world_bodies_are_isolated() {
         app.update();
     }
 
-    let p0 = app.world.get::<GlobalTransform2D>(e0).unwrap().position;
-    let p1 = app.world.get::<GlobalTransform2D>(e1).unwrap().position;
+    let p0 = app.world.get::<WorldTransform2D>(e0).unwrap().position;
+    let p1 = app.world.get::<WorldTransform2D>(e1).unwrap().position;
 
     // World-0 body must have fallen (gravity at -9.81).
     assert!(p0.y < 5.0, "world-0 body should fall under gravity, y was {}", p0.y);
@@ -308,12 +308,12 @@ fn layer_filter_disable_blocks_collision_event() {
 // -------------------------------------------------------------------------
 // 7. Interpolation publish — body with `Interpolation2D::Interpolate` has
 //    `PrevGlobalTransform2D` updated each tick to the previous frame's
-//    `GlobalTransform2D`. Per writeback.rs:10-51 + sync.rs:184-209, the
+//    `WorldTransform2D`. Per writeback.rs:10-51 + sync.rs:184-209, the
 //    shadow component is inserted UNCONDITIONALLY for every Rigidbody2D
 //    entity (regardless of `Interpolation2D` mode); the renderer only reads
 //    it when interpolation == Interpolate. So we assert: both modes have a
 //    shadow component, and after a step the Interpolate body's shadow ==
-//    previous frame's GlobalTransform2D.
+//    previous frame's WorldTransform2D.
 // -------------------------------------------------------------------------
 
 #[test]
@@ -339,11 +339,11 @@ fn interpolation_publish_writes_previous_global_each_tick() {
     insert_transform_2d(&mut app.world, b, Vec2::new(5.0, 10.0));
 
     app.update();
-    let g_a_1 = app.world.get::<GlobalTransform2D>(a).unwrap().position.y;
-    let g_b_1 = app.world.get::<GlobalTransform2D>(b).unwrap().position.y;
+    let g_a_1 = app.world.get::<WorldTransform2D>(a).unwrap().position.y;
+    let g_b_1 = app.world.get::<WorldTransform2D>(b).unwrap().position.y;
     app.update();
-    let g_a_2 = app.world.get::<GlobalTransform2D>(a).unwrap().position.y;
-    let g_b_2 = app.world.get::<GlobalTransform2D>(b).unwrap().position.y;
+    let g_a_2 = app.world.get::<WorldTransform2D>(a).unwrap().position.y;
+    let g_b_2 = app.world.get::<WorldTransform2D>(b).unwrap().position.y;
 
     // Both bodies must have a PrevGlobalTransform2D shadow (it's inserted
     // unconditionally — see lib.rs comment and writeback.rs:10-51).
@@ -422,8 +422,8 @@ fn two_worlds_step_independently_in_one_app() {
         app.update();
     }
 
-    let y0 = app.world.get::<GlobalTransform2D>(e_w0).unwrap().position.y;
-    let y7 = app.world.get::<GlobalTransform2D>(e_w7).unwrap().position.y;
+    let y0 = app.world.get::<WorldTransform2D>(e_w0).unwrap().position.y;
+    let y7 = app.world.get::<WorldTransform2D>(e_w7).unwrap().position.y;
 
     assert!(y0 < 10.0, "world 0 body should fall, y was {}", y0);
     assert!(y7 < 10.0, "world 7 body should fall, y was {}", y7);

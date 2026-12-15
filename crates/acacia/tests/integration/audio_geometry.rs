@@ -1,7 +1,7 @@
 use acacia::app::App;
 use acacia::audio::*;
 use acacia::core::{BodyType, Entity};
-use acacia::ecs::{GlobalTransform2D, GlobalTransform3D, LocalTransform2D, LocalTransform3D};
+use acacia::ecs::{Transform2D, Transform3D, WorldTransform2D, WorldTransform3D};
 use acacia::mathematics::{Vec2, Vec3};
 use acacia::node::{NodeDimension, NodePlugin, create_node};
 use acacia::physics2d::{Collider2D, ColliderProps2D, PhysicsPlugin2D, Rigidbody2D};
@@ -18,12 +18,9 @@ fn body(app: &mut App, dimension: GeometryDimension, position: Vec3, layer: u8, 
     );
     match dimension {
         GeometryDimension::TwoD => {
+            app.world.get_component_mut::<Transform2D>(entity).unwrap().position = position.truncate();
             app.world
-                .get_component_mut::<LocalTransform2D>(entity)
-                .unwrap()
-                .position = position.truncate();
-            app.world
-                .get_component_mut::<GlobalTransform2D>(entity)
+                .get_component_mut::<WorldTransform2D>(entity)
                 .unwrap()
                 .position = position.truncate();
             app.world.add_component(
@@ -47,12 +44,9 @@ fn body(app: &mut App, dimension: GeometryDimension, position: Vec3, layer: u8, 
             );
         }
         GeometryDimension::ThreeD => {
+            app.world.get_component_mut::<Transform3D>(entity).unwrap().position = position;
             app.world
-                .get_component_mut::<LocalTransform3D>(entity)
-                .unwrap()
-                .position = position;
-            app.world
-                .get_component_mut::<GlobalTransform3D>(entity)
+                .get_component_mut::<WorldTransform3D>(entity)
                 .unwrap()
                 .position = position;
             app.world.add_component(
@@ -235,7 +229,7 @@ fn geometry_queries_follow_attached_sources_and_respect_trigger_settings() {
                 scene
                     .app
                     .world
-                    .get_component_mut::<LocalTransform2D>(scene.source)
+                    .get_component_mut::<Transform2D>(scene.source)
                     .unwrap()
                     .position = Vec2::new(0.0, 4.0);
             }
@@ -243,7 +237,7 @@ fn geometry_queries_follow_attached_sources_and_respect_trigger_settings() {
                 scene
                     .app
                     .world
-                    .get_component_mut::<LocalTransform3D>(scene.source)
+                    .get_component_mut::<Transform3D>(scene.source)
                     .unwrap()
                     .position = Vec3::new(0.0, 4.0, 0.0);
             }

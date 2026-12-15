@@ -2,9 +2,9 @@ use acacia_app::{App, Time};
 use acacia_audio_clock::ports::ScheduleHost as _;
 use acacia_core::Entity;
 #[cfg(feature = "dimension-2d")]
-use acacia_ecs::GlobalTransform2D;
+use acacia_ecs::WorldTransform2D;
 #[cfg(feature = "dimension-3d")]
-use acacia_ecs::GlobalTransform3D;
+use acacia_ecs::WorldTransform3D;
 use acacia_ecs::{Active, Phase, Query, Res, ResMut};
 
 use acacia_audio_device::AudioState;
@@ -65,12 +65,12 @@ fn collect(slots: &mut [Option<Candidate>; MAX_LISTENERS], index: u8, candidate:
 fn sync(
     #[cfg(feature = "dimension-3d")] listeners_3d: Query<
         '_,
-        (Entity, &'static AudioListener3D, &'static GlobalTransform3D),
+        (Entity, &'static AudioListener3D, &'static WorldTransform3D),
         Active,
     >,
     #[cfg(feature = "dimension-2d")] listeners_2d: Query<
         '_,
-        (Entity, &'static AudioListener2D, &'static GlobalTransform2D),
+        (Entity, &'static AudioListener2D, &'static WorldTransform2D),
         Active,
     >,
     mut cache: ResMut<'_, ListenerSync>,

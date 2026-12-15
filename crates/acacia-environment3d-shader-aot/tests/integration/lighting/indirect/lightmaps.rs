@@ -1,7 +1,7 @@
 use std::path::Path;
 
 use acacia_core::Aabb3D;
-use acacia_ecs::GlobalTransform3D;
+use acacia_ecs::WorldTransform3D;
 use acacia_gpu::GpuDevice;
 use acacia_light3d::{EnvironmentLighting, LightmapData, ProbeVolumeSample};
 use acacia_material::{AlphaMode, PbrMaterial};
@@ -199,12 +199,12 @@ fn check_lightmaps(gpu: &GpuDevice, role: &str) {
         assert_eq!(right_handles[0].get().as_deref(), Some(&right_data));
         let renderer = scene.world_mut().get_component::<MeshRenderer3D>(wall).unwrap().clone();
         let filter = scene.world_mut().get_component::<MeshFilter3D>(wall).unwrap().clone();
-        let transform = |x| GlobalTransform3D {
+        let transform = |x| WorldTransform3D {
             position: Vec3::new(x, 0.0, -0.5),
             rotation: Quat::IDENTITY,
             scale: Vec3::new(1.2, 4.0, 1.0),
         };
-        *scene.world_mut().get_component_mut::<GlobalTransform3D>(wall).unwrap() = transform(-0.75);
+        *scene.world_mut().get_component_mut::<WorldTransform3D>(wall).unwrap() = transform(-0.75);
         let right = scene.spawn(renderer.clone(), transform(0.75));
         scene.world_mut().add_component(right, filter);
         scene.world_mut().add_component(

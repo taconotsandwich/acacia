@@ -5,7 +5,7 @@ use acacia_api_desc::FieldType;
 use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_ecs::hierarchy::{Children, Parent};
-use acacia_ecs::transform3d::{GlobalTransform3D, LocalTransform3D};
+use acacia_ecs::transform3d::{Transform3D, WorldTransform3D};
 use glam::{Quat, Vec3};
 use proptest::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -23,8 +23,8 @@ struct TestSpeed {
 
 fn setup_world() -> World {
     let mut world = World::new();
-    world.register_component::<LocalTransform3D>("LocalTransform3D");
-    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    world.register_component::<Transform3D>("Transform3D");
+    world.register_component::<WorldTransform3D>("WorldTransform3D");
     world.register_component::<Parent>("Parent");
     world.register_component::<Children>("Children");
     world.register_component::<TestSpeed>("TestSpeed");
@@ -60,7 +60,7 @@ fn build_random_tree(
         let pos = positions.get(i).copied().unwrap_or((0.0, 0.0, 0.0));
         world.add_component(
             e,
-            LocalTransform3D {
+            Transform3D {
                 position: Vec3::new(pos.0, pos.1, pos.2),
                 rotation: Quat::IDENTITY,
                 scale: Vec3::ONE,

@@ -1,7 +1,7 @@
 //! The world transform the editor reports for a 3D node: its parent chain
 //! composed as the runtime composes it.
 
-use acacia_ecs::LocalTransform3D;
+use acacia_ecs::Transform3D;
 use acacia_editor::package::WorldTransform3DProvider;
 use acacia_node::TransformData3D;
 use glam::Quat;
@@ -14,12 +14,12 @@ const WORLD_TRANSFORM: WorldTransform3DProvider = WorldTransform3DProvider {
 /// Compose a 3D chain with the runtime's own transform math, so the editor
 /// reports the world transform the game computes.
 fn compose(chain: &[TransformData3D]) -> TransformData3D {
-    let mut locals = chain.iter().map(|local| LocalTransform3D {
+    let mut locals = chain.iter().map(|local| Transform3D {
         position: local.position.into(),
         rotation: Quat::from_array(local.rotation),
         scale: local.scale.into(),
     });
-    let mut global = locals.next().expect("the chain holds the target").to_global();
+    let mut global = locals.next().expect("the chain holds the target").to_world();
     for local in locals {
         global = global.combined_with_local(&local);
     }

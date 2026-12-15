@@ -1,5 +1,5 @@
 use acacia_core::Entity;
-use acacia_ecs::transform2d::LocalTransform2D;
+use acacia_ecs::transform2d::Transform2D;
 use acacia_ecs::world::World;
 
 use crate::tilemap::dirty_marks::DirtyInvalidation;
@@ -70,7 +70,7 @@ fn spawn_child(world: &mut World, tilemap_entity: Entity, generated: GeneratedCo
     world.add_component(child, generated.collider);
     world.add_component(
         child,
-        LocalTransform2D {
+        Transform2D {
             position: generated.position,
             ..Default::default()
         },

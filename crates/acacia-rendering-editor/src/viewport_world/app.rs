@@ -1,5 +1,5 @@
 use acacia_app::{App, MinimalPlugins};
-use acacia_ecs::GlobalTransform3D;
+use acacia_ecs::WorldTransform3D;
 use acacia_gpu::{GpuDevice, GpuPlugin};
 use acacia_node::NodePlugin;
 
@@ -60,7 +60,7 @@ const PIPELINE_APP: WorldViewAppStage = WorldViewAppStage(WorldViewStage {
 });
 
 fn register_transform(app: &mut App) {
-    app.world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    app.world.register_component::<WorldTransform3D>("WorldTransform3D");
 }
 
 const TRANSFORM_APP: WorldViewAppStage = WorldViewAppStage(WorldViewStage {

@@ -113,7 +113,7 @@ fn the_3d_view_outlines_a_selected_sprite() {
     spawn_sprite_node(&mut r, "sprite", Vec2::ZERO, sprite_064());
     r.set_selection(&["sprite".to_string()]);
 
-    let (transform, projection) = camera_of(perspective_pose(r.editor_camera.global_transform(), 1.0));
+    let (transform, projection) = camera_of(perspective_pose(r.editor_camera.world_transform(), 1.0));
     let view_proj = view_projection(&transform, projection);
     let square = [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)].map(|(x, y)| {
         project_world_point(Vec3::new(0.32 * x, 0.32 * y, 0.0), view_proj, 256.0, 256.0).expect("the square is in view")

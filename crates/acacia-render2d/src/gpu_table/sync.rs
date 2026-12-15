@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
 use acacia_core::{AssetId, ComponentTypeId, Entity};
-use acacia_ecs::transform2d::GlobalTransform2D;
+use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_ecs::world::{ComponentHook, World};
 use acacia_ecs::{Active, Added, Changed, Deactivated, IncludeInactive, RenderLayers};
 use acacia_gpu::{GpuDevice, GpuError, GpuTextureId};
@@ -90,7 +90,7 @@ impl SpriteGpuTable {
                 &mut self.deactivated_renderer,
                 |(_, entity)| deactivated.push(entity),
             );
-            world.query_each_tracked::<Entity, IncludeInactive, Deactivated<GlobalTransform2D>>(
+            world.query_each_tracked::<Entity, IncludeInactive, Deactivated<WorldTransform2D>>(
                 &mut self.deactivated_transform,
                 |(_, entity)| deactivated.push(entity),
             );
@@ -221,7 +221,7 @@ impl SpriteGpuTable {
             push(&self.removed_core, "sprite_table_remove_renderer"),
         );
         world.on_remove(
-            ComponentTypeId::of::<GlobalTransform2D>(),
+            ComponentTypeId::of::<WorldTransform2D>(),
             push(&self.removed_core, "sprite_table_remove_transform"),
         );
         world.on_remove(
@@ -268,57 +268,57 @@ impl SpriteGpuTable {
 
     fn collect_changed_entities(&mut self, world: &World) {
         let mut collected = Vec::new();
-        world.query_each_tracked::<(Entity, &SpriteRenderer, &GlobalTransform2D), Active, Added<SpriteRenderer>>(
+        world.query_each_tracked::<(Entity, &SpriteRenderer, &WorldTransform2D), Active, Added<SpriteRenderer>>(
             &mut self.added_renderer,
             |(entity, _, _)| collected.push(entity),
         );
-        world.query_each_tracked::<(Entity, &SpriteRenderer, &GlobalTransform2D), Active, Added<GlobalTransform2D>>(
+        world.query_each_tracked::<(Entity, &SpriteRenderer, &WorldTransform2D), Active, Added<WorldTransform2D>>(
             &mut self.added_transform,
             |(entity, _, _)| collected.push(entity),
         );
         world.query_each_tracked::<
-            (Entity, &SpriteRenderer, &GlobalTransform2D, &ParallaxOffset),
+            (Entity, &SpriteRenderer, &WorldTransform2D, &ParallaxOffset),
             Active,
             Added<ParallaxOffset>,
         >(&mut self.added_parallax, |(entity, _, _, _)| collected.push(entity));
         world.query_each_tracked::<
-            (Entity, &SpriteRenderer, &GlobalTransform2D, &RenderLayers),
+            (Entity, &SpriteRenderer, &WorldTransform2D, &RenderLayers),
             Active,
             Added<RenderLayers>,
         >(&mut self.added_layers, |(entity, _, _, _)| collected.push(entity));
-        world.query_each_tracked::<(Entity, &SpriteRenderer, &GlobalTransform2D, &YSort), Active, Added<YSort>>(
+        world.query_each_tracked::<(Entity, &SpriteRenderer, &WorldTransform2D, &YSort), Active, Added<YSort>>(
             &mut self.added_ysort,
             |(entity, _, _, _)| collected.push(entity),
         );
         world.query_each_tracked::<
-            (Entity, &SpriteRenderer, &GlobalTransform2D, &IsometricSort),
+            (Entity, &SpriteRenderer, &WorldTransform2D, &IsometricSort),
             Active,
             Added<IsometricSort>,
         >(&mut self.added_iso, |(entity, _, _, _)| collected.push(entity));
-        world.query_each_tracked::<(Entity, &SpriteRenderer, &GlobalTransform2D), Active, Changed<SpriteRenderer>>(
+        world.query_each_tracked::<(Entity, &SpriteRenderer, &WorldTransform2D), Active, Changed<SpriteRenderer>>(
             &mut self.changed_renderer,
             |(entity, _, _)| collected.push(entity),
         );
-        world.query_each_tracked::<(Entity, &SpriteRenderer, &GlobalTransform2D), Active, Changed<GlobalTransform2D>>(
+        world.query_each_tracked::<(Entity, &SpriteRenderer, &WorldTransform2D), Active, Changed<WorldTransform2D>>(
             &mut self.changed_transform,
             |(entity, _, _)| collected.push(entity),
         );
         world.query_each_tracked::<
-            (Entity, &SpriteRenderer, &GlobalTransform2D, &ParallaxOffset),
+            (Entity, &SpriteRenderer, &WorldTransform2D, &ParallaxOffset),
             Active,
             Changed<ParallaxOffset>,
         >(&mut self.changed_parallax, |(entity, _, _, _)| collected.push(entity));
         world.query_each_tracked::<
-            (Entity, &SpriteRenderer, &GlobalTransform2D, &RenderLayers),
+            (Entity, &SpriteRenderer, &WorldTransform2D, &RenderLayers),
             Active,
             Changed<RenderLayers>,
         >(&mut self.changed_layers, |(entity, _, _, _)| collected.push(entity));
-        world.query_each_tracked::<(Entity, &SpriteRenderer, &GlobalTransform2D, &YSort), Active, Changed<YSort>>(
+        world.query_each_tracked::<(Entity, &SpriteRenderer, &WorldTransform2D, &YSort), Active, Changed<YSort>>(
             &mut self.changed_ysort,
             |(entity, _, _, _)| collected.push(entity),
         );
         world.query_each_tracked::<
-            (Entity, &SpriteRenderer, &GlobalTransform2D, &IsometricSort),
+            (Entity, &SpriteRenderer, &WorldTransform2D, &IsometricSort),
             Active,
             Changed<IsometricSort>,
         >(&mut self.changed_iso, |(entity, _, _, _)| collected.push(entity));
@@ -329,7 +329,7 @@ impl SpriteGpuTable {
 
     fn collect_effective_sprite_changes(&mut self, world: &World) {
         let renderer_id = ComponentTypeId::of::<SpriteRenderer>();
-        let transform_id = ComponentTypeId::of::<GlobalTransform2D>();
+        let transform_id = ComponentTypeId::of::<WorldTransform2D>();
         let mut active_contributors = Vec::new();
         let mut seen_overridden = Vec::new();
         for table in world.archetypes().tables() {
@@ -440,7 +440,7 @@ impl SpriteGpuTable {
     ) {
         let Some(row) = world.query_one::<(
             &SpriteRenderer,
-            &GlobalTransform2D,
+            &WorldTransform2D,
             Option<&ParallaxOffset>,
             Option<&RenderLayers>,
             Option<&YSort>,

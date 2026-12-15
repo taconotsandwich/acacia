@@ -100,7 +100,7 @@ fn render3d_pipeline_system_noop_without_gpu() {
 fn active_camera_viewport_uses_highest_priority_camera() {
     let mut world = World::new();
     world.register_component::<Camera3D>("Camera3D");
-    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    world.register_component::<WorldTransform3D>("WorldTransform3D");
 
     let low = world.spawn();
     world.add_component(
@@ -116,7 +116,7 @@ fn active_camera_viewport_uses_highest_priority_camera() {
             ..make_camera()
         },
     );
-    world.add_component(low, GlobalTransform3D::identity());
+    world.add_component(low, WorldTransform3D::identity());
 
     let high = world.spawn();
     world.add_component(
@@ -132,7 +132,7 @@ fn active_camera_viewport_uses_highest_priority_camera() {
             ..make_camera()
         },
     );
-    world.add_component(high, GlobalTransform3D::identity());
+    world.add_component(high, WorldTransform3D::identity());
 
     let output = active_camera_settings(&world);
     assert_eq!(
@@ -150,7 +150,7 @@ fn active_camera_viewport_uses_highest_priority_camera() {
 fn active_camera_output_carries_render_texture_handle() {
     let mut world = World::new();
     world.register_component::<Camera3D>("Camera3D");
-    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    world.register_component::<WorldTransform3D>("WorldTransform3D");
 
     let camera = world.spawn();
     world.add_component(
@@ -160,7 +160,7 @@ fn active_camera_output_carries_render_texture_handle() {
             ..make_camera()
         },
     );
-    world.add_component(camera, GlobalTransform3D::identity());
+    world.add_component(camera, WorldTransform3D::identity());
 
     let output = active_camera_settings(&world);
     assert_eq!(output.target_texture, Some(42));
@@ -170,7 +170,7 @@ fn active_camera_output_carries_render_texture_handle() {
 fn camera_render_jobs_are_sorted_by_priority() {
     let mut world = World::new();
     world.register_component::<Camera3D>("Camera3D");
-    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    world.register_component::<WorldTransform3D>("WorldTransform3D");
 
     for priority in [5, -1, 10] {
         let entity = world.spawn();
@@ -181,7 +181,7 @@ fn camera_render_jobs_are_sorted_by_priority() {
                 ..make_camera()
             },
         );
-        world.add_component(entity, GlobalTransform3D::identity());
+        world.add_component(entity, WorldTransform3D::identity());
     }
 
     let priorities = camera_render_jobs(&world)
@@ -195,7 +195,7 @@ fn camera_render_jobs_are_sorted_by_priority() {
 fn camera_render_jobs_render_overlay_stack_after_base() {
     let mut world = World::new();
     world.register_component::<Camera3D>("Camera3D");
-    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    world.register_component::<WorldTransform3D>("WorldTransform3D");
 
     let base = world.spawn();
     world.add_component(
@@ -205,7 +205,7 @@ fn camera_render_jobs_render_overlay_stack_after_base() {
             ..make_camera()
         },
     );
-    world.add_component(base, GlobalTransform3D::identity());
+    world.add_component(base, WorldTransform3D::identity());
 
     let overlay = world.spawn();
     world.add_component(
@@ -217,7 +217,7 @@ fn camera_render_jobs_render_overlay_stack_after_base() {
             ..make_camera()
         },
     );
-    world.add_component(overlay, GlobalTransform3D::identity());
+    world.add_component(overlay, WorldTransform3D::identity());
 
     let mut stack = CameraOverlayStack::default();
     stack.add_overlay(base, overlay);
@@ -240,7 +240,7 @@ fn camera_render_jobs_render_overlay_stack_after_base() {
 fn camera_render_jobs_skip_unstacked_overlay_camera() {
     let mut world = World::new();
     world.register_component::<Camera3D>("Camera3D");
-    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    world.register_component::<WorldTransform3D>("WorldTransform3D");
 
     let overlay = world.spawn();
     world.add_component(
@@ -251,7 +251,7 @@ fn camera_render_jobs_skip_unstacked_overlay_camera() {
             ..make_camera()
         },
     );
-    world.add_component(overlay, GlobalTransform3D::identity());
+    world.add_component(overlay, WorldTransform3D::identity());
     world.insert_resource(CameraOverlayStack::default());
 
     assert!(camera_render_jobs(&world).is_empty());
@@ -261,7 +261,7 @@ fn camera_render_jobs_skip_unstacked_overlay_camera() {
 fn active_camera_output_uses_solid_clear_color() {
     let mut world = World::new();
     world.register_component::<Camera3D>("Camera3D");
-    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    world.register_component::<WorldTransform3D>("WorldTransform3D");
 
     let camera = world.spawn();
     world.add_component(
@@ -272,7 +272,7 @@ fn active_camera_output_uses_solid_clear_color() {
             ..make_camera()
         },
     );
-    world.add_component(camera, GlobalTransform3D::identity());
+    world.add_component(camera, WorldTransform3D::identity());
 
     let output = active_camera_settings(&world);
     assert_eq!(
@@ -292,11 +292,11 @@ fn active_camera_output_uses_solid_clear_color() {
 fn active_camera_output_draws_sky_only_for_skybox_clear() {
     let mut world = World::new();
     world.register_component::<Camera3D>("Camera3D");
-    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    world.register_component::<WorldTransform3D>("WorldTransform3D");
 
     let camera = world.spawn();
     world.add_component(camera, make_camera());
-    world.add_component(camera, GlobalTransform3D::identity());
+    world.add_component(camera, WorldTransform3D::identity());
 
     let output = active_camera_settings(&world);
     assert!(output.draws_sky);
@@ -317,7 +317,7 @@ fn active_camera_output_draws_sky_only_for_skybox_clear() {
 fn active_camera_output_honors_depth_only_and_dont_clear() {
     let mut world = World::new();
     world.register_component::<Camera3D>("Camera3D");
-    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    world.register_component::<WorldTransform3D>("WorldTransform3D");
 
     let depth_only = world.spawn();
     world.add_component(
@@ -328,7 +328,7 @@ fn active_camera_output_honors_depth_only_and_dont_clear() {
             ..make_camera()
         },
     );
-    world.add_component(depth_only, GlobalTransform3D::identity());
+    world.add_component(depth_only, WorldTransform3D::identity());
 
     let output = active_camera_settings(&world);
     assert_eq!(output.color_clear, None);
@@ -343,7 +343,7 @@ fn active_camera_output_honors_depth_only_and_dont_clear() {
             ..make_camera()
         },
     );
-    world.add_component(dont_clear, GlobalTransform3D::identity());
+    world.add_component(dont_clear, WorldTransform3D::identity());
 
     let output = active_camera_settings(&world);
     assert_eq!(output.color_clear, None);
@@ -399,7 +399,7 @@ fn partial_camera_viewport_does_not_cover_whole_target() {
 #[test]
 fn camera_uniforms_computation() {
     let camera = make_camera();
-    let transform = GlobalTransform3D {
+    let transform = WorldTransform3D {
         position: Vec3::new(0.0, 5.0, 10.0),
         rotation: Quat::IDENTITY,
         scale: Vec3::ONE,
@@ -431,7 +431,7 @@ fn camera_uniforms_computation() {
 #[test]
 fn camera_uniforms_draw_through_the_jittered_view_and_keep_the_previous_frame() {
     let camera = make_camera();
-    let transform = GlobalTransform3D {
+    let transform = WorldTransform3D {
         position: Vec3::new(0.0, 5.0, 10.0),
         rotation: Quat::IDENTITY,
         scale: Vec3::ONE,
@@ -545,14 +545,14 @@ fn camera_collection_skips_disabled_renderers() {
     use super::camera_collection::{BillboardRows, MeshRows, SkinnedMeshRows, active_entities};
 
     let mut world = World::new();
-    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    world.register_component::<WorldTransform3D>("WorldTransform3D");
     world.register_component::<MeshFilter3D>("MeshFilter3D");
     world.register_component::<MeshRenderer3D>("MeshRenderer3D");
     world.register_component::<SkinnedMeshRenderer3D>("SkinnedMeshRenderer3D");
     world.register_component::<BillboardRenderer>("BillboardRenderer");
     let mut spawn_mesh = |skinned: bool| {
         let entity = world.spawn();
-        world.add_component(entity, GlobalTransform3D::identity());
+        world.add_component(entity, WorldTransform3D::identity());
         world.add_component(
             entity,
             MeshFilter3D {
@@ -573,7 +573,7 @@ fn camera_collection_skips_disabled_renderers() {
     let billboard = world.spawn();
     let disabled_billboard = world.spawn();
     for entity in [billboard, disabled_billboard] {
-        world.add_component(entity, GlobalTransform3D::identity());
+        world.add_component(entity, WorldTransform3D::identity());
         world.add_component(entity, BillboardRenderer::default());
     }
     world.set_component_enabled::<MeshRenderer3D>(disabled_mesh, false);
@@ -597,7 +597,7 @@ fn prepare_instance_table_billboard_collection_and_finalize_draws_work_on_gpu() 
         return;
     };
     let mut world = World::new();
-    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    world.register_component::<WorldTransform3D>("WorldTransform3D");
     world.register_component::<MeshFilter3D>("MeshFilter3D");
     world.register_component::<MeshRenderer3D>("MeshRenderer3D");
     world.register_component::<SkinnedMeshRenderer3D>("SkinnedMeshRenderer3D");
@@ -629,14 +629,14 @@ fn prepare_instance_table_billboard_collection_and_finalize_draws_work_on_gpu() 
 
     let camera = world.spawn();
     world.add_component(camera, make_camera());
-    world.add_component(camera, GlobalTransform3D::identity());
+    world.add_component(camera, WorldTransform3D::identity());
 
     let billboard = world.spawn();
     world.add_component(
         billboard,
-        GlobalTransform3D {
+        WorldTransform3D {
             position: Vec3::new(0.0, 0.0, 4.0),
-            ..GlobalTransform3D::identity()
+            ..WorldTransform3D::identity()
         },
     );
     world.add_component(
@@ -685,7 +685,7 @@ fn prepare_instance_table_billboard_collection_and_finalize_draws_work_on_gpu() 
         entity: camera,
         settings: camera_settings(&world, camera, &cam_data),
         camera: cam_data,
-        transform: GlobalTransform3D::identity(),
+        transform: WorldTransform3D::identity(),
         zone_query: None,
         zone_anchor: None,
         is_main: true,
@@ -717,7 +717,7 @@ fn prepare_instance_table_billboard_collection_and_finalize_draws_work_on_gpu() 
     assert_eq!(world.resource::<InstanceTable>().pending_upload_count(), 0);
 
     let orbited_job = CameraRenderJob {
-        transform: GlobalTransform3D {
+        transform: WorldTransform3D {
             position: Vec3::new(1.5, -0.5, -1.0),
             rotation: Quat::from_rotation_y(-0.25),
             scale: Vec3::ONE,
@@ -760,7 +760,7 @@ fn collect_skinned_entity_builds_draw_command_and_override() {
         return;
     };
     let mut world = World::new();
-    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    world.register_component::<WorldTransform3D>("WorldTransform3D");
     world.register_component::<MeshFilter3D>("MeshFilter3D");
     world.register_component::<MeshRenderer3D>("MeshRenderer3D");
     world.register_component::<SkinnedMeshRenderer3D>("SkinnedMeshRenderer3D");
@@ -792,10 +792,10 @@ fn collect_skinned_entity_builds_draw_command_and_override() {
 
     let camera = world.spawn();
     world.add_component(camera, make_camera());
-    world.add_component(camera, GlobalTransform3D::identity());
+    world.add_component(camera, WorldTransform3D::identity());
 
     let skinned = world.spawn();
-    world.add_component(skinned, GlobalTransform3D::identity());
+    world.add_component(skinned, WorldTransform3D::identity());
     world.add_component(
         skinned,
         MeshFilter3D {
@@ -904,7 +904,7 @@ fn collect_skinned_entity_builds_draw_command_and_override() {
         entity: camera,
         settings: camera_settings(&world, camera, &cam_data),
         camera: cam_data,
-        transform: GlobalTransform3D::identity(),
+        transform: WorldTransform3D::identity(),
         zone_query: None,
         zone_anchor: None,
         is_main: true,

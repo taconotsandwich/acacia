@@ -1,7 +1,7 @@
 use acacia_app::Time;
 use acacia_core::Entity;
 use acacia_ecs::system::param::{Query, Res, ResMut};
-use acacia_ecs::{Active, FixedTimestep, GlobalTransform2D};
+use acacia_ecs::{Active, FixedTimestep, WorldTransform2D};
 use acacia_navigation::agent::{
     advance_agent_waypoints, auto_braking_speed, navigation_delta_secs, steer_agent_velocity, stop_agent,
     sync_rvo_agent,
@@ -12,7 +12,7 @@ use glam::Vec2;
 use crate::world::{Avoidance2D, NavigationWorld2D};
 use crate::{NavMeshAgent2D, NavPath2D};
 
-pub type AgentQuery2D<'w> = Query<'w, (Entity, &'static mut NavMeshAgent2D, &'static GlobalTransform2D), Active>;
+pub type AgentQuery2D<'w> = Query<'w, (Entity, &'static mut NavMeshAgent2D, &'static WorldTransform2D), Active>;
 
 /// Update 2D agent steering before the 2D RVO step.
 pub fn nav_mesh_agent_system_2d(

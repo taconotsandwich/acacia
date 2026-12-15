@@ -145,7 +145,7 @@ pub(crate) mod world_loading;
 pub(crate) mod world_view;
 
 #[cfg(test)]
-use acacia_ecs::LocalTransform2D;
+use acacia_ecs::Transform2D;
 #[cfg(test)]
 use drawing::OverlayMarks;
 #[cfg(test)]

@@ -10,7 +10,7 @@ use acacia_audio::{
 };
 use acacia_audio_session_editor::document::parse_valid;
 use acacia_core::AssetId;
-use acacia_ecs::GlobalTransform3D;
+use acacia_ecs::WorldTransform3D;
 use acacia_loader::Handle;
 use acacia_zone::{Zone3D, ZoneShape3D};
 
@@ -150,10 +150,10 @@ fn heard_from_the_yard(flow: &Flow, wall: Option<&AudioSurfaceMaterial>) -> f32 
     }
     let wall_material = wall.map(|_| format!("bank:{}/wall", stage.bank.0));
     let world = &mut stage.app.world;
-    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    world.register_component::<WorldTransform3D>("WorldTransform3D");
     let mut place = |at: [f32; 3]| {
         let entity = world.spawn();
-        let transform = GlobalTransform3D {
+        let transform = WorldTransform3D {
             position: at.into(),
             ..Default::default()
         };

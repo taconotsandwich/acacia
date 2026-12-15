@@ -3,7 +3,7 @@
 
 use acacia_app::{App, Time};
 use acacia_core::Entity;
-use acacia_ecs::{FixedTimestep, GlobalTransform2D, GlobalTransform3D, LocalTransform3D};
+use acacia_ecs::{FixedTimestep, Transform3D, WorldTransform2D, WorldTransform3D};
 use acacia_navigation::debug::NavDebugConfig;
 use acacia_navigation2d::{Avoidance2D, NavMeshAgent2D, NavigationPlugin2D};
 use acacia_navigation3d::Avoidance3D;
@@ -46,9 +46,9 @@ fn spawn_agent_2d(app: &mut App, position: Vec2) -> Entity {
     let entity = app.world.spawn();
     app.world.insert(
         entity,
-        GlobalTransform2D {
+        WorldTransform2D {
             position,
-            ..GlobalTransform2D::default()
+            ..WorldTransform2D::default()
         },
     );
     app.world.insert(entity, NavMeshAgent2D::default());
@@ -59,16 +59,16 @@ fn spawn_agent_3d(app: &mut App, position: Vec3) -> Entity {
     let entity = app.world.spawn();
     app.world.insert(
         entity,
-        LocalTransform3D {
+        Transform3D {
             position,
-            ..LocalTransform3D::default()
+            ..Transform3D::default()
         },
     );
     app.world.insert(
         entity,
-        GlobalTransform3D {
+        WorldTransform3D {
             position,
-            ..GlobalTransform3D::default()
+            ..WorldTransform3D::default()
         },
     );
     app.world.insert(entity, NavMeshAgent3D::default());

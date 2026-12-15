@@ -31,8 +31,8 @@ mod world_space_read_your_writes_tests_2d {
         end_script_overlay();
 
         let mut world = World::new();
-        world.register_component::<LocalTransform2D>("LocalTransform2D");
-        world.register_component::<GlobalTransform2D>("GlobalTransform2D");
+        world.register_component::<Transform2D>("Transform2D");
+        world.register_component::<WorldTransform2D>("WorldTransform2D");
         world.register_component::<Parent>("Parent");
         world.register_component::<Children>("Children");
         world
@@ -54,7 +54,7 @@ mod world_space_read_your_writes_tests_2d {
 
     fn set_position(entity: FfiEntity, x: f32, y: f32) {
         let pos = FfiVec2 { x, y };
-        let status = acacia_entity_set_position_2d(entity, Some(&pos));
+        let status = acacia_transform2d_set_position(entity, Some(&pos));
         assert_eq!(status, StatusCode::Ok);
     }
 
@@ -70,7 +70,7 @@ mod world_space_read_your_writes_tests_2d {
                 y: scale.y,
             },
         };
-        let status = acacia_entity_set_transform_2d(entity, Some(&t));
+        let status = acacia_transform2d_set(entity, Some(&t));
         assert_eq!(status, StatusCode::Ok);
     }
 
@@ -89,13 +89,13 @@ mod world_space_read_your_writes_tests_2d {
             x: f32::NAN,
             y: f32::NAN,
         };
-        let status = acacia_entity_get_global_position_2d(entity, Out::from(&mut out));
+        let status = acacia_transform2d_get_world_position(entity, Out::from(&mut out));
         assert_eq!(status, StatusCode::Ok);
         Vec2::new(out.x, out.y)
     }
 
     fn get_global_rotation(entity: FfiEntity) -> f32 {
-        let (status, out) = out_value(|out| acacia_entity_get_global_rotation_2d(entity, out));
+        let (status, out) = out_value(|out| acacia_transform2d_get_world_rotation(entity, out));
         assert_eq!(status, StatusCode::Ok);
         out
     }
@@ -112,7 +112,7 @@ mod world_space_read_your_writes_tests_2d {
                 y: f32::NAN,
             },
         };
-        let status = acacia_entity_get_global_transform_2d(entity, Out::from(&mut out));
+        let status = acacia_transform2d_get_world(entity, Out::from(&mut out));
         assert_eq!(status, StatusCode::Ok);
         (
             Vec2::new(out.position.x, out.position.y),
@@ -121,30 +121,30 @@ mod world_space_read_your_writes_tests_2d {
         )
     }
 
-    fn spawn_root(world: &mut World, local: LocalTransform2D) -> FfiEntity {
+    fn spawn_root(world: &mut World, local: Transform2D) -> FfiEntity {
         let e = world.spawn();
         world.add_component(e, local);
-        world.add_component(e, GlobalTransform2D::identity());
+        world.add_component(e, WorldTransform2D::identity());
         FfiEntity::from(e)
     }
 
-    /// Add `LocalTransform2D` + `GlobalTransform2D` to a fresh entity and parent
+    /// Add `Transform2D` + `WorldTransform2D` to a fresh entity and parent
     /// it under `parent` (maintaining the `Children` list so propagation walks
     /// the subtree).
     fn spawn_under(
         world: &mut World,
         parent: acacia_core::Entity,
-        local: LocalTransform2D,
+        local: Transform2D,
     ) -> acacia_core::Entity {
         let e = world.spawn();
         world.add_component(e, local);
-        world.add_component(e, GlobalTransform2D::identity());
+        world.add_component(e, WorldTransform2D::identity());
         world.set_parent(e, parent);
         e
     }
 
-    fn local_at(x: f32, y: f32) -> LocalTransform2D {
-        LocalTransform2D {
+    fn local_at(x: f32, y: f32) -> Transform2D {
+        Transform2D {
             position: Vec2::new(x, y),
             rotation: 0.0,
             scale: Vec2::ONE,
@@ -234,9 +234,9 @@ mod world_space_read_your_writes_tests_2d {
     fn world_read_of_child_reflects_same_frame_parent_move_2d() {
         let mut world = fresh_world();
         let parent = world.spawn();
-        world.add_component(parent, LocalTransform2D::identity());
-        world.add_component(parent, GlobalTransform2D::identity());
-        let child = spawn_under(&mut world, parent, LocalTransform2D::identity());
+        world.add_component(parent, Transform2D::identity());
+        world.add_component(parent, WorldTransform2D::identity());
+        let child = spawn_under(&mut world, parent, Transform2D::identity());
         world.propagate_transforms_2d();
 
         let parent_ffi = FfiEntity::from(parent);
@@ -270,15 +270,15 @@ mod world_space_read_your_writes_tests_2d {
     fn grandparent_chain_multi_level_writes_compose_2d() {
         let mut world = fresh_world();
         let gp = world.spawn();
-        world.add_component(gp, LocalTransform2D::identity());
-        world.add_component(gp, GlobalTransform2D::identity());
+        world.add_component(gp, Transform2D::identity());
+        world.add_component(gp, WorldTransform2D::identity());
         let parent = spawn_under(&mut world, gp, local_at(2.0, 0.0));
         let child = spawn_under(&mut world, parent, local_at(3.0, 0.0));
         world.propagate_transforms_2d();
         // Sanity: start-of-phase child world = 0 + 2 + 3 = 5.
         assert_vec2_eq(
             world
-                .get_component::<GlobalTransform2D>(child)
+                .get_component::<WorldTransform2D>(child)
                 .unwrap()
                 .position,
             Vec2::new(5.0, 0.0),
@@ -332,17 +332,17 @@ mod world_space_read_your_writes_tests_2d {
         let root = world.spawn();
         world.add_component(
             root,
-            LocalTransform2D {
+            Transform2D {
                 position: Vec2::new(1.0, -2.0),
                 rotation: 0.3,
                 scale: Vec2::new(1.5, 1.5),
             },
         );
-        world.add_component(root, GlobalTransform2D::identity());
+        world.add_component(root, WorldTransform2D::identity());
         let a = spawn_under(
             &mut world,
             root,
-            LocalTransform2D {
+            Transform2D {
                 position: Vec2::new(2.0, 0.0),
                 rotation: 0.7,
                 scale: Vec2::new(2.0, 1.0),
@@ -351,7 +351,7 @@ mod world_space_read_your_writes_tests_2d {
         let b = spawn_under(
             &mut world,
             a,
-            LocalTransform2D {
+            Transform2D {
                 position: Vec2::new(0.0, 3.0),
                 rotation: 0.4,
                 scale: Vec2::new(1.0, 2.0),
@@ -360,7 +360,7 @@ mod world_space_read_your_writes_tests_2d {
         let c = spawn_under(
             &mut world,
             root,
-            LocalTransform2D {
+            Transform2D {
                 position: Vec2::new(-1.0, 1.0),
                 rotation: 0.0,
                 scale: Vec2::ONE,
@@ -409,7 +409,7 @@ mod world_space_read_your_writes_tests_2d {
         world.propagate_transforms_2d();
 
         for (i, &(entity, _)) in nodes.iter().enumerate() {
-            let g = *world.get_component::<GlobalTransform2D>(entity).unwrap();
+            let g = *world.get_component::<WorldTransform2D>(entity).unwrap();
             let (rp, rr, rs) = reads[i];
             assert_vec2_eq(rp, g.position, "flush-equivalence position");
             assert_f32_eq(rr, g.rotation, "flush-equivalence rotation");
@@ -425,10 +425,10 @@ mod world_space_read_your_writes_tests_2d {
         // a starts as a root at (1,0); b is a root at origin.
         let a = world.spawn();
         world.add_component(a, local_at(1.0, 0.0));
-        world.add_component(a, GlobalTransform2D::identity());
+        world.add_component(a, WorldTransform2D::identity());
         let b = world.spawn();
-        world.add_component(b, LocalTransform2D::identity());
-        world.add_component(b, GlobalTransform2D::identity());
+        world.add_component(b, Transform2D::identity());
+        world.add_component(b, WorldTransform2D::identity());
         world.propagate_transforms_2d();
 
         let a_ffi = FfiEntity::from(a);
@@ -462,13 +462,13 @@ mod world_space_read_your_writes_tests_2d {
         let mut world = fresh_world();
         let parent = world.spawn();
         world.add_component(parent, local_at(100.0, 0.0));
-        world.add_component(parent, GlobalTransform2D::identity());
+        world.add_component(parent, WorldTransform2D::identity());
         let child = spawn_under(&mut world, parent, local_at(5.0, 0.0));
         world.propagate_transforms_2d();
         // Sanity: child world = 105 under the parent.
         assert_vec2_eq(
             world
-                .get_component::<GlobalTransform2D>(child)
+                .get_component::<WorldTransform2D>(child)
                 .unwrap()
                 .position,
             Vec2::new(105.0, 0.0),
@@ -504,8 +504,8 @@ mod world_space_read_your_writes_tests_2d {
     fn rotation_and_scale_compose_through_ancestor_2d() {
         let mut world = fresh_world();
         let parent = world.spawn();
-        world.add_component(parent, LocalTransform2D::identity());
-        world.add_component(parent, GlobalTransform2D::identity());
+        world.add_component(parent, Transform2D::identity());
+        world.add_component(parent, WorldTransform2D::identity());
         let child = spawn_under(&mut world, parent, local_at(1.0, 0.0));
         world.propagate_transforms_2d();
 
@@ -552,7 +552,7 @@ mod world_space_read_your_writes_tests_2d {
     fn unrelated_entity_writes_do_not_dirty_clean_chain_2d() {
         let mut world = fresh_world();
         let clean = spawn_root(&mut world, local_at(7.0, 8.0));
-        let unrelated = spawn_root(&mut world, LocalTransform2D::identity());
+        let unrelated = spawn_root(&mut world, Transform2D::identity());
         world.propagate_transforms_2d();
 
         enter_world(&mut world, |_| {
@@ -615,16 +615,16 @@ mod world_space_read_your_writes_tests_2d {
     }
 
     /// Non-deferred (editor) path is byte-identical: the world getters return the
-    /// live `GlobalTransform2D` with no overlay involvement.
+    /// live `WorldTransform2D` with no overlay involvement.
     #[test]
     fn non_deferred_world_reads_use_live_global_2d() {
         let mut world = fresh_world();
         let parent = world.spawn();
         world.add_component(parent, local_at(10.0, 0.0));
-        world.add_component(parent, GlobalTransform2D::identity());
+        world.add_component(parent, WorldTransform2D::identity());
         let child = spawn_under(&mut world, parent, local_at(5.0, 0.0));
         world.propagate_transforms_2d();
-        let live = *world.get_component::<GlobalTransform2D>(child).unwrap();
+        let live = *world.get_component::<WorldTransform2D>(child).unwrap();
 
         enter_world(&mut world, |_| {
             // Deferred is OFF.

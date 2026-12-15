@@ -2,7 +2,7 @@ use super::*;
 use acacia_app::SettingsProvider;
 use acacia_core::AssetId;
 use acacia_ecs::Active;
-use acacia_ecs::transform3d::LocalTransform3D;
+use acacia_ecs::transform3d::Transform3D;
 use acacia_light3d::{DirectionalLight3D, PointLight3D, SpotLight3D};
 use acacia_loader::Handle;
 use acacia_mesh::Mesh;
@@ -87,7 +87,7 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
     let entity = app.world.spawn();
     app.world.assign_id(entity);
     app.world.add_component(entity, NodeDimension::D3);
-    app.world.add_component(entity, LocalTransform3D::identity());
+    app.world.add_component(entity, Transform3D::identity());
     app.world.add_component(entity, Camera3D::default());
     app.world.add_component(
         entity,

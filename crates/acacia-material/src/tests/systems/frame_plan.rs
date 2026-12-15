@@ -18,7 +18,7 @@ fn target_world() -> World {
         ..Default::default()
     });
     world.register_component::<Camera3D>("Camera3D");
-    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    world.register_component::<WorldTransform3D>("WorldTransform3D");
     world
 }
 
@@ -41,7 +41,7 @@ fn exclusive_camera_receiver_matches_the_retained_output_and_actual_scaled_exten
         );
         world.add_component(
             entity,
-            GlobalTransform3D {
+            WorldTransform3D {
                 position: Vec3::new(7.0, 12.0, -4.0),
                 ..Default::default()
             },

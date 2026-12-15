@@ -9,7 +9,7 @@ struct Data {
 fn world_with_data() -> World {
     let mut world = setup_world();
     world.register_component::<Data>("Data");
-    world.register_component::<acacia_ecs::GlobalTransform3D>("GlobalTransform3D");
+    world.register_component::<acacia_ecs::WorldTransform3D>("WorldTransform3D");
     world
 }
 
@@ -21,7 +21,7 @@ fn ordinary_components_reject_authored_and_binary_enablement_metadata() {
         "Data",
         vec![acacia_api_desc::field_descriptor!("value", "Value", FieldType::F32)],
     );
-    let entity = spawn_3d(&mut world, LocalTransform3D::default());
+    let entity = spawn_3d(&mut world, Transform3D::default());
     world.assign_id(entity);
     world.add_component(entity, Data { value: 7.0 });
     let saved = save_node(&world, &registry, Uuid::new_v4(), "Data", &[entity]).unwrap();

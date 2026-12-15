@@ -1,5 +1,5 @@
 use crate::{TweenClip, TweenClock, TweenPlugin, TweenTarget, TweenUpdatePhase, runtime};
-use acacia_ecs::{World, transform3d::LocalTransform3D};
+use acacia_ecs::{World, transform3d::Transform3D};
 
 fn assert_empty(world: &World) {
     let runtime = world.get_resource::<super::super::TweenRuntime>().unwrap();
@@ -10,11 +10,11 @@ fn assert_empty(world: &World) {
 #[test]
 fn retirement_releases_buckets_across_entity_and_slot_reuse() {
     let mut world = World::new();
-    world.register_component::<LocalTransform3D>("Transform");
+    world.register_component::<Transform3D>("Transform");
     TweenPlugin::initialize(&mut world, 2).unwrap();
     for _ in 0..128 {
         let entity = world.spawn();
-        world.add_component(entity, LocalTransform3D::default());
+        world.add_component(entity, Transform3D::default());
         let handle = TweenClip::to(
             TweenTarget::local_position_3d(entity).unwrap(),
             glam::Vec3::X,
@@ -35,10 +35,10 @@ fn retirement_releases_buckets_across_entity_and_slot_reuse() {
 #[test]
 fn a_word_keeps_its_other_writers_when_one_retires() {
     let mut world = World::new();
-    world.register_component::<LocalTransform3D>("Transform");
+    world.register_component::<Transform3D>("Transform");
     TweenPlugin::initialize(&mut world, 8).unwrap();
     let entity = world.spawn();
-    world.add_component(entity, LocalTransform3D::default());
+    world.add_component(entity, Transform3D::default());
     let play = |world: &mut World| {
         TweenClip::to(
             TweenTarget::local_position_3d(entity).unwrap(),

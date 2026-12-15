@@ -2,7 +2,7 @@
 //! or off its layers, with its renderer's.
 
 use acacia_app::App;
-use acacia_ecs::GlobalTransform3D;
+use acacia_ecs::WorldTransform3D;
 use acacia_gpu::GpuDevice;
 use acacia_post::{ColorGradingFeature, ColorGradingOverride};
 use acacia_render::config::insert_feature_in_canonical_order;
@@ -44,7 +44,7 @@ fn spawn_grey_zone(app: &mut App) {
     );
     app.world.add_component(
         zone,
-        GlobalTransform3D {
+        WorldTransform3D {
             position: Vec3::ZERO,
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,
@@ -92,7 +92,7 @@ fn a_camera3d_inside_a_zone_grades_its_view_with_the_zone_look() {
 
     app.world.get_component_mut::<Camera3D>(camera3d).unwrap().zone_layers = 1;
     app.world
-        .get_component_mut::<GlobalTransform3D>(camera3d)
+        .get_component_mut::<WorldTransform3D>(camera3d)
         .unwrap()
         .position = Vec3::new(20.0, 0.0, 0.0);
     let outside = middle(&mut app, &target, &gpu);

@@ -106,7 +106,7 @@ impl Default for AmbientLight2D {
 /// Closed polygon (in local space) that occludes point light rays.
 ///
 /// Vertices wind consistently and form a closed polygon in local entity
-/// space; the renderer transforms them to world space via `GlobalTransform2D`
+/// space; the renderer transforms them to world space via `WorldTransform2D`
 /// each frame. Concave polygons are supported — the shadow ray-cast operates
 /// on all edges. An empty `shape` disables shadow casting without removing
 /// the component.

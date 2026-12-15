@@ -1,5 +1,5 @@
 use acacia_binary::{Table, Value};
-use acacia_ecs::GlobalTransform2D;
+use acacia_ecs::WorldTransform2D;
 use acacia_node::node_component::equivalence::{descriptor_id_report, value_report};
 use acacia_node::{NodeComponent, NodeComponentRegistry, NodeError};
 use glam::Vec2;
@@ -68,15 +68,15 @@ fn circle(radius: f32, blend_distance: f32, density: f32) -> Zone2D {
     }
 }
 
-fn at(position: Vec2) -> GlobalTransform2D {
-    GlobalTransform2D {
+fn at(position: Vec2) -> WorldTransform2D {
+    WorldTransform2D {
         position,
-        ..GlobalTransform2D::identity()
+        ..WorldTransform2D::identity()
     }
 }
 
 /// Spawn `zone` placed by `transform`, or unplaced when `None`.
-fn spawn_2d(world: &mut World, zone: Zone2D, transform: Option<GlobalTransform2D>) -> Entity {
+fn spawn_2d(world: &mut World, zone: Zone2D, transform: Option<WorldTransform2D>) -> Entity {
     bind_profile(world, &zone.profile);
     let entity = world.spawn();
     world.add_component(entity, zone);
@@ -142,7 +142,7 @@ fn a_rect_zone_follows_rotation_and_scale() {
     spawn_2d(
         &mut world,
         rect(Vec2::new(4.0, 1.0), 0.0, 1.0),
-        Some(GlobalTransform2D {
+        Some(WorldTransform2D {
             position: Vec2::ZERO,
             rotation: std::f32::consts::FRAC_PI_2,
             scale: Vec2::new(1.0, 3.0),
@@ -163,7 +163,7 @@ fn a_circle_zone_applies_inside_and_not_outside_scaled_by_the_larger_axis() {
     spawn_2d(
         &mut world,
         circle(1.0, 0.0, 1.0),
-        Some(GlobalTransform2D {
+        Some(WorldTransform2D {
             scale: Vec2::new(1.0, 2.0),
             ..at(Vec2::new(0.0, 10.0))
         }),

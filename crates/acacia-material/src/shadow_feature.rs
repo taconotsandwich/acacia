@@ -1,6 +1,6 @@
 use acacia_core::Entity;
 use acacia_ecs::system::param::{Query, Res, ResMut};
-use acacia_ecs::{Active, GlobalTransform3D, Resource, World};
+use acacia_ecs::{Active, Resource, World, WorldTransform3D};
 use acacia_gpu::{
     BindGroupStore, BufferStore, FrameUploadBatch, GpuBindGroupLayoutId, GpuBufferId, GpuDevice, StreamedBuffers,
 };

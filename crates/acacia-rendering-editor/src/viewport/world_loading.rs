@@ -4,7 +4,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use acacia_asset::ImportTarget;
-use acacia_ecs::GlobalTransform3D;
+use acacia_ecs::WorldTransform3D;
 use acacia_editor::play::PlayUiCanvasSnapshot;
 use acacia_node::{
     NodeComponentRegistry, NodeData, NodeFile, load_node_file_into_world_with_sources,
@@ -128,9 +128,9 @@ impl ViewportRenderer {
                 ViewportViewMode::D3
             };
         }
-        // Freshly spawned entities only carry `LocalTransform3D`/`LocalTransform2D`
-        // (the node loader never writes `GlobalTransform3D` directly); without this,
-        // `GlobalTransform3D` stays absent until the next engine tick's propagation
+        // Freshly spawned entities only carry `Transform3D`/`Transform2D`
+        // (the node loader never writes `WorldTransform3D` directly); without this,
+        // `WorldTransform3D` stays absent until the next engine tick's propagation
         // system runs. `update_gizmo` always runs pre-tick (see `rendering.rs`) and
         // has no local-transform fallback (see `selection.rs`), so a reload without
         // this call leaves the gizmo unable to resolve the selected node's position
@@ -316,7 +316,7 @@ impl ViewportRenderer {
 
     /// World-space axis-aligned bounds of every loaded world mesh, or `None` when
     /// no tracked entity carries a mesh. Each mesh's local bounds box is
-    /// transformed by its `GlobalTransform3D` (all eight corners, so rotation is
+    /// transformed by its `WorldTransform3D` (all eight corners, so rotation is
     /// respected) and unioned. Non-finite corners are skipped so the result is
     /// always finite when `Some`. Used to frame a model thumbnail's camera.
     #[doc(hidden)]
@@ -331,7 +331,7 @@ impl ViewportRenderer {
             if !local_min.is_finite() || !local_max.is_finite() {
                 continue;
             }
-            let transform = self.app.world.get_component::<GlobalTransform3D>(entity);
+            let transform = self.app.world.get_component::<WorldTransform3D>(entity);
             for corner in aabb_corners(local_min, local_max) {
                 let world = match transform.as_ref() {
                     Some(t) => t.rotation * (corner * t.scale) + t.position,
@@ -383,11 +383,11 @@ fn validate_prepared_world(
         acacia_node::name::validate(&node.name)
             .map_err(|err| format!("world load failed: node {}: {err}", node.id))?;
         if let Some(transform) = &node.transform_3d {
-            acacia_node::load::local_transform_from_data(node.id, transform)
+            acacia_node::load::transform_from_data(node.id, transform)
                 .map_err(|err| format!("world load failed: {err}"))?;
         }
         if let Some(transform) = &node.transform_2d {
-            acacia_node::load::local_transform_2d_from_data(node.id, transform)
+            acacia_node::load::transform_2d_from_data(node.id, transform)
                 .map_err(|err| format!("world load failed: {err}"))?;
         }
         if let Some(existing) = world.lookup_by_id(node.id)
@@ -435,7 +435,7 @@ fn validate_prepared_world(
     Ok(())
 }
 
-/// The eight corners of an axis-aligned box, so a rotated `GlobalTransform3D`
+/// The eight corners of an axis-aligned box, so a rotated `WorldTransform3D`
 /// yields a correct world-space bounds union rather than only transforming the
 /// min/max pair.
 #[doc(hidden)]

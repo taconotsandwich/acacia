@@ -4,7 +4,7 @@
 //! its journey without ever entering the obstacle's footprint.
 
 use acacia_app::{App, Time};
-use acacia_ecs::{FixedTimestep, GlobalTransform3D, LocalTransform3D};
+use acacia_ecs::{FixedTimestep, Transform3D, WorldTransform3D};
 use acacia_navigation::area::AREA_WALKABLE;
 use acacia_navigation3d::navmesh::{NavMesh3D, NavMeshPolygon3D};
 use acacia_navigation3d::{NavBvh, NavigationWorld3D, ObstacleShape3D};
@@ -78,12 +78,12 @@ fn make_test_app() -> App {
 
 fn spawn_agent(app: &mut App, pos: Vec3, agent: NavMeshAgent3D) -> acacia_core::Entity {
     let entity = app.world.spawn();
-    let local = LocalTransform3D {
+    let local = Transform3D {
         position: pos,
         rotation: Quat::IDENTITY,
         scale: Vec3::ONE,
     };
-    let global = GlobalTransform3D {
+    let global = WorldTransform3D {
         position: pos,
         rotation: Quat::IDENTITY,
         scale: Vec3::ONE,
@@ -96,12 +96,12 @@ fn spawn_agent(app: &mut App, pos: Vec3, agent: NavMeshAgent3D) -> acacia_core::
 
 fn spawn_obstacle(app: &mut App, pos: Vec3) -> acacia_core::Entity {
     let entity = app.world.spawn();
-    let local = LocalTransform3D {
+    let local = Transform3D {
         position: pos,
         rotation: Quat::IDENTITY,
         scale: Vec3::ONE,
     };
-    let global = GlobalTransform3D {
+    let global = WorldTransform3D {
         position: pos,
         rotation: Quat::IDENTITY,
         scale: Vec3::ONE,
@@ -178,22 +178,14 @@ fn agent_navigates_around_dynamically_placed_obstacle() {
     let mut min_dist = f32::INFINITY;
     for _ in 0..360 {
         tick(&mut app, 1);
-        let pos = app
-            .world
-            .get_component::<LocalTransform3D>(agent_entity)
-            .unwrap()
-            .position;
+        let pos = app.world.get_component::<Transform3D>(agent_entity).unwrap().position;
         let d = (Vec3::new(pos.x, 0.0, pos.z) - obstacle_center).length();
         if d < min_dist {
             min_dist = d;
         }
     }
 
-    let pos = app
-        .world
-        .get_component::<LocalTransform3D>(agent_entity)
-        .unwrap()
-        .position;
+    let pos = app.world.get_component::<Transform3D>(agent_entity).unwrap().position;
     let goal_dist = ((pos.x - 9.0).powi(2) + (pos.z - 9.0).powi(2)).sqrt();
     assert!(
         goal_dist < 2.0,

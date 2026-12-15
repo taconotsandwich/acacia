@@ -203,7 +203,7 @@ fn lod_select_system_writes_index_and_crossfade_for_visible_entity() {
     use crate::visibility::VisibilityBitset3D;
     use acacia_core::AssetId;
     use acacia_core::Aabb3D;
-    use acacia_ecs::{GlobalTransform3D, IntoSystem, System, World};
+    use acacia_ecs::{WorldTransform3D, IntoSystem, System, World};
     use acacia_gpu::GpuTextureId;
     use acacia_loader::Handle;
     use acacia_mesh::{Mesh, MeshVertexAttributes};
@@ -231,7 +231,7 @@ fn lod_select_system_writes_index_and_crossfade_for_visible_entity() {
 
     let mut world = World::new();
     world.register_component::<Camera3D>("Camera3D");
-    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    world.register_component::<WorldTransform3D>("WorldTransform3D");
     world.register_component::<MeshFilter3D>("MeshFilter3D");
     world.register_component::<LodIndex>("LodIndex");
     world.register_component::<LodCrossfade>("LodCrossfade");
@@ -259,7 +259,7 @@ fn lod_select_system_writes_index_and_crossfade_for_visible_entity() {
             ..Default::default()
         },
     );
-    world.add_component(camera, GlobalTransform3D::identity());
+    world.add_component(camera, WorldTransform3D::identity());
 
     let mesh_handle = make_unit_mesh_handle();
     let lod_handles = vec![
@@ -271,7 +271,7 @@ fn lod_select_system_writes_index_and_crossfade_for_visible_entity() {
     let entity = world.spawn();
     world.add_component(
         entity,
-        GlobalTransform3D {
+        WorldTransform3D {
             position: Vec3::new(0.0, 0.0, -50.0),
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,

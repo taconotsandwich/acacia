@@ -17,8 +17,8 @@ impl WorldViewExtension for UiSelectionHighlight {
             .iter()
             .filter_map(|canvas| canvas.placement)
             .any(|entity| {
-                world.get_component::<acacia_ecs::GlobalTransform2D>(entity).is_some()
-                    || world.get_component::<acacia_ecs::LocalTransform2D>(entity).is_some()
+                world.get_component::<acacia_ecs::WorldTransform2D>(entity).is_some()
+                    || world.get_component::<acacia_ecs::Transform2D>(entity).is_some()
             })
     }
 

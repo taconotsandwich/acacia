@@ -46,7 +46,7 @@ Package: `acacia-tilemap3d`. Zone: runtime.
    their queued value. A queued edit whose entity or component is gone at
    the flush is dropped.
 4. Coordinates and raycasts read the committed component and its
-   `GlobalTransform3D`, through the same math as the renderer and the
+   `WorldTransform3D`, through the same math as the renderer and the
    chunk colliders.
 
 ## Dependencies

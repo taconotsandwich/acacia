@@ -4,7 +4,7 @@ use acacia_audio_device::AudioState;
 use acacia_audio_spatial::schema::AudioRoom;
 use acacia_audio_spatial::{schema::AudioReflectSettings, schema::AudioSurfaceMaterial};
 use acacia_benchmark_support::reflection_fixture::mirrored;
-use acacia_ecs::GlobalTransform3D;
+use acacia_ecs::WorldTransform3D;
 use acacia_zone::{ZoneShape2D, ZoneShape3D};
 use glam::Quat;
 
@@ -63,7 +63,7 @@ fn a_moved_room_reflects_off_where_its_walls_are() {
     let entity = spawn_walled(&mut app, room("Hall"), Vec3::ZERO);
     let moved = Vec3::new(1.0, -0.5, 0.5);
     app.world
-        .get_component_mut::<GlobalTransform3D>(entity)
+        .get_component_mut::<WorldTransform3D>(entity)
         .unwrap()
         .position = moved;
     let voice = play_at(&mut app, SOURCE);

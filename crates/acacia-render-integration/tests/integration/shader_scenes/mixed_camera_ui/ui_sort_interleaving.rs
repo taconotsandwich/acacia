@@ -3,7 +3,7 @@ use std::sync::Arc;
 use acacia_app::{App, FrameExecution};
 use acacia_core::{Aabb2D, AssetId, ClockId, RectInt};
 use acacia_ecs::Entity;
-use acacia_ecs::transform2d::GlobalTransform2D;
+use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_gpu::{GpuDevice, TextureStore};
 use acacia_loader::{AssetServer, Handle};
 use acacia_render::{
@@ -48,7 +48,7 @@ fn spawn_sorted_sprite(
     );
     app.world.add_component(
         entity,
-        GlobalTransform2D {
+        WorldTransform2D {
             position: Vec2::ZERO,
             rotation: 0.0,
             scale: Vec2::splat(world_size / SIZE as f32),
@@ -76,7 +76,7 @@ fn spawn_sorted_tilemap(app: &mut App, gpu: &GpuDevice, color: [u8; 4], sort_lay
     app.world.add_component(entity, tilemap);
     app.world.add_component(
         entity,
-        GlobalTransform2D {
+        WorldTransform2D {
             position: Vec2::splat(-32.0),
             ..Default::default()
         },
@@ -157,7 +157,7 @@ fn tilemap_sprite_world_canvas_and_text_renderer_interleave_by_project_sort_laye
             ..Default::default()
         },
     );
-    app.world.add_component(camera, GlobalTransform2D::default());
+    app.world.add_component(camera, WorldTransform2D::default());
 
     // 1. Tilemap2D at ("Background", 100): 64x64 solid red.
     spawn_sorted_tilemap(&mut app, &gpu, [255, 0, 0, 255], bg, 100);
@@ -182,7 +182,7 @@ fn tilemap_sprite_world_canvas_and_text_renderer_interleave_by_project_sort_laye
         .resource::<AssetServer>()
         .load_from_bytes::<acacia_ui_core::CompiledUiDocument>(AssetId::new(), &doc.to_bytes());
     let ui_placement = app.world.spawn();
-    app.world.add_component(ui_placement, GlobalTransform2D::default());
+    app.world.add_component(ui_placement, WorldTransform2D::default());
     let ui_entity = app.world.spawn();
     app.world.add_component(
         ui_entity,
@@ -208,7 +208,7 @@ fn tilemap_sprite_world_canvas_and_text_renderer_interleave_by_project_sort_laye
 
     // 5. World-space TextRenderer at ("Overlay", -5): white "HH" over the yellow sprite.
     let text_entity = app.world.spawn();
-    app.world.add_component(text_entity, GlobalTransform2D::default());
+    app.world.add_component(text_entity, WorldTransform2D::default());
     app.world.add_component(
         text_entity,
         TextRenderer {

@@ -1,6 +1,6 @@
 use acacia_node::NODE_FILE_FORMAT as NODE_FORMAT;
 
-use acacia_ecs::LocalTransform3D;
+use acacia_ecs::Transform3D;
 use acacia_editor_play::{LiveNodeEdit, PlayModeBackend};
 use acacia_editor_runtime::{ControlledClock, RuntimePlayBackend};
 use acacia_node::NodeFile;
@@ -36,7 +36,7 @@ impl Update for Viewport {
     fn update(&mut self, cx: &mut ScriptCtx) {
         self.ticks += 1;
         cx.get_mut::<acacia_ecs::Name>().unwrap().0 = format!("awake={} start={}", self.awake, self.started);
-        let transform = cx.get_mut::<LocalTransform3D>().unwrap();
+        let transform = cx.get_mut::<Transform3D>().unwrap();
         transform.position.x = self.width;
         transform.position.y = self.ticks as f32;
     }

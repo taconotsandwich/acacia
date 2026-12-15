@@ -89,18 +89,18 @@ pub(super) fn snapshot(
     // In that case flatten the initial pose into world space.
     #[cfg(feature = "dimension-2d")]
     if dimension == acacia_node::NodeDimension::D2 {
-        use acacia_ecs::transform2d::{GlobalTransform2D, LocalTransform2D};
+        use acacia_ecs::transform2d::{Transform2D, WorldTransform2D};
         let pose = if node.parent.is_some() {
-            world.get_component::<LocalTransform2D>(entity).map(|pose| *pose)
+            world.get_component::<Transform2D>(entity).map(|pose| *pose)
         } else {
             world
-                .get_component::<GlobalTransform2D>(entity)
-                .map(|pose| LocalTransform2D {
+                .get_component::<WorldTransform2D>(entity)
+                .map(|pose| Transform2D {
                     position: pose.position,
                     rotation: pose.rotation,
                     scale: pose.scale,
                 })
-                .or_else(|| world.get_component::<LocalTransform2D>(entity).map(|pose| *pose))
+                .or_else(|| world.get_component::<Transform2D>(entity).map(|pose| *pose))
         }
         .ok_or(EcsIrServerError::MissingNodePose { entity })?;
         node.local_pose = Some(SpawnPlacement::D2(acacia_core::NodePose2D::new(
@@ -111,18 +111,18 @@ pub(super) fn snapshot(
     }
     #[cfg(feature = "dimension-3d")]
     if dimension == acacia_node::NodeDimension::D3 {
-        use acacia_ecs::transform3d::{GlobalTransform3D, LocalTransform3D};
+        use acacia_ecs::transform3d::{Transform3D, WorldTransform3D};
         let pose = if node.parent.is_some() {
-            world.get_component::<LocalTransform3D>(entity).map(|pose| *pose)
+            world.get_component::<Transform3D>(entity).map(|pose| *pose)
         } else {
             world
-                .get_component::<GlobalTransform3D>(entity)
-                .map(|pose| LocalTransform3D {
+                .get_component::<WorldTransform3D>(entity)
+                .map(|pose| Transform3D {
                     position: pose.position,
                     rotation: pose.rotation,
                     scale: pose.scale,
                 })
-                .or_else(|| world.get_component::<LocalTransform3D>(entity).map(|pose| *pose))
+                .or_else(|| world.get_component::<Transform3D>(entity).map(|pose| *pose))
         }
         .ok_or(EcsIrServerError::MissingNodePose { entity })?;
         node.local_pose = Some(SpawnPlacement::D3(acacia_core::NodePose3D::new(

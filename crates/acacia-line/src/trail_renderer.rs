@@ -1,7 +1,7 @@
 use acacia_app::Time;
 use acacia_core::{Color, Entity};
 use acacia_ecs::{
-    Active, Commands, Component, Deactivated, GlobalTransform3D, IncludeInactive,
+    Active, Commands, Component, Deactivated, IncludeInactive, WorldTransform3D,
     system::param::{Query, Res},
 };
 use glam::Vec3;
@@ -478,7 +478,7 @@ pub struct TrailUpdate {
 /// Sample TrailRenderer3D entity positions, evict expired points, and queue
 /// autodestruct despawns when non-emitting trails have fully faded.
 pub fn trail_renderer_update(
-    mut trails: Query<'_, (Entity, &mut TrailRendererData, &GlobalTransform3D), Active>,
+    mut trails: Query<'_, (Entity, &mut TrailRendererData, &WorldTransform3D), Active>,
     time: Option<Res<'_, Time>>,
     mut commands: Commands<'_>,
 ) {
@@ -503,7 +503,7 @@ pub fn trail_renderer_clear_deactivated(
 }
 
 /// Rebuild every active trail's ribbon from its current points.
-pub fn trail_renderer_rebuild_meshes(mut trails: Query<'_, (&mut TrailRendererData, &GlobalTransform3D), Active>) {
+pub fn trail_renderer_rebuild_meshes(mut trails: Query<'_, (&mut TrailRendererData, &WorldTransform3D), Active>) {
     for (trail, transform) in trails.iter_mut() {
         let transform_z_axis = (transform.rotation * Vec3::Z).normalize_or_zero();
         trail.rebuild_ribbon(transform_z_axis);

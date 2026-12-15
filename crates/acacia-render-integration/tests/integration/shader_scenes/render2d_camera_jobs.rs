@@ -1,7 +1,7 @@
 use acacia_app::{App, FrameExecution};
 use acacia_core::Aabb2D;
 use acacia_core::Entity;
-use acacia_ecs::transform2d::GlobalTransform2D;
+use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_ecs::{Active, Phase, RenderLayers};
 use acacia_gpu::{
     BufferPool, BufferStore, GpuDevice, GpuTextureId, RenderTextureFormat, RenderTextureRegistry, TexturePool,
@@ -68,7 +68,7 @@ fn spawn_camera(app: &mut App, camera: Camera2D, position: Vec2) {
     app.world.add_component(entity, camera);
     app.world.add_component(
         entity,
-        GlobalTransform2D {
+        WorldTransform2D {
             position,
             ..Default::default()
         },
@@ -385,7 +385,7 @@ fn each_camera2d_sees_its_own_parallax_offset() {
         ));
         let entity = app.world.spawn();
         app.world.add_component(entity, SpriteRenderer::new(sprite));
-        app.world.add_component(entity, GlobalTransform2D::default());
+        app.world.add_component(entity, WorldTransform2D::default());
         app.world.add_component(
             entity,
             ParallaxLayer {
@@ -407,7 +407,7 @@ fn a_camera2d_recomputes_parallax_when_it_moves_in_a_render_only_frame() {
     let view = camera(0, [0.0, 0.0, 1.0, 1.0], CameraClearMode::SolidColor, RED);
     let camera = app.world.spawn();
     app.world.add_component(camera, view);
-    app.world.add_component(camera, GlobalTransform2D::default());
+    app.world.add_component(camera, WorldTransform2D::default());
     let atlas = super::render2d_frame::white_atlas(&mut app, &gpu);
     let sprite = acacia_shader_test_support::loaded(acacia_render2d::Sprite::from_atlas(
         atlas,
@@ -418,7 +418,7 @@ fn a_camera2d_recomputes_parallax_when_it_moves_in_a_render_only_frame() {
     let entity = app.world.spawn();
     app.world
         .add_component(entity, acacia_render2d::SpriteRenderer::new(sprite));
-    app.world.add_component(entity, GlobalTransform2D::default());
+    app.world.add_component(entity, WorldTransform2D::default());
     app.world.add_component(
         entity,
         acacia_render2d::ParallaxLayer {
@@ -427,7 +427,7 @@ fn a_camera2d_recomputes_parallax_when_it_moves_in_a_render_only_frame() {
     );
     app.run_frame(FrameExecution::UpdateAndRender);
     app.world
-        .get_component_mut::<GlobalTransform2D>(camera)
+        .get_component_mut::<WorldTransform2D>(camera)
         .unwrap()
         .position = Vec2::new(32.0, 0.0);
     app.run_frame(FrameExecution::RenderOnly);
@@ -458,7 +458,7 @@ fn sprite_preparation_skips_outputs_that_do_not_draw_the_sprite_feature() {
         let entity = app.world.spawn();
         app.world
             .add_component(entity, acacia_render2d::SpriteRenderer::new(sprite));
-        app.world.add_component(entity, GlobalTransform2D::default());
+        app.world.add_component(entity, WorldTransform2D::default());
         let id = acacia_core::AssetId::new();
         let mut renderers = acacia_render::CameraRenderers::default();
         if mode != "missing renderer" {

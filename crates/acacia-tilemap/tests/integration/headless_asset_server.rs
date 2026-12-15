@@ -10,7 +10,7 @@ use std::time::{Duration, Instant};
 use acacia_app::App;
 use acacia_core::AssetState;
 use acacia_core::{AssetId, BodyType, FilterMode};
-use acacia_ecs::transform2d::{GlobalTransform2D, LocalTransform2D};
+use acacia_ecs::transform2d::{Transform2D, WorldTransform2D};
 use acacia_loader::{AssetServer, Handle, MemoryProvider, TomlCatalog};
 use acacia_physics2d::Rigidbody2D;
 use acacia_render2d::{SpriteAlphaEncoding, StoredAtlasEntry, StoredTextureAtlas, TextureAtlas};
@@ -171,8 +171,8 @@ fn authored_tileset_dependency_chain_hydrates_and_generates_collision() {
     let entity = app.world.spawn();
     app.world
         .add_component(entity, Tilemap2D::empty(tileset, tile_data, one_cell, 0, 0));
-    app.world.add_component(entity, LocalTransform2D::default());
-    app.world.add_component(entity, GlobalTransform2D::default());
+    app.world.add_component(entity, Transform2D::default());
+    app.world.add_component(entity, WorldTransform2D::default());
     app.world.add_component(
         entity,
         Rigidbody2D {

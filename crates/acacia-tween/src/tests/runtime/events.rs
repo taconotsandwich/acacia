@@ -11,11 +11,11 @@ use std::{
 #[test]
 fn a_retirement_notification_does_not_join_an_in_flight_world_write() {
     use crate::TweenTarget;
-    use acacia_ecs::transform3d::LocalTransform3D;
+    use acacia_ecs::transform3d::Transform3D;
     let mut world = World::new();
-    world.register_component::<LocalTransform3D>("Transform");
+    world.register_component::<Transform3D>("Transform");
     let entity = world.spawn();
-    world.add_component(entity, LocalTransform3D::identity());
+    world.add_component(entity, Transform3D::identity());
     let handle = TweenClip::to(
         TweenTarget::local_position_3d(entity).unwrap(),
         glam::Vec3::ONE,
@@ -43,12 +43,12 @@ fn a_retirement_notification_does_not_join_an_in_flight_world_write() {
                 Poll::Ready(terminal.result)
             );
             assert_eq!(
-                world.get_component::<LocalTransform3D>(entity).unwrap().position,
+                world.get_component::<Transform3D>(entity).unwrap().position,
                 glam::Vec3::ZERO
             );
             assert!(playback.evaluate(world, &mut runtime.outputs, 1., false).unwrap());
             assert_eq!(
-                world.get_component::<LocalTransform3D>(entity).unwrap().position,
+                world.get_component::<Transform3D>(entity).unwrap().position,
                 glam::Vec3::ONE
             );
             assert_eq!(lease.snapshot(), terminal);

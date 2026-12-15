@@ -26,14 +26,14 @@ fn make_camera(priority: i32) -> Camera3D {
 fn camera_world() -> World {
     let mut world = World::new();
     world.register_component::<Camera3D>("Camera3D");
-    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    world.register_component::<WorldTransform3D>("WorldTransform3D");
     world
 }
 
 fn spawn_camera(world: &mut World, camera: Camera3D) -> Entity {
     let entity = world.spawn();
     world.add_component(entity, camera);
-    world.add_component(entity, GlobalTransform3D::identity());
+    world.add_component(entity, WorldTransform3D::identity());
     entity
 }
 

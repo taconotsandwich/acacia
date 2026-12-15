@@ -13,8 +13,8 @@ mod transformless_parent_read_through_tests_2d {
     use acacia_ecs::world::World;
     use glam::Vec2;
 
-    fn at(x: f32, y: f32) -> LocalTransform2D {
-        LocalTransform2D {
+    fn at(x: f32, y: f32) -> Transform2D {
+        Transform2D {
             position: Vec2::new(x, y),
             rotation: 0.0,
             scale: Vec2::ONE,
@@ -29,18 +29,18 @@ mod transformless_parent_read_through_tests_2d {
         let _ = take_commands();
         end_script_overlay();
         let mut world = World::new();
-        world.register_component::<LocalTransform2D>("LocalTransform2D");
-        world.register_component::<GlobalTransform2D>("GlobalTransform2D");
+        world.register_component::<Transform2D>("Transform2D");
+        world.register_component::<WorldTransform2D>("WorldTransform2D");
         world.register_component::<Parent>("Parent");
         world.register_component::<Children>("Children");
         let top = world.spawn();
         world.add_component(top, at(10.0, 0.0));
-        world.add_component(top, GlobalTransform2D::identity());
+        world.add_component(top, WorldTransform2D::identity());
         let general = world.spawn();
         world.set_parent(general, top);
         let child = world.spawn();
         world.add_component(child, at(3.0, 4.0));
-        world.add_component(child, GlobalTransform2D::identity());
+        world.add_component(child, WorldTransform2D::identity());
         world.set_parent(child, general);
         world.propagate_transforms_2d();
 
@@ -48,14 +48,14 @@ mod transformless_parent_read_through_tests_2d {
             enter_deferred();
             begin_script_overlay();
             let moved = FfiVec2 { x: 50.0, y: 0.0 };
-            let status = acacia_entity_set_position_2d(FfiEntity::from(top), Some(&moved));
+            let status = acacia_transform2d_set_position(FfiEntity::from(top), Some(&moved));
             assert_eq!(status, StatusCode::Ok);
             let mut read = FfiVec2 {
                 x: f32::NAN,
                 y: f32::NAN,
             };
             let status =
-                acacia_entity_get_global_position_2d(FfiEntity::from(child), Out::from(&mut read));
+                acacia_transform2d_get_world_position(FfiEntity::from(child), Out::from(&mut read));
             end_script_overlay();
             exit_deferred();
             let _ = take_commands();

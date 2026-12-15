@@ -7,9 +7,9 @@ pub(super) use acacia_ecs::World;
 pub(super) use acacia_ecs::hierarchy::{Children, Parent};
 pub(super) use acacia_ecs::tags::Name;
 #[cfg(feature = "dimension-2d")]
-pub(super) use acacia_ecs::transform2d::LocalTransform2D;
+pub(super) use acacia_ecs::transform2d::Transform2D;
 #[cfg(feature = "dimension-3d")]
-pub(super) use acacia_ecs::transform3d::LocalTransform3D;
+pub(super) use acacia_ecs::transform3d::Transform3D;
 #[cfg(feature = "managed-scripting")]
 pub(super) use acacia_script_fields::field_map::{
     AggregateLeaf, DYNAMIC_TAG_AGGREGATE, DynamicFieldEntry, DynamicFieldKind, FieldBlobEntry, FieldMapResource,
@@ -113,13 +113,9 @@ pub(crate) fn save_node_with_root_policy(
         // a 3D node only `transform_3d` (even at identity). Refuse to serialize an
         // entity whose marker and component set disagree.
         #[cfg(feature = "dimension-2d")]
-        let lt2d = world
-            .get_component::<LocalTransform2D>(entity)
-            .map(|transform| *transform);
+        let lt2d = world.get_component::<Transform2D>(entity).map(|transform| *transform);
         #[cfg(feature = "dimension-3d")]
-        let lt3d = world
-            .get_component::<LocalTransform3D>(entity)
-            .map(|transform| *transform);
+        let lt3d = world.get_component::<Transform3D>(entity).map(|transform| *transform);
         let dimension = node_dimension(world, entity).ok_or_else(|| missing_dimension_marker_error(uuid, &name))?;
         #[cfg(feature = "dimension-3d")]
         let mut transform_3d_data: Option<TransformData3D> = None;
@@ -151,7 +147,7 @@ pub(crate) fn save_node_with_root_policy(
                         return Err(marker_component_mismatch(
                             uuid,
                             &name,
-                            "is marked 2D but has no LocalTransform2D component",
+                            "is marked 2D but has no Transform2D component",
                         ));
                     };
                     #[cfg(feature = "dimension-3d")]
@@ -159,7 +155,7 @@ pub(crate) fn save_node_with_root_policy(
                         return Err(marker_component_mismatch(
                             uuid,
                             &name,
-                            "is marked 2D but also carries a LocalTransform3D component",
+                            "is marked 2D but also carries a Transform3D component",
                         ));
                     }
                     transform_2d_data = Some(TransformData2D {
@@ -182,7 +178,7 @@ pub(crate) fn save_node_with_root_policy(
                         return Err(marker_component_mismatch(
                             uuid,
                             &name,
-                            "is marked 3D but has no LocalTransform3D component",
+                            "is marked 3D but has no Transform3D component",
                         ));
                     };
                     #[cfg(feature = "dimension-2d")]
@@ -190,7 +186,7 @@ pub(crate) fn save_node_with_root_policy(
                         return Err(marker_component_mismatch(
                             uuid,
                             &name,
-                            "is marked 3D but also carries a LocalTransform2D component",
+                            "is marked 3D but also carries a Transform2D component",
                         ));
                     }
                     transform_3d_data = Some(TransformData3D {
@@ -220,12 +216,12 @@ pub(crate) fn save_node_with_root_policy(
 
         let mut components = acacia_binary::Table::new();
         for descriptor in registry.descriptors() {
-            // LocalTransform3D / LocalTransform2D are stored in the dedicated
+            // Transform3D / Transform2D are stored in the dedicated
             // `transform_3d` / `transform_2d` fields. Global transforms are
             // derived at runtime and should not be persisted.
             if matches!(
                 descriptor.name,
-                "LocalTransform3D" | "GlobalTransform3D" | "LocalTransform2D" | "GlobalTransform2D"
+                "Transform3D" | "WorldTransform3D" | "Transform2D" | "WorldTransform2D"
             ) {
                 continue;
             }

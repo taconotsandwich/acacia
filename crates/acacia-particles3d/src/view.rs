@@ -1,4 +1,4 @@
-use acacia_ecs::{GlobalTransform3D, world::World};
+use acacia_ecs::{WorldTransform3D, world::World};
 use acacia_render3d::{Camera3D, main_camera3d};
 use glam::Vec3;
 
@@ -14,7 +14,7 @@ pub(crate) fn register(world: &mut World) {
             output_rect: |_, native, _, _| Some(native),
             emitter_position: |world, entity| {
                 world
-                    .get_component::<GlobalTransform3D>(entity)
+                    .get_component::<WorldTransform3D>(entity)
                     .map_or(Vec3::ZERO, |transform| transform.position)
             },
             prepare_draw_order: |_| {},
@@ -51,7 +51,7 @@ fn camera(world: &World) -> VfxViewCamera {
     )
 }
 
-pub(crate) fn build_view_uniform(camera: &Camera3D, transform: &GlobalTransform3D) -> VfxViewUniform {
+pub(crate) fn build_view_uniform(camera: &Camera3D, transform: &WorldTransform3D) -> VfxViewUniform {
     let vp = camera.projection_matrix() * camera.view_matrix(transform);
     let right = (transform.rotation * Vec3::X).normalize_or_zero();
     let up = (transform.rotation * Vec3::Y).normalize_or_zero();

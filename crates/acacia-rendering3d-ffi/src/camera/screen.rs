@@ -10,7 +10,7 @@ use acacia_scripting_core::{FfiEntity, FfiVec3, StatusCode, report};
 /// ray stays correct under a reversed depth range.
 fn pixel_ray(
     cam: &acacia_render3d::Camera3D,
-    gt: &acacia_ecs::GlobalTransform3D,
+    gt: &acacia_ecs::WorldTransform3D,
     screen_x: f32,
     screen_y: f32,
     viewport_w: f32,
@@ -78,10 +78,10 @@ pub extern "C" fn acacia_camera3d_world_to_screen(
                 return StatusCode::ComponentNotFound;
             }
         };
-        let gt = match world.get_component::<acacia_ecs::GlobalTransform3D>(e) {
+        let gt = match world.get_component::<acacia_ecs::WorldTransform3D>(e) {
             Some(t) => *t,
             None => {
-                set_last_error("entity has no GlobalTransform3D");
+                set_last_error("entity has no WorldTransform3D");
                 return StatusCode::ComponentNotFound;
             }
         };
@@ -153,10 +153,10 @@ pub extern "C" fn acacia_camera3d_screen_to_world(
                 return StatusCode::ComponentNotFound;
             }
         };
-        let gt = match world.get_component::<acacia_ecs::GlobalTransform3D>(e) {
+        let gt = match world.get_component::<acacia_ecs::WorldTransform3D>(e) {
             Some(t) => *t,
             None => {
-                set_last_error("entity has no GlobalTransform3D");
+                set_last_error("entity has no WorldTransform3D");
                 return StatusCode::ComponentNotFound;
             }
         };
@@ -224,10 +224,10 @@ pub extern "C" fn acacia_camera3d_screen_point_to_ray(
                 return StatusCode::ComponentNotFound;
             }
         };
-        let gt = match world.get_component::<acacia_ecs::GlobalTransform3D>(e) {
+        let gt = match world.get_component::<acacia_ecs::WorldTransform3D>(e) {
             Some(t) => *t,
             None => {
-                set_last_error("entity has no GlobalTransform3D");
+                set_last_error("entity has no WorldTransform3D");
                 return StatusCode::ComponentNotFound;
             }
         };

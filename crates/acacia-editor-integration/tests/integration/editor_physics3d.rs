@@ -3,7 +3,7 @@
 //! gave a body.
 
 use acacia_app::App;
-use acacia_ecs::LocalTransform3D;
+use acacia_ecs::Transform3D;
 use acacia_editor_play::{PlayError, PlayModeBackend};
 use acacia_editor_runtime::{
     ControlledClock, RuntimePlayBackend,
@@ -40,7 +40,7 @@ fn falling_body_world(start_y: f32) -> NodeFile {
     app.world.assign_id(entity);
     app.world.add_component(entity, Rigidbody3D::default());
     app.world.add_component(entity, Collider3D::sphere(0.5));
-    if let Some(transform) = app.world.get_component_mut::<LocalTransform3D>(entity) {
+    if let Some(transform) = app.world.get_component_mut::<Transform3D>(entity) {
         transform.position.y = start_y;
     }
     save_world_node(&app.world, Uuid::new_v4(), "FallingWorld", &[entity]).expect("world should serialize")

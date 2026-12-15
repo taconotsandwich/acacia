@@ -50,7 +50,7 @@ fn moving_while_disabled_is_not_distance_travelled() {
 
     world.set_component_enabled::<CpuParticleSystem3D>(entity, false);
     *world
-        .get_component_mut::<GlobalTransform3D>(entity)
+        .get_component_mut::<WorldTransform3D>(entity)
         .expect("transform") = transform_3d(Vec3::new(50.0, 0.0, 0.0));
     run_simulate_3d(&mut world);
     world.set_component_enabled::<CpuParticleSystem3D>(entity, true);

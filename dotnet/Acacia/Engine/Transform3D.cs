@@ -83,7 +83,7 @@ public sealed partial class Transform3D : Component3D
         unsafe
         {
             FfiTransform3D t;
-            var status = NativeMethods.acacia_entity_get_global_transform_3d(_entity, (IntPtr)(&t));
+            var status = NativeMethods.acacia_transform3d_get_world(_entity, (IntPtr)(&t));
             ThrowIfFailed(status, "Failed to read world transform");
             TransformFrameCache.StoreWorld3D(_entity, t);
             return FromFfiTransform(t);
@@ -100,7 +100,7 @@ public sealed partial class Transform3D : Component3D
         unsafe
         {
             FfiTransform3D t;
-            var status = NativeMethods.acacia_entity_get_transform_3d(_entity, (IntPtr)(&t));
+            var status = NativeMethods.acacia_transform3d_get(_entity, (IntPtr)(&t));
             ThrowIfFailed(status, "Failed to read local transform");
             TransformFrameCache.StoreLocal3D(_entity, t);
             return FromFfiTransform(t);
@@ -120,7 +120,7 @@ public sealed partial class Transform3D : Component3D
             if (TransformFrameCache.TryQueueLocal3D(_entity, t))
                 return;
 
-            var status = NativeMethods.acacia_entity_set_transform_3d(_entity, (IntPtr)(&t));
+            var status = NativeMethods.acacia_transform3d_set(_entity, (IntPtr)(&t));
             ThrowIfFailed(status, "Failed to write local transform");
         }
     }
@@ -140,7 +140,7 @@ public sealed partial class Transform3D : Component3D
         unsafe
         {
             var transform = ToFfiTransform(position, rotation, scale);
-            var status = NativeMethods.acacia_entity_teleport_transform_3d(_entity, (IntPtr)(&transform));
+            var status = NativeMethods.acacia_transform3d_teleport(_entity, (IntPtr)(&transform));
             ThrowIfFailed(status, "Failed to teleport local transform");
             TransformFrameCache.RecordTeleport3D(_entity, transform);
         }
@@ -170,7 +170,7 @@ public sealed partial class Transform3D : Component3D
                 fixed (Vec3* positionPtr = ffiPositions)
                 fixed (StatusCode* statusPtr = statuses)
                 {
-                    var status = NativeMethods.acacia_entity_get_position_3d_batch(
+                    var status = NativeMethods.acacia_transform3d_get_position_batch(
                         (IntPtr)entityPtr,
                         (IntPtr)positionPtr,
                         (IntPtr)statusPtr,
@@ -215,7 +215,7 @@ public sealed partial class Transform3D : Component3D
                 fixed (Vec3* positionPtr = ffiPositions)
                 fixed (StatusCode* statusPtr = statuses)
                 {
-                    var status = NativeMethods.acacia_entity_set_position_3d_batch(
+                    var status = NativeMethods.acacia_transform3d_set_position_batch(
                         (IntPtr)entityPtr,
                         (IntPtr)positionPtr,
                         (IntPtr)statusPtr,
@@ -256,7 +256,7 @@ public sealed partial class Transform3D : Component3D
                 fixed (Vec3* positionPtr = ffiPositions)
                 fixed (StatusCode* statusPtr = statuses)
                 {
-                    var status = NativeMethods.acacia_entity_get_global_position_3d_batch(
+                    var status = NativeMethods.acacia_transform3d_get_world_position_batch(
                         (IntPtr)entityPtr,
                         (IntPtr)positionPtr,
                         (IntPtr)statusPtr,
@@ -302,7 +302,7 @@ public sealed partial class Transform3D : Component3D
                 fixed (Quat* rotationPtr = ffiRotations)
                 fixed (StatusCode* statusPtr = statuses)
                 {
-                    var status = NativeMethods.acacia_entity_get_global_rotation_3d_batch(
+                    var status = NativeMethods.acacia_transform3d_get_world_rotation_batch(
                         (IntPtr)entityPtr,
                         (IntPtr)rotationPtr,
                         (IntPtr)statusPtr,
@@ -352,7 +352,7 @@ public sealed partial class Transform3D : Component3D
                 fixed (FfiTransform3D* transformPtr = ffiTransforms)
                 fixed (StatusCode* statusPtr = statuses)
                 {
-                    var status = NativeMethods.acacia_entity_set_transform_3d_batch(
+                    var status = NativeMethods.acacia_transform3d_set_batch(
                         (IntPtr)entityPtr,
                         (IntPtr)transformPtr,
                         (IntPtr)statusPtr,

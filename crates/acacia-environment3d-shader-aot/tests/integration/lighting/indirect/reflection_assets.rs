@@ -1,7 +1,7 @@
 use crate::lighting::direct::scene::LitScene;
 use acacia_asset::encode_asset_group;
 use acacia_core::{Asset, AssetId, PackCompression};
-use acacia_ecs::{Entity, GlobalTransform3D};
+use acacia_ecs::{Entity, WorldTransform3D};
 use acacia_light3d::{ReflectionProbe, ReflectionProbeData};
 use acacia_loader::binary_catalog::{BinaryCatalog, generate_catalog};
 use acacia_loader::catalog::{CatalogEntry, GroupDescriptor, GroupId};
@@ -67,7 +67,7 @@ pub(super) fn packed_probes(
         .into_iter()
         .zip(handles)
         .map(|(node, handle)| {
-            let entity = scene.spawn(ReflectionProbe::default(), GlobalTransform3D::default());
+            let entity = scene.spawn(ReflectionProbe::default(), WorldTransform3D::default());
             scene.world_mut().add_component(
                 entity,
                 NodeInstanceSource {

@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 
 use acacia_core::AssetId;
-use acacia_ecs::{Active, Entity, GlobalTransform3D, World};
+use acacia_ecs::{Active, Entity, World, WorldTransform3D};
 use acacia_light3d::{
     DirectionalLight3D, DiscLight, PointLight3D, ProbeVolume, RectLight, SpotLight3D, luminous_intensity,
 };
@@ -219,8 +219,8 @@ pub(super) fn instances<T: 'static, V>(world: &World, read: impl Fn(&T) -> V) ->
     found
 }
 
-pub(super) fn global(world: &World, entity: Entity) -> GlobalTransform3D {
+pub(super) fn global(world: &World, entity: Entity) -> WorldTransform3D {
     world
-        .get_component::<GlobalTransform3D>(entity)
-        .map_or_else(GlobalTransform3D::identity, |transform| *transform)
+        .get_component::<WorldTransform3D>(entity)
+        .map_or_else(WorldTransform3D::identity, |transform| *transform)
 }

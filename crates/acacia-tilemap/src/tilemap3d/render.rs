@@ -12,7 +12,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Arc;
 
 use acacia_core::{Aabb3D, AssetState, Entity};
-use acacia_ecs::transform3d::GlobalTransform3D;
+use acacia_ecs::transform3d::WorldTransform3D;
 use acacia_ecs::world::World;
 use acacia_ecs::{Active, Resource, With};
 use acacia_loader::AssetServer;
@@ -146,7 +146,7 @@ fn update_tilemap(world: &World, entity: Entity, state: &mut TilemapBatches, cha
         return;
     };
     let transform = world
-        .get_component::<GlobalTransform3D>(entity)
+        .get_component::<WorldTransform3D>(entity)
         .map(|transform| *transform)
         .unwrap_or_default();
     let placement = Placement {

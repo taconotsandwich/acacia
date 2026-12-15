@@ -1,8 +1,8 @@
 use acacia_core::AssetState;
 use acacia_core::Entity;
 use acacia_ecs::Active;
-use acacia_ecs::GlobalTransform3D;
 use acacia_ecs::RenderLayers;
+use acacia_ecs::WorldTransform3D;
 use acacia_ecs::system::param::{Query, Res, ResMut};
 use acacia_loader::AssetServer;
 
@@ -53,7 +53,7 @@ type CullRenderableQuery<'w> = Query<
     'w,
     (
         Entity,
-        &'static GlobalTransform3D,
+        &'static WorldTransform3D,
         &'static MeshFilter3D,
         Option<&'static RenderLayers>,
         Option<&'static crate::SkinnedMeshRenderer3D>,
@@ -65,7 +65,7 @@ type CullBillboardQuery<'w> = Query<
     'w,
     (
         Entity,
-        &'static GlobalTransform3D,
+        &'static WorldTransform3D,
         &'static BillboardRenderer,
         Option<&'static RenderLayers>,
     ),
@@ -79,7 +79,7 @@ type CullBillboardQuery<'w> = Query<
 /// each renderable entity's bounding sphere against the frustum. Results are
 /// written to the `VisibilityBitset3D` resource -- one bit per entity index.
 pub fn frustum_cull_system(
-    cameras: Query<'_, (Entity, &Camera3D, &GlobalTransform3D), Active>,
+    cameras: Query<'_, (Entity, &Camera3D, &WorldTransform3D), Active>,
     exclusive: Option<Res<'_, ExclusiveCamera3D>>,
     renderables: CullRenderableQuery<'_>,
     billboards: CullBillboardQuery<'_>,

@@ -42,7 +42,7 @@ fn writes_viewport_for_active_camera() {
 
     let mut world = World::new();
     world.register_component::<Camera2D>("Camera2D");
-    world.register_component::<GlobalTransform2D>("GlobalTransform2D");
+    world.register_component::<WorldTransform2D>("WorldTransform2D");
     world.insert_resource(LightViewport2D::default());
     world.insert_resource(LightActive2D);
     world.insert_resource(ScreenSize {
@@ -59,7 +59,7 @@ fn writes_viewport_for_active_camera() {
     world.add_component(entity, Camera2D::default());
     world.add_component(
         entity,
-        GlobalTransform2D {
+        WorldTransform2D {
             position: Vec2::ZERO,
             ..Default::default()
         },
@@ -90,7 +90,7 @@ fn cam_uniform_matches_cam_position() {
 
     let mut world = World::new();
     world.register_component::<Camera2D>("Camera2D");
-    world.register_component::<GlobalTransform2D>("GlobalTransform2D");
+    world.register_component::<WorldTransform2D>("WorldTransform2D");
     world.insert_resource(LightViewport2D::default());
     world.insert_resource(LightActive2D);
     world.insert_resource(ScreenSize {
@@ -103,7 +103,7 @@ fn cam_uniform_matches_cam_position() {
     world.add_component(entity, Camera2D::default());
     world.add_component(
         entity,
-        GlobalTransform2D {
+        WorldTransform2D {
             position: Vec2::new(10.0, 20.0),
             ..Default::default()
         },
@@ -122,7 +122,7 @@ fn lighting_reconstructs_world_positions_over_the_target_or_the_cameras_viewport
     use glam::Vec2;
     let mut world = World::new();
     world.register_component::<Camera2D>("Camera2D");
-    world.register_component::<GlobalTransform2D>("GlobalTransform2D");
+    world.register_component::<WorldTransform2D>("WorldTransform2D");
     world.insert_resource(LightViewport2D::default());
     world.insert_resource(LightActive2D);
     let screen = ScreenSize {
@@ -140,7 +140,7 @@ fn lighting_reconstructs_world_positions_over_the_target_or_the_cameras_viewport
     world.add_component(entity, camera);
     world.add_component(
         entity,
-        GlobalTransform2D {
+        WorldTransform2D {
             position,
             ..Default::default()
         },
@@ -177,7 +177,7 @@ fn a_camera_with_a_target_texture_lights_the_targets_extent() {
 
     let mut world = World::new();
     world.register_component::<Camera2D>("Camera2D");
-    world.register_component::<GlobalTransform2D>("GlobalTransform2D");
+    world.register_component::<WorldTransform2D>("WorldTransform2D");
     world.insert_resource(LightViewport2D::default());
     world.insert_resource(LightActive2D);
     world.insert_resource(ScreenSize {
@@ -202,7 +202,7 @@ fn a_camera_with_a_target_texture_lights_the_targets_extent() {
     );
     world.add_component(
         entity,
-        GlobalTransform2D {
+        WorldTransform2D {
             position: Vec2::ZERO,
             ..Default::default()
         },
@@ -228,7 +228,7 @@ fn follows_the_exclusive_camera() {
 
     let mut world = World::new();
     world.register_component::<Camera2D>("Camera2D");
-    world.register_component::<GlobalTransform2D>("GlobalTransform2D");
+    world.register_component::<WorldTransform2D>("WorldTransform2D");
     world.insert_resource(LightViewport2D::default());
     world.insert_resource(LightActive2D);
     world.insert_resource(ScreenSize {
@@ -247,7 +247,7 @@ fn follows_the_exclusive_camera() {
         );
         world.add_component(
             entity,
-            GlobalTransform2D {
+            WorldTransform2D {
                 position: Vec2::new(x, 0.0),
                 ..Default::default()
             },
@@ -270,7 +270,7 @@ fn output_preparation_uses_the_camera_being_rendered() {
     use glam::Vec2;
     let mut world = World::new();
     world.register_component::<Camera2D>("Camera2D");
-    world.register_component::<GlobalTransform2D>("GlobalTransform2D");
+    world.register_component::<WorldTransform2D>("WorldTransform2D");
     world.insert_resource(LightActive2D);
     world.insert_resource(LightViewport2D::default());
     world.insert_resource(ScreenSize { width: 64, height: 64 });
@@ -287,7 +287,7 @@ fn output_preparation_uses_the_camera_being_rendered() {
         );
         world.add_component(
             entity,
-            GlobalTransform2D {
+            WorldTransform2D {
                 position: Vec2::new(x, 0.0),
                 ..Default::default()
             },

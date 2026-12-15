@@ -73,7 +73,7 @@ fn time_with_delta(delta_secs: f32) -> Time {
 fn world_2d(effect_id: AssetId, effect: &ParticleEffect, screen: Option<ScreenSize>) -> World {
     let mut world = World::new();
     world.register_component::<CpuParticleSystem2D>("CpuParticleSystem2D");
-    world.register_component::<GlobalTransform2D>("GlobalTransform2D");
+    world.register_component::<WorldTransform2D>("WorldTransform2D");
     world.register_component::<Camera2D>("Camera2D");
     world.register_event::<ParticleDeathEvent2D>();
     world.register_event::<ParticleCollisionEvent2D>();
@@ -95,10 +95,10 @@ fn screen_800x600() -> ScreenSize {
     }
 }
 
-fn transform_2d(position: Vec2) -> GlobalTransform2D {
-    GlobalTransform2D {
+fn transform_2d(position: Vec2) -> WorldTransform2D {
+    WorldTransform2D {
         position,
-        ..GlobalTransform2D::identity()
+        ..WorldTransform2D::identity()
     }
 }
 

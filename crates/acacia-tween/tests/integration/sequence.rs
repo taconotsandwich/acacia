@@ -1,6 +1,6 @@
 use super::outcomes::reported_outcome;
 use acacia_core::Entity;
-use acacia_ecs::{World, transform3d::LocalTransform3D};
+use acacia_ecs::{World, transform3d::Transform3D};
 use acacia_tween::{
     TweenClip, TweenClock, TweenOutcome, TweenSequence, TweenSettings, TweenTarget, TweenUpdatePhase, runtime,
 };
@@ -8,11 +8,11 @@ use glam::Vec3;
 
 fn setup() -> (World, Entity, Entity) {
     let mut world = World::new();
-    world.register_component::<LocalTransform3D>("LocalTransform3D");
+    world.register_component::<Transform3D>("Transform3D");
     let a = world.spawn();
     let b = world.spawn();
-    world.add_component(a, LocalTransform3D::identity());
-    world.add_component(b, LocalTransform3D::identity());
+    world.add_component(a, Transform3D::identity());
+    world.add_component(b, Transform3D::identity());
     (world, a, b)
 }
 fn movement(entity: Entity, x: f32) -> TweenClip {
@@ -25,7 +25,7 @@ fn movement(entity: Entity, x: f32) -> TweenClip {
     .unwrap()
 }
 fn x(world: &World, entity: Entity) -> f32 {
-    world.get_component::<LocalTransform3D>(entity).unwrap().position.x
+    world.get_component::<Transform3D>(entity).unwrap().position.x
 }
 fn tick(world: &mut World, delta: f64) {
     runtime::advance(world, delta, TweenClock::GAME, TweenUpdatePhase::Update).unwrap();

@@ -1,7 +1,7 @@
 use super::creation::{asset_files, node_ids};
 use super::*;
 use acacia_core::Entity;
-use acacia_ecs::{GlobalTransform3D, World};
+use acacia_ecs::{World, WorldTransform3D};
 use acacia_editor_host::model_meshes::{ModelMesh, ModelMeshReader};
 use acacia_render3d::{MeshFilter3D, MeshRenderer3D};
 use acacia_tilemap::tilemap3d::{StoredTileCollisionKind3D, StoredTileset3D};
@@ -26,7 +26,7 @@ fn read_model_mesh(world: &World, entity: Entity) -> Result<Option<ModelMesh>, &
         return Ok(None);
     };
     let renderer = world.get::<MeshRenderer3D>(entity).ok_or("has no material renderer")?;
-    let transform = world.get::<GlobalTransform3D>(entity).ok_or("has no 3D transform")?;
+    let transform = world.get::<WorldTransform3D>(entity).ok_or("has no 3D transform")?;
     Ok(Some(ModelMesh {
         mesh: filter.mesh.id(),
         material: renderer.material.0,

@@ -3,7 +3,7 @@ use glam::Vec3;
 
 use super::*;
 
-fn rebuild_line(points: &[Vec3], transform: Option<&GlobalTransform3D>) -> LineRendererData {
+fn rebuild_line(points: &[Vec3], transform: Option<&WorldTransform3D>) -> LineRendererData {
     let mut line = LineRendererData::default();
     line.set_positions(points);
     line.rebuild_ribbon(transform);
@@ -69,19 +69,19 @@ fn collect_draws_skips_disabled_lines() {
 fn collect_draws_sorts_back_to_front() {
     let mut world = World::new();
     world.register_component::<LineRendererData>("LineRenderer3D");
-    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    world.register_component::<WorldTransform3D>("WorldTransform3D");
     world.register_component::<acacia_render3d::Camera3D>("Camera3D");
     world.insert_resource(LineDrawLists::new());
 
     let camera = world.spawn();
     world.add_component(camera, acacia_render3d::Camera3D::default());
-    world.add_component(camera, GlobalTransform3D::default());
+    world.add_component(camera, WorldTransform3D::default());
 
     let near = world.spawn();
     world.add_component(near, rebuild_line(&[Vec3::ZERO, Vec3::X], None));
     world.add_component(
         near,
-        GlobalTransform3D {
+        WorldTransform3D {
             position: Vec3::new(0.0, 0.0, 1.0),
             ..Default::default()
         },
@@ -91,7 +91,7 @@ fn collect_draws_sorts_back_to_front() {
     world.add_component(far, rebuild_line(&[Vec3::ZERO, Vec3::X], None));
     world.add_component(
         far,
-        GlobalTransform3D {
+        WorldTransform3D {
             position: Vec3::new(0.0, 0.0, 5.0),
             ..Default::default()
         },
@@ -108,12 +108,12 @@ fn collect_draws_sorts_back_to_front() {
     // Without a transform, sorting falls back to the ribbon's own center.
     let mut world_no_transform = World::new();
     world_no_transform.register_component::<LineRendererData>("LineRenderer3D");
-    world_no_transform.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    world_no_transform.register_component::<WorldTransform3D>("WorldTransform3D");
     world_no_transform.register_component::<acacia_render3d::Camera3D>("Camera3D");
     world_no_transform.insert_resource(LineDrawLists::new());
     let cam = world_no_transform.spawn();
     world_no_transform.add_component(cam, acacia_render3d::Camera3D::default());
-    world_no_transform.add_component(cam, GlobalTransform3D::default());
+    world_no_transform.add_component(cam, WorldTransform3D::default());
     let near_world_space = world_no_transform.spawn();
     world_no_transform.add_component(
         near_world_space,

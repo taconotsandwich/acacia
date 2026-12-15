@@ -5,7 +5,7 @@ use std::f32::consts::PI;
 
 use acacia_app::App;
 use acacia_core::AssetId;
-use acacia_ecs::{Entity, GlobalTransform3D};
+use acacia_ecs::{Entity, WorldTransform3D};
 use acacia_gpu::GpuDevice;
 use acacia_material::{MaterialStore, UnlitMaterial};
 use acacia_mesh::primitives::cube_mesh;
@@ -27,7 +27,7 @@ pub(crate) fn look_orthographically(app: &mut App, camera3d: Entity) {
         near: 0.1,
         far: 1000.0,
     };
-    *app.world.get_component_mut::<GlobalTransform3D>(camera3d).unwrap() = GlobalTransform3D {
+    *app.world.get_component_mut::<WorldTransform3D>(camera3d).unwrap() = WorldTransform3D {
         position: Vec3::new(0.0, 0.0, 111.0),
         rotation: Quat::from_rotation_y(PI),
         scale: Vec3::ONE,
@@ -75,7 +75,7 @@ fn spawn_blue_quad(app: &mut App) {
     let top = side / 2.0 - EDGE.y;
     app.world.add_component(
         quad,
-        GlobalTransform3D {
+        WorldTransform3D {
             position: Vec3::new(left + side / 2.0, top - side / 2.0, 10.0),
             rotation: Quat::IDENTITY,
             scale: Vec3::new(side, side, 1.0),

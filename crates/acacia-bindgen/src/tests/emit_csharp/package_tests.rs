@@ -215,7 +215,7 @@ fn native_methods_are_package_guarded() {
             returns = "StatusCode"
 
             [[functions]]
-            name = "acacia_entity_get_transform_3d"
+            name = "acacia_transform3d_get"
             returns = "StatusCode"
             params = [
                 { name = "entity", type = "Entity" },
@@ -249,9 +249,9 @@ fn native_methods_are_package_guarded() {
     assert!(content.contains(
             "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW\n    [LibraryImport(BindgenLibName, EntryPoint = \"acacia_window_width\")]"
         ));
-    assert!(content.contains("internal static StatusCode acacia_entity_get_transform_3d("));
+    assert!(content.contains("internal static StatusCode acacia_transform3d_get("));
     assert!(!content.contains(
-            "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D\n    [LibraryImport(BindgenLibName, EntryPoint = \"acacia_entity_get_transform_3d\")]"
+            "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D\n    [LibraryImport(BindgenLibName, EntryPoint = \"acacia_transform3d_get\")]"
         ));
     assert!(content.contains(
             "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D\n    [LibraryImport(BindgenLibName, EntryPoint = \"acacia_particle_system2d_get\")]"

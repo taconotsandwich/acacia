@@ -39,7 +39,7 @@ fn canvas2d_rect_paints_all_four_corners_with_non_zero_view_min() {
     let renderer = ViewportRenderer::new_without_gpu(32, 32);
     let mut marks = OverlayMarks::new(32, 32);
     let view_rect = acacia_core::Aabb2D::new(Vec2::new(2.0, 2.0), Vec2::new(10.0, 10.0));
-    let transform = acacia_ecs::GlobalTransform2D {
+    let transform = acacia_ecs::WorldTransform2D {
         position: Vec2::new(6.0, 6.0),
         rotation: 0.0,
         scale: Vec2::ONE,
@@ -59,7 +59,7 @@ fn canvas2d_rect_rotates_corners_using_cosine_on_y() {
     let renderer = ViewportRenderer::new_without_gpu(64, 64);
     let mut marks = OverlayMarks::new(64, 64);
     let view_rect = acacia_core::Aabb2D::new(Vec2::splat(-8.0), Vec2::splat(8.0));
-    let transform = acacia_ecs::GlobalTransform2D {
+    let transform = acacia_ecs::WorldTransform2D {
         position: Vec2::ZERO,
         rotation: std::f32::consts::FRAC_PI_3,
         scale: Vec2::ONE,
@@ -304,7 +304,7 @@ fn world_view_guides_2d_picking_bounds_and_trait_delegates() {
     let node_entity = renderer.app.world.spawn();
     renderer.app.world.add_component(
         node_entity,
-        LocalTransform2D {
+        Transform2D {
             position: Vec2::new(4.0, 6.0),
             rotation: 0.0,
             scale: Vec2::ONE,

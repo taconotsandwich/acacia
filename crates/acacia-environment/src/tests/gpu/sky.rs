@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use acacia_app::App;
 use acacia_core::{AssetId, Entity};
-use acacia_ecs::GlobalTransform3D;
+use acacia_ecs::WorldTransform3D;
 use acacia_gpu::{BindGroupStore, BufferStore, GpuDevice, TexturePool};
 use acacia_light3d::{AtmosphereLight, DirectionalLight3D};
 use acacia_material::{CameraUniformBuffer, CameraUniforms};
@@ -67,9 +67,9 @@ pub(super) fn add_view(app: &mut App, gpu: &GpuDevice) {
 fn aim(app: &mut App, gpu: &GpuDevice, camera: Entity, position: Vec3, forward: Vec3) -> DMat4 {
     app.world.insert(
         camera,
-        GlobalTransform3D {
+        WorldTransform3D {
             position,
-            ..GlobalTransform3D::identity()
+            ..WorldTransform3D::identity()
         },
     );
     let (near, far) = (0.1, 1000.0);
@@ -389,7 +389,7 @@ pub(super) fn check_physical_sky(gpu: &GpuDevice) {
     // From 20 km at sunset, a moon beside the table's longitude seam at -x.
     let sun_towards = towards(-3.0, 30.0);
     app.world
-        .get_component_mut::<GlobalTransform3D>(primary)
+        .get_component_mut::<WorldTransform3D>(primary)
         .expect("the sun's transform")
         .rotation = Quat::from_rotation_arc(Vec3::Z, -sun_towards);
     spawn_light(

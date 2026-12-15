@@ -7,7 +7,7 @@ macro_rules! world_view_visibility {
     ($test_visibility:vis) => {
 use acacia_core::Entity;
 use acacia_ecs::IncludeInactive;
-use acacia_ecs::{GlobalTransform3D, LocalTransform3D};
+use acacia_ecs::{WorldTransform3D, Transform3D};
 
 use super::ViewportRenderer;
 use acacia_editor_host::viewport_contract::world_space_canvases;
@@ -26,12 +26,12 @@ impl ViewportRenderer {
         self.world_entities.iter().copied().any(|entity| {
             self.app
                 .world
-                .get_component::<GlobalTransform3D>(entity)
+                .get_component::<WorldTransform3D>(entity)
                 .is_some()
                 || self
                     .app
                     .world
-                    .get_component::<LocalTransform3D>(entity)
+                    .get_component::<Transform3D>(entity)
                     .is_some()
                 || self
                     .view_3d
@@ -54,12 +54,12 @@ impl ViewportRenderer {
         };
         self.app
             .world
-            .get_component::<GlobalTransform3D>(placement)
+            .get_component::<WorldTransform3D>(placement)
             .is_some()
             || self
                 .app
                 .world
-                .get_component::<LocalTransform3D>(placement)
+                .get_component::<Transform3D>(placement)
                 .is_some()
     }
 
@@ -67,9 +67,9 @@ impl ViewportRenderer {
     $test_visibility fn canvas_world_placement_transform_3d(
         &self,
         placement: Option<Entity>,
-    ) -> Option<acacia_ecs::Borrow<'_, GlobalTransform3D>> {
+    ) -> Option<acacia_ecs::Borrow<'_, WorldTransform3D>> {
         let placement = placement?;
-        self.app.world.get_component::<GlobalTransform3D>(placement)
+        self.app.world.get_component::<WorldTransform3D>(placement)
     }
 }
     };

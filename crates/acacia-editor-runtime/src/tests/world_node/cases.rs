@@ -104,18 +104,18 @@ fn live_apply_restores_a_failed_component_and_leaves_the_rest_of_the_node() {
     let entity = world.spawn();
     let node_id = world.assign_id(entity);
     world.register_component::<acacia_ecs::Disabled>("Disabled");
-    world.register_component::<LocalTransform3D>("LocalTransform3D");
-    world.register_component::<acacia_ecs::GlobalTransform3D>("GlobalTransform3D");
-    world.register_component::<LocalTransform2D>("LocalTransform2D");
-    world.register_component::<acacia_ecs::GlobalTransform2D>("GlobalTransform2D");
+    world.register_component::<Transform3D>("Transform3D");
+    world.register_component::<acacia_ecs::WorldTransform3D>("WorldTransform3D");
+    world.register_component::<Transform2D>("Transform2D");
+    world.register_component::<acacia_ecs::WorldTransform2D>("WorldTransform2D");
     world.register_component::<AtomicFirstComponent>("AtomicFirstComponent");
     world.register_component::<AtomicLateFailureComponent>("AtomicLateFailureComponent");
-    let original_3d = LocalTransform3D {
+    let original_3d = Transform3D {
         position: Vec3::new(1.0, 2.0, 3.0),
         rotation: Quat::from_rotation_y(0.25),
         scale: Vec3::splat(2.0),
     };
-    let original_2d = LocalTransform2D {
+    let original_2d = Transform2D {
         position: Vec2::new(4.0, 5.0),
         rotation: 0.5,
         scale: Vec2::splat(3.0),
@@ -155,8 +155,8 @@ fn live_apply_restores_a_failed_component_and_leaves_the_rest_of_the_node() {
 
     assert!(error.to_string().contains("injected late failure"));
     assert!(!world.is_active_in_hierarchy(entity));
-    assert_eq!(*world.get_component::<LocalTransform3D>(entity).unwrap(), original_3d);
-    assert_eq!(*world.get_component::<LocalTransform2D>(entity).unwrap(), original_2d);
+    assert_eq!(*world.get_component::<Transform3D>(entity).unwrap(), original_3d);
+    assert_eq!(*world.get_component::<Transform2D>(entity).unwrap(), original_2d);
     assert_eq!(
         *world.get_component::<AtomicFirstComponent>(entity).unwrap(),
         AtomicFirstComponent { value: 1 }

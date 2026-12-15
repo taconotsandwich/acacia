@@ -20,14 +20,14 @@ use std::collections::HashMap;
 use std::hint::black_box;
 
 #[cfg(feature = "dimension-2d")]
-use acacia_ecs::GlobalTransform2D;
+use acacia_ecs::WorldTransform2D;
 #[cfg(feature = "dimension-2d")]
 use acacia_zone::{PlacedZone2D, Zone2D, ZoneShape2D};
 #[cfg(feature = "dimension-2d")]
 use glam::Vec2;
 
 #[cfg(feature = "dimension-3d")]
-use acacia_ecs::GlobalTransform3D;
+use acacia_ecs::WorldTransform3D;
 #[cfg(all(feature = "dimension-2d", feature = "dimension-3d"))]
 use acacia_zone::PlacedZone3D;
 #[cfg(feature = "dimension-3d")]
@@ -204,7 +204,7 @@ fn normalized_send_scales_above_one_and_preserves_priority_occlusion() {
 
     let mut add_sphere = |radius: f32, priority: i32, send_value: AudioReverbSend| {
         let e = world.spawn();
-        world.add_component(e, GlobalTransform3D::default());
+        world.add_component(e, WorldTransform3D::default());
         world.add_component(
             e,
             Zone3D {
@@ -268,7 +268,7 @@ fn zone_weight_scales_its_send_inside_and_across_the_blend() {
     ZoneOverrides::register(&mut world);
     let bindings = world.resource::<AudioZoneBindings>().clone();
     let zone = world.spawn();
-    world.add_component(zone, GlobalTransform3D::default());
+    world.add_component(zone, WorldTransform3D::default());
     world.add_component(
         zone,
         Zone3D {
@@ -302,7 +302,7 @@ fn eligibility_filters_out_high_priority_zones_before_group_coverage() {
     let bindings = world.resource::<AudioZoneBindings>().clone();
 
     let e_masked = world.spawn();
-    world.add_component(e_masked, GlobalTransform3D::default());
+    world.add_component(e_masked, WorldTransform3D::default());
     world.add_component(
         e_masked,
         Zone3D {
@@ -316,7 +316,7 @@ fn eligibility_filters_out_high_priority_zones_before_group_coverage() {
     );
 
     let e_zero_weight = world.spawn();
-    world.add_component(e_zero_weight, GlobalTransform3D::default());
+    world.add_component(e_zero_weight, WorldTransform3D::default());
     world.add_component(
         e_zero_weight,
         Zone3D {
@@ -330,7 +330,7 @@ fn eligibility_filters_out_high_priority_zones_before_group_coverage() {
     );
 
     let e_low = world.spawn();
-    world.add_component(e_low, GlobalTransform3D::default());
+    world.add_component(e_low, WorldTransform3D::default());
     world.add_component(
         e_low,
         Zone3D {
@@ -370,7 +370,7 @@ fn rotated_boxes_listener_masks_and_disabled_zones_work() {
     let entity = world.spawn();
     world.add_component(
         entity,
-        GlobalTransform3D {
+        WorldTransform3D {
             position: Vec3::new(4.0, 0.0, 0.0),
             rotation: Quat::from_rotation_z(std::f32::consts::FRAC_PI_2),
             scale: Vec3::ONE,
@@ -434,7 +434,7 @@ fn more_than_64_regions_compile_and_rejects_9th_bus_empty_bus_or_unknown_bus() {
         let e = world.spawn();
         world.add_component(
             e,
-            GlobalTransform3D {
+            WorldTransform3D {
                 position: Vec3::new(i as f32 * 10.0, 0.0, 0.0),
                 ..Default::default()
             },
@@ -468,7 +468,7 @@ fn more_than_64_regions_compile_and_rejects_9th_bus_empty_bus_or_unknown_bus() {
     let mut entities = Vec::new();
     for bus in 0..8u32 {
         let e = world8.spawn();
-        world8.add_component(e, GlobalTransform3D::default());
+        world8.add_component(e, WorldTransform3D::default());
         world8.add_component(
             e,
             Zone3D {
@@ -490,7 +490,7 @@ fn more_than_64_regions_compile_and_rejects_9th_bus_empty_bus_or_unknown_bus() {
 
     world8.despawn(entities[0]);
     let e8 = world8.spawn();
-    world8.add_component(e8, GlobalTransform3D::default());
+    world8.add_component(e8, WorldTransform3D::default());
     world8.add_component(
         e8,
         Zone3D {
@@ -509,7 +509,7 @@ fn more_than_64_regions_compile_and_rejects_9th_bus_empty_bus_or_unknown_bus() {
     assert!(replacement.buses().contains(&Some(BusId(8))));
 
     let e9 = world8.spawn();
-    world8.add_component(e9, GlobalTransform3D::default());
+    world8.add_component(e9, WorldTransform3D::default());
     world8.add_component(
         e9,
         Zone3D {
@@ -527,7 +527,7 @@ fn more_than_64_regions_compile_and_rejects_9th_bus_empty_bus_or_unknown_bus() {
     ZoneOverrides::register(&mut empty_world);
     let empty_bindings = empty_world.resource::<AudioZoneBindings>().clone();
     let e_empty = empty_world.spawn();
-    empty_world.add_component(e_empty, GlobalTransform3D::default());
+    empty_world.add_component(e_empty, WorldTransform3D::default());
     empty_world.add_component(
         e_empty,
         Zone3D {
@@ -564,7 +564,7 @@ fn room_entity_evaluates_once_via_hard_membership_alongside_soft_zones() {
     };
 
     let e_hall = world.spawn();
-    world.add_component(e_hall, GlobalTransform3D::default());
+    world.add_component(e_hall, WorldTransform3D::default());
     world.add_component(
         e_hall,
         Zone3D {
@@ -578,7 +578,7 @@ fn room_entity_evaluates_once_via_hard_membership_alongside_soft_zones() {
     );
 
     let e_closet = world.spawn();
-    world.add_component(e_closet, GlobalTransform3D::default());
+    world.add_component(e_closet, WorldTransform3D::default());
     world.add_component(
         e_closet,
         Zone3D {
@@ -592,7 +592,7 @@ fn room_entity_evaluates_once_via_hard_membership_alongside_soft_zones() {
     );
 
     let e_soft = world.spawn();
-    world.add_component(e_soft, GlobalTransform3D::default());
+    world.add_component(e_soft, WorldTransform3D::default());
     world.add_component(
         e_soft,
         Zone3D {
@@ -655,7 +655,7 @@ fn polygon_stack_depth_and_zero_alloc_for_complex_2d_and_3d_shapes() {
     assert!(poly_geom.internal_traversal_depth() <= MAX_PARRY_STACK_DEPTH);
 
     let e_2d = world.spawn();
-    world.add_component(e_2d, GlobalTransform2D::default());
+    world.add_component(e_2d, WorldTransform2D::default());
     world.add_component(
         e_2d,
         Zone2D {

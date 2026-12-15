@@ -195,14 +195,14 @@ fn source_play_reads_deferred_spatial_defaults_and_current_transform_in_both_dim
         world.add_component(entity, AudioSource2D::default());
         world.add_component(
             entity,
-            acacia_ecs::GlobalTransform3D {
+            acacia_ecs::WorldTransform3D {
                 rotation: glam::Quat::from_rotation_y(std::f32::consts::FRAC_PI_2),
                 ..Default::default()
             },
         );
         world.add_component(
             entity,
-            acacia_ecs::GlobalTransform2D {
+            acacia_ecs::WorldTransform2D {
                 rotation: -std::f32::consts::FRAC_PI_2,
                 ..Default::default()
             },

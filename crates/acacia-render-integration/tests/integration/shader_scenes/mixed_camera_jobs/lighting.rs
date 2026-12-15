@@ -19,7 +19,7 @@ fn a_camera3d_output_does_not_build_the_camera2d_lighting_layer() {
                     ..Default::default()
                 },
             );
-            app.world.add_component(camera2d, GlobalTransform2D::default());
+            app.world.add_component(camera2d, WorldTransform2D::default());
         }
         let pixels = render(&mut app, &target, &gpu);
         app.world
@@ -66,7 +66,7 @@ fn a_lit_camera2d_overlay_keeps_the_camera3d_image_behind_it() {
     );
     app.world.add_component(
         camera,
-        GlobalTransform2D {
+        WorldTransform2D {
             position: Vec2::new(32.0, 0.0),
             ..Default::default()
         },
@@ -119,7 +119,7 @@ fn a_camera3d_lights_its_world_sprites_with_the_projects_2d_lights() {
                     );
                     app.world.add_component(
                         camera2d,
-                        GlobalTransform2D {
+                        WorldTransform2D {
                             position: Vec2::splat(1000.0),
                             ..Default::default()
                         },
@@ -136,7 +136,7 @@ fn a_camera3d_lights_its_world_sprites_with_the_projects_2d_lights() {
                             ..Default::default()
                         },
                     );
-                    app.world.add_component(light, GlobalTransform2D::default());
+                    app.world.add_component(light, WorldTransform2D::default());
                 } else {
                     app.world.add_component(
                         light,

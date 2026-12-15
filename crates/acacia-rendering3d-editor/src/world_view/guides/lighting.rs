@@ -2,7 +2,7 @@
 //! grids with their baked samples, and the active mesh's lightmap texel
 //! density.
 
-use acacia_ecs::{Active, Entity, GlobalTransform3D};
+use acacia_ecs::{Active, Entity, WorldTransform3D};
 use acacia_editor::theme::viewport::rgba_u8;
 use acacia_editor_host::world_view::extensions::WorldViewGuidePainter;
 use acacia_editor_host::world_view::geometry;
@@ -15,7 +15,7 @@ use super::GuideView;
 pub(super) fn draw_baked_lighting_guides(guide: &GuideView<'_>, painter: &mut dyn WorldViewGuidePainter) {
     let world = guide.world;
     let view = guide.view_proj;
-    world.query_each::<(&ReflectionProbe, &GlobalTransform3D, Entity), Active, ()>(|(probe, transform, entity)| {
+    world.query_each::<(&ReflectionProbe, &WorldTransform3D, Entity), Active, ()>(|(probe, transform, entity)| {
         let color = guide.color(entity);
         let center = transform.position + transform.rotation * probe.center;
         let mut segment = |from, to| painter.segment_3d(from, to, view, color);
@@ -38,7 +38,7 @@ pub(super) fn draw_baked_lighting_guides(guide: &GuideView<'_>, painter: &mut dy
             }
         }
     });
-    world.query_each::<(&ProbeVolume, &GlobalTransform3D, Entity), Active, ()>(|(volume, transform, entity)| {
+    world.query_each::<(&ProbeVolume, &WorldTransform3D, Entity), Active, ()>(|(volume, transform, entity)| {
         if !volume.is_valid() {
             return;
         }
@@ -126,7 +126,7 @@ fn draw_texel_density(guide: &GuideView<'_>, painter: &mut dyn WorldViewGuidePai
     let Some(mesh) = filter.mesh.get() else {
         return;
     };
-    let Some(transform) = world.get_component::<GlobalTransform3D>(entity) else {
+    let Some(transform) = world.get_component::<WorldTransform3D>(entity) else {
         return;
     };
     let matrix =

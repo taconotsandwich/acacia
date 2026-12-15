@@ -1,5 +1,5 @@
 use acacia_core::Entity;
-use acacia_ecs::{World, transform3d::LocalTransform3D};
+use acacia_ecs::{World, transform3d::Transform3D};
 use acacia_tween::{
     Ease, Tween, TweenClip, TweenClock, TweenError, TweenOutcome, TweenPlugin, TweenSettings, TweenTarget,
     TweenUpdatePhase, runtime,
@@ -9,12 +9,12 @@ use std::sync::{Arc, Mutex};
 
 fn entity(world: &mut World) -> Entity {
     let entity = world.spawn();
-    world.add_component(entity, LocalTransform3D::default());
+    world.add_component(entity, Transform3D::default());
     entity
 }
 
-fn pose(world: &World, entity: Entity) -> LocalTransform3D {
-    *world.get_component::<LocalTransform3D>(entity).unwrap()
+fn pose(world: &World, entity: Entity) -> Transform3D {
+    *world.get_component::<Transform3D>(entity).unwrap()
 }
 
 fn position(entity: Entity) -> TweenTarget<Vec3> {
@@ -37,7 +37,7 @@ fn a_one_shot_sequence_matches_the_clip_built_the_same_way() {
     };
     for root in [TweenSettings::default(), eased] {
         let mut world = World::new();
-        world.register_component::<LocalTransform3D>("Transform");
+        world.register_component::<Transform3D>("Transform");
         let (shot, clip) = (entity(&mut world), entity(&mut world));
         let spin = Quat::from_rotation_z(1.);
         let played = TweenClip::to(position(clip), Vec3::X, 1., Default::default())
@@ -83,7 +83,7 @@ fn a_one_shot_sequence_matches_the_clip_built_the_same_way() {
 #[test]
 fn a_one_shot_sequence_reports_termination_and_releases_its_targets() {
     let mut world = World::new();
-    world.register_component::<LocalTransform3D>("Transform");
+    world.register_component::<Transform3D>("Transform");
     let target = entity(&mut world);
     let handle = Tween::sequence(&mut world)
         .unwrap()
@@ -109,7 +109,7 @@ fn a_one_shot_sequence_reports_termination_and_releases_its_targets() {
 #[test]
 fn a_one_shot_sequence_rejects_what_a_clip_rejects() {
     let mut world = World::new();
-    world.register_component::<LocalTransform3D>("Transform");
+    world.register_component::<Transform3D>("Transform");
     let target = entity(&mut world);
     assert_eq!(
         Tween::sequence(&mut world)
@@ -127,7 +127,7 @@ fn a_one_shot_sequence_rejects_what_a_clip_rejects() {
 #[test]
 fn a_one_shot_sequence_rejects_a_missing_target_when_it_is_added() {
     let mut world = World::new();
-    world.register_component::<LocalTransform3D>("Transform");
+    world.register_component::<Transform3D>("Transform");
     let bare = world.spawn();
     assert_eq!(
         Tween::sequence(&mut world)
@@ -142,7 +142,7 @@ fn a_one_shot_sequence_rejects_a_missing_target_when_it_is_added() {
 #[test]
 fn a_dropped_one_shot_sequence_leaves_later_ones_working() {
     let mut world = World::new();
-    world.register_component::<LocalTransform3D>("Transform");
+    world.register_component::<Transform3D>("Transform");
     let target = entity(&mut world);
     let finished = Tween::sequence(&mut world)
         .unwrap()

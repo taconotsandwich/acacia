@@ -15,7 +15,7 @@ fn point_lit_box(gpu: &GpuDevice, path: i64, samples: u32, camera_y: f32, (x, ro
     let (mut app, target, camera, _) = world_space_app(gpu, samples, material, NO_EXTRA);
     app.world.get_component_mut::<Camera3D>(camera).unwrap().exposure.ev100 = 0.0;
     app.world
-        .get_component_mut::<GlobalTransform3D>(camera)
+        .get_component_mut::<WorldTransform3D>(camera)
         .unwrap()
         .position
         .y = camera_y;
@@ -40,7 +40,7 @@ fn point_lit_box(gpu: &GpuDevice, path: i64, samples: u32, camera_y: f32, (x, ro
     );
     app.world.add_component(
         light,
-        GlobalTransform3D {
+        WorldTransform3D {
             position: Vec3::new(-16.0, 0.0, 14.5),
             ..Default::default()
         },

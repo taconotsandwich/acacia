@@ -2,7 +2,7 @@ use std::sync::{Arc, Mutex};
 
 use acacia_app::{App, FrameExecution};
 use acacia_core::AssetId;
-use acacia_ecs::{Entity, GlobalTransform3D, RenderLayers, World};
+use acacia_ecs::{Entity, RenderLayers, World, WorldTransform3D};
 use acacia_gpu::{GpuDevice, TextureStore};
 use acacia_image::{ImageFormat, Texture};
 use acacia_light3d::DirectionalLight3D;
@@ -125,13 +125,13 @@ impl Scene {
             .collect();
         assert_eq!(meshes.len(), 1);
         let mesh = meshes[0];
-        *app.world.get_component_mut::<GlobalTransform3D>(mesh).unwrap() = GlobalTransform3D {
+        *app.world.get_component_mut::<WorldTransform3D>(mesh).unwrap() = WorldTransform3D {
             position: Vec3::new(0.0, 0.0, 4.0),
             scale: Vec3::splat(2.0),
             ..Default::default()
         };
         app.world.add_component(mesh, RenderLayers(1));
-        *app.world.get_component_mut::<GlobalTransform3D>(camera).unwrap() = GlobalTransform3D::default();
+        *app.world.get_component_mut::<WorldTransform3D>(camera).unwrap() = WorldTransform3D::default();
         let view = app.world.get_component_mut::<Camera3D>(camera).unwrap();
         view.projection = Projection::Orthographic {
             left: -1.0,
@@ -160,7 +160,7 @@ impl Scene {
                 ..Default::default()
             },
         );
-        app.world.add_component(light, GlobalTransform3D::default());
+        app.world.add_component(light, WorldTransform3D::default());
         let pipeline = app.world.resource_mut::<RenderPipeline>();
         pipeline.shape_for(Some(RenderingPath::Deferred));
         pipeline.set_feature_enabled("acacia::anti_aliasing", false);
@@ -226,7 +226,7 @@ impl Scene {
         );
         self.app.world.add_component(
             entity,
-            GlobalTransform3D {
+            WorldTransform3D {
                 position: Vec3::new(0.0, 0.0, z),
                 scale: Vec3::splat(2.0),
                 ..Default::default()

@@ -280,12 +280,12 @@ fn node_clone_valid_edges_allowed() {
 /// override path is never taken for a 2D root.
 #[test]
 fn node_clone_2d_preserves_2d_transform() {
-    use acacia_ecs::transform2d::LocalTransform2D;
+    use acacia_ecs::transform2d::Transform2D;
     use glam::Vec2;
 
     let mut world = setup_node_world();
     let source = acacia_node::create_node(&mut world, acacia_node::NodeDimension::D2);
-    let local = LocalTransform2D {
+    let local = Transform2D {
         position: Vec2::new(3.0, -7.0),
         rotation: 1.25,
         scale: Vec2::new(2.0, 0.5),
@@ -305,13 +305,13 @@ fn node_clone_2d_preserves_2d_transform() {
         Some(acacia_node::NodeDimension::D2)
     );
     let cloned_local = world
-        .get_component::<LocalTransform2D>(cloned)
+        .get_component::<Transform2D>(cloned)
         .map(|transform| *transform)
         .expect("2D clone keeps its 2D local transform");
     assert_eq!(cloned_local, local);
     assert!(
         world
-            .get_component::<acacia_ecs::transform3d::LocalTransform3D>(cloned)
+            .get_component::<acacia_ecs::transform3d::Transform3D>(cloned)
             .is_none(),
         "a 2D clone carries no 3D transform"
     );
@@ -337,13 +337,13 @@ fn node_clone_general_has_no_transforms() {
     );
     assert!(
         world
-            .get_component::<acacia_ecs::transform3d::LocalTransform3D>(cloned)
+            .get_component::<acacia_ecs::transform3d::Transform3D>(cloned)
             .is_none(),
         "a general clone carries no 3D transform"
     );
     assert!(
         world
-            .get_component::<acacia_ecs::transform2d::LocalTransform2D>(cloned)
+            .get_component::<acacia_ecs::transform2d::Transform2D>(cloned)
             .is_none(),
         "a general clone carries no 2D transform"
     );

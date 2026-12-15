@@ -250,15 +250,13 @@ thread_local! {
 fn hook_update_queues_history_before_teleport(_gc: u64, _entity: u64, _dt: f32) {
     let (entity, overlay) = SEALED_TELEPORT.with(Cell::get).unwrap();
     script_commands::push_world_command(World::begin_transform_motion_frame);
-    let destination: acacia_scripting_core::types::FfiTransform3D = acacia_ecs::LocalTransform3D {
+    let destination: acacia_scripting_core::types::FfiTransform3D = acacia_ecs::Transform3D {
         position: glam::Vec3::new(10.0, 0.0, 0.0),
         ..Default::default()
     }
     .into();
-    let status = acacia_scripting_core::ffi::transform3d::local::acacia_entity_teleport_transform_3d(
-        entity.into(),
-        Some(&destination),
-    );
+    let status =
+        acacia_scripting_core::ffi::transform3d::local::acacia_transform3d_teleport(entity.into(), Some(&destination));
     SEALED_TELEPORT_STATUS.with(|value| value.set(Some(status)));
     assert_eq!(status, StatusCode::Ok, "the snapshot is still open during dispatch");
     assert_eq!(script_commands::overlay_get(entity).unwrap().position.unwrap().x, 10.0);
@@ -308,7 +306,7 @@ fn accepted_teleport_crossing_the_seal_fails_update_before_domain_effects() {
     ));
     assert_eq!(
         world
-            .get_component::<acacia_ecs::LocalTransform3D>(entity)
+            .get_component::<acacia_ecs::Transform3D>(entity)
             .unwrap()
             .position
             .x,
@@ -316,7 +314,7 @@ fn accepted_teleport_crossing_the_seal_fails_update_before_domain_effects() {
     );
     assert_eq!(
         world
-            .get_component::<acacia_ecs::GlobalTransform3D>(entity)
+            .get_component::<acacia_ecs::WorldTransform3D>(entity)
             .unwrap()
             .position
             .x,

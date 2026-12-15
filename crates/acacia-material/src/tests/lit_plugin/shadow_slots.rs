@@ -11,7 +11,7 @@ pub(super) fn check_co_resident_components(mut world: World) {
         },
     );
     world.add_component(entity, DiscLight::default());
-    world.add_component(entity, GlobalTransform3D::identity());
+    world.add_component(entity, WorldTransform3D::identity());
     let slot = |light_index, start| LightShadowSlots {
         light: entity,
         light_index,

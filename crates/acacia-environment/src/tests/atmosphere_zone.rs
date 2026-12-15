@@ -1,6 +1,6 @@
 use super::*;
 use acacia_core::AssetId;
-use acacia_ecs::{GlobalTransform3D, World};
+use acacia_ecs::{World, WorldTransform3D};
 use acacia_loader::Handle;
 use acacia_zone::{Zone3D, ZoneProfile};
 
@@ -32,7 +32,7 @@ fn world(value: AtmosphereOverride, weight: f32) -> World {
             ..Default::default()
         },
     );
-    world.insert(zone, GlobalTransform3D::default());
+    world.insert(zone, WorldTransform3D::default());
     acacia_zone::Zones::prepare(&mut world);
     world
 }

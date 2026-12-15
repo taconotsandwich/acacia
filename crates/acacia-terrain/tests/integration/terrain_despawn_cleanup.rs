@@ -9,7 +9,7 @@
 //! exercise the wiring without standing up the full plugin schedule.
 
 use acacia_core::{AssetId, Entity, HeightmapFormat};
-use acacia_ecs::LocalTransform3D;
+use acacia_ecs::Transform3D;
 use acacia_ecs::hierarchy::{Children, Parent};
 use acacia_ecs::world::World;
 use acacia_loader::Handle;
@@ -27,7 +27,7 @@ fn register_components(world: &mut World) {
     world.register_component::<Collider3D>("Collider3D");
     world.register_component::<ColliderProps3D>("ColliderProps3D");
     world.register_component::<TerrainGpuStorage>("TerrainGpuStorage");
-    world.register_component::<LocalTransform3D>("LocalTransform3D");
+    world.register_component::<Transform3D>("Transform3D");
     world.register_component::<Children>("Children");
     world.register_component::<Parent>("Parent");
 }

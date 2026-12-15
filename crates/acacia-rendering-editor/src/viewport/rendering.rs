@@ -341,7 +341,7 @@ impl ViewportRenderer {
     pub(in crate::viewport) fn editor_view_pose(&self) -> ViewPose {
         let aspect = self.width as f32 / self.height.max(1) as f32;
         self.editor_2d_view_rect().map_or_else(
-            || perspective_pose(self.editor_camera.global_transform(), aspect),
+            || perspective_pose(self.editor_camera.world_transform(), aspect),
             ViewPose::Flat,
         )
     }

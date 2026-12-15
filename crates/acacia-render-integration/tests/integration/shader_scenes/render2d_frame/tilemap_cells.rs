@@ -13,7 +13,7 @@
 use acacia_app::{App, FrameExecution, Time};
 use acacia_core::{Aabb2D, AssetId, RectInt};
 use acacia_ecs::Entity;
-use acacia_ecs::transform2d::GlobalTransform2D;
+use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_gpu::{GpuDevice, GpuTextureId, TextureStore};
 use acacia_loader::Handle;
 use acacia_render::{
@@ -162,7 +162,7 @@ fn spawn_tilemap(app: &mut App, tileset: &Handle<Tileset>, projection: Projectio
     .with_projection(projection);
     let entity = app.world.spawn();
     app.world.add_component(entity, tilemap);
-    app.world.add_component(entity, GlobalTransform2D::default());
+    app.world.add_component(entity, WorldTransform2D::default());
     entity
 }
 
@@ -197,7 +197,7 @@ impl Scene {
         );
         let camera = app.world.spawn();
         app.world.add_component(camera, Camera2D::default());
-        app.world.add_component(camera, GlobalTransform2D::default());
+        app.world.add_component(camera, WorldTransform2D::default());
         app.world.register_component::<Tilemap2D>("Tilemap2D");
         let tilemap = spawn_tilemap(&mut app, &tileset, layout.projection, bounds);
         Self {
@@ -227,7 +227,7 @@ impl Scene {
     fn render(&mut self, camera: Vec2) -> Vec<u8> {
         self.app
             .world
-            .get_component_mut::<GlobalTransform2D>(self.camera)
+            .get_component_mut::<WorldTransform2D>(self.camera)
             .unwrap()
             .position = camera;
         self.app.world.insert_resource(FrameTarget::imported(

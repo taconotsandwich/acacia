@@ -13,7 +13,7 @@ pub struct WorldId2D(pub u32);
 
 /// Per-body render-rate interpolation toggle. Default `None` keeps the
 /// standard behavior; `Interpolate` causes writeback to additionally publish the
-/// previous frame's `GlobalTransform2D` into `PrevGlobalTransform2D` so the
+/// previous frame's `WorldTransform2D` into `PrevGlobalTransform2D` so the
 /// renderer can lerp between ticks. Two variants intentionally — Unity's
 /// `Extrapolate` is omitted because it overshoots collisions.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -64,7 +64,7 @@ impl Default for Rigidbody2D {
     }
 }
 
-/// Shadow component holding the previous frame's `GlobalTransform2D` for an
+/// Shadow component holding the previous frame's `WorldTransform2D` for an
 /// entity with a `Rigidbody2D`. Inserted unconditionally by sync. The renderer
 /// reads this only when the body's `interpolation` is `Interpolate`.
 #[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize, Component)]

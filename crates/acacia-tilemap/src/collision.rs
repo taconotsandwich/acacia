@@ -22,10 +22,10 @@
 //!
 //! ## Coordinate convention
 //!
-//! For **orthogonal** layers the tilemap entity's `GlobalTransform2D.position`
+//! For **orthogonal** layers the tilemap entity's `WorldTransform2D.position`
 //! is the **world position of cell `(0, 0)`'s min corner** (matches
 //! `frame_prep` and `visible_tile_range`). A child collider's
-//! `LocalTransform2D.position` is therefore the cell-min-relative offset to
+//! `Transform2D.position` is therefore the cell-min-relative offset to
 //! the child's chosen anchor:
 //!
 //! - `Collider2D::Box` is centred on the child entity, so the child sits at
@@ -68,7 +68,7 @@ use acacia_ecs::Component;
 use crate::tilemap::TilemapCollisionChunk;
 
 #[cfg(test)]
-use acacia_ecs::transform2d::LocalTransform2D;
+use acacia_ecs::transform2d::Transform2D;
 #[cfg(test)]
 use acacia_physics2d::Collider2D;
 

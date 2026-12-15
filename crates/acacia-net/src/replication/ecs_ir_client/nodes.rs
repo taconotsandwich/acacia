@@ -105,8 +105,8 @@ pub(super) fn commit(world: &mut World, peer: ConnectionId, spawns: &[SpawnPlan]
             #[cfg(feature = "dimension-2d")]
             Some(SpawnPlacement::D2(pose)) => {
                 *world
-                    .get_component_mut::<acacia_ecs::transform2d::LocalTransform2D>(entity)
-                    .expect("2D node was initialized") = acacia_ecs::transform2d::LocalTransform2D {
+                    .get_component_mut::<acacia_ecs::transform2d::Transform2D>(entity)
+                    .expect("2D node was initialized") = acacia_ecs::transform2d::Transform2D {
                     position: pose.position,
                     rotation: pose.rotation,
                     scale: pose.scale,
@@ -115,8 +115,8 @@ pub(super) fn commit(world: &mut World, peer: ConnectionId, spawns: &[SpawnPlan]
             #[cfg(feature = "dimension-3d")]
             Some(SpawnPlacement::D3(pose)) => {
                 *world
-                    .get_component_mut::<acacia_ecs::transform3d::LocalTransform3D>(entity)
-                    .expect("3D node was initialized") = acacia_ecs::transform3d::LocalTransform3D {
+                    .get_component_mut::<acacia_ecs::transform3d::Transform3D>(entity)
+                    .expect("3D node was initialized") = acacia_ecs::transform3d::Transform3D {
                     position: pose.position,
                     rotation: pose.rotation.normalize(),
                     scale: pose.scale,

@@ -1,4 +1,4 @@
-use acacia_ecs::LocalTransform2D;
+use acacia_ecs::Transform2D;
 use acacia_editor::host::EditorHost;
 use acacia_editor::session::EditorSession;
 use acacia_editor::state::{EditorState, Node, NodeDimension};
@@ -31,12 +31,12 @@ fn f64_vec(value: &EditorHostValue, name: &str) -> Vec<f64> {
 fn world_transform_2d_composes_runtime_transforms_and_stops_at_general_parents() {
     crate::initialize_editor_registry();
     for general in [false, true] {
-        let parent_transform = LocalTransform2D {
+        let parent_transform = Transform2D {
             position: Vec2::new(2.0, 3.0),
             rotation: 0.4,
             scale: Vec2::new(2.0, -3.0),
         };
-        let child_transform = LocalTransform2D {
+        let child_transform = Transform2D {
             position: Vec2::new(0.5, 0.2),
             rotation: 0.8,
             scale: Vec2::new(-0.7, 1.1),
@@ -75,9 +75,9 @@ fn world_transform_2d_composes_runtime_transforms_and_stops_at_general_parents()
         assert!(response.is_success(), "{response:?}");
         let value = response.value.unwrap();
         let expected = if general {
-            child_transform.to_global()
+            child_transform.to_world()
         } else {
-            parent_transform.to_global().combined_with_local(&child_transform)
+            parent_transform.to_world().combined_with_local(&child_transform)
         };
         for (actual, expected) in f64_vec(&value, "position")
             .into_iter()

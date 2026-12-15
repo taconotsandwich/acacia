@@ -66,7 +66,7 @@ include!("masks.rs");
 #[cfg(feature = "dimension-3d")]
 #[test]
 fn world_space_ray_pointer_hits_and_clicks_through_input_port() {
-    use acacia_ecs::GlobalTransform3D;
+    use acacia_ecs::WorldTransform3D;
     use acacia_ui_api::UiPointerType;
     use acacia_window::{PointerId, WindowInputFrames};
 
@@ -77,9 +77,9 @@ html, body { margin: 0; padding: 0; width: 200px; height: 100px; }
     let (mut world, entity) =
         input_canvas_with_mode(doc, 200, 100, 1.0, acacia_ui_mount::canvas::RenderMode::WorldSpace);
     let hit = node_index(&world, entity, "#hit");
-    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    world.register_component::<WorldTransform3D>("WorldTransform3D");
     let placement = world.spawn();
-    world.add_component(placement, GlobalTransform3D::identity());
+    world.add_component(placement, WorldTransform3D::identity());
     {
         let store = world.resource_mut::<UiDocumentStore>();
         let state = store.get_mut(entity).unwrap();

@@ -8,7 +8,7 @@ mod weather;
 
 use std::sync::Arc;
 
-use acacia_ecs::{GlobalTransform3D, Resource, World};
+use acacia_ecs::{Resource, World, WorldTransform3D};
 use acacia_gpu::{
     GpuDevice, GpuDeviceId, GpuTextureId,
     api::{BindGroup, Texture},
@@ -81,7 +81,7 @@ fn prepare_view(world: &mut World, state: &mut CloudRender) -> Result<Option<Pre
         .get_resource::<CurrentRenderCamera>()
         .and_then(|camera| camera.entity);
     if camera
-        .and_then(|entity| world.get_component::<GlobalTransform3D>(entity))
+        .and_then(|entity| world.get_component::<WorldTransform3D>(entity))
         .is_none()
     {
         return Ok(None);

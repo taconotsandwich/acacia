@@ -31,7 +31,7 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
     app.world.assign_id(entity);
     app.world.add_component(entity, NodeDimension::D2);
     app.world
-        .add_component(entity, LocalTransform2D::identity());
+        .add_component(entity, Transform2D::identity());
     app.world.add_component(
         entity,
         Rigidbody2D {

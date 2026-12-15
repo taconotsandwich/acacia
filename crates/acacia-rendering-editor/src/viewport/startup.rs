@@ -2,7 +2,7 @@ use std::collections::HashMap;
 
 use acacia_app::ProfilerPlugin;
 use acacia_core::GizmoTool;
-use acacia_ecs::GlobalTransform3D;
+use acacia_ecs::WorldTransform3D;
 use acacia_gpu::GpuDevice;
 
 use crate::viewport_world::build_editor_viewport_app_with_gpu;
@@ -48,9 +48,9 @@ impl ViewportRenderer {
         for extension in &extensions {
             extension.install_counters(&mut app);
         }
-        // The preview app registers GlobalTransform3D; the registration is
+        // The preview app registers WorldTransform3D; the registration is
         // idempotent.
-        app.world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+        app.world.register_component::<WorldTransform3D>("WorldTransform3D");
         for extension in &extensions {
             extension.initialize(&mut app);
         }
@@ -58,7 +58,7 @@ impl ViewportRenderer {
 
         let editor_camera = EditorCamera::default();
         let camera = app.world.spawn();
-        app.world.add_component(camera, editor_camera.global_transform());
+        app.world.add_component(camera, editor_camera.world_transform());
 
         let view_2d = acacia_editor_protocol::editor_registry()
             .entries::<acacia_editor_host::world_view::view_2d::WorldView2dProvider>()
@@ -73,7 +73,7 @@ impl ViewportRenderer {
                 (provider.create)(
                     &mut app,
                     camera,
-                    perspective_pose(editor_camera.global_transform(), width as f32 / height as f32),
+                    perspective_pose(editor_camera.world_transform(), width as f32 / height as f32),
                     EDITOR_CAMERA_CLEAR_COLOR,
                 )
             });

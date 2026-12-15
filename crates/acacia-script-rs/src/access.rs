@@ -18,7 +18,7 @@
 //!   [`ScriptCtx`](crate::ctx) uses (`info.name == name`), never
 //!   `ComponentTypeId::of` (the identity landmine). This resolves **engine**
 //!   components (registered under their bare `#[derive(Component)]` ident, e.g.
-//!   `"LocalTransform3D"`) and **other Rust script structs** (registered under
+//!   `"Transform3D"`) and **other Rust script structs** (registered under
 //!   their full `<crate>::<Ident>` name) uniformly, because a script struct *is*
 //!   an ECS component. So a script may declare access to another script's type by
 //!   naming it - resolution runs after *every* script column is registered, so a

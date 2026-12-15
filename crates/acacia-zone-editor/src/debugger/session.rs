@@ -6,7 +6,7 @@ use std::path::Path;
 use acacia_app::ZoneLayerSettings;
 use acacia_asset::ProjectImportStore;
 use acacia_core::AssetId;
-use acacia_ecs::{Entity, GlobalTransform2D, GlobalTransform3D, Name, World};
+use acacia_ecs::{Entity, Name, World, WorldTransform2D, WorldTransform3D};
 use acacia_editor::state::{EditorPanelSnapshot, EditorState, Node, NodeDimension};
 use acacia_loader::Handle;
 use acacia_zone::{Zone2D, Zone3D, ZoneLayerMask, ZoneOverrideRegistry, ZoneProfile, ZoneShape2D, ZoneShape3D, Zones};
@@ -46,8 +46,8 @@ fn evaluate_nodes_and_project(
     let mut world = World::new();
     world.insert_resource(acacia_loader::AssetServer::new());
     world.register_component::<Name>("Name");
-    world.register_component::<GlobalTransform2D>("GlobalTransform2D");
-    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    world.register_component::<WorldTransform2D>("WorldTransform2D");
+    world.register_component::<WorldTransform3D>("WorldTransform3D");
     let catalog = ZoneSchemaCatalog::discover(project_dir);
     let mut diagnostics = catalog.diagnostics.clone();
 
@@ -380,19 +380,19 @@ fn build_zone_3d(table: &acacia_binary::Table, profile: Handle<ZoneProfile>) -> 
     }
 }
 
-fn world_pose_2d(id: &str, nodes: &HashMap<&str, &Node>, visited: &mut HashSet<String>) -> GlobalTransform2D {
+fn world_pose_2d(id: &str, nodes: &HashMap<&str, &Node>, visited: &mut HashSet<String>) -> WorldTransform2D {
     if !visited.insert(id.to_string()) {
-        return GlobalTransform2D::identity();
+        return WorldTransform2D::identity();
     }
     let Some(node) = nodes.get(id) else {
-        return GlobalTransform2D::identity();
+        return WorldTransform2D::identity();
     };
     let local = node.transform_2d.as_ref().cloned().unwrap_or_default();
     let local_pos = Vec2::from_array(local.position);
     let local_rot = local.rotation;
     let local_scale = Vec2::from_array(local.scale);
     let Some(parent_id) = node.parent_id.as_deref() else {
-        return GlobalTransform2D {
+        return WorldTransform2D {
             position: local_pos,
             rotation: local_rot,
             scale: local_scale,
@@ -402,32 +402,32 @@ fn world_pose_2d(id: &str, nodes: &HashMap<&str, &Node>, visited: &mut HashSet<S
     let scaled = local_pos * parent.scale;
     let (s, c) = parent.rotation.sin_cos();
     let rotated = Vec2::new(scaled.x * c - scaled.y * s, scaled.x * s + scaled.y * c);
-    GlobalTransform2D {
+    WorldTransform2D {
         position: parent.position + rotated,
         rotation: parent.rotation + local_rot,
         scale: parent.scale * local_scale,
     }
 }
 
-fn world_pose_3d(id: &str, nodes: &HashMap<&str, &Node>, visited: &mut HashSet<String>) -> GlobalTransform3D {
+fn world_pose_3d(id: &str, nodes: &HashMap<&str, &Node>, visited: &mut HashSet<String>) -> WorldTransform3D {
     if !visited.insert(id.to_string()) {
-        return GlobalTransform3D::identity();
+        return WorldTransform3D::identity();
     }
     let Some(node) = nodes.get(id) else {
-        return GlobalTransform3D::identity();
+        return WorldTransform3D::identity();
     };
     let pos = Vec3::from_array(node.position);
     let rot = Quat::from_array(node.rotation).normalize();
     let scale = Vec3::from_array(node.scale);
     let Some(parent_id) = node.parent_id.as_deref() else {
-        return GlobalTransform3D {
+        return WorldTransform3D {
             position: pos,
             rotation: rot,
             scale,
         };
     };
     let parent = world_pose_3d(parent_id, nodes, visited);
-    GlobalTransform3D {
+    WorldTransform3D {
         position: parent.position + parent.rotation * (pos * parent.scale),
         rotation: (parent.rotation * rot).normalize(),
         scale: parent.scale * scale,

@@ -75,7 +75,7 @@ fn rebuild_ribbon_transforms_local_points() {
         ..Default::default()
     };
     line.set_positions(&[Vec3::ZERO, Vec3::X]);
-    let transform = GlobalTransform3D {
+    let transform = WorldTransform3D {
         position: Vec3::new(10.0, 0.0, 0.0),
         ..Default::default()
     };
@@ -94,11 +94,11 @@ fn rebuild_ribbon_refreshes_local_points_when_transform_changes() {
         ..Default::default()
     };
     line.set_positions(&[Vec3::ZERO, Vec3::X]);
-    let first_transform = GlobalTransform3D {
+    let first_transform = WorldTransform3D {
         position: Vec3::ZERO,
         ..Default::default()
     };
-    let second_transform = GlobalTransform3D {
+    let second_transform = WorldTransform3D {
         position: Vec3::new(10.0, 0.0, 0.0),
         ..Default::default()
     };
@@ -120,7 +120,7 @@ fn rebuild_ribbon_uses_transformed_z_axis_for_transform_z_alignment() {
         ..Default::default()
     };
     line.set_positions(&[Vec3::ZERO, Vec3::X]);
-    let transform = GlobalTransform3D {
+    let transform = WorldTransform3D {
         rotation: glam::Quat::from_rotation_x(std::f32::consts::FRAC_PI_2),
         ..Default::default()
     };
@@ -145,8 +145,8 @@ fn rebuild_ribbon_refreshes_transform_z_world_space_when_transform_changes() {
         ..Default::default()
     };
     line.set_positions(&[Vec3::ZERO, Vec3::X]);
-    let first_transform = GlobalTransform3D::default();
-    let second_transform = GlobalTransform3D {
+    let first_transform = WorldTransform3D::default();
+    let second_transform = WorldTransform3D {
         rotation: glam::Quat::from_rotation_x(std::f32::consts::FRAC_PI_2),
         ..Default::default()
     };

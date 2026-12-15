@@ -1,6 +1,6 @@
 use std::time::Instant;
 
-use acacia_ecs::{Active, Entity, LocalTransform3D};
+use acacia_ecs::{Active, Entity, Transform3D};
 use acacia_editor::session::EditorSession;
 use acacia_editor_host::render_coordinator::RenderCoordinator;
 use acacia_editor_play::frame_ring::FrameStorage;
@@ -201,7 +201,7 @@ fn game_view_motion_blur_matches_the_moving_player_and_paused_frames_are_sharp()
     player
         .app
         .world
-        .get_component_mut::<LocalTransform3D>(camera.expect("reference camera"))
+        .get_component_mut::<Transform3D>(camera.expect("reference camera"))
         .expect("camera transform")
         .position
         .x = 0.2;

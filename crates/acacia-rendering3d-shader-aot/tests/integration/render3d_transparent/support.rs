@@ -3,7 +3,7 @@ use std::sync::Arc;
 
 use acacia_app::{App, DefaultPlugins, FrameExecution};
 use acacia_core::{AssetId, Color, Entity, ShaderBackend};
-use acacia_ecs::{GlobalTransform3D, RenderLayers, World};
+use acacia_ecs::{RenderLayers, World, WorldTransform3D};
 use acacia_gpu::{
     BindGroupStore, BufferPool, BufferStore, GpuDevice, PipelineCache, SamplerCache, TexturePool, TextureStore,
 };
@@ -69,7 +69,7 @@ impl TestScene {
             width: SIZE,
             height: SIZE,
         });
-        app.world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+        app.world.register_component::<WorldTransform3D>("WorldTransform3D");
         app.world.register_component::<RenderLayers>("RenderLayers");
         let target = FrameTargetDescriptor::game_view(SIZE, SIZE)
             .with_debug_readback()
@@ -93,7 +93,7 @@ impl TestScene {
                 ..Default::default()
             },
         );
-        app.world.add_component(camera, GlobalTransform3D::identity());
+        app.world.add_component(camera, WorldTransform3D::identity());
         Self { app, target, camera }
     }
 
@@ -122,7 +122,7 @@ impl TestScene {
         let entity = self.app.world.spawn();
         self.app.world.add_component(
             entity,
-            GlobalTransform3D {
+            WorldTransform3D {
                 position: pos,
                 rotation: Quat::IDENTITY,
                 scale: Vec3::splat(scale),
@@ -160,7 +160,7 @@ impl TestScene {
         let entity = self.app.world.spawn();
         self.app.world.add_component(
             entity,
-            GlobalTransform3D {
+            WorldTransform3D {
                 position: pos,
                 rotation: Quat::IDENTITY,
                 scale: Vec3::ONE,
@@ -315,7 +315,7 @@ pub(super) fn cpu_reference_order(
     items: &[FixtureItem],
     table: &InstanceTable,
     camera: &Camera3D,
-    transform: &GlobalTransform3D,
+    transform: &WorldTransform3D,
 ) -> Vec<(u32, u32)> {
     let frustum = camera.frustum(transform);
     let mut visible: Vec<(FixtureItem, f32)> = items

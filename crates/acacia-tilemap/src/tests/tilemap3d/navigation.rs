@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use acacia_app::App;
 use acacia_core::{AssetId, Entity};
-use acacia_ecs::transform3d::GlobalTransform3D;
+use acacia_ecs::transform3d::WorldTransform3D;
 use acacia_ecs::world::World;
 use acacia_loader::{AssetServer, Handle};
 use acacia_mesh::{Mesh, MeshLoader, cube_mesh, encode_mesh};
@@ -26,7 +26,7 @@ const UNIT_BOX: TileCollision3D = TileCollision3D::Box(Some(TileBox3D {
 fn app() -> App {
     let mut app = App::new();
     app.add_plugin(TilemapPlugin3D);
-    app.world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    app.world.register_component::<WorldTransform3D>("WorldTransform3D");
     app
 }
 
@@ -60,7 +60,7 @@ fn spawn_tilemap(world: &mut World, position: Vec3, tiles: Vec<TileDef3D>, cells
     world.add_component(entity, tilemap);
     world.add_component(
         entity,
-        GlobalTransform3D {
+        WorldTransform3D {
             position,
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,

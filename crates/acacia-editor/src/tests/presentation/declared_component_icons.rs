@@ -59,8 +59,8 @@ fn inspector_preserves_declared_editor_icons_without_project_files() {
 #[test]
 fn transform_sections_carry_their_registered_descriptor_icon() {
     for (dimension, name, icon) in [
-        (NodeDimension::D2, "LocalTransform2D", EditorIcons::SUN),
-        (NodeDimension::D3, "LocalTransform3D", EditorIcons::CAMERA),
+        (NodeDimension::D2, "Transform2D", EditorIcons::SUN),
+        (NodeDimension::D3, "Transform3D", EditorIcons::CAMERA),
     ] {
         let mut state = EditorState::default();
         let mut node = Node::new_with_dimension("node", "Node", dimension);

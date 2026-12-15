@@ -1,4 +1,4 @@
-use acacia_ecs::GlobalTransform3D;
+use acacia_ecs::WorldTransform3D;
 use acacia_editor::viewport::ViewportSurfaceKind;
 use acacia_render::CameraClearMode;
 use acacia_render3d::Camera3D;
@@ -32,7 +32,7 @@ fn the_presented_texture_shows_the_pixels_a_capture_reads() {
                     ..Default::default()
                 },
             );
-            renderer.app.world.add_component(camera, GlobalTransform3D::default());
+            renderer.app.world.add_component(camera, WorldTransform3D::default());
         }
         renderer
             .capture_frame(surface, acacia_editor_test_support::world_view::TEST_CAPTURE_TIMEOUT)

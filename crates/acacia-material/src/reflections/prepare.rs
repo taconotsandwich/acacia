@@ -52,53 +52,50 @@ fn prepare_images(
 ) -> Result<(), acacia_shader::ShaderError> {
     let server = world.get_resource::<AssetServer>();
     let mut candidates = Vec::new();
-    world.query_each::<(
-        Entity,
-        &ReflectionProbe,
-        &GlobalTransform3D,
-        Option<&NodeInstanceSource>,
-    ), Active, ()>(|(entity, probe, transform, source)| {
-        if !valid(probe, transform) {
-            return;
-        }
-        let (handle, image) = match probe.mode {
-            ReflectionProbeMode::Baked => {
-                let (Some(server), Some(source)) = (server.as_deref(), source) else {
-                    return;
-                };
-                let path = source
-                    .asset_id
-                    .and_then(|id| server.id_to_path(id))
-                    .or_else(|| (!source.source_path.is_empty()).then(|| source.source_path.clone()));
-                let Some(path) = path else {
-                    return;
-                };
-                let key = ReflectionProbeData::baked_path(Path::new(&path), source.source_node);
-                let Ok(handle) = server.load_key::<ReflectionProbeData>(&key.to_string_lossy()) else {
-                    return;
-                };
-                let Some(data) = handle.get() else {
-                    return;
-                };
-                (Some(handle), ProbeImage::Baked(data))
+    world.query_each::<(Entity, &ReflectionProbe, &WorldTransform3D, Option<&NodeInstanceSource>), Active, ()>(
+        |(entity, probe, transform, source)| {
+            if !valid(probe, transform) {
+                return;
             }
-            ReflectionProbeMode::Realtime => {
-                let Some(image) = state.runtime.completed(entity) else {
-                    return;
-                };
-                (None, ProbeImage::Realtime(image))
-            }
-        };
-        candidates.push((
-            probe.clone(),
-            *transform,
-            LoadedProbe {
-                entity,
-                _handle: handle,
-                image,
-            },
-        ));
-    });
+            let (handle, image) = match probe.mode {
+                ReflectionProbeMode::Baked => {
+                    let (Some(server), Some(source)) = (server.as_deref(), source) else {
+                        return;
+                    };
+                    let path = source
+                        .asset_id
+                        .and_then(|id| server.id_to_path(id))
+                        .or_else(|| (!source.source_path.is_empty()).then(|| source.source_path.clone()));
+                    let Some(path) = path else {
+                        return;
+                    };
+                    let key = ReflectionProbeData::baked_path(Path::new(&path), source.source_node);
+                    let Ok(handle) = server.load_key::<ReflectionProbeData>(&key.to_string_lossy()) else {
+                        return;
+                    };
+                    let Some(data) = handle.get() else {
+                        return;
+                    };
+                    (Some(handle), ProbeImage::Baked(data))
+                }
+                ReflectionProbeMode::Realtime => {
+                    let Some(image) = state.runtime.completed(entity) else {
+                        return;
+                    };
+                    (None, ProbeImage::Realtime(image))
+                }
+            };
+            candidates.push((
+                probe.clone(),
+                *transform,
+                LoadedProbe {
+                    entity,
+                    _handle: handle,
+                    image,
+                },
+            ));
+        },
+    );
     drop(server);
     candidates.sort_by_key(|(probe, _, loaded)| (std::cmp::Reverse(probe.importance), loaded.entity));
     candidates.truncate(MAX_REFLECTION_PROBES);

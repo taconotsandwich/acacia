@@ -1,11 +1,11 @@
 use super::*;
-use acacia_ecs::transform2d::GlobalTransform2D;
+use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_ecs::world::World;
 
 use crate::camera2d::Camera2D;
 
-fn make_global(pos: Vec2) -> GlobalTransform2D {
-    GlobalTransform2D {
+fn make_global(pos: Vec2) -> WorldTransform2D {
+    WorldTransform2D {
         position: pos,
         rotation: 0.0,
         scale: Vec2::ONE,
@@ -16,7 +16,7 @@ fn make_global(pos: Vec2) -> GlobalTransform2D {
 fn parallax_writes_offset_from_camera_and_scroll_factor() {
     let mut world = World::new();
     world.register_component::<Camera2D>("Camera2D");
-    world.register_component::<GlobalTransform2D>("GlobalTransform2D");
+    world.register_component::<WorldTransform2D>("WorldTransform2D");
     world.register_component::<ParallaxLayer>("ParallaxLayer");
     world.register_component::<ParallaxOffset>("ParallaxOffset");
 
@@ -48,7 +48,7 @@ fn parallax_writes_offset_from_camera_and_scroll_factor() {
 fn parallax_no_op_without_camera() {
     let mut world = World::new();
     world.register_component::<Camera2D>("Camera2D");
-    world.register_component::<GlobalTransform2D>("GlobalTransform2D");
+    world.register_component::<WorldTransform2D>("WorldTransform2D");
     world.register_component::<ParallaxLayer>("ParallaxLayer");
     world.register_component::<ParallaxOffset>("ParallaxOffset");
 
@@ -65,7 +65,7 @@ fn parallax_no_op_without_camera() {
 fn parallax_picks_highest_priority_camera() {
     let mut world = World::new();
     world.register_component::<Camera2D>("Camera2D");
-    world.register_component::<GlobalTransform2D>("GlobalTransform2D");
+    world.register_component::<WorldTransform2D>("WorldTransform2D");
     world.register_component::<ParallaxLayer>("ParallaxLayer");
     world.register_component::<ParallaxOffset>("ParallaxOffset");
 
@@ -108,7 +108,7 @@ fn parallax_picks_highest_priority_camera() {
 fn parallax_reuses_registered_target_scratch() {
     let mut world = World::new();
     world.register_component::<Camera2D>("Camera2D");
-    world.register_component::<GlobalTransform2D>("GlobalTransform2D");
+    world.register_component::<WorldTransform2D>("WorldTransform2D");
     world.register_component::<ParallaxLayer>("ParallaxLayer");
     world.register_component::<ParallaxOffset>("ParallaxOffset");
     world.insert_resource(ParallaxOffsetScratch {
@@ -146,7 +146,7 @@ fn parallax_reuses_registered_target_scratch() {
 fn preparing_a_camera_job_recomputes_offsets_for_that_camera() {
     let mut world = World::new();
     world.register_component::<Camera2D>("Camera2D");
-    world.register_component::<GlobalTransform2D>("GlobalTransform2D");
+    world.register_component::<WorldTransform2D>("WorldTransform2D");
     world.register_component::<ParallaxLayer>("ParallaxLayer");
     world.register_component::<ParallaxOffset>("ParallaxOffset");
     let camera = Camera2D::default();
@@ -189,7 +189,7 @@ fn preparing_a_camera_job_recomputes_offsets_for_that_camera() {
         Vec2::new(-5.0, 10.0)
     );
     assert_eq!(
-        world.get_component::<GlobalTransform2D>(sprite).unwrap().position,
+        world.get_component::<WorldTransform2D>(sprite).unwrap().position,
         Vec2::ZERO
     );
 }

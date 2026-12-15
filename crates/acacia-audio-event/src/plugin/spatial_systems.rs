@@ -5,9 +5,9 @@ use std::collections::HashSet;
 use acacia_app::{App, Time};
 use acacia_core::Entity;
 #[cfg(feature = "dimension-2d")]
-use acacia_ecs::GlobalTransform2D;
+use acacia_ecs::WorldTransform2D;
 #[cfg(feature = "dimension-3d")]
-use acacia_ecs::GlobalTransform3D;
+use acacia_ecs::WorldTransform3D;
 use acacia_ecs::{Active, IncludeInactive, Phase, Query, Res, ResMut, With};
 
 use acacia_audio_device::state::CachedVoiceUpdate;
@@ -88,12 +88,12 @@ fn retain_component_instances<T>(
 pub(super) fn audio_source_spatial_update(
     #[cfg(feature = "dimension-3d")] sources_3d: Query<
         '_,
-        (Entity, &'static AudioSource3D, &'static GlobalTransform3D),
+        (Entity, &'static AudioSource3D, &'static WorldTransform3D),
         Active,
     >,
     #[cfg(feature = "dimension-2d")] sources_2d: Query<
         '_,
-        (Entity, &'static AudioSource2D, &'static GlobalTransform2D),
+        (Entity, &'static AudioSource2D, &'static WorldTransform2D),
         Active,
     >,
     velocity_cache: Option<ResMut<'_, AudioSourceVelocityCache>>,

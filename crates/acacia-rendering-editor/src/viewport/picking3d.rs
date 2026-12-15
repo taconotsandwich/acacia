@@ -1,6 +1,6 @@
 macro_rules! world_view_visibility {
     ($test_visibility:vis) => {
-use acacia_ecs::GlobalTransform3D;
+use acacia_ecs::WorldTransform3D;
 use glam::{Mat4, Vec2, Vec3};
 
 /// World-space ray (origin, normalized direction) through viewport pixel
@@ -35,7 +35,7 @@ $test_visibility fn camera_ray_through_pixel(
 $test_visibility fn ray_canvas3d_world(
     origin: Vec3,
     dir: Vec3,
-    transform: &GlobalTransform3D,
+    transform: &WorldTransform3D,
     world_size: [f32; 2],
 ) -> Option<f32> {
     let half = Vec2::new(world_size[0], world_size[1]) * 0.5;

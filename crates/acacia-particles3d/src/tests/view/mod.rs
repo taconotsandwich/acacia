@@ -18,7 +18,7 @@ fn test_camera() -> Camera3D {
 fn build_view_uniform_identity_camera_basis() {
     // Identity transform: right = +X, up = +Y.
     let cam = test_camera();
-    let xf = GlobalTransform3D::identity();
+    let xf = WorldTransform3D::identity();
     let u = build_view_uniform(&cam, &xf);
     assert!((u.camera_right[0] - 1.0).abs() < 1e-5);
     assert!(u.camera_right[1].abs() < 1e-5);
@@ -30,7 +30,7 @@ fn build_view_uniform_identity_camera_basis() {
 fn build_view_uniform_rotated_camera_basis() {
     // Rotate the camera 90 deg about +Y: world right (+X) maps to -Z.
     let cam = test_camera();
-    let xf = GlobalTransform3D {
+    let xf = WorldTransform3D {
         position: Vec3::ZERO,
         rotation: Quat::from_rotation_y(std::f32::consts::FRAC_PI_2),
         scale: Vec3::ONE,
@@ -47,6 +47,6 @@ fn build_view_uniform_rotated_camera_basis() {
 fn view_uniform_params_are_reserved_zero() {
     // Per-emitter draw settings live in each emitter's draw uniform; the view
     // uniform's params stay zero so no emitter's stretch leaks into another.
-    let u = build_view_uniform(&test_camera(), &GlobalTransform3D::identity());
+    let u = build_view_uniform(&test_camera(), &WorldTransform3D::identity());
     assert_eq!(u.params, [0.0; 4]);
 }
