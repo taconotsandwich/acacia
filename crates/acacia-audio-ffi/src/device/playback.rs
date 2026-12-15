@@ -44,57 +44,59 @@ pub unsafe extern "C" fn acacia_audio_play(
     curve_len: u32,
     out_voice_id: Out<'_, u32>,
 ) -> StatusCode {
-    if out_voice_id.is_null() {
-        return report("out_voice_id", ArgError::Null { len: None });
-    }
-    let playback = Playback {
-        options,
-        spatializer_ptr,
-        spatializer_len,
-        preset,
-        markers_ptr,
-        markers_len,
-        concurrency,
-        mix_matrix,
-        ambisonic,
-        curve_ptr,
-        curve_len,
-    };
-    // SAFETY: caller upholds the pointer contracts for `playback`.
-    let prepared = match unsafe { playback.prepare() } {
-        Ok(prepared) => prepared,
-        Err(status) => return status,
-    };
-    let clip = match resolve_audio_clip_handle(asset_handle) {
-        Ok(clip) => clip,
-        Err(status) => return status,
-    };
-    let placement = match prepared.resolve_placement() {
-        Ok(placement) => placement,
-        Err(status) => return status,
-    };
-    let mut prepared = Some(prepared);
-    match with_world_mut(|world| {
-        let resolved = match prepared
-            .take()
-            .expect("playback prepared once")
-            .into_options(placement, &world.resource::<AudioState>().memory())
-        {
-            Ok(options) => options,
-            Err(error) => return status_from_audio_error(error),
+    acacia_scripting_core::abi::guard(|| {
+        if out_voice_id.is_null() {
+            return report("out_voice_id", ArgError::Null { len: None });
+        }
+        let playback = Playback {
+            options,
+            spatializer_ptr,
+            spatializer_len,
+            preset,
+            markers_ptr,
+            markers_len,
+            concurrency,
+            mix_matrix,
+            ambisonic,
+            curve_ptr,
+            curve_len,
         };
-        match world.resource_mut::<AudioState>().play(&clip, &resolved) {
-            Ok(voice_id) => {
-                out_voice_id.write(voice_id.0);
-                StatusCode::Ok
+        // SAFETY: caller upholds the pointer contracts for `playback`.
+        let prepared = match unsafe { playback.prepare() } {
+            Ok(prepared) => prepared,
+            Err(status) => return status,
+        };
+        let clip = match resolve_audio_clip_handle(asset_handle) {
+            Ok(clip) => clip,
+            Err(status) => return status,
+        };
+        let placement = match prepared.resolve_placement() {
+            Ok(placement) => placement,
+            Err(status) => return status,
+        };
+        let mut prepared = Some(prepared);
+        match with_world_mut(|world| {
+            let resolved = match prepared
+                .take()
+                .expect("playback prepared once")
+                .into_options(placement, &world.resource::<AudioState>().memory())
+            {
+                Ok(options) => options,
+                Err(error) => return status_from_audio_error(error),
+            };
+            match world.resource_mut::<AudioState>().play(&clip, &resolved) {
+                Ok(voice_id) => {
+                    out_voice_id.write(voice_id.0);
+                    StatusCode::Ok
+                }
+                Err(error) => status_from_audio_error(error),
             }
-            Err(error) => status_from_audio_error(error),
+        }) {
+            Some(status) => status,
+            None => {
+                set_last_error("no world pointer set");
+                StatusCode::InternalError
+            }
         }
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
+    })
 }

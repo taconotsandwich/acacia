@@ -22,7 +22,7 @@ Package: `acacia-core`. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | `script_host`, `script_reload`, `status`, `error_buffer` | `ScriptTypeId`, `CallbackMask`, `ScriptReloadMode`; `StatusCode` and the last-error buffer behind `acacia_error_get_last` |
-| `handle_ids`, `handle_tables` | One id space for asset, group, node-load and save handles; the generational `SyncHandleTable` |
+| `handle_ids`, `handle_tables` | One id space for asset, group, node-load and save handles; `AsyncOpTable` for in-flight async operations |
 | `script_commands` | `CoreCommand`, `WorldCommand`, `DeferredCommandScope`, `DeferredWorldScope`, the flush, the transform overlays and activity observers |
 | `ffi`, `types`, `conversions`, `generated` | Core C exports (entity, component, hierarchy, name, time, events, `transform3d::{local, world}`, `transform2d::{local, world}`); `world_ptr` frames; `Ffi*` types and layout assertions |
 | `domain_ffi`, `scripted_component`, `host_marker` | `domain_ffi_exports!` and export retention; whole-component reads and writes for domain exports; `acacia_ffi_main_program_marker` |
@@ -117,7 +117,8 @@ Package: `acacia-core`. Zone: runtime.
 
 ## Features
 
-- `std` (default): thread-local error buffer and `handle_tables`.
+- `std` (default): delegates the last-error buffer to `acacia-ffi-abi` and
+  enables `handle_tables`.
 - `managed-data`: `script_packet` and `script_type_map`, without a host;
   the `replication` feature of `acacia-script-rs` turns it on.
 - `assets`: the `assets` module without `managed`, for games that

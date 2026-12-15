@@ -18,50 +18,52 @@ use glam::UVec2;
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_terrain3d_release_tile(entity: FfiEntity, x: u32, y: u32) -> StatusCode {
-    with_world_mut(|world| {
-        let e = acacia_core::Entity::from(entity);
-        if !world.is_alive(e) {
-            set_last_error("terrain entity is dead");
-            return StatusCode::EntityDead;
-        }
-        let Some(terrain) = world.get_component::<Terrain3D>(e).map(|terrain| terrain.clone()) else {
-            set_last_error("entity has no Terrain3D component");
-            return StatusCode::ComponentNotFound;
-        };
-        let coord = UVec2::new(x, y);
-        if !coord_in_grid(coord, terrain.grid_size) {
-            set_last_error("terrain tile coordinate is outside the grid");
-            return StatusCode::InvalidArgument;
-        }
-        let Some(child) = find_tile_child(world, e, coord) else {
-            set_last_error("no tile at the requested coordinate");
-            return StatusCode::InvalidHandle;
-        };
-        let Some(tile) = world.get_component::<TerrainTile>(child).map(|tile| tile.clone()) else {
-            set_last_error("no tile at the requested coordinate");
-            return StatusCode::InvalidHandle;
-        };
-        if !tile.scripted {
-            set_last_error("acacia_terrain3d_release_tile only evicts script-created tiles");
-            return StatusCode::InvalidHandle;
-        }
-        if let Some(queue) = world.get_resource_mut::<TerrainGpuReleaseQueue>() {
-            queue.enqueue(e, coord);
-        }
-        let mut next = tile;
-        next.state = TileState::Unloaded;
-        next.tile_data = None;
-        next.dirty_region = None;
-        next.pending_collider_rebuild = false;
-        next.pending_save = false;
-        next.scripted = false;
-        next.target_mip = 0;
-        world.add_component(child, next);
-        StatusCode::Ok
-    })
-    .unwrap_or_else(|| {
-        set_last_error("no world pointer set");
-        StatusCode::InternalError
+    acacia_scripting_core::abi::guard(|| {
+        with_world_mut(|world| {
+            let e = acacia_core::Entity::from(entity);
+            if !world.is_alive(e) {
+                set_last_error("terrain entity is dead");
+                return StatusCode::EntityDead;
+            }
+            let Some(terrain) = world.get_component::<Terrain3D>(e).map(|terrain| terrain.clone()) else {
+                set_last_error("entity has no Terrain3D component");
+                return StatusCode::ComponentNotFound;
+            };
+            let coord = UVec2::new(x, y);
+            if !coord_in_grid(coord, terrain.grid_size) {
+                set_last_error("terrain tile coordinate is outside the grid");
+                return StatusCode::InvalidArgument;
+            }
+            let Some(child) = find_tile_child(world, e, coord) else {
+                set_last_error("no tile at the requested coordinate");
+                return StatusCode::InvalidHandle;
+            };
+            let Some(tile) = world.get_component::<TerrainTile>(child).map(|tile| tile.clone()) else {
+                set_last_error("no tile at the requested coordinate");
+                return StatusCode::InvalidHandle;
+            };
+            if !tile.scripted {
+                set_last_error("acacia_terrain3d_release_tile only evicts script-created tiles");
+                return StatusCode::InvalidHandle;
+            }
+            if let Some(queue) = world.get_resource_mut::<TerrainGpuReleaseQueue>() {
+                queue.enqueue(e, coord);
+            }
+            let mut next = tile;
+            next.state = TileState::Unloaded;
+            next.tile_data = None;
+            next.dirty_region = None;
+            next.pending_collider_rebuild = false;
+            next.pending_save = false;
+            next.scripted = false;
+            next.target_mip = 0;
+            world.add_component(child, next);
+            StatusCode::Ok
+        })
+        .unwrap_or_else(|| {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
+        })
     })
 }
 
@@ -80,32 +82,34 @@ pub extern "C" fn acacia_terrain3d_get_tile_state(
     y: u32,
     out_state: Out<'_, u32>,
 ) -> StatusCode {
-    if out_state.is_null() {
-        return report("out_state", ArgError::Null { len: None });
-    }
-    with_world(|world| {
-        let e = acacia_core::Entity::from(entity);
-        if !world.is_alive(e) {
-            set_last_error("terrain entity is dead");
-            return StatusCode::EntityDead;
+    acacia_scripting_core::abi::guard(|| {
+        if out_state.is_null() {
+            return report("out_state", ArgError::Null { len: None });
         }
-        let Some(terrain) = world.get_component::<Terrain3D>(e).map(|terrain| terrain.clone()) else {
-            set_last_error("entity has no Terrain3D component");
-            return StatusCode::ComponentNotFound;
-        };
-        let coord = UVec2::new(x, y);
-        if !coord_in_grid(coord, terrain.grid_size) {
-            set_last_error("terrain tile coordinate is outside the grid");
-            return StatusCode::InvalidArgument;
-        }
-        let state = find_tile_child(world, e, coord)
-            .and_then(|child| world.get_component::<TerrainTile>(child).map(|t| t.state))
-            .unwrap_or(TileState::Unloaded);
-        out_state.write(tile_state_to_u32(state));
-        StatusCode::Ok
-    })
-    .unwrap_or_else(|| {
-        set_last_error("no world pointer set");
-        StatusCode::InternalError
+        with_world(|world| {
+            let e = acacia_core::Entity::from(entity);
+            if !world.is_alive(e) {
+                set_last_error("terrain entity is dead");
+                return StatusCode::EntityDead;
+            }
+            let Some(terrain) = world.get_component::<Terrain3D>(e).map(|terrain| terrain.clone()) else {
+                set_last_error("entity has no Terrain3D component");
+                return StatusCode::ComponentNotFound;
+            };
+            let coord = UVec2::new(x, y);
+            if !coord_in_grid(coord, terrain.grid_size) {
+                set_last_error("terrain tile coordinate is outside the grid");
+                return StatusCode::InvalidArgument;
+            }
+            let state = find_tile_child(world, e, coord)
+                .and_then(|child| world.get_component::<TerrainTile>(child).map(|t| t.state))
+                .unwrap_or(TileState::Unloaded);
+            out_state.write(tile_state_to_u32(state));
+            StatusCode::Ok
+        })
+        .unwrap_or_else(|| {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
+        })
     })
 }

@@ -58,7 +58,7 @@ pub use transition::{acacia_audio_event_cancel_transition, acacia_audio_event_ge
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_event_get_snapshot_intensity(id: u32) -> f32 {
-    read(|events| events.snapshot_intensity(AudioEventId(id))).unwrap_or(f32::NAN)
+    acacia_scripting_core::abi::guard(|| read(|events| events.snapshot_intensity(AudioEventId(id))).unwrap_or(f32::NAN))
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -69,12 +69,14 @@ pub extern "C" fn acacia_audio_event_set_snapshot_intensity(
     seconds: f32,
     shape: u8,
 ) -> StatusCode {
-    mutate(|events| {
-        events.set_snapshot_intensity(
-            AudioEventId(id),
-            intensity,
-            crate::conversions::fade::resolve_fade(seconds, shape)?,
-        )
+    acacia_scripting_core::abi::guard(|| {
+        mutate(|events| {
+            events.set_snapshot_intensity(
+                AudioEventId(id),
+                intensity,
+                crate::conversions::fade::resolve_fade(seconds, shape)?,
+            )
+        })
     })
 }
 
@@ -110,24 +112,28 @@ pub(super) fn instance(events: &AudioEvents, id: u32) -> Result<&EventInstance, 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_event_create(asset: u64, out: Out<'_, u32>) -> StatusCode {
-    let out = match value::output(out) {
-        Ok(out) => out,
-        Err(status) => return status,
-    };
-    let Some(definition) = loaded_asset::<AudioEventDefinition>(asset) else {
-        return value::invalid("asset is not a loaded AudioEventAsset");
-    };
-    value::write(out, change(|events| events.create(definition).map(|id| id.0)))
+    acacia_scripting_core::abi::guard(|| {
+        let out = match value::output(out) {
+            Ok(out) => out,
+            Err(status) => return status,
+        };
+        let Some(definition) = loaded_asset::<AudioEventDefinition>(asset) else {
+            return value::invalid("asset is not a loaded AudioEventAsset");
+        };
+        value::write(out, change(|events| events.create(definition).map(|id| id.0)))
+    })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_event_start(id: u32, quantization: u8, beat_multiple: u8) -> StatusCode {
-    let quantization = match crate::device::clock::quantization(quantization, beat_multiple) {
-        Ok(value) => value,
-        Err(status) => return status,
-    };
-    mutate(|events| events.start(AudioEventId(id), quantization))
+    acacia_scripting_core::abi::guard(|| {
+        let quantization = match crate::device::clock::quantization(quantization, beat_multiple) {
+            Ok(value) => value,
+            Err(status) => return status,
+        };
+        mutate(|events| events.start(AudioEventId(id), quantization))
+    })
 }
 
 /// # Safety
@@ -140,113 +146,125 @@ pub unsafe extern "C" fn acacia_audio_event_trigger_transition(
     len: i32,
     late_policy: u8,
 ) -> StatusCode {
-    let late_policy = match late_policy {
-        0 => Some(acacia_audio_mixer::event::TransitionLatePolicy::WaitForReady),
-        1 => Some(acacia_audio_mixer::event::TransitionLatePolicy::KeepDeadline),
-        u8::MAX => None,
-        _ => return value::invalid("unknown transition late policy"),
-    };
-    // SAFETY: the caller passes `name` as null or readable for `len` bytes,
-    // as this export's contract states.
-    let name = match value::name("name", unsafe { abi::utf8(name, len) }) {
-        Ok(name) => name,
-        Err(status) => return status,
-    };
-    mutate(|events| events.trigger_transition(AudioEventId(id), name, late_policy))
+    acacia_scripting_core::abi::guard(|| {
+        let late_policy = match late_policy {
+            0 => Some(acacia_audio_mixer::event::TransitionLatePolicy::WaitForReady),
+            1 => Some(acacia_audio_mixer::event::TransitionLatePolicy::KeepDeadline),
+            u8::MAX => None,
+            _ => return value::invalid("unknown transition late policy"),
+        };
+        // SAFETY: the caller passes `name` as null or readable for `len` bytes,
+        // as this export's contract states.
+        let name = match value::name("name", unsafe { abi::utf8(name, len) }) {
+            Ok(name) => name,
+            Err(status) => return status,
+        };
+        mutate(|events| events.trigger_transition(AudioEventId(id), name, late_policy))
+    })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_event_stop(id: u32, fade_ms: u32, shape: u8) -> StatusCode {
-    mutate(|events| {
-        events.stop(
-            AudioEventId(id),
-            crate::conversions::fade::resolve_fade(fade_ms as f32 / 1000.0, shape)?,
-        )
+    acacia_scripting_core::abi::guard(|| {
+        mutate(|events| {
+            events.stop(
+                AudioEventId(id),
+                crate::conversions::fade::resolve_fade(fade_ms as f32 / 1000.0, shape)?,
+            )
+        })
     })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_event_key_off(id: u32) -> StatusCode {
-    mutate(|events| events.key_off(AudioEventId(id)))
+    acacia_scripting_core::abi::guard(|| mutate(|events| events.key_off(AudioEventId(id))))
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_event_pause(id: u32) -> StatusCode {
-    mutate(|events| events.pause(AudioEventId(id)))
+    acacia_scripting_core::abi::guard(|| mutate(|events| events.pause(AudioEventId(id))))
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_event_resume(id: u32) -> StatusCode {
-    mutate(|events| events.resume(AudioEventId(id)))
+    acacia_scripting_core::abi::guard(|| mutate(|events| events.resume(AudioEventId(id))))
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_event_release(id: u32) -> StatusCode {
-    mutate(|events| events.release(AudioEventId(id)))
+    acacia_scripting_core::abi::guard(|| mutate(|events| events.release(AudioEventId(id))))
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_event_is_released(id: u32) -> u8 {
-    read(|events| {
-        Ok(u8::from(
-            events.instance(AudioEventId(id)).is_none_or(EventInstance::is_released),
-        ))
+    acacia_scripting_core::abi::guard(|| {
+        read(|events| {
+            Ok(u8::from(
+                events.instance(AudioEventId(id)).is_none_or(EventInstance::is_released),
+            ))
+        })
+        .unwrap_or(super::FFI_ERROR_BOOL)
     })
-    .unwrap_or(super::FFI_ERROR_BOOL)
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_event_get_state(id: u32) -> u8 {
-    read(|events| Ok(instance(events, id)?.state() as u8)).unwrap_or(u8::MAX)
+    acacia_scripting_core::abi::guard(|| read(|events| Ok(instance(events, id)?.state() as u8)).unwrap_or(u8::MAX))
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_event_is_runtime_owned(id: u32) -> u8 {
-    read(|events| Ok(u8::from(instance(events, id)?.is_runtime_owned()))).unwrap_or(super::FFI_ERROR_BOOL)
+    acacia_scripting_core::abi::guard(|| {
+        read(|events| Ok(u8::from(instance(events, id)?.is_runtime_owned()))).unwrap_or(super::FFI_ERROR_BOOL)
+    })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_event_get_volume(id: u32) -> f32 {
-    read(|events| Ok(instance(events, id)?.volume())).unwrap_or(f32::NAN)
+    acacia_scripting_core::abi::guard(|| read(|events| Ok(instance(events, id)?.volume())).unwrap_or(f32::NAN))
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_event_set_volume(id: u32, volume: f32) -> StatusCode {
-    mutate(|events| events.set_volume(AudioEventId(id), volume))
+    acacia_scripting_core::abi::guard(|| mutate(|events| events.set_volume(AudioEventId(id), volume)))
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_event_get_playback_rate(id: u32) -> f32 {
-    read(|events| Ok(instance(events, id)?.playback_rate())).unwrap_or(f32::NAN)
+    acacia_scripting_core::abi::guard(|| read(|events| Ok(instance(events, id)?.playback_rate())).unwrap_or(f32::NAN))
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_event_set_playback_rate(id: u32, playback_rate: f32) -> StatusCode {
-    mutate(|events| events.set_playback_rate(AudioEventId(id), playback_rate))
+    acacia_scripting_core::abi::guard(|| mutate(|events| events.set_playback_rate(AudioEventId(id), playback_rate)))
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_event_get_paused(id: u32) -> u8 {
-    read(|events| Ok(u8::from(instance(events, id)?.paused()))).unwrap_or(super::FFI_ERROR_BOOL)
+    acacia_scripting_core::abi::guard(|| {
+        read(|events| Ok(u8::from(instance(events, id)?.paused()))).unwrap_or(super::FFI_ERROR_BOOL)
+    })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_event_get_timeline_position(id: u32) -> f64 {
-    read(|events| Ok(instance(events, id)?.timeline_position())).unwrap_or(f64::NAN)
+    acacia_scripting_core::abi::guard(|| {
+        read(|events| Ok(instance(events, id)?.timeline_position())).unwrap_or(f64::NAN)
+    })
 }
 
 /// Move the event's timeline cursor to `seconds`: a playing event seeks its
@@ -255,7 +273,7 @@ pub extern "C" fn acacia_audio_event_get_timeline_position(id: u32) -> f64 {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_event_set_timeline_position(id: u32, seconds: f64) -> StatusCode {
-    mutate(|events| events.set_timeline_position(AudioEventId(id), seconds))
+    acacia_scripting_core::abi::guard(|| mutate(|events| events.set_timeline_position(AudioEventId(id), seconds)))
 }
 
 /// # Safety
@@ -263,22 +281,26 @@ pub extern "C" fn acacia_audio_event_set_timeline_position(id: u32, seconds: f64
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_event_get_error(id: u32, out: *mut u8, capacity: i32) -> i32 {
-    read(|events| {
-        let error = instance(events, id)?.error().unwrap_or("");
-        // SAFETY: the caller passes `out` as null or writable for `capacity`
-        // bytes, as this export's contract states.
-        let out = unsafe { abi::query_out_slice(out, capacity) };
-        Ok(value::copy_text(error, out))
+    acacia_scripting_core::abi::guard(|| {
+        read(|events| {
+            let error = instance(events, id)?.error().unwrap_or("");
+            // SAFETY: the caller passes `out` as null or writable for `capacity`
+            // bytes, as this export's contract states.
+            let out = unsafe { abi::query_out_slice(out, capacity) };
+            Ok(value::copy_text(error, out))
+        })
+        .unwrap_or(-1)
     })
-    .unwrap_or(-1)
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_event_set_programmer_clip(id: u32, asset: u64) -> StatusCode {
-    let clip = match crate::device::clip::resolve_audio_clip_handle(asset) {
-        Ok(clip) => clip,
-        Err(status) => return status,
-    };
-    mutate(|events| events.set_programmer_clip(AudioEventId(id), &clip))
+    acacia_scripting_core::abi::guard(|| {
+        let clip = match crate::device::clip::resolve_audio_clip_handle(asset) {
+            Ok(clip) => clip,
+            Err(status) => return status,
+        };
+        mutate(|events| events.set_programmer_clip(AudioEventId(id), &clip))
+    })
 }

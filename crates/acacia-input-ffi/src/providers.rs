@@ -36,65 +36,69 @@ pub(crate) fn has_open_provider_contexts(world: &acacia_ecs::world::World) -> bo
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_provider_create(resolution: u8, panel: Option<PanelCallback>) -> u64 {
-    let resolution = match resolution {
-        0 => acacia_input::InputResolution::Bindings,
-        #[cfg(feature = "input-maps")]
-        1 => acacia_input::InputResolution::Actions,
-        #[cfg(not(feature = "input-maps"))]
-        1 => return crate::input_maps_unavailable(0),
-        _ => return 0,
-    };
-    write_world(|world| {
-        if world.get_resource::<InputResource>().is_none() {
-            return 0;
-        }
-        if world.get_resource::<Providers>().is_none() {
-            world.insert_resource(Providers::default());
-        }
-        let Ok(id) = NEXT_CONTEXT.try_update(Ordering::Relaxed, Ordering::Relaxed, |id| id.checked_add(1)) else {
-            return 0;
+    acacia_scripting_core::abi::guard(|| {
+        let resolution = match resolution {
+            0 => acacia_input::InputResolution::Bindings,
+            #[cfg(feature = "input-maps")]
+            1 => acacia_input::InputResolution::Actions,
+            #[cfg(not(feature = "input-maps"))]
+            1 => return crate::input_maps_unavailable(0),
+            _ => return 0,
         };
-        world.resource_mut::<Providers>().contexts.insert(
-            id,
-            Session {
-                devices: HashMap::new(),
-                state: Arc::new(Mutex::new(SessionState {
-                    resolution,
-                    panel,
-                    ..Default::default()
-                })),
-            },
-        );
-        id
+        write_world(|world| {
+            if world.get_resource::<InputResource>().is_none() {
+                return 0;
+            }
+            if world.get_resource::<Providers>().is_none() {
+                world.insert_resource(Providers::default());
+            }
+            let Ok(id) = NEXT_CONTEXT.try_update(Ordering::Relaxed, Ordering::Relaxed, |id| id.checked_add(1)) else {
+                return 0;
+            };
+            world.resource_mut::<Providers>().contexts.insert(
+                id,
+                Session {
+                    devices: HashMap::new(),
+                    state: Arc::new(Mutex::new(SessionState {
+                        resolution,
+                        panel,
+                        ..Default::default()
+                    })),
+                },
+            );
+            id
+        })
+        .unwrap_or(0)
     })
-    .unwrap_or(0)
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_provider_close(context: u64) -> StatusCode {
-    write_world(|world| {
-        let Some(providers) = world.get_resource_mut::<Providers>() else {
-            return StatusCode::InvalidHandle;
-        };
-        let Some(session) = providers.contexts.remove(&context) else {
-            return StatusCode::InvalidHandle;
-        };
+    acacia_scripting_core::abi::guard(|| {
+        write_world(|world| {
+            let Some(providers) = world.get_resource_mut::<Providers>() else {
+                return StatusCode::InvalidHandle;
+            };
+            let Some(session) = providers.contexts.remove(&context) else {
+                return StatusCode::InvalidHandle;
+            };
 
-        {
-            let mut state = lock(&session.state);
-            state.closed = true;
-            state.actions.clear();
-            state.maps.clear();
-            state.reported.clear();
-        }
-        let input = world.resource_mut::<InputResource>();
-        for device in session.devices.keys() {
-            input.providers.remove(DeviceId(*device));
-        }
-        StatusCode::Ok
+            {
+                let mut state = lock(&session.state);
+                state.closed = true;
+                state.actions.clear();
+                state.maps.clear();
+                state.reported.clear();
+            }
+            let input = world.resource_mut::<InputResource>();
+            for device in session.devices.keys() {
+                input.providers.remove(DeviceId(*device));
+            }
+            StatusCode::Ok
+        })
+        .unwrap_or(StatusCode::InternalError)
     })
-    .unwrap_or(StatusCode::InternalError)
 }
 
 /// # Safety
@@ -112,99 +116,103 @@ pub unsafe extern "C" fn acacia_input_provider_add_device(
     platform_user: u64,
     out_device: Out<'_, u32>,
 ) -> StatusCode {
-    // SAFETY: C# passes `name_ptr` as `name_len` readable UTF-8 bytes.
-    let display_name = match unsafe { utf8(name_ptr, name_len) } {
-        Ok(name) => name,
-        Err(err) => return report("name_ptr", err),
-    };
-    if out_device.is_null() {
-        return report("out_device", ArgError::Null { len: None });
-    }
-    write_world(|world| {
-        if !world
-            .get_resource::<Providers>()
-            .is_some_and(|p| p.contexts.contains_key(&context))
-        {
-            return StatusCode::InvalidHandle;
+    acacia_scripting_core::abi::guard(|| {
+        // SAFETY: C# passes `name_ptr` as `name_len` readable UTF-8 bytes.
+        let display_name = match unsafe { utf8(name_ptr, name_len) } {
+            Ok(name) => name,
+            Err(err) => return report("name_ptr", err),
+        };
+        if out_device.is_null() {
+            return report("out_device", ArgError::Null { len: None });
         }
-        let session = world.resource::<Providers>().contexts[&context].state.clone();
-        let input = world.resource_mut::<InputResource>();
-        let Some(layout) = name(input, layout_id).and_then(|name| input.layouts().get(name)) else {
-            return StatusCode::InvalidArgument;
-        };
-        let controls = layout
-            .controls()
-            .into_iter()
-            .map(|resolved| {
-                let value = resolved.control.value.value_type();
-                let binding = match value {
-                    ActionValueType::Button => ControlBindingKind::Button,
-                    ActionValueType::Axis => ControlBindingKind::Axis,
-                    ActionValueType::Vector2 => ControlBindingKind::Vector2,
-                    _ => ControlBindingKind::None,
-                };
-                ControlInfo::typed(resolved.control.name.clone(), binding, value)
-            })
-            .collect();
-        let layout_name = layout.name().to_owned();
-        let device = loop {
-            let Ok(id) = NEXT_DEVICE.try_update(Ordering::Relaxed, Ordering::Relaxed, |id| {
-                id.checked_sub(1).filter(|id| *id > 1)
-            }) else {
+        write_world(|world| {
+            if !world
+                .get_resource::<Providers>()
+                .is_some_and(|p| p.contexts.contains_key(&context))
+            {
                 return StatusCode::InvalidHandle;
-            };
-            if !input.providers.devices().iter().any(|device| device.id.0 == id) {
-                break id;
             }
-        };
-        let shared = Arc::new(Mutex::new(Stream::default()));
-        input.add_provider(Box::new(ManagedDevice {
-            devices: vec![DeviceInfo {
-                id: DeviceId(device),
-                layout: layout_name.into(),
-                name: display_name.to_owned(),
-                platform_user: PlatformUserId::new(platform_user),
-                controls,
-            }],
-            stream: shared.clone(),
-            metadata: Metadata::default(),
-            session,
-            context,
-        }));
+            let session = world.resource::<Providers>().contexts[&context].state.clone();
+            let input = world.resource_mut::<InputResource>();
+            let Some(layout) = name(input, layout_id).and_then(|name| input.layouts().get(name)) else {
+                return StatusCode::InvalidArgument;
+            };
+            let controls = layout
+                .controls()
+                .into_iter()
+                .map(|resolved| {
+                    let value = resolved.control.value.value_type();
+                    let binding = match value {
+                        ActionValueType::Button => ControlBindingKind::Button,
+                        ActionValueType::Axis => ControlBindingKind::Axis,
+                        ActionValueType::Vector2 => ControlBindingKind::Vector2,
+                        _ => ControlBindingKind::None,
+                    };
+                    ControlInfo::typed(resolved.control.name.clone(), binding, value)
+                })
+                .collect();
+            let layout_name = layout.name().to_owned();
+            let device = loop {
+                let Ok(id) = NEXT_DEVICE.try_update(Ordering::Relaxed, Ordering::Relaxed, |id| {
+                    id.checked_sub(1).filter(|id| *id > 1)
+                }) else {
+                    return StatusCode::InvalidHandle;
+                };
+                if !input.providers.devices().iter().any(|device| device.id.0 == id) {
+                    break id;
+                }
+            };
+            let shared = Arc::new(Mutex::new(Stream::default()));
+            input.add_provider(Box::new(ManagedDevice {
+                devices: vec![DeviceInfo {
+                    id: DeviceId(device),
+                    layout: layout_name.into(),
+                    name: display_name.to_owned(),
+                    platform_user: PlatformUserId::new(platform_user),
+                    controls,
+                }],
+                stream: shared.clone(),
+                metadata: Metadata::default(),
+                session,
+                context,
+            }));
 
-        world
-            .resource_mut::<Providers>()
-            .contexts
-            .get_mut(&context)
-            .expect("validated provider")
-            .devices
-            .insert(device, shared);
-        out_device.write(device);
-        StatusCode::Ok
+            world
+                .resource_mut::<Providers>()
+                .contexts
+                .get_mut(&context)
+                .expect("validated provider")
+                .devices
+                .insert(device, shared);
+            out_device.write(device);
+            StatusCode::Ok
+        })
+        .unwrap_or(StatusCode::InternalError)
     })
-    .unwrap_or(StatusCode::InternalError)
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_provider_remove_device(context: u64, device: u32) -> StatusCode {
-    write_world(|world| {
-        let Some(providers) = world.get_resource_mut::<Providers>() else {
-            return StatusCode::InvalidHandle;
-        };
-        if providers
-            .contexts
-            .get_mut(&context)
-            .and_then(|session| session.devices.remove(&device))
-            .is_none()
-        {
-            return StatusCode::InvalidHandle;
-        }
+    acacia_scripting_core::abi::guard(|| {
+        write_world(|world| {
+            let Some(providers) = world.get_resource_mut::<Providers>() else {
+                return StatusCode::InvalidHandle;
+            };
+            if providers
+                .contexts
+                .get_mut(&context)
+                .and_then(|session| session.devices.remove(&device))
+                .is_none()
+            {
+                return StatusCode::InvalidHandle;
+            }
 
-        world.resource_mut::<InputResource>().providers.remove(DeviceId(device));
-        StatusCode::Ok
+            world.resource_mut::<InputResource>().providers.remove(DeviceId(device));
+            StatusCode::Ok
+        })
+        .unwrap_or(StatusCode::InternalError)
     })
-    .unwrap_or(StatusCode::InternalError)
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -214,33 +222,37 @@ pub extern "C" fn acacia_input_provider_take_rumble(
     device: u32,
     out_rumble: Out<'_, FfiInputProviderRumble>,
 ) -> u8 {
-    if out_rumble.is_null() {
-        report("out_rumble", ArgError::Null { len: None });
-        return 0;
-    }
-    let Some(shared) = stream(context, device) else {
-        return 0;
-    };
-    let Some(rumble) = lock(&shared).rumbles.pop_front() else {
-        return 0;
-    };
-    out_rumble.write(rumble);
-    1
+    acacia_scripting_core::abi::guard(|| {
+        if out_rumble.is_null() {
+            report("out_rumble", ArgError::Null { len: None });
+            return 0;
+        }
+        let Some(shared) = stream(context, device) else {
+            return 0;
+        };
+        let Some(rumble) = lock(&shared).rumbles.pop_front() else {
+            return 0;
+        };
+        out_rumble.write(rumble);
+        1
+    })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_input_test_world_poll_providers() -> StatusCode {
-    let status = acacia_scripting_core::ffi::access::write_resource::<InputResource, _>(|input| {
-        input
-            .poll_tick(1.0 / 60.0)
-            .map_or(StatusCode::InvalidArgument, |()| StatusCode::Ok)
+    acacia_scripting_core::abi::guard(|| {
+        let status = acacia_scripting_core::ffi::access::write_resource::<InputResource, _>(|input| {
+            input
+                .poll_tick(1.0 / 60.0)
+                .map_or(StatusCode::InvalidArgument, |()| StatusCode::Ok)
+        })
+        .unwrap_or(StatusCode::InternalError);
+        if status == StatusCode::Ok {
+            let _ = acacia_scripting_core::ffi::access::write_world(|world| {
+                crate::common::publish_world_input_events(world);
+            });
+        }
+        status
     })
-    .unwrap_or(StatusCode::InternalError);
-    if status == StatusCode::Ok {
-        let _ = acacia_scripting_core::ffi::access::write_world(|world| {
-            crate::common::publish_world_input_events(world);
-        });
-    }
-    status
 }

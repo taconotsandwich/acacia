@@ -86,12 +86,14 @@ pub use lod::{
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_animator3d_get_speed(entity: FfiEntity, out: Out<'_, f32>) -> StatusCode {
-    if out.is_null() {
-        return report("out", ArgError::Null { len: None });
-    }
-    with_animator!(entity, |animator| {
-        out.write(animator.speed);
-        StatusCode::Ok
+    acacia_scripting_core::abi::guard(|| {
+        if out.is_null() {
+            return report("out", ArgError::Null { len: None });
+        }
+        with_animator!(entity, |animator| {
+            out.write(animator.speed);
+            StatusCode::Ok
+        })
     })
 }
 
@@ -99,19 +101,21 @@ pub extern "C" fn acacia_animator3d_get_speed(entity: FfiEntity, out: Out<'_, f3
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_animator3d_set_speed(entity: FfiEntity, speed: f32) -> StatusCode {
-    if acacia_scripting_core::script_commands::is_deferred() {
-        acacia_scripting_ffi::domain_commands::push_domain_command(
-            crate::commands::AnimationCommand::SetAnimator3DSpeed {
-                entity: acacia_core::Entity::from(entity),
-                speed,
-            },
-        );
-        return StatusCode::Ok;
-    }
+    acacia_scripting_core::abi::guard(|| {
+        if acacia_scripting_core::script_commands::is_deferred() {
+            acacia_scripting_ffi::domain_commands::push_domain_command(
+                crate::commands::AnimationCommand::SetAnimator3DSpeed {
+                    entity: acacia_core::Entity::from(entity),
+                    speed,
+                },
+            );
+            return StatusCode::Ok;
+        }
 
-    with_animator_mut!(entity, |animator| {
-        animator.speed = speed;
-        StatusCode::Ok
+        with_animator_mut!(entity, |animator| {
+            animator.speed = speed;
+            StatusCode::Ok
+        })
     })
 }
 
@@ -122,19 +126,21 @@ pub extern "C" fn acacia_animator3d_set_speed(entity: FfiEntity, speed: f32) -> 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_animator3d_get_update_mode(entity: FfiEntity, out: *mut u8) -> StatusCode {
-    if out.is_null() {
-        set_last_error("null output pointer");
-        return StatusCode::InvalidArgument;
-    }
-    with_animator!(entity, |animator| {
-        // SAFETY: `out` was checked non-null and C# passes it as one writable byte.
-        unsafe {
-            *out = match animator.update_mode {
-                acacia_animation3d::AnimationUpdateMode::Frame => 0,
-                acacia_animation3d::AnimationUpdateMode::Fixed => 1,
-            }
-        };
-        StatusCode::Ok
+    acacia_scripting_core::abi::guard(|| {
+        if out.is_null() {
+            set_last_error("null output pointer");
+            return StatusCode::InvalidArgument;
+        }
+        with_animator!(entity, |animator| {
+            // SAFETY: `out` was checked non-null and C# passes it as one writable byte.
+            unsafe {
+                *out = match animator.update_mode {
+                    acacia_animation3d::AnimationUpdateMode::Frame => 0,
+                    acacia_animation3d::AnimationUpdateMode::Fixed => 1,
+                }
+            };
+            StatusCode::Ok
+        })
     })
 }
 
@@ -145,28 +151,30 @@ pub unsafe extern "C" fn acacia_animator3d_get_update_mode(entity: FfiEntity, ou
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_animator3d_set_update_mode(entity: FfiEntity, mode: u8) -> StatusCode {
-    let mode = match mode {
-        0 => acacia_animation3d::AnimationUpdateMode::Frame,
-        1 => acacia_animation3d::AnimationUpdateMode::Fixed,
-        _ => {
-            set_last_error("animation update mode must be frame (0) or fixed (1)");
-            return StatusCode::InvalidArgument;
+    acacia_scripting_core::abi::guard(|| {
+        let mode = match mode {
+            0 => acacia_animation3d::AnimationUpdateMode::Frame,
+            1 => acacia_animation3d::AnimationUpdateMode::Fixed,
+            _ => {
+                set_last_error("animation update mode must be frame (0) or fixed (1)");
+                return StatusCode::InvalidArgument;
+            }
+        };
+        if acacia_scripting_core::script_commands::is_deferred() {
+            return with_animator!(entity, |_animator| {
+                acacia_scripting_ffi::domain_commands::push_domain_command(
+                    crate::commands::AnimationCommand::SetAnimator3DUpdateMode {
+                        entity: acacia_core::Entity::from(entity),
+                        mode,
+                    },
+                );
+                StatusCode::Ok
+            });
         }
-    };
-    if acacia_scripting_core::script_commands::is_deferred() {
-        return with_animator!(entity, |_animator| {
-            acacia_scripting_ffi::domain_commands::push_domain_command(
-                crate::commands::AnimationCommand::SetAnimator3DUpdateMode {
-                    entity: acacia_core::Entity::from(entity),
-                    mode,
-                },
-            );
+        with_animator_mut!(entity, |animator| {
+            animator.update_mode = mode;
             StatusCode::Ok
-        });
-    }
-    with_animator_mut!(entity, |animator| {
-        animator.update_mode = mode;
-        StatusCode::Ok
+        })
     })
 }
 
@@ -182,12 +190,14 @@ pub unsafe extern "C" fn acacia_animator3d_get_clock(
     out_cap: i32,
     out_len: Out<'_, u32>,
 ) -> StatusCode {
-    if out_len.is_null() {
-        return report("out_len", ArgError::Null { len: None });
-    }
-    with_animator!(entity, |animator| {
-        // SAFETY: Caller guarantees `out_ptr` points to `out_cap` writable bytes.
-        unsafe { write_clock_name(Some(animator.clock), out_ptr, out_cap, out_len) }
+    acacia_scripting_core::abi::guard(|| {
+        if out_len.is_null() {
+            return report("out_len", ArgError::Null { len: None });
+        }
+        with_animator!(entity, |animator| {
+            // SAFETY: Caller guarantees `out_ptr` points to `out_cap` writable bytes.
+            unsafe { write_clock_name(Some(animator.clock), out_ptr, out_cap, out_len) }
+        })
     })
 }
 
@@ -202,37 +212,41 @@ pub unsafe extern "C" fn acacia_animator3d_set_clock(
     name_ptr: *const u8,
     name_len: i32,
 ) -> StatusCode {
-    // SAFETY: Caller upholds `name_ptr` pointing to `name_len` readable bytes.
-    let clock = match unsafe { parse_clock_id(name_ptr, name_len) } {
-        Ok(clock) => clock,
-        Err(status) => return status,
-    };
-    if acacia_scripting_core::script_commands::is_deferred() {
-        return with_animator!(entity, |_animator| {
-            acacia_scripting_ffi::domain_commands::push_domain_command(
-                crate::commands::AnimationCommand::SetAnimator3DClock {
-                    entity: acacia_core::Entity::from(entity),
-                    clock,
-                },
-            );
+    acacia_scripting_core::abi::guard(|| {
+        // SAFETY: Caller upholds `name_ptr` pointing to `name_len` readable bytes.
+        let clock = match unsafe { parse_clock_id(name_ptr, name_len) } {
+            Ok(clock) => clock,
+            Err(status) => return status,
+        };
+        if acacia_scripting_core::script_commands::is_deferred() {
+            return with_animator!(entity, |_animator| {
+                acacia_scripting_ffi::domain_commands::push_domain_command(
+                    crate::commands::AnimationCommand::SetAnimator3DClock {
+                        entity: acacia_core::Entity::from(entity),
+                        clock,
+                    },
+                );
+                StatusCode::Ok
+            });
+        }
+        with_animator_mut!(entity, |animator| {
+            animator.clock = clock;
             StatusCode::Ok
-        });
-    }
-    with_animator_mut!(entity, |animator| {
-        animator.clock = clock;
-        StatusCode::Ok
+        })
     })
 }
 /// Get the root motion mode as a RootMotionMode enum value.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_animator3d_get_root_motion_mode(entity: FfiEntity, out: Out<'_, u8>) -> StatusCode {
-    if out.is_null() {
-        return report("out", ArgError::Null { len: None });
-    }
-    with_animator!(entity, |animator| {
-        out.write(crate::conversions::root_motion_mode_to_ffi(animator.root_motion_mode).0);
-        StatusCode::Ok
+    acacia_scripting_core::abi::guard(|| {
+        if out.is_null() {
+            return report("out", ArgError::Null { len: None });
+        }
+        with_animator!(entity, |animator| {
+            out.write(crate::conversions::root_motion_mode_to_ffi(animator.root_motion_mode).0);
+            StatusCode::Ok
+        })
     })
 }
 
@@ -240,21 +254,23 @@ pub extern "C" fn acacia_animator3d_get_root_motion_mode(entity: FfiEntity, out:
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_animator3d_set_root_motion_mode(entity: FfiEntity, mode: u8) -> StatusCode {
-    let rm_mode = crate::conversions::root_motion_mode_from_ffi(FfiRootMotionMode(mode));
+    acacia_scripting_core::abi::guard(|| {
+        let rm_mode = crate::conversions::root_motion_mode_from_ffi(FfiRootMotionMode(mode));
 
-    if acacia_scripting_core::script_commands::is_deferred() {
-        acacia_scripting_ffi::domain_commands::push_domain_command(
-            crate::commands::AnimationCommand::SetAnimator3DRootMotionMode {
-                entity: acacia_core::Entity::from(entity),
-                mode: rm_mode,
-            },
-        );
-        return StatusCode::Ok;
-    }
+        if acacia_scripting_core::script_commands::is_deferred() {
+            acacia_scripting_ffi::domain_commands::push_domain_command(
+                crate::commands::AnimationCommand::SetAnimator3DRootMotionMode {
+                    entity: acacia_core::Entity::from(entity),
+                    mode: rm_mode,
+                },
+            );
+            return StatusCode::Ok;
+        }
 
-    with_animator_mut!(entity, |animator| {
-        animator.root_motion_mode = rm_mode;
-        StatusCode::Ok
+        with_animator_mut!(entity, |animator| {
+            animator.root_motion_mode = rm_mode;
+            StatusCode::Ok
+        })
     })
 }
 
@@ -265,37 +281,39 @@ pub extern "C" fn acacia_animator3d_get_root_motion_delta(
     entity: FfiEntity,
     out: Out<'_, FfiRootMotionDelta>,
 ) -> StatusCode {
-    if out.is_null() {
-        return report("out", ArgError::Null { len: None });
-    }
+    acacia_scripting_core::abi::guard(|| {
+        if out.is_null() {
+            return report("out", ArgError::Null { len: None });
+        }
 
-    match with_world(|world| {
-        let e = acacia_core::Entity::from(entity);
-        if !world.is_alive(e) {
-            set_last_error("entity is not alive");
-            return StatusCode::EntityDead;
-        }
-        match world.get_component::<acacia_animation3d::root_motion::RootMotionDelta>(e) {
-            Some(delta) => {
-                out.write(crate::conversions::root_motion_delta_to_ffi(*delta));
-                StatusCode::Ok
+        match with_world(|world| {
+            let e = acacia_core::Entity::from(entity);
+            if !world.is_alive(e) {
+                set_last_error("entity is not alive");
+                return StatusCode::EntityDead;
             }
+            match world.get_component::<acacia_animation3d::root_motion::RootMotionDelta>(e) {
+                Some(delta) => {
+                    out.write(crate::conversions::root_motion_delta_to_ffi(*delta));
+                    StatusCode::Ok
+                }
+                None => {
+                    // No RootMotionDelta component — write zero delta.
+                    out.write(FfiRootMotionDelta {
+                        translation: glam::Vec3::ZERO,
+                        rotation: glam::Quat::IDENTITY.into(),
+                    });
+                    StatusCode::Ok
+                }
+            }
+        }) {
+            Some(status) => status,
             None => {
-                // No RootMotionDelta component — write zero delta.
-                out.write(FfiRootMotionDelta {
-                    translation: glam::Vec3::ZERO,
-                    rotation: glam::Quat::IDENTITY.into(),
-                });
-                StatusCode::Ok
+                set_last_error("no world pointer set");
+                StatusCode::InternalError
             }
         }
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
+    })
 }
 
 // ===========================================================================
@@ -316,18 +334,20 @@ pub unsafe extern "C" fn acacia_animator3d_is_tag_active(
     name_len: i32,
     out: Out<'_, u8>,
 ) -> StatusCode {
-    // SAFETY: C# passes `name_ptr` as `name_len` readable UTF-8 bytes.
-    let name = match unsafe { utf8(name_ptr, name_len) } {
-        Ok(name) => name,
-        Err(err) => return report("name_ptr", err),
-    };
-    if out.is_null() {
-        return report("out", ArgError::Null { len: None });
-    }
+    acacia_scripting_core::abi::guard(|| {
+        // SAFETY: C# passes `name_ptr` as `name_len` readable UTF-8 bytes.
+        let name = match unsafe { utf8(name_ptr, name_len) } {
+            Ok(name) => name,
+            Err(err) => return report("name_ptr", err),
+        };
+        if out.is_null() {
+            return report("out", ArgError::Null { len: None });
+        }
 
-    with_animator!(entity, |animator| {
-        out.write(animator.is_tag_active(name) as u8);
-        StatusCode::Ok
+        with_animator!(entity, |animator| {
+            out.write(animator.is_tag_active(name) as u8);
+            StatusCode::Ok
+        })
     })
 }
 

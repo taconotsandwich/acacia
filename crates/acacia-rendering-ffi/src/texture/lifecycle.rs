@@ -17,69 +17,75 @@ pub extern "C" fn acacia_runtime_texture_create(
     format: u8,
     out_handle: Out<'_, u64>,
 ) -> StatusCode {
-    if out_handle.is_null() {
-        return report("out_handle", ArgError::Null { len: None });
-    }
-    let fmt = match RuntimeTextureFormat::from_u8(format) {
-        Some(f) => f,
-        None => {
-            set_last_error("invalid texture format");
-            return StatusCode::InvalidArgument;
+    acacia_scripting_core::abi::guard(|| {
+        if out_handle.is_null() {
+            return report("out_handle", ArgError::Null { len: None });
         }
-    };
-
-    match with_world_mut(|world| {
-        let reg = world.resource_mut::<RuntimeTextureRegistry>();
-        match reg.create(width, height, fmt) {
-            Some(handle) => {
-                out_handle.write(handle.to_bits());
-                StatusCode::Ok
-            }
+        let fmt = match RuntimeTextureFormat::from_u8(format) {
+            Some(f) => f,
             None => {
-                set_last_error("width and height must be non-zero");
-                StatusCode::InvalidArgument
+                set_last_error("invalid texture format");
+                return StatusCode::InvalidArgument;
+            }
+        };
+
+        match with_world_mut(|world| {
+            let reg = world.resource_mut::<RuntimeTextureRegistry>();
+            match reg.create(width, height, fmt) {
+                Some(handle) => {
+                    out_handle.write(handle.to_bits());
+                    StatusCode::Ok
+                }
+                None => {
+                    set_last_error("width and height must be non-zero");
+                    StatusCode::InvalidArgument
+                }
+            }
+        }) {
+            Some(status) => status,
+            None => {
+                set_last_error("no world pointer set");
+                StatusCode::InternalError
             }
         }
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
+    })
 }
 
 /// Destroy a runtime Texture2D.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_runtime_texture_destroy(handle: u64) -> StatusCode {
-    match with_world_mut(|world| {
-        if destroy(world, Handle::from_bits(handle).unwrap_or(Handle::PLACEHOLDER)) {
-            StatusCode::Ok
-        } else {
-            set_last_error("invalid texture handle");
-            StatusCode::InvalidArgument
+    acacia_scripting_core::abi::guard(|| {
+        match with_world_mut(|world| {
+            if destroy(world, Handle::from_bits(handle).unwrap_or(Handle::PLACEHOLDER)) {
+                StatusCode::Ok
+            } else {
+                set_last_error("invalid texture handle");
+                StatusCode::InvalidArgument
+            }
+        }) {
+            Some(status) => status,
+            None => {
+                set_last_error("no world pointer set");
+                StatusCode::InternalError
+            }
         }
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
+    })
 }
 
 /// Upload the texture to the GPU when GPU resources are available.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_runtime_texture_apply(handle: u64, _update_mipmaps: u8) -> StatusCode {
-    match with_world_mut(|world| apply(world, Handle::from_bits(handle).unwrap_or(Handle::PLACEHOLDER))) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
+    acacia_scripting_core::abi::guard(|| {
+        match with_world_mut(|world| apply(world, Handle::from_bits(handle).unwrap_or(Handle::PLACEHOLDER))) {
+            Some(status) => status,
+            None => {
+                set_last_error("no world pointer set");
+                StatusCode::InternalError
+            }
         }
-    }
+    })
 }
 
 /// Destroy `handle` and the GPU texture backing it, if any. False when no

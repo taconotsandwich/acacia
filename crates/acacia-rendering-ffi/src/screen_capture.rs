@@ -11,48 +11,52 @@ use acacia_scripting_core::{StatusCode, report};
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_screen_capture_request(out_handle: Out<'_, u64>) -> StatusCode {
-    if out_handle.is_null() {
-        return report("out_handle", ArgError::Null { len: None });
-    }
-    world_status(with_world_mut(|world| {
-        let Some(mut readbacks) = world.remove_resource::<ReadbackRegistry>() else {
-            return missing_render_core();
-        };
-        let status = match world.get_resource_mut::<ScreenCaptureRequests>() {
-            Some(requests) => {
-                out_handle.write(requests.request(&mut readbacks).to_bits());
-                StatusCode::Ok
-            }
-            None => missing_render_core(),
-        };
-        world.insert_resource(readbacks);
-        status
-    }))
+    acacia_scripting_core::abi::guard(|| {
+        if out_handle.is_null() {
+            return report("out_handle", ArgError::Null { len: None });
+        }
+        world_status(with_world_mut(|world| {
+            let Some(mut readbacks) = world.remove_resource::<ReadbackRegistry>() else {
+                return missing_render_core();
+            };
+            let status = match world.get_resource_mut::<ScreenCaptureRequests>() {
+                Some(requests) => {
+                    out_handle.write(requests.request(&mut readbacks).to_bits());
+                    StatusCode::Ok
+                }
+                None => missing_render_core(),
+            };
+            world.insert_resource(readbacks);
+            status
+        }))
+    })
 }
 
 /// Poll a screen capture (0=Pending, 1=Done, 2=Error).
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_screen_capture_poll(handle: u64, out_status: Out<'_, u8>) -> StatusCode {
-    if out_status.is_null() {
-        return report("out_status", ArgError::Null { len: None });
-    }
-    world_status(with_world_mut(|world| {
-        let gpu = world.get_resource::<GpuDevice>().map(|gpu| gpu.clone());
-        let Some(readbacks) = world.get_resource_mut::<ReadbackRegistry>() else {
-            return missing_render_core();
-        };
-        match readbacks.poll(
-            ReadbackHandle::from_bits(handle).unwrap_or(ReadbackHandle::PLACEHOLDER),
-            gpu.as_ref(),
-        ) {
-            Some(status) => {
-                out_status.write(status as u8);
-                StatusCode::Ok
-            }
-            None => invalid_handle(),
+    acacia_scripting_core::abi::guard(|| {
+        if out_status.is_null() {
+            return report("out_status", ArgError::Null { len: None });
         }
-    }))
+        world_status(with_world_mut(|world| {
+            let gpu = world.get_resource::<GpuDevice>().map(|gpu| gpu.clone());
+            let Some(readbacks) = world.get_resource_mut::<ReadbackRegistry>() else {
+                return missing_render_core();
+            };
+            match readbacks.poll(
+                ReadbackHandle::from_bits(handle).unwrap_or(ReadbackHandle::PLACEHOLDER),
+                gpu.as_ref(),
+            ) {
+                Some(status) => {
+                    out_status.write(status as u8);
+                    StatusCode::Ok
+                }
+                None => invalid_handle(),
+            }
+        }))
+    })
 }
 
 /// The width and height of the frame a screen capture copied, known once a
@@ -64,27 +68,29 @@ pub extern "C" fn acacia_screen_capture_size(
     out_width: Out<'_, u32>,
     out_height: Out<'_, u32>,
 ) -> StatusCode {
-    if out_width.is_null() {
-        return report("out_width", ArgError::Null { len: None });
-    }
-    if out_height.is_null() {
-        return report("out_height", ArgError::Null { len: None });
-    }
-    world_status(with_world(|world| {
-        with_readbacks(world, |readbacks| {
-            let handle = ReadbackHandle::from_bits(handle).unwrap_or(ReadbackHandle::PLACEHOLDER);
-            if readbacks.status(handle).is_none() {
-                return invalid_handle();
-            }
-            let Some((width, height)) = readbacks.image_size(handle) else {
-                set_last_error("no frame has taken the screen capture yet");
-                return StatusCode::NotReady;
-            };
-            out_width.write(width);
-            out_height.write(height);
-            StatusCode::Ok
-        })
-    }))
+    acacia_scripting_core::abi::guard(|| {
+        if out_width.is_null() {
+            return report("out_width", ArgError::Null { len: None });
+        }
+        if out_height.is_null() {
+            return report("out_height", ArgError::Null { len: None });
+        }
+        world_status(with_world(|world| {
+            with_readbacks(world, |readbacks| {
+                let handle = ReadbackHandle::from_bits(handle).unwrap_or(ReadbackHandle::PLACEHOLDER);
+                if readbacks.status(handle).is_none() {
+                    return invalid_handle();
+                }
+                let Some((width, height)) = readbacks.image_size(handle) else {
+                    set_last_error("no frame has taken the screen capture yet");
+                    return StatusCode::NotReady;
+                };
+                out_width.write(width);
+                out_height.write(height);
+                StatusCode::Ok
+            })
+        }))
+    })
 }
 
 /// Copy a finished screen capture, tight RGBA8 rows from the top, into
@@ -96,25 +102,27 @@ pub extern "C" fn acacia_screen_capture_size(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_screen_capture_get_data(handle: u64, out_ptr: *mut u8, buf_len: i32) -> StatusCode {
-    // SAFETY: C# passes `out_ptr` as `buf_len` writable bytes.
-    let out = match unsafe { out_slice(out_ptr, buf_len) } {
-        Ok(out) => out,
-        Err(err) => return report("out_ptr", err),
-    };
-    world_status(with_world(|world| {
-        with_readbacks(world, |readbacks| {
-            let handle = ReadbackHandle::from_bits(handle).unwrap_or(ReadbackHandle::PLACEHOLDER);
-            if readbacks.status(handle).is_none() {
-                return invalid_handle();
-            }
-            let Some(data) = readbacks.get_data(handle) else {
-                set_last_error("the screen capture is not done");
-                return StatusCode::NotReady;
-            };
-            let _ = copy_truncating(out, data);
-            StatusCode::Ok
-        })
-    }))
+    acacia_scripting_core::abi::guard(|| {
+        // SAFETY: C# passes `out_ptr` as `buf_len` writable bytes.
+        let out = match unsafe { out_slice(out_ptr, buf_len) } {
+            Ok(out) => out,
+            Err(err) => return report("out_ptr", err),
+        };
+        world_status(with_world(|world| {
+            with_readbacks(world, |readbacks| {
+                let handle = ReadbackHandle::from_bits(handle).unwrap_or(ReadbackHandle::PLACEHOLDER);
+                if readbacks.status(handle).is_none() {
+                    return invalid_handle();
+                }
+                let Some(data) = readbacks.get_data(handle) else {
+                    set_last_error("the screen capture is not done");
+                    return StatusCode::NotReady;
+                };
+                let _ = copy_truncating(out, data);
+                StatusCode::Ok
+            })
+        }))
+    })
 }
 
 /// Release a screen capture, freeing its pixels. A capture released before a
@@ -122,16 +130,18 @@ pub unsafe extern "C" fn acacia_screen_capture_get_data(handle: u64, out_ptr: *m
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_screen_capture_release(handle: u64) -> StatusCode {
-    world_status(with_world_mut(|world| {
-        let Some(readbacks) = world.get_resource_mut::<ReadbackRegistry>() else {
-            return missing_render_core();
-        };
-        if readbacks.release(ReadbackHandle::from_bits(handle).unwrap_or(ReadbackHandle::PLACEHOLDER)) {
-            StatusCode::Ok
-        } else {
-            invalid_handle()
-        }
-    }))
+    acacia_scripting_core::abi::guard(|| {
+        world_status(with_world_mut(|world| {
+            let Some(readbacks) = world.get_resource_mut::<ReadbackRegistry>() else {
+                return missing_render_core();
+            };
+            if readbacks.release(ReadbackHandle::from_bits(handle).unwrap_or(ReadbackHandle::PLACEHOLDER)) {
+                StatusCode::Ok
+            } else {
+                invalid_handle()
+            }
+        }))
+    })
 }
 
 fn with_readbacks(world: &World, f: impl FnOnce(&ReadbackRegistry) -> StatusCode) -> StatusCode {

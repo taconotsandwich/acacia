@@ -15,15 +15,17 @@ pub extern "C" fn acacia_audio_event_set_time_stretch(
     transpose_semitones: f32,
     quality: u8,
 ) -> StatusCode {
-    mutate(|events| {
-        events.set_time_stretch(
-            AudioEventId(id),
-            TimeStretchOptions {
-                tempo,
-                transpose_semitones,
-                quality: TimeStretchQuality::try_from(quality)?,
-            },
-        )
+    acacia_scripting_core::abi::guard(|| {
+        mutate(|events| {
+            events.set_time_stretch(
+                AudioEventId(id),
+                TimeStretchOptions {
+                    tempo,
+                    transpose_semitones,
+                    quality: TimeStretchQuality::try_from(quality)?,
+                },
+            )
+        })
     })
 }
 
@@ -35,34 +37,36 @@ pub extern "C" fn acacia_audio_event_get_time_stretch(
     transpose_semitones: Out<'_, f32>,
     quality: Out<'_, u8>,
 ) -> StatusCode {
-    if tempo.is_null() {
-        return report("tempo", ArgError::Null { len: None });
-    }
-    if transpose_semitones.is_null() {
-        return report("transpose_semitones", ArgError::Null { len: None });
-    }
-    if quality.is_null() {
-        return report("quality", ArgError::Null { len: None });
-    }
-    match read(|events| Ok(instance(events, id)?.time_stretch())) {
-        Ok(options) => {
-            tempo.write(options.tempo);
-            transpose_semitones.write(options.transpose_semitones);
-            quality.write(options.quality as u8);
-            StatusCode::Ok
+    acacia_scripting_core::abi::guard(|| {
+        if tempo.is_null() {
+            return report("tempo", ArgError::Null { len: None });
         }
-        Err(status) => status,
-    }
+        if transpose_semitones.is_null() {
+            return report("transpose_semitones", ArgError::Null { len: None });
+        }
+        if quality.is_null() {
+            return report("quality", ArgError::Null { len: None });
+        }
+        match read(|events| Ok(instance(events, id)?.time_stretch())) {
+            Ok(options) => {
+                tempo.write(options.tempo);
+                transpose_semitones.write(options.transpose_semitones);
+                quality.write(options.quality as u8);
+                StatusCode::Ok
+            }
+            Err(status) => status,
+        }
+    })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_event_set_tempo(id: u32, tempo: f32) -> StatusCode {
-    mutate(|events| events.set_tempo(AudioEventId(id), tempo))
+    acacia_scripting_core::abi::guard(|| mutate(|events| events.set_tempo(AudioEventId(id), tempo)))
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_event_set_transpose_semitones(id: u32, semitones: f32) -> StatusCode {
-    mutate(|events| events.set_transpose_semitones(AudioEventId(id), semitones))
+    acacia_scripting_core::abi::guard(|| mutate(|events| events.set_transpose_semitones(AudioEventId(id), semitones)))
 }

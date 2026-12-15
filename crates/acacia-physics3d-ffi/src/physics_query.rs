@@ -67,38 +67,42 @@ fn capsule_pose(point_a: FfiVec3, point_b: FfiVec3) -> (Vec3, f32, Quat) {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_physics3d_get_gravity(out_gravity: Out<'_, FfiVec3>) -> StatusCode {
-    if out_gravity.is_null() {
-        return report("out_gravity", ArgError::Null { len: None });
-    }
-
-    match with_world(|world| world.get_resource::<PhysicsConfig3D>().map(|config| config.gravity)) {
-        Some(Some(gravity)) => {
-            out_gravity.write(gravity.into());
-            StatusCode::Ok
+    acacia_scripting_core::abi::guard(|| {
+        if out_gravity.is_null() {
+            return report("out_gravity", ArgError::Null { len: None });
         }
-        _ => StatusCode::InternalError,
-    }
+
+        match with_world(|world| world.get_resource::<PhysicsConfig3D>().map(|config| config.gravity)) {
+            Some(Some(gravity)) => {
+                out_gravity.write(gravity.into());
+                StatusCode::Ok
+            }
+            _ => StatusCode::InternalError,
+        }
+    })
 }
 
 /// Set the current physics gravity vector.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_physics3d_set_gravity(gravity: FfiVec3) -> StatusCode {
-    let gravity = match require_finite_vec3(Vec3::from(gravity), "gravity") {
-        Ok(value) => value,
-        Err(status) => return status,
-    };
-    match with_world_mut(|world| {
-        if let Some(config) = world.get_resource_mut::<PhysicsConfig3D>() {
-            config.gravity = gravity;
-            StatusCode::Ok
-        } else {
-            StatusCode::InternalError
+    acacia_scripting_core::abi::guard(|| {
+        let gravity = match require_finite_vec3(Vec3::from(gravity), "gravity") {
+            Ok(value) => value,
+            Err(status) => return status,
+        };
+        match with_world_mut(|world| {
+            if let Some(config) = world.get_resource_mut::<PhysicsConfig3D>() {
+                config.gravity = gravity;
+                StatusCode::Ok
+            } else {
+                StatusCode::InternalError
+            }
+        }) {
+            Some(status) => status,
+            None => StatusCode::InternalError,
         }
-    }) {
-        Some(status) => status,
-        None => StatusCode::InternalError,
-    }
+    })
 }
 
 mod raycast;

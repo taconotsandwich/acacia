@@ -190,7 +190,7 @@ doc = "Execute one canonical command message exactly once and return an owned Di
 [[functions]]
 name = "acacia_ui_presentation_result_release"
 web_release_buffer = true
-returns = "void"
+returns = "StatusCode"
 params = [
     { name = "message", type = "*mut u8" },
     { name = "len", type = "i32" },

@@ -169,45 +169,47 @@ pub unsafe extern "C" fn acacia_mesh_create_from_data(
     indices_ptr: *const u32,
     index_count: u32,
 ) -> StatusCode {
-    let asset_id = match required(asset_id_ptr) {
-        Ok(bytes) => asset_id(bytes),
-        Err(err) => return report("asset_id_ptr", err),
-    };
-    let buffers = ChannelBuffers {
-        // SAFETY: C# passes `positions_ptr` as `vertex_count` readable `[f32; 3]` positions.
-        positions: unsafe { slice(positions_ptr.cast::<[f32; 3]>(), vertex_count) },
-        // SAFETY: C# passes `normals_ptr` as `normal_count` readable `[f32; 3]` normals.
-        normals: unsafe { slice(normals_ptr.cast::<[f32; 3]>(), normal_count) },
-        // SAFETY: C# passes `uvs_ptr` as `uv_count` readable `[f32; 2]` uvs.
-        uvs: unsafe { slice(uvs_ptr.cast::<[f32; 2]>(), uv_count) },
-        // SAFETY: C# passes `colors_ptr` as `color_count` readable `[f32; 4]` colors.
-        colors: unsafe { slice(colors_ptr.cast::<[f32; 4]>(), color_count) },
-        // SAFETY: C# passes `indices_ptr` as `index_count` readable `u32` indices.
-        indices: unsafe { slice(indices_ptr, index_count) },
-    };
-    let encoded = match encode_channels(buffers) {
-        Ok(encoded) => encoded,
-        Err(status) => return status,
-    };
+    acacia_scripting_core::abi::guard(|| {
+        let asset_id = match required(asset_id_ptr) {
+            Ok(bytes) => asset_id(bytes),
+            Err(err) => return report("asset_id_ptr", err),
+        };
+        let buffers = ChannelBuffers {
+            // SAFETY: C# passes `positions_ptr` as `vertex_count` readable `[f32; 3]` positions.
+            positions: unsafe { slice(positions_ptr.cast::<[f32; 3]>(), vertex_count) },
+            // SAFETY: C# passes `normals_ptr` as `normal_count` readable `[f32; 3]` normals.
+            normals: unsafe { slice(normals_ptr.cast::<[f32; 3]>(), normal_count) },
+            // SAFETY: C# passes `uvs_ptr` as `uv_count` readable `[f32; 2]` uvs.
+            uvs: unsafe { slice(uvs_ptr.cast::<[f32; 2]>(), uv_count) },
+            // SAFETY: C# passes `colors_ptr` as `color_count` readable `[f32; 4]` colors.
+            colors: unsafe { slice(colors_ptr.cast::<[f32; 4]>(), color_count) },
+            // SAFETY: C# passes `indices_ptr` as `index_count` readable `u32` indices.
+            indices: unsafe { slice(indices_ptr, index_count) },
+        };
+        let encoded = match encode_channels(buffers) {
+            Ok(encoded) => encoded,
+            Err(status) => return status,
+        };
 
-    match read_resource_optional::<AssetServer, _>(|server| {
-        let handle = server.load_from_bytes::<Mesh>(asset_id, &encoded);
-        if handle.state() == acacia_core::AssetState::Failed {
-            set_last_error("failed to register mesh with AssetServer");
-            return StatusCode::InternalError;
+        match read_resource_optional::<AssetServer, _>(|server| {
+            let handle = server.load_from_bytes::<Mesh>(asset_id, &encoded);
+            if handle.state() == acacia_core::AssetState::Failed {
+                set_last_error("failed to register mesh with AssetServer");
+                return StatusCode::InternalError;
+            }
+            StatusCode::Ok
+        }) {
+            Some(Some(status)) => status,
+            Some(None) => {
+                set_last_error("AssetServer resource not found");
+                StatusCode::InternalError
+            }
+            None => {
+                set_last_error("no world pointer set");
+                StatusCode::InternalError
+            }
         }
-        StatusCode::Ok
-    }) {
-        Some(Some(status)) => status,
-        Some(None) => {
-            set_last_error("AssetServer resource not found");
-            StatusCode::InternalError
-        }
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
+    })
 }
 
 /// Replace the geometry of an existing script-created mesh asset in place.
@@ -238,52 +240,54 @@ pub unsafe extern "C" fn acacia_mesh_update_from_data(
     indices_ptr: *const u32,
     index_count: u32,
 ) -> StatusCode {
-    let asset_id = match required(asset_id_ptr) {
-        Ok(bytes) => asset_id(bytes),
-        Err(err) => return report("asset_id_ptr", err),
-    };
-    let buffers = ChannelBuffers {
-        // SAFETY: C# passes `positions_ptr` as `vertex_count` readable `[f32; 3]` positions.
-        positions: unsafe { slice(positions_ptr.cast::<[f32; 3]>(), vertex_count) },
-        // SAFETY: C# passes `normals_ptr` as `normal_count` readable `[f32; 3]` normals.
-        normals: unsafe { slice(normals_ptr.cast::<[f32; 3]>(), normal_count) },
-        // SAFETY: C# passes `uvs_ptr` as `uv_count` readable `[f32; 2]` uvs.
-        uvs: unsafe { slice(uvs_ptr.cast::<[f32; 2]>(), uv_count) },
-        // SAFETY: C# passes `colors_ptr` as `color_count` readable `[f32; 4]` colors.
-        colors: unsafe { slice(colors_ptr.cast::<[f32; 4]>(), color_count) },
-        // SAFETY: C# passes `indices_ptr` as `index_count` readable `u32` indices.
-        indices: unsafe { slice(indices_ptr, index_count) },
-    };
-    let encoded = match encode_channels(buffers) {
-        Ok(encoded) => encoded,
-        Err(status) => return status,
-    };
+    acacia_scripting_core::abi::guard(|| {
+        let asset_id = match required(asset_id_ptr) {
+            Ok(bytes) => asset_id(bytes),
+            Err(err) => return report("asset_id_ptr", err),
+        };
+        let buffers = ChannelBuffers {
+            // SAFETY: C# passes `positions_ptr` as `vertex_count` readable `[f32; 3]` positions.
+            positions: unsafe { slice(positions_ptr.cast::<[f32; 3]>(), vertex_count) },
+            // SAFETY: C# passes `normals_ptr` as `normal_count` readable `[f32; 3]` normals.
+            normals: unsafe { slice(normals_ptr.cast::<[f32; 3]>(), normal_count) },
+            // SAFETY: C# passes `uvs_ptr` as `uv_count` readable `[f32; 2]` uvs.
+            uvs: unsafe { slice(uvs_ptr.cast::<[f32; 2]>(), uv_count) },
+            // SAFETY: C# passes `colors_ptr` as `color_count` readable `[f32; 4]` colors.
+            colors: unsafe { slice(colors_ptr.cast::<[f32; 4]>(), color_count) },
+            // SAFETY: C# passes `indices_ptr` as `index_count` readable `u32` indices.
+            indices: unsafe { slice(indices_ptr, index_count) },
+        };
+        let encoded = match encode_channels(buffers) {
+            Ok(encoded) => encoded,
+            Err(status) => return status,
+        };
 
-    match read_resource_optional::<AssetServer, _>(|server| {
-        // perform_reload silently no-ops on an unknown id, so reject up front to
-        // make use-after-release loud.
-        if server.get_handle::<Mesh>(asset_id).is_none() {
-            set_last_error("cannot update mesh: asset id is not registered");
-            return StatusCode::InvalidArgument;
-        }
-        match server.perform_reload(asset_id, &encoded) {
-            Ok(()) => StatusCode::Ok,
-            Err(err) => {
-                set_last_error(&format!("{err}"));
+        match read_resource_optional::<AssetServer, _>(|server| {
+            // perform_reload silently no-ops on an unknown id, so reject up front to
+            // make use-after-release loud.
+            if server.get_handle::<Mesh>(asset_id).is_none() {
+                set_last_error("cannot update mesh: asset id is not registered");
+                return StatusCode::InvalidArgument;
+            }
+            match server.perform_reload(asset_id, &encoded) {
+                Ok(()) => StatusCode::Ok,
+                Err(err) => {
+                    set_last_error(&format!("{err}"));
+                    StatusCode::InternalError
+                }
+            }
+        }) {
+            Some(Some(status)) => status,
+            Some(None) => {
+                set_last_error("AssetServer resource not found");
+                StatusCode::InternalError
+            }
+            None => {
+                set_last_error("no world pointer set");
                 StatusCode::InternalError
             }
         }
-    }) {
-        Some(Some(status)) => status,
-        Some(None) => {
-            set_last_error("AssetServer resource not found");
-            StatusCode::InternalError
-        }
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
+    })
 }
 
 /// Release a script-created mesh asset: drop its CPU entry and emit the
@@ -293,26 +297,28 @@ pub unsafe extern "C" fn acacia_mesh_update_from_data(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_mesh_release(asset_id_ptr: IdIn<'_>) -> StatusCode {
-    let asset_id = match required(asset_id_ptr) {
-        Ok(bytes) => asset_id(bytes),
-        Err(err) => return report("asset_id_ptr", err),
-    };
+    acacia_scripting_core::abi::guard(|| {
+        let asset_id = match required(asset_id_ptr) {
+            Ok(bytes) => asset_id(bytes),
+            Err(err) => return report("asset_id_ptr", err),
+        };
 
-    match read_resource_optional::<AssetServer, _>(|server| {
-        if !server.release(asset_id) {
-            set_last_error("cannot release mesh: asset id is not registered");
-            return StatusCode::InvalidArgument;
+        match read_resource_optional::<AssetServer, _>(|server| {
+            if !server.release(asset_id) {
+                set_last_error("cannot release mesh: asset id is not registered");
+                return StatusCode::InvalidArgument;
+            }
+            StatusCode::Ok
+        }) {
+            Some(Some(status)) => status,
+            Some(None) => {
+                set_last_error("AssetServer resource not found");
+                StatusCode::InternalError
+            }
+            None => {
+                set_last_error("no world pointer set");
+                StatusCode::InternalError
+            }
         }
-        StatusCode::Ok
-    }) {
-        Some(Some(status)) => status,
-        Some(None) => {
-            set_last_error("AssetServer resource not found");
-            StatusCode::InternalError
-        }
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
+    })
 }

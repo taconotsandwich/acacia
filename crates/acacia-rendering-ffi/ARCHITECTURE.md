@@ -40,8 +40,9 @@ Package: `acacia-rendering`. Zone: runtime.
 
 - `RemovedGpuResources`: takes the selected GPU stores out of the world
   and puts them back on drop, panics included.
-- `PipelinePrepareHook`: a package's validation of a pipeline
-  replacement, returning the `PipelineApply` that completes it.
+- `PipelinePrepareHook` / `PipelinePrepareError`: a package's validation of a
+  pipeline replacement, returning the `PipelineApply` that completes it or a
+  typed error preserving its cause.
 - `ParticleSystemMeta` and `ParticleSystemTestSuite`: the 2D and 3D
   particle crates' messages and test vtable.
 

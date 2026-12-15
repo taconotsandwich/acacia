@@ -2,7 +2,8 @@ use super::Registry;
 
 #[test]
 fn administrative_resets_preserve_order_and_propagate_the_first_error() {
-    use crate::package_hooks::AdministrativeResets;
+    use crate::package_hooks::{AdministrativeResetError, AdministrativeResets};
+    use std::error::Error as _;
     use std::sync::Mutex;
     static CALLS: Mutex<Vec<u32>> = Mutex::new(Vec::new());
     struct First;
@@ -16,16 +17,21 @@ fn administrative_resets_preserve_order_and_propagate_the_first_error() {
     });
     hooks.register::<Failing>(|| {
         CALLS.lock().unwrap().push(2);
-        Err("reset failed".to_string())
+        Err(AdministrativeResetError::LockPoisoned { resource: "test reset" })
     });
     hooks.register::<Last>(|| {
         CALLS.lock().unwrap().push(3);
         Ok(())
     });
 
-    assert_eq!(hooks.run(), Err("reset failed".to_string()));
+    let error = hooks.run().unwrap_err();
+    assert!(matches!(
+        error,
+        AdministrativeResetError::LockPoisoned { resource: "test reset" }
+    ));
+    assert!(error.source().is_none());
     assert_eq!(*CALLS.lock().unwrap(), vec![1, 2]);
-    assert_eq!(AdministrativeResets::new().run(), Ok(()));
+    assert!(AdministrativeResets::new().run().is_ok());
 }
 
 #[test]

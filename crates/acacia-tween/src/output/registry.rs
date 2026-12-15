@@ -1,23 +1,40 @@
-use std::sync::Mutex;
+use std::sync::{Arc, Weak, atomic::AtomicU32};
 
-use super::*;
-use hashbrown::HashMap;
-use std::sync::{LazyLock, Weak};
+use acacia_ffi_abi::SyncHandleTable;
+use acacia_value::ValueShape;
 
-static OUTPUTS: LazyLock<Mutex<HashMap<u64, Weak<OutputState>>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
+use super::{OutputState, TweenError};
 
-pub fn register(state: &Arc<OutputState>) {
-    OUTPUTS
-        .lock()
-        .unwrap_or_else(|p| p.into_inner())
-        .insert(state.id, Arc::downgrade(state));
+static OUTPUTS: SyncHandleTable<Weak<OutputState>> = SyncHandleTable::new();
+
+pub(super) fn alloc(kind: ValueShape, components: [AtomicU32; 4]) -> Result<Arc<OutputState>, TweenError> {
+    let mut allocated = None;
+    let state = Arc::new_cyclic(|weak| {
+        let id = OUTPUTS.insert(weak.clone());
+        allocated = id;
+        OutputState {
+            id: id.unwrap_or(0),
+            kind,
+            components,
+        }
+    });
+    if allocated.is_none() {
+        return Err(TweenError::CapacityExceeded);
+    }
+    Ok(state)
 }
+
 pub fn resolve(id: u64) -> Result<Arc<OutputState>, TweenError> {
-    let weak = OUTPUTS.lock().unwrap_or_else(|p| p.into_inner()).get(&id).cloned();
-    weak.and_then(|weak| weak.upgrade()).ok_or(TweenError::MissingBinding)
+    OUTPUTS
+        .with(id, Weak::upgrade)
+        .flatten()
+        .ok_or(TweenError::MissingBinding)
 }
+
 impl Drop for OutputState {
     fn drop(&mut self) {
-        OUTPUTS.lock().unwrap_or_else(|p| p.into_inner()).remove(&self.id);
+        if self.id != 0 {
+            let _ = OUTPUTS.remove(self.id);
+        }
     }
 }

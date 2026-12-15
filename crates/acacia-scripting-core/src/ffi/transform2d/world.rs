@@ -23,7 +23,7 @@ fn global_rotation_2d(entity: FfiEntity) -> Result<f32, StatusCode> {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_transform2d_get_world(entity: FfiEntity, out: Out<'_, FfiTransform2D>) -> StatusCode {
-    write_checked_out(out, global_transform_2d(entity).map(Transform2dOps::global_to_ffi))
+    acacia_ffi_abi::guard(|| write_checked_out(out, global_transform_2d(entity).map(Transform2dOps::global_to_ffi)))
 }
 
 /// Copy a batch of entities' `WorldTransform2D` values.
@@ -48,26 +48,28 @@ pub unsafe extern "C" fn acacia_transform2d_get_world_batch(
     statuses: *mut StatusCode,
     count: usize,
 ) -> StatusCode {
-    // SAFETY: caller ensures `entities`, `out`, and `statuses` address `count` items.
-    unsafe {
-        get_batch(entities, out, statuses, count, |entity| {
-            global_transform_2d(entity).map(Transform2dOps::global_to_ffi)
-        })
-    }
+    acacia_ffi_abi::guard(|| {
+        // SAFETY: caller ensures `entities`, `out`, and `statuses` address `count` items.
+        unsafe {
+            get_batch(entities, out, statuses, count, |entity| {
+                global_transform_2d(entity).map(Transform2dOps::global_to_ffi)
+            })
+        }
+    })
 }
 
 /// Read the entity's world-space 2D position.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_transform2d_get_world_position(entity: FfiEntity, out: Out<'_, FfiVec2>) -> StatusCode {
-    write_checked_out(out, global_position_2d(entity))
+    acacia_ffi_abi::guard(|| write_checked_out(out, global_position_2d(entity)))
 }
 
 /// Read the entity's world-space 2D rotation (radians).
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_transform2d_get_world_rotation(entity: FfiEntity, out: Out<'_, f32>) -> StatusCode {
-    write_checked_out(out, global_rotation_2d(entity))
+    acacia_ffi_abi::guard(|| write_checked_out(out, global_rotation_2d(entity)))
 }
 
 /// Read world-space 2D positions for a batch of entities.
@@ -92,8 +94,10 @@ pub unsafe extern "C" fn acacia_transform2d_get_world_position_batch(
     statuses: *mut StatusCode,
     count: usize,
 ) -> StatusCode {
-    // SAFETY: caller ensures `entities`, `out`, and `statuses` address `count` items.
-    unsafe { get_batch(entities, out, statuses, count, global_position_2d) }
+    acacia_ffi_abi::guard(|| {
+        // SAFETY: caller ensures `entities`, `out`, and `statuses` address `count` items.
+        unsafe { get_batch(entities, out, statuses, count, global_position_2d) }
+    })
 }
 
 /// Read world-space 2D rotations for a batch of entities.
@@ -118,6 +122,8 @@ pub unsafe extern "C" fn acacia_transform2d_get_world_rotation_batch(
     statuses: *mut StatusCode,
     count: usize,
 ) -> StatusCode {
-    // SAFETY: caller ensures `entities`, `out`, and `statuses` address `count` items.
-    unsafe { get_batch(entities, out, statuses, count, global_rotation_2d) }
+    acacia_ffi_abi::guard(|| {
+        // SAFETY: caller ensures `entities`, `out`, and `statuses` address `count` items.
+        unsafe { get_batch(entities, out, statuses, count, global_rotation_2d) }
+    })
 }

@@ -12,25 +12,27 @@ pub unsafe extern "C" fn acacia_lightmap_data_values(
     out_ptr: *mut u16,
     out_len: i32,
 ) -> i32 {
-    // SAFETY: C# passes `out_ptr` as `out_len` writable u16 slots, or null to query the count.
-    let out = match unsafe { query_out_slice(out_ptr, out_len) } {
-        Ok(out) => out,
-        Err(err) => {
-            report("out_ptr", err);
+    acacia_scripting_core::abi::guard(|| {
+        // SAFETY: C# passes `out_ptr` as `out_len` writable u16 slots, or null to query the count.
+        let out = match unsafe { query_out_slice(out_ptr, out_len) } {
+            Ok(out) => out,
+            Err(err) => {
+                report("out_ptr", err);
+                return -1;
+            }
+        };
+        let Some(data) = acacia_scripting_core::assets::loaded_asset::<acacia_light3d::LightmapData>(handle) else {
+            set_last_error("handle is not loaded lightmap data");
+            return -1;
+        };
+        let channels = data.rgba16_float();
+        if !out.is_empty() && out.len() < channels.len() {
+            set_last_error("lighting data output is too small");
             return -1;
         }
-    };
-    let Some(data) = acacia_scripting_core::assets::loaded_asset::<acacia_light3d::LightmapData>(handle) else {
-        set_last_error("handle is not loaded lightmap data");
-        return -1;
-    };
-    let channels = data.rgba16_float();
-    if !out.is_empty() && out.len() < channels.len() {
-        set_last_error("lighting data output is too small");
-        return -1;
-    }
-    out_dimensions.write(data.size());
-    copy_exact(out, channels).required as i32
+        out_dimensions.write(data.size());
+        copy_exact(out, channels).required as i32
+    })
 }
 
 #[cfg(test)]

@@ -61,76 +61,92 @@ pub(super) fn encode(status: AudioRecordingStatus) -> FfiAudioRecordingStatus {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_mixer_start_recording(bus: u32, max_frames: u32, out: Out<'_, u64>) -> StatusCode {
-    pcm::register::<acacia_audio_device::AudioMixer, _>(
-        out,
-        |source| source.start_recording(acacia_audio_core::BusId(bus), AudioRecordingOptions { max_frames }),
-        ManagedSubscriptions::insert_recording,
-    )
+    acacia_scripting_core::abi::guard(|| {
+        pcm::register::<acacia_audio_device::AudioMixer, _>(
+            out,
+            |source| source.start_recording(acacia_audio_core::BusId(bus), AudioRecordingOptions { max_frames }),
+            ManagedSubscriptions::insert_recording,
+        )
+    })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_start_recording(voice: u32, max_frames: u32, out: Out<'_, u64>) -> StatusCode {
-    pcm::register::<acacia_audio_device::AudioState, _>(
-        out,
-        |source| source.start_voice_recording(acacia_audio_core::VoiceId(voice), AudioRecordingOptions { max_frames }),
-        ManagedSubscriptions::insert_recording,
-    )
+    acacia_scripting_core::abi::guard(|| {
+        pcm::register::<acacia_audio_device::AudioState, _>(
+            out,
+            |source| {
+                source.start_voice_recording(acacia_audio_core::VoiceId(voice), AudioRecordingOptions { max_frames })
+            },
+            ManagedSubscriptions::insert_recording,
+        )
+    })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_input_start_recording(session: u64, max_frames: u32, out: Out<'_, u64>) -> StatusCode {
-    pcm::register::<acacia_audio_io::AudioInput, _>(
-        out,
-        |source| {
-            source
-                .managed_session(acacia_audio_io::AudioInputSessionId(session))?
-                .start_recording(AudioRecordingOptions { max_frames })
-        },
-        ManagedSubscriptions::insert_recording,
-    )
+    acacia_scripting_core::abi::guard(|| {
+        pcm::register::<acacia_audio_io::AudioInput, _>(
+            out,
+            |source| {
+                source
+                    .managed_session(acacia_audio_io::AudioInputSessionId(session))?
+                    .start_recording(AudioRecordingOptions { max_frames })
+            },
+            ManagedSubscriptions::insert_recording,
+        )
+    })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_recording_get_format(id: u64, out: Out<'_, FfiAudioPcmFormat>) -> StatusCode {
-    let result = with_recording(id, |recording| {
-        let format = recording.format();
-        Ok(FfiAudioPcmFormat {
-            sample_rate: format.sample_rate,
-            channels: format.channels,
-        })
-    });
-    value::write(out, result)
+    acacia_scripting_core::abi::guard(|| {
+        let result = with_recording(id, |recording| {
+            let format = recording.format();
+            Ok(FfiAudioPcmFormat {
+                sample_rate: format.sample_rate,
+                channels: format.channels,
+            })
+        });
+        value::write(out, result)
+    })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_recording_get_status(id: u64, out: Out<'_, FfiAudioRecordingStatus>) -> StatusCode {
-    value::write(out, with_recording(id, |recording| Ok(encode(recording.status()))))
+    acacia_scripting_core::abi::guard(|| {
+        value::write(out, with_recording(id, |recording| Ok(encode(recording.status()))))
+    })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_recording_set_paused(id: u64, paused: u8) -> StatusCode {
-    if paused > 1 {
-        return value::invalid("recording paused must be 0 or 1");
-    }
-    with_recording(id, |recording| recording.set_paused(paused != 0))
-        .err()
-        .unwrap_or(StatusCode::Ok)
+    acacia_scripting_core::abi::guard(|| {
+        if paused > 1 {
+            return value::invalid("recording paused must be 0 or 1");
+        }
+        with_recording(id, |recording| recording.set_paused(paused != 0))
+            .err()
+            .unwrap_or(StatusCode::Ok)
+    })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_recording_stop(id: u64) -> StatusCode {
-    with_recording(id, |recording| {
-        recording.stop();
-        Ok(())
+    acacia_scripting_core::abi::guard(|| {
+        with_recording(id, |recording| {
+            recording.stop();
+            Ok(())
+        })
+        .err()
+        .unwrap_or(StatusCode::Ok)
     })
-    .err()
-    .unwrap_or(StatusCode::Ok)
 }
 
 /// Consume this take and publish an owned audio asset. Null outputs leave
@@ -143,42 +159,46 @@ pub extern "C" fn acacia_audio_recording_finish(
     out_handle: Out<'_, u64>,
     out_status: Out<'_, FfiAudioRecordingStatus>,
 ) -> StatusCode {
-    if out_id.is_null() {
-        return report("out_id", ArgError::Null { len: None });
-    }
-    if out_handle.is_null() {
-        return report("out_handle", ArgError::Null { len: None });
-    }
-    if out_status.is_null() {
-        return report("out_status", ArgError::Null { len: None });
-    }
-    let result = change_recordings(|registry| {
-        let recording = registry
-            .recordings
-            .remove(&id)
-            .ok_or_else(unknown)?
-            .into_inner()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        Ok(recording.finish())
-    });
-    match result {
-        Err(error) => error,
-        Ok(recorded) => {
-            let result = super::clip::publish_audio_clip(recorded.clip, out_id, out_handle);
-            if result == StatusCode::Ok {
-                out_status.write(encode(recorded.status));
-            }
-            result
+    acacia_scripting_core::abi::guard(|| {
+        if out_id.is_null() {
+            return report("out_id", ArgError::Null { len: None });
         }
-    }
+        if out_handle.is_null() {
+            return report("out_handle", ArgError::Null { len: None });
+        }
+        if out_status.is_null() {
+            return report("out_status", ArgError::Null { len: None });
+        }
+        let result = change_recordings(|registry| {
+            let recording = registry
+                .recordings
+                .remove(&id)
+                .ok_or_else(unknown)?
+                .into_inner()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            Ok(recording.finish())
+        });
+        match result {
+            Err(error) => error,
+            Ok(recorded) => {
+                let result = super::clip::publish_audio_clip(recorded.clip, out_id, out_handle);
+                if result == StatusCode::Ok {
+                    out_status.write(encode(recorded.status));
+                }
+                result
+            }
+        }
+    })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_recording_release(id: u64) -> StatusCode {
-    change_recordings(|registry| registry.recordings.remove(&id).ok_or_else(unknown).map(drop))
-        .err()
-        .unwrap_or(StatusCode::Ok)
+    acacia_scripting_core::abi::guard(|| {
+        change_recordings(|registry| registry.recordings.remove(&id).ok_or_else(unknown).map(drop))
+            .err()
+            .unwrap_or(StatusCode::Ok)
+    })
 }
 
 #[cfg(test)]

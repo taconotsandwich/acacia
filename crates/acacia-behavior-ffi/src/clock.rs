@@ -47,12 +47,14 @@ pub extern "C" fn acacia_behavior_step(
     delta_time: f32,
     out_yield: Out<'_, FfiBehaviorYield>,
 ) -> StatusCode {
-    let clock = match read_clock(clock) {
-        Ok(clock) => clock,
-        Err(status) => return status,
-    };
-    advance(entity, script_type_id, attachment_identity, handle, out_yield, |vm| {
-        vm.begin_step(clock, step, delta_time)
+    acacia_scripting_core::abi::guard(|| {
+        let clock = match read_clock(clock) {
+            Ok(clock) => clock,
+            Err(status) => return status,
+        };
+        advance(entity, script_type_id, attachment_identity, handle, out_yield, |vm| {
+            vm.begin_step(clock, step, delta_time)
+        })
     })
 }
 
@@ -68,19 +70,21 @@ pub extern "C" fn acacia_behavior_configure_clock(
     tick_interval: u32,
     pause_policy: u8,
 ) -> StatusCode {
-    let (clock, pause_policy) = match (read_clock(clock), read_pause_policy(pause_policy)) {
-        (Ok(clock), Ok(pause_policy)) => (clock, pause_policy),
-        (Err(status), _) | (_, Err(status)) => return status,
-    };
-    let owner = owner(entity, script_type_id, attachment_identity);
-    let tick_phase = owner.tick_phase(tick_interval);
-    match with_instance_mut(owner, handle, |vm| {
-        vm.configure_clock(clock, tick_interval, tick_phase, pause_policy)
-            .map_err(map_vm_error)
-    }) {
-        Ok(()) => StatusCode::Ok,
-        Err(status) => status,
-    }
+    acacia_scripting_core::abi::guard(|| {
+        let (clock, pause_policy) = match (read_clock(clock), read_pause_policy(pause_policy)) {
+            (Ok(clock), Ok(pause_policy)) => (clock, pause_policy),
+            (Err(status), _) | (_, Err(status)) => return status,
+        };
+        let owner = owner(entity, script_type_id, attachment_identity);
+        let tick_phase = owner.tick_phase(tick_interval);
+        match with_instance_mut(owner, handle, |vm| {
+            vm.configure_clock(clock, tick_interval, tick_phase, pause_policy)
+                .map_err(map_vm_error)
+        }) {
+            Ok(()) => StatusCode::Ok,
+            Err(status) => status,
+        }
+    })
 }
 
 /// Reports through `out_result` whether the outcome was queued: refusing an outcome is an expected
@@ -97,23 +101,25 @@ pub extern "C" fn acacia_behavior_post_feedback(
     value: u64,
     out_result: Out<'_, u8>,
 ) -> StatusCode {
-    if out_result.is_null() {
-        return report("out_result", ArgError::Null { len: None });
-    }
-    let owner = owner(entity, script_type_id, attachment_identity);
-    let posted = with_instance_mut(owner, handle, |vm| {
-        Ok(vm.post_feedback(ExecutionId::from_bits(execution), BehaviorOutcome { kind, value }))
-    });
-    match posted {
-        Ok(posted) => {
-            let result = match posted {
-                Ok(()) => FEEDBACK_QUEUED,
-                Err(FeedbackRejected::Stale) => FEEDBACK_STALE,
-                Err(FeedbackRejected::Full) => FEEDBACK_FULL,
-            };
-            out_result.write(result);
-            StatusCode::Ok
+    acacia_scripting_core::abi::guard(|| {
+        if out_result.is_null() {
+            return report("out_result", ArgError::Null { len: None });
         }
-        Err(status) => status,
-    }
+        let owner = owner(entity, script_type_id, attachment_identity);
+        let posted = with_instance_mut(owner, handle, |vm| {
+            Ok(vm.post_feedback(ExecutionId::from_bits(execution), BehaviorOutcome { kind, value }))
+        });
+        match posted {
+            Ok(posted) => {
+                let result = match posted {
+                    Ok(()) => FEEDBACK_QUEUED,
+                    Err(FeedbackRejected::Stale) => FEEDBACK_STALE,
+                    Err(FeedbackRejected::Full) => FEEDBACK_FULL,
+                };
+                out_result.write(result);
+                StatusCode::Ok
+            }
+            Err(status) => status,
+        }
+    })
 }

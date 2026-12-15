@@ -4,7 +4,7 @@ use acacia_scripting_core::abi::Out;
 use wasm_bindgen::prelude::*;
 
 use super::{change, processor_name, sdk, value};
-use crate::device::web_processor::{self as web, Context};
+use crate::device::web_processor::{self as web, PendingContext};
 use acacia_audio_effects::dsp::{MAX_DSP_DATA_BYTES, MAX_DSP_PARAMETERS};
 
 /// The u64 output a browser registration passed as a Rust-memory address.
@@ -40,13 +40,14 @@ pub unsafe fn register_web_audio_dsp(
         Ok(name) => name,
         Err(error) => return error as i32,
     };
-    let input = if count == 0 {
-        &[]
-    } else {
-        // SAFETY: the caller passes `count` readable parameters, as this
-        // export's contract states.
-        unsafe { std::slice::from_raw_parts(parameters as *const sdk::FfiAudioProcessorParameter, count as usize) }
-    };
+    // SAFETY: the caller passes `parameters` readable for `count` items, as
+    // this export's contract states.
+    let input =
+        match unsafe { acacia_scripting_core::abi::slice(parameters as *const sdk::FfiAudioProcessorParameter, count) }
+        {
+            Ok(input) => input,
+            Err(_) => return value::invalid("invalid managed DSP parameter slice") as i32,
+        };
     let capacity = input
         .iter()
         .filter(|p| p.info.kind == 3)
@@ -57,7 +58,7 @@ pub unsafe fn register_web_audio_dsp(
         return value::invalid("managed processor data capacity exceeds the limit") as i32;
     }
     let result = change(|registry, audio| {
-        let mut context = Context::new(managed, 0, capacity, u32::from(count != 0), audio.memory())?;
+        let context = PendingContext::new(managed, 0, capacity, u32::from(count != 0), audio.memory())?;
         let descriptor = sdk::FfiAudioDspDescriptor {
             processor: context.descriptor(true),
             parameters: parameters as *const sdk::FfiAudioProcessorParameter,
@@ -97,7 +98,7 @@ pub unsafe fn register_web_audio_spatializer(
         Err(error) => return error as i32,
     };
     let result = change(|registry, audio| {
-        let mut context = Context::new(managed, direction, 0, 2, audio.memory())?;
+        let context = PendingContext::new(managed, direction, 0, 2, audio.memory())?;
         let descriptor = sdk::FfiAudioSpatializerDescriptor {
             processor: context.descriptor(false),
             set_direction: Some(web::set_direction),

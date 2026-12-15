@@ -27,65 +27,67 @@ fn take_compute_gpu_resources(world: &mut World, include_pipeline_cache: bool) -
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_compute_shader_instantiate(asset_handle: u64, out_handle: Out<'_, u64>) -> StatusCode {
-    if asset_handle == 0 {
-        set_last_error("invalid compute shader asset arguments");
-        return StatusCode::InvalidArgument;
-    }
-    if out_handle.is_null() {
-        return report("out_handle", ArgError::Null { len: None });
-    }
-    let Some(asset) = loaded_asset::<Shader>(asset_handle) else {
-        set_last_error("handle is not a loaded baked shader asset");
-        return StatusCode::InvalidArgument;
-    };
+    acacia_scripting_core::abi::guard(|| {
+        if asset_handle == 0 {
+            set_last_error("invalid compute shader asset arguments");
+            return StatusCode::InvalidArgument;
+        }
+        if out_handle.is_null() {
+            return report("out_handle", ArgError::Null { len: None });
+        }
+        let Some(asset) = loaded_asset::<Shader>(asset_handle) else {
+            set_last_error("handle is not a loaded baked shader asset");
+            return StatusCode::InvalidArgument;
+        };
 
-    match with_world_mut(|world| {
-        let package = {
-            let Some(cache) = world.get_resource::<ShaderVariantCache>() else {
-                set_last_error("baked shader library missing");
+        match with_world_mut(|world| {
+            let package = {
+                let Some(cache) = world.get_resource::<ShaderVariantCache>() else {
+                    set_last_error("baked shader library missing");
+                    return StatusCode::InternalError;
+                };
+                match asset.compute_package(cache.library()) {
+                    Ok(package) => package,
+                    Err(error) => {
+                        set_last_error(&error);
+                        return StatusCode::InvalidArgument;
+                    }
+                }
+            };
+            if world.get_resource::<ComputeShaderRegistry>().is_none() {
+                set_last_error("compute shader registry missing");
+                return StatusCode::InternalError;
+            }
+
+            let mut gpu_resources = take_compute_gpu_resources(world, false);
+            let world = &mut *gpu_resources.world;
+            let Some(gpu) = gpu_resources.gpu.as_ref() else {
+                set_last_error("GPU device missing");
                 return StatusCode::InternalError;
             };
-            match asset.compute_package(cache.library()) {
-                Ok(package) => package,
+            let Some(shader_modules) = gpu_resources.shader_modules.as_mut() else {
+                set_last_error("shader module store missing");
+                return StatusCode::InternalError;
+            };
+            let registry = world.resource_mut::<ComputeShaderRegistry>();
+            match registry.load_package(package, gpu, shader_modules) {
+                Ok(handle) => {
+                    out_handle.write(handle.to_bits());
+                    StatusCode::Ok
+                }
                 Err(error) => {
-                    set_last_error(&error);
-                    return StatusCode::InvalidArgument;
+                    set_last_error(&error.to_string());
+                    StatusCode::InternalError
                 }
             }
-        };
-        if world.get_resource::<ComputeShaderRegistry>().is_none() {
-            set_last_error("compute shader registry missing");
-            return StatusCode::InternalError;
-        }
-
-        let mut gpu_resources = take_compute_gpu_resources(world, false);
-        let world = &mut *gpu_resources.world;
-        let Some(gpu) = gpu_resources.gpu.as_ref() else {
-            set_last_error("GPU device missing");
-            return StatusCode::InternalError;
-        };
-        let Some(shader_modules) = gpu_resources.shader_modules.as_mut() else {
-            set_last_error("shader module store missing");
-            return StatusCode::InternalError;
-        };
-        let registry = world.resource_mut::<ComputeShaderRegistry>();
-        match registry.load_package(package, gpu, shader_modules) {
-            Ok(handle) => {
-                out_handle.write(handle.to_bits());
-                StatusCode::Ok
-            }
-            Err(error) => {
-                set_last_error(&error.to_string());
+        }) {
+            Some(status) => status,
+            None => {
+                set_last_error("no world pointer set");
                 StatusCode::InternalError
             }
         }
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
+    })
 }
 
 fn destroy_compute_shader_in_world(world: &mut World, handle: u64) -> Result<(), String> {
@@ -133,92 +135,98 @@ pub unsafe extern "C" fn acacia_compute_shader_find_kernel(
     name_len: i32,
     out_index: Out<'_, i32>,
 ) -> StatusCode {
-    // SAFETY: C# passes `name_ptr` as `name_len` readable UTF-8 bytes.
-    let name = match unsafe { utf8(name_ptr, name_len) } {
-        Ok(name) => name,
-        Err(err) => return report("name_ptr", err),
-    };
-    if out_index.is_null() {
-        return report("out_index", ArgError::Null { len: None });
-    }
+    acacia_scripting_core::abi::guard(|| {
+        // SAFETY: C# passes `name_ptr` as `name_len` readable UTF-8 bytes.
+        let name = match unsafe { utf8(name_ptr, name_len) } {
+            Ok(name) => name,
+            Err(err) => return report("name_ptr", err),
+        };
+        if out_index.is_null() {
+            return report("out_index", ArgError::Null { len: None });
+        }
 
-    match with_world(|world| {
-        let reg = world.resource::<ComputeShaderRegistry>();
-        let h: Handle<ComputeShaderEntry> = Handle::from_bits(handle).unwrap_or(Handle::PLACEHOLDER);
-        match reg.find_kernel(h, name) {
-            Some(idx) => {
-                out_index.write(idx as i32);
-                StatusCode::Ok
+        match with_world(|world| {
+            let reg = world.resource::<ComputeShaderRegistry>();
+            let h: Handle<ComputeShaderEntry> = Handle::from_bits(handle).unwrap_or(Handle::PLACEHOLDER);
+            match reg.find_kernel(h, name) {
+                Some(idx) => {
+                    out_index.write(idx as i32);
+                    StatusCode::Ok
+                }
+                None => {
+                    set_last_error("kernel not found");
+                    StatusCode::InvalidArgument
+                }
             }
+        }) {
+            Some(status) => status,
             None => {
-                set_last_error("kernel not found");
-                StatusCode::InvalidArgument
+                set_last_error("no world pointer set");
+                StatusCode::InternalError
             }
         }
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
+    })
 }
 
 /// Queue a compute shader dispatch (executed later by the render system).
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_compute_shader_dispatch(handle: u64, kernel_index: i32, x: i32, y: i32, z: i32) -> StatusCode {
-    if kernel_index < 0 {
-        set_last_error("negative kernel index");
-        return StatusCode::InvalidArgument;
-    }
-    if x <= 0 || y <= 0 || z <= 0 {
-        set_last_error("dispatch group counts must be positive");
-        return StatusCode::InvalidArgument;
-    }
-
-    match with_world_mut(|world| {
-        let h: Handle<ComputeShaderEntry> = Handle::from_bits(handle).unwrap_or(Handle::PLACEHOLDER);
-        let kernel_count = world.resource::<ComputeShaderRegistry>().kernel_count(h);
-        if kernel_count == 0 {
-            set_last_error("invalid shader handle");
+    acacia_scripting_core::abi::guard(|| {
+        if kernel_index < 0 {
+            set_last_error("negative kernel index");
             return StatusCode::InvalidArgument;
         }
-        if (kernel_index as usize) >= kernel_count {
-            set_last_error("kernel index out of range");
+        if x <= 0 || y <= 0 || z <= 0 {
+            set_last_error("dispatch group counts must be positive");
             return StatusCode::InvalidArgument;
         }
 
-        world.resource_mut::<ComputeDispatchQueue>().push(PendingDispatch {
-            shader_handle: h,
-            kernel_index: kernel_index as usize,
-            groups: [x as u32, y as u32, z as u32],
-        });
-        StatusCode::Ok
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
+        match with_world_mut(|world| {
+            let h: Handle<ComputeShaderEntry> = Handle::from_bits(handle).unwrap_or(Handle::PLACEHOLDER);
+            let kernel_count = world.resource::<ComputeShaderRegistry>().kernel_count(h);
+            if kernel_count == 0 {
+                set_last_error("invalid shader handle");
+                return StatusCode::InvalidArgument;
+            }
+            if (kernel_index as usize) >= kernel_count {
+                set_last_error("kernel index out of range");
+                return StatusCode::InvalidArgument;
+            }
+
+            world.resource_mut::<ComputeDispatchQueue>().push(PendingDispatch {
+                shader_handle: h,
+                kernel_index: kernel_index as usize,
+                groups: [x as u32, y as u32, z as u32],
+            });
+            StatusCode::Ok
+        }) {
+            Some(status) => status,
+            None => {
+                set_last_error("no world pointer set");
+                StatusCode::InternalError
+            }
         }
-    }
+    })
 }
 
 /// Destroy a compute shader.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_compute_shader_destroy(handle: u64) -> StatusCode {
-    match with_world_mut(|world| match destroy_compute_shader_in_world(world, handle) {
-        Ok(()) => StatusCode::Ok,
-        Err(err) => {
-            set_last_error(&err);
-            StatusCode::InvalidArgument
+    acacia_scripting_core::abi::guard(|| {
+        match with_world_mut(|world| match destroy_compute_shader_in_world(world, handle) {
+            Ok(()) => StatusCode::Ok,
+            Err(err) => {
+                set_last_error(&err);
+                StatusCode::InvalidArgument
+            }
+        }) {
+            Some(status) => status,
+            None => {
+                set_last_error("no world pointer set");
+                StatusCode::InternalError
+            }
         }
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
+    })
 }

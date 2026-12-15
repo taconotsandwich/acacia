@@ -31,8 +31,8 @@ fn bake_test_grid_tile_loads_into_tiled_nav() {
     assert!(rc >= 0, "load failed: {}", rc);
 
     acacia_nav3d_tiled_destroy(h);
-    // SAFETY: `ptr` and `len` came from the bake helper and are freed once.
-    unsafe { acacia_nav3d_tiled_free_test_bytes(ptr, len) };
+    acacia_nav3d_tiled_free_test_bytes(ptr, len);
+    acacia_nav3d_tiled_free_test_bytes(ptr, len);
 }
 
 #[test]
@@ -83,21 +83,14 @@ fn bake_test_grid_tile_supports_cross_tile_path() {
     assert!(length > 10.0);
 
     acacia_nav3d_tiled_destroy(h);
-    // SAFETY: each pointer and length came from the bake helper and is freed
-    // once.
-    unsafe {
-        acacia_nav3d_tiled_free_test_bytes(p0, len0);
-        acacia_nav3d_tiled_free_test_bytes(p1, len1);
-    }
+    acacia_nav3d_tiled_free_test_bytes(p0, len0);
+    acacia_nav3d_tiled_free_test_bytes(p1, len1);
 }
 
 #[test]
 fn free_test_bytes_handles_null_and_zero_safely() {
-    // SAFETY: a null pointer is ignored whatever the length.
-    unsafe {
-        acacia_nav3d_tiled_free_test_bytes(std::ptr::null_mut(), 0);
-        acacia_nav3d_tiled_free_test_bytes(std::ptr::null_mut(), 42);
-    }
+    acacia_nav3d_tiled_free_test_bytes(std::ptr::null_mut(), 0);
+    acacia_nav3d_tiled_free_test_bytes(std::ptr::null_mut(), 42);
 }
 
 #[test]

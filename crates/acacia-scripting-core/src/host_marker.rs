@@ -44,7 +44,7 @@ pub const ACACIA_FFI_ABI_VERSION: u32 = 0;
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_ffi_main_program_marker() -> u32 {
-    ACACIA_FFI_ABI_VERSION
+    acacia_ffi_abi::guard(|| ACACIA_FFI_ABI_VERSION)
 }
 
 #[cfg(test)]

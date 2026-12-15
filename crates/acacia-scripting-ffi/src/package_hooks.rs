@@ -1,9 +1,42 @@
+use std::fmt;
+
 use acacia_app::App;
 use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_scripting_core::script_host::ScriptTypeId;
 
 pub mod data_assets;
+
+/// Failure reported by an administrative reset hook.
+#[derive(Debug)]
+pub enum AdministrativeResetError {
+    /// A global lock protecting administrative state was poisoned.
+    LockPoisoned { resource: &'static str },
+    /// A package reset hook failed with an underlying error.
+    Hook {
+        source: Box<dyn std::error::Error + Send + Sync>,
+    },
+}
+
+impl fmt::Display for AdministrativeResetError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::LockPoisoned { resource } => write!(f, "administrative reset failed: {resource} lock is poisoned"),
+            Self::Hook { source } => write!(f, "{source}"),
+        }
+    }
+}
+
+impl std::error::Error for AdministrativeResetError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::LockPoisoned { .. } => None,
+            Self::Hook { source } => Some(source.as_ref()),
+        }
+    }
+}
+
+pub type AdministrativeResetHook = fn() -> Result<(), AdministrativeResetError>;
 
 mod registry;
 pub(crate) use registry::Registry;
@@ -32,27 +65,27 @@ static DETACH: Registry<DetachHook> = Registry::new();
 static PLUGIN_BUILD: Registry<PluginBuildHook> = Registry::new();
 static ADMINISTRATIVE_RESETS: AdministrativeResets = AdministrativeResets::new();
 
-pub(crate) struct AdministrativeResets(Registry<fn() -> Result<(), String>>);
+pub(crate) struct AdministrativeResets(Registry<AdministrativeResetHook>);
 
 impl AdministrativeResets {
     pub(crate) const fn new() -> Self {
         Self(Registry::new())
     }
 
-    pub(crate) fn register<Owner: 'static>(&self, hook: fn() -> Result<(), String>) {
+    pub(crate) fn register<Owner: 'static>(&self, hook: AdministrativeResetHook) {
         self.0.register::<Owner>(hook);
     }
 
-    pub(crate) fn run(&self) -> Result<(), String> {
+    pub(crate) fn run(&self) -> Result<(), AdministrativeResetError> {
         self.0.callbacks().into_iter().try_for_each(|hook| hook())
     }
 }
 
-pub fn register_administrative_reset_hook<Owner: 'static>(hook: fn() -> Result<(), String>) {
+pub fn register_administrative_reset_hook<Owner: 'static>(hook: AdministrativeResetHook) {
     ADMINISTRATIVE_RESETS.register::<Owner>(hook);
 }
 
-pub fn reset_administrative_state() -> Result<(), String> {
+pub fn reset_administrative_state() -> Result<(), AdministrativeResetError> {
     ADMINISTRATIVE_RESETS.run()
 }
 

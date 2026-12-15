@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use acacia_navigation3d::tiled::{mesh::TiledNavMesh, query::TiledNavMeshQuery};
 use acacia_navigation3d::{TileCoord, TileSource, TileStreamingPolicy};
-use acacia_scripting_core::handle_tables::SyncHandleTable;
+use acacia_scripting_core::abi::SyncHandleTable;
 
 #[derive(Clone)]
 struct TiledEntry {

@@ -36,28 +36,30 @@ pub extern "C" fn acacia_terrain3d_editor_set_height(
     target_height: f32,
     falloff: f32,
 ) -> StatusCode {
-    if !world_x.is_finite()
-        || !world_z.is_finite()
-        || !brush_radius.is_finite()
-        || brush_radius <= 0.0
-        || !target_height.is_finite()
-        || !falloff.is_finite()
-        || falloff < 0.0
-    {
-        set_last_error("non-finite or non-positive editor parameter");
-        return StatusCode::InvalidArgument;
-    }
-    let brush = build_brush(brush_radius, falloff, 1.0);
-    apply_tool_to_overlapping_tiles(
-        entity,
-        world_x,
-        world_z,
-        brush_radius,
-        |tile_data, terrain, local_x, local_z| {
-            let hit = Vec3::new(local_x, target_height, local_z);
-            FlattenTool.apply(&brush, hit, tile_data, terrain, 1.0)
-        },
-    )
+    acacia_scripting_core::abi::guard(|| {
+        if !world_x.is_finite()
+            || !world_z.is_finite()
+            || !brush_radius.is_finite()
+            || brush_radius <= 0.0
+            || !target_height.is_finite()
+            || !falloff.is_finite()
+            || falloff < 0.0
+        {
+            set_last_error("non-finite or non-positive editor parameter");
+            return StatusCode::InvalidArgument;
+        }
+        let brush = build_brush(brush_radius, falloff, 1.0);
+        apply_tool_to_overlapping_tiles(
+            entity,
+            world_x,
+            world_z,
+            brush_radius,
+            |tile_data, terrain, local_x, local_z| {
+                let hit = Vec3::new(local_x, target_height, local_z);
+                FlattenTool.apply(&brush, hit, tile_data, terrain, 1.0)
+            },
+        )
+    })
 }
 
 /// Add a height delta inside the brush footprint. Positive
@@ -76,39 +78,41 @@ pub extern "C" fn acacia_terrain3d_editor_add_height(
     delta_height: f32,
     falloff: f32,
 ) -> StatusCode {
-    if !world_x.is_finite()
-        || !world_z.is_finite()
-        || !brush_radius.is_finite()
-        || brush_radius <= 0.0
-        || !delta_height.is_finite()
-        || !falloff.is_finite()
-        || falloff < 0.0
-    {
-        set_last_error("non-finite or non-positive editor parameter");
-        return StatusCode::InvalidArgument;
-    }
-    // Compose the per-tick height delta into Raise/Lower's
-    // `strength * dt * (max - min)` formula. Use `dt = 1.0` and
-    // `strength = |delta_height / (max - min)|` so the resulting
-    // peak per-vertex delta at the brush centre matches the C# user
-    // input. The sign picks the tool.
-    apply_tool_to_overlapping_tiles(
-        entity,
-        world_x,
-        world_z,
-        brush_radius,
-        |tile_data, terrain, local_x, local_z| {
-            let span = (terrain.height_range.1 - terrain.height_range.0).max(f32::EPSILON);
-            let strength = (delta_height.abs() / span).clamp(0.0, 1.0);
-            let brush = build_brush(brush_radius, falloff, strength);
-            let hit = Vec3::new(local_x, 0.0, local_z);
-            if delta_height >= 0.0 {
-                RaiseTool.apply(&brush, hit, tile_data, terrain, 1.0)
-            } else {
-                LowerTool.apply(&brush, hit, tile_data, terrain, 1.0)
-            }
-        },
-    )
+    acacia_scripting_core::abi::guard(|| {
+        if !world_x.is_finite()
+            || !world_z.is_finite()
+            || !brush_radius.is_finite()
+            || brush_radius <= 0.0
+            || !delta_height.is_finite()
+            || !falloff.is_finite()
+            || falloff < 0.0
+        {
+            set_last_error("non-finite or non-positive editor parameter");
+            return StatusCode::InvalidArgument;
+        }
+        // Compose the per-tick height delta into Raise/Lower's
+        // `strength * dt * (max - min)` formula. Use `dt = 1.0` and
+        // `strength = |delta_height / (max - min)|` so the resulting
+        // peak per-vertex delta at the brush centre matches the C# user
+        // input. The sign picks the tool.
+        apply_tool_to_overlapping_tiles(
+            entity,
+            world_x,
+            world_z,
+            brush_radius,
+            |tile_data, terrain, local_x, local_z| {
+                let span = (terrain.height_range.1 - terrain.height_range.0).max(f32::EPSILON);
+                let strength = (delta_height.abs() / span).clamp(0.0, 1.0);
+                let brush = build_brush(brush_radius, falloff, strength);
+                let hit = Vec3::new(local_x, 0.0, local_z);
+                if delta_height >= 0.0 {
+                    RaiseTool.apply(&brush, hit, tile_data, terrain, 1.0)
+                } else {
+                    LowerTool.apply(&brush, hit, tile_data, terrain, 1.0)
+                }
+            },
+        )
+    })
 }
 
 /// Smooth terrain heights inside the brush footprint. Pulls each
@@ -126,29 +130,31 @@ pub extern "C" fn acacia_terrain3d_editor_smooth(
     strength: f32,
     falloff: f32,
 ) -> StatusCode {
-    if !world_x.is_finite()
-        || !world_z.is_finite()
-        || !brush_radius.is_finite()
-        || brush_radius <= 0.0
-        || !strength.is_finite()
-        || !(0.0..=1.0).contains(&strength)
-        || !falloff.is_finite()
-        || falloff < 0.0
-    {
-        set_last_error("non-finite or out-of-range editor parameter");
-        return StatusCode::InvalidArgument;
-    }
-    let brush = build_brush(brush_radius, falloff, strength);
-    apply_tool_to_overlapping_tiles(
-        entity,
-        world_x,
-        world_z,
-        brush_radius,
-        |tile_data, terrain, local_x, local_z| {
-            let hit = Vec3::new(local_x, 0.0, local_z);
-            SmoothTool.apply(&brush, hit, tile_data, terrain, 1.0)
-        },
-    )
+    acacia_scripting_core::abi::guard(|| {
+        if !world_x.is_finite()
+            || !world_z.is_finite()
+            || !brush_radius.is_finite()
+            || brush_radius <= 0.0
+            || !strength.is_finite()
+            || !(0.0..=1.0).contains(&strength)
+            || !falloff.is_finite()
+            || falloff < 0.0
+        {
+            set_last_error("non-finite or out-of-range editor parameter");
+            return StatusCode::InvalidArgument;
+        }
+        let brush = build_brush(brush_radius, falloff, strength);
+        apply_tool_to_overlapping_tiles(
+            entity,
+            world_x,
+            world_z,
+            brush_radius,
+            |tile_data, terrain, local_x, local_z| {
+                let hit = Vec3::new(local_x, 0.0, local_z);
+                SmoothTool.apply(&brush, hit, tile_data, terrain, 1.0)
+            },
+        )
+    })
 }
 
 /// Flatten terrain to `target_height` inside the brush footprint.
@@ -167,28 +173,30 @@ pub extern "C" fn acacia_terrain3d_editor_flatten(
     target_height: f32,
     falloff: f32,
 ) -> StatusCode {
-    if !world_x.is_finite()
-        || !world_z.is_finite()
-        || !brush_radius.is_finite()
-        || brush_radius <= 0.0
-        || !target_height.is_finite()
-        || !falloff.is_finite()
-        || falloff < 0.0
-    {
-        set_last_error("non-finite or non-positive editor parameter");
-        return StatusCode::InvalidArgument;
-    }
-    let brush = build_brush(brush_radius, falloff, 1.0);
-    apply_tool_to_overlapping_tiles(
-        entity,
-        world_x,
-        world_z,
-        brush_radius,
-        |tile_data, terrain, local_x, local_z| {
-            let hit = Vec3::new(local_x, target_height, local_z);
-            FlattenTool.apply(&brush, hit, tile_data, terrain, 1.0)
-        },
-    )
+    acacia_scripting_core::abi::guard(|| {
+        if !world_x.is_finite()
+            || !world_z.is_finite()
+            || !brush_radius.is_finite()
+            || brush_radius <= 0.0
+            || !target_height.is_finite()
+            || !falloff.is_finite()
+            || falloff < 0.0
+        {
+            set_last_error("non-finite or non-positive editor parameter");
+            return StatusCode::InvalidArgument;
+        }
+        let brush = build_brush(brush_radius, falloff, 1.0);
+        apply_tool_to_overlapping_tiles(
+            entity,
+            world_x,
+            world_z,
+            brush_radius,
+            |tile_data, terrain, local_x, local_z| {
+                let hit = Vec3::new(local_x, target_height, local_z);
+                FlattenTool.apply(&brush, hit, tile_data, terrain, 1.0)
+            },
+        )
+    })
 }
 
 /// Paint a single material layer's splatmap weight inside the brush
@@ -216,36 +224,38 @@ pub extern "C" fn acacia_terrain3d_editor_paint(
     strength: f32,
     falloff: f32,
 ) -> StatusCode {
-    if !world_x.is_finite()
-        || !world_z.is_finite()
-        || !brush_radius.is_finite()
-        || brush_radius <= 0.0
-        || !strength.is_finite()
-        || !(0.0..=1.0).contains(&strength)
-        || !falloff.is_finite()
-        || falloff < 0.0
-    {
-        set_last_error("non-finite or out-of-range editor parameter");
-        return StatusCode::InvalidArgument;
-    }
-    if layer_index < 0 || (layer_index as usize) >= MAX_LAYERS {
-        set_last_error(&format!(
-            "layer_index out of range [0, {MAX_LAYERS}); got {layer_index}"
-        ));
-        return StatusCode::InvalidArgument;
-    }
-    let layer = layer_index as u8;
-    let brush = build_brush(brush_radius, falloff, strength);
-    apply_tool_to_overlapping_tiles(
-        entity,
-        world_x,
-        world_z,
-        brush_radius,
-        |tile_data, terrain, local_x, local_z| {
-            let hit = Vec3::new(local_x, 0.0, local_z);
-            PaintTool::new(layer).apply(&brush, hit, tile_data, terrain, 1.0)
-        },
-    )
+    acacia_scripting_core::abi::guard(|| {
+        if !world_x.is_finite()
+            || !world_z.is_finite()
+            || !brush_radius.is_finite()
+            || brush_radius <= 0.0
+            || !strength.is_finite()
+            || !(0.0..=1.0).contains(&strength)
+            || !falloff.is_finite()
+            || falloff < 0.0
+        {
+            set_last_error("non-finite or out-of-range editor parameter");
+            return StatusCode::InvalidArgument;
+        }
+        if layer_index < 0 || (layer_index as usize) >= MAX_LAYERS {
+            set_last_error(&format!(
+                "layer_index out of range [0, {MAX_LAYERS}); got {layer_index}"
+            ));
+            return StatusCode::InvalidArgument;
+        }
+        let layer = layer_index as u8;
+        let brush = build_brush(brush_radius, falloff, strength);
+        apply_tool_to_overlapping_tiles(
+            entity,
+            world_x,
+            world_z,
+            brush_radius,
+            |tile_data, terrain, local_x, local_z| {
+                let hit = Vec3::new(local_x, 0.0, local_z);
+                PaintTool::new(layer).apply(&brush, hit, tile_data, terrain, 1.0)
+            },
+        )
+    })
 }
 
 /// Toggle the hole bit at every vertex inside the brush footprint.
@@ -265,32 +275,34 @@ pub extern "C" fn acacia_terrain3d_editor_set_hole(
     brush_radius: f32,
     punch: u8,
 ) -> StatusCode {
-    if !world_x.is_finite() || !world_z.is_finite() || !brush_radius.is_finite() || brush_radius <= 0.0 {
-        set_last_error("non-finite or non-positive editor parameter");
-        return StatusCode::InvalidArgument;
-    }
-    // Use constant falloff: hole bits are binary, so a falloff
-    // curve only changes the rasterised footprint edge stochastically.
-    let brush = TerrainBrush {
-        radius: brush_radius,
-        falloff: BrushFalloff::Constant,
-        strength: 1.0,
-        shape: BrushShape::Circle,
-    };
-    apply_tool_to_overlapping_tiles(
-        entity,
-        world_x,
-        world_z,
-        brush_radius,
-        |tile_data, terrain, local_x, local_z| {
-            let hit = Vec3::new(local_x, 0.0, local_z);
-            let tool = HoleTool {
-                action: if punch != 0 { HoleAction::Set } else { HoleAction::Clear },
-                threshold: 0.0,
-            };
-            tool.apply(&brush, hit, tile_data, terrain, 1.0)
-        },
-    )
+    acacia_scripting_core::abi::guard(|| {
+        if !world_x.is_finite() || !world_z.is_finite() || !brush_radius.is_finite() || brush_radius <= 0.0 {
+            set_last_error("non-finite or non-positive editor parameter");
+            return StatusCode::InvalidArgument;
+        }
+        // Use constant falloff: hole bits are binary, so a falloff
+        // curve only changes the rasterised footprint edge stochastically.
+        let brush = TerrainBrush {
+            radius: brush_radius,
+            falloff: BrushFalloff::Constant,
+            strength: 1.0,
+            shape: BrushShape::Circle,
+        };
+        apply_tool_to_overlapping_tiles(
+            entity,
+            world_x,
+            world_z,
+            brush_radius,
+            |tile_data, terrain, local_x, local_z| {
+                let hit = Vec3::new(local_x, 0.0, local_z);
+                let tool = HoleTool {
+                    action: if punch != 0 { HoleAction::Set } else { HoleAction::Clear },
+                    threshold: 0.0,
+                };
+                tool.apply(&brush, hit, tile_data, terrain, 1.0)
+            },
+        )
+    })
 }
 
 /// Construct a [`TerrainBrush`] from the C# `(radius, falloff,

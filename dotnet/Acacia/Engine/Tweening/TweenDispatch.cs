@@ -95,7 +95,7 @@ internal static class TweenDispatch
         }
         finally
         {
-            if (report.Failures != IntPtr.Zero)
+            if (report.Failures != 0)
                 TweenLease.Check(NativeMethods.acacia_tween_callback_failures_release(report.Failures));
         }
     }

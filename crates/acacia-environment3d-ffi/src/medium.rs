@@ -108,11 +108,13 @@ fn query<T>(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_environment_medium_earth(out: Out<'_, FfiAtmosphereMedium>) -> StatusCode {
-    if out.is_null() {
-        return report("out", ArgError::Null { len: None });
-    }
-    out.write(AtmosphereMedium::EARTH.into());
-    StatusCode::Ok
+    acacia_scripting_core::abi::guard(|| {
+        if out.is_null() {
+            return report("out", ArgError::Null { len: None });
+        }
+        out.write(AtmosphereMedium::EARTH.into());
+        StatusCode::Ok
+    })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -121,32 +123,34 @@ pub extern "C" fn acacia_environment_atmosphere_medium(
     data: In<'_, FfiAtmosphere>,
     out: Out<'_, FfiAtmosphereMedium>,
 ) -> StatusCode {
-    let data = match required(data) {
-        Ok(data) => *data,
-        Err(err) => return report("data", err),
-    };
-    if out.is_null() {
-        return report("out", ArgError::Null { len: None });
-    }
-    let atmosphere = Atmosphere::from(data);
-    if let Err(error) = atmosphere.validate() {
-        set_last_error(&error.to_string());
-        return StatusCode::InvalidArgument;
-    }
-    out.write(atmosphere.medium().into());
-    StatusCode::Ok
+    acacia_scripting_core::abi::guard(|| {
+        let data = match required(data) {
+            Ok(data) => *data,
+            Err(err) => return report("data", err),
+        };
+        if out.is_null() {
+            return report("out", ArgError::Null { len: None });
+        }
+        let atmosphere = Atmosphere::from(data);
+        if let Err(error) = atmosphere.validate() {
+            set_last_error(&error.to_string());
+            return StatusCode::InvalidArgument;
+        }
+        out.write(atmosphere.medium().into());
+        StatusCode::Ok
+    })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_environment_rayleigh_phase(cos_theta: f32) -> f32 {
-    rayleigh_phase(cos_theta)
+    acacia_scripting_core::abi::guard(|| rayleigh_phase(cos_theta))
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_environment_mie_phase(cos_theta: f32, g: f32) -> f32 {
-    mie_phase(cos_theta, g)
+    acacia_scripting_core::abi::guard(|| mie_phase(cos_theta, g))
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -155,7 +159,7 @@ pub extern "C" fn acacia_environment_medium_thickness(
     data: In<'_, FfiAtmosphereMedium>,
     out: Out<'_, f32>,
 ) -> StatusCode {
-    query(data, out, |medium| medium.thickness())
+    acacia_scripting_core::abi::guard(|| query(data, out, |medium| medium.thickness()))
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -165,7 +169,7 @@ pub extern "C" fn acacia_environment_medium_rayleigh_density(
     altitude: f32,
     out: Out<'_, f32>,
 ) -> StatusCode {
-    query(data, out, |medium| medium.rayleigh_density(altitude))
+    acacia_scripting_core::abi::guard(|| query(data, out, |medium| medium.rayleigh_density(altitude)))
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -175,7 +179,7 @@ pub extern "C" fn acacia_environment_medium_mie_density(
     altitude: f32,
     out: Out<'_, f32>,
 ) -> StatusCode {
-    query(data, out, |medium| medium.mie_density(altitude))
+    acacia_scripting_core::abi::guard(|| query(data, out, |medium| medium.mie_density(altitude)))
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -185,7 +189,7 @@ pub extern "C" fn acacia_environment_medium_ozone_density(
     altitude: f32,
     out: Out<'_, f32>,
 ) -> StatusCode {
-    query(data, out, |medium| medium.ozone_density(altitude))
+    acacia_scripting_core::abi::guard(|| query(data, out, |medium| medium.ozone_density(altitude)))
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -195,7 +199,7 @@ pub extern "C" fn acacia_environment_medium_sample(
     altitude: f32,
     out: Out<'_, FfiMediumSample>,
 ) -> StatusCode {
-    query(data, out, |medium| FfiMediumSample::from(medium.sample(altitude)))
+    acacia_scripting_core::abi::guard(|| query(data, out, |medium| FfiMediumSample::from(medium.sample(altitude))))
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -206,7 +210,7 @@ pub extern "C" fn acacia_environment_medium_ray_hits_ground(
     mu: f32,
     out: Out<'_, u8>,
 ) -> StatusCode {
-    query(data, out, |medium| u8::from(medium.ray_hits_ground(r, mu)))
+    acacia_scripting_core::abi::guard(|| query(data, out, |medium| u8::from(medium.ray_hits_ground(r, mu))))
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -217,7 +221,7 @@ pub extern "C" fn acacia_environment_medium_distance_to_top(
     mu: f32,
     out: Out<'_, f32>,
 ) -> StatusCode {
-    query(data, out, |medium| medium.distance_to_top(r, mu))
+    acacia_scripting_core::abi::guard(|| query(data, out, |medium| medium.distance_to_top(r, mu)))
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -228,7 +232,7 @@ pub extern "C" fn acacia_environment_medium_distance_to_ground(
     mu: f32,
     out: Out<'_, f32>,
 ) -> StatusCode {
-    query(data, out, |medium| medium.distance_to_ground(r, mu))
+    acacia_scripting_core::abi::guard(|| query(data, out, |medium| medium.distance_to_ground(r, mu)))
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -240,7 +244,7 @@ pub extern "C" fn acacia_environment_medium_optical_depth(
     distance: f32,
     out: Out<'_, FfiVec3>,
 ) -> StatusCode {
-    query(data, out, |medium| ffi_vec3(medium.optical_depth(r, mu, distance)))
+    acacia_scripting_core::abi::guard(|| query(data, out, |medium| ffi_vec3(medium.optical_depth(r, mu, distance))))
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -252,7 +256,7 @@ pub extern "C" fn acacia_environment_medium_transmittance(
     distance: f32,
     out: Out<'_, FfiVec3>,
 ) -> StatusCode {
-    query(data, out, |medium| ffi_vec3(medium.transmittance(r, mu, distance)))
+    acacia_scripting_core::abi::guard(|| query(data, out, |medium| ffi_vec3(medium.transmittance(r, mu, distance))))
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -263,5 +267,5 @@ pub extern "C" fn acacia_environment_medium_transmittance_to_top(
     mu: f32,
     out: Out<'_, FfiVec3>,
 ) -> StatusCode {
-    query(data, out, |medium| ffi_vec3(medium.transmittance_to_top(r, mu)))
+    acacia_scripting_core::abi::guard(|| query(data, out, |medium| ffi_vec3(medium.transmittance_to_top(r, mu))))
 }

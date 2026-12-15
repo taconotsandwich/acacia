@@ -76,6 +76,3 @@ tempfile.workspace = true
 
 [lints]
 workspace = true
-
-[target.'cfg(all(windows, target_env = "msvc"))'.dependencies]
-acacia-ffi-abi = { path = "../acacia-ffi-abi" }

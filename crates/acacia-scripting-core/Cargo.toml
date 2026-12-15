@@ -14,6 +14,7 @@ std = [
     "acacia-core/std",
     "acacia-ecs/std",
     "acacia-events/std",
+    "acacia-ffi-abi/std",
     "acacia-script-time?/std",
     "glam/std",
 ]
@@ -51,7 +52,7 @@ acacia-binary = { path = "../acacia-binary", default-features = false }
 acacia-core = { path = "../acacia-core", default-features = false }
 acacia-ecs = { path = "../acacia-ecs", default-features = false }
 acacia-events = { path = "../acacia-events", default-features = false, features = ["ecs"] }
-acacia-ffi-abi = { path = "../acacia-ffi-abi" }
+acacia-ffi-abi = { path = "../acacia-ffi-abi", default-features = false }
 acacia-script-time = { path = "../acacia-script-time", default-features = false, optional = true }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"], optional = true }
 dashmap = { workspace = true, optional = true }

@@ -134,27 +134,29 @@ pub(crate) fn write_light2d(world: &mut acacia_ecs::World, entity: acacia_core::
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_light2d_get(entity: FfiEntity, out: Out<'_, FfiLight2D>) -> StatusCode {
-    if out.is_null() {
-        return report("out", ArgError::Null { len: None });
-    }
+    acacia_scripting_core::abi::guard(|| {
+        if out.is_null() {
+            return report("out", ArgError::Null { len: None });
+        }
 
-    with_alive_entity(acacia_core::Entity::from(entity), |world, e| {
-        if let Some(light) = observed_overlay_value::<FfiLight2D>(e, "acacia.light2d") {
-            out.write(light);
-            return Ok(StatusCode::Ok);
-        }
-        match read_light2d(world, e) {
-            Some(light) => {
+        with_alive_entity(acacia_core::Entity::from(entity), |world, e| {
+            if let Some(light) = observed_overlay_value::<FfiLight2D>(e, "acacia.light2d") {
                 out.write(light);
-                Ok(StatusCode::Ok)
+                return Ok(StatusCode::Ok);
             }
-            None => {
-                set_last_error("entity has no 2D light component");
-                Err(StatusCode::ComponentNotFound)
+            match read_light2d(world, e) {
+                Some(light) => {
+                    out.write(light);
+                    Ok(StatusCode::Ok)
+                }
+                None => {
+                    set_last_error("entity has no 2D light component");
+                    Err(StatusCode::ComponentNotFound)
+                }
             }
-        }
+        })
+        .unwrap_or_else(|status| status)
     })
-    .unwrap_or_else(|status| status)
 }
 
 /// Write an `FfiLight2D` back to the appropriate ECS component on the entity.
@@ -164,29 +166,33 @@ pub extern "C" fn acacia_light2d_get(entity: FfiEntity, out: Out<'_, FfiLight2D>
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_light2d_set(entity: FfiEntity, data: In<'_, FfiLight2D>) -> StatusCode {
-    let ffi_light = match required(data) {
-        Ok(data) => *data,
-        Err(err) => return report("data", err),
-    };
-    if let Err(status) = validate_light2d(&ffi_light) {
-        return status;
-    }
+    acacia_scripting_core::abi::guard(|| {
+        let ffi_light = match required(data) {
+            Ok(data) => *data,
+            Err(err) => return report("data", err),
+        };
+        if let Err(status) = validate_light2d(&ffi_light) {
+            return status;
+        }
 
-    if acacia_scripting_core::script_commands::is_deferred() {
-        let e = acacia_core::Entity::from(entity);
-        // Read-your-writes: record this script's pending whole-light write so a
-        // later getter in the same callback observes it.
-        crate::overlays::overlay_record_light_2d(e, ffi_light);
-        acacia_scripting_ffi::domain_commands::push_domain_command(crate::commands::Lighting2dCommand::SetLight2D {
-            entity: e,
-            data: ffi_light,
-        });
-        return StatusCode::Ok;
-    }
+        if acacia_scripting_core::script_commands::is_deferred() {
+            let e = acacia_core::Entity::from(entity);
+            // Read-your-writes: record this script's pending whole-light write so a
+            // later getter in the same callback observes it.
+            crate::overlays::overlay_record_light_2d(e, ffi_light);
+            acacia_scripting_ffi::domain_commands::push_domain_command(
+                crate::commands::Lighting2dCommand::SetLight2D {
+                    entity: e,
+                    data: ffi_light,
+                },
+            );
+            return StatusCode::Ok;
+        }
 
-    with_alive_entity_mut(acacia_core::Entity::from(entity), |world, e| {
-        write_light2d(world, e, &ffi_light);
-        Ok(StatusCode::Ok)
+        with_alive_entity_mut(acacia_core::Entity::from(entity), |world, e| {
+            write_light2d(world, e, &ffi_light);
+            Ok(StatusCode::Ok)
+        })
+        .unwrap_or_else(|status| status)
     })
-    .unwrap_or_else(|status| status)
 }

@@ -13,13 +13,15 @@ use crate::gpu_resources::{GpuResourcesMask, RemovedGpuResources};
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_graphics_blit(src: u64, dst: u64) -> StatusCode {
-    match with_world_mut(|world| blit_texture_to_render_texture(world, src, dst)) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
+    acacia_scripting_core::abi::guard(|| {
+        match with_world_mut(|world| blit_texture_to_render_texture(world, src, dst)) {
+            Some(status) => status,
+            None => {
+                set_last_error("no world pointer set");
+                StatusCode::InternalError
+            }
         }
-    }
+    })
 }
 
 fn blit_texture_to_render_texture(world: &mut World, src: u64, dst: u64) -> StatusCode {

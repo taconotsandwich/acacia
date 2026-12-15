@@ -43,71 +43,73 @@ pub extern "C" fn acacia_cursor_set_custom(
     hotspot_y: f32,
     mode: u8,
 ) -> StatusCode {
-    if mode > FORCE_SOFTWARE || !hotspot_x.is_finite() || !hotspot_y.is_finite() {
-        set_last_error("invalid cursor mode or hotspot");
-        return StatusCode::InvalidArgument;
-    }
-    if mode == FORCE_SOFTWARE {
-        set_last_error("the engine has no software cursor; use CursorMode.Auto");
-        return StatusCode::Unsupported;
-    }
-    match with_world_mut(|world| {
-        if let Err(status) = check_pointer(
-            world,
-            PointerOperation::CustomImage {
-                reset: texture_handle == 0,
-            },
-        ) {
-            return status;
+    acacia_scripting_core::abi::guard(|| {
+        if mode > FORCE_SOFTWARE || !hotspot_x.is_finite() || !hotspot_y.is_finite() {
+            set_last_error("invalid cursor mode or hotspot");
+            return StatusCode::InvalidArgument;
         }
-        #[cfg(feature = "window")]
-        let primary_window = acacia_window::PRIMARY_WINDOW_ID.0;
-        #[cfg(not(feature = "window"))]
-        let primary_window = 0u64;
-
-        let custom_images = world
-            .get_resource::<PointerCapabilities>()
-            .is_some_and(|caps| caps.custom_images);
-
-        #[cfg(feature = "window")]
-        let request = if texture_handle == 0 {
-            None
-        } else {
-            match cursor_picture(world, texture_handle, [hotspot_x, hotspot_y]) {
-                Ok(image) => Some(CursorRequest::Image {
-                    image,
-                    fallback: CursorIcon::Default,
-                }),
-                Err(status) => return status,
+        if mode == FORCE_SOFTWARE {
+            set_last_error("the engine has no software cursor; use CursorMode.Auto");
+            return StatusCode::Unsupported;
+        }
+        match with_world_mut(|world| {
+            if let Err(status) = check_pointer(
+                world,
+                PointerOperation::CustomImage {
+                    reset: texture_handle == 0,
+                },
+            ) {
+                return status;
             }
-        };
+            #[cfg(feature = "window")]
+            let primary_window = acacia_window::PRIMARY_WINDOW_ID.0;
+            #[cfg(not(feature = "window"))]
+            let primary_window = 0u64;
 
-        #[cfg(not(feature = "window"))]
-        let request: Option<CursorRequest> = None;
+            let custom_images = world
+                .get_resource::<PointerCapabilities>()
+                .is_some_and(|caps| caps.custom_images);
 
-        if let Some(input) = world.get_resource_mut::<acacia_input::InputResource>() {
-            input.set_script_cursor_request(primary_window, request.clone());
-        } else if request.is_some() {
-            let mut input = acacia_input::InputResource::new();
-            input.set_script_cursor_request(primary_window, request.clone());
-            world.insert_resource(input);
-        }
+            #[cfg(feature = "window")]
+            let request = if texture_handle == 0 {
+                None
+            } else {
+                match cursor_picture(world, texture_handle, [hotspot_x, hotspot_y]) {
+                    Ok(image) => Some(CursorRequest::Image {
+                        image,
+                        fallback: CursorIcon::Default,
+                    }),
+                    Err(status) => return status,
+                }
+            };
 
-        let cursor = ensure_cursor_state(world);
-        cursor.set_custom(texture_handle, hotspot_x, hotspot_y, mode);
-        if texture_handle == 0 {
-            cursor.reset_window_appearance(primary_window);
-        } else {
-            cursor.set_window_appearance(primary_window, request.as_ref(), custom_images);
+            #[cfg(not(feature = "window"))]
+            let request: Option<CursorRequest> = None;
+
+            if let Some(input) = world.get_resource_mut::<acacia_input::InputResource>() {
+                input.set_script_cursor_request(primary_window, request.clone());
+            } else if request.is_some() {
+                let mut input = acacia_input::InputResource::new();
+                input.set_script_cursor_request(primary_window, request.clone());
+                world.insert_resource(input);
+            }
+
+            let cursor = ensure_cursor_state(world);
+            cursor.set_custom(texture_handle, hotspot_x, hotspot_y, mode);
+            if texture_handle == 0 {
+                cursor.reset_window_appearance(primary_window);
+            } else {
+                cursor.set_window_appearance(primary_window, request.as_ref(), custom_images);
+            }
+            StatusCode::Ok
+        }) {
+            Some(s) => s,
+            None => {
+                set_last_error("no world pointer set");
+                StatusCode::InternalError
+            }
         }
-        StatusCode::Ok
-    }) {
-        Some(s) => s,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
+    })
 }
 
 /// The pointer picture a runtime texture holds. A hotspot off the picture

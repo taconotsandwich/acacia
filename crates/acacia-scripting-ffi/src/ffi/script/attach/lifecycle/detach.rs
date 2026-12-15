@@ -38,9 +38,11 @@ enum DetachAccess {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_script_detach(entity: FfiEntity, type_id: FfiScriptTypeId) -> StatusCode {
-    CommandStatusScope::capture(|| {
-        tracing::trace!("acacia_script_detach called entity={:?} type_id={:?}", entity, type_id);
-        detach_from_bound_world(entity, type_id, true)
+    acacia_scripting_core::abi::guard(|| {
+        CommandStatusScope::capture(|| {
+            tracing::trace!("acacia_script_detach called entity={:?} type_id={:?}", entity, type_id);
+            detach_from_bound_world(entity, type_id, true)
+        })
     })
 }
 

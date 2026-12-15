@@ -30,17 +30,19 @@ fn with_layer_names<T>(domain: u8, f: impl FnOnce(&NamedLayers) -> T) -> Option<
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_layer_get_by_name(domain: u8, name_ptr: *const u8, name_len: i32) -> i32 {
-    // SAFETY: C# passes `name_ptr` as `name_len` readable bytes.
-    let name = match unsafe { utf8(name_ptr, name_len) } {
-        Ok(name) => name,
-        Err(err) => {
-            report("name_ptr", err);
-            return -1;
-        }
-    };
-    with_layer_names(domain, |names| names.index_of(name).map(i32::from).unwrap_or(-1)).unwrap_or_else(|| {
-        set_last_error("no world pointer set");
-        -2
+    acacia_scripting_core::abi::guard(|| {
+        // SAFETY: C# passes `name_ptr` as `name_len` readable bytes.
+        let name = match unsafe { utf8(name_ptr, name_len) } {
+            Ok(name) => name,
+            Err(err) => {
+                report("name_ptr", err);
+                return -1;
+            }
+        };
+        with_layer_names(domain, |names| names.index_of(name).map(i32::from).unwrap_or(-1)).unwrap_or_else(|| {
+            set_last_error("no world pointer set");
+            -2
+        })
     })
 }
 
@@ -60,32 +62,34 @@ pub unsafe extern "C" fn acacia_layer_get_by_name(domain: u8, name_ptr: *const u
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_layer_get_name(domain: u8, layer: i32, out_buf: *mut u8, buf_len: i32) -> i32 {
-    // SAFETY: C# passes `out_buf` as `buf_len` writable bytes, or null to
-    // query the length.
-    let out = match unsafe { query_out_slice(out_buf, buf_len) } {
-        Ok(out) => out,
-        Err(err) => {
-            report("out_buf", err);
-            return 0;
-        }
-    };
-    if !(0..32).contains(&layer) {
-        return 0;
-    }
-    with_layer_names(domain, |names| {
-        let Some(name) = names.get(layer as u8) else {
-            return 0;
+    acacia_scripting_core::abi::guard(|| {
+        // SAFETY: C# passes `out_buf` as `buf_len` writable bytes, or null to
+        // query the length.
+        let out = match unsafe { query_out_slice(out_buf, buf_len) } {
+            Ok(out) => out,
+            Err(err) => {
+                report("out_buf", err);
+                return 0;
+            }
         };
-        let len = name.len() as i32;
-        if copy_exact(out, name.as_bytes()).is_complete() {
-            len
-        } else {
-            -len
+        if !(0..32).contains(&layer) {
+            return 0;
         }
-    })
-    .unwrap_or_else(|| {
-        set_last_error("no world pointer set");
-        i32::MIN
+        with_layer_names(domain, |names| {
+            let Some(name) = names.get(layer as u8) else {
+                return 0;
+            };
+            let len = name.len() as i32;
+            if copy_exact(out, name.as_bytes()).is_complete() {
+                len
+            } else {
+                -len
+            }
+        })
+        .unwrap_or_else(|| {
+            set_last_error("no world pointer set");
+            i32::MIN
+        })
     })
 }
 
@@ -107,29 +111,31 @@ pub unsafe extern "C" fn acacia_collision_preset_get(
     membership: Out<'_, u32>,
     mask: Out<'_, u32>,
 ) -> StatusCode {
-    // SAFETY: C# passes `ptr` as `len` readable bytes.
-    let name = match unsafe { utf8(ptr, len) } {
-        Ok(name) => name,
-        Err(err) => return report("ptr", err),
-    };
-    if membership.is_null() {
-        return report("membership", ArgError::Null { len: None });
-    }
-    if mask.is_null() {
-        return report("mask", ArgError::Null { len: None });
-    }
-    acacia_scripting_core::ffi::access::read_world(|world| {
-        let settings = world.get_resource::<acacia_app::CollisionSettings>();
-        let Some(filter) = settings.as_ref().and_then(|settings| settings.presets.get(name)) else {
-            set_last_error("unknown collision preset");
-            return StatusCode::InvalidArgument;
+    acacia_scripting_core::abi::guard(|| {
+        // SAFETY: C# passes `ptr` as `len` readable bytes.
+        let name = match unsafe { utf8(ptr, len) } {
+            Ok(name) => name,
+            Err(err) => return report("ptr", err),
         };
-        membership.write(filter.membership);
-        mask.write(filter.mask);
-        StatusCode::Ok
-    })
-    .unwrap_or_else(|| {
-        set_last_error("no world pointer set");
-        StatusCode::InternalError
+        if membership.is_null() {
+            return report("membership", ArgError::Null { len: None });
+        }
+        if mask.is_null() {
+            return report("mask", ArgError::Null { len: None });
+        }
+        acacia_scripting_core::ffi::access::read_world(|world| {
+            let settings = world.get_resource::<acacia_app::CollisionSettings>();
+            let Some(filter) = settings.as_ref().and_then(|settings| settings.presets.get(name)) else {
+                set_last_error("unknown collision preset");
+                return StatusCode::InvalidArgument;
+            };
+            membership.write(filter.membership);
+            mask.write(filter.mask);
+            StatusCode::Ok
+        })
+        .unwrap_or_else(|| {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
+        })
     })
 }

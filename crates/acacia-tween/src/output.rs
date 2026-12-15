@@ -1,15 +1,18 @@
 use crate::{TweenError, TweenTarget, TweenType, value_ops};
 use acacia_ecs::World;
 use acacia_value::{Value, ValueShape};
+#[cfg(not(feature = "script-bridge"))]
+use std::sync::atomic::AtomicU64;
 use std::sync::{
     Arc,
-    atomic::{AtomicU32, AtomicU64, Ordering},
+    atomic::{AtomicU32, Ordering},
 };
 
 pub(crate) mod queue;
 #[cfg(feature = "script-bridge")]
 pub mod registry;
 
+#[cfg(not(feature = "script-bridge"))]
 static NEXT_OUTPUT: AtomicU64 = AtomicU64::new(1);
 
 /// The last sampled value. Stored as atomics so writing one each tick takes no
@@ -22,28 +25,33 @@ pub struct OutputState {
 impl OutputState {
     pub fn new(value: Value) -> Result<Arc<Self>, TweenError> {
         let value = value_ops::validated(value).ok_or(TweenError::InvalidValue)?;
-        let id = NEXT_OUTPUT
-            .try_update(Ordering::Relaxed, Ordering::Relaxed, |id| id.checked_add(1))
-            .map_err(|_| TweenError::CapacityExceeded)?;
-        Ok(Arc::new(Self {
-            id,
-            kind: value.shape(),
-            components: value_ops::components(&value).map(|part| AtomicU32::new(part.to_bits())),
-        }))
+        let kind = value.shape();
+        let components = value_ops::components(&value).map(|part| AtomicU32::new(part.to_bits()));
+        #[cfg(feature = "script-bridge")]
+        {
+            registry::alloc(kind, components)
+        }
+        #[cfg(not(feature = "script-bridge"))]
+        {
+            let id = NEXT_OUTPUT
+                .try_update(Ordering::Relaxed, Ordering::Relaxed, |id| id.checked_add(1))
+                .map_err(|_| TweenError::CapacityExceeded)?;
+            Ok(Arc::new(Self { id, kind, components }))
+        }
     }
     #[inline]
     pub fn read(&self) -> Value {
         value_ops::from_stored(
             self.kind,
-            core::array::from_fn(|i| f32::from_bits(self.components[i].load(Ordering::Relaxed))),
+            core::array::from_fn(|i| f32::from_bits(self.components[i].load(std::sync::atomic::Ordering::Relaxed))),
         )
     }
     #[inline]
     fn write(&self, components: &[f32; 4]) {
-        self.components[0].store(components[0].to_bits(), Ordering::Relaxed);
-        self.components[1].store(components[1].to_bits(), Ordering::Relaxed);
-        self.components[2].store(components[2].to_bits(), Ordering::Relaxed);
-        self.components[3].store(components[3].to_bits(), Ordering::Relaxed);
+        self.components[0].store(components[0].to_bits(), std::sync::atomic::Ordering::Relaxed);
+        self.components[1].store(components[1].to_bits(), std::sync::atomic::Ordering::Relaxed);
+        self.components[2].store(components[2].to_bits(), std::sync::atomic::Ordering::Relaxed);
+        self.components[3].store(components[3].to_bits(), std::sync::atomic::Ordering::Relaxed);
     }
 }
 

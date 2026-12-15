@@ -28,18 +28,20 @@ pub const FIXED_FIELD_PUBLISH_RECORD_WORDS: usize = 5;
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_script_fixed_arena_page_address(page: u16, out_address: *mut u64) -> StatusCode {
-    if out_address.is_null() {
-        set_last_error("arena page address output must be valid");
-        return StatusCode::InvalidArgument;
-    }
-    let Some(base) = fixed_arena_page_base(page) else {
-        set_last_error("fixed-field arena page is not allocated");
-        return StatusCode::InvalidArgument;
-    };
-    // SAFETY: `out_address` was rejected above when null, and the `# Safety`
-    // contract makes any other value point to writable `u64` storage.
-    unsafe { *out_address = base.expose_provenance() as u64 };
-    StatusCode::Ok
+    acacia_scripting_core::abi::guard(|| {
+        if out_address.is_null() {
+            set_last_error("arena page address output must be valid");
+            return StatusCode::InvalidArgument;
+        }
+        let Some(base) = fixed_arena_page_base(page) else {
+            set_last_error("fixed-field arena page is not allocated");
+            return StatusCode::InvalidArgument;
+        };
+        // SAFETY: `out_address` was rejected above when null, and the `# Safety`
+        // contract makes any other value point to writable `u64` storage.
+        unsafe { *out_address = base.expose_provenance() as u64 };
+        StatusCode::Ok
+    })
 }
 
 /// Look up the fixed-field arena slot coordinates of one exact managed attachment.
@@ -59,44 +61,46 @@ pub unsafe extern "C" fn acacia_script_fixed_arena_slot_lookup(
     out_len: *mut u32,
     out_generation: *mut u32,
 ) -> StatusCode {
-    if out_page.is_null()
-        || out_word_offset.is_null()
-        || out_len.is_null()
-        || out_generation.is_null()
-        || attachment_identity == 0
-    {
-        set_last_error("slot outputs and attachment identity must be valid");
-        return StatusCode::InvalidArgument;
-    }
-    read_world(|world| {
-        let entity = acacia_core::Entity::from(entity);
-        if !world.is_alive(entity) {
-            return StatusCode::EntityDead;
+    acacia_scripting_core::abi::guard(|| {
+        if out_page.is_null()
+            || out_word_offset.is_null()
+            || out_len.is_null()
+            || out_generation.is_null()
+            || attachment_identity == 0
+        {
+            set_last_error("slot outputs and attachment identity must be valid");
+            return StatusCode::InvalidArgument;
         }
-        let Some(store) = world.get_resource::<ManagedScriptStore>() else {
-            return StatusCode::ScriptNotFound;
-        };
-        let Some(entry) = store.get(entity, ScriptTypeId::from(type_id)) else {
-            return StatusCode::ScriptNotFound;
-        };
-        if entry.slot().gc_handle == 0 {
-            return StatusCode::ScriptNotFound;
-        }
-        if entry.attachment_identity() != attachment_identity {
-            return StatusCode::InvalidHandle;
-        }
-        let slot = entry.fixed_fields_slot();
-        // SAFETY: each output was rejected above when null, and the `# Safety`
-        // contract makes every non-null value point to writable storage of its type.
-        unsafe {
-            *out_page = slot.page;
-            *out_word_offset = slot.word_offset;
-            *out_len = slot.len;
-            *out_generation = slot.generation;
-        }
-        StatusCode::Ok
+        read_world(|world| {
+            let entity = acacia_core::Entity::from(entity);
+            if !world.is_alive(entity) {
+                return StatusCode::EntityDead;
+            }
+            let Some(store) = world.get_resource::<ManagedScriptStore>() else {
+                return StatusCode::ScriptNotFound;
+            };
+            let Some(entry) = store.get(entity, ScriptTypeId::from(type_id)) else {
+                return StatusCode::ScriptNotFound;
+            };
+            if entry.slot().gc_handle == 0 {
+                return StatusCode::ScriptNotFound;
+            }
+            if entry.attachment_identity() != attachment_identity {
+                return StatusCode::InvalidHandle;
+            }
+            let slot = entry.fixed_fields_slot();
+            // SAFETY: each output was rejected above when null, and the `# Safety`
+            // contract makes every non-null value point to writable storage of its type.
+            unsafe {
+                *out_page = slot.page;
+                *out_word_offset = slot.word_offset;
+                *out_len = slot.len;
+                *out_generation = slot.generation;
+            }
+            StatusCode::Ok
+        })
+        .unwrap_or(StatusCode::InternalError)
     })
-    .unwrap_or(StatusCode::InternalError)
 }
 
 /// Record fixed fields that managed code wrote in place in the mutation journal.
@@ -114,39 +118,44 @@ pub unsafe extern "C" fn acacia_script_fixed_arena_slot_lookup(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_script_fixed_fields_publish(words: *const u64, word_count: u32) -> StatusCode {
-    if word_count == 0 {
-        return StatusCode::Ok;
-    }
-    let word_len = word_count as usize;
-    if words.is_null() || !word_len.is_multiple_of(FIXED_FIELD_PUBLISH_RECORD_WORDS) {
-        set_last_error("publish words must be non-null and a whole number of 5-word records");
-        return StatusCode::InvalidArgument;
-    }
-    // SAFETY: `words` is non-null, and the `# Safety` contract makes it point to
-    // `word_len` readable `u64` words untouched for this call.
-    let words = unsafe { std::slice::from_raw_parts(words, word_len) };
-    let mut mutations = Vec::with_capacity(word_len / FIXED_FIELD_PUBLISH_RECORD_WORDS);
-    for &[entity_bits, script_type_id, layout_id, attachment_identity, field_id] in
-        words.as_chunks::<FIXED_FIELD_PUBLISH_RECORD_WORDS>().0
-    {
-        let Ok(owner) = OwnerKey::script(entity_bits, script_type_id, layout_id, attachment_identity) else {
-            set_last_error("publish record names an invalid script owner");
-            return StatusCode::InvalidArgument;
-        };
-        let Some(field_id) = u32::try_from(field_id).ok().filter(|id| *id != 0) else {
-            set_last_error("publish record field ID must be a non-zero u32");
-            return StatusCode::InvalidArgument;
-        };
-        mutations.push((owner, field_id));
-    }
-    write_world(|world| {
-        mutations.retain(|(owner, _)| owner_is_live(world, owner));
-        for (owner, field_id) in mutations {
-            super::packet::publish_field_mutations(world, owner, [field_id]);
+    acacia_scripting_core::abi::guard(|| {
+        if word_count == 0 {
+            return StatusCode::Ok;
         }
-        StatusCode::Ok
+        let word_len = word_count as usize;
+        if !word_len.is_multiple_of(FIXED_FIELD_PUBLISH_RECORD_WORDS) {
+            set_last_error("publish words must be non-null and a whole number of 5-word records");
+            return StatusCode::InvalidArgument;
+        }
+        // SAFETY: the `# Safety` contract guarantees `words` points to `word_count` readable,
+        // aligned `u64` words untouched for this call.
+        let Ok(words) = (unsafe { acacia_scripting_core::abi::slice(words, word_count) }) else {
+            set_last_error("publish words must be non-null and a whole number of 5-word records");
+            return StatusCode::InvalidArgument;
+        };
+        let mut mutations = Vec::with_capacity(word_len / FIXED_FIELD_PUBLISH_RECORD_WORDS);
+        for &[entity_bits, script_type_id, layout_id, attachment_identity, field_id] in
+            words.as_chunks::<FIXED_FIELD_PUBLISH_RECORD_WORDS>().0
+        {
+            let Ok(owner) = OwnerKey::script(entity_bits, script_type_id, layout_id, attachment_identity) else {
+                set_last_error("publish record names an invalid script owner");
+                return StatusCode::InvalidArgument;
+            };
+            let Some(field_id) = u32::try_from(field_id).ok().filter(|id| *id != 0) else {
+                set_last_error("publish record field ID must be a non-zero u32");
+                return StatusCode::InvalidArgument;
+            };
+            mutations.push((owner, field_id));
+        }
+        write_world(|world| {
+            mutations.retain(|(owner, _)| owner_is_live(world, owner));
+            for (owner, field_id) in mutations {
+                super::packet::publish_field_mutations(world, owner, [field_id]);
+            }
+            StatusCode::Ok
+        })
+        .unwrap_or(StatusCode::InternalError)
     })
-    .unwrap_or(StatusCode::InternalError)
 }
 
 fn owner_is_live(world: &acacia_ecs::World, owner: &OwnerKey) -> bool {

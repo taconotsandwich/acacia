@@ -126,7 +126,7 @@ pub fn reload_managed_play(app: &mut App) -> Result<ManagedPlayScriptReloadRepor
 
     let post_reload = catch_unwind(AssertUnwindSafe(|| -> Result<ManagedPlayScriptReloadReport, String> {
         stop_native_play_services(world)?;
-        acacia_script_cs::ffi::script::reset_script_packet_storage(world)?;
+        acacia_script_cs::ffi::script::reset_script_packet_storage(world).map_err(|error| error.to_string())?;
         reset_native_play_administrative_state()?;
         invoke_managed_play_exit(world)?;
 

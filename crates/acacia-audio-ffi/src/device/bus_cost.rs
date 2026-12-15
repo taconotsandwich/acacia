@@ -8,46 +8,52 @@ use acacia_audio_core::{AudioError, BusId};
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_mixer_get_bus_cost(bus: u32, out: Out<'_, FfiAudioBusCpuCost>) -> StatusCode {
-    let result = super::mixer::read(|mixer| {
-        let cost = mixer
-            .bus(BusId(bus))
-            .ok_or_else(|| AudioError::InvalidBus(bus.to_string()))?
-            .cost();
-        Ok(FfiAudioBusCpuCost {
-            exclusive_avg_micros: cost.exclusive.avg_micros,
-            exclusive_max_micros: cost.exclusive.max_micros,
-            inclusive_avg_micros: cost.inclusive.avg_micros,
-            inclusive_max_micros: cost.inclusive.max_micros,
-            exclusive_window: cost.exclusive.window,
-            exclusive_measurements: cost.exclusive.measurements,
-            inclusive_window: cost.inclusive.window,
-            inclusive_measurements: cost.inclusive.measurements,
-        })
-    });
-    crate::value::write(out, result)
+    acacia_scripting_core::abi::guard(|| {
+        let result = super::mixer::read(|mixer| {
+            let cost = mixer
+                .bus(BusId(bus))
+                .ok_or_else(|| AudioError::InvalidBus(bus.to_string()))?
+                .cost();
+            Ok(FfiAudioBusCpuCost {
+                exclusive_avg_micros: cost.exclusive.avg_micros,
+                exclusive_max_micros: cost.exclusive.max_micros,
+                inclusive_avg_micros: cost.inclusive.avg_micros,
+                inclusive_max_micros: cost.inclusive.max_micros,
+                exclusive_window: cost.exclusive.window,
+                exclusive_measurements: cost.exclusive.measurements,
+                inclusive_window: cost.inclusive.window,
+                inclusive_measurements: cost.inclusive.measurements,
+            })
+        });
+        crate::value::write(out, result)
+    })
 }
 
 /// Start a new cost window for every bus and effect in the mixer.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_mixer_reset_costs() -> StatusCode {
-    super::mixer::read(|mixer| {
-        mixer.reset_costs();
-        Ok(())
+    acacia_scripting_core::abi::guard(|| {
+        super::mixer::read(|mixer| {
+            mixer.reset_costs();
+            Ok(())
+        })
+        .map_or_else(|status| status, |()| StatusCode::Ok)
     })
-    .map_or_else(|status| status, |()| StatusCode::Ok)
 }
 
 /// Start a new cost window for one bus.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_mixer_reset_bus_cost(bus: u32) -> StatusCode {
-    super::mixer::read(|mixer| {
-        mixer
-            .bus(BusId(bus))
-            .ok_or_else(|| AudioError::InvalidBus(bus.to_string()))?
-            .reset_cost();
-        Ok(())
+    acacia_scripting_core::abi::guard(|| {
+        super::mixer::read(|mixer| {
+            mixer
+                .bus(BusId(bus))
+                .ok_or_else(|| AudioError::InvalidBus(bus.to_string()))?
+                .reset_cost();
+            Ok(())
+        })
+        .map_or_else(|status| status, |()| StatusCode::Ok)
     })
-    .map_or_else(|status| status, |()| StatusCode::Ok)
 }

@@ -7,7 +7,7 @@ public sealed class TweenPreview : IDisposable
 {
     private readonly PreviewLease _lease;
     private bool _restored;
-    private TweenPreview(IntPtr pointer) => _lease = new(pointer);
+    private TweenPreview(ulong leaseId) => _lease = new(leaseId);
 
     public static TweenPreview Begin(TweenClip clip) => Begin(clip, new TweenBindings());
 
@@ -16,18 +16,18 @@ public sealed class TweenPreview : IDisposable
         ArgumentNullException.ThrowIfNull(clip);
         ArgumentNullException.ThrowIfNull(bindings);
         var callbacks = new List<ulong>();
-        IntPtr pointer = IntPtr.Zero;
+        ulong leaseId = 0;
         try
         {
             var buffer = TweenClipBridge.Encode(clip, bindings, callbacks, preview: true);
             fixed (byte* bytes = buffer.WrittenSpan)
                 TweenLease.Check(NativeMethods.acacia_tween_preview_begin((IntPtr)bytes,
-                    checked((uint)buffer.WrittenCount), (IntPtr)(&pointer)));
-            return new(pointer);
+                    checked((uint)buffer.WrittenCount), (IntPtr)(&leaseId)));
+            return new(leaseId);
         }
         catch
         {
-            if (pointer == IntPtr.Zero) foreach (ulong callback in callbacks) TweenCallbackRegistry.Take(callback);
+            if (leaseId == 0) foreach (ulong callback in callbacks) TweenCallbackRegistry.Take(callback);
             throw;
         }
     }
@@ -55,8 +55,8 @@ public sealed class TweenPreview : IDisposable
 
     private sealed class PreviewLease : NativeTweenHandle
     {
-        internal PreviewLease(IntPtr pointer) : base(pointer) { }
-        protected override bool ReleaseHandle() => NativeMethods.acacia_tween_preview_release(handle) == StatusCode.Ok;
+        internal PreviewLease(ulong id) : base(id) { }
+        protected override bool ReleaseHandle() => NativeMethods.acacia_tween_preview_release(Id) == StatusCode.Ok;
         internal void Control(bool restore, double time)
         {
             bool retained = false;
@@ -64,8 +64,8 @@ public sealed class TweenPreview : IDisposable
             {
                 Acquire(out retained);
                 TweenLease.Check(restore
-                    ? NativeMethods.acacia_tween_preview_restore(DangerousGetHandle())
-                    : NativeMethods.acacia_tween_preview_seek(DangerousGetHandle(), time));
+                    ? NativeMethods.acacia_tween_preview_restore(Id)
+                    : NativeMethods.acacia_tween_preview_seek(Id, time));
             }
             finally { if (retained) DangerousRelease(); }
         }

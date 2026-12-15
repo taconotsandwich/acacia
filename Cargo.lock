@@ -1923,7 +1923,6 @@ dependencies = [
  "acacia-editor-theme",
  "acacia-engine-identity",
  "acacia-engine-packages",
- "acacia-ffi-abi",
  "acacia-file-lock",
  "acacia-fs",
  "acacia-import",
@@ -2054,9 +2053,10 @@ dependencies = [
 name = "acacia-editor-cdylib"
 version = "0.1.0"
 dependencies = [
- "acacia-editor",
+ "acacia-editor-ffi",
  "acacia-editor-protocol",
  "acacia-ffi-abi",
+ "acacia-scripting-core",
  "acacia-terrain-editor",
  "acacia-tilemap-editor",
 ]
@@ -2112,6 +2112,17 @@ dependencies = [
  "serde_json",
  "tempfile",
  "tokio",
+]
+
+[[package]]
+name = "acacia-editor-ffi"
+version = "0.1.0"
+dependencies = [
+ "acacia-editor",
+ "acacia-editor-protocol",
+ "acacia-ffi-abi",
+ "acacia-scripting-core",
+ "serde_json",
 ]
 
 [[package]]
@@ -5297,7 +5308,6 @@ dependencies = [
  "acacia-zone",
  "criterion",
  "crossbeam-channel",
- "dashmap",
  "glam 0.34.2",
  "rayon",
  "serde",
@@ -5927,6 +5937,7 @@ dependencies = [
  "acacia-derive",
  "acacia-ecs",
  "acacia-events",
+ "acacia-ffi-abi",
  "acacia-input",
  "acacia-loader",
  "acacia-material",

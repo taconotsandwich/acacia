@@ -37,39 +37,41 @@ fn write_shape(shape: &[Vec2], out: &mut [MaybeUninit<FfiVec2>]) -> usize {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_shadow_caster_get(entity: FfiEntity, buf: *mut FfiVec2, cap: usize) -> usize {
-    // SAFETY: C# passes `buf` as `cap` writable vertices, or null to query the count.
-    let out = match unsafe { query_out_slice(buf, cap) } {
-        Ok(out) => out,
-        Err(err) => {
-            report("buf", err);
-            return usize::MAX;
-        }
-    };
-    let result = with_world(|world| {
-        let e = acacia_core::Entity::from(entity);
-        if !world.is_alive(e) {
-            set_last_error("entity is not alive");
-            return usize::MAX;
-        }
-        if acacia_scripting_core::script_commands::is_deferred()
-            && let Some(shape) = crate::overlays::overlay_get_shadow_caster(e)
-        {
-            return write_shape(&shape, out);
-        }
-        let Some(sc) = world.get_component::<ShadowCaster>(e) else {
-            set_last_error("entity has no ShadowCaster component");
-            return usize::MAX;
+    acacia_scripting_core::abi::guard(|| {
+        // SAFETY: C# passes `buf` as `cap` writable vertices, or null to query the count.
+        let out = match unsafe { query_out_slice(buf, cap) } {
+            Ok(out) => out,
+            Err(err) => {
+                report("buf", err);
+                return usize::MAX;
+            }
         };
-        write_shape(&sc.shape, out)
-    });
+        let result = with_world(|world| {
+            let e = acacia_core::Entity::from(entity);
+            if !world.is_alive(e) {
+                set_last_error("entity is not alive");
+                return usize::MAX;
+            }
+            if acacia_scripting_core::script_commands::is_deferred()
+                && let Some(shape) = crate::overlays::overlay_get_shadow_caster(e)
+            {
+                return write_shape(&shape, out);
+            }
+            let Some(sc) = world.get_component::<ShadowCaster>(e) else {
+                set_last_error("entity has no ShadowCaster component");
+                return usize::MAX;
+            };
+            write_shape(&sc.shape, out)
+        });
 
-    match result {
-        Some(n) => n,
-        None => {
-            set_last_error("no world pointer set");
-            usize::MAX
+        match result {
+            Some(n) => n,
+            None => {
+                set_last_error("no world pointer set");
+                usize::MAX
+            }
         }
-    }
+    })
 }
 
 /// Replace the polygon vertices of a `ShadowCaster` component.
@@ -83,48 +85,50 @@ pub unsafe extern "C" fn acacia_shadow_caster_get(entity: FfiEntity, buf: *mut F
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_shadow_caster_set(entity: FfiEntity, verts: *const FfiVec2, len: usize) -> StatusCode {
-    // SAFETY: C# passes `verts` as `len` readable vertices.
-    let verts = match unsafe { slice(verts, len) } {
-        Ok(verts) => verts,
-        Err(err) => return report("verts", err),
-    };
-    let new_shape: Vec<Vec2> = verts.iter().map(|v| Vec2::new(v.x, v.y)).collect();
+    acacia_scripting_core::abi::guard(|| {
+        // SAFETY: C# passes `verts` as `len` readable vertices.
+        let verts = match unsafe { slice(verts, len) } {
+            Ok(verts) => verts,
+            Err(err) => return report("verts", err),
+        };
+        let new_shape: Vec<Vec2> = verts.iter().map(|v| Vec2::new(v.x, v.y)).collect();
 
-    if acacia_scripting_core::script_commands::is_deferred() {
-        let e = acacia_core::Entity::from(entity);
-        crate::overlays::overlay_record_shadow_caster(e, new_shape.clone());
-        acacia_scripting_ffi::domain_commands::push_domain_command(
-            crate::commands::Lighting2dCommand::SetShadowCaster2D {
-                entity: e,
-                shape: new_shape,
-            },
-        );
-        return StatusCode::Ok;
-    }
-
-    match with_world_mut(|world| {
-        let e = acacia_core::Entity::from(entity);
-        if !world.is_alive(e) {
-            set_last_error("entity is not alive");
-            return StatusCode::EntityDead;
+        if acacia_scripting_core::script_commands::is_deferred() {
+            let e = acacia_core::Entity::from(entity);
+            crate::overlays::overlay_record_shadow_caster(e, new_shape.clone());
+            acacia_scripting_ffi::domain_commands::push_domain_command(
+                crate::commands::Lighting2dCommand::SetShadowCaster2D {
+                    entity: e,
+                    shape: new_shape,
+                },
+            );
+            return StatusCode::Ok;
         }
-        match world.get_component_mut::<ShadowCaster>(e) {
-            Some(sc) => {
-                sc.shape = new_shape.clone();
-                StatusCode::Ok
+
+        match with_world_mut(|world| {
+            let e = acacia_core::Entity::from(entity);
+            if !world.is_alive(e) {
+                set_last_error("entity is not alive");
+                return StatusCode::EntityDead;
             }
+            match world.get_component_mut::<ShadowCaster>(e) {
+                Some(sc) => {
+                    sc.shape = new_shape.clone();
+                    StatusCode::Ok
+                }
+                None => {
+                    set_last_error("entity has no ShadowCaster component");
+                    StatusCode::ComponentNotFound
+                }
+            }
+        }) {
+            Some(status) => status,
             None => {
-                set_last_error("entity has no ShadowCaster component");
-                StatusCode::ComponentNotFound
+                set_last_error("no world pointer set");
+                StatusCode::InternalError
             }
         }
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
+    })
 }
 
 /// Clear (empty) the polygon of a `ShadowCaster` component without removing
@@ -132,39 +136,41 @@ pub unsafe extern "C" fn acacia_shadow_caster_set(entity: FfiEntity, verts: *con
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_shadow_caster_clear(entity: FfiEntity) -> StatusCode {
-    if acacia_scripting_core::script_commands::is_deferred() {
-        let e = acacia_core::Entity::from(entity);
-        crate::overlays::overlay_record_shadow_caster(e, Vec::new());
-        acacia_scripting_ffi::domain_commands::push_domain_command(
-            crate::commands::Lighting2dCommand::SetShadowCaster2D {
-                entity: e,
-                shape: Vec::new(),
-            },
-        );
-        return StatusCode::Ok;
-    }
+    acacia_scripting_core::abi::guard(|| {
+        if acacia_scripting_core::script_commands::is_deferred() {
+            let e = acacia_core::Entity::from(entity);
+            crate::overlays::overlay_record_shadow_caster(e, Vec::new());
+            acacia_scripting_ffi::domain_commands::push_domain_command(
+                crate::commands::Lighting2dCommand::SetShadowCaster2D {
+                    entity: e,
+                    shape: Vec::new(),
+                },
+            );
+            return StatusCode::Ok;
+        }
 
-    match with_world_mut(|world| {
-        let e = acacia_core::Entity::from(entity);
-        if !world.is_alive(e) {
-            set_last_error("entity is not alive");
-            return StatusCode::EntityDead;
-        }
-        match world.get_component_mut::<ShadowCaster>(e) {
-            Some(sc) => {
-                sc.shape.clear();
-                StatusCode::Ok
+        match with_world_mut(|world| {
+            let e = acacia_core::Entity::from(entity);
+            if !world.is_alive(e) {
+                set_last_error("entity is not alive");
+                return StatusCode::EntityDead;
             }
+            match world.get_component_mut::<ShadowCaster>(e) {
+                Some(sc) => {
+                    sc.shape.clear();
+                    StatusCode::Ok
+                }
+                None => {
+                    set_last_error("entity has no ShadowCaster component");
+                    StatusCode::ComponentNotFound
+                }
+            }
+        }) {
+            Some(status) => status,
             None => {
-                set_last_error("entity has no ShadowCaster component");
-                StatusCode::ComponentNotFound
+                set_last_error("no world pointer set");
+                StatusCode::InternalError
             }
         }
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
+    })
 }

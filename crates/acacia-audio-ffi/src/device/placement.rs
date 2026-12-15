@@ -143,14 +143,16 @@ pub(crate) fn resolve_optional(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_set_placement(voice_id: u32, placement: In<'_, FfiAudioPlacement>) -> StatusCode {
-    let placement = match abi::required(placement) {
-        Ok(placement) => *placement,
-        Err(err) => return report("placement", err),
-    };
-    match resolve(placement) {
-        Ok(placement) => super::voice::with_audio_state_mut(|state| {
-            state.set_placement(acacia_audio_core::VoiceId(voice_id), placement)
-        }),
-        Err(status) => status,
-    }
+    acacia_scripting_core::abi::guard(|| {
+        let placement = match abi::required(placement) {
+            Ok(placement) => *placement,
+            Err(err) => return report("placement", err),
+        };
+        match resolve(placement) {
+            Ok(placement) => super::voice::with_audio_state_mut(|state| {
+                state.set_placement(acacia_audio_core::VoiceId(voice_id), placement)
+            }),
+            Err(status) => status,
+        }
+    })
 }

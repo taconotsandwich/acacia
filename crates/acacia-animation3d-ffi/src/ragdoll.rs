@@ -146,51 +146,63 @@ pub unsafe extern "C" fn acacia_animator3d_configure_ragdoll(
     bones: *const FfiRagdollBone,
     count: i32,
 ) -> StatusCode {
-    if bones.is_null() || !(1..=u16::MAX as i32).contains(&count) || root_bone > u16::MAX as u32 {
-        return error(
-            StatusCode::InvalidArgument,
-            "invalid ragdoll root, bindings pointer or count",
-        );
-    }
-    let mut mapping = RagdollMapping::default();
-    // SAFETY: `bones` was checked non-null and C# passes it as `count` readable bindings.
-    for bone in unsafe { std::slice::from_raw_parts(bones, count as usize) } {
-        let Ok(bone_index) = u16::try_from(bone.bone_index) else {
+    acacia_scripting_core::abi::guard(|| {
+        if !(1..=u16::MAX as i32).contains(&count) || root_bone > u16::MAX as u32 {
             return error(
                 StatusCode::InvalidArgument,
-                "ragdoll bone index exceeds skeleton capacity",
+                "invalid ragdoll root, bindings pointer or count",
+            );
+        }
+        // SAFETY: C# passes `bones` as `count` readable bindings for this call.
+        let Ok(bones) = (unsafe { acacia_scripting_core::abi::slice(bones, count) }) else {
+            return error(
+                StatusCode::InvalidArgument,
+                "invalid ragdoll root, bindings pointer or count",
             );
         };
-        mapping.bones.push(RagdollBone {
-            bone_index,
-            body: bone.body.into(),
-            physics_weight: bone.physics_weight,
-            body_from_bone: BoneTransform {
-                translation: glam::Vec3::new(bone.offset_position.x, bone.offset_position.y, bone.offset_position.z),
-                rotation: glam::Quat::from_xyzw(
-                    bone.offset_rotation.x,
-                    bone.offset_rotation.y,
-                    bone.offset_rotation.z,
-                    bone.offset_rotation.w,
-                ),
-                scale: glam::Vec3::ONE,
-            },
-        });
-    }
-    let entity = entity.into();
-    let root = root_bone as u16;
-    let result = if acacia_scripting_core::script_commands::is_deferred() {
-        with_world(|world| {
-            if let Err(status) = validate_mapping(world, entity, root, &mapping, false) {
-                return status;
-            }
-            push_domain_command(AnimationCommand::ConfigureRagdoll { entity, root, mapping });
-            StatusCode::Ok
-        })
-    } else {
-        with_world_mut(|world| configure(world, entity, root, mapping))
-    };
-    result.unwrap_or_else(|| error(StatusCode::InternalError, "no world pointer set"))
+        let mut mapping = RagdollMapping::default();
+        for bone in bones {
+            let Ok(bone_index) = u16::try_from(bone.bone_index) else {
+                return error(
+                    StatusCode::InvalidArgument,
+                    "ragdoll bone index exceeds skeleton capacity",
+                );
+            };
+            mapping.bones.push(RagdollBone {
+                bone_index,
+                body: bone.body.into(),
+                physics_weight: bone.physics_weight,
+                body_from_bone: BoneTransform {
+                    translation: glam::Vec3::new(
+                        bone.offset_position.x,
+                        bone.offset_position.y,
+                        bone.offset_position.z,
+                    ),
+                    rotation: glam::Quat::from_xyzw(
+                        bone.offset_rotation.x,
+                        bone.offset_rotation.y,
+                        bone.offset_rotation.z,
+                        bone.offset_rotation.w,
+                    ),
+                    scale: glam::Vec3::ONE,
+                },
+            });
+        }
+        let entity = entity.into();
+        let root = root_bone as u16;
+        let result = if acacia_scripting_core::script_commands::is_deferred() {
+            with_world(|world| {
+                if let Err(status) = validate_mapping(world, entity, root, &mapping, false) {
+                    return status;
+                }
+                push_domain_command(AnimationCommand::ConfigureRagdoll { entity, root, mapping });
+                StatusCode::Ok
+            })
+        } else {
+            with_world_mut(|world| configure(world, entity, root, mapping))
+        };
+        result.unwrap_or_else(|| error(StatusCode::InternalError, "no world pointer set"))
+    })
 }
 
 /// # Safety
@@ -202,29 +214,31 @@ pub unsafe extern "C" fn acacia_animator3d_ragdoll_transition(
     simulate: u8,
     seconds: f32,
 ) -> StatusCode {
-    if simulate > 1 || !seconds.is_finite() || seconds < 0.0 {
-        return error(StatusCode::InvalidArgument, "invalid ragdoll transition or duration");
-    }
-    let entity = entity.into();
-    let simulate = simulate != 0;
-    let result = if acacia_scripting_core::script_commands::is_deferred() {
-        with_world(|world| {
-            if let Err(status) = controller(world, entity, false) {
-                return status;
-            }
-            // A preceding ConfigureRagdoll in the same command buffer is valid.
-            // Revalidate the binding when commands are applied in script order.
-            push_domain_command(AnimationCommand::TransitionRagdoll {
-                entity,
-                simulate,
-                seconds,
-            });
-            StatusCode::Ok
-        })
-    } else {
-        with_world_mut(|world| transition(world, entity, simulate, seconds))
-    };
-    result.unwrap_or_else(|| error(StatusCode::InternalError, "no world pointer set"))
+    acacia_scripting_core::abi::guard(|| {
+        if simulate > 1 || !seconds.is_finite() || seconds < 0.0 {
+            return error(StatusCode::InvalidArgument, "invalid ragdoll transition or duration");
+        }
+        let entity = entity.into();
+        let simulate = simulate != 0;
+        let result = if acacia_scripting_core::script_commands::is_deferred() {
+            with_world(|world| {
+                if let Err(status) = controller(world, entity, false) {
+                    return status;
+                }
+                // A preceding ConfigureRagdoll in the same command buffer is valid.
+                // Revalidate the binding when commands are applied in script order.
+                push_domain_command(AnimationCommand::TransitionRagdoll {
+                    entity,
+                    simulate,
+                    seconds,
+                });
+                StatusCode::Ok
+            })
+        } else {
+            with_world_mut(|world| transition(world, entity, simulate, seconds))
+        };
+        result.unwrap_or_else(|| error(StatusCode::InternalError, "no world pointer set"))
+    })
 }
 
 /// # Safety
@@ -237,28 +251,30 @@ pub unsafe extern "C" fn acacia_animator3d_ragdoll_state(
     weight: *mut f32,
     owns_root_motion: *mut u8,
 ) -> StatusCode {
-    if phase.is_null() || weight.is_null() || owns_root_motion.is_null() {
-        return error(StatusCode::InvalidArgument, "null ragdoll state output pointer");
-    }
-    acacia_scripting_core::ffi::access::read_component_or_report::<RagdollControl, _>(
-        entity.into(),
-        "entity has no configured ragdoll",
-        |control| {
-            // SAFETY: the three outputs were checked non-null and C# passes each as one writable value.
-            unsafe {
-                *phase = match control.phase() {
-                    RagdollPhase::Animated => 0,
-                    RagdollPhase::Entering => 1,
-                    RagdollPhase::Simulated => 2,
-                    RagdollPhase::Recovering => 3,
-                };
-                *weight = control.weight();
-                *owns_root_motion = u8::from(control.owns_root_motion());
-            }
-            StatusCode::Ok
-        },
-    )
-    .unwrap_or_else(|status| status)
+    acacia_scripting_core::abi::guard(|| {
+        if phase.is_null() || weight.is_null() || owns_root_motion.is_null() {
+            return error(StatusCode::InvalidArgument, "null ragdoll state output pointer");
+        }
+        acacia_scripting_core::ffi::access::read_component_or_report::<RagdollControl, _>(
+            entity.into(),
+            "entity has no configured ragdoll",
+            |control| {
+                // SAFETY: the three outputs were checked non-null and C# passes each as one writable value.
+                unsafe {
+                    *phase = match control.phase() {
+                        RagdollPhase::Animated => 0,
+                        RagdollPhase::Entering => 1,
+                        RagdollPhase::Simulated => 2,
+                        RagdollPhase::Recovering => 3,
+                    };
+                    *weight = control.weight();
+                    *owns_root_motion = u8::from(control.owns_root_motion());
+                }
+                StatusCode::Ok
+            },
+        )
+        .unwrap_or_else(|status| status)
+    })
 }
 
 #[cfg(test)]

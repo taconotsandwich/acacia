@@ -25,12 +25,14 @@ use acacia_scripting_core::assets::loaded_asset;
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_texture_atlas_sprite_count(handle: u64) -> i32 {
-    loaded_asset::<TextureAtlas>(handle)
-        .map(|atlas| atlas.sprites.len() as i32)
-        .unwrap_or_else(|| {
-            set_last_error("handle is not a loaded TextureAtlas");
-            -1
-        })
+    acacia_scripting_core::abi::guard(|| {
+        loaded_asset::<TextureAtlas>(handle)
+            .map(|atlas| atlas.sprites.len() as i32)
+            .unwrap_or_else(|| {
+                set_last_error("handle is not a loaded TextureAtlas");
+                -1
+            })
+    })
 }
 
 /// Copy the name of the sprite at `index` into the UTF-8 output buffer.
@@ -50,26 +52,28 @@ pub unsafe extern "C" fn acacia_texture_atlas_sprite_name_at(
     out_ptr: *mut u8,
     out_len: i32,
 ) -> i32 {
-    let Some(atlas) = loaded_asset::<TextureAtlas>(handle) else {
-        set_last_error("handle is not a loaded TextureAtlas");
-        return -1;
-    };
-    if index < 0 {
-        set_last_error("sprite index is negative");
-        return -1;
-    }
-    let Some(entry) = atlas.sprites.get(index as usize) else {
-        set_last_error("sprite index is out of range");
-        return -1;
-    };
-    // SAFETY: C# passes `out_ptr` as `out_len` writable bytes, or null to query the length.
-    match unsafe { query_out_slice(out_ptr, out_len) } {
-        Ok(out) => copy_truncating(out, entry.name.as_bytes()).required as i32,
-        Err(err) => {
-            report("out_ptr", err);
-            -1
+    acacia_scripting_core::abi::guard(|| {
+        let Some(atlas) = loaded_asset::<TextureAtlas>(handle) else {
+            set_last_error("handle is not a loaded TextureAtlas");
+            return -1;
+        };
+        if index < 0 {
+            set_last_error("sprite index is negative");
+            return -1;
         }
-    }
+        let Some(entry) = atlas.sprites.get(index as usize) else {
+            set_last_error("sprite index is out of range");
+            return -1;
+        };
+        // SAFETY: C# passes `out_ptr` as `out_len` writable bytes, or null to query the length.
+        match unsafe { query_out_slice(out_ptr, out_len) } {
+            Ok(out) => copy_truncating(out, entry.name.as_bytes()).required as i32,
+            Err(err) => {
+                report("out_ptr", err);
+                -1
+            }
+        }
+    })
 }
 
 /// Copy the `sprite_id` of the entry at `index` as a 16-byte big-endian UUID.
@@ -80,23 +84,25 @@ pub extern "C" fn acacia_texture_atlas_sprite_id_at(
     index: i32,
     out_asset_id_ptr: IdOut<'_>,
 ) -> StatusCode {
-    if out_asset_id_ptr.is_null() {
-        return report("out_asset_id_ptr", ArgError::Null { len: None });
-    }
-    let Some(atlas) = loaded_asset::<TextureAtlas>(handle) else {
-        set_last_error("handle is not a loaded TextureAtlas");
-        return StatusCode::InvalidArgument;
-    };
-    if index < 0 {
-        set_last_error("sprite index is negative");
-        return StatusCode::InvalidArgument;
-    }
-    let Some(entry) = atlas.sprites.get(index as usize) else {
-        set_last_error("sprite index is out of range");
-        return StatusCode::InvalidArgument;
-    };
-    out_asset_id_ptr.write(*entry.sprite_id.uuid().as_bytes());
-    StatusCode::Ok
+    acacia_scripting_core::abi::guard(|| {
+        if out_asset_id_ptr.is_null() {
+            return report("out_asset_id_ptr", ArgError::Null { len: None });
+        }
+        let Some(atlas) = loaded_asset::<TextureAtlas>(handle) else {
+            set_last_error("handle is not a loaded TextureAtlas");
+            return StatusCode::InvalidArgument;
+        };
+        if index < 0 {
+            set_last_error("sprite index is negative");
+            return StatusCode::InvalidArgument;
+        }
+        let Some(entry) = atlas.sprites.get(index as usize) else {
+            set_last_error("sprite index is out of range");
+            return StatusCode::InvalidArgument;
+        };
+        out_asset_id_ptr.write(*entry.sprite_id.uuid().as_bytes());
+        StatusCode::Ok
+    })
 }
 
 /// Copy the `sprite_id` of the entry whose name matches `name_ptr` as a
@@ -114,30 +120,32 @@ pub unsafe extern "C" fn acacia_texture_atlas_sprite_id_for_name(
     name_len: i32,
     out_asset_id_ptr: IdOut<'_>,
 ) -> StatusCode {
-    // SAFETY: C# passes `name_ptr` as `name_len` readable bytes.
-    let name = match unsafe { utf8(name_ptr, name_len) } {
-        Ok(name) => name,
-        Err(err) => return report("name_ptr", err),
-    };
-    if out_asset_id_ptr.is_null() {
-        return report("out_asset_id_ptr", ArgError::Null { len: None });
-    }
-    let Some(atlas) = loaded_asset::<TextureAtlas>(handle) else {
-        set_last_error("handle is not a loaded TextureAtlas");
-        return StatusCode::InvalidArgument;
-    };
+    acacia_scripting_core::abi::guard(|| {
+        // SAFETY: C# passes `name_ptr` as `name_len` readable bytes.
+        let name = match unsafe { utf8(name_ptr, name_len) } {
+            Ok(name) => name,
+            Err(err) => return report("name_ptr", err),
+        };
+        if out_asset_id_ptr.is_null() {
+            return report("out_asset_id_ptr", ArgError::Null { len: None });
+        }
+        let Some(atlas) = loaded_asset::<TextureAtlas>(handle) else {
+            set_last_error("handle is not a loaded TextureAtlas");
+            return StatusCode::InvalidArgument;
+        };
 
-    if name.trim().is_empty() {
-        set_last_error("sprite name cannot be empty");
-        return StatusCode::InvalidArgument;
-    }
+        if name.trim().is_empty() {
+            set_last_error("sprite name cannot be empty");
+            return StatusCode::InvalidArgument;
+        }
 
-    let Some(entry) = atlas.sprite(name) else {
-        set_last_error("no sprite with that name in the atlas");
-        return StatusCode::InvalidArgument;
-    };
-    out_asset_id_ptr.write(*entry.sprite_id.uuid().as_bytes());
-    StatusCode::Ok
+        let Some(entry) = atlas.sprite(name) else {
+            set_last_error("no sprite with that name in the atlas");
+            return StatusCode::InvalidArgument;
+        };
+        out_asset_id_ptr.write(*entry.sprite_id.uuid().as_bytes());
+        StatusCode::Ok
+    })
 }
 
 /// Copy the underlying image asset id of a loaded `TextureAtlas` into a
@@ -147,19 +155,21 @@ pub unsafe extern "C" fn acacia_texture_atlas_sprite_id_for_name(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_texture_atlas_image_id(handle: u64, out_asset_id_ptr: IdOut<'_>) -> StatusCode {
-    if out_asset_id_ptr.is_null() {
-        return report("out_asset_id_ptr", ArgError::Null { len: None });
-    }
-    let Some(atlas) = loaded_asset::<TextureAtlas>(handle) else {
-        set_last_error("handle is not a loaded TextureAtlas");
-        return StatusCode::InvalidArgument;
-    };
-    let Some(image) = atlas.texture.as_ref() else {
-        set_last_error("texture atlas has no image handle");
-        return StatusCode::ComponentNotFound;
-    };
-    out_asset_id_ptr.write(*image.id().uuid().as_bytes());
-    StatusCode::Ok
+    acacia_scripting_core::abi::guard(|| {
+        if out_asset_id_ptr.is_null() {
+            return report("out_asset_id_ptr", ArgError::Null { len: None });
+        }
+        let Some(atlas) = loaded_asset::<TextureAtlas>(handle) else {
+            set_last_error("handle is not a loaded TextureAtlas");
+            return StatusCode::InvalidArgument;
+        };
+        let Some(image) = atlas.texture.as_ref() else {
+            set_last_error("texture atlas has no image handle");
+            return StatusCode::ComponentNotFound;
+        };
+        out_asset_id_ptr.write(*image.id().uuid().as_bytes());
+        StatusCode::Ok
+    })
 }
 
 // ---------------------------------------------------------------------------
@@ -171,15 +181,17 @@ pub extern "C" fn acacia_texture_atlas_image_id(handle: u64, out_asset_id_ptr: I
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_sprite_atlas_id(handle: u64, out_asset_id_ptr: IdOut<'_>) -> StatusCode {
-    if out_asset_id_ptr.is_null() {
-        return report("out_asset_id_ptr", ArgError::Null { len: None });
-    }
-    let Some(sprite) = loaded_asset::<Sprite>(handle) else {
-        set_last_error("handle is not a loaded Sprite");
-        return StatusCode::InvalidArgument;
-    };
-    out_asset_id_ptr.write(*sprite.atlas.id().uuid().as_bytes());
-    StatusCode::Ok
+    acacia_scripting_core::abi::guard(|| {
+        if out_asset_id_ptr.is_null() {
+            return report("out_asset_id_ptr", ArgError::Null { len: None });
+        }
+        let Some(sprite) = loaded_asset::<Sprite>(handle) else {
+            set_last_error("handle is not a loaded Sprite");
+            return StatusCode::InvalidArgument;
+        };
+        out_asset_id_ptr.write(*sprite.atlas.id().uuid().as_bytes());
+        StatusCode::Ok
+    })
 }
 
 /// Pixels-per-unit baked into a loaded `Sprite`. Returns a negative value and
@@ -187,7 +199,7 @@ pub extern "C" fn acacia_sprite_atlas_id(handle: u64, out_asset_id_ptr: IdOut<'_
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_sprite_pixels_per_unit(handle: u64) -> f32 {
-    match loaded_asset::<Sprite>(handle) {
+    acacia_scripting_core::abi::guard(|| match loaded_asset::<Sprite>(handle) {
         Some(sprite) if sprite.pixels_per_unit.is_finite() && sprite.pixels_per_unit > 0.0 => sprite.pixels_per_unit,
         Some(_) => {
             set_last_error("sprite pixels_per_unit must be finite and positive");
@@ -197,5 +209,5 @@ pub extern "C" fn acacia_sprite_pixels_per_unit(handle: u64) -> f32 {
             set_last_error("handle is not a loaded Sprite");
             -1.0
         }
-    }
+    })
 }

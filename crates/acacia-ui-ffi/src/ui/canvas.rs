@@ -6,242 +6,250 @@ use super::*;
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_ui_canvas_get(entity: FfiEntity, out_data: Out<'_, FfiUiCanvas>) -> StatusCode {
-    if out_data.is_null() {
-        return report("out_data", ArgError::Null { len: None });
-    }
+    acacia_scripting_core::abi::guard(|| {
+        if out_data.is_null() {
+            return report("out_data", ArgError::Null { len: None });
+        }
 
-    let e = acacia_core::Entity::from(entity);
-    read_component_or_report::<acacia_ui_mount::UiCanvas, _>(e, "entity has no UiCanvas", |canvas| {
-        let doc_id = *canvas.document.id().uuid().as_bytes();
-        out_data.write(FfiUiCanvas {
-            document_id: doc_id,
-            render_mode: render_mode_to_u8(canvas.mode),
-            scale_mode: scale_mode_to_u8(canvas.scale_mode),
-            target_window: canvas.target_window.0,
-            sort_layer: canvas.sort_layer,
-            sort_order: canvas.sort_order,
-            target_camera: optional_entity_to_bits(canvas.target_camera),
-            world_placement: optional_entity_to_bits(canvas.world_placement),
-            reference_resolution_x: canvas.reference_resolution[0],
-            reference_resolution_y: canvas.reference_resolution[1],
-            screen_match_mode: screen_match_mode_to_u8(canvas.screen_match_mode),
-            match_width_or_height: canvas.match_width_or_height,
-            pixels_per_unit: canvas.pixels_per_unit,
-            world_size_x: canvas.world_size[0],
-            world_size_y: canvas.world_size[1],
-            depth_test: u8::from(canvas.depth_test),
-            face_camera: u8::from(canvas.face_camera),
-        });
-        StatusCode::Ok
+        let e = acacia_core::Entity::from(entity);
+        read_component_or_report::<acacia_ui_mount::UiCanvas, _>(e, "entity has no UiCanvas", |canvas| {
+            let doc_id = *canvas.document.id().uuid().as_bytes();
+            out_data.write(FfiUiCanvas {
+                document_id: doc_id,
+                render_mode: render_mode_to_u8(canvas.mode),
+                scale_mode: scale_mode_to_u8(canvas.scale_mode),
+                target_window: canvas.target_window.0,
+                sort_layer: canvas.sort_layer,
+                sort_order: canvas.sort_order,
+                target_camera: optional_entity_to_bits(canvas.target_camera),
+                world_placement: optional_entity_to_bits(canvas.world_placement),
+                reference_resolution_x: canvas.reference_resolution[0],
+                reference_resolution_y: canvas.reference_resolution[1],
+                screen_match_mode: screen_match_mode_to_u8(canvas.screen_match_mode),
+                match_width_or_height: canvas.match_width_or_height,
+                pixels_per_unit: canvas.pixels_per_unit,
+                world_size_x: canvas.world_size[0],
+                world_size_y: canvas.world_size[1],
+                depth_test: u8::from(canvas.depth_test),
+                face_camera: u8::from(canvas.face_camera),
+            });
+            StatusCode::Ok
+        })
+        .unwrap_or_else(|status| status)
     })
-    .unwrap_or_else(|status| status)
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_ui_canvas_set(entity: FfiEntity, data: In<'_, FfiUiCanvas>) -> StatusCode {
-    let data = match required(data) {
-        Ok(data) => *data,
-        Err(err) => return report("data", err),
-    };
+    acacia_scripting_core::abi::guard(|| {
+        let data = match required(data) {
+            Ok(data) => *data,
+            Err(err) => return report("data", err),
+        };
 
-    match with_world_mut(|world| {
-        let e = acacia_core::Entity::from(entity);
-        if !world.is_alive(e) {
-            set_last_error("entity is not alive");
-            return StatusCode::EntityDead;
-        }
-        let ffi = data;
-        let mode = match u8_to_render_mode(ffi.render_mode) {
-            Some(m) => m,
+        match with_world_mut(|world| {
+            let e = acacia_core::Entity::from(entity);
+            if !world.is_alive(e) {
+                set_last_error("entity is not alive");
+                return StatusCode::EntityDead;
+            }
+            let ffi = data;
+            let mode = match u8_to_render_mode(ffi.render_mode) {
+                Some(m) => m,
+                None => {
+                    set_last_error("invalid render mode");
+                    return StatusCode::InvalidArgument;
+                }
+            };
+            let scale_mode = match u8_to_scale_mode(ffi.scale_mode) {
+                Some(m) => m,
+                None => {
+                    set_last_error("invalid scale mode");
+                    return StatusCode::InvalidArgument;
+                }
+            };
+            let screen_match_mode = match u8_to_screen_match_mode(ffi.screen_match_mode) {
+                Some(mode) => mode,
+                None => {
+                    set_last_error("invalid screen match mode");
+                    return StatusCode::InvalidArgument;
+                }
+            };
+            let target_camera = match validate_target_camera(world, ffi.target_camera) {
+                Ok(target_camera) => target_camera,
+                Err(status) => return status,
+            };
+            let world_placement = match validate_world_placement(world, ffi.world_placement) {
+                Ok(world_placement) => world_placement,
+                Err(status) => return status,
+            };
+            if let Err(status) = validate_screen_space_camera_target(mode, target_camera) {
+                return status;
+            }
+            if let Err(status) = validate_world_space_placement(mode, world_placement) {
+                return status;
+            }
+            let target_window = match validate_target_window(world, ffi.target_window) {
+                Ok(target_window) => target_window,
+                Err(status) => return status,
+            };
+            if let Err(status) = validate_canvas_world_settings(&ffi) {
+                return status;
+            }
+            let document = ui_document_handle(world, ffi.document_id);
+            match world.get_component_mut::<acacia_ui_mount::UiCanvas>(e) {
+                Some(canvas) => {
+                    canvas.document = document;
+                    canvas.mode = mode;
+                    canvas.scale_mode = scale_mode;
+                    canvas.target_window = target_window;
+                    canvas.sort_layer = ffi.sort_layer;
+                    canvas.sort_order = ffi.sort_order;
+                    canvas.target_camera = target_camera;
+                    canvas.world_placement = world_placement;
+                    canvas.reference_resolution = [ffi.reference_resolution_x, ffi.reference_resolution_y];
+                    canvas.screen_match_mode = screen_match_mode;
+                    canvas.match_width_or_height = ffi.match_width_or_height;
+                    canvas.pixels_per_unit = ffi.pixels_per_unit;
+                    canvas.world_size = [ffi.world_size_x, ffi.world_size_y];
+                    canvas.depth_test = ffi.depth_test != 0;
+                    canvas.face_camera = ffi.face_camera != 0;
+                    StatusCode::Ok
+                }
+                None => {
+                    set_last_error("entity has no UiCanvas");
+                    StatusCode::ComponentNotFound
+                }
+            }
+        }) {
+            Some(status) => status,
             None => {
-                set_last_error("invalid render mode");
-                return StatusCode::InvalidArgument;
-            }
-        };
-        let scale_mode = match u8_to_scale_mode(ffi.scale_mode) {
-            Some(m) => m,
-            None => {
-                set_last_error("invalid scale mode");
-                return StatusCode::InvalidArgument;
-            }
-        };
-        let screen_match_mode = match u8_to_screen_match_mode(ffi.screen_match_mode) {
-            Some(mode) => mode,
-            None => {
-                set_last_error("invalid screen match mode");
-                return StatusCode::InvalidArgument;
-            }
-        };
-        let target_camera = match validate_target_camera(world, ffi.target_camera) {
-            Ok(target_camera) => target_camera,
-            Err(status) => return status,
-        };
-        let world_placement = match validate_world_placement(world, ffi.world_placement) {
-            Ok(world_placement) => world_placement,
-            Err(status) => return status,
-        };
-        if let Err(status) = validate_screen_space_camera_target(mode, target_camera) {
-            return status;
-        }
-        if let Err(status) = validate_world_space_placement(mode, world_placement) {
-            return status;
-        }
-        let target_window = match validate_target_window(world, ffi.target_window) {
-            Ok(target_window) => target_window,
-            Err(status) => return status,
-        };
-        if let Err(status) = validate_canvas_world_settings(&ffi) {
-            return status;
-        }
-        let document = ui_document_handle(world, ffi.document_id);
-        match world.get_component_mut::<acacia_ui_mount::UiCanvas>(e) {
-            Some(canvas) => {
-                canvas.document = document;
-                canvas.mode = mode;
-                canvas.scale_mode = scale_mode;
-                canvas.target_window = target_window;
-                canvas.sort_layer = ffi.sort_layer;
-                canvas.sort_order = ffi.sort_order;
-                canvas.target_camera = target_camera;
-                canvas.world_placement = world_placement;
-                canvas.reference_resolution = [ffi.reference_resolution_x, ffi.reference_resolution_y];
-                canvas.screen_match_mode = screen_match_mode;
-                canvas.match_width_or_height = ffi.match_width_or_height;
-                canvas.pixels_per_unit = ffi.pixels_per_unit;
-                canvas.world_size = [ffi.world_size_x, ffi.world_size_y];
-                canvas.depth_test = ffi.depth_test != 0;
-                canvas.face_camera = ffi.face_camera != 0;
-                StatusCode::Ok
-            }
-            None => {
-                set_last_error("entity has no UiCanvas");
-                StatusCode::ComponentNotFound
+                set_last_error("no world pointer set");
+                StatusCode::InternalError
             }
         }
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
+    })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_ui_canvas_add(entity: FfiEntity, data: In<'_, FfiUiCanvas>) -> StatusCode {
-    let data = match required(data) {
-        Ok(data) => *data,
-        Err(err) => return report("data", err),
-    };
+    acacia_scripting_core::abi::guard(|| {
+        let data = match required(data) {
+            Ok(data) => *data,
+            Err(err) => return report("data", err),
+        };
 
-    match with_world_mut(|world| {
-        let e = acacia_core::Entity::from(entity);
-        if !world.is_alive(e) {
-            set_last_error("entity is not alive");
-            return StatusCode::EntityDead;
-        }
-        if world.get_component::<acacia_ui_mount::UiCanvas>(e).is_some() {
-            set_last_error("entity already has a UiCanvas");
-            return StatusCode::AlreadyExists;
-        }
-        let ffi = data;
-        let mode = match u8_to_render_mode(ffi.render_mode) {
-            Some(m) => m,
-            None => {
-                set_last_error("invalid render mode");
-                return StatusCode::InvalidArgument;
+        match with_world_mut(|world| {
+            let e = acacia_core::Entity::from(entity);
+            if !world.is_alive(e) {
+                set_last_error("entity is not alive");
+                return StatusCode::EntityDead;
             }
-        };
-        let scale_mode = match u8_to_scale_mode(ffi.scale_mode) {
-            Some(m) => m,
-            None => {
-                set_last_error("invalid scale mode");
-                return StatusCode::InvalidArgument;
+            if world.get_component::<acacia_ui_mount::UiCanvas>(e).is_some() {
+                set_last_error("entity already has a UiCanvas");
+                return StatusCode::AlreadyExists;
             }
-        };
-        let screen_match_mode = match u8_to_screen_match_mode(ffi.screen_match_mode) {
-            Some(mode) => mode,
-            None => {
-                set_last_error("invalid screen match mode");
-                return StatusCode::InvalidArgument;
+            let ffi = data;
+            let mode = match u8_to_render_mode(ffi.render_mode) {
+                Some(m) => m,
+                None => {
+                    set_last_error("invalid render mode");
+                    return StatusCode::InvalidArgument;
+                }
+            };
+            let scale_mode = match u8_to_scale_mode(ffi.scale_mode) {
+                Some(m) => m,
+                None => {
+                    set_last_error("invalid scale mode");
+                    return StatusCode::InvalidArgument;
+                }
+            };
+            let screen_match_mode = match u8_to_screen_match_mode(ffi.screen_match_mode) {
+                Some(mode) => mode,
+                None => {
+                    set_last_error("invalid screen match mode");
+                    return StatusCode::InvalidArgument;
+                }
+            };
+            let target_camera = match validate_target_camera(world, ffi.target_camera) {
+                Ok(target_camera) => target_camera,
+                Err(status) => return status,
+            };
+            let world_placement = match validate_world_placement(world, ffi.world_placement) {
+                Ok(world_placement) => world_placement,
+                Err(status) => return status,
+            };
+            if let Err(status) = validate_screen_space_camera_target(mode, target_camera) {
+                return status;
             }
-        };
-        let target_camera = match validate_target_camera(world, ffi.target_camera) {
-            Ok(target_camera) => target_camera,
-            Err(status) => return status,
-        };
-        let world_placement = match validate_world_placement(world, ffi.world_placement) {
-            Ok(world_placement) => world_placement,
-            Err(status) => return status,
-        };
-        if let Err(status) = validate_screen_space_camera_target(mode, target_camera) {
-            return status;
+            if let Err(status) = validate_world_space_placement(mode, world_placement) {
+                return status;
+            }
+            let target_window = match validate_target_window(world, ffi.target_window) {
+                Ok(target_window) => target_window,
+                Err(status) => return status,
+            };
+            if let Err(status) = validate_canvas_world_settings(&ffi) {
+                return status;
+            }
+            let document = ui_document_handle(world, ffi.document_id);
+            let canvas = acacia_ui_mount::UiCanvas {
+                document,
+                mode,
+                scale_mode,
+                target_window,
+                sort_layer: ffi.sort_layer,
+                sort_order: ffi.sort_order,
+                target_camera,
+                world_placement,
+                reference_resolution: [ffi.reference_resolution_x, ffi.reference_resolution_y],
+                screen_match_mode,
+                match_width_or_height: ffi.match_width_or_height,
+                pixels_per_unit: ffi.pixels_per_unit,
+                world_size: [ffi.world_size_x, ffi.world_size_y],
+                depth_test: ffi.depth_test != 0,
+                face_camera: ffi.face_camera != 0,
+                clock: None,
+            };
+            world.insert(e, canvas);
+            StatusCode::Ok
+        }) {
+            Some(status) => status,
+            None => {
+                set_last_error("no world pointer set");
+                StatusCode::InternalError
+            }
         }
-        if let Err(status) = validate_world_space_placement(mode, world_placement) {
-            return status;
-        }
-        let target_window = match validate_target_window(world, ffi.target_window) {
-            Ok(target_window) => target_window,
-            Err(status) => return status,
-        };
-        if let Err(status) = validate_canvas_world_settings(&ffi) {
-            return status;
-        }
-        let document = ui_document_handle(world, ffi.document_id);
-        let canvas = acacia_ui_mount::UiCanvas {
-            document,
-            mode,
-            scale_mode,
-            target_window,
-            sort_layer: ffi.sort_layer,
-            sort_order: ffi.sort_order,
-            target_camera,
-            world_placement,
-            reference_resolution: [ffi.reference_resolution_x, ffi.reference_resolution_y],
-            screen_match_mode,
-            match_width_or_height: ffi.match_width_or_height,
-            pixels_per_unit: ffi.pixels_per_unit,
-            world_size: [ffi.world_size_x, ffi.world_size_y],
-            depth_test: ffi.depth_test != 0,
-            face_camera: ffi.face_camera != 0,
-            clock: None,
-        };
-        world.insert(e, canvas);
-        StatusCode::Ok
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
+    })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_ui_canvas_remove(entity: FfiEntity) -> StatusCode {
-    match with_world_mut(|world| {
-        let e = acacia_core::Entity::from(entity);
-        if !world.is_alive(e) {
-            set_last_error("entity is not alive");
-            return StatusCode::EntityDead;
+    acacia_scripting_core::abi::guard(|| {
+        match with_world_mut(|world| {
+            let e = acacia_core::Entity::from(entity);
+            if !world.is_alive(e) {
+                set_last_error("entity is not alive");
+                return StatusCode::EntityDead;
+            }
+            // A mount places the canvas, so the world removes it with the canvas.
+            if world.remove_component::<acacia_ui_mount::UiCanvas>(e) {
+                StatusCode::Ok
+            } else {
+                set_last_error("entity has no UiCanvas");
+                StatusCode::ComponentNotFound
+            }
+        }) {
+            Some(status) => status,
+            None => {
+                set_last_error("no world pointer set");
+                StatusCode::InternalError
+            }
         }
-        // A mount places the canvas, so the world removes it with the canvas.
-        if world.remove_component::<acacia_ui_mount::UiCanvas>(e) {
-            StatusCode::Ok
-        } else {
-            set_last_error("entity has no UiCanvas");
-            StatusCode::ComponentNotFound
-        }
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
+    })
 }
 
 /// Write the optional explicit clock override on this entity's `UiCanvas`
@@ -257,15 +265,17 @@ pub unsafe extern "C" fn acacia_ui_canvas_get_clock(
     out_cap: i32,
     out_len: Out<'_, u32>,
 ) -> StatusCode {
-    if out_len.is_null() {
-        return report("out_len", ArgError::Null { len: None });
-    }
-    let e = acacia_core::Entity::from(entity);
-    read_component_or_report::<acacia_ui_mount::UiCanvas, _>(e, "entity has no UiCanvas", |canvas| {
-        // SAFETY: Caller guarantees `out_ptr` points to `out_cap` writable bytes.
-        unsafe { acacia_scripting_core::ffi::clock::write_clock_name(canvas.clock, out_ptr, out_cap, out_len) }
+    acacia_scripting_core::abi::guard(|| {
+        if out_len.is_null() {
+            return report("out_len", ArgError::Null { len: None });
+        }
+        let e = acacia_core::Entity::from(entity);
+        read_component_or_report::<acacia_ui_mount::UiCanvas, _>(e, "entity has no UiCanvas", |canvas| {
+            // SAFETY: Caller guarantees `out_ptr` points to `out_cap` writable bytes.
+            unsafe { acacia_scripting_core::ffi::clock::write_clock_name(canvas.clock, out_ptr, out_cap, out_len) }
+        })
+        .unwrap_or_else(|status| status)
     })
-    .unwrap_or_else(|status| status)
 }
 
 /// Set or clear (`name_len == 0`) the optional clock override on this entity's `UiCanvas`.
@@ -279,38 +289,40 @@ pub unsafe extern "C" fn acacia_ui_canvas_set_clock(
     name_ptr: *const u8,
     name_len: i32,
 ) -> StatusCode {
-    let clock = if name_len == 0 {
-        None
-    } else {
-        // SAFETY: Caller upholds `name_ptr` pointing to `name_len` readable bytes.
-        match unsafe { acacia_scripting_core::ffi::clock::parse_clock_id(name_ptr, name_len) } {
-            Ok(clock) => Some(clock),
-            Err(status) => return status,
-        }
-    };
-    match with_world_mut(|world| {
-        let e = acacia_core::Entity::from(entity);
-        if !world.is_alive(e) {
-            set_last_error("entity is not alive");
-            return StatusCode::EntityDead;
-        }
-        match world.get_component_mut::<acacia_ui_mount::UiCanvas>(e) {
-            Some(canvas) => {
-                canvas.clock = clock;
-                StatusCode::Ok
+    acacia_scripting_core::abi::guard(|| {
+        let clock = if name_len == 0 {
+            None
+        } else {
+            // SAFETY: Caller upholds `name_ptr` pointing to `name_len` readable bytes.
+            match unsafe { acacia_scripting_core::ffi::clock::parse_clock_id(name_ptr, name_len) } {
+                Ok(clock) => Some(clock),
+                Err(status) => return status,
             }
+        };
+        match with_world_mut(|world| {
+            let e = acacia_core::Entity::from(entity);
+            if !world.is_alive(e) {
+                set_last_error("entity is not alive");
+                return StatusCode::EntityDead;
+            }
+            match world.get_component_mut::<acacia_ui_mount::UiCanvas>(e) {
+                Some(canvas) => {
+                    canvas.clock = clock;
+                    StatusCode::Ok
+                }
+                None => {
+                    set_last_error("entity has no UiCanvas");
+                    StatusCode::ComponentNotFound
+                }
+            }
+        }) {
+            Some(status) => status,
             None => {
-                set_last_error("entity has no UiCanvas");
-                StatusCode::ComponentNotFound
+                set_last_error("no world pointer set");
+                StatusCode::InternalError
             }
         }
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
+    })
 }
 
 /// Write the resolved effective clock domain name driving this entity's `UiCanvas`.
@@ -325,20 +337,22 @@ pub unsafe extern "C" fn acacia_ui_canvas_get_effective_clock(
     out_cap: i32,
     out_len: Out<'_, u32>,
 ) -> StatusCode {
-    if out_len.is_null() {
-        return report("out_len", ArgError::Null { len: None });
-    }
-    let e = acacia_core::Entity::from(entity);
-    read_component_or_report::<acacia_ui_mount::UiCanvas, _>(e, "entity has no UiCanvas", |canvas| {
-        // SAFETY: Caller guarantees `out_ptr` points to `out_cap` writable bytes.
-        unsafe {
-            acacia_scripting_core::ffi::clock::write_clock_name(
-                Some(canvas.effective_clock()),
-                out_ptr,
-                out_cap,
-                out_len,
-            )
+    acacia_scripting_core::abi::guard(|| {
+        if out_len.is_null() {
+            return report("out_len", ArgError::Null { len: None });
         }
+        let e = acacia_core::Entity::from(entity);
+        read_component_or_report::<acacia_ui_mount::UiCanvas, _>(e, "entity has no UiCanvas", |canvas| {
+            // SAFETY: Caller guarantees `out_ptr` points to `out_cap` writable bytes.
+            unsafe {
+                acacia_scripting_core::ffi::clock::write_clock_name(
+                    Some(canvas.effective_clock()),
+                    out_ptr,
+                    out_cap,
+                    out_len,
+                )
+            }
+        })
+        .unwrap_or_else(|status| status)
     })
-    .unwrap_or_else(|status| status)
 }

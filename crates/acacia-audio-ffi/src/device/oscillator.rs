@@ -56,44 +56,46 @@ pub unsafe extern "C" fn acacia_audio_play_oscillator(
     curve_len: u32,
     out: Out<'_, u32>,
 ) -> StatusCode {
-    let oscillator = match resolve(oscillator) {
-        Ok(options) => options,
-        Err(status) => return status,
-    };
-    if out.is_null() {
-        return report("out", ArgError::Null { len: None });
-    }
-    let playback = Playback {
-        options,
-        spatializer_ptr,
-        spatializer_len,
-        preset,
-        markers_ptr,
-        markers_len,
-        concurrency,
-        mix_matrix,
-        ambisonic,
-        curve_ptr,
-        curve_len,
-    };
-    // SAFETY: caller upholds the pointer contracts for `playback`.
-    let prepared = match unsafe { playback.prepare() } {
-        Ok(prepared) => prepared,
-        Err(status) => return status,
-    };
-    let placement = match prepared.resolve_placement() {
-        Ok(placement) => placement,
-        Err(status) => return status,
-    };
-    let mut prepared = Some(prepared);
-    super::voice::with_audio_state_mut(|audio| {
-        let options = prepared
-            .take()
-            .expect("playback prepared once")
-            .into_options(placement, &audio.memory())?;
-        let voice = audio.play_oscillator(oscillator, &options)?;
-        out.write(voice.0);
-        Ok(())
+    acacia_scripting_core::abi::guard(|| {
+        let oscillator = match resolve(oscillator) {
+            Ok(options) => options,
+            Err(status) => return status,
+        };
+        if out.is_null() {
+            return report("out", ArgError::Null { len: None });
+        }
+        let playback = Playback {
+            options,
+            spatializer_ptr,
+            spatializer_len,
+            preset,
+            markers_ptr,
+            markers_len,
+            concurrency,
+            mix_matrix,
+            ambisonic,
+            curve_ptr,
+            curve_len,
+        };
+        // SAFETY: caller upholds the pointer contracts for `playback`.
+        let prepared = match unsafe { playback.prepare() } {
+            Ok(prepared) => prepared,
+            Err(status) => return status,
+        };
+        let placement = match prepared.resolve_placement() {
+            Ok(placement) => placement,
+            Err(status) => return status,
+        };
+        let mut prepared = Some(prepared);
+        super::voice::with_audio_state_mut(|audio| {
+            let options = prepared
+                .take()
+                .expect("playback prepared once")
+                .into_options(placement, &audio.memory())?;
+            let voice = audio.play_oscillator(oscillator, &options)?;
+            out.write(voice.0);
+            Ok(())
+        })
     })
 }
 
@@ -103,36 +105,40 @@ pub extern "C" fn acacia_audio_voice_set_oscillator(
     voice: u32,
     options: In<'_, FfiAudioOscillatorOptions>,
 ) -> StatusCode {
-    match resolve(options) {
+    acacia_scripting_core::abi::guard(|| match resolve(options) {
         Ok(options) => super::voice::with_audio_state_mut(|audio| audio.set_oscillator(VoiceId(voice), options)),
         Err(error) => error,
-    }
+    })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_reset_oscillator_phase(voice: u32, phase: f64) -> StatusCode {
-    super::voice::with_audio_state_mut(|audio| audio.reset_oscillator_phase(VoiceId(voice), phase))
+    acacia_scripting_core::abi::guard(|| {
+        super::voice::with_audio_state_mut(|audio| audio.reset_oscillator_phase(VoiceId(voice), phase))
+    })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_get_oscillator(voice: u32, out: Out<'_, FfiAudioOscillatorOptions>) -> StatusCode {
-    let out = match value::output(out) {
-        Ok(out) => out,
-        Err(status) => return status,
-    };
-    let result = read_resource_optional::<AudioState, _>(|audio| audio.oscillator(VoiceId(voice)))
-        .flatten()
-        .ok_or_else(|| {
-            set_last_error("AudioState resource or world not found");
-            StatusCode::InternalError
-        })
-        .and_then(|result| result.map_err(status_from_audio_error))
-        .map(|options| FfiAudioOscillatorOptions {
-            frequency: options.frequency,
-            noise_seed: options.noise_seed,
-            waveform: options.waveform as u8,
-        });
-    value::write(out, result)
+    acacia_scripting_core::abi::guard(|| {
+        let out = match value::output(out) {
+            Ok(out) => out,
+            Err(status) => return status,
+        };
+        let result = read_resource_optional::<AudioState, _>(|audio| audio.oscillator(VoiceId(voice)))
+            .flatten()
+            .ok_or_else(|| {
+                set_last_error("AudioState resource or world not found");
+                StatusCode::InternalError
+            })
+            .and_then(|result| result.map_err(status_from_audio_error))
+            .map(|options| FfiAudioOscillatorOptions {
+                frequency: options.frequency,
+                noise_seed: options.noise_seed,
+                waveform: options.waveform as u8,
+            });
+        value::write(out, result)
+    })
 }

@@ -46,8 +46,13 @@ Package: `acacia-core`. Zone: runtime.
 - `ScriptDispatchIndex`: the attached scripts in dispatch order, with
   per-phase entry lists and activity tracking; the lifecycle frame, the
   sequential runners and the activity transitions read it.
-- `ScheduleHooks`, `SystemHooks`, `DetachHook`, `PluginBuildHook`: what a
-  domain `-ffi` crate registers to run around dispatch.
+- `ScheduleHooks`, `SystemHooks`, `DetachHook`, `PluginBuildHook`,
+  `AdministrativeResetHook` (`AdministrativeResetError`),
+  `data_assets::PrepareHook` (`DataAssetPrepareError`): what a domain `-ffi`
+  crate registers to run around dispatch, reset or data-asset loading.
+- `BinaryTableError`, `DataPreCacheError`, `ScriptPacketStorageError`,
+  `DeferredReferenceCollectionError`: typed error enums for public Rust entry
+  points that preserve underlying causes.
 
 ## Flow
 

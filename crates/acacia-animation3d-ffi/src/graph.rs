@@ -28,13 +28,40 @@ pub(crate) fn write_graph(world: &mut acacia_ecs::World, entity: acacia_core::En
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_animator3d_set_graph(entity: FfiEntity, asset_id_ptr: IdIn<'_>) -> StatusCode {
-    let id = match required(asset_id_ptr) {
-        Ok(bytes) => AssetId::from_uuid(uuid::Uuid::from_bytes(*bytes)),
-        Err(err) => return report("asset_id_ptr", err),
-    };
+    acacia_scripting_core::abi::guard(|| {
+        let id = match required(asset_id_ptr) {
+            Ok(bytes) => AssetId::from_uuid(uuid::Uuid::from_bytes(*bytes)),
+            Err(err) => return report("asset_id_ptr", err),
+        };
 
-    if acacia_scripting_core::script_commands::is_deferred() {
-        return match with_world(|world| {
+        if acacia_scripting_core::script_commands::is_deferred() {
+            return match with_world(|world| {
+                let e = acacia_core::Entity::from(entity);
+                if !world.is_alive(e) {
+                    set_last_error("entity is not alive");
+                    return StatusCode::EntityDead;
+                }
+                if world.get_component::<Animator3D>(e).is_none() {
+                    set_last_error("entity has no Animator3D");
+                    return StatusCode::ComponentNotFound;
+                }
+                acacia_scripting_ffi::domain_commands::push_domain_command(
+                    crate::commands::AnimationCommand::SetAnimator3DGraph {
+                        entity: e,
+                        graph_id: id,
+                    },
+                );
+                StatusCode::Ok
+            }) {
+                Some(status) => status,
+                None => {
+                    set_last_error("no world pointer set");
+                    StatusCode::InternalError
+                }
+            };
+        }
+
+        match with_world_mut(|world| {
             let e = acacia_core::Entity::from(entity);
             if !world.is_alive(e) {
                 set_last_error("entity is not alive");
@@ -44,12 +71,7 @@ pub extern "C" fn acacia_animator3d_set_graph(entity: FfiEntity, asset_id_ptr: I
                 set_last_error("entity has no Animator3D");
                 return StatusCode::ComponentNotFound;
             }
-            acacia_scripting_ffi::domain_commands::push_domain_command(
-                crate::commands::AnimationCommand::SetAnimator3DGraph {
-                    entity: e,
-                    graph_id: id,
-                },
-            );
+            write_graph(world, e, id);
             StatusCode::Ok
         }) {
             Some(status) => status,
@@ -57,28 +79,8 @@ pub extern "C" fn acacia_animator3d_set_graph(entity: FfiEntity, asset_id_ptr: I
                 set_last_error("no world pointer set");
                 StatusCode::InternalError
             }
-        };
-    }
-
-    match with_world_mut(|world| {
-        let e = acacia_core::Entity::from(entity);
-        if !world.is_alive(e) {
-            set_last_error("entity is not alive");
-            return StatusCode::EntityDead;
         }
-        if world.get_component::<Animator3D>(e).is_none() {
-            set_last_error("entity has no Animator3D");
-            return StatusCode::ComponentNotFound;
-        }
-        write_graph(world, e, id);
-        StatusCode::Ok
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
+    })
 }
 
 /// Write the asset id of the `AnimationGraph` bound to an entity's `Animator3D`.
@@ -86,13 +88,15 @@ pub extern "C" fn acacia_animator3d_set_graph(entity: FfiEntity, asset_id_ptr: I
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_animator3d_graph(entity: FfiEntity, out_asset_id_ptr: IdOut<'_>) -> StatusCode {
-    if out_asset_id_ptr.is_null() {
-        return report("out_asset_id_ptr", ArgError::Null { len: None });
-    }
+    acacia_scripting_core::abi::guard(|| {
+        if out_asset_id_ptr.is_null() {
+            return report("out_asset_id_ptr", ArgError::Null { len: None });
+        }
 
-    with_animator!(entity, |animator| {
-        out_asset_id_ptr.write(*animator.graph_instance.graph_id().uuid().as_bytes());
-        StatusCode::Ok
+        with_animator!(entity, |animator| {
+            out_asset_id_ptr.write(*animator.graph_instance.graph_id().uuid().as_bytes());
+            StatusCode::Ok
+        })
     })
 }
 

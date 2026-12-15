@@ -1,23 +1,27 @@
+use std::sync::Arc;
+
 use super::playback::{boundary, status};
-use acacia_scripting_core::abi::{Out, raw_arc, slice};
-use acacia_scripting_core::{StatusCode, ffi::access::write_world};
-use acacia_scripting_core::{abi::ArgError, report};
+use acacia_scripting_core::abi::{ArgError, Out, SyncHandleTable, slice};
+use acacia_scripting_core::error_buffer::set_last_error;
+use acacia_scripting_core::{StatusCode, ffi::access::write_world, report};
 use acacia_tween::{
-    TweenBindings,
+    TweenBindings, TweenError,
     runtime::preview::{self, PreviewLease},
 };
+
+static PREVIEWS: SyncHandleTable<Arc<PreviewLease>> = SyncHandleTable::new();
 
 /// Begin silent sampling. No callback registrations are consumed by preview.
 ///
 /// # Safety
-/// `bytes` is readable for `length` bytes; `output` is writable pointer storage.
-/// The returned ownership must be released exactly once.
+/// `bytes` is readable for `length` bytes. The returned handle must be
+/// released exactly once.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_tween_preview_begin(
     bytes: *const u8,
     length: u32,
-    mut output: Out<'_, *mut u8>,
+    mut output: Out<'_, u64>,
 ) -> StatusCode {
     boundary(|| {
         if output.is_null() {
@@ -26,8 +30,7 @@ pub unsafe extern "C" fn acacia_tween_preview_begin(
         if length == 0 || length > 16 * 1024 * 1024 {
             return StatusCode::InvalidArgument;
         }
-        // SAFETY: caller supplies valid output and readable bounded input.
-        output.reborrow().write(core::ptr::null_mut());
+        output.reborrow().write(0);
         // SAFETY: caller supplies length readable bytes for this call.
         let bytes = match unsafe { slice(bytes, length) } {
             Ok(bytes) => bytes,
@@ -39,7 +42,11 @@ pub unsafe extern "C" fn acacia_tween_preview_begin(
         };
         write_world(|world| match preview::begin(world, &clip, &TweenBindings::new()) {
             Ok(lease) => {
-                output.write(raw_arc::into_raw(lease));
+                let Some(handle) = PREVIEWS.insert(Arc::clone(&lease)) else {
+                    lease.abandon();
+                    return status(TweenError::CapacityExceeded);
+                };
+                output.write(handle);
                 StatusCode::Ok
             }
             Err(error) => status(error),
@@ -48,30 +55,28 @@ pub unsafe extern "C" fn acacia_tween_preview_begin(
     })
 }
 
-/// # Safety
-/// `preview` is a live ownership returned by preview_begin, pinned for this call.
+/// Seek a live preview lease to `time` seconds.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_tween_preview_seek(preview: *const u8, time: f64) -> StatusCode {
+pub extern "C" fn acacia_tween_preview_seek(preview: u64, time: f64) -> StatusCode {
     boundary(|| {
-        // SAFETY: caller pins the returned ownership for the call.
-        let Some(lease) = (unsafe { raw_arc::retain::<PreviewLease>(preview) }) else {
-            return StatusCode::InvalidArgument;
+        let lease = match PREVIEWS.with_checked(preview, "tween preview", Arc::clone) {
+            Ok(lease) => lease,
+            Err(err) => return err.into(),
         };
         write_world(|world| preview::seek(world, &lease, time).map_or_else(status, |()| StatusCode::Ok))
             .unwrap_or(StatusCode::InternalError)
     })
 }
 
-/// # Safety
-/// `preview` is a live ownership returned by preview_begin, pinned for this call.
+/// Restore the original values recorded by a live preview lease.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_tween_preview_restore(preview: *const u8) -> StatusCode {
+pub extern "C" fn acacia_tween_preview_restore(preview: u64) -> StatusCode {
     boundary(|| {
-        // SAFETY: caller pins the returned ownership for the call.
-        let Some(lease) = (unsafe { raw_arc::retain::<PreviewLease>(preview) }) else {
-            return StatusCode::InvalidArgument;
+        let lease = match PREVIEWS.with_checked(preview, "tween preview", Arc::clone) {
+            Ok(lease) => lease,
+            Err(err) => return err.into(),
         };
         if lease.is_restored() {
             return StatusCode::Ok;
@@ -83,22 +88,23 @@ pub unsafe extern "C" fn acacia_tween_preview_restore(preview: *const u8) -> Sta
 
 /// Release from any thread. If Restore was omitted, the owning world's next
 /// advance, Play, Begin, or Reset restores the surviving original fields.
-///
-/// # Safety
-/// `preview` is null or one unreleased ownership returned by preview_begin.
-/// It must not be released concurrently with use of that same ownership.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_tween_preview_release(preview: *mut u8) -> StatusCode {
+pub extern "C" fn acacia_tween_preview_release(preview: u64) -> StatusCode {
     boundary(|| {
-        // SAFETY: consumes at most the ownership supplied by the caller.
-        match unsafe { raw_arc::take::<PreviewLease>(preview) } {
-            Ok(Some(lease)) => {
+        if preview == 0 {
+            set_last_error("null tween preview handle");
+            return StatusCode::InvalidArgument;
+        }
+        match PREVIEWS.remove(preview) {
+            Some(lease) => {
                 lease.abandon();
                 StatusCode::Ok
             }
-            Ok(None) => StatusCode::Ok,
-            Err(err) => report("preview", err),
+            None => {
+                set_last_error(&format!("tween preview handle {preview} is not live"));
+                StatusCode::InvalidHandle
+            }
         }
     })
 }

@@ -11,9 +11,9 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use crate::ffi_types::{FfiAudioClipAnalysisOptions, FfiAudioClipAnalysisProgress};
 use acacia_scripting_core::StatusCode;
+use acacia_scripting_core::abi::SyncHandleTable;
 use acacia_scripting_core::abi::{self, In, Out};
 use acacia_scripting_core::error_buffer::report;
-use acacia_scripting_core::handle_tables::SyncHandleTable;
 
 use super::status_from_audio_error;
 use crate::value;
@@ -57,35 +57,37 @@ pub extern "C" fn acacia_audio_analysis_create(
     options: In<'_, FfiAudioClipAnalysisOptions>,
     out: Out<'_, u64>,
 ) -> StatusCode {
-    let options = match abi::required(options) {
-        Ok(options) => options,
-        Err(err) => return report("options", err),
-    };
-    let out = match value::output(out) {
-        Ok(out) => out,
-        Err(status) => return status,
-    };
-    let memory = match super::memory::resolve(memory) {
-        Ok(memory) => memory,
-        Err(error) => return error,
-    };
-    let options = match options::decode(options) {
-        Ok(options) => options,
-        Err(error) => return error,
-    };
-    let clip = match super::clip::resolve_audio_clip_handle(clip) {
-        Ok(clip) => clip,
-        Err(error) => return error,
-    };
-    let analysis = match AudioClipAnalysis::new(&clip, &options, &memory) {
-        Ok(analysis) => analysis,
-        Err(error) => return status_from_audio_error(error),
-    };
-    let Some(id) = JOBS.insert(Arc::new(Mutex::new(analysis))) else {
-        return value::invalid("clip analysis handle space exhausted");
-    };
-    out.write(id);
-    StatusCode::Ok
+    acacia_scripting_core::abi::guard(|| {
+        let options = match abi::required(options) {
+            Ok(options) => options,
+            Err(err) => return report("options", err),
+        };
+        let out = match value::output(out) {
+            Ok(out) => out,
+            Err(status) => return status,
+        };
+        let memory = match super::memory::resolve(memory) {
+            Ok(memory) => memory,
+            Err(error) => return error,
+        };
+        let options = match options::decode(options) {
+            Ok(options) => options,
+            Err(error) => return error,
+        };
+        let clip = match super::clip::resolve_audio_clip_handle(clip) {
+            Ok(clip) => clip,
+            Err(error) => return error,
+        };
+        let analysis = match AudioClipAnalysis::new(&clip, &options, &memory) {
+            Ok(analysis) => analysis,
+            Err(error) => return status_from_audio_error(error),
+        };
+        let Some(id) = JOBS.insert(Arc::new(Mutex::new(analysis))) else {
+            return value::invalid("clip analysis handle space exhausted");
+        };
+        out.write(id);
+        StatusCode::Ok
+    })
 }
 
 /// Null `out` is rejected before processing.
@@ -96,11 +98,13 @@ pub extern "C" fn acacia_audio_analysis_step(
     max_frames: u32,
     out: Out<'_, FfiAudioClipAnalysisProgress>,
 ) -> StatusCode {
-    let out = match value::output(out) {
-        Ok(out) => out,
-        Err(status) => return status,
-    };
-    value::write(out, with_job(id, |job| job.step(max_frames as usize).map(progress)))
+    acacia_scripting_core::abi::guard(|| {
+        let out = match value::output(out) {
+            Ok(out) => out,
+            Err(status) => return status,
+        };
+        value::write(out, with_job(id, |job| job.step(max_frames as usize).map(progress)))
+    })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -109,7 +113,7 @@ pub extern "C" fn acacia_audio_analysis_get_progress(
     id: u64,
     out: Out<'_, FfiAudioClipAnalysisProgress>,
 ) -> StatusCode {
-    value::write(out, with_job(id, |job| Ok(progress(job.progress()))))
+    acacia_scripting_core::abi::guard(|| value::write(out, with_job(id, |job| Ok(progress(job.progress())))))
 }
 
 /// Returns UTF-8 byte count; short buffers are not written. Negative means error.
@@ -119,20 +123,24 @@ pub extern "C" fn acacia_audio_analysis_get_progress(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_analysis_get_error(id: u64, out: *mut u8, capacity: i32) -> i32 {
-    // SAFETY: the caller passes `out` as null or writable for `capacity`
-    // bytes, as this export's contract states.
-    let out = unsafe { abi::query_out_slice(out, capacity) };
-    with_job(id, |job| Ok(value::copy_text(job.error().unwrap_or(""), out))).unwrap_or(-1)
+    acacia_scripting_core::abi::guard(|| {
+        // SAFETY: the caller passes `out` as null or writable for `capacity`
+        // bytes, as this export's contract states.
+        let out = unsafe { abi::query_out_slice(out, capacity) };
+        with_job(id, |job| Ok(value::copy_text(job.error().unwrap_or(""), out))).unwrap_or(-1)
+    })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_analysis_release(id: u64) -> StatusCode {
-    if JOBS.remove(id).is_some() {
-        StatusCode::Ok
-    } else {
-        value::invalid("unknown or released clip analysis")
-    }
+    acacia_scripting_core::abi::guard(|| {
+        if JOBS.remove(id).is_some() {
+            StatusCode::Ok
+        } else {
+            value::invalid("unknown or released clip analysis")
+        }
+    })
 }
 
 #[cfg(test)]

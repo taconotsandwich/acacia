@@ -29,25 +29,27 @@ pub unsafe extern "C" fn acacia_material_get_pbr_slot(
     words: *mut u32,
     word_count: usize,
 ) -> StatusCode {
-    // SAFETY: C# passes `words` as `word_count` writable u32 slots.
-    let out = match unsafe { out_slice(words, word_count) } {
-        Ok(out) => out,
-        Err(err) => return report("words", err),
-    };
-    if slot_word_count(slot, false) != Some(out.len()) {
-        set_last_error("invalid PBR slot or output word count");
-        return StatusCode::InvalidArgument;
-    }
-    finish(read_resource_optional::<MaterialStore, _>(|store| {
-        let Some(mat) = store.get::<PbrMaterial>(material_id_from_halves(id_lo, id_hi)) else {
-            set_last_error("PBR material not found in store");
-            return StatusCode::InternalError;
+    acacia_scripting_core::abi::guard(|| {
+        // SAFETY: C# passes `words` as `word_count` writable u32 slots.
+        let out = match unsafe { out_slice(words, word_count) } {
+            Ok(out) => out,
+            Err(err) => return report("words", err),
         };
-        let mut slot_words = vec![0; out.len()];
-        read_slot(mat, slot, &mut slot_words);
-        out.write_copy_of_slice(&slot_words);
-        StatusCode::Ok
-    }))
+        if slot_word_count(slot, false) != Some(out.len()) {
+            set_last_error("invalid PBR slot or output word count");
+            return StatusCode::InvalidArgument;
+        }
+        finish(read_resource_optional::<MaterialStore, _>(|store| {
+            let Some(mat) = store.get::<PbrMaterial>(material_id_from_halves(id_lo, id_hi)) else {
+                set_last_error("PBR material not found in store");
+                return StatusCode::InternalError;
+            };
+            let mut slot_words = vec![0; out.len()];
+            read_slot(mat, slot, &mut slot_words);
+            out.write_copy_of_slice(&slot_words);
+            StatusCode::Ok
+        }))
+    })
 }
 
 /// # Safety
@@ -62,30 +64,32 @@ pub unsafe extern "C" fn acacia_material_set_pbr_slot(
     words: *const u32,
     word_count: usize,
 ) -> StatusCode {
-    // SAFETY: C# passes `words` as `word_count` readable u32 values.
-    let words = match unsafe { slice(words, word_count) } {
-        Ok(words) => words,
-        Err(err) => return report("words", err),
-    };
-    if slot_word_count(slot, true) != Some(words.len()) {
-        set_last_error("invalid or read-only PBR slot or input word count");
-        return StatusCode::InvalidArgument;
-    }
-    finish(write_resource_optional::<MaterialStore, _>(|store| {
-        let Some(mat) = store.get_mut::<PbrMaterial>(material_id_from_halves(id_lo, id_hi)) else {
-            set_last_error("PBR material not found in store");
-            return StatusCode::InternalError;
+    acacia_scripting_core::abi::guard(|| {
+        // SAFETY: C# passes `words` as `word_count` readable u32 values.
+        let words = match unsafe { slice(words, word_count) } {
+            Ok(words) => words,
+            Err(err) => return report("words", err),
         };
-        let mut candidate = mat.clone();
-        if !write_slot(&mut candidate, slot, words) {
-            set_last_error("invalid PBR slot value");
+        if slot_word_count(slot, true) != Some(words.len()) {
+            set_last_error("invalid or read-only PBR slot or input word count");
             return StatusCode::InvalidArgument;
         }
-        if let Err(error) = candidate.validate_subsurface() {
-            set_last_error(error);
-            return StatusCode::InvalidArgument;
-        }
-        *mat = candidate;
-        StatusCode::Ok
-    }))
+        finish(write_resource_optional::<MaterialStore, _>(|store| {
+            let Some(mat) = store.get_mut::<PbrMaterial>(material_id_from_halves(id_lo, id_hi)) else {
+                set_last_error("PBR material not found in store");
+                return StatusCode::InternalError;
+            };
+            let mut candidate = mat.clone();
+            if !write_slot(&mut candidate, slot, words) {
+                set_last_error("invalid PBR slot value");
+                return StatusCode::InvalidArgument;
+            }
+            if let Err(error) = candidate.validate_subsurface() {
+                set_last_error(error);
+                return StatusCode::InvalidArgument;
+            }
+            *mat = candidate;
+            StatusCode::Ok
+        }))
+    })
 }

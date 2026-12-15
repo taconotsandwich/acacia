@@ -1327,9 +1327,11 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiTweenSnapshotFfi, state) == 64);
     assert!(std::mem::offset_of!(FfiTweenSnapshotFfi, outcome) == 65);
     assert!(std::mem::offset_of!(FfiTweenSnapshotFfi, is_reversing) == 66);
+    assert!(std::mem::size_of::<FfiTweenDispatchReportFfi>() == 24);
     assert!(std::mem::offset_of!(FfiTweenDispatchReportFfi, invoked) == 0);
     assert!(std::mem::offset_of!(FfiTweenDispatchReportFfi, released) == 4);
     assert!(std::mem::offset_of!(FfiTweenDispatchReportFfi, failure_count) == 8);
+    assert!(std::mem::offset_of!(FfiTweenDispatchReportFfi, failures) == 16);
     assert!(std::mem::offset_of!(FfiTweenCallbackFailureFfi, session) == 0);
     assert!(std::mem::offset_of!(FfiTweenCallbackFailureFfi, index) == 8);
     assert!(std::mem::offset_of!(FfiTweenCallbackFailureFfi, generation) == 12);

@@ -29,10 +29,26 @@ pub enum StatusCode {
     Unsupported = 17,
 }
 
+impl acacia_ffi_abi::ExportReturn for StatusCode {
+    fn panic_value() -> Self {
+        Self::InternalError
+    }
+}
+
 impl From<acacia_ffi_abi::ArgError> for StatusCode {
     /// A rejected FFI argument is always [`StatusCode::InvalidArgument`].
     fn from(_: acacia_ffi_abi::ArgError) -> Self {
         Self::InvalidArgument
+    }
+}
+
+#[cfg(feature = "std")]
+impl From<acacia_ffi_abi::HandleError> for StatusCode {
+    fn from(err: acacia_ffi_abi::HandleError) -> Self {
+        match err {
+            acacia_ffi_abi::HandleError::Null => Self::InvalidArgument,
+            acacia_ffi_abi::HandleError::NotLive => Self::InvalidHandle,
+        }
     }
 }
 

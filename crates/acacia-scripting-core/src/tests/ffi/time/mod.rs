@@ -257,6 +257,30 @@ fn clock_table_ffi_manages_builtin_and_custom_clocks() {
         assert_eq!(state.delta_secs, 1.0);
         assert_eq!(state.elapsed_secs, 1.0);
 
+        // Non-0/1 FfiBool bytes on named clocks are accepted safely without UB.
+        assert_eq!(
+            // SAFETY: `b"cutscene"` points to 8 readable bytes.
+            unsafe { acacia_time_set_clock_paused(b"cutscene".as_ptr(), 8, FfiBool(2)) },
+            StatusCode::Ok
+        );
+        assert_eq!(
+            // SAFETY: `b"cutscene"` points to 8 readable bytes and `state` is valid for write.
+            unsafe { acacia_time_get_clock(b"cutscene".as_ptr(), 8, Out::from(&mut state)) },
+            StatusCode::Ok
+        );
+        assert_eq!(state.paused, 1);
+        assert_eq!(
+            // SAFETY: `b"cutscene"` points to 8 readable bytes.
+            unsafe { acacia_time_set_clock_paused(b"cutscene".as_ptr(), 8, FfiBool::FALSE) },
+            StatusCode::Ok
+        );
+        assert_eq!(
+            // SAFETY: `b"cutscene"` points to 8 readable bytes and `state` is valid for write.
+            unsafe { acacia_time_get_clock(b"cutscene".as_ptr(), 8, Out::from(&mut state)) },
+            StatusCode::Ok
+        );
+        assert_eq!(state.paused, 0);
+
         assert_eq!(
             // SAFETY: `b"cutscene"` points to 8 readable bytes.
             unsafe { acacia_time_remove_clock(b"cutscene".as_ptr(), 8) },

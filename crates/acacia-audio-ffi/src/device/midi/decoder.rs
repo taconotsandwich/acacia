@@ -6,19 +6,21 @@ use crate::ffi_types::{FfiMidiDecodeResult, FfiMidiDecoderStatus};
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_midi_decoder_create(max_message_bytes: u32, out: Out<'_, u64>) -> StatusCode {
-    let out = match value::output(out) {
-        Ok(out) => out,
-        Err(status) => return status,
-    };
-    let result = MidiDecoder::new(max_message_bytes as usize)
-        .map_err(status_from_audio_error)
-        .and_then(|decoder| {
-            insert(Entry::Decoder {
-                decoder,
-                limit: max_message_bytes as usize,
-            })
-        });
-    value::write(out, result)
+    acacia_scripting_core::abi::guard(|| {
+        let out = match value::output(out) {
+            Ok(out) => out,
+            Err(status) => return status,
+        };
+        let result = MidiDecoder::new(max_message_bytes as usize)
+            .map_err(status_from_audio_error)
+            .and_then(|decoder| {
+                insert(Entry::Decoder {
+                    decoder,
+                    limit: max_message_bytes as usize,
+                })
+            });
+        value::write(out, result)
+    })
 }
 
 /// Decode up to the first complete message. Consumed reports input bytes used;
@@ -39,76 +41,82 @@ pub unsafe extern "C" fn acacia_audio_midi_decoder_read(
     capacity: i32,
     result: Out<'_, FfiMidiDecodeResult>,
 ) -> StatusCode {
-    // SAFETY: the caller promises `data` holds `length` readable bytes.
-    let data = match unsafe { abi::slice(data, length) } {
-        Ok(data) => data,
-        Err(err) => return report("data", err),
-    };
-    // SAFETY: the caller promises `out` holds `capacity` writable bytes,
-    // disjoint from `data`.
-    let out = match unsafe { abi::out_slice(out, capacity) } {
-        Ok(out) => out,
-        Err(err) => return report("out", err),
-    };
-    if result.is_null() {
-        return report("result", ArgError::Null { len: None });
-    }
-    let decoded = change(id, |entry| {
-        let Entry::Decoder { decoder, limit } = entry else {
-            return Err(value::invalid("MIDI handle is not a decoder"));
+    acacia_scripting_core::abi::guard(|| {
+        // SAFETY: the caller promises `data` holds `length` readable bytes.
+        let data = match unsafe { abi::slice(data, length) } {
+            Ok(data) => data,
+            Err(err) => return report("data", err),
         };
-        if out.len() < *limit {
-            return Err(value::invalid(
-                "MIDI decoder output is smaller than its configured limit",
-            ));
+        // SAFETY: the caller promises `out` holds `capacity` writable bytes,
+        // disjoint from `data`.
+        let out = match unsafe { abi::out_slice(out, capacity) } {
+            Ok(out) => out,
+            Err(err) => return report("out", err),
+        };
+        if result.is_null() {
+            return report("result", ArgError::Null { len: None });
         }
-        let mut decoded = FfiMidiDecodeResult {
-            consumed: 0,
-            byte_count: 0,
-        };
-        for byte in data {
-            decoder.push(std::slice::from_ref(byte), |message| {
-                decoded.byte_count = abi::copy_exact(out, message).written as u32;
-            });
-            decoded.consumed += 1;
-            if decoded.byte_count != 0 {
-                break;
+        let decoded = change(id, |entry| {
+            let Entry::Decoder { decoder, limit } = entry else {
+                return Err(value::invalid("MIDI handle is not a decoder"));
+            };
+            if out.len() < *limit {
+                return Err(value::invalid(
+                    "MIDI decoder output is smaller than its configured limit",
+                ));
             }
-        }
-        Ok(decoded)
-    });
-    value::write(result, decoded)
+            let mut decoded = FfiMidiDecodeResult {
+                consumed: 0,
+                byte_count: 0,
+            };
+            for byte in data {
+                decoder.push(std::slice::from_ref(byte), |message| {
+                    decoded.byte_count = abi::copy_exact(out, message).written as u32;
+                });
+                decoded.consumed += 1;
+                if decoded.byte_count != 0 {
+                    break;
+                }
+            }
+            Ok(decoded)
+        });
+        value::write(result, decoded)
+    })
 }
 
 /// Writes the decoder's counters to `out`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_midi_decoder_status(id: u64, out: Out<'_, FfiMidiDecoderStatus>) -> StatusCode {
-    let status = change(id, |entry| {
-        let Entry::Decoder { decoder, .. } = entry else {
-            return Err(value::invalid("MIDI handle is not a decoder"));
-        };
-        let status = decoder.status();
-        Ok(FfiMidiDecoderStatus {
-            messages: status.messages,
-            malformed: status.malformed,
-            oversized: status.oversized,
-            partial_bytes: status.partial_bytes as u32,
-        })
-    });
-    value::write(out, status)
+    acacia_scripting_core::abi::guard(|| {
+        let status = change(id, |entry| {
+            let Entry::Decoder { decoder, .. } = entry else {
+                return Err(value::invalid("MIDI handle is not a decoder"));
+            };
+            let status = decoder.status();
+            Ok(FfiMidiDecoderStatus {
+                messages: status.messages,
+                malformed: status.malformed,
+                oversized: status.oversized,
+                partial_bytes: status.partial_bytes as u32,
+            })
+        });
+        value::write(out, status)
+    })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_midi_decoder_reset(id: u64) -> StatusCode {
-    change(id, |entry| {
-        let Entry::Decoder { decoder, .. } = entry else {
-            return Err(value::invalid("MIDI handle is not a decoder"));
-        };
-        decoder.reset();
-        Ok(())
+    acacia_scripting_core::abi::guard(|| {
+        change(id, |entry| {
+            let Entry::Decoder { decoder, .. } = entry else {
+                return Err(value::invalid("MIDI handle is not a decoder"));
+            };
+            decoder.reset();
+            Ok(())
+        })
+        .err()
+        .unwrap_or(StatusCode::Ok)
     })
-    .err()
-    .unwrap_or(StatusCode::Ok)
 }

@@ -77,38 +77,40 @@ pub unsafe extern "C" fn acacia_script_get_enabled(
     attachment_identity: u64,
     out_enabled: *mut FfiBool,
 ) -> StatusCode {
-    if out_enabled.is_null() || attachment_identity == 0 {
-        set_last_error("enabled output and attachment identity must be valid");
-        return StatusCode::InvalidArgument;
-    }
-    acacia_scripting_core::ffi::access::read_world(|world| {
-        let entity = acacia_core::Entity::from(entity);
-        if !world.is_alive(entity) {
-            return StatusCode::EntityDead;
+    acacia_scripting_core::abi::guard(|| {
+        if out_enabled.is_null() || attachment_identity == 0 {
+            set_last_error("enabled output and attachment identity must be valid");
+            return StatusCode::InvalidArgument;
         }
-        let script_type = ScriptTypeId::from(type_id);
-        let Some(store) = world.get_resource::<ManagedScriptStore>() else {
-            return StatusCode::ScriptNotFound;
-        };
-        let Some(entry) = store.get(entity, script_type) else {
-            return StatusCode::ScriptNotFound;
-        };
-        if entry.slot().gc_handle == 0 {
-            return StatusCode::ScriptNotFound;
-        }
-        if entry.attachment_identity() != attachment_identity {
-            return StatusCode::InvalidHandle;
-        }
-        // SAFETY: `out_enabled` was rejected above when null, and the `# Safety` contract makes any
-        // non-null value point to writable `FfiBool` storage owned by the managed caller for this
-        // call. `FfiBool` is a `repr(transparent)` u8, so the store has no alignment requirement
-        // beyond the pointer itself.
-        unsafe {
-            *out_enabled = acacia_scripting_core::managed_component::is_enabled(world, entity, script_type).into();
-        }
-        StatusCode::Ok
+        acacia_scripting_core::ffi::access::read_world(|world| {
+            let entity = acacia_core::Entity::from(entity);
+            if !world.is_alive(entity) {
+                return StatusCode::EntityDead;
+            }
+            let script_type = ScriptTypeId::from(type_id);
+            let Some(store) = world.get_resource::<ManagedScriptStore>() else {
+                return StatusCode::ScriptNotFound;
+            };
+            let Some(entry) = store.get(entity, script_type) else {
+                return StatusCode::ScriptNotFound;
+            };
+            if entry.slot().gc_handle == 0 {
+                return StatusCode::ScriptNotFound;
+            }
+            if entry.attachment_identity() != attachment_identity {
+                return StatusCode::InvalidHandle;
+            }
+            // SAFETY: `out_enabled` was rejected above when null, and the `# Safety` contract makes any
+            // non-null value point to writable `FfiBool` storage owned by the managed caller for this
+            // call. `FfiBool` is a `repr(transparent)` u8, so the store has no alignment requirement
+            // beyond the pointer itself.
+            unsafe {
+                *out_enabled = acacia_scripting_core::managed_component::is_enabled(world, entity, script_type).into();
+            }
+            StatusCode::Ok
+        })
+        .unwrap_or(StatusCode::InternalError)
     })
-    .unwrap_or(StatusCode::InternalError)
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -119,34 +121,36 @@ pub extern "C" fn acacia_script_set_enabled(
     attachment_identity: u64,
     enabled: FfiBool,
 ) -> StatusCode {
-    CommandStatusScope::capture(|| {
-        tracing::trace!(
-            "acacia_script_set_enabled called entity={:?} type_id={:?} attachment_identity={:?} enabled={:?}",
-            entity,
-            type_id,
-            attachment_identity,
-            enabled
-        );
-        with_active_world(|world| {
-            let dispatch = match set_enabled_storage(world, entity, type_id, attachment_identity, enabled) {
-                Ok(dispatch) => dispatch,
-                Err(status) => return status,
-            };
-            if let Some(mut dispatch) = dispatch {
-                let leading_controls = std::mem::take(&mut dispatch.leading_controls);
-                let wave = std::mem::take(&mut dispatch.wave);
-                let accepted = dispatch_lifecycle_transition(world, leading_controls, &[wave]);
-                if !accepted {
-                    rollback_enabled_storage(world, &dispatch);
-                    set_last_error("managed script enabled lifecycle dispatch was rejected");
-                    return StatusCode::InternalError;
+    acacia_scripting_core::abi::guard(|| {
+        CommandStatusScope::capture(|| {
+            tracing::trace!(
+                "acacia_script_set_enabled called entity={:?} type_id={:?} attachment_identity={:?} enabled={:?}",
+                entity,
+                type_id,
+                attachment_identity,
+                enabled
+            );
+            with_active_world(|world| {
+                let dispatch = match set_enabled_storage(world, entity, type_id, attachment_identity, enabled) {
+                    Ok(dispatch) => dispatch,
+                    Err(status) => return status,
+                };
+                if let Some(mut dispatch) = dispatch {
+                    let leading_controls = std::mem::take(&mut dispatch.leading_controls);
+                    let wave = std::mem::take(&mut dispatch.wave);
+                    let accepted = dispatch_lifecycle_transition(world, leading_controls, &[wave]);
+                    if !accepted {
+                        rollback_enabled_storage(world, &dispatch);
+                        set_last_error("managed script enabled lifecycle dispatch was rejected");
+                        return StatusCode::InternalError;
+                    }
                 }
-            }
-            StatusCode::Ok
-        })
-        .unwrap_or_else(|| {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
+                StatusCode::Ok
+            })
+            .unwrap_or_else(|| {
+                set_last_error("no world pointer set");
+                StatusCode::InternalError
+            })
         })
     })
 }

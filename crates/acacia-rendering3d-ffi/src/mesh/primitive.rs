@@ -39,39 +39,41 @@ pub extern "C" fn acacia_mesh_create_primitive(
     param1: u32,
     asset_id_ptr: IdIn<'_>,
 ) -> StatusCode {
-    let asset_id = match required(asset_id_ptr) {
-        Ok(bytes) => asset_id(bytes),
-        Err(err) => return report("asset_id_ptr", err),
-    };
+    acacia_scripting_core::abi::guard(|| {
+        let asset_id = match required(asset_id_ptr) {
+            Ok(bytes) => asset_id(bytes),
+            Err(err) => return report("asset_id_ptr", err),
+        };
 
-    let Some(mesh) = build_primitive(kind, param0, param1) else {
-        set_last_error("unknown primitive kind");
-        return StatusCode::InvalidArgument;
-    };
-    let encoded = match encode_mesh(&mesh) {
-        Ok(encoded) => encoded,
-        Err(err) => {
-            set_last_error(&format!("mesh cannot be encoded: {err}"));
-            return StatusCode::InternalError;
-        }
-    };
+        let Some(mesh) = build_primitive(kind, param0, param1) else {
+            set_last_error("unknown primitive kind");
+            return StatusCode::InvalidArgument;
+        };
+        let encoded = match encode_mesh(&mesh) {
+            Ok(encoded) => encoded,
+            Err(err) => {
+                set_last_error(&format!("mesh cannot be encoded: {err}"));
+                return StatusCode::InternalError;
+            }
+        };
 
-    match super::read_resource_optional::<AssetServer, _>(|server| {
-        let handle = server.load_from_bytes::<Mesh>(asset_id, &encoded);
-        if handle.state() == acacia_core::AssetState::Failed {
-            set_last_error("failed to register primitive mesh with AssetServer");
-            return StatusCode::InternalError;
+        match super::read_resource_optional::<AssetServer, _>(|server| {
+            let handle = server.load_from_bytes::<Mesh>(asset_id, &encoded);
+            if handle.state() == acacia_core::AssetState::Failed {
+                set_last_error("failed to register primitive mesh with AssetServer");
+                return StatusCode::InternalError;
+            }
+            StatusCode::Ok
+        }) {
+            Some(Some(status)) => status,
+            Some(None) => {
+                set_last_error("AssetServer resource not found");
+                StatusCode::InternalError
+            }
+            None => {
+                set_last_error("no world pointer set");
+                StatusCode::InternalError
+            }
         }
-        StatusCode::Ok
-    }) {
-        Some(Some(status)) => status,
-        Some(None) => {
-            set_last_error("AssetServer resource not found");
-            StatusCode::InternalError
-        }
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
+    })
 }

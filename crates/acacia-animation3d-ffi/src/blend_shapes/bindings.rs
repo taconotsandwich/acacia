@@ -34,24 +34,26 @@ pub unsafe extern "C" fn acacia_skinned_mesh_renderer_set_morph_binding_weight(
     name_len: i32,
     weight: f32,
 ) -> StatusCode {
-    // SAFETY: C# passes `name_ptr` as `name_len` readable UTF-8 bytes.
-    let name = match unsafe { utf8(name_ptr, name_len) } {
-        Ok(name) => name,
-        Err(err) => return report("name_ptr", err),
-    };
-    match with_world_mut(|world| {
-        let e = acacia_core::Entity::from(entity);
-        if let Err(status) = require_matching_binding(world, e, binding_signature) {
-            return status;
+    acacia_scripting_core::abi::guard(|| {
+        // SAFETY: C# passes `name_ptr` as `name_len` readable UTF-8 bytes.
+        let name = match unsafe { utf8(name_ptr, name_len) } {
+            Ok(name) => name,
+            Err(err) => return report("name_ptr", err),
+        };
+        match with_world_mut(|world| {
+            let e = acacia_core::Entity::from(entity);
+            if let Err(status) = require_matching_binding(world, e, binding_signature) {
+                return status;
+            }
+            set_blend_shape_weight_on_world(world, e, name, weight)
+        }) {
+            Some(status) => status,
+            None => {
+                set_last_error("no world pointer set");
+                StatusCode::InternalError
+            }
         }
-        set_blend_shape_weight_on_world(world, e, name, weight)
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
+    })
 }
 
 /// # Safety
@@ -66,34 +68,36 @@ pub unsafe extern "C" fn acacia_skinned_mesh_renderer_get_morph_binding_weight(
     name_len: i32,
     out_weight: Out<'_, f32>,
 ) -> StatusCode {
-    if out_weight.is_null() {
-        return report("out_weight", ArgError::Null { len: None });
-    }
-    // SAFETY: C# passes `name_ptr` as `name_len` readable UTF-8 bytes.
-    let name = match unsafe { utf8(name_ptr, name_len) } {
-        Ok(name) => name,
-        Err(err) => return report("name_ptr", err),
-    };
-    match with_world_mut(|world| {
-        let e = acacia_core::Entity::from(entity);
-        if let Err(status) = require_blend_shape_entity(world, e) {
-            return status;
+    acacia_scripting_core::abi::guard(|| {
+        if out_weight.is_null() {
+            return report("out_weight", ArgError::Null { len: None });
         }
-        if let Err(status) = require_matching_binding(world, e, binding_signature) {
-            return status;
-        }
-        match blend_shape_weight_on_world(world, e, name) {
-            Ok(weight) => {
-                out_weight.write(weight);
-                StatusCode::Ok
+        // SAFETY: C# passes `name_ptr` as `name_len` readable UTF-8 bytes.
+        let name = match unsafe { utf8(name_ptr, name_len) } {
+            Ok(name) => name,
+            Err(err) => return report("name_ptr", err),
+        };
+        match with_world_mut(|world| {
+            let e = acacia_core::Entity::from(entity);
+            if let Err(status) = require_blend_shape_entity(world, e) {
+                return status;
             }
-            Err(status) => status,
+            if let Err(status) = require_matching_binding(world, e, binding_signature) {
+                return status;
+            }
+            match blend_shape_weight_on_world(world, e, name) {
+                Ok(weight) => {
+                    out_weight.write(weight);
+                    StatusCode::Ok
+                }
+                Err(status) => status,
+            }
+        }) {
+            Some(status) => status,
+            None => {
+                set_last_error("no world pointer set");
+                StatusCode::InternalError
+            }
         }
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
+    })
 }

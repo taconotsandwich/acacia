@@ -16,45 +16,49 @@ use crate::script_spawn::{enqueue_node_asset, loaded_node_asset};
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_node_asset_load_ref(asset_id_ptr: IdIn<'_>) -> u64 {
-    let bytes = match required(asset_id_ptr) {
-        Ok(bytes) => bytes,
-        Err(err) => {
-            report("asset_id_ptr", err);
-            return 0;
-        }
-    };
-    let id = AssetId::from_uuid(uuid::Uuid::from_bytes(*bytes));
+    acacia_scripting_core::abi::guard(|| {
+        let bytes = match required(asset_id_ptr) {
+            Ok(bytes) => bytes,
+            Err(err) => {
+                report("asset_id_ptr", err);
+                return 0;
+            }
+        };
+        let id = AssetId::from_uuid(uuid::Uuid::from_bytes(*bytes));
 
-    match read_resource_optional::<AssetServer, _>(|server| {
-        let handle = server.load::<acacia_node::NodeAsset>(id);
-        let untyped = UntypedHandle::from_typed(&handle);
-        acacia_scripting_core::assets::alloc_asset_handle(untyped)
-    }) {
-        Some(Some(handle)) => handle,
-        Some(None) => {
-            set_last_error("AssetServer not found");
-            0
+        match read_resource_optional::<AssetServer, _>(|server| {
+            let handle = server.load::<acacia_node::NodeAsset>(id);
+            let untyped = UntypedHandle::from_typed(&handle);
+            acacia_scripting_core::assets::alloc_asset_handle(untyped)
+        }) {
+            Some(Some(handle)) => handle,
+            Some(None) => {
+                set_last_error("AssetServer not found");
+                0
+            }
+            None => {
+                set_last_error("no world pointer set");
+                0
+            }
         }
-        None => {
-            set_last_error("no world pointer set");
-            0
-        }
-    }
+    })
 }
 
 /// Unload a node asset handle previously returned by `acacia_node_asset_load_ref`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_node_asset_unload(handle: u64) -> StatusCode {
-    if handle == 0 {
-        set_last_error("invalid node asset handle");
-        return StatusCode::InvalidArgument;
-    }
+    acacia_scripting_core::abi::guard(|| {
+        if handle == 0 {
+            set_last_error("invalid node asset handle");
+            return StatusCode::InvalidArgument;
+        }
 
-    match acacia_scripting_core::assets::release_asset_handle(handle) {
-        Ok(()) => StatusCode::Ok,
-        Err(error) => crate::ffi::asset::asset_status(error.into()),
-    }
+        match acacia_scripting_core::assets::release_asset_handle(handle) {
+            Ok(()) => StatusCode::Ok,
+            Err(error) => crate::ffi::asset::asset_status(error.into()),
+        }
+    })
 }
 
 /// Get the single reusable-node-asset root dimension.
@@ -63,25 +67,27 @@ pub extern "C" fn acacia_node_asset_unload(handle: u64) -> StatusCode {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_node_asset_root_dimension(handle: u64, out_dimension: Out<'_, u8>) -> StatusCode {
-    if out_dimension.is_null() {
-        return report("out_dimension", ArgError::Null { len: None });
-    }
-
-    let (_, tree_file) = match loaded_node_asset(handle) {
-        Ok(tree_file) => tree_file,
-        Err(status) => return status,
-    };
-
-    let dimension = match acacia_node::node_file_root_dimension(&tree_file) {
-        Ok(dimension) => dimension,
-        Err(err) => {
-            set_last_error(&format!("node asset root dimension failed: {err}"));
-            return StatusCode::InvalidArgument;
+    acacia_scripting_core::abi::guard(|| {
+        if out_dimension.is_null() {
+            return report("out_dimension", ArgError::Null { len: None });
         }
-    };
 
-    out_dimension.write(dimension.as_u8());
-    StatusCode::Ok
+        let (_, tree_file) = match loaded_node_asset(handle) {
+            Ok(tree_file) => tree_file,
+            Err(status) => return status,
+        };
+
+        let dimension = match acacia_node::node_file_root_dimension(&tree_file) {
+            Ok(dimension) => dimension,
+            Err(err) => {
+                set_last_error(&format!("node asset root dimension failed: {err}"));
+                return StatusCode::InvalidArgument;
+            }
+        };
+
+        out_dimension.write(dimension.as_u8());
+        StatusCode::Ok
+    })
 }
 
 /// Spawn a loaded asset now, or reserve its identity until the current callback flushes.
@@ -92,43 +98,43 @@ pub extern "C" fn acacia_node_asset_root_dimension(handle: u64, out_dimension: O
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_node_asset_instantiate(handle: u64, options: FfiNodeSpawnOptions) -> FfiEntity {
-    let placement = match options.placement {
-        0 => None,
-        1 => Some(SpawnPlacement::D2(NodePose2D::new(
-            Vec2::new(options.pose_2d.position.x, options.pose_2d.position.y),
-            options.pose_2d.rotation,
-            Vec2::new(options.pose_2d.scale.x, options.pose_2d.scale.y),
-        ))),
-        2 => Some(SpawnPlacement::D3(NodePose3D::new(
-            Vec3::new(
-                options.pose_3d.position.x,
-                options.pose_3d.position.y,
-                options.pose_3d.position.z,
-            ),
-            Quat::from_xyzw(
-                options.pose_3d.rotation.x,
-                options.pose_3d.rotation.y,
-                options.pose_3d.rotation.z,
-                options.pose_3d.rotation.w,
-            ),
-            Vec3::new(
-                options.pose_3d.scale.x,
-                options.pose_3d.scale.y,
-                options.pose_3d.scale.z,
-            ),
-        ))),
-        _ => {
-            set_last_error("invalid node spawn placement");
-            return FfiEntity(0);
-        }
-    };
-    let options = SpawnOptions {
-        parent: (options.parent.0 != 0).then(|| options.parent.into()),
-        placement,
-        keep_world_pose: options.keep_world_pose != 0,
-    };
-    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        if is_deferred() {
+    acacia_scripting_core::abi::guard(|| {
+        let placement = match options.placement {
+            0 => None,
+            1 => Some(SpawnPlacement::D2(NodePose2D::new(
+                Vec2::new(options.pose_2d.position.x, options.pose_2d.position.y),
+                options.pose_2d.rotation,
+                Vec2::new(options.pose_2d.scale.x, options.pose_2d.scale.y),
+            ))),
+            2 => Some(SpawnPlacement::D3(NodePose3D::new(
+                Vec3::new(
+                    options.pose_3d.position.x,
+                    options.pose_3d.position.y,
+                    options.pose_3d.position.z,
+                ),
+                Quat::from_xyzw(
+                    options.pose_3d.rotation.x,
+                    options.pose_3d.rotation.y,
+                    options.pose_3d.rotation.z,
+                    options.pose_3d.rotation.w,
+                ),
+                Vec3::new(
+                    options.pose_3d.scale.x,
+                    options.pose_3d.scale.y,
+                    options.pose_3d.scale.z,
+                ),
+            ))),
+            _ => {
+                set_last_error("invalid node spawn placement");
+                return FfiEntity(0);
+            }
+        };
+        let options = SpawnOptions {
+            parent: (options.parent.0 != 0).then(|| options.parent.into()),
+            placement,
+            keep_world_pose: options.keep_world_pose != 0,
+        };
+        let result = if is_deferred() {
             acacia_scripting_core::ffi::access::read_world(|world| enqueue_node_asset(world, handle, options))
         } else {
             with_world_mut(|world| {
@@ -142,20 +148,16 @@ pub extern "C" fn acacia_node_asset_instantiate(handle: u64, options: FfiNodeSpa
                     Err(status)
                 }
             })
+        };
+        match result {
+            Some(Ok(root)) => root.into(),
+            Some(Err(_)) => FfiEntity(0),
+            None => {
+                set_last_error("no world pointer set");
+                FfiEntity(0)
+            }
         }
-    }));
-    match result {
-        Ok(Some(Ok(root))) => root.into(),
-        Ok(Some(Err(_))) => FfiEntity(0),
-        Ok(None) => {
-            set_last_error("no world pointer set");
-            FfiEntity(0)
-        }
-        Err(_) => {
-            set_last_error("node asset spawn panicked");
-            FfiEntity(0)
-        }
-    }
+    })
 }
 
 #[cfg(test)]

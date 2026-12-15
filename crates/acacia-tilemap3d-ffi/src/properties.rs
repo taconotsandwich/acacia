@@ -26,20 +26,22 @@ pub extern "C" fn acacia_tilemap3d_cell_has_collision(
     z: i32,
     out_has_collision: Out<'_, u8>,
 ) -> StatusCode {
-    if out_has_collision.is_null() {
-        return report("out_has_collision", ArgError::Null { len: None });
-    }
-    with_tilemap(entity, |world, e, tilemap| {
-        let tileset = match loaded_tileset(world, tilemap) {
-            Ok(tileset) => tileset,
-            Err(status) => return status,
-        };
-        let has = observed_tile(e, tilemap, IVec3::new(x, y, z))
-            .tile_id()
-            .and_then(|id| tileset.tile(id))
-            .is_some_and(has_collision);
-        out_has_collision.write(u8::from(has));
-        StatusCode::Ok
+    acacia_scripting_core::abi::guard(|| {
+        if out_has_collision.is_null() {
+            return report("out_has_collision", ArgError::Null { len: None });
+        }
+        with_tilemap(entity, |world, e, tilemap| {
+            let tileset = match loaded_tileset(world, tilemap) {
+                Ok(tileset) => tileset,
+                Err(status) => return status,
+            };
+            let has = observed_tile(e, tilemap, IVec3::new(x, y, z))
+                .tile_id()
+                .and_then(|id| tileset.tile(id))
+                .is_some_and(has_collision);
+            out_has_collision.write(u8::from(has));
+            StatusCode::Ok
+        })
     })
 }
 
@@ -51,18 +53,20 @@ pub extern "C" fn acacia_tilemap3d_tile_has_collision(
     tile_id: i32,
     out_has_collision: Out<'_, u8>,
 ) -> StatusCode {
-    if out_has_collision.is_null() {
-        return report("out_has_collision", ArgError::Null { len: None });
-    }
-    with_tilemap(entity, |world, _, tilemap| {
-        let has = match loaded_tileset(world, tilemap)
-            .and_then(|tileset| checked_tile(&tileset, tile_id).map(has_collision))
-        {
-            Ok(has) => has,
-            Err(status) => return status,
-        };
-        out_has_collision.write(u8::from(has));
-        StatusCode::Ok
+    acacia_scripting_core::abi::guard(|| {
+        if out_has_collision.is_null() {
+            return report("out_has_collision", ArgError::Null { len: None });
+        }
+        with_tilemap(entity, |world, _, tilemap| {
+            let has = match loaded_tileset(world, tilemap)
+                .and_then(|tileset| checked_tile(&tileset, tile_id).map(has_collision))
+            {
+                Ok(has) => has,
+                Err(status) => return status,
+            };
+            out_has_collision.write(u8::from(has));
+            StatusCode::Ok
+        })
     })
 }
 
@@ -105,12 +109,14 @@ pub unsafe extern "C" fn acacia_tilemap3d_tile_property_bool(
     out_value: Out<'_, u8>,
     out_found: Out<'_, u8>,
 ) -> StatusCode {
-    // SAFETY: caller ensures `key_ptr` addresses `key_len` readable bytes.
-    unsafe {
-        read_bool_property(key_ptr, key_len, out_value, out_found, |key, extract| {
-            lookup_tile_property(entity, tile_id, key, extract)
-        })
-    }
+    acacia_scripting_core::abi::guard(|| {
+        // SAFETY: caller ensures `key_ptr` addresses `key_len` readable bytes.
+        unsafe {
+            read_bool_property(key_ptr, key_len, out_value, out_found, |key, extract| {
+                lookup_tile_property(entity, tile_id, key, extract)
+            })
+        }
+    })
 }
 
 /// Look up an integer tile property.
@@ -129,12 +135,14 @@ pub unsafe extern "C" fn acacia_tilemap3d_tile_property_i64(
     out_value: Out<'_, i64>,
     out_found: Out<'_, u8>,
 ) -> StatusCode {
-    // SAFETY: caller ensures `key_ptr` addresses `key_len` readable bytes.
-    unsafe {
-        read_i64_property(key_ptr, key_len, out_value, out_found, |key, extract| {
-            lookup_tile_property(entity, tile_id, key, extract)
-        })
-    }
+    acacia_scripting_core::abi::guard(|| {
+        // SAFETY: caller ensures `key_ptr` addresses `key_len` readable bytes.
+        unsafe {
+            read_i64_property(key_ptr, key_len, out_value, out_found, |key, extract| {
+                lookup_tile_property(entity, tile_id, key, extract)
+            })
+        }
+    })
 }
 
 /// Look up a float tile property.
@@ -153,12 +161,14 @@ pub unsafe extern "C" fn acacia_tilemap3d_tile_property_f64(
     out_value: Out<'_, f64>,
     out_found: Out<'_, u8>,
 ) -> StatusCode {
-    // SAFETY: caller ensures `key_ptr` addresses `key_len` readable bytes.
-    unsafe {
-        read_f64_property(key_ptr, key_len, out_value, out_found, |key, extract| {
-            lookup_tile_property(entity, tile_id, key, extract)
-        })
-    }
+    acacia_scripting_core::abi::guard(|| {
+        // SAFETY: caller ensures `key_ptr` addresses `key_len` readable bytes.
+        unsafe {
+            read_f64_property(key_ptr, key_len, out_value, out_found, |key, extract| {
+                lookup_tile_property(entity, tile_id, key, extract)
+            })
+        }
+    })
 }
 
 /// Look up a string tile property. `out_len` always receives the value's
@@ -183,16 +193,18 @@ pub unsafe extern "C" fn acacia_tilemap3d_tile_property_string(
     out_len: Out<'_, i32>,
     out_found: Out<'_, u8>,
 ) -> StatusCode {
-    // SAFETY: caller ensures `key_ptr` and `out_buf` hold `key_len` / `buf_len` bytes.
-    unsafe {
-        read_string_property(
-            key_ptr,
-            key_len,
-            out_buf,
-            buf_len,
-            out_len,
-            out_found,
-            |key, extract| lookup_tile_property(entity, tile_id, key, extract),
-        )
-    }
+    acacia_scripting_core::abi::guard(|| {
+        // SAFETY: caller ensures `key_ptr` and `out_buf` hold `key_len` / `buf_len` bytes.
+        unsafe {
+            read_string_property(
+                key_ptr,
+                key_len,
+                out_buf,
+                buf_len,
+                out_len,
+                out_found,
+                |key, extract| lookup_tile_property(entity, tile_id, key, extract),
+            )
+        }
+    })
 }

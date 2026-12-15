@@ -32,14 +32,45 @@ pub use lookup::acacia_script_collect_handles;
 pub use overlay::{acacia_script_overlay_begin, acacia_script_overlay_end};
 pub use packet::acacia_script_exchange;
 pub use quarantine::{acacia_script_quarantine_count, acacia_script_quarantine_get_name};
-pub use reference::collect_deferred_script_references_from_world;
+pub use reference::{DeferredReferenceCollectionError, collect_deferred_script_references_from_world};
 pub use registry::{
     acacia_script_register_type, acacia_script_registration_begin, acacia_script_registration_commit,
     acacia_script_set_execution_order, acacia_script_set_lifecycle_descriptor, acacia_script_set_required_components,
     acacia_script_set_required_native_components,
 };
 
-pub(crate) fn remove_script_packet_entity(world: &mut acacia_ecs::World, entity_bits: u64) -> Result<(), String> {
+/// Failure returned by script packet storage operations.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ScriptPacketStorageError {
+    /// The monotonic storage epoch space was exhausted while updating storage.
+    EpochExhausted {
+        operation: &'static str,
+        source: acacia_scripting_core::script_packet::RevisionExhausted,
+    },
+}
+
+impl std::fmt::Display for ScriptPacketStorageError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::EpochExhausted { operation, source } => {
+                write!(f, "script storage epoch exhausted during {operation}: {source}")
+            }
+        }
+    }
+}
+
+impl std::error::Error for ScriptPacketStorageError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::EpochExhausted { source, .. } => Some(source),
+        }
+    }
+}
+
+pub(crate) fn remove_script_packet_entity(
+    world: &mut acacia_ecs::World,
+    entity_bits: u64,
+) -> Result<(), ScriptPacketStorageError> {
     packet::script_entity_removed(world, entity_bits)
         .map(|_| ())
         .map_err(|error| report_packet_epoch_exhaustion(entity_bits, 0, "entity removal", error))
@@ -53,7 +84,7 @@ pub(crate) fn install_script_storage_mutation_observer(world: &mut acacia_ecs::W
     packet::install_script_storage_mutation_observer(world);
 }
 
-pub fn reset_script_packet_storage(world: &mut acacia_ecs::World) -> Result<(), String> {
+pub fn reset_script_packet_storage(world: &mut acacia_ecs::World) -> Result<(), ScriptPacketStorageError> {
     packet::script_storage_reset(world)
         .map(|_| ())
         .map_err(|error| report_packet_epoch_exhaustion(0, 0, "play exit", error))
@@ -62,17 +93,17 @@ pub fn reset_script_packet_storage(world: &mut acacia_ecs::World) -> Result<(), 
 fn report_packet_epoch_exhaustion(
     entity_bits: u64,
     script_type_id: u64,
-    operation: &str,
-    error: acacia_scripting_core::script_packet::RevisionExhausted,
-) -> String {
-    let message = format!("script storage epoch exhausted during {operation}: {error}");
+    operation: &'static str,
+    source: acacia_scripting_core::script_packet::RevisionExhausted,
+) -> ScriptPacketStorageError {
+    let error = ScriptPacketStorageError::EpochExhausted { operation, source };
     acacia_scripting_core::script_fatal::report(acacia_scripting_core::script_fatal::EngineAccessFatal {
         violation: acacia_scripting_core::script_fatal::EngineAccessViolation::Unknown,
         entity_bits,
         script_type_id,
-        message: message.clone(),
+        message: error.to_string(),
     });
-    message
+    error
 }
 
 #[cfg(test)]

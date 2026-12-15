@@ -90,22 +90,24 @@ pub unsafe extern "C" fn acacia_audio_source_graph_compose(
     out: *mut u8,
     capacity: u32,
 ) -> i32 {
-    // SAFETY: the caller upholds this export's contract, which is
-    // `transform`'s.
-    unsafe {
-        transform(data, length, out, capacity, |mut request: ComposeRequest| {
-            let composition = request.definition.compose(
-                &request.namespace,
-                &request.subgraph,
-                &request.bindings,
-                &request.preset,
-            )?;
-            Ok(ComposeResult {
-                definition: request.definition,
-                composition,
+    acacia_scripting_core::abi::guard(|| {
+        // SAFETY: the caller upholds this export's contract, which is
+        // `transform`'s.
+        unsafe {
+            transform(data, length, out, capacity, |mut request: ComposeRequest| {
+                let composition = request.definition.compose(
+                    &request.namespace,
+                    &request.subgraph,
+                    &request.bindings,
+                    &request.preset,
+                )?;
+                Ok(ComposeResult {
+                    definition: request.definition,
+                    composition,
+                })
             })
-        })
-    }
+        }
+    })
 }
 
 /// Accepts a binary table with definition and preset and returns the copied
@@ -123,11 +125,13 @@ pub unsafe extern "C" fn acacia_audio_source_graph_preset(
     out: *mut u8,
     capacity: u32,
 ) -> i32 {
-    // SAFETY: the caller upholds this export's contract, which is
-    // `transform`'s.
-    unsafe {
-        transform(data, length, out, capacity, |request: PresetRequest| {
-            request.definition.with_preset(&request.preset)
-        })
-    }
+    acacia_scripting_core::abi::guard(|| {
+        // SAFETY: the caller upholds this export's contract, which is
+        // `transform`'s.
+        unsafe {
+            transform(data, length, out, capacity, |request: PresetRequest| {
+                request.definition.with_preset(&request.preset)
+            })
+        }
+    })
 }

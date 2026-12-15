@@ -45,20 +45,25 @@ pub unsafe extern "C" fn acacia_net_quic_listen_authenticated(
     validator_context: usize,
     out_validator_lease: Out<'_, u64>,
 ) -> u32 {
-    start_quic_authority(false, validator, validator_context, out_validator_lease, || {
-        // SAFETY: C# passes the address, certificate records, certificate
-        // bytes and private key readable during the call.
-        unsafe {
-            quic_server_from_ffi(
-                addr_ptr,
-                addr_len,
-                certificates,
-                certificate_count,
-                private_key_ptr,
-                private_key_len,
-            )
-        }
-    })
+    acacia_scripting_core::abi::guard_or(
+        || acacia_scripting_core::StatusCode::InternalError as u32,
+        || {
+            start_quic_authority(false, validator, validator_context, out_validator_lease, || {
+                // SAFETY: C# passes the address, certificate records, certificate
+                // bytes and private key readable during the call.
+                unsafe {
+                    quic_server_from_ffi(
+                        addr_ptr,
+                        addr_len,
+                        certificates,
+                        certificate_count,
+                        private_key_ptr,
+                        private_key_len,
+                    )
+                }
+            })
+        },
+    )
 }
 
 /// Start a QUIC listen-host with a local gameplay participant and no
@@ -88,20 +93,25 @@ pub unsafe extern "C" fn acacia_net_quic_host_authenticated(
     validator_context: usize,
     out_validator_lease: Out<'_, u64>,
 ) -> u32 {
-    start_quic_authority(true, validator, validator_context, out_validator_lease, || {
-        // SAFETY: C# passes the address, certificate records, certificate
-        // bytes and private key readable during the call.
-        unsafe {
-            quic_server_from_ffi(
-                addr_ptr,
-                addr_len,
-                certificates,
-                certificate_count,
-                private_key_ptr,
-                private_key_len,
-            )
-        }
-    })
+    acacia_scripting_core::abi::guard_or(
+        || acacia_scripting_core::StatusCode::InternalError as u32,
+        || {
+            start_quic_authority(true, validator, validator_context, out_validator_lease, || {
+                // SAFETY: C# passes the address, certificate records, certificate
+                // bytes and private key readable during the call.
+                unsafe {
+                    quic_server_from_ffi(
+                        addr_ptr,
+                        addr_len,
+                        certificates,
+                        certificate_count,
+                        private_key_ptr,
+                        private_key_len,
+                    )
+                }
+            })
+        },
+    )
 }
 
 /// Generate matching local-development server credentials. Both outputs are
@@ -132,55 +142,60 @@ pub unsafe extern "C" fn acacia_net_quic_generate_local_development_identity(
     private_key_capacity: i32,
     out_private_key_len: Out<'_, i32>,
 ) -> u32 {
-    if out_certificate_len.is_null() {
-        return bad_arg("out_certificate_len", ArgError::Null { len: None });
-    }
-    if out_private_key_len.is_null() {
-        return bad_arg("out_private_key_len", ArgError::Null { len: None });
-    }
-    let certificate_capacity = match certificate_capacity.to_usize() {
-        Ok(capacity) => capacity,
-        Err(err) => return bad_arg("certificate_capacity", err),
-    };
-    let private_key_capacity = match private_key_capacity.to_usize() {
-        Ok(capacity) => capacity,
-        Err(err) => return bad_arg("private_key_capacity", err),
-    };
-    // SAFETY: C# passes the server-name bytes readable during the call.
-    let server_name = match unsafe { server_name_from_ffi(server_name_ptr, server_name_len) } {
-        Ok(server_name) => server_name,
-        Err(code) => return code,
-    };
-    let identity = match QuicLocalDevelopmentIdentity::generate(server_name) {
-        Ok(identity) => identity,
-        Err(error) => return map_quic_config_error(error),
-    };
-    let certificate = identity.certificate_der();
-    let private_key = identity.private_key_der();
-    out_certificate_len.write(certificate.len() as i32);
-    out_private_key_len.write(private_key.len() as i32);
-    if certificate_out.is_null()
-        || private_key_out.is_null()
-        || certificate_capacity < certificate.len()
-        || private_key_capacity < private_key.len()
-    {
-        return status_invalid("local-development identity output buffer is too small");
-    }
-    // SAFETY: C# passes `certificate_out` writable for `certificate_capacity`
-    // bytes during the call.
-    let certificate_out = match unsafe { abi::out_slice(certificate_out, certificate_capacity) } {
-        Ok(out) => out,
-        Err(err) => return bad_arg("certificate_out", err),
-    };
-    // SAFETY: C# passes `private_key_out` writable for `private_key_capacity`
-    // bytes during the call.
-    let private_key_out = match unsafe { abi::out_slice(private_key_out, private_key_capacity) } {
-        Ok(out) => out,
-        Err(err) => return bad_arg("private_key_out", err),
-    };
-    certificate_out[..certificate.len()].write_copy_of_slice(certificate);
-    private_key_out[..private_key.len()].write_copy_of_slice(private_key);
-    status_ok()
+    acacia_scripting_core::abi::guard_or(
+        || acacia_scripting_core::StatusCode::InternalError as u32,
+        || {
+            if out_certificate_len.is_null() {
+                return bad_arg("out_certificate_len", ArgError::Null { len: None });
+            }
+            if out_private_key_len.is_null() {
+                return bad_arg("out_private_key_len", ArgError::Null { len: None });
+            }
+            let certificate_capacity = match certificate_capacity.to_usize() {
+                Ok(capacity) => capacity,
+                Err(err) => return bad_arg("certificate_capacity", err),
+            };
+            let private_key_capacity = match private_key_capacity.to_usize() {
+                Ok(capacity) => capacity,
+                Err(err) => return bad_arg("private_key_capacity", err),
+            };
+            // SAFETY: C# passes the server-name bytes readable during the call.
+            let server_name = match unsafe { server_name_from_ffi(server_name_ptr, server_name_len) } {
+                Ok(server_name) => server_name,
+                Err(code) => return code,
+            };
+            let identity = match QuicLocalDevelopmentIdentity::generate(server_name) {
+                Ok(identity) => identity,
+                Err(error) => return map_quic_config_error(error),
+            };
+            let certificate = identity.certificate_der();
+            let private_key = identity.private_key_der();
+            out_certificate_len.write(certificate.len() as i32);
+            out_private_key_len.write(private_key.len() as i32);
+            if certificate_out.is_null()
+                || private_key_out.is_null()
+                || certificate_capacity < certificate.len()
+                || private_key_capacity < private_key.len()
+            {
+                return status_invalid("local-development identity output buffer is too small");
+            }
+            // SAFETY: C# passes `certificate_out` writable for `certificate_capacity`
+            // bytes during the call.
+            let certificate_out = match unsafe { abi::out_slice(certificate_out, certificate_capacity) } {
+                Ok(out) => out,
+                Err(err) => return bad_arg("certificate_out", err),
+            };
+            // SAFETY: C# passes `private_key_out` writable for `private_key_capacity`
+            // bytes during the call.
+            let private_key_out = match unsafe { abi::out_slice(private_key_out, private_key_capacity) } {
+                Ok(out) => out,
+                Err(err) => return bad_arg("private_key_out", err),
+            };
+            certificate_out[..certificate.len()].write_copy_of_slice(certificate);
+            private_key_out[..private_key.len()].write_copy_of_slice(private_key);
+            status_ok()
+        },
+    )
 }
 
 // ---------------------------------------------------------------------------

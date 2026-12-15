@@ -15,7 +15,7 @@ fn global_transform_3d(entity: FfiEntity) -> Result<WorldTransform3D, StatusCode
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_transform3d_get_world(entity: FfiEntity, out: Out<'_, FfiTransform3D>) -> StatusCode {
-    write_checked_out(out, global_transform_3d(entity).map(Transform3dOps::global_to_ffi))
+    acacia_ffi_abi::guard(|| write_checked_out(out, global_transform_3d(entity).map(Transform3dOps::global_to_ffi)))
 }
 
 /// Copy a batch of entities' `WorldTransform3D` values.
@@ -40,26 +40,28 @@ pub unsafe extern "C" fn acacia_transform3d_get_world_batch(
     statuses: *mut StatusCode,
     count: usize,
 ) -> StatusCode {
-    // SAFETY: caller ensures `entities`, `out`, and `statuses` address `count` items.
-    unsafe {
-        get_batch(entities, out, statuses, count, |entity| {
-            global_transform_3d(entity).map(Transform3dOps::global_to_ffi)
-        })
-    }
+    acacia_ffi_abi::guard(|| {
+        // SAFETY: caller ensures `entities`, `out`, and `statuses` address `count` items.
+        unsafe {
+            get_batch(entities, out, statuses, count, |entity| {
+                global_transform_3d(entity).map(Transform3dOps::global_to_ffi)
+            })
+        }
+    })
 }
 
 /// Copy the entity's world-space position (from its `WorldTransform3D`) into `out`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_transform3d_get_world_position(entity: FfiEntity, out: Out<'_, FfiVec3>) -> StatusCode {
-    write_checked_out(out, global_transform_3d(entity).map(|gt| FfiVec3::from(gt.position)))
+    acacia_ffi_abi::guard(|| write_checked_out(out, global_transform_3d(entity).map(|gt| FfiVec3::from(gt.position))))
 }
 
 /// Copy the entity's world-space rotation (from its `WorldTransform3D`) into `out`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_transform3d_get_world_rotation(entity: FfiEntity, out: Out<'_, FfiQuat>) -> StatusCode {
-    write_checked_out(out, global_transform_3d(entity).map(|gt| FfiQuat::from(gt.rotation)))
+    acacia_ffi_abi::guard(|| write_checked_out(out, global_transform_3d(entity).map(|gt| FfiQuat::from(gt.rotation))))
 }
 
 /// Copy world-space 3D positions for a batch of entities.
@@ -84,12 +86,14 @@ pub unsafe extern "C" fn acacia_transform3d_get_world_position_batch(
     statuses: *mut StatusCode,
     count: usize,
 ) -> StatusCode {
-    // SAFETY: caller ensures `entities`, `out`, and `statuses` address `count` items.
-    unsafe {
-        get_batch(entities, out, statuses, count, |entity| {
-            global_transform_3d(entity).map(|gt| FfiVec3::from(gt.position))
-        })
-    }
+    acacia_ffi_abi::guard(|| {
+        // SAFETY: caller ensures `entities`, `out`, and `statuses` address `count` items.
+        unsafe {
+            get_batch(entities, out, statuses, count, |entity| {
+                global_transform_3d(entity).map(|gt| FfiVec3::from(gt.position))
+            })
+        }
+    })
 }
 
 /// Copy world-space 3D rotations for a batch of entities.
@@ -114,10 +118,12 @@ pub unsafe extern "C" fn acacia_transform3d_get_world_rotation_batch(
     statuses: *mut StatusCode,
     count: usize,
 ) -> StatusCode {
-    // SAFETY: caller ensures `entities`, `out`, and `statuses` address `count` items.
-    unsafe {
-        get_batch(entities, out, statuses, count, |entity| {
-            global_transform_3d(entity).map(|gt| FfiQuat::from(gt.rotation))
-        })
-    }
+    acacia_ffi_abi::guard(|| {
+        // SAFETY: caller ensures `entities`, `out`, and `statuses` address `count` items.
+        unsafe {
+            get_batch(entities, out, statuses, count, |entity| {
+                global_transform_3d(entity).map(|gt| FfiQuat::from(gt.rotation))
+            })
+        }
+    })
 }

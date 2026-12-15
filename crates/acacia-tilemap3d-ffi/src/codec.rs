@@ -5,10 +5,10 @@
 //! `InvalidArgument` on id `0` and `InvalidHandle` on an id that is not
 //! live.
 
+use acacia_scripting_core::abi::SyncHandleTable;
 use acacia_scripting_core::abi::{ArgError, Out, out_slice};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::binary_codec::{decode_handle, encode_handle};
-use acacia_scripting_core::handle_tables::SyncHandleTable;
 use acacia_scripting_core::{FfiVec3, StatusCode, report};
 use acacia_tilemap::tilemap3d::TileData3D;
 use glam::IVec3;
@@ -25,7 +25,9 @@ static TILE_DATA: SyncHandleTable<TileData3D> = SyncHandleTable::new();
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_tilemap3d_tile_data_new() -> u64 {
-    TILE_DATA.insert_or_error(TileData3D::new(), "every tile data handle is in use")
+    acacia_scripting_core::abi::guard(|| {
+        TILE_DATA.insert_or_error(TileData3D::new(), "every tile data handle is in use")
+    })
 }
 
 /// Decode `TileData3D` asset bytes into a new handle, or return `0` with
@@ -39,17 +41,19 @@ pub extern "C" fn acacia_tilemap3d_tile_data_new() -> u64 {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_tilemap3d_tile_data_decode(bytes_ptr: *const u8, bytes_len: i32) -> u64 {
-    // SAFETY: C# passes `bytes_ptr` as `bytes_len` readable bytes, or null
-    // with a zero length.
-    unsafe {
-        decode_handle(
-            &TILE_DATA,
-            "every tile data handle is in use",
-            bytes_ptr,
-            bytes_len,
-            TileData3D::from_bytes,
-        )
-    }
+    acacia_scripting_core::abi::guard(|| {
+        // SAFETY: C# passes `bytes_ptr` as `bytes_len` readable bytes, or null
+        // with a zero length.
+        unsafe {
+            decode_handle(
+                &TILE_DATA,
+                "every tile data handle is in use",
+                bytes_ptr,
+                bytes_len,
+                TileData3D::from_bytes,
+            )
+        }
+    })
 }
 
 /// Free a handle from [`acacia_tilemap3d_tile_data_new`] or
@@ -58,7 +62,9 @@ pub unsafe extern "C" fn acacia_tilemap3d_tile_data_decode(bytes_ptr: *const u8,
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_tilemap3d_tile_data_dispose(data: u64) {
-    let _ = TILE_DATA.remove(data);
+    acacia_scripting_core::abi::guard(|| {
+        let _ = TILE_DATA.remove(data);
+    })
 }
 
 /// Encode the tile data as `TileData3D` asset bytes. `out_len` always
@@ -78,48 +84,54 @@ pub unsafe extern "C" fn acacia_tilemap3d_tile_data_encode(
     buf_len: i32,
     out_len: Out<'_, i32>,
 ) -> StatusCode {
-    // SAFETY: C# passes `out_buf` as `buf_len` writable bytes, or null with a
-    // zero length.
-    unsafe {
-        encode_handle(&TILE_DATA, data, "tile data", out_buf, buf_len, out_len, |d| {
-            d.to_bytes()
-        })
-    }
+    acacia_scripting_core::abi::guard(|| {
+        // SAFETY: C# passes `out_buf` as `buf_len` writable bytes, or null with a
+        // zero length.
+        unsafe {
+            encode_handle(&TILE_DATA, data, "tile data", out_buf, buf_len, out_len, |d| {
+                d.to_bytes()
+            })
+        }
+    })
 }
 
 /// Read the cell bounds as the min cell and the size, six `i32`s.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_tilemap3d_tile_data_get_cell_bounds(data: u64, out_bounds: Out<'_, [i32; 6]>) -> StatusCode {
-    if out_bounds.is_null() {
-        return report("out_bounds", ArgError::Null { len: None });
-    }
-    match TILE_DATA.with_status(data, "tile data", |data| data.cell_bounds()) {
-        Ok(bounds) => {
-            out_bounds.write(bounds_out(bounds));
-            StatusCode::Ok
+    acacia_scripting_core::abi::guard(|| {
+        if out_bounds.is_null() {
+            return report("out_bounds", ArgError::Null { len: None });
         }
-        Err(status) => status,
-    }
+        match TILE_DATA.with_checked(data, "tile data", |data| data.cell_bounds()) {
+            Ok(bounds) => {
+                out_bounds.write(bounds_out(bounds));
+                StatusCode::Ok
+            }
+            Err(err) => err.into(),
+        }
+    })
 }
 
 /// Read how many cells hold a tile.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_tilemap3d_tile_data_get_used_cell_count(data: u64, out_count: Out<'_, i32>) -> StatusCode {
-    if out_count.is_null() {
-        return report("out_count", ArgError::Null { len: None });
-    }
-    let used = match TILE_DATA.with_status(data, "tile data", |data| data.used_cell_count()) {
-        Ok(used) => used,
-        Err(status) => return status,
-    };
-    let Ok(count) = i32::try_from(used) else {
-        set_last_error("the used cell count does not fit an i32");
-        return StatusCode::InvalidArgument;
-    };
-    out_count.write(count);
-    StatusCode::Ok
+    acacia_scripting_core::abi::guard(|| {
+        if out_count.is_null() {
+            return report("out_count", ArgError::Null { len: None });
+        }
+        let used = match TILE_DATA.with_checked(data, "tile data", |data| data.used_cell_count()) {
+            Ok(used) => used,
+            Err(err) => return err.into(),
+        };
+        let Ok(count) = i32::try_from(used) else {
+            set_last_error("the used cell count does not fit an i32");
+            return StatusCode::InvalidArgument;
+        };
+        out_count.write(count);
+        StatusCode::Ok
+    })
 }
 
 /// Read the cells that hold a tile, chunk by chunk, as `x, y, z` triples.
@@ -138,19 +150,21 @@ pub unsafe extern "C" fn acacia_tilemap3d_tile_data_get_used_cells(
     capacity: i32,
     out_count: Out<'_, i32>,
 ) -> StatusCode {
-    if out_count.is_null() {
-        return report("out_count", ArgError::Null { len: None });
-    }
-    // SAFETY: C# passes `out_cells` as `capacity` writable `x, y, z` triples
-    // of `i32`, or null with a zero capacity.
-    let out_cells = match unsafe { out_slice(out_cells.cast::<[i32; 3]>(), capacity) } {
-        Ok(out) => out,
-        Err(err) => return report("out_cells", err),
-    };
-    let written = TILE_DATA.with_status(data, "tile data", |data| {
-        write_cells(data.used_cells().map(|(cell, _)| cell), out_cells, out_count)
-    });
-    written.unwrap_or_else(|status| status)
+    acacia_scripting_core::abi::guard(|| {
+        if out_count.is_null() {
+            return report("out_count", ArgError::Null { len: None });
+        }
+        // SAFETY: C# passes `out_cells` as `capacity` writable `x, y, z` triples
+        // of `i32`, or null with a zero capacity.
+        let out_cells = match unsafe { out_slice(out_cells.cast::<[i32; 3]>(), capacity) } {
+            Ok(out) => out,
+            Err(err) => return report("out_cells", err),
+        };
+        let written = TILE_DATA.with_checked(data, "tile data", |data| {
+            write_cells(data.used_cells().map(|(cell, _)| cell), out_cells, out_count)
+        });
+        written.unwrap_or_else(StatusCode::from)
+    })
 }
 
 /// Read the cell value at `(x, y, z)`: the tile id (`-1` = empty, which
@@ -165,19 +179,21 @@ pub extern "C" fn acacia_tilemap3d_tile_data_get_tile(
     out_tile: Out<'_, i32>,
     out_orientation: Out<'_, u8>,
 ) -> StatusCode {
-    if out_tile.is_null() {
-        return report("out_tile", ArgError::Null { len: None });
-    }
-    if out_orientation.is_null() {
-        return report("out_orientation", ArgError::Null { len: None });
-    }
-    match TILE_DATA.with_status(data, "tile data", |data| data.get_tile(IVec3::new(x, y, z))) {
-        Ok(tile) => {
-            write_tile(tile, out_tile, out_orientation);
-            StatusCode::Ok
+    acacia_scripting_core::abi::guard(|| {
+        if out_tile.is_null() {
+            return report("out_tile", ArgError::Null { len: None });
         }
-        Err(status) => status,
-    }
+        if out_orientation.is_null() {
+            return report("out_orientation", ArgError::Null { len: None });
+        }
+        match TILE_DATA.with_checked(data, "tile data", |data| data.get_tile(IVec3::new(x, y, z))) {
+            Ok(tile) => {
+                write_tile(tile, out_tile, out_orientation);
+                StatusCode::Ok
+            }
+            Err(err) => err.into(),
+        }
+    })
 }
 
 /// Write the tile id at `(x, y, z)` turned to orientation index
@@ -194,15 +210,17 @@ pub extern "C" fn acacia_tilemap3d_tile_data_set_tile(
     tile_id: i32,
     orientation: u8,
 ) -> StatusCode {
-    let tile = match unchecked_cell(tile_id, orientation) {
-        Ok(tile) => tile,
-        Err(status) => return status,
-    };
-    TILE_DATA
-        .with_status(data, "tile data", |data| {
-            bounds_status(data.set_tile(IVec3::new(x, y, z), tile))
-        })
-        .unwrap_or_else(|status| status)
+    acacia_scripting_core::abi::guard(|| {
+        let tile = match unchecked_cell(tile_id, orientation) {
+            Ok(tile) => tile,
+            Err(status) => return status,
+        };
+        TILE_DATA
+            .with_mut_checked(data, "tile data", |data| {
+                bounds_status(data.set_tile(IVec3::new(x, y, z), tile))
+            })
+            .unwrap_or_else(StatusCode::from)
+    })
 }
 
 /// Write one tile id and orientation to every cell of the box at `(x, y,
@@ -222,17 +240,19 @@ pub extern "C" fn acacia_tilemap3d_tile_data_box_fill(
     tile_id: i32,
     orientation: u8,
 ) -> StatusCode {
-    let area = match checked_bounds(IVec3::new(x, y, z), IVec3::new(width, height, depth)) {
-        Ok(area) => area,
-        Err(status) => return status,
-    };
-    let tile = match unchecked_cell(tile_id, orientation) {
-        Ok(tile) => tile,
-        Err(status) => return status,
-    };
-    TILE_DATA
-        .with_status(data, "tile data", |data| bounds_status(data.box_fill(area, tile)))
-        .unwrap_or_else(|status| status)
+    acacia_scripting_core::abi::guard(|| {
+        let area = match checked_bounds(IVec3::new(x, y, z), IVec3::new(width, height, depth)) {
+            Ok(area) => area,
+            Err(status) => return status,
+        };
+        let tile = match unchecked_cell(tile_id, orientation) {
+            Ok(tile) => tile,
+            Err(status) => return status,
+        };
+        TILE_DATA
+            .with_mut_checked(data, "tile data", |data| bounds_status(data.box_fill(area, tile)))
+            .unwrap_or_else(StatusCode::from)
+    })
 }
 
 /// Resize the cell bounds to the box at `(x, y, z)` of size `(width,
@@ -249,14 +269,16 @@ pub extern "C" fn acacia_tilemap3d_tile_data_resize_bounds(
     height: i32,
     depth: i32,
 ) -> StatusCode {
-    let bounds = match checked_bounds(IVec3::new(x, y, z), IVec3::new(width, height, depth)) {
-        Ok(bounds) => bounds,
-        Err(status) => return status,
-    };
-    match TILE_DATA.with_status(data, "tile data", |data| data.resize_bounds(bounds)) {
-        Ok(_) => StatusCode::Ok,
-        Err(status) => status,
-    }
+    acacia_scripting_core::abi::guard(|| {
+        let bounds = match checked_bounds(IVec3::new(x, y, z), IVec3::new(width, height, depth)) {
+            Ok(bounds) => bounds,
+            Err(status) => return status,
+        };
+        match TILE_DATA.with_mut_checked(data, "tile data", |data| data.resize_bounds(bounds)) {
+            Ok(_) => StatusCode::Ok,
+            Err(err) => err.into(),
+        }
+    })
 }
 
 /// Shrink the cell bounds to the cells that hold a tile, or to empty
@@ -264,10 +286,12 @@ pub extern "C" fn acacia_tilemap3d_tile_data_resize_bounds(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_tilemap3d_tile_data_compress_bounds(data: u64) -> StatusCode {
-    match TILE_DATA.with_status(data, "tile data", TileData3D::compress_bounds) {
-        Ok(_) => StatusCode::Ok,
-        Err(status) => status,
-    }
+    acacia_scripting_core::abi::guard(|| {
+        match TILE_DATA.with_mut_checked(data, "tile data", TileData3D::compress_bounds) {
+            Ok(_) => StatusCode::Ok,
+            Err(err) => err.into(),
+        }
+    })
 }
 
 /// Find the first occupied cell along the local ray from `origin` towards
@@ -290,27 +314,29 @@ pub extern "C" fn acacia_tilemap3d_tile_data_raycast(
     out_orientation: Out<'_, u8>,
     out_found: Out<'_, u8>,
 ) -> StatusCode {
-    let outputs = match HitOutputs::new(out_cell, out_normal, out_distance, out_tile, out_orientation, out_found) {
-        Ok(outputs) => outputs,
-        Err(status) => return status,
-    };
-    let ray = finite(origin, "ray origin").and_then(|origin| {
-        let direction = finite(direction, "ray direction")?;
-        let cell_size = finite(cell_size, "cell size")?;
-        if max_distance.is_nan() || max_distance < 0.0 {
-            set_last_error(&format!("max distance {max_distance} is not zero or more"));
-            return Err(StatusCode::InvalidArgument);
+    acacia_scripting_core::abi::guard(|| {
+        let outputs = match HitOutputs::new(out_cell, out_normal, out_distance, out_tile, out_orientation, out_found) {
+            Ok(outputs) => outputs,
+            Err(status) => return status,
+        };
+        let ray = finite(origin, "ray origin").and_then(|origin| {
+            let direction = finite(direction, "ray direction")?;
+            let cell_size = finite(cell_size, "cell size")?;
+            if max_distance.is_nan() || max_distance < 0.0 {
+                set_last_error(&format!("max distance {max_distance} is not zero or more"));
+                return Err(StatusCode::InvalidArgument);
+            }
+            Ok((origin, direction, cell_size))
+        });
+        let (origin, direction, cell_size) = match ray {
+            Ok(ray) => ray,
+            Err(status) => return status,
+        };
+        match TILE_DATA.with_checked(data, "tile data", |data| {
+            data.raycast(origin, direction, cell_size, max_distance)
+        }) {
+            Ok(hit) => outputs.write(hit),
+            Err(err) => err.into(),
         }
-        Ok((origin, direction, cell_size))
-    });
-    let (origin, direction, cell_size) = match ray {
-        Ok(ray) => ray,
-        Err(status) => return status,
-    };
-    match TILE_DATA.with_status(data, "tile data", |data| {
-        data.raycast(origin, direction, cell_size, max_distance)
-    }) {
-        Ok(hit) => outputs.write(hit),
-        Err(status) => status,
-    }
+    })
 }

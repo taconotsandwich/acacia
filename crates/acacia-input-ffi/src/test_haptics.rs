@@ -48,17 +48,20 @@ impl HapticLog {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_input_test_world_haptics(out_ptr: *mut u8, capacity: i32) -> i32 {
-    // SAFETY: C# passes `out_ptr` as `capacity` writable bytes, or null to query the length.
-    let out = match unsafe { query_out_slice(out_ptr, capacity) } {
-        Ok(out) => out,
-        Err(err) => {
-            report("out_ptr", err);
-            return 0;
-        }
-    };
-    read_resource::<HapticLog, _>(|log| {
-        let text = serde_json::to_string(&*log.0.lock().expect("haptics log lock")).expect("finite test rumble values");
-        copy_truncating(out, text.as_bytes()).required as i32
+    acacia_scripting_core::abi::guard(|| {
+        // SAFETY: C# passes `out_ptr` as `capacity` writable bytes, or null to query the length.
+        let out = match unsafe { query_out_slice(out_ptr, capacity) } {
+            Ok(out) => out,
+            Err(err) => {
+                report("out_ptr", err);
+                return 0;
+            }
+        };
+        read_resource::<HapticLog, _>(|log| {
+            let text =
+                serde_json::to_string(&*log.0.lock().expect("haptics log lock")).expect("finite test rumble values");
+            copy_truncating(out, text.as_bytes()).required as i32
+        })
+        .unwrap_or(0)
     })
-    .unwrap_or(0)
 }

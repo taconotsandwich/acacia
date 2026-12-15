@@ -48,67 +48,75 @@ fn read_bus<T>(bus: u32, read: impl FnOnce(&acacia_audio_mixer_control::control:
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_mixer_set_bus_volume(bus_id: u32, volume: f32, fade_ms: u32, shape: u8) -> StatusCode {
-    mutate(|mixer| {
-        mixer.set_bus_volume(
-            BusId(bus_id),
-            volume,
-            crate::conversions::fade::resolve_fade(fade_ms as f32 / 1_000.0, shape)?,
-        )
+    acacia_scripting_core::abi::guard(|| {
+        mutate(|mixer| {
+            mixer.set_bus_volume(
+                BusId(bus_id),
+                volume,
+                crate::conversions::fade::resolve_fade(fade_ms as f32 / 1_000.0, shape)?,
+            )
+        })
     })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_mixer_get_bus_volume(bus_id: u32) -> f32 {
-    read_bus(bus_id, |bus| bus.volume).unwrap_or(f32::NAN)
+    acacia_scripting_core::abi::guard(|| read_bus(bus_id, |bus| bus.volume).unwrap_or(f32::NAN))
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_mixer_set_bus_muted(bus_id: u32, muted: u8) -> StatusCode {
-    if muted > 1 {
-        set_last_error("muted must be 0 or 1");
-        return StatusCode::InvalidArgument;
-    }
-    mutate(|mixer| mixer.set_bus_muted(BusId(bus_id), muted != 0))
+    acacia_scripting_core::abi::guard(|| {
+        if muted > 1 {
+            set_last_error("muted must be 0 or 1");
+            return StatusCode::InvalidArgument;
+        }
+        mutate(|mixer| mixer.set_bus_muted(BusId(bus_id), muted != 0))
+    })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_mixer_get_bus_muted(bus_id: u32) -> u8 {
-    read_bus(bus_id, |bus| u8::from(bus.muted)).unwrap_or(FFI_ERROR_BOOL)
+    acacia_scripting_core::abi::guard(|| read_bus(bus_id, |bus| u8::from(bus.muted)).unwrap_or(FFI_ERROR_BOOL))
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_mixer_set_bus_soloed(bus_id: u32, soloed: u8) -> StatusCode {
-    if soloed > 1 {
-        set_last_error("soloed must be 0 or 1");
-        return StatusCode::InvalidArgument;
-    }
-    mutate(|mixer| mixer.set_bus_soloed(BusId(bus_id), soloed != 0))
+    acacia_scripting_core::abi::guard(|| {
+        if soloed > 1 {
+            set_last_error("soloed must be 0 or 1");
+            return StatusCode::InvalidArgument;
+        }
+        mutate(|mixer| mixer.set_bus_soloed(BusId(bus_id), soloed != 0))
+    })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_mixer_get_bus_soloed(bus_id: u32) -> u8 {
-    read_bus(bus_id, |bus| u8::from(bus.soloed)).unwrap_or(FFI_ERROR_BOOL)
+    acacia_scripting_core::abi::guard(|| read_bus(bus_id, |bus| u8::from(bus.soloed)).unwrap_or(FFI_ERROR_BOOL))
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_mixer_set_bus_paused(bus_id: u32, paused: u8) -> StatusCode {
-    if paused > 1 {
-        set_last_error("paused must be 0 or 1");
-        return StatusCode::InvalidArgument;
-    }
-    mutate(|mixer| mixer.set_bus_paused(BusId(bus_id), paused != 0))
+    acacia_scripting_core::abi::guard(|| {
+        if paused > 1 {
+            set_last_error("paused must be 0 or 1");
+            return StatusCode::InvalidArgument;
+        }
+        mutate(|mixer| mixer.set_bus_paused(BusId(bus_id), paused != 0))
+    })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_mixer_get_bus_paused(bus_id: u32) -> u8 {
-    read_bus(bus_id, |bus| u8::from(bus.paused)).unwrap_or(FFI_ERROR_BOOL)
+    acacia_scripting_core::abi::guard(|| read_bus(bus_id, |bus| u8::from(bus.paused)).unwrap_or(FFI_ERROR_BOOL))
 }
 
 /// Align audio routes to a fixed total DSP delay of `frames`; zero disables
@@ -116,7 +124,7 @@ pub extern "C" fn acacia_audio_mixer_get_bus_paused(bus_id: u32) -> u8 {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_mixer_set_latency_compensation(frames: u32) -> StatusCode {
-    mutate(|mixer| mixer.set_latency_compensation(frames))
+    acacia_scripting_core::abi::guard(|| mutate(|mixer| mixer.set_latency_compensation(frames)))
 }
 
 /// The latency compensation budget, what the routes require, and its state.
@@ -125,13 +133,15 @@ pub extern "C" fn acacia_audio_mixer_set_latency_compensation(frames: u32) -> St
 pub extern "C" fn acacia_audio_mixer_get_latency_compensation(
     out: Out<'_, FfiAudioLatencyCompensationStatus>,
 ) -> StatusCode {
-    let result = read(|mixer| {
-        let status = mixer.latency_compensation();
-        Ok(FfiAudioLatencyCompensationStatus {
-            budget_frames: status.budget_frames,
-            required_frames: status.required_frames,
-            state: status.state as u8,
-        })
-    });
-    crate::value::write(out, result)
+    acacia_scripting_core::abi::guard(|| {
+        let result = read(|mixer| {
+            let status = mixer.latency_compensation();
+            Ok(FfiAudioLatencyCompensationStatus {
+                budget_frames: status.budget_frames,
+                required_frames: status.required_frames,
+                state: status.state as u8,
+            })
+        });
+        crate::value::write(out, result)
+    })
 }

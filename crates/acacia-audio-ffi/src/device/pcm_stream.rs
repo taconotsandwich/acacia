@@ -45,56 +45,58 @@ pub unsafe extern "C" fn acacia_audio_pcm_stream_open(
     out: Out<'_, u64>,
     voice: Out<'_, u32>,
 ) -> StatusCode {
-    let options = match abi::required(options) {
-        Ok(options) => options,
-        Err(err) => return report("options", err),
-    };
-    let out = match value::output(out) {
-        Ok(out) => out,
-        Err(status) => return status,
-    };
-    if voice.is_null() {
-        return report("voice", ArgError::Null { len: None });
-    }
-    let fade_in = match crate::conversions::fade::resolve_fade(options.fade_in_seconds, options.fade_shape) {
-        Ok(fade) => fade,
-        Err(error) => return status_from_audio_error(error),
-    };
-    // SAFETY: the caller passes the concurrency groups as this export's
-    // contract states.
-    let concurrency = match unsafe { super::concurrency::resolve_options(concurrency) } {
-        Ok(options) => options,
-        Err(error) => return status_from_audio_error(error),
-    };
-    let ambisonic = match super::ambisonics::resolve(ambisonic) {
-        Ok(options) => options,
-        Err(error) => return status_from_audio_error(error),
-    };
-    let options = AudioPcmStreamOptions {
-        ambisonic,
-        concurrency,
-        sample_rate: options.sample_rate,
-        channels: options.channels,
-        latency_ms: options.latency_ms,
-        bus: BusId(options.bus),
-        volume: options.volume,
-        priority: options.priority,
-        fade_in,
-    };
-    let mut voice_id = 0;
-    let result = super::pcm::register::<AudioState, _>(
-        out,
-        |audio| {
-            let stream = audio.play_pcm_stream(options)?;
-            voice_id = stream.voice().0;
-            Ok(stream)
-        },
-        ManagedSubscriptions::insert_stream,
-    );
-    if result == StatusCode::Ok {
-        voice.write(voice_id);
-    }
-    result
+    acacia_scripting_core::abi::guard(|| {
+        let options = match abi::required(options) {
+            Ok(options) => options,
+            Err(err) => return report("options", err),
+        };
+        let out = match value::output(out) {
+            Ok(out) => out,
+            Err(status) => return status,
+        };
+        if voice.is_null() {
+            return report("voice", ArgError::Null { len: None });
+        }
+        let fade_in = match crate::conversions::fade::resolve_fade(options.fade_in_seconds, options.fade_shape) {
+            Ok(fade) => fade,
+            Err(error) => return status_from_audio_error(error),
+        };
+        // SAFETY: the caller passes the concurrency groups as this export's
+        // contract states.
+        let concurrency = match unsafe { super::concurrency::resolve_options(concurrency) } {
+            Ok(options) => options,
+            Err(error) => return status_from_audio_error(error),
+        };
+        let ambisonic = match super::ambisonics::resolve(ambisonic) {
+            Ok(options) => options,
+            Err(error) => return status_from_audio_error(error),
+        };
+        let options = AudioPcmStreamOptions {
+            ambisonic,
+            concurrency,
+            sample_rate: options.sample_rate,
+            channels: options.channels,
+            latency_ms: options.latency_ms,
+            bus: BusId(options.bus),
+            volume: options.volume,
+            priority: options.priority,
+            fade_in,
+        };
+        let mut voice_id = 0;
+        let result = super::pcm::register::<AudioState, _>(
+            out,
+            |audio| {
+                let stream = audio.play_pcm_stream(options)?;
+                voice_id = stream.voice().0;
+                Ok(stream)
+            },
+            ManagedSubscriptions::insert_stream,
+        );
+        if result == StatusCode::Ok {
+            voice.write(voice_id);
+        }
+        result
+    })
 }
 
 /// # Safety
@@ -107,48 +109,52 @@ pub unsafe extern "C" fn acacia_audio_pcm_stream_write(
     len: i32,
     written: Out<'_, u32>,
 ) -> StatusCode {
-    let written = match value::output(written) {
-        Ok(written) => written,
-        Err(status) => return status,
-    };
-    // SAFETY: the caller passes `samples` as null with zero `len` or readable
-    // for `len` floats, as this export's contract states.
-    let samples = match unsafe { abi::slice(samples, len) } {
-        Ok(samples) => samples,
-        Err(err) => return report("samples", err),
-    };
-    value::write(
-        written,
-        change(id, |stream| Ok(stream.write_interleaved(samples) as u32)),
-    )
+    acacia_scripting_core::abi::guard(|| {
+        let written = match value::output(written) {
+            Ok(written) => written,
+            Err(status) => return status,
+        };
+        // SAFETY: the caller passes `samples` as null with zero `len` or readable
+        // for `len` floats, as this export's contract states.
+        let samples = match unsafe { abi::slice(samples, len) } {
+            Ok(samples) => samples,
+            Err(err) => return report("samples", err),
+        };
+        value::write(
+            written,
+            change(id, |stream| Ok(stream.write_interleaved(samples) as u32)),
+        )
+    })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_pcm_stream_get_status(id: u64, out: Out<'_, FfiAudioPcmStreamStatus>) -> StatusCode {
-    let out = match value::output(out) {
-        Ok(out) => out,
-        Err(status) => return status,
-    };
-    let result = change(id, |stream| {
-        let status = stream.status();
-        let format = stream.format();
-        Ok(FfiAudioPcmStreamStatus {
-            capacity_frames: status.capacity_frames as u64,
-            buffered_frames: status.buffered_frames as u64,
-            writable_frames: status.writable_frames as u64,
-            underrun_frames: status.underrun_frames,
-            generation: status.generation,
-            cursor_generation: status.cursor.map_or(0, |cursor| cursor.generation),
-            consumed_frames: status.cursor.map_or(0, |cursor| cursor.consumed_frames),
-            sample_rate: format.sample_rate,
-            channels: format.channels,
-            flags: u8::from(status.finished)
-                | (u8::from(status.voice_finished) << 1)
-                | (u8::from(status.cursor.is_some()) << 2),
-        })
-    });
-    value::write(out, result)
+    acacia_scripting_core::abi::guard(|| {
+        let out = match value::output(out) {
+            Ok(out) => out,
+            Err(status) => return status,
+        };
+        let result = change(id, |stream| {
+            let status = stream.status();
+            let format = stream.format();
+            Ok(FfiAudioPcmStreamStatus {
+                capacity_frames: status.capacity_frames as u64,
+                buffered_frames: status.buffered_frames as u64,
+                writable_frames: status.writable_frames as u64,
+                underrun_frames: status.underrun_frames,
+                generation: status.generation,
+                cursor_generation: status.cursor.map_or(0, |cursor| cursor.generation),
+                consumed_frames: status.cursor.map_or(0, |cursor| cursor.consumed_frames),
+                sample_rate: format.sample_rate,
+                channels: format.channels,
+                flags: u8::from(status.finished)
+                    | (u8::from(status.voice_finished) << 1)
+                    | (u8::from(status.cursor.is_some()) << 2),
+            })
+        });
+        value::write(out, result)
+    })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -158,49 +164,57 @@ pub extern "C" fn acacia_audio_pcm_stream_try_resize_buffer(
     capacity_frames: u32,
     resized: Out<'_, u8>,
 ) -> StatusCode {
-    let resized = match value::output(resized) {
-        Ok(resized) => resized,
-        Err(status) => return status,
-    };
-    value::write(
-        resized,
-        change(id, |stream| {
-            stream.try_resize_buffer(capacity_frames as usize).map(u8::from)
-        }),
-    )
+    acacia_scripting_core::abi::guard(|| {
+        let resized = match value::output(resized) {
+            Ok(resized) => resized,
+            Err(status) => return status,
+        };
+        value::write(
+            resized,
+            change(id, |stream| {
+                stream.try_resize_buffer(capacity_frames as usize).map(u8::from)
+            }),
+        )
+    })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_pcm_stream_flush(id: u64, generation: Out<'_, u64>) -> StatusCode {
-    let generation = match value::output(generation) {
-        Ok(generation) => generation,
-        Err(status) => return status,
-    };
-    value::write(generation, change(id, AudioPcmStream::flush))
+    acacia_scripting_core::abi::guard(|| {
+        let generation = match value::output(generation) {
+            Ok(generation) => generation,
+            Err(status) => return status,
+        };
+        value::write(generation, change(id, AudioPcmStream::flush))
+    })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_pcm_stream_finish(id: u64) -> StatusCode {
-    change(id, |stream| {
-        stream.finish();
-        Ok(())
+    acacia_scripting_core::abi::guard(|| {
+        change(id, |stream| {
+            stream.finish();
+            Ok(())
+        })
+        .err()
+        .unwrap_or(StatusCode::Ok)
     })
-    .err()
-    .unwrap_or(StatusCode::Ok)
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_pcm_stream_release(id: u64) -> StatusCode {
-    write_resource_optional::<ManagedSubscriptions, _>(|registry| {
-        if registry.streams.remove(&id).is_some() {
-            StatusCode::Ok
-        } else {
-            value::invalid("unknown or released PCM stream")
-        }
+    acacia_scripting_core::abi::guard(|| {
+        write_resource_optional::<ManagedSubscriptions, _>(|registry| {
+            if registry.streams.remove(&id).is_some() {
+                StatusCode::Ok
+            } else {
+                value::invalid("unknown or released PCM stream")
+            }
+        })
+        .flatten()
+        .unwrap_or_else(missing)
     })
-    .flatten()
-    .unwrap_or_else(missing)
 }

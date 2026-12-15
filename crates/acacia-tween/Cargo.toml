@@ -37,10 +37,11 @@ test-fixtures = [
     "dep:acacia-window",
     "dep:acacia-input",
 ]
-script-bridge = []
+script-bridge = ["dep:acacia-ffi-abi"]
 
 [dependencies]
 acacia-core = { path = "../acacia-core" }
+acacia-ffi-abi = { path = "../acacia-ffi-abi", optional = true }
 acacia-curve = { path = "../acacia-curve" }
 acacia-value = { path = "../acacia-value" }
 acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std"] }

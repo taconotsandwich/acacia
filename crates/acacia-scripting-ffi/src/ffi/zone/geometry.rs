@@ -117,34 +117,36 @@ pub unsafe extern "C" fn acacia_zone_geometry2d_prepare(
     scale: Vec2,
     out: Out<'_, u64>,
 ) -> StatusCode {
-    if out.is_null() {
-        return report("out", ArgError::Null { len: None });
-    }
-    // SAFETY: caller supplies `point_count` readable Vec2 elements when point_count > 0.
-    let point_slice = match unsafe { slice::<Vec2>(points, point_count) } {
-        Ok(slice) => slice,
-        Err(err) => return report("points", err),
-    };
-    let parsed_shape = match decode_shape_2d(shape, size, radius, half_height, point_slice) {
-        Ok(shape) => shape,
-        Err(status) => return status,
-    };
-    let geometry = match ZoneGeometry2D::prepare(&parsed_shape, translation, rotation, scale) {
-        Ok(geometry) => geometry,
-        Err(err) => return zone_error(err),
-    };
-    match with_host_write(|host| {
-        host.geom_2d.insert(geometry).ok_or_else(|| {
-            set_last_error("zone geometry handle table is full");
-            StatusCode::PoolFull
-        })
-    }) {
-        Ok(handle) => {
-            out.write(handle);
-            StatusCode::Ok
+    acacia_scripting_core::abi::guard(|| {
+        if out.is_null() {
+            return report("out", ArgError::Null { len: None });
         }
-        Err(status) => status,
-    }
+        // SAFETY: caller supplies `point_count` readable Vec2 elements when point_count > 0.
+        let point_slice = match unsafe { slice::<Vec2>(points, point_count) } {
+            Ok(slice) => slice,
+            Err(err) => return report("points", err),
+        };
+        let parsed_shape = match decode_shape_2d(shape, size, radius, half_height, point_slice) {
+            Ok(shape) => shape,
+            Err(status) => return status,
+        };
+        let geometry = match ZoneGeometry2D::prepare(&parsed_shape, translation, rotation, scale) {
+            Ok(geometry) => geometry,
+            Err(err) => return zone_error(err),
+        };
+        match with_host_write(|host| {
+            host.geom_2d.insert(geometry).ok_or_else(|| {
+                set_last_error("zone geometry handle table is full");
+                StatusCode::PoolFull
+            })
+        }) {
+            Ok(handle) => {
+                out.write(handle);
+                StatusCode::Ok
+            }
+            Err(status) => status,
+        }
+    })
 }
 
 /// Project a 2D point against a prepared 2D zone geometry handle.
@@ -156,30 +158,32 @@ pub extern "C" fn acacia_zone_geometry2d_project(
     point: Vec2,
     out: Out<'_, FfiZoneProjection2D>,
 ) -> StatusCode {
-    if out.is_null() {
-        return report("out", ArgError::Null { len: None });
-    }
-    if !point.is_finite() {
-        set_last_error("projection point must be finite");
-        return StatusCode::InvalidArgument;
-    }
-    match with_host_read(|host| {
-        let prepared = lookup_geometry(&host.geom_2d, geometry)?;
-        Ok(prepared.project(point))
-    }) {
-        Ok(proj) => {
-            out.write(FfiZoneProjection2D {
-                point: proj.point,
-                distance: proj.distance,
-                inside: u8::from(proj.inside),
-                _pad0: 0,
-                _pad1: 0,
-                _pad2: 0,
-            });
-            StatusCode::Ok
+    acacia_scripting_core::abi::guard(|| {
+        if out.is_null() {
+            return report("out", ArgError::Null { len: None });
         }
-        Err(status) => status,
-    }
+        if !point.is_finite() {
+            set_last_error("projection point must be finite");
+            return StatusCode::InvalidArgument;
+        }
+        match with_host_read(|host| {
+            let prepared = lookup_geometry(&host.geom_2d, geometry)?;
+            Ok(prepared.project(point))
+        }) {
+            Ok(proj) => {
+                out.write(FfiZoneProjection2D {
+                    point: proj.point,
+                    distance: proj.distance,
+                    inside: u8::from(proj.inside),
+                    _pad0: 0,
+                    _pad1: 0,
+                    _pad2: 0,
+                });
+                StatusCode::Ok
+            }
+            Err(status) => status,
+        }
+    })
 }
 
 /// Query the finite world-space bounds of a prepared 2D zone geometry handle.
@@ -191,34 +195,36 @@ pub extern "C" fn acacia_zone_geometry2d_bounds(
     out_has_bounds: Out<'_, u8>,
     out_bounds: Out<'_, FfiZoneBounds2D>,
 ) -> StatusCode {
-    if out_has_bounds.is_null() {
-        return report("out_has_bounds", ArgError::Null { len: None });
-    }
-    if out_bounds.is_null() {
-        return report("out_bounds", ArgError::Null { len: None });
-    }
-    match with_host_read(|host| {
-        let prepared = lookup_geometry(&host.geom_2d, geometry)?;
-        Ok(prepared.bounds())
-    }) {
-        Ok(Some(bounds)) => {
-            out_has_bounds.write(1);
-            out_bounds.write(FfiZoneBounds2D {
-                min: bounds.min,
-                max: bounds.max,
-            });
-            StatusCode::Ok
+    acacia_scripting_core::abi::guard(|| {
+        if out_has_bounds.is_null() {
+            return report("out_has_bounds", ArgError::Null { len: None });
         }
-        Ok(None) => {
-            out_has_bounds.write(0);
-            out_bounds.write(FfiZoneBounds2D {
-                min: Vec2::ZERO,
-                max: Vec2::ZERO,
-            });
-            StatusCode::Ok
+        if out_bounds.is_null() {
+            return report("out_bounds", ArgError::Null { len: None });
         }
-        Err(status) => status,
-    }
+        match with_host_read(|host| {
+            let prepared = lookup_geometry(&host.geom_2d, geometry)?;
+            Ok(prepared.bounds())
+        }) {
+            Ok(Some(bounds)) => {
+                out_has_bounds.write(1);
+                out_bounds.write(FfiZoneBounds2D {
+                    min: bounds.min,
+                    max: bounds.max,
+                });
+                StatusCode::Ok
+            }
+            Ok(None) => {
+                out_has_bounds.write(0);
+                out_bounds.write(FfiZoneBounds2D {
+                    min: Vec2::ZERO,
+                    max: Vec2::ZERO,
+                });
+                StatusCode::Ok
+            }
+            Err(status) => status,
+        }
+    })
 }
 
 /// Release a prepared 2D zone geometry handle.
@@ -226,10 +232,12 @@ pub extern "C" fn acacia_zone_geometry2d_bounds(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_zone_geometry2d_release(geometry: u64) -> StatusCode {
-    match with_host_write(|host| Ok(remove_geometry(&mut host.geom_2d, geometry))) {
-        Ok(status) => status,
-        Err(status) => status,
-    }
+    acacia_scripting_core::abi::guard(|| {
+        match with_host_write(|host| Ok(remove_geometry(&mut host.geom_2d, geometry))) {
+            Ok(status) => status,
+            Err(status) => status,
+        }
+    })
 }
 
 /// Prepare a 3D zone shape under the given placement into a reusable native handle.
@@ -251,34 +259,36 @@ pub unsafe extern "C" fn acacia_zone_geometry3d_prepare(
     scale: Vec3,
     out: Out<'_, u64>,
 ) -> StatusCode {
-    if out.is_null() {
-        return report("out", ArgError::Null { len: None });
-    }
-    // SAFETY: caller supplies `point_count` readable Vec3 elements when point_count > 0.
-    let point_slice = match unsafe { slice::<Vec3>(points, point_count) } {
-        Ok(slice) => slice,
-        Err(err) => return report("points", err),
-    };
-    let parsed_shape = match decode_shape_3d(shape, size, radius, half_height, point_slice) {
-        Ok(shape) => shape,
-        Err(status) => return status,
-    };
-    let geometry = match ZoneGeometry3D::prepare(&parsed_shape, translation, rotation.into(), scale) {
-        Ok(geometry) => geometry,
-        Err(err) => return zone_error(err),
-    };
-    match with_host_write(|host| {
-        host.geom_3d.insert(geometry).ok_or_else(|| {
-            set_last_error("zone geometry handle table is full");
-            StatusCode::PoolFull
-        })
-    }) {
-        Ok(handle) => {
-            out.write(handle);
-            StatusCode::Ok
+    acacia_scripting_core::abi::guard(|| {
+        if out.is_null() {
+            return report("out", ArgError::Null { len: None });
         }
-        Err(status) => status,
-    }
+        // SAFETY: caller supplies `point_count` readable Vec3 elements when point_count > 0.
+        let point_slice = match unsafe { slice::<Vec3>(points, point_count) } {
+            Ok(slice) => slice,
+            Err(err) => return report("points", err),
+        };
+        let parsed_shape = match decode_shape_3d(shape, size, radius, half_height, point_slice) {
+            Ok(shape) => shape,
+            Err(status) => return status,
+        };
+        let geometry = match ZoneGeometry3D::prepare(&parsed_shape, translation, rotation.into(), scale) {
+            Ok(geometry) => geometry,
+            Err(err) => return zone_error(err),
+        };
+        match with_host_write(|host| {
+            host.geom_3d.insert(geometry).ok_or_else(|| {
+                set_last_error("zone geometry handle table is full");
+                StatusCode::PoolFull
+            })
+        }) {
+            Ok(handle) => {
+                out.write(handle);
+                StatusCode::Ok
+            }
+            Err(status) => status,
+        }
+    })
 }
 
 /// Project a 3D point against a prepared 3D zone geometry handle.
@@ -290,30 +300,32 @@ pub extern "C" fn acacia_zone_geometry3d_project(
     point: Vec3,
     out: Out<'_, FfiZoneProjection3D>,
 ) -> StatusCode {
-    if out.is_null() {
-        return report("out", ArgError::Null { len: None });
-    }
-    if !point.is_finite() {
-        set_last_error("projection point must be finite");
-        return StatusCode::InvalidArgument;
-    }
-    match with_host_read(|host| {
-        let prepared = lookup_geometry(&host.geom_3d, geometry)?;
-        Ok(prepared.project(point))
-    }) {
-        Ok(proj) => {
-            out.write(FfiZoneProjection3D {
-                point: proj.point,
-                distance: proj.distance,
-                inside: u8::from(proj.inside),
-                _pad0: 0,
-                _pad1: 0,
-                _pad2: 0,
-            });
-            StatusCode::Ok
+    acacia_scripting_core::abi::guard(|| {
+        if out.is_null() {
+            return report("out", ArgError::Null { len: None });
         }
-        Err(status) => status,
-    }
+        if !point.is_finite() {
+            set_last_error("projection point must be finite");
+            return StatusCode::InvalidArgument;
+        }
+        match with_host_read(|host| {
+            let prepared = lookup_geometry(&host.geom_3d, geometry)?;
+            Ok(prepared.project(point))
+        }) {
+            Ok(proj) => {
+                out.write(FfiZoneProjection3D {
+                    point: proj.point,
+                    distance: proj.distance,
+                    inside: u8::from(proj.inside),
+                    _pad0: 0,
+                    _pad1: 0,
+                    _pad2: 0,
+                });
+                StatusCode::Ok
+            }
+            Err(status) => status,
+        }
+    })
 }
 
 /// Query the finite world-space bounds of a prepared 3D zone geometry handle.
@@ -325,34 +337,36 @@ pub extern "C" fn acacia_zone_geometry3d_bounds(
     out_has_bounds: Out<'_, u8>,
     out_bounds: Out<'_, FfiZoneBounds3D>,
 ) -> StatusCode {
-    if out_has_bounds.is_null() {
-        return report("out_has_bounds", ArgError::Null { len: None });
-    }
-    if out_bounds.is_null() {
-        return report("out_bounds", ArgError::Null { len: None });
-    }
-    match with_host_read(|host| {
-        let prepared = lookup_geometry(&host.geom_3d, geometry)?;
-        Ok(prepared.bounds())
-    }) {
-        Ok(Some(bounds)) => {
-            out_has_bounds.write(1);
-            out_bounds.write(FfiZoneBounds3D {
-                min: bounds.min,
-                max: bounds.max,
-            });
-            StatusCode::Ok
+    acacia_scripting_core::abi::guard(|| {
+        if out_has_bounds.is_null() {
+            return report("out_has_bounds", ArgError::Null { len: None });
         }
-        Ok(None) => {
-            out_has_bounds.write(0);
-            out_bounds.write(FfiZoneBounds3D {
-                min: Vec3::ZERO,
-                max: Vec3::ZERO,
-            });
-            StatusCode::Ok
+        if out_bounds.is_null() {
+            return report("out_bounds", ArgError::Null { len: None });
         }
-        Err(status) => status,
-    }
+        match with_host_read(|host| {
+            let prepared = lookup_geometry(&host.geom_3d, geometry)?;
+            Ok(prepared.bounds())
+        }) {
+            Ok(Some(bounds)) => {
+                out_has_bounds.write(1);
+                out_bounds.write(FfiZoneBounds3D {
+                    min: bounds.min,
+                    max: bounds.max,
+                });
+                StatusCode::Ok
+            }
+            Ok(None) => {
+                out_has_bounds.write(0);
+                out_bounds.write(FfiZoneBounds3D {
+                    min: Vec3::ZERO,
+                    max: Vec3::ZERO,
+                });
+                StatusCode::Ok
+            }
+            Err(status) => status,
+        }
+    })
 }
 
 /// Release a prepared 3D zone geometry handle.
@@ -360,10 +374,12 @@ pub extern "C" fn acacia_zone_geometry3d_bounds(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_zone_geometry3d_release(geometry: u64) -> StatusCode {
-    match with_host_write(|host| Ok(remove_geometry(&mut host.geom_3d, geometry))) {
-        Ok(status) => status,
-        Err(status) => status,
-    }
+    acacia_scripting_core::abi::guard(|| {
+        match with_host_write(|host| Ok(remove_geometry(&mut host.geom_3d, geometry))) {
+            Ok(status) => status,
+            Err(status) => status,
+        }
+    })
 }
 
 #[cfg(test)]

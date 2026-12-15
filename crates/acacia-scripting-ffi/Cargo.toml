@@ -40,7 +40,6 @@ acacia-paths = { path = "../acacia-paths" }
 acacia-console = { path = "../acacia-console" }
 acacia-profiler = { path = "../acacia-profiler", optional = true }
 acacia-zone = { path = "../acacia-zone", default-features = false }
-dashmap.workspace = true
 glam.workspace = true
 serde.workspace = true
 uuid.workspace = true

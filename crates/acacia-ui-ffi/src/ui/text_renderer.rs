@@ -104,48 +104,52 @@ impl FfiTextRenderer {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_ui_text_renderer_get(entity: FfiEntity, out_data: Out<'_, FfiTextRenderer>) -> StatusCode {
-    if out_data.is_null() {
-        return report("out_data", ArgError::Null { len: None });
-    }
-    let renderer = match read_renderer(Entity::from(entity)) {
-        Ok(renderer) => renderer,
-        Err(status) => return status,
-    };
-    out_data.write(FfiTextRenderer {
-        font_id: *renderer.font.uuid().as_bytes(),
-        font_size: renderer.font_size,
-        color: renderer.color,
-        sort_layer: renderer.sort_layer,
-        sort_order: renderer.sort_order,
-        visible: u8::from(renderer.visible),
-        pixels_per_unit: renderer.pixels_per_unit,
-        max_width: renderer.max_width,
-    });
-    StatusCode::Ok
+    acacia_scripting_core::abi::guard(|| {
+        if out_data.is_null() {
+            return report("out_data", ArgError::Null { len: None });
+        }
+        let renderer = match read_renderer(Entity::from(entity)) {
+            Ok(renderer) => renderer,
+            Err(status) => return status,
+        };
+        out_data.write(FfiTextRenderer {
+            font_id: *renderer.font.uuid().as_bytes(),
+            font_size: renderer.font_size,
+            color: renderer.color,
+            sort_layer: renderer.sort_layer,
+            sort_order: renderer.sort_order,
+            visible: u8::from(renderer.visible),
+            pixels_per_unit: renderer.pixels_per_unit,
+            max_width: renderer.max_width,
+        });
+        StatusCode::Ok
+    })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_ui_text_renderer_set(entity: FfiEntity, data: In<'_, FfiTextRenderer>) -> StatusCode {
-    let data = match required(data) {
-        Ok(data) => *data,
-        Err(err) => return report("data", err),
-    };
-    let Ok(replacement) = data.renderer(String::new()) else {
-        return StatusCode::InvalidArgument;
-    };
-    let entity = Entity::from(entity);
-    let original = match read_renderer(entity) {
-        Ok(renderer) => renderer,
-        Err(status) => return status,
-    };
-    write_renderer(
-        entity,
-        Some(acacia_ui_mount::TextRenderer {
-            text: original.text,
-            ..replacement
-        }),
-    )
+    acacia_scripting_core::abi::guard(|| {
+        let data = match required(data) {
+            Ok(data) => *data,
+            Err(err) => return report("data", err),
+        };
+        let Ok(replacement) = data.renderer(String::new()) else {
+            return StatusCode::InvalidArgument;
+        };
+        let entity = Entity::from(entity);
+        let original = match read_renderer(entity) {
+            Ok(renderer) => renderer,
+            Err(status) => return status,
+        };
+        write_renderer(
+            entity,
+            Some(acacia_ui_mount::TextRenderer {
+                text: original.text,
+                ..replacement
+            }),
+        )
+    })
 }
 
 /// The longest text a renderer takes, in bytes.
@@ -166,38 +170,42 @@ pub unsafe extern "C" fn acacia_ui_text_renderer_add(
     text: *const u8,
     text_len: i32,
 ) -> StatusCode {
-    let data = match required(data) {
-        Ok(data) => *data,
-        Err(err) => return report("data", err),
-    };
-    if text_len > MAX_TEXT_BYTES {
-        return text_too_long();
-    }
-    // SAFETY: C# passes `text` as `text_len` readable UTF-8 bytes.
-    let text = match unsafe { utf8(text, text_len) } {
-        Ok(text) => text.to_owned(),
-        Err(err) => return report("text", err),
-    };
-    let renderer = match data.renderer(text) {
-        Ok(renderer) => renderer,
-        Err(status) => return status,
-    };
-    let entity = Entity::from(entity);
-    match read_state(entity) {
-        Ok(Some(_)) => StatusCode::AlreadyExists,
-        Ok(None) => write_renderer(entity, Some(renderer)),
-        Err(status) => status,
-    }
+    acacia_scripting_core::abi::guard(|| {
+        let data = match required(data) {
+            Ok(data) => *data,
+            Err(err) => return report("data", err),
+        };
+        if text_len > MAX_TEXT_BYTES {
+            return text_too_long();
+        }
+        // SAFETY: C# passes `text` as `text_len` readable UTF-8 bytes.
+        let text = match unsafe { utf8(text, text_len) } {
+            Ok(text) => text.to_owned(),
+            Err(err) => return report("text", err),
+        };
+        let renderer = match data.renderer(text) {
+            Ok(renderer) => renderer,
+            Err(status) => return status,
+        };
+        let entity = Entity::from(entity);
+        match read_state(entity) {
+            Ok(Some(_)) => StatusCode::AlreadyExists,
+            Ok(None) => write_renderer(entity, Some(renderer)),
+            Err(status) => status,
+        }
+    })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_ui_text_renderer_remove(entity: FfiEntity) -> StatusCode {
-    let entity = Entity::from(entity);
-    match read_renderer(entity) {
-        Ok(_) => write_renderer(entity, None),
-        Err(status) => status,
-    }
+    acacia_scripting_core::abi::guard(|| {
+        let entity = Entity::from(entity);
+        match read_renderer(entity) {
+            Ok(_) => write_renderer(entity, None),
+            Err(status) => status,
+        }
+    })
 }
 
 /// # Safety
@@ -209,19 +217,21 @@ pub unsafe extern "C" fn acacia_ui_text_renderer_text_read(
     out_text: *mut u8,
     out_capacity: i32,
 ) -> i32 {
-    // SAFETY: C# passes `out_text` as `out_capacity` writable bytes, or null to query the length.
-    let out = match unsafe { query_out_slice(out_text, out_capacity) } {
-        Ok(out) => out,
-        Err(err) => {
-            report("out_text", err);
+    acacia_scripting_core::abi::guard(|| {
+        // SAFETY: C# passes `out_text` as `out_capacity` writable bytes, or null to query the length.
+        let out = match unsafe { query_out_slice(out_text, out_capacity) } {
+            Ok(out) => out,
+            Err(err) => {
+                report("out_text", err);
+                return -1;
+            }
+        };
+        let Ok(renderer) = read_renderer(Entity::from(entity)) else {
             return -1;
-        }
-    };
-    let Ok(renderer) = read_renderer(Entity::from(entity)) else {
-        return -1;
-    };
-    let copied = copy_exact(out, renderer.text.as_bytes());
-    i32::try_from(copied.required).unwrap_or(-1)
+        };
+        let copied = copy_exact(out, renderer.text.as_bytes());
+        i32::try_from(copied.required).unwrap_or(-1)
+    })
 }
 
 /// # Safety
@@ -233,19 +243,21 @@ pub unsafe extern "C" fn acacia_ui_text_renderer_text_set(
     text: *const u8,
     text_len: i32,
 ) -> StatusCode {
-    if text_len > MAX_TEXT_BYTES {
-        return text_too_long();
-    }
-    // SAFETY: C# passes `text` as `text_len` readable UTF-8 bytes.
-    let text = match unsafe { utf8(text, text_len) } {
-        Ok(text) => text.to_owned(),
-        Err(err) => return report("text", err),
-    };
-    let entity = Entity::from(entity);
-    let mut renderer = match read_renderer(entity) {
-        Ok(renderer) => renderer,
-        Err(status) => return status,
-    };
-    renderer.text = text;
-    write_renderer(entity, Some(renderer))
+    acacia_scripting_core::abi::guard(|| {
+        if text_len > MAX_TEXT_BYTES {
+            return text_too_long();
+        }
+        // SAFETY: C# passes `text` as `text_len` readable UTF-8 bytes.
+        let text = match unsafe { utf8(text, text_len) } {
+            Ok(text) => text.to_owned(),
+            Err(err) => return report("text", err),
+        };
+        let entity = Entity::from(entity);
+        let mut renderer = match read_renderer(entity) {
+            Ok(renderer) => renderer,
+            Err(status) => return status,
+        };
+        renderer.text = text;
+        write_renderer(entity, Some(renderer))
+    })
 }

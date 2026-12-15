@@ -22,8 +22,10 @@ fn local_transform_3d(entity: FfiEntity) -> Result<Transform3D, StatusCode> {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_transform3d_get(entity: FfiEntity, out: Out<'_, FfiTransform3D>) -> StatusCode {
-    tracing::trace!("acacia_transform3d_get called entity={:?}", entity);
-    write_checked_out(out, local_transform_3d(entity).map(Transform3dOps::local_to_ffi))
+    acacia_ffi_abi::guard(|| {
+        tracing::trace!("acacia_transform3d_get called entity={:?}", entity);
+        write_checked_out(out, local_transform_3d(entity).map(Transform3dOps::local_to_ffi))
+    })
 }
 
 /// Overwrite the entity's `Transform3D` with the value at `transform`.
@@ -31,11 +33,13 @@ pub extern "C" fn acacia_transform3d_get(entity: FfiEntity, out: Out<'_, FfiTran
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_transform3d_set(entity: FfiEntity, transform: In<'_, FfiTransform3D>) -> StatusCode {
-    tracing::trace!("acacia_transform3d_set called entity={:?}", entity);
-    match required(transform) {
-        Ok(&transform) => set_transform_3d(entity, transform),
-        Err(err) => report("transform", err),
-    }
+    acacia_ffi_abi::guard(|| {
+        tracing::trace!("acacia_transform3d_set called entity={:?}", entity);
+        match required(transform) {
+            Ok(&transform) => set_transform_3d(entity, transform),
+            Err(err) => report("transform", err),
+        }
+    })
 }
 
 fn set_transform_3d(entity: FfiEntity, ffi_t: FfiTransform3D) -> StatusCode {
@@ -46,10 +50,10 @@ fn set_transform_3d(entity: FfiEntity, ffi_t: FfiTransform3D) -> StatusCode {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_transform3d_teleport(entity: FfiEntity, transform: In<'_, FfiTransform3D>) -> StatusCode {
-    match required(transform) {
+    acacia_ffi_abi::guard(|| match required(transform) {
         Ok(&transform) => teleport_transform_3d(entity, transform),
         Err(err) => report("transform", err),
-    }
+    })
 }
 
 fn teleport_transform_3d(entity: FfiEntity, transform: FfiTransform3D) -> StatusCode {
@@ -98,16 +102,20 @@ pub unsafe extern "C" fn acacia_transform3d_set_batch(
     statuses: *mut StatusCode,
     count: usize,
 ) -> StatusCode {
-    // SAFETY: caller ensures `entities`, `transforms`, and `statuses` address `count` items.
-    unsafe { set_batch(entities, transforms, statuses, count, "transforms", set_transform_3d) }
+    acacia_ffi_abi::guard(|| {
+        // SAFETY: caller ensures `entities`, `transforms`, and `statuses` address `count` items.
+        unsafe { set_batch(entities, transforms, statuses, count, "transforms", set_transform_3d) }
+    })
 }
 
 /// Copy the entity's position (from its `Transform3D`) into `out`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_transform3d_get_position(entity: FfiEntity, out: Out<'_, FfiVec3>) -> StatusCode {
-    tracing::trace!("acacia_transform3d_get_position called entity={:?}", entity);
-    write_checked_out(out, local_transform_3d(entity).map(|lt| FfiVec3::from(lt.position)))
+    acacia_ffi_abi::guard(|| {
+        tracing::trace!("acacia_transform3d_get_position called entity={:?}", entity);
+        write_checked_out(out, local_transform_3d(entity).map(|lt| FfiVec3::from(lt.position)))
+    })
 }
 
 /// Set only the position field of the entity's `Transform3D`.
@@ -115,11 +123,13 @@ pub extern "C" fn acacia_transform3d_get_position(entity: FfiEntity, out: Out<'_
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_transform3d_set_position(entity: FfiEntity, position: In<'_, FfiVec3>) -> StatusCode {
-    tracing::trace!("acacia_transform3d_set_position called entity={:?}", entity);
-    match required(position) {
-        Ok(&position) => set_position_3d(entity, position),
-        Err(err) => report("position", err),
-    }
+    acacia_ffi_abi::guard(|| {
+        tracing::trace!("acacia_transform3d_set_position called entity={:?}", entity);
+        match required(position) {
+            Ok(&position) => set_position_3d(entity, position),
+            Err(err) => report("position", err),
+        }
+    })
 }
 
 fn set_position_3d(entity: FfiEntity, pos: FfiVec3) -> StatusCode {
@@ -155,12 +165,14 @@ pub unsafe extern "C" fn acacia_transform3d_get_position_batch(
     statuses: *mut StatusCode,
     count: usize,
 ) -> StatusCode {
-    // SAFETY: caller ensures `entities`, `out`, and `statuses` address `count` items.
-    unsafe {
-        get_batch(entities, out, statuses, count, |entity| {
-            local_transform_3d(entity).map(|lt| FfiVec3::from(lt.position))
-        })
-    }
+    acacia_ffi_abi::guard(|| {
+        // SAFETY: caller ensures `entities`, `out`, and `statuses` address `count` items.
+        unsafe {
+            get_batch(entities, out, statuses, count, |entity| {
+                local_transform_3d(entity).map(|lt| FfiVec3::from(lt.position))
+            })
+        }
+    })
 }
 
 /// Set local 3D positions for a batch of entities.
@@ -184,6 +196,8 @@ pub unsafe extern "C" fn acacia_transform3d_set_position_batch(
     statuses: *mut StatusCode,
     count: usize,
 ) -> StatusCode {
-    // SAFETY: caller ensures `entities`, `positions`, and `statuses` address `count` items.
-    unsafe { set_batch(entities, positions, statuses, count, "positions", set_position_3d) }
+    acacia_ffi_abi::guard(|| {
+        // SAFETY: caller ensures `entities`, `positions`, and `statuses` address `count` items.
+        unsafe { set_batch(entities, positions, statuses, count, "positions", set_position_3d) }
+    })
 }

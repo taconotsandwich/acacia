@@ -169,9 +169,11 @@ pub unsafe extern "C" fn acacia_audio_source2d_get_attenuation_curve(
     out: *mut FfiAudioAttenuationPoint,
     capacity: i32,
 ) -> i32 {
-    // SAFETY: the caller passes `out` as null or writable for `capacity`
-    // points, as this export's contract states.
-    unsafe { read_curve::<super::core::AudioSource2DDomain>(entity, out, capacity) }
+    acacia_scripting_core::abi::guard(|| {
+        // SAFETY: the caller passes `out` as null or writable for `capacity`
+        // points, as this export's contract states.
+        unsafe { read_curve::<super::core::AudioSource2DDomain>(entity, out, capacity) }
+    })
 }
 
 /// Atomically copy and replace the source attenuation, including deferred calls.
@@ -190,13 +192,15 @@ pub unsafe extern "C" fn acacia_audio_source2d_set_attenuation(
     curve_ptr: *const FfiAudioAttenuationPoint,
     curve_len: u32,
 ) -> StatusCode {
-    // SAFETY: the caller passes `curve_ptr` as `curve_len` readable points,
-    // or a zero length, as this export's contract states.
-    let curve = match unsafe { crate::device::attenuation::curve(curve_ptr, curve_len) } {
-        Ok(curve) => curve,
-        Err(status) => return status,
-    };
-    set_attenuation::<super::core::AudioSource2DDomain>(entity, min_distance, max_distance, mode, curve)
+    acacia_scripting_core::abi::guard(|| {
+        // SAFETY: the caller passes `curve_ptr` as `curve_len` readable points,
+        // or a zero length, as this export's contract states.
+        let curve = match unsafe { crate::device::attenuation::curve(curve_ptr, curve_len) } {
+            Ok(curve) => curve,
+            Err(status) => return status,
+        };
+        set_attenuation::<super::core::AudioSource2DDomain>(entity, min_distance, max_distance, mode, curve)
+    })
 }
 
 /// Return the required count, writing all points only if capacity suffices.
@@ -213,9 +217,11 @@ pub unsafe extern "C" fn acacia_audio_source3d_get_attenuation_curve(
     out: *mut FfiAudioAttenuationPoint,
     capacity: i32,
 ) -> i32 {
-    // SAFETY: the caller passes `out` as null or writable for `capacity`
-    // points, as this export's contract states.
-    unsafe { read_curve::<super::core::AudioSource3DDomain>(entity, out, capacity) }
+    acacia_scripting_core::abi::guard(|| {
+        // SAFETY: the caller passes `out` as null or writable for `capacity`
+        // points, as this export's contract states.
+        unsafe { read_curve::<super::core::AudioSource3DDomain>(entity, out, capacity) }
+    })
 }
 
 /// Atomically copy and replace the source attenuation, including deferred calls.
@@ -234,11 +240,13 @@ pub unsafe extern "C" fn acacia_audio_source3d_set_attenuation(
     curve_ptr: *const FfiAudioAttenuationPoint,
     curve_len: u32,
 ) -> StatusCode {
-    // SAFETY: the caller passes `curve_ptr` as `curve_len` readable points,
-    // or a zero length, as this export's contract states.
-    let curve = match unsafe { crate::device::attenuation::curve(curve_ptr, curve_len) } {
-        Ok(curve) => curve,
-        Err(status) => return status,
-    };
-    set_attenuation::<super::core::AudioSource3DDomain>(entity, min_distance, max_distance, mode, curve)
+    acacia_scripting_core::abi::guard(|| {
+        // SAFETY: the caller passes `curve_ptr` as `curve_len` readable points,
+        // or a zero length, as this export's contract states.
+        let curve = match unsafe { crate::device::attenuation::curve(curve_ptr, curve_len) } {
+            Ok(curve) => curve,
+            Err(status) => return status,
+        };
+        set_attenuation::<super::core::AudioSource3DDomain>(entity, min_distance, max_distance, mode, curve)
+    })
 }

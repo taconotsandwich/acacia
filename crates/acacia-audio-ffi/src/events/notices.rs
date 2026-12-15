@@ -13,16 +13,18 @@ mod device_change_tests;
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_event_get_marker_name(id: u32, marker: u32, out: *mut u8, capacity: i32) -> i32 {
-    event::read(|events| {
-        let marker = events
-            .marker(AudioEventId(id), marker)
-            .ok_or_else(|| AudioError::InvalidEvent("unknown marker".into()))?;
-        // SAFETY: the caller passes `out` as null or writable for `capacity`
-        // bytes, as this export's contract states.
-        let out = unsafe { abi::query_out_slice(out, capacity) };
-        Ok(value::copy_text(&marker.name, out))
+    acacia_scripting_core::abi::guard(|| {
+        event::read(|events| {
+            let marker = events
+                .marker(AudioEventId(id), marker)
+                .ok_or_else(|| AudioError::InvalidEvent("unknown marker".into()))?;
+            // SAFETY: the caller passes `out` as null or writable for `capacity`
+            // bytes, as this export's contract states.
+            let out = unsafe { abi::query_out_slice(out, capacity) };
+            Ok(value::copy_text(&marker.name, out))
+        })
+        .unwrap_or(-1)
     })
-    .unwrap_or(-1)
 }
 
 #[cfg(test)]

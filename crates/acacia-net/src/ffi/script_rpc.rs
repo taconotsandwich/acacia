@@ -37,89 +37,94 @@ pub unsafe extern "C" fn acacia_net_script_rpc_send(
     payload: *const u8,
     length: i32,
 ) -> u32 {
-    if request.is_null() {
-        return bad_arg("request", ArgError::Null { len: None });
-    }
-    // SAFETY: C# passes `request` as one `ScriptRpcRequest` record; it is read
-    // unaligned, so it need not be aligned.
-    let FfiScriptRpcRequest {
-        entity,
-        script_type,
-        attachment,
-        method,
-        recipient,
-        target,
-    } = unsafe { request.read_unaligned() };
-    let length = match length.to_usize() {
-        Ok(length) => length,
-        Err(err) => return bad_arg("length", err),
-    };
-    if length > MAX_SCRIPT_RPC_PAYLOAD_BYTES || attachment == 0 {
-        return invalid("invalid script RPC arguments");
-    }
-    // SAFETY: C# passes `payload` as an argument byte array of `length` bytes
-    // that stays unmutated during the call.
-    let bytes = match unsafe { abi::slice(payload, length) } {
-        Ok(bytes) => bytes.to_vec(),
-        Err(err) => return bad_arg("payload", err),
-    };
-    let target = match (target, recipient) {
-        (255, 0) => None,
-        (0, 0) => Some(RpcTarget::All),
-        (1, 0) => Some(RpcTarget::Owner),
-        (2, 0) => Some(RpcTarget::Others),
-        (3, peer) => Some(RpcTarget::Single(ConnectionId(peer))),
-        (4, 0) => Some(RpcTarget::Observers),
-        _ => return invalid("invalid script RPC target"),
-    };
-    let entity = FfiEntity(entity).into();
-    let prepared = read_world(|world| {
-        let descriptor = world
-            .get_resource::<ScriptRpcInbox>()
-            .and_then(|inbox| inbox.method(method))
-            .ok_or(ScriptRpcError::UnknownMethod)?;
-        if descriptor.script_type != script_type
-            || world.get_resource::<ManagedScriptStore>().and_then(|store| {
-                store
-                    .get(entity, ScriptTypeId(script_type))
-                    .map(|entry| entry.slot().gc_handle != 0 && entry.attachment_identity() == attachment)
-            }) != Some(true)
-        {
-            return Err(ScriptRpcError::UnknownEntity);
-        }
-        let generation = crate::rpc::admission::preflight(world, entity, method, target)?;
-        Ok(ScriptRpcRequest {
-            permit: None,
-            entity,
-            method,
-            target,
-            payload: bytes,
-            generation,
-            managed_attachment: Some((ScriptTypeId(script_type), attachment)),
-            #[cfg(feature = "native-script-replication")]
-            native_attachment: None,
-        })
-    });
-    let request = match prepared {
-        Some(Ok(request)) => request,
-        Some(Err(error)) => return rpc_error(error),
-        None => return unavailable(),
-    };
-    let result = if is_deferred() {
-        read_world(|world| {
-            world
-                .get_resource::<NetworkScriptCommands>()
-                .ok_or(ScriptRpcError::CommandsUnavailable)?
-                .send_rpc(request)
-        })
-    } else {
-        write_world(|world| request.apply(world))
-    };
-    match result {
-        Some(Ok(())) => StatusCode::Ok as u32,
-        Some(Err(error)) => rpc_error(error),
-        None => unavailable(),
-    }
+    acacia_scripting_core::abi::guard_or(
+        || acacia_scripting_core::StatusCode::InternalError as u32,
+        || {
+            if request.is_null() {
+                return bad_arg("request", ArgError::Null { len: None });
+            }
+            // SAFETY: C# passes `request` as one `ScriptRpcRequest` record; it is read
+            // unaligned, so it need not be aligned.
+            let FfiScriptRpcRequest {
+                entity,
+                script_type,
+                attachment,
+                method,
+                recipient,
+                target,
+            } = unsafe { request.read_unaligned() };
+            let length = match length.to_usize() {
+                Ok(length) => length,
+                Err(err) => return bad_arg("length", err),
+            };
+            if length > MAX_SCRIPT_RPC_PAYLOAD_BYTES || attachment == 0 {
+                return invalid("invalid script RPC arguments");
+            }
+            // SAFETY: C# passes `payload` as an argument byte array of `length` bytes
+            // that stays unmutated during the call.
+            let bytes = match unsafe { abi::slice(payload, length) } {
+                Ok(bytes) => bytes.to_vec(),
+                Err(err) => return bad_arg("payload", err),
+            };
+            let target = match (target, recipient) {
+                (255, 0) => None,
+                (0, 0) => Some(RpcTarget::All),
+                (1, 0) => Some(RpcTarget::Owner),
+                (2, 0) => Some(RpcTarget::Others),
+                (3, peer) => Some(RpcTarget::Single(ConnectionId(peer))),
+                (4, 0) => Some(RpcTarget::Observers),
+                _ => return invalid("invalid script RPC target"),
+            };
+            let entity = FfiEntity(entity).into();
+            let prepared = read_world(|world| {
+                let descriptor = world
+                    .get_resource::<ScriptRpcInbox>()
+                    .and_then(|inbox| inbox.method(method))
+                    .ok_or(ScriptRpcError::UnknownMethod)?;
+                if descriptor.script_type != script_type
+                    || world.get_resource::<ManagedScriptStore>().and_then(|store| {
+                        store
+                            .get(entity, ScriptTypeId(script_type))
+                            .map(|entry| entry.slot().gc_handle != 0 && entry.attachment_identity() == attachment)
+                    }) != Some(true)
+                {
+                    return Err(ScriptRpcError::UnknownEntity);
+                }
+                let generation = crate::rpc::admission::preflight(world, entity, method, target)?;
+                Ok(ScriptRpcRequest {
+                    permit: None,
+                    entity,
+                    method,
+                    target,
+                    payload: bytes,
+                    generation,
+                    managed_attachment: Some((ScriptTypeId(script_type), attachment)),
+                    #[cfg(feature = "native-script-replication")]
+                    native_attachment: None,
+                })
+            });
+            let request = match prepared {
+                Some(Ok(request)) => request,
+                Some(Err(error)) => return rpc_error(error),
+                None => return unavailable(),
+            };
+            let result = if is_deferred() {
+                read_world(|world| {
+                    world
+                        .get_resource::<NetworkScriptCommands>()
+                        .ok_or(ScriptRpcError::CommandsUnavailable)?
+                        .send_rpc(request)
+                })
+            } else {
+                write_world(|world| request.apply(world))
+            };
+            match result {
+                Some(Ok(())) => StatusCode::Ok as u32,
+                Some(Err(error)) => rpc_error(error),
+                None => unavailable(),
+            }
+        },
+    )
 }
 
 pub(crate) fn rpc_error(error: ScriptRpcError) -> u32 {

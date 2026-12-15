@@ -48,26 +48,28 @@ pub unsafe extern "C" fn acacia_nav2d_find_path(
     out_is_complete: Out<'_, u8>,
     out_total_length: Out<'_, f32>,
 ) -> i32 {
-    // SAFETY: C# passes `out_waypoints` as `out_capacity` writable waypoints, or null.
-    let out_waypoints = match unsafe { query_out_slice(out_waypoints, out_capacity) } {
-        Ok(out) => out,
-        Err(err) => {
-            report("out_waypoints", err);
-            return ERROR_INVALID_ARG;
+    acacia_scripting_core::abi::guard(|| {
+        // SAFETY: C# passes `out_waypoints` as `out_capacity` writable waypoints, or null.
+        let out_waypoints = match unsafe { query_out_slice(out_waypoints, out_capacity) } {
+            Ok(out) => out,
+            Err(err) => {
+                report("out_waypoints", err);
+                return ERROR_INVALID_ARG;
+            }
+        };
+        match query_world(|nav| nav.find_path(vec2_from_ffi(start), vec2_from_ffi(goal), agent_type_id)) {
+            Ok(path) => write_path_into_buffer(
+                &path,
+                out_waypoints,
+                out_capacity,
+                out_count,
+                out_is_complete,
+                out_total_length,
+                vec2_to_ffi,
+            ),
+            Err(status) => status,
         }
-    };
-    match query_world(|nav| nav.find_path(vec2_from_ffi(start), vec2_from_ffi(goal), agent_type_id)) {
-        Ok(path) => write_path_into_buffer(
-            &path,
-            out_waypoints,
-            out_capacity,
-            out_count,
-            out_is_complete,
-            out_total_length,
-            vec2_to_ffi,
-        ),
-        Err(status) => status,
-    }
+    })
 }
 
 /// Begin an async pathfind. Returns a non-zero handle, or 0 when the 2D world
@@ -75,17 +77,19 @@ pub unsafe extern "C" fn acacia_nav2d_find_path(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav2d_find_path_async(start: FfiVec2, goal: FfiVec2, agent_type_id: u32) -> u64 {
-    match query_world(|nav| nav.find_path_async(vec2_from_ffi(start), vec2_from_ffi(goal), agent_type_id)) {
-        Ok(handle) => ASYNC_PATHS.insert(handle),
-        Err(_) => 0,
-    }
+    acacia_scripting_core::abi::guard(|| {
+        match query_world(|nav| nav.find_path_async(vec2_from_ffi(start), vec2_from_ffi(goal), agent_type_id)) {
+            Ok(handle) => ASYNC_PATHS.insert(handle),
+            Err(_) => 0,
+        }
+    })
 }
 
 /// Whether the async handle has produced a result; false for invalid handles.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav2d_path_handle_is_complete(handle: u64) -> bool {
-    ASYNC_PATHS.is_complete(handle, PathHandle2D::is_complete)
+    acacia_scripting_core::abi::guard(|| ASYNC_PATHS.is_complete(handle, PathHandle2D::is_complete))
 }
 
 /// Copy the result of an async pathfind. Returns the number of waypoints
@@ -107,26 +111,30 @@ pub unsafe extern "C" fn acacia_nav2d_path_handle_try_take(
     out_is_complete: Out<'_, u8>,
     out_total_length: Out<'_, f32>,
 ) -> i32 {
-    // SAFETY: caller ensures `out_waypoints` addresses `out_capacity` writable slots, or is null.
-    unsafe {
-        ASYNC_PATHS.try_take(
-            handle,
-            out_waypoints,
-            out_capacity,
-            out_count,
-            out_is_complete,
-            out_total_length,
-            PathHandle2D::try_take,
-            vec2_to_ffi,
-        )
-    }
+    acacia_scripting_core::abi::guard(|| {
+        // SAFETY: caller ensures `out_waypoints` addresses `out_capacity` writable slots, or is null.
+        unsafe {
+            ASYNC_PATHS.try_take(
+                handle,
+                out_waypoints,
+                out_capacity,
+                out_count,
+                out_is_complete,
+                out_total_length,
+                PathHandle2D::try_take,
+                vec2_to_ffi,
+            )
+        }
+    })
 }
 
 /// Release an async path handle. No-op for unknown ids.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav2d_path_handle_destroy(handle: u64) {
-    ASYNC_PATHS.remove(handle);
+    acacia_scripting_core::abi::guard(|| {
+        ASYNC_PATHS.remove(handle);
+    })
 }
 
 /// Find the nearest navmesh point within `max_distance` of `world_pos`.
@@ -139,26 +147,28 @@ pub extern "C" fn acacia_nav2d_sample_position(
     agent_type_id: u32,
     out_hit: Out<'_, FfiNavMeshHit2D>,
 ) -> u8 {
-    if out_hit.is_null() {
-        report("out_hit", ArgError::Null { len: None });
-        return FFI_ERROR;
-    }
-    match sample_world_resource::<NavigationWorld2D, _>("NavigationWorld2D resource not found", |nav| {
-        nav.sample_position(vec2_from_ffi(world_pos), max_distance, agent_type_id)
-    }) {
-        Ok(Some(hit)) => {
-            out_hit.write(FfiNavMeshHit2D {
-                position: vec2_to_ffi(hit.position),
-                normal: vec2_to_ffi(hit.normal),
-                distance: hit.distance,
-                polygon_index: hit.polygon_index,
-                area: u32::from(hit.area),
-            });
-            FFI_TRUE
+    acacia_scripting_core::abi::guard(|| {
+        if out_hit.is_null() {
+            report("out_hit", ArgError::Null { len: None });
+            return FFI_ERROR;
         }
-        Ok(None) => FFI_FALSE,
-        Err(status) => status,
-    }
+        match sample_world_resource::<NavigationWorld2D, _>("NavigationWorld2D resource not found", |nav| {
+            nav.sample_position(vec2_from_ffi(world_pos), max_distance, agent_type_id)
+        }) {
+            Ok(Some(hit)) => {
+                out_hit.write(FfiNavMeshHit2D {
+                    position: vec2_to_ffi(hit.position),
+                    normal: vec2_to_ffi(hit.normal),
+                    distance: hit.distance,
+                    polygon_index: hit.polygon_index,
+                    area: u32::from(hit.area),
+                });
+                FFI_TRUE
+            }
+            Ok(None) => FFI_FALSE,
+            Err(status) => status,
+        }
+    })
 }
 
 /// Trace a ray across the navmesh. Returns `FFI_TRUE` when the ray left the
@@ -172,34 +182,38 @@ pub extern "C" fn acacia_nav2d_raycast(
     agent_type_id: u32,
     out_hit: Out<'_, FfiNavMeshHit2D>,
 ) -> u8 {
-    if out_hit.is_null() {
-        report("out_hit", ArgError::Null { len: None });
-        return FFI_ERROR;
-    }
-    match sample_world_resource::<NavigationWorld2D, _>("NavigationWorld2D resource not found", |nav| {
-        nav.raycast(vec2_from_ffi(start), vec2_from_ffi(end), agent_type_id)
-    }) {
-        Ok(Some(result)) => {
-            out_hit.write(FfiNavMeshHit2D {
-                position: vec2_to_ffi(result.position),
-                normal: vec2_to_ffi(result.normal),
-                distance: result.distance,
-                polygon_index: u32::MAX,
-                area: 0,
-            });
-            ffi_bool(!result.hit)
+    acacia_scripting_core::abi::guard(|| {
+        if out_hit.is_null() {
+            report("out_hit", ArgError::Null { len: None });
+            return FFI_ERROR;
         }
-        Ok(None) => FFI_FALSE,
-        Err(status) => status,
-    }
+        match sample_world_resource::<NavigationWorld2D, _>("NavigationWorld2D resource not found", |nav| {
+            nav.raycast(vec2_from_ffi(start), vec2_from_ffi(end), agent_type_id)
+        }) {
+            Ok(Some(result)) => {
+                out_hit.write(FfiNavMeshHit2D {
+                    position: vec2_to_ffi(result.position),
+                    normal: vec2_to_ffi(result.normal),
+                    distance: result.distance,
+                    polygon_index: u32::MAX,
+                    area: 0,
+                });
+                ffi_bool(!result.hit)
+            }
+            Ok(None) => FFI_FALSE,
+            Err(status) => status,
+        }
+    })
 }
 
 /// Whether `goal` is reachable from `start` for the agent type.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_nav2d_is_reachable(start: FfiVec2, goal: FfiVec2, agent_type_id: u32) -> u8 {
-    sample_world_resource::<NavigationWorld2D, _>("NavigationWorld2D resource not found", |nav| {
-        nav.is_reachable(vec2_from_ffi(start), vec2_from_ffi(goal), agent_type_id)
+    acacia_scripting_core::abi::guard(|| {
+        sample_world_resource::<NavigationWorld2D, _>("NavigationWorld2D resource not found", |nav| {
+            nav.is_reachable(vec2_from_ffi(start), vec2_from_ffi(goal), agent_type_id)
+        })
+        .map_or_else(|status| status, ffi_bool)
     })
-    .map_or_else(|status| status, ffi_bool)
 }

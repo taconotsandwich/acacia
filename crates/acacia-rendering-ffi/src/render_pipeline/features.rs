@@ -11,7 +11,9 @@ use acacia_scripting_core::{StatusCode, report};
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_render_pipeline_get_feature_count() -> i32 {
-    with_world(|world| world.resource::<RenderPipeline>().feature_count() as i32).unwrap_or(0)
+    acacia_scripting_core::abi::guard(|| {
+        with_world(|world| world.resource::<RenderPipeline>().feature_count() as i32).unwrap_or(0)
+    })
 }
 
 /// Copy the text `text` picks from the feature at `index` whole into `out`:
@@ -45,15 +47,17 @@ fn copy_feature_text(index: i32, out: &mut [MaybeUninit<u8>], text: fn(&FeatureI
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_render_pipeline_get_feature_id(index: i32, out_buf: *mut u8, buf_len: i32) -> i32 {
-    // SAFETY: C# passes `out_buf` as `buf_len` writable bytes, or null to query the size.
-    let out = match unsafe { query_out_slice(out_buf, buf_len) } {
-        Ok(out) => out,
-        Err(err) => {
-            report("out_buf", err);
-            return 0;
-        }
-    };
-    copy_feature_text(index, out, |info| info.id)
+    acacia_scripting_core::abi::guard(|| {
+        // SAFETY: C# passes `out_buf` as `buf_len` writable bytes, or null to query the size.
+        let out = match unsafe { query_out_slice(out_buf, buf_len) } {
+            Ok(out) => out,
+            Err(err) => {
+                report("out_buf", err);
+                return 0;
+            }
+        };
+        copy_feature_text(index, out, |info| info.id)
+    })
 }
 
 /// Read the feature display name at `index` into a caller-provided buffer.
@@ -66,31 +70,35 @@ pub unsafe extern "C" fn acacia_render_pipeline_get_feature_id(index: i32, out_b
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_render_pipeline_get_feature_name(index: i32, out_buf: *mut u8, buf_len: i32) -> i32 {
-    // SAFETY: C# passes `out_buf` as `buf_len` writable bytes, or null to query the size.
-    let out = match unsafe { query_out_slice(out_buf, buf_len) } {
-        Ok(out) => out,
-        Err(err) => {
-            report("out_buf", err);
-            return 0;
-        }
-    };
-    copy_feature_text(index, out, |info| info.name.as_str())
+    acacia_scripting_core::abi::guard(|| {
+        // SAFETY: C# passes `out_buf` as `buf_len` writable bytes, or null to query the size.
+        let out = match unsafe { query_out_slice(out_buf, buf_len) } {
+            Ok(out) => out,
+            Err(err) => {
+                report("out_buf", err);
+                return 0;
+            }
+        };
+        copy_feature_text(index, out, |info| info.name.as_str())
+    })
 }
 
 /// Get whether the feature at `index` is enabled (1) or disabled (0).
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_render_pipeline_get_feature_enabled(index: i32) -> u8 {
-    with_world(|world| {
-        let pipeline = world.resource::<RenderPipeline>();
-        let info = pipeline.feature_info();
-        let idx = index as usize;
-        if idx >= info.len() {
-            return 0;
-        }
-        if info[idx].enabled { 1 } else { 0 }
+    acacia_scripting_core::abi::guard(|| {
+        with_world(|world| {
+            let pipeline = world.resource::<RenderPipeline>();
+            let info = pipeline.feature_info();
+            let idx = index as usize;
+            if idx >= info.len() {
+                return 0;
+            }
+            if info[idx].enabled { 1 } else { 0 }
+        })
+        .unwrap_or(0)
     })
-    .unwrap_or(0)
 }
 
 /// Set a feature's enabled state by its stable ID string.
@@ -105,36 +113,38 @@ pub unsafe extern "C" fn acacia_render_pipeline_set_feature_enabled(
     id_len: i32,
     enabled: u8,
 ) -> StatusCode {
-    // SAFETY: C# passes `id_ptr` as `id_len` readable UTF-8 bytes.
-    let id_str = match unsafe { utf8(id_ptr, id_len) } {
-        Ok(id) => id,
-        Err(err) => return report("id_ptr", err),
-    };
-    let enabled = match enabled {
-        0 => false,
-        1 => true,
-        _ => {
-            set_last_error("enabled must be 0 or 1");
-            return StatusCode::InvalidArgument;
+    acacia_scripting_core::abi::guard(|| {
+        // SAFETY: C# passes `id_ptr` as `id_len` readable UTF-8 bytes.
+        let id_str = match unsafe { utf8(id_ptr, id_len) } {
+            Ok(id) => id,
+            Err(err) => return report("id_ptr", err),
+        };
+        let enabled = match enabled {
+            0 => false,
+            1 => true,
+            _ => {
+                set_last_error("enabled must be 0 or 1");
+                return StatusCode::InvalidArgument;
+            }
+        };
+        match with_world_mut(|world| {
+            let changed = world
+                .resource_mut::<RenderPipeline>()
+                .set_feature_enabled(id_str, enabled);
+            if changed {
+                StatusCode::Ok
+            } else {
+                set_last_error(&format!("render feature \"{id_str}\" was not found"));
+                StatusCode::InvalidArgument
+            }
+        }) {
+            Some(status) => status,
+            None => {
+                set_last_error("no world pointer set");
+                StatusCode::InternalError
+            }
         }
-    };
-    match with_world_mut(|world| {
-        let changed = world
-            .resource_mut::<RenderPipeline>()
-            .set_feature_enabled(id_str, enabled);
-        if changed {
-            StatusCode::Ok
-        } else {
-            set_last_error(&format!("render feature \"{id_str}\" was not found"));
-            StatusCode::InvalidArgument
-        }
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
+    })
 }
 
 #[cfg(test)]

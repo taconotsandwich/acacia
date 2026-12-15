@@ -25,11 +25,13 @@ pub extern "C" fn acacia_tilemap2d_get_cell_bounds(
     out_width: Out<'_, i32>,
     out_height: Out<'_, i32>,
 ) -> StatusCode {
-    let out = match BoundsOut::new(out_x, out_y, out_width, out_height) {
-        Ok(out) => out,
-        Err(status) => return status,
-    };
-    with_tilemap(entity, |_, _, tilemap| out.write(tilemap.cell_bounds()))
+    acacia_scripting_core::abi::guard(|| {
+        let out = match BoundsOut::new(out_x, out_y, out_width, out_height) {
+            Ok(out) => out,
+            Err(status) => return status,
+        };
+        with_tilemap(entity, |_, _, tilemap| out.write(tilemap.cell_bounds()))
+    })
 }
 
 /// Resize the cell bounds to `(x, y, width, height)`, keeping the tiles
@@ -44,11 +46,13 @@ pub extern "C" fn acacia_tilemap2d_resize_bounds(
     width: i32,
     height: i32,
 ) -> StatusCode {
-    let Some(bounds) = RectInt::try_new(IVec2::new(x, y), IVec2::new(width, height)) else {
-        set_last_error(&format!("bounds ({x}, {y}, {width}, {height}) are not representable"));
-        return StatusCode::InvalidArgument;
-    };
-    edit_bounds(entity, move |tilemap| tilemap.resize_bounds(bounds))
+    acacia_scripting_core::abi::guard(|| {
+        let Some(bounds) = RectInt::try_new(IVec2::new(x, y), IVec2::new(width, height)) else {
+            set_last_error(&format!("bounds ({x}, {y}, {width}, {height}) are not representable"));
+            return StatusCode::InvalidArgument;
+        };
+        edit_bounds(entity, move |tilemap| tilemap.resize_bounds(bounds))
+    })
 }
 
 /// Shrink the cell bounds to the cells that hold a tile, or to empty bounds
@@ -58,7 +62,7 @@ pub extern "C" fn acacia_tilemap2d_resize_bounds(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_tilemap2d_compress_bounds(entity: FfiEntity) -> StatusCode {
-    edit_bounds(entity, Tilemap2D::compress_bounds)
+    acacia_scripting_core::abi::guard(|| edit_bounds(entity, Tilemap2D::compress_bounds))
 }
 
 /// Apply a bounds edit to the entity's `Tilemap2D` now, or queue it during
@@ -106,15 +110,17 @@ where
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_tilemap2d_get_projection(entity: FfiEntity, out_projection: Out<'_, u8>) -> StatusCode {
-    if out_projection.is_null() {
-        return report("out_projection", ArgError::Null { len: None });
-    }
-    with_tilemap(entity, |_, _, tilemap| {
-        out_projection.write(match tilemap.projection() {
-            Projection::Orthogonal => 0,
-            Projection::Isometric => 1,
-        });
-        StatusCode::Ok
+    acacia_scripting_core::abi::guard(|| {
+        if out_projection.is_null() {
+            return report("out_projection", ArgError::Null { len: None });
+        }
+        with_tilemap(entity, |_, _, tilemap| {
+            out_projection.write(match tilemap.projection() {
+                Projection::Orthogonal => 0,
+                Projection::Isometric => 1,
+            });
+            StatusCode::Ok
+        })
     })
 }
 
@@ -124,12 +130,14 @@ pub extern "C" fn acacia_tilemap2d_get_projection(entity: FfiEntity, out_project
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_tilemap2d_get_tile(entity: FfiEntity, x: i32, y: i32, out_tile: Out<'_, i32>) -> StatusCode {
-    if out_tile.is_null() {
-        return report("out_tile", ArgError::Null { len: None });
-    }
-    with_tilemap(entity, |_, e, tilemap| {
-        out_tile.write(tile_id_out(observed_tile(e, tilemap, IVec2::new(x, y))));
-        StatusCode::Ok
+    acacia_scripting_core::abi::guard(|| {
+        if out_tile.is_null() {
+            return report("out_tile", ArgError::Null { len: None });
+        }
+        with_tilemap(entity, |_, e, tilemap| {
+            out_tile.write(tile_id_out(observed_tile(e, tilemap, IVec2::new(x, y))));
+            StatusCode::Ok
+        })
     })
 }
 
@@ -140,72 +148,74 @@ pub extern "C" fn acacia_tilemap2d_get_tile(entity: FfiEntity, x: i32, y: i32, o
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_tilemap2d_set_tile(entity: FfiEntity, x: i32, y: i32, tile_id: i32) -> StatusCode {
-    // Validate against a read-only view first so the deferred path rejects
-    // bad writes at call time instead of dropping them at flush time.
-    let validated = with_world(|world| {
-        let e = acacia_core::Entity::from(entity);
-        if !world.is_alive(e) {
-            set_last_error("entity is not alive");
-            return Err(StatusCode::EntityDead);
-        }
-        let Some(tilemap) = world.get_component::<Tilemap2D>(e) else {
-            set_last_error("entity has no Tilemap2D");
-            return Err(StatusCode::ComponentNotFound);
-        };
-        let cell = IVec2::new(x, y);
-        let tile = if tile_id == -1 {
-            TileCell2D::EMPTY
-        } else {
-            let tileset = loaded_tileset(world, &tilemap)?;
-            TileCell2D::new(checked_tile_id(&tileset, tile_id)?)
-        };
-        // Growth that overflows is refused now; a deferred write that fails
-        // at flush (bounds moved meanwhile, or no memory) is dropped.
-        let bounds = tilemap.cell_bounds();
-        if !tile.is_empty() && bounds.encapsulate(cell).is_none() {
-            return Err(bounds_error_status(TilemapBoundsError2D::Overflow { bounds, cell }));
-        }
-        Ok((cell, tile))
-    });
-    let (cell, tile) = match validated {
-        Some(Ok(write)) => write,
-        Some(Err(status)) => return status,
-        None => {
-            set_last_error("no world pointer set");
-            return StatusCode::InternalError;
-        }
-    };
-
-    if is_deferred() {
-        let e = acacia_core::Entity::from(entity);
-        overlay_record_tilemap_tile(e, cell.x, cell.y, tile.tile_id());
-        push_world_command(move |world| {
-            if world.is_alive(e)
-                && let Some(tilemap) = world.get_component_mut::<Tilemap2D>(e)
-            {
-                let _ = tilemap.set_tile(cell, tile);
+    acacia_scripting_core::abi::guard(|| {
+        // Validate against a read-only view first so the deferred path rejects
+        // bad writes at call time instead of dropping them at flush time.
+        let validated = with_world(|world| {
+            let e = acacia_core::Entity::from(entity);
+            if !world.is_alive(e) {
+                set_last_error("entity is not alive");
+                return Err(StatusCode::EntityDead);
             }
+            let Some(tilemap) = world.get_component::<Tilemap2D>(e) else {
+                set_last_error("entity has no Tilemap2D");
+                return Err(StatusCode::ComponentNotFound);
+            };
+            let cell = IVec2::new(x, y);
+            let tile = if tile_id == -1 {
+                TileCell2D::EMPTY
+            } else {
+                let tileset = loaded_tileset(world, &tilemap)?;
+                TileCell2D::new(checked_tile_id(&tileset, tile_id)?)
+            };
+            // Growth that overflows is refused now; a deferred write that fails
+            // at flush (bounds moved meanwhile, or no memory) is dropped.
+            let bounds = tilemap.cell_bounds();
+            if !tile.is_empty() && bounds.encapsulate(cell).is_none() {
+                return Err(bounds_error_status(TilemapBoundsError2D::Overflow { bounds, cell }));
+            }
+            Ok((cell, tile))
         });
-        return StatusCode::Ok;
-    }
-
-    match with_world_mut(|world| {
-        let e = acacia_core::Entity::from(entity);
-        let Some(tilemap) = world.get_component_mut::<Tilemap2D>(e) else {
-            set_last_error("entity has no Tilemap2D");
-            return StatusCode::ComponentNotFound;
+        let (cell, tile) = match validated {
+            Some(Ok(write)) => write,
+            Some(Err(status)) => return status,
+            None => {
+                set_last_error("no world pointer set");
+                return StatusCode::InternalError;
+            }
         };
-        match tilemap.set_tile(cell, tile) {
-            Ok(()) => StatusCode::Ok,
-            Err(err) => bounds_error_status(err),
+
+        if is_deferred() {
+            let e = acacia_core::Entity::from(entity);
+            overlay_record_tilemap_tile(e, cell.x, cell.y, tile.tile_id());
+            push_world_command(move |world| {
+                if world.is_alive(e)
+                    && let Some(tilemap) = world.get_component_mut::<Tilemap2D>(e)
+                {
+                    let _ = tilemap.set_tile(cell, tile);
+                }
+            });
+            return StatusCode::Ok;
         }
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
+
+        match with_world_mut(|world| {
+            let e = acacia_core::Entity::from(entity);
+            let Some(tilemap) = world.get_component_mut::<Tilemap2D>(e) else {
+                set_last_error("entity has no Tilemap2D");
+                return StatusCode::ComponentNotFound;
+            };
+            match tilemap.set_tile(cell, tile) {
+                Ok(()) => StatusCode::Ok,
+                Err(err) => bounds_error_status(err),
+            }
+        }) {
+            Some(status) => status,
+            None => {
+                set_last_error("no world pointer set");
+                StatusCode::InternalError
+            }
         }
-    }
+    })
 }
 
 /// Whether the cell holds a tile whose tileset definition carries a collision
@@ -218,21 +228,23 @@ pub extern "C" fn acacia_tilemap2d_cell_has_collision(
     y: i32,
     out_has_collision: Out<'_, u8>,
 ) -> StatusCode {
-    if out_has_collision.is_null() {
-        return report("out_has_collision", ArgError::Null { len: None });
-    }
-    with_tilemap(entity, |world, e, tilemap| {
-        let tileset = match loaded_tileset(world, tilemap) {
-            Ok(tileset) => tileset,
-            Err(status) => return status,
-        };
-        let has = observed_tile(e, tilemap, IVec2::new(x, y))
-            .tile_id()
-            .and_then(|id| usize::try_from(id).ok())
-            .and_then(|id| tileset.tiles.get(id))
-            .is_some_and(|def| def.collision.is_some());
-        out_has_collision.write(u8::from(has));
-        StatusCode::Ok
+    acacia_scripting_core::abi::guard(|| {
+        if out_has_collision.is_null() {
+            return report("out_has_collision", ArgError::Null { len: None });
+        }
+        with_tilemap(entity, |world, e, tilemap| {
+            let tileset = match loaded_tileset(world, tilemap) {
+                Ok(tileset) => tileset,
+                Err(status) => return status,
+            };
+            let has = observed_tile(e, tilemap, IVec2::new(x, y))
+                .tile_id()
+                .and_then(|id| usize::try_from(id).ok())
+                .and_then(|id| tileset.tiles.get(id))
+                .is_some_and(|def| def.collision.is_some());
+            out_has_collision.write(u8::from(has));
+            StatusCode::Ok
+        })
     })
 }
 
@@ -244,21 +256,23 @@ pub extern "C" fn acacia_tilemap2d_tile_has_collision(
     tile_id: i32,
     out_has_collision: Out<'_, u8>,
 ) -> StatusCode {
-    if out_has_collision.is_null() {
-        return report("out_has_collision", ArgError::Null { len: None });
-    }
-    with_tilemap(entity, |world, _, tilemap| {
-        let tileset = match loaded_tileset(world, tilemap) {
-            Ok(tileset) => tileset,
-            Err(status) => return status,
-        };
-        let id = match checked_tile_id(&tileset, tile_id) {
-            Ok(id) => id,
-            Err(status) => return status,
-        };
-        let has = tileset.tiles[id as usize].collision.is_some();
-        out_has_collision.write(u8::from(has));
-        StatusCode::Ok
+    acacia_scripting_core::abi::guard(|| {
+        if out_has_collision.is_null() {
+            return report("out_has_collision", ArgError::Null { len: None });
+        }
+        with_tilemap(entity, |world, _, tilemap| {
+            let tileset = match loaded_tileset(world, tilemap) {
+                Ok(tileset) => tileset,
+                Err(status) => return status,
+            };
+            let id = match checked_tile_id(&tileset, tile_id) {
+                Ok(id) => id,
+                Err(status) => return status,
+            };
+            let has = tileset.tiles[id as usize].collision.is_some();
+            out_has_collision.write(u8::from(has));
+            StatusCode::Ok
+        })
     })
 }
 
@@ -270,24 +284,26 @@ pub extern "C" fn acacia_tilemap2d_cell_has_navigation(
     y: i32,
     out_has_navigation: Out<'_, u8>,
 ) -> StatusCode {
-    if out_has_navigation.is_null() {
-        return report("out_has_navigation", ArgError::Null { len: None });
-    }
-    with_tilemap(entity, |world, e, tilemap| {
-        let tileset = match loaded_tileset(world, tilemap) {
-            Ok(tileset) => tileset,
-            Err(status) => return status,
-        };
-        let cell = IVec2::new(x, y);
-        let has = if is_deferred() {
-            observed_tile(e, tilemap, cell)
-                .tile_id()
-                .is_some_and(|id| tilemap.tile_has_navigation(id, &tileset))
-        } else {
-            tilemap.cell_has_navigation(cell, &tileset)
-        };
-        out_has_navigation.write(u8::from(has));
-        StatusCode::Ok
+    acacia_scripting_core::abi::guard(|| {
+        if out_has_navigation.is_null() {
+            return report("out_has_navigation", ArgError::Null { len: None });
+        }
+        with_tilemap(entity, |world, e, tilemap| {
+            let tileset = match loaded_tileset(world, tilemap) {
+                Ok(tileset) => tileset,
+                Err(status) => return status,
+            };
+            let cell = IVec2::new(x, y);
+            let has = if is_deferred() {
+                observed_tile(e, tilemap, cell)
+                    .tile_id()
+                    .is_some_and(|id| tilemap.tile_has_navigation(id, &tileset))
+            } else {
+                tilemap.cell_has_navigation(cell, &tileset)
+            };
+            out_has_navigation.write(u8::from(has));
+            StatusCode::Ok
+        })
     })
 }
 
@@ -298,19 +314,21 @@ pub extern "C" fn acacia_tilemap2d_tile_has_navigation(
     tile_id: i32,
     out_has_navigation: Out<'_, u8>,
 ) -> StatusCode {
-    if out_has_navigation.is_null() {
-        return report("out_has_navigation", ArgError::Null { len: None });
-    }
-    with_tilemap(entity, |world, _, tilemap| {
-        let tileset = match loaded_tileset(world, tilemap) {
-            Ok(tileset) => tileset,
-            Err(status) => return status,
-        };
-        let id = match checked_tile_id(&tileset, tile_id) {
-            Ok(id) => id,
-            Err(status) => return status,
-        };
-        out_has_navigation.write(u8::from(tilemap.tile_has_navigation(id, &tileset)));
-        StatusCode::Ok
+    acacia_scripting_core::abi::guard(|| {
+        if out_has_navigation.is_null() {
+            return report("out_has_navigation", ArgError::Null { len: None });
+        }
+        with_tilemap(entity, |world, _, tilemap| {
+            let tileset = match loaded_tileset(world, tilemap) {
+                Ok(tileset) => tileset,
+                Err(status) => return status,
+            };
+            let id = match checked_tile_id(&tileset, tile_id) {
+                Ok(id) => id,
+                Err(status) => return status,
+            };
+            out_has_navigation.write(u8::from(tilemap.tile_has_navigation(id, &tileset)));
+            StatusCode::Ok
+        })
     })
 }

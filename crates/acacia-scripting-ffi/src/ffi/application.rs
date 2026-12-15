@@ -97,20 +97,24 @@ pub fn install_editor_play_native_payload_paths(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_application_quit(exit_code: i32) -> StatusCode {
-    match access::read_resource::<AppExit, _>(|exit| exit.request_with_code(exit_code)) {
-        Ok(()) => StatusCode::Ok,
-        Err(status) => {
-            set_last_error("application exit resource is unavailable");
-            status
+    acacia_scripting_core::abi::guard(|| {
+        match access::read_resource::<AppExit, _>(|exit| exit.request_with_code(exit_code)) {
+            Ok(()) => StatusCode::Ok,
+            Err(status) => {
+                set_last_error("application exit resource is unavailable");
+                status
+            }
         }
-    }
+    })
 }
 
 /// Whether the bound native world has requested application exit.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_application_is_exited() -> bool {
-    access::read_resource::<AppExit, _>(|exit| exit.exit_code().is_some()).unwrap_or(false)
+    acacia_scripting_core::abi::guard(|| {
+        access::read_resource::<AppExit, _>(|exit| exit.exit_code().is_some()).unwrap_or(false)
+    })
 }
 
 const FFI_ERROR_ENUM: u8 = u8::MAX;
@@ -118,57 +122,65 @@ const FFI_ERROR_ENUM: u8 = u8::MAX;
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_application_get_frame_update_mode() -> u8 {
-    access::read_resource::<FrameDemand, _>(|demand| demand.update_mode() as u8).unwrap_or_else(|_| {
-        set_last_error("application frame demand resource is unavailable");
-        FFI_ERROR_ENUM
+    acacia_scripting_core::abi::guard(|| {
+        access::read_resource::<FrameDemand, _>(|demand| demand.update_mode() as u8).unwrap_or_else(|_| {
+            set_last_error("application frame demand resource is unavailable");
+            FFI_ERROR_ENUM
+        })
     })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_application_set_frame_update_mode(mode: u8) -> StatusCode {
-    let Some(mode) = FrameUpdateMode::from_u8(mode) else {
-        set_last_error("frame update mode must be 0 or 1");
-        return StatusCode::InvalidArgument;
-    };
-    frame_demand_status(|demand| demand.set_update_mode(mode))
+    acacia_scripting_core::abi::guard(|| {
+        let Some(mode) = FrameUpdateMode::from_u8(mode) else {
+            set_last_error("frame update mode must be 0 or 1");
+            return StatusCode::InvalidArgument;
+        };
+        frame_demand_status(|demand| demand.set_update_mode(mode))
+    })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_application_get_frame_render_mode() -> u8 {
-    access::read_resource::<FrameDemand, _>(|demand| demand.render_mode() as u8).unwrap_or_else(|_| {
-        set_last_error("application frame demand resource is unavailable");
-        FFI_ERROR_ENUM
+    acacia_scripting_core::abi::guard(|| {
+        access::read_resource::<FrameDemand, _>(|demand| demand.render_mode() as u8).unwrap_or_else(|_| {
+            set_last_error("application frame demand resource is unavailable");
+            FFI_ERROR_ENUM
+        })
     })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_application_set_frame_render_mode(mode: u8) -> StatusCode {
-    let Some(mode) = FrameRenderMode::from_u8(mode) else {
-        set_last_error("frame render mode must be 0 or 1");
-        return StatusCode::InvalidArgument;
-    };
-    frame_demand_status(|demand| demand.set_render_mode(mode))
+    acacia_scripting_core::abi::guard(|| {
+        let Some(mode) = FrameRenderMode::from_u8(mode) else {
+            set_last_error("frame render mode must be 0 or 1");
+            return StatusCode::InvalidArgument;
+        };
+        frame_demand_status(|demand| demand.set_render_mode(mode))
+    })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_application_request_update() -> StatusCode {
-    frame_demand_status(FrameDemand::request_update)
+    acacia_scripting_core::abi::guard(|| frame_demand_status(FrameDemand::request_update))
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_application_request_render() -> StatusCode {
-    frame_demand_status(FrameDemand::request_render)
+    acacia_scripting_core::abi::guard(|| frame_demand_status(FrameDemand::request_render))
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_application_request_frame() -> StatusCode {
-    frame_demand_status(FrameDemand::request_frame)
+    acacia_scripting_core::abi::guard(|| frame_demand_status(FrameDemand::request_frame))
 }
 
 fn frame_demand_status(request: impl FnOnce(&FrameDemand)) -> StatusCode {
@@ -192,16 +204,18 @@ fn frame_demand_status(request: impl FnOnce(&FrameDemand)) -> StatusCode {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_application_native_library_directory(out_buf: *mut u8, out_capacity: i32) -> i32 {
-    // SAFETY: C# passes `out_buf` as `out_capacity` writable bytes, or null to query the length.
-    let out = match unsafe { query_out_slice(out_buf, out_capacity) } {
-        Ok(out) => out,
-        Err(err) => {
-            report("out_buf", err);
-            Default::default()
-        }
-    };
-    let paths = active_native_payload_paths();
-    write_path(paths.as_ref().map(|paths| paths.library_directory.as_path()), out)
+    acacia_scripting_core::abi::guard(|| {
+        // SAFETY: C# passes `out_buf` as `out_capacity` writable bytes, or null to query the length.
+        let out = match unsafe { query_out_slice(out_buf, out_capacity) } {
+            Ok(out) => out,
+            Err(err) => {
+                report("out_buf", err);
+                Default::default()
+            }
+        };
+        let paths = active_native_payload_paths();
+        write_path(paths.as_ref().map(|paths| paths.library_directory.as_path()), out)
+    })
 }
 
 /// Return the native-resource directory as UTF-8.
@@ -215,16 +229,18 @@ pub unsafe extern "C" fn acacia_application_native_library_directory(out_buf: *m
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_application_native_resource_directory(out_buf: *mut u8, out_capacity: i32) -> i32 {
-    // SAFETY: C# passes `out_buf` as `out_capacity` writable bytes, or null to query the length.
-    let out = match unsafe { query_out_slice(out_buf, out_capacity) } {
-        Ok(out) => out,
-        Err(err) => {
-            report("out_buf", err);
-            Default::default()
-        }
-    };
-    let paths = active_native_payload_paths();
-    write_path(paths.as_ref().map(|paths| paths.resource_directory.as_path()), out)
+    acacia_scripting_core::abi::guard(|| {
+        // SAFETY: C# passes `out_buf` as `out_capacity` writable bytes, or null to query the length.
+        let out = match unsafe { query_out_slice(out_buf, out_capacity) } {
+            Ok(out) => out,
+            Err(err) => {
+                report("out_buf", err);
+                Default::default()
+            }
+        };
+        let paths = active_native_payload_paths();
+        write_path(paths.as_ref().map(|paths| paths.resource_directory.as_path()), out)
+    })
 }
 
 fn store_native_payload_paths(paths: Option<ApplicationNativePayloadPaths>) {

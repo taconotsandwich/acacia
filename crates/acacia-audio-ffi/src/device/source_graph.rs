@@ -95,42 +95,45 @@ pub unsafe extern "C" fn acacia_audio_source_graph_validate(
     out: *mut u8,
     capacity: u32,
 ) -> i32 {
-    // SAFETY: the caller passes `data` readable for `length` bytes, as this
-    // export's contract states.
-    let data = unsafe { abi::slice(data, length) };
-    // SAFETY: the caller passes `clips` readable for `clip_count` bindings,
-    // as this export's contract states.
-    let clips = unsafe { abi::slice(clips, clip_count) };
-    // SAFETY: the caller passes `out` as null or writable for `capacity`
-    // bytes, as this export's contract states.
-    let out = unsafe { abi::query_out_slice(out, capacity) };
-    let result = (|| {
-        let definition = decode(data.map_err(|err| report("data", err))?)?;
-        let bindings = clips.map_err(|err| report("clips", err))?;
-        let out = out.map_err(|err| report("out", err))?;
-        if sample_rate == 0 && !bindings.is_empty() {
-            return Err(value::invalid("topology validation does not accept clip bindings"));
-        }
-        let banks = banks();
-        let memory = banks.as_ref().map(AudioBanks::memory).unwrap_or_default();
-        // SAFETY: the caller passes each binding's key readable for its
-        // `key_length` bytes, as this export's contract states.
-        let assets = unsafe { clip_bindings(bindings, &memory) }?;
-        let processors = processors();
-        let lookup = processors
-            .as_ref()
-            .map(|processors| processors as &dyn acacia_audio_source_graph::DspLookup);
-        let layout = if sample_rate == 0 {
-            definition.validate(lookup)
-        } else {
-            definition.validate_assets(lookup, sample_rate, |key| resolve(&assets, banks.as_ref(), key))
-        }
-        .map_err(|error| value::invalid(&error.to_string()))?;
-        let layout = acacia_binary::to_value(&layout).map_err(|error| value::invalid(&error.to_string()))?;
-        let bytes = acacia_binary::binary_value::encode(&layout).map_err(|error| value::invalid(&error.to_string()))?;
-        copy_bytes(&bytes, out)
-    })();
-    result.unwrap_or(-1)
+    acacia_scripting_core::abi::guard(|| {
+        // SAFETY: the caller passes `data` readable for `length` bytes, as this
+        // export's contract states.
+        let data = unsafe { abi::slice(data, length) };
+        // SAFETY: the caller passes `clips` readable for `clip_count` bindings,
+        // as this export's contract states.
+        let clips = unsafe { abi::slice(clips, clip_count) };
+        // SAFETY: the caller passes `out` as null or writable for `capacity`
+        // bytes, as this export's contract states.
+        let out = unsafe { abi::query_out_slice(out, capacity) };
+        let result = (|| {
+            let definition = decode(data.map_err(|err| report("data", err))?)?;
+            let bindings = clips.map_err(|err| report("clips", err))?;
+            let out = out.map_err(|err| report("out", err))?;
+            if sample_rate == 0 && !bindings.is_empty() {
+                return Err(value::invalid("topology validation does not accept clip bindings"));
+            }
+            let banks = banks();
+            let memory = banks.as_ref().map(AudioBanks::memory).unwrap_or_default();
+            // SAFETY: the caller passes each binding's key readable for its
+            // `key_length` bytes, as this export's contract states.
+            let assets = unsafe { clip_bindings(bindings, &memory) }?;
+            let processors = processors();
+            let lookup = processors
+                .as_ref()
+                .map(|processors| processors as &dyn acacia_audio_source_graph::DspLookup);
+            let layout = if sample_rate == 0 {
+                definition.validate(lookup)
+            } else {
+                definition.validate_assets(lookup, sample_rate, |key| resolve(&assets, banks.as_ref(), key))
+            }
+            .map_err(|error| value::invalid(&error.to_string()))?;
+            let layout = acacia_binary::to_value(&layout).map_err(|error| value::invalid(&error.to_string()))?;
+            let bytes =
+                acacia_binary::binary_value::encode(&layout).map_err(|error| value::invalid(&error.to_string()))?;
+            copy_bytes(&bytes, out)
+        })();
+        result.unwrap_or(-1)
+    })
 }
 
 /// Publishes a graph definition asset; clip resolution happens before playback.
@@ -146,31 +149,33 @@ pub unsafe extern "C" fn acacia_audio_source_graph_create(
     out_id: IdOut<'_>,
     out_handle: Out<'_, u64>,
 ) -> StatusCode {
-    // SAFETY: the caller passes `data` readable for `length` bytes, as this
-    // export's contract states.
-    let data = match unsafe { abi::slice(data, length) } {
-        Ok(data) => data,
-        Err(err) => return report("data", err),
-    };
-    if out_id.is_null() {
-        return report("out_id", ArgError::Null { len: None });
-    }
-    if out_handle.is_null() {
-        return report("out_handle", ArgError::Null { len: None });
-    }
-    let definition = match decode(data) {
-        Ok(definition) => definition,
-        Err(error) => return error,
-    };
-    let id = AssetId::new();
-    let handle = Handle::new(id);
-    handle.set_loading();
-    if !handle.set_loaded(definition) {
-        return value::invalid("graph definition could not be published");
-    }
-    out_id.write(*id.uuid().as_bytes());
-    out_handle.write(alloc_asset_handle(UntypedHandle::from_typed(&handle)));
-    StatusCode::Ok
+    acacia_scripting_core::abi::guard(|| {
+        // SAFETY: the caller passes `data` readable for `length` bytes, as this
+        // export's contract states.
+        let data = match unsafe { abi::slice(data, length) } {
+            Ok(data) => data,
+            Err(err) => return report("data", err),
+        };
+        if out_id.is_null() {
+            return report("out_id", ArgError::Null { len: None });
+        }
+        if out_handle.is_null() {
+            return report("out_handle", ArgError::Null { len: None });
+        }
+        let definition = match decode(data) {
+            Ok(definition) => definition,
+            Err(error) => return error,
+        };
+        let id = AssetId::new();
+        let handle = Handle::new(id);
+        handle.set_loading();
+        if !handle.set_loaded(definition) {
+            return value::invalid("graph definition could not be published");
+        }
+        out_id.write(*id.uuid().as_bytes());
+        out_handle.write(alloc_asset_handle(UntypedHandle::from_typed(&handle)));
+        StatusCode::Ok
+    })
 }
 
 /// Returns required binary byte length or -1 on failure. No partial writes.
@@ -180,24 +185,26 @@ pub unsafe extern "C" fn acacia_audio_source_graph_create(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_audio_source_graph_read(handle: u64, out: *mut u8, capacity: u32) -> i32 {
-    // SAFETY: the caller passes `out` as null or writable for `capacity`
-    // bytes, as this export's contract states.
-    let out = match unsafe { abi::query_out_slice(out, capacity) } {
-        Ok(out) => out,
-        Err(err) => {
-            report("out", err);
+    acacia_scripting_core::abi::guard(|| {
+        // SAFETY: the caller passes `out` as null or writable for `capacity`
+        // bytes, as this export's contract states.
+        let out = match unsafe { abi::query_out_slice(out, capacity) } {
+            Ok(out) => out,
+            Err(err) => {
+                report("out", err);
+                return -1;
+            }
+        };
+        let Some(graph) = loaded_asset::<SourceGraphDefinition>(handle) else {
+            value::invalid("handle is not a loaded source graph");
             return -1;
-        }
-    };
-    let Some(graph) = loaded_asset::<SourceGraphDefinition>(handle) else {
-        value::invalid("handle is not a loaded source graph");
-        return -1;
-    };
-    graph
-        .to_runtime_bytes()
-        .map_err(|error| value::invalid(&error.to_string()))
-        .and_then(|bytes| copy_bytes(&bytes, out))
-        .unwrap_or(-1)
+        };
+        graph
+            .to_runtime_bytes()
+            .map_err(|error| value::invalid(&error.to_string()))
+            .and_then(|bytes| copy_bytes(&bytes, out))
+            .unwrap_or(-1)
+    })
 }
 
 pub(super) fn banks() -> Option<AudioBanks> {

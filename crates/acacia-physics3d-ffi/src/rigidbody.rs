@@ -9,42 +9,44 @@ use acacia_scripting_core::{StatusCode, report};
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_rigidbody3d_get(entity: FfiEntity, out: Out<'_, FfiRigidbody3D>) -> StatusCode {
-    if out.is_null() {
-        return report("out", ArgError::Null { len: None });
-    }
+    acacia_scripting_core::abi::guard(|| {
+        if out.is_null() {
+            return report("out", ArgError::Null { len: None });
+        }
 
-    match with_world(|world| {
-        let e = acacia_core::Entity::from(entity);
-        if !world.is_alive(e) {
-            set_last_error("entity is not alive");
-            return StatusCode::EntityDead;
-        }
-        match world.get_component::<acacia_physics3d::Rigidbody3D>(e) {
-            Some(rb) => {
-                // Read-through overlay: during deferred dispatch, return this
-                // script's own pending whole-rigidbody write so it observes its
-                // own writes within the same callback.
-                let ffi_rb = if acacia_scripting_core::script_commands::is_deferred() {
-                    crate::overlays::overlay_get_rigidbody(e)
-                        .unwrap_or_else(|| crate::conversions::rigidbody_to_ffi(*rb))
-                } else {
-                    crate::conversions::rigidbody_to_ffi(*rb)
-                };
-                out.write(ffi_rb);
-                StatusCode::Ok
+        match with_world(|world| {
+            let e = acacia_core::Entity::from(entity);
+            if !world.is_alive(e) {
+                set_last_error("entity is not alive");
+                return StatusCode::EntityDead;
             }
+            match world.get_component::<acacia_physics3d::Rigidbody3D>(e) {
+                Some(rb) => {
+                    // Read-through overlay: during deferred dispatch, return this
+                    // script's own pending whole-rigidbody write so it observes its
+                    // own writes within the same callback.
+                    let ffi_rb = if acacia_scripting_core::script_commands::is_deferred() {
+                        crate::overlays::overlay_get_rigidbody(e)
+                            .unwrap_or_else(|| crate::conversions::rigidbody_to_ffi(*rb))
+                    } else {
+                        crate::conversions::rigidbody_to_ffi(*rb)
+                    };
+                    out.write(ffi_rb);
+                    StatusCode::Ok
+                }
+                None => {
+                    set_last_error("entity has no Rigidbody3D");
+                    StatusCode::ComponentNotFound
+                }
+            }
+        }) {
+            Some(status) => status,
             None => {
-                set_last_error("entity has no Rigidbody3D");
-                StatusCode::ComponentNotFound
+                set_last_error("no world pointer set");
+                StatusCode::InternalError
             }
         }
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
+    })
 }
 
 /// Overwrite the entity's `Rigidbody3D` with the value at `data`.
@@ -52,23 +54,40 @@ pub extern "C" fn acacia_rigidbody3d_get(entity: FfiEntity, out: Out<'_, FfiRigi
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_rigidbody3d_set(entity: FfiEntity, data: In<'_, FfiRigidbody3D>) -> StatusCode {
-    let data = match required(data) {
-        Ok(data) => data,
-        Err(err) => return report("data", err),
-    };
+    acacia_scripting_core::abi::guard(|| {
+        let data = match required(data) {
+            Ok(data) => data,
+            Err(err) => return report("data", err),
+        };
 
-    let ffi_rb = *data;
-    let rb = match crate::conversions::rigidbody_from_ffi(ffi_rb) {
-        Ok(rb) => rb,
-        Err(status) => return status,
-    };
+        let ffi_rb = *data;
+        let rb = match crate::conversions::rigidbody_from_ffi(ffi_rb) {
+            Ok(rb) => rb,
+            Err(status) => return status,
+        };
 
-    if acacia_scripting_core::script_commands::is_deferred() {
-        let e = acacia_core::Entity::from(entity);
-        crate::overlays::overlay_record_rigidbody(e, ffi_rb);
-        acacia_scripting_core::script_commands::push_world_command(move |world| {
+        if acacia_scripting_core::script_commands::is_deferred() {
+            let e = acacia_core::Entity::from(entity);
+            crate::overlays::overlay_record_rigidbody(e, ffi_rb);
+            acacia_scripting_core::script_commands::push_world_command(move |world| {
+                if !world.is_alive(e) {
+                    return;
+                }
+                if let Some(pw) = world.get_resource_mut::<acacia_physics3d::PhysicsWorld3D>()
+                    && pw.has_body(e)
+                {
+                    pw.remove_body(e);
+                }
+                world.add_component(e, rb);
+            });
+            return StatusCode::Ok;
+        }
+
+        match with_world_mut(|world| {
+            let e = acacia_core::Entity::from(entity);
             if !world.is_alive(e) {
-                return;
+                set_last_error("entity is not alive");
+                return StatusCode::EntityDead;
             }
             if let Some(pw) = world.get_resource_mut::<acacia_physics3d::PhysicsWorld3D>()
                 && pw.has_body(e)
@@ -76,30 +95,15 @@ pub extern "C" fn acacia_rigidbody3d_set(entity: FfiEntity, data: In<'_, FfiRigi
                 pw.remove_body(e);
             }
             world.add_component(e, rb);
-        });
-        return StatusCode::Ok;
-    }
-
-    match with_world_mut(|world| {
-        let e = acacia_core::Entity::from(entity);
-        if !world.is_alive(e) {
-            set_last_error("entity is not alive");
-            return StatusCode::EntityDead;
+            StatusCode::Ok
+        }) {
+            Some(status) => status,
+            None => {
+                set_last_error("no world pointer set");
+                StatusCode::InternalError
+            }
         }
-        if let Some(pw) = world.get_resource_mut::<acacia_physics3d::PhysicsWorld3D>()
-            && pw.has_body(e)
-        {
-            pw.remove_body(e);
-        }
-        world.add_component(e, rb);
-        StatusCode::Ok
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
+    })
 }
 
 mod forces;
@@ -119,65 +123,69 @@ pub use motion::{
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_rigidbody3d_get_mass(entity: FfiEntity) -> f32 {
-    with_world(|world| {
-        let e = acacia_core::Entity::from(entity);
-        if !world.is_alive(e) {
-            return 0.0;
-        }
-        if let Some(mass) = world
-            .get_resource::<acacia_physics3d::PhysicsWorld3D>()
-            .and_then(|pw| pw.mass(e))
-        {
-            return mass;
-        }
-        world
-            .get_component::<acacia_physics3d::Rigidbody3D>(e)
-            .map(|rb| rb.mass_override.unwrap_or(1.0))
-            .unwrap_or(0.0)
+    acacia_scripting_core::abi::guard(|| {
+        with_world(|world| {
+            let e = acacia_core::Entity::from(entity);
+            if !world.is_alive(e) {
+                return 0.0;
+            }
+            if let Some(mass) = world
+                .get_resource::<acacia_physics3d::PhysicsWorld3D>()
+                .and_then(|pw| pw.mass(e))
+            {
+                return mass;
+            }
+            world
+                .get_component::<acacia_physics3d::Rigidbody3D>(e)
+                .map(|rb| rb.mass_override.unwrap_or(1.0))
+                .unwrap_or(0.0)
+        })
+        .unwrap_or(0.0)
     })
-    .unwrap_or(0.0)
 }
 
 /// Read the center of mass for the rigidbody.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_rigidbody3d_get_center_of_mass(entity: FfiEntity, out: Out<'_, FfiVec3>) -> StatusCode {
-    if out.is_null() {
-        return report("out", ArgError::Null { len: None });
-    }
-    match with_world(|world| {
-        let e = acacia_core::Entity::from(entity);
-        if !world.is_alive(e) {
-            set_last_error("entity is not alive");
-            return StatusCode::EntityDead;
+    acacia_scripting_core::abi::guard(|| {
+        if out.is_null() {
+            return report("out", ArgError::Null { len: None });
         }
-        if let Some(center) = world
-            .get_resource::<acacia_physics3d::PhysicsWorld3D>()
-            .and_then(|pw| pw.center_of_mass(e))
-        {
-            out.write(FfiVec3::from(center));
-            return StatusCode::Ok;
-        }
-        match world.get_component::<acacia_ecs::transform3d::Transform3D>(e) {
-            Some(t) => {
-                out.write(FfiVec3 {
-                    x: t.position.x,
-                    y: t.position.y,
-                    z: t.position.z,
-                });
+        match with_world(|world| {
+            let e = acacia_core::Entity::from(entity);
+            if !world.is_alive(e) {
+                set_last_error("entity is not alive");
+                return StatusCode::EntityDead;
             }
-            _ => {
-                out.write(FfiVec3 { x: 0.0, y: 0.0, z: 0.0 });
+            if let Some(center) = world
+                .get_resource::<acacia_physics3d::PhysicsWorld3D>()
+                .and_then(|pw| pw.center_of_mass(e))
+            {
+                out.write(FfiVec3::from(center));
+                return StatusCode::Ok;
+            }
+            match world.get_component::<acacia_ecs::transform3d::Transform3D>(e) {
+                Some(t) => {
+                    out.write(FfiVec3 {
+                        x: t.position.x,
+                        y: t.position.y,
+                        z: t.position.z,
+                    });
+                }
+                _ => {
+                    out.write(FfiVec3 { x: 0.0, y: 0.0, z: 0.0 });
+                }
+            }
+            StatusCode::Ok
+        }) {
+            Some(status) => status,
+            None => {
+                set_last_error("no world pointer set");
+                StatusCode::InternalError
             }
         }
-        StatusCode::Ok
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
+    })
 }
 
 /// Query whether the rigidbody is sleeping.
@@ -186,82 +194,88 @@ pub extern "C" fn acacia_rigidbody3d_get_center_of_mass(entity: FfiEntity, out: 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_rigidbody3d_is_sleeping(entity: FfiEntity) -> u8 {
-    with_world(|world| {
-        let e = acacia_core::Entity::from(entity);
-        if !world.is_alive(e) {
-            return 0;
-        }
-        world
-            .get_resource::<acacia_physics3d::PhysicsWorld3D>()
-            .and_then(|pw| pw.is_sleeping(e))
-            .map(u8::from)
-            .unwrap_or(0)
+    acacia_scripting_core::abi::guard(|| {
+        with_world(|world| {
+            let e = acacia_core::Entity::from(entity);
+            if !world.is_alive(e) {
+                return 0;
+            }
+            world
+                .get_resource::<acacia_physics3d::PhysicsWorld3D>()
+                .and_then(|pw| pw.is_sleeping(e))
+                .map(u8::from)
+                .unwrap_or(0)
+        })
+        .unwrap_or(0)
     })
-    .unwrap_or(0)
 }
 
 /// Wake the rigidbody from sleep.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_rigidbody3d_wake_up(entity: FfiEntity) -> StatusCode {
-    match with_world_mut(|world| {
-        let e = acacia_core::Entity::from(entity);
-        if !world.is_alive(e) {
-            set_last_error("entity is not alive");
-            return StatusCode::EntityDead;
-        }
-        match world.get_resource_mut::<acacia_physics3d::PhysicsWorld3D>() {
-            Some(pw) => {
-                if !pw.has_body(e) {
-                    set_last_error("entity has no physics body");
-                    return StatusCode::ComponentNotFound;
-                }
-                pw.wake_up(e);
-                StatusCode::Ok
+    acacia_scripting_core::abi::guard(|| {
+        match with_world_mut(|world| {
+            let e = acacia_core::Entity::from(entity);
+            if !world.is_alive(e) {
+                set_last_error("entity is not alive");
+                return StatusCode::EntityDead;
             }
+            match world.get_resource_mut::<acacia_physics3d::PhysicsWorld3D>() {
+                Some(pw) => {
+                    if !pw.has_body(e) {
+                        set_last_error("entity has no physics body");
+                        return StatusCode::ComponentNotFound;
+                    }
+                    pw.wake_up(e);
+                    StatusCode::Ok
+                }
+                None => {
+                    set_last_error("PhysicsWorld resource not found");
+                    StatusCode::InternalError
+                }
+            }
+        }) {
+            Some(status) => status,
             None => {
-                set_last_error("PhysicsWorld resource not found");
+                set_last_error("no world pointer set");
                 StatusCode::InternalError
             }
         }
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
+    })
 }
 
 /// Put the rigidbody to sleep.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_rigidbody3d_sleep(entity: FfiEntity) -> StatusCode {
-    match with_world_mut(|world| {
-        let e = acacia_core::Entity::from(entity);
-        if !world.is_alive(e) {
-            set_last_error("entity is not alive");
-            return StatusCode::EntityDead;
-        }
-        match world.get_resource_mut::<acacia_physics3d::PhysicsWorld3D>() {
-            Some(pw) => {
-                if !pw.has_body(e) {
-                    set_last_error("entity has no physics body");
-                    return StatusCode::ComponentNotFound;
-                }
-                pw.sleep(e);
-                StatusCode::Ok
+    acacia_scripting_core::abi::guard(|| {
+        match with_world_mut(|world| {
+            let e = acacia_core::Entity::from(entity);
+            if !world.is_alive(e) {
+                set_last_error("entity is not alive");
+                return StatusCode::EntityDead;
             }
+            match world.get_resource_mut::<acacia_physics3d::PhysicsWorld3D>() {
+                Some(pw) => {
+                    if !pw.has_body(e) {
+                        set_last_error("entity has no physics body");
+                        return StatusCode::ComponentNotFound;
+                    }
+                    pw.sleep(e);
+                    StatusCode::Ok
+                }
+                None => {
+                    set_last_error("PhysicsWorld resource not found");
+                    StatusCode::InternalError
+                }
+            }
+        }) {
+            Some(status) => status,
             None => {
-                set_last_error("PhysicsWorld resource not found");
+                set_last_error("no world pointer set");
                 StatusCode::InternalError
             }
         }
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
+    })
 }

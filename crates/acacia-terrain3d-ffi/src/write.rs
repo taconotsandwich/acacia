@@ -46,16 +46,18 @@ pub unsafe extern "C" fn acacia_terrain3d_create_tile(
     holes_ptr: *const u8,
     holes_len: u32,
 ) -> StatusCode {
-    // SAFETY: C# passes each pointer readable for its length in elements;
-    // an empty channel may be null.
-    let (heights, splats, holes) = unsafe {
-        (
-            slice(heights_ptr, heights_len),
-            slice(splats_ptr, splats_len),
-            slice(holes_ptr, holes_len),
-        )
-    };
-    write_tile_content(entity, x, y, heights, splats, holes, WriteMode::Create)
+    acacia_scripting_core::abi::guard(|| {
+        // SAFETY: C# passes each pointer readable for its length in elements;
+        // an empty channel may be null.
+        let (heights, splats, holes) = unsafe {
+            (
+                slice(heights_ptr, heights_len),
+                slice(splats_ptr, splats_len),
+                slice(holes_ptr, holes_len),
+            )
+        };
+        write_tile_content(entity, x, y, heights, splats, holes, WriteMode::Create)
+    })
 }
 
 /// Replace the entire content of an already-resident script-created or
@@ -85,16 +87,18 @@ pub unsafe extern "C" fn acacia_terrain3d_update_tile(
     holes_ptr: *const u8,
     holes_len: u32,
 ) -> StatusCode {
-    // SAFETY: C# passes each pointer readable for its length in elements;
-    // an empty channel may be null.
-    let (heights, splats, holes) = unsafe {
-        (
-            slice(heights_ptr, heights_len),
-            slice(splats_ptr, splats_len),
-            slice(holes_ptr, holes_len),
-        )
-    };
-    write_tile_content(entity, x, y, heights, splats, holes, WriteMode::Update)
+    acacia_scripting_core::abi::guard(|| {
+        // SAFETY: C# passes each pointer readable for its length in elements;
+        // an empty channel may be null.
+        let (heights, splats, holes) = unsafe {
+            (
+                slice(heights_ptr, heights_len),
+                slice(splats_ptr, splats_len),
+                slice(holes_ptr, holes_len),
+            )
+        };
+        write_tile_content(entity, x, y, heights, splats, holes, WriteMode::Update)
+    })
 }
 
 /// The exports borrow the three buffers up front; a bad buffer is reported

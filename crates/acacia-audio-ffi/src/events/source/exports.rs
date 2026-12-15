@@ -23,7 +23,7 @@ use super::{
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_source3d_add(entity: FfiEntity) -> StatusCode {
-    audio_source_add::<AudioSource3DDomain>(entity)
+    acacia_scripting_core::abi::guard(|| audio_source_add::<AudioSource3DDomain>(entity))
 }
 
 /// # Safety
@@ -58,130 +58,136 @@ pub unsafe extern "C" fn acacia_audio_source3d_play(
     curve_len: u32,
     out_voice_id: Out<'_, u32>,
 ) -> StatusCode {
-    // SAFETY: C# passes `spatializer_ptr` as `spatializer_len` readable bytes,
-    // or a zero length.
-    let spatializer = match unsafe { abi::slice(spatializer_ptr, spatializer_len) } {
-        Ok(bytes) => bytes,
-        Err(err) => return report("spatializer_ptr", err),
-    };
-    // SAFETY: C# passes the preset's arrays as this export's contract states.
-    let preset = match unsafe { crate::device::preset::optional(preset) } {
-        Ok(preset) => preset,
-        Err(status) => return status,
-    };
-    // SAFETY: C# passes `markers_ptr` as `markers_len` readable floats, or a
-    // zero length.
-    let markers = match unsafe { crate::device::options::marker_positions(markers_ptr, markers_len) } {
-        Ok(markers) => markers,
-        Err(status) => return status,
-    };
-    // SAFETY: C# passes the concurrency groups as this export's contract
-    // states.
-    let concurrency = match unsafe { crate::device::concurrency::resolve_options(concurrency) } {
-        Ok(concurrency) => concurrency,
-        Err(error) => return status_from_audio_error(error),
-    };
-    // SAFETY: C# passes the matrix gains as this export's contract states.
-    let mix_matrix = match unsafe { crate::conversions::channels::resolve_matrix(mix_matrix) } {
-        Ok(matrix) => matrix,
-        Err(error) => return status_from_audio_error(error),
-    };
-    // SAFETY: C# passes `curve_ptr` as `curve_len` readable points, or a
-    // zero length.
-    let curve = match unsafe { crate::device::attenuation::curve(curve_ptr, curve_len) } {
-        Ok(curve) => curve,
-        Err(status) => return status,
-    };
-    audio_source_play::<AudioSource3DDomain>(
-        entity,
-        asset_handle,
-        options,
-        spatializer,
-        preset,
-        markers,
-        concurrency,
-        mix_matrix,
-        ambisonic,
-        curve,
-        out_voice_id,
-    )
+    acacia_scripting_core::abi::guard(|| {
+        // SAFETY: C# passes `spatializer_ptr` as `spatializer_len` readable bytes,
+        // or a zero length.
+        let spatializer = match unsafe { abi::slice(spatializer_ptr, spatializer_len) } {
+            Ok(bytes) => bytes,
+            Err(err) => return report("spatializer_ptr", err),
+        };
+        // SAFETY: C# passes the preset's arrays as this export's contract states.
+        let preset = match unsafe { crate::device::preset::optional(preset) } {
+            Ok(preset) => preset,
+            Err(status) => return status,
+        };
+        // SAFETY: C# passes `markers_ptr` as `markers_len` readable floats, or a
+        // zero length.
+        let markers = match unsafe { crate::device::options::marker_positions(markers_ptr, markers_len) } {
+            Ok(markers) => markers,
+            Err(status) => return status,
+        };
+        // SAFETY: C# passes the concurrency groups as this export's contract
+        // states.
+        let concurrency = match unsafe { crate::device::concurrency::resolve_options(concurrency) } {
+            Ok(concurrency) => concurrency,
+            Err(error) => return status_from_audio_error(error),
+        };
+        // SAFETY: C# passes the matrix gains as this export's contract states.
+        let mix_matrix = match unsafe { crate::conversions::channels::resolve_matrix(mix_matrix) } {
+            Ok(matrix) => matrix,
+            Err(error) => return status_from_audio_error(error),
+        };
+        // SAFETY: C# passes `curve_ptr` as `curve_len` readable points, or a
+        // zero length.
+        let curve = match unsafe { crate::device::attenuation::curve(curve_ptr, curve_len) } {
+            Ok(curve) => curve,
+            Err(status) => return status,
+        };
+        audio_source_play::<AudioSource3DDomain>(
+            entity,
+            asset_handle,
+            options,
+            spatializer,
+            preset,
+            markers,
+            concurrency,
+            mix_matrix,
+            ambisonic,
+            curve,
+            out_voice_id,
+        )
+    })
 }
 
 #[cfg(feature = "dimension-3d")]
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_source3d_set_sound(entity: FfiEntity, asset_handle: u64) -> StatusCode {
-    audio_source_set_sound::<AudioSource3DDomain>(entity, asset_handle)
+    acacia_scripting_core::abi::guard(|| audio_source_set_sound::<AudioSource3DDomain>(entity, asset_handle))
 }
 
 #[cfg(feature = "dimension-3d")]
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_source3d_clear_sound(entity: FfiEntity) -> StatusCode {
-    audio_source_clear_sound::<AudioSource3DDomain>(entity)
+    acacia_scripting_core::abi::guard(|| audio_source_clear_sound::<AudioSource3DDomain>(entity))
 }
 
 #[cfg(feature = "dimension-3d")]
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_source3d_has_sound(entity: FfiEntity) -> u8 {
-    audio_source_has_sound::<AudioSource3DDomain>(entity)
+    acacia_scripting_core::abi::guard(|| audio_source_has_sound::<AudioSource3DDomain>(entity))
 }
 
 #[cfg(feature = "dimension-3d")]
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_source3d_pause_all(entity: FfiEntity) -> StatusCode {
-    update_all_source_voices::<AudioSource3DDomain>(
-        entity,
-        |state| {
-            !matches!(
-                state,
-                acacia_audio_voice::voice::source::VoiceState::Paused
-                    | acacia_audio_voice::voice::source::VoiceState::Inactive
-            )
-        },
-        AudioState::pause,
-    )
+    acacia_scripting_core::abi::guard(|| {
+        update_all_source_voices::<AudioSource3DDomain>(
+            entity,
+            |state| {
+                !matches!(
+                    state,
+                    acacia_audio_voice::voice::source::VoiceState::Paused
+                        | acacia_audio_voice::voice::source::VoiceState::Inactive
+                )
+            },
+            AudioState::pause,
+        )
+    })
 }
 
 #[cfg(feature = "dimension-3d")]
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_source3d_resume_all(entity: FfiEntity) -> StatusCode {
-    update_all_source_voices::<AudioSource3DDomain>(
-        entity,
-        |state| state == acacia_audio_voice::voice::source::VoiceState::Paused,
-        AudioState::resume,
-    )
+    acacia_scripting_core::abi::guard(|| {
+        update_all_source_voices::<AudioSource3DDomain>(
+            entity,
+            |state| state == acacia_audio_voice::voice::source::VoiceState::Paused,
+            AudioState::resume,
+        )
+    })
 }
 
 #[cfg(feature = "dimension-3d")]
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_source3d_get(entity: FfiEntity, out: Out<'_, FfiAudioSource>) -> StatusCode {
-    audio_source_get::<AudioSource3DDomain>(entity, out)
+    acacia_scripting_core::abi::guard(|| audio_source_get::<AudioSource3DDomain>(entity, out))
 }
 
 #[cfg(feature = "dimension-3d")]
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_source3d_set(entity: FfiEntity, data: In<'_, FfiAudioSource>) -> StatusCode {
-    audio_source_set::<AudioSource3DDomain>(entity, data)
+    acacia_scripting_core::abi::guard(|| audio_source_set::<AudioSource3DDomain>(entity, data))
 }
 
 #[cfg(feature = "dimension-3d")]
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_source3d_stop_all(entity: FfiEntity, fade_ms: u32) -> StatusCode {
-    audio_source_stop_all::<AudioSource3DDomain>(entity, fade_ms)
+    acacia_scripting_core::abi::guard(|| audio_source_stop_all::<AudioSource3DDomain>(entity, fade_ms))
 }
 
 #[cfg(feature = "dimension-2d")]
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_source2d_add(entity: FfiEntity) -> StatusCode {
-    audio_source_add::<AudioSource2DDomain>(entity)
+    acacia_scripting_core::abi::guard(|| audio_source_add::<AudioSource2DDomain>(entity))
 }
 
 /// # Safety
@@ -216,121 +222,127 @@ pub unsafe extern "C" fn acacia_audio_source2d_play(
     curve_len: u32,
     out_voice_id: Out<'_, u32>,
 ) -> StatusCode {
-    // SAFETY: C# passes `spatializer_ptr` as `spatializer_len` readable bytes,
-    // or a zero length.
-    let spatializer = match unsafe { abi::slice(spatializer_ptr, spatializer_len) } {
-        Ok(bytes) => bytes,
-        Err(err) => return report("spatializer_ptr", err),
-    };
-    // SAFETY: C# passes the preset's arrays as this export's contract states.
-    let preset = match unsafe { crate::device::preset::optional(preset) } {
-        Ok(preset) => preset,
-        Err(status) => return status,
-    };
-    // SAFETY: C# passes `markers_ptr` as `markers_len` readable floats, or a
-    // zero length.
-    let markers = match unsafe { crate::device::options::marker_positions(markers_ptr, markers_len) } {
-        Ok(markers) => markers,
-        Err(status) => return status,
-    };
-    // SAFETY: C# passes the concurrency groups as this export's contract
-    // states.
-    let concurrency = match unsafe { crate::device::concurrency::resolve_options(concurrency) } {
-        Ok(concurrency) => concurrency,
-        Err(error) => return status_from_audio_error(error),
-    };
-    // SAFETY: C# passes the matrix gains as this export's contract states.
-    let mix_matrix = match unsafe { crate::conversions::channels::resolve_matrix(mix_matrix) } {
-        Ok(matrix) => matrix,
-        Err(error) => return status_from_audio_error(error),
-    };
-    // SAFETY: C# passes `curve_ptr` as `curve_len` readable points, or a
-    // zero length.
-    let curve = match unsafe { crate::device::attenuation::curve(curve_ptr, curve_len) } {
-        Ok(curve) => curve,
-        Err(status) => return status,
-    };
-    audio_source_play::<AudioSource2DDomain>(
-        entity,
-        asset_handle,
-        options,
-        spatializer,
-        preset,
-        markers,
-        concurrency,
-        mix_matrix,
-        ambisonic,
-        curve,
-        out_voice_id,
-    )
+    acacia_scripting_core::abi::guard(|| {
+        // SAFETY: C# passes `spatializer_ptr` as `spatializer_len` readable bytes,
+        // or a zero length.
+        let spatializer = match unsafe { abi::slice(spatializer_ptr, spatializer_len) } {
+            Ok(bytes) => bytes,
+            Err(err) => return report("spatializer_ptr", err),
+        };
+        // SAFETY: C# passes the preset's arrays as this export's contract states.
+        let preset = match unsafe { crate::device::preset::optional(preset) } {
+            Ok(preset) => preset,
+            Err(status) => return status,
+        };
+        // SAFETY: C# passes `markers_ptr` as `markers_len` readable floats, or a
+        // zero length.
+        let markers = match unsafe { crate::device::options::marker_positions(markers_ptr, markers_len) } {
+            Ok(markers) => markers,
+            Err(status) => return status,
+        };
+        // SAFETY: C# passes the concurrency groups as this export's contract
+        // states.
+        let concurrency = match unsafe { crate::device::concurrency::resolve_options(concurrency) } {
+            Ok(concurrency) => concurrency,
+            Err(error) => return status_from_audio_error(error),
+        };
+        // SAFETY: C# passes the matrix gains as this export's contract states.
+        let mix_matrix = match unsafe { crate::conversions::channels::resolve_matrix(mix_matrix) } {
+            Ok(matrix) => matrix,
+            Err(error) => return status_from_audio_error(error),
+        };
+        // SAFETY: C# passes `curve_ptr` as `curve_len` readable points, or a
+        // zero length.
+        let curve = match unsafe { crate::device::attenuation::curve(curve_ptr, curve_len) } {
+            Ok(curve) => curve,
+            Err(status) => return status,
+        };
+        audio_source_play::<AudioSource2DDomain>(
+            entity,
+            asset_handle,
+            options,
+            spatializer,
+            preset,
+            markers,
+            concurrency,
+            mix_matrix,
+            ambisonic,
+            curve,
+            out_voice_id,
+        )
+    })
 }
 
 #[cfg(feature = "dimension-2d")]
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_source2d_set_sound(entity: FfiEntity, asset_handle: u64) -> StatusCode {
-    audio_source_set_sound::<AudioSource2DDomain>(entity, asset_handle)
+    acacia_scripting_core::abi::guard(|| audio_source_set_sound::<AudioSource2DDomain>(entity, asset_handle))
 }
 
 #[cfg(feature = "dimension-2d")]
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_source2d_clear_sound(entity: FfiEntity) -> StatusCode {
-    audio_source_clear_sound::<AudioSource2DDomain>(entity)
+    acacia_scripting_core::abi::guard(|| audio_source_clear_sound::<AudioSource2DDomain>(entity))
 }
 
 #[cfg(feature = "dimension-2d")]
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_source2d_has_sound(entity: FfiEntity) -> u8 {
-    audio_source_has_sound::<AudioSource2DDomain>(entity)
+    acacia_scripting_core::abi::guard(|| audio_source_has_sound::<AudioSource2DDomain>(entity))
 }
 
 #[cfg(feature = "dimension-2d")]
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_source2d_pause_all(entity: FfiEntity) -> StatusCode {
-    update_all_source_voices::<AudioSource2DDomain>(
-        entity,
-        |state| {
-            !matches!(
-                state,
-                acacia_audio_voice::voice::source::VoiceState::Paused
-                    | acacia_audio_voice::voice::source::VoiceState::Inactive
-            )
-        },
-        AudioState::pause,
-    )
+    acacia_scripting_core::abi::guard(|| {
+        update_all_source_voices::<AudioSource2DDomain>(
+            entity,
+            |state| {
+                !matches!(
+                    state,
+                    acacia_audio_voice::voice::source::VoiceState::Paused
+                        | acacia_audio_voice::voice::source::VoiceState::Inactive
+                )
+            },
+            AudioState::pause,
+        )
+    })
 }
 
 #[cfg(feature = "dimension-2d")]
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_source2d_resume_all(entity: FfiEntity) -> StatusCode {
-    update_all_source_voices::<AudioSource2DDomain>(
-        entity,
-        |state| state == acacia_audio_voice::voice::source::VoiceState::Paused,
-        AudioState::resume,
-    )
+    acacia_scripting_core::abi::guard(|| {
+        update_all_source_voices::<AudioSource2DDomain>(
+            entity,
+            |state| state == acacia_audio_voice::voice::source::VoiceState::Paused,
+            AudioState::resume,
+        )
+    })
 }
 
 #[cfg(feature = "dimension-2d")]
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_source2d_get(entity: FfiEntity, out: Out<'_, FfiAudioSource>) -> StatusCode {
-    audio_source_get::<AudioSource2DDomain>(entity, out)
+    acacia_scripting_core::abi::guard(|| audio_source_get::<AudioSource2DDomain>(entity, out))
 }
 
 #[cfg(feature = "dimension-2d")]
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_source2d_set(entity: FfiEntity, data: In<'_, FfiAudioSource>) -> StatusCode {
-    audio_source_set::<AudioSource2DDomain>(entity, data)
+    acacia_scripting_core::abi::guard(|| audio_source_set::<AudioSource2DDomain>(entity, data))
 }
 
 #[cfg(feature = "dimension-2d")]
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_source2d_stop_all(entity: FfiEntity, fade_ms: u32) -> StatusCode {
-    audio_source_stop_all::<AudioSource2DDomain>(entity, fade_ms)
+    acacia_scripting_core::abi::guard(|| audio_source_stop_all::<AudioSource2DDomain>(entity, fade_ms))
 }

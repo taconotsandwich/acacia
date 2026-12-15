@@ -78,35 +78,37 @@ pub unsafe extern "C" fn acacia_audio_midi_file_parse(
     max_tracks: u16,
     out: Out<'_, u64>,
 ) -> StatusCode {
-    let out = match value::output(out) {
-        Ok(out) => out,
-        Err(status) => return status,
-    };
-    // SAFETY: the caller passes `data` as readable for `length` bytes, as
-    // this export's contract states.
-    let data = unsafe { abi::slice(data, length) };
-    let result = data
-        .map_err(|err| report("data", err))
-        .and_then(|data| {
-            MidiFile::parse(
-                &crate::device::memory::resolve(memory)?,
-                data,
-                MidiFileOptions {
-                    max_bytes,
-                    max_events,
-                    max_tracks,
-                },
-            )
-            .map_err(status_from_audio_error)
-        })
-        .and_then(|file| insert(Entry::File(file)));
-    value::write(out, result)
+    acacia_scripting_core::abi::guard(|| {
+        let out = match value::output(out) {
+            Ok(out) => out,
+            Err(status) => return status,
+        };
+        // SAFETY: the caller passes `data` as readable for `length` bytes, as
+        // this export's contract states.
+        let data = unsafe { abi::slice(data, length) };
+        let result = data
+            .map_err(|err| report("data", err))
+            .and_then(|data| {
+                MidiFile::parse(
+                    &crate::device::memory::resolve(memory)?,
+                    data,
+                    MidiFileOptions {
+                        max_bytes,
+                        max_events,
+                        max_tracks,
+                    },
+                )
+                .map_err(status_from_audio_error)
+            })
+            .and_then(|file| insert(Entry::File(file)));
+        value::write(out, result)
+    })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_midi_file_info(id: u64, out: Out<'_, FfiMidiFileInfo>) -> StatusCode {
-    value::write(out, file(id, |file| Ok(file_info(file))))
+    acacia_scripting_core::abi::guard(|| value::write(out, file(id, |file| Ok(file_info(file)))))
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -116,17 +118,19 @@ pub extern "C" fn acacia_audio_midi_file_track_info(
     track: u16,
     out: Out<'_, FfiMidiFileTrackInfo>,
 ) -> StatusCode {
-    let result = file(id, |file| {
-        let track = file
-            .tracks()
-            .get(usize::from(track))
-            .ok_or_else(|| value::invalid("MIDI track is out of range"))?;
-        Ok(FfiMidiFileTrackInfo {
-            duration_ticks: track.duration_ticks(),
-            event_count: track.events().len() as u32,
-        })
-    });
-    value::write(out, result)
+    acacia_scripting_core::abi::guard(|| {
+        let result = file(id, |file| {
+            let track = file
+                .tracks()
+                .get(usize::from(track))
+                .ok_or_else(|| value::invalid("MIDI track is out of range"))?;
+            Ok(FfiMidiFileTrackInfo {
+                duration_ticks: track.duration_ticks(),
+                event_count: track.events().len() as u32,
+            })
+        });
+        value::write(out, result)
+    })
 }
 
 /// Return required payload bytes or -1 on error. Info is written even for a
@@ -144,25 +148,27 @@ pub unsafe extern "C" fn acacia_audio_midi_file_event(
     capacity: i32,
     info: Out<'_, FfiMidiFileEventInfo>,
 ) -> i32 {
-    // SAFETY: the caller passes `out` as null with zero capacity or writable
-    // for `capacity` bytes, as this export's contract states.
-    let Ok(out) = (unsafe { destination(out, capacity) }) else {
-        return -1;
-    };
-    if info.is_null() {
-        report("info", ArgError::Null { len: None });
-        return -1;
-    }
-    file(id, |file| {
-        let event = file
-            .tracks()
-            .get(usize::from(track))
-            .and_then(|track| track.events().get(index as usize))
-            .ok_or_else(|| value::invalid("MIDI track or event is out of range"))?;
-        info.write(event_info(event));
-        Ok(copy_payload(event, out))
+    acacia_scripting_core::abi::guard(|| {
+        // SAFETY: the caller passes `out` as null with zero capacity or writable
+        // for `capacity` bytes, as this export's contract states.
+        let Ok(out) = (unsafe { destination(out, capacity) }) else {
+            return -1;
+        };
+        if info.is_null() {
+            report("info", ArgError::Null { len: None });
+            return -1;
+        }
+        file(id, |file| {
+            let event = file
+                .tracks()
+                .get(usize::from(track))
+                .and_then(|track| track.events().get(index as usize))
+                .ok_or_else(|| value::invalid("MIDI track or event is out of range"))?;
+            info.write(event_info(event));
+            Ok(copy_payload(event, out))
+        })
+        .unwrap_or(-1)
     })
-    .unwrap_or(-1)
 }
 
 /// Builds a sample timeline of `sequence` and writes its handle to `out`. The
@@ -175,20 +181,22 @@ pub extern "C" fn acacia_audio_midi_file_timeline_create(
     sample_rate: u32,
     out: Out<'_, u64>,
 ) -> StatusCode {
-    let out = match value::output(out) {
-        Ok(out) => out,
-        Err(status) => return status,
-    };
-    let result = file(id, |file| Ok(file.clone()))
-        .and_then(|file| file.timeline(sequence, sample_rate).map_err(status_from_audio_error))
-        .and_then(|timeline| insert(Entry::Timeline(timeline)));
-    value::write(out, result)
+    acacia_scripting_core::abi::guard(|| {
+        let out = match value::output(out) {
+            Ok(out) => out,
+            Err(status) => return status,
+        };
+        let result = file(id, |file| Ok(file.clone()))
+            .and_then(|file| file.timeline(sequence, sample_rate).map_err(status_from_audio_error))
+            .and_then(|timeline| insert(Entry::Timeline(timeline)));
+        value::write(out, result)
+    })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_midi_file_timeline_info(id: u64, out: Out<'_, FfiMidiFileTimelineInfo>) -> StatusCode {
-    value::write(out, timeline(id, |timeline| Ok(timeline_info(timeline))))
+    acacia_scripting_core::abi::guard(|| value::write(out, timeline(id, |timeline| Ok(timeline_info(timeline)))))
 }
 
 /// Return required payload bytes or -1. A short destination receives only info.
@@ -204,21 +212,23 @@ pub unsafe extern "C" fn acacia_audio_midi_file_timeline_event(
     capacity: i32,
     info: Out<'_, FfiMidiFileTimedInfo>,
 ) -> i32 {
-    // SAFETY: the caller passes `out` as null with zero capacity or writable
-    // for `capacity` bytes, as this export's contract states.
-    let Ok(out) = (unsafe { destination(out, capacity) }) else {
-        return -1;
-    };
-    if info.is_null() {
-        report("info", ArgError::Null { len: None });
-        return -1;
-    }
-    timeline(id, |timeline| {
-        let event = timeline
-            .event(index as usize)
-            .ok_or_else(|| value::invalid("MIDI timeline event is out of range"))?;
-        info.write(timed_info(event));
-        Ok(copy_payload(event.event, out))
+    acacia_scripting_core::abi::guard(|| {
+        // SAFETY: the caller passes `out` as null with zero capacity or writable
+        // for `capacity` bytes, as this export's contract states.
+        let Ok(out) = (unsafe { destination(out, capacity) }) else {
+            return -1;
+        };
+        if info.is_null() {
+            report("info", ArgError::Null { len: None });
+            return -1;
+        }
+        timeline(id, |timeline| {
+            let event = timeline
+                .event(index as usize)
+                .ok_or_else(|| value::invalid("MIDI timeline event is out of range"))?;
+            info.write(timed_info(event));
+            Ok(copy_payload(event.event, out))
+        })
+        .unwrap_or(-1)
     })
-    .unwrap_or(-1)
 }

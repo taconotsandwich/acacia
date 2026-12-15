@@ -27,7 +27,7 @@ internal static class TweenCallbackRegistry
         if (_observed.TryGetValue(id, out var existing)) return existing;
         var playback = new TweenPlayback(id);
         ulong observer = RegisterEntry(new(null, playback, id));
-        IntPtr lease = IntPtr.Zero;
+        ulong lease = 0;
         try
         {
             TweenLease.Check(NativeMethods.acacia_tween_playback_observe(id.Session, id.Index, id.Generation, observer, (IntPtr)(&lease)));

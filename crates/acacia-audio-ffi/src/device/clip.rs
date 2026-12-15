@@ -26,34 +26,36 @@ pub unsafe extern "C" fn acacia_audio_clip_buffered(
     out_id: IdOut<'_>,
     out_handle: Out<'_, u64>,
 ) -> StatusCode {
-    if out_id.is_null() {
-        return report("out_id", ArgError::Null { len: None });
-    }
-    if out_handle.is_null() {
-        return report("out_handle", ArgError::Null { len: None });
-    }
-    if sample_rate == 0
-        || channels == 0
-        || usize::from(channels) > acacia_audio_core::MAX_AUDIO_CHANNELS
-        || !len.is_multiple_of(u32::from(channels))
-    {
-        return value::invalid("buffered audio requires a positive sample rate, 1..=64 channels, and whole frames");
-    }
-    // SAFETY: the caller passes `samples` as `len` readable floats, or a zero
-    // length.
-    let samples = match unsafe { abi::slice(samples, len) } {
-        Ok(samples) => samples,
-        Err(err) => return report("samples", err),
-    };
-    let frames = u64::from(len) / u64::from(channels);
-    let clip = AudioClip::buffered(
-        Arc::from(samples),
-        sample_rate,
-        channels,
-        frames,
-        frames as f64 / f64::from(sample_rate),
-    );
-    publish_audio_clip(clip, out_id, out_handle)
+    acacia_scripting_core::abi::guard(|| {
+        if out_id.is_null() {
+            return report("out_id", ArgError::Null { len: None });
+        }
+        if out_handle.is_null() {
+            return report("out_handle", ArgError::Null { len: None });
+        }
+        if sample_rate == 0
+            || channels == 0
+            || usize::from(channels) > acacia_audio_core::MAX_AUDIO_CHANNELS
+            || !len.is_multiple_of(u32::from(channels))
+        {
+            return value::invalid("buffered audio requires a positive sample rate, 1..=64 channels, and whole frames");
+        }
+        // SAFETY: the caller passes `samples` as `len` readable floats, or a zero
+        // length.
+        let samples = match unsafe { abi::slice(samples, len) } {
+            Ok(samples) => samples,
+            Err(err) => return report("samples", err),
+        };
+        let frames = u64::from(len) / u64::from(channels);
+        let clip = AudioClip::buffered(
+            Arc::from(samples),
+            sample_rate,
+            channels,
+            frames,
+            frames as f64 / f64::from(sample_rate),
+        );
+        publish_audio_clip(clip, out_id, out_handle)
+    })
 }
 
 /// The returned asset handle owns the clip until released with `acacia_asset_handle_release`.
@@ -67,29 +69,31 @@ pub extern "C" fn acacia_audio_clip_generated(
     out_id: IdOut<'_>,
     out_handle: Out<'_, u64>,
 ) -> StatusCode {
-    if out_id.is_null() {
-        return report("out_id", ArgError::Null { len: None });
-    }
-    if out_handle.is_null() {
-        return report("out_handle", ArgError::Null { len: None });
-    }
-    let waveform = match resolve_waveform(waveform) {
-        Ok(waveform) => waveform,
-        Err(error) => return error,
-    };
-    if !hz.is_finite() || hz < 0.0 || !seconds.is_finite() || seconds < 0.0 {
-        return value::invalid("generated audio frequency and duration must be finite and nonnegative");
-    }
-    if sample_rate == 0 || sample_rate > i32::MAX as u32 {
-        return value::invalid("generated audio sample rate must fit a positive signed integer");
-    }
-    let frames = (seconds * f64::from(sample_rate)).round();
-    let max_frames = isize::MAX as usize / size_of::<f32>();
-    if !frames.is_finite() || frames >= max_frames as f64 || !(hz * frames).is_finite() {
-        return value::invalid("generated audio clip exceeds the sample buffer limits");
-    }
-    let clip = AudioClip::generated(waveform, hz, seconds, sample_rate);
-    publish_audio_clip(clip, out_id, out_handle)
+    acacia_scripting_core::abi::guard(|| {
+        if out_id.is_null() {
+            return report("out_id", ArgError::Null { len: None });
+        }
+        if out_handle.is_null() {
+            return report("out_handle", ArgError::Null { len: None });
+        }
+        let waveform = match resolve_waveform(waveform) {
+            Ok(waveform) => waveform,
+            Err(error) => return error,
+        };
+        if !hz.is_finite() || hz < 0.0 || !seconds.is_finite() || seconds < 0.0 {
+            return value::invalid("generated audio frequency and duration must be finite and nonnegative");
+        }
+        if sample_rate == 0 || sample_rate > i32::MAX as u32 {
+            return value::invalid("generated audio sample rate must fit a positive signed integer");
+        }
+        let frames = (seconds * f64::from(sample_rate)).round();
+        let max_frames = isize::MAX as usize / size_of::<f32>();
+        if !frames.is_finite() || frames >= max_frames as f64 || !(hz * frames).is_finite() {
+            return value::invalid("generated audio clip exceeds the sample buffer limits");
+        }
+        let clip = AudioClip::generated(waveform, hz, seconds, sample_rate);
+        publish_audio_clip(clip, out_id, out_handle)
+    })
 }
 
 pub(super) fn resolve_waveform(waveform: u8) -> Result<Waveform, StatusCode> {

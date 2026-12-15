@@ -12,7 +12,7 @@ use super::{
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_net_authenticated_abi() -> u32 {
-    AUTHENTICATED_ABI
+    acacia_scripting_core::abi::guard(|| AUTHENTICATED_ABI)
 }
 
 /// Stop the active endpoint and wait up to one second for socket teardown.
@@ -20,13 +20,16 @@ pub extern "C" fn acacia_net_authenticated_abi() -> u32 {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_net_stop() -> u32 {
-    match with_net(|net| {
-        net.stop_and_wait(std::time::Duration::from_secs(1))
-            .map_err(map_net_error)
-    }) {
-        Ok(()) => status_ok(),
-        Err(code) => code,
-    }
+    acacia_scripting_core::abi::guard_or(
+        || acacia_scripting_core::StatusCode::InternalError as u32,
+        || match with_net(|net| {
+            net.stop_and_wait(std::time::Duration::from_secs(1))
+                .map_err(map_net_error)
+        }) {
+            Ok(()) => status_ok(),
+            Err(code) => code,
+        },
+    )
 }
 
 /// Copy the current role/state/generation and generation-scoped lifecycle
@@ -34,41 +37,51 @@ pub extern "C" fn acacia_net_stop() -> u32 {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_net_session_status(out_status: Out<'_, FfiSessionStatus>) -> u32 {
-    if out_status.is_null() {
-        return bad_arg("out_status", ArgError::Null { len: None });
-    }
-    match with_net(|net| {
-        let status = net.status();
-        Ok(FfiSessionStatus {
-            role: FfiSessionRole::from(status.role) as u8,
-            state: FfiSessionState::from(status.state) as u8,
-            _pad0: [0; 6],
-            generation: status.generation.0,
-            engine_events_dropped: net.engine_events_dropped(),
-        })
-    }) {
-        Ok(status) => {
-            out_status.write(status);
-            status_ok()
-        }
-        Err(code) => code,
-    }
+    acacia_scripting_core::abi::guard_or(
+        || acacia_scripting_core::StatusCode::InternalError as u32,
+        || {
+            if out_status.is_null() {
+                return bad_arg("out_status", ArgError::Null { len: None });
+            }
+            match with_net(|net| {
+                let status = net.status();
+                Ok(FfiSessionStatus {
+                    role: FfiSessionRole::from(status.role) as u8,
+                    state: FfiSessionState::from(status.state) as u8,
+                    _pad0: [0; 6],
+                    generation: status.generation.0,
+                    engine_events_dropped: net.engine_events_dropped(),
+                })
+            }) {
+                Ok(status) => {
+                    out_status.write(status);
+                    status_ok()
+                }
+                Err(code) => code,
+            }
+        },
+    )
 }
 
 /// Copy the current runtime network counters into `out_stats`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_net_session_stats(out_stats: Out<'_, FfiNetStats>) -> u32 {
-    if out_stats.is_null() {
-        return bad_arg("out_stats", ArgError::Null { len: None });
-    }
-    match with_net(|net| Ok(FfiNetStats::from(net.stats()))) {
-        Ok(stats) => {
-            out_stats.write(stats);
-            status_ok()
-        }
-        Err(code) => code,
-    }
+    acacia_scripting_core::abi::guard_or(
+        || acacia_scripting_core::StatusCode::InternalError as u32,
+        || {
+            if out_stats.is_null() {
+                return bad_arg("out_stats", ArgError::Null { len: None });
+            }
+            match with_net(|net| Ok(FfiNetStats::from(net.stats()))) {
+                Ok(stats) => {
+                    out_stats.write(stats);
+                    status_ok()
+                }
+                Err(code) => code,
+            }
+        },
+    )
 }
 
 /// Copy the authenticated ACJT principal bound to a public engine connection
@@ -77,46 +90,54 @@ pub extern "C" fn acacia_net_session_stats(out_stats: Out<'_, FfiNetStats>) -> u
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_net_authenticated_identity(conn: u64, out_identity: Out<'_, FfiAuthenticatedIdentity>) -> u32 {
-    if out_identity.is_null() {
-        return bad_arg("out_identity", ArgError::Null { len: None });
-    }
-    if conn == 0 {
-        return status_invalid("connection is zero");
-    }
-    let identity = match with_net(|net| {
-        net.authenticated_identity(ConnectionId(conn))
-            .and_then(|client| client.join_ticket)
-            .ok_or_else(|| {
-                set_last_error("connection has no authenticated join-ticket identity");
-                net_status::NotConnected
-            })
-    }) {
-        Ok(identity) => identity,
-        Err(code) => return code,
-    };
-    if identity.claims.len() > crate::core::join_ticket::MAX_JOIN_TICKET_CLAIMS_BYTES {
-        return status_invalid("authenticated join-ticket claims exceed the ABI capacity");
-    }
-    let mut snapshot = FfiAuthenticatedIdentity {
-        subject: identity.subject,
-        issued_at: identity.issued_at,
-        expires_at: identity.expires_at,
-        claims_len: identity.claims.len() as u16,
-        ..FfiAuthenticatedIdentity::default()
-    };
-    snapshot.claims[..identity.claims.len()].copy_from_slice(&identity.claims);
-    out_identity.write(snapshot);
-    status_ok()
+    acacia_scripting_core::abi::guard_or(
+        || acacia_scripting_core::StatusCode::InternalError as u32,
+        || {
+            if out_identity.is_null() {
+                return bad_arg("out_identity", ArgError::Null { len: None });
+            }
+            if conn == 0 {
+                return status_invalid("connection is zero");
+            }
+            let identity = match with_net(|net| {
+                net.authenticated_identity(ConnectionId(conn))
+                    .and_then(|client| client.join_ticket)
+                    .ok_or_else(|| {
+                        set_last_error("connection has no authenticated join-ticket identity");
+                        net_status::NotConnected
+                    })
+            }) {
+                Ok(identity) => identity,
+                Err(code) => return code,
+            };
+            if identity.claims.len() > crate::core::join_ticket::MAX_JOIN_TICKET_CLAIMS_BYTES {
+                return status_invalid("authenticated join-ticket claims exceed the ABI capacity");
+            }
+            let mut snapshot = FfiAuthenticatedIdentity {
+                subject: identity.subject,
+                issued_at: identity.issued_at,
+                expires_at: identity.expires_at,
+                claims_len: identity.claims.len() as u16,
+                ..FfiAuthenticatedIdentity::default()
+            };
+            snapshot.claims[..identity.claims.len()].copy_from_slice(&identity.claims);
+            out_identity.write(snapshot);
+            status_ok()
+        },
+    )
 }
 
 /// Close a connection. `NetEvent::Disconnected` follows.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_net_disconnect(conn: u64) -> u32 {
-    match with_net(|net| net.disconnect(ConnectionId(conn)).map_err(map_net_error)) {
-        Ok(()) => status_ok(),
-        Err(c) => c,
-    }
+    acacia_scripting_core::abi::guard_or(
+        || acacia_scripting_core::StatusCode::InternalError as u32,
+        || match with_net(|net| net.disconnect(ConnectionId(conn)).map_err(map_net_error)) {
+            Ok(()) => status_ok(),
+            Err(c) => c,
+        },
+    )
 }
 
 /// Copy the current list of connected `ConnectionId`s into the caller's
@@ -133,27 +154,32 @@ pub extern "C" fn acacia_net_disconnect(conn: u64) -> u32 {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_net_connections(buf: *mut u64, buf_capacity: i32, out_count: Out<'_, i32>) -> u32 {
-    if out_count.is_null() {
-        return bad_arg("out_count", ArgError::Null { len: None });
-    }
-    let conns = match with_net(|net| Ok(net.connections())) {
-        Ok(conns) => conns,
-        Err(c) => return c,
-    };
-    out_count.write(conns.len() as i32);
-    if buf.is_null() || buf_capacity < conns.len() as i32 {
-        return status_ok();
-    }
-    // SAFETY: C# passes `buf` as a `ulong` array of `buf_capacity` slots that
-    // nothing else touches during the call.
-    let slots = match unsafe { abi::out_slice(buf, buf_capacity) } {
-        Ok(slots) => slots,
-        Err(err) => return bad_arg("buf", err),
-    };
-    for (slot, conn) in slots.iter_mut().zip(&conns) {
-        slot.write(conn.0);
-    }
-    status_ok()
+    acacia_scripting_core::abi::guard_or(
+        || acacia_scripting_core::StatusCode::InternalError as u32,
+        || {
+            if out_count.is_null() {
+                return bad_arg("out_count", ArgError::Null { len: None });
+            }
+            let conns = match with_net(|net| Ok(net.connections())) {
+                Ok(conns) => conns,
+                Err(c) => return c,
+            };
+            out_count.write(conns.len() as i32);
+            if buf.is_null() || buf_capacity < conns.len() as i32 {
+                return status_ok();
+            }
+            // SAFETY: C# passes `buf` as a `ulong` array of `buf_capacity` slots that
+            // nothing else touches during the call.
+            let slots = match unsafe { abi::out_slice(buf, buf_capacity) } {
+                Ok(slots) => slots,
+                Err(err) => return bad_arg("buf", err),
+            };
+            for (slot, conn) in slots.iter_mut().zip(&conns) {
+                slot.write(conn.0);
+            }
+            status_ok()
+        },
+    )
 }
 
 // ---------------------------------------------------------------------------
@@ -177,21 +203,26 @@ pub unsafe extern "C" fn acacia_net_connections(buf: *mut u64, buf_capacity: i32
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_net_local_client_id(out_conn: Out<'_, u64>) -> u32 {
-    if out_conn.is_null() {
-        return bad_arg("out_conn", ArgError::Null { len: None });
-    }
-    match with_net(|net| {
-        if net.is_server() {
-            // Server: no peer link to ourselves; the sentinel is 0
-            // (ClientId::None on the C# side).
-            return Ok(0u64);
-        }
-        Ok(net.authoritative_client_id().map(|id| id.0).unwrap_or(0))
-    }) {
-        Ok(raw) => {
-            out_conn.write(raw);
-            status_ok()
-        }
-        Err(c) => c,
-    }
+    acacia_scripting_core::abi::guard_or(
+        || acacia_scripting_core::StatusCode::InternalError as u32,
+        || {
+            if out_conn.is_null() {
+                return bad_arg("out_conn", ArgError::Null { len: None });
+            }
+            match with_net(|net| {
+                if net.is_server() {
+                    // Server: no peer link to ourselves; the sentinel is 0
+                    // (ClientId::None on the C# side).
+                    return Ok(0u64);
+                }
+                Ok(net.authoritative_client_id().map(|id| id.0).unwrap_or(0))
+            }) {
+                Ok(raw) => {
+                    out_conn.write(raw);
+                    status_ok()
+                }
+                Err(c) => c,
+            }
+        },
+    )
 }

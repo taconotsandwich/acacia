@@ -10,34 +10,36 @@ use glam::Vec2;
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_physics2d_get_gravity(world_id: u32, out_gravity: Out<'_, FfiVec2>) -> StatusCode {
-    if out_gravity.is_null() {
-        return report("out_gravity", ArgError::Null { len: None });
-    }
-    match with_world(|world| {
-        let id = WorldId2D(world_id);
-        if let Some(worlds) = world.get_resource::<PhysicsWorlds2D>()
-            && let Some(pw) = worlds.get(id)
-        {
-            out_gravity.write(FfiVec2::from(pw.gravity));
-            return StatusCode::Ok;
+    acacia_scripting_core::abi::guard(|| {
+        if out_gravity.is_null() {
+            return report("out_gravity", ArgError::Null { len: None });
         }
-        // Fall back to `PhysicsConfig2D.gravity` for world 0 if no world
-        // exists yet.
-        if world_id == 0
-            && let Some(cfg) = world.get_resource::<PhysicsConfig2D>()
-        {
-            out_gravity.write(FfiVec2::from(cfg.gravity));
-            return StatusCode::Ok;
+        match with_world(|world| {
+            let id = WorldId2D(world_id);
+            if let Some(worlds) = world.get_resource::<PhysicsWorlds2D>()
+                && let Some(pw) = worlds.get(id)
+            {
+                out_gravity.write(FfiVec2::from(pw.gravity));
+                return StatusCode::Ok;
+            }
+            // Fall back to `PhysicsConfig2D.gravity` for world 0 if no world
+            // exists yet.
+            if world_id == 0
+                && let Some(cfg) = world.get_resource::<PhysicsConfig2D>()
+            {
+                out_gravity.write(FfiVec2::from(cfg.gravity));
+                return StatusCode::Ok;
+            }
+            set_last_error("physics world not initialized for the given world id");
+            StatusCode::ComponentNotFound
+        }) {
+            Some(status) => status,
+            None => {
+                set_last_error("no world pointer set");
+                StatusCode::InternalError
+            }
         }
-        set_last_error("physics world not initialized for the given world id");
-        StatusCode::ComponentNotFound
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
+    })
 }
 
 /// Set the gravity vector for `world_id`. When `world_id == 0`, also updates
@@ -45,39 +47,41 @@ pub extern "C" fn acacia_physics2d_get_gravity(world_id: u32, out_gravity: Out<'
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_physics2d_set_gravity(world_id: u32, gravity: In<'_, FfiVec2>) -> StatusCode {
-    let gravity = match required(gravity) {
-        Ok(gravity) => gravity,
-        Err(err) => return report("gravity", err),
-    };
-    let g = *gravity;
-    let new_gravity = match require_finite_vec2(Vec2::from(g), "2D gravity") {
-        Ok(value) => value,
-        Err(status) => return status,
-    };
-    match with_world_mut(|world| {
-        if world_id == 0
-            && let Some(cfg) = world.get_resource_mut::<PhysicsConfig2D>()
-        {
-            cfg.gravity = new_gravity;
-        }
-        let id = WorldId2D(world_id);
-        let Some(worlds) = world.get_resource_mut::<PhysicsWorlds2D>() else {
-            set_last_error("PhysicsWorlds2D resource not found");
-            return StatusCode::InternalError;
+    acacia_scripting_core::abi::guard(|| {
+        let gravity = match required(gravity) {
+            Ok(gravity) => gravity,
+            Err(err) => return report("gravity", err),
         };
-        if world_id == 0 {
-            // Keep the registry-level default in sync with config.
-            worlds.default_gravity = new_gravity;
+        let g = *gravity;
+        let new_gravity = match require_finite_vec2(Vec2::from(g), "2D gravity") {
+            Ok(value) => value,
+            Err(status) => return status,
+        };
+        match with_world_mut(|world| {
+            if world_id == 0
+                && let Some(cfg) = world.get_resource_mut::<PhysicsConfig2D>()
+            {
+                cfg.gravity = new_gravity;
+            }
+            let id = WorldId2D(world_id);
+            let Some(worlds) = world.get_resource_mut::<PhysicsWorlds2D>() else {
+                set_last_error("PhysicsWorlds2D resource not found");
+                return StatusCode::InternalError;
+            };
+            if world_id == 0 {
+                // Keep the registry-level default in sync with config.
+                worlds.default_gravity = new_gravity;
+            }
+            // Create the world lazily so the call always succeeds for valid IDs.
+            let pw = worlds.get_or_default(id);
+            pw.gravity = new_gravity;
+            StatusCode::Ok
+        }) {
+            Some(status) => status,
+            None => {
+                set_last_error("no world pointer set");
+                StatusCode::InternalError
+            }
         }
-        // Create the world lazily so the call always succeeds for valid IDs.
-        let pw = worlds.get_or_default(id);
-        pw.gravity = new_gravity;
-        StatusCode::Ok
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
+    })
 }

@@ -115,7 +115,8 @@ Package: `acacia-tweening`. Zone: runtime.
 - `ui`: installs the `UiMotionPort` and orders the late advance between
   `UI_PRE_STYLE_SET` and `UI_STYLE_SET`. Turned on by the matching
   `acacia` and `acacia-runtime` package features and editors.
-- `script-bridge`: managed callbacks and outputs, the binding decoder
+- `script-bridge`: managed callbacks and outputs (tracked in a
+  generational `acacia-ffi-abi` `SyncHandleTable`), the binding decoder
   and managed observers; always on through `acacia-tween-ffi`.
 - `profiler`: profiler scopes and gauges. `measurement`: per-stage
   counters for investigation builds. `test-fixtures`: mounts and compiles

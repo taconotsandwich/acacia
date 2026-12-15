@@ -29,16 +29,15 @@ Package: `acacia-editor`. Zone: tooling.
 - Holds editor view state apart from widgets (`EditorPresentation`) and
   the dock layout tree, solver and persistence (`dock`).
 - Defines the seams a package editor crate registers into (`package`)
-  and the package routes it serves (`PackageRouteHandler`).
-- Exposes the host over a C ABI for the managed editor
-  (`create_editor_host`, `acacia_editor_host_dispatch_json`).
+  and the package routes it serves (`PackageRouteHandler`). The C ABI
+  exports live in `acacia-editor-ffi`.
 
 ## Layout
 
 | Module | Responsibility |
 |---|---|
 | `session` | `EditorSession` (including `set_asset_import_diagnostic` and `sync_compiled_asset_diagnostics`), `EditorCommandResult`, `EditorRefreshHint`; one file or folder per domain under `src/session/` |
-| `host` | `EditorHost`, route dispatch, query answers from the snapshot, the C ABI, `package_routes`, `route_args`; route areas in `src/host/routes/` |
+| `host` | `EditorHost`, route dispatch, query answers from the snapshot, `package_routes`, `route_args`; route areas in `src/host/routes/` |
 | `state` | `EditorState`, `EditorPanelSnapshot`, `SnapshotHandle` |
 | `project` | Project files: asset documents, lifecycle, registry, import settings, builds, scripts, settings tables, the edit journal |
 | `presentation`, `panels`, `viewport` | View state, panel descriptors and availability, viewport surface types |
@@ -118,9 +117,8 @@ Package: `acacia-editor`. Zone: tooling.
   `acacia-script-fields`, `acacia-inspection`, `acacia-profiler`,
   `acacia-render`, `acacia-ui-controls`, `acacia-pkg`, `acacia-fs`,
   `acacia-paths`, `toml_edit`, `image`.
-- Dependents: `acacia-editor-host`, `acacia-editor-app`,
-  `acacia-editor-cli`, `acacia-editor-runtime`, `acacia-editor-cdylib`
-  and the package editor crates.
+- Dependents: `acacia-editor-ffi`, `acacia-editor-host`, `acacia-editor-app`,
+  `acacia-editor-cli`, `acacia-editor-runtime` and the package editor crates.
 
 ## Features
 
@@ -146,4 +144,3 @@ Package: `acacia-editor`. Zone: tooling.
 - `EditorSession::default` and `EditorHost::new` with `dispatch` or
   `dispatch_json`, from every composition root.
 - `install_play_backend` and `send_play_key_text` for the Game View.
-- `create_editor_host` behind the C ABI.

@@ -39,52 +39,60 @@ where
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_trail_renderer_set_time(entity: FfiEntity, time: f32) -> StatusCode {
-    let time = match require_finite_nonnegative(time, "time") {
-        Ok(value) => value,
-        Err(status) => return status,
-    };
-    with_trail_renderer_mut(entity, move |tr| {
-        tr.time = time;
-        StatusCode::Ok
+    acacia_scripting_core::abi::guard(|| {
+        let time = match require_finite_nonnegative(time, "time") {
+            Ok(value) => value,
+            Err(status) => return status,
+        };
+        with_trail_renderer_mut(entity, move |tr| {
+            tr.time = time;
+            StatusCode::Ok
+        })
     })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_trail_renderer_set_min_vertex_distance(entity: FfiEntity, dist: f32) -> StatusCode {
-    let dist = match require_finite_nonnegative(dist, "min_vertex_distance") {
-        Ok(value) => value,
-        Err(status) => return status,
-    };
-    with_trail_renderer_mut(entity, move |tr| {
-        tr.min_vertex_distance = dist;
-        StatusCode::Ok
+    acacia_scripting_core::abi::guard(|| {
+        let dist = match require_finite_nonnegative(dist, "min_vertex_distance") {
+            Ok(value) => value,
+            Err(status) => return status,
+        };
+        with_trail_renderer_mut(entity, move |tr| {
+            tr.min_vertex_distance = dist;
+            StatusCode::Ok
+        })
     })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_trail_renderer_set_start_width(entity: FfiEntity, width: f32) -> StatusCode {
-    let width = match require_finite_nonnegative(width, "start_width") {
-        Ok(value) => value,
-        Err(status) => return status,
-    };
-    with_trail_renderer_mut(entity, move |tr| {
-        tr.start_width = width;
-        StatusCode::Ok
+    acacia_scripting_core::abi::guard(|| {
+        let width = match require_finite_nonnegative(width, "start_width") {
+            Ok(value) => value,
+            Err(status) => return status,
+        };
+        with_trail_renderer_mut(entity, move |tr| {
+            tr.start_width = width;
+            StatusCode::Ok
+        })
     })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_trail_renderer_set_end_width(entity: FfiEntity, width: f32) -> StatusCode {
-    let width = match require_finite_nonnegative(width, "end_width") {
-        Ok(value) => value,
-        Err(status) => return status,
-    };
-    with_trail_renderer_mut(entity, move |tr| {
-        tr.end_width = width;
-        StatusCode::Ok
+    acacia_scripting_core::abi::guard(|| {
+        let width = match require_finite_nonnegative(width, "end_width") {
+            Ok(value) => value,
+            Err(status) => return status,
+        };
+        with_trail_renderer_mut(entity, move |tr| {
+            tr.end_width = width;
+            StatusCode::Ok
+        })
     })
 }
 
@@ -97,75 +105,83 @@ pub extern "C" fn acacia_trail_renderer_set_start_color(
     b: f32,
     a: f32,
 ) -> StatusCode {
-    let r = match require_unit(r, "start_color.r") {
-        Ok(value) => value,
-        Err(status) => return status,
-    };
-    let g = match require_unit(g, "start_color.g") {
-        Ok(value) => value,
-        Err(status) => return status,
-    };
-    let b = match require_unit(b, "start_color.b") {
-        Ok(value) => value,
-        Err(status) => return status,
-    };
-    let a = match require_unit(a, "start_color.a") {
-        Ok(value) => value,
-        Err(status) => return status,
-    };
-    with_trail_renderer_mut(entity, move |tr| {
-        tr.start_color = acacia_core::Color::new(r, g, b, a);
-        StatusCode::Ok
+    acacia_scripting_core::abi::guard(|| {
+        let r = match require_unit(r, "start_color.r") {
+            Ok(value) => value,
+            Err(status) => return status,
+        };
+        let g = match require_unit(g, "start_color.g") {
+            Ok(value) => value,
+            Err(status) => return status,
+        };
+        let b = match require_unit(b, "start_color.b") {
+            Ok(value) => value,
+            Err(status) => return status,
+        };
+        let a = match require_unit(a, "start_color.a") {
+            Ok(value) => value,
+            Err(status) => return status,
+        };
+        with_trail_renderer_mut(entity, move |tr| {
+            tr.start_color = acacia_core::Color::new(r, g, b, a);
+            StatusCode::Ok
+        })
     })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_trail_renderer_set_end_color(entity: FfiEntity, r: f32, g: f32, b: f32, a: f32) -> StatusCode {
-    let r = match require_unit(r, "end_color.r") {
-        Ok(value) => value,
-        Err(status) => return status,
-    };
-    let g = match require_unit(g, "end_color.g") {
-        Ok(value) => value,
-        Err(status) => return status,
-    };
-    let b = match require_unit(b, "end_color.b") {
-        Ok(value) => value,
-        Err(status) => return status,
-    };
-    let a = match require_unit(a, "end_color.a") {
-        Ok(value) => value,
-        Err(status) => return status,
-    };
-    with_trail_renderer_mut(entity, move |tr| {
-        tr.end_color = acacia_core::Color::new(r, g, b, a);
-        StatusCode::Ok
+    acacia_scripting_core::abi::guard(|| {
+        let r = match require_unit(r, "end_color.r") {
+            Ok(value) => value,
+            Err(status) => return status,
+        };
+        let g = match require_unit(g, "end_color.g") {
+            Ok(value) => value,
+            Err(status) => return status,
+        };
+        let b = match require_unit(b, "end_color.b") {
+            Ok(value) => value,
+            Err(status) => return status,
+        };
+        let a = match require_unit(a, "end_color.a") {
+            Ok(value) => value,
+            Err(status) => return status,
+        };
+        with_trail_renderer_mut(entity, move |tr| {
+            tr.end_color = acacia_core::Color::new(r, g, b, a);
+            StatusCode::Ok
+        })
     })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_trail_renderer_set_autodestruct(entity: FfiEntity, autodestruct: u8) -> StatusCode {
-    let autodestruct = match bool_from_u8(autodestruct, "autodestruct") {
-        Ok(value) => value,
-        Err(status) => return status,
-    };
-    with_trail_renderer_mut(entity, move |tr| {
-        tr.autodestruct = autodestruct;
-        StatusCode::Ok
+    acacia_scripting_core::abi::guard(|| {
+        let autodestruct = match bool_from_u8(autodestruct, "autodestruct") {
+            Ok(value) => value,
+            Err(status) => return status,
+        };
+        with_trail_renderer_mut(entity, move |tr| {
+            tr.autodestruct = autodestruct;
+            StatusCode::Ok
+        })
     })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_trail_renderer_set_emitting(entity: FfiEntity, emitting: u8) -> StatusCode {
-    let emitting = match bool_from_u8(emitting, "emitting") {
-        Ok(value) => value,
-        Err(status) => return status,
-    };
-    with_trail_renderer_mut(entity, move |tr| {
-        tr.emitting = emitting;
-        StatusCode::Ok
+    acacia_scripting_core::abi::guard(|| {
+        let emitting = match bool_from_u8(emitting, "emitting") {
+            Ok(value) => value,
+            Err(status) => return status,
+        };
+        with_trail_renderer_mut(entity, move |tr| {
+            tr.emitting = emitting;
+            StatusCode::Ok
+        })
     })
 }

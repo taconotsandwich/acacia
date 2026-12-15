@@ -64,7 +64,7 @@ fn rollback_test_reload(
     retry_snapshot: &super::ManagedScriptRetrySnapshot,
 ) -> Result<(), String> {
     acacia_script_cs::ffi::script::discard_all_managed_script_storage(world);
-    acacia_script_cs::ffi::script::reset_script_packet_storage(world)?;
+    acacia_script_cs::ffi::script::reset_script_packet_storage(world).map_err(|error| error.to_string())?;
     retry_snapshot.restore(world);
     Ok(())
 }

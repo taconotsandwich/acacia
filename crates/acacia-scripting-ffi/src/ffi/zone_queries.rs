@@ -327,91 +327,101 @@ unsafe fn write_resolved<Q: FfiZoneQueryOps>(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_zone_prepare() -> StatusCode {
-    let result = write_world(|world| {
-        Zones::prepare(world);
-        Ok(())
+    acacia_scripting_core::abi::guard(|| {
+        let result = write_world(|world| {
+            Zones::prepare(world);
+            Ok(())
+        })
+        .unwrap_or_else(|| {
+            Err(error(
+                ZoneErrorCode::WrongThread,
+                "zone prepare requires a live control-thread world",
+            ))
+        });
+        status(result)
     })
-    .unwrap_or_else(|| {
-        Err(error(
-            ZoneErrorCode::WrongThread,
-            "zone prepare requires a live control-thread world",
-        ))
-    });
-    status(result)
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_zone_query_buffer_create(capacity: u32, out: Out<'_, u64>) -> StatusCode {
-    if out.is_null() {
-        return status(Err(invalid("query buffer output is null")));
-    }
-    let capacity = match usize::try_from(capacity) {
-        Ok(capacity) => capacity,
-        Err(_) => return status(Err(invalid("query buffer capacity exceeds platform range"))),
-    };
-    with_query_host(|_, host| {
-        let handle = insert_handle(
-            &mut host.buffers,
-            ZoneBufferSlot {
-                buffer: ZoneQueryBuffer::new(capacity),
-                leased: false,
-            },
-            "zone query buffer",
-        )?;
-        out.write(handle);
-        Ok(())
+    acacia_scripting_core::abi::guard(|| {
+        if out.is_null() {
+            return status(Err(invalid("query buffer output is null")));
+        }
+        let capacity = match usize::try_from(capacity) {
+            Ok(capacity) => capacity,
+            Err(_) => return status(Err(invalid("query buffer capacity exceeds platform range"))),
+        };
+        with_query_host(|_, host| {
+            let handle = insert_handle(
+                &mut host.buffers,
+                ZoneBufferSlot {
+                    buffer: ZoneQueryBuffer::new(capacity),
+                    leased: false,
+                },
+                "zone query buffer",
+            )?;
+            out.write(handle);
+            Ok(())
+        })
     })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_zone_query_buffer_reserve(buffer: u64, capacity: u32) -> StatusCode {
-    let capacity = match usize::try_from(capacity) {
-        Ok(capacity) => capacity,
-        Err(_) => return status(Err(invalid("query buffer capacity exceeds platform range"))),
-    };
-    with_query_host(|_, host| {
-        let handle = require_handle(buffer, "zone query buffer")?;
-        let slot = host.buffers.get_mut(handle).ok_or_else(stale)?;
-        if slot.leased {
-            return Err(invalid(
-                "cannot resize zone query buffer while an active query leases it",
-            ));
-        }
-        slot.buffer.reserve(capacity);
-        Ok(())
+    acacia_scripting_core::abi::guard(|| {
+        let capacity = match usize::try_from(capacity) {
+            Ok(capacity) => capacity,
+            Err(_) => return status(Err(invalid("query buffer capacity exceeds platform range"))),
+        };
+        with_query_host(|_, host| {
+            let handle = require_handle(buffer, "zone query buffer")?;
+            let slot = host.buffers.get_mut(handle).ok_or_else(stale)?;
+            if slot.leased {
+                return Err(invalid(
+                    "cannot resize zone query buffer while an active query leases it",
+                ));
+            }
+            slot.buffer.reserve(capacity);
+            Ok(())
+        })
     })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_zone_query_buffer_info(buffer: u64, out_capacity: Out<'_, u32>) -> StatusCode {
-    if out_capacity.is_null() {
-        return status(Err(invalid("query buffer capacity output is null")));
-    }
-    with_query_host(|_, host| {
-        let handle = require_handle(buffer, "zone query buffer")?;
-        let slot = host.buffers.get(handle).ok_or_else(stale)?;
-        let cap = u32::try_from(slot.buffer.capacity()).unwrap_or(u32::MAX);
-        out_capacity.write(cap);
-        Ok(())
+    acacia_scripting_core::abi::guard(|| {
+        if out_capacity.is_null() {
+            return status(Err(invalid("query buffer capacity output is null")));
+        }
+        with_query_host(|_, host| {
+            let handle = require_handle(buffer, "zone query buffer")?;
+            let slot = host.buffers.get(handle).ok_or_else(stale)?;
+            let cap = u32::try_from(slot.buffer.capacity()).unwrap_or(u32::MAX);
+            out_capacity.write(cap);
+            Ok(())
+        })
     })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_zone_query_buffer_release(buffer: u64) -> StatusCode {
-    with_query_host(|_, host| {
-        let handle = require_handle(buffer, "zone query buffer")?;
-        let slot = host.buffers.get(handle).ok_or_else(stale)?;
-        if slot.leased {
-            return Err(invalid(
-                "cannot release zone query buffer while an active query leases it",
-            ));
-        }
-        host.buffers.remove(handle).ok_or_else(stale)?;
-        Ok(())
+    acacia_scripting_core::abi::guard(|| {
+        with_query_host(|_, host| {
+            let handle = require_handle(buffer, "zone query buffer")?;
+            let slot = host.buffers.get(handle).ok_or_else(stale)?;
+            if slot.leased {
+                return Err(invalid(
+                    "cannot release zone query buffer while an active query leases it",
+                ));
+            }
+            host.buffers.remove(handle).ok_or_else(stale)?;
+            Ok(())
+        })
     })
 }
 
@@ -419,13 +429,15 @@ pub extern "C" fn acacia_zone_query_buffer_release(buffer: u64) -> StatusCode {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_zone_snapshot2d_acquire(out: Out<'_, u64>) -> StatusCode {
-    if out.is_null() {
-        return status(Err(invalid("snapshot output is null")));
-    }
-    with_query_host(|world, host| {
-        let snapshot = Zones::snapshot_2d(world);
-        out.write(insert_handle(&mut host.snapshots_2d, snapshot, "2D zone snapshot")?);
-        Ok(())
+    acacia_scripting_core::abi::guard(|| {
+        if out.is_null() {
+            return status(Err(invalid("snapshot output is null")));
+        }
+        with_query_host(|world, host| {
+            let snapshot = Zones::snapshot_2d(world);
+            out.write(insert_handle(&mut host.snapshots_2d, snapshot, "2D zone snapshot")?);
+            Ok(())
+        })
     })
 }
 
@@ -433,14 +445,16 @@ pub extern "C" fn acacia_zone_snapshot2d_acquire(out: Out<'_, u64>) -> StatusCod
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_zone_snapshot2d_info(snapshot: u64, out: Out<'_, FfiZoneSnapshotInfo>) -> StatusCode {
-    if out.is_null() {
-        return status(Err(invalid("snapshot info output is null")));
-    }
-    with_query_host(|_, host| {
-        let handle = require_handle(snapshot, "zone snapshot")?;
-        let snap = host.snapshots_2d.get(handle).ok_or_else(stale)?;
-        out.write(snapshot_info(snap.revision(), snap.zone_count())?);
-        Ok(())
+    acacia_scripting_core::abi::guard(|| {
+        if out.is_null() {
+            return status(Err(invalid("snapshot info output is null")));
+        }
+        with_query_host(|_, host| {
+            let handle = require_handle(snapshot, "zone snapshot")?;
+            let snap = host.snapshots_2d.get(handle).ok_or_else(stale)?;
+            out.write(snapshot_info(snap.revision(), snap.zone_count())?);
+            Ok(())
+        })
     })
 }
 
@@ -448,10 +462,12 @@ pub extern "C" fn acacia_zone_snapshot2d_info(snapshot: u64, out: Out<'_, FfiZon
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_zone_snapshot2d_release(snapshot: u64) -> StatusCode {
-    with_query_host(|_, host| {
-        let handle = require_handle(snapshot, "zone snapshot")?;
-        host.snapshots_2d.remove(handle).ok_or_else(stale)?;
-        Ok(())
+    acacia_scripting_core::abi::guard(|| {
+        with_query_host(|_, host| {
+            let handle = require_handle(snapshot, "zone snapshot")?;
+            host.snapshots_2d.remove(handle).ok_or_else(stale)?;
+            Ok(())
+        })
     })
 }
 
@@ -464,19 +480,21 @@ pub extern "C" fn acacia_zone_snapshot2d_query(
     layers: u32,
     out: Out<'_, u64>,
 ) -> StatusCode {
-    if out.is_null() {
-        return status(Err(invalid("query output is null")));
-    }
-    with_query_host(|_, host| {
-        let handle = require_handle(snapshot, "zone snapshot")?;
-        let snap = host.snapshots_2d.get(handle).ok_or_else(stale)?;
-        let query = snap.query(point, ZoneLayerMask::new(layers))?;
-        out.write(insert_handle(
-            &mut host.queries_2d,
-            QuerySlot2D::Owned(query),
-            "2D zone query",
-        )?);
-        Ok(())
+    acacia_scripting_core::abi::guard(|| {
+        if out.is_null() {
+            return status(Err(invalid("query output is null")));
+        }
+        with_query_host(|_, host| {
+            let handle = require_handle(snapshot, "zone snapshot")?;
+            let snap = host.snapshots_2d.get(handle).ok_or_else(stale)?;
+            let query = snap.query(point, ZoneLayerMask::new(layers))?;
+            out.write(insert_handle(
+                &mut host.queries_2d,
+                QuerySlot2D::Owned(query),
+                "2D zone query",
+            )?);
+            Ok(())
+        })
     })
 }
 
@@ -490,33 +508,35 @@ pub extern "C" fn acacia_zone_snapshot2d_query_into(
     buffer: u64,
     out: Out<'_, u64>,
 ) -> StatusCode {
-    if out.is_null() {
-        return status(Err(invalid("query output is null")));
-    }
-    with_query_host(|_, host| {
-        let snap_handle = require_handle(snapshot, "zone snapshot")?;
-        let buf_handle = require_handle(buffer, "zone query buffer")?;
-        let snap = host.snapshots_2d.get(snap_handle).ok_or_else(stale)?.clone();
-        let slot = host.buffers.get_mut(buf_handle).ok_or_else(stale)?;
-        if slot.leased {
-            return Err(invalid("zone query buffer is already leased by an active query"));
+    acacia_scripting_core::abi::guard(|| {
+        if out.is_null() {
+            return status(Err(invalid("query output is null")));
         }
-        let mask = ZoneLayerMask::new(layers);
-        let query_result = snap.query_into(point, mask, &mut slot.buffer).map(|_| ());
-        query_result?;
-        let handle = insert_handle(
-            &mut host.queries_2d,
-            QuerySlot2D::Leased {
-                snapshot: snap,
-                point,
-                layers: mask,
-                buffer: buf_handle,
-            },
-            "2D zone query",
-        )?;
-        slot.leased = true;
-        out.write(handle);
-        Ok(())
+        with_query_host(|_, host| {
+            let snap_handle = require_handle(snapshot, "zone snapshot")?;
+            let buf_handle = require_handle(buffer, "zone query buffer")?;
+            let snap = host.snapshots_2d.get(snap_handle).ok_or_else(stale)?.clone();
+            let slot = host.buffers.get_mut(buf_handle).ok_or_else(stale)?;
+            if slot.leased {
+                return Err(invalid("zone query buffer is already leased by an active query"));
+            }
+            let mask = ZoneLayerMask::new(layers);
+            let query_result = snap.query_into(point, mask, &mut slot.buffer).map(|_| ());
+            query_result?;
+            let handle = insert_handle(
+                &mut host.queries_2d,
+                QuerySlot2D::Leased {
+                    snapshot: snap,
+                    point,
+                    layers: mask,
+                    buffer: buf_handle,
+                },
+                "2D zone query",
+            )?;
+            slot.leased = true;
+            out.write(handle);
+            Ok(())
+        })
     })
 }
 
@@ -524,32 +544,34 @@ pub extern "C" fn acacia_zone_snapshot2d_query_into(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_zone_query2d_info(query: u64, out: Out<'_, FfiZoneQuery2DInfo>) -> StatusCode {
-    if out.is_null() {
-        return status(Err(invalid("query info output is null")));
-    }
-    with_query_host(|_, host| {
-        let handle = require_handle(query, "2D zone query")?;
-        let info = match host.queries_2d.get(handle).ok_or_else(stale)? {
-            QuerySlot2D::Owned(q) => FfiZoneQuery2DInfo {
-                snapshot_revision: q.snapshot_revision(),
-                point: q.point(),
-                layers: q.layers().value(),
-                _pad0: 0,
-            },
-            QuerySlot2D::Leased {
-                snapshot,
-                point,
-                layers,
-                ..
-            } => FfiZoneQuery2DInfo {
-                snapshot_revision: snapshot.revision(),
-                point: *point,
-                layers: layers.value(),
-                _pad0: 0,
-            },
-        };
-        out.write(info);
-        Ok(())
+    acacia_scripting_core::abi::guard(|| {
+        if out.is_null() {
+            return status(Err(invalid("query info output is null")));
+        }
+        with_query_host(|_, host| {
+            let handle = require_handle(query, "2D zone query")?;
+            let info = match host.queries_2d.get(handle).ok_or_else(stale)? {
+                QuerySlot2D::Owned(q) => FfiZoneQuery2DInfo {
+                    snapshot_revision: q.snapshot_revision(),
+                    point: q.point(),
+                    layers: q.layers().value(),
+                    _pad0: 0,
+                },
+                QuerySlot2D::Leased {
+                    snapshot,
+                    point,
+                    layers,
+                    ..
+                } => FfiZoneQuery2DInfo {
+                    snapshot_revision: snapshot.revision(),
+                    point: *point,
+                    layers: layers.value(),
+                    _pad0: 0,
+                },
+            };
+            out.write(info);
+            Ok(())
+        })
     })
 }
 
@@ -567,32 +589,34 @@ pub unsafe extern "C" fn acacia_zone_query2d_contributions(
     capacity: u32,
     required: Out<'_, u32>,
 ) -> StatusCode {
-    // SAFETY: caller guarantees readability of eligibility span.
-    let mask = match unsafe { parse_eligibility(eligibility_ptr, eligibility_len) } {
-        Ok(mask) => mask,
-        Err(err) => return status(Err(err)),
-    };
-    with_query_host(|world, host| {
-        let q_handle = require_handle(query, "2D zone query")?;
-        let b_handle = require_handle(binding, "zone type binding")?;
-        let binding = clone_binding_in_world(world, b_handle)?;
-        match host.queries_2d.get(q_handle).ok_or_else(stale)? {
-            QuerySlot2D::Owned(q) => {
-                // SAFETY: caller provides writable output buffer and required length slot.
-                unsafe { write_contributions(q, &binding, mask, out_ptr, capacity, required) }
+    acacia_scripting_core::abi::guard(|| {
+        // SAFETY: caller guarantees readability of eligibility span.
+        let mask = match unsafe { parse_eligibility(eligibility_ptr, eligibility_len) } {
+            Ok(mask) => mask,
+            Err(err) => return status(Err(err)),
+        };
+        with_query_host(|world, host| {
+            let q_handle = require_handle(query, "2D zone query")?;
+            let b_handle = require_handle(binding, "zone type binding")?;
+            let binding = clone_binding_in_world(world, b_handle)?;
+            match host.queries_2d.get(q_handle).ok_or_else(stale)? {
+                QuerySlot2D::Owned(q) => {
+                    // SAFETY: caller provides writable output buffer and required length slot.
+                    unsafe { write_contributions(q, &binding, mask, out_ptr, capacity, required) }
+                }
+                QuerySlot2D::Leased {
+                    snapshot,
+                    point,
+                    layers,
+                    buffer,
+                } => {
+                    let slot = host.buffers.get_mut(*buffer).ok_or_else(stale)?;
+                    let q = slot.buffer.view_2d(snapshot, *point, *layers);
+                    // SAFETY: caller provides writable output buffer and required length slot.
+                    unsafe { write_contributions(&q, &binding, mask, out_ptr, capacity, required) }
+                }
             }
-            QuerySlot2D::Leased {
-                snapshot,
-                point,
-                layers,
-                buffer,
-            } => {
-                let slot = host.buffers.get_mut(*buffer).ok_or_else(stale)?;
-                let q = slot.buffer.view_2d(snapshot, *point, *layers);
-                // SAFETY: caller provides writable output buffer and required length slot.
-                unsafe { write_contributions(&q, &binding, mask, out_ptr, capacity, required) }
-            }
-        }
+        })
     })
 }
 
@@ -612,34 +636,36 @@ pub unsafe extern "C" fn acacia_zone_query2d_resolve(
     capacity: u32,
     required: Out<'_, u32>,
 ) -> StatusCode {
-    // SAFETY: caller guarantees readability of input spans.
-    let (base_bytes, mask) = match (unsafe { input(base_ptr, base_len) }, unsafe {
-        parse_eligibility(eligibility_ptr, eligibility_len)
-    }) {
-        (Ok(base), Ok(mask)) => (base, mask),
-        (Err(err), _) | (_, Err(err)) => return status(Err(err)),
-    };
-    with_query_host(|world, host| {
-        let q_handle = require_handle(query, "2D zone query")?;
-        let b_handle = require_handle(binding, "zone type binding")?;
-        let binding = clone_binding_in_world(world, b_handle)?;
-        match host.queries_2d.get(q_handle).ok_or_else(stale)? {
-            QuerySlot2D::Owned(q) => {
-                // SAFETY: caller provides writable output buffer and required length slot.
-                unsafe { write_resolved(q, &binding, base_bytes, mask, out_ptr, capacity, required) }
+    acacia_scripting_core::abi::guard(|| {
+        // SAFETY: caller guarantees readability of input spans.
+        let (base_bytes, mask) = match (unsafe { input(base_ptr, base_len) }, unsafe {
+            parse_eligibility(eligibility_ptr, eligibility_len)
+        }) {
+            (Ok(base), Ok(mask)) => (base, mask),
+            (Err(err), _) | (_, Err(err)) => return status(Err(err)),
+        };
+        with_query_host(|world, host| {
+            let q_handle = require_handle(query, "2D zone query")?;
+            let b_handle = require_handle(binding, "zone type binding")?;
+            let binding = clone_binding_in_world(world, b_handle)?;
+            match host.queries_2d.get(q_handle).ok_or_else(stale)? {
+                QuerySlot2D::Owned(q) => {
+                    // SAFETY: caller provides writable output buffer and required length slot.
+                    unsafe { write_resolved(q, &binding, base_bytes, mask, out_ptr, capacity, required) }
+                }
+                QuerySlot2D::Leased {
+                    snapshot,
+                    point,
+                    layers,
+                    buffer,
+                } => {
+                    let slot = host.buffers.get_mut(*buffer).ok_or_else(stale)?;
+                    let q = slot.buffer.view_2d(snapshot, *point, *layers);
+                    // SAFETY: caller provides writable output buffer and required length slot.
+                    unsafe { write_resolved(&q, &binding, base_bytes, mask, out_ptr, capacity, required) }
+                }
             }
-            QuerySlot2D::Leased {
-                snapshot,
-                point,
-                layers,
-                buffer,
-            } => {
-                let slot = host.buffers.get_mut(*buffer).ok_or_else(stale)?;
-                let q = slot.buffer.view_2d(snapshot, *point, *layers);
-                // SAFETY: caller provides writable output buffer and required length slot.
-                unsafe { write_resolved(&q, &binding, base_bytes, mask, out_ptr, capacity, required) }
-            }
-        }
+        })
     })
 }
 
@@ -647,14 +673,16 @@ pub unsafe extern "C" fn acacia_zone_query2d_resolve(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_zone_query2d_release(query: u64) -> StatusCode {
-    with_query_host(|_, host| {
-        let handle = require_handle(query, "2D zone query")?;
-        if let QuerySlot2D::Leased { buffer, .. } = host.queries_2d.remove(handle).ok_or_else(stale)?
-            && let Some(slot) = host.buffers.get_mut(buffer)
-        {
-            slot.leased = false;
-        }
-        Ok(())
+    acacia_scripting_core::abi::guard(|| {
+        with_query_host(|_, host| {
+            let handle = require_handle(query, "2D zone query")?;
+            if let QuerySlot2D::Leased { buffer, .. } = host.queries_2d.remove(handle).ok_or_else(stale)?
+                && let Some(slot) = host.buffers.get_mut(buffer)
+            {
+                slot.leased = false;
+            }
+            Ok(())
+        })
     })
 }
 
@@ -662,13 +690,15 @@ pub extern "C" fn acacia_zone_query2d_release(query: u64) -> StatusCode {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_zone_snapshot3d_acquire(out: Out<'_, u64>) -> StatusCode {
-    if out.is_null() {
-        return status(Err(invalid("snapshot output is null")));
-    }
-    with_query_host(|world, host| {
-        let snapshot = Zones::snapshot_3d(world);
-        out.write(insert_handle(&mut host.snapshots_3d, snapshot, "3D zone snapshot")?);
-        Ok(())
+    acacia_scripting_core::abi::guard(|| {
+        if out.is_null() {
+            return status(Err(invalid("snapshot output is null")));
+        }
+        with_query_host(|world, host| {
+            let snapshot = Zones::snapshot_3d(world);
+            out.write(insert_handle(&mut host.snapshots_3d, snapshot, "3D zone snapshot")?);
+            Ok(())
+        })
     })
 }
 
@@ -676,14 +706,16 @@ pub extern "C" fn acacia_zone_snapshot3d_acquire(out: Out<'_, u64>) -> StatusCod
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_zone_snapshot3d_info(snapshot: u64, out: Out<'_, FfiZoneSnapshotInfo>) -> StatusCode {
-    if out.is_null() {
-        return status(Err(invalid("snapshot info output is null")));
-    }
-    with_query_host(|_, host| {
-        let handle = require_handle(snapshot, "zone snapshot")?;
-        let snap = host.snapshots_3d.get(handle).ok_or_else(stale)?;
-        out.write(snapshot_info(snap.revision(), snap.zone_count())?);
-        Ok(())
+    acacia_scripting_core::abi::guard(|| {
+        if out.is_null() {
+            return status(Err(invalid("snapshot info output is null")));
+        }
+        with_query_host(|_, host| {
+            let handle = require_handle(snapshot, "zone snapshot")?;
+            let snap = host.snapshots_3d.get(handle).ok_or_else(stale)?;
+            out.write(snapshot_info(snap.revision(), snap.zone_count())?);
+            Ok(())
+        })
     })
 }
 
@@ -691,10 +723,12 @@ pub extern "C" fn acacia_zone_snapshot3d_info(snapshot: u64, out: Out<'_, FfiZon
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_zone_snapshot3d_release(snapshot: u64) -> StatusCode {
-    with_query_host(|_, host| {
-        let handle = require_handle(snapshot, "zone snapshot")?;
-        host.snapshots_3d.remove(handle).ok_or_else(stale)?;
-        Ok(())
+    acacia_scripting_core::abi::guard(|| {
+        with_query_host(|_, host| {
+            let handle = require_handle(snapshot, "zone snapshot")?;
+            host.snapshots_3d.remove(handle).ok_or_else(stale)?;
+            Ok(())
+        })
     })
 }
 
@@ -707,19 +741,21 @@ pub extern "C" fn acacia_zone_snapshot3d_query(
     layers: u32,
     out: Out<'_, u64>,
 ) -> StatusCode {
-    if out.is_null() {
-        return status(Err(invalid("query output is null")));
-    }
-    with_query_host(|_, host| {
-        let handle = require_handle(snapshot, "zone snapshot")?;
-        let snap = host.snapshots_3d.get(handle).ok_or_else(stale)?;
-        let query = snap.query(point, ZoneLayerMask::new(layers))?;
-        out.write(insert_handle(
-            &mut host.queries_3d,
-            QuerySlot3D::Owned(query),
-            "3D zone query",
-        )?);
-        Ok(())
+    acacia_scripting_core::abi::guard(|| {
+        if out.is_null() {
+            return status(Err(invalid("query output is null")));
+        }
+        with_query_host(|_, host| {
+            let handle = require_handle(snapshot, "zone snapshot")?;
+            let snap = host.snapshots_3d.get(handle).ok_or_else(stale)?;
+            let query = snap.query(point, ZoneLayerMask::new(layers))?;
+            out.write(insert_handle(
+                &mut host.queries_3d,
+                QuerySlot3D::Owned(query),
+                "3D zone query",
+            )?);
+            Ok(())
+        })
     })
 }
 
@@ -733,33 +769,35 @@ pub extern "C" fn acacia_zone_snapshot3d_query_into(
     buffer: u64,
     out: Out<'_, u64>,
 ) -> StatusCode {
-    if out.is_null() {
-        return status(Err(invalid("query output is null")));
-    }
-    with_query_host(|_, host| {
-        let snap_handle = require_handle(snapshot, "zone snapshot")?;
-        let buf_handle = require_handle(buffer, "zone query buffer")?;
-        let snap = host.snapshots_3d.get(snap_handle).ok_or_else(stale)?.clone();
-        let slot = host.buffers.get_mut(buf_handle).ok_or_else(stale)?;
-        if slot.leased {
-            return Err(invalid("zone query buffer is already leased by an active query"));
+    acacia_scripting_core::abi::guard(|| {
+        if out.is_null() {
+            return status(Err(invalid("query output is null")));
         }
-        let mask = ZoneLayerMask::new(layers);
-        let query_result = snap.query_into(point, mask, &mut slot.buffer).map(|_| ());
-        query_result?;
-        let handle = insert_handle(
-            &mut host.queries_3d,
-            QuerySlot3D::Leased {
-                snapshot: snap,
-                point,
-                layers: mask,
-                buffer: buf_handle,
-            },
-            "3D zone query",
-        )?;
-        slot.leased = true;
-        out.write(handle);
-        Ok(())
+        with_query_host(|_, host| {
+            let snap_handle = require_handle(snapshot, "zone snapshot")?;
+            let buf_handle = require_handle(buffer, "zone query buffer")?;
+            let snap = host.snapshots_3d.get(snap_handle).ok_or_else(stale)?.clone();
+            let slot = host.buffers.get_mut(buf_handle).ok_or_else(stale)?;
+            if slot.leased {
+                return Err(invalid("zone query buffer is already leased by an active query"));
+            }
+            let mask = ZoneLayerMask::new(layers);
+            let query_result = snap.query_into(point, mask, &mut slot.buffer).map(|_| ());
+            query_result?;
+            let handle = insert_handle(
+                &mut host.queries_3d,
+                QuerySlot3D::Leased {
+                    snapshot: snap,
+                    point,
+                    layers: mask,
+                    buffer: buf_handle,
+                },
+                "3D zone query",
+            )?;
+            slot.leased = true;
+            out.write(handle);
+            Ok(())
+        })
     })
 }
 
@@ -767,30 +805,32 @@ pub extern "C" fn acacia_zone_snapshot3d_query_into(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_zone_query3d_info(query: u64, out: Out<'_, FfiZoneQuery3DInfo>) -> StatusCode {
-    if out.is_null() {
-        return status(Err(invalid("query info output is null")));
-    }
-    with_query_host(|_, host| {
-        let handle = require_handle(query, "3D zone query")?;
-        let info = match host.queries_3d.get(handle).ok_or_else(stale)? {
-            QuerySlot3D::Owned(q) => FfiZoneQuery3DInfo {
-                snapshot_revision: q.snapshot_revision(),
-                point: q.point(),
-                layers: q.layers().value(),
-            },
-            QuerySlot3D::Leased {
-                snapshot,
-                point,
-                layers,
-                ..
-            } => FfiZoneQuery3DInfo {
-                snapshot_revision: snapshot.revision(),
-                point: *point,
-                layers: layers.value(),
-            },
-        };
-        out.write(info);
-        Ok(())
+    acacia_scripting_core::abi::guard(|| {
+        if out.is_null() {
+            return status(Err(invalid("query info output is null")));
+        }
+        with_query_host(|_, host| {
+            let handle = require_handle(query, "3D zone query")?;
+            let info = match host.queries_3d.get(handle).ok_or_else(stale)? {
+                QuerySlot3D::Owned(q) => FfiZoneQuery3DInfo {
+                    snapshot_revision: q.snapshot_revision(),
+                    point: q.point(),
+                    layers: q.layers().value(),
+                },
+                QuerySlot3D::Leased {
+                    snapshot,
+                    point,
+                    layers,
+                    ..
+                } => FfiZoneQuery3DInfo {
+                    snapshot_revision: snapshot.revision(),
+                    point: *point,
+                    layers: layers.value(),
+                },
+            };
+            out.write(info);
+            Ok(())
+        })
     })
 }
 
@@ -808,32 +848,34 @@ pub unsafe extern "C" fn acacia_zone_query3d_contributions(
     capacity: u32,
     required: Out<'_, u32>,
 ) -> StatusCode {
-    // SAFETY: caller guarantees readability of eligibility span.
-    let mask = match unsafe { parse_eligibility(eligibility_ptr, eligibility_len) } {
-        Ok(mask) => mask,
-        Err(err) => return status(Err(err)),
-    };
-    with_query_host(|world, host| {
-        let q_handle = require_handle(query, "3D zone query")?;
-        let b_handle = require_handle(binding, "zone type binding")?;
-        let binding = clone_binding_in_world(world, b_handle)?;
-        match host.queries_3d.get(q_handle).ok_or_else(stale)? {
-            QuerySlot3D::Owned(q) => {
-                // SAFETY: caller provides writable output buffer and required length slot.
-                unsafe { write_contributions(q, &binding, mask, out_ptr, capacity, required) }
+    acacia_scripting_core::abi::guard(|| {
+        // SAFETY: caller guarantees readability of eligibility span.
+        let mask = match unsafe { parse_eligibility(eligibility_ptr, eligibility_len) } {
+            Ok(mask) => mask,
+            Err(err) => return status(Err(err)),
+        };
+        with_query_host(|world, host| {
+            let q_handle = require_handle(query, "3D zone query")?;
+            let b_handle = require_handle(binding, "zone type binding")?;
+            let binding = clone_binding_in_world(world, b_handle)?;
+            match host.queries_3d.get(q_handle).ok_or_else(stale)? {
+                QuerySlot3D::Owned(q) => {
+                    // SAFETY: caller provides writable output buffer and required length slot.
+                    unsafe { write_contributions(q, &binding, mask, out_ptr, capacity, required) }
+                }
+                QuerySlot3D::Leased {
+                    snapshot,
+                    point,
+                    layers,
+                    buffer,
+                } => {
+                    let slot = host.buffers.get_mut(*buffer).ok_or_else(stale)?;
+                    let q = slot.buffer.view_3d(snapshot, *point, *layers);
+                    // SAFETY: caller provides writable output buffer and required length slot.
+                    unsafe { write_contributions(&q, &binding, mask, out_ptr, capacity, required) }
+                }
             }
-            QuerySlot3D::Leased {
-                snapshot,
-                point,
-                layers,
-                buffer,
-            } => {
-                let slot = host.buffers.get_mut(*buffer).ok_or_else(stale)?;
-                let q = slot.buffer.view_3d(snapshot, *point, *layers);
-                // SAFETY: caller provides writable output buffer and required length slot.
-                unsafe { write_contributions(&q, &binding, mask, out_ptr, capacity, required) }
-            }
-        }
+        })
     })
 }
 
@@ -853,34 +895,36 @@ pub unsafe extern "C" fn acacia_zone_query3d_resolve(
     capacity: u32,
     required: Out<'_, u32>,
 ) -> StatusCode {
-    // SAFETY: caller guarantees readability of input spans.
-    let (base_bytes, mask) = match (unsafe { input(base_ptr, base_len) }, unsafe {
-        parse_eligibility(eligibility_ptr, eligibility_len)
-    }) {
-        (Ok(base), Ok(mask)) => (base, mask),
-        (Err(err), _) | (_, Err(err)) => return status(Err(err)),
-    };
-    with_query_host(|world, host| {
-        let q_handle = require_handle(query, "3D zone query")?;
-        let b_handle = require_handle(binding, "zone type binding")?;
-        let binding = clone_binding_in_world(world, b_handle)?;
-        match host.queries_3d.get(q_handle).ok_or_else(stale)? {
-            QuerySlot3D::Owned(q) => {
-                // SAFETY: caller provides writable output buffer and required length slot.
-                unsafe { write_resolved(q, &binding, base_bytes, mask, out_ptr, capacity, required) }
+    acacia_scripting_core::abi::guard(|| {
+        // SAFETY: caller guarantees readability of input spans.
+        let (base_bytes, mask) = match (unsafe { input(base_ptr, base_len) }, unsafe {
+            parse_eligibility(eligibility_ptr, eligibility_len)
+        }) {
+            (Ok(base), Ok(mask)) => (base, mask),
+            (Err(err), _) | (_, Err(err)) => return status(Err(err)),
+        };
+        with_query_host(|world, host| {
+            let q_handle = require_handle(query, "3D zone query")?;
+            let b_handle = require_handle(binding, "zone type binding")?;
+            let binding = clone_binding_in_world(world, b_handle)?;
+            match host.queries_3d.get(q_handle).ok_or_else(stale)? {
+                QuerySlot3D::Owned(q) => {
+                    // SAFETY: caller provides writable output buffer and required length slot.
+                    unsafe { write_resolved(q, &binding, base_bytes, mask, out_ptr, capacity, required) }
+                }
+                QuerySlot3D::Leased {
+                    snapshot,
+                    point,
+                    layers,
+                    buffer,
+                } => {
+                    let slot = host.buffers.get_mut(*buffer).ok_or_else(stale)?;
+                    let q = slot.buffer.view_3d(snapshot, *point, *layers);
+                    // SAFETY: caller provides writable output buffer and required length slot.
+                    unsafe { write_resolved(&q, &binding, base_bytes, mask, out_ptr, capacity, required) }
+                }
             }
-            QuerySlot3D::Leased {
-                snapshot,
-                point,
-                layers,
-                buffer,
-            } => {
-                let slot = host.buffers.get_mut(*buffer).ok_or_else(stale)?;
-                let q = slot.buffer.view_3d(snapshot, *point, *layers);
-                // SAFETY: caller provides writable output buffer and required length slot.
-                unsafe { write_resolved(&q, &binding, base_bytes, mask, out_ptr, capacity, required) }
-            }
-        }
+        })
     })
 }
 
@@ -888,14 +932,16 @@ pub unsafe extern "C" fn acacia_zone_query3d_resolve(
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_zone_query3d_release(query: u64) -> StatusCode {
-    with_query_host(|_, host| {
-        let handle = require_handle(query, "3D zone query")?;
-        if let QuerySlot3D::Leased { buffer, .. } = host.queries_3d.remove(handle).ok_or_else(stale)?
-            && let Some(slot) = host.buffers.get_mut(buffer)
-        {
-            slot.leased = false;
-        }
-        Ok(())
+    acacia_scripting_core::abi::guard(|| {
+        with_query_host(|_, host| {
+            let handle = require_handle(query, "3D zone query")?;
+            if let QuerySlot3D::Leased { buffer, .. } = host.queries_3d.remove(handle).ok_or_else(stale)?
+                && let Some(slot) = host.buffers.get_mut(buffer)
+            {
+                slot.leased = false;
+            }
+            Ok(())
+        })
     })
 }
 

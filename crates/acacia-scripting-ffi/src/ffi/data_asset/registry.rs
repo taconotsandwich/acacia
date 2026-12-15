@@ -15,23 +15,25 @@ use acacia_scripting_core::{StatusCode, report};
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_data_register_type(type_id: u64, name_ptr: *const u8, name_len: i32) -> StatusCode {
-    // SAFETY: C# passes `name_ptr` as `name_len` readable UTF-8 bytes.
-    let name = match unsafe { utf8(name_ptr, name_len) } {
-        Ok(name) => name.to_owned(),
-        Err(err) => return report("name_ptr", err),
-    };
+    acacia_scripting_core::abi::guard(|| {
+        // SAFETY: C# passes `name_ptr` as `name_len` readable UTF-8 bytes.
+        let name = match unsafe { utf8(name_ptr, name_len) } {
+            Ok(name) => name.to_owned(),
+            Err(err) => return report("name_ptr", err),
+        };
 
-    match with_world_mut(|world| {
-        if world.get_resource::<DataAssetStore>().is_none() {
-            world.insert_resource(DataAssetStore::new());
+        match with_world_mut(|world| {
+            if world.get_resource::<DataAssetStore>().is_none() {
+                world.insert_resource(DataAssetStore::new());
+            }
+            world.resource_mut::<DataAssetStore>().register_type(type_id, name);
+            StatusCode::Ok
+        }) {
+            Some(status) => status,
+            None => {
+                set_last_error("no world pointer set");
+                StatusCode::InternalError
+            }
         }
-        world.resource_mut::<DataAssetStore>().register_type(type_id, name);
-        StatusCode::Ok
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-    }
+    })
 }

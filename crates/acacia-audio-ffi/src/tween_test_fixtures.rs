@@ -11,7 +11,7 @@ impl acacia_ecs::Resource for AudioTransport {}
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_scripting_core::abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_test_tween_audio_voice() -> u64 {
-    std::panic::catch_unwind(|| {
+    acacia_scripting_core::abi::guard(|| {
         write_world(|world| {
             let (sender, receiver) = crossbeam_channel::bounded(4096);
             let mut state = AudioState::new(sender, &AudioConfig::default());
@@ -23,5 +23,4 @@ pub extern "C" fn acacia_test_tween_audio_voice() -> u64 {
         })
         .unwrap_or(0)
     })
-    .unwrap_or(0)
 }

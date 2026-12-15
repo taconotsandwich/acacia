@@ -43,50 +43,52 @@ pub unsafe extern "C" fn acacia_animator3d_play_state(
     owner: u64,
     out: *mut FfiPlaybackHandle,
 ) -> StatusCode {
-    if out.is_null() {
-        return invalid_argument("null output pointer");
-    }
-    if !is_valid_seconds(fade) {
-        return invalid_argument("fade must be finite and not negative");
-    }
-    let Ok(curve) = Ease::from_wire(curve.into()) else {
-        return invalid_argument("unknown blend curve");
-    };
-    let Some(restart) = PlayRestart::from_raw(restart) else {
-        return invalid_argument("unknown restart mode");
-    };
-    let Some(sync) = PlaySync::from_raw(sync) else {
-        return invalid_argument("unknown sync mode");
-    };
-    let target = StateTarget { channel, state };
-    let options = PlayStateOptions {
-        fade,
-        curve,
-        restart,
-        sync,
-        owner: PlaybackOwner::from_raw(owner),
-    };
+    acacia_scripting_core::abi::guard(|| {
+        if out.is_null() {
+            return invalid_argument("null output pointer");
+        }
+        if !is_valid_seconds(fade) {
+            return invalid_argument("fade must be finite and not negative");
+        }
+        let Ok(curve) = Ease::from_wire(curve.into()) else {
+            return invalid_argument("unknown blend curve");
+        };
+        let Some(restart) = PlayRestart::from_raw(restart) else {
+            return invalid_argument("unknown restart mode");
+        };
+        let Some(sync) = PlaySync::from_raw(sync) else {
+            return invalid_argument("unknown sync mode");
+        };
+        let target = StateTarget { channel, state };
+        let options = PlayStateOptions {
+            fade,
+            curve,
+            restart,
+            sync,
+            owner: PlaybackOwner::from_raw(owner),
+        };
 
-    if is_deferred() {
-        return with_animator!(entity, |animator| {
-            let handle = animator.issue_playback();
+        if is_deferred() {
+            return with_animator!(entity, |animator| {
+                let handle = animator.issue_playback();
+                // SAFETY: `out` was checked non-null and C# passes it as one writable handle.
+                unsafe { *out = FfiPlaybackHandle { id: handle.id() } };
+                push_domain_command(AnimationCommand::PlayState {
+                    entity: Entity::from(entity),
+                    handle,
+                    target,
+                    options,
+                });
+                StatusCode::Ok
+            });
+        }
+
+        with_animator_mut!(entity, |animator| {
+            let handle = animator.play_state(target, options);
             // SAFETY: `out` was checked non-null and C# passes it as one writable handle.
             unsafe { *out = FfiPlaybackHandle { id: handle.id() } };
-            push_domain_command(AnimationCommand::PlayState {
-                entity: Entity::from(entity),
-                handle,
-                target,
-                options,
-            });
             StatusCode::Ok
-        });
-    }
-
-    with_animator_mut!(entity, |animator| {
-        let handle = animator.play_state(target, options);
-        // SAFETY: `out` was checked non-null and C# passes it as one writable handle.
-        unsafe { *out = FfiPlaybackHandle { id: handle.id() } };
-        StatusCode::Ok
+        })
     })
 }
 
@@ -110,48 +112,50 @@ pub unsafe extern "C" fn acacia_animator3d_then_state(
     sync: u8,
     out: *mut FfiPlaybackHandle,
 ) -> StatusCode {
-    if out.is_null() {
-        return invalid_argument("null output pointer");
-    }
-    if !is_valid_seconds(fade) || !is_valid_seconds(early_fade) {
-        return invalid_argument("fade times must be finite and not negative");
-    }
-    let Ok(curve) = Ease::from_wire(curve.into()) else {
-        return invalid_argument("unknown blend curve");
-    };
-    let Some(sync) = PlaySync::from_raw(sync) else {
-        return invalid_argument("unknown sync mode");
-    };
-    let predecessor = PlaybackHandle::from_raw(predecessor.id);
-    let target = StateTarget { channel, state };
-    let options = FollowOnOptions {
-        fade,
-        curve,
-        early_fade,
-        sync,
-    };
+    acacia_scripting_core::abi::guard(|| {
+        if out.is_null() {
+            return invalid_argument("null output pointer");
+        }
+        if !is_valid_seconds(fade) || !is_valid_seconds(early_fade) {
+            return invalid_argument("fade times must be finite and not negative");
+        }
+        let Ok(curve) = Ease::from_wire(curve.into()) else {
+            return invalid_argument("unknown blend curve");
+        };
+        let Some(sync) = PlaySync::from_raw(sync) else {
+            return invalid_argument("unknown sync mode");
+        };
+        let predecessor = PlaybackHandle::from_raw(predecessor.id);
+        let target = StateTarget { channel, state };
+        let options = FollowOnOptions {
+            fade,
+            curve,
+            early_fade,
+            sync,
+        };
 
-    if is_deferred() {
-        return with_animator!(entity, |animator| {
-            let handle = animator.issue_playback();
+        if is_deferred() {
+            return with_animator!(entity, |animator| {
+                let handle = animator.issue_playback();
+                // SAFETY: `out` was checked non-null and C# passes it as one writable handle.
+                unsafe { *out = FfiPlaybackHandle { id: handle.id() } };
+                push_domain_command(AnimationCommand::ThenState {
+                    entity: Entity::from(entity),
+                    handle,
+                    predecessor,
+                    target,
+                    options,
+                });
+                StatusCode::Ok
+            });
+        }
+
+        with_animator_mut!(entity, |animator| {
+            let handle = animator.then_state(predecessor, target, options);
             // SAFETY: `out` was checked non-null and C# passes it as one writable handle.
             unsafe { *out = FfiPlaybackHandle { id: handle.id() } };
-            push_domain_command(AnimationCommand::ThenState {
-                entity: Entity::from(entity),
-                handle,
-                predecessor,
-                target,
-                options,
-            });
             StatusCode::Ok
-        });
-    }
-
-    with_animator_mut!(entity, |animator| {
-        let handle = animator.then_state(predecessor, target, options);
-        // SAFETY: `out` was checked non-null and C# passes it as one writable handle.
-        unsafe { *out = FfiPlaybackHandle { id: handle.id() } };
-        StatusCode::Ok
+        })
     })
 }
 
@@ -166,27 +170,29 @@ pub extern "C" fn acacia_animator3d_seek_state(
     normalized: f32,
     events: u8,
 ) -> StatusCode {
-    if !normalized.is_finite() {
-        return invalid_argument("seek time must be finite");
-    }
-    let Some(events) = SeekEvents::from_raw(events) else {
-        return invalid_argument("unknown seek event mode");
-    };
-    let target = StateTarget { channel, state };
+    acacia_scripting_core::abi::guard(|| {
+        if !normalized.is_finite() {
+            return invalid_argument("seek time must be finite");
+        }
+        let Some(events) = SeekEvents::from_raw(events) else {
+            return invalid_argument("unknown seek event mode");
+        };
+        let target = StateTarget { channel, state };
 
-    if is_deferred() {
-        push_domain_command(AnimationCommand::SeekState {
-            entity: Entity::from(entity),
-            target,
-            normalized,
-            events,
-        });
-        return StatusCode::Ok;
-    }
+        if is_deferred() {
+            push_domain_command(AnimationCommand::SeekState {
+                entity: Entity::from(entity),
+                target,
+                normalized,
+                events,
+            });
+            return StatusCode::Ok;
+        }
 
-    with_animator_mut!(entity, |animator| {
-        animator.seek_state(target, normalized, events);
-        StatusCode::Ok
+        with_animator_mut!(entity, |animator| {
+            animator.seek_state(target, normalized, events);
+            StatusCode::Ok
+        })
     })
 }
 

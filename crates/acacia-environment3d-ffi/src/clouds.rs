@@ -65,17 +65,19 @@ pub extern "C" fn acacia_environment_clouds_get(
     entity: FfiEntity,
     out_data: Out<'_, FfiVolumetricClouds>,
 ) -> StatusCode {
-    get_component(entity, out_data)
+    acacia_scripting_core::abi::guard(|| get_component(entity, out_data))
 }
 
 /// Validate and replace the entity's cloud layer atomically.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_environment_clouds_set(entity: FfiEntity, data: In<'_, FfiVolumetricClouds>) -> StatusCode {
-    set_component(entity, data, |data: FfiVolumetricClouds| {
-        if data.casts_shadows > 1 {
-            return Err("VolumetricClouds casts_shadows must be zero or one".to_string());
-        }
-        checked(data, VolumetricClouds::validate).map_err(|invalid| invalid.to_string())
+    acacia_scripting_core::abi::guard(|| {
+        set_component(entity, data, |data: FfiVolumetricClouds| {
+            if data.casts_shadows > 1 {
+                return Err("VolumetricClouds casts_shadows must be zero or one".to_string());
+            }
+            checked(data, VolumetricClouds::validate).map_err(|invalid| invalid.to_string())
+        })
     })
 }

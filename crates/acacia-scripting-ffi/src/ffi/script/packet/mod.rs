@@ -13,8 +13,7 @@ mod transaction;
 #[path = "../../../tests/ffi/script/packet/mod.rs"]
 mod tests;
 
-use std::panic::{AssertUnwindSafe, catch_unwind};
-
+use acacia_scripting_core::abi::guard_or;
 use acacia_scripting_core::ffi::access::write_world;
 use acacia_scripting_core::script_fatal::{self, EngineAccessFatal, EngineAccessViolation};
 use acacia_scripting_core::script_packet::ScriptStorageEpoch;
@@ -39,50 +38,53 @@ use self::transaction::PreparedTransactionRegistry;
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_script_exchange(packet_ptr: *mut u8, packet_len: u32) -> u32 {
-    let capacity = packet_len as usize;
-    if packet_ptr.is_null() || !(PACKET_HEADER_BYTES..=MAX_PACKET_BYTES).contains(&capacity) {
-        return PacketStatus::InvalidPacket.into();
-    }
-    // SAFETY: `packet_ptr` was checked non-null and `capacity` (`packet_len`) bounded to
-    // `PACKET_HEADER_BYTES..=MAX_PACKET_BYTES` above, so the length is far below isize::MAX. The
-    // `# Safety` contract gives `packet_len` readable and writable bytes; the managed
-    // `NativeScriptPacketExchange` pins that span with `fixed` and does not touch it until this
-    // synchronous call returns, so the mutable slice is exclusive for its whole lifetime. u8 needs
-    // no alignment.
-    let packet = unsafe { std::slice::from_raw_parts_mut(packet_ptr, capacity) };
-    let fallback = fallback_request(packet);
-    let result = catch_unwind(AssertUnwindSafe(|| exchange(packet)));
-    let (request, response) = match result {
-        Ok(Ok(result)) => result,
-        Ok(Err((request, failure))) => {
-            if is_fatal_status(failure.status) {
-                report_packet_fatal(&failure.message);
+    guard_or(
+        || PacketStatus::Internal.into(),
+        || {
+            let capacity = packet_len as usize;
+            if !(PACKET_HEADER_BYTES..=MAX_PACKET_BYTES).contains(&capacity) {
+                return PacketStatus::InvalidPacket.into();
             }
-            let response = error_response(request, failure.status, None, &failure.message);
-            (request, response)
-        }
-        Err(_) => {
-            report_packet_fatal("native script packet exchange panicked");
-            let response = error_response(
-                fallback,
-                PacketStatus::Internal,
-                None,
-                "native script packet exchange panicked",
-            );
-            (fallback, response)
-        }
-    };
+            // SAFETY: the `# Safety` contract gives `packet_len` readable and writable bytes pinned
+            // exclusively by the managed caller for the duration of this synchronous call.
+            let Ok(packet) = (unsafe { acacia_scripting_core::abi::slice_mut(packet_ptr, packet_len) }) else {
+                return PacketStatus::InvalidPacket.into();
+            };
+            let fallback = fallback_request(packet);
+            let result = guard_or(|| None, || Some(exchange(packet)));
+            let (request, response) = match result {
+                Some(Ok(result)) => result,
+                Some(Err((request, failure))) => {
+                    if is_fatal_status(failure.status) {
+                        report_packet_fatal(&failure.message);
+                    }
+                    let response = error_response(request, failure.status, None, &failure.message);
+                    (request, response)
+                }
+                None => {
+                    report_packet_fatal("native script packet exchange panicked");
+                    let response = error_response(
+                        fallback,
+                        PacketStatus::Internal,
+                        None,
+                        "native script packet exchange panicked",
+                    );
+                    (fallback, response)
+                }
+            };
 
-    let response = if response.len() > capacity {
-        error_response(request, PacketStatus::BufferTooSmall, Some(response.len()), "")
-    } else {
-        response
-    };
-    packet.fill(0);
-    packet[..response.len()].copy_from_slice(&response);
-    PacketHeader::decode(packet)
-        .map(|header| header.status.into())
-        .unwrap_or_else(|_| u32::from(PacketStatus::Internal))
+            let response = if response.len() > capacity {
+                error_response(request, PacketStatus::BufferTooSmall, Some(response.len()), "")
+            } else {
+                response
+            };
+            packet.fill(0);
+            packet[..response.len()].copy_from_slice(&response);
+            PacketHeader::decode(packet)
+                .map(|header| header.status.into())
+                .unwrap_or_else(|_| u32::from(PacketStatus::Internal))
+        },
+    )
 }
 
 fn exchange(packet: &[u8]) -> Result<(PacketHeader, Vec<u8>), (PacketHeader, PacketFailure)> {

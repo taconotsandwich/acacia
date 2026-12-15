@@ -48,9 +48,12 @@ pub unsafe extern "C" fn acacia_audio_ambisonic_encoding_matrix(
     gains: *mut f32,
     count: u32,
 ) -> StatusCode {
-    let matrix = AmbisonicFormat::from_id(format).and_then(|format| format.encoding_matrix(glam::Vec3::new(x, y, z)));
-    // SAFETY: the caller's contract covers `gains`.
-    unsafe { write_matrix(matrix, gains, count) }
+    acacia_scripting_core::abi::guard(|| {
+        let matrix =
+            AmbisonicFormat::from_id(format).and_then(|format| format.encoding_matrix(glam::Vec3::new(x, y, z)));
+        // SAFETY: the caller's contract covers `gains`.
+        unsafe { write_matrix(matrix, gains, count) }
+    })
 }
 
 /// Build a first-order channel-order and normalization conversion.
@@ -66,11 +69,13 @@ pub unsafe extern "C" fn acacia_audio_ambisonic_conversion_matrix(
     gains: *mut f32,
     count: u32,
 ) -> StatusCode {
-    let matrix = AmbisonicFormat::from_id(source).and_then(|source| {
-        AmbisonicFormat::from_id(destination).map(|destination| source.conversion_matrix(destination))
-    });
-    // SAFETY: the caller's contract covers `gains`.
-    unsafe { write_matrix(matrix, gains, count) }
+    acacia_scripting_core::abi::guard(|| {
+        let matrix = AmbisonicFormat::from_id(source).and_then(|source| {
+            AmbisonicFormat::from_id(destination).map(|destination| source.conversion_matrix(destination))
+        });
+        // SAFETY: the caller's contract covers `gains`.
+        unsafe { write_matrix(matrix, gains, count) }
+    })
 }
 
 /// Build an active first-order soundfield rotation.
@@ -89,10 +94,12 @@ pub unsafe extern "C" fn acacia_audio_ambisonic_rotation_matrix(
     gains: *mut f32,
     count: u32,
 ) -> StatusCode {
-    let matrix =
-        AmbisonicFormat::from_id(format).and_then(|format| format.rotation_matrix(glam::Quat::from_xyzw(x, y, z, w)));
-    // SAFETY: the caller's contract covers `gains`.
-    unsafe { write_matrix(matrix, gains, count) }
+    acacia_scripting_core::abi::guard(|| {
+        let matrix = AmbisonicFormat::from_id(format)
+            .and_then(|format| format.rotation_matrix(glam::Quat::from_xyzw(x, y, z, w)));
+        // SAFETY: the caller's contract covers `gains`.
+        unsafe { write_matrix(matrix, gains, count) }
+    })
 }
 
 /// Decode first-order audio to a named speaker layout.
@@ -108,13 +115,15 @@ pub unsafe extern "C" fn acacia_audio_ambisonic_decoding_matrix(
     gains: *mut f32,
     count: u32,
 ) -> StatusCode {
-    let layout = match channels::layout("layout", layout) {
-        Ok(layout) => layout,
-        Err(status) => return status,
-    };
-    let matrix = AmbisonicFormat::from_id(format).and_then(|format| format.decoding_matrix(&layout));
-    // SAFETY: the caller's contract covers `gains`.
-    unsafe { write_matrix(matrix, gains, count) }
+    acacia_scripting_core::abi::guard(|| {
+        let layout = match channels::layout("layout", layout) {
+            Ok(layout) => layout,
+            Err(status) => return status,
+        };
+        let matrix = AmbisonicFormat::from_id(format).and_then(|format| format.decoding_matrix(&layout));
+        // SAFETY: the caller's contract covers `gains`.
+        unsafe { write_matrix(matrix, gains, count) }
+    })
 }
 /// Copies the soundfield settings a script passed, or `None` for null.
 pub(crate) fn resolve(options: In<'_, FfiAudioAmbisonicOptions>) -> Result<Option<AmbisonicOptions>, AudioError> {
@@ -147,38 +156,42 @@ pub extern "C" fn acacia_audio_voice_get_ambisonic_options(
     options: Out<'_, FfiAudioAmbisonicOptions>,
     present: Out<'_, u8>,
 ) -> StatusCode {
-    if options.is_null() {
-        return report("options", ArgError::Null { len: None });
-    }
-    if present.is_null() {
-        return report("present", ArgError::Null { len: None });
-    }
-    let result = read_resource::<AudioState, _>(|audio| audio.voice_ambisonic_options(VoiceId(voice)))
-        .and_then(|result| result.map_err(status_from_audio_error));
-    match result {
-        Ok(value) => {
-            let resolved = value.unwrap_or_default();
-            options.write(FfiAudioAmbisonicOptions {
-                format: resolved.format as u8,
-                space: resolved.space as u8,
-                rotation_x: resolved.rotation.x,
-                rotation_y: resolved.rotation.y,
-                rotation_z: resolved.rotation.z,
-                rotation_w: resolved.rotation.w,
-            });
-            present.write(u8::from(value.is_some()));
-            StatusCode::Ok
+    acacia_scripting_core::abi::guard(|| {
+        if options.is_null() {
+            return report("options", ArgError::Null { len: None });
         }
-        Err(status) => status,
-    }
+        if present.is_null() {
+            return report("present", ArgError::Null { len: None });
+        }
+        let result = read_resource::<AudioState, _>(|audio| audio.voice_ambisonic_options(VoiceId(voice)))
+            .and_then(|result| result.map_err(status_from_audio_error));
+        match result {
+            Ok(value) => {
+                let resolved = value.unwrap_or_default();
+                options.write(FfiAudioAmbisonicOptions {
+                    format: resolved.format as u8,
+                    space: resolved.space as u8,
+                    rotation_x: resolved.rotation.x,
+                    rotation_y: resolved.rotation.y,
+                    rotation_z: resolved.rotation.z,
+                    rotation_w: resolved.rotation.w,
+                });
+                present.write(u8::from(value.is_some()));
+                StatusCode::Ok
+            }
+            Err(status) => status,
+        }
+    })
 }
 
 /// Rotate a playing soundfield by a finite, nonzero quaternion.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_set_ambisonic_rotation(voice: u32, x: f32, y: f32, z: f32, w: f32) -> StatusCode {
-    super::voice::with_audio_state_mut(|audio| {
-        audio.set_ambisonic_rotation(VoiceId(voice), glam::Quat::from_xyzw(x, y, z, w))
+    acacia_scripting_core::abi::guard(|| {
+        super::voice::with_audio_state_mut(|audio| {
+            audio.set_ambisonic_rotation(VoiceId(voice), glam::Quat::from_xyzw(x, y, z, w))
+        })
     })
 }
 

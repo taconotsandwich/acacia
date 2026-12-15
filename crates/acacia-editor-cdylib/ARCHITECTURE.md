@@ -1,6 +1,6 @@
 # acacia-editor-cdylib
 
-The C ABI library of `acacia-editor`: a `cdylib` named `acacia_editor`
+The C ABI library of `acacia-editor-ffi`: a `cdylib` named `acacia_editor`
 that the managed editor host (`dotnet/Acacia/Editor/NativeEditorHost.cs`)
 loads as `libacacia_editor`.
 
@@ -8,38 +8,39 @@ Package: `acacia-editor`. Zone: tooling.
 
 ## Responsibilities
 
-- Re-exports `acacia-editor` (`pub use acacia_editor::*`), which carries
-  the `acacia_editor_host_destroy`, `acacia_editor_host_dispatch_json`
-  and `acacia_editor_host_free_buffer` exports.
+- Retains the C ABI exports defined in `acacia-editor-ffi`
+  (`acacia_editor_host_destroy`, `acacia_editor_host_dispatch_json`, and
+  `acacia_editor_host_free_buffer`) via `acacia_editor_ffi::retain_exports`.
 - Defines `acacia_editor_host_create`, which fills the editor route
-  registry with the package editors linked into this library. Holds no
-  other logic.
+  registry with the package editors linked into this library and returns a
+  generational host handle id from `acacia_editor_ffi::create_editor_host`.
+  Holds no other logic.
 
 ## Layout
 
 | Module | Responsibility |
 |---|---|
-| `src/lib.rs` | The re-export and `acacia_editor_host_create` |
+| `src/lib.rs` | Export retention and `acacia_editor_host_create` |
 
 ## Key types
 
-- `host::AcaciaEditorHostHandle` (from `acacia-editor`): the opaque handle
-  the export returns; `host::create_editor_host` builds it.
+- Generational `u64` host handle ids backed by `acacia-editor-ffi`'s
+  `SyncHandleTable`.
 
 ## Invariants and decisions
 
-1. `acacia-editor` defines its own `acacia_editor_host_create` only under
-   `cfg(test)`, so the library build has exactly one definition: this
-   crate's.
+1. `acacia_editor_host_create` is defined only in this crate so the cdylib
+   build has one definition populated with its linked package editors.
 2. A package editor's routes reach the managed host only if its
    `editor-package-*` feature links it here and its `register` runs in
    `acacia_editor_host_create`.
+3. `acacia_editor_host_create` runs under `acacia_ffi_abi::guard`,
+   returning `0` on panic.
 
 ## Dependencies
 
-- `acacia-editor`, `acacia-editor-protocol`; optional
-  `acacia-terrain-editor` and `acacia-tilemap-editor` (with `host`);
-  `acacia-ffi-abi` on Windows MSVC.
+- `acacia-editor-ffi`, `acacia-editor-protocol`, `acacia-ffi-abi`; optional
+  `acacia-terrain-editor` and `acacia-tilemap-editor` (with `host`).
 - No Rust dependents; `dotnet/Acacia/Editor/Tests/Acacia.Editor.Tests.csproj`
   builds it before the managed editor tests.
 
@@ -51,8 +52,8 @@ Package: `acacia-editor`. Zone: tooling.
 
 ## Testing
 
-- `src/tests/lib/mod.rs` holds one empty test: building it proves the
-  facade compiles and links.
+- `src/tests/lib/mod.rs` tests `acacia_editor_host_create` and
+  `acacia_editor_host_destroy` round-trip and double-destroy rejection.
 - Step: `breadth.acacia-editor-cdylib`.
 
 ## Entry points

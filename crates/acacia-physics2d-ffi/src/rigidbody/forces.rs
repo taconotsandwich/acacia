@@ -52,21 +52,23 @@ fn defer_force_entry<F: FnOnce(&mut ForceBuffer2D) + Send + Sync + 'static>(enti
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_rigidbody2d_add_force(entity: FfiEntity, force: In<'_, FfiVec2>) -> StatusCode {
-    let force = match required(force) {
-        Ok(force) => force,
-        Err(err) => return report("force", err),
-    };
-    let f = *force;
-    let f_vec = match require_finite_vec2(glam::Vec2::from(f), "force") {
-        Ok(value) => value,
-        Err(status) => return status,
-    };
-    let e = Entity::from(entity);
-    if acacia_scripting_core::script_commands::is_deferred() {
-        return defer_force_entry(e, move |buf| buf.add_force(e, f_vec));
-    }
-    push_force_entry(e, |buf| {
-        buf.add_force(e, f_vec);
+    acacia_scripting_core::abi::guard(|| {
+        let force = match required(force) {
+            Ok(force) => force,
+            Err(err) => return report("force", err),
+        };
+        let f = *force;
+        let f_vec = match require_finite_vec2(glam::Vec2::from(f), "force") {
+            Ok(value) => value,
+            Err(status) => return status,
+        };
+        let e = Entity::from(entity);
+        if acacia_scripting_core::script_commands::is_deferred() {
+            return defer_force_entry(e, move |buf| buf.add_force(e, f_vec));
+        }
+        push_force_entry(e, |buf| {
+            buf.add_force(e, f_vec);
+        })
     })
 }
 
@@ -74,21 +76,23 @@ pub extern "C" fn acacia_rigidbody2d_add_force(entity: FfiEntity, force: In<'_, 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_rigidbody2d_add_impulse(entity: FfiEntity, impulse: In<'_, FfiVec2>) -> StatusCode {
-    let impulse = match required(impulse) {
-        Ok(impulse) => impulse,
-        Err(err) => return report("impulse", err),
-    };
-    let i = *impulse;
-    let i_vec = match require_finite_vec2(glam::Vec2::from(i), "impulse") {
-        Ok(value) => value,
-        Err(status) => return status,
-    };
-    let e = Entity::from(entity);
-    if acacia_scripting_core::script_commands::is_deferred() {
-        return defer_force_entry(e, move |buf| buf.add_impulse(e, i_vec));
-    }
-    push_force_entry(e, |buf| {
-        buf.add_impulse(e, i_vec);
+    acacia_scripting_core::abi::guard(|| {
+        let impulse = match required(impulse) {
+            Ok(impulse) => impulse,
+            Err(err) => return report("impulse", err),
+        };
+        let i = *impulse;
+        let i_vec = match require_finite_vec2(glam::Vec2::from(i), "impulse") {
+            Ok(value) => value,
+            Err(status) => return status,
+        };
+        let e = Entity::from(entity);
+        if acacia_scripting_core::script_commands::is_deferred() {
+            return defer_force_entry(e, move |buf| buf.add_impulse(e, i_vec));
+        }
+        push_force_entry(e, |buf| {
+            buf.add_impulse(e, i_vec);
+        })
     })
 }
 
@@ -96,16 +100,18 @@ pub extern "C" fn acacia_rigidbody2d_add_impulse(entity: FfiEntity, impulse: In<
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_rigidbody2d_add_torque(entity: FfiEntity, torque: f32) -> StatusCode {
-    let torque = match require_finite(torque, "torque") {
-        Ok(value) => value,
-        Err(status) => return status,
-    };
-    let e = Entity::from(entity);
-    if acacia_scripting_core::script_commands::is_deferred() {
-        return defer_force_entry(e, move |buf| buf.add_torque(e, torque));
-    }
-    push_force_entry(e, |buf| {
-        buf.add_torque(e, torque);
+    acacia_scripting_core::abi::guard(|| {
+        let torque = match require_finite(torque, "torque") {
+            Ok(value) => value,
+            Err(status) => return status,
+        };
+        let e = Entity::from(entity);
+        if acacia_scripting_core::script_commands::is_deferred() {
+            return defer_force_entry(e, move |buf| buf.add_torque(e, torque));
+        }
+        push_force_entry(e, |buf| {
+            buf.add_torque(e, torque);
+        })
     })
 }
 
@@ -113,16 +119,18 @@ pub extern "C" fn acacia_rigidbody2d_add_torque(entity: FfiEntity, torque: f32) 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_rigidbody2d_add_torque_impulse(entity: FfiEntity, impulse: f32) -> StatusCode {
-    let impulse = match require_finite(impulse, "torque impulse") {
-        Ok(value) => value,
-        Err(status) => return status,
-    };
-    let e = Entity::from(entity);
-    if acacia_scripting_core::script_commands::is_deferred() {
-        return defer_force_entry(e, move |buf| buf.add_torque_impulse(e, impulse));
-    }
-    push_force_entry(e, |buf| {
-        buf.add_torque_impulse(e, impulse);
+    acacia_scripting_core::abi::guard(|| {
+        let impulse = match require_finite(impulse, "torque impulse") {
+            Ok(value) => value,
+            Err(status) => return status,
+        };
+        let e = Entity::from(entity);
+        if acacia_scripting_core::script_commands::is_deferred() {
+            return defer_force_entry(e, move |buf| buf.add_torque_impulse(e, impulse));
+        }
+        push_force_entry(e, |buf| {
+            buf.add_torque_impulse(e, impulse);
+        })
     })
 }
 
@@ -134,30 +142,32 @@ pub extern "C" fn acacia_rigidbody2d_add_force_at_point(
     force: In<'_, FfiVec2>,
     point: In<'_, FfiVec2>,
 ) -> StatusCode {
-    let force = match required(force) {
-        Ok(force) => force,
-        Err(err) => return report("force", err),
-    };
-    let point = match required(point) {
-        Ok(point) => point,
-        Err(err) => return report("point", err),
-    };
-    let f = *force;
-    let p = *point;
-    let f_vec = match require_finite_vec2(glam::Vec2::from(f), "force") {
-        Ok(value) => value,
-        Err(status) => return status,
-    };
-    let p_vec = match require_finite_vec2(glam::Vec2::from(p), "point") {
-        Ok(value) => value,
-        Err(status) => return status,
-    };
-    let e = Entity::from(entity);
-    if acacia_scripting_core::script_commands::is_deferred() {
-        return defer_force_entry(e, move |buf| buf.add_force_at_point(e, f_vec, p_vec));
-    }
-    push_force_entry(e, |buf| {
-        buf.add_force_at_point(e, f_vec, p_vec);
+    acacia_scripting_core::abi::guard(|| {
+        let force = match required(force) {
+            Ok(force) => force,
+            Err(err) => return report("force", err),
+        };
+        let point = match required(point) {
+            Ok(point) => point,
+            Err(err) => return report("point", err),
+        };
+        let f = *force;
+        let p = *point;
+        let f_vec = match require_finite_vec2(glam::Vec2::from(f), "force") {
+            Ok(value) => value,
+            Err(status) => return status,
+        };
+        let p_vec = match require_finite_vec2(glam::Vec2::from(p), "point") {
+            Ok(value) => value,
+            Err(status) => return status,
+        };
+        let e = Entity::from(entity);
+        if acacia_scripting_core::script_commands::is_deferred() {
+            return defer_force_entry(e, move |buf| buf.add_force_at_point(e, f_vec, p_vec));
+        }
+        push_force_entry(e, |buf| {
+            buf.add_force_at_point(e, f_vec, p_vec);
+        })
     })
 }
 
@@ -169,29 +179,31 @@ pub extern "C" fn acacia_rigidbody2d_add_impulse_at_point(
     impulse: In<'_, FfiVec2>,
     point: In<'_, FfiVec2>,
 ) -> StatusCode {
-    let impulse = match required(impulse) {
-        Ok(impulse) => impulse,
-        Err(err) => return report("impulse", err),
-    };
-    let point = match required(point) {
-        Ok(point) => point,
-        Err(err) => return report("point", err),
-    };
-    let i = *impulse;
-    let p = *point;
-    let i_vec = match require_finite_vec2(glam::Vec2::from(i), "impulse") {
-        Ok(value) => value,
-        Err(status) => return status,
-    };
-    let p_vec = match require_finite_vec2(glam::Vec2::from(p), "point") {
-        Ok(value) => value,
-        Err(status) => return status,
-    };
-    let e = Entity::from(entity);
-    if acacia_scripting_core::script_commands::is_deferred() {
-        return defer_force_entry(e, move |buf| buf.add_impulse_at_point(e, i_vec, p_vec));
-    }
-    push_force_entry(e, |buf| {
-        buf.add_impulse_at_point(e, i_vec, p_vec);
+    acacia_scripting_core::abi::guard(|| {
+        let impulse = match required(impulse) {
+            Ok(impulse) => impulse,
+            Err(err) => return report("impulse", err),
+        };
+        let point = match required(point) {
+            Ok(point) => point,
+            Err(err) => return report("point", err),
+        };
+        let i = *impulse;
+        let p = *point;
+        let i_vec = match require_finite_vec2(glam::Vec2::from(i), "impulse") {
+            Ok(value) => value,
+            Err(status) => return status,
+        };
+        let p_vec = match require_finite_vec2(glam::Vec2::from(p), "point") {
+            Ok(value) => value,
+            Err(status) => return status,
+        };
+        let e = Entity::from(entity);
+        if acacia_scripting_core::script_commands::is_deferred() {
+            return defer_force_entry(e, move |buf| buf.add_impulse_at_point(e, i_vec, p_vec));
+        }
+        push_force_entry(e, |buf| {
+            buf.add_impulse_at_point(e, i_vec, p_vec);
+        })
     })
 }

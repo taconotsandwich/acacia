@@ -43,8 +43,10 @@ pub extern "C" fn acacia_behavior_tick(
     delta_time: f32,
     out_yield: Out<'_, FfiBehaviorYield>,
 ) -> StatusCode {
-    advance(entity, script_type_id, attachment_identity, handle, out_yield, |vm| {
-        vm.begin_tick(delta_time)
+    acacia_scripting_core::abi::guard(|| {
+        advance(entity, script_type_id, attachment_identity, handle, out_yield, |vm| {
+            vm.begin_tick(delta_time)
+        })
     })
 }
 
@@ -58,8 +60,10 @@ pub extern "C" fn acacia_behavior_resume_condition(
     value: u8,
     out_yield: Out<'_, FfiBehaviorYield>,
 ) -> StatusCode {
-    advance(entity, script_type_id, attachment_identity, handle, out_yield, |vm| {
-        vm.submit(LeafResult::Condition(value != 0))
+    acacia_scripting_core::abi::guard(|| {
+        advance(entity, script_type_id, attachment_identity, handle, out_yield, |vm| {
+            vm.submit(LeafResult::Condition(value != 0))
+        })
     })
 }
 
@@ -73,17 +77,19 @@ pub extern "C" fn acacia_behavior_resume_task(
     status: u8,
     out_yield: Out<'_, FfiBehaviorYield>,
 ) -> StatusCode {
-    let status = match status {
-        0 => LayerStatus::Running,
-        1 => LayerStatus::Success,
-        2 => LayerStatus::Failure,
-        _ => {
-            set_last_error("behavior task status must be in the range 0..=2");
-            return StatusCode::InvalidArgument;
-        }
-    };
-    advance(entity, script_type_id, attachment_identity, handle, out_yield, |vm| {
-        vm.submit(LeafResult::Task(status))
+    acacia_scripting_core::abi::guard(|| {
+        let status = match status {
+            0 => LayerStatus::Running,
+            1 => LayerStatus::Success,
+            2 => LayerStatus::Failure,
+            _ => {
+                set_last_error("behavior task status must be in the range 0..=2");
+                return StatusCode::InvalidArgument;
+            }
+        };
+        advance(entity, script_type_id, attachment_identity, handle, out_yield, |vm| {
+            vm.submit(LeafResult::Task(status))
+        })
     })
 }
 
@@ -96,8 +102,10 @@ pub extern "C" fn acacia_behavior_resume_action(
     handle: u64,
     out_yield: Out<'_, FfiBehaviorYield>,
 ) -> StatusCode {
-    advance(entity, script_type_id, attachment_identity, handle, out_yield, |vm| {
-        vm.submit(LeafResult::Action)
+    acacia_scripting_core::abi::guard(|| {
+        advance(entity, script_type_id, attachment_identity, handle, out_yield, |vm| {
+            vm.submit(LeafResult::Action)
+        })
     })
 }
 
@@ -110,14 +118,16 @@ pub extern "C" fn acacia_behavior_continue_event(
     handle: u64,
     out_yield: Out<'_, FfiBehaviorYield>,
 ) -> StatusCode {
-    advance(
-        entity,
-        script_type_id,
-        attachment_identity,
-        handle,
-        out_yield,
-        BehaviorVm::continue_event,
-    )
+    acacia_scripting_core::abi::guard(|| {
+        advance(
+            entity,
+            script_type_id,
+            attachment_identity,
+            handle,
+            out_yield,
+            BehaviorVm::continue_event,
+        )
+    })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -128,11 +138,13 @@ pub extern "C" fn acacia_behavior_cancel(
     attachment_identity: u64,
     handle: u64,
 ) -> StatusCode {
-    let owner = owner(entity, script_type_id, attachment_identity);
-    match with_instance_mut(owner, handle, |vm| vm.cancel_operation().map_err(map_vm_error)) {
-        Ok(()) => StatusCode::Ok,
-        Err(status) => status,
-    }
+    acacia_scripting_core::abi::guard(|| {
+        let owner = owner(entity, script_type_id, attachment_identity);
+        match with_instance_mut(owner, handle, |vm| vm.cancel_operation().map_err(map_vm_error)) {
+            Ok(()) => StatusCode::Ok,
+            Err(status) => status,
+        }
+    })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -144,14 +156,16 @@ pub extern "C" fn acacia_behavior_reset(
     handle: u64,
     out_yield: Out<'_, FfiBehaviorYield>,
 ) -> StatusCode {
-    advance(
-        entity,
-        script_type_id,
-        attachment_identity,
-        handle,
-        out_yield,
-        BehaviorVm::begin_reset,
-    )
+    acacia_scripting_core::abi::guard(|| {
+        advance(
+            entity,
+            script_type_id,
+            attachment_identity,
+            handle,
+            out_yield,
+            BehaviorVm::begin_reset,
+        )
+    })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -164,16 +178,18 @@ pub extern "C" fn acacia_behavior_stop(
     cause: u8,
     out_yield: Out<'_, FfiBehaviorYield>,
 ) -> StatusCode {
-    let cause = match cause {
-        value if value == ExitCause::Cancelled as u8 => ExitCause::Cancelled,
-        value if value == ExitCause::Disabled as u8 => ExitCause::Disabled,
-        _ => {
-            set_last_error("behavior stop cause must be Cancelled or Disabled");
-            return StatusCode::InvalidArgument;
-        }
-    };
-    advance(entity, script_type_id, attachment_identity, handle, out_yield, |vm| {
-        vm.begin_stop(cause)
+    acacia_scripting_core::abi::guard(|| {
+        let cause = match cause {
+            value if value == ExitCause::Cancelled as u8 => ExitCause::Cancelled,
+            value if value == ExitCause::Disabled as u8 => ExitCause::Disabled,
+            _ => {
+                set_last_error("behavior stop cause must be Cancelled or Disabled");
+                return StatusCode::InvalidArgument;
+            }
+        };
+        advance(entity, script_type_id, attachment_identity, handle, out_yield, |vm| {
+            vm.begin_stop(cause)
+        })
     })
 }
 
@@ -186,13 +202,15 @@ pub extern "C" fn acacia_behavior_set_paused(
     handle: u64,
     paused: u8,
 ) -> StatusCode {
-    let owner = owner(entity, script_type_id, attachment_identity);
-    match with_instance_mut(owner, handle, |vm| {
-        if paused != 0 { vm.pause() } else { vm.resume() }.map_err(map_vm_error)
-    }) {
-        Ok(()) => StatusCode::Ok,
-        Err(status) => status,
-    }
+    acacia_scripting_core::abi::guard(|| {
+        let owner = owner(entity, script_type_id, attachment_identity);
+        match with_instance_mut(owner, handle, |vm| {
+            if paused != 0 { vm.pause() } else { vm.resume() }.map_err(map_vm_error)
+        }) {
+            Ok(()) => StatusCode::Ok,
+            Err(status) => status,
+        }
+    })
 }
 
 /// # Safety
@@ -212,18 +230,20 @@ pub unsafe extern "C" fn acacia_behavior_force_state(
     state_len: i32,
     out_yield: Out<'_, FfiBehaviorYield>,
 ) -> StatusCode {
-    // SAFETY: C# passes `region_ptr` as `region_len` readable UTF-8 bytes.
-    let region = match unsafe { utf8(region_ptr, region_len) } {
-        Ok(region) => region,
-        Err(err) => return report("region_ptr", err),
-    };
-    // SAFETY: C# passes `state_ptr` as `state_len` readable UTF-8 bytes.
-    let state = match unsafe { utf8(state_ptr, state_len) } {
-        Ok(state) => state,
-        Err(err) => return report("state_ptr", err),
-    };
-    advance(entity, script_type_id, attachment_identity, handle, out_yield, |vm| {
-        vm.begin_force_state(region, state)
+    acacia_scripting_core::abi::guard(|| {
+        // SAFETY: C# passes `region_ptr` as `region_len` readable UTF-8 bytes.
+        let region = match unsafe { utf8(region_ptr, region_len) } {
+            Ok(region) => region,
+            Err(err) => return report("region_ptr", err),
+        };
+        // SAFETY: C# passes `state_ptr` as `state_len` readable UTF-8 bytes.
+        let state = match unsafe { utf8(state_ptr, state_len) } {
+            Ok(state) => state,
+            Err(err) => return report("state_ptr", err),
+        };
+        advance(entity, script_type_id, attachment_identity, handle, out_yield, |vm| {
+            vm.begin_force_state(region, state)
+        })
     })
 }
 
@@ -242,16 +262,18 @@ pub unsafe extern "C" fn acacia_behavior_swap(
     preserve_state: u8,
     out_yield: Out<'_, FfiBehaviorYield>,
 ) -> StatusCode {
-    // SAFETY: C# passes `graph_ptr` as `graph_len` readable bytes.
-    let graph = match unsafe { slice(graph_ptr, graph_len) } {
-        Ok(graph) => graph,
-        Err(err) => return report("graph_ptr", err),
-    };
-    let graph = match parse_graph(graph) {
-        Ok(graph) => graph,
-        Err(status) => return status,
-    };
-    advance(entity, script_type_id, attachment_identity, handle, out_yield, |vm| {
-        vm.begin_swap(graph, preserve_state != 0)
+    acacia_scripting_core::abi::guard(|| {
+        // SAFETY: C# passes `graph_ptr` as `graph_len` readable bytes.
+        let graph = match unsafe { slice(graph_ptr, graph_len) } {
+            Ok(graph) => graph,
+            Err(err) => return report("graph_ptr", err),
+        };
+        let graph = match parse_graph(graph) {
+            Ok(graph) => graph,
+            Err(status) => return status,
+        };
+        advance(entity, script_type_id, attachment_identity, handle, out_yield, |vm| {
+            vm.begin_swap(graph, preserve_state != 0)
+        })
     })
 }

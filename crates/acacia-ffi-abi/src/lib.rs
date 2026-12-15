@@ -17,26 +17,30 @@
 //!   without `unsafe`;
 //! - owned objects: [`HandleTable`] hands out generational `u64` ids, so a
 //!   stale or forged id is refused instead of dereferenced.
-#![no_std]
+#![cfg_attr(not(feature = "std"), no_std)]
 #![warn(missing_docs, clippy::undocumented_unsafe_blocks)]
 
 extern crate alloc;
-#[cfg(test)]
+#[cfg(all(test, not(feature = "std")))]
 extern crate std;
 
 mod error;
+mod guard;
 mod handle;
+#[cfg(feature = "std")]
+pub mod last_error;
 mod len;
 mod out;
-pub mod raw_arc;
-pub mod raw_box;
 mod read;
 mod write;
 
 use core::mem::MaybeUninit;
 
 pub use error::ArgError;
+pub use guard::{ExportReturn, guard, guard_or};
 pub use handle::HandleTable;
+#[cfg(feature = "std")]
+pub use handle::{HandleError, SyncHandleTable};
 pub use len::Len;
 pub use out::{Out, out_value};
 pub use read::{c_str, out_slice, query_out_slice, slice, slice_mut, utf8};

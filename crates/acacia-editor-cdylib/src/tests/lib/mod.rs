@@ -1,7 +1,10 @@
-/// This crate is a pure `pub use <parent>::*` C ABI facade with no logic of
-/// its own. Building and running this test forces the facade to compile and
-/// link, which fails if the re-export ever stops resolving against the
-/// parent crate — that compile-and-link check is the crate's breadth
-/// evidence.
+use acacia_editor_ffi::acacia_editor_host_destroy;
+use acacia_scripting_core::StatusCode;
+
 #[test]
-fn facade_reexports_the_parent_surface() {}
+fn cdylib_host_create_and_destroy_round_trip() {
+    let host = crate::acacia_editor_host_create();
+    assert_ne!(host, 0);
+    assert_eq!(acacia_editor_host_destroy(host), StatusCode::Ok);
+    assert_eq!(acacia_editor_host_destroy(host), StatusCode::InvalidHandle);
+}

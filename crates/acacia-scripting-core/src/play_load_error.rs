@@ -23,9 +23,11 @@ pub fn take() -> Option<String> {
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_managed_report_play_load_error(message: *const u8, len: i32) {
-    // SAFETY: the managed reload bridge passes its UTF-8 message pinned, as
-    // `len` bytes at `message`, for the length of the call.
-    DETAIL.record(unsafe { acacia_ffi_abi::slice(message, len) });
+    acacia_ffi_abi::guard(|| {
+        // SAFETY: the managed reload bridge passes its UTF-8 message pinned, as
+        // `len` bytes at `message`, for the length of the call.
+        DETAIL.record(unsafe { acacia_ffi_abi::slice(message, len) });
+    })
 }
 
 #[cfg(test)]

@@ -336,6 +336,15 @@ fn validator_lease_revoke_fails_closed_for_unknown_and_repeated_ids() {
         acacia_net_managed_validator_revoke(lease_id),
         StatusCode::InvalidArgument as u32
     );
+
+    let second = Arc::new(ManagedValidatorLease::new(accept_validator, 2));
+    let second_id = register_managed_validator_lease(&second);
+    assert_ne!(second_id, lease_id);
+    assert_eq!(
+        acacia_net_managed_validator_revoke(lease_id),
+        StatusCode::InvalidArgument as u32
+    );
+    assert_eq!(acacia_net_managed_validator_revoke(second_id), StatusCode::Ok as u32);
 }
 
 #[test]

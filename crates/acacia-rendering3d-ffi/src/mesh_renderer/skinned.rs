@@ -43,14 +43,16 @@ pub unsafe extern "C" fn acacia_skinned_mesh_renderer_set_skin_matrices(
     matrices: *const f32,
     matrix_count: u32,
 ) -> StatusCode {
-    // SAFETY: C# passes `matrices` as `matrix_count` readable column-major 4x4 matrices.
-    let values = match unsafe { slice(matrices.cast::<[f32; 16]>(), matrix_count) } {
-        Ok(values) => values,
-        Err(err) => return report("matrices", err),
-    };
-    let skin_matrices: Vec<glam::Mat4> = values.iter().map(glam::Mat4::from_cols_array).collect();
+    acacia_scripting_core::abi::guard(|| {
+        // SAFETY: C# passes `matrices` as `matrix_count` readable column-major 4x4 matrices.
+        let values = match unsafe { slice(matrices.cast::<[f32; 16]>(), matrix_count) } {
+            Ok(values) => values,
+            Err(err) => return report("matrices", err),
+        };
+        let skin_matrices: Vec<glam::Mat4> = values.iter().map(glam::Mat4::from_cols_array).collect();
 
-    write_skinned_renderer(entity, |renderer| renderer.set_skin_matrices(skin_matrices))
+        write_skinned_renderer(entity, |renderer| renderer.set_skin_matrices(skin_matrices))
+    })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -59,16 +61,18 @@ pub extern "C" fn acacia_skinned_mesh_renderer_get_skin_matrix_count(
     entity: FfiEntity,
     out_count: Out<'_, u32>,
 ) -> StatusCode {
-    if out_count.is_null() {
-        return report("out_count", ArgError::Null { len: None });
-    }
+    acacia_scripting_core::abi::guard(|| {
+        if out_count.is_null() {
+            return report("out_count", ArgError::Null { len: None });
+        }
 
-    let e = acacia_core::Entity::from(entity);
-    read_component_or_report::<SkinnedMeshRenderer, _>(e, "entity has no SkinnedMeshRenderer", |renderer| {
-        out_count.write(renderer.skin_matrices().len() as u32);
-        StatusCode::Ok
+        let e = acacia_core::Entity::from(entity);
+        read_component_or_report::<SkinnedMeshRenderer, _>(e, "entity has no SkinnedMeshRenderer", |renderer| {
+            out_count.write(renderer.skin_matrices().len() as u32);
+            StatusCode::Ok
+        })
+        .unwrap_or_else(|status| status)
     })
-    .unwrap_or_else(|status| status)
 }
 
 /// # Safety
@@ -82,14 +86,16 @@ pub unsafe extern "C" fn acacia_skinned_mesh_renderer_set_skin_influences(
     influences: *const FfiSkinInfluence,
     influence_count: u32,
 ) -> StatusCode {
-    // SAFETY: C# passes `influences` as `influence_count` readable `FfiSkinInfluence` values.
-    let values = match unsafe { slice(influences, influence_count) } {
-        Ok(values) => values,
-        Err(err) => return report("influences", err),
-    };
-    let skin_influences = values.iter().copied().map(to_skin_influence).collect();
+    acacia_scripting_core::abi::guard(|| {
+        // SAFETY: C# passes `influences` as `influence_count` readable `FfiSkinInfluence` values.
+        let values = match unsafe { slice(influences, influence_count) } {
+            Ok(values) => values,
+            Err(err) => return report("influences", err),
+        };
+        let skin_influences = values.iter().copied().map(to_skin_influence).collect();
 
-    write_skinned_renderer(entity, |renderer| renderer.set_influences(skin_influences))
+        write_skinned_renderer(entity, |renderer| renderer.set_influences(skin_influences))
+    })
 }
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -98,14 +104,16 @@ pub extern "C" fn acacia_skinned_mesh_renderer_get_skin_influence_count(
     entity: FfiEntity,
     out_count: Out<'_, u32>,
 ) -> StatusCode {
-    if out_count.is_null() {
-        return report("out_count", ArgError::Null { len: None });
-    }
+    acacia_scripting_core::abi::guard(|| {
+        if out_count.is_null() {
+            return report("out_count", ArgError::Null { len: None });
+        }
 
-    let e = acacia_core::Entity::from(entity);
-    read_component_or_report::<SkinnedMeshRenderer, _>(e, "entity has no SkinnedMeshRenderer", |renderer| {
-        out_count.write(renderer.influences().len() as u32);
-        StatusCode::Ok
+        let e = acacia_core::Entity::from(entity);
+        read_component_or_report::<SkinnedMeshRenderer, _>(e, "entity has no SkinnedMeshRenderer", |renderer| {
+            out_count.write(renderer.influences().len() as u32);
+            StatusCode::Ok
+        })
+        .unwrap_or_else(|status| status)
     })
-    .unwrap_or_else(|status| status)
 }
