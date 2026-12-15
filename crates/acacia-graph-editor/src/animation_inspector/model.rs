@@ -317,7 +317,7 @@ impl Reading<'_> {
                     "{entity} montage {} on {}, handle {}: weight {:.2}",
                     short(&montage.montage.to_string()),
                     montage.slot,
-                    montage.handle.id(),
+                    montage.handle.value(),
                     montage.weight
                 ),
                 Some(AnimationEntryTarget::Asset(montage.montage)),
@@ -330,7 +330,7 @@ impl Reading<'_> {
             rows.push(self.row(
                 format!(
                     "{entity} outgoing handle {}, {}: weight {weight}",
-                    outgoing.handle.id(),
+                    outgoing.handle.value(),
                     asset_text(outgoing.asset)
                 ),
                 outgoing.asset.map(AnimationEntryTarget::Asset),
@@ -399,22 +399,22 @@ impl Reading<'_> {
             let (text, target) = match &entry.event {
                 PlaybackHistoryEvent::Started { handle, owner, asset } => {
                     if let Some(asset) = asset {
-                        started.insert((entity.clone(), handle.id()), *asset);
+                        started.insert((entity.clone(), handle.value()), *asset);
                     }
                     (
                         format!(
                             "{who} started handle {}, owner {}, {}",
-                            handle.id(),
-                            owner.id(),
+                            handle.value(),
+                            owner.value(),
                             asset_text(*asset)
                         ),
                         asset.map(AnimationEntryTarget::Asset),
                     )
                 }
                 PlaybackHistoryEvent::Ended { handle, result } => (
-                    format!("{who} ended handle {}: {result:?}", handle.id()),
+                    format!("{who} ended handle {}: {result:?}", handle.value()),
                     started
-                        .get(&(entity.clone(), handle.id()))
+                        .get(&(entity.clone(), handle.value()))
                         .copied()
                         .map(AnimationEntryTarget::Asset),
                 ),
@@ -491,8 +491,8 @@ fn playback_line(entity: &str, row: &PlaybackRow) -> String {
     };
     format!(
         "{entity} handle {}, owner {}, {}: {time}, {progress}, {:?}, {:?}{contribution}",
-        row.handle.id(),
-        row.owner.id(),
+        row.handle.value(),
+        row.owner.value(),
         asset_text(row.asset),
         row.phase,
         row.result,

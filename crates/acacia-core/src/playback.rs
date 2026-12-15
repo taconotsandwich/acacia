@@ -32,7 +32,7 @@ impl PlaybackHandle {
         Self(id)
     }
 
-    pub const fn id(self) -> u64 {
+    pub const fn value(self) -> u64 {
         self.0
     }
 
@@ -53,7 +53,7 @@ impl PlaybackOwner {
         Self(id)
     }
 
-    pub const fn id(self) -> u64 {
+    pub const fn value(self) -> u64 {
         self.0
     }
 }
