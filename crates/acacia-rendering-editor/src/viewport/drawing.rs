@@ -14,7 +14,7 @@ macro_rules! world_view_visibility {
 $test_visibility use grid2d::draw_editor_2d_grid;
 #[doc(hidden)]
 $test_visibility use marks::OverlayMarks;
-#[cfg(any(test, feature = "test-support"))]
+#[cfg(feature = "test-support")]
 #[doc(hidden)]
 $test_visibility use pixels::restore_rgba_rect;
 #[doc(hidden)]

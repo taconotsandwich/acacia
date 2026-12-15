@@ -13,7 +13,9 @@ use acacia_gpu::{ShaderArtifactPackage, ShaderEntryPoint, ShaderModuleStore};
 use acacia_loader::{AssetServer, Bytes, BytesLoader, Handle};
 use acacia_node::ScenePreparers;
 use acacia_rhi::{ArtifactFormatId, BackendId, ShaderArtifact, ShaderDescriptor, ShaderEntryPointId, ShaderStage};
-use acacia_shader::{EMPTY_SHADER_LIBRARY, Shader, ShaderLibrary, ShaderLoader, ShaderVariantCache, VariantKey};
+use acacia_shader::{EMPTY_SHADER_LIBRARY, ShaderLibrary, ShaderVariantCache, VariantKey};
+#[cfg(feature = "host")]
+use acacia_shader::{Shader, ShaderLoader};
 
 use super::sync_world_shaders;
 

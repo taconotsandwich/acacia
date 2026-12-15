@@ -167,6 +167,6 @@ impl ViewportRenderer {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "test-support"))]
 #[path = "../tests/viewport/gizmo_anchor.rs"]
 mod tests;
