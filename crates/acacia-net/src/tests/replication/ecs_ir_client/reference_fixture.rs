@@ -127,7 +127,7 @@ impl ReferenceFixture {
                     schema.fields()[0].field_id().get(),
                     schema.fields()[0].storage(),
                     schema.fields()[0].policy(),
-                    self.source_id.get().to_le_bytes().to_vec(),
+                    self.source_id.value().to_le_bytes().to_vec(),
                 )
                 .unwrap(),
             ];
@@ -140,7 +140,7 @@ impl ReferenceFixture {
                 &self.catalog,
                 self.network_id,
                 *script_type_id,
-                Some(&self.source_id.get().to_le_bytes()),
+                Some(&self.source_id.value().to_le_bytes()),
                 None,
                 Some(detached),
             )
@@ -175,7 +175,7 @@ impl ReferenceFixture {
             &mut self.world,
             entity,
             REFERENCE_SCRIPT_A,
-            local_id.get().to_le_bytes().to_vec(),
+            local_id.value().to_le_bytes().to_vec(),
             GCHandle(0),
         );
         let mut pending = PendingScriptFields::default();

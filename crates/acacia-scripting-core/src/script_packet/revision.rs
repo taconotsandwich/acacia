@@ -16,7 +16,7 @@ impl Revision {
         if value == 0 { None } else { Some(Self(value)) }
     }
 
-    pub const fn get(self) -> u64 {
+    pub const fn value(self) -> u64 {
         self.0
     }
 
@@ -27,7 +27,7 @@ impl Revision {
 
 impl From<Revision> for u64 {
     fn from(value: Revision) -> Self {
-        value.get()
+        value.value()
     }
 }
 
@@ -81,7 +81,7 @@ impl ScriptStorageEpoch {
     }
 
     pub const fn get(self) -> u64 {
-        self.current.get()
+        self.current.value()
     }
 
     pub fn advance(&mut self) -> Result<Revision, RevisionExhausted> {
@@ -93,7 +93,7 @@ impl ScriptStorageEpoch {
 
     pub fn claim_for_dispatch(&mut self) -> Result<Revision, RevisionExhausted> {
         self.ensure_claimant()?;
-        if global_storage_epoch() == self.current.get() && last_storage_claimant() == self.claimant {
+        if global_storage_epoch() == self.current.value() && last_storage_claimant() == self.claimant {
             return Ok(self.current);
         }
         self.current = claim_global_storage_epoch()?;
@@ -146,7 +146,7 @@ fn global_storage_epoch() -> u64 {
 
 #[cfg(target_has_atomic = "64")]
 fn claim_global_storage_claimant() -> Result<u64, RevisionExhausted> {
-    claim_atomic(&GLOBAL_STORAGE_CLAIMANT).map(Revision::get)
+    claim_atomic(&GLOBAL_STORAGE_CLAIMANT).map(Revision::value)
 }
 
 #[cfg(not(target_has_atomic = "64"))]
@@ -235,7 +235,7 @@ impl RevisionReservation {
     }
 
     pub const fn len(self) -> u64 {
-        self.last.get() - self.first.get() + 1
+        self.last.value() - self.first.value() + 1
     }
 
     pub const fn is_empty(self) -> bool {
@@ -254,7 +254,9 @@ impl RevisionCounter {
     }
 
     pub const fn with_current(current: Revision) -> Self {
-        Self { current: current.get() }
+        Self {
+            current: current.value(),
+        }
     }
 
     pub const fn current(self) -> Option<Revision> {
@@ -274,7 +276,7 @@ impl RevisionCounter {
         let last = self.current.checked_add(count).ok_or(RevisionExhausted)?;
         let first = Revision::new(first).ok_or(RevisionExhausted)?;
         let last = Revision::new(last).ok_or(RevisionExhausted)?;
-        self.current = last.get();
+        self.current = last.value();
 
         Ok(RevisionReservation { first, last })
     }

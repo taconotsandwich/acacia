@@ -24,10 +24,10 @@ pub(super) fn map_adoptions(
             }
             Ok(PreparedAdoption {
                 local_id,
-                table_owner_id: owner.get(),
-                reference_id: entry.id().get(),
+                table_owner_id: owner.value(),
+                reference_id: entry.id().value(),
                 concrete_type_id: entry.concrete_type_id(),
-                layout_id: entry.layout_id().get(),
+                layout_id: entry.layout_id().value(),
             })
         })
         .collect::<Result<Vec<_>, _>>()?;
@@ -47,10 +47,10 @@ pub(super) fn map_retirements(
         .iter()
         .filter(|entry| entry.entry().gc_handle().0 != 0)
         .map(|entry| PreparedRetirement {
-            table_owner_id: owner.get(),
-            reference_id: entry.id().get(),
+            table_owner_id: owner.value(),
+            reference_id: entry.id().value(),
             concrete_type_id: entry.entry().concrete_type_id(),
-            layout_id: entry.entry().layout_id().get(),
+            layout_id: entry.entry().layout_id().value(),
             gc_handle: entry.entry().gc_handle().0,
             reason,
         })
@@ -109,7 +109,7 @@ pub(super) fn encode_plan_bytes(
     payload: &ReferencePayload,
 ) -> Result<Vec<u8>, PreparedTransactionError> {
     let mut bytes = CanonicalDigestBytes::new(b"acacia-script-plan\0");
-    bytes.write_u64(table_owner.get());
+    bytes.write_u64(table_owner.value());
     bytes.write_payload(payload)?;
 
     bytes.write_len(adoptions.len())?;

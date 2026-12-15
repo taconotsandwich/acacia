@@ -31,7 +31,7 @@ impl ReferenceId {
         Ok(Self(value))
     }
 
-    pub const fn get(self) -> u64 {
+    pub const fn value(self) -> u64 {
         self.0
     }
 
@@ -51,7 +51,7 @@ impl ReferenceOwnerId {
         Ok(Self(value))
     }
 
-    pub const fn get(self) -> u64 {
+    pub const fn value(self) -> u64 {
         self.0
     }
 }
@@ -69,7 +69,7 @@ pub(super) fn mint_reference_owner_id() -> ReferenceOwnerId {
 pub struct ReferenceLayoutId(pub(super) u64);
 
 impl ReferenceLayoutId {
-    pub const fn get(self) -> u64 {
+    pub const fn value(self) -> u64 {
         self.0
     }
 }
@@ -83,7 +83,7 @@ impl ReferenceSchemaDigest {
         Self(value)
     }
 
-    pub const fn get(self) -> u128 {
+    pub const fn value(self) -> u128 {
         self.0
     }
 }

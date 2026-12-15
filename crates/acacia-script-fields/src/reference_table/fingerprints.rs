@@ -33,19 +33,19 @@ pub(super) fn record_layout_signature(
     signature: Vec<u8>,
     full_name: &str,
 ) -> Result<(), FieldMapLayoutError> {
-    if layout_id.get() == 0 {
+    if layout_id.value() == 0 {
         return Err(FieldMapLayoutError::ReservedZeroReferenceFingerprint {
             full_name: full_name.to_owned(),
         });
     }
-    if let Some(previous) = signatures.get(&layout_id.get()) {
+    if let Some(previous) = signatures.get(&layout_id.value()) {
         if previous != &signature {
             return Err(FieldMapLayoutError::ReferenceFingerprintCollision {
-                fingerprint: layout_id.get(),
+                fingerprint: layout_id.value(),
             });
         }
     } else {
-        signatures.insert(layout_id.get(), signature);
+        signatures.insert(layout_id.value(), signature);
     }
     Ok(())
 }

@@ -103,12 +103,15 @@ fn observe_managed_reference_retirements(
                     let Some(entry) = table.get(reference_id) else {
                         return false;
                     };
-                    table.owner().get() == retired.table_owner_id
+                    table.owner().value() == retired.table_owner_id
                         && entry.concrete_type_id() == retired.concrete_type_id
-                        && entry.layout_id().get() == retired.layout_id
+                        && entry.layout_id().value() == retired.layout_id
                         && entry.gc_handle().0 == 0
                         && entry.links().len() == 2
-                        && entry.links().iter().all(|link| link.target().get() == expected_target)
+                        && entry
+                            .links()
+                            .iter()
+                            .all(|link| link.target().value() == expected_target)
                 })
             }
             MANAGED_REFERENCE_PROBE_TEARDOWN => world

@@ -89,7 +89,7 @@ impl ReferenceSchema {
                 .get(type_id)
                 .ok_or(ReferenceTableError::UnknownConcreteType(*type_id))?;
             bytes.extend_from_slice(&layout.canonical_type_id.to_le_bytes());
-            bytes.extend_from_slice(&layout.layout_id.get().to_le_bytes());
+            bytes.extend_from_slice(&layout.layout_id.value().to_le_bytes());
             push_network_bytes(&mut bytes, &layout.canonical_signature)?;
             push_network_string(&mut bytes, &layout.full_name)?;
             bytes.push(u8::from(layout.factory_eligible));

@@ -327,7 +327,7 @@ fn setup_attach_batch_reference_world() -> (acacia_ecs::World, acacia_core::Enti
     let three = table.create(ATTACH_BATCH_REFERENCE_TYPE).unwrap();
     let four = table.create(ATTACH_BATCH_REFERENCE_TYPE).unwrap();
     let payload = |target: acacia_script_fields::ReferenceId| {
-        acacia_script_fields::ReferencePayload::new(target.get().to_le_bytes().to_vec(), BTreeMap::new())
+        acacia_script_fields::ReferencePayload::new(target.value().to_le_bytes().to_vec(), BTreeMap::new())
     };
     let mut transaction = table.transaction();
     transaction.replace_payload(one, payload(two)).unwrap();

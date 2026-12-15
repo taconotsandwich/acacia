@@ -6,10 +6,10 @@ fn counter_starts_at_one_and_never_reuses_burned_values() {
     assert_eq!(counter.next_revision().unwrap(), Revision::FIRST);
 
     let burned = counter.burn(3).unwrap();
-    assert_eq!(burned.first().get(), 2);
-    assert_eq!(burned.last().get(), 4);
+    assert_eq!(burned.first().value(), 2);
+    assert_eq!(burned.last().value(), 4);
     assert_eq!(burned.len(), 3);
-    assert_eq!(counter.next_revision().unwrap().get(), 5);
+    assert_eq!(counter.next_revision().unwrap().value(), 5);
 }
 
 #[test]
@@ -19,7 +19,7 @@ fn failed_reservation_does_not_wrap_or_change_the_counter() {
 
     assert_eq!(counter.reserve(2), Err(RevisionExhausted));
     assert_eq!(counter.current(), Some(current));
-    assert_eq!(counter.next_revision().unwrap().get(), u64::MAX);
+    assert_eq!(counter.next_revision().unwrap().value(), u64::MAX);
     assert_eq!(counter.next_revision(), Err(RevisionExhausted));
 }
 

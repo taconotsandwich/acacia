@@ -161,10 +161,10 @@ fn source_cycle(schema: Arc<ReferenceSchema>) -> (ScriptReferenceTable, Referenc
     let first = transaction.create(REFERENCE_TYPE_ID).unwrap();
     let second = transaction.create(REFERENCE_TYPE_ID).unwrap();
     transaction
-        .replace_fixed(first, second.get().to_le_bytes().to_vec())
+        .replace_fixed(first, second.value().to_le_bytes().to_vec())
         .unwrap();
     transaction
-        .replace_fixed(second, first.get().to_le_bytes().to_vec())
+        .replace_fixed(second, first.value().to_le_bytes().to_vec())
         .unwrap();
     transaction.commit().unwrap();
     table.try_install_gc_handle(first, GCHandle(0x1111)).unwrap();
@@ -179,13 +179,13 @@ fn source_fields(schema: &ScriptRecordSchema, first: ReferenceId, second: Refere
         .filter(|field| field.contains_reference_ordinals())
         .map(|field| {
             let bytes = match field.storage() {
-                ScriptFieldStorage::Fixed => first.get().to_le_bytes().to_vec(),
+                ScriptFieldStorage::Fixed => first.value().to_le_bytes().to_vec(),
                 ScriptFieldStorage::Dynamic => {
                     let mut bytes = Vec::new();
                     bytes.extend_from_slice(&3i32.to_le_bytes());
-                    bytes.extend_from_slice(&first.get().to_le_bytes());
-                    bytes.extend_from_slice(&second.get().to_le_bytes());
-                    bytes.extend_from_slice(&first.get().to_le_bytes());
+                    bytes.extend_from_slice(&first.value().to_le_bytes());
+                    bytes.extend_from_slice(&second.value().to_le_bytes());
+                    bytes.extend_from_slice(&first.value().to_le_bytes());
                     bytes
                 }
             };
@@ -200,7 +200,7 @@ fn fixed_target(table: &ScriptReferenceTable, id: ReferenceId) -> ReferenceId {
 }
 
 fn stable_network_id(source_id: ReferenceId) -> Option<NetworkReferenceId> {
-    NetworkReferenceId::new(source_id.get() + 100)
+    NetworkReferenceId::new(source_id.value() + 100)
 }
 
 #[test]
@@ -239,7 +239,7 @@ fn script_reference_round_trip_preserves_fixed_dynamic_aliases_and_cycles() {
         .copied()
         .collect::<BTreeSet<_>>();
     assert_eq!(unique.len(), 2);
-    assert!(unique.iter().all(|id| id.get() > 4));
+    assert!(unique.iter().all(|id| id.value() > 4));
     assert_eq!(destination.len(), 6);
     for id in &unique {
         assert!(unique.contains(&fixed_target(&destination, *id)));
@@ -353,7 +353,7 @@ fn network_identity_reuses_local_ids_across_attachments_and_later_updates() {
     assert_eq!(destination.graph_revision(), graph_revision);
 
     source
-        .replace_fixed(first, ReferenceId::NULL.get().to_le_bytes().to_vec())
+        .replace_fixed(first, ReferenceId::NULL.value().to_le_bytes().to_vec())
         .unwrap();
     let (updated_fields, updated_attachment) = detach_script_reference_field_parts(
         &script_schema,
@@ -391,7 +391,7 @@ fn conflicting_network_definitions_fail_without_committing_the_table() {
     )
     .unwrap();
     source
-        .replace_fixed(first, ReferenceId::NULL.get().to_le_bytes().to_vec())
+        .replace_fixed(first, ReferenceId::NULL.value().to_le_bytes().to_vec())
         .unwrap();
     let (second_fields, second_attachment) = detach_script_reference_field_parts(
         &script_schema,

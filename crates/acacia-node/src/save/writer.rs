@@ -308,7 +308,7 @@ fn collect_reference_table(
             node: node_id,
             message: format!(
                 "table owner {} is bound to {:?}, not entity {:?}",
-                table.owner().get(),
+                table.owner().value(),
                 table.entity(),
                 entity
             ),
@@ -345,7 +345,7 @@ fn collect_reference_table(
                     message: error.to_string(),
                 })?;
         serialized
-            .insert(rid.get(), serialized_entry)
+            .insert(rid.value(), serialized_entry)
             .map_err(|error| NodeError::ReferenceTable {
                 node: node_id,
                 message: error.to_string(),

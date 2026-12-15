@@ -27,7 +27,7 @@ impl EditorState {
                 .get(rid)
                 .ok_or_else(|| format!("source reference RID {rid} is missing"))?;
             for role in entry_roles(schema, entry)? {
-                pending.push_back(role.target().get());
+                pending.push_back(role.target().value());
             }
         }
         let before = node.clone();
@@ -52,7 +52,7 @@ impl EditorState {
                 };
                 if entry_roles(schema, entry)?
                     .iter()
-                    .any(|role| conflicts.contains(&role.target().get()))
+                    .any(|role| conflicts.contains(&role.target().value()))
                 {
                     conflicts.insert(*rid);
                     changed = true;
@@ -74,7 +74,7 @@ impl EditorState {
                 .map_err(|error| error.to_string())?;
             mapping.insert(rid, replacement);
         }
-        let remap = |id: ReferenceId| ReferenceId::new(mapping.get(&id.get()).copied().unwrap_or(id.get()));
+        let remap = |id: ReferenceId| ReferenceId::new(mapping.get(&id.value()).copied().unwrap_or(id.value()));
         let mut refs = SerializedReferenceTable::new();
         for (rid, entry) in before.refs.entries() {
             let payload = ReferencePayload::new(entry.fixed().to_vec(), entry.dynamic().clone());
@@ -147,13 +147,13 @@ impl EditorState {
             let payload = encode_owner_payload(layout, table).map_err(|error| error.to_string())?;
             let mapped = schema
                 .remap_owner_payload_references(SerializedTypeOwnerKind::Script, type_id, &payload, |id| {
-                    ReferenceId::new(mapping.get(&id.get()).copied().unwrap_or(id.get()))
+                    ReferenceId::new(mapping.get(&id.value()).copied().unwrap_or(id.value()))
                 })
                 .map_err(|error| error.to_string())?;
             let roles = schema
                 .owner_payload_reference_roles(SerializedTypeOwnerKind::Script, type_id, &payload)
                 .map_err(|error| error.to_string())?;
-            for role in roles.iter().filter(|role| mapping.contains_key(&role.target().get())) {
+            for role in roles.iter().filter(|role| mapping.contains_key(&role.target().value())) {
                 let path = reference_role_path(role);
                 let segments = parse_field_path(&path).ok_or_else(|| format!("malformed reference path '{path}'"))?;
                 let root_type = self
@@ -185,22 +185,22 @@ pub(super) fn remapped_role_slot(
     mapping: &BTreeMap<u64, u64>,
 ) -> Result<ReferenceEdgeSlot, String> {
     let target = mapping
-        .get(&original.target().get())
+        .get(&original.target().value())
         .copied()
-        .unwrap_or(original.target().get());
+        .unwrap_or(original.target().value());
     let roles = schema
         .owner_payload_reference_roles(SerializedTypeOwnerKind::Script, type_id, payload)
         .map_err(|error| error.to_string())?;
     if roles
         .iter()
-        .any(|role| role.slot() == original.slot() && role.target().get() == target)
+        .any(|role| role.slot() == original.slot() && role.target().value() == target)
     {
         return Ok(original.slot().clone());
     }
     roles
         .iter()
         .find(|role| {
-            role.target().get() == target
+            role.target().value() == target
                 && role.storage() == original.storage()
                 && matches!((role.slot(), original.slot()), (
                 ReferenceEdgeSlot::Dynamic { field: a, aggregate_path: a_path, .. },

@@ -114,7 +114,7 @@ impl EditorState {
                         });
                         EditorReferenceRole {
                             path: reference_role_path(&role),
-                            target: role.target().get(),
+                            target: role.target().value(),
                             storage: role.storage(),
                             declared_type: role.contract().declared_type().to_string(),
                             implementers,
@@ -358,7 +358,7 @@ impl EditorState {
                 .owner_payload_reference_roles(SerializedTypeOwnerKind::Reference, entry.type_id(), &payload)
                 .map_err(|error| error.to_string())?;
             for role in roles {
-                let target = role.target().get();
+                let target = role.target().value();
                 if target == 0 {
                     continue;
                 }

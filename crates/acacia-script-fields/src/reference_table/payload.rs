@@ -485,7 +485,7 @@ pub(super) fn remap_rid_at(
         slot.try_into()
             .map_err(|_| ReferenceTableError::MalformedReferencePayload)?,
     );
-    slot.copy_from_slice(&remap(raw)?.get().to_le_bytes());
+    slot.copy_from_slice(&remap(raw)?.value().to_le_bytes());
     Ok(())
 }
 

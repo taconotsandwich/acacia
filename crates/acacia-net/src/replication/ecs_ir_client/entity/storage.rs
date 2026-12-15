@@ -167,9 +167,9 @@ pub(super) fn retirement_identities(owner: u64, collected: &[CollectedReference]
         .filter(|collected| collected.entry().gc_handle().0 != 0)
         .map(|collected| RetirementIdentity {
             table_owner_id: owner,
-            reference_id: collected.id().get(),
+            reference_id: collected.id().value(),
             concrete_type_id: collected.entry().concrete_type_id(),
-            layout_id: collected.entry().layout_id().get(),
+            layout_id: collected.entry().layout_id().value(),
             gc_handle: collected.entry().gc_handle().0,
             reason: 0,
         })

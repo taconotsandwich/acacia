@@ -146,7 +146,7 @@ fn active_reference_transaction_blocks_non_reference_patches_until_abort() {
         .get_component::<ScriptReferenceTable>(fixture.entity)
         .unwrap();
     let graph_revision = table.graph_revision();
-    let table_owner_id = table.owner().get();
+    let table_owner_id = table.owner().value();
     drop(table);
 
     let prepared = exchange(

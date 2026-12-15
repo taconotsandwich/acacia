@@ -14,7 +14,7 @@ pub(super) fn patch_reference(
         let table = world
             .get_component::<ScriptReferenceTable>(entity)
             .ok_or_else(|| PacketFailure::new(PacketStatus::NotFound, "reference table is absent"))?;
-        if table.owner().get() != request.owner.table_owner_id {
+        if table.owner().value() != request.owner.table_owner_id {
             return Err(PacketFailure::new(
                 PacketStatus::IdentityMismatch,
                 "reference table owner identity changed",
@@ -25,7 +25,7 @@ pub(super) fn patch_reference(
             .cloned()
             .ok_or_else(|| PacketFailure::new(PacketStatus::NotFound, "reference owner is absent"))?;
         if entry.concrete_type_id() != request.owner.concrete_type_id
-            || entry.layout_id().get() != request.owner.layout_id
+            || entry.layout_id().value() != request.owner.layout_id
         {
             return Err(PacketFailure::new(
                 PacketStatus::IdentityMismatch,

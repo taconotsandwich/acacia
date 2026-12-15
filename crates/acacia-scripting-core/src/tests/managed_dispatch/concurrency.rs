@@ -48,7 +48,7 @@ fn active_publication_refreshes_after_an_interleaved_world_dispatch() {
     let publication = crate::script_mutation::begin_script_storage_mutation_publication(&mut active_world, true)
         .unwrap()
         .unwrap();
-    let publication_epoch = publication.revision().get();
+    let publication_epoch = publication.revision().value();
     let mut other_world = world();
 
     assert!(dispatch_phase(
@@ -68,6 +68,6 @@ fn active_publication_refreshes_after_an_interleaved_world_dispatch() {
     ));
     let refreshed_epoch = CAPTURE.with(|capture| capture.borrow().headers[1].storage_epoch);
     assert!(refreshed_epoch > other_epoch);
-    assert_eq!(publication.revision().get(), refreshed_epoch);
-    assert_eq!(publication.finish(&mut active_world, &[]).get(), refreshed_epoch);
+    assert_eq!(publication.revision().value(), refreshed_epoch);
+    assert_eq!(publication.finish(&mut active_world, &[]).value(), refreshed_epoch);
 }

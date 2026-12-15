@@ -528,7 +528,7 @@ fn digest_schema(
 ) -> ScriptSchemaDigest {
     let mut hasher = xxhash_rust::xxh3::Xxh3::new();
     hasher.update(SCHEMA_DIGEST_DOMAIN);
-    hasher.update(&reference_schema_digest.get().to_le_bytes());
+    hasher.update(&reference_schema_digest.value().to_le_bytes());
     hasher.update(&rpc_schema_digest.to_le_bytes());
     hasher.update(&(rows.len() as u64).to_le_bytes());
     for row in rows {

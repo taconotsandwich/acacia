@@ -58,7 +58,7 @@ pub(super) fn handle(view: &PacketView<'_>, world: &mut World) -> PacketResult<V
         let live = world
             .get_component::<ScriptReferenceTable>(entity)
             .ok_or_else(|| PacketFailure::new(PacketStatus::NotFound, "reference table is absent"))?;
-        if live.owner().get() != record.owner.table_owner_id {
+        if live.owner().value() != record.owner.table_owner_id {
             return Err(PacketFailure::new(
                 PacketStatus::IdentityMismatch,
                 "reference table owner identity changed",
@@ -82,7 +82,7 @@ pub(super) fn handle(view: &PacketView<'_>, world: &mut World) -> PacketResult<V
         let staged = tables
             .get_mut(&record.owner.entity_bits)
             .ok_or_else(|| PacketFailure::new(PacketStatus::Internal, "staged reference table is absent"))?;
-        if staged.table.owner().get() != record.owner.table_owner_id
+        if staged.table.owner().value() != record.owner.table_owner_id
             || staged.table.entity().map(|entity| FfiEntityBits::from(entity).0) != Some(record.owner.entity_bits)
             || staged.base_graph_revision != record.expected_graph_revision
         {
@@ -98,7 +98,7 @@ pub(super) fn handle(view: &PacketView<'_>, world: &mut World) -> PacketResult<V
             .get(reference_id)
             .ok_or_else(|| PacketFailure::new(PacketStatus::NotFound, "reference owner is absent"))?;
         if entry.concrete_type_id() != record.owner.concrete_type_id
-            || entry.layout_id().get() != record.owner.layout_id
+            || entry.layout_id().value() != record.owner.layout_id
         {
             return Err(PacketFailure::new(
                 PacketStatus::IdentityMismatch,

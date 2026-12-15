@@ -316,7 +316,10 @@ impl PreparedReferenceTransaction {
         }
         let owner = self.staged_table.owner();
         let collected = self.staged_table.mark_and_sweep(roots)?;
-        let collected_ids = collected.iter().map(|entry| entry.id().get()).collect::<BTreeSet<_>>();
+        let collected_ids = collected
+            .iter()
+            .map(|entry| entry.id().value())
+            .collect::<BTreeSet<_>>();
         self.adoptions
             .retain(|adoption| !collected_ids.contains(&adoption.reference_id));
         self.retirements = map_retirements(owner, &collected, RetirementReason::Sweep);

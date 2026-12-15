@@ -207,7 +207,7 @@ pub(super) fn validate_existing_native_script_storage(
     if let Some(missing) = targets.into_iter().find(|target| table.get(*target).is_none()) {
         set_last_error(&format!(
             "existing-native reload intent references missing RID {}",
-            missing.get()
+            missing.value()
         ));
         return Err(StatusCode::InternalError);
     }

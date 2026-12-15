@@ -133,7 +133,7 @@ pub(crate) fn prepare_lifecycle_frame(world: &mut World, phase: Phase) {
             .resource_mut::<ScriptStorageEpoch>()
             .claim_for_dispatch()
             .expect("managed lifecycle storage epoch exhausted")
-            .get()
+            .value()
     } else {
         0
     };

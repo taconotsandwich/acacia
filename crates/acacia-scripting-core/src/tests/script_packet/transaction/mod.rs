@@ -53,21 +53,21 @@ fn canonical_transaction_bytes_and_xxh3_digests_are_frozen() {
     let adoptions = [
         PreparedAdoption {
             local_id: 1,
-            table_owner_id: table_owner.get(),
+            table_owner_id: table_owner.value(),
             reference_id: 0x1112_1314_1516_1718,
             concrete_type_id: 0x2122_2324_2526_2728,
             layout_id: 0x3132_3334_3536_3738,
         },
         PreparedAdoption {
             local_id: 2,
-            table_owner_id: table_owner.get(),
+            table_owner_id: table_owner.value(),
             reference_id: 0x4142_4344_4546_4748,
             concrete_type_id: 0x5152_5354_5556_5758,
             layout_id: 0x6162_6364_6566_6768,
         },
     ];
     let retirements = [PreparedRetirement {
-        table_owner_id: table_owner.get(),
+        table_owner_id: table_owner.value(),
         reference_id: 0x7172_7374_7576_7778,
         concrete_type_id: 0x8182_8384_8586_8788,
         layout_id: 0x9192_9394_9596_9798,
@@ -101,7 +101,7 @@ fn canonical_transaction_bytes_and_xxh3_digests_are_frozen() {
             0x0101_0101_0101_0101,
             0x0202_0202_0202_0202,
             0x0303_0303_0303_0303,
-            table_owner.get(),
+            table_owner.value(),
             2,
             1,
         ),
@@ -348,7 +348,7 @@ fn adoption_fixture_schema() -> (Arc<ReferenceSchema>, u64, u64) {
 #[test]
 fn prepare_new_script_table_maps_adopted_nodes_into_transaction_plan() {
     let (schema, script_type, node_type) = adoption_fixture_schema();
-    let layout_id = schema.reference_layout_id(node_type).unwrap().get();
+    let layout_id = schema.reference_layout_id(node_type).unwrap().value();
 
     let mut first_blob = vec![0; 16];
     first_blob[..4].copy_from_slice(&10i32.to_le_bytes());
@@ -381,14 +381,14 @@ fn prepare_new_script_table_maps_adopted_nodes_into_transaction_plan() {
         [
             PreparedAdoption {
                 local_id: 1,
-                table_owner_id: transaction.base_owner().get(),
+                table_owner_id: transaction.base_owner().value(),
                 reference_id: 1,
                 concrete_type_id: node_type,
                 layout_id,
             },
             PreparedAdoption {
                 local_id: 2,
-                table_owner_id: transaction.base_owner().get(),
+                table_owner_id: transaction.base_owner().value(),
                 reference_id: 2,
                 concrete_type_id: node_type,
                 layout_id,
@@ -420,17 +420,17 @@ fn map_adoptions_sorts_valid_entries_and_rejects_zero_overflow_and_duplicates() 
         vec![
             PreparedAdoption {
                 local_id: 1,
-                table_owner_id: owner.get(),
-                reference_id: ref_one.get(),
+                table_owner_id: owner.value(),
+                reference_id: ref_one.value(),
                 concrete_type_id: node_type,
-                layout_id: layout_id.get(),
+                layout_id: layout_id.value(),
             },
             PreparedAdoption {
                 local_id: 3,
-                table_owner_id: owner.get(),
-                reference_id: ref_two.get(),
+                table_owner_id: owner.value(),
+                reference_id: ref_two.value(),
                 concrete_type_id: node_type,
-                layout_id: layout_id.get(),
+                layout_id: layout_id.value(),
             },
         ]
     );

@@ -176,7 +176,7 @@ impl PreparedTransactionRegistry {
 pub(super) fn require_active_serial(world: &acacia_ecs::World) -> PacketResult<u64> {
     world
         .get_resource::<acacia_scripting_core::managed_dispatch::ActiveManagedDispatchSerial>()
-        .map(|serial| serial.get())
+        .map(|serial| serial.value())
         .ok_or_else(|| {
             PacketFailure::new(
                 PacketStatus::TransactionState,

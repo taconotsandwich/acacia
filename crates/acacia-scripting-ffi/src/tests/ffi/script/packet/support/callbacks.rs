@@ -29,7 +29,7 @@ pub(crate) unsafe extern "C" fn reverse_physics_transaction(packet_ptr: *mut u8,
                 .reference_schema()
                 .reference_layout_id(REFERENCE_TYPE)
                 .unwrap()
-                .get()
+                .value()
         })
         .unwrap();
         let prepare = managed_exchange(prepare_adoption_packet(owner, 1, 1, 1, reference_layout, request_id));

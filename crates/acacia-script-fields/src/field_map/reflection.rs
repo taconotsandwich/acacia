@@ -460,8 +460,8 @@ pub fn seal_field_map_metadata_layout_fingerprints(
         )?;
         let (layout_id, signature) =
             crate::reference_table::fingerprints::reference_layout_fingerprint(&resource, source)?;
-        record_fixture_layout_signature(&mut signatures, layout_id.get(), signature)?;
-        entry.field_blob.layout_fingerprint = layout_id.get();
+        record_fixture_layout_signature(&mut signatures, layout_id.value(), signature)?;
+        entry.field_blob.layout_fingerprint = layout_id.value();
         entry.field_blob.network_schema_id = 0;
     }
     Ok(metadata)

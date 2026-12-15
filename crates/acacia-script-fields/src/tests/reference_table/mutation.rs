@@ -66,7 +66,7 @@ fn owner_payload_remap_nulls_direct_and_aggregate_roles_and_collapses_sets() {
             TYPE_A,
             &payload,
             |target| {
-                Ok(if matches!(target.get(), 2 | 3) {
+                Ok(if matches!(target.value(), 2 | 3) {
                     ReferenceId::NULL
                 } else {
                     target
@@ -230,9 +230,9 @@ fn adopts_local_cycles_and_sharing_with_stable_local_mapping() {
     let adopted = table.adopt_graph(&nodes, None).unwrap();
     assert_eq!(adopted.len(), 2);
     assert_eq!(adopted[0].local_id(), 1);
-    assert_eq!(adopted[0].id().get(), 1);
+    assert_eq!(adopted[0].id().value(), 1);
     assert_eq!(adopted[1].local_id(), 2);
-    assert_eq!(adopted[1].id().get(), 2);
+    assert_eq!(adopted[1].id().value(), 2);
     let links = table.get(adopted[0].id()).unwrap().links();
     assert_eq!(
         links
@@ -255,7 +255,7 @@ fn adopts_local_cycles_and_sharing_with_stable_local_mapping() {
 fn adoption_accepts_only_exact_preexisting_external_owner_and_id() {
     let mut table = new_table();
     let external = table.create(TYPE_B).unwrap();
-    let encoded = DETACHED_REFERENCE_EXTERNAL_FLAG | external.get();
+    let encoded = DETACHED_REFERENCE_EXTERNAL_FLAG | external.value();
     let adopted = table
         .adopt_graph(
             &[detached_a(Targets {
@@ -295,7 +295,7 @@ fn adoption_accepts_only_exact_preexisting_external_owner_and_id() {
             })],
             Some(table.owner()),
         ),
-        Err(ReferenceTableError::MissingExternalReference(id)) if id.get() == 77
+        Err(ReferenceTableError::MissingExternalReference(id)) if id.value() == 77
     ));
     assert_eq!(table.len(), before_len);
 }
@@ -320,7 +320,7 @@ fn failed_adoption_rolls_back_allocations_and_payload_remapping() {
         }
     ));
     assert!(table.is_empty());
-    assert_eq!(table.create(TYPE_B).unwrap().get(), 1);
+    assert_eq!(table.create(TYPE_B).unwrap().value(), 1);
 
     let before_revision = table.revision();
     let contract_error = table
@@ -364,7 +364,7 @@ fn generalized_script_mutation_adopts_and_rolls_back_exact_payload_and_handle() 
     let adopted = mutation.adopted()[0];
     assert_eq!(
         u64::from_le_bytes(mutation.payload().fixed().try_into().unwrap()),
-        adopted.id().get()
+        adopted.id().value()
     );
     assert_eq!(mutation.rollback().revision(), table.revision());
     table
@@ -383,7 +383,7 @@ fn generalized_script_mutation_adopts_and_rolls_back_exact_payload_and_handle() 
     assert_eq!(collected.len(), 1);
     assert_eq!(collected[0].entry().gc_handle(), GCHandle(0xfeed));
     assert!(table.is_empty());
-    assert!(table.create(TYPE_B).unwrap().get() > adopted.id().get());
+    assert!(table.create(TYPE_B).unwrap().value() > adopted.id().value());
 }
 
 #[test]
@@ -510,7 +510,7 @@ fn generalized_mutation_canonicalizes_set_after_local_and_external_remap() {
     replacement.extend_from_slice(&1u64.to_le_bytes());
     replacement.extend_from_slice(&1u64.to_le_bytes());
     replacement
-        .extend_from_slice(&(DETACHED_REFERENCE_EXTERNAL_FLAG | external.get()).to_le_bytes());
+        .extend_from_slice(&(DETACHED_REFERENCE_EXTERNAL_FLAG | external.value()).to_le_bytes());
     let patches = vec![ReferenceMutationPatch::new(
         "Set".to_owned(),
         0i32.to_le_bytes().to_vec(),
@@ -531,11 +531,11 @@ fn generalized_mutation_canonicalizes_set_after_local_and_external_remap() {
     assert_eq!(&bytes[0..4], &2i32.to_le_bytes());
     assert_eq!(
         u64::from_le_bytes(bytes[4..12].try_into().unwrap()),
-        external.get()
+        external.value()
     );
     assert_eq!(
         u64::from_le_bytes(bytes[12..20].try_into().unwrap()),
-        local.get()
+        local.value()
     );
 }
 
@@ -550,8 +550,8 @@ fn entry_dynamic_reference_indexes_track_exact_offsets_and_zero_node_rollback_gu
         .insert(
             TYPE_A,
             payload_a(Targets {
-                scalar: target.get(),
-                list: vec![target.get()],
+                scalar: target.value(),
+                list: vec![target.value()],
                 ..Targets::default()
             }),
         )
@@ -634,7 +634,7 @@ fn entry_dynamic_reference_indexes_track_exact_offsets_and_zero_node_rollback_gu
             adopted.local_id(),
             adopted.id(),
             adopted.concrete_type_id(),
-            ReferenceLayoutId(adopted.layout_id().get() ^ 1),
+            ReferenceLayoutId(adopted.layout_id().value() ^ 1),
         )],
     );
     assert!(matches!(

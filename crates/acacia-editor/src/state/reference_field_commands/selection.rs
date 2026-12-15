@@ -77,7 +77,7 @@ impl EditorState {
             ));
         }
 
-        let current_rid = role.target().get();
+        let current_rid = role.target().value();
         let same_selection = if let Some(type_id) = type_id {
             if type_id == 0 {
                 return Err(owner.invalid(

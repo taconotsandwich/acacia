@@ -25,7 +25,7 @@ fn reset_joins_despawns_then_publishes_a_postcommit_epoch() {
     fn observe_entity_removal(world: &mut World, _: Entity) {
         let revision =
             acacia_scripting_core::script_mutation::advance_or_join_script_storage_mutation_publication(world).unwrap();
-        world.resource_mut::<ObservedStorageEpochs>().0.push(revision.get());
+        world.resource_mut::<ObservedStorageEpochs>().0.push(revision.value());
     }
 
     let mut fixture = Fixture::new();

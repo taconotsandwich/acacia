@@ -75,7 +75,7 @@ impl EditorState {
         let replacement = if baseline_role.target().is_null() {
             ReferenceRoleReplacement::Null
         } else {
-            let target = baseline_role.target().get();
+            let target = baseline_role.target().value();
             let concrete_type_id = baseline
                 .refs
                 .get(target)
@@ -94,7 +94,7 @@ impl EditorState {
         };
         let mut next = current;
         let mapping = self
-            .restore_instance_reference_roots(&mut next, &baseline.refs, &[baseline_role.target().get()])
+            .restore_instance_reference_roots(&mut next, &baseline.refs, &[baseline_role.target().value()])
             .map_err(|message| owner.invalid(field, "", message))?;
         let current_payload = encode_owner_payload(&layout, owner_table(&next, owner)?)
             .map_err(|error| owner.invalid(field, "", error.to_string()))?;

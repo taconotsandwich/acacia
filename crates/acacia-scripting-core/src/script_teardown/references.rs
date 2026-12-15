@@ -16,7 +16,7 @@ pub fn fire_entity_reference_teardown(
         let Some(table) = world.get_component::<ScriptReferenceTable>(entity) else {
             return Ok(());
         };
-        (table.owner().get(), table.preflight_drain_gc_handles()?)
+        (table.owner().value(), table.preflight_drain_gc_handles()?)
     };
     require_retirement_dispatcher(world, required);
     if required != 0 {
@@ -30,9 +30,9 @@ pub fn fire_entity_reference_teardown(
         .into_iter()
         .map(|drained| RetirementIdentity {
             table_owner_id: owner,
-            reference_id: drained.id().get(),
+            reference_id: drained.id().value(),
             concrete_type_id: drained.concrete_type_id(),
-            layout_id: drained.layout_id().get(),
+            layout_id: drained.layout_id().value(),
             gc_handle: drained.gc_handle().0,
             reason: 2,
         })
@@ -75,15 +75,15 @@ pub fn drain_all_reference_handles(
         let table = world
             .get_component_mut::<ScriptReferenceTable>(entity)
             .expect("reference table disappeared after retirement preflight");
-        let owner = table.owner().get();
+        let owner = table.owner().value();
         let records = table
             .drain_gc_handles()?
             .into_iter()
             .map(|drained| RetirementIdentity {
                 table_owner_id: owner,
-                reference_id: drained.id().get(),
+                reference_id: drained.id().value(),
                 concrete_type_id: drained.concrete_type_id(),
-                layout_id: drained.layout_id().get(),
+                layout_id: drained.layout_id().value(),
                 gc_handle: drained.gc_handle().0,
                 reason: 4,
             })

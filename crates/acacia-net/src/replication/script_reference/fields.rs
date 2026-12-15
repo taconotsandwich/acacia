@@ -111,10 +111,10 @@ pub(super) fn remap_fields_to_detached(
                     let detached = mapping.get(&live).copied().ok_or_else(|| {
                         ReferenceTableError::InvalidSchema(format!(
                             "selected script reference RID {} is absent from its detached graph",
-                            live.get()
+                            live.value()
                         ))
                     })?;
-                    ReferenceId::new(u64::from(detached.get()))
+                    ReferenceId::new(u64::from(detached.value()))
                 },
             )?;
             Ok(ScriptFieldRecord::try_new(
@@ -151,7 +151,7 @@ pub(super) fn live_to_detached_mapping(
         {
             return Err(ScriptReferenceCompositionError::InconsistentRootAlias);
         }
-        if let Some(previous) = reverse.insert(detached.get(), *live)
+        if let Some(previous) = reverse.insert(detached.value(), *live)
             && previous != *live
         {
             return Err(ScriptReferenceCompositionError::InconsistentRootAlias);
@@ -172,13 +172,13 @@ pub(super) fn validate_root_occurrences(
     }
     let mut field_counts = BTreeMap::<u32, usize>::new();
     for field in field_roots {
-        let ordinal = u32::try_from(field.get())
-            .map_err(|_| ScriptReferenceCompositionError::DetachedRootOutOfRange { ordinal: field.get() })?;
+        let ordinal = u32::try_from(field.value())
+            .map_err(|_| ScriptReferenceCompositionError::DetachedRootOutOfRange { ordinal: field.value() })?;
         *field_counts.entry(ordinal).or_default() += 1;
     }
     let mut graph_counts = BTreeMap::<u32, usize>::new();
     for graph in graph_roots {
-        *graph_counts.entry(graph.get()).or_default() += 1;
+        *graph_counts.entry(graph.value()).or_default() += 1;
     }
     for ordinal in field_counts.keys().chain(graph_counts.keys()) {
         let fields = field_counts.get(ordinal).copied().unwrap_or(0);

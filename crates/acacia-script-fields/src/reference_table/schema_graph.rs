@@ -32,7 +32,7 @@ pub(super) fn validate_reference_schema_graph(
         let layout_id = schema
             .reference_layout_id(*type_id)
             .ok_or_else(|| format!("reference type {type_id:#018x} has no canonical layout"))?;
-        if layout_id.get() == 0 {
+        if layout_id.value() == 0 {
             return Err(format!("reference type {type_id:#018x} has reserved layout ID zero"));
         }
         concrete_types.insert((entry.full_name.clone(), *type_id));
@@ -278,7 +278,7 @@ pub(super) fn reference_contract_signature(contract: &ReferenceRoleContract) -> 
     push_network_len(&mut bytes, contract.implementations.len())?;
     for implementation in contract.implementations.values() {
         bytes.extend_from_slice(&implementation.concrete_type_id.to_le_bytes());
-        bytes.extend_from_slice(&implementation.layout_id.get().to_le_bytes());
+        bytes.extend_from_slice(&implementation.layout_id.value().to_le_bytes());
     }
     Ok(bytes)
 }

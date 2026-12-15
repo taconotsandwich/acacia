@@ -9,7 +9,7 @@ fn rejected_commit_is_abortable_and_preserves_world_handles_revisions_and_epoch(
         .reference_schema()
         .reference_layout_id(REFERENCE_TYPE)
         .unwrap()
-        .get();
+        .value();
     let initial_epoch = fixture.world.resource::<ScriptStorageEpoch>().get();
     let initial_fixed = fixture.fixed_a();
 
@@ -102,7 +102,7 @@ fn created_table_commit_writes_fixed_and_dynamic_sources_before_archetype_move()
         .reference_schema()
         .reference_layout_id(REFERENCE_TYPE)
         .unwrap()
-        .get();
+        .value();
 
     let prepared = exchange(
         &mut fixture.world,

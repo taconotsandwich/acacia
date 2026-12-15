@@ -9,7 +9,7 @@ fn adoption_reference_mutation_and_retirement_commit_only_at_commit() {
         .reference_schema()
         .reference_layout_id(REFERENCE_TYPE)
         .unwrap()
-        .get();
+        .value();
     let initial_epoch = fixture.world.resource::<ScriptStorageEpoch>().get();
 
     let prepared = exchange(
@@ -118,7 +118,7 @@ fn adoption_reference_mutation_and_retirement_commit_only_at_commit() {
         .world
         .get_component::<ScriptReferenceTable>(fixture.entity)
         .unwrap();
-    assert_eq!(table.owner().get(), adoption.table_owner_id);
+    assert_eq!(table.owner().value(), adoption.table_owner_id);
     assert_eq!(
         table
             .get(acacia_script_fields::ReferenceId::new(adoption.final_reference_id).unwrap())
@@ -336,7 +336,7 @@ fn adoption_reference_mutation_and_retirement_commit_only_at_commit() {
         .get_component::<ScriptReferenceTable>(fixture.entity)
         .unwrap();
     assert!(table.is_empty());
-    assert_eq!(table.owner().get(), adoption.table_owner_id);
+    assert_eq!(table.owner().value(), adoption.table_owner_id);
     drop(table);
     assert!(fixture.world.resource::<ScriptStorageEpoch>().get() > reference_epoch);
     assert_eq!(
@@ -357,7 +357,7 @@ fn prepare_adoption_fields_require_canonical_node_ownership_and_ascending_ids() 
         .reference_schema()
         .reference_layout_id(REFERENCE_TYPE)
         .unwrap()
-        .get();
+        .value();
     let payload = 42i32.to_le_bytes();
 
     let canonical_mismatch_layout = exchange(

@@ -152,7 +152,7 @@ pub(super) fn build_nodes(world: &World, decoded: &[DecodedNode]) -> PacketResul
                 .ok_or_else(|| {
                     PacketFailure::new(PacketStatus::NotFound, "PREPARE adoption reference type is unknown")
                 })?
-                .get();
+                .value();
             if layout_id != node.wire.expected_layout_id {
                 return Err(PacketFailure::new(
                     PacketStatus::IdentityMismatch,

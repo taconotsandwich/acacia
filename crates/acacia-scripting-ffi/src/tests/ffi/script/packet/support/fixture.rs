@@ -228,9 +228,9 @@ impl Fixture {
         OwnerKey::reference(
             FfiEntity::from(self.entity).0,
             entry.concrete_type_id(),
-            entry.layout_id().get(),
-            table.owner().get(),
-            reference_id.get(),
+            entry.layout_id().value(),
+            table.owner().value(),
+            reference_id.value(),
         )
         .unwrap()
     }

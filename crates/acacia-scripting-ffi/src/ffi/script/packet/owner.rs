@@ -79,7 +79,7 @@ impl PreparedOwnerRevisionCommit {
         self.state
             .dynamic
             .get(&field_id)
-            .map(|revision| revision.packet_revision.get())
+            .map(|revision| revision.packet_revision.value())
     }
 }
 
@@ -149,8 +149,8 @@ impl ScriptPacketRevisionStore {
             state.owner_revision = state.owner_revision.checked_next()?;
         }
         let result = ObservedOwnerRevisions {
-            owner_revision: state.owner_revision.get(),
-            fixed_revision: state.fixed_revision.get(),
+            owner_revision: state.owner_revision.value(),
+            fixed_revision: state.fixed_revision.value(),
             changed,
         };
         self.owners.insert(owner, state);
@@ -162,7 +162,7 @@ impl ScriptPacketRevisionStore {
             .get(&owner)?
             .dynamic
             .get(&field_id)
-            .map(|revision| revision.packet_revision.get())
+            .map(|revision| revision.packet_revision.value())
     }
 
     #[cfg(test)]
@@ -202,8 +202,8 @@ impl ScriptPacketRevisionStore {
             state.owner_revision = state.owner_revision.checked_next()?;
         }
         let result = ObservedOwnerRevisions {
-            owner_revision: state.owner_revision.get(),
-            fixed_revision: state.fixed_revision.get(),
+            owner_revision: state.owner_revision.value(),
+            fixed_revision: state.fixed_revision.value(),
             changed,
         };
         Ok(PreparedOwnerRevisionCommit { owner, state, result })

@@ -232,7 +232,7 @@ pub(super) fn prepare_network_reference_graph(
             if root.is_null() {
                 return Ok(ReferenceId::NULL);
             }
-            let network_id = network_id_for_ordinal(network_ids, ReferenceId::new(u64::from(root.get()))?)?;
+            let network_id = network_id_for_ordinal(network_ids, ReferenceId::new(u64::from(root.value()))?)?;
             context
                 .mappings
                 .resolve(network_id)
@@ -265,16 +265,16 @@ fn network_id_for_ordinal(
     network_ids: &[NetworkReferenceId],
     ordinal: ReferenceId,
 ) -> Result<NetworkReferenceId, ReferenceTableError> {
-    let index = usize::try_from(ordinal.get().saturating_sub(1)).map_err(|_| {
+    let index = usize::try_from(ordinal.value().saturating_sub(1)).map_err(|_| {
         ReferenceTableError::InvalidSchema(format!(
             "detached reference ordinal {} is outside the local platform range",
-            ordinal.get()
+            ordinal.value()
         ))
     })?;
     network_ids.get(index).copied().ok_or_else(|| {
         ReferenceTableError::InvalidSchema(format!(
             "detached reference ordinal {} exceeds {} nodes",
-            ordinal.get(),
+            ordinal.value(),
             network_ids.len()
         ))
     })

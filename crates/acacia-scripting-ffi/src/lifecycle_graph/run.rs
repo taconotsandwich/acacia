@@ -75,7 +75,7 @@ fn refresh_storage_epoch(world: &mut World) {
         .resource_mut::<ScriptStorageEpoch>()
         .claim_for_dispatch()
         .expect("managed lifecycle storage epoch exhausted")
-        .get();
+        .value();
     world
         .resource::<ManagedLifecycleFrame>()
         .set_storage_epoch(storage_epoch);

@@ -154,7 +154,7 @@ pub fn collect_deferred_script_references_from_world(
     let Some(table) = world.get_component::<ScriptReferenceTable>(entity) else {
         return Ok(0);
     };
-    let owner = table.owner().get();
+    let owner = table.owner().value();
     let roots = collect_script_roots(world, entity, &table)?;
     let mark = table
         .mark(&roots)
@@ -185,9 +185,9 @@ pub fn collect_deferred_script_references_from_world(
         .iter()
         .map(|entry| RetirementIdentity {
             table_owner_id: owner,
-            reference_id: entry.id().get(),
+            reference_id: entry.id().value(),
             concrete_type_id: entry.entry().concrete_type_id(),
-            layout_id: entry.entry().layout_id().get(),
+            layout_id: entry.entry().layout_id().value(),
             gc_handle: entry.entry().gc_handle().0,
             reason: 0,
         })

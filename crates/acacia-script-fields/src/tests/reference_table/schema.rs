@@ -3,8 +3,8 @@ fn layout_fingerprint_tracks_shape_and_declared_contract() {
     let original = fixture_metadata();
     let original_schema = FieldMapResource::from_metadata(original.clone()).reference_schema();
     let original_id = original_schema.reference_layout_id(TYPE_A).unwrap();
-    assert_ne!(original_id.get(), 0);
-    assert_ne!(original_id.get(), TYPE_A);
+    assert_ne!(original_id.value(), 0);
+    assert_ne!(original_id.value(), TYPE_A);
 
     let mut reordered = original.clone();
     reordered.reference_contracts[0].implementers.reverse();
@@ -250,7 +250,7 @@ fn maximum_rid_allocates_once_then_exhausts_without_reuse() {
     let mut table = new_table();
     table.next_id = MAX_REFERENCE_ID;
     let id = table.create(TYPE_B).unwrap();
-    assert_eq!(id.get(), MAX_REFERENCE_ID);
+    assert_eq!(id.value(), MAX_REFERENCE_ID);
     assert!(matches!(
         table.create(TYPE_B),
         Err(ReferenceTableError::ReferenceIdExhausted)
@@ -384,7 +384,7 @@ fn empty_canonical_network_digest_pins_length_prefixes_and_header() {
     hasher.update(&bytes);
     let expected = hasher.digest128();
     assert_eq!(
-        ReferenceSchema::empty().canonical_network_digest().unwrap().get(),
+        ReferenceSchema::empty().canonical_network_digest().unwrap().value(),
         expected
     );
 }
