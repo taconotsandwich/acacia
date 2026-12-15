@@ -1,17 +1,18 @@
 #[test]
 fn catalog_runtime_features_are_declared_and_link_package_ffi() {
-    let runtime_manifest_features = cargo_feature_names(ACACIA_RUNTIME_CARGO_TOML);
+    let runtime_manifest_path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../acacia-runtime/Cargo.toml");
+    let runtime_manifest =
+        crate::feature_sync::cargo_manifest::read_cargo_manifest_info(&runtime_manifest_path).unwrap();
 
     for feature in catalog_runtime_features() {
-        assert!(
-            runtime_manifest_features.contains(feature),
-            "acacia-runtime must declare catalog runtime feature {feature}"
-        );
+        let runtime_entries = runtime_manifest
+            .features
+            .get(feature)
+            .unwrap_or_else(|| panic!("acacia-runtime must declare catalog runtime feature {feature}"));
         if feature == "scripting" || feature == "scripting-rs" {
             continue;
         }
 
-        let runtime_entries = cargo_feature_entries(ACACIA_RUNTIME_CARGO_TOML, feature);
         let spec = catalog()
             .iter()
             .find(|spec| spec.runtime_features.contains(&feature))
