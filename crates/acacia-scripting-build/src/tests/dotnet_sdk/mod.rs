@@ -259,7 +259,7 @@ fn failed_wasm_tools_install_does_not_publish_completion() {
 
     assert!(matches!(
         sdk.ensure_wasm_tools(&Default::default()),
-        Err(DotnetSdkError::WorkloadFailed { .. })
+        Err(DotnetSdkError::WorkloadNonZeroExit { status, .. }) if !status.success()
     ));
     assert!(!sdk.root().join(super::workload::WASM_TOOLS_MARKER).exists());
 }

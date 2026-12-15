@@ -2,7 +2,7 @@ use std::ffi::OsString;
 use std::fs::OpenOptions;
 use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Command, ExitStatus};
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use acacia_paths::{AcaciaPathError, AcaciaPaths};
@@ -49,7 +49,7 @@ pub enum DotnetSdkError {
     #[error("invalid provisioned .NET SDK: {0}")]
     InvalidInstall(String),
     #[error("installing the pinned wasm-tools workload failed with {status}: {detail}")]
-    WorkloadFailed { status: String, detail: String },
+    WorkloadNonZeroExit { status: ExitStatus, detail: String },
     #[error("{operation} at {path}: {source}")]
     Io {
         operation: &'static str,
