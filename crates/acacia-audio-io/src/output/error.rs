@@ -109,7 +109,8 @@ impl fmt::Display for OutputError {
                 default_rate,
             } => write!(
                 f,
-                "output device has no supported PCM configuration at {requested_rate} Hz or its default rate {default_rate} Hz"
+                "output device has no supported PCM configuration at {requested_rate} Hz \
+                 or its default rate {default_rate} Hz"
             ),
             Self::NoCurrentFormatConfig => {
                 write!(f, "device has no supported PCM configuration at its current rate")
@@ -216,7 +217,8 @@ impl fmt::Display for OutputProbeError {
                 initial_samples,
             } => write!(
                 f,
-                "default audio output device DSP clock did not advance within {} ms (remained at {initial_samples} samples)",
+                "default audio output device DSP clock did not advance within {} ms \
+                 (remained at {initial_samples} samples)",
                 timeout.as_millis()
             ),
             #[cfg(all(target_arch = "wasm32", target_os = "unknown"))]

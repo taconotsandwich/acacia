@@ -516,7 +516,8 @@ impl fmt::Display for MixerDocumentError {
             Self::DataNotNumeric => write!(f, "Data is not written from a number."),
             Self::ProcessorUnchecked { processor } => write!(
                 f,
-                "{processor} was not checked: no game answered, so its parameters are unknown. Its values stay as written."
+                "{processor} was not checked: no game answered, so its parameters are unknown. \
+                 Its values stay as written."
             ),
             Self::ProcessorMissing { processor } => write!(
                 f,
