@@ -38,11 +38,11 @@ impl RapierBackend3D {
         }
     }
 
-    fn query_shape_to_rapier(shape: &QueryShape3D) -> SharedShape {
+    fn query_shape_to_rapier(shape: QueryShape3D) -> SharedShape {
         match shape {
-            QueryShape3D::Sphere { radius } => SharedShape::ball(*radius),
+            QueryShape3D::Sphere { radius } => SharedShape::ball(radius),
             QueryShape3D::Box { half_extents } => SharedShape::cuboid(half_extents.x, half_extents.y, half_extents.z),
-            QueryShape3D::Capsule { half_height, radius } => SharedShape::capsule_y(*half_height, *radius),
+            QueryShape3D::Capsule { half_height, radius } => SharedShape::capsule_y(half_height, radius),
         }
     }
 
@@ -106,7 +106,7 @@ impl RapierBackend3D {
 
     pub fn shape_cast(
         &self,
-        shape: &QueryShape3D,
+        shape: QueryShape3D,
         origin: Vec3,
         rotation: Quat,
         direction: Vec3,
@@ -148,7 +148,7 @@ impl RapierBackend3D {
 
     pub fn depenetration(
         &self,
-        shape: &QueryShape3D,
+        shape: QueryShape3D,
         origin: Vec3,
         rotation: Quat,
         skin_width: f32,

@@ -255,7 +255,7 @@
         let (world, entity) = make_query_world();
         let shape = QueryShape3D::Sphere { radius: 0.5 };
         let hit = world.shape_cast(
-            &shape,
+            shape,
             Vec3::ZERO,
             Quat::IDENTITY,
             Vec3::Z,
@@ -272,7 +272,7 @@
         let shape = QueryShape3D::Sphere { radius: 0.5 };
         let hit = world
             .shape_cast(
-                &shape,
+                shape,
                 Vec3::ZERO,
                 Quat::IDENTITY,
                 Vec3::Z,
@@ -555,7 +555,7 @@
         let origin = Vec3::new(0.5, 0.0, 0.0);
 
         let ignored_sensor = world.depenetration(
-            &shape,
+            shape,
             origin,
             Quat::IDENTITY,
             0.01,
@@ -567,7 +567,7 @@
         assert_eq!(ignored_sensor, Vec3::ZERO);
 
         let ignored_entity = world.depenetration(
-            &shape,
+            shape,
             origin,
             Quat::IDENTITY,
             0.01,
@@ -579,7 +579,7 @@
         assert_eq!(ignored_entity, Vec3::ZERO);
 
         let collided = world.depenetration(
-            &shape,
+            shape,
             origin,
             Quat::IDENTITY,
             0.01,

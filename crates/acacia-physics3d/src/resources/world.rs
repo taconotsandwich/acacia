@@ -285,7 +285,7 @@ impl PhysicsWorld3D {
     #[allow(clippy::too_many_arguments)]
     pub fn shape_cast(
         &self,
-        shape: &QueryShape3D,
+        shape: QueryShape3D,
         origin: Vec3,
         rotation: Quat,
         direction: Vec3,
@@ -306,7 +306,7 @@ impl PhysicsWorld3D {
         query: PhysicsQueryFilter3D,
     ) -> Option<PhysicsHit3D> {
         self.shape_cast(
-            &QueryShape3D::Sphere { radius },
+            QueryShape3D::Sphere { radius },
             origin,
             Quat::IDENTITY,
             direction,
@@ -327,7 +327,7 @@ impl PhysicsWorld3D {
         query: PhysicsQueryFilter3D,
     ) -> Option<PhysicsHit3D> {
         self.shape_cast(
-            &QueryShape3D::Box { half_extents },
+            QueryShape3D::Box { half_extents },
             center,
             rotation,
             direction,
@@ -349,7 +349,7 @@ impl PhysicsWorld3D {
         query: PhysicsQueryFilter3D,
     ) -> Option<PhysicsHit3D> {
         self.shape_cast(
-            &QueryShape3D::Capsule { half_height, radius },
+            QueryShape3D::Capsule { half_height, radius },
             center,
             rotation,
             direction,
@@ -362,7 +362,7 @@ impl PhysicsWorld3D {
     /// colliders it currently overlaps.
     pub fn depenetration(
         &self,
-        shape: &QueryShape3D,
+        shape: QueryShape3D,
         origin: Vec3,
         rotation: Quat,
         skin_width: f32,

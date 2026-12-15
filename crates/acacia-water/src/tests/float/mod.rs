@@ -161,7 +161,7 @@ fn float_bodies_converts_column_impulses_to_forces_divided_by_dt() {
         }
         fn shape_cast(
             &self,
-            _: &QueryShape3D,
+            _: QueryShape3D,
             _: Vec3,
             _: Quat,
             _: Vec3,
@@ -170,7 +170,7 @@ fn float_bodies_converts_column_impulses_to_forces_divided_by_dt() {
         ) -> Option<PhysicsHit3D> {
             None
         }
-        fn depenetration(&self, _: &QueryShape3D, _: Vec3, _: Quat, _: f32, _: PhysicsQueryFilter3D) -> Vec3 {
+        fn depenetration(&self, _: QueryShape3D, _: Vec3, _: Quat, _: f32, _: PhysicsQueryFilter3D) -> Vec3 {
             Vec3::ZERO
         }
         fn overlap_sphere(&self, _: Vec3, _: f32, _: PhysicsQueryFilter3D) -> Vec<PhysicsOverlap3D> {
