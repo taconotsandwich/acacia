@@ -231,3 +231,45 @@ fn an_indented_paragraph_keeps_its_direction_past_the_first_line() {
         "the word written first comes first: Hebrew ends at {hebrew_end}, Latin starts at {latin_start}"
     );
 }
+
+#[test]
+fn an_indented_rtl_paragraph_keeps_its_direction_past_the_first_line() {
+    let mut fs = FontSystem::new();
+    let mut shaper = TextShaper::new(&mut fs, 16.0, 20.0);
+    let text = format!("{} alpha {}", ALEF.repeat(6), ALEF.repeat(3));
+    let attributes = TextAttributes {
+        direction: Direction::Rtl,
+        text_indent: 40.0,
+        ..TextAttributes::default()
+    };
+    let shaped = shaper.shape(&mut fs, &verbatim(&text), attributes, 140.0);
+
+    let [_, second] = shaped.lines.as_slice() else {
+        panic!("the indent wraps the text onto two lines, got {}", shaped.lines.len());
+    };
+    let latin: Vec<&ShapedGlyph> = second
+        .glyphs
+        .iter()
+        .filter(|glyph| {
+            text[glyph.source_start..glyph.source_end]
+                .bytes()
+                .all(|byte| byte.is_ascii_alphabetic())
+        })
+        .collect();
+    assert_eq!(latin.len(), 5, "alpha wraps onto the second line");
+    assert!(
+        latin.iter().all(|glyph| glyph.bidi_level == 2),
+        "Latin text in a right to left paragraph embeds at level 2"
+    );
+    let hebrew_end = second
+        .glyphs
+        .iter()
+        .filter(|glyph| glyph.is_rtl())
+        .map(|glyph| glyph.layout_x + glyph.advance_width)
+        .fold(f32::MIN, f32::max);
+    let latin_start = latin.iter().map(|glyph| glyph.layout_x).fold(f32::MAX, f32::min);
+    assert!(
+        hebrew_end <= latin_start + 0.01,
+        "RTL keeps trailing Hebrew left of alpha: {hebrew_end} vs {latin_start}"
+    );
+}

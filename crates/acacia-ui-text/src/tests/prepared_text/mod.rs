@@ -99,3 +99,34 @@ fn offsets_past_the_end_clamp_instead_of_panicking() {
     assert_eq!(prepared.prepared_offset(99), 3);
     assert_eq!(prepared.source_range(99..99), 5..5);
 }
+
+#[test]
+fn slice_prepared_retains_verbatim_and_collapsed_source_mappings() {
+    let prepared = built("a   bc", &[(0..1, "a"), (1..4, " "), (4..6, "bc")]);
+    let slice = prepared.slice_prepared(1..3);
+    assert_eq!(slice.as_str(), " b");
+    assert_eq!(slice.source(), "a   bc");
+    assert_eq!(slice.runs().len(), 2);
+    assert_eq!(slice.runs()[0].prepared, 0..1);
+    assert_eq!(slice.runs()[0].source, 1..4);
+    assert!(!slice.runs()[0].verbatim);
+    assert_eq!(slice.runs()[1].prepared, 1..2);
+    assert_eq!(slice.runs()[1].source, 4..5);
+    assert!(slice.runs()[1].verbatim);
+    assert_eq!(slice.source_range(0..1), 1..4);
+    assert_eq!(slice.source_offset(2), 5);
+}
+
+#[test]
+fn slice_prepared_clamps_inverted_and_oversized_ranges() {
+    let prepared = PreparedText::verbatim("abc");
+    let clamped = prepared.slice_prepared(1..99);
+    assert_eq!(clamped.as_str(), "bc");
+    assert_eq!(clamped.source_offset(0), 1);
+    assert_eq!(clamped.source_offset(2), 3);
+
+    let (start, end) = (5, 2);
+    let inverted = prepared.slice_prepared(start..end);
+    assert!(inverted.is_empty());
+    assert!(inverted.runs().is_empty());
+}
