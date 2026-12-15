@@ -50,7 +50,7 @@ pub enum EditorImageError {
     #[error("editor plugin '{key}' must be a member of the project workspace {}", workspace_manifest.display())]
     PluginNotWorkspaceMember { key: String, workspace_manifest: PathBuf },
     #[error("build Rust editor code exited with {status}\n{stderr}")]
-    CargoBuild {
+    CargoBuildNonZeroExit {
         status: std::process::ExitStatus,
         stderr: String,
     },
@@ -250,7 +250,7 @@ fn command(source: &Path, engine: &Path) -> Result<Command, EditorImageError> {
 fn run(command: &mut Command, should_cancel: &(dyn Fn() -> bool + Send + Sync)) -> Result<Vec<u8>, EditorImageError> {
     let output = acacia_process_supervisor::run_captured(command, "build Rust editor code", None, should_cancel)?;
     if !output.status.success() {
-        return Err(EditorImageError::CargoBuild {
+        return Err(EditorImageError::CargoBuildNonZeroExit {
             status: output.status,
             stderr: String::from_utf8_lossy(&output.stderr).into_owned(),
         });
