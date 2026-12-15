@@ -91,6 +91,9 @@ and why; tool skills say how to run a tool and read its result.
   `.agents/skills/acacia-change/SKILL.md`.
 - Before adding, renaming or reviewing a public Rust, C# or C ABI name, or
   designing a system's API: read `.agents/skills/acacia-api/SKILL.md`.
+- Before writing or reviewing engine Rust in `crates/`, above all C ABI
+  exports, untrusted input, schedules, per-frame systems, threads and
+  Cargo features: read `.agents/skills/acacia-antipatterns/SKILL.md`.
 - Before committing, after rebasing, or when asked whether a change passes:
   read `.agents/skills/acacia-verify/SKILL.md`.
 - When a check, CI run or row is red, flaky or timing out: read
