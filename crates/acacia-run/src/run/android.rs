@@ -33,10 +33,7 @@ pub(super) fn run_android(
         .join("bundle")
         .join(format!("{app_name}-android"));
     if !gradle_project.join("settings.gradle").exists() {
-        return Err(RunError::Other(format!(
-            "expected an Android Gradle project at {} but found none",
-            gradle_project.display()
-        )));
+        return Err(RunError::AndroidGradleProjectNotFound { path: gradle_project });
     }
 
     // 3. Assemble the debug APK. The project's Gradle wrapper drives AGP.
@@ -92,22 +89,19 @@ fn assemble_debug_apk(gradle_project: &Path) -> Result<PathBuf, RunError> {
         cmd.env("JAVA_HOME", java_home);
     }
 
-    let status = cmd
-        .status()
-        .map_err(|err| RunError::Other(format!("failed to launch Gradle at {}: {err}", gradle.display())))?;
+    let status = cmd.status().map_err(|source| RunError::GradleSpawn {
+        path: gradle.clone(),
+        source,
+    })?;
     if !status.success() {
-        return Err(RunError::Other(format!(
-            "{GRADLE_WRAPPER} assembleDebug failed with status {status}"
-        )));
+        return Err(RunError::GradleNonZeroExit {
+            wrapper: GRADLE_WRAPPER,
+            status,
+        });
     }
 
     let apk_dir = gradle_project.join("app/build/outputs/apk/debug");
-    find_apk(&apk_dir).ok_or_else(|| {
-        RunError::Other(format!(
-            "gradle reported success but no APK was found under {}",
-            apk_dir.display()
-        ))
-    })
+    find_apk(&apk_dir).ok_or(RunError::AndroidApkNotFound { dir: apk_dir })
 }
 
 /// Find the single debug APK Gradle wrote (named `app-debug.apk`, but matched by
@@ -152,9 +146,7 @@ fn resolve_adb() -> Result<PathBuf, RunError> {
     if acacia_fs::find_executable("adb").is_some() {
         return Ok(PathBuf::from("adb"));
     }
-    Err(RunError::Other(
-        "could not find `adb`; install Android platform-tools or set ANDROID_HOME".to_string(),
-    ))
+    Err(RunError::AdbNotFound)
 }
 
 /// Pick the device to deploy to. Returns `Some(serial)` when more than one
@@ -164,12 +156,16 @@ pub(super) fn select_device(adb: &Path) -> Result<Option<String>, RunError> {
     let output = Command::new(adb)
         .arg("devices")
         .output()
-        .map_err(|err| RunError::Other(format!("failed to run `adb devices`: {err}")))?;
+        .map_err(|source| RunError::AdbSpawn {
+            command: "adb devices",
+            source,
+        })?;
     if !output.status.success() {
-        return Err(RunError::Other(format!(
-            "`adb devices` failed: {}",
-            String::from_utf8_lossy(&output.stderr).trim()
-        )));
+        return Err(RunError::AdbNonZeroExit {
+            command: "adb devices",
+            status: output.status,
+            stderr: Some(String::from_utf8_lossy(&output.stderr).trim().to_string()),
+        });
     }
 
     // Skip the "List of devices attached" header; keep lines in the `device`
@@ -185,11 +181,7 @@ pub(super) fn select_device(adb: &Path) -> Result<Option<String>, RunError> {
         .collect();
 
     match ready.len() {
-        0 => Err(RunError::Other(
-            "no Android device or emulator is connected (`adb devices` is empty); \
-             start an emulator or plug in a device"
-                .to_string(),
-        )),
+        0 => Err(RunError::NoAndroidDevice),
         1 => Ok(None),
         _ => {
             eprintln!("multiple devices connected, deploying to {}", ready[0]);
@@ -225,9 +217,10 @@ pub(super) fn adb_launch(adb: &Path, serial: Option<&str>, app_id: &str) -> Resu
     // as an `Error:`/`Error type` line in its output. `-W` makes it wait for the
     // launch and print a `Status:`/`Error:` block, which we scan -- trusting the
     // exit code alone would report a successful launch when nothing started.
-    let output = cmd
-        .output()
-        .map_err(|err| RunError::Other(format!("failed to run `adb shell am start`: {err}")))?;
+    let output = cmd.output().map_err(|source| RunError::AdbSpawn {
+        command: "adb shell am start",
+        source,
+    })?;
     let stdout = String::from_utf8_lossy(&output.stdout);
     let stderr = String::from_utf8_lossy(&output.stderr);
     let launch_failed = !output.status.success()
@@ -238,19 +231,24 @@ pub(super) fn adb_launch(adb: &Path, serial: Option<&str>, app_id: &str) -> Resu
     if launch_failed {
         let detail = stderr.trim();
         let detail = if detail.is_empty() { stdout.trim() } else { detail };
-        return Err(RunError::Other(format!(
-            "`adb shell am start` failed to launch {app_id}/android.app.NativeActivity: {detail}"
-        )));
+        return Err(RunError::AndroidLaunchFailed {
+            app_id: app_id.to_string(),
+            detail: detail.to_string(),
+        });
     }
     Ok(())
 }
 
-fn run_adb_step(mut cmd: Command, label: &str) -> Result<(), RunError> {
+fn run_adb_step(mut cmd: Command, label: &'static str) -> Result<(), RunError> {
     let status = cmd
         .status()
-        .map_err(|err| RunError::Other(format!("failed to run `{label}`: {err}")))?;
+        .map_err(|source| RunError::AdbSpawn { command: label, source })?;
     if !status.success() {
-        return Err(RunError::Other(format!("`{label}` failed with {status}")));
+        return Err(RunError::AdbNonZeroExit {
+            command: label,
+            status,
+            stderr: None,
+        });
     }
     Ok(())
 }
@@ -315,10 +313,10 @@ pub(super) fn android_smoke(
         eprintln!("smoke: Android app stayed alive for {}s", duration.as_secs());
         Ok(())
     } else {
-        Err(RunError::Other(format!(
-            "Android app {app_id} was not running after {}s",
-            duration.as_secs()
-        )))
+        Err(RunError::AndroidSmokeNotRunning {
+            app_id: app_id.to_string(),
+            seconds: duration.as_secs(),
+        })
     }
 }
 
@@ -342,12 +340,16 @@ fn adb_logcat_dump(adb: &Path, serial: Option<&str>) -> Result<String, RunError>
         .arg("-t")
         .arg("200")
         .output()
-        .map_err(|err| RunError::Other(format!("failed to run `adb logcat -d`: {err}")))?;
+        .map_err(|source| RunError::AdbSpawn {
+            command: "adb logcat -d",
+            source,
+        })?;
     if !output.status.success() {
-        return Err(RunError::Other(format!(
-            "`adb logcat -d` failed: {}",
-            String::from_utf8_lossy(&output.stderr).trim()
-        )));
+        return Err(RunError::AdbNonZeroExit {
+            command: "adb logcat -d",
+            status: output.status,
+            stderr: Some(String::from_utf8_lossy(&output.stderr).trim().to_string()),
+        });
     }
     Ok(String::from_utf8_lossy(&output.stdout).to_string())
 }
@@ -362,7 +364,10 @@ pub(super) fn adb_pidof(adb: &Path, serial: Option<&str>, app_id: &str) -> Resul
         .arg("pidof")
         .arg(app_id)
         .output()
-        .map_err(|err| RunError::Other(format!("failed to run `adb shell pidof`: {err}")))?;
+        .map_err(|source| RunError::AdbSpawn {
+            command: "adb shell pidof",
+            source,
+        })?;
     Ok(output.status.success() && !String::from_utf8_lossy(&output.stdout).trim().is_empty())
 }
 

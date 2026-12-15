@@ -4,7 +4,7 @@ use super::*;
 fn smoke_duration_rejects_zero_seconds() {
     assert_eq!(smoke_duration(None).unwrap(), None);
     assert_eq!(smoke_duration(Some(3)).unwrap(), Some(Duration::from_secs(3)));
-    assert!(smoke_duration(Some(0)).is_err());
+    assert!(matches!(smoke_duration(Some(0)), Err(RunError::ZeroSmokeDuration)));
 }
 
 #[test]
@@ -19,22 +19,22 @@ fn server_run_accepts_only_host_compatible_desktop_targets() {
 #[test]
 fn a_server_run_refuses_a_target_it_cannot_run_before_it_builds() {
     let project = tempfile::tempdir().unwrap();
-    let run = |target| {
-        cmd_run_server(project.path(), BuildProfile::Dev, target, EnvOverrides::default(), None)
-            .unwrap_err()
-            .to_string()
-    };
-    let error = run(TargetPlatform::Web);
-    assert_eq!(error, "target 'web' does not support dedicated servers");
+    let run =
+        |target| cmd_run_server(project.path(), BuildProfile::Dev, target, EnvOverrides::default(), None).unwrap_err();
+    assert!(matches!(
+        run(TargetPlatform::Web),
+        RunError::ServerUnsupportedTarget {
+            target: TargetPlatform::Web
+        }
+    ));
     let foreign = [TargetPlatform::Windows, TargetPlatform::MacOS]
         .into_iter()
         .find(|target| !target.is_native_host())
         .expect("a desktop server target this host cannot run");
-    let error = run(foreign);
-    assert!(
-        error.starts_with(&format!("cannot run server target '{}'", foreign.package_token())),
-        "{error}"
-    );
+    assert!(matches!(
+        run(foreign),
+        RunError::ServerHostMismatch { target, .. } if target == foreign
+    ));
 }
 
 #[test]
@@ -79,9 +79,8 @@ fn cmd_run_rejects_web_only_flags_on_non_web_targets() {
         true,
         None,
     )
-    .unwrap_err()
-    .to_string();
-    assert!(err_port.contains("--web-port and --no-open"), "{err_port}");
+    .unwrap_err();
+    assert!(matches!(err_port, RunError::WebOnlyFlags));
 
     let err_no_open = cmd_run(
         missing,
@@ -92,9 +91,8 @@ fn cmd_run_rejects_web_only_flags_on_non_web_targets() {
         false,
         None,
     )
-    .unwrap_err()
-    .to_string();
-    assert!(err_no_open.contains("--web-port and --no-open"), "{err_no_open}");
+    .unwrap_err();
+    assert!(matches!(err_no_open, RunError::WebOnlyFlags));
 }
 
 #[test]
@@ -103,7 +101,7 @@ fn run_server_executable_requires_staged_file_and_checks_exit_status() {
     let _guard = lock_script_spawn_test();
     let temp = tempfile::tempdir().unwrap();
     let err = run_server_executable(&temp.path().join("missing-server"), None).unwrap_err();
-    assert!(err.to_string().contains("was not staged"));
+    assert!(matches!(err, RunError::ServerExecutableNotStaged { .. }));
 
     #[cfg(unix)]
     {
@@ -112,7 +110,7 @@ fn run_server_executable_requires_staged_file_and_checks_exit_status() {
 
         let fail_bin = write_unix_script(temp.path(), "server-fail", "exit 7");
         let err = run_server_executable(&fail_bin, None).unwrap_err();
-        assert!(err.to_string().contains("exited with status"));
+        assert!(matches!(err, RunError::ServerNonZeroExit { status } if status.code() == Some(7)));
     }
 }
 
@@ -184,12 +182,10 @@ fn android_adb_helpers_handle_devices_launch_pidof_and_smoke() {
         "adb-none",
         "printf 'List of devices attached\\nemulator-5554\\toffline\\n'",
     );
-    assert!(
-        android::select_device(&no_devices)
-            .unwrap_err()
-            .to_string()
-            .contains("no Android device")
-    );
+    assert!(matches!(
+        android::select_device(&no_devices),
+        Err(RunError::NoAndroidDevice)
+    ));
 
     let one_device = write_unix_script(
         temp.path(),
@@ -212,7 +208,10 @@ fn android_adb_helpers_handle_devices_launch_pidof_and_smoke() {
     android::adb_launch(&launch_ok, None, "com.acacia.test").unwrap();
 
     let launch_fail = write_unix_script(temp.path(), "adb-launch-fail", "exit 1");
-    assert!(android::adb_launch(&launch_fail, Some("serial-1"), "com.acacia.test").is_err());
+    assert!(matches!(
+        android::adb_launch(&launch_fail, Some("serial-1"), "com.acacia.test"),
+        Err(RunError::AndroidLaunchFailed { .. })
+    ));
 
     let pid_alive = write_unix_script(temp.path(), "adb-pid-alive", "printf '4321\\n'");
     assert!(android::adb_pidof(&pid_alive, None, "com.acacia.test").unwrap());
@@ -225,12 +224,10 @@ fn android_adb_helpers_handle_devices_launch_pidof_and_smoke() {
         "adb-smoke-dead",
         "if [ \"$1\" = logcat ]; then printf 'log\\n'; exit 0; fi\nif [ \"$2\" = pidof ]; then exit 1; fi\nexit 0",
     );
-    assert!(
-        android::android_smoke(&smoke_dead, None, "com.acacia.test", Duration::from_millis(1))
-            .unwrap_err()
-            .to_string()
-            .contains("was not running")
-    );
+    assert!(matches!(
+        android::android_smoke(&smoke_dead, None, "com.acacia.test", Duration::from_millis(1)),
+        Err(RunError::AndroidSmokeNotRunning { .. })
+    ));
 
     let smoke_alive = write_unix_script(
         temp.path(),
@@ -240,7 +237,10 @@ fn android_adb_helpers_handle_devices_launch_pidof_and_smoke() {
     android::android_smoke(&smoke_alive, None, "com.acacia.test", Duration::from_millis(1)).unwrap();
 
     let push_fail = write_unix_script(temp.path(), "adb-push-fail", "exit 1");
-    assert!(android::adb_push_inspect_env(&push_fail, None, "com.acacia.test", 9001, "deadbeef").is_err());
+    assert!(matches!(
+        android::adb_push_inspect_env(&push_fail, None, "com.acacia.test", 9001, "deadbeef"),
+        Err(RunError::AdbNonZeroExit { .. })
+    ));
 
     let push_ok = write_unix_script(
         temp.path(),
@@ -259,12 +259,10 @@ fn ios_helpers_report_failures_and_launch_env() {
     std::fs::create_dir_all(&ios_project).unwrap();
 
     let xcodebuild_fail = write_unix_script(temp.path(), "xcodebuild-fail", "exit 1");
-    assert!(
-        ios::build_ios_simulator_app_with(&xcodebuild_fail, &ios_project, "Game")
-            .unwrap_err()
-            .to_string()
-            .contains("xcodebuild")
-    );
+    assert!(matches!(
+        ios::build_ios_simulator_app_with(&xcodebuild_fail, &ios_project, "Game"),
+        Err(RunError::XcodebuildNonZeroExit { .. })
+    ));
 
     let app_dir = ios_project.join("build/Debug-iphonesimulator/Game.app");
     assert!(ios::build_ios_simulator_app(&ios_project, "Game").is_err());
@@ -280,10 +278,22 @@ fn ios_helpers_report_failures_and_launch_env() {
     assert!(app.ends_with("Game.app"));
 
     let xcrun_fail = write_unix_script(temp.path(), "xcrun-fail", "echo 'launch denied' >&2; exit 1");
-    assert!(ios::simctl_list_devices(&xcrun_fail, &["devices", "available"]).is_err());
-    assert!(ios::simctl_install(&xcrun_fail, "UDID", &app).is_err());
-    assert!(ios::simctl_launch(&xcrun_fail, "UDID", "com.acacia.game", None).is_err());
-    assert!(ios::simctl_log_show(&xcrun_fail, "UDID", "Game").is_err());
+    assert!(matches!(
+        ios::simctl_list_devices(&xcrun_fail, &["devices", "available"]),
+        Err(RunError::XcrunNonZeroExit { .. })
+    ));
+    assert!(matches!(
+        ios::simctl_install(&xcrun_fail, "UDID", &app),
+        Err(RunError::XcrunNonZeroExit { .. })
+    ));
+    assert!(matches!(
+        ios::simctl_launch(&xcrun_fail, "UDID", "com.acacia.game", None),
+        Err(RunError::XcrunNonZeroExit { .. })
+    ));
+    assert!(matches!(
+        ios::simctl_log_show(&xcrun_fail, "UDID", "Game"),
+        Err(RunError::XcrunNonZeroExit { .. })
+    ));
 
     let xcrun_list_ok = write_unix_script(temp.path(), "xcrun-list-ok", "printf 'iPhone 16\\n'");
     assert_eq!(

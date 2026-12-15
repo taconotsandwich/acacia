@@ -23,13 +23,11 @@ pub(super) fn run_desktop(
     inspect: Option<&RunInspectConfig>,
 ) -> Result<(), RunError> {
     if !target.is_native_host() {
-        return Err(RunError::Other(format!(
-            "cannot run target '{}' on this {} {} host; use acacia build --target {} to cross-build",
-            target.package_token(),
-            std::env::consts::OS,
-            std::env::consts::ARCH,
-            target.package_token()
-        )));
+        return Err(RunError::DesktopHostMismatch {
+            target,
+            host_os: std::env::consts::OS,
+            host_arch: std::env::consts::ARCH,
+        });
     }
     cmd_build(project, profile, target, ImportRole::Client)?;
     let context = BuildContext::new(project, profile, target)?;
@@ -37,7 +35,7 @@ pub(super) fn run_desktop(
     let canceled = Arc::new(AtomicBool::new(false));
     let signal = Arc::clone(&canceled);
     ctrlc::set_handler(move || signal.store(true, Ordering::Relaxed))
-        .map_err(|error| RunError::Other(format!("cannot install run interrupt handler: {error}")))?;
+        .map_err(|source| RunError::InterruptHandler { source })?;
     run_executable(&executable, smoke, inspect, &|| canceled.load(Ordering::Relaxed))
 }
 
@@ -71,14 +69,11 @@ fn run_executable(
     canceled: &dyn Fn() -> bool,
 ) -> Result<(), RunError> {
     if !executable.is_file() {
-        return Err(RunError::Other(format!(
-            "packaged player not found: {}",
-            executable.display()
-        )));
+        return Err(RunError::PlayerNotFound {
+            path: executable.to_path_buf(),
+        });
     }
-    let directory = executable
-        .parent()
-        .ok_or_else(|| RunError::Other("player has no working directory".into()))?;
+    let directory = executable.parent().ok_or(RunError::PlayerMissingWorkingDir)?;
     let mut command = Command::new(executable);
     command.current_dir(directory);
     if let Some(inspect) = inspect {
@@ -87,23 +82,20 @@ fn run_executable(
             .env(acacia_inspection::ENV_INSPECT_TOKEN, inspect.token.to_hex());
     }
     eprintln!("running player: {}", executable.display());
-    let (child, containment) =
-        ProcessContainment::spawn(&mut command).map_err(|error| RunError::Other(error.to_string()))?;
+    let (child, containment) = ProcessContainment::spawn(&mut command)?;
     let mut player = RunningPlayer { child, containment };
     let deadline = smoke.map(|duration| Instant::now() + duration);
     loop {
         if canceled() {
-            return Err(RunError::Other("player run interrupted".into()));
+            return Err(RunError::PlayerInterrupted);
         }
         if let Some(status) = player.child.try_wait()? {
             return if smoke.is_some() {
-                Err(RunError::Other(format!(
-                    "player exited before the smoke duration elapsed: {status}"
-                )))
+                Err(RunError::PlayerSmokeExitedEarly { status })
             } else if status.success() {
                 Ok(())
             } else {
-                Err(RunError::Other(format!("player exited with status {status}")))
+                Err(RunError::PlayerNonZeroExit { status })
             };
         }
         let wait = deadline.map_or(Duration::from_millis(100), |deadline| {

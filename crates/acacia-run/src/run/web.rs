@@ -31,17 +31,13 @@ pub(super) fn run_web(
         .join(profile.cargo_profile())
         .join("bundle");
     if !bundle_dir.join("index.html").is_file() {
-        return Err(RunError::Other(format!(
-            "expected a Web bundle at {} but index.html was not found",
-            bundle_dir.display()
-        )));
+        return Err(RunError::WebBundleNotFound { dir: bundle_dir });
     }
     let bundle_dir = bundle_dir.canonicalize()?;
-    let listener = TcpListener::bind(("127.0.0.1", port.unwrap_or(0))).map_err(|err| {
-        RunError::Other(format!(
-            "failed to bind the Web development server on port {}: {err}",
-            port.unwrap_or(0)
-        ))
+    let requested_port = port.unwrap_or(0);
+    let listener = TcpListener::bind(("127.0.0.1", requested_port)).map_err(|source| RunError::WebServerBind {
+        port: requested_port,
+        source,
     })?;
     let address = listener.local_addr()?;
 
@@ -249,7 +245,7 @@ fn read_http_head(stream: &mut TcpStream) -> Result<Option<(Vec<u8>, usize)>, Ru
             return Ok(Some((raw, end)));
         }
         if raw.len() >= MAX_HTTP_HEADER_BYTES {
-            return Err(RunError::Other("HTTP request headers exceeded limit".to_owned()));
+            return Err(RunError::WebHttpHeadersTooLarge);
         }
         match stream.read(&mut chunk) {
             Ok(0) => {
@@ -395,15 +391,11 @@ fn launch_default_browser(url: &str) -> Result<(), RunError> {
     let mut command = Command::new(launch.program);
     command.args(&launch.args);
 
-    let status = command
-        .status()
-        .map_err(|err| RunError::Other(format!("failed to open the default browser: {err}")))?;
+    let status = command.status().map_err(|source| RunError::BrowserSpawn { source })?;
     if status.success() {
         Ok(())
     } else {
-        Err(RunError::Other(format!(
-            "default browser launcher exited with {status}"
-        )))
+        Err(RunError::BrowserNonZeroExit { status })
     }
 }
 
@@ -428,9 +420,7 @@ fn browser_launch_command(os: &str, url: &str) -> Result<BrowserLaunchCommand, R
             args: vec![url.to_string()],
         },
         other => {
-            return Err(RunError::Other(format!(
-                "opening the default browser is not supported on host OS `{other}`; rerun with --no-open"
-            )));
+            return Err(RunError::UnsupportedBrowserHostOs { os: other.to_string() });
         }
     };
     Ok(launch)
