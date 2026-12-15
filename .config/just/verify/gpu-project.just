@@ -102,7 +102,7 @@ gpu-acacia-cli-fixture:
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
 gpu-integration-package-parity:
-    cargo test --locked -p acacia-editor-integration --all-features --test integration -- package_parity::
+    cargo test --locked -p acacia-editor-integration --features package-parity,acacia-core,acacia-script-cs,acacia-script-rs,acacia-editor,acacia-input,acacia-rendering,acacia-compute,acacia-window,acacia-rendering2d,acacia-animation2d,acacia-tilemap,acacia-lighting2d,acacia-post,acacia-rendering3d,acacia-import-gltf,acacia-import-fbx,acacia-import-obj,acacia-terrain2d,acacia-terrain3d,acacia-tilemap3d,acacia-ui,acacia-audio,acacia-graph,acacia-video,acacia-physics,acacia-physics2d,acacia-physics3d,acacia-cloth,acacia-environment3d,acacia-animation3d,acacia-timeline,acacia-tweening,acacia-cameras,acacia-navigation,acacia-navigation2d,acacia-navigation3d,acacia-networking,acacia-http,acacia-http-server,acacia-persistence,acacia-behavior,acacia-collections,acacia-particles2d,acacia-particles3d,acacia-water,acacia-platform-build,acacia-platform-macos,acacia-platform-bare,acacia-platform-steamos,acacia-platform-fedora,acacia-platform-ubuntu,acacia-platform-windows,acacia-platform-linux,acacia-platform-android,acacia-platform-ios,acacia-platform-ios-sim,acacia-platform-web --test integration -- package_parity::
 
 # Built player vs Game View frame capture parity
 [private, group("gpu")]
@@ -113,11 +113,11 @@ gpu-integration-package-parity:
 [env("ACACIA_PROJECT_FRAMES_CLI", justfile_directory() / "target/acacia-dev/acceptance-cli/debug/acacia")]
 [metadata("fixtures=import-worker,play-child")]
 gpu-integration-project-frames: gpu-acacia-cli-fixture import-fixture-worker editor-play-child-fixture
-    cargo test --locked -p acacia-editor-integration --all-features --test integration -- project_frames::
+    cargo test --locked -p acacia-editor-integration --features package-parity,acacia-core,acacia-script-cs,acacia-script-rs,acacia-editor,acacia-input,acacia-rendering,acacia-compute,acacia-window,acacia-rendering2d,acacia-animation2d,acacia-tilemap,acacia-lighting2d,acacia-post,acacia-rendering3d,acacia-import-gltf,acacia-import-fbx,acacia-import-obj,acacia-terrain2d,acacia-terrain3d,acacia-tilemap3d,acacia-ui,acacia-audio,acacia-graph,acacia-video,acacia-physics,acacia-physics2d,acacia-physics3d,acacia-cloth,acacia-environment3d,acacia-animation3d,acacia-timeline,acacia-tweening,acacia-cameras,acacia-navigation,acacia-navigation2d,acacia-navigation3d,acacia-networking,acacia-http,acacia-http-server,acacia-persistence,acacia-behavior,acacia-collections,acacia-particles2d,acacia-particles3d,acacia-water,acacia-platform-build,acacia-platform-macos,acacia-platform-bare,acacia-platform-steamos,acacia-platform-fedora,acacia-platform-ubuntu,acacia-platform-windows,acacia-platform-linux,acacia-platform-android,acacia-platform-ios,acacia-platform-ios-sim,acacia-platform-web --test integration -- project_frames::
 
 # Offscreen Game View, camera effects, sky, water, readiness, and parity frames
 [private, group("gpu")]
-[metadata("id=gpu.integration-render-frame", "timeout=1800", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest", "packages=every")]
+[metadata("id=gpu.integration-render-frame", "timeout=1800", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest", "packages=every", "profile=full")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
