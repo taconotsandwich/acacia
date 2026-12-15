@@ -128,7 +128,7 @@ public class SpritePlaybackTests
         animator.Play(clip);
         var playback = animator.Play(clip, SpriteReplacement.Interrupt, owner: Owner);
 
-        animator.ReleaseOwner(new PlaybackOwner(Owner.Id + 1));
+        animator.ReleaseOwner(new PlaybackOwner(Owner.Value + 1));
         Assert.Equal(PlaybackResult.Active, playback.Result);
 
         animator.ReleaseOwner(Owner);

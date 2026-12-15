@@ -37,7 +37,7 @@ public sealed partial class Animator3D
             ThrowIfFailed(
                 NativeMethods.acacia_animator3d_play_state(
                     Entity.Inner, state.Channel.Value, state.Index, fade.Seconds, fade.Curve.Wire,
-                    (byte)restart, (byte)sync, owner.Id, (nint)(&result)),
+                    (byte)restart, (byte)sync, owner.Value, (nint)(&result)),
                 "State play failed");
             return NewPlayback(result);
         }
@@ -143,7 +143,7 @@ public sealed partial class Animator3D
             FfiPlaybackHandle result;
             ThrowIfFailed(
                 NativeMethods.acacia_animator3d_play_montage(
-                    Entity.Inner, handle, speed, owner.Id, (byte)replacement, (byte)onOwnerExit, (nint)(&result)),
+                    Entity.Inner, handle, speed, owner.Value, (byte)replacement, (byte)onOwnerExit, (nint)(&result)),
                 "Montage play failed");
             return MontagePlayback(result);
         }
@@ -174,7 +174,7 @@ public sealed partial class Animator3D
             FfiPlaybackHandle result;
             ThrowIfFailed(
                 NativeMethods.acacia_animator3d_play_montage_authored(
-                    Entity.Inner, handle, speed, owner.Id, (nint)(&result)),
+                    Entity.Inner, handle, speed, owner.Value, (nint)(&result)),
                 "Montage play failed");
             return MontagePlayback(result);
         }
@@ -291,7 +291,7 @@ public sealed partial class Animator3D
     {
         RequireOwner(owner, nameof(owner));
         ThrowIfFailed(
-            NativeMethods.acacia_animator3d_release_playback_owner(Entity.Inner, owner.Id),
+            NativeMethods.acacia_animator3d_release_playback_owner(Entity.Inner, owner.Value),
             "Playback owner release failed");
     }
 
@@ -340,7 +340,7 @@ public sealed partial class Animator3D
             fixed (byte* ptr = bytes)
             {
                 ThrowIfFailed(
-                    NativeMethods.acacia_animator3d_set_owned_float(Entity.Inner, owner.Id, (nint)ptr, bytes.Length, value),
+                    NativeMethods.acacia_animator3d_set_owned_float(Entity.Inner, owner.Value, (nint)ptr, bytes.Length, value),
                     $"Animation parameter '{name}' override failed");
             }
         }
@@ -355,7 +355,7 @@ public sealed partial class Animator3D
             fixed (byte* ptr = bytes)
             {
                 ThrowIfFailed(
-                    NativeMethods.acacia_animator3d_set_owned_bool(Entity.Inner, owner.Id, (nint)ptr, bytes.Length, value ? (byte)1 : (byte)0),
+                    NativeMethods.acacia_animator3d_set_owned_bool(Entity.Inner, owner.Value, (nint)ptr, bytes.Length, value ? (byte)1 : (byte)0),
                     $"Animation parameter '{name}' override failed");
             }
         }
@@ -370,7 +370,7 @@ public sealed partial class Animator3D
             fixed (byte* ptr = bytes)
             {
                 ThrowIfFailed(
-                    NativeMethods.acacia_animator3d_set_owned_int(Entity.Inner, owner.Id, (nint)ptr, bytes.Length, value),
+                    NativeMethods.acacia_animator3d_set_owned_int(Entity.Inner, owner.Value, (nint)ptr, bytes.Length, value),
                     $"Animation parameter '{name}' override failed");
             }
         }
@@ -387,7 +387,7 @@ public sealed partial class Animator3D
             fixed (byte* ptr = bytes)
             {
                 ThrowIfFailed(
-                    NativeMethods.acacia_animator3d_set_owned_vec3(Entity.Inner, owner.Id, (nint)ptr, bytes.Length, (nint)(&native)),
+                    NativeMethods.acacia_animator3d_set_owned_vec3(Entity.Inner, owner.Value, (nint)ptr, bytes.Length, (nint)(&native)),
                     $"Animation parameter '{name}' override failed");
             }
         }

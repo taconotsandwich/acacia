@@ -16,7 +16,7 @@ public sealed class ManagedBankMaterial
             using var held = bank.Asset<AudioSurfaceMaterialAsset>("wall");
             Expect.Equal(source.Id, held.Ref.Id);
             AudioBankAssetInspection listed = AudioInspection.Capture().BankAssets
-                .Single(asset => asset.Bank == bank.Id && asset.Name == "wall");
+                .Single(asset => asset.Bank == bank.Value && asset.Name == "wall");
             Expect.Equal(AudioBankAssetKind.SurfaceMaterial, listed.Kind);
             Expect.Equal(source.Id, listed.Id);
             test.Observe("bank_material", new Dictionary<string, object?> {

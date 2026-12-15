@@ -37,7 +37,7 @@ public sealed partial class Animator2D
         FfiPlaybackHandle result;
         ThrowIfFailed(
             NativeMethods.acacia_animator2d_play_owned(
-                Entity.Inner, (IntPtr)idBytes, speed, owner.Id, (byte)replacement, (nint)(&result)));
+                Entity.Inner, (IntPtr)idBytes, speed, owner.Value, (byte)replacement, (nint)(&result)));
         var playback = new PlaybackHandle(result.Id);
         if (!playback.IsValid)
             throw new InvalidOperationException("Sprite play returned an invalid handle.");
@@ -91,7 +91,7 @@ public sealed partial class Animator2D
     {
         if (owner == PlaybackOwner.None)
             throw new ArgumentException("Playback owner is empty.", nameof(owner));
-        ThrowIfFailed(NativeMethods.acacia_animator2d_release_playback_owner(Entity.Inner, owner.Id));
+        ThrowIfFailed(NativeMethods.acacia_animator2d_release_playback_owner(Entity.Inner, owner.Value));
     }
 
     private static FfiPlaybackHandle Ffi(PlaybackHandle handle) => new() { Id = handle._id };

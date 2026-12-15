@@ -33,6 +33,7 @@ public sealed class AudioBankTests
         Assert.Throws<InvalidOperationException>(() => default(AudioBank).Unload());
         Assert.Throws<InvalidOperationException>(() => default(AudioBank).Retain());
         var bank = new AudioBank(123);
+        Assert.Equal(123UL, bank.Value);
         Assert.Throws<ArgumentOutOfRangeException>(() => bank.LoadClip("tone", "tone.wav", new(AudioCodec.Wav, AudioClipLoadType.Buffer, 0)));
         Assert.Throws<ArgumentOutOfRangeException>(() => bank.LoadClip("tone", "tone.wav", new((AudioCodec)99, AudioClipLoadType.Streaming, 0)));
         Assert.Throws<ArgumentException>(() => bank.LoadClip("tone", ReadOnlySpan<byte>.Empty, new(AudioCodec.Wav, AudioClipLoadType.Streaming, 0)));
