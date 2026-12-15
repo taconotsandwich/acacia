@@ -4,6 +4,7 @@ use std::path::Path;
 use acacia_api_manifest::DescriptorManifest;
 
 use super::component_editors::ComponentEditorDomain;
+use super::project_context::ComponentManifestRefreshError;
 
 type ManifestResolverFn =
     Box<dyn Fn(&Path) -> Result<DescriptorManifest, Box<dyn std::error::Error + Send + Sync>> + Send + Sync>;
@@ -22,13 +23,6 @@ pub(super) struct ExtensionDomain {
     component_editors: ComponentEditorDomain,
     component_manifest_fallback: Option<DescriptorManifest>,
     component_manifest_resolver: Option<ManifestResolver>,
-}
-
-/// Failure refreshing the open project's component descriptor manifest.
-#[derive(Debug, thiserror::Error)]
-pub enum ComponentManifestRefreshError {
-    #[error("{0}")]
-    Resolve(#[source] Box<dyn std::error::Error + Send + Sync>),
 }
 
 impl ExtensionDomain {

@@ -84,7 +84,6 @@ pub use world_actions::WorldAssetTarget;
 pub use domains::SessionDomain;
 use domains::SessionDomains;
 pub use edit_context::EditContext;
-pub use extensions::ComponentManifestRefreshError;
 use extensions::ExtensionDomain;
 use jobs::JobDomain;
 pub use jobs::{EditorJobId, EditorJobKind, EditorJobOperation, EditorJobRequest, EditorJobSnapshot, EditorJobStatus};
@@ -97,8 +96,8 @@ pub use preview_sessions::{
     UnsavedPreview,
 };
 pub use profiler::ProfilerInspectionError;
-pub use project_context::PackageReloadError;
 pub use project_context::ProjectReplacementError;
+pub use project_context::{ComponentManifestRefreshError, PackageReloadError};
 pub use remote_inspection::RemoteInspectionError;
 pub use remote_inspection::{RemoteInspectionConnector, RemoteInspectionSession, RemoteInspectionStatus};
 use scripts::ScriptDomain;

@@ -10,12 +10,12 @@
 use std::path::{Path, PathBuf};
 
 use acacia_editor::play::PlayViewport;
-use acacia_editor::session::EditorSession;
+use acacia_editor::session::{EditorSession, SessionPlayError};
 use acacia_editor::state::EditorState;
 use acacia_editor_host::render_coordinator::{RenderCoordinator, VisibleRenderers};
-use acacia_editor_play::PlayChild;
 use acacia_editor_play::frame_ring::{FrameRing, FrameStorage, ring_directory};
 use acacia_editor_play::ipc_backend::CHILD_PATH_VAR;
+use acacia_editor_play::{PlayChild, PlayError};
 use acacia_editor_protocol::{EditorHostRequest, EditorHostValue};
 use acacia_gpu::GpuDevice;
 use acacia_gpu_test_support::gpu_or_skip;
@@ -164,9 +164,15 @@ fn render_frame_in_play_answers_with_the_frame_the_game_view_shows() {
 
     assert_same_frame("the frame RenderFrame wrote in play", &answered, &parity.rendered);
     let refused = refused.expect_err("Play draws no frame at another size than the Game View's");
+    let SessionPlayError::RenderFailed(play) = &refused else {
+        panic!("a frame at another size is a refused render: {refused}");
+    };
+    let PlayError::Backend(message) = play.as_ref() else {
+        panic!("the play child refuses the size: {play}");
+    };
     assert!(
-        refused.contains(&format!("{WIDTH}x{HEIGHT}")),
-        "the refusal names the size Play draws at: {refused}"
+        message.contains(&format!("{WIDTH}x{HEIGHT}")),
+        "the refusal names the size Play draws at: {message}"
     );
 }
 

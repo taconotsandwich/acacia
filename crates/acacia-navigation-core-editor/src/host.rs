@@ -44,7 +44,7 @@ fn dispatch(session: &mut EditorSession, route: PackageRoute, request: &EditorHo
             nav_bake_message(&report),
             nav_bake_report_value(&report),
         ))),
-        Err(message) => EditorHostResponse::error(EditorHostErrorKind::State, message),
+        Err(error) => EditorHostResponse::error(EditorHostErrorKind::State, error.to_string()),
     }
 }
 

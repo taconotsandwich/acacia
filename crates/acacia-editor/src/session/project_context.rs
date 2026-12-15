@@ -36,11 +36,18 @@ pub enum PackageReloadError {
     #[error("{0}")]
     ImportStore(#[source] Box<acacia_asset::AssetRegistryError>),
     #[error("{0}")]
-    ComponentManifest(#[source] Box<super::ComponentManifestRefreshError>),
+    ComponentManifest(#[source] Box<ComponentManifestRefreshError>),
     #[error("{0}")]
     Commit(#[source] Box<EditorProjectError>),
     #[error("{0}")]
     ImportGeneration(#[source] Box<EditorProjectError>),
+}
+
+/// Failure refreshing the open project's component descriptor manifest.
+#[derive(Debug, thiserror::Error)]
+pub enum ComponentManifestRefreshError {
+    #[error("{0}")]
+    Resolve(#[source] Box<dyn std::error::Error + Send + Sync>),
 }
 
 impl From<EditorProjectError> for ProjectReplacementError {
@@ -297,7 +304,7 @@ impl EditorSession {
         replacement.project
     }
 
-    pub fn refresh_component_manifest(&mut self) -> Result<(), super::ComponentManifestRefreshError> {
+    pub fn refresh_component_manifest(&mut self) -> Result<(), ComponentManifestRefreshError> {
         let project_path = self.project_path().to_string();
         let manifest = self.resolved_component_manifest(Path::new(&project_path))?;
         if let Some(manifest) = manifest {

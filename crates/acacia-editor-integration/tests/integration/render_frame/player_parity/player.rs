@@ -72,9 +72,9 @@ pub(crate) fn start_player(
                 let (canonical, issues) =
                     canonicalize_node_components(&world, &app.world.resource::<NodeComponentRegistry>());
                 if !issues.is_empty() {
-                    return Err(issues.join("; "));
+                    return Err(issues.join("; ").into());
                 }
-                load_node_file_into_world(&mut app.world, &canonical).map_err(|error| error.to_string())?;
+                load_node_file_into_world(&mut app.world, &canonical)?;
                 let primary = {
                     let window = app.world.resource_mut::<WindowState>();
                     window.width = width;
