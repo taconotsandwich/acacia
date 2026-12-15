@@ -245,7 +245,10 @@ fn new_imports_reach_only_a_running_game() {
         matches!(
             &error,
             crate::session::SessionPlayError::RefreshImportsFailed(source)
-                if matches!(source.as_ref(), PlayError::Backend(message) if message.contains("does not refresh imported assets"))
+                if matches!(
+                    source.as_ref(),
+                    PlayError::Backend(message) if message.contains("does not refresh imported assets")
+                )
         ),
         "{error}"
     );
@@ -432,7 +435,10 @@ fn play_runs_on_the_backend_loop_and_polls_it_instead_of_stepping() {
         matches!(
             &error,
             crate::session::SessionPlayError::StepFailed(source)
-                if matches!(source.as_ref(), PlayError::Backend(message) if message.contains("script panic on frame 8: boom"))
+                if matches!(
+                    source.as_ref(),
+                    PlayError::Backend(message) if message.contains("script panic on frame 8: boom")
+                )
         ),
         "{error}"
     );

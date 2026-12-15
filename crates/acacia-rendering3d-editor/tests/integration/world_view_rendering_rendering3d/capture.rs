@@ -185,7 +185,10 @@ fn capture_and_target_rendering_report_graph_errors_and_recover() {
                     "{context}: {error}"
                 );
             } else {
-                assert!(error.to_string().contains("missing_fixture_input"), "{context}: {error}");
+                assert!(
+                    error.to_string().contains("missing_fixture_input"),
+                    "{context}: {error}"
+                );
             }
         };
         let error = renderer

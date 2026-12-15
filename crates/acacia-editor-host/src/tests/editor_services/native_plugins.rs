@@ -339,9 +339,7 @@ fn a_plugin_registers_during_load_and_calls_the_editor_from_its_command() {
 
     services.stop_native_plugins();
     assert_eq!(fixture.reports(), ["call in unload status=-1"]);
-    let error = services
-        .execute_extension_command("fixture.native.ping")
-        .unwrap_err();
+    let error = services.execute_extension_command("fixture.native.ping").unwrap_err();
     assert!(
         matches!(
             &error,
