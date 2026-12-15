@@ -62,10 +62,7 @@ fn options_are_kept_per_type_id() {
     seam.reset_options(&store.world, 1).expect("resets");
     assert_eq!(seam.read_options(&store.world, 1, &mut read), Ok(false));
     assert_eq!(read, b"one", "a missing document leaves the buffer alone");
-    assert_eq!(
-        store.save_system().read_options(2).expect("reads"),
-        Some(b"two".to_vec())
-    );
+    assert_eq!(store.options().load_raw(2).expect("reads"), Some(b"two".to_vec()));
 }
 
 #[test]

@@ -21,7 +21,7 @@ use alloc::format;
 use alloc::string::String;
 use alloc::vec::Vec;
 
-pub use acacia_core::PersistenceError;
+pub use acacia_core::{PersistenceError, SaveMetadata};
 use acacia_core::{SaveDocument, SaveSlotInfo};
 use acacia_ecs::World;
 
@@ -33,7 +33,7 @@ mod options;
 mod saves;
 
 pub use options::OptionsStore;
-pub use saves::{SaveMetadata, Saves};
+pub use saves::Saves;
 
 /// Fails unless `value` holds something other than white space, as the managed
 /// `RequireName` guard does.

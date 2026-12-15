@@ -3,7 +3,7 @@ use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::{StatusCode, report};
 
-use super::{ensure_save_system, map_error, write_output};
+use super::{ensure_options, map_error, write_output};
 
 /// # Safety
 ///
@@ -23,11 +23,11 @@ pub unsafe extern "C" fn acacia_options_load(
         Err(err) => return report("out_buf", err),
     };
     with_world_mut(|world| {
-        let saves = match ensure_save_system(world) {
-            Ok(saves) => saves,
+        let options = match ensure_options(world) {
+            Ok(options) => options,
             Err(status) => return status,
         };
-        let data = match saves.read_options(type_id) {
+        let data = match options.load_raw(type_id) {
             Ok(Some(data)) => data,
             Ok(None) => {
                 set_last_error("options type is not persisted");
@@ -55,11 +55,11 @@ pub unsafe extern "C" fn acacia_options_save(type_id: u64, data: *const u8, data
         Err(err) => return report("data", err),
     };
     with_world_mut(|world| {
-        let saves = match ensure_save_system(world) {
-            Ok(saves) => saves,
+        let options = match ensure_options(world) {
+            Ok(options) => options,
             Err(status) => return status,
         };
-        match saves.write_options(type_id, data.to_vec()) {
+        match options.save_raw_from_managed(type_id, data.to_vec()) {
             Ok(()) => StatusCode::Ok,
             Err(error) => map_error(error),
         }

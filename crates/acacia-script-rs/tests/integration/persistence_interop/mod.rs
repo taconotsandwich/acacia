@@ -7,7 +7,7 @@ mod scripts;
 mod seam;
 
 use acacia_ecs::World;
-use acacia_storage::SaveSystem;
+use acacia_storage::{Options, PersistenceRegistry, SaveSystem};
 use tempfile::TempDir;
 
 /// A world holding a filesystem store with `max_slots` save slots, and the
@@ -21,13 +21,22 @@ impl Store {
     pub fn new(max_slots: u32) -> Self {
         let dir = tempfile::tempdir().expect("temporary store directory");
         let mut world = World::new();
-        world.insert_resource(SaveSystem::filesystem(dir.path(), max_slots));
+        let save_system = SaveSystem::filesystem(dir.path(), max_slots);
+        let options = save_system.options();
+        world.insert_resource(save_system);
+        world.insert_resource(options);
+        world.insert_resource(PersistenceRegistry::new());
         Self { dir, world }
     }
 
     /// The store the world holds, for checking what a seam call left in it.
     pub fn save_system(&self) -> SaveSystem {
         (*self.world.resource::<SaveSystem>()).clone()
+    }
+
+    /// The options store the world holds, for checking what a seam call left in it.
+    pub fn options(&self) -> Options {
+        (*self.world.resource::<Options>()).clone()
     }
 
     /// Put `bytes` at the store key `key`, as another writer of the same store would.

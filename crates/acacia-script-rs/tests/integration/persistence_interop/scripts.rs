@@ -197,7 +197,7 @@ fn script_options_hold_the_tree_the_managed_options_write() {
     in_script(&store.world, PersistenceSeam::local(), |ctx| {
         ctx.options().save(&mut golden_options()).expect("saves");
     });
-    let stored = store.save_system().read_options(GoldenOptions::TYPE_ID).expect("reads");
+    let stored = store.options().load_raw(GoldenOptions::TYPE_ID).expect("reads");
     assert_eq!(stored, Some(fixture("persistence/options.aval")));
 }
 
@@ -217,7 +217,7 @@ fn missing_options_are_stored_as_the_defaults_on_first_read() {
         assert_eq!(ctx.options().get::<GoldenOptions>(), Ok(GoldenOptions::default()));
     });
     let defaults = tree::write(&mut GoldenOptions::default()).expect("writes");
-    let stored = store.save_system().read_options(GoldenOptions::TYPE_ID).expect("reads");
+    let stored = store.options().load_raw(GoldenOptions::TYPE_ID).expect("reads");
     assert_eq!(stored, Some(defaults));
 }
 
@@ -231,7 +231,7 @@ fn reset_stores_the_defaults() {
         assert_eq!(options.get::<GoldenOptions>(), Ok(GoldenOptions::default()));
     });
     let defaults = tree::write(&mut GoldenOptions::default()).expect("writes");
-    let stored = store.save_system().read_options(GoldenOptions::TYPE_ID).expect("reads");
+    let stored = store.options().load_raw(GoldenOptions::TYPE_ID).expect("reads");
     assert_eq!(stored, Some(defaults));
 }
 
@@ -264,7 +264,7 @@ fn reset_field_takes_the_stored_key_of_a_field_the_type_stores() {
         }
         assert_eq!(options, golden_options());
     });
-    let stored = store.save_system().read_options(GoldenOptions::TYPE_ID).expect("reads");
+    let stored = store.options().load_raw(GoldenOptions::TYPE_ID).expect("reads");
     assert_eq!(stored, None);
 }
 
@@ -273,8 +273,8 @@ fn a_stored_options_key_the_type_does_not_have_fails_strict() {
     let store = Store::new(4);
     let foreign = tree::write(&mut golden_save()).expect("writes");
     store
-        .save_system()
-        .write_options(GoldenOptions::TYPE_ID, foreign)
+        .options()
+        .save_raw(GoldenOptions::TYPE_ID, foreign)
         .expect("stores");
     in_script(&store.world, PersistenceSeam::local(), |ctx| {
         let result = ctx.options().get::<GoldenOptions>();

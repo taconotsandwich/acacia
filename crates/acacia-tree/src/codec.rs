@@ -66,6 +66,8 @@ pub trait TreeObject: TreeCodec + Default {
     /// The keys the fields are stored under, in UTF-8 order: a reference contract checks
     /// that none is the `type` key a data asset names an implementation with.
     const KEYS: &'static [&'static str] = &[];
+    /// The stored fields as `(key, type_name)` pairs in UTF-8 key order.
+    const FIELDS: &'static [(&'static str, &'static str)] = &[];
 
     /// The fields as a table, in UTF-8 key order, so reference ids follow the byte order.
     fn write_fields(&mut self, writer: &mut TreeWriter) -> Result<Table, TreeError>;

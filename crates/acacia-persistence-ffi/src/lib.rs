@@ -7,12 +7,22 @@ use acacia_scripting_core::abi::{ArgError, Out, c_str, copy_exact};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::{StatusCode, report};
-use acacia_storage::{PersistenceError, SaveSystem};
+use acacia_storage::{Options, PersistenceError, SaveSystem};
 
 fn ensure_save_system(world: &mut World) -> Result<&mut SaveSystem, StatusCode> {
     world.get_resource_mut::<SaveSystem>().ok_or_else(|| {
         set_last_error(
             "SaveSystem not configured for this runtime; install an explicit persistence backend before using save APIs",
+        );
+        StatusCode::MissingRequiredComponent
+    })
+}
+
+fn ensure_options(world: &mut World) -> Result<&mut Options, StatusCode> {
+    world.get_resource_mut::<Options>().ok_or_else(|| {
+        set_last_error(
+            "Options not configured for this runtime; \
+             install an explicit persistence backend before using options APIs",
         );
         StatusCode::MissingRequiredComponent
     })

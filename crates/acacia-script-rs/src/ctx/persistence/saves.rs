@@ -1,55 +1,14 @@
 //! Save slots for Rust scripts: the managed `SaveSystem`'s calls, on the same
 //! store.
 
-use alloc::collections::BTreeMap;
-use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 
-use acacia_core::{SaveDocument, SaveSlotInfo};
+use acacia_core::{SaveDocument, SaveMetadata, SaveSlotInfo};
 use acacia_ecs::World;
 
 use crate::tree::{self, LoadMode, TreeObject};
 
-use super::{PersistenceError, PersistenceSeam, require_name};
-
-/// What a save records beside its value tree, as the managed `SaveMetadata`
-/// does: free pairs, plus the play time and thumbnail a slot listing reads back.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct SaveMetadata {
-    /// Free pairs. A key must not be blank.
-    pub custom: BTreeMap<String, String>,
-    /// The play time, in seconds; stored as `playtime_seconds`, over a custom
-    /// pair of that key. Finite and not negative.
-    pub playtime_seconds: Option<f32>,
-    /// The thumbnail path; stored as `thumbnail_path`, over a custom pair of
-    /// that key. Must not be blank.
-    pub thumbnail_path: Option<String>,
-}
-
-impl SaveMetadata {
-    /// The pairs the store keeps, checked the way the managed metadata checks
-    /// them.
-    fn pairs(&self) -> Result<BTreeMap<String, String>, PersistenceError> {
-        let mut pairs = BTreeMap::new();
-        for (key, value) in &self.custom {
-            require_name(key, "A save metadata key")?;
-            pairs.insert(key.clone(), value.clone());
-        }
-        if let Some(playtime) = self.playtime_seconds {
-            if !playtime.is_finite() || playtime < 0.0 {
-                return Err(PersistenceError::InvalidArgument(String::from(
-                    "The save play time must be finite and not negative.",
-                )));
-            }
-            pairs.insert(String::from("playtime_seconds"), playtime.to_string());
-        }
-        if let Some(path) = &self.thumbnail_path {
-            require_name(path, "The save thumbnail path")?;
-            pairs.insert(String::from("thumbnail_path"), path.clone());
-        }
-        Ok(pairs)
-    }
-}
+use super::{PersistenceError, PersistenceSeam};
 
 /// The save slots of the world's persistence store, from
 /// [`ScriptCtx::saves`](crate::ScriptCtx::saves).
@@ -76,7 +35,7 @@ impl<'a> Saves<'a> {
         metadata: &SaveMetadata,
     ) -> Result<(), PersistenceError> {
         let bytes = tree::write(data)?;
-        let pairs = metadata.pairs()?;
+        let pairs = metadata.to_pairs()?;
         self.seam.write_save(self.world, slot, &bytes, &pairs)
     }
 

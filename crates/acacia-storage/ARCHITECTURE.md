@@ -1,8 +1,8 @@
 # acacia-storage
 
-A game's save slots and options on disk: `SaveSystem` over a
-key-value `PersistenceBackend`, the save and options document formats,
-and the optional encryption and integrity layer.
+A game's save slots, options, and persistence schema registry: typed and raw
+`SaveSystem`, `Options`, and `PersistenceRegistry` over a key-value
+`PersistenceBackend`, plus the document formats and optional protection layer.
 
 Package: `acacia-persistence`. Zone: runtime.
 
@@ -13,18 +13,21 @@ Package: `acacia-persistence`. Zone: runtime.
   `slot_` file per slot under `saves` and one `options.bin`.
 - Owns the backends: the file system, browser `localStorage` on wasm32,
   a console SDK seam, and a protecting wrapper over any of them.
-- Treats save payloads and options trees as opaque bytes; the scripting
-  layers decide what they hold.
-- Installs nothing in a world. `acacia-runtime` builds the manager from
-  the project's persistence settings and inserts it as a resource.
+- Provides typed value-tree save and options operations via `acacia-tree`,
+  alongside raw byte operations for the C ABI and script seam, synchronous
+  options change notifications, and `PersistenceRegistry`.
+- Installs nothing in a world. `acacia-runtime` builds `SaveSystem`,
+  `Options`, and `PersistenceRegistry` from the project's persistence
+  settings and inserts them as resources.
 
 ## Layout
 
 | Module | Responsibility |
 |---|---|
-| crate root (`src/lib.rs`) | `PersistenceBackend`, `SaveSystem` and its constructors, re-exported `PersistenceError`, key validation, shared magic and end checks |
+| crate root (`src/lib.rs`) | `PersistenceBackend`, `SaveSystem` (typed and raw slot ops), re-exported `acacia-core` persistence types, key validation, shared magic and end checks |
 | `saves` | `SAVE_SCHEMA`, the save document codec, slot listing; `SaveDocument` and `SaveSlotInfo` come from `acacia-core` |
-| `options` | `OptionsDocument` and `OptionsEntry`: one document holding every options type by its `u64` type id |
+| `options` | `Options`, `OptionsDocument`, `OptionsEntry`: typed and raw options over `options.bin`, cache, synchronous listeners, and managed change queue |
+| `registry` | `PersistenceRegistry`: registered options and save `PersistenceTypeSchema` catalog |
 | `backend_fs` | `FilesystemBackend`: one file per key under a root; `for_app` picks the platform data directory |
 | `backend_local_storage` | `LocalStorageBackend` (wasm32): base64 values under an `acacia:<app>:` key namespace |
 | `backend_console` | `ConsolePersistenceProvider` and `ConsoleSdkBackend`, the seam a console SDK implements |
@@ -33,9 +36,14 @@ Package: `acacia-persistence`. Zone: runtime.
 
 ## Key types
 
-- `SaveSystem`: an `Arc` over one backend plus the slot limit;
-  cheap to clone and a `Resource`. Every slot call checks the index
-  against `max_save_slots` before touching the backend.
+- `SaveSystem`: an `Arc` over one backend plus the slot limit; cheap to
+  clone and a `Resource`. Every slot call checks the index against
+  `max_save_slots` before touching the backend.
+- `Options`: a sibling `Clone + Resource` over the same backend with a
+  write gate, byte cache, synchronous change listeners, and managed
+  change-notification queue.
+- `PersistenceRegistry`: a `Clone + Resource` holding sorted
+  `PersistenceTypeSchema` records for options and save types.
 - `PersistenceBackend`: `read`, `write`, `delete` and `list_keys` over
   relative keys. `FilesystemBackend` reads a missing key as `None` and
   deletes it quietly.
@@ -56,7 +64,9 @@ Package: `acacia-persistence`. Zone: runtime.
    `acacia_paths::durable_fs::atomic_write`, so a crash leaves either the
    prior save or the complete replacement.
 4. Options live in one document: saving or resetting one type rewrites
-   it, and resetting the last type deletes it.
+   it under the per-store write gate, and removing the last type deletes
+   it. Listeners are cloned and invoked after all locks are released so
+   re-entrant calls cannot deadlock.
 5. `ProtectedBackend` frames each value with a magic tag, flags, a 12-byte
    nonce and the payload, AES-256-GCM encrypted and HMAC-SHA256 tagged as
    configured. A frame whose flags ask for a protection the reader is not
@@ -67,10 +77,12 @@ Package: `acacia-persistence`. Zone: runtime.
 
 ## Dependencies
 
-- `acacia-core` (`PersistenceError`, `SaveDocument`, `SaveSlotInfo`, `Resource`),
-  `acacia-binary` (`binary_io`), `acacia-paths` (`durable_fs`).
-  External: `aes-gcm`, `hmac`, `sha2`, `uuid` (nonces), `dirs`; `web-sys`,
-  `js-sys` and `base64` on wasm32.
+- `acacia-core` (`PersistenceError`, `SaveDocument`, `SaveSlotInfo`,
+  `SaveMetadata`, `SaveReadResult`, `PersistenceTypeSchema`, `Resource`),
+  `acacia-binary` (`binary_io`), `acacia-paths` (`durable_fs`),
+  `acacia-tree` (`TreeObject`, `LoadMode`). External: `aes-gcm`, `hmac`,
+  `sha2`, `uuid` (nonces), `dirs`; `web-sys`, `js-sys` and `base64` on
+  wasm32.
 - Dependents, each through its `acacia-persistence` feature unless
   noted: `acacia-runtime`, the `acacia` facade (re-exported as
   `persistence`), `acacia-build` (parses the protection names a build
@@ -90,5 +102,6 @@ Package: `acacia-persistence`. Zone: runtime.
 
 ## Entry points
 
-- `SaveSystem::new`, `filesystem`, `desktop`,
-  `desktop_with_protection` and, on wasm32, `browser`.
+- `SaveSystem::new`, `filesystem`, `desktop`, `desktop_with_protection`,
+  `options`, and, on wasm32, `browser`; `Options::new`;
+  `PersistenceRegistry::new`.

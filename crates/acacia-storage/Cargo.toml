@@ -9,6 +9,7 @@ publish = false
 acacia-binary = { path = "../acacia-binary" }
 acacia-core = { path = "../acacia-core" }
 acacia-paths = { path = "../acacia-paths" }
+acacia-tree = { path = "../acacia-tree" }
 aes-gcm.workspace = true
 hmac.workspace = true
 sha2.workspace = true

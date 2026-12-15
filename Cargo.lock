@@ -5398,6 +5398,7 @@ dependencies = [
  "acacia-binary",
  "acacia-core",
  "acacia-paths",
+ "acacia-tree",
  "aes-gcm",
  "base64 0.23.1",
  "dirs",

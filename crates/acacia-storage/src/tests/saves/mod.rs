@@ -129,3 +129,84 @@ fn read_rejects_text_and_trailing_bytes() {
     saves.backend().write("saves/slot_0.bin", &encoded).unwrap();
     assert!(matches!(saves.read_raw(0), Err(PersistenceError::InvalidData(_))));
 }
+
+#[derive(Clone, Debug, Default, PartialEq)]
+struct PlayerSave {
+    level: String,
+    score: i64,
+}
+
+acacia_tree::object_codec!(PlayerSave);
+
+impl acacia_tree::TreeObject for PlayerSave {
+    const NAME: &'static str = "Test.PlayerSave";
+    const KEYS: &'static [&'static str] = &["level", "score"];
+
+    fn write_fields(
+        &mut self,
+        _writer: &mut acacia_tree::TreeWriter,
+    ) -> Result<acacia_tree::Table, acacia_tree::TreeError> {
+        Ok(acacia_tree::Table::from([
+            ("level".to_owned(), Value::String(self.level.clone())),
+            ("score".to_owned(), Value::Integer(self.score)),
+        ]))
+    }
+
+    fn read_fields<'a>(
+        &mut self,
+        reader: &mut acacia_tree::TreeReader<'a>,
+        table: &'a acacia_tree::Table,
+        reserved: usize,
+    ) -> Result<(), acacia_tree::TreeError> {
+        let mut found = reserved;
+        if let Some(value) = table.get("level") {
+            found += 1;
+            let Value::String(level) = value else {
+                return Err(acacia_tree::TreeError::at_path("level", "expected string."));
+            };
+            self.level = level.clone();
+        }
+        if let Some(value) = table.get("score") {
+            found += 1;
+            let Value::Integer(score) = value else {
+                return Err(acacia_tree::TreeError::at_path("score", "expected integer."));
+            };
+            self.score = *score;
+        }
+        reader.end_table(table, found, Self::KEYS, false)
+    }
+}
+
+#[test]
+fn typed_save_write_read_and_read_or_default() {
+    let dir = tempfile::tempdir().unwrap();
+    let saves = SaveSystem::filesystem(dir.path(), 4);
+
+    let missing = saves.read::<PlayerSave>(0).unwrap();
+    assert!(!missing.exists);
+    assert!(missing.data.is_none());
+    assert_eq!(missing.schema_version, 0);
+    assert_eq!(saves.read_or_default::<PlayerSave>(0).unwrap(), PlayerSave::default());
+
+    let mut payload = PlayerSave {
+        level: "crypt".to_owned(),
+        score: 77,
+    };
+    let mut metadata = crate::SaveMetadata::default();
+    metadata.insert("chapter", "4");
+    metadata.playtime_seconds = Some(90.5);
+    metadata.thumbnail_path = Some("thumbs/0.png".to_owned());
+
+    saves.write(0, &mut payload, Some(&metadata)).unwrap();
+    let loaded = saves.read::<PlayerSave>(0).unwrap();
+    assert!(loaded.exists);
+    assert_eq!(loaded.schema_version, SAVE_SCHEMA);
+    assert_eq!(loaded.data, Some(payload.clone()));
+    assert_eq!(saves.read_or_default::<PlayerSave>(0).unwrap(), payload);
+
+    let slots = saves.list_slots().unwrap();
+    assert_eq!(slots.len(), 1);
+    assert_eq!(slots[0].playtime_seconds, Some(90.5));
+    assert_eq!(slots[0].thumbnail_path.as_deref(), Some("thumbs/0.png"));
+    assert_eq!(slots[0].custom_metadata.get("chapter").map(String::as_str), Some("4"));
+}

@@ -96,8 +96,11 @@ fn install_persistence(
         {
             return Err(PersistenceError::ProtectionUnsupported);
         }
-        app.world
-            .insert_resource(acacia_storage::SaveSystem::browser(namespace, config.max_save_slots));
+        let save_system = acacia_storage::SaveSystem::browser(namespace, config.max_save_slots);
+        let options = save_system.options();
+        app.world.insert_resource(save_system);
+        app.world.insert_resource(options);
+        app.world.insert_resource(acacia_storage::PersistenceRegistry::new());
         Ok(())
     }
 
@@ -112,7 +115,10 @@ fn install_persistence(
             ),
             None => acacia_storage::SaveSystem::new(backend, config.max_save_slots),
         };
+        let options = save_system.options();
         app.world.insert_resource(save_system);
+        app.world.insert_resource(options);
+        app.world.insert_resource(acacia_storage::PersistenceRegistry::new());
         Ok(())
     }
 }

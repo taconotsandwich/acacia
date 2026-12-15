@@ -12,7 +12,10 @@ use std::ffi::CString;
 fn with_temp_save_system<T>(f: impl FnOnce() -> T) -> T {
     let dir = tempfile::tempdir().unwrap();
     let mut world = World::new();
-    world.insert_resource(SaveSystem::filesystem(dir.path(), 3));
+    let save_system = SaveSystem::filesystem(dir.path(), 3);
+    let options = save_system.options();
+    world.insert_resource(save_system);
+    world.insert_resource(options);
     enter_world(&mut world, |_| f()).expect("no world is bound")
 }
 

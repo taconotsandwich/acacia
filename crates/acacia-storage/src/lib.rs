@@ -2,6 +2,7 @@
 
 mod clock;
 mod options;
+mod registry;
 mod saves;
 
 mod backend_console;
@@ -11,18 +12,23 @@ mod backend_local_storage;
 mod backend_protected;
 
 use acacia_binary::{BinaryError, binary_io::read_bytes};
-use acacia_core::{Resource, SaveDocument, SaveSlotInfo};
+use acacia_core::Resource;
+use acacia_tree::{LoadMode, TreeObject};
+use std::collections::BTreeMap;
+use std::path::{Component, Path, PathBuf};
 use std::sync::Arc;
 
-use std::path::{Component, Path, PathBuf};
-
-pub use acacia_core::PersistenceError;
+pub use acacia_core::{
+    AutoSaveConfig, OptionsChangedHandle, PersistenceError, PersistenceFieldSchema, PersistenceTypeSchema,
+    SaveDocument, SaveMetadata, SaveReadResult, SaveSlotInfo, SaveStorageAvailability, SaveStorageStatus, SaveTask,
+};
 pub use backend_console::{ConsolePersistenceProvider, ConsoleSdkBackend};
 pub use backend_fs::FilesystemBackend;
 #[cfg(target_arch = "wasm32")]
 pub use backend_local_storage::LocalStorageBackend;
 pub use backend_protected::{PersistenceEncryption, PersistenceIntegrity, PersistenceProtection, ProtectedBackend};
-pub use options::{OptionsDocument, OptionsEntry};
+pub use options::{Options, OptionsDocument, OptionsEntry};
+pub use registry::PersistenceRegistry;
 pub use saves::SAVE_SCHEMA;
 
 pub(crate) fn validate_key(key: &str) -> Result<(), PersistenceError> {
@@ -142,6 +148,11 @@ impl SaveSystem {
         self.max_save_slots
     }
 
+    /// Build a sibling [`Options`] store sharing this save system's backend.
+    pub fn options(&self) -> Options {
+        Options::new(self.backend.clone())
+    }
+
     fn save_slot_key(&self, slot_index: u32) -> Result<String, PersistenceError> {
         if slot_index >= self.max_save_slots {
             return Err(PersistenceError::InvalidSlot {
@@ -153,11 +164,41 @@ impl SaveSystem {
         Ok(format!("saves/slot_{slot_index}.bin"))
     }
 
+    /// Encode and write a typed save value into `slot_index`.
+    pub fn write<T: TreeObject>(
+        &self,
+        slot_index: u32,
+        data: &mut T,
+        metadata: Option<&SaveMetadata>,
+    ) -> Result<(), PersistenceError> {
+        let bytes = acacia_tree::write(data)?;
+        let pairs = match metadata {
+            Some(metadata) => metadata.to_pairs()?,
+            None => BTreeMap::new(),
+        };
+        self.write_raw(slot_index, bytes, pairs).map(drop)
+    }
+
+    /// Read and decode a typed save value from `slot_index` using Strict mode.
+    pub fn read<T: TreeObject>(&self, slot_index: u32) -> Result<SaveReadResult<T>, PersistenceError> {
+        let Some(document) = self.read_raw(slot_index)? else {
+            return Ok(SaveReadResult::missing());
+        };
+        let value = acacia_tree::read(&document.data, LoadMode::Strict)?;
+        Ok(SaveReadResult::found(value, document.schema_version))
+    }
+
+    /// Read a typed save value from `slot_index`, or return `T::default()` if the slot is empty.
+    pub fn read_or_default<T: TreeObject>(&self, slot_index: u32) -> Result<T, PersistenceError> {
+        let result = self.read::<T>(slot_index)?;
+        Ok(result.data.unwrap_or_default())
+    }
+
     pub fn write_raw(
         &self,
         slot_index: u32,
         data: Vec<u8>,
-        metadata: std::collections::BTreeMap<String, String>,
+        metadata: BTreeMap<String, String>,
     ) -> Result<SaveSlotInfo, PersistenceError> {
         saves::write_save(self, slot_index, data, metadata)
     }
@@ -178,18 +219,6 @@ impl SaveSystem {
 
     pub fn list_slots(&self) -> Result<Vec<SaveSlotInfo>, PersistenceError> {
         saves::list_save_slots(self)
-    }
-
-    pub fn write_options(&self, type_id: u64, data: Vec<u8>) -> Result<(), PersistenceError> {
-        options::write_options(self, type_id, data)
-    }
-
-    pub fn read_options(&self, type_id: u64) -> Result<Option<Vec<u8>>, PersistenceError> {
-        options::read_options(self, type_id)
-    }
-
-    pub fn reset_options(&self, type_id: u64) -> Result<(), PersistenceError> {
-        options::reset_options(self, type_id)
     }
 
     fn backend(&self) -> &dyn PersistenceBackend {
