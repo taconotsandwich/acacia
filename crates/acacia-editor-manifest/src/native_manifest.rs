@@ -1,10 +1,11 @@
 //! Rendering editor metadata from published script documents.
 
-use std::path::Path;
+use std::fmt;
+use std::path::{Path, PathBuf};
 
 use acacia_api_desc::{
-    ComponentCategory, ComponentClassification, ComponentDescriptor, ComponentDimension, DescriptorKey, DescriptorRef,
-    DescriptorValue, FieldAttribute, FieldDescriptor, FieldType, FieldVisibility,
+    ComponentCategory, ComponentClassification, ComponentDescriptor, ComponentDimension, DescriptorError,
+    DescriptorKey, DescriptorRef, DescriptorValue, FieldAttribute, FieldDescriptor, FieldType, FieldVisibility,
 };
 use acacia_api_manifest::{
     NATIVE_BEHAVIOR_MANIFEST_FILE, NATIVE_DATA_MANIFEST_FILE, NATIVE_MANIFEST_SCHEMA, NativeBehaviorEntry,
@@ -12,6 +13,118 @@ use acacia_api_manifest::{
 };
 use acacia_script_manifest::{DataJson, FieldJson, FieldKind, ScriptJson, ScriptManifestJson};
 use serde::Serialize;
+
+/// Failure lowering or writing native script manifests.
+#[derive(Debug)]
+pub enum NativeManifestError {
+    InvalidDescriptorKey {
+        owner: String,
+        source: DescriptorError,
+    },
+    InvalidRequiredComponent {
+        script: String,
+        required: String,
+    },
+    InvalidDescriptor {
+        script: String,
+        source: DescriptorError,
+    },
+    HiddenScriptWithMenu {
+        script: String,
+        menu: String,
+    },
+    InvalidMenuPath {
+        script: String,
+        menu: String,
+    },
+    UnknownFieldKind {
+        owner: String,
+        field: String,
+        kind: String,
+    },
+    MissingAssetRefType {
+        owner: String,
+        field: String,
+    },
+    InvalidAssetRefType {
+        owner: String,
+        field: String,
+        asset_type: String,
+        source: Box<DescriptorError>,
+    },
+    Serialize {
+        kind: &'static str,
+        source: serde_json::Error,
+    },
+    CreateDir {
+        kind: &'static str,
+        path: PathBuf,
+        source: std::io::Error,
+    },
+    WriteFile {
+        kind: &'static str,
+        path: PathBuf,
+        source: std::io::Error,
+    },
+}
+
+impl fmt::Display for NativeManifestError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::InvalidDescriptorKey { owner, source } => {
+                write!(f, "{owner}: not a descriptor key: {source}")
+            }
+            Self::InvalidRequiredComponent { script, required } => {
+                write!(f, "{script}: requires {required:?}, not a component name")
+            }
+            Self::InvalidDescriptor { script, source } => write!(f, "{script}: {source}"),
+            Self::HiddenScriptWithMenu { script, menu } => {
+                write!(f, "{script}: a script hidden from the menu cannot name the menu path {menu:?}")
+            }
+            Self::InvalidMenuPath { script, menu } => {
+                write!(f, "{script}: menu path {menu:?} has an empty or padded segment")
+            }
+            Self::UnknownFieldKind { owner, field, kind } => {
+                write!(f, "{owner}.{field}: unknown field kind '{kind}'")
+            }
+            Self::MissingAssetRefType { owner, field } => {
+                write!(f, "{owner}.{field}: an asset reference field names no asset type")
+            }
+            Self::InvalidAssetRefType {
+                owner,
+                field,
+                asset_type,
+                source,
+            } => write!(
+                f,
+                "{owner}.{field}: asset type '{asset_type}' is not a descriptor key: {source}"
+            ),
+            Self::Serialize { kind, source } => write!(f, "serialize native {kind} manifest: {source}"),
+            Self::CreateDir { kind, path, source } => {
+                write!(f, "create native {kind} manifest directory {}: {source}", path.display())
+            }
+            Self::WriteFile { kind, path, source } => {
+                write!(f, "write native {kind} manifest {}: {source}", path.display())
+            }
+        }
+    }
+}
+
+impl std::error::Error for NativeManifestError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::InvalidDescriptorKey { source, .. } | Self::InvalidDescriptor { source, .. } => Some(source),
+            Self::InvalidAssetRefType { source, .. } => Some(source.as_ref()),
+            Self::Serialize { source, .. } => Some(source),
+            Self::CreateDir { source, .. } | Self::WriteFile { source, .. } => Some(source),
+            Self::InvalidRequiredComponent { .. }
+            | Self::HiddenScriptWithMenu { .. }
+            | Self::InvalidMenuPath { .. }
+            | Self::UnknownFieldKind { .. }
+            | Self::MissingAssetRefType { .. } => None,
+        }
+    }
+}
 
 /// The descriptor key prefix of a Rust script or inspector attribute:
 /// `script://Rust/<crate>::<Type>`. C# ones sit under `script://GameAssembly/`,
@@ -21,40 +134,41 @@ const SCRIPT_KEY_PREFIX: &str = "script://Rust/";
 /// Write both manifests from the script manifests `documents` publish.
 ///
 /// Documents and registry projections use the same validation and field shapes.
-pub fn write_documents(documents: &[ScriptManifestJson], scripts_dir: &Path) -> Result<(), String> {
+pub fn write_documents(documents: &[ScriptManifestJson], scripts_dir: &Path) -> Result<(), NativeManifestError> {
     let behaviors = documents
         .iter()
         .flat_map(|document| document.scripts.iter())
         .map(document_behavior)
-        .collect::<Result<Vec<_>, String>>()?;
+        .collect::<Result<Vec<_>, NativeManifestError>>()?;
     let types = documents
         .iter()
         .flat_map(|document| document.data.iter())
         .map(document_data)
-        .collect::<Result<Vec<_>, String>>()?;
+        .collect::<Result<Vec<_>, NativeManifestError>>()?;
     write_behavior_manifest(behaviors, scripts_dir)?;
     write_data_manifest(types, scripts_dir)
 }
 
 fn write_manifest_file<T: Serialize>(
-    kind: &str,
+    kind: &'static str,
     file_name: &str,
     manifest: &T,
     scripts_dir: &Path,
-) -> Result<(), String> {
-    let json =
-        serde_json::to_string_pretty(manifest).map_err(|error| format!("serialize native {kind} manifest: {error}"))?;
-    std::fs::create_dir_all(scripts_dir).map_err(|error| {
-        format!(
-            "create native {kind} manifest directory {}: {error}",
-            scripts_dir.display()
-        )
+) -> Result<(), NativeManifestError> {
+    let json = serde_json::to_string_pretty(manifest).map_err(|source| NativeManifestError::Serialize { kind, source })?;
+    std::fs::create_dir_all(scripts_dir).map_err(|source| NativeManifestError::CreateDir {
+        kind,
+        path: scripts_dir.to_path_buf(),
+        source,
     })?;
     let path = scripts_dir.join(file_name);
-    std::fs::write(&path, json).map_err(|error| format!("write native {kind} manifest {}: {error}", path.display()))
+    std::fs::write(&path, json).map_err(|source| NativeManifestError::WriteFile { kind, path, source })
 }
 
-fn write_behavior_manifest(mut behaviors: Vec<NativeBehaviorEntry>, scripts_dir: &Path) -> Result<(), String> {
+fn write_behavior_manifest(
+    mut behaviors: Vec<NativeBehaviorEntry>,
+    scripts_dir: &Path,
+) -> Result<(), NativeManifestError> {
     behaviors.sort_by(|left, right| {
         left.full_name
             .cmp(&right.full_name)
@@ -67,7 +181,7 @@ fn write_behavior_manifest(mut behaviors: Vec<NativeBehaviorEntry>, scripts_dir:
     write_manifest_file("behavior", NATIVE_BEHAVIOR_MANIFEST_FILE, &manifest, scripts_dir)
 }
 
-fn write_data_manifest(mut types: Vec<NativeDataEntry>, scripts_dir: &Path) -> Result<(), String> {
+fn write_data_manifest(mut types: Vec<NativeDataEntry>, scripts_dir: &Path) -> Result<(), NativeManifestError> {
     types.sort_by(|left, right| {
         left.full_name
             .cmp(&right.full_name)
@@ -80,7 +194,7 @@ fn write_data_manifest(mut types: Vec<NativeDataEntry>, scripts_dir: &Path) -> R
     write_manifest_file("data", NATIVE_DATA_MANIFEST_FILE, &manifest, scripts_dir)
 }
 
-fn document_behavior(script: &ScriptJson) -> Result<NativeBehaviorEntry, String> {
+fn document_behavior(script: &ScriptJson) -> Result<NativeBehaviorEntry, NativeManifestError> {
     let full_name = script.name.clone();
     let name = short_name(&full_name);
     Ok(NativeBehaviorEntry {
@@ -95,9 +209,13 @@ fn document_behavior(script: &ScriptJson) -> Result<NativeBehaviorEntry, String>
 
 /// The component descriptor of one Rust script. A Rust script authors no node
 /// dimension, so it attaches to any node, as a C# `AcaciaScript` does.
-fn script_descriptor(script: &ScriptJson, name: &str) -> Result<ComponentDescriptor, String> {
-    let key = DescriptorKey::new(format!("{SCRIPT_KEY_PREFIX}{}", script.name))
-        .map_err(|error| format!("{}: not a descriptor key: {error}", script.name))?;
+fn script_descriptor(script: &ScriptJson, name: &str) -> Result<ComponentDescriptor, NativeManifestError> {
+    let key = DescriptorKey::new(format!("{SCRIPT_KEY_PREFIX}{}", script.name)).map_err(|source| {
+        NativeManifestError::InvalidDescriptorKey {
+            owner: script.name.clone(),
+            source,
+        }
+    })?;
     let (category, display_name) = menu_place(script, name)?;
     let classification = if script.hide_in_menu {
         ComponentClassification {
@@ -126,14 +244,19 @@ fn script_descriptor(script: &ScriptJson, name: &str) -> Result<ComponentDescrip
         .requires
         .iter()
         .map(|required| {
-            required_ref(required)
-                .ok_or_else(|| format!("{}: requires {required:?}, not a component name", script.name))
+            required_ref(required).ok_or_else(|| NativeManifestError::InvalidRequiredComponent {
+                script: script.name.clone(),
+                required: required.clone(),
+            })
         })
         .collect::<Result<_, _>>()?;
     descriptor.fields = document_fields(&script.fields, &script.name)?;
     descriptor
         .validate()
-        .map_err(|error| format!("{}: {error}", script.name))?;
+        .map_err(|source| NativeManifestError::InvalidDescriptor {
+            script: script.name.clone(),
+            source,
+        })?;
     Ok(descriptor)
 }
 
@@ -156,24 +279,24 @@ fn required_ref(name: &str) -> Option<DescriptorRef> {
 /// `Group/Name` is the custom category `Group` and the name `Name` (a group
 /// may itself hold `/`), a one-segment path is that name in the Scripting
 /// category, and no path keeps the type's short name there.
-fn menu_place(script: &ScriptJson, name: &str) -> Result<(ComponentCategory, String), String> {
+fn menu_place(script: &ScriptJson, name: &str) -> Result<(ComponentCategory, String), NativeManifestError> {
     let Some(path) = script.menu.as_deref() else {
         return Ok((ComponentCategory::Scripting, name.to_owned()));
     };
     if script.hide_in_menu {
-        return Err(format!(
-            "{}: a script hidden from the menu cannot name the menu path {path:?}",
-            script.name
-        ));
+        return Err(NativeManifestError::HiddenScriptWithMenu {
+            script: script.name.clone(),
+            menu: path.to_owned(),
+        });
     }
     if path
         .split('/')
         .any(|segment| segment.trim().is_empty() || segment.trim() != segment)
     {
-        return Err(format!(
-            "{}: menu path {path:?} has an empty or padded segment",
-            script.name
-        ));
+        return Err(NativeManifestError::InvalidMenuPath {
+            script: script.name.clone(),
+            menu: path.to_owned(),
+        });
     }
     Ok(match path.rsplit_once('/') {
         Some((group, display)) => (ComponentCategory::Custom(group.to_owned()), display.to_owned()),
@@ -181,7 +304,7 @@ fn menu_place(script: &ScriptJson, name: &str) -> Result<(ComponentCategory, Str
     })
 }
 
-fn document_data(data: &DataJson) -> Result<NativeDataEntry, String> {
+fn document_data(data: &DataJson) -> Result<NativeDataEntry, NativeManifestError> {
     let fields = document_fields(&data.fields, &data.name)?;
     let full_name = data.name.clone();
     Ok(NativeDataEntry {
@@ -206,13 +329,16 @@ fn short_name(full_name: &str) -> String {
 /// The same fields taken off a published document. Nothing here is trusted the
 /// way a registered record is: an unreadable field names its owner and fails the
 /// refresh rather than reaching the inspector as a wrong type.
-fn document_fields(fields: &[FieldJson], owner: &str) -> Result<Vec<FieldDescriptor>, String> {
+fn document_fields(fields: &[FieldJson], owner: &str) -> Result<Vec<FieldDescriptor>, NativeManifestError> {
     fields
         .iter()
         .map(|field| {
-            let kind = FieldKind::from_name(&field.kind)
-                .ok_or_else(|| format!("{owner}.{}: unknown field kind '{}'", field.name, field.kind))?;
-            let ty = field_type_for(kind, field, owner).map_err(|error| format!("{owner}.{}: {error}", field.name))?;
+            let kind = FieldKind::from_name(&field.kind).ok_or_else(|| NativeManifestError::UnknownFieldKind {
+                owner: owner.to_owned(),
+                field: field.name.clone(),
+                kind: field.kind.clone(),
+            })?;
+            let ty = field_type_for(kind, field, owner)?;
             let attributes: Vec<FieldAttribute> = field
                 .attributes
                 .iter()
@@ -293,7 +419,7 @@ fn display_name(name: &str) -> String {
 /// rather than carried as a distinct kind by either producer. A struct field's
 /// members become the table's own field descriptors, an enum's variants its
 /// choices; a dictionary is a table of its `Key` and `Value`.
-fn field_type_for(kind: FieldKind, field: &FieldJson, owner: &str) -> Result<FieldType, String> {
+fn field_type_for(kind: FieldKind, field: &FieldJson, owner: &str) -> Result<FieldType, NativeManifestError> {
     let element = match kind {
         FieldKind::Table => FieldType::Table {
             fields: document_fields(&field.fields, &format!("{owner}.{}", field.name))?,
@@ -319,9 +445,16 @@ fn field_type_for(kind: FieldKind, field: &FieldJson, owner: &str) -> Result<Fie
             let name = field
                 .asset_type
                 .as_deref()
-                .ok_or_else(|| "an asset reference field names no asset type".to_owned())?;
-            let key = DescriptorKey::new(name)
-                .map_err(|error| format!("asset type '{name}' is not a descriptor key: {error}"))?;
+                .ok_or_else(|| NativeManifestError::MissingAssetRefType {
+                    owner: owner.to_owned(),
+                    field: field.name.clone(),
+                })?;
+            let key = DescriptorKey::new(name).map_err(|source| NativeManifestError::InvalidAssetRefType {
+                owner: owner.to_owned(),
+                field: field.name.clone(),
+                asset_type: name.to_owned(),
+                source: Box::new(source),
+            })?;
             FieldType::AssetRef {
                 asset_type: Some(DescriptorRef::new(key)),
             }
@@ -339,13 +472,13 @@ fn field_type_for(kind: FieldKind, field: &FieldJson, owner: &str) -> Result<Fie
 }
 
 /// Write the behavior half of a registry projection, without creating a data manifest.
-pub fn write_behavior(scripts: &[ScriptJson], scripts_dir: &Path) -> Result<(), String> {
+pub fn write_behavior(scripts: &[ScriptJson], scripts_dir: &Path) -> Result<(), NativeManifestError> {
     let behaviors = scripts.iter().map(document_behavior).collect::<Result<_, _>>()?;
     write_behavior_manifest(behaviors, scripts_dir)
 }
 
 /// Write the data half of a registry projection, without creating a behavior manifest.
-pub fn write_data(data: &[DataJson], scripts_dir: &Path) -> Result<(), String> {
+pub fn write_data(data: &[DataJson], scripts_dir: &Path) -> Result<(), NativeManifestError> {
     let types = data.iter().map(document_data).collect::<Result<_, _>>()?;
     write_data_manifest(types, scripts_dir)
 }

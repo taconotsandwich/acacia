@@ -26,9 +26,9 @@ Package: `acacia-editor`. Zone: tooling.
 
 | Module | Responsibility |
 |---|---|
-| crate root | `build_builtin_manifest`, `build_builtin_manifest_for_packages`, `build_project_component_manifest`, `component_package_id`, default seeding and 2D asset reference typing |
-| `native_manifest` | `write_documents`, `write_behavior`, `write_data`: script documents lowered to `NativeBehaviorManifest` and `NativeDataManifest` |
-| `native_refresh` | `refresh_native_script_manifest` and `NativeScriptManifestRefresh` |
+| crate root | `build_builtin_manifest`, `build_builtin_manifest_for_packages`, `build_project_component_manifest`, `ProjectComponentManifestError`, `component_package_id`, default seeding and 2D asset reference typing |
+| `native_manifest` | `write_documents`, `write_behavior`, `write_data`, `NativeManifestError`: script documents lowered to `NativeBehaviorManifest` and `NativeDataManifest` |
+| `native_refresh` | `refresh_native_script_manifest`, `NativeScriptManifestRefresh`, `NativeRefreshError` |
 | `node_instances` | `ProjectRegistryResolver` |
 | `settings` | `ProjectSettingsMetadata`, `project_settings_metadata` |
 

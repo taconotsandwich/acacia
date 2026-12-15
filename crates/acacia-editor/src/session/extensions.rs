@@ -1,10 +1,20 @@
+use std::fmt;
 use std::path::Path;
 
 use acacia_api_manifest::DescriptorManifest;
 
 use super::component_editors::ComponentEditorDomain;
 
-type ManifestResolver = fn(&Path) -> Result<DescriptorManifest, String>;
+type ManifestResolverFn =
+    Box<dyn Fn(&Path) -> Result<DescriptorManifest, Box<dyn std::error::Error + Send + Sync>> + Send + Sync>;
+
+struct ManifestResolver(ManifestResolverFn);
+
+impl fmt::Debug for ManifestResolver {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("ManifestResolver(..)")
+    }
+}
 
 /// Session-scoped extension registrations and manifest resolution policy.
 #[derive(Debug, Default)]
@@ -34,16 +44,19 @@ impl ExtensionDomain {
         self.component_manifest_fallback = manifest;
     }
 
-    pub(super) fn set_component_manifest_resolver(
-        &mut self,
-        resolver: fn(&Path) -> Result<DescriptorManifest, String>,
-    ) {
-        self.component_manifest_resolver = Some(resolver);
+    pub(super) fn set_component_manifest_resolver<F, E>(&mut self, resolver: F)
+    where
+        F: Fn(&Path) -> Result<DescriptorManifest, E> + Send + Sync + 'static,
+        E: Into<Box<dyn std::error::Error + Send + Sync>>,
+    {
+        self.component_manifest_resolver = Some(ManifestResolver(Box::new(move |path| {
+            resolver(path).map_err(Into::into)
+        })));
     }
 
     pub(super) fn resolve_component_manifest(&self, path: &Path) -> Result<Option<DescriptorManifest>, String> {
-        match self.component_manifest_resolver {
-            Some(resolver) => resolver(path).map(Some),
+        match &self.component_manifest_resolver {
+            Some(resolver) => (resolver.0)(path).map(Some).map_err(|error| error.to_string()),
             None => Ok(self.component_manifest_fallback.clone()),
         }
     }

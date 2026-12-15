@@ -85,10 +85,12 @@ pub(super) fn write_registries(
         data.unwrap_or(&empty_data),
     );
     if scripts.is_some() {
-        acacia_editor_manifest::native_manifest::write_behavior(&document.scripts, scripts_dir)?;
+        acacia_editor_manifest::native_manifest::write_behavior(&document.scripts, scripts_dir)
+            .map_err(|error| error.to_string())?;
     }
     if data.is_some() {
-        acacia_editor_manifest::native_manifest::write_data(&document.data, scripts_dir)?;
+        acacia_editor_manifest::native_manifest::write_data(&document.data, scripts_dir)
+            .map_err(|error| error.to_string())?;
     }
     Ok(())
 }

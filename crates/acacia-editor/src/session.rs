@@ -352,7 +352,11 @@ impl EditorSession {
         self.extensions.set_manifest_fallback(Some(manifest));
     }
 
-    pub fn set_component_manifest_resolver(&mut self, resolver: fn(&Path) -> Result<DescriptorManifest, String>) {
+    pub fn set_component_manifest_resolver<F, E>(&mut self, resolver: F)
+    where
+        F: Fn(&Path) -> Result<DescriptorManifest, E> + Send + Sync + 'static,
+        E: Into<Box<dyn std::error::Error + Send + Sync>>,
+    {
         self.extensions.set_component_manifest_resolver(resolver);
     }
 

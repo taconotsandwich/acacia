@@ -441,7 +441,8 @@ fn refreshing_reports_an_unresolvable_project() {
         .expect_err("an unresolvable native plugin must fail the refresh");
 
     assert!(
-        error.contains("ghost") || error.contains("missing"),
+        matches!(error, acacia_editor_manifest::NativeRefreshError::ResolvePlugins(_))
+            && (error.to_string().contains("ghost") || error.to_string().contains("missing")),
         "the error must point at the offending plugin: {error}"
     );
     assert_eq!(std::fs::read_to_string(&manifest_path).unwrap(), previous);
@@ -506,7 +507,7 @@ fn refreshing_reports_an_unreadable_script_manifest() {
             .expect_err("a stale or malformed script manifest must fail the refresh");
 
         assert!(
-            error.contains("script metadata"),
+            matches!(error, acacia_editor_manifest::NativeRefreshError::ParseScriptManifest { .. }),
             "the {case} document's error must identify invalid script metadata: {error}"
         );
         assert_eq!(std::fs::read_to_string(&manifest_path).unwrap(), previous);

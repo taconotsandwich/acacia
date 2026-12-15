@@ -21,7 +21,7 @@ pub mod native_manifest;
 pub mod node_instances;
 pub use node_instances::ProjectRegistryResolver;
 mod native_refresh;
-pub use native_refresh::{NativeScriptManifestRefresh, refresh_native_script_manifest};
+pub use native_refresh::{NativeRefreshError, NativeScriptManifestRefresh, refresh_native_script_manifest};
 
 mod settings;
 pub use settings::{ProjectSettingsMetadata, project_settings_metadata};
@@ -193,10 +193,40 @@ pub fn build_builtin_manifest_for_packages(
     Ok(manifest)
 }
 
-pub fn build_project_component_manifest(project_root: &std::path::Path) -> Result<DescriptorManifest, String> {
-    let manifest = acacia_project::manifest::ProjectManifest::load(project_root).map_err(|error| error.to_string())?;
-    let packages = manifest.resolve_engine_packages().map_err(|error| error.to_string())?;
-    build_builtin_manifest_for_packages(&packages).map_err(|error| error.to_string())
+/// Failure building the built-in component descriptor manifest for a project.
+#[derive(Debug)]
+pub enum ProjectComponentManifestError {
+    ProjectManifest(acacia_project::manifest::ManifestError),
+    Node(acacia_node::NodeError),
+}
+
+impl std::fmt::Display for ProjectComponentManifestError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::ProjectManifest(source) => write!(f, "{source}"),
+            Self::Node(source) => write!(f, "{source}"),
+        }
+    }
+}
+
+impl std::error::Error for ProjectComponentManifestError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::ProjectManifest(source) => Some(source),
+            Self::Node(source) => Some(source),
+        }
+    }
+}
+
+pub fn build_project_component_manifest(
+    project_root: &std::path::Path,
+) -> Result<DescriptorManifest, ProjectComponentManifestError> {
+    let manifest = acacia_project::manifest::ProjectManifest::load(project_root)
+        .map_err(ProjectComponentManifestError::ProjectManifest)?;
+    let packages = manifest
+        .resolve_engine_packages()
+        .map_err(ProjectComponentManifestError::ProjectManifest)?;
+    build_builtin_manifest_for_packages(&packages).map_err(ProjectComponentManifestError::Node)
 }
 
 pub fn component_package_id(component_name: &str) -> &'static str {

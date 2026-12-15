@@ -48,7 +48,13 @@ fn report_native_script_refresh_logs_not_built_and_refresh_errors() {
             plugin: "demo".to_string(),
         }),
     );
-    report_native_script_refresh(&mut session, Err("manifest unreadable".to_string()));
+    report_native_script_refresh(
+        &mut session,
+        Err(NativeRefreshError::ReadScriptManifest {
+            path: std::path::PathBuf::from("manifest.json"),
+            source: std::io::Error::other("manifest unreadable"),
+        }),
+    );
 
     let added = &session.snapshot().console_entries[baseline..];
     assert_eq!(added.len(), 2, "{added:?}");

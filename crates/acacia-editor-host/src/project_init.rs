@@ -5,7 +5,9 @@ use acacia_editor::{
     settings_fields::SettingsCategory,
     state::{ConsoleEntry, EditorState},
 };
-use acacia_editor_manifest::{NativeScriptManifestRefresh, build_builtin_manifest, build_project_component_manifest};
+use acacia_editor_manifest::{
+    NativeRefreshError, NativeScriptManifestRefresh, build_builtin_manifest, build_project_component_manifest,
+};
 use acacia_editor_protocol::startup::StartupProgress;
 use std::path::Path;
 
@@ -51,7 +53,10 @@ pub fn open_project_with_progress(
 /// Console the outcome of the pre-open manifest refresh. Only a hard failure is a
 /// warning: a project with no plugins, or with plugins nobody has built yet, is a
 /// normal state the play flow already prompts about.
-fn report_native_script_refresh(session: &mut EditorSession, refresh: Result<NativeScriptManifestRefresh, String>) {
+fn report_native_script_refresh(
+    session: &mut EditorSession,
+    refresh: Result<NativeScriptManifestRefresh, NativeRefreshError>,
+) {
     match refresh {
         Ok(NativeScriptManifestRefresh::NoPlugins)
         | Ok(NativeScriptManifestRefresh::NoScripts)
