@@ -1,4 +1,6 @@
 use super::*;
+use crate::NodeFile;
+use uuid::Uuid;
 
 const FORMER: &str = "Game.OldScript";
 const CURRENT: &str = "Game.Script";

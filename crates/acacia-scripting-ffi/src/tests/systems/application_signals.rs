@@ -41,12 +41,28 @@ fn a_signal_reaches_every_started_script_that_opted_in() {
     let first = world.spawn();
     let second = world.spawn();
     let bystander = world.spawn();
-    add_signal_script(&mut world, first, ScriptTypeId(90), 900, QUIT, true, true);
-    add_signal_script(&mut world, second, ScriptTypeId(91), 910, QUIT, true, true);
+    add_signal_script(
+        &mut world,
+        first,
+        ScriptTypeId::from_raw_unchecked(90),
+        900,
+        QUIT,
+        true,
+        true,
+    );
+    add_signal_script(
+        &mut world,
+        second,
+        ScriptTypeId::from_raw_unchecked(91),
+        910,
+        QUIT,
+        true,
+        true,
+    );
     add_signal_script(
         &mut world,
         bystander,
-        ScriptTypeId(92),
+        ScriptTypeId::from_raw_unchecked(92),
         920,
         CallbackMask::CB_UPDATE,
         true,
@@ -78,9 +94,33 @@ fn a_signal_skips_unstarted_and_disabled_scripts() {
     let live = world.spawn();
     let unstarted = world.spawn();
     let disabled = world.spawn();
-    add_signal_script(&mut world, live, ScriptTypeId(93), 930, GAINED, true, true);
-    add_signal_script(&mut world, unstarted, ScriptTypeId(94), 940, GAINED, false, true);
-    add_signal_script(&mut world, disabled, ScriptTypeId(95), 950, GAINED, true, false);
+    add_signal_script(
+        &mut world,
+        live,
+        ScriptTypeId::from_raw_unchecked(93),
+        930,
+        GAINED,
+        true,
+        true,
+    );
+    add_signal_script(
+        &mut world,
+        unstarted,
+        ScriptTypeId::from_raw_unchecked(94),
+        940,
+        GAINED,
+        false,
+        true,
+    );
+    add_signal_script(
+        &mut world,
+        disabled,
+        ScriptTypeId::from_raw_unchecked(95),
+        950,
+        GAINED,
+        true,
+        false,
+    );
 
     script_application_signal(&mut world, ScriptDispatchControl::ApplicationFocusGained, GAINED);
 
@@ -96,7 +136,15 @@ fn a_signal_with_no_recipient_makes_no_crossing() {
 
     let mut world = setup_world_with_dispatcher();
     let entity = world.spawn();
-    add_signal_script(&mut world, entity, ScriptTypeId(96), 960, LOST, true, true);
+    add_signal_script(
+        &mut world,
+        entity,
+        ScriptTypeId::from_raw_unchecked(96),
+        960,
+        LOST,
+        true,
+        true,
+    );
 
     script_application_signal(&mut world, ScriptDispatchControl::ApplicationQuit, QUIT);
 
@@ -119,7 +167,7 @@ fn app_with_signal_script(gc_handle: u64) -> App {
     add_signal_script(
         &mut app.world,
         entity,
-        ScriptTypeId(97),
+        ScriptTypeId::from_raw_unchecked(97),
         gc_handle,
         QUIT | GAINED | LOST,
         true,

@@ -129,7 +129,7 @@ fn test_world(registered_names: &[&str]) -> acacia_ecs::World {
     let mut script_types = ScriptTypeMap::new();
     for (index, name) in registered_names.iter().enumerate() {
         script_types.register(
-            ScriptTypeId(script_type_id_from_name(name)),
+            ScriptTypeId::from_raw_unchecked(script_type_id_from_name(name)),
             (*name).to_owned(),
             41 + index as u64,
             CallbackMask::NONE,
@@ -216,11 +216,10 @@ fn mixed_batch_attaches_registered_script_and_preserves_missing_factory() {
 
     assert_eq!((report.attempted, report.attached, report.failed), (2, 1, 1));
     assert_eq!(report.missing_scripts, 1);
-    assert!(
-        world
-            .resource::<ManagedScriptStore>()
-            .contains(entity, ScriptTypeId(script_type_id_from_name(TYPE_A)))
-    );
+    assert!(world.resource::<ManagedScriptStore>().contains(
+        entity,
+        ScriptTypeId::from_raw_unchecked(script_type_id_from_name(TYPE_A))
+    ));
     assert_eq!(pending_names(&world, entity), vec![TYPE_MISSING]);
     assert!(FREED_HANDLES.lock().unwrap().is_empty());
 }
@@ -249,11 +248,10 @@ fn quarantined_script_omission_is_recoverable_beside_a_registered_attach() {
     assert_eq!((report.attempted, report.attached, report.failed), (2, 1, 1));
     assert_eq!(report.missing_scripts, 1);
     assert!(report.failed_details[0].contains("no registered managed script factory"));
-    assert!(
-        world
-            .resource::<ManagedScriptStore>()
-            .contains(entity, ScriptTypeId(script_type_id_from_name(TYPE_A)))
-    );
+    assert!(world.resource::<ManagedScriptStore>().contains(
+        entity,
+        ScriptTypeId::from_raw_unchecked(script_type_id_from_name(TYPE_A))
+    ));
     assert_eq!(pending_names(&world, entity), vec![TYPE_QUARANTINED]);
 
     assert!(
@@ -284,11 +282,10 @@ fn registered_partial_response_rolls_back_then_pending_fields_retry() {
             .iter()
             .any(|detail| detail.contains("registered managed script omitted"))
     );
-    assert!(
-        !world
-            .resource::<ManagedScriptStore>()
-            .contains(entity, ScriptTypeId(script_type_id_from_name(TYPE_A)))
-    );
+    assert!(!world.resource::<ManagedScriptStore>().contains(
+        entity,
+        ScriptTypeId::from_raw_unchecked(script_type_id_from_name(TYPE_A))
+    ));
     assert_eq!(pending_names(&world, entity), vec![TYPE_A, TYPE_B]);
     assert_eq!(*FREED_HANDLES.lock().unwrap(), vec![1000]);
 
@@ -329,11 +326,10 @@ fn mixed_missing_and_registered_omission_rejects_the_whole_batch() {
             .iter()
             .any(|detail| detail.contains("registered managed script omitted"))
     );
-    assert!(
-        !world
-            .resource::<ManagedScriptStore>()
-            .contains(entity, ScriptTypeId(script_type_id_from_name(TYPE_A)))
-    );
+    assert!(!world.resource::<ManagedScriptStore>().contains(
+        entity,
+        ScriptTypeId::from_raw_unchecked(script_type_id_from_name(TYPE_A))
+    ));
     assert_eq!(pending_names(&world, entity), vec![TYPE_MISSING, TYPE_A, TYPE_B]);
     assert_eq!(*FREED_HANDLES.lock().unwrap(), vec![1000]);
 }

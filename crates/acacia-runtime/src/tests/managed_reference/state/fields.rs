@@ -121,7 +121,7 @@ fn managed_authored_fields_match_native_storage_and_reject_invalid_boundaries() 
         "production setup must consume pending authored fields"
     );
 
-    let type_id = ScriptTypeId(expected_layout.type_id);
+    let type_id = ScriptTypeId::from_raw_unchecked(expected_layout.type_id);
     assert_eq!(
         decode_managed_field_observation(&evidence_path),
         (AUTHORED_HEALTH, AUTHORED_SPEED.to_bits(), AUTHORED_LABEL.to_owned())
@@ -202,7 +202,7 @@ fn read_native_storage(
     );
     let label_bytes = &store
         .dynamic_fields(entity)
-        .and_then(|fields| fields.get(type_id.0, "Label"))
+        .and_then(|fields| fields.get(type_id.value(), "Label"))
         .expect("native Label dynamic storage")
         .bytes;
     assert!(label_bytes.len() >= 4);
@@ -420,12 +420,12 @@ fn registration_rows(world: &acacia_ecs::World) -> Vec<RegistrationRow> {
                 .active_info(*type_id)
                 .expect("registration-order type must be active");
             RegistrationRow {
-                type_id: type_id.0,
+                type_id: type_id.value(),
                 name: info.name.clone(),
                 layout_fingerprint: info.layout_fingerprint,
                 callback_mask: info.callback_mask.0,
                 execution_order: info.execution_order,
-                required_components: info.required_components.iter().map(|req| req.0).collect(),
+                required_components: info.required_components.iter().map(|req| req.value()).collect(),
                 lifecycle: CALLBACK_BITS
                     .into_iter()
                     .filter_map(|callback_bit| {
@@ -538,7 +538,7 @@ fn project_native_state(
             let mut dynamic = store
                 .dynamic_fields(entry_entity)
                 .into_iter()
-                .flat_map(|fields| fields.iter_script(script_type.0))
+                .flat_map(|fields| fields.iter_script(script_type.value()))
                 .map(|(name, value)| {
                     (
                         name.to_owned(),
@@ -552,7 +552,7 @@ fn project_native_state(
             StoreEntryProjection {
                 entity_index: entry_entity.index(),
                 entity_generation: entry_entity.generation(),
-                script_type_id: script_type.0,
+                script_type_id: script_type.value(),
                 gc_handle: entry.slot().gc_handle,
                 callback_mask: entry.slot().callback_mask,
                 enabled: acacia_scripting_core::managed_component::is_enabled(world, entry_entity, script_type),
@@ -579,7 +579,7 @@ fn project_native_state(
         .map(|(name, entry)| (name.to_owned(), entry.type_id, entry.layout_fingerprint))
         .collect::<Vec<_>>();
     field_map_rows.sort();
-    let target = field_map.get_by_id(target_type.0).expect("target field metadata");
+    let target = field_map.get_by_id(target_type.value()).expect("target field metadata");
     let mut reference_names = world
         .resource::<ScriptReferenceFieldRegistry>()
         .script_names()

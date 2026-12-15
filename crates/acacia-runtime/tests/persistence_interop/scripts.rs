@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 
 use acacia_ecs::{Entity, World, WorldAccess};
 use acacia_runtime::script_persistence_seam;
-use acacia_script_rs::tree::{self, TreeObject};
+use acacia_script_rs::acacia_tree::{self, TreeObject};
 use acacia_script_rs::{PersistenceError, PersistenceSeam, SaveMetadata, ScriptCtx, ScriptSeams};
 
 use crate::golden::{GoldenOptions, GoldenSave, golden_options, golden_save, shared_quest_name};
@@ -221,7 +221,7 @@ fn missing_options_are_stored_as_the_defaults_on_first_read() {
     in_script(&store.world, script_persistence_seam(), |ctx| {
         assert_eq!(ctx.options().get::<GoldenOptions>(), Ok(GoldenOptions::default()));
     });
-    let defaults = tree::write(&mut GoldenOptions::default()).expect("writes");
+    let defaults = acacia_tree::write(&mut GoldenOptions::default()).expect("writes");
     let stored = store.options().load_raw(GoldenOptions::TYPE_ID).expect("reads");
     assert_eq!(stored, Some(defaults));
 }
@@ -235,7 +235,7 @@ fn reset_stores_the_defaults() {
         assert_eq!(options.reset::<GoldenOptions>(), Ok(GoldenOptions::default()));
         assert_eq!(options.get::<GoldenOptions>(), Ok(GoldenOptions::default()));
     });
-    let defaults = tree::write(&mut GoldenOptions::default()).expect("writes");
+    let defaults = acacia_tree::write(&mut GoldenOptions::default()).expect("writes");
     let stored = store.options().load_raw(GoldenOptions::TYPE_ID).expect("reads");
     assert_eq!(stored, Some(defaults));
 }
@@ -274,7 +274,7 @@ fn reset_field_takes_the_stored_key_of_a_field_the_type_stores() {
 #[test]
 fn a_stored_options_key_the_type_does_not_have_fails_strict() {
     let store = Store::new(4);
-    let foreign = tree::write(&mut golden_save()).expect("writes");
+    let foreign = acacia_tree::write(&mut golden_save()).expect("writes");
     store
         .options()
         .save_raw(GoldenOptions::TYPE_ID, foreign)

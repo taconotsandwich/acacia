@@ -215,7 +215,7 @@ fn duplicate_data_type_is_specific_and_stages_nothing() {
     assert!(registry.is_empty());
     let message = error.to_string();
     assert!(message.contains("data types"), "{message}");
-    assert!(message.contains(&id.0.to_string()), "{message}");
+    assert!(message.contains(&id.value().to_string()), "{message}");
 }
 
 #[test]
@@ -259,5 +259,5 @@ fn assert_cross_kind_error(error: &RegistryError) {
     let message = error.to_string();
     assert!(message.contains("Rust script"), "{message}");
     assert!(message.contains("Rust data type"), "{message}");
-    assert!(message.contains(&id.0.to_string()), "{message}");
+    assert!(message.contains(&id.value().to_string()), "{message}");
 }

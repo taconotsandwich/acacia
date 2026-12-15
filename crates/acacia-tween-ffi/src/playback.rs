@@ -126,7 +126,7 @@ impl TweenStartFfi {
             }
             (1, Some((entity, to))) => TweenStart::Field {
                 entity,
-                component: acacia_core::ComponentTypeId(self.component as usize),
+                component: acacia_core::ComponentTypeId::from_raw_unchecked(self.component as usize),
                 byte_offset: self.byte_offset,
                 to,
             },

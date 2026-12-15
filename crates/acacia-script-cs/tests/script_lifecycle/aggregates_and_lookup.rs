@@ -51,7 +51,7 @@ fn managed_aggregate_lifecycle_survives_clone_save_and_fresh_instantiation() {
     let field_map = acacia_script_fields::field_map::load_named_field_map(&metadata_dir)
         .expect("paired field metadata emitted for the woven fixture must load");
     let field_entry = field_map
-        .get_by_id(type_id.0)
+        .get_by_id(type_id.value())
         .expect("real Weaver output must contain AggregateLifecycleScript")
         .clone();
     for name in [
@@ -112,7 +112,7 @@ fn managed_aggregate_lifecycle_survives_clone_save_and_fresh_instantiation() {
             // requires; the name is copied into the registry before return.
             let register_status = unsafe {
                 acacia_script_cs::ffi::script::acacia_script_register_type(
-                    acacia_script_cs::types::FfiScriptTypeId(type_id.0),
+                    acacia_script_cs::types::FfiScriptTypeId(type_id.value()),
                     fingerprint,
                     type_name.as_ptr(),
                     type_name.len() as i32,
@@ -125,7 +125,7 @@ fn managed_aggregate_lifecycle_survives_clone_save_and_fresh_instantiation() {
             assert_ne!(source_handle, 0);
             let attach_status = acacia_script_cs::ffi::script::acacia_script_attach(
                 acacia_script_cs::types::FfiEntity(entity_bits),
-                acacia_script_cs::types::FfiScriptTypeId(type_id.0),
+                acacia_script_cs::types::FfiScriptTypeId(type_id.value()),
                 acacia_script_cs::types::FfiGCHandle(source_handle),
             );
             assert_eq!(attach_status, acacia_script_cs::StatusCode::Ok);
@@ -223,7 +223,7 @@ fn managed_aggregate_lifecycle_survives_clone_save_and_fresh_instantiation() {
         assert_ne!(clone_handle, 0);
         let attach_status = acacia_script_cs::ffi::script::acacia_script_attach(
             acacia_script_cs::types::FfiEntity(clone_bits),
-            acacia_script_cs::types::FfiScriptTypeId(type_id.0),
+            acacia_script_cs::types::FfiScriptTypeId(type_id.value()),
             acacia_script_cs::types::FfiGCHandle(clone_handle),
         );
         assert_eq!(attach_status, acacia_script_cs::StatusCode::Ok);
@@ -254,7 +254,7 @@ fn managed_aggregate_lifecycle_survives_clone_save_and_fresh_instantiation() {
             for bits in [clone_bits, entity_bits] {
                 let detach_status = acacia_script_cs::ffi::script::acacia_script_detach(
                     acacia_script_cs::types::FfiEntity(bits),
-                    acacia_script_cs::types::FfiScriptTypeId(type_id.0),
+                    acacia_script_cs::types::FfiScriptTypeId(type_id.value()),
                 );
                 assert_eq!(detach_status, acacia_script_cs::StatusCode::Ok);
             }
@@ -281,7 +281,7 @@ fn managed_aggregate_lifecycle_survives_clone_save_and_fresh_instantiation() {
             // `acacia_script_register_type`.
             let register_status = unsafe {
                 acacia_script_cs::ffi::script::acacia_script_register_type(
-                    acacia_script_cs::types::FfiScriptTypeId(type_id.0),
+                    acacia_script_cs::types::FfiScriptTypeId(type_id.value()),
                     fingerprint,
                     type_name.as_ptr(),
                     type_name.len() as i32,
@@ -310,7 +310,7 @@ fn managed_aggregate_lifecycle_survives_clone_save_and_fresh_instantiation() {
             assert_ne!(loaded_handle, 0);
             let attach_status = acacia_script_cs::ffi::script::acacia_script_attach(
                 acacia_script_cs::types::FfiEntity(loaded_bits),
-                acacia_script_cs::types::FfiScriptTypeId(type_id.0),
+                acacia_script_cs::types::FfiScriptTypeId(type_id.value()),
                 acacia_script_cs::types::FfiGCHandle(loaded_handle),
             );
             assert_eq!(attach_status, acacia_script_cs::StatusCode::Ok);
@@ -333,7 +333,7 @@ fn managed_aggregate_lifecycle_survives_clone_save_and_fresh_instantiation() {
         acacia_script_cs::ffi::world_ptr::enter_world(&mut loaded_world, |_| {
             let detach_status = acacia_script_cs::ffi::script::acacia_script_detach(
                 acacia_script_cs::types::FfiEntity(loaded_bits),
-                acacia_script_cs::types::FfiScriptTypeId(type_id.0),
+                acacia_script_cs::types::FfiScriptTypeId(type_id.value()),
             );
             assert_eq!(detach_status, acacia_script_cs::StatusCode::Ok);
         })
@@ -408,8 +408,8 @@ fn end_to_end_component_lookup_is_unified_for_scripts_and_native_components() {
     assert_ne!(target_handle, 0);
     assert_ne!(probe_handle, 0);
 
-    let target_type = ScriptTypeId(120);
-    let probe_type = ScriptTypeId(121);
+    let target_type = ScriptTypeId::from_raw_unchecked(120);
+    let probe_type = ScriptTypeId::from_raw_unchecked(121);
     register_script_type(&mut world, target_type, "LookupTarget", CallbackMask::ALL);
     register_script_type(&mut world, probe_type, "LookupProbe", CallbackMask::ALL);
     world

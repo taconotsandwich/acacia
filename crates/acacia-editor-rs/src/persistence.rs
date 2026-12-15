@@ -6,7 +6,7 @@ use acacia_core::{PersistenceTypeSchema, SaveSlotInfo};
 #[cfg(feature = "plugin")]
 use acacia_core::{PersistenceError, SaveReadResult, SaveTask};
 #[cfg(feature = "plugin")]
-use acacia_script_rs::tree::TreeObject;
+use acacia_script_rs::acacia_tree::TreeObject;
 #[cfg(feature = "plugin")]
 use acacia_script_rs::{Options, PersistenceRegistry, SaveSystem};
 

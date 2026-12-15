@@ -516,9 +516,11 @@ fn destroy_all_consumes_session_after_shutdown_failure() {
     let failure = stop_and_destroy_all_standalone_sessions(std::time::Duration::from_secs(1))
         .expect_err("shutdown failure must be reported");
 
-    assert!(failure.contains("standalone session"), "{failure}");
+    assert!(failure.to_string().contains("standalone session"), "{failure}");
     assert!(
-        failure.contains("`fallible` returned an error: flush failed"),
+        failure
+            .to_string()
+            .contains("`fallible` returned an error: flush failed"),
         "{failure}"
     );
     assert!(STANDALONE_SESSIONS.with(|sessions| sessions.borrow().is_none()));
@@ -565,7 +567,7 @@ fn registered_managed_play_admission_counts_standalone_sessions() {
 
     let error = acacia_scripting_core::dispatch::begin_managed_play_session()
         .expect_err("registered admission must see the standalone session");
-    assert!(error.contains("1 standalone network session(s)"), "{error}");
+    assert!(error.to_string().contains("1 standalone network session(s)"), "{error}");
     assert!(!acacia_scripting_core::dispatch::managed_play_active());
 
     ACTIVE_STANDALONE_SESSION_COUNT.store(0, Ordering::SeqCst);

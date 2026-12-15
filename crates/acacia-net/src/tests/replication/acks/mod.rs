@@ -5,7 +5,7 @@ fn advance_ack_promotes_pending_to_baselines() {
     let mut state = ConnectionAckState::new();
     let e = Entity::new(0, 1);
     let later = Entity::new(1, 1);
-    let cid = ComponentTypeId(42);
+    let cid = ComponentTypeId::from_raw_unchecked(42);
     state.insert_pending(e, cid, 2, vec![4, 5, 6]);
     state.insert_pending(later, cid, 3, vec![7, 8, 9]);
 
@@ -24,7 +24,7 @@ fn connection_relevancy_prunes_only_the_tracked_connection() {
     let untracked = ConnectionId(2);
     let relevant = Entity::new(1, 1);
     let absent = Entity::new(2, 1);
-    let component = ComponentTypeId(42);
+    let component = ComponentTypeId::from_raw_unchecked(42);
     let mut acks = ReplicationAcks::new();
 
     for conn in [tracked, untracked] {
@@ -68,7 +68,7 @@ fn advance_ack_accepts_wraparound_ack() {
     state.last_acked_tick = u32::MAX - 5;
 
     let e = Entity::new(1, 1);
-    let cid = ComponentTypeId(7);
+    let cid = ComponentTypeId::from_raw_unchecked(7);
     state.insert_pending(e, cid, u32::MAX - 4, vec![0xaa; 4]);
     state.insert_pending(e, cid, 1, vec![0xbb; 4]);
 
@@ -85,7 +85,7 @@ fn advance_ack_accepts_wraparound_ack() {
 fn first_nonzero_ack_near_max_is_accepted() {
     let mut state = ConnectionAckState::new();
     let entity = Entity::new(1, 1);
-    let component = ComponentTypeId(7);
+    let component = ComponentTypeId::from_raw_unchecked(7);
     state.insert_pending(entity, component, u32::MAX - 2, vec![0xaa]);
 
     assert_eq!(state.advance_ack(u32::MAX - 1), u32::MAX - 1);
@@ -102,8 +102,8 @@ fn zero_ack_keeps_the_uninitialized_sentinel() {
 #[test]
 fn membership_prunes_baselines_and_pending_together() {
     let mut state = ConnectionAckState::new();
-    let retained = (Entity::new(1, 1), ComponentTypeId(7));
-    let removed = (Entity::new(2, 1), ComponentTypeId(7));
+    let retained = (Entity::new(1, 1), ComponentTypeId::from_raw_unchecked(7));
+    let removed = (Entity::new(2, 1), ComponentTypeId::from_raw_unchecked(7));
     state.initialize_membership([retained, removed]);
     state.baselines.insert(retained, vec![1].into());
     state.baselines.insert(removed, vec![2].into());
@@ -122,7 +122,7 @@ fn membership_prunes_baselines_and_pending_together() {
 
 #[test]
 fn dirty_admission_is_ordered_and_deduplicated() {
-    let component = ComponentTypeId(7);
+    let component = ComponentTypeId::from_raw_unchecked(7);
     let first = (Entity::new(1, 1), component);
     let second = (Entity::new(2, 1), component);
     let third = (Entity::new(3, 1), component);
@@ -141,7 +141,7 @@ fn dirty_admission_is_ordered_and_deduplicated() {
 #[test]
 fn available_pending_slots_tracks_the_admission_boundary() {
     let mut state = ConnectionAckState::new();
-    let component = ComponentTypeId(7);
+    let component = ComponentTypeId::from_raw_unchecked(7);
     assert_eq!(state.available_pending_slots(), MAX_PENDING_PER_CONN);
 
     for index in 0..MAX_PENDING_PER_CONN - 1 {
@@ -155,7 +155,7 @@ fn available_pending_slots_tracks_the_admission_boundary() {
 
 #[test]
 fn replacing_pending_history_preserves_other_keys_and_capacity() {
-    let component = ComponentTypeId(7);
+    let component = ComponentTypeId::from_raw_unchecked(7);
     let replaced = Entity::new(1, 1);
     let retained = Entity::new(2, 1);
     let mut state = ConnectionAckState::new();
@@ -175,8 +175,8 @@ fn replacing_pending_history_preserves_other_keys_and_capacity() {
 
 #[test]
 fn acknowledged_snapshot_stays_dirty_until_current_value_is_compared() {
-    let acknowledged = (Entity::new(1, 1), ComponentTypeId(7));
-    let unsent = (Entity::new(2, 1), ComponentTypeId(7));
+    let acknowledged = (Entity::new(1, 1), ComponentTypeId::from_raw_unchecked(7));
+    let unsent = (Entity::new(2, 1), ComponentTypeId::from_raw_unchecked(7));
     let mut state = ConnectionAckState::new();
     state.initialize_membership([acknowledged, unsent]);
     state.insert_pending(acknowledged.0, acknowledged.1, 4, vec![4]);
@@ -191,7 +191,7 @@ fn acknowledged_snapshot_stays_dirty_until_current_value_is_compared() {
 
 #[test]
 fn newer_unacknowledged_full_replaces_older_pending_snapshot() {
-    let key = (Entity::new(1, 1), ComponentTypeId(7));
+    let key = (Entity::new(1, 1), ComponentTypeId::from_raw_unchecked(7));
     let mut state = ConnectionAckState::new();
     state.initialize_membership([key]);
     state.insert_pending(key.0, key.1, 4, vec![4]);
@@ -212,7 +212,7 @@ fn newer_unacknowledged_full_replaces_older_pending_snapshot() {
 #[test]
 fn insert_pending_caps_at_max_per_conn() {
     let mut state = ConnectionAckState::new();
-    let cid = ComponentTypeId(42);
+    let cid = ComponentTypeId::from_raw_unchecked(42);
     // Fill the cap.
     for t in 1..=MAX_PENDING_PER_CONN as u32 {
         let inserted = state.insert_pending(Entity::new(t, 1), cid, t, vec![t as u8]);
@@ -232,7 +232,7 @@ fn insert_pending_caps_at_max_per_conn() {
 fn unacknowledged_full_history_stays_sendable_past_pending_cap() {
     let mut state = ConnectionAckState::new();
     let entity = Entity::new(0, 1);
-    let component = ComponentTypeId(42);
+    let component = ComponentTypeId::from_raw_unchecked(42);
     let key = (entity, component);
     state.initialize_membership([key]);
 
@@ -249,7 +249,7 @@ fn unacknowledged_full_history_stays_sendable_past_pending_cap() {
 #[test]
 fn pending_bytes_bound_257_large_snapshots_without_eviction() {
     let mut state = ConnectionAckState::new();
-    let component = ComponentTypeId(42);
+    let component = ComponentTypeId::from_raw_unchecked(42);
     let snapshot: Arc<[u8]> = vec![0x5a; 70 * 1024].into();
     state.configure_pending_limits(512, MAX_PENDING_BYTES_PER_CONN);
 
@@ -271,7 +271,7 @@ fn pending_bytes_bound_257_large_snapshots_without_eviction() {
 
 #[test]
 fn fair_dirty_admission_alternates_hot_and_cold_keys() {
-    let component = ComponentTypeId(42);
+    let component = ComponentTypeId::from_raw_unchecked(42);
     let cold_a = (Entity::new(1, 1), component);
     let cold_b = (Entity::new(2, 1), component);
     let hot_a = (Entity::new(3, 1), component);
@@ -287,7 +287,7 @@ fn fair_dirty_admission_alternates_hot_and_cold_keys() {
 fn cold_start_16384_keys_is_bounded_and_lossless() {
     const KEY_COUNT: usize = 16_384;
     const BATCH: usize = 256;
-    let component = ComponentTypeId(42);
+    let component = ComponentTypeId::from_raw_unchecked(42);
     let mut state = ConnectionAckState::new();
     state.initialize_membership((0..KEY_COUNT).map(|index| (Entity::new(index as u32, 1), component)));
 
@@ -310,7 +310,7 @@ fn cold_start_16384_keys_is_bounded_and_lossless() {
 
 #[test]
 fn dirty_during_flight_survives_until_ack_comparison() {
-    let key = (Entity::new(1, 1), ComponentTypeId(42));
+    let key = (Entity::new(1, 1), ComponentTypeId::from_raw_unchecked(42));
     let mut state = ConnectionAckState::new();
     state.initialize_membership([key]);
     state.take_dirty_keys(1);
@@ -327,7 +327,7 @@ fn dirty_during_flight_survives_until_ack_comparison() {
 
 #[test]
 fn changed_unacknowledged_full_snapshot_is_immediately_retryable() {
-    let key = (Entity::new(1, 1), ComponentTypeId(42));
+    let key = (Entity::new(1, 1), ComponentTypeId::from_raw_unchecked(42));
     let mut state = ConnectionAckState::new();
     state.initialize_membership([key]);
     state.take_dirty_keys(1);
@@ -341,7 +341,7 @@ fn changed_unacknowledged_full_snapshot_is_immediately_retryable() {
 
 #[test]
 fn acknowledgement_clears_only_the_heartbeat_it_covers() {
-    let key = (Entity::new(1, 1), ComponentTypeId(42));
+    let key = (Entity::new(1, 1), ComponentTypeId::from_raw_unchecked(42));
     let mut state = ConnectionAckState::new();
     state.insert_pending(key.0, key.1, 2, vec![2]);
     state.record_sent_message(Some(2));
@@ -366,12 +366,12 @@ fn cmp_tick_handles_wraparound() {
 fn forget_entity_prunes_every_entity_scoped_state() {
     let target = Entity::new(1, 1);
     let retained = Entity::new(2, 1);
-    let baseline_component = ComponentTypeId(1);
-    let pending_component = ComponentTypeId(2);
-    let cold_component = ComponentTypeId(3);
-    let hot_component = ComponentTypeId(4);
-    let in_flight_component = ComponentTypeId(5);
-    let oversized_component = ComponentTypeId(6);
+    let baseline_component = ComponentTypeId::from_raw_unchecked(1);
+    let pending_component = ComponentTypeId::from_raw_unchecked(2);
+    let cold_component = ComponentTypeId::from_raw_unchecked(3);
+    let hot_component = ComponentTypeId::from_raw_unchecked(4);
+    let in_flight_component = ComponentTypeId::from_raw_unchecked(5);
+    let oversized_component = ComponentTypeId::from_raw_unchecked(6);
 
     let target_baseline = (target, baseline_component);
     let retained_baseline = (retained, baseline_component);

@@ -23,18 +23,18 @@ pub fn build_request(name: &str, args: &Value) -> Result<EditorHostRequest, Stri
     let api = match name {
         "editor.list" => {
             serde_json::from_value::<ListArguments>(args.clone()).map_err(|error| error.to_string())?;
-            "agentic.list"
+            acacia_editor_protocol::routes::api::AGENTIC_LIST
         }
         "editor.run" => {
             serde_json::from_value::<RunArguments>(args.clone())
                 .map_err(|error| error.to_string())?
                 .calls()
                 .map_err(|error| error.to_string())?;
-            "agentic.run"
+            acacia_editor_protocol::routes::api::AGENTIC_RUN
         }
         "editor.observe" => {
             serde_json::from_value::<ObserveArguments>(args.clone()).map_err(|error| error.to_string())?;
-            "agentic.observe"
+            acacia_editor_protocol::routes::api::AGENTIC_OBSERVE
         }
         _ => return Err(format!("Unknown tool '{name}'")),
     };

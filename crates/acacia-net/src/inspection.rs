@@ -168,8 +168,8 @@ pub struct NetInspection {
 }
 
 /// Decode a [`NetInspection`] payload emitted on `"acacia.net"`.
-pub fn decode_net_inspection(payload: &[u8]) -> Result<NetInspection, String> {
-    typed_payload::decode(NET_INSPECTION_PAYLOAD, payload).map_err(|err| err.to_string())
+pub fn decode_net_inspection(payload: &[u8]) -> Result<NetInspection, acacia_binary::BinaryError> {
+    typed_payload::decode(NET_INSPECTION_PAYLOAD, payload)
 }
 
 /// [`InspectionProvider`] serving the `"acacia.net"` domain.
@@ -192,7 +192,7 @@ impl InspectionProvider for NetInspectionProvider {
             snapshot.has_session = true;
             snapshot.session_role = status.role.into();
             snapshot.session_state = status.state.into();
-            snapshot.generation = status.generation.0;
+            snapshot.generation = status.generation.value();
             snapshot.connected_peers = session.connections().len() as u64;
             snapshot.engine_events_dropped = session.engine_events_dropped();
             snapshot.stats = Some(session.stats().into());

@@ -122,13 +122,13 @@ impl core::fmt::Display for RegistryError {
                 f,
                 "two Rust scripts collide on script id {}: `{first}` and `{second}` \
                  hash to the same id",
-                id.0
+                id.value()
             ),
             Self::DuplicateDataType { id, first, second } => write!(
                 f,
                 "two Rust data types collide on script id {}: `{first}` and `{second}` \
                  hash to the same id",
-                id.0
+                id.value()
             ),
             Self::CrossKindCollision {
                 id,
@@ -138,7 +138,7 @@ impl core::fmt::Display for RegistryError {
                 f,
                 "Rust script `{script_name}` and Rust data type `{data_name}` collide: \
                  both claim script id {}",
-                id.0
+                id.value()
             ),
             Self::ForeignCollision {
                 id,
@@ -149,7 +149,7 @@ impl core::fmt::Display for RegistryError {
                 f,
                 "Rust script `{rust_name}` collides with {foreign_language} script \
                  `{foreign_name}`: both claim script id {}",
-                id.0
+                id.value()
             ),
             Self::ClaimedFormerName { script, former } => write!(
                 f,
@@ -157,10 +157,27 @@ impl core::fmt::Display for RegistryError {
                  script already has or claims"
             ),
             Self::NotRegistered { id } => {
-                write!(f, "no Rust script registered for script id {}", id.0)
+                write!(f, "no Rust script registered for script id {}", id.value())
             }
         }
     }
 }
 
 impl core::error::Error for RegistryError {}
+
+/// Error returned when projecting authored node-reference metadata into a
+/// [`acacia_script_fields::ScriptReferenceFieldRegistry`].
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ScriptReferenceFieldError {
+    DuplicateScript { script: String, detail: String },
+}
+
+impl core::fmt::Display for ScriptReferenceFieldError {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        match self {
+            Self::DuplicateScript { detail, .. } => f.write_str(detail),
+        }
+    }
+}
+
+impl core::error::Error for ScriptReferenceFieldError {}

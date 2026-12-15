@@ -86,7 +86,8 @@ extern "C" fn attach_batch_awake(_gc_handle: u64, entity_bits: u64) {
 
     let collected = acacia_script_cs::ffi::access::write_world(|world| {
         let entity = acacia_core::Entity::from(acacia_scripting_core::FfiEntity(entity_bits));
-        let script_type = acacia_scripting_core::ScriptTypeId(script_type_id_from_name(ATTACH_BATCH_SCRIPT_A));
+        let script_type =
+            acacia_scripting_core::ScriptTypeId::from_raw_unchecked(script_type_id_from_name(ATTACH_BATCH_SCRIPT_A));
         world
             .resource_mut::<acacia_scripting_core::ManagedScriptStore>()
             .fixed_fields_mut(entity, script_type)
@@ -218,8 +219,10 @@ fn setup_attach_batch_reference_world() -> (acacia_ecs::World, acacia_core::Enti
     ATTACH_BATCH_REJECT_COLLECTION.store(false, Ordering::SeqCst);
     ATTACH_BATCH_COLLECTED.lock().unwrap().clear();
 
-    let script_a = acacia_scripting_core::ScriptTypeId(script_type_id_from_name(ATTACH_BATCH_SCRIPT_A));
-    let script_b = acacia_scripting_core::ScriptTypeId(script_type_id_from_name(ATTACH_BATCH_SCRIPT_B));
+    let script_a =
+        acacia_scripting_core::ScriptTypeId::from_raw_unchecked(script_type_id_from_name(ATTACH_BATCH_SCRIPT_A));
+    let script_b =
+        acacia_scripting_core::ScriptTypeId::from_raw_unchecked(script_type_id_from_name(ATTACH_BATCH_SCRIPT_B));
     let mut world = acacia_ecs::World::new();
     world.insert_resource(acacia_scripting_core::dispatch::ManagedPlayDispatcher {
         enter: attach_batch_enter,
@@ -235,8 +238,8 @@ fn setup_attach_batch_reference_world() -> (acacia_ecs::World, acacia_core::Enti
     world.insert_resource(acacia_scripting_core::script_packet::ScriptStorageEpoch::default());
     world.insert_resource(acacia_scripting_core::managed_dispatch::ManagedDispatchState::default());
     world.insert_resource(acacia_scripting_core::ManagedScriptStore::new());
-    let script_a_blob = attach_batch_field_blob(script_a.0);
-    let script_b_blob = attach_batch_field_blob(script_b.0);
+    let script_a_blob = attach_batch_field_blob(script_a.value());
+    let script_b_blob = attach_batch_field_blob(script_b.value());
     let mut script_types = acacia_scripting_core::ScriptTypeMap::new();
     script_types.register(
         script_a,
@@ -275,14 +278,14 @@ fn setup_attach_batch_reference_world() -> (acacia_ecs::World, acacia_core::Enti
     let bindings = vec![
         acacia_script_fields::field_map::ReferenceBinding {
             owner_kind: acacia_script_fields::field_map::SerializedTypeOwnerKind::Script,
-            owner_type_id: script_a.0,
+            owner_type_id: script_a.value(),
             field_name: "Root".to_owned(),
             role: acacia_script_fields::field_map::ReferenceFieldRole::Fixed,
             contract_id: acacia_script_fields::field_map::ReferenceContractId(0),
         },
         acacia_script_fields::field_map::ReferenceBinding {
             owner_kind: acacia_script_fields::field_map::SerializedTypeOwnerKind::Script,
-            owner_type_id: script_b.0,
+            owner_type_id: script_b.value(),
             field_name: "Root".to_owned(),
             role: acacia_script_fields::field_map::ReferenceFieldRole::Fixed,
             contract_id: acacia_script_fields::field_map::ReferenceContractId(0),
@@ -310,8 +313,8 @@ fn setup_attach_batch_reference_world() -> (acacia_ecs::World, acacia_core::Enti
         )
         .expect("seal attach-batch reference metadata"),
     );
-    field_map.register_name(ATTACH_BATCH_SCRIPT_A.to_owned(), script_a.0);
-    field_map.register_name(ATTACH_BATCH_SCRIPT_B.to_owned(), script_b.0);
+    field_map.register_name(ATTACH_BATCH_SCRIPT_A.to_owned(), script_a.value());
+    field_map.register_name(ATTACH_BATCH_SCRIPT_B.to_owned(), script_b.value());
     let schema = field_map.reference_schema();
     world.insert_resource(field_map);
 

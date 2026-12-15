@@ -9,7 +9,7 @@ const LAYOUT_FINGERPRINT: u64 = 0x8ee7_c751_4d9b_fa62;
 fn register(map: &mut ScriptTypeMap, script_type_id: ScriptTypeId, mask: CallbackMask) {
     map.register(
         script_type_id,
-        format!("RevisionScript{}", script_type_id.0),
+        format!("RevisionScript{}", script_type_id.value()),
         LAYOUT_FINGERPRINT,
         mask,
     );
@@ -62,7 +62,7 @@ fn world_with_script(
 
 #[test]
 fn ensure_repairs_unpaired_insert_and_remove() {
-    let script_type_id = ScriptTypeId(1);
+    let script_type_id = ScriptTypeId::from_raw_unchecked(1);
     let mask = CallbackMask(CallbackMask::CB_UPDATE);
     let mut world = empty_world(script_type_id, mask);
     let entity = world.spawn();
@@ -101,7 +101,7 @@ fn ensure_repairs_unpaired_insert_and_remove() {
 
 #[test]
 fn ensure_repairs_unpaired_attachment_replacement() {
-    let script_type_id = ScriptTypeId(2);
+    let script_type_id = ScriptTypeId::from_raw_unchecked(2);
     let mask = CallbackMask(CallbackMask::CB_UPDATE);
     let (mut world, entity, original_identity) = world_with_script(script_type_id, mask, 21, true);
     let rebuilds = world.resource::<ScriptDispatchIndex>().rebuild_count();
@@ -123,7 +123,7 @@ fn ensure_repairs_unpaired_attachment_replacement() {
 
 #[test]
 fn ensure_refreshes_unpaired_enabled_and_started_state_without_rebuild() {
-    let script_type_id = ScriptTypeId(3);
+    let script_type_id = ScriptTypeId::from_raw_unchecked(3);
     let mask = CallbackMask(CallbackMask::CB_START);
     let (mut world, entity, identity) = world_with_script(script_type_id, mask, 31, false);
     let rebuilds = world.resource::<ScriptDispatchIndex>().rebuild_count();
@@ -153,7 +153,7 @@ fn ensure_refreshes_unpaired_enabled_and_started_state_without_rebuild() {
 
 #[test]
 fn replacement_store_with_equal_local_counters_forces_rebuild() {
-    let script_type_id = ScriptTypeId(4);
+    let script_type_id = ScriptTypeId::from_raw_unchecked(4);
     let mask = CallbackMask(CallbackMask::CB_UPDATE);
     let (mut world, entity, _) = world_with_script(script_type_id, mask, 41, true);
     let original_revisions = world.resource::<ManagedScriptStore>().revisions();
@@ -185,7 +185,7 @@ fn replacement_store_with_equal_local_counters_forces_rebuild() {
 
 #[test]
 fn missed_mutation_cannot_be_hidden_by_later_paired_mutation() {
-    let script_type_id = ScriptTypeId(5);
+    let script_type_id = ScriptTypeId::from_raw_unchecked(5);
     let mask = CallbackMask(CallbackMask::CB_UPDATE);
     let mut world = empty_world(script_type_id, mask);
     let missed = world.spawn();
@@ -228,7 +228,7 @@ fn missed_mutation_cannot_be_hidden_by_later_paired_mutation() {
 
 #[test]
 fn paired_hot_mutations_acknowledge_exact_revisions_without_rebuild() {
-    let script_type_id = ScriptTypeId(6);
+    let script_type_id = ScriptTypeId::from_raw_unchecked(6);
     let mask = CallbackMask(CallbackMask::CB_START | CallbackMask::CB_UPDATE);
     let mut world = empty_world(script_type_id, mask);
     let entity = world.spawn();
@@ -288,7 +288,7 @@ fn paired_hot_mutations_acknowledge_exact_revisions_without_rebuild() {
 
 #[test]
 fn no_op_state_mutations_and_repeated_ensure_are_steady() {
-    let script_type_id = ScriptTypeId(7);
+    let script_type_id = ScriptTypeId::from_raw_unchecked(7);
     let mask = CallbackMask(CallbackMask::CB_UPDATE);
     let (mut world, entity, identity) = world_with_script(script_type_id, mask, 71, true);
     let revisions = world.resource::<ManagedScriptStore>().revisions();
@@ -318,7 +318,7 @@ fn no_op_state_mutations_and_repeated_ensure_are_steady() {
 
 #[test]
 fn cloned_destination_replacement_drops_stale_live_dispatch_entry() {
-    let script_type_id = ScriptTypeId(8);
+    let script_type_id = ScriptTypeId::from_raw_unchecked(8);
     let mask = CallbackMask(CallbackMask::CB_UPDATE);
     let mut world = empty_world(script_type_id, mask);
     let source = world.spawn();
@@ -359,7 +359,7 @@ fn cloned_destination_replacement_drops_stale_live_dispatch_entry() {
 
 #[test]
 fn an_index_built_before_any_store_adopts_the_first_paired_attachment() {
-    let script_type_id = ScriptTypeId(9);
+    let script_type_id = ScriptTypeId::from_raw_unchecked(9);
     let mask = CallbackMask(CallbackMask::CB_UPDATE);
     let mut world = World::new();
     world.register_component::<Disabled>("Disabled");

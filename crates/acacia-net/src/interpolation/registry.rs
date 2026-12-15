@@ -26,7 +26,50 @@ use std::sync::Arc;
 
 use acacia_core::{Entity, Resource};
 
+use crate::core::codec::ReplicationCodecError;
 use crate::replication::wire::ReplicatedTypeId;
+
+/// Error returned when ingesting a snapshot into an interpolation buffer.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum InterpolationIngestError {
+    Decode {
+        type_name: &'static str,
+        source: ReplicationCodecError,
+    },
+    MissingSnapshotBuffer {
+        type_name: &'static str,
+    },
+    MissingComponent {
+        type_name: &'static str,
+        entity: Entity,
+    },
+}
+
+impl std::fmt::Display for InterpolationIngestError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Decode { type_name, source } => write!(f, "interpolation ingest_full({type_name}): {source}"),
+            Self::MissingSnapshotBuffer { type_name } => {
+                write!(f, "interpolation ingest({type_name}): SnapshotBuffer not installed")
+            }
+            Self::MissingComponent { type_name, entity } => {
+                write!(
+                    f,
+                    "interpolation ingest_current({type_name}): {entity:?} has no component"
+                )
+            }
+        }
+    }
+}
+
+impl std::error::Error for InterpolationIngestError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Decode { source, .. } => Some(source),
+            Self::MissingSnapshotBuffer { .. } | Self::MissingComponent { .. } => None,
+        }
+    }
+}
 
 /// Decode an inbound `full == true` postcard payload and push it into
 /// the per-type [`SnapshotBuffer<T>`](crate::interpolation::SnapshotBuffer)
@@ -36,11 +79,13 @@ use crate::replication::wire::ReplicatedTypeId;
 /// `world` must contain a `Res<SnapshotBuffer<T>>` matching the type
 /// the closure was built for. The plugin builder enforces this by
 /// inserting the resource at the same time it registers the closure.
-pub type IngestFullFn = Arc<dyn Fn(&mut acacia_ecs::World, Entity, u32, &[u8]) -> Result<(), String> + Send + Sync>;
+pub type IngestFullFn =
+    Arc<dyn Fn(&mut acacia_ecs::World, Entity, u32, &[u8]) -> Result<(), InterpolationIngestError> + Send + Sync>;
 
 /// Read the current component value after replication has applied a delta and
 /// push it into the per-type snapshot buffer.
-pub type IngestCurrentFn = Arc<dyn Fn(&mut acacia_ecs::World, Entity, u32) -> Result<(), String> + Send + Sync>;
+pub type IngestCurrentFn =
+    Arc<dyn Fn(&mut acacia_ecs::World, Entity, u32) -> Result<(), InterpolationIngestError> + Send + Sync>;
 
 /// Iterate every entity in this type's [`SnapshotBuffer<T>`], sample
 /// the smoothed value at `(render_tick, extrapolation_cap)`, and

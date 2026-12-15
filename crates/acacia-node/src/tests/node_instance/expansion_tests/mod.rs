@@ -1,5 +1,7 @@
 #[cfg(feature = "dimension-2d")]
 use crate::{NODE_FILE_FORMAT as NODE_FORMAT, node_instance::OVERRIDE_SCHEMA};
+use crate::{NodeError, NodeFile};
+use uuid::Uuid;
 
 use acacia_core::__private::collections::{HashMap, HashSet};
 

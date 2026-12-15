@@ -260,7 +260,7 @@ fn managed_two_frame_self_destroy_lifecycle_fires_exact_sequence_and_tears_down(
         let field_map = app
             .world
             .resource::<acacia_script_fields::field_map::FieldMapResource>();
-        acacia_scripting_core::script_host::ScriptTypeId(
+        acacia_scripting_core::script_host::ScriptTypeId::from_raw_unchecked(
             field_map
                 .get_by_name(SCRIPT_NAME)
                 .expect("SelfDestroyLifecycleScript metadata")

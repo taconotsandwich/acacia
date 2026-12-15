@@ -37,7 +37,8 @@ fn attach_batch_defers_awake_collection_until_all_script_roots_are_attached() {
     }
     assert_eq!(ATTACH_BATCH_COLLECTED.lock().unwrap().as_slice(), [3, 4]);
 
-    let script_b = acacia_scripting_core::ScriptTypeId(script_type_id_from_name(ATTACH_BATCH_SCRIPT_B));
+    let script_b =
+        acacia_scripting_core::ScriptTypeId::from_raw_unchecked(script_type_id_from_name(ATTACH_BATCH_SCRIPT_B));
     world
         .resource_mut::<acacia_scripting_core::ManagedScriptStore>()
         .fixed_fields_mut(entity, script_b)

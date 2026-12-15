@@ -20,11 +20,11 @@ fn setup_byte_world() -> (World, FfiComponentTypeId) {
     world
         .component_registry_mut()
         .register_by_id(type_id, Layout::new::<u32>(), None, None, "FfiDynamic");
-    (world, FfiComponentTypeId(type_id.0))
+    (world, FfiComponentTypeId(type_id.value()))
 }
 
 fn local_transform_type_id() -> FfiComponentTypeId {
-    FfiComponentTypeId(acacia_core::ComponentTypeId::of::<Transform3D>().0)
+    FfiComponentTypeId(acacia_core::ComponentTypeId::of::<Transform3D>().value())
 }
 
 fn identity_transform() -> FfiTransform3D {

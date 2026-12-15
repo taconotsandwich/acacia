@@ -9,7 +9,7 @@ use acacia_binary::{Table, Value};
 use acacia_core::{Asset, AssetRef};
 use acacia_script_manifest::{FieldContainer, FieldKind};
 use acacia_script_rs::__private::{AuthoredScriptFields, DATA_RECORD_BUILDERS, DeserializeFields};
-use acacia_script_rs::tree::{self, TreeObject};
+use acacia_script_rs::acacia_tree::{self, TreeObject};
 use acacia_script_rs::{DataRecord, NativeDataRegistry, ScriptTypeId, data};
 
 use super::derived;
@@ -187,7 +187,7 @@ fn every_registered_data_type_names_its_assets_by_its_simple_name() {
         } else {
             panic!("registered data type `{name}` has no Asset::TYPE_NAME pin");
         };
-        assert_eq!(asset_type_name, tree::simple_name(name));
+        assert_eq!(asset_type_name, acacia_tree::simple_name(name));
         assert_eq!(entry.type_id(), ScriptTypeId::from_name(name));
     }
 
@@ -200,7 +200,7 @@ fn every_registered_data_type_names_its_assets_by_its_simple_name() {
 /// Strict, a left-out key keeps the default, and a former key still lands.
 #[test]
 fn a_named_data_type_reads_its_payload_with_the_managed_rules() {
-    let sword: Sword = tree::read_data_asset(&Table::from([
+    let sword: Sword = acacia_tree::read_data_asset(&Table::from([
         ("damage".to_owned(), Value::Float(30.5)),
         ("label".to_owned(), Value::String("old blade".to_owned())),
     ]))
@@ -213,10 +213,11 @@ fn a_named_data_type_reads_its_payload_with_the_managed_rules() {
         }
     );
 
-    let kept: Sword = tree::read_data_asset(&Table::new()).unwrap();
+    let kept: Sword = acacia_tree::read_data_asset(&Table::new()).unwrap();
     assert_eq!(kept, Sword::default());
 
-    let error = tree::read_data_asset::<Sword>(&Table::from([("bogus".to_owned(), Value::Integer(1))])).unwrap_err();
+    let error =
+        acacia_tree::read_data_asset::<Sword>(&Table::from([("bogus".to_owned(), Value::Integer(1))])).unwrap_err();
     assert!(error.to_string().contains("bogus"), "{error}");
 }
 

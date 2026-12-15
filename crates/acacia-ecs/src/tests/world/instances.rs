@@ -77,7 +77,40 @@ fn statically_registered_components_reject_byte_reads() {
         Ok(_) => panic!("typed component byte read must fail"),
         Err(error) => error,
     };
-    assert_eq!(error, "component 'Collider' is not byte-accessible");
+    assert_eq!(error, InstanceLookupError::NotByteAccessible { name: "Collider" });
+    assert_eq!(error.to_string(), "component 'Collider' is not byte-accessible");
+}
+
+#[test]
+fn get_instance_by_id_reports_structured_errors() {
+    let mut world = World::new();
+    let unregistered = ComponentTypeId::next_dynamic();
+    let id = ComponentTypeId::next_dynamic();
+    world
+        .component_registry_mut()
+        .register_by_id(id, core::alloc::Layout::new::<u32>(), None, None, "Charge");
+    let entity = world.spawn();
+
+    assert!(matches!(
+        world.get_instance_by_id(entity, unregistered, 0),
+        Err(InstanceLookupError::NotRegistered)
+    ));
+    assert!(matches!(
+        world.get_instance_by_id(entity, id, 0),
+        Err(InstanceLookupError::NotFound)
+    ));
+
+    world.add_instance_by_id(entity, id, &10u32.to_ne_bytes()).unwrap();
+    assert!(matches!(
+        world.get_instance_by_id(entity, id, 1),
+        Err(InstanceLookupError::IndexOutOfRange)
+    ));
+
+    world.despawn(entity);
+    assert!(matches!(
+        world.get_instance_by_id(entity, id, 0),
+        Err(InstanceLookupError::EntityDead)
+    ));
 }
 
 #[test]
@@ -86,7 +119,7 @@ fn add_instance_by_id_rejects_a_typed_id() {
     let entity = world.spawn();
     assert_eq!(
         world.add_instance_by_id(entity, ComponentTypeId::of::<Collider>(), &5.0f32.to_ne_bytes(),),
-        Err("component is not byte accessible")
+        Err(DynamicComponentError::NotByteAccessible)
     );
     assert!(world.get_component::<Collider>(entity).is_none());
 }

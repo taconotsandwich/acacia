@@ -15,7 +15,7 @@ use super::{FFI_ERROR_I32, asset_op, asset_op_mut, asset_sentinel, asset_status,
 /// asks for it by its catalog id. A `MaterialAsset` stands for the material
 /// concept, which several concrete engine types implement, so it has no id of
 /// its own and is matched against each of them instead.
-const MATERIAL_REQUEST: &str = "Material";
+pub const MATERIAL_REQUEST_TYPE_NAME: &str = "Material";
 
 type MaterialRequestMatcher = fn(&str) -> bool;
 
@@ -27,77 +27,33 @@ pub fn register_material_request_matcher<Owner: 'static>(matcher: MaterialReques
     MATERIAL_REQUEST_MATCHERS.register::<Owner>(matcher);
 }
 
-/// Every asset type the managed side may ask for, by catalog id.
-///
-/// Ungated on purpose: a request is recognised in every build, whether or not
-/// the package that could satisfy it is compiled in. The managed engine tests
-/// ask for every id `Assets` registers a wrapper under, so a wrapper whose id
-/// is missing here fails them.
-const REQUESTED_TYPE_NAMES: &[&str] = &[
-    "acacia.loader.bytes",
-    "acacia.loader.text",
-    "acacia.uitext.font",
-    "acacia.node.nodeasset",
-    "acacia.mesh.mesh",
-    "acacia.light3d.lightmapdata",
-    "acacia.light3d.probevolumedata",
-    "acacia.light3d.reflectionprobedata",
-    "acacia.image.texture",
-    MATERIAL_REQUEST,
-    "acacia.shader.shader",
-    "acacia.audio.audioclip",
-    "acacia.audio.audioevent",
-    "acacia.audio.audiosnapshot",
-    "acacia.audio.audiosurfacematerial",
-    "acacia.audio.sourcegraph",
-    "acacia.audio.audiolanguagevariants",
-    "acacia.video.videoclip",
-    "acacia.animation3d.animationclip3d",
-    "acacia.animation3d.montage",
-    "acacia.animation3d.morphtargetdata",
-    "acacia.render2d.textureatlas",
-    "acacia.render2d.sprite",
-    "acacia.animation2d.spriteanimationclip",
-    "acacia.material.diffusionprofile",
-    "acacia.zone.zoneprofile",
-    "acacia.graphview.graphview",
-    "acacia.uicore.cascadingstylesheets",
-    "acacia.uicore.compileduidocument",
-    "acacia.animation3d.animationgraph",
-    "acacia.animation3d.skeleton",
-    "acacia.animation3d.bonemask",
-    "acacia.animation3d.mirrormapping",
-    "acacia.animation3d.motiondatabase",
-    "acacia.animation3d.parameterlayout",
-    "acacia.animation3d.skin",
-    "acacia.animation3d.retargetmap",
-    "acacia.terrain.shapeprofile",
-    "acacia.terrain.terraindata",
-    "acacia.terrain.tiledata",
-    "acacia.tilemap.animationclip",
-    "acacia.tilemap.tiledata",
-    "acacia.tilemap.tileset",
-    "acacia.tilemap.tileset3d",
-    "acacia.tilemap.tiledata3d",
-    "acacia.vfx.particleeffect",
+/// Core asset types owned by `acacia-core` that managed code may ask for in
+/// every build. Optional packages register their own catalog ids through
+/// [`acacia_scripting_core::requested_assets::register`].
+const CORE_REQUESTED_TYPE_NAMES: &[&str] = &[
+    <acacia_loader::Bytes as acacia_core::Asset>::TYPE_NAME,
+    <acacia_loader::Text as acacia_core::Asset>::TYPE_NAME,
+    <acacia_node::NodeAsset as acacia_core::Asset>::TYPE_NAME,
+    <acacia_zone::ZoneProfile as acacia_core::Asset>::TYPE_NAME,
 ];
 
 /// Whether the managed side is allowed to ask for this type name at all.
 pub(super) fn is_known_requested_type(requested_type: &str) -> bool {
-    REQUESTED_TYPE_NAMES.contains(&requested_type)
+    CORE_REQUESTED_TYPE_NAMES.contains(&requested_type)
+        || acacia_scripting_core::requested_assets::is_known(requested_type)
 }
 
 /// Whether a catalog type name satisfies a requested type name.
 ///
 /// Managed sends the engine's own catalog ids, so a request is answered by
-/// plain equality. `MATERIAL_REQUEST` is the single exception, for the reason
-/// given on that constant.
+/// plain equality. `MATERIAL_REQUEST_TYPE_NAME` is the single exception, for
+/// the reason given on that constant.
 ///
 /// A request this build cannot satisfy - an unrecognised name, or a material
 /// request without a registered package matcher - answers `false` rather than
 /// raising an error.
 pub(super) fn catalog_type_matches_request(catalog_type: &str, requested_type: &str) -> bool {
-    if requested_type == MATERIAL_REQUEST {
+    if requested_type == MATERIAL_REQUEST_TYPE_NAME {
         return material_request_matches(catalog_type);
     }
     is_known_requested_type(requested_type) && catalog_type == requested_type

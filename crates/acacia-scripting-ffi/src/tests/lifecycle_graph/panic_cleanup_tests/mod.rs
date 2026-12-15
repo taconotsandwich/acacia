@@ -21,7 +21,7 @@ use {
 
 use super::reconcile_managed_lifecycle_graph;
 
-const TYPE_ID: ScriptTypeId = ScriptTypeId(0xace5);
+const TYPE_ID: ScriptTypeId = ScriptTypeId::from_raw_unchecked(0xace5);
 static ENQUEUE_ONCE: AtomicBool = AtomicBool::new(false);
 static CALLBACK_FAILED: AtomicBool = AtomicBool::new(false);
 static TARGET_BITS: AtomicU64 = AtomicU64::new(0);

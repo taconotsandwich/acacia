@@ -30,7 +30,8 @@ mod session;
 #[cfg(feature = "script-replication")]
 fn managed_play_start_admission() -> Result<acacia_scripting_core::dispatch::ManagedPlayServiceStartAdmission, NetError>
 {
-    acacia_scripting_core::dispatch::enter_managed_play_service_start().map_err(NetError::Transport)
+    acacia_scripting_core::dispatch::enter_managed_play_service_start()
+        .map_err(|error| NetError::Transport(error.to_string()))
 }
 
 #[cfg(not(feature = "script-replication"))]
@@ -92,7 +93,23 @@ pub enum SessionState {
 
 /// Monotonically increasing identity for one start/stop lifetime.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
-pub struct SessionGeneration(pub u64);
+pub struct SessionGeneration(u64);
+
+impl SessionGeneration {
+    /// The initial generation before any session has started.
+    pub const INITIAL: Self = Self(0);
+
+    /// Return the raw monotonic counter value.
+    pub const fn value(self) -> u64 {
+        self.0
+    }
+
+    /// Advance to the next non-zero session generation.
+    pub(crate) const fn next(self) -> Self {
+        let next = self.0.wrapping_add(1);
+        Self(if next == 0 { 1 } else { next })
+    }
+}
 
 /// Cheap snapshot of the session lifecycle.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -276,7 +293,7 @@ fn encode_raw_frame(type_id: MessageTypeId, channel: ChannelKind, payload: &[u8]
     let mut frame = BytesMut::with_capacity(frame_bytes);
     frame.put_u8(0); // flags: raw bytes are never compressed in this path
     frame.put_u8(channel.as_u8());
-    frame.put_u64(type_id.raw());
+    frame.put_u64(type_id.value());
     frame.put_u32(payload.len() as u32);
     frame.extend_from_slice(payload);
     Ok(frame.freeze())

@@ -4,8 +4,8 @@
 
 use super::types::TreeDamage;
 use crate::support::tree_fixture;
+use acacia_script_rs::acacia_tree::{self, LoadMode, Table, Value};
 use acacia_script_rs::serializable;
-use acacia_script_rs::tree::{self, LoadMode, Table, Value};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
@@ -104,20 +104,20 @@ fn sample() -> BridgedCollections {
 #[test]
 fn serde_fields_write_the_csharp_fixture() {
     let bytes = tree_fixture("collections.aval");
-    assert_eq!(tree::write(&mut sample()).expect("writes"), bytes);
+    assert_eq!(acacia_tree::write(&mut sample()).expect("writes"), bytes);
 }
 
 #[test]
 fn serde_fields_read_back_to_the_same_value_and_bytes() {
     let bytes = tree_fixture("collections.aval");
-    let mut read: BridgedCollections = tree::read(&bytes, LoadMode::Strict).expect("reads");
+    let mut read: BridgedCollections = acacia_tree::read(&bytes, LoadMode::Strict).expect("reads");
     assert_eq!(read, sample());
-    assert_eq!(tree::write(&mut read).expect("rewrites"), bytes);
+    assert_eq!(acacia_tree::write(&mut read).expect("rewrites"), bytes);
 }
 
 #[test]
 fn an_unknown_key_in_a_serde_field_fails_strict_with_its_path() {
-    let mut table = tree::write_table(&mut sample()).expect("writes");
+    let mut table = acacia_tree::write_table(&mut sample()).expect("writes");
     let Some(Value::Table(stats)) = table.get_mut("stats") else {
         panic!("stats is a table");
     };
@@ -126,10 +126,10 @@ fn an_unknown_key_in_a_serde_field_fails_strict_with_its_path() {
     };
     boss.insert(text("armor"), Value::Integer(3));
     let mut read = BridgedCollections::default();
-    let error = tree::read_table_into(&table, &mut read, LoadMode::Strict).expect_err("strict");
+    let error = acacia_tree::read_table_into(&table, &mut read, LoadMode::Strict).expect_err("strict");
     assert_eq!(error.path(), "stats[\"boss\"].armor");
     let mut lenient = BridgedCollections::default();
-    tree::read_table_into(&table, &mut lenient, LoadMode::Lenient).expect("lenient");
+    acacia_tree::read_table_into(&table, &mut lenient, LoadMode::Lenient).expect("lenient");
     assert_eq!(lenient.stats["boss"].health, 900);
 }
 
@@ -138,7 +138,7 @@ fn a_missing_serde_field_keeps_its_value() {
     let mut read = sample();
     read.scores.clear();
     let stored = Table::from([(text("scores"), Value::Array(vec![Value::Integer(8)]))]);
-    tree::read_table_into(&stored, &mut read, LoadMode::Strict).expect("reads");
+    acacia_tree::read_table_into(&stored, &mut read, LoadMode::Strict).expect("reads");
     assert_eq!(read.scores, [8]);
     assert_eq!(read.stats["boss"].health, 900);
 }

@@ -209,7 +209,7 @@ scale = [1.0, 1.0, 1.0]
         // before returning.
         let register_status = unsafe {
             acacia_script_cs::ffi::script::acacia_script_register_type(
-                acacia_script_cs::types::FfiScriptTypeId(type_id.0),
+                acacia_script_cs::types::FfiScriptTypeId(type_id.value()),
                 fingerprint,
                 type_name.as_ptr(),
                 type_name.len() as i32,
@@ -221,7 +221,7 @@ scale = [1.0, 1.0, 1.0]
         let gc_handle = create();
         let attach_status = acacia_script_cs::ffi::script::acacia_script_attach(
             spawner,
-            acacia_script_cs::types::FfiScriptTypeId(type_id.0),
+            acacia_script_cs::types::FfiScriptTypeId(type_id.value()),
             acacia_script_cs::types::FfiGCHandle(gc_handle),
         );
         assert_eq!(attach_status, acacia_script_cs::StatusCode::Ok);
@@ -239,7 +239,7 @@ scale = [1.0, 1.0, 1.0]
 
         let detach_status = acacia_script_cs::ffi::script::acacia_script_detach(
             spawner,
-            acacia_script_cs::types::FfiScriptTypeId(type_id.0),
+            acacia_script_cs::types::FfiScriptTypeId(type_id.value()),
         );
         assert_eq!(detach_status, acacia_script_cs::StatusCode::Ok);
     })

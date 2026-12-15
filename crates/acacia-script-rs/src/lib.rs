@@ -182,7 +182,7 @@ pub mod rpc;
 // The author-facing macros. `#[script]` marks and registers a Rust script;
 // `#[data]` does the same for a data-asset type; `#[inspector_attribute]`
 // declares a field attribute; `#[serializable]` gives a type a value-tree
-// codec through `tree`. The others' generated paths go through `__private`.
+// codec through `acacia_tree`. The others' generated paths go through `__private`.
 #[cfg(feature = "plugin")]
 pub use acacia_script_rs_derive::{data, inspector_attribute, options, script, script_methods, serializable};
 
@@ -195,7 +195,7 @@ pub fn collect_linked_options_schemas() -> alloc::vec::Vec<PersistenceTypeSchema
 }
 
 // The value-tree codecs `#[serializable]` generates code against.
-pub use acacia_tree as tree;
+pub use acacia_tree;
 
 pub use access::{
     AccessAxis, AccessResolveError, EventAccessRegistry, EventAccessor, ResourceAccessRegistry, ResourceAccessor,
@@ -238,7 +238,8 @@ pub use registry::records::{
 };
 pub use registry::{
     DataTypeEntry, DeclaredLayoutClaim, ForeignClaim, ForeignClaimTable, ForeignClaims, NativeDataRegistry,
-    NativeScriptRegistry, RegistryError, ScriptFieldInfo, ScriptTypeEntry, register_native_records,
+    NativeScriptRegistry, RegistryError, ScriptFieldInfo, ScriptReferenceFieldError, ScriptTypeEntry,
+    register_native_records,
 };
 // The self-serving registration entry point, which reads the record slices the
 // `plugin` feature compiles rather than records handed in by a caller.
@@ -253,7 +254,9 @@ pub use schedule::{
     native_script_late_update_key, native_script_update_key,
 };
 pub use storage::{ScriptStorageError, register_script_components};
-pub use teardown::{detach_native_script, install_native_script_teardown_observer, run_native_despawn_teardown};
+pub use teardown::{
+    DetachNativeScriptError, detach_native_script, install_native_script_teardown_observer, run_native_despawn_teardown,
+};
 pub use transitions::install_native_script_activity_observer;
 
 // Canonical core color, geometry, curve, and pose value types shared with C#.

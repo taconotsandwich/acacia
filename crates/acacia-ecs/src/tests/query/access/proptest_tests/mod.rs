@@ -7,12 +7,12 @@ fn make_access(reads: &[usize], writes: &[usize]) -> Access {
     let mut seen_writes = HashSet::new();
     for &read in reads {
         if seen_reads.insert(read) && !seen_writes.contains(&read) {
-            access.add_component_read(ComponentTypeId(read));
+            access.add_component_read(ComponentTypeId::from_raw_unchecked(read));
         }
     }
     for &write in writes {
         if seen_writes.insert(write) && !seen_reads.contains(&write) {
-            access.add_component_write(ComponentTypeId(write));
+            access.add_component_write(ComponentTypeId::from_raw_unchecked(write));
         }
     }
     access

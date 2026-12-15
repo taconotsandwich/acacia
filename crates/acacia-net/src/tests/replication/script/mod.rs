@@ -93,14 +93,14 @@ fn type_map(entries: &[FieldBlobEntry]) -> ScriptTypeMap {
     let mut types = ScriptTypeMap::new();
     for (index, entry) in entries.iter().enumerate() {
         types.register(
-            ScriptTypeId(entry.type_id),
+            ScriptTypeId::from_raw_unchecked(entry.type_id),
             format!("Script{index}"),
             entry.layout_fingerprint,
             CallbackMask::NONE,
         );
         if entry.blob_size != 0 {
             types.register_field_blob(
-                ScriptTypeId(entry.type_id),
+                ScriptTypeId::from_raw_unchecked(entry.type_id),
                 entry.blob_size as usize,
                 entry.blob_alignment as usize,
                 entry.blob_size as usize,
@@ -130,7 +130,10 @@ fn fixture() -> (ScriptReplicationCatalog, Vec<u8>, DynamicScriptFields) {
 fn catalog_with_required_entry(required: FieldBlobEntry) -> ScriptReplicationCatalog {
     let root = script_entry(SCRIPT_TYPE_ID, true);
     let mut types = type_map(&[root.clone(), required.clone()]);
-    types.set_required_components(ScriptTypeId(SCRIPT_TYPE_ID), vec![ScriptTypeId(required.type_id)]);
+    types.set_required_components(
+        ScriptTypeId::from_raw_unchecked(SCRIPT_TYPE_ID),
+        vec![ScriptTypeId::from_raw_unchecked(required.type_id)],
+    );
     let field_map = FieldMapResource::from_entries(vec![root, required]);
     discover_script_replication_catalog(&field_map, &types).unwrap()
 }

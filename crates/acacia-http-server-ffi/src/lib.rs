@@ -25,6 +25,7 @@ pub fn register() {
     acacia_http_server::install_start_admission(|| {
         acacia_scripting_core::dispatch::enter_managed_play_service_start()
             .map(|admission| Box::new(admission) as Box<dyn std::any::Any>)
+            .map_err(|error| error.to_string())
     });
     acacia_scripting_ffi::package_hooks::register_schedule_hooks::<Package>(
         acacia_scripting_ffi::package_hooks::ScheduleHooks {

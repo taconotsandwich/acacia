@@ -7,7 +7,7 @@ fn network_id(value: u64) -> crate::replication::entity::NetworkEntityId {
 
 #[test]
 fn planning_honors_exact_frame_budget_and_defers_logical_leaving() {
-    let component = ComponentTypeId(9);
+    let component = ComponentTypeId::from_raw_unchecked(9);
     let logical_leaving = Entity::new(1, 1);
     let first = Entity::new(2, 1);
     let second = Entity::new(3, 1);

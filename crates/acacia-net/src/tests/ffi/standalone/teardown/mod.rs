@@ -31,7 +31,7 @@ fn reset_standalone_test_state() {
 
 fn assert_accounting_poison_blocks_admission() {
     let error = begin_managed_play_session().expect_err("managed play must fail closed");
-    assert!(error.contains("accounting invariant is broken"), "{error}");
+    assert!(error.to_string().contains("accounting invariant is broken"), "{error}");
 
     let mut handle = u64::MAX;
     assert_eq!(call_standalone_create(&mut handle), net_status::Transport);
@@ -120,8 +120,11 @@ fn destroy_all_retains_borrowed_session_until_retry() {
     .expect("standalone world must remain exclusively borrowed")
     .expect_err("the borrowed session must request a teardown retry");
 
-    assert!(failure.contains(&retained_handle.to_string()), "{failure}");
-    assert!(failure.contains("retry after the active call returns"), "{failure}");
+    assert!(failure.to_string().contains(&retained_handle.to_string()), "{failure}");
+    assert!(
+        failure.to_string().contains("retry after the active call returns"),
+        "{failure}"
+    );
     assert_eq!(retained_shutdowns.load(Ordering::SeqCst), 0);
     STANDALONE_SESSIONS.with(|sessions| {
         let sessions = sessions.borrow();
@@ -254,7 +257,10 @@ fn bulk_teardown_consumes_local_session_and_reports_foreign_owner() {
 
     let failure =
         stop_and_destroy_all_standalone_sessions(Duration::from_secs(1)).expect_err("foreign session must be reported");
-    assert!(failure.contains("1 standalone network session"), "{failure}");
+    assert!(
+        failure.to_string().contains("1 standalone network session"),
+        "{failure}"
+    );
     assert!(STANDALONE_SESSIONS.with(|sessions| sessions.borrow().is_none()));
     assert_eq!(shutdown_calls.load(Ordering::SeqCst), 1);
     assert_eq!(ACTIVE_STANDALONE_SESSION_COUNT.load(Ordering::SeqCst), 1);
@@ -283,7 +289,10 @@ fn retained_session_count_mismatch_poisons_future_admission() {
     })
     .expect("standalone world must be readable")
     .expect_err("retained session with a zero count must fail closed");
-    assert!(failure.contains("count invariant was violated"), "{failure}");
+    assert!(
+        failure.to_string().contains("count invariant was violated"),
+        "{failure}"
+    );
     assert!(STANDALONE_SESSIONS.with(|sessions| {
         sessions
             .borrow()

@@ -46,6 +46,11 @@ pub use coordinates::{acacia_tilemap2d_tile_to_world, acacia_tilemap2d_world_to_
 
 pub fn register() {
     struct Package;
+    acacia_scripting_core::requested_assets::register::<Package>(&[
+        "acacia.tilemap.animationclip",
+        "acacia.tilemap.tiledata",
+        "acacia.tilemap.tileset",
+    ]);
     acacia_scripting_ffi::ffi::component_probe::register_component_probe::<Package>(component_probe::exists);
 }
 

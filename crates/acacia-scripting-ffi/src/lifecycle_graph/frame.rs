@@ -157,7 +157,7 @@ fn collect_update_entries(world: &World, frame: &mut ManagedLifecycleFrame) {
         if !script.phase_active_in_hierarchy || script.enabled == 0 {
             continue;
         }
-        let type_id = ScriptTypeId(script.script_type_id);
+        let type_id = ScriptTypeId::from_raw_unchecked(script.script_type_id);
         let mask = CallbackMask(script.callback_mask);
         if script.started == 0 {
             frame.started.push(DispatchAttachmentKey {
@@ -194,7 +194,7 @@ fn collect_tick_entries(world: &World, frame: &mut ManagedLifecycleFrame, stage:
             continue;
         }
         grouped
-            .entry(ScriptTypeId(script.script_type_id))
+            .entry(ScriptTypeId::from_raw_unchecked(script.script_type_id))
             .or_default()
             .push(script.phase_entry(PHASE_ENTRY_FLAG_INVOKE));
     }

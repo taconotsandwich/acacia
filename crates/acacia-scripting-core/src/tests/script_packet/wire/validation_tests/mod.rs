@@ -1,5 +1,8 @@
 use super::test_support::*;
 use super::*;
+use crate::script_packet::limits::{
+    FIXED_ARENA_MAX_PAGES, FIXED_ARENA_PAGE_BYTES, FIXED_ARENA_WORD_BYTES, MAX_FIXED_BLOB_BYTES,
+};
 
 #[test]
 fn attachment_entry_rejects_noncanonical_enabled_reserved_padding_and_blob_bounds() {

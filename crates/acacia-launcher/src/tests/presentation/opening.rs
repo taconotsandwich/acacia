@@ -66,7 +66,8 @@ fn a_start_under_way_shows_its_running_step_and_counts_its_items() {
     let panel = opening_panel("shooter-3d", &importing(true), &[], 41_500);
 
     assert_eq!(panel.heading, "Opening shooter-3d");
-    assert_eq!(panel.elapsed, "0:41");
+    assert_eq!(panel.elapsed_ms, 41_500);
+    assert_eq!(clock(panel.elapsed_ms), "0:41");
     assert_eq!(
         states(&panel),
         [Done, Done, Done, Running, Pending, Pending, Pending, Pending, Pending]
@@ -74,8 +75,8 @@ fn a_start_under_way_shows_its_running_step_and_counts_its_items() {
     let titles: Vec<_> = panel.steps.iter().map(|row| row.title).collect();
     assert_eq!(titles[0], "Start editor");
     assert_eq!(titles[8], "Show window");
-    let times: Vec<_> = panel.steps[..5].iter().map(|row| row.elapsed.as_str()).collect();
-    assert_eq!(times, ["0.8s", "0.1s", "0.4s", "40.2s", ""]);
+    let times: Vec<_> = panel.steps[..5].iter().map(|row| row.elapsed_ms).collect();
+    assert_eq!(times, [Some(800), Some(100), Some(400), Some(40_200), None]);
     // Without a last start every step weighs the same.
     assert!(panel.segments.iter().all(|segment| segment.weight == 1));
     let segment_states: Vec<_> = panel.segments.iter().map(|segment| segment.state).collect();
@@ -86,7 +87,10 @@ fn a_start_under_way_shows_its_running_step_and_counts_its_items() {
         Some(CurrentStep {
             title: "Import assets",
             detail: "first import on this machine".into(),
-            count: "412 / 5,120".into(),
+            count: Some(ItemCount {
+                done: 412,
+                total: 5_120,
+            }),
             item: "assets/textures/rock_albedo.png".into(),
             fraction: Some(412.0 / 5_120.0),
         })
@@ -120,7 +124,7 @@ fn a_quiet_editor_is_named_and_one_from_an_earlier_launcher_cannot_be_cancelled(
     assert_eq!(current.item, "Rust editor image");
     // An item without a total, and a step with no earlier time, say nothing
     // about how far the step has got.
-    assert_eq!(current.count, "");
+    assert_eq!(current.count, None);
     assert_eq!(current.fraction, None);
     assert_eq!(quiet.row, "Step 7/9 · Load editor extensions");
     assert!(!quiet.cancellable);
@@ -172,7 +176,7 @@ fn before_the_editor_reports_the_panel_says_it_is_starting() {
     assert_eq!(panel.summary, "Step 1 of 9");
     assert_eq!(panel.row, "Step 1/9 · Start editor");
     assert_eq!(panel.steps[0].state, Running);
-    assert_eq!(panel.steps[0].elapsed, "1.5s");
+    assert_eq!(panel.steps[0].elapsed_ms, Some(1_500));
     assert_eq!(panel.updated, "last update 1.5s ago");
 }
 
@@ -201,9 +205,9 @@ fn a_failed_start_names_its_step_and_keeps_the_editor_it_left_running() {
     assert!(shows_opening(&running));
     assert_eq!(panel.heading, "The project did not open");
     assert_eq!(panel.row, "The project did not open");
-    assert_eq!(panel.elapsed, "0:04");
+    assert_eq!(panel.elapsed_ms, 4_500);
     assert_eq!(panel.steps[2].state, Failed);
-    assert_eq!(panel.steps[2].elapsed, "2.5s");
+    assert_eq!(panel.steps[2].elapsed_ms, Some(2_500));
     assert_eq!(panel.steps[3].state, Pending);
     assert_eq!(panel.summary, "");
     assert_eq!(panel.current, None);

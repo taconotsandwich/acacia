@@ -8,6 +8,7 @@ use acacia_scripting_ffi::ffi::asset::acacia_asset_type_compatible_ref;
 
 #[test]
 fn every_request_id_is_the_id_its_rust_type_declares() {
+    crate::register();
     assert_requestable::<acacia_animation2d::SpriteAnimationClip>();
 }
 

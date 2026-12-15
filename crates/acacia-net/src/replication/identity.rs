@@ -46,7 +46,7 @@ impl NetworkScriptExt for acacia_script_rs::ScriptCtx<'_> {
         let component = self
             .resource::<super::script::NativeScriptReplication>()?
             .registry
-            .get(acacia_scripting_core::ScriptTypeId(script_type))?
+            .get(acacia_scripting_core::ScriptTypeId::from_raw_unchecked(script_type))?
             .component_type_id()?;
         let attachment = self
             .resource::<acacia_script_rs::lifecycle::NativeScriptStates>()?

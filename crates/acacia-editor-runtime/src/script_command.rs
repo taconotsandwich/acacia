@@ -40,7 +40,7 @@ pub(super) fn send(session: &mut PlaySession, script: &str, field: &str, value: 
     let bytes = dynamic_value_to_binary(&acacia_binary::Value::String(value.to_owned()), &entry)
         .ok_or_else(|| PlayError::backend("failed to encode command value"))?;
 
-    let script_type_id = ScriptTypeId(type_id);
+    let script_type_id = ScriptTypeId::from_raw_unchecked(type_id);
     let target = {
         let store = world
             .get_resource::<ManagedScriptStore>()

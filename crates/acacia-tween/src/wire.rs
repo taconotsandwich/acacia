@@ -307,13 +307,13 @@ impl WireTarget {
                 }
                 return Ok(TargetBinding::Component {
                     entity,
-                    component: ComponentTypeId(component as usize),
+                    component: ComponentTypeId::from_raw_unchecked(component as usize),
                     field_path: field.as_str().into(),
                 });
             }
             Ok(TargetBinding::Field {
                 entity,
-                component: ComponentTypeId(component as usize),
+                component: ComponentTypeId::from_raw_unchecked(component as usize),
                 byte_offset: self.offset.ok_or(TweenError::MissingBinding)?,
             })
         }

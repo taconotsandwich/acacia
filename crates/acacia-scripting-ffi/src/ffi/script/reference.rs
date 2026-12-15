@@ -92,15 +92,14 @@ fn collect_script_roots(
     let mut roots = BTreeSet::new();
 
     for (script_type_id, fixed) in attached {
-        let layout =
-            field_map
-                .get_by_id(script_type_id.0)
-                .ok_or(DeferredReferenceCollectionError::MissingScriptLayout {
-                    script_type_id: script_type_id.0,
-                })?;
+        let layout = field_map.get_by_id(script_type_id.value()).ok_or(
+            DeferredReferenceCollectionError::MissingScriptLayout {
+                script_type_id: script_type_id.value(),
+            },
+        )?;
         if fixed.len() != layout.blob_size as usize {
             return Err(DeferredReferenceCollectionError::FixedFieldStorageSizeMismatch {
-                script_type_id: script_type_id.0,
+                script_type_id: script_type_id.value(),
             });
         }
 
@@ -108,7 +107,7 @@ fn collect_script_roots(
         for field in &layout.dynamic_fields {
             let value = dynamic_fields
                 .and_then(|fields| fields.get(layout.type_id, &field.name))
-                .or_else(|| dynamic_fields.and_then(|fields| fields.get(script_type_id.0, &field.name)));
+                .or_else(|| dynamic_fields.and_then(|fields| fields.get(script_type_id.value(), &field.name)));
             let bytes = if let Some(value) = value {
                 value.bytes.clone()
             } else {
@@ -118,7 +117,7 @@ fn collect_script_roots(
                     .find(|default| default.name == field.name)
                     .map(|default| default.bytes.clone())
                     .ok_or_else(|| DeferredReferenceCollectionError::MissingDynamicField {
-                        script_type_id: script_type_id.0,
+                        script_type_id: script_type_id.value(),
                         field: field.name.clone(),
                     })?
             };
@@ -126,7 +125,7 @@ fn collect_script_roots(
         }
         let payload = ReferencePayload::new(fixed, dynamic);
         for root in table
-            .roots_from_script_payload(script_type_id.0, &payload)
+            .roots_from_script_payload(script_type_id.value(), &payload)
             .map_err(DeferredReferenceCollectionError::ReferenceTable)?
         {
             roots.insert(root.id());

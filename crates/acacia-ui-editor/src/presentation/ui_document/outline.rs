@@ -55,11 +55,6 @@ pub(super) fn selected_ui_element<'a>(
     identified.next()
 }
 
-/// What the inspector says when an authored element carries no identity. The
-/// wording carries the attribute name so the row renders as the authoring-ids
-/// prompt rather than a bare error.
-pub(super) const MISSING_AUTHORING_IDS: &str = "An authored element is missing required acacia-id.";
-
 pub(super) fn ui_document_header_row(asset: &AssetEntry, collapsed: bool) -> InspectorRow {
     let mut row = blank_inspector_row("ui-section-header");
     row.group = String::from("Asset Structure");
@@ -128,16 +123,19 @@ pub(super) fn ui_document_detail_row(
     row
 }
 
+pub fn ui_document_missing_authoring_ids_row() -> InspectorRow {
+    let mut row = blank_inspector_row("none");
+    row.group = String::from("Asset Structure");
+    row.name = String::from("Authoring IDs required");
+    row.value = String::from("Add acacia-id to authored HTML elements before editing this hierarchy.");
+    row
+}
+
 pub fn ui_document_error_row(message: &str) -> InspectorRow {
     let mut row = blank_inspector_row("none");
     row.group = String::from("Asset Structure");
-    if message.contains("missing required acacia-id") {
-        row.name = String::from("Authoring IDs required");
-        row.value = String::from("Add acacia-id to authored HTML elements before editing this hierarchy.");
-    } else {
-        row.name = String::from("Error");
-        row.value = String::from(message);
-    }
+    row.name = String::from("Error");
+    row.value = String::from(message);
     row
 }
 

@@ -94,7 +94,7 @@ fn test_add_component_by_id_dead_entity() {
     world.despawn(e);
     assert_eq!(
         world.add_component_by_id(e, type_id, &0u32.to_ne_bytes()),
-        Err("entity is dead")
+        Err(DynamicComponentError::EntityDead)
     );
 }
 
@@ -105,7 +105,7 @@ fn test_add_component_by_id_unregistered_type() {
     let type_id = ComponentTypeId::next_dynamic();
     assert_eq!(
         world.add_component_by_id(e, type_id, &0u32.to_ne_bytes()),
-        Err("component type not registered")
+        Err(DynamicComponentError::NotRegistered)
     );
 }
 
@@ -115,7 +115,10 @@ fn test_add_component_by_id_wrong_size() {
     let e = world.spawn();
     let type_id = register_dynamic_u32(&mut world, "Dynamic");
     let buf = [0u8; 1];
-    assert_eq!(world.add_component_by_id(e, type_id, &buf), Err("data size mismatch"));
+    assert_eq!(
+        world.add_component_by_id(e, type_id, &buf),
+        Err(DynamicComponentError::SizeMismatch { expected: 4, actual: 1 })
+    );
 }
 
 #[test]
@@ -125,7 +128,7 @@ fn test_add_component_by_id_typed_id() {
     let type_id = ComponentTypeId::of::<Position>();
     assert_eq!(
         world.add_component_by_id(entity, type_id, &[0; core::mem::size_of::<Position>()]),
-        Err("component is not byte accessible")
+        Err(DynamicComponentError::NotByteAccessible)
     );
     assert!(world.get_component::<Position>(entity).is_none());
 }
@@ -160,7 +163,7 @@ fn add_components_by_id_validation_is_atomic() {
     let components = [(dynamic, dynamic_bytes.as_slice()), (typed, typed_bytes.as_slice())];
     assert_eq!(
         world.add_components_by_id(entity, &components),
-        Err("component is not byte accessible")
+        Err(DynamicComponentError::NotByteAccessible)
     );
     assert!(!world.has_component_by_id(entity, dynamic));
     assert!(world.get_component::<Position>(entity).is_none());
@@ -175,7 +178,7 @@ fn add_components_by_id_rejects_duplicate_types_before_mutation() {
     let descriptor = (id, bytes.as_slice());
     let result = world.add_components_by_id(entity, &[descriptor, descriptor]);
 
-    assert_eq!(result, Err("component type appears more than once"));
+    assert_eq!(result, Err(DynamicComponentError::DuplicateComponent));
     assert!(!world.has_component_by_id(entity, id));
 }
 
@@ -474,18 +477,23 @@ fn entities_include_recycled() {
 // -----------------------------------------------------------------------
 
 #[test]
-fn mutable_component_pointer_marks_only_present_components_changed() {
+fn mutable_component_row_marks_only_present_components_changed() {
     let mut world = World::new();
     let entity = world.spawn();
     let present = register_dynamic_u32(&mut world, "Present");
     let absent = register_dynamic_u32(&mut world, "Absent");
     world.add_component_by_id(entity, present, &7u32.to_ne_bytes()).unwrap();
-    let expected = world.get_component_bytes_by_id(entity, present).unwrap().as_ptr();
+    let expected = world.component_row_by_id(entity, present).unwrap().as_ptr();
+    assert_eq!(
+        world.component_row_by_id(entity, present).unwrap().bytes(),
+        Some(&7u32.to_ne_bytes()[..])
+    );
     let reader = crate::ChangeReader::from_cursor(world.change_cursor());
 
     let pointer = world
-        .component_ptr_mut_by_id(entity, present)
-        .expect("present component");
+        .component_row_mut_by_id(entity, present)
+        .expect("present component")
+        .as_mut_ptr();
     assert_eq!(pointer.cast_const(), expected);
     let change = world
         .component_change_by_id(entity, present, world.change_read(&reader))
@@ -494,8 +502,8 @@ fn mutable_component_pointer_marks_only_present_components_changed() {
     assert!(!change.added);
 
     let before = world.change_cursor();
-    assert_eq!(world.component_ptr_mut_by_id(entity, absent), None);
+    assert!(world.component_row_mut_by_id(entity, absent).is_none());
     assert_eq!(world.change_cursor(), before);
     world.despawn(entity);
-    assert_eq!(world.component_ptr_mut_by_id(entity, present), None);
+    assert!(world.component_row_mut_by_id(entity, present).is_none());
 }

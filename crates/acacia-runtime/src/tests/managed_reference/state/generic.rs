@@ -45,7 +45,10 @@ fn managed_reference_holds_a_generic_implementation_closed_from_the_field_type()
     let state = |world: &acacia_ecs::World, entity| {
         let store = world.resource::<acacia_scripting_core::ManagedScriptStore>();
         let entry = store
-            .get(entity, acacia_scripting_core::ScriptTypeId(script_layout.type_id))
+            .get(
+                entity,
+                acacia_scripting_core::ScriptTypeId::from_raw_unchecked(script_layout.type_id),
+            )
             .expect("GenericReferenceScript managed storage");
         let fixed = entry.fixed_fields();
         let read = |name: &str| i32_at(fixed, field_offset(&script_layout, name));

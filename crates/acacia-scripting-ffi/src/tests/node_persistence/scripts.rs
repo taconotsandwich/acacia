@@ -9,7 +9,7 @@ fn save_rejects_live_store_entries_without_authoritative_metadata() {
     let registry = NodeComponentRegistry::new();
     let entity = spawn_3d(&mut world, Transform3D::default());
     world.assign_id(entity);
-    let script_type_id = ScriptTypeId(0xBAD5_7000);
+    let script_type_id = ScriptTypeId::from_raw_unchecked(0xBAD5_7000);
     insert_managed_script(
         &mut world,
         entity,
@@ -91,7 +91,7 @@ fn save_rejects_invalid_pending_dynamic_payload_without_reference_table() {
     let entity = spawn_3d(&mut world, Transform3D::default());
     world.assign_id(entity);
     let pending_type_id = 0xBAD5_7200;
-    let carrier_type_id = ScriptTypeId(0xBAD5_7201);
+    let carrier_type_id = ScriptTypeId::from_raw_unchecked(0xBAD5_7201);
     let pending_entry = canonical_field_blob(FieldBlobEntry {
         network_schema_id: 0,
         type_id: pending_type_id,
@@ -163,7 +163,7 @@ fn save_rejects_fixed_fields_that_cannot_be_encoded() {
     let registry = NodeComponentRegistry::new();
     let entity = spawn_3d(&mut world, Transform3D::default());
     world.assign_id(entity);
-    let script_type_id = ScriptTypeId(0xBAD5_7001);
+    let script_type_id = ScriptTypeId::from_raw_unchecked(0xBAD5_7001);
     let field_entry = canonical_field_blob(FieldBlobEntry {
         network_schema_id: 0,
         type_id: script_type_id.0,
@@ -390,12 +390,12 @@ fn save_materialized_clone_before_reattach_decodes_fixed_and_dynamic_fields() {
     });
     let mut script_types = ScriptTypeMap::new();
     script_types.register(
-        ScriptTypeId(type_id),
+        ScriptTypeId::from_raw_unchecked(type_id),
         "EnemyAI".to_string(),
         field_entry.layout_fingerprint,
         CallbackMask::ALL,
     );
-    script_types.register_field_blob(ScriptTypeId(type_id), 4, 4, 4);
+    script_types.register_field_blob(ScriptTypeId::from_raw_unchecked(type_id), 4, 4, 4);
     world.insert_resource(script_types);
     let mut field_map = FieldMapResource::from_entries(vec![field_entry]);
     field_map.register_name("EnemyAI".to_string(), type_id);
@@ -413,13 +413,19 @@ fn save_materialized_clone_before_reattach_decodes_fixed_and_dynamic_fields() {
     insert_managed_script(
         &mut world,
         entity,
-        ScriptTypeId(type_id),
+        ScriptTypeId::from_raw_unchecked(type_id),
         2.5f32.to_le_bytes().to_vec(),
         dynamic,
     );
-    acacia_scripting_core::managed_component::set_enabled(&mut world, entity, ScriptTypeId(type_id), false).unwrap();
+    acacia_scripting_core::managed_component::set_enabled(
+        &mut world,
+        entity,
+        ScriptTypeId::from_raw_unchecked(type_id),
+        false,
+    )
+    .unwrap();
     let store = world.resource_mut::<ManagedScriptStore>();
-    store.neutralize(entity, ScriptTypeId(type_id));
+    store.neutralize(entity, ScriptTypeId::from_raw_unchecked(type_id));
 
     let tree = save_node(&world, &registry, Uuid::new_v4(), "Clone", &[entity]).unwrap();
     let script = tree.nodes[0].scripts["EnemyAI"].as_table().unwrap();

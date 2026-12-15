@@ -55,7 +55,7 @@ pub fn acacia_script_remove_placeholder_from_world(
     crate::systems::remove_indexed_script(world, entity, script_type_id, revisions_before);
     let entity_bits = (u64::from(entity.generation()) << 32) | u64::from(entity.index());
     if let Err(error) =
-        super::super::packet::script_owner_removed(world, entity_bits, script_type_id.0, attachment_identity)
+        super::super::packet::script_owner_removed(world, entity_bits, script_type_id.value(), attachment_identity)
     {
         set_last_error(&format!(
             "script storage epoch exhausted while removing placeholder: {error}"
@@ -245,13 +245,13 @@ fn set_enabled_storage(
     let entry = DispatchLifecycleEntry {
         gc_handle,
         entity_bits,
-        script_type_id: script_type_id.0,
+        script_type_id: script_type_id.value(),
     };
     let controls = vec![DispatchControlBatch::Attachments {
         entries: vec![DispatchAttachmentEntry {
             gc_handle,
             entity_bits,
-            script_type_id: script_type_id.0,
+            script_type_id: script_type_id.value(),
             attachment_identity,
             enabled: u8::from(new_enabled),
             fixed_blob,

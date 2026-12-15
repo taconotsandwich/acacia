@@ -82,7 +82,7 @@ pub(crate) fn decode_authentication_frame(mut bytes: Bytes) -> Result<zeroize::Z
     if !bytes.is_empty()
         || frame.header.flags != FLAG_INTERNAL_CONTROL
         || frame.header.channel != ChannelKind::ReliableOrdered
-        || frame.header.type_id.raw() != 0
+        || frame.header.type_id.value() != 0
         || frame.payload.first() != Some(&CONTROL_AUTHENTICATE)
         || !(crate::core::join_ticket::MIN_JOIN_TICKET_BYTES..=crate::core::join_ticket::MAX_JOIN_TICKET_BYTES)
             .contains(&frame.payload.len().saturating_sub(1))
@@ -105,7 +105,7 @@ pub(crate) fn decode_internal_control(
     if header.flags != FLAG_INTERNAL_CONTROL {
         return Err(NetError::Codec("internal control frame has incompatible flags".into()));
     }
-    if header.channel != ChannelKind::ReliableOrdered || header.type_id.raw() != 0 {
+    if header.channel != ChannelKind::ReliableOrdered || header.type_id.value() != 0 {
         return Err(NetError::Codec(
             "internal control frame has invalid channel or type id".into(),
         ));
@@ -218,45 +218,86 @@ pub fn decode_bounded<T: DeserializeOwned>(bytes: &[u8]) -> Result<T, NetError> 
         .map_err(|error| NetError::Codec(error.to_string()))
 }
 
-/// `decode_bounded` variant that returns `Result<T, String>` for callers
-/// (notably the `Replicated::decode_full` impl emitted by the derive macro)
-/// that store decode errors as `String`. Same semantics as `decode_bounded`
-/// otherwise.
+/// Error returned by bounded replication value encoding and decoding.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ReplicationCodecError {
+    PayloadTooLarge {
+        length: usize,
+        limit: usize,
+    },
+    ShortDeltaBuffer {
+        length: usize,
+        mask_bytes: usize,
+    },
+    Postcard(postcard::Error),
+    DeltaField {
+        field: &'static str,
+        source: Box<ReplicationCodecError>,
+    },
+}
+
+impl std::fmt::Display for ReplicationCodecError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::PayloadTooLarge { length, limit } => {
+                write!(f, "payload length {length} exceeds the {limit}-byte decode limit")
+            }
+            Self::ShortDeltaBuffer { length, mask_bytes } => {
+                write!(f, "apply_delta: short buffer ({length} < {mask_bytes})")
+            }
+            Self::Postcard(error) => write!(f, "{error}"),
+            Self::DeltaField { field, source } => write!(f, "apply_delta field {field}: {source}"),
+        }
+    }
+}
+
+impl std::error::Error for ReplicationCodecError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Postcard(error) => Some(error),
+            Self::DeltaField { source, .. } => Some(source),
+            Self::PayloadTooLarge { .. } | Self::ShortDeltaBuffer { .. } => None,
+        }
+    }
+}
+
+/// `decode_bounded` variant for replication codecs (notably the
+/// `Replicated::decode_full` impl emitted by the derive macro).
 #[doc(hidden)]
-pub fn decode_bounded_str<T: DeserializeOwned>(bytes: &[u8]) -> Result<T, String> {
+pub fn decode_bounded_value<T: DeserializeOwned>(bytes: &[u8]) -> Result<T, ReplicationCodecError> {
     if bytes.len() > MAX_FRAME_PAYLOAD_BYTES {
-        return Err(format!(
-            "payload length {} exceeds the {MAX_FRAME_PAYLOAD_BYTES}-byte decode limit",
-            bytes.len()
-        ));
+        return Err(ReplicationCodecError::PayloadTooLarge {
+            length: bytes.len(),
+            limit: MAX_FRAME_PAYLOAD_BYTES,
+        });
     }
     take_tracked(bytes)
         .map(|(value, _)| value)
-        .map_err(|error| error.to_string())
+        .map_err(ReplicationCodecError::Postcard)
 }
 
 /// Take one value from the front of `cursor` and advance it to the remainder.
 /// Used by `Replicated::apply_delta` to decode consecutive field payloads.
 #[doc(hidden)]
-pub fn take_bounded_str<T: DeserializeOwned>(cursor: &mut &[u8]) -> Result<T, String> {
+pub fn take_bounded_value<T: DeserializeOwned>(cursor: &mut &[u8]) -> Result<T, ReplicationCodecError> {
     if cursor.len() > MAX_FRAME_PAYLOAD_BYTES {
-        return Err(format!(
-            "payload length {} exceeds the {MAX_FRAME_PAYLOAD_BYTES}-byte decode limit",
-            cursor.len()
-        ));
+        return Err(ReplicationCodecError::PayloadTooLarge {
+            length: cursor.len(),
+            limit: MAX_FRAME_PAYLOAD_BYTES,
+        });
     }
-    let (value, rest) = take_tracked(cursor).map_err(|error| error.to_string())?;
+    let (value, rest) = take_tracked(cursor).map_err(ReplicationCodecError::Postcard)?;
     *cursor = rest;
     Ok(value)
 }
 
 /// Encode `value` with the wire configuration. The send-side mirror of
-/// [`decode_bounded_str`]; hidden from docs because it exists so the derive
+/// [`decode_bounded_value`]; hidden from docs because it exists so the derive
 /// macro can emit encode calls without `postcard` being a dependency of the
 /// deriving crate.
 #[doc(hidden)]
-pub fn encode_bounded_str<T: Serialize>(value: &T) -> Result<Vec<u8>, String> {
-    postcard::to_allocvec(value).map_err(|error| error.to_string())
+pub fn encode_bounded_value<T: Serialize>(value: &T) -> Result<Vec<u8>, ReplicationCodecError> {
+    postcard::to_allocvec(value).map_err(ReplicationCodecError::Postcard)
 }
 
 struct VecAppender<'a>(&'a mut Vec<u8>);
@@ -270,10 +311,10 @@ impl Extend<u8> for VecAppender<'_> {
 /// Append the encoding of `value` to `output`. Used by the derive macro's
 /// per-field delta encoder, which packs several field payloads back to back.
 #[doc(hidden)]
-pub fn encode_bounded_into_str<T: Serialize>(value: &T, output: &mut Vec<u8>) -> Result<(), String> {
+pub fn encode_bounded_value_into<T: Serialize>(value: &T, output: &mut Vec<u8>) -> Result<(), ReplicationCodecError> {
     postcard::to_extend(value, VecAppender(output))
         .map(|_| ())
-        .map_err(|error| error.to_string())
+        .map_err(ReplicationCodecError::Postcard)
 }
 
 /// Encode a typed message into a framed payload ready for the wire.
@@ -302,7 +343,7 @@ pub fn encode<T: NetMessage>(channel: ChannelKind, msg: &T) -> Result<Bytes, Net
     let mut frame = BytesMut::with_capacity(frame_bytes);
     frame.put_u8(flags);
     frame.put_u8(channel.as_u8());
-    frame.put_u64(T::type_id().0);
+    frame.put_u64(T::type_id().value());
     frame.put_u32(payload_bytes.len() as u32);
     frame.extend_from_slice(&payload_bytes);
     Ok(frame.freeze())
@@ -375,7 +416,7 @@ pub fn try_decode_frame(buf: &mut Bytes) -> Result<Option<DecodedFrame>, NetErro
         header: FrameHeader {
             flags,
             channel,
-            type_id: MessageTypeId(type_id_raw),
+            type_id: MessageTypeId::from_raw_unchecked(type_id_raw),
             payload_len: payload_len as u32,
         },
         payload,

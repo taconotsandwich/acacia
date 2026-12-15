@@ -73,7 +73,7 @@ impl ScriptReplicationTypes for WorldScriptTypes<'_> {
                 has_rpc_methods: !entry.rpc_methods().is_empty(),
                 layout_fingerprint: native
                     .field_map
-                    .get_by_id(entry.type_id().0)
+                    .get_by_id(entry.type_id().value())
                     .expect("compiled native metadata")
                     .layout_fingerprint,
                 execution_order: entry.execution_order(),
@@ -81,7 +81,7 @@ impl ScriptReplicationTypes for WorldScriptTypes<'_> {
             })
         }));
         managed.map(|mut entry| {
-            entry.has_rpc_methods |= self.rpc_types.contains(&entry.type_id.0);
+            entry.has_rpc_methods |= self.rpc_types.contains(&entry.type_id.value());
             entry
         })
     }

@@ -19,7 +19,7 @@ fn collect(world: &World, entity: Entity) -> Result<Table, ScriptFieldSnapshotEr
     let mut scripts = Table::new();
     if let Some(store) = world.get_resource::<ManagedScriptStore>() {
         for (script_type_id, script) in store.scripts_for_entity(entity) {
-            let script_label = format!("{:#018x}", script_type_id.0);
+            let script_label = format!("{:#018x}", script_type_id.value());
             let stm = world
                 .get_resource::<ScriptTypeMap>()
                 .ok_or_else(|| ScriptFieldSnapshotError {
@@ -37,22 +37,21 @@ fn collect(world: &World, entity: Entity) -> Result<Table, ScriptFieldSnapshotEr
                     message: "the authoritative field map is absent".to_string(),
                 })?;
             let entry = field_map
-                .get_by_id(script_type_id.0)
+                .get_by_id(script_type_id.value())
                 .ok_or_else(|| ScriptFieldSnapshotError {
                     script: script_name.to_string(),
                     message: "the authoritative field-map layout is absent".to_string(),
                 })?;
             let info = stm.get(script_type_id).expect("registered script type has metadata");
-            let packet_layout =
-                field_map
-                    .script_packet_layout_id(script_type_id.0)
-                    .map_err(|message| ScriptFieldSnapshotError {
-                        script: script_name.to_string(),
-                        message: format!("the authoritative packet metadata is invalid: {message}"),
-                    })?;
+            let packet_layout = field_map
+                .script_packet_layout_id(script_type_id.value())
+                .map_err(|message| ScriptFieldSnapshotError {
+                    script: script_name.to_string(),
+                    message: format!("the authoritative packet metadata is invalid: {message}"),
+                })?;
             let field_map_name_matches = field_map
                 .get_by_name(script_name)
-                .is_some_and(|named| named.type_id == script_type_id.0);
+                .is_some_and(|named| named.type_id == script_type_id.value());
             let layout_matches = packet_layout == info.layout_fingerprint
                 && info.layout_fingerprint == entry.layout_fingerprint
                 && info.user_field_size == entry.blob_size as usize
@@ -83,7 +82,7 @@ fn collect(world: &World, entity: Entity) -> Result<Table, ScriptFieldSnapshotEr
             let dynamic = store
                 .dynamic_fields(entity)
                 .expect("managed script entity owns dynamic field storage");
-            encode_dynamic(dynamic, script_type_id.0, entry, &mut fields).map_err(|message| {
+            encode_dynamic(dynamic, script_type_id.value(), entry, &mut fields).map_err(|message| {
                 ScriptFieldSnapshotError {
                     script: script_name.to_string(),
                     message,

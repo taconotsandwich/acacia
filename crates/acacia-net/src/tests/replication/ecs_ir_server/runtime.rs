@@ -436,7 +436,7 @@ fn zero_ready_reconciliation_releases_only_the_ecs_ir_registry_domain() {
     fixture
         .world
         .resource_mut::<ManagedScriptStore>()
-        .remove(fixture.entity, ScriptTypeId(SCRIPT_TYPE_ID))
+        .remove(fixture.entity, ScriptTypeId::from_raw_unchecked(SCRIPT_TYPE_ID))
         .unwrap();
     let released = server
         .emit(

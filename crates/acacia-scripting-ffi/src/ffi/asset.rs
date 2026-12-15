@@ -114,10 +114,10 @@ pub fn required_asset_id(asset_id: IdIn<'_>, arg: &'static str) -> Option<AssetI
 
 mod catalog;
 pub use catalog::{
-    acacia_asset_add_catalog, acacia_asset_dependency_count_ref, acacia_asset_dependency_ref,
-    acacia_asset_dependent_count_ref, acacia_asset_dependent_ref, acacia_asset_path_ref, acacia_asset_resident_count,
-    acacia_asset_resolve_key, acacia_asset_type_compatible_ref, acacia_asset_type_name_ref, acacia_asset_unload_label,
-    register_material_request_matcher,
+    MATERIAL_REQUEST_TYPE_NAME, acacia_asset_add_catalog, acacia_asset_dependency_count_ref,
+    acacia_asset_dependency_ref, acacia_asset_dependent_count_ref, acacia_asset_dependent_ref, acacia_asset_path_ref,
+    acacia_asset_resident_count, acacia_asset_resolve_key, acacia_asset_type_compatible_ref,
+    acacia_asset_type_name_ref, acacia_asset_unload_label, register_material_request_matcher,
 };
 
 mod loading;
@@ -138,7 +138,15 @@ pub use handle_ops::{
 };
 
 pub mod loaded;
-pub use loaded::*;
+pub use loaded::{
+    acacia_animation_clip_duration, acacia_animation_clip_sample_rate, acacia_animation_clip_track_count,
+    acacia_audio_clip_channels, acacia_audio_clip_duration, acacia_audio_clip_load_type, acacia_audio_clip_sample_rate,
+    acacia_binary_asset_bytes, acacia_binary_asset_len, acacia_material_asset_base_color,
+    acacia_material_asset_metallic, acacia_material_asset_roughness, acacia_material_diffusion_profile_values,
+    acacia_mesh_asset_bounds, acacia_mesh_asset_index_count, acacia_mesh_asset_vertex_count, acacia_text_asset_text,
+    acacia_texture_asset_format, acacia_texture_asset_height, acacia_texture_asset_mip_count,
+    acacia_texture_asset_width, info, loaded_asset_info, register_loaded_asset_query,
+};
 
 #[cfg(test)]
 #[path = "../tests/ffi/asset/mod.rs"]

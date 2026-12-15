@@ -6,11 +6,21 @@ mod normalize;
 mod script_references;
 mod types;
 
-pub use expand::*;
-pub use normalize::*;
+pub use expand::{InstanceRootMeta, expand_all_instances, expand_instance};
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
+pub use normalize::expand_project_node_instances;
 #[cfg(feature = "scripting")]
-pub use script_references::*;
-pub use types::*;
+pub(crate) use normalize::normalize_loaded_script_layers;
+pub use normalize::{NodeInstanceResolver, SELF_KEY, is_native_script_name};
+#[cfg(feature = "scripting")]
+pub use normalize::{
+    ScriptLayerNormalizer, ScriptSchemas, expand_all_instances_with_schemas, normalize_node_script_layers,
+};
+#[cfg(feature = "managed-scripting")]
+pub use normalize::{normalize_node_data_script_fields, normalize_node_file_script_fields};
+#[cfg(feature = "scripting")]
+pub use script_references::remap_expanded_script_references;
+pub use types::{ExpandedNodeMeta, ExpandedSubtree, OVERRIDE_SCHEMA, OverrideDelta, remap_descendant_id};
 
 #[cfg(all(test, feature = "std", feature = "dimension-2d", feature = "dimension-3d"))]
 #[path = "tests/node_instance/dimension_tests/mod.rs"]

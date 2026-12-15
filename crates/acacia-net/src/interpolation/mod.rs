@@ -68,5 +68,5 @@ pub use buffer::{SnapshotBuffer, SnapshotEntry};
 pub use config::{InterpolationConfig, RenderClock};
 pub use interpolate::{Interpolate, Interpolated};
 pub use plugin::InterpolationPlugin;
-pub use registry::{InterpolatedTypeRecord, InterpolationRegistry};
+pub use registry::{InterpolatedTypeRecord, InterpolationIngestError, InterpolationRegistry};
 pub use systems::{NET_INTERP_SET, net_interp_apply, net_interp_ingest};

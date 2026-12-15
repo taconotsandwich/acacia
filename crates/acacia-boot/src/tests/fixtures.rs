@@ -55,11 +55,10 @@ pub(super) fn counter(host: &Host) -> Counter {
         .next()
         .expect("startup node should be loaded")
         .root_entities[0];
-    let ptr = host
+    let row = host
         .app()
         .world
-        .get_component_ptr_by_id(entity, component)
+        .component_row_by_id(entity, component)
         .expect("counter should be attached");
-    // SAFETY: the component id comes from the Counter script's own record.
-    unsafe { *ptr.cast::<Counter>() }
+    *row.typed::<Counter>().expect("counter column should hold Counter")
 }

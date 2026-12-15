@@ -44,7 +44,7 @@ fn parse_query(world: &World, names: &str, mode: u8, matching: u8) -> Result<Tag
     } else {
         names.split('\n').collect()
     };
-    TagQuery::from_names(&registry, names, mode, matching).map_err(invalid)
+    TagQuery::from_names(&registry, names, mode, matching).map_err(|error| invalid(error.to_string()))
 }
 
 pub(super) fn policy(value: u8) -> Result<ActivityPolicyKind, StatusCode> {

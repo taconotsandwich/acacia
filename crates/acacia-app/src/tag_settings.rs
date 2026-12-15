@@ -38,7 +38,7 @@ impl SettingsProvider for TagSettings {
                     .ok_or_else(|| invalid("expected a tag name"))
             })
             .collect::<Result<Vec<_>, _>>()?;
-        TagRegistry::new(&tags).map_err(|message| invalid(&message))?;
+        TagRegistry::new(&tags).map_err(|error| invalid(&error.to_string()))?;
         Ok(Self { tags })
     }
     fn prepare_apply(self, world: &World) -> Result<PreparedSettingsApply, SettingsError> {
@@ -48,9 +48,9 @@ impl SettingsProvider for TagSettings {
             .cloned()
             .unwrap_or_default()
             .reconfigured(&self.tags)
-            .map_err(|message| SettingsError::InvalidValue {
+            .map_err(|error| SettingsError::InvalidValue {
                 field: "tags".to_string(),
-                message,
+                message: error.to_string(),
             })?;
         for entity in world.entities() {
             if let Some(tags) = world.get_component::<Tags>(entity)

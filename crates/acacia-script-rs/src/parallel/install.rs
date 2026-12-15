@@ -133,7 +133,7 @@ pub fn install_declared_script_nodes(schedule: &mut Schedule, registry: &NativeS
         .iter()
         .filter(|e| e.resolved_access().is_some() && e.component_type_id().is_some())
         .collect();
-    declared.sort_by_key(|e| (e.execution_order(), e.type_id().0));
+    declared.sort_by_key(|e| (e.execution_order(), e.type_id().value()));
 
     let mut installed = 0;
     for entry in declared {
@@ -170,7 +170,7 @@ pub fn install_declared_script_nodes(schedule: &mut Schedule, registry: &NativeS
             );
             schedule.upsert_boxed_system(
                 NATIVE_SCRIPT_UPDATE_PHASE,
-                declared_script_update_key(entry.type_id().0),
+                declared_script_update_key(entry.type_id().value()),
                 NATIVE_SCRIPTS_DECLARED_UPDATE_SET,
                 ExecutionPlacement::AnyWorker,
                 Box::new(node),
@@ -189,7 +189,7 @@ pub fn install_declared_script_nodes(schedule: &mut Schedule, registry: &NativeS
             );
             schedule.upsert_boxed_system(
                 NATIVE_SCRIPT_FIXED_UPDATE_PHASE,
-                declared_script_fixed_update_key(entry.type_id().0),
+                declared_script_fixed_update_key(entry.type_id().value()),
                 NATIVE_SCRIPTS_DECLARED_FIXED_SET,
                 ExecutionPlacement::AnyWorker,
                 Box::new(node),
@@ -208,7 +208,7 @@ pub fn install_declared_script_nodes(schedule: &mut Schedule, registry: &NativeS
             );
             schedule.upsert_boxed_system(
                 NATIVE_SCRIPT_LATE_UPDATE_PHASE,
-                declared_script_late_update_key(entry.type_id().0),
+                declared_script_late_update_key(entry.type_id().value()),
                 NATIVE_SCRIPTS_DECLARED_LATE_SET,
                 ExecutionPlacement::AnyWorker,
                 Box::new(node),

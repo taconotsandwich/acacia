@@ -170,7 +170,7 @@ fn large_burst_delivers_all_events_without_legacy_ffi_cap_and_restart_clears_sta
 fn double_register_with_different_channel_returns_conflict() {
     let fabric = LoopbackFabric::new();
     let mut app = boot_app(2401, &fabric);
-    let type_id = ProbeMsg::type_id().raw();
+    let type_id = ProbeMsg::type_id().value();
 
     enter_world(&mut app.world, |_| {
         let st1 = ffi::acacia_net_register_send(type_id, ChannelKind::ReliableOrdered as u8);
@@ -195,7 +195,7 @@ fn rpc_send_single_round_trip() {
         .start_server(addr(2511))
         .unwrap();
 
-    let type_id = ProbeMsg::type_id().raw();
+    let type_id = ProbeMsg::type_id().value();
     let channel = ChannelKind::ReliableOrdered as u8;
 
     enter_world(&mut server.world, |_| {
@@ -230,7 +230,7 @@ fn rpc_send_single_round_trip() {
         seq: 1234,
         text: "rpc-via-ffi".into(),
     };
-    let payload = acacia_net::core::codec::encode_bounded_str(&msg).unwrap();
+    let payload = acacia_net::core::codec::encode_bounded_value(&msg).unwrap();
 
     enter_world(&mut client.world, |_| {
         // target_kind = 0 (Single)

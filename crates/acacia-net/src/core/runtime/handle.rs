@@ -9,7 +9,7 @@ use crate::core::channel::ChannelKind;
 use crate::core::codec::{self, FrameHeader};
 use crate::core::error::NetError;
 use crate::core::message::{MessageTypeId, NetIncoming, NetMessage};
-use crate::core::net::{ConnectionId, NetEvent, NetStats, SessionGeneration, SessionRole, SessionState, SessionStatus};
+use crate::core::net::{ConnectionId, NetEvent, NetStats, SessionRole, SessionState, SessionStatus};
 use crate::core::transport::TransportChoice;
 
 #[cfg(feature = "tap")]
@@ -129,8 +129,7 @@ impl NetRuntimeHandle {
             reset_session_event_queues(&self.inner);
             self.inner.authoritative_client_id.store(0, Ordering::Release);
             let previous = *status;
-            let next = status.generation.0.wrapping_add(1).max(1);
-            let generation = SessionGeneration(next);
+            let generation = status.generation.next();
             let client_conn = (role == SessionRole::Client).then(|| {
                 let raw = self
                     .inner
@@ -258,7 +257,7 @@ impl NetRuntimeHandle {
                             tracing::warn!(
                                 target: "acacia_net",
                                 "decode failed for type 0x{:016x}: {}",
-                                header.type_id.raw(),
+                                header.type_id.value(),
                                 e
                             );
                             return DecodeOutcome::DecodeError;

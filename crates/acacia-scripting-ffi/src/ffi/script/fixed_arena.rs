@@ -167,6 +167,6 @@ fn owner_is_live(world: &acacia_ecs::World, owner: &OwnerKey) -> bool {
         return false;
     };
     store
-        .get(entity, ScriptTypeId(owner.concrete_type_id))
+        .get(entity, ScriptTypeId::from_raw_unchecked(owner.concrete_type_id))
         .is_some_and(|entry| entry.slot().gc_handle != 0 && entry.attachment_identity() == owner.table_owner_id)
 }

@@ -127,7 +127,7 @@ pub(super) fn save_active_dynamic_script(
     let entity = spawn_3d(&mut world, Transform3D::default());
     world.assign_id(entity);
 
-    let script_type_id = ScriptTypeId(0xD1A0_0001);
+    let script_type_id = ScriptTypeId::from_raw_unchecked(0xD1A0_0001);
     let field_entry = canonical_field_blob(FieldBlobEntry {
         network_schema_id: 0,
         type_id: script_type_id.0,

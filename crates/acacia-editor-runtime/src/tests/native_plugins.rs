@@ -113,7 +113,7 @@ fn assert_script_plugin_data_manifest(manifest: &serde_json::Value) {
     assert_eq!(data_type["name"], "script_plugin::WeaponStatsV2");
     assert_eq!(
         data_type["typeId"],
-        acacia_scripting_core::ScriptTypeId::from_name("script_plugin::WeaponStatsV2").0
+        acacia_scripting_core::ScriptTypeId::from_name("script_plugin::WeaponStatsV2").value()
     );
 
     let fields = data_type["fields"].as_array().unwrap();
@@ -587,7 +587,7 @@ fn data_only_plugin_manifest_writes_typed_scalar_and_list_asset_refs() {
     assert_eq!(written["types"][0]["name"], DATA_NAME);
     assert_eq!(
         written["types"][0]["typeId"],
-        acacia_script_rs::ScriptTypeId::from_name(DATA_NAME).0
+        acacia_script_rs::ScriptTypeId::from_name(DATA_NAME).value()
     );
     assert_eq!(written["types"][0]["fields"][0]["ty"]["kind"], "u32");
     assert_eq!(written["types"][0]["fields"][0]["defaultValue"], 7);

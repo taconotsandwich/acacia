@@ -89,12 +89,12 @@ fn fixture_with_count(count: usize) -> Fixture {
     let field_map = FieldMapResource::from_entries(vec![entry.clone()]);
     let mut script_types = ScriptTypeMap::new();
     script_types.register(
-        ScriptTypeId(SCRIPT_TYPE_ID),
+        ScriptTypeId::from_raw_unchecked(SCRIPT_TYPE_ID),
         "Game.Health".to_owned(),
         layout_id,
         CallbackMask::NONE,
     );
-    script_types.register_field_blob(ScriptTypeId(SCRIPT_TYPE_ID), 4, 4, 4);
+    script_types.register_field_blob(ScriptTypeId::from_raw_unchecked(SCRIPT_TYPE_ID), 4, 4, 4);
     let catalog = discover_script_replication_catalog(&field_map, &script_types).unwrap();
 
     let mut world = World::new();
@@ -116,12 +116,17 @@ fn fixture_with_count(count: usize) -> Fixture {
             .resource_mut::<ManagedScriptStore>()
             .insert(
                 entity,
-                ScriptTypeId(SCRIPT_TYPE_ID),
+                ScriptTypeId::from_raw_unchecked(SCRIPT_TYPE_ID),
                 ManagedScriptEntry::new(slot, health.to_vec()),
                 health.len(),
             )
             .unwrap();
-        acacia_scripting_core::managed_component::attach(&mut world, entity, ScriptTypeId(SCRIPT_TYPE_ID), true);
+        acacia_scripting_core::managed_component::attach(
+            &mut world,
+            entity,
+            ScriptTypeId::from_raw_unchecked(SCRIPT_TYPE_ID),
+            true,
+        );
         entities.push(entity);
     }
     let entity = entities[0];
@@ -293,7 +298,7 @@ fn script_owner(fixture: &Fixture, entity: Entity) -> OwnerKey {
     let attachment_identity = fixture
         .world
         .resource::<ManagedScriptStore>()
-        .get(entity, ScriptTypeId(SCRIPT_TYPE_ID))
+        .get(entity, ScriptTypeId::from_raw_unchecked(SCRIPT_TYPE_ID))
         .unwrap()
         .attachment_identity();
     OwnerKey::script(
@@ -314,7 +319,7 @@ fn set_entity_health(fixture: &mut Fixture, entity: Entity, health: i32) {
     fixture
         .world
         .resource_mut::<ManagedScriptStore>()
-        .fixed_fields_mut(entity, ScriptTypeId(SCRIPT_TYPE_ID))
+        .fixed_fields_mut(entity, ScriptTypeId::from_raw_unchecked(SCRIPT_TYPE_ID))
         .unwrap()
         .copy_from_slice(&health.to_le_bytes());
 }

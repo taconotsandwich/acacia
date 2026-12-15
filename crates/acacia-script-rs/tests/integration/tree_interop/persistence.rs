@@ -4,16 +4,16 @@
 
 use crate::golden::{GoldenOptions, GoldenSave, golden_options, golden_save, shared_quest_name};
 use crate::support::fixture;
-use acacia_script_rs::tree::{self, LoadMode, TreeObject};
+use acacia_script_rs::acacia_tree::{self, LoadMode, TreeObject};
 use glam::Quat;
 
 #[test]
 fn options_write_and_read_the_csharp_fixture() {
     let bytes = fixture("persistence/options.aval");
-    assert_eq!(tree::write(&mut golden_options()).expect("writes"), bytes);
-    let mut read: GoldenOptions = tree::read(&bytes, LoadMode::Strict).expect("reads");
+    assert_eq!(acacia_tree::write(&mut golden_options()).expect("writes"), bytes);
+    let mut read: GoldenOptions = acacia_tree::read(&bytes, LoadMode::Strict).expect("reads");
     assert_eq!(read, golden_options());
-    assert_eq!(tree::write(&mut read).expect("rewrites"), bytes);
+    assert_eq!(acacia_tree::write(&mut read).expect("rewrites"), bytes);
 }
 
 /// The options file: magic, format, then entries of u64 type id, i64 timestamp and a
@@ -52,9 +52,9 @@ fn the_options_file_keys_the_payload_by_the_derived_type_id() {
 #[test]
 fn a_save_writes_and_reads_the_csharp_fixture_with_one_shared_quest() {
     let bytes = fixture("persistence/save.aval");
-    assert_eq!(tree::write(&mut golden_save()).expect("writes"), bytes);
-    let mut read: GoldenSave = tree::read(&bytes, LoadMode::Strict).expect("reads");
+    assert_eq!(acacia_tree::write(&mut golden_save()).expect("writes"), bytes);
+    let mut read: GoldenSave = acacia_tree::read(&bytes, LoadMode::Strict).expect("reads");
     assert_eq!((read.level.as_str(), read.facing), ("forest", Quat::IDENTITY));
     assert_eq!(shared_quest_name(&read), "dragon");
-    assert_eq!(tree::write(&mut read).expect("rewrites"), bytes);
+    assert_eq!(acacia_tree::write(&mut read).expect("rewrites"), bytes);
 }

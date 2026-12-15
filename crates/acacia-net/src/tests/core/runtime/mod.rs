@@ -20,7 +20,7 @@ impl<'de> Deserialize<'de> for DecodeProbe {
 
 impl NetMessage for DecodeProbe {
     fn type_id() -> MessageTypeId {
-        MessageTypeId(0xDEC0_DE01)
+        MessageTypeId::from_raw_unchecked(0xDEC0_DE01)
     }
 
     fn type_name() -> &'static str {
@@ -303,7 +303,7 @@ fn typed_decode_is_skipped_when_global_wire_budget_is_full() {
         .store(TYPED_INBOX_GLOBAL_BYTE_CAPACITY, Ordering::Relaxed);
 
     DECODE_CALLS.store(0, Ordering::Relaxed);
-    let payload = crate::core::codec::encode_bounded_str(&DecodeProbe(9)).unwrap();
+    let payload = crate::core::codec::encode_bounded_value(&DecodeProbe(9)).unwrap();
     let header = FrameHeader {
         flags: 0,
         channel: ChannelKind::ReliableOrdered,
@@ -336,7 +336,7 @@ fn tap_byte_budget_drops_oldest_and_reports_encoded_bytes() {
     let queue = Arc::new(Mutex::new(VecDeque::new()));
     let full = RawInbound {
         from: ConnectionId(1),
-        type_id: MessageTypeId(1),
+        type_id: MessageTypeId::from_raw_unchecked(1),
         channel: ChannelKind::ReliableOrdered,
         bytes: Bytes::from(vec![0u8; TAP_QUEUE_BYTE_CAPACITY]),
     };
@@ -344,7 +344,7 @@ fn tap_byte_budget_drops_oldest_and_reports_encoded_bytes() {
 
     let newest = RawInbound {
         from: ConnectionId(2),
-        type_id: MessageTypeId(2),
+        type_id: MessageTypeId::from_raw_unchecked(2),
         channel: ChannelKind::ReliableOrdered,
         bytes: Bytes::from_static(b"x"),
     };

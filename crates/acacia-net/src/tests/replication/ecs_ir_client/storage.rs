@@ -18,7 +18,9 @@ fn snapshot_materializes_managed_placeholder_storage() {
         .unwrap();
     {
         let store = fixture.world.resource::<ManagedScriptStore>();
-        let entry = store.get(entity, ScriptTypeId(SCRIPT_TYPE_ID)).unwrap();
+        let entry = store
+            .get(entity, ScriptTypeId::from_raw_unchecked(SCRIPT_TYPE_ID))
+            .unwrap();
         assert_eq!(entry.slot().gc_handle, 0);
         assert_eq!(entry.fixed_fields(), 120_i32.to_le_bytes());
     }
@@ -62,12 +64,12 @@ fn snapshot_update_preserves_live_attachment_and_publishes_owner_resync() {
     fixture
         .world
         .resource_mut::<ManagedScriptStore>()
-        .adopt_neutralized(entity, ScriptTypeId(SCRIPT_TYPE_ID), live_slot, 4)
+        .adopt_neutralized(entity, ScriptTypeId::from_raw_unchecked(SCRIPT_TYPE_ID), live_slot, 4)
         .unwrap();
     let attachment_identity = fixture
         .world
         .resource::<ManagedScriptStore>()
-        .get(entity, ScriptTypeId(SCRIPT_TYPE_ID))
+        .get(entity, ScriptTypeId::from_raw_unchecked(SCRIPT_TYPE_ID))
         .unwrap()
         .attachment_identity();
     let packet_layout_id = fixture
@@ -110,7 +112,9 @@ fn snapshot_update_preserves_live_attachment_and_publishes_owner_resync() {
 
     {
         let store = fixture.world.resource::<ManagedScriptStore>();
-        let entry = store.get(entity, ScriptTypeId(SCRIPT_TYPE_ID)).unwrap();
+        let entry = store
+            .get(entity, ScriptTypeId::from_raw_unchecked(SCRIPT_TYPE_ID))
+            .unwrap();
         assert_eq!(entry.slot().gc_handle, 0xcafe);
         assert_eq!(entry.attachment_identity(), attachment_identity);
         assert_eq!(entry.fixed_fields(), 121_i32.to_le_bytes());
@@ -308,7 +312,7 @@ fn postcommit_epoch_supersedes_teardown_cache_before_the_next_managed_crossing()
     fixture
         .world
         .resource_mut::<ManagedScriptStore>()
-        .adopt_neutralized(despawned, ScriptTypeId(SCRIPT_TYPE_ID), slot, 4)
+        .adopt_neutralized(despawned, ScriptTypeId::from_raw_unchecked(SCRIPT_TYPE_ID), slot, 4)
         .unwrap();
     TEARDOWN_DISPATCHES.with(|count| count.set(0));
     TEARDOWN_FIRST_STORAGE_EPOCH.with(|epoch| epoch.set(None));

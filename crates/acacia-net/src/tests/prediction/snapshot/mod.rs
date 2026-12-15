@@ -47,7 +47,7 @@ fn same_inner_state_type_produces_stable_id() {
 #[test]
 fn snapshot_round_trip_via_postcard() {
     let snap = ServerSnapshot::new(InputSeq(42), MockState { x: 7 });
-    let bytes = crate::core::codec::encode_bounded_str(&snap).unwrap();
-    let back: ServerSnapshot<MockState> = crate::core::codec::decode_bounded_str(&bytes).unwrap();
+    let bytes = crate::core::codec::encode_bounded_value(&snap).unwrap();
+    let back: ServerSnapshot<MockState> = crate::core::codec::decode_bounded_value(&bytes).unwrap();
     assert_eq!(snap, back);
 }

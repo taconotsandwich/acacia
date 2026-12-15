@@ -20,21 +20,37 @@ mod svg;
 mod table;
 mod text;
 mod touch;
-pub use animation::*;
+pub use animation::{FillMode, IterationCount, PlayState, PlaybackDirection};
 pub use audio_cue::{AUDIO_CUE_SLOTS, AUDIO_CUE_VOLUME_PROPERTY, AudioCue, AudioCueSlot, AudioCueSlotMeta, AudioCues};
-pub use background::*;
-pub use clip_path::*;
-pub use color::*;
-pub use filter::*;
-pub use gradient::*;
-pub use interaction::*;
-pub use mask::*;
-pub use outline::*;
-pub use scroll::*;
-pub use svg::*;
+pub use background::{
+    BackgroundBox, BackgroundPosition, BackgroundPositionAxis, BackgroundRepeat, BackgroundSize, BackgroundSizeValue,
+};
+pub use clip_path::{ClipPath, ShapeRadius};
+pub use color::{AutoColor, ColorOrCurrent, SvgPaint};
+pub use filter::{DropShadow, FilterList, FilterOp};
+pub use gradient::{
+    BackgroundImage, Gradient, GradientColorSpace, GradientGeometry, GradientStop, HueInterpolation, LinearDirection,
+};
+pub use interaction::{
+    AnchorName, Appearance, Cursor, CursorImage, InterestDelay, NavTarget, PointerEvents, PositionAlignment,
+    PositionAnchor, PositionArea, PositionSide, PositionTryFallbacks, UserSelect,
+};
+pub use mask::{MaskClip, MaskMode};
+pub use outline::{BorderStyle, OutlineStyle};
+pub use scroll::{
+    OverflowAnchor, Overscroll, ScrollBehavior, ScrollSnapAlign, ScrollSnapAlignValue, ScrollSnapAxis, ScrollSnapStop,
+    ScrollSnapStrictness, ScrollSnapType, ScrollbarColors, ScrollbarGutter, ScrollbarLength, ScrollbarTrackPress,
+    ScrollbarWidth,
+};
+pub use svg::{StrokeLinecap, StrokeLinejoin};
 pub use table::{BorderCollapse, CaptionSide, EmptyCells, TableLayout};
-pub use text::*;
-pub use touch::*;
+pub use text::{
+    Direction, FontStyle, LineHeight, ListStylePosition, ListStyleType, OverflowWrap, TextAlign, TextAlignSpec,
+    TextDecorationLine, TextDecorationSkipInk, TextDecorationStyle, TextDecorationThickness, TextFit, TextFitMethod,
+    TextOverflow, TextRendering, TextShadow, TextSpacing, TextTransform, UnicodeBidi, VerticalAlign, WhiteSpace,
+    WordBreak,
+};
+pub use touch::{TouchAction, TouchActionPermissions};
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub enum LengthPercentageAuto {

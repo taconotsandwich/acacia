@@ -1,11 +1,12 @@
 //! Thin C ABI facade crate for `acacia-runtime`.
 //!
-//! This crate forwards `acacia-runtime` directly so the exported dynamic
-//! library filename stays stable at `acacia_runtime`.
+//! Links `acacia-runtime`'s entry points and managed P/Invoke exports into the
+//! `acacia_runtime` dynamic and static libraries.
 
 #![forbid(unsafe_code)]
 
-pub use acacia_runtime::*;
+#[used]
+static RETAIN_RUNTIME_EXPORTS: fn() = acacia_runtime::retain_cdylib_exports;
 
 #[cfg(test)]
 #[path = "tests/lib/mod.rs"]

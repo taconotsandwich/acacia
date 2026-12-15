@@ -30,7 +30,7 @@ Package: `acacia-core`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `world` | `World` split by concern: `entity`, `structural`, `component`, `resources`, `instances`, `enable`, `activity`, `removal`, `reserve`, `clone`, `dynamic` |
+| `world` | `World` split by concern: `entity`, `structural`, `component`, `resources`, `instances` (`InstanceLookupError`), `enable`, `activity`, `removal`, `reserve`, `clone`, `dynamic` (`DynamicComponentError`) |
 | `archetype` | `ArchetypeTable` and `Archetypes`; row `transfer`, `occupancy`, per-row `activity` bits, `clone` |
 | `column` | Typed and byte columns, `ComponentSlot`, `ComponentSlotMut`, `SplitBorrow` |
 | `query` | `WorldQuery`, `Access`, filters, iteration, `QueryState`, activity policies in `src/query/policy.rs` |
@@ -39,7 +39,7 @@ Package: `acacia-core`. Zone: runtime.
 | `world_access` | `WorldAccess`, `ComponentRow`, `ComponentRowMut`, split borrows of one entity |
 | `command`, `event`, `resource`, `change_detection`, `dynamic` | Deferred commands, events, resources, change stamps, runtime-typed components |
 | `hierarchy`, `disable`, `multi_instance`, `node_guard` | Parent links, activity, extra component instances, the node hooks |
-| `tags`, `layers` | `Tags`, `TagRegistry`, `TagQuery`, `Name`; `CollisionFilter`, `RenderLayers` |
+| `tags`, `layers` | `Tags`, `TagRegistry`, `TagQuery`, `TagError`, `Name`; `CollisionFilter`, `RenderLayers` |
 | `transform2d` (`dimension-2d`), `transform3d` (`dimension-3d`), `transform_propagation`, `transform_depth`, `transform_motion` | Transform components, propagation, teleport resets |
 | `src/proofs/` | Kani proofs of the activity, layer, policy and tag bit rules, compiled only under `cfg(kani)` |
 

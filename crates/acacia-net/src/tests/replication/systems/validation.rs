@@ -101,7 +101,11 @@ fn validation_rejects_duplicate_spawn_identity() {
 fn validation_rejects_unknown_network_and_component_identities() {
     let known_type = ReplicatedTypeId(10);
     let mut registry = ReplicationRegistry::new();
-    registry.insert(replication_record(known_type, ComponentTypeId(10), |_| Ok(())));
+    registry.insert(replication_record(
+        known_type,
+        ComponentTypeId::from_raw_unchecked(10),
+        |_| Ok(()),
+    ));
     let mut world = empty_world(registry);
     let peer = ConnectionId(2);
     let mapped_id = network_id(1);
@@ -181,10 +185,16 @@ fn validation_dry_runs_every_payload_before_structural_apply() {
     let first_type = ReplicatedTypeId(20);
     let second_type = ReplicatedTypeId(21);
     let mut registry = ReplicationRegistry::new();
-    registry.insert(replication_record(first_type, ComponentTypeId(20), |_| Ok(())));
-    registry.insert(replication_record(second_type, ComponentTypeId(21), |_| {
-        Err("invalid payload".to_owned())
-    }));
+    registry.insert(replication_record(
+        first_type,
+        ComponentTypeId::from_raw_unchecked(20),
+        |_| Ok(()),
+    ));
+    registry.insert(replication_record(
+        second_type,
+        ComponentTypeId::from_raw_unchecked(21),
+        |_| Err("invalid payload".to_owned()),
+    ));
     let world = empty_world(registry);
     let peer = ConnectionId(3);
     let id = network_id(1);
@@ -265,7 +275,7 @@ fn component_domain_release_preserves_ecs_ir_state_until_final_lease() {
     let peer = ConnectionId(31);
     let network_id = network_id(301);
     let entity = world.spawn();
-    let script_type_id = ScriptTypeId(17);
+    let script_type_id = ScriptTypeId::from_raw_unchecked(17);
     let entity_bits = (u64::from(entity.generation()) << 32) | u64::from(entity.index());
     let mut scripts = ManagedScriptStore::new();
     scripts

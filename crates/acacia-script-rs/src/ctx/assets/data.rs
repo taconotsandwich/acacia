@@ -16,7 +16,7 @@ use acacia_core::{Asset, AssetRef};
 
 use super::super::ScriptCtx;
 use super::AssetError;
-use crate::tree::{self, DATA_TYPE_KEY, TreeError, TreeObject};
+use acacia_tree::{DATA_TYPE_KEY, TreeError, TreeObject};
 
 /// Why a data asset could not be read.
 #[derive(Clone, Debug, PartialEq)]
@@ -71,5 +71,5 @@ impl ScriptCtx<'_> {
 pub(crate) fn read_payload<T: TreeObject>(bytes: &[u8]) -> Result<T, TreeError> {
     let mut table = decode_table(bytes).map_err(|error| TreeError::new(error.to_string()))?;
     table.remove(DATA_TYPE_KEY);
-    tree::read_data_asset(&table)
+    acacia_tree::read_data_asset(&table)
 }

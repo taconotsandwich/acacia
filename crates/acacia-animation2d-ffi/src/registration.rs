@@ -3,6 +3,9 @@ use acacia_scripting_ffi::component_exists;
 pub fn register() {
     struct Package;
     crate::commands::register();
+    acacia_scripting_core::requested_assets::register::<Package>(&[
+        <acacia_animation2d::SpriteAnimationClip as acacia_core::Asset>::TYPE_NAME,
+    ]);
     acacia_scripting_ffi::ffi::component_probe::register_component_probe::<Package>(component_probe);
     crate::retain_domain_ffi_exports();
 }

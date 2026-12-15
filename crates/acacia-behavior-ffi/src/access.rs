@@ -28,7 +28,7 @@ pub(super) fn validate_live_owner(world: &World, owner: BehaviorOwner) -> Result
         return Err(invalid_handle("behavior owner attachment identity is invalid"));
     }
 
-    let script_type_id = ScriptTypeId(owner.script_type_id);
+    let script_type_id = ScriptTypeId::from_raw_unchecked(owner.script_type_id);
     if acacia_scripting_ffi::systems::is_script_retiring(world, owner.entity, script_type_id)
         || is_script_attachment_retiring(world, owner.entity, script_type_id, owner.attachment_identity)
     {

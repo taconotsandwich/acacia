@@ -1,7 +1,7 @@
 //! Editor window state: the fields a window names, stored as one value tree and read
 //! Strict, the way a C# window stores its serialized fields.
 
-use acacia_script_rs::tree::{self, LoadMode, Table, TreeError, TreeReader, TreeWriter};
+use acacia_script_rs::acacia_tree::{self, LoadMode, Table, TreeError, TreeReader, TreeWriter};
 
 use crate::EditorWindow;
 
@@ -9,7 +9,7 @@ use crate::EditorWindow;
 pub fn capture_window(
     write: impl FnOnce(&mut TreeWriter, &mut Table) -> Result<(), TreeError>,
 ) -> Result<Vec<u8>, String> {
-    tree::write_fields_with(write).map_err(|error| error.to_string())
+    acacia_tree::write_fields_with(write).map_err(|error| error.to_string())
 }
 
 /// Reads `bytes` into `window` Strict with `read`, which reads the fields `known` names.
@@ -23,7 +23,7 @@ pub fn restore_window<T: EditorWindow>(
 ) -> Result<(), String> {
     let before = window.capture_fields()?;
     let apply = |window: &mut T, bytes: &[u8]| {
-        tree::read_fields_with(bytes, LoadMode::Strict, known, |reader, table, found| {
+        acacia_tree::read_fields_with(bytes, LoadMode::Strict, known, |reader, table, found| {
             read(window, reader, table, found)
         })
     };

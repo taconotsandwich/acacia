@@ -24,7 +24,7 @@ fn registration_commit_uses_preinstalled_paired_metadata() {
 
         scope.with_mut(|world| {
             let script_types = world.resource::<ScriptTypeMap>();
-            let type_id = ScriptTypeId(entry.type_id);
+            let type_id = ScriptTypeId::from_raw_unchecked(entry.type_id);
             assert!(!script_types.registration_set_active());
             assert!(script_types.get(type_id).is_some());
             assert_eq!(script_types.user_field_size(type_id), 4);

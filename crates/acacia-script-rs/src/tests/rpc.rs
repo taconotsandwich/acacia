@@ -56,7 +56,7 @@ fn rpc_record() -> ScriptRecord {
     let mut record = record!(RpcActor, NAME);
     record.rpc_methods = Box::leak(Box::new([ScriptRpcMethod {
         id: 7,
-        script_type: ScriptTypeId::from_name(NAME).0,
+        script_type: ScriptTypeId::from_name(NAME).value(),
         signature: 9,
         direction: ScriptRpcDirection::Server,
         require_owner: true,

@@ -19,8 +19,8 @@ fn detach_removes_only_runtimes_owned_by_the_live_attachment() {
     world.insert_resource(dispatcher);
     world.insert_resource(ManagedDispatchState::default());
     world.insert_resource(ScriptStorageEpoch::default());
-    let owner = BehaviorOwner::new(entity, script_type_id.0, attachment_identity);
-    let survivor_owner = BehaviorOwner::new(entity, script_type_id.0, attachment_identity + 1);
+    let owner = BehaviorOwner::new(entity, script_type_id.value(), attachment_identity);
+    let survivor_owner = BehaviorOwner::new(entity, script_type_id.value(), attachment_identity + 1);
     let vm = condition_vm();
     let mut runtimes = BehaviorRuntimeSet::default();
     let removed = runtimes.insert(BehaviorInstance::new(owner, vm.clone()));
@@ -31,7 +31,7 @@ fn detach_removes_only_runtimes_owned_by_the_live_attachment() {
         acacia_scripting_ffi::ffi::script::acacia_script_detach_from_world(
             &mut world,
             ffi_entity,
-            FfiScriptTypeId(script_type_id.0),
+            FfiScriptTypeId(script_type_id.value()),
         ),
         StatusCode::Ok
     );

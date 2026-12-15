@@ -75,6 +75,12 @@ pub mod plugins;
 // C# agents consume.
 #[cfg(feature = "script-bridge")]
 pub mod ffi;
+
+/// Keep the networking C exports reachable from `acacia-net-cdylib`.
+pub fn retain_cdylib_exports() {
+    #[cfg(feature = "script-bridge")]
+    ffi::retain_managed_exports();
+}
 #[cfg(test)]
 #[path = "tests/test_dispatch/mod.rs"]
 mod test_dispatch;

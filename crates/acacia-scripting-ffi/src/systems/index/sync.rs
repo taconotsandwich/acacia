@@ -134,7 +134,7 @@ impl ScriptDispatchIndex {
             })
             .collect();
         self.entries.retain_mut(|entry| {
-            let script_type_id = ScriptTypeId(entry.script.script_type_id);
+            let script_type_id = ScriptTypeId::from_raw_unchecked(entry.script.script_type_id);
             let Some(&(execution_order, registration_index, callback_mask)) = metadata.get(&script_type_id) else {
                 return false;
             };
@@ -221,7 +221,7 @@ impl ScriptDispatchIndex {
                         key.script_type_id,
                     )),
                     started: slot.started,
-                    script_type_id: key.script_type_id.0,
+                    script_type_id: key.script_type_id.value(),
                     active_in_hierarchy,
                     phase_active_in_hierarchy: active_in_hierarchy,
                     fixed_blob,

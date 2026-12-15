@@ -80,11 +80,11 @@ fn read_script_owner(world: &World, request: PatchOwnerRecord) -> PacketResult<S
     let fixed_length = {
         let types = world.resource::<ScriptTypeMap>();
         let info = types
-            .get(ScriptTypeId(request.owner.concrete_type_id))
+            .get(ScriptTypeId::from_raw_unchecked(request.owner.concrete_type_id))
             .ok_or_else(|| PacketFailure::new(PacketStatus::NotFound, "script type is not registered"))?;
         info.field_blob_size
     };
-    let script_type_id = ScriptTypeId(request.owner.concrete_type_id);
+    let script_type_id = ScriptTypeId::from_raw_unchecked(request.owner.concrete_type_id);
     let attached = world.get_resource::<ManagedScriptStore>().is_some_and(|store| {
         store
             .get(entity, script_type_id)
@@ -153,7 +153,7 @@ fn stage_script_patch(
     let field_map = world.resource::<FieldMapResource>();
     let (blob, field_ids) = script_metadata(&field_map, request.owner.concrete_type_id)?;
     let entity = entity_from_bits(request.owner.entity_bits);
-    let script_type_id = ScriptTypeId(request.owner.concrete_type_id);
+    let script_type_id = ScriptTypeId::from_raw_unchecked(request.owner.concrete_type_id);
     let identity = ScriptOwnerIdentity::from(request.owner);
     let mut fixed_changed = false;
     let mut changed_field_ids = Vec::new();
@@ -337,7 +337,7 @@ fn apply_script_patch(
     staged: StagedScriptPatch,
 ) -> PacketResult<PatchOutcome> {
     let entity = entity_from_bits(request.owner.entity_bits);
-    let script_type_id = ScriptTypeId(request.owner.concrete_type_id);
+    let script_type_id = ScriptTypeId::from_raw_unchecked(request.owner.concrete_type_id);
     if staged.changed {
         world
             .resource::<ScriptStorageEpoch>()

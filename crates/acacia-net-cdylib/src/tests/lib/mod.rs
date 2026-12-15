@@ -1,7 +1,4 @@
-/// This crate is a pure `pub use <parent>::*` C ABI facade with no logic of
-/// its own. Building and running this test forces the facade to compile and
-/// link, which fails if the re-export ever stops resolving against the
-/// parent crate — that compile-and-link check is the crate's breadth
-/// evidence.
+/// Building and running this test proves the `cdylib` facade compiles and
+/// resolves its retention hook against `acacia-net`.
 #[test]
-fn facade_reexports_the_parent_surface() {}
+fn facade_retains_the_parent_exports() {}

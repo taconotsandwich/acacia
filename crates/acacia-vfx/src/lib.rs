@@ -397,7 +397,10 @@ pub use value::{ParticleValue, RandomMode, ValueType};
 #[doc(hidden)]
 pub mod unstable {
     #[cfg(feature = "shader-authoring")]
-    pub use crate::shader_registry::*;
+    pub use crate::shader_registry::{
+        DRAW_GPU, PARTICLE_COLLISION, PARTICLE_COMPACT, PARTICLE_EVENTS, PARTICLE_SIM, PARTICLE_SORT, PARTICLE_SPAWN,
+        SHADER_VARIANT_SETS,
+    };
 
     /// Authoring metadata and mounted UI extension for `<acacia-vfx>`.
     #[cfg(any(feature = "ui-authoring", feature = "ui"))]

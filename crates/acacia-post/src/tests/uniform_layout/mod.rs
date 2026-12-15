@@ -2,7 +2,7 @@
 #[path = "shader_layout.rs"]
 mod compiled;
 #[cfg(feature = "shader-authoring")]
-pub use compiled::*;
+pub use compiled::{Layout, check, compile_msl, registered_struct};
 
 #[cfg(feature = "post3d")]
 pub fn put_floats(bytes: &mut [u8], offset: usize, values: &[f32]) {

@@ -46,7 +46,7 @@ unsafe extern "C" fn complete_packet(packet_ptr: *mut u8, packet_len: u32) -> u3
 
 fn dispatch_world(script_count: usize, sample_seed: u64) -> World {
     let mut world = World::new();
-    let script_type_id = ScriptTypeId(1);
+    let script_type_id = ScriptTypeId::from_raw_unchecked(1);
     let mut type_map = ScriptTypeMap::new();
     type_map.register(
         script_type_id,
@@ -121,7 +121,7 @@ fn mixed_dispatch_world(entity_count: usize, sample_seed: u64) -> World {
     let mut type_map = ScriptTypeMap::new();
     for type_index in 0..TYPE_COUNT {
         type_map.register(
-            ScriptTypeId(100 + u64::try_from(type_index).expect("benchmark type index")),
+            ScriptTypeId::from_raw_unchecked(100 + u64::try_from(type_index).expect("benchmark type index")),
             format!("MixedDispatchBenchmark{type_index}"),
             LAYOUT_FINGERPRINT ^ sample_seed,
             mixed_callback_mask(type_index),
@@ -141,7 +141,8 @@ fn mixed_dispatch_world(entity_count: usize, sample_seed: u64) -> World {
         let entity_bits = (u64::from(entity.generation()) << 32) | u64::from(entity.index());
         let combination = COMBINATIONS[entity_index % COMBINATIONS.len()];
         for &type_index in combination {
-            let script_type_id = ScriptTypeId(100 + u64::try_from(type_index).expect("benchmark type index"));
+            let script_type_id =
+                ScriptTypeId::from_raw_unchecked(100 + u64::try_from(type_index).expect("benchmark type index"));
             let mut slot = ScriptSlot::new(GCHandle(next_handle), entity_bits, mixed_callback_mask(type_index));
             slot.started = 1;
             world

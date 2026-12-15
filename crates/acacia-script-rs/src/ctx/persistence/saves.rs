@@ -11,7 +11,7 @@ use acacia_core::{
 };
 use acacia_ecs::World;
 
-use crate::tree::{self, LoadMode, TreeObject};
+use acacia_tree::{LoadMode, TreeObject};
 
 use super::{PersistenceError, PersistenceSeam};
 
@@ -52,7 +52,7 @@ impl<'a> SaveSystem<'a> {
         data: &mut T,
         metadata: Option<&SaveMetadata>,
     ) -> Result<(), PersistenceError> {
-        let bytes = tree::write(data)?;
+        let bytes = acacia_tree::write(data)?;
         let pairs = match metadata {
             Some(metadata) => metadata.to_pairs()?,
             None => BTreeMap::new(),
@@ -71,7 +71,7 @@ impl<'a> SaveSystem<'a> {
         if !self.seam.read_save(self.world, slot_index, &mut stored)? {
             return Ok(SaveReadResult::missing());
         }
-        let value = tree::read(&stored.data, LoadMode::Strict)?;
+        let value = acacia_tree::read(&stored.data, LoadMode::Strict)?;
         Ok(SaveReadResult::found(value, stored.schema_version))
     }
 
@@ -118,7 +118,7 @@ impl<'a> SaveSystem<'a> {
             interval_seconds: config.interval_seconds,
             payload_factory: Box::new(move || {
                 let mut value = (data_factory)();
-                let bytes = tree::write(&mut value)?;
+                let bytes = acacia_tree::write(&mut value)?;
                 let pairs = match metadata_factory.as_mut().and_then(|factory| (factory)()) {
                     Some(metadata) => metadata.to_pairs()?,
                     None => BTreeMap::new(),
@@ -136,7 +136,7 @@ impl<'a> SaveSystem<'a> {
         data: &mut T,
         metadata: Option<&SaveMetadata>,
     ) -> Result<SaveTask<()>, PersistenceError> {
-        let bytes = tree::write(data)?;
+        let bytes = acacia_tree::write(data)?;
         let pairs = match metadata {
             Some(metadata) => metadata.to_pairs()?,
             None => BTreeMap::new(),
@@ -155,7 +155,7 @@ impl<'a> SaveSystem<'a> {
             .map(|document| match document {
                 None => Ok(SaveReadResult::missing()),
                 Some(doc) => {
-                    let value = tree::read(&doc.data, LoadMode::Strict)?;
+                    let value = acacia_tree::read(&doc.data, LoadMode::Strict)?;
                     Ok(SaveReadResult::found(value, doc.schema_version))
                 }
             }))

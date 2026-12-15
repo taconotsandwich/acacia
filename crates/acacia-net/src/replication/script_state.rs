@@ -30,7 +30,7 @@ impl ScriptState {
     pub(crate) fn capture(world: &World, entity: Entity, script: u64) -> Result<Self, String> {
         #[cfg(feature = "native-script-replication")]
         if let Some(native) = world.get_resource::<crate::replication::script::NativeScriptReplication>()
-            && let Some(entry) = native.registry.get(ScriptTypeId(script))
+            && let Some(entry) = native.registry.get(ScriptTypeId::from_raw_unchecked(script))
         {
             let metadata = native
                 .field_map
@@ -53,7 +53,8 @@ impl ScriptState {
                 owner,
                 storage_identity: attachment,
                 metadata: metadata.clone(),
-                fields: acacia_script_rs::replication::capture_script_fields(world, entity, entry, metadata)?,
+                fields: acacia_script_rs::replication::capture_script_fields(world, entity, entry, metadata)
+                    .map_err(|error| error.to_string())?,
             });
         }
         let map = world
@@ -63,7 +64,9 @@ impl ScriptState {
         let store = world
             .get_resource::<ManagedScriptStore>()
             .ok_or("missing managed script storage")?;
-        let entry = store.get(entity, ScriptTypeId(script)).ok_or("script is detached")?;
+        let entry = store
+            .get(entity, ScriptTypeId::from_raw_unchecked(script))
+            .ok_or("script is detached")?;
         let owner = OwnerKey::script(
             ((entity.generation() as u64) << 32) | u64::from(entity.index()),
             script,
@@ -149,7 +152,10 @@ impl ScriptState {
         {
             let prepared = match world.get_resource::<crate::replication::script::NativeScriptReplication>() {
                 Some(native) => {
-                    if let Some(entry) = native.registry.get(ScriptTypeId(self.metadata.type_id)) {
+                    if let Some(entry) = native
+                        .registry
+                        .get(ScriptTypeId::from_raw_unchecked(self.metadata.type_id))
+                    {
                         Some((
                             entry.component_type_id().ok_or("missing native script column")?,
                             acacia_script_rs::replication::prepare_script_fields(
@@ -158,7 +164,8 @@ impl ScriptState {
                                 entry,
                                 &self.metadata,
                                 &self.fields,
-                            )?,
+                            )
+                            .map_err(|error| error.to_string())?,
                         ))
                     } else {
                         None
@@ -183,7 +190,7 @@ impl ScriptState {
                 .get_resource_mut::<ManagedScriptStore>()
                 .ok_or("missing managed script storage")?;
             store
-                .fixed_fields_mut(self.entity, ScriptTypeId(self.metadata.type_id))
+                .fixed_fields_mut(self.entity, ScriptTypeId::from_raw_unchecked(self.metadata.type_id))
                 .ok_or("script is detached")?
                 .copy_from_slice(&self.fields.fixed);
             let dynamic = store

@@ -11,7 +11,7 @@ fn hot_attach_and_remove_thousands_rebuilds_dense_order_once_per_wave() {
     assert!(ensure_dispatch_index(&mut world));
     let initial_rebuilds = world.resource::<ScriptDispatchIndex>().derived_rebuild_count;
 
-    let script_type = ScriptTypeId(15);
+    let script_type = ScriptTypeId::from_raw_unchecked(15);
     let mask = CallbackMask(CallbackMask::CB_UPDATE);
     register(world.resource_mut::<ScriptTypeMap>(), script_type, mask);
 
@@ -69,7 +69,7 @@ fn hot_attach_and_remove_thousands_rebuilds_dense_order_once_per_wave() {
 
 #[test]
 fn activity_and_slot_changes_update_only_the_affected_entity() {
-    let script_type = ScriptTypeId(20);
+    let script_type = ScriptTypeId::from_raw_unchecked(20);
     let mut map = ScriptTypeMap::new();
     register(
         &mut map,

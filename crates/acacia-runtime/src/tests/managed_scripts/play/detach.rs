@@ -15,8 +15,8 @@ fn detach_all_intents_keep_registration_type_order() {
     let mut world = acacia_ecs::World::new();
     let first_entity = world.spawn();
     let second_entity = world.spawn();
-    let first_registered = ScriptTypeId(20);
-    let second_registered = ScriptTypeId(10);
+    let first_registered = ScriptTypeId::from_raw_unchecked(20);
+    let second_registered = ScriptTypeId::from_raw_unchecked(10);
     let mut script_types = ScriptTypeMap::new();
     script_types.register(
         first_registered,
@@ -71,8 +71,8 @@ fn detach_all_releases_unregistered_live_entries_and_placeholders() {
     let mut world = acacia_ecs::World::new();
     let placeholder_entity = world.spawn();
     let live_entity = world.spawn();
-    let placeholder_type = ScriptTypeId(1);
-    let unregistered_live_type = ScriptTypeId(2);
+    let placeholder_type = ScriptTypeId::from_raw_unchecked(1);
+    let unregistered_live_type = ScriptTypeId::from_raw_unchecked(2);
     let mut script_types = ScriptTypeMap::new();
     script_types.register(
         placeholder_type,
@@ -119,7 +119,7 @@ fn detach_all_releases_unregistered_live_entries_and_placeholders() {
 fn full_detach_rejects_same_key_placeholder_replacement_inside_dispatch_scope() {
     let mut world = acacia_ecs::World::new();
     let entity = world.spawn();
-    let script_type_id = ScriptTypeId(7);
+    let script_type_id = ScriptTypeId::from_raw_unchecked(7);
     let mut store = ManagedScriptStore::new();
     store
         .insert(
@@ -161,8 +161,8 @@ fn detach_all_cleans_failed_reload_placeholders_and_live_scripts() {
     let mut world = acacia_ecs::World::new();
     let live_entity = world.spawn();
     let neutralized_entity = world.spawn();
-    let live_type_id = ScriptTypeId(1);
-    let removed_type_id = ScriptTypeId(2);
+    let live_type_id = ScriptTypeId::from_raw_unchecked(1);
+    let removed_type_id = ScriptTypeId::from_raw_unchecked(2);
     let mut script_types = ScriptTypeMap::new();
     script_types.register(
         live_type_id,

@@ -4,8 +4,9 @@ mod output;
 mod scripts;
 mod writer;
 
-pub use output::*;
-pub use writer::*;
+pub use output::{to_toml_string, write_node_file};
+pub use writer::save_node;
+pub(crate) use writer::{RootCountPolicy, save_node_with_root_policy};
 
 #[cfg(test)]
 #[path = "tests/save/basic_tests/mod.rs"]

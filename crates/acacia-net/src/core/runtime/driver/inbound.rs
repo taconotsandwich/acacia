@@ -148,7 +148,7 @@ impl NetDriver {
                                 "unknown MessageTypeId 0x{:016x} from {:?}, dropping; \
                                  no typed decoder or raw inbox is registered \
                                  (did the receiver call recv::<T>() / OnMessage<T>?)",
-                                frame.header.type_id.raw(),
+                                frame.header.type_id.value(),
                                 from
                             );
                         }

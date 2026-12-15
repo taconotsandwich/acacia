@@ -64,6 +64,8 @@ pub mod native_script_methods;
 pub mod play_load_error;
 #[cfg(feature = "managed")]
 mod report_slot;
+#[cfg(feature = "managed")]
+pub mod requested_assets;
 pub mod script_commands;
 pub mod script_reload;
 pub mod zone_schema_records;
@@ -90,7 +92,7 @@ pub mod status;
 pub mod types;
 
 #[cfg(feature = "managed")]
-pub use dispatch::{ScriptDispatchScope, ScriptDispatchScopeFn, ScriptDispatcher};
+pub use dispatch::{ManagedPlayError, ScriptDispatchScope, ScriptDispatchScopeFn, ScriptDispatcher};
 #[cfg(feature = "managed")]
 pub use domain_ffi::{
     DomainFfiExports, DomainFfiScanError, DomainFfiSymbol, no_mangle_exports_in_source,
@@ -136,10 +138,19 @@ pub use script_quarantine::ScriptQuarantine;
 #[cfg(feature = "managed")]
 pub use script_slot::ScriptSlot;
 #[cfg(feature = "managed-data")]
-pub use script_type_map::ScriptTypeMap;
+pub use script_type_map::{NetworkContractError, ScriptRpcRegistrationError, ScriptTypeMap};
 pub use status::StatusCode;
 #[cfg(feature = "managed")]
-pub use types::*;
+pub use types::{
+    FfiBodyType, FfiBool, FfiClockState, FfiColor, FfiComponentTypeId, FfiCurveInterpolation, FfiEaseDirection,
+    FfiEntity, FfiGCHandle, FfiHandleState, FfiNavMeshBakeSettings2DFfi, FfiNavMeshBakeSettingsFfi, FfiNavMeshHit2DFfi,
+    FfiNavMeshHitFfi, FfiNavMeshStatsFfi, FfiNodeSpawnOptions, FfiOffMeshLinkDataFfi, FfiParticle,
+    FfiParticleEmitParams, FfiParticleParameterValue, FfiParticleSystem, FfiParticleSystemStatus, FfiPlaybackHandle,
+    FfiPlaybackStatus, FfiQuat, FfiScriptTypeId, FfiStepPosition, FfiTransform2D, FfiTransform3D, FfiValueShape,
+    FfiVec2, FfiVec3, FfiZone2D, FfiZone3D, FfiZoneBounds2D, FfiZoneBounds3D, FfiZoneContributionHeader,
+    FfiZoneProjection2D, FfiZoneProjection3D, FfiZoneQuery2DInfo, FfiZoneQuery3DInfo, FfiZoneShape2D, FfiZoneShape3D,
+    FfiZoneSnapshotInfo,
+};
 
 #[cfg(all(test, feature = "managed"))]
 #[path = "tests/node_guard.rs"]

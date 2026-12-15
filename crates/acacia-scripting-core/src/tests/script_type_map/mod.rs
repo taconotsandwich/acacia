@@ -3,7 +3,7 @@ use super::*;
 const LAYOUT_FINGERPRINT: u64 = 0x9a6d_4467_667b_832d;
 
 fn make_id(n: u64) -> ScriptTypeId {
-    ScriptTypeId(n)
+    ScriptTypeId::from_raw_unchecked(n)
 }
 
 fn register(map: &mut ScriptTypeMap, id: u64, name: &str) {

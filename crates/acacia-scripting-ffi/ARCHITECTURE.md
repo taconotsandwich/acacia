@@ -104,8 +104,10 @@ flushes them. `script_application_signals` runs at `Phase::PostRender`.
     bindgen enablement flag matches `Component::ENABLEABLE`.
 12. Hook registries are keyed by owner `TypeId`; a second registration by
     the same owner does nothing.
-13. The managed asset catalog request table recognizes wrapper keys in
-    every build. Package matchers handle the shared material request.
+13. The managed asset catalog request table recognizes core (`acacia-core`)
+    asset ids by default; each optional package registers its own catalog
+    ids through `acacia_scripting_core::requested_assets::register`, and
+    package matchers handle the shared material request.
 14. `acacia_node_load` uses the shared `load_registered_node_file`.
 
 ## Dependencies

@@ -145,7 +145,7 @@ fn live_handles_rejects_duplicate_script_slot_handles() {
         .resource_mut::<ManagedScriptStore>()
         .insert(
             alias_entity,
-            ScriptTypeId(TYPE_A),
+            ScriptTypeId::from_raw_unchecked(TYPE_A),
             ManagedScriptEntry::new(
                 ScriptSlot::new(GCHandle(1), FfiEntity::from(alias_entity).0, CallbackMask::NONE),
                 vec![0; 8],
@@ -153,7 +153,12 @@ fn live_handles_rejects_duplicate_script_slot_handles() {
             8,
         )
         .unwrap();
-    acacia_scripting_core::managed_component::attach(&mut fixture.world, alias_entity, ScriptTypeId(TYPE_A), true);
+    acacia_scripting_core::managed_component::attach(
+        &mut fixture.world,
+        alias_entity,
+        ScriptTypeId::from_raw_unchecked(TYPE_A),
+        true,
+    );
 
     let failure = live_handles(&fixture.world).unwrap_err();
     assert_eq!(failure.status, PacketStatus::Internal);
@@ -192,7 +197,7 @@ fn attach_rejects_a_gc_handle_owned_by_another_script_atomically() {
         fixture
             .world
             .resource::<ManagedScriptStore>()
-            .get(target, ScriptTypeId(TYPE_A))
+            .get(target, ScriptTypeId::from_raw_unchecked(TYPE_A))
             .is_none()
     );
     assert!(
@@ -244,7 +249,7 @@ fn attach_rejects_a_gc_handle_owned_by_a_live_reference_atomically() {
         fixture
             .world
             .resource::<ManagedScriptStore>()
-            .get(target, ScriptTypeId(TYPE_A))
+            .get(target, ScriptTypeId::from_raw_unchecked(TYPE_A))
             .is_none()
     );
     assert!(

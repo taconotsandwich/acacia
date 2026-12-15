@@ -147,7 +147,7 @@ fn attach_pending_managed_scripts_hydrates_authored_field_blob_in_managed_storag
     world.insert_resource(acacia_scripting_core::ManagedScriptStore::new());
     install_test_script_dispatch_scope(&mut world);
 
-    let type_id = acacia_scripting_core::ScriptTypeId(script_type_id_from_name(SCRIPT_NAME));
+    let type_id = acacia_scripting_core::ScriptTypeId::from_raw_unchecked(script_type_id_from_name(SCRIPT_NAME));
     let mut script_types = acacia_scripting_core::ScriptTypeMap::new();
     script_types.register(
         type_id,
@@ -162,7 +162,7 @@ fn attach_pending_managed_scripts_hydrates_authored_field_blob_in_managed_storag
         acacia_script_fields::field_map::reflection::seal_script_layout_fingerprint(
             acacia_script_fields::field_map::FieldBlobEntry {
                 network_schema_id: 0,
-                type_id: type_id.0,
+                type_id: type_id.value(),
                 layout_fingerprint: 0,
                 blob_size: 16,
                 blob_alignment: 16,
@@ -180,7 +180,7 @@ fn attach_pending_managed_scripts_hydrates_authored_field_blob_in_managed_storag
         )
         .expect("seal canonical v1 field-map fixture"),
     ]);
-    field_map.register_name(SCRIPT_NAME.to_string(), type_id.0);
+    field_map.register_name(SCRIPT_NAME.to_string(), type_id.value());
     world.insert_resource(field_map);
 
     install_test_managed_lifecycle_dispatcher(&mut world);
@@ -367,7 +367,8 @@ fn attach_pending_managed_scripts_names_native_attach_failures() {
 
     let entity = world.spawn();
     let entity_bits = (entity.generation() as u64) << 32 | entity.index() as u64;
-    let type_id = acacia_scripting_core::ScriptTypeId(script_type_id_from_name("Game.Scripts.Spawned"));
+    let type_id =
+        acacia_scripting_core::ScriptTypeId::from_raw_unchecked(script_type_id_from_name("Game.Scripts.Spawned"));
     let mut script_types = acacia_scripting_core::ScriptTypeMap::new();
     script_types.register(
         type_id,

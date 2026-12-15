@@ -10,7 +10,7 @@ use acacia_loader::{AssetServer, MemoryProvider, Text};
 
 use super::with_the_asset_stack::{TestCatalog, exclusive_ctx, seams};
 use crate::ctx::{AssetError, DataError};
-use crate::tree::{self, TreeError, TreeObject, TreeReader, TreeWriter};
+use acacia_tree::{TreeError, TreeObject, TreeReader, TreeWriter};
 
 /// A data type named after the managed class `Game.Items.Weapon`, so its files
 /// carry the header `Weapon`.
@@ -35,7 +35,7 @@ impl Asset for Weapon {
     const TYPE_NAME: &'static str = <Self as TreeObject>::SIMPLE_NAME;
 }
 
-tree::object_codec!(Weapon);
+acacia_tree::object_codec!(Weapon);
 
 impl TreeObject for Weapon {
     const NAME: &'static str = "Game.Items.Weapon";

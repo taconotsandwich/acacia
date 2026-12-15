@@ -27,14 +27,14 @@ Package: `acacia-networking`. Zone: runtime.
 | `src/core/plugin.rs` | `NetPlugin`: per-type senders and inboxes; installs `net_drain` and `net_flush` |
 | `src/core/runtime.rs`, `src/core/runtime/` | The network driver and its bounded command, inbox and event queues |
 | `src/core/transport/` | `TransportConfig`: QUIC (quinn, rustls), WebSocket, listeners, loopback, faulty loopback |
-| `codec`, `message`, `channel`, `sender` | `FrameHeader` and postcard payloads; `MessageTypeId`, `NetMessage`, `NetInbox`; `ChannelKind`; `Sender` |
+| `codec`, `message`, `channel`, `sender` | `FrameHeader`, `ReplicationCodecError`, and postcard payloads; `MessageTypeId`, `NetMessage`, `NetInbox`; `ChannelKind`; `Sender` |
 | `src/core/auth.rs`, `join_ticket` | `AuthHandler`, `NetworkCredentials`; ACJT tickets (HMAC-SHA256, replay cache) |
 | `authority` | `NetworkOwner`, `NetworkAuthorityScope`, `NetworkValidator`, `AuthorityPlugin` (`net_validate`) |
 | `interest` | `InterestPlugin`, `InterestTracker`: spatial-grid relevancy and per-client spawn and despawn (`net_interest`) |
 | `replication` | The typed path: `ReplicatedTypeId`, ticks, acks, `ReplicationPlugin` (`net_sync`), `ReplicationApplied` |
 | `ecs_ir_server`, `ecs_ir_client`, `ecs_ir_wire`, `ecs_ir_runtime` | The ECS-IR path: server emission, client apply, wire types, the plugin |
 | `src/replication/bridge.rs`, `native_transport` | `ReplicationBridgeSession` (bounded batch leases) and the native carrier of its batches |
-| `interpolation` | `SnapshotBuffer`, `RenderClock`, `InterpolationPlugin` (`net_interp`) |
+| `interpolation` | `SnapshotBuffer`, `RenderClock`, `InterpolationPlugin` (`net_interp`), `InterpolationIngestError` |
 | `prediction` | `PredictionPlugin`, `ServerPredictionPlugin`, `PredictionReplicationBridge` |
 | `rpc` | `RpcPlugin`, `RpcTarget`, `send_rpc`, owner checks, script RPCs |
 | `ffi` | The C ABI: session, messaging, ECS-IR bridge, interest, authority, clock, a standalone host |
@@ -43,13 +43,14 @@ Package: `acacia-networking`. Zone: runtime.
 ## Key types
 
 - `NetworkSession`: the World's session resource. `start_client`,
-  `start_server`, `start_host` and `stop` drive it; each start is one
-  `SessionGeneration`.
+  `start_server`, `start_host` and `stop` drive it; each start advances
+  `SessionGeneration` (private counter, read via `value`).
 - `NetPlugin`: the builder. `transport`, `auth`, `same_thread`, and
   `send`, `recv` or `bidir` per message type.
-- `NetMessage`, `MessageTypeId`: a message and its id, xxh64 of the
-  module path and name (`from_path`) or of a C# type name
-  (`from_type_name`).
+- `NetMessage`, `MessageTypeId`: a message and its id (private field),
+  xxh64 of the module path and name (`from_path`) or of a C# type name
+  (`from_type_name`), with `from_raw_unchecked` for wire and FFI ids and
+  `value` to read the hash.
 - `NetInbox<T>` and `Sender<T>`: the per-type receive resource and the
   cloneable send handle, which encodes on the engine thread.
 - `ChannelKind`: `ReliableOrdered`, `ReliableUnordered`, `Unreliable`.

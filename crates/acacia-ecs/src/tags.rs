@@ -28,7 +28,7 @@ impl core::fmt::Display for Name {
 }
 
 mod gameplay;
-pub use gameplay::{TagId, TagMatch, TagQuery, TagQueryMode, TagRegistry, Tags};
+pub use gameplay::{TagError, TagId, TagMatch, TagQuery, TagQueryMode, TagRegistry, Tags};
 
 #[cfg(test)]
 #[path = "tests/tags/mod.rs"]

@@ -365,7 +365,7 @@ fn scoped_slot_projects_typed_row_and_returns_closure_result() {
 fn scoped_slot_address_matches_the_row_address() {
     let (u32_tid, _, table) = u32_f32_table(&[(10, 0.5), (20, 1.5)]);
 
-    let shared_path = table.column_ptr_at(u32_tid, 1).expect("u32 column");
+    let shared_path = table.get_owned_column(u32_tid).expect("u32 column").ptr_at(1);
     let scoped = table
         .with_column_slot_mut(u32_tid, 1, |mut slot| slot.as_mut_ptr())
         .expect("u32 column");
@@ -472,7 +472,7 @@ fn scoped_slot_out_of_bounds_row_panics() {
 fn column_set_holds_a_write_beside_a_read_and_matches_the_pointer_path() {
     let (u32_tid, f32_tid, table) = u32_f32_table(&[(10, 0.5), (20, 1.5)]);
     let set = crate::column::ColumnSet::declared([u32_tid], [f32_tid]);
-    let pointer_path = table.column_ptr_at(f32_tid, 1).expect("f32 column");
+    let pointer_path = table.get_owned_column(f32_tid).expect("f32 column").ptr_at(1);
 
     let result = table.with_column_set(&set, 1, |mut view| {
         let float = view.read(f32_tid).expect("f32 slot");

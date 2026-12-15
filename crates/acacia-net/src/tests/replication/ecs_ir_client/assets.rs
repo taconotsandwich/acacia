@@ -96,12 +96,12 @@ fn client_materializes_asset_hierarchy_and_private_defaults_before_hooks() {
                 assert!(!acacia_scripting_core::managed_component::is_enabled(
                     world,
                     entity,
-                    ScriptTypeId(REQUIRED_SCRIPT_TYPE_ID),
+                    ScriptTypeId::from_raw_unchecked(REQUIRED_SCRIPT_TYPE_ID),
                 ));
                 assert!(acacia_scripting_core::managed_component::is_enabled(
                     world,
                     entity,
-                    ScriptTypeId(DEPENDENT_SCRIPT_TYPE_ID),
+                    ScriptTypeId::from_raw_unchecked(DEPENDENT_SCRIPT_TYPE_ID),
                 ));
                 hook_observed.store(true, Ordering::SeqCst);
             }),

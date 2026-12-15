@@ -40,10 +40,10 @@ pub(super) fn complete_pending_requirements(world: &mut acacia_ecs::World) -> Ve
             .filter_map(|id| {
                 let requires = Requires {
                     name: types.type_name(*id)?.to_owned(),
-                    scripts: types.required_components(*id).iter().map(|id| id.0).collect(),
+                    scripts: types.required_components(*id).iter().map(|id| id.value()).collect(),
                     native: types.required_native_components(*id).to_vec(),
                 };
-                Some((id.0, requires))
+                Some((id.value(), requires))
             })
             .collect::<BTreeMap<_, _>>()
     }) else {
@@ -83,7 +83,7 @@ fn complete_entity(
     let attached = |world: &acacia_ecs::World, id: u64| {
         world.get_resource::<ManagedScriptStore>().is_some_and(|store| {
             store
-                .get(entity, ScriptTypeId(id))
+                .get(entity, ScriptTypeId::from_raw_unchecked(id))
                 .is_some_and(|entry| entry.slot().gc_handle != 0)
         })
     };

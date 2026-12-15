@@ -61,7 +61,7 @@ fn lifecycle_descriptor_registers_paired_logical_keys() {
                 .commit_registration_set();
             let registry = world.resource::<ManagedLifecycleRegistry>();
             let descriptor = registry
-                .descriptor(ScriptTypeId(TYPE_ID.0), CallbackMask::CB_UPDATE)
+                .descriptor(ScriptTypeId::from_raw_unchecked(TYPE_ID.0), CallbackMask::CB_UPDATE)
                 .unwrap();
             assert_eq!(descriptor.access_mode(), ManagedLifecycleAccessMode::Declared);
             assert_eq!(descriptor.writes().len(), 1);

@@ -320,7 +320,7 @@ fn storage_publication_rejects_attachment_adoption_inside_dispatch_scope() {
         let slot = ScriptSlot::new(GCHandle(0xface), super::entity_bits(entity), CallbackMask::NONE);
         world
             .resource_mut::<ManagedScriptStore>()
-            .adopt_neutralized(entity, ScriptTypeId(SCRIPT_TYPE_ID), slot, 4)
+            .adopt_neutralized(entity, ScriptTypeId::from_raw_unchecked(SCRIPT_TYPE_ID), slot, 4)
             .unwrap();
         callback(world);
         true
@@ -352,7 +352,9 @@ fn storage_publication_rejects_attachment_adoption_inside_dispatch_scope() {
     ));
     {
         let store = fixture.world.resource::<ManagedScriptStore>();
-        let entry = store.get(entity, ScriptTypeId(SCRIPT_TYPE_ID)).unwrap();
+        let entry = store
+            .get(entity, ScriptTypeId::from_raw_unchecked(SCRIPT_TYPE_ID))
+            .unwrap();
         assert_eq!(entry.slot().gc_handle, 0xface);
         assert_eq!(entry.fixed_fields(), 120_i32.to_le_bytes());
     }

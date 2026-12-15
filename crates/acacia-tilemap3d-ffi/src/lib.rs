@@ -60,6 +60,10 @@ pub use settings::{
 
 pub fn register() {
     struct Package;
+    acacia_scripting_core::requested_assets::register::<Package>(&[
+        "acacia.tilemap.tileset3d",
+        "acacia.tilemap.tiledata3d",
+    ]);
     acacia_scripting_ffi::ffi::component_probe::register_component_probe::<Package>(component_probe::exists);
 }
 

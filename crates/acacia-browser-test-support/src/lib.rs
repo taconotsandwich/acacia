@@ -1,6 +1,8 @@
 //! Headless pinned-browser tests using the DevTools commands they exercise.
 #![forbid(unsafe_code)]
-pub use acacia_chrome_for_testing::*;
+pub use acacia_chrome_for_testing::{
+    CREDENTIAL_ISOLATION_ARGS, HARDWARE_WEBGPU_ARGS, Missing, PATH_ENV, chrome_for_testing, locate, version,
+};
 mod serve;
 pub use serve::{IsolatedServer, serve_isolated};
 mod chrome;

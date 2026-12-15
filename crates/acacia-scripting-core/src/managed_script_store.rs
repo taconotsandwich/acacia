@@ -347,7 +347,7 @@ impl ManagedScriptStore {
             let scripts = self.entities.get_mut(&entity)?;
             let entry = scripts.entries.remove(&script_type_id)?;
             scripts.remove_order(script_type_id);
-            scripts.dynamic_fields.remove_script(script_type_id.0);
+            scripts.dynamic_fields.remove_script(script_type_id.value());
             (entry, scripts.entries.is_empty())
         };
         if remove_entity {
@@ -379,7 +379,7 @@ impl ManagedScriptStore {
         debug_assert!(entries.is_empty());
         if !entries.is_empty() {
             let mut unordered = entries.into_iter().collect::<Vec<_>>();
-            unordered.sort_unstable_by_key(|(script_type_id, _)| script_type_id.0);
+            unordered.sort_unstable_by_key(|(script_type_id, _)| script_type_id.value());
             for (script_type_id, entry) in unordered {
                 self.mark_global_order_removed((entity, script_type_id));
                 removed.push((script_type_id, entry));
@@ -509,7 +509,7 @@ impl ManagedScriptStore {
                 .cloned();
             let current_dynamic = current.as_ref().and_then(|_| {
                 self.dynamic_fields(entity)
-                    .map(|fields| fields.clone_script(script_type_id.0))
+                    .map(|fields| fields.clone_script(script_type_id.value()))
             });
             let replacement = current.unwrap_or_else(|| {
                 reconciled
@@ -528,7 +528,7 @@ impl ManagedScriptStore {
                 reconciled
                     .dynamic_fields_mut(entity)
                     .expect("reload snapshot entity owns dynamic storage")
-                    .replace_script_from(script_type_id.0, dynamic);
+                    .replace_script_from(script_type_id.value(), dynamic);
             }
         }
 

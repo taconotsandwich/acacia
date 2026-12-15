@@ -110,7 +110,7 @@ pub(super) fn attach_generation_test_script(
     let status = acacia_script_cs::ffi::world_ptr::enter_world(world, |_| {
         acacia_script_cs::ffi::script::acacia_script_attach(
             acacia_script_cs::types::FfiEntity(entity_bits(entity)),
-            acacia_script_cs::types::FfiScriptTypeId(script_type_id.0),
+            acacia_script_cs::types::FfiScriptTypeId(script_type_id.value()),
             acacia_script_cs::types::FfiGCHandle(gc_handle),
         )
     })
@@ -175,8 +175,8 @@ fn failed_exit_retries_then_allows_a_second_managed_generation() {
     let first_owner = start_test_generation(&mut world);
     let live_entity = world.spawn();
     let placeholder_entity = world.spawn();
-    let live_type = ScriptTypeId(11);
-    let placeholder_type = ScriptTypeId(12);
+    let live_type = ScriptTypeId::from_raw_unchecked(11);
+    let placeholder_type = ScriptTypeId::from_raw_unchecked(12);
     register_generation_test_script(&mut world, live_type);
     let first_attachment = attach_generation_test_script(&mut world, live_entity, live_type, 101);
     world
@@ -234,7 +234,7 @@ fn failed_begin_exit_preserves_the_generation_for_retry() {
     let mut world = acacia_ecs::World::new();
     let owner = start_test_generation(&mut world);
     let entity = world.spawn();
-    let script_type_id = ScriptTypeId(21);
+    let script_type_id = ScriptTypeId::from_raw_unchecked(21);
     register_generation_test_script(&mut world, script_type_id);
     attach_generation_test_script(&mut world, entity, script_type_id, 303);
     GENERATION_BEGIN_EXIT_STATUS.with(|status| status.set(43));

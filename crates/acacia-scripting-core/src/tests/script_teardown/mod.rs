@@ -152,10 +152,10 @@ fn teardown_is_noop_without_runtime() {
 fn teardown_uses_execution_order_and_disables_before_destroying() {
     let mut world = teardown_world();
     let entity = world.spawn();
-    let first = ScriptTypeId(1);
-    let second = ScriptTypeId(2);
-    let third = ScriptTypeId(3);
-    let orphan = ScriptTypeId(99);
+    let first = ScriptTypeId::from_raw_unchecked(1);
+    let second = ScriptTypeId::from_raw_unchecked(2);
+    let third = ScriptTypeId::from_raw_unchecked(3);
+    let orphan = ScriptTypeId::from_raw_unchecked(99);
     let destroy = CallbackMask(CallbackMask::CB_DESTROY);
     register_type(&mut world, first, "First", destroy);
     register_type(&mut world, second, "Second", destroy);
@@ -174,14 +174,14 @@ fn teardown_uses_execution_order_and_disables_before_destroying() {
         assert_eq!(
             *capture.borrow(),
             vec![
-                (ScriptDispatchControl::Disable, third.0, 33),
-                (ScriptDispatchControl::Disable, second.0, 22),
-                (ScriptDispatchControl::Disable, orphan.0, 99),
-                (ScriptDispatchControl::Disable, first.0, 11),
-                (ScriptDispatchControl::Destroy, third.0, 33),
-                (ScriptDispatchControl::Destroy, second.0, 22),
-                (ScriptDispatchControl::Destroy, orphan.0, 99),
-                (ScriptDispatchControl::Destroy, first.0, 11),
+                (ScriptDispatchControl::Disable, third.value(), 33),
+                (ScriptDispatchControl::Disable, second.value(), 22),
+                (ScriptDispatchControl::Disable, orphan.value(), 99),
+                (ScriptDispatchControl::Disable, first.value(), 11),
+                (ScriptDispatchControl::Destroy, third.value(), 33),
+                (ScriptDispatchControl::Destroy, second.value(), 22),
+                (ScriptDispatchControl::Destroy, orphan.value(), 99),
+                (ScriptDispatchControl::Destroy, first.value(), 11),
             ]
         );
     });
@@ -191,7 +191,7 @@ fn teardown_uses_execution_order_and_disables_before_destroying() {
 fn teardown_does_not_require_the_current_registered_disable_mask() {
     let mut world = teardown_world();
     let entity = world.spawn();
-    let type_id = ScriptTypeId(7);
+    let type_id = ScriptTypeId::from_raw_unchecked(7);
     let stale = CallbackMask(CallbackMask::CB_DESTROY);
     let current = CallbackMask::NONE;
     register_type(&mut world, type_id, "Reloaded", stale);
@@ -204,8 +204,8 @@ fn teardown_does_not_require_the_current_registered_disable_mask() {
         assert_eq!(
             *capture.borrow(),
             vec![
-                (ScriptDispatchControl::Disable, type_id.0, 77),
-                (ScriptDispatchControl::Destroy, type_id.0, 77),
+                (ScriptDispatchControl::Disable, type_id.value(), 77),
+                (ScriptDispatchControl::Destroy, type_id.value(), 77),
             ]
         );
     });
@@ -215,7 +215,7 @@ fn teardown_does_not_require_the_current_registered_disable_mask() {
 fn callback_free_teardown_dispatches_disable_before_release_destroy() {
     let mut world = teardown_world();
     let entity = world.spawn();
-    let type_id = ScriptTypeId(8);
+    let type_id = ScriptTypeId::from_raw_unchecked(8);
     register_type(&mut world, type_id, "CallbackFree", CallbackMask::NONE);
     insert_script(&mut world, entity, type_id, 88, CallbackMask::NONE);
 
@@ -225,8 +225,8 @@ fn callback_free_teardown_dispatches_disable_before_release_destroy() {
         assert_eq!(
             *capture.borrow(),
             vec![
-                (ScriptDispatchControl::Disable, type_id.0, 88),
-                (ScriptDispatchControl::Destroy, type_id.0, 88),
+                (ScriptDispatchControl::Disable, type_id.value(), 88),
+                (ScriptDispatchControl::Destroy, type_id.value(), 88),
             ]
         );
     });
@@ -236,21 +236,21 @@ fn callback_free_teardown_dispatches_disable_before_release_destroy() {
 fn single_script_teardown_targets_only_the_requested_type() {
     let mut world = teardown_world();
     let entity = world.spawn();
-    let first = ScriptTypeId(8);
-    let second = ScriptTypeId(9);
+    let first = ScriptTypeId::from_raw_unchecked(8);
+    let second = ScriptTypeId::from_raw_unchecked(9);
     register_type(&mut world, first, "First", CallbackMask::NONE);
     register_type(&mut world, second, "Second", CallbackMask::NONE);
     insert_script(&mut world, entity, first, 88, CallbackMask::NONE);
     insert_script(&mut world, entity, second, 99, CallbackMask::NONE);
 
-    fire_script_teardown(&mut world, entity, first.0);
+    fire_script_teardown(&mut world, entity, first.value());
 
     LIFECYCLE.with(|capture| {
         assert_eq!(
             *capture.borrow(),
             vec![
-                (ScriptDispatchControl::Disable, first.0, 88),
-                (ScriptDispatchControl::Destroy, first.0, 88),
+                (ScriptDispatchControl::Disable, first.value(), 88),
+                (ScriptDispatchControl::Destroy, first.value(), 88),
             ]
         );
     });
@@ -260,7 +260,7 @@ fn single_script_teardown_targets_only_the_requested_type() {
 fn teardown_without_type_registry_does_not_require_a_stored_disable_mask() {
     let mut world = teardown_world();
     let entity = world.spawn();
-    let type_id = ScriptTypeId(9);
+    let type_id = ScriptTypeId::from_raw_unchecked(9);
     world.remove_resource::<ScriptTypeMap>();
     let mask = CallbackMask::NONE;
     insert_script(&mut world, entity, type_id, 99, mask);
@@ -271,8 +271,8 @@ fn teardown_without_type_registry_does_not_require_a_stored_disable_mask() {
         assert_eq!(
             *capture.borrow(),
             vec![
-                (ScriptDispatchControl::Disable, type_id.0, 99),
-                (ScriptDispatchControl::Destroy, type_id.0, 99),
+                (ScriptDispatchControl::Disable, type_id.value(), 99),
+                (ScriptDispatchControl::Destroy, type_id.value(), 99),
             ]
         );
     });
@@ -282,7 +282,7 @@ fn teardown_without_type_registry_does_not_require_a_stored_disable_mask() {
 fn teardown_does_not_disable_an_already_inactive_lifecycle() {
     let mut world = teardown_world();
     let entity = world.spawn();
-    let type_id = ScriptTypeId(10);
+    let type_id = ScriptTypeId::from_raw_unchecked(10);
     let mask = CallbackMask(CallbackMask::CB_ON_DISABLE);
     register_type(&mut world, type_id, "Inactive", mask);
     insert_script(&mut world, entity, type_id, 100, mask);
@@ -296,7 +296,7 @@ fn teardown_does_not_disable_an_already_inactive_lifecycle() {
     LIFECYCLE.with(|capture| {
         assert_eq!(
             *capture.borrow(),
-            vec![(ScriptDispatchControl::Destroy, type_id.0, 100)]
+            vec![(ScriptDispatchControl::Destroy, type_id.value(), 100)]
         );
     });
 }
@@ -305,7 +305,7 @@ fn teardown_does_not_disable_an_already_inactive_lifecycle() {
 fn retirement_scopes_clear_after_panics() {
     let mut world = World::new();
     let entity = world.spawn();
-    let script_type_id = ScriptTypeId(11);
+    let script_type_id = ScriptTypeId::from_raw_unchecked(11);
     let attachment_identity = 41;
 
     let attachment_result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {

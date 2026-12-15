@@ -128,7 +128,7 @@ fn agent_brain_follows_the_execution_contract_through_the_script_lifecycle() {
     assert_eq!(
         brain.within_world(|brain| acacia_script_cs::ffi::script::acacia_script_detach(
             FfiEntity::from(brain.entity),
-            FfiScriptTypeId(brain.type_id.0),
+            FfiScriptTypeId(brain.type_id.value()),
         )),
         acacia_script_cs::StatusCode::Ok
     );

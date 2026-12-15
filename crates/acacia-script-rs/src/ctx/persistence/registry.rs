@@ -5,7 +5,7 @@ use alloc::vec::Vec;
 use acacia_core::{PersistenceError, PersistenceTypeSchema};
 use acacia_ecs::World;
 
-use crate::tree::TreeObject;
+use acacia_tree::TreeObject;
 
 use super::PersistenceSeam;
 

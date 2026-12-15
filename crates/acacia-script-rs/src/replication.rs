@@ -11,15 +11,75 @@ use acacia_script_fields::field_map::{
 use acacia_script_fields::{DynamicFieldValue, DynamicScriptFields, ReplicationPolicy};
 use acacia_script_manifest::{FieldContainer, FieldKind};
 
+use crate::field_access::{PreparedScriptFields, ScriptFieldAccessError};
 use crate::registry::ScriptFieldInfo;
-use crate::{ScriptFieldValues, ScriptTypeEntry, field_access::PreparedScriptFields};
+use crate::{ScriptFieldValues, ScriptTypeEntry};
 
 use acacia_script_fields::ScriptFieldSnapshot;
 
+/// Error returned when compiling, capturing, or preparing replicated native script fields.
+#[derive(Debug)]
+pub enum ScriptFieldReplicationError {
+    DictionaryMissingChildren { field: String },
+    UnsupportedFieldTag { tag: u8 },
+    LayoutOffsetOverflow,
+    LayoutSizeOverflow,
+    SealFingerprint(String),
+    NoFieldAccess,
+    ColumnNotRegistered,
+    CaptureFailed(ScriptFieldAccessError),
+    PrepareFailed(ScriptFieldAccessError),
+    FixedLengthMismatch { expected: usize, actual: usize },
+    MissingDynamicField { field: String },
+    InvalidDynamicField { field: String },
+    EncodeDynamicField { field: String },
+    ApplyFixedFields(String),
+    EncodeTable(acacia_binary::BinaryError),
+}
+
+impl core::fmt::Display for ScriptFieldReplicationError {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        match self {
+            Self::DictionaryMissingChildren { field } => {
+                write!(f, "dictionary field {field} has no Key and Value")
+            }
+            Self::UnsupportedFieldTag { tag } => write!(f, "unsupported field tag {tag}"),
+            Self::LayoutOffsetOverflow => f.write_str("native script field layout exceeds u16 offsets"),
+            Self::LayoutSizeOverflow => f.write_str("native script field layout overflows u32"),
+            Self::SealFingerprint(detail) => f.write_str(detail),
+            Self::NoFieldAccess => f.write_str("native script has no field access bindings"),
+            Self::ColumnNotRegistered => f.write_str("native script column is not registered"),
+            Self::CaptureFailed(source) => write!(f, "native field capture failed: {source}"),
+            Self::PrepareFailed(source) => write!(f, "native field preparation failed: {source}"),
+            Self::FixedLengthMismatch { expected, actual } => {
+                write!(
+                    f,
+                    "native script fixed fields have the wrong length: expected {expected}, got {actual}"
+                )
+            }
+            Self::MissingDynamicField { field } => write!(f, "missing dynamic field {field}"),
+            Self::InvalidDynamicField { field } => write!(f, "invalid dynamic field {field}"),
+            Self::EncodeDynamicField { field } => write!(f, "cannot encode native field {field}"),
+            Self::ApplyFixedFields(detail) => f.write_str(detail),
+            Self::EncodeTable(source) => write!(f, "native fields cannot be encoded: {source}"),
+        }
+    }
+}
+
+impl core::error::Error for ScriptFieldReplicationError {
+    fn source(&self) -> Option<&(dyn core::error::Error + 'static)> {
+        match self {
+            Self::CaptureFailed(source) | Self::PrepareFailed(source) => Some(source),
+            Self::EncodeTable(source) => Some(source),
+            _ => None,
+        }
+    }
+}
+
 /// Compile native declarations into the same canonical field metadata used by C#.
-pub fn script_field_metadata(entry: &ScriptTypeEntry) -> Result<FieldBlobEntry, String> {
+pub fn script_field_metadata(entry: &ScriptTypeEntry) -> Result<FieldBlobEntry, ScriptFieldReplicationError> {
     let mut metadata = FieldBlobEntry {
-        type_id: entry.type_id().0,
+        type_id: entry.type_id().value(),
         layout_fingerprint: 0,
         network_schema_id: 0,
         blob_size: 0,
@@ -52,7 +112,7 @@ pub fn script_field_metadata(entry: &ScriptTypeEntry) -> Result<FieldBlobEntry, 
                 })
         })
         .collect();
-    seal_script_layout_fingerprint(metadata)
+    seal_script_layout_fingerprint(metadata).map_err(ScriptFieldReplicationError::SealFingerprint)
 }
 
 /// Add one authored field to the canonical metadata. A struct field adds each
@@ -66,7 +126,7 @@ fn push_field(
     name: String,
     field: &ScriptFieldInfo,
     replication: ReplicationPolicy,
-) -> Result<(), String> {
+) -> Result<(), ScriptFieldReplicationError> {
     if field.kind == FieldKind::Table && field.container == FieldContainer::Single {
         for member in &field.children {
             push_field(metadata, format!("{name}.{}", member.name), member, replication)?;
@@ -103,7 +163,7 @@ fn push_field(
         }
         FieldContainer::Dictionary => {
             let [key, value] = field.children.as_slice() else {
-                return Err(format!("dictionary field {} has no Key and Value", dynamic.name));
+                return Err(ScriptFieldReplicationError::DictionaryMissingChildren { field: dynamic.name });
             };
             dynamic.kind = DynamicFieldKind::Dictionary;
             (dynamic.key_tag, dynamic.key_layout) = role(key);
@@ -129,9 +189,9 @@ fn push_fixed(
     name: String,
     tag: u8,
     replication: ReplicationPolicy,
-) -> Result<(), String> {
-    let size = element_fixed_size(tag).ok_or_else(|| format!("unsupported field tag {tag}"))?;
-    let offset = u16::try_from(metadata.blob_size).map_err(|_| "native script field layout exceeds u16 offsets")?;
+) -> Result<(), ScriptFieldReplicationError> {
+    let size = element_fixed_size(tag).ok_or(ScriptFieldReplicationError::UnsupportedFieldTag { tag })?;
+    let offset = u16::try_from(metadata.blob_size).map_err(|_| ScriptFieldReplicationError::LayoutOffsetOverflow)?;
     metadata.fields.push(FieldEntry {
         former_names: Vec::new(),
         type_tag: tag,
@@ -142,7 +202,7 @@ fn push_fixed(
     metadata.blob_size = metadata
         .blob_size
         .checked_add(size as u32)
-        .ok_or("native script field layout overflows u32")?;
+        .ok_or(ScriptFieldReplicationError::LayoutSizeOverflow)?;
     Ok(())
 }
 
@@ -172,15 +232,12 @@ pub fn capture_script_fields(
     entity: Entity,
     entry: &ScriptTypeEntry,
     metadata: &FieldBlobEntry,
-) -> Result<ScriptFieldSnapshot, String> {
-    let access = entry
-        .field_access()
-        .ok_or("native script has no field access bindings")?;
+) -> Result<ScriptFieldSnapshot, ScriptFieldReplicationError> {
+    let access = entry.field_access().ok_or(ScriptFieldReplicationError::NoFieldAccess)?;
     let component = entry
         .component_type_id()
-        .ok_or("native script column is not registered")?;
-    let values = (access.capture)(world, entity, component)
-        .map_err(|error| format!("native field capture failed: {error:?}"))?;
+        .ok_or(ScriptFieldReplicationError::ColumnNotRegistered)?;
+    let values = (access.capture)(world, entity, component).map_err(ScriptFieldReplicationError::CaptureFailed)?;
     encode_field_values(metadata, values)
 }
 
@@ -190,40 +247,51 @@ pub fn prepare_script_fields(
     entry: &ScriptTypeEntry,
     metadata: &FieldBlobEntry,
     snapshot: &ScriptFieldSnapshot,
-) -> Result<PreparedScriptFields, String> {
+) -> Result<PreparedScriptFields, ScriptFieldReplicationError> {
     if snapshot.fixed.len() != metadata.blob_size as usize {
-        return Err("native script fixed fields have the wrong length".into());
+        return Err(ScriptFieldReplicationError::FixedLengthMismatch {
+            expected: metadata.blob_size as usize,
+            actual: snapshot.fixed.len(),
+        });
     }
     let mut values = blob_to_value_table(&snapshot.fixed, &metadata.fields);
     for field in &metadata.dynamic_fields {
-        let value = snapshot
-            .dynamic
-            .get(metadata.type_id, &field.name)
-            .ok_or_else(|| format!("missing dynamic field {}", field.name))?;
-        let decoded = dynamic_binary_to_value(&value.bytes, field)
-            .ok_or_else(|| format!("invalid dynamic field {}", field.name))?;
+        let value = snapshot.dynamic.get(metadata.type_id, &field.name).ok_or_else(|| {
+            ScriptFieldReplicationError::MissingDynamicField {
+                field: field.name.clone(),
+            }
+        })?;
+        let decoded = dynamic_binary_to_value(&value.bytes, field).ok_or_else(|| {
+            ScriptFieldReplicationError::InvalidDynamicField {
+                field: field.name.clone(),
+            }
+        })?;
         values.insert(field.name.clone(), decoded);
     }
-    let access = entry
-        .field_access()
-        .ok_or("native script has no field access bindings")?;
+    let access = entry.field_access().ok_or(ScriptFieldReplicationError::NoFieldAccess)?;
     let component = entry
         .component_type_id()
-        .ok_or("native script column is not registered")?;
-    let payload = encode_table(&values).map_err(|error| format!("native fields cannot be encoded: {error}"))?;
-    (access.prepare)(world, entity, component, &payload)
-        .map_err(|error| format!("native field preparation failed: {error:?}"))
+        .ok_or(ScriptFieldReplicationError::ColumnNotRegistered)?;
+    let payload = encode_table(&values).map_err(ScriptFieldReplicationError::EncodeTable)?;
+    (access.prepare)(world, entity, component, &payload).map_err(ScriptFieldReplicationError::PrepareFailed)
 }
 
-fn encode_field_values(metadata: &FieldBlobEntry, values: ScriptFieldValues) -> Result<ScriptFieldSnapshot, String> {
+fn encode_field_values(
+    metadata: &FieldBlobEntry,
+    values: ScriptFieldValues,
+) -> Result<ScriptFieldSnapshot, ScriptFieldReplicationError> {
     let values: Table = values.into_iter().collect();
     let mut fixed = vec![0; metadata.blob_size as usize];
-    try_apply_value_table_to_blob(&values, &metadata.fields, &mut fixed)?;
+    try_apply_value_table_to_blob(&values, &metadata.fields, &mut fixed)
+        .map_err(ScriptFieldReplicationError::ApplyFixedFields)?;
     let mut dynamic = DynamicScriptFields::default();
     for field in &metadata.dynamic_fields {
         if let Some(value) = dotted_value(&values, &field.name) {
-            let encoded = dynamic_value_to_binary(value, field)
-                .ok_or_else(|| format!("cannot encode native field {}", field.name))?;
+            let encoded = dynamic_value_to_binary(value, field).ok_or_else(|| {
+                ScriptFieldReplicationError::EncodeDynamicField {
+                    field: field.name.clone(),
+                }
+            })?;
             dynamic.set(metadata.type_id, field.name.clone(), DynamicFieldValue::binary(encoded));
         }
     }

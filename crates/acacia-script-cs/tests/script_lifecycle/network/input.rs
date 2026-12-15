@@ -156,7 +156,7 @@ pub(super) fn verify_compiled_input_rpc(source: &mut World, probe: &Probe) {
     }
     let method = ActorMirror::rpc_methods()[0];
     let component = registry
-        .get(ScriptTypeId(method.script_type))
+        .get(ScriptTypeId::from_raw_unchecked(method.script_type))
         .unwrap()
         .component_type_id()
         .unwrap();
@@ -165,7 +165,7 @@ pub(super) fn verify_compiled_input_rpc(source: &mut World, probe: &Probe) {
         let input = step as u32;
         at_fixed_step(&mut client, step);
         let mut bytes = Vec::new();
-        acacia_net::core::codec::encode_bounded_into_str(&(55_i32,), &mut bytes).unwrap();
+        acacia_net::core::codec::encode_bounded_value_into(&(55_i32,), &mut bytes).unwrap();
         acacia_net::rpc::queue_script_rpc(&mut client.world, replica, method.id, None, &bytes).unwrap();
         pump(&mut server, &mut client, &registry);
         let ack = acacia_net::replication::network_input_ack(&client.world, replica, method.script_type)
@@ -231,7 +231,9 @@ fn verify_compiled_client_prediction(
     let peer = server.world.resource::<NetworkSession>().connections()[0];
     let upstream = client.world.resource::<NetworkSession>().connections()[0];
     let method = ActorMirror::rpc_methods()[0];
-    let entry = registry.get(ScriptTypeId(method.script_type)).unwrap();
+    let entry = registry
+        .get(ScriptTypeId::from_raw_unchecked(method.script_type))
+        .unwrap();
     let entity = server.world.spawn();
     let mut pending = acacia_script_fields::PendingScriptFields::default();
     pending.scripts.insert(
@@ -255,7 +257,7 @@ fn verify_compiled_client_prediction(
         .unwrap()
         .unwrap();
     let handle = attach(&mut client.world, replica, probe);
-    let managed_type = managed_script_type_id(ACTOR).0;
+    let managed_type = managed_script_type_id(ACTOR).value();
     for (step, predicted, authoritative) in [(u64::from(u32::MAX), 100, 60), (1 << 32, 52, 52)] {
         let tick = step as u32;
         at_fixed_step(client, step);

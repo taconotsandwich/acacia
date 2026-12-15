@@ -156,7 +156,7 @@ fn managed_reference_script_state(
     entity: acacia_core::Entity,
     layout: &acacia_script_fields::field_map::FieldBlobEntry,
 ) -> ManagedReferenceScriptState {
-    let type_id = acacia_scripting_core::ScriptTypeId(layout.type_id);
+    let type_id = acacia_scripting_core::ScriptTypeId::from_raw_unchecked(layout.type_id);
     let store = world.resource::<acacia_scripting_core::ManagedScriptStore>();
     let entry = store
         .get(entity, type_id)

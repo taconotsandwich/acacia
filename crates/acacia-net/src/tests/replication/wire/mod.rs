@@ -34,9 +34,9 @@ fn replicated_type_id_is_deterministic() {
 #[test]
 fn replication_message_is_a_net_message() {
     // Sanity: ensure NetMessage impls compile + the wire id is stable.
-    assert_ne!(ReplicationMessage::type_id().raw(), 0);
-    assert_ne!(ReplicationAck::type_id().raw(), 0);
-    assert_ne!(ReplicationMessage::type_id().raw(), ReplicationAck::type_id().raw());
+    assert_ne!(ReplicationMessage::type_id().value(), 0);
+    assert_ne!(ReplicationAck::type_id().value(), 0);
+    assert_ne!(ReplicationMessage::type_id().value(), ReplicationAck::type_id().value());
     assert_eq!(
         ReplicationMessage::type_id(),
         crate::MessageTypeId::from_path("acacia_net::replication::wire", "ReplicationMessage",)
@@ -56,8 +56,8 @@ fn component_removal_round_trips_in_v1_message() {
         entries: Vec::new(),
     };
 
-    let bytes = crate::core::codec::encode_bounded_str(&message).unwrap();
-    let decoded: ReplicationMessage = crate::core::codec::decode_bounded_str(&bytes).unwrap();
+    let bytes = crate::core::codec::encode_bounded_value(&message).unwrap();
+    let decoded: ReplicationMessage = crate::core::codec::decode_bounded_value(&bytes).unwrap();
 
     assert_eq!(decoded, message);
 }
@@ -65,7 +65,7 @@ fn component_removal_round_trips_in_v1_message() {
 #[test]
 fn network_entity_id_rejects_zero_on_the_wire() {
     let bytes = [0x00];
-    assert!(crate::core::codec::decode_bounded_str::<NetworkEntityId>(&bytes).is_err());
+    assert!(crate::core::codec::decode_bounded_value::<NetworkEntityId>(&bytes).is_err());
 }
 
 #[test]
@@ -96,7 +96,7 @@ fn encoded_size_estimator_matches_wire_payload() {
             },
         ],
     };
-    let encoded = crate::core::codec::encode_bounded_str(&message).unwrap();
+    let encoded = crate::core::codec::encode_bounded_value(&message).unwrap();
 
     assert_eq!(message.encoded_payload_len(), encoded.len());
     assert_eq!(

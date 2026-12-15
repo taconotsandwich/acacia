@@ -94,7 +94,7 @@ unsafe extern "C" fn capture_dispatch(packet_ptr: *mut u8, packet_len: u32) -> u
 
 fn register_type(types: &mut ScriptTypeMap, id: u64, mask: CallbackMask) {
     types.register(
-        ScriptTypeId(id),
+        ScriptTypeId::from_raw_unchecked(id),
         format!("Game.Script{id}"),
         0x4182_0000_0000_0000 | id,
         mask,
@@ -171,9 +171,10 @@ fn first_store_attachment_updates_an_existing_empty_dispatch_index() {
 fn reversed_required_scripts_stage_in_dependency_order() {
     let _guard = TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
     let mut world = test_world(CallbackMask::NONE);
-    world
-        .resource_mut::<ScriptTypeMap>()
-        .set_required_components(ScriptTypeId(TYPE_B), vec![ScriptTypeId(TYPE_A)]);
+    world.resource_mut::<ScriptTypeMap>().set_required_components(
+        ScriptTypeId::from_raw_unchecked(TYPE_B),
+        vec![ScriptTypeId::from_raw_unchecked(TYPE_A)],
+    );
     let entity = world.spawn();
 
     attach_script_requests(
@@ -184,8 +185,14 @@ fn reversed_required_scripts_stage_in_dependency_order() {
     .unwrap();
 
     let store = world.resource::<ManagedScriptStore>();
-    let a_sequence = store.get(entity, ScriptTypeId(TYPE_A)).unwrap().insertion_sequence();
-    let b_sequence = store.get(entity, ScriptTypeId(TYPE_B)).unwrap().insertion_sequence();
+    let a_sequence = store
+        .get(entity, ScriptTypeId::from_raw_unchecked(TYPE_A))
+        .unwrap()
+        .insertion_sequence();
+    let b_sequence = store
+        .get(entity, ScriptTypeId::from_raw_unchecked(TYPE_B))
+        .unwrap()
+        .insertion_sequence();
     assert!(a_sequence < b_sequence);
 }
 
@@ -193,9 +200,10 @@ fn reversed_required_scripts_stage_in_dependency_order() {
 fn missing_and_cyclic_requirements_leave_no_partial_storage() {
     let _guard = TEST_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
     let mut missing_world = test_world(CallbackMask::NONE);
-    missing_world
-        .resource_mut::<ScriptTypeMap>()
-        .set_required_components(ScriptTypeId(TYPE_B), vec![ScriptTypeId(TYPE_A)]);
+    missing_world.resource_mut::<ScriptTypeMap>().set_required_components(
+        ScriptTypeId::from_raw_unchecked(TYPE_B),
+        vec![ScriptTypeId::from_raw_unchecked(TYPE_A)],
+    );
     let missing_entity = missing_world.spawn();
     assert_eq!(
         attach_script_requests(
@@ -213,12 +221,14 @@ fn missing_and_cyclic_requirements_leave_no_partial_storage() {
     );
 
     let mut cycle_world = test_world(CallbackMask::NONE);
-    cycle_world
-        .resource_mut::<ScriptTypeMap>()
-        .set_required_components(ScriptTypeId(TYPE_A), vec![ScriptTypeId(TYPE_B)]);
-    cycle_world
-        .resource_mut::<ScriptTypeMap>()
-        .set_required_components(ScriptTypeId(TYPE_B), vec![ScriptTypeId(TYPE_A)]);
+    cycle_world.resource_mut::<ScriptTypeMap>().set_required_components(
+        ScriptTypeId::from_raw_unchecked(TYPE_A),
+        vec![ScriptTypeId::from_raw_unchecked(TYPE_B)],
+    );
+    cycle_world.resource_mut::<ScriptTypeMap>().set_required_components(
+        ScriptTypeId::from_raw_unchecked(TYPE_B),
+        vec![ScriptTypeId::from_raw_unchecked(TYPE_A)],
+    );
     let cycle_entity = cycle_world.spawn();
     assert_eq!(
         attach_script_requests(
@@ -260,7 +270,7 @@ fn one_off_fatal_cleans_native_ownership_without_a_second_managed_crossing() {
             assert!(
                 !world
                     .resource::<ManagedScriptStore>()
-                    .contains(entity, ScriptTypeId(TYPE_A))
+                    .contains(entity, ScriptTypeId::from_raw_unchecked(TYPE_A))
             );
         });
         scope.with_mut(|world| {

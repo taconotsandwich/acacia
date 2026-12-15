@@ -5,7 +5,7 @@ use std::path::Path;
 
 use acacia_launcher::presentation::list::{EditorOpen, ProjectRow, ProjectSection};
 use acacia_launcher::presentation::notices::{Notice, NoticeTone};
-use acacia_launcher::presentation::opening::OpeningPanel;
+use acacia_launcher::presentation::opening::{OpeningPanel, clock};
 use acacia_launcher::project::ProjectInfo;
 use acacia_ui_script::UiCollectionRow;
 
@@ -101,7 +101,7 @@ fn card(
             "status",
             opening
                 .filter(|panel| panel.started)
-                .map_or_else(|| status(project, open, now_ms), |panel| panel.elapsed.clone()),
+                .map_or_else(|| status(project, open, now_ms), |panel| clock(panel.elapsed_ms)),
         )
         .text("status-tone", status_tone(open, opening))
         .text("class", if selected { "is-selected" } else { "" })

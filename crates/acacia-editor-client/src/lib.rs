@@ -72,8 +72,13 @@ impl EditorClient {
     }
 
     pub async fn invoke(&mut self, api: &str, arguments: serde_json::Value) -> Result<EditorHostResponse, String> {
+        let route = acacia_editor_protocol::routes::agentic_route(api);
         if let Some(target) = self.target.clone() {
-            let response = self.request(&EditorHostRequest::new("agentic.session")).await?;
+            let response = self
+                .request(&EditorHostRequest::new(
+                    acacia_editor_protocol::routes::api::AGENTIC_SESSION,
+                ))
+                .await?;
             let value = serde_json::to_value(&response.value).map_err(|error| error.to_string())?;
             let record: acacia_editor_protocol::agentic::SessionRegistration =
                 serde_json::from_value(value).map_err(|error| error.to_string())?;
@@ -88,11 +93,11 @@ impl EditorClient {
                     "The selected editor session changed; reconnect explicitly before issuing more operations".into(),
                 );
             }
-            if api == "agentic.session" {
+            if route == Some(acacia_editor_protocol::routes::AgenticRoute::Session) {
                 return Ok(response);
             }
         }
-        if api == "agentic.observe" {
+        if route == Some(acacia_editor_protocol::routes::AgenticRoute::Observe) {
             let mut args: acacia_editor_protocol::agentic::ObserveArguments =
                 serde_json::from_value(arguments).map_err(|error| error.to_string())?;
             let wait = args.wait_ms.take().unwrap_or(0);
@@ -137,7 +142,7 @@ impl EditorClient {
         loop {
             let response = self
                 .invoke(
-                    "agentic.observe",
+                    acacia_editor_protocol::routes::api::AGENTIC_OBSERVE,
                     serde_json::json!({
                         "jobId":id,"cursor":cursor,"topic":"job.completed","waitMs":1000
                     }),
@@ -170,7 +175,9 @@ impl EditorClient {
     /// cause the edit to be applied twice.
     pub async fn request(&mut self, request: &EditorHostRequest) -> Result<EditorHostResponse, String> {
         let mut request = request.clone();
-        if request.api != "agentic.session" {
+        if acacia_editor_protocol::routes::agentic_route(&request.api)
+            != Some(acacia_editor_protocol::routes::AgenticRoute::Session)
+        {
             if let Some(target) = &self.target {
                 request.target = Some(acacia_editor_protocol::agentic::SessionTarget {
                     session: self
@@ -193,10 +200,9 @@ impl EditorClient {
             return Err("Editor request exceeds 16 MiB".into());
         }
         line.push('\n');
-        let is_query = matches!(
-            request.api.as_str(),
-            "agentic.list" | "agentic.observe" | "agentic.session"
-        ) || route_spec(&request.api).is_some_and(|spec| spec.kind == RouteKind::Query);
+        let is_query = route_spec(&request.api)
+            .or_else(|| acacia_editor_protocol::routes::agentic_route_spec(&request.api))
+            .is_some_and(|spec| spec.kind == RouteKind::Query);
         let mut last_err = String::new();
         for attempt in 0..2 {
             // Keep an in-flight connection out of the pool: cancellation drops

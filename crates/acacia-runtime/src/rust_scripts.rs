@@ -278,10 +278,10 @@ mod wiring {
         // lifecycle runners.
         let handle = Arc::new(registry);
         #[cfg(feature = "acacia-networking")]
-        app.world
-            .insert_resource(acacia_net::replication::script::NativeScriptReplication::new(
-                handle.clone(),
-            )?);
+        app.world.insert_resource(
+            acacia_net::replication::script::NativeScriptReplication::new(handle.clone())
+                .map_err(|error| error.to_string())?,
+        );
         install_native_script_teardown_observer(&mut app.world, handle.clone());
         install_native_script_activity_observer(&mut app.world, handle.clone());
         acacia_script_rs::methods::install_native_script_methods(&mut app.world, handle.clone());

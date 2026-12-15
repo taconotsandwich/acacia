@@ -137,13 +137,13 @@ fn fixture() -> (ScriptRecordSchema, Arc<ReferenceSchema>) {
     let field_map = FieldMapResource::from_metadata(metadata);
     let mut script_types = ScriptTypeMap::new();
     script_types.register(
-        ScriptTypeId(SCRIPT_TYPE_ID),
+        ScriptTypeId::from_raw_unchecked(SCRIPT_TYPE_ID),
         "Game.NetworkScript".to_owned(),
         script.layout_fingerprint,
         CallbackMask::NONE,
     );
     script_types.register_field_blob(
-        ScriptTypeId(SCRIPT_TYPE_ID),
+        ScriptTypeId::from_raw_unchecked(SCRIPT_TYPE_ID),
         script.blob_size as usize,
         script.blob_alignment as usize,
         script.blob_size as usize,

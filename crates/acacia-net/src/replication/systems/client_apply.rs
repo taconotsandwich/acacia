@@ -185,7 +185,9 @@ pub(super) fn apply_message(
 
     let PreparedMessage { removals, components } = prepared;
     for removal in removals {
-        world.remove_component_by_id(removal.entity, removal.rust_type_id)?;
+        world
+            .remove_component_by_id(removal.entity, removal.rust_type_id)
+            .map_err(|error| error.to_string())?;
         forget_interpolated_component(world, removal.entity, removal.wire_id);
     }
 
@@ -304,7 +306,9 @@ pub(super) fn remove_component_domain_state(world: &mut World, entity: Entity) -
         .unwrap_or_default();
     forget_interpolated_entity(world, entity);
     for component_id in component_ids {
-        world.remove_component_by_id(entity, component_id)?;
+        world
+            .remove_component_by_id(entity, component_id)
+            .map_err(|error| error.to_string())?;
     }
     Ok(())
 }

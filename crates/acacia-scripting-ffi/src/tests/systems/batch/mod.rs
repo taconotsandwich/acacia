@@ -12,7 +12,7 @@ fn marking_started_skips_same_key_replacement_attachment() {
     world.register_component::<Disabled>("Disabled");
     let entity = world.spawn();
     let entity_bits = (u64::from(entity.generation()) << 32) | u64::from(entity.index());
-    let script_type_id = ScriptTypeId(1);
+    let script_type_id = ScriptTypeId::from_raw_unchecked(1);
     let mask = CallbackMask(CallbackMask::CB_START);
     let mut script_types = ScriptTypeMap::new();
     script_types.register(script_type_id, "Game.Script".to_string(), 0x7259_7cc5_c88d_4883, mask);
@@ -83,7 +83,7 @@ fn update_batch_entries_carry_the_fixed_field_blob() {
     world.register_component::<Disabled>("Disabled");
     let entity = world.spawn();
     let entity_bits = (u64::from(entity.generation()) << 32) | u64::from(entity.index());
-    let script_type_id = ScriptTypeId(1);
+    let script_type_id = ScriptTypeId::from_raw_unchecked(1);
     let mask = CallbackMask(CallbackMask::CB_UPDATE);
     let mut script_types = ScriptTypeMap::new();
     script_types.register(script_type_id, "Game.Script".to_string(), 0x7259_7cc5_c88d_4883, mask);

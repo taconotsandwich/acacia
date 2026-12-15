@@ -125,10 +125,14 @@ fn next_dynamic_does_not_collide_with_of() {
     let dyn_id = ComponentTypeId::next_dynamic();
     let static_id = ComponentTypeId::of::<Position>();
     assert_ne!(dyn_id, static_id);
-    assert_eq!(dyn_id.0 % 2, 1);
-    assert_eq!(static_id.0 % 2, 0);
+    assert_eq!(dyn_id.value() % 2, 1);
+    assert_eq!(static_id.value() % 2, 0);
     assert!(dyn_id.is_dynamic());
     assert!(!static_id.is_dynamic());
+    assert_eq!(ComponentTypeId::from_raw(dyn_id.value()), Some(dyn_id));
+    assert_eq!(ComponentTypeId::from_raw(static_id.value()), Some(static_id));
+    assert_eq!(ComponentTypeId::from_raw(usize::MAX), None);
+    assert_eq!(ComponentTypeId::from_raw(usize::MAX - 1), None);
 }
 
 #[test]
@@ -185,7 +189,7 @@ fn register_by_id_rejects_a_static_id() {
 fn register_by_id_rejects_an_unissued_id() {
     let mut reg = ComponentRegistry::new();
     reg.register_by_id(
-        ComponentTypeId(usize::MAX),
+        ComponentTypeId::from_raw_unchecked(usize::MAX),
         Layout::new::<u64>(),
         None,
         None,

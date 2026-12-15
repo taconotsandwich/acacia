@@ -14,7 +14,7 @@ fn registration_set_commit_replaces_removed_types_and_accepts_empty_set() {
             assert!(
                 world
                     .resource::<ScriptTypeMap>()
-                    .get(ScriptTypeId(first.type_id))
+                    .get(ScriptTypeId::from_raw_unchecked(first.type_id))
                     .is_some()
             );
         });
@@ -27,8 +27,16 @@ fn registration_set_commit_replaces_removed_types_and_accepts_empty_set() {
         );
         scope.with_mut(|world| {
             let script_types = world.resource::<ScriptTypeMap>();
-            assert!(script_types.get(ScriptTypeId(first.type_id)).is_none());
-            assert!(script_types.get(ScriptTypeId(second.type_id)).is_some());
+            assert!(
+                script_types
+                    .get(ScriptTypeId::from_raw_unchecked(first.type_id))
+                    .is_none()
+            );
+            assert!(
+                script_types
+                    .get(ScriptTypeId::from_raw_unchecked(second.type_id))
+                    .is_some()
+            );
         });
         scope.with_mut(|world| {
             let field_map = world.resource::<FieldMapResource>();
@@ -57,7 +65,7 @@ fn registration_set_commit_purges_removed_neutralized_storage() {
             load_staged_registration_set(std::slice::from_ref(&entry), &[name]),
             StatusCode::Ok
         );
-        let type_id = ScriptTypeId(entry.type_id);
+        let type_id = ScriptTypeId::from_raw_unchecked(entry.type_id);
         let entity = scope.with_mut(|world| insert_registration_test_script(world, type_id, 0));
         let retained_name = "Game.RetainedPendingScript";
         let mut pending = PendingScriptFields::default();
@@ -102,7 +110,7 @@ fn registration_set_rejects_live_type_removal_without_partial_cleanup() {
             load_staged_registration_set(std::slice::from_ref(&entry), &[name]),
             StatusCode::Ok
         );
-        let type_id = ScriptTypeId(entry.type_id);
+        let type_id = ScriptTypeId::from_raw_unchecked(entry.type_id);
         let neutralized_entity = scope.with_mut(|world| insert_registration_test_script(world, type_id, 0));
         let live_entity = scope.with_mut(|world| insert_registration_test_script(world, type_id, 77));
         let active_info = scope.with_mut(|world| {
@@ -147,7 +155,7 @@ fn failed_registration_sets_preserve_active_metadata_and_native_registry() {
             load_staged_registration_set(std::slice::from_ref(&active), &[active_name]),
             StatusCode::Ok
         );
-        let active_type_id = ScriptTypeId(active.type_id);
+        let active_type_id = ScriptTypeId::from_raw_unchecked(active.type_id);
         let active_info = scope.with_mut(|world| {
             world
                 .resource::<ScriptTypeMap>()
@@ -211,10 +219,14 @@ fn field_map_load_registers_the_shipped_subset_and_quarantines_the_rest() {
             let script_types = world.resource::<ScriptTypeMap>();
             assert!(!script_types.registration_set_active());
             let shipped_info = script_types
-                .get(ScriptTypeId(shipped.type_id))
+                .get(ScriptTypeId::from_raw_unchecked(shipped.type_id))
                 .expect("the shipped script still registers beside a quarantined one");
             assert_eq!(shipped_info.user_field_size, shipped.blob_size as usize);
-            assert!(script_types.get(ScriptTypeId(unshipped.type_id)).is_none());
+            assert!(
+                script_types
+                    .get(ScriptTypeId::from_raw_unchecked(unshipped.type_id))
+                    .is_none()
+            );
         });
         scope.with_mut(|world| {
             assert!(

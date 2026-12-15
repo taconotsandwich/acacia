@@ -6,7 +6,7 @@ fn outbound_backpressure_does_not_create_pending_state() {
 
     let conn = ConnectionId(7);
     let entity = Entity::new(1, 1);
-    let component = ComponentTypeId(9);
+    let component = ComponentTypeId::from_raw_unchecked(9);
     let key = (entity, component);
     let mut state = ConnectionAckState::new();
     state.initialize_membership([key]);
@@ -72,7 +72,7 @@ fn oversized_batch_splits_once_and_requeues_the_tail() {
     use crate::core::net::ConnectionId;
 
     let conn = ConnectionId(7);
-    let component = ComponentTypeId(9);
+    let component = ComponentTypeId::from_raw_unchecked(9);
     let keys: Vec<_> = (0..4).map(|index| (Entity::new(index, 1), component)).collect();
     let mut state = ConnectionAckState::new();
     state.initialize_membership(keys.iter().copied());
@@ -130,7 +130,7 @@ fn backpressure_after_split_requeues_the_whole_batch_in_order() {
     use crate::core::net::ConnectionId;
 
     let conn = ConnectionId(7);
-    let component = ComponentTypeId(9);
+    let component = ComponentTypeId::from_raw_unchecked(9);
     let keys: Vec<_> = (0..4).map(|index| (Entity::new(index, 1), component)).collect();
     let mut state = ConnectionAckState::new();
     state.initialize_membership(keys.iter().copied());
@@ -180,7 +180,7 @@ fn singleton_oversize_is_quarantined_until_the_value_changes() {
     use crate::core::net::ConnectionId;
 
     let conn = ConnectionId(7);
-    let key = (Entity::new(1, 1), ComponentTypeId(9));
+    let key = (Entity::new(1, 1), ComponentTypeId::from_raw_unchecked(9));
     let mut state = ConnectionAckState::new();
     state.initialize_membership([key]);
     state.take_dirty_keys(1);
@@ -226,7 +226,7 @@ fn removal_backpressure_and_readd_keep_state_transactional() {
     use crate::core::net::ConnectionId;
 
     let conn = ConnectionId(8);
-    let key = (Entity::new(1, 1), ComponentTypeId(9));
+    let key = (Entity::new(1, 1), ComponentTypeId::from_raw_unchecked(9));
     let mut state = ConnectionAckState::new();
     state.mark_sent(key);
     state.queue_component_removal(key);

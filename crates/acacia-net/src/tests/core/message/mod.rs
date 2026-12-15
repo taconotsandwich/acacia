@@ -19,5 +19,6 @@ fn message_type_id_snapshot_locked_value() {
     let id = MessageTypeId::from_path("acacia_net::core::message", "SnapshotProbe");
     // xxh64("acacia_net::core::message::SnapshotProbe", 0); the C# test
     // WireCompat_MessageTypeId_MatchesRustSnapshotProbe pins the same value.
-    assert_eq!(id.0, 0x690d_569c_f5e1_2345_u64);
+    assert_eq!(id.value(), 0x690d_569c_f5e1_2345_u64);
+    assert_eq!(MessageTypeId::from_raw_unchecked(id.value()), id);
 }

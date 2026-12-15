@@ -129,7 +129,7 @@ fn collect_nodes(
             node.execution_order,
             node.registration_index,
             control_code(node.id.control),
-            node.id.script_type_id.0,
+            node.id.script_type_id.value(),
         )
     });
     let entries = grouped
@@ -211,7 +211,7 @@ fn event_node(wave: usize, event: &ManagedLifecycleEvent) -> ManagedLifecycleEve
     ManagedLifecycleEventNode {
         wave,
         control: event.control,
-        script_type_id: ScriptTypeId(event.entry.script_type_id),
+        script_type_id: ScriptTypeId::from_raw_unchecked(event.entry.script_type_id),
     }
 }
 

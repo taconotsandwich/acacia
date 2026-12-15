@@ -23,13 +23,19 @@ struct PropertyConflict {
     theirs: acacia_binary::Value,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum NodeConflictSide {
+    ModifiedInOurs,
+    ModifiedInTheirs,
+}
+
 /// A conflict record for an entire node (deleted vs modified).
 #[derive(Debug)]
 struct NodeConflict {
     /// The node table from the side that kept it.
     kept: acacia_binary::Table,
-    /// Description of the conflict.
-    description: String,
+    /// Which side modified the node while the other deleted it.
+    side: NodeConflictSide,
 }
 
 /// Perform a three-way merge of `.acacia` TOML files.
@@ -137,7 +143,7 @@ pub fn three_way_merge(base: &str, ours: &str, theirs: &str) -> MergeResult {
                     has_conflict = true;
                     merged_nodes.push(MergedNode::NodeConflict(NodeConflict {
                         kept: (*theirs_node).clone(),
-                        description: "deleted in ours, modified in theirs".to_string(),
+                        side: NodeConflictSide::ModifiedInTheirs,
                     }));
                 }
             }
@@ -149,7 +155,7 @@ pub fn three_way_merge(base: &str, ours: &str, theirs: &str) -> MergeResult {
                     has_conflict = true;
                     merged_nodes.push(MergedNode::NodeConflict(NodeConflict {
                         kept: (*ours_node).clone(),
-                        description: "modified in ours, deleted in theirs".to_string(),
+                        side: NodeConflictSide::ModifiedInOurs,
                     }));
                 }
             }
@@ -225,7 +231,7 @@ pub fn three_way_merge(base: &str, ours: &str, theirs: &str) -> MergeResult {
             }
             MergedNode::NodeConflict(conflict) => {
                 output.push_str("<<<<<<< ours\n");
-                if conflict.description.contains("modified in ours") {
+                if conflict.side == NodeConflictSide::ModifiedInOurs {
                     // Ours has the node, theirs deleted it.
                     let mut wrapper = acacia_binary::Table::new();
                     wrapper.insert(
@@ -238,7 +244,7 @@ pub fn three_way_merge(base: &str, ours: &str, theirs: &str) -> MergeResult {
                 }
                 // else: ours deleted, nothing to show on ours side.
                 output.push_str("=======\n");
-                if conflict.description.contains("modified in theirs") {
+                if conflict.side == NodeConflictSide::ModifiedInTheirs {
                     // Theirs has the node, ours deleted it.
                     let mut wrapper = acacia_binary::Table::new();
                     wrapper.insert(

@@ -22,7 +22,12 @@ fn rpc_registration_rejects_invalid_flags_without_entering_the_world() {
 fn rpc_registration_preserves_full_width_metadata_and_rejects_conflicts() {
     let mut world = World::new();
     let mut types = ScriptTypeMap::new();
-    types.register(ScriptTypeId(u64::MAX), "Game.Actor".into(), 3, CallbackMask::NONE);
+    types.register(
+        ScriptTypeId::from_raw_unchecked(u64::MAX),
+        "Game.Actor".into(),
+        3,
+        CallbackMask::NONE,
+    );
     world.insert_resource(types);
     enter_world(&mut world, |scope| {
         assert_eq!(
@@ -57,7 +62,12 @@ fn network_contract_registration_preserves_full_width_ids_and_rejects_duplicates
     let mut world = World::new();
     let mut types = ScriptTypeMap::new();
     for id in [1, 2] {
-        types.register(ScriptTypeId(id), format!("Game.Actor{id}"), 3, CallbackMask::NONE);
+        types.register(
+            ScriptTypeId::from_raw_unchecked(id),
+            format!("Game.Actor{id}"),
+            3,
+            CallbackMask::NONE,
+        );
     }
     world.insert_resource(types);
     enter_world(&mut world, |scope| {
@@ -77,7 +87,7 @@ fn network_contract_registration_preserves_full_width_ids_and_rejects_duplicates
             assert_eq!(
                 world
                     .resource::<ScriptTypeMap>()
-                    .get(ScriptTypeId(1))
+                    .get(ScriptTypeId::from_raw_unchecked(1))
                     .unwrap()
                     .network_type_id,
                 u64::MAX

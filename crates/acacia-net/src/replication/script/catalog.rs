@@ -191,14 +191,14 @@ pub fn discover_script_replication_catalog(
     let mut runtime_types = BTreeMap::new();
     for runtime in script_types.replication_types() {
         let script_type_id = runtime.type_id;
-        if script_type_id.0 == 0 {
+        if script_type_id.value() == 0 {
             return Err(ScriptReplicationError::ZeroIdentity {
                 field: "runtime script type ID",
             });
         }
-        if runtime_types.insert(script_type_id.0, runtime).is_some() {
+        if runtime_types.insert(script_type_id.value(), runtime).is_some() {
             return Err(ScriptReplicationError::DuplicateRuntimeScript {
-                script_type_id: script_type_id.0,
+                script_type_id: script_type_id.value(),
             });
         }
     }
@@ -274,7 +274,10 @@ pub fn discover_script_replication_catalog(
             layout_id,
             network_schema_id,
             info.execution_order,
-            info.required_components.iter().map(|required| required.0).collect(),
+            info.required_components
+                .iter()
+                .map(|required| required.value())
+                .collect(),
         )
     })?;
 

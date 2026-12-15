@@ -68,19 +68,19 @@ fn retain_managed_pinvoke_exports() {
             ) -> StatusCode,
     );
     std::hint::black_box(
-        acacia_script_cs::ffi::transform3d::local::acacia_transform3d_get
+        acacia_scripting_core::ffi::transform3d::local::acacia_transform3d_get
             as extern "C" fn(FfiEntity, Out<'_, FfiTransform3D>) -> StatusCode,
     );
     std::hint::black_box(
-        acacia_script_cs::ffi::transform3d::local::acacia_transform3d_set
+        acacia_scripting_core::ffi::transform3d::local::acacia_transform3d_set
             as extern "C" fn(FfiEntity, In<'_, FfiTransform3D>) -> StatusCode,
     );
     std::hint::black_box(
-        acacia_script_cs::ffi::transform3d::local::acacia_transform3d_teleport
+        acacia_scripting_core::ffi::transform3d::local::acacia_transform3d_teleport
             as extern "C" fn(FfiEntity, In<'_, FfiTransform3D>) -> StatusCode,
     );
     std::hint::black_box(
-        acacia_script_cs::ffi::transform3d::local::acacia_transform3d_set_batch
+        acacia_scripting_core::ffi::transform3d::local::acacia_transform3d_set_batch
             as unsafe extern "C" fn(
                 *const FfiEntity,
                 *const FfiTransform3D,
@@ -89,16 +89,16 @@ fn retain_managed_pinvoke_exports() {
             ) -> StatusCode,
     );
     std::hint::black_box(
-        acacia_script_cs::ffi::transform3d::local::acacia_transform3d_get_position
+        acacia_scripting_core::ffi::transform3d::local::acacia_transform3d_get_position
             as extern "C" fn(FfiEntity, Out<'_, FfiVec3>) -> StatusCode,
     );
     std::hint::black_box(
-        acacia_script_cs::ffi::transform3d::local::acacia_transform3d_set_position
+        acacia_scripting_core::ffi::transform3d::local::acacia_transform3d_set_position
             as extern "C" fn(FfiEntity, In<'_, FfiVec3>) -> StatusCode,
     );
     // `Node.Reparent` reads world poses and wires the parent edge through these.
     std::hint::black_box(
-        acacia_script_cs::ffi::transform3d::world::acacia_transform3d_get_world
+        acacia_scripting_core::ffi::transform3d::world::acacia_transform3d_get_world
             as extern "C" fn(FfiEntity, Out<'_, FfiTransform3D>) -> StatusCode,
     );
     // A 2D node's reparent keeps its world pose by writing it back as a local pose.

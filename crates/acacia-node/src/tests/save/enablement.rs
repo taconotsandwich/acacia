@@ -1,5 +1,7 @@
 use super::test_support::*;
 use super::*;
+use crate::NodeComponentRegistry;
+use uuid::Uuid;
 
 #[derive(Clone, Serialize, Deserialize, acacia_ecs::Component)]
 struct Data {

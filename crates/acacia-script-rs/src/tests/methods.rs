@@ -90,7 +90,13 @@ fn method_dispatch_runs_on_the_live_instance_and_reports_each_failure() {
         Err(NativeMethodFailure::MissingScript)
     );
     assert_eq!(
-        invoke_native_method(&mut world, &registry, entity, ScriptTypeId(1), "pull"),
+        invoke_native_method(
+            &mut world,
+            &registry,
+            entity,
+            ScriptTypeId::from_raw_unchecked(1),
+            "pull"
+        ),
         Err(NativeMethodFailure::UnknownScript)
     );
     invoke(&mut world, &registry, entity, "destroy").unwrap();

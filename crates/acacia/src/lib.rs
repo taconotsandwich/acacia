@@ -30,7 +30,15 @@ pub use acacia_value as value;
 /// Math primitives: glam's linear-algebra types, canonical geometry bounds, and [`Uuid`].
 pub mod mathematics {
     pub use acacia_core::{Aabb2D, Aabb3D, BoundsInt, Frustum, Plane, Rect, RectInt};
-    pub use glam::*;
+    pub use glam::{
+        Affine2, Affine3A, BVec2, BVec3, BVec3A, BVec4, BVec4A, DAffine2, DAffine3, DMat2, DMat3, DMat4, DQuat, DVec2,
+        DVec3, DVec4, EulerRot, I8Vec2, I8Vec3, I8Vec4, I16Vec2, I16Vec3, I16Vec4, I64Vec2, I64Vec3, I64Vec4, IVec2,
+        IVec3, IVec4, Mat2, Mat3, Mat3A, Mat4, Quat, U8Vec2, U8Vec3, U8Vec4, U16Vec2, U16Vec3, U16Vec4, U64Vec2,
+        U64Vec3, U64Vec4, UVec2, UVec3, UVec4, Vec2, Vec2Swizzles, Vec3, Vec3A, Vec3Swizzles, Vec4, Vec4Swizzles,
+        dmat2, dmat3, dmat4, dquat, dvec2, dvec3, dvec4, i8vec2, i8vec3, i8vec4, i16vec2, i16vec3, i16vec4, i64vec2,
+        i64vec3, i64vec4, ivec2, ivec3, ivec4, mat2, mat3, mat3a, mat4, quat, u8vec2, u8vec3, u8vec4, u16vec2, u16vec3,
+        u16vec4, u64vec2, u64vec3, u64vec4, uvec2, uvec3, uvec4, vec2, vec3, vec3a, vec4,
+    };
     pub use uuid::Uuid;
 }
 
@@ -111,14 +119,35 @@ pub use acacia_window as window;
 /// rapier-backed [`PhysicsPlugin3D`] from `acacia-physics3d-rapier`.
 #[cfg(feature = "acacia-physics3d")]
 pub mod physics3d {
-    pub use acacia_physics3d::*;
+    pub use acacia_physics3d::{
+        CharacterController3D, CharacterMotionBuffer3D, CharacterShape3D, Collider3D, ColliderProps3D,
+        CollisionEvent3D, ContactPoint3D, DebugDrawBuffer, DebugDrawCommand, ForceBuffer3D, ForceEntry3D, Joint3D,
+        JointAxesMask, JointBrokenEvent3D, JointType3D, OverlapHit3D, PhysicsBackend3D, PhysicsConfig3D,
+        PhysicsDebugConfig, PhysicsDebugFlags, PhysicsHit3D, PhysicsWorld3D, QueryShape3D, Rigidbody3D, TriggerEvent3D,
+        backend, character_clear_deactivated_3d, character_move_3d, components, events, joint_break_check_3d,
+        joint_sync_3d, node_descriptors, physics_cleanup_3d, physics_debug_draw, physics_publish_events_3d,
+        physics_step_3d, physics_sync_3d, physics_writeback_3d, queries, register_character_controller_descriptor,
+        register_collider_descriptor, register_collider_props_descriptor, register_physics_3d_inspection,
+        register_rigidbody_descriptor, resources, systems,
+    };
     pub use acacia_physics3d_rapier::PhysicsPlugin3D;
 }
 /// 2D physics: the backend-agnostic API from `acacia-physics2d`, plus the
 /// rapier-backed [`PhysicsPlugin2D`] from `acacia-physics2d-rapier`.
 #[cfg(feature = "acacia-physics2d")]
 pub mod physics2d {
-    pub use acacia_physics2d::*;
+    pub use acacia_physics2d::{
+        AppPhysicsExt2D, AppQueriesExt2D, CharacterController2D, CharacterMotionBuffer2D, CharacterShape2D, Collider2D,
+        ColliderProps2D, CollisionEvent2D, ContactPoint2D, ForceBuffer2D, ForceEntry2D, Interpolation, Joint2D,
+        JointBrokenEvent2D, JointType2D, OverlapHit2D, PhysicsBackend2D, PhysicsBackendFactory2D, PhysicsConfig2D,
+        PhysicsHit2D, PhysicsQueryFilter2D, PhysicsSyncScratch2D, PhysicsWorld2D, PhysicsWorlds2D,
+        PrevWorldTransform2D, QueryShape2D, QueryTriggerMode2D, Rigidbody2D, SimulationMode2D, TriggerEvent2D,
+        WorldId2D, app_ext, backend, character_clear_deactivated_2d, character_move_2d, components, events,
+        joint_break_check_2d, joint_sync_2d, node_descriptors, physics_cleanup_2d, physics_publish_events_2d,
+        physics_step_2d, physics_sync_2d, physics_writeback_2d, queries, register_character_controller_descriptor_2d,
+        register_collider_descriptor_2d, register_collider_props_descriptor_2d, register_rigidbody_descriptor_2d,
+        resources, systems,
+    };
     pub use acacia_physics2d_rapier::PhysicsPlugin2D;
 }
 #[cfg(feature = "acacia-animation3d")]

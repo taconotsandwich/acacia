@@ -40,7 +40,9 @@ pub fn register_tags_descriptor(registry: &mut NodeComponentRegistry) {
             world.add_component(entity, Tags::default());
             Ok(())
         } else {
-            world.set_tags(entity, names).map_err(invalid)
+            world
+                .set_tags(entity, names)
+                .map_err(|error| invalid(error.to_string()))
         }
     });
     let mut component = desc::component_descriptor!(

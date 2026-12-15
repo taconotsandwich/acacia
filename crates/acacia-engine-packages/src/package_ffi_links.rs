@@ -41,7 +41,8 @@ fn package_ffi_links_for(specs: &[EnginePackageSpec]) -> String {
         }
     }
     source.push_str(
-        "}\n\n\
+        "    crate::register_feature_packages();\n\
+         }\n\n\
          /// Run the package FFI registration an engine host runs when it builds\n\
          /// [`crate::ScriptingPlugin`]. The managed engine tests load the runtime\n\
          /// library without building an app, so they call this once on load.\n\

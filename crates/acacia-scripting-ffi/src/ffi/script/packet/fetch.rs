@@ -158,11 +158,11 @@ fn collect_script(world: &mut World, query: FetchQuery, requested_ids: &[u32]) -
             .get_resource::<ScriptTypeMap>()
             .ok_or_else(|| PacketFailure::new(PacketStatus::Internal, "script type map is absent"))?;
         let info = types
-            .get(ScriptTypeId(query.owner.concrete_type_id))
+            .get(ScriptTypeId::from_raw_unchecked(query.owner.concrete_type_id))
             .ok_or_else(|| PacketFailure::new(PacketStatus::NotFound, "script type is not registered"))?;
         (info.field_blob_size, info.name.clone())
     };
-    let script_type_id = ScriptTypeId(query.owner.concrete_type_id);
+    let script_type_id = ScriptTypeId::from_raw_unchecked(query.owner.concrete_type_id);
     let attached = world.get_resource::<ManagedScriptStore>().is_some_and(|store| {
         store
             .get(entity, script_type_id)

@@ -61,7 +61,7 @@ mod manifest;
 pub mod records;
 
 pub use data_registry::{DataTypeEntry, NativeDataRegistry, register_native_records};
-pub use error::RegistryError;
+pub use error::{RegistryError, ScriptReferenceFieldError};
 #[cfg(feature = "plugin")]
 pub use linked::register_linked_native;
 use manifest::callback_index;
@@ -487,7 +487,7 @@ impl NativeScriptRegistry {
         self.by_id.values()
     }
 
-    pub fn script_reference_fields(&self) -> Result<ScriptReferenceFieldRegistry, String> {
+    pub fn script_reference_fields(&self) -> Result<ScriptReferenceFieldRegistry, ScriptReferenceFieldError> {
         let mut references = ScriptReferenceFieldRegistry::new();
         let mut entries = self.iter().collect::<Vec<_>>();
         entries.sort_unstable_by(|left, right| left.name().as_str().cmp(right.name().as_str()));
@@ -505,7 +505,12 @@ impl NativeScriptRegistry {
                     )
                 })
                 .collect();
-            references.register_script(script.name().as_str(), fields)?;
+            references
+                .register_script(script.name().as_str(), fields)
+                .map_err(|detail| ScriptReferenceFieldError::DuplicateScript {
+                    script: String::from(script.name().as_str()),
+                    detail,
+                })?;
             let renamed = script
                 .fields()
                 .iter()

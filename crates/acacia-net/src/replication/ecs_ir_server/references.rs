@@ -181,16 +181,19 @@ pub(super) fn materialize_script_snapshot(
     let native_snapshot = native
         .as_ref()
         .and_then(|native| {
-            native.registry.get(ScriptTypeId(key.script_type_id())).map(|entry| {
-                let metadata = native
-                    .field_map
-                    .get_by_id(key.script_type_id())
-                    .expect("compiled native metadata");
-                capture_script_fields(world, runtime.entity, entry, metadata)
-            })
+            native
+                .registry
+                .get(ScriptTypeId::from_raw_unchecked(key.script_type_id()))
+                .map(|entry| {
+                    let metadata = native
+                        .field_map
+                        .get_by_id(key.script_type_id())
+                        .expect("compiled native metadata");
+                    capture_script_fields(world, runtime.entity, entry, metadata)
+                })
         })
         .transpose()
-        .map_err(EcsIrServerError::NativeStorage)?
+        .map_err(|error| EcsIrServerError::NativeStorage(error.to_string()))?
         .map(|snapshot| (snapshot.fixed, snapshot.dynamic));
     #[cfg(not(feature = "native-script-replication"))]
     let native_snapshot: Option<(Vec<u8>, DynamicScriptFields)> = None;
@@ -200,12 +203,12 @@ pub(super) fn materialize_script_snapshot(
         let scripts = scripts
             .as_ref()
             .ok_or(EcsIrServerError::MissingResource("ManagedScriptStore"))?;
-        let entry = scripts.get(runtime.entity, ScriptTypeId(key.script_type_id())).ok_or(
-            EcsIrServerError::MissingManagedScript {
+        let entry = scripts
+            .get(runtime.entity, ScriptTypeId::from_raw_unchecked(key.script_type_id()))
+            .ok_or(EcsIrServerError::MissingManagedScript {
                 entity: runtime.entity,
                 script_type_id: key.script_type_id(),
-            },
-        )?;
+            })?;
         (entry.fixed_fields(), scripts.dynamic_fields(runtime.entity))
     };
     if fixed_fields.len() != schema.fixed_blob_size() {

@@ -18,7 +18,7 @@ fn set_dynamic(store: &mut ManagedScriptStore, entity: Entity, script_type_id: S
         .dynamic_fields_mut(entity)
         .expect("script entity has dynamic storage")
         .set(
-            script_type_id.0,
+            script_type_id.value(),
             "value".to_string(),
             DynamicFieldValue::binary(vec![value]),
         );
@@ -27,7 +27,7 @@ fn set_dynamic(store: &mut ManagedScriptStore, entity: Entity, script_type_id: S
 fn dynamic_value(store: &ManagedScriptStore, entity: Entity, script_type_id: ScriptTypeId) -> u8 {
     store
         .dynamic_fields(entity)
-        .and_then(|fields| fields.get(script_type_id.0, "value"))
+        .and_then(|fields| fields.get(script_type_id.value(), "value"))
         .and_then(|value| value.bytes.first())
         .copied()
         .expect("dynamic test value is present")
@@ -36,8 +36,8 @@ fn dynamic_value(store: &ManagedScriptStore, entity: Entity, script_type_id: Scr
 #[test]
 fn insert_remove_and_iteration_preserve_entity_membership() {
     let entity = Entity::new(7, 2);
-    let first = ScriptTypeId(10);
-    let second = ScriptTypeId(20);
+    let first = ScriptTypeId::from_raw_unchecked(10);
+    let second = ScriptTypeId::from_raw_unchecked(20);
     let mut store = ManagedScriptStore::new();
 
     store.insert(entity, first, entry(entity, 1, &[1, 2]), 2).unwrap();
@@ -61,7 +61,7 @@ fn insert_remove_and_iteration_preserve_entity_membership() {
 #[test]
 fn duplicate_and_size_mismatch_do_not_mutate_store() {
     let entity = Entity::new(3, 1);
-    let type_id = ScriptTypeId(10);
+    let type_id = ScriptTypeId::from_raw_unchecked(10);
     let mut store = ManagedScriptStore::new();
     assert_eq!(
         store.insert(entity, type_id, entry(entity, 1, &[1]), 2),
@@ -80,8 +80,8 @@ fn duplicate_and_size_mismatch_do_not_mutate_store() {
 fn global_iteration_order_survives_removal_and_appends_reattachment() {
     let first_entity = Entity::new(1, 1);
     let second_entity = Entity::new(2, 1);
-    let first_type = ScriptTypeId(10);
-    let second_type = ScriptTypeId(20);
+    let first_type = ScriptTypeId::from_raw_unchecked(10);
+    let second_type = ScriptTypeId::from_raw_unchecked(20);
     let mut store = ManagedScriptStore::new();
 
     store
@@ -141,7 +141,7 @@ fn global_iteration_order_survives_removal_and_appends_reattachment() {
 fn attachment_identity_changes_for_each_live_attachment_and_clears_for_placeholders() {
     let source = Entity::new(1, 1);
     let cloned = Entity::new(2, 1);
-    let script_type_id = ScriptTypeId(10);
+    let script_type_id = ScriptTypeId::from_raw_unchecked(10);
     let mut store = ManagedScriptStore::new();
 
     store
@@ -194,8 +194,8 @@ fn attachment_identity_changes_for_each_live_attachment_and_clears_for_placehold
 fn reload_reconciliation_preserves_original_mutations_and_drops_new_storage() {
     let entity = Entity::new(1, 1);
     let added_entity = Entity::new(2, 1);
-    let script_type_id = ScriptTypeId(10);
-    let added_type_id = ScriptTypeId(20);
+    let script_type_id = ScriptTypeId::from_raw_unchecked(10);
+    let added_type_id = ScriptTypeId::from_raw_unchecked(20);
     let mut store = ManagedScriptStore::new();
     store
         .insert(entity, script_type_id, entry(entity, 11, &[1]), 1)
@@ -244,7 +244,7 @@ fn reload_reconciliation_preserves_original_mutations_and_drops_new_storage() {
 fn reload_reconciliation_restores_missing_and_replaced_originals() {
     let replaced_entity = Entity::new(1, 1);
     let missing_entity = Entity::new(2, 1);
-    let script_type_id = ScriptTypeId(10);
+    let script_type_id = ScriptTypeId::from_raw_unchecked(10);
     let mut store = ManagedScriptStore::new();
     for (entity, fixed, dynamic) in [(replaced_entity, 1, 3), (missing_entity, 2, 4)] {
         store
@@ -295,7 +295,7 @@ fn reload_reconciliation_restores_missing_and_replaced_originals() {
 #[test]
 fn reload_reconciliation_rejects_same_key_placeholder_replacement() {
     let entity = Entity::new(1, 1);
-    let script_type_id = ScriptTypeId(10);
+    let script_type_id = ScriptTypeId::from_raw_unchecked(10);
     let mut store = ManagedScriptStore::new();
     store.insert(entity, script_type_id, entry(entity, 0, &[1]), 1).unwrap();
     let snapshot = store.clone();
@@ -327,7 +327,7 @@ fn removing_16384_entries_keeps_stable_order_and_bounded_bookkeeping() {
     let entity = Entity::new(7, 1);
     let mut store = ManagedScriptStore::new();
     for index in 0..ENTRY_COUNT {
-        let script_type_id = ScriptTypeId(index as u64 + 1);
+        let script_type_id = ScriptTypeId::from_raw_unchecked(index as u64 + 1);
         store
             .insert(entity, script_type_id, entry(entity, index as u64 + 1, &[]), 0)
             .unwrap();
@@ -335,13 +335,17 @@ fn removing_16384_entries_keeps_stable_order_and_bounded_bookkeeping() {
     assert_bounded(&store, entity);
 
     for index in (0..ENTRY_COUNT).step_by(2) {
-        assert!(store.remove(entity, ScriptTypeId(index as u64 + 1)).is_some());
+        assert!(
+            store
+                .remove(entity, ScriptTypeId::from_raw_unchecked(index as u64 + 1))
+                .is_some()
+        );
         assert_bounded(&store, entity);
     }
 
     let retained = (1..ENTRY_COUNT)
         .step_by(2)
-        .map(|index| ScriptTypeId(index as u64 + 1))
+        .map(|index| ScriptTypeId::from_raw_unchecked(index as u64 + 1))
         .collect::<Vec<_>>();
     assert_eq!(
         store
@@ -352,7 +356,7 @@ fn removing_16384_entries_keeps_stable_order_and_bounded_bookkeeping() {
     );
 
     for index in (0..ENTRY_COUNT).step_by(2) {
-        let script_type_id = ScriptTypeId(index as u64 + 1);
+        let script_type_id = ScriptTypeId::from_raw_unchecked(index as u64 + 1);
         store
             .insert(entity, script_type_id, entry(entity, index as u64 + 1, &[]), 0)
             .unwrap();
@@ -361,7 +365,11 @@ fn removing_16384_entries_keeps_stable_order_and_bounded_bookkeeping() {
 
     let expected = retained
         .into_iter()
-        .chain((0..ENTRY_COUNT).step_by(2).map(|index| ScriptTypeId(index as u64 + 1)))
+        .chain(
+            (0..ENTRY_COUNT)
+                .step_by(2)
+                .map(|index| ScriptTypeId::from_raw_unchecked(index as u64 + 1)),
+        )
         .collect::<Vec<_>>();
     assert_eq!(
         store
@@ -389,7 +397,7 @@ fn removing_16384_entries_keeps_stable_order_and_bounded_bookkeeping() {
 #[test]
 fn dispatch_state_revision_tracks_only_cached_lifecycle_state_changes() {
     let entity = Entity::new(9, 1);
-    let script_type_id = ScriptTypeId(90);
+    let script_type_id = ScriptTypeId::from_raw_unchecked(90);
     let mut store = ManagedScriptStore::new();
     store
         .insert(entity, script_type_id, entry(entity, 90, &[1]), 1)
@@ -416,7 +424,7 @@ fn dispatch_state_revision_tracks_only_cached_lifecycle_state_changes() {
 #[test]
 fn attachment_replacement_advances_topology_without_aliasing_identity() {
     let entity = Entity::new(10, 1);
-    let script_type_id = ScriptTypeId(100);
+    let script_type_id = ScriptTypeId::from_raw_unchecked(100);
     let mut store = ManagedScriptStore::new();
     store
         .insert(entity, script_type_id, entry(entity, 100, &[]), 0)

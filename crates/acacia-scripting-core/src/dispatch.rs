@@ -10,16 +10,36 @@ static MANAGED_PLAY_SERVICE_STARTS_BLOCKED: AtomicBool = AtomicBool::new(false);
 static MANAGED_PLAY_ACTIVE: AtomicBool = AtomicBool::new(false);
 static MANAGED_PLAY_SERVICE_START_GATE: Mutex<()> = Mutex::new(());
 
+/// Error returned by managed-play admission and session-stop hooks.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ManagedPlayError {
+    ServiceStartsBlocked,
+    GenerationAlreadyActive,
+    HookFailed(String),
+}
+
+impl core::fmt::Display for ManagedPlayError {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        match self {
+            Self::ServiceStartsBlocked => f.write_str("service starts are blocked during managed play administration"),
+            Self::GenerationAlreadyActive => f.write_str("a managed play generation is already active"),
+            Self::HookFailed(detail) => f.write_str(detail),
+        }
+    }
+}
+
+impl core::error::Error for ManagedPlayError {}
+
 pub struct ManagedPlayServiceStartAdmission {
     _guard: MutexGuard<'static, ()>,
 }
 
-pub fn enter_managed_play_service_start() -> Result<ManagedPlayServiceStartAdmission, String> {
+pub fn enter_managed_play_service_start() -> Result<ManagedPlayServiceStartAdmission, ManagedPlayError> {
     let guard = MANAGED_PLAY_SERVICE_START_GATE
         .lock()
         .unwrap_or_else(|poison| poison.into_inner());
     if MANAGED_PLAY_SERVICE_STARTS_BLOCKED.load(Ordering::SeqCst) {
-        return Err("service starts are blocked during managed play administration".to_string());
+        return Err(ManagedPlayError::ServiceStartsBlocked);
     }
     Ok(ManagedPlayServiceStartAdmission { _guard: guard })
 }
@@ -82,9 +102,9 @@ pub fn managed_play_active() -> bool {
 /// `finish_managed_play`; `stop_sessions` stops and destroys those sessions.
 #[derive(Clone, Copy)]
 pub struct ManagedPlayHooks {
-    pub begin: fn() -> Result<bool, String>,
+    pub begin: fn() -> Result<bool, ManagedPlayError>,
     pub finish: fn(),
-    pub stop_sessions: fn(Duration) -> Result<(), String>,
+    pub stop_sessions: fn(Duration) -> Result<(), ManagedPlayError>,
 }
 
 static MANAGED_PLAY_HOOKS: OnceLock<ManagedPlayHooks> = OnceLock::new();
@@ -94,11 +114,10 @@ pub fn install_managed_play_hooks(hooks: ManagedPlayHooks) {
     MANAGED_PLAY_HOOKS.get_or_init(|| hooks);
 }
 
-pub fn begin_managed_play_session() -> Result<bool, String> {
+pub fn begin_managed_play_session() -> Result<bool, ManagedPlayError> {
     match MANAGED_PLAY_HOOKS.get() {
         Some(hooks) => (hooks.begin)(),
-        None => try_begin_managed_play_and_block_service_starts()
-            .ok_or_else(|| "a managed play generation is already active".to_string()),
+        None => try_begin_managed_play_and_block_service_starts().ok_or(ManagedPlayError::GenerationAlreadyActive),
     }
 }
 
@@ -109,7 +128,7 @@ pub fn finish_managed_play_session() {
     }
 }
 
-pub fn stop_managed_play_sessions(timeout: Duration) -> Result<(), String> {
+pub fn stop_managed_play_sessions(timeout: Duration) -> Result<(), ManagedPlayError> {
     MANAGED_PLAY_HOOKS
         .get()
         .map_or(Ok(()), |hooks| (hooks.stop_sessions)(timeout))

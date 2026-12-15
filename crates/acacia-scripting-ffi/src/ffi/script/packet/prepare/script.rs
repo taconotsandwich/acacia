@@ -57,11 +57,11 @@ pub(super) fn prepare_script(
     let fixed_length = {
         let types = world.resource::<ScriptTypeMap>();
         let info = types
-            .get(ScriptTypeId(request.owner.concrete_type_id))
+            .get(ScriptTypeId::from_raw_unchecked(request.owner.concrete_type_id))
             .ok_or_else(|| PacketFailure::new(PacketStatus::NotFound, "script source is not registered"))?;
         info.field_blob_size
     };
-    let script_type_id = ScriptTypeId(request.owner.concrete_type_id);
+    let script_type_id = ScriptTypeId::from_raw_unchecked(request.owner.concrete_type_id);
     let attachment = world.get_resource::<ManagedScriptStore>().and_then(|store| {
         let entry = store.get(entity, script_type_id)?;
         (entry.slot().gc_handle != 0).then_some((entry.attachment_identity(), store.topology_revision()))

@@ -186,10 +186,18 @@ pub fn insert_dynamic_component(entity: Entity, component_id: ComponentTypeId, b
         }
         match world.add_component_by_id(entity, component_id, bytes) {
             Ok(()) => StatusCode::Ok,
-            Err("entity is dead") => StatusCode::EntityDead,
-            Err("component type not registered") => StatusCode::ComponentNotFound,
-            Err("data size mismatch" | "component is not byte accessible") => StatusCode::InvalidArgument,
-            Err(_) => StatusCode::InternalError,
+            Err(acacia_ecs::DynamicComponentError::EntityDead) => StatusCode::EntityDead,
+            Err(acacia_ecs::DynamicComponentError::NotRegistered) => StatusCode::ComponentNotFound,
+            Err(
+                acacia_ecs::DynamicComponentError::SizeMismatch { .. }
+                | acacia_ecs::DynamicComponentError::NotByteAccessible,
+            ) => StatusCode::InvalidArgument,
+            Err(
+                acacia_ecs::DynamicComponentError::TypeMismatch
+                | acacia_ecs::DynamicComponentError::EmptyBatch
+                | acacia_ecs::DynamicComponentError::DuplicateComponent
+                | acacia_ecs::DynamicComponentError::RemovalPrevented { .. },
+            ) => StatusCode::InternalError,
         }
     })
     .unwrap_or(StatusCode::InternalError)
@@ -202,8 +210,16 @@ pub fn remove_dynamic_component(entity: Entity, component_id: ComponentTypeId) -
         }
         match world.remove_component_by_id(entity, component_id) {
             Ok(_) => StatusCode::Ok,
-            Err("entity is dead") => StatusCode::EntityDead,
-            Err(_) => StatusCode::InternalError,
+            Err(acacia_ecs::DynamicComponentError::EntityDead) => StatusCode::EntityDead,
+            Err(
+                acacia_ecs::DynamicComponentError::NotRegistered
+                | acacia_ecs::DynamicComponentError::TypeMismatch
+                | acacia_ecs::DynamicComponentError::NotByteAccessible
+                | acacia_ecs::DynamicComponentError::SizeMismatch { .. }
+                | acacia_ecs::DynamicComponentError::EmptyBatch
+                | acacia_ecs::DynamicComponentError::DuplicateComponent
+                | acacia_ecs::DynamicComponentError::RemovalPrevented { .. },
+            ) => StatusCode::InternalError,
         }
     })
     .unwrap_or(StatusCode::InternalError)
@@ -218,10 +234,18 @@ pub fn add_dynamic_instance(entity: Entity, component_id: ComponentTypeId, bytes
         }
         match world.add_instance_by_id(entity, component_id, bytes) {
             Ok(index) => Ok(index),
-            Err("entity is dead") => Err(StatusCode::EntityDead),
-            Err("component type not registered") => Err(StatusCode::ComponentNotFound),
-            Err("data size mismatch" | "component is not byte accessible") => Err(StatusCode::InvalidArgument),
-            Err(_) => Err(StatusCode::InternalError),
+            Err(acacia_ecs::DynamicComponentError::EntityDead) => Err(StatusCode::EntityDead),
+            Err(acacia_ecs::DynamicComponentError::NotRegistered) => Err(StatusCode::ComponentNotFound),
+            Err(
+                acacia_ecs::DynamicComponentError::SizeMismatch { .. }
+                | acacia_ecs::DynamicComponentError::NotByteAccessible,
+            ) => Err(StatusCode::InvalidArgument),
+            Err(
+                acacia_ecs::DynamicComponentError::TypeMismatch
+                | acacia_ecs::DynamicComponentError::EmptyBatch
+                | acacia_ecs::DynamicComponentError::DuplicateComponent
+                | acacia_ecs::DynamicComponentError::RemovalPrevented { .. },
+            ) => Err(StatusCode::InternalError),
         }
     })
     .unwrap_or(Err(StatusCode::InternalError))
@@ -246,10 +270,12 @@ pub fn read_dynamic_instance(
         }
         match world.get_instance_by_id(entity, component_id, instance_index) {
             Ok(view) if copy_exact(out, &view).is_complete() => StatusCode::Ok,
-            Ok(_) => StatusCode::InvalidArgument,
-            Err(msg) if msg.contains("not found") || msg.contains("not registered") => StatusCode::ComponentNotFound,
-            Err(msg) if msg.contains("out of range") => StatusCode::InvalidArgument,
-            Err(_) => StatusCode::InternalError,
+            Ok(_) | Err(acacia_ecs::InstanceLookupError::IndexOutOfRange) => StatusCode::InvalidArgument,
+            Err(acacia_ecs::InstanceLookupError::EntityDead) => StatusCode::EntityDead,
+            Err(acacia_ecs::InstanceLookupError::NotRegistered | acacia_ecs::InstanceLookupError::NotFound) => {
+                StatusCode::ComponentNotFound
+            }
+            Err(acacia_ecs::InstanceLookupError::NotByteAccessible { .. }) => StatusCode::InternalError,
         }
     })
     .unwrap_or(StatusCode::InternalError)

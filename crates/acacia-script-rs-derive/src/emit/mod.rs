@@ -134,7 +134,7 @@ pub fn script(input: &ScriptInput) -> TokenStream {
                 #requires_assign
                 __acacia_record.former_names = &[#(#former_names),*];
                 __acacia_record.network_type_id =
-                    ::acacia_script_rs::ScriptTypeId::from_name(#network_name).0;
+                    ::acacia_script_rs::ScriptTypeId::from_name(#network_name).value();
                 let (__acacia_rpc_methods, __acacia_rpc_thunk) =
                     (&::acacia_script_rs::__private::Probe::<#ident>(::core::marker::PhantomData)).rpc_slot();
                 __acacia_record.rpc_methods = __acacia_rpc_methods;
@@ -181,7 +181,7 @@ pub fn data(input: &DataInput) -> TokenStream {
 
         impl ::acacia_script_rs::__private::Asset for #ident {
             const TYPE_NAME: &'static ::core::primitive::str =
-                <Self as ::acacia_script_rs::tree::TreeObject>::SIMPLE_NAME;
+                <Self as ::acacia_script_rs::acacia_tree::TreeObject>::SIMPLE_NAME;
         }
 
         #codec
@@ -192,7 +192,7 @@ pub fn data(input: &DataInput) -> TokenStream {
             #bound_assertions
 
             const __ACACIA_DATA_NAME: &::core::primitive::str =
-                <#ident as ::acacia_script_rs::tree::TreeObject>::NAME;
+                <#ident as ::acacia_script_rs::acacia_tree::TreeObject>::NAME;
 
             #fields_static
 

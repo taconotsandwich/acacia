@@ -12,9 +12,9 @@ pub use route_type::{RouteField, RouteType};
 
 pub use live::{LightingBakeAction, LiveArguments, PlayAction, TimelineScrubAction, validate_live_arguments};
 pub use registry::{
-    ApplicationRoute, AssetsRoute, AuthoringRoute, BuildRoute, DiagnosticsRoute, HeadlessRoute, HostRoute,
-    InspectionRoute, JobsRoute, LauncherRoute, PackagesRoute, ROUTE_GROUPS, UndoRoute, WorldDocumentRoute, WorldRoute,
-    api,
+    AgenticRoute, ApplicationRoute, AssetsRoute, AuthoringRoute, BuildRoute, DiagnosticsRoute, HeadlessRoute,
+    HostRoute, InspectionRoute, JobsRoute, LauncherRoute, PackagesRoute, ROUTE_GROUPS, UndoRoute, WorldDocumentRoute,
+    WorldRoute, api,
 };
 pub use similar::{closest_routes_hint, similar_routes};
 
@@ -33,6 +33,7 @@ pub enum RouteKind {
 pub enum RouteSurface {
     Host,
     Live,
+    Agentic,
 }
 
 impl RouteSurface {
@@ -40,6 +41,7 @@ impl RouteSurface {
         match self {
             Self::Host => "host",
             Self::Live => "live",
+            Self::Agentic => "agentic",
         }
     }
 }
@@ -162,20 +164,28 @@ pub enum RouteBinding {
     Host(HostRoute),
     Live(LiveRoute),
     Override { host: HostRoute, live: LiveRoute },
+    Agentic(AgenticRoute),
 }
 
 impl RouteBinding {
     pub const fn host(self) -> Option<HostRoute> {
         match self {
             Self::Host(route) | Self::Override { host: route, .. } => Some(route),
-            Self::Live(_) => None,
+            Self::Live(_) | Self::Agentic(_) => None,
         }
     }
 
     pub const fn live(self) -> Option<LiveRoute> {
         match self {
             Self::Live(route) | Self::Override { live: route, .. } => Some(route),
-            Self::Host(_) => None,
+            Self::Host(_) | Self::Agentic(_) => None,
+        }
+    }
+
+    pub const fn agentic(self) -> Option<AgenticRoute> {
+        match self {
+            Self::Agentic(route) => Some(route),
+            Self::Host(_) | Self::Live(_) | Self::Override { .. } => None,
         }
     }
 
@@ -184,6 +194,7 @@ impl RouteBinding {
             Self::Host(_) => &[RouteSurface::Host],
             Self::Live(_) => &[RouteSurface::Live],
             Self::Override { .. } => &[RouteSurface::Host, RouteSurface::Live],
+            Self::Agentic(_) => &[RouteSurface::Agentic],
         }
     }
 }
@@ -285,6 +296,18 @@ pub fn route_ids() -> impl Iterator<Item = RouteId> {
 
 pub fn route_spec(api: &str) -> Option<&'static RouteSpec> {
     route_specs().find(|spec| spec.api == api)
+}
+
+pub fn agentic_route_specs() -> &'static [RouteSpec] {
+    registry::agentic_routes()
+}
+
+pub fn agentic_route_spec(api: &str) -> Option<&'static RouteSpec> {
+    agentic_route_specs().iter().find(|spec| spec.api == api)
+}
+
+pub fn agentic_route(api: &str) -> Option<AgenticRoute> {
+    agentic_route_spec(api).and_then(|spec| spec.binding.agentic())
 }
 
 pub fn route_count() -> usize {

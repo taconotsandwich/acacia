@@ -128,7 +128,7 @@ fn session_is_inert_and_restart_increments_generation() {
     let initial = app.world.resource::<NetworkSession>().status();
     assert_eq!(initial.role, SessionRole::Offline);
     assert_eq!(initial.state, SessionState::Stopped);
-    assert_eq!(initial.generation.0, 0);
+    assert_eq!(initial.generation.value(), 0);
     let mut probe = fabric.endpoint(addr(6102));
     assert!(acacia_net::core::transport::Transport::connect(&mut probe, addr(6100)).is_err());
     drop(probe);
@@ -145,7 +145,7 @@ fn session_is_inert_and_restart_increments_generation() {
     let first = app.world.resource::<NetworkSession>().status();
     assert_eq!(first.role, SessionRole::Server);
     assert_eq!(first.state, SessionState::Listening);
-    assert_eq!(first.generation.0, 1);
+    assert_eq!(first.generation.value(), 1);
 
     assert!(app.world.resource::<NetworkSession>().start_client(addr(6102)).is_err());
 
@@ -168,7 +168,7 @@ fn session_is_inert_and_restart_increments_generation() {
     let second = app.world.resource::<NetworkSession>().status();
     assert_eq!(second.role, SessionRole::Host);
     assert_eq!(second.state, SessionState::Listening);
-    assert_eq!(second.generation.0, 2);
+    assert_eq!(second.generation.value(), 2);
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -233,7 +233,7 @@ fn same_thread_stop_and_wait_allows_immediate_loopback_restart() {
     let restarted = app.world.resource::<NetworkSession>().status();
     assert_eq!(restarted.role, SessionRole::Host);
     assert_eq!(restarted.state, SessionState::Listening);
-    assert_eq!(restarted.generation.0, 2);
+    assert_eq!(restarted.generation.value(), 2);
 }
 
 #[test]
@@ -333,7 +333,7 @@ fn client_upstream_disconnect_returns_session_to_stopped() {
     let restarted = client.world.resource::<NetworkSession>().status();
     assert_eq!(restarted.role, SessionRole::Client);
     assert_eq!(restarted.state, SessionState::Running);
-    assert_eq!(restarted.generation.0, 2);
+    assert_eq!(restarted.generation.value(), 2);
 }
 
 #[test]
@@ -412,5 +412,5 @@ fn failed_client_start_can_retry_after_server_starts() {
     }
     let status = client.world.resource::<NetworkSession>().status();
     assert_eq!(status.state, SessionState::Running);
-    assert_eq!(status.generation.0, 2);
+    assert_eq!(status.generation.value(), 2);
 }

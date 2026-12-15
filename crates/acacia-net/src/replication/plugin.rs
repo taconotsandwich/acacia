@@ -43,12 +43,12 @@ pub trait Replicated: Sized + Send + Sync + 'static + Serialize + DeserializeOwn
     /// Append the full postcard encoding of `self` to `out`. Callers clear
     /// `out` first when they want a fresh encoding.
     fn encode_full_into(&self, out: &mut Vec<u8>);
-    fn decode_full(bytes: &[u8]) -> Result<Self, String>;
+    fn decode_full(bytes: &[u8]) -> Result<Self, crate::core::codec::ReplicationCodecError>;
     /// Encode a per-field delta of `self` vs `baseline`. Returns `None` if
     /// `self == baseline` (no work to send).
     fn encode_delta(&self, baseline: &Self) -> Option<Vec<u8>>;
     /// Apply a per-field delta on top of `self`.
-    fn apply_delta(&mut self, bytes: &[u8]) -> Result<(), String>;
+    fn apply_delta(&mut self, bytes: &[u8]) -> Result<(), crate::core::codec::ReplicationCodecError>;
 }
 
 /// Role this plugin instance plays in the network topology. Both sides run

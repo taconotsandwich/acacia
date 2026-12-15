@@ -144,14 +144,14 @@ fn mock_dispatcher_parity() {
         let entity_bits = (entity.generation() as u64) << 32 | entity.index() as u64;
 
         for i in 0..scenario.scripts_per_entity {
-            let script_type_id = acacia_scripting_core::script_host::ScriptTypeId(100 + i as u64);
+            let script_type_id = acacia_scripting_core::script_host::ScriptTypeId::from_raw_unchecked(100 + i as u64);
             let gc_handle = acacia_script_fields::reference_table::GCHandle(200 + i as u64);
             let mask = acacia_scripting_core::script_host::CallbackMask::ALL;
 
             world.resource_mut::<acacia_scripting_core::ScriptTypeMap>().register(
                 script_type_id,
                 format!("Script{i}"),
-                0xA11C_E000_0000_0000 | script_type_id.0,
+                0xA11C_E000_0000_0000 | script_type_id.value(),
                 mask,
             );
 

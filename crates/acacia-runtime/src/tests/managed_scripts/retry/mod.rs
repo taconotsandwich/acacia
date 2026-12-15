@@ -18,7 +18,7 @@ fn restore_preserves_retry_data_and_neutralizes_handles() {
     let mut world = acacia_ecs::World::new();
     let entity = world.spawn();
     let entity_bits = (u64::from(entity.generation()) << 32) | u64::from(entity.index());
-    let script_type = ScriptTypeId(7);
+    let script_type = ScriptTypeId::from_raw_unchecked(7);
     let slot = ScriptSlot::new(GCHandle(41), entity_bits, CallbackMask::NONE);
     acacia_scripting_core::managed_component::attach(&mut world, entity, script_type, false);
     let mut store = ManagedScriptStore::new();
@@ -26,7 +26,7 @@ fn restore_preserves_retry_data_and_neutralizes_handles() {
         .insert(entity, script_type, ManagedScriptEntry::new(slot, vec![1, 2, 3]), 3)
         .unwrap();
     store.dynamic_fields_mut(entity).unwrap().set(
-        script_type.0,
+        script_type.value(),
         "Label".to_string(),
         DynamicFieldValue::binary(vec![9, 8]),
     );
@@ -64,7 +64,7 @@ fn restore_preserves_retry_data_and_neutralizes_handles() {
             .resource::<ManagedScriptStore>()
             .dynamic_fields(entity)
             .unwrap()
-            .get(script_type.0, "Label")
+            .get(script_type.value(), "Label")
             .unwrap()
             .bytes,
         [9, 8]
@@ -110,7 +110,7 @@ fn restore_preserves_retry_data_and_neutralizes_handles() {
 fn restore_prunes_retry_state_for_dead_entities() {
     let mut world = acacia_ecs::World::new();
     let entity = world.spawn();
-    let script_type = ScriptTypeId(9);
+    let script_type = ScriptTypeId::from_raw_unchecked(9);
     let entity_bits = (u64::from(entity.generation()) << 32) | u64::from(entity.index());
     let mut store = ManagedScriptStore::new();
     store
@@ -145,8 +145,8 @@ fn restore_reverts_enable_bits_and_removes_new_attachments() {
     let mut world = acacia_ecs::World::new();
     let entity = world.spawn();
     let bits = (u64::from(entity.generation()) << 32) | u64::from(entity.index());
-    let original = ScriptTypeId(10);
-    let added = ScriptTypeId(11);
+    let original = ScriptTypeId::from_raw_unchecked(10);
+    let added = ScriptTypeId::from_raw_unchecked(11);
     world.insert_resource(ManagedScriptStore::new());
     world
         .resource_mut::<ManagedScriptStore>()

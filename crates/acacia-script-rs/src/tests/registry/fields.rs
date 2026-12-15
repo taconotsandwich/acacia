@@ -275,17 +275,17 @@ fn assign_component_type_id_fills_the_slot() {
     let id = ScriptTypeId::from_name("test_game::Mover");
     assert!(registry.get(id).unwrap().component_type_id().is_none());
     registry
-        .assign_component_type_id(id, ComponentTypeId(7))
+        .assign_component_type_id(id, ComponentTypeId::from_raw_unchecked(7))
         .unwrap();
     assert_eq!(
         registry.get(id).unwrap().component_type_id(),
-        Some(ComponentTypeId(7))
+        Some(ComponentTypeId::from_raw_unchecked(7))
     );
 
     // Assigning to an unknown script is a hard error.
     let unknown = ScriptTypeId::from_name("test_game::Ghost");
     let err = registry
-        .assign_component_type_id(unknown, ComponentTypeId(1))
+        .assign_component_type_id(unknown, ComponentTypeId::from_raw_unchecked(1))
         .unwrap_err();
     assert_eq!(err, RegistryError::NotRegistered { id: unknown });
 }

@@ -195,12 +195,12 @@ fn deferred_commands_from_concurrent_scripts_apply_in_type_id_order() {
         .get(ScriptTypeId::from_name("pt::DeferA"))
         .unwrap()
         .type_id()
-        .0;
+        .value();
     let id_b = registry
         .get(ScriptTypeId::from_name("pt::DeferB"))
         .unwrap()
         .type_id()
-        .0;
+        .value();
     let expected = if id_a > id_b { pa } else { pb };
 
     let mut schedule = Schedule::new();
@@ -249,8 +249,8 @@ fn execution_order_re_orders_the_command_flush() {
     // Give the *larger*-id type the lower execution_order: it registers and so
     // flushes first, meaning the smaller-id type's command lands last and wins
     // - the opposite winner the bare type-id tiebreak would pick.
-    let id_a = ScriptTypeId::from_name("pt::OrderedDeferA").0;
-    let id_b = ScriptTypeId::from_name("pt::OrderedDeferB").0;
+    let id_a = ScriptTypeId::from_name("pt::OrderedDeferA").value();
+    let id_b = ScriptTypeId::from_name("pt::OrderedDeferB").value();
     let (order_a, order_b) = if id_a > id_b { (-1, 0) } else { (0, -1) };
     let records = [
         ScriptRecord {

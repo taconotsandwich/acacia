@@ -26,18 +26,19 @@ Package: `acacia-core`. Zone: runtime.
 | `script_commands` | `CoreCommand`, `WorldCommand`, `DeferredCommandScope`, `DeferredWorldScope`, the flush, the transform overlays and activity observers |
 | `ffi`, `types`, `conversions`, `generated` | Core C exports (entity, component, hierarchy, name, time, events, `transform3d::{local, world}`, `transform2d::{local, world}`); `world_ptr` frames; `Ffi*` types and layout assertions |
 | `domain_ffi`, `scripted_component`, `host_marker` | `domain_ffi_exports!` and export retention; whole-component reads and writes for domain exports; `acacia_ffi_main_program_marker` |
-| `dispatch`, `managed_dispatch`, `managed_phase_dispatch`, `managed_control_dispatch` | `ScriptDispatcher`, the managed play gate, phase and control packets, poisoning |
+| `dispatch`, `managed_dispatch`, `managed_phase_dispatch`, `managed_control_dispatch` | `ScriptDispatcher`, the managed play gate (`ManagedPlayError`), phase and control packets, poisoning |
 | `script_packet` | The packet wire (`wire`, `Opcode`), `limits`, `revision`, prepared reference transactions (`transaction::{digests, error}`) |
-| `script_type_map`, `script_quarantine`, `script_rpc`, `managed_lifecycle` | Registration sets of script types, refused types, RPC methods, lifecycle descriptors |
+| `script_type_map`, `script_quarantine`, `script_rpc`, `managed_lifecycle` | Registration sets of script types (`NetworkContractError`, `ScriptRpcRegistrationError`), refused types, RPC methods, lifecycle descriptors |
 | `native_script_claims`, `native_script_methods` | Rust script ids and methods published for the managed side |
 | `managed_script_store`, `script_slot`, `managed_component`, `script_mutation` | Managed script instances per entity, their GC handles and fixed blobs, the mutation journal |
 | `script_teardown`, `script_fatal`, `bootstrap_error`, `play_load_error`, `report_slot` | Despawn teardown, engine-access fatals, process-wide failure messages |
-| `assets`, `data_store`, `data_dispatch`, `spawn`, `zone_schema_records` | Asset operations over an explicit world, data assets, deferred node spawns, `NATIVE_ZONE_SCHEMAS` |
+| `assets`, `requested_assets`, `data_store`, `data_dispatch`, `spawn`, `zone_schema_records` | Asset operations over an explicit world, package-registered asset request ids, data assets, deferred node spawns, `NATIVE_ZONE_SCHEMAS` (`ZoneSchemaError`) |
 
 ## Key types
 
 - `ScriptTypeId`: the xxh64 of a script's fully-qualified name, one id
-  space for every language.
+  space for every language (`from_name`, `from_raw_unchecked` for wire or
+  FFI ids, `value` for the raw hash).
 - `CoreCommand`: a structural world change (despawn, parent, component
   insert or remove, active, recursive clone) queued during dispatch.
   `WorldCommand` carries a domain closure.

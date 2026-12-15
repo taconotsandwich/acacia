@@ -111,11 +111,13 @@ fn stale_attachment_mutations_do_not_dirty_replacement_storage() {
     let stale_owner = script_owner(&fixture, fixture.entity);
     let replacement_slot = ScriptSlot::new(GCHandle(99), entity_bits(fixture.entity), CallbackMask::NONE);
     let scripts = fixture.world.resource_mut::<ManagedScriptStore>();
-    scripts.remove(fixture.entity, ScriptTypeId(SCRIPT_TYPE_ID)).unwrap();
+    scripts
+        .remove(fixture.entity, ScriptTypeId::from_raw_unchecked(SCRIPT_TYPE_ID))
+        .unwrap();
     scripts
         .insert(
             fixture.entity,
-            ScriptTypeId(SCRIPT_TYPE_ID),
+            ScriptTypeId::from_raw_unchecked(SCRIPT_TYPE_ID),
             ManagedScriptEntry::new(replacement_slot, 321i32.to_le_bytes().to_vec()),
             std::mem::size_of::<i32>(),
         )
@@ -220,7 +222,7 @@ fn removing_the_last_replicated_script_emits_only_a_stable_identity_despawn() {
     fixture
         .world
         .resource_mut::<ManagedScriptStore>()
-        .remove(fixture.entity, ScriptTypeId(SCRIPT_TYPE_ID))
+        .remove(fixture.entity, ScriptTypeId::from_raw_unchecked(SCRIPT_TYPE_ID))
         .unwrap();
 
     server
@@ -360,7 +362,7 @@ fn unchanged_new_peer_and_membership_change_reconcile_exactly() {
     fixture
         .world
         .resource_mut::<ManagedScriptStore>()
-        .remove(fixture.entities[1], ScriptTypeId(SCRIPT_TYPE_ID))
+        .remove(fixture.entities[1], ScriptTypeId::from_raw_unchecked(SCRIPT_TYPE_ID))
         .unwrap();
     let changed = server
         .emit(

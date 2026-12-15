@@ -244,7 +244,7 @@ fn poisoned_managed_play_teardown_discards_live_scripts_and_clears_poison() {
     let mut world = acacia_ecs::World::new();
     super::session::start_test_generation(&mut world);
     let entity = world.spawn();
-    let script_type_id = acacia_scripting_core::ScriptTypeId(31);
+    let script_type_id = acacia_scripting_core::ScriptTypeId::from_raw_unchecked(31);
     super::session::register_generation_test_script(&mut world, script_type_id);
     super::session::attach_generation_test_script(&mut world, entity, script_type_id, 404);
 
@@ -256,7 +256,7 @@ fn poisoned_managed_play_teardown_discards_live_scripts_and_clears_poison() {
             acacia_scripting_core::script_fatal::report(acacia_scripting_core::script_fatal::EngineAccessFatal {
                 violation: acacia_scripting_core::script_fatal::EngineAccessViolation::NoActiveWorld,
                 entity_bits: super::entity_bits(entity),
-                script_type_id: script_type_id.0,
+                script_type_id: script_type_id.value(),
                 message: "poisoned shutdown test fatal".to_string(),
             });
         })

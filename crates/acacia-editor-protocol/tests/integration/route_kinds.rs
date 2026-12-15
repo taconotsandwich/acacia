@@ -6,7 +6,10 @@
 
 use std::collections::BTreeSet;
 
-use acacia_editor_protocol::routes::{LiveRoute, RouteBinding, RouteKind, RouteSurface, route_specs};
+use acacia_editor_protocol::routes::{
+    AgenticRoute, LiveRoute, RouteBinding, RouteKind, RouteSurface, agentic_route_spec, agentic_route_specs,
+    route_specs,
+};
 
 /// Routes reachable on the live surface (`Live` plus `Override` bindings).
 const LIVE_BOUND_ROUTES: usize = 15;
@@ -47,6 +50,7 @@ fn expected_surfaces(binding: RouteBinding) -> &'static [RouteSurface] {
         RouteBinding::Host(_) => &[RouteSurface::Host],
         RouteBinding::Live(_) => &[RouteSurface::Live],
         RouteBinding::Override { .. } => &[RouteSurface::Host, RouteSurface::Live],
+        RouteBinding::Agentic(_) => &[RouteSurface::Agentic],
     }
 }
 
@@ -137,4 +141,27 @@ fn every_live_route_variant_is_bound_exactly_once() {
         bound, LIVE_BOUND_ROUTES,
         "the live route table and the live bindings disagree"
     );
+}
+
+#[test]
+fn every_agentic_route_variant_is_registered_with_a_route_spec() {
+    let variants = [
+        AgenticRoute::List,
+        AgenticRoute::Run,
+        AgenticRoute::Observe,
+        AgenticRoute::Session,
+        AgenticRoute::Stop,
+    ];
+    assert_eq!(agentic_route_specs().len(), variants.len());
+    for variant in variants {
+        let matches: Vec<_> = agentic_route_specs()
+            .iter()
+            .filter(|spec| spec.binding.agentic() == Some(variant))
+            .collect();
+        assert_eq!(matches.len(), 1, "agentic route {variant:?} must be bound once");
+        let spec = matches[0];
+        assert!(spec.api.starts_with("agentic."), "unexpected api '{}'", spec.api);
+        assert_eq!(spec.binding.surfaces(), &[RouteSurface::Agentic]);
+        assert_eq!(agentic_route_spec(spec.api), Some(spec));
+    }
 }

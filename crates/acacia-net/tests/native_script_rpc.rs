@@ -291,9 +291,9 @@ fn generated_rpc_metadata_and_postcard_arguments_match_the_managed_contract() {
         .find(|method| method.id == method_id("Game.Player::Apply"))
         .unwrap();
     assert_eq!(method.signature, method_id("acacia.rpc:u64,seq<u8>,seq<i32>"));
-    assert_eq!(method.script_type, ScriptTypeId::from_name(SCRIPT).0);
+    assert_eq!(method.script_type, ScriptTypeId::from_name(SCRIPT).value());
     let mut bytes = Vec::new();
-    acacia_net::core::codec::encode_bounded_into_str(&(u64::MAX, vec![8_u8, 9], vec![-1_i32, i32::MAX]), &mut bytes)
+    acacia_net::core::codec::encode_bounded_value_into(&(u64::MAX, vec![8_u8, 9], vec![-1_i32, i32::MAX]), &mut bytes)
         .unwrap();
     assert_eq!(bytes, GOLDEN);
 }

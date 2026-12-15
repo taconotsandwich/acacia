@@ -2,10 +2,10 @@
 //! callbacks: an older tree is upgraded with every key it stored, before `on_after_load`.
 
 use crate::support::authored_fixture;
-use acacia_script_rs::serializable;
-use acacia_script_rs::tree::{
+use acacia_script_rs::acacia_tree::{
     self, LoadMode, SerializationCallbacks, StoredFields, Table, TreeObject, Upgradable, Value,
 };
+use acacia_script_rs::serializable;
 
 #[serializable(name = "Tests.Hero", version = 2, formerly_named("Tests.Champion"))]
 #[derive(Debug, Default, PartialEq)]
@@ -52,9 +52,9 @@ fn table(entries: &[(&str, Value)]) -> Table {
         .collect()
 }
 
-fn read(stored: &Table, mode: LoadMode) -> Result<Hero, tree::TreeError> {
+fn read(stored: &Table, mode: LoadMode) -> Result<Hero, acacia_tree::TreeError> {
     let mut hero = Hero::default();
-    tree::read_table_into(stored, &mut hero, mode).map(|()| hero)
+    acacia_tree::read_table_into(stored, &mut hero, mode).map(|()| hero)
 }
 
 #[test]
@@ -62,7 +62,7 @@ fn the_version_and_former_names_are_the_type_constants() {
     assert_eq!(Hero::VERSION, 2);
     assert_eq!(Hero::FORMER_NAMES, ["Tests.Champion"]);
     assert_eq!(Hero::SIMPLE_NAME, "Hero");
-    assert_eq!(Hero::TYPE_ID, tree::type_id("Tests.Hero"));
+    assert_eq!(Hero::TYPE_ID, acacia_tree::type_id("Tests.Hero"));
 }
 
 #[test]
@@ -72,7 +72,7 @@ fn a_version_above_one_is_stored() {
         ..Hero::default()
     };
     assert_eq!(
-        tree::write_table(&mut hero).expect("writes"),
+        acacia_tree::write_table(&mut hero).expect("writes"),
         table(&[
             ("$version", Value::Integer(2)),
             ("health", Value::Integer(7)),
@@ -136,7 +136,7 @@ fn an_older_tree_the_rust_side_writes_is_the_one_the_managed_side_upgrades() {
         rank: 4,
         stat: TreeStat { value: 9, bonus: 1 },
     };
-    let written = tree::write_table(&mut legacy).expect("writes");
+    let written = acacia_tree::write_table(&mut legacy).expect("writes");
     assert!(!written.contains_key("$version"));
     assert_eq!(
         written["stat"],
@@ -148,8 +148,8 @@ fn an_older_tree_the_rust_side_writes_is_the_one_the_managed_side_upgrades() {
     );
     let bytes = authored_fixture(
         "aval/tree/versioned.rust.aval",
-        &tree::write(&mut legacy).expect("writes"),
+        &acacia_tree::write(&mut legacy).expect("writes"),
     );
-    let read: LegacyHero = tree::read(&bytes, LoadMode::Strict).expect("reads");
+    let read: LegacyHero = acacia_tree::read(&bytes, LoadMode::Strict).expect("reads");
     assert_eq!(read, legacy);
 }

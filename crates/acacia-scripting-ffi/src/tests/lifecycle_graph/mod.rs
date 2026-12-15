@@ -150,12 +150,12 @@ fn register_type(app: &mut App, type_id: ScriptTypeId, mask: CallbackMask, decla
     }
     app.world.resource_mut::<ScriptTypeMap>().register(
         type_id,
-        format!("Game.Script{}", type_id.0),
-        0x97d6_34c2_e8ab_1000 | type_id.0,
+        format!("Game.Script{}", type_id.value()),
+        0x97d6_34c2_e8ab_1000 | type_id.value(),
         mask,
     );
     if declared {
-        let key = acacia_ecs::LogicalAccessKey::new(MANAGED_SCRIPT_STATE_DOMAIN, type_id.0);
+        let key = acacia_ecs::LogicalAccessKey::new(MANAGED_SCRIPT_STATE_DOMAIN, type_id.value());
         for callback_bit in [
             CallbackMask::CB_START,
             CallbackMask::CB_UPDATE,
@@ -249,13 +249,13 @@ fn start_wave_precedes_update_and_declared_nodes_overlap() {
     reset_capture();
     let mut app = app_with_dispatcher();
     let mask = CallbackMask(CallbackMask::CB_START | CallbackMask::CB_UPDATE);
-    register_type(&mut app, ScriptTypeId(1), mask, true);
-    register_type(&mut app, ScriptTypeId(2), mask, true);
-    register_type(&mut app, ScriptTypeId(3), mask, false);
+    register_type(&mut app, ScriptTypeId::from_raw_unchecked(1), mask, true);
+    register_type(&mut app, ScriptTypeId::from_raw_unchecked(2), mask, true);
+    register_type(&mut app, ScriptTypeId::from_raw_unchecked(3), mask, false);
     HOLD_TYPES.store(hold_bits([1, 2]), Ordering::Release);
-    attach(&mut app, ScriptTypeId(1), 11);
-    attach(&mut app, ScriptTypeId(2), 22);
-    attach(&mut app, ScriptTypeId(3), 33);
+    attach(&mut app, ScriptTypeId::from_raw_unchecked(1), 11);
+    attach(&mut app, ScriptTypeId::from_raw_unchecked(2), 22);
+    attach(&mut app, ScriptTypeId::from_raw_unchecked(3), 33);
     reconcile_managed_lifecycle_graph(&mut app);
 
     rayon::ThreadPoolBuilder::new()
@@ -308,10 +308,10 @@ fn managed_scripts_run_before_native_scripts_in_either_installation_order() {
     reset_capture();
     let mut app = app_with_dispatcher();
     let mask = CallbackMask(CallbackMask::CB_UPDATE | CallbackMask::CB_LATE);
-    register_type(&mut app, ScriptTypeId(1), mask, true);
-    register_type(&mut app, ScriptTypeId(2), mask, false);
-    attach(&mut app, ScriptTypeId(1), 11);
-    attach(&mut app, ScriptTypeId(2), 22);
+    register_type(&mut app, ScriptTypeId::from_raw_unchecked(1), mask, true);
+    register_type(&mut app, ScriptTypeId::from_raw_unchecked(2), mask, false);
+    attach(&mut app, ScriptTypeId::from_raw_unchecked(1), 11);
+    attach(&mut app, ScriptTypeId::from_raw_unchecked(2), 22);
     // Natives installed first, so the managed nodes take the later insertion order.
     install_native_probes(&mut app);
     reconcile_managed_lifecycle_graph(&mut app);
@@ -344,10 +344,10 @@ fn animation_runs_after_managed_callbacks_across_reconciliation() {
     app.schedule
         .add_system_to_set(Phase::LateUpdate, "AnimEvaluate", || record_order("animation::late"));
     let mask = CallbackMask(CallbackMask::CB_UPDATE | CallbackMask::CB_FIXED | CallbackMask::CB_LATE);
-    register_type(&mut app, ScriptTypeId(1), mask, true);
-    register_type(&mut app, ScriptTypeId(2), mask, false);
-    attach(&mut app, ScriptTypeId(1), 11);
-    attach(&mut app, ScriptTypeId(2), 22);
+    register_type(&mut app, ScriptTypeId::from_raw_unchecked(1), mask, true);
+    register_type(&mut app, ScriptTypeId::from_raw_unchecked(2), mask, false);
+    attach(&mut app, ScriptTypeId::from_raw_unchecked(1), 11);
+    attach(&mut app, ScriptTypeId::from_raw_unchecked(2), 22);
     for _ in 0..3 {
         reset_capture();
         reconcile_managed_lifecycle_graph(&mut app);
@@ -371,7 +371,7 @@ fn declared_graph_sustains_many_type_batches_without_world_access() {
     let mut app = app_with_dispatcher();
     let mask = CallbackMask(CallbackMask::CB_UPDATE);
     for type_value in 1..=64 {
-        let type_id = ScriptTypeId(type_value);
+        let type_id = ScriptTypeId::from_raw_unchecked(type_value);
         register_type(&mut app, type_id, mask, true);
         for instance in 0..16 {
             attach(&mut app, type_id, type_value * 100 + instance + 1);

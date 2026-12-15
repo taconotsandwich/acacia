@@ -30,8 +30,8 @@ fn script_update_respects_execution_order() {
     let mut world = setup_world_with_dispatcher();
     HOOK_UPDATE.with(|h| h.set(Some(hook_update_tracking)));
 
-    let type_a = ScriptTypeId(200);
-    let type_b = ScriptTypeId(201);
+    let type_a = ScriptTypeId::from_raw_unchecked(200);
+    let type_b = ScriptTypeId::from_raw_unchecked(201);
 
     register_script_type(&mut world, type_a, "TypeA", CallbackMask::ALL);
     world.resource_mut::<ScriptTypeMap>().set_execution_order(type_a, 100);
@@ -61,9 +61,9 @@ fn script_update_respects_global_execution_order_across_entities() {
     let mut world = setup_world_with_dispatcher();
     HOOK_UPDATE.with(|h| h.set(Some(hook_update_tracking)));
 
-    let order_0 = ScriptTypeId(210);
-    let order_100 = ScriptTypeId(211);
-    let order_50 = ScriptTypeId(212);
+    let order_0 = ScriptTypeId::from_raw_unchecked(210);
+    let order_100 = ScriptTypeId::from_raw_unchecked(211);
+    let order_50 = ScriptTypeId::from_raw_unchecked(212);
 
     register_script_type(&mut world, order_0, "Order0", CallbackMask::ALL);
     world.resource_mut::<ScriptTypeMap>().set_execution_order(order_0, 0);
@@ -98,7 +98,7 @@ fn script_all_callbacks_fire_with_all_mask() {
 
     let mut world = setup_world_with_dispatcher();
     let entity = world.spawn();
-    let tid = ScriptTypeId(103);
+    let tid = ScriptTypeId::from_raw_unchecked(103);
     register_script_type(&mut world, tid, "AllCallbacks", CallbackMask::ALL);
     add_script(&mut world, entity, tid, 1030, CallbackMask::ALL, false, true);
 

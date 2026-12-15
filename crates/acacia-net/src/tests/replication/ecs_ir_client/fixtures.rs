@@ -50,12 +50,12 @@ impl Fixture {
 
         let mut types = ScriptTypeMap::new();
         types.register(
-            ScriptTypeId(SCRIPT_TYPE_ID),
+            ScriptTypeId::from_raw_unchecked(SCRIPT_TYPE_ID),
             "Game.Player".to_owned(),
             entry.layout_fingerprint,
             CallbackMask::NONE,
         );
-        types.register_field_blob(ScriptTypeId(SCRIPT_TYPE_ID), 4, 4, 4);
+        types.register_field_blob(ScriptTypeId::from_raw_unchecked(SCRIPT_TYPE_ID), 4, 4, 4);
         let field_map = FieldMapResource::from_entries(vec![entry]);
         let catalog = discover_script_replication_catalog(&field_map, &types).unwrap();
 
@@ -200,33 +200,33 @@ impl RequiredFixture {
 
         let mut types = ScriptTypeMap::new();
         types.register(
-            ScriptTypeId(REQUIRED_SCRIPT_TYPE_ID),
+            ScriptTypeId::from_raw_unchecked(REQUIRED_SCRIPT_TYPE_ID),
             "Game.Required".to_owned(),
             required.layout_fingerprint,
             CallbackMask::NONE,
         );
-        types.register_field_blob(ScriptTypeId(REQUIRED_SCRIPT_TYPE_ID), 4, 4, 4);
+        types.register_field_blob(ScriptTypeId::from_raw_unchecked(REQUIRED_SCRIPT_TYPE_ID), 4, 4, 4);
         types.register(
-            ScriptTypeId(DEPENDENT_SCRIPT_TYPE_ID),
+            ScriptTypeId::from_raw_unchecked(DEPENDENT_SCRIPT_TYPE_ID),
             "Game.Dependent".to_owned(),
             dependent.layout_fingerprint,
             CallbackMask::NONE,
         );
-        types.register_field_blob(ScriptTypeId(DEPENDENT_SCRIPT_TYPE_ID), 4, 4, 4);
+        types.register_field_blob(ScriptTypeId::from_raw_unchecked(DEPENDENT_SCRIPT_TYPE_ID), 4, 4, 4);
         types.register(
-            ScriptTypeId(LOCAL_ROOT_SCRIPT_TYPE_ID),
+            ScriptTypeId::from_raw_unchecked(LOCAL_ROOT_SCRIPT_TYPE_ID),
             "Game.LocalRoot".to_owned(),
             local_root.layout_fingerprint,
             CallbackMask::NONE,
         );
-        types.register_field_blob(ScriptTypeId(LOCAL_ROOT_SCRIPT_TYPE_ID), 4, 4, 4);
+        types.register_field_blob(ScriptTypeId::from_raw_unchecked(LOCAL_ROOT_SCRIPT_TYPE_ID), 4, 4, 4);
         types.set_required_components(
-            ScriptTypeId(DEPENDENT_SCRIPT_TYPE_ID),
-            vec![ScriptTypeId(REQUIRED_SCRIPT_TYPE_ID)],
+            ScriptTypeId::from_raw_unchecked(DEPENDENT_SCRIPT_TYPE_ID),
+            vec![ScriptTypeId::from_raw_unchecked(REQUIRED_SCRIPT_TYPE_ID)],
         );
         types.set_required_components(
-            ScriptTypeId(LOCAL_ROOT_SCRIPT_TYPE_ID),
-            vec![ScriptTypeId(REQUIRED_SCRIPT_TYPE_ID)],
+            ScriptTypeId::from_raw_unchecked(LOCAL_ROOT_SCRIPT_TYPE_ID),
+            vec![ScriptTypeId::from_raw_unchecked(REQUIRED_SCRIPT_TYPE_ID)],
         );
         let field_map = FieldMapResource::from_entries(vec![required, dependent, local_root]);
         let catalog = discover_script_replication_catalog(&field_map, &types).unwrap();

@@ -33,17 +33,19 @@ impl ZoneOverrideRegistry {
 #[doc(hidden)]
 pub mod __private {
     pub use acacia_core::AssetId;
-    pub use acacia_scripting_core::zone_schema_records::{NATIVE_ZONE_SCHEMAS, ZoneSchemaRecord};
+    pub use acacia_scripting_core::zone_schema_records::{NATIVE_ZONE_SCHEMAS, ZoneSchemaError, ZoneSchemaRecord};
     pub use linkme;
     pub use std::sync::OnceLock;
     pub use std::vec::Vec;
 
     pub use crate::field_block::{CachedZoneSchema, cache_zone_schema, encode_derived_block, verify_derived_block};
 
-    pub fn schema_bytes<T: crate::ZoneOverride>() -> Result<Vec<u8>, String> {
+    pub fn schema_bytes<T: crate::ZoneOverride>() -> Result<Vec<u8>, ZoneSchemaError> {
         let schema = T::schema();
-        schema.validate().map_err(|e| e.to_string())?;
-        let value = acacia_binary::to_value(schema).map_err(|e| e.to_string())?;
-        acacia_binary::binary_value::encode(&value).map_err(|e| e.to_string())
+        schema
+            .validate()
+            .map_err(|e| ZoneSchemaError::InvalidSchema(e.to_string()))?;
+        let value = acacia_binary::to_value(schema).map_err(|e| ZoneSchemaError::Encode(e.to_string()))?;
+        acacia_binary::binary_value::encode(&value).map_err(|e| ZoneSchemaError::Encode(e.to_string()))
     }
 }

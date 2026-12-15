@@ -51,8 +51,9 @@ Package: none. Zone: tooling.
   for the host's route description queries, and `route_descriptor` turns
   it into an agentic tool with input and output schemas.
 - `RouteBinding`: which surface serves a route: the host session
-  (`HostRoute`), the live windowed editor (`LiveRoute`), or both
-  (`Override`).
+  (`HostRoute`), the live windowed editor (`LiveRoute`), both
+  (`Override`), or the agentic transport surface (`AgenticRoute`, queried
+  through `agentic_route_specs` and `agentic_route_spec`).
 - `EditorRegistry`: a type-keyed set of lists, installed once per process,
   through which package editor crates contribute `PackageRouteGroup`
   entries and other extensions.

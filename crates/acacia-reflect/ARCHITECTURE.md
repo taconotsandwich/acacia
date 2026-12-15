@@ -33,9 +33,11 @@ Package: `acacia-core`. Zone: runtime.
 
 ## Key types
 
-- `ComponentTypeId`: a `usize`. Typed ids are even and dynamic ids odd,
-  each from its own atomic counter; `is_dynamic` holds only for an issued
-  odd id.
+- `ComponentTypeId`: an opaque `usize` wrapper with private field. Typed
+  ids are even (`of`) and dynamic ids odd (`next_dynamic`), each from its
+  own atomic counter; `from_raw` checks that an id was issued in this
+  process, `from_raw_unchecked` wraps an untrusted FFI or wire id, `value`
+  reads the value, and `is_dynamic` holds only for an issued odd id.
 - `TypedComponentTypeId<T>`: a typed handle that lets hot systems look the
   id up once and pass it back to typed ECS accessors.
 - `ComponentRegistry`: `register`, `get_or_register` and
