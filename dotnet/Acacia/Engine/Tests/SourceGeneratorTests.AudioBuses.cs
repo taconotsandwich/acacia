@@ -114,7 +114,7 @@ id = 78
     public void AudioBusesGenerator_NamesTheRuntimeDefaultsWithoutABusesKey()
     {
         string source = GeneratedBuses("""
-type = "AudioMixerSettings"
+type = "AudioMixerSettingsAsset"
 sample_rate = 48000
 
 [[retired_buses]]
@@ -134,7 +134,7 @@ name = "Ambience"
     public void AudioBusesGenerator_NamesOnlyMasterForAnEmptyBusList()
     {
         string source = GeneratedBuses("""
-type = "AudioMixerSettings"
+type = "AudioMixerSettingsAsset"
 buses = []
 """);
 

@@ -7,7 +7,7 @@ namespace Acacia.Engine;
 /// <summary>Project-wide audio mixer configuration including sample rate, buffer size, and voice limits.</summary>
 [IgnoreUnknownKeys]
 [ProjectSettings("audio_mixer")]
-public class AudioMixerSettings : AcaciaDataAsset, ISerializationCallbacks
+public class AudioMixerSettingsAsset : AcaciaDataAsset, ISerializationCallbacks
 {
     /// <summary>Output sample rate in Hz.</summary>
     public int sample_rate = 48000;

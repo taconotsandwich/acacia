@@ -18,7 +18,7 @@ const TOKEN: &str = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789a
 const OTHER_TOKEN: &str = "fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210";
 const MIXER_PATH: &str = "settings/project/audio_mixer.acaciadata";
 const AUTHORED: &str = r#"# The project's mix, as its author left it.
-type = "AudioMixerSettings"
+type = "AudioMixerSettingsAsset"
 
 [master]
 volume_db = 0.0

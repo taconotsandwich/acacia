@@ -45,7 +45,7 @@ mod window_tests {
             api::EDITOR_APPLICATION_PLAY_MODE_STATE => Ok(json!({ "playing": false })),
             _ => Err(format!("No route '{route}'")),
         })
-        .with_file(MIXER_SETTINGS_PATH, "type = \"AudioMixerSettings\"\n")
+        .with_file(MIXER_SETTINGS_PATH, "type = \"AudioMixerSettingsAsset\"\n")
         .with_presenting();
 
         let windows = [

@@ -25,7 +25,7 @@ use acacia_audio_session_editor::document::FieldEdit;
 /// `Gain` by a quarter then a two-bit `Bitcrusher` on Music: 0.5 becomes 0.125,
 /// which crushes to nothing. The other way round 0.5 survives the crush, then
 /// lands on 0.125, so the order is audible in one sample.
-const CHAIN: &str = "type = \"AudioMixerSettings\"\n\n[master]\nvolume_db = 0.0\n\n[[buses]]\nname = \"Music\"\nid = 1\n\n[[buses.effects]]\ntype = \"Gain\"\ngain_db = -12.0412\n\n[[buses.effects]]\ntype = \"Bitcrusher\"\nbits = 2.0\ndownsample = 1.0\nmix = 1.0\n";
+const CHAIN: &str = "type = \"AudioMixerSettingsAsset\"\n\n[master]\nvolume_db = 0.0\n\n[[buses]]\nname = \"Music\"\nid = 1\n\n[[buses.effects]]\ntype = \"Gain\"\ngain_db = -12.0412\n\n[[buses.effects]]\ntype = \"Bitcrusher\"\nbits = 2.0\ndownsample = 1.0\nmix = 1.0\n";
 
 const LEVEL: f32 = 0.5;
 const FRAMES: usize = 4_096;
@@ -141,7 +141,8 @@ fn the_page_offers_the_new_bands_and_the_harmonizer() {
 
 #[test]
 fn a_chain_edit_is_planned_against_the_file_as_written() {
-    let bare = "type = \"AudioMixerSettings\"\n\n[master]\nvolume_db = 0.0\n\n[[buses]]\nname = \"Music\"\nid = 1\n";
+    let bare = "type = \"AudioMixerSettingsAsset\"\n\n\
+                [master]\nvolume_db = 0.0\n\n[[buses]]\nname = \"Music\"\nid = 1\n";
     assert_eq!(
         plan_add_effect(bare, "Music", "Gain", "").unwrap(),
         vec![
@@ -213,7 +214,7 @@ fn a_chain_edit_is_planned_against_the_file_as_written() {
 
 #[test]
 fn a_multiband_writes_each_band_where_the_runtime_reads_it() {
-    let text = "type = \"AudioMixerSettings\"\n\n[master]\nvolume_db = 0.0\n\n[[buses]]\nname = \"Music\"\nid = 1\n\n[[buses.effects]]\ntype = \"MultibandDynamics\"\n";
+    let text = "type = \"AudioMixerSettingsAsset\"\n\n[master]\nvolume_db = 0.0\n\n[[buses]]\nname = \"Music\"\nid = 1\n\n[[buses.effects]]\ntype = \"MultibandDynamics\"\n";
     let low = plan_set_parameter(text, "Music", 0, "low_attack_ms", 5.0).unwrap();
     assert_eq!(
         low,

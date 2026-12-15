@@ -14,7 +14,7 @@ public partial class SourceGeneratorTests
     /// come from the file. The asset proves the schemes are read once per
     /// project, not per input asset.
     private const string SchemeSettings = """
-type = "InputSettings"
+type = "InputSettingsAsset"
 log_capacity = 120
 
 [input.schemes.Touch]

@@ -52,7 +52,7 @@ public class ProbeVolumeTests
     [Fact]
     public void BakeProfileDefaultsMatchTheBaker()
     {
-        var profile = new LightingBakeProfile();
+        var profile = new LightingBakeProfileAsset();
         Assert.Equal(256u, profile.samples);
         Assert.Equal(3u, profile.bounces);
         Assert.Equal(0ul, profile.seed);

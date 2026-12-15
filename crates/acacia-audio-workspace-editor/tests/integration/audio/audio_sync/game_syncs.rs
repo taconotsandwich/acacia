@@ -363,7 +363,7 @@ fn a_document_that_refuses_changes_nothing_and_makes_no_step() {
 }
 
 const MIXER_PATH: &str = "settings/project/audio_mixer.acaciadata";
-const MIXER: &str = "type = \"AudioMixerSettings\"\nfuture_key = \"kept\"\n\n[[buses]]\nname = \"Music\"\nid = 1\n\n[bus_bindings]\n\n[[bus_bindings.parameters]]\nname = \"speed\"\nflags = \"GLOBAL\"\nkind = { type = \"continuous\", min = 0.0, max = 1.0, default = 0.0 }\n\n[[bus_bindings.bindings]]\nparameter = \"speed\"\ntarget = { bus_volume = { bus = \"Music\" } }\npoints = [[0.0, 0.0], [1.0, 1.0]]\n\n[[bus_bindings.meters]]\nbus = \"Music\"\nparameter = \"speed\"\n";
+const MIXER: &str = "type = \"AudioMixerSettingsAsset\"\nfuture_key = \"kept\"\n\n[[buses]]\nname = \"Music\"\nid = 1\n\n[bus_bindings]\n\n[[bus_bindings.parameters]]\nname = \"speed\"\nflags = \"GLOBAL\"\nkind = { type = \"continuous\", min = 0.0, max = 1.0, default = 0.0 }\n\n[[bus_bindings.bindings]]\nparameter = \"speed\"\ntarget = { bus_volume = { bus = \"Music\" } }\npoints = [[0.0, 0.0], [1.0, 1.0]]\n\n[[bus_bindings.meters]]\nbus = \"Music\"\nparameter = \"speed\"\n";
 
 /// A rename the mixer's bus bindings follow, on one undo step with the events, since the
 /// engine would otherwise run the buses from a parameter nothing else sets.

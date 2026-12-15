@@ -1,2 +1,2 @@
-type = "SortLayerSettings"
+type = "SortLayerSettingsAsset"
 layers = ["Default", "UI"]

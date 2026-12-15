@@ -11,7 +11,7 @@ fn state() -> (tempfile::TempDir, EditorState) {
     std::fs::create_dir_all(temp.path().join("assets")).unwrap();
     std::fs::write(
         temp.path().join("settings/project/tags.acaciadata"),
-        "type = \"TagSettings\"\ntags = [\"Enemy\", \"Enemy.Boss\", \"Quest.Target\"]\n",
+        "type = \"TagSettingsAsset\"\ntags = [\"Enemy\", \"Enemy.Boss\", \"Quest.Target\"]\n",
     )
     .unwrap();
     std::fs::write(

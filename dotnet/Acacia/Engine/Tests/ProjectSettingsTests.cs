@@ -13,7 +13,7 @@ public partial class ProjectSettingsTests
     public void Get_ReturnsDefaults_WhenNotLoaded()
     {
         DataBridge.ClearCache();
-        var physics = ProjectSettings.Get<PhysicsSettings3D>();
+        var physics = ProjectSettings.Get<PhysicsSettings3DAsset>();
         Assert.Equal(AssetId.FromStableName("settings://physics"), physics.Id);
         Assert.Equal(0.016666f, physics.fixed_timestep, 5);
         Assert.Equal(4, physics.velocity_iterations);
@@ -32,19 +32,19 @@ public partial class ProjectSettingsTests
         DataBridge.ClearCache();
 
         // First call returns a new default
-        var first = ProjectSettings.Get<InputSettings>();
+        var first = ProjectSettings.Get<InputSettingsAsset>();
         Assert.Equal(120, first.log_capacity);
 
-        LoadDataAsset("settings://input", "type = \"InputSettings\"\nlog_capacity = 44");
-        var result = ProjectSettings.Get<InputSettings>();
+        LoadDataAsset("settings://input", "type = \"InputSettingsAsset\"\nlog_capacity = 44");
+        var result = ProjectSettings.Get<InputSettingsAsset>();
         Assert.Equal(AssetId.FromStableName("settings://input"), result.Id);
         Assert.Equal(44, result.log_capacity);
     }
 
     [Fact]
-    public void PhysicsSettings3D_DefaultValues()
+    public void PhysicsSettings3DAsset_DefaultValues()
     {
-        var s = new PhysicsSettings3D();
+        var s = new PhysicsSettings3DAsset();
         Assert.Equal(new System.Numerics.Vector3(0f, -9.81f, 0f), s.gravity);
         Assert.Equal(0.016666f, s.fixed_timestep, 5);
         Assert.Equal(4, s.velocity_iterations);
@@ -60,9 +60,9 @@ public partial class ProjectSettingsTests
     }
 
     [Fact]
-    public void PhysicsSettings2D_DefaultValues()
+    public void PhysicsSettings2DAsset_DefaultValues()
     {
-        var s = new PhysicsSettings2D();
+        var s = new PhysicsSettings2DAsset();
         Assert.Equal(new System.Numerics.Vector2(0f, -9.81f), s.gravity);
         Assert.Equal(0.1f, s.sleep_linear_threshold);
         Assert.Equal(CombineMode.Average, s.friction_combine);
@@ -76,13 +76,13 @@ public partial class ProjectSettingsTests
 
         LoadDataAsset(
             "settings://physics",
-            "type = \"PhysicsSettings3D\"\nfriction_combine = 2\nrestitution_combine = 3");
+            "type = \"PhysicsSettings3DAsset\"\nfriction_combine = 2\nrestitution_combine = 3");
         LoadDataAsset(
             "settings://physics2d",
-            "type = \"PhysicsSettings2D\"\nfriction_combine = 1\nrestitution_combine = 2");
+            "type = \"PhysicsSettings2DAsset\"\nfriction_combine = 1\nrestitution_combine = 2");
 
-        var physics3d = ProjectSettings.Get<PhysicsSettings3D>();
-        var physics2d = ProjectSettings.Get<PhysicsSettings2D>();
+        var physics3d = ProjectSettings.Get<PhysicsSettings3DAsset>();
+        var physics2d = ProjectSettings.Get<PhysicsSettings2DAsset>();
 
         Assert.Equal(CombineMode.Maximum, physics3d.friction_combine);
         Assert.Equal(CombineMode.Multiply, physics3d.restitution_combine);
@@ -93,8 +93,8 @@ public partial class ProjectSettingsTests
     [Fact]
     public void RenderAndCollisionSettings_HaveIndependentDefaults()
     {
-        var render = new RenderLayerSettings();
-        var collision = new CollisionSettings();
+        var render = new RenderLayerSettingsAsset();
+        var collision = new CollisionSettingsAsset();
         render.layer_names = "Default,UI";
         Assert.StartsWith("Default,", collision.layer_names);
         Assert.Empty(collision.presets);
@@ -103,9 +103,9 @@ public partial class ProjectSettingsTests
     }
 
     [Fact]
-    public void AudioMixerSettings_DefaultValues()
+    public void AudioMixerSettingsAsset_DefaultValues()
     {
-        var s = new AudioMixerSettings();
+        var s = new AudioMixerSettingsAsset();
         Assert.Equal(48000, s.sample_rate);
         Assert.Equal(512, s.buffer_size);
         Assert.Equal(64, s.physical_voices);
@@ -114,9 +114,9 @@ public partial class ProjectSettingsTests
     }
 
     [Fact]
-    public void TerrainSettings_DefaultValues()
+    public void TerrainSettingsAsset_DefaultValues()
     {
-        var s = new TerrainSettings();
+        var s = new TerrainSettingsAsset();
         Assert.Equal(4, s.grid_size_x);
         Assert.Equal(256.0f, s.tile_world_size);
         Assert.Equal(513, s.heightmap_resolution);
@@ -124,9 +124,9 @@ public partial class ProjectSettingsTests
     }
 
     [Fact]
-    public void InputSettings_DefaultValues()
+    public void InputSettingsAsset_DefaultValues()
     {
-        var s = new InputSettings();
+        var s = new InputSettingsAsset();
         Assert.Equal(120, s.log_capacity);
     }
 

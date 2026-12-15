@@ -8,7 +8,7 @@ internal static class StreamProfile
         AudioBank bank = AudioBanks.Create("stream-profile-acceptance");
         AudioStreamBufferOptions originalBuffers = Audio.StreamBuffers;
         try {
-            AudioMixerSettings settings = ProjectSettings.Get<AudioMixerSettings>();
+            AudioMixerSettingsAsset settings = ProjectSettings.Get<AudioMixerSettingsAsset>();
             Expect.Equal(settings.stream_refill_percent, (int)originalBuffers.RefillPercent);
             Expect.Equal(settings.stream_read_chunk_bytes, (int)originalBuffers.ReadChunkBytes);
             Expect.Equal(settings.stream_prebuffer_percent, (int)originalBuffers.PrebufferPercent);

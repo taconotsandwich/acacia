@@ -16,7 +16,7 @@ const CHECK: &str = "mixer-routing-check";
 const SENDS: &str = "mixer-routing-sends";
 const REMOVAL: &str = "mixer-routing-removal";
 
-const MIXER: &str = "type = \"AudioMixerSettings\"\n\n[master]\nvolume_db = 0.0\n\n[[buses]]\nname = \"Music\"\nid = 1\n\n[[buses]]\nname = \"Stems\"\nid = 2\nparent = \"Music\"\nvolume_db = -6.0206\n\n[[buses]]\nname = \"Return\"\nid = 3\n";
+const MIXER: &str = "type = \"AudioMixerSettingsAsset\"\n\n[master]\nvolume_db = 0.0\n\n[[buses]]\nname = \"Music\"\nid = 1\n\n[[buses]]\nname = \"Stems\"\nid = 2\nparent = \"Music\"\nvolume_db = -6.0206\n\n[[buses]]\nname = \"Return\"\nid = 3\n";
 
 /// The routing page on a project whose mixer holds `text`.
 fn routing_page(text: &'static str) -> Documents {

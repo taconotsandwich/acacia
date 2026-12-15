@@ -7,10 +7,10 @@ fn a_new_bake_profile_starts_at_the_runtime_defaults() {
     crate::initialize_editor_registry();
     let profile = LightingBakeProfile::default();
 
-    let schema = builtin_engine_data_schema("Acacia.Engine.LightingBakeProfile")
+    let schema = builtin_engine_data_schema("Acacia.Engine.LightingBakeProfileAsset")
         .expect("the 3D package declares the bake profile");
 
-    assert_eq!(schema.name, "LightingBakeProfile");
+    assert_eq!(schema.name, "LightingBakeProfileAsset");
     let defaults: Vec<(&str, Option<&toml::Value>)> = schema
         .fields
         .iter()

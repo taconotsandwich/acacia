@@ -153,7 +153,7 @@ impl std::error::Error for LightingBakeProfileError {
     }
 }
 
-/// Read a `LightingBakeProfile` `.acaciadata` document. Missing fields
+/// Read a `LightingBakeProfileAsset` `.acaciadata` document. Missing fields
 /// keep their defaults; unknown fields are an error.
 pub fn parse_lighting_bake_profile(source: &str) -> Result<LightingBakeProfile, LightingBakeProfileError> {
     let mut document: toml::Table = toml::from_str(source).map_err(LightingBakeProfileError::ParseToml)?;

@@ -543,7 +543,7 @@
     <Compile Include="AnimationCurveTests.cs" />
     <Compile Include="AnimationPropertyGeneratorTests.cs" />
     <Compile Include="AnimationPropertyGeneratorTryReadTests.cs" />
-    <Compile Include="AudioMixerSettingsTests.cs" />
+    <Compile Include="AudioMixerSettingsAssetTests.cs" />
     <Compile Include="BinaryValueReaderTests.cs" />
     <Compile Include="DataAssetTests.References.cs" />
     <Compile Include="DataBridgeDiagnosticTests.cs" />

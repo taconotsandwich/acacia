@@ -26,7 +26,7 @@ pub(super) const TOKEN: &str = "0123456789abcdef0123456789abcdef0123456789abcdef
 const OTHER_TOKEN: &str = "fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210";
 const PATIENCE: Duration = Duration::from_secs(20);
 
-const MIXER: &str = r#"type = "AudioMixerSettings"
+const MIXER: &str = r#"type = "AudioMixerSettingsAsset"
 
 [master]
 volume_db = 0.0

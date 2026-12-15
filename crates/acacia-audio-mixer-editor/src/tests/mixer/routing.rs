@@ -13,7 +13,7 @@ use acacia_audio_session_editor::catalog::load_mixer;
 use acacia_audio_session_editor::document::FieldEdit;
 
 const MIXER: &str = r#"
-type = "AudioMixerSettings"
+type = "AudioMixerSettingsAsset"
 
 [[buses]]
 name = "Music"

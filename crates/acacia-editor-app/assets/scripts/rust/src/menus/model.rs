@@ -218,10 +218,9 @@ pub fn build(
                     "Use Selected Bake Profile",
                     world_3d
                         && editing
-                        && snapshot
-                            .assets
-                            .iter()
-                            .any(|asset| asset.id == snapshot.selected_asset_id && asset.kind == "LightingBakeProfile"),
+                        && snapshot.assets.iter().any(|asset| {
+                            asset.id == snapshot.selected_asset_id && asset.kind == "LightingBakeProfileAsset"
+                        }),
                     None,
                     true,
                 ),

@@ -106,7 +106,7 @@ fn ui_screen_claims_sync_context_stack_and_prompts_resolve_across_providers() {
     }
 
     let project = r#"
-type = "InputSettings"
+type = "InputSettingsAsset"
 [input.schemes.KeyboardMouse]
 requires = ["Keyboard", "Mouse"]
 default = true

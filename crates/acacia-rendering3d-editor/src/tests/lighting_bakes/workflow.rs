@@ -15,7 +15,7 @@ fn start(
 ) -> EditorJobId {
     std::fs::write(
         project.join("assets/fast.acaciadata"),
-        "type = \"LightingBakeProfile\"\nsamples = 8\nbounces = 1\n",
+        "type = \"LightingBakeProfileAsset\"\nsamples = 8\nbounces = 1\n",
     )
     .unwrap();
     work.start(

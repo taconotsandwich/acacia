@@ -971,7 +971,7 @@ dotnet/Acacia/Engine/AudioMix.cs	-	1
 dotnet/Acacia/Engine/AudioMixer.Analysis.cs	-	25
 dotnet/Acacia/Engine/AudioMixer.Capture.cs	-	9
 dotnet/Acacia/Engine/AudioMixer.cs	-	3
-dotnet/Acacia/Engine/AudioMixerSettings.cs	-	8
+dotnet/Acacia/Engine/AudioMixerSettingsAsset.cs	-	8
 dotnet/Acacia/Engine/AudioModulation.cs	-	7
 dotnet/Acacia/Engine/AudioModulator.cs	-	18
 dotnet/Acacia/Engine/AudioMusic.cs	-	8
@@ -1218,7 +1218,7 @@ dotnet/Acacia/Engine/TagQuery.cs	-	1
 dotnet/Acacia/Engine/Terrain2D/Terrain2D.cs	-	6
 dotnet/Acacia/Engine/Terrain3D/Terrain3D.SamplingAndTiles.cs	-	7
 dotnet/Acacia/Engine/Terrain3D/Terrain3D.cs	-	9
-dotnet/Acacia/Engine/Terrain3D/TerrainSettings.cs	-	1
+dotnet/Acacia/Engine/Terrain3D/TerrainSettingsAsset.cs	-	1
 dotnet/Acacia/Engine/Tests/AgentBrainFixtures.cs	-	2
 dotnet/Acacia/Engine/Tests/AnimationGraphApiTests.cs	-	14
 dotnet/Acacia/Engine/Tests/AnimationNativeWorld.cs	-	3
@@ -1251,7 +1251,7 @@ dotnet/Acacia/Engine/Tests/AudioGranularTests.cs	-	1
 dotnet/Acacia/Engine/Tests/AudioInputTests.cs	-	20
 dotnet/Acacia/Engine/Tests/AudioInspectionTests.cs	-	5
 dotnet/Acacia/Engine/Tests/AudioListenerTests.cs	-	12
-dotnet/Acacia/Engine/Tests/AudioMixerSettingsTests.cs	-	1
+dotnet/Acacia/Engine/Tests/AudioMixerSettingsAssetTests.cs	-	1
 dotnet/Acacia/Engine/Tests/AudioModulationTests.cs	-	19
 dotnet/Acacia/Engine/Tests/AudioPcmTests.cs	-	5
 dotnet/Acacia/Engine/Tests/AudioPlayOptionsTests.cs	-	7

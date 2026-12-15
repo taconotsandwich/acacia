@@ -1,4 +1,4 @@
-type = "CollisionSettings"
+type = "CollisionSettingsAsset"
 layer_names = "Default,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"
 
 [presets.Default]

@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-/// How hard a lighting bake works: the `LightingBakeProfile` data asset.
+/// How hard a lighting bake works: the `LightingBakeProfileAsset` data asset.
 /// One seed always bakes the same lighting.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
@@ -30,7 +30,7 @@ impl Default for LightingBakeProfile {
 
 impl LightingBakeProfile {
     /// The `type` an `.acaciadata` file names to hold a profile.
-    pub const DATA_TYPE: &'static str = "LightingBakeProfile";
+    pub const DATA_TYPE: &'static str = "LightingBakeProfileAsset";
 
     /// Whether the profile traces at least one path per probe.
     pub fn is_valid(&self) -> bool {

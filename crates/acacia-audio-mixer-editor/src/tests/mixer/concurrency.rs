@@ -13,9 +13,9 @@ use crate::mixer::concurrency::{
 use acacia_audio_session_editor::catalog::load_mixer;
 use acacia_audio_session_editor::document::FieldEdit;
 
-const BARE: &str = "type = \"AudioMixerSettings\"\n";
-const HELD: &str = "type = \"AudioMixerSettings\"\n\n[[concurrency]]\nname = \"Steps\"\n\n[concurrency.settings]\nmax_count = 2\n\n[concurrency.settings.ducking]\nvolume_scale = 0.5\n";
-const NAMELESS: &str = "type = \"AudioMixerSettings\"\n\n[[concurrency]]\nname = \"Steps\"\n";
+const BARE: &str = "type = \"AudioMixerSettingsAsset\"\n";
+const HELD: &str = "type = \"AudioMixerSettingsAsset\"\n\n[[concurrency]]\nname = \"Steps\"\n\n[concurrency.settings]\nmax_count = 2\n\n[concurrency.settings.ducking]\nvolume_scale = 0.5\n";
+const NAMELESS: &str = "type = \"AudioMixerSettingsAsset\"\n\n[[concurrency]]\nname = \"Steps\"\n";
 
 const EVENT: &str = "type = \"acacia.audio.audioevent\"\nname = \"step\"\nbus = \"Master\"\npriority = 128\nmax_instances = 1\nstealing = \"none\"\n\n[instrument]\ntype = \"single\"\nclip = \"project://assets/step.wav\"\n";
 

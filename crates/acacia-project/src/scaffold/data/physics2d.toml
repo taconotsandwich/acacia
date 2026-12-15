@@ -1,4 +1,4 @@
-type = "PhysicsSettings2D"
+type = "PhysicsSettings2DAsset"
 gravity = [0.0, -9.81]
 fixed_timestep = 0.016666
 velocity_iterations = 4

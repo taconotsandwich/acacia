@@ -10,7 +10,7 @@ fn scripting_play_app_loads_authored_input_settings() {
     std::fs::write(
         settings_dir.join("input.acaciadata"),
         r#"
-type = "InputSettings"
+type = "InputSettingsAsset"
 log_capacity = 120
 
 [input.schemes.KeyboardMouse]

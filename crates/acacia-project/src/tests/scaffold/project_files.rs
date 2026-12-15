@@ -248,7 +248,7 @@ fn scaffolded_audio_projects_carry_the_default_bus_graph() {
     // The bus surface is compiled from the typed settings by a Roslyn generator,
     // so the scaffold's job ends at writing one document both can read.
     let content = std::fs::read_to_string(project_path.join(PROJECT_AUDIO_MIXER_CONFIG)).unwrap();
-    assert!(content.starts_with("type = \"AudioMixerSettings\""));
+    assert!(content.starts_with("type = \"AudioMixerSettingsAsset\""));
     assert!(!content.contains("name = \"Master\""));
     assert!(content.contains("name = \"Music\"\nid = 1"));
     assert!(content.contains("name = \"SFX\"\nid = 2"));
@@ -457,17 +457,17 @@ fn settings_files_have_type_field() {
 
     let physics =
         std::fs::read_to_string(project_path.join("settings/project/physics.acaciadata")).unwrap();
-    assert!(physics.starts_with("type = \"PhysicsSettings3D\""));
+    assert!(physics.starts_with("type = \"PhysicsSettings3DAsset\""));
 
     let layers =
         std::fs::read_to_string(project_path.join("settings/project/render_layers.acaciadata"))
             .unwrap();
-    assert!(layers.starts_with("type = \"RenderLayerSettings\""));
+    assert!(layers.starts_with("type = \"RenderLayerSettingsAsset\""));
 
     let sort_layers =
         std::fs::read_to_string(project_path.join("settings/project/sort_layers.acaciadata"))
             .unwrap();
-    assert!(sort_layers.starts_with("type = \"SortLayerSettings\""));
+    assert!(sort_layers.starts_with("type = \"SortLayerSettingsAsset\""));
     assert!(sort_layers.contains("layers = [\"Default\", \"UI\"]"));
 
     // Scaffolds author no renderer: the plugin-assembled default pipeline is

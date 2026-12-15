@@ -5,7 +5,7 @@ namespace Acacia.Engine.Terrain3D;
 /// <summary>Project-wide terrain configuration including grid dimensions, resolution, and streaming distances.</summary>
 [IgnoreUnknownKeys]
 [ProjectSettings("terrain")]
-public class TerrainSettings : AcaciaDataAsset
+public class TerrainSettingsAsset : AcaciaDataAsset
 {
     /// <summary>Number of terrain tiles along the X axis.</summary>
     public int grid_size_x = 4;

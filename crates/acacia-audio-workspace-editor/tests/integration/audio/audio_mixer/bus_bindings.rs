@@ -45,7 +45,7 @@ const REMOVE_BINDING: &str = "mixer-bindings-remove-binding";
 const SEND: &str = "mixer-bindings-send";
 const CHECK: &str = "mixer-bindings-check";
 
-const BARE: &str = "type = \"AudioMixerSettings\"\nfuture_key = \"kept\"\n\n[[buses]]\nname = \"Music\"\nid = 1\n\n[[buses]]\nname = \"Voice\"\nid = 2\n";
+const BARE: &str = "type = \"AudioMixerSettingsAsset\"\nfuture_key = \"kept\"\n\n[[buses]]\nname = \"Music\"\nid = 1\n\n[[buses]]\nname = \"Voice\"\nid = 2\n";
 
 fn bindings_page(text: &'static str) -> Documents {
     let write = move |session: &mut acacia_editor::session::EditorSession| {
@@ -206,7 +206,7 @@ fn the_page_refuses_a_parameter_that_is_not_global() {
 #[test]
 fn a_file_binding_a_parameter_that_is_not_global_says_so_and_stays() {
     let _turn = managed_session_turn();
-    const SCOPED: &str = "type = \"AudioMixerSettings\"\n\n[[buses]]\nname = \"Music\"\nid = 1\n\n[[bus_bindings.parameters]]\nname = \"Level\"\nflags = \"\"\nkind = { type = \"continuous\", min = 0.0, max = 1.0, default = 0.0 }\n";
+    const SCOPED: &str = "type = \"AudioMixerSettingsAsset\"\n\n[[buses]]\nname = \"Music\"\nid = 1\n\n[[bus_bindings.parameters]]\nname = \"Level\"\nflags = \"\"\nkind = { type = \"continuous\", min = 0.0, max = 1.0, default = 0.0 }\n";
     let mut editor = bindings_page(SCOPED);
     editor.settle("the file's problem shows", |editor| {
         editor.shown(TABLE).contains("must read a global parameter")

@@ -14,7 +14,7 @@ public enum ColorSpace
 /// <summary>Project-wide player configuration contributed by enabled engine packages.</summary>
 [IgnoreUnknownKeys]
 [ProjectSettings("player")]
-public class PlayerSettings : AcaciaDataAsset
+public class PlayerSettingsAsset : AcaciaDataAsset
 {
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW
     /// <summary>Default window width in pixels.</summary>

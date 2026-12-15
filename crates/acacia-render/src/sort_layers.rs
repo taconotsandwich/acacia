@@ -100,7 +100,7 @@ pub struct SortLayerSettings {
 }
 
 impl SortLayerSettings {
-    pub const ASSET_TYPE: &'static str = "SortLayerSettings";
+    pub const ASSET_TYPE: &'static str = "SortLayerSettingsAsset";
 }
 
 impl Default for SortLayerSettings {
@@ -155,7 +155,7 @@ impl SettingsProvider for SortLayerSettings {
             if asset_type != Self::ASSET_TYPE {
                 return Err(invalid(
                     "type",
-                    format!("expected settings type 'SortLayerSettings', got '{asset_type}'"),
+                    format!("expected settings type 'SortLayerSettingsAsset', got '{asset_type}'"),
                 ));
             }
         }

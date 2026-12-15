@@ -44,7 +44,7 @@ public class RuntimeReferenceApiValidationTests
             DataBridge.CacheDataAsset(
                 "not-an-asset-id",
                 TestDataPayload.Encode(
-                    "type = \"InputSettings\"")));
+                    "type = \"InputSettingsAsset\"")));
     }
 
     [Fact]

@@ -344,7 +344,7 @@ fn ui_text_input_blocks_gameplay_and_locks_non_rebindable_keys_only_while_claime
 
     use acacia_app::SettingsProvider;
     let project = r#"
-type = "InputSettings"
+type = "InputSettingsAsset"
 [input.schemes.KeyboardMouse]
 requires = ["Keyboard", "Mouse"]
 default = true

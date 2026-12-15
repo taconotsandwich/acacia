@@ -57,7 +57,7 @@ fn mixer_category() -> SettingsCategory {
             ],
         }],
     };
-    SettingsCategory::new("audio_mixer", "Audio Mixer", schema).with_type_name("AudioMixerSettings")
+    SettingsCategory::new("audio_mixer", "Audio Mixer", schema).with_type_name("AudioMixerSettingsAsset")
 }
 
 fn with_mixer_schema(session: &mut EditorSession) {

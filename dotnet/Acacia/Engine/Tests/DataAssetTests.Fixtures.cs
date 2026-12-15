@@ -52,12 +52,12 @@ public partial class DataAssetTests
     {
         byte[] fixture = SerializationFixtures.AssertBytes(
             "aval/tree/settings_unknown_key.aval",
-            TestDataPayload.Encode("type = \"InputSettings\"\nlog_capacity = 44\nnative_only = true\n"));
+            TestDataPayload.Encode("type = \"InputSettingsAsset\"\nlog_capacity = 44\nnative_only = true\n"));
 
         DataBridge.ClearCache();
         var id = AssetId.New();
         Assert.Equal(0, DataBridge.CacheDataAsset(id, fixture));
 
-        Assert.Equal(44, Assert.IsType<InputSettings>(DataBridge.GetCached(id)).log_capacity);
+        Assert.Equal(44, Assert.IsType<InputSettingsAsset>(DataBridge.GetCached(id)).log_capacity);
     }
 }

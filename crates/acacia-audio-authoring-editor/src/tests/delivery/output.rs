@@ -15,7 +15,7 @@ use super::plans::{
 };
 use super::rows_text;
 
-const MIXER: &str = "type = \"AudioMixerSettings\"\n\n[master]\nvolume_db = 0.0\n\n[[buses]]\nname = \"Music\"\nid = 1\n\n[[buses]]\nname = \"Stems\"\nid = 2\nparent = \"Music\"\n";
+const MIXER: &str = "type = \"AudioMixerSettingsAsset\"\n\n[master]\nvolume_db = 0.0\n\n[[buses]]\nname = \"Music\"\nid = 1\n\n[[buses]]\nname = \"Stems\"\nid = 2\nparent = \"Music\"\n";
 const ROW_KEYS: [&str; 4] = ["secondary_outputs", "ambisonic_order", "audio_objects", "haptic_buses"];
 
 fn secondary(name: &str, bus: &str) -> SecondaryOutputRow {
@@ -108,7 +108,7 @@ fn a_file_without_rows_reads_as_the_defaults_and_writes_none() {
 
 #[test]
 fn an_unfinished_row_loads_and_the_engine_refuses_it() {
-    let root = "type = \"AudioMixerSettings\"\n\
+    let root = "type = \"AudioMixerSettingsAsset\"\n\
         secondary_outputs = [{ name = \"\", bus = \"\", device = \"\", backend = \"\", volume_db = 0.0 }]\n\
         audio_objects = [{ bus = \"\", max_objects = 0, fallback = \"Panning\" }]\n\
         haptic_buses = [{ bus = \"\", device = 0, low_gain = 0.0, high_gain = 0.0, envelope = { attack_ms = 0.0, release_ms = 0.0, hop_size = 0, mode = \"Peak\" } }]\n";

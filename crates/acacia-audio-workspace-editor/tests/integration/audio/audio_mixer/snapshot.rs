@@ -21,7 +21,7 @@ const REMOVE_VOLUME: &str = "mixer-snapshot-remove-volume";
 const AUDITION: &str = "mixer-snapshot-audition";
 
 const SNAPSHOT_PATH: &str = "assets/audio/underwater.acaciadata";
-const MIXER: &str = "type = \"AudioMixerSettings\"\n\n[master]\nvolume_db = 0.0\n\n[[buses]]\nname = \"Music\"\nid = 1\n\n[[buses.effects]]\ntype = \"Gain\"\n\n[[buses]]\nname = \"Voice\"\nid = 2\n";
+const MIXER: &str = "type = \"AudioMixerSettingsAsset\"\n\n[master]\nvolume_db = 0.0\n\n[[buses]]\nname = \"Music\"\nid = 1\n\n[[buses.effects]]\ntype = \"Gain\"\n\n[[buses]]\nname = \"Voice\"\nid = 2\n";
 const SNAPSHOT: &str = "type = \"acacia.audio.audiosnapshot\"\nname = \"top\"\npriority = 2\nfuture_key = \"kept\"\nfade_in_seconds = 0.25\nfade_out_seconds = 0.5\n";
 // The project's fixture has one snapshot, and this page blends two: an imported
 // document it does not use otherwise becomes the other, before anything reads it.

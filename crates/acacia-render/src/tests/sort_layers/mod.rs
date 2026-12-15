@@ -42,7 +42,7 @@ fn lookup_or_warn_returns_zero_on_miss() {
 #[test]
 fn sort_layer_settings_round_trip_and_apply() {
     let table: Table =
-        toml::from_str("type = \"SortLayerSettings\"\nlayers = [\"Background\", \"Default\", \"UI\"]").unwrap();
+        toml::from_str("type = \"SortLayerSettingsAsset\"\nlayers = [\"Background\", \"Default\", \"UI\"]").unwrap();
     let settings = SortLayerSettings::from_value_table(&table).unwrap();
     assert_eq!(settings.layers, vec!["Background", "Default", "UI"]);
 
@@ -55,7 +55,7 @@ fn sort_layer_settings_round_trip_and_apply() {
     );
     assert_eq!(
         settings.to_value_table().unwrap().get("type").and_then(Value::as_str),
-        Some("SortLayerSettings")
+        Some("SortLayerSettingsAsset")
     );
 }
 
