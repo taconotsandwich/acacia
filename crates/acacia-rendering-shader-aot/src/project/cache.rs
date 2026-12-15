@@ -1,9 +1,9 @@
 //! Content-verified per-unit disk cache for project shaders and materials.
 //!
 //! Files live under `<cache_dir>`:
-//! - `shaders/v1/<prefix>/<sha256>.bin`
-//! - `material-shaders/v1/<prefix>/<sha256>.bin`
-//! - `material-instances/v1/<prefix>/<sha256>.bin`
+//! - `shaders/v0/<prefix>/<sha256>.bin`
+//! - `material-shaders/v0/<prefix>/<sha256>.bin`
+//! - `material-instances/v0/<prefix>/<sha256>.bin`
 //!
 //! Each file carries a fixed magic header, version, key digest, payload length,
 //! payload bytes, and trailing SHA-256 footer written atomically via
@@ -25,8 +25,8 @@ use acacia_shader::{Shader, ShaderLibrary, VariantKey};
 use acacia_shader_aot::{compiler_fingerprint, project_shader_abi_digest, sha256_hash_field};
 use sha2::{Digest, Sha256};
 
-const CACHE_MAGIC: &[u8; 8] = b"ACASHC01";
-const CACHE_VERSION: u32 = 1;
+const CACHE_MAGIC: &[u8; 8] = b"ACASHC00";
+const CACHE_VERSION: u32 = 0;
 const HEADER_LEN: usize = 8 + 4 + 32 + 8;
 const FOOTER_LEN: usize = 32;
 const MIN_FRAME_LEN: usize = HEADER_LEN + FOOTER_LEN;
@@ -251,7 +251,7 @@ fn unit_path(cache_dir: &Path, category: &str, key: [u8; 32]) -> PathBuf {
     let hex = hex_digest(&key);
     cache_dir
         .join(category)
-        .join("v1")
+        .join("v0")
         .join(&hex[..2])
         .join(format!("{hex}.bin"))
 }
