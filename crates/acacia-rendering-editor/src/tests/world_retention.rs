@@ -83,5 +83,12 @@ fn compile_project_renderer_selects_3d_pipeline_when_2d_package_is_absent() {
     )
     .unwrap();
     let error = crate::viewport_world::compile_project_renderer(project).unwrap_err();
-    assert!(error.contains("not-an-asset-id"), "{error}");
+    assert!(
+        matches!(
+            error,
+            crate::viewport_world::AuthoredRendererCompileError::InvalidAssetId { ref reference }
+                if reference == "not-an-asset-id"
+        ),
+        "{error}"
+    );
 }

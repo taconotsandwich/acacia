@@ -10,7 +10,7 @@ pub use app::build_editor_viewport_app;
 pub use app::build_editor_viewport_app_with_gpu;
 #[cfg(any(test, feature = "test-support"))]
 pub use app::shared_test_gpu;
-pub use authored_renderer::compile_project_renderer;
+pub use authored_renderer::{AuthoredRendererCompileError, compile_project_renderer};
 
 pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
     app::register(registry);

@@ -175,12 +175,15 @@ fn capture_and_target_rendering_report_graph_errors_and_recover() {
                 acacia_editor_test_support::world_view::TEST_CAPTURE_TIMEOUT,
             )
             .expect_err("capture must report a graph failure instead of cached pixels");
-        assert!(error.contains(expected), "capture must report a graph failure: {error}");
+        assert!(
+            error.to_string().contains(expected),
+            "capture must report a graph failure: {error}"
+        );
         assert!(!renderer.has_pending_readback());
         let error = renderer
             .render_to_target(ViewportSurfaceKind::RuntimeGameView, renderer.target.clone())
             .expect_err("target rendering must report a graph failure");
-        assert!(error.contains(expected), "{error}");
+        assert!(error.to_string().contains(expected), "{error}");
         renderer
             .app
             .world

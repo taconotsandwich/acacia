@@ -63,12 +63,14 @@ impl WorldView for ViewportRenderer {
         ui_snapshots: &[PlayUiCanvasSnapshot],
     ) -> Result<(), String> {
         drive_world_view!(self, {
-            ViewportRenderer::apply_runtime_snapshot(self, live, ui_snapshots)
+            ViewportRenderer::apply_runtime_snapshot(self, live, ui_snapshots).map_err(|error| error.to_string())
         })
     }
 
     fn capture_frame(&mut self, surface: ViewportSurfaceKind, timeout: std::time::Duration) -> Result<Vec<u8>, String> {
-        drive_world_view!(self, { ViewportRenderer::capture_frame(self, surface, timeout) })
+        drive_world_view!(self, {
+            ViewportRenderer::capture_frame(self, surface, timeout).map_err(|error| error.to_string())
+        })
     }
 
     fn clear_screen_camera_preview_target(&mut self) -> bool {
@@ -202,7 +204,7 @@ impl WorldView for ViewportRenderer {
     }
 
     fn read_presented_frame(&self) -> Result<(Vec<u8>, u32, u32), String> {
-        ViewportRenderer::read_presented_frame(self)
+        ViewportRenderer::read_presented_frame(self).map_err(|error| error.to_string())
     }
 
     fn refresh_imported_assets(
@@ -211,7 +213,7 @@ impl WorldView for ViewportRenderer {
         removed: &[AssetId],
     ) -> Result<ImportedAssetRefresh, String> {
         drive_world_view!(self, {
-            ViewportRenderer::refresh_imported_assets(self, changed, removed)
+            ViewportRenderer::refresh_imported_assets(self, changed, removed).map_err(|error| error.to_string())
         })
     }
 
@@ -220,11 +222,15 @@ impl WorldView for ViewportRenderer {
     }
 
     fn reload_runtime_world(&mut self, world: &NodeFile) -> Result<(), String> {
-        drive_world_view!(self, { ViewportRenderer::reload_runtime_world(self, world) })
+        drive_world_view!(self, {
+            ViewportRenderer::reload_runtime_world(self, world).map_err(|error| error.to_string())
+        })
     }
 
     fn reload_world(&mut self, world: &NodeFile) -> Result<(), String> {
-        drive_world_view!(self, { ViewportRenderer::reload_world(self, world) })
+        drive_world_view!(self, {
+            ViewportRenderer::reload_world(self, world).map_err(|error| error.to_string())
+        })
     }
 
     fn render_runtime(&mut self) -> Vec<u8> {

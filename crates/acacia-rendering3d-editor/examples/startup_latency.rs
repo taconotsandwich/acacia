@@ -38,7 +38,8 @@ fn main() -> Result<(), String> {
                 first_frame = Some(started.elapsed());
             }
         },
-    )?;
+    )
+    .map_err(|error| error.to_string())?;
     assert!(frame.bytes > 0);
     record_context("gpu-adapter", &frame.adapter_identity);
     set_case("editor.startup.initialize");

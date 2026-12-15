@@ -234,13 +234,13 @@ impl ViewportRenderer {
     }
 
     /// Read back the frame shown, as the UI samples it.
-    pub fn read_presented_frame(&self) -> Result<(Vec<u8>, u32, u32), String> {
+    pub fn read_presented_frame(&self) -> Result<(Vec<u8>, u32, u32), super::ViewportError> {
         let frames = self.presentation.as_ref().map(TexturePresentation::shown_frames);
         let Some(frame) = frames.and_then(TextureConsumer::latest) else {
-            return Err("the view has shown no frame".to_string());
+            return Err(super::ViewportError::NoPresentedFrame);
         };
         let Some(gpu) = self.app.world.get_resource::<GpuDevice>().map(|gpu| gpu.clone()) else {
-            return Err("the view has no GPU device".to_string());
+            return Err(super::ViewportError::NoGpuDevice);
         };
         let row = frame.width as usize * 4;
         let mut pixels = vec![0; row * frame.height as usize];
@@ -257,7 +257,7 @@ impl ViewportRenderer {
         if let (Some(frames), Ok(Some(done))) = (frames, gpu.poll().map(|progress| progress.latest_completed)) {
             frames.mark_sampled(frame.generation, done);
         }
-        read.map_err(|error| format!("game view readback failed: {error}"))?;
+        read.map_err(|error| super::ViewportError::PresentedFrameReadback(Box::new(error)))?;
         Ok((pixels, frame.width, frame.height))
     }
 

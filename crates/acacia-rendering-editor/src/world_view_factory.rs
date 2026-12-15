@@ -42,11 +42,13 @@ pub const WORLD_VIEW_FACTORY: WorldViewFactory = WorldViewFactory {
     offscreen,
     app: || crate::viewport_world::app::build_editor_viewport_app_with_gpu(None),
     compile_renderer: |project| {
-        crate::viewport_world::authored_renderer::compile_project_renderer(project).map(|config| {
-            config.map(|config| {
-                Box::new(CompiledRenderer(config)) as Box<dyn acacia_editor_host::world_view::WorldViewConfiguration>
+        crate::viewport_world::authored_renderer::compile_project_renderer(project)
+            .map(|config| {
+                config.map(|config| {
+                    Box::new(CompiledRenderer(config)) as Box<dyn acacia_editor_host::world_view::WorldViewConfiguration>
+                })
             })
-        })
+            .map_err(|error| error.to_string())
     },
 };
 
@@ -54,6 +56,6 @@ struct CompiledRenderer(acacia_render::config::PipelineConfig);
 
 impl acacia_editor_host::world_view::WorldViewConfiguration for CompiledRenderer {
     fn apply(&self, world: &mut acacia_ecs::World) -> Result<Vec<String>, String> {
-        crate::viewport::apply_renderer_configuration(world, &self.0)
+        crate::viewport::apply_renderer_configuration(world, &self.0).map_err(|error| error.to_string())
     }
 }

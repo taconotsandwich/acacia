@@ -385,17 +385,37 @@ pub struct PlayTickWorkload {
     presented: Option<EditorFrameUpdate>,
 }
 
+/// Failure setting up the Play tick GPU workload.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PlayTickWorkloadError {
+    GameViewGpuUnavailable,
+    GpuUnavailable,
+    TextureSharingUnsupported,
+}
+
+impl std::fmt::Display for PlayTickWorkloadError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::GameViewGpuUnavailable => write!(f, "the Game View GPU is unavailable"),
+            Self::GpuUnavailable => write!(f, "the renderers require a GPU"),
+            Self::TextureSharingUnsupported => write!(f, "this adapter cannot share Play frame textures"),
+        }
+    }
+}
+
+impl std::error::Error for PlayTickWorkloadError {}
+
 impl PlayTickWorkload {
-    pub fn new(size: (u32, u32), storage: FrameStorage) -> Result<Self, String> {
+    pub fn new(size: (u32, u32), storage: FrameStorage) -> Result<Self, PlayTickWorkloadError> {
         let (render, frames, setup, ()) = render_showing_game_view(|_, _, _| ());
         if !setup.game_view_ready {
             render.shutdown();
-            return Err("the Game View GPU is unavailable".into());
+            return Err(PlayTickWorkloadError::GameViewGpuUnavailable);
         }
-        let gpu = shared_test_gpu().ok_or("the renderers require a GPU")?;
+        let gpu = shared_test_gpu().ok_or(PlayTickWorkloadError::GpuUnavailable)?;
         if storage == FrameStorage::Gpu && !shares_textures() {
             render.shutdown();
-            return Err("this adapter cannot share Play frame textures".into());
+            return Err(PlayTickWorkloadError::TextureSharingUnsupported);
         }
         let mut session = match storage {
             FrameStorage::Memory => session(PresentingBackend::default()),

@@ -5,12 +5,12 @@ use std::sync::Arc;
 use acacia_core::AssetId;
 use acacia_loader::AssetEvent;
 
-use super::ViewportRenderer;
+use super::{ViewportError, ViewportRenderer};
 use acacia_editor_host::viewport_contract::ImportedAssetRefresh;
 use acacia_editor_host::world_view::extensions::WorldViewImportStore;
 
 impl ViewportRenderer {
-    pub(super) fn hydrate_loaded_world_assets(&mut self) -> Result<usize, String> {
+    pub(super) fn hydrate_loaded_world_assets(&mut self) -> Result<usize, ViewportError> {
         let import_error = RefCell::new(None);
         if let Some(view) = self.view_3d.as_ref() {
             view.clear_hydrated_materials(&mut self.app.world);
@@ -41,7 +41,7 @@ impl ViewportRenderer {
         &mut self,
         changed: &[AssetId],
         removed: &[AssetId],
-    ) -> Result<ImportedAssetRefresh, String> {
+    ) -> Result<ImportedAssetRefresh, ViewportError> {
         self.refresh_import_store_snapshot()?;
         self.forget_tool_meshes(changed, removed);
         let import_error = RefCell::new(None);
@@ -102,7 +102,7 @@ impl ViewportRenderer {
             .map_or_else(HashSet::new, |view| view.mesh_lod_ids(&self.app.world, meshes))
     }
 
-    pub(super) fn refresh_import_store_snapshot(&mut self) -> Result<(), String> {
+    pub(super) fn refresh_import_store_snapshot(&mut self) -> Result<(), ViewportError> {
         let Some((project_root, target)) = self
             .import_store
             .as_ref()
@@ -112,10 +112,10 @@ impl ViewportRenderer {
         };
         let store = Arc::new(
             acacia_asset::ProjectImportStore::open(&project_root)
-                .map_err(|error| format!("failed to open project import store: {error}"))?,
+                .map_err(|error| ViewportError::OpenImportStore(Box::new(error)))?,
         );
         crate::project_shaders::mount_world_project_imports(&mut self.app.world, &store, &target)
-            .map_err(|error| format!("failed to sync project imports: {error}"))?;
+            .map_err(|error| ViewportError::SyncProjectImports(Box::new(error)))?;
         if let Some(import_store) = self.import_store.as_mut() {
             import_store.store = store;
         }
@@ -143,9 +143,9 @@ impl ViewportRenderer {
     }
 }
 
-fn finish_import_reads(error: RefCell<Option<String>>) -> Result<(), String> {
+fn finish_import_reads(error: RefCell<Option<String>>) -> Result<(), ViewportError> {
     match error.into_inner() {
-        Some(error) => Err(format!("failed to read target import output: {error}")),
+        Some(error) => Err(ViewportError::ReadImportOutput(error)),
         None => Ok(()),
     }
 }

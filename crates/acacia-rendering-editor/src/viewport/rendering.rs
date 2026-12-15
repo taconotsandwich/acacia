@@ -4,7 +4,7 @@ use acacia_render::frame_target::FrameTarget;
 
 use super::camera::{EDITOR_CAMERA_CLEAR_COLOR, RenderSurface, perspective_pose};
 use super::readback::{opaque_black, poll_readback, start_texture_readback};
-use super::{ViewportGpuState, ViewportRenderer};
+use super::{ViewportError, ViewportGpuState, ViewportRenderer};
 use acacia_editor_host::world_view::FrameOverrideError;
 use acacia_editor_host::world_view::view_3d::{EditorFrame3d, ViewPose};
 
@@ -24,7 +24,7 @@ impl ViewportRenderer {
     /// Render one frame of `surface` into `target`, a texture of this
     /// renderer's store, without reading it back. The renderer's own target
     /// is the world's frame target again afterwards.
-    pub fn render_to_target(&mut self, surface: ViewportSurfaceKind, target: FrameTarget) -> Result<(), String> {
+    pub fn render_to_target(&mut self, surface: ViewportSurfaceKind, target: FrameTarget) -> Result<(), ViewportError> {
         let render_surface = match surface {
             ViewportSurfaceKind::EditorWorld => RenderSurface::Editor,
             ViewportSurfaceKind::RuntimeGameView => RenderSurface::Runtime,
@@ -33,9 +33,9 @@ impl ViewportRenderer {
         self.app.world.insert_resource(self.target.clone());
         match update {
             SurfaceUpdate::Rendered => Ok(()),
-            SurfaceUpdate::Failed(error) => Err(error),
-            SurfaceUpdate::Unavailable => Err("viewport frame could not render".into()),
-            SurfaceUpdate::FrozenAfterDeviceLoss => Err("viewport GPU device was lost".into()),
+            SurfaceUpdate::Failed(error) => Err(ViewportError::RenderFailed(error)),
+            SurfaceUpdate::Unavailable => Err(ViewportError::FrameUnavailable),
+            SurfaceUpdate::FrozenAfterDeviceLoss => Err(ViewportError::DeviceLost),
         }
     }
 
@@ -58,26 +58,26 @@ impl ViewportRenderer {
         &mut self,
         surface: ViewportSurfaceKind,
         timeout: std::time::Duration,
-    ) -> Result<Vec<u8>, String> {
+    ) -> Result<Vec<u8>, ViewportError> {
         let deadline = std::time::Instant::now()
             .checked_add(timeout)
-            .ok_or("viewport capture timeout is too large")?;
+            .ok_or(ViewportError::CaptureTimeoutOverflow)?;
         let remaining = || {
             deadline
                 .checked_duration_since(std::time::Instant::now())
                 .filter(|remaining| !remaining.is_zero())
-                .ok_or_else(|| "viewport capture exceeded its timeout".to_owned())
+                .ok_or(ViewportError::CaptureTimeout)
         };
         remaining()?;
         if self.poisoned {
-            return Err("viewport rendering stopped after an engine failure".into());
+            return Err(ViewportError::EngineFailure);
         }
         if self.detect_device_loss() || !self.gpu_ready() {
-            return Err("viewport capture requires an available GPU device".into());
+            return Err(ViewportError::GpuUnavailable);
         }
         if self.pending_readback.is_some() {
             self.wait_for_pending_readback(remaining()?)
-                .ok_or("previous viewport readback failed or exceeded the capture timeout")?;
+                .ok_or(ViewportError::PreviousReadbackFailed)?;
         }
         let surface = match surface {
             ViewportSurfaceKind::EditorWorld => RenderSurface::Editor,
@@ -88,10 +88,10 @@ impl ViewportRenderer {
             let ready_before_render = self.capture_assets_ready()?;
             match self.update_surface(surface, self.target.clone()) {
                 SurfaceUpdate::Rendered => {}
-                SurfaceUpdate::Failed(error) => return Err(error),
-                SurfaceUpdate::Unavailable => return Err("viewport frame could not render".into()),
+                SurfaceUpdate::Failed(error) => return Err(ViewportError::RenderFailed(error)),
+                SurfaceUpdate::Unavailable => return Err(ViewportError::FrameUnavailable),
                 SurfaceUpdate::FrozenAfterDeviceLoss => {
-                    return Err("viewport GPU device was lost during capture".into());
+                    return Err(ViewportError::DeviceLostDuringCapture);
                 }
             }
             let ready_after_render = self.capture_assets_ready()?;
@@ -111,29 +111,16 @@ impl ViewportRenderer {
         // rendered above. A failed submission leaves no pending capture.
         self.advance_surface_readback();
         self.wait_for_pending_readback(remaining()?)
-            .ok_or_else(|| "current viewport readback failed or exceeded the capture timeout".into())
+            .ok_or(ViewportError::CurrentReadbackFailed)
     }
 
-    pub(super) fn capture_assets_ready(&self) -> Result<bool, String> {
+    pub(super) fn capture_assets_ready(&self) -> Result<bool, ViewportError> {
         if self.asset_server_busy() {
             return Ok(false);
         }
         let assets = self.viewport_asset_status();
         if assets.failed != 0 || assets.missing != 0 {
-            return Err(format!(
-                "viewport capture has unresolved runtime asset dependencies: \
-                 sprites={}, animation_clips={}, tilesets={}, tile_data={}, \
-                 ui_documents={}, shape_profiles={}, loading={}, failed={}, missing={}",
-                assets.sprites,
-                assets.anim_clips,
-                assets.tilesets,
-                assets.tile_data,
-                assets.ui_documents,
-                assets.shape_profiles,
-                assets.loading,
-                assets.failed,
-                assets.missing,
-            ));
+            return Err(ViewportError::UnresolvedCaptureAssets(Box::new(assets)));
         }
         Ok(assets.loading == 0)
     }
