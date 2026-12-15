@@ -58,4 +58,29 @@ public class AudioScheduleTests
                 Quantize = Quantization.NextBeat, TimeStretch = stretch,
             }));
     }
+
+    [Fact]
+    public void QuantizationExposesKindAndRejectsWrongVariantPayloadAccess()
+    {
+        Assert.Equal(QuantizationKind.Immediate, Quantization.Immediate.Kind);
+        Assert.Equal(QuantizationKind.Immediate, default(Quantization).Kind);
+        Assert.Equal(QuantizationKind.NextBeat, Quantization.NextBeat.Kind);
+        Assert.Equal(QuantizationKind.NextTick, Quantization.NextTick.Kind);
+        Assert.Equal((byte)24, (byte)QuantizationKind.NextNoteDivision);
+
+        Quantization multiple = Quantization.NextBeatMultiple(4);
+        Assert.Equal(QuantizationKind.NextBeatMultiple, multiple.Kind);
+        Assert.Equal((byte)4, multiple.Multiple);
+        Assert.Throws<InvalidOperationException>(() => _ = multiple.Division);
+
+        Quantization division = Quantization.NextNoteDivision(5);
+        Assert.Equal(QuantizationKind.NextNoteDivision, division.Kind);
+        Assert.Equal((byte)5, division.Division);
+        Assert.Throws<InvalidOperationException>(() => _ = division.Multiple);
+
+        Assert.Throws<InvalidOperationException>(() => _ = Quantization.Immediate.Multiple);
+        Assert.Throws<InvalidOperationException>(() => _ = Quantization.Immediate.Division);
+        Assert.Throws<InvalidOperationException>(() => _ = Quantization.NextBeat.Multiple);
+        Assert.Throws<InvalidOperationException>(() => _ = Quantization.NextBeat.Division);
+    }
 }

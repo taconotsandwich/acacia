@@ -1,129 +1,146 @@
 namespace Acacia.Engine;
 
+/// <summary>Variant tag for <see cref="Quantization"/>, matching the Rust enum and wire values.</summary>
+public enum QuantizationKind : byte
+{
+    Immediate = 0,
+    NextBeat = 1,
+    NextHalfBeat = 2,
+    NextBar = 3,
+    NextBeatMultiple = 4,
+    NextWholeNote = 5,
+    NextHalfNote = 6,
+    NextQuarterNote = 7,
+    NextEighthNote = 8,
+    NextSixteenthNote = 9,
+    NextThirtySecondNote = 10,
+    NextDottedWholeNote = 11,
+    NextDottedHalfNote = 12,
+    NextDottedQuarterNote = 13,
+    NextDottedEighthNote = 14,
+    NextDottedSixteenthNote = 15,
+    NextDottedThirtySecondNote = 16,
+    NextWholeNoteTriplet = 17,
+    NextHalfNoteTriplet = 18,
+    NextQuarterNoteTriplet = 19,
+    NextEighthNoteTriplet = 20,
+    NextSixteenthNoteTriplet = 21,
+    NextThirtySecondNoteTriplet = 22,
+    NextTick = 23,
+    NextNoteDivision = 24,
+}
+
 /// <summary>Musical grid boundary for quantization, mirroring Rust <c>Quantization</c>.</summary>
 public readonly record struct Quantization
 {
-    private const byte KindImmediate = 0;
-    private const byte KindNextBeat = 1;
-    private const byte KindNextHalfBeat = 2;
-    private const byte KindNextBar = 3;
-    private const byte KindNextBeatMultiple = 4;
-    private const byte KindNextWholeNote = 5;
-    private const byte KindNextHalfNote = 6;
-    private const byte KindNextQuarterNote = 7;
-    private const byte KindNextEighthNote = 8;
-    private const byte KindNextSixteenthNote = 9;
-    private const byte KindNextThirtySecondNote = 10;
-    private const byte KindNextDottedWholeNote = 11;
-    private const byte KindNextDottedHalfNote = 12;
-    private const byte KindNextDottedQuarterNote = 13;
-    private const byte KindNextDottedEighthNote = 14;
-    private const byte KindNextDottedSixteenthNote = 15;
-    private const byte KindNextDottedThirtySecondNote = 16;
-    private const byte KindNextWholeNoteTriplet = 17;
-    private const byte KindNextHalfNoteTriplet = 18;
-    private const byte KindNextQuarterNoteTriplet = 19;
-    private const byte KindNextEighthNoteTriplet = 20;
-    private const byte KindNextSixteenthNoteTriplet = 21;
-    private const byte KindNextThirtySecondNoteTriplet = 22;
-    private const byte KindNextTick = 23;
-    private const byte KindNextNoteDivision = 24;
-
-    private readonly byte _kind;
+    private readonly QuantizationKind _kind;
     private readonly byte _multiple;
 
-    private Quantization(byte kind, byte multiple = 0)
+    private Quantization(QuantizationKind kind, byte multiple = 0)
     {
         _kind = kind;
         _multiple = multiple;
     }
 
+    public QuantizationKind Kind => _kind;
+
+    /// <summary>Beat multiple carried by <see cref="QuantizationKind.NextBeatMultiple"/>.</summary>
+    public byte Multiple => _kind == QuantizationKind.NextBeatMultiple
+        ? _multiple
+        : throw new InvalidOperationException($"Quantization.{_kind} does not carry a beat multiple.");
+
+    /// <summary>Note division carried by <see cref="QuantizationKind.NextNoteDivision"/>.</summary>
+    public byte Division => _kind == QuantizationKind.NextNoteDivision
+        ? _multiple
+        : throw new InvalidOperationException($"Quantization.{_kind} does not carry a note division.");
+
     public static Quantization Immediate => default;
-    public static Quantization NextBeat => new(KindNextBeat);
-    public static Quantization NextHalfBeat => new(KindNextHalfBeat);
-    public static Quantization NextBar => new(KindNextBar);
+    public static Quantization NextBeat => new(QuantizationKind.NextBeat);
+    public static Quantization NextHalfBeat => new(QuantizationKind.NextHalfBeat);
+    public static Quantization NextBar => new(QuantizationKind.NextBar);
     public static Quantization NextBeatMultiple(byte multiple)
     {
         ArgumentOutOfRangeException.ThrowIfZero(multiple);
-        return new(KindNextBeatMultiple, multiple);
+        return new(QuantizationKind.NextBeatMultiple, multiple);
     }
-    public static Quantization NextWholeNote => new(KindNextWholeNote);
-    public static Quantization NextHalfNote => new(KindNextHalfNote);
-    public static Quantization NextQuarterNote => new(KindNextQuarterNote);
-    public static Quantization NextEighthNote => new(KindNextEighthNote);
-    public static Quantization NextSixteenthNote => new(KindNextSixteenthNote);
-    public static Quantization NextThirtySecondNote => new(KindNextThirtySecondNote);
-    public static Quantization NextDottedWholeNote => new(KindNextDottedWholeNote);
-    public static Quantization NextDottedHalfNote => new(KindNextDottedHalfNote);
-    public static Quantization NextDottedQuarterNote => new(KindNextDottedQuarterNote);
-    public static Quantization NextDottedEighthNote => new(KindNextDottedEighthNote);
-    public static Quantization NextDottedSixteenthNote => new(KindNextDottedSixteenthNote);
-    public static Quantization NextDottedThirtySecondNote => new(KindNextDottedThirtySecondNote);
-    public static Quantization NextWholeNoteTriplet => new(KindNextWholeNoteTriplet);
-    public static Quantization NextHalfNoteTriplet => new(KindNextHalfNoteTriplet);
-    public static Quantization NextQuarterNoteTriplet => new(KindNextQuarterNoteTriplet);
-    public static Quantization NextEighthNoteTriplet => new(KindNextEighthNoteTriplet);
-    public static Quantization NextSixteenthNoteTriplet => new(KindNextSixteenthNoteTriplet);
-    public static Quantization NextThirtySecondNoteTriplet => new(KindNextThirtySecondNoteTriplet);
+    public static Quantization NextWholeNote => new(QuantizationKind.NextWholeNote);
+    public static Quantization NextHalfNote => new(QuantizationKind.NextHalfNote);
+    public static Quantization NextQuarterNote => new(QuantizationKind.NextQuarterNote);
+    public static Quantization NextEighthNote => new(QuantizationKind.NextEighthNote);
+    public static Quantization NextSixteenthNote => new(QuantizationKind.NextSixteenthNote);
+    public static Quantization NextThirtySecondNote => new(QuantizationKind.NextThirtySecondNote);
+    public static Quantization NextDottedWholeNote => new(QuantizationKind.NextDottedWholeNote);
+    public static Quantization NextDottedHalfNote => new(QuantizationKind.NextDottedHalfNote);
+    public static Quantization NextDottedQuarterNote => new(QuantizationKind.NextDottedQuarterNote);
+    public static Quantization NextDottedEighthNote => new(QuantizationKind.NextDottedEighthNote);
+    public static Quantization NextDottedSixteenthNote => new(QuantizationKind.NextDottedSixteenthNote);
+    public static Quantization NextDottedThirtySecondNote => new(QuantizationKind.NextDottedThirtySecondNote);
+    public static Quantization NextWholeNoteTriplet => new(QuantizationKind.NextWholeNoteTriplet);
+    public static Quantization NextHalfNoteTriplet => new(QuantizationKind.NextHalfNoteTriplet);
+    public static Quantization NextQuarterNoteTriplet => new(QuantizationKind.NextQuarterNoteTriplet);
+    public static Quantization NextEighthNoteTriplet => new(QuantizationKind.NextEighthNoteTriplet);
+    public static Quantization NextSixteenthNoteTriplet => new(QuantizationKind.NextSixteenthNoteTriplet);
+    public static Quantization NextThirtySecondNoteTriplet => new(QuantizationKind.NextThirtySecondNoteTriplet);
     /// <summary>The grid selected by AudioClock.TicksPerQuarterNote (default 480).</summary>
-    public static Quantization NextTick => new(KindNextTick);
+    public static Quantization NextTick => new(QuantizationKind.NextTick);
     /// <summary>One whole note divided into the supplied nonzero multiple.</summary>
     public static Quantization NextNoteDivision(byte division)
     {
         ArgumentOutOfRangeException.ThrowIfZero(division);
-        return new(KindNextNoteDivision, division);
+        return new(QuantizationKind.NextNoteDivision, division);
     }
 
-    internal byte WireKind => _kind;
-    internal byte WireMultiple => _kind is KindNextBeatMultiple or KindNextNoteDivision ? _multiple : (byte)1;
-    internal bool HasMultiple => _kind is KindNextBeatMultiple or KindNextNoteDivision;
+    internal byte WireKind => (byte)_kind;
+    internal byte WireMultiple => HasMultiple ? _multiple : (byte)1;
+    internal bool HasMultiple => _kind is QuantizationKind.NextBeatMultiple or QuantizationKind.NextNoteDivision;
 
     internal string SerdeTypeName => _kind switch
     {
-        KindImmediate => "immediate",
-        KindNextBeat => "next_beat",
-        KindNextHalfBeat => "next_half_beat",
-        KindNextBar => "next_bar",
-        KindNextBeatMultiple => "next_beat_multiple",
-        KindNextWholeNote => "next_whole_note",
-        KindNextHalfNote => "next_half_note",
-        KindNextQuarterNote => "next_quarter_note",
-        KindNextEighthNote => "next_eighth_note",
-        KindNextSixteenthNote => "next_sixteenth_note",
-        KindNextThirtySecondNote => "next_thirty_second_note",
-        KindNextDottedWholeNote => "next_dotted_whole_note",
-        KindNextDottedHalfNote => "next_dotted_half_note",
-        KindNextDottedQuarterNote => "next_dotted_quarter_note",
-        KindNextDottedEighthNote => "next_dotted_eighth_note",
-        KindNextDottedSixteenthNote => "next_dotted_sixteenth_note",
-        KindNextDottedThirtySecondNote => "next_dotted_thirty_second_note",
-        KindNextWholeNoteTriplet => "next_whole_note_triplet",
-        KindNextHalfNoteTriplet => "next_half_note_triplet",
-        KindNextQuarterNoteTriplet => "next_quarter_note_triplet",
-        KindNextEighthNoteTriplet => "next_eighth_note_triplet",
-        KindNextSixteenthNoteTriplet => "next_sixteenth_note_triplet",
-        KindNextThirtySecondNoteTriplet => "next_thirty_second_note_triplet",
-        KindNextTick => "next_tick",
-        KindNextNoteDivision => "next_note_division",
+        QuantizationKind.Immediate => "immediate",
+        QuantizationKind.NextBeat => "next_beat",
+        QuantizationKind.NextHalfBeat => "next_half_beat",
+        QuantizationKind.NextBar => "next_bar",
+        QuantizationKind.NextBeatMultiple => "next_beat_multiple",
+        QuantizationKind.NextWholeNote => "next_whole_note",
+        QuantizationKind.NextHalfNote => "next_half_note",
+        QuantizationKind.NextQuarterNote => "next_quarter_note",
+        QuantizationKind.NextEighthNote => "next_eighth_note",
+        QuantizationKind.NextSixteenthNote => "next_sixteenth_note",
+        QuantizationKind.NextThirtySecondNote => "next_thirty_second_note",
+        QuantizationKind.NextDottedWholeNote => "next_dotted_whole_note",
+        QuantizationKind.NextDottedHalfNote => "next_dotted_half_note",
+        QuantizationKind.NextDottedQuarterNote => "next_dotted_quarter_note",
+        QuantizationKind.NextDottedEighthNote => "next_dotted_eighth_note",
+        QuantizationKind.NextDottedSixteenthNote => "next_dotted_sixteenth_note",
+        QuantizationKind.NextDottedThirtySecondNote => "next_dotted_thirty_second_note",
+        QuantizationKind.NextWholeNoteTriplet => "next_whole_note_triplet",
+        QuantizationKind.NextHalfNoteTriplet => "next_half_note_triplet",
+        QuantizationKind.NextQuarterNoteTriplet => "next_quarter_note_triplet",
+        QuantizationKind.NextEighthNoteTriplet => "next_eighth_note_triplet",
+        QuantizationKind.NextSixteenthNoteTriplet => "next_sixteenth_note_triplet",
+        QuantizationKind.NextThirtySecondNoteTriplet => "next_thirty_second_note_triplet",
+        QuantizationKind.NextTick => "next_tick",
+        QuantizationKind.NextNoteDivision => "next_note_division",
         _ => throw new ArgumentOutOfRangeException(nameof(_kind)),
     };
 
     internal static Quantization FromWire(byte kind, byte multiple)
     {
-        if (kind > KindNextNoteDivision)
+        if (kind > (byte)QuantizationKind.NextNoteDivision)
             throw new InvalidOperationException($"Native audio returned an unknown quantization kind {kind}.");
-        if (kind is KindNextBeatMultiple or KindNextNoteDivision)
+        var variant = (QuantizationKind)kind;
+        if (variant is QuantizationKind.NextBeatMultiple or QuantizationKind.NextNoteDivision)
         {
             if (multiple == 0)
                 throw new InvalidOperationException("Native audio returned a zero quantization multiple.");
-            return new(kind, multiple);
+            return new(variant, multiple);
         }
-        return new(kind);
+        return new(variant);
     }
 
     internal void Validate(string paramName)
     {
-        if (_kind > KindNextNoteDivision)
+        if ((byte)_kind > (byte)QuantizationKind.NextNoteDivision)
             throw new ArgumentOutOfRangeException(paramName);
         if (HasMultiple && _multiple == 0)
             throw new ArgumentOutOfRangeException(paramName);
@@ -131,32 +148,32 @@ public readonly record struct Quantization
 
     public override string ToString() => _kind switch
     {
-        KindImmediate => nameof(Immediate),
-        KindNextBeat => nameof(NextBeat),
-        KindNextHalfBeat => nameof(NextHalfBeat),
-        KindNextBar => nameof(NextBar),
-        KindNextBeatMultiple => $"{nameof(NextBeatMultiple)}({_multiple})",
-        KindNextWholeNote => nameof(NextWholeNote),
-        KindNextHalfNote => nameof(NextHalfNote),
-        KindNextQuarterNote => nameof(NextQuarterNote),
-        KindNextEighthNote => nameof(NextEighthNote),
-        KindNextSixteenthNote => nameof(NextSixteenthNote),
-        KindNextThirtySecondNote => nameof(NextThirtySecondNote),
-        KindNextDottedWholeNote => nameof(NextDottedWholeNote),
-        KindNextDottedHalfNote => nameof(NextDottedHalfNote),
-        KindNextDottedQuarterNote => nameof(NextDottedQuarterNote),
-        KindNextDottedEighthNote => nameof(NextDottedEighthNote),
-        KindNextDottedSixteenthNote => nameof(NextDottedSixteenthNote),
-        KindNextDottedThirtySecondNote => nameof(NextDottedThirtySecondNote),
-        KindNextWholeNoteTriplet => nameof(NextWholeNoteTriplet),
-        KindNextHalfNoteTriplet => nameof(NextHalfNoteTriplet),
-        KindNextQuarterNoteTriplet => nameof(NextQuarterNoteTriplet),
-        KindNextEighthNoteTriplet => nameof(NextEighthNoteTriplet),
-        KindNextSixteenthNoteTriplet => nameof(NextSixteenthNoteTriplet),
-        KindNextThirtySecondNoteTriplet => nameof(NextThirtySecondNoteTriplet),
-        KindNextTick => nameof(NextTick),
-        KindNextNoteDivision => $"{nameof(NextNoteDivision)}({_multiple})",
-        _ => $"Quantization({_kind}, {_multiple})",
+        QuantizationKind.Immediate => nameof(Immediate),
+        QuantizationKind.NextBeat => nameof(NextBeat),
+        QuantizationKind.NextHalfBeat => nameof(NextHalfBeat),
+        QuantizationKind.NextBar => nameof(NextBar),
+        QuantizationKind.NextBeatMultiple => $"{nameof(NextBeatMultiple)}({_multiple})",
+        QuantizationKind.NextWholeNote => nameof(NextWholeNote),
+        QuantizationKind.NextHalfNote => nameof(NextHalfNote),
+        QuantizationKind.NextQuarterNote => nameof(NextQuarterNote),
+        QuantizationKind.NextEighthNote => nameof(NextEighthNote),
+        QuantizationKind.NextSixteenthNote => nameof(NextSixteenthNote),
+        QuantizationKind.NextThirtySecondNote => nameof(NextThirtySecondNote),
+        QuantizationKind.NextDottedWholeNote => nameof(NextDottedWholeNote),
+        QuantizationKind.NextDottedHalfNote => nameof(NextDottedHalfNote),
+        QuantizationKind.NextDottedQuarterNote => nameof(NextDottedQuarterNote),
+        QuantizationKind.NextDottedEighthNote => nameof(NextDottedEighthNote),
+        QuantizationKind.NextDottedSixteenthNote => nameof(NextDottedSixteenthNote),
+        QuantizationKind.NextDottedThirtySecondNote => nameof(NextDottedThirtySecondNote),
+        QuantizationKind.NextWholeNoteTriplet => nameof(NextWholeNoteTriplet),
+        QuantizationKind.NextHalfNoteTriplet => nameof(NextHalfNoteTriplet),
+        QuantizationKind.NextQuarterNoteTriplet => nameof(NextQuarterNoteTriplet),
+        QuantizationKind.NextEighthNoteTriplet => nameof(NextEighthNoteTriplet),
+        QuantizationKind.NextSixteenthNoteTriplet => nameof(NextSixteenthNoteTriplet),
+        QuantizationKind.NextThirtySecondNoteTriplet => nameof(NextThirtySecondNoteTriplet),
+        QuantizationKind.NextTick => nameof(NextTick),
+        QuantizationKind.NextNoteDivision => $"{nameof(NextNoteDivision)}({_multiple})",
+        _ => $"Quantization({(byte)_kind}, {_multiple})",
     };
 }
 
