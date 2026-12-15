@@ -7,12 +7,12 @@ const MIN_EXTENT: f32 = 0.01;
 
 /// 3D ray for viewport handle picking and drag evaluation.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Ray3D {
+pub struct Ray {
     pub origin: Vec3,
     pub direction: Vec3,
 }
 
-impl Ray3D {
+impl Ray {
     pub fn new(origin: [f32; 3], direction: [f32; 3]) -> Option<Self> {
         let origin = Vec3::from_array(origin);
         let dir = Vec3::from_array(direction);
@@ -373,7 +373,7 @@ pub fn pick_handle_2d(handles: &[ZoneHandle2D], pointer: Vec2, max_distance: f32
 }
 
 /// Picks the closest 3D handle near `ray` (scaled to camera distance when `eye` is provided).
-pub fn pick_handle_3d(handles: &[ZoneHandle3D], ray: &Ray3D, eye: Option<Vec3>) -> Option<ZoneHandle3D> {
+pub fn pick_handle_3d(handles: &[ZoneHandle3D], ray: &Ray, eye: Option<Vec3>) -> Option<ZoneHandle3D> {
     handles
         .iter()
         .filter_map(|handle| {
@@ -471,7 +471,7 @@ pub fn drag_handle_2d(handle: &ZoneHandle2D, pointer: Vec2) -> Option<ZoneDragRe
 
 /// Evaluates a live drag on `handle` using `ray`, returning the preview
 /// shape/falloff and exact property edit to commit on release.
-pub fn drag_handle_3d(handle: &ZoneHandle3D, ray: &Ray3D) -> Option<ZoneDragResult3D> {
+pub fn drag_handle_3d(handle: &ZoneHandle3D, ray: &Ray) -> Option<ZoneDragResult3D> {
     let mut next_shape = handle.shape.clone();
     let mut next_blend = handle.blend_distance;
     let inv_rot = handle.rotation.inverse();

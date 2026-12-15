@@ -3,7 +3,7 @@
 
 use acacia_editor_rs::PropertyValue;
 use acacia_zone_editor::gizmos::handles::{
-    EditedZoneProperty, Ray3D, ZoneHandle2D, ZoneHandle3D, drag_handle_2d, drag_handle_3d,
+    EditedZoneProperty, ZoneHandle2D, ZoneHandle3D, drag_handle_2d, drag_handle_3d,
 };
 use glam::{Vec2, Vec3};
 
@@ -115,8 +115,9 @@ impl Handle {
                 Some(edited_zone_to_field(result.value))
             }
             Drag::Zone3D(handle) => {
-                let ray_3d = Ray3D::new(ray.origin().to_array(), ray.direction().to_array())?;
-                let result = drag_handle_3d(handle, &ray_3d)?;
+                let zone_ray =
+                    acacia_zone_editor::gizmos::handles::Ray::new(ray.origin().to_array(), ray.direction().to_array())?;
+                let result = drag_handle_3d(handle, &zone_ray)?;
                 Some(edited_zone_to_field(result.value))
             }
         }
