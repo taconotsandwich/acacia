@@ -80,7 +80,7 @@ mod cases;
 mod error;
 mod metric;
 pub use cases::{Cases, CasesError};
-pub use error::RegistryError;
+pub use error::{RegistryError, TargetValidationError};
 pub use metric::{Direction, Meaning, Metric, MetricDefinition, MetricError, MetricTable};
 
 /// An extra measurement that must be present even without an absolute limit.

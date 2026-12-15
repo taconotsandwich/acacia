@@ -22,7 +22,7 @@ Package: none. Zone: dev.
 
 | Module | Responsibility |
 |---|---|
-| `registry` (library) | `BenchmarkRegistry`, `BenchmarkSelection`, `RegistryError`, `Runner`, `TimingSource`, `Output`; `validate_id`; `cargo` (`CargoWorkspace`, `CargoRegistryError`), `Cases` (`CasesError`), `Metric` (`MetricError`) and `MetricTable` |
+| `registry` (library) | `BenchmarkRegistry`, `BenchmarkSelection`, `RegistryError`, `TargetValidationError`, `Runner`, `TimingSource`, `Output`; `validate_id`; `cargo` (`CargoWorkspace`, `CargoRegistryError`), `Cases` (`CasesError`), `Metric` (`MetricError`) and `MetricTable` |
 | `src/bench.rs` | `execute`: the `list`, `check`, `build`, `run` and `compare` commands and help |
 | `src/bench/registry.rs`, `src/bench/registry/source.rs`, `src/bench/registry/rust_discovery.rs`, `src/bench/registry/managed_discovery.rs` | Loading the registry for the binary and checking that every declared case exists in its source and every source case is declared |
 | `src/bench/prepare.rs`, `src/bench/prepare/cache.rs`, `src/bench/prepare/profile.rs`, `src/bench/fixtures.rs`, `src/bench/capabilities.rs` | Building and caching programs, samples and fixtures; engine-profile scoping; capability probes |

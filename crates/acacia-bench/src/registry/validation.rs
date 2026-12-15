@@ -18,18 +18,18 @@ pub fn validate_target(target: &BenchmarkTarget, cases: &mut BTreeSet<String>) -
     if target.runner != Runner::Command
         && (target.command.is_some() || target.build.is_some() || target.source.is_some())
     {
-        return Err(RegistryError::InvalidTarget(format!(
-            "{}: build/command fields require command runner",
-            target.id
-        )));
+        return Err(TargetValidationError::CommandFieldsRequireCommandRunner {
+            target_id: target.id.clone(),
+        }
+        .into());
     }
     for set in &target.sets {
         validate_id("set", set)?;
         if set == "all" {
-            return Err(RegistryError::InvalidTarget(format!(
-                "{}: all membership is derived",
-                target.id
-            )));
+            return Err(TargetValidationError::DerivedAllSet {
+                target_id: target.id.clone(),
+            }
+            .into());
         }
     }
     let cargo = matches!(
@@ -41,28 +41,30 @@ pub fn validate_target(target: &BenchmarkTarget, cases: &mut BTreeSet<String>) -
             | Runner::CargoExample
     );
     if !cargo && !target.args.is_empty() {
-        return Err(RegistryError::InvalidTarget(format!(
-            "{}: args requires a Cargo workload",
-            target.id
-        )));
+        return Err(TargetValidationError::ArgsRequireCargoWorkload {
+            target_id: target.id.clone(),
+        }
+        .into());
     }
     match target.runner {
         Runner::CargoCriterion | Runner::CargoInstructions | Runner::CargoCallgrind | Runner::CargoCounter => {
             if target.package.is_none() || target.bench.is_none() || target.example.is_some() || target.filter.is_some()
             {
-                return Err(RegistryError::InvalidTarget(format!(
-                    "cargo target '{}' has invalid runner fields",
-                    target.id
-                )));
+                return Err(TargetValidationError::InvalidRunnerFields {
+                    kind: "cargo",
+                    target_id: target.id.clone(),
+                }
+                .into());
             }
         }
         Runner::CargoExample => {
             if target.package.is_none() || target.example.is_none() || target.bench.is_some() || target.filter.is_some()
             {
-                return Err(RegistryError::InvalidTarget(format!(
-                    "example target '{}' has invalid runner fields",
-                    target.id
-                )));
+                return Err(TargetValidationError::InvalidRunnerFields {
+                    kind: "example",
+                    target_id: target.id.clone(),
+                }
+                .into());
             }
         }
         Runner::DotnetCallgrind | Runner::DotnetExample => {
@@ -72,10 +74,11 @@ pub fn validate_target(target: &BenchmarkTarget, cases: &mut BTreeSet<String>) -
                 || target.bench.is_some()
                 || target.example.is_some()
             {
-                return Err(RegistryError::InvalidTarget(format!(
-                    "dotnet target '{}' has invalid runner fields",
-                    target.id
-                )));
+                return Err(TargetValidationError::InvalidRunnerFields {
+                    kind: "dotnet",
+                    target_id: target.id.clone(),
+                }
+                .into());
             }
         }
         Runner::Command => {
@@ -92,10 +95,10 @@ pub fn validate_target(target: &BenchmarkTarget, cases: &mut BTreeSet<String>) -
                 || target.example.is_some()
                 || target.filter.is_some()
             {
-                return Err(RegistryError::InvalidTarget(format!(
-                    "{}: command runner requires source and a nonempty command, accepts an optional build, and runtime inputs must use {{output}}",
-                    target.id
-                )));
+                return Err(TargetValidationError::InvalidCommandRunner {
+                    target_id: target.id.clone(),
+                }
+                .into());
             }
         }
     }
@@ -109,31 +112,34 @@ pub fn validate_target(target: &BenchmarkTarget, cases: &mut BTreeSet<String>) -
                 | Runner::CargoCounter
         )
     {
-        return Err(RegistryError::InvalidTarget(format!(
-            "{}: prepare hooks require a Cargo workload",
-            target.id
-        )));
+        return Err(TargetValidationError::PrepareRequiresCargoWorkload {
+            target_id: target.id.clone(),
+        }
+        .into());
     }
     if target.cases.is_empty() {
-        return Err(RegistryError::InvalidTarget(format!(
-            "benchmark target '{}' has no cases",
-            target.id
-        )));
+        return Err(TargetValidationError::EmptyCases {
+            target_id: target.id.clone(),
+        }
+        .into());
     }
     for case in target.case_metrics.keys() {
         if !target.cases.contains(case) {
-            return Err(RegistryError::InvalidTarget(format!(
-                "{}: metric for unknown case {case}",
-                target.id
-            )));
+            return Err(TargetValidationError::UnknownCaseMetric {
+                target_id: target.id.clone(),
+                case: case.clone(),
+            }
+            .into());
         }
     }
     for metric in std::iter::once(&target.metric).chain(target.case_metrics.values()) {
         if !supports(target, metric, false) {
-            return Err(RegistryError::InvalidTarget(format!(
-                "{}: runner {} cannot produce {metric:?}",
-                target.id, target.runner
-            )));
+            return Err(TargetValidationError::UnsupportedMetric {
+                target_id: target.id.clone(),
+                runner: target.runner,
+                metric: metric.clone(),
+            }
+            .into());
         }
     }
     if target
@@ -141,16 +147,16 @@ pub fn validate_target(target: &BenchmarkTarget, cases: &mut BTreeSet<String>) -
         .values()
         .any(|metric| metric.instructions() != target.instructions())
     {
-        return Err(RegistryError::InvalidTarget(format!(
-            "{}: every case must use the same instruction collection mode",
-            target.id
-        )));
+        return Err(TargetValidationError::MixedInstructionModes {
+            target_id: target.id.clone(),
+        }
+        .into());
     }
     if target.runner == Runner::CargoCounter && target.cases.len() != 1 {
-        return Err(RegistryError::InvalidTarget(format!(
-            "{}: cargo-counter requires one case prefix",
-            target.id
-        )));
+        return Err(TargetValidationError::CounterRequiresSingleCase {
+            target_id: target.id.clone(),
+        }
+        .into());
     }
     let timed = std::iter::once(&target.metric)
         .chain(target.case_metrics.values())
@@ -159,28 +165,29 @@ pub fn validate_target(target: &BenchmarkTarget, cases: &mut BTreeSet<String>) -
         .any(Metric::time);
     if target.timing_source == TimingSource::Workload {
         if !timed {
-            return Err(RegistryError::InvalidTarget(format!(
-                "{}: timing_source = workload requires a time metric",
-                target.id
-            )));
+            return Err(TargetValidationError::WorkloadTimingRequiresTimeMetric {
+                target_id: target.id.clone(),
+            }
+            .into());
         }
         if !matches!(
             target.runner,
             Runner::CargoExample | Runner::Command | Runner::DotnetExample
         ) {
-            return Err(RegistryError::InvalidTarget(format!(
-                "{}: timing_source = workload requires a measurement-protocol runner",
-                target.id
-            )));
+            return Err(TargetValidationError::WorkloadTimingRequiresMeasurementRunner {
+                target_id: target.id.clone(),
+            }
+            .into());
         }
     }
     let mut outputs = BTreeSet::new();
     for output in &target.required_outputs {
         if !supports(target, &output.metric, true) {
-            return Err(RegistryError::InvalidTarget(format!(
-                "{}: unsupported required output metric {:?}",
-                target.id, output.metric
-            )));
+            return Err(TargetValidationError::UnsupportedRequiredOutputMetric {
+                target_id: target.id.clone(),
+                metric: output.metric.clone(),
+            }
+            .into());
         }
         validate_id("output", &output.case)?;
         if !target
@@ -189,27 +196,29 @@ pub fn validate_target(target: &BenchmarkTarget, cases: &mut BTreeSet<String>) -
             .any(|parent| output.case == *parent || output.case.starts_with(&format!("{parent}.")))
             || !outputs.insert((&output.case, &output.metric))
         {
-            return Err(RegistryError::InvalidTarget(format!(
-                "{}: invalid required output {}",
-                target.id, output.case
-            )));
+            return Err(TargetValidationError::InvalidRequiredOutput {
+                target_id: target.id.clone(),
+                case: output.case.clone(),
+            }
+            .into());
         }
     }
     let mut declared_bounds = BTreeSet::new();
     for bound in &target.bounds {
         if bound.minimum.is_none() && bound.maximum.is_none() {
-            return Err(RegistryError::InvalidTarget(format!(
-                "{}: use required_outputs for limit-less bounds",
-                target.id
-            )));
+            return Err(TargetValidationError::LimitlessBound {
+                target_id: target.id.clone(),
+            }
+            .into());
         }
         let minimum = bound.minimum;
         let maximum = bound.maximum;
         if !supports(target, &bound.metric, true) {
-            return Err(RegistryError::InvalidTarget(format!(
-                "{}: unsupported bound metric {:?}",
-                target.id, bound.metric
-            )));
+            return Err(TargetValidationError::UnsupportedBoundMetric {
+                target_id: target.id.clone(),
+                metric: bound.metric.clone(),
+            }
+            .into());
         }
         validate_id("bound", &bound.case)?;
         if !target
@@ -224,20 +233,22 @@ pub fn validate_target(target: &BenchmarkTarget, cases: &mut BTreeSet<String>) -
                 .any(|value| !value.is_finite() || value < 0.0)
             || minimum.zip(maximum).is_some_and(|(min, max)| min > max)
         {
-            return Err(RegistryError::InvalidTarget(format!(
-                "{}: invalid metric bounds for {}",
-                target.id, bound.case
-            )));
+            return Err(TargetValidationError::InvalidMetricBounds {
+                target_id: target.id.clone(),
+                case: bound.case.clone(),
+            }
+            .into());
         }
     }
     let mut local = BTreeSet::new();
     for case in &target.cases {
         validate_id("case", case)?;
         if !local.insert(case) {
-            return Err(RegistryError::InvalidTarget(format!(
-                "benchmark target '{}' repeats case '{case}'",
-                target.id
-            )));
+            return Err(TargetValidationError::DuplicateTargetCase {
+                target_id: target.id.clone(),
+                case: case.clone(),
+            }
+            .into());
         }
         if !cases.insert(case.clone()) {
             return Err(RegistryError::DuplicateCaseOwnership { case: case.clone() });
