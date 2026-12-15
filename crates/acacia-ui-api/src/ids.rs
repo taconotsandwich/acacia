@@ -199,7 +199,7 @@ impl UiKeywordId {
         let Ok(key) = DescriptorKey::new(key) else {
             return Self::ZERO;
         };
-        match key.descriptor_id().uuid().as_fields().0 {
+        match key.descriptor_id().value().as_fields().0 {
             0 => Self::new(1),
             derived => Self::new(derived),
         }
