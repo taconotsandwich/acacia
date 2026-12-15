@@ -293,7 +293,7 @@ impl MixSource for Running {
             capture: None,
         })
         .map(|_| ())
-        .map_err(|error| LiveMixError::Scripted(error.to_string()))
+        .map_err(LiveMixError::Audio)
     }
 
     fn refusal(&self) -> Option<String> {

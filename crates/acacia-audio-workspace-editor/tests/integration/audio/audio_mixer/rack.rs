@@ -374,7 +374,7 @@ impl MixSource for Source {
             bus.effects.iter().any(|playing| playing.handle == effect)
         });
         if !known {
-            return Err(LiveMixError::Scripted("that effect handle is stale".to_string()));
+            return Err(LiveMixError::GameRefused("that effect handle is stale".to_string()));
         }
         self.0.sent.lock().unwrap().push(edit);
         Ok(())

@@ -553,6 +553,7 @@ pub enum LiveMixError {
     Live(LiveError),
     Catalog(CatalogError),
     Plan(MixerPlanError),
+    Audio(AudioError),
     Json(serde_json::Error),
     EffectInitFailed {
         kind: &'static str,
@@ -581,7 +582,12 @@ pub enum LiveMixError {
         kind: &'static str,
         name: String,
     },
-    Scripted(String),
+}
+
+impl From<AudioError> for LiveMixError {
+    fn from(error: AudioError) -> Self {
+        Self::Audio(error)
+    }
 }
 
 impl From<LiveError> for LiveMixError {
@@ -614,6 +620,7 @@ impl fmt::Display for LiveMixError {
             Self::Live(error) => write!(f, "{error}"),
             Self::Catalog(error) => write!(f, "{error}"),
             Self::Plan(error) => write!(f, "{error}"),
+            Self::Audio(error) => write!(f, "{error}"),
             Self::Json(error) => write!(f, "{error}"),
             Self::EffectInitFailed { kind, source } => write!(f, "{kind} cannot start empty: {source}"),
             Self::NoGame { detail: None } => write!(f, "No game is playing."),
@@ -628,7 +635,6 @@ impl fmt::Display for LiveMixError {
                 write!(f, "The game no longer plays the selected effect. Select again.")
             }
             Self::MissingParameter { kind, name } => write!(f, "{kind} has no parameter '{name}'."),
-            Self::Scripted(message) => write!(f, "{message}"),
         }
     }
 }
@@ -639,6 +645,7 @@ impl std::error::Error for LiveMixError {
             Self::Live(error) => Some(error),
             Self::Catalog(error) => Some(error),
             Self::Plan(error) => Some(error),
+            Self::Audio(error) => Some(error),
             Self::Json(error) => Some(error),
             Self::EffectInitFailed { source, .. } => Some(source),
             Self::InvalidVoiceNumber { source, .. } => Some(source),
@@ -649,8 +656,7 @@ impl std::error::Error for LiveMixError {
             | Self::MissingEffect { .. }
             | Self::NoEffectSelected
             | Self::StaleEffectSelection
-            | Self::MissingParameter { .. }
-            | Self::Scripted(_) => None,
+            | Self::MissingParameter { .. } => None,
         }
     }
 }

@@ -32,7 +32,7 @@ impl MixSource for NoGame {
     }
 
     fn send(&self, _edit: AudioLiveEdit) -> Result<(), LiveMixError> {
-        Err(LiveMixError::Scripted("no game".to_string()))
+        Err(LiveMixError::NoGame { detail: None })
     }
 
     fn refusal(&self) -> Option<String> {

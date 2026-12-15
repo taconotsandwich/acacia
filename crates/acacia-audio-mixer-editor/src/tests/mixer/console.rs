@@ -101,7 +101,7 @@ impl MixSource for Game {
 
     fn send(&self, edit: AudioLiveEdit) -> Result<(), LiveMixError> {
         if self.refuses.get() {
-            return Err(LiveMixError::Scripted("too many unanswered".to_string()));
+            return Err(LiveMixError::GameRefused("too many unanswered".to_string()));
         }
         let mut audio = self.audio.borrow_mut();
         let (audio, mixer) = &mut *audio;
@@ -113,8 +113,7 @@ impl MixSource for Game {
             input: None,
             processors: None,
             capture: None,
-        })
-        .map_err(|error| LiveMixError::Scripted(error.to_string()))?;
+        })?;
         self.sent.set(self.sent.get() + 1);
         Ok(())
     }
