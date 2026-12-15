@@ -64,6 +64,7 @@ readonly struct Acacia.Engine.Particles.ParticleParameters
     bool TryGetVector3(ParticleParameter parameter, out Vector3 value)
     float GetFloat(ParticleParameter parameter)
     int GetInt(ParticleParameter parameter)
+    void Clear()
     void SetBool(ParticleParameter parameter, bool value)
     void SetColor(ParticleParameter parameter, Color value)
     void SetColor(ParticleParameter parameter, Vector4 value)

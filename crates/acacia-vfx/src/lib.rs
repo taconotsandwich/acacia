@@ -61,7 +61,8 @@
 //!   [drawing](#drawing)).
 //! - `finished_action` ([`None`](ParticleFinishedAction::None)): what happens to the
 //!   node when the system finishes.
-//! - `parameters` (empty): per-instance [parameter](#parameters) overrides.
+//! - `parameter_overrides` (empty, serialized as `parameters`): per-instance
+//!   [parameter](#parameters) overrides.
 //!
 //! # Backends and dimensions
 //!
@@ -382,7 +383,9 @@ pub use emitter::control::{ParticleEmitParams, ParticleFinishedAction, ParticleS
 pub use emitter::{ParticleBackend, ParticleSystemState};
 pub use events::{CollisionConfig, CollisionMode, EventConfig, ParticleDimension};
 pub use lod::LodConfig;
-pub use parameters::{ParameterDecl, ParticleParameter, ParticleParameters};
+pub use parameters::{
+    ParameterDecl, ParticleParameter, ParticleParameterOverrides, ParticleParameters, ParticleParametersMut,
+};
 pub use plugin::{PARTICLE_SIMULATE_SET, VfxPlugin, VfxRenderPlugin};
 pub use validate::capability::{CAPABILITIES, Capability, ValidationTarget, validate_effect_for};
 pub use validate::{Diagnostic, EffectReport, Severity, validate_effect};

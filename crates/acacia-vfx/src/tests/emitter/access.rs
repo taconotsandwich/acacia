@@ -144,13 +144,13 @@ fn scaled_effect() -> ParticleEffect {
 fn a_stopped_system_reads_its_effect_parameters() {
     let effect = scaled_effect();
     let mut emitter = TestCpuSystem::from_authored(AssetRef::new(AssetId::new()), 0, 0, false);
-    assert!(!emitter.has_parameter("scale"), "not loaded yet");
-    assert_eq!(emitter.parameter("scale"), None);
+    assert!(!emitter.parameters().has("scale"), "not loaded yet");
+    assert_eq!(emitter.parameters().get("scale"), None);
     step_at(&mut emitter, &effect, 0.25, Vec3::ZERO);
     assert!(emitter.is_stopped(), "never played");
-    assert!(emitter.has_parameter("scale"));
-    assert_eq!(emitter.parameter("scale"), Some(Value::from_f32(1.0)));
-    assert_eq!(emitter.parameter("missing"), None);
+    assert!(emitter.parameters().has("scale"));
+    assert_eq!(emitter.parameters().get("scale"), Some(Value::from_f32(1.0)));
+    assert_eq!(emitter.parameters().get("missing"), None);
 }
 
 #[test]
@@ -167,8 +167,8 @@ fn a_paused_system_takes_on_a_swapped_effect() {
 
     step_at(&mut emitter, &tinted, 0.25, Vec3::ZERO);
     assert!(emitter.is_paused());
-    assert!(!emitter.has_parameter("scale"));
-    assert_eq!(emitter.parameter("tint"), Some(Value::Color(Color::WHITE)));
+    assert!(!emitter.parameters().has("scale"));
+    assert_eq!(emitter.parameters().get("tint"), Some(Value::Color(Color::WHITE)));
     assert_eq!(
         emitter.particle_count(),
         0,
@@ -180,31 +180,45 @@ fn a_paused_system_takes_on_a_swapped_effect() {
 fn a_parameter_override_drives_the_bound_value() {
     let effect = scaled_effect();
     let mut emitter = emitter();
-    emitter.set_parameter("scale", Value::from_f32(3.0));
+    emitter.parameters_mut().set("scale", Value::from_f32(3.0));
     step_at(&mut emitter, &effect, 0.25, Vec3::ZERO);
-    assert_eq!(emitter.parameter("scale"), Some(Value::from_f32(3.0)));
+    assert_eq!(emitter.parameters().get("scale"), Some(Value::from_f32(3.0)));
     assert!(read(&emitter).iter().all(|particle| particle.size == 3.0));
 
     // A mistyped override is ignored: the default applies.
-    emitter.set_parameter("scale", Value::Int(5));
-    assert_eq!(emitter.parameter("scale"), Some(Value::from_f32(1.0)));
+    emitter.parameters_mut().set("scale", Value::Int(5));
+    assert_eq!(emitter.parameters().get("scale"), Some(Value::from_f32(1.0)));
 
-    assert!(emitter.reset_parameter("scale"));
-    assert!(!emitter.reset_parameter("scale"));
-    assert!(emitter.parameters.is_empty());
+    assert!(emitter.parameters_mut().reset("scale"));
+    assert!(!emitter.parameters_mut().reset("scale"));
+    assert!(emitter.parameter_overrides.is_empty());
+
+    emitter.parameters_mut().set("scale", Value::from_f32(4.0));
+    emitter.parameters_mut().set("extra", Value::Bool(true));
+    assert_eq!(emitter.parameters_mut().get("scale"), Some(Value::from_f32(4.0)));
+    assert!(emitter.parameters_mut().has("scale"));
+    emitter.parameters_mut().clear();
+    assert!(emitter.parameter_overrides.is_empty());
+    assert_eq!(emitter.parameters().get("scale"), Some(Value::from_f32(1.0)));
 }
 
 #[test]
 fn parameter_overrides_round_trip_through_serde() {
     let mut emitter = emitter();
-    emitter.set_parameter("scale", Value::from_f32(2.5));
-    emitter.set_parameter("tint", Value::Color(Color::new(1.0, 0.5, 0.0, 1.0)));
-    emitter.set_parameter("on", Value::Bool(true));
-    emitter.set_parameter("count", Value::Int(-3));
+    emitter.parameters_mut().set("scale", Value::from_f32(2.5));
+    emitter
+        .parameters_mut()
+        .set("tint", Value::Color(Color::new(1.0, 0.5, 0.0, 1.0)));
+    emitter.parameters_mut().set("on", Value::Bool(true));
+    emitter.parameters_mut().set("count", Value::Int(-3));
     let value = acacia_binary::to_value(&emitter).expect("serializes");
     let back: TestCpuSystem = acacia_binary::from_value(value).expect("deserializes");
-    assert_eq!(back.parameters, emitter.parameters);
-    let kinds: Vec<ValueShape> = back.parameters.iter().map(|(_, value)| value.shape()).collect();
+    assert_eq!(back.parameter_overrides, emitter.parameter_overrides);
+    let kinds: Vec<ValueShape> = back
+        .parameter_overrides
+        .iter()
+        .map(|(_, value)| value.shape())
+        .collect();
     assert_eq!(
         kinds,
         [ValueShape::Float, ValueShape::Color, ValueShape::Bool, ValueShape::Int]

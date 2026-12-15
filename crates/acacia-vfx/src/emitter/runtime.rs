@@ -11,7 +11,7 @@ use crate::events::kit::ParticleEvents;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::gpu::AliveSample;
 use crate::gpu::{GpuChildStep, GpuFramePlan, GpuRunner};
-use crate::parameters::ParticleParameters;
+use crate::parameters::ParticleParameterOverrides;
 use crate::random::fold_seed;
 use crate::simulate::core::{StepInputs, drive_emitter, sanitize_dt, simulate_emitter};
 use crate::space::{EmitterTransform, SimVec};
@@ -61,7 +61,7 @@ pub struct AuthoredParticleSystem {
     #[serde(default)]
     pub finished_action: ParticleFinishedAction,
     #[serde(default)]
-    pub parameters: ParticleParameters,
+    pub parameters: ParticleParameterOverrides,
     #[serde(default = "default_clock")]
     pub clock: acacia_core::ClockId,
 }
@@ -115,11 +115,16 @@ pub trait ParticleSystemComponent: acacia_ecs::Component + acacia_ecs::Enableabl
         }
     }
     fn apply_authored_fields(&mut self, _fields: ParticleSystemAuthored) {}
-    fn parameters(&self) -> &ParticleParameters;
-    fn parameters_mut(&mut self) -> &mut ParticleParameters;
+    fn parameter_overrides(&self) -> &ParticleParameterOverrides;
+    fn parameter_overrides_mut(&mut self) -> &mut ParticleParameterOverrides;
     fn core(&self) -> &EmitterCore<Self::Vec, Self::Events>;
     /// The parameter overrides and the runtime state, borrowed together.
-    fn parts_mut(&mut self) -> (&ParticleParameters, &mut EmitterCore<Self::Vec, Self::Events>);
+    fn parts_mut(
+        &mut self,
+    ) -> (
+        &mut ParticleParameterOverrides,
+        &mut EmitterCore<Self::Vec, Self::Events>,
+    );
 
     fn core_mut(&mut self) -> &mut EmitterCore<Self::Vec, Self::Events> {
         self.parts_mut().1

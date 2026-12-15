@@ -277,7 +277,7 @@ pub unsafe fn particle_system_set_parameter<Cpu: ParticleSystemComponent, Gpu: P
         Err(status) => return status,
     };
     dispatch_system!(meta, write_component_or_report, Cpu, Gpu, entity, backend, |system| {
-        system::set_parameter(system, name, value);
+        system::parameters_mut(system).set(name, value);
         StatusCode::Ok
     })
 }
@@ -302,7 +302,7 @@ pub unsafe fn particle_system_get_parameter<Cpu: ParticleSystemComponent, Gpu: P
         Err(err) => return report("name", err),
     };
     dispatch_system!(meta, read_component_or_report, Cpu, Gpu, entity, backend, |system| {
-        match system::parameter(system, name) {
+        match system::parameters(system).get(name) {
             Some(value) => match encode_parameter(value) {
                 Some(value) => {
                     out.write(value);
@@ -338,7 +338,7 @@ pub unsafe fn particle_system_has_parameter<Cpu: ParticleSystemComponent, Gpu: P
         Err(err) => return report("name", err),
     };
     dispatch_system!(meta, read_component_or_report, Cpu, Gpu, entity, backend, |system| {
-        out_has.write(FfiBool::from(system::has_parameter(system, name)));
+        out_has.write(FfiBool::from(system::parameters(system).has(name)));
         StatusCode::Ok
     })
 }
@@ -363,7 +363,18 @@ pub unsafe fn particle_system_reset_parameter<Cpu: ParticleSystemComponent, Gpu:
         Err(err) => return report("name", err),
     };
     dispatch_system!(meta, write_component_or_report, Cpu, Gpu, entity, backend, |system| {
-        out_removed.write(FfiBool::from(system::reset_parameter(system, name)));
+        out_removed.write(FfiBool::from(system::parameters_mut(system).reset(name)));
+        StatusCode::Ok
+    })
+}
+
+pub fn particle_system_clear_parameters<Cpu: ParticleSystemComponent, Gpu: ParticleSystemComponent>(
+    meta: &ParticleSystemMeta,
+    entity: FfiEntity,
+    backend: u8,
+) -> StatusCode {
+    dispatch_system!(meta, write_component_or_report, Cpu, Gpu, entity, backend, |system| {
+        system::parameters_mut(system).clear();
         StatusCode::Ok
     })
 }

@@ -5,6 +5,7 @@ expression: render(&model)
 # Functions
 
 fn acacia_particle_system2d_clear(entity: Entity, backend: u8) -> StatusCode  [CommandWrite]
+fn acacia_particle_system2d_clear_parameters(entity: Entity, backend: u8) -> StatusCode  [CommandWrite]
 fn acacia_particle_system2d_emit(entity: Entity, backend: u8, count: u32) -> StatusCode  [CommandWrite]
 fn acacia_particle_system2d_emit_with(entity: Entity, backend: u8, count: u32, params: *const ParticleEmitParams) -> StatusCode  [CommandWrite]
 fn acacia_particle_system2d_get(entity: Entity, backend: u8, out: *mut ParticleSystem) -> StatusCode  [SnapshotRead]
@@ -22,6 +23,7 @@ fn acacia_particle_system2d_set_particles(entity: Entity, backend: u8, particles
 fn acacia_particle_system2d_simulate(entity: Entity, backend: u8, seconds: f32, restart: bool) -> StatusCode  [CommandWrite]
 fn acacia_particle_system2d_stop(entity: Entity, backend: u8, behavior: u8) -> StatusCode  [CommandWrite]
 fn acacia_particle_system3d_clear(entity: Entity, backend: u8) -> StatusCode  [CommandWrite]
+fn acacia_particle_system3d_clear_parameters(entity: Entity, backend: u8) -> StatusCode  [CommandWrite]
 fn acacia_particle_system3d_emit(entity: Entity, backend: u8, count: u32) -> StatusCode  [CommandWrite]
 fn acacia_particle_system3d_emit_with(entity: Entity, backend: u8, count: u32, params: *const ParticleEmitParams) -> StatusCode  [CommandWrite]
 fn acacia_particle_system3d_get(entity: Entity, backend: u8, out: *mut ParticleSystem) -> StatusCode  [SnapshotRead]

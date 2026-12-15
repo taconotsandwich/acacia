@@ -7,8 +7,8 @@ use acacia_vfx::unstable::component_kit::{
     EmitterCore, ParticleSystemComponent, ParticleSystemDescriptor, register_particle_system_descriptor,
 };
 use acacia_vfx::{
-    Particle, ParticleBackend, ParticleEffect, ParticleEmitParams, ParticleFinishedAction, ParticleParameters,
-    ParticleSeedMode, ParticleStopBehavior, ParticleSystemState,
+    Particle, ParticleBackend, ParticleEffect, ParticleEmitParams, ParticleFinishedAction, ParticleParameterOverrides,
+    ParticleParameters, ParticleParametersMut, ParticleSeedMode, ParticleStopBehavior, ParticleSystemState,
 };
 
 use crate::events::ParticleEvents3D;

@@ -4452,6 +4452,7 @@ acacia_status_code acacia_particle_system2d_set_parameter(acacia_entity entity, 
 acacia_status_code acacia_particle_system2d_get_parameter(acacia_entity entity, uint8_t backend, const uint8_t* name, int32_t len, acacia_particle_parameter_value* out);
 acacia_status_code acacia_particle_system2d_has_parameter(acacia_entity entity, uint8_t backend, const uint8_t* name, int32_t len, uint8_t* out_has);
 acacia_status_code acacia_particle_system2d_reset_parameter(acacia_entity entity, uint8_t backend, const uint8_t* name, int32_t len, uint8_t* out_removed);
+acacia_status_code acacia_particle_system2d_clear_parameters(acacia_entity entity, uint8_t backend);
 acacia_status_code acacia_particle_system2d_get_particles(acacia_entity entity, uint8_t backend, acacia_particle* out_particles, int32_t capacity, int32_t* out_count);
 acacia_status_code acacia_particle_system2d_set_particles(acacia_entity entity, uint8_t backend, const acacia_particle* particles, int32_t count, int32_t* out_written);
 acacia_status_code acacia_particle_system3d_get(acacia_entity entity, uint8_t backend, acacia_particle_system* out);
@@ -4469,6 +4470,7 @@ acacia_status_code acacia_particle_system3d_set_parameter(acacia_entity entity, 
 acacia_status_code acacia_particle_system3d_get_parameter(acacia_entity entity, uint8_t backend, const uint8_t* name, int32_t len, acacia_particle_parameter_value* out);
 acacia_status_code acacia_particle_system3d_has_parameter(acacia_entity entity, uint8_t backend, const uint8_t* name, int32_t len, uint8_t* out_has);
 acacia_status_code acacia_particle_system3d_reset_parameter(acacia_entity entity, uint8_t backend, const uint8_t* name, int32_t len, uint8_t* out_removed);
+acacia_status_code acacia_particle_system3d_clear_parameters(acacia_entity entity, uint8_t backend);
 acacia_status_code acacia_particle_system3d_get_particles(acacia_entity entity, uint8_t backend, acacia_particle* out_particles, int32_t capacity, int32_t* out_count);
 acacia_status_code acacia_particle_system3d_set_particles(acacia_entity entity, uint8_t backend, const acacia_particle* particles, int32_t count, int32_t* out_written);
 acacia_status_code acacia_options_load(uint64_t type_id, uint8_t* out_buf, uint32_t buf_len, uint32_t* out_written);

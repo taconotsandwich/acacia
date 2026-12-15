@@ -6,9 +6,8 @@
 use crate::compiled::CompiledEffect;
 use crate::effect::ParticleEffect;
 use crate::events::kit::ParticleEvents;
-use acacia_value::Value;
 
-use crate::parameters::{ParticleParameter, is_valid_parameter_value};
+use crate::parameters::{ParticleParameters, ParticleParametersMut};
 use crate::random::fold_seed;
 use crate::simulate::core::StepInputs;
 use crate::space::{EmitterTransform, SimVec};
@@ -100,33 +99,25 @@ pub fn playback_time<C: ParticleSystemComponent>(system: &C) -> f32 {
     system.core().playback.time
 }
 
-pub fn set_parameter<C: ParticleSystemComponent>(system: &mut C, name: &str, value: Value) {
-    system.parameters_mut().set(name, value);
-    system.core_mut().override_warned = false;
-}
-
-pub fn parameter<C: ParticleSystemComponent>(system: &C, name: &str) -> Option<Value> {
+pub fn parameters<C: ParticleSystemComponent>(system: &C) -> ParticleParameters<'_> {
     let core = system.core();
-    if core.resolved_effect != Some(system.effect_ref().id()) {
-        return None;
-    }
-    let decl = core.declared.iter().find(|decl| decl.name == name)?;
-    Some(
-        system
-            .parameters()
-            .get(decl.id())
-            .filter(|value| value.shape() == decl.shape() && is_valid_parameter_value(value))
-            .unwrap_or_else(|| decl.default.clone()),
-    )
+    let declared = if core.resolved_effect == Some(system.effect_ref().id()) {
+        core.declared.as_ref()
+    } else {
+        &[]
+    };
+    ParticleParameters::new(system.parameter_overrides(), declared)
 }
 
-pub fn has_parameter<C: ParticleSystemComponent>(system: &C, name: &str) -> bool {
-    let core = system.core();
-    core.resolved_effect == Some(system.effect_ref().id()) && core.declared.iter().any(|decl| decl.name == name)
-}
-
-pub fn reset_parameter<C: ParticleSystemComponent>(system: &mut C, name: &str) -> bool {
-    system.parameters_mut().remove(ParticleParameter::from_name(name))
+pub fn parameters_mut<C: ParticleSystemComponent>(system: &mut C) -> ParticleParametersMut<'_> {
+    let effect_id = system.effect_ref().id();
+    let (overrides, core) = system.parts_mut();
+    let declared = if core.resolved_effect == Some(effect_id) {
+        core.declared.as_ref()
+    } else {
+        &[]
+    };
+    ParticleParametersMut::new(overrides, declared, &mut core.override_warned)
 }
 
 pub fn simulate_step<C: ParticleSystemComponent>(

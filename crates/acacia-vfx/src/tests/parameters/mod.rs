@@ -93,7 +93,7 @@ fn overrides_win_over_defaults_when_their_type_matches() {
         ParameterDecl::new("a", Value::from_f32(1.0)),
         ParameterDecl::new("b", Value::Vec2(Vec2::ONE)),
     ];
-    let mut overrides = ParticleParameters::new();
+    let mut overrides = ParticleParameterOverrides::new();
     overrides.set("b", Value::Vec2(Vec2::new(4.0, 5.0)));
     let mut values = Vec::new();
     let issues = resolve_parameters(&decls, &overrides, &mut values);
@@ -107,7 +107,7 @@ fn overrides_win_over_defaults_when_their_type_matches() {
 #[test]
 fn invalid_overrides_fall_back_to_the_default_and_are_reported() {
     let decls = vec![ParameterDecl::new("a", Value::from_f32(1.0))];
-    let mut overrides = ParticleParameters::new();
+    let mut overrides = ParticleParameterOverrides::new();
     overrides.set("a", Value::Bool(true));
     overrides.set("ghost", Value::from_f32(9.0));
     let mut values = Vec::new();
@@ -128,7 +128,7 @@ fn invalid_overrides_fall_back_to_the_default_and_are_reported() {
 
 #[test]
 fn overrides_can_be_replaced_and_removed() {
-    let mut overrides = ParticleParameters::new();
+    let mut overrides = ParticleParameterOverrides::new();
     let id = ParticleParameter::from_name("a");
     overrides.set("a", Value::from_f32(1.0));
     overrides.set("a", Value::from_f32(2.0));

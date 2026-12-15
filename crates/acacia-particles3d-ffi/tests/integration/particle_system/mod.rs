@@ -41,6 +41,7 @@ const SUITE: ParticleSystemTestSuite = ParticleSystemTestSuite {
     get_parameter: acacia_particle_system3d_get_parameter,
     has_parameter: acacia_particle_system3d_has_parameter,
     reset_parameter: acacia_particle_system3d_reset_parameter,
+    clear_parameters: acacia_particle_system3d_clear_parameters,
     get_particles: acacia_particle_system3d_get_particles,
     set_particles: acacia_particle_system3d_set_particles,
 };

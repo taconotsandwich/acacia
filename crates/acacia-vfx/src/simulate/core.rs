@@ -12,7 +12,7 @@ use crate::events::CollisionProvider;
 use crate::events::kit::ParticleEvents;
 use crate::lod::lod_spawn_scale;
 use crate::mesh_source::SurfaceSamples;
-use crate::parameters::ParticleParameters;
+use crate::parameters::ParticleParameterOverrides;
 use crate::random::{ParticleRandom, channel, fold_seed, particle_seed};
 use crate::space::{EmitterTransform, SimFrame, SimVec};
 use crate::sub_emitter::TriggerPoint;
@@ -195,7 +195,7 @@ pub(crate) fn simulate_emitter<V: SimVec, E: ParticleEvents>(
     core: &mut EmitterCore<V, E>,
     effect: &CompiledEffect,
     inputs: StepInputs<'_, V>,
-    overrides: &ParticleParameters,
+    overrides: &ParticleParameterOverrides,
     dt: f32,
 ) {
     drive_emitter(core, effect, inputs, overrides, dt, &mut CpuRunner);
@@ -208,7 +208,7 @@ pub(crate) fn drive_emitter<V: SimVec, E: ParticleEvents, R: StepRunner<V, E>>(
     core: &mut EmitterCore<V, E>,
     effect: &CompiledEffect,
     mut inputs: StepInputs<'_, V>,
-    overrides: &ParticleParameters,
+    overrides: &ParticleParameterOverrides,
     dt: f32,
     runner: &mut R,
 ) {

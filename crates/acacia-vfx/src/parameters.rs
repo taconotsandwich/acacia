@@ -147,7 +147,7 @@ impl ParameterDecl {
 /// parameters = [{ name = "intensity", value = { float = 2.0 } }]
 /// ```
 #[derive(Debug, Clone, Default, PartialEq)]
-pub struct ParticleParameters {
+pub struct ParticleParameterOverrides {
     entries: Vec<(ParticleParameter, String, Value)>,
 }
 
@@ -159,7 +159,7 @@ struct OverrideEntry {
     value: Value,
 }
 
-impl Serialize for ParticleParameters {
+impl Serialize for ParticleParameterOverrides {
     fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         use serde::ser::SerializeSeq;
         let mut seq = serializer.serialize_seq(Some(self.entries.len()))?;
@@ -173,7 +173,7 @@ impl Serialize for ParticleParameters {
     }
 }
 
-impl<'de> Deserialize<'de> for ParticleParameters {
+impl<'de> Deserialize<'de> for ParticleParameterOverrides {
     fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         use serde::de::Error;
         let mut overrides = Self::new();
@@ -190,7 +190,7 @@ impl<'de> Deserialize<'de> for ParticleParameters {
     }
 }
 
-impl ParticleParameters {
+impl ParticleParameterOverrides {
     /// No overrides.
     pub const fn new() -> Self {
         Self { entries: Vec::new() }
@@ -236,6 +236,104 @@ impl ParticleParameters {
     }
 }
 
+/// Read-only view of the named parameters a particle system runs with: the
+/// values its [`ParticleEffect`](crate::ParticleEffect) declares, overridden
+/// per instance.
+#[derive(Debug, Clone, Copy)]
+pub struct ParticleParameters<'a> {
+    overrides: &'a ParticleParameterOverrides,
+    declared: &'a [ParameterDecl],
+}
+
+impl<'a> ParticleParameters<'a> {
+    pub(crate) const fn new(overrides: &'a ParticleParameterOverrides, declared: &'a [ParameterDecl]) -> Self {
+        Self { overrides, declared }
+    }
+
+    /// Whether the effect declares parameter `name`. `false` until the effect
+    /// has loaded.
+    pub fn has(&self, name: &str) -> bool {
+        self.declared.iter().any(|decl| decl.name == name)
+    }
+
+    /// The value parameter `name` runs with: this instance's override when it
+    /// applies, else the effect's default. `None` when the effect does not
+    /// declare `name`, or has not loaded yet.
+    pub fn get(&self, name: &str) -> Option<Value> {
+        let decl = self.declared.iter().find(|decl| decl.name == name)?;
+        Some(
+            self.overrides
+                .get(decl.id())
+                .filter(|value| value.shape() == decl.shape() && is_valid_parameter_value(value))
+                .unwrap_or_else(|| decl.default.clone()),
+        )
+    }
+}
+
+/// Mutable view of the named parameters a particle system runs with: the
+/// values its [`ParticleEffect`](crate::ParticleEffect) declares, overridden
+/// per instance.
+#[derive(Debug)]
+pub struct ParticleParametersMut<'a> {
+    overrides: &'a mut ParticleParameterOverrides,
+    declared: &'a [ParameterDecl],
+    override_warned: &'a mut bool,
+}
+
+impl<'a> ParticleParametersMut<'a> {
+    pub(crate) fn new(
+        overrides: &'a mut ParticleParameterOverrides,
+        declared: &'a [ParameterDecl],
+        override_warned: &'a mut bool,
+    ) -> Self {
+        Self {
+            overrides,
+            declared,
+            override_warned,
+        }
+    }
+
+    /// Whether the effect declares parameter `name`. `false` until the effect
+    /// has loaded.
+    pub fn has(&self, name: &str) -> bool {
+        self.declared.iter().any(|decl| decl.name == name)
+    }
+
+    /// The value parameter `name` runs with: this instance's override when it
+    /// applies, else the effect's default. `None` when the effect does not
+    /// declare `name`, or has not loaded yet.
+    pub fn get(&self, name: &str) -> Option<Value> {
+        let decl = self.declared.iter().find(|decl| decl.name == name)?;
+        Some(
+            self.overrides
+                .get(decl.id())
+                .filter(|value| value.shape() == decl.shape() && is_valid_parameter_value(value))
+                .unwrap_or_else(|| decl.default.clone()),
+        )
+    }
+
+    /// Override the effect parameter `name` for this instance. The value must
+    /// have the declared type; an override the effect does not declare with
+    /// that type is ignored with a warning.
+    pub fn set(&mut self, name: &str, value: Value) {
+        self.overrides.set(name, value);
+        *self.override_warned = false;
+    }
+
+    /// Drop this instance's override of `name`, so the effect's default
+    /// applies again. Returns whether there was one.
+    pub fn reset(&mut self, name: &str) -> bool {
+        self.overrides.remove(ParticleParameter::from_name(name))
+    }
+
+    /// Drop every override on this instance, so every parameter reads its
+    /// effect default again.
+    pub fn clear(&mut self) {
+        self.overrides.clear();
+        *self.override_warned = false;
+    }
+}
+
 /// Why an instance override was not applied.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum OverrideIssue {
@@ -256,7 +354,7 @@ pub(crate) enum OverrideIssue {
 /// the values and every override that was ignored.
 pub(crate) fn resolve_parameters(
     decls: &[ParameterDecl],
-    overrides: &ParticleParameters,
+    overrides: &ParticleParameterOverrides,
     out: &mut Vec<Vec4>,
 ) -> Vec<OverrideIssue> {
     out.clear();

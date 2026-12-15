@@ -5,8 +5,8 @@ use glam::{Quat, Vec3};
 
 use crate::unstable::component_kit::{EmitterCore, ParticleSystemComponent};
 use crate::{
-    Particle, ParticleBackend, ParticleEffect, ParticleEmitParams, ParticleFinishedAction, ParticleParameters,
-    ParticleSeedMode, ParticleStopBehavior, ParticleSystemState,
+    Particle, ParticleBackend, ParticleEffect, ParticleEmitParams, ParticleFinishedAction, ParticleParameterOverrides,
+    ParticleParameters, ParticleParametersMut, ParticleSeedMode, ParticleStopBehavior, ParticleSystemState,
 };
 
 crate::define_particle_system! {
@@ -69,7 +69,7 @@ macro_rules! planar_fixture {
             pub(crate) max_particles: u32,
             pub(crate) sorting_order: i32,
             clock: acacia_core::ClockId,
-            parameters: ParticleParameters,
+            parameter_overrides: ParticleParameterOverrides,
             core: EmitterCore<glam::Vec2, TestEvents>,
         }
 
@@ -81,7 +81,7 @@ macro_rules! planar_fixture {
                     max_particles: 0,
                     sorting_order: 0,
                     clock: acacia_core::ClockId::GAME,
-                    parameters: ParticleParameters::default(),
+                    parameter_overrides: ParticleParameterOverrides::default(),
                     core: EmitterCore::default(),
                 }
             }
@@ -119,17 +119,22 @@ macro_rules! planar_fixture {
             fn finished_action(&self) -> ParticleFinishedAction {
                 ParticleFinishedAction::None
             }
-            fn parameters(&self) -> &ParticleParameters {
-                &self.parameters
+            fn parameter_overrides(&self) -> &ParticleParameterOverrides {
+                &self.parameter_overrides
             }
-            fn parameters_mut(&mut self) -> &mut ParticleParameters {
-                &mut self.parameters
+            fn parameter_overrides_mut(&mut self) -> &mut ParticleParameterOverrides {
+                &mut self.parameter_overrides
             }
             fn core(&self) -> &EmitterCore<Self::Vec, Self::Events> {
                 &self.core
             }
-            fn parts_mut(&mut self) -> (&ParticleParameters, &mut EmitterCore<Self::Vec, Self::Events>) {
-                (&self.parameters, &mut self.core)
+            fn parts_mut(
+                &mut self,
+            ) -> (
+                &mut ParticleParameterOverrides,
+                &mut EmitterCore<Self::Vec, Self::Events>,
+            ) {
+                (&mut self.parameter_overrides, &mut self.core)
             }
         }
 

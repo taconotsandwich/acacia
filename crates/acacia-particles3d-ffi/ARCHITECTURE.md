@@ -20,12 +20,12 @@ Package: `acacia-particles3d`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `particle_system` | The seventeen exports and their `META` |
+| `particle_system` | The eighteen exports and their `META` |
 | `component_probe` | `exists`: component kinds `31` (CPU) and `66` (GPU) |
 
 ## Key types
 
-- `DOMAIN_FFI_EXPORTS`: the `particles3d` table, seventeen exports.
+- `DOMAIN_FFI_EXPORTS`: the `particles3d` table, eighteen exports.
 
 ## Invariants and decisions
 

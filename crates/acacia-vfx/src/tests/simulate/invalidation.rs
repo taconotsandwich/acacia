@@ -21,7 +21,8 @@ macro_rules! unresolved_transition {
             world
                 .get_component_mut::<$cpu>(cpu)
                 .unwrap()
-                .set_parameter("scale", Value::from_f32(3.0));
+                .parameters_mut()
+                .set("scale", Value::from_f32(3.0));
             let update = |world: &mut World| {
                 let mut cpu = $simulate::<$cpu>.into_system();
                 cpu.initialize(world);
@@ -33,19 +34,29 @@ macro_rules! unresolved_transition {
             let particles = [crate::Particle::new(<$vec>::ZERO, <$vec>::ZERO, 10.0); 6];
             for unavailable in [AssetId::NIL, AssetId::new()] {
                 update(&mut world);
-                assert!(world.get_component::<$gpu>(gpu).unwrap().has_parameter("scale"));
+                assert!(
+                    world
+                        .get_component::<$gpu>(gpu)
+                        .unwrap()
+                        .parameters()
+                        .has("scale")
+                );
                 {
                     let emitter = world.get_component_mut::<$cpu>(cpu).unwrap();
                     assert_eq!(emitter.set_particles(&particles), 4);
                     emitter.effect = AssetRef::new(unavailable);
-                    assert_eq!(emitter.parameter("scale"), None, "changed reference is immediate");
+                    assert_eq!(
+                        emitter.parameters().get("scale"),
+                        None,
+                        "changed reference is immediate"
+                    );
                     assert_eq!(emitter.set_particles(&particles), 0);
                 }
                 world.get_component_mut::<$gpu>(gpu).unwrap().effect = AssetRef::new(unavailable);
                 update(&mut world);
                 {
                     let emitter = world.get_component_mut::<$cpu>(cpu).unwrap();
-                    assert!(!emitter.has_parameter("scale"));
+                    assert!(!emitter.parameters().has("scale"));
                     assert!(emitter.core().declared.is_empty());
                     assert_eq!(emitter.core().effect_max, None);
                     emitter.max_particles = 20;
@@ -59,13 +70,17 @@ macro_rules! unresolved_transition {
                 }
                 {
                     let emitter = world.get_component_mut::<$gpu>(gpu).unwrap();
-                    assert_eq!(emitter.parameter("scale"), None);
-                    assert!(!emitter.has_parameter("scale"));
+                    assert_eq!(emitter.parameters().get("scale"), None);
+                    assert!(!emitter.parameters().has("scale"));
                     emitter.effect = AssetRef::new(id);
                 }
                 update(&mut world);
                 assert_eq!(
-                    world.get_component::<$cpu>(cpu).unwrap().parameter("scale"),
+                    world
+                        .get_component::<$cpu>(cpu)
+                        .unwrap()
+                        .parameters()
+                        .get("scale"),
                     Some(Value::from_f32(3.0)),
                     "authored override survives"
                 );
@@ -85,17 +100,17 @@ macro_rules! unresolved_transition {
             {
                 let emitter = world.get_component_mut::<$cpu>(cpu).unwrap();
                 assert_eq!(emitter.set_particles(&particles), 2);
-                assert!(!emitter.has_parameter("scale"));
-                assert_eq!(emitter.parameter("next"), Some(Value::from_f32(5.0)));
+                assert!(!emitter.parameters().has("scale"));
+                assert_eq!(emitter.parameters().get("next"), Some(Value::from_f32(5.0)));
             }
             assert_eq!(
-                world.get_component::<$gpu>(gpu).unwrap().parameter("next"),
+                world.get_component::<$gpu>(gpu).unwrap().parameters().get("next"),
                 Some(Value::from_f32(5.0))
             );
             world.remove_resource::<AssetServer>();
             update(&mut world);
-            assert!(!world.get_component::<$cpu>(cpu).unwrap().has_parameter("next"));
-            assert!(!world.get_component::<$gpu>(gpu).unwrap().has_parameter("next"));
+            assert!(!world.get_component::<$cpu>(cpu).unwrap().parameters().has("next"));
+            assert!(!world.get_component::<$gpu>(gpu).unwrap().parameters().has("next"));
         }
     };
 }
