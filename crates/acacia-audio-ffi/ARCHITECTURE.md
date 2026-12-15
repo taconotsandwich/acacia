@@ -134,11 +134,13 @@ or `invalid`, which set the last error and return the status.
   an exported item is missing from the table. The inspection registry
   and its 16-result bound are one per process, so every test that
   retains inspection results holds `support::hold_inspection_registry`.
+- `tests/managed_audio_processors.rs`, `benches/audio_processors.rs` and
+  `examples/managed_audio.rs` host CoreCLR via `acacia-script-cs::test_harness`.
 - Steps: `breadth.acacia-audio-ffi.full`,
   `breadth.acacia-audio-ffi.convolution`,
-  `breadth.acacia-audio-ffi.surface`, `quality.audio-parameters`,
-  `isolation.audio-ffi-lint`, `fast.bindgen-consistency`; the managed
-  side runs `breadth.acacia-script-cs.audio-processors`.
+  `breadth.acacia-audio-ffi.surface`, `breadth.acacia-audio-ffi.managed-processors`,
+  `quality.audio-parameters`, `isolation.audio-ffi-lint`,
+  `fast.bindgen-consistency`.
 
 ## Entry points
 

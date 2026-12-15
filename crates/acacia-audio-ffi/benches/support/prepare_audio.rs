@@ -1,4 +1,5 @@
 use acacia_script_cs::hosting::{abi::ManagedHostKind, bridge::CoreClrHost, runtime::CoreClrRuntime};
+use acacia_scripting_build::script_test_assembly::build_script_test_assembly;
 use sha2::{Digest, Sha256};
 use std::{
     collections::BTreeMap,
@@ -11,18 +12,11 @@ pub(super) fn prepare(root: &Path, destination: &Path, concurrent_gc: bool) {
         std::env::var_os("ACACIA_BENCH_RUN").is_none(),
         "managed assemblies must be built before benchmark execution"
     );
-    let project = root.join("crates/acacia-script-cs/tests/fixtures/ScriptTestAssembly");
+    let staged = build_script_test_assembly(root).expect("build the managed processor fixture");
     let sdk =
         acacia_scripting_build::ensure_pinned_dotnet_sdk(&Default::default()).expect("prepare the pinned .NET SDK");
-    let status = sdk
-        .command_in(&project)
-        .args(["build", "-c", "Release", "-p:AcaciaEditor=true"])
-        .status()
-        .expect("build the managed processor fixture");
-    assert!(status.success(), "managed processor fixture build failed");
-    let source = root.join("target/dotnet/bin/ScriptTestAssembly/Release/net10.0");
     let managed = destination.join("managed");
-    copy_tree(&source, &managed);
+    copy_tree(&staged.output_dir, &managed);
     let config = managed.join("ScriptTestAssembly.runtimeconfig.json");
     let mut json: serde_json::Value =
         serde_json::from_slice(&fs::read(&config).expect("read prepared runtime config")).unwrap();

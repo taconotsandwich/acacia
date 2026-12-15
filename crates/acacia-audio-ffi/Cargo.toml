@@ -65,7 +65,7 @@ wasm-bindgen-futures.workspace = true
 web-sys = { workspace = true, features = ["Window"] }
 
 [dev-dependencies]
-acacia-audio = { path = "../acacia-audio", features = ["authoring"] }
+acacia-audio = { path = "../acacia-audio", features = ["authoring", "script-bridge", "test-support"] }
 acacia-benchmark-support = { path = "../acacia-benchmark-support" }
 acacia-audio-device = { path = "../acacia-audio-device", features = ["script-bridge", "test-support"] }
 acacia-audio-event = { path = "../acacia-audio-event", features = ["script-bridge", "test-support"] }
@@ -83,9 +83,29 @@ toml = { workspace = true, features = ["parse"] }
 [target.'cfg(any(target_os = "linux", target_os = "windows", target_os = "macos", target_os = "ios"))'.dev-dependencies]
 midir = { workspace = true }
 
+[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
+acacia-script-cs = { path = "../acacia-script-cs", features = ["test-harness"] }
+acacia-scripting-build = { path = "../acacia-scripting-build" }
+criterion.workspace = true
+sha2.workspace = true
+
 [[test]]
 name = "integration"
 required-features = ["dimension-2d", "dimension-3d"]
+
+[[test]]
+name = "managed_audio_processors"
+required-features = ["dimension-3d"]
+
+[[bench]]
+name = "audio_processors"
+harness = false
+required-features = ["dimension-3d"]
+
+[[example]]
+name = "managed-audio"
+path = "examples/managed_audio.rs"
+required-features = ["dimension-3d"]
 
 [lints]
 workspace = true

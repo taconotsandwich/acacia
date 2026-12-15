@@ -145,10 +145,6 @@ mod terrain;
 #[path = "script_lifecycle/teleport.rs"]
 mod teleport;
 
-#[cfg(all(feature = "acacia-audio", feature = "test-support"))]
-#[path = "script_lifecycle/audio_processors.rs"]
-mod audio_processors;
-
 #[test]
 fn missing_bootstrap_export_initialize_project_assembly_leaves_world_invariant() {
     use acacia_script_cs::ffi::world_ptr::enter_world;
