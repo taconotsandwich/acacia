@@ -92,6 +92,7 @@ fn managed_authored_fields_match_native_storage_and_reject_invalid_boundaries() 
     let mut app = acacia_app::App::new();
     app.add_plugins(acacia_app::MinimalPlugins);
     app.add_plugin(acacia_node::NodePlugin);
+    crate::package_ffi::register();
     app.add_plugin(acacia_script_cs::ScriptingPlugin);
     crate::install_pending_script_attach_pass(&mut app);
 

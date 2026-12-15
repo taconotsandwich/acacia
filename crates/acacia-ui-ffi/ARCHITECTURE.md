@@ -42,7 +42,7 @@ The managed listener host dispatches through the scripting command window.
 - `acacia-ui-mount`, `acacia-ui-script`, `acacia-ui-api`,
   `acacia-ui-core`, `acacia-ffi-abi`, `acacia-scripting-core`,
   `acacia-scripting-ffi`. `test-fixtures` adds `acacia-ui-compiler`.
-  Dependent: `acacia-script-cs`.
+  Dependent: `acacia-runtime`.
 
 ## Testing
 
@@ -56,6 +56,6 @@ The managed listener host dispatches through the scripting command window.
 - The C exports, kept linked by `acacia-runtime` through
   `bindings/output/ffi_retain.rs` under its `acacia-ui` feature.
 - `register` installs the `UiCanvas` and `TextRenderer` component probes;
-  `acacia-script-cs` calls it from
-  `crates/acacia-script-cs/src/package_ffi.rs`, and turns on
-  `test-fixtures` and `test-support` in its test builds.
+  `acacia-runtime` calls it from
+  `crates/acacia-runtime/src/package_ffi.rs`, and turns on
+  `test-fixtures` in its test builds.

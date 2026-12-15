@@ -72,6 +72,7 @@ fn managed_play_imports_a_plugin_loaded_before_scripting() {
     };
 
     let mut app = acacia_app::App::new();
+    crate::package_ffi::register();
     app.add_plugin(acacia_script_cs::ScriptingPlugin);
     app.world.insert_resource(field_map);
     app.load_dylib_plugin("test_plugin", &plugin)

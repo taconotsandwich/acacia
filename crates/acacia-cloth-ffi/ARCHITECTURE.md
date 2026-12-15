@@ -42,7 +42,7 @@ Package: `acacia-cloth`. Zone: runtime.
 
 - `acacia-cloth` (`runtime`), `acacia-ffi-abi`, `acacia-scripting-core`,
   `acacia-scripting-ffi`, `acacia-ecs`, `acacia-core`, `glam`. Dependent:
-  `acacia-script-cs`.
+  `acacia-runtime`.
 
 ## Testing
 
@@ -57,4 +57,4 @@ Package: `acacia-cloth`. Zone: runtime.
   `bindings/output/ffi_retain.rs` and wrapped by
   `dotnet/Acacia/Engine/Cloth.cs`.
 - `register` installs the component probe;
-  `crates/acacia-script-cs/src/package_ffi.rs` calls it.
+  `crates/acacia-runtime/src/package_ffi.rs` calls it.

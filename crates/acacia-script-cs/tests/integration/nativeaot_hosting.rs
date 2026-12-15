@@ -137,6 +137,7 @@ fn nativeaot_build_produces_library() {
     );
 }
 
+#[allow(unexpected_cfgs)]
 mod ffi_retain {
     include!("../../../../bindings/output/ffi_retain.rs");
 }

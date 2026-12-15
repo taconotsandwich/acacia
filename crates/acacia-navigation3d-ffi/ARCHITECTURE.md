@@ -39,12 +39,12 @@ Package: `acacia-navigation3d`. Zone: runtime.
 - `acacia-navigation3d`, `acacia-navigation`, `acacia-navigation-ffi`,
   `acacia-ffi-abi`, `acacia-scripting-core`, `acacia-scripting-ffi`,
   `acacia-ecs`, `acacia-core`, `tokio`.
-- Dependent: `acacia-script-cs`.
+- Dependent: `acacia-runtime`.
 
 ## Features
 
 - `test-fixtures`: the fixture exports the managed test suites call. Off
-  in shipped builds; turned on by `test-fixtures` of `acacia-script-cs`.
+  in shipped builds; turned on by `test-fixtures` of `acacia-runtime`.
 
 ## Testing
 
@@ -57,4 +57,4 @@ Package: `acacia-navigation3d`. Zone: runtime.
 - The C exports, described in `crates/acacia-bindgen/api/navigation.toml`
   and `crates/acacia-bindgen/api/navigation_debug.toml`, and kept linked
   by `bindings/output/ffi_retain.rs`.
-- `register`, called from `crates/acacia-script-cs/src/package_ffi.rs`.
+- `register`, called from `crates/acacia-runtime/src/package_ffi.rs`.

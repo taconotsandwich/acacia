@@ -51,10 +51,6 @@ pub struct EnginePackageSpec {
     pub kind: EnginePackageKind,
     pub domain: EnginePackageDomain,
     pub requires: &'static [&'static str],
-    /// Whether managed feature generation inherits the package's runtime
-    /// requirements. Data-only managed surfaces can opt out and list their
-    /// narrower requirements explicitly in their feature entries.
-    pub managed_feature_inherits_requires: bool,
     pub crates: &'static [&'static str],
     /// The package's editor crates, among its `crates`: editor extensions
     /// linked into the editor app with the package's editor feature and run
@@ -69,7 +65,6 @@ pub struct EnginePackageSpec {
     /// inheriting their ordinary runtime features.
     pub server_runtime_features: &'static [&'static str],
     pub import_features: &'static [&'static str],
-    pub scripting_features: &'static [&'static str],
     pub editor_features: &'static [&'static str],
     pub editor_manifest_features: &'static [&'static str],
     /// The package's feature names in acacia-play-child; they default to
@@ -84,7 +79,6 @@ pub struct EnginePackageSpec {
     pub facade_features: &'static [&'static str],
     pub runtime_feature_entries: &'static [&'static str],
     pub import_feature_entries: &'static [&'static str],
-    pub scripting_feature_entries: &'static [&'static str],
     pub editor_manifest_feature_entries: &'static [&'static str],
     /// What a package's feature turns on in acacia-play-child besides
     /// forwarding the package to the crates its play backend links.
@@ -126,8 +120,6 @@ struct RawEnginePackageSpec {
     domain: String,
     #[serde(default)]
     requires: Vec<String>,
-    #[serde(default = "default_true")]
-    managed_feature_inherits_requires: bool,
     #[serde(default)]
     crates: Vec<String>,
     #[serde(default)]
@@ -143,8 +135,6 @@ struct RawEnginePackageSpec {
     #[serde(default)]
     import_features: Vec<String>,
     #[serde(default)]
-    scripting_features: Vec<String>,
-    #[serde(default)]
     editor_features: Vec<String>,
     #[serde(default)]
     editor_manifest_features: Vec<String>,
@@ -158,8 +148,6 @@ struct RawEnginePackageSpec {
     runtime_feature_entries: Vec<String>,
     #[serde(default)]
     import_feature_entries: Vec<String>,
-    #[serde(default)]
-    scripting_feature_entries: Vec<String>,
     #[serde(default)]
     editor_manifest_feature_entries: Vec<String>,
     #[serde(default)]
@@ -196,7 +184,6 @@ fn parsed_catalog() -> &'static [EnginePackageSpec] {
             .map(|raw| {
                 let runtime_features = raw.runtime_features;
                 let import_features = inherit_features(raw.import_features, &runtime_features);
-                let scripting_features = inherit_features(raw.scripting_features, &runtime_features);
                 let editor_features = raw.editor_features;
                 let editor_manifest_features = inherit_features(raw.editor_manifest_features, &editor_features);
                 let editor_runtime_features = inherit_features(raw.editor_runtime_features, &editor_features);
@@ -208,7 +195,6 @@ fn parsed_catalog() -> &'static [EnginePackageSpec] {
                     kind: parse_package_kind(&raw.kind),
                     domain: parse_package_domain(&raw.domain),
                     requires: leak_string_slice(raw.requires),
-                    managed_feature_inherits_requires: raw.managed_feature_inherits_requires,
                     crates: leak_string_slice(raw.crates),
                     editor_crates: leak_string_slice(raw.editor_crates),
                     editor_runtime_crates: leak_string_slice(raw.editor_runtime_crates),
@@ -216,7 +202,6 @@ fn parsed_catalog() -> &'static [EnginePackageSpec] {
                     runtime_features: leak_string_slice(runtime_features),
                     server_runtime_features: leak_string_slice(raw.server_runtime_features),
                     import_features: leak_string_slice(import_features),
-                    scripting_features: leak_string_slice(scripting_features),
                     editor_features: leak_string_slice(editor_features),
                     editor_manifest_features: leak_string_slice(editor_manifest_features),
                     editor_runtime_features: leak_string_slice(editor_runtime_features),
@@ -224,7 +209,6 @@ fn parsed_catalog() -> &'static [EnginePackageSpec] {
                     facade_features: leak_string_slice(raw.facade_features),
                     runtime_feature_entries: leak_string_slice(raw.runtime_feature_entries),
                     import_feature_entries: leak_string_slice(raw.import_feature_entries),
-                    scripting_feature_entries: leak_string_slice(raw.scripting_feature_entries),
                     editor_manifest_feature_entries: leak_string_slice(raw.editor_manifest_feature_entries),
                     editor_runtime_feature_entries: leak_string_slice(raw.editor_runtime_feature_entries),
                     editor_cli_feature_entries: leak_string_slice(raw.editor_cli_feature_entries),
@@ -389,14 +373,6 @@ fn catalog_hash_for(specs: &[EnginePackageSpec], managed_sources: &str) -> Strin
         for required in spec.requires {
             feed_hash(&mut hash, required);
         }
-        feed_hash(
-            &mut hash,
-            if spec.managed_feature_inherits_requires {
-                "managed-requires"
-            } else {
-                "managed-data-only"
-            },
-        );
         feed_hash(&mut hash, "|");
         for owned in spec.crates {
             feed_hash(&mut hash, owned);
@@ -415,10 +391,6 @@ fn catalog_hash_for(specs: &[EnginePackageSpec], managed_sources: &str) -> Strin
         }
         feed_hash(&mut hash, "|");
         for feature in spec.import_features {
-            feed_hash(&mut hash, feature);
-        }
-        feed_hash(&mut hash, "|");
-        for feature in spec.scripting_features {
             feed_hash(&mut hash, feature);
         }
         feed_hash(&mut hash, "|");
@@ -455,10 +427,6 @@ fn catalog_hash_for(specs: &[EnginePackageSpec], managed_sources: &str) -> Strin
         }
         feed_hash(&mut hash, "|");
         for entry in spec.import_feature_entries {
-            feed_hash(&mut hash, entry);
-        }
-        feed_hash(&mut hash, "|");
-        for entry in spec.scripting_feature_entries {
             feed_hash(&mut hash, entry);
         }
         feed_hash(&mut hash, "|");
@@ -507,10 +475,6 @@ fn feed_hash(hash: &mut u64, text: &str) {
         *hash ^= u64::from(byte);
         *hash = hash.wrapping_mul(0x100000001b3);
     }
-}
-
-const fn default_true() -> bool {
-    true
 }
 
 fn engine_package_kind_token(kind: EnginePackageKind) -> &'static str {

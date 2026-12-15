@@ -43,7 +43,7 @@ Package: `acacia-environment3d`. Zone: runtime.
 
 - `acacia-environment` (`runtime`), `acacia-ffi-abi`,
   `acacia-scripting-core`, `acacia-scripting-ffi`, `acacia-ecs`,
-  `acacia-core`, `glam`, `uuid`. Dependent: `acacia-script-cs`.
+  `acacia-core`, `glam`, `uuid`. Dependent: `acacia-runtime`.
 
 ## Testing
 
@@ -57,4 +57,4 @@ Package: `acacia-environment3d`. Zone: runtime.
 
 - The C exports, kept linked through `bindings/output/ffi_retain.rs`.
 - `register` installs the component probe;
-  `crates/acacia-script-cs/src/package_ffi.rs` calls it.
+  `crates/acacia-runtime/src/package_ffi.rs` calls it.

@@ -54,7 +54,7 @@ Package: `acacia-tilemap3d`. Zone: runtime.
 - `acacia-tilemap` (`tilemap3d` only, default features off),
   `acacia-ffi-abi`, `acacia-scripting-core`, `acacia-scripting-ffi`,
   `acacia-ecs`, `acacia-core`, `acacia-loader`, `acacia-binary`, `glam`.
-- Dependent: `acacia-script-cs` (its `acacia-tilemap3d` feature).
+- Dependent: `acacia-runtime` (its `acacia-tilemap3d` feature).
 
 ## Testing
 
@@ -69,5 +69,5 @@ Package: `acacia-tilemap3d`. Zone: runtime.
 
 - The C exports, kept linked by `acacia-runtime` through
   `bindings/output/ffi_retain.rs`.
-- `register` installs the component probe; `acacia-script-cs` calls it
-  from `crates/acacia-script-cs/src/package_ffi.rs`.
+- `register` installs the component probe; `acacia-runtime` calls it
+  from `crates/acacia-runtime/src/package_ffi.rs`.

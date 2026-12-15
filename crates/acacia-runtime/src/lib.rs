@@ -54,6 +54,8 @@ mod logging;
 ))]
 mod managed_scripts;
 mod offscreen_screen;
+#[cfg(feature = "scripting")]
+pub mod package_ffi;
 #[cfg(any(feature = "scripting", all(not(target_arch = "wasm32"), feature = "scripting-rs")))]
 mod scene_assets;
 pub use offscreen_screen::{OffscreenScreen, OffscreenScreenPlugin, set_offscreen_screen};

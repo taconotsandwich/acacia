@@ -42,6 +42,7 @@ pub(super) fn install_scripting(app: &mut App) {
         .get_resource::<acacia_scripting_core::dispatch::ScriptDispatcher>()
         .is_none()
     {
+        acacia_runtime::package_ffi::register();
         app.add_plugin(ScriptingPlugin);
     }
     app.add_plugin(ConsolePlugin);

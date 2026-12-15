@@ -11,21 +11,16 @@ fn dedicated_server_terrain_scripts_reach_terrain3d_without_render_crates() {
     let server = isolated_runtime_graph("terrain-server", &build_runtime_features(&packages, true));
 
     // The control comes first: the client graph must show the render stack
-    // and the scripting terrain feature, or their absence on the server
-    // proves nothing.
+    // and the terrain FFI crate, or their absence on the server proves
+    // nothing.
     let client_render = linked_crates(&client, &render_crates);
     assert!(
         !client_render.is_empty(),
         "the client graph links none of {render_crates:?}, so this test cannot see render crates"
     );
-    assert!(linked_features(&client, "acacia-script-cs").contains("acacia-terrain3d"));
+    assert!(client.contains_key("acacia-terrain3d-ffi"));
     assert!(linked_features(&client, "acacia-terrain").contains("render-3d"));
 
-    let scripting = linked_features(&server, "acacia-script-cs");
-    assert!(
-        scripting.contains("acacia-terrain3d"),
-        "dedicated-server scripts must reach Terrain3D through acacia-script-cs; it links {scripting:?}"
-    );
     assert!(
         server.contains_key("acacia-terrain3d-ffi"),
         "dedicated-server scripts must reach Terrain3D through acacia-terrain3d-ffi"

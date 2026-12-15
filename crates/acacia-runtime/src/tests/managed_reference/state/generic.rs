@@ -31,6 +31,7 @@ fn managed_reference_holds_a_generic_implementation_closed_from_the_field_type()
 
     let mut app = acacia_app::App::new();
     app.add_plugins(acacia_app::MinimalPlugins);
+    crate::package_ffi::register();
     app.add_plugin(acacia_script_cs::ScriptingPlugin);
     app.world.insert_resource(field_map);
     let registry = acacia_node::NodeComponentRegistry::new();

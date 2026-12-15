@@ -21,6 +21,10 @@ use {
     acacia_scripting_core::script_host::{CallbackMask, ScriptTypeId},
 };
 
+fn register_test_packages() {
+    acacia_runtime::package_ffi::register();
+}
+
 include!("../../../acacia-script-cs/tests/fixtures/managed_host.rs");
 include!("../../../acacia-script-cs/tests/fixtures/managed_storage.rs");
 include!("../../../acacia-script-cs/tests/fixtures/managed_fields.rs");

@@ -40,7 +40,7 @@ Package: `acacia-terrain2d`. Zone: runtime.
 
 - `acacia-terrain` (`terrain2d`), `acacia-ffi-abi`,
   `acacia-scripting-core`, `acacia-scripting-ffi`, `acacia-ecs`,
-  `acacia-loader`, `acacia-core`. Dependent: `acacia-script-cs`.
+  `acacia-loader`, `acacia-core`. Dependent: `acacia-runtime`.
 
 ## Testing
 
@@ -54,5 +54,5 @@ Package: `acacia-terrain2d`. Zone: runtime.
 
 - The C exports, kept linked by `acacia-runtime` through
   `bindings/output/ffi_retain.rs`.
-- `register` installs the component probe; `acacia-script-cs` calls it
-  from `crates/acacia-script-cs/src/package_ffi.rs`.
+- `register` installs the component probe; `acacia-runtime` calls it
+  from `crates/acacia-runtime/src/package_ffi.rs`.

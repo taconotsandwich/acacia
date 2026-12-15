@@ -15,17 +15,17 @@ pub fn register() {
     acacia_rendering2d_ffi::register();
     #[cfg(feature = "acacia-animation2d")]
     acacia_animation2d_ffi::register();
-    #[cfg(feature = "acacia-tilemap")]
+    #[cfg(any(feature = "acacia-tilemap", feature = "internal-server-tilemap"))]
     acacia_tilemap_ffi::register();
     #[cfg(feature = "acacia-lighting2d")]
     acacia_lighting2d_ffi::register();
     #[cfg(feature = "acacia-rendering3d")]
     acacia_rendering3d_ffi::register();
-    #[cfg(feature = "acacia-terrain2d")]
+    #[cfg(any(feature = "acacia-terrain2d", feature = "internal-server-terrain2d"))]
     acacia_terrain2d_ffi::register();
-    #[cfg(feature = "acacia-terrain3d")]
+    #[cfg(any(feature = "acacia-terrain3d", feature = "internal-server-terrain3d"))]
     acacia_terrain3d_ffi::register();
-    #[cfg(feature = "acacia-tilemap3d")]
+    #[cfg(any(feature = "acacia-tilemap3d", feature = "internal-server-tilemap3d"))]
     acacia_tilemap3d_ffi::register();
     #[cfg(feature = "acacia-ui")]
     acacia_ui_ffi::register();
@@ -37,7 +37,7 @@ pub fn register() {
     acacia_physics2d_ffi::register();
     #[cfg(feature = "acacia-physics3d")]
     acacia_physics3d_ffi::register();
-    #[cfg(feature = "acacia-cloth")]
+    #[cfg(any(feature = "acacia-cloth", feature = "internal-server-cloth"))]
     acacia_cloth_ffi::register();
     #[cfg(feature = "acacia-environment3d")]
     acacia_environment3d_ffi::register();
@@ -67,11 +67,15 @@ pub fn register() {
     acacia_particles3d_ffi::register();
     #[cfg(feature = "acacia-water")]
     acacia_water_ffi::register();
-    crate::register_feature_packages();
+    #[cfg(feature = "acacia-graph")]
+    {
+        struct GraphPackage;
+        acacia_scripting_core::requested_assets::register::<GraphPackage>(&["acacia.graphview.graphview"]);
+    }
 }
 
 /// Run the package FFI registration an engine host runs when it builds
-/// [`crate::ScriptingPlugin`]. The managed engine tests load the runtime
+/// its scripting stack. The managed engine tests load the runtime
 /// library without building an app, so they call this once on load.
 #[cfg(feature = "test-fixtures")]
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]

@@ -1,6 +1,26 @@
+fn register_test_packages() {
+    #[cfg(feature = "acacia-audio")]
+    acacia_audio_ffi::register();
+    #[cfg(feature = "acacia-behavior")]
+    acacia_behavior_ffi::register();
+    #[cfg(feature = "acacia-input")]
+    acacia_input_ffi::register();
+    #[cfg(feature = "acacia-window")]
+    acacia_window_ffi::register();
+    #[cfg(feature = "acacia-ui")]
+    acacia_ui_ffi::register();
+    #[cfg(feature = "acacia-terrain3d")]
+    acacia_terrain3d_ffi::register();
+    #[cfg(feature = "acacia-physics3d")]
+    acacia_physics3d_ffi::register();
+    #[cfg(feature = "acacia-networking")]
+    acacia_net::ffi::register();
+}
+
 fn retain_managed_pinvoke_exports() {
     #[cfg(feature = "acacia-core")]
     {
+        #[allow(unexpected_cfgs)]
         mod ffi_retain {
             include!("../../../../bindings/output/ffi_retain.rs");
         }

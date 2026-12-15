@@ -21,6 +21,7 @@ fn reloaded_script_subscribes_again_from_awake() {
         .clone();
 
     let mut app = acacia_app::App::new();
+    crate::package_ffi::register();
     app.add_plugin(acacia_script_cs::ScriptingPlugin);
     app.world.insert_resource(field_map);
     app.world.insert_resource(jump_input());
@@ -223,6 +224,7 @@ fn scheme_changes_dispatch_next_frame_in_order_before_action_callbacks() {
 
     let mut app = acacia_app::App::new();
     app.add_plugins(acacia_app::MinimalPlugins);
+    crate::package_ffi::register();
     app.add_plugin(acacia_script_cs::ScriptingPlugin);
     let mut input = jump_input();
     // Project settings declare the schemes. Each needs only the queued
@@ -297,6 +299,7 @@ fn action_events_run_after_the_poll_and_before_update() {
 
     let mut app = acacia_app::App::new();
     app.add_plugins(acacia_app::MinimalPlugins);
+    crate::package_ffi::register();
     app.add_plugin(acacia_script_cs::ScriptingPlugin);
     let mut input = jump_input();
     let queue = acacia_input::injection::InputQueue::install(&mut input);
@@ -351,6 +354,7 @@ fn fixed_step_runs_before_fixed_update_on_every_step() {
 
     let mut app = acacia_app::App::new();
     app.add_plugins(acacia_app::MinimalPlugins);
+    crate::package_ffi::register();
     app.add_plugin(acacia_script_cs::ScriptingPlugin);
     let mut input = jump_input();
     let queue = acacia_input::injection::InputQueue::install(&mut input);

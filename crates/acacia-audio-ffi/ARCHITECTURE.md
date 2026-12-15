@@ -4,7 +4,7 @@ The audio domain's C ABI: the entry points the managed scripting side
 calls to drive playback, voices, buses, listeners, sources, events,
 banks, MIDI, capture, analysis and inspection, and the export registry
 that keeps them in the program image. Scripts reach it through
-`acacia-script-cs`; Rust games use `acacia-audio`.
+`acacia-runtime`; Rust games use `acacia-audio`.
 
 Package: `acacia-audio`. Zone: runtime.
 
@@ -57,8 +57,8 @@ Package: `acacia-audio`. Zone: runtime.
 
 ## Flow
 
-`acacia-script-cs` calls `register` from
-`crates/acacia-script-cs/src/package_ffi.rs` when its `acacia-audio`
+`acacia-runtime` calls `register` from
+`crates/acacia-runtime/src/package_ffi.rs` when its `acacia-audio`
 feature links this crate. A managed call enters an entry point, which
 checks its arguments, reaches the world through the scripting access
 helpers (`read_world`, `write_world`, `read_resource`,
@@ -105,7 +105,7 @@ or `invalid`, which set the last error and return the status.
   `acacia-ffi-abi`, `acacia-loader`, `acacia-scripting-core` (`managed`),
   `acacia-scripting-ffi`; `wasm-bindgen`, `wasm-bindgen-futures` and
   `web-sys` (wasm32-unknown-unknown); `glam`, `serde`, `serde_json`.
-- Dependents: `acacia-script-cs` (its `acacia-audio` feature) and the
+- Dependents: `acacia-runtime` (its `acacia-audio` feature) and the
   `crates/acacia-audio/tests/fixtures/web-input` fixture.
 
 ## Features
@@ -114,13 +114,13 @@ or `invalid`, which set the last error and return the status.
   capture-api and midi-io crates.
 - `wav`, `convolution`, `analysis`: forwarded to the audio crates;
   turned on by `audio-wav`, `audio-convolution` and `audio-analysis` of
-  `acacia-script-cs`. `vorbis`: forwarded to the codec and event crates.
+  `acacia-runtime`. `vorbis`: forwarded to the codec and event crates.
 - `dimension-2d`, `dimension-3d`: the listener and source entry points;
   `physics-2d`, `physics-3d`: event geometry rays, with their dimension.
 - `test-fixtures`: `acacia_test_tween_audio_voice` for the managed
   suite. `test-support`: re-exports `acacia_audio` and
   `acacia_audio_mixer`. Both are turned on by the matching
-  `acacia-script-cs` features.
+  `acacia-runtime` features.
 
 ## Testing
 
@@ -142,5 +142,5 @@ or `invalid`, which set the last error and return the status.
 
 ## Entry points
 
-- `register`, called by `acacia-script-cs`.
+- `register`, called by `acacia-runtime`.
 - The C entry points, called by the managed audio bindings.

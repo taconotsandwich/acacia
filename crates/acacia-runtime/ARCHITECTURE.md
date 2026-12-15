@@ -24,7 +24,7 @@ Package: `acacia-core`. Zone: runtime.
 | `src/plugins/` | Plugin assembly: `pipeline` (2D-only or standard path), `base` (core, domain, media, render support), `render`, `packages`, `tail` (UI, graph view, window output) |
 | `src/player_composition.rs`, `src/graphics.rs`, `src/offscreen_screen.rs` | `PlayerComposition`, `PlayerGraphics`, `PlayerOutput`; backend selection; the screen a host presents offscreen frames on |
 | `src/world_boot.rs`, `src/scene_assets.rs`, `src/server_loop.rs` | Startup node, server node load policy, baked renderer merge; script asset references of scenes; the server's fixed-tick loop |
-| `src/managed_scripts/`, `src/coreclr_host.rs`, `src/ffi_exports.rs` | C# hosting, native plugin loading, play sessions and reload; the shared CoreCLR host; keeping P/Invoke exports linked |
+| `src/managed_scripts/`, `src/coreclr_host.rs`, `src/ffi_exports.rs`, `src/package_ffi.rs` | C# hosting, native plugin loading, play sessions and reload; the shared CoreCLR host; keeping P/Invoke exports linked; generated `-ffi` package registration |
 | `src/pending_scripts/`, `src/pending_script_diagnostics.rs`, `src/rust_scripts.rs` | Attaching authored scripts, the per-frame attach pass, native Rust scripts |
 | `src/web.rs`, `src/web/`, `src/web_settings.rs`, `src/android.rs` | Web entry, boot data fetch, managed bridge; Android asset extraction |
 | `src/application.rs`, `src/persistence.rs`, `src/inspect_remote.rs`, `src/logging.rs` | `APPLICATION_PLUGINS`; `PlayerPersistence`; `RemoteInspectionPlugin`, serving the providers plugins registered before it; `init_logging` |
@@ -97,7 +97,7 @@ an app that recorded a `StartupFailure` and returns the error.
 
 - The core tier (`acacia-app`, `acacia-ecs`, `acacia-ffi-abi`,
   `acacia-node`, `acacia-loader`, ...); per package feature, the crates
-  whose plugins it adds (and `acacia-video-vulkan` on Linux);
+  whose plugins and `-ffi` exports it adds (and `acacia-video-vulkan` on Linux);
   `acacia-script-cs`, `acacia-script-rs`, `acacia-dylib`; `acacia-window`
   and `acacia-winit` under `internal-window`.
 - Dependents: `acacia-runtime-cdylib`, `acacia-play-child`, `acacia-test-host`,

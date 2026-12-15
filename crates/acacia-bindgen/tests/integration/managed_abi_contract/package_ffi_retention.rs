@@ -1,6 +1,6 @@
 //! Package-FFI unmodeled export retention parser, as the parity gate reads it.
 //!
-//! `crates/acacia-script-cs/src/package_ffi.rs` registers every enabled
+//! `crates/acacia-runtime/src/package_ffi.rs` registers every enabled
 //! `-ffi` package crate's `domain_ffi_exports!` table. Any symbol in those
 //! tables that is not already modeled in `acacia-bindgen` descriptors is
 //! inventoried here to verify parity with unmodeled managed P/Imports (such
@@ -18,7 +18,7 @@ pub(super) fn parse_package_ffi_unmodeled_exports(
     modeled: &BTreeMap<String, usize>,
     exports: &mut BTreeMap<String, Vec<usize>>,
 ) -> Result<(), String> {
-    let package_ffi_path = root.join("crates/acacia-script-cs/src/package_ffi.rs");
+    let package_ffi_path = root.join("crates/acacia-runtime/src/package_ffi.rs");
     let source = fs::read_to_string(&package_ffi_path).map_err(|error| {
         format!(
             "cannot read package FFI registry {}: {error}",

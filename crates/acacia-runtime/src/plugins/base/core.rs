@@ -11,7 +11,10 @@ pub(super) fn add_core_plugins(app: &mut App) {
     #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
     acacia_zone::Zones::install(&mut app.world);
     #[cfg(feature = "scripting")]
-    app.add_plugin(acacia_script_cs::ScriptingPlugin);
+    {
+        crate::package_ffi::register();
+        app.add_plugin(acacia_script_cs::ScriptingPlugin);
+    }
 }
 
 #[cfg(all(test, any(feature = "dimension-2d", feature = "dimension-3d")))]

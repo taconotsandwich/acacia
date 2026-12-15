@@ -47,7 +47,7 @@ Package: `acacia-behavior`. Zone: runtime.
 
 - `acacia-behavior`, `acacia-ffi-abi`, `acacia-scripting-core`,
   `acacia-scripting-ffi`, `acacia-script-fields`, `acacia-ecs`,
-  `acacia-core`. Dependent: `acacia-script-cs`.
+  `acacia-core`. Dependent: `acacia-runtime`.
 
 ## Testing
 
@@ -64,5 +64,5 @@ Package: `acacia-behavior`. Zone: runtime.
   `dotnet/Acacia/Engine/Behavior/BehaviorRunner.Native.cs` and kept
   linked by `acacia-runtime` through `bindings/output/ffi_retain.rs`.
 - `register` (detach hook, export table), called from
-  `crates/acacia-script-cs/src/package_ffi.rs`; `test_support` with
+  `crates/acacia-runtime/src/package_ffi.rs`; `test_support` with
   `test-support`, for the `acacia-script-cs` tests.

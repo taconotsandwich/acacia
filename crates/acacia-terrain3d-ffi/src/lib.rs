@@ -30,7 +30,7 @@
 //! sub-rectangle to the GPU on the next tick. C# editor code in
 //! `dotnet/Acacia/Engine/Terrain3D/TerrainEditor.cs` calls these via
 //! `NativeMethodsTerrain.cs`. They are compiled only when this crate's
-//! `authoring` feature is on, which acacia-script-cs selects through its
+//! `authoring` feature is on, which acacia-runtime selects through its
 //! `internal-terrain-authoring` feature for the editor runtime and a shipped
 //! game build does not.
 //!

@@ -39,13 +39,13 @@ Package: `acacia-navigation2d`. Zone: runtime.
 
 - `acacia-navigation2d`, `acacia-navigation`, `acacia-navigation-ffi`,
   `acacia-ffi-abi`, `acacia-scripting-core`, `acacia-scripting-ffi`,
-  `acacia-ecs`, `acacia-core`. Dependent: `acacia-script-cs`.
+  `acacia-ecs`, `acacia-core`. Dependent: `acacia-runtime`.
 
 ## Features
 
 - `physics-2d`: turns on `physics-2d` of `acacia-navigation2d`, so scene
   bakes include static colliders. Turned on by the `acacia-physics2d`
-  feature of `acacia-script-cs`.
+  feature of `acacia-runtime`.
 
 ## Testing
 
@@ -58,4 +58,4 @@ Package: `acacia-navigation2d`. Zone: runtime.
 - The C exports, described in `crates/acacia-bindgen/api/navigation.toml`
   and `crates/acacia-bindgen/api/navigation_debug.toml`, and kept linked
   by `bindings/output/ffi_retain.rs`.
-- `register`, called from `crates/acacia-script-cs/src/package_ffi.rs`.
+- `register`, called from `crates/acacia-runtime/src/package_ffi.rs`.

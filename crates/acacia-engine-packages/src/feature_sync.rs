@@ -114,11 +114,6 @@ pub const ENGINE_PACKAGE_FEATURE_CONTEXTS: &[EnginePackageFeatureContext] = &[
         manifest: "crates/acacia-import/Cargo.toml",
     },
     EnginePackageFeatureContext {
-        name: "scripting",
-        context: CargoFeatureContext::Scripting,
-        manifest: "crates/acacia-script-cs/Cargo.toml",
-    },
-    EnginePackageFeatureContext {
         name: "editor-manifest",
         context: CargoFeatureContext::EditorManifest,
         manifest: "crates/acacia-editor-manifest/Cargo.toml",

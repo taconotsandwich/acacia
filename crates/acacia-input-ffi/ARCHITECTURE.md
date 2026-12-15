@@ -49,7 +49,7 @@ Package: `acacia-input`. Zone: runtime.
 - `acacia-input` (`action-maps`), `acacia-ffi-abi`,
   `acacia-scripting-core`, `acacia-scripting-ffi`, `acacia-app`,
   `acacia-ecs`, `acacia-events`, `acacia-core`, `acacia-binary`.
-  Dependent: `acacia-script-cs`.
+  Dependent: `acacia-runtime`.
 
 ## Features
 
@@ -58,7 +58,7 @@ Package: `acacia-input`. Zone: runtime.
   the error buffer. Raw devices, controls and text stay available.
 - `window`: the primary window's id for cursors, custom cursor pictures
   from runtime textures, and text input claims through `acacia-window`
-  and `acacia-window-ffi`. `acacia-script-cs` `acacia-window` turns it on.
+  and `acacia-window-ffi`. `acacia-runtime` `acacia-window` turns it on.
 - `test-support`: the `test_support` re-exports for `acacia-script-cs`.
 
 ## Testing
@@ -72,4 +72,4 @@ Package: `acacia-input`. Zone: runtime.
 
 - The C exports, kept linked by `acacia-runtime` through
   `bindings/output/ffi_retain.rs`.
-- `register`, called from `crates/acacia-script-cs/src/package_ffi.rs`.
+- `register`, called from `crates/acacia-runtime/src/package_ffi.rs`.

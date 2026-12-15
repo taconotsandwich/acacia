@@ -8,6 +8,7 @@ fn input_handler_inspection_follows_the_owned_session_across_reload_and_exit() {
     let scripts_dir = build_managed_reference_scripts();
     let field_map = acacia_script_fields::field_map::load_named_field_map(scripts_dir.path()).unwrap();
     let mut app = acacia_app::App::new();
+    crate::package_ffi::register();
     app.add_plugin(acacia_script_cs::ScriptingPlugin);
     app.world.insert_resource(field_map);
     app.world.insert_resource(jump_input());

@@ -44,7 +44,7 @@ Package: `acacia-tweening`. Zone: runtime.
 
 - `acacia-tween` (`script-bridge`), `acacia-ffi-abi`,
   `acacia-scripting-core`, `acacia-ecs`, `acacia-core`, `acacia-curve`,
-  `acacia-value`, `acacia-events`. Dependent: `acacia-script-cs`.
+  `acacia-value`, `acacia-events`. Dependent: `acacia-runtime`.
 
 ## Features
 
@@ -64,4 +64,4 @@ Package: `acacia-tweening`. Zone: runtime.
 
 - The C exports, kept linked by `acacia-runtime` through
   `bindings/output/ffi_retain.rs`; `register`, called from
-  `crates/acacia-script-cs/src/package_ffi.rs`.
+  `crates/acacia-runtime/src/package_ffi.rs`.

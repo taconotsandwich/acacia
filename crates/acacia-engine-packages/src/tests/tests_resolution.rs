@@ -180,11 +180,7 @@ fn window_package_owns_continuous_hosting_without_ui() {
     );
     let window_entries = cargo_feature_entries(ACACIA_RUNTIME_CARGO_TOML, "acacia-window");
     assert!(window_entries.iter().any(|i| i == "internal-window"));
-    assert!(
-        window_entries
-            .iter()
-            .any(|i| i == "acacia-script-cs?/acacia-window")
-    );
+    assert!(window_entries.iter().any(|i| i == "dep:acacia-window-ffi"));
     assert!(!window_entries.iter().any(|i| i == "acacia-ui"));
 
     let ui_entries = cargo_feature_entries(ACACIA_RUNTIME_CARGO_TOML, "acacia-ui");

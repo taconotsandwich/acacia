@@ -216,6 +216,7 @@ impl ForeignPlay {
 
         let mut app = acacia_app::App::new();
         app.add_plugins(acacia_app::MinimalPlugins);
+        crate::package_ffi::register();
         app.add_plugin(acacia_script_cs::ScriptingPlugin);
         app.world.insert_resource(field_map);
         app.world.insert_resource(PendingForeignEdits::default());

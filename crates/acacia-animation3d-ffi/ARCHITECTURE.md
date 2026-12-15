@@ -46,7 +46,7 @@ Package: `acacia-animation3d`. Zone: runtime.
 - `acacia-animation3d` (`runtime`), `acacia-ffi-abi`, `acacia-scripting-core`,
   `acacia-scripting-ffi`, `acacia-ecs`, `acacia-core`, `acacia-app`,
   `acacia-loader`, `acacia-binary`, `acacia-value`, `acacia-curve`.
-  Dependent: `acacia-script-cs`.
+  Dependent: `acacia-runtime`.
 
 ## Features
 
@@ -55,7 +55,7 @@ Package: `acacia-animation3d`. Zone: runtime.
   it every ragdoll mapping is refused.
 - `test-fixtures`: the `acacia_test_animation_*` exports, which also load
   sprite clips through `acacia-animation2d` and `acacia-animation2d-ffi`.
-- `acacia-script-cs` turns on all three; `benchmarks` exposes
+- `acacia-runtime` turns on all three; `benchmarks` exposes
   `AnimationDispatchWorkload` for `benches/animation_state_playback.rs`.
 
 ## Testing
@@ -71,5 +71,5 @@ Package: `acacia-animation3d`. Zone: runtime.
 ## Entry points
 
 - The C exports. `register` installs the command applier, component
-  probe, checkpoint hook and loaded-clip query; `acacia-script-cs`
-  calls it from `crates/acacia-script-cs/src/package_ffi.rs`.
+  probe, checkpoint hook and loaded-clip query; `acacia-runtime`
+  calls it from `crates/acacia-runtime/src/package_ffi.rs`.
