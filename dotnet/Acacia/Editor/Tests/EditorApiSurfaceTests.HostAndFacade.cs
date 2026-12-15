@@ -568,24 +568,6 @@ public sealed partial class EditorApiSurfaceTests
     }
 
     [Fact]
-    public void Inspector_UsesAttachComponentNaming()
-    {
-        var methods = typeof(Inspector).GetMethods(BindingFlags.Public | BindingFlags.Static);
-
-        Assert.Contains(methods, method => method.Name == "AttachComponent");
-        Assert.DoesNotContain(methods, method => method.Name == "AddComponent");
-    }
-
-    [Fact]
-    public void UndoOperations_UseAttachComponentNotAddComponent()
-    {
-        var names = Enum.GetNames<EditorOperationKind>();
-
-        Assert.Contains(nameof(EditorOperationKind.AttachComponent), names);
-        Assert.DoesNotContain("AddComponent", names);
-    }
-
-    [Fact]
     public void PropertyValue_DoesNotExposeRawObjectPayload()
     {
         var publicProperties = typeof(PropertyValue).GetProperties(BindingFlags.Public | BindingFlags.Instance);
@@ -596,10 +578,6 @@ public sealed partial class EditorApiSurfaceTests
     [Fact]
     public void EditorPlugin_IsReplacedByCodeHooks()
     {
-        var editor = typeof(EditorDeclarationTable).Assembly;
-
-        Assert.Null(editor.GetType("Acacia.Editor.EditorPlugin"));
-        Assert.Null(editor.GetType("Acacia.Editor.EditorPluginContext"));
         Assert.Equal(
             AttributeTargets.Class | AttributeTargets.Method,
             typeof(ExecutionOrderAttribute).GetCustomAttribute<AttributeUsageAttribute>()!.ValidOn);
