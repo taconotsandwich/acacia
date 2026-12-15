@@ -454,21 +454,12 @@ fn ffi_rust_type(ty: &str, all_types: &[crate::schema::TypeDef]) -> String {
         // ABI record.
         "Quat" => rust_ffi_name(ty),
         "Color" => "acacia_core::Color".to_owned(),
-        "f32" => "f32".to_owned(),
-        "f64" => "f64".to_owned(),
-        "u8" => "u8".to_owned(),
-        "u16" => "u16".to_owned(),
-        "i16" => "i16".to_owned(),
-        "u32" => "u32".to_owned(),
-        "u64" => "u64".to_owned(),
-        "i32" => "i32".to_owned(),
-        "i64" => "i64".to_owned(),
         "bool" => "u8".to_owned(),
         "void" => "core::ffi::c_void".to_owned(),
         "Entity" | "Transform2D" | "Transform3D" => rust_ffi_name(ty),
         _ => {
             if let Some(t) = all_types.iter().find(|t| t.name == ty) {
-                if t.generate_ffi {
+                if t.kind != TypeKind::Primitive && t.generate_ffi {
                     rust_ffi_name(ty)
                 } else {
                     ty.to_owned()

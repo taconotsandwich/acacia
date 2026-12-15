@@ -683,3 +683,75 @@ fn inferred_ffi_package_matches_each_disjunction_prefix() {
         Some("acacia-rendering2d")
     );
 }
+
+#[test]
+fn inferred_ffi_package_matches_sphere_and_trimesh_colliders() {
+    assert_eq!(
+        inferred_ffi_package("acacia_sphere_collider_get"),
+        Some("acacia-physics3d")
+    );
+    assert_eq!(
+        inferred_ffi_package("acacia_sphere_collider_set"),
+        Some("acacia-physics3d")
+    );
+    assert_eq!(
+        inferred_ffi_package("acacia_trimesh_collider_set"),
+        Some("acacia-physics3d")
+    );
+}
+
+#[test]
+fn ffi_rust_type_preserves_primitives_and_non_generated_structs() {
+    let model = ApiModel::load_str(
+        r#"
+            [[types]]
+            name = "i32"
+            kind = "primitive"
+
+            [[types]]
+            name = "u32"
+            kind = "primitive"
+
+            [[types]]
+            name = "f32"
+            kind = "primitive"
+
+            [[types]]
+            name = "bool"
+            kind = "primitive"
+
+            [[types]]
+            name = "Plain"
+            kind = "struct"
+            fields = [{ name = "raw", type = "i32" }]
+
+            [[types]]
+            name = "Gen"
+            kind = "struct"
+            generate_ffi = true
+            fields = [{ name = "count", type = "u32" }]
+
+            [[types]]
+            name = "Holder"
+            kind = "struct"
+            generate_ffi = true
+            fields = [
+                { name = "signed", type = "i32" },
+                { name = "scalar", type = "f32" },
+                { name = "flag", type = "bool" },
+                { name = "plain", type = "Plain" },
+                { name = "gen", type = "Gen" },
+                { name = "opaque", type = "*mut void" },
+            ]
+        "#,
+    )
+    .unwrap();
+
+    let output = emit_rust_ffi_types(&model);
+    assert!(output.contains("    pub signed: i32,\n"), "{output}");
+    assert!(output.contains("    pub scalar: f32,\n"), "{output}");
+    assert!(output.contains("    pub flag: u8,\n"), "{output}");
+    assert!(output.contains("    pub plain: Plain,\n"), "{output}");
+    assert!(output.contains("    pub gen: FfiGen,\n"), "{output}");
+    assert!(output.contains("    pub opaque: *mut core::ffi::c_void,\n"), "{output}");
+}

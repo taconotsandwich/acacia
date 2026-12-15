@@ -66,3 +66,11 @@ fn a_single_bin_becomes_a_plane_wave() {
 fn sizes_must_be_powers_of_two() {
     InverseFft2::new(12);
 }
+
+#[test]
+fn times_i_rotates_by_a_quarter_turn() {
+    let value = Complex::new(2.0, 3.0);
+    assert_eq!(value.times_i(), Complex::new(-3.0, 2.0));
+    assert_eq!(value.times_i(), Complex::new(0.0, 1.0) * value);
+    assert_eq!(value.times_i().times_i(), Complex::new(-2.0, -3.0));
+}

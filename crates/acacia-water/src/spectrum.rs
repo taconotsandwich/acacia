@@ -1,6 +1,6 @@
 //! The JONSWAP spectrum of a wind sea, spread by direction.
 
-use std::f32::consts::PI;
+use std::f32::consts::{PI, TAU};
 
 use glam::Vec2;
 
@@ -80,7 +80,7 @@ impl WaveSpectrum {
         } else {
             10.0_f32.powf(-0.4 + 0.8393 * (-0.567 * (ratio * ratio).ln()).exp())
         };
-        let angle = (angle + PI).rem_euclid(2.0 * PI) - PI;
+        let angle = angle - TAU * (angle / TAU).round();
         let sech = 1.0 / (beta * angle).cosh();
         beta / (2.0 * (beta * PI).tanh()) * sech * sech
     }

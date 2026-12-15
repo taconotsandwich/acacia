@@ -112,8 +112,8 @@ Package: `acacia-water`. Zone: runtime.
 
 ## Testing
 
-- `src/tests/` per module: spectrum, cascades, FFT, field, sample error
-  bounds, surface validation, surfaces, query, buoyancy, float, node
+- `src/tests/` per module: spectrum, cascades, random, FFT, field, sample
+  error bounds, surface validation, surfaces, query, buoyancy, float, node
   descriptors, plugin and water motion vectors.
 - `src/tests/gpu_cascades.rs`: the GPU's physical cascades match the
   CPU field.

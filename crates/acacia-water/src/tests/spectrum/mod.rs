@@ -1,4 +1,4 @@
-use std::f32::consts::PI;
+use std::f32::consts::{PI, TAU};
 
 use glam::Vec2;
 
@@ -122,4 +122,76 @@ fn zero_wind_carries_no_wave_energy() {
     let spectrum = WaveSpectrum::new(0.0, glam::Vec2::X, 100_000.0);
     assert_eq!(spectrum.frequency_density(spectrum.peak_frequency()), 0.0);
     assert_eq!(spectrum.height_variance(0.0, f32::INFINITY), 0.0);
+}
+
+#[test]
+fn peak_enhancement_width_scales_with_peak_frequency() {
+    // Wind and fetch with peak frequency far from 1 rad/s so multiplying
+    // and dividing by `peak` separate on both flanks of the peak.
+    let sea = WaveSpectrum::new(2.0, Vec2::X, 1_000.0);
+    let unenhanced = WaveSpectrum {
+        peak_enhancement: 1.0,
+        ..sea
+    };
+    let peak = sea.peak_frequency();
+    assert!(peak > 5.0, "expected high peak frequency, got {peak}");
+    let expected_at_one_sigma = sea.peak_enhancement.powf((-0.5_f32).exp());
+    for factor in [1.0 - 0.07, 1.0 + 0.09] {
+        let omega = factor * peak;
+        let ratio = sea.frequency_density(omega) / unenhanced.frequency_density(omega);
+        assert!(
+            (ratio - expected_at_one_sigma).abs() < 1e-4,
+            "at {factor} * peak ({omega}): {ratio} against {expected_at_one_sigma}"
+        );
+    }
+}
+
+#[test]
+fn tail_variance_integrates_the_omega_to_minus_five_tail() {
+    let sea = open_sea();
+    let tail_omega = 60.0 * sea.peak_frequency();
+    let k_low = tail_omega * tail_omega / GRAVITY;
+    let upper_omega = 120.0 * sea.peak_frequency();
+    let k_high = upper_omega * upper_omega / GRAVITY;
+
+    let finite_band = sea.height_variance(k_low, k_high);
+    let numerical = sea.weighted_height_variance(k_low, k_high, |_| 1.0);
+    assert!(
+        (finite_band - numerical).abs() < 1e-3 * numerical,
+        "{finite_band} against {numerical}"
+    );
+
+    let infinite_tail = sea.height_variance(k_low, f32::INFINITY);
+    let expected_infinite = sea.frequency_density(tail_omega) * tail_omega / 4.0;
+    assert!(
+        (infinite_tail - expected_infinite).abs() < 1e-4 * expected_infinite,
+        "{infinite_tail} against {expected_infinite}"
+    );
+}
+
+#[test]
+fn spreading_wraps_angles_periodically_around_the_circle() {
+    let sea = open_sea();
+    let omega = 1.3 * sea.peak_frequency();
+    let beta = 2.28 * 1.3_f32.powf(-1.3);
+    let expected_at = |angle: f32| {
+        let sech = 1.0 / (beta * angle).cosh();
+        beta / (2.0 * (beta * PI).tanh()) * sech * sech
+    };
+    for (wrapped, base) in [
+        (0.4, 0.4),
+        (1.0, 1.0),
+        (1.5 * PI, -0.5 * PI),
+        (2.5 * PI, 0.5 * PI),
+        (-2.5 * PI, -0.5 * PI),
+        (1.0 + TAU, 1.0),
+        (1.0 - TAU, 1.0),
+    ] {
+        let actual = sea.spreading(omega, wrapped);
+        let expected = expected_at(base);
+        assert!(
+            (actual - expected).abs() < 1e-5,
+            "angle {wrapped} vs {base}: {actual} against {expected}"
+        );
+    }
 }

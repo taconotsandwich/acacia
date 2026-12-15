@@ -16,3 +16,7 @@ pub(crate) fn normal_pair(seed: u64, cascade: u32, u: i32, v: i32) -> (f32, f32)
     let (sin, cos) = (std::f32::consts::TAU * unit_f32_open0_closed1(second)).sin_cos();
     (radius * cos, radius * sin)
 }
+
+#[cfg(test)]
+#[path = "tests/random/mod.rs"]
+mod tests;
