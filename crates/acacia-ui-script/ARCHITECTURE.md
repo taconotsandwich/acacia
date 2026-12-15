@@ -32,7 +32,7 @@ Package: `acacia-ui`. Zone: runtime.
 | `action` | `UiActionEvent` with its own arena; `UiScriptActionCursor` |
 | `event` | `UiEvent` wraps the decoded delivery and updates its dispatch outcome |
 | `systems` | `ui_script_action_publish_system`, `ui_script_command_system`, `ui_script_snapshot_system` |
-| `direct` | `execute_presentation_message`, `apply_presentation_messages` |
+| `direct` | `execute_presentation_message`, `apply_presentation_messages`, `canvas_owns_element`, `canvas_owns_listener` |
 | `proxy` | `UiPresentationProxy`, `UiPresentationProxyBinding`, `UiProxyError`; `src/proxy/forward.rs` holds `UiPresentationForwarder` and `UiPresentationForward` |
 | `rows` | `UiCollectionRows`, `UiCollectionRow`: publish keyed rows only when they changed |
 

@@ -249,6 +249,9 @@ fn generational_listener_ids_retire_on_remove_and_reuse_slots_at_next_generation
         })
         .unwrap();
     assert!(!first.is_zero());
+    assert!(store.owns_listener(canvas, a, UiListenerHostKind::Rust, first));
+    assert!(!store.owns_listener(canvas, b, UiListenerHostKind::Rust, first));
+    assert!(!store.owns_listener(canvas, a, UiListenerHostKind::Managed, first));
     // Wrong element and wrong host cannot remove the listener.
     assert!(
         !store

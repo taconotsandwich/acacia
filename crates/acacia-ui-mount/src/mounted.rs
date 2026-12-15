@@ -712,6 +712,19 @@ impl UiDocumentStore {
         Ok(false)
     }
 
+    /// Whether `listener` is a live handle registered on `canvas` and `element` for `host`.
+    pub fn owns_listener(
+        &self,
+        canvas: Entity,
+        element: acacia_ui_api::UiElementId,
+        host: acacia_ui_api::UiListenerHostKind,
+        listener: acacia_ui_api::UiListenerId,
+    ) -> bool {
+        self.listener_handles
+            .get(listener)
+            .is_some_and(|slot| slot.canvas == Some(canvas) && slot.element == element && slot.host == host)
+    }
+
     pub fn contains(&self, entity: Entity) -> bool {
         self.canvases.contains_key(&entity)
     }
