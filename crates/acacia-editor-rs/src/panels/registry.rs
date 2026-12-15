@@ -111,20 +111,26 @@ impl Panels {
             .collect();
         let mut failures = vec![];
         for (id, create) in registrations {
-            let result: Result<(), String> = catch_callback(|| {
-                let code = Rc::new(RefCell::new(catch_callback(|| Ok(create()))?));
-                catch_callback(|| code.borrow_mut().created(viewport))?;
-                let panel = LivePanel::new(
-                    self.context.clone(),
-                    GuiTarget::Overlay {
-                        viewport: viewport.into(),
-                        id: id.clone(),
-                    },
-                    code,
-                )?;
-                self.viewports.borrow_mut().get_mut(viewport).unwrap().push(panel);
-                Ok(())
-            });
+            let result: Result<(), PanelOpenError> = catch_panic(
+                || {
+                    let code = Rc::new(RefCell::new(catch_callback(|| create())?));
+                    catch_panic(
+                        || code.borrow_mut().created(viewport),
+                        EditorSessionError::CallbackPanicked,
+                    )?;
+                    let panel = LivePanel::new(
+                        self.context.clone(),
+                        GuiTarget::Overlay {
+                            viewport: viewport.into(),
+                            id: id.clone(),
+                        },
+                        code,
+                    )?;
+                    self.viewports.borrow_mut().get_mut(viewport).unwrap().push(panel);
+                    Ok(())
+                },
+                |panic| PanelOpenError::from(EditorSessionError::CallbackPanicked(panic)),
+            );
             if let Err(error) = result {
                 failures.push(format!("Rust overlay '{id}': {error}"));
             }
@@ -136,13 +142,7 @@ impl Panels {
         let mut failures = vec![];
         for panel in panels.into_iter().rev() {
             failures.extend(panel.retire());
-            failures.extend(
-                catch_callback(|| {
-                    drop(panel);
-                    Ok(())
-                })
-                .err(),
-            );
+            failures.extend(catch_callback(|| drop(panel)).err().map(|panic| panic.0));
         }
         Ok(acacia_editor_protocol::join_failures(failures)?)
     }
@@ -163,12 +163,12 @@ impl Panels {
         let old = self.shown.borrow_mut().take();
         let mut failures = old.map_or_else(Vec::new, |panel| panel.retire());
         if let (Some(path), Some(create)) = (path, factory) {
-            let result: Result<(), String> = (|| {
+            let result: Result<(), PanelOpenError> = (|| {
                 let existing = self.page_instances.borrow().get(path).cloned();
                 let code = match existing {
                     Some(code) => code,
                     None => {
-                        let code = Rc::new(RefCell::new(catch_callback(|| Ok(create()))?));
+                        let code = Rc::new(RefCell::new(catch_callback(create)?));
                         self.page_instances.borrow_mut().insert(path.into(), code.clone());
                         code
                     }
@@ -180,7 +180,7 @@ impl Panels {
                 )?);
                 Ok(())
             })();
-            failures.extend(result.err());
+            failures.extend(result.err().map(|error| error.to_string()));
         }
         Ok(acacia_editor_protocol::join_failures(failures)?)
     }
@@ -195,23 +195,11 @@ impl Panels {
         }
         failures.extend(self.show(None).err().map(|error| error.to_string()));
         for (_, entry) in std::mem::take(&mut *self.overlays.borrow_mut()) {
-            failures.extend(
-                catch_callback(|| {
-                    drop(entry);
-                    Ok(())
-                })
-                .err(),
-            );
+            failures.extend(catch_callback(|| drop(entry)).err().map(|panic| panic.0));
         }
         let values = std::mem::take(&mut *self.page_instances.borrow_mut());
         for (_, value) in values {
-            failures.extend(
-                catch_callback(|| {
-                    drop(value);
-                    Ok(())
-                })
-                .err(),
-            );
+            failures.extend(catch_callback(|| drop(value)).err().map(|panic| panic.0));
         }
         failures.extend(std::mem::take(&mut *self.failures.borrow_mut()));
         failures

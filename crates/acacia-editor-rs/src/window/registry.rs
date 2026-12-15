@@ -27,10 +27,7 @@ impl Drop for Entry {
         self.handle.0.active.set(false);
         self.failures.borrow_mut().extend(self.gui.clear());
         if let Some(code) = self.code.get_mut().take()
-            && let Err(error) = catch_callback(|| {
-                drop(code);
-                Ok(())
-            })
+            && let Err(error) = catch_callback(|| drop(code))
         {
             self.failures.borrow_mut().push(format!(
                 "Dropping Rust editor window '{}' failed: {error}",
@@ -96,8 +93,7 @@ impl Windows {
     }
     pub(super) fn token(&self) -> Result<u64, EditorSessionError> {
         self.context
-            .transport(crate::native::HostRequest::ClaimToken)
-            .map_err(|error| EditorSessionError::HostRejected(error.to_string()))?
+            .transport(crate::native::HostRequest::ClaimToken)?
             .as_u64()
             .filter(|id| *id != 0)
             .ok_or(EditorSessionError::WindowInvalidToken)
@@ -374,10 +370,7 @@ impl Windows {
         }
         let registrations = std::mem::take(&mut *self.registrations.borrow_mut());
         for registration in registrations.into_values() {
-            if let Err(error) = catch_callback(|| {
-                drop(registration);
-                Ok(())
-            }) {
+            if let Err(error) = catch_callback(|| drop(registration)) {
                 self.failures
                     .borrow_mut()
                     .push(format!("Dropping a Rust window factory failed: {error}"));

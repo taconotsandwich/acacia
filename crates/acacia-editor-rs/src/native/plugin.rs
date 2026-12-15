@@ -1,9 +1,60 @@
-use std::{cell::Cell, ptr::NonNull, rc::Rc};
+use std::{cell::Cell, fmt, ptr::NonNull, rc::Rc};
 
 use acacia_editor_protocol::callback::{MAX_MESSAGE_BYTES, valid_exchange_buffers};
 use serde_json::{Value, json};
 
-use crate::{EditorPluginSession, native::HostDispatch, plugins::PluginScope};
+use crate::{
+    EditorDeclarationsError, EditorPluginSession, EditorSessionError, native::HostDispatch, plugins::PluginScope,
+};
+
+#[derive(Debug)]
+enum PluginDispatchError {
+    DecodeRequest(serde_json::Error),
+    MissingOperation,
+    Declarations(EditorDeclarationsError),
+    DecodeDeclarations(serde_json::Error),
+    MissingHost,
+    AlreadyInitialized,
+    SessionNotLoaded,
+    EditorSession(EditorSessionError),
+}
+
+impl fmt::Display for PluginDispatchError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::DecodeRequest(error) | Self::DecodeDeclarations(error) => fmt::Display::fmt(error, f),
+            Self::MissingOperation => f.write_str("Missing Rust editor operation"),
+            Self::Declarations(error) => fmt::Display::fmt(error, f),
+            Self::MissingHost => f.write_str("Missing Rust editor host"),
+            Self::AlreadyInitialized => f.write_str("The Rust editor session is already initialized"),
+            Self::SessionNotLoaded => f.write_str("No Rust editor session is loaded"),
+            Self::EditorSession(error) => fmt::Display::fmt(error, f),
+        }
+    }
+}
+
+impl std::error::Error for PluginDispatchError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::DecodeRequest(error) | Self::DecodeDeclarations(error) => Some(error),
+            Self::Declarations(error) => Some(error),
+            Self::EditorSession(error) => Some(error),
+            Self::MissingOperation | Self::MissingHost | Self::AlreadyInitialized | Self::SessionNotLoaded => None,
+        }
+    }
+}
+
+impl From<EditorDeclarationsError> for PluginDispatchError {
+    fn from(error: EditorDeclarationsError) -> Self {
+        Self::Declarations(error)
+    }
+}
+
+impl From<EditorSessionError> for PluginDispatchError {
+    fn from(error: EditorSessionError) -> Self {
+        Self::EditorSession(error)
+    }
+}
 
 thread_local! {
     // Owning Rust TLS destructors pin a loaded image until thread exit.
@@ -70,11 +121,11 @@ pub unsafe fn dispatch(
                     return -1;
                 };
                 let result = serde_json::from_slice(bytes)
-                    .map_err(|error| error.to_string())
+                    .map_err(PluginDispatchError::DecodeRequest)
                     .and_then(|request| handle(request, host));
                 let value = match result {
                     Ok(value) => json!({"value": value}),
-                    Err(error) => json!({"error": error}),
+                    Err(error) => json!({"error": error.to_string()}),
                 };
                 let bytes = serde_json::to_vec(&value)
                     .unwrap_or_else(|_| br#"{"error":"Could not encode the Rust editor response"}"#.to_vec());
@@ -119,17 +170,19 @@ fn plugin_function_from_host(plugin: &str, function: &str) -> Option<acacia_dyli
     })
 }
 
-fn handle(request: Value, host: Option<HostDispatch>) -> Result<Value, String> {
-    let operation = request["operation"].as_str().ok_or("Missing Rust editor operation")?;
+fn handle(request: Value, host: Option<HostDispatch>) -> Result<Value, PluginDispatchError> {
+    let operation = request["operation"]
+        .as_str()
+        .ok_or(PluginDispatchError::MissingOperation)?;
     match operation {
         "declarations" => {
-            let text = crate::declarations().map_err(|error| error.to_string())?;
-            serde_json::from_str(&text).map_err(|error| error.to_string())
+            let text = crate::declarations()?;
+            serde_json::from_str(&text).map_err(PluginDispatchError::DecodeDeclarations)
         }
         "initialize" => {
-            let host = host.ok_or("Missing Rust editor host")?;
+            let host = host.ok_or(PluginDispatchError::MissingHost)?;
             if session().is_some() {
-                return Err("The Rust editor session is already initialized".into());
+                return Err(PluginDispatchError::AlreadyInitialized);
             }
             acacia_dylib::exports::connect_function_source(plugin_function_from_host);
             let arguments = &request["arguments"];
@@ -157,8 +210,7 @@ fn handle(request: Value, host: Option<HostDispatch>) -> Result<Value, String> {
                     Ok(response["value"].clone())
                 },
                 &arguments["state"],
-            )
-            .map_err(|error| error.to_string())?;
+            )?;
             SESSION.with(|current| current.set(Rc::into_raw(Rc::clone(&session))));
             Ok(json!(session.start()))
         }
@@ -168,10 +220,8 @@ fn handle(request: Value, host: Option<HostDispatch>) -> Result<Value, String> {
             Ok(json!(failures))
         }
         _ => {
-            let session = session().ok_or("No Rust editor session is loaded")?;
-            session
-                .call(operation, &request["arguments"])
-                .map_err(|error| error.to_string())
+            let session = session().ok_or(PluginDispatchError::SessionNotLoaded)?;
+            Ok(session.call(operation, &request["arguments"])?)
         }
     }
 }

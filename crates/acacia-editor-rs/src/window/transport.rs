@@ -156,25 +156,16 @@ impl Windows {
             let failures = crate::gui::read_actions(
                 &entry.gui,
                 |cursor| {
-                    let value = self
-                        .context
-                        .transport(crate::native::HostRequest::Presentation {
-                            owner: crate::native::GuiTarget::Window { id: id.clone() },
-                            instance: entry.handle.instance(),
-                            canvas,
-                            operation: crate::native::PresentationOperation::ReadActions { cursor },
-                        })
-                        .map_err(|error| error.to_string())?;
-                    serde_json::from_value(value).map_err(|error| error.to_string())
+                    let value = self.context.transport(crate::native::HostRequest::Presentation {
+                        owner: crate::native::GuiTarget::Window { id: id.clone() },
+                        instance: entry.handle.instance(),
+                        canvas,
+                        operation: crate::native::PresentationOperation::ReadActions { cursor },
+                    })?;
+                    Ok(serde_json::from_value(value)?)
                 },
                 || self.current(&entry) && entry.gui.canvas.get() == canvas,
-                |action| {
-                    self.with_code(&entry, |code| {
-                        code.action(action)
-                            .map_err(|error| EditorSessionError::Callback(error.into()))
-                    })
-                    .map_err(|error| error.to_string())
-                },
+                |action| self.with_code(&entry, |code| code.action(action)),
             );
             for failure in failures {
                 self.record(&entry, Err(failure));
@@ -247,33 +238,28 @@ impl Windows {
             if self.closed_initializing.borrow().contains(&window.id) {
                 continue;
             }
-            let result: Result<(), String> = (|| {
+            let result: Result<(), RestoreWindowError> = (|| {
                 if self.pending.borrow().contains_key(&window.id) {
-                    return Err("Duplicate restored window id".into());
+                    return Err(RestoreWindowError::DuplicateId);
                 }
                 let existing = self
                     .get(&window.id)
                     .filter(|entry| self.initializing.get() && entry.declaration == window.declaration_id);
                 if self.get(&window.id).is_some() && existing.is_none() {
-                    return Err("Duplicate restored window id".into());
+                    return Err(RestoreWindowError::DuplicateId);
                 }
                 let entry = match existing {
                     Some(entry) => entry,
-                    None => self
-                        .construct(window.id, &window.declaration_id)
-                        .map_err(|error| error.to_string())?,
+                    None => self.construct(window.id, &window.declaration_id)?,
                 };
-                self.with_code(&entry, |code| code.restore(&window.fields))
-                    .map_err(|error| error.to_string())?;
+                self.with_code(&entry, |code| code.restore(&window.fields))?;
                 {
-                    let mut properties = entry.handle.properties_mut().map_err(|error| error.to_string())?;
+                    let mut properties = entry.handle.properties_mut()?;
                     properties.title = window.title;
                     properties.min_size = window.min_size;
                     properties.max_size = window.max_size.map(|value| value.unwrap_or(f32::INFINITY));
                     properties.has_unsaved_changes = window.unsaved;
-                    properties
-                        .set_update_interval(window.update_interval)
-                        .map_err(|error| error.to_string())?;
+                    properties.set_update_interval(window.update_interval)?;
                 }
                 if !self.current(&entry) {
                     self.pending.borrow_mut().insert(entry.handle.id().into(), entry);
@@ -286,5 +272,44 @@ impl Windows {
                     .push(format!("Rust editor window state could not restore: {error}"));
             }
         }
+    }
+}
+
+#[derive(Debug)]
+enum RestoreWindowError {
+    DuplicateId,
+    Session(EditorSessionError),
+    Window(EditorWindowError),
+}
+
+impl fmt::Display for RestoreWindowError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::DuplicateId => f.write_str("Duplicate restored window id"),
+            Self::Session(error) => fmt::Display::fmt(error, f),
+            Self::Window(error) => fmt::Display::fmt(error, f),
+        }
+    }
+}
+
+impl std::error::Error for RestoreWindowError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::DuplicateId => None,
+            Self::Session(error) => Some(error),
+            Self::Window(error) => Some(error),
+        }
+    }
+}
+
+impl From<EditorSessionError> for RestoreWindowError {
+    fn from(error: EditorSessionError) -> Self {
+        Self::Session(error)
+    }
+}
+
+impl From<EditorWindowError> for RestoreWindowError {
+    fn from(error: EditorWindowError) -> Self {
+        Self::Window(error)
     }
 }

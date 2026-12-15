@@ -107,12 +107,12 @@ pub(super) struct ComponentGui<T: ComponentEditor> {
     pub gui: InspectorGui<T>,
 }
 impl<T: ComponentEditor> InspectorGuiInstance for ComponentGui<T> {
-    fn create(&mut self) -> Result<(), String> {
+    fn create(&mut self) -> Result<(), crate::EditorSessionError> {
         self.value
             .create_inspector_gui(&self.gui)
-            .map_err(|error| error.to_string())
+            .map_err(crate::EditorSessionError::Callback)
     }
-    fn action(&mut self, action: UIActionEvent<'_>) -> Result<(), String> {
+    fn action(&mut self, action: UIActionEvent<'_>) -> Result<(), crate::EditorSessionError> {
         self.gui.gui.dispatch(&mut self.value.clone(), action)
     }
 }

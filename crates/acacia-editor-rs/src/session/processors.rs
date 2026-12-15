@@ -1,4 +1,4 @@
-use super::{EditorPluginSession, catch_callback};
+use super::{EditorPluginSession, invoke_raw_callback};
 use crate::EditorSessionError;
 use acacia_script_rs::editor::EditorDeclarationKind;
 use serde_json::{Value, json};
@@ -36,7 +36,7 @@ impl EditorPluginSession {
         let arguments = arguments.to_string();
         let mut failures = Vec::new();
         for callback in callbacks {
-            if let Err(error) = catch_callback(|| (callback.invoke)(&arguments)) {
+            if let Err(error) = invoke_raw_callback(callback.invoke, &arguments) {
                 failures.push(format!("Rust editor {kind} '{}' failed: {error}", callback.type_name));
                 if stop {
                     break;

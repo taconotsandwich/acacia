@@ -50,7 +50,7 @@ pub use curve::{
     CurveSurface, CurveView, bind_curve,
 };
 #[cfg(feature = "plugin")]
-pub use gui::{EditorGui, EditorGuiError, UIPresentation, UIPresentationError};
+pub use gui::{EditorGui, UIPresentation, UIPresentationError};
 #[cfg(feature = "plugin")]
 pub use window::{
     DeclaredEditorWindow, EditorWindow, EditorWindowDeclaration, EditorWindowError, EditorWindowInstances,
@@ -147,12 +147,12 @@ pub fn declarations() -> Result<String, EditorDeclarationsError> {
         acacia_script_manifest::editor::DeclarationLevel::Project,
     );
     inspectors::apply_multi_edit_declarations(&mut document, |_| true)
-        .map_err(EditorDeclarationsError::MultiEditCallbackPanicked)?;
+        .map_err(|panic| EditorDeclarationsError::MultiEditCallbackPanicked(panic.0))?;
     serde_json::to_string(&document).map_err(EditorDeclarationsError::Encode)
 }
 
 mod session_error;
-pub use session_error::{EditorSessionError, LinkedEditorError, PackageAssetError};
+pub use session_error::{EditorGuiError, EditorSessionError, LinkedEditorError, PackageAssetError};
 
 #[cfg(feature = "plugin")]
 mod session;

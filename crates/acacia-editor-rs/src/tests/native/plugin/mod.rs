@@ -10,7 +10,15 @@ fn malformed_window_capture_does_not_leave_an_initialized_image() {
         Some(unused_host),
     )
     .unwrap_err();
-    assert!(error.contains("sequence"), "{error}");
+    assert!(
+        matches!(
+            error,
+            PluginDispatchError::EditorSession(EditorSessionError::SavedWindow(
+                crate::native::SavedWindowError::DecodeState(_)
+            ))
+        ),
+        "{error}"
+    );
     assert!(session().is_none());
 }
 

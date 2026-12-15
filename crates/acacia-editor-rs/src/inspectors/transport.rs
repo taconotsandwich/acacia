@@ -2,7 +2,7 @@ use super::*;
 use crate::{
     EditorSessionError,
     native::{GuiTarget, HostRequest, PresentationOperation},
-    session::{catch_callback, catch_panic},
+    session::catch_panic,
 };
 use std::collections::BTreeMap;
 
@@ -60,25 +60,25 @@ impl Inspectors {
         crate::gui::read_actions(
             &entry.gui,
             |cursor| {
-                let value = self
-                    .context
-                    .transport(HostRequest::Presentation {
-                        owner: entry.surface.target.clone(),
-                        instance: entry.surface.instance,
-                        canvas,
-                        operation: PresentationOperation::ReadActions { cursor },
-                    })
-                    .map_err(|error| error.to_string())?;
-                serde_json::from_value(value).map_err(|error| error.to_string())
+                let value = self.context.transport(HostRequest::Presentation {
+                    owner: entry.surface.target.clone(),
+                    instance: entry.surface.instance,
+                    canvas,
+                    operation: PresentationOperation::ReadActions { cursor },
+                })?;
+                Ok(serde_json::from_value(value)?)
             },
             || entry.surface.active.get() && entry.gui.canvas.get() == canvas,
             |action| {
                 let mut code = entry
                     .code
                     .try_borrow_mut()
-                    .map_err(|_| "The inspector action is already running")?;
+                    .map_err(|_| EditorSessionError::CallbackReentered {
+                        kind: "inspector action",
+                        id: entry.section.id.clone(),
+                    })?;
                 if let Some(code) = code.as_mut() {
-                    catch_callback(|| code.action(action))?;
+                    catch_panic(|| code.action(action), EditorSessionError::CallbackPanicked)?;
                 }
                 Ok(())
             },

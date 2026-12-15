@@ -1,4 +1,4 @@
-use crate::{EditorContext, EditorGuiError, EditorWindowError, WindowHandle, native::GuiTarget};
+use crate::{EditorContext, EditorGuiError, EditorSessionError, EditorWindowError, WindowHandle, native::GuiTarget};
 use std::{cell::Cell, rc::Rc};
 
 #[derive(Clone)]
@@ -17,12 +17,11 @@ pub struct Surface {
 }
 
 impl Surface {
-    pub fn new(context: EditorContext, target: GuiTarget) -> Result<Rc<Self>, String> {
+    pub fn new(context: EditorContext, target: GuiTarget) -> Result<Rc<Self>, EditorSessionError> {
         let instance = context
-            .transport(crate::native::HostRequest::ClaimToken)
-            .map_err(|error| error.to_string())?
+            .transport(crate::native::HostRequest::ClaimToken)?
             .as_u64()
-            .ok_or("Invalid editor GUI instance token")?;
+            .ok_or(EditorSessionError::InvalidGuiInstanceToken)?;
         Ok(Rc::new(Self {
             target,
             instance,

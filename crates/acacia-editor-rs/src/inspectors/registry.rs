@@ -41,22 +41,51 @@ impl Entry {
     pub fn retire(&self) -> Vec<String> {
         let mut errors = vec![];
         if let Some(component) = &self.component {
-            errors.extend(catch_callback(|| component.disable()).err());
+            errors.extend(
+                catch_panic(|| component.disable(), EditorSessionError::CallbackPanicked)
+                    .err()
+                    .map(|error| error.to_string()),
+            );
         }
         self.surface.active.set(false);
         errors.extend(self.gui.clear());
         let old = self.code.borrow_mut().take();
-        errors.extend(
-            catch_callback(|| {
-                drop(old);
-                Ok(())
-            })
-            .err(),
-        );
+        errors.extend(catch_callback(|| drop(old)).err().map(|panic| panic.0));
         errors
     }
     pub fn layout(&self) -> Value {
         json!({"id": self.section.id, "document": *self.gui.document.borrow(), "defaultFields": self.defaults.get(), "instance": self.surface.instance})
+    }
+}
+
+#[derive(Debug)]
+struct InspectorOpenError {
+    primary: EditorSessionError,
+    cleanup: Vec<String>,
+}
+
+impl std::fmt::Display for InspectorOpenError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}", self.primary)?;
+        for failure in &self.cleanup {
+            write!(f, "\n{failure}")?;
+        }
+        Ok(())
+    }
+}
+
+impl std::error::Error for InspectorOpenError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        Some(&self.primary)
+    }
+}
+
+impl From<EditorSessionError> for InspectorOpenError {
+    fn from(primary: EditorSessionError) -> Self {
+        Self {
+            primary,
+            cleanup: Vec::new(),
+        }
     }
 }
 
@@ -159,8 +188,7 @@ impl Inspectors {
             GuiTarget::Inspector {
                 section: section.id.clone(),
             },
-        )
-        .map_err(EditorSessionError::HostRejected)?;
+        )?;
         let defaults = if fallback && section.field.is_none() {
             Some("before")
         } else {
@@ -175,16 +203,19 @@ impl Inspectors {
             code: RefCell::default(),
         }))
     }
-    fn open(&self, section: Section) -> Result<Rc<Entry>, String> {
-        let mut entry = self.empty(section, false).map_err(|error| error.to_string())?;
-        let result = (|| {
+    fn open(&self, section: Section) -> Result<Rc<Entry>, InspectorOpenError> {
+        let mut entry = self.empty(section, false)?;
+        let result: Result<(), EditorSessionError> = (|| {
             if let Some(field) = &entry.section.field {
                 let create = self
                     .drawers
                     .get(&field.attribute)
-                    .ok_or_else(|| format!("No Rust field drawer for '{}'", field.attribute))?
+                    .ok_or_else(|| EditorSessionError::MissingHandler {
+                        kind: "field drawer",
+                        id: field.attribute.clone(),
+                    })?
                     .as_ref()
-                    .map_err(|lookup| lookup.clone().into_error().to_string())?;
+                    .map_err(|lookup| lookup.clone().into_error())?;
                 let handle = FieldHandle {
                     nodes: entry.section.nodes.clone(),
                     component: entry.section.component_type.clone(),
@@ -192,16 +223,14 @@ impl Inspectors {
                     display_name: field.label.clone(),
                     arguments: field.arguments.clone(),
                 };
-                let code = catch_callback(|| Ok(create(entry.surface.clone(), entry.gui.clone(), handle)))?;
+                let code = catch_callback(|| create(entry.surface.clone(), entry.gui.clone(), handle))?;
                 *entry.code.borrow_mut() = Some(code);
             } else {
-                let component = self
-                    .component(&entry.section.component_type)
-                    .map_err(|error| error.to_string())?;
+                let component = self.component(&entry.section.component_type)?;
                 Rc::get_mut(&mut entry)
                     .expect("the section is not published yet")
                     .component = Some(component.clone());
-                catch_callback(|| component.enable())?;
+                catch_panic(|| component.enable(), EditorSessionError::CallbackPanicked)?;
                 let code = component.gui(
                     entry.surface.clone(),
                     entry.gui.clone(),
@@ -210,19 +239,15 @@ impl Inspectors {
                 );
                 *entry.code.borrow_mut() = Some(code);
             }
-            catch_callback(|| entry.code.borrow_mut().as_mut().unwrap().create())
+            catch_panic(
+                || entry.code.borrow_mut().as_mut().unwrap().create(),
+                EditorSessionError::CallbackPanicked,
+            )
         })();
-        if let Err(error) = result {
-            let mut failures = vec![error];
-            failures.extend(entry.retire());
-            failures.extend(
-                catch_callback(|| {
-                    drop(entry);
-                    Ok(())
-                })
-                .err(),
-            );
-            return Err(failures.join("\n"));
+        if let Err(primary) = result {
+            let mut cleanup = entry.retire();
+            cleanup.extend(catch_callback(|| drop(entry)).err().map(|panic| panic.0));
+            return Err(InspectorOpenError { primary, cleanup });
         }
         Ok(entry)
     }
@@ -284,11 +309,7 @@ impl Inspectors {
         if let Some(entry) = entry {
             let errors = entry.retire();
             self.failures.borrow_mut().extend(errors);
-            let error = catch_callback(|| {
-                drop(entry);
-                Ok(())
-            })
-            .err();
+            let error = catch_callback(|| drop(entry)).err().map(|panic| panic.0);
             self.failures.borrow_mut().extend(error);
         }
     }
@@ -302,11 +323,7 @@ impl Inspectors {
         }
         let old = std::mem::take(&mut *self.cached.borrow_mut());
         for (_, value) in old {
-            let error = catch_callback(|| {
-                drop(value);
-                Ok(())
-            })
-            .err();
+            let error = catch_callback(|| drop(value)).err().map(|panic| panic.0);
             self.failures.borrow_mut().extend(error);
         }
         std::mem::take(&mut *self.failures.borrow_mut())
