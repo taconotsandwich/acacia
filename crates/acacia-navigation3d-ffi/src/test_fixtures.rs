@@ -1,11 +1,49 @@
 //! Fixture exports for the managed test suites, built only with the
 //! `test-fixtures` feature.
 
-use acacia_scripting_core::abi::Out;
+use std::collections::BTreeMap;
+use std::sync::{Mutex, PoisonError};
+
+use acacia_scripting_core::abi::{HandleTable, Out};
 use acacia_scripting_core::error_buffer::set_last_error;
 use glam::Vec3;
 
 use acacia_navigation3d::NavigationWorld3D;
+
+struct TileBufferTable {
+    table: HandleTable<Box<[u8]>>,
+    by_ptr: BTreeMap<usize, (u64, usize)>,
+}
+
+impl TileBufferTable {
+    const fn new() -> Self {
+        Self {
+            table: HandleTable::new(),
+            by_ptr: BTreeMap::new(),
+        }
+    }
+
+    fn store(&mut self, mut bytes: Box<[u8]>) -> Option<(*mut u8, u32)> {
+        let len = bytes.len();
+        let ptr = bytes.as_mut_ptr();
+        let id = self.table.insert(bytes)?;
+        self.by_ptr.insert(ptr as usize, (id, len));
+        Some((ptr, len as u32))
+    }
+
+    fn release(&mut self, ptr: *mut u8, len: usize) -> bool {
+        let Some(&(id, stored_len)) = self.by_ptr.get(&(ptr as usize)) else {
+            return false;
+        };
+        if stored_len != len {
+            return false;
+        }
+        self.by_ptr.remove(&(ptr as usize));
+        self.table.remove(id).is_some()
+    }
+}
+
+static TILE_BUFFERS: Mutex<TileBufferTable> = Mutex::new(TileBufferTable::new());
 
 /// Tile width/height in cells used by the test-grid bake helper. Picked to
 /// match the tile_size of 10.0 below (one cell per world unit) so the parent
@@ -54,9 +92,11 @@ fn bake_test_grid_tile(x: i32, z: i32) -> (*mut u8, u32) {
     let mesh = build_test_grid_navmesh();
     let tile = NavMeshTile::from_navmesh(&mesh, TileCoord::new(x, z), TEST_GRID_TILE_SIZE);
     let bytes = write_tile(&tile).into_boxed_slice();
-    // A test grid tile is a few kilobytes, far below `u32::MAX`.
-    let len = bytes.len() as u32;
-    (Box::into_raw(bytes).cast::<u8>(), len)
+    TILE_BUFFERS
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .store(bytes)
+        .unwrap_or((std::ptr::null_mut(), 0))
 }
 
 fn build_test_grid_navmesh() -> acacia_navigation3d::navmesh::NavMesh3D {
@@ -121,22 +161,19 @@ fn build_test_grid_navmesh() -> acacia_navigation3d::navmesh::NavMesh3D {
 
 /// Free a buffer returned by [`acacia_nav3d_tiled_bake_test_grid_tile`].
 ///
-/// # Safety
-///
-/// `ptr` must be the exact pointer returned by the bake helper and `len` the
-/// exact length reported. Passing anything else is undefined behavior.
+/// Passing null, zero length, a wrong length, or an already-freed pointer is
+/// rejected safely without undefined behavior.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_nav3d_tiled_free_test_bytes(ptr: *mut u8, len: u32) {
+pub extern "C" fn acacia_nav3d_tiled_free_test_bytes(ptr: *mut u8, len: u32) {
     acacia_scripting_core::abi::guard(|| {
         if ptr.is_null() || len == 0 {
             return;
         }
-        let bytes = std::ptr::slice_from_raw_parts_mut(ptr, len as usize);
-        // SAFETY: the caller passes back the pointer and length the bake helper
-        // returned, which `Box::into_raw` made from a `Box<[u8]>` of that length,
-        // and frees it once.
-        drop(unsafe { Box::from_raw(bytes) });
+        let _ = TILE_BUFFERS
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .release(ptr, len as usize);
     })
 }
 

@@ -153,12 +153,8 @@ pub unsafe extern "C" fn acacia_script_field_map_load(path_ptr: *const u8, path_
             return StatusCode::InvalidArgument;
         }
 
-        // SAFETY: `path_ptr` was checked non-null and `path_len` non-negative just above, and the
-        // `# Safety` contract says `path_ptr` points to `path_len` readable bytes the host keeps alive
-        // for this call. u8 needs no alignment, the non-negative i32 converts to usize losslessly, and
-        // the borrowed slice and the `&str`/`Path` views of it are only used inside this call; the
-        // loaded resource owns its own data.
-        let path_str = match std::str::from_utf8(unsafe { std::slice::from_raw_parts(path_ptr, path_len as usize) }) {
+        // SAFETY: `# Safety` guarantees `path_ptr` points to `path_len` readable bytes for this call.
+        let path_str = match unsafe { acacia_scripting_core::abi::utf8(path_ptr, path_len) } {
             Ok(s) => s,
             Err(_) => {
                 abort_registration_set();

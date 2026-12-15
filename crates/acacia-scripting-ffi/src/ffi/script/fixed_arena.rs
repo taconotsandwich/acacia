@@ -123,13 +123,16 @@ pub unsafe extern "C" fn acacia_script_fixed_fields_publish(words: *const u64, w
             return StatusCode::Ok;
         }
         let word_len = word_count as usize;
-        if words.is_null() || !word_len.is_multiple_of(FIXED_FIELD_PUBLISH_RECORD_WORDS) {
+        if !word_len.is_multiple_of(FIXED_FIELD_PUBLISH_RECORD_WORDS) {
             set_last_error("publish words must be non-null and a whole number of 5-word records");
             return StatusCode::InvalidArgument;
         }
-        // SAFETY: `words` is non-null, and the `# Safety` contract makes it point to
-        // `word_len` readable `u64` words untouched for this call.
-        let words = unsafe { std::slice::from_raw_parts(words, word_len) };
+        // SAFETY: the `# Safety` contract guarantees `words` points to `word_count` readable,
+        // aligned `u64` words untouched for this call.
+        let Ok(words) = (unsafe { acacia_scripting_core::abi::slice(words, word_count) }) else {
+            set_last_error("publish words must be non-null and a whole number of 5-word records");
+            return StatusCode::InvalidArgument;
+        };
         let mut mutations = Vec::with_capacity(word_len / FIXED_FIELD_PUBLISH_RECORD_WORDS);
         for &[entity_bits, script_type_id, layout_id, attachment_identity, field_id] in
             words.as_chunks::<FIXED_FIELD_PUBLISH_RECORD_WORDS>().0

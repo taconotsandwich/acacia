@@ -147,15 +147,21 @@ pub unsafe extern "C" fn acacia_animator3d_configure_ragdoll(
     count: i32,
 ) -> StatusCode {
     acacia_scripting_core::abi::guard(|| {
-        if bones.is_null() || !(1..=u16::MAX as i32).contains(&count) || root_bone > u16::MAX as u32 {
+        if !(1..=u16::MAX as i32).contains(&count) || root_bone > u16::MAX as u32 {
             return error(
                 StatusCode::InvalidArgument,
                 "invalid ragdoll root, bindings pointer or count",
             );
         }
+        // SAFETY: C# passes `bones` as `count` readable bindings for this call.
+        let Ok(bones) = (unsafe { acacia_scripting_core::abi::slice(bones, count) }) else {
+            return error(
+                StatusCode::InvalidArgument,
+                "invalid ragdoll root, bindings pointer or count",
+            );
+        };
         let mut mapping = RagdollMapping::default();
-        // SAFETY: `bones` was checked non-null and C# passes it as `count` readable bindings.
-        for bone in unsafe { std::slice::from_raw_parts(bones, count as usize) } {
+        for bone in bones {
             let Ok(bone_index) = u16::try_from(bone.bone_index) else {
                 return error(
                     StatusCode::InvalidArgument,

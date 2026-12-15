@@ -182,11 +182,13 @@ unsafe fn decode_logical_keys(
             return Err(StatusCode::InvalidArgument);
         }
     };
-    // SAFETY: `count` is positive and `keys` non-null here (both checked above), and every caller
-    // passes the pointer/count pair from `acacia_script_set_lifecycle_descriptor`, whose `# Safety`
-    // contract gives `count * 2` readable, aligned u64 values. `pair_count` is that product,
-    // computed with `checked_mul`, and the pairs are copied into owned keys before return.
-    let pairs = unsafe { std::slice::from_raw_parts(keys, pair_count) };
+    // SAFETY: every caller passes the pointer/count pair from
+    // `acacia_script_set_lifecycle_descriptor`, whose `# Safety` contract gives
+    // `count * 2` readable, aligned u64 values.
+    let pairs = unsafe { acacia_scripting_core::abi::slice(keys, pair_count) }.map_err(|_| {
+        set_last_error(&format!("managed lifecycle {kind} key pointer is invalid"));
+        StatusCode::InvalidArgument
+    })?;
     Ok(pairs
         .as_chunks::<2>()
         .0
@@ -235,11 +237,8 @@ pub unsafe extern "C" fn acacia_script_register_type(
             return StatusCode::InvalidArgument;
         }
 
-        // SAFETY: `name_ptr` was checked non-null and `name_len` positive just above, and the
-        // `# Safety` contract says `name_ptr` points to `name_len` readable bytes kept alive for this
-        // call. u8 needs no alignment, the positive i32 converts to usize losslessly, and the borrowed
-        // bytes are copied into an owned String before return.
-        let name = match std::str::from_utf8(unsafe { std::slice::from_raw_parts(name_ptr, name_len as usize) }) {
+        // SAFETY: `# Safety` guarantees `name_ptr` points to `name_len` readable bytes for this call.
+        let name = match unsafe { acacia_scripting_core::abi::utf8(name_ptr, name_len) } {
             Ok(s) => s.to_owned(),
             Err(_) => {
                 set_last_error("name is not valid UTF-8");
@@ -373,22 +372,17 @@ pub unsafe extern "C" fn acacia_script_set_required_native_components(
             type_id,
             keys_len
         );
-        if keys_len < 0 || (keys_len > 0 && keys_ptr.is_null()) {
-            set_last_error("invalid required native component keys pointer/length");
-            return StatusCode::InvalidArgument;
-        }
-        let bytes = if keys_len == 0 {
-            &[][..]
-        } else {
-            // SAFETY: this branch runs only for a positive `keys_len`, and a positive length with a
-            // null `keys_ptr` was rejected above, so the `# Safety` contract gives `keys_len` readable
-            // bytes at `keys_ptr` for this call. u8 needs no alignment, and the keys are copied into
-            // owned Strings before return.
-            unsafe { std::slice::from_raw_parts(keys_ptr, keys_len as usize) }
-        };
-        let Ok(text) = std::str::from_utf8(bytes) else {
-            set_last_error("required native component keys are not valid UTF-8");
-            return StatusCode::InvalidArgument;
+        // SAFETY: `# Safety` guarantees `keys_ptr` points to `keys_len` readable bytes, or null for zero.
+        let text = match unsafe { acacia_scripting_core::abi::utf8(keys_ptr, keys_len) } {
+            Ok(text) => text,
+            Err(acacia_scripting_core::abi::ArgError::InvalidUtf8 { .. }) => {
+                set_last_error("required native component keys are not valid UTF-8");
+                return StatusCode::InvalidArgument;
+            }
+            Err(_) => {
+                set_last_error("invalid required native component keys pointer/length");
+                return StatusCode::InvalidArgument;
+            }
         };
         let keys = if text.is_empty() {
             Vec::new()
@@ -448,21 +442,13 @@ pub unsafe extern "C" fn acacia_script_set_required_components(
             count
         );
 
-        if count < 0 {
-            set_last_error("count must be non-negative");
-            return StatusCode::InvalidArgument;
-        }
-
-        let ids: Vec<ScriptTypeId> = if count == 0 || component_ids.is_null() {
-            Vec::new()
-        } else {
-            // SAFETY: this branch runs only for a positive `count` with a non-null `component_ids`, so
-            // the `# Safety` contract gives `count` readable, aligned u64 values for this call. The
-            // positive i32 converts to usize losslessly, and the ids are copied into an owned Vec
-            // before return.
-            let slice = unsafe { std::slice::from_raw_parts(component_ids, count as usize) };
-            slice.iter().map(|&id| ScriptTypeId(id)).collect()
+        // SAFETY: `# Safety` guarantees `component_ids` points to `count` readable, aligned u64
+        // values, or is null for zero count.
+        let slice = match unsafe { acacia_scripting_core::abi::slice(component_ids, count) } {
+            Ok(slice) => slice,
+            Err(err) => return acacia_scripting_core::report("component_ids", err),
         };
+        let ids: Vec<ScriptTypeId> = slice.iter().map(|&id| ScriptTypeId(id)).collect();
 
         match write_resource_optional::<ScriptTypeMap, _>(|stm| {
             let tid = ScriptTypeId::from(type_id);

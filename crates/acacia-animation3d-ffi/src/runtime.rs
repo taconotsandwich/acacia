@@ -150,14 +150,12 @@ pub unsafe extern "C" fn acacia_animation_get_cadence(out: *mut u8, capacity: i3
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn acacia_animation_set_cadence(values: *const u8, count: i32) -> StatusCode {
     guard(|| {
-        if !(0..=256).contains(&count) || (count > 0 && values.is_null()) {
+        if !(0..=256).contains(&count) {
             return StatusCode::InvalidArgument;
         }
-        let values = if count == 0 {
-            &[][..]
-        } else {
-            // SAFETY: Caller provides count readable bytes; count is positive and bounded.
-            unsafe { std::slice::from_raw_parts(values, count as usize) }
+        // SAFETY: Caller provides `count` readable bytes, or null for zero.
+        let Ok(values) = (unsafe { acacia_scripting_core::abi::slice(values, count) }) else {
+            return StatusCode::InvalidArgument;
         };
         if values.contains(&0) {
             return StatusCode::InvalidArgument;
