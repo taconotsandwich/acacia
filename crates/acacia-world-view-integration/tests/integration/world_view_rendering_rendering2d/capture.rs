@@ -2,7 +2,7 @@ use acacia_core::AssetId;
 use acacia_editor::viewport::ViewportSurfaceKind;
 use acacia_editor_test_support::world_view::node_2d;
 use acacia_editor_test_support::world_view::test_world;
-use acacia_rendering_editor::viewport::ViewportRenderer;
+use acacia_rendering_editor::viewport::{ViewportError, ViewportRenderer};
 use uuid::Uuid;
 
 #[cfg(feature = "acacia-rendering2d")]
@@ -58,9 +58,10 @@ fn missing_authored_sprite_cannot_produce_a_successful_background_capture() {
             acacia_editor_test_support::world_view::TEST_CAPTURE_TIMEOUT,
         )
         .unwrap_err();
-    assert!(error.contains("unresolved runtime asset dependencies"), "{error}");
-    assert!(error.contains("sprites=1"), "{error}");
-    assert!(error.contains("failed=1"), "{error}");
+    let ViewportError::UnresolvedCaptureAssets(status) = &error else {
+        panic!("a failed sprite holds the capture back: {error}");
+    };
+    assert_eq!((status.sprites, status.failed), (1, 1), "{error}");
     assert_eq!(renderer.completed_readbacks, 0);
     assert!(!renderer.has_pending_readback());
 
@@ -74,8 +75,10 @@ fn missing_authored_sprite_cannot_produce_a_successful_background_capture() {
             acacia_editor_test_support::world_view::TEST_CAPTURE_TIMEOUT,
         )
         .unwrap_err();
-    assert!(error.contains("sprites=1"), "{error}");
-    assert!(error.contains("missing=1"), "{error}");
+    let ViewportError::UnresolvedCaptureAssets(status) = &error else {
+        panic!("a sprite without a loader holds the capture back: {error}");
+    };
+    assert_eq!((status.sprites, status.missing), (1, 1), "{error}");
     assert_eq!(renderer.completed_readbacks, 0);
     assert!(!renderer.has_pending_readback());
 }

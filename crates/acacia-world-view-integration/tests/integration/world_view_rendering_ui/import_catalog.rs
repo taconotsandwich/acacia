@@ -2,8 +2,8 @@ use acacia_core::AssetId;
 use acacia_core::AssetState;
 use acacia_editor_test_support::ui_fixtures::screen_space_canvas;
 use acacia_loader::AssetServer;
-use acacia_rendering_editor::viewport::ViewportRenderer;
 use acacia_rendering_editor::viewport::test_support::import_catalog::publish;
+use acacia_rendering_editor::viewport::{ViewportError, ViewportRenderer};
 
 #[test]
 fn viewport_import_catalog_requires_ui_documents_before_capturing_a_ui_only_world() {
@@ -28,8 +28,10 @@ fn viewport_import_catalog_requires_ui_documents_before_capturing_a_ui_only_worl
             acacia_editor_test_support::world_view::TEST_CAPTURE_TIMEOUT,
         )
         .unwrap_err();
-    assert!(error.contains("ui_documents=1"), "{error}");
-    assert!(error.contains("failed=1"), "{error}");
+    let ViewportError::UnresolvedCaptureAssets(status) = &error else {
+        panic!("a failed UI document holds the capture back: {error}");
+    };
+    assert_eq!((status.ui_documents, status.failed), (1, 1), "{error}");
     assert_eq!(renderer.completed_readbacks, 0);
 
     let bytes = acacia_editor_test_support::ui_documents::compiled_bytes("<html><body><div>ready</div></body></html>");

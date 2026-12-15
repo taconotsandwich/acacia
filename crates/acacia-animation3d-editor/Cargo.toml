@@ -39,7 +39,7 @@ graph = [
 # What the package adds to the World View: its plugin and the imported clips,
 # skeletons, skins and morph targets it hydrates. With `rendering3d`, the
 # plugin also drives skinned and morphed 3D renderers.
-world-view = ["dep:acacia-editor-host"]
+world-view = ["dep:acacia-editor-host", "dep:acacia-asset"]
 rendering3d = ["world-view", "acacia-animation3d/runtime-render"]
 animation2d = [
     "dep:acacia-animation2d",
