@@ -265,7 +265,7 @@ fn how_a_change_stands_is_read_from_the_file() {
     assert!(matches!(
         row.standing(Err(RemoteMixError::ReadAsset {
             id: "x".to_owned(),
-            reason: "gone".to_owned(),
+            source: Arc::new(std::io::Error::new(std::io::ErrorKind::NotFound, "gone")),
         })),
         Standing::Blocked(_)
     ));

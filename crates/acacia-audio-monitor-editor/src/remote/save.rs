@@ -2,6 +2,8 @@
 //! step, planned against the files as they stand when it runs.
 
 use std::collections::HashMap;
+use std::io;
+use std::sync::Arc;
 
 use acacia_audio::{AudioEvent, AudioEventInspection};
 
@@ -30,16 +32,22 @@ impl Sources {
         })
     }
 
-    fn asset(&mut self, id: &str) -> Result<&mut DocumentSession, String> {
+    fn asset(&mut self, id: &str) -> Result<&mut DocumentSession, Arc<dyn std::error::Error + Send + Sync>> {
         if !self.assets.contains_key(id) {
             let asset = host::asset(id)
-                .map_err(|error| error.to_string())?
-                .ok_or_else(|| format!("Asset {id} is gone."))?;
-            let document = DocumentSession::open_asset(id, &asset.path).map_err(|error| error.to_string())?;
+                .map_err(|error| Arc::new(error) as Arc<dyn std::error::Error + Send + Sync>)?
+                .ok_or_else(|| {
+                    Arc::new(io::Error::new(io::ErrorKind::NotFound, format!("Asset {id} is gone.")))
+                        as Arc<dyn std::error::Error + Send + Sync>
+                })?;
+            let document = DocumentSession::open_asset(id, &asset.path)
+                .map_err(|error| Arc::new(error) as Arc<dyn std::error::Error + Send + Sync>)?;
             self.assets.insert(id.to_owned(), document);
         }
-        let document = self.assets.get_mut(id);
-        document.ok_or_else(|| format!("Asset {id} is gone."))
+        self.assets.get_mut(id).ok_or_else(|| {
+            Arc::new(io::Error::new(io::ErrorKind::NotFound, format!("Asset {id} is gone.")))
+                as Arc<dyn std::error::Error + Send + Sync>
+        })
     }
 
     /// The files of `homes`, caught up with whatever happened to them.
@@ -51,7 +59,9 @@ impl Sources {
                 continue;
             };
             let text = self.asset(id).and_then(|document| {
-                document.sync().map_err(|error| error.to_string())?;
+                document
+                    .sync()
+                    .map_err(|error| Arc::new(error) as Arc<dyn std::error::Error + Send + Sync>)?;
                 Ok(document.text().to_owned())
             });
             assets.insert(id.clone(), text);
@@ -72,7 +82,7 @@ impl Sources {
             let RemoteValue::Number(value) = row.value else {
                 return Err(format!("{} holds a number.", row.target.text()));
             };
-            let document = self.asset(asset)?;
+            let document = self.asset(asset).map_err(|error| error.to_string())?;
             document
                 .stage(|event: &mut AudioEvent| {
                     set_event_default(event, parameter, value);

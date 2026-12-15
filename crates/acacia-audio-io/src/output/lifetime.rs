@@ -2,15 +2,12 @@ use std::fmt;
 use std::sync::mpsc::sync_channel;
 use std::thread::JoinHandle;
 
-/// Boxed error returned by a [`ThreadOwner`] initializer callback.
-pub type BoxedInitError = Box<dyn std::error::Error + Send + Sync>;
-
 /// Failure when spawning a [`ThreadOwner`] or initializing its thread-bound state.
 #[derive(Debug)]
 pub enum ThreadOwnerError {
     SpawnThread { name: String, source: std::io::Error },
     StoppedDuringInit { name: String },
-    Initialize(BoxedInitError),
+    Initialize(Box<dyn std::error::Error + Send + Sync>),
 }
 
 impl fmt::Display for ThreadOwnerError {
@@ -72,7 +69,10 @@ impl ThreadOwner {
 
     pub fn spawn_event_service<T: 'static, R: Send + 'static, Q: Send + 'static, E: Send + 'static>(
         name: &str,
-        initialize: impl FnOnce() -> Result<(T, R, crossbeam_channel::Receiver<E>), BoxedInitError> + Send + 'static,
+        initialize: impl FnOnce()
+            -> Result<(T, R, crossbeam_channel::Receiver<E>), Box<dyn std::error::Error + Send + Sync>>
+        + Send
+        + 'static,
         mut handle: impl FnMut(&mut T, Q) + Send + 'static,
         mut event: impl FnMut(&mut T, Option<E>) -> Option<std::time::Instant> + Send + 'static,
     ) -> Result<(Self, R, crossbeam_channel::Sender<Q>), ThreadOwnerError> {

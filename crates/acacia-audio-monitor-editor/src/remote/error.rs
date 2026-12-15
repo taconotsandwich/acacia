@@ -2,6 +2,7 @@
 
 use std::fmt;
 use std::num::ParseIntError;
+use std::sync::Arc;
 
 use acacia_inspection::RemoteWireError;
 
@@ -21,29 +22,66 @@ pub enum RemoteMixError {
     Document(DocumentError),
     ParseEvent(toml::de::Error),
     SerializeEdit(serde_json::Error),
-    InvalidEndpoint { address: String, source: RemoteWireError },
+    InvalidEndpoint {
+        address: String,
+        source: RemoteWireError,
+    },
     MissingToken,
     InvalidToken(RemoteWireError),
     NotConnected,
     NotInspected,
-    InvalidRowNumber { value: String, source: ParseIntError },
-    RowOutOfRange { row: usize },
-    InvalidControlValue { value: String },
+    InvalidRowNumber {
+        value: String,
+        source: ParseIntError,
+    },
+    RowOutOfRange {
+        row: usize,
+    },
+    InvalidControlValue {
+        value: String,
+    },
     InvalidWindowSpec,
     UnsupportedDataControl,
-    MissingBus { bus: String },
-    MissingVca { vca: String },
-    MissingSecondaryOutput { name: String },
-    MissingEventParameter { parameter: String },
-    MissingGlobalParameter { name: String },
-    NonContinuousParameter { name: String },
-    ChainMismatch { bus: String },
-    UnstoredParameter { name: String },
-    MissingEventAsset { name: String },
-    AmbiguousEventAsset { name: String },
-    MissingEventAssetId { path: String },
-    AssetNotRead { id: String },
-    ReadAsset { id: String, reason: String },
+    MissingBus {
+        bus: String,
+    },
+    MissingVca {
+        vca: String,
+    },
+    MissingSecondaryOutput {
+        name: String,
+    },
+    MissingEventParameter {
+        parameter: String,
+    },
+    MissingGlobalParameter {
+        name: String,
+    },
+    NonContinuousParameter {
+        name: String,
+    },
+    ChainMismatch {
+        bus: String,
+    },
+    UnstoredParameter {
+        name: String,
+    },
+    MissingEventAsset {
+        name: String,
+    },
+    AmbiguousEventAsset {
+        name: String,
+    },
+    MissingEventAssetId {
+        path: String,
+    },
+    AssetNotRead {
+        id: String,
+    },
+    ReadAsset {
+        id: String,
+        source: Arc<dyn std::error::Error + Send + Sync>,
+    },
     MixerPlan(MixerPlanError),
 }
 
@@ -116,7 +154,7 @@ impl fmt::Display for RemoteMixError {
             ),
             Self::UnsupportedDataControl => write!(f, "This holds data no control here plays."),
             Self::MixerPlan(error) => write!(f, "{error}"),
-            Self::ReadAsset { reason, .. } => write!(f, "{reason}"),
+            Self::ReadAsset { source, .. } => write!(f, "{source}"),
             Self::MissingBus { bus } => write!(f, "The mixer declares no bus '{bus}'."),
             Self::MissingVca { vca } => write!(f, "The mixer declares no VCA '{vca}'."),
             Self::MissingSecondaryOutput { name } => write!(f, "The mixer has no output '{name}'."),
@@ -159,6 +197,7 @@ impl std::error::Error for RemoteMixError {
             Self::SerializeEdit(error) => Some(error),
             Self::InvalidEndpoint { source, .. } | Self::InvalidToken(source) => Some(source),
             Self::InvalidRowNumber { source, .. } => Some(source),
+            Self::ReadAsset { source, .. } => Some(source.as_ref()),
             _ => None,
         }
     }

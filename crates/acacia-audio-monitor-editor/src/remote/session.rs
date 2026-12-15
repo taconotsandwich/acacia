@@ -20,8 +20,8 @@ const KEPT_NOTES: usize = 8;
 #[derive(Clone, Debug, Default)]
 pub struct Texts {
     pub mixer: String,
-    /// By asset id. An asset that could not be read says why.
-    pub assets: HashMap<String, Result<String, String>>,
+    /// By asset id. An asset that could not be read carries the error that stopped it.
+    pub assets: HashMap<String, Result<String, Arc<dyn std::error::Error + Send + Sync>>>,
 }
 
 impl Texts {
@@ -30,9 +30,9 @@ impl Texts {
             RemoteHome::Mixer => Ok(&self.mixer),
             RemoteHome::Asset(id) => match self.assets.get(id) {
                 Some(Ok(text)) => Ok(text),
-                Some(Err(reason)) => Err(RemoteMixError::ReadAsset {
+                Some(Err(source)) => Err(RemoteMixError::ReadAsset {
                     id: id.clone(),
-                    reason: reason.clone(),
+                    source: Arc::clone(source),
                 }),
                 None => Err(RemoteMixError::AssetNotRead { id: id.clone() }),
             },

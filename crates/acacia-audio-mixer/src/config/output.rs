@@ -6,22 +6,19 @@ use acacia_app::SettingsError;
 
 use super::AudioConfig;
 
-/// Error returned by a caller-supplied output opener callback.
-pub type BoxedOutputError = Box<dyn std::error::Error + Send + Sync>;
-
 /// Failures collected while opening the requested output and any configured fallbacks.
 #[derive(Debug)]
 pub enum OutputSelectionError {
-    Primary(BoxedOutputError),
+    Primary(Box<dyn std::error::Error + Send + Sync>),
     DefaultFailed {
-        primary: BoxedOutputError,
-        default: BoxedOutputError,
+        primary: Box<dyn std::error::Error + Send + Sync>,
+        default: Box<dyn std::error::Error + Send + Sync>,
     },
     FallbackFailed {
-        primary: BoxedOutputError,
-        default: Option<BoxedOutputError>,
+        primary: Box<dyn std::error::Error + Send + Sync>,
+        default: Option<Box<dyn std::error::Error + Send + Sync>>,
         backend: AudioBackend,
-        fallback: BoxedOutputError,
+        fallback: Box<dyn std::error::Error + Send + Sync>,
     },
 }
 
