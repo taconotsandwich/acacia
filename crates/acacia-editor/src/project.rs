@@ -183,8 +183,8 @@ pub use settings::{
     set_project_setting_journaled,
 };
 pub(crate) use settings::{player_settings_file, player_window_size};
-pub use settings_tables::SettingsTableEditor;
 pub(crate) use settings_tables::table_editors;
+pub use settings_tables::{SettingsTableEditor, SettingsTableError};
 #[cfg(test)]
 use std::process::Command;
 

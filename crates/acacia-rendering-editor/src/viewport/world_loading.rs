@@ -16,7 +16,7 @@ use acacia_editor_host::world_view::canonicalize::{canonicalize_node_file, canon
 use acacia_editor_host::world_view::extensions::{WorldViewAssetStatus, WorldViewImportStore};
 use super::camera::WorldCameraMode;
 use super::transforms::apply_live_node_transform;
-use super::{RuntimeSnapshotIssue, ViewportError, ViewportRenderer};
+use super::{RuntimeSnapshotError, ViewportError, ViewportRenderer};
 use acacia_editor_host::viewport_contract::ViewportViewMode;
 
 impl ViewportRenderer {
@@ -207,7 +207,7 @@ impl ViewportRenderer {
                 &mut self.skipped_runtime_nodes,
                 snapshots,
             ) {
-                errors.push(RuntimeSnapshotIssue::UiRestore(Box::new(error)));
+                errors.push(RuntimeSnapshotError::UiRestore(Box::new(error)));
             }
         }
         reported(errors)
@@ -251,15 +251,15 @@ impl ViewportRenderer {
 
     #[doc(hidden)]
 
-    $test_visibility fn apply_runtime_node(&mut self, node: &NodeData) -> Result<bool, RuntimeSnapshotIssue> {
+    $test_visibility fn apply_runtime_node(&mut self, node: &NodeData) -> Result<bool, RuntimeSnapshotError> {
         let entity = self.app.world.lookup_by_id(node.id).ok_or_else(|| {
-            RuntimeSnapshotIssue::NodeNotLoaded {
+            RuntimeSnapshotError::NodeNotLoaded {
                 id: node.id,
                 name: node.name.to_string(),
             }
         })?;
         if !self.world_entities.contains(&entity) {
-            return Err(RuntimeSnapshotIssue::NodeOutsideWorld {
+            return Err(RuntimeSnapshotError::NodeOutsideWorld {
                 id: node.id,
                 name: node.name.to_string(),
             });
@@ -464,7 +464,7 @@ $test_visibility fn aabb_corners(min: Vec3, max: Vec3) -> [Vec3; 8] {
 
 #[doc(hidden)]
 
-$test_visibility fn reported(errors: Vec<RuntimeSnapshotIssue>) -> Result<(), ViewportError> {
+$test_visibility fn reported(errors: Vec<RuntimeSnapshotError>) -> Result<(), ViewportError> {
     if errors.is_empty() {
         Ok(())
     } else {

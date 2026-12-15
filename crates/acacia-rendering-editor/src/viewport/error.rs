@@ -5,7 +5,7 @@ use uuid::Uuid;
 
 /// Per-node or UI restore failure encountered while applying a live PlayMode snapshot.
 #[derive(Debug)]
-pub enum RuntimeSnapshotIssue {
+pub enum RuntimeSnapshotError {
     NodeNotLoaded {
         id: Uuid,
         name: String,
@@ -39,7 +39,7 @@ pub enum RuntimeSnapshotIssue {
     UiRestore(Box<acacia_editor_host::world_view::WorldViewError>),
 }
 
-impl fmt::Display for RuntimeSnapshotIssue {
+impl fmt::Display for RuntimeSnapshotError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::NodeNotLoaded { id, name } => {
@@ -73,7 +73,7 @@ impl fmt::Display for RuntimeSnapshotIssue {
     }
 }
 
-impl std::error::Error for RuntimeSnapshotIssue {
+impl std::error::Error for RuntimeSnapshotError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
             Self::UiRestore(source) => Some(source.as_ref()),
@@ -117,7 +117,7 @@ pub enum ViewportError {
     EnablementUnsupported { component: String },
     ComponentFields { component: String, detail: String },
     PrepareWorld(Box<acacia_asset::AssetRegistryError>),
-    RuntimeSnapshot(Vec<RuntimeSnapshotIssue>),
+    RuntimeSnapshot(Vec<RuntimeSnapshotError>),
 }
 
 impl fmt::Display for ViewportError {

@@ -12,6 +12,9 @@ use super::paths::open_project_dir_from_state;
 use super::{EditorProjectError, SettingsFileRewrite};
 use crate::state::{EditorState, InspectorField};
 
+/// Boxed error returned by a package's [`SettingsTableEditor`] callbacks.
+pub type SettingsTableError = Box<dyn std::error::Error + Send + Sync>;
+
 /// A package's own editor for some tables of one settings category.
 pub struct SettingsTableEditor {
     /// The settings category the tables sit in, such as `input`.
@@ -22,9 +25,9 @@ pub struct SettingsTableEditor {
     pub rows: fn(source: &str) -> Vec<InspectorField>,
     /// Apply the edit of `field` to `value` to the category's settings
     /// `document`, and name it.
-    pub edit: fn(document: &mut DocumentMut, field: &str, value: &str) -> Result<String, String>,
+    pub edit: fn(document: &mut DocumentMut, field: &str, value: &str) -> Result<String, SettingsTableError>,
     /// Check the category's settings once edited, as the package reads them.
-    pub validate: fn(table: &acacia_binary::Table) -> Result<(), String>,
+    pub validate: fn(table: &acacia_binary::Table) -> Result<(), SettingsTableError>,
 }
 
 /// The editors of the tables of the settings category `category`.
@@ -66,7 +69,7 @@ pub(super) fn edit_table(
     let mut document: DocumentMut = source
         .parse()
         .map_err(|error: toml_edit::TomlError| invalid(error.to_string()))?;
-    let label = (editor.edit)(&mut document, field, input).map_err(invalid)?;
+    let label = (editor.edit)(&mut document, field, input).map_err(|error| invalid(error.to_string()))?;
 
     let mut after = document.to_string();
     if after == source {
@@ -91,7 +94,7 @@ pub(super) fn edit_table(
     }
     let table =
         acacia_app::decode_authored_settings_table(after.as_bytes()).map_err(|error| invalid(error.to_string()))?;
-    (editor.validate)(&table).map_err(invalid)?;
+    (editor.validate)(&table).map_err(|error| invalid(error.to_string()))?;
 
     let after = after.into_bytes();
     acacia_project::classification::apply_changes(

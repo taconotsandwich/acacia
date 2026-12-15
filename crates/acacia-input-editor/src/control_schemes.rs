@@ -21,7 +21,7 @@ const CONTROL_SCHEMES: SettingsTableEditor = SettingsTableEditor {
     validate: |table| {
         InputSettings::from_settings_table(table)
             .map(|_| ())
-            .map_err(|error| error.to_string())
+            .map_err(Into::into)
     },
 };
 
@@ -113,13 +113,17 @@ fn control_scheme_fields(source: &str) -> Vec<InspectorField> {
 /// - `default`: `true` makes it the default and clears the old default;
 ///   the default cannot be unmarked, only replaced.
 /// - `position`: move it to that index.
-fn edit_control_scheme(document: &mut DocumentMut, field: &str, input: &str) -> Result<String, String> {
+fn edit_control_scheme(
+    document: &mut DocumentMut,
+    field: &str,
+    input: &str,
+) -> Result<String, Box<dyn std::error::Error + Send + Sync>> {
     let (index, key) = field
         .strip_prefix("schemes[")
         .and_then(|tail| tail.split_once("]."))
         .ok_or_else(|| "invalid control scheme field".to_string())?;
-    let index = index.parse::<usize>().map_err(|error| error.to_string())?;
-    edit(document, index, key, input)
+    let index = index.parse::<usize>()?;
+    edit(document, index, key, input).map_err(Into::into)
 }
 
 /// Apply the edit of `key` of scheme `index` to `document` and name it.

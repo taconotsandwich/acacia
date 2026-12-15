@@ -36,7 +36,7 @@ pub(crate) mod display;
 pub mod drawing;
 #[path = "viewport/error.rs"]
 pub mod error;
-pub use error::{RuntimeSnapshotIssue, ViewportError};
+pub use error::{RuntimeSnapshotError, ViewportError};
 #[doc(hidden)]
 pub(crate) mod extension_context;
 #[path = "viewport/extension_gizmos.rs"]

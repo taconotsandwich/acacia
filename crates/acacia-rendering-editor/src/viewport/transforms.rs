@@ -3,18 +3,18 @@ use acacia_ecs::{Transform2D, Transform3D, World};
 use acacia_node::{NodeData, TransformData2D, TransformData3D};
 use glam::{Quat, Vec2, Vec3};
 
-use super::RuntimeSnapshotIssue;
+use super::RuntimeSnapshotError;
 
 pub(super) fn apply_live_node_transform(
     world: &mut World,
     entity: Entity,
     node: &NodeData,
-) -> Result<bool, RuntimeSnapshotIssue> {
+) -> Result<bool, RuntimeSnapshotError> {
     let mut changed = false;
     if let Some(transform) = &node.transform_3d {
         let live = local_transform_3d_from_data(node, transform)?;
         let Some(target) = world.get_component_mut::<Transform3D>(entity) else {
-            return Err(RuntimeSnapshotIssue::MissingTransform3D {
+            return Err(RuntimeSnapshotError::MissingTransform3D {
                 id: node.id,
                 name: node.name.to_string(),
             });
@@ -28,7 +28,7 @@ pub(super) fn apply_live_node_transform(
     if let Some(transform) = &node.transform_2d {
         let live = transform_2d_from_data(node, transform)?;
         let Some(target) = world.get_component_mut::<Transform2D>(entity) else {
-            return Err(RuntimeSnapshotIssue::MissingTransform2D {
+            return Err(RuntimeSnapshotError::MissingTransform2D {
                 id: node.id,
                 name: node.name.to_string(),
             });
@@ -45,7 +45,7 @@ pub(super) fn apply_live_node_transform(
 fn local_transform_3d_from_data(
     node: &NodeData,
     transform: &TransformData3D,
-) -> Result<Transform3D, RuntimeSnapshotIssue> {
+) -> Result<Transform3D, RuntimeSnapshotError> {
     validate_finite(node, "position", &transform.position)?;
     validate_finite(node, "rotation", &transform.rotation)?;
     validate_finite(node, "scale", &transform.scale)?;
@@ -57,7 +57,7 @@ fn local_transform_3d_from_data(
     );
     let length_squared = rotation.length_squared();
     if !length_squared.is_finite() || length_squared <= f32::EPSILON {
-        return Err(RuntimeSnapshotIssue::NonNormalizableRotation3D {
+        return Err(RuntimeSnapshotError::NonNormalizableRotation3D {
             id: node.id,
             name: node.name.to_string(),
         });
@@ -69,11 +69,11 @@ fn local_transform_3d_from_data(
     })
 }
 
-fn transform_2d_from_data(node: &NodeData, transform: &TransformData2D) -> Result<Transform2D, RuntimeSnapshotIssue> {
+fn transform_2d_from_data(node: &NodeData, transform: &TransformData2D) -> Result<Transform2D, RuntimeSnapshotError> {
     validate_finite(node, "position", &transform.position)?;
     validate_finite(node, "scale", &transform.scale)?;
     if !transform.rotation.is_finite() {
-        return Err(RuntimeSnapshotIssue::NonFiniteRotation2D {
+        return Err(RuntimeSnapshotError::NonFiniteRotation2D {
             id: node.id,
             name: node.name.to_string(),
         });
@@ -89,10 +89,10 @@ fn validate_finite<const N: usize>(
     node: &NodeData,
     field: &'static str,
     values: &[f32; N],
-) -> Result<(), RuntimeSnapshotIssue> {
+) -> Result<(), RuntimeSnapshotError> {
     for (index, value) in values.iter().enumerate() {
         if !value.is_finite() {
-            return Err(RuntimeSnapshotIssue::NonFiniteTransformField {
+            return Err(RuntimeSnapshotError::NonFiniteTransformField {
                 id: node.id,
                 name: node.name.to_string(),
                 field,

@@ -59,7 +59,7 @@ impl SessionHandle {
         crate::agentic::answer_off_thread(self.board.as_ref()?, &self.read().snapshot, request)
     }
 
-    fn post_control(&self, request: QueuedRequest) -> Result<(), String> {
+    fn post_control(&self, request: QueuedRequest) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         let (reply, _) = mpsc::channel();
         self.commands
             .lock()
@@ -80,7 +80,7 @@ impl SessionHandle {
                 }),
                 reply,
             ))
-            .map_err(|_| SESSION_THREAD_CLOSED.to_owned())
+            .map_err(|_| SESSION_THREAD_CLOSED.into())
     }
 }
 

@@ -55,7 +55,9 @@ fn service_initialization_failure_is_returned_without_an_orphan_thread() {
     let error = SessionThread::spawn_services(|| Err("cannot open project".to_owned()))
         .err()
         .expect("the constructor failed");
-    assert!(matches!(error, SessionThreadError::Initialization(message) if message == "cannot open project"));
+    assert!(
+        matches!(error, SessionThreadError::Initialization(ref source) if source.to_string() == "cannot open project")
+    );
 }
 
 #[test]
